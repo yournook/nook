@@ -3,10 +3,10 @@
 //! An agent got what it was told once its command runs
 //! ([`AgentStarted`](crate::event::AgentStarted)), unless the events say otherwise: that it was
 //! never heard, that its conversation is gone, or that Nook lost sight of it before it did
-//! anything. A process group alone says nothing, because it is recorded before the command runs. That it was silent says nothing about a kind that often is, unless it failed
-//! and also changed nothing ([`Unused::DidNothing`](crate::event::Unused)). A text that is
-//! sent once more does little harm, and one that is lost without a word does more, so what is in
-//! doubt stays.
+//! anything. A process group alone says nothing, because it is recorded before the command runs.
+//! That it was silent says nothing about a kind that often is, unless it failed and also changed
+//! nothing ([`Unused::DidNothing`](crate::event::Unused)). A text that is sent once more does
+//! little harm, and one that is lost without a word does more, so what is in doubt stays.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -45,7 +45,8 @@ impl Undelivered {
         self.prompts.iter().filter(is_newer).map(String::as_str)
     }
 
-    /// The task is Running now, so what starts next is its agent.
+    /// The task is Running now, or the conversation of its agent is gone. So what starts next is
+    /// its agent, and no agent has got anything yet.
     pub(crate) fn begin(&mut self) {
         self.told.clear();
     }
@@ -102,8 +103,8 @@ mod tests {
     use super::is_in_doubt;
     use crate::config::event::samples::sample_config;
     use crate::event::{
-        AgentPrompted, AgentStarted, AgentUnheard, Event, ProcessGroupStarted, Retry,
-        SessionReported, StateChanged, Unused,
+        AgentPrompted, AgentStarted, AgentUnheard, ConversationLeft, Event, ProcessGroupStarted,
+        Retry, SessionReported, StateChanged, Unused,
     };
     use crate::fix::Fault;
     use crate::operation::log;
@@ -269,6 +270,31 @@ mod tests {
         // The words of the first prompt are new in a resume.
         assert_left(&[ran(), resume(Some("Fix it")), lost()], &["Fix it"]);
         assert_left(&[ran(), resume(Some(" ")), lost()], &[]);
+    }
+
+    /// Nook starts another agent in the same run then, unless something ends the run before.
+    #[test]
+    fn what_an_agent_was_told_in_a_lost_conversation_is_for_the_next_one_of_the_run() {
+        let left = Event::ConversationLeft(ConversationLeft {
+            reason: "it is gone".to_owned(),
+        });
+        let first = [prompted(), group(), started(), left];
+        for (next, trigger, is_left) in [
+            (vec![], Trigger::AgentFailed, true),
+            (vec![], Trigger::Interrupted, true),
+            (vec![], Trigger::DaemonCrashed, true),
+            (vec![prompted()], Trigger::AgentFailed, true),
+            (vec![prompted(), group()], Trigger::AgentFailed, true),
+            (
+                vec![prompted(), group(), started()],
+                Trigger::AgentFailed,
+                false,
+            ),
+        ] {
+            let run = runs([&first[..], &next, &[step(Running, trigger)]].concat());
+            let expected: &[&str] = if is_left { &["a"] } else { &[] };
+            assert_left(&[ran(), resume(Some("a")), run], expected);
+        }
     }
 
     #[test]

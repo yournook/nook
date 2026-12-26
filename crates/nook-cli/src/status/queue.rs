@@ -191,6 +191,7 @@ mod tests {
                 })),
                 activity: None,
                 starts: Box::default(),
+                from_file: None,
             };
             let [(name, said), ..] = facts(&task, UNIX_EPOCH);
             assert_eq!(name, "priority");
@@ -236,6 +237,7 @@ mod tests {
             })),
             activity: None,
             starts: Box::default(),
+            from_file: None,
         };
         let task = waiting(
             &[1, 2],

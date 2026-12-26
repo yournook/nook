@@ -20,8 +20,8 @@ impl Scheduler {
     /// # Errors
     ///
     /// Fails if there is no such project, if the settings have no agent with the new name, if
-    /// the task is a conversation that this agent cannot have, if it was resumed in one of
-    /// another agent, and as
+    /// the task is a conversation that this agent cannot have, if this agent cannot read what the
+    /// task is to read, if it was resumed in one of another agent, and as
     /// [`EventStore::reschedule`] does.
     pub async fn change_task(
         &self,
@@ -45,6 +45,7 @@ impl Scheduler {
                         conversation.agent
                     )));
                 }
+                store.task(id)?.check_reach(&project, agent)?;
                 if history.talks() {
                     agent.check_interactive(history.prompt().is_some())?;
                 }

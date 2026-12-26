@@ -9,8 +9,8 @@ use std::time::SystemTime;
 
 use crate::earlier::{Earlier, look};
 use crate::event::{
-    CheckOutcome, Event, IssueChange, PullRequest, RecordedEvent, Rescheduled, StateChanged,
-    TaskCreated, Verdict,
+    CheckOutcome, Event, IssueChange, PullRequest, RecordedEvent, Replanned, Rescheduled,
+    StateChanged, TaskCreated, Verdict,
 };
 use crate::queue::{PrioritySource, Turn, arrange};
 use crate::refs;
@@ -82,6 +82,7 @@ impl Task {
             interactive: created.interactive,
             talks: created.interactive,
             scope: created.scope,
+            reach: created.reach,
             after: created.after,
             blocked_by: created.blocked_by,
             held_back_by: Vec::new(),
@@ -112,6 +113,8 @@ impl Task {
             by_label: created.by_label,
             issue_change: IssueChange::default(),
             given_title: created.title,
+            from_file: created.from_file,
+            agent: created.agent,
             note: None,
             account: None,
             stopped_at_limit: None,
@@ -181,6 +184,7 @@ impl Task {
                 }
             }
             Event::Rescheduled(rescheduled) => self.reschedule(rescheduled),
+            Event::Replanned(replanned) => self.replan(replanned),
             Event::StartConflicted(conflict) => {
                 if let Some(turn) = &mut self.turn {
                     turn.conflict = Some(Box::new(conflict.clone()));
@@ -218,6 +222,8 @@ impl Task {
             | Event::SessionReported(_)
             | Event::AgentUnheard(_)
             | Event::GateWithoutResult(_)
+            | Event::ReposGiven(_)
+            | Event::ConversationLeft(_)
             | Event::UpdatePrepared(_)
             | Event::PromptAdded(_) => {}
         }
@@ -236,6 +242,27 @@ impl Task {
             self.priority_from = PrioritySource::Person;
         }
         self.after.clone_from(&rescheduled.after);
+        if rescheduled.agent.is_some() {
+            self.agent.clone_from(&rescheduled.agent);
+        }
+    }
+
+    fn replan(&mut self, replanned: &Replanned) {
+        let replanned = replanned.clone();
+        let number = replanned.issue.as_ref().map(|issue| issue.number);
+        if self.issue_number() != number {
+            // It is about the issue that the task was from.
+            self.issue_change = IssueChange::default();
+        }
+        // The text of a person is gone once the task gets another one.
+        self.has_own_prompt &= self.prompt == replanned.prompt;
+        self.from_file = replanned.from_file;
+        self.prompt = replanned.prompt;
+        self.issue = replanned.issue;
+        self.given_title = replanned.title;
+        self.scope = replanned.scope;
+        self.branch = replanned.branch;
+        self.worktree = replanned.worktree;
     }
 
     /// Its state is not known anymore, because the event that changed it cannot be read.
@@ -259,6 +286,9 @@ impl Task {
         if change.starts_run() {
             // Nobody talks in a recheck, also not in one after a conversation.
             self.talks = self.interactive && change.to != TaskState::Verifying;
+            if let Some(retry) = &change.retry {
+                self.agent = Some(retry.agent.clone());
+            }
         }
         if !change.to.is_pending() {
             self.turn = None;
@@ -332,14 +362,16 @@ mod tests {
     use crate::earlier::event::samples::sample_conflict;
     use crate::event::{
         AccountTaken, CheckOutcome, CheckResult, CheckStarted, CommitRecorded, Decider, Decision,
-        DiffSummary, Event, RecordedEvent, StateChanged, Verdict,
+        DiffSummary, Event, RecordedEvent, Rescheduled, Retry, StateChanged, TaskCreated, Verdict,
     };
     use crate::pull_request::PullRequestStatus;
     use crate::pull_request::event::samples::{
         sample_pull_request, sample_push_failed, sample_status, sample_unreachable,
     };
-    use crate::queue::Turn;
+    use crate::queue::{Priority, Turn};
+    use crate::store::fixture::{created, recorded};
     use crate::task::event::samples::sample_limit;
+    use crate::task::history::History;
     use crate::task::samples::task;
     use crate::task::{LimitStop, Task, TaskState};
     use crate::transition::Trigger;
@@ -601,6 +633,53 @@ mod tests {
             };
             expected.retries.note_result(&result);
             assert_eq!(after(&before, Event::CheckResult(result)), expected);
+        }
+    }
+
+    #[test]
+    fn the_agent_of_a_task_is_that_of_its_last_run_that_has_one() {
+        let step = |from, trigger| StateChanged::new(from, trigger, "why".to_owned()).unwrap();
+        let named = |agent: Option<&str>| {
+            Event::Rescheduled(Rescheduled {
+                priority: Priority::Normal,
+                after: Vec::new(),
+                sets_priority: false,
+                agent: agent.map(str::to_owned),
+            })
+        };
+        let retry = step(TaskState::Error, Trigger::Retry).with_retry(Retry {
+            prompt: None,
+            agent: "third".to_owned(),
+            interactive: false,
+            fix: Vec::new(),
+        });
+        let fails = || Event::StateChanged(step(TaskState::Preparing, Trigger::PreparationFailed));
+        let new = TaskCreated {
+            agent: Some("first".to_owned()),
+            ..created("nook/1")
+        };
+        let events = [
+            (Event::TaskCreated(new), "first"),
+            (named(None), "first"),
+            (named(Some("second")), "second"),
+            (fails(), "second"),
+            (Event::StateChanged(retry), "third"),
+            (fails(), "third"),
+            // The checks alone have no agent.
+            (
+                Event::StateChanged(step(TaskState::Error, Trigger::Recheck)),
+                "third",
+            ),
+        ];
+        let mut task = None;
+        let mut so_far = Vec::new();
+        for (event, agent) in events {
+            so_far.push(event);
+            let recorded = recorded(so_far.clone());
+            task = Task::after(task, recorded.last().unwrap());
+            assert_eq!(task.as_ref().unwrap().agent.as_deref(), Some(agent));
+            // The history says the same.
+            assert_eq!(History::read(recorded).agent(), Some(agent));
         }
     }
 

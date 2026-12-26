@@ -173,7 +173,11 @@ fn only_tasks_left_active_become_error_if_nothing_was_committed() {
                 } else {
                     REASON.to_owned()
                 };
+                // Only a Running task had an agent, whose failure `[retry]` applies to.
+                let failed = task.state == TaskState::Running;
+                assert_eq!(found.retries != task.retries, failed, "{:?}", task.state);
                 Task {
+                    retries: found.retries.clone(),
                     state: TaskState::Error,
                     reason,
                     state_since: found.state_since,

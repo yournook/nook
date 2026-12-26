@@ -337,6 +337,7 @@ impl FakeCli {
                 environment: &BTreeMap::new(),
                 temporary: None,
                 worktree: home,
+                reads: &[],
                 files: home,
                 nook,
                 conversation: Conversation::New("new"),

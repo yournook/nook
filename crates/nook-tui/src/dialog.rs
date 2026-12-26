@@ -21,6 +21,7 @@ use crate::motion::{Mark, Motion};
 use crate::number::{Numbered, link, link_in_title, link_lines};
 use crate::parts::{Button, columns, scrolled};
 use crate::project_group::Card;
+use crate::reach;
 use crate::select::{Place, Selection, Span, Spot};
 use crate::talk;
 use crate::text::{fit, fit_end, wrap_between_words};
@@ -68,6 +69,8 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<Rect>
         project,
         place: place_of(card, mark, waiting, ui.look.motion),
         run: None,
+        missing: { details.reading.results.as_ref() }
+            .and_then(|results| reach::missing(&results.details)),
         hue,
         status: Status::of(overview, details, &space.looked, app.clock),
         status_hue: hue,
@@ -261,6 +264,8 @@ pub(crate) struct Head<'a> {
     pub(crate) place: String,
     /// Which run it is, if that is said.
     pub(crate) run: Option<u32>,
+    /// Which projects its agent started without, if it was to read them.
+    pub(crate) missing: Option<String>,
     /// The color of the frame and the title.
     pub(crate) hue: Hue,
     pub(crate) status: Status,
@@ -282,6 +287,7 @@ pub(crate) fn window(
     top_line(ui, frame, head, now);
     let last = body.row(body.height - 1);
     let mut ui = ui.within(body);
+    reach::take_line(&mut ui, &mut body, head.overview, head.missing.as_deref());
     steps_line(&mut ui, body.take_top(1), head);
     status_line(&mut ui, body.take_top(1), head);
     body.take_bottom(2);
@@ -753,6 +759,7 @@ mod tests {
             project: None,
             place: String::new(),
             run: None,
+            missing: None,
             hue: Hue::Green,
             status: Status {
                 mark: Mark::Still("✓"),

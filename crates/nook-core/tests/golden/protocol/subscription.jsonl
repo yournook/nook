@@ -24,6 +24,23 @@
       "scope": [
         "src/**"
       ],
+      "reach": {
+        "group": "shop",
+        "projects": [
+          {
+            "name": "app",
+            "label": "app"
+          },
+          {
+            "name": "api-k3x9",
+            "label": "api"
+          },
+          {
+            "name": "web-m2p4",
+            "label": "web"
+          }
+        ]
+      },
       "after": [
         5,
         6
@@ -263,6 +280,7 @@
         "needs_agreement": true
       },
       "given_title": "Fix \"it\"",
+      "agent": "claude",
       "note": "the docs",
       "account": "00c0ffee",
       "stopped_at_limit": {
@@ -327,6 +345,23 @@
       "scope": [
         "src/**"
       ],
+      "reach": {
+        "group": "shop",
+        "projects": [
+          {
+            "name": "app",
+            "label": "app"
+          },
+          {
+            "name": "api-k3x9",
+            "label": "api"
+          },
+          {
+            "name": "web-m2p4",
+            "label": "web"
+          }
+        ]
+      },
       "after": [
         5,
         6
@@ -569,6 +604,7 @@
         ],
         "needs_agreement": true
       },
+      "agent": "claude",
       "note": "the docs",
       "account": "00c0ffee",
       "stopped_at_limit": {

@@ -155,6 +155,7 @@ mod tests {
             environment: &environment,
             temporary: None,
             worktree,
+            reads: &[],
             files,
             nook,
             conversation: Conversation::New("new"),

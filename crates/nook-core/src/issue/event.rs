@@ -82,13 +82,20 @@ impl IssueChange {
 }
 
 impl EventStore {
-    /// Records what became of the issue of a task.
+    /// Records what became of the issue `number` of a task, unless its file has given the task
+    /// another one meanwhile.
+    ///
+    /// The methods below need no such check. They change only a task that a label made, and such a
+    /// task is never from a file.
     pub(crate) fn record_issue_change(
         &mut self,
         id: TaskId,
+        number: u64,
         change: IssueChange,
     ) -> Result<(), Error> {
-        self.record(id, Event::IssueChanged(change))
+        self.record_if(id, vec![Event::IssueChanged(change)], |task| {
+            task.issue_number() == Some(number)
+        })
     }
 
     /// Gives a task the `issue` as it is now, unless the task has started or a person has changed

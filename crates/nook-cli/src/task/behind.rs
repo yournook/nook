@@ -229,7 +229,7 @@ fn choose(id: TaskId, behind: &Behind) -> anyhow::Result<Option<Way>> {
 
 /// Asks whether to do what `says`, until there is an answer that Nook understands. Only `enter`
 /// means yes if `is_default`.
-fn confirm(says: &str, is_default: bool) -> anyhow::Result<bool> {
+pub fn confirm(says: &str, is_default: bool) -> anyhow::Result<bool> {
     if !has_terminal() {
         bail!("changed nothing: this {says}, so without a terminal it needs `--yes`");
     }
@@ -257,7 +257,7 @@ fn ask(question: &str) -> anyhow::Result<Option<String>> {
 }
 
 /// Says in a line what became of `task`.
-fn said(task: &TaskReport) -> String {
+pub fn said(task: &TaskReport) -> String {
     let id = task.id;
     if task.state == TaskState::Dropped {
         // It can have run before, if it was retried since.

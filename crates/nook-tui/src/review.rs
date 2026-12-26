@@ -302,6 +302,7 @@ impl App {
             project,
             tasks: tasks.collect(),
             only_check: false,
+            file: None,
         })
     }
 }

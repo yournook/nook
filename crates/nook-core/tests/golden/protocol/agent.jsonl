@@ -44,3 +44,13 @@
     "pgid": 4242
   }
 }
+{
+  "type": "event",
+  "seq": 71,
+  "task": 7,
+  "recorded_at_ms": 1700000000071,
+  "kind": "conversation_left",
+  "data": {
+    "reason": "the record of its last conversation is gone"
+  }
+}

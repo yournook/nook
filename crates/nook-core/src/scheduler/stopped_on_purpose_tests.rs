@@ -184,6 +184,21 @@ async fn a_task_is_stopped_also_if_that_cannot_be_kept() {
     }
 }
 
+#[tokio::test]
+async fn a_setting_that_changed_before_the_user_stopped_the_agent_is_found() {
+    let (app, id) = app_at("agent").await;
+    app.repo.git(&["config", "core.hooksPath", "hooks"]);
+
+    let stopped = app.scheduler.stop(&app.project, id).await.unwrap();
+    app.until_over(id).await;
+
+    assert_eq!(stopped.reason, "the agent was interrupted by the user");
+    let run = app.open_store().history(id).unwrap().runs.pop().unwrap();
+    let found = run.ref_changes.iter().flat_map(|found| &found.changes);
+    let names: Vec<_> = found.map(|change| change.name.as_str()).collect();
+    assert_eq!(names, ["config core.hookspath"]);
+}
+
 /// A task whose gate failed, and whose setup has to run again before its checks do. It changes a Git
 /// setting then, after which it does `then`. The file `again` in the home says that it has begun.
 async fn sets_up_again(then: &str) -> (App, TaskId) {

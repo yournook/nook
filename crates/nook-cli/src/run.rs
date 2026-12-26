@@ -48,9 +48,10 @@ A file for --file:
 Exit codes:
   0  The task passed. Without --wait: the task was created. With --interactive:
      you left the session or it ended, whatever the result of the task. With
-     --file: all tasks were created, or you answered no.
+     --file: all tasks were created or changed as the file says, nothing in it
+     is different, or you answered no.
   1  Nook could not create the task or wait for it. With --file, no task was
-     created then.
+     created or changed then.
   2  The command line is not valid.
   4  With --wait: the task failed, because a check failed or timed out.
   5  With --wait: the task ended in an error, or it was interrupted.
@@ -161,7 +162,14 @@ pub struct RunArgs {
     ///
     /// Nook checks the whole file first and prints every mistake with its line. In a
     /// terminal, it then shows the tasks in the order in which they will start, and
-    /// asks. docs/task-files.md says more.
+    /// asks.
+    ///
+    /// If the file is in the repository and was given before, Nook finds its tasks
+    /// again by their `name`. It shows what is different in the file since, asks
+    /// once, and applies all of it to the tasks that have not started: it changes
+    /// them, creates those that are new, and drops those that are gone. A task that
+    /// has started stays as it is. Without a terminal, this needs --yes.
+    /// docs/task-files.md says more.
     #[arg(
         long,
         value_name = "PATH",
@@ -173,20 +181,29 @@ pub struct RunArgs {
     file: Option<PathBuf>,
     // clap does not apply `requires` if the user gave something that --file conflicts with, so
     // what a task without a file needs is named here too.
-    /// With --file: create the tasks without asking.
+    /// With --file: create or change the tasks without asking.
     #[arg(
         long,
         requires = "file",
         conflicts_with_all = ["prompt", "issue", "interactive"]
     )]
     yes: bool,
-    /// With --file: print the tasks as JSON, and do not ask.
+    /// With --file: print the tasks as JSON, and do not ask. A file that was given before
+    /// changes the tasks only with --yes too.
     #[arg(
         long,
         requires = "file",
         conflicts_with_all = ["prompt", "issue", "interactive"]
     )]
     json: bool,
+    /// With --file: create all tasks once more, also if the file was given before. The earlier
+    /// ones stay as they are, and the file does not change them anymore.
+    #[arg(
+        long,
+        requires = "file",
+        conflicts_with_all = ["prompt", "issue", "interactive"]
+    )]
+    again: bool,
 }
 
 /// Creates a task in the project of the current directory and prints its ID. With
@@ -207,9 +224,10 @@ pub fn run(daemon: &Address, args: RunArgs) -> anyhow::Result<ExitCode> {
         file,
         yes,
         json,
+        again,
     } = args;
     if let Some(path) = file {
-        file::run(daemon, &path, file::Options { yes, json })?;
+        file::run(daemon, &path, file::Options { yes, json, again })?;
         return Ok(ExitCode::SUCCESS);
     }
     if interactive {

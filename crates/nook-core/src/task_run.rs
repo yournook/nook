@@ -16,7 +16,7 @@ use tokio::task::spawn_blocking;
 
 use crate::Error;
 use crate::account::Accounts;
-use crate::agent::{self, AgentRun, Left};
+use crate::agent::{self, AgentRun, Left, Ran, Ready};
 use crate::changes::{self, Changes, Compared};
 use crate::check::{self, CheckRun, EarlierChecks};
 use crate::commit;
@@ -93,6 +93,18 @@ struct Checked<'a> {
     goes_on_from: Option<u32>,
 }
 
+/// What the run of an agent has besides the [`AgentRun`].
+#[derive(Debug, Clone, Copy)]
+struct Around<'a> {
+    history: &'a Arc<History>,
+    /// The configuration of the run.
+    loaded: &'a LoadedConfig,
+    /// The commit that the task branch started at.
+    base_commit: &'a str,
+    /// Gets what the agent changes, if somebody needs it.
+    changes: &'a changes::Shared,
+}
+
 /// The repository as it was before the agent of a run started, or before the
 /// checks of a recheck.
 #[derive(Debug)]
@@ -124,7 +136,8 @@ impl TaskRun<'_> {
             // No agent runs, so a client that attaches must not wait for one.
             *host = None;
             watch.follow(self.check_logs(task, &store.history(task.id)?));
-            return self.recheck(store, task).await;
+            // In a box, because each of those around it would hold a copy, as below.
+            return Box::pin(self.recheck(store, task)).await;
         }
         let events = store.events(task.id)?;
         let history = Arc::new(History::read(events.clone()));
@@ -133,6 +146,8 @@ impl TaskRun<'_> {
         store.record_config(task.id, (&loaded).into())?;
         let (prompt, if_gone) = self.prompt(task, &history, &events)?;
         let agent = loaded.config.agent(history.agent())?;
+        // The settings can have changed since the run was requested.
+        task.check_reach(self.project, agent)?;
         // Before a worktree is made and prepared for nothing. It is looked for again just before
         // the agent starts.
         if !history.is_ready()
@@ -154,39 +169,6 @@ impl TaskRun<'_> {
             return Ok(());
         };
         self.make_ready(store, task, &history, &loaded).await?;
-        // Before the repository is looked at, because a person may change its settings while the
-        // project is stopped. The agent would be blamed for that.
-        let cancel = pin!(self.interruption());
-        stop::wait_until_started(self.supervisor, store, agent::STEP, cancel).await?;
-        let before = self.look_before(task).await?;
-        let host = host.take_if(|_| history.talks());
-        // The preparation may just have recorded it.
-        let placed = store.history(task.id)?.placed;
-        let left_out = LeftOut::new(&loaded.config.worktree, placed.as_ref());
-        // If such an agent fails, only that nothing changed says that it did not begin.
-        let hook = agent.kind.and_then(|kind| kind.hook());
-        if host.is_some() || hook.is_some_and(|hook| hook.is_often_silent) {
-            let kept = self.watch_changes(task, &base_commit, &history, &left_out, changes);
-            match kept.await {
-                // The agent can work all the same. Nobody knows then what it changed.
-                Err(error) if host.is_none() => {
-                    let error = describe(&error);
-                    tracing::warn!(task = %task.id, error, "could not keep the files");
-                }
-                kept => kept?,
-            }
-        }
-        // The commit that holds everything there is, if it was checked already.
-        let checked = history.if_unchanged.zip(history.before.commit.clone());
-        let unchanged = async {
-            let (trigger, commit) = checked?;
-            let expected = history.expected();
-            let is_unchanged = self.is_unchanged(task, commit, left_out, &before, expected);
-            is_unchanged.await.then_some(trigger)
-        };
-        let source = self.source(task, &before, &base_commit, &loaded);
-        let gates = &loaded.config.gates;
-        let during = During::new(gates, &self.environment, self.stores, self.line, source);
         let run = AgentRun {
             task,
             project: self.project,
@@ -194,38 +176,133 @@ impl TaskRun<'_> {
             prompt: prompt.as_deref(),
             conversation: history.goes_on_in(),
             if_gone: if_gone.as_deref(),
-            environment: &self.environment_of_agent(task).await?,
+            environment: &self.environment.of_task(task.id, self.project),
             accounts: self.accounts,
             logs: &self.logs(task),
             hooks: self.hooks,
-            refs: &before.heard,
+            // These two are known once the repository was looked at.
+            refs: &RefWatch::default(),
+            during: None,
             watch: &watch,
-            during: during.as_ref(),
         };
-        let compared = Box::pin(self.compare(task, changes, &before, history.expected()));
-        let ended = if let Some(host) = host {
-            let (supervisor, cancel) = (self.supervisor, self.interruption());
-            let left = self.left(task, &history, compared);
-            let conversation =
-                agent::converse(supervisor, store, run, host, cancel, left, unchanged);
-            Box::pin(conversation).await.map(Some)
-        } else {
-            let is_changed = async { compared.await == Compared::Changed };
-            let work = self.run_alone(store, run, is_changed, unchanged, &before);
-            Box::pin(work).await
+        let around = Around {
+            history: &history,
+            loaded: &loaded,
+            base_commit: &base_commit,
+            changes,
         };
-        let Some(ended) = ended?.filter(|ended| ended.state != TaskState::Dropped) else {
-            // The worktree of a dropped one is gone, and with it the settings to compare. They
-            // were compared before it was removed.
+        let ended = Box::pin(self.run_agent(store, run, around, host)).await?;
+        let Some((ended, before)) = ended else {
             return Ok(());
         };
         let refs = self.changed_refs(&ended, &before).await?;
         let task = refs::record(store, ended, refs)?;
         if task.state == TaskState::Verifying {
-            self.verify(store, &task, &base_commit, &loaded, &history, &before)
-                .await?;
+            let checks = self.verify(store, &task, &base_commit, &loaded, &history, &before);
+            Box::pin(checks).await?;
         }
         Ok(())
+    }
+
+    /// Runs the agent of `run`, on the terminal of `host` if the user talks to it. Returns the task
+    /// as it is then, and what the repository was before the agent. It is `None` if nothing is left
+    /// to compare or to do.
+    async fn run_agent(
+        &self,
+        store: &mut EventStore,
+        mut run: AgentRun<'_>,
+        around: Around<'_>,
+        host: &mut Option<Host>,
+    ) -> Result<Option<(Task, Before)>, Error> {
+        let Around {
+            history,
+            loaded,
+            base_commit,
+            changes,
+        } = around;
+        let task = run.task;
+        let talks = host.is_some() && history.talks();
+        // The preparation may just have recorded it.
+        let placed = store.history(task.id)?.placed;
+        let left_out = LeftOut::new(&loaded.config.worktree, placed.as_ref());
+        // If such an agent fails, only that nothing changed says that it did not begin.
+        let hook = run.agent.kind.and_then(|kind| kind.hook());
+        let is_silent = hook.is_some_and(|hook| hook.is_often_silent);
+        loop {
+            let own = run.environment;
+            let look = || async {
+                let before = self.look_before(task).await?;
+                if talks || is_silent {
+                    let kept = self.watch_changes(task, base_commit, history, &left_out, changes);
+                    match kept.await {
+                        // The agent can work all the same. Nobody knows then what it changed.
+                        Err(error) if !talks => {
+                            let error = describe(&error);
+                            tracing::warn!(task = %task.id, error, "could not keep the files");
+                        }
+                        kept => kept?,
+                    }
+                }
+                Ok((before, self.environment_of_agent(own, task).await?))
+            };
+            let cancel = self.interruption();
+            let ready = agent::get_ready(self.supervisor, store, &mut run, talks, cancel, look);
+            let Some((given, (before, environment))) = ready.await? else {
+                return Ok(None);
+            };
+            let source = self.source(task, &before, base_commit, loaded);
+            let gates = &loaded.config.gates;
+            let during = During::new(gates, &self.environment, self.stores, self.line, source);
+            let ready = Ready {
+                run: AgentRun {
+                    environment: &environment,
+                    refs: &before.heard,
+                    during: during.as_ref(),
+                    ..run
+                },
+                given,
+            };
+            // The commit that holds everything there is, if it was checked already.
+            let checked = history.if_unchanged.zip(history.before.commit.clone());
+            let unchanged = async {
+                let (trigger, commit) = checked?;
+                let is_unchanged =
+                    self.is_unchanged(task, commit, left_out.clone(), &before, history.expected());
+                is_unchanged.await.then_some(trigger)
+            };
+            let compared = Box::pin(self.compare(task, changes, &before, history.expected()));
+            let ran = if let Some(host) = host.take_if(|_| talks) {
+                let (supervisor, cancel) = (self.supervisor, self.interruption());
+                let left = self.left(task, history, compared);
+                let conversation =
+                    agent::converse(supervisor, store, ready, host, cancel, left, unchanged);
+                Ran::Over(Box::new(Box::pin(conversation).await?))
+            } else {
+                let is_changed = async { compared.await == Compared::Changed };
+                let refs = self.changed_refs(task, &before);
+                let (supervisor, cancel) = (self.supervisor, self.interruption());
+                let work = agent::run(
+                    supervisor, store, ready, cancel, is_changed, unchanged, refs,
+                );
+                Box::pin(work).await?
+            };
+            let ended = match ran {
+                Ran::Over(ended) => *ended,
+                Ran::Anew(reason) => {
+                    run.start_anew(&reason);
+                    continue;
+                }
+            };
+            // The worktree of a dropped one is gone, and with it the settings to compare. They were
+            // compared before it was removed. What an agent changed that failed by itself was
+            // recorded before the failure.
+            let is_compared = match ended.state {
+                TaskState::Dropped => true,
+                TaskState::Error => !talks && ended.retries.failure().is_some(),
+                _ => false,
+            };
+            return Ok((!is_compared).then_some((ended, before)));
+        }
     }
 
     /// Commits what the agent of the Verifying `task` changed since `base_commit`, and runs the
@@ -288,34 +365,6 @@ impl TaskRun<'_> {
         let opened = spawn_blocking(move || TaskGit::reopen(id, &git_dir, &worktree, index));
         let git = opened.await.expect("opening the worktree does not panic")?;
         self.set_up_again(store, task, loaded, &Arc::new(git)).await
-    }
-
-    /// Runs an agent to whom nobody talks. `changed` and `unchanged` are as for [`agent::run`]. Returns the task
-    /// as it is then, or `None` if a failure of the agent ended the run: what changed since
-    /// `before` was recorded before the failure, so nothing is left to do.
-    async fn run_alone(
-        &self,
-        store: &mut EventStore,
-        run: AgentRun<'_>,
-        changed: impl Future<Output = bool>,
-        unchanged: impl Future<Output = Option<Trigger>>,
-        before: &Before,
-    ) -> Result<Option<Task>, Error> {
-        let (cancel, refs) = (self.interruption(), self.changed_refs(run.task, before));
-        let ended = agent::run(
-            self.supervisor,
-            store,
-            run,
-            cancel,
-            changed,
-            unchanged,
-            refs,
-        )
-        .await?;
-        Ok(match (ended.state, ended.retries.failure()) {
-            (TaskState::Error, Some(_)) => None,
-            _ => Some(ended),
-        })
     }
 
     /// What the agent of `task` is told in the run that `events` end in, or `None` if the user
@@ -478,6 +527,7 @@ impl TaskRun<'_> {
             .await
             .expect("finding the main worktree does not panic")?;
         let preparation = Preparation {
+            nook: self.nook,
             task,
             project: self.project,
             repo: &repo,
@@ -550,6 +600,7 @@ impl TaskRun<'_> {
             .expect("finding the main worktree does not panic")?;
         let history = store.history(task.id)?;
         let preparation = Preparation {
+            nook: self.nook,
             task,
             project: self.project,
             repo: &repo,
@@ -566,10 +617,14 @@ impl TaskRun<'_> {
             .map_err(|error| Error::failed(format!("could not delete {}", note.display()), error))
     }
 
-    /// The environment for the agent of `task`, in which Git does not push. The setup, the
-    /// checks, and Nook itself do not get it.
-    async fn environment_of_agent(&self, task: &Task) -> Result<Environment, Error> {
-        let (environment, worktree) = (self.environment.clone(), task.worktree.clone());
+    /// `environment` for the agent of `task`, in which Git does not push. The setup, the checks, and
+    /// Nook itself do not get it.
+    async fn environment_of_agent(
+        &self,
+        environment: &Environment,
+        task: &Task,
+    ) -> Result<Environment, Error> {
+        let (environment, worktree) = (environment.clone(), task.worktree.clone());
         let first = self.nook.git_config_of_agent(self.project, task.id);
         spawn_blocking(move || without_push(&environment, &worktree, &first))
             .await
@@ -602,7 +657,7 @@ impl TaskRun<'_> {
     }
 
     /// Keeps the files of the worktree as they are before the agent starts, so that
-    /// `changes` can tell what it changes.
+    /// `changes` can tell what it changes. What it kept before is dropped.
     async fn watch_changes(
         &self,
         task: &Task,
@@ -617,9 +672,12 @@ impl TaskRun<'_> {
         let (base_commit, bases) = (base_commit.to_owned(), history.bases.clone());
         let (left_out, changes) = (left_out.clone(), changes.clone());
         spawn_blocking(move || {
+            let shared = || changes.lock().expect("comparing files does not panic");
+            // First, because it removes its files, whose place the new ones take.
+            drop(shared().take());
             let git = TaskGit::reopen(id, &git_dir, &worktree, index)?;
             let opened = Changes::open(git, base_commit, bases, left_out, objects)?;
-            *changes.lock().expect("comparing files does not panic") = Some(opened);
+            *shared() = Some(opened);
             Ok(())
         })
         .await

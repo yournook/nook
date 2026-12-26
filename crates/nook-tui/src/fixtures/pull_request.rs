@@ -169,7 +169,7 @@ pub(crate) fn lose_github(app: &mut App, id: u64, seconds: u64) {
 }
 
 /// Tells the app that `event` was recorded for task `id`.
-fn happened(app: &mut App, id: u64, event: Recorded) {
+pub(crate) fn happened(app: &mut App, id: u64, event: Recorded) {
     let recorded = RecordedEvent {
         seq: 100,
         task: TaskId::new(id).unwrap(),

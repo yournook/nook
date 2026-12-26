@@ -33,6 +33,7 @@ pub use crate::config::event::*;
 pub use crate::decision::event::*;
 pub use crate::during::event::*;
 pub use crate::earlier::event::*;
+pub use crate::file_plan::event::*;
 use crate::issue::Issue;
 pub use crate::issue::event::*;
 pub use crate::judgment::NOTHING_CHECKED;
@@ -107,6 +108,9 @@ pub enum Event {
     ChecksRunAgain(ChecksRunAgain),
     ChecksNotRunAgain(ChecksNotRunAgain),
     AccountTaken(AccountTaken),
+    Replanned(Box<Replanned>),
+    ReposGiven(crate::reach::ReposGiven),
+    ConversationLeft(ConversationLeft),
     PromptChanged(PromptChanged),
     PromptAdded(PromptAdded),
     AgentStarted(AgentStarted),

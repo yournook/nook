@@ -18,7 +18,7 @@ use nook_core::task::{Task, TaskId, TaskState};
 use nook_core::transition::Trigger;
 use nook_core::worktree::{self, Preparation};
 use nook_test_support::{
-    TempHome, TestRepo, kill_process_group, live_processes_in_group, run_until_stopped, waiter,
+    TempHome, TestRepo, git, kill_process_group, live_processes_in_group, run_until_stopped, waiter,
 };
 
 const MINIMAL: &str = r#"
@@ -103,6 +103,7 @@ impl Fixture {
                 &supervisor,
                 &mut self.store,
                 Preparation {
+                    nook: &self.nook,
                     task: &self.task,
                     project: &self.project,
                     repo: self.repo.path(),
@@ -364,6 +365,59 @@ fn what_is_there_before_setup_is_recorded_as_made_only_if_nobody_can_have_worked
         fs::write(fixture.task.worktree.join("work"), "x").unwrap();
         fixture.prepare().unwrap();
         assert_eq!(made(&fixture), [PathBuf::from("made")]);
+    }
+}
+
+/// A person can work there after the first setup, and an agent can have been there before it.
+#[test]
+fn only_what_a_setup_brings_into_a_new_submodule_before_any_agent_is_recorded() {
+    let brought = |fixture: &Fixture| fixture.last_prepared().unwrap().in_submodules;
+    for (has_run, then) in [(false, "true"), (false, "exit 1"), (true, "true")] {
+        let mut fixture = Fixture::new("");
+        let library = TestRepo::init(fixture.outside("library"));
+        library.write("file", "x\n").commit("a library");
+        let allow = ["-c", "protocol.file.allow=always"];
+        let library = library.path().to_str().unwrap();
+        let add = ["submodule", "--quiet", "add", library, "sub"];
+        fixture.repo.git(&[&allow[..], &add].concat());
+        fixture.repo.commit("add a submodule");
+        let worktree = fixture.task.worktree.clone();
+        git(&worktree, &["reset", "--quiet", "--hard", "main"]);
+        // An agent of Nook that runs this test cannot push to `origin`, see `no_push`.
+        let fill_in = "git -c protocol.file.allow=always submodule --quiet update --init && \
+                       { ! git -C sub config remote.origin.url || \
+                       git -C sub remote rename origin library; }";
+        let make = "git -c user.name=a -c user.email=a@example.com -C sub commit-tree -p HEAD";
+        fixture.config.setup = Some(format!(
+            "{fill_in} && git -C sub branch first $({make} -m first 'HEAD^{{tree}}'); {then}"
+        ));
+        fixture.has_run = has_run;
+        assert_eq!(fixture.prepare().is_ok(), then == "true");
+        let sub = worktree.join("sub");
+        let first = git(&sub, &["rev-parse", "first"]).trim().to_owned();
+        if has_run {
+            assert_eq!(brought(&fixture), Vec::<String>::new());
+            continue;
+        }
+        assert_eq!(brought(&fixture), [&*first], "the remote has the others");
+
+        // The next setup makes a merge of what a person has committed.
+        let theirs = ["commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", "theirs"];
+        let theirs = git(&sub, &theirs);
+        git(&sub, &["branch", "theirs", theirs.trim()]);
+        fixture.config.setup = Some(format!(
+            "git -C sub branch second $({make} -p theirs -m second 'HEAD^{{tree}}')"
+        ));
+        fixture.prepare().unwrap();
+        git(&sub, &["rev-parse", "second"]);
+        assert_eq!(brought(&fixture), [&*first]);
+
+        // Nobody can tell what is in there if something is staged, which the setup takes away.
+        std::fs::write(sub.join("file"), "theirs\n").unwrap();
+        git(&sub, &["add", "file"]);
+        fixture.config.setup = Some("git -C sub reset --quiet --hard".to_owned());
+        fixture.prepare().unwrap();
+        assert_eq!(brought(&fixture), [first]);
     }
 }
 

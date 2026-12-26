@@ -25,6 +25,7 @@ mod process;
 mod repo;
 mod shared;
 mod shell;
+mod silent;
 mod terminal;
 mod wait;
 
@@ -47,5 +48,6 @@ pub use shell::{
     keep_printing, run_until_stopped, test_is_there, wait_for_a_new_second, wait_for_window_size,
     wait_until_exists, wait_until_written, wait_while_exists, wait_while_larger, wait_with_traps,
 };
+pub use silent::SilentFile;
 pub use terminal::{Modes, SettingsRecord, Terminal, TerminalOptions};
 pub use wait::wait_until;

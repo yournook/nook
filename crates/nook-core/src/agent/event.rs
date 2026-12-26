@@ -93,6 +93,28 @@ impl EventStore {
     pub fn record_agent_started(&mut self, id: TaskId, started: AgentStarted) -> Result<(), Error> {
         self.record(id, Event::AgentStarted(started))
     }
+}
+
+/// The data of [`Event::ConversationLeft`]: the agent cannot go on in its conversation, and Nook
+/// starts one in a new conversation in the same run. The task stays Running.
+///
+/// It is recorded as soon as that is known. So whatever ends the run before the next start, what
+/// the agent was told counts as not delivered.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ConversationLeft {
+    /// Why it cannot go on there.
+    pub reason: String,
+}
+
+impl EventStore {
+    /// Records that the agent of a Running task is to start in a new conversation.
+    pub(crate) fn record_conversation_left(
+        &mut self,
+        id: TaskId,
+        reason: String,
+    ) -> Result<(), Error> {
+        self.record(id, Event::ConversationLeft(ConversationLeft { reason }))
+    }
 
     /// Records the whole text that the agent of a task gets.
     ///
@@ -125,7 +147,7 @@ impl EventStore {
 pub(crate) mod samples {
     use nook_agent::Sandbox;
 
-    use super::{AgentExtended, AgentPrompted, AgentStarted};
+    use super::{AgentExtended, AgentPrompted, AgentStarted, ConversationLeft};
     use crate::event::Event;
     use crate::protocol::Response;
     use crate::protocol::samples::sample_recorded;
@@ -153,6 +175,12 @@ pub(crate) mod samples {
             ),
             sample_recorded(25, Event::AgentExtended(sample_extended())),
             sample_recorded(26, Event::AgentStarted(AgentStarted { pgid: 4242 })),
+            sample_recorded(
+                71,
+                Event::ConversationLeft(ConversationLeft {
+                    reason: "the record of its last conversation is gone".to_owned(),
+                }),
+            ),
         ]
     }
 }

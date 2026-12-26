@@ -7,17 +7,18 @@ use std::time::{Duration, UNIX_EPOCH};
 use nook_core::Error;
 use nook_core::account::Accounts;
 use nook_core::activity::Watch;
-use nook_core::agent::{self, AgentRun};
+use nook_core::agent::{self, AgentRun, Ran, Ready};
 use nook_core::config::{self, Failure, Kind, Sandbox};
 use nook_core::environment::Environment;
 use nook_core::event::{
-    AgentExtended, AgentNote, AgentUnheard, Event, RefChange, RefsChanged, StateChanged,
-    TaskCreated,
+    AgentExtended, AgentNote, AgentUnheard, Event, RecordedEvent, RefChange, RefsChanged,
+    StateChanged, TaskCreated,
 };
 use nook_core::note::FORM;
 use nook_core::operation::{Hooks, Message, RefWatch, Said};
 use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
+use nook_core::reach::{Reach, Reached};
 use nook_core::store::{EventStore, Stores};
 use nook_core::supervisor::Supervisor;
 use nook_core::task::{Task, TaskState};
@@ -28,6 +29,7 @@ use nook_test_support::{
     live_processes_in_group, waiter, write_executable,
 };
 use tokio::sync::Notify;
+use tokio::time::timeout;
 
 /// Longer than any test should take, so an agent that is not stopped for
 /// another reason ends with a timeout and fails the test.
@@ -119,33 +121,61 @@ impl Fixture {
     ) -> Task {
         let path = format!("{}:/usr/bin:/bin", self.home.path().display());
         let environment: Environment = [("PATH", path)].into_iter().collect();
-        let returned = agent::run(
-            &self.supervisor,
-            &mut self.store,
-            AgentRun {
-                task: &self.task,
-                project: &self.project,
-                agent: &self.agent,
-                prompt: Some(prompt),
-                conversation: None,
-                if_gone: None,
-                environment: &environment,
-                logs: &self.logs,
-                hooks: &self.hooks,
-                refs: &RefWatch::default(),
-                watch: &Watch::default(),
-                accounts: &self.accounts,
-                during: None,
-            },
+        let mut run = AgentRun {
+            task: &self.task,
+            project: &self.project,
+            agent: &self.agent,
+            prompt: Some(prompt),
+            conversation: None,
+            if_gone: None,
+            environment: &environment,
+            logs: &self.logs,
+            hooks: &self.hooks,
+            refs: &RefWatch::default(),
+            watch: &Watch::default(),
+            accounts: &self.accounts,
+            during: None,
+        };
+        let mut cancel = std::pin::pin!(cancel);
+        let (supervisor, store) = (&self.supervisor, &mut self.store);
+        let look = || std::future::ready(Ok(()));
+        let ready = agent::get_ready(supervisor, store, &mut run, false, cancel.as_mut(), look);
+        let ready = timeout(LONG, ready).await.expect("it gets ready");
+        let (given, ()) = ready.unwrap().unwrap();
+        let ran = agent::run(
+            supervisor,
+            store,
+            Ready { run, given },
             cancel,
             std::future::ready(true),
             std::future::ready(unchanged),
             changed_refs,
-        )
-        .await
-        .unwrap();
-        assert_eq!(self.store.task(self.task.id).unwrap(), returned);
-        returned
+        );
+        // Longer than the agent may run.
+        let ran = timeout(LONG * 2, ran).await.expect("it ends");
+        let Ran::Over(returned) = ran.unwrap() else {
+            panic!("it has no conversation to leave");
+        };
+        assert_eq!(self.store.task(self.task.id).unwrap(), *returned);
+        *returned
+    }
+
+    /// Lets the agent, which is Claude Code from now on, read the new project `api`, and returns
+    /// its repository.
+    fn let_agent_read_api(&mut self) -> TestRepo {
+        let api = TestRepo::init(self.home.path().join("api"));
+        api.write("file", "").commit("a commit");
+        self.home.register_project("api", api.path());
+        let reached = |name: &str| Reached {
+            name: name.parse().unwrap(),
+            label: name.to_owned(),
+        };
+        self.task.reach = Some(Reach {
+            group: Some("shop".parse().unwrap()),
+            projects: ["app", "api"].map(reached).to_vec(),
+        });
+        self.agent.kind = Some(claude_code());
+        api
     }
 
     /// Runs the agent with no cancel request.
@@ -329,6 +359,71 @@ async fn an_agent_of_another_kind_asks_in_its_own_form_as_long_as_it_runs() {
         ended.unwrap_err().to_string(),
         "no agent that runs now has this secret"
     );
+}
+
+#[tokio::test]
+async fn an_agent_is_refused_a_change_in_a_repository_that_it_only_reads() {
+    let agent = FakeAgent::new().step(Step::RecordEnv).write("asks", "");
+    let mut fixture = Fixture::new(&agent.step(Step::RunUntilStopped));
+    let api = fixture.let_agent_read_api();
+    let (hooks, script) = (Arc::clone(&fixture.hooks), fixture.script.clone());
+    let worktree = fixture.task.worktree.clone();
+    let hook = claude_code().hook().unwrap();
+    let while_it_runs = async {
+        while !worktree.join("asks").exists() {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        for (tool, dir, is_refused) in [
+            ("Write", api.path(), true),
+            ("Read", api.path(), false),
+            ("Write", worktree.as_path(), false),
+        ] {
+            let asks = serde_json::json!({
+                "session_id": "s", "cwd": worktree, "hook_event_name": "PreToolUse",
+                "tool_name": tool, "tool_input": { "file_path": dir.join("file") },
+            });
+            let message = (hook.read)(asks.to_string().as_bytes()).unwrap();
+            let answer = hooks.hear(&script.env()["NOOK_HOOK_SECRET"], message);
+            let answer = format!("{:?}", answer.unwrap());
+            let refuses = answer.contains("repository of another project");
+            assert_eq!(refuses, is_refused, "{tool} {}: {answer}", dir.display());
+        }
+    };
+
+    let task = fixture.run("a prompt", while_it_runs).await;
+
+    assert!(task.reason.contains("interrupted"), "{}", task.reason);
+}
+
+/// To look at a large repository on a slow disk takes a while.
+#[tokio::test]
+async fn an_agent_that_is_stopped_before_it_has_its_repositories_does_not_start() {
+    for (by_user, reason) in [
+        (true, "the agent was interrupted by the user"),
+        (false, "the daemon is stopping"),
+    ] {
+        let mut fixture = Fixture::new(&FakeAgent::new().write("started", ""));
+        fixture.let_agent_read_api();
+
+        let task = if by_user {
+            fixture.run("a prompt", std::future::ready(())).await
+        } else {
+            fixture.supervisor.shutdown().await.unwrap();
+            fixture.run("a prompt", std::future::pending()).await
+        };
+
+        assert_eq!(task.state, TaskState::Error);
+        assert!(task.reason.contains(reason), "{}", task.reason);
+        let events = fixture.store.events(fixture.task.id).unwrap();
+        let got = |recorded: &RecordedEvent| {
+            matches!(
+                recorded.event,
+                Event::ReposGiven(_) | Event::AgentPrompted(_)
+            )
+        };
+        assert!(!events.iter().any(got), "{events:?}");
+        assert!(!fixture.task.worktree.join("started").exists());
+    }
 }
 
 #[tokio::test]

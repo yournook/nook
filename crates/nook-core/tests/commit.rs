@@ -9,7 +9,7 @@ use std::time::Duration;
 use nook_core::Error;
 use nook_core::account::Accounts;
 use nook_core::activity::Watch;
-use nook_core::agent::{self, AgentRun};
+use nook_core::agent::{self, AgentRun, Ran, Ready};
 use nook_core::branch::BranchName;
 use nook_core::commit;
 use nook_core::config;
@@ -25,6 +25,7 @@ use nook_core::task_git::TaskGit;
 use nook_core::transition::Trigger;
 use nook_core::worktree::{self, Preparation};
 use nook_test_support::{FakeAgent, Step, TempHome, TestRepo, git, waiter, write_executable};
+use tokio::time::timeout;
 
 const LONG: Duration = Duration::from_secs(60);
 
@@ -107,6 +108,7 @@ impl Fixture {
         let path = std::env::var("PATH").unwrap();
         let environment: Environment = [("PATH", path)].into_iter().collect();
         let preparation = Preparation {
+            nook: &self.nook,
             task: &self.task,
             project: &self.project,
             repo: self.repo.path(),
@@ -134,7 +136,7 @@ impl Fixture {
             timeout: LONG,
             file: config::ConfigFile::Project,
         };
-        let run = AgentRun {
+        let mut run = AgentRun {
             task: &self.task,
             project: &self.project,
             agent: &agent,
@@ -149,19 +151,28 @@ impl Fixture {
             accounts: &Accounts::new(self.nook.clone(), Environment::default()),
             during: None,
         };
-        let task = agent::run(
+        let (store, never, look) = (&mut self.store, std::future::pending(), || {
+            std::future::ready(Ok(()))
+        });
+        let ready = agent::get_ready(&supervisor, store, &mut run, false, never, look);
+        let ready = timeout(LONG, ready).await.expect("it gets ready");
+        let (given, ()) = ready.unwrap().unwrap();
+        let ran = agent::run(
             &supervisor,
-            &mut self.store,
-            run,
+            store,
+            Ready { run, given },
             std::future::pending(),
             std::future::ready(true),
             std::future::ready(None),
             std::future::ready(Ok(RefsChanged::default())),
-        )
-        .await
-        .unwrap();
+        );
+        // Longer than the agent may run.
+        let ran = timeout(LONG * 2, ran).await.expect("it ends");
+        let Ran::Over(task) = ran.unwrap() else {
+            panic!("it has no conversation to leave");
+        };
         assert_eq!(task.state, TaskState::Verifying, "{}", task.reason);
-        (task, git)
+        (*task, git)
     }
 
     fn diff_path(&self) -> PathBuf {

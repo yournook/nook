@@ -19,9 +19,11 @@
 mod answer;
 mod end;
 pub(crate) mod event;
+mod job;
 #[cfg(test)]
 mod malformed;
 mod readiness;
+pub(crate) mod rerun;
 mod status;
 
 use std::fmt::Write as _;
@@ -49,13 +51,16 @@ use crate::task::{Task, TaskId, TaskState};
 pub(crate) use answer::{BATCH, kept_of_comment, read_statuses, statuses};
 pub use end::{MergeMethod, MergePlan, MergeTarget};
 pub(crate) use end::{merge_target, no_open_pull_request};
+pub(crate) use job::take_job_ends;
+pub use job::{JobEnd, JobEnded};
 pub use readiness::{Checks, Open, Readiness};
 pub(crate) use readiness::{about_other_commits, readiness, was_there_before_the_last_push};
+pub use rerun::{CiRerun, RerunAnswer};
 pub(crate) use status::problems;
 pub use status::{
     Comment, Conflict, Mergeability, Problem, PullRequestCheck, PullRequestCheckOutcome,
     PullRequestState, PullRequestStatus, PullRequestUnreachable, Review, ReviewVerdict, Rules,
-    reviews_said,
+    cut_off, reviews_said,
 };
 
 /// How long a push may take. A hook of the repository can run meanwhile.
@@ -815,6 +820,7 @@ mod tests {
             pull_request: None,
             pull_request_status: None,
             pull_request_unreachable: None,
+            ci_reruns: Vec::new(),
             push_failed: None,
             issue_write_failed: None,
             update_conflict: None,

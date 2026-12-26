@@ -39,6 +39,7 @@ use crate::event::{Event, PullRequest};
 use crate::github::GitHub;
 use crate::private;
 use crate::project::{ProjectName, Registry};
+use crate::pull_request::rerun::STARTED_WITHIN;
 use crate::pull_request::{
     self, BATCH, Mergeability, PullRequestCheckOutcome, PullRequestState, PullRequestStatus,
     PullRequestUnreachable,
@@ -159,6 +160,20 @@ impl Scheduler {
     /// Asks GitHub about the pull request of the task `id` now, if it has one that was not
     /// merged. One that was closed can be open again, or its reason may have come later.
     pub(super) fn ask_about(&self, project: &ProjectName, id: TaskId) -> Result<(), Error> {
+        self.ask_for_status(project, id)?;
+        // A check is one that failed as long as nothing says more about its job.
+        if let Err(error) = self.read_job_ends(project, id) {
+            tracing::warn!(
+                task = %id,
+                error = describe(&error),
+                "could not read how the jobs of a pull request ended"
+            );
+        }
+        Ok(())
+    }
+
+    /// Does [`Self::ask_about`] without the jobs of the checks.
+    pub(super) fn ask_for_status(&self, project: &ProjectName, id: TaskId) -> Result<(), Error> {
         let registry = Registry::load(&self.0.nook)?;
         let registered = registry.find_by_name(project)?;
         let store = self.open_store(project)?;
@@ -336,6 +351,7 @@ impl Round<'_> {
         for (task, pull_request) in tasks {
             if let Some(status) = statuses.remove(&pull_request.number) {
                 self.observe(github, task, pull_request, status)?;
+                self.scheduler.read_job_ends_later(self.project, task.id)?;
             } else {
                 let detail = "GitHub does not show this pull request";
                 self.lost(task, pull_request, pace, detail)?;
@@ -406,6 +422,14 @@ impl Round<'_> {
         }
         if let Some(known) = known {
             status = status.after(known);
+            if known.waits_for_a_rerun() {
+                let asked =
+                    self.last_recorded(task, |event| matches!(event, Event::ChecksRunAgain(_)))?;
+                let is_early = asked.elapsed().unwrap_or_default() < STARTED_WITHIN;
+                if is_early || status.has_a_job_running() {
+                    status.keep_asked(known);
+                }
+            }
         }
         if !status.checks_registered {
             let now = SystemTime::now();
@@ -421,7 +445,7 @@ impl Round<'_> {
 
         let is_known = known == Some(&status) && task.pull_request_unreachable.is_none();
         if status.state != PullRequestState::Merged {
-            return self.record_status(task.id, pull_request, status, is_known);
+            return self.record_status(task, pull_request, status, is_known);
         }
         let recorded = {
             // A task that needs this one starts at the commit of the base branch that is
@@ -433,7 +457,7 @@ impl Round<'_> {
             if self.close(task.id, pull_request, &status.commit, new) {
                 Ok(())
             } else {
-                self.record_status(task.id, pull_request, status, is_known)
+                self.record_status(task, pull_request, status, is_known)
             }
         };
         self.scheduler.start_queued_of_now(self.project);
@@ -444,7 +468,7 @@ impl Round<'_> {
 
     fn record_status(
         &mut self,
-        id: TaskId,
+        task: &Task,
         pull_request: &PullRequest,
         status: PullRequestStatus,
         is_known: bool,
@@ -452,9 +476,8 @@ impl Round<'_> {
         if is_known {
             return Ok(());
         }
-        let event = Event::PullRequestObserved(Box::new(status));
         self.store
-            .record_about_pull_request(id, pull_request, event)
+            .record_pull_request_status(task, pull_request, status)
     }
 
     /// When GitHub first named `commit` as the last one of the pull request of `task`.
@@ -536,7 +559,10 @@ impl Round<'_> {
         let dir = dir.join("pull-request");
         for check in &mut status.checks {
             let Some(job) = check.job else { continue };
-            if check.outcome != PullRequestCheckOutcome::Failed {
+            if !matches!(
+                check.outcome,
+                PullRequestCheckOutcome::Failed | PullRequestCheckOutcome::CutOff
+            ) {
                 continue;
             }
             let mut before = known.into_iter().flat_map(|known| &known.checks);

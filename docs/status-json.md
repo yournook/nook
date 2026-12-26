@@ -264,10 +264,19 @@ If the command fails, for example because the task does not exist, it prints not
         },
         {
           "name": "test",
-          "outcome": "failed",
+          "outcome": "cut_off",
           "url": "https://github.com/yournook/app/actions/runs/1",
           "job": 2,
-          "log": "/home/dev/.nook/projects/app/logs/1/pull-request/2.log"
+          "log": "/home/dev/.nook/projects/app/logs/1/pull-request/2.log",
+          "job_end": {
+            "run": 1,
+            "how": "cut_off",
+            "step": "Run the tests",
+            "seconds": 754,
+            "cut_off_before": [
+              731
+            ]
+          }
         }
       ],
       "reviews": [
@@ -293,6 +302,7 @@ If the command fails, for example because the task does not exist, it prints not
       "checks_registered": true
     },
     "pull_request_unreachable": null,
+    "ci_reruns": [],
     "push_failed": null,
     "issue_write_failed": null,
     "left_running": [
@@ -370,6 +380,7 @@ If the command fails, for example because the task does not exist, it prints not
 | [`pull_request`](status-json/pull-request.md) | object or null | The pull request that Nook opened or pushed to last, or null if there is none. |
 | [`pull_request_status`](status-json/pull-request.md) | object or null | What GitHub said about `pull_request` last, or null if it has not answered yet. A problem of the pull request does not change `state`. |
 | [`pull_request_unreachable`](status-json/pull-request.md) | object or null | Why GitHub does not say anything new about `pull_request`, or null if it answered the last time that Nook asked. |
+| [`ci_reruns`](status-json/pull-request.md) | array | Each time that the user had checks of the pull request [run again on GitHub](terminal-ui/rerun-ci.md), the first one first. It stays when the checks have passed since, and after a later commit. Empty if that never happened. |
 | [`push_failed`](status-json/pull-request.md) | object or null | Why Nook could not push the task or open its pull request [on its own](terminal-ui/pull-requests.md), or null if that did not happen. Null again after the next push to a pull request and after the next run. |
 | `issue_write_failed` | string or null | Why Nook could not write the state of the task [to its issue](terminal-ui/issues.md#the-state-of-a-task-on-its-issue), or null if it could or if it does not write there. Nook tries again, and `state` does not change. |
 | [`left_running`](status-json/left-running.md) | array | The steps of every run that left something running when they ended, in the order in which they ended. Empty if Nook noticed nothing. |

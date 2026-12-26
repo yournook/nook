@@ -300,6 +300,25 @@ graphql)
     fi
     cat "$log"
     ;;
+'repos/yournook/app/actions/runs/'*'/rerun-failed-jobs')
+    [ "$5 $6" = '--method POST' ]
+    run=${4%/rerun-failed-jobs}
+    run=${run##*/}
+    unless_refused "refuses-rerun-$run"
+    echo "$run" >> "$dir/reruns"
+    lose_answer
+    echo '{}'
+    ;;
+'repos/yournook/app/actions/'*)
+    [ "$#" = 4 ]
+    if [ -e "$dir/hangs-jobs" ]; then
+        touch "$dir/hanging-jobs"
+        {wait_while_jobs_hang}
+    fi
+    file="$dir/actions/$(printf '%s' "${4#repos/yournook/app/actions/}" | tr '/?&' '...')"
+    [ -e "$file" ] || missing
+    cat "$file"
+    ;;
 'repos/yournook/app/pulls?state=open&head=yournook%3A'*)
     branch="${4##*%3A}"
     for pull in "$dir"/pulls/*.json; do
@@ -584,6 +603,71 @@ impl LabeledIssue {
     }
 }
 
+/// A job of GitHub Actions for [`FakeGitHub::set_run`]. It starts at the minute `attempt` and
+/// runs for 90 seconds.
+#[derive(Debug, Clone, Copy)]
+pub struct FakeJob {
+    /// Its number.
+    pub id: u64,
+    /// The attempt of the run that it belongs to, from 1.
+    pub attempt: u8,
+    /// Its name.
+    pub name: &'static str,
+    /// How it ended, in the words of GitHub.
+    pub conclusion: &'static str,
+    /// How each of its steps ended. They are called `step 1` and so on.
+    pub steps: &'static [&'static str],
+}
+
+impl FakeJob {
+    /// One whose machine was stopped during its second step.
+    #[must_use]
+    pub const fn cut_off(id: u64, attempt: u8, name: &'static str) -> Self {
+        Self {
+            id,
+            attempt,
+            name,
+            conclusion: "failure",
+            steps: &["success", "cancelled"],
+        }
+    }
+
+    /// One whose second step failed.
+    #[must_use]
+    pub const fn failed(id: u64, attempt: u8, name: &'static str) -> Self {
+        Self {
+            steps: &["success", "failure"],
+            ..Self::cut_off(id, attempt, name)
+        }
+    }
+
+    /// One that never got a machine.
+    #[must_use]
+    pub const fn without_machine(id: u64, attempt: u8, name: &'static str) -> Self {
+        Self {
+            conclusion: "cancelled",
+            steps: &[],
+            ..Self::cut_off(id, attempt, name)
+        }
+    }
+
+    fn json(&self, run: u64) -> Value {
+        let steps = (1..).zip(self.steps).map(|(number, conclusion)| {
+            json!({ "name": format!("step {number}"), "conclusion": conclusion })
+        });
+        json!({
+            "id": self.id,
+            "run_id": run,
+            "run_attempt": self.attempt,
+            "name": self.name,
+            "conclusion": self.conclusion,
+            "started_at": format!("2026-01-01T00:{:02}:00Z", self.attempt),
+            "completed_at": format!("2026-01-01T00:{:02}:30Z", self.attempt + 1),
+            "steps": steps.collect::<Vec<Value>>(),
+        })
+    }
+}
+
 /// A repository `yournook/app` on a GitHub that is a directory, with a `gh` and an
 /// `ssh` that reach it. Nothing leaves the machine.
 ///
@@ -607,7 +691,7 @@ impl FakeGitHub {
     #[must_use]
     pub fn new(home: &Path) -> Self {
         let dir = home.join("github");
-        for part in ["bin", "pulls", "issues", "opened", "logs"] {
+        for part in ["bin", "pulls", "issues", "opened", "logs", "actions"] {
             fs::create_dir_all(dir.join(part)).expect("the directory should be created");
         }
         let empty = once("init-bare", |new| {
@@ -624,9 +708,11 @@ impl FakeGitHub {
             (hooks.join("post-receive"), POST_RECEIVE),
         ] {
             let hangs = wait_while_exists("\"$dir/hangs\"");
+            let jobs_hang = wait_while_exists("\"$dir/hangs-jobs\"");
             let holds = wait_while_exists("'{dir}/holds-pushes'");
             let text = text
                 .replace("{wait_while_it_hangs}", &hangs)
+                .replace("{wait_while_jobs_hang}", &jobs_hang)
                 .replace("{wait_while_pushes_are_held}", &holds)
                 .replace("{dir}", path);
             write_executable(&file, &text);
@@ -975,8 +1061,9 @@ impl FakeGitHub {
         self.set("loses-labels", loses.then_some(""));
     }
 
-    /// Lets the answer to every comment on an issue that is new or changed and to every label
-    /// that is set or removed get lost after GitHub has done it, until it is called with `false`.
+    /// Lets the answer to every comment on an issue that is new or changed, to every label
+    /// that is set or removed, and to every run of failed jobs get lost after GitHub has done
+    /// it, until it is called with `false`.
     pub fn lose_answers(&self, loses: bool) {
         self.set("loses-answers", loses.then_some(""));
     }
@@ -1031,8 +1118,21 @@ impl FakeGitHub {
     ///
     /// Panics if the pull request does not exist.
     pub fn set_checks(&self, number: u64, checks: &[(&str, Option<&str>)]) {
-        let check = |(index, (name, conclusion)): (u64, &(&str, Option<&str>))| {
-            let job = 100 * number + index;
+        let checks: Vec<_> = { (100 * number..).zip(checks) }
+            .map(|(job, &(name, conclusion))| (job, name, conclusion))
+            .collect();
+        self.set_checks_of_jobs(number, &checks);
+    }
+
+    /// Like [`Self::set_checks`], but each check has the number of its job first. One with the
+    /// number 0 is of another app than GitHub Actions.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the pull request does not exist.
+    pub fn set_checks_of_jobs(&self, number: u64, checks: &[(u64, &str, Option<&str>)]) {
+        let check = |(job, name, conclusion): &(u64, &str, Option<&str>)| {
+            let app = if *job == 0 { "other" } else { "github-actions" };
             json!({
                 "__typename": "CheckRun",
                 "name": name,
@@ -1040,14 +1140,71 @@ impl FakeGitHub {
                 "conclusion": conclusion,
                 "databaseId": job,
                 "detailsUrl": format!("https://github.com/yournook/app/actions/runs/1/job/{job}"),
-                "checkSuite": { "app": { "slug": "github-actions" } },
+                "checkSuite": { "app": { "slug": app } },
             })
         };
-        let nodes: Vec<Value> = (0..).zip(checks).map(check).collect();
+        let nodes: Vec<Value> = checks.iter().map(check).collect();
         let rollup = json!({ "state": "PENDING", "contexts": list(&nodes) });
         let head = self.branch(&self.head(number));
         let head = head.expect("the branch of the pull request should exist");
         self.set_part(number, &format!("checks-{head}"), &rollup);
+    }
+
+    /// Lets the run `run` on GitHub Actions have these `jobs`, those of every attempt. As on
+    /// GitHub, there are 100 on a page. It has ended if `is_over`.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the files cannot be written.
+    pub fn set_run(&self, run: u64, is_over: bool, jobs: &[FakeJob]) {
+        let status = if is_over { "completed" } else { "in_progress" };
+        let actions = self.dir.join("actions");
+        let run_file = actions.join(format!("runs.{run}"));
+        self.write_whole(&run_file, &json!({ "status": status }).to_string());
+        let jobs: Vec<Value> = jobs.iter().map(|job| job.json(run)).collect();
+        for job in &jobs {
+            self.write_whole(
+                &actions.join(format!("jobs.{}", job["id"])),
+                &job.to_string(),
+            );
+        }
+        for (page, on_page) in (1..).zip(jobs.chunks(100)) {
+            let name = format!("runs.{run}.jobs.filter=all.per_page=100.page={page}");
+            let listed = json!({ "total_count": jobs.len(), "jobs": on_page });
+            self.write_whole(&actions.join(name), &listed.to_string());
+        }
+    }
+
+    /// Lets the answer about the job `id` be one that nobody can read.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the file cannot be written.
+    pub fn garble_job(&self, id: u64) {
+        let file = self.dir.join("actions").join(format!("jobs.{id}"));
+        self.write_whole(&file, "<html>");
+    }
+
+    /// Lets every question about the jobs and the runs wait, until it is called with `false`.
+    pub fn hang_jobs(&self, hang: bool) {
+        self.set("hangs-jobs", hang.then_some(""));
+    }
+
+    /// Whether a question about a job or a run has waited.
+    #[must_use]
+    pub fn a_job_hangs(&self) -> bool {
+        self.dir.join("hanging-jobs").exists()
+    }
+
+    /// Refuses to run the jobs of `run` again and says `why`, until it is `None`.
+    pub fn refuse_rerun(&self, run: u64, why: Option<&str>) {
+        self.set(&format!("refuses-rerun-{run}"), why);
+    }
+
+    /// The runs whose failed jobs GitHub was made to run again, in order.
+    #[must_use]
+    pub fn reruns(&self) -> Vec<String> {
+        self.lines("reruns")
     }
 
     /// Makes pull request `number` a draft, or one that is ready for review.
@@ -1296,6 +1453,7 @@ impl Drop for FakeGitHub {
         // A push that waits would never end.
         let _ = fs::remove_file(self.dir.join("holds-pushes"));
         let _ = fs::remove_file(self.dir.join("hangs"));
+        let _ = fs::remove_file(self.dir.join("hangs-jobs"));
     }
 }
 

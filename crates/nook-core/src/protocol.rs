@@ -127,7 +127,7 @@ use crate::operation::{Answer, Message};
 use crate::peer::Peer;
 pub use crate::project::protocol::*;
 use crate::project::{DisplayName, ProjectName};
-use crate::pull_request::{MergeMethod, MergePlan, MergeTarget, Plan, Target};
+use crate::pull_request::{MergeMethod, MergePlan, MergeTarget, Plan, RerunAnswer, Target};
 use crate::queue::{Next, Reschedule};
 use crate::scheduler::{Mistake, NewTask, PlannedTask, ProjectsWatcher, RequestedTask};
 use crate::status::{TaskDetails, TaskReport};
@@ -475,6 +475,16 @@ pub enum Request {
         /// Why, if the user said so. It becomes a comment on the pull request, which stays
         /// open if that cannot be written.
         reason: Option<String>,
+    },
+    /// Asks GitHub to run the checks of the pull request of a task again that failed or were
+    /// cut off. Sent only when the user asks for it. It answers
+    /// [`Response::ChecksRunAgain`], and the task waits for the checks as after a push. It is
+    /// refused, and changes nothing, if a run has not ended, if the pull request has another
+    /// commit than the task, if only another app can run the checks again, or if GitHub
+    /// refuses.
+    RerunCi {
+        project: ProjectName,
+        task: TaskId,
     },
     /// Drafts an issue on GitHub from the note that the agent of a task left. Asks
     /// nobody and changes nothing. It answers [`Response::IssueDraft`], or with what is
@@ -851,6 +861,8 @@ pub enum Response {
         pull_request: Box<PullRequest>,
     },
     MergePlan(Box<MergePlan>),
+    /// The answer to [`Request::RerunCi`].
+    ChecksRunAgain(RerunAnswer),
     IssueDraft(Box<IssueDraft>),
     IssueOpened(IssueOpened),
     /// The answer to [`Request::DeleteLogs`].

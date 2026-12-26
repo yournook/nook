@@ -29,6 +29,7 @@ use crate::issues::{Picker, Way};
 use crate::preview::Preview;
 use crate::project_group::{Card, Entry};
 use crate::reader::Reading;
+use crate::rerun_ci;
 use crate::resume::{ForResume, text_for_retry};
 use crate::review::{Review, why_none};
 use crate::schedule::Schedule;
@@ -322,6 +323,7 @@ impl Form {
             Purpose::Act(
                 Action::Stop
                 | Action::Fix
+                | Action::RerunCi
                 | Action::Resume
                 | Action::Update
                 | Action::Recheck
@@ -601,6 +603,7 @@ impl App {
             let what_is_missing = match action {
                 Action::PullRequest => overview.commit_to_push().err(),
                 Action::Merge => overview.pull_request_to_merge().err(),
+                Action::RerunCi => overview.checks_to_run_again().err(),
                 Action::Close => overview.pull_request_to_close().err(),
                 _ => None,
             };
@@ -892,8 +895,8 @@ impl App {
                     KeyCode::Char('x') if !self.given_up(&form).is_empty() => {
                         self.take_given_up_away(&mut form);
                     }
-                    KeyCode::Char('D') if !self.given_up(&form).is_empty() => {
-                        return self.act(Action::Drop, "");
+                    KeyCode::Char(letter) if let Some(other) = self.leads_to(&form, letter) => {
+                        return self.act(other, "");
                     }
                     KeyCode::Char(' ') if form.row == Some(Row::Draft) => {
                         form.pull_request.draft = !form.pull_request.draft;
@@ -1040,6 +1043,7 @@ impl App {
                 task,
                 change: form.schedule.change().ok_or("Nothing is changed yet.")?,
             },
+            Action::RerunCi => Request::RerunCi { project, task },
             Action::Update => Request::UpdateTask { project, task },
             Action::Recheck => {
                 self.ensure_seen(form, task, "results")?;
@@ -1252,6 +1256,8 @@ impl App {
             Purpose::Act(action @ (Action::Merge | Action::Close), task) => {
                 format!("The pull request of task {task} was not {}", action.done())
             }
+            // They may run, if only the answer was lost.
+            Purpose::Act(Action::RerunCi, task) => format!("The checks of task {task} on GitHub"),
             Purpose::Act(action, task) => format!("Task {task} was not {}", action.done()),
             Purpose::Issue(task) => format!("No issue was opened from task {task}"),
         };
@@ -1630,10 +1636,17 @@ fn said_of_drop(ended: &Ended<DropOutcome>) -> String {
     })
 }
 
+/// What is said about an answer that does not belong to what was asked.
+fn unexpected(response: &Response) -> Bottom {
+    let error = nook_client::unexpected(response.clone());
+    Bottom::Wrong(one_line(&error.to_string()))
+}
+
 /// What is said after the daemon did something. `goes_on` is whether an approved task
 /// can get a pull request.
 fn said(purpose: Purpose, response: &Response, goes_on: bool) -> Bottom {
     let (task, dropped) = match response {
+        Response::ChecksRunAgain(answer) => return rerun_ci::said(purpose, answer),
         Response::Task(task) | Response::TaskDecided { task, .. } => (task, None),
         Response::PullRequest { task, pull_request } => {
             return Bottom::Message(format!(
@@ -1654,10 +1667,7 @@ fn said(purpose: Purpose, response: &Response, goes_on: bool) -> Bottom {
                 None => format!("Opened issue #{number}."),
             });
         }
-        other => {
-            let error = nook_client::unexpected(other.clone());
-            return Bottom::Wrong(one_line(&error.to_string()));
-        }
+        other => return unexpected(other),
     };
     let id = task.id;
     let is_pushed = matches!(response, Response::TaskDecided { is_pushed, .. } if *is_pushed);
@@ -1667,10 +1677,8 @@ fn said(purpose: Purpose, response: &Response, goes_on: bool) -> Bottom {
         _ => "a slot",
     };
     let text = match purpose {
-        Purpose::Issue(_) => {
-            let error = nook_client::unexpected(response.clone());
-            return Bottom::Wrong(one_line(&error.to_string()));
-        }
+        // They have an answer of their own.
+        Purpose::Issue(_) | Purpose::Act(Action::RerunCi, _) => return unexpected(response),
         Purpose::New if waits => {
             let why = why_it_waits(task, for_what);
             format!("Created task {id} on {}. It waits {why}.", task.branch)
@@ -4019,10 +4027,7 @@ mod tests {
             let name = match key {
                 'n' => "new",
                 'I' => "issue",
-                key => {
-                    let mut all = crate::action::Action::ALL.into_iter();
-                    all.find(|action| action.key() == key).unwrap().name()
-                }
+                key => Action::of_key(key, None).unwrap().name(),
             };
             let mut by_key = board(state, (120, 34));
             press(&mut by_key, KeyCode::Char(key));

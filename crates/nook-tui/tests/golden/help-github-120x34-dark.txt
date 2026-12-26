@@ -12,10 +12,10 @@
           │ The line on a card     │ P           Shows it here. Or click its #40.                            │        │
           │ Gates                  │ review      If it asks for changes, or a check fails, the task needs    │·PR ────╯
           │ Approve, reject, drop  │             you. f lets the agent fix it, i talks to it.                │
-          │ Talking to the agent   │ m           Merges it, once you confirm.                                │
-          │ GitHub                 │ X           Only closes it. The task stays.                             │
-          │ Issues                 │ #40         A number of GitHub. Task 18 is one of nook.                 │
-          │ Agents                 │                                                                         │
+          │ Talking to the agent   │ c           Runs its failed checks there again.                         │
+          │ GitHub                 │ m           Merges it, once you confirm.                                │
+          │ Issues                 │ X           Only closes it. The task stays.                             │
+          │ Agents                 │ #40         A number of GitHub. Task 18 is one of nook.                 │
           │ Keys                   │                                                                         │
           │                        │                                                                         │
           │                        │                                                                         │
@@ -234,13 +234,15 @@
 16:11-34 on panel
 16:35-35 line on panel
 16:36-36 on panel
-16:37-39 yellow on panel bold
-16:40-108 on panel
+16:37-37 yellow on panel bold
+16:38-108 on panel
 16:109-109 blue on panel
 17:10-10 blue on panel
 17:11-34 on panel
 17:35-35 line on panel
-17:36-108 on panel
+17:36-36 on panel
+17:37-39 yellow on panel bold
+17:40-108 on panel
 17:109-109 blue on panel
 18:10-10 blue on panel
 18:11-34 on panel

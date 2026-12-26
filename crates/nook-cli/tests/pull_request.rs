@@ -13,8 +13,8 @@ use nook_core::paths::NookDir;
 use nook_core::store::EventStore;
 use nook_core::task::{TaskId, TaskState};
 use nook_test_support::{
-    FakeAgent, FakeGitHub, Step, TempHome, Terminal, TerminalOptions, TestRepo, git, wait_until,
-    write_executable,
+    FakeAgent, FakeGitHub, FakeJob, Step, TempHome, Terminal, TerminalOptions, TestRepo, git,
+    wait_until, write_executable,
 };
 use rustix::process::{Signal, kill_process};
 use serde_json::{Value, json};
@@ -362,6 +362,51 @@ fn a_failed_check_stops_the_merge_command_and_the_key() {
         "Pull request #1 cannot be merged now: CI failed: test",
     );
     fixture.assert_nothing_merged();
+}
+
+#[test]
+fn a_check_that_was_cut_off_runs_again_from_the_command_line_and_with_a_key() {
+    let fixture = Fixture::new();
+    let _stop = fixture.passed();
+    fixture.nook(&["task", "pr", "1"]);
+    let github = &fixture.github;
+    let failure = Some("FAILURE");
+    let first = [
+        FakeJob::cut_off(100, 1, "test"),
+        FakeJob::failed(101, 1, "judge"),
+    ];
+    github.set_run(1, true, &first);
+    github.set_checks_of_jobs(1, &[(100, "test", failure), (101, "judge", failure)]);
+
+    let printed = fixture.nook(&["task", "rerun-ci", "1"]);
+    assert_eq!(printed, "GitHub runs again for task 1: test, judge\n");
+    assert_eq!(github.reruns(), ["1"]);
+    let status = fixture.nook(&["status", "1"]);
+    let again = "test was cut off, judge failed";
+    assert!(status.contains("\nrun again on GitHub\n"), "{status}");
+    assert!(status.contains(again), "{status}");
+    let why = fixture.refused(&["task", "rerun-ci", "1"]);
+    assert!(why.contains("asked to run again already"), "{why}");
+    assert_eq!(github.reruns(), ["1"]);
+
+    // It is cut off again, on the same commit.
+    let second = [FakeJob::cut_off(200, 2, "test"), first[0], first[1]];
+    github.set_run(1, true, &second);
+    github.set_checks_of_jobs(1, &[(200, "test", failure)]);
+    // It asks GitHub first.
+    fixture.refused(&["task", "merge", "1", "--pr", "1"]);
+    let status = fixture.nook(&["status", "1"]);
+    let twice = "cut off 2 times, maybe by the code";
+    assert!(status.contains(twice), "{status}");
+    assert!(status.contains("\nchecks on GitHub\n"), "{status}");
+
+    let terminal = fixture.terminal();
+    terminal.wait_for_text(LONG, twice);
+    terminal.send(b"c");
+    terminal.wait_for_text(LONG, "Run the checks of task 1 on GitHub again?");
+    assert_eq!(github.reruns(), ["1"]);
+    confirm(&terminal, "GitHub runs again for task 1: test.");
+    assert_eq!(github.reruns(), ["1", "1"]);
 }
 
 #[test]

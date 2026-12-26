@@ -171,6 +171,8 @@ impl Task {
             Event::PullRequestUnreachable(unreachable) => {
                 self.pull_request_unreachable = Some(unreachable.clone());
             }
+            Event::ChecksRunAgain(asked) => self.ask_checks_again(asked),
+            Event::ChecksNotRunAgain(refused) => self.refuse_checks_again(refused),
             Event::PushFailed(failed) => self.push_failed = Some(failed.clone()),
             Event::ConfigRecorded(config) => self.retries.keep_rule(&config.retry),
             Event::StartFailed(failed) => self.start_failed = Some(failed.clone()),

@@ -32,7 +32,7 @@ pub use agent::{AgentScript, FakeAgent, Step, write_executable};
 pub use answers::{Allow, Change, FixedGh, assert_malformed_answers_refused};
 pub use cli::{Cli, FakeCli};
 pub use git::{git, isolate_git, worktree_paths};
-pub use github::{FakeGitHub, LabeledIssue, Merge};
+pub use github::{FakeGitHub, FakeJob, LabeledIssue, Merge};
 pub use golden::assert_golden;
 pub use home::TempHome;
 #[cfg(not(target_os = "linux"))]

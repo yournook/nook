@@ -7,7 +7,7 @@ use crate::Error;
 use crate::event::Event;
 use crate::pull_request::PullRequestStatus;
 use crate::store::EventStore;
-use crate::task::{TaskId, TaskState};
+use crate::task::{Task, TaskId, TaskState};
 
 /// A pull request on GitHub that has the changes of a task.
 ///
@@ -86,6 +86,22 @@ impl EventStore {
         })
     }
 
+    /// Records the new `status` of `pull_request`, which was made from what `task` says. If
+    /// something else became known about it meanwhile, that stays, and GitHub is asked again
+    /// in the next round.
+    pub(crate) fn record_pull_request_status(
+        &mut self,
+        task: &Task,
+        pull_request: &PullRequest,
+        status: PullRequestStatus,
+    ) -> Result<(), Error> {
+        let event = Event::PullRequestObserved(Box::new(status));
+        self.record_if(task.id, vec![event], |now| {
+            now.pull_request.as_ref() == Some(pull_request)
+                && now.pull_request_status == task.pull_request_status
+        })
+    }
+
     /// Records that Nook could not push a task on its own, unless the task is not Passed
     /// with that commit anymore.
     pub(crate) fn record_push_failed(
@@ -129,6 +145,7 @@ pub(crate) mod samples {
             url: Some("https://github.com/yournook/app/actions/runs/1/job/2".to_owned()),
             job,
             log: job.map(|job| format!("/n/projects/app/logs/7/pull-request/{job}.log").into()),
+            job_end: None,
         };
         PullRequestStatus {
             state: PullRequestState::Open,

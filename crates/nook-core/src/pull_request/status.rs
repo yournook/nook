@@ -12,6 +12,7 @@ use serde::{Deserialize, Serialize};
 #[cfg(doc)]
 use crate::event::Event;
 use crate::event::{PullRequest, unix_millis};
+use crate::pull_request::job::JobEnd;
 use crate::task::TaskState;
 
 /// A pull request as GitHub told it last.
@@ -120,8 +121,39 @@ pub struct PullRequestCheck {
     pub url: Option<String>,
     /// The number of the job on GitHub Actions, if it is one.
     pub job: Option<u64>,
-    /// The file with the log of a failed job, once Nook has it.
+    /// The file with the log of a job that did not succeed, once Nook has it.
     pub log: Option<PathBuf>,
+    /// How the job ended if it did not succeed, once GitHub has told it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub job_end: Option<JobEnd>,
+}
+
+impl PullRequestCheck {
+    /// Whether it did not succeed, and its job can say more about that.
+    pub(crate) fn lacks_job_end(&self) -> bool {
+        let has_failed = self.outcome == PullRequestCheckOutcome::Failed;
+        has_failed && self.job.is_some() && self.job_end.is_none()
+    }
+
+    /// What is known about how it ended besides that it failed, or that this is not known.
+    /// `None` if there is nothing to say.
+    #[must_use]
+    pub fn about_end(&self) -> Option<String> {
+        if self.lacks_job_end() {
+            return Some("Nook knows nothing more about how it ended".to_owned());
+        }
+        self.job_end.as_ref().and_then(JobEnd::told)
+    }
+
+    /// How often it was cut off on this commit, or 0 if it has another result now.
+    #[must_use]
+    pub fn times_cut_off(&self) -> usize {
+        if self.outcome != PullRequestCheckOutcome::CutOff {
+            return 0;
+        }
+        let before = self.job_end.as_ref();
+        1 + before.map_or(0, |end| end.cut_off_before.len())
+    }
 }
 
 /// How a check of a pull request ended.
@@ -136,9 +168,13 @@ pub enum PullRequestCheckOutcome {
     Passed,
     /// It failed, timed out, could not start, or needs an action.
     Failed,
-    /// It was cancelled or went stale on GitHub. That says nothing about the code, and it
-    /// has to run again there.
-    Cancelled,
+    /// It ended without a result: its machine was stopped or never came, or another app than
+    /// GitHub Actions says that it was cancelled or went stale. That does not say whose fault
+    /// it is.
+    #[serde(alias = "cancelled")]
+    CutOff,
+    /// The user had it run again, and GitHub does not show that yet.
+    AskedAgain,
 }
 
 impl PullRequestCheckOutcome {
@@ -258,6 +294,15 @@ impl PullRequestStatus {
             if check.outcome == PullRequestCheckOutcome::Running && failed_before {
                 check.outcome = PullRequestCheckOutcome::RunningAgain;
             }
+            // The end of a job does not change, so it is asked for once.
+            if check.lacks_job_end()
+                && let Some(end) = { before.checks.iter() }
+                    .find(|known| known.job == check.job)
+                    .and_then(|known| known.job_end.clone())
+            {
+                check.outcome = end.outcome();
+                check.job_end = Some(end);
+            }
         }
         self
     }
@@ -307,8 +352,8 @@ pub enum Problem<'a> {
     ChangesRequested(Vec<&'a str>),
     /// These checks failed.
     ChecksFailed(Vec<&'a str>),
-    /// These checks were cancelled, and none failed.
-    ChecksCancelled(Vec<&'a str>),
+    /// These checks ended without a result, each this many times on this commit.
+    ChecksCutOff(Vec<&'a str>, usize),
 }
 
 /// What the card of a task says after the number of the pull request.
@@ -320,8 +365,21 @@ impl fmt::Display for Problem<'_> {
             Self::Conflict(base) => write!(f, "conflicts with {base}"),
             Self::ChangesRequested(_) => f.write_str("changes requested"),
             Self::ChecksFailed(names) => write!(f, "CI failed: {}", names.join(", ")),
-            Self::ChecksCancelled(names) => write!(f, "CI cancelled: {}", names.join(", ")),
+            Self::ChecksCutOff(names, times) => {
+                write!(f, "CI {}: {}", cut_off(*times), names.join(", "))
+            }
         }
+    }
+}
+
+/// What is said of a check that was cut off this many `times` on one commit. Only the second
+/// time is a reason to think of the code.
+#[must_use]
+pub fn cut_off(times: usize) -> String {
+    if times < 2 {
+        "cut off, no result".to_owned()
+    } else {
+        format!("cut off {times} times, maybe by the code")
     }
 }
 
@@ -358,22 +416,28 @@ pub(crate) fn problems<'a>(
     if !by.is_empty() {
         found.push(Problem::ChangesRequested(by));
     }
-    let names = |is: fn(PullRequestCheckOutcome) -> bool| {
+    let names = |is: &dyn Fn(&PullRequestCheck) -> bool| {
         let mut names: Vec<&str> = Vec::new();
-        for check in status.checks.iter().filter(|check| is(check.outcome)) {
+        for check in status.checks.iter().filter(|check| is(check)) {
             if !names.contains(&check.name.as_str()) {
                 names.push(&check.name);
             }
         }
         names
     };
-    let failed = names(PullRequestCheckOutcome::counts_as_failed);
-    // A failed check is fixed first, and the fix runs the cancelled ones again.
-    let cancelled = names(|outcome| outcome == PullRequestCheckOutcome::Cancelled);
+    // Those that failed may only have failed because of one that was cut off, so they come
+    // last. What was cut off most often is the most likely to be cut off again.
+    let times = status.checks.iter().map(PullRequestCheck::times_cut_off);
+    let mut times: Vec<usize> = times.collect();
+    times.sort_unstable_by(|one, other| other.cmp(one));
+    times.dedup();
+    for times in times.into_iter().filter(|&times| times > 0) {
+        let cut_off = names(&|check| check.times_cut_off() == times);
+        found.push(Problem::ChecksCutOff(cut_off, times));
+    }
+    let failed = names(&|check| check.outcome.counts_as_failed());
     if !failed.is_empty() {
         found.push(Problem::ChecksFailed(failed));
-    } else if !cancelled.is_empty() {
-        found.push(Problem::ChecksCancelled(cancelled));
     }
     found
 }

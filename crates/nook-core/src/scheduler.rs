@@ -60,6 +60,7 @@ mod queue;
 mod recheck;
 mod reclaim;
 mod request;
+mod rerun;
 mod restart;
 mod resume;
 mod retry;
@@ -148,6 +149,9 @@ struct Inner {
     /// Locked while the issues of a project are read and its tasks follow them, so that a
     /// client and the one that follows GitHub do not make two tasks of one issue.
     issues: Mutex<()>,
+    /// Which tasks have the ends of their failed checks read from GitHub, and how often that
+    /// was tried.
+    job_ends: Mutex<rerun::Reading>,
 }
 
 /// The tasks that are running.
@@ -266,6 +270,7 @@ impl Scheduler {
             closed: Notify::new(),
             restart: Notify::new(),
             issues: Mutex::new(()),
+            job_ends: Mutex::default(),
         }))
     }
 

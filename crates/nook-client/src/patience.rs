@@ -74,6 +74,7 @@ impl Patience {
             | Request::PlanMerge { .. }
             | Request::MergePullRequest { .. }
             | Request::ClosePullRequest { .. }
+            | Request::RerunCi { .. }
             | Request::DraftIssue { .. }
             | Request::OpenIssue { .. }
             | Request::RefreshUsage

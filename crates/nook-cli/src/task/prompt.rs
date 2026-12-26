@@ -1,12 +1,12 @@
 //! `nook task prompt`: what a person writes for a task that no agent works on yet.
 
 use clap::Args;
-use nook_core::dependency;
 use nook_core::prompt::{NewPrompt, PromptEdit};
 use nook_core::protocol::Request;
 use nook_core::status::TaskReport;
-use nook_core::task::{TaskId, TaskState};
+use nook_core::task::TaskId;
 
+use super::change::now;
 use crate::Here;
 
 /// Change what a task is asked before it starts, or add to what its next automatic retry is
@@ -54,15 +54,14 @@ pub fn prompt(here: &mut Here, args: PromptArgs) -> anyhow::Result<()> {
 /// What the text did to `task`, which took it.
 fn said(task: &TaskReport) -> String {
     let id = task.id;
-    let waits = match task.state {
-        TaskState::Waiting => dependency::describe(&task.held_back_by, &task.blocked_by),
-        TaskState::Queued => "is queued".to_owned(),
-        _ => return format!("added to what the next automatic retry of task {id} is told"),
-    };
+    if !task.state.is_pending() {
+        return format!("added to what the next automatic retry of task {id} is told");
+    }
+    let now = now(task);
     match task.took_text() {
-        PromptEdit::Change => format!("changed what task {id} is asked, which {waits}"),
+        PromptEdit::Change => format!("changed what task {id} is asked, which {now}"),
         PromptEdit::Add => {
-            format!("added to what the automatic retry of task {id} is told, which {waits}")
+            format!("added to what the automatic retry of task {id} is told, which {now}")
         }
     }
 }

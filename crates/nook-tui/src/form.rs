@@ -1658,7 +1658,10 @@ fn why_it_waits(task: &TaskReport, for_what: &str) -> String {
 
 /// What a task that does not run yet waits for.
 pub(crate) fn what_it_waits_for(task: &TaskReport) -> &'static str {
+    let turn = task.turn.as_deref();
+    let conflict = turn.and_then(|turn| turn.open_conflict(&task.held_back_by));
     match task.state {
+        TaskState::Waiting if conflict.is_some() => "you to solve a conflict",
         TaskState::Waiting => "other tasks",
         _ => hold::lacks(&task.reason).unwrap_or("a slot"),
     }
@@ -4078,6 +4081,13 @@ mod tests {
                 );
             }
         }
+
+        // Nothing starts it but the user.
+        let conflicted = crate::fixtures::conflicted(1).into();
+        assert_eq!(
+            crate::prompt_form::said(&conflicted),
+            "Changed what task 1 is asked. It still waits for you to solve a conflict."
+        );
     }
 
     #[test]

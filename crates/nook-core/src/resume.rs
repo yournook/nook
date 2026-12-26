@@ -5,8 +5,11 @@
 //! that the agent printed ([`printed`]). That record can be gone, for
 //! example because the agent deletes old ones. So Nook looks for it when the user asks, again
 //! just before the agent starts, and once more if the agent ends at once. A task whose
-//! conversation is gone is no Error: the user is asked whether to retry it.
+//! conversation is gone is no Error: the user is asked whether to retry it. If a variable decides
+//! about the login, the conversation can still be there. If it is, they are also told that it goes
+//! on without that ([`in_the_way`]).
 
+pub(crate) mod in_the_way;
 pub(crate) mod printed;
 pub(crate) mod record;
 pub(crate) mod undelivered;
@@ -23,10 +26,12 @@ use crate::Error;
 use crate::account::{Accounts, Obstacle};
 use crate::config::{self, Config};
 use crate::conversation::{self, BeforeRun};
+use crate::environment::Environment;
 use crate::error::describe;
 use crate::event::{AccountUsed, RecordedEvent, SessionReported, Verdict};
 use crate::note::read_end;
 use crate::requests::asked_now;
+use crate::resume::in_the_way::{ask_about, why_not};
 use crate::resume::record::Mark;
 use crate::status::TaskDetails;
 use crate::task::history::History;
@@ -132,6 +137,25 @@ pub(crate) fn check(
     }
 }
 
+/// Whether the agent of the task with `history` can neither go on in its last conversation now nor
+/// later, because of its account, its agent, or its record, unless a person changes the settings.
+/// An error that says nothing about them can be over in a moment. `talks` says whether the user
+/// talks to the agent.
+pub(crate) fn can_never_go_on(
+    history: &History,
+    accounts: &Accounts,
+    config: &Config,
+    talks: bool,
+) -> bool {
+    // First, because the record is in the home of the account.
+    match accounts.check(history.conversation(), &config.env) {
+        Err(obstacle) => !matches!(obstacle, Obstacle::Now(_)),
+        Ok(()) => agent_of(history, config).map_or(true, |agent| {
+            look_for(history.conversation(), agent, talks).is_err()
+        }),
+    }
+}
+
 /// Like [`check`], but an error that says nothing about the record itself, such as too many open
 /// files, is the inner one.
 fn look_for(
@@ -188,30 +212,32 @@ fn is_remembered(path: &Path, session: &str, resume: Resume) -> io::Result<bool>
     (resume.remembers)(session, &mut BufReader::new(file.take(RECORD_LIMIT)))
 }
 
-/// Why `agent`, which is about to start, cannot go on in `conversation` anymore, or `None` if it
-/// can or if the record cannot be read now: the agent then finds out itself. It is the reason for
-/// the state of the task then.
+/// Why `agent`, which is about to start in `environment`, cannot go on in `conversation` anymore,
+/// or `None` if it can or if the record cannot be read now: the agent then finds out itself. It is
+/// the reason for the state of the task then.
 pub(crate) async fn is_gone(
     conversation: &Conversation,
     agent: &config::Agent,
     accounts: &Accounts,
+    environment: &Environment,
     talks: bool,
 ) -> Option<String> {
     let (conversation, agent) = (conversation.clone(), agent.clone());
-    let accounts = accounts.clone();
+    let (accounts, environment) = (accounts.clone(), environment.clone());
     let looked = spawn_blocking(move || {
-        // First, because the record was in the home of the account.
-        if let Some(removed) = accounts.removed(&conversation) {
-            return Err(removed);
+        // First, because the record is in the home of the account.
+        let obstacle = accounts.lasting(&conversation, &environment);
+        if let Some(asks) = obstacle.and_then(|it| ask_about(it, &conversation, &agent, talks)) {
+            return Err(asks);
         }
-        look_for(Some(&conversation), &agent, talks)
+        look_for(Some(&conversation), &agent, talks).map_err(ask)
     });
     let looked = looked.await;
     let looked = looked.expect("reading a record does not panic");
     if let Ok(Err(error)) = &looked {
         tracing::warn!(%error, "could not look for the record of a conversation");
     }
-    looked.err().map(ask)
+    looked.err()
 }
 
 /// Like [`is_gone`] for an agent that has failed without a word to Nook, and whose log is in
@@ -221,10 +247,12 @@ pub(crate) async fn was_lost(
     conversation: &Conversation,
     agent: &config::Agent,
     accounts: &Accounts,
+    environment: &Environment,
     talks: bool,
     logs: &Path,
 ) -> Option<String> {
-    if let Some(reason) = is_gone(conversation, agent, accounts, talks).await {
+    let is_gone = is_gone(conversation, agent, accounts, environment, talks);
+    if let Some(reason) = is_gone.await {
         return Some(reason);
     }
     let kind = conversation.kind?;
@@ -340,7 +368,7 @@ pub(crate) fn if_resumed(
     let talks = history.was_created_to_talk();
     // First, because the record is in the home of the account.
     let checked = accounts.check(history.conversation(), &config.env);
-    checked.map_err(Obstacle::into_reason)?;
+    checked.map_err(|obstacle| why_not(obstacle, history.conversation(), agent, talks))?;
     check(history.conversation(), agent, talks)?;
     Ok(IfResumed::of(history, agent, talks))
 }
@@ -373,6 +401,7 @@ impl TaskDetails {
 pub(crate) fn opening(task: &Task, logs: &Path, events: &[RecordedEvent]) -> Option<String> {
     let BeforeRun {
         start,
+        stands,
         details,
         mut undelivered,
         ..
@@ -386,11 +415,7 @@ pub(crate) fn opening(task: &Task, logs: &Path, events: &[RecordedEvent]) -> Opt
          worktree and on the branch {}.\n",
         task.id, task.branch
     );
-    let state = start.from.as_str().replace('_', " ");
-    let mut parts = vec![(
-        "Where the task stands",
-        format!("{state}: {}", details.task.reason),
-    )];
+    let mut parts = vec![("Where the task stands", stands)];
     if let Some(failed) = conversation::failed_gates(&details) {
         parts.push(("Gates that did not pass", failed));
     }
@@ -427,6 +452,8 @@ mod tests {
         AccountUsed, AgentPrompted, Event, ProcessGroupStarted, Retry, StateChanged,
     };
     use crate::paths::NookDir;
+    use crate::pull_request::event::samples::{sample_pull_request, sample_status};
+    use crate::resume::in_the_way::stopped_by_account;
     use crate::status::describe;
     use crate::store::fixture::{Fixture, created, recorded};
     use crate::task::history::History;
@@ -505,7 +532,8 @@ mod tests {
         let says = "the record of its last conversation cannot be read: ";
         assert!(error.starts_with(says), "{error}");
         let accounts = accounts(&home);
-        let is_gone = async |it: &Conversation| is_gone(it, &agent, &accounts, false).await;
+        let here = Environment::default();
+        let is_gone = async |it: &Conversation| is_gone(it, &agent, &accounts, &here, false).await;
         assert_eq!(is_gone(&known).await, None);
 
         fs::remove_file(&record).unwrap();
@@ -523,7 +551,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_conversation_whose_account_was_removed_is_gone_for_that_reason() {
+    async fn a_conversation_that_its_account_does_not_let_go_on_is_gone_for_that_reason() {
         let home = TempHome::new();
         let record = home.path().join("record.jsonl");
         let agent = agent(Some("claude-code"));
@@ -535,7 +563,8 @@ mod tests {
             ..conversation(Some(&record))
         };
         let accounts = accounts(&home);
-        let is_gone = async || is_gone(&known, &agent, &accounts, false).await;
+        let here = Environment::default();
+        let is_gone = async || is_gone(&known, &agent, &accounts, &here, false).await;
 
         // Also if the record is gone with it.
         let why = "its last conversation began in the account \"work\", which was removed; retry \
@@ -551,6 +580,31 @@ mod tests {
         let there = "[[account]]\nid = \"0000000a\"\nkind = \"claude-code\"\nname = \"work\"\n";
         fs::write(&file, there).unwrap();
         assert_eq!(is_gone().await, None);
+
+        // The variable can have come while the task waited.
+        let decided = Environment::from_iter([("ANTHROPIC_API_KEY", "key")]);
+        let why = "it needs the account \"work\", but ANTHROPIC_API_KEY in its environment decides \
+                   about the login; the conversation is still there: remove the variable and \
+                   resume the task again, or retry it in a new conversation";
+        for talks in [false, true] {
+            let gone = super::is_gone(&known, &agent, &accounts, &decided, talks).await;
+            assert_eq!(gone.as_deref(), Some(why), "{talks}");
+            // The same for an agent that waited in vain for its account.
+            let stopped = stopped_by_account(&known, &agent, &accounts, &decided, talks).await;
+            assert_eq!(stopped, gone, "{talks}");
+        }
+        // To remove the variable would help nobody then.
+        fs::remove_file(&record).unwrap();
+        let gone = super::is_gone(&known, &agent, &accounts, &decided, false).await;
+        let why = gone.as_deref().unwrap();
+        assert!(why.starts_with("the record of its last conversation is gone: "));
+        assert!(why.ends_with("; retry the task in a new conversation?"));
+        let stopped = stopped_by_account(&known, &agent, &accounts, &decided, false).await;
+        assert_eq!(stopped, gone);
+        assert_eq!(
+            stopped_by_account(&known, &agent, &accounts, &here, false).await,
+            None
+        );
     }
 
     #[test]
@@ -658,6 +712,116 @@ mod tests {
         );
         let talk = told(&["First"], Trigger::Talk, Some("First"));
         assert_eq!(talk.matches("First").count(), 1, "{talk}");
+    }
+
+    /// What the agent is told in a run that starts with `trigger`, after the task stopped with
+    /// `stops`, each with its reason, and then its conversation could not go on `times` times.
+    fn stands(
+        stops: &[(TaskState, Trigger, &str)],
+        times: usize,
+        trigger: Trigger,
+    ) -> Option<String> {
+        let step = |from, trigger, reason: &str| {
+            StateChanged::new(from, trigger, reason.to_owned()).unwrap()
+        };
+        let begin = |from, trigger| {
+            let mut change = step(from, trigger, "the user wants it");
+            change.retry = Some(Retry {
+                prompt: Some("go on".to_owned()),
+                agent: "plain".to_owned(),
+                interactive: trigger == Trigger::Talk,
+                fix: Vec::new(),
+            });
+            Event::StateChanged(change)
+        };
+        let mut events = vec![
+            Event::TaskCreated(created("nook/1")),
+            Event::PullRequestRecorded(sample_pull_request()),
+            Event::PullRequestObserved(Box::new(sample_status())),
+        ];
+        let mut state = TaskState::Preparing;
+        for (from, trigger, reason) in stops {
+            let change = step(*from, *trigger, reason);
+            state = change.to;
+            events.push(Event::StateChanged(change));
+        }
+        for _ in 0..times {
+            events.push(begin(state, Trigger::Resume));
+            let why = "remove the variable and resume the task again";
+            let gone = step(TaskState::Preparing, Trigger::ConversationGone, why);
+            state = gone.to;
+            events.push(Event::StateChanged(gone));
+        }
+        events.push(begin(state, trigger));
+        let (events, logs) = (recorded(events), TempHome::new());
+        let task = events.iter().fold(None, Task::after).unwrap();
+        let opening = match trigger {
+            Trigger::Talk => conversation::opening,
+            _ => opening,
+        };
+        opening(&task, logs.path(), &events)
+    }
+
+    /// The task is not closed anymore, so its pull request matters again.
+    #[test]
+    fn an_agent_is_told_what_is_wrong_with_the_pull_request_of_a_task_that_was_dropped() {
+        use Trigger::{AgentSucceeded, ChecksPassed, Drop, PreparationSucceeded, Talk};
+        let passed = [
+            (TaskState::Preparing, PreparationSucceeded, "ready"),
+            (TaskState::Running, AgentSucceeded, "done"),
+            (TaskState::Verifying, ChecksPassed, "fine"),
+        ];
+        let dropped = [&passed[..], &[(TaskState::Passed, Drop, "not now")]].concat();
+        for times in [1, 2] {
+            for (stops, says) in [
+                (&passed[..], "passed: fine"),
+                (&dropped, "dropped: not now"),
+            ] {
+                let told = stands(stops, times, Talk).unwrap();
+                for part in [
+                    &format!("\n## Where the task stands\n\n{says}\n"),
+                    "run `git merge ba5e2`",
+                    "Changes were requested by mika.",
+                    "These checks on GitHub failed:\n\n- test",
+                ] {
+                    assert!(told.contains(part), "{part}: {told}");
+                }
+            }
+        }
+        // An agent that is resumed right after the drop is told of that.
+        let told = stands(&dropped, 0, Trigger::Resume).unwrap();
+        assert!(told.contains("\n\ndropped: not now\n"), "{told}");
+    }
+
+    #[test]
+    fn that_a_conversation_could_not_go_on_is_not_where_the_task_stands() {
+        use Trigger::{
+            AgentFailed, AgentSucceeded, ChecksPassed, PreparationSucceeded, Reject, Resume,
+            SignalsFound, Talk,
+        };
+        let begins = (TaskState::Preparing, PreparationSucceeded, "ready");
+        let works = (TaskState::Running, AgentSucceeded, "done");
+        let looked_at = (TaskState::Verifying, SignalsFound, "look");
+        let failed = [begins, (TaskState::Running, AgentFailed, "exit code 3")];
+        let passed = [begins, works, (TaskState::Verifying, ChecksPassed, "fine")];
+        let review = [begins, works, looked_at];
+        let rejected = (TaskState::NeedsReview, Reject, "Too long.");
+        let rejected = [begins, works, looked_at, rejected];
+        for (stops, says) in [
+            (&failed[..], "error: exit code 3"),
+            (&passed, "passed: fine"),
+            (&review, "needs review: look"),
+            (&rejected, "failed: Too long."),
+        ] {
+            for times in 0..3 {
+                for trigger in [Resume, Talk] {
+                    let told = stands(stops, times, trigger).unwrap();
+                    let stands = format!("\n## Where the task stands\n\n{says}\n");
+                    assert!(told.contains(&stands), "{times}, {trigger}: {told}");
+                    assert!(!told.contains("variable"), "{times}, {trigger}: {told}");
+                }
+            }
+        }
     }
 
     #[test]

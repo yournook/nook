@@ -4,6 +4,7 @@ pub mod behind;
 pub mod change;
 pub mod fix;
 pub mod log;
+pub mod prompt;
 pub mod pull_request;
 pub mod rerun_ci;
 pub mod resume;
@@ -221,6 +222,7 @@ pub enum TaskCommand {
     },
     Fix(fix::FixArgs),
     Change(change::ChangeArgs),
+    Prompt(prompt::PromptArgs),
     Behind(behind::BehindArgs),
     Pr(pull_request::PrArgs),
     RerunCi(rerun_ci::RerunCiArgs),
@@ -334,6 +336,7 @@ pub fn run(daemon: &Address, command: TaskCommand) -> anyhow::Result<()> {
         TaskCommand::Resume(args) => return resume::resume(&mut here, args),
         TaskCommand::Fix(args) => return fix::fix(&mut here, args),
         TaskCommand::Change(args) => return change::change(&mut here, args),
+        TaskCommand::Prompt(args) => return prompt::prompt(&mut here, args),
         TaskCommand::Behind(args) => return behind::behind(&mut here, &args),
         TaskCommand::Pr(args) => return pull_request::open_pull_request(&mut here, args),
         TaskCommand::RerunCi(args) => return rerun_ci::rerun_ci(&mut here, &args),

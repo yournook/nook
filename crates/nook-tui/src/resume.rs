@@ -293,6 +293,22 @@ mod tests {
     }
 
     #[test]
+    fn a_variable_in_the_way_and_that_the_conversation_goes_on_without_it_have_room() {
+        let first = "its conversation goes on once the variable CLAUDE_CODE_OAUTH_TOKEN is removed";
+        let why = &format!("{first}; it decides about the login in place of the account \"work\"");
+        for state in [TaskState::Failed, TaskState::NeedsReview] {
+            for (size, says) in [((60, 24), first), (SIZE, why)] {
+                let mut app = after(task(1, state, "why", 1), "t", size);
+                give_resume(&mut app, Some(why));
+                let shown = screen(&mut app, size);
+                let inside = shown.lines().filter_map(|line| line.split('│').nth(1));
+                let words: Vec<&str> = inside.flat_map(str::split_whitespace).collect();
+                assert!(words.join(" ").contains(says), "{shown}");
+            }
+        }
+    }
+
+    #[test]
     fn a_task_without_any_way_says_what_the_user_can_do_and_offers_nothing() {
         for (state, way_out) in [
             (TaskState::NeedsReview, "reject it"),

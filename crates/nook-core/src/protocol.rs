@@ -137,6 +137,7 @@ use crate::operation::{Answer, Message};
 use crate::peer::Peer;
 pub use crate::project::protocol::*;
 use crate::project::{DisplayName, ProjectName};
+use crate::prompt::NewPrompt;
 use crate::pull_request::{MergeMethod, MergePlan, MergeTarget, Plan, RerunAnswer, Target};
 use crate::queue::{Next, Reschedule};
 use crate::scheduler::{Mistake, NewTask, PlannedTask, ProjectsWatcher, RequestedTask};
@@ -276,6 +277,17 @@ pub enum Request {
         #[serde(flatten)]
         change: Reschedule,
     },
+    /// Changes what a task is asked that has not started, or adds to what the next automatic
+    /// retry of a task is told. It answers [`Response::Task`] with the task as it is then, whose
+    /// state and place in the queue are as before. It is refused, and changes nothing, if the
+    /// task has started, if no automatic retry of it is planned, if it is not as `expects` says,
+    /// and if the text is empty or too long.
+    EditPrompt {
+        project: ProjectName,
+        task: TaskId,
+        #[serde(flatten)]
+        new: NewPrompt,
+    },
     /// Asks for the tasks that wait for one that was dropped or cleaned, or takes a way for all
     /// of them in one step. It answers [`Response::Behind`] if nothing was changed, and
     /// [`Response::BehindChanged`] if the way was taken.
@@ -366,6 +378,10 @@ pub enum Request {
         /// What the user adds. If missing, the agent is told to go on.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         prompt: Option<String>,
+        /// Whether to retry the task as [`Request::RetryTask`] does if it cannot be resumed. The
+        /// reason of the task, and its last run in the details, say which of them it was.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        or_retry: bool,
     },
     /// Asks what [`Request::FixTask`] would do for a task. Asks GitHub about its pull
     /// request and starts nothing. It answers [`Response::FixPlan`], or with an error if
@@ -373,6 +389,10 @@ pub enum Request {
     PlanFix {
         project: ProjectName,
         task: TaskId,
+        /// How many bytes the user is about to add to the text of the plan. Logs and comments
+        /// leave that much room for them.
+        #[serde(default)]
+        adds: usize,
     },
     /// Runs the agent of a task again to fix what is wrong with it or with its pull
     /// request, and returns at once. Sent only after the user has confirmed `faults`, and
@@ -385,6 +405,11 @@ pub enum Request {
         faults: Vec<Fault>,
         /// What the agent is told: the text of the plan, or what the user made of it.
         prompt: String,
+        /// The one of the plan that `prompt` is from. What the user wrote for the task since is
+        /// added to it. If this is missing, so is everything that no agent got yet: twice does
+        /// less harm than never.
+        #[serde(default)]
+        as_of: u64,
         /// The name of the agent, or the agent of the last run if missing.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         agent: Option<String>,
@@ -1553,6 +1578,17 @@ mod tests {
                 None => assert!(read.is_ok(), "{work}: {read:?}"),
             }
         }
+    }
+
+    #[test]
+    fn a_client_that_does_not_say_what_its_plan_of_a_fix_knew_is_understood() {
+        let read = |line| serde_json::from_str::<Request>(line).unwrap();
+        let plan = read(r#"{"type":"plan_fix","project":"app","task":7}"#);
+        assert!(matches!(plan, Request::PlanFix { adds: 0, .. }), "{plan:?}");
+        // Everything that no agent got is newer than that.
+        let fix = r#"{"type":"fix_task","project":"app","task":7,"faults":[],"prompt":"p"}"#;
+        let fix = read(fix);
+        assert!(matches!(fix, Request::FixTask { as_of: 0, .. }), "{fix:?}");
     }
 
     #[test]

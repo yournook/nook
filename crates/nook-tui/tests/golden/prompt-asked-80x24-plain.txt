@@ -1,0 +1,178 @@
+ nook app  ? help                      nothing needs you  0/4 running  1 queued
+ ┏━ ✗  Sort the search results ━━━━━━━━━━━━━━━━━━━━━━━━ task 1 · 20s ━ ? ━ ✕ ━┓
+ ┃ ✓ agent ─ ✗ gates ─ · you ─ · PR                next: the agent, by itself ┃
+ ┃ ✗ failed  test: exit code 1 · retry in 40s                                 ┃
+ ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
+ ┃│ asked                                                                    │┃
+ ┃│ ▸ Keep ties in the order of their names.                          claude │┃
+ ┃│ why it stopped                                                           │┃
+ ┃│   test: exit code 1                                                      │┃
+ ┃│ gates                                                                    │┃
+ ┃│   ✗ test  exit code 1                                               2.3s │┃
+ ┃│ logs                                                                     │┃
+ ┃╰─────────────────────────────────────────────────────────────── ↓ 2 more ─╯┃
+ ┃╭─ what was asked ─────────────────────────────────────────────────────────╮┃
+ ┃│ from the user, for the next run                                          │┃
+ ┃│ Keep ties in the order of their names.                                   │┃
+ ┃│ The test has an example.                                                 │┃
+ ┃│                                                                          │┃
+ ┃│ Sort the search results                                                  │┃
+ ┃╰────────────────────────────────────────────────────────────── 1-5 of 11 ─╯┃
+ ┃                                                                            ┃
+ ┃  space keys   q close   f fix   i talk   t resume   T retry   E add        ┃
+ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  space keys   enter open   f fix   i talk   t resume   T retry   E add
+--- styles
+0:1-4 dim
+0:6-8 dim
+0:11-11 dim
+0:13-16 dim
+0:39-45 dim
+0:47-51 dim
+0:53-55 dim
+0:58-60 dim
+0:62-68 dim
+0:71-71 dim
+0:73-78 dim
+1:1-2 bold
+1:4-4 bold
+1:7-10 bold
+1:12-14 bold
+1:16-21 bold
+1:23-29 bold
+1:31-54 bold
+1:56-59 dim
+1:61-61 dim
+1:63-63 dim
+1:65-67 dim
+1:69-69 bold
+1:71-71 bold
+1:73-73 bold
+1:75-75 bold
+1:77-78 bold
+2:1-1 bold
+2:11-11 dim
+2:13-13 bold
+2:15-19 bold
+2:21-21 dim
+2:23-23 dim
+2:25-27 dim
+2:29-29 dim
+2:31-31 dim
+2:33-34 dim
+2:51-55 dim
+2:57-59 dim
+2:61-66 dim
+2:68-69 dim
+2:71-76 dim
+2:78-78 bold
+3:1-1 bold
+3:3-3 bold
+3:5-10 bold
+3:78-78 bold
+4:1-3 bold
+4:5-8 bold
+4:10-78 bold
+5:1-2 bold
+5:4-8 bold
+5:77-78 bold
+6:1-2 bold
+6:6-9 bold
+6:11-14 bold
+6:16-17 bold
+6:19-21 bold
+6:23-27 bold
+6:29-30 bold
+6:32-36 bold
+6:38-43 bold
+6:70-75 dim
+6:77-78 bold
+7:1-2 bold
+7:4-6 bold
+7:8-9 bold
+7:11-17 bold
+7:77-78 bold
+8:1-2 bold
+8:77-78 bold
+9:1-2 bold
+9:4-8 bold
+9:77-78 bold
+10:1-2 bold
+10:6-6 bold
+10:72-75 dim
+10:77-78 bold
+11:1-2 bold
+11:4-7 bold
+11:77-78 bold
+12:1-65 bold
+12:67-67 dim
+12:69-69 dim
+12:71-74 dim
+12:76-78 bold
+13:1-1 bold
+13:2-3 dim
+13:5-8 bold
+13:10-12 bold
+13:14-18 bold
+13:20-77 dim
+13:78-78 bold
+14:1-1 bold
+14:2-2 dim
+14:4-7 bold
+14:9-11 bold
+14:13-17 bold
+14:19-21 bold
+14:23-25 bold
+14:27-30 bold
+14:32-34 bold
+14:77-77 dim
+14:78-78 bold
+15:1-1 bold
+15:2-2 dim
+15:77-77 dim
+15:78-78 bold
+16:1-1 bold
+16:2-2 dim
+16:77-77 dim
+16:78-78 bold
+17:1-1 bold
+17:2-2 dim
+17:77-77 dim
+17:78-78 bold
+18:1-1 bold
+18:2-2 dim
+18:77-77 dim
+18:78-78 bold
+19:1-1 bold
+19:2-64 dim
+19:66-68 dim
+19:70-71 dim
+19:73-74 dim
+19:76-77 dim
+19:78-78 bold
+20:1-1 bold
+20:78-78 bold
+21:1-1 bold
+21:4-8 bold
+21:17-17 bold
+21:27-27 bold
+21:35-35 bold
+21:44-44 bold
+21:55-55 bold
+21:65-65 bold
+21:78-78 bold
+22:1-78 bold
+23:2-6 dim
+23:8-11 dim
+23:15-19 dim
+23:21-24 dim
+23:28-28 dim
+23:30-32 dim
+23:36-36 dim
+23:38-41 dim
+23:45-45 dim
+23:47-52 dim
+23:56-56 dim
+23:58-62 dim
+23:66-66 dim
+23:68-70 dim

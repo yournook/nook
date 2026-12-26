@@ -4,7 +4,9 @@ use nook_test_support::FakeJob;
 
 use super::*;
 use crate::Error;
+use crate::event::Event;
 use crate::fix::Fault;
+use crate::prompt::{Expected, NewPrompt, PromptEdit};
 use crate::pull_request::{JobEnded, RerunAnswer};
 
 const ASKED: &str = "checks_run_again";
@@ -166,7 +168,11 @@ async fn running_again_starts_no_agent_and_pushes_nothing_and_waits_for_the_resu
 async fn a_check_that_is_cut_off_again_is_for_the_agent_until_there_is_a_new_commit() {
     let mut fixture = Fixture::with_check_cut_off().await;
     assert!(fixture.task().runs_ci_again_first());
-    let plan = fixture.scheduler.plan_fix(project(), id(1)).await.unwrap();
+    let plan = fixture
+        .scheduler
+        .plan_fix(project(), id(1), 0)
+        .await
+        .unwrap();
     let once = Fault::CheckCutOff {
         name: "test".to_owned(),
         times: 1,
@@ -187,7 +193,11 @@ async fn a_check_that_is_cut_off_again_is_for_the_agent_until_there_is_a_new_com
     assert!(!fixture.task().runs_ci_again_first());
     // Both are still there.
     assert!(fixture.task().checks_to_run_again().is_ok());
-    let plan = fixture.scheduler.plan_fix(project(), id(1)).await.unwrap();
+    let plan = fixture
+        .scheduler
+        .plan_fix(project(), id(1), 0)
+        .await
+        .unwrap();
     assert_eq!(plan.faults[0].fault.to_string(), words);
     for part in [
         "Find out why a check on GitHub was cut off: test",
@@ -246,6 +256,62 @@ async fn each_run_of_the_commit_with_a_failed_check_runs_again() {
 }
 
 #[tokio::test]
+async fn a_planned_retry_and_the_text_for_it_stay_when_the_checks_run_again() {
+    let mut fixture = Fixture::new();
+    let settings = fs::read_to_string(fixture.repo.path().join("nook.toml")).unwrap();
+    let retries = "[retry]\nmax = 2\nwait = \"1h\"\non = [\"agent\"]\n";
+    fixture.repo.write_nook_toml(&(settings + retries));
+    fixture.repo.commit("Nook retries");
+    let task = fixture.run("echo mine > code").await;
+    fixture.push(task.id).await;
+    let jobs = [FakeJob::cut_off(100, 1, "test")];
+    fixture.shows(&[(100, "test", FAILURE)], &jobs).await;
+    let scheduler = fixture.scheduler.clone();
+    let faults = scheduler.plan_fix(project(), id(1), 0).await;
+    let faults = faults.unwrap().faults();
+    // The agent of the fix fails, so the pull request still has the commit of the task.
+    let fix = scheduler.fix(project(), id(1), faults, "exit 3".to_owned(), 0, None);
+    fix.await.unwrap();
+    let failed = scheduler.wait(&project(), id(1)).await.unwrap();
+    let planned = failed.next_start().unwrap();
+    let new = NewPrompt {
+        text: "Keep the name.".to_owned(),
+        expects: Some(Expected::AutoRetry),
+    };
+    scheduler.edit_prompt(project(), id(1), new).await.unwrap();
+    let before = fixture.task();
+    assert_eq!(before.prompt_edit(), Some(PromptEdit::Add));
+    assert!(before.checks_to_run_again().is_ok());
+    let left = || {
+        let history = fixture.store().history(id(1)).unwrap();
+        (history.undelivered.prompts().to_vec(), history.asked)
+    };
+    let asked = left();
+    assert_eq!(asked.0, ["Keep the name."]);
+
+    assert_eq!(fixture.rerun().await.unwrap().checks, ["test"]);
+
+    assert_eq!(left(), asked);
+    let after = fixture.task();
+    assert_eq!(after.next_start(), Some(planned));
+    assert_eq!(after.prompt_edit(), Some(PromptEdit::Add));
+    assert_eq!((after.state, &after.reason), (before.state, &before.reason));
+
+    let starts = scheduler.clone();
+    let started = spawn_blocking(move || starts.start_planned(&project(), id(1), planned));
+    started.await.unwrap();
+    scheduler.wait(&project(), id(1)).await.unwrap();
+    let events = fixture.store().events(id(1)).unwrap().into_iter().rev();
+    let mut texts = events.filter_map(|recorded| match recorded.event {
+        Event::AgentPrompted(prompted) => Some(prompted.prompt),
+        _ => None,
+    });
+    let got = texts.next().unwrap();
+    assert!(got.contains("\n\nKeep the name.\n"), "{got}");
+    assert_eq!(left().0, NONE);
+}
+
+#[tokio::test]
 async fn an_agent_is_told_which_checks_were_cut_off_and_which_failed() {
     let mut fixture = Fixture::with_pull_request("echo mine > code").await;
     // The check of another workflow has the same name and failed.
@@ -256,7 +322,11 @@ async fn an_agent_is_told_which_checks_were_cut_off_and_which_failed() {
     let checks = [(100, "test", FAILURE), (101, "test", FAILURE)];
     fixture.shows(&checks, &jobs).await;
 
-    let plan = fixture.scheduler.plan_fix(project(), id(1)).await.unwrap();
+    let plan = fixture
+        .scheduler
+        .plan_fix(project(), id(1), 0)
+        .await
+        .unwrap();
     let was_cut_off = "It was cut off during the step step 2; it ran for 1m 30s.";
     assert_eq!(plan.prompt.matches(was_cut_off).count(), 1);
     let told = fixture.talk().await;
@@ -605,7 +675,11 @@ async fn a_job_that_was_cancelled_during_a_step_counts_as_failed() {
     assert_eq!(fixture.problems(), ["CI failed: test"]);
     let check = &fixture.status().checks[0];
     assert_eq!(check.job_end.as_ref().unwrap().how, JobEnded::Cancelled);
-    let plan = fixture.scheduler.plan_fix(project(), id(1)).await.unwrap();
+    let plan = fixture
+        .scheduler
+        .plan_fix(project(), id(1), 0)
+        .await
+        .unwrap();
     let told = "It was cancelled on GitHub during the step step 2, by somebody or at its time \
                 limit; it ran for 1m 30s.";
     assert!(plan.prompt.contains(told), "{}", plan.prompt);

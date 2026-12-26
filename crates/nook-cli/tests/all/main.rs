@@ -88,6 +88,8 @@ mod presets;
 mod project_stop;
 #[path = "../projects.rs"]
 mod projects;
+#[path = "../prompt.rs"]
+mod prompt;
 #[path = "../protect.rs"]
 mod protect;
 #[path = "../pull_request.rs"]

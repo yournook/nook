@@ -52,6 +52,7 @@ pub(crate) fn fix_plan(app: &App) -> FixPlan {
         pull_request: overview.pull_request.as_ref().map(|open| open.number),
         prompt: format!("Fix what is wrong with task {task}.\n\n## What the user asked for\n"),
         ignored_comments: 0,
+        as_of: 30,
         faults,
     }
 }

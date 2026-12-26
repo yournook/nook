@@ -1,9 +1,12 @@
 //! Tests of a task that keeps in step with the earlier one whose changes it started from.
 
+use std::iter::empty;
+
 use super::start::{EVERY_WAY, changed, start};
 use super::*;
 use crate::event::Event;
-use crate::fix::Fault;
+use crate::fix::{Fault, with_added};
+use crate::prompt::LONGEST_TEXT;
 use crate::room::tests::Fake;
 use tokio::time::timeout;
 
@@ -306,7 +309,11 @@ async fn an_update_that_conflicts_is_solved_by_the_agent() {
             (before.state, &before.commit, before.runs)
         );
         assert!(task.can_be_fixed());
-        let plan = fixture.scheduler.plan_fix(project(), id(2)).await.unwrap();
+        let plan = fixture
+            .scheduler
+            .plan_fix(project(), id(2), 0)
+            .await
+            .unwrap();
         let faults = plan.faults();
         let tasks = "task 1".to_owned();
         assert_eq!(faults, [Fault::EarlierConflict { tasks }]);
@@ -321,7 +328,7 @@ async fn an_update_that_conflicts_is_solved_by_the_agent() {
             let faults = faults.clone();
             fixture
                 .scheduler
-                .fix(project(), id(2), faults, script, None)
+                .fix(project(), id(2), faults, script, 0, None)
         };
         if is_over {
             fix(merge).await.unwrap();
@@ -342,6 +349,30 @@ async fn an_update_that_conflicts_is_solved_by_the_agent() {
     }
 }
 
+#[tokio::test]
+async fn a_fix_says_how_to_merge_also_if_many_files_conflict_and_the_texts_are_long() {
+    let writes = |what: &str| {
+        format!("for i in $(seq 60); do echo {what} > code-of-a-file-with-a-long-name-$i; done")
+    };
+    let fixture = Fixture::new();
+    fixture.pass_after(&[], &writes("mine")).await;
+    fixture
+        .change_while_the_second_runs(&writes("ours"), &writes("better"))
+        .await;
+    fixture.update_error(2).await;
+
+    let adds = LONGEST_TEXT - fixture.second().prompt.unwrap().len();
+    let plan = fixture.scheduler.plan_fix(project(), id(2), adds).await;
+
+    let plan = plan.unwrap();
+    let start = fixture.second().update_conflict.unwrap().built_on.start;
+    let evidence =
+        format!(" more, for which there is no room here\n\nTo solve it, run `git merge {start}`");
+    assert!(plan.prompt.contains(&evidence), "{}", plan.prompt);
+    assert_eq!(plan.faults[0].details.len(), 60);
+    with_added(&plan.prompt_with(&"y".repeat(adds)), empty()).unwrap();
+}
+
 /// Only the person can say what is wrong with it then.
 #[tokio::test]
 async fn a_conflict_of_a_task_that_the_user_rejected_is_not_fixed() {
@@ -351,7 +382,11 @@ async fn a_conflict_of_a_task_that_the_user_rejected_is_not_fixed() {
         .change_while_the_second_runs("echo ours > code", "echo better > code")
         .await;
     fixture.update_error(2).await;
-    fixture.scheduler.plan_fix(project(), id(2)).await.unwrap();
+    fixture
+        .scheduler
+        .plan_fix(project(), id(2), 0)
+        .await
+        .unwrap();
 
     let reason = "Not like this.".to_owned();
     let rejected = Verdict::Rejected { reason };
@@ -361,7 +396,7 @@ async fn a_conflict_of_a_task_that_the_user_rejected_is_not_fixed() {
     assert_eq!(task.state, TaskState::Failed);
     assert!(fixture.second().update_conflict.is_some());
     assert!(!fixture.second().can_be_fixed());
-    let refused = fixture.scheduler.plan_fix(project(), id(2)).await;
+    let refused = fixture.scheduler.plan_fix(project(), id(2), 0).await;
     let says = "there is nothing left to fix about task 2, so no agent was started";
     assert_eq!(refused.unwrap_err().to_string(), says);
 }

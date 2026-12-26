@@ -298,7 +298,7 @@ fn keys_of(app: &App, overview: &Task, part: Part) -> (Vec<Button>, &'static str
     };
     all.push(Button::new(KeyCode::Char('d'), "d", other));
     let start = talk::button(overview).filter(|_| can_start(overview));
-    all.extend(buttons_with(start, &Action::offered(overview)));
+    all.extend(buttons_with(start, overview, &Action::offered(overview)));
     (all, moves)
 }
 

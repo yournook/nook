@@ -60,7 +60,7 @@ What happens on GitHub decides about the task:
 | --- | --- | --- |
 | The label is added | is created | |
 | The label is removed, or the issue is closed | is dropped, with the reason | goes on, and Nook shows the change |
-| The title or the text changes | starts with the new text, or [is dropped](#an-issue-of-somebody-else) if somebody else wrote the issue | goes on with the old one, and Nook shows the change |
+| The title or the text changes | starts with the new text, or [is dropped](#an-issue-of-somebody-else) if somebody else wrote the issue. If you [changed its text yourself](prompt.md), it keeps yours, and Nook shows the change | goes on with the old one, and Nook shows the change |
 | An issue that blocks it is added or removed | waits for it, or does not any more | goes on, and Nook shows the change |
 | A [label for the priority](#labels-for-the-priority) is added or removed | gets the new priority | keeps its priority |
 

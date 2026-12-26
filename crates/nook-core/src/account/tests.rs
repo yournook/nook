@@ -613,7 +613,12 @@ async fn a_conversation_goes_on_only_in_its_own_account() {
     let env = BTreeMap::from([("ANTHROPIC_API_KEY".to_owned(), "key".to_owned())]);
     let why = "it needs the account \"company\", but ANTHROPIC_API_KEY in its environment decides \
                about the login";
-    assert_eq!(check(&env), Err(Obstacle::Lasting(why.to_owned())));
+    let in_the_way = |is_being_removed| Obstacle::Overridden {
+        variable: "ANTHROPIC_API_KEY",
+        name: name("company"),
+        is_being_removed,
+    };
+    assert_eq!(check(&env), Err(in_the_way(false)));
     let decided = fixture.environment.with_overrides(&env);
     assert_eq!(text(&begin(&of_work, &decided).await.unwrap_err()), why);
 
@@ -830,7 +835,10 @@ async fn a_file_that_cannot_be_read_stops_new_agents_and_the_clients_know_why() 
         panic!("{checked:?}");
     };
     assert!(why.contains("accounts.toml"), "{why}");
-    assert_eq!(fixture.accounts.removed(&of_work), None);
+    assert_eq!(
+        fixture.accounts.lasting(&of_work, &fixture.environment),
+        None
+    );
     let error = text(&fixture.accounts.look_again().unwrap_err());
     assert!(error.contains("accounts.toml"), "{error}");
     let seen = fixture.accounts.watch().borrow().clone();
@@ -1116,7 +1124,15 @@ async fn a_start_waits_for_the_end_of_a_removal_and_then_does_what_is_true() {
             }
             // Nobody says meanwhile that the conversation is lost.
             assert_eq!(accounts.check(Some(&of_work), &BTreeMap::new()), Ok(()));
-            assert_eq!(accounts.removed(&of_work), None);
+            assert_eq!(accounts.lasting(&of_work, &fixture.environment), None);
+            // Nor that it will be there once a variable is removed.
+            let key = Environment::from_iter([("ANTHROPIC_API_KEY", "key")]);
+            let in_the_way = Obstacle::Overridden {
+                variable: "ANTHROPIC_API_KEY",
+                name: name("work"),
+                is_being_removed: true,
+            };
+            assert_eq!(accounts.lasting(&of_work, &key), Some(in_the_way));
             assert_eq!(accounts.needed(claude(), Wanted::Chosen), work);
             drop(question);
             tokio::join!(new, old)
@@ -1133,7 +1149,10 @@ async fn a_start_waits_for_the_end_of_a_removal_and_then_does_what_is_true() {
             assert_eq!(new, None);
             let why = "its last conversation began in the account \"work\", which was removed";
             assert_eq!(text(&old.unwrap_err()), why);
-            assert_eq!(accounts.removed(&of_work).as_deref(), Some(why));
+            assert_eq!(
+                accounts.lasting(&of_work, &fixture.environment),
+                Some(Obstacle::Lasting(why.to_owned()))
+            );
         }
     }
 }
@@ -1161,8 +1180,8 @@ async fn a_conversation_is_lost_only_once_nothing_brings_its_account_back() {
         assert_eq!(text(&old.await.unwrap_err()), why);
         let check = || accounts.check(Some(&of_work), &BTreeMap::new());
         assert_eq!(check(), Err(obstacle(why.to_owned())));
-        let removed = accounts.removed(&of_work);
-        assert_eq!(removed.as_deref(), is_lost.then_some(why));
+        let removed = accounts.lasting(&of_work, &fixture.environment);
+        assert_eq!(removed, is_lost.then(|| Obstacle::Lasting(why.to_owned())));
         // The person has agreed that new agents use the default one.
         assert_eq!(fixture.begin(&fixture.environment).await.1, None);
         assert_eq!(accounts.needed(claude(), Wanted::Chosen), None);

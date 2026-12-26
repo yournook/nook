@@ -177,6 +177,11 @@ fn given_up(size: Size) -> App {
     app
 }
 
+/// A task that Nook retries by itself.
+fn retried(size: Size) -> App {
+    with_text(Scheme::Dark, size, waits_for_retry(), "")
+}
+
 /// A push of commits into the pull request that is open.
 fn push(size: Size) -> App {
     let mut app = chosen(11)(size);
@@ -242,6 +247,8 @@ pub(crate) fn dialogs() -> Vec<(&'static str, Make)> {
         ),
         ("change", after(chosen(23), &["C"])),
         ("change-given-up", Box::new(given_up)),
+        ("prompt-change", after(chosen(23), &["E", " and 0.4.1"])),
+        ("prompt-add", after(retried, &["E", "Keep the old name"])),
         ("pull-request", after(chosen(11), &["p"])),
         ("pull-request-asking", asking(chosen(11), "p")),
         ("pull-request-no-plan", without(chosen(11), "p")),
@@ -285,6 +292,8 @@ pub(crate) fn refused_dialogs() -> Vec<(&'static str, Make)> {
         "fix-text",
         "new-task-text",
         "new-task-from-issue",
+        "prompt-change",
+        "prompt-add",
         "pull-request",
         "pull-request-push",
         "merge",

@@ -1,0 +1,61 @@
+{
+  "type": "edit_prompt",
+  "project": "app",
+  "task": 7,
+  "text": "keep the old name"
+}
+{
+  "type": "edit_prompt",
+  "project": "app",
+  "task": 7,
+  "text": "keep the old name",
+  "expects": {
+    "unstarted": "rename it"
+  }
+}
+{
+  "type": "edit_prompt",
+  "project": "app",
+  "task": 7,
+  "text": "keep the old name",
+  "expects": {
+    "unstarted": null
+  }
+}
+{
+  "type": "edit_prompt",
+  "project": "app",
+  "task": 7,
+  "text": "keep the old name",
+  "expects": "auto_retry"
+}
+{
+  "type": "event",
+  "seq": 35,
+  "task": 7,
+  "recorded_at_ms": 1700000000035,
+  "kind": "prompt_changed",
+  "data": {
+    "prompt": "rename it"
+  }
+}
+{
+  "type": "event",
+  "seq": 36,
+  "task": 7,
+  "recorded_at_ms": 1700000000036,
+  "kind": "prompt_changed",
+  "data": {
+    "prompt": null
+  }
+}
+{
+  "type": "event",
+  "seq": 37,
+  "task": 7,
+  "recorded_at_ms": 1700000000037,
+  "kind": "prompt_added",
+  "data": {
+    "prompt": "keep the old name"
+  }
+}

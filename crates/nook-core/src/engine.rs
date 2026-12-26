@@ -188,6 +188,9 @@ impl Engine {
                 task,
                 change,
             } => s.change_task(project, task, change).await?.into(),
+            Request::EditPrompt { project, task, new } => {
+                s.edit_prompt(project, task, new).await?.into()
+            }
             Request::ShowTask { project, task } => {
                 Response::TaskDetails(Box::new(s.task_details(&project, task).await?))
             }
@@ -248,17 +251,24 @@ impl Engine {
                 project,
                 task,
                 prompt,
-            } => s.resume(project, task, prompt).await?.into(),
-            Request::PlanFix { project, task } => {
-                Response::FixPlan(Box::new(s.plan_fix(project, task).await?))
-            }
+                or_retry,
+            } => s.resume(project, task, prompt, or_retry).await?.into(),
+            Request::PlanFix {
+                project,
+                task,
+                adds,
+            } => Response::FixPlan(Box::new(s.plan_fix(project, task, adds).await?)),
             Request::FixTask {
                 project,
                 task,
                 faults,
                 prompt,
+                as_of,
                 agent,
-            } => s.fix(project, task, faults, prompt, agent).await?.into(),
+            } => {
+                let fix = s.fix(project, task, faults, prompt, as_of, agent);
+                fix.await?.into()
+            }
             Request::ListIssues { project } => Response::OpenIssues(s.open_issues(project).await?),
             Request::ReadIssue { project, number } => {
                 Response::Issue(s.named_issue(project, number).await?)

@@ -97,6 +97,7 @@ impl Patience {
             | Request::CountOperations { .. }
             | Request::ListCommits { .. }
             | Request::ChangeTask { .. }
+            | Request::EditPrompt { .. }
             | Request::PlanBehind { .. }
             | Request::ListProjects { .. }
             | Request::FindProject { .. }

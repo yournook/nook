@@ -5,6 +5,7 @@ use clap::{ArgGroup, Args};
 use nook_core::dependency;
 use nook_core::protocol::Request;
 use nook_core::queue::{Priority, Reschedule};
+use nook_core::status::TaskReport;
 use nook_core::task::{TaskId, TaskState};
 
 use crate::Here;
@@ -16,7 +17,8 @@ use crate::Here;
 /// its place among the tasks with the same priority.
 ///
 /// If a task was dropped or cleaned, those that wait for it need you: take the
-/// dependency away with `--not-after`, or drop them too. Nook does neither by itself.
+/// dependency away with `--not-after`, or drop them too. `nook task behind` does either for
+/// all of them at once. Nook does neither by itself.
 ///
 /// It is refused, and nothing changes, if the task has started, if tasks would wait for
 /// each other in a circle, or if no agent has the name.
@@ -65,11 +67,22 @@ pub fn change(here: &mut Here, args: ChangeArgs) -> anyhow::Result<()> {
             agent,
         },
     })?;
-    let now = match task.state {
-        TaskState::Waiting => dependency::describe(&task.held_back_by, &task.blocked_by),
+    println!("changed task {id}, which {}", now(&task));
+    Ok(())
+}
+
+/// What `task`, which waited to start, does after the change.
+pub(super) fn now(task: &TaskReport) -> String {
+    match task.state {
+        TaskState::Waiting => {
+            let turn = task.turn.as_ref();
+            let conflict = turn.and_then(|turn| turn.open_conflict(&task.held_back_by));
+            conflict.map_or_else(
+                || dependency::describe(&task.held_back_by, &task.blocked_by),
+                |conflict| format!("waits because {conflict}"),
+            )
+        }
         TaskState::Queued => "is queued".to_owned(),
         _ => "started".to_owned(),
-    };
-    println!("changed task {id}, which {now}");
-    Ok(())
+    }
 }

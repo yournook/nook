@@ -493,7 +493,7 @@ logs
 $ nook status 22
 task 22 waiting
   waiting    waits for task 8 (cleaned, so it never passes), task 11 (failed) · needs you
-  needs you  run `nook task change 22 --not-after 8`, or give it up with `nook task drop 22`
+  needs you  run `nook task change 22 --not-after 8`, or give it up with `nook task drop 22`; for all that are stuck, run `nook task behind 8`
   queue      no place in the order yet, waited 5m
   reason     a task that it needs is not done
   branch     nook/22

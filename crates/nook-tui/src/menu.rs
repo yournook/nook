@@ -1,5 +1,6 @@
 //! The list of everything that can be done on the screen, with its keys.
 
+use nook_core::task::Task;
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use ratatui::layout::Rect;
 
@@ -219,9 +220,7 @@ impl App {
                 let name = format!("show {}", number.name());
                 entries.push(does("P", KeyCode::Char('P'), name));
             }
-            if overview.note.is_some() {
-                entries.push(does("I", KeyCode::Char('I'), "open an issue from the note"));
-            }
+            entries.extend(self.what_is_left_of(overview));
             if !entries.is_empty() {
                 all.push(Section {
                     title: format!("task {}", overview.id),
@@ -241,6 +240,18 @@ impl App {
             entries: self.ways(),
         });
         all
+    }
+
+    /// What a person can do about the note of a task and the tasks that are stuck with it.
+    fn what_is_left_of(&self, task: &Task) -> Vec<Entry> {
+        let mut entries = Vec::new();
+        if task.note.is_some() {
+            entries.push(does("I", KeyCode::Char('I'), "open an issue from the note"));
+        }
+        if self.has_behind(task) {
+            entries.push(does("B", KeyCode::Char('B'), "plan what is stuck"));
+        }
+        entries
     }
 
     /// The keys that only move, on the screen that is shown.

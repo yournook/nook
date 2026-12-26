@@ -1,5 +1,6 @@
 //! `nook task`: manage the tasks of a project.
 
+pub mod behind;
 pub mod change;
 pub mod fix;
 pub mod log;
@@ -219,6 +220,7 @@ pub enum TaskCommand {
     },
     Fix(fix::FixArgs),
     Change(change::ChangeArgs),
+    Behind(behind::BehindArgs),
     Pr(pull_request::PrArgs),
     Merge(pull_request::MergeArgs),
     ClosePr(pull_request::ClosePrArgs),
@@ -233,9 +235,9 @@ pub enum TaskCommand {
     /// checked out in it. Stop an active task first, and wait for one that is
     /// being pushed.
     ///
-    /// The tasks that wait for it need you then: take the dependency away with
-    /// `nook task change`, or drop them too. They also go on once you retry this one
-    /// and it passes.
+    /// The tasks that wait for it need you then. In a terminal, the command shows them and
+    /// asks what to do with them, as `nook task behind` does later. They also go on once
+    /// you retry this one and it passes.
     ///
     /// `nook status --closed` lists the task, and `nook task retry` runs it again
     /// from its branch. Use `nook task clean` after you merged the branch.
@@ -253,8 +255,8 @@ pub enum TaskCommand {
     ///
     /// A task that is waiting or queued for a retry is cancelled, and its worktree is
     /// removed as for a finished one. A cleaned task never passes, so the tasks that wait
-    /// for it need you: take the dependency away with `nook task change`, or drop them
-    /// too.
+    /// for it need you. In a terminal, the command shows them and asks what to do with them,
+    /// as `nook task behind` does later.
     ///
     /// The branch is deleted only if it is merged into the base branch. A
     /// worktree with uncommitted changes is not removed, and a task that is
@@ -330,6 +332,7 @@ pub fn run(daemon: &Address, command: TaskCommand) -> anyhow::Result<()> {
         TaskCommand::Resume(args) => return resume::resume(&mut here, args),
         TaskCommand::Fix(args) => return fix::fix(&mut here, args),
         TaskCommand::Change(args) => return change::change(&mut here, args),
+        TaskCommand::Behind(args) => return behind::behind(&mut here, &args),
         TaskCommand::Pr(args) => return pull_request::open_pull_request(&mut here, args),
         TaskCommand::Merge(args) => return pull_request::merge(&mut here, args),
         TaskCommand::ClosePr(args) => return pull_request::close_pull_request(&mut here, args),
@@ -343,6 +346,7 @@ pub fn run(daemon: &Address, command: TaskCommand) -> anyhow::Result<()> {
                 Response::TaskDropped(ended) => print_ended(&ended, drop_summary),
                 other => return Err(client::unexpected(other)),
             }
+            behind::offer(&mut here, id);
         }
         TaskCommand::Clean { task_id: id } => {
             match here
@@ -352,6 +356,7 @@ pub fn run(daemon: &Address, command: TaskCommand) -> anyhow::Result<()> {
                 Response::TaskCleaned(ended) => print_ended(&ended, clean_summary),
                 other => return Err(client::unexpected(other)),
             }
+            behind::offer(&mut here, id);
         }
         // The parser makes sure that the ID is missing only with `--all`.
         TaskCommand::DeleteLogs { task_id: id, .. } => {

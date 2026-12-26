@@ -1,0 +1,129 @@
+ nook app  ? help                   4 need you  1/4 running  1 queued  2 closed
+ Needs you 4
+  ? 6   Log requests to a file            why                                1m
+  ? 4   Describe the new parser           task 1 was dropped · after tas… after
+  ? 3   Measure the new parser            task 1 was dropped                40s
+ ▌? 2   Use the new parser                task 1 was dropped · 1 waits      40s
+ Working 1
+  ╭─ Drop what is behind task 1 ───────────────────────────────────────── ✕ ─╮m
+ Q│ This drops tasks 2, 3, 4.                                                │
+  │                                                                          │m
+  │    2 Use the new parser                                 waits for it     │
+  │    3 Measure the new parser                             waits for it     │
+  │    4 Describe the new parser                            through another  │
+  │                                                                          │
+  │                                                                          │
+  │  enter drop them all   esc back                                          │
+  ╰──────────────────────────────────────────────────────────────────────────╯
+
+
+
+
+
+
+  space keys   enter open   C change   D drop   n new   o task
+--- styles
+0:1-4 bold
+0:6-8 bold
+0:11-11 bold
+0:35-35 reversed
+0:36-36 bold | reversed
+0:37-37 reversed
+0:38-41 bold | reversed
+0:42-42 reversed
+0:43-45 bold | reversed
+0:46-46 reversed
+0:48-50 dim
+0:52-58 dim
+0:61-61 dim
+0:63-68 dim
+0:71-71 dim
+0:73-78 dim
+1:1-5 bold
+1:7-9 bold
+1:11-11 dim
+2:2-2 bold
+2:4-4 dim
+2:8-10 bold
+2:12-19 bold
+2:21-22 bold
+2:24-24 bold
+2:26-29 bold
+2:77-78 dim
+3:2-2 bold
+3:4-4 dim
+3:8-15 bold
+3:17-19 bold
+3:21-23 bold
+3:25-30 bold
+3:74-78 bold
+4:2-2 bold
+4:4-4 dim
+4:8-14 bold
+4:16-18 bold
+4:20-22 bold
+4:24-29 bold
+4:76-78 dim
+5:2-2 bold
+5:4-4 dim
+5:8-10 bold
+5:12-14 bold
+5:16-18 bold
+5:20-25 bold
+5:76-78 dim
+6:1-7 bold
+6:9-9 dim
+7:2-3 bold
+7:5-8 bold
+7:10-13 bold
+7:15-16 bold
+7:18-23 bold
+7:25-28 bold
+7:30-30 bold
+7:32-72 bold
+7:74-74 bold
+7:76-77 bold
+7:78-78 dim
+8:1-1 bold | dim
+8:2-2 bold
+8:77-77 bold
+9:2-2 bold
+9:77-77 bold
+9:78-78 dim
+10:2-2 bold
+10:60-64 dim
+10:66-68 dim
+10:70-71 dim
+10:77-77 bold
+11:2-2 bold
+11:60-64 dim
+11:66-68 dim
+11:70-71 dim
+11:77-77 bold
+12:2-2 bold
+12:60-66 dim
+12:68-74 dim
+12:77-77 bold
+13:2-2 bold
+13:77-77 bold
+14:2-2 bold
+14:77-77 bold
+15:2-2 bold
+15:4-4 reversed
+15:5-9 bold | reversed
+15:10-10 reversed
+15:11-14 bold | reversed
+15:15-15 reversed
+15:16-19 bold | reversed
+15:20-20 reversed
+15:21-23 bold | reversed
+15:24-24 reversed
+15:27-29 bold
+15:77-77 bold
+16:2-77 bold
+23:2-6 bold
+23:15-19 bold
+23:28-28 bold
+23:39-39 bold
+23:48-48 bold
+23:56-56 bold

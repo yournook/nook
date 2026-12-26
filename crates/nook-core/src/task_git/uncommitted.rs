@@ -10,25 +10,16 @@ use super::{Compared, TaskGit, gitlinks, known_path, paths, remove};
 use crate::Error;
 use crate::git::STATUS;
 
-/// What [`TaskGit::uncommitted`] found.
-#[derive(Debug)]
-pub(crate) struct Uncommitted {
-    /// The changes as [`STATUS`] prints them, also those in submodules.
-    pub(crate) changes: Vec<String>,
-    /// The paths of the submodules, without those in other submodules.
-    pub(crate) submodules: Vec<PathBuf>,
-}
-
 impl TaskGit {
-    /// What is not committed in the worktree. What somebody has staged there or in a submodule
-    /// counts too. Ignored files do not, but those in a submodule without a repository do,
-    /// because nothing says which files it had. A file that a sparse checkout leaves out is no
-    /// change, whatever the index of the worktree says.
+    /// What is not committed in the worktree, as [`STATUS`] prints it. What somebody has staged
+    /// there or in a submodule counts too. Ignored files do not, but those in a submodule without
+    /// a repository do, because nothing says which files it had. A file that a sparse checkout
+    /// leaves out is no change, whatever the index of the worktree says.
     ///
     /// # Errors
     ///
     /// Fails if git fails, or if a submodule cannot be compared.
-    pub(crate) fn uncommitted(&self) -> Result<Uncommitted, Error> {
+    pub(crate) fn uncommitted(&self) -> Result<Vec<String>, Error> {
         let copy = self.index.with_extension("own");
         let found = self
             .copy_marked(&copy)
@@ -38,7 +29,7 @@ impl TaskGit {
     }
 
     /// What differs from `copy`, that of the index of the worktree itself, or else from that index.
-    fn uncommitted_in(&self, copy: Option<&Path>) -> Result<Uncommitted, Error> {
+    fn uncommitted_in(&self, copy: Option<&Path>) -> Result<Vec<String>, Error> {
         let git = |args: &[&str]| match copy {
             Some(copy) => self.git_in(&self.worktree, copy, args),
             None => self.git_with_its_index(args),
@@ -46,16 +37,11 @@ impl TaskGit {
         let status = git(&STATUS);
         let mut changes = status.args(["--ignore-submodules=dirty"]).entries()?;
         let entries = git(&["ls-files", "--stage", "-z"]).text()?;
-        let mut submodules = Vec::new();
         for (path, commit) in gitlinks(&entries) {
             let path = known_path(path)?;
             self.compare_submodule(path, commit, Compared::All, &mut changes)?;
-            submodules.push(path.to_path_buf());
         }
-        Ok(Uncommitted {
-            changes,
-            submodules,
-        })
+        Ok(changes)
     }
 
     /// The files in the directory of the submodule at `path`, which has no `.git`, also ignored

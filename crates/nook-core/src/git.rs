@@ -8,6 +8,7 @@ mod version;
 use std::ffi::OsStr;
 use std::fmt;
 use std::fs::File;
+use std::os::unix::ffi::OsStrExt as _;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 
@@ -221,10 +222,11 @@ impl Git {
             .map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
     }
 
-    /// The path that git prints.
+    /// The path that git prints, also if it is not UTF-8.
     pub(crate) fn path(self) -> Result<PathBuf, Error> {
-        self.text()
-            .map(|path| PathBuf::from(path.trim_end_matches('\n')))
+        let printed = self.bytes()?;
+        let path = printed.strip_suffix(b"\n").unwrap_or(&printed);
+        Ok(OsStr::from_bytes(path).into())
     }
 
     /// The entries that git prints with a zero byte after each, as it does with `-z`.
@@ -303,7 +305,10 @@ pub(crate) fn without_logins(text: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    use std::ffi::OsStr;
     use std::fs;
+    use std::os::unix::ffi::OsStrExt as _;
+    use std::path::Path;
     use std::process::Command;
 
     use nook_test_support::{TempHome, TestRepo, write_executable};
@@ -370,6 +375,19 @@ mod tests {
             failed.unwrap_err().to_string(),
             "git merge-base HEAD nonsense failed: fatal: Not a valid object name nonsense"
         );
+    }
+
+    /// Git prints it although no file here may be able to have this name.
+    #[test]
+    fn a_path_keeps_every_byte() {
+        let home = TempHome::new();
+        let repo = TestRepo::init(home.path().join("repo"));
+        let name = OsStr::from_bytes(b"it's \xff\n");
+        let args = ["rev-parse", "--git-path"].map(OsStr::new);
+
+        let path = git(repo.path(), args).args([name]).path().unwrap();
+
+        assert_eq!(path, Path::new(".git").join(name));
     }
 
     /// The agent can write the commit graph, a cache in which Git looks up the parents of

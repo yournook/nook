@@ -64,6 +64,9 @@
       "directories": [
         "node_modules"
       ]
-    }
+    },
+    "in_submodules": [
+      "c0de"
+    ]
   }
 }

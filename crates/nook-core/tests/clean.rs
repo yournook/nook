@@ -73,6 +73,10 @@ impl Fixture {
         self.nook.project_lock(&self.project)
     }
 
+    fn index(&self, task: &Task) -> PathBuf {
+        self.nook.task_index(&self.project, task.id)
+    }
+
     fn base(&self) -> String {
         default_branch(self.repo.path()).unwrap()
     }
@@ -174,8 +178,9 @@ impl Fixture {
     fn clean(&mut self, task: &Task) -> Result<worktree::Ended<Outcome>, Error> {
         let base = self.base();
         let lock = self.lock();
+        let index = self.index(task);
         let repo = self.repo.path();
-        worktree::clean(&mut self.store, &lock, repo, task.id, &base, None)
+        worktree::clean(&mut self.store, &lock, repo, index, task.id, &base, None)
     }
 
     /// Cleans `task` with `command` as the teardown. In it, `HOME` is the directory of the
@@ -204,7 +209,7 @@ impl Fixture {
                 .collect(),
             logs: self.nook.task_logs(&self.project, task.id),
         };
-        let (base, lock) = (self.base(), self.lock());
+        let (base, lock, index) = (self.base(), self.lock(), self.index(task));
         let (store, repo) = (&mut self.store, self.repo.path());
         let runtime = runtime();
         // As in the daemon, it blocks a thread that is not that of the runtime.
@@ -213,7 +218,7 @@ impl Fixture {
             let cleaning = scope.spawn(|| {
                 let _done = done;
                 let _entered = runtime.enter();
-                worktree::clean(store, &lock, repo, task.id, &base, Some(&teardown))
+                worktree::clean(store, &lock, repo, index, task.id, &base, Some(&teardown))
             });
             // It is never sent, but its sender goes when the thread ends.
             let _ = runtime.block_on(ended);
@@ -544,11 +549,12 @@ fn a_missing_base_branch_changes_nothing() {
     let task = fixture.task_with_worktree("nook/1", &TO_PASSED);
     let before = fixture.refs_and_worktrees();
 
-    let lock = fixture.lock();
+    let (lock, index) = (fixture.lock(), fixture.index(&task));
     let error = worktree::clean(
         &mut fixture.store,
         &lock,
         fixture.repo.path(),
+        index,
         task.id,
         "nope",
         None,

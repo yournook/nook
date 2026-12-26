@@ -150,6 +150,7 @@ mod tests {
     use crate::refs::GitSettings;
     use crate::store::fixture::{Fixture, created};
     use crate::task_git::TaskGit;
+    use crate::task_git::fixture::{Fixture as WithSubmodules, SUBMODULES};
 
     #[test]
     fn the_diff_has_all_work_since_the_base_commit_and_changes_nothing() {
@@ -202,5 +203,46 @@ mod tests {
         assert_eq!(files, expected);
         drop(diff);
         assert!(!dir.exists());
+    }
+
+    /// Git would run it to see whether something in there is not committed.
+    #[test]
+    fn no_program_of_a_submodule_runs_for_the_diff_and_another_commit_in_one_is_in_it() {
+        for submodule in SUBMODULES {
+            let (store, fixture) = (Fixture::new(), WithSubmodules::new());
+            let (home, repo) = (fixture.home.path(), &fixture.repo);
+            let base = repo.head();
+            let config = config::Worktree {
+                base: None,
+                setup: None,
+                setup_timeout: Duration::from_mins(1),
+                copy: Vec::new(),
+                shared: Vec::new(),
+            };
+            let mut store = store.open();
+            let id = store.create_task(|_| created("nook/1")).unwrap().id;
+            let git = Arc::new(fixture.git());
+            let settings = Arc::new(GitSettings::read(&git).unwrap());
+            let commit = fixture.commit_in("sub");
+            repo.write(format!("{submodule}/file"), "y\n");
+            fixture.has_run();
+
+            let source = Source {
+                git: &git,
+                settings: &settings,
+                base_commit: &base,
+                config: &config,
+                dir: home.join("during"),
+            };
+            let preparation = Preparation::new(&store, id, &source, false).unwrap();
+            let diff = preparation.run().unwrap().unwrap();
+
+            assert!(!fixture.has_run(), "{submodule}");
+            let diff = fs::read_to_string(diff.path()).unwrap();
+            let line = format!("\n+Subproject commit {commit}\n");
+            assert!(diff.contains(&line), "{diff}");
+            repo.git(&["status"]);
+            assert!(fixture.has_run(), "git alone runs it");
+        }
     }
 }

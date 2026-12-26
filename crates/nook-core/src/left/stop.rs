@@ -19,8 +19,7 @@ use tokio::time::{Instant, sleep};
 #[cfg(not(target_os = "linux"))]
 use super::macos::{running, working_dirs};
 use crate::Error;
-use crate::event::{Event, LeftProcess};
-use crate::store::EventStore;
+use crate::event::LeftProcess;
 use crate::supervisor::{GRACE, KILL_DEADLINE};
 use crate::task::Task;
 use crate::task_dir::Whose;
@@ -83,22 +82,16 @@ pub(crate) struct Owner {
 /// that belong to it may serve somebody else by now, so they go on, and the log names them. So
 /// does one of which the system does not say where it works. Returns those that go on.
 ///
-/// Must be called when no step of the task runs.
+/// Must be called when no step of the task runs. They have `named` these when they ended.
 ///
 /// # Errors
 ///
 /// Fails if the processes cannot be listed, or if one still runs at the end.
 pub(crate) async fn stop(
-    store: &EventStore,
     task: &Task,
     temporary: &Path,
+    named: Vec<LeftProcess>,
 ) -> Result<Vec<LeftProcess>, Error> {
-    let recorded = store.events(task.id)?.into_iter();
-    let named = recorded.filter_map(|recorded| match recorded.event {
-        Event::ProcessesLeft(left) => Some(left.processes),
-        _ => None,
-    });
-    let named = named.flatten().collect();
     let owner = Owner::new(task.id.into(), &task.worktree, temporary, named);
     owner.stop_all().await
 }

@@ -19,13 +19,13 @@ use crate::Error;
 use crate::delete::remove_all;
 use crate::error::describe;
 use crate::event::LeftProcess;
-use crate::left::remove::remove_temporary;
+use crate::left::recorded::{RecordedLeft, this_boot};
+use crate::left::remove::{NeededBy, remove_temporary};
 use crate::left::stop::Owner;
 use crate::lock::ProjectLock;
 use crate::paths::NookDir;
 use crate::private;
 use crate::project::ProjectName;
-use crate::recovery::boot_id;
 use crate::store::EventStore;
 use crate::task_dir::{self, Whose};
 
@@ -33,8 +33,9 @@ use crate::task_dir::{self, Whose};
 #[derive(Debug, Default, Serialize, Deserialize)]
 struct Left {
     processes: Vec<LeftProcess>,
-    /// The boot of the computer in which a trial can have left others too, because its records
-    /// could not be read before they went. None of them runs after the next start.
+    /// The boot of the computer in which a trial can have left others too, because a step could not
+    /// name what it left, or because the records of the trial could not be read before they went.
+    /// None of them runs after the next start.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     unknown_in: Option<String>,
 }
@@ -76,21 +77,15 @@ pub(crate) fn is_any(nook: &NookDir, project: &ProjectName) -> bool {
 /// Fails if the names of the processes cannot be read or written, or as [`Owner::stop_all`] does.
 /// The temporary files stay then.
 pub(crate) fn remove(nook: &NookDir, project: &ProjectName) -> Result<Vec<LeftProcess>, Error> {
-    add(nook, project, recorded(nook, project)?, None)?;
+    let (processes, unknown_in) = recorded(nook, project)?;
+    add(nook, project, processes, unknown_in)?;
     let going_on = stop(nook, project)?;
     let unknown_in = match read(nook, project)?.unknown_in {
         Some(boot) => Some(this_boot()?).filter(|this| *this == boot),
         None => None,
     };
-    if unknown_in.is_some() {
-        tracing::info!(
-            %project,
-            "kept the temporary files of the trials until the computer starts again, because \
-             nobody knows what still needs them"
-        );
-    } else {
-        remove_temporary(nook, project, Whose::Trial, going_on.is_empty());
-    }
+    let needed_by = NeededBy::from(&going_on, unknown_in.is_some());
+    remove_temporary(nook, project, Whose::Trial, needed_by);
     let left = Left {
         processes: going_on.clone(),
         unknown_in,
@@ -112,7 +107,7 @@ pub(super) fn stop(nook: &NookDir, project: &ProjectName) -> Result<Vec<LeftProc
 /// records go. If the records cannot be read, it keeps that some are unknown.
 pub(super) fn keep_names(nook: &NookDir, project: &ProjectName) -> Result<(), Error> {
     let (processes, unknown_in) = match recorded(nook, project) {
-        Ok(processes) => (processes, None),
+        Ok(recorded) => recorded,
         Err(error) => {
             // Otherwise a broken database would keep the trial, and every later one from starting.
             let error = describe(&error);
@@ -125,16 +120,27 @@ pub(super) fn keep_names(nook: &NookDir, project: &ProjectName) -> Result<(), Er
     add(nook, project, processes, unknown_in)
 }
 
-/// The processes that the records of a trial name, or none if there are no records.
-fn recorded(nook: &NookDir, project: &ProjectName) -> Result<Vec<LeftProcess>, Error> {
+/// The processes that the records of a trial name, or none if there are no records, and this boot
+/// if there can be others.
+fn recorded(
+    nook: &NookDir,
+    project: &ProjectName,
+) -> Result<(Vec<LeftProcess>, Option<String>), Error> {
     let trial = nook.trial(project);
     let found = fs::symlink_metadata(trial.database(project));
     // Records that only cannot be looked up can name some.
     if found.is_err_and(|error| error.kind() == io::ErrorKind::NotFound) {
-        return Ok(Vec::new());
+        return Ok((Vec::new(), None));
     }
-    let recorded = EventStore::open(&trial, project)?.processes_left()?;
-    Ok(recorded.into_values().flatten().collect())
+    let store = EventStore::open(&trial, project)?;
+    let (mut processes, mut unknown_in) = (Vec::new(), None);
+    // Only one task stands for a trial, and there is none if the trial got no further.
+    for task in store.tasks()? {
+        let recorded = RecordedLeft::of_task(&store, task.id)?;
+        unknown_in = unknown_in.or(recorded.unknown_in_this_boot()?);
+        processes.extend(recorded.processes);
+    }
+    Ok((processes, unknown_in))
 }
 
 /// Adds `new` processes to those of earlier trials, and with `unknown_in`, that there can be
@@ -153,10 +159,6 @@ fn add(
     left.processes.extend(new);
     left.unknown_in = unknown_in.or(left.unknown_in);
     write(nook, project, &left)
-}
-
-fn this_boot() -> Result<String, Error> {
-    boot_id().map_err(|error| Error::failed("could not read the boot ID", error))
 }
 
 /// What earlier trials left.

@@ -191,6 +191,7 @@ mod tests {
             environment: &BTreeMap::from([("HOME".into(), "/home/me".into())]),
             temporary: None,
             worktree: "/w".as_ref(),
+            reads: &[],
             files: "/n/files".as_ref(),
             nook: "/nook".as_ref(),
             conversation,

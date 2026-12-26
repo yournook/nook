@@ -266,6 +266,8 @@ mod tests {
             environment: &BTreeMap::from_iter(home),
             temporary: None,
             worktree: Path::new("/w"),
+            // It can read them already, and `--add-dir` would let it write there.
+            reads: &["/src/api"],
             files: Path::new("/n/files"),
             nook: Path::new("/it's/nook"),
             conversation: Conversation::New("new"),

@@ -16,8 +16,8 @@ use crate::during::{self, GatesDuring};
 use crate::event::{
     AccountUsed, AgentNote, AgentUnheard, BuiltOn, CheckResult, ChecksNotRunAgain, ConfigRecorded,
     Decision, DiffSummary, Event, PlannedCheck, ProcessGroupStarted, ProcessesLeft, RecordedEvent,
-    RefsChanged, Risk, SessionReported, Signal, StateChanged, TaskCreated, Update, Verdict,
-    WorktreePrepared,
+    RefChange, RefsChanged, Replanned, Risk, SessionReported, Signal, StateChanged, TaskCreated,
+    Update, Verdict, WorktreePrepared,
 };
 use crate::fix::Fault;
 use crate::issue::Issue;
@@ -157,6 +157,23 @@ pub(crate) struct Run {
 }
 
 impl Run {
+    /// The branches that were pulled while its agent and its checks went on.
+    ///
+    /// Each comparison is with the last start of the run, and it can have several: when the
+    /// conversation of its agent was gone, and when its checks began again. What a later comparison
+    /// says about the same commit of a branch replaces what an earlier one said.
+    pub(crate) fn pulled(&self) -> Vec<RefChange> {
+        let mut pulled: Vec<RefChange> = Vec::new();
+        for found in &self.ref_changes {
+            pulled.retain(|earlier| {
+                let mut now = found.changes.iter().chain(&found.pulled);
+                !now.any(|change| (&change.name, &change.old) == (&earlier.name, &earlier.old))
+            });
+            pulled.extend(found.pulled.iter().cloned());
+        }
+        pulled
+    }
+
     /// Which pass over the checks the last one is, counted from 1.
     fn pass(&self) -> u32 {
         self.restarts + 1
@@ -263,7 +280,6 @@ impl History {
         history
     }
 
-    #[expect(clippy::too_many_lines, reason = "it has one arm for each event")]
     fn apply(&mut self, event: Event) {
         let number = self.run();
         let run = self.runs.last_mut().expect("there is a run");
@@ -300,16 +316,10 @@ impl History {
                 }
                 self.tell();
             }
-            Event::AgentExtended(added) => {
-                if let Some(last) = self.agent_runs.last_mut() {
-                    last.added = added;
-                }
-            }
-            Event::AccountTaken(taken) => {
-                if let Some(last) = self.agent_runs.last_mut() {
-                    last.account = taken.account;
-                }
-            }
+            Event::ConversationLeft(_) => self.undelivered.begin(),
+            Event::AgentExtended(added) => self.in_last_run(|last| last.added = added),
+            Event::AccountTaken(taken) => self.in_last_run(|last| last.account = taken.account),
+            Event::ReposGiven(repos) => self.in_last_run(|last| last.repositories = Some(repos)),
             Event::NoteLeft(note) => self.take_note(number, note),
             Event::OperationRefused(refused) => {
                 if let Some(last) = self.agent_runs.last_mut() {
@@ -332,17 +342,9 @@ impl History {
                 }
             }
             Event::IssueUpdated(issue) => self.ask_first(Some(issue.text()), AskedBy::Issue),
+            Event::Replanned(replanned) => self.replan(*replanned),
             Event::PromptChanged(changed) => self.ask_first(changed.prompt, AskedBy::User),
-            Event::PromptAdded(added) => {
-                self.undelivered.add(&added.prompt, self.as_of);
-                self.last_asked = Some(added.prompt.clone());
-                let has_run = self.state.is_some_and(TaskState::is_pending);
-                self.asked.push(AskedPart {
-                    text: added.prompt,
-                    by: AskedBy::User,
-                    run: has_run.then_some(number),
-                });
-            }
+            Event::PromptAdded(added) => self.ask_more(number, added.prompt),
             Event::Rescheduled(changed) => self.change_agent(changed.agent),
             Event::RefsChanged(changed) => run.ref_changes.push(changed),
             Event::CommitRecorded(recorded) => self.found.commit = Some(recorded.commit),
@@ -372,6 +374,13 @@ impl History {
             | Event::PriorityChanged(_)
             | Event::StartConflicted(_)
             | Event::StartFailed(_) => {}
+        }
+    }
+
+    /// Changes what is known about the last run of an agent.
+    fn in_last_run(&mut self, change: impl FnOnce(&mut AgentReport)) {
+        if let Some(last) = self.agent_runs.last_mut() {
+            change(last);
         }
     }
 
@@ -441,6 +450,22 @@ impl History {
         self.ask_first(created.prompt, by);
     }
 
+    /// Takes in what the file of the task says about it now. A text that stays the same is still of
+    /// whom it was.
+    fn replan(&mut self, replanned: Replanned) {
+        self.scope = replanned.scope;
+        let asked = self.asked.first().map(|first| &first.text);
+        if asked != replanned.prompt.as_ref() {
+            let of_issue = replanned.issue.as_ref().map(Issue::text);
+            let by = if of_issue == replanned.prompt {
+                AskedBy::Issue
+            } else {
+                AskedBy::User
+            };
+            self.ask_first(replanned.prompt, by);
+        }
+    }
+
     /// The task is asked `prompt` when it starts, instead of anything before. It has not started,
     /// so there is only the first run.
     fn ask_first(&mut self, prompt: Option<String>, by: AskedBy) {
@@ -458,6 +483,19 @@ impl History {
         if let Some(first) = self.agent_runs.first_mut() {
             first.prompt = prompt;
         }
+    }
+
+    /// The task is asked `prompt` too, by the run `number` if that has not started yet, or else by
+    /// the next one.
+    fn ask_more(&mut self, number: u32, prompt: String) {
+        self.undelivered.add(&prompt, self.as_of);
+        self.last_asked = Some(prompt.clone());
+        let has_run = self.state.is_some_and(TaskState::is_pending);
+        self.asked.push(AskedPart {
+            text: prompt,
+            by: AskedBy::User,
+            run: has_run.then_some(number),
+        });
     }
 
     fn change_state(&mut self, mut change: StateChanged) {
@@ -890,6 +928,8 @@ mod tests {
     use nook_shell::{Rule, Rules};
 
     use super::{History, OperationsSource, Readiness};
+    use crate::agent::event::AgentExtended;
+    use crate::agent::event::samples::sample_extended;
     use crate::check::event::samples::sample_result;
     use crate::config::Agent;
     use crate::config::event::samples::sample_config;
@@ -902,6 +942,7 @@ mod tests {
     };
     use crate::fix::Fault;
     use crate::operation::{Operation, Refusal};
+    use crate::reach::event::samples::sample_repos;
     use crate::status::LAST_REFUSED;
     use crate::store::fixture::{created, recorded};
     use crate::task::{TaskId, TaskState};
@@ -1540,6 +1581,35 @@ mod tests {
             let expected = has_one.then(|| "default".to_owned());
             assert_eq!(named(kind, command), expected, "{kind:?} {command}");
         }
+    }
+
+    #[test]
+    fn each_run_has_the_repositories_and_arguments_that_its_agent_got_last() {
+        let first = sample_repos();
+        let mut anew = sample_repos();
+        anew.given.clear();
+        let created = TaskCreated {
+            agent: Some("claude".to_owned()),
+            ..created("nook/1")
+        };
+        let history = history(vec![
+            Event::TaskCreated(created),
+            Event::ReposGiven(first.clone()),
+            again(TaskState::Error, Trigger::Retry, None),
+            Event::ReposGiven(first.clone()),
+            Event::ReposGiven(anew.clone()),
+            Event::AgentExtended(sample_extended()),
+            again(TaskState::Error, Trigger::Retry, None),
+        ]);
+        let got = { history.agent_runs.into_iter() }.map(|run| (run.repositories, run.added));
+        assert_eq!(
+            got.collect::<Vec<_>>(),
+            [
+                (Some(first), AgentExtended::default()),
+                (Some(anew), sample_extended()),
+                (None, AgentExtended::default()),
+            ]
+        );
     }
 
     #[test]

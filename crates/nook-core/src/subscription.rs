@@ -589,6 +589,8 @@ mod tests {
             after: first.into_iter().collect(),
             blocked_by: Vec::new(),
             priority: Priority::Urgent,
+            from_file: None,
+            reach: None,
         });
         created.unwrap();
     }

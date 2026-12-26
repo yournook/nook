@@ -52,6 +52,7 @@ use crate::lock::ProjectLock;
 use crate::private;
 use crate::task::Task;
 
+mod around;
 mod away;
 mod clean;
 mod drop_task;
@@ -65,6 +66,7 @@ mod submodules;
 mod teardown;
 mod tracked;
 
+pub use around::worktree_around;
 pub use clean::{KeptBecause, Outcome, clean};
 pub(crate) use clean::{
     branch_commit, canonical, delete_branch, has_worktree, is_locked, worktrees_on,

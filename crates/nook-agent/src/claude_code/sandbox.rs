@@ -110,11 +110,17 @@ pub(super) fn open_temporary(
 /// Adds `path` to the list `key` in `filesystem`, which can have paths of the user.
 fn add_path(filesystem: &mut Map<String, Value>, key: &str, path: &Path) -> Result<(), String> {
     let path = { path.to_str() }.ok_or("the path of its temporary files is not UTF-8")?;
-    let paths = filesystem.entry(key).or_insert_with(|| json!([]));
-    let paths = paths
-        .as_array_mut()
-        .ok_or_else(|| format!("`sandbox.filesystem.{key}` in its settings is not a list"))?;
-    paths.push(path.into());
+    list_in(filesystem, key, "sandbox.filesystem")?.push(path.into());
+    Ok(())
+}
+
+/// Keeps commands from writing to `dirs`, in `settings` in which the sandbox is on. That counts
+/// for more than an opening for a directory around one of them.
+pub(super) fn close(settings: &mut Map<String, Value>, dirs: &[&str]) -> Result<(), String> {
+    let own = object_in(settings, "sandbox", "sandbox")?;
+    let filesystem = object_in(own, "filesystem", "sandbox.filesystem")?;
+    let closed = list_in(filesystem, "denyWrite", "sandbox.filesystem")?;
+    closed.extend(dirs.iter().map(|&dir| Value::from(dir)));
     Ok(())
 }
 
@@ -139,7 +145,7 @@ fn set(table: &mut Map<String, Value>, key: &str, value: Value, taken: &str) -> 
 
 /// The object `key` in `parent`, which is created if it is missing. `path` is its name for the
 /// user.
-fn object_in<'a>(
+pub(super) fn object_in<'a>(
     parent: &'a mut Map<String, Value>,
     key: &str,
     path: &str,
@@ -149,6 +155,20 @@ fn object_in<'a>(
         .or_insert_with(|| json!({}))
         .as_object_mut()
         .ok_or_else(|| format!("`{path}` in its settings is not an object"))
+}
+
+/// The list `key` in `parent`, which is created if it is missing. `path` is the name of `parent`
+/// for the user.
+pub(super) fn list_in<'a>(
+    parent: &'a mut Map<String, Value>,
+    key: &str,
+    path: &str,
+) -> Result<&'a mut Vec<Value>, String> {
+    parent
+        .entry(key)
+        .or_insert_with(|| json!([]))
+        .as_array_mut()
+        .ok_or_else(|| format!("`{path}.{key}` in its settings is not a list"))
 }
 
 #[cfg(test)]
@@ -239,6 +259,7 @@ mod tests {
                     mark: ".mark",
                 }),
                 worktree: "/w".as_ref(),
+                reads: &[],
                 files: "/n/files".as_ref(),
                 nook: "/nook".as_ref(),
             })

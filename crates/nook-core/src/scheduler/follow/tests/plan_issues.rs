@@ -8,6 +8,7 @@ use super::*;
 use crate::dependency::Blocker;
 use crate::issue::Issue;
 use crate::issue::plan::PlannedIssue;
+use crate::protocol::Response;
 use crate::scheduler::{Field, Mistake, PlannedTask, RequestedTask};
 
 const TITLE: &str = "true Fix it";
@@ -37,8 +38,13 @@ impl Fixture {
     }
 
     async fn create(&self, tasks: Vec<PlannedTask>) -> Result<Vec<RequestedTask>, Vec<Mistake>> {
-        let requested = self.scheduler.request_all(project(), tasks, false);
-        requested.await.unwrap()
+        let scheduler = &self.scheduler;
+        let requested = scheduler.request_all(project(), tasks, false, None);
+        match requested.await.unwrap() {
+            Response::TasksRequested { tasks } => Ok(tasks),
+            Response::TasksRefused { mistakes } => Err(mistakes),
+            other => panic!("no file was given: {other:?}"),
+        }
     }
 }
 

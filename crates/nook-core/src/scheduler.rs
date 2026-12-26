@@ -326,7 +326,7 @@ impl Scheduler {
     }
 
     /// Starts `task`, which was just recorded, unless it has to wait. `loaded` is as for
-    /// [`Running::start`], and `short` as for [`Running::limits`]. Returns the task as it is then.
+    /// [`Running::start`], and `short` as for [`Running::limits`]. Returns it [`as_requested`].
     fn start_requested(
         &self,
         running: &mut Running,
@@ -343,7 +343,7 @@ impl Scheduler {
         // many in Needs review.
         let current = self
             .fill(running, store, project, (loaded, short))
-            .and_then(|()| store.task(task.id));
+            .and_then(|()| as_requested(store, &task));
         current.unwrap_or_else(|error| {
             // The task is recorded, so the request did not fail.
             tracing::error!(
@@ -696,6 +696,17 @@ impl Scheduler {
     }
 }
 
+/// The answer to whoever requested `task`. One that waited can have started by now. One that started
+/// at once is as it was then, because its first reason can have a warning for the person, and the
+/// next one takes its place at any moment.
+fn as_requested(store: &EventStore, task: &Task) -> Result<Task, Error> {
+    if task.state.is_pending() {
+        store.task(task.id)
+    } else {
+        Ok(task.clone())
+    }
+}
+
 #[cfg(test)]
 mod exclusive_tests;
 
@@ -707,6 +718,9 @@ mod lost_conversation_tests;
 
 #[cfg(test)]
 mod restarted_checks_tests;
+
+#[cfg(test)]
+mod stopped_meanwhile_tests;
 
 #[cfg(test)]
 mod stopped_on_purpose_tests;

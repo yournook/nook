@@ -24,11 +24,13 @@ use crate::event::{
     CheckStarted, CheckWaiting, IssueChange, PullRequest, PushFailed, StartConflict, StartFailed,
     UpdateConflict, unix_millis,
 };
+use crate::file_plan::FromFile;
 use crate::issue::Issue;
 use crate::pattern::PathPattern;
 use crate::protocol::NoRoom;
 use crate::pull_request::{self, Problem, PullRequestStatus, PullRequestUnreachable, Readiness};
 use crate::queue::{Priority, PrioritySource, Turn};
+use crate::reach::Reach;
 use crate::retry::auto::AutoRetries;
 
 pub use lost_conversation::BeforeResume;
@@ -303,6 +305,9 @@ pub struct Task {
     /// The files that the user expects the task to change. Empty if they named none.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub scope: Vec<PathPattern>,
+    /// The projects that its agents can read, if it is not only its own. It never changes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reach: Option<Reach>,
     /// The tasks that the user wants done before this one starts. It also needs those of
     /// `blocked_by`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -383,6 +388,13 @@ pub struct Task {
     /// missing.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub given_title: Option<TaskTitle>,
+    /// The file that describes it, if that is known. Only the daemon compares it with a new one,
+    /// so a [`Snapshot`](crate::protocol::Snapshot) does not have it.
+    #[serde(skip)]
+    pub from_file: Option<Box<FromFile>>,
+    /// The agent of its last run that has one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent: Option<String>,
     /// The first line of the last note that an agent left, until a person decides about
     /// the task.
     pub note: Option<String>,
@@ -429,6 +441,11 @@ impl Task {
     #[must_use]
     pub fn never_ran(&self) -> bool {
         self.state.is_pending() && self.runs == 1
+    }
+
+    /// The number of the issue that it is from.
+    pub(crate) fn issue_number(&self) -> Option<u64> {
+        self.issue.as_ref().map(|issue| issue.number)
     }
 
     /// Whether the labels of its issue on GitHub still change its priority. That is so until
@@ -578,6 +595,7 @@ pub(crate) mod samples {
             interactive: false,
             talks: false,
             scope: Vec::new(),
+            reach: None,
             after: Vec::new(),
             blocked_by: Vec::new(),
             held_back_by: Vec::new(),
@@ -590,6 +608,8 @@ pub(crate) mod samples {
             by_label: false,
             issue_change: IssueChange::default(),
             given_title: None,
+            from_file: None,
+            agent: None,
             note: None,
             account: None,
             stopped_at_limit: None,

@@ -147,6 +147,14 @@ pub struct Earlier {
     pub report: Report,
 }
 
+/// Ends the `runs` for accounts that are not `wanted` anymore. The others go on, so what they are
+/// asking is not lost.
+fn keep_wanted(runs: &mut Vec<((AccountKey, bool), AbortHandle)>, wanted: &[(AccountKey, bool)]) {
+    for (_, run) in runs.extract_if(.., |(asked, _)| !wanted.contains(asked)) {
+        run.abort();
+    }
+}
+
 /// Finds out the usage while a client watches it.
 #[derive(Debug)]
 pub(crate) struct Meter {
@@ -187,9 +195,7 @@ impl Meter {
         let mut runs: Vec<((AccountKey, bool), AbortHandle)> = Vec::new();
         loop {
             let wanted = to_ask(&accounts.borrow_and_update());
-            for (_, run) in runs.extract_if(.., |(asked, _)| !wanted.contains(asked)) {
-                run.abort();
-            }
+            keep_wanted(&mut runs, &wanted);
             while tasks.try_join_next().is_some() {}
             self.keep(&wanted);
             for asked in wanted {
@@ -386,7 +392,9 @@ mod tests {
     use serde_json::json;
     use tokio::time::{Instant, advance, sleep};
 
-    use super::{Answer, Earlier, Finding, INTERVAL, Meter, Report, Usage, Watcher, to_ask};
+    use super::{
+        Answer, Earlier, Finding, INTERVAL, Meter, Report, Usage, Watcher, keep_wanted, to_ask,
+    };
     use crate::account::{AccountId, AccountKey, AccountList, AccountReport, Accounts, Override};
     use crate::environment::Environment;
     use crate::paths::NookDir;
@@ -609,6 +617,35 @@ mod tests {
             () = meter.run(kind(), false, ask) => {}
             () = client => {}
         }
+    }
+
+    #[tokio::test]
+    async fn only_an_account_that_is_gone_or_no_longer_chosen_is_not_asked_anymore() {
+        let key = |id: &str| AccountKey {
+            kind: kind(),
+            id: Some(AccountId::try_from(id.to_owned()).unwrap()),
+        };
+        let (stays, gone, other) = (key("0000000a"), key("0000000b"), key("0000000c"));
+        let (tasks, mut runs): (Vec<_>, Vec<_>) = [(stays, true), (gone, false), (other, true)]
+            .map(|asked| {
+                let task = tokio::spawn(pending::<()>());
+                let run = (asked, task.abort_handle());
+                (task, run)
+            })
+            .into_iter()
+            .unzip();
+
+        keep_wanted(&mut runs, &[(stays, true), (other, false)]);
+
+        let left: Vec<_> = runs.iter().map(|(asked, _)| *asked).collect();
+        assert_eq!(left, [(stays, true)]);
+        settle().await;
+        let ended: Vec<_> = tasks
+            .iter()
+            .map(tokio::task::JoinHandle::is_finished)
+            .collect();
+        assert_eq!(ended, [false, true, true]);
+        tasks[0].abort();
     }
 
     #[test]

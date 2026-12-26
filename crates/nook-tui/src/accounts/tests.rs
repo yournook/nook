@@ -11,6 +11,7 @@ use crate::app::{App, Bottom};
 use crate::asker::Want;
 use crate::fixtures::*;
 use crate::parts::control;
+use crate::select::Place;
 use crate::session::{Command, Update, What};
 use crate::theme::Scheme;
 
@@ -632,6 +633,24 @@ fn a_sign_in_begins_once_with_the_size_of_its_terminal_and_follows_the_window() 
         panic!("{:?}", app.to_sign_in)
     };
     assert_eq!((size.rows.get(), size.cols.get()), (28, 98));
+}
+
+#[test]
+fn the_cursor_is_where_the_agent_that_signs_in_has_it_and_hidden_if_it_hides_it() {
+    for (output, column, row, is_visible) in [
+        ("one\r\n\r\n\r\n\r\nPaste > ", 8, 4, true),
+        ("\u{1b}[?25lone > ", 6, 0, false),
+    ] {
+        let (mut app, _) = signing_in(output);
+        let mut terminal = render_at(&mut app, now(), SIZE);
+        let area = app.hits.text(Place::SignIn).unwrap();
+        assert!(area.x > 0 && area.y > 0, "{area:?}");
+        let backend = terminal.backend_mut();
+        assert_eq!(backend.cursor_visible(), is_visible, "{output}");
+        if is_visible {
+            backend.assert_cursor_position((area.x + column, area.y + row));
+        }
+    }
 }
 
 #[test]

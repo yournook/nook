@@ -119,7 +119,7 @@ fn texts_of(response: &mut Response) -> Vec<&mut String> {
         }
         Response::ProjectAdded(added) => added.kind_hints.iter_mut().collect(),
         Response::Tasks { issues, hints, .. } => {
-            let about_issues = issues.iter_mut().flat_map(texts_about);
+            let about_issues = issues.iter_mut().flat_map(|issues| texts_about(issues));
             about_issues.chain(hints).collect()
         }
         Response::IssueSync { issues } => issues.iter_mut().flat_map(texts_about).collect(),
@@ -158,7 +158,9 @@ fn reasons_of(response: &mut Response) -> Vec<(TaskState, &mut String)> {
 
 fn texts_about(issues: &mut IssueSync) -> impl Iterator<Item = &mut String> {
     let reasons = issues.left_out.iter_mut().map(|issue| &mut issue.reason);
-    reasons.chain(&mut issues.problem)
+    reasons
+        .chain(&mut issues.problem)
+        .chain(&mut issues.no_tasks)
 }
 
 #[cfg(test)]
@@ -186,11 +188,12 @@ mod tests {
     ];
 
     /// Where Nook names commands in an answer, and in how many of [`ANSWERS`].
-    const SAID: [(&str, usize); 12] = [
+    const SAID: [(&str, usize); 13] = [
         ("/message", 8),
         ("/mistakes/0/message", 2),
         ("/data/detail", 2),
         ("/issues/problem", 3),
+        ("/issues/no_tasks", 3),
         ("/issues/left_out/0/reason", 3),
         ("/hints/0", 1),
         ("/kind_hints/0", 5),

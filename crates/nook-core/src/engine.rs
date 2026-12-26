@@ -173,10 +173,11 @@ impl Engine {
             Request::ListTasks { project } => {
                 let tasks = s.tasks(&project).await?;
                 let stop = s.with_store(&project, EventStore::stop).await?;
+                let issues = s.with_store(&project, EventStore::issue_sync).await?;
                 Response::Tasks {
                     next: s.next_of(&project, &tasks).await?,
                     tasks,
-                    issues: s.with_store(&project, EventStore::issue_sync).await?,
+                    issues: issues.map(Box::new),
                     stop: stop.map(Box::new),
                     hints: s.kind_hints(&project).await,
                 }

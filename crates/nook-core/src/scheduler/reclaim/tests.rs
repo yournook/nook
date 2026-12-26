@@ -626,9 +626,12 @@ async fn nothing_is_left_after(close: impl AsyncFnOnce(&App, TaskId)) {
     // It is not of this task, and nothing says whose it is.
     let unmarked = app.nook.task_tmp(&app.project, TaskId::new(99).unwrap());
     fs::create_dir(&unmarked).unwrap();
+    let of_git = app.nook.git_config_of_agent(&app.project, task.id);
+    assert!(of_git.exists());
 
     close(&app, task.id).await;
 
+    assert!(!of_git.exists());
     assert!(!task.worktree.exists());
     assert!(!temporary.exists());
     assert!(!note.exists());

@@ -159,8 +159,9 @@ impl Scheduler {
     ///
     /// # Errors
     ///
-    /// Fails if there is no task, once the scheduler is closed, if there is no such project,
-    /// and if its configuration, its repository, or its event store cannot be used.
+    /// Fails if there is no task, if Git is too old, once the scheduler is closed, if there is
+    /// no such project, and if its configuration, its repository, or its event store cannot be
+    /// used.
     pub(crate) async fn request_all(
         &self,
         project: ProjectName,
@@ -183,6 +184,7 @@ impl Scheduler {
             return Err(Error::other("there is no task to create"));
         }
         let (registered, loaded) = &load_project(&self.0.nook, project)?;
+        self.ensure_git(&loaded.config)?;
         let mut store = self.open_store(project)?;
         let plan = FilePlan::of(file, tasks, &store.tasks()?);
         let mut mistakes = Mistakes::default();

@@ -4,12 +4,12 @@
 use super::Scheduler;
 use crate::Error;
 use crate::branch::ensure_at;
-use crate::config::{Config, load_project};
+use crate::config::{Config, LoadedConfig, load_project};
 use crate::event::{Event, Retry, StateChanged, Update};
 use crate::hold::although;
 use crate::limit::GateLimit;
 use crate::prepared::made::LeftOut;
-use crate::project::{ProjectName, Registry};
+use crate::project::{Project, ProjectName, Registry};
 use crate::recheck;
 use crate::store::EventStore;
 use crate::task::history::History;
@@ -56,9 +56,10 @@ pub(super) enum Runs {
 }
 
 impl Scheduler {
-    /// Starts or queues another run of a task that has ended, as `ask` says, unless it
-    /// refuses. `ask` is called again if it had to wait for the earlier run, and if something was
-    /// recorded for the task before the run is: a person can add a text until then.
+    /// Starts or queues another run of a task that has ended, for which a person asked, as `ask`
+    /// says, unless it refuses or Git is too old. `ask` is called again if it had to wait for the
+    /// earlier run, and if something was recorded for the task before the run is: a person can add
+    /// a text until then.
     pub(super) fn run_again(
         &self,
         project: &ProjectName,
@@ -66,7 +67,30 @@ impl Scheduler {
         ask: impl Fn(&Task, &History, &EventStore, &Config) -> Result<Again, Error>,
     ) -> Result<Task, Error> {
         let read = load_project(&self.0.nook, project)?;
-        let (registered, loaded) = &read;
+        self.ensure_git(&read.1.config)?;
+        self.run_again_as_read(&read, project, id, ask)
+    }
+
+    /// Like [`run_again`](Self::run_again), if nobody asked for the run or Git was looked at.
+    pub(super) fn run_again_by_itself(
+        &self,
+        project: &ProjectName,
+        id: TaskId,
+        ask: impl Fn(&Task, &History, &EventStore, &Config) -> Result<Again, Error>,
+    ) -> Result<Task, Error> {
+        let read = load_project(&self.0.nook, project)?;
+        self.run_again_as_read(&read, project, id, ask)
+    }
+
+    /// `read` is the project and its configuration, as they were just read.
+    fn run_again_as_read(
+        &self,
+        read: &(Project, LoadedConfig),
+        project: &ProjectName,
+        id: TaskId,
+        ask: impl Fn(&Task, &History, &EventStore, &Config) -> Result<Again, Error>,
+    ) -> Result<Task, Error> {
+        let (registered, loaded) = read;
         let mut store = self.open_store(project)?;
         let ask_now = |store: &EventStore| {
             // Read first, so that whatever is newer than it is noticed below.
@@ -103,7 +127,7 @@ impl Scheduler {
         }
 
         let short = self.measure(registered, &loaded.config);
-        let read = (&read, &short);
+        let read = (read, &short);
         let mut running = self.running();
         let running = running.as_mut().ok_or_else(Error::daemon_stopping)?;
         // The project may have been removed while the configuration was read.

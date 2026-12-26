@@ -209,8 +209,14 @@ impl Task {
 
     /// Whether that is so because of the pull request `number`.
     pub(crate) fn waits_for_a_rule_on(&self, number: u64) -> bool {
+        self.is_undecided_on(number) && self.waits_for_a_rule()
+    }
+
+    /// Whether the pull request `number` was closed and nobody has decided yet what becomes of the
+    /// task, also while something runs in it.
+    pub(crate) fn is_undecided_on(&self, number: u64) -> bool {
         let is_it = { self.pull_request.as_ref() }.is_some_and(|known| known.number == number);
-        is_it && self.waits_for_a_rule()
+        is_it && self.closing.is_some()
     }
 
     /// Takes in the `status` that GitHub said, before it takes the place of the last one.
@@ -483,6 +489,11 @@ mod tests {
         let talks = changed(&passed, Trigger::Talk, Some(retry(true)));
         assert!(talks.closing.is_some());
         assert!(!talks.waits_for_a_rule());
+        assert!(!talks.waits_for_a_rule_on(40));
+        // What is known about it can still be recorded, until somebody decides.
+        assert!(talks.is_undecided_on(40));
+        assert!(!talks.is_undecided_on(41));
+        assert!(!told(&talks, PullRequestState::Open).is_undecided_on(40));
 
         let checked = changed(&closed(TaskState::Failed), Trigger::Recheck, None);
         assert!(checked.closing.is_some());

@@ -607,6 +607,9 @@ pub struct LabeledIssue {
     pub is_open: bool,
     /// Why it was closed, in the words of GitHub, if it is not open.
     pub closed_as: &'static str,
+    /// The same as the event of the closing has it, which can differ if somebody changed it
+    /// afterwards. `None` is that GitHub does not say it.
+    pub event_as: Option<&'static str>,
     /// Who closed it, if it is not open: `User` or `Bot`, and the login. `None` is somebody
     /// whose account was deleted.
     pub closed_by: Option<(&'static str, &'static str)>,
@@ -630,6 +633,7 @@ impl LabeledIssue {
             blocked_by: &[],
             is_open: true,
             closed_as: "COMPLETED",
+            event_as: Some("COMPLETED"),
             closed_by: Some(("User", "noor")),
             is_listed: true,
             changed: 0,
@@ -643,7 +647,7 @@ impl LabeledIssue {
         let blockers = self.blocked_by.iter().map(|(repository, number)| {
             json!({ "number": number, "repository": { "nameWithOwner": repository } })
         });
-        let closed = json!({ "actor": self.closed_by.map(actor) });
+        let closed = json!({ "stateReason": self.event_as, "actor": self.closed_by.map(actor) });
         let closed = if self.is_open { vec![] } else { vec![closed] };
         json!({
             "timelineItems": { "nodes": closed },

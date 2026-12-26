@@ -312,6 +312,7 @@ impl Round<'_> {
         labels: Result<Option<IssueLabels>, Error>,
     ) -> Result<(), Error> {
         let last_answer = pace.last_answer;
+        self.record_refusals();
         let mut followed = self.followed()?;
         self.forget_put_offs(followed.values().flat_map(|tasks| &tasks.closed));
         let _alone = self.scheduler.follow_issues_alone();

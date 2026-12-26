@@ -406,7 +406,7 @@ fn closed() -> Value {
         "number": 52, "state": "CLOSED", "stateReason": "NOT_PLANNED",
         "authorAssociation": "MEMBER", "author": { "login": "mika" },
         "repository": { "nameWithOwner": "yournook/app" },
-        "timelineItems": { "nodes": [{ "actor": by }] },
+        "timelineItems": { "nodes": [{ "stateReason": "NOT_PLANNED", "actor": by }] },
     });
     let closed = json!({ "nameWithOwner": "yournook/app", "pull40": pull, "task52": issue });
     json!({ "data": { "closed": closed } })
@@ -472,6 +472,10 @@ fn what_the_rules_read_about_a_closed_pull_request_is_refused_if_it_cannot_be_re
             "data.closed.task52.timelineItems.nodes[].actor",
             "the account was deleted",
         ),
+        Allow::null(
+            "data.closed.task52.timelineItems.nodes[].stateReason",
+            "a person decides if `stateReason` is null",
+        ),
     ];
     check_github(&closed(), ALLOWED, |github| {
         for heard in read_closed(github, &[CLOSED])? {
@@ -515,6 +519,14 @@ fn what_cannot_be_read_for_one_rule_or_pull_request_says_nothing_about_the_other
         json!(["closed", "task52"]),
         json!(["closed", "task52", "stateReason"]),
         json!(["closed", "task52", "timelineItems", "nodes", 0, "actor"]),
+        json!([
+            "closed",
+            "task52",
+            "timelineItems",
+            "nodes",
+            0,
+            "stateReason"
+        ]),
     ] {
         assert_eq!(failed(path.clone()), no_issue, "{path}");
     }

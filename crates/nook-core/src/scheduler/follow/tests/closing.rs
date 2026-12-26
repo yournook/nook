@@ -19,6 +19,7 @@ mod untouched;
 const NOT_PLANNED: LabeledIssue = LabeledIssue {
     is_open: false,
     closed_as: "NOT_PLANNED",
+    event_as: Some("NOT_PLANNED"),
     ..LabeledIssue::new(7)
 };
 
@@ -272,10 +273,18 @@ async fn an_issue_that_somebody_with_rights_closed_as_not_planned_drops_the_task
 async fn an_issue_that_was_closed_in_another_way_or_is_another_one_changes_nothing() {
     let completed = LabeledIssue {
         closed_as: "COMPLETED",
+        event_as: Some("COMPLETED"),
         ..NOT_PLANNED
     };
     let duplicate = LabeledIssue {
         closed_as: "DUPLICATE",
+        event_as: Some("DUPLICATE"),
+        ..NOT_PLANNED
+    };
+    // It says nothing about not planned, whatever it was before.
+    let changed = LabeledIssue {
+        closed_as: "DUPLICATE",
+        event_as: None,
         ..NOT_PLANNED
     };
     let moved = LabeledIssue {
@@ -284,7 +293,7 @@ async fn an_issue_that_was_closed_in_another_way_or_is_another_one_changes_nothi
     };
     let mut fixture = Fixture::closed_with(LabeledIssue::new(7)).await;
     fixture.assert_nothing_happens().await;
-    for issue in [completed, duplicate, moved] {
+    for issue in [completed, duplicate, changed, moved] {
         fixture.github.set_labeled_issues(&[issue]);
         fixture.assert_nothing_happens().await;
     }
@@ -343,6 +352,42 @@ async fn the_author_without_rights_an_app_and_nobody_leave_the_task_to_a_person(
         fixture.round().await;
         fixture.assert_dropped(1, &format!("{BY_ISSUE} by noor"));
         assert_eq!(fixture.rules().await.len(), 2);
+    }
+}
+
+/// Anybody could have changed it, and GitHub names only who closed the issue.
+#[tokio::test]
+async fn a_reason_that_the_closing_of_the_issue_does_not_have_leaves_the_task_to_a_person() {
+    for (event_as, closed_as, why) in [
+        (
+            Some("COMPLETED"),
+            "NOT_PLANNED",
+            ", but it was closed as completed at first, and GitHub does not say who changed that",
+        ),
+        (
+            None,
+            "NOT_PLANNED",
+            ", but GitHub does not say whether that was the reason at first",
+        ),
+        (
+            Some("NOT_PLANNED"),
+            "DUPLICATE",
+            " by noor, but GitHub says now that it was closed as duplicate",
+        ),
+    ] {
+        let issue = LabeledIssue {
+            event_as,
+            closed_as,
+            ..NOT_PLANNED
+        };
+        let mut fixture = Fixture::closed_with(issue).await;
+        fixture
+            .assert_left_to_a_person(&format!("{BY_ISSUE}{why}"))
+            .await;
+
+        fixture.github.set_labeled_issues(&[NOT_PLANNED]);
+        fixture.round().await;
+        fixture.assert_dropped(1, &format!("{BY_ISSUE} by noor"));
     }
 }
 
@@ -627,8 +672,15 @@ async fn an_issue_that_github_does_not_show_keeps_no_label_from_counting() {
         "Nook could not read how issue #7 was closed, and asks again: GitHub did not answer as \
          expected: A part is missing"
     );
+    // A login that must not read issues. If it could, the task would be dropped.
+    fixture.github.break_issue_of_task(None);
     fixture.github.forbid_issues();
     fixture.assert_nothing_happens().await;
+    assert_eq!(
+        fixture.put_off().await,
+        "Nook could not read how issue #7 was closed, and asks again: GitHub did not answer as \
+         expected: GitHub could not read it and does not say why"
+    );
     fixture.run("echo other > code").await;
     fixture.push(id(2)).await;
     fixture.until_over(2).await;

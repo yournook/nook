@@ -4,8 +4,10 @@ use tokio::sync::watch;
 use tokio::time::timeout;
 
 use super::*;
+use crate::Error;
 use crate::changes;
 use crate::protocol::{Response, RulePutOff};
+use crate::pull_request::closing::samples::sample_not_dropped;
 use crate::scheduler::Controls;
 use crate::subscription::{LiveTasks, Subscription};
 use crate::terminal;
@@ -221,6 +223,156 @@ async fn a_refusal_that_cannot_be_recorded_is_told_and_recorded_later_without_an
     fixture.assert_nothing_happens().await;
     let tears = fs::read_to_string(fixture.home.path().join("tears")).unwrap();
     assert_eq!(tears, "ran\n");
+}
+
+impl Fixture {
+    /// The drop for the label was refused after its commit, and that cannot be recorded. Returns
+    /// what names the commit.
+    async fn with_an_unrecorded_refusal() -> (Self, String) {
+        let mut fixture = Self::closed().await;
+        let locks = "[ -e HOME/free ] || git worktree lock .";
+        fixture.set_teardown(&format!("echo ran >> HOME/tears; {locks}"));
+        fixture.leave_something();
+        fixture.label();
+        fixture.cut_off(1, "not_dropped");
+        fixture.round().await;
+        let commit = fixture.repo.git(&["rev-parse", "nook/1"]);
+        let says = format!("is in commit {} on the branch", &commit[..12]);
+        assert!(fixture.put_off().await.contains(&says));
+        (fixture, says)
+    }
+
+    /// Checks that the task names the commit now, and that the teardown ran only once.
+    async fn assert_recorded_once(&mut self, says: &str) {
+        for _ in 0..2 {
+            let rules = self.rules().await;
+            assert_eq!(rules.len(), 1, "{rules:?}");
+            assert!(rules[0].contains(says), "{rules:?}");
+            assert_eq!(self.put_off().await, "");
+            assert_eq!(self.scheduler.unrecorded_refusals(&project()), []);
+            self.round().await;
+        }
+        let tears = fs::read_to_string(self.home.path().join("tears")).unwrap();
+        assert_eq!(tears, "ran\n");
+    }
+}
+
+/// A conversation can take hours, and then the drop would be tried again.
+#[tokio::test]
+async fn a_refusal_that_cannot_be_recorded_is_kept_while_somebody_talks_to_the_agent() {
+    for is_recorded_meanwhile in [true, false] {
+        let (mut fixture, says) = Fixture::with_an_unrecorded_refusal().await;
+        let mut live = LiveTasks::default();
+        fixture.talk().await;
+        fixture.round().await;
+
+        assert_eq!(fixture.task().state, TaskState::Running);
+        let put_off = fixture.put_off().await;
+        assert!(put_off.contains(&says), "{put_off}");
+        // Who follows the project sees the same.
+        let mut follows = { fixture.scheduler.subscribe(project(), None) }
+            .await
+            .unwrap();
+        for message in timeout(LONG, follows.next()).await.unwrap().unwrap() {
+            live.apply(message);
+        }
+        let known = live.task(id(1)).unwrap().rule_put_off.clone();
+        assert_eq!(known, Some(put_off));
+
+        if is_recorded_meanwhile {
+            fixture.record_everything_again();
+            fixture.round().await;
+            assert_eq!(fixture.rules().await.len(), 1);
+        }
+        fixture.say("true").await;
+        fixture.until_over(1).await;
+        if !is_recorded_meanwhile {
+            fixture.round().await;
+            assert!(fixture.put_off().await.contains(&says));
+            fixture.record_everything_again();
+            fixture.round().await;
+        }
+        fixture.assert_recorded_once(&says).await;
+    }
+}
+
+/// Somebody can begin to talk to the agent before the refusal is recorded for the first time.
+#[tokio::test]
+async fn a_refusal_is_recorded_also_if_somebody_talks_to_the_agent_by_now() {
+    let fixture = Fixture::closed().await;
+    fixture.talk().await;
+    let left = NotDropped {
+        rule: AppliedRule {
+            pull_request: 1,
+            rule: CloseRule::Label,
+            by: None,
+        },
+        why: "it is locked".to_owned(),
+        refused: true,
+    };
+    let scheduler = &fixture.scheduler;
+    scheduler.leave_it(&project(), id(1), left).unwrap();
+    assert_eq!(fixture.rules().await.len(), 1);
+    fixture.say("true").await;
+}
+
+#[tokio::test]
+async fn a_refusal_that_cannot_be_recorded_needs_no_answer_of_github_to_be_recorded_later() {
+    let (mut fixture, says) = Fixture::with_an_unrecorded_refusal().await;
+    fixture.github.fail(Some("no network"));
+    fixture.round().await;
+    // The next round does not ask GitHub, and this does not wait for the one after it.
+    let pace = &fixture.memory.as_ref().unwrap().paces[&project()];
+    assert_eq!(pace.pause, 1);
+    fixture.record_everything_again();
+    fixture.round().await;
+    fixture.assert_recorded_once(&says).await;
+}
+
+#[tokio::test]
+async fn a_refusal_that_cannot_be_recorded_is_forgotten_once_somebody_has_decided() {
+    for drops_it in [true, false] {
+        let (mut fixture, _) = Fixture::with_an_unrecorded_refusal().await;
+        if drops_it {
+            git(&fixture.task().worktree, &["worktree", "unlock", "."]);
+            fs::write(fixture.home.path().join("free"), "").unwrap();
+            let dropped = fixture.scheduler.drop_task(project(), id(1), None);
+            dropped.await.unwrap();
+        } else {
+            fixture.do_it_again().await;
+        }
+        assert_eq!(fixture.put_off().await, "");
+        fixture.round().await;
+        assert_eq!(fixture.scheduler.put_offs().borrow().known(), []);
+        fixture.record_everything_again();
+        fixture.round().await;
+        assert_eq!(fixture.rules().await, Vec::<String>::new());
+    }
+}
+
+/// The project was removed and made again, or it is another one.
+#[tokio::test]
+async fn a_refusal_that_cannot_be_recorded_is_only_about_that_task_of_that_project() {
+    let mut fixture = Fixture::closed().await;
+    let other: ProjectName = "other".parse().unwrap();
+    let left = NotDropped {
+        refused: true,
+        ..sample_not_dropped()
+    };
+    for (project, number) in [(project(), 9), (other.clone(), 1)] {
+        fixture.scheduler.change_put_offs(&project, |known| {
+            let error = Error::other("the disk is full");
+            known
+                .about(&project, id(number))
+                .refuse(left.clone(), &error);
+        });
+    }
+    fixture.label();
+    fixture.round().await;
+    fixture.assert_dropped(1, BY_LABEL);
+    let known = fixture.scheduler.put_offs().borrow().known();
+    assert!(known.contains(&(other, id(1))), "{known:?}");
+    assert!(!known.contains(&(project(), id(9))), "{known:?}");
 }
 
 /// The commit has what the files are, so it would be nowhere anymore.

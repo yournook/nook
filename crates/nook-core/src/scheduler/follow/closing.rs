@@ -47,6 +47,26 @@ enum Tried {
 }
 
 impl Round<'_> {
+    /// Records the refusals that could not be recorded before. That needs no answer of GitHub, and
+    /// is done also while something runs in the task.
+    pub(super) fn record_refusals(&self) {
+        let project = self.project;
+        for (id, left) in self.scheduler.unrecorded_refusals(project) {
+            match self.scheduler.leave_it(project, id, left) {
+                // Without the task, the project was removed and made again.
+                Ok(()) | Err(Error::TaskNotFound { .. }) => {
+                    self.scheduler.change_put_offs(project, |known| {
+                        known.about(project, id).forget_refusal();
+                    });
+                }
+                Err(error) => {
+                    let error = describe(&error);
+                    tracing::error!(task = %id, error, "could not record why it was not dropped");
+                }
+            }
+        }
+    }
+
     /// Forgets what kept the rules from deciding about tasks that are not in `waiting` anymore.
     pub(super) fn forget_put_offs<'a>(&self, waiting: impl Iterator<Item = &'a Waiting>) {
         let waiting: Vec<TaskId> = waiting.map(|waiting| waiting.task.id).collect();
@@ -102,15 +122,10 @@ impl Round<'_> {
         verdicts: &[Result<Verdict, Error>],
     ) -> Result<(), Error> {
         let id = known.task.id;
-        if let Some(left) = self.scheduler.unrecorded_refusal(self.project, id) {
-            if let Err(error) = self.scheduler.leave_it(self.project, id, left) {
-                let error = describe(&error);
-                tracing::error!(task = %id, error, "could not record why it was not dropped");
-                return Ok(());
-            }
-            self.scheduler.change_put_offs(self.project, |known| {
-                known.about(self.project, id).forget_refusal();
-            });
+        // The task does not know yet that the drop was refused.
+        let unrecorded = self.scheduler.unrecorded_refusals(self.project);
+        if unrecorded.iter().any(|(refused, _)| *refused == id) {
+            return Ok(());
         }
         let task = self.store.task(id)?;
         let Some(closing) = &task.closing else {
@@ -279,7 +294,8 @@ impl Scheduler {
         unread.map(|_| None)
     }
 
-    /// Leaves the task `id` to a person, unless one has decided already.
+    /// Leaves the task `id` to a person, unless one has decided already. Somebody can talk to its
+    /// agent by now, which decides nothing.
     pub(super) fn leave_it(
         &self,
         project: &ProjectName,
@@ -289,7 +305,7 @@ impl Scheduler {
         let number = left.rule.pull_request;
         let mut store = self.open_store(project)?;
         store.record_if(id, vec![Event::NotDropped(left)], |task| {
-            task.waits_for_a_rule_on(number)
+            task.is_undecided_on(number)
         })
     }
 }

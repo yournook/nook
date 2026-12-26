@@ -878,10 +878,10 @@ async fn who_waits_for_a_queued_task_learns_that_it_was_closed() {
 }
 
 /// Git still lists a worktree whose directory is gone, and a directory can be there that
-/// Git does not know.
+/// Git does not know. Nobody can say what is behind a link to itself.
 #[tokio::test]
 async fn a_recheck_is_refused_if_the_worktree_is_only_partly_there() {
-    for is_listed in [true, false] {
+    for (is_listed, is_loop) in [(true, false), (false, false), (true, true)] {
         let fixture = Fixture::new(1);
         let path = fixture.repo.path().join("nook.toml");
         let text = std::fs::read_to_string(path).unwrap();
@@ -899,20 +899,25 @@ async fn a_recheck_is_refused_if_the_worktree_is_only_partly_there() {
             fixture.repo.git(&["worktree", "prune"]);
             std::fs::rename(&moved, &task.worktree).unwrap();
         }
+        if is_loop {
+            std::os::unix::fs::symlink(&task.worktree, &task.worktree).unwrap();
+        }
 
         let project = fixture.project.clone();
         let rechecked = fixture.scheduler.recheck(project, id, Vec::new()).await;
 
-        let error = rechecked.unwrap_err();
-        assert_eq!(
-            error.to_string(),
-            format!(
-                "the worktree {} of task {id} is gone, or is no longer a worktree of this repository, so \
-                 the task cannot run again",
-                task.worktree.display()
-            ),
-            "listed: {is_listed}"
-        );
+        let error = rechecked.unwrap_err().to_string();
+        let worktree = task.worktree.display();
+        if is_loop {
+            let says = format!("could not use {worktree}: ");
+            assert!(error.starts_with(&says), "{error}");
+        } else {
+            let says = format!(
+                "the worktree {worktree} of task {id} is gone, or is no longer a worktree of this \
+                 repository, so the task cannot run again"
+            );
+            assert_eq!(error, says, "listed: {is_listed}");
+        }
         assert_eq!(fixture.states(), [TaskState::Failed]);
     }
 }

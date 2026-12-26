@@ -84,7 +84,7 @@ pub(crate) fn ask(closed: &[Asked]) -> Part<'static> {
                  number state stateReason authorAssociation author {{ login }} \
                  repository {{ nameWithOwner }} \
                  timelineItems(last: 1, itemTypes: CLOSED_EVENT) {{ nodes {{ \
-                 ... on ClosedEvent {{ actor {{ __typename login }} }} }} }} }}"
+                 ... on ClosedEvent {{ stateReason actor {{ __typename login }} }} }} }} }}"
             );
         }
     }
@@ -255,22 +255,61 @@ struct ClosedIssue {
     timeline_items: Nodes<ClosedBy>,
 }
 
+/// The act of closing the issue.
 #[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct ClosedBy {
+    #[serde(deserialize_with = "nullable")]
+    state_reason: Option<String>,
     #[serde(deserialize_with = "nullable")]
     actor: Option<Actor>,
 }
 
+/// That an issue is not planned, as the reason why it was closed.
+const NOT_PLANNED: &str = "NOT_PLANNED";
+
+/// `reason` in the words of a person.
+fn in_words(reason: &str) -> String {
+    reason.to_ascii_lowercase().replace('_', " ")
+}
+
 impl ClosedIssue {
     fn verdict(self, pull_request: u64) -> Option<Verdict> {
-        if self.state != "CLOSED" || self.state_reason.as_deref() != Some("NOT_PLANNED") {
+        if self.state != "CLOSED" {
             return None;
         }
-        let closed_by =
-            { self.timeline_items.nodes.into_iter().next_back() }.and_then(|closed| closed.actor);
+        let closed = self.timeline_items.nodes.into_iter().next_back();
+        let (then, closed_by) = closed.map_or((None, None), |it| (Some(it.state_reason), it.actor));
+        // The reason can change afterwards, and GitHub does not say by whom. So it counts for who
+        // closed the issue only if that act has it too.
+        let (then, now) = (
+            then.as_ref().map(Option::as_deref),
+            self.state_reason.as_deref(),
+        );
+        let differs = match (then, now) {
+            (Some(Some(NOT_PLANNED)) | None, Some(NOT_PLANNED)) => None,
+            (Some(Some(then)), Some(NOT_PLANNED)) => Some(format!(
+                "it was closed as {} at first, and GitHub does not say who changed that",
+                in_words(then)
+            )),
+            (Some(None), Some(NOT_PLANNED)) => {
+                Some("GitHub does not say whether that was the reason at first".to_owned())
+            }
+            (Some(Some(NOT_PLANNED)), Some(now)) => Some(format!(
+                "GitHub says now that it was closed as {}",
+                in_words(now)
+            )),
+            (Some(Some(NOT_PLANNED)), None) => {
+                Some("GitHub does not say whether that is still the reason".to_owned())
+            }
+            _ => return None,
+        };
+        // Who closed it for another reason did not close it as not planned.
+        let closed_by = closed_by.filter(|_| then == Some(Some(NOT_PLANNED)));
         // GitHub says what somebody is to the repository only about the author of a text. Apart
         // from the author, only who may change the repository can close an issue.
         let why = match &closed_by {
+            _ if differs.is_some() => differs,
             None => Some("GitHub does not say who closed it".to_owned()),
             Some(actor) if actor.kind != "User" => Some(format!("{} is not a person", actor.login)),
             Some(actor) => {
@@ -295,5 +334,52 @@ impl ClosedIssue {
             }),
             None => Verdict::Drop(rule),
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::{Value, json};
+
+    use super::{ClosedIssue, Verdict};
+
+    /// What the rule says about an issue that was closed as `events` say, and is as `now` says.
+    /// `None` is nothing, and otherwise it is why a person decides, or nothing if the task is
+    /// dropped.
+    fn verdict(events: &[Value], now: (&str, Option<&str>)) -> Option<String> {
+        let (state, reason) = now;
+        let issue = json!({
+            "number": 52, "state": state, "stateReason": reason,
+            "authorAssociation": "MEMBER", "author": { "login": "mika" },
+            "repository": { "nameWithOwner": "yournook/app" },
+            "timelineItems": { "nodes": events },
+        });
+        let issue: ClosedIssue = serde_json::from_value(issue).unwrap();
+        Some(match issue.verdict(40)? {
+            Verdict::Drop(_) => String::new(),
+            Verdict::Ask(left) => left.why,
+        })
+    }
+
+    #[test]
+    fn only_the_same_reason_in_the_closing_and_on_the_issue_drops_the_task() {
+        let actor = json!({ "__typename": "User", "login": "noor" });
+        let closed_as = |reason: Option<&str>| json!({ "stateReason": reason, "actor": actor });
+        let not_planned = [closed_as(Some("NOT_PLANNED"))];
+        let closed = |reason| ("CLOSED", reason);
+        let says = |why: &str| Some(why.to_owned());
+
+        let now = closed(Some("NOT_PLANNED"));
+        assert_eq!(verdict(&not_planned, now), says(""));
+        assert_eq!(verdict(&[], now), says("GitHub does not say who closed it"));
+
+        let still = "GitHub does not say whether that is still the reason";
+        assert_eq!(verdict(&not_planned, closed(None)), says(still));
+        // Long ago, no closing had a reason.
+        for events in [vec![], vec![closed_as(None)]] {
+            assert_eq!(verdict(&events, closed(None)), None);
+        }
+        // Somebody opened it again.
+        assert_eq!(verdict(&not_planned, ("OPEN", Some("REOPENED"))), None);
     }
 }

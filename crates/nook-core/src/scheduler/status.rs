@@ -92,12 +92,13 @@ impl Scheduler {
         let accounts = self.0.accounts.clone();
         let read = self.with_store(project, move |store| {
             status::details_and(store, &logs, id, |task, history| {
-                resume::if_resumed(task, history, &accounts, || {
+                let if_resumed = resume::if_resumed(task, history, &accounts, || {
                     load_project(&nook, &name).map(|(_, loaded)| loaded.config)
-                })
+                });
+                (if_resumed, task.closing.is_some())
             })
         });
-        let (mut details, if_resumed) = read.await?;
+        let (mut details, (if_resumed, is_undecided)) = read.await?;
         match if_resumed {
             Ok(does) => details.if_resumed = Some(does),
             Err(why) => details.cannot_resume = Some(why),
@@ -107,8 +108,8 @@ impl Scheduler {
         let check_runs = checks.any(|check| check.state == UnfinishedState::Running);
         let runs = details.task.state == TaskState::Running || check_runs;
         details.task.activity = activity.filter(|_| runs);
-        // It can be from before a person decided.
-        if !details.drop_rules.is_empty() {
+        // It can be from before a person decided. A conversation decides nothing.
+        if is_undecided {
             details.rule_put_off = self.why_put_off(project, id);
         }
         let project = project.clone();

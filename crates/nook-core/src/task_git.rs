@@ -13,12 +13,14 @@ pub(crate) mod fixture;
 mod moved;
 pub(crate) mod sparse;
 mod submodules;
+#[cfg(test)]
+mod tests;
 mod uncommitted;
 
 use std::collections::BTreeSet;
 use std::ffi::{OsStr, OsString};
 use std::fs::{self, DirBuilder, OpenOptions};
-use std::io::{ErrorKind, Read as _};
+use std::io::{self, ErrorKind, Read as _};
 use std::os::unix::ffi::{OsStrExt as _, OsStringExt as _};
 use std::os::unix::fs::{DirBuilderExt as _, OpenOptionsExt as _};
 use std::path::{Path, PathBuf};
@@ -163,8 +165,8 @@ impl TaskGit {
         Self::reopen_or(|| worktree_gone(id, worktree), repo, worktree, index)
     }
 
-    /// Like [`reopen`](Self::reopen), but fails with `gone` if the worktree is not one of the
-    /// repository.
+    /// Like [`reopen`](Self::reopen), but fails with `gone` if it is certain that the worktree is
+    /// not one of the repository. If something only cannot be read, the error says that.
     pub(crate) fn reopen_or(
         gone: impl Fn() -> Error,
         repo: &Path,
@@ -194,11 +196,20 @@ impl TaskGit {
         worktree: &Path,
         index: PathBuf,
     ) -> Result<Self, Error> {
-        if !worktree.is_dir() {
+        // Every other error can be over in a moment.
+        let failed = |path: &Path, error: &io::Error| {
+            if error.kind() == ErrorKind::NotFound {
+                gone()
+            } else {
+                file_error(path, error)
+            }
+        };
+        let found = fs::metadata(worktree).map_err(|error| failed(worktree, &error))?;
+        if !found.is_dir() {
             return Err(gone());
         }
         let (git_dir, common_dir) = dirs_of(worktree)?;
-        let canonical = |path: &Path| path.canonicalize().map_err(|_| gone());
+        let canonical = |path: &Path| path.canonicalize().map_err(|error| failed(path, &error));
         let repository = canonical(&dir_of(repo, "--git-common-dir")?)?;
         let common = canonical(&common_dir)?;
         let own = canonical(&git_dir)?;

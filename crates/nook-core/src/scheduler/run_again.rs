@@ -117,7 +117,7 @@ impl Scheduler {
         if let Some(done) = checks {
             let (commit, _) = recheck::verified(id, &history)?;
             ensure_at(repo, id, &task.branch, commit, done)?;
-            if !has_worktree(repo, &task)? || !task.worktree.exists() {
+            if !has_worktree(repo, &task)? {
                 return Err(worktree_gone(id, &task.worktree));
             }
             // What the agent may have changed in the worktree is compared here, and

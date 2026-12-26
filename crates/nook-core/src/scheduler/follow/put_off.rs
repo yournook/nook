@@ -70,10 +70,12 @@ impl PutOffs {
         tasks
     }
 
-    /// Forgets the tasks of `project` that are not in `waiting`.
+    /// Forgets the tasks of `project` that are not in `waiting`, except for a refusal that could
+    /// not be recorded: something can run in the task for a while, and then it waits again.
     pub(super) fn keep(&mut self, project: &ProjectName, waiting: &[TaskId]) {
-        self.0
-            .retain(|(name, id), _| name != project || waiting.contains(id));
+        self.0.retain(|(name, id), put_off| {
+            name != project || waiting.contains(id) || put_off.refused.is_some()
+        });
     }
 
     /// What is known about the task `id`, to be changed.
@@ -154,7 +156,8 @@ impl PutOff {
         self.refused = Some(Unrecorded { left, why });
     }
 
-    /// Forgets the refusal that could not be recorded, because it is now.
+    /// Forgets the refusal that could not be recorded, because it is now, or because it is about
+    /// nothing anymore.
     pub(super) fn forget_refusal(&mut self) {
         self.refused = None;
     }
@@ -187,15 +190,15 @@ impl Scheduler {
         changed.expect("the change is made at once")
     }
 
-    /// The refusal of a drop of the task `id` that could not be recorded.
-    pub(super) fn unrecorded_refusal(
-        &self,
-        project: &ProjectName,
-        id: TaskId,
-    ) -> Option<NotDropped> {
+    /// The refusals of drops in `project` that could not be recorded.
+    pub(super) fn unrecorded_refusals(&self, project: &ProjectName) -> Vec<(TaskId, NotDropped)> {
         let put_offs = self.0.put_offs.borrow();
-        let refused = put_offs.0.get(&(project.clone(), id))?.refused.as_ref();
-        refused.map(|refused| refused.left.clone())
+        let of_project = put_offs.0.iter().filter(|((name, _), _)| name == project);
+        let refused = of_project.filter_map(|((_, id), put_off)| {
+            let refused = put_off.refused.as_ref()?;
+            Some((*id, refused.left.clone()))
+        });
+        refused.collect()
     }
 
     /// Why no rule has decided about the task `id` yet, if something is in the way that Nook

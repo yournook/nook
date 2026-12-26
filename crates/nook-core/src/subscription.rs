@@ -105,9 +105,9 @@ impl LiveTasks {
             // A conversation waits for no room.
             let waits = task.state == TaskState::Queued && !task.talks;
             task.no_room = self.no_room.clone().filter(|_| waits);
-            // It can be from before a person decided.
+            // It can be from before a person decided. A conversation decides nothing.
             let put_off = self.put_off.get(&task.id);
-            task.rule_put_off = put_off.filter(|_| task.waits_for_a_rule()).cloned();
+            task.rule_put_off = put_off.filter(|_| task.closing.is_some()).cloned();
         }
     }
 

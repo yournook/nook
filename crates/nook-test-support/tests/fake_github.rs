@@ -196,3 +196,19 @@ fn a_test_replaces_a_file_that_gh_may_be_reading() {
         github.merge(1, Merge::Squash);
     });
 }
+
+/// A test that fails can leave a `gh` or a push that waits, and nobody would end it anymore.
+#[test]
+fn nothing_waits_for_github_once_the_test_is_over() {
+    let Fixture { home, github, .. } = Fixture::new();
+    github.hang(true);
+    github.hang_jobs(true);
+    github.hold_pushes(true);
+    fs::write(github.held("late"), "").unwrap();
+    let waits_for = ["hangs", "hangs-jobs", "holds-pushes", "held-late"];
+    let there = || waits_for.map(|name| home.path().join("github").join(name).exists());
+    assert_eq!(there(), [true; 4]);
+
+    drop(github);
+    assert_eq!(there(), [false; 4]);
+}

@@ -4,7 +4,8 @@
 //! so one that does not happen has to leave the branch, the index, and the files as they are. The
 //! commit of what is not committed comes long before the worktree is removed, so everything that
 //! can refuse the drop is looked for first, on a copy of the index and with objects that nobody
-//! keeps.
+//! keeps. And nobody looks at what goes with the worktree, so everything in there needs a proof
+//! that it may go, see [`inventory`](super::inventory).
 //!
 //! What still fails after that has changed something, such as a Git that cannot remove the
 //! worktree. Nook does not take a commit back, because it has work that is nowhere else, and does
@@ -14,17 +15,15 @@ use std::fs;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
-use super::clean::{
-    NOT_ITS_WORKTREE, branch_commit, check_nothing_remains, is_locked, not_removed,
-};
+use super::clean::{NOT_ITS_WORKTREE, branch_commit, is_locked, not_removed};
 use super::drop_task::{
     DropOutcome, Place, There, give_up, short, untouched_copies, what_is_there,
 };
+use super::inventory::{Inventory, check_staged_in_gone};
 use super::protocol::Ended;
 use super::teardown::{IS_LOCKED, check_not_kept};
 use crate::Error;
 use crate::error::describe;
-use crate::git::listed;
 use crate::prepared::made::LeftOut;
 use crate::pull_request::AppliedRule;
 use crate::start::unrecorded;
@@ -93,7 +92,7 @@ fn ensure_droppable(store: &mut EventStore, place: &Place<'_>, task: &Task) -> R
                 let why = not_removed(&task.worktree, IS_LOCKED);
                 return Err(Error::refused(why.to_string()));
             }
-            return Ok(());
+            return check_staged_in_gone(place.repo, &task.worktree);
         }
         There::Worktree => history.base_commit.as_deref(),
     };
@@ -179,7 +178,6 @@ fn try_commit(
     history: &History,
     base_commit: &str,
 ) -> Result<(), Error> {
-    refuse_what_only_the_index_has(git)?;
     let settings = history.settings(place.loaded).config.worktree;
     let left_out = LeftOut::new(&settings, history.placed.as_ref());
     let copies = untouched_copies(git, task, history, left_out.placed())?;
@@ -187,28 +185,18 @@ fn try_commit(
     let objects = place.index.with_extension("objects");
     let tree = git.keep_files(objects, &left_out, Some(&history.expected()))?;
     git.refuse_new_repositories(&merged)?;
-    let mut not_committed = left_out.made_in(&task.worktree);
-    not_committed.extend(copies);
-    let placed = history.placed.as_ref();
-    check_nothing_remains(git, &not_committed, placed)?;
+    let mut unchanged = left_out.made_in(&task.worktree);
+    unchanged.extend(copies);
     // The drop looks for them after the commit, which can have one that `HEAD` lacks now.
     let submodules = git.submodules_in(&tree)?;
-    check_kept(git, place, task, history, &submodules)
-}
-
-/// Fails if somebody has staged something that the files do not have anymore. The commit is made
-/// from the files, so nothing would have it afterwards.
-fn refuse_what_only_the_index_has(git: &TaskGit) -> Result<(), Error> {
-    let mut changes = git.uncommitted()?.changes;
-    // The first letter is about the index, and the second one about the file.
-    changes.retain(|change| !change.starts_with(['?', ' ']) && !change[1..].starts_with(' '));
-    if changes.is_empty() {
-        return Ok(());
-    }
-    let why = "the files are not as they are staged, and what is only staged would be lost; commit \
-               it or unstage it";
-    let why = format!("{why}:\n{}", listed(&changes));
-    Err(Error::refused(
-        not_removed(git.worktree(), &why).to_string(),
-    ))
+    check_kept(git, place, task, history, &submodules)?;
+    let inventory = Inventory {
+        git,
+        tree: &tree,
+        placed: history.placed.as_ref(),
+        left_out: &left_out,
+        unchanged,
+        keeper: place.teardown.keeper(task),
+    };
+    inventory.check(submodules)
 }

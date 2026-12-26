@@ -1257,8 +1257,65 @@ fn only_what_is_certain_is_for_a_person() {
     fs::write(&broken, format!("{}\n", "c0de".repeat(10))).unwrap();
     assert!(!is_for_a_person("git rev-list "));
     fs::remove_file(&broken).unwrap();
-    fs::write(git_dir.join("index"), "broken").unwrap();
+    // A link to itself cannot be read, also by root. Git is silent about the first two.
+    fixture.git("sub", &["update-ref", "refs/heads/other", "HEAD"]);
+    // In the other format, everything is in there.
+    fs::create_dir(git_dir.join("reftable")).unwrap();
+    fs::write(git_dir.join("reftable/tables.list"), "").unwrap();
+    for name in [
+        "refs/heads/other",
+        "logs/refs/heads/other",
+        "reftable/tables.list",
+        "index",
+    ] {
+        let file = git_dir.join(name);
+        fs::rename(&file, &aside).unwrap();
+        symlink(file.file_name().unwrap(), &file).unwrap();
+        assert!(!is_for_a_person(name));
+        fs::remove_file(&file).unwrap();
+        fs::rename(&aside, &file).unwrap();
+        fixture.check().unwrap();
+    }
+    let index = git_dir.join("index");
+    fs::copy(&index, &aside).unwrap();
+    fs::write(&index, "broken").unwrap();
     assert!(!is_for_a_person("git diff-index "));
+    fs::rename(&aside, &index).unwrap();
+
+    // Others can have the commit, but not every one of them can be asked.
+    fixture.on_a_branch("sub");
+    assert!(is_for_a_person("has the commit "));
+    let other = fixture.repo.path().join(".git/modules/sub");
+    let broken = other.join("refs/heads/broken");
+    fs::write(&broken, format!("{}\n", "c0de".repeat(10))).unwrap();
+    assert!(!is_for_a_person("; not every one was read: git rev-list "));
+    fs::remove_file(&broken).unwrap();
+    let modules = fixture.repo.path().join(".git/modules");
+    fs::rename(&modules, &aside).unwrap();
+    symlink("modules", &modules).unwrap();
+    assert!(!is_for_a_person("; not every one was read: "));
+    fs::remove_file(&modules).unwrap();
+    fs::rename(&aside, &modules).unwrap();
+    assert!(is_for_a_person("has the commit "));
+}
+
+/// The start of a task notes them, and a commit that they lead to is not lost.
+#[test]
+fn what_leads_to_no_commit_is_told_from_what_cannot_be_read() {
+    let fixture = Fixture::new();
+    let repository = fixture.git_dir_of("sub");
+    let head = fixture.git("sub", &["rev-parse", "HEAD"]);
+    let missing = "c0de".repeat(10);
+    let found = |before: &[&String]| {
+        let before: Vec<_> = before.iter().map(|&commit| commit.clone()).collect();
+        led_to(&before, &repository)
+    };
+    assert_eq!(found(&[]).unwrap(), HashSet::new());
+    assert_eq!(found(&[&missing]).unwrap(), HashSet::new());
+    let only_head = HashSet::from([head.clone()]);
+    assert_eq!(found(&[&missing, &head]).unwrap(), only_head);
+    fs::remove_file(repository.join("HEAD")).unwrap();
+    found(&[&head]).unwrap_err();
 }
 
 /// Git looks for `.git` in it first, and what is there can be another repository.

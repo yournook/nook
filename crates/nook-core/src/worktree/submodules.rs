@@ -19,11 +19,11 @@ use std::ffi::OsStr;
 use std::fmt::Write as _;
 use std::fs;
 use std::io::ErrorKind;
-use std::iter;
 use std::os::unix::ffi::OsStrExt as _;
 use std::path::{Path, PathBuf};
 
 use super::clean::{canonical, not_removed};
+use super::entry::git_dir_of;
 use super::remove_listed;
 use super::rest::Keeper;
 use crate::Error;
@@ -35,8 +35,14 @@ use crate::task_git::{TaskGit, dir_of, file_error, read_if_exists};
 /// Where the repositories of submodules are in the Git directory of a worktree.
 const MODULES: &str = "modules";
 
+/// What a submodule is called in an error, before its path.
+const SUBMODULE: &str = "submodule";
+
 /// The file with the objects of a repository that names other directories with some.
 const ALTERNATES: &str = "info/alternates";
+
+/// The status with which Git ends if it only says how a command is used.
+const WRONG_USAGE: i32 = 129;
 
 /// What a person can always do, also if nobody can tell what would be lost.
 const GIVE_UP: &str = "if you do not need it, remove the worktree with git worktree remove \
@@ -81,7 +87,20 @@ pub(super) fn check(
     keeper: Option<Keeper<'_>>,
 ) -> Result<(), Error> {
     let dirs = (git.git_dir(), git.common_dir());
+    let submodules = (SUBMODULE, submodules);
     check_in(git.worktree(), dirs, submodules, before, keeper)
+}
+
+/// Like [`check`], but for other `repositories` in the worktree, such as one that the setup cloned.
+pub(super) fn check_repositories(
+    git: &TaskGit,
+    repositories: &[PathBuf],
+    before: &[String],
+    keeper: Keeper<'_>,
+) -> Result<(), Error> {
+    let dirs = (git.git_dir(), git.common_dir());
+    let repositories = ("repository", repositories);
+    check_in(git.worktree(), dirs, repositories, before, Some(keeper))
 }
 
 /// The repositories of the submodules of a worktree at one time.
@@ -107,7 +126,8 @@ impl Seen {
     pub(super) fn now(nook: &NookDir, worktree: &Path, index: PathBuf) -> Result<Self, Error> {
         let git = TaskGit::open(worktree, index)?;
         let git_dir = canonical(git.git_dir());
-        let repositories = repositories_of(worktree, &git_dir, &git.submodules()?);
+        let submodules = git.submodules()?;
+        let repositories = repositories_of(worktree, &git_dir, (SUBMODULE, &submodules));
         let repositories = repositories.map_err(Error::other)?;
         let modules = git_dir.join(MODULES);
         let going = [canonical(worktree), git_dir, canonical(nook.root())];
@@ -161,18 +181,10 @@ pub(super) fn remove_gone(
     before: &[String],
     keeper: Option<Keeper<'_>>,
 ) -> Result<Option<String>, Error> {
-    let common_dir = dir_of(repo, "--git-common-dir")?;
-    let pointer = canonical(worktree).join(".git");
-    for git_dir in dirs_in(&common_dir.join("worktrees"))? {
-        // Git does not know a worktree without this file either.
-        let Ok(Some(written)) = read_if_exists(&git_dir.join("gitdir")) else {
-            continue;
-        };
-        let written = git_dir.join(OsStr::from_bytes(written.trim_ascii_end()));
-        if canonical(&written) == pointer {
-            check_in(worktree, (&git_dir, &common_dir), &[], before, keeper)?;
-            break;
-        }
+    if let Some(git_dir) = git_dir_of(repo, worktree)? {
+        let common_dir = dir_of(repo, "--git-common-dir")?;
+        let none = (SUBMODULE, &[][..]);
+        check_in(worktree, (&git_dir, &common_dir), none, before, keeper)?;
     }
     remove_listed(repo, &[], worktree, keeper)
 }
@@ -180,14 +192,14 @@ pub(super) fn remove_gone(
 fn check_in(
     worktree: &Path,
     (git_dir, common_dir): (&Path, &Path),
-    submodules: &[PathBuf],
+    filled_in: (&str, &[PathBuf]),
     before: &[String],
     keeper: Option<Keeper<'_>>,
 ) -> Result<(), Error> {
     let git_dir = canonical(git_dir);
     let stays = |why: &str| Error::refused(not_removed(worktree, why).to_string());
     let unclear = |why: String| not_removed(worktree, &format!("{why}; {GIVE_UP}"));
-    let repositories = repositories_of(worktree, &git_dir, submodules).map_err(unclear)?;
+    let repositories = repositories_of(worktree, &git_dir, filled_in).map_err(unclear)?;
     let mut going = vec![canonical(worktree), git_dir];
     let with_worktree = going.clone();
     going.extend(keeper.map(|keeper| canonical(keeper.nook.root())));
@@ -205,10 +217,16 @@ fn check_in(
         let commits = without_a_remote(repository, &going).map_err(unclear)?;
         lost.push((repository, name, commits));
     }
-    // What cannot be read there proves nothing.
-    let others = repositories_in(&common_dir.join(MODULES)).unwrap_or_default();
+    // What cannot be read there proves nothing, and also not that a commit is nowhere else.
+    let mut unread = None;
+    let others = repositories_in(&common_dir.join(MODULES));
+    let others = others.unwrap_or_else(|error| {
+        unread = Some(error);
+        Vec::new()
+    });
     let others = others.iter().map(|other| commits_of(other, &going));
-    let mut not_lost = iter::once_with(|| led_to(before, &repositories)).chain(others);
+    let own = repositories.keys().map(|own| led_to(before, own));
+    let mut not_lost = own.chain(others);
     loop {
         lost.retain(|(_, _, commits)| !commits.is_empty());
         // Usually nothing is left to look for.
@@ -216,8 +234,19 @@ fn check_in(
             return Ok(());
         };
         let Some(has) = not_lost.next() else {
-            return Err(stays(&only_there(repository, name, commits)));
+            let why = only_there(repository, name, commits);
+            return Err(match unread {
+                None => stays(&why),
+                Some(error) => {
+                    let error = describe(&error);
+                    not_removed(worktree, &format!("{why}; not every one was read: {error}"))
+                }
+            });
         };
+        let has = has.unwrap_or_else(|error| {
+            unread = Some(error);
+            HashSet::new()
+        });
         for (_, _, commits) in &mut lost {
             commits.retain(|commit| !has.contains(commit));
         }
@@ -229,13 +258,13 @@ fn cannot_tell(name: &str, error: &Error) -> String {
     format!("nobody can tell whether everything in {name} is somewhere else too: {error}")
 }
 
-/// The repositories of the `submodules` of `worktree`, and of those whose files are gone, each
-/// with what it is called in an error. `git_dir` is the canonical Git directory of the worktree.
-/// Fails with the reason if nobody can tell.
+/// The repositories at the paths `filled_in` in `worktree`, after the word for one, and those of
+/// submodules whose files are gone, each with what it is called in an error. `git_dir` is the
+/// canonical Git directory of the worktree. Fails with the reason if nobody can tell.
 fn repositories_of(
     worktree: &Path,
     git_dir: &Path,
-    submodules: &[PathBuf],
+    (word, filled_in): (&str, &[PathBuf]),
 ) -> Result<BTreeMap<PathBuf, String>, String> {
     let inner_of = |git_dir: &Path, name: &str| {
         let inner = repositories_in(&git_dir.join(MODULES));
@@ -243,14 +272,14 @@ fn repositories_of(
     };
     let mut inner = inner_of(git_dir, "the submodules")?;
     let mut repositories = BTreeMap::new();
-    for path in submodules {
+    for path in filled_in {
         let dir = worktree.join(path);
         let pointer = fs::symlink_metadata(dir.join(".git"));
         // The teardown can have deleted it.
         if pointer.is_err_and(|error| error.kind() == ErrorKind::NotFound) {
             continue;
         }
-        let name = format!("the submodule {}", path.display());
+        let name = format!("the {word} {}", path.display());
         // Git would take the repository around it if this did not name it.
         let own = ["--git-dir=.git", "rev-parse", "--absolute-git-dir"];
         let own = git(&dir, own).env(PROTOCOLS, "").path();
@@ -317,17 +346,22 @@ fn needs(
     }))
 }
 
-/// The commits `before` and all that they lead to, as far as the `repositories` have them. A
-/// commit names those before it, so nobody can add one to them later. And in a repository that
-/// the setup made, nobody else had made one of them.
-fn led_to(before: &[String], repositories: &BTreeMap<PathBuf, String>) -> HashSet<String> {
-    // Each one has only its own.
-    let mut list = vec!["--ignore-missing"];
-    list.extend(before.iter().map(String::as_str));
-    let repositories = repositories.keys();
-    repositories
-        .flat_map(|it| listed_commits(it, &list))
-        .collect()
+/// The commits `before` and all that they lead to, as far as the `repository` has them. A commit
+/// names those before it, so nobody can add one to them later. And in a repository that the setup
+/// made, nobody else had made one of them.
+fn led_to(before: &[String], repository: &Path) -> Result<HashSet<String>, Error> {
+    let mut list = git_of(repository, &["rev-list", "--ignore-missing"]).args(before);
+    let output = list.output()?;
+    match output.status.code() {
+        Some(0) => Ok(lines_of(&String::from_utf8_lossy(&output.stdout))),
+        // It has none of them, and for Git that is the same as if none was named.
+        Some(WRONG_USAGE) => Ok(HashSet::new()),
+        _ => Err(list.failure(&output)),
+    }
+}
+
+fn lines_of(text: &str) -> HashSet<String> {
+    text.lines().map(str::to_owned).collect()
 }
 
 /// The commits in `repository` that have a name there and that no remote is known to have, the
@@ -338,6 +372,10 @@ fn led_to(before: &[String], repositories: &BTreeMap<PathBuf, String>) -> HashSe
 /// Fails if git fails, and if this is not all that could be lost.
 fn without_a_remote(repository: &Path, going: &[PathBuf]) -> Result<Vec<String>, Error> {
     let git = |args: &[&str]| git_of(repository, args);
+    // Where the refs and the reflogs are, in the one format or in the other.
+    for names in ["refs", "logs", "reftable"] {
+        ensure_readable(&repository.join(names))?;
+    }
     if !git(&["reflog", "exists", "HEAD"]).succeeds()? {
         return Err(Error::refused(
             "it has no reflog, so nothing names a commit that is no longer checked out",
@@ -352,7 +390,8 @@ fn without_a_remote(repository: &Path, going: &[PathBuf]) -> Result<Vec<String>,
     // Without an index, nothing was ever checked out or staged.
     let staged = ["diff-index", "--cached", "--quiet", "--no-ext-diff"];
     let staged = git(&staged).args(["--ignore-submodules=dirty", "HEAD"]);
-    if repository.join("index").exists() && !staged.succeeds()? {
+    let has_index = read_if_exists(&repository.join("index"))?.is_some();
+    if has_index && !staged.succeeds()? {
         return Err(Error::refused(
             "it has staged changes that are not committed",
         ));
@@ -432,9 +471,11 @@ fn repository_at(path: &str) -> Option<PathBuf> {
 /// Whether `repository` is still there with all its objects if the directories `going` go. It can
 /// borrow some from another one, as after `git clone --shared`.
 fn is_whole_without(repository: &Path, going: &[PathBuf]) -> bool {
-    let Ok(mut needed) = objects_of(repository) else {
-        return false;
-    };
+    objects_of(repository).is_ok_and(|needed| are_whole_without(repository, needed, going))
+}
+
+/// The same if the repository [needs](objects_of) the objects in the directories `needed`.
+fn are_whole_without(repository: &Path, mut needed: Vec<PathBuf>, going: &[PathBuf]) -> bool {
     needed.push(canonical(repository));
     needed.iter().all(|dir| dir.is_dir() && !is_in(dir, going))
 }
@@ -482,19 +523,23 @@ fn is_in(path: &Path, dirs: &[PathBuf]) -> bool {
 
 /// The commits that `repository` still has if the directories `going` go, and that its refs, and
 /// what is checked out there, lead to. What is checked out in another worktree of it does not
-/// count, because that can be the one that goes. None if nobody can tell.
-fn commits_of(repository: &Path, going: &[PathBuf]) -> HashSet<String> {
-    if !is_whole_without(repository, going) {
-        return HashSet::new();
+/// count, because that can be the one that goes. None if it does not stay whole.
+fn commits_of(repository: &Path, going: &[PathBuf]) -> Result<HashSet<String>, Error> {
+    if !are_whole_without(repository, objects_of(repository)?, going) {
+        return Ok(HashSet::new());
     }
-    listed_commits(repository, &["--single-worktree", "--all"])
+    commits_in(repository, &["--single-worktree", "--all"])
 }
 
 /// What `git rev-list` with `args` prints in `repository`, or nothing if it fails.
 fn listed_commits(repository: &Path, args: &[&str]) -> HashSet<String> {
-    let commits = git_of(repository, &["rev-list"]).args(args).text();
-    let commits = commits.unwrap_or_default();
-    commits.lines().map(str::to_owned).collect()
+    commits_in(repository, args).unwrap_or_default()
+}
+
+/// What `git rev-list` with `args` prints in `repository`.
+fn commits_in(repository: &Path, args: &[&str]) -> Result<HashSet<String>, Error> {
+    let commits = git_of(repository, &["rev-list"]).args(args).text()?;
+    Ok(lines_of(&commits))
 }
 
 /// Git with `args` in the repository of a submodule, whose files may be gone. It fetches nothing.
@@ -524,20 +569,39 @@ fn repositories_in(modules: &Path) -> Result<Vec<PathBuf>, Error> {
 }
 
 /// The directories in `dir`, without links. None if there is no `dir`.
-fn dirs_in(dir: &Path) -> Result<Vec<PathBuf>, Error> {
+pub(super) fn dirs_in(dir: &Path) -> Result<Vec<PathBuf>, Error> {
+    let mut entries = entries_in(dir)?;
+    entries.retain(|(_, is_dir)| *is_dir);
+    Ok(entries.into_iter().map(|(path, _)| path).collect())
+}
+
+/// What is in `dir`, each with whether it is a directory and no link. Nothing if there is no `dir`.
+pub(super) fn entries_in(dir: &Path) -> Result<Vec<(PathBuf, bool)>, Error> {
     let failed = |error| file_error(dir, &error);
     let entries = match fs::read_dir(dir) {
         Err(error) if error.kind() == ErrorKind::NotFound => return Ok(Vec::new()),
         entries => entries.map_err(failed)?,
     };
-    let mut dirs = Vec::new();
+    let mut found = Vec::new();
     for entry in entries {
         let entry = entry.map_err(failed)?;
-        if entry.file_type().map_err(failed)?.is_dir() {
-            dirs.push(entry.path());
+        let is_dir = entry.file_type().map_err(failed)?.is_dir();
+        found.push((entry.path(), is_dir));
+    }
+    Ok(found)
+}
+
+/// Fails if a file in `dir` or below it cannot be read. Git leaves out such a ref or reflog, says
+/// at most a warning, and ends as if there was none.
+fn ensure_readable(dir: &Path) -> Result<(), Error> {
+    for (path, is_dir) in entries_in(dir)? {
+        if is_dir {
+            ensure_readable(&path)?;
+        } else {
+            read_if_exists(&path)?;
         }
     }
-    Ok(dirs)
+    Ok(())
 }
 
 #[cfg(test)]

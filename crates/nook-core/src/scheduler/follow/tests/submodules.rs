@@ -210,7 +210,7 @@ async fn what_is_in_a_submodule_leaves_a_drop_by_a_rule_to_a_person_and_nothing_
 
 /// A Git that fails can work in a moment.
 #[tokio::test]
-async fn a_submodule_that_cannot_be_compared_only_puts_a_drop_by_a_rule_off() {
+async fn a_submodule_that_cannot_be_read_only_puts_a_drop_by_a_rule_off() {
     let mut task = WithSubmodule::new().await;
     task.fixture.close_on_github().await;
     task.fixture.leave_something();
@@ -218,7 +218,7 @@ async fn a_submodule_that_cannot_be_compared_only_puts_a_drop_by_a_rule_off() {
     let own = fs::read(&index).unwrap();
     fs::write(&index, "broken").unwrap();
     task.fixture.label();
-    let why = "the submodule sub could not be compared: ";
+    let why = "everything in the submodule sub is somewhere else too: git diff-index ";
     task.fixture.assert_put_off(why).await;
     assert!(!task.was_torn_down());
 

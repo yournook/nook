@@ -162,6 +162,11 @@ pub(crate) fn known_names(repo: &Path) -> Result<Vec<String>, Error> {
 }
 
 /// Resolves the local branch `branch` to the full hash of its commit.
+///
+/// # Errors
+///
+/// Returns [`Error::BranchNotFound`] only if it is certain that there is no such branch, and
+/// another error if it cannot be read now.
 pub(crate) fn resolve_branch(repo: &Path, branch: &str) -> Result<String, Error> {
     let not_found = || Error::BranchNotFound {
         branch: branch.to_owned(),
@@ -169,10 +174,22 @@ pub(crate) fn resolve_branch(repo: &Path, branch: &str) -> Result<String, Error>
     if branch.is_empty() || branch.starts_with('-') {
         return Err(not_found());
     }
-    let spec = format!("refs/heads/{branch}^{{commit}}");
-    git(repo, ["rev-parse", "--verify", "--quiet", &spec])
-        .line()?
-        .ok_or_else(not_found)
+    let name = format!("refs/heads/{branch}");
+    let spec = format!("{name}^{{commit}}");
+    let commit = git(repo, ["rev-parse", "--verify", "--quiet", &spec]).line()?;
+    if let Some(commit) = commit {
+        return Ok(commit);
+    }
+    // Git says the same of a ref that it cannot read. This tells them apart.
+    let mut look = git(repo, ["show-ref", "--exists", &name]);
+    let output = look.output()?;
+    Err(match output.status.code() {
+        Some(2) => not_found(),
+        Some(0) => Error::other(format!(
+            "the branch {branch:?} is there, but Git cannot read its commit"
+        )),
+        _ => look.failure(&output),
+    })
 }
 
 /// Fails unless the local branch `branch` of task `id` still points to the
@@ -201,11 +218,13 @@ pub(crate) fn ensure_at(
 
 #[cfg(test)]
 mod tests {
+    use std::fs;
+    use std::os::unix::fs::symlink;
     use std::path::Path;
 
     use nook_test_support::{TempHome, TestRepo, git};
 
-    use super::{BranchName, default_branch};
+    use super::{BranchName, default_branch, resolve_branch};
     use crate::Error;
     use crate::issue::Issue;
     use crate::task::TaskId;
@@ -214,6 +233,34 @@ mod tests {
         let repo = TestRepo::init(dir);
         repo.write("README.md", "hello\n");
         repo.commit("initial commit");
+    }
+
+    #[test]
+    fn a_branch_is_not_found_only_if_there_is_none() {
+        let home = TempHome::new();
+        let repo = TestRepo::init(home.path().join("repo"));
+        let commit = repo.write("file", "x\n").commit("one");
+        let is_missing = || {
+            let error = resolve_branch(repo.path(), "a/b").unwrap_err();
+            let is_missing = matches!(error, Error::BranchNotFound { .. });
+            (is_missing, error.to_string())
+        };
+        assert!(is_missing().0);
+        repo.git(&["branch", "a/b"]);
+        let found = resolve_branch(repo.path(), "a/b").unwrap();
+        assert_eq!(found, commit);
+
+        // A link to itself cannot be read, also by root.
+        let name = repo.path().join(".git/refs/heads/a/b");
+        fs::remove_file(&name).unwrap();
+        symlink("b", &name).unwrap();
+        let (is_gone, why) = is_missing();
+        assert!(!is_gone && why.contains("show-ref"), "{why}");
+
+        fs::remove_file(&name).unwrap();
+        fs::write(&name, repo.git(&["rev-parse", "HEAD^{tree}"]) + "\n").unwrap();
+        let (is_gone, why) = is_missing();
+        assert!(!is_gone && why.contains("cannot read its commit"), "{why}");
     }
 
     #[test]

@@ -26,7 +26,9 @@ impl Fixture {
         let rules = self.rules().await;
         assert_eq!(rules.len(), 1, "{why}: {}", self.put_off().await);
         assert!(rules[0].contains(why), "{why}: {rules:?}");
-        assert_eq!(refused(&self.details().await), [true], "{why}");
+        // The label comes first, and then the issue if there is one.
+        let refused = refused(&self.details().await);
+        assert!(refused[0] && !refused[1..].contains(&true), "{why}");
         assert_eq!(self.put_off().await, "", "{why}");
         let events = self.events();
         self.round().await;
@@ -53,7 +55,7 @@ impl Fixture {
     }
 
     /// The Git directory of the worktree of task 1.
-    fn git_dir(&self) -> PathBuf {
+    pub(super) fn git_dir(&self) -> PathBuf {
         let args = ["rev-parse", "--absolute-git-dir"];
         git(&self.task().worktree, &args).into()
     }
@@ -395,7 +397,7 @@ async fn what_is_only_staged_leaves_a_drop_by_a_rule_to_a_person_and_nothing_cha
         let why = "what is only staged would be lost";
         fixture.assert_refused_and_untouched(why).await;
         let rules = fixture.rules().await;
-        assert!(rules[0].ends_with(&format!(" {name}")), "{rules:?}");
+        assert!(rules[0].ends_with(&format!(":\n{name}")), "{rules:?}");
         let staged = git(&worktree, &["show", &format!(":{name}")]);
         assert_eq!(staged, "only staged");
     }

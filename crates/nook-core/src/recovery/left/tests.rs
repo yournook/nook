@@ -441,8 +441,9 @@ fn checks_that_cannot_run_as_they_were_end_the_task_and_say_why() {
     let object = format!(".git/objects/{dir}/{file}");
     fs::remove_file(no_object.repo.path().join(object)).unwrap();
 
-    let gone = |of: &Fixture| format!("the branch \"nook/1\" or its commit {} is gone", of.head);
-    let (no_branch_says, no_object_says) = (gone(&no_branch), gone(&no_object));
+    let head = &no_branch.head;
+    let no_branch_says = format!("the branch \"nook/1\" or its commit {head} is gone");
+    let no_object_says = "the branch \"nook/1\" is there, but Git cannot read its commit";
 
     let mut elsewhere = Fixture::verifying();
     git(&elsewhere.worktree, &["checkout", "-q", "--detach"]);
@@ -470,7 +471,7 @@ fn checks_that_cannot_run_as_they_were_end_the_task_and_say_why() {
         (&mut no_commit, "task 1 has no recorded commit"),
         (&mut moved, &*points),
         (&mut no_branch, &*no_branch_says),
-        (&mut no_object, &*no_object_says),
+        (&mut no_object, no_object_says),
         (&mut elsewhere, "the worktree "),
         (
             &mut broken,

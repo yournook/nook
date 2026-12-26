@@ -15,7 +15,7 @@ The details of the task say so as long as you have not decided, and so does the 
 - **What counts is what GitHub says right before the drop.** Nook asks once more for this pull request alone. If it was opened again or the label was taken away meanwhile, nothing happens. Nook drops one task of a project at a time, about one a minute, after it has followed all pull requests.
 - **You never wait for GitHub because of it.** While Nook asks, you can drop, clean, retry, and push as always. If you do one of these at the moment of the drop, Nook puts the drop off and asks GitHub again in the next minute. Only while Nook looks through the worktree and removes it do other tasks of the project wait, as when you drop a task yourself.
 - **It is the usual drop.** What is not committed is committed to the branch first, the teardown runs, the worktree is removed, and the branch and the logs stay. `t` and `T` in [the list of closed tasks](closed-tasks.md) bring the task back.
-- **Ignored files are deleted, and nobody asks you.** What Git ignores is not committed, such as build output or an `.env` that you or the agent wrote in the worktree. It is gone with the worktree, as after your own drop and after a merge. Nook cannot tell build output from a file that you still need, so keep such a file somewhere else. Only an edited file that Nook had copied there keeps the task.
+- **Ignored files are deleted, and nobody asks you.** What Git ignores is not committed, such as build output or an `.env` that you or the agent wrote in the worktree. It is gone with the worktree, as after your own drop and after a merge. Nook cannot tell build output from a file that you still need, so keep such a file somewhere else. Three things keep the task although Git ignores them: an edited file that Nook had copied there, a file that is staged, and a Git repository.
 - **The teardown runs without you.** It is the command of your project, but it runs on files that the agent wrote, [outside of the sandbox](../security-model.md). No agent and no gate starts.
 - **Whatever refuses a drop refuses this one too.** See [when Nook does not drop the task](#when-nook-does-not-drop-the-task).
 - **If you were first, Nook does nothing.** That is so after `f`, after `p`, and after you retried, cleaned, or dropped the task. A conversation and a recheck decide nothing, so a rule can still drop the task after them, but never while something runs in it.
@@ -46,7 +46,7 @@ The task then stays under Needs you, and the details and `nook status <task-id>`
 | Something that only you can solve, from [the list below](#what-only-you-can-solve) | Leaves the task to you and does not try this way again, whoever sets the label or closes the issue again. The other way still works, and so does `D` once you have solved it |
 | [Somebody without rights closed the issue, or the reason is not clear](#who-may-close-the-issue) | Leaves the task to you. If somebody with rights closes the issue as not planned later, that counts, also if it is the same person who has rights by then |
 | Something else goes on: the task is being pushed, its last run is not quite over, or Nook makes or removes another worktree of the project | Tries again in the next minute |
-| Anything else, for example a mistake in `nook.toml`, a lock of Git that somebody holds, a file that cannot be read, a submodule that Git cannot read, or no answer from GitHub | Tries again, at first in the next minute and later about every ten. The reason stays in sight until it works. A restart of the daemon begins this anew, and so does another label or another person who closes the issue |
+| Anything else, for example a mistake in `nook.toml`, a lock of Git that somebody holds, a file, a directory, or a branch that cannot be read now, a submodule that Git cannot read, or no answer from GitHub | Tries again, at first in the next minute and later about every ten. The reason stays in sight until it works. A restart of the daemon begins this anew, and so does another label or another person who closes the issue |
 
 As long as the task waits, the details and the dialog of `P` name only the ways that still work. For one that was refused, they say that Nook does not try it again and that `D` drops the task.
 
@@ -56,9 +56,14 @@ There is one exception: Nook has made the commit or begun the teardown, and only
 
 ### What only you can solve
 
-- A file that Nook copied into the worktree was edited.
-- Something is staged that the files do not have anymore. The commit has what the files have, so it would be lost. `D` does not look for this.
-- The worktree is locked, is on another branch, or has a Git repository of its own in it.
+Nobody looks at the worktree before such a drop. So apart from ignored files, everything in it needs a proof that it may go: the commit has it, or Nook or the setup made it and nobody changed it. Nook leaves the rest to you and names it:
+
+- A file that Nook copied into the worktree, such as `.env`, was edited, also if Git ignores it. If you do not need the edit, delete the file, and `D` works.
+- Something is staged that the commit would not have, because the file is different by now or Git ignores it. That is so too if the files of the worktree are gone and only Git still has what was staged. `D` does not look for this.
+- There is another Git repository in the worktree, also in a directory that Git ignores: a clone, a bare one, or a worktree that somebody made in there. `D` does not look into ignored directories.
+- A repository that the [setup](../task-model.md#what-the-setup-made) cloned has a change that is not committed, or a commit that no remote is known to have. If nothing in it would be lost, it goes with the worktree, except in a directory that Git ignores. `D` deletes it in any case.
+- The setup made a directory that is [too large to record each file](../task-model.md#what-the-setup-made), and Git does not ignore it. Nobody can tell whether something in it was changed. Add it to the `.gitignore`, and it does not keep the next task.
+- The worktree is locked, or is on another branch.
 - It has a change in a submodule, or a commit that is [only in a submodule](../security-model.md#what-nook-protects). A submodule in which nothing would be lost does not keep the task.
 - A submodule needs objects that go with the worktree or with the temporary files of the task, keeps no reflog, or has worktrees of its own. Something that is only staged in what is left of a submodule counts too.
 - It has a change that Nook cannot commit, such as a file outside the patterns of a sparse checkout.

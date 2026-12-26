@@ -1,0 +1,392 @@
+//! Tests of what may go with the worktree in a drop by a rule, and what is left to a person.
+
+use std::os::unix::fs::symlink;
+
+use super::*;
+use crate::error::describe;
+
+/// Lets the setup clone the repository `library`, which has the submodule `inner`.
+const CLONES: &str =
+    "setup = \"git -c protocol.file.allow=always clone -q --recurse-submodules HOME/library lib\"";
+
+/// Lets Nook copy the file `.env`.
+const COPIES: &str = "copy = [\".env\"]";
+
+impl Fixture {
+    /// Like [`Self::closed`], with `settings` for the worktree, in which `HOME` is the directory
+    /// of the test. Git ignores `out` and `.env`.
+    async fn closed_with_worktree(settings: &str) -> Self {
+        let mut fixture = Self::new();
+        let home = fixture.home.path().to_str().unwrap().to_owned();
+        let settings = settings.replace("HOME", &home);
+        let before = fixture.repo.git(&["show", "main:nook.toml"]);
+        let settings = format!("{before}\n[worktree]\n{settings}\n");
+        fixture.repo.write_nook_toml(&settings);
+        fixture.repo.write(".gitignore", "out/\n.env\n");
+        fixture.repo.commit("ignore files");
+        fixture.repo.write(".env", "TOKEN=1\n");
+
+        let inner = TestRepo::init(fixture.home.path().join("inner"));
+        inner.write("file", "x\n").commit("the inner one");
+        let library = TestRepo::init(fixture.home.path().join("library"));
+        library.write("file", "x\n").write(".gitignore", "out/\n");
+        // The data of a test, which is no repository of anybody.
+        for part in ["HEAD", "objects/x", "refs/x"] {
+            library.write(format!("data.git/{part}"), "x\n");
+        }
+        let add = ["-c", "protocol.file.allow=always", "submodule", "-q", "add"];
+        let from = [inner.path().to_str().unwrap(), "inner"];
+        library.git(&[&add[..], &from].concat());
+        library.commit("a library");
+
+        fixture.passes_from(read(&LabeledIssue::new(7)), 1).await;
+        fixture.github.set_labeled_issues(&[LabeledIssue::new(7)]);
+        fixture.close_on_github().await;
+        fixture
+    }
+
+    fn path(&self, name: &str) -> PathBuf {
+        self.task().worktree.join(name)
+    }
+
+    fn write(&self, name: &str, content: &str) {
+        let path = self.path(name);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, content).unwrap();
+    }
+
+    /// Git in the directory `dir` of the worktree.
+    fn git_in(&self, dir: &str, args: &[&str]) -> String {
+        git(&self.path(dir), args)
+    }
+
+    /// A commit in the repository `dir` that only the ref `name` there has.
+    fn commit_in(&self, dir: &str, name: &str) -> String {
+        let commit = ["commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", "mine"];
+        let commit = self.git_in(dir, &commit);
+        self.git_in(dir, &["update-ref", name, &commit]);
+        commit
+    }
+
+    /// What the branch of the task has as the file `name`.
+    fn on_the_branch(&self, name: &str) -> String {
+        let file = format!("{}:{name}", self.task().branch);
+        self.repo.git(&["show", &file])
+    }
+
+    async fn assert_goes(&mut self) {
+        self.label();
+        self.round().await;
+        self.assert_dropped(1, BY_LABEL);
+    }
+
+    /// Checks that the task is left to a person because of `why`, that the reason names `path`
+    /// at its end, and that nothing changes.
+    async fn assert_stays(&mut self, why: &str, path: &str) {
+        self.leave_something();
+        self.assert_refused_and_untouched(why).await;
+        let rules = self.rules().await;
+        assert!(rules[0].ends_with(&format!(":\n{path}")), "{rules:?}");
+    }
+
+    /// Checks that the drop is put off because of `why` as long as `file` cannot be read, and
+    /// that it works after that.
+    async fn assert_waits_for(&mut self, file: &Path, why: &str) {
+        self.label();
+        let aside = self.home.path().join("aside");
+        fs::rename(file, &aside).unwrap();
+        // A link to itself cannot be followed, also by root.
+        symlink(file.file_name().unwrap(), file).unwrap();
+        let events = self.events();
+        self.round().await;
+        assert_eq!(self.events(), events, "{}", file.display());
+        let put_off = self.put_off().await;
+        assert!(put_off.contains("tries again"), "{put_off}");
+        assert!(put_off.contains(why), "{put_off}");
+
+        fs::remove_file(file).unwrap();
+        fs::rename(&aside, file).unwrap();
+        self.round().await;
+        self.assert_dropped(1, BY_LABEL);
+    }
+}
+
+const STAGED: &str = "what is only staged would be lost";
+const REPOSITORIES: &str = "these are Git repositories of their own";
+
+#[tokio::test]
+async fn an_ignored_file_goes_unless_somebody_has_staged_it() {
+    let mut fixture = Fixture::closed_with_worktree("").await;
+    fixture.write("out/built", "x\n");
+    fixture.assert_goes().await;
+
+    for options in [&["-f"][..], &["-f", "-N"]] {
+        let mut fixture = Fixture::closed_with_worktree("").await;
+        fixture.write("out/report", "mine\n");
+        let add = [&["add"], options, &["out/report"]].concat();
+        fixture.git_in(".", &add);
+        fixture.assert_stays(STAGED, "out/report").await;
+        let content = fs::read_to_string(fixture.path("out/report")).unwrap();
+        assert_eq!(content, "mine\n");
+        // The person unstages it, and it is a file like the others.
+        fixture.git_in(".", &["reset", "-q"]);
+        let scheduler = &fixture.scheduler;
+        scheduler.drop_task(project(), id(1), None).await.unwrap();
+    }
+}
+
+/// `git status` says that the file is as it is staged.
+#[tokio::test]
+async fn what_is_staged_counts_also_if_git_must_not_look_at_the_file() {
+    let mut fixture = Fixture::closed().await;
+    fixture.write("code", "only staged\n");
+    fixture.git_in(".", &["add", "code"]);
+    fixture.git_in(".", &["update-index", "--assume-unchanged", "code"]);
+    fixture.write("code", "mine\n");
+    fixture.assert_stays(STAGED, "code").await;
+}
+
+/// It is in `HEAD`, or nobody has anything of it.
+#[tokio::test]
+async fn a_file_that_is_staged_as_deleted_keeps_nothing() {
+    let mut fixture = Fixture::closed().await;
+    fixture.git_in(".", &["rm", "-q", "code"]);
+    fixture.assert_goes().await;
+    let files = fixture
+        .repo
+        .git(&["ls-tree", "--name-only", "nook/1", "code"]);
+    assert_eq!(files, "");
+}
+
+#[tokio::test]
+async fn what_is_staged_in_a_worktree_whose_files_are_gone_is_left_to_a_person() {
+    for is_staged in [true, false] {
+        let mut fixture = Fixture::closed().await;
+        fixture.git_in(".", &["rm", "-q", "--cached", "code"]);
+        if is_staged {
+            fixture.write("new", "mine\n");
+            fixture.git_in(".", &["add", "new"]);
+        }
+        let place = fixture.git_dir();
+        let git_dir = format!("--git-dir={}", place.display());
+        fs::remove_dir_all(&fixture.task().worktree).unwrap();
+        if !is_staged {
+            // Until then, nobody knows what is staged.
+            let pointer = place.join("gitdir");
+            fixture.assert_waits_for(&pointer, "gitdir").await;
+            continue;
+        }
+        fixture.assert_refused("its files are gone, but ").await;
+        let rules = fixture.rules().await;
+        assert!(rules[0].ends_with(":\nnew"), "{rules:?}");
+        let staged = fixture.repo.git(&[&git_dir, "show", ":new"]);
+        assert_eq!(staged, "mine");
+    }
+}
+
+/// Git says nothing about a file that it ignores.
+#[tokio::test]
+async fn a_copy_that_git_ignores_goes_only_as_nook_left_it() {
+    let edited = "files that Nook copied into it were edited";
+    let mut fixture = Fixture::closed_with_worktree(COPIES).await;
+    fixture.assert_goes().await;
+
+    let mut fixture = Fixture::closed_with_worktree(COPIES).await;
+    fixture.write(".env", "TOKEN=2\n");
+    fixture.assert_stays(edited, ".env").await;
+    // A person who drops it hears the same, and can do what it says.
+    let scheduler = fixture.scheduler.clone();
+    let dropped = scheduler.drop_task(project(), id(1), None).await;
+    let error = dropped.unwrap_err();
+    assert!(describe(&error).contains(edited), "{error}");
+    fs::remove_file(fixture.path(".env")).unwrap();
+    scheduler.drop_task(project(), id(1), None).await.unwrap();
+
+    // The branch has it.
+    let mut fixture = Fixture::closed_with_worktree(COPIES).await;
+    fixture.git_in(".", &["add", "-f", ".env"]);
+    fixture.git_in(".", &["commit", "-qm", "with the copy"]);
+    fixture.write(".env", "TOKEN=2\n");
+    fixture.assert_goes().await;
+    assert_eq!(fixture.on_the_branch(".env"), "TOKEN=2");
+}
+
+#[tokio::test]
+async fn an_ignored_copy_that_cannot_be_read_only_puts_the_drop_off() {
+    let mut fixture = Fixture::closed_with_worktree(COPIES).await;
+    let copy = fixture.path(".env");
+    let allow = |mode| fs::set_permissions(&copy, fs::Permissions::from_mode(mode)).unwrap();
+    allow(0o000);
+    fixture.label();
+    fixture.assert_put_off("cannot be read").await;
+    allow(0o600);
+    fixture.assert_goes().await;
+}
+
+/// Changes something in the worktree, and returns what the reason has to name.
+type Changes = fn(&Fixture) -> String;
+
+#[tokio::test]
+async fn a_repository_that_the_setup_cloned_goes_only_if_nothing_in_it_would_be_lost() {
+    let mut fixture = Fixture::closed_with_worktree(CLONES).await;
+    assert!(fixture.path("lib/inner/file").exists());
+    fixture.write("lib/out/built", "x\n");
+    fixture.assert_goes().await;
+
+    let cases: [(&str, Changes); 7] = [
+        ("the repository lib has the commit ", |fixture| {
+            fixture.commit_in("lib", "refs/heads/mine")
+        }),
+        ("the repository lib/inner has the commit ", |fixture| {
+            fixture.commit_in("lib/inner", "refs/heads/mine")
+        }),
+        ("the repository lib, which the setup made, ", |fixture| {
+            fixture.write("lib/file", "mine\n");
+            " M lib/file".to_owned()
+        }),
+        ("the repository lib, which the setup made, ", |fixture| {
+            fixture.write("lib/inner/new", "mine\n");
+            "?? lib/inner/new".to_owned()
+        }),
+        (REPOSITORIES, |fixture| {
+            git(
+                &fixture.path("lib"),
+                &["init", "-q", "--bare", "out/mine.git"],
+            );
+            "\nlib/out/mine.git".to_owned()
+        }),
+        // Git then takes its files for those of the worktree.
+        ("too large for Nook to note", |fixture| {
+            fs::remove_dir_all(fixture.path("lib/.git")).unwrap();
+            "\nlib".to_owned()
+        }),
+        (REPOSITORIES, |fixture| {
+            fs::create_dir(fixture.path("lib/more")).unwrap();
+            fs::write(fixture.path("lib/more/.git"), "gitdir: nowhere\n").unwrap();
+            "\nlib/more".to_owned()
+        }),
+    ];
+    for (why, change) in cases {
+        let mut fixture = Fixture::closed_with_worktree(CLONES).await;
+        let names = change(&fixture);
+        fixture.leave_something();
+        fixture.assert_refused_and_untouched(why).await;
+        let rules = fixture.rules().await;
+        assert!(rules[0].contains(&names), "{names}: {rules:?}");
+    }
+}
+
+#[tokio::test]
+async fn what_is_in_the_place_of_a_clone_of_the_setup_goes_with_the_commit() {
+    let mut fixture = Fixture::closed_with_worktree(CLONES).await;
+    fs::remove_dir_all(fixture.path("lib")).unwrap();
+    fixture.write("lib", "mine\n");
+    fixture.assert_goes().await;
+    assert_eq!(fixture.on_the_branch("lib"), "mine");
+}
+
+/// Git leaves out each of these without an error, and the commit would be lost.
+#[tokio::test]
+async fn a_name_in_a_clone_of_the_setup_that_cannot_be_read_only_puts_the_drop_off() {
+    for (name, why) in [
+        ("refs/tags/theirs", "refs/tags/theirs"),
+        ("logs/refs/heads/main", "logs/refs/heads/main"),
+        ("logs/HEAD", "logs/HEAD"),
+        ("HEAD", "the repository lib cannot be read"),
+    ] {
+        let mut fixture = Fixture::closed_with_worktree(CLONES).await;
+        fixture.git_in("lib", &["update-ref", "refs/tags/theirs", "HEAD"]);
+        let file = fixture.path("lib/.git").join(name);
+        fixture.assert_waits_for(&file, why).await;
+    }
+}
+
+/// Git takes such a file for a changed one.
+#[tokio::test]
+async fn a_file_in_a_clone_of_the_setup_that_cannot_be_read_only_puts_the_drop_off() {
+    let mut fixture = Fixture::closed_with_worktree(CLONES).await;
+    let file = fixture.path("lib/file");
+    let allow = |mode| fs::set_permissions(&file, fs::Permissions::from_mode(mode)).unwrap();
+    allow(0o000);
+    fixture.label();
+    fixture.assert_put_off(" M lib/file").await;
+    allow(0o644);
+    fixture.assert_goes().await;
+}
+
+#[tokio::test]
+async fn a_repository_in_an_ignored_directory_is_left_to_a_person() {
+    for (command, path) in [
+        ("init -q out/deep/mine", "out/deep/mine"),
+        ("init -q --bare out/mine.git", "out/mine.git"),
+        ("worktree add -q --detach out/other", "out/other"),
+    ] {
+        let mut fixture = Fixture::closed_with_worktree("").await;
+        fixture.git_in(".", &command.split(' ').collect::<Vec<_>>());
+        fixture.assert_stays(REPOSITORIES, path).await;
+        assert!(fixture.path(path).exists());
+    }
+}
+
+/// Git commits each file of it, as of any other directory.
+#[tokio::test]
+async fn a_repository_that_is_data_of_the_project_goes_with_the_commit() {
+    let mut fixture = Fixture::closed_with_worktree("").await;
+    for part in ["HEAD", "objects/x", "refs/x"] {
+        fixture.write(&format!("data.git/{part}"), "x\n");
+    }
+    // Neither has all that a repository has.
+    fixture.write("out/one/HEAD", "x\n");
+    fixture.write("out/two/objects/x", "x\n");
+    fixture.write("out/two/refs/x", "x\n");
+    fixture.assert_goes().await;
+    assert_eq!(fixture.on_the_branch("data.git/HEAD"), "x");
+
+    // Git ignores a part of it.
+    let mut fixture = Fixture::closed_with_worktree("").await;
+    for part in ["HEAD", "objects/x", "objects/out/x", "refs/x"] {
+        fixture.write(&format!("data.git/{part}"), "x\n");
+    }
+    fixture.assert_stays(REPOSITORIES, "data.git").await;
+}
+
+/// Git only warns that it cannot look into a directory, so its commit would lack what is there.
+#[tokio::test]
+async fn a_directory_that_cannot_be_read_only_puts_the_drop_off() {
+    for name in ["mine", "out"] {
+        let mut fixture = Fixture::closed_with_worktree("").await;
+        fixture.write(&format!("{name}/deep/file"), "x\n");
+        let dir = fixture.path(name).join("deep");
+        let allow = |mode| fs::set_permissions(&dir, fs::Permissions::from_mode(mode)).unwrap();
+        allow(0o000);
+        fixture.label();
+        fixture.assert_put_off("deep").await;
+        allow(0o700);
+        fixture.assert_goes().await;
+    }
+}
+
+/// Nobody can tell what was changed in there, and Git does not ignore it.
+#[tokio::test]
+async fn a_directory_of_the_setup_that_nook_did_not_note_is_left_to_a_person() {
+    let setup = "setup = \"mkdir many few; touch few/1; cd many; touch $(seq 501)\"";
+    let mut fixture = Fixture::closed_with_worktree(setup).await;
+    fixture
+        .assert_stays("too large for Nook to note", "many")
+        .await;
+}
+
+#[tokio::test]
+async fn a_branch_that_cannot_be_read_only_puts_the_drop_off() {
+    let mut fixture = Fixture::closed().await;
+    let file = fixture.repo.path().join(".git/refs/heads/nook/1");
+    fixture.assert_waits_for(&file, "HEAD").await;
+}
+
+/// Git then leaves the worktree out of its list, as if it had forgotten it.
+#[tokio::test]
+async fn a_worktree_that_git_cannot_find_for_a_moment_only_puts_the_drop_off() {
+    let mut fixture = Fixture::closed().await;
+    let file = fixture.git_dir().join("gitdir");
+    fixture.assert_waits_for(&file, "gitdir").await;
+}

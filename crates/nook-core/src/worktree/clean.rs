@@ -4,11 +4,13 @@ use std::collections::HashSet;
 use std::ffi::OsStr;
 use std::fmt;
 use std::fs;
+use std::io::ErrorKind;
 use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
+use super::entry::git_dir_of;
 use super::gone::is_gone;
 use super::protocol::{Ended, Problems};
 use super::remove_listed;
@@ -27,7 +29,7 @@ use crate::start::unrecorded;
 use crate::store::EventStore;
 use crate::task::history::History;
 use crate::task::{Task, TaskId};
-use crate::task_git::{TaskGit, Uncommitted};
+use crate::task_git::{TaskGit, Uncommitted, read_if_exists};
 use crate::transition::Trigger;
 
 /// Why a worktree stays that Git does not take for one of the repository.
@@ -348,6 +350,7 @@ fn refuse_changes(
         let path = Path::new(change.get(3..).unwrap_or_default());
         { found.submodules.iter() }.any(|submodule| path.starts_with(submodule))
             && prepared::compare(placed, worktree, path) == Comparison::Edited
+            && can_be_read(worktree, change)
     };
     let needs_a_person = !why.is_empty() || changes.iter().any(is_certain_in_submodule);
     let text = format!(
@@ -360,6 +363,17 @@ fn refuse_changes(
     } else {
         Error::other(text)
     })
+}
+
+/// Whether the file of `change`, an entry of [`STATUS`](crate::git::STATUS), can be read now or is
+/// gone. Git takes one that it cannot read for a changed one.
+pub(super) fn can_be_read(worktree: &Path, change: &str) -> bool {
+    // After two letters and a space.
+    let path = worktree.join(change.get(3..).unwrap_or_default());
+    match fs::symlink_metadata(&path) {
+        Ok(found) => !found.is_file() || read_if_exists(&path).is_ok(),
+        Err(error) => matches!(error.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory),
+    }
 }
 
 pub(super) fn not_removed(worktree: &Path, why: &str) -> Error {
@@ -390,7 +404,11 @@ pub(crate) fn branch_commit(repo: &Path, branch: &str) -> Result<Option<String>,
 /// Whether `git worktree list` has an entry with the task's branch and the
 /// task's stored worktree path.
 pub(crate) fn has_worktree(repo: &Path, task: &Task) -> Result<bool, Error> {
-    Ok(worktrees_on(repo, &task.branch)?.contains(&canonical(&task.worktree)))
+    if worktrees_on(repo, &task.branch)?.contains(&canonical(&task.worktree)) {
+        return Ok(true);
+    }
+    // It can have another branch. This fails if Git only could not read the entry.
+    is_listed(repo, &task.worktree).map(|_| false)
 }
 
 /// The worktrees in `git worktree list` that have the local branch `branch` checked out.
@@ -411,13 +429,29 @@ pub(crate) fn worktrees_on(repo: &Path, branch: &str) -> Result<Vec<PathBuf>, Er
 }
 
 /// Whether `git worktree list` has `worktree`, also if its directory is gone.
+///
+/// # Errors
+///
+/// Fails if git fails, or if it left out the worktree or could have, because it cannot read an
+/// entry.
 pub(super) fn is_listed(repo: &Path, worktree: &Path) -> Result<bool, Error> {
     let list = git(repo, ["worktree", "list", "--porcelain", "-z"]).bytes()?;
-    let worktree = canonical(worktree);
-    Ok(list
+    let path = canonical(worktree);
+    let is_listed = list
         .split(|&byte| byte == 0)
         .filter_map(|field| field.strip_prefix(b"worktree "))
-        .any(|path| canonical(Path::new(OsStr::from_bytes(path))) == worktree))
+        .any(|listed| canonical(Path::new(OsStr::from_bytes(listed))) == path);
+    if is_listed {
+        return Ok(true);
+    }
+    match git_dir_of(repo, worktree)? {
+        None => Ok(false),
+        Some(git_dir) => Err(Error::other(format!(
+            "Git could not read what {} says about the worktree {} just now",
+            git_dir.display(),
+            worktree.display()
+        ))),
+    }
 }
 
 /// Whether `git worktree list` has `worktree` as locked, also if its directory is gone. Git locks
@@ -456,8 +490,8 @@ mod tests {
     use nook_test_support::{TempHome, TestRepo};
 
     use super::{
-        branch_commit, canonical, check_nothing_remains, delete_branch, is_listed, is_locked,
-        remove_worktree,
+        branch_commit, can_be_read, canonical, check_nothing_remains, delete_branch, is_listed,
+        is_locked, remove_worktree,
     };
     use crate::Error;
     use crate::event::{CopiedFile, WorktreePrepared};
@@ -499,6 +533,26 @@ mod tests {
         fs::write(&copy, "TOKEN=2\n").unwrap();
         let error = look().unwrap_err();
         assert!(matches!(error, Error::Refused { .. }), "{error:?}");
+    }
+
+    #[test]
+    fn a_change_is_not_certain_if_its_file_cannot_be_read_now() {
+        let home = TempHome::new();
+        let dir = home.path().join("dir");
+        fs::create_dir(&dir).unwrap();
+        fs::write(dir.join("file"), "x\n").unwrap();
+        for certain in [" M dir/file", " D dir/gone", " D dir/file/gone", "?? dir"] {
+            assert!(can_be_read(home.path(), certain), "{certain}");
+        }
+
+        let allow = |path: &PathBuf, mode| {
+            fs::set_permissions(path, fs::Permissions::from_mode(mode)).unwrap();
+        };
+        allow(&dir.join("file"), 0o000);
+        assert!(!can_be_read(home.path(), " M dir/file"));
+        allow(&dir, 0o000);
+        assert!(!can_be_read(home.path(), " D dir/gone"));
+        allow(&dir, 0o700);
     }
 
     /// The system says without links where a process works, also after the directories are gone.

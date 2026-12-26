@@ -2,7 +2,9 @@
 //! everything that was not committed yet. A task whose pull request was merged is closed in
 //! the same way, but its branch is deleted if the pull request had all of it.
 
-use std::collections::HashSet;
+use std::collections::{BTreeSet, HashSet};
+use std::fs;
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
@@ -380,7 +382,9 @@ fn save_and_remove(
 
 /// The paths that still are as nook left them, also those in submodules. What is untracked at the
 /// `prepared` ones is not committed, so this fails if something there is not what nook put there,
-/// or cannot be read.
+/// or cannot be read. Git says nothing of what it ignores, as it often does with a `.env`, so each
+/// copy that `HEAD` does not have is compared, whatever Git says. A link that is replaced by
+/// something ignored is not, because that is build output like any other.
 pub(super) fn untouched_copies(
     git: &TaskGit,
     task: &Task,
@@ -399,6 +403,20 @@ pub(super) fn untouched_copies(
         .filter_map(|entry| untracked_path(entry))
         .filter(|path| prepared.iter().any(|entry| path.starts_with(entry)))
         .filter(|path| !untouched.contains(*path));
+    let copied = placed.iter().flat_map(|placed| &placed.copied);
+    let mut copied: Vec<&Path> = copied.map(|file| &*file.path).collect();
+    copied.retain(|path| !untouched.contains(*path));
+    if !copied.is_empty() {
+        let tracked = git.git(["--literal-pathspecs", "ls-files", "-z", "--"]);
+        let tracked = tracked.args(&copied).entries()?;
+        // A deleted one is no loss.
+        copied.retain(|path| {
+            let file = fs::symlink_metadata(task.worktree.join(path));
+            let is_gone = file.is_err_and(|error| error.kind() == ErrorKind::NotFound);
+            !is_gone && !tracked.iter().any(|tracked| Path::new(tracked) == *path)
+        });
+    }
+    let changed: BTreeSet<&Path> = changed.chain(copied).collect();
     let (mut edited, mut unclear) = (Vec::new(), Vec::new());
     for path in changed {
         // It is not among the unchanged ones also if it could not be read just now.

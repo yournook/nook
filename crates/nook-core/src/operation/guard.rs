@@ -14,6 +14,7 @@ use nook_agent::{Answer, MCP, Operation, Refusal};
 use nook_shell::{Decision, Rules};
 
 use crate::Error;
+use crate::account::Home;
 use crate::environment::Environment;
 use crate::git::{Git, Hooks};
 use crate::task_dir;
@@ -50,6 +51,8 @@ enum Protected {
     Nook,
     /// The Git directory of the repository, or what points to it in the worktree.
     Git,
+    /// The home of another account of the agent.
+    Account,
     /// It could be any of them, because the path has too many links to follow.
     Unknown,
 }
@@ -87,6 +90,17 @@ impl Guard {
             home: home.map_or_default(PathBuf::from),
             talks,
         })
+    }
+
+    /// Lets the agent change what is in the `home` of its account, which is in the directory of
+    /// Nook. It keeps its plans and its memory there. The homes of the others stay closed, also
+    /// the default one, apart from the settings that all share.
+    pub(crate) fn open(&mut self, home: &Home) {
+        let account = Some(Protected::Account);
+        self.places.push((home.own.clone(), None));
+        self.places.push((home.default.clone(), account));
+        let shared = home.shared.iter().map(|name| home.default.join(name));
+        self.places.extend(shared.map(|path| (path, None)));
     }
 
     /// What Nook says to `operation`.
@@ -134,6 +148,12 @@ impl Guard {
                  tasks",
                 "Use commands such as `git add` and `git commit`, and leave the settings and hooks \
                  of Git as they are.",
+                "Nook has no action for it, so the user has to change it after this conversation.",
+            ),
+            Protected::Account => (
+                "belongs to another account than yours",
+                "Your own directory is the one that the environment names, and you can change files \
+                 there.",
                 "Nook has no action for it, so the user has to change it after this conversation.",
             ),
             Protected::Unknown => (
@@ -265,6 +285,7 @@ mod tests {
     use nook_test_support::{TempHome, TestRepo};
 
     use super::Guard;
+    use crate::account::Home;
     use crate::environment::Environment;
 
     struct Fixture {
@@ -395,6 +416,49 @@ mod tests {
             "file".to_owned(),
         ] {
             assert_eq!(guard.answer(&edit(&[&path])), Answer::Allow, "{path}");
+        }
+    }
+
+    #[test]
+    fn only_the_home_of_its_own_account_can_be_edited() {
+        let fixture = Fixture::new();
+        let accounts = fixture.home.nook_dir().join("accounts");
+        for account in ["1", "2"] {
+            fs::create_dir_all(accounts.join(account)).unwrap();
+        }
+        let mut guard = fixture.guard(false);
+        let to = |path: &str| edit(&[&accounts.join(path).display().to_string()]);
+        refusal(guard.answer(&to("1/plans/a.md")));
+
+        let default = fixture.home.path().join(".claude");
+        fs::create_dir_all(default.join("skills")).unwrap();
+        let plan = edit(&["~/.claude/plans/a.md"]);
+        assert_eq!(guard.answer(&plan), Answer::Allow, "it can be its own one");
+
+        guard.open(&Home {
+            own: accounts.join("1"),
+            default: default.clone(),
+            shared: &["skills", "rules"],
+        });
+
+        assert_eq!(guard.answer(&to("1/plans/a.md")), Answer::Allow);
+        symlink(default.join("skills"), accounts.join("1/skills")).unwrap();
+        for shared in [to("1/skills/a.md"), edit(&["~/.claude/skills/a.md"])] {
+            assert_eq!(guard.answer(&shared), Answer::Allow);
+        }
+        let refused = refusal(guard.answer(&plan));
+        assert!(
+            refused.reason.contains("another account"),
+            "{}",
+            refused.reason
+        );
+        for path in [
+            "2/plans/a.md",
+            "1/../2/plans/a.md",
+            "3/a.md",
+            "../accounts.toml",
+        ] {
+            refusal(guard.answer(&to(path)));
         }
     }
 

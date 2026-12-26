@@ -316,6 +316,12 @@ impl Daemon {
     ///
     /// Returns the error of [`Supervisor::shutdown`].
     pub async fn run(mut self) -> Result<Ended, Error> {
+        let mut reclaiming = JoinSet::new();
+        // No client is served yet, so all that is unfinished is of an earlier daemon. This comes
+        // before the first agent starts, so that one that needs such an account waits for it.
+        let accounts = self.scheduler.accounts().clone();
+        let unfinished = accounts.unfinished();
+        reclaiming.spawn(accounts.finish(unfinished));
         let to_check = std::mem::take(&mut self.to_check);
         self.scheduler.check_again(to_check).await;
         self.scheduler.start_queued().await;
@@ -329,7 +335,6 @@ impl Daemon {
         starting.spawn(self.scheduler.clone().start_planned_tasks());
         let scheduler = self.scheduler.clone();
         on_github.spawn(scheduler.report_to_issues(self.follow_interval));
-        let mut reclaiming = JoinSet::new();
         let scheduler = self.scheduler.clone();
         reclaiming.spawn(scheduler.reclaim_unused(RECLAIM_INTERVAL, std::time::SystemTime::now));
         reclaiming.spawn(self.scheduler.clone().remove_leftovers(LEFTOVERS_INTERVAL));
@@ -338,15 +343,9 @@ impl Daemon {
         let mut metering = JoinSet::new();
         let asker = Asker {
             nook: self.nook.clone(),
-            environment: self.environment.clone(),
+            accounts: self.scheduler.accounts().clone(),
         };
-        for kind in self.engine.meter().kinds() {
-            let (meter, asker) = (Arc::clone(self.engine.meter()), asker.clone());
-            metering.spawn(async move {
-                let ask = || asker.ask(kind, || meter.set_asking(kind));
-                meter.run(kind, ask).await;
-            });
-        }
+        metering.spawn(Arc::clone(self.engine.meter()).run_all(asker));
         let (terminate, interrupt) = &mut self.signals;
         // Dropping the set aborts the connections that are still open.
         let mut connections = JoinSet::new();

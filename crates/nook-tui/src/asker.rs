@@ -171,6 +171,15 @@ pub(crate) enum Got {
 }
 
 impl Got {
+    /// Whether it only says that what was asked for is done. What the daemon says next shows
+    /// what became of it.
+    pub(crate) fn is_done(&self) -> bool {
+        matches!(
+            self,
+            Self::Nothing | Self::Response(Response::RefreshRequested | Response::Accounts(_))
+        )
+    }
+
     /// Why this is not what was asked for.
     pub(crate) fn unexpected(self) -> String {
         match self {

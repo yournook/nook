@@ -9,6 +9,7 @@
 //! daemon tells, and that the user wants to leave. A thread that ends is
 //! reported too, so that the UI ends with an error and does not hang.
 
+mod accounts;
 mod action;
 mod agree;
 mod agree_view;
@@ -65,6 +66,7 @@ mod schedule_view;
 mod screen;
 mod select;
 mod session;
+mod sign_in;
 mod space;
 mod talk;
 mod talk_changes;
@@ -86,6 +88,7 @@ use std::time::{Duration, Instant, SystemTime};
 use anyhow::{Context, bail};
 use jiff::tz::TimeZone;
 use nook_client::{Address, Connection, TrialStopper};
+use nook_core::account::AccountList;
 use nook_core::config::{Settings, home_settings};
 use nook_core::paths::NookDir;
 use nook_core::protocol::{ListedProject, Place, ProjectList, TrialProgress};
@@ -122,8 +125,9 @@ enum Message {
     Terminal(Event),
     /// The daemon told something about the project of the space with this number.
     Daemon(u64, Update),
-    /// What the daemon knows of the usage of each kind of agent, or `None` if it is gone.
-    Usage(Option<Vec<Usage>>),
+    /// What the daemon knows of the usage of each account, and the accounts, or `None` if it is
+    /// gone.
+    Usage(Option<(Vec<Usage>, AccountList)>),
     /// The projects and the groups that there are now.
     Projects(ProjectList),
     /// Something that the details show was read.
@@ -236,6 +240,7 @@ pub fn run(
         });
         let long = Long {
             sessions: Sessions::new(access.clone(), sender.clone()),
+            sign_ins: Sessions::new(access.clone(), sender.clone()),
             trials: Trials::new(access, sender),
         };
         let mut app = App::new(spaces, theme);
@@ -266,7 +271,20 @@ pub fn run(
 /// The connections that stay open while the user does something.
 struct Long {
     sessions: Sessions,
+    /// Of its own, because a conversation can be open behind a sign-in.
+    sign_ins: Sessions,
     trials: Trials,
+}
+
+impl Long {
+    /// Where the session with this number belongs.
+    fn sessions_of(&mut self, number: u64) -> &mut Sessions {
+        if self.sign_ins.has(number) {
+            &mut self.sign_ins
+        } else {
+            &mut self.sessions
+        }
+    }
 }
 
 /// What starts the thread that follows the project of a space, at the start and for
@@ -376,6 +394,7 @@ fn event_loop(
         app.waits = followers.access.waits.notable(Instant::now());
         terminal.draw(|frame| view::draw(&mut app, SystemTime::now(), frame))?;
         app.settle_talk();
+        app.settle_sign_in();
         app.settle_selection();
         pass_on(&mut app, &mut long, todo, followers);
         // Everything that is waiting is taken in before the next drawing.
@@ -391,14 +410,23 @@ fn event_loop(
             match message {
                 Message::Terminal(event) => app.event(event),
                 Message::Daemon(number, update) => app.daemon(number, update),
-                Message::Usage(usage) => app.usage = usage,
+                Message::Usage(Some((usage, accounts))) => {
+                    (app.usage, app.accounts) = (Some(usage), accounts);
+                    // They can say the account of each run now, or not anymore.
+                    app.settle_details();
+                }
+                Message::Usage(None) => app.usage = None,
                 Message::Projects(list) => app.projects_told(&list),
                 Message::Read(read) => app.read(read),
                 Message::Answer(answer) => app.answered(answer),
-                Message::Attached(number, line) => long.sessions.attached(number, line),
+                Message::Attached(number, line) => {
+                    long.sessions_of(number).attached(number, line);
+                }
                 Message::Session(update) => {
-                    long.sessions.taken(update.number);
-                    app.session(update);
+                    long.sessions_of(update.number).taken(update.number);
+                    if let Some(update) = app.sign_in_said(update) {
+                        app.session(update);
+                    }
                 }
                 Message::TrialStarted(number, stopper) => long.trials.started(number, stopper),
                 Message::Trial(number, got) => app.trial(number, got),
@@ -444,6 +472,9 @@ fn pass_on(app: &mut App, long: &mut Long, todo: &Sender<Ask>, followers: &Follo
     }
     for command in app.to_session.drain(..) {
         long.sessions.run(command);
+    }
+    for command in app.to_sign_in.drain(..) {
+        long.sign_ins.run(command);
     }
     for command in app.to_trial.drain(..) {
         long.trials.run(command);

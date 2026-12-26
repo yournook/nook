@@ -22,6 +22,8 @@ use std::thread::{self, sleep};
 use std::time::{Duration, Instant};
 
 use anyhow::{Context, anyhow, bail};
+use nook_core::account::{AccountList, AccountName};
+use nook_core::config::Kind;
 use nook_core::daemon::LockHolder;
 use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
@@ -197,13 +199,46 @@ impl Connection {
         id: TaskId,
         size: TerminalSize,
     ) -> anyhow::Result<(Subscription, SessionWriter)> {
-        let stream =
-            { self.reader.get_ref().try_clone() }.context("could not talk to the daemon")?;
-        let session = self.follow(&Request::Attach {
+        self.type_in(&Request::Attach {
             project,
             task: id,
             size,
-        })?;
+        })
+    }
+
+    /// Makes the account `name` for the agents of `kind`, and signs in to it on a terminal that
+    /// gets `size`. The connection is used up, and the sign-in is cancelled when it is closed.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the request cannot be sent. A refusal of the daemon is the first
+    /// message.
+    pub fn sign_in(
+        self,
+        kind: Kind,
+        name: AccountName,
+        size: TerminalSize,
+    ) -> anyhow::Result<(Subscription, SessionWriter)> {
+        self.type_in(&Request::AddAccount { kind, name, size })
+    }
+
+    /// Sends a request about the accounts of the agents, and returns those that are there then.
+    ///
+    /// # Errors
+    ///
+    /// Returns the errors of [`Connection::request`] and the error that the daemon answers with.
+    pub fn accounts(&mut self, request: &Request) -> anyhow::Result<AccountList> {
+        match self.request(request)? {
+            Response::Accounts(accounts) => Ok(accounts),
+            other => Err(unexpected(other)),
+        }
+    }
+
+    /// Sends `request`, which is answered with a terminal in which the client can type.
+    fn type_in(self, request: &Request) -> anyhow::Result<(Subscription, SessionWriter)> {
+        let stream =
+            { self.reader.get_ref().try_clone() }.context("could not talk to the daemon")?;
+        let session = self.follow(request)?;
         Ok((session, SessionWriter::new(stream)))
     }
 

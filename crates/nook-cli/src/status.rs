@@ -36,7 +36,7 @@ use crate::{Here, host, terminal};
 
 /// The `version` of the JSON output. Raise it when a field is removed, renamed,
 /// or changes its meaning, and describe the new shape in `docs/status-json.md`.
-const JSON_VERSION: u32 = 2;
+pub const JSON_VERSION: u32 = 2;
 
 /// Show the tasks of the current project.
 ///
@@ -599,16 +599,21 @@ fn made_section(made_by_setup: &[MadeEntry]) -> String {
 }
 
 /// What the agent was asked to do, with the agent and the prompt of each run if it
-/// ran more than once. The whole text that it got is left out if it is what the user
-/// wrote. After that, the notes that it left.
+/// ran more than once. The account of each run is there if one is not the default. The whole
+/// text that it got is left out if it is what the user wrote. After that, the notes that it
+/// left.
 fn agent_sections(runs: &[AgentReport]) -> String {
     let mut text = String::new();
     let several = runs.len() > 1;
-    if several {
+    let names_accounts = runs.iter().any(|run| run.account.is_some());
+    if several || names_accounts {
         let rows: Vec<_> = runs
             .iter()
             .map(|run| {
                 let mut agent = one_line(&run.agent);
+                if let Some(account) = run.account_name().filter(|_| names_accounts) {
+                    let _ = write!(agent, "  account {account}");
+                }
                 if !run.fix.is_empty() {
                     let faults: Vec<_> = run.fix.iter().map(ToString::to_string).collect();
                     let _ = write!(agent, "  fix: {}", one_line(&faults.join(", ")));
@@ -887,6 +892,8 @@ mod tests {
 
     use nook_core::issue::known::{IssueSync, LeftOut};
 
+    use serde_json::{Value, json};
+
     use nook_core::event::StartFailed;
     use nook_core::next_start::{NextStart, StartReason, StartReport};
     use nook_core::retry::auto::AutoRetryReport;
@@ -1047,6 +1054,8 @@ mod tests {
         let left = |run, is_cut| AgentReport {
             run,
             agent: "claude".to_owned(),
+            account: None,
+            has_account: false,
             resumed: false,
             prompt: None,
             agent_prompt: None,
@@ -1087,10 +1096,49 @@ mod tests {
     }
 
     #[test]
+    fn the_account_of_each_run_that_has_started_is_named_if_one_is_not_the_default() {
+        let work = json!({ "id": "0000000a", "name": "work" });
+        let run = |number: u32, account: Value, has_account: bool| -> AgentReport {
+            serde_json::from_value(json!({
+                "run": number,
+                "agent": "claude",
+                "account": account,
+                "has_account": has_account,
+                "resumed": false,
+                "prompt": null,
+                "agent_prompt": null,
+                "added": AgentExtended::default(),
+                "fix": [],
+                "last_message": null,
+                "note": null,
+                "issue": null,
+                "session": null,
+                "operations": Operations::default(),
+                "gates_during": null,
+            }))
+            .unwrap()
+        };
+        let default = run(1, Value::Null, true);
+        let of_work = run(2, work, true);
+        let queued = run(3, Value::Null, false);
+
+        let several = agent_sections(&[default.clone(), of_work.clone(), queued]);
+        assert!(several.contains("claude  account default\n"), "{several}");
+        assert!(several.contains("claude  account work\n"), "{several}");
+        assert_eq!(several.matches("account").count(), 2, "{several}");
+        let only = agent_sections(&[of_work]);
+        assert!(only.contains("claude  account work\n"), "{only}");
+        let unnamed = agent_sections(&[default.clone(), default]);
+        assert!(!unnamed.contains("account"), "{unnamed}");
+    }
+
+    #[test]
     fn what_nook_added_to_the_start_of_an_agent_is_shown_without_control_characters() {
         let run = AgentReport {
             run: 1,
             agent: "claude".to_owned(),
+            account: None,
+            has_account: false,
             resumed: false,
             prompt: Some("Fix it".to_owned()),
             agent_prompt: None,
@@ -1124,6 +1172,8 @@ mod tests {
         let run = AgentReport {
             run: 1,
             agent: "claude".to_owned(),
+            account: None,
+            has_account: false,
             prompt: None,
             agent_prompt: None,
             resumed: false,

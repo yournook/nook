@@ -281,8 +281,9 @@ pub(crate) fn watch_usage(access: &Access, updates: &Sender<Message>) {
         match access.attempt() {
             Ok(Tried::Ready(connection)) => {
                 if let Ok(mut messages) = connection.watch_usage() {
-                    while let Ok(Response::Usage { usages }) = messages.next() {
-                        if updates.send(Message::Usage(Some(usages))).is_err() {
+                    while let Ok(Response::Usage { usages, accounts }) = messages.next() {
+                        let known = Some((usages, accounts));
+                        if updates.send(Message::Usage(known)).is_err() {
                             return;
                         }
                     }

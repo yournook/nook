@@ -1,25 +1,25 @@
  nook app  ? help                   6 need you  4/4 running  1 queued  3 closed
- Needs you 6
- ▌? 18 ─ #52 Add rate limiting to the lo… every check passed, but Specs ar… 12m
-  ? 16  Regenerate the API client from t… every check passed, but lint: pa… 50m
-  ? 14 ─ #55 Fix the crash when the conf… the task changed nothing           1h
-  ? 12 ─ #47╭─ Usage ────────────────────────────────────────── ✕ ─╮gh ris…  2h
-  ✗ 17 ─ #49│ claude                                updated 0s ago │        25m
-  ! 15  Move│   5 hours          ▓░░░░░░░░░░░░░     5%  11:41      │         1h
- Working 4  │   week             ▓▓▓▓▓▓▓░░░░░░░    49%  Sat 16:00  │
-  ⠋ 22  Show│   week (Fable)     ░░░░░░░░░░░░░░     0%  Sat 16:00  │         0s
-  ⠋ 21  Rewo│   credits          off                               │        21m
-  ⠋ 20  Sort│                                                      │         8m
-  ⠋ 19  Repl│ codex                                 updated 0s ago │         1m
- Queued 1   │   5 hours          ▓▓▓▓▓▓▓▓▓▓▓▓▓▓ ! 100%  10:10      │
-  · 23  Upda│   week             ▓▓▓▓▓▓░░░░░░░░    40%  Tue 11:00  │         1m
- Ready 2    │ No agent of Codex can work until 10:10.              │
-  ✓ 11  Use │                                                      │         5h
-  ✓ 10  Remo│  r refresh   esc close                               │         1d
-            ╰──────────────────────────────────────────────────────╯
-
-
-
+ Needs╭─ Usage and accounts ──────────────────────────────────────── ✕ ─╮
+ ▌? 18│ Claude Code                                      updated 0s ago │r… 12m
+  ? 16│ › ● default  5h    5% 3h41m     week   49% 1d8h                 │a… 50m
+  ? 14│       5 hours          ▓░░░░░░░░░░░░░     5%  11:41             │    1h
+  ? 12│       week             ▓▓▓▓▓▓▓░░░░░░░    49%  Sat 16:00         │s…  2h
+  ✗ 17│       week (Fable)     ░░░░░░░░░░░░░░     0%  Sat 16:00         │   25m
+  ! 15│       credits          off                                      │    1h
+ Worki│     + add an account                                            │
+  ⠋ 22│                                                                 │    0s
+  ⠋ 21│ Codex                                            updated 0s ago │   21m
+  ⠋ 20│   ● default  ! limit until 10:10  week   40% 4d3h               │    8m
+  ⠋ 19│       5 hours          ▓▓▓▓▓▓▓▓▓▓▓▓▓▓ ! 100%  10:10             │    1m
+ Queue│       week             ▓▓▓▓▓▓░░░░░░░░    40%  Tue 11:00         │
+  · 23│     + add an account                                            │    1m
+ Ready│ No agent of Codex can work until 10:10.                         │
+  ✓ 11│                                                                 │    5h
+  ✓ 10│ New tasks use default.                                          │    1d
+      │                                                                 │
+      │                                                                 │
+      │  r ask again   esc close                                        │
+      ╰─────────────────────────────────────────────────────────────────╯
 
   space keys   enter open   a approve   r reject     codex  ! limit until 10:10
 --- styles
@@ -39,143 +39,148 @@
 0:63-68 dim
 0:71-71 dim
 0:73-78 dim
-1:1-5 bold
-1:7-9 bold
-1:11-11 dim
+1:1-7 bold
+1:9-13 bold
+1:15-17 bold
+1:19-26 bold
+1:28-67 bold
+1:69-69 bold
+1:71-72 bold
 2:2-2 bold
 2:4-5 dim
-2:7-7 dim
-2:9-11 dim | underlined
-2:13-15 bold
-2:17-20 bold
-2:22-29 bold
-2:31-32 bold
-2:34-36 bold
-2:38-40 bold
+2:6-6 bold
+2:8-13 bold
+2:15-18 bold
+2:57-63 dim
+2:65-66 dim
+2:68-70 dim
+2:72-72 bold
 2:76-78 dim
 3:2-2 bold
 3:4-5 dim
-3:8-17 bold
-3:19-21 bold
-3:23-25 bold
-3:27-32 bold
-3:34-37 bold
-3:39-40 bold
+3:6-6 bold
+3:8-8 bold
+3:21-22 dim
+3:27-28 dim
+3:30-34 dim
+3:40-43 dim
+3:47-49 dim
+3:51-54 dim
+3:72-72 bold
 3:76-78 dim
 4:2-2 bold
 4:4-5 dim
-4:7-7 dim
-4:9-11 dim | underlined
-4:13-15 bold
-4:17-19 bold
-4:21-25 bold
-4:27-30 bold
-4:32-34 bold
-4:36-40 bold
+4:6-6 bold
+4:32-44 dim
+4:54-58 dim
+4:72-72 bold
 4:77-78 dim
 5:2-2 bold
 5:4-5 dim
-5:7-7 dim
-5:9-11 dim | underlined
-5:12-13 bold
-5:15-19 bold
-5:21-62 bold
-5:64-64 bold
-5:66-67 bold
+5:6-6 bold
+5:38-44 dim
+5:54-56 dim
+5:58-62 dim
+5:72-72 bold
 5:77-78 dim
 6:2-2 bold
 6:4-5 dim
-6:7-7 dim
-6:9-11 dim | underlined
-6:12-12 bold
-6:14-19 bold
-6:52-58 dim
-6:60-61 dim
-6:63-65 dim
-6:67-67 bold
+6:6-6 bold
+6:31-44 dim
+6:54-56 dim
+6:58-62 dim
+6:72-72 bold
 6:76-78 dim
 7:2-2 bold
 7:4-5 dim
-7:8-12 bold
-7:34-46 dim
-7:56-60 dim
-7:67-67 bold
+7:6-6 bold
+7:31-33 dim
+7:72-72 bold
 7:77-78 dim
-8:1-7 bold
-8:9-9 dim
-8:12-12 bold
-8:40-46 dim
-8:56-58 dim
-8:60-64 dim
-8:67-67 bold
+8:1-6 bold
+8:12-12 dim
+8:14-16 dim
+8:18-19 dim
+8:21-27 dim
+8:72-72 bold
 9:2-2 bold
 9:4-5 dim
-9:12-12 bold
-9:33-46 dim
-9:56-58 dim
-9:60-64 dim
-9:67-67 bold
+9:6-6 bold
+9:72-72 bold
 9:77-78 dim
 10:2-2 bold
 10:4-5 dim
-10:12-12 bold
-10:33-35 dim
-10:67-67 bold
+10:6-6 bold
+10:8-12 bold
+10:57-63 dim
+10:65-66 dim
+10:68-70 dim
+10:72-72 bold
 10:76-78 dim
 11:2-2 bold
 11:4-5 dim
-11:12-12 bold
-11:67-67 bold
+11:6-6 bold
+11:21-21 bold
+11:23-27 bold
+11:29-33 bold
+11:35-39 bold
+11:42-45 dim
+11:49-51 dim
+11:53-56 dim
+11:72-72 bold
 11:77-78 dim
 12:2-2 bold
 12:4-5 dim
-12:12-12 bold
-12:14-18 bold
-12:52-58 dim
-12:60-61 dim
-12:63-65 dim
-12:67-67 bold
+12:6-6 bold
+12:46-46 bold
+12:48-51 bold
+12:54-58 dim
+12:72-72 bold
 12:77-78 dim
-13:1-6 bold | dim
-13:8-8 dim
-13:12-12 bold
-13:48-48 bold
-13:50-53 bold
-13:56-60 dim
-13:67-67 bold
+13:1-5 bold | dim
+13:6-6 bold
+13:37-44 dim
+13:54-56 dim
+13:58-62 dim
+13:72-72 bold
 14:2-2 bold | dim
 14:4-5 dim
-14:12-12 bold
-14:39-46 dim
-14:56-58 dim
-14:60-64 dim
-14:67-67 bold
+14:6-6 bold
+14:12-12 dim
+14:14-16 dim
+14:18-19 dim
+14:21-27 dim
+14:72-72 bold
 14:77-78 dim
-15:1-5 bold
-15:7-7 dim
-15:12-12 bold
-15:14-15 bold
-15:17-21 bold
-15:23-24 bold
-15:26-30 bold
-15:32-34 bold
-15:36-39 bold
-15:41-45 bold
-15:47-52 bold
-15:67-67 bold
+15:1-6 bold
+15:8-9 bold
+15:11-15 bold
+15:17-18 bold
+15:20-24 bold
+15:26-28 bold
+15:30-33 bold
+15:35-39 bold
+15:41-46 bold
+15:72-72 bold
 16:2-2 bold
 16:4-5 dim
-16:12-12 bold
-16:67-67 bold
+16:6-6 bold
+16:72-72 bold
 16:77-78 dim
 17:2-2 bold
 17:4-5 dim
-17:12-12 bold
-17:15-15 bold
-17:27-29 bold
-17:67-67 bold
+17:6-6 bold
+17:72-72 bold
 17:77-78 dim
-18:12-67 bold
+18:6-6 bold
+18:72-72 bold
+19:6-6 bold
+19:72-72 bold
+20:6-6 bold
+20:9-9 bold
+20:23-25 bold
+20:72-72 bold
+21:6-72 bold
 23:2-6 bold
 23:15-19 bold
 23:28-28 bold

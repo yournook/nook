@@ -8,7 +8,8 @@ use tokio::process::Command;
 use tokio::runtime::Handle;
 
 use super::away;
-use super::clean::{check_no_changes, not_removed, remove_worktree};
+use super::clean::{cannot_be_read, check_no_changes, not_removed, remove_worktree};
+use super::gone::is_gone;
 use super::protocol::Problems;
 use super::rest::Keeper;
 use super::submodules;
@@ -114,7 +115,10 @@ pub(super) fn tear_down(
         // Those from before count too, because the teardown can have checked out another commit.
         let check_again = || {
             let mut submodules = submodules;
-            submodules.extend(git.submodules()?);
+            // The teardown can also have deleted the whole worktree.
+            if !is_gone(worktree).map_err(|why| cannot_be_read(worktree, &why))? {
+                submodules.extend(git.submodules()?);
+            }
             submodules::check(git, &submodules, before, keeper)
         };
         check_again().map_err(|error| {

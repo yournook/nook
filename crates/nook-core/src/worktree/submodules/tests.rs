@@ -1199,6 +1199,21 @@ fn the_worktree_stays_if_nobody_can_tell_and_the_reason_says_why() {
     }
 }
 
+/// Git looks for `.git` in it first, and what is there can be another repository.
+#[test]
+fn a_repository_is_not_clear_if_a_place_before_it_cannot_be_looked_at() {
+    let home = TempHome::new();
+    let bare = home.path().join("bare");
+    git(home.path(), &["init", "--quiet", "--bare", "bare"]);
+    let found = || repository_at(bare.to_str().unwrap());
+    assert_eq!(found(), Some(bare.clone()));
+
+    // A link to itself cannot be followed, also by root.
+    symlink(".git", bare.join(".git")).unwrap();
+
+    assert_eq!(found(), None);
+}
+
 #[test]
 fn a_directory_that_cannot_be_read_is_not_taken_for_an_empty_one() {
     let home = TempHome::new();

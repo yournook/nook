@@ -3,8 +3,9 @@
 use std::fs;
 use std::os::unix::fs::symlink;
 use std::path::PathBuf;
+use std::time::Duration;
 
-use tokio::time::timeout;
+use tokio::time::{sleep, timeout};
 
 use crate::Error;
 use crate::behind::{Behind, Planned, Way};
@@ -391,7 +392,7 @@ async fn a_task_without_a_worktree_is_dropped_also_if_nobody_can_see_its_path() 
 /// A teardown holds the lock of the project for as long as it runs, and the client gives up
 /// before that. The tasks would be dropped after the user was told that it failed.
 #[tokio::test]
-async fn nobody_waits_until_another_task_is_closed() {
+async fn nobody_waits_for_long_until_another_task_is_closed() {
     let fixture = Fixture::new();
     fixture.move_to(3, Dropped);
     fixture.retry(3, Dropped);
@@ -403,7 +404,6 @@ async fn nobody_waits_until_another_task_is_closed() {
 
     let at_work = "nothing was changed, because Nook is at work on the branches and worktrees of \
                    this project; try again in a moment";
-    assert_eq!(fixture.refused(Way::DropAll).await, at_work);
     {
         let other = "other".parse().unwrap();
         let _closing = QueuePause::new(scheduler, &other);
@@ -417,8 +417,13 @@ async fn nobody_waits_until_another_task_is_closed() {
     }
     assert_eq!(fixture.last_seq(), before);
 
-    drop(lock);
-    fixture.take(Way::DropAll).await;
+    // Nook often has the lock for a moment.
+    let frees = async {
+        sleep(Duration::from_millis(200)).await;
+        assert_eq!(fixture.last_seq(), before);
+        drop(lock);
+    };
+    tokio::join!(fixture.take(Way::DropAll), frees);
     assert_eq!(fixture.states(), [Dropped; 3]);
 }
 

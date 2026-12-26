@@ -2,6 +2,8 @@
 
 use std::collections::BTreeMap;
 use std::path::Path;
+use std::thread::sleep;
+use std::time::{Duration, Instant};
 
 use super::Scheduler;
 use crate::Error;
@@ -11,6 +13,13 @@ use crate::project::{ProjectName, Registry};
 use crate::store::EventStore;
 use crate::task::{Task, TaskId};
 use crate::worktree::{HAS_WORKTREE, why_drop_by_itself};
+
+/// How long the user waits for the lock of the project. Nook often has it for a moment, for example
+/// to make a worktree, or to look for what a task left that was just dropped.
+const PATIENCE: Duration = Duration::from_secs(3);
+
+/// How often is looked whether the lock is free.
+const POLL: Duration = Duration::from_millis(20);
 
 /// Why each task that was looked at cannot be dropped with the others, or `None` if it can.
 type Looked = BTreeMap<TaskId, Option<String>>;
@@ -86,8 +95,9 @@ impl Scheduler {
     ///
     /// # Errors
     ///
-    /// Fails at once if somebody else has the lock. A teardown can hold it for longer than the
-    /// client waits, and the tasks would be dropped after the user was told that it failed.
+    /// Fails if somebody else has the lock for longer than a moment. A teardown can hold it for
+    /// longer than the client waits, and the tasks would be dropped after the user was told that it
+    /// failed.
     fn look_for_worktrees(
         &self,
         project: &ProjectName,
@@ -102,8 +112,15 @@ impl Scheduler {
         if again.is_empty() {
             return Ok((None, BTreeMap::new()));
         }
-        let lock = ProjectLock::try_acquire(&self.0.nook.project_lock(project))?;
-        let lock = lock.ok_or_else(|| self.busy(project))?;
+        let path = self.0.nook.project_lock(project);
+        let deadline = Instant::now() + PATIENCE;
+        let lock = loop {
+            match ProjectLock::try_acquire(&path)? {
+                Some(lock) => break lock,
+                None if Instant::now() < deadline => sleep(POLL),
+                None => return Err(self.busy(project)),
+            }
+        };
         let looked = again.iter().map(|task| {
             let why = why_drop_by_itself(store, repo, task)?;
             Ok((task.id, why))

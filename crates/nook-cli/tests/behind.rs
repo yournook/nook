@@ -216,18 +216,9 @@ fn a_task_that_was_dropped_before_it_ran_and_retried_is_dropped_with_the_others(
     fixture.nook(&["task", "retry", "3"], 0);
     fixture.wait_for(&[Dropped, Waiting, Waiting, Waiting, Preparing]);
 
-    // Nook can still be at work on the worktree of task 5, or look for what task 3 left.
-    let said = wait_until(LONG, || {
-        let mut drop_all = fixture.command(&[&BEHIND[..], &["--drop-all", "--yes"]].concat());
-        let output = drop_all.output().expect("nook should run");
-        let said = stderr_of(&output);
-        if said.contains("try again in a moment") {
-            return Err(said);
-        }
-        assert!(output.status.success(), "{output:?}");
-        Ok(stdout_of(&output))
-    });
+    let dropped = fixture.nook(&[&BEHIND[..], &["--drop-all", "--yes"]].concat(), 0);
 
+    let said = stdout_of(&dropped);
     assert!(
         said.contains("dropped task 3, which was waiting\n"),
         "{said}"

@@ -38,7 +38,7 @@ impl RecordedLeft {
             match event {
                 Event::ProcessGroupStarted(started) => boot = Some(started.boot_id),
                 Event::ProcessesLeft(left) => {
-                    // An older version of Nook did not record when a process started.
+                    // One without it may be another program, see `LeftProcess::started`.
                     let is_known = |process: &LeftProcess| process.started.is_some();
                     if left.processes.is_empty() || !left.processes.iter().all(is_known) {
                         found.unknown_in.push(boot.clone());
@@ -85,6 +85,7 @@ mod tests {
             boot_id: boot.to_owned(),
             beside: None,
             leader_started: None,
+            beside_started: None,
         })
     }
 

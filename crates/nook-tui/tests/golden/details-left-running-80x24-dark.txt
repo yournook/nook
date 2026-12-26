@@ -8,9 +8,9 @@
  ┃│ gates                                                                    │┃
  ┃│   ✓ test                                                            2.3s │┃
  ┃│ still ran afterwards                                                     │┃
+ ┃│   teardown                                                     1 process │┃
  ┃│ ▸ test                                                       2 processes │┃
- ┃│   setup                                                                  │┃
- ┃╰─────────────────────────────────────────────────────────────── ↓ 7 more ─╯┃
+ ┃╰─────────────────────────────────────────────────────────────── ↓ 8 more ─╯┃
  ┃╭─ what test left running ─────────────────────────────────────────────────╮┃
  ┃│ 4242  /usr/bin/java -Xmx512m org.gradle.launcher.Daemon                  │┃
  ┃│ 4250  node server.js --title=\u{1b}[31mred                               │┃
@@ -127,17 +127,19 @@
 9:14-23 blue bold
 9:77-78 green
 10:1-2 green
-10:3-3 on surface
-10:4-4 blue on surface
-10:5-5 on surface
-10:6-9 on surface bold
-10:10-64 on surface
-10:65-65 dim on surface
-10:66-66 on surface
-10:67-75 dim on surface
-10:76-76 on surface
+10:67-67 dim
+10:69-75 dim
 10:77-78 green
 11:1-2 green
+11:3-3 on surface
+11:4-4 blue on surface
+11:5-5 on surface
+11:6-9 on surface bold
+11:10-64 on surface
+11:65-65 dim on surface
+11:66-66 on surface
+11:67-75 dim on surface
+11:76-76 on surface
 11:77-78 green
 12:1-65 green
 12:67-67 dim

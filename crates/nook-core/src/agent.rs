@@ -2130,6 +2130,7 @@ mod tests {
                 boot_id: "b007".to_owned(),
                 beside: None,
                 leader_started: None,
+                beside_started: None,
             };
             self.store.record_process_group(id, started).unwrap();
 

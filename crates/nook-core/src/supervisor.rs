@@ -203,10 +203,34 @@ impl ProcessGroup {
         process_ids().map_or(true, |ids| ids.into_iter().any(|id| self.has(id)))
     }
 
+    /// Waits until the leader is alone in the group, but not longer than a group gets to end. A group
+    /// that is being stopped is killed by then. Sends no signal.
+    pub(crate) async fn until_leader_is_alone(&self) {
+        let deadline = Instant::now() + GRACE;
+        let is_alone = || {
+            // If nobody knows, others can be there.
+            process_ids().is_ok_and(|ids| {
+                let mut others = ids.into_iter().filter(|&id| id != self.pgid.as_raw_pid());
+                !others.any(|id| self.has(id))
+            })
+        };
+        while !is_alone() && Instant::now() < deadline {
+            // Longer than for the other waits, because this lists all processes.
+            sleep(10 * POLL_INTERVAL).await;
+        }
+    }
+
     /// Whether the process `id` is in the group.
-    pub(crate) fn has(&self, id: i32) -> bool {
+    fn has(&self, id: i32) -> bool {
         let group = nix::unistd::getpgid(Some(nix::unistd::Pid::from_raw(id)));
         group.is_ok_and(|group| group.as_raw() == self.pgid.as_raw_pid())
+    }
+
+    /// Whether [`terminate`] stops the process `id` with this [`orphan`](Self::orphan): it is in the
+    /// group, or in the session that the leader of the group led.
+    pub(crate) fn reaches(&self, id: i32) -> bool {
+        let session = nix::unistd::getsid(Some(nix::unistd::Pid::from_raw(id)));
+        self.has(id) || session.is_ok_and(|session| session.as_raw() == self.pgid.as_raw_pid())
     }
 }
 
@@ -662,7 +686,9 @@ mod tests {
     };
     use tokio::process::Command;
 
-    use super::{Output, ProcessGroup, Supervisor, parent_in, parents, process_ids, terminate};
+    use super::{
+        GRACE, Output, ProcessGroup, Supervisor, parent_in, parents, process_ids, terminate,
+    };
 
     const LONG: Duration = Duration::from_secs(30);
 
@@ -770,6 +796,35 @@ mod tests {
         assert!(!ProcessGroup::orphan(exited.id()).unwrap().is_gone());
         exited.wait().unwrap();
         waited.expect("it does nothing anymore");
+    }
+
+    /// The time only passes while the wait sleeps.
+    #[tokio::test(start_paused = true)]
+    async fn a_leader_is_waited_for_while_another_process_is_in_its_group() {
+        let start = |group: u32| {
+            let mut command = std::process::Command::new("sh");
+            command.args(["-c", &format!("exec {}", run_until_stopped())]);
+            std::os::unix::process::CommandExt::process_group(&mut command, group.cast_signed());
+            crate::spawn::spawn_blocking(&mut command).unwrap()
+        };
+        let mut leader = start(0);
+        let _cleanup = KillGroup(leader.id());
+        let group = ProcessGroup::orphan(leader.id()).unwrap();
+        let waited = async || {
+            let start = tokio::time::Instant::now();
+            group.until_leader_is_alone().await;
+            start.elapsed()
+        };
+
+        assert_eq!(waited().await, Duration::ZERO, "nobody else is there");
+        let mut other = start(leader.id());
+        let limit = waited().await;
+        assert!(limit >= GRACE && limit < 2 * GRACE, "{limit:?}");
+        other.kill().unwrap();
+        other.wait().unwrap();
+        assert_eq!(waited().await, Duration::ZERO, "the other one has ended");
+        leader.kill().unwrap();
+        leader.wait().unwrap();
     }
 
     /// The computer can shut down and end the processes itself, before the supervisor does.

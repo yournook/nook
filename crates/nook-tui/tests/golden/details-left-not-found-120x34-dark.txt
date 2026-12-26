@@ -9,8 +9,9 @@
     ┃│ gates                                      │ │ Nook did not stop this, because build tools leave some      │┃
     ┃│   ✓ test                              2.3s │ │ processes on purpose. It can have ended since. If you do    │┃ ─╮
     ┃│ still ran afterwards                       │ │ not need it, stop it yourself.                              │┃… │
-    ┃│   test                         2 processes │ │                                                             │┃  │
-    ┃│ ▸ setup                                    │ │                                                             │┃──╯
+    ┃│   teardown                       1 process │ │                                                             │┃  │
+    ┃│   test                         2 processes │ │                                                             │┃──╯
+    ┃│ ▸ setup                                    │ │                                                             │┃
     ┃│ commits  1                                 │ │                                                             │┃
     ┃│   ccccccc Use the new logger               │ │                                                             │┃
     ┃│ changes  1 file                            │ │                                                             │┃
@@ -18,7 +19,6 @@
     ┃│ logs                                       │ │                                                             │┃
     ┃│   setup                                    │ │                                                             │┃
     ┃│   agent                                    │ │                                                             │┃
-    ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
@@ -181,58 +181,60 @@
 10:116-116 #5b5e73
 10:118-118 #323345
 11:4-5 green
-11:38-38 dim
-11:40-48 dim
+11:40-40 dim
+11:42-48 dim
 11:50-50 green
 11:52-52 line
 11:114-114 line
 11:115-115 green
 11:118-118 #323345
 12:4-5 green
-12:6-6 on surface
-12:7-7 blue on surface
-12:8-8 on surface
-12:9-13 on surface bold
-12:14-49 on surface
+12:38-38 dim
+12:40-48 dim
 12:50-50 green
 12:52-52 line
 12:114-114 line
 12:115-115 green
 12:116-118 #323345
 13:4-5 green
-13:7-13 blue bold
-13:16-16 blue bold
+13:6-6 on surface
+13:7-7 blue on surface
+13:8-8 on surface
+13:9-13 on surface bold
+13:14-49 on surface
 13:50-50 green
 13:52-52 line
 13:114-114 line
 13:115-115 green
 14:4-5 green
+14:7-13 blue bold
+14:16-16 blue bold
 14:50-50 green
 14:52-52 line
 14:114-114 line
 14:115-115 green
 15:4-5 green
-15:7-13 blue bold
-15:16-16 blue bold
-15:18-21 blue bold
 15:50-50 green
 15:52-52 line
 15:114-114 line
 15:115-115 green
 16:4-5 green
-16:43-45 dim
-16:47-48 dim
+16:7-13 blue bold
+16:16-16 blue bold
+16:18-21 blue bold
 16:50-50 green
 16:52-52 line
 16:114-114 line
 16:115-115 green
 17:4-5 green
-17:7-10 blue bold
+17:43-45 dim
+17:47-48 dim
 17:50-50 green
 17:52-52 line
 17:114-114 line
 17:115-115 green
 18:4-5 green
+18:7-10 blue bold
 18:50-50 green
 18:52-52 line
 18:114-114 line

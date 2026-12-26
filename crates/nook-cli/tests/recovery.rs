@@ -192,6 +192,23 @@ fn only_tasks_left_active_become_error_if_nothing_was_committed() {
     assert_eq!(after, expected);
 }
 
+/// When the process `id` started, in the words that `docs/status-json/left-running.md` promises.
+fn started(id: u32) -> String {
+    if cfg!(target_os = "linux") {
+        let stat = std::fs::read_to_string(format!("/proc/{id}/stat")).expect("it runs");
+        // The state, which is the third field, follows the name in brackets.
+        let (_, after_name) = stat.rsplit_once(')').expect("it has a name");
+        let ticks = after_name.split_whitespace().nth(19).expect("the 22nd");
+        return format!("{} {ticks}", boot_id().expect("the boot ID should be read"));
+    }
+    let mut ps = Command::new("/bin/ps");
+    ps.args(["-o", "lstart=", "-p", &id.to_string()]);
+    let output = ps.env("LC_ALL", "C").env("TZ", "UTC0").output();
+    let output = output.expect("ps should run").stdout;
+    let words = String::from_utf8(output).expect("ps prints text");
+    words.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
 /// The daemon side of the crash test. It does nothing unless the real test
 /// starts it with `NOOK_RECOVERY_FIXTURE_HOME`, which is why it is ignored.
 #[test]
@@ -226,7 +243,8 @@ fn crashing_daemon_fixture() {
                     pgid,
                     boot_id: boot_id().expect("the boot ID should be read"),
                     beside: None,
-                    leader_started: None,
+                    leader_started: Some(started(pgid)),
+                    beside_started: None,
                 },
             )
             .expect("the group should be recorded");

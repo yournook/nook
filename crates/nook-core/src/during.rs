@@ -280,10 +280,9 @@ impl Beside<'_> {
         // The last group is that of the agent, also if a gate was the last one that could be
         // recorded.
         let group = store.history(task)?.process_group;
-        let agent = group.map(|group| ProcessGroupStarted {
-            pgid: group.beside.unwrap_or(group.pgid),
-            beside: None,
-            ..group
+        let agent = group.map(|group| {
+            let leader = group.leader_beside().unwrap_or_else(|| group.leader());
+            ProcessGroupStarted::new(leader, group.boot_id, None)
         });
         let deadline = Instant::now() + during.limit;
         let mut diff = None;
@@ -378,7 +377,7 @@ impl Beside<'_> {
         let worked = git_step::run(
             self.supervisor,
             store,
-            (id, agent.map(|agent| agent.pgid)),
+            (id, agent.map(ProcessGroupStarted::leader)),
             left,
             self.over(),
             source.dir.clone(),
@@ -461,7 +460,7 @@ impl Beside<'_> {
         // If the diff took all of it, the gate is stopped at once.
         let left = deadline.saturating_duration_since(Instant::now());
         let mut command = self.command(gate, step, &diff)?;
-        command.beside = agent.map(|agent| agent.pgid);
+        command.beside = agent.map(ProcessGroupStarted::leader);
         let timeout = gate.timeout.min(left);
         let (supervisor, over) = (self.supervisor, self.over());
         let ended = step::run(supervisor, store, task.id, command, timeout, over).await;
@@ -668,6 +667,7 @@ mod tests {
     };
     use crate::exclusive::Line;
     use crate::operation::{AboutToEnd, Answer, Hooks, RefWatch};
+    use crate::recovery::event::Leader;
     use crate::refs::GitSettings;
     use crate::step::{End, Ended};
     use crate::stop::StoppedBy;
@@ -915,14 +915,14 @@ mod tests {
             groups.collect()
         }
 
-        /// Records the group `pgid`, which nothing here sends a signal to.
+        /// Records the group `pgid`, which nothing here sends a signal to. Each has its own start.
         fn record_group(&self, pgid: u32, beside: Option<u32>) -> ProcessGroupStarted {
-            let group = ProcessGroupStarted {
+            let leader = |pgid: u32| Leader {
                 pgid,
-                boot_id: crate::recovery::boot_id().unwrap(),
-                beside,
-                leader_started: None,
+                started: Some(format!("start of {pgid}")),
             };
+            let boot = crate::recovery::boot_id().unwrap();
+            let group = ProcessGroupStarted::new(leader(pgid), boot, beside.map(leader));
             let mut store = self.fixture.open();
             let recorded = store.record_process_group(self.task.id, group.clone());
             recorded.unwrap();
@@ -1623,7 +1623,7 @@ mod tests {
             assert_eq!(groups[at], agent);
         }
         for at in [1, 3, 5, 7] {
-            assert_eq!(groups[at].beside, Some(agent.pgid));
+            assert_eq!(groups[at].leader_beside(), Some(agent.leader()));
         }
     }
 

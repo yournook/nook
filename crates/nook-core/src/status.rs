@@ -524,10 +524,17 @@ pub struct LeftRunning {
 
 impl LeftRunning {
     /// Adds this to `steps`, which has one entry for each step. Two setups of one run are one
-    /// step, and so are two teardowns.
+    /// step, and so are two teardowns. A daemon that was killed while it started can have recorded
+    /// the same processes as the next one.
     pub(crate) fn add_to(self, steps: &mut Vec<Self>) {
         match steps.iter_mut().find(|earlier| earlier.step == self.step) {
-            Some(earlier) => earlier.processes.extend(self.processes),
+            Some(earlier) => {
+                for process in self.processes {
+                    if !earlier.processes.contains(&process) {
+                        earlier.processes.push(process);
+                    }
+                }
+            }
             None => steps.push(self),
         }
     }
@@ -1259,6 +1266,8 @@ mod tests {
         };
         left(&mut fixture, 41);
         left(&mut fixture, 42);
+        // As two daemons after a crash can do it.
+        left(&mut fixture, 41);
         fixture.change(Trigger::PreparationFailed);
         fixture.retry(Trigger::Retry, TaskState::Preparing, false);
         left(&mut fixture, 43);

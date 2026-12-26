@@ -339,7 +339,8 @@ does, is killed with `SIGKILL`.
 
 **Decision for #87.** A crash of the daemon ends most agents, but not all
 processes. The next daemon stops what is left in the same two steps as in
-section 8. The process group ID that Nook records today is enough for both.
+section 8. The process group ID that Nook records is enough to find both. Whether they are still those
+of the step needs a proof, see [section 22](#22-a-daemon-that-dies-while-it-starts-a-step).
 
 ## 10. The size of the terminal (#87)
 
@@ -575,8 +576,8 @@ can hang on a network drive that does not answer.
 - A program that closes the descriptors that it does not know. Many daemons do that when
   they start, and so do some libraries for every program that they start, such as
   `subprocess` of Python by default.
-- What a step left when the daemon stopped or crashed during it. The next daemon stops
-  the group, but the pipe is gone.
+- What a step left outside its group when the daemon stopped or crashed during it. The next
+  daemon looks at the group, but the pipe is gone.
 
 **Decisions.**
 
@@ -989,7 +990,7 @@ never stops a process of the system.
 ## 22. A daemon that dies while it starts a step
 
 Tests: `crates/nook-cli/tests/launch.rs`, on the real `nook`, and those of `launch.rs` and
-`recovery/teardown.rs` in `crates/nook-core/src`. The times were measured by hand on macOS 26.7.4.
+`recovery/groups.rs` in `crates/nook-core/src`. The times were measured by hand on macOS 26.7.4.
 
 The next daemon finds the processes of a step through the process group that was recorded. The
 ID of the group is known only once the process has started, and to record it takes some
@@ -1027,8 +1028,11 @@ user of the computer could read them with `ps`.
 | Through `nook`, built for a release | 3.7 ms | 4.0 ms |
 
 This was before the environment went through the socket. With the small program of the unit tests in
-place of `nook`, 60 variables of 90 bytes made a start less than 0.1 ms slower than none. A teardown
-also waits for one call of `ps` on macOS, which says when its process started.
+place of `nook`, 60 variables of 90 bytes made a start less than 0.1 ms slower than none.
+
+On macOS, each step also waits for one call of `ps`, which says when its process started. That took
+1.6 ms, and 90% were faster than 1.8 ms, while `/usr/bin/true` took 1.2 ms in turn with it. Linux reads
+one file in `/proc` instead.
 
 **Why `nook` waits and not the process that `fork` made.** That one still has every file of the
 daemon, such as its lock and the sockets of other steps, so a daemon that dies would not be noticed.
@@ -1039,7 +1043,10 @@ waits would change variables such as `SHLVL`, and a missing command would be an 
 another version in its place, and `brew upgrade` deletes it. An older version cannot wait. On
 Linux, `/proc/self/exe` leads to the file of the daemon also after that. macOS has nothing like it, so
 the daemon gives its file a second name, `~/.nook/daemon-nook`, which keeps the file. It is a hard link
-and takes no space of its own. If `~/.nook` is on another disk, it is a copy. The daemon does this
+and takes no space of its own. If `~/.nook` is on another disk, it is a copy. It is made as
+`daemon-nook.new` and then renamed, so the one of an earlier daemon stays until the new one is complete.
+That can be the last `nook` that is left, and you can start the daemon from it. The daemon sees by the
+device and the number of the file that it is the same, and leaves it as it is. The daemon does this
 first of all, because your login shell and the tasks of an earlier daemon can then take many seconds.
 If neither can be made, as on a full disk, the log says so, and the path of `nook` is used. If a program
 that cannot wait is there later, the step fails, and the reason of the task says so. If the file is gone
@@ -1049,12 +1056,27 @@ command starts a daemon from the `nook` that is there by then.
 **If something kills the process while it waits,** such as the system when memory is short, the
 command never ran. So this is an error of the task and not a gate or a setup that failed.
 
-**A teardown that was running already** at the crash is stopped by the next daemon too. Its task was
-over before it began, so no active task leads to it, and its record can be old. The teardown can have
-ended long ago while the worktree stayed, and another program can have the ID of its group, such as a
-shell that you opened in the worktree. So Nook records when the process that leads the group of a
-teardown started, while that still waits. It stays the same after `exec`. The next daemon stops the
-group only if its leader has the same ID and the same start. The time of the record would not do, because
-the clock can be set. If the leader has ended, or the system did not say when it started, nothing is
-stopped, and the task lists the processes of the group under `still ran afterwards`. The teardown runs
-again when the worktree is removed the next time.
+**The next daemon stops a group only with a proof** that it is still that of the step. A record can be
+old, above all that of a teardown: it can have ended long ago while the worktree stayed, and another
+program can have the ID of its group, such as a shell that you opened in the worktree. So Nook records
+when the process that leads the group of a step started, while that still waits. It stays the same after
+`exec`. The time of the record would not do, because the clock can be set. One of these proves the group:
+
+- Its leader has the ID and the start that were recorded.
+- One of its processes has the `NOOK_WORKTREE` and the `NOOK_TASK_ID` of the task in its environment. No
+  other group gets the ID while a process of the first one is left. macOS hides the environment of its
+  own programs, such as `/bin/sh`.
+
+Without a proof, nothing is stopped, and the task lists the processes of the group under `still ran
+afterwards`. They are recorded without their start, so the record never makes a later daemon take them for those of
+the task, also not when the worktree goes. They may need the temporary files, so those stay until the computer
+starts again. This happens if the leader ended before the others and the daemon was killed right then. If
+the processes cannot be listed, Nook tries it three times, and then says that something may still run.
+
+**Git, while it makes the diff for a gate,** has neither the environment nor a leader that is Git. The
+leader is a shell that only waits. It ignores the signal that asks the group to end, as a filter can. Once
+Git has ended, Nook gives the filters that are left 5 seconds, and only then lets the shell end. If the
+daemon is gone, the shell stays, so the next daemon can prove the group.
+
+**A teardown that was running already** at the crash is looked for too, although its task was over before it
+began. It runs again when the worktree is removed the next time.

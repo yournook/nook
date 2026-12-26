@@ -4,7 +4,9 @@
 use std::collections::BTreeSet;
 use std::time::SystemTime;
 
-use nook_client::text::{MADE_ADVICE, NOT_FOUND, WAITS_FOR_YOU, made_rule, one_line, quiet};
+use nook_client::text::{
+    MADE_ADVICE, NOT_FOUND, WAITS_FOR_YOU, left_command, made_rule, one_line, quiet,
+};
 use nook_core::commits::TaskCommit;
 use nook_core::config::OnFail;
 use nook_core::event::{
@@ -1638,14 +1640,20 @@ fn left_running(left: &LeftRunning) -> Item {
         count => {
             let lines = left.processes.iter().map(|process| {
                 // A command can have several lines.
-                format!("{}  {}\n", process.pid, one_line(&process.command))
+                format!("{}  {}\n", process.pid, left_command(process))
             });
             let plural = if count == 1 { "" } else { "es" };
             (format!("{count} process{plural}"), lines.collect())
         }
     };
-    let why = "Nook did not stop this, because build tools leave some processes on purpose. It \
-               can have ended since. If you do not need it, stop it yourself.";
+    let is_known = left.processes.iter().all(|it| it.started.is_some());
+    let why = if is_known {
+        "Nook did not stop this, because build tools leave some processes on purpose. It can have \
+         ended since. If you do not need it, stop it yourself."
+    } else {
+        "Nook cannot tell whether what may be another program is still of this step, so it does \
+         not stop it. It can have ended since. Look what it is before you stop it yourself."
+    };
     Item {
         right,
         title: format!("what {name} left running"),

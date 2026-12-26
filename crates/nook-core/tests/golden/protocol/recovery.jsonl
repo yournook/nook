@@ -33,3 +33,17 @@
     "leader_started": "b007 8675309"
   }
 }
+{
+  "type": "event",
+  "seq": 14,
+  "task": 7,
+  "recorded_at_ms": 1700000000014,
+  "kind": "process_group_started",
+  "data": {
+    "pgid": 4545,
+    "boot_id": "b007",
+    "beside": 4444,
+    "leader_started": "b007 8675310",
+    "beside_started": "b007 8675309"
+  }
+}

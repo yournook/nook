@@ -114,8 +114,8 @@ async fn a_step_runs_once_its_group_is_recorded_and_others_hear_of_it() {
         panic!("{:?}", ran.recorded);
     };
     assert_eq!(ran.told, Some(group.pgid));
-    // It costs time, and only a teardown needs it.
-    assert_eq!(group.leader_started, None);
+    // The next daemon knows it by that.
+    assert!(group.leader_started.is_some());
 }
 
 /// Only what an agent was told can be delivered, so only of an agent it is recorded that it ran.

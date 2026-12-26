@@ -487,6 +487,7 @@ still ran after its step had ended
   fmt   ?     something that Nook could not find
   test  4242  java GradleDaemon
   test  97    node \u{1b}[31mred
+  test  98    -zsh (may be another program)
 
 changed files (2)
   +10 -2  src/lib.rs

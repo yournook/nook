@@ -516,12 +516,14 @@ fn the_daemon_after_a_crash_stops_git_and_removes_the_diff_that_it_was_making() 
     wait_until(LONG, || (!diff.exists()).then_some(()).ok_or("it is there"));
 }
 
-#[test]
-fn a_filter_that_outlives_the_agent_and_a_killed_daemon_is_stopped_by_the_next_one() {
-    let fixture = with_filter("30m");
-    let _stop = StopDaemon(&fixture.home);
+/// Stops the daemon while Git waits for a filter that ignores a `SIGTERM`, and kills it once Git and
+/// the agent have ended. With `and_leader`, the leader of their process group has ended too. Returns
+/// the filter.
+fn kill_daemon_beside_filter(fixture: &Fixture, and_leader: bool) -> Pid {
     let clean = fixture.repo.git(&["config", "filter.slow.clean"]);
-    let stubborn = format!("trap '' TERM; {clean}");
+    let git = fixture.path("git-pid").display().to_string();
+    let stubborn =
+        format!("trap '' TERM; echo $PPID > '{git}.new'; mv '{git}.new' '{git}'; {clean}");
     fixture
         .repo
         .git(&["config", "filter.slow.clean", &stubborn]);
@@ -529,19 +531,44 @@ fn a_filter_that_outlives_the_agent_and_a_killed_daemon_is_stopped_by_the_next_o
     let own = format!("echo x > work; echo $PPID > '{agent}.new'; mv '{agent}.new' '{agent}'");
     fixture.agent.will_call(&[bash(&own)]);
     fixture.nook(&["run", "do it"], 0);
-    let [agent, filter] = ["agent-pid", "filter"].map(|name| fixture.pid_in(name));
+    // In this order, because only the first filter hangs.
+    let [agent, filter, git] = ["agent-pid", "filter", "git-pid"].map(|name| fixture.pid_in(name));
+    let leader = rustix::process::getpgid(Some(filter)).expect("the filter runs");
     let daemon = pid_in_lock(&fixture.home).expect("a daemon runs");
 
-    // It gives the filter some seconds to end, and is killed before they are over.
+    // It gives the filter some seconds to end.
     kill_process(daemon, Signal::TERM).expect("the signal should be sent");
     wait_for_end(agent);
+    wait_for_end(git);
+    if and_leader {
+        wait_for_end(leader);
+    }
     // The daemon can be gone already on a slow machine. Then it has stopped the filter itself.
     let _ = kill_process(daemon, Signal::KILL);
     wait_for_end(daemon);
+    filter
+}
+
+#[test]
+fn a_filter_that_outlives_the_agent_and_a_killed_daemon_is_stopped_by_the_next_one() {
+    let fixture = with_filter("30m");
+    let _stop = StopDaemon(&fixture.home);
+    let filter = kill_daemon_beside_filter(&fixture, false);
+
     // It starts another daemon.
     fixture.nook(&["status"], 0);
 
     wait_for_end(filter);
+}
+
+/// The leader proves to the next daemon whose filter it is, so it does not end before the filter.
+/// The daemon ends both at once.
+#[test]
+fn no_filter_outlives_the_leader_of_its_process_group() {
+    let fixture = with_filter("30m");
+    let _stop = StopDaemon(&fixture.home);
+
+    wait_for_end(kill_daemon_beside_filter(&fixture, true));
 }
 
 /// A message that ends with a note of this `text`.

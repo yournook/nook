@@ -101,7 +101,7 @@ pub(crate) struct History {
     pub(crate) placed: Option<WorktreePrepared>,
     /// Whether an agent has started in the worktree, so that its work can be there.
     pub(crate) has_run_here: bool,
-    /// The process group that was started last.
+    /// The process group that was started last in the state that the task has now.
     pub(crate) process_group: Option<ProcessGroupStarted>,
     /// What the steps of every run left running, in the order in which they ended.
     pub(crate) left_running: Vec<LeftRunning>,
@@ -505,6 +505,8 @@ impl History {
             self.restart_checks(change.reason.clone());
         }
         self.state = Some(change.to);
+        // What ran before this has ended. The steps from here on record their own groups.
+        self.process_group = None;
         if change.to == TaskState::Running {
             self.find_source();
             self.conversations.begin(self.resumes());

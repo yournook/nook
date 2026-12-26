@@ -163,6 +163,7 @@ mod tests {
             boot_id: "b007".to_owned(),
             beside: None,
             leader_started: None,
+            beside_started: None,
         })
     }
 
@@ -278,22 +279,32 @@ mod tests {
         let left = Event::ConversationLeft(ConversationLeft {
             reason: "it is gone".to_owned(),
         });
-        let first = [prompted(), group(), started(), left];
-        for (next, trigger, is_left) in [
-            (vec![], Trigger::AgentFailed, true),
-            (vec![], Trigger::Interrupted, true),
-            (vec![], Trigger::DaemonCrashed, true),
-            (vec![prompted()], Trigger::AgentFailed, true),
-            (vec![prompted(), group()], Trigger::AgentFailed, true),
-            (
-                vec![prompted(), group(), started()],
-                Trigger::AgentFailed,
-                false,
-            ),
-        ] {
-            let run = runs([&first[..], &next, &[step(Running, trigger)]].concat());
-            let expected: &[&str] = if is_left { &["a"] } else { &[] };
-            assert_left(&[ran(), resume(Some("a")), run], expected);
+        // Its command can also be missing, or the process was killed while it waited.
+        let firsts = [
+            vec![prompted(), group(), started()],
+            vec![prompted(), group()],
+            vec![prompted()],
+        ];
+        for first in firsts {
+            for (next, is_left) in [
+                (vec![], true),
+                (vec![prompted()], true),
+                (vec![prompted(), group()], true),
+                (vec![prompted(), group(), started()], false),
+                // The next conversation can be gone as well.
+                (vec![prompted(), group(), started(), left.clone()], true),
+            ] {
+                for trigger in [
+                    Trigger::AgentFailed,
+                    Trigger::Interrupted,
+                    Trigger::DaemonCrashed,
+                ] {
+                    let (left, end) = ([left.clone()], [step(Running, trigger)]);
+                    let run = runs([&first[..], &left, &next, &end].concat());
+                    let expected: &[&str] = if is_left { &["a"] } else { &[] };
+                    assert_left(&[ran(), resume(Some("a")), run], expected);
+                }
+            }
         }
     }
 

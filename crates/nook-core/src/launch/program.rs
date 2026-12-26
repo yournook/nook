@@ -5,6 +5,7 @@
 
 use std::fs;
 use std::io;
+use std::os::unix::fs::MetadataExt as _;
 use std::path::{Path, PathBuf};
 
 use crate::Error;
@@ -54,16 +55,7 @@ fn found(looked: io::Result<PathBuf>) -> Result<PathBuf, Error> {
 /// Gives the file `program` the second name `kept`, in place of what an earlier daemon kept there.
 /// Returns that name, or `program` if this is not possible.
 fn keep(program: &Path, kept: &Path) -> PathBuf {
-    let keep = || {
-        match fs::remove_file(kept) {
-            // The copy would go into what is there, which can be the file of another program.
-            Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
-            _ => {}
-        }
-        // The other directory can be on another disk.
-        fs::hard_link(program, kept).or_else(|_| fs::copy(program, kept).map(drop))
-    };
-    match keep() {
+    match put(program, kept) {
         Ok(()) => kept.to_owned(),
         Err(error) => {
             tracing::warn!(
@@ -76,10 +68,41 @@ fn keep(program: &Path, kept: &Path) -> PathBuf {
     }
 }
 
+/// Makes `kept` a name of the file `program`. What is there stays until the new one is complete,
+/// because it can be the last copy of nook, and the one that runs now.
+fn put(program: &Path, kept: &Path) -> io::Result<()> {
+    let own = fs::metadata(program)?;
+    // A link is another file, also if it leads to the program.
+    let is_own = |path: &Path| {
+        fs::symlink_metadata(path)
+            .is_ok_and(|there| (there.dev(), there.ino()) == (own.dev(), own.ino()))
+    };
+    if is_own(kept) {
+        return Ok(());
+    }
+    // Only the daemon that holds the lock writes here, but an earlier one can have been killed.
+    let new = kept.with_extension("new");
+    if !is_own(&new) {
+        match fs::remove_file(&new) {
+            // The copy would go into what is there, which can be the file of another program.
+            Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
+            _ => {}
+        }
+        // The other directory can be on another disk.
+        fs::hard_link(program, &new)
+            .or_else(|_| fs::copy(program, &new).map(drop))
+            .inspect_err(|_| {
+                // A part of a copy only takes space.
+                let _ = fs::remove_file(&new);
+            })?;
+    }
+    fs::rename(&new, kept)
+}
+
 #[cfg(test)]
 mod tests {
     use std::fs::Permissions;
-    use std::os::unix::fs::{MetadataExt as _, PermissionsExt as _};
+    use std::os::unix::fs::{PermissionsExt as _, symlink};
 
     use nook_test_support::TempHome;
 
@@ -102,6 +125,86 @@ mod tests {
         assert_eq!(fs::read_to_string(&kept).unwrap(), "own");
         fs::remove_file(&program).unwrap();
         assert_eq!(fs::read_to_string(&kept).unwrap(), "own");
+    }
+
+    /// Such as when nook was uninstalled, and a person runs the copy that is left.
+    #[test]
+    fn a_daemon_that_runs_from_the_kept_program_does_not_lose_it() {
+        for name in ["kept", "a link", "another name", "kept.new"] {
+            let home = TempHome::new();
+            let [kept, program] = ["kept", name].map(|name| home.path().join(name));
+            match name {
+                "kept" => fs::write(&kept, "own").unwrap(),
+                // An earlier daemon was killed before it gave this one its name.
+                "kept.new" => {
+                    fs::write(&program, "own").unwrap();
+                    fs::write(&kept, "earlier").unwrap();
+                }
+                _ => {
+                    fs::write(&kept, "own").unwrap();
+                    if name == "a link" {
+                        symlink(&kept, &program).unwrap();
+                    } else {
+                        fs::hard_link(&kept, &program).unwrap();
+                    }
+                }
+            }
+            let inode = |path| fs::metadata(path).unwrap().ino();
+            let own = inode(&program);
+
+            assert_eq!(keep(&program, &kept), kept, "{name}");
+
+            assert_eq!(fs::read_to_string(&kept).unwrap(), "own", "{name}");
+            assert_eq!(inode(&kept), own, "{name}");
+        }
+    }
+
+    /// The program that the link leads to can go, and what is kept must stay then.
+    #[test]
+    fn a_link_in_place_of_the_kept_program_is_replaced_and_not_what_it_leads_to() {
+        for of_the_program in [true, false] {
+            let home = TempHome::new();
+            let [program, other, kept] = ["nook", "other", "kept"].map(|it| home.path().join(it));
+            fs::write(&program, "own").unwrap();
+            fs::write(&other, "other").unwrap();
+            symlink(if of_the_program { &program } else { &other }, &kept).unwrap();
+
+            assert_eq!(keep(&program, &kept), kept);
+
+            fs::remove_file(&program).unwrap();
+            assert_eq!(fs::read_to_string(&kept).unwrap(), "own");
+            assert_eq!(fs::read_to_string(&other).unwrap(), "other");
+        }
+    }
+
+    #[test]
+    fn what_a_daemon_left_that_was_killed_meanwhile_is_not_used() {
+        let home = TempHome::new();
+        let [program, new, kept, other] =
+            ["nook", "kept.new", "kept", "other"].map(|name| home.path().join(name));
+        fs::write(&program, "own").unwrap();
+        fs::write(&other, "other").unwrap();
+        fs::hard_link(&other, &new).unwrap();
+
+        assert_eq!(keep(&program, &kept), kept);
+
+        assert_eq!(fs::read_to_string(&kept).unwrap(), "own");
+        assert_eq!(fs::read_to_string(&other).unwrap(), "other");
+        assert!(!new.exists());
+    }
+
+    /// As on a full disk. A directory can neither be linked nor copied.
+    #[test]
+    fn what_is_kept_stays_if_the_new_one_cannot_be_made() {
+        let home = TempHome::new();
+        let [program, kept] = ["nook", "kept"].map(|name| home.path().join(name));
+        fs::create_dir(&program).unwrap();
+        fs::write(&kept, "earlier").unwrap();
+
+        assert_eq!(keep(&program, &kept), program);
+
+        assert_eq!(fs::read_to_string(&kept).unwrap(), "earlier");
+        assert!(!home.path().join("kept.new").exists());
     }
 
     #[test]

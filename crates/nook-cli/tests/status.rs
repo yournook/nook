@@ -559,7 +559,7 @@ fn left(pid: u32, command: &str) -> LeftProcess {
 }
 
 /// A task whose first check left something that Nook could not find, and whose second one
-/// left two processes, one of which tries to control the terminal.
+/// left two processes, one of which tries to control the terminal, and maybe a third one.
 fn left_processes() -> Recorded {
     Recorded {
         files: Some(changed_files()),
@@ -574,6 +574,11 @@ fn left_processes() -> Recorded {
                 vec![
                     left(4242, "java GradleDaemon"),
                     left(97, "node\n\u{1b}[31mred"),
+                    // Nook could not tell after a crash that it is of the step.
+                    LeftProcess {
+                        started: None,
+                        ..left(98, "-zsh")
+                    },
                 ],
             ),
         ],

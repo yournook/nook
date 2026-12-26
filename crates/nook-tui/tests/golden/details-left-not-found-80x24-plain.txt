@@ -3,14 +3,14 @@
  ┃ ✓ agent ─ ✓ gates ─ - you ─ · PR                      next: a pull request ┃
  ┃ ✓ ready  every check passed                                 tab next task  ┃
  ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
- ┃│ asked                                                                    │┃
  ┃│   Use the new logger in the mailer                                claude │┃
  ┃│ gates                                                                    │┃
  ┃│   ✓ test                                                            2.3s │┃
  ┃│ still ran afterwards                                                     │┃
+ ┃│   teardown                                                     1 process │┃
  ┃│   test                                                       2 processes │┃
  ┃│ ▸ setup                                                                  │┃
- ┃╰─────────────────────────────────────────────────────────────── ↓ 7 more ─╯┃
+ ┃╰────────────────────────────────────────────────────────── ↑ 1  ↓ 7 more ─╯┃
  ┃╭─ what setup left running ────────────────────────────────────────────────╮┃
  ┃│ something that Nook could not find                                       │┃
  ┃│                                                                          │┃
@@ -77,22 +77,23 @@
 4:5-8 bold
 4:10-78 bold
 5:1-2 bold
-5:4-8 bold
+5:70-75 dim
 5:77-78 bold
 6:1-2 bold
-6:70-75 dim
+6:4-8 bold
 6:77-78 bold
 7:1-2 bold
-7:4-8 bold
+7:6-6 bold
+7:72-75 dim
 7:77-78 bold
 8:1-2 bold
-8:6-6 bold
-8:72-75 dim
+8:4-8 bold
+8:10-12 bold
+8:14-23 bold
 8:77-78 bold
 9:1-2 bold
-9:4-8 bold
-9:10-12 bold
-9:14-23 bold
+9:67-67 dim
+9:69-75 dim
 9:77-78 bold
 10:1-2 bold
 10:65-65 dim
@@ -101,7 +102,9 @@
 11:1-2 bold
 11:6-10 bold
 11:77-78 bold
-12:1-65 bold
+12:1-60 bold
+12:62-62 dim
+12:64-64 dim
 12:67-67 dim
 12:69-69 dim
 12:71-74 dim

@@ -26,17 +26,55 @@ pub struct ProcessGroupStarted {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub beside: Option<u32>,
     /// When the process that leads the group started, as
-    /// [`LeftProcess::started`](crate::event::LeftProcess::started) says it. Only that of a teardown
-    /// has it, and only if the system said it. The next daemon can read the record of a teardown
-    /// long after that has ended, when another group can have the ID.
+    /// [`LeftProcess::started`](crate::event::LeftProcess::started) says it. By the time the next
+    /// daemon reads this, the group can have ended, and another one can have the ID. `None` if the
+    /// system did not say it, or if an older version of Nook recorded the group.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub leader_started: Option<String>,
+    /// The same for the group `beside` it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub beside_started: Option<String>,
+}
+
+/// The process that leads a process group, by which the next daemon knows the group.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Leader {
+    /// The ID of the process, which is that of the group.
+    pub(crate) pgid: u32,
+    /// As [`ProcessGroupStarted::leader_started`].
+    pub(crate) started: Option<String>,
 }
 
 impl ProcessGroupStarted {
-    /// The IDs of this group and of the one beside it.
-    pub(super) fn pgids(&self) -> impl Iterator<Item = u32> {
-        [self.pgid].into_iter().chain(self.beside)
+    /// The group that `leader` leads and the one `beside` it, both started in the boot `boot_id`.
+    pub(crate) fn new(leader: Leader, boot_id: String, beside: Option<Leader>) -> Self {
+        let beside_id = beside.as_ref().map(|beside| beside.pgid);
+        Self {
+            pgid: leader.pgid,
+            boot_id,
+            beside: beside_id,
+            leader_started: leader.started,
+            beside_started: beside.and_then(|beside| beside.started),
+        }
+    }
+
+    pub(crate) fn leader(&self) -> Leader {
+        Leader {
+            pgid: self.pgid,
+            started: self.leader_started.clone(),
+        }
+    }
+
+    pub(crate) fn leader_beside(&self) -> Option<Leader> {
+        self.beside.map(|pgid| Leader {
+            pgid,
+            started: self.beside_started.clone(),
+        })
+    }
+
+    /// The leader of this group and that of the one beside it.
+    pub(super) fn leaders(&self) -> impl Iterator<Item = Leader> {
+        [self.leader()].into_iter().chain(self.leader_beside())
     }
 }
 
@@ -57,24 +95,27 @@ impl EventStore {
 
 #[cfg(test)]
 pub(crate) mod samples {
-    use super::ProcessGroupStarted;
+    use super::{Leader, ProcessGroupStarted};
     use crate::event::Event;
     use crate::protocol::Response;
     use crate::protocol::samples::sample_recorded;
 
     pub(crate) fn all() -> Vec<Response> {
-        let started = |pgid, beside, leader_started: Option<&str>| {
-            Event::ProcessGroupStarted(ProcessGroupStarted {
-                pgid,
-                boot_id: "b007".to_owned(),
-                beside,
-                leader_started: leader_started.map(str::to_owned),
-            })
+        let leader = |pgid, started: Option<&str>| Leader {
+            pgid,
+            started: started.map(str::to_owned),
         };
+        let started = |leader, beside| {
+            let started = ProcessGroupStarted::new(leader, "b007".to_owned(), beside);
+            Event::ProcessGroupStarted(started)
+        };
+        let agent = leader(4444, Some("b007 8675309"));
+        let gate = leader(4545, Some("b007 8675310"));
         vec![
-            sample_recorded(11, started(4242, None, None)),
-            sample_recorded(12, started(4343, Some(4242), None)),
-            sample_recorded(13, started(4444, None, Some("b007 8675309"))),
+            sample_recorded(11, started(leader(4242, None), None)),
+            sample_recorded(12, started(leader(4343, None), Some(leader(4242, None)))),
+            sample_recorded(13, started(agent.clone(), None)),
+            sample_recorded(14, started(gate, Some(agent))),
         ]
     }
 }

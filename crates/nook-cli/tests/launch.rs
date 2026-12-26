@@ -252,7 +252,8 @@ fn an_agent_that_is_not_recorded_does_not_run_after_a_crash() {
 /// Git joins the process group of this step, so it does not run either.
 #[test]
 fn what_makes_the_diff_beside_the_agent_does_not_run_after_a_crash_if_it_is_not_recorded() {
-    assert_never_runs(2, "null /bin/sh -c read -r line", &["setup", "agent"]);
+    let leader = "null /bin/sh -c trap '' TERM; read -r line";
+    assert_never_runs(2, leader, &["setup", "agent"]);
 }
 
 #[test]

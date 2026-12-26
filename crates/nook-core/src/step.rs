@@ -27,6 +27,7 @@ use crate::launch::{Launch, Launched, Output, never_ran};
 use crate::left::group;
 use crate::project::ProjectName;
 use crate::recovery::boot_id;
+use crate::recovery::event::Leader;
 use crate::store::EventStore;
 use crate::supervisor::{Spawned, Supervisor};
 use crate::task::{Task, TaskId};
@@ -61,13 +62,11 @@ pub(crate) struct StepCommand<'h> {
     pub(crate) is_agent: bool,
     /// The account of the agent, which nobody can remove until the step is over.
     pub(crate) account: Option<InUse>,
-    /// The process group of the same task that goes on beside it, if there is one.
-    pub(crate) beside: Option<u32>,
+    /// The leader of the process group of the same task that goes on beside it, if there is one.
+    pub(crate) beside: Option<Leader>,
     /// Gets the ID of the process group once it is recorded, for whoever lets other processes join
     /// it. Dropped without one if the step does not start.
     pub(crate) started: Option<oneshot::Sender<u32>>,
-    /// Whether to record when its process started, see [`ProcessGroupStarted::leader_started`].
-    pub(crate) names_leader: bool,
 }
 
 impl StepCommand<'static> {
@@ -82,7 +81,6 @@ impl StepCommand<'static> {
             is_agent: false,
             beside: None,
             started: None,
-            names_leader: false,
             account: None,
         }
     }
@@ -158,7 +156,6 @@ impl Surroundings<'_> {
             account: None,
             beside: None,
             started: None,
-            names_leader: false,
         })
     }
 }
@@ -221,24 +218,19 @@ pub(crate) async fn run(
         account: _in_use,
         beside,
         started: tell,
-        names_leader,
     } = command;
     // Read before the process starts, so that a failure leaves no process.
     let boot_id =
         boot_id().map_err(|source| Error::failed("could not read the boot ID", source))?;
     let (mut spawned, launch) = supervisor.launch(&command, output, is_agent)?;
     let (pgid, trace) = (spawned.pgid, spawned.trace.take());
-    let group = ProcessGroupStarted {
+    let leader = Leader {
         pgid,
-        boot_id,
-        beside,
         // It still waits, so it is there to be asked about.
-        leader_started: if names_leader {
-            group::started(pgid).await
-        } else {
-            None
-        },
+        started: group::started(pgid).await,
     };
+    let is_beside = beside.is_some();
+    let group = ProcessGroupStarted::new(leader, boot_id, beside);
     let recorded = store.record_process_group(id, group);
     // The command does not run while its group is being recorded, so that is not its time.
     let started = Instant::now();
@@ -291,7 +283,7 @@ pub(crate) async fn run(
     };
     // What it runs beside is stopped at the same time, and usually ends the task at once. The next
     // daemon looks only for the processes of a task that has not ended.
-    if beside.is_some() {
+    if is_beside {
         supervisor.left_to_shutdown(pgid).await;
     }
     let recorded = screen.map_or(Ok(()), Screen::finish);
@@ -319,7 +311,9 @@ pub(crate) async fn run(
 }
 
 /// Lets the command of a waiting process run until it exits or `over` completes. Calls `begins` once
-/// it runs. It never does if `over` completes at once.
+/// it runs. It never does if `over` completes at once. If `over` completes just when the command starts,
+/// the command can run for a moment without that call, until the caller stops it. An agent then counts as
+/// one that did not get its text, so the next one is told it once more.
 ///
 /// Fails if the command cannot run, also if the process was killed before that, so that this does not
 /// pass for a result of the command. The error in the result is that of what came after that.

@@ -12,7 +12,7 @@ use crate::theme::Scheme;
 
 /// Task 11 of [`like_the_design`], which passed. Its setup left something that could not be
 /// found, and its gate a daemon of a build tool and a program whose arguments try to control
-/// the terminal.
+/// the terminal. A shell can be a rest of its teardown.
 fn with_processes_left() -> (Task, Results) {
     let (mut tasks, _) = like_the_design();
     let overview = by_id(&mut tasks, 11).clone();
@@ -27,7 +27,7 @@ fn with_processes_left() -> (Task, Results) {
             .map(|&(pid, command)| LeftProcess {
                 pid,
                 command: command.to_owned(),
-                started: None,
+                started: Some("Fri Dec 25 09:01:02 2026".to_owned()),
             })
             .collect(),
     };
@@ -35,15 +35,19 @@ fn with_processes_left() -> (Task, Results) {
         (4242, "/usr/bin/java -Xmx512m org.gradle.launcher.Daemon"),
         (4250, "node server.js\n--title=\u{1b}[31mred"),
     ];
+    // After a crash of the daemon.
+    let mut of_teardown = left("teardown", "teardown", &[(97, "-zsh")]);
+    of_teardown.processes[0].started = None;
     results.details.left_running = vec![
         left("setup", "setup", &[]),
         left("check-1", "test", &of_test),
+        of_teardown,
     ];
     (overview, results)
 }
 
-/// The screens of [`with_processes_left`], by the name of the picture: what the gate left,
-/// and what the setup left.
+/// The screens of [`with_processes_left`], by the name of the picture: what the teardown may have
+/// left, what the gate left, and what the setup left.
 pub(crate) fn left_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static str, App)> {
     let details = |keys| {
         let (overview, results) = with_processes_left();
@@ -57,10 +61,11 @@ pub(crate) fn left_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static st
         press_keys(&mut app, keys);
         app
     };
-    // Below what was asked is the gate.
+    // Below what was asked is the teardown.
     vec![
-        ("details-left-running", details("jj")),
-        ("details-left-not-found", details("jjj")),
+        ("details-left-unproven", details("jj")),
+        ("details-left-running", details("jjj")),
+        ("details-left-not-found", details("jjjj")),
     ]
 }
 

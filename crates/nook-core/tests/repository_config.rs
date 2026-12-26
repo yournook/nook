@@ -7,7 +7,7 @@ use nook_core::config::{Config, ConfigFile, Settings};
 use nook_test_support::git;
 
 /// The commands that only CI runs.
-const ONLY_IN_CI: [&str; 9] = [
+const ONLY_IN_CI: [&str; 11] = [
     // Starts a daemon for each case, and would slow down every task.
     "cargo test -p nook-cli --test all --locked e2e_script -- --ignored --nocapture",
     // The mutation tests, which are too slow for the machine of a developer.
@@ -20,9 +20,15 @@ const ONLY_IN_CI: [&str; 9] = [
     "cargo test -p nook-cli --test mutants --locked -- --ignored",
     // Needs the oldest supported toolchain.
     "cargo check --workspace --all-targets --locked",
+    // Replaces the Git of the machine.
+    "bash scripts/oldest-git.sh 2.43",
+    WITH_THE_OLDEST_GIT,
     // Needs Lean, which nobody has to install to work on Nook.
     "bash formal/ci.sh \"$BASE\"",
 ];
+
+/// The tests that run with the oldest Git that Nook supports.
+const WITH_THE_OLDEST_GIT: &str = "cargo test -p nook-cli -p nook-core -p nook-presets --locked";
 
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -98,6 +104,46 @@ fn the_gates_are_the_commands_of_ci() {
     in_ci.dedup();
     expected.sort_unstable();
     assert_eq!(in_ci, expected);
+}
+
+/// Otherwise nobody would find out that a crate does not work with it.
+#[test]
+fn every_crate_that_starts_git_is_tested_with_the_oldest_one() {
+    fn starts_git(dir: &Path) -> bool {
+        let entries = fs::read_dir(dir).expect("the directory is readable");
+        let mut paths = entries.map(|entry| entry.expect("the entry is readable").path());
+        paths.any(|path| {
+            if path.is_dir() {
+                return starts_git(&path);
+            }
+            let text = fs::read_to_string(&path).unwrap_or_default();
+            // The word alone is also in texts, such as those that nook-shell takes apart.
+            ["Command::new(\"git\")", "TestRepo::init("]
+                .iter()
+                .any(|start| text.contains(start))
+        })
+    }
+
+    let mut names = Vec::new();
+    for entry in fs::read_dir(root().join("crates")).expect("there are crates") {
+        let package = entry.expect("the entry is readable").path();
+        let name = package
+            .file_name()
+            .expect("it has a name")
+            .to_string_lossy();
+        // They only help other tests, or try what a system does.
+        let is_part_of_nook = name != "nook-test-support" && name != "nook-platform-experiments";
+        let tests = package.join("tests");
+        let in_tests = tests.is_dir() && starts_git(&tests);
+        if is_part_of_nook && (in_tests || starts_git(&package.join("src"))) {
+            names.push(name.into_owned());
+        }
+    }
+    names.sort_unstable();
+    let words: Vec<_> = WITH_THE_OLDEST_GIT.split(' ').collect();
+    let tested = words.windows(2).filter(|pair| pair[0] == "-p");
+    let tested: Vec<_> = tested.map(|pair| pair[1]).collect();
+    assert_eq!(tested, names);
 }
 
 /// Otherwise nobody would find out that no test notices wrong code in there.

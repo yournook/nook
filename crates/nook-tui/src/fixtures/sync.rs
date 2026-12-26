@@ -46,8 +46,17 @@ fn sync(left_out: Vec<LeftOut>, circles: &[&str]) -> IssueSync {
         label: "nook".to_owned(),
         last_read: Some(now() - Duration::from_secs(40)),
         problem: None,
+        no_tasks: None,
         left_out,
         circles: circles.iter().map(|&circle| circle.to_owned()).collect(),
+    }
+}
+
+/// The issues were read, and none gets a task because of `why`.
+fn no_tasks(why: &str) -> IssueSync {
+    IssueSync {
+        no_tasks: Some(why.to_owned()),
+        ..sync(vec![], &[])
     }
 }
 
@@ -243,6 +252,12 @@ fn the_board_of_a_group_says_first_in_which_project_an_issue_waits() {
         let shown = screen(&mut app, WIDE);
         assert!(shown.contains(says), "no {says:?} in\n{shown}");
     }
+    let mut app = group_with([Some(0), Some(0), None]);
+    let issues = Some(no_tasks("Git is too old"));
+    app.daemon(2, Update::Message(Response::IssueSync { issues }));
+    let shown = screen(&mut app, WIDE);
+    let says = "! issues in api read 40s ago, but none gets a task: Git is too old";
+    assert!(shown.contains(says), "{shown}");
     let shown = screen(&mut group_with([None, None, None]), WIDE);
     assert!(!shown.contains("S read now"), "{shown}");
 }
@@ -295,6 +310,17 @@ fn the_board_says_when_the_issues_were_read_or_why_not_and_how_many_wait() {
         (quiet(None, Some("no gh")), "! issues not read: no gh"),
         (
             quiet(read, Some("no\ngh")),
+            "! issues last read 40s ago: no gh",
+        ),
+        (
+            no_tasks("old\nGit"),
+            "! issues read 40s ago, but none gets a task: old Git",
+        ),
+        (
+            IssueSync {
+                problem: Some("no gh".to_owned()),
+                ..no_tasks("old Git")
+            },
             "! issues last read 40s ago: no gh",
         ),
         (
@@ -407,6 +433,13 @@ fn s_reads_the_issues_now_and_says_what_came_of_it() {
         (
             synced_with(good(), vec![task(), task()]),
             done("2 tasks changed."),
+        ),
+        // They were read, and a task can have changed.
+        (
+            synced_with(no_tasks("old\nGit"), vec![task()]),
+            Bottom::Wrong(
+                "Read the issues. 1 task changed. No issue gets a task: old Git".to_owned(),
+            ),
         ),
         (synced_with(failed, vec![]), wrong("no answer")),
         (Err("no daemon"), wrong("no daemon")),

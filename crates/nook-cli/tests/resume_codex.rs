@@ -101,17 +101,20 @@ impl Fixture {
         self.wait_for(1, "failed");
     }
 
-    /// The files in which Nook recorded that the agent keeps the conversations of task 1.
-    fn records(&self) -> Vec<Option<PathBuf>> {
+    /// What was recorded for task 1.
+    fn events(&self) -> impl Iterator<Item = Event> {
         let nook = NookDir::new(self.home.nook_dir());
         let store = EventStore::open(&nook, &project()).expect("the store should open");
         let events = store.events(task_id(1)).expect("the events are read");
-        let records = events
-            .into_iter()
-            .filter_map(|recorded| match recorded.event {
-                Event::SessionReported(reported) => Some(reported.transcript),
-                _ => None,
-            });
+        events.into_iter().map(|recorded| recorded.event)
+    }
+
+    /// The files in which Nook recorded that the agent keeps the conversations of task 1.
+    fn records(&self) -> Vec<Option<PathBuf>> {
+        let records = self.events().filter_map(|event| match event {
+            Event::SessionReported(reported) => Some(reported.transcript),
+            _ => None,
+        });
         records.collect()
     }
 }
@@ -316,9 +319,8 @@ fn a_text_is_kept_if_the_agent_in_place_of_one_that_lost_its_conversation_never_
         fixture.nook(&["project", "stop"], 0);
         fs::write(go, "").expect("the file is written");
         wait_until(LONG, || {
-            let told = fixture.details()["agent_runs"][1]["agent_prompt"].take();
-            let is_anew = told.as_str().is_some_and(|told| told.contains("quince"));
-            is_anew.then_some(()).ok_or(told)
+            let is_left = |event| matches!(event, Event::ConversationLeft(_));
+            { fixture.events().any(is_left).then_some(()) }.ok_or("the conversation goes on")
         });
         match end {
             "the task" => drop(fixture.nook(&["task", "stop", "1"], 0)),

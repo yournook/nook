@@ -460,6 +460,7 @@ fn write_pictures() {
                 operations_screens(scheme, size),
                 prompt_screens(scheme, size),
                 queue_screens(scheme, size),
+                reach_screens(scheme, size),
                 relations_screens(scheme, size),
                 resume_screens(scheme, size),
                 room_screens(scheme, size),

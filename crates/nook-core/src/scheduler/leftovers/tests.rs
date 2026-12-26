@@ -49,16 +49,18 @@ async fn the_files_of_a_closed_task_go_once_its_server_has_ended() {
     let log = look(&app).await;
     assert!(runs(server));
     assert!(temporary.join("pid").exists());
+    let of_git = app.nook.git_config_of_agent(&app.project, id);
+    assert!(of_git.exists(), "the server can still start Git");
     assert!(log.contains("kept the temporary files"), "{log}");
     assert!(!log.contains("removed"), "{log}");
 
     kill_process(server, Signal::KILL).unwrap();
     until_ended(server).await;
     let log = look(&app).await;
-    assert!(!temporary.exists());
-    // The file, the mark, and the directory.
+    assert!(!temporary.exists() && !of_git.exists());
+    // The file, the mark, the directory, and the configuration for Git.
     assert!(log.contains("removed the temporary files"), "{log}");
-    assert!(log.contains("files=3 freed=\""), "{log}");
+    assert!(log.contains("files=4 freed=\""), "{log}");
     assert!(log.contains(&format!("whose=task {id}")), "{log}");
 
     assert!(unmarked.exists() && of_nobody.exists());
@@ -103,6 +105,24 @@ async fn a_process_is_found_without_the_directory_for_temporary_files() {
     look(&app).await;
 
     until_ended(process).await;
+}
+
+/// The agent deleted its `TMPDIR`, and what it left has ended since.
+#[tokio::test]
+async fn the_configuration_for_git_goes_also_without_the_directory_for_temporary_files() {
+    let app = App::new(DO_NOTHING);
+    let [closed, open] = [vec![Trigger::Drop], vec![]].map(|then| task_after(&app, &then));
+    fs::create_dir_all(&open.worktree).unwrap();
+    let of_git = [&closed, &open].map(|task| {
+        fs::remove_dir_all(temporary(&app, task)).unwrap();
+        let of_git = app.nook.git_config_of_agent(&app.project, task.id);
+        fs::write(&of_git, "x").unwrap();
+        of_git
+    });
+
+    look(&app).await;
+
+    assert_eq!(of_git.map(|file| file.exists()), [false, true]);
 }
 
 #[tokio::test]

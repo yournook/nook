@@ -114,12 +114,12 @@ fn texts_of(response: &mut Response) -> Vec<&mut String> {
             let texts = texts.chain(details.cannot_resume.as_mut());
             texts.chain(no_gate.map(|it| &mut it.detail)).collect()
         }
-        Response::TasksRefused { mistakes } => {
+        Response::TasksRefused { mistakes } | Response::FileRefused { mistakes } => {
             mistakes.iter_mut().map(|it| &mut it.message).collect()
         }
         Response::ProjectAdded(added) => added.kind_hints.iter_mut().collect(),
         Response::Tasks { issues, hints, .. } => {
-            let about_issues = issues.iter_mut().flat_map(texts_about);
+            let about_issues = issues.iter_mut().flat_map(|issues| texts_about(issues));
             about_issues.chain(hints).collect()
         }
         Response::IssueSync { issues } => issues.iter_mut().flat_map(texts_about).collect(),
@@ -145,6 +145,10 @@ fn reasons_of(response: &mut Response) -> Vec<(TaskState, &mut String)> {
         Response::TaskDetails(details) => vec![of(&mut details.task)],
         Response::Task(task) => vec![of(task)],
         Response::TasksRequested { tasks } => tasks.iter_mut().map(|it| of(&mut it.task)).collect(),
+        Response::FileApplied { created, changed } => {
+            let tasks = created.iter_mut().chain(changed);
+            tasks.map(|it| of(&mut it.task)).collect()
+        }
         Response::Tasks { tasks, .. }
         | Response::IssuesSynced { tasks, .. }
         | Response::BehindChanged { tasks } => tasks.iter_mut().map(of).collect(),
@@ -154,7 +158,9 @@ fn reasons_of(response: &mut Response) -> Vec<(TaskState, &mut String)> {
 
 fn texts_about(issues: &mut IssueSync) -> impl Iterator<Item = &mut String> {
     let reasons = issues.left_out.iter_mut().map(|issue| &mut issue.reason);
-    reasons.chain(&mut issues.problem)
+    reasons
+        .chain(&mut issues.problem)
+        .chain(&mut issues.no_tasks)
 }
 
 #[cfg(test)]
@@ -168,8 +174,9 @@ mod tests {
     use crate::ssh::Host;
 
     /// One of every answer of the daemon, as the tests of the protocol have them.
-    const ANSWERS: [&str; 9] = [
+    const ANSWERS: [&str; 10] = [
         include_str!("../../nook-core/tests/golden/protocol/behind.jsonl"),
+        include_str!("../../nook-core/tests/golden/protocol/file_plan.jsonl"),
         include_str!("../../nook-core/tests/golden/protocol/issue.jsonl"),
         include_str!("../../nook-core/tests/golden/protocol/projects.jsonl"),
         include_str!("../../nook-core/tests/golden/protocol/pull_request.jsonl"),
@@ -181,11 +188,12 @@ mod tests {
     ];
 
     /// Where Nook names commands in an answer, and in how many of [`ANSWERS`].
-    const SAID: [(&str, usize); 12] = [
+    const SAID: [(&str, usize); 13] = [
         ("/message", 8),
-        ("/mistakes/0/message", 1),
+        ("/mistakes/0/message", 2),
         ("/data/detail", 2),
         ("/issues/problem", 3),
+        ("/issues/no_tasks", 3),
         ("/issues/left_out/0/reason", 3),
         ("/hints/0", 1),
         ("/kind_hints/0", 5),
@@ -257,6 +265,8 @@ mod tests {
                 let places = [
                     ("/state", "/reason"),
                     ("/tasks/0/state", "/tasks/0/reason"),
+                    ("/created/0/state", "/created/0/reason"),
+                    ("/changed/0/state", "/changed/0/reason"),
                     ("/data/to", "/data/reason"),
                 ];
                 let mut found = false;
@@ -288,6 +298,7 @@ mod tests {
         assert!(kinds(|it| matches!(it, Response::Task(_))));
         assert!(kinds(|it| matches!(it, Response::Tasks { .. })));
         assert!(kinds(|it| matches!(it, Response::BehindChanged { .. })));
+        assert!(kinds(|it| matches!(it, Response::FileApplied { .. })));
         assert!(kinds(|it| matches!(it, Response::TaskDetails(_))));
         assert!(kinds(|it| matches!(it, Response::Snapshot(_))));
         assert!(kinds(|it| matches!(it, Response::Event(_))));

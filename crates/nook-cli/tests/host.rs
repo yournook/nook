@@ -434,6 +434,56 @@ fn a_task_is_started_and_decided_on_another_machine() {
 }
 
 #[test]
+fn a_file_for_another_machine_needs_no_repository_here_but_is_known_again_only_in_one() {
+    let fixture = Fixture::with_a_project();
+    let _stop = StopDaemon(&fixture.there);
+    fixture.finish();
+    let here = fixture.here.path().join("repo");
+    fs::write(here.join("plan.toml"), "[[task]]\nprompt = \"one\"\n").unwrap();
+    let is_known = || {
+        let said = fixture.nook(&["run", "--file", "plan.toml"]);
+        said.contains("was given before and has not changed")
+    };
+    assert!(!is_known());
+    assert!(!is_known());
+
+    // One for dotfiles has no worktree here.
+    let mut bare = fixture.here.command("git");
+    bare.args(["init", "-q", "--bare", ".git"])
+        .current_dir(&here);
+    succeed(&bare.output().unwrap());
+    assert!(!is_known());
+    fs::remove_dir_all(here.join(".git")).unwrap();
+
+    // With one that Git cannot use, Nook does not take the file for a new one without a word.
+    let git = here.join(".git");
+    let is_refused = || {
+        let said = fail(&fixture.run(&["run", "--file", "plan.toml", "--yes"]));
+        assert!(said.contains("cannot tell whether plan.toml"), "{said}");
+        assert!(said.contains("use `--again`: "), "{said}");
+    };
+    fs::write(&git, "gitdir: /nowhere\n").unwrap();
+    is_refused();
+    fs::remove_file(&git).unwrap();
+    symlink("/nowhere", &git).unwrap();
+    is_refused();
+    let status = fixture.nook(&["status"]);
+    assert!(!status.contains("task 4"), "{status}");
+    let output = fixture.run(&["run", "--file", "plan.toml", "--again"]);
+    let warning = String::from_utf8_lossy(&output.stderr);
+    let says = "warning: Nook will not know plan.toml again: ";
+    assert!(warning.contains(says), "{warning}");
+    assert!(succeed(&output).contains("task 4"));
+    fs::remove_file(&git).unwrap();
+
+    let mut init = fixture.here.command("git");
+    init.args(["init", "-q"]).current_dir(&here);
+    succeed(&init.output().unwrap());
+    assert!(!is_known());
+    assert!(is_known());
+}
+
+#[test]
 fn a_connection_that_breaks_keeps_the_task_and_the_screen() {
     let fixture = Fixture::with_a_project();
     let _stop = StopDaemon(&fixture.there);

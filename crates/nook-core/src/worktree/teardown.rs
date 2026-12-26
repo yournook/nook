@@ -222,7 +222,8 @@ impl Teardown<'_> {
     }
 
     /// Removes what is left of `task`, whose worktree is gone: its processes, its temporary
-    /// files, unless something [can still need them](left::remove::NeededBy), and the note that its setup has to run again. Does nothing if it is gone too.
+    /// files, unless something [can still need them](left::remove::NeededBy), and the note that
+    /// its setup has to run again. Does nothing if it is gone too.
     pub(super) fn remove_rest(&self, store: &EventStore, task: &Task) {
         // Usually there is none.
         let _ = fs::remove_file(self.nook.setup_again(self.project, task.id));
@@ -298,6 +299,10 @@ mod tests {
             let mut store = EventStore::open(nook, project).unwrap();
             let task = store.create_task(|_| created("nook/1")).unwrap();
             let temporary = task_dir::create(nook, project, task.id).unwrap();
+            // Git reads it for a process that the agent left, and ignores without a word that it
+            // is gone.
+            let of_git = nook.git_config_of_agent(project, task.id);
+            fs::write(&of_git, "x").unwrap();
             let teardown = Teardown {
                 nook,
                 supervisor: &Supervisor::new(),
@@ -313,11 +318,11 @@ mod tests {
 
             rename("events", "gone");
             teardown.remove_rest(&store, &task);
-            assert!(temporary.join(task_dir::MARK).exists());
+            assert!(temporary.join(task_dir::MARK).exists() && of_git.exists());
 
             rename("gone", "events");
             teardown.remove_rest(&store, &task);
-            assert!(!temporary.exists());
+            assert!(!temporary.exists() && !of_git.exists());
         };
         spawn_blocking(remove_twice).await.unwrap();
     }

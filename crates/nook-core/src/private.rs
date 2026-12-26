@@ -33,10 +33,35 @@ pub(crate) fn replace(path: &Path, contents: &[u8]) -> io::Result<()> {
     let write = WRITES.fetch_add(1, Ordering::Relaxed);
     let partial = path.with_added_extension(format!("{write}.partial"));
     let mut file = file().write(true).truncate(true).open(&partial)?;
-    file.write_all(contents)?;
-    file.sync_all()?;
-    fs::rename(&partial, path)?;
+    let written = { file.write_all(contents) }
+        .and_then(|()| file.sync_all())
+        .and_then(|()| fs::rename(&partial, path));
+    if let Err(error) = written {
+        // For example on a full disk, where each attempt would leave another one.
+        let _ = fs::remove_file(&partial);
+        return Err(error);
+    }
     // Without this, a crash could undo the rename.
     path.parent()
         .map_or(Ok(()), |dir| File::open(dir)?.sync_all())
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+
+    use nook_test_support::TempHome;
+
+    use super::replace;
+
+    #[test]
+    fn a_file_that_cannot_be_replaced_leaves_nothing_next_to_it() {
+        let home = TempHome::new();
+        let dir = home.path().join("dir");
+        fs::create_dir_all(dir.join("is-a-directory/file")).unwrap();
+
+        replace(&dir.join("is-a-directory"), b"x").unwrap_err();
+
+        assert_eq!(fs::read_dir(&dir).unwrap().count(), 1);
+    }
 }

@@ -10,6 +10,7 @@ use crate::dependency::Holder;
 use crate::during::event::samples::sample_no_result;
 use crate::during::{GatesDuring, HearsGates};
 use crate::event::{Decider, Decision, RefChange, Verdict};
+use crate::file_plan::event::samples::sample_from_file;
 use crate::issue::event::samples::{sample_blockers, sample_change};
 use crate::issue::known::{IssueSync, LeftOut};
 use crate::judgment::event::samples::sample_signals;
@@ -36,6 +37,7 @@ use crate::pull_request::event::samples::{
 use crate::pull_request::rerun::samples::sample_rerun;
 use crate::pull_request::{CloseRule, DropRule};
 use crate::queue::{Next, Priority};
+use crate::reach::event::samples::{sample_reach, sample_repos};
 use crate::requests::{AskedBy, AskedPart};
 use crate::retry::auto::AutoRetryReport;
 use crate::status::{
@@ -72,6 +74,7 @@ pub(crate) fn sample_task() -> TaskReport {
             }),
             start_failed: Some(sample_start_failed()),
         }),
+        from_file: Some(Box::new((*sample_from_file()).into())),
     }
 }
 
@@ -81,6 +84,7 @@ fn sample_details() -> TaskDetails {
         worktree: "/n/worktrees/app/nook-7".into(),
         agent: Some("plain".to_owned()),
         scope: vec!["src/**".parse().unwrap()],
+        reach: Some(sample_reach()),
         interactive: true,
         prompt: Some("fix it".to_owned()),
         agent_prompt: Some("/skill fix it".to_owned()),
@@ -89,6 +93,7 @@ fn sample_details() -> TaskDetails {
             agent: "plain".to_owned(),
             account: Some(sample_account()),
             has_account: true,
+            repositories: Some(sample_repos()),
             resumed: true,
             prompt: Some("fix it".to_owned()),
             agent_prompt: Some("/skill fix it".to_owned()),
@@ -237,6 +242,7 @@ pub(crate) fn sample_sync() -> IssueSync {
         label: "nook".to_owned(),
         last_read: Some(UNIX_EPOCH + Duration::from_secs(1_700_000_000)),
         problem: Some("no answer after 60 seconds".to_owned()),
+        no_tasks: Some("Git 2.42.4 is too old for Nook".to_owned()),
         left_out: vec![LeftOut {
             number: 7,
             title: "Fix it".to_owned(),
@@ -285,7 +291,7 @@ pub(crate) fn all() -> Samples {
                     task: TaskId::new(8).unwrap(),
                     reason: "all 2 slots are in use".to_owned(),
                 }),
-                issues: Some(sample_sync()),
+                issues: Some(Box::new(sample_sync())),
                 stop: Some(Box::new(sample_stop())),
                 hints: vec!["the agent \"main\" has no `kind`".to_owned()],
             },

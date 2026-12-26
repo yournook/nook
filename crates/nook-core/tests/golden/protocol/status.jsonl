@@ -101,6 +101,10 @@
       "start_failed": {
         "why": "auto_retry",
         "detail": "the worktree is gone"
+      },
+      "from_file": {
+        "path": "plans/app.toml",
+        "name": "api"
       }
     }
   ],
@@ -113,6 +117,7 @@
     "label": "nook",
     "last_read_ms": 1700000000000,
     "problem": "no answer after 60 seconds",
+    "no_tasks": "Git 2.42.4 is too old for Nook",
     "left_out": [
       {
         "number": 7,
@@ -227,6 +232,10 @@
     "why": "auto_retry",
     "detail": "the worktree is gone"
   },
+  "from_file": {
+    "path": "plans/app.toml",
+    "name": "api"
+  },
   "worktree": "/n/worktrees/app/nook-7",
   "agent": "plain",
   "interactive": true,
@@ -262,6 +271,23 @@
   "scope": [
     "src/**"
   ],
+  "reach": {
+    "group": "shop",
+    "projects": [
+      {
+        "name": "app",
+        "label": "app"
+      },
+      {
+        "name": "api-k3x9",
+        "label": "api"
+      },
+      {
+        "name": "web-m2p4",
+        "label": "web"
+      }
+    ]
+  },
   "agent_prompt": "/skill fix it",
   "agent_runs": [
     {
@@ -272,6 +298,25 @@
         "name": "work"
       },
       "has_account": true,
+      "repositories": {
+        "given": [
+          {
+            "name": "api-k3x9",
+            "label": "api",
+            "dir": "/src/api",
+            "commit": "c0ffee",
+            "branch": "main",
+            "is_changed": true
+          }
+        ],
+        "missing": [
+          {
+            "name": "web-m2p4",
+            "label": "web",
+            "reason": "it was removed from Nook"
+          }
+        ]
+      },
       "resumed": true,
       "prompt": "fix it",
       "agent_prompt": "/skill fix it",

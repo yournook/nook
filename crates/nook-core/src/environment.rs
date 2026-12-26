@@ -295,6 +295,39 @@ impl Environment {
         EnvHash(hasher.finalize().into())
     }
 
+    /// This environment with the values that the processes of the task `id` of `project` get. Whoever
+    /// decides something by a value for them, such as where an agent can write, needs these.
+    ///
+    /// `$NOOK_TASK_ID` and `$NOOK_PROJECT` in a value stand for those of the task, so that
+    /// `[env]` can give each task a database of its own. The [`hash`](Self::hash) has the
+    /// value as it was written, because it must not differ between tasks.
+    pub(crate) fn of_task(&self, id: TaskId, project: &ProjectName) -> Self {
+        let number = number(Some(id));
+        let values = self.values_of(&number, project);
+        Self {
+            variables: values.map(|(name, value)| (name.clone(), value)).collect(),
+            ..self.clone()
+        }
+    }
+
+    /// Each variable with its value for the task with this `number` in `project`.
+    fn values_of(
+        &self,
+        number: &str,
+        project: &ProjectName,
+    ) -> impl Iterator<Item = (&OsString, OsString)> {
+        self.variables.iter().map(move |(name, value)| {
+            let value = match value.to_str() {
+                Some(text) => text
+                    .replace("$NOOK_TASK_ID", number)
+                    .replace("$NOOK_PROJECT", project.as_str())
+                    .into(),
+                None => value.clone(),
+            };
+            (name, value)
+        })
+    }
+
     /// Makes `command`, which does not belong to the run of a task, run with exactly
     /// this environment.
     pub(crate) fn apply_alone<'c>(
@@ -308,26 +341,13 @@ impl Environment {
     /// `task`, which win over a variable of the same name. Those of
     /// [`CheckVariables`] are unset if the command is not a check.
     ///
-    /// `$NOOK_TASK_ID` and `$NOOK_PROJECT` in a value stand for those of the task, so that
-    /// `[env]` can give each task a database of its own. The [`hash`](Self::hash) has the
-    /// value as it was written, because it must not differ between tasks.
+    /// The values are those [of the task](Self::of_task).
     pub fn apply<'c>(&self, command: &'c mut Command, task: &TaskVariables<'_>) -> &'c mut Command {
         let [id, worktree, project, branch, diff, dir, stopped] = TASK_VARIABLES;
-        let number = task.id.map_or_else(|| "0".to_owned(), |id| id.to_string());
-        let of_the_task = |value: &OsString| match value.to_str() {
-            Some(text) => text
-                .replace("$NOOK_TASK_ID", &number)
-                .replace("$NOOK_PROJECT", task.project.as_str())
-                .into(),
-            None => value.clone(),
-        };
+        let number = number(task.id);
         command
             .env_clear()
-            .envs(
-                self.variables
-                    .iter()
-                    .map(|(name, value)| (name, of_the_task(value))),
-            )
+            .envs(self.values_of(&number, task.project))
             .envs(self.temporary().map(|dir| (TEMPORARY, dir)))
             .env(id, &number)
             .env(worktree, task.worktree)
@@ -345,6 +365,11 @@ impl Environment {
         }
         command
     }
+}
+
+/// The value of `NOOK_TASK_ID` for the task `id`, see [`TaskVariables::id`].
+fn number(id: Option<TaskId>) -> String {
+    id.map_or_else(|| "0".to_owned(), |id| id.to_string())
 }
 
 #[cfg(test)]

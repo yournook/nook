@@ -25,7 +25,8 @@ $ nook status --json
       "activity": null,
       "auto_retries": null,
       "next_start": null,
-      "start_failed": null
+      "start_failed": null,
+      "from_file": null
     },
     {
       "id": 2,
@@ -41,7 +42,8 @@ $ nook status --json
       "activity": null,
       "auto_retries": null,
       "next_start": null,
-      "start_failed": null
+      "start_failed": null,
+      "from_file": null
     },
     {
       "id": 3,
@@ -57,7 +59,8 @@ $ nook status --json
       "activity": null,
       "auto_retries": null,
       "next_start": null,
-      "start_failed": null
+      "start_failed": null,
+      "from_file": null
     },
     {
       "id": 4,
@@ -73,7 +76,8 @@ $ nook status --json
       "activity": null,
       "auto_retries": null,
       "next_start": null,
-      "start_failed": null
+      "start_failed": null,
+      "from_file": null
     },
     {
       "id": 5,
@@ -89,7 +93,8 @@ $ nook status --json
       "activity": null,
       "auto_retries": null,
       "next_start": null,
-      "start_failed": null
+      "start_failed": null,
+      "from_file": null
     },
     {
       "id": 6,
@@ -105,7 +110,8 @@ $ nook status --json
       "activity": null,
       "auto_retries": null,
       "next_start": null,
-      "start_failed": null
+      "start_failed": null,
+      "from_file": null
     },
     {
       "id": 7,
@@ -121,7 +127,8 @@ $ nook status --json
       "activity": null,
       "auto_retries": null,
       "next_start": null,
-      "start_failed": null
+      "start_failed": null,
+      "from_file": null
     },
     {
       "id": 8,
@@ -137,7 +144,8 @@ $ nook status --json
       "activity": null,
       "auto_retries": null,
       "next_start": null,
-      "start_failed": null
+      "start_failed": null,
+      "from_file": null
     },
     {
       "id": 9,
@@ -153,7 +161,8 @@ $ nook status --json
       "activity": null,
       "auto_retries": null,
       "next_start": null,
-      "start_failed": null
+      "start_failed": null,
+      "from_file": null
     },
     {
       "id": 10,
@@ -169,7 +178,8 @@ $ nook status --json
       "activity": null,
       "auto_retries": null,
       "next_start": null,
-      "start_failed": null
+      "start_failed": null,
+      "from_file": null
     },
     {
       "id": 11,
@@ -185,7 +195,8 @@ $ nook status --json
       "activity": null,
       "auto_retries": null,
       "next_start": null,
-      "start_failed": null
+      "start_failed": null,
+      "from_file": null
     },
     {
       "id": 12,
@@ -201,7 +212,8 @@ $ nook status --json
       "activity": null,
       "auto_retries": null,
       "next_start": null,
-      "start_failed": null
+      "start_failed": null,
+      "from_file": null
     },
     {
       "id": 13,
@@ -217,7 +229,8 @@ $ nook status --json
       "activity": null,
       "auto_retries": null,
       "next_start": null,
-      "start_failed": null
+      "start_failed": null,
+      "from_file": null
     },
     {
       "id": 14,
@@ -233,7 +246,8 @@ $ nook status --json
       "activity": null,
       "auto_retries": null,
       "next_start": null,
-      "start_failed": null
+      "start_failed": null,
+      "from_file": null
     },
     {
       "id": 15,
@@ -249,7 +263,8 @@ $ nook status --json
       "activity": null,
       "auto_retries": null,
       "next_start": null,
-      "start_failed": null
+      "start_failed": null,
+      "from_file": null
     },
     {
       "id": 16,
@@ -273,7 +288,8 @@ $ nook status --json
       "activity": null,
       "auto_retries": null,
       "next_start": null,
-      "start_failed": null
+      "start_failed": null,
+      "from_file": null
     },
     {
       "id": 17,
@@ -297,7 +313,8 @@ $ nook status --json
       "activity": null,
       "auto_retries": null,
       "next_start": null,
-      "start_failed": null
+      "start_failed": null,
+      "from_file": null
     },
     {
       "id": 18,
@@ -313,7 +330,8 @@ $ nook status --json
       "activity": null,
       "auto_retries": null,
       "next_start": null,
-      "start_failed": null
+      "start_failed": null,
+      "from_file": null
     },
     {
       "id": 19,
@@ -329,7 +347,8 @@ $ nook status --json
       "activity": null,
       "auto_retries": null,
       "next_start": null,
-      "start_failed": null
+      "start_failed": null,
+      "from_file": null
     },
     {
       "id": 20,
@@ -345,7 +364,8 @@ $ nook status --json
       "activity": null,
       "auto_retries": null,
       "next_start": null,
-      "start_failed": null
+      "start_failed": null,
+      "from_file": null
     },
     {
       "id": 21,
@@ -361,7 +381,8 @@ $ nook status --json
       "activity": null,
       "auto_retries": null,
       "next_start": null,
-      "start_failed": null
+      "start_failed": null,
+      "from_file": null
     },
     {
       "id": 22,
@@ -398,7 +419,25 @@ $ nook status --json
       "activity": null,
       "auto_retries": null,
       "next_start": null,
-      "start_failed": null
+      "start_failed": null,
+      "from_file": null
+    },
+    {
+      "id": 23,
+      "branch": "nook/23",
+      "state": "running",
+      "reason": "the worktree is ready",
+      "waiting_check": null,
+      "held_back_by": [],
+      "blocked_by": [],
+      "about_earlier": null,
+      "priority": "normal",
+      "turn": null,
+      "activity": null,
+      "auto_retries": null,
+      "next_start": null,
+      "start_failed": null,
+      "from_file": null
     }
   ],
   "next": {
@@ -436,6 +475,7 @@ $ nook status 1 --json
     "auto_retries": null,
     "next_start": null,
     "start_failed": null,
+    "from_file": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-1",
     "agent": "pstack",
     "interactive": false,
@@ -447,6 +487,7 @@ $ nook status 1 --json
       "has_new_text": false
     },
     "scope": [],
+    "reach": null,
     "agent_prompt": null,
     "agent_runs": [
       {
@@ -454,6 +495,7 @@ $ nook status 1 --json
         "agent": "pstack",
         "account": null,
         "has_account": false,
+        "repositories": null,
         "resumed": false,
         "prompt": "fix the login",
         "agent_prompt": null,
@@ -532,6 +574,7 @@ $ nook status 2 --json
     "auto_retries": null,
     "next_start": null,
     "start_failed": null,
+    "from_file": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-2",
     "agent": "plain",
     "interactive": false,
@@ -543,6 +586,7 @@ $ nook status 2 --json
       "has_new_text": false
     },
     "scope": [],
+    "reach": null,
     "agent_prompt": null,
     "agent_runs": [
       {
@@ -550,6 +594,7 @@ $ nook status 2 --json
         "agent": "plain",
         "account": null,
         "has_account": false,
+        "repositories": null,
         "resumed": false,
         "prompt": null,
         "agent_prompt": null,
@@ -631,6 +676,7 @@ $ nook status 3 --json
     "auto_retries": null,
     "next_start": null,
     "start_failed": null,
+    "from_file": null,
     "worktree": "/home/dev/.nook/worktrees/app/feature-login",
     "agent": "pstack",
     "interactive": false,
@@ -642,6 +688,7 @@ $ nook status 3 --json
       "has_new_text": false
     },
     "scope": [],
+    "reach": null,
     "agent_prompt": "/skill fix the login\n\n  - keep \"remember me\"\n  - \u001b[31mred\n",
     "agent_runs": [
       {
@@ -649,6 +696,7 @@ $ nook status 3 --json
         "agent": "pstack",
         "account": null,
         "has_account": false,
+        "repositories": null,
         "resumed": false,
         "prompt": "fix the login\n\n  - keep \"remember me\"\n  - \u001b[31mred\n",
         "agent_prompt": "/skill fix the login\n\n  - keep \"remember me\"\n  - \u001b[31mred\n",
@@ -744,6 +792,7 @@ $ nook status 4 --json
     "auto_retries": null,
     "next_start": null,
     "start_failed": null,
+    "from_file": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-4",
     "agent": "plain",
     "interactive": false,
@@ -755,6 +804,7 @@ $ nook status 4 --json
       "has_new_text": false
     },
     "scope": [],
+    "reach": null,
     "agent_prompt": null,
     "agent_runs": [
       {
@@ -762,6 +812,7 @@ $ nook status 4 --json
         "agent": "plain",
         "account": null,
         "has_account": false,
+        "repositories": null,
         "resumed": false,
         "prompt": null,
         "agent_prompt": null,
@@ -892,6 +943,7 @@ $ nook status 5 --json
     "auto_retries": null,
     "next_start": null,
     "start_failed": null,
+    "from_file": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-5",
     "agent": "plain",
     "interactive": false,
@@ -903,6 +955,7 @@ $ nook status 5 --json
       "has_new_text": false
     },
     "scope": [],
+    "reach": null,
     "agent_prompt": "explain the login",
     "agent_runs": [
       {
@@ -910,6 +963,7 @@ $ nook status 5 --json
         "agent": "plain",
         "account": null,
         "has_account": false,
+        "repositories": null,
         "resumed": false,
         "prompt": "explain the login",
         "agent_prompt": "explain the login",
@@ -1028,6 +1082,7 @@ $ nook status 6 --json
     "auto_retries": null,
     "next_start": null,
     "start_failed": null,
+    "from_file": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-6",
     "agent": "plain",
     "interactive": false,
@@ -1039,6 +1094,7 @@ $ nook status 6 --json
       "has_new_text": false
     },
     "scope": [],
+    "reach": null,
     "agent_prompt": null,
     "agent_runs": [
       {
@@ -1046,6 +1102,7 @@ $ nook status 6 --json
         "agent": "plain",
         "account": null,
         "has_account": false,
+        "repositories": null,
         "resumed": false,
         "prompt": null,
         "agent_prompt": null,
@@ -1239,6 +1296,7 @@ $ nook status 7 --json
     "auto_retries": null,
     "next_start": null,
     "start_failed": null,
+    "from_file": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-7",
     "agent": "plain",
     "interactive": false,
@@ -1250,6 +1308,7 @@ $ nook status 7 --json
       "has_new_text": false
     },
     "scope": [],
+    "reach": null,
     "agent_prompt": null,
     "agent_runs": [
       {
@@ -1257,6 +1316,7 @@ $ nook status 7 --json
         "agent": "plain",
         "account": null,
         "has_account": false,
+        "repositories": null,
         "resumed": false,
         "prompt": null,
         "agent_prompt": null,
@@ -1338,6 +1398,7 @@ $ nook status 8 --json
     "auto_retries": null,
     "next_start": null,
     "start_failed": null,
+    "from_file": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-8",
     "agent": "plain",
     "interactive": false,
@@ -1349,6 +1410,7 @@ $ nook status 8 --json
       "has_new_text": false
     },
     "scope": [],
+    "reach": null,
     "agent_prompt": null,
     "agent_runs": [
       {
@@ -1356,6 +1418,7 @@ $ nook status 8 --json
         "agent": "plain",
         "account": null,
         "has_account": false,
+        "repositories": null,
         "resumed": false,
         "prompt": null,
         "agent_prompt": null,
@@ -1456,6 +1519,7 @@ $ nook status 9 --json
     "auto_retries": null,
     "next_start": null,
     "start_failed": null,
+    "from_file": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-9",
     "agent": "plain",
     "interactive": false,
@@ -1467,6 +1531,7 @@ $ nook status 9 --json
       "has_new_text": false
     },
     "scope": [],
+    "reach": null,
     "agent_prompt": null,
     "agent_runs": [
       {
@@ -1474,6 +1539,7 @@ $ nook status 9 --json
         "agent": "plain",
         "account": null,
         "has_account": false,
+        "repositories": null,
         "resumed": false,
         "prompt": null,
         "agent_prompt": null,
@@ -1662,6 +1728,7 @@ $ nook status 10 --json
     "auto_retries": null,
     "next_start": null,
     "start_failed": null,
+    "from_file": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-10",
     "agent": "plain",
     "interactive": false,
@@ -1673,6 +1740,7 @@ $ nook status 10 --json
       "has_new_text": false
     },
     "scope": [],
+    "reach": null,
     "agent_prompt": null,
     "agent_runs": [
       {
@@ -1680,6 +1748,7 @@ $ nook status 10 --json
         "agent": "plain",
         "account": null,
         "has_account": false,
+        "repositories": null,
         "resumed": false,
         "prompt": null,
         "agent_prompt": null,
@@ -1873,6 +1942,7 @@ $ nook status 11 --json
     "auto_retries": null,
     "next_start": null,
     "start_failed": null,
+    "from_file": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-11",
     "agent": "plain",
     "interactive": false,
@@ -1884,6 +1954,7 @@ $ nook status 11 --json
       "has_new_text": false
     },
     "scope": [],
+    "reach": null,
     "agent_prompt": null,
     "agent_runs": [
       {
@@ -1891,6 +1962,7 @@ $ nook status 11 --json
         "agent": "plain",
         "account": null,
         "has_account": false,
+        "repositories": null,
         "resumed": false,
         "prompt": null,
         "agent_prompt": null,
@@ -2084,6 +2156,7 @@ $ nook status 12 --json
     "auto_retries": null,
     "next_start": null,
     "start_failed": null,
+    "from_file": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-12",
     "agent": "plain",
     "interactive": false,
@@ -2095,6 +2168,7 @@ $ nook status 12 --json
       "has_new_text": false
     },
     "scope": [],
+    "reach": null,
     "agent_prompt": null,
     "agent_runs": [
       {
@@ -2102,6 +2176,7 @@ $ nook status 12 --json
         "agent": "plain",
         "account": null,
         "has_account": false,
+        "repositories": null,
         "resumed": false,
         "prompt": null,
         "agent_prompt": null,
@@ -2254,6 +2329,7 @@ $ nook status 13 --json
     "auto_retries": null,
     "next_start": null,
     "start_failed": null,
+    "from_file": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-13",
     "agent": "plain",
     "interactive": false,
@@ -2265,6 +2341,7 @@ $ nook status 13 --json
       "has_new_text": false
     },
     "scope": [],
+    "reach": null,
     "agent_prompt": null,
     "agent_runs": [
       {
@@ -2272,6 +2349,7 @@ $ nook status 13 --json
         "agent": "plain",
         "account": null,
         "has_account": false,
+        "repositories": null,
         "resumed": false,
         "prompt": null,
         "agent_prompt": null,
@@ -2422,6 +2500,7 @@ $ nook status 14 --json
     "auto_retries": null,
     "next_start": null,
     "start_failed": null,
+    "from_file": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-14",
     "agent": "plain",
     "interactive": false,
@@ -2433,6 +2512,7 @@ $ nook status 14 --json
       "has_new_text": false
     },
     "scope": [],
+    "reach": null,
     "agent_prompt": null,
     "agent_runs": [
       {
@@ -2440,6 +2520,7 @@ $ nook status 14 --json
         "agent": "plain",
         "account": null,
         "has_account": false,
+        "repositories": null,
         "resumed": false,
         "prompt": null,
         "agent_prompt": null,
@@ -2597,6 +2678,7 @@ $ nook status 15 --json
     "auto_retries": null,
     "next_start": null,
     "start_failed": null,
+    "from_file": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-15",
     "agent": "plain",
     "interactive": false,
@@ -2608,6 +2690,7 @@ $ nook status 15 --json
       "has_new_text": false
     },
     "scope": [],
+    "reach": null,
     "agent_prompt": null,
     "agent_runs": [
       {
@@ -2615,6 +2698,7 @@ $ nook status 15 --json
         "agent": "plain",
         "account": null,
         "has_account": false,
+        "repositories": null,
         "resumed": false,
         "prompt": null,
         "agent_prompt": null,
@@ -2777,6 +2861,7 @@ $ nook status 16 --json
     "auto_retries": null,
     "next_start": null,
     "start_failed": null,
+    "from_file": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-16",
     "agent": "plain",
     "interactive": false,
@@ -2788,6 +2873,7 @@ $ nook status 16 --json
       "has_new_text": false
     },
     "scope": [],
+    "reach": null,
     "agent_prompt": null,
     "agent_runs": [
       {
@@ -2795,6 +2881,7 @@ $ nook status 16 --json
         "agent": "plain",
         "account": null,
         "has_account": false,
+        "repositories": null,
         "resumed": false,
         "prompt": null,
         "agent_prompt": null,
@@ -2938,6 +3025,7 @@ $ nook status 17 --json
     "auto_retries": null,
     "next_start": null,
     "start_failed": null,
+    "from_file": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-17",
     "agent": "plain",
     "interactive": false,
@@ -2949,6 +3037,7 @@ $ nook status 17 --json
       "has_new_text": false
     },
     "scope": [],
+    "reach": null,
     "agent_prompt": null,
     "agent_runs": [
       {
@@ -2956,6 +3045,7 @@ $ nook status 17 --json
         "agent": "plain",
         "account": null,
         "has_account": false,
+        "repositories": null,
         "resumed": false,
         "prompt": null,
         "agent_prompt": null,
@@ -3091,6 +3181,7 @@ $ nook status 18 --json
     "auto_retries": null,
     "next_start": null,
     "start_failed": null,
+    "from_file": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-18",
     "agent": "plain",
     "interactive": false,
@@ -3102,6 +3193,7 @@ $ nook status 18 --json
       "has_new_text": false
     },
     "scope": [],
+    "reach": null,
     "agent_prompt": null,
     "agent_runs": [
       {
@@ -3109,6 +3201,7 @@ $ nook status 18 --json
         "agent": "plain",
         "account": null,
         "has_account": false,
+        "repositories": null,
         "resumed": false,
         "prompt": null,
         "agent_prompt": null,
@@ -3273,6 +3366,7 @@ $ nook status 19 --json
     "auto_retries": null,
     "next_start": null,
     "start_failed": null,
+    "from_file": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-19",
     "agent": "plain",
     "interactive": false,
@@ -3284,6 +3378,7 @@ $ nook status 19 --json
       "has_new_text": false
     },
     "scope": [],
+    "reach": null,
     "agent_prompt": null,
     "agent_runs": [
       {
@@ -3291,6 +3386,7 @@ $ nook status 19 --json
         "agent": "plain",
         "account": null,
         "has_account": false,
+        "repositories": null,
         "resumed": false,
         "prompt": null,
         "agent_prompt": null,
@@ -3455,6 +3551,7 @@ $ nook status 20 --json
     "auto_retries": null,
     "next_start": null,
     "start_failed": null,
+    "from_file": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-20",
     "agent": "plain",
     "interactive": false,
@@ -3466,6 +3563,7 @@ $ nook status 20 --json
       "has_new_text": false
     },
     "scope": [],
+    "reach": null,
     "agent_prompt": null,
     "agent_runs": [
       {
@@ -3473,6 +3571,7 @@ $ nook status 20 --json
         "agent": "plain",
         "account": null,
         "has_account": false,
+        "repositories": null,
         "resumed": false,
         "prompt": null,
         "agent_prompt": null,
@@ -3644,6 +3743,7 @@ $ nook status 21 --json
     "auto_retries": null,
     "next_start": null,
     "start_failed": null,
+    "from_file": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-21",
     "agent": "plain",
     "interactive": false,
@@ -3655,6 +3755,7 @@ $ nook status 21 --json
       "has_new_text": false
     },
     "scope": [],
+    "reach": null,
     "agent_prompt": null,
     "agent_runs": [
       {
@@ -3662,6 +3763,7 @@ $ nook status 21 --json
         "agent": "plain",
         "account": null,
         "has_account": false,
+        "repositories": null,
         "resumed": false,
         "prompt": null,
         "agent_prompt": null,
@@ -3850,6 +3952,7 @@ $ nook status 22 --json
     "auto_retries": null,
     "next_start": null,
     "start_failed": null,
+    "from_file": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-22",
     "agent": "plain",
     "interactive": false,
@@ -3861,6 +3964,7 @@ $ nook status 22 --json
       "has_new_text": false
     },
     "scope": [],
+    "reach": null,
     "agent_prompt": null,
     "agent_runs": [
       {
@@ -3868,6 +3972,7 @@ $ nook status 22 --json
         "agent": "plain",
         "account": null,
         "has_account": false,
+        "repositories": null,
         "resumed": false,
         "prompt": null,
         "agent_prompt": null,
@@ -3911,6 +4016,130 @@ $ nook status 22 --json
     "closing_rules": [],
     "drop_rules": [],
     "rule_put_off": null,
+    "push_failed": null,
+    "issue_write_failed": null,
+    "left_running": [],
+    "pulled": [],
+    "made_by_setup": [],
+    "logs": []
+  }
+}
+
+$ nook status 23 --json
+{
+  "version": 2,
+  "project": "app",
+  "project_name": "app",
+  "task": {
+    "id": 23,
+    "branch": "nook/23",
+    "state": "running",
+    "reason": "the worktree is ready",
+    "waiting_check": null,
+    "held_back_by": [],
+    "blocked_by": [],
+    "about_earlier": null,
+    "priority": "normal",
+    "turn": null,
+    "activity": null,
+    "auto_retries": null,
+    "next_start": null,
+    "start_failed": null,
+    "from_file": null,
+    "worktree": "/home/dev/.nook/worktrees/app/nook-23",
+    "agent": "plain",
+    "interactive": false,
+    "prompt": null,
+    "issue": null,
+    "issue_change": {
+      "state": "open",
+      "lost_label": false,
+      "has_new_text": false
+    },
+    "scope": [],
+    "reach": {
+      "group": "shop",
+      "projects": [
+        {
+          "name": "app",
+          "label": "app"
+        },
+        {
+          "name": "api",
+          "label": "api"
+        },
+        {
+          "name": "web",
+          "label": "web"
+        }
+      ]
+    },
+    "agent_prompt": null,
+    "agent_runs": [
+      {
+        "run": 1,
+        "agent": "plain",
+        "account": null,
+        "has_account": false,
+        "repositories": {
+          "given": [
+            {
+              "name": "api",
+              "label": "api",
+              "dir": "/home/dev/api",
+              "commit": "c0ffee",
+              "branch": "main",
+              "is_changed": true
+            }
+          ],
+          "missing": [
+            {
+              "name": "web",
+              "label": "web",
+              "reason": "it was removed from Nook"
+            }
+          ]
+        },
+        "resumed": false,
+        "prompt": null,
+        "agent_prompt": null,
+        "added": {
+          "args": [],
+          "variables": [],
+          "sandbox": null
+        },
+        "fix": [],
+        "last_message": null,
+        "note": null,
+        "issue": null,
+        "session": null,
+        "operations": {
+          "source": "not_started",
+          "refused": 0,
+          "last_refused": [],
+          "log": null
+        },
+        "gates_during": null
+      }
+    ],
+    "asked": [],
+    "start": null,
+    "commit": null,
+    "runs": 1,
+    "back_in_run": null,
+    "began_again": [],
+    "cannot_resume": "it has not stopped",
+    "checks": [],
+    "unfinished_checks": [],
+    "limits": [],
+    "risk": null,
+    "signals": [],
+    "decision": null,
+    "diff": null,
+    "pull_request": null,
+    "pull_request_status": null,
+    "pull_request_unreachable": null,
+    "ci_reruns": [],
     "push_failed": null,
     "issue_write_failed": null,
     "left_running": [],

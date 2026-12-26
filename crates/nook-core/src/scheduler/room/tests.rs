@@ -16,7 +16,7 @@ use crate::protocol::{NoRoom, Response, Snapshot};
 use crate::queue::{Priority, Reschedule};
 use crate::room::LOOK_AGAIN;
 use crate::room::tests::Fake;
-use crate::scheduler::{NewTask, PlannedTask, Work};
+use crate::scheduler::{NewTask, PlannedTask, Work, as_requested};
 use crate::store::fixture::change;
 use crate::subscription::LiveTasks;
 use crate::supervisor::Supervisor;
@@ -267,6 +267,9 @@ async fn a_conversation_starts_on_a_full_disk_and_the_person_is_told() {
     fixture.go(1);
     fixture.app.end(task.id).await;
     let short = fixture.short_text();
+    // Also if the agent has ended before the answer is made.
+    let answer = as_requested(&fixture.app.open_store(), &task).unwrap();
+    assert_eq!(crate::hold::warning(&answer.reason), Some(&*short));
     let created = &fixture.app.open_store().events(task.id).unwrap()[0].event;
     let says = format!("a conversation needs no slot, although {short}");
     assert!(format!("{created:?}").contains(&says), "{created:?}");
@@ -556,8 +559,11 @@ async fn several_tasks_that_are_created_at_once_say_that_they_wait_for_room() {
     };
     let tasks = vec![planned("one"), planned("two")];
     let scheduler = &fixture.app.scheduler;
-    let requested = scheduler.request_all(fixture.app.project.clone(), tasks, false);
-    for requested in requested.await.unwrap().unwrap() {
+    let requested = scheduler.request_all(fixture.app.project.clone(), tasks, false, None);
+    let Response::TasksRequested { tasks } = requested.await.unwrap() else {
+        panic!("they are created");
+    };
+    for requested in tasks {
         assert_eq!(requested.task.state, Queued);
         assert_eq!(requested.task.reason, "waiting for space on the disk");
     }

@@ -3,6 +3,7 @@
 mod group;
 mod merge;
 mod printed;
+mod version;
 
 use std::ffi::OsStr;
 use std::fmt;
@@ -16,6 +17,7 @@ use crate::environment::Environment;
 pub(crate) use group::in_group;
 pub(crate) use merge::merge_tree;
 pub(crate) use printed::Printed;
+pub(crate) use version::ensure_new_enough;
 
 /// Names the only protocols with which git may fetch, whatever the settings say.
 pub(crate) const PROTOCOLS: &str = "GIT_ALLOW_PROTOCOL";
@@ -109,7 +111,9 @@ impl Git {
             // The unit tests may run in a task of Nook, whose options for the Git of the
             // agent would hold for the repositories of the tests too.
             #[cfg(test)]
-            command.env_remove(crate::no_push::COUNT);
+            for name in [crate::no_push::COUNT, crate::no_push::SYSTEM] {
+                command.env_remove(name);
+            }
         }
         for var in GIT_LOCATION_VARS {
             command.env_remove(var);
@@ -172,7 +176,7 @@ impl Git {
     }
 
     /// Takes the attributes of the files from `commit`, which can also be a tree, and not
-    /// from the worktree, where the agent could change them. Git before 2.41 ignores this.
+    /// from the worktree, where the agent could change them.
     pub(crate) fn attributes_from(self, commit: &str) -> Self {
         self.env("GIT_ATTR_SOURCE", commit)
     }
@@ -323,16 +327,23 @@ mod tests {
             plain.arg("-C").arg(repo.path());
             plain.args(["remote", "get-url", "--push", "origin"]);
             let plain = crate::spawn::output(&mut plain).unwrap();
-            assert_eq!(String::from_utf8_lossy(&plain.stdout), "/nowhere/\n");
+            assert_eq!(String::from_utf8_lossy(&plain.stdout), "/first/\n");
 
             assert_eq!(repository_of(repo.path()).unwrap(), "me/app");
+            let to = super::git(repo.path(), ["remote", "get-url", "--push", "origin"]);
+            assert_eq!(to.text().unwrap(), "git@github.com:me/app.git\n");
             return;
         }
+        let home = TempHome::new();
+        let system = home.path().join("system");
+        std::fs::write(&system, "[remote \"origin\"]\n\tpushurl = /first/\n").unwrap();
         let name = "the_options_of_an_agent_do_not_reach_the_repositories_of_the_tests";
         let mut child = Command::new(std::env::current_exe().unwrap());
         child
             .args(["--exact", &format!("git::tests::{name}"), "--nocapture"])
             .env(CHILD, "1")
+            .env("GIT_CONFIG_NOSYSTEM", "0")
+            .env("GIT_CONFIG_SYSTEM", &system)
             .env("GIT_CONFIG_COUNT", "2")
             .env("GIT_CONFIG_KEY_0", "url./nowhere/.pushInsteadOf")
             .env("GIT_CONFIG_VALUE_0", "")

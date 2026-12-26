@@ -21,6 +21,7 @@ use crate::event::{
     DiffSummary, IssueChange, LeftProcess, MadeEntry, NoteIssue, OperationRefused, PullRequest,
     PushFailed, RefChange, Risk, Signal, UpdateConflict, unix_millis,
 };
+use crate::file_plan::PlaceInFile;
 use crate::fix::Fault;
 use crate::issue::Issue;
 use crate::limit::{self, GateLimit};
@@ -33,6 +34,7 @@ use crate::pull_request::{
     RuleReport,
 };
 use crate::queue::{Priority, Turn};
+use crate::reach::{Reach, ReposGiven};
 use crate::requests::AskedPart;
 pub use crate::resume::IfResumed;
 use crate::store::EventStore;
@@ -71,6 +73,9 @@ pub struct TaskReport {
     /// What Nook did and will do to start it again by itself.
     #[serde(flatten)]
     pub starts: Box<StartReport>,
+    /// The file that it was created from, unless that has dropped it since.
+    #[serde(default)]
+    pub from_file: Option<Box<PlaceInFile>>,
 }
 
 impl From<Task> for TaskReport {
@@ -78,6 +83,7 @@ impl From<Task> for TaskReport {
         Self {
             about_earlier: task.about_earlier(),
             starts: Box::new(StartReport::of(&task)),
+            from_file: task.from_file.map(|from| Box::new((*from).into())),
             id: task.id,
             branch: task.branch,
             state: task.state,
@@ -116,6 +122,8 @@ pub struct TaskDetails {
     /// The files that the user expects the task to change, or empty if the user
     /// gave no scope.
     pub scope: Vec<PathPattern>,
+    /// The projects that its agents can read, or `None` if that is only its own.
+    pub reach: Option<Reach>,
     /// The whole text that the agent got in its last run, once it was started with
     /// one.
     pub agent_prompt: Option<String>,
@@ -194,7 +202,8 @@ pub struct TaskDetails {
     /// Why Nook did not push the commit on its own, if it tried and failed.
     pub push_failed: Option<PushFailed>,
     /// Why the issue does not have the current state of the task, if Nook tried to write it
-    /// there and failed. It tries again.
+    /// there and failed. It tries again. Also why an issue that the task has left does not say
+    /// so.
     pub issue_write_failed: Option<String>,
     /// The conflict that keeps newer changes of the earlier tasks out of the branch, if
     /// there is one. Only the daemon needs it, to plan a fix.
@@ -334,6 +343,9 @@ pub struct AgentReport {
     /// Whether the agent has started, and is of a kind that can have several accounts. Without an
     /// `account`, it works with the one that it finds by itself then.
     pub has_account: bool,
+    /// The repositories of the other projects of the [reach](TaskDetails::reach) as Nook found
+    /// them for the agent. `None` for a task that reads only its own project, and until then.
+    pub repositories: Option<ReposGiven>,
     /// Whether the task was resumed with this run, by the user or by an automatic retry, so that
     /// the agent was to go on in the conversation that it had.
     pub resumed: bool,
@@ -438,6 +450,7 @@ impl AgentReport {
             agent,
             account: None,
             has_account: false,
+            repositories: None,
             resumed: false,
             prompt,
             agent_prompt: None,
@@ -586,10 +599,13 @@ pub(crate) fn details_and<T>(
     // reported as ended without its last results.
     let task = store.task(id)?;
     let history = store.history(id)?;
-    let report = store.issue_report(id)?;
+    let reports = store.issue_reports_of(id)?;
+    let number = task.issue_number();
+    let problems = reports.iter().filter_map(|it| it.describe_problem(number));
+    let problems: Vec<_> = problems.collect();
     let also = also(&task, &history);
     let details = TaskDetails {
-        issue_write_failed: report.and_then(|report| report.problem),
+        issue_write_failed: (!problems.is_empty()).then(|| problems.join("; ")),
         ..describe(task, logs, history)
     };
     Ok((details, also))
@@ -619,9 +635,7 @@ pub(crate) fn describe(task: Task, logs: &Path, history: History) -> TaskDetails
     let (agent, prompt, agent_prompt) = last.map_or((None, None, None), |last| {
         (Some(last.agent), last.prompt, last.agent_prompt)
     });
-    // Each comparison of a run is with its start, so the last one has all of them.
-    let compared = history.runs.iter().filter_map(|run| run.ref_changes.last());
-    let pulled = compared.flat_map(|last| last.pulled.clone()).collect();
+    let pulled = history.runs.iter().flat_map(Run::pulled).collect();
     let found = history.found;
     TaskDetails {
         began_again,
@@ -644,6 +658,7 @@ pub(crate) fn describe(task: Task, logs: &Path, history: History) -> TaskDetails
         settled_in_run: (found.run != runs).then_some(found.run),
         cannot_resume: None,
         if_resumed: None,
+        reach: task.reach.clone(),
         task: task.into(),
         agent,
         interactive,
@@ -838,6 +853,7 @@ fn step_log(
 mod tests {
     use std::fs;
     use std::path::PathBuf;
+    use std::slice;
     use std::time::{Duration, UNIX_EPOCH};
 
     use nook_test_support::TempHome;
@@ -850,8 +866,8 @@ mod tests {
     use crate::event::{
         AgentNote, CheckOutcome, CheckResult, CheckStarted, CheckWaiting, ChecksPlanned,
         CommitRecorded, Decider, Decision, DiffSummary, IssueOpened, LeftProcess, NoteIssue,
-        OtherTask, PlannedCheck, ProcessesLeft, Retry, Risk, Signal, SignalKind, SignalsFound,
-        StateChanged, TaskCreated, Verdict, WaitsFor,
+        OtherTask, PlannedCheck, ProcessesLeft, RefChange, RefsChanged, Retry, Risk, Signal,
+        SignalKind, SignalsFound, StateChanged, TaskCreated, Verdict, WaitsFor,
     };
     use crate::fix::{self, Fault};
     use crate::logging::logged;
@@ -1031,6 +1047,40 @@ mod tests {
         let logs = details.logs.iter();
         logs.map(|log| (&*log.step, log.run, &*log.name, log.ended))
             .collect()
+    }
+
+    /// The conversation of the first agent was gone, so what the second one leaves is compared with
+    /// its own start.
+    #[test]
+    fn what_was_pulled_since_each_start_of_a_run_is_there_once() {
+        let moved = |name: &str, old: &str, new: &str| RefChange {
+            name: name.to_owned(),
+            old: Some(old.to_owned()),
+            new: Some(new.to_owned()),
+        };
+        let mut fixture = Fixture::new();
+        let mut find = |changes: &[&RefChange], pulled: &[&RefChange]| {
+            let found = RefsChanged {
+                changes: changes.iter().copied().cloned().collect(),
+                pulled: pulled.iter().copied().cloned().collect(),
+                ..RefsChanged::default()
+            };
+            let recorded = fixture.store.record_refs_changed(fixture.task.id, found);
+            recorded.unwrap();
+            fixture.details().pulled
+        };
+        let (main, develop) = (moved("main", "a", "b"), moved("develop", "a", "b"));
+        assert_eq!(find(&[], &[&main]), slice::from_ref(&main));
+        assert_eq!(find(&[], &[&develop]), [main.clone(), develop]);
+
+        // Both were pulled once more while the checks ran.
+        let (further, again) = (moved("develop", "a", "c"), moved("main", "b", "c"));
+        let all = [main.clone(), further.clone(), again.clone()];
+        assert_eq!(find(&[], &[&further, &again]), all);
+
+        // A commit on top of a pull is a signal instead.
+        let committed = moved("develop", "a", "d");
+        assert_eq!(find(&[&committed], &[&again]), [main, again]);
     }
 
     #[test]

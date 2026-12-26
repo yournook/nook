@@ -11,6 +11,9 @@
 //! whose ID it never got, because it was killed or the answer was lost. Anybody can copy the
 //! marker, so it counts only in a comment that the login of `gh` wrote. A comment whose ID is
 //! known is the one of Nook also if another login wrote it, as long as this one may change it.
+//!
+//! The file that a task is from can give it another issue. What was written is kept for each issue
+//! on its own, so the new one begins with nothing, and the old one can still be told.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -53,9 +56,23 @@ pub(crate) struct Change {
     pub(crate) label: Option<Label>,
     /// The labels that the issue is to have, for this task or for another one.
     pub(crate) labels_of_issue: BTreeSet<Label>,
+    /// Whether the task has left the issue. Then only a comment that is there is changed.
+    has_left: bool,
 }
 
 impl Change {
+    /// What an issue is to say that the task `id` was from before.
+    pub(crate) fn left(id: TaskId) -> Self {
+        Self {
+            text: format!(
+                "**Nook, task {id}:** has left this issue, and does not work on it anymore"
+            ),
+            label: None,
+            labels_of_issue: BTreeSet::new(),
+            has_left: true,
+        }
+    }
+
     /// What the issue of `task` is to say if these `signals` were found.
     pub(crate) fn of(task: &Task, signals: &[SignalKind]) -> Self {
         let needs = needs_of(task, signals);
@@ -97,6 +114,7 @@ impl Change {
             text,
             label,
             labels_of_issue: BTreeSet::new(),
+            has_left: false,
         }
     }
 
@@ -192,16 +210,31 @@ pub(crate) fn repository_of_issue(issue: &Issue) -> Option<String> {
     parse_url(repository)
 }
 
-/// What Nook wrote to the issue of a task, and what it needs to find that again.
+/// An issue, as its address says it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct IssuePlace {
+    /// The repository, as `owner/name`.
+    pub(crate) repository: String,
+    pub(crate) number: u64,
+}
+
+/// What Nook wrote to one issue of a task, and what it needs to find that again.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct IssueReport {
     /// The first line of the comment, which GitHub does not show.
     marker: String,
+    /// The issue. `None` if an earlier version of Nook began this. No task could get another
+    /// issue then, and one of that time still cannot, so it is about the one that the task has.
+    #[serde(default)]
+    pub(crate) issue: Option<IssuePlace>,
     /// The repository that the issue is in, if GitHub said that it is not called any more what
     /// the address of the issue says.
     renamed: Option<String>,
     /// The comment, if Nook knows of one.
     comment: Option<Comment>,
+    /// Whether the task has left the issue, and GitHub said that there is no comment to change.
+    #[serde(default)]
+    left_nothing: bool,
     /// The labels that Nook tried to set and did not remove since. One is `true` if GitHub said
     /// that it is set, and nothing began to remove it since, also not for another task.
     labels: BTreeMap<Label, bool>,
@@ -220,32 +253,60 @@ struct Comment {
 }
 
 impl IssueReport {
-    /// For the task `id`, about which nothing was written yet.
-    pub(crate) fn new(id: TaskId) -> Self {
+    /// For the task `id`, about which nothing was written to `issue` yet.
+    pub(crate) fn new(id: TaskId, issue: IssuePlace) -> Self {
         let now = SystemTime::now().duration_since(UNIX_EPOCH);
         let now = now.unwrap_or_default().as_nanos();
         Self {
             marker: format!("<!-- nook task {id} {now} -->"),
+            issue: Some(issue),
             renamed: None,
             comment: None,
+            left_nothing: false,
             labels: BTreeMap::new(),
             is_gone: false,
             problem: None,
         }
     }
 
+    /// Whether this is about the issue with this `number`.
+    pub(crate) fn is_about(&self, number: Option<u64>) -> bool {
+        let issue = self.issue.as_ref();
+        issue.is_none_or(|issue| Some(issue.number) == number)
+    }
+
+    /// Whether `other` is about the same issue of the same task.
+    pub(crate) fn is_same(&self, other: &Self) -> bool {
+        let number = |report: &Self| report.issue.as_ref().map(|issue| issue.number);
+        number(self) == number(other)
+    }
+
+    /// Why the last try failed, if it did, for a person who looks at the task. The issue of that
+    /// has the number `now`.
+    pub(crate) fn describe_problem(&self, now: Option<u64>) -> Option<String> {
+        let problem = self.problem.clone()?;
+        Some(match &self.issue {
+            Some(issue) if !self.is_about(now) => {
+                let number = issue.number;
+                format!("issue #{number}, which the task has left: {problem}")
+            }
+            _ => problem,
+        })
+    }
+
     /// Whether there is nothing to write for `change`.
     pub(crate) fn has(&self, change: &Change) -> bool {
         self.is_gone
-            || self.says(&change.text)
+            || self.says(change)
                 && self.missing(change).is_none()
                 && self.left_over(change).is_empty()
     }
 
-    /// Whether it is known that the comment has this `text`.
-    fn says(&self, text: &str) -> bool {
+    /// Whether it is known that the comment has the text of `change`, or that it needs none.
+    fn says(&self, change: &Change) -> bool {
         let comment = self.comment.as_ref();
-        comment.is_some_and(|comment| comment.text.as_deref() == Some(text))
+        let text = comment.and_then(|comment| comment.text.as_ref());
+        text == Some(&change.text) || (change.has_left && self.left_nothing)
     }
 
     /// The repository that the issue is in now, if its address says that it is in `given`.
@@ -288,7 +349,7 @@ impl IssueReport {
     ) -> Result<(), Error> {
         let mut change = change.clone();
         let before = self.renamed.clone();
-        self.write_comment(github, number, &change.text, &mut save)?;
+        self.write_comment(github, number, &change, &mut save)?;
         if self.is_gone {
             return Ok(());
         }
@@ -351,15 +412,17 @@ impl IssueReport {
         &mut self,
         github: &GitHub<'_>,
         number: u64,
-        text: &str,
+        change: &Change,
         save: &mut impl FnMut(&Self) -> Result<(), Error>,
     ) -> Result<(), Error> {
-        if self.says(text) {
+        if self.says(change) {
             return Ok(());
         }
+        let text = &change.text;
         let body = format!("{}\n{text}", self.marker);
         let before = self.renamed.clone();
         let mut refused = None;
+        self.left_nothing = false;
         if let Some(comment) = &mut self.comment {
             comment.text = None;
         }
@@ -386,13 +449,22 @@ impl IssueReport {
                 if comment.id == tried && self.renamed == before =>
             {
                 self.comment = Some(comment);
-                return if self.says(text) { Ok(()) } else { Err(error) };
+                return if self.says(change) {
+                    Ok(())
+                } else {
+                    Err(error)
+                };
             }
             (Found::Comment(Comment { id, .. }), _) => {
                 here.edit_comment(id, &body)?;
                 id
             }
-            (Found::Nothing, _) => here.add_comment(number, &body)?,
+            (Found::Nothing, _) if change.has_left => {
+                self.comment = None;
+                self.left_nothing = true;
+                return Ok(());
+            }
+            (Found::Nothing | Found::Foreign, _) => here.add_comment(number, &body)?,
         };
         let text = Some(text.to_owned());
         self.comment = Some(Comment { id, text });
@@ -428,6 +500,8 @@ enum Found {
     NoIssue,
     /// The issue has no such comment.
     Nothing,
+    /// The issue has only one that this login must not change.
+    Foreign,
     /// This comment, with the text that it has now.
     Comment(Comment),
 }
@@ -447,7 +521,7 @@ impl GitHub<'_> {
         known: Option<u64>,
     ) -> Result<(String, Found), Error> {
         let mut after = None;
-        let mut ours = None;
+        let mut found = Found::Nothing;
         loop {
             let part = Part {
                 name: COMMENTS,
@@ -477,16 +551,22 @@ impl GitHub<'_> {
                 let rest = node.body.strip_prefix(marker);
                 let text = rest.and_then(|rest| rest.strip_prefix('\n'));
                 let text = text.map(str::to_owned);
-                if known == Some(id) && node.viewer_can_update {
+                let is_known = known == Some(id);
+                if is_known && node.viewer_can_update {
                     let known = Found::Comment(Comment { id, text });
                     return Ok((answer.repository.name_with_owner, known));
                 }
+                // The first one that the login wrote counts.
+                if matches!(found, Found::Comment(_)) {
+                    continue;
+                }
                 if node.viewer_did_author && rest.is_some() {
-                    ours.get_or_insert(Comment { id, text });
+                    found = Found::Comment(Comment { id, text });
+                } else if is_known || rest.is_some() {
+                    found = Found::Foreign;
                 }
             }
             if !comments.page_info.has_next_page {
-                let found = ours.map_or(Found::Nothing, Found::Comment);
                 return Ok((answer.repository.name_with_owner, found));
             }
             let next = comments.page_info.end_cursor;

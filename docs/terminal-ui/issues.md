@@ -66,7 +66,7 @@ What happens on GitHub decides about the task:
 
 `nook status <task-id>` shows the change as `issue now`, the details have it under `the issue changed`, and [the card](board.md#the-marks-on-a-card) says it in a few words, such as `issue: closed`.
 
-While `sync` is on, the second row of the board says when the issues were read last, or why not. `S` reads them now.
+While `sync` is on, the second row of the board says when the issues were read last, or why not. If they were read but Git is [too old](../install.md#where-it-runs) for a task, it says that. `S` reads them now.
 
 - Without `label`, it is `nook`. Where both files have a key, the one of the repository counts.
 - **Only the issues of an owner, a member, or a collaborator of the repository get a task on their own.** Anyone can write an issue in a public repository, and the agent does what it says. Any other waits until you [agree to its text](#an-issue-of-somebody-else), also with the label.
@@ -74,10 +74,10 @@ While `sync` is on, the second row of the board says when the issues were read l
 - A task that you started from an issue yourself counts as its task, and Nook never drops or changes it.
 - The task of an issue that others block [waits for them](#issues-that-block-each-other).
 - `nook status` lists each issue that has no task, and why.
-- `nook issue sync` reads the issues at once and does all of this, also if `sync` is off. If something could not be read, it changes no task and ends with the exit code 1.
+- `nook issue sync` reads the issues at once and does all of this, also if `sync` is off. If something could not be read, it changes no task and ends with the exit code 1. If Git is too old, an issue that needs a task gets none, and the exit code is 1 too. The tasks that are there still follow their issues.
 - Nook asks for the issues in the same request as for the [pull requests](pull-requests.md), and less often while GitHub does not answer. It reads a text only if the issue is new or has changed, about a minute after it noticed that.
 - An issue that is missing in the list stays as it is until GitHub says, asked for that one, that it was closed, moved, or deleted, or lost the label.
-- `nook status` says when the issues were read last, such as `issues labeled "nook": read 40s ago`, and why if something could not be read. No task changes then.
+- `nook status` says when the issues were read last, such as `issues labeled "nook": read 40s ago`, and why if something could not be read. No task changes then. If Git is too old, a line of its own says `no issue gets a task`, and why.
 - Turning it off removes the issues from the database, and the tasks stay. Another label or another repository removes them too, and Nook then reads the issues there. With another label, a task that has not started is dropped if its issue does not have that label.
 
 ### The agent for these tasks
@@ -200,5 +200,6 @@ The issue says that a task waits for a person whenever the board has it under Ne
 - If the repository gets another name or owner on GitHub, Nook goes on with the same comment.
 - If you log `gh` in as somebody else who may not change the comment, Nook writes a new one with that login. The old one stays as it was.
 - Two tasks of one issue have a comment each and share the labels. A label stays as long as one of them needs it. If the settings of a project cannot be read, the issues of its tasks keep their labels until they can, because a task there may need them. If its database cannot be read, every issue does.
+- If [a file that you give again](../task-files.md#giving-a-file-again) gives the task another issue, or none, the comment on the earlier one says that the task has left it. If `gh` is logged in as somebody else who may not change that comment, Nook writes a new one there that says so. If the task has no comment there, it gets none now. The labels there go, unless another task needs them. The new issue gets a comment of its own.
 - If you turn `write_labels` off, Nook removes the labels that it set. If you turn `write` off, the comments and the labels stay as they are.
 - If GitHub refuses it, for example because the issue is locked, the task stays as it is. `nook status <task-id>` says why under `not on issue`, and so do the details when you open them. Nook tries again, after longer and longer pauses of up to ten minutes.

@@ -32,6 +32,7 @@ use crate::transition::Trigger;
 
 mod agent;
 mod asked;
+mod at_once;
 mod away;
 mod branch;
 mod built_on;
@@ -43,6 +44,7 @@ mod job_log;
 mod label;
 mod plan_issues;
 mod priority;
+mod rerun;
 mod start;
 mod submodules;
 mod teardown;
@@ -163,8 +165,17 @@ impl Fixture {
         fixture
     }
 
-    /// Asks GitHub once.
+    /// Asks GitHub once, and waits until it was also asked how the jobs ended.
     async fn round(&mut self) {
+        self.round_beside_the_jobs().await;
+        let scheduler = self.scheduler.clone();
+        let read = move || (!scheduler.reads_job_ends()).then_some(()).ok_or(());
+        let read = spawn_blocking(move || wait_until(LONG, read));
+        read.await.unwrap();
+    }
+
+    /// Asks GitHub once, and leaves the jobs to the thread that reads them.
+    async fn round_beside_the_jobs(&mut self) {
         let mut memory = self.memory.take().unwrap();
         let scheduler = self.scheduler.clone();
         let round = spawn_blocking(move || {
@@ -313,7 +324,7 @@ fn id(id: u64) -> TaskId {
 
 #[tokio::test]
 async fn the_status_goes_through_checks_and_reviews_and_the_task_stays_passed() {
-    use PullRequestCheckOutcome::{Cancelled, Failed, Passed, Running, RunningAgain};
+    use PullRequestCheckOutcome::{Failed, Passed, Running, RunningAgain};
 
     let mut fixture = Fixture::with_pull_request("echo mine > code").await;
     let verdict = |fixture: &Fixture| {
@@ -374,11 +385,6 @@ async fn the_status_goes_through_checks_and_reviews_and_the_task_stays_passed() 
         fixture.round().await;
         assert_eq!(verdict(&fixture), [Failed], "{conclusion}");
     }
-    // Nothing that the agent could fix, but it has to run again.
-    fixture.github.set_checks(1, &[("test", Some("CANCELLED"))]);
-    fixture.round().await;
-    assert_eq!(verdict(&fixture), [Cancelled]);
-    assert_eq!(fixture.problems(), ["CI cancelled: test"]);
     fixture.github.set_checks(1, &passed);
 
     fixture

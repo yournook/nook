@@ -32,6 +32,7 @@ use crate::protocol::{Request, Response};
 use crate::pull_request::event::samples::{
     sample_pull_request, sample_push_failed, sample_status, sample_unreachable,
 };
+use crate::pull_request::rerun::samples::sample_rerun;
 use crate::queue::{Next, Priority};
 use crate::retry::auto::AutoRetryReport;
 use crate::status::{
@@ -162,6 +163,7 @@ fn sample_details() -> TaskDetails {
         pull_request: Some(sample_pull_request()),
         pull_request_status: Some(sample_status()),
         pull_request_unreachable: Some(sample_unreachable()),
+        ci_reruns: vec![sample_rerun()],
         push_failed: Some(sample_push_failed()),
         issue_write_failed: Some("the issue is locked (HTTP 403)".to_owned()),
         update_conflict: None,

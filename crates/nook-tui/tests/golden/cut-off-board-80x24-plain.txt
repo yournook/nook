@@ -1,0 +1,72 @@
+ nook app  ? help                                       2 need you  0/4 running
+ Needs you 2
+ ▌? 13  Task number 13                    PR #41 CI cut off 2 times, maybe … 1m
+  ? 12  Task number 12                    PR #40 CI cut off, no result: Try… 1m
+ Ready 1
+  ✓ 14  Task number 14                    PR #42 ▸ checks run                5s
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  space keys   enter open   f fix   c run CI again   i talk   X close PR
+--- styles
+0:1-4 bold
+0:6-8 bold
+0:11-11 bold
+0:55-55 reversed
+0:56-56 bold | reversed
+0:57-57 reversed
+0:58-61 bold | reversed
+0:62-62 reversed
+0:63-65 bold | reversed
+0:66-66 reversed
+0:68-70 dim
+0:72-78 dim
+1:1-5 bold
+1:7-9 bold
+1:11-11 dim
+2:2-2 bold
+2:4-5 dim
+2:8-11 bold
+2:13-18 bold
+2:20-21 bold
+2:42-43 underlined
+2:45-47 underlined
+2:77-78 dim
+3:2-2 bold
+3:4-5 dim
+3:8-11 bold
+3:13-18 bold
+3:20-21 bold
+3:42-43 underlined
+3:45-47 underlined
+3:77-78 dim
+4:1-5 bold
+4:7-7 dim
+5:2-2 bold
+5:4-5 dim
+5:42-43 dim | underlined
+5:45-47 dim | underlined
+5:49-49 dim
+5:51-56 dim
+5:58-60 dim
+5:77-78 dim
+23:2-6 bold
+23:15-19 bold
+23:28-28 bold
+23:36-36 bold
+23:53-53 bold
+23:62-62 bold

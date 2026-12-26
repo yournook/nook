@@ -1,0 +1,255 @@
+ nook app  ? help                   4 need you  1/4 running  1 queued  2 closed
+ Needs you 4
+  ? 6   Log requests to a file            why                                1m
+  ╭─ Instead of task 1 ────────────────────────────────────────────────── ✕ ─╮r
+  │ This makes tasks 2, 3 wait for the marked task instead, with task 4      │s
+ ▌│ still behind.                                                            │s
+ W│                                                                          │
+  │ find  a word of the title, a state, or a number                          │m
+ Q│                                                                          │
+  │    7 Keep the old parser                                queued           │m
+  │    6 Log requests to a file                             needs review     │
+  │    5 Add a login page                                   running          │
+  │                                                                          │
+  │                                                                          │
+  │                                                                          │
+  │                                                                          │
+  │                                                                          │
+  │                                                                          │
+  │ Task 7 is merged; only an open task can be waited for                    │
+  │  enter wait for it   esc back                                            │
+  ╰──────────────────────────────────────────────────────────────────────────╯
+
+
+  space keys   enter open   C change   E edit   D drop   n new   o task
+--- styles
+0:0-0 on panel
+0:1-4 mauve on panel bold
+0:5-5 on panel
+0:6-8 on panel bold
+0:9-9 on panel
+0:10-10 on surface
+0:11-11 yellow on surface bold
+0:12-17 on surface
+0:18-34 on panel
+0:35-35 on yellow
+0:36-36 ink on yellow bold
+0:37-37 on yellow
+0:38-41 ink on yellow bold
+0:42-42 on yellow
+0:43-45 ink on yellow bold
+0:46-46 on yellow
+0:47-47 on panel
+0:48-50 dim on panel
+0:51-51 on panel
+0:52-58 dim on panel
+0:59-60 on panel
+0:61-61 dim on panel
+0:62-62 on panel
+0:63-68 dim on panel
+0:69-70 on panel
+0:71-71 dim on panel
+0:72-72 on panel
+0:73-78 dim on panel
+0:79-79 on panel
+1:1-5 yellow bold
+1:7-9 yellow bold
+1:11-11 dim
+2:2-2 yellow bold
+2:4-4 dim
+2:8-10 bold
+2:12-19 bold
+2:21-22 bold
+2:24-24 bold
+2:26-29 bold
+2:42-44 yellow
+2:77-78 dim
+3:2-3 blue on panel
+3:4-4 on panel
+3:5-11 blue on panel bold
+3:12-12 on panel
+3:13-14 blue on panel bold
+3:15-15 on panel
+3:16-19 blue on panel bold
+3:20-20 on panel
+3:21-21 blue on panel bold
+3:22-22 on panel
+3:23-72 blue on panel
+3:73-73 on surface
+3:74-74 on surface bold
+3:75-75 on surface
+3:76-77 blue on panel
+3:78-78 blue bold
+4:2-2 blue on panel
+4:3-76 on panel
+4:77-77 blue on panel
+4:78-78 dim
+5:0-0 on surface
+5:1-1 yellow on surface
+5:2-2 blue on panel
+5:3-76 on panel
+5:77-77 blue on panel
+5:78-78 dim on surface
+5:79-79 on surface
+6:1-1 blue bold
+6:2-2 blue on panel
+6:3-76 on panel
+6:77-77 blue on panel
+7:2-2 blue on panel
+7:3-3 on panel
+7:4-7 dim on panel
+7:8-8 on panel
+7:9-9 on surface
+7:10-10 dim on surface
+7:11-11 on surface
+7:12-15 dim on surface
+7:16-16 on surface
+7:17-18 dim on surface
+7:19-19 on surface
+7:20-22 dim on surface
+7:23-23 on surface
+7:24-29 dim on surface
+7:30-30 on surface
+7:31-31 dim on surface
+7:32-32 on surface
+7:33-38 dim on surface
+7:39-39 on surface
+7:40-41 dim on surface
+7:42-42 on surface
+7:43-43 dim on surface
+7:44-44 on surface
+7:45-50 dim on surface
+7:51-75 on surface
+7:76-76 on panel
+7:77-77 blue on panel
+7:78-78 dim
+8:1-1 dim bold
+8:2-2 blue on panel
+8:3-76 on panel
+8:77-77 blue on panel
+9:2-2 blue on panel
+9:3-3 on panel
+9:4-6 on surface
+9:7-7 yellow on surface bold
+9:8-8 on surface
+9:9-12 on surface bold
+9:13-13 on surface
+9:14-16 on surface bold
+9:17-17 on surface
+9:18-20 on surface bold
+9:21-21 on surface
+9:22-27 on surface bold
+9:28-59 on surface
+9:60-65 dim on surface
+9:66-75 on surface
+9:76-76 on panel
+9:77-77 blue on panel
+9:78-78 dim
+10:2-2 blue on panel
+10:3-6 on panel
+10:7-7 yellow on panel
+10:8-59 on panel
+10:60-64 dim on panel
+10:65-65 on panel
+10:66-71 dim on panel
+10:72-76 on panel
+10:77-77 blue on panel
+11:2-2 blue on panel
+11:3-6 on panel
+11:7-7 yellow on panel
+11:8-59 on panel
+11:60-66 dim on panel
+11:67-76 on panel
+11:77-77 blue on panel
+12:2-2 blue on panel
+12:3-76 on panel
+12:77-77 blue on panel
+13:2-2 blue on panel
+13:3-76 on panel
+13:77-77 blue on panel
+14:2-2 blue on panel
+14:3-76 on panel
+14:77-77 blue on panel
+15:2-2 blue on panel
+15:3-76 on panel
+15:77-77 blue on panel
+16:2-2 blue on panel
+16:3-76 on panel
+16:77-77 blue on panel
+17:2-2 blue on panel
+17:3-76 on panel
+17:77-77 blue on panel
+18:2-2 blue on panel
+18:3-3 on panel
+18:4-7 red on panel bold
+18:8-8 on panel
+18:9-9 red on panel bold
+18:10-10 on panel
+18:11-12 red on panel bold
+18:13-13 on panel
+18:14-20 red on panel bold
+18:21-21 on panel
+18:22-25 red on panel bold
+18:26-26 on panel
+18:27-28 red on panel bold
+18:29-29 on panel
+18:30-33 red on panel bold
+18:34-34 on panel
+18:35-38 red on panel bold
+18:39-39 on panel
+18:40-42 red on panel bold
+18:43-43 on panel
+18:44-45 red on panel bold
+18:46-46 on panel
+18:47-52 red on panel bold
+18:53-53 on panel
+18:54-56 red on panel bold
+18:57-76 on panel
+18:77-77 blue on panel
+19:2-2 blue on panel
+19:3-3 on panel
+19:4-4 on blue
+19:5-9 ink on blue bold
+19:10-10 on blue
+19:11-14 ink on blue bold
+19:15-15 on blue
+19:16-18 ink on blue bold
+19:19-19 on blue
+19:20-21 ink on blue bold
+19:22-22 on blue
+19:23-23 on panel
+19:24-24 on surface
+19:25-27 yellow on surface bold
+19:28-33 on surface
+19:34-76 on panel
+19:77-77 blue on panel
+20:2-77 blue on panel
+23:0-0 on panel
+23:1-1 on surface
+23:2-6 yellow on surface bold
+23:7-12 on surface
+23:13-13 on panel
+23:14-14 on surface
+23:15-19 yellow on surface bold
+23:20-25 on surface
+23:26-26 on panel
+23:27-27 on surface
+23:28-28 yellow on surface bold
+23:29-36 on surface
+23:37-37 on panel
+23:38-38 on surface
+23:39-39 yellow on surface bold
+23:40-45 on surface
+23:46-46 on panel
+23:47-47 on surface
+23:48-48 yellow on surface bold
+23:49-54 on surface
+23:55-55 on panel
+23:56-56 on surface
+23:57-57 yellow on surface bold
+23:58-62 on surface
+23:63-63 on panel
+23:64-64 on surface
+23:65-65 yellow on surface bold
+23:66-71 on surface
+23:72-79 on panel

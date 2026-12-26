@@ -426,9 +426,14 @@ fn the_tasks_behind_a_dropped_one_need_a_person_who_frees_or_drops_them() {
     for (id, says) in [
         (
             "2",
-            "run `nook task change 2 --not-after 1`, or give it up with `nook task drop 2`\n",
+            "run `nook task change 2 --not-after 1`, or give it up with `nook task drop 2`; \
+             for all that are stuck, run `nook task behind 1`\n",
         ),
-        ("3", "free task 2, or give it up with `nook task drop 3`\n"),
+        (
+            "3",
+            "free task 2, or give it up with `nook task drop 3`; \
+             for all that are stuck, run `nook task behind 1`\n",
+        ),
     ] {
         let shown = fixture.stdout(&["status", id]);
         assert!(shown.contains(says), "{shown}");

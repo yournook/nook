@@ -1200,6 +1200,13 @@ fn tasks_that_conflict_keep_another_from_starting() {
                     --not-after 2, or give it up with `nook task drop 3`\n";
     assert!(details.contains(ways_out), "{details}");
 
+    // Another change does not solve it.
+    let changed = shown(&["task", "change", "3", "--priority", "urgent"]);
+    assert_eq!(
+        changed,
+        format!("changed task 3, which waits because {says}\n")
+    );
+
     fixture.nook(&["task", "change", "3", "--not-after", "1"], 0);
 
     fixture.wait_for_state(3, Passed);

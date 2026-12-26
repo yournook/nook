@@ -140,7 +140,15 @@ fn ways_out(task: &TaskReport) -> Option<String> {
         return None;
     }
     let free = free.join(" and ");
-    Some(format!("{free}, or give it up with `nook task drop {id}`"))
+    let this_one = format!("{free}, or give it up with `nook task drop {id}`");
+    let all: Vec<_> = { stuck_behind.iter() }
+        .map(|holder| format!("`nook task behind {}`", holder.task))
+        .collect();
+    if all.is_empty() {
+        return Some(this_one);
+    }
+    let all = all.join(" and ");
+    Some(format!("{this_one}; for all that are stuck, run {all}"))
 }
 
 #[cfg(test)]
@@ -250,6 +258,17 @@ mod tests {
                 "run `nook task change 9 --not-after 1` and \
                  remove #4 from what blocks the issue on GitHub and \
                  remove #5 from what blocks the issue on GitHub, \
+                 or give it up with `nook task drop 9`; \
+                 for all that are stuck, run `nook task behind 1` and `nook task behind 2`"
+            )
+        );
+
+        // No task was given up, so nothing is behind one.
+        let task = waiting(&[], vec![blocker(5, BlockerStatus::NotPlanned)]);
+        assert_eq!(
+            ways_out(&task).as_deref(),
+            Some(
+                "remove #5 from what blocks the issue on GitHub, \
                  or give it up with `nook task drop 9`"
             )
         );

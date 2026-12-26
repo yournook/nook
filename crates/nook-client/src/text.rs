@@ -11,6 +11,7 @@ use nook_core::activity::Activity;
 use nook_core::event::MadeEntry;
 use nook_core::next_start::NextStart;
 use nook_core::text::is_invisible;
+pub use nook_core::text::{lines, one_line};
 
 /// What a task says whose agent waits for the user.
 pub const WAITS_FOR_YOU: &str = "waits for you";
@@ -65,18 +66,6 @@ pub fn next_start(next: NextStart, now: SystemTime) -> String {
     }
 }
 
-/// `text` on one line.
-#[must_use]
-pub fn one_line(text: &str) -> String {
-    escape(text.trim_end(), " ")
-}
-
-/// `text` with its line breaks.
-#[must_use]
-pub fn lines(text: &str) -> String {
-    escape(text, "\n")
-}
-
 /// `text` with its line breaks and tabs, and with every other character escaped that a
 /// terminal does not show. For what a person has to have seen in full, because an agent reads
 /// such characters. Some emoji are made of them, and look worse here.
@@ -84,7 +73,7 @@ pub fn lines(text: &str) -> String {
 pub fn everything(text: &str) -> String {
     let parts = text.split('\t').map(|part| {
         let mut shown = String::new();
-        for char in escape(part, "\n").chars() {
+        for char in lines(part).chars() {
             if is_invisible(char) {
                 shown.extend(char.escape_unicode());
             } else {
@@ -96,27 +85,6 @@ pub fn everything(text: &str) -> String {
     parts.collect::<Vec<_>>().join("\t")
 }
 
-fn escape(text: &str, newline: &str) -> String {
-    let mut escaped = String::new();
-    for char in text.chars() {
-        match char {
-            '\n' => escaped.push_str(newline),
-            char if char.is_control() || changes_direction(char) => {
-                escaped.extend(char.escape_unicode());
-            }
-            char => escaped.push(char),
-        }
-    }
-    escaped
-}
-
-fn changes_direction(char: char) -> bool {
-    matches!(
-        char,
-        '\u{61c}' | '\u{200e}' | '\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}'
-    )
-}
-
 #[cfg(test)]
 mod tests {
     use std::time::{Duration, UNIX_EPOCH};
@@ -124,7 +92,7 @@ mod tests {
     use nook_core::activity::Activity;
     use nook_core::next_start::{NextStart, StartReason};
 
-    use super::{age, everything, lines, next_start, one_line, quiet};
+    use super::{age, everything, next_start, quiet};
 
     #[test]
     fn a_retry_says_in_how_long_it_starts_or_that_it_is_due() {
@@ -185,13 +153,6 @@ mod tests {
     }
 
     #[test]
-    fn text_cannot_control_the_terminal() {
-        let text = "a\u{1b}[2Jb\u{202e}c\r\nd\n";
-        assert_eq!(one_line(text), "a\\u{1b}[2Jb\\u{202e}c\\u{d} d");
-        assert_eq!(lines(text), "a\\u{1b}[2Jb\\u{202e}c\\u{d}\nd\n");
-    }
-
-    #[test]
     fn a_character_that_is_not_shown_is_escaped_where_a_person_has_to_see_everything() {
         for hidden in [
             '\u{ad}',
@@ -224,13 +185,5 @@ mod tests {
         }
         let shown = "\tif x:\n\t\t変更 e\u{301} 👩 \\u{200b}\n";
         assert_eq!(everything(shown), shown);
-    }
-
-    #[test]
-    fn other_text_stays_as_it_is() {
-        assert_eq!(
-            one_line("変更 e\u{301} 👩\u{200d}💻"),
-            "変更 e\u{301} 👩\u{200d}💻"
-        );
     }
 }

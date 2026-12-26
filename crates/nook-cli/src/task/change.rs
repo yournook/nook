@@ -5,6 +5,7 @@ use clap::{ArgGroup, Args};
 use nook_core::dependency;
 use nook_core::protocol::Request;
 use nook_core::queue::{Priority, Reschedule};
+use nook_core::status::TaskReport;
 use nook_core::task::{TaskId, TaskState};
 
 use crate::Here;
@@ -16,7 +17,8 @@ use crate::Here;
 /// its place among the tasks with the same priority.
 ///
 /// If a task was dropped or cleaned, those that wait for it need you: take the
-/// dependency away with `--not-after`, or drop them too. Nook does neither by itself.
+/// dependency away with `--not-after`, or drop them too. `nook task behind` does either for
+/// all of them at once. Nook does neither by itself.
 ///
 /// It is refused, and nothing changes, if the task has started, if tasks would wait for
 /// each other in a circle, or if no agent has the name.
@@ -65,11 +67,71 @@ pub fn change(here: &mut Here, args: ChangeArgs) -> anyhow::Result<()> {
             agent,
         },
     })?;
-    let now = match task.state {
-        TaskState::Waiting => dependency::describe(&task.held_back_by, &task.blocked_by),
+    println!("changed task {id}, which {}", now(&task));
+    Ok(())
+}
+
+/// What `task`, which waited to start, does after the change.
+pub(super) fn now(task: &TaskReport) -> String {
+    match task.state {
+        TaskState::Waiting => {
+            let turn = task.turn.as_ref();
+            let conflict = turn.and_then(|turn| turn.open_conflict(&task.held_back_by));
+            conflict.map_or_else(
+                || dependency::describe(&task.held_back_by, &task.blocked_by),
+                |conflict| format!("waits because {conflict}"),
+            )
+        }
         TaskState::Queued => "is queued".to_owned(),
         _ => "started".to_owned(),
-    };
-    println!("changed task {id}, which {now}");
-    Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::UNIX_EPOCH;
+
+    use nook_core::event::{Conflicting, StartConflict};
+    use nook_core::queue::Turn;
+
+    use super::*;
+
+    #[test]
+    fn the_name_of_a_file_in_a_conflict_cannot_change_what_the_terminal_shows() {
+        let id = |id| TaskId::new(id).expect("the ID is valid");
+        let conflicting = |task| Conflicting {
+            task: id(task),
+            state: TaskState::Passed,
+            commit: None,
+        };
+        let conflict = StartConflict {
+            tasks: vec![conflicting(1), conflicting(2)],
+            files: vec!["a\u{1b}[2J\nb".to_owned()],
+        };
+        let task = TaskReport {
+            id: id(3),
+            branch: "nook/3".to_owned(),
+            state: TaskState::Waiting,
+            reason: String::new(),
+            waiting_check: None,
+            held_back_by: Vec::new(),
+            blocked_by: Vec::new(),
+            about_earlier: None,
+            priority: Priority::Normal,
+            turn: Some(Box::new(Turn {
+                since: UNIX_EPOCH,
+                place: None,
+                taken_over: None,
+                stuck_behind: Vec::new(),
+                conflict: Some(Box::new(conflict)),
+                same_files: Vec::new(),
+            })),
+            activity: None,
+            starts: Box::default(),
+        };
+        assert_eq!(
+            now(&task),
+            r"waits because the changes of task 1 and task 2 conflict in a\u{1b}[2J b"
+        );
+    }
 }

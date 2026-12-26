@@ -597,7 +597,6 @@ pub(crate) fn press_keys(app: &mut App, keys: &str) {
                 | Asked::Resume(..)
                 | Asked::PullRequest(..)
                 | Asked::Merge(..)
-                | Asked::Disk(_)
         )
     {
         app.answered(answers::granted(app, form, asked));

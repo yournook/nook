@@ -41,6 +41,8 @@ pub(crate) enum Moved {
     Out,
     /// Something in it is needed, so it is in the worktree again.
     Back,
+    /// The same, but something else is in its place by now, so it has this name next to that.
+    Beside(OsString),
     /// Something in it is or may be needed, but it could not get back into the worktree. It is
     /// `at` this place, where it stays.
     Kept { at: PathBuf, why: Errno },
@@ -78,12 +80,13 @@ impl<'a> Output<'a> {
 
     /// Moves the directory to `trash`. If Git sees a difference, something in it was not ignored or
     /// is tracked by now, and it goes back. So it does if somebody has made a repository in it
-    /// since it was looked up.
+    /// since it was looked up. If git fails, nobody can tell, so it goes back too, and the error is
+    /// returned next to what became of it.
     ///
     /// # Errors
     ///
-    /// Fails if the directory cannot be moved, or if git fails. It is in the worktree then.
-    pub(crate) fn move_to(self, trash: &mut Trash) -> Result<Moved, Error> {
+    /// Fails if the directory cannot be moved. It is where it was then.
+    pub(crate) fn move_to(self, trash: &mut Trash) -> Result<(Moved, Result<(), Error>), Error> {
         let Self {
             git,
             parent,
@@ -101,15 +104,17 @@ impl<'a> Output<'a> {
                 .is_ok_and(|inside| !can_have_repository(&inside, Path::new(&name), &mut go_on))
             && trash.clear(&place).is_ok()
         {
-            return Ok(Moved::Out);
+            return Ok((Moved::Out, Ok(())));
         }
-        match trash.give_back(&place, &parent, &name) {
-            Ok(()) => after.map(|_| Moved::Back),
-            Err(why) => Ok(Moved::Kept {
+        let moved = match trash.give_back(&place, &parent, &name) {
+            Ok(back) if back == name => Moved::Back,
+            Ok(other) => Moved::Beside(other),
+            Err(why) => Moved::Kept {
                 at: trash.keep(&place),
                 why,
-            }),
-        }
+            },
+        };
+        Ok((moved, after.map(drop)))
     }
 }
 
@@ -286,9 +291,15 @@ pub(crate) mod tests {
 
         /// Whether `dir` could be moved out.
         fn moves(&self, dir: &str, trash: &mut Trash) -> bool {
-            let output = self.find(dir).unwrap();
-            output.move_to(trash).unwrap() == Moved::Out
+            moved(self.find(dir).unwrap(), trash) == Moved::Out
         }
+    }
+
+    /// Moves `output` to `trash` while Git works.
+    fn moved(output: Output<'_>, trash: &mut Trash) -> Moved {
+        let (moved, compared) = output.move_to(trash).unwrap();
+        compared.unwrap();
+        moved
     }
 
     /// Lets the next `git status` in `repo` run `script` as long as `out/` is not there, so after
@@ -311,6 +322,14 @@ pub(crate) mod tests {
 
     /// What [`once_out_is_gone`] runs so that Git sees a difference and `out/` cannot get back.
     pub(crate) const IN_THE_WAY: &str = "mkdir -p out/new out.nook-kept; echo > out.nook-kept/new";
+
+    /// Lets that `git status` fail after it has run `script`.
+    pub(crate) fn git_fails_once_out_is_gone(repo: &Path, file: &str, script: &str) {
+        once_out_is_gone(repo, file, &format!("{script}; exit 1"));
+        let git = Git::new(Hooks::Off, None, repo);
+        let require = ["config", "filter.meanwhile.required", "true"];
+        git.args(require).text().unwrap();
+    }
 
     #[test]
     fn output_that_git_ignores_goes_and_nothing_else() {
@@ -401,7 +420,7 @@ pub(crate) mod tests {
         fixture.repo.write("out/deep/tool/.git/HEAD", "x");
         let mut trash = fixture.trash();
 
-        assert_eq!(found.move_to(&mut trash).unwrap(), Moved::Back);
+        assert_eq!(moved(found, &mut trash), Moved::Back);
         trash.delete().unwrap();
 
         assert!(fixture.path("out/deep/tool/.git/HEAD").exists());
@@ -415,12 +434,36 @@ pub(crate) mod tests {
         once_out_is_gone(fixture.repo.path(), "src/code", meanwhile);
         let mut trash = fixture.trash();
 
-        let moved = fixture.find("out").unwrap().move_to(&mut trash);
+        let moved = moved(fixture.find("out").unwrap(), &mut trash);
 
-        assert_eq!(moved.unwrap(), Moved::Back);
+        assert_eq!(moved, Moved::Beside("out.nook-kept".into()));
         assert!(fixture.path("out/new").exists());
         assert!(fixture.path("out.nook-kept/deep/file").exists());
         trash.delete().unwrap();
+    }
+
+    #[test]
+    fn output_goes_back_if_git_fails_and_the_error_comes_with_its_place() {
+        for (meanwhile, expected, now) in [
+            ("true", Moved::Back, "out/deep/file"),
+            (
+                "mkdir -p out/new",
+                Moved::Beside("out.nook-kept".into()),
+                "out.nook-kept/deep/file",
+            ),
+        ] {
+            let fixture = Fixture::new();
+            git_fails_once_out_is_gone(fixture.repo.path(), "src/code", meanwhile);
+            let mut trash = fixture.trash();
+
+            let output = fixture.find("out").unwrap();
+            let (moved, compared) = output.move_to(&mut trash).unwrap();
+
+            assert_eq!(moved, expected);
+            compared.unwrap_err();
+            assert!(fixture.path(now).exists());
+            trash.delete().unwrap();
+        }
     }
 
     /// Git sees a difference, so nobody can say that it is not needed, although it has no
@@ -431,7 +474,7 @@ pub(crate) mod tests {
         once_out_is_gone(fixture.repo.path(), "src/code", IN_THE_WAY);
         let mut trash = fixture.trash();
 
-        let moved = fixture.find("out").unwrap().move_to(&mut trash).unwrap();
+        let moved = moved(fixture.find("out").unwrap(), &mut trash);
 
         let Moved::Kept { at, .. } = &moved else {
             panic!("{moved:?}");
@@ -542,7 +585,7 @@ pub(crate) mod tests {
         fs::rename(fixture.path("sub"), fixture.path("moved")).unwrap();
         symlink(&mine, fixture.path("sub")).unwrap();
         let mut trash = fixture.trash();
-        found.move_to(&mut trash).unwrap();
+        moved(found, &mut trash);
         trash.delete().unwrap();
 
         assert!(mine.join("cache/file").exists());
@@ -555,7 +598,7 @@ pub(crate) mod tests {
         fixture.repo.git(&["add", "--force", "out/deep/file"]);
         let mut trash = fixture.trash();
 
-        assert_eq!(found.move_to(&mut trash).unwrap(), Moved::Back);
+        assert_eq!(moved(found, &mut trash), Moved::Back);
         trash.delete().unwrap();
 
         assert!(fixture.path("out/deep/file").exists());

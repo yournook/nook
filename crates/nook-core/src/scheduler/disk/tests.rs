@@ -1,3 +1,6 @@
+mod changes;
+mod told;
+
 use std::os::unix::fs::{PermissionsExt as _, symlink};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -13,6 +16,7 @@ use super::*;
 use crate::delete::remove_all;
 use crate::descent::tests::make_deep;
 use crate::lock::ProjectLock;
+use crate::logging::logged;
 use crate::scheduler::Work;
 use crate::task::TaskState;
 use crate::worktree::reclaim::tests::{IN_THE_WAY, once_out_is_gone};
@@ -267,8 +271,8 @@ async fn a_number_from_while_nook_removes_output_does_not_count() {
     };
     assert_eq!((of_other.task.id, of_task.task.id), (other.id, task.id));
     let begin = || {
-        let mut removal = app.scheduler.begin_removal(&app.project, task.id);
-        removal.is_gone = true;
+        let mut removal = app.scheduler.begin_change(&app.project, task.id);
+        removal.has_changed = true;
         removal
     };
     measure_at(&app, of_task);
@@ -307,7 +311,7 @@ async fn output_that_cannot_be_removed_keeps_its_number_and_is_not_measured_agai
     measure_after(&app, Duration::ZERO).await;
     let before = disk_of(&app, task.id).await;
     assert!(before.is_some());
-    let removal = app.scheduler.begin_removal(&app.project, task.id);
+    let removal = app.scheduler.begin_change(&app.project, task.id);
     assert_eq!(disk_of(&app, task.id).await, None, "nobody can tell yet");
     drop(removal);
     assert_eq!(disk_of(&app, task.id).await, before);
@@ -326,8 +330,7 @@ async fn output_that_cannot_be_removed_keeps_its_number_and_is_not_measured_agai
 
     assert!(task.worktree.join("out/built").exists());
     assert_eq!(disk_of(&app, task.id).await, before);
-    let woken = timeout(Duration::ZERO, app.scheduler.0.reclaimed.notified());
-    assert!(woken.await.is_err(), "there is nothing new to measure");
+    assert!(!is_woken(&app).await, "there is nothing new to measure");
 }
 
 #[tokio::test]
@@ -369,8 +372,7 @@ async fn output_that_cannot_get_back_is_not_counted_and_the_task_says_where_it_i
     };
     assert!(place.join("built").exists());
     assert_eq!(disk_of(&app, task.id).await, None);
-    let woken = timeout(Duration::ZERO, app.scheduler.0.reclaimed.notified());
-    woken.await.expect("there is something new to measure");
+    assert!(is_woken(&app).await, "there is something new to measure");
     assert_eq!(measure_after(&app, Duration::ZERO).await, [task.id]);
     let now = disk_of(&app, task.id).await.unwrap();
     // What is in the way takes some blocks too.
@@ -869,9 +871,14 @@ async fn nook_looks_again_by_itself_once_the_files_have_their_blocks() {
 
 fn is_measured(app: &App, id: TaskId) -> bool {
     let key = (app.project.clone(), id);
-    app.scheduler.with_measures(|measures| {
-        measures.removed(&key).is_some() && measures.last.contains_key(&key)
-    })
+    let measures = app.scheduler.0.measures.borrow();
+    measures.changed(&key).is_some() && measures.last.contains_key(&key)
+}
+
+/// Whether the one that measures was told since the last time that Nook has changed a worktree.
+async fn is_woken(app: &App) -> bool {
+    let woken = app.scheduler.0.changed_by_nook.notified();
+    timeout(Duration::ZERO, woken).await.is_ok()
 }
 
 #[tokio::test]
@@ -889,11 +896,12 @@ async fn a_worktree_is_measured_after_a_run_and_from_time_to_time() {
     until("the one that ended is measured", || is_measured(task.id)).await;
 
     measuring.abort_all();
-    { app.scheduler.0.measures.lock().unwrap() }.last.clear();
+    let forget = || { &app.scheduler.0.measures }.send_modify(|measures| measures.last.clear());
+    forget();
     let often = Duration::from_millis(1);
     measuring.spawn(app.scheduler.clone().measure_worktrees(often));
     until("it is measured again", || is_measured(task.id)).await;
-    { app.scheduler.0.measures.lock().unwrap() }.last.clear();
+    forget();
     until("no run has ended since", || is_measured(task.id)).await;
 }
 

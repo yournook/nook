@@ -1,59 +1,15 @@
 //! What the worktree of a task takes on the disk, as the details show it.
 //!
 //! Nook measures after a run has ended, and it removes output that nobody needs. Nothing happens to
-//! the task then that would make the UI read its results again. So as long as the details are open,
-//! the UI asks for the last number every few seconds. The daemon answers from its memory and measures
-//! nothing for that.
+//! the task then that would make the UI read its results again. The daemon tells the numbers to
+//! whoever follows the project, and those are newer than the ones in the results.
 
 use std::path::PathBuf;
-use std::time::{Duration, SystemTime};
 
 use nook_client::text::{KEPT_ADVICE, one_line};
-use nook_core::disk_use::DiskUse;
-use nook_core::project::ProjectName;
-use nook_core::protocol::{Request, Response};
-use nook_core::status::TaskDetails;
-use nook_core::task::TaskId;
+use nook_core::disk_use::{DiskUse, TaskDisk};
 
 use super::{Details, Item, ItemId, Section, Show, Tone, section, sections};
-use crate::app::App;
-use crate::asker::{Ask, Got, Then};
-
-/// How long after it has asked the UI asks again. What Nook has removed is offered for so long at
-/// most.
-const PAUSE: Duration = Duration::from_secs(5);
-
-/// When the UI asked last for a number that it shows.
-#[derive(Debug)]
-pub(crate) struct Question {
-    at: SystemTime,
-    pub(crate) is_answered: bool,
-}
-
-impl Question {
-    /// The question that is asked `now`.
-    pub(crate) fn new(now: SystemTime) -> Self {
-        Self {
-            at: now,
-            is_answered: false,
-        }
-    }
-
-    /// Whether to ask again. It is never asked twice at the same time.
-    pub(crate) fn is_due(&self, now: SystemTime) -> bool {
-        // The clock can have been set back.
-        let is_recent = now.duration_since(self.at).is_ok_and(|age| age < PAUSE);
-        self.is_answered && !is_recent
-    }
-}
-
-/// The last question about a task.
-#[derive(Debug)]
-pub(crate) struct Asked {
-    project: ProjectName,
-    task: TaskId,
-    question: Question,
-}
 
 const WHAT_IT_MEANS: &str = "\
 This is what the files take on the disk. What can go is what [worktree] reclaim names, and Nook \
@@ -99,63 +55,18 @@ pub(super) fn kept(places: &[PathBuf]) -> Option<Section> {
 }
 
 impl Details {
-    /// Takes in what can change of `now` without a run or a decision.
-    fn take_disk(&mut self, now: TaskDetails) {
+    /// Takes in what the daemon told last about the worktree of the task. The results are not read
+    /// again for that, or a dialog about them would take them for new ones.
+    pub(crate) fn take_disk(&mut self, told: TaskDisk) {
+        let TaskDisk {
+            disk, kept_output, ..
+        } = told;
         if let Some(results) = &mut self.reading.results {
-            results.details.disk = now.disk;
-            results.details.kept_output = now.kept_output;
-            self.sections = sections(results, self.names_accounts);
-        }
-    }
-}
-
-impl App {
-    /// Asks what the worktrees take that the open dialog or the open details are about: at once,
-    /// and then each time that some time has passed since.
-    pub(crate) fn follow_disk(&mut self) {
-        self.follow_project_disk();
-        let Some(task) = self.details.as_ref().map(|details| details.task) else {
-            self.disk_asked = None;
-            return;
-        };
-        let project = self.spaces.shown().project.clone();
-        let same = self.disk_asked.as_ref();
-        let same = same.filter(|asked| asked.project == project && asked.task == task);
-        if same.is_some_and(|asked| !asked.question.is_due(self.clock)) {
-            return;
-        }
-        self.disk_asked = Some(Asked {
-            project: project.clone(),
-            task,
-            question: Question::new(self.clock),
-        });
-        let request = Request::ShowTask {
-            project: project.clone(),
-            task,
-        };
-        let then = Then::DiskOf { project, task };
-        self.asks.push(Ask::daemon(request, then));
-    }
-
-    /// Takes in what the daemon said about `task`. If that is an error, the number from before
-    /// stays, with its age.
-    pub(crate) fn disk_of_answered(
-        &mut self,
-        project: &ProjectName,
-        task: TaskId,
-        got: Result<Got, String>,
-    ) {
-        let asked = self.disk_asked.as_mut();
-        let Some(asked) = asked.filter(|it| it.project == *project && it.task == task) else {
-            return;
-        };
-        asked.question.is_answered = true;
-        // Others can have been opened meanwhile.
-        let is_shown = self.spaces.shown().project == *project;
-        let details = self.details.as_mut();
-        let details = details.filter(|details| is_shown && details.task == task);
-        if let (Ok(Got::Response(Response::TaskDetails(now))), Some(details)) = (got, details) {
-            details.take_disk(*now);
+            let details = &mut results.details;
+            if (&details.disk, &details.kept_output) != (&disk, &kept_output) {
+                (details.disk, details.kept_output) = (disk, kept_output);
+                self.sections = sections(results, self.names_accounts);
+            }
         }
     }
 }

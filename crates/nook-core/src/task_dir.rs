@@ -10,6 +10,7 @@
 
 pub(crate) mod trash;
 
+use std::collections::BTreeSet;
 use std::ffi::{CStr, OsStr};
 use std::fmt;
 use std::fs;
@@ -174,6 +175,20 @@ pub(crate) fn kept(nook: &NookDir, project: &ProjectName, whose: Whose) -> Vec<P
     let mut all = trash::all_kept(&dir);
     all.extend(trash::all_stuck(&dir));
     all
+}
+
+/// What is [`kept`] of each task of `project`, if it is any, ordered by ID.
+pub(crate) fn kept_of_all(nook: &NookDir, project: &ProjectName) -> Vec<(TaskId, Vec<PathBuf>)> {
+    // Without this directory, no task has ever had one. If it cannot be read, no task can run.
+    let entries = fs::read_dir(nook.tmp().join(project.as_str()));
+    let names = entries.into_iter().flatten().flatten();
+    let ids = names.filter_map(|entry| {
+        let name = entry.file_name().into_string().ok()?;
+        name.strip_suffix(".kept").unwrap_or(&name).parse().ok()
+    });
+    let ids: BTreeSet<TaskId> = ids.collect();
+    let all = { ids.into_iter() }.map(|id| (id, kept(nook, project, id.into())));
+    all.filter(|(_, kept)| !kept.is_empty()).collect()
 }
 
 /// Does with what Nook has moved out of a worktree of `whose` what [`remove`] does, also if the
@@ -354,6 +369,8 @@ mod tests {
         assert!(place.join("tool").exists());
         assert_eq!(kept(), [&*place]);
         assert_eq!(settle(), [&*place]);
+        let of_all = || kept_of_all(&fixture.nook, &fixture.project);
+        assert_eq!(of_all(), [(fixture.id, vec![place.clone()])]);
 
         // It cannot be moved there, so it stays where it is, with the mark.
         fs::remove_dir_all(of_the_project.join("7.kept")).unwrap();
@@ -368,6 +385,15 @@ mod tests {
         assert!(named.join("tool").exists() && !dir.join("other").exists());
         assert_eq!(kept(), [of_the_project.join("7.kept"), named.clone()]);
         assert!(names(&dir, &fixture.project, whose));
+        // The other task has only what nobody keeps, and the last name is of none.
+        let first = TaskId::new(3).unwrap();
+        make(&of_the_project.join("3.kept/2"));
+        make(&of_the_project.join("9"));
+        make(&of_the_project.join("trial.kept/1"));
+        let of_first = vec![of_the_project.join("3.kept/2")];
+        assert_eq!(of_all(), [(first, of_first), (fixture.id, kept())]);
+        let none = "none".parse().unwrap();
+        assert_eq!(kept_of_all(&fixture.nook, &none), []);
 
         // Nobody can say whose it is without the mark.
         fs::remove_file(of_the_project.join("7.kept")).unwrap();

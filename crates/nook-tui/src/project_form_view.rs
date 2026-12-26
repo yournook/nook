@@ -1,7 +1,6 @@
 //! Drawing the dialogs about a project.
 
 use std::iter;
-use std::time::SystemTime;
 
 use ratatui::crossterm::event::KeyCode;
 use ratatui::layout::Rect;
@@ -207,7 +206,7 @@ struct About {
 
 /// What the dialog about one project or group says. It lists the groups in at most `most`
 /// rows.
-fn about(form: &ProjectForm, now: SystemTime, theme: Theme, room: usize, most: usize) -> About {
+fn about(app: &App, form: &ProjectForm, theme: Theme, room: usize, most: usize) -> About {
     let (text, dim) = (theme.fg(Hue::Text), theme.fg(Hue::Dim));
     let name = fit(&form.label, TITLE_NAME);
     let wrapped = |said: &str, style: Style| {
@@ -285,7 +284,12 @@ fn about(form: &ProjectForm, now: SystemTime, theme: Theme, room: usize, most: u
         }
     } else {
         let mut lines = vec![(Line::Field("name", ""), text), (Line::Folder, dim)];
-        let rows = disk::rows(form.disk.as_ref(), value_room(room), now);
+        let space = match &form.change {
+            Change::Rename(project) => app.spaces.by_project(project),
+            _ => None,
+        };
+        let told = space.and_then(|space| space.live.disk());
+        let rows = disk::rows(told.map(|told| &told.all), value_room(room), app.clock);
         let rows = iter::once("disk").chain(iter::repeat("")).zip(rows);
         lines.extend(rows.map(|(name, row)| (Line::Disk(name, row), dim)));
         lines.extend([(Line::Text(String::new()), text), (Line::Group, text)]);
@@ -334,7 +338,7 @@ fn draw_about(
         hue,
         verb,
         lines,
-    } = about(form, app.clock, theme, room, groups);
+    } = about(app, form, theme, room, groups);
     let len = |lines: usize| u16::try_from(lines).unwrap_or(u16::MAX);
     // The error has the rows that the text does not need.
     let rows = usize::from(screen.height.saturating_sub(len(lines.len()) + 3));

@@ -12,7 +12,8 @@
 //! event after that number, in order; and the slots after each of these steps
 //! that changed them. Whether the project is stopped, how far its issues are read, and whether
 //! its queued tasks wait for room come after the first slots, in this order, and again whenever
-//! they change. The events are handed out in batches, so that a client that is far behind
+//! they change. So does then what its worktrees take on the disk, as far as the daemon knows it
+//! already. The events are handed out in batches, so that a client that is far behind
 //! catches up without the daemon reading everything at once.
 //!
 //! What the agents and the gates do is not in the store ([`crate::activity`]). While a
@@ -30,11 +31,12 @@ use tokio::time::timeout;
 
 use crate::Error;
 use crate::activity::{Activity, INTERVAL};
+use crate::disk_use::WorktreesDisk;
 use crate::hold::Hold;
 use crate::issue::known::IssueSync;
 use crate::project::ProjectName;
 use crate::protocol::{NoRoom, Response, Snapshot, TaskActivity};
-use crate::scheduler::{Held, Scheduler};
+use crate::scheduler::{Held, Measures, Scheduler};
 use crate::stop::Stop;
 use crate::store::EventStore;
 use crate::task::fold::fold;
@@ -60,7 +62,7 @@ pub struct Slots {
 }
 
 /// What a client that follows a project knows: its tasks, its slots, whether it is stopped,
-/// and how far its issues are read, kept up to date from the messages of a [`Subscription`].
+/// how far its issues are read, and what its worktrees take on the disk, kept up to date from the messages of a [`Subscription`].
 ///
 /// It takes in an event as the event store does, so that after a snapshot and the events
 /// that follow, both know the same tasks.
@@ -71,12 +73,13 @@ pub struct LiveTasks {
     stop: Option<Stop>,
     issues: Option<IssueSync>,
     no_room: Option<Box<NoRoom>>,
+    disk: Option<WorktreesDisk>,
 }
 
 impl LiveTasks {
     /// Takes in the next message of a subscription. A snapshot replaces the
     /// tasks, an event or an activity changes one, and `slots`, `project_stop`,
-    /// `issue_sync`, and `no_room` replace what they are about. Any other message is ignored.
+    /// `issue_sync`, `no_room`, and `worktrees_disk` replace what they are about. Any other message is ignored.
     pub fn apply(&mut self, message: Response) {
         match message {
             Response::Snapshot(Snapshot { tasks, .. }) => {
@@ -92,6 +95,7 @@ impl LiveTasks {
                 }
             }
             Response::NoRoom { no_room } => self.no_room = no_room.map(Box::new),
+            Response::WorktreesDisk(disk) => self.disk = Some(disk),
             _ => {}
         }
         // A conversation waits for no room.
@@ -129,6 +133,12 @@ impl LiveTasks {
     pub fn issues(&self) -> Option<&IssueSync> {
         self.issues.as_ref()
     }
+
+    /// What the worktrees take on the disk, once the daemon has said it.
+    #[must_use]
+    pub fn disk(&self) -> Option<&WorktreesDisk> {
+        self.disk.as_ref()
+    }
 }
 
 /// The events of one project, from a point on. See the module documentation.
@@ -151,6 +161,12 @@ pub struct Subscription {
     held: watch::Receiver<Held>,
     /// The same as `stop` about whether this one is among them.
     no_room: Option<Box<Response>>,
+    /// What is known about the worktrees of all projects.
+    measures: watch::Receiver<Measures>,
+    /// Its revision for this project when the worktrees were added up last.
+    revision: u64,
+    /// The same as `stop` about what the worktrees take.
+    disk: Option<Box<Response>>,
     /// The activities that the client knows.
     activities: BTreeMap<TaskId, Activity>,
 }
@@ -164,6 +180,7 @@ impl Subscription {
     ) -> Self {
         Self {
             held: scheduler.held(),
+            measures: scheduler.measures(),
             scheduler,
             project,
             recorded,
@@ -172,6 +189,8 @@ impl Subscription {
             stop: None,
             issues: None,
             no_room: None,
+            revision: 0,
+            disk: None,
             activities: BTreeMap::new(),
         }
     }
@@ -187,6 +206,7 @@ impl Subscription {
             // Marked as seen before anything is read, so that a commit after
             // the read wakes the wait below.
             self.recorded.borrow_and_update();
+            let revision = self.measures.borrow().revision(&self.project);
             let mut messages = match self.after {
                 None => {
                     let mut snapshot = self
@@ -218,7 +238,9 @@ impl Subscription {
                         .collect()
                 }
             };
-            if !messages.is_empty() || self.slots.is_none() {
+            // A task can have got a worktree or lost it.
+            let has_events = !messages.is_empty();
+            if has_events || self.slots.is_none() {
                 let slots = self.current_slots().await?;
                 if self.slots != Some(slots) {
                     self.slots = Some(slots);
@@ -244,6 +266,15 @@ impl Subscription {
                     messages.push(message);
                 }
             }
+            if has_events || self.disk.is_none() || self.revision != revision {
+                self.revision = revision;
+                let disk = self.scheduler.worktrees_disk(&self.project).await?;
+                let disk = Response::WorktreesDisk(disk);
+                if self.disk.as_deref() != Some(&disk) {
+                    self.disk = Some(Box::new(disk.clone()));
+                    messages.push(disk);
+                }
+            }
             let activities = self.scheduler.activities(&self.project).await;
             for (&task, &activity) in &activities {
                 if self.activities.get(&task) != Some(&activity) {
@@ -255,9 +286,11 @@ impl Subscription {
                 return Ok(messages);
             }
             let changed = async {
+                let is_new = |measures: &Measures| measures.revision(&self.project) != revision;
                 tokio::select! {
                     recorded = self.recorded.changed() => recorded,
                     held = self.held.changed() => held,
+                    measured = self.measures.wait_for(is_new) => measured.map(drop),
                 }
             };
             if self.scheduler.runs_a_task(&self.project) {

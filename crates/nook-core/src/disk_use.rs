@@ -4,12 +4,14 @@
 //! newer one because somebody asks. These types are part of the wire format of [`crate::protocol`],
 //! and `nook status --json` prints them. `docs/status-json/disk.md` describes that.
 
+use std::path::PathBuf;
 use std::time::SystemTime;
 
 use serde::{Deserialize, Serialize};
 
 use crate::event::unix_millis;
 use crate::room::size;
+use crate::task::TaskId;
 
 /// What the worktree of one task takes.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -103,6 +105,44 @@ impl ProjectDiskUse {
     }
 }
 
+/// What is known about the worktrees of a project, in a subscription.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WorktreesDisk {
+    /// The tasks with a number or with [kept output](TaskDisk::kept_output), ordered by ID.
+    pub tasks: Vec<TaskDisk>,
+    pub all: ProjectDiskUse,
+}
+
+/// What is known about the worktree of one task, the same as in its
+/// [details](crate::status::TaskDetails).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TaskDisk {
+    pub task: TaskId,
+    pub disk: Option<DiskUse>,
+    pub kept_output: Vec<PathBuf>,
+}
+
+impl TaskDisk {
+    /// What is known if nothing is.
+    #[must_use]
+    pub fn unknown(task: TaskId) -> Self {
+        Self {
+            task,
+            disk: None,
+            kept_output: Vec::new(),
+        }
+    }
+}
+
+impl WorktreesDisk {
+    /// What is known about the worktree of `task`.
+    #[must_use]
+    pub fn of(&self, task: TaskId) -> TaskDisk {
+        let found = self.tasks.iter().find(|known| known.task == task);
+        found.map_or_else(|| TaskDisk::unknown(task), Clone::clone)
+    }
+}
+
 fn up_to(bytes: u64) -> String {
     format!("up to {} can go", size::show(bytes))
 }
@@ -111,7 +151,20 @@ fn up_to(bytes: u64) -> String {
 pub(crate) mod samples {
     use std::time::{Duration, UNIX_EPOCH};
 
-    use super::{DiskUse, ProjectDiskUse};
+    use super::{DiskUse, ProjectDiskUse, TaskDisk, WorktreesDisk};
+    use crate::task::TaskId;
+
+    pub(crate) fn sample_worktrees_disk() -> WorktreesDisk {
+        let task = TaskDisk {
+            disk: Some(sample_disk_use()),
+            kept_output: vec!["/n/tmp/app/7.kept/1".into()],
+            ..TaskDisk::unknown(TaskId::new(7).unwrap())
+        };
+        WorktreesDisk {
+            tasks: vec![task, TaskDisk::unknown(TaskId::new(8).unwrap())],
+            all: sample_project_disk_use(),
+        }
+    }
 
     pub(crate) fn sample_disk_use() -> DiskUse {
         DiskUse {
@@ -134,8 +187,18 @@ pub(crate) mod samples {
 mod tests {
     use std::time::Duration;
 
-    use super::samples::{sample_disk_use, sample_project_disk_use};
-    use super::{DiskUse, ProjectDiskUse};
+    use super::samples::{sample_disk_use, sample_project_disk_use, sample_worktrees_disk};
+    use super::{DiskUse, ProjectDiskUse, TaskDisk};
+    use crate::task::TaskId;
+
+    #[test]
+    fn what_is_told_about_the_worktrees_is_found_by_task() {
+        let told = sample_worktrees_disk();
+        let of = |id| told.of(TaskId::new(id).unwrap());
+        assert_eq!(of(7), told.tasks[0]);
+        assert_eq!(of(7).disk, Some(sample_disk_use()));
+        assert_eq!(of(9), TaskDisk::unknown(TaskId::new(9).unwrap()));
+    }
 
     #[test]
     fn a_worktree_says_how_much_it_takes_and_how_sure_that_is() {

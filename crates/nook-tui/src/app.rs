@@ -24,7 +24,6 @@ use crate::card::{Standing, fit_reason, reason, waits_on_pull_request};
 use crate::clipboard::Clipboard;
 use crate::closed::Closed;
 use crate::details::Details;
-use crate::details::disk::Asked;
 use crate::field::Field;
 use crate::form::Form;
 use crate::help::Topic;
@@ -305,8 +304,6 @@ pub(crate) struct App {
     pub(crate) closed: Option<Closed>,
     /// The details that are open over the board, or over that list.
     pub(crate) details: Option<Details>,
-    /// What was asked last about the disk for them.
-    pub(crate) disk_asked: Option<Asked>,
     /// The conversation that is open in place of the details of its task, which are
     /// behind it.
     pub(crate) talk: Option<Talk>,
@@ -412,7 +409,6 @@ impl App {
             digits: None,
             closed: None,
             details: None,
-            disk_asked: None,
             talk: None,
             to_session: Vec::new(),
             form: None,
@@ -743,7 +739,11 @@ impl App {
                 at: self.clock,
                 zone: &self.zone,
             };
-            details.relate(&self.spaces.shown().live, now);
+            let live = &self.spaces.shown().live;
+            if let Some(told) = live.disk() {
+                details.take_disk(told.of(details.task));
+            }
+            details.relate(live, now);
             details.settle(number);
             details.note_looked(&mut self.spaces.shown_mut().looked);
         }

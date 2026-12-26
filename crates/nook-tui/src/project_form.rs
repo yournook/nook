@@ -19,7 +19,6 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent};
 
 use crate::app::{App, Bottom};
 use crate::asker::{Ask, File, Then, Want, Work};
-use crate::details::disk::Question;
 use crate::field::Field;
 use crate::form::sentence;
 use crate::group_form::GroupRow;
@@ -117,10 +116,6 @@ pub(crate) struct ProjectForm {
     pub(crate) folder: String,
     /// The group of the project, in the dialog that changes it.
     pub(crate) group: Option<GroupRow>,
-    /// What its worktrees take on the disk, once the daemon has said it for that dialog.
-    pub(crate) disk: Option<disk::Said>,
-    /// When the daemon was asked last for that.
-    disk_asked: Option<Question>,
     /// Who stopped it and why, if it was stopped when the dialog was opened.
     pub(crate) stop: String,
     /// What the user looks for, or the name or the reason that the user writes.
@@ -148,8 +143,6 @@ impl ProjectForm {
             label: String::new(),
             folder: String::new(),
             group: None,
-            disk: None,
-            disk_asked: None,
             stop: String::new(),
             field,
             first,
@@ -440,7 +433,6 @@ impl App {
         };
         self.project_form = Some(Box::new(form));
         self.bottom = Bottom::Keys;
-        self.follow_project_disk();
     }
 
     pub(crate) fn project_form_key(&mut self, key: KeyEvent) {
@@ -836,8 +828,6 @@ mod tests {
     fn about(key: char) -> App {
         let mut app = managing(Scheme::Plain);
         type_keys(&mut app, &format!("w{key}"));
-        // What it asks about the disk is tested with that.
-        app.asks.clear();
         app
     }
 

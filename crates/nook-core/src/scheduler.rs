@@ -113,6 +113,7 @@ use crate::task_run::{TaskRun, with_store};
 use crate::terminal::{self, Host, Terminal};
 use crate::transition::Trigger;
 
+pub(crate) use disk::Measures;
 pub(crate) use follow::INTERVAL as FOLLOW_INTERVAL;
 pub use groups::ProjectsWatcher;
 use pull_request::Pushing;
@@ -171,9 +172,9 @@ struct Inner {
     /// Which answers of GitHub about pull requests were taken in.
     questions: Mutex<follow::Questions>,
     /// What the worktrees took on the disk last.
-    measures: Mutex<disk::Measures>,
-    /// Wakes the one that measures them, after Nook has removed output.
-    reclaimed: Notify,
+    measures: watch::Sender<Measures>,
+    /// Wakes the one that measures them, after Nook has changed one without a run.
+    changed_by_nook: Notify,
 }
 
 /// The tasks that are running.
@@ -299,8 +300,8 @@ impl Scheduler {
             issues: Mutex::new(()),
             job_ends: Mutex::default(),
             questions: Mutex::default(),
-            measures: Mutex::default(),
-            reclaimed: Notify::new(),
+            measures: watch::Sender::default(),
+            changed_by_nook: Notify::new(),
         }))
     }
 

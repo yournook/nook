@@ -10,6 +10,7 @@
 use std::path::PathBuf;
 use std::pin::pin;
 use std::sync::Arc;
+use std::sync::atomic::AtomicBool;
 use std::time::Duration;
 
 use tokio::sync::watch;
@@ -761,6 +762,7 @@ impl TaskRun<'_> {
                 config: loaded.config.teardown.clone(),
                 environment,
                 logs,
+                has_begun: AtomicBool::default(),
             };
             let place = worktree::Place {
                 lock: &lock,

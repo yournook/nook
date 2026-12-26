@@ -6,7 +6,7 @@
 //! nothing else is ever deleted. It moves to a [place](kept_beside) that Nook does not touch again,
 //! and the person is told of it.
 
-use std::ffi::{CStr, CString, OsStr};
+use std::ffi::{CStr, CString, OsStr, OsString};
 use std::fs;
 use std::io;
 use std::os::fd::OwnedFd;
@@ -113,13 +113,18 @@ impl Trash {
     }
 
     /// Moves what is at `place` back to `name` in the directory `to`. If something has made a new
-    /// one there meanwhile, both stay, under different names.
-    pub(crate) fn give_back(&self, place: &str, to: &OwnedFd, name: &OsStr) -> Result<(), Errno> {
-        let back = |name: &OsStr| renameat(&self.handle, place, to, name);
-        back(name).or_else(|_| {
+    /// one there meanwhile, both stay, under different names. Returns the name that it has now.
+    pub(crate) fn give_back(
+        &self,
+        place: &str,
+        to: &OwnedFd,
+        name: &OsStr,
+    ) -> Result<OsString, Errno> {
+        let back = |name: OsString| renameat(&self.handle, place, to, &*name).map(|()| name);
+        back(name.to_owned()).or_else(|_| {
             let mut other = name.to_owned();
             other.push(".nook-kept");
-            back(&other)
+            back(other)
         })
     }
 

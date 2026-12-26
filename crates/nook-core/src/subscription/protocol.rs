@@ -43,6 +43,7 @@ pub(crate) mod samples {
     use crate::activity::Activity;
     use crate::check::event::samples::sample_waiting;
     use crate::dependency::Holder;
+    use crate::disk_use::samples::sample_worktrees_disk;
     use crate::earlier::Earlier;
     use crate::earlier::event::samples::sample_conflict;
     use crate::event::CheckStarted;
@@ -186,6 +187,7 @@ pub(crate) mod samples {
                 }),
             },
             Response::NoRoom { no_room: None },
+            Response::WorktreesDisk(sample_worktrees_disk()),
         ]
     }
 

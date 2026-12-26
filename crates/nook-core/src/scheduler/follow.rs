@@ -233,14 +233,13 @@ impl Scheduler {
             loaded: &loaded,
             teardown: self.teardown(project, id, &loaded),
         };
-        let closed = {
-            let _pause = QueuePause::new(self, project);
+        let closed = self.closing(&place.teardown, id, || {
             if !store.task(id)?.state.is_finished() {
                 return Ok(None);
             }
             self.wait_until_over(project, id)?;
             worktree::close_merged(&mut store, &place, id, pull_request, merged, status)
-        };
+        });
         self.after_closing(project, matches!(closed, Ok(Some(_))));
         closed
     }

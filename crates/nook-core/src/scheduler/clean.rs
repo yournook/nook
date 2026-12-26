@@ -1,9 +1,10 @@
 //! Cleaning and dropping a task.
 
+use std::sync::atomic::AtomicBool;
 use std::thread::sleep;
 use std::time::{Duration, Instant};
 
-use super::{Pushing, QueuePause, Scheduler};
+use super::{Pushing, Scheduler};
 use crate::Error;
 use crate::config::{LoadedConfig, load_project};
 use crate::project::ProjectName;
@@ -41,13 +42,12 @@ impl Scheduler {
         let _pushing = self.keep_from_pushing(&store, project, &store.task(id)?)?;
         let lock = self.0.nook.project_lock(project);
         let teardown = self.teardown(project, id, &loaded);
-        let cleaned = {
-            // `running` is not locked meanwhile, because git and the teardown may take long.
-            let _pause = QueuePause::new(self, project);
+        // `running` is not locked meanwhile, because git and the teardown may take long.
+        let cleaned = self.closing(&teardown, id, || {
             let repo = &registered.git_dir;
             let index = self.0.nook.task_index(project, id);
             worktree::clean(&mut store, &lock, repo, index, id, base, Some(&teardown))
-        };
+        });
         self.after_closing(project, cleaned.is_ok());
         cleaned
     }
@@ -66,6 +66,7 @@ impl Scheduler {
             config: loaded.config.teardown.clone(),
             environment: self.0.environment.with_overrides(&loaded.config.env),
             logs: self.0.nook.task_logs(project, id),
+            has_begun: AtomicBool::default(),
         }
     }
 
@@ -108,13 +109,12 @@ impl Scheduler {
             teardown: self.teardown(project, id, &loaded),
         };
         let note = note.filter(|note| !note.trim().is_empty());
-        let dropped = {
-            let _pause = QueuePause::new(self, project);
+        let dropped = self.closing(&place.teardown, id, || {
             if store.task(id)?.state.is_finished() {
                 self.wait_until_over(project, id)?;
             }
             worktree::drop_task(&mut store, &place, id, note)
-        };
+        });
         self.after_closing(project, dropped.is_ok());
         dropped
     }

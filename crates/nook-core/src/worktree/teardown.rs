@@ -3,6 +3,7 @@
 use std::fs;
 use std::future::pending;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use tokio::process::Command;
 use tokio::runtime::Handle;
@@ -46,6 +47,9 @@ pub struct Teardown<'a> {
     /// The log directory of the task, from
     /// [`NookDir::task_logs`](crate::paths::NookDir::task_logs).
     pub logs: PathBuf,
+    /// Whether the worktree may have changed because of this, also if the task is not closed in the
+    /// end.
+    pub has_begun: AtomicBool,
 }
 
 /// Runs `teardown` in the worktree of `task` and removes the worktree, also if the teardown
@@ -101,6 +105,7 @@ pub(super) fn tear_down(
         });
     };
     let submodules = check_removable(git, untracked_prepared, before, keeper)?;
+    teardown.has_begun.store(true, Ordering::Relaxed);
     let teardown_failure = match &teardown.config {
         Some(config) => teardown.run(config, store, task)?,
         None => None,
@@ -296,6 +301,7 @@ mod tests {
             config: None,
             environment: Environment::default(),
             logs: nook.task_logs(project, task.id),
+            has_begun: AtomicBool::default(),
         };
         let log = || logged(|| teardown.empty(&store, &task)).1;
         let says = "these work in the worktree that goes";
@@ -339,6 +345,7 @@ mod tests {
                 config: None,
                 environment: [("PATH", "/usr/bin:/bin")].into_iter().collect(),
                 logs: nook.task_logs(project, task.id),
+                has_begun: AtomicBool::default(),
             };
             let rename = |from, to| {
                 let sql = format!("ALTER TABLE {from} RENAME TO {to}");

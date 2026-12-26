@@ -123,7 +123,7 @@ use crate::account::{AccountKey, AccountList, AccountName, AccountReport};
 use crate::behind::{Behind, Way};
 use crate::changes::ChangesSoFar;
 use crate::commits::TaskCommit;
-use crate::disk_use::ProjectDiskUse;
+use crate::disk_use::{ProjectDiskUse, WorktreesDisk};
 use crate::engine::Engine;
 use crate::event::{IssueOpened, PullRequest, RecordedEvent, Verdict};
 use crate::file_plan::{GivenFile, Step};
@@ -1053,6 +1053,8 @@ pub enum Response {
         /// `None` if they do not.
         no_room: Option<NoRoom>,
     },
+    /// What the worktrees of a project take on the disk, in a subscription.
+    WorktreesDisk(WorktreesDisk),
     Usage {
         /// One for each account of each kind of agent that can tell its usage, always in the
         /// same order.

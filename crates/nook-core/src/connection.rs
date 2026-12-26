@@ -349,6 +349,7 @@ mod tests {
     use tokio::time::timeout;
 
     use super::{Closed, Line, read_line, serve};
+    use crate::disk_use::WorktreesDisk;
     use crate::engine::Engine;
     use crate::paths::NookDir;
     use crate::peer::Peer;
@@ -586,10 +587,10 @@ mod tests {
                 .await
                 .unwrap();
             // The welcome, the snapshot, the slots, that the project is not stopped, that its
-            // issues are not read, and that its tasks do not wait for room. Then the subscription
-            // waits for an event that never comes.
+            // issues are not read, that its tasks do not wait for room, and that it has no
+            // worktrees. Then the subscription waits for an event that never comes.
             let mut responses = Vec::new();
-            for _ in 0..6 {
+            for _ in 0..7 {
                 let line = lines.next_line().await.unwrap().unwrap();
                 responses.push(serde_json::from_str::<Response>(&line).unwrap());
             }
@@ -602,6 +603,10 @@ mod tests {
             assert_eq!(responses[3], Response::ProjectStop { stop: None });
             assert_eq!(responses[4], Response::IssueSync { issues: None });
             assert_eq!(responses[5], Response::NoRoom { no_room: None });
+            assert_eq!(
+                responses[6],
+                Response::WorktreesDisk(WorktreesDisk::default())
+            );
             // A daemon that starts again does not wait for the end of a subscription.
             engine.all_answered().await;
             write.shutdown().await.unwrap();

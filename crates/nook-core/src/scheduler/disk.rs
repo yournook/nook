@@ -3,8 +3,15 @@
 //! A worktree is measured after a run, which includes its gates, and never during one: the number
 //! would be old at once, and the agent and the gates need the disk. That is also when Nook has
 //! changed most. A person can change the worktree as well, so it is measured again once a day.
-//! While Nook itself removes output, there is no number, and a new one is measured right after that.
 //! Nothing is measured because a client asks.
+//!
+//! A number hears in one of two ways of what Nook does in the worktree of a task that has ended:
+//!
+//! - Agents, conversations, gates, the setup, and an update from the base branch are all part of a
+//!   run. So the number is old once the task has had [another one](Task::runs).
+//! - Removing output and closing the task are not. Both hold a [`Changing`]. There is no number
+//!   then, and a new one is measured right after that. Whatever else is to change a worktree
+//!   without a run has to hold one too.
 //!
 //! Right after a run, files can still lack their blocks, see [`crate::worktree::measure`]. Then the
 //! worktree is measured a second time as soon as they have to be there.
@@ -13,6 +20,7 @@
 //! disk that is away can keep a thread for ever. Such a thread is left alone. The other worktrees on
 //! that disk wait until it answers, and the projects on others go on. For the same reason, a request
 //! never looks at a worktree: it gets what was found last, and what the events of the tasks say.
+//! Whoever follows a project is told each time that this changes, so nobody has to ask again.
 //!
 //! The numbers are only in memory. They can be found out again at any time, and nobody knows what
 //! has changed while no daemon ran.
@@ -22,35 +30,37 @@ mod stuck;
 mod tests;
 
 use std::cmp::Reverse;
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs;
 use std::future::pending;
 use std::os::unix::fs::MetadataExt as _;
 use std::path::{Path, PathBuf};
 use std::pin::pin;
-use std::sync::{Arc, PoisonError};
+use std::sync::Arc;
+use std::sync::atomic::Ordering;
 use std::thread::Builder;
 use std::time::{Duration, SystemTime};
 
-use tokio::sync::mpsc;
+use tokio::sync::{mpsc, watch};
 use tokio::task::spawn_blocking;
 use tokio::time::{Instant, sleep_until};
 
 use self::stuck::Stuck;
-use super::Scheduler;
 use super::reclaim::settings_and_kept;
+use super::{QueuePause, Scheduler};
 use crate::Error;
 use crate::config::load_project;
-use crate::disk_use::{DiskUse, ProjectDiskUse};
+use crate::disk_use::{DiskUse, ProjectDiskUse, TaskDisk, WorktreesDisk};
 use crate::error::describe;
 use crate::prepared::normalized;
 use crate::project::{Project, ProjectName, Registry};
 use crate::store::EventStore;
 use crate::task::{Task, TaskId};
+use crate::task_dir;
 use crate::task_git::TaskGit;
-use crate::worktree;
 use crate::worktree::measure::{BURST, Pace, SETTLED, Shared, measure};
 use crate::worktree::reclaim::can_go;
+use crate::worktree::{self, Teardown};
 
 /// How long a number stays at least, however often the task runs meanwhile.
 const SHORTEST: Duration = Duration::from_mins(10);
@@ -106,34 +116,46 @@ fn disks_of(paths: &[PathBuf; 2]) -> Disks {
 
 /// What was found out about the worktrees.
 #[derive(Debug, Default)]
-pub(super) struct Measures {
+pub(crate) struct Measures {
     /// Whether it was there the last time that somebody could tell.
     there: HashMap<Key, (Which, bool)>,
     /// The last number of each.
     last: HashMap<Key, Measure>,
-    /// How often Nook began to remove output from a worktree, and how often it ended that.
-    removals: HashMap<Key, (u64, u64)>,
+    changes: HashMap<Key, Changes>,
+    /// How often something in here may have changed for each project.
+    revisions: HashMap<ProjectName, u64>,
 }
 
-/// Nook removes output from a worktree until this is dropped.
-pub(super) struct Removal<'a> {
+/// What Nook does in a worktree without a run of the task.
+#[derive(Debug, Default)]
+struct Changes {
+    /// How often it began that, and how often it ended it.
+    begun: u64,
+    ended: u64,
+    /// When the last number was measured that took the place of one which went because of that.
+    measured_at: Option<SystemTime>,
+}
+
+/// Nook changes files in a worktree until this is dropped.
+pub(super) struct Changing<'a> {
     scheduler: &'a Scheduler,
     key: Key,
-    /// Whether any output is gone. If none is, the last number is still right.
-    pub(super) is_gone: bool,
+    /// Whether anything may be different now. If not, the last number is still right.
+    pub(super) has_changed: bool,
 }
 
-impl Drop for Removal<'_> {
+impl Drop for Changing<'_> {
     fn drop(&mut self) {
-        self.scheduler.with_measures(|measures| {
-            measures.removals.entry(self.key.clone()).or_default().1 += 1;
-            if self.is_gone {
+        self.scheduler.change_measures(&self.key.0, |measures| {
+            let changes = measures.changes.entry(self.key.clone());
+            changes.or_default().ended += 1;
+            if self.has_changed {
                 measures.last.remove(&self.key);
             }
         });
         // Output that can never be moved would be measured again and again.
-        if self.is_gone {
-            self.scheduler.0.reclaimed.notify_one();
+        if self.has_changed {
+            self.scheduler.0.changed_by_nook.notify_one();
         }
     }
 }
@@ -146,9 +168,9 @@ impl Measures {
     }
 
     /// The last number, if it is about this worktree and that is there. There is none while Nook
-    /// removes output, so that nobody offers what goes.
+    /// changes the worktree, so that nobody offers what goes.
     fn last(&self, key: &Key, which: Which) -> Option<&Measure> {
-        self.removed(key)?;
+        self.changed(key)?;
         let last = self.last.get(key)?;
         (last.which == which && self.is_there(key, which)).then_some(last)
     }
@@ -162,11 +184,34 @@ impl Measures {
         }
     }
 
-    /// How often output was removed from the worktree, or `None` while that is going on.
-    fn removed(&self, key: &Key) -> Option<u64> {
-        let (begun, ended) = self.removals.get(key).copied().unwrap_or_default();
-        (begun == ended).then_some(ended)
+    /// How often Nook has changed the worktree without a run, or `None` while it does.
+    fn changed(&self, key: &Key) -> Option<u64> {
+        let Some(Changes { begun, ended, .. }) = self.changes.get(key) else {
+            return Some(0);
+        };
+        (begun == ended).then_some(*ended)
     }
+
+    /// Whether the worktree of a task that had `runs` is to be measured `now`.
+    fn is_due(&self, key: &Key, which: Which, runs: u32, now: SystemTime) -> bool {
+        if let Some(last) = self.last(key, which) {
+            return last.is_old(runs, now);
+        }
+        // Closing a merged task is tried again every minute, and each time it can fail after the
+        // teardown.
+        let before = self.changes.get(key).and_then(|it| it.measured_at);
+        before.is_none_or(|before| has_passed(SHORTEST, before, now))
+    }
+
+    /// Another number than before if what is known of the worktrees of `project` may have changed.
+    pub(crate) fn revision(&self, project: &ProjectName) -> u64 {
+        self.revisions.get(project).copied().unwrap_or_default()
+    }
+}
+
+/// Whether `limit` is over that began at `since`. The clock can have been set back, and then it is.
+fn has_passed(limit: Duration, since: SystemTime, now: SystemTime) -> bool {
+    !now.duration_since(since).is_ok_and(|age| age < limit)
 }
 
 #[derive(Debug, Clone)]
@@ -195,9 +240,7 @@ impl Measure {
         } else {
             PARTLY
         };
-        // The clock can have been set back.
-        let age = now.duration_since(self.disk.measured_at);
-        !age.is_ok_and(|age| age < limit)
+        has_passed(limit, self.disk.measured_at, now)
     }
 }
 
@@ -232,7 +275,7 @@ fn identity_of(worktree: &Path) -> Result<Option<Identity>, String> {
 
 impl Scheduler {
     /// Measures the worktrees whose number is missing or old, now, each time a run has ended or Nook
-    /// has removed output, and each time `interval` has passed. Never returns.
+    /// has [changed](Changing) one, and each time `interval` has passed. Never returns.
     pub(crate) async fn measure_worktrees(self, interval: Duration) {
         self.measure_on(interval, SETTLED, disks_of).await;
     }
@@ -299,7 +342,7 @@ impl Scheduler {
                         break;
                     }
                     () = &mut next => break,
-                    () = self.0.reclaimed.notified() => break,
+                    () = self.0.changed_by_nook.notified() => break,
                     _ = ended.changed() => break,
                 }
             }
@@ -378,13 +421,14 @@ impl Scheduler {
                     }
                 }
             };
-            let is_old = self.with_measures(|measures| {
+            // This counts as a change also if nothing is new here. A person can have moved away what
+            // Nook keeps of the task, and whoever follows the project is told of that then.
+            let is_due = self.change_measures(project, |measures| {
                 measures.note(&key, which, identity);
-                let last = measures.last(&key, which);
-                last.is_none_or(|last| last.is_old(task.runs, now))
+                measures.is_due(&key, which, task.runs, now)
             });
             if let Some(identity) = identity
-                && is_old
+                && is_due
                 && task.state.is_finished()
                 // Somebody has put it elsewhere. That is not measured.
                 && !task.worktree.is_symlink()
@@ -400,7 +444,7 @@ impl Scheduler {
     }
 
     /// Measures the worktree `at` a place, unless `go_on` or a run of the task ends that. A number
-    /// from while Nook removes output there does not count. Returns whether there is a new one that
+    /// from while Nook [changes](Changing) it does not count. Returns whether there is a new one that
     /// is [early](Measure::is_early).
     fn measure_now(
         &self,
@@ -410,7 +454,8 @@ impl Scheduler {
     ) -> bool {
         let task = &at.task;
         let key = (project.clone(), task.id);
-        let Some(removed) = self.with_measures(|measures| measures.removed(&key)) else {
+        let changed = self.0.measures.borrow().changed(&key);
+        let Some(changed) = changed else {
             return false;
         };
         let measured_at = SystemTime::now();
@@ -441,13 +486,18 @@ impl Scheduler {
             is_early: measured.is_early,
             shared: Arc::new(measured.shared),
         };
-        self.with_measures(|measures| {
-            if measures.removed(&key) != Some(removed) {
+        self.change_measures(project, |measures| {
+            if measures.changed(&key) != Some(changed) {
                 return false;
             }
             let last = measures.last(&key, at.which);
             let is_second = last.is_some_and(|last| last.is_early && last.runs == task.runs);
             measure.is_early &= !is_second;
+            if last.is_none()
+                && let Some(changes) = measures.changes.get_mut(&key)
+            {
+                changes.measured_at = Some(measured_at);
+            }
             let is_early = measure.is_early;
             measures.last.insert(key, measure);
             is_early
@@ -481,19 +531,36 @@ impl Scheduler {
         Ok(outputs)
     }
 
-    /// To be called before output is removed from the worktree of task `id`. It has no number from
-    /// now on. Once the [`Removal`] is dropped, it is measured again if anything is gone, and has
-    /// its last number again if not.
-    pub(super) fn begin_removal(&self, project: &ProjectName, id: TaskId) -> Removal<'_> {
+    /// To be called before Nook changes files in the worktree of task `id` without a run. It has no
+    /// number from now on. Once the [`Changing`] is dropped, it is measured again if anything has
+    /// changed, and has its last number again if not.
+    pub(super) fn begin_change(&self, project: &ProjectName, id: TaskId) -> Changing<'_> {
         let key = (project.clone(), id);
-        self.with_measures(|measures| {
-            measures.removals.entry(key.clone()).or_default().0 += 1;
+        self.change_measures(project, |measures| {
+            measures.changes.entry(key.clone()).or_default().begun += 1;
         });
-        Removal {
+        Changing {
             scheduler: self,
             key,
-            is_gone: false,
+            has_changed: false,
         }
+    }
+
+    /// Does `close`, which closes task `id` with this `teardown` or refuses to. No queued task of
+    /// the project starts meanwhile, and the worktree is not measured.
+    pub(super) fn closing<T>(
+        &self,
+        teardown: &Teardown<'_>,
+        id: TaskId,
+        close: impl FnOnce() -> T,
+    ) -> T {
+        let _pause = QueuePause::new(self, teardown.project);
+        let mut changing = self.begin_change(teardown.project, id);
+        // That is so if it panics.
+        changing.has_changed = true;
+        let closed = close();
+        changing.has_changed = teardown.has_begun.load(Ordering::Relaxed);
+        closed
     }
 
     /// What this worktree of task `id` took on the disk when it was measured last.
@@ -504,7 +571,48 @@ impl Scheduler {
         which: Which,
     ) -> Option<DiskUse> {
         let key = (project.clone(), id);
-        self.with_measures(|measures| Some(measures.last(&key, which)?.disk.clone()))
+        let measures = self.0.measures.borrow();
+        Some(measures.last(&key, which)?.disk.clone())
+    }
+
+    /// What is known of the worktrees of every project. The receiver is told when that changes.
+    pub(crate) fn measures(&self) -> watch::Receiver<Measures> {
+        self.0.measures.subscribe()
+    }
+
+    /// What is known of the worktrees of `project`, for whoever follows it.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the event store cannot be read.
+    pub(crate) async fn worktrees_disk(
+        &self,
+        project: &ProjectName,
+    ) -> Result<WorktreesDisk, Error> {
+        let name = project.clone();
+        self.blocking(move |this| {
+            let found = with_worktree(&this.open_store(&name)?)?;
+            let mut tasks = BTreeMap::new();
+            for (task, which) in &found {
+                let known = TaskDisk {
+                    disk: this.disk_use(&name, task.id, *which),
+                    ..TaskDisk::unknown(task.id)
+                };
+                if known.disk.is_some() {
+                    tasks.insert(task.id, known);
+                }
+            }
+            // It is where the database is, and not on the disk of a worktree, which can be away.
+            for (id, kept) in task_dir::kept_of_all(&this.0.nook, &name) {
+                let task = tasks.entry(id).or_insert_with(|| TaskDisk::unknown(id));
+                task.kept_output = kept;
+            }
+            Ok(WorktreesDisk {
+                tasks: tasks.into_values().collect(),
+                all: this.sum_of(&name, found),
+            })
+        })
+        .await
     }
 
     /// What the worktrees of `project` take together, or `None` if they could not be found.
@@ -531,10 +639,11 @@ impl Scheduler {
         let mut paths = HashSet::new();
         for (task, which) in found {
             let key = (project.clone(), task.id);
-            let known = self.with_measures(|measures| {
+            let known = {
+                let measures = self.0.measures.borrow();
                 let last = measures.last(&key, which).cloned();
                 measures.is_there(&key, which).then_some(last)
-            });
+            };
             let Some(last) = known.filter(|_| paths.insert(task.worktree)) else {
                 continue;
             };
@@ -552,8 +661,18 @@ impl Scheduler {
         sum
     }
 
-    fn with_measures<T>(&self, work: impl FnOnce(&mut Measures) -> T) -> T {
-        let measures = self.0.measures.lock();
-        work(&mut measures.unwrap_or_else(PoisonError::into_inner))
+    /// Does `change`, which is about worktrees of `project`. Every change goes through here, so that
+    /// whoever follows the project is told.
+    fn change_measures<T>(
+        &self,
+        project: &ProjectName,
+        change: impl FnOnce(&mut Measures) -> T,
+    ) -> T {
+        let mut result = None;
+        self.0.measures.send_modify(|measures| {
+            *measures.revisions.entry(project.clone()).or_default() += 1;
+            result = Some(change(measures));
+        });
+        result.expect("the change is done at once")
     }
 }

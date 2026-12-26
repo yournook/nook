@@ -184,7 +184,7 @@ impl Scheduler {
 
     /// Removes the output of task `id` that the next run makes again, unless somebody has gone
     /// on with the task meanwhile. Returns the directories that are gone.
-    fn reclaim(&self, project: &ProjectName, id: TaskId) -> Result<Vec<PathBuf>, Error> {
+    pub(super) fn reclaim(&self, project: &ProjectName, id: TaskId) -> Result<Vec<PathBuf>, Error> {
         let nook = &self.0.nook;
         let (registered, loaded) = load_project(nook, project)?;
         let store = self.open_store(project)?;
@@ -212,7 +212,7 @@ impl Scheduler {
             }
         };
         let mut removed = Vec::new();
-        let mut removal = None;
+        let mut changing = None;
         let dirs = loaded.config.reclaim.iter();
         for (git, dir) in dirs.filter_map(|dir| Some((git.as_ref()?, dir))) {
             let Some(output) = Output::find(git, dir, &kept)? else {
@@ -222,15 +222,20 @@ impl Scheduler {
                 // Before it is gone, so that Nook can be killed at any time.
                 note_setup(&nook.setup_again(project, id), dir)?;
             }
-            let removal = removal.get_or_insert_with(|| self.begin_removal(project, id));
-            match output.move_to(&mut trash)? {
-                Moved::Out => {
-                    removal.is_gone = true;
-                    removed.push(dir.clone());
-                }
+            let changing = changing.get_or_insert_with(|| self.begin_change(project, id));
+            let (moved, compared) = output.move_to(&mut trash)?;
+            changing.has_changed |= moved != Moved::Back;
+            match moved {
+                Moved::Out => removed.push(dir.clone()),
                 Moved::Back => {}
+                Moved::Beside(name) => tracing::warn!(
+                    %project,
+                    task = %id,
+                    "{} is needed, but something new is in its place, so it is in {} now",
+                    dir.display(),
+                    dir.with_file_name(name).display()
+                ),
                 Moved::Kept { at, why } => {
-                    removal.is_gone = true;
                     tracing::warn!(
                         %project,
                         task = %id,
@@ -241,8 +246,9 @@ impl Scheduler {
                     );
                 }
             }
+            compared?;
         }
-        drop(removal);
+        drop(changing);
         // The task can go on while the output is deleted. The index of the next run has the same
         // path as that of `git`, so that one goes first.
         drop(git);

@@ -13,6 +13,7 @@ use super::answers::Asked;
 use super::*;
 use crate::app::App;
 use crate::asker::{Answer, Ask, Got, Then, Want};
+use crate::project_form::Change;
 use crate::project_form::disk::Said;
 use crate::reader::Results;
 use crate::theme::Scheme;
@@ -85,6 +86,7 @@ pub(crate) fn disk_answer(form: u64, said: Said) -> Answer {
 /// The dialog about the project `app`, which has asked, and its number.
 fn asking() -> (App, u64) {
     let mut app = managing(Scheme::Plain);
+    app.clock = now();
     type_keys(&mut app, "we");
     let asked = answers::all(&std::mem::take(&mut app.asks));
     let [(form, Asked::Disk(project))] = asked.as_slice() else {
@@ -196,22 +198,41 @@ fn open_details_ask_for_the_last_number_from_time_to_time() {
     assert!(row_of_the_task(&mut app).contains(" 0s ago"));
 
     assert_eq!(follows(&mut app, at(0)), [], "it has just asked");
-    assert_eq!(follows(&mut app, at(59)), []);
-    assert_eq!(follows(&mut app, at(60)), asked);
+    assert_eq!(follows(&mut app, at(4)), []);
+    assert_eq!(follows(&mut app, at(5)), asked);
     // An error leaves what is there, and the UI tries it again.
     app.answered(takes("app", task, Err("no daemon")));
     assert!(row_of_the_task(&mut app).contains("▸ 7 GB, up to"));
-    assert_eq!(follows(&mut app, at(119)), []);
-    assert_eq!(follows(&mut app, at(120)), asked);
+    assert_eq!(follows(&mut app, at(9)), []);
+    assert_eq!(follows(&mut app, at(10)), asked);
     app.answered(takes("app", task, Ok(8)));
     // The clock was set back.
-    assert_eq!(follows(&mut app, at(100)), asked);
+    assert_eq!(follows(&mut app, at(8)), asked);
     app.answered(takes("app", task, Ok(8)));
 
     app.details = None;
-    assert_eq!(follows(&mut app, at(100)), []);
+    assert_eq!(follows(&mut app, at(8)), []);
     app.open_details();
-    assert_eq!(follows(&mut app, at(100)), asked, "they are opened again");
+    assert_eq!(follows(&mut app, at(8)), asked, "they are opened again");
+}
+
+#[test]
+fn open_details_do_not_offer_any_longer_what_nook_has_removed() {
+    let mut app = details_with_a_size(Scheme::Plain, SIZE);
+    app.asks.clear();
+    let task = with_a_size().0.id;
+    assert_eq!(follows(&mut app, Duration::ZERO).len(), 1);
+    assert!(row_of_the_task(&mut app).contains("up to 5.8 GB can go"));
+
+    let mut details = with_a_size().1.details;
+    details.disk = None;
+    let project = name("app");
+    app.answered(Answer {
+        then: Then::DiskOf { project, task },
+        got: Ok(Got::Response(Response::TaskDetails(Box::new(details)))),
+    });
+    let screen = text(&render(&mut app, SIZE.0, SIZE.1));
+    assert!(!screen.contains("can go"), "{screen}");
 }
 
 #[test]
@@ -267,6 +288,49 @@ fn the_dialog_says_what_the_daemon_knows_or_why_it_says_nothing() {
         app.answered(disk_answer(form, said));
         assert_eq!(rows(&mut app), expected);
     }
+}
+
+/// Goes on as the loop does `later`, and returns which dialogs ask for the sum of which project.
+fn sums_asked(app: &mut App, later: u64) -> Vec<(u64, Asked)> {
+    app.clock = now() + Duration::from_secs(later);
+    app.follow_disk();
+    answers::all(&std::mem::take(&mut app.asks))
+}
+
+#[test]
+fn the_open_dialog_asks_for_the_last_sum_from_time_to_time() {
+    let (mut app, form) = asking();
+    let asked = [(form, Asked::Disk(name("app")))];
+    // The answer to the question at the opening has not come.
+    assert_eq!(sums_asked(&mut app, 600), []);
+    app.answered(disk_answer(form, Ok(Some(Box::new(eight_worktrees())))));
+    assert_eq!(sums_asked(&mut app, 4), []);
+    assert_eq!(sums_asked(&mut app, 5), asked);
+    // An error leaves what is there, and the UI tries it again.
+    app.answered(disk_answer(form, Err("no daemon".to_owned())));
+    assert!(rows(&mut app)[0].starts_with("41.3 GB in 8 worktrees"));
+    assert_eq!(sums_asked(&mut app, 9), []);
+    assert_eq!(sums_asked(&mut app, 10), asked);
+    // Nook has removed the output meanwhile.
+    let less = ProjectDiskUse {
+        bytes: 3_270_000_000,
+        reclaimable_bytes: 0,
+        ..eight_worktrees()
+    };
+    app.answered(disk_answer(form, Ok(Some(Box::new(less)))));
+    assert!(rows(&mut app)[0].starts_with("3.3 GB in 8 worktrees"));
+
+    type_keys(&mut app, "\u{1b}");
+    assert_eq!(sums_asked(&mut app, 60), [], "it is closed");
+}
+
+#[test]
+fn a_dialog_that_does_not_show_the_sum_does_not_ask_for_it() {
+    let mut app = managing(Scheme::Plain);
+    app.asks.clear();
+    app.open_project_form(Change::Remove(name("app")));
+    assert!(app.project_form.is_some());
+    assert_eq!(sums_asked(&mut app, 60), []);
 }
 
 #[test]

@@ -2,13 +2,15 @@
 //!
 //! Such a program can leave directories that it made read-only, as Go does with its modules, and
 //! links to anywhere. So each directory is opened from the one that has it, without following a
-//! link, and gets the permission to be emptied first.
+//! link, and gets the permission to be emptied first. They can be as deep as the program liked, see
+//! [`Descent`].
 
 #[cfg(not(target_os = "linux"))]
 mod macos;
 
-use std::ffi::{CStr, OsStr};
+use std::ffi::{CStr, CString, OsStr};
 use std::io;
+use std::mem::replace;
 use std::os::fd::{AsFd, OwnedFd};
 use std::os::unix::ffi::OsStrExt as _;
 use std::path::{Path, PathBuf};
@@ -19,6 +21,7 @@ use rustix::path::Arg;
 
 #[cfg(not(target_os = "linux"))]
 pub(crate) use self::macos::make_writable;
+use crate::descent::Descent;
 
 /// How a directory is opened, so that a link in its place is an error.
 pub(crate) const NO_LINK: OFlags = OFlags::DIRECTORY
@@ -92,12 +95,21 @@ impl Deletion {
         }
     }
 
-    /// Deletes the entry `name` of `parent`, whose path is `path`. Returns whether it is gone, also
-    /// if somebody else has deleted it.
-    fn remove(&mut self, parent: impl AsFd, name: impl Arg + Copy, path: &Path) -> bool {
-        match self.try_to_remove(parent, name, path) {
-            Ok(is_gone) => is_gone,
-            Err(Errno::NOENT) => true,
+    /// Deletes the entry `name` of `parent`, whose path is `path`.
+    fn remove(&mut self, parent: impl AsFd, name: impl Arg + Copy, path: &Path) {
+        let removed = self.unlink(&parent, name).and_then(|dir| match dir {
+            Some((dir, freed)) if self.empty(&dir, path, None)? => {
+                self.remove_dir(parent, name, freed)
+            }
+            _ => Ok(()),
+        });
+        self.is_gone(path, removed);
+    }
+
+    /// Whether what has the `path` is gone, also if somebody else has deleted it.
+    fn is_gone(&mut self, path: &Path, removed: Result<(), Errno>) -> bool {
+        match removed {
+            Ok(()) | Err(Errno::NOENT) => true,
             Err(error) => {
                 self.keep(path, error);
                 false
@@ -105,48 +117,106 @@ impl Deletion {
         }
     }
 
-    /// Returns whether the entry is gone. A directory is not if something in it is left.
-    fn try_to_remove(
+    /// Deletes the entry `name` of `parent`, unless it is a directory. Then this opens it, and also
+    /// returns how many bytes come free with it.
+    fn unlink(
         &mut self,
         parent: impl AsFd,
         name: impl Arg + Copy,
-        path: &Path,
-    ) -> Result<bool, Errno> {
+    ) -> Result<Option<(OwnedFd, u64)>, Errno> {
         let found = statat(&parent, name, AtFlags::SYMLINK_NOFOLLOW)?;
-        let is_dir = FileType::from_raw_mode(found.st_mode) == FileType::Directory;
-        if is_dir {
+        // A block has this size here, whatever the disk has.
+        let bytes = u64::try_from(found.st_blocks).unwrap_or_default() * 512;
+        if FileType::from_raw_mode(found.st_mode) == FileType::Directory {
             make_writable(&parent, name)?;
             let dir = openat(&parent, name, NO_LINK, Mode::empty())?;
-            if !self.empty(&dir, path, None)? {
-                return Ok(false);
-            }
-            unlinkat(&parent, name, AtFlags::REMOVEDIR)?;
-        } else {
-            unlinkat(&parent, name, AtFlags::empty())?;
+            return Ok(Some((dir, bytes)));
         }
+        unlinkat(&parent, name, AtFlags::empty())?;
         self.removed += 1;
-        if is_dir || found.st_nlink == 1 {
-            // A block has this size here, whatever the disk has.
-            self.freed += u64::try_from(found.st_blocks).unwrap_or_default() * 512;
+        if found.st_nlink == 1 {
+            self.freed += bytes;
         }
-        Ok(true)
+        Ok(None)
+    }
+
+    fn remove_dir(&mut self, parent: impl AsFd, name: impl Arg, freed: u64) -> Result<(), Errno> {
+        unlinkat(parent, name, AtFlags::REMOVEDIR)?;
+        self.removed += 1;
+        self.freed += freed;
+        Ok(())
     }
 
     /// Deletes everything in `dir`, whose path is `path`, except `kept`. Returns whether it is gone.
     fn empty(&mut self, dir: &OwnedFd, path: &Path, kept: Option<&CStr>) -> Result<bool, Errno> {
-        let mut is_empty = true;
-        for name in names_in(dir)? {
-            if Some(&*name) != kept {
-                let path = path.join(OsStr::from_bytes(name.to_bytes()));
-                is_empty &= self.remove(dir, &*name, &path);
+        let mut names = names_in(dir)?;
+        names.retain(|name| Some(&**name) != kept);
+        let mut way = Descent::new(dir);
+        let mut path = path.to_owned();
+        let mut level = Level::new(names, 0);
+        let mut above = Vec::new();
+        loop {
+            if let Some(name) = level.names.next() {
+                path.push(OsStr::from_bytes(name.to_bytes()));
+                match self.go_into(&mut way, &name) {
+                    Ok(Some(inner)) => {
+                        above.push(replace(&mut level, inner));
+                        continue;
+                    }
+                    removed => level.is_empty &= self.is_gone(&path, removed.map(drop)),
+                }
+            } else {
+                let Some((outer, name)) = above.pop().zip(way.leave()) else {
+                    return Ok(level.is_empty);
+                };
+                let inner = replace(&mut level, outer);
+                let is_gone = inner.is_empty && {
+                    let here = way.here();
+                    let removed = here.and_then(|here| self.remove_dir(here, &*name, inner.freed));
+                    self.is_gone(&path, removed)
+                };
+                if !is_gone {
+                    level.is_empty = false;
+                }
             }
+            path.pop();
         }
-        Ok(is_empty)
+    }
+
+    /// Deletes `name` in the directory that the `way` leads to. If it is a directory, this goes on
+    /// into it instead, and returns what is to be deleted there.
+    fn go_into(&mut self, way: &mut Descent<'_>, name: &CStr) -> Result<Option<Level>, Errno> {
+        let Some((dir, freed)) = self.unlink(way.here()?, name)? else {
+            return Ok(None);
+        };
+        let names = names_in(&dir)?;
+        way.enter(name, dir)?;
+        Ok(Some(Level::new(names, freed)))
+    }
+}
+
+/// A directory that is being emptied.
+struct Level {
+    /// What is still to be deleted in it.
+    names: std::vec::IntoIter<CString>,
+    /// Whether everything before that is gone.
+    is_empty: bool,
+    /// How many bytes come free with the directory itself.
+    freed: u64,
+}
+
+impl Level {
+    fn new(names: Vec<CString>, freed: u64) -> Self {
+        Self {
+            names: names.into_iter(),
+            is_empty: true,
+            freed,
+        }
     }
 }
 
 /// The names in `dir`, read before anything there changes.
-fn names_in(dir: &OwnedFd) -> Result<Vec<std::ffi::CString>, Errno> {
+fn names_in(dir: &OwnedFd) -> Result<Vec<CString>, Errno> {
     let names = Dir::read_from(dir)?.map(|entry| Ok(entry?.file_name().to_owned()));
     let mut names: Vec<_> = names.collect::<Result<_, Errno>>()?;
     names.retain(|name| ![c".", c".."].contains(&&**name));
@@ -172,8 +242,10 @@ mod tests {
     use std::os::unix::fs::{MetadataExt, PermissionsExt, symlink};
 
     use nook_test_support::TempHome;
+    use rustix::fs::mkdirat;
 
     use super::*;
+    use crate::descent::tests::{LEVELS, make_deep};
 
     fn delete_others(dir: &Path, kept: &CStr) -> Deletion {
         let mut deletion = Deletion::default();
@@ -211,6 +283,29 @@ mod tests {
         assert!(mine.join("file").exists());
         set_mode(&mine, 0o700);
         remove_all(&dir).expect("there is nothing");
+    }
+
+    /// More levels than the daemon can have files open, and than a path of the system can have.
+    #[test]
+    fn directories_go_however_deep_they_are() {
+        let home = TempHome::new();
+        let dir = home.path().join("dir");
+        fs::create_dir(&dir).unwrap();
+        let deepest = make_deep(&dir);
+        // The first one is needed again after everything below it.
+        let first = openat(CWD, &dir, NO_LINK, Mode::empty()).unwrap();
+        for parent in [deepest, first] {
+            for name in ["a", "z"] {
+                mkdirat(&parent, name, Mode::RWXU).unwrap();
+            }
+        }
+
+        let mut deletion = Deletion::default();
+        deletion.delete(&dir);
+
+        assert_eq!(deletion.left(), None);
+        assert_eq!(deletion.removed, 1 + LEVELS as u64 + 4);
+        assert!(!dir.exists());
     }
 
     #[test]

@@ -6,7 +6,7 @@ mod common;
 use std::path::{Path, PathBuf};
 use std::process::Output;
 
-use common::StopDaemon;
+use common::{StopDaemon, all_but_the_disk};
 use nook_test_support::{FakeAgent, TempHome, TestRepo, stderr_of, stdout_of};
 
 /// The registered projects `app`, `web`, and `docs`, in folders with these names. When they
@@ -74,7 +74,7 @@ fn a_group_is_made_renamed_and_removed_and_its_projects_keep_their_tasks() {
     fixture.succeed(&["run", "a prompt", "--wait"]);
     let show = || {
         (
-            fixture.succeed(&["status", "1", "--json"]),
+            all_but_the_disk(&fixture.succeed(&["status", "1", "--json"])),
             fixture.succeed(&["task", "log", "1"]),
         )
     };

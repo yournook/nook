@@ -1,15 +1,17 @@
 //! What the worktrees of a project take on the disk, in the dialog about it. The daemon is asked
-//! once, when the dialog opens. It answers with the last numbers and measures nothing for that.
+//! when the dialog opens and then every few seconds, because Nook can have measured or removed
+//! output meanwhile. It answers with the last numbers and measures nothing for that.
 
 use std::time::SystemTime;
 
 use nook_client::text::{one_line, project_disk_use};
 use nook_core::disk_use::ProjectDiskUse;
-use nook_core::project::ProjectName;
 use nook_core::protocol::Request;
 
+use super::Change;
 use crate::app::App;
 use crate::asker::{Ask, Then};
+use crate::details::disk::Question;
 use crate::text::wrap_words;
 
 /// How many rows it has at least, so that nothing moves when the answer comes.
@@ -35,16 +37,38 @@ pub(crate) fn rows(said: Option<&Said>, room: usize, now: SystemTime) -> Vec<Str
 }
 
 impl App {
-    /// Asks what the worktrees of `project` take, for the dialog `form`.
-    pub(super) fn ask_disk(&mut self, form: u64, project: ProjectName) {
-        let request = Request::ListTasks { project };
-        self.asks.push(Ask::daemon(request, Then::Disk { form }));
+    /// Asks what the worktrees take, for the open dialog about their project: at once, and then
+    /// each time that some time has passed since.
+    pub(crate) fn follow_project_disk(&mut self) {
+        let Some(form) = &mut self.project_form else {
+            return;
+        };
+        let Change::Rename(project) = &form.change else {
+            return;
+        };
+        let last = form.disk_asked.as_ref();
+        if last.is_some_and(|last| !last.is_due(self.clock)) {
+            return;
+        }
+        form.disk_asked = Some(Question::new(self.clock));
+        let request = Request::ListTasks {
+            project: project.clone(),
+        };
+        let then = Then::Disk { form: form.number };
+        self.asks.push(Ask::daemon(request, then));
     }
 
-    /// Takes in what the daemon said, if the dialog `form` is still open.
+    /// Takes in what the daemon said, if the dialog `form` is still open. If that is an error, the
+    /// numbers from before stay, with their age.
     pub(crate) fn disk_answered(&mut self, form: u64, said: Said) {
         let open = self.project_form.as_mut();
-        if let Some(open) = open.filter(|open| open.number == form) {
+        let Some(open) = open.filter(|open| open.number == form) else {
+            return;
+        };
+        if let Some(question) = &mut open.disk_asked {
+            question.is_answered = true;
+        }
+        if said.is_ok() || !matches!(open.disk, Some(Ok(Some(_)))) {
             open.disk = Some(said);
         }
     }

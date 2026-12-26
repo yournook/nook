@@ -170,6 +170,8 @@ struct Inner {
     questions: Mutex<follow::Questions>,
     /// What the worktrees took on the disk last.
     measures: Mutex<disk::Measures>,
+    /// Wakes the one that measures them, after Nook has removed output.
+    reclaimed: Notify,
 }
 
 /// The tasks that are running.
@@ -296,6 +298,7 @@ impl Scheduler {
             job_ends: Mutex::default(),
             questions: Mutex::default(),
             measures: Mutex::default(),
+            reclaimed: Notify::new(),
         }))
     }
 

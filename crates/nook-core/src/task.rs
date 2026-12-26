@@ -5,6 +5,7 @@ pub(crate) mod fold;
 pub(crate) mod history;
 mod lost_conversation;
 mod needs;
+mod worktrees;
 
 use std::fmt;
 use std::path::PathBuf;
@@ -35,6 +36,7 @@ use crate::retry::auto::AutoRetries;
 
 pub use lost_conversation::BeforeResume;
 pub use needs::Need;
+pub use worktrees::Worktrees;
 
 /// The ID of a task, a sequential number per project starting at 1.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -420,6 +422,10 @@ pub struct Task {
     /// follows the project knows it, see [`LiveTasks`](crate::subscription::LiveTasks).
     #[serde(skip)]
     pub no_room: Option<Box<NoRoom>>,
+    /// The worktrees that it has had. Only the daemon looks for them on the disk, so a
+    /// [`Snapshot`](crate::protocol::Snapshot) does not have them.
+    #[serde(skip)]
+    pub worktrees: Worktrees,
 }
 
 impl Task {
@@ -563,7 +569,7 @@ pub(crate) mod samples {
     use std::path::PathBuf;
     use std::time::UNIX_EPOCH;
 
-    use super::{Task, TaskId, TaskState};
+    use super::{Task, TaskId, TaskState, Worktrees};
     use crate::event::IssueChange;
     use crate::queue::{Priority, PrioritySource};
     use crate::retry::auto::AutoRetries;
@@ -617,6 +623,7 @@ pub(crate) mod samples {
             start_failed: None,
             activity: None,
             no_room: None,
+            worktrees: Worktrees::default(),
         }
     }
 }

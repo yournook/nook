@@ -47,6 +47,16 @@ pub fn succeed(output: &Output) -> String {
     String::from_utf8_lossy(&output.stdout).into_owned()
 }
 
+/// What `nook status <id> --json` printed, but for what the worktree takes on the disk. The daemon
+/// measures that when it likes, so it can be another number, or none, a moment later.
+#[track_caller]
+pub fn all_but_the_disk(printed: &str) -> Value {
+    let mut status: Value = serde_json::from_str(printed).expect("the output is JSON");
+    let task = status["task"].as_object_mut().expect("it is about a task");
+    task.remove("disk").expect("it has the field, also if null");
+    status
+}
+
 /// The standard error of a nook that failed.
 #[track_caller]
 pub fn fail(output: &Output) -> String {

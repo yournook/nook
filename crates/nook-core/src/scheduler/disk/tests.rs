@@ -1,12 +1,17 @@
+use std::os::unix::fs::{PermissionsExt as _, symlink};
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc;
-use std::time::UNIX_EPOCH;
+use std::time::{Instant, UNIX_EPOCH};
 
-use nook_test_support::{TestRepo, wait_until_exists};
+use nook_test_support::{TempHome, TestRepo, wait_until_exists};
 use tokio::sync::oneshot;
 use tokio::time::timeout;
 
 use super::super::fixture::{App, DEADLINE, until};
 use super::*;
+use crate::delete::remove_all;
+use crate::descent::tests::make_deep;
 use crate::lock::ProjectLock;
 use crate::scheduler::Work;
 use crate::task::TaskState;
@@ -129,7 +134,7 @@ async fn output_that_is_not_measured_to_its_end_has_no_number() {
     let app = that_builds();
     let task = app.run("build").await;
     // Nook can remove what is so deep, but does not measure it.
-    fs::create_dir_all(task.worktree.join("out").join("d/".repeat(110))).unwrap();
+    make_deep(&task.worktree.join("out"));
     let place = due(&app, Duration::ZERO).await.pop().unwrap();
     let mut go_on = || true;
     let outputs =
@@ -142,10 +147,12 @@ async fn output_that_is_not_measured_to_its_end_has_no_number() {
     assert_eq!(disk.reclaimable_bytes, None);
     let sum = sum_of(&app).await;
     assert_eq!((sum.incomplete, sum.reclaimable_unknown), (1, 0));
+    // Not every way to delete the home gets that deep.
+    remove_all(&task.worktree).unwrap();
 }
 
 #[test]
-fn a_number_is_old_after_a_run_after_a_removal_and_after_a_day() {
+fn a_number_is_old_after_a_run_and_after_a_day() {
     let measured_at = UNIX_EPOCH + LONGEST;
     let measure = |runs, is_complete, reclaimable_bytes| Measure {
         which: Which {
@@ -163,11 +170,10 @@ fn a_number_is_old_after_a_run_after_a_removal_and_after_a_day() {
         },
     };
     for (measure, limit) in [
-        (measure(Some(2), true, Some(0)), LONGEST),
-        (measure(Some(2), true, None), PARTLY),
-        (measure(Some(2), false, Some(0)), PARTLY),
-        (measure(Some(1), true, Some(0)), SHORTEST),
-        (measure(None, true, Some(0)), SHORTEST),
+        (measure(2, true, Some(0)), LONGEST),
+        (measure(2, true, None), PARTLY),
+        (measure(2, false, Some(0)), PARTLY),
+        (measure(1, true, Some(0)), SHORTEST),
     ] {
         let is_old = |now| measure.is_old(2, now);
         let instant = Duration::from_millis(1);
@@ -214,26 +220,281 @@ async fn a_worktree_is_left_alone_while_its_task_runs_and_its_old_number_stays()
     assert!(due(&app, SHORTEST).await.is_empty());
 }
 
-#[tokio::test]
-async fn a_number_is_old_once_output_was_removed_also_while_it_is_measured() {
-    let app = that_builds();
-    let task = app.run("build").await;
-    let place = due(&app, Duration::ZERO).await.pop().unwrap();
-    measure_at(&app, &place);
-    assert!(due(&app, SHORTEST).await.is_empty());
-
-    // A day after the run, its output goes.
+/// As if the disk were full, so that all output that nobody uses goes.
+async fn reclaim(app: &App) {
     let reclaim = |this: &Scheduler| this.reclaim_until(|| false);
     app.scheduler.blocking(reclaim).await;
-    assert!(!task.worktree.join("out").exists());
-    assert_eq!(due(&app, SHORTEST).await.len(), 1);
+}
 
-    let (scheduler, project) = (app.scheduler.clone(), app.project.clone());
-    app.scheduler.measure_now(&app.project, &place, &mut || {
-        scheduler.note_reclaimed(&project, task.id);
-        true
+#[tokio::test]
+async fn output_that_nook_has_removed_is_not_offered_any_longer() {
+    let app = that_builds();
+    let task = app.run("build").await;
+    measure_after(&app, Duration::ZERO).await;
+    assert!(sum_of(&app).await.reclaimable_bytes >= BIG);
+
+    reclaim(&app).await;
+
+    assert!(!task.worktree.join("out").exists());
+    assert_eq!(disk_of(&app, task.id).await, None);
+    let says = sum_of(&app).await.describe();
+    assert_eq!(says, "1 worktree, not measured yet");
+    assert_eq!(measure_after(&app, Duration::ZERO).await, [task.id]);
+    let disk = disk_of(&app, task.id).await.unwrap();
+    assert_eq!(disk.reclaimable_bytes, Some(0));
+
+    // There is nothing more to remove, so the number stays.
+    reclaim(&app).await;
+    assert_eq!(disk_of(&app, task.id).await, Some(disk));
+}
+
+#[tokio::test]
+async fn a_number_from_while_nook_removes_output_does_not_count() {
+    let app = that_builds();
+    let task = app.run("build").await;
+    let other = app.run("build").await;
+    let places = due(&app, Duration::ZERO).await;
+    let [of_other, of_task] = &places[..] else {
+        panic!("both are due");
+    };
+    assert_eq!((of_other.task.id, of_task.task.id), (other.id, task.id));
+    let begin = || {
+        let mut removal = app.scheduler.begin_removal(&app.project, task.id);
+        removal.is_gone = true;
+        removal
+    };
+    measure_at(&app, of_task);
+    measure_at(&app, of_other);
+
+    let removal = begin();
+    assert!(!is_measured(&app, task.id));
+    assert!(is_measured(&app, other.id), "nothing of that one goes");
+    measure_at(&app, of_task);
+    assert!(!is_measured(&app, task.id), "it is still going on");
+    drop(removal);
+    measure_at(&app, of_task);
+    assert!(is_measured(&app, task.id));
+
+    // It begins, or begins and ends, while this one measures.
+    for ends in [false, true] {
+        drop(begin());
+        let mut removal = None;
+        let mut measures = false;
+        app.scheduler.measure_now(&app.project, of_task, &mut || {
+            if !measures {
+                measures = true;
+                removal = (!ends).then_some(begin());
+            }
+            true
+        });
+        assert!(measures && !is_measured(&app, task.id), "{ends}");
+        drop(removal);
+    }
+}
+
+#[tokio::test]
+async fn output_that_cannot_be_removed_keeps_its_number_and_is_not_measured_again_and_again() {
+    let app = that_builds();
+    let task = app.run("build").await;
+    measure_after(&app, Duration::ZERO).await;
+    let before = disk_of(&app, task.id).await;
+    assert!(before.is_some());
+    let removal = app.scheduler.begin_removal(&app.project, task.id);
+    assert_eq!(disk_of(&app, task.id).await, None, "nobody can tell yet");
+    drop(removal);
+    assert_eq!(disk_of(&app, task.id).await, before);
+
+    let set = |mode| {
+        let mode = fs::Permissions::from_mode(mode);
+        fs::set_permissions(&task.worktree, mode).unwrap();
+    };
+    set(0o500);
+    if fs::write(task.worktree.join("probe"), "").is_ok() {
+        // Root can change everything.
+        return;
+    }
+    reclaim(&app).await;
+    set(0o700);
+
+    assert!(task.worktree.join("out/built").exists());
+    assert_eq!(disk_of(&app, task.id).await, before);
+    let woken = timeout(Duration::ZERO, app.scheduler.0.reclaimed.notified());
+    assert!(woken.await.is_err(), "there is nothing new to measure");
+}
+
+#[tokio::test]
+async fn output_that_cannot_be_searched_is_not_said_to_stay() {
+    let app = that_builds();
+    let task = app.run("build").await;
+    let closed = task.worktree.join("out/closed");
+    fs::create_dir(&closed).unwrap();
+    let set = |mode| fs::set_permissions(&closed, fs::Permissions::from_mode(mode)).unwrap();
+    set(0o000);
+    if fs::read_dir(&closed).is_ok() {
+        // Root can read everything.
+        return;
+    }
+    measure_after(&app, Duration::ZERO).await;
+    let disk = disk_of(&app, task.id).await.unwrap();
+    assert_eq!(disk.reclaimable_bytes, None);
+
+    set(0o700);
+    assert_eq!(measure_after(&app, PARTLY).await, [task.id]);
+    let disk = disk_of(&app, task.id).await.unwrap();
+    assert!(disk.reclaimable_bytes >= Some(BIG), "{disk:?}");
+}
+
+/// What the link leads to can be on a disk that is away.
+#[tokio::test]
+async fn a_worktree_that_somebody_puts_elsewhere_counts_but_is_not_measured() {
+    let app = that_builds();
+    let task = app.run("build").await;
+    measure_after(&app, Duration::ZERO).await;
+    let elsewhere = app.home.path().join("elsewhere");
+    fs::rename(&task.worktree, &elsewhere).unwrap();
+    for leads_to in [elsewhere.clone(), app.home.path().join("none")] {
+        symlink(&leads_to, &task.worktree).unwrap();
+        assert!(due(&app, LONGEST).await.is_empty(), "{leads_to:?}");
+        assert_eq!(disk_of(&app, task.id).await, None, "{leads_to:?}");
+        let says = sum_of(&app).await.describe();
+        assert_eq!(says, "1 worktree, not measured yet", "{leads_to:?}");
+        fs::remove_file(&task.worktree).unwrap();
+    }
+
+    fs::rename(&elsewhere, &task.worktree).unwrap();
+    assert_eq!(measure_after(&app, Duration::ZERO).await, [task.id]);
+}
+
+#[tokio::test]
+async fn a_new_number_comes_as_soon_as_nook_has_removed_output() {
+    let app = that_builds();
+    let task = app.run("build").await;
+    let measuring = tokio::spawn(app.scheduler.clone().measure_worktrees(DEADLINE * 60));
+    until("it is measured", || is_measured(&app, task.id)).await;
+    reclaim(&app).await;
+    until("it is measured again", || is_measured(&app, task.id)).await;
+    let disk = disk_of(&app, task.id).await.unwrap();
+    assert_eq!(disk.reclaimable_bytes, Some(0));
+    measuring.abort();
+}
+
+#[tokio::test]
+async fn after_one_hang_the_rest_of_that_disk_waits_and_another_one_goes_on() {
+    let app = that_builds();
+    let task = app.run("build").await;
+    let (answer, answered) = mpsc::channel::<()>();
+    let mut stuck = Stuck::new(Duration::from_millis(1));
+    let away = [Some(1), Some(1)];
+    let hangs = move |_: &mut dyn FnMut() -> bool| answered.recv().is_ok();
+    assert_eq!(stuck.run(away, "another project", hangs).await, None);
+
+    stuck.patience = DEADLINE;
+    let measure = app
+        .scheduler
+        .measure_project(&app.project, away, &mut stuck);
+    measure.await;
+    assert!(!is_measured(&app, task.id));
+    let here = [Some(2), Some(1)];
+    let measure = app
+        .scheduler
+        .measure_project(&app.project, here, &mut stuck);
+    measure.await;
+    assert!(is_measured(&app, task.id));
+    drop(answer);
+}
+
+#[tokio::test]
+async fn nobody_waits_for_a_disk_that_does_not_even_say_what_it_is() {
+    let app = that_builds();
+    let task = app.run("build").await;
+    let repo = TestRepo::init(app.home.path().join("aaa"));
+    app.home.register_project("aaa", repo.path());
+    let away = app.nook.worktrees(&app.project);
+    let (answer, answered) = mpsc::channel::<()>();
+    let answered = Arc::new(Mutex::new(answered));
+    let (asked_here, asked_away) = (Arc::new(AtomicUsize::new(0)), Arc::new(AtomicUsize::new(0)));
+    let (here, there) = (asked_here.clone(), asked_away.clone());
+    let disks_of = move |paths: &[PathBuf; 2]| {
+        if paths[0] == away {
+            there.fetch_add(1, Ordering::SeqCst);
+            let _ = answered.lock().unwrap().recv();
+        } else {
+            here.fetch_add(1, Ordering::SeqCst);
+        }
+        disks_of(paths)
+    };
+    let often = Duration::from_millis(1);
+    let measuring = tokio::spawn(app.scheduler.clone().measure_on(often, disks_of));
+    let asked = |of: &AtomicUsize| of.load(Ordering::SeqCst);
+    until("the other one goes on", || asked(&asked_here) > 2).await;
+    assert_eq!(asked(&asked_away), 1, "one thread waits for it");
+    assert!(!is_measured(&app, task.id));
+
+    answer.send(()).unwrap();
+    until("it is measured", || is_measured(&app, task.id)).await;
+    until("it is asked again", || asked(&asked_away) > 1).await;
+    drop(answer);
+    measuring.abort();
+}
+
+#[tokio::test]
+async fn a_project_that_is_added_again_does_not_wait_for_the_disk_it_was_on() {
+    let app = that_builds();
+    let [away, here] = ["away", "here"].map(|name| {
+        let repo = TestRepo::init(app.home.path().join(name));
+        repo.path().join(".git").canonicalize().unwrap()
     });
-    assert_eq!(due(&app, SHORTEST).await.len(), 1);
+    app.home.register_project("aaa", away.parent().unwrap());
+    let (answer, answered) = mpsc::channel::<()>();
+    let answered = Arc::new(Mutex::new(answered));
+    let asked = Arc::new(Mutex::new(Vec::new()));
+    let (asks, on_it) = (asked.clone(), away.clone());
+    let disks_of = move |paths: &[PathBuf; 2]| {
+        asks.lock().unwrap().push(paths[1].clone());
+        if paths[1] == on_it {
+            let _ = answered.lock().unwrap().recv();
+        }
+        disks_of(paths)
+    };
+    let often = Duration::from_millis(1);
+    let measuring = tokio::spawn(app.scheduler.clone().measure_on(often, disks_of));
+    let is_asked = |of: &PathBuf| asked.lock().unwrap().contains(of);
+    until("it is asked about the first one", || is_asked(&away)).await;
+
+    let registry = app.home.nook_dir().join("projects.toml");
+    let text = fs::read_to_string(&registry).unwrap();
+    let [from, to] = [&away, &here].map(|path| path.to_str().unwrap());
+    assert!(text.contains(from));
+    fs::write(&registry, text.replace(from, to)).unwrap();
+
+    until("it is asked about the second one", || is_asked(&here)).await;
+    drop(answer);
+    measuring.abort();
+}
+
+#[test]
+fn what_is_not_there_yet_is_on_the_disk_of_what_is() {
+    let home = TempHome::new();
+    let disk = |path: &Path| Some(fs::metadata(path).unwrap().dev());
+    let devices = Path::new("/dev");
+    let paths = [home.path().join("none/deeper"), devices.to_owned()];
+    let found = disks_of(&paths);
+    assert_eq!(found, [disk(home.path()), disk(devices)]);
+    assert_ne!(found[0], found[1]);
+}
+
+#[tokio::test]
+async fn one_task_that_cannot_be_read_does_not_keep_the_sum() {
+    let app = that_builds();
+    let first = app.run("build").await;
+    drop_task(&app, first.id).await;
+    let second = app.run("build").await;
+    let add = "INSERT INTO events (task_id, kind, data, recorded_at) VALUES (?1, 'new', '{}', 0)";
+    let store = app.open_store();
+    store.conn().execute(add, [first.id.get()]).unwrap();
+    assert!(store.history(first.id).is_err());
+    assert_eq!(measure_after(&app, Duration::ZERO).await, [second.id]);
+    assert_eq!(sum_of(&app).await.incomplete, 0);
 }
 
 #[tokio::test]
@@ -314,7 +575,7 @@ async fn a_disk_that_is_away_changes_nothing_of_what_is_known() {
     let worktrees = open.worktree.parent().unwrap();
     let disk = app.home.path().join("disk");
     fs::rename(worktrees, &disk).unwrap();
-    std::os::unix::fs::symlink(app.home.path().join("none"), worktrees).unwrap();
+    symlink(app.home.path().join("none"), worktrees).unwrap();
     assert!(due(&app, LONGEST).await.is_empty());
     assert_eq!(sum_of(&app).await, before);
 
@@ -487,8 +748,9 @@ async fn a_measure_ends_with_the_daemon() {
 
 fn is_measured(app: &App, id: TaskId) -> bool {
     let key = (app.project.clone(), id);
-    app.scheduler
-        .with_measures(|measures| measures.last.contains_key(&key))
+    app.scheduler.with_measures(|measures| {
+        measures.removed(&key).is_some() && measures.last.contains_key(&key)
+    })
 }
 
 #[tokio::test]
@@ -512,4 +774,33 @@ async fn a_worktree_is_measured_after_a_run_and_from_time_to_time() {
     until("it is measured again", || is_measured(task.id)).await;
     { app.scheduler.0.measures.lock().unwrap() }.last.clear();
     until("no run has ended since", || is_measured(task.id)).await;
+}
+
+/// Prints how long the sum of a project with 1,000 closed tasks takes, next to the list of them.
+#[tokio::test]
+#[ignore = "it makes 1,000 tasks and only prints"]
+async fn how_long_the_sum_with_1_000_closed_tasks_takes() {
+    let app = that_builds();
+    let task = app.run("build").await;
+    drop_task(&app, task.id).await;
+    app.run("build").await;
+    let store = app.open_store();
+    let copied = store.conn().execute(
+        "WITH RECURSIVE ids(id) AS (SELECT 3 UNION ALL SELECT id + 1 FROM ids WHERE id < 1001) \
+         INSERT INTO events (task_id, kind, data, recorded_at) \
+         SELECT ids.id, kind, data, recorded_at FROM ids, events WHERE task_id = 1 \
+         ORDER BY ids.id, seq",
+        [],
+    );
+    let copied = copied.unwrap();
+    assert_eq!(store.tasks().unwrap().len(), 1001);
+    for _ in 0..5 {
+        let since = Instant::now();
+        app.scheduler.tasks(&app.project).await.unwrap();
+        let list = since.elapsed();
+        let since = Instant::now();
+        let sum = sum_of(&app).await;
+        let took = since.elapsed();
+        println!("{copied} events: the list {list:?}, the sum {took:?}, {sum:?}");
+    }
 }

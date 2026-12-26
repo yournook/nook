@@ -988,8 +988,8 @@ never stops a process of the system.
 
 ## 22. Measuring a worktree
 
-Measured on 2026-12-26 on the Mac of section 17, on APFS, with a debug build, while other tasks
-were building. The worktree had 100,000 files of 10 bytes in 1,000 directories, and the system had
+Measured on 2026-12-27 on the Mac of section 17, on APFS, with a debug build, while other tasks
+could use the machine. The worktree had 100,000 files of 10 bytes in 1,000 directories, and the system had
 their entries in its cache. To repeat it:
 
 ```sh
@@ -998,11 +998,12 @@ cargo test -p nook-core --lib how_long_100_000 -- --ignored --nocapture
 
 | | Time |
 | --- | --- |
-| Without rests | 0.35 s |
-| As the daemon does it, with rests | 2.9 s |
+| Without rests | 0.28 s |
+| As the daemon does it, with rests | 1.7 s |
 
 - The first row is also the most CPU time that it can take, because one thread does it. So a
-  measure takes about an eighth of one core, for 3 s.
+  measure takes about a sixth of one core, for 2 s. A day before, while others were building, it
+  was 0.35 s and 2.9 s.
 - It was not measured with an empty cache or on Linux. There the bursts take longer, and the rests
   grow with them.
 

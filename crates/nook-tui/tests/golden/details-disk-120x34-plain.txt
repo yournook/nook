@@ -12,8 +12,8 @@
     ┃│   ccccccc Use the new logger               │ │ can be clones of others, such as those of a cache, and then │┃  │
     ┃│ changes  1 file                            │ │ much less comes free.                                       │┃──╯
     ┃│   src/mailer.rs                     +12 -5 │ │                                                             │┃
-    ┃│ disk                                       │ │ Nook measures a worktree after a run and once a day, not    │┃
-    ┃│ ▸ 6.1 GB, up to 5.8 GB can go       3m ago │ │ while you look.                                             │┃
+    ┃│ disk                                       │ │ Nook measures a worktree after a run, after it has removed  │┃
+    ┃│ ▸ 6.1 GB, up to 5.8 GB can go       3m ago │ │ output, and once a day, not because you look.               │┃
     ┃│ logs                                       │ │                                                             │┃
     ┃│   setup                                    │ │                                                             │┃
     ┃│   agent                                    │ │                                                             │┃

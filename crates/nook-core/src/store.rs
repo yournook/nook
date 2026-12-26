@@ -263,13 +263,8 @@ impl Folded {
             Ok(recorded) => fold_unarranged(&mut self.tasks, &recorded),
             Err(error) => {
                 tracing::error!(task = %stored.task, error = describe(&error), "left out an event");
-                if stored.kind == "state_changed"
-                    && let Some(task) = self.tasks.get_mut(&stored.task)
-                {
-                    task.lose_state(error.to_string());
-                    return true;
-                }
-                false
+                let task = self.tasks.get_mut(&stored.task);
+                task.is_some_and(|task| task.miss(&stored.kind, error.to_string()))
             }
         }
     }

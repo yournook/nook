@@ -1,6 +1,6 @@
 //! Work on a disk that may never answer.
 
-use std::fmt::Debug;
+use std::fmt::Display;
 use std::sync::mpsc;
 use std::thread::{Builder, JoinHandle};
 use std::time::Duration;
@@ -12,23 +12,24 @@ use tokio::time::timeout;
 #[derive(Debug)]
 pub(super) struct Stuck<K> {
     /// How long work may give no sign.
-    patience: Duration,
+    pub(super) patience: Duration,
     /// The threads that gave none, each with what it is about.
     threads: Vec<(K, JoinHandle<()>)>,
 }
 
-impl<K: Debug + PartialEq> Stuck<K> {
+impl<K: PartialEq> Stuck<K> {
     pub(super) fn new(patience: Duration) -> Self {
         let threads = Vec::new();
         Self { patience, threads }
     }
 
-    /// Does `work`, which is about `key`, and returns what it returns. `work` gets what gives a sign
-    /// and says whether to go on. Without a sign for too long, its thread is left alone, and ends
-    /// as soon as it gives one. Returns `None` then, and as long as that thread hangs.
+    /// Does `work` for `whom`, which is about `key`, and returns what it returns. `work` gets what
+    /// gives a sign and says whether to go on. Without a sign for too long, its thread is left alone,
+    /// and ends as soon as it gives one. Returns `None` then, and as long as that thread hangs.
     pub(super) async fn run<T: Send + 'static>(
         &mut self,
         key: K,
+        whom: impl Display,
         work: impl FnOnce(&mut dyn FnMut() -> bool) -> T + Send + 'static,
     ) -> Option<T> {
         self.threads.retain(|(_, thread)| !thread.is_finished());
@@ -46,8 +47,8 @@ impl<K: Debug + PartialEq> Stuck<K> {
             Ok(thread) => {
                 if !until_ended(signs, self.patience).await {
                     tracing::warn!(
-                        ?key,
-                        "the disk does not answer while Nook looks at worktrees"
+                        "the disk does not answer while Nook looks at worktrees of {whom}, and it \
+                         measures none on that disk until it does"
                     );
                     self.threads.push((key, thread));
                 }
@@ -85,13 +86,13 @@ mod tests {
             answered.recv().unwrap();
             says.send(go_on()).unwrap();
         };
-        assert_eq!(stuck.run("away", hangs).await, None);
+        assert_eq!(stuck.run("away", "app", hangs).await, None);
 
         // It is not tried again meanwhile, and the others are done.
         stuck.patience = DEADLINE;
-        assert_eq!(stuck.run("away", |_| 1).await, None);
+        assert_eq!(stuck.run("away", "app", |_| 1).await, None);
         assert_eq!(
-            stuck.run("here", |go_on| (go_on(), 2)).await,
+            stuck.run("here", "app", |go_on| (go_on(), 2)).await,
             Some((true, 2))
         );
 
@@ -99,7 +100,7 @@ mod tests {
         answer.send(()).unwrap();
         assert!(!said.recv().unwrap(), "nobody wants it any more");
         until("the thread ends", || stuck.threads[0].1.is_finished()).await;
-        assert_eq!(stuck.run("away", |_| 1).await, Some(1));
+        assert_eq!(stuck.run("away", "app", |_| 1).await, Some(1));
         assert!(stuck.threads.is_empty());
     }
 

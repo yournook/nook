@@ -77,11 +77,13 @@ impl<'a> Output<'a> {
     }
 
     /// Moves the directory to `trash`. Returns whether it is there. If Git sees a difference,
-    /// something in it was not ignored or is tracked by now, and it goes back.
+    /// something in it was not ignored or is tracked by now, and it goes back. So it does if
+    /// somebody has made a repository in it since it was looked up.
     ///
     /// # Errors
     ///
-    /// Fails if the directory cannot be moved, or if git fails. It is in the worktree then.
+    /// Fails if the directory cannot be moved, or if git fails. It is in the worktree then, or still
+    /// in `trash` if it could not go back, which must not be deleted without another search.
     pub(crate) fn move_to(self, trash: &mut Trash) -> Result<bool, Error> {
         let Self {
             git,
@@ -101,7 +103,11 @@ impl<'a> Output<'a> {
             .map_err(failed)?;
         trash.moved += 1;
         let after = status(git);
-        if after.as_ref().is_ok_and(|after| *after == before) {
+        let mut go_on = || ControlFlow::Continue(());
+        if after.as_ref().is_ok_and(|after| *after == before)
+            && openat(&trash.handle, &moved, NO_LINK, Mode::empty())
+                .is_ok_and(|inside| !can_have_repository(&inside, Path::new(&name), &mut go_on))
+        {
             return Ok(true);
         }
         let back = |name: &OsString| renameat(&trash.handle, &moved, &parent, name);
@@ -122,16 +128,24 @@ impl<'a> Output<'a> {
 ///
 /// # Errors
 ///
-/// Fails as [`Output::find`] does.
+/// Fails as [`Output::find`] does, and also if `dir` cannot be searched: that can be over soon.
 pub(crate) fn can_go(
     git: &TaskGit,
     dir: &Path,
     kept: &[PathBuf],
     pace: &mut Pace<'_>,
 ) -> Result<bool, Error> {
-    let found = ignored(git, dir, kept)?;
-    let mut step = || pace.step();
-    Ok(found.is_some_and(|(_, _, inside)| !can_have_repository(&inside, dir, &mut step)))
+    let Some((_, _, inside)) = ignored(git, dir, kept)? else {
+        return Ok(false);
+    };
+    match has_repository(&inside, &mut || pace.step()) {
+        Ok(has) => Ok(!has),
+        Err(Errno::CANCELED) => Ok(false),
+        Err(error) => Err(Error::failed(
+            format!("could not search {} for a repository", dir.display()),
+            io::Error::from(error),
+        )),
+    }
 }
 
 /// Looks up `dir`, which has to be a directory that Git ignores with everything in it and that has
@@ -213,7 +227,7 @@ fn look_up(worktree: &Path, dir: &Path) -> Result<Option<LookedUp>, Errno> {
 /// before each entry, ends it.
 fn has_repository(dir: &OwnedFd, step: &mut dyn FnMut() -> ControlFlow<()>) -> Result<bool, Errno> {
     let mut found = Ok(false);
-    let _ = walk(dir, (), usize::MAX, &mut |(), seen| {
+    let _ = walk(dir, (), &mut |(), seen| {
         if step().is_break() {
             found = Err(Errno::CANCELED);
             return ControlFlow::Break(());
@@ -231,7 +245,8 @@ fn has_repository(dir: &OwnedFd, step: &mut dyn FnMut() -> ControlFlow<()>) -> R
 impl Trash {
     /// Makes an empty one in `parent`, the directory for the temporary files of the task, so
     /// that it goes with the task if Nook is killed. What is there from an earlier one is
-    /// deleted. That one may still be deleting it, so each has a name of its own.
+    /// deleted, unless it can have a repository. That one may still be deleting it, so each has a
+    /// name of its own.
     ///
     /// The caller holds the [`ProjectLock`](crate::lock::ProjectLock) from here until the last
     /// [`Output::move_to`], so nothing is still on its way to or from an earlier one.
@@ -241,7 +256,7 @@ impl Trash {
         let number = MADE.fetch_add(1, Ordering::Relaxed);
         let dir = parent.join(format!("{TRASH}-{number}"));
         let made = left_in(parent)
-            .and_then(|left| left.iter().try_for_each(|left| remove_all(left)))
+            .and_then(|left| left.iter().try_for_each(|left| delete_left(left)))
             .and_then(|()| fs::create_dir(&dir))
             .and_then(|()| Ok(open(&dir, NO_LINK, Mode::empty())?));
         match made {
@@ -271,6 +286,23 @@ impl Trash {
     }
 }
 
+/// Deletes the earlier [`Trash`] at the path `left`. Nook can have been killed after it had moved
+/// something there and before it had searched that again, so what can have a repository stays.
+fn delete_left(left: &Path) -> io::Result<()> {
+    let mut go_on = || ControlFlow::Continue(());
+    let can_go = open(left, NO_LINK, Mode::empty())
+        .is_ok_and(|inside| !can_have_repository(&inside, left, &mut go_on));
+    if can_go {
+        return remove_all(left);
+    }
+    tracing::warn!(
+        "Nook does not delete {}, which it has moved out of a worktree, because a Git repository \
+         can be in it; move what you need to another place, and delete the rest",
+        left.display()
+    );
+    Ok(())
+}
+
 /// The path of every [`Trash`] in `parent`.
 fn left_in(parent: &Path) -> io::Result<Vec<PathBuf>> {
     let mut left = Vec::new();
@@ -289,8 +321,10 @@ mod tests {
     use std::time::Duration;
 
     use nook_test_support::{TempHome, TestRepo};
+    use rustix::fs::{mkdirat, unlinkat};
 
     use super::*;
+    use crate::descent::tests::make_deep;
 
     struct Fixture {
         git: TaskGit,
@@ -390,12 +424,36 @@ mod tests {
         assert!(fixture.find("sub/cache").is_none(), "a file");
     }
 
+    /// More levels than the daemon can have files open, and than a path of the system can have.
     #[test]
-    fn output_goes_however_deep_it_is() {
+    fn output_goes_however_deep_it_is_and_a_repository_there_is_seen() {
         let fixture = Fixture::new();
-        let deep = format!("out/{}file", "d/".repeat(150));
-        fixture.repo.write(deep, "x");
+        let deepest = make_deep(&fixture.path("out"));
         assert!(fixture.find("out").is_some());
+        mkdirat(&deepest, ".git", Mode::RWXU).unwrap();
+        assert!(fixture.find("out").is_none());
+        unlinkat(&deepest, ".git", AtFlags::REMOVEDIR).unwrap();
+
+        let mut trash = fixture.trash();
+        assert!(fixture.find("out").unwrap().move_to(&mut trash).unwrap());
+        trash.delete().unwrap();
+
+        assert!(!fixture.path("out").exists());
+        assert!(!Trash::is_left(fixture.home.path()));
+    }
+
+    #[test]
+    fn a_repository_that_is_made_after_nook_has_looked_goes_back() {
+        let fixture = Fixture::new();
+        let found = fixture.find("out").unwrap();
+        fixture.repo.write("out/deep/tool/.git/HEAD", "x");
+        let mut trash = fixture.trash();
+
+        assert!(!found.move_to(&mut trash).unwrap());
+        trash.delete().unwrap();
+
+        assert!(fixture.path("out/deep/tool/.git/HEAD").exists());
+        assert!(fixture.path("out/deep/file").exists());
     }
 
     #[test]
@@ -428,9 +486,31 @@ mod tests {
             return;
         }
         let found = fixture.find("out").is_some();
+        let mut go_on = || true;
+        let mut pace = Pace::new(Duration::MAX, &mut go_on);
+        let mut can_go = || can_go(&fixture.git, Path::new("out"), &[], &mut pace);
+        let asked = can_go();
         set(0o700);
         assert!(!found);
+        let says = asked.unwrap_err().to_string();
+        assert_eq!(says, "could not search out for a repository");
+        assert!(can_go().unwrap());
         assert!(fixture.find("out").is_some());
+    }
+
+    /// Nook was killed after it had moved the output and before it looked at it again.
+    #[test]
+    fn a_repository_that_an_earlier_nook_has_moved_out_stays() {
+        let fixture = Fixture::new();
+        let left = |name: &str| fixture.home.path().join(format!("{TRASH}-{name}"));
+        fs::create_dir_all(left("a/0/tool/.git")).unwrap();
+        fs::create_dir_all(left("b/0/deep")).unwrap();
+
+        let trash = fixture.trash();
+
+        assert!(left("a/0/tool/.git").exists());
+        assert!(!left("b").exists());
+        trash.delete().unwrap();
     }
 
     #[test]

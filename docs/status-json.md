@@ -413,7 +413,7 @@ If the command fails, for example because the task does not exist, it prints not
 | [`left_running`](status-json/left-running.md) | array | The steps of every run that left something running when they ended, in the order in which they ended. Empty if Nook noticed nothing. |
 | `pulled` | array | The branches that moved forward to what the remote has while the agent or the checks of a run went on, so that they are [no signal](security-model.md#what-nook-protects). Ordered by run and then by name. If a run had a second agent, because the conversation of the first one was gone, the branches that were pulled during the first one come first. Each item has the `name` of the ref, such as `refs/heads/main`, and the commits `old` and `new`. Empty if there are none. |
 | [`made_by_setup`](status-json/made-by-setup.md) | array | What the setup made and Git does not ignore, sorted by path. Empty if there is nothing. |
-| [`disk`](status-json/disk.md) | object or null | What the worktree of the task took on the disk when Nook measured it last, or null if it has none or was not measured yet. |
+| [`disk`](status-json/disk.md) | object or null | What the worktree of the task took on the disk when Nook measured it last, or null if it has none or was not measured yet, also not since Nook removed output from it. |
 | `logs` | array | The logs that exist in every run, in the order the steps ran. Empty after `nook task delete-logs`. |
 
 `start`:

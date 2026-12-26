@@ -95,8 +95,6 @@ impl Fixture {
         text
     }
 
-    /// Records a task as the daemon would have. Call it while the daemon runs:
-    /// one that starts ends the active tasks and starts the queued ones.
     /// Makes the directory of the worktrees a link to a disk that is not there. So the daemon cannot
     /// tell whether there are any, and says the same before and after it has looked for them.
     fn take_the_worktrees_away(&self) {
@@ -105,6 +103,8 @@ impl Fixture {
         symlink(self.home.path().join("none"), worktrees).unwrap();
     }
 
+    /// Records a task as the daemon would have. Call it while the daemon runs:
+    /// one that starts ends the active tasks and starts the queued ones.
     fn record(&self, task: Recorded) -> TaskId {
         let nook = NookDir::new(self.home.nook_dir());
         let mut store = EventStore::open(&nook, &project()).expect("the store should open");

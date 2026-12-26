@@ -27,9 +27,9 @@ use crate::delete::NO_LINK;
 /// How long it works before it rests, see [`Pace`].
 pub(crate) const BURST: Duration = Duration::from_millis(5);
 
-/// How many directories deep it goes. Each one on the way down stays open, and the daemon needs
-/// some of the files that it can have open for other things.
-const DEEPEST: usize = 100;
+/// How long the path of a directory in the worktree can be. No system looks up a longer one at the
+/// end, and those of a deep chain would take a lot of memory.
+const LONGEST_PATH: usize = 4096;
 
 /// The number of the top directory of each subvolume of Btrfs. One in the worktree looks like
 /// another file system but belongs to the worktree. It is not entered, and the sum says so.
@@ -205,7 +205,7 @@ impl<'a> Tally<'a> {
     }
 
     /// Counts the directory `name` in the one at the place `of`. Returns its place, unless it is on
-    /// another file system.
+    /// another file system or too deep.
     fn look_at_folder(&mut self, of: usize, name: &CStr, stat: &Stat) -> Option<usize> {
         let folder = &self.folders[of];
         if i128::from(stat.st_dev) != self.device {
@@ -215,6 +215,10 @@ impl<'a> Tally<'a> {
             return None;
         }
         let path = folder.path.join(OsStr::from_bytes(name.to_bytes()));
+        if path.as_os_str().len() > LONGEST_PATH {
+            self.miss(folder.is_output);
+            return None;
+        }
         let is_output = folder.is_output || self.outputs.contains(&path);
         Some(self.add_folder(path, stat, is_output))
     }
@@ -262,7 +266,7 @@ pub(crate) fn measure(
 ) -> Option<Measured> {
     let root = open(worktree, NO_LINK, Mode::empty()).ok()?;
     let mut tally = Tally::new(&fstat(&root).ok()?, outputs);
-    let walked = walk(&root, 0, DEEPEST, &mut |of, seen| {
+    let walked = walk(&root, 0, &mut |of, seen| {
         pace.step()?;
         ControlFlow::Continue(tally.look(of, &seen))
     });

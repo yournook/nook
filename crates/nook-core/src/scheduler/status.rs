@@ -96,7 +96,7 @@ impl Scheduler {
                 let if_resumed = resume::if_resumed(task, history, &accounts, || {
                     load_project(&nook, &name).map(|(_, loaded)| loaded.config)
                 });
-                (if_resumed, Which::of(task, history))
+                (if_resumed, Which::of(task))
             })
         });
         let (mut details, (if_resumed, worktree)) = read.await?;

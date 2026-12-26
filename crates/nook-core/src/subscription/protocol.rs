@@ -59,7 +59,7 @@ pub(crate) mod samples {
     use crate::retry::auto::samples::sample_retries;
     use crate::subscription::Slots;
     use crate::task::event::samples::sample_limit;
-    use crate::task::{BeforeResume, LimitStop, Task, TaskId, TaskState};
+    use crate::task::{BeforeResume, LimitStop, Task, TaskId, TaskState, Worktrees};
 
     fn sample_activity() -> Activity {
         Activity {
@@ -134,6 +134,7 @@ pub(crate) mod samples {
             start_failed: Some(sample_start_failed()),
             activity: None,
             no_room: None,
+            worktrees: Worktrees::default(),
         }
     }
 

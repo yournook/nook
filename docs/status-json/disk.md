@@ -2,13 +2,13 @@
 
 [The page about the terminal UI](../terminal-ui/disk.md) says when Nook measures and what counts. A command never makes it measure: the numbers are as old as they say.
 
-`disk` of [one task](../status-json.md#one-task) is about its worktree:
+`disk` of [one task](../status-json.md#one-task) is about its worktree. It is null if there is none, if there is a link in its place, and until Nook has measured it. It becomes null again when Nook removes output from the worktree, until Nook has measured it anew:
 
 | Field | Type | Meaning |
 | --- | --- | --- |
 | `bytes` | number | What the worktree takes on the disk. |
-| `is_complete` | boolean | Whether that is everything. If it is false, something in the worktree could not be read or changed while Nook measured. Then it can take more than `bytes`, and less if something was removed meanwhile. |
-| `reclaimable_bytes` | number or null | How much of `bytes` is in directories that Nook can remove before the worktree goes, see `reclaim` of `[worktree]`. At most this much comes free: the files can be clones of others, and then it is much less. It is 0 for a closed task. Null if Nook could not find it out. |
+| `is_complete` | boolean | Whether that is everything. If it is false, something in the worktree could not be read or changed while Nook measured, or the path of a directory in it is longer than the system looks up, which is about 1,000 bytes on macOS and 4,000 on Linux. Then it can take more than `bytes`, and less if something was removed meanwhile. |
+| `reclaimable_bytes` | number or null | How much of `bytes` is in directories that Nook can remove before the worktree goes, see `reclaim` of `[worktree]`. At most this much comes free: the files can be clones of others, and then it is much less. It is 0 for a closed task. Null if Nook could not find it out, for example because a directory in the output cannot be read. |
 | `measured_at_ms` | number | When Nook began to measure, in milliseconds since 1970. |
 
 `disk` next to [`tasks`](../status-json.md#all-tasks) is about the worktrees of all tasks of the project, also of closed ones whose worktree is still there:

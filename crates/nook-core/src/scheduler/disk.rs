@@ -3,12 +3,13 @@
 //! A worktree is measured after a run, which includes its gates, and never during one: the number
 //! would be old at once, and the agent and the gates need the disk. That is also when Nook has
 //! changed most. A person can change the worktree as well, so it is measured again once a day.
+//! While Nook itself removes output, there is no number, and a new one is measured right after that.
 //! Nothing is measured because a client asks.
 //!
 //! One worktree is measured at a time, on a thread of its own, without a lock of the project. A
-//! directory on a disk that is away can keep a thread for ever. Such a thread is left alone, and the
-//! others go on. For the same reason, a request never looks at a worktree: it gets what was found
-//! last, and what the events of the tasks say.
+//! disk that is away can keep a thread for ever. Such a thread is left alone. The other worktrees on
+//! that disk wait until it answers, and the projects on others go on. For the same reason, a request
+//! never looks at a worktree: it gets what was found last, and what the events of the tasks say.
 //!
 //! The numbers are only in memory. They can be found out again at any time, and nobody knows what
 //! has changed while no daemon ran.
@@ -22,9 +23,12 @@ use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::os::unix::fs::MetadataExt as _;
 use std::path::{Path, PathBuf};
+use std::pin::pin;
 use std::sync::{Arc, PoisonError};
+use std::thread::Builder;
 use std::time::{Duration, SystemTime};
 
+use tokio::sync::mpsc;
 use tokio::task::spawn_blocking;
 use tokio::time::sleep;
 
@@ -36,9 +40,8 @@ use crate::config::load_project;
 use crate::disk_use::{DiskUse, ProjectDiskUse};
 use crate::error::describe;
 use crate::prepared::normalized;
-use crate::project::{ProjectName, Registry};
+use crate::project::{Project, ProjectName, Registry};
 use crate::store::EventStore;
-use crate::task::history::History;
 use crate::task::{Task, TaskId};
 use crate::task_git::TaskGit;
 use crate::worktree;
@@ -74,17 +77,27 @@ pub(super) struct Which {
 impl Which {
     /// The last one of `task`, or `None` if Nook has made none: what is at its path is somebody
     /// else's then.
-    pub(super) fn of(task: &Task, history: &History) -> Option<Self> {
+    pub(super) fn of(task: &Task) -> Option<Self> {
         let is_closed = task.state.is_closed();
-        // Of a closed one, it is recorded that the worktree is removed.
-        let is_its_own = if is_closed {
-            history.base_commit.is_some()
+        let made = if is_closed {
+            // It is recorded that this one is removed.
+            task.worktrees.last()
         } else {
-            history.has_recorded_worktree()
+            task.worktrees.current()
         };
-        let made = history.worktrees;
-        is_its_own.then_some(Self { made, is_closed })
+        made.map(|made| Self { made, is_closed })
     }
+}
+
+/// The disks that the worktrees and the repository of a project are on, as far as they are known.
+type Disks = [Option<u64>; 2];
+
+fn disks_of(paths: &[PathBuf; 2]) -> Disks {
+    paths.each_ref().map(|path| {
+        // The worktrees may not be there yet, or not now.
+        let mut nearest = path.ancestors().filter_map(|path| fs::metadata(path).ok());
+        nearest.next().map(|found| found.dev())
+    })
 }
 
 /// What was found out about the worktrees.
@@ -94,8 +107,31 @@ pub(super) struct Measures {
     there: HashMap<Key, (Which, bool)>,
     /// The last number of each.
     last: HashMap<Key, Measure>,
-    /// How often output was removed from any worktree.
-    reclaimed: u64,
+    /// How often Nook began to remove output from a worktree, and how often it ended that.
+    removals: HashMap<Key, (u64, u64)>,
+}
+
+/// Nook removes output from a worktree until this is dropped.
+pub(super) struct Removal<'a> {
+    scheduler: &'a Scheduler,
+    key: Key,
+    /// Whether any output is gone. If none is, the last number is still right.
+    pub(super) is_gone: bool,
+}
+
+impl Drop for Removal<'_> {
+    fn drop(&mut self) {
+        self.scheduler.with_measures(|measures| {
+            measures.removals.entry(self.key.clone()).or_default().1 += 1;
+            if self.is_gone {
+                measures.last.remove(&self.key);
+            }
+        });
+        // Output that can never be moved would be measured again and again.
+        if self.is_gone {
+            self.scheduler.0.reclaimed.notify_one();
+        }
+    }
 }
 
 impl Measures {
@@ -105,8 +141,10 @@ impl Measures {
         seen.map_or(!which.is_closed, |(_, is_there)| *is_there)
     }
 
-    /// The last number, if it is about this worktree and that is there.
+    /// The last number, if it is about this worktree and that is there. There is none while Nook
+    /// removes output, so that nobody offers what goes.
     fn last(&self, key: &Key, which: Which) -> Option<&Measure> {
+        self.removed(key)?;
         let last = self.last.get(key)?;
         (last.which == which && self.is_there(key, which)).then_some(last)
     }
@@ -114,8 +152,16 @@ impl Measures {
     /// Notes what is at the path of the worktree now, or that nothing is.
     fn note(&mut self, key: &Key, which: Which, identity: Option<Identity>) {
         self.there.insert(key.clone(), (which, identity.is_some()));
-        self.last
-            .retain(|of, last| of != key || Some(last.identity) == identity);
+        let last = self.last.get(key).map(|last| last.identity);
+        if last != identity {
+            self.last.remove(key);
+        }
+    }
+
+    /// How often output was removed from the worktree, or `None` while that is going on.
+    fn removed(&self, key: &Key) -> Option<u64> {
+        let (begun, ended) = self.removals.get(key).copied().unwrap_or_default();
+        (begun == ended).then_some(ended)
     }
 }
 
@@ -123,8 +169,8 @@ impl Measures {
 struct Measure {
     which: Which,
     identity: Identity,
-    /// How many runs the task had, or `None` if Nook has removed output since.
-    runs: Option<u32>,
+    /// How many runs the task had.
+    runs: u32,
     disk: DiskUse,
     shared: Arc<Shared>,
 }
@@ -133,7 +179,7 @@ impl Measure {
     /// Whether the worktree of a task that had `runs` is to be measured again.
     fn is_old(&self, runs: u32, now: SystemTime) -> bool {
         let is_sure = self.disk.is_complete && self.disk.reclaimable_bytes.is_some();
-        let limit = if self.runs != Some(runs) {
+        let limit = if self.runs != runs {
             SHORTEST
         } else if is_sure {
             LONGEST
@@ -158,66 +204,105 @@ struct Place {
 fn with_worktree(store: &EventStore) -> Result<Vec<(Task, Which)>, Error> {
     let mut tasks = store.tasks()?;
     tasks.sort_by_key(|task| (task.state.is_closed(), Reverse(task.id)));
-    let mut found = Vec::new();
-    for task in tasks {
-        let which = Which::of(&task, &store.history(task.id)?);
-        found.extend(which.map(|which| (task, which)));
-    }
-    Ok(found)
+    let found = tasks.into_iter().filter_map(|task| {
+        let which = Which::of(&task)?;
+        Some((task, which))
+    });
+    Ok(found.collect())
 }
 
 /// What is at the path of a worktree, or `None` if nothing is.
 fn identity_of(worktree: &Path) -> Result<Option<Identity>, String> {
-    if worktree::is_gone(worktree)? {
-        return Ok(None);
-    }
-    let found = fs::symlink_metadata(worktree).map_err(|error| error.to_string())?;
+    // A link is not followed: what it leads to can be on a disk that is away.
+    let found = match fs::symlink_metadata(worktree) {
+        Err(_) if worktree::is_gone(worktree)? => return Ok(None),
+        found => found.map_err(|error| error.to_string())?,
+    };
     Ok(Some((found.ino(), found.created().ok())))
 }
 
 impl Scheduler {
-    /// Measures the worktrees whose number is missing or old, now, each time a run has ended, and
-    /// each time `interval` has passed. Never returns.
+    /// Measures the worktrees whose number is missing or old, now, each time a run has ended or Nook
+    /// has removed output, and each time `interval` has passed. Never returns.
     pub(crate) async fn measure_worktrees(self, interval: Duration) {
+        self.measure_on(interval, disks_of).await;
+    }
+
+    /// Does that with what `disks_of` says about the directory of the worktrees and the repository
+    /// of a project. Nobody waits for that answer, because it never comes if a disk is away.
+    async fn measure_on(
+        self,
+        interval: Duration,
+        disks_of: impl Fn(&[PathBuf; 2]) -> Disks + Clone + Send + 'static,
+    ) {
         let mut ended = self.0.ended.subscribe();
-        // By the project, and by the task if it is about its worktree alone.
-        let mut stuck: Stuck<(ProjectName, Option<TaskId>)> = Stuck::new(PATIENCE);
+        let mut stuck = Stuck::new(PATIENCE);
+        let (answer, mut answers) = mpsc::unbounded_channel();
+        // The projects without an answer yet, each with its repository: another one can get the
+        // same name meanwhile.
+        let mut asked = HashSet::new();
         loop {
             ended.mark_unchanged();
             let this = self.clone();
             // A panic is already reported by the panic hook.
-            let projects = spawn_blocking(move || this.projects_with_tasks()).await;
+            let projects = spawn_blocking(move || this.registered()).await;
             for project in projects.unwrap_or_default() {
-                let (this, name) = (self.clone(), project.clone());
-                let look = move |go_on: &mut dyn FnMut() -> bool| {
-                    this.to_measure(&name, SystemTime::now(), go_on)
+                let paths = [
+                    self.0.nook.worktrees(&project.name),
+                    project.git_dir.clone(),
+                ];
+                let project = (project.name, project.git_dir);
+                if !asked.insert(project.clone()) {
+                    continue;
+                }
+                let (answer, disks_of) = (answer.clone(), disks_of.clone());
+                let whom = project.clone();
+                let ask = move || {
+                    let _ = answer.send((whom, disks_of(&paths)));
                 };
-                let due = stuck.run((project.clone(), None), look).await;
-                for place in due.unwrap_or_default() {
-                    let (this, name) = (self.clone(), project.clone());
-                    let key = (project.clone(), Some(place.task.id));
-                    let work = move |go_on: &mut dyn FnMut() -> bool| {
-                        this.measure_now(&name, &place, go_on);
-                    };
-                    stuck.run(key, work).await;
+                if let Err(error) = Builder::new().name("disks".to_owned()).spawn(ask) {
+                    tracing::warn!(%error, "could not start a thread to look at the disks");
+                    asked.remove(&project);
                 }
             }
-            tokio::select! {
-                () = sleep(interval) => {}
-                _ = ended.changed() => {}
+            let mut next = pin!(sleep(interval));
+            loop {
+                tokio::select! {
+                    biased;
+                    Some((project, disks)) = answers.recv() => {
+                        asked.remove(&project);
+                        self.measure_project(&project.0, disks, &mut stuck).await;
+                    }
+                    () = &mut next => break,
+                    () = self.0.reclaimed.notified() => break,
+                    _ = ended.changed() => break,
+                }
             }
         }
     }
 
-    fn projects_with_tasks(&self) -> Vec<ProjectName> {
+    /// Measures what is due in `project`, one worktree after the other. If one of its `disks` stops
+    /// to answer, this gives up on everything with the same ones until it answers again.
+    async fn measure_project(&self, project: &ProjectName, disks: Disks, stuck: &mut Stuck<Disks>) {
+        let (this, name) = (self.clone(), project.clone());
+        let look =
+            move |go_on: &mut dyn FnMut() -> bool| this.to_measure(&name, SystemTime::now(), go_on);
+        let due = stuck.run(disks, project, look).await;
+        for place in due.unwrap_or_default() {
+            let (this, name) = (self.clone(), project.clone());
+            let work = move |go_on: &mut dyn FnMut() -> bool| {
+                this.measure_now(&name, &place, go_on);
+            };
+            stuck.run(disks, project, work).await;
+        }
+    }
+
+    fn registered(&self) -> Vec<Project> {
         let registry = Registry::load(&self.0.nook).unwrap_or_else(|error| {
             tracing::error!(error = describe(&error), "could not read the projects");
             Registry::default()
         });
-        let names = registry.projects().map(|project| project.name);
-        // Opening the database would make one.
-        let has_tasks = |name: &ProjectName| self.0.nook.database(name).exists();
-        names.filter(has_tasks).collect()
+        registry.projects().collect()
     }
 
     /// Looks which worktrees of `project` are there, unless `go_on` ends that. Returns those that
@@ -228,6 +313,10 @@ impl Scheduler {
         now: SystemTime,
         go_on: &mut dyn FnMut() -> bool,
     ) -> Vec<Place> {
+        // Opening the database would make one.
+        if !self.0.nook.database(project).exists() {
+            return Vec::new();
+        }
         let found = self
             .open_store(project)
             .and_then(|store| with_worktree(&store));
@@ -264,6 +353,8 @@ impl Scheduler {
             if let Some(identity) = identity
                 && is_old
                 && task.state.is_finished()
+                // Somebody has put it elsewhere. That is not measured.
+                && !task.worktree.is_symlink()
             {
                 due.push(Place {
                     task,
@@ -275,11 +366,15 @@ impl Scheduler {
         due
     }
 
-    /// Measures the worktree `at` a place, unless `go_on` or a run of the task ends that.
+    /// Measures the worktree `at` a place, unless `go_on` or a run of the task ends that. A number
+    /// from while Nook removes output there does not count.
     fn measure_now(&self, project: &ProjectName, at: &Place, go_on: &mut dyn FnMut() -> bool) {
         let task = &at.task;
+        let key = (project.clone(), task.id);
+        let Some(removed) = self.with_measures(|measures| measures.removed(&key)) else {
+            return;
+        };
         let measured_at = SystemTime::now();
-        let reclaimed = self.with_measures(|measures| measures.reclaimed);
         // It fails once the daemon stops.
         let mut may_go_on = || go_on() && self.is_over(project, task.id).unwrap_or(false);
         let mut pace = Pace::new(BURST, &mut may_go_on);
@@ -299,16 +394,17 @@ impl Scheduler {
             reclaimable_bytes: is_known.then_some(measured.output.bytes),
             measured_at,
         };
+        let measure = Measure {
+            which: at.which,
+            identity: at.identity,
+            runs: task.runs,
+            disk,
+            shared: Arc::new(measured.shared),
+        };
         self.with_measures(|measures| {
-            let is_as_it_was = measures.reclaimed == reclaimed;
-            let measure = Measure {
-                which: at.which,
-                identity: at.identity,
-                runs: is_as_it_was.then_some(task.runs),
-                disk,
-                shared: Arc::new(measured.shared),
-            };
-            measures.last.insert((project.clone(), task.id), measure);
+            if measures.removed(&key) == Some(removed) {
+                measures.last.insert(key, measure);
+            }
         });
     }
 
@@ -339,14 +435,19 @@ impl Scheduler {
         Ok(outputs)
     }
 
-    /// Notes that output was removed from the worktree of task `id`, so that its number is old.
-    pub(super) fn note_reclaimed(&self, project: &ProjectName, id: TaskId) {
+    /// To be called before output is removed from the worktree of task `id`. It has no number from
+    /// now on. Once the [`Removal`] is dropped, it is measured again if anything is gone, and has
+    /// its last number again if not.
+    pub(super) fn begin_removal(&self, project: &ProjectName, id: TaskId) -> Removal<'_> {
+        let key = (project.clone(), id);
         self.with_measures(|measures| {
-            measures.reclaimed += 1;
-            if let Some(measure) = measures.last.get_mut(&(project.clone(), id)) {
-                measure.runs = None;
-            }
+            measures.removals.entry(key.clone()).or_default().0 += 1;
         });
+        Removal {
+            scheduler: self,
+            key,
+            is_gone: false,
+        }
     }
 
     /// What this worktree of task `id` took on the disk when it was measured last.

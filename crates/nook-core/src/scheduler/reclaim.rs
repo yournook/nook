@@ -212,6 +212,7 @@ impl Scheduler {
             }
         };
         let mut removed = Vec::new();
+        let mut removal = None;
         let dirs = loaded.config.reclaim.iter();
         for (git, dir) in dirs.filter_map(|dir| Some((git.as_ref()?, dir))) {
             let Some(output) = Output::find(git, dir, &kept)? else {
@@ -221,11 +222,13 @@ impl Scheduler {
                 // Before it is gone, so that Nook can be killed at any time.
                 note_setup(&nook.setup_again(project, id), dir)?;
             }
+            let removal = removal.get_or_insert_with(|| self.begin_removal(project, id));
             if output.move_to(&mut trash)? {
+                removal.is_gone = true;
                 removed.push(dir.clone());
-                self.note_reclaimed(project, id);
             }
         }
+        drop(removal);
         // The task can go on while the output is deleted. The index of the next run has the same
         // path as that of `git`, so that one goes first.
         drop(git);

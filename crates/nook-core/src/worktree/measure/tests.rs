@@ -5,6 +5,8 @@ use std::time::SystemTime;
 use nook_test_support::TempHome;
 
 use super::*;
+use crate::delete::remove_all;
+use crate::descent::tests::make_deep;
 
 const BIG: usize = 300_000;
 
@@ -172,11 +174,31 @@ fn what_cannot_be_read_is_said_to_be_missing() {
 #[test]
 fn a_directory_that_is_too_deep_is_said_to_be_missing() {
     let tree = Tree::new();
-    let deep = |levels| tree.path(&vec!["d"; levels].join("/"));
-    fs::create_dir_all(deep(DEEPEST)).unwrap();
+    fs::create_dir_all(tree.path(&["d"; 200].join("/"))).unwrap();
     assert!(tree.measure(&[]).all.is_complete);
-    fs::create_dir(deep(DEEPEST + 1)).unwrap();
-    assert!(!tree.measure(&[]).all.is_complete);
+
+    make_deep(&tree.path("out/deep"));
+    let measured = tree.measure(&["out"]);
+    assert!(!measured.all.is_complete);
+    assert!(!measured.output.is_complete);
+    remove_all(&tree.path("")).unwrap();
+}
+
+#[test]
+fn a_path_is_too_long_from_one_length_on() {
+    let tree = Tree::new();
+    let root = open(tree.path(""), NO_LINK, Mode::empty()).unwrap();
+    let stat = fstat(&root).unwrap();
+    for (length, fits) in [(LONGEST_PATH - 2, true), (LONGEST_PATH - 1, false)] {
+        for is_output in [false, true] {
+            let mut tally = Tally::new(&stat, &[]);
+            let of = tally.add_folder("d".repeat(length).into(), &stat, is_output);
+            let place = tally.look_at_folder(of, c"d", &stat);
+            assert_eq!(place, fits.then_some(of + 1));
+            assert_eq!(tally.measured.all.is_complete, fits);
+            assert_eq!(tally.measured.output.is_complete, fits || !is_output);
+        }
+    }
 }
 
 /// Whatever changes at whatever time, a sum that is wrong says so.

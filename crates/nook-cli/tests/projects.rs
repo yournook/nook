@@ -6,7 +6,7 @@ mod common;
 use std::path::{Path, PathBuf};
 use std::process::Output;
 
-use common::{LONG, StopDaemon};
+use common::{LONG, StopDaemon, all_but_the_disk};
 use nook_test_support::{
     FakeAgent, Step, TempHome, TestRepo, git, stderr_of, stdout_of, wait_until,
 };
@@ -77,7 +77,7 @@ fn a_removed_project_comes_back_with_its_tasks_logs_and_worktrees() {
     fixture.succeed(&fixture.repo, &["run", "a prompt", "--wait"]);
     let show = || {
         (
-            fixture.succeed(&fixture.repo, &["status", "1", "--json"]),
+            all_but_the_disk(&fixture.succeed(&fixture.repo, &["status", "1", "--json"])),
             fixture.succeed(&fixture.repo, &["task", "log", "1"]),
         )
     };

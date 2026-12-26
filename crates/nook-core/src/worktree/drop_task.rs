@@ -300,7 +300,7 @@ fn save_and_remove(
     let left_out = LeftOut::new(&settings, history.placed.as_ref());
     let copies = untouched_copies(&git, task, history, left_out.placed())?;
     let merged = history.bases.merged(&git, &base_commit)?;
-    let recorded = commit(&git, task, &merged, &left_out)?;
+    let recorded = commit(&git, task, &merged, &left_out, &history.expected())?;
     let mut not_committed = left_out.made_in(&task.worktree);
     not_committed.extend(copies);
     let untracked = check_no_changes(&git, &not_committed)?.ours;

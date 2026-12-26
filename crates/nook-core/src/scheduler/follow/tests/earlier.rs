@@ -11,7 +11,7 @@ const MORE: &str = "echo more > added";
 
 impl Fixture {
     /// Gives task 1 another commit, with `line`. Returns its commits before and after.
-    async fn change_the_first(&self, line: &str) -> (String, String) {
+    pub(super) async fn change_the_first(&self, line: &str) -> (String, String) {
         let before = self.task().commit.unwrap();
         self.talk().await;
         let task = self.say(line).await;

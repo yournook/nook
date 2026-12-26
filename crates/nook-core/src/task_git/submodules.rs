@@ -141,6 +141,7 @@ mod tests {
     use crate::commits;
     use crate::error::describe;
     use crate::prepared::made::LeftOut;
+    use crate::task_git::sparse::staged::Expected;
 
     /// Adds `path` as one more submodule of the repository, with the program in its settings.
     fn add(fixture: &Fixture, path: &str) {
@@ -497,7 +498,8 @@ mod tests {
 
             let mut gate = git.with_index(home.join("during")).unwrap();
             let left_out = LeftOut::default();
-            let files = gate.keep_files(home.join("during-objects"), &left_out);
+            let objects = home.join("during-objects");
+            let files = gate.keep_files(objects, &left_out, &Expected::default());
             let diff = gate.diff(&base, &files.unwrap()).unwrap();
             assert_ne!(diff, b"");
             silent("the diff before the agent ends");

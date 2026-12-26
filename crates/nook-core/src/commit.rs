@@ -39,6 +39,7 @@ use crate::store::EventStore;
 use crate::task::history::History;
 use crate::task::{Task, TaskId, TaskState};
 use crate::task_git::TaskGit;
+use crate::task_git::sparse::staged::Expected;
 use crate::transition::Trigger;
 
 /// Without it, Git leaves out a submodule that has `ignore = all` in `.gitmodules`, which
@@ -100,7 +101,8 @@ async fn commit_and_record(
             // Before anything else, because another branch can be one without a commit.
             git.ensure_on_branch(&task.branch)?;
             let (taken, base_commit) = comparison.start(&git)?;
-            let recorded = commit(&git, &task, &base_commit, &comparison.left_out)?;
+            let (left_out, expected) = (&comparison.left_out, comparison.expected());
+            let recorded = commit(&git, &task, &base_commit, left_out, &expected)?;
             write_diff(&git, &base_commit, &recorded.commit, &diff)?;
             let summary = diff_summary(&git, base_commit, &recorded.commit)?;
             Ok::<_, Error>((recorded, summary, taken))
@@ -149,6 +151,11 @@ impl Comparison {
         })
     }
 
+    /// What the index of the worktree can have because of Nook.
+    pub(crate) fn expected(&self) -> Expected {
+        self.history.expected()
+    }
+
     /// The commit to compare the worktree of `git` with, and before it what the branch is built
     /// on by now, if that is not recorded yet.
     pub(crate) fn start(&self, git: &TaskGit) -> Result<(Option<BuiltOn>, String), Error> {
@@ -180,14 +187,16 @@ pub(crate) fn write_diff(
 }
 
 /// Commits what is left in the worktree after the last run of `task`, except what is `left_out`.
+/// `expected` is from [`History::expected`].
 pub(crate) fn commit(
     git: &TaskGit,
     task: &Task,
     base_commit: &str,
     left_out: &LeftOut,
+    expected: &Expected,
 ) -> Result<CommitRecorded, Error> {
     git.ensure_on_branch(&task.branch)?;
-    git.read_to_replace(&["HEAD"])?;
+    git.read_to_replace(expected)?;
     git.add_changes(left_out)?;
     git.refuse_new_repositories(base_commit)?;
 

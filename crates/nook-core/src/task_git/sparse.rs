@@ -9,6 +9,8 @@
 //! an index has already do not count, because an agent can set them on any file. The patterns are
 //! one of the [settings](crate::refs::GitSettings) that must not change while a task runs.
 
+pub(crate) mod staged;
+
 use std::fs::{self, File};
 use std::io::ErrorKind;
 use std::os::unix::ffi::OsStrExt as _;
@@ -17,7 +19,7 @@ use std::{collections::HashSet, ffi::OsStr};
 
 use rustix::io::Errno;
 
-use super::{MAX_LISTED, TaskGit, file_error, read_if_exists, remove};
+use super::{TaskGit, file_error, read_if_exists, remove};
 use crate::Error;
 
 /// The file with the patterns, in the Git directory of each worktree.
@@ -26,16 +28,27 @@ pub(crate) const PATTERNS: &str = "info/sparse-checkout";
 /// How `git ls-files -t` begins the line of a file in conflict.
 const IN_CONFLICT: &[u8] = b"M ";
 
+/// The files of an index that are outside the patterns.
+#[derive(Debug, Default)]
+pub(super) struct Outside {
+    all: HashSet<Vec<u8>>,
+    /// Those that are not in the worktree.
+    gone: HashSet<Vec<u8>>,
+    /// Those that a merge left in conflict.
+    in_conflict: HashSet<Vec<u8>>,
+}
+
 impl TaskGit {
     /// Gives the bit in `index` to each file that is outside the patterns and not there, and takes
-    /// it from every other one. Returns these files, also those in conflict, which cannot get it.
+    /// it from every other one. One in conflict cannot get it. Returns the files outside.
     ///
     /// # Errors
     ///
     /// Fails if git fails, or if nobody can tell whether a file is there.
-    pub(super) fn mark_left_out(&self, index: &Path) -> Result<HashSet<Vec<u8>>, Error> {
+    pub(super) fn mark_left_out(&self, index: &Path) -> Result<Outside, Error> {
+        let mut outside = Outside::default();
         if !self.has_patterns()? {
-            return Ok(HashSet::new());
+            return Ok(outside);
         }
         let entries = self.git_in(&self.worktree, index, ["ls-files", "-t", "-z"]);
         let entries = entries.bytes()?;
@@ -44,7 +57,7 @@ impl TaskGit {
         let files: Vec<_> = entries.filter_map(|it| it.split_at_checked(2)).collect();
         if files.is_empty() {
             // Git would refuse to look for any.
-            return Ok(HashSet::new());
+            return Ok(outside);
         }
         let marked = files.iter().filter(|(kind, _)| *kind == b"S ");
         let marked: Vec<_> = marked.map(|&(_, path)| path).collect();
@@ -52,7 +65,7 @@ impl TaskGit {
         self.set_bits(index, "--no-skip-worktree", &marked)?;
         let inside = self.printed_inside(index)?;
         let inside: HashSet<&[u8]> = inside.split(|&byte| byte == b'\n').collect();
-        let (mut left_out, mut to_mark) = (HashSet::new(), Vec::new());
+        let mut to_mark = Vec::new();
         for (kind, path) in files {
             if inside.contains(&*[b"rm '", path, b"'"].concat()) {
                 continue;
@@ -60,74 +73,28 @@ impl TaskGit {
             let file = Path::new(OsStr::from_bytes(path));
             // It is on several lines.
             let is_unclear = path.contains(&b'\n');
-            if self.is_gone(file)? && !(is_unclear && self.is_in_sparse_checkout(index, file)?) {
-                left_out.insert(path.to_vec());
+            if is_unclear && self.is_in_sparse_checkout(index, file)? {
+                continue;
+            }
+            outside.all.insert(path.to_vec());
+            if kind == IN_CONFLICT {
+                outside.in_conflict.insert(path.to_vec());
+            }
+            if self.is_gone(file)? {
+                outside.gone.insert(path.to_vec());
                 if kind != IN_CONFLICT {
                     to_mark.push(path);
                 }
             }
         }
         self.set_bits(index, "--skip-worktree", &to_mark)?;
-        Ok(left_out)
-    }
-
-    /// Fills the index with `HEAD`, for a commit after which the index replaces that of the
-    /// worktree itself.
-    ///
-    /// Of a file that is left out, only that index has what somebody staged, for example a merge
-    /// that is not committed. A commit of the files in the worktree would not have it, and it
-    /// would be gone. So this fails then, unless it is as in one of `known`, which are commits.
-    pub(crate) fn read_to_replace(&self, known: &[&str]) -> Result<(), Error> {
-        self.git(["read-tree", "--reset", "HEAD"]).run()?;
-        // Also a file that somebody staged as deleted.
-        let left_out = self.mark_left_out(&self.index)?;
-        let copy = self.index.with_extension("own");
-        let staged = self.staged_left_out(&copy, left_out, known);
-        remove(&copy)?;
-        let Some(path) = staged?.into_iter().min() else {
-            return Ok(());
-        };
-        let path = String::from_utf8_lossy(&path).replace(char::is_control, "?");
-        Err(Error::other(format!(
-            "a change of {path} is staged but not committed, and the file is outside the patterns \
-             of the sparse checkout, so the change would be lost; commit it yourself with git \
-             commit, or give it up with git reset"
-        )))
-    }
-
-    /// The files of `left_out`, and of those that the index of the worktree itself has, for which
-    /// that index has something that is in none of the commits `known`. Uses `copy` for it.
-    fn staged_left_out(
-        &self,
-        copy: &Path,
-        mut left_out: HashSet<Vec<u8>>,
-        known: &[&str],
-    ) -> Result<HashSet<Vec<u8>>, Error> {
-        let Some(more) = self.copy_marked(copy)? else {
-            return Ok(HashSet::new());
-        };
-        left_out.extend(more);
-        for commit in known {
-            let differs = [
-                "diff-index",
-                "--cached",
-                "--name-only",
-                "--no-renames",
-                "-z",
-            ];
-            let differs = self.git_in(&self.worktree, copy, differs);
-            let differs = differs.args(["--ignore-submodules=dirty", commit, "--"]);
-            let differs = differs.bytes()?;
-            let differs: HashSet<&[u8]> = differs.split(|&byte| byte == 0).collect();
-            left_out.retain(|path| differs.contains(&**path));
-        }
-        Ok(left_out)
+        Ok(outside)
     }
 
     /// Writes the index of the worktree itself to `copy`, with the bits as
     /// [`mark_left_out`](Self::mark_left_out) sets them, and returns what that does. Returns
     /// `None` without a copy if there is no sparse checkout, or no such index.
-    pub(super) fn copy_marked(&self, copy: &Path) -> Result<Option<HashSet<Vec<u8>>>, Error> {
+    pub(super) fn copy_marked(&self, copy: &Path) -> Result<Option<Outside>, Error> {
         if !self.has_patterns()? {
             return Ok(None);
         }
@@ -152,31 +119,9 @@ impl TaskGit {
         self.mark_left_out(copy).map(Some)
     }
 
-    /// Why Nook has not committed one of `changes`, entries of `git status`, as the end of an error
-    /// that lists them. Empty if none of the first ones is a tracked file outside the patterns.
-    pub(crate) fn why_not_committed(&self, changes: &[String]) -> String {
-        let can_tell = self.has_patterns().unwrap_or_default() && self.read("HEAD").is_ok();
-        if !can_tell {
-            return String::new();
-        }
-        let mut paths = changes.iter().take(MAX_LISTED).filter_map(|it| it.get(3..));
-        let is_outside = |path: &&str| {
-            let is_inside = self.is_in_sparse_checkout(&self.index, Path::new(path));
-            is_inside.is_ok_and(|is_inside| !is_inside)
-        };
-        paths.find(is_outside).map_or_else(String::new, |path| {
-            format!(
-                "\n{} is outside the patterns of the sparse checkout, so Git leaves it out of a \
-                 commit; commit it yourself with git add --sparse, or delete it if you do not need \
-                 the change",
-                path.replace(char::is_control, "?")
-            )
-        })
-    }
-
     /// Whether the worktree may have a sparse checkout. A setting can still turn it off, and then
     /// Git takes every file for one inside.
-    fn has_patterns(&self) -> Result<bool, Error> {
+    pub(super) fn has_patterns(&self) -> Result<bool, Error> {
         let patterns = self.git_dir.join(PATTERNS);
         match fs::metadata(&patterns) {
             Ok(found) if found.is_file() => Ok(true),
@@ -221,18 +166,28 @@ impl TaskGit {
         if paths.is_empty() {
             return Ok(());
         }
-        // They can be more than fit into arguments.
+        let set = ["update-index", option, "-z", "--stdin"];
+        self.feed(index, &set, &paths.join(&0))
+    }
+
+    /// Runs git on `index` with `input`, which can be more than fits into arguments.
+    fn feed(&self, index: &Path, args: &[&str], input: &[u8]) -> Result<(), Error> {
         let list = index.with_extension("paths");
-        let input = fs::write(&list, paths.join(&0)).and_then(|()| File::open(&list));
-        let set = input
+        let opened = fs::write(&list, input).and_then(|()| File::open(&list));
+        let fed = opened
             .map_err(|error| file_error(&list, &error))
-            .and_then(|input| {
-                let set = ["update-index", option, "-z", "--stdin"];
-                self.git_in(&self.worktree, index, set).input(input).run()
+            .and_then(|opened| {
+                let git = self.git_in(&self.worktree, index, args);
+                git.input(opened).run()
             });
         remove(&list)?;
-        set
+        fed
     }
+}
+
+/// `path` for an error.
+fn displayed(path: &[u8]) -> String {
+    String::from_utf8_lossy(path).replace(char::is_control, "?")
 }
 
 #[cfg(test)]
@@ -246,36 +201,40 @@ mod tests {
 
     use nook_test_support::{TempHome, TestRepo, git};
 
+    use super::super::MAX_LISTED;
     use super::super::fixture::Fixture;
+    use super::staged::Expected;
     use super::*;
     use crate::bases::Bases;
     use crate::changes::{Changes, Compared};
+    use crate::earlier::event::samples::sample_built_on;
+    use crate::event::Update;
     use crate::prepared::made::LeftOut;
 
     /// What puts only `app` and the files at the root in the worktree, with cone mode and without.
     /// With a sparse index, that of the worktree has one entry for all of `other`.
-    const MODES: [&[&str]; 3] = [
+    pub(super) const MODES: [&[&str]; 3] = [
         &["sparse-checkout", "set", "--cone", "app"],
         &["sparse-checkout", "set", "--cone", "--sparse-index", "app"],
         &["sparse-checkout", "set", "--no-cone", "/*", "!/other/"],
     ];
 
-    const NONE: [&str; 0] = [];
+    pub(super) const NONE: [&str; 0] = [];
 
     /// A worktree of a repository with the files `code`, `app/code`, and `other/file`.
-    struct Sparse {
-        home: TempHome,
-        repo: TestRepo,
-        worktree: PathBuf,
+    pub(super) struct Sparse {
+        pub(super) home: TempHome,
+        pub(super) repo: TestRepo,
+        pub(super) worktree: PathBuf,
     }
 
     impl Sparse {
-        fn new(mode: &[&str]) -> Self {
+        pub(super) fn new(mode: &[&str]) -> Self {
             Self::with(mode, |_| {})
         }
 
         /// With what `add` adds to the first commit.
-        fn with(mode: &[&str], add: impl FnOnce(&TestRepo)) -> Self {
+        pub(super) fn with(mode: &[&str], add: impl FnOnce(&TestRepo)) -> Self {
             let home = TempHome::new();
             let repo = TestRepo::init(home.path().join("repo"));
             repo.set_user();
@@ -298,27 +257,27 @@ mod tests {
             sparse
         }
 
-        fn git(&self, args: &[&str]) -> String {
+        pub(super) fn git(&self, args: &[&str]) -> String {
             git(&self.worktree, args)
         }
 
-        fn write(&self, path: &str, content: &str) {
+        pub(super) fn write(&self, path: &str, content: &str) {
             let path = self.worktree.join(path);
             fs::create_dir_all(path.parent().unwrap()).unwrap();
             fs::write(path, content).unwrap();
         }
 
-        fn delete(&self, path: &str) {
+        pub(super) fn delete(&self, path: &str) {
             fs::remove_file(self.worktree.join(path)).unwrap();
         }
 
-        fn open(&self) -> TaskGit {
+        pub(super) fn open(&self) -> TaskGit {
             TaskGit::open(&self.worktree, self.home.path().join("index")).unwrap()
         }
 
         /// What differs from the commit before a check, and before the worktree goes, which has to
         /// be the same.
-        fn changes(&self) -> Vec<String> {
+        pub(super) fn changes(&self) -> Vec<String> {
             let git = self.open();
             let mut changes = git.uncommitted().unwrap().changes;
             changes.sort();
@@ -434,7 +393,7 @@ mod tests {
             let sparse = Sparse::new(mode);
             let git = sparse.open();
             let replace = || {
-                let error = git.read_to_replace(&["HEAD"]).err();
+                let error = git.read_to_replace(&Expected::default()).err();
                 assert!(!sparse.home.path().join("index.own").exists());
                 error.map(|error| error.to_string())
             };
@@ -458,32 +417,15 @@ mod tests {
             let blob = sparse.git(&["rev-parse", "HEAD:code"]);
             let stages = [1, 3].map(|stage| format!("100644 {blob} {stage}\tother/theirs\n"));
             index_info(&sparse.worktree, &stages.concat());
-            refused("other/theirs");
+            let error = replace().unwrap();
+            assert!(error.starts_with("other/theirs is in conflict and "));
+            sparse.git(&["reset", "--quiet"]);
 
             // What is in the worktree counts inside, as without a sparse checkout.
             sparse.write("app/code", "staged\n");
             sparse.git(&["add", "app/code"]);
             sparse.delete("app/code");
             assert_eq!(replace(), None);
-        }
-    }
-
-    /// The commit would have both parents, and take the changes of one of them back.
-    #[test]
-    fn a_merge_that_is_not_committed_is_not_replaced() {
-        for mode in MODES {
-            let sparse = Sparse::new(mode);
-            sparse.repo.git(&["switch", "--quiet", "--create", "newer"]);
-            sparse.repo.write("other/file", "newer\n").commit("newer");
-            sparse.git(&["merge", "--quiet", "--no-ff", "--no-commit", "newer"]);
-            assert!(!sparse.worktree.join("other").exists());
-
-            let error = sparse.open().read_to_replace(&["HEAD"]).unwrap_err();
-
-            assert!(error.to_string().contains("other/file"), "{error}");
-            sparse.git(&["commit", "--quiet", "--message", "merged"]);
-            sparse.open().read_to_replace(&["HEAD"]).unwrap();
-            assert_eq!(sparse.changes(), NONE);
         }
     }
 
@@ -526,7 +468,7 @@ mod tests {
     }
 
     /// Changes the index of the worktree `dir` as `lines` say.
-    fn index_info(dir: &Path, lines: &str) {
+    pub(super) fn index_info(dir: &Path, lines: &str) {
         let input = dir.with_extension("input");
         fs::write(&input, lines).unwrap();
         let input = File::open(input).unwrap();
@@ -716,34 +658,40 @@ mod tests {
             assert!(is_refused());
             sparse.git(&["reset", "--quiet"]);
 
-            let own = sparse.git(&["rev-parse", "--path-format=absolute", "--git-path", "index"]);
-            let before = fs::read(&own).unwrap();
             sparse.open().move_to(&newer).unwrap();
 
-            let is_moved = || {
-                assert_eq!(sparse.git(&["rev-parse", "HEAD"]), newer);
-                let code = fs::read_to_string(sparse.worktree.join("app/code")).unwrap();
-                assert_eq!(code, "newer\n");
-                assert!(!file.exists());
-                assert_eq!(sparse.changes(), NONE);
-            };
-            is_moved();
-
-            // The daemon was killed before the worktree got the index, and does it again.
-            fs::write(&own, before).unwrap();
-            assert_ne!(sparse.open().uncommitted().unwrap().changes, NONE);
-            sparse.open().move_to(&newer).unwrap();
-            is_moved();
-            // Somebody staged this in the meantime.
-            sparse.write("other/file", "mine\n");
-            sparse.git(&["add", "--sparse", "other/file"]);
-            sparse.delete("other/file");
-            assert!(is_refused());
-            sparse.git(&["reset", "--quiet"]);
-            sparse.git(&["update-ref", "-d", "ORIG_HEAD"]);
-            sparse.open().move_to(&newer).unwrap();
-            is_moved();
+            assert_eq!(sparse.git(&["rev-parse", "HEAD"]), newer);
+            let code = fs::read_to_string(sparse.worktree.join("app/code")).unwrap();
+            assert_eq!(code, "newer\n");
+            assert!(!file.exists());
+            assert_eq!(sparse.changes(), NONE);
+            assert_eq!(sparse.git(&["status", "--porcelain"]), "");
         }
+    }
+
+    /// The commit after it does that.
+    #[test]
+    fn without_a_sparse_checkout_a_move_leaves_the_index_of_the_worktree() {
+        let sparse = Sparse::new(MODES[0]);
+        let repo = &sparse.repo;
+        let newer = sparse.repo.write("other/file", "newer\n").commit("newer");
+        repo.git(&["reset", "--quiet", "--hard", "HEAD^"]);
+        let index = repo.path().join(".git/index");
+        let before = fs::read(&index).unwrap();
+
+        let update = Update {
+            commit: repo.head(),
+            built_on: sample_built_on(),
+            merged: newer.clone(),
+        };
+
+        let git = TaskGit::open(repo.path(), sparse.home.path().join("index")).unwrap();
+        git.move_to(&newer).unwrap();
+        // What a daemon does that finds the task after another one was killed.
+        git.finish_move(&update).unwrap();
+
+        assert_eq!(repo.head(), newer);
+        assert!(fs::read(&index).unwrap() == before);
     }
 
     /// Git wants a changed `.gitmodules` to be staged before a submodule goes.

@@ -30,6 +30,7 @@ use crate::commits::{FILE_HEADER, name_in_header};
 use crate::error::describe;
 use crate::prepared::made::{LeftOut, is_below};
 use crate::protocol::base64_text;
+use crate::task_git::sparse::staged::Expected;
 use crate::task_git::{Differing, TaskGit};
 
 /// The shortest time between two computations.
@@ -173,7 +174,7 @@ impl Changes {
         objects: PathBuf,
     ) -> Result<Self, Error> {
         let head = git.head()?;
-        let kept = git.keep_files(objects, &left_out);
+        let kept = git.keep_files(objects, &left_out, &Expected::default());
         let is_kept = kept.is_ok();
         let start = kept.unwrap_or_else(|error| {
             let error = describe(&error);

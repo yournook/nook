@@ -53,6 +53,16 @@ impl Left<'_> {
     /// Records what changed while the task ran, and what becomes of it. Returns the task as it is
     /// then. If it is still Verifying, its checks are to run again.
     pub(super) fn settle(&self, store: &mut EventStore) -> Result<Task, Error> {
+        // Before the task ends, so that this is done again if this daemon is killed too.
+        let not_moved = self.finish_update(store).err();
+        if let Some(error) = &not_moved {
+            tracing::error!(
+                project = self.project.as_str(),
+                task = %self.task.id,
+                error = describe(error),
+                "could not bring the index of a worktree to an update"
+            );
+        }
         let (read, ended, stopped) = match store.kept(self.task.id) {
             Ok(kept) => {
                 let Kept {
@@ -76,7 +86,7 @@ impl Left<'_> {
                  daemon"
             );
         }
-        let change = match (self.task.state, compared) {
+        let mut change = match (self.task.state, compared) {
             (TaskState::Running, compared) => {
                 self.end_agent(ended, stopped, is_comparable, compared.err())?
             }
@@ -101,7 +111,28 @@ impl Left<'_> {
             // meanwhile would be taken for a change by the task if the daemon stopped again.
             store.forget_refs_read(self.task.id)?;
         }
+        if let Some(error) = not_moved {
+            change.reason = format!(
+                "{}; Git shows the new changes of the earlier tasks as staged ones in the \
+                 worktree, because its index could not be brought up to date: {}",
+                change.reason,
+                describe(&error)
+            );
+        }
         store.change_state(self.task.id, change)
+    }
+
+    /// Brings the index of the worktree to the update with new changes of the earlier tasks, if the
+    /// branch is there already.
+    fn finish_update(&self, store: &EventStore) -> Result<(), Error> {
+        let id = self.task.id;
+        let Some(update) = store.history(id)?.update else {
+            return Ok(());
+        };
+        let index = self.nook.task_index(self.project, id);
+        // Why a worktree cannot be opened is said where its settings are compared.
+        TaskGit::reopen(id, self.git_dir, &self.task.worktree, index)
+            .map_or(Ok(()), |git| git.finish_move(&update))
     }
 
     /// Records the refs and the settings that changed since the last run of the task `read` them,

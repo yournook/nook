@@ -31,6 +31,7 @@ use crate::git::{
 };
 use crate::prepared::made::{LeftOut, is_below};
 use crate::task::TaskId;
+use crate::task_git::sparse::staged::Expected;
 
 /// How many changed files an error names.
 const MAX_LISTED: usize = 10;
@@ -278,27 +279,21 @@ impl TaskGit {
         self.mark_left_out(&self.index).map(drop)
     }
 
-    /// Moves the branch that is checked out, the files, and the index of the worktree itself to
-    /// `commit`, which was made on top of the branch. A submodule keeps the commit that is checked
-    /// out in it.
+    /// Moves the branch that is checked out and the files to `commit`, which was made on top of
+    /// the branch, and in a sparse checkout the index of the worktree itself too. If a daemon ends
+    /// before that, [`finish_move`](Self::finish_move) does the rest. A submodule keeps the commit
+    /// that is checked out in it.
     pub(crate) fn move_to(&self, commit: &str) -> Result<(), Error> {
-        let is_there = self.head()? == commit;
-        // A daemon that was stopped after the merge left the index as it was before.
-        let before = ["rev-parse", "--verify", "--quiet", "ORIG_HEAD"];
-        let before = if is_there {
-            self.git(before).line()?
-        } else {
-            None
-        };
-        let known: Vec<_> = ["HEAD"].into_iter().chain(before.as_deref()).collect();
-        self.read_to_replace(&known)?;
+        self.read_to_replace(&Expected::default())?;
         // Otherwise git takes every file for changed, because it does not know their times.
         self.git(["update-index", "-q", "--refresh"]).succeeds()?;
         let merge = ["merge", "--quiet", "--ff-only", "--no-verify-signatures"];
-        if !is_there {
-            self.git(merge).args([commit]).run()?;
+        self.git(merge).args([commit]).run()?;
+        if self.has_patterns()? {
+            // Otherwise what changed outside the patterns would count as staged by somebody.
+            self.publish_index()?;
         }
-        self.publish_index()
+        Ok(())
     }
 
     /// The commit that is checked out.
@@ -385,11 +380,13 @@ impl TaskGit {
     /// Keeps the files of the worktree as they are now, without ignored ones and
     /// without what is `left_out` and `HEAD` does not have, and returns the tree
     /// that has them. Their objects go to the new directory `objects`, not to the
-    /// repository, and so does what every later command writes.
+    /// repository, and so does what every later command writes. The tree also has what an
+    /// `expected` merge staged for files that a sparse checkout leaves out.
     pub(crate) fn keep_files(
         &mut self,
         objects: PathBuf,
         left_out: &LeftOut,
+        expected: &Expected,
     ) -> Result<String, Error> {
         // Left by a crash.
         remove_dir(&objects)?;
@@ -399,7 +396,8 @@ impl TaskGit {
             .map_err(|error| file_error(&objects, &error))?;
         self.objects = Some(objects);
         let kept = (|| {
-            self.read("HEAD")?;
+            // Something else that is staged stops only a commit.
+            self.read_with_merge(expected)?;
             self.add_changes(left_out)?;
             let tree = self.git(["write-tree"]).text()?;
             Ok(tree.trim().to_owned())
@@ -462,10 +460,15 @@ impl TaskGit {
     /// Gives the worktree itself the index that was committed, so that Git
     /// shows the files as committed there too.
     pub(crate) fn publish_index(&self) -> Result<(), Error> {
+        self.publish(&self.index)
+    }
+
+    /// Gives the worktree itself a copy of `index`.
+    fn publish(&self, index: &Path) -> Result<(), Error> {
         // Renamed into place, so that a link in its place is not followed.
         let new = self.git_dir.join("nook-index");
         remove(&new)?;
-        fs::copy(&self.index, &new)
+        fs::copy(index, &new)
             .and_then(|_| fs::rename(&new, self.git_dir.join("index")))
             .map_err(|error| file_error(&new, &error))
     }

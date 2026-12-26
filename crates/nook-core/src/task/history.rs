@@ -29,6 +29,7 @@ use crate::resume::{Conversation, Conversations};
 use crate::status::{AgentReport, CheckReport, LeftRunning, OperationsSource};
 use crate::store::EventStore;
 use crate::task::{TaskId, TaskState};
+use crate::task_git::sparse::staged::Expected;
 use crate::task_log;
 use crate::transition::Trigger;
 
@@ -82,6 +83,8 @@ pub(crate) struct History {
     /// The update with newer changes of earlier tasks that the run brings in, until the branch
     /// has it or the run has ended.
     pub(crate) update: Option<Update>,
+    /// The last update, also once the branch has it.
+    last_update: Option<Update>,
     /// What the branch was to be built on after each update since `base_commit` was recorded, in
     /// order, also if the update conflicted. The branch can have any of them: the daemon can have
     /// been killed right after it moved the branch, and an agent can solve a conflict in any
@@ -274,6 +277,7 @@ impl History {
             Event::ChangesTaken(built_on) => self.take_changes(built_on),
             Event::UpdatePrepared(update) => {
                 self.offered.push(update.built_on.clone());
+                self.last_update = Some((*update).clone());
                 self.update = Some(*update);
             }
             Event::UpdateConflicted(conflict) => self.offered.push(conflict.built_on),
@@ -356,6 +360,16 @@ impl History {
             | Event::PriorityChanged(_)
             | Event::StartConflicted(_)
             | Event::StartFailed(_) => {}
+        }
+    }
+
+    /// What the index of the worktree can have without a commit because of Nook.
+    pub(crate) fn expected(&self) -> Expected {
+        let offered = self.offered.iter().map(|built_on| &built_on.start);
+        let merges = offered.chain(self.bases.named());
+        Expected {
+            merges: merges.cloned().collect(),
+            update: self.last_update.clone(),
         }
     }
 

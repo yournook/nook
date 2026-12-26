@@ -47,6 +47,7 @@ use crate::supervisor::Supervisor;
 use crate::task::history::History;
 use crate::task::{Task, TaskState};
 use crate::task_git::TaskGit;
+use crate::task_git::sparse::staged::Expected;
 use crate::task_log;
 use crate::terminal::Host;
 use crate::transition::Trigger;
@@ -170,8 +171,9 @@ impl TaskRun<'_> {
         let checked = history.if_unchanged.zip(history.before.commit.clone());
         let unchanged = async {
             let (trigger, commit) = checked?;
-            let is_unchanged = self.is_unchanged(task, commit, left_out, &before).await;
-            is_unchanged.then_some(trigger)
+            let expected = history.expected();
+            let is_unchanged = self.is_unchanged(task, commit, left_out, &before, expected);
+            is_unchanged.await.then_some(trigger)
         };
         let source = self.source(task, &before, &base_commit, &loaded);
         let gates = &loaded.config.gates;
@@ -191,7 +193,7 @@ impl TaskRun<'_> {
             watch: &watch,
             during: during.as_ref(),
         };
-        let compared = Box::pin(self.compare(task, changes, &before));
+        let compared = Box::pin(self.compare(task, changes, &before, history.expected()));
         let ended = if let Some(host) = host {
             let (supervisor, cancel) = (self.supervisor, self.interruption());
             let left = self.left(task, &history, compared);
@@ -637,7 +639,13 @@ impl TaskRun<'_> {
 
     /// Whether the agent of `task` left everything as it was: the worktree is as
     /// `changes` kept it, and no ref or setting of the repository changed since `before`.
-    async fn compare(&self, task: &Task, changes: &changes::Shared, before: &Before) -> Compared {
+    async fn compare(
+        &self,
+        task: &Task,
+        changes: &changes::Shared,
+        before: &Before,
+        expected: Expected,
+    ) -> Compared {
         // Logged there if it fails.
         match self.changed_refs(task, before).await {
             Ok(refs) if refs.changes.is_empty() => {}
@@ -645,7 +653,11 @@ impl TaskRun<'_> {
             Err(_) => return Compared::Unknown,
         }
         let (branch, changes) = (task.branch.clone(), changes.clone());
+        let git = before.git.clone();
         let compared = spawn_blocking(move || {
+            if git.has_merge_to_commit(&expected)? {
+                return Ok(Compared::Changed);
+            }
             let changes = changes.lock().expect("comparing files does not panic");
             let changes = changes.as_ref();
             changes.map_or(Ok(Compared::Unknown), |changes| changes.compare(&branch))
@@ -704,6 +716,7 @@ impl TaskRun<'_> {
         commit: String,
         left_out: LeftOut,
         before: &Before,
+        expected: Expected,
     ) -> bool {
         if !self.has_same_refs(task, before).await {
             return false;
@@ -711,6 +724,9 @@ impl TaskRun<'_> {
         let (git, branch) = (before.git.clone(), task.branch.clone());
         let compared = spawn_blocking(move || {
             git.ensure_on_branch(&branch)?;
+            if git.has_merge_to_commit(&expected)? {
+                return Err(Error::other("a merge is not committed yet"));
+            }
             git.ensure_matches(&commit, &left_out)
         })
         .await

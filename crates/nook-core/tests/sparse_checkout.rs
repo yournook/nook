@@ -259,8 +259,8 @@ async fn a_changed_file_outside_the_patterns_keeps_the_worktree_and_the_error_sa
 
         assert_eq!(task.state, TaskState::Error, "{}", task.reason);
         let why = "\n M other/file\nother/file is outside the patterns of the sparse checkout, so \
-                   Git leaves it out of a commit; commit it yourself with git add --sparse, or \
-                   delete it if you do not need the change";
+                   Git leaves it out of a commit; commit it yourself with git add --sparse and git \
+                   commit, or delete it if you do not need the change";
         assert!(task.reason.ends_with(why), "{}", task.reason);
         assert_eq!(fixture.committed(&task, "other/file"), "base");
         for error in [
@@ -297,7 +297,8 @@ async fn a_change_that_is_only_staged_outside_the_patterns_is_not_lost() {
         let error = fixture.drop_task(&task).await.unwrap_err();
         assert!(error.contains(says), "{error}");
         let error = fixture.clean(&task).await.unwrap_err();
-        assert!(error.contains("\nM  other/file"), "{error}");
+        assert!(error.contains("\nM  other/file\na change of "), "{error}");
+        assert!(error.contains(says), "{error}");
 
         // As the error says.
         git(&task.worktree, &["commit", "--quiet", "--message", "mine"]);

@@ -861,6 +861,17 @@ async fn a_file_that_cannot_be_read_stops_new_agents_and_the_clients_know_why() 
     );
 }
 
+#[test]
+fn only_a_file_that_is_not_there_means_that_there_are_no_accounts() {
+    let fixture = Fixture::new();
+    assert_eq!(fixture.accounts.look_again().unwrap().problem, None);
+    // It is there and cannot be read, which root could with a file without permissions.
+    fs::create_dir_all(fixture.nook.accounts_file()).unwrap();
+    let error = text(&fixture.accounts.look_again().unwrap_err());
+    assert!(error.contains("could not read"), "{error}");
+    assert!(error.contains("accounts.toml"), "{error}");
+}
+
 #[tokio::test]
 async fn an_account_can_get_another_name_but_not_that_of_another_one() {
     let fixture = Fixture::new();
@@ -1031,8 +1042,10 @@ async fn an_account_that_works_stays_and_a_question_only_delays_its_removal() {
             .begin(claude(), Wanted::Chosen, &fixture.environment)
     };
 
+    let mut seen = fixture.accounts.watch();
     let (one, other) = (begin().await.unwrap(), begin().await.unwrap());
     assert_eq!(running(), 2);
+    assert!(seen.has_changed().unwrap());
     drop(one);
     assert_eq!(running(), 1);
     let error = text(&fixture.accounts.remove(key, false).await.unwrap_err());
@@ -1044,8 +1057,10 @@ async fn an_account_that_works_stays_and_a_question_only_delays_its_removal() {
         let environment = &fixture.environment;
         { &fixture.accounts }.begin_question(claude(), key.id, environment)
     };
+    seen.mark_unchanged();
     let question = ask().unwrap();
     assert_eq!(running(), 0, "it is no agent that works");
+    assert!(!seen.has_changed().unwrap(), "there is nothing to tell");
     let is_removed = async {
         fixture.accounts.remove(key, false).await.unwrap();
     };

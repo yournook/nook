@@ -51,6 +51,7 @@ pub(crate) fn kept(
             .cloned()
             .collect(),
         made: earlier.made.clone(),
+        in_submodules: earlier.in_submodules.clone(),
     }
 }
 
@@ -94,6 +95,7 @@ pub(crate) fn scan(
         copied: kept.copied.iter().cloned().chain(copied).collect(),
         shared: kept.shared.iter().cloned().chain(shared).collect(),
         made: kept.made.clone(),
+        in_submodules: kept.in_submodules.clone(),
     }
 }
 

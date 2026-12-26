@@ -393,7 +393,7 @@ fn what_an_error_advises_brings_the_change_into_a_commit() {
             let sparse = Sparse::new(mode);
             change(&sparse, letters, path);
             let git = sparse.open();
-            let found = git.uncommitted().unwrap().changes;
+            let found = git.uncommitted().unwrap();
             let entry = format!("{letters} {path}");
             assert!(found.contains(&entry), "{letters}: {found:?}");
 

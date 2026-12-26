@@ -15,6 +15,7 @@ use crate::issues::{Listing, Picker, Way};
 use crate::parts::Look;
 use crate::project_group::Card;
 use crate::review::Review;
+use crate::space::Space;
 use crate::text::fit;
 use crate::ui::Does;
 
@@ -315,7 +316,17 @@ impl App {
 
     /// The `title` of a dialog about `task`. On the board of a group, it names the project.
     pub(crate) fn titled(&self, title: &str, task: Option<TaskId>) -> String {
-        let Some(label) = self.names(self.spaces.shown()) else {
+        self.titled_in(Some(self.spaces.shown()), title, task)
+    }
+
+    /// The same for the project of `space`, which can be another one than the chosen task has.
+    pub(crate) fn titled_in(
+        &self,
+        space: Option<&Space>,
+        title: &str,
+        task: Option<TaskId>,
+    ) -> String {
+        let Some(label) = space.and_then(|space| self.names(space)) else {
             return title.to_owned();
         };
         let label = fit(&label, LABEL_WIDTH);

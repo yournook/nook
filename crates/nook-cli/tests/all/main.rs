@@ -18,6 +18,8 @@ mod agent_limits;
 mod auto_retry;
 #[path = "../autostart.rs"]
 mod autostart;
+#[path = "../behind.rs"]
+mod behind;
 #[path = "../board.rs"]
 mod board;
 #[path = "../clean.rs"]

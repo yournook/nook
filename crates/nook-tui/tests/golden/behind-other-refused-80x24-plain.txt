@@ -1,0 +1,147 @@
+ nook app  ? help                   4 need you  1/4 running  1 queued  2 closed
+ Needs you 4
+  ? 6   Log requests to a file            why                                1m
+  ╭─ Instead of task 1 ────────────────────────────────────────────────── ✕ ─╮r
+  │ This makes tasks 2, 3 wait for the marked task instead, with task 4      │s
+ ▌│ still behind.                                                            │s
+ W│                                                                          │
+  │ find  a word of the title, a state, or a number                          │m
+ Q│                                                                          │
+  │    7 Keep the old parser                                queued           │m
+  │    6 Log requests to a file                             needs review     │
+  │    5 Add a login page                                   running          │
+  │                                                                          │
+  │                                                                          │
+  │                                                                          │
+  │                                                                          │
+  │                                                                          │
+  │                                                                          │
+  │ Task 7 is merged; only an open task can be waited for                    │
+  │  enter wait for it   esc back                                            │
+  ╰──────────────────────────────────────────────────────────────────────────╯
+
+
+  space keys   enter open   C change   E edit   D drop   n new   o task
+--- styles
+0:1-4 bold
+0:6-8 bold
+0:11-11 bold
+0:35-35 reversed
+0:36-36 bold | reversed
+0:37-37 reversed
+0:38-41 bold | reversed
+0:42-42 reversed
+0:43-45 bold | reversed
+0:46-46 reversed
+0:48-50 dim
+0:52-58 dim
+0:61-61 dim
+0:63-68 dim
+0:71-71 dim
+0:73-78 dim
+1:1-5 bold
+1:7-9 bold
+1:11-11 dim
+2:2-2 bold
+2:4-4 dim
+2:8-10 bold
+2:12-19 bold
+2:21-22 bold
+2:24-24 bold
+2:26-29 bold
+2:77-78 dim
+3:2-3 bold
+3:5-11 bold
+3:13-14 bold
+3:16-19 bold
+3:21-21 bold
+3:23-72 bold
+3:74-74 bold
+3:76-78 bold
+4:2-2 bold
+4:77-77 bold
+4:78-78 dim
+5:2-2 bold
+5:77-77 bold
+5:78-78 dim
+6:1-2 bold
+6:77-77 bold
+7:2-2 bold
+7:4-7 dim
+7:10-10 dim
+7:12-15 dim
+7:17-18 dim
+7:20-22 dim
+7:24-29 dim
+7:31-31 dim
+7:33-38 dim
+7:40-41 dim
+7:43-43 dim
+7:45-50 dim
+7:77-77 bold
+7:78-78 dim
+8:1-1 bold | dim
+8:2-2 bold
+8:77-77 bold
+9:2-2 bold
+9:7-7 bold
+9:9-12 bold
+9:14-16 bold
+9:18-20 bold
+9:22-27 bold
+9:60-65 dim
+9:77-77 bold
+9:78-78 dim
+10:2-2 bold
+10:60-64 dim
+10:66-71 dim
+10:77-77 bold
+11:2-2 bold
+11:60-66 dim
+11:77-77 bold
+12:2-2 bold
+12:77-77 bold
+13:2-2 bold
+13:77-77 bold
+14:2-2 bold
+14:77-77 bold
+15:2-2 bold
+15:77-77 bold
+16:2-2 bold
+16:77-77 bold
+17:2-2 bold
+17:77-77 bold
+18:2-2 bold
+18:4-7 bold
+18:9-9 bold
+18:11-12 bold
+18:14-20 bold
+18:22-25 bold
+18:27-28 bold
+18:30-33 bold
+18:35-38 bold
+18:40-42 bold
+18:44-45 bold
+18:47-52 bold
+18:54-56 bold
+18:77-77 bold
+19:2-2 bold
+19:4-4 reversed
+19:5-9 bold | reversed
+19:10-10 reversed
+19:11-14 bold | reversed
+19:15-15 reversed
+19:16-18 bold | reversed
+19:19-19 reversed
+19:20-21 bold | reversed
+19:22-22 reversed
+19:25-27 bold
+19:77-77 bold
+20:2-77 bold
+23:2-6 bold
+23:15-19 bold
+23:28-28 bold
+23:39-39 bold
+23:48-48 bold
+23:57-57 bold
+23:65-65 bold

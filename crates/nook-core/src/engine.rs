@@ -11,6 +11,7 @@ use nook_agent::Kind;
 use tokio::sync::watch;
 
 use crate::Error;
+use crate::behind::Planned;
 use crate::error::describe;
 use crate::peer::Peer;
 use crate::protocol::{ErrorCode, Reply, Request, Response, hello};
@@ -204,6 +205,15 @@ impl Engine {
             }
             Request::ListCommits { project, task } => Response::Commits {
                 commits: s.commits(&project, task).await?,
+            },
+            Request::PlanBehind {
+                project,
+                task,
+                way,
+                seen,
+            } => match s.plan_behind(project, task, way, seen).await? {
+                Planned::Shown(behind, titles) => Response::Behind { behind, titles },
+                Planned::Changed(tasks) => Response::BehindChanged { tasks },
             },
             Request::CleanTask { project, task } => {
                 Response::TaskCleaned(s.clean(project, task).await?)

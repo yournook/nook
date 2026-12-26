@@ -378,7 +378,10 @@ impl App {
     /// mouse: one that asks before something is done to a task, or one about a
     /// project.
     pub(crate) fn has_dialog(&self) -> bool {
-        self.form.is_some() || self.project_form.is_some() || self.new_project.is_some()
+        self.form.is_some()
+            || self.behind.is_some()
+            || self.project_form.is_some()
+            || self.new_project.is_some()
     }
 
     /// Says that the repository in `folder`, where the user started the UI, is not

@@ -22,6 +22,7 @@ Nook is built as a modern cottage industry: one person and a few AI agents, buil
 - [How the Agents Behave](docs/agent-behavior.md)
 - [The Rules of a Task](docs/task-model.md)
 - [Several Tasks from a File](docs/task-files.md)
+- [The Tasks behind a Dropped One](docs/stuck-tasks.md)
 - [Resume or Retry a Task](docs/resume.md)
 - [Go Projects](docs/presets/go.md)
 - [JavaScript and TypeScript Projects](docs/presets/javascript.md)

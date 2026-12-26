@@ -142,6 +142,7 @@ END
     set -- \
         --exclude crates/nook-core/src/delete/macos.rs \
         --exclude crates/nook-core/src/left/macos.rs \
+        --exclude crates/nook-core/src/room/macos.rs \
         --exclude crates/nook-test-support/src/locked.rs \
         "$@"
 fi

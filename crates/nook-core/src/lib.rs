@@ -56,6 +56,7 @@ pub mod repositories;
 pub mod requests;
 mod resume;
 pub mod retry;
+pub mod room;
 mod rust_tests;
 pub mod scheduler;
 mod spawn;

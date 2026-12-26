@@ -681,3 +681,14 @@
     "waits_for_user": true
   }
 }
+{
+  "type": "no_room",
+  "no_room": {
+    "reason": "memory is short, and wait_for_memory is true",
+    "short": "memory is short"
+  }
+}
+{
+  "type": "no_room",
+  "no_room": null
+}

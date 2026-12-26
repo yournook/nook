@@ -832,7 +832,7 @@ mod tests {
         AgentNote, CheckOutcome, CheckResult, CheckStarted, CheckWaiting, ChecksPlanned,
         CommitRecorded, Decider, Decision, DiffSummary, IssueOpened, LeftProcess, NoteIssue,
         OtherTask, PlannedCheck, ProcessesLeft, Retry, Risk, Signal, SignalKind, SignalsFound,
-        StateChanged, TaskCreated, Verdict,
+        StateChanged, TaskCreated, Verdict, WaitsFor,
     };
     use crate::fix::{self, Fault};
     use crate::logging::logged;
@@ -1632,10 +1632,10 @@ mod tests {
             name: "mutants".to_owned(),
             number: 1,
             total: 2,
-            waits_for: OtherTask {
+            waits_for: WaitsFor::Task(OtherTask {
                 project: None,
                 task: TaskId::new(19),
-            },
+            }),
         };
         { fixture.store.record_check_waiting(fixture.task.id, waiting) }.unwrap();
         let coverage = is("check-2", "coverage", ToCome);

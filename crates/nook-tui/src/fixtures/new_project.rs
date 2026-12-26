@@ -3,7 +3,7 @@
 use std::path::Path;
 use std::time::Duration;
 
-use nook_core::event::{LeftProcess, OtherTask};
+use nook_core::event::{LeftProcess, OtherTask, WaitsFor};
 use nook_core::init::{Draft, NookToml, Preset};
 use nook_core::protocol::{EndedStep, StepFailure, TrialProgress, TrialStep};
 use nook_core::task::TaskId;
@@ -136,10 +136,10 @@ pub(crate) fn new_project_screens(scheme: Scheme, _: (u16, u16)) -> Vec<(&'stati
     };
     let waits = TrialProgress::Waiting {
         step: gate("coverage"),
-        waits_for: OtherTask {
+        waits_for: WaitsFor::Task(OtherTask {
             project: Some("web".parse().unwrap()),
             task: TaskId::new(19),
-        },
+        }),
     };
     let runs = TrialProgress::Started { step: gate("test") };
     let left = LeftProcess {

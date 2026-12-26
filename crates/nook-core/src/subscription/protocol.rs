@@ -24,12 +24,21 @@ pub struct TaskActivity {
     pub activity: Activity,
 }
 
+/// What the machine lacks for the queued tasks of a project, see [`crate::room`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NoRoom {
+    /// Such as `the disk of ~/.nook has 3.1 GB free, and min_free_disk is 5 GB`.
+    pub reason: String,
+    /// The same where there is little room for text: `3.1 GB free on ~/.nook`.
+    pub short: String,
+}
+
 #[cfg(test)]
 pub(crate) mod samples {
     use std::num::NonZeroUsize;
     use std::time::{Duration, UNIX_EPOCH};
 
-    use super::{Snapshot, TaskActivity};
+    use super::{NoRoom, Snapshot, TaskActivity};
     use crate::account::event::samples::sample_account;
     use crate::activity::Activity;
     use crate::check::event::samples::sample_waiting;
@@ -121,6 +130,7 @@ pub(crate) mod samples {
             retries: sample_retries(),
             start_failed: Some(sample_start_failed()),
             activity: None,
+            no_room: None,
         }
     }
 
@@ -163,6 +173,13 @@ pub(crate) mod samples {
                 task: TaskId::new(7).unwrap(),
                 activity: sample_activity(),
             }),
+            Response::NoRoom {
+                no_room: Some(NoRoom {
+                    reason: "memory is short, and wait_for_memory is true".to_owned(),
+                    short: "memory is short".to_owned(),
+                }),
+            },
+            Response::NoRoom { no_room: None },
         ]
     }
 

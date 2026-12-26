@@ -42,6 +42,7 @@ use crate::paths::NookDir;
 use crate::peer::Peer;
 use crate::project::ProjectName;
 use crate::recovery::recover;
+use crate::room::{LOOK_AGAIN, Machine, Told};
 use crate::scheduler::{FOLLOW_INTERVAL, Scheduler};
 use crate::supervisor::{GRACE, Supervisor};
 use crate::task::TaskId;
@@ -271,6 +272,18 @@ impl Daemon {
         }
     }
 
+    /// Lets tasks and gates wait for space on the disks and for memory of this machine, or, for a
+    /// test, for what the file `told` says, see [`Told`].
+    #[must_use]
+    pub fn wait_for_room(self, told: Option<PathBuf>) -> Self {
+        let room = self.supervisor.room();
+        match told {
+            Some(file) => room.measure_with(Told(file)),
+            None => room.measure_with(Machine::default()),
+        }
+        self
+    }
+
     /// The environment loaded from the login shell at start, before a
     /// project's `[env]` and the task variables are applied.
     #[must_use]
@@ -287,7 +300,8 @@ impl Daemon {
     /// Runs the checks again that an earlier daemon left, starts the queued tasks as far as slots
     /// are free, retries the failed tasks whose settings say so, pushes the tasks that pass, follows
     /// the pull requests on GitHub, writes the states of the tasks to their issues, removes what
-    /// tasks no longer need, also what an earlier daemon had no time for, finds out how much of a
+    /// tasks no longer need, also what an earlier daemon had no time for, makes room on a disk that
+    /// is too full and starts the tasks that wait for it, finds out how much of a
     /// plan is used while a client shows it, and serves clients until `SIGTERM` or `SIGINT`, or
     /// until a client of a newer protocol version meets a daemon with no active task. Then it
     /// removes the socket, starts no more queued tasks, shuts the supervisor down, lets the tasks
@@ -324,6 +338,7 @@ impl Daemon {
         let scheduler = self.scheduler.clone();
         reclaiming.spawn(scheduler.reclaim_unused(RECLAIM_INTERVAL, std::time::SystemTime::now));
         reclaiming.spawn(self.scheduler.clone().remove_leftovers(LEFTOVERS_INTERVAL));
+        reclaiming.spawn(self.scheduler.clone().wait_for_room(LOOK_AGAIN));
         // Dropping it kills an agent that is being asked.
         let mut metering = JoinSet::new();
         let asker = Asker {

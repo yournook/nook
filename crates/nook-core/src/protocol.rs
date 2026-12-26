@@ -943,6 +943,11 @@ pub enum Response {
     Event(Box<RecordedEvent>),
     Slots(Slots),
     Activity(TaskActivity),
+    /// Whether the queued tasks of a project wait for room, in a subscription.
+    NoRoom {
+        /// `None` if they do not.
+        no_room: Option<NoRoom>,
+    },
     Usage {
         /// One for each account of each kind of agent that can tell its usage, always in the
         /// same order.

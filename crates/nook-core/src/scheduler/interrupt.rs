@@ -124,6 +124,7 @@ mod tests {
             terminal: terminal::channel().1,
             changes: changes::Shared::default(),
             takes_slot: true,
+            _work: scheduler.supervisor().room().work(),
         };
         if let Some(running) = scheduler.running().as_mut() {
             running.controls.insert((project.clone(), id), controls);

@@ -10,6 +10,7 @@ use anyhow::{Context, bail};
 use clap::Args;
 use clap::builder::NonEmptyStringValueParser;
 use nook_core::dependency;
+use nook_core::hold;
 use nook_core::issue::{Issue, NamedIssue};
 use nook_core::pattern::PathPattern;
 use nook_core::protocol::{Request, Response};
@@ -285,6 +286,9 @@ fn with_issue(
 fn create(here: &mut Here, request: &Request) -> anyhow::Result<TaskReport> {
     let task = here.connection.request_task(request)?;
     println!("{}", said(&task, None));
+    if let Some(warning) = hold::warning(&task.reason) {
+        eprintln!("warning: {}", one_line(warning));
+    }
     Ok(task)
 }
 
@@ -300,7 +304,9 @@ fn said(task: &TaskReport, name: Option<&str>) -> String {
         format!(", which {waits}")
     } else {
         let hold = task.turn.as_deref().and_then(Turn::same_files_hold);
-        hold.map_or_else(String::new, |hold| format!(", because {hold}"))
+        let same_files = hold.map(|hold| format!(", because {hold}"));
+        let lacks = hold::lacks(&task.reason).map(|lacks| format!(", which waits for {lacks}"));
+        same_files.or(lacks).unwrap_or_default()
     };
     let name = name.map_or_else(String::new, |name| format!(" \"{}\"", one_line(name)));
     format!(

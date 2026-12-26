@@ -63,6 +63,7 @@ mod relations;
 mod resume;
 mod retry;
 mod review;
+mod room;
 mod schedule;
 mod signals;
 mod stop;
@@ -163,6 +164,7 @@ pub(crate) fn task(id: u64, state: TaskState, reason: &str, seconds: u64) -> Tas
         retries: AutoRetries::default(),
         start_failed: None,
         activity: None,
+        no_room: None,
     }
 }
 

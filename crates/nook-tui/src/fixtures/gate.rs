@@ -3,7 +3,7 @@
 use std::time::Duration;
 
 use nook_core::config::OnFail;
-use nook_core::event::{CheckOutcome, CheckStarted, CheckWaiting, OtherTask};
+use nook_core::event::{CheckOutcome, CheckStarted, CheckWaiting, OtherTask, WaitsFor};
 use nook_core::status::{UnfinishedCheck, UnfinishedState};
 use nook_core::task::{Task, TaskId, TaskState};
 
@@ -33,10 +33,10 @@ pub(crate) fn waiting(id: u64, name: &str, of: Option<&str>, seconds: u64) -> Ta
         name: name.to_owned(),
         number: 4,
         total: 4,
-        waits_for: OtherTask {
+        waits_for: WaitsFor::Task(OtherTask {
             project: of.map(|name| name.parse().unwrap()),
             task: TaskId::new(19),
-        },
+        }),
     }));
     overview
 }

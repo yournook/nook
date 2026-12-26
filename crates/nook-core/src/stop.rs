@@ -89,6 +89,7 @@ pub(crate) async fn wait_until_started(
     // Subscribed before the stop is read, so that no start is missed.
     let mut recorded = store.subscribe();
     while store.stop()?.is_some() {
+        let _rests = supervisor.room().rest();
         tokio::select! {
             biased;
             () = cancel.as_mut() => {

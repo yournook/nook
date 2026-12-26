@@ -7,11 +7,11 @@ use std::time::SystemTime;
 use nook_client::text::{MADE_ADVICE, NOT_FOUND, WAITS_FOR_YOU, made_rule, one_line, quiet};
 use nook_core::commits::TaskCommit;
 use nook_core::config::OnFail;
-use nook_core::event::NoteIssue;
 use nook_core::event::{
     AgentNote, CheckOutcome, DiffSummary, MadeEntry, PullRequest, RefChange, Risk, Signal, Subject,
     Verdict,
 };
+use nook_core::event::{NoteIssue, WaitsFor};
 use nook_core::issue::Issue;
 use nook_core::issue::known::IssueRef;
 use nook_core::limit;
@@ -1562,10 +1562,18 @@ fn gate_not_started(details: &TaskDetails, check: &UnfinishedCheck) -> Option<It
         // These are known from their logs.
         UnfinishedState::Running | UnfinishedState::Stopped => return None,
         UnfinishedState::Waiting => {
-            let waiting = details.task.waiting_check.as_ref()?.to_string();
-            let why = "Only one gate with exclusive = true runs at a time, over all projects.\n\
-                       Its time limit counts from its start.";
-            let text = format!("{waiting}\n\n{why}\n");
+            let waiting = details.task.waiting_check.as_ref()?;
+            let why = match waiting.waits_for {
+                WaitsFor::Task(_) => {
+                    "Only one gate with exclusive = true runs at a time, over all projects."
+                }
+                WaitsFor::Memory { .. } => {
+                    "Memory is short. The gate starts when there is enough again,\n\
+                     or when nothing else of Nook works."
+                }
+            };
+            let waiting = waiting.to_string();
+            let text = format!("{waiting}\n\n{why}\nIts time limit counts from its start.\n");
             ("·", waiting, "", text)
         }
         UnfinishedState::ToCome => {

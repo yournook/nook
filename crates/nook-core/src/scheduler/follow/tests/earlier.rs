@@ -4,6 +4,7 @@ use super::start::{EVERY_WAY, changed, start};
 use super::*;
 use crate::event::Event;
 use crate::fix::Fault;
+use crate::room::tests::Fake;
 use tokio::time::timeout;
 
 const MORE: &str = "echo more > added";
@@ -428,6 +429,115 @@ async fn an_update_waits_for_a_slot_only_if_nook_wants_it() {
     assert!(fixture.is_pushed_next());
     let _pushes = fixture.push_unasked();
     fs::write(go, "").unwrap();
+    fixture.until(|task| task.pull_request.is_some()).await;
+    assert_eq!(fixture.shown_on_github(), "added");
+}
+
+#[tokio::test]
+async fn nook_makes_room_for_an_update_that_the_full_disk_held_back() {
+    let fixture = Fixture::new();
+    fixture.pass_after(&[], "echo mine > code").await;
+    fixture.pass_after(&[1], MORE).await;
+    fixture.change_the_first("echo better > code").await;
+    let fake = Fake::new();
+    fake.says().free = 1_000_000_000;
+    let scheduler = &fixture.scheduler;
+    scheduler.supervisor().room().measure_with(fake.clone());
+
+    // What makes room waits for this. The end of a task before may take it back at once.
+    let held = scheduler.held();
+    let refused = fixture.update_error(2).await;
+    assert!(refused.contains("has 1 GB free"), "{refused}");
+    assert!(held.has_changed().unwrap());
+
+    fake.says().free = 5_000_000_000;
+    fixture.update().await;
+}
+
+/// Room would not help then, so nothing is made for it and nobody hears of it.
+#[tokio::test]
+async fn an_update_on_a_full_disk_names_what_else_holds_it_back_first() {
+    let fixture = Fixture::new();
+    fixture.pass_after(&[], "echo mine > code").await;
+    fixture.pass_after(&[1], MORE).await;
+    fixture.change_the_first("echo better > code").await;
+    let go = fixture.home.path().join("go");
+    let wait = wait_until_exists(&format!("'{}'", go.display()));
+    for _ in 0..10 {
+        fixture.request_after(&[], &wait).await;
+    }
+    let fake = Fake::new();
+    fake.says().free = 1_000_000_000;
+    let scheduler = &fixture.scheduler;
+    scheduler.supervisor().room().measure_with(fake);
+
+    let held = scheduler.held();
+    let refused = fixture.update_error(2).await;
+    assert!(refused.starts_with("all 10 slots"), "{refused}");
+    let stop = scheduler.stop_project(project(), None, false);
+    stop.await.unwrap();
+    let refused = scheduler.update(project(), id(2)).await.unwrap_err();
+    assert!(
+        matches!(refused, crate::Error::ProjectStopped { .. }),
+        "{refused}"
+    );
+    assert!(!held.has_changed().unwrap(), "{:?}", held.borrow());
+    fs::write(go, "").unwrap();
+}
+
+#[tokio::test]
+async fn an_update_that_nook_wants_makes_no_commit_and_no_try_until_the_disk_has_room() {
+    let mut fixture = Fixture::with_pull_request("echo mine > code").await;
+    fixture.pass_after(&[1], MORE).await;
+    let fake = Fake::new();
+    let scheduler = fixture.scheduler.clone();
+    scheduler.supervisor().room().measure_with(fake.clone());
+    fixture.merge_and_ask(1, Merge::Squash).await;
+    fake.says().free = 1_000_000_000;
+
+    // Also those that no branch has. What is merged on GitHub is fetched, and is none.
+    let merges = || {
+        let format = "--batch-check=%(objecttype) %(objectname)";
+        let every = fixture
+            .repo
+            .git(&["cat-file", "--batch-all-objects", format]);
+        let commits = every.lines().filter_map(|it| it.strip_prefix("commit "));
+        let mut args = vec!["rev-list", "--no-walk", "--merges"];
+        args.extend(commits);
+        fixture.repo.git(&args)
+    };
+    let before = merges();
+    // Nook has tried it once this returns.
+    let (pushing, name) = (scheduler.clone(), project());
+    let pushed = spawn_blocking(move || pushing.push_unasked(&name, id(2)));
+    pushed.await.unwrap();
+    assert_eq!(merges(), before);
+    let task = fixture.second();
+    assert_eq!((task.push_failed, task.runs), (None, 1));
+
+    // It looks more than once, and wakes nobody. This takes the wake-ups from before away.
+    let woken = async || {
+        let woken = scheduler.0.to_push.notified();
+        timeout(Duration::ZERO, woken).await.is_ok()
+    };
+    woken().await;
+    let mut looks = JoinSet::new();
+    looks.spawn(scheduler.clone().wait_for_room(Duration::from_millis(10)));
+    let asked = fake.says().asked;
+    let look = fake.clone();
+    spawn_blocking(move || {
+        wait_until(LONG, || {
+            let more = look.says().asked - asked;
+            (more > 30).then_some(()).ok_or(more)
+        });
+    })
+    .await
+    .unwrap();
+    assert!(!woken().await);
+    assert!(fixture.is_pushed_next());
+
+    fake.says().free = 5_000_000_000;
+    let _pushes = fixture.push_unasked();
     fixture.until(|task| task.pull_request.is_some()).await;
     assert_eq!(fixture.shown_on_github(), "added");
 }

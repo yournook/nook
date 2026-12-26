@@ -8,7 +8,7 @@ use crate::branch::{BranchName, known_names};
 use crate::config::load_project;
 use crate::dependency::Blocker;
 use crate::event::TaskCreated;
-use crate::hold::Hold;
+use crate::hold::{self, Hold};
 use crate::issue::Issue;
 use crate::pattern::PathPattern;
 use crate::project::{ProjectName, Registry};
@@ -190,6 +190,7 @@ impl Scheduler {
             None => known_names(&registered.git_dir)?,
         };
         let mut store = self.open_store(project)?;
+        let short = self.measure(registered, &loaded.config);
         let mut running = self.running();
         let running = running.as_mut().ok_or_else(Error::daemon_stopping)?;
         // The project may have been removed while the configuration was read. From
@@ -214,7 +215,7 @@ impl Scheduler {
             Work::Conversation(prompt) => (true, prompt),
         };
         let blocked_by = by_label.map_or(&[][..], |by_label| &by_label.blocked_by);
-        let limits = running.limits(&loaded.config);
+        let limits = running.limits(&loaded.config, &short);
         let task = store.request_blocked_task(
             &limits,
             talks,
@@ -229,7 +230,9 @@ impl Scheduler {
                         "its issue is blocked".to_owned()
                     }
                     Trigger::RunWaiting => "a task that it needs is not done".to_owned(),
-                    Trigger::Run if talks => "a conversation needs no slot".to_owned(),
+                    Trigger::Run if talks => {
+                        hold::although("a conversation needs no slot", short.disk())
+                    }
                     Trigger::Run => "a slot was free".to_owned(),
                     _ => format!("waiting {}", hold.unwrap_or(Hold::Others).why(&limits)),
                 };
@@ -248,7 +251,7 @@ impl Scheduler {
                 Ok(TaskCreated { prompt, ..created })
             },
         )?;
-        Ok(self.start_requested(running, &mut store, project, &read, task))
+        Ok(self.start_requested(running, &mut store, project, (&read, &short), task))
     }
 
     /// The name for the branch of the new task `id` if the user gave none: after its `issue`,

@@ -66,8 +66,8 @@ If the command fails, for example because the task does not exist, it prints not
 | `id` | number | The ID of the task. |
 | `branch` | string | The branch of the task. |
 | `state` | string | `waiting` for other tasks, `queued` for a free slot, `preparing`, `running`, `verifying`, `needs_review`, `passed`, `failed`, `error`, `merged`, `cleaned`, or `dropped`. |
-| `reason` | string | Why the task is in that state. For `needs_review`, it contains the `detail` of every signal. For `dropped`, it is the note of the user, or that they dropped it, and the commit with the changes that were not committed before. The wording can change. |
-| `waiting_check` | object or null | The check of a `verifying` task that waits because [only one exclusive gate](terminal-ui/gates.md#exclusive-gates) runs at a time, or null if none waits. The check that waits has not started, so it is not among the `checks` or `logs` of the task. |
+| `reason` | string | Why the task is in that state. For `needs_review`, it contains the `detail` of every signal. For `queued`, it names [space or memory](task-model.md#space-and-memory) only while the machine lacks it. For `dropped`, it is the note of the user, or that they dropped it, and the commit with the changes that were not committed before. The wording can change. |
+| `waiting_check` | object or null | The check of a `verifying` task that waits because [only one exclusive gate](terminal-ui/gates.md#exclusive-gates) runs at a time, or because [memory is short](task-model.md#space-and-memory), or null if none waits. The check that waits has not started, so it is not among the `checks` or `logs` of the task. |
 | `held_back_by` | array | The tasks that a `waiting` task needs and that are not `passed` or `merged`. Each has the ID of the `task` and the `state` that it is in now. A task that is `cleaned` never passes. Empty for every other task. |
 | [`blocked_by`](status-json/issues.md#what-blocks-an-issue) | array | The issues that block the issue of a task [from a label](terminal-ui/issues.md#tasks-from-a-label), as they were when it started, or as they are now if it has not. A task in `held_back_by` that is not in here is one that a person named. |
 | `about_earlier` | string or null | What the user has to know about the [earlier tasks that this one started from](task-model.md#when-an-earlier-task-changes): that one has another commit now, with both commits, that its last changes conflict, with the files, or that the pull request waits for their merge. It is a sentence for a person, and its wording may change. Null if there is nothing to say, if `reason` says it already, and for a task that has not ended or is closed. |
@@ -103,7 +103,7 @@ If the command fails, for example because the task does not exist, it prints not
 | --- | --- | --- |
 | `name` | string | The name of the gate. |
 | `number`, `total` | number | Which check of the task it is, from 1, and how many the task has. |
-| `waits_for` | object | The task whose exclusive gate runs now. `task` is its ID, and is missing if `nook init` is trying the gates of a project. `project` is the internal name of its project, or null if it is in the same project. It changes when the turn goes to another task that came first. |
+| `waits_for` | object | The task whose exclusive gate runs now. `task` is its ID, and is missing if `nook init` is trying the gates of a project. `project` is the internal name of its project, or null if it is in the same project. It changes when the turn goes to another task that came first. If the check waits because memory is short, the object has only `memory`, which is `true`. |
 
 ## One task
 

@@ -380,6 +380,8 @@ pub(crate) async fn converse(
     };
     let (ended, asking) = match command {
         Ok((command, asking)) => {
+            // It can wait for its user for days.
+            let _rests = supervisor.room().rest();
             let ended = step::run(supervisor, store, id, command, timeout, cancel).await;
             (ended, asking)
         }

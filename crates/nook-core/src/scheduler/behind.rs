@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 use std::thread::sleep;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use super::Scheduler;
 use crate::Error;
@@ -14,11 +14,12 @@ use crate::store::EventStore;
 use crate::task::{Task, TaskId};
 use crate::worktree::{HAS_WORKTREE, why_drop_by_itself};
 
-/// How long the user waits for the lock of the project. Nook often has it for a moment, for example
-/// to make a worktree, or to look for what a task left that was just dropped.
-const PATIENCE: Duration = Duration::from_secs(3);
+/// How often is looked again whether the lock of the project is free, which takes three seconds.
+/// Nook often has it for a moment, for example to make a worktree, or to look for what a task left
+/// that was just dropped.
+const TRIES: usize = 150;
 
-/// How often is looked whether the lock is free.
+/// How long to wait before each of them.
 const POLL: Duration = Duration::from_millis(20);
 
 /// Why each task that was looked at cannot be dropped with the others, or `None` if it can.
@@ -113,14 +114,15 @@ impl Scheduler {
             return Ok((None, BTreeMap::new()));
         }
         let path = self.0.nook.project_lock(project);
-        let deadline = Instant::now() + PATIENCE;
-        let lock = loop {
-            match ProjectLock::try_acquire(&path)? {
-                Some(lock) => break lock,
-                None if Instant::now() < deadline => sleep(POLL),
-                None => return Err(self.busy(project)),
+        let mut lock = ProjectLock::try_acquire(&path)?;
+        for _ in 0..TRIES {
+            if lock.is_some() {
+                break;
             }
-        };
+            sleep(POLL);
+            lock = ProjectLock::try_acquire(&path)?;
+        }
+        let lock = lock.ok_or_else(|| self.busy(project))?;
         let looked = again.iter().map(|task| {
             let why = why_drop_by_itself(store, repo, task)?;
             Ok((task.id, why))

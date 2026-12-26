@@ -57,8 +57,9 @@ const INDENT: &str = "\n    ";
 const CUT: &str = " [...]\n\nNook cut this comment here. All of it is on GitHub.\n\n";
 
 /// How long the text of a fix can be: what the user asked for, which is no longer than
-/// [`LONGEST_TEXT`], and what Nook says about the faults apart from logs and comments.
-const LONGEST_FIX: usize = LONGEST_TEXT + 4 * 1024;
+/// [`LONGEST_TEXT`], and what Nook says about the faults apart from logs and comments. The rest of
+/// the 128 KiB that Linux allows is for the settings of the agent.
+const LONGEST_FIX: usize = LONGEST_TEXT + 2 * 1024;
 
 /// How many lines the user sees about one fault.
 const DETAILS: usize = 3;

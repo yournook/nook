@@ -54,7 +54,8 @@ impl Scheduler {
                 } else {
                     GoesOn::Yes
                 };
-                if or_retry && let Some(new) = &prompt {
+                let told = prompt.as_deref().or(history.last_asked());
+                if or_retry && let Some(new) = told {
                     history.ensure_all_fits(new)?;
                 }
                 let resumed = by_the_user(task, history, config, prompt.clone(), goes_on);

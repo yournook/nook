@@ -27,7 +27,7 @@ A task that has run before and waits to run again keeps its text, unless Nook be
 - **The retry does not start earlier,** and your text is no retry of its own. It counts for nothing in `max` of `[retry]`.
 - **The agent gets it once.** You can add more than one text. The agent gets all of them, in order.
 - **It also works while the retry waits for a slot.** Once its agent has started, it is too late, and Nook says so.
-- **If you resume, retry, or fix the task before that,** your text goes with that run, also if you add it in the moment in which the run begins. For [a fix](fix.md), it is in the prompt that you can change. If you take it out there, it does not come back.
+- **If you resume, retry, or fix the task before that,** your text goes with that run, also if you add it in the moment in which the run begins. For [a fix](fix.md), it is in the prompt that you can change. If you take it out there, this fix is without it. A later fix or retry can have it again, because the task was still asked for it.
 
 ## How long a text can be
 

@@ -448,6 +448,7 @@ async fn a_retry_instead_of_a_resume_gets_everything_and_a_plain_one_only_the_fi
         (None, ["a prompt", "now\n\nmind the order"]),
         // The user asks for the first text again, so it is the last word.
         (Some(first), ["mind the order", "now\n\na prompt"]),
+        (None, ["mind the order", "now\n\na prompt"]),
     ] {
         let resumed = app.scheduler.resume(project(), id, prompt, true);
         resumed.await.unwrap();

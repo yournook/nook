@@ -41,6 +41,8 @@ pub(crate) struct History {
     pub(crate) agent_runs: Vec<AgentReport>,
     /// Everything that the task was asked, in order.
     pub(crate) asked: Vec<AskedPart>,
+    /// The last text of the user, which is not the last one of `asked` if it was there before.
+    last_asked: Option<String>,
     /// The checks that ended in every run, in the order they ran, without the `interrupted`
     /// ones.
     pub(crate) checks: Vec<CheckReport>,
@@ -312,6 +314,7 @@ impl History {
             Event::PromptChanged(changed) => self.ask_first(changed.prompt, AskedBy::User),
             Event::PromptAdded(added) => {
                 self.undelivered.add(&added.prompt, self.as_of);
+                self.last_asked = Some(added.prompt.clone());
                 let has_run = self.state.is_some_and(TaskState::is_pending);
                 self.asked.push(AskedPart {
                     text: added.prompt,
@@ -377,6 +380,7 @@ impl History {
     fn ask_first(&mut self, prompt: Option<String>, by: AskedBy) {
         self.undelivered = Undelivered::default();
         self.asked.clear();
+        self.last_asked.clone_from(&prompt);
         if let Some(prompt) = &prompt {
             self.undelivered.add(prompt, self.as_of);
             self.asked.push(AskedPart {
@@ -547,6 +551,10 @@ impl History {
             {
                 if change.resumes || self.first_prompt() != Some(asked) {
                     self.undelivered.add(asked, self.as_of);
+                }
+                // Only a plain retry has the first one without a word of the user.
+                if change.resumes || change.or_anew || self.first_prompt() != Some(asked) {
+                    self.last_asked = Some(asked.to_owned());
                 }
                 if Requests::of(&self.asked).is_new(asked) {
                     self.asked.push(AskedPart {
@@ -723,9 +731,9 @@ impl History {
         self.agent_runs.first()?.prompt.as_deref()
     }
 
-    /// The last thing that the task was asked.
+    /// The last thing that the user asked for. It can be the first prompt again.
     pub(crate) fn last_asked(&self) -> Option<&str> {
-        self.asked.last().map(|part| part.text.as_str())
+        self.last_asked.as_deref()
     }
 
     /// What the agent of the last run is asked if the conversation in which it was to go on is

@@ -11,6 +11,7 @@ use super::away;
 use super::clean::{check_no_changes, not_removed, remove_worktree};
 use super::protocol::Problems;
 use super::rest::Keeper;
+use super::submodules;
 use crate::Error;
 use crate::config;
 use crate::environment::Environment;
@@ -64,8 +65,9 @@ pub struct Teardown<'a> {
 /// # Errors
 ///
 /// Fails if the worktree cannot be removed, as when something other than the paths
-/// `untracked_prepared` is not committed. Also fails if the daemon stops meanwhile. The
-/// worktree then stays, so the teardown runs again the next time.
+/// `untracked_prepared` is not committed. Also fails if the daemon stops meanwhile, or if somebody
+/// makes a commit in a submodule that is nowhere else. The worktree then stays, so the teardown
+/// runs again the next time.
 pub(super) fn tear_down(
     store: &mut EventStore,
     repo: &Path,
@@ -94,18 +96,25 @@ pub(super) fn tear_down(
             left,
         });
     };
-    check_removable(git, untracked_prepared)?;
+    let submodules = check_removable(git, untracked_prepared, keeper)?;
     let teardown_failure = match &teardown.config {
         Some(config) => teardown.run(config, store, task)?,
         None => None,
     };
     teardown.empty(store, task);
+    // Somebody can have worked in it meanwhile.
     if teardown.config.is_none() {
-        // Somebody can have written in it meanwhile. After a teardown, everything of the task is
-        // committed, so only what that left is lost.
-        check_removable(git, untracked_prepared)?;
+        check_removable(git, untracked_prepared, keeper)?;
+    } else {
+        // Everything of the task is committed, so only files that the teardown left are lost. But
+        // a commit in a submodule is on no branch of the repository.
+        submodules::check(git, &submodules, keeper).map_err(|error| {
+            let error = describe(&error);
+            let again = "the teardown has run already, and runs again the next time";
+            Error::other(format!("{error}; {again}"))
+        })?;
     }
-    let left = away::remove(repo, worktree, teardown.keeper(task))?;
+    let left = away::remove(repo, worktree, git.git_dir(), teardown.keeper(task))?;
     Ok(Problems {
         teardown_failure,
         left,
@@ -116,24 +125,25 @@ pub(super) fn tear_down(
 ///
 /// - Something other than the paths `untracked_prepared` is not committed. The user can have
 ///   changed it since the caller looked.
-/// - A submodule was filled in. Its commits may be nowhere else.
+/// - A commit in a submodule [may be nowhere else](submodules).
 /// - The user locked the worktree.
-pub(super) fn check_removable(git: &TaskGit, untracked_prepared: &[PathBuf]) -> Result<(), Error> {
+///
+/// Returns the paths of the submodules that are filled in, for [`submodules::check`], which also
+/// says what `keeper` is for.
+pub(super) fn check_removable(
+    git: &TaskGit,
+    untracked_prepared: &[PathBuf],
+    keeper: Option<Keeper<'_>>,
+) -> Result<Vec<PathBuf>, Error> {
     let prepared = untracked_prepared.iter().cloned().collect();
-    let submodules = check_no_changes(git, &prepared)?.submodules;
-    let (worktree, git_dir) = (git.worktree(), git.git_dir());
-    if git_dir.join("locked").exists() {
+    check_no_changes(git, &prepared)?;
+    if git.git_dir().join("locked").exists() {
         let why = "it is locked; unlock it with git worktree unlock";
-        return Err(not_removed(worktree, why));
+        return Err(not_removed(git.worktree(), why));
     }
-    let mut submodules = submodules.iter().map(|path| worktree.join(path));
-    let is_filled_in = submodules.any(|submodule| submodule.join(".git").exists());
-    if is_filled_in || git_dir.join("modules").exists() {
-        let why = "it has submodules, whose commits would be lost; if you do not need them, \
-                   remove it with git worktree remove --force, without the teardown";
-        return Err(not_removed(worktree, why));
-    }
-    Ok(())
+    let submodules = git.submodules()?;
+    submodules::check(git, &submodules, keeper)?;
+    Ok(submodules)
 }
 
 impl Teardown<'_> {
@@ -329,7 +339,7 @@ mod tests {
         repo.write("code", "x\n");
         repo.commit("initial commit");
         let git = TaskGit::open(repo.path(), home.path().join("index")).unwrap();
-        let check = || check_removable(&git, &[PathBuf::from(".env")]);
+        let check = || check_removable(&git, &[PathBuf::from(".env")], None);
         repo.write(".env", "TOKEN=1\n");
         check().unwrap();
 

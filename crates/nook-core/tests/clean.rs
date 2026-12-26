@@ -837,9 +837,10 @@ fn the_teardown_does_not_run_for_a_task_that_stays_or_never_ran() {
     assert_eq!(fixture.seen(), None);
 }
 
-/// The commits of a submodule can be nowhere else, and an empty one has none.
+/// The commits of a submodule can be nowhere else. Somebody can also make one while the teardown
+/// runs, here the teardown itself.
 #[test]
-fn the_teardown_runs_only_if_no_submodule_is_filled_in() {
+fn a_commit_that_is_only_in_a_submodule_keeps_the_worktree_before_and_after_the_teardown() {
     let mut fixture = Fixture::new();
     let task = fixture.task_with_worktree("nook/1", &TO_PASSED);
     let module = TestRepo::init(task.worktree.join("module"));
@@ -849,25 +850,42 @@ fn the_teardown_runs_only_if_no_submodule_is_filled_in() {
     let add = ["update-index", "--add", "--cacheinfo", &submodule];
     git(&task.worktree, &add);
     git(&task.worktree, &["commit", "-q", "-m", "add a submodule"]);
-    let git_dir = git(&task.worktree, &["rev-parse", "--absolute-git-dir"]);
-    let modules = Path::new(git_dir.trim()).join("modules");
-    let refused = |fixture: &mut Fixture| {
-        let error = fixture.tear_down(&task, "touch HOME/seen").unwrap_err();
-        assert!(error.to_string().contains("submodules"), "{error}");
-        assert_eq!(fixture.seen(), None);
+    let refused = |fixture: &mut Fixture, command: &str, commit: &str| {
+        let error = fixture.tear_down(&task, command).unwrap_err().to_string();
+        let says = format!("because the submodule module has the commit {commit}, ");
+        assert!(error.contains(&says), "{error}");
         assert_eq!(fixture.store.task(task.id).unwrap(), task);
+        assert!(task.worktree.join("module/code").exists());
+        error
     };
-    refused(&mut fixture);
+    let error = refused(&mut fixture, "touch HOME/seen", &commit);
+    assert!(!error.contains("the teardown has run"), "{error}");
+    assert_eq!(fixture.seen(), None);
 
-    // As `git submodule deinit` leaves it.
-    std::fs::remove_dir_all(module.path()).unwrap();
-    std::fs::create_dir(module.path()).unwrap();
-    std::fs::create_dir(&modules).unwrap();
-    refused(&mut fixture);
-
-    std::fs::remove_dir(&modules).unwrap();
-    fixture.tear_down(&task, "touch HOME/seen").unwrap();
+    let remote = TestRepo::init(fixture.home.path().join("remote"));
+    let url = remote.path().to_str().unwrap();
+    // An agent of Nook that runs this test cannot push to `origin`, see `no_push`.
+    module.git(&["remote", "add", "library", url]);
+    module.git(&["push", "-q", "library", "HEAD:refs/heads/one"]);
+    let late = ["commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", "late"];
+    let late = module.git(&late);
+    // Nook deletes the temporary files of the task too, so a copy there proves nothing.
+    let command = format!(
+        "touch HOME/seen; git -C module branch late {late}; git init -q --bare \"$TMPDIR/copy\"; \
+         git -C module remote add copy \"$TMPDIR/copy\"; git -C module push -q copy late"
+    );
+    let error = refused(&mut fixture, &command, &late);
+    let again = "; the teardown has run already, and runs again the next time";
+    assert!(error.ends_with(again), "{error}");
     assert!(fixture.seen().is_some());
+    module.git(&["rev-parse", "refs/remotes/copy/late"]);
+    let error = refused(&mut fixture, "echo again > HOME/seen", &late);
+    assert!(!error.ends_with(again), "{error}");
+
+    module.git(&["push", "-q", "library", "late"]);
+    let command = "echo again > HOME/seen; rm -r module; echo left > new";
+    fixture.tear_down(&task, command).unwrap();
+    assert_eq!(fixture.seen().as_deref(), Some("again\n"));
     assert!(!task.worktree.exists());
 }
 

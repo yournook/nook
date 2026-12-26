@@ -24,6 +24,11 @@ impl WithSubmodule {
         let library = library.path().to_str().unwrap();
         let add = ["submodule", "--quiet", "add", library, "sub"];
         fixture.repo.git(&[&ALLOW_FILES[..], &add].concat());
+        let settings = fixture.repo.git(&["show", "main:nook.toml"]);
+        let seen = fixture.home.path().join("seen");
+        let teardown = format!("teardown = \"cp sub/file '{}'\"", seen.display());
+        let settings = format!("{settings}\n[worktree]\n{teardown}\n");
+        fixture.repo.write_nook_toml(&settings);
         fixture.repo.commit("add a submodule");
         let task = fixture.run("echo mine > code").await;
         assert_eq!(task.state, TaskState::Passed, "{}", task.reason);
@@ -61,7 +66,13 @@ impl WithSubmodule {
         fs::remove_file(self.fixture.home.path().join("ran")).is_ok()
     }
 
-    /// Cleans and drops the task, and returns why neither worked. The program may not run.
+    /// Whether the teardown ran, which needs the files of the submodule.
+    fn was_torn_down(&self) -> bool {
+        self.fixture.home.path().join("seen").exists()
+    }
+
+    /// Cleans and drops the task, and returns why neither worked. The program may not run, and
+    /// neither may the teardown.
     async fn refused(&self) -> [String; 2] {
         self.has_run();
         let scheduler = &self.fixture.scheduler;
@@ -69,6 +80,7 @@ impl WithSubmodule {
         assert!(!self.has_run(), "a clean runs it");
         let dropped = scheduler.drop_task(project(), id(1), None).await;
         assert!(!self.has_run(), "a drop runs it");
+        assert!(!self.was_torn_down());
         assert_eq!(self.fixture.task().state, TaskState::Passed);
         [cleaned.unwrap_err(), dropped.unwrap_err()].map(|error| crate::error::describe(&error))
     }
@@ -81,9 +93,14 @@ async fn what_is_in_a_submodule_keeps_the_worktree_and_no_program_of_it_runs() {
     let file = task.sub.join("file");
 
     fs::write(&file, "x\n").unwrap();
+    let commit = ["commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", "mine"];
+    let commit = git(&task.sub, &commit);
+    git(&task.sub, &["branch", "mine", &commit]);
     for error in task.refused().await {
-        assert!(error.contains("whose commits would be lost"), "{error}");
+        let says = format!("because the submodule sub has the commit {commit}, ");
+        assert!(error.contains(&says), "{error}");
     }
+    git(&task.sub, &["branch", "--quiet", "-D", "mine"]);
 
     fs::write(&file, "y\n").unwrap();
     for error in task.refused().await {
@@ -125,6 +142,31 @@ async fn what_is_in_a_submodule_keeps_the_worktree_and_no_program_of_it_runs() {
 }
 
 #[tokio::test]
+async fn a_task_goes_with_a_submodule_in_which_nothing_would_be_lost() {
+    for is_dropped in [true, false] {
+        let task = WithSubmodule::new().await;
+        let git_dir = task.git_dir();
+        // Git needs the filter to see that it is the same.
+        fs::write(task.sub.join("file"), "x\n").unwrap();
+        task.has_run();
+
+        let scheduler = &task.fixture.scheduler;
+        if is_dropped {
+            let dropped = scheduler.drop_task(project(), id(1), None);
+            dropped.await.unwrap();
+        } else {
+            scheduler.clean(project(), id(1)).await.unwrap();
+        }
+
+        assert!(!task.has_run());
+        assert!(task.was_torn_down());
+        assert!(!task.worktree.exists() && !git_dir.exists());
+        let list = task.fixture.repo.git(&["worktree", "list", "--porcelain"]);
+        assert_eq!(list.matches("worktree ").count(), 1, "{list}");
+    }
+}
+
+#[tokio::test]
 async fn a_merged_task_with_a_change_in_a_submodule_stays_and_no_program_of_it_runs() {
     let mut task = WithSubmodule::new().await;
     let file = task.sub.join("file");
@@ -139,10 +181,10 @@ async fn a_merged_task_with_a_change_in_a_submodule_stays_and_no_program_of_it_r
     assert_eq!(fs::read_to_string(&file).unwrap(), "y\n");
 
     // Nothing else keeps it.
-    fs::remove_dir_all(task.git_dir().parent().unwrap()).unwrap();
-    fs::remove_dir_all(&task.sub).unwrap();
-    fs::create_dir(&task.sub).unwrap();
+    fs::write(&file, "x\n").unwrap();
     task.fixture.round().await;
+    assert!(!task.has_run());
+    assert!(task.was_torn_down());
     assert_eq!(task.fixture.task().state, TaskState::Merged);
     assert!(!task.worktree.exists());
 }
@@ -185,6 +227,29 @@ async fn a_task_whose_worktree_a_person_deleted_can_be_cleaned() {
     fs::remove_dir_all(&task.worktree).unwrap();
 
     fixture.scheduler.clean(project(), id(1)).await.unwrap();
+}
+
+/// Git itself would delete the repository of the submodule without a look.
+#[tokio::test]
+async fn a_commit_in_a_submodule_is_kept_although_a_person_deleted_the_worktree() {
+    let task = WithSubmodule::new().await;
+    let commit = ["commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", "mine"];
+    let commit = git(&task.sub, &commit);
+    git(&task.sub, &["branch", "mine", &commit]);
+    let git_dir = task.git_dir();
+    fs::remove_dir_all(&task.worktree).unwrap();
+
+    for error in task.refused().await {
+        let says = format!(" of a submodule has the commit {commit}, ");
+        assert!(error.contains(&says), "{error}");
+    }
+
+    let place = ["--git-dir", git_dir.to_str().unwrap(), "--work-tree", "."];
+    let delete = ["update-ref", "-d", "refs/heads/mine"];
+    git(&git_dir, &[&place[..], &delete].concat());
+    let scheduler = &task.fixture.scheduler;
+    scheduler.clean(project(), id(1)).await.unwrap();
+    assert!(!git_dir.exists());
 }
 
 /// Nook puts it there also if the submodule is not filled in. The checks then refuse the worktree,
@@ -300,11 +365,13 @@ async fn no_program_of_a_submodule_runs_in_the_life_of_a_task() {
     assert_eq!(code, "better\n");
     silent("an update");
 
-    let dropped = scheduler.drop_task(project(), id(2), None).await;
-    let error = dropped.unwrap_err().to_string();
-    assert!(error.contains("whose commits would be lost"), "{error}");
-    silent("a drop");
-
-    git(&worktree, &["status"]);
+    // This leaves the index as it is, so the filter is still needed.
+    git(&worktree, &["--no-optional-locks", "status"]);
     assert!(ran.exists(), "git alone runs it");
+    fs::remove_file(&ran).unwrap();
+
+    let dropped = scheduler.drop_task(project(), id(2), None).await;
+    dropped.unwrap();
+    assert!(!worktree.exists());
+    silent("a drop");
 }

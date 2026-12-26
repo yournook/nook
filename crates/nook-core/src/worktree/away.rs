@@ -9,12 +9,14 @@ use std::path::Path;
 
 use super::remove_listed;
 use super::rest::{self, Keeper};
+use super::submodules::without_modules;
 use crate::Error;
 use crate::error::describe;
 use crate::task_dir;
 
-/// Moves `worktree` to the directory of `keeper`, lets Git forget it, and deletes it. Returns
-/// what could not be deleted, see [`rest::delete`]. If Git fails, the worktree is moved back.
+/// Moves `worktree`, whose own Git directory is `git_dir`, to the directory of `keeper`, lets Git
+/// forget it, and deletes it. Returns what could not be deleted, see [`rest::delete`]. If Git
+/// fails, the worktree is moved back.
 ///
 /// The caller holds the [`ProjectLock`](crate::lock::ProjectLock), and has made sure that nothing
 /// [can be lost](super::teardown::check_removable).
@@ -25,18 +27,22 @@ use crate::task_dir;
 pub(super) fn remove(
     repo: &Path,
     worktree: &Path,
+    git_dir: &Path,
     keeper: Keeper<'_>,
 ) -> Result<Option<String>, Error> {
-    let force = &["--force"];
+    let forget = |keeper| {
+        let remove = || remove_listed(repo, &["--force"], worktree, keeper);
+        without_modules(git_dir, remove)
+    };
     let moved = match task_dir::take_in(keeper.nook, keeper.project, keeper.whose, worktree) {
         Ok(moved) => moved,
         Err(error) => {
             // Such as on a full disk, where removing it is what helps.
             tracing::warn!(error = describe(&error), "removing it where it is");
-            return remove_listed(repo, force, worktree, Some(keeper));
+            return forget(Some(keeper));
         }
     };
-    if let Err(error) = remove_listed(repo, force, worktree, None) {
+    if let Err(error) = forget(None) {
         return Err(match std::fs::rename(&moved, worktree) {
             Ok(()) => error,
             Err(source) => Error::failed(

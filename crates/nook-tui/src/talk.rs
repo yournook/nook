@@ -304,7 +304,7 @@ fn is_within(since: Option<SystemTime>, time: Duration, now: SystemTime) -> bool
 
 impl App {
     /// Whether the keys go to the agent now.
-    fn types_to_the_agent(&self) -> bool {
+    pub(crate) fn types_to_the_agent(&self) -> bool {
         self.talk
             .as_ref()
             .is_some_and(|talk| talk.phase == Phase::Typing)

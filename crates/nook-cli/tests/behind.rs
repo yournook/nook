@@ -150,9 +150,9 @@ fn without_a_terminal_the_tasks_behind_are_named_and_only_yes_changes_them() {
     let changed = fixture.nook(&[&BEHIND[..], &["--drop-all", "--yes"]].concat(), 0);
     assert_eq!(
         stdout_of(&changed),
-        "dropped task 2, which had not started\n\
-         dropped task 3, which had not started\n\
-         dropped task 4, which had not started\n"
+        "dropped task 2, which was waiting\n\
+         dropped task 3, which was waiting\n\
+         dropped task 4, which was waiting\n"
     );
     let after = [Dropped, Dropped, Dropped, Dropped, Preparing];
     assert_eq!(fixture.states(), after);
@@ -209,6 +209,25 @@ fn they_wait_for_another_task_that_must_be_open_and_not_behind_them() {
 }
 
 #[test]
+fn a_task_that_was_dropped_before_it_ran_and_retried_is_dropped_with_the_others() {
+    let fixture = Fixture::new(9);
+    let _stop = StopDaemon(&fixture.home);
+    fixture.nook(&["task", "drop", "3"], 0);
+    fixture.nook(&["task", "retry", "3"], 0);
+    fixture.wait_for(&[Dropped, Waiting, Waiting, Waiting, Preparing]);
+
+    let dropped = fixture.nook(&[&BEHIND[..], &["--drop-all", "--yes"]].concat(), 0);
+
+    let said = stdout_of(&dropped);
+    assert!(
+        said.contains("dropped task 3, which was waiting\n"),
+        "{said}"
+    );
+    let after = [Dropped, Dropped, Dropped, Dropped, Preparing];
+    assert_eq!(fixture.states(), after);
+}
+
+#[test]
 fn after_a_drop_in_a_terminal_the_user_is_asked_for_a_way_and_can_leave_it() {
     let fixture = Fixture::stopped(9);
     let _stop = StopDaemon(&fixture.home);
@@ -260,7 +279,7 @@ fn a_chosen_way_takes_the_task_away_or_drops_them_all_after_a_question() {
     let terminal = fixture.asks(&["task", "drop", "2"], WHICH);
     terminal.send(b"d\r");
     terminal.wait_for_text(LONG, "This drops task 4. Go on? [y/N]");
-    ends_with(terminal, b"y\r", "dropped task 4, which had not started");
+    ends_with(terminal, b"y\r", "dropped task 4, which was waiting");
     assert_eq!(fixture.states()[3], Dropped);
 }
 
@@ -296,7 +315,7 @@ fn a_way_that_was_given_is_confirmed_once_in_a_terminal() {
     // With the option, there is no question that would wait for an answer.
     fixture.nook(&["task", "stop", "2"], 0);
     fixture.nook(&["task", "drop", "2"], 0);
-    let said = "dropped task 4, which had not started";
+    let said = "dropped task 4, which was waiting";
     let mut terminal = fixture.asks(&["task", "behind", "2", "--drop-all", "--yes"], said);
     assert!(terminal.wait_for_exit(LONG).success());
     assert_eq!(terminal.screen_text(), said);

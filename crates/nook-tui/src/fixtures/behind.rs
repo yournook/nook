@@ -11,6 +11,7 @@ use crate::app::{App, Bottom, Link};
 use crate::asker::{Answer, Ask, Got, Then, Want};
 use crate::behind::{AboutBehind, Step, Wants};
 use crate::form::Purpose;
+use crate::session::Command;
 use crate::theme::Scheme;
 use crate::ui::Does;
 
@@ -33,6 +34,13 @@ fn waiting(number: u64, title: &str, on: (u64, TaskState)) -> Task {
         after: vec![id(on.0)],
         ..stuck(number, on)
     }
+}
+
+/// The task `number`, which is stuck behind the Dropped task `on`.
+fn stuck_behind(number: u64, on: u64) -> Task {
+    let mut task = waiting(number, "Wait for another one", (on, TaskState::Dropped));
+    task.turn.as_mut().unwrap().stuck_behind[0].task = id(on);
+    task
 }
 
 /// Tasks 2 and 3 wait for the Dropped task 1, and task 4 waits for task 2. Of the others, all
@@ -372,6 +380,62 @@ fn if_the_tasks_cannot_be_read_it_is_told_and_no_dialog_opens() {
 /// What is said while the dialog cannot open.
 const STILL: &str = "Still behind task 1: tasks 2, 3, 4. B on one of them helps.";
 
+/// The offer that follows the drop of the task 1.
+fn offer() -> Wants {
+    Wants::Offer("Dropped task 1.".to_owned())
+}
+
+#[test]
+fn the_daemon_is_not_asked_again_about_the_same_tasks_before_it_answers() {
+    // Twice by the user, or by the user while the offer after a drop is asked for.
+    let by_the_user: Doing = |app| type_keys(app, "B");
+    let after_a_drop: Doing = |app| app.ask_behind(name("app"), id(1), offer());
+    for first in [by_the_user, after_a_drop] {
+        let mut app = board(2);
+        first(&mut app);
+        type_keys(&mut app, "B");
+        assert_eq!(app.asks.len(), 1);
+        answer_with_the_tasks(&mut app);
+        now_shown(&mut app);
+        // Neither does an offer that comes once the dialog is there.
+        after_a_drop(&mut app);
+        assert!(app.asks.is_empty());
+        type_keys(&mut app, "x");
+        let (about, _) = asked(&mut app);
+        answer(&mut app, about, Ok(changed_tasks(&[2, 3])));
+        assert_eq!(said(&app), "Took task 1 away from tasks 2, 3.");
+        assert_eq!(app.later, None, "nothing else is said after that");
+        type_keys(&mut app, "B");
+        assert_eq!(app.asks.len(), 1, "it was answered");
+
+        // Who asked is told that there is none.
+        let mut app = board(2);
+        first(&mut app);
+        type_keys(&mut app, "B");
+        let (about, _) = asked(&mut app);
+        let none = Response::Behind {
+            behind: Behind::default(),
+            titles: Vec::new(),
+        };
+        answer(&mut app, about, Ok(none));
+        assert_eq!(said(&app), "No task waits for task 1.");
+    }
+
+    // Nor while the way that was chosen is on its way.
+    let mut app = dialog(&["x"]);
+    press(&mut app, KeyCode::Esc);
+    let (about, _) = asked(&mut app);
+    type_keys(&mut app, "B");
+    assert!(app.asks.is_empty());
+    answer(&mut app, about, Ok(changed_tasks(&[2, 3])));
+    assert_eq!(said(&app), "Took task 1 away from tasks 2, 3.");
+
+    // The tasks behind another one are something else.
+    let mut app = dialog(&[]);
+    app.ask_behind(name("app"), id(8), offer());
+    assert_eq!(asked(&mut app).1, asks_for(8));
+}
+
 #[test]
 fn an_offer_does_not_come_between_a_user_and_what_they_do_by_then() {
     // The list of keys, the help, the usage, the list of projects, a dialog, and a field. What
@@ -395,6 +459,42 @@ fn an_offer_does_not_come_between_a_user_and_what_they_do_by_then() {
         if waits {
             press(&mut app, KeyCode::Esc);
             assert_eq!(said(&app), STILL, "{keys}");
+        }
+    }
+
+    // The question for the name of a new account, and the sign-in to it. The next key is for
+    // them.
+    for keys in ["uj\n", "uj\nprivate\n"] {
+        let mut app = board(2);
+        (app.usage, app.accounts) = (Some(usage_with_work()), with_work(work()));
+        app.ask_behind(name("app"), id(1), offer());
+        let (about, _) = asked(&mut app);
+        type_keys(&mut app, keys);
+        let signs_in = app.sign_in.is_some();
+        assert_eq!(app.account_dialog.question.is_some(), !signs_in, "{keys}");
+        if signs_in {
+            sign_in_says(&mut app, SIZE, "Paste code here > ");
+            app.to_sign_in.clear();
+        }
+        app.asks.clear();
+        let response = shown_behind(&app, &about);
+        answer(&mut app, about, Ok(response));
+
+        assert_eq!(step(&app), None, "{keys}");
+        assert_eq!(said(&app), format!("Dropped task 1. {STILL}"));
+        now_shown(&mut app);
+        type_keys(&mut app, "x");
+        assert!(app.asks.is_empty() && app.shows_usage, "{keys}");
+        if signs_in {
+            let typed = &app.to_sign_in[..];
+            assert!(
+                matches!(typed, [Command::Type(bytes)] if bytes == b"x"),
+                "{typed:?}"
+            );
+        } else {
+            assert_shows(&mut app, "x");
+            let question = format!("{:?}", app.account_dialog.question);
+            assert!(question.contains('x'), "{question}");
         }
     }
 }
@@ -446,6 +546,7 @@ fn the_dialog_names_its_project_on_the_board_of_a_group_and_not_the_chosen_one()
     let response = shown_behind(&app, &about);
     answer(&mut app, about, Ok(response));
     assert_shows(&mut app, "Behind task 1 · api");
+    assert_eq!(app.spaces.shown().project, name("api"));
 
     type_keys(&mut app, "x");
     let (about, request) = asked(&mut app);
@@ -471,6 +572,119 @@ fn the_dialog_does_not_open_over_the_board_of_another_project() {
     answer(&mut app, about, Ok(response));
     assert_eq!(step(&app), None);
     assert_eq!(said(&app), format!("api: {STILL}"));
+
+    // Nor over a task of another project that is open on the board of the group, or over its
+    // conversation.
+    for (open, opens) in [("web", false), ("api", true)] {
+        for talks in [false, true] {
+            let mut app = projects();
+            app.show_entry(&group("shop"));
+            app.give_the_board_the_keys();
+            app.choose(card_in(&app, open, 5));
+            now_shown(&mut app);
+            if talks {
+                let mut task = titled(5, "Add a login page", TaskState::Running);
+                task.interactive = true;
+                put(&mut app, task);
+                app.talk_to_current();
+            } else {
+                type_keys(&mut app, "\n");
+            }
+            app.asks.clear();
+            app.ask_behind(name("api"), id(1), Wants::Show);
+            answer_with_the_tasks(&mut app);
+            assert_eq!(step(&app).is_some(), opens, "{open} {talks}");
+            assert!(app.details.is_some(), "{open} {talks}");
+            assert_eq!(app.talk.is_some(), talks, "{open}");
+            assert_eq!(app.spaces.shown().project, name(open));
+        }
+    }
+}
+
+/// The dialog about the project `api` on the board of its group, or on its own board.
+fn dialog_about_api(in_the_group: bool) -> App {
+    let mut app = projects();
+    if in_the_group {
+        app.show_entry(&group("shop"));
+    } else {
+        app.show(&name("api"));
+    }
+    app.give_the_board_the_keys();
+    app.choose(card_in(&app, "api", 2));
+    now_shown(&mut app);
+    app.asks.clear();
+    type_keys(&mut app, "B");
+    answer_with_the_tasks(&mut app);
+    assert_shows(&mut app, "Behind task 1");
+    app
+}
+
+#[test]
+fn the_dialog_goes_with_its_project() {
+    // Another client removes it.
+    for in_the_group in [false, true] {
+        let mut app = dialog_about_api(in_the_group);
+        tell_projects(&mut app, &["web", "docs"], &[("shop", "shop", &["web"])]);
+        assert_eq!(step(&app), None, "{in_the_group}");
+        type_keys(&mut app, "x");
+        assert!(
+            app.asks
+                .iter()
+                .all(|ask| !matches!(ask.then, Then::Behind(_)))
+        );
+    }
+    // Another client takes it out of the group whose board is shown.
+    let mut app = dialog_about_api(true);
+    tell_groups(&mut app, &[("shop", "shop", &["web"])]);
+    assert_eq!(app.spaces.shown().project, name("api"));
+    assert!(app.spaces.shown_group().is_none());
+    assert_shows(&mut app, "Behind task 1");
+    type_keys(&mut app, "x");
+    assert_eq!(asked(&mut app).0.project, name("api"));
+}
+
+#[test]
+fn in_a_conversation_the_dialog_opens_but_not_while_the_user_types_to_the_agent() {
+    let mut all = tasks();
+    all[1].interactive = true;
+    all[4].interactive = true;
+    // Task 2 is stuck, and its conversation is open before it starts.
+    for keys in [" B", "B", ":behind\n"] {
+        let mut app = board_of(Scheme::Plain, SIZE, all.clone(), 2);
+        app.talk_to_current();
+        if keys == " B" {
+            type_keys(&mut app, " ");
+            assert_shows(&mut app, "plan what is stuck");
+            type_keys(&mut app, "B");
+        } else {
+            type_keys(&mut app, keys);
+        }
+        answer_with_the_tasks(&mut app);
+        assert!(app.talk.is_some(), "{keys}");
+        assert_shows(&mut app, "Behind task 1");
+        type_keys(&mut app, "x");
+        assert_eq!(asked(&mut app).1, takes(Way::DoNotWait), "{keys}");
+    }
+
+    // The agent of task 5 runs, and what is typed goes to it.
+    for types in [true, false] {
+        let mut app = board_of(Scheme::Plain, SIZE, all.clone(), 2);
+        type_keys(&mut app, "B");
+        let (about, _) = asked(&mut app);
+        talk_to(&mut app, 5, SIZE, b"ready");
+        if !types {
+            press(&mut app, control('g'));
+        }
+        app.to_session.clear();
+        let response = shown_behind(&app, &about);
+        answer(&mut app, about, Ok(response));
+        assert_eq!(step(&app).is_none(), types);
+        assert_eq!(said(&app) == STILL, types, "{}", said(&app));
+        type_keys(&mut app, "x");
+        let typed = &app.to_session[..];
+        let is_typed = matches!(typed, [Command::Type(bytes)] if bytes == b"x");
+        assert_eq!(is_typed, types, "{typed:?}");
+    }
 }
 
 #[test]
@@ -601,14 +815,17 @@ fn a_refusal_is_said_in_the_dialog_or_at_the_bottom_if_it_was_closed() {
 
 #[test]
 fn an_answer_is_never_for_a_dialog_that_was_opened_later() {
+    // The second one is about the task 6, which was dropped too.
     let mut app = dialog(&["x"]);
     let (first, _) = asked(&mut app);
     press(&mut app, KeyCode::Esc);
-    type_keys(&mut app, "B");
+    put(&mut app, titled(6, "Log requests", TaskState::Dropped));
+    put(&mut app, stuck_behind(9, 6));
+    app.ask_behind(name("app"), id(6), offer());
     answer_with_the_tasks(&mut app);
     answer(&mut app, first, Err("no"));
     let form = app.behind.as_ref().expect("the second one stays open");
-    assert_eq!(form.error, None);
+    assert_eq!((form.id, &form.error), (id(6), &None));
 }
 
 #[test]
@@ -720,9 +937,18 @@ fn only_an_open_task_that_is_not_behind_them_can_be_waited_for() {
     assert_eq!(confirmed(&mut app), Way::WaitFor(id(5)));
 
     let mut app = dialog(&["w", "zzz"]);
-    assert_shows(&mut app, "No open task matches.");
+    assert_shows(
+        &mut app,
+        "No open task matches. One that is stuck is not listed.",
+    );
     press(&mut app, KeyCode::Enter);
     assert!(app.asks.is_empty());
+
+    // Nor one that is stuck behind another task, because what waits for it is stuck too.
+    let mut app = dialog(&["w"]);
+    put(&mut app, titled(6, "Log requests", TaskState::Dropped));
+    put(&mut app, stuck_behind(9, 6));
+    assert_eq!(offered(&app), [id(7), id(5)]);
 
     // Only the list has a field.
     let mut app = dialog(&[]);

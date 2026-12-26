@@ -1,6 +1,6 @@
 //! What the UI knows of each registered project, and which one is shown.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsStr;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -77,6 +77,9 @@ pub(crate) struct Space {
     /// The tasks about which the daemon was asked to start a conversation, until it
     /// answers.
     pub(crate) starting: BTreeSet<TaskId>,
+    /// The dropped or cleaned tasks for whose waiting ones the daemon was asked something, until
+    /// it answers, and whether the user wants to see them.
+    pub(crate) behind_asked: BTreeMap<TaskId, bool>,
     /// The task to choose once it is on the board, which the user has just created or
     /// taken back, and whether its conversation is to be opened.
     pub(crate) follow: Option<(TaskId, bool)>,
@@ -111,6 +114,7 @@ impl Space {
             looked: Looked::new(),
             decided: Decided::new(),
             starting: BTreeSet::new(),
+            behind_asked: BTreeMap::new(),
             follow: None,
             gone: Gone::default(),
         }

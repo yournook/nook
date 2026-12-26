@@ -84,11 +84,38 @@ impl Project {
         Behind::of(id(number), self.tasks().values())
     }
 
-    /// What `way` records for the tasks behind task 1, or why it is refused.
+    /// What `way` records for the tasks behind task 1, or why it is refused. None of them has a
+    /// worktree.
     fn events(&self, way: Way) -> Result<Vec<(TaskId, Event)>, String> {
-        let events = self.behind(1).events(id(1), way, &self.tasks());
+        let events = { self.behind(1) }.events(id(1), way, &self.tasks(), |_| false);
         events.map_err(|error| error.to_string())
     }
+}
+
+#[test]
+fn a_task_that_is_stuck_itself_is_nothing_to_wait_for() {
+    let mut project = Project::new();
+    project.add(Waiting, &[1]);
+    project.add(Dropped, &[]);
+    project.add(Cleaned, &[]);
+    project.add(Waiting, &[3]);
+    // It is stuck behind both, and only through task 5 behind one of them.
+    project.add(Waiting, &[4, 5]);
+    // It waits, but for a task that can still pass.
+    project.add(Preparing, &[]);
+    project.add(Waiting, &[7]);
+
+    assert_eq!(
+        project.events(Way::WaitFor(id(5))).unwrap_err(),
+        "task 5 is stuck itself behind task 3, so whatever waits for it would be too; plan what \
+         is behind that one first"
+    );
+    assert_eq!(
+        project.events(Way::WaitFor(id(6))).unwrap_err(),
+        "task 6 is stuck itself behind tasks 3, 4, so whatever waits for it would be too; plan \
+         what is behind those first"
+    );
+    assert_eq!(project.events(Way::WaitFor(id(8))).unwrap().len(), 1);
 }
 
 #[test]

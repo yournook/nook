@@ -133,7 +133,8 @@ impl Behind {
     }
 
     /// What has to be recorded to take `way` for the tasks behind the task `id`, for each task
-    /// of its own.
+    /// of its own. `has_worktree` tells of one that waits whether an earlier run left it a
+    /// worktree.
     ///
     /// # Errors
     ///
@@ -143,11 +144,12 @@ impl Behind {
         id: TaskId,
         way: Way,
         tasks: &BTreeMap<TaskId, Task>,
+        has_worktree: impl Fn(&Task) -> bool,
     ) -> Result<Vec<(TaskId, Event)>, Error> {
         let mut mistakes = Vec::new();
         let other = match way {
             Way::WaitFor(other) => {
-                mistakes.extend(why_not_wait_for(other, tasks));
+                mistakes.extend(why_not_wait_for(other, id, tasks));
                 Some(other)
             }
             Way::DoNotWait | Way::DropAll => None,
@@ -156,15 +158,16 @@ impl Behind {
         let changed = self.changed_by(way).into_iter();
         for task in changed.filter_map(|task| tasks.get(&task)) {
             if way == Way::DropAll {
-                if task.never_ran() {
+                if has_worktree(task) {
+                    mistakes.push(format!(
+                        "task {} still has the worktree of an earlier run, so drop it by itself \
+                         first",
+                        task.id
+                    ));
+                } else {
                     let reason = format!("dropped by the user with task {id}");
                     let change = StateChanged::new(task.state, Trigger::Drop, reason)?;
                     events.push((task.id, Event::StateChanged(change)));
-                } else {
-                    mistakes.push(format!(
-                        "task {} ran before and has a worktree, so drop it by itself first",
-                        task.id
-                    ));
                 }
                 continue;
             }
@@ -198,14 +201,33 @@ impl Behind {
     }
 }
 
-/// Why no task can wait for the task `other` instead, if that is so.
-fn why_not_wait_for(other: TaskId, tasks: &BTreeMap<TaskId, Task>) -> Option<String> {
+/// Why no task can wait for the task `other` instead of the task `id`, if that is so.
+fn why_not_wait_for(other: TaskId, id: TaskId, tasks: &BTreeMap<TaskId, Task>) -> Option<String> {
     let Some(task) = tasks.get(&other) else {
         return Some(format!("there is no task {other} in this project"));
     };
     let state = task.state;
-    let closed = format!("task {other} is {state}; only an open task can be waited for");
-    state.is_closed().then_some(closed)
+    if state.is_closed() {
+        return Some(format!(
+            "task {other} is {state}; only an open task can be waited for"
+        ));
+    }
+    // If it is behind the task `id` too, there would be a circle, which is told as such.
+    let holders = task.stuck_behind().iter().map(|holder| holder.task);
+    let holders: Vec<_> = holders.filter(|&holder| holder != id).collect();
+    if holders.is_empty() {
+        return None;
+    }
+    Some(format!(
+        "task {other} is stuck itself behind {}, so whatever waits for it would be too; plan what \
+         is behind {} first",
+        listed(&holders),
+        if holders.len() == 1 {
+            "that one"
+        } else {
+            "those"
+        }
+    ))
 }
 
 /// Fails unless `task` was given up, so that those behind it need a person.

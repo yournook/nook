@@ -2,11 +2,12 @@
 
 use crate::Error;
 use crate::behind::{Behind, Planned, Way};
-use crate::event::{Retry, TaskCreated};
+use crate::event::{BuiltOn, Retry, TaskCreated};
 use crate::scheduler::fixture::{App, DO_NOTHING, was_woken};
 use crate::store::fixture::{change, created};
 use crate::task::TaskState::{self, Dropped, Failed, Preparing, Queued, Waiting};
 use crate::task::{Task, TaskId};
+use crate::worktree::create_at;
 
 fn id(number: u64) -> TaskId {
     TaskId::new(number).unwrap()
@@ -45,6 +46,7 @@ impl Fixture {
             state,
             after: after.iter().map(|&number| id(number)).collect(),
             prompt: Some(format!("the prompt of {task}")),
+            worktree: self.app.home.path().join(format!("worktree-{task}")),
             ..created(&format!("nook/{task}"))
         };
         self.app.open_store().create_task(init).unwrap();
@@ -54,6 +56,45 @@ impl Fixture {
         let change = change(self.task(number).state, to, "test");
         let mut store = self.app.open_store();
         store.change_state(id(number), change).unwrap();
+    }
+
+    /// Lets the task `number`, which is in the state `from`, wait to run again.
+    fn retry(&self, number: u64, from: TaskState) {
+        let mut again = change(from, Waiting, "retry");
+        again.retry = Some(Retry {
+            prompt: None,
+            agent: "fake".to_owned(),
+            interactive: false,
+            fix: Vec::new(),
+        });
+        let mut store = self.app.open_store();
+        store.change_state(id(number), again).unwrap();
+        assert!(!self.task(number).never_ran());
+    }
+
+    /// Makes the branch and the worktree of the task 3, as its first run does.
+    fn make_worktree(&self) {
+        let repo = &self.app.repo;
+        create_at(repo.path(), &self.task(3), &repo.head()).unwrap();
+    }
+
+    /// Makes it as if somebody else had removed it from Git.
+    fn forget_worktree(&self) {
+        let worktree = self.task(3).worktree;
+        let worktree = worktree.to_str().unwrap();
+        let repo = &self.app.repo;
+        repo.git(&["worktree", "remove", worktree]);
+    }
+
+    /// Records the worktree. The daemon can be killed before it does.
+    fn record_worktree(&self) {
+        let built_on = BuiltOn {
+            start: self.app.repo.head(),
+            of: Vec::new(),
+            from_github: None,
+        };
+        let mut store = self.app.open_store();
+        store.record_worktree_at(id(3), built_on).unwrap();
     }
 
     fn task(&self, number: u64) -> Task {
@@ -191,31 +232,83 @@ async fn the_second_of_two_clients_is_shown_what_the_first_one_left() {
     }
 }
 
+const HAS_WORKTREE: &str =
+    "task 3 still has the worktree of an earlier run, so drop it by itself first";
+
+#[tokio::test]
+async fn all_are_dropped_if_one_that_was_to_run_before_has_no_worktree() {
+    // It was dropped before its first run, and retried. What is at the path is of somebody else.
+    let fixture = Fixture::new();
+    fixture.move_to(3, Dropped);
+    fixture.retry(3, Dropped);
+    std::fs::create_dir(fixture.task(3).worktree).unwrap();
+    let changed = fixture.take(Way::DropAll).await;
+    assert_eq!(changed, [(3, Dropped), (4, Dropped), (5, Dropped)]);
+    assert!(fixture.task(3).worktree.exists());
+
+    // It has run, and only its branch is left since it was dropped. That stays.
+    let fixture = Fixture::new();
+    fixture.make_worktree();
+    fixture.record_worktree();
+    fixture.move_to(3, Failed);
+    fixture.forget_worktree();
+    fixture.move_to(3, Dropped);
+    fixture.retry(3, Dropped);
+    fixture.take(Way::DropAll).await;
+    assert_eq!(fixture.states(), [Dropped; 3]);
+    let branch = &fixture.task(3).branch;
+    let kept = fixture.app.repo.git(&["branch", "--list", branch]);
+    assert_eq!(kept.trim(), branch);
+
+    // Somebody removed the worktree while it waited to run again.
+    let fixture = Fixture::new();
+    fixture.make_worktree();
+    fixture.record_worktree();
+    fixture.move_to(3, Failed);
+    fixture.retry(3, Failed);
+    fixture.forget_worktree();
+    fixture.take(Way::DropAll).await;
+    assert_eq!(fixture.states(), [Dropped; 3]);
+}
+
+#[tokio::test]
+async fn a_worktree_that_nook_did_not_record_or_git_forgot_is_not_left_behind() {
+    // The daemon was killed right after it made the worktree.
+    let unrecorded = Fixture::new();
+    unrecorded.make_worktree();
+    unrecorded.move_to(3, Failed);
+    unrecorded.retry(3, Failed);
+
+    // Git forgets a worktree while its disk is away. What is in it can be work.
+    let forgotten = Fixture::new();
+    forgotten.make_worktree();
+    forgotten.record_worktree();
+    forgotten.move_to(3, Failed);
+    forgotten.retry(3, Failed);
+    forgotten.forget_worktree();
+    std::fs::create_dir(forgotten.task(3).worktree).unwrap();
+
+    for fixture in [unrecorded, forgotten] {
+        let seen = Some(behind(&[3, 4], &[5]));
+        let refused = fixture.plan(Some(Way::DropAll), seen).await;
+        assert_eq!(refused.unwrap_err().to_string(), HAS_WORKTREE);
+        assert_eq!(fixture.states(), [Waiting; 3]);
+    }
+}
+
 #[tokio::test]
 async fn one_mistake_changes_no_task_and_is_told_before_anything_is_confirmed() {
     let fixture = Fixture::new();
     // Task 3 is to run again, so it has a worktree with work.
-    let mut store = fixture.app.open_store();
-    store
-        .change_state(id(3), change(Waiting, Failed, "test"))
-        .unwrap();
-    let mut again = change(Failed, Waiting, "retry");
-    again.retry = Some(Retry {
-        prompt: None,
-        agent: "fake".to_owned(),
-        interactive: false,
-        fix: Vec::new(),
-    });
-    store.change_state(id(3), again).unwrap();
-    assert!(!fixture.task(3).never_ran());
+    fixture.make_worktree();
+    fixture.record_worktree();
+    fixture.move_to(3, Failed);
+    fixture.retry(3, Failed);
     let before = fixture.last_seq();
 
     for seen in [None, Some(behind(&[3, 4], &[5]))] {
         let refused = fixture.plan(Some(Way::DropAll), seen.clone()).await;
-        assert_eq!(
-            refused.unwrap_err().to_string(),
-            "task 3 ran before and has a worktree, so drop it by itself first"
-        );
+        assert_eq!(refused.unwrap_err().to_string(), HAS_WORKTREE);
         let refused = fixture.plan(Some(Way::WaitFor(id(4))), seen).await;
         let refused = refused.unwrap_err().to_string();
         assert!(refused.contains("in a circle"), "{refused}");

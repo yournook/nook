@@ -1,10 +1,16 @@
 //! Taking a [`Way`] for all tasks behind one that was dropped or cleaned.
 
+use std::collections::BTreeSet;
+use std::path::Path;
+
 use super::Scheduler;
 use crate::Error;
 use crate::behind::{Behind, Planned, Way, ensure_given_up};
+use crate::lock::ProjectLock;
 use crate::project::{ProjectName, Registry};
-use crate::task::TaskId;
+use crate::store::EventStore;
+use crate::task::{Task, TaskId};
+use crate::worktree::has_worktree_to_drop;
 
 impl Scheduler {
     /// Takes `way` for the tasks behind the task `id` in one step, if they are still those that
@@ -27,8 +33,16 @@ impl Scheduler {
         seen: Option<Behind>,
     ) -> Result<Planned, Error> {
         self.blocking(move |this| {
-            Registry::load(&this.0.nook)?.find_by_name(&project)?;
+            let registry = Registry::load(&this.0.nook)?;
+            let repo = &registry.find_by_name(&project)?.git_dir;
             let mut store = this.open_store(&project)?;
+            let (_lock, without_worktree) = if way == Some(Way::DropAll) {
+                this.without_worktree(&project, repo, &store, id)?
+            } else {
+                (None, BTreeSet::new())
+            };
+            let has_worktree =
+                |task: &Task| !task.never_ran() && !without_worktree.contains(&task.id);
             let mut now = (Behind::default(), Vec::new());
             let mut is_taken = false;
             store.change_all(|tasks| {
@@ -37,7 +51,7 @@ impl Scheduler {
                 let titles = behind.all().map(|task| tasks[&task].title()).collect();
                 let is_known = seen.as_ref().is_none_or(|seen| *seen == behind);
                 let events = match way.filter(|_| is_known) {
-                    Some(way) => behind.events(id, way, tasks)?,
+                    Some(way) => behind.events(id, way, tasks, has_worktree)?,
                     None => Vec::new(),
                 };
                 now = (behind, titles);
@@ -56,6 +70,33 @@ impl Scheduler {
             Ok(Planned::Changed(changed.collect()))
         })
         .await
+    }
+
+    /// Those behind the task `id` that were to run before and have no worktree, for example
+    /// because they were dropped and retried since. As long as the lock is held that comes with
+    /// them, none gets one. It is not taken if there is nothing to look for.
+    fn without_worktree(
+        &self,
+        project: &ProjectName,
+        repo: &Path,
+        store: &EventStore,
+        id: TaskId,
+    ) -> Result<(Option<ProjectLock>, BTreeSet<TaskId>), Error> {
+        let mut without = BTreeSet::new();
+        let behind = Behind::of(id, &store.tasks()?);
+        let again = behind.all().map(|task| store.task(task));
+        let mut again = again.collect::<Result<Vec<_>, _>>()?;
+        again.retain(|task| !task.never_ran());
+        if again.is_empty() {
+            return Ok((None, without));
+        }
+        let lock = ProjectLock::acquire(&self.0.nook.project_lock(project))?;
+        for task in again {
+            if !has_worktree_to_drop(store, repo, &task)? {
+                without.insert(task.id);
+            }
+        }
+        Ok((Some(lock), without))
     }
 }
 

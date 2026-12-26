@@ -104,7 +104,8 @@ fn draw_form(
     ui.hint(frame, &out_of_view(form.first, visible, rows.len()));
     let list = rest.take_top(listed);
     if rows.is_empty() {
-        ui.put(list.row(0), "No open task matches.", theme.fg(Hue::Dim));
+        let none = "No open task matches. One that is stuck is not listed.";
+        ui.put(list.row(0), none, theme.fg(Hue::Dim));
     }
     for (task, row) in rows.iter().skip(form.first).zip(list.rows()) {
         draw_task(&mut ui, row, task, marked);

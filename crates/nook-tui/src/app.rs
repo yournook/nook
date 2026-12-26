@@ -794,6 +794,7 @@ impl App {
         }
         // The dialogs are about a task of the board that is left.
         self.form = None;
+        self.behind = None;
         self.number = None;
         self.agree = None;
         self.glance = None;

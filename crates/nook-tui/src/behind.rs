@@ -133,8 +133,23 @@ impl App {
         }
     }
 
-    /// Asks for the tasks behind the task `id`, for the dialog to open.
+    /// Asks for the tasks behind the task `id`, for the dialog to open. It is not asked while the
+    /// dialog about them is open or an answer about them is awaited: another answer could come
+    /// once the user has taken a way, and say what is not so anymore.
     pub(crate) fn ask_behind(&mut self, project: ProjectName, id: TaskId, wants: Wants) {
+        let mut open = self.behind.iter();
+        if open.any(|open| open.project == project && open.id == id) {
+            return;
+        }
+        let Some(space) = self.spaces.by_project_mut(&project) else {
+            return;
+        };
+        let is_wanted = wants == Wants::Show;
+        if let Some(asked) = space.behind_asked.get_mut(&id) {
+            *asked |= is_wanted;
+            return;
+        }
+        space.behind_asked.insert(id, is_wanted);
         let request = Request::PlanBehind {
             project: project.clone(),
             task: id,
@@ -155,10 +170,12 @@ impl App {
     /// Takes in what the daemon says about the tasks behind another one.
     pub(crate) fn behind_answered(&mut self, about: AboutBehind, got: Result<Got, String>) {
         let id = about.id;
+        let space = self.spaces.by_project_mut(&about.project);
+        let asked = space.and_then(|space| space.behind_asked.remove(&id));
         let Wants::Take(number, way) = about.wants else {
             let why = match got {
                 Ok(Got::Response(Response::Behind { behind, titles })) => {
-                    return self.open_behind(about, behind, titles);
+                    return self.open_behind(about, behind, titles, asked == Some(true));
                 }
                 Ok(other) => other.unexpected(),
                 Err(error) => error,
@@ -203,24 +220,40 @@ impl App {
     }
 
     /// Opens the dialog about the tasks `behind` another one, unless the user is doing
-    /// something else by now. Then it is only said that they wait.
-    fn open_behind(&mut self, about: AboutBehind, behind: Behind, titles: Vec<String>) {
+    /// something else by now. Then it is only said that they wait. If none does, that is only
+    /// said if the user asked, so that it `is_wanted`.
+    fn open_behind(
+        &mut self,
+        about: AboutBehind,
+        behind: Behind,
+        titles: Vec<String>,
+        is_wanted: bool,
+    ) {
         let AboutBehind { project, id, wants } = about;
         if behind.is_empty() {
-            if wants == Wants::Show {
+            if is_wanted {
                 let none = format!("No task waits for task {id}.");
                 self.tell_about(&project, Bottom::Message(none));
             }
             return;
         }
-        let is_free = matches!(self.top(), Top::Board | Top::Closed | Top::Details);
+        // On the board of a group, the open task can be one of another project.
+        let is_shown = self.spaces.shown().project == project;
+        let is_free = match self.top() {
+            Top::Board | Top::Closed => true,
+            Top::Details => is_shown,
+            Top::Talk => is_shown && !self.types_to_the_agent(),
+            _ => false,
+        };
         let mut on_the_board = self.spaces.on_the_board().into_iter();
-        if !is_free || !on_the_board.any(|space| space.project == project) {
+        let space = on_the_board.find(|space| space.project == project);
+        let Some(number) = space.map(|space| space.number).filter(|_| is_free) else {
             let tasks = listed(&behind.changed_by(Way::DropAll));
             let wait = format!("Still behind task {id}: {tasks}. B on one of them helps.");
             self.tell_about(&project, Bottom::Message(wants.told(wait)));
             return;
-        }
+        };
+        self.turn_to(number);
         self.behind = Some(Box::new(BehindForm {
             number: self.next_number(),
             project,
@@ -285,6 +318,9 @@ impl App {
         }
         form.error = None;
         form.sending = true;
+        if let Some(space) = self.spaces.by_project_mut(&form.project) {
+            space.behind_asked.insert(form.id, false);
+        }
         let request = Request::PlanBehind {
             project: form.project.clone(),
             task: form.id,
@@ -300,12 +336,12 @@ impl App {
     }
 
     /// The open tasks that those of `form` can wait for instead and that match what the user
-    /// looks for, the newest first. One that is behind them would make a circle.
+    /// looks for, the newest first. One that is stuck does not help: whatever waits for it is
+    /// stuck too, and if it is one of them, they would wait for each other in a circle.
     pub(crate) fn others_to_wait_for(&self, form: &BehindForm) -> Vec<&Task> {
         let space = self.spaces.by_project(&form.project);
         let tasks = space.into_iter().flat_map(|space| space.live.tasks());
-        let is_offered =
-            |task: &&Task| !task.state.is_closed() && !form.behind.all().any(|it| it == task.id);
+        let is_offered = |task: &&Task| !task.state.is_closed() && task.stuck_behind().is_empty();
         matching(tasks.filter(is_offered), form.find.text())
     }
 

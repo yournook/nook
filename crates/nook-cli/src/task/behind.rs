@@ -28,8 +28,9 @@ use crate::{Here, host};
 /// touches a task that has started.
 ///
 /// It is refused, and nothing changes, if tasks would wait for each other in a circle, if the
-/// other task is closed, if GitHub says that one has to wait, or if one that is to be dropped
-/// ran before. Drop that one by itself first, because it has a worktree.
+/// other task is closed or stuck itself behind a dropped or cleaned one, if GitHub says that one
+/// has to wait, or if one that is to be dropped still has the worktree of an earlier run. Drop
+/// that one by itself first, so that its work is saved.
 #[derive(Debug, Args)]
 #[command(group = ArgGroup::new("way").args(["do_not_wait", "wait_for", "drop_all"]))]
 pub struct BehindArgs {
@@ -38,7 +39,8 @@ pub struct BehindArgs {
     /// Take the task away from those that wait for it.
     #[arg(long)]
     do_not_wait: bool,
-    /// Make them wait for the task with this ID instead.
+    /// Make them wait for the task with this ID instead. It has to be open, and not stuck
+    /// itself.
     #[arg(long, value_name = "TASK_ID")]
     wait_for: Option<TaskId>,
     /// Drop all of them, also those that wait only through another one.
@@ -258,7 +260,8 @@ fn ask(question: &str) -> anyhow::Result<Option<String>> {
 fn said(task: &TaskReport) -> String {
     let id = task.id;
     if task.state == TaskState::Dropped {
-        return format!("dropped task {id}, which had not started\n");
+        // It can have run before, if it was retried since.
+        return format!("dropped task {id}, which was waiting\n");
     }
     format!("changed task {id}, which {}\n", change::now(task))
 }

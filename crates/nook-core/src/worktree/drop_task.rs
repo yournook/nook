@@ -127,6 +127,26 @@ pub(crate) fn drop_task(
     Ok(Ended::new(task, outcome, problems))
 }
 
+/// Whether dropping `task`, which waits to start, has to look after a worktree: Git knows one of
+/// it, or the directory of the one that Nook made is still there. If not, there is at most its
+/// branch, which dropping keeps. The caller holds the [`ProjectLock`].
+///
+/// # Errors
+///
+/// Fails if git or SQLite fails.
+pub(crate) fn has_worktree_to_drop(
+    store: &EventStore,
+    repo: &Path,
+    task: &Task,
+) -> Result<bool, Error> {
+    if has_worktree(repo, task)? {
+        return Ok(true);
+    }
+    // What is there now can be of somebody else if Nook removed its own.
+    let is_ours = store.history(task.id)?.has_recorded_worktree();
+    Ok(is_ours && task.worktree.exists())
+}
+
 /// Removes the worktree that a retry made for the dropped task `id`, before the task goes
 /// back to `stop`, the change that dropped it. As in [`drop_task`], the branch stays and
 /// gets what is not committed, such as what the setup of the worktree left. Returns `stop`,

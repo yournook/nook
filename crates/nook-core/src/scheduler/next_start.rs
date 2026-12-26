@@ -24,6 +24,7 @@ use crate::error::describe;
 use crate::event::Retry;
 use crate::next_start::{NextStart, StartReason};
 use crate::project::{ProjectName, Registry};
+use crate::resume::can_never_go_on;
 use crate::task::history::History;
 use crate::task::{Task, TaskId};
 use crate::transition::Trigger;
@@ -181,6 +182,8 @@ fn auto_retry(
     let goes_on = resumed.as_ref().map_or(GoesOn::No, |_| GoesOn::Yes);
     let retry = match resumed {
         Ok(retry) => retry,
+        // Its record cannot be read now.
+        Err(error) if !can_never_go_on(history, accounts, config, false) => return Err(error),
         Err(_) => Retry {
             prompt: None,
             agent: config.agent(history.agent())?.name.clone(),

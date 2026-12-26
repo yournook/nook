@@ -591,14 +591,18 @@ impl Accounts {
         }
     }
 
-    /// Why nobody can go on in `conversation` anymore, if its account was removed. One that is
-    /// only being removed can stay.
-    pub(crate) fn removed(&self, conversation: &Conversation) -> Option<String> {
-        let (account, kind) = (conversation.account.as_ref()?, conversation.kind?);
-        // An agent that starts says itself why the file cannot be read.
-        let file = self.load().ok()?;
-        let is_gone = file.there(kind, account.id).is_none();
-        is_gone.then(|| lost(account))
+    /// Why an agent that starts in `environment` cannot go on in `conversation` because of its
+    /// account, unless a person changes the settings: it was removed, or a variable decides about
+    /// the login. An [`Obstacle::Now`] is none, because the start itself fails with that.
+    pub(crate) fn lasting(
+        &self,
+        conversation: &Conversation,
+        environment: &Environment,
+    ) -> Option<String> {
+        match self.check_in(Some(conversation), environment) {
+            Err(Obstacle::Lasting(why)) => Some(why),
+            Ok(()) | Err(Obstacle::Now(_)) => None,
+        }
     }
 
     /// Fails, with the reason, if an agent of a project with this `[env]` cannot go on in
@@ -608,6 +612,15 @@ impl Accounts {
         &self,
         conversation: Option<&Conversation>,
         env: &BTreeMap<String, String>,
+    ) -> Result<(), Obstacle> {
+        self.check_in(conversation, &self.0.environment.with_overrides(env))
+    }
+
+    /// Like [`Accounts::check`], for an agent in `environment`.
+    fn check_in(
+        &self,
+        conversation: Option<&Conversation>,
+        environment: &Environment,
     ) -> Result<(), Obstacle> {
         let account = conversation.and_then(|it| Some((it.account.as_ref()?, it.kind?)));
         let Some((account, kind)) = account else {
@@ -621,7 +634,7 @@ impl Accounts {
             Standing::LeftOver => return Err(Obstacle::Now(left_over(account))),
             Standing::Gone => return Err(Obstacle::Lasting(lost(account))),
         };
-        match decided_by(kind, &self.0.environment.with_overrides(env)) {
+        match decided_by(kind, environment) {
             Some(variable) => Err(Obstacle::Lasting(not_this(variable, &there.name))),
             None => Ok(()),
         }

@@ -158,6 +158,45 @@ impl Fixture {
         self.agent.will_call(&[bash("echo x >> added")]);
         go
     }
+
+    /// Lets task 1 fail, which was asked for the word quince, and whose conversation is in the
+    /// account `work`. New agents use `default` again.
+    #[track_caller]
+    fn run_one_that_fails_in_work(&self) {
+        self.add("work");
+        self.nook(&["account", "use", "claude", "work"], 0);
+        self.agent.will_call(&[bash("echo x >> bad")]);
+        self.nook(&["run", "The word is quince."], 0);
+        self.wait_for_state(1, "failed");
+        self.nook(&["account", "use", "claude", "default"], 0);
+        self.agent.will_call(&[bash("echo x >> added")]);
+    }
+
+    /// Lets the tasks 2 and 3 have the two slots until there is the returned file.
+    #[track_caller]
+    fn take_the_slots(&self) -> PathBuf {
+        let go = self.home.path().join("go");
+        for id in 2..=3 {
+            let started = self.home.path().join(format!("started-{id}"));
+            let gate = wait_until_exists(&format!("'{}'", go.display()));
+            let waits = format!("touch '{}'; {gate}", started.display());
+            self.agent.will_call(&[bash(&waits)]);
+            self.nook(&["run", "wait"], 0);
+            wait_until(LONG, || started.exists().then_some(()).ok_or("not there"));
+        }
+        self.agent.will_call(&[bash("echo x >> added")]);
+        go
+    }
+
+    /// Waits until the second run of task 1 has failed.
+    #[track_caller]
+    fn wait_for_second_run(&self) -> Value {
+        wait_until(LONG, || {
+            let details = self.details(1);
+            let is_over = details["state"] == "failed" && details["runs"] == 2;
+            if is_over { Ok(details) } else { Err(details) }
+        })
+    }
 }
 
 /// Every file below `dir` that has `text` in it, without following links.
@@ -353,27 +392,13 @@ fn a_resume_or_retry_after_an_account_was_removed_tells_a_new_agent_what_was_add
     for is_queued in [false, true] {
         let fixture = Fixture::new("");
         let _stop = StopDaemon(&fixture.home);
-        fixture.add("work");
-        fixture.nook(&["account", "use", "claude", "work"], 0);
-        fixture.agent.will_call(&[bash("echo x >> bad")]);
-        fixture.nook(&["run", "The word is quince."], 0);
-        fixture.wait_for_state(1, "failed");
-        fixture.nook(&["account", "use", "claude", "default"], 0);
-        // Others have the two slots, so the resume waits.
-        let go = fixture.home.path().join("go");
-        for id in (2..=3).filter(|_| is_queued) {
-            let started = fixture.home.path().join(format!("started-{id}"));
-            let gate = wait_until_exists(&format!("'{}'", go.display()));
-            let waits = format!("touch '{}'; {gate}", started.display());
-            fixture.agent.will_call(&[bash(&waits)]);
-            fixture.nook(&["run", "wait"], 0);
-            wait_until(LONG, || started.exists().then_some(()).ok_or("not there"));
-        }
-        fixture.agent.will_call(&[bash("echo x >> added")]);
+        fixture.run_one_that_fails_in_work();
         let remove = ["account", "remove", "claude", "work", "--yes"];
         let resume = ["task", "resume", "1", "Keep the name.", "--or-retry"];
 
         if is_queued {
+            // Others have the two slots, so the resume waits.
+            let go = fixture.take_the_slots();
             let said = fixture.nook(&resume, 0);
             assert_eq!(said, "queued task 1, which then goes on\n");
             fixture.nook(&remove, 0);
@@ -394,17 +419,46 @@ fn a_resume_or_retry_after_an_account_was_removed_tells_a_new_agent_what_was_add
             assert_eq!(said, expected);
         }
 
-        let details = wait_until(LONG, || {
-            let details = fixture.details(1);
-            let is_over = details["state"] == "failed" && details["runs"] == 2;
-            if is_over { Ok(details) } else { Err(details) }
-        });
-        assert_eq!(accounts_of_runs(&details), [Some("work"), None]);
-        // Only a new conversation is told the first text again.
-        let told = details["agent_runs"][1]["agent_prompt"].as_str();
-        let told = told.expect("the agent was told something");
-        let at = ["quince", "Keep the name."].map(|text| told.find(text));
-        assert!(at[0].is_some() && at[0] < at[1], "{told}");
+        began_anew_with_both_texts(&fixture.wait_for_second_run());
+    }
+}
+
+/// Fails unless the second run in `details` was in a new conversation of `default`. Only such a
+/// one is told the first text again.
+#[track_caller]
+fn began_anew_with_both_texts(details: &Value) {
+    assert_eq!(accounts_of_runs(details), [Some("work"), None]);
+    let told = details["agent_runs"][1]["agent_prompt"].as_str();
+    let told = told.expect("the agent was told something");
+    let at = ["quince", "Keep the name."].map(|text| told.find(text));
+    assert!(at[0].is_some() && at[0] < at[1], "{told}");
+}
+
+/// It ends as if the variable had been there when the user resumed the task.
+#[test]
+fn a_variable_that_comes_while_a_resume_waits_leads_to_a_new_conversation_if_the_user_said_so() {
+    for or_retry in [true, false] {
+        let fixture = Fixture::new("");
+        let _stop = StopDaemon(&fixture.home);
+        fixture.run_one_that_fails_in_work();
+        let go = fixture.take_the_slots();
+        let resume = ["task", "resume", "1", "Keep the name.", "--or-retry"];
+        fixture.nook(&resume[..4 + usize::from(or_retry)], 0);
+
+        let settings = fixture.repo.path().join("nook.toml");
+        let before = fs::read_to_string(settings).expect("the settings can be read");
+        let key = "ANTHROPIC_API_KEY = \"key\"\n";
+        fixture.repo.write_nook_toml(&(before + key));
+        fixture.repo.commit("a key of its own");
+        fs::write(go, "").expect("the gate should open");
+
+        if or_retry {
+            began_anew_with_both_texts(&fixture.wait_for_second_run());
+        } else {
+            let why = "it needs the account \"work\", but ANTHROPIC_API_KEY in its environment \
+                       decides about the login; retry the task in a new conversation?";
+            assert_eq!(fixture.wait_for_second_run()["reason"], why);
+        }
     }
 }
 

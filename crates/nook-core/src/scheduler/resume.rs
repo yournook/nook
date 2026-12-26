@@ -62,8 +62,9 @@ impl Scheduler {
                 let accounts = &this.0.accounts;
                 let resumed =
                     by_the_user(task, history, accounts, config, prompt.clone(), goes_on)?;
+                let talks = history.was_created_to_talk();
                 match resumed {
-                    Err(_) if or_retry && can_never_go_on(history, accounts, config) => {
+                    Err(_) if or_retry && can_never_go_on(history, accounts, config, talks) => {
                         let prompt = prompt.as_deref();
                         retry_by_the_user(task, history, config, prompt, None, GoesOn::Anew)
                     }
@@ -273,15 +274,15 @@ mod tests {
         let mut config = loaded.config;
         let accounts = &app.scheduler.0.accounts;
 
-        assert!(can_never_go_on(&history, accounts, &config));
+        assert!(can_never_go_on(&history, accounts, &config, false));
         // A link to itself is an error for everyone, also for root.
         symlink(&record, &record).unwrap();
-        assert!(!can_never_go_on(&history, accounts, &config));
+        assert!(!can_never_go_on(&history, accounts, &config, false));
         fs::remove_file(&record).unwrap();
         fs::write(&record, "{\"type\":\"user\"}\n").unwrap();
-        assert!(!can_never_go_on(&history, accounts, &config));
+        assert!(!can_never_go_on(&history, accounts, &config, false));
         config.agents.clear();
-        assert!(can_never_go_on(&history, accounts, &config));
+        assert!(can_never_go_on(&history, accounts, &config, false));
     }
 
     #[test]

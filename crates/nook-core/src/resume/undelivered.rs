@@ -22,7 +22,7 @@ pub(crate) struct Undelivered {
     written: BTreeMap<String, u64>,
     /// Those that are in the text for the agent of the last run that got to Running.
     told: Vec<String>,
-    /// Whether a process was started since then.
+    /// Whether a process was started since that text was ready.
     has_started: bool,
 }
 
@@ -47,11 +47,12 @@ impl Undelivered {
     /// The task is Running now, so what starts next is its agent.
     pub(crate) fn begin(&mut self) {
         self.told.clear();
-        self.has_started = false;
     }
 
-    /// The text for the agent has each of the prompts for which `is_told` holds.
+    /// The text for the agent has each of the prompts for which `is_told` holds. That agent starts
+    /// next, also if another one of the run found its conversation gone.
     pub(crate) fn tell(&mut self, is_told: impl Fn(&str) -> bool) {
+        self.has_started = false;
         let told = self.prompts.iter().filter(|prompt| is_told(prompt));
         self.told = told.cloned().collect();
     }
@@ -246,6 +247,15 @@ mod tests {
         // The words of the first prompt are new in a resume.
         assert_left(&[ran(), resume(Some("Fix it")), lost()], &["Fix it"]);
         assert_left(&[ran(), resume(Some(" ")), lost()], &[]);
+    }
+
+    #[test]
+    fn a_new_agent_in_place_of_one_whose_conversation_was_gone_gets_it_only_when_it_starts() {
+        let failed = || step(Running, Trigger::AgentFailed);
+        let anew = |then| runs([vec![prompted(), group(), prompted()], then].concat());
+        assert_left(&[ran(), resume(Some("a")), anew(vec![failed()])], &["a"]);
+        let started = anew(vec![group(), failed()]);
+        assert_left(&[ran(), resume(Some("a")), started], &[]);
     }
 
     #[test]

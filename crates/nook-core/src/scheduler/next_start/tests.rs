@@ -1,6 +1,7 @@
 //! Nothing here waits until a start is due: each test starts what is planned itself.
 
 use std::fs;
+use std::os::unix::fs::symlink;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
@@ -487,7 +488,7 @@ fn a_text_that_no_agent_got_is_no_prompt_of_the_retry() {
 
 /// A retry that began anew would give up the conversation for good.
 #[tokio::test]
-async fn a_retry_keeps_the_conversation_until_the_accounts_can_be_read_again() {
+async fn a_retry_keeps_the_conversation_until_the_accounts_and_the_record_can_be_read_again() {
     let agent = "[[agent]]\nname = \"other\"\nkind = \"claude-code\"\ncommand = \"/bin/sh\"\n\
                  args = [\"{prompt}\"]\n";
     let app = app("exit 1", &format!("{RETRY}{PASSING}{agent}"));
@@ -517,7 +518,7 @@ async fn a_retry_keeps_the_conversation_until_the_accounts_can_be_read_again() {
         }),
         Event::SessionReported(SessionReported {
             session: "0a218508-f669-482b-ad25-ea58910aeb76".to_owned(),
-            transcript: Some(record),
+            transcript: Some(record.clone()),
         }),
         Event::StateChanged(step(TaskState::Running, Trigger::AgentFailed)),
     ]));
@@ -546,6 +547,22 @@ async fn a_retry_keeps_the_conversation_until_the_accounts_can_be_read_again() {
     let key = "ANTHROPIC_API_KEY".to_owned();
     decided.env.insert(key, "key".to_owned());
     assert_eq!(retry(&decided), Ok(GoesOn::No));
+
+    fs::remove_file(&record).unwrap();
+    // A link to itself is an error for everyone, also for root.
+    symlink(&record, &record).unwrap();
+    let refused = retry(&loaded.config).unwrap_err();
+    assert!(refused.contains("cannot be read"), "{refused}");
+    fs::remove_file(&record).unwrap();
+    assert_eq!(retry(&loaded.config), Ok(GoesOn::No));
+    fs::write(&record, "{\"type\":\"user\"}\n").unwrap();
+    // The retry works alone, so what the agent does on a terminal says nothing about it.
+    let mut elsewhere = loaded.config.clone();
+    for agent in &mut elsewhere.agents {
+        agent.args.push("--continue".to_owned());
+        agent.interactive_args = Some(Vec::new());
+    }
+    assert_eq!(retry(&elsewhere), Ok(GoesOn::No));
     fs::write(&file, "").unwrap();
     assert_eq!(retry(&loaded.config), Ok(GoesOn::No));
 }

@@ -482,8 +482,14 @@ async fn begin(
         loop {
             // Again after each wait, which can be long.
             if let Some(conversation) = run.conversation
-                && let Some(reason) =
-                    resume::is_gone(conversation, run.agent, run.accounts, talks).await
+                && let Some(reason) = resume::is_gone(
+                    conversation,
+                    run.agent,
+                    run.accounts,
+                    run.environment,
+                    talks,
+                )
+                .await
                 && !run.start_anew(&reason)
             {
                 let gone = Trigger::ConversationGone;
@@ -537,12 +543,24 @@ async fn lost(
         }) => status,
         // Somebody who stopped the task wants no new conversation.
         Ok(_) | Err(Error::Interrupted { .. }) => return None,
-        Err(_) => return run.accounts.removed(conversation).map(resume::ask),
+        Err(_) => {
+            let why = run.accounts.lasting(conversation, run.environment);
+            return why.map(resume::ask);
+        }
     };
     if status.success() || asking?.is_heard() {
         return None;
     }
-    resume::was_lost(conversation, run.agent, run.accounts, talks, run.logs).await
+    let (accounts, environment) = (run.accounts, run.environment);
+    resume::was_lost(
+        conversation,
+        run.agent,
+        accounts,
+        environment,
+        talks,
+        run.logs,
+    )
+    .await
 }
 
 /// What to record if the agent of `run`, which can talk through `asking`, has ended without a

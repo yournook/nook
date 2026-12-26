@@ -143,7 +143,7 @@ pub(crate) fn asked_now(now: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::Requests;
+    use super::{AskedBy, AskedPart, Requests};
 
     fn requests(first: Option<&str>, later: &[Option<&str>]) -> Requests {
         let mut requests = Requests::new(first.map(str::to_owned));
@@ -186,6 +186,20 @@ mod tests {
         let two = requests(None, &[None, Some("b"), Some("c")]).text("c");
         assert!(two.contains("\n## What the user asked for after that\n\nb\n"));
         assert!(two.ends_with("\n## What the user asks for now\n\nc"));
+    }
+
+    #[test]
+    fn a_task_that_began_without_a_prompt_has_no_first_one_that_stands_for_all() {
+        let part = |text: &str, run| AskedPart {
+            text: text.to_owned(),
+            by: AskedBy::User,
+            run: Some(run),
+        };
+        let requests = Requests::of(&[part("go on", 2), part("b", 3)]);
+        // The words of the second run again. The agent must not lose what came between.
+        let told = requests.text("go on");
+        assert!(told.contains("\n\nb\n"), "{told}");
+        assert!(told.ends_with("\n## What the user asks for now\n\ngo on"));
     }
 
     #[test]

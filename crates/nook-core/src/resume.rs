@@ -23,6 +23,7 @@ use crate::Error;
 use crate::account::{Accounts, Obstacle};
 use crate::config::{self, Config};
 use crate::conversation::{self, BeforeRun};
+use crate::environment::Environment;
 use crate::error::describe;
 use crate::event::{AccountUsed, RecordedEvent, SessionReported, Verdict};
 use crate::note::read_end;
@@ -134,13 +135,18 @@ pub(crate) fn check(
 
 /// Whether the agent of the task with `history` can neither go on in its last conversation now nor
 /// later, because of its account, its agent, or its record. An error that says nothing about them
-/// can be over in a moment.
-pub(crate) fn can_never_go_on(history: &History, accounts: &Accounts, config: &Config) -> bool {
+/// can be over in a moment. `talks` says whether the user talks to the agent.
+pub(crate) fn can_never_go_on(
+    history: &History,
+    accounts: &Accounts,
+    config: &Config,
+    talks: bool,
+) -> bool {
     // First, because the record is in the home of the account.
     match accounts.check(history.conversation(), &config.env) {
         Err(obstacle) => matches!(obstacle, Obstacle::Lasting(_)),
         Ok(()) => agent_of(history, config).map_or(true, |agent| {
-            look_for(history.conversation(), agent, history.was_created_to_talk()).is_err()
+            look_for(history.conversation(), agent, talks).is_err()
         }),
     }
 }
@@ -201,21 +207,22 @@ fn is_remembered(path: &Path, session: &str, resume: Resume) -> io::Result<bool>
     (resume.remembers)(session, &mut BufReader::new(file.take(RECORD_LIMIT)))
 }
 
-/// Why `agent`, which is about to start, cannot go on in `conversation` anymore, or `None` if it
-/// can or if the record cannot be read now: the agent then finds out itself. It is the reason for
-/// the state of the task then.
+/// Why `agent`, which is about to start in `environment`, cannot go on in `conversation` anymore,
+/// or `None` if it can or if the record cannot be read now: the agent then finds out itself. It is
+/// the reason for the state of the task then.
 pub(crate) async fn is_gone(
     conversation: &Conversation,
     agent: &config::Agent,
     accounts: &Accounts,
+    environment: &Environment,
     talks: bool,
 ) -> Option<String> {
     let (conversation, agent) = (conversation.clone(), agent.clone());
-    let accounts = accounts.clone();
+    let (accounts, environment) = (accounts.clone(), environment.clone());
     let looked = spawn_blocking(move || {
-        // First, because the record was in the home of the account.
-        if let Some(removed) = accounts.removed(&conversation) {
-            return Err(removed);
+        // First, because the record is in the home of the account.
+        if let Some(why) = accounts.lasting(&conversation, &environment) {
+            return Err(why);
         }
         look_for(Some(&conversation), &agent, talks)
     });
@@ -234,10 +241,12 @@ pub(crate) async fn was_lost(
     conversation: &Conversation,
     agent: &config::Agent,
     accounts: &Accounts,
+    environment: &Environment,
     talks: bool,
     logs: &Path,
 ) -> Option<String> {
-    if let Some(reason) = is_gone(conversation, agent, accounts, talks).await {
+    let is_gone = is_gone(conversation, agent, accounts, environment, talks);
+    if let Some(reason) = is_gone.await {
         return Some(reason);
     }
     let kind = conversation.kind?;
@@ -518,7 +527,8 @@ mod tests {
         let says = "the record of its last conversation cannot be read: ";
         assert!(error.starts_with(says), "{error}");
         let accounts = accounts(&home);
-        let is_gone = async |it: &Conversation| is_gone(it, &agent, &accounts, false).await;
+        let here = Environment::default();
+        let is_gone = async |it: &Conversation| is_gone(it, &agent, &accounts, &here, false).await;
         assert_eq!(is_gone(&known).await, None);
 
         fs::remove_file(&record).unwrap();
@@ -536,7 +546,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_conversation_whose_account_was_removed_is_gone_for_that_reason() {
+    async fn a_conversation_that_its_account_does_not_let_go_on_is_gone_for_that_reason() {
         let home = TempHome::new();
         let record = home.path().join("record.jsonl");
         let agent = agent(Some("claude-code"));
@@ -548,7 +558,8 @@ mod tests {
             ..conversation(Some(&record))
         };
         let accounts = accounts(&home);
-        let is_gone = async || is_gone(&known, &agent, &accounts, false).await;
+        let here = Environment::default();
+        let is_gone = async || is_gone(&known, &agent, &accounts, &here, false).await;
 
         // Also if the record is gone with it.
         let why = "its last conversation began in the account \"work\", which was removed; retry \
@@ -564,6 +575,13 @@ mod tests {
         let there = "[[account]]\nid = \"0000000a\"\nkind = \"claude-code\"\nname = \"work\"\n";
         fs::write(&file, there).unwrap();
         assert_eq!(is_gone().await, None);
+
+        // The variable can have come while the task waited.
+        let decided = Environment::from_iter([("ANTHROPIC_API_KEY", "key")]);
+        let gone = super::is_gone(&known, &agent, &accounts, &decided, false).await;
+        let why = "it needs the account \"work\", but ANTHROPIC_API_KEY in its environment decides \
+                   about the login; retry the task in a new conversation?";
+        assert_eq!(gone.as_deref(), Some(why));
     }
 
     #[test]

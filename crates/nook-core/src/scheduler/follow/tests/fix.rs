@@ -1,10 +1,13 @@
 //! Tests of fixing what is wrong with a task and its pull request. The agent runs its
 //! prompt, so a test sends one of its own for the fix, as a user who changed the text.
 
+use std::iter::empty;
+
 use super::*;
 use crate::Error;
 use crate::event::Verdict;
-use crate::fix::{Fault, FixPlan};
+use crate::fix::{Fault, FixPlan, with_added};
+use crate::prompt::LONGEST_TEXT;
 use crate::scheduler::{NewTask, Work};
 
 const NOTHING_TO_FIX: &str = "there is nothing left to fix about task 1, so no agent was started";
@@ -91,6 +94,8 @@ async fn one_plan_has_everything_that_is_wrong_and_what_belongs_to_it() {
         &merge,
         "mika on code:1:\n\n> Say ours.",
         "noor:\n\n> Please do.",
+        "\n## Fix the check that failed on GitHub: test\n\nIt ran on the last commit that was \
+         pushed.",
         "    2026-12-20T10:00:01.0000000Z test login ... FAILED\n",
     ] {
         assert!(plan.prompt.contains(part), "{part}: {}", plan.prompt);
@@ -98,6 +103,12 @@ async fn one_plan_has_everything_that_is_wrong_and_what_belongs_to_it() {
     assert!(!plan.prompt.contains("Delete"), "{}", plan.prompt);
     assert!(!plan.prompt.contains("was cut"), "{}", plan.prompt);
     assert_eq!(fixture.task().state, TaskState::Passed);
+
+    // What Nook says about all of it leaves room for the longest text that the user may add.
+    let adds = LONGEST_TEXT - "echo mine > code".len();
+    let planned = fixture.scheduler.plan_fix(project(), id(1), adds).await;
+    let whole = planned.unwrap().prompt_with(&"y".repeat(adds));
+    with_added(&whole, empty()).unwrap();
 
     // One fix is for all of it, and can merge what Nook fetched.
     let script = format!("git merge -q {theirs} || true; echo ours > code; git commit -qam Merge");
@@ -174,7 +185,14 @@ async fn logs_and_comments_get_only_the_room_that_what_the_user_asked_for_leaves
         if has_some {
             assert!(told.contains("was too long and was cut"), "{shown:?}");
             assert!(told.contains("Nook cut this comment here."), "{shown:?}");
-            assert!(all <= kib(97), "{shown:?}");
+            assert!(all <= kib(96), "{shown:?}");
+            // The logs have more of it, but the comments a good part too.
+            let length = |heading: &str| {
+                let mut parts = told.split("\n## ");
+                parts.find(|part| part.starts_with(heading)).unwrap().len()
+            };
+            let (log, said) = (length("Fix the check"), length("Comments on"));
+            assert!(said < log && log < 3 * said, "{log}, {said}: {shown:?}");
         }
         assert!(all <= kib(121), "{shown:?}");
         // The user sees the same as ever.
@@ -185,8 +203,30 @@ async fn logs_and_comments_get_only_the_room_that_what_the_user_asked_for_leaves
         let planned = plan().await.unwrap();
         assert_eq!(planned.faults.len(), 1);
         let all = planned.prompt.len() + adds;
-        let is_used = (kib(90)..=kib(97)).contains(&all);
+        // The sentences around them can go a little over the limit.
+        let is_used = (kib(90)..=kib(96) + 200).contains(&all);
         assert_eq!(is_used, has_some && adds > 0, "{all}");
+    }
+}
+
+#[tokio::test]
+async fn both_logs_of_a_gate_share_the_room_and_a_short_one_leaves_its_part_to_the_other() {
+    let kib = |count: usize| count * 1024;
+    for stdout in ["yes out | head -n 9000", "echo out"] {
+        let gate = format!("{{ {stdout}; yes err | head -n 9000 >&2; exit 1; }}");
+        let fixture = Fixture::with_gate(&gate);
+        fixture.run("echo bad > code").await;
+
+        // It leaves room for a part of one long log.
+        let adds = kib(76);
+        let planned = fixture.scheduler.plan_fix(project(), id(1), adds);
+        let told = planned.await.unwrap().prompt;
+
+        for log in ["\n    out\n", "\n    err\n"] {
+            assert!(told.contains(log), "{stdout}: {log}");
+        }
+        let all = told.len() + adds;
+        assert!((kib(95)..=kib(96)).contains(&all), "{stdout}: {all}");
     }
 }
 
@@ -301,11 +341,8 @@ async fn a_failed_gate_is_fixed_and_a_fix_that_changes_nothing_leaves_it_failed(
     let expected = ("gate did not pass: test".to_owned(), vec!["code: FAILED"]);
     assert_eq!(shown(&plan), [expected]);
     assert_eq!(plan.pull_request, None);
-    assert!(
-        plan.prompt.contains("How it ended: exit"),
-        "{}",
-        plan.prompt
-    );
+    let begins = "\n## Fix the gate that did not pass: test\n\nHow it ended: exit";
+    assert!(plan.prompt.contains(begins), "{}", plan.prompt);
     assert!(
         plan.prompt.contains("\n    code: FAILED\n"),
         "{}",

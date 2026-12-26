@@ -135,8 +135,14 @@ impl TaskRun<'_> {
         if !history.is_ready()
             && if_gone.is_none()
             && let Some(conversation) = history.goes_on_in()
-            && let Some(reason) =
-                resume::is_gone(conversation, agent, self.accounts, history.talks()).await
+            && let Some(reason) = resume::is_gone(
+                conversation,
+                agent,
+                self.accounts,
+                &self.environment,
+                history.talks(),
+            )
+            .await
         {
             let gone = StateChanged::new(TaskState::Preparing, Trigger::ConversationGone, reason)?;
             return store.change_state(task.id, gone).map(drop);

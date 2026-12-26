@@ -3,8 +3,10 @@
 //! The repository of a submodule is in the Git directory of the worktree, or in the submodule
 //! itself, and goes with the worktree. So each commit in it that has a name must be somewhere
 //! else: on a remote, as far as a remote-tracking branch says, or in a submodule of the repository
-//! itself. A name is a branch, a tag, a stash or any other ref, what is checked out, and each
-//! entry of a reflog. If nobody can tell, the worktree stays.
+//! itself. Or it was there before any agent, because the commit that the worktree was made at
+//! names it. In a shallow clone, often no remote-tracking branch leads to that one. A name is a
+//! branch, a tag, a stash or any other ref, what is checked out, and each entry of a reflog. If
+//! nobody can tell, the worktree stays.
 //!
 //! An agent can write the settings of a submodule, and they can name programs. The commands here
 //! only read refs, commits, and the index, for which Git runs none, and they fetch nothing.
@@ -13,6 +15,7 @@ use std::collections::{BTreeMap, HashSet};
 use std::ffi::OsStr;
 use std::fs;
 use std::io::ErrorKind;
+use std::iter;
 use std::os::unix::ffi::OsStrExt as _;
 use std::path::{Path, PathBuf};
 
@@ -22,30 +25,35 @@ use super::rest::Keeper;
 use crate::Error;
 use crate::error::describe;
 use crate::git::{Git, PROTOCOLS, git};
-use crate::task_git::{TaskGit, dir_of, file_error, read_if_exists};
+use crate::task_git::{LIST_TREE, TaskGit, dir_of, file_error, gitlinks, read_if_exists};
 
 /// Where the repositories of submodules are in the Git directory of a worktree.
 const MODULES: &str = "modules";
 
 /// Fails if removing the worktree of `git` could lose a commit in a submodule, or something that
 /// is staged in one that is no longer in its place. `submodules` are the paths of those that are
-/// filled in, also in other submodules. Nothing in the directory of Nook, that of `keeper`, counts
-/// as somewhere else, because Nook deletes the temporary files and the worktrees there.
+/// filled in, also in other submodules. `made_at` is the commit that the worktree was
+/// [made at](crate::task::history::History::made_at). Nothing in the directory of Nook, that of
+/// `keeper`, counts as somewhere else, because Nook deletes the temporary files and the worktrees
+/// there.
 pub(super) fn check(
     git: &TaskGit,
     submodules: &[PathBuf],
+    made_at: Option<&str>,
     keeper: Option<Keeper<'_>>,
 ) -> Result<(), Error> {
-    let (git_dir, common_dir) = (git.git_dir(), git.common_dir());
-    check_in(git.worktree(), git_dir, common_dir, submodules, keeper)
+    let dirs = (git.git_dir(), git.common_dir());
+    check_in(git.worktree(), dirs, submodules, made_at, keeper)
 }
 
 /// Makes Git forget `worktree`, whose directory is gone, if its Git directory has nothing that
-/// would be lost. The caller holds the [`ProjectLock`](crate::lock::ProjectLock). Returns what
-/// could not be deleted, see [`rest::delete`](super::rest::delete).
+/// would be lost, for which `made_at` is as for [`check`]. The caller holds the
+/// [`ProjectLock`](crate::lock::ProjectLock). Returns what could not be deleted, see
+/// [`rest::delete`](super::rest::delete).
 pub(super) fn remove_gone(
     repo: &Path,
     worktree: &Path,
+    made_at: Option<&str>,
     keeper: Option<Keeper<'_>>,
 ) -> Result<Option<String>, Error> {
     let remove = || remove_listed(repo, &[], worktree, keeper);
@@ -58,7 +66,7 @@ pub(super) fn remove_gone(
         };
         let written = git_dir.join(OsStr::from_bytes(written.trim_ascii_end()));
         if canonical(&written) == pointer {
-            check_in(worktree, &git_dir, &common_dir, &[], keeper)?;
+            check_in(worktree, (&git_dir, &common_dir), &[], made_at, keeper)?;
             return without_modules(&git_dir, remove);
         }
     }
@@ -84,9 +92,9 @@ pub(super) fn without_modules<T>(
 
 fn check_in(
     worktree: &Path,
-    git_dir: &Path,
-    common_dir: &Path,
+    (git_dir, common_dir): (&Path, &Path),
     submodules: &[PathBuf],
+    made_at: Option<&str>,
     keeper: Option<Keeper<'_>>,
 ) -> Result<(), Error> {
     let git_dir = canonical(git_dir);
@@ -123,22 +131,25 @@ fn check_in(
     }
 
     let mut lost = Vec::new();
-    for (repository, name) in repositories {
-        let commits = without_a_remote(&repository, &going);
-        let commits = commits.map_err(|error| cannot_tell(&name, &error))?;
+    for (repository, name) in &repositories {
+        let commits = without_a_remote(repository, &going);
+        let commits = commits.map_err(|error| cannot_tell(name, &error))?;
         if !commits.is_empty() {
             lost.push((name, commits));
         }
     }
-    let mut others = repositories_in(&common_dir.join(MODULES))?.into_iter();
+    let others = repositories_in(&common_dir.join(MODULES))?;
+    let others = others.iter().map(|other| commits_of(other, &going));
+    // Usually nothing is left to look for.
+    let mut not_lost =
+        iter::once_with(|| from_before(made_at, common_dir, &repositories)).chain(others);
     loop {
         let Some((name, commits)) = lost.first() else {
             return Ok(());
         };
-        let Some(other) = others.next() else {
+        let Some(has) = not_lost.next() else {
             return Err(not_removed(worktree, &only_there(name, commits)));
         };
-        let has = commits_of(&other, &going);
         for (_, commits) in &mut lost {
             commits.retain(|commit| !has.contains(commit));
         }
@@ -154,10 +165,39 @@ fn only_there(name: &str, commits: &[String]) -> String {
     };
     format!(
         "{name} has the commit {}{more}, and Nook knows of no remote and no submodule of the \
-         repository that has it too; push it, or if you do not need it, remove the worktree with \
-         git worktree remove --force, without the teardown",
+         repository that has it too; push it to a branch, and in a shallow clone, which does not \
+         note that, run git fetch <remote> <branch>:refs/remotes/<remote>/<branch> after it; or if \
+         you do not need it, remove the worktree with git worktree remove --force, without the \
+         teardown",
         commits[0]
     )
+}
+
+/// The commits in the `repositories` of submodules that were not made in the worktree: those that
+/// `made_at`, a commit of the repository at `common_dir`, names for its submodules, those that one
+/// of these names for a submodule in it, and all that they lead to. What a later commit names
+/// proves nothing, also on a remote, because an agent can have made both.
+fn from_before(
+    made_at: Option<&str>,
+    common_dir: &Path,
+    repositories: &BTreeMap<PathBuf, String>,
+) -> HashSet<String> {
+    let named_by = |repository: &Path, commit: &str| -> Option<Vec<String>> {
+        let entries = git_of(repository, &LIST_TREE).args([commit]).text().ok()?;
+        Some(gitlinks(&entries).map(|(_, it)| it.to_owned()).collect())
+    };
+    let named = made_at.and_then(|made_at| named_by(common_dir, made_at));
+    let mut named = named.unwrap_or_default();
+    let mut found = HashSet::new();
+    while let Some(commit) = named.pop() {
+        for repository in repositories.keys() {
+            if let Some(inner) = named_by(repository, &commit) {
+                named.extend(inner);
+                found.extend(listed_commits(repository, &[&commit]));
+            }
+        }
+    }
+    found
 }
 
 /// The commits in `repository` that have a name there and that no remote is known to have, the
@@ -186,8 +226,8 @@ fn without_a_remote(repository: &Path, going: &[PathBuf]) -> Result<Vec<String>,
         return Err(Error::other("it has staged changes that are not committed"));
     }
 
-    let mut known = Vec::new();
-    for remote in git(&["remote"]).text()?.lines() {
+    let remotes = git(&["remote"]).text()?;
+    let (stay, go): (Vec<&str>, Vec<&str>) = remotes.lines().partition(|remote| {
         // One without an address has nothing.
         let are_elsewhere = |options: &[&str]| {
             let urls = git(&["remote", "get-url", "--all"]).args(options);
@@ -195,11 +235,16 @@ fn without_a_remote(repository: &Path, going: &[PathBuf]) -> Result<Vec<String>,
             urls.is_ok_and(|urls| urls.lines().all(|url| is_elsewhere(url, going)))
         };
         // A push can go to another address, and also moves the remote-tracking branch.
-        if are_elsewhere(&[]) && are_elsewhere(&["--push"]) {
-            known.push(format!("--glob=refs/remotes/{remote}/*"));
-        }
+        are_elsewhere(&[]) && are_elsewhere(&["--push"])
+    });
+    let mut commits = git(&["rev-list", "--all", "--reflog", "--not"]);
+    for remote in stay {
+        // A name can have slashes, so a ref of `a/b` looks like one of `a`. Git forgets what is
+        // excluded after each `--glob`.
+        let excluded = go.iter().map(|it| format!("--exclude=refs/remotes/{it}/*"));
+        commits = commits.args(excluded);
+        commits = commits.args([format!("--glob=refs/remotes/{remote}/*")]);
     }
-    let commits = git(&["rev-list", "--all", "--reflog", "--not"]).args(known);
     Ok(commits.text()?.lines().map(str::to_owned).collect())
 }
 
@@ -242,12 +287,14 @@ fn commits_of(repository: &Path, going: &[PathBuf]) -> HashSet<String> {
     if !is_whole_without(repository, going) {
         return HashSet::new();
     }
-    let commits = git_of(repository, &["rev-list", "--single-worktree", "--all"]).text();
-    commits
-        .unwrap_or_default()
-        .lines()
-        .map(str::to_owned)
-        .collect()
+    listed_commits(repository, &["--single-worktree", "--all"])
+}
+
+/// What `git rev-list` with `args` prints in `repository`, or nothing if it fails.
+fn listed_commits(repository: &Path, args: &[&str]) -> HashSet<String> {
+    let commits = git_of(repository, &["rev-list"]).args(args).text();
+    let commits = commits.unwrap_or_default();
+    commits.lines().map(str::to_owned).collect()
 }
 
 /// Git with `args` in the repository of a submodule, whose files may be gone. It fetches nothing.

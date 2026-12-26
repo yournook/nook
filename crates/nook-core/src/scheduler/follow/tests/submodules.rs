@@ -18,6 +18,12 @@ struct WithSubmodule {
 
 impl WithSubmodule {
     async fn new() -> Self {
+        Self::with(|_| String::new()).await
+    }
+
+    /// One whose teardown also does what `more` returns for the home directory. Nook copies the
+    /// file `local` into its worktree.
+    async fn with(more: impl FnOnce(&std::path::Path) -> String) -> Self {
         let fixture = Fixture::new();
         let library = TestRepo::init(fixture.home.path().join("library"));
         library.write("file", "x\n").commit("a library");
@@ -26,10 +32,12 @@ impl WithSubmodule {
         fixture.repo.git(&[&ALLOW_FILES[..], &add].concat());
         let settings = fixture.repo.git(&["show", "main:nook.toml"]);
         let seen = fixture.home.path().join("seen");
-        let teardown = format!("teardown = \"cp sub/file '{}'\"", seen.display());
-        let settings = format!("{settings}\n[worktree]\n{teardown}\n");
+        let more = more(fixture.home.path());
+        let teardown = format!("teardown = \"cp sub/file '{}'{more}\"", seen.display());
+        let settings = format!("{settings}\n[worktree]\ncopy = [\"local\"]\n{teardown}\n");
         fixture.repo.write_nook_toml(&settings);
         fixture.repo.commit("add a submodule");
+        fixture.repo.write("local", "x\n");
         let task = fixture.run("echo mine > code").await;
         assert_eq!(task.state, TaskState::Passed, "{}", task.reason);
         fixture.push(task.id).await;
@@ -164,6 +172,138 @@ async fn a_task_goes_with_a_submodule_in_which_nothing_would_be_lost() {
         let list = task.fixture.repo.git(&["worktree", "list", "--porcelain"]);
         assert_eq!(list.matches("worktree ").count(), 1, "{list}");
     }
+}
+
+/// As in a shallow clone, whose only remote-tracking branch does not lead to the commit.
+#[tokio::test]
+async fn a_task_goes_with_a_submodule_at_the_commit_that_its_base_names() {
+    for (is_dropped, is_gone) in [(false, false), (true, false), (false, true), (true, true)] {
+        let task = WithSubmodule::new().await;
+        let git_dir = task.git_dir();
+        fs::remove_dir_all(task.fixture.repo.path().join(".git/modules")).unwrap();
+        git(&task.sub, &["remote", "remove", "origin"]);
+        let known = ["for-each-ref", "refs/remotes"];
+        assert_eq!(git(&task.sub, &known), "");
+        if is_gone {
+            fs::remove_dir_all(&task.worktree).unwrap();
+        }
+
+        let scheduler = &task.fixture.scheduler;
+        if is_dropped {
+            let dropped = scheduler.drop_task(project(), id(1), None);
+            dropped.await.unwrap();
+        } else {
+            scheduler.clean(project(), id(1)).await.unwrap();
+        }
+
+        assert!(!task.worktree.exists() && !git_dir.exists());
+    }
+}
+
+/// The teardown deletes the worktree itself, or nobody can note that the setup has to run again.
+#[tokio::test]
+async fn the_refusal_after_a_teardown_says_if_not_everything_is_as_it_was() {
+    let does = |home: &std::path::Path| {
+        let all = home.join("all");
+        format!(
+            "; echo left > left; git -C sub update-ref refs/heads/late $(cat '{}'); \
+             if test -e '{}'; then rm -r ../\\\"$(basename \\\"$PWD\\\")\\\"; fi",
+            home.join("late").display(),
+            all.display()
+        )
+    };
+    let task = WithSubmodule::with(does).await;
+    let commit = ["commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", "late"];
+    let commit = git(&task.sub, &commit);
+    let home = task.fixture.home.path();
+    fs::write(home.join("late"), &commit).unwrap();
+    let note = NookDir::new(task.fixture.home.nook_dir()).setup_again(&project(), id(1));
+    fs::create_dir(&note).unwrap();
+    let scheduler = &task.fixture.scheduler;
+    let refused = async || {
+        let refused = scheduler.clean(project(), id(1)).await.unwrap_err();
+        let error = crate::error::describe(&refused);
+        assert!(error.contains(&commit), "{error}");
+        let says = "; not everything in the worktree is as it was before: ";
+        error.split_once(says).expect(&error).1.to_owned()
+    };
+
+    let why = refused().await;
+    assert!(why.starts_with("could not write "), "{why}");
+    assert!(!task.worktree.join("left").exists());
+
+    fs::remove_dir(&note).unwrap();
+    git(&task.sub, &["branch", "--quiet", "-D", "late"]);
+    fs::write(home.join("all"), "").unwrap();
+    let why = refused().await;
+    assert!(why.starts_with("git "), "{why}");
+    assert!(!task.worktree.exists());
+    assert!(note.exists());
+}
+
+/// Somebody makes a commit in the submodule while the teardown runs, so the worktree stays.
+#[tokio::test]
+async fn what_a_teardown_did_is_no_work_of_a_task_that_stays_after_it() {
+    let does = |home: &std::path::Path| {
+        let late = home.join("late");
+        let late = late.display();
+        format!(
+            "; echo left > left; echo left > sub/left; rm code sub/file; \
+             if test -e '{late}'; then git -C sub branch late $(cat '{late}'); fi"
+        )
+    };
+    let task = WithSubmodule::with(does).await;
+    let commit = ["commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", "late"];
+    let commit = git(&task.sub, &commit);
+    let late = task.fixture.home.path().join("late");
+    fs::write(&late, &commit).unwrap();
+    let scheduler = &task.fixture.scheduler;
+    let head = git(&task.worktree, &["rev-parse", "HEAD"]);
+    let nook = NookDir::new(task.fixture.home.nook_dir());
+    let note = nook.setup_again(&project(), id(1));
+    let read = |path: &str| fs::read_to_string(task.worktree.join(path)).ok();
+
+    for number in 1..=2 {
+        let refused = if number == 1 {
+            scheduler.clean(project(), id(1)).await.unwrap_err()
+        } else {
+            let dropped = scheduler.drop_task(project(), id(1), None).await;
+            dropped.unwrap_err()
+        };
+
+        let error = crate::error::describe(&refused);
+        assert!(error.contains(&commit), "{error}");
+        let aside = format!("{}~teardown-{number}", task.worktree.display());
+        let says = format!(
+            "; the teardown has run already, and runs again the next time; what was written in the \
+             worktree meanwhile is in {aside}"
+        );
+        assert!(error.ends_with(&says), "{error}");
+        for left in ["left", "sub/left"] {
+            assert_eq!(read(left), None);
+            let left = fs::read_to_string(PathBuf::from(&aside).join(left)).unwrap();
+            assert_eq!(left, "left\n");
+        }
+        assert_eq!(read("code").as_deref(), Some("mine\n"));
+        assert_eq!(read("sub/file").as_deref(), Some("x\n"));
+        assert_eq!(read("local").as_deref(), Some("x\n"));
+        assert_eq!(git(&task.worktree, &["rev-parse", "HEAD"]), head);
+        assert!(note.exists(), "a recheck needs what the setup makes");
+        git(&task.sub, &["branch", "--quiet", "-D", "late"]);
+    }
+
+    // What a person writes later is theirs.
+    fs::remove_file(&late).unwrap();
+    fs::write(task.worktree.join("theirs"), "y\n").unwrap();
+    let refused = scheduler.clean(project(), id(1)).await.unwrap_err();
+    let error = refused.to_string();
+    assert!(error.ends_with("was not removed:\n?? theirs"), "{error}");
+    let dropped = scheduler.drop_task(project(), id(1), None).await;
+    dropped.unwrap();
+    let branch = task.fixture.task().branch;
+    let changed = ["diff", "--name-status", &head, &branch];
+    assert_eq!(task.fixture.repo.git(&changed), "A\ttheirs");
+    assert!(!task.worktree.exists() && !note.exists());
 }
 
 #[tokio::test]

@@ -84,16 +84,17 @@ impl fmt::Display for Outcome {
 ///
 /// A task that waits for its first run has nothing in git, so only its state
 /// changes. One that waits for a retry is treated like one that has ended. The
-/// caller makes sure that it does not start meanwhile. For these, the worktree is the entry of `git worktree list`
-/// that has both the task's branch and the task's stored path; the name of the
-/// directory is never used. A worktree with uncommitted changes, untracked
-/// files and those in submodules included, is not removed, and neither is one with a submodule
-/// that cannot be compared or whose commits [may be nowhere else](super::submodules). The
-/// untracked copies and links that [`prepare`](super::prepare()) recorded, and what it recorded of the setup, are no such
+/// caller makes sure that it does not start meanwhile. For these, the worktree is the
+/// entry of `git worktree list` that has both the task's branch and the task's stored
+/// path; the name of the directory is never used. A worktree with uncommitted changes,
+/// untracked files and those in submodules included, is not removed, and neither is one
+/// with a submodule that cannot be compared or whose commits
+/// [may be nowhere else](super::submodules). The untracked copies and links that
+/// [`prepare`](super::prepare()) recorded, and what it recorded of the setup, are no such
 /// change while they are as recorded, and they are removed with the worktree; a link is
-/// removed itself, never the directory it points to. A copy that was edited since is a change. The branch is
-/// deleted only by its exact name and only if it still points to the commit
-/// that was checked as merged; otherwise it is kept, and so is a branch whose
+/// removed itself, never the directory it points to. A copy that was edited since is a
+/// change. The branch is deleted only by its exact name and only if it still points to
+/// the commit that was checked as merged; otherwise it is kept, and so is a branch whose
 /// worktree was not found, because it may not be the task's own. Nothing is
 /// changed until every check has passed. The logs of the task are kept.
 ///
@@ -269,23 +270,24 @@ pub(super) fn forgotten(
 /// Git has to be forced if one of the files cannot be moved away, such as one in a read-only
 /// directory. So everything that Git would refuse is looked for right before, with `git`, which is
 /// `None` if the directory of the worktree is gone. Git also refuses a worktree with submodules.
-/// Only a [teardown](tear_down) removes one.
+/// Only a [teardown](tear_down) removes one. `made_at` is as for [`submodules::check`].
 pub(super) fn remove_worktree(
     repo: &Path,
     worktree: &Path,
     git: Option<&TaskGit>,
     untracked_prepared: &[PathBuf],
+    made_at: Option<&str>,
     keeper: Option<Keeper<'_>>,
 ) -> Result<Option<String>, Error> {
     let Some(git) = git else {
-        return submodules::remove_gone(repo, worktree, keeper);
+        return submodules::remove_gone(repo, worktree, made_at, keeper);
     };
     let mut left = None;
     prepared::set_aside(worktree, untracked_prepared, |stuck| {
         let options: &[&str] = if stuck.is_empty() {
             &[]
         } else {
-            check_removable(git, stuck, keeper)?;
+            check_removable(git, stuck, made_at, keeper)?;
             &["--force"]
         };
         left = remove_listed(repo, options, worktree, keeper)?;
@@ -447,7 +449,7 @@ mod tests {
         fs::set_permissions(&mods, fs::Permissions::from_mode(0o500)).unwrap();
         let git = TaskGit::open(&worktree, home.path().join("index")).unwrap();
         let prepared = [PathBuf::from("mods/file")];
-        let remove = || remove_worktree(repo.path(), &worktree, Some(&git), &prepared, None);
+        let remove = || remove_worktree(repo.path(), &worktree, Some(&git), &prepared, None, None);
 
         fs::write(worktree.join("code"), "changed").unwrap();
         let error = remove().unwrap_err().to_string();

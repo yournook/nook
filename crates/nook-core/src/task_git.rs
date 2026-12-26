@@ -11,6 +11,7 @@
 #[cfg(test)]
 pub(crate) mod fixture;
 mod moved;
+mod put_back;
 pub(crate) mod sparse;
 mod submodules;
 mod uncommitted;
@@ -41,7 +42,7 @@ const MAX_LISTED: usize = 10;
 const ALTERNATES: &str = "GIT_ALTERNATE_OBJECT_DIRECTORIES";
 
 /// Lists what the commit after it has, for [`gitlinks`].
-const LIST_TREE: [&str; 4] = ["ls-tree", "-r", "-z", "--full-tree"];
+pub(crate) const LIST_TREE: [&str; 4] = ["ls-tree", "-r", "-z", "--full-tree"];
 
 /// The mode of an entry that names a commit of another repository.
 const GITLINK: &str = "160000";
@@ -218,7 +219,8 @@ impl TaskGit {
     }
 
     /// Remembers which [submodules are filled in](Self::submodules) now. No agent may run.
-    /// [`ensure_matches`](Self::ensure_matches) then expects their files, and cannot tell without this whether an empty one was ever filled in.
+    /// [`ensure_matches`](Self::ensure_matches) then expects their files, and cannot tell without
+    /// this whether an empty one was ever filled in.
     pub(crate) fn remember_submodules(&mut self) -> Result<(), Error> {
         self.filled_in = self.submodules()?;
         Ok(())
@@ -691,24 +693,8 @@ impl TaskGit {
             git.attributes_from(commit)
         };
         remove(&index)?;
-        let found = (|| {
-            git(&["read-tree", commit]).run()?;
-            // Reads the files. Exits with status 1 if one of them differs.
-            git(&["update-index", "-q", "--refresh"]).find()?;
-            // The nested ones are for the caller. Git would run in them with their settings.
-            let modified = [
-                "diff-files",
-                "--name-only",
-                "-z",
-                "--ignore-submodules=dirty",
-            ];
-            let new = ["ls-files", "--others", "--exclude-standard", "-z"];
-            Ok(InSubmodule {
-                modified: paths(&git(&modified).bytes()?),
-                untracked: paths(&git(&new).bytes()?),
-                entries: git(&["ls-files", "--stage", "-z"]).text()?,
-            })
-        })();
+        let read = git(&["read-tree", commit]).run();
+        let found = read.and_then(|()| differing(git));
         remove(&index)?;
         found
     }
@@ -760,6 +746,25 @@ impl Drop for TaskGit {
             tracing::warn!(%error, "could not delete the files that were kept");
         }
     }
+}
+
+/// How the files differ from the index of `git`, which holds a commit.
+fn differing(git: impl Fn(&[&str]) -> Git) -> Result<InSubmodule, Error> {
+    // Reads the files. Exits with status 1 if one of them differs.
+    git(&["update-index", "-q", "--refresh"]).find()?;
+    // The nested ones are for the caller. Git would run in them with their settings.
+    let modified = [
+        "diff-files",
+        "--name-only",
+        "-z",
+        "--ignore-submodules=dirty",
+    ];
+    let new = ["ls-files", "--others", "--exclude-standard", "-z"];
+    Ok(InSubmodule {
+        modified: paths(&git(&modified).bytes()?),
+        untracked: paths(&git(&new).bytes()?),
+        entries: git(&["ls-files", "--stage", "-z"]).text()?,
+    })
 }
 
 /// The Git directory of `dir` that `which` names, an option of `git rev-parse`.

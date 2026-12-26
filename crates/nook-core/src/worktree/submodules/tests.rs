@@ -53,6 +53,47 @@ impl Fixture {
         fixture
     }
 
+    /// One whose submodules are shallow and are filled in again, at commits that are not the tip
+    /// of a branch of their remotes. The repository itself has none of them filled in.
+    fn shallow() -> Self {
+        let fixture = Self::new();
+        let make_shallow = |repo: &TestRepo, name: &str, library: &str| {
+            let url = format!("file://{}", fixture.path(library).display());
+            for (setting, value) in [("url", &*url), ("shallow", "true")] {
+                let setting = format!("submodule.{name}.{setting}");
+                repo.git(&["config", "--file", ".gitmodules", &setting, value]);
+            }
+            repo.commit("make it shallow")
+        };
+        let library = |name: &str| TestRepo::init(fixture.path(name));
+        let outer = make_shallow(&library("outer"), "inner", "inner");
+        fixture.repo.git(&["-C", "sub", "pull", "--quiet"]);
+        assert_eq!(fixture.repo.git(&["-C", "sub", "rev-parse", "HEAD"]), outer);
+        let base = make_shallow(&fixture.repo, "sub", "outer");
+        for name in ["inner", "outer"] {
+            library(name).write("later", "x\n").commit("a later one");
+        }
+        fs::remove_dir_all(fixture.repo.path().join(".git/modules")).unwrap();
+
+        fixture.git(".", &["submodule", "--quiet", "deinit", "--force", "--all"]);
+        fs::remove_dir_all(fixture.git_dir_of(".").join(MODULES)).unwrap();
+        fixture.git(".", &["reset", "--quiet", "--hard", &base]);
+        fixture.fill_in(&fixture.worktree);
+        for sub in SUBMODULES {
+            let is_shallow = fixture.git(sub, &["rev-parse", "--is-shallow-repository"]);
+            assert_eq!(is_shallow, "true");
+            let unknown = fixture.git(sub, &["rev-list", "HEAD", "--not", "--remotes"]);
+            let commit = fixture.git(sub, &["rev-parse", "HEAD"]);
+            assert!(unknown.starts_with(&commit), "{unknown}");
+        }
+        fixture
+    }
+
+    /// The commit at which the worktree was made.
+    fn base(&self) -> String {
+        self.repo.git(&["rev-parse", "HEAD"])
+    }
+
     fn fill_in(&self, worktree: &Path) {
         assert!(worktree.starts_with(self.home.path()));
         let fill_in = ["submodule", "--quiet", "update", "--init", "--recursive"];
@@ -96,9 +137,14 @@ impl Fixture {
     }
 
     fn check(&self) -> Result<(), String> {
+        self.check_from(None)
+    }
+
+    fn check_from(&self, made_at: Option<&str>) -> Result<(), String> {
         let git = TaskGit::open(&self.worktree, self.path("index")).unwrap();
         let submodules = git.submodules().unwrap();
-        check(&git, &submodules, Some(self.keeper())).map_err(|error| describe(&error))
+        let checked = check(&git, &submodules, made_at, Some(self.keeper()));
+        checked.map_err(|error| describe(&error))
     }
 
     fn refused(&self) -> String {
@@ -117,7 +163,7 @@ impl Fixture {
 
     fn remove_gone(&self) -> Result<Option<String>, Error> {
         fs::remove_dir_all(&self.worktree).unwrap();
-        remove_gone(self.repo.path(), &self.worktree, None)
+        remove_gone(self.repo.path(), &self.worktree, None, None)
     }
 
     fn is_listed(&self) -> bool {
@@ -188,10 +234,120 @@ fn the_refusal_names_the_newest_commit_says_how_many_there_are_and_what_to_do() 
         format!(
             "the worktree {worktree} was not removed, because the submodule sub has the commit \
              {newest} and 1 more, and Nook knows of no remote and no submodule of the repository \
-             that has it too; push it, or if you do not need it, remove the worktree with git \
-             worktree remove --force, without the teardown"
+             that has it too; push it to a branch, and in a shallow clone, which does not note that, \
+             run git fetch <remote> <branch>:refs/remotes/<remote>/<branch> after it; or if you do \
+             not need it, remove the worktree with git worktree remove --force, without the teardown"
         )
     );
+}
+
+#[test]
+fn a_shallow_submodule_that_nobody_touched_does_not_keep_the_worktree() {
+    let fixture = Fixture::shallow();
+    fixture.refused();
+    let base = fixture.base();
+    fixture.check_from(Some(&base)).unwrap();
+
+    fs::remove_dir_all(&fixture.worktree).unwrap();
+    let remove = |made_at| remove_gone(fixture.repo.path(), &fixture.worktree, made_at, None);
+    remove(None).unwrap_err();
+    assert_eq!(remove(Some(&base)).unwrap(), None);
+    assert!(!fixture.is_listed());
+}
+
+/// The pull request can be merged although nobody has pushed the commit in the submodule.
+#[test]
+fn a_commit_that_only_the_task_names_for_a_submodule_proves_nothing() {
+    let fixture = Fixture::shallow();
+    let base = fixture.base();
+    let identity = ["-c", "user.name=a", "-c", "user.email=a@example.com"];
+    let commit_all = |dir: &str| {
+        let commit = ["commit", "--quiet", "--allow-empty", "--all", "-m", "mine"];
+        fixture.git(dir, &[&identity[..], &commit].concat());
+        fixture.git(dir, &["rev-parse", "HEAD"])
+    };
+    let refused = |sub: &str, commit: &str| {
+        let error = fixture.check_from(Some(&base)).unwrap_err();
+        let says = format!("the submodule {sub} has the commit {commit}, ");
+        assert!(error.contains(&says), "{error}\n{says}");
+    };
+    let inner = commit_all("sub/inner");
+    let outer = commit_all("sub");
+    let task = commit_all(".");
+    assert!(
+        fixture
+            .git(".", &["ls-tree", &task, "sub"])
+            .contains(&outer)
+    );
+    assert!(
+        fixture
+            .git("sub", &["ls-tree", &outer, "inner"])
+            .contains(&inner)
+    );
+    refused("sub", &outer);
+    fixture.git(".", &["update-ref", "refs/remotes/origin/main", &task]);
+    refused("sub", &outer);
+
+    // The outer one is somewhere else, but not the one that it names.
+    fixture.git("sub", &["update-ref", "refs/remotes/origin/mine", &outer]);
+    refused("sub/inner", &inner);
+    fixture.git(
+        "sub/inner",
+        &["update-ref", "refs/remotes/origin/mine", &inner],
+    );
+    fixture.check_from(Some(&base)).unwrap();
+}
+
+#[test]
+fn what_the_refusal_says_helps_with_a_commit_that_was_pushed_from_a_shallow_submodule() {
+    let fixture = Fixture::shallow();
+    let base = fixture.base();
+    for sub in SUBMODULES {
+        let commit = fixture.on_a_branch(sub);
+        fixture.git(sub, &["push", "--quiet", "origin", "mine:theirs"]);
+
+        let error = fixture.check_from(Some(&base)).unwrap_err();
+
+        assert!(error.contains(&commit), "{error}");
+        let command = error.split_once("run git ").unwrap().1;
+        let command = command.split_once(" after it").unwrap().0;
+        let command = command.replace("<remote>", "origin");
+        let command = command.replace("<branch>", "theirs");
+        let command: Vec<&str> = command.split(' ').collect();
+        fixture.git(sub, &command);
+        fixture.check_from(Some(&base)).unwrap();
+    }
+}
+
+/// The names of the refs of the remote `a/b` look like those of the remote `a`.
+#[test]
+fn a_remote_whose_name_begins_with_that_of_another_one_proves_nothing_for_it() {
+    let fixture = Fixture::new();
+    let commit = fixture.on_a_branch("sub");
+    let git = |args: &[&str]| fixture.git("sub", args);
+    let inside = fixture.worktree.join("backup");
+    let outside = fixture.path("backup");
+    for place in [&inside, &outside] {
+        git(&["init", "--quiet", "--bare", place.to_str().unwrap()]);
+    }
+    let set_url = |remote: &str, place: &Path| {
+        let name = format!("remote.{remote}.url");
+        git(&["config", &name, place.to_str().unwrap()]);
+    };
+    git(&["update-ref", "refs/remotes/a/b/mine", &commit]);
+    set_url("a", &outside);
+    fixture.check().unwrap();
+    // One that sorts before and one after it, so that each `--glob` needs it.
+    set_url("a/b", &inside);
+    fixture.keeps("the submodule sub", &commit);
+    set_url("z", &outside);
+    fixture.keeps("the submodule sub", &commit);
+
+    set_url("a/b", &outside);
+    fixture.check().unwrap();
+    // It can also be the branch `b/mine` of the other one.
+    set_url("a", &inside);
+    fixture.keeps("the submodule sub", &commit);
 }
 
 #[test]
@@ -518,7 +674,7 @@ fn the_worktree_stays_if_nobody_can_tell_and_the_reason_says_why() {
         fs::rename(&pointer, &aside).unwrap();
         let git = TaskGit::open(&fixture.worktree, fixture.path("index")).unwrap();
         let refused = || {
-            let error = describe(&check(&git, &[sub.into()], None).unwrap_err());
+            let error = describe(&check(&git, &[sub.into()], None, None).unwrap_err());
             let says = format!("everything in the submodule {sub} is somewhere else too: git ");
             assert!(error.contains(&says), "{error}");
         };
@@ -529,7 +685,7 @@ fn the_worktree_stays_if_nobody_can_tell_and_the_reason_says_why() {
         fs::create_dir(&pointer).unwrap();
         refused();
         fs::remove_dir(&pointer).unwrap();
-        check(&git, &[sub.into()], None).expect("it is gone, and its repository has nothing");
+        check(&git, &[sub.into()], None, None).expect("it is gone, and its repository has nothing");
         fs::rename(&aside, &pointer).unwrap();
     }
 }
@@ -579,6 +735,9 @@ fn no_program_of_a_submodule_runs_and_nothing_is_fetched() {
     let _ = fs::remove_file(&ran);
     fixture.keeps("the submodule sub", &commit);
     assert!(!ran.exists());
+    // The commits from before the task are read in there, too.
+    fixture.check_from(Some(&fixture.base())).unwrap_err();
+    assert!(!ran.exists());
 
     let missing = format!("{}\n", "c0de".repeat(10));
     for dir in [&own, &worktree] {
@@ -623,7 +782,7 @@ fn a_commit_in_a_submodule_keeps_a_worktree_whose_directory_is_gone() {
     let delete = ["update-ref", "-d", "refs/heads/mine"];
     git(&repository, &[&git_dir[..], &work_tree, &delete].concat());
 
-    let removed = remove_gone(fixture.repo.path(), &fixture.worktree, None);
+    let removed = remove_gone(fixture.repo.path(), &fixture.worktree, None, None);
 
     assert_eq!(removed.unwrap(), None);
     assert!(!fixture.is_listed());

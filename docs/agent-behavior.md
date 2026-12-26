@@ -708,8 +708,7 @@ With Claude Code 2.1.358, on macOS. **tried**.
 ### 1.12 Reading other repositories
 
 For an agent that reads other projects ([what it can read](terminal-ui/reach.md)).
-Written on 2026-12-26 without the network and without starting an agent, so only the
-help of `claude` was read. **docs** (the help of `claude`):
+**docs** (the help of `claude`):
 
 - `--add-dir <directories...>`: "More directories Claude can access".
 - `--restricted` "confines the file tools to the working directories (--add-dir
@@ -726,15 +725,28 @@ What Nook writes because of that, for each repository `/src/api`:
   the `[[agent]]` or the `--settings` of the user turn it on.
 - `--add-dir /src/api`, only if the `args` have `--restricted`.
 
-**Not tried**, and so nobody knows it for certain:
+**Tried** on 2026-12-26 with Claude Code 2.1.358 on macOS and Sonnet 5.6, with the command
+below. Afterwards, `git status` in the other repository showed what had changed there:
 
-- That these rules have the effect that is meant: `//` for a path from the root, a
-  denied `Edit` that also holds for `Write`, that counts for more than `--add-dir` and
-  `acceptEdits`, and that a `denyWrite` counts for more than an `allowWrite` around it.
-- Whether the `Edit` rules reach the sandbox too. Nook does not rely on it.
-- Whether `Read` alone opens the directory without `--restricted`, also for `Glob` and
-  `Grep`.
-- Whether a skill, a setting, or a `CLAUDE.md` of the other repository is loaded.
+- With `--add-dir` and `--restricted`, and without both, the agent read a file there, and
+  found it with `Glob` and `Grep`. So the `Read` rule alone opens the directory without
+  `--restricted`.
+- `Write` and `Edit` there failed with "File is in a directory that is denied by your
+  permission settings", and nothing had changed. So a path from the root begins with `//`, the
+  `Edit` rule also holds for `Write`, and it counts for more than `--add-dir` and
+  `acceptEdits`.
+- `touch` there failed with "Permission to use Bash with command touch ... has been denied",
+  although `Bash(touch *)` was allowed. So the `Edit` rule holds for such a command too.
+- Without the `Edit` rule, `Write` and `Edit` worked there, and `touch` failed with "Operation
+  not permitted". So the `denyWrite` counts for more than the `allowWrite` around it.
+- With `--add-dir` alone, the agent named a skill from `.claude/skills` of the other
+  repository. With `--restricted` too, or with neither, it did not. So Nook adds the option
+  only together with `--restricted`.
+- A `CLAUDE.md` and the `env` of a `.claude/settings.json` there were not loaded in any of the
+  three ways.
+
+**Not tried:** Linux, a conversation in a terminal, whether the `Edit` rule holds for every
+command that writes, and the settings as Nook itself passes them.
 
 How to try it, with two repositories `/src/app` and `/src/api`. `settings.json`:
 
@@ -1812,7 +1824,7 @@ These follow from the results above. They are not decisions of those issues.
 - Claude Code: a stream at a real usage limit; `PermissionRequest`,
   `StopFailure`, and MCP tools in hooks; `updatedInput` and `defer`; the time of
   a round trip to the daemon from inside of it. Section 1.8 has the time outside.
-- Claude Code and other repositories: all of what section 1.12 says that Nook writes.
+- Claude Code and other repositories: what the end of section 1.12 names.
 - Codex and other repositories: only that a command in the sandbox reads and cannot
   write outside of the working directory (section 2.8), not a patch there that the hook
   refuses.

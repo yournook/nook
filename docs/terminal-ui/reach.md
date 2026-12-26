@@ -46,4 +46,4 @@ An agent that cannot read other projects does not start with such a task. A retr
 
 Every agent that starts with a text is also told only to read there. That is all that holds back a command outside of a sandbox. **Nook does not compare the other repositories yet** after the agent has ended, so it does not notice if one changed. [The security model](../security-model.md#what-nook-does-not-protect-against) says more, also about text in another repository that can steer the agent.
 
-**Not tried with a real agent.** Nook was tested with a program that shows what it is given. [How the agents behave](../agent-behavior.md#112-reading-other-repositories) says what is open and how to try it.
+**What was tried:** Nook itself was tested with a program that shows what it is given. The rules for Claude Code were tried with the real one on macOS, and those for Codex were not. [How the agents behave](../agent-behavior.md#112-reading-other-repositories) says what is open and how to try it.

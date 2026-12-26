@@ -8,8 +8,8 @@
 //! Every connection starts with a handshake: the client sends
 //! `{"type":"hello","protocol":N}`, where N is its [`PROTOCOL_VERSION`], and
 //! the daemon answers with `welcome`. Any other command before that gets the
-//! `handshake_required` error. An error never closes the connection, except one
-//! that ends a subscription.
+//! `handshake_required` error, except for `refresh_projects`. An error never closes the
+//! connection, except one that ends a subscription.
 //!
 //! The answer to `wait` and to an accepted `stop_task` comes only when the task
 //! has ended, and the daemon reads no other line of that connection until then.
@@ -74,7 +74,8 @@
 //!
 //! `watch_usage` takes over the connection as well. The daemon sends a `usage` message
 //! with what it knows of each kind of agent, and another one each time that this changes.
-//! It finds out the usage only while a client watches.
+//! It finds out the usage only while a client watches. `watch_projects` does the same with a
+//! `projects` message for the projects and their groups, which any client can change.
 //!
 //! `try_gates` takes over the connection too. The daemon sends a `trial` message for each
 //! thing that happens. The last one is `over`, or an `error` if the trial could not go on,
@@ -129,7 +130,7 @@ use crate::project::{DisplayName, ProjectName};
 use crate::prompt::NewPrompt;
 use crate::pull_request::{MergeMethod, MergePlan, MergeTarget, Plan, Target};
 use crate::queue::{Next, Reschedule};
-use crate::scheduler::{Mistake, NewTask, PlannedTask, RequestedTask};
+use crate::scheduler::{Mistake, NewTask, PlannedTask, ProjectsWatcher, RequestedTask};
 use crate::status::{TaskDetails, TaskReport};
 use crate::stop::Stop;
 pub use crate::subscription::protocol::*;
@@ -573,6 +574,39 @@ pub enum Request {
         project: ProjectName,
         name: DisplayName,
     },
+    /// Changes the name of a project, its group, or both in one step. What is missing stays as
+    /// it is. It answers [`Response::ProjectArranged`].
+    ArrangeProject {
+        project: ProjectName,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        name: Option<DisplayName>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        group: Option<ToGroup>,
+    },
+    /// Makes a group of projects, which leave the groups that they were in. It answers
+    /// [`Response::GroupChanged`].
+    AddGroup {
+        name: GroupName,
+        /// At least one.
+        projects: Vec<ProjectName>,
+    },
+    /// Changes the name of a group. It answers [`Response::GroupChanged`].
+    RenameGroup {
+        group: GroupKey,
+        name: GroupName,
+    },
+    /// Removes a group, and none of its projects. It answers [`Response::GroupChanged`].
+    RemoveGroup {
+        group: GroupKey,
+    },
+    /// Follows the projects and their groups. The daemon sends [`Response::Projects`] now and
+    /// each time that a client changed them, and reads no further request.
+    WatchProjects,
+    /// Says that a command has changed the registry itself, so that the clients that follow
+    /// the projects get them again. It answers [`Response::RefreshRequested`]. It is the one
+    /// request that needs no handshake, because a handshake would stop an older daemon that
+    /// is idle.
+    RefreshProjects,
     /// Lists the agents that the settings of a project have. It answers [`Response::Agents`].
     ListAgents {
         project: ProjectName,
@@ -602,7 +636,7 @@ pub enum Request {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         nook_toml: Option<Draft>,
     },
-    /// Makes nook forget a project, whose repository and data stay. It is
+    /// Makes nook forget a project, whose repository and data stay. It leaves its group. It is
     /// refused while a task is waiting, queued, or active. It answers
     /// [`Response::ProjectRemoved`].
     RemoveProject {
@@ -681,6 +715,8 @@ impl Request {
                 | Self::ReadIssue { .. }
                 | Self::Subscribe { .. }
                 | Self::WatchUsage
+                | Self::WatchProjects
+                | Self::RefreshProjects
                 | Self::RefreshUsage
                 | Self::HearAgent { .. }
         )
@@ -866,7 +902,16 @@ pub enum Response {
         file: Option<ProposedFile>,
     },
     ProjectAdded(AddedProject),
-    ProjectRemoved,
+    ProjectRemoved {
+        /// The group that is gone too, because this was its last project.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        removed_group: Option<GroupName>,
+    },
+    /// The answer to [`Request::ArrangeProject`].
+    ProjectArranged(ArrangedProject),
+    /// The answer to [`Request::AddGroup`], [`Request::RenameGroup`], and
+    /// [`Request::RemoveGroup`].
+    GroupChanged(ChangedGroup),
     /// The answer to [`Request::StopProject`] and [`Request::StartProject`], and a message of a
     /// subscription.
     ProjectStop {
@@ -1019,6 +1064,8 @@ pub enum Reply {
     Subscription(Subscription),
     /// Send the usage from now on, and read no more requests.
     Usage(Watcher),
+    /// Send the projects from now on, and read no more requests.
+    Projects(ProjectsWatcher),
     /// Connect the client with this session from now on.
     Session(Attachment),
     /// Send the messages of this trial from now on, and stop it when the client closes the
@@ -1032,7 +1079,7 @@ pub enum Reply {
 /// act on the replies.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub enum Session {
-    /// Waiting for `hello`. Every other command is refused.
+    /// Waiting for `hello`. Every other command is refused, except for `refresh_projects`.
     #[default]
     AwaitingHello,
     /// The handshake succeeded; commands go to the [`Engine`].
@@ -1055,7 +1102,8 @@ impl Session {
             Ok(request) => request,
             Err(response) => return Reply::One(*response),
         };
-        if *self == Self::AwaitingHello && !matches!(request, Request::Hello { .. }) {
+        let needs_hello = !matches!(request, Request::Hello { .. } | Request::RefreshProjects);
+        if *self == Self::AwaitingHello && needs_hello {
             return Reply::One(handshake_required());
         }
         let reply = engine.handle(request, peer).await;
@@ -1226,6 +1274,8 @@ mod tests {
             "read_issue",
             "subscribe",
             "watch_usage",
+            "watch_projects",
+            "refresh_projects",
             "refresh_usage",
             "hear_agent",
         ];
@@ -1243,6 +1293,10 @@ mod tests {
             "propose_project",
             "add_project",
             "rename_project",
+            "arrange_project",
+            "add_group",
+            "rename_group",
+            "remove_group",
             "restart_daemon",
         ] {
             assert!(for_people.contains(name), "{name}: {for_people:?}");
@@ -1316,6 +1370,16 @@ mod tests {
         let response = handle(&mut session, r#"{"type":"ping"}"#);
 
         assert_eq!(error_code(&response), &ErrorCode::HandshakeRequired);
+        assert_eq!(session, Session::AwaitingHello);
+    }
+
+    #[test]
+    fn that_the_projects_changed_is_heard_without_a_handshake_and_is_none() {
+        let mut session = Session::new();
+
+        let response = handle(&mut session, r#"{"type":"refresh_projects"}"#);
+
+        assert_eq!(response, Response::RefreshRequested);
         assert_eq!(session, Session::AwaitingHello);
     }
 

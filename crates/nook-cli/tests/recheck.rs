@@ -14,7 +14,7 @@ use nook_core::store::EventStore;
 use nook_core::task::{Task, TaskState};
 use nook_test_support::{
     FakeAgent, Step, TempHome, TestRepo, git, live_processes_in_group, run_until_stopped,
-    stderr_of, stdout_of, wait_until,
+    stderr_of, stdout_of, wait_until, wait_until_exists,
 };
 use rustix::process::{Signal, kill_process};
 use serde_json::{Value, json};
@@ -25,10 +25,10 @@ const FLAKY: &str = "n=$(cat '{counter}' 2>/dev/null || echo 0); echo $((n + 1))
                      echo \"attempt $n\"; test \"$n\" -ge 1";
 
 /// A check that passes once `go` exists in the home directory, and until then
-/// signals that it runs in its check directory and waits to be stopped.
+/// signals that it runs in its check directory and waits.
 fn waits_for_go() -> String {
-    let runs = run_until_stopped();
-    format!("test -e '{{go}}' || {{ touch \"$NOOK_CHECK_DIR/ready\"; exec {runs}; }}")
+    let waits = wait_until_exists("'{go}'");
+    format!("test -e '{{go}}' || touch \"$NOOK_CHECK_DIR/ready\"; {waits}")
 }
 
 /// The sentence of the signal for a check that failed first and passes now.

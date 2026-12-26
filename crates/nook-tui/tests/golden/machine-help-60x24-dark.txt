@@ -2,15 +2,15 @@
  N╭─ help ─────────────────────────────────────────── ✕ ─╮
  ▌│ The columns            │ gate        A command in    │m
   │ The projects           │             nook.toml that  │m
-  │ The line on a card     │             judges a        │h
-  │ Gates                  │             change, such as │h
-  │ Approve, reject, drop  │             the tests.      │m
-  │ Talking to the agent   │ on_fail     What happens if │h
- W│ GitHub                 │             it does not     │
-  │ Issues                 │             pass.           │s
-  │ Agents                 │ "fail"      The task is     │m
-  │ Keys                   │             Failed.         │m
-  │                        │ "review"    You judge the   │m
+  │ Groups of projects     │             judges a        │h
+  │ The line on a card     │             change, such as │h
+  │ Gates                  │             the tests.      │m
+  │ Approve, reject, drop  │ on_fail     What happens if │h
+ W│ Talking to the agent   │             it does not     │
+  │ GitHub                 │             pass.           │s
+  │ Issues                 │ "fail"      The task is     │m
+  │ Agents                 │             Failed.         │m
+  │ Keys                   │ "review"    You judge the   │m
  Q│                        │             result. It runs │
   │                        │             after the other │m
  R│                        │             gates passed.   │
@@ -80,16 +80,16 @@
 4:57-57 blue on panel
 4:58-58 dim
 5:2-2 blue on panel
-5:3-3 on surface
-5:4-8 blue on surface bold
-5:9-25 on surface
-5:26-26 on panel
+5:3-26 on panel
 5:27-27 line on panel
 5:28-56 on panel
 5:57-57 blue on panel
 5:58-58 dim
 6:2-2 blue on panel
-6:3-26 on panel
+6:3-3 on surface
+6:4-8 blue on surface bold
+6:9-25 on surface
+6:26-26 on panel
 6:27-27 line on panel
 6:28-56 on panel
 6:57-57 blue on panel

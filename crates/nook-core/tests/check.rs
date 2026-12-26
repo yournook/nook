@@ -275,6 +275,7 @@ fn check(name: &str, command: &str) -> config::Gate {
         timeout: LONG,
         on_fail: OnFail::Fail,
         exclusive: false,
+        during: false,
         file: config::ConfigFile::Project,
     }
 }

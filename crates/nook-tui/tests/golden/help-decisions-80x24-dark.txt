@@ -2,15 +2,15 @@
  N╭─ help ─────────────────────────────────────────────────────────────── ✕ ─╮
  ▌│ The columns            │ ● ○         A reason not seen yet, a seen one.  │m
   │ The projects           │ a approve   Accepts every reason. Its branch is │m
-  │ The line on a card     │             then pushed, never merged.          │h
-  │ Gates                  │ r reject    Says what is wrong. The task stays. │h
-  │ Approve, reject, drop  │ f fix       The agent fixes what is wrong.      │m
-  │ Talking to the agent   │ t resume    The agent goes on and remembers.    │h
- W│ GitHub                 │ T retry     It starts over, on the same files.  │
-  │ Issues                 │ c recheck   Only the gates run again.           │s
-  │ Agents                 │ C change    Its priority and earlier tasks.     │m
-  │ Keys                   │ E edit, add What it or its next retry is told.  │m
-  │                        │ s stop      Stops the agent or the gates.       │m
+  │ Groups of projects     │             then pushed, never merged.          │h
+  │ The line on a card     │ r reject    Says what is wrong. The task stays. │h
+  │ Gates                  │ f fix       The agent fixes what is wrong.      │m
+  │ Approve, reject, drop  │ t resume    The agent goes on and remembers.    │h
+ W│ Talking to the agent   │ T retry     It starts over, on the same files.  │
+  │ GitHub                 │ c recheck   Only the gates run again.           │s
+  │ Issues                 │ C change    Its priority and earlier tasks.     │m
+  │ Agents                 │ E edit, add What it or its next retry is told.  │m
+  │ Keys                   │ s stop      Stops the agent or the gates.       │m
  Q│                        │ D drop      Ends it. Keeps its branch and logs. │
   │                        │ o           What every run was asked and told.  │m
  R│                        │ e           Shows the other output of a log.    │
@@ -102,14 +102,7 @@
 5:77-77 blue on panel
 5:78-78 dim
 6:2-2 blue on panel
-6:3-3 on surface
-6:4-11 blue on surface bold
-6:12-12 on surface
-6:13-19 blue on surface bold
-6:20-20 on surface
-6:21-24 blue on surface bold
-6:25-25 on surface
-6:26-26 on panel
+6:3-26 on panel
 6:27-27 line on panel
 6:28-28 on panel
 6:29-29 blue on panel bold
@@ -119,7 +112,14 @@
 6:77-77 blue on panel
 6:78-78 dim
 7:2-2 blue on panel
-7:3-26 on panel
+7:3-3 on surface
+7:4-11 blue on surface bold
+7:12-12 on surface
+7:13-19 blue on surface bold
+7:20-20 on surface
+7:21-24 blue on surface bold
+7:25-25 on surface
+7:26-26 on panel
 7:27-27 line on panel
 7:28-28 on panel
 7:29-29 blue on panel bold

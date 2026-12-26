@@ -8,6 +8,7 @@ use ratatui::crossterm::event::{
 
 use super::{render, text};
 use crate::app::App;
+use crate::project_group::Card;
 
 pub(crate) fn id(number: u64) -> TaskId {
     TaskId::new(number).unwrap()
@@ -15,6 +16,14 @@ pub(crate) fn id(number: u64) -> TaskId {
 
 pub(crate) fn name(name: &str) -> ProjectName {
     name.parse().unwrap()
+}
+
+/// The card of the task `number` of the shown project.
+pub(crate) fn card_of(app: &App, number: u64) -> Card {
+    Card {
+        space: app.spaces.shown().number,
+        task: id(number),
+    }
 }
 
 /// The whole screen as text.

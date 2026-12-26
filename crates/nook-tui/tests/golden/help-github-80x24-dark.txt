@@ -2,15 +2,15 @@
  N╭─ help ─────────────────────────────────────────────────────────────── ✕ ─╮
  ▌│ The columns            │ PR          Nook pushes a task that passed, and │m
   │ The projects           │             opens one.                          │m
-  │ The line on a card     │ p           Does so by hand, once you confirm.  │h
-  │ Gates                  │ O           Opens the PR or issue on GitHub.    │h
-  │ Approve, reject, drop  │ P           Shows it here. Or click its #40.    │m
-  │ Talking to the agent   │ review      If it asks for changes, or a check  │h
- W│ GitHub                 │             fails, the task needs you. f lets   │
-  │ Issues                 │             the agent fix it, i talks to it.    │s
-  │ Agents                 │ m           Merges it, once you confirm.        │m
-  │ Keys                   │ X           Only closes it. The task stays.     │m
-  │                        │ #40         A number of GitHub. Task 18 is one  │m
+  │ Groups of projects     │ p           Does so by hand, once you confirm.  │h
+  │ The line on a card     │ O           Opens the PR or issue on GitHub.    │h
+  │ Gates                  │ P           Shows it here. Or click its #40.    │m
+  │ Approve, reject, drop  │ review      If it asks for changes, or a check  │h
+ W│ Talking to the agent   │             fails, the task needs you. f lets   │
+  │ GitHub                 │             the agent fix it, i talks to it.    │s
+  │ Issues                 │ m           Merges it, once you confirm.        │m
+  │ Agents                 │ X           Only closes it. The task stays.     │m
+  │ Keys                   │ #40         A number of GitHub. Task 18 is one  │m
  Q│                        │             of nook.                            │
   │                        │                                                 │m
  R│                        │                                                 │
@@ -113,15 +113,15 @@
 7:78-78 dim
 8:1-1 blue bold
 8:2-2 blue on panel
-8:3-3 on surface
-8:4-9 blue on surface bold
-8:10-25 on surface
-8:26-26 on panel
+8:3-26 on panel
 8:27-27 line on panel
 8:28-76 on panel
 8:77-77 blue on panel
 9:2-2 blue on panel
-9:3-26 on panel
+9:3-3 on surface
+9:4-9 blue on surface bold
+9:10-25 on surface
+9:26-26 on panel
 9:27-27 line on panel
 9:28-76 on panel
 9:77-77 blue on panel

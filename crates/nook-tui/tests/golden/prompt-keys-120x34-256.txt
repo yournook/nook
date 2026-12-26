@@ -22,10 +22,10 @@
 │  f         let the agent fix it      j k       card                      /         find a task                 │
 │  i         talk to the agent         gg G      first, last card          :         type a command              │
 │  t         resume the conversation   ctrl+d/u  3 cards down, up          ?         what it all means           │
-│  T         retry in a new one                                            v         closed tasks                │
+│  T         retry in a new one        0-9       a task by its number      v         closed tasks                │
 │  E         tell the next retry more                                      w         projects                    │
 │  c         run the gates again                                           b         hide or show the list       │─────╮
-│  D         drop                                                          1-9       go to a project             │     │
+│  D         drop                                                          ctrl+j/k  next, previous project      │     │
 │  o         what was asked                                                u         usage of your plan          │     │
 │                                                                          q q       leave nook                  │     │
 │                                                                                                                │     │
@@ -218,7 +218,19 @@
 24:0-0 223 on 234
 24:1-2 on 234
 24:3-3 223 on 234 bold
-24:4-74 on 234
+24:4-38 on 234
+24:39-41 223 on 234 bold
+24:42-48 on 234
+24:49-49 103 on 234
+24:50-50 on 234
+24:51-54 103 on 234
+24:55-55 on 234
+24:56-57 103 on 234
+24:58-58 on 234
+24:59-61 103 on 234
+24:62-62 on 234
+24:63-68 103 on 234
+24:69-74 on 234
 24:75-75 223 on 234 bold
 24:76-112 on 234
 24:113-113 223 on 234
@@ -241,16 +253,14 @@
 27:1-2 on 234
 27:3-3 223 on 234 bold
 27:4-74 on 234
-27:75-77 223 on 234 bold
-27:78-84 on 234
-27:85-86 103 on 234
-27:87-87 on 234
-27:88-89 103 on 234
+27:75-82 223 on 234 bold
+27:83-84 on 234
+27:85-89 103 on 234
 27:90-90 on 234
-27:91-91 103 on 234
-27:92-92 on 234
-27:93-99 103 on 234
-27:100-112 on 234
+27:91-98 103 on 234
+27:99-99 on 234
+27:100-106 103 on 234
+27:107-112 on 234
 27:113-113 223 on 234
 27:114-118 on 234
 27:119-119 211 on 234

@@ -194,6 +194,7 @@ mod tests {
             files: "/n/files".as_ref(),
             nook: "/nook".as_ref(),
             conversation,
+            before_end: None,
         })
     }
 

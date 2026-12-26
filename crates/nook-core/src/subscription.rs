@@ -474,6 +474,7 @@ mod tests {
             text: "look\nhere".to_owned(),
             is_cut: false,
             is_complete: true,
+            before_sent_back: false,
         };
         store.record_note(id, note).unwrap();
     }

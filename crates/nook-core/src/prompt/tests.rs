@@ -432,6 +432,7 @@ fn a_new_conversation_instead_of_one_that_is_gone_has_everything_that_was_asked(
                 Event::ProcessGroupStarted(ProcessGroupStarted {
                     pgid: 7,
                     boot_id: "b007".to_owned(),
+                    beside: None,
                 }),
                 Event::StateChanged(step(TaskState::Running, Trigger::AgentFailed)),
             ]);

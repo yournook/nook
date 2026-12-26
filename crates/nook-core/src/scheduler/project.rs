@@ -2,24 +2,25 @@
 
 use super::Scheduler;
 use crate::Error;
+use crate::project::group::GroupName;
 use crate::project::{self, ProjectName, Registry};
 
 impl Scheduler {
     /// Removes `project` from nook, as [`project::unregister`] does, unless one
     /// of its tasks is waiting, queued, or active, or is being pushed, or its gates are being
-    /// tried.
+    /// tried. Returns the name of its group if that is gone too.
     ///
     /// # Errors
     ///
     /// Fails once the scheduler is closed, if there is no such project, if a task has not
     /// ended or is being pushed, while a trial runs, and if the event store cannot be read or the registry
     /// not be written.
-    pub async fn remove_project(&self, project: ProjectName) -> Result<(), Error> {
+    pub async fn remove_project(&self, project: ProjectName) -> Result<Option<GroupName>, Error> {
         self.blocking(move |this| this.remove_project_now(&project))
             .await
     }
 
-    fn remove_project_now(&self, project: &ProjectName) -> Result<(), Error> {
+    fn remove_project_now(&self, project: &ProjectName) -> Result<Option<GroupName>, Error> {
         Registry::load(&self.0.nook)?.find_by_name(project)?;
         // Held to the end, so that no task is created meanwhile.
         let running = self.running();
@@ -66,7 +67,8 @@ impl Scheduler {
                 busy.join(", ")
             )));
         }
-        project::unregister(&self.0.nook, project)?;
-        Ok(())
+        let (_, group) = project::unregister(&self.0.nook, project)?;
+        self.projects_changed();
+        Ok(group)
     }
 }

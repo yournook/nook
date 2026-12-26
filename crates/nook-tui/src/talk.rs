@@ -31,6 +31,7 @@ use crate::clipboard::FromAgent;
 use crate::encode;
 use crate::input::LETTER_HINT;
 use crate::parts::{Button, control};
+use crate::project_group::Card;
 use crate::select::Place;
 use crate::session::{Command, Update, What};
 use crate::talk_changes::{Answered, TalkChanges};
@@ -406,9 +407,10 @@ impl App {
 
     /// Opens the conversation of task `id` over its details.
     pub(crate) fn open_talk(&mut self, id: TaskId) {
-        self.spaces.shown_mut().select(id);
-        self.open_details();
-        self.notifier.forget(self.spaces.shown().number, id);
+        let space = self.spaces.shown().number;
+        self.spaces.select(Card { space, task: id });
+        self.open_details_of(id);
+        self.notifier.forget(space, id);
         self.talk = Some(Talk::new(self.next_number(), id, self.clock));
     }
 
@@ -1337,6 +1339,10 @@ mod tests {
         let purpose = app.form.as_ref().map(|form| form.purpose);
         assert_eq!(purpose, Some(Purpose::Act(Action::Fix, id(5))));
         press(&mut app, KeyCode::Esc);
+        // It no longer says that everything is decided.
+        press(&mut app, KeyCode::Char('a'));
+        let said = "Task 5 is failed, so it cannot be approved.";
+        assert_eq!(app.bottom, Bottom::Wrong(said.to_owned()));
         press(&mut app, KeyCode::Char('i'));
         assert_eq!(started(&mut app), [id(5)], "another one can follow");
         press(&mut app, KeyCode::Char('q'));
@@ -1636,21 +1642,35 @@ mod tests {
     }
 
     #[test]
-    fn a_merged_task_has_nothing_to_talk_about() {
-        let merged = Task {
-            previous_state: Some(TaskState::Passed),
-            ..task(6, TaskState::Merged, "PR #38", 60)
-        };
-        let mut app = app(Scheme::Plain, vec![merged]);
-        render(&mut app, SIZE.0, SIZE.1);
-        press(&mut app, KeyCode::Char('v'));
-        press(&mut app, KeyCode::Enter);
+    fn a_task_without_a_worktree_has_nothing_to_talk_about() {
+        for (state, said) in [
+            (
+                TaskState::Merged,
+                "Task 6 was merged, so its worktree is gone.",
+            ),
+            (
+                TaskState::Cleaned,
+                "Task 6 is cleaned, so its worktree is gone.",
+            ),
+            (
+                TaskState::Dropped,
+                "Task 6 is dropped, so its worktree is gone. t resumes it, T retries it.",
+            ),
+        ] {
+            let closed = Task {
+                previous_state: Some(TaskState::Passed),
+                ..task(6, state, "PR #38", 60)
+            };
+            let mut app = app(Scheme::Plain, vec![closed]);
+            render(&mut app, SIZE.0, SIZE.1);
+            press(&mut app, KeyCode::Char('v'));
+            press(&mut app, KeyCode::Enter);
 
-        press(&mut app, KeyCode::Char('i'));
+            press(&mut app, KeyCode::Char('i'));
 
-        assert_eq!(started(&mut app), []);
-        let said = Bottom::Wrong("Task 6 was merged, so its worktree is gone.".to_owned());
-        assert_eq!(app.bottom, said);
+            assert_eq!(started(&mut app), []);
+            assert_eq!(app.bottom, Bottom::Wrong(said.to_owned()));
+        }
     }
 
     #[test]

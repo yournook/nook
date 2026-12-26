@@ -30,6 +30,9 @@ pub struct HookArgs {
     /// this has to be over before.
     #[arg(long, default_value_t = 5000)]
     limit_ms: u64,
+    /// The agent is about to end. Nothing that goes wrong keeps it from that.
+    #[arg(long)]
+    at_end: bool,
 }
 
 /// Tells the agent the answer of the daemon, or a refusal if there is none in time.
@@ -41,8 +44,8 @@ pub fn run(args: &HookArgs) -> anyhow::Result<ExitCode> {
     let hook = args.kind.hook();
     let hook = hook.with_context(|| format!("{} asks nothing", args.kind.title()))?;
     let (sender, answer) = mpsc::channel();
-    // Until the message is read, it can be a question.
-    let asks = Arc::new(AtomicBool::new(true));
+    // Until the message is read, it can be a question about an operation.
+    let asks = Arc::new(AtomicBool::new(!args.at_end));
     let is_question = Arc::clone(&asks);
     // A thread of its own, because the agent may also leave the input open.
     let same_args = *args;
@@ -70,6 +73,7 @@ fn ask(args: HookArgs, hook: Hook, asks: &AtomicBool) -> anyhow::Result<Told> {
     io::stdin().read_to_end(&mut input)?;
     let message = (hook.read)(&input).map_err(anyhow::Error::msg)?;
     asks.store(matches!(message.said, Said::Asks { .. }), Ordering::SeqCst);
+    let ends = matches!(message.said, Said::Ends { .. });
     let secret = std::env::var(SECRET).with_context(|| format!("there is no {SECRET}"))?;
     let dir = std::env::var_os(DIR).with_context(|| format!("there is no {DIR}"))?;
     let nook = NookDir::new(dir);
@@ -80,6 +84,10 @@ fn ask(args: HookArgs, hook: Hook, asks: &AtomicBool) -> anyhow::Result<Told> {
         Attempt::OtherVersion { .. } => return ask_through(&nook.replaced_program(), args, &input),
     };
     match connection.request(&Request::HearAgent { secret, message })? {
+        Response::OperationAnswered(Answer::Refuse(refusal)) if ends => {
+            let send_back = hook.send_back.context("the agent cannot be sent back")?;
+            Ok(send_back(&refusal))
+        }
         Response::OperationAnswered(answer) => Ok((hook.tell)(&answer)),
         other => Err(unexpected(other)),
     }
@@ -96,6 +104,7 @@ fn ask_through(replaced: &Path, args: HookArgs, input: &[u8]) -> anyhow::Result<
     let mut child = Command::new(replaced)
         .args(["hook", args.kind.name(), "--limit-ms"])
         .arg(args.limit_ms.to_string())
+        .args(args.at_end.then_some("--at-end"))
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())

@@ -2,15 +2,15 @@
  N╭─ help ─────────────────────────────────────────────────────────────── ✕ ─╮
  ▌│ The columns            │ Queued      Waits for a slot or other tasks.    │m
   │ The projects           │ Working     It runs. "quiet 4m": no output.     │m
-  │ The line on a card     │ Needs you   Waits for you to decide or answer.  │h
-  │ Gates                  │ Ready       Passed. Its pull request is left.   │h
-  │ Approve, reject, drop  │ closed      Merged, cleaned, or dropped.        │m
-  │ Talking to the agent   │ 4/4 running Slots in use, of all slots.         │h
- W│ GitHub                 │ before      The chosen task needs this one.     │
-  │ Issues                 │ after       This one needs the chosen task.     │s
-  │ Agents                 │                                                 │m
-  │ Keys                   │ tab         The next task that needs you.       │m
-  │                        │ shift+tab   The one before.                     │m
+  │ Groups of projects     │ Needs you   Waits for you to decide or answer.  │h
+  │ The line on a card     │ Ready       Passed. Its pull request is left.   │h
+  │ Gates                  │ closed      Merged, cleaned, or dropped.        │m
+  │ Approve, reject, drop  │ 4/4 running Slots in use, of all slots.         │h
+ W│ Talking to the agent   │ before      The chosen task needs this one.     │
+  │ GitHub                 │ after       This one needs the chosen task.     │s
+  │ Issues                 │                                                 │m
+  │ Agents                 │ tab         The next task that needs you.       │m
+  │ Keys                   │ shift+tab   The one before.                     │m
  Q│                        │ v           Lists the closed tasks.             │
   │                        │ n           Starts a new task.                  │m
  R│                        │ claude -    The usage of your plan is unknown.  │

@@ -19,6 +19,7 @@ use crate::app::{App, Link};
 use crate::asker::{Ask, Then, Want};
 use crate::fixtures::*;
 use crate::parts::control;
+use crate::project_group::Entry;
 use crate::theme::{Depth, Scheme, Theme};
 
 /// A narrow list, the list, and the columns with the list of projects beside them.
@@ -89,8 +90,12 @@ fn reads_issues(app: &mut App) -> String {
 fn state_of(app: &mut App, _: (u16, u16)) -> Vec<String> {
     let mut all = vec![
         format!("bottom {:?}", app.bottom),
-        format!("board {}", app.spaces.shown().project),
+        match app.spaces.shown_entry() {
+            Entry::Project(project) => format!("board {project}"),
+            Entry::Group(id) => format!("board of {id}, in {}", app.spaces.shown().project),
+        },
         format!("chosen {:?}", app.spaces.shown().selected),
+        format!("folded {:?}", app.spaces.folded()),
         format!("projects have keys: {}", app.list_has_keys()),
         format!("menu {:?}", app.menu),
         format!("help {:?}", app.help),
@@ -327,6 +332,25 @@ fn a_click_on_a_long_board_is_not_for_what_is_scrolled_away() {
 #[test]
 fn a_click_beside_the_list_of_projects_gives_the_board_the_keys() {
     map("projects", after(|_| four_projects(Scheme::Plain), "w"));
+}
+
+#[test]
+fn a_click_on_a_group_is_for_its_board_its_mark_or_the_card_that_is_drawn_there() {
+    map_of("group-board", &[(80, 24)], state_of, |size| {
+        shop_board(Scheme::Plain, size)
+    });
+    let list = |size| after(|size| shop_board(Scheme::Plain, size), "w")(size);
+    map_of("group-list", &[(80, 24), (120, 34)], state_of, list);
+}
+
+#[test]
+fn a_click_in_a_dialog_about_a_group_is_for_the_row_that_is_drawn_there() {
+    for wanted in ["group-new", "group-new-task", "group-new-task-issues"] {
+        map_of(wanted, &[(60, 24)], state_with_dialog, |size| {
+            let mut screens = group_screens(Scheme::Plain, size).into_iter();
+            screens.find(|(name, _)| *name == wanted).unwrap().1
+        });
+    }
 }
 
 #[test]

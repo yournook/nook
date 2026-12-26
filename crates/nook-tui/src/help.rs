@@ -14,6 +14,7 @@ const DOCS: &str = "https://github.com/yournook/nook/blob/main/docs/";
 pub(crate) enum Topic {
     Columns,
     Projects,
+    Groups,
     Card,
     Gates,
     Decisions,
@@ -87,12 +88,38 @@ const PROJECTS: Page = Page {
         ],
         &[
             says("w", "Goes to the list, or back."),
-            says("1-9", "Goes to the project of that number."),
+            says("1-9", "In the list: goes to that number."),
             says("b", "Hides the list, or shows it."),
             says("n +", "In the list: adds a repository."),
-            says("e", "In the list: changes the name."),
+            says("e", "In the list: its name, its group."),
             says("s", "In the list: stops or starts it."),
             says("D", "In the list: removes the project. Nothing is deleted."),
+        ],
+    ],
+};
+
+const GROUPS: Page = Page {
+    title: "Groups of projects",
+    address: "terminal-ui/groups.md",
+    groups: &[
+        &[
+            says("group", "Has a board with all their tasks."),
+            says("11", "The first project of group 1."),
+            says("z ▾ ▸", "In the list: hides or shows them."),
+            says(
+                "e",
+                "In the list: puts a project into a group, or renames a group.",
+            ),
+            says("D", "In the list: removes only the group."),
+        ],
+        &[
+            says("ctrl+j/k", "The next one, or the one before."),
+            says(
+                "ctrl+↑ ↓",
+                "The same. On macOS, Mission Control and App Exposé take them. Free \
+                 them in System Settings, Keyboard, Keyboard Shortcuts, Mission Control. \
+                 ctrl+j/k always work.",
+            ),
         ],
     ],
 };
@@ -292,21 +319,20 @@ const KEYS: Page = Page {
             says("h j k l", "Move, like the arrows."),
             says("gg G", "Go to the first, and to the last."),
             says("ctrl+d/u", "Moves further down, or up."),
+            says("0-9", "On the board: 1 8 goes to task 18."),
             says("/ n N", "Finds. Then goes on, or back."),
             says(":", "Takes a command, such as :new."),
-            says(
-                "✕",
-                "Closes, as a click outside does. The rest can be clicked too.",
-            ),
+            says("✕", "Closes. You can click the rest too."),
         ],
     ],
 };
 
 impl Topic {
     /// From top to bottom in the list.
-    pub(crate) const ALL: [Self; 10] = [
+    pub(crate) const ALL: [Self; 11] = [
         Self::Columns,
         Self::Projects,
+        Self::Groups,
         Self::Card,
         Self::Gates,
         Self::Decisions,
@@ -321,6 +347,7 @@ impl Topic {
         match self {
             Self::Columns => &COLUMNS,
             Self::Projects => &PROJECTS,
+            Self::Groups => &GROUPS,
             Self::Card => &CARD,
             Self::Gates => &GATES,
             Self::Decisions => &DECISIONS,
@@ -349,7 +376,10 @@ impl App {
     /// Opens the help over the screen, at the topic that fits it.
     pub(crate) fn open_help(&mut self) {
         self.help = Some(if self.list_has_keys() {
-            Topic::Projects
+            match self.spaces.shown_group() {
+                Some(_) => Topic::Groups,
+                None => Topic::Projects,
+            }
         } else if self.talk.is_some() {
             Topic::Talking
         } else if self.details.is_some() || self.closed.is_some() {
@@ -679,7 +709,7 @@ mod tests {
                 let app = make();
                 // The keys of the list of projects mean something else there.
                 let explained = if app.list_has_keys() {
-                    terms(&[Topic::Projects, Topic::Keys])
+                    terms(&[Topic::Projects, Topic::Groups, Topic::Keys])
                 } else {
                     terms(&Topic::ALL)
                 };

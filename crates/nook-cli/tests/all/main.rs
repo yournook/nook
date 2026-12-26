@@ -32,6 +32,8 @@ mod decide;
 mod details;
 #[path = "../drop.rs"]
 mod drop;
+#[path = "../during.rs"]
+mod during;
 #[path = "../e2e_script.rs"]
 mod e2e_script;
 #[path = "../first_task.rs"]
@@ -40,6 +42,8 @@ mod first_task;
 mod fix;
 #[path = "../follow.rs"]
 mod follow;
+#[path = "../groups.rs"]
+mod groups;
 #[path = "../home_config.rs"]
 mod home_config;
 #[path = "../hook.rs"]
@@ -124,6 +128,8 @@ mod subscribe;
 mod talk;
 #[path = "../task_stop.rs"]
 mod task_stop;
+#[path = "../tell.rs"]
+mod tell;
 #[path = "../transitions.rs"]
 mod transitions;
 #[path = "../trial.rs"]

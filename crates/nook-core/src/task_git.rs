@@ -8,18 +8,26 @@
 //! The settings of the worktree and those that the repository shares with it are not
 //! covered here: [`refs`](crate::refs) compares them.
 
+#[cfg(test)]
+pub(crate) mod fixture;
+mod submodules;
+mod uncommitted;
+
 use std::collections::BTreeSet;
 use std::ffi::{OsStr, OsString};
 use std::fs::{self, DirBuilder, OpenOptions};
 use std::io::{ErrorKind, Read as _};
-use std::os::unix::ffi::OsStrExt as _;
+use std::os::unix::ffi::{OsStrExt as _, OsStringExt as _};
 use std::os::unix::fs::{DirBuilderExt as _, OpenOptionsExt as _};
 use std::path::{Path, PathBuf};
 
 use rustix::fs::OFlags;
 
 use crate::Error;
-use crate::git::{Git, Hooks, PATCH_OPTIONS, PATCH_SETTINGS, git, listed, untracked_path};
+use crate::error::describe;
+use crate::git::{
+    Git, Hooks, PATCH_OPTIONS, PATCH_SETTINGS, PROTOCOLS, git, listed, untracked_path,
+};
 use crate::prepared::made::{LeftOut, is_below};
 use crate::task::TaskId;
 
@@ -28,6 +36,9 @@ const MAX_LISTED: usize = 10;
 
 /// Names more directories in which git looks for objects.
 const ALTERNATES: &str = "GIT_ALTERNATE_OBJECT_DIRECTORIES";
+
+/// Lists what the commit after it has, for [`gitlinks`].
+const LIST_TREE: [&str; 4] = ["ls-tree", "-r", "-z", "--full-tree"];
 
 /// The mode of an entry that names a commit of another repository.
 const GITLINK: &str = "160000";
@@ -40,6 +51,16 @@ pub(crate) struct Differing {
     /// Those that it does not have, without ignored ones. A directory that is a
     /// repository of its own ends with `/`.
     pub(crate) new: Vec<String>,
+}
+
+/// What counts as a change in a submodule.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Compared {
+    /// The files, for whether they are those of a commit.
+    Files,
+    /// Everything that would be lost with the worktree: also what is staged, and each file by
+    /// itself if there is no repository that could tell which are new.
+    All,
 }
 
 /// How the files of a submodule differ from a commit. The paths are relative to the submodule.
@@ -131,7 +152,17 @@ impl TaskGit {
         worktree: &Path,
         index: PathBuf,
     ) -> Result<Self, Error> {
-        let gone = || worktree_gone(id, worktree);
+        Self::reopen_or(|| worktree_gone(id, worktree), repo, worktree, index)
+    }
+
+    /// Like [`reopen`](Self::reopen), but fails with `gone` if the worktree is not one of the
+    /// repository.
+    pub(crate) fn reopen_or(
+        gone: impl Fn() -> Error,
+        repo: &Path,
+        worktree: &Path,
+        index: PathBuf,
+    ) -> Result<Self, Error> {
         if !worktree.is_dir() {
             return Err(gone());
         }
@@ -143,7 +174,7 @@ impl TaskGit {
         if common != repository || own.parent() != Some(common.join("worktrees").as_path()) {
             return Err(gone());
         }
-        let pointer = read_if_exists(&own.join("gitdir"))?.ok_or_else(gone)?;
+        let pointer = read_if_exists(&own.join("gitdir"))?.ok_or_else(&gone)?;
         let pointer = PathBuf::from(String::from_utf8_lossy(&pointer).trim_end_matches('\n'));
         let pointer = own.join(pointer);
         // The file itself, which may be a link to somewhere else.
@@ -161,15 +192,13 @@ impl TaskGit {
     /// agent may run. [`ensure_matches`](Self::ensure_matches) then expects their files,
     /// and cannot tell without this whether an empty one was ever filled in.
     pub(crate) fn remember_submodules(&mut self) -> Result<(), Error> {
-        let args = ["ls-tree", "-r", "-z", "--full-tree", "HEAD"];
-        let mut entries = self.git(args).text()?;
+        let mut entries = self.git(LIST_TREE).args(["HEAD"]).text()?;
         let mut found = vec![PathBuf::new()];
         let mut searched = 0;
         while let Some(repository) = found.get(searched).cloned() {
             if searched > 0 {
                 // One in which nothing is checked out has no submodules either.
-                let dir = self.worktree.join(&repository);
-                entries = git(&dir, args).text().unwrap_or_default();
+                entries = self.entries_in(&repository).unwrap_or_default();
             }
             searched += 1;
             let submodules = gitlinks(&entries).map(|(path, _)| repository.join(path));
@@ -180,6 +209,13 @@ impl TaskGit {
         }
         self.filled_in = found.split_off(1);
         Ok(())
+    }
+
+    /// Git in the same worktree and with the same Git directories, but with an index of its own
+    /// at `index`, so that both can be used at the same time.
+    pub(crate) fn with_index(&self, index: PathBuf) -> Result<Self, Error> {
+        let (git_dir, common_dir) = (self.git_dir.clone(), self.common_dir.clone());
+        Self::with_dirs(&self.worktree, git_dir, common_dir, index)
     }
 
     /// Fails unless `branch` is checked out in the worktree.
@@ -239,6 +275,16 @@ impl TaskGit {
         self.git(["read-tree", "--reset", commit]).run()
     }
 
+    /// Moves the branch that is checked out, and the files, to `commit`, which was made on top of
+    /// it. A submodule keeps the commit that is checked out in it.
+    pub(crate) fn move_to(&self, commit: &str) -> Result<(), Error> {
+        self.read("HEAD")?;
+        // Otherwise git takes every file for changed, because it does not know their times.
+        self.git(["update-index", "-q", "--refresh"]).succeeds()?;
+        let merge = ["merge", "--quiet", "--ff-only", "--no-verify-signatures"];
+        self.git(merge).args([commit]).run()
+    }
+
     /// The commit that is checked out.
     pub(crate) fn head(&self) -> Result<String, Error> {
         let head = self.git(["rev-parse", "HEAD"]).text()?;
@@ -268,31 +314,28 @@ impl TaskGit {
     /// Adds every change in the worktree to the index, which has to hold `HEAD`, except
     /// what is `left_out` and not in `HEAD`.
     pub(crate) fn add_changes(&self, left_out: &LeftOut) -> Result<(), Error> {
-        self.add_with(left_out, |args| self.git(args))
-    }
-
-    /// [`add_changes`](Self::add_changes) with the calls that `git` makes.
-    fn add_with(&self, left_out: &LeftOut, git: impl Fn(&[&str]) -> Git) -> Result<(), Error> {
         let made = left_out.made_in(&self.worktree);
         let mut excluded = BTreeSet::new();
         if !made.is_empty() {
             // Only what is untracked and not ignored now, because Git fails if a pathspec,
             // even an excluding one, names an ignored file. The agent may have added it to
             // the `.gitignore`.
-            for file in git(&["ls-files", "--others", "--exclude-standard", "-z"]).entries()? {
+            let others = ["ls-files", "--others", "--exclude-standard", "-z"];
+            for file in self.git(others).entries()? {
                 let mut dirs = Path::new(&file).ancestors();
                 excluded.extend(dirs.find_map(|dir| made.get(dir)));
             }
         }
+        let submodules = self.hide_submodules()?;
         // First what is tracked, which counts also in a directory that is left out.
-        git(&["add", "--update"]).run()?;
-        // Git does not read what is excluded, which can be a lot.
-        let excluded = excluded.into_iter().map(|path| {
-            let mut pathspec = OsString::from(":(exclude,top,literal)");
-            pathspec.push(path);
-            pathspec
-        });
-        git(&["add", "--all", "--", ":/"]).args(excluded).run()?;
+        self.git(["add", "--update", "--", ":/"]).run()?;
+        self.show_submodules(&submodules)?;
+        // Git does not read what is excluded, which can be a lot. The submodules are staged, and
+        // nothing hides them anymore.
+        let excluded = excluded.into_iter().map(|path| excluding(path));
+        let submodules = submodules.iter().map(|it| excluding_submodule(&it.path));
+        let all = self.git(["add", "--all", "--", ":/"]);
+        all.args(excluded).args(submodules).run()?;
         self.leave_out(left_out.placed())
     }
 
@@ -326,7 +369,7 @@ impl TaskGit {
     /// Keeps the files of the worktree as they are now, without ignored ones and
     /// without what is `left_out` and `HEAD` does not have, and returns the tree
     /// that has them. Their objects go to the new directory `objects`, not to the
-    /// repository, and every later command finds them there.
+    /// repository, and so does what every later command writes.
     pub(crate) fn keep_files(
         &mut self,
         objects: PathBuf,
@@ -338,21 +381,16 @@ impl TaskGit {
             .mode(0o700)
             .create(&objects)
             .map_err(|error| file_error(&objects, &error))?;
+        self.objects = Some(objects);
         let kept = (|| {
             self.read("HEAD")?;
-            let repository = alternate(&self.common_dir.join("objects"));
-            let git = |args: &[&str]| {
-                self.git(args)
-                    .env("GIT_OBJECT_DIRECTORY", &objects)
-                    .env(ALTERNATES, &repository)
-            };
-            self.add_with(left_out, git)?;
-            let tree = git(&["write-tree"]).text()?;
+            self.add_changes(left_out)?;
+            let tree = self.git(["write-tree"]).text()?;
             Ok(tree.trim().to_owned())
         })();
-        if kept.is_ok() {
-            self.objects = Some(objects);
-        } else {
+        if kept.is_err()
+            && let Some(objects) = self.objects.take()
+        {
             remove_dir(&objects)?;
         }
         kept
@@ -467,7 +505,8 @@ impl TaskGit {
             );
             let entries = self.git(["ls-files", "--stage", "-z"]).text()?;
             for (path, commit) in gitlinks(&entries) {
-                self.compare_submodule(Path::new(path), commit, &mut changes)?;
+                let path = known_path(path)?;
+                self.compare_submodule(path, commit, Compared::Files, &mut changes)?;
             }
         } else {
             changes.push(format!("HEAD is {head}"));
@@ -495,13 +534,17 @@ impl TaskGit {
         &self,
         path: &Path,
         commit: &str,
+        compared: Compared,
         changes: &mut Vec<String>,
     ) -> Result<(), Error> {
         let dir = self.worktree.join(path);
-        let is_empty = match fs::read_dir(&dir) {
-            Ok(mut entries) => entries.next().is_none(),
-            Err(error) if error.kind() == ErrorKind::NotFound => true,
-            Err(error) => return Err(file_error(&dir, &error)),
+        let is_empty = match self.directory_at(path)? {
+            Some(dir) => fs::read_dir(&dir)
+                .map_err(|error| file_error(&dir, &error))?
+                .next()
+                .is_none(),
+            // What is in its place instead is a change in the repository around it.
+            None => true,
         };
         if is_empty {
             if self.filled_in.iter().any(|filled| filled == path) {
@@ -510,17 +553,42 @@ impl TaskGit {
             return Ok(());
         }
         if fs::symlink_metadata(dir.join(".git")).is_err() {
-            changes.push(format!("?? {}/", path.display()));
+            match compared {
+                Compared::Files => changes.push(format!("?? {}/", path.display())),
+                Compared::All => {
+                    let files = self.files_without_repository(path)?.into_iter();
+                    changes.extend(files.map(|file| format!("?? {}", file.display())));
+                }
+            }
             return Ok(());
         }
-        let found = self.look_into_submodule(path, commit)?;
-        for (kind, paths) in [(" M", found.modified), ("??", found.untracked)] {
+        let not_compared = |error| {
+            let (path, error) = (path.display(), describe(&error));
+            Error::other(format!(
+                "the submodule {path} could not be compared: {error}"
+            ))
+        };
+        let found = self.look_into_submodule(path, commit);
+        let found = found.map_err(not_compared)?;
+        let mut staged = match compared {
+            Compared::Files => Vec::new(),
+            Compared::All => self.staged_in(path, commit).map_err(not_compared)?,
+        };
+        // Those that are named already.
+        staged.retain(|file| !found.modified.contains(file) && !found.untracked.contains(file));
+        let kinds = [
+            (" M", found.modified),
+            ("??", found.untracked),
+            ("M ", staged),
+        ];
+        for (kind, paths) in kinds {
             for changed in paths {
                 changes.push(format!("{kind} {}", path.join(changed).display()));
             }
         }
         for (nested, commit) in gitlinks(&found.entries) {
-            self.compare_submodule(&path.join(nested), commit, changes)?;
+            let nested = path.join(known_path(nested)?);
+            self.compare_submodule(&nested, commit, compared, changes)?;
         }
         Ok(())
     }
@@ -535,7 +603,39 @@ impl TaskGit {
     /// name it.
     pub(crate) fn checked_out_in(&self, path: &Path) -> Result<Option<String>, Error> {
         let args = ["--git-dir=.git", "rev-parse", "--verify", "--quiet", "HEAD"];
-        git(&self.worktree.join(path), args).line()
+        let head = git(&self.worktree.join(path), args);
+        head.env(PROTOCOLS, "").line()
+    }
+
+    /// Where the repository in the submodule at `path` has `what`, such as its objects.
+    ///
+    /// # Errors
+    ///
+    /// Fails as [`checked_out_in`](Self::checked_out_in) does.
+    fn place_in(&self, path: &Path, what: &str) -> Result<PathBuf, Error> {
+        let args = ["--git-dir=.git", "rev-parse", "--path-format=absolute"];
+        let place = git(&self.worktree.join(path), args);
+        place.env(PROTOCOLS, "").args(["--git-path", what]).path()
+    }
+
+    /// Git with `args` on the files of the submodule at `path` and with the index `index`. Of the
+    /// repository in there, it uses only the `objects`. It fetches none that is missing, also if
+    /// the repository around it is one that would, because nobody may ever answer.
+    fn git_in_submodule(&self, path: &Path, index: &Path, objects: &Path, args: &[&str]) -> Git {
+        self.git_in(&self.worktree.join(path), index, args)
+            .env(ALTERNATES, alternate(objects))
+            .env(PROTOCOLS, "")
+    }
+
+    /// What the commit that is checked out in the submodule at `path` has, or nothing if there is
+    /// none. An agent of an earlier run can have written the settings in there.
+    fn entries_in(&self, path: &Path) -> Result<String, Error> {
+        let Some(commit) = self.checked_out_in(path)? else {
+            return Ok(String::new());
+        };
+        let objects = self.place_in(path, "objects")?;
+        let list = self.git_in_submodule(path, &self.index, &objects, &LIST_TREE);
+        list.args([commit]).text()
     }
 
     /// How the files of the submodule at `path`, which is filled in, differ from its `commit`.
@@ -546,19 +646,11 @@ impl TaskGit {
         path: &Path,
         commit: &str,
     ) -> Result<InSubmodule, Error> {
-        let dir = self.worktree.join(path);
-        let args = [
-            "rev-parse",
-            "--path-format=absolute",
-            "--git-path",
-            "objects",
-        ];
-        let objects = git(&dir, args).path()?;
+        let objects = self.place_in(path, "objects")?;
         let index = self.index.with_extension("submodule");
         let git = |args: &[&str]| {
-            self.git_in(&dir, &index, args)
-                .env(ALTERNATES, alternate(&objects))
-                .attributes_from(commit)
+            let git = self.git_in_submodule(path, &index, &objects, args);
+            git.attributes_from(commit)
         };
         remove(&index)?;
         let found = (|| {
@@ -613,7 +705,9 @@ impl TaskGit {
             ])
             .args(args);
         match &self.objects {
-            Some(objects) => git.env(ALTERNATES, alternate(objects)),
+            Some(objects) => git
+                .env("GIT_OBJECT_DIRECTORY", objects)
+                .env(ALTERNATES, alternate(&self.common_dir.join("objects"))),
             None => git,
         }
     }
@@ -625,7 +719,7 @@ impl Drop for TaskGit {
             tracing::warn!(%error, "could not delete the index of a task");
         }
         if let Some(Err(error)) = self.objects.as_deref().map(remove_dir) {
-            tracing::warn!(%error, "could not delete the files from before a conversation");
+            tracing::warn!(%error, "could not delete the files that were kept");
         }
     }
 }
@@ -668,6 +762,37 @@ pub(crate) fn gitlinks(entries: &str) -> impl Iterator<Item = (&str, &str)> {
     })
 }
 
+/// The `path` of a submodule that [`gitlinks`] found. Fails if Git printed something that is not
+/// UTF-8, because the submodule is then at another path, where nobody would look into it.
+fn known_path(path: &str) -> Result<&Path, Error> {
+    if path.contains(char::REPLACEMENT_CHARACTER) {
+        return Err(Error::non_utf8_path(Path::new(path)));
+    }
+    Ok(Path::new(path))
+}
+
+/// The pathspec that leaves out `path`, relative to the worktree, and what is below it.
+fn excluding(path: &Path) -> OsString {
+    let mut pathspec = OsString::from(":(exclude,top,literal)");
+    pathspec.push(path);
+    pathspec
+}
+
+/// The pathspec that leaves out the submodule at `path`, relative to the worktree, also if it is
+/// in an ignored directory. `git add` fails if a pathspec names something ignored, but it compares
+/// only what is before the first wildcard, so this one starts with a wildcard.
+fn excluding_submodule(path: &Path) -> OsString {
+    let mut pathspec = b":(exclude,top,glob)".to_vec();
+    for (index, &byte) in path.as_os_str().as_bytes().iter().enumerate() {
+        match (index, byte) {
+            (0, _) => pathspec.extend([b'[', b'\\', byte, b']']),
+            (_, b'*' | b'?' | b'[' | b'\\') => pathspec.extend([b'\\', byte]),
+            _ => pathspec.push(byte),
+        }
+    }
+    OsString::from_vec(pathspec)
+}
+
 /// The content of the file at `path`, or `None` if there is none.
 pub(crate) fn read_if_exists(path: &Path) -> Result<Option<Vec<u8>>, Error> {
     let read = || {
@@ -694,7 +819,7 @@ fn remove(path: &Path) -> Result<(), Error> {
     }
 }
 
-fn remove_dir(path: &Path) -> Result<(), Error> {
+pub(crate) fn remove_dir(path: &Path) -> Result<(), Error> {
     match fs::remove_dir_all(path) {
         Err(error) if error.kind() != ErrorKind::NotFound => Err(file_error(path, &error)),
         _ => Ok(()),

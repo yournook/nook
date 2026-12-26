@@ -16,6 +16,7 @@ If the agent has something that needs a person, it can leave a **note** in that 
   </nook-note>
   ```
 
+- **An agent that was sent back** by [a gate before its end](gates.md#gates-before-the-agent-ends) writes another last message. If that one has a note, only that note counts. If it has none, the last note from before counts, and the details say that the agent left it before Nook sent it back. Its log does not have that message.
 - **In a conversation** Nook adds no such text and looks for no note, because the agent can ask you directly.
 - **If the agent gets the form wrong,** for example without the last line, Nook still shows what is there as a note and says that it is a guess.
 - **What counts as the last message** is the end of what the agent printed, at most 16 KiB. `claude --print` prints nothing else. Of an agent that prints all that it does, you see the end of that, and the log has the rest. Nook looks for a note only there, and not in a prompt that the agent printed. It keeps at most 4 KiB of a note. If something was cut, the details say so.
@@ -31,5 +32,6 @@ A note is often about something that needs an issue of its own. `I` opens one on
 - **Paths of your machine.** If the title or the text names a path in your home folder, such as `/Users/mika/app/log.txt`, the dialog says so in a line that begins with `!`, while you type. It does not stop you from sending it.
 - **Nothing is sent before `enter`.** Nook never opens an issue on its own. `esc` closes the dialog, and nothing is sent.
 - **Once for each note.** The details show `issue #61` beside the note, and the number and the address above its text. `I` then says that it was opened already, and so does the daemon, also for a request from another window.
+- **Not while the agent still works.** After it was sent back, it can replace its note. So Nook opens an issue from a note of the current run only once the agent has ended.
 - **If it does not work,** the dialog stays open with what you wrote, and says why: `gh` is missing or not logged in, the repository does not allow issues, or it has no remote on GitHub. `enter` tries again.
 - **No labels and no milestone.** Give them on GitHub. Who may not triage the repository cannot set them, and GitHub leaves them out without saying so.

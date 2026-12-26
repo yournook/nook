@@ -106,6 +106,8 @@ enum ItemId {
     RefusedEarlier(u32),
     /// Every operation of the agent of a run.
     Operations(u32),
+    /// What became of the gates before the agent of a run ended.
+    GatesDuring(u32),
     /// Another task that this one depends on, or that needs it.
     Related(TaskId),
     /// An issue without a task that blocks that of the task.

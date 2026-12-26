@@ -44,6 +44,7 @@ mod decision;
 mod end;
 mod fix;
 mod follow;
+mod groups;
 mod interrupt;
 mod issue;
 mod issue_report;
@@ -92,7 +93,7 @@ use crate::error::describe;
 use crate::event::StateChanged;
 use crate::exclusive::Line;
 use crate::lock::ProjectLock;
-use crate::operation::{Answer, Hooks, Message};
+use crate::operation::{Answer, Hooks, Message, Said};
 use crate::paths::NookDir;
 use crate::project::{Project, ProjectName, Registry};
 use crate::store::{EventStore, Stores};
@@ -104,6 +105,7 @@ use crate::terminal::{self, Host, Terminal};
 use crate::transition::Trigger;
 
 pub(crate) use follow::INTERVAL as FOLLOW_INTERVAL;
+pub use groups::ProjectsWatcher;
 use pull_request::Pushing;
 pub use request::{NewTask, Work};
 pub use run_all::{Field, Mistake, Needed, PlannedTask, RequestedTask};
@@ -129,6 +131,8 @@ struct Inner {
     running: Mutex<Option<Running>>,
     /// Changes whenever a task has ended.
     ended: watch::Sender<()>,
+    /// Changes whenever a client has changed the projects or their groups.
+    projects_changed: watch::Sender<()>,
     /// The event stores, which signal every event recorded in any project.
     stores: Stores,
     /// Wakes the one that follows the pull requests and the issues, after a push and after a
@@ -256,6 +260,7 @@ impl Scheduler {
             line: Line::default(),
             running: Mutex::new(Some(Running::default())),
             ended: watch::Sender::new(()),
+            projects_changed: watch::Sender::new(()),
             pushed: Notify::new(),
             to_push: Notify::new(),
             to_start: Notify::new(),
@@ -275,14 +280,24 @@ impl Scheduler {
         &self.0.supervisor
     }
 
-    /// Keeps and answers what an agent says, as [`Hooks::hear`] does.
+    /// Keeps and answers what an agent says, as [`Hooks::hear`] does. One that is about to end
+    /// can wait for the answer as long as its gates take, see [`crate::during`].
     pub(crate) async fn hear_agent(
         &self,
         secret: String,
-        message: Message,
+        mut message: Message,
     ) -> Result<Answer, Error> {
-        self.blocking(move |this| this.hooks().hear(&secret, message))
-            .await
+        let of_the_run = secret.clone();
+        let ends = match &mut message.said {
+            Said::Ends { last_message } => Some(last_message.take()),
+            _ => None,
+        };
+        let answer = self.blocking(move |this| this.hooks().hear(&secret, message));
+        let answer = answer.await?;
+        if let Some(last_message) = ends {
+            return Ok(self.hooks().before_end(&of_the_run, last_message).await);
+        }
+        Ok(answer)
     }
 
     /// Starts `task`, which was just recorded, unless it has to wait. `loaded` is as for

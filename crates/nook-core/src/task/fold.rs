@@ -119,6 +119,7 @@ impl Task {
         }
     }
 
+    #[expect(clippy::too_many_lines, reason = "it has one arm for each event")]
     fn apply(&mut self, recorded: &RecordedEvent) {
         match &recorded.event {
             Event::StateChanged(change) => {
@@ -154,6 +155,11 @@ impl Task {
             Event::UpdateConflicted(conflict) => self.update_conflict = Some(conflict.clone()),
             Event::DiffSummaryRecorded(diff) if diff.files.is_empty() => self.commit = None,
             Event::NoteLeft(note) => self.note = Some(note.first_line()),
+            Event::AgentSentBack(sent) => {
+                if let Some(note) = &sent.note {
+                    self.note = Some(note.first_line());
+                }
+            }
             Event::PullRequestRecorded(pull_request) => {
                 self.pull_request = Some(pull_request.clone());
                 self.pull_request_status = None;
@@ -214,6 +220,7 @@ impl Task {
             | Event::OperationRefused(_)
             | Event::SessionReported(_)
             | Event::AgentUnheard(_)
+            | Event::GateWithoutResult(_)
             | Event::UpdatePrepared(_)
             | Event::PromptAdded(_) => {}
         }

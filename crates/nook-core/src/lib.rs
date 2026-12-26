@@ -15,6 +15,7 @@ pub mod daemon;
 mod decision;
 mod delete;
 pub mod dependency;
+pub mod during;
 pub mod earlier;
 mod engine;
 pub mod environment;

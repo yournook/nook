@@ -1,4 +1,5 @@
-//! The threads that follow the daemon: one for each project, and one for the usage.
+//! The threads that follow the daemon: one for each project, one for the usage, and one for
+//! which projects and groups there are.
 
 use std::sync::atomic::Ordering;
 use std::sync::mpsc::{Sender, channel};
@@ -297,6 +298,27 @@ pub(crate) fn watch_usage(access: &Access, updates: &Sender<Message>) {
     }
 }
 
+/// Passes on the projects and the groups when any client changes them, like [`watch_usage`].
+/// After a lost connection the whole list comes again.
+pub(crate) fn watch_projects(access: &Access, updates: &Sender<Message>) {
+    loop {
+        match access.attempt() {
+            Ok(Tried::Ready(connection)) => {
+                if let Ok(mut messages) = connection.watch_projects() {
+                    while let Ok(Response::Projects(list)) = messages.next() {
+                        if updates.send(Message::Projects(list)).is_err() {
+                            return;
+                        }
+                    }
+                }
+            }
+            Ok(Tried::OtherVersion) => return,
+            Ok(Tried::Nothing) | Err(_) => {}
+        }
+        thread::sleep(RETRY);
+    }
+}
+
 /// Whether the daemon says that there is no project with this name. It refuses to
 /// follow such a project. That it does not say which projects there are is not an
 /// answer.
@@ -341,7 +363,7 @@ fn read(
 
 #[cfg(test)]
 mod tests {
-    use std::io::{ErrorKind, Write as _};
+    use std::io::{BufRead as _, BufReader, ErrorKind, Write as _};
     use std::os::unix::net::{UnixListener, UnixStream};
     use std::sync::Arc;
     use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -651,9 +673,42 @@ mod tests {
         });
         Response::Projects(ProjectList {
             projects: listed.collect(),
+            groups: Vec::new(),
             place: Place::Elsewhere,
             home: None,
         })
+    }
+
+    #[test]
+    fn the_projects_are_passed_on_again_after_a_lost_connection_until_nobody_listens() {
+        let (_home, listener, access) = silent_daemon();
+        let (told, updates) = mpsc::channel();
+        // Each connection gets one list, and is closed.
+        let give = move |names: &[&str]| {
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut lines = BufReader::new(stream.try_clone().unwrap()).lines();
+            for answer in [welcome(), list(names)] {
+                lines.next().unwrap().unwrap();
+                writeln!(stream, "{}", serde_json::to_string(&answer).unwrap()).unwrap();
+            }
+        };
+        let daemon = thread::spawn(move || {
+            let mut seen = Vec::new();
+            for names in [&["app"][..], &["app", "web"]] {
+                give(names);
+                match updates.recv().unwrap() {
+                    Message::Projects(list) => seen.push(list.projects.len()),
+                    other => panic!("nothing else is told: {other:?}"),
+                }
+            }
+            drop(updates);
+            give(&[]);
+            seen
+        });
+
+        super::watch_projects(&access, &told);
+
+        assert_eq!(daemon.join().unwrap(), [1, 2]);
     }
 
     #[test]

@@ -1,0 +1,59 @@
+aa...................................................bbb..aa
+aa.............ccccccccccccccccccccc......................aa
+aa........................................................aa
+aa........................................................aa
+aa..dddddddddddddddddddddddddddddddddddddddddddddddddddd..aa
+aa..dddddddddddddddddddddddddddddddddddddddddddddddddddd..aa
+aa..dddddddddddddddddddddddddddddddddddddddddddddddddddd..aa
+aa..dddddddddddddddddddddddddddddddddddddddddddddddddddd..aa
+aa..dddddddddddddddddddddddddddddddddddddddddddddddddddd..aa
+aa..dddddddddddddddddddddddddddddddddddddddddddddddddddd..aa
+aa..dddddddddddddddddddddddddddddddddddddddddddddddddddd..aa
+aa........................................................aa
+aa..................eeeee.................................aa
+aa..fffffffffffffffffffgggggggfhhhhhhhffffffffffffffffff..aa
+aa..iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii..aa
+aa..jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj..aa
+aa..kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk..aa
+aa..llllllllllmmmmmllllllllllnnnnnnnnlllllllllllllllllll..aa
+aa..oooooooooooooooooooooooooooooooooooooooooooooooooooo..aa
+aa........................................................aa
+aa........................................................aa
+aa..ppppppppppppp.qqqqqqqqqqqq............................aa
+aa........................................................aa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+
+a click: row 20 │ Still open, to keep what you wrote. esc closes it.   │d [│Still open, to keep what you wrote. esc closes it.│]
+  wheel: 
+b click: form None
+  wheel: 
+c click: asks for ["Issues"]; cursor (10, 5); row 0 nook shop      8 need you  5/8 running  1 queued  3 closed [nookshop 8 need you]; row 1 Needs you 8 [Needs you]
+  wheel: 
+d click: cursor (18, 4); row 12 │ project    app   api                                 │m [│ app │]; row 21 │  enter start   esc cancel   ctrl+j new line  tab ne… │h [│ enter start esc│]
+  wheel: 
+e click: board of shop, in api; chosen Some(TaskId(1)); asks for ["Agents"]; row 0 n╭─ New task · api ───────────────────────────────── ✕ ─╮d [n╭─ New task · api ───────────────────────────────── ✕ ─╮]; row 12 │ project    app   api                                 │m [│project api │]
+  wheel: row 12 │ project    app   api                                 │m [│project app  api │]
+f click: row 12 │ project    app   api                                 │m [│ app │]; row 13 │ agent      claude   codex   tests                    │m [│agent claude │]
+  wheel: 
+g click: row 12 │ project    app   api                                 │m [│ app │]; row 13 │ agent      claude   codex   tests                    │m [│agent codex │]
+  wheel: row 13 │ agent      claude   codex   tests                    │m [│ claude  codex │]
+h click: row 12 │ project    app   api                                 │m [│ app │]; row 13 │ agent      claude   codex   tests                    │m [│agent tests │]
+  wheel: row 13 │ agent      claude   codex   tests                    │m [│ claude  tests │]
+i click: row 12 │ project    app   api                                 │m [│ app │]; row 14 │ [x] Talk with the agent instead of letting it work … │m [│[x] Talk with the agent instead of letting it work …│]
+  wheel: 
+j click: cursor (15, 15); row 12 │ project    app   api                                 │m [│ app │]; row 15 │ branch     nook/<id>, unless you name one            │s [│branch│]
+  wheel: 
+k click: cursor (15, 16); row 12 │ project    app   api                                 │m [│ app │]; row 16 Q│ scope      any file, or patterns: src/** docs/*.md   │ [Q│scope│]
+  wheel: 
+l click: row 12 │ project    app   api                                 │m [│ app │]; row 17 │ priority   low   normal   urgent                     │m [│priority normal │]
+  wheel: 
+m click: row 12 │ project    app   api                                 │m [│ app │]; row 17 │ priority   low   normal   urgent                     │m [│priority low │]
+  wheel: row 17 │ priority   low   normal   urgent                     │m [│ low  normal │]
+n click: row 12 │ project    app   api                                 │m [│ app │]; row 17 │ priority   low   normal   urgent                     │m [│priority urgent │]
+  wheel: row 17 │ priority   low   normal   urgent                     │m [│ normal  urgent │]
+o click: cursor (10, 3); row 0 nook shop      8 need you  5/8 running  1 queued  3 closed [nookshop 8 need you]; row 1 Needs you 8 [Needs you]
+  wheel: 
+p click: asks for ["Do"]; row 21 │ Asking the daemon…                                   │h [│Asking the daemon…│]
+  wheel: 
+q click: form None
+  wheel: row 21 │  enter start   esc cancel   ← → another project  ta… │h [│ enter start esccancel│]

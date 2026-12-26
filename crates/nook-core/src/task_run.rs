@@ -21,6 +21,7 @@ use crate::check::{self, CheckRun, EarlierChecks};
 use crate::commit;
 use crate::config::{self, LoadedConfig};
 use crate::conversation;
+use crate::during::{During, Source};
 use crate::environment::Environment;
 use crate::error::describe;
 use crate::event::{
@@ -104,6 +105,7 @@ impl TaskRun<'_> {
     /// if it is Running, and as a recheck if it is Verifying. If it is interactive, its
     /// agent runs on the terminal of `host`, which is taken then, and `changes` gets
     /// what it changes.
+    #[expect(clippy::too_many_lines, reason = "it has every step of a run in order")]
     pub(crate) async fn run(
         &self,
         store: &mut EventStore,
@@ -171,6 +173,9 @@ impl TaskRun<'_> {
             let is_unchanged = self.is_unchanged(task, commit, left_out, &before).await;
             is_unchanged.then_some(trigger)
         };
+        let source = self.source(task, &before, &base_commit, &loaded);
+        let gates = &loaded.config.gates;
+        let during = During::new(gates, &self.environment, self.stores, self.line, source);
         let run = AgentRun {
             task,
             project: self.project,
@@ -183,6 +188,7 @@ impl TaskRun<'_> {
             hooks: self.hooks,
             refs: &before.heard,
             watch: &watch,
+            during: during.as_ref(),
         };
         let compared = Box::pin(self.compare(task, changes, &before));
         let ended = if let Some(host) = host {
@@ -217,6 +223,23 @@ impl TaskRun<'_> {
             self.run_checks(store, &task, checked, &before).await?;
         }
         Ok(())
+    }
+
+    /// What the gates before the end of the agent of `task` get their diff from.
+    fn source<'b>(
+        &self,
+        task: &Task,
+        before: &'b Before,
+        base_commit: &'b str,
+        loaded: &'b LoadedConfig,
+    ) -> Source<'b> {
+        Source {
+            git: &before.git,
+            settings: before.refs.settings(),
+            base_commit,
+            config: &loaded.config.worktree,
+            dir: self.nook.during(self.project, task.id, task.runs),
+        }
     }
 
     /// Prepares the worktree of `task`, or sets it up again if an earlier run has prepared it.
@@ -350,15 +373,9 @@ impl TaskRun<'_> {
         merged: String,
     ) -> Result<(), Error> {
         let git = before.git.clone();
-        spawn_blocking(move || {
-            git.read("HEAD")?;
-            // Otherwise git takes every file for changed, because it does not know their times.
-            git.git(["update-index", "-q", "--refresh"]).succeeds()?;
-            let merge = ["merge", "--quiet", "--ff-only", "--no-verify-signatures"];
-            git.git(merge).args([merged]).run()
-        })
-        .await
-        .expect("moving the branch does not panic")?;
+        spawn_blocking(move || git.move_to(&merged))
+            .await
+            .expect("moving the branch does not panic")?;
         let start = history.base_commit.as_deref().unwrap_or_default();
         self.commit(store, task, start, config, before).await?;
         Ok(())

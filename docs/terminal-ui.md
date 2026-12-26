@@ -15,7 +15,7 @@
   | Anywhere else, also in a directory that was deleted | The board that was open last |
   | Anywhere, while no project is registered | The empty board and the list of projects, where `n` adds one |
 
-- If the project whose board was open last was removed, the first project of the list is shown. If you use several terminal UIs at the same time, the last one that opened another board counts.
+- The board that was open last can be that of a [group](terminal-ui/groups.md). If the group is gone, the project that was chosen there is shown, and if that is gone too, the first project of the list. If you use several terminal UIs at the same time, the last one that opened another board counts.
 - When the input or the output is not a terminal, `nook` prints the help instead.
 - Leave with `q` pressed twice, `ctrl+c` pressed twice, or `:q`. The tasks keep running.
 - `?` [explains](#help) the words and marks of the screen that you see.
@@ -29,6 +29,7 @@ Each feature has a page of its own:
 - [The usage of your agents](terminal-ui/usage.md): how much of your plan is used, and [how to go on after a limit](terminal-ui/usage.md#when-a-limit-is-reached): wait until the time in the last row of the board, then press `t` on the task
 - [Resume or retry](terminal-ui/resume.md): let the agent of a stopped task go on, in the same conversation or in a new one
 - [Projects](terminal-ui/projects.md): the list of your projects, and how to add and remove one
+- [Groups of projects](terminal-ui/groups.md): the tasks of several projects on one board
 - [The details of a task](terminal-ui/details.md): everything there is to look at, and what was asked
 - [What the agent tells you](terminal-ui/notes.md): its last message, its notes, and an issue from a note
 - [The closed tasks](terminal-ui/closed-tasks.md): those that were merged, cleaned, or dropped
@@ -48,7 +49,7 @@ Each feature has a page of its own:
 
 ## Help
 
-`?` explains the columns, the marks, the gates, and everything else that has a name on the screen, in ten topics. It opens at the topic that fits the screen, and a click on `? help` in the first row, or on `?` in the top line of a task, does the same.
+`?` explains the columns, the marks, the gates, and everything else that has a name on the screen, in eleven topics. It opens at the topic that fits the screen, and a click on `? help` in the first row, or on `?` in the top line of a task, does the same.
 
 | Key | What it does |
 |---|---|
@@ -173,6 +174,8 @@ These were sections of this page. Each name keeps old links working and leads to
 
 #### [Exclusive gates]
 
+#### [Gates before the agent ends]
+
 ### [Agents]
 
 ### [Notifications]
@@ -209,6 +212,7 @@ These were sections of this page. Each name keeps old links working and leads to
 [Gates that did not finish]: terminal-ui/gates.md#gates-that-did-not-finish
 [Gates that have not run]: terminal-ui/gates.md#gates-that-have-not-run
 [Exclusive gates]: terminal-ui/gates.md#exclusive-gates
+[Gates before the agent ends]: terminal-ui/gates.md#gates-before-the-agent-ends
 [Agents]: terminal-ui/agents.md
 [Notifications]: terminal-ui/notifications.md
 [Copying text]: terminal-ui/copying.md

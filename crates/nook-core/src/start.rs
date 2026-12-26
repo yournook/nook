@@ -24,7 +24,7 @@ use crate::branch::resolve_branch;
 use crate::dependency::BlockerStatus;
 use crate::earlier::event::{BuiltOn, Taken};
 use crate::environment::Environment;
-use crate::git::git;
+use crate::git::{git, merge_tree};
 use crate::pull_request::{PullRequestState, fetch};
 use crate::store::EventStore;
 use crate::task::{Task, TaskId, TaskState};
@@ -300,21 +300,8 @@ pub(crate) fn commit_tree(
 
 /// Merges `theirs` into `ours`. Changes nothing but the objects of the repository.
 pub(crate) fn merge(repo: &Path, ours: &str, theirs: &str) -> Result<Merged, Error> {
-    let args = [
-        "merge-tree",
-        "--write-tree",
-        "--name-only",
-        "--no-messages",
-        "-z",
-        ours,
-        theirs,
-    ];
-    let mut merge = git(repo, args);
-    let output = merge.output()?;
-    // It ends with 1 if there is a conflict.
-    if !matches!(output.status.code(), Some(0 | 1)) {
-        return Err(merge.failure(&output));
-    }
+    let options = ["--name-only", "--no-messages", "-z"];
+    let output = merge_tree(|| git(repo, [""; 0]), &options, [ours, theirs])?;
     let output = String::from_utf8_lossy(&output.stdout);
     let mut entries = output.split('\0').filter(|entry| !entry.is_empty());
     let tree = entries.next().unwrap_or_default().to_owned();

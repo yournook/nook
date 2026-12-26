@@ -21,6 +21,10 @@
   "type": "project_removed"
 }
 {
+  "type": "project_removed",
+  "removed_group": "Shop"
+}
+{
   "type": "project_stop",
   "stop": {
     "by": "nook",

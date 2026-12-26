@@ -8,15 +8,15 @@
           │                        │                                                                         │·PR ────╯
           │ The columns            │ ● ○         A reason not seen yet, a seen one.                          │
           │ The projects           │ a approve   Accepts every reason. Its branch is then pushed, never      │─── 1d ─╮
-          │ The line on a card     │             merged.                                                     │eature… │
-          │ Gates                  │ r reject    Says what is wrong. The task stays.                         │        │
-          │ Approve, reject, drop  │ f fix       The agent fixes what is wrong.                              │·PR ────╯
-          │ Talking to the agent   │ t resume    The agent goes on and remembers.                            │
-          │ GitHub                 │ T retry     It starts over, on the same files.                          │
-          │ Issues                 │ c recheck   Only the gates run again.                                   │
-          │ Agents                 │ C change    Its priority and earlier tasks.                             │
-          │ Keys                   │ E edit, add What it or its next retry is told.                          │
-          │                        │ s stop      Stops the agent or the gates.                               │
+          │ Groups of projects     │             merged.                                                     │eature… │
+          │ The line on a card     │ r reject    Says what is wrong. The task stays.                         │        │
+          │ Gates                  │ f fix       The agent fixes what is wrong.                              │·PR ────╯
+          │ Approve, reject, drop  │ t resume    The agent goes on and remembers.                            │
+          │ Talking to the agent   │ T retry     It starts over, on the same files.                          │
+          │ GitHub                 │ c recheck   Only the gates run again.                                   │
+          │ Issues                 │ C change    Its priority and earlier tasks.                             │
+          │ Agents                 │ E edit, add What it or its next retry is told.                          │
+          │ Keys                   │ s stop      Stops the agent or the gates.                               │
           │                        │ D drop      Ends it. Keeps its branch and logs.                         │
           │                        │ o           What every run was asked and told.                          │
           │                        │ e           Shows the other output of a log.                            │
@@ -145,9 +145,6 @@
 11:109-109 bold
 11:118-118 dim
 12:10-10 bold
-12:12-19 bold
-12:21-27 bold
-12:29-32 bold
 12:35-35 dim
 12:37-37 bold
 12:39-41 bold
@@ -155,6 +152,9 @@
 12:110-112 dim
 12:114-118 dim
 13:10-10 bold
+13:12-19 bold
+13:21-27 bold
+13:29-32 bold
 13:35-35 dim
 13:37-37 bold
 13:39-44 bold

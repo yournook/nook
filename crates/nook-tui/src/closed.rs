@@ -2,7 +2,6 @@
 
 use std::time::SystemTime;
 
-use nook_core::subscription::LiveTasks;
 use nook_core::task::{Task, TaskId};
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use ratatui::layout::Rect;
@@ -13,14 +12,15 @@ use crate::card::{Standing, age, reason, title};
 use crate::dialog::frame_in;
 use crate::number::Numbered;
 use crate::parts::{Button, out_of_view, scrolled};
+use crate::project_group::Card;
 use crate::theme::Hue;
 use crate::ui::{Area, Does, Ui};
-use crate::view::widths;
+use crate::view::{project_width, widths};
 
 /// The list, while it is open. The details of a task can be open over it.
 #[derive(Debug, Default)]
 pub(crate) struct Closed {
-    selected: Option<TaskId>,
+    pub(crate) selected: Option<Card>,
     /// Where the selected task was, to choose the one that takes its place if it
     /// runs again.
     at: usize,
@@ -28,16 +28,6 @@ pub(crate) struct Closed {
     scroll: usize,
     /// How many tasks there is room for.
     room: usize,
-}
-
-/// The closed tasks, with the one that was closed last first.
-pub(crate) fn closed_tasks(live: &LiveTasks) -> Vec<&Task> {
-    let mut all: Vec<_> = live
-        .tasks()
-        .filter(|overview| overview.state.is_closed())
-        .collect();
-    all.sort_by_key(|overview| std::cmp::Reverse((overview.state_since, overview.id)));
-    all
 }
 
 impl App {
@@ -51,9 +41,14 @@ impl App {
 
     /// The task that is chosen in the list, if it is open, or else on the board.
     pub(crate) fn chosen(&self) -> Option<TaskId> {
+        self.chosen_card().map(|card| card.task)
+    }
+
+    /// The same, with its project.
+    pub(crate) fn chosen_card(&self) -> Option<Card> {
         match &self.closed {
             Some(closed) => closed.selected,
-            None => self.spaces.shown().selected,
+            None => self.spaces.selected(),
         }
     }
 
@@ -62,17 +57,17 @@ impl App {
         let Some(closed) = &mut self.closed else {
             return;
         };
-        let tasks = closed_tasks(&self.spaces.shown().live);
+        let tasks = self.spaces.closed();
         let found = tasks
             .iter()
-            .position(|overview| Some(overview.id) == closed.selected);
+            .position(|(card, _)| Some(*card) == closed.selected);
         closed.at = found.unwrap_or(closed.at.min(tasks.len().saturating_sub(1)));
-        closed.selected = tasks.get(closed.at).map(|overview| overview.id);
+        closed.selected = tasks.get(closed.at).map(|(card, _)| *card);
     }
 
-    pub(crate) fn select_closed(&mut self, id: TaskId) {
+    pub(crate) fn select_closed(&mut self, card: Card) {
         if let Some(closed) = &mut self.closed {
-            closed.selected = Some(id);
+            closed.selected = Some(card);
         }
         self.keep_a_closed_selection();
     }
@@ -80,9 +75,7 @@ impl App {
     /// Moves the choice by `steps` tasks. It stops at the ends.
     pub(crate) fn step_closed(&mut self, steps: isize) {
         if let Some(closed) = &mut self.closed {
-            let last = closed_tasks(&self.spaces.shown().live)
-                .len()
-                .saturating_sub(1);
+            let last = self.spaces.closed().len().saturating_sub(1);
             closed.at = closed.at.saturating_add_signed(steps).min(last);
             closed.selected = None;
         }
@@ -121,7 +114,7 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<Rect>
     let (closed, space) = (app.closed.as_mut()?, app.spaces.shown());
     let frame = frame_in(screen, app.layout, &space.link)?;
     let theme = ui.theme();
-    let tasks = closed_tasks(&space.live);
+    let tasks = app.spaces.closed();
     let plural = if tasks.len() == 1 { "" } else { "s" };
     let heading = format!("closed  {} task{plural}", tasks.len());
     let mut inner = ui.window(screen, frame, (&heading, Hue::Blue));
@@ -141,11 +134,14 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<Rect>
     let kept = Some(closed.at..=closed.at);
     let first = scrolled(closed.scroll, kept, closed.room, tasks.len());
     closed.scroll = first;
-    let widths = widths(tasks.iter().copied(), app.clock);
-    for (overview, row) in tasks.iter().skip(first).zip(inner.rows()) {
-        ui.hits.push((row, Does::Task(overview.id)));
-        let is_chosen = closed.selected == Some(overview.id);
-        closed_row(ui, row, overview, is_chosen, widths, app.clock);
+    let widths = widths(tasks.iter().map(|&(_, overview)| overview), app.clock);
+    let name_width = project_width(&app.spaces, inner.width);
+    for (&(card, overview), row) in tasks.iter().skip(first).zip(inner.rows()) {
+        ui.hits.push((row, Does::Task(card)));
+        let is_chosen = closed.selected == Some(card);
+        let project = app.spaces.find(card).map_or("", |(space, _)| &space.label);
+        let project = (project, name_width);
+        closed_row(ui, row, (overview, project), is_chosen, widths, app.clock);
     }
     ui.hint(frame, &out_of_view(first, closed.room, tasks.len()));
 
@@ -154,7 +150,8 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<Rect>
             Button::new(KeyCode::Char(' '), "space", "keys"),
             Button::new(KeyCode::Char('q'), "q", "close"),
         ];
-        if let Some(overview) = closed.selected.and_then(|id| space.live.task(id)) {
+        let chosen = closed.selected.and_then(|card| app.spaces.find(card));
+        if let Some((_, overview)) = chosen {
             all.push(Button::new(KeyCode::Enter, "enter", "open"));
             let actions = Action::offered(overview).into_iter();
             all.extend(actions.map(|action| action.button(overview)));
@@ -167,11 +164,12 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<Rect>
     Some(last)
 }
 
-/// One task. Half of the row is for the title, and the rest for how it ended.
+/// One task, with the name of its project in a column of its own, if that has a width. Half of
+/// the row is for the title, and the rest for how it ended.
 fn closed_row(
     ui: &mut Ui<'_>,
     row: Rect,
-    overview: &Task,
+    (overview, (project, name_width)): (&Task, (&str, u16)),
     is_chosen: bool,
     (id_width, age_width): (usize, usize),
     now: SystemTime,
@@ -192,6 +190,13 @@ fn closed_row(
     left.take_left(1);
     let id = format!("{:>id_width$}", overview.id);
     ui.put_next(&mut left, &id, dim);
+    if name_width > 0 {
+        ui.put(
+            left.take_left(3 + name_width),
+            &format!(" · {project}"),
+            dim,
+        );
+    }
     left.take_left(2);
     let name = if is_chosen {
         theme.bold(Hue::Text)

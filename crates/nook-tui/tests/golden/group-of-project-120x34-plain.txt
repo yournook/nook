@@ -1,0 +1,356 @@
+ nook app  ? help                                                           6 need you  4/4 running  1 queued  3 closed
+                     │
+  Projects           │ Queued         1   Working         4   Needs you               6   Ready                      2
+                     │ ────────────────   ─────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────────────
+  1  shop ▾          │╭─ · 23 ──── 1m ─╮ ╭─ ⠋ 22 ───── 0s ─╮ ╭─ ? 18 ─ #52 ────── 12m ─╮ ╭─ ✓ 11 ──────────────── 5h ─╮
+     ?8  ▸5  ·1  ✓3  ││ Update the ch… │ │ Show unread me… │ │ Add rate limiting to t… │ │ Use the new logger in the… │
+                     ││ waits for a s… │ │ setup           │ │ every check passed, bu… │ │ every check passed         │
+▌   11 app           │╰────────────────╯ ╰─────────────────╯ ╰ ✓agent ✗gates ?you ·PR ─╯ ╰ ✓agent ✓gates -you ·PR ────╯
+▌      ?6 ▸4 ·1 ✓2   │
+                     │                   ╭─ ⠋ 21 ──── 21m ─╮ ╭─ ? 16 ──────────── 50m ─╮ ╭─ ✓ 10 ──────────────── 1d ─╮
+   ●12 api           │                   │ Rework the set… │ │ Regenerate the API cli… │ │ Remove the unused feature… │
+       ?2  ▸1  ✓1    │      ╭─ Project app ──────────────────────────────────────────── ✕ ─╮very check passed         │
+                     │      │ name     app                                                 │agent ✓gates -you ·PR ────╯
+  2  website         │      │ folder   /code/app                                           │
+     ✓1              │      │                                                              │
+                     │      │ group    find one or name a new one                          │
+  3  docs            │      │          ✓ shop                                              │
+     no open tasks   │      │            no group                                          │
+                     │      │ A project is in one group at most. Its board shows the tasks │
+                     │      │ of its projects together.                                    │
+                     │      │                                                              │
+                     │      │  enter save   esc cancel   ↑ ↓  choose    tab  name          │
+                     │      ╰──────────────────────────────────────────────────────────────╯
+                     │                                         ↓ 2 more
+                     │
+                     │
+                     │╭─ task 18  Add rate limiting to the login endpoint ─────────────────────────────────────────────╮
+                     ││ every check passed, but Specs are approved by humans                                           │
+                     ││                                                                                                │
+                     ││                                                                                                │
+                     ││ issue #52  Add rate limiting to the login endpoint  An attacker can try passwords as fast as…  │
+                     │╰────────────────────────────────────────────────────────────────────────────────────────────────╯
+  + add a project    │
+  enter go to the board   n add   e edit   s stop   D remove   esc back   b hide
+--- styles
+0:1-4 bold
+0:6-8 bold
+0:11-11 bold
+0:75-75 reversed
+0:76-76 bold | reversed
+0:77-77 reversed
+0:78-81 bold | reversed
+0:82-82 reversed
+0:83-85 bold | reversed
+0:86-86 reversed
+0:88-90 dim
+0:92-98 dim
+0:101-101 dim
+0:103-108 dim
+0:111-111 dim
+0:113-118 dim
+1:21-21 bold
+2:2-9 bold
+2:21-21 bold
+2:23-28 dim
+2:38-38 dim
+2:42-48 dim
+2:58-58 dim
+2:62-66 dim
+2:68-70 dim
+2:86-86 dim
+2:90-94 dim
+2:117-117 dim
+3:21-21 bold
+3:23-38 dim
+3:42-58 dim
+3:62-86 dim
+3:90-117 dim
+4:2-2 dim
+4:10-10 dim
+4:21-21 bold
+4:22-23 dim
+4:25-25 dim
+4:27-28 dim
+4:30-33 dim
+4:35-36 dim
+4:38-39 dim
+4:41-42 dim
+4:44-44 dim
+4:46-47 dim
+4:49-53 dim
+4:55-56 dim
+4:58-59 dim
+4:61-62 dim
+4:64-64 dim
+4:66-67 dim
+4:69-69 dim
+4:71-73 dim
+4:75-80 dim
+4:82-84 dim
+4:86-87 dim
+4:89-90 dim
+4:92-92 dim
+4:94-95 dim
+4:97-112 dim
+4:114-115 dim
+4:117-118 dim
+5:4-4 reversed
+5:5-6 bold | reversed
+5:7-7 reversed
+5:13-14 dim
+5:21-21 bold
+5:22-22 dim
+5:24-29 dim
+5:31-33 dim
+5:35-37 dim
+5:39-39 dim
+5:41-41 dim
+5:43-46 dim
+5:48-53 dim
+5:55-57 dim
+5:59-59 dim
+5:61-61 dim
+5:63-65 dim
+5:67-70 dim
+5:72-79 dim
+5:81-82 dim
+5:84-85 dim
+5:87-87 dim
+5:89-89 dim
+5:91-93 dim
+5:95-97 dim
+5:99-101 dim
+5:103-108 dim
+5:110-111 dim
+5:113-116 dim
+5:118-118 dim
+6:21-21 bold
+6:22-22 dim
+6:24-28 dim
+6:30-32 dim
+6:34-34 dim
+6:36-37 dim
+6:39-39 dim
+6:41-41 dim
+6:43-47 dim
+6:59-59 dim
+6:61-61 dim
+6:63-67 dim
+6:69-73 dim
+6:75-81 dim
+6:83-85 dim
+6:87-87 dim
+6:89-89 dim
+6:91-95 dim
+6:97-101 dim
+6:103-108 dim
+6:118-118 dim
+7:0-0 bold
+7:4-5 dim
+7:7-9 bold
+7:21-21 bold
+7:22-39 dim
+7:41-59 dim
+7:61-61 dim
+7:63-68 dim
+7:70-75 dim
+7:77-80 dim
+7:82-84 dim
+7:86-87 dim
+7:89-89 dim
+7:91-96 dim
+7:98-103 dim
+7:105-108 dim
+7:110-112 dim
+7:114-118 dim
+8:0-0 bold
+8:7-8 bold | reversed
+8:13-14 dim
+8:21-21 bold
+9:21-21 bold
+9:41-42 dim
+9:44-44 dim
+9:46-47 dim
+9:49-52 dim
+9:54-56 dim
+9:58-59 dim
+9:61-62 dim
+9:64-64 dim
+9:66-67 dim
+9:69-80 dim
+9:82-84 dim
+9:86-87 dim
+9:89-90 dim
+9:92-92 dim
+9:94-95 dim
+9:97-112 dim
+9:114-115 dim
+9:117-118 dim
+10:3-3 bold
+10:4-5 dim
+10:21-21 bold
+10:41-41 dim
+10:43-48 dim
+10:50-52 dim
+10:54-57 dim
+10:59-59 dim
+10:61-61 dim
+10:63-72 dim
+10:74-76 dim
+10:78-80 dim
+10:82-85 dim
+10:87-87 dim
+10:89-89 dim
+10:91-96 dim
+10:98-100 dim
+10:102-107 dim
+10:109-116 dim
+10:118-118 dim
+11:6-6 reversed
+11:7-8 bold | reversed
+11:9-9 reversed
+11:21-21 bold
+11:28-29 bold
+11:31-37 bold
+11:39-41 bold
+11:43-86 bold
+11:88-88 bold
+11:90-91 bold
+11:92-95 dim
+11:97-101 dim
+11:103-108 dim
+11:118-118 dim
+12:21-21 bold
+12:28-28 bold
+12:91-91 bold
+12:92-96 dim
+12:98-103 dim
+12:105-108 dim
+12:110-112 dim
+12:114-118 dim
+13:2-2 dim
+13:21-21 bold
+13:28-28 bold
+13:30-35 dim
+13:91-91 bold
+14:21-21 bold
+14:28-28 bold
+14:91-91 bold
+15:21-21 bold
+15:28-28 bold
+15:39-42 dim
+15:44-46 dim
+15:48-49 dim
+15:51-54 dim
+15:56-56 dim
+15:58-60 dim
+15:62-64 dim
+15:91-91 bold
+16:2-2 dim
+16:21-21 bold
+16:28-28 bold
+16:39-39 bold
+16:41-44 bold
+16:91-91 bold
+17:5-6 dim
+17:8-11 dim
+17:13-17 dim
+17:21-21 bold
+17:28-28 bold
+17:91-91 bold
+18:21-21 bold
+18:28-28 bold
+18:91-91 bold
+19:21-21 bold
+19:28-28 bold
+19:91-91 bold
+20:21-21 bold
+20:28-28 bold
+20:91-91 bold
+21:21-21 bold
+21:28-28 bold
+21:30-30 reversed
+21:31-35 bold | reversed
+21:36-36 reversed
+21:37-40 bold | reversed
+21:41-41 reversed
+21:44-46 bold
+21:57-57 dim
+21:59-59 dim
+21:62-67 dim
+21:72-74 dim
+21:77-80 dim
+21:91-91 bold
+22:21-21 bold
+22:28-91 bold
+23:21-21 bold
+23:63-63 dim
+23:65-65 dim
+23:67-70 dim
+24:21-21 bold
+25:21-21 bold
+26:21-21 bold
+26:22-23 dim
+26:25-28 dim
+26:30-31 dim
+26:34-36 dim
+26:38-41 dim
+26:43-50 dim
+26:52-53 dim
+26:55-57 dim
+26:59-63 dim
+26:65-72 dim
+26:74-119 dim
+27:21-21 bold
+27:22-22 dim
+27:24-28 dim
+27:30-34 dim
+27:36-42 dim
+27:44-46 dim
+27:48-52 dim
+27:54-56 dim
+27:58-65 dim
+27:67-68 dim
+27:70-75 dim
+27:119-119 dim
+28:21-21 bold
+28:22-22 dim
+28:119-119 dim
+29:21-21 bold
+29:22-22 dim
+29:119-119 dim
+30:21-21 bold
+30:22-22 dim
+30:24-28 dim
+30:30-32 dim
+30:35-37 dim
+30:39-42 dim
+30:44-51 dim
+30:53-54 dim
+30:56-58 dim
+30:60-64 dim
+30:66-73 dim
+30:76-77 dim
+30:79-86 dim
+30:88-90 dim
+30:92-94 dim
+30:96-104 dim
+30:106-107 dim
+30:109-112 dim
+30:114-116 dim
+30:119-119 dim
+31:21-21 bold
+31:22-119 dim
+32:2-2 dim
+32:4-6 dim
+32:8-8 dim
+32:10-16 dim
+32:21-21 bold
+33:2-6 bold
+33:26-26 bold
+33:34-34 bold
+33:43-43 bold
+33:52-52 bold
+33:63-65 bold
+33:74-74 bold

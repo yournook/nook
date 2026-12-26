@@ -9,7 +9,7 @@
 pub mod auto;
 pub(crate) mod event;
 pub(crate) mod opening;
-mod output;
+pub(crate) mod output;
 pub(crate) mod rule;
 
 use std::path::{Path, PathBuf};

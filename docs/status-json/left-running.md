@@ -6,9 +6,9 @@ Each item of `left_running` is a step that had ended while something that it sta
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `step` | string | The step, as in an item of `logs`, such as `setup`, `agent`, `check-1`, or `run-2/check-1` in the second run. A check that a stop of the daemon interrupted is still here after the checks ran again, but no longer in `logs`. |
+| `step` | string | The step, as in an item of `logs`, such as `setup`, `agent`, `check-1`, or `run-2/check-1` in the second run. A check that a stop of the daemon interrupted is still here after the checks ran again, but no longer in `logs`. A gate that ran [before the agent ended](../terminal-ui/gates.md#gates-before-the-agent-ends) is a step such as `during-1/check-1`, which is never in `logs`. |
 | `run` | number | The run that the step belongs to, from 1. |
-| `name` | string | The name of the gate for a check, and `setup`, `agent`, or `teardown` otherwise. |
+| `name` | string | The name of the gate for a check or a gate before the end of the agent, and `setup`, `agent`, or `teardown` otherwise. |
 | `processes` | array | The processes. Empty if Nook could not find out which ones, for example because they run as another user. |
 
 Each item of `processes`:

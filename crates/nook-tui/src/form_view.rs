@@ -17,6 +17,7 @@ use crate::card::title;
 use crate::details::{fit_about, kind_of, was_looked_at};
 use crate::field::Field;
 use crate::form::{Form, Known, Purpose, Row, sentence};
+use crate::input::Top;
 use crate::issues::Way;
 use crate::issues_view;
 use crate::number::{Numbered, link};
@@ -70,6 +71,8 @@ struct Says {
 /// Draws the open dialog of `app` in the middle of `screen`. Returns where the
 /// cursor belongs, if it has a field.
 pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<(u16, u16)> {
+    // Another window can cover what this one says.
+    let is_on_top = app.top() == Top::Form;
     let mut form = app.form.take()?;
     let places = ui.hits.len();
     let cursor = if form.schedule.list.is_some() {
@@ -85,6 +88,11 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<(u16,
     // Without room for a dialog, nothing was shown, and it has no places.
     form.review.is_shown =
         form.way == Way::Review && !form.review.is_reading && ui.hits.len() > places;
+    let says_it = is_on_top
+        && form.schedule.list.is_none()
+        && form.way != Way::Pick
+        && ui.hits.len() > places;
+    form.said = app.said_in(&form).filter(|_| says_it);
     let task = form.task().filter(|_| ui.hits.len() > places);
     form.pull_request.plan.set_drawn(task.is_some());
     form.merge.plan.set_drawn(task.is_some());
@@ -131,7 +139,7 @@ fn draw_form(app: &mut App, form: &mut Form, ui: &mut Ui<'_>, screen: Rect) -> O
     };
     let least = len(says.before.len() + says.after.len()) + more_rows + 4 + least;
     let error_rows = usize::from(screen.height.saturating_sub(least)).max(ERROR_ROWS);
-    let error = match &form.error {
+    let error = match &app.said_in(form) {
         Some(error) => wrap(error, room, error_rows),
         None => vec![String::new()],
     };
@@ -147,7 +155,8 @@ fn draw_form(app: &mut App, form: &mut Form, ui: &mut Ui<'_>, screen: Rect) -> O
     let frame = centered(screen, frame_width, height);
     let mut ui = ui.within(frame);
     let number = numbered(app, form);
-    ui.form(screen, frame, (&says.title, hue), number.as_ref());
+    let title = app.titled(&says.title, form.task());
+    ui.form(screen, frame, (&title, hue), number.as_ref());
     let Ui { canvas, hits, .. } = &mut ui;
 
     let row = |y: u16, height: u16| Rect {
@@ -329,6 +338,7 @@ fn named_rows(
             Row::Draft if form.pull_request.draft => "[x] Open it as a draft",
             Row::Draft => "[ ] Open it as a draft",
             Row::Method => "how",
+            Row::Project => "project",
             Row::Agent => "agent",
             Row::Branch => "branch",
             Row::Scope => "scope",
@@ -367,6 +377,10 @@ fn named_rows(
                 let text = format!("{mark} Talk with the agent instead of letting it work alone");
                 let room = usize::from(area.width);
                 canvas.put(area.x, y, &fit(&text, room), style);
+                None
+            }
+            Row::Project => {
+                app.draw_projects(canvas, look, value, hits);
                 None
             }
             Row::Method => {
@@ -500,6 +514,7 @@ fn hint(app: &App, form: &Form) -> String {
     };
     match form.row {
         Some(Row::Agent) => format!("← → another agent  {next}"),
+        Some(Row::Project) => format!("← → another project  {next}"),
         Some(Row::Method) => "← → another way".to_owned(),
         Some(Row::Priority) => format!("← → another one  {next}"),
         Some(Row::After) => format!("space lists the tasks  {next}"),
@@ -557,10 +572,24 @@ pub(crate) fn agents(
     let last = app.last_agent(form);
     let marked = form.agent(last.as_deref());
     let at = names.iter().position(|name| Some(name.as_str()) == marked);
+    let does = |index: usize| Does::Agent(names[index].clone());
+    chips(canvas, look, area, (names, at), does, hits);
+}
+
+/// The `names` to choose from. The marked one, which is at `at`, is always in view. `does` is
+/// what a click on one does.
+pub(crate) fn chips(
+    canvas: &mut Canvas<'_>,
+    look: Look,
+    area: Rect,
+    (names, at): (&[impl AsRef<str>], Option<usize>),
+    does: impl Fn(usize) -> Does,
+    hits: &mut Vec<(Rect, Does)>,
+) {
     let widest = usize::from(area.width.saturating_sub(2));
     let chips: Vec<String> = names
         .iter()
-        .map(|name| format!(" {} ", fit(name, widest)))
+        .map(|name| format!(" {} ", fit(name.as_ref(), widest)))
         .collect();
     let mut first = 0;
     let up_to_marked = |first: usize| -> usize {
@@ -581,7 +610,7 @@ pub(crate) fn agents(
             break;
         }
         draw_chip(canvas, look, chip_area, chip, Some(index) == at);
-        hits.push((chip_area, Does::Agent(names[index].clone())));
+        hits.push((chip_area, does(index)));
         x += chip_area.width + 1;
     }
 }

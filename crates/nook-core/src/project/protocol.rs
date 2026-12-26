@@ -4,6 +4,7 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
+pub use super::group::{GroupId, GroupKey, GroupName, ProjectGroup, ToGroup};
 use super::{Project, ProjectName, Registration};
 use crate::init::{Draft, NookToml};
 
@@ -31,10 +32,35 @@ pub struct ListedProject {
 pub struct ProjectList {
     /// In the order in which they were added.
     pub projects: Vec<ListedProject>,
+    /// See [`Registry::groups`](super::Registry::groups).
+    #[serde(default)]
+    pub groups: Vec<ProjectGroup>,
     /// What the directory that the client asked about is to nook.
     pub place: Place,
     /// The home directory, for which a person writes `~`.
     pub home: Option<PathBuf>,
+}
+
+/// A project after its name or its group was changed.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ArrangedProject {
+    #[serde(flatten)]
+    pub listed: ListedProject,
+    /// The group that it is in now.
+    pub group: Option<GroupName>,
+    /// The group that is gone, because this was its last project.
+    pub removed_group: Option<GroupName>,
+}
+
+/// A group that was made, renamed, or removed.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ChangedGroup {
+    /// As it is now, or as it was if it was removed.
+    pub group: ProjectGroup,
+    /// The name it had, if it was renamed.
+    pub old_name: Option<GroupName>,
+    /// The groups that are gone, because their last project went to a new one.
+    pub removed_groups: Vec<GroupName>,
 }
 
 /// What a directory is to nook.
@@ -129,6 +155,7 @@ pub(crate) mod samples {
         let lists = places.map(|place| {
             Response::Projects(ProjectList {
                 projects: vec![listed.clone()],
+                groups: vec![crate::protocol::samples::group::sample_group()],
                 place,
                 home: Some("/home/me".into()),
             })

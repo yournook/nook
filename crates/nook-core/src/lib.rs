@@ -24,6 +24,7 @@ pub mod environment;
 mod error;
 pub mod event;
 pub mod exclusive;
+pub mod file_plan;
 pub mod fix;
 mod git;
 mod github;

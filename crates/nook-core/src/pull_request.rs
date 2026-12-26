@@ -801,6 +801,7 @@ mod tests {
                 turn: None,
                 activity: None,
                 starts: Box::default(),
+                from_file: None,
             },
             worktree: PathBuf::new(),
             agent: None,

@@ -162,6 +162,8 @@ pub(crate) fn task(id: u64, state: TaskState, reason: &str, seconds: u64) -> Tas
         by_label: false,
         issue_change: IssueChange::default(),
         given_title: None,
+        from_file: None,
+        agent: None,
         note: None,
         account: None,
         stopped_at_limit: None,

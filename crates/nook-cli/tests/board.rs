@@ -152,6 +152,7 @@ impl Fixture {
                     after: Vec::new(),
                     blocked_by: Vec::new(),
                     priority: Priority::Normal,
+                    from_file: None,
                     reach: None,
                 }
             })

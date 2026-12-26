@@ -1,12 +1,10 @@
 //! Changing several tasks in one transaction.
 
 use std::collections::BTreeMap;
-use std::slice;
 
-use super::{EventStore, InDatabase as _, begin, insert, lock};
+use super::EventStore;
 use crate::Error;
 use crate::event::Event;
-use crate::task::fold::fold_unarranged;
 use crate::task::{Task, TaskId};
 
 impl EventStore {
@@ -23,29 +21,13 @@ impl EventStore {
         &mut self,
         decide: impl FnOnce(&BTreeMap<TaskId, Task>) -> Result<Vec<(TaskId, Event)>, Error>,
     ) -> Result<(), Error> {
-        let path = &self.path;
-        // It is rolled back when it is dropped without a commit.
-        let tx = begin(&mut self.conn).in_db(path)?;
-        let mut then = {
-            let mut folded = lock(&self.folded);
-            folded.catch_up(&tx, path)?;
-            folded.clone()
-        };
-        let events = decide(&then.tasks)?;
+        let mut attempt = self.attempt()?;
+        let events = decide(attempt.tasks())?;
         if events.is_empty() {
             return Ok(());
         }
-        for (id, event) in events {
-            let settled = then.settle(id, slice::from_ref(&event))?;
-            for (id, event) in [(id, event)].into_iter().chain(settled) {
-                let recorded = insert(&tx, id, event).in_db(path)?;
-                // What it says about the order of the tasks is not needed here.
-                let _ = fold_unarranged(&mut then.tasks, &recorded);
-            }
-        }
-        tx.commit().in_db(path)?;
-        self.recorded.send_replace(());
-        Ok(())
+        attempt.add(events)?;
+        attempt.record()
     }
 }
 

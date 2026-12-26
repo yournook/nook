@@ -125,6 +125,10 @@
         "why": "auto_retry",
         "detail": "the worktree is gone"
       },
+      "from_file": {
+        "path": "plans/app.toml",
+        "name": "api"
+      },
       "title": "Fix \"it\"",
       "is_issue_closed": true
     }

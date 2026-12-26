@@ -64,7 +64,7 @@ If a task ran more than once, `run 2` follows, or the number of its last run: `4
 | There is none yet, or it lacks the last commit | `·PR`, dim |
 | It is from an earlier run, and the task works again | `·PR`, dim |
 | Checks run, or GitHub has not decided yet | `▸PR`, blue |
-| It needs you: a check failed or was cancelled, a conflict, changes requested, closed without a merge | `?PR`, yellow, in Needs you |
+| It needs you: a check failed or was cut off, a conflict, changes requested, closed without a merge | `?PR`, yellow, in Needs you |
 | A rule of GitHub stops the merge: a draft, a required approval | `·PR`, yellow, and the card says why |
 | [Somebody else pushed to it](pull-requests.md#after-the-pull-request-is-open), so Nook does not merge it | `·PR`, yellow, and the card says why |
 | It can be merged | `✓PR`, green |

@@ -5,7 +5,8 @@ If it is clear what is wrong with a task, `f` says what it is and what the agent
 | What is wrong | What the agent gets |
 |---|---|
 | A gate did not pass | The end of its log |
-| A check of the pull request failed | The end of its log. A cancelled one has to run again on GitHub, and no agent gets it |
+| A check of the pull request failed | The end of its log |
+| A check of the pull request was [cut off](rerun-ci.md#failed-or-cut-off) and has no result | The end of its log if there is one, that it was cut off each time, and how long it ran |
 | The pull request conflicts with its base branch | The commit to merge and the files in conflict |
 | The task conflicts with [the last changes of the tasks that it needs](../task-model.md#when-an-earlier-task-changes) | The commit to merge and the files in conflict |
 | A review requests changes | The comments of the pull request |

@@ -591,6 +591,12 @@ fn each_command_that_a_command_names_is_for_the_other_machine() {
 
     let refusal = fail(&fixture.run(&["task", "stop", "2"]));
     assert_names(&refusal, &["task drop 2"]);
+    // The daemon there answers, which knows the task.
+    let refusal = fail(&fixture.run(&["task", "rerun-ci", "2"]));
+    assert!(
+        refusal.contains("task 2 has no open pull request"),
+        "{refusal}"
+    );
     let refusal = fail(&fixture.run(&["project", "remove"]));
     assert_names(&refusal, &["task stop <task-id>", "task drop <task-id>"]);
 

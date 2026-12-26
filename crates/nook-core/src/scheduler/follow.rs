@@ -15,6 +15,7 @@
 //! Nothing here is remembered over a restart but what is in the event store, and every
 //! step can be done again.
 
+mod answers;
 mod blockers;
 mod issues;
 mod label;
@@ -28,6 +29,8 @@ use std::{fs, io};
 use tokio::task::spawn_blocking;
 use tokio::time::sleep;
 
+pub(super) use self::answers::Questions;
+use self::answers::{Answer, Question};
 pub(super) use self::blockers::{ask_for, was_given_up};
 use self::issues::Reading;
 use super::{Pushing, QueuePause, Scheduler};
@@ -39,6 +42,7 @@ use crate::event::{Event, PullRequest};
 use crate::github::GitHub;
 use crate::private;
 use crate::project::{ProjectName, Registry};
+use crate::pull_request::rerun::Reruns;
 use crate::pull_request::{
     self, BATCH, Mergeability, PullRequestCheckOutcome, PullRequestState, PullRequestStatus,
     PullRequestUnreachable,
@@ -158,7 +162,24 @@ impl Scheduler {
 
     /// Asks GitHub about the pull request of the task `id` now, if it has one that was not
     /// merged. One that was closed can be open again, or its reason may have come later.
+    ///
+    /// What is recorded then is this answer, or one that was asked for later. So the caller
+    /// can decide by it.
     pub(super) fn ask_about(&self, project: &ProjectName, id: TaskId) -> Result<(), Error> {
+        self.ask_for_status(project, id)?;
+        // A check is one that failed as long as nothing says more about its job.
+        if let Err(error) = self.read_job_ends(project, id) {
+            tracing::warn!(
+                task = %id,
+                error = describe(&error),
+                "could not read how the jobs of a pull request ended"
+            );
+        }
+        Ok(())
+    }
+
+    /// Does [`Self::ask_about`] without the jobs of the checks.
+    pub(super) fn ask_for_status(&self, project: &ProjectName, id: TaskId) -> Result<(), Error> {
         let registry = Registry::load(&self.0.nook)?;
         let registered = registry.find_by_name(project)?;
         let store = self.open_store(project)?;
@@ -177,8 +198,9 @@ impl Scheduler {
             environment: &self.0.environment,
             repository: &repository,
         };
+        let to = self.new_question();
         let mut answers = github.status_of(&[pull_request.number])?;
-        let Some(answer) = answers.remove(&pull_request.number) else {
+        let Some(status) = answers.remove(&pull_request.number) else {
             return Ok(());
         };
         let mut round = Round {
@@ -188,7 +210,7 @@ impl Scheduler {
             store,
             log_tries: &mut HashMap::new(),
         };
-        round.observe(&github, &task, &pull_request, answer)
+        round.observe(&github, id, &pull_request, &Answer { to, status })
     }
 
     /// Closes the task `id` if its `pull_request`, which was merged with the commit
@@ -290,6 +312,7 @@ impl Round<'_> {
                 if parts.is_empty() {
                     break;
                 }
+                let question = self.scheduler.new_question();
                 let mut answers = github.ask(&parts).map_err(detail_of);
                 if asks_for_issues && let Some(reading) = &mut reading {
                     match &mut answers {
@@ -302,7 +325,7 @@ impl Round<'_> {
                         pull_request::read_statuses(&mut answers, &numbers).map_err(detail_of)
                     });
                     has_failed |= statuses.is_err();
-                    self.take_statuses(&github, tasks, statuses, pace)?;
+                    self.take_statuses(&github, tasks, question, statuses, pace)?;
                 }
             }
         }
@@ -315,11 +338,13 @@ impl Round<'_> {
         Ok(())
     }
 
-    /// Takes in what GitHub said about the pull requests of `tasks`, or why it said nothing.
+    /// Takes in what GitHub said to `question` about the pull requests of `tasks`, or why it
+    /// said nothing.
     fn take_statuses(
         &mut self,
         github: &GitHub<'_>,
         tasks: &[(Task, PullRequest)],
+        question: Question,
         statuses: Result<HashMap<u64, PullRequestStatus>, String>,
         pace: &mut Pace,
     ) -> Result<(), Error> {
@@ -335,7 +360,9 @@ impl Round<'_> {
         pace.last_answer = Some(SystemTime::now());
         for (task, pull_request) in tasks {
             if let Some(status) = statuses.remove(&pull_request.number) {
-                self.observe(github, task, pull_request, status)?;
+                let to = question;
+                self.observe(github, task.id, pull_request, &Answer { to, status })?;
+                self.scheduler.read_job_ends_later(self.project, task.id)?;
             } else {
                 let detail = "GitHub does not show this pull request";
                 self.lost(task, pull_request, pace, detail)?;
@@ -392,20 +419,46 @@ impl Round<'_> {
         Ok(last.map_or(task.state_since, |recorded| recorded.recorded_at))
     }
 
-    /// Takes in what GitHub said about the pull request of `task`.
+    /// Takes in what GitHub said about the `pull_request` of the task `id`. Something else can
+    /// become known about it at any moment. Then the same answer is worked out anew from that.
     fn observe(
+        &mut self,
+        github: &GitHub<'_>,
+        id: TaskId,
+        pull_request: &PullRequest,
+        answer: &Answer,
+    ) -> Result<(), Error> {
+        loop {
+            let task = self.store.task(id)?;
+            // It was asked before a push, or before the task was closed.
+            if task.pull_request.as_ref() != Some(pull_request) || task.state.is_closed() {
+                return Ok(());
+            }
+            let status = self.work_out(github, &task, pull_request, answer.status.clone())?;
+            if self.take_in(&task, pull_request, status, answer.to)? {
+                return Ok(());
+            }
+        }
+    }
+
+    /// Adds to `status`, which GitHub said, what is known about the pull request of `task`.
+    fn work_out(
         &mut self,
         github: &GitHub<'_>,
         task: &Task,
         pull_request: &PullRequest,
         mut status: PullRequestStatus,
-    ) -> Result<(), Error> {
+    ) -> Result<PullRequestStatus, Error> {
         let known = task.pull_request_status.as_ref();
         if status.state == PullRequestState::Open && self.is_behind(task, &status, pull_request)? {
             status = status.before_checks(pull_request.commit.clone());
         }
         if let Some(known) = known {
             status = status.after(known);
+            if status.may_follow_reruns(known) {
+                let reruns = Reruns::on(&status.commit, &self.store.events(task.id)?);
+                status.follow_reruns(known, &reruns, SystemTime::now());
+            }
         }
         if !status.checks_registered {
             let now = SystemTime::now();
@@ -418,10 +471,22 @@ impl Round<'_> {
         }
         self.find_conflict(&mut status, known);
         self.keep_logs(github, task.id, &mut status, known);
+        Ok(status)
+    }
 
+    /// Records the `status` that was worked out from `task`, and closes the task if its pull
+    /// request was merged. Returns `false` if the status has to be worked out anew.
+    fn take_in(
+        &mut self,
+        task: &Task,
+        pull_request: &PullRequest,
+        status: PullRequestStatus,
+        question: Question,
+    ) -> Result<bool, Error> {
+        let known = task.pull_request_status.as_ref();
         let is_known = known == Some(&status) && task.pull_request_unreachable.is_none();
         if status.state != PullRequestState::Merged {
-            return self.record_status(task.id, pull_request, status, is_known);
+            return self.record_status(task, status, is_known, question);
         }
         let recorded = {
             // A task that needs this one starts at the commit of the base branch that is
@@ -431,9 +496,9 @@ impl Round<'_> {
             // status is not lost if Nook is killed. Only a task that stays open gets it alone.
             let new = (!is_known).then(|| status.clone());
             if self.close(task.id, pull_request, &status.commit, new) {
-                Ok(())
+                Ok(true)
             } else {
-                self.record_status(task.id, pull_request, status, is_known)
+                self.record_status(task, status, is_known, question)
             }
         };
         self.scheduler.start_queued_of_now(self.project);
@@ -442,19 +507,20 @@ impl Round<'_> {
         recorded
     }
 
+    /// Records `status`, unless it `is_known` or GitHub has answered a later question. Returns
+    /// `false` if it has to be worked out anew.
     fn record_status(
         &mut self,
-        id: TaskId,
-        pull_request: &PullRequest,
+        task: &Task,
         status: PullRequestStatus,
         is_known: bool,
-    ) -> Result<(), Error> {
-        if is_known {
-            return Ok(());
-        }
-        let event = Event::PullRequestObserved(Box::new(status));
+        question: Question,
+    ) -> Result<bool, Error> {
+        let (scheduler, project) = (self.scheduler, self.project);
+        // An answer that says nothing new keeps older ones out too.
+        let is_wanted = || scheduler.takes_answer(project, task.id, question) && !is_known;
         self.store
-            .record_about_pull_request(id, pull_request, event)
+            .record_pull_request_status(task, status, is_wanted)
     }
 
     /// When GitHub first named `commit` as the last one of the pull request of `task`.
@@ -536,7 +602,10 @@ impl Round<'_> {
         let dir = dir.join("pull-request");
         for check in &mut status.checks {
             let Some(job) = check.job else { continue };
-            if check.outcome != PullRequestCheckOutcome::Failed {
+            if !matches!(
+                check.outcome,
+                PullRequestCheckOutcome::Failed | PullRequestCheckOutcome::CutOff
+            ) {
                 continue;
             }
             let mut before = known.into_iter().flat_map(|known| &known.checks);

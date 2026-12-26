@@ -339,10 +339,16 @@ fn rules(merge_state: &str, review: Option<&str>) -> Rules {
 impl Rollup {
     fn checks(self, has_more: &mut bool) -> Vec<PullRequestCheck> {
         let mut is_cut = false;
-        let listed = self.contexts.entries(&mut is_cut).into_iter();
+        let listed = self.contexts.entries(&mut is_cut);
         *has_more |= is_cut;
-        let mut checks: Vec<PullRequestCheck> = listed.map(Context::check).collect();
-        let has = |outcome| checks.iter().any(|check| check.outcome == outcome);
+        // Another check may have failed next to one that was cancelled.
+        let others = listed.iter().map(|it| !it.was_cancelled());
+        let others: Vec<bool> = others.collect();
+        let mut checks: Vec<PullRequestCheck> = listed.into_iter().map(Context::check).collect();
+        let has = |outcome| {
+            let mut counted = checks.iter().zip(&others);
+            counted.any(|(check, counts)| *counts && check.outcome == outcome)
+        };
         // One that is not in the list must not go unnoticed.
         let hidden = match self.state.as_str() {
             "FAILURE" | "ERROR" if !has(PullRequestCheckOutcome::Failed) => {
@@ -360,6 +366,7 @@ impl Rollup {
                 url: None,
                 job: None,
                 log: None,
+                job_end: None,
             });
         }
         checks
@@ -367,8 +374,13 @@ impl Rollup {
 }
 
 impl Context {
+    fn was_cancelled(&self) -> bool {
+        matches!(self, Self::CheckRun { conclusion, .. }
+            if matches!(conclusion.as_deref(), Some("CANCELLED" | "STALE")))
+    }
+
     fn check(self) -> PullRequestCheck {
-        use PullRequestCheckOutcome::{Cancelled, Failed, Passed, Running};
+        use PullRequestCheckOutcome::{CutOff, Failed, Passed, Running};
 
         match self {
             Self::CheckRun {
@@ -386,12 +398,14 @@ impl Context {
                     outcome: match conclusion.as_deref() {
                         _ if status != "COMPLETED" => Running,
                         Some("SUCCESS" | "NEUTRAL" | "SKIPPED") => Passed,
-                        Some("CANCELLED" | "STALE") => Cancelled,
+                        // The job of GitHub Actions says more, and counts as failed until then.
+                        Some("CANCELLED" | "STALE") if !is_action => CutOff,
                         _ => Failed,
                     },
                     url: details_url,
                     job: database_id.filter(|_| is_action),
                     log: None,
+                    job_end: None,
                 }
             }
             Self::StatusContext {
@@ -408,6 +422,7 @@ impl Context {
                 url: target_url,
                 job: None,
                 log: None,
+                job_end: None,
             },
         }
     }
@@ -521,7 +536,7 @@ mod tests {
 
     #[test]
     fn every_kind_of_check_is_read() {
-        use PullRequestCheckOutcome::{Cancelled, Failed, Passed, Running};
+        use PullRequestCheckOutcome::{CutOff, Failed, Passed, Running};
 
         let run = |name: &str, status: &str, conclusion: Option<&str>, app: &str| {
             json!({
@@ -567,8 +582,9 @@ mod tests {
                 ("action", Failed, Some(7)),
                 ("app", Passed, None),
                 ("queued", Running, None),
-                ("stale", Cancelled, None),
-                ("cancelled", Cancelled, Some(7)),
+                ("stale", CutOff, None),
+                // Until its job is read.
+                ("cancelled", Failed, Some(7)),
                 ("timed out", Failed, Some(7)),
                 ("no runner", Failed, Some(7)),
                 ("new", Failed, None),
@@ -597,13 +613,15 @@ mod tests {
         assert_eq!(passed.checks.len(), 1);
 
         // A cancelled one may be why GitHub says it failed, or another one may have failed.
-        let cancelled = json!([{
-            "__typename": "CheckRun", "name": "cancelled", "status": "COMPLETED",
-            "conclusion": "CANCELLED", "databaseId": 7, "detailsUrl": null,
-            "checkSuite": { "app": null },
-        }]);
-        let cut = read(with_checks(pull(), "FAILURE", true, &cancelled));
-        assert!(cut.checks[1].outcome.counts_as_failed());
+        for app in [Value::Null, json!({ "slug": "github-actions" })] {
+            let cancelled = json!([{
+                "__typename": "CheckRun", "name": "cancelled", "status": "COMPLETED",
+                "conclusion": "CANCELLED", "databaseId": 7, "detailsUrl": null,
+                "checkSuite": { "app": app },
+            }]);
+            let cut = read(with_checks(pull(), "FAILURE", true, &cancelled));
+            assert!(cut.checks[1].outcome.counts_as_failed());
+        }
     }
 
     #[test]

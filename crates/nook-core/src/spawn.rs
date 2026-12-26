@@ -52,11 +52,12 @@ pub(crate) fn spawn_blocking(
 }
 
 /// Runs `command` without input until it ends, and returns what it printed.
+#[cfg(any(test, target_os = "macos"))]
 pub(crate) fn output(command: &mut std::process::Command) -> io::Result<Output> {
     output_with(command, Stdio::null())
 }
 
-/// Like [`output`], but with `input`.
+/// Runs `command` with `input` until it ends, and returns what it printed.
 pub(crate) fn output_with(command: &mut std::process::Command, input: Stdio) -> io::Result<Output> {
     command
         .stdin(input)

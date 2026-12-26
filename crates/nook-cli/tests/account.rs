@@ -528,6 +528,14 @@ fn a_rejected_task_stays_so_while_a_variable_is_in_the_way_and_then_goes_on_as_i
         };
         assert!(first.contains("quince"), "{first}");
         assert!(last.contains("Keep the name."), "{last}");
+        // The agent learns what the user said about its work, and nothing that is for the user.
+        let stands = "\n## Where the task stands\n\nfailed: Too long.\n";
+        assert!(last.contains(stands), "{last}");
+        let rejected = "\n## Why the user rejected it\n\nToo long.\n";
+        assert!(last.contains(rejected), "{last}");
+        for for_the_user in ["variable", "ANTHROPIC_API_KEY", "retry it"] {
+            assert!(!last.contains(for_the_user), "{for_the_user}: {last}");
+        }
     }
 }
 

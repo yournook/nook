@@ -14,6 +14,7 @@ use super::*;
 use crate::action::Action;
 use crate::app::{App, Bottom};
 use crate::fixtures::answers::Asked;
+use crate::fixtures::prompt::{waits_for_retry, with_text};
 use crate::form::Purpose;
 use crate::theme::Scheme;
 
@@ -272,6 +273,33 @@ fn one_key_runs_the_checks_or_the_gates_and_the_dialog_leads_from_one_to_the_oth
     // There is no way back with the same key, which would go in circles.
     press_keys(&mut app, "g");
     assert!(asks_about(&app, Action::Recheck));
+}
+
+#[test]
+fn a_task_that_nook_retries_soon_takes_a_text_and_can_run_its_checks_again() {
+    let on_github = cut_off_task(1, TaskState::Failed, 1);
+    let both = Task {
+        commit: on_github.commit,
+        pull_request: on_github.pull_request,
+        pull_request_status: on_github.pull_request_status,
+        ..waits_for_retry()
+    };
+    let mut app = with_text(Scheme::Plain, (120, 34), both, " ");
+    let keys = screen(&mut app);
+    for offer in ["run CI or gates again", "tell the next retry more"] {
+        assert!(keys.contains(offer), "{offer}: {keys}");
+    }
+    press_keys(&mut app, "c");
+    let purpose = app.form.as_ref().map(|form| form.purpose);
+    let rerun = Purpose::Act(Action::RerunCi, TaskId::new(1).unwrap());
+    assert_eq!(purpose, Some(rerun));
+    app.event(Event::Key(KeyCode::Esc.into()));
+    press_keys(&mut app, "E");
+    let dialog = screen(&mut app);
+    assert!(
+        dialog.contains("Add to the next retry of task 1"),
+        "{dialog}"
+    );
 }
 
 #[test]

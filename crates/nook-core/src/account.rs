@@ -44,7 +44,7 @@ use crate::error::describe;
 use crate::paths::NookDir;
 use crate::private;
 use crate::project::Registry;
-use crate::resume::{self, Conversation};
+use crate::resume::Conversation;
 
 pub use list::{AccountList, AccountReport, Override, Script};
 
@@ -277,24 +277,14 @@ pub(crate) enum Obstacle {
     /// The account was removed, so it never can.
     Lasting(String),
     /// This variable decides about the login, and not the account with this name. It goes on once a
-    /// person removes the variable.
-    Overridden(&'static str, AccountName),
+    /// person removes the variable, if it is still there and the account stays.
+    Overridden {
+        variable: &'static str,
+        name: AccountName,
+        is_being_removed: bool,
+    },
     /// Nobody knows now whether it can, so the conversation is not lost.
     Now(String),
-}
-
-impl Obstacle {
-    pub(crate) fn into_reason(self) -> String {
-        match self {
-            Self::Lasting(why) | Self::Now(why) => why,
-            // A dialog can cut the end, so what the user can do is first.
-            Self::Overridden(variable, name) => format!(
-                "its conversation goes on once the variable {variable} is removed; it decides \
-                 about the login in place of the account {:?}",
-                name.as_str()
-            ),
-        }
-    }
 }
 
 impl Accounts {
@@ -600,22 +590,16 @@ impl Accounts {
         }
     }
 
-    /// What the user is asked if an agent that starts in `environment` cannot go on in
-    /// `conversation` because of its account, unless a person changes the settings: it was removed,
-    /// or a variable decides about the login. An [`Obstacle::Now`] is none, because the start
-    /// itself fails with that.
+    /// Why an agent that starts in `environment` cannot go on in `conversation` because of its
+    /// account, unless a person changes the settings: it was removed, or a variable decides about
+    /// the login. An [`Obstacle::Now`] is none, because the start itself fails with that.
     pub(crate) fn lasting(
         &self,
         conversation: &Conversation,
         environment: &Environment,
-    ) -> Option<String> {
-        match self.check_in(Some(conversation), environment) {
-            Err(Obstacle::Lasting(why)) => Some(resume::ask(why)),
-            Err(Obstacle::Overridden(variable, name)) => {
-                Some(resume::ask_without_variable(not_this(variable, &name)))
-            }
-            Ok(()) | Err(Obstacle::Now(_)) => None,
-        }
+    ) -> Option<Obstacle> {
+        let obstacle = self.check_in(Some(conversation), environment).err();
+        obstacle.filter(|obstacle| !matches!(obstacle, Obstacle::Now(_)))
     }
 
     /// Fails, with the reason, if an agent of a project with this `[env]` cannot go on in
@@ -642,13 +626,18 @@ impl Accounts {
         let uses = self.uses();
         let file = self.load();
         let file = file.map_err(|error| Obstacle::Now(describe(&error)))?;
-        let there = match Standing::of(&file, &uses, kind, account.id) {
-            Standing::Ready(entry) | Standing::BeingRemoved(entry) => entry,
+        let (there, is_being_removed) = match Standing::of(&file, &uses, kind, account.id) {
+            Standing::Ready(entry) => (entry, false),
+            Standing::BeingRemoved(entry) => (entry, true),
             Standing::LeftOver => return Err(Obstacle::Now(left_over(account))),
             Standing::Gone => return Err(Obstacle::Lasting(lost(account))),
         };
         match decided_by(kind, environment) {
-            Some(variable) => Err(Obstacle::Overridden(variable, there.name.clone())),
+            Some(variable) => Err(Obstacle::Overridden {
+                variable,
+                name: there.name.clone(),
+                is_being_removed,
+            }),
             None => Ok(()),
         }
     }
@@ -941,7 +930,7 @@ fn left_over(account: &AccountUsed) -> String {
 }
 
 /// Why an agent cannot work with the account `name`.
-fn not_this(variable: &str, name: &AccountName) -> String {
+pub(crate) fn not_this(variable: &str, name: &AccountName) -> String {
     format!(
         "it needs the account {:?}, but {variable} in its environment decides about the login",
         name.as_str()

@@ -26,6 +26,13 @@ use crate::task::{Task, TaskId, TaskState};
 /// the agent put around it.
 pub const LONGEST_TEXT: usize = 120 * 1024;
 
+/// How many texts the user can write before the headings that they get count too. So many
+/// headings are in the rest.
+const FREE_HEADINGS: usize = 16;
+
+/// How many bytes such a heading has at most.
+const HEADING: usize = 48;
+
 /// What a person can do about the text of a task.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PromptEdit {
@@ -206,7 +213,9 @@ pub(crate) fn ensure_fits<'a>(
     earlier: impl IntoIterator<Item = &'a str>,
     new: &str,
 ) -> Result<(), Error> {
-    let earlier: usize = earlier.into_iter().map(str::len).sum();
+    let earlier: Vec<usize> = earlier.into_iter().map(str::len).collect();
+    let headings = earlier.len().saturating_sub(FREE_HEADINGS) * HEADING;
+    let earlier = earlier.iter().sum::<usize>() + headings;
     if earlier + new.len() <= LONGEST_TEXT {
         return Ok(());
     }

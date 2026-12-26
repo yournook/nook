@@ -3,10 +3,13 @@
 
 use std::iter::empty;
 
+use nook_test_support::FakeJob;
+
 use super::*;
 use crate::Error;
 use crate::event::Verdict;
 use crate::fix::{Fault, FixPlan, with_added};
+use crate::note::with_form;
 use crate::prompt::LONGEST_TEXT;
 use crate::scheduler::{NewTask, Work};
 
@@ -117,6 +120,62 @@ async fn one_plan_has_everything_that_is_wrong_and_what_belongs_to_it() {
     let details = fixture.details().await;
     assert_eq!(details.agent_runs[1].fix, plan.faults());
     assert_eq!(details.agent_runs[1].prompt, Some(script));
+}
+
+#[tokio::test]
+async fn a_fix_is_never_too_long_because_of_what_nook_says_in_it() {
+    let writes = |what: &str| {
+        format!("for i in $(seq 60); do echo {what} > code-of-a-file-with-a-long-name-$i; done")
+    };
+    let mut fixture = Fixture::with_pull_request(&writes("mine")).await;
+    let theirs = fixture.commit_on_github(|clone| {
+        for i in 1..=60 {
+            clone.write(format!("code-of-a-file-with-a-long-name-{i}"), "theirs\n");
+        }
+    });
+    let github = &fixture.github;
+    let names = (100..140).map(|job| (job, format!("test on machine {job}").leak()));
+    let checks: Vec<(u64, &'static str)> = names.map(|(job, name)| (job, &*name)).collect();
+    let jobs = { checks.iter() }.map(|(job, name)| FakeJob::cut_off(*job, 1, name));
+    let jobs: Vec<FakeJob> = jobs.collect();
+    for (job, _) in &checks {
+        github.set_job_log(*job, "it began\n");
+    }
+    let shown = { checks.iter() }.map(|(job, name)| (*job, *name, Some("FAILURE")));
+    github.set_checks_of_jobs(1, &shown.collect::<Vec<_>>());
+    github.set_run(1, true, &jobs);
+    github.set_reviews(1, &[("R1", "mika", "CHANGES_REQUESTED")]);
+    github.set_comments(1, &[("noor", "OWNER", &*"Please do.\n".repeat(400))]);
+    fixture.round().await;
+
+    let asked = writes("mine").len();
+    let merge = format!("To solve it, run `git merge {theirs}`");
+    for (adds, tells_all) in [
+        (0, true),
+        (60 * 1024, true),
+        (92 * 1024, false),
+        (LONGEST_TEXT - 600, false),
+        (LONGEST_TEXT - asked, false),
+    ] {
+        let planned = fixture.scheduler.plan_fix(project(), id(1), adds).await;
+        let plan = planned.unwrap();
+        let whole = with_added(&plan.prompt_with(&"y".repeat(adds)), empty()).unwrap();
+
+        // Linux allows 128 KiB, and the settings of the agent add to it too.
+        let whole = with_form(&whole);
+        assert!(whole.len() < 125 * 1024, "{adds}: {}", whole.len());
+        // The user sees everything.
+        assert_eq!(plan.faults.len(), 42);
+        assert_eq!(plan.faults[0].details.len(), 60);
+        // How to merge is only in this text.
+        assert!(whole.contains(&merge), "{adds}: {}", plan.prompt);
+        let told = whole.matches("\n## Find out why a check on GitHub").count();
+        assert_eq!(told == 40, tells_all, "{adds}: {told}");
+        let is_named = whole.contains("\n## What else is wrong\n");
+        assert_eq!(is_named, !tells_all, "{adds}: {}", plan.prompt);
+        let cuts_files = whole.contains(" more, for which there is no room here\n\nTo solve it");
+        assert_eq!(cuts_files, !tells_all, "{adds}: {}", plan.prompt);
+    }
 }
 
 #[tokio::test]

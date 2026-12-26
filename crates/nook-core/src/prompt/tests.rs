@@ -1,7 +1,7 @@
 use super::{Expected, LONGEST_TEXT, NewPrompt, PromptEdit, ensure_fits};
 use crate::event::{Event, StateChanged};
 use crate::queue::{Priority, Reschedule};
-use crate::requests::{AskedBy, AskedPart};
+use crate::requests::{AskedBy, AskedPart, Requests};
 use crate::retry::auto::samples::will_be_retried;
 use crate::store::EventStore;
 use crate::store::fixture::{Fixture, created, recorded};
@@ -215,6 +215,23 @@ fn a_text_fits_only_with_what_was_asked_before() {
         "the text is too long: it has 1 KiB, and what you asked for before has 121 KiB, and an \
          agent can get 120 KiB; put it in a file of the repository and name that"
     );
+}
+
+#[test]
+fn many_texts_leave_room_for_their_headings() {
+    // Without that, any number of short ones would fit.
+    let last = |count: usize| {
+        let texts = vec!["a"; count];
+        [0, 1].map(|more| {
+            let new = "b".repeat(LONGEST_TEXT - count - (count - 16) * 48 + more);
+            ensure_fits(texts.iter().copied(), &new).is_ok()
+        })
+    };
+    assert_eq!([16, 17, 1000].map(last), [[true, false]; 3]);
+    let two = Requests::of(&[1, 2].map(|run| part("a", AskedBy::User, Some(run))));
+    let headings = two.parts().into_iter();
+    let longest = headings.map(|(heading, _)| format!("\n## {heading}\n\n\n").len());
+    assert!((40..=48).contains(&longest.max().unwrap()));
 }
 
 #[test]

@@ -95,13 +95,21 @@ pub(crate) fn at_start<'a>(
             Event::StateChanged(change) => Some(change),
             _ => None,
         });
-    let stopped = Task {
-        state: start.from,
-        reason: stop.map_or_else(String::new, |stop| stop.reason.clone()),
-        ..task.clone()
-    };
     // The end of a run that changed nothing names no failure. The one from before it still holds.
     let as_it_was = before.iter().fold(None, Task::after);
+    // That a conversation could not go on is for the user, and changed nothing about the task.
+    let (state, reason) = match as_it_was.as_ref().and_then(Task::lost) {
+        Some(before) => (before.state, before.reason.clone()),
+        None => (
+            start.from,
+            stop.map_or_else(String::new, |stop| stop.reason.clone()),
+        ),
+    };
+    let stopped = Task {
+        state,
+        reason,
+        ..task.clone()
+    };
     let history = History::read(before.iter().chain(added).cloned().collect());
     Some(BeforeRun {
         start,

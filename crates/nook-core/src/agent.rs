@@ -39,6 +39,7 @@ use crate::note;
 use crate::operation::{self, Asking, Guard, Hooks, RefWatch};
 use crate::project::ProjectName;
 use crate::refs;
+use crate::resume::in_the_way::stopped_by_account;
 use crate::resume::undelivered::is_in_doubt;
 use crate::resume::{self, Conversation, printed};
 use crate::step::{self, End, Ended, StepCommand, Surroundings};
@@ -546,7 +547,11 @@ async fn lost(
         }) => status,
         // Somebody who stopped the task wants no new conversation.
         Ok(_) | Err(Error::Interrupted { .. }) => return None,
-        Err(_) => return run.accounts.lasting(conversation, run.environment),
+        Err(_) => {
+            let (accounts, environment) = (run.accounts, run.environment);
+            let stopped = stopped_by_account(conversation, run.agent, accounts, environment, talks);
+            return stopped.await;
+        }
     };
     if status.success() || asking?.is_heard() {
         return None;

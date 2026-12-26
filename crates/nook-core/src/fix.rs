@@ -15,6 +15,8 @@
 //! people who belong to the repository. Anyone can comment in a public one, and nobody
 //! watches this agent.
 
+mod room;
+
 use std::fmt::{self, Write as _};
 use std::fs::File;
 use std::io::{self, Read as _, Seek as _, SeekFrom};
@@ -32,7 +34,7 @@ use crate::pull_request::{
 };
 use crate::requests::{Requests, asked_now};
 use crate::retry::opening::TEXT_LIMIT;
-use crate::status::{CheckReport, TaskDetails};
+use crate::status::{CheckReport, TaskDetails, TaskReport};
 use crate::task::{TaskId, TaskState};
 use crate::task_log::reports_failure;
 use crate::text::plain;
@@ -59,7 +61,7 @@ const CUT: &str = " [...]\n\nNook cut this comment here. All of it is on GitHub.
 /// How long the text of a fix can be: what the user asked for, which is no longer than
 /// [`LONGEST_TEXT`], and what Nook says about the faults apart from logs and comments. The rest of
 /// the 128 KiB that Linux allows is for the settings of the agent.
-const LONGEST_FIX: usize = LONGEST_TEXT + 2 * 1024;
+const LONGEST_FIX: usize = LONGEST_TEXT + room::OWN;
 
 /// How many lines the user sees about one fault.
 const DETAILS: usize = 3;
@@ -290,7 +292,8 @@ pub(crate) fn ensure_still(details: &TaskDetails, confirmed: &[Fault]) -> Result
 /// that the agent gets.
 ///
 /// Logs and comments get only the room that what the user asked for leaves, with the `adds` bytes
-/// that they are about to add. So whether a fix is too long depends on what they wrote alone.
+/// that they are about to add. If even the rest is too long, some faults are only named
+/// ([`room`]). So whether a fix is too long depends on what they wrote alone.
 ///
 /// # Errors
 ///
@@ -302,19 +305,13 @@ pub(crate) fn plan(details: &TaskDetails, as_of: u64, adds: usize) -> Result<Fix
     if found.is_empty() {
         return Err(nothing_to_fix(task.id));
     }
-    let mut text = format!(
-        "Fix what is wrong with task {}. An agent worked on it before you, in this worktree and \
-         on the branch {}. What it changed is still here.\n\n\
-         Nobody can answer questions while you work. When you are done, Nook commits what you \
-         changed and runs every gate. Do not push, and do not remove or weaken a test or a gate \
-         to make it pass.\n",
-        task.id, task.branch
-    );
-    let part = |heading: &str, body: &str| format!("\n## {heading}\n\n{}\n", body.trim_end());
+    let mut text = begin(task);
+    let mut words = adds;
     for (heading, asked) in Requests::of(&details.asked).parts() {
+        words += asked.len();
         text += &part(heading, asked);
     }
-    let evidence = Evidence::of(details, &found);
+    let evidence = Evidence::of(details, &found, room::of_files(words));
     let uses_comments = found
         .iter()
         .any(|fault| matches!(fault, Fault::ChangesRequested { .. } | Fault::Closed));
@@ -328,21 +325,10 @@ pub(crate) fn plan(details: &TaskDetails, as_of: u64, adds: usize) -> Result<Fix
     let pull_request = pull_request.filter(|_| found.iter().any(is_on_github));
     let abouts = { found.iter() }.map(|fault| evidence.about(fault));
     let abouts = abouts.collect::<Result<Vec<About>, Error>>()?;
-    let mut logs_left = abouts.iter().map(|about| about.logs.len()).sum::<usize>();
     let has_comments = uses_comments && !evidence.said.comments.is_empty();
 
     // How long the text is without any log or comment.
-    let mut least = text.len() + adds;
-    for About {
-        heading,
-        body,
-        logs,
-        ..
-    } in &abouts
-    {
-        least += part(heading, body).len();
-        least += logs.iter().map(|log| log.told(0).len()).sum::<usize>();
-    }
+    let mut least = text.len() + asked_now("").len() + adds;
     let comments = |limit| {
         let said = evidence.said.text(limit);
         part("Comments on the pull request", &said)
@@ -350,6 +336,20 @@ pub(crate) fn plan(details: &TaskDetails, as_of: u64, adds: usize) -> Result<Fix
     if has_comments {
         least += comments(0).len();
     }
+    let sizes = { found.iter().zip(&abouts) }.map(|(fault, about)| (fault, about.least()));
+    let sizes: Vec<(&Fault, usize)> = sizes.collect();
+    let fits = room::that_fit(&sizes, room::limit(words).saturating_sub(least));
+    let (mut named, mut logs_left) = (Vec::new(), 0);
+    for ((&fits, about), (fault, size)) in fits.iter().zip(&abouts).zip(sizes) {
+        if fits {
+            least += size;
+            logs_left += about.logs.len();
+        } else {
+            named.push(fault.to_string());
+        }
+    }
+    let named = (!named.is_empty()).then(|| room::named(&named));
+    least += named.as_ref().map_or(0, String::len);
     let mut room = TEXT_LIMIT.saturating_sub(least);
     let comments = has_comments.then(|| {
         // The logs keep their part if there is not enough for both.
@@ -359,21 +359,24 @@ pub(crate) fn plan(details: &TaskDetails, as_of: u64, adds: usize) -> Result<Fix
     room = room.saturating_sub(comments.as_ref().map_or(0, String::len));
 
     let mut faults = Vec::new();
-    for (fault, about) in found.into_iter().zip(abouts) {
-        let mut body = about.body;
-        for log in about.logs {
-            // A short one leaves its part to the next ones.
-            let told = log.told(room / logs_left);
-            room = room.saturating_sub(told.len());
-            logs_left -= 1;
-            body += &told;
+    for ((fault, about), fits) in found.into_iter().zip(abouts).zip(fits) {
+        if fits {
+            let mut body = about.body;
+            for log in about.logs {
+                // A short one leaves its part to the next ones.
+                let told = log.told(room / logs_left);
+                room = room.saturating_sub(told.len());
+                logs_left -= 1;
+                body += &told;
+            }
+            text += &part(&about.heading, &body);
         }
-        text += &part(&about.heading, &body);
         faults.push(FaultReport {
             fault,
             details: about.lines,
         });
     }
+    text += &named.unwrap_or_default();
     text += &comments.unwrap_or_default();
     Ok(FixPlan {
         as_of,
@@ -388,6 +391,22 @@ pub(crate) fn plan(details: &TaskDetails, as_of: u64, adds: usize) -> Result<Fix
     })
 }
 
+/// The beginning of the text for the agent that fixes `task`.
+fn begin(task: &TaskReport) -> String {
+    format!(
+        "Fix what is wrong with task {}. An agent worked on it before you, in this worktree and \
+         on the branch {}. What it changed is still here.\n\n\
+         Nobody can answer questions while you work. When you are done, Nook commits what you \
+         changed and runs every gate. Do not push, and do not remove or weaken a test or a gate \
+         to make it pass.\n",
+        task.id, task.branch
+    )
+}
+
+fn part(heading: &str, body: &str) -> String {
+    format!("\n## {heading}\n\n{}\n", body.trim_end())
+}
+
 /// What the agent is told about one fault, and the lines that the user sees.
 #[derive(Default)]
 struct About {
@@ -398,6 +417,14 @@ struct About {
     lines: Vec<String>,
 }
 
+impl About {
+    /// How many bytes the agent is told at least, with nothing of the logs but where they are.
+    fn least(&self) -> usize {
+        let logs = self.logs.iter().map(|log| log.told(0).len());
+        part(&self.heading, &self.body).len() + logs.sum::<usize>()
+    }
+}
+
 /// What there is to say about the faults of a task.
 struct Evidence<'a> {
     details: &'a TaskDetails,
@@ -405,10 +432,12 @@ struct Evidence<'a> {
     said: Said<'a>,
     /// How many bytes the agent gets of each log.
     limit: usize,
+    /// How many bytes it gets of the list of files of each conflict.
+    files: usize,
 }
 
 impl<'a> Evidence<'a> {
-    fn of(details: &'a TaskDetails, faults: &[Fault]) -> Self {
+    fn of(details: &'a TaskDetails, faults: &[Fault], files: usize) -> Self {
         let logs = faults.iter().map(|fault| match fault {
             // Standard output and standard error.
             Fault::GateNotPassed { .. } => 2,
@@ -424,6 +453,7 @@ impl<'a> Evidence<'a> {
             status,
             said: Said::of(status),
             limit: LOG_LIMIT.min(LOGS_LIMIT / logs.sum::<usize>().max(1)),
+            files,
         }
     }
 
@@ -463,7 +493,7 @@ impl<'a> Evidence<'a> {
                      solve it, run `git merge {start}`, which has the last changes of {tasks}. \
                      The repository has it already, so fetch nothing. Do not rebase: Nook never \
                      forces a push.",
-                    files.join("\n- ")
+                    room::listed(&files, self.files).join("\n- ")
                 );
                 let heading = format!("Solve the conflict with the last changes of {tasks}");
                 (heading, body, files)
@@ -481,9 +511,13 @@ impl<'a> Evidence<'a> {
                          moment"
                     )));
                 };
+                let told = Conflict {
+                    files: Some(room::listed(files, self.files)),
+                    ..conflict.clone()
+                };
                 let body = format!(
                     "The pull request of the task cannot be merged. {}",
-                    conflict_with(base, Some(conflict), "To solve it")
+                    conflict_with(base, Some(&told), "To solve it")
                 );
                 let heading = format!("Solve the conflict with {base}");
                 (heading, body, files.clone())

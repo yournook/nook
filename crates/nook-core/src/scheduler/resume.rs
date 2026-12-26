@@ -9,6 +9,7 @@ use crate::account::{Accounts, Obstacle};
 use crate::config::Config;
 use crate::event::Retry;
 use crate::project::ProjectName;
+use crate::resume::in_the_way::why_not;
 use crate::resume::{IfResumed, agent_of, can_never_go_on, check, check_state, refuse};
 use crate::retry::ensure_retryable;
 use crate::task::history::History;
@@ -113,7 +114,7 @@ pub(super) fn go_on(
     // First, because the record is in the home of the account.
     let has_account = match accounts.check(history.conversation(), &config.env) {
         Err(Obstacle::Now(why)) => return Err(refuse(task, &why)),
-        checked => checked.map_err(Obstacle::into_reason),
+        checked => checked,
     };
     Ok(go_on_with(
         task,
@@ -129,7 +130,7 @@ pub(super) fn go_on(
 fn go_on_with(
     task: &Task,
     history: &History,
-    has_account: Result<(), String>,
+    has_account: Result<(), Obstacle>,
     config: &Config,
     prompt: Option<String>,
     talks: bool,
@@ -141,6 +142,7 @@ fn go_on_with(
     let conversation = history.conversation();
     let agent = agent_of(history, config)?;
     has_account
+        .map_err(|obstacle| why_not(obstacle, conversation, agent, talks))
         .and_then(|()| check(conversation, agent, talks))
         .map_err(|why| refuse(task, &why))?;
     // A later run can need a new conversation, whose agent gets all of it.

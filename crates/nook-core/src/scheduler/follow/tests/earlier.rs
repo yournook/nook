@@ -1,9 +1,12 @@
 //! Tests of a task that keeps in step with the earlier one whose changes it started from.
 
+use std::iter::empty;
+
 use super::start::{EVERY_WAY, changed, start};
 use super::*;
 use crate::event::Event;
-use crate::fix::Fault;
+use crate::fix::{Fault, with_added};
+use crate::prompt::LONGEST_TEXT;
 use crate::room::tests::Fake;
 use tokio::time::timeout;
 
@@ -344,6 +347,30 @@ async fn an_update_that_conflicts_is_solved_by_the_agent() {
         assert_eq!((second.signals.len(), changed(&second)), (0, vec!["code"]));
         assert!(!fixture.second().is_behind());
     }
+}
+
+#[tokio::test]
+async fn a_fix_says_how_to_merge_also_if_many_files_conflict_and_the_texts_are_long() {
+    let writes = |what: &str| {
+        format!("for i in $(seq 60); do echo {what} > code-of-a-file-with-a-long-name-$i; done")
+    };
+    let fixture = Fixture::new();
+    fixture.pass_after(&[], &writes("mine")).await;
+    fixture
+        .change_while_the_second_runs(&writes("ours"), &writes("better"))
+        .await;
+    fixture.update_error(2).await;
+
+    let adds = LONGEST_TEXT - fixture.second().prompt.unwrap().len();
+    let plan = fixture.scheduler.plan_fix(project(), id(2), adds).await;
+
+    let plan = plan.unwrap();
+    let start = fixture.second().update_conflict.unwrap().built_on.start;
+    let evidence =
+        format!(" more, for which there is no room here\n\nTo solve it, run `git merge {start}`");
+    assert!(plan.prompt.contains(&evidence), "{}", plan.prompt);
+    assert_eq!(plan.faults[0].details.len(), 60);
+    with_added(&plan.prompt_with(&"y".repeat(adds)), empty()).unwrap();
 }
 
 /// Only the person can say what is wrong with it then.

@@ -50,7 +50,8 @@ impl Task {
         }
     }
 
-    fn lost(&self) -> Option<&BeforeResume> {
+    /// What the task was before a resume, if its conversation could not go on in that.
+    pub(crate) fn lost(&self) -> Option<&BeforeResume> {
         let before = self.before_resume.as_deref();
         before.filter(|_| self.state == TaskState::Failed)
     }

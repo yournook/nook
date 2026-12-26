@@ -9,6 +9,7 @@ use crate::pull_request::{JobEnded, RerunAnswer};
 
 const ASKED: &str = "checks_run_again";
 const REFUSED: &str = "checks_not_run_again";
+const OBSERVED: &str = "pull_request_observed";
 const FAILURE: Option<&str> = Some("FAILURE");
 const CUT_OFF: &str = "CI cut off, no result: test";
 const NONE: [&str; 0] = [];
@@ -507,31 +508,87 @@ async fn after_an_answer_that_fails_the_other_jobs_wait_for_the_next_round() {
     assert_eq!(fixture.problems(), [CUT_OFF, "CI failed: lint"]);
 }
 
-#[tokio::test]
-async fn a_check_that_needs_another_one_waits_as_long_as_that_runs() {
+/// Asked an hour ago for `test`, which was cut off, and for `judge`, which needs it and failed.
+async fn with_a_judge() -> Fixture {
     let mut fixture = Fixture::with_pull_request("echo mine > code").await;
-    let jobs = [
-        FakeJob::cut_off(100, 1, "test"),
-        FakeJob::failed(101, 1, "judge"),
-    ];
     let checks = [(100, "test", FAILURE), (101, "judge", FAILURE)];
-    fixture.shows(&checks, &jobs).await;
+    fixture.shows(&checks, &JUDGED).await;
     fixture.rerun().await.unwrap();
     fixture.make_earlier(ASKED, Duration::from_secs(3600));
+    fixture
+}
 
+const JUDGED: [FakeJob; 2] = [
+    FakeJob::cut_off(100, 1, "test"),
+    FakeJob::failed(101, 1, "judge"),
+];
+
+#[tokio::test]
+async fn a_check_that_needs_another_one_has_two_minutes_after_that_has_ended() {
+    let mut fixture = with_a_judge().await;
     let checks = [(200, "test", None), (101, "judge", FAILURE)];
-    fixture.shows(&checks, &jobs).await;
+    fixture.shows(&checks, &JUDGED).await;
     assert_eq!(fixture.problems(), NONE);
 
-    // Nothing runs that it could wait for.
+    // GitHub has not created the other job yet.
     let checks = [(200, "test", Some("SUCCESS")), (101, "judge", FAILURE)];
-    fixture.shows(&checks, &jobs).await;
+    fixture.shows(&checks, &JUDGED).await;
+    assert_eq!(fixture.problems(), NONE);
+    fixture.restart();
+    fixture.make_earlier(OBSERVED, Duration::from_secs(100));
+    fixture.round().await;
+    assert_eq!(fixture.problems(), NONE);
+    assert_eq!(fixture.readiness(), "▸ checks run");
+    let told = fixture.reruns().await;
+    assert!(told[0].ends_with("judge failed"), "{told:?}");
+
+    // Other news does not make it wait longer.
+    fixture.github.set_draft(1, true);
+    fixture.round().await;
+    fixture.make_earlier(OBSERVED, Duration::from_secs(20));
+    fixture.round().await;
     assert_eq!(fixture.problems(), ["CI failed: judge"]);
     let told = fixture.reruns().await;
-    assert!(
-        told[0].ends_with("; GitHub did not start judge"),
-        "{told:?}"
-    );
+    let late = "; GitHub did not start judge";
+    assert!(told[0].ends_with(late), "{told:?}");
+}
+
+#[tokio::test]
+async fn a_check_that_starts_after_its_old_result_counted_again_runs_as_asked() {
+    let mut fixture = with_a_judge().await;
+    fixture.round().await;
+    assert_eq!(fixture.problems().len(), 2);
+
+    let checks = [(200, "test", Some("SUCCESS")), (201, "judge", None)];
+    fixture.shows(&checks, &JUDGED).await;
+    assert_eq!(fixture.problems(), NONE);
+    fixture.round().await;
+    assert_eq!(fixture.problems(), NONE);
+
+    let checks = [(200, "test", Some("SUCCESS")), (201, "judge", FAILURE)];
+    let jobs = [FakeJob::failed(201, 2, "judge")];
+    fixture.shows(&checks, &jobs).await;
+    assert_eq!(fixture.problems(), ["CI failed: judge"]);
+    // Somebody runs it again on GitHub.
+    let checks = [(200, "test", Some("SUCCESS")), (301, "judge", None)];
+    fixture.shows(&checks, &jobs).await;
+    assert_eq!(fixture.problems(), ["CI failed: judge"]);
+}
+
+#[tokio::test]
+async fn a_check_that_github_does_not_list_meanwhile_keeps_the_pull_request_from_a_merge() {
+    let mut fixture = with_a_judge().await;
+
+    // The first one started and ended between two rounds.
+    let passed = (200, "test", Some("SUCCESS"));
+    for _ in 0..2 {
+        fixture.shows(&[passed], &JUDGED).await;
+        assert_eq!(fixture.readiness(), "▸ checks run");
+    }
+
+    let checks = [passed, (201, "judge", Some("SUCCESS"))];
+    fixture.shows(&checks, &JUDGED).await;
+    assert_eq!(fixture.readiness(), "✓ ready to merge");
 }
 
 #[tokio::test]

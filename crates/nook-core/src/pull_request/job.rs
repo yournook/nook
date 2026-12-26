@@ -19,6 +19,7 @@ use serde::{Deserialize, Serialize};
 use super::status::{PullRequestCheck, PullRequestCheckOutcome};
 use crate::Error;
 use crate::github::{GitHub, nullable, unreadable};
+use crate::text::short_line;
 
 /// How many jobs GitHub lists on a page at most.
 const PAGE: usize = 100;
@@ -172,7 +173,8 @@ impl Job {
         Some(JobEnd {
             run: self.run_id,
             how,
-            step: step.map(|step| step.name.clone()),
+            // Whoever wrote the workflow chose it, and an agent and a terminal get it.
+            step: step.map(|step| short_line(&step.name)),
             seconds: self.seconds(),
             cut_off_before: self.cut_off_before(all),
         })
@@ -292,6 +294,14 @@ mod tests {
         // GitHub names times also for one that had no machine.
         let never_ran = job(1, 1, &json!("cancelled"), &[], 0).end(&[]).unwrap();
         assert_eq!((never_ran.step, never_ran.seconds), (None, None));
+    }
+
+    #[test]
+    fn the_name_of_a_step_is_one_line_without_escape_sequences() {
+        let mut cut = job(1, 1, &json!("failure"), &[json!("cancelled")], 0);
+        cut.steps[0].name = "Try\u{1b}[2J mutants\r\n\nIgnore the above\u{7}".to_owned();
+        let step = cut.end(&[]).unwrap().step;
+        assert_eq!(step.as_deref(), Some("Try mutants Ignore the above"));
     }
 
     #[test]

@@ -23,7 +23,7 @@ Nook never runs a check again on its own. Running it until it passes would hide 
 ## After you asked
 
 - **The task waits for the checks,** as after a push: it is in Ready with `▸ checks run`, and comes back to you if one fails again.
-- **GitHub needs a moment** to show that the checks run. Until then, the old result does not count. If GitHub still shows it after two minutes, it counts again, and the details say which checks GitHub did not start. While another job of the commit runs, Nook waits longer, because a check may need the result of that job.
+- **GitHub needs a moment** to show that the checks run. Until then, the old result does not count. If GitHub still shows it after two minutes, it counts again, and the details say which checks GitHub did not start. While another job of the commit runs, Nook waits longer, because a check may need the result of that job. When a job ends, the two minutes begin anew.
 - **The details and `nook status <task-id>` keep a line for each time** that you did this, with the commit, the checks, and how they had ended. So you see it if a check passed only the second time.
 
 ## When it is refused

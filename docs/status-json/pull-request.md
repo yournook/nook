@@ -36,7 +36,7 @@ The `outcome` of a check:
 | --- | --- |
 | `running` | It waits or runs. |
 | `running_again` | It runs again after it failed on this commit. |
-| `asked_again` | The user had it [run again](../terminal-ui/rerun-ci.md), and GitHub does not show that yet. After two minutes, and once no other job of the commit runs, what it was before is there again. |
+| `asked_again` | The user had it [run again](../terminal-ui/rerun-ci.md), and GitHub does not show that yet. Two minutes after that, or after the last job of the commit ended, what it was before is there again. It is not while a job of the commit runs. |
 | `passed` | It passed or was skipped. |
 | `failed` | It failed, or nothing surer is known. |
 | `cut_off` | It has no result: its machine was stopped or never came. For a check of another app, that it was cancelled or went stale. It does not say why. Older versions of Nook called it `cancelled`. |

@@ -39,7 +39,7 @@ use crate::event::{Event, PullRequest};
 use crate::github::GitHub;
 use crate::private;
 use crate::project::{ProjectName, Registry};
-use crate::pull_request::rerun::STARTED_WITHIN;
+use crate::pull_request::rerun::Reruns;
 use crate::pull_request::{
     self, BATCH, Mergeability, PullRequestCheckOutcome, PullRequestState, PullRequestStatus,
     PullRequestUnreachable,
@@ -422,13 +422,9 @@ impl Round<'_> {
         }
         if let Some(known) = known {
             status = status.after(known);
-            if known.waits_for_a_rerun() {
-                let asked =
-                    self.last_recorded(task, |event| matches!(event, Event::ChecksRunAgain(_)))?;
-                let is_early = asked.elapsed().unwrap_or_default() < STARTED_WITHIN;
-                if is_early || status.has_a_job_running() {
-                    status.keep_asked(known);
-                }
+            if status.may_follow_reruns(known) {
+                let reruns = Reruns::on(&status.commit, &self.store.events(task.id)?);
+                status.follow_reruns(known, &reruns, SystemTime::now());
             }
         }
         if !status.checks_registered {

@@ -8,10 +8,12 @@
 //! checks are what they were before.
 //!
 //! GitHub shows the old result for a moment. Until it shows another one, the checks count as
-//! running, but at most for [`STARTED_WITHIN`], or as long as another job of the commit runs,
-//! which one of them may need.
+//! running, but at most for [`STARTED_WITHIN`]. One of them may need another job, and GitHub
+//! creates it only a moment after that one has ended. So they also wait as long as a job of
+//! the commit runs, and the time begins anew when one ends. [`Reruns`] finds that in the
+//! events, so it is the same after a restart.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::fmt::Write as _;
 use std::time::{Duration, SystemTime};
 
@@ -22,14 +24,15 @@ use super::status::{
     Problem, PullRequestCheck, PullRequestCheckOutcome, PullRequestState, PullRequestStatus,
 };
 use crate::Error;
-use crate::event::{Event, unix_millis};
+use crate::event::{Event, RecordedEvent, unix_millis};
 use crate::github::GitHub;
 use crate::store::EventStore;
 use crate::task::{Task, TaskId};
 
-/// How long GitHub may take to show that the checks run again. After that, the old result
+/// How long GitHub may take to show that the checks run again, from the request on, or from
+/// the end of the last job that one of them may have needed. After that, the old result
 /// counts again.
-pub(crate) const STARTED_WITHIN: Duration = Duration::from_secs(120);
+const STARTED_WITHIN: Duration = Duration::from_secs(120);
 
 /// The data of [`Event::ChecksRunAgain`]. GitHub is asked to run these checks again.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -142,7 +145,7 @@ impl PullRequestStatus {
 
     /// Keeps each check of `before` that was asked for again as long as GitHub shows its old
     /// job, or nothing in its place. `self` is a newer answer about the same commit.
-    pub(crate) fn keep_asked(&mut self, before: &Self) {
+    fn keep_asked(&mut self, before: &Self) {
         if self.commit != before.commit {
             return;
         }
@@ -162,17 +165,108 @@ impl PullRequestStatus {
     }
 
     /// Whether GitHub does not show yet that a check runs that was asked for again.
-    pub(crate) fn waits_for_a_rerun(&self) -> bool {
+    fn waits_for_a_rerun(&self) -> bool {
         let mut checks = self.checks.iter();
         checks.any(|check| check.outcome == PullRequestCheckOutcome::AskedAgain)
     }
 
     /// Whether a job of GitHub Actions runs. A check that needs another one starts only after
     /// it, however long that takes.
-    pub(crate) fn has_a_job_running(&self) -> bool {
+    fn has_a_job_running(&self) -> bool {
         use PullRequestCheckOutcome::{Running, RunningAgain};
         let mut checks = self.checks.iter();
         checks.any(|check| check.job.is_some() && matches!(check.outcome, Running | RunningAgain))
+    }
+
+    /// The jobs of GitHub Actions that have ended.
+    fn ended_jobs(&self) -> impl Iterator<Item = u64> {
+        use PullRequestCheckOutcome::{CutOff, Failed, Passed};
+        let checks = self.checks.iter();
+        checks
+            .filter(|check| matches!(check.outcome, Passed | Failed | CutOff))
+            .filter_map(|check| check.job)
+    }
+
+    /// Whether [`Self::follow_reruns`] can change something. Reading the events costs time, and
+    /// this is asked in each round.
+    pub(crate) fn may_follow_reruns(&self, before: &Self) -> bool {
+        let mut checks = self.checks.iter();
+        before.waits_for_a_rerun()
+            || checks.any(|check| check.outcome == PullRequestCheckOutcome::RunningAgain)
+    }
+
+    /// Takes in what the user had run again on this commit. `self` is what GitHub says `now`,
+    /// after `before`.
+    pub(crate) fn follow_reruns(&mut self, before: &Self, reruns: &Reruns, now: SystemTime) {
+        for check in &mut self.checks {
+            if check.outcome == PullRequestCheckOutcome::RunningAgain
+                && reruns.has_asked_for(&check.name, before)
+            {
+                check.outcome = PullRequestCheckOutcome::Running;
+            }
+        }
+        if reruns.may_still_start(self, now) {
+            self.keep_asked(before);
+        }
+    }
+}
+
+/// What the events say about the checks of one commit that were to run again.
+#[derive(Debug, Default)]
+pub(crate) struct Reruns {
+    /// The jobs that were to run again and that GitHub did not refuse, each with its run.
+    asked: BTreeMap<u64, u64>,
+    /// The jobs that have ended, as far as it is recorded.
+    ended: HashSet<u64>,
+    /// When the user asked last, or when a job ended after that.
+    since: Option<SystemTime>,
+}
+
+impl Reruns {
+    /// Finds them for `commit` in the `events` of its task.
+    pub(crate) fn on(commit: &str, events: &[RecordedEvent]) -> Self {
+        let mut reruns = Self::default();
+        for recorded in events {
+            match &recorded.event {
+                Event::ChecksRunAgain(asked) if asked.commit == commit => {
+                    let jobs = asked.checks.iter().map(|check| (check.job, check.run));
+                    reruns.asked.extend(jobs);
+                    reruns.since = Some(recorded.recorded_at);
+                }
+                Event::ChecksNotRunAgain(refused) => {
+                    reruns.asked.retain(|_, run| !refused.runs.contains(run));
+                }
+                Event::PullRequestObserved(status) if status.commit == commit => {
+                    let known = reruns.ended.len();
+                    reruns.ended.extend(status.ended_jobs());
+                    if reruns.ended.len() > known && reruns.since.is_some() {
+                        reruns.since = Some(recorded.recorded_at);
+                    }
+                }
+                _ => {}
+            }
+        }
+        reruns
+    }
+
+    /// Whether the user had each check `name` run again that counts as failed in `before`. One
+    /// that failed after that and runs once more is not what the user asked for.
+    fn has_asked_for(&self, name: &str, before: &PullRequestStatus) -> bool {
+        let checks = before.checks.iter();
+        let mut failed =
+            checks.filter(|check| check.name == name && check.outcome.counts_as_failed());
+        failed.all(|check| check.job.is_some_and(|job| self.asked.contains_key(&job)))
+    }
+
+    /// Whether a check that was to run again may still start. `status` is what GitHub says
+    /// `now`, which is not recorded yet.
+    fn may_still_start(&self, status: &PullRequestStatus, now: SystemTime) -> bool {
+        let Some(since) = self.since else {
+            return false;
+        };
+        let is_early = now.duration_since(since).unwrap_or_default() < STARTED_WITHIN;
+        let has_new_end = status.ended_jobs().any(|job| !self.ended.contains(&job));
+        is_early || has_new_end || status.has_a_job_running()
     }
 }
 
@@ -729,6 +823,119 @@ mod tests {
         ]));
     }
 
+    /// The `events` of a task, one second after the other from the second 0 on.
+    fn recorded(events: Vec<Event>) -> Vec<RecordedEvent> {
+        let events = events.into_iter().zip(0..);
+        events
+            .map(|(event, second)| RecordedEvent {
+                seq: second + 1,
+                task: TaskId::new(1).unwrap(),
+                recorded_at: at(second),
+                event,
+            })
+            .collect()
+    }
+
+    fn at(second: u64) -> SystemTime {
+        SystemTime::UNIX_EPOCH + Duration::from_secs(second)
+    }
+
+    fn observed(status: &PullRequestStatus) -> Event {
+        Event::PullRequestObserved(Box::new(status.clone()))
+    }
+
+    #[test]
+    fn the_time_to_start_begins_with_the_request_and_anew_when_a_job_ends() {
+        let old = || check("test", 2, CutOff, 0);
+        let first = observed(&status(vec![old()]));
+        let asked = || Event::ChecksRunAgain(sample_asked());
+        let waits = |events: &[Event], now: &PullRequestStatus, second| {
+            let events = recorded(events.to_vec());
+            Reruns::on("c0ffee", &events).may_still_start(now, at(second))
+        };
+        let still = status(vec![old()]);
+        let events = vec![first.clone(), asked()];
+        assert!(waits(&events, &still, 120));
+        assert!(!waits(&events, &still, 121));
+        // The clock was set back.
+        assert!(waits(&events, &still, 0));
+
+        // It does not begin anew with other news, or with a job of another commit.
+        let elsewhere = PullRequestStatus {
+            commit: "c2".to_owned(),
+            ..status(vec![check("lint", 8, Passed, 0)])
+        };
+        let mut more = events.clone();
+        more.extend([first.clone(), observed(&elsewhere)]);
+        assert!(!waits(&more, &still, 121));
+        for outcome in [Passed, Failed, CutOff] {
+            let ended = status(vec![old(), check("lint", 7, outcome, 0)]);
+            // Nobody has recorded the end yet.
+            assert!(waits(&more, &ended, 9999));
+            let mut events = more.clone();
+            events.push(observed(&ended));
+            assert!(waits(&events, &ended, 123));
+            assert!(!waits(&events, &ended, 124));
+        }
+        let runs = status(vec![old(), check("lint", 7, Running, 0)]);
+        assert!(waits(&more, &runs, 9999));
+
+        // Nothing was asked for on this commit.
+        assert!(!waits(&[first], &runs, 0));
+        let other = Event::ChecksRunAgain(ChecksRunAgain {
+            commit: "c2".to_owned(),
+            ..sample_asked()
+        });
+        assert!(!waits(&[other], &runs, 0));
+    }
+
+    #[test]
+    fn a_check_runs_as_asked_only_if_the_job_that_failed_was_to_run_again() {
+        let asked = || Event::ChecksRunAgain(sample_asked());
+        let refused = |run| {
+            Event::ChecksNotRunAgain(ChecksNotRunAgain {
+                runs: vec![run],
+                why: "too old".to_owned(),
+            })
+        };
+        let followed = |events: Vec<Event>, before: Vec<PullRequestCheck>| {
+            let before = status(before);
+            let now = status(vec![check("test", 7, Running, 0)]);
+            let mut now = now.after(&before);
+            assert_eq!(now.checks[0].outcome, RunningAgain);
+            assert!(now.may_follow_reruns(&before));
+            let reruns = Reruns::on("c0ffee", &recorded(events));
+            now.follow_reruns(&before, &reruns, at(9999));
+            now.checks[0].outcome
+        };
+        let old = || check("test", 2, Failed, 0);
+        let others = [check("test", 3, Passed, 0), check("lint", 4, Failed, 0)];
+        let mut before = vec![old()];
+        before.extend(others);
+        assert_eq!(followed(vec![asked()], before), Running);
+        assert_eq!(followed(vec![asked(), refused(9)], vec![old()]), Running);
+        assert_eq!(
+            followed(vec![asked(), refused(1)], vec![old()]),
+            RunningAgain
+        );
+        assert_eq!(followed(Vec::new(), vec![old()]), RunningAgain);
+        // Another workflow has a check with the same name, or it failed once more.
+        let two = vec![old(), check("test", 5, Failed, 0)];
+        assert_eq!(followed(vec![asked()], two), RunningAgain);
+        let newer = vec![check("test", 5, Failed, 0)];
+        assert_eq!(followed(vec![asked()], newer), RunningAgain);
+    }
+
+    #[test]
+    fn the_events_are_read_only_if_a_check_waits_or_runs_again() {
+        let may = |now, before| status(vec![now]).may_follow_reruns(&status(vec![before]));
+        let old = || check("test", 2, Failed, 0);
+        assert!(may(old(), check("test", 2, AskedAgain, 0)));
+        assert!(may(check("test", 7, RunningAgain, 0), old()));
+        assert!(!may(old(), old()));
+        assert!(!may(check("test", 7, Running, 0), old()));
+    }
+
     #[test]
     fn nothing_is_recorded_if_something_else_became_known() {
         let fixture = Fixture::new();
@@ -741,10 +948,6 @@ mod tests {
             check("test", 2, CutOff, 0),
             check("lint", 3, Running, 0),
         ]);
-        let observed = |status: &PullRequestStatus| {
-            let status = Box::new(status.clone());
-            Event::PullRequestObserved(status)
-        };
         store.record(id, observed(&known)).unwrap();
         let now = store.task(id).unwrap();
         for seen in [

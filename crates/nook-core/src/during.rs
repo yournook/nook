@@ -343,6 +343,24 @@ impl Beside<'_> {
         }
     }
 
+    /// Returns what became of a step beside the agent. If it did not start, `agent` is the recorded
+    /// group again, because that of the step can have been recorded, and another process can get
+    /// its ID.
+    fn started<T>(
+        &self,
+        store: &mut EventStore,
+        agent: Option<&ProcessGroupStarted>,
+        ran: Result<T, Error>,
+    ) -> Result<T, Error> {
+        if ran.is_err()
+            && let Err(error) = self.record_agent(store, agent)
+        {
+            // Why the step did not start matters more.
+            tracing::error!(error = describe(&error), "could not record the agent again");
+        }
+        ran
+    }
+
     /// Fails if a Git setting changed since the agent started, as before a check. Makes `diff` if
     /// there is none yet. This ends at the `deadline` and with the agent, like a gate, and `agent`
     /// is the recorded group again after it. Returns why it is not ready if the time was over
@@ -366,7 +384,8 @@ impl Beside<'_> {
             source.dir.clone(),
             move || preparation.run(),
         );
-        let late = match worked.await? {
+        let worked = worked.await;
+        let late = match self.started(store, agent, worked)? {
             Worked::GoesOn(error) => {
                 let what = "could not stop Git, which made the diff for the gates before the \
                             agent ended";
@@ -445,7 +464,8 @@ impl Beside<'_> {
         command.beside = agent.map(|agent| agent.pgid);
         let timeout = gate.timeout.min(left);
         let (supervisor, over) = (self.supervisor, self.over());
-        let ended = step::run(supervisor, store, task.id, command, timeout, over).await?;
+        let ended = step::run(supervisor, store, task.id, command, timeout, over).await;
+        let ended = self.started(store, agent, ended)?;
         // Also in a shutdown, which may have begun only after that.
         if let Err(error) = ended.stopped {
             let gate = &gate.name;
@@ -618,6 +638,7 @@ impl GatesDuring {
 mod tests {
     use std::cell::RefCell;
     use std::fs::File;
+    use std::future::ready;
     use std::os::unix::process::CommandExt as _;
     use std::path::PathBuf;
     use std::sync::Arc;
@@ -626,6 +647,7 @@ mod tests {
     use nook_agent::Kind;
     use nook_test_support::{
         OTHER_AGENT, TempHome, TestRepo, is_live_process, run_until_stopped, wait_until_exists,
+        waiter, write_executable,
     };
     use rustix::process::{Pid, Signal, kill_process};
     use tokio::sync::{mpsc, oneshot, watch};
@@ -633,7 +655,7 @@ mod tests {
 
     use super::{
         ANSWER_LIMIT, Beside, During, GatesDuring, HearsGates, LIMIT, MOST, Preparation, SentBack,
-        Source, gate_name, with_gate,
+        Source, Worked, gate_name, git_step, with_gate,
     };
     use crate::Error;
     use crate::activity::Watch;
@@ -684,6 +706,7 @@ mod tests {
         task: Task,
         line: Line,
         watch: Watch,
+        supervisor: Supervisor,
         /// The agent is over once this is gone.
         over: RefCell<Option<watch::Sender<()>>>,
     }
@@ -709,6 +732,7 @@ mod tests {
                 task,
                 line: Line::default(),
                 watch: Watch::default(),
+                supervisor: Supervisor::new(),
                 over: RefCell::default(),
             }
         }
@@ -791,7 +815,7 @@ mod tests {
             let (over, watched) = watch::channel(());
             self.over.replace((!is_over).then_some(over));
             let mut beside = Beside {
-                supervisor: &Supervisor::new(),
+                supervisor: &self.supervisor,
                 run: &run,
                 during: &during,
                 sent_back: &mut SentBack {
@@ -1600,6 +1624,59 @@ mod tests {
         for at in [1, 3, 5, 7] {
             assert_eq!(groups[at].beside, Some(agent.pgid));
         }
+    }
+
+    /// Another process can get the ID of the step, and the next daemon must not take it for that.
+    #[tokio::test]
+    async fn after_a_step_that_did_not_start_the_group_of_the_agent_is_the_recorded_one_again() {
+        // The first step is Git, and the second one is the gate.
+        for (starts, groups) in [(0, 3), (1, 5)] {
+            let mut ending = Ending::new();
+            let nook = ending.home.path().join("nook");
+            let script = format!(
+                "#!/bin/sh\necho >> '{0}'\n[ $(wc -l < '{0}') -le {starts} ] && exec '{1}' \"$@\"\n",
+                ending.home.path().join("starts").display(),
+                waiter().display()
+            );
+            write_executable(&nook, &script);
+            ending.supervisor = Supervisor::with_program(nook);
+            let agent = ending.record_group(1_000_000, None);
+
+            let gates = [gate("fmt", "touch ran; exit 1")];
+            let answer = ending.answer(&gates, LIMIT, 0, false).await;
+
+            assert_eq!(answer, Some(Answer::Allow));
+            assert!(!ending.has("ran"));
+            let [(gate, reason)] = &ending.no_result()[..] else {
+                panic!("{:?}", ending.no_result());
+            };
+            assert_eq!(gate, "fmt");
+            assert!(reason.contains("could not start"), "{reason}");
+            let recorded = ending.groups();
+            assert_eq!(recorded.len(), groups, "{recorded:?}");
+            assert_eq!(recorded.last(), Some(&agent));
+        }
+    }
+
+    #[tokio::test]
+    async fn work_with_git_that_is_over_before_it_starts_is_not_done() {
+        let ending = Ending::new();
+        let begins = ending.home.path().join("begins");
+        let (marker, mut store) = (begins.clone(), ending.fixture.open());
+        let worked = git_step::run(
+            &ending.supervisor,
+            &mut store,
+            (ending.task.id, None),
+            LIMIT,
+            ready(()),
+            ending.diff_dir(),
+            move || std::fs::write(marker, "").map_err(|error| Error::failed("x", error)),
+        );
+        let Worked::Done(Err(error)) = worked.await.unwrap() else {
+            panic!("it should have failed");
+        };
+        assert_eq!(error.to_string(), "git was stopped before it started");
+        assert!(!begins.exists());
     }
 
     #[tokio::test]

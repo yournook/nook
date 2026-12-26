@@ -1,0 +1,198 @@
+use std::future::pending;
+use std::path::Path;
+use std::process::Stdio;
+use std::time::Duration;
+
+use nook_test_support::{
+    TempHome, live_processes_in_group, run_until_stopped, wait_until, waiter, write_executable,
+};
+use tokio::process::Command;
+use tokio::sync::oneshot;
+
+use super::{End, Ended, StepCommand, run};
+use crate::Error;
+use crate::error::describe;
+use crate::event::{Event, ProcessGroupStarted};
+use crate::store::fixture::{Fixture, created};
+use crate::supervisor::Supervisor;
+use crate::task::TaskId;
+
+const LONG: Duration = Duration::from_secs(60);
+
+/// A step that makes the file `ran`, and what became of it.
+struct Ran {
+    ended: Result<Ended, Error>,
+    has_run: bool,
+    /// The group that others may join, if somebody was told about it.
+    told: Option<u32>,
+    recorded: Vec<ProcessGroupStarted>,
+}
+
+impl Ran {
+    /// Runs the step for the only task, or for one that is not there, unless `cancel` completes.
+    async fn new(
+        supervisor: &Supervisor,
+        has_task: bool,
+        cancel: impl Future<Output = ()>,
+    ) -> Self {
+        Self::of("touch", supervisor, has_task, cancel).await
+    }
+
+    async fn of(
+        program: &str,
+        supervisor: &Supervisor,
+        has_task: bool,
+        cancel: impl Future<Output = ()>,
+    ) -> Self {
+        let (fixture, home) = (Fixture::new(), TempHome::new());
+        let mut store = fixture.open();
+        let task = store.create_task(|_| created("nook/1")).unwrap().id;
+        let mut touch = Command::new(program);
+        touch.arg("ran").current_dir(home.path()).env_clear();
+        touch.env("PATH", "/usr/bin:/bin");
+        let output = [Stdio::null(), Stdio::null()];
+        let mut command = StepCommand::without_logs("test", touch, output);
+        let (tell, told) = oneshot::channel();
+        command.started = Some(tell);
+        let id = if has_task {
+            task
+        } else {
+            TaskId::new(99).unwrap()
+        };
+
+        let ended = run(supervisor, &mut store, id, command, LONG, cancel).await;
+
+        let groups = store.events(task).unwrap().into_iter();
+        let recorded = groups.filter_map(|it| match it.event {
+            Event::ProcessGroupStarted(group) => Some(group),
+            _ => None,
+        });
+        let recorded: Vec<_> = recorded.collect();
+        for group in &recorded {
+            assert_eq!(live_processes_in_group(group.pgid), Vec::<u32>::new());
+        }
+        Self {
+            ended,
+            has_run: home.path().join("ran").exists(),
+            told: told.await.ok(),
+            recorded,
+        }
+    }
+
+    /// Checks that the command did not run and that nobody heard of the group.
+    #[track_caller]
+    fn assert_not_run(&self) {
+        assert!(!self.has_run);
+        assert_eq!(self.told, None);
+    }
+}
+
+/// A supervisor whose `nook` runs `script`.
+fn with_nook(home: &Path, script: &str) -> Supervisor {
+    let nook = home.join("nook");
+    write_executable(&nook, &format!("#!/bin/sh\n{script}\n"));
+    Supervisor::with_program(nook)
+}
+
+#[tokio::test]
+async fn a_step_runs_once_its_group_is_recorded_and_others_hear_of_it() {
+    let ran = Ran::new(&Supervisor::new(), true, pending()).await;
+
+    assert!(ran.has_run);
+    let end = ran.ended.unwrap().end.unwrap();
+    assert!(matches!(end, End::Exited(status) if status.success()));
+    let [group] = &ran.recorded[..] else {
+        panic!("{:?}", ran.recorded);
+    };
+    assert_eq!(ran.told, Some(group.pgid));
+}
+
+#[tokio::test]
+async fn a_step_whose_group_cannot_be_recorded_never_runs() {
+    let ran = Ran::new(&Supervisor::new(), false, pending()).await;
+
+    ran.assert_not_run();
+    assert_eq!(ran.recorded, []);
+    let error = describe(&ran.ended.unwrap_err());
+    assert!(error.contains("99"), "{error}");
+}
+
+/// As when somebody stops the task while the group is being recorded. The process takes no notice of
+/// SIGTERM, so to stop it would not keep its command from running.
+#[tokio::test]
+async fn a_step_that_is_over_before_it_is_let_go_never_runs() {
+    let home = TempHome::new();
+    let is_deaf = home.path().join("is-deaf");
+    let script = format!(
+        "trap '' TERM; touch '{}'; exec '{}' \"$@\"",
+        is_deaf.display(),
+        waiter().display()
+    );
+    let cancel = async {
+        // Blocks, so that it completes when it is first polled.
+        wait_until(LONG, || is_deaf.exists().then_some(()).ok_or("not yet"));
+    };
+    let ran = Ran::new(&with_nook(home.path(), &script), true, cancel).await;
+
+    ran.assert_not_run();
+    let ended = ran.ended.unwrap();
+    assert!(matches!(ended.end, Ok(End::Interrupted)));
+    ended.stopped.unwrap();
+    assert_eq!(ran.recorded.len(), 1);
+}
+
+#[tokio::test]
+async fn a_step_that_cannot_start_is_an_error_and_nobody_hears_of_its_group() {
+    let supervisor = Supervisor::new();
+    let ran = Ran::of("no-such-program", &supervisor, true, pending()).await;
+
+    ran.assert_not_run();
+    let error = describe(&ran.ended.unwrap_err());
+    let start = "could not start \"no-such-program\": ";
+    assert!(error.starts_with(start), "{error}");
+}
+
+#[tokio::test]
+async fn a_nook_that_does_not_start_the_command_is_an_error_and_no_result() {
+    let home = TempHome::new();
+    let ran = Ran::new(&with_nook(home.path(), "exit 0"), true, pending()).await;
+
+    ran.assert_not_run();
+    let error = describe(&ran.ended.unwrap_err());
+    assert!(error.contains("was nook replaced"), "{error}");
+}
+
+/// As when the system is short of memory. The command never ran, so it has not failed either.
+#[tokio::test]
+async fn a_step_that_is_killed_while_it_waits_is_an_error_and_no_result() {
+    let home = TempHome::new();
+    let supervisor = with_nook(home.path(), "kill -KILL $$");
+    let ran = Ran::new(&supervisor, true, pending()).await;
+
+    ran.assert_not_run();
+    let error = describe(&ran.ended.unwrap_err());
+    let says = "could not start \"touch\": the nook that starts it was killed by signal 9";
+    assert_eq!(error, says);
+}
+
+/// The shutdown begins once the step is let go, and the process ends only by its signal.
+#[tokio::test]
+async fn a_step_that_a_shutdown_ends_while_it_waits_says_that_the_daemon_stops() {
+    let home = TempHome::new();
+    let supervisor = with_nook(home.path(), &format!("exec {}", run_until_stopped()));
+    let (is_let_go, let_go) = oneshot::channel();
+    let cancel = async {
+        // It is polled first right before the step is let go.
+        is_let_go.send(()).unwrap();
+        pending::<()>().await;
+    };
+    let shutdown = async {
+        let_go.await.unwrap();
+        supervisor.shutdown().await.unwrap();
+    };
+    let (ran, ()) = tokio::join!(Ran::new(&supervisor, true, cancel), shutdown);
+
+    ran.assert_not_run();
+    let error = describe(&ran.ended.unwrap_err());
+    assert_eq!(error, describe(&Error::daemon_stopping()));
+}

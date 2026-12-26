@@ -25,7 +25,7 @@ use nook_core::transition::Trigger;
 use nook_core::usage::LimitKind;
 use nook_test_support::{
     AgentScript, FakeAgent, OTHER_AGENT, Step, TempHome, TestRepo, kill_process_group,
-    live_processes_in_group, write_executable,
+    live_processes_in_group, waiter, write_executable,
 };
 use tokio::sync::Notify;
 
@@ -71,7 +71,7 @@ impl Fixture {
         let logs = home.path().join("logs");
         Self {
             home,
-            supervisor: Supervisor::new(),
+            supervisor: Supervisor::with_program(waiter()),
             project,
             store,
             task,

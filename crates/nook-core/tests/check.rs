@@ -24,7 +24,7 @@ use nook_core::task::{Task, TaskState};
 use nook_core::task_git::TaskGit;
 use nook_core::transition::Trigger;
 use nook_test_support::{
-    TempHome, TestRepo, git, kill_process_group, live_processes_in_group, run_until_stopped,
+    TempHome, TestRepo, git, kill_process_group, live_processes_in_group, run_until_stopped, waiter,
 };
 
 /// Longer than any test should take, so a check that hangs ends with a timeout
@@ -75,7 +75,7 @@ impl Fixture {
         let diff = home.path().join("task.diff");
         Self {
             _home: home,
-            supervisor: Supervisor::new(),
+            supervisor: Supervisor::with_program(waiter()),
             project,
             store,
             task,

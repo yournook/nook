@@ -9,6 +9,7 @@
 //! `docs/platform-behavior.md`, section 16.
 
 pub(crate) mod event;
+pub(crate) mod group;
 #[cfg(not(target_os = "linux"))]
 mod macos;
 pub(crate) mod recorded;

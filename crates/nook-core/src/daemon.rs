@@ -245,7 +245,7 @@ impl Daemon {
             pid = std::process::id(),
             "daemon started"
         );
-        let supervisor = Arc::new(Supervisor::new());
+        let supervisor = Arc::new(Supervisor::of_daemon(nook));
         let scheduler = Scheduler::new(nook.clone(), Arc::clone(&supervisor), environment.clone());
         Ok(Self {
             _lock: lock,

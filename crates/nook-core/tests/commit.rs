@@ -24,7 +24,7 @@ use nook_core::task::{Task, TaskState};
 use nook_core::task_git::TaskGit;
 use nook_core::transition::Trigger;
 use nook_core::worktree::{self, Preparation};
-use nook_test_support::{FakeAgent, Step, TempHome, TestRepo, git, write_executable};
+use nook_test_support::{FakeAgent, Step, TempHome, TestRepo, git, waiter, write_executable};
 
 const LONG: Duration = Duration::from_secs(60);
 
@@ -102,7 +102,7 @@ impl Fixture {
     /// Prepares the worktree and runs `agent` in it. The returned task is
     /// Verifying.
     async fn run_agent(&mut self, agent: FakeAgent) -> (Task, Arc<TaskGit>) {
-        let supervisor = Supervisor::new();
+        let supervisor = Supervisor::with_program(waiter());
         let logs = self.nook.task_logs(&self.project, self.task.id);
         let path = std::env::var("PATH").unwrap();
         let environment: Environment = [("PATH", path)].into_iter().collect();

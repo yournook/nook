@@ -15,6 +15,8 @@
 )]
 
 use std::io::{self, PipeReader, PipeWriter};
+use std::os::fd::OwnedFd;
+use std::os::unix::net::UnixStream;
 use std::process::{Output, Stdio};
 #[cfg(not(test))]
 use std::sync::{Mutex, MutexGuard, PoisonError};
@@ -86,21 +88,46 @@ pub(crate) fn open_terminal(size: TerminalSize) -> io::Result<(Pty, Pts)> {
 ///
 /// It and everything that it starts inherit the write end of the pipe that is returned.
 pub(crate) fn spawn_leader(
-    mut command: tokio::process::Command,
+    command: tokio::process::Command,
     terminal: Option<Pts>,
 ) -> io::Result<(tokio::process::Child, PipeReader)> {
     let _starting = starting();
+    start_leader(command, terminal, None)
+}
+
+/// Like [`spawn_leader`], but its standard input is one end of a pair of sockets, also with a
+/// `terminal`. The other end is returned. No other process inherits either.
+pub(crate) fn spawn_leader_with_socket(
+    command: tokio::process::Command,
+    terminal: Option<Pts>,
+) -> io::Result<(tokio::process::Child, PipeReader, UnixStream)> {
+    let _starting = starting();
+    let (ours, its) = UnixStream::pair()?;
+    let (child, reader) = start_leader(command, terminal, Some(its.into()))?;
+    Ok((child, reader, ours))
+}
+
+/// Does what [`spawn_leader`] says, for a caller that holds the lock.
+fn start_leader(
+    mut command: tokio::process::Command,
+    terminal: Option<Pts>,
+    input: Option<OwnedFd>,
+) -> io::Result<(tokio::process::Child, PipeReader)> {
     let (reader, writer) = io::pipe()?;
     // Scripts use the numbers below 10 for files of their own.
     let writer = fcntl_dupfd_cloexec(&writer, 10)?;
     // Under the lock, only this process can inherit it.
     fcntl_setfd(&writer, FdFlags::empty())?;
-    let child = match terminal {
+    let child = if let Some(terminal) = terminal {
         // The new session is a new process group already. Asking for both fails.
-        Some(terminal) => pty_process::Command::from(command)
-            .spawn(terminal)
-            .map_err(as_io),
-        None => command.process_group(0).stdin(Stdio::null()).spawn(),
+        let mut command = pty_process::Command::from(command);
+        if let Some(input) = input {
+            command = command.stdin(input);
+        }
+        command.spawn(terminal).map_err(as_io)
+    } else {
+        let input = input.map_or_else(Stdio::null, Stdio::from);
+        command.process_group(0).stdin(input).spawn()
     }?;
     Ok((child, reader))
 }

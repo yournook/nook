@@ -10,15 +10,13 @@ use std::time::Duration;
 
 use common::{LONG, StopDaemon, bash, is_alive, pid_in_lock, project, task_id};
 use nook_client::Attempt;
-use nook_core::event::Event;
 use nook_core::paths::NookDir;
 use nook_core::protocol::Request;
-use nook_core::store::EventStore;
 use nook_test_support::{
     Cli, FakeCli, FakeGitHub, TempHome, TestRepo, run_until_stopped, stderr_of, stdout_of,
     wait_until, wait_until_exists,
 };
-use rustix::process::{Pid, Signal, getpgid, kill_process};
+use rustix::process::{Pid, Signal, kill_process};
 use serde_json::{Value, json};
 
 /// The registered project `app`, whose agent is a fake Claude Code.
@@ -107,25 +105,6 @@ impl Fixture {
         let text = wait_until(LONG, || fs::read_to_string(self.path(name)));
         let pid = text.trim().parse().ok().and_then(Pid::from_raw);
         pid.expect("it is the ID of a process")
-    }
-
-    /// The same once the daemon has recorded the process group of that process. The process can run
-    /// before that, and the next daemon would not find it if this one was killed in between.
-    #[track_caller]
-    fn recorded_pid_in(&self, name: &str) -> Pid {
-        let pid = self.pid_in(name);
-        let group = getpgid(Some(pid)).expect("the process runs");
-        let group = u32::try_from(group.as_raw_nonzero().get()).expect("it is positive");
-        let nook = NookDir::new(self.home.nook_dir());
-        let store = EventStore::open(&nook, &project()).expect("the store should open");
-        wait_until(LONG, || {
-            let events = store.events(task_id(1)).expect("the events should be read");
-            let is_recorded = events.iter().any(|recorded| {
-                matches!(&recorded.event, Event::ProcessGroupStarted(it) if it.pgid == group)
-            });
-            is_recorded.then_some(()).ok_or("it is not recorded")
-        });
-        pid
     }
 
     /// Whether the settings that an agent got have a hook for its end. `files` is the directory of
@@ -378,7 +357,7 @@ fn waiting() -> (Fixture, [Pid; 2]) {
     );
     fixture.agent.will_call(&[bash(&own)]);
     fixture.nook(&["run", "do it"], 0);
-    let pids = ["agent-pid", "gate"].map(|name| fixture.recorded_pid_in(name));
+    let pids = ["agent-pid", "gate"].map(|name| fixture.pid_in(name));
     assert!(pids.into_iter().all(is_alive));
     (fixture, pids)
 }
@@ -478,7 +457,7 @@ fn a_stop_of_the_task_also_stops_git_while_it_makes_the_diff() {
     let fixture = with_filter("30m");
     let _stop = StopDaemon(&fixture.home);
     fixture.nook(&["run", "do it"], 0);
-    let filter = fixture.recorded_pid_in("filter");
+    let filter = fixture.pid_in("filter");
     assert!(is_alive(filter) && diff_dir(&fixture).exists());
 
     // It answers once the task has stopped. The test must not wait for ever if it does not.
@@ -523,7 +502,7 @@ fn the_daemon_after_a_crash_stops_git_and_removes_the_diff_that_it_was_making() 
     let fixture = with_filter("30m");
     let _stop = StopDaemon(&fixture.home);
     fixture.nook(&["run", "do it"], 0);
-    let filter = fixture.recorded_pid_in("filter");
+    let filter = fixture.pid_in("filter");
     let daemon = pid_in_lock(&fixture.home).expect("a daemon runs");
     kill_process(daemon, Signal::KILL).expect("the signal should be sent");
     wait_for_end(daemon);
@@ -550,7 +529,7 @@ fn a_filter_that_outlives_the_agent_and_a_killed_daemon_is_stopped_by_the_next_o
     let own = format!("echo x > work; echo $PPID > '{agent}.new'; mv '{agent}.new' '{agent}'");
     fixture.agent.will_call(&[bash(&own)]);
     fixture.nook(&["run", "do it"], 0);
-    let [agent, filter] = ["agent-pid", "filter"].map(|name| fixture.recorded_pid_in(name));
+    let [agent, filter] = ["agent-pid", "filter"].map(|name| fixture.pid_in(name));
     let daemon = pid_in_lock(&fixture.home).expect("a daemon runs");
 
     // It gives the filter some seconds to end, and is killed before they are over.
@@ -636,7 +615,7 @@ fn a_note_from_before_the_agent_was_sent_back_survives_a_crash_of_the_daemon() {
     let note = with_note("Choose A or B.");
     fixture.agent.will_say_each(&[Some(&note)]);
     fixture.nook(&["run", "do it"], 0);
-    let agent = fixture.recorded_pid_in("agent-pid");
+    let agent = fixture.pid_in("agent-pid");
 
     let daemon = pid_in_lock(&fixture.home).expect("a daemon runs");
     kill_process(daemon, Signal::KILL).expect("the signal should be sent");

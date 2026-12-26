@@ -10,7 +10,8 @@
 //! killed.
 
 use std::collections::HashMap;
-use std::io;
+use std::io::{self, PipeReader};
+use std::path::{Path, PathBuf};
 use std::process::ExitStatus;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
@@ -18,13 +19,15 @@ use std::time::Duration;
 use pty_process::Pts;
 use rustix::io::Errno;
 use rustix::process::{Pid, Signal, kill_process_group, test_kill_process_group};
-use tokio::process::Command;
+use tokio::process::{Child, Command};
 use tokio::sync::{oneshot, watch};
 use tokio::task::spawn_blocking;
 use tokio::time::{Instant, sleep};
 
 use crate::Error;
+use crate::launch::{self, Launch, Output, not_started};
 use crate::left::Trace;
+use crate::paths::NookDir;
 use crate::room::Room;
 use crate::spawn;
 
@@ -96,19 +99,49 @@ impl ProcessGroup {
     fn spawn(mut command: Command, terminal: Option<Pts>) -> Result<(Self, Spawned), Error> {
         command.kill_on_drop(false);
         let program = command.as_std().get_program().to_owned();
-        let spawn_error = |source: io::Error| {
-            Error::failed(
-                format!("could not start {:?}", program.to_string_lossy()),
-                source,
-            )
-        };
         let may_lead_session = terminal.is_some();
-        let (mut child, pipe) = spawn::spawn_leader(command, terminal).map_err(spawn_error)?;
+        spawn::spawn_leader(command, terminal)
+            .and_then(|(child, pipe)| Self::lead(child, pipe, may_lead_session))
+            .map_err(|error| not_started(&program, error))
+    }
+
+    /// Like [`spawn`](Self::spawn), but the process first waits in the program `nook`, and becomes
+    /// `command` only once the returned [`Launch`] lets it go.
+    fn launch(
+        nook: Option<&Path>,
+        command: &Command,
+        output: Output,
+    ) -> Result<(Self, (Spawned, Launch)), Error> {
+        let program = command.as_std().get_program();
+        // It can be gone although it was there when the daemon started.
+        let nook = nook.filter(|nook| nook.exists()).ok_or_else(|| {
+            let why = "could not find the nook executable, which starts it";
+            not_started(program, io::Error::other(why))
+        })?;
+        let (mut waiting, terminal) = launch::waiting(nook, command, output);
+        waiting.kill_on_drop(false);
+        let may_lead_session = terminal.is_some();
+        let start = || {
+            let (child, pipe, socket) = spawn::spawn_leader_with_socket(waiting, terminal)?;
+            let (group, spawned) = Self::lead(child, pipe, may_lead_session)?;
+            // If this fails, the socket is closed, which ends the process.
+            let launch = Launch::new(program.to_owned(), socket)?;
+            Ok((group, (spawned, launch)))
+        };
+        start().map_err(|error| not_started(program, error))
+    }
+
+    /// The group that `child` leads, which has the write end of `pipe`.
+    fn lead(
+        mut child: Child,
+        pipe: PipeReader,
+        may_lead_session: bool,
+    ) -> io::Result<(Self, Spawned)> {
         let pgid = child
             .id()
             .and_then(|id| i32::try_from(id).ok())
             .and_then(Pid::from_raw)
-            .ok_or_else(|| spawn_error(io::Error::other("the process has no valid process ID")))?;
+            .ok_or_else(|| io::Error::other("the process has no valid process ID"))?;
         // Without it, the process runs as well.
         let trace = Trace::new(pipe)
             .inspect_err(|error| tracing::warn!(%error, "what a process leaves is not noticed"))
@@ -167,11 +200,13 @@ impl ProcessGroup {
         if self.is_gone() {
             return false;
         }
-        let is_member = |id| {
-            let group = nix::unistd::getpgid(Some(nix::unistd::Pid::from_raw(id)));
-            group.is_ok_and(|group| group.as_raw() == self.pgid.as_raw_pid())
-        };
-        process_ids().map_or(true, |ids| ids.into_iter().any(is_member))
+        process_ids().map_or(true, |ids| ids.into_iter().any(|id| self.has(id)))
+    }
+
+    /// Whether the process `id` is in the group.
+    pub(crate) fn has(&self, id: i32) -> bool {
+        let group = nix::unistd::getpgid(Some(nix::unistd::Pid::from_raw(id)));
+        group.is_ok_and(|group| group.as_raw() == self.pgid.as_raw_pid())
     }
 }
 
@@ -419,6 +454,8 @@ pub struct Supervisor {
     stopping: watch::Sender<bool>,
     /// Whether there is room for what is to start.
     room: Room,
+    /// The program in which a step [waits](launch), or `None` if its path is not known.
+    nook: Option<PathBuf>,
 }
 
 impl Default for Supervisor {
@@ -432,11 +469,29 @@ impl Supervisor {
     /// callers that run without a daemon can make their own.
     #[must_use]
     pub fn new() -> Self {
+        Self::with(launch::program::running())
+    }
+
+    /// Like [`new`](Self::new), for the daemon of `nook`. Its steps also start after another version
+    /// of `nook` was put in the place of its own.
+    pub(crate) fn of_daemon(nook: &NookDir) -> Self {
+        Self::with(launch::program::of_daemon(nook))
+    }
+
+    /// Like [`new`](Self::new), for a caller that is not the program `nook`. Its steps wait in
+    /// `nook`, which can be any program that does what [`launch::wait`] says.
+    #[must_use]
+    pub fn with_program(nook: PathBuf) -> Self {
+        Self::with(Some(nook))
+    }
+
+    fn with(nook: Option<PathBuf>) -> Self {
         Self {
             state: Mutex::new(State::Accepting(Vec::new())),
             agents: Mutex::default(),
             stopping: watch::Sender::new(false),
             room: Room::default(),
+            nook,
         }
     }
 
@@ -459,18 +514,24 @@ impl Supervisor {
         agents.iter().map(|id| id.cast_signed()).collect()
     }
 
-    /// Like [`Supervisor::spawn`], for the agent of a task, which is one of
-    /// [`Supervisor::agents`] until it is stopped.
-    pub(crate) fn spawn_agent(
+    /// Like [`Supervisor::spawn`], for a step of a task. The process [waits](launch) until the
+    /// returned [`Launch`] lets it go. Only then it becomes `command`, with the environment that is
+    /// set for it and nothing else.
+    ///
+    /// If it `is_agent`, it is one of [`Supervisor::agents`] until it is stopped.
+    pub(crate) fn launch(
         &self,
-        command: Command,
-        terminal: Option<Pts>,
-    ) -> Result<Spawned, Error> {
-        // Locked before it starts, so that it cannot ask for something before it is known.
-        let mut agents = self.lock_agents();
-        let spawned = self.spawn(command, terminal)?;
-        agents.push(spawned.pgid);
-        Ok(spawned)
+        command: &Command,
+        output: Output,
+        is_agent: bool,
+    ) -> Result<(Spawned, Launch), Error> {
+        let start = || ProcessGroup::launch(self.nook.as_deref(), command, output);
+        let (spawned, launch) = self.start(start)?;
+        if is_agent {
+            // It cannot ask for something before it is known, because it still waits.
+            self.lock_agents().push(spawned.pgid);
+        }
+        Ok((spawned, launch))
     }
 
     /// Starts `command` as the leader of a new process group, on the `terminal` if
@@ -484,13 +545,21 @@ impl Supervisor {
     ///
     /// Fails once shutdown has begun, or if the process cannot be started.
     pub fn spawn(&self, command: Command, terminal: Option<Pts>) -> Result<Spawned, Error> {
+        self.start(|| ProcessGroup::spawn(command, terminal))
+    }
+
+    /// Lets `start` start a group, which is known to the shutdown from then on.
+    fn start<T>(
+        &self,
+        start: impl FnOnce() -> Result<(ProcessGroup, T), Error>,
+    ) -> Result<T, Error> {
         let mut state = self.lock();
         let State::Accepting(groups) = &mut *state else {
             return Err(Error::daemon_stopping());
         };
-        let (group, spawned) = ProcessGroup::spawn(command, terminal)?;
+        let (group, started) = start()?;
         groups.push(group);
-        Ok(spawned)
+        Ok(started)
     }
 
     /// Terminates the process group `pgid`, which this supervisor started, and
@@ -581,6 +650,7 @@ impl Supervisor {
 
 #[cfg(test)]
 mod tests {
+    use std::process::Stdio;
     use std::time::{Duration, Instant};
 
     use nook_test_support::{
@@ -588,7 +658,7 @@ mod tests {
     };
     use tokio::process::Command;
 
-    use super::{ProcessGroup, Supervisor, parent_in, parents, process_ids, terminate};
+    use super::{Output, ProcessGroup, Supervisor, parent_in, parents, process_ids, terminate};
 
     const LONG: Duration = Duration::from_secs(30);
 
@@ -648,13 +718,15 @@ mod tests {
     #[tokio::test]
     async fn an_agent_is_known_from_its_start_until_it_is_stopped() {
         let supervisor = Supervisor::new();
-        let agent = || {
-            let spawned = supervisor.spawn_agent(endless_command(), None);
-            KillGroup(spawned.unwrap().pgid)
+        // They are known also while they wait.
+        let step = |is_agent| {
+            let output = Output::To([Stdio::null(), Stdio::null()]);
+            let launched = supervisor.launch(&endless_command(), output, is_agent);
+            let (spawned, waits) = launched.unwrap();
+            (KillGroup(spawned.pgid), waits)
         };
-        let (first, second) = (agent(), agent());
-        let check = supervisor.spawn(endless_command(), None).unwrap();
-        let _check = KillGroup(check.pgid);
+        let ((first, _waits), (second, _too)) = (step(true), step(true));
+        let _check = step(false);
         let ids = [&first, &second].map(|group| i32::try_from(group.0).unwrap());
 
         assert_eq!(supervisor.agents(), ids);

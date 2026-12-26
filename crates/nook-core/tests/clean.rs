@@ -15,7 +15,7 @@ use nook_core::supervisor::Supervisor;
 use nook_core::task::{Task, TaskId, TaskState};
 use nook_core::transition::Trigger;
 use nook_core::worktree::{self, KeptBecause, Outcome, Preparation, Teardown};
-use nook_test_support::{TempHome, TestRepo, git, run_until_stopped, worktree_paths};
+use nook_test_support::{TempHome, TestRepo, git, run_until_stopped, waiter, worktree_paths};
 
 /// More than any teardown here needs that is not stopped.
 const LONG: Duration = Duration::from_secs(60);
@@ -125,7 +125,7 @@ impl Fixture {
             copy: copy.iter().map(PathBuf::from).collect(),
             shared: shared.iter().map(PathBuf::from).collect(),
         };
-        let supervisor = Supervisor::new();
+        let supervisor = Supervisor::with_program(waiter());
         let logs = self.nook.task_logs(&self.project, task.id);
         tokio::runtime::Builder::new_current_thread()
             .enable_all()
@@ -186,7 +186,7 @@ impl Fixture {
     /// Cleans `task` with `command` as the teardown. In it, `HOME` is the directory of the
     /// test.
     fn tear_down(&mut self, task: &Task, command: &str) -> Result<worktree::Ended<Outcome>, Error> {
-        self.tear_down_within(task, command, LONG, &Supervisor::new())
+        self.tear_down_within(task, command, LONG, &Supervisor::with_program(waiter()))
     }
 
     fn tear_down_within(
@@ -774,7 +774,7 @@ fn the_worktree_goes_away_although_the_teardown_fails_or_takes_too_long() {
         let mut fixture = Fixture::new();
         let task = fixture.task_with_worktree("nook/1", &TO_PASSED);
 
-        let supervisor = Supervisor::new();
+        let supervisor = Supervisor::with_program(waiter());
         let cleaned = fixture.tear_down_within(&task, command, timeout, &supervisor);
 
         let cleaned = cleaned.unwrap();
@@ -924,7 +924,7 @@ fn a_task_stays_if_the_daemon_stops_before_its_teardown_has_ended() {
     let mut fixture = Fixture::new();
     let task = fixture.task_with_worktree("nook/1", &TO_PASSED);
     let before = fixture.refs_and_worktrees();
-    let supervisor = Supervisor::new();
+    let supervisor = Supervisor::with_program(waiter());
     runtime().block_on(supervisor.shutdown()).unwrap();
 
     let error = fixture.tear_down_within(&task, "touch HOME/seen", LONG, &supervisor);

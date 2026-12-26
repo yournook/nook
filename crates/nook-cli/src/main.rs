@@ -25,6 +25,7 @@ use clap::{CommandFactory, Parser, Subcommand};
 use nook_client::text::lines;
 use nook_client::{Address, Connection, EXIT_ALREADY_RUNNING};
 use nook_core::Error;
+use nook_core::launch::wait;
 use nook_core::project::{Project, ProjectName};
 use nook_core::protocol::{ListedProject, ProjectKey};
 use nook_core::status::TaskDetails;
@@ -130,6 +131,12 @@ impl Here {
 }
 
 fn main() -> ExitCode {
+    // Not a command of the enum above, because what follows is the command of a step as it is, and
+    // it should start as if this were not here.
+    let mut args = std::env::args_os().skip(1);
+    if args.next().is_some_and(|first| first == wait::NAME) {
+        return wait::run(args);
+    }
     let Cli { host, command } = Cli::parse();
     // The others run in the background, or are about the version already.
     let is_for_tasks = !matches!(

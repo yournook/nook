@@ -40,7 +40,7 @@ pub use locked::Locked;
 pub use other_agent::{OTHER_AGENT, OtherAgent};
 pub use process::{
     child_processes, end_with_the_parent, is_live_process, kill_process_group,
-    live_processes_in_group, starting, stderr_of, stdout_of,
+    live_processes_in_group, starting, stderr_of, stdout_of, waiter,
 };
 pub use repo::TestRepo;
 pub use shell::{

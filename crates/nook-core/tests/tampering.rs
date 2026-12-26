@@ -15,7 +15,7 @@ use nook_core::scheduler::{NewTask, Scheduler, Work};
 use nook_core::store::EventStore;
 use nook_core::supervisor::Supervisor;
 use nook_core::task::{Task, TaskId, TaskState};
-use nook_test_support::{TempHome, TestRepo, wait_for_a_new_second};
+use nook_test_support::{TempHome, TestRepo, wait_for_a_new_second, waiter};
 
 const LONG: Duration = Duration::from_secs(60);
 
@@ -64,7 +64,11 @@ impl Fixture {
         let store = EventStore::open(&nook, &project).unwrap();
         let path = std::env::var("PATH").unwrap();
         let environment: Environment = [("PATH", path)].into_iter().collect();
-        let scheduler = Scheduler::new(nook, Arc::new(Supervisor::new()), environment);
+        let scheduler = Scheduler::new(
+            nook,
+            Arc::new(Supervisor::with_program(waiter())),
+            environment,
+        );
         Self {
             home,
             repo,

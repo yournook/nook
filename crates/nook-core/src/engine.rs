@@ -403,12 +403,14 @@ impl Engine {
 #[cfg(test)]
 mod tests {
     use std::pin::pin;
+    use std::process::Stdio;
     use std::task::{Context, Waker};
 
     use nook_test_support::run_until_stopped;
     use tokio::process::Command;
 
     use super::Engine;
+    use crate::launch::Output;
     use crate::peer::Peer;
     use crate::project::ProjectName;
     use crate::protocol::{Reply, Request, Response};
@@ -456,7 +458,9 @@ mod tests {
         let supervisor = engine.scheduler.supervisor();
         let mut command = Command::new("sh");
         command.args(["-c", &format!("exec {}", run_until_stopped())]);
-        let id = supervisor.spawn_agent(command, None).unwrap().pgid;
+        let output = Output::To([Stdio::null(), Stdio::null()]);
+        let (spawned, _waits) = supervisor.launch(&command, output, true).unwrap();
+        let id = spawned.pgid;
         let agent = Peer::with_id(id);
 
         let while_it_runs = [

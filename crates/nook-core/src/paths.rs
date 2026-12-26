@@ -18,6 +18,7 @@
 //! ├── ssh-<hash>                        # the socket of a login to another machine
 //! ├── update-check.json                 # whether there is a newer version of nook
 //! ├── replaced-nook                     # the program before the last update
+//! ├── daemon-nook                       # that of the daemon, on macOS
 //! ├── projects/<project>/
 //! │   ├── nook.db
 //! │   ├── git.lock                  # held while worktrees or branches change
@@ -194,6 +195,11 @@ impl NookDir {
     #[must_use]
     pub fn replaced_program(&self) -> PathBuf {
         self.root.join("replaced-nook")
+    }
+
+    /// The program of the daemon that runs, which it [keeps](crate::launch::program) on macOS.
+    pub(crate) fn daemon_program(&self) -> PathBuf {
+        self.root.join("daemon-nook")
     }
 
     /// The directory holding the data of `project`.
@@ -376,6 +382,7 @@ mod tests {
         assert_eq!(nook.ssh_control(), Path::new("/n/ssh-"));
         assert_eq!(nook.update_check(), Path::new("/n/update-check.json"));
         assert_eq!(nook.replaced_program(), Path::new("/n/replaced-nook"));
+        assert_eq!(nook.daemon_program(), Path::new("/n/daemon-nook"));
         assert_eq!(nook.worktrees(&project), Path::new("/n/worktrees/app"));
         assert_eq!(nook.trial(&project).root(), Path::new("/n/trials/app"));
         assert_eq!(nook.trial_tmp(&project), Path::new("/n/tmp/app/trial"));

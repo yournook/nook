@@ -1,5 +1,6 @@
 use std::io;
 use std::os::unix::process::parent_id;
+use std::path::PathBuf;
 use std::process::{Command, Output, Stdio, exit};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::thread;
@@ -15,6 +16,12 @@ static STARTING: Mutex<()> = Mutex::new(());
 /// what the step has left. A `git` of another test would then look like one of the step.
 pub fn starting() -> MutexGuard<'static, ()> {
     STARTING.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// The program in which a step waits until its process group is recorded, for the `Supervisor` of a
+/// test that is not the program `nook`. It has the same code as `nook`.
+pub fn waiter() -> PathBuf {
+    env!("NOOK_TEST_WAITER").into()
 }
 
 /// Runs `command`, whose input is set, until it ends, and returns what it printed. Like

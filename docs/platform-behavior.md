@@ -7,7 +7,7 @@ sections 7 to 12 are for the interactive sessions of Phase 2 (#86). Sections 13 
 15 are about terminals and section 14 about pipes. These were measured by hand.
 Section 16 is about what a step leaves running, and the tests of `nook` check it.
 Sections 17 to 21 are about the disk and the memory that tasks use (#482), and were
-measured by hand.
+measured by hand. Section 22 is about a daemon that dies while it starts a step.
 
 Each experiment is a test in `crates/nook-platform-experiments/tests/`. The
 **Platform experiments** workflow runs all of them, the slow ones included, on
@@ -985,3 +985,55 @@ changes. That was not tried, because it could make a service of the system grow.
 
 **Decision.** Nook does nothing about `fseventsd`. It does not watch directories itself, and it
 never stops a process of the system.
+
+## 22. A daemon that dies while it starts a step
+
+Tests: `crates/nook-cli/tests/launch.rs`, on the real `nook`, and those of `launch.rs` and
+`recovery/teardown.rs` in `crates/nook-core/src`. The times were measured by hand on macOS 26.7.4.
+
+The next daemon finds the processes of a step through the process group that was recorded. The
+ID of the group is known only once the process has started, and to record it takes some
+milliseconds, or longer on a slow disk. A daemon that was killed in between left a process that
+nobody knew.
+
+So the process of a step first runs `nook` itself, as `nook __launch`. It waits for the daemon, and
+becomes the command of the step with `exec` once the group is recorded. The two talk through a pair
+of sockets, and the process has its end as its standard input until then. If the daemon is gone, or
+the group could not be recorded, the process reads the end of the input and exits. The command then
+never ran.
+
+**What the command sees of it.** Nothing, on either system. `exec` keeps the process ID, the group,
+the session, the terminal with its size and the input that was typed already, the environment, and
+the directory. The standard input is replaced, and the sockets close. The signals and their mask
+are as after any other start, because the standard library resets them before `exec`. The error for a
+command that does not exist is the same, because the process sends its number to the daemon.
+
+**What it costs.** `/usr/bin/true` from its start to its exit, 400 times each, in turn:
+
+| | Median | 90% are faster than |
+| --- | --- | --- |
+| Started directly | 1.1 ms | 1.2 ms |
+| Through `nook`, built for a release | 3.7 ms | 4.0 ms |
+
+**Why `nook` waits and not the process that `fork` made.** That one still has every file of the
+daemon, such as its lock and the sockets of other steps, so a daemon that dies would not be noticed.
+It may call only few functions, and Nook could make it wait only with `unsafe` code. A shell that
+waits would change variables such as `SHLVL`, and a missing command would be an exit code.
+
+**The program** has to be that of the daemon. While tasks run, an update or a rollback can put
+another version in its place, and `brew upgrade` deletes it. An older version cannot wait. On
+Linux, `/proc/self/exe` leads to the file of the daemon also after that. macOS has nothing like it, so
+the daemon gives its file a second name when it starts, `~/.nook/daemon-nook`, which keeps the file.
+It is a hard link and takes no space of its own. If `~/.nook` is on another disk, it is a copy. If
+neither can be made, the log says so, and the path of `nook` is used. If no program that can wait is
+there, the step fails, and the reason of the task says so.
+
+**If something kills the process while it waits,** such as the system when memory is short, the
+command never ran. So this is an error of the task and not a gate or a setup that failed.
+
+**A teardown that was running already** at the crash is stopped by the next daemon too. Its task was
+over before it began, so no active task leads to it, and its record can be old. The teardown can have
+ended long ago while the worktree stayed, and another program can have the ID of its group. So the
+next daemon stops the group only if one of its processes works in the worktree or in the directory
+for the temporary files of the task. If none does, the group goes on, and the task lists its processes
+under `still ran afterwards`. The teardown runs again when the worktree is removed the next time.

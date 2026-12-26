@@ -16,7 +16,7 @@ use nook_core::store::EventStore;
 use nook_core::supervisor::Supervisor;
 use nook_core::task::{Task, TaskState};
 use nook_core::worktree;
-use nook_test_support::{TempHome, TestRepo, wait_while_larger};
+use nook_test_support::{TempHome, TestRepo, wait_while_larger, waiter};
 
 const LONG: Duration = Duration::from_secs(60);
 
@@ -59,7 +59,11 @@ async fn run_task(files: &[(&str, &[u8])], setup: &str, agent: &str, checks: [&s
     ]
     .into_iter()
     .collect();
-    let scheduler = Scheduler::new(nook.clone(), Arc::new(Supervisor::new()), environment);
+    let scheduler = Scheduler::new(
+        nook.clone(),
+        Arc::new(Supervisor::with_program(waiter())),
+        environment,
+    );
     let store = EventStore::open(&nook, &project).unwrap();
 
     let id = scheduler

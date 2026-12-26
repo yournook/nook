@@ -18,7 +18,7 @@ use nook_core::task::{Task, TaskId, TaskState};
 use nook_core::transition::Trigger;
 use nook_core::worktree::{self, Preparation};
 use nook_test_support::{
-    TempHome, TestRepo, kill_process_group, live_processes_in_group, run_until_stopped,
+    TempHome, TestRepo, kill_process_group, live_processes_in_group, run_until_stopped, waiter,
 };
 
 const MINIMAL: &str = r#"
@@ -93,7 +93,7 @@ impl Fixture {
     /// Prepares the worktree, after the earlier preparation if there was one.
     fn prepare(&mut self) -> Result<(), Error> {
         let earlier = self.last_prepared();
-        let supervisor = Supervisor::new();
+        let supervisor = Supervisor::with_program(waiter());
         let logs = self.logs();
         tokio::runtime::Builder::new_current_thread()
             .enable_all()

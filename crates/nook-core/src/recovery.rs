@@ -8,11 +8,13 @@
 //! stops the group first, then records the refs that changed since the run read them, as
 //! that daemon would have (see [`refs`](crate::refs)), and what becomes of the task, see [`left`].
 //! Queued tasks are left as they are, for the [`Scheduler`](crate::scheduler::Scheduler) to start.
-//! A [trial](crate::trial) of an earlier daemon is stopped and removed.
+//! A [trial](crate::trial) of an earlier daemon is stopped and removed. So is a [`teardown`] stopped
+//! that ran for a task that is over.
 
 pub(crate) mod event;
 pub(crate) mod kept;
 mod left;
+mod teardown;
 
 use std::io;
 use std::path::{Path, PathBuf};
@@ -30,6 +32,7 @@ use crate::task_log;
 use crate::trial;
 
 use left::Left;
+use teardown::Teardown;
 
 /// How the reason begins that is recorded for each task that an earlier daemon left active.
 pub const REASON: &str = "daemon stopped unexpectedly";
@@ -69,6 +72,8 @@ struct Orphans {
     git_dir: PathBuf,
     store: EventStore,
     tasks: Vec<(Task, Option<ProcessGroupStarted>)>,
+    /// Those of the tasks that are over.
+    teardowns: Vec<Teardown>,
 }
 
 /// Stops the process groups of the tasks that an earlier daemon left active
@@ -155,8 +160,10 @@ async fn recover_in(
         git_dir,
         mut store,
         tasks,
+        teardowns,
     } in orphans
     {
+        teardown::stop(teardowns, nook, &project, &mut store, boot.is_some()).await;
         for (task, group) in tasks {
             trim_logs(&nook.task_logs(&project, task.id), &store, &task);
             let left = Left {
@@ -167,10 +174,7 @@ async fn recover_in(
                 still_runs: group.and_then(|group| still_runs(&group, boot)),
             };
             let settled = left.settle(&mut store);
-            // Usually gone already. A task that had none is no failure either.
-            let _ = std::fs::remove_file(nook.task_index(&project, task.id));
-            let _ = std::fs::remove_file(nook.changes_index(&project, task.id));
-            let _ = std::fs::remove_dir_all(nook.changes_objects(&project, task.id));
+            remove_git_files(nook, &project, task.id);
             match settled {
                 Ok(now) => {
                     tracing::warn!(
@@ -195,6 +199,14 @@ async fn recover_in(
         }
     }
     Ok(to_check)
+}
+
+/// Removes the files that Git needed only while the task `id` was active.
+fn remove_git_files(nook: &NookDir, project: &ProjectName, id: TaskId) {
+    // Usually gone already. A task that had none is no failure either.
+    let _ = std::fs::remove_file(nook.task_index(project, id));
+    let _ = std::fs::remove_file(nook.changes_index(project, id));
+    let _ = std::fs::remove_dir_all(nook.changes_objects(project, id));
 }
 
 /// That a process of `group`, or of the one beside it, may still run after it was to be stopped, if
@@ -232,8 +244,10 @@ fn find_orphans(
     let store = EventStore::open(nook, &project.name)?;
     let mut tasks = Vec::new();
     let mut pgids = Vec::new();
+    let mut teardowns = Vec::new();
     for task in store.tasks()? {
         if !task.state.is_active() {
+            teardowns.extend(teardown::find(&store, task, boot)?);
             continue;
         }
         let group = store.history(task.id)?.process_group;
@@ -249,6 +263,7 @@ fn find_orphans(
         git_dir: project.git_dir.clone(),
         store,
         tasks,
+        teardowns,
     };
     Ok((orphans, pgids))
 }

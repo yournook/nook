@@ -10,7 +10,7 @@ use std::io::{BufRead as _, BufReader, ErrorKind, Read as _, Write as _};
 use std::os::unix::fs::{PermissionsExt as _, symlink};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output, Stdio};
+use std::process::{Child, Command, Output, Stdio};
 use std::thread;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -468,15 +468,12 @@ fn without_another_address_the_files_are_those_of_one_release_on_github() {
     assert_eq!(machine.version(), format!("nook {NEW}\n"));
 }
 
-#[test]
-fn an_update_leaves_an_active_task_alone_and_the_new_version_runs_afterwards() {
-    let machine = Machine::new();
-    let _stop = StopDaemon(&machine.home);
-    machine.publish_new();
-    let go = machine.path("go");
+/// Starts a task whose agent waits for the file `go`, and then has a gate. Returns `nook`, which
+/// waits for the result, once the agent runs.
+fn start_task(machine: &Machine, go: &Path) -> Child {
     let agent = FakeAgent::new()
         .step(Step::RecordArgs)
-        .step(Step::WaitForFile(go.clone()))
+        .step(Step::WaitForFile(go.to_owned()))
         .write("new.txt", "text")
         .write_to(machine.home.path());
     let repo = TestRepo::init(machine.path("repo"));
@@ -498,6 +495,42 @@ fn an_update_leaves_an_active_task_alone_and_the_new_version_runs_afterwards() {
         .expect("nook should run");
     let started = machine.path("agent-records/args");
     wait_until(LONG, || started.exists().then_some(()).ok_or(&started));
+    run
+}
+
+/// The older version does not know how a step of the newer one starts.
+#[test]
+fn the_steps_of_an_active_task_still_start_after_going_back_to_an_older_version() {
+    let machine = Machine::new();
+    let _stop = StopDaemon(&machine.home);
+    let older = machine.fake_nook(OLD).replace(
+        "#!/bin/sh\n",
+        "#!/bin/sh\nif [ \"$1\" = __launch ]; then exit 2; fi\n",
+    );
+    fs::create_dir_all(machine.home.nook_dir()).expect("the directory should be created");
+    machine.place_text(&older, &machine.kept());
+    let go = machine.path("go");
+    let run = start_task(&machine, &go);
+    let before = pid_in_lock(&machine.home).expect("the daemon should run");
+
+    let said = succeeded(&machine.nook(&["self", "rollback"]));
+
+    assert!(said.contains("1 task(s) are active."), "{said}");
+    assert_eq!(machine.version(), format!("nook {OLD}\n"));
+    fs::write(go, "").expect("the file should be written");
+    // The gate starts only now.
+    let result = succeeded(&run.wait_with_output().expect("nook should end"));
+    assert!(result.contains("task 1 passed"), "{result}");
+    machine.wait_for_daemon_of(OLD, before);
+}
+
+#[test]
+fn an_update_leaves_an_active_task_alone_and_the_new_version_runs_afterwards() {
+    let machine = Machine::new();
+    let _stop = StopDaemon(&machine.home);
+    machine.publish_new();
+    let go = machine.path("go");
+    let run = start_task(&machine, &go);
     let before = pid_in_lock(&machine.home).expect("the daemon should run");
 
     let said = succeeded(&machine.nook(&["self", "update"]));

@@ -59,9 +59,9 @@ pub(super) async fn run<T: Send + 'static>(
         spawn::pipe().map_err(|error| Error::failed("could not open a pipe", error))?;
     let mut leader = Command::new("/bin/sh");
     leader.args(["-c", LEADER]);
-    leader.stdout(read).stderr(Stdio::null());
+    let output = [read.into(), Stdio::null()];
     let (started, group) = oneshot::channel();
-    let mut command = StepCommand::without_logs("during-diff", leader);
+    let mut command = StepCommand::without_logs("during-diff", leader, output);
     command.beside = beside;
     command.started = Some(started);
     // A task of its own, because it is left alone if git cannot be stopped.
@@ -77,9 +77,12 @@ pub(super) async fn run<T: Send + 'static>(
     }
     // The group is gone, so git has ended and no other one starts.
     let worked = worked.await.expect("it does not panic");
-    let worked = worked.expect("the step has started");
+    // There is none if the step was over before the leader ran.
+    let not_begun = || Err(Error::other("git was stopped before it started"));
     Ok(match ended.end? {
         End::TimedOut => Worked::TimedOut,
-        End::Exited(_) | End::Interrupted | End::Finished => Worked::Done(worked),
+        End::Exited(_) | End::Interrupted | End::Finished => {
+            Worked::Done(worked.unwrap_or_else(not_begun))
+        }
     })
 }

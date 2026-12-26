@@ -388,6 +388,9 @@ pub struct Task {
     /// so a [`Snapshot`](crate::protocol::Snapshot) does not have it.
     #[serde(skip)]
     pub from_file: Option<Box<FromFile>>,
+    /// The agent of its last run that has one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent: Option<String>,
     /// The first line of the last note that an agent left, until a person decides about
     /// the task.
     pub note: Option<String>,
@@ -434,6 +437,11 @@ impl Task {
     #[must_use]
     pub fn never_ran(&self) -> bool {
         self.state.is_pending() && self.runs == 1
+    }
+
+    /// The number of the issue that it is from.
+    pub(crate) fn issue_number(&self) -> Option<u64> {
+        self.issue.as_ref().map(|issue| issue.number)
     }
 
     /// Whether the labels of its issue on GitHub still change its priority. That is so until
@@ -596,6 +604,7 @@ pub(crate) mod samples {
             issue_change: IssueChange::default(),
             given_title: None,
             from_file: None,
+            agent: None,
             note: None,
             account: None,
             stopped_at_limit: None,

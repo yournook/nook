@@ -51,7 +51,7 @@ fn file(again: bool) -> GivenFile {
 }
 
 fn plan(entries: &[PlannedTask], there: &[Task]) -> FilePlan {
-    FilePlan::of(Some(&file(false)), entries, there, &BTreeMap::new())
+    FilePlan::of(Some(&file(false)), entries, there)
 }
 
 /// What happens to which task, with the name in the file.
@@ -70,8 +70,7 @@ fn named(name: &str) -> Option<String> {
 /// The change of the only key of the entry `old` of `task` that `new` has another value for.
 #[track_caller]
 fn only_change(task: &Task, new: PlannedTask) -> (Key, Option<String>, Option<String>) {
-    let agents = BTreeMap::from([(task.id, "chosen".to_owned())]);
-    let plan = FilePlan::of(Some(&file(false)), &[new], [task], &agents);
+    let plan = FilePlan::of(Some(&file(false)), &[new], [task]);
     let [step] = &plan.steps()[..] else {
         panic!("{plan:?}");
     };
@@ -94,10 +93,12 @@ fn each_key_with_another_value_is_named_with_what_was_there() {
         title: Some("Old".parse().unwrap()),
         ..entry("api")
     };
-    // By hand, somebody has given it another priority and other tasks to wait for since.
+    // By hand, somebody has given it another priority, other tasks to wait for, and another agent
+    // since.
     let task = Task {
         after: vec![id(8), id(9)],
         priority: Priority::Urgent,
+        agent: Some("chosen".to_owned()),
         ..task(3, Waiting, &old)
     };
     let text = |text: &str| Some(text.to_owned());
@@ -186,13 +187,55 @@ fn a_task_that_it_waits_for_is_called_as_in_the_file() {
 }
 
 #[test]
-fn an_agent_that_nobody_knows_anymore_is_the_one_that_the_file_named() {
+fn a_text_that_a_person_wrote_is_named_whenever_it_gets_lost() {
     let old = PlannedTask {
-        agent: Some("plain".to_owned()),
+        issue: Some(5),
         ..entry("api")
     };
-    let steps = plan(&[entry("api")], &[task(1, Queued, &old)]).steps();
-    assert_eq!(steps[0].fields[0].from.as_deref(), Some("plain"));
+    let by_hand = Task {
+        prompt: Some("By hand".to_owned()),
+        has_own_prompt: true,
+        ..task(3, Waiting, &old)
+    };
+    let text = |text: &str| Some(text.to_owned());
+    let another_issue = PlannedTask {
+        issue: Some(6),
+        ..old.clone()
+    };
+    let with_priority = PlannedTask {
+        priority: Priority::Low,
+        ..old.clone()
+    };
+    let with_prompt = PlannedTask {
+        prompt: text("Other"),
+        ..old
+    };
+
+    let lost = (Key::Prompt, text("By hand"), text("Other"));
+    assert_eq!(only_change(&by_hand, with_prompt), lost);
+    let steps = plan(
+        std::slice::from_ref(&another_issue),
+        std::slice::from_ref(&by_hand),
+    )
+    .steps();
+    let change = |key, from, to| FieldChange { key, from, to };
+    assert_eq!(
+        steps[0].fields,
+        [
+            change(Key::Prompt, text("By hand"), text("Do api")),
+            change(Key::Issue, text("#5"), text("#6")),
+        ]
+    );
+    // It stays with anything else that the file says anew.
+    let (key, ..) = only_change(&by_hand, with_priority);
+    assert_eq!(key, Key::Priority);
+    // Nobody wrote the text of this one, so only the issue is another one.
+    let as_created = Task {
+        has_own_prompt: false,
+        ..by_hand
+    };
+    let (key, ..) = only_change(&as_created, another_issue);
+    assert_eq!(key, Key::Issue);
 }
 
 #[test]
@@ -316,11 +359,11 @@ fn only_the_tasks_of_the_same_file_and_of_the_last_time_count() {
     assert_eq!((found.round, found.is_new), (2, false));
     assert_eq!(short(&found), [(What::Change, Some(4), named("api"))]);
 
-    let again = FilePlan::of(Some(&file(true)), &[changed], &there, &BTreeMap::new());
+    let again = FilePlan::of(Some(&file(true)), &[changed], &there);
     assert_eq!((again.round, again.is_new), (3, true));
     assert_eq!(short(&again), [(What::Create, None, named("api"))]);
 
-    let without = FilePlan::of(None, &[entry("api")], &there, &BTreeMap::new());
+    let without = FilePlan::of(None, &[entry("api")], &there);
     assert!(without.is_new);
     assert_eq!(short(&without), [(What::Create, None, named("api"))]);
 }

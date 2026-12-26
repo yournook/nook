@@ -29,7 +29,6 @@ use crate::protocol::Request;
 use crate::protocol::Response;
 use crate::queue::Priority;
 use crate::status::TaskReport;
-use crate::store::EventStore;
 use crate::task::{Task, TaskId, TaskTitle};
 
 /// One of the tasks that a client asks for with [`Request::RunAll`].
@@ -185,9 +184,7 @@ impl Scheduler {
         }
         let (registered, loaded) = &load_project(&self.0.nook, project)?;
         let mut store = self.open_store(project)?;
-        let there = store.tasks()?;
-        let agents = agents_of(file, &there, &store)?;
-        let plan = FilePlan::of(file, tasks, &there, &agents);
+        let plan = FilePlan::of(file, tasks, &store.tasks()?);
         let mut mistakes = Mistakes::default();
         let needs = needs(tasks, &mut mistakes);
         let checked = self.check_all(registered, &loaded.config, (tasks, &plan), &mut mistakes);
@@ -204,11 +201,10 @@ impl Scheduler {
         let closed_issues = closed.map(|named| named.issue.number).collect();
 
         // GitHub can have taken long to answer. Another client can have given the file since, a
-        // task can have started, and somebody can have changed one.
-        let agents = agents_of(file, &store.tasks()?, &store)?;
+        // task can have started, and somebody can have changed one. From here on nobody can.
         let mut attempt = store.attempt()?;
         let before = attempt.tasks().clone();
-        let now = FilePlan::of(file, tasks, before.values(), &agents);
+        let now = FilePlan::of(file, tasks, before.values());
         let difference = now.steps();
         // With a mistake, nothing is applied anyway, and the user has to hear of that first.
         if difference != plan.steps() && mistakes.0.is_empty() {
@@ -345,28 +341,6 @@ impl Scheduler {
             issue,
         }
     }
-}
-
-/// The agents of the tasks from `file`. Another one can have been chosen for a task since the file
-/// was given.
-fn agents_of(
-    file: Option<&GivenFile>,
-    there: &[Task],
-    store: &EventStore,
-) -> Result<BTreeMap<TaskId, String>, Error> {
-    let mut agents = BTreeMap::new();
-    let Some(file) = file else {
-        return Ok(agents);
-    };
-    let from_it = there.iter().filter(|task| {
-        let from = task.from_file.as_ref();
-        from.is_some_and(|from| from.path == file.path)
-    });
-    for task in from_it {
-        let agent = store.history(task.id)?.agent().map(str::to_owned);
-        agents.extend(agent.map(|agent| (task.id, agent)));
-    }
-    Ok(agents)
 }
 
 /// The places of the tasks in the list that each of `tasks` needs. Notes a name that two have

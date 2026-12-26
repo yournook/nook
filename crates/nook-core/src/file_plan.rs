@@ -5,11 +5,12 @@
 //! that has not changed at all, because nothing else tells which one it is.
 //!
 //! An entry is compared with what the file said before, and not with the task. So what a person
-//! changed about the task by hand stays, unless the file says something new about it.
+//! changed about the task by hand stays, unless the file says something new about it. The
+//! difference shows what the task has now, because that is what gets lost.
 
 pub(crate) mod event;
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::HashMap;
 
 use serde::{Deserialize, Serialize};
 
@@ -167,13 +168,12 @@ pub(crate) struct FilePlan {
 }
 
 impl FilePlan {
-    /// Compares the `entries` of `file` with the tasks `there`. `agents` has the agents of those
-    /// from the file, which no [`Task`] knows. Without a file, all are created.
+    /// Compares the `entries` of `file` with the tasks `there`. Everything that is compared is in
+    /// those, so it is all from the same moment. Without a file, all are created.
     pub(crate) fn of<'a>(
         file: Option<&GivenFile>,
         entries: &[PlannedTask],
         there: impl IntoIterator<Item = &'a Task>,
-        agents: &BTreeMap<TaskId, String>,
     ) -> Self {
         let from_it = there.into_iter().filter_map(|task| {
             let from = task.from_file.as_deref()?;
@@ -202,7 +202,7 @@ impl FilePlan {
                 continue;
             };
             let (task, from) = known.remove(place);
-            let fields = changed(task, agents.get(&task.id), &from.entry, entry, &names);
+            let fields = changed(task, &from.entry, entry, &names);
             let what = if task.never_ran() {
                 What::Change
             } else if task.state.is_closed() {
@@ -256,11 +256,10 @@ fn title_of(entry: &PlannedTask) -> String {
     first.map_or_else(issue, |line| line.trim().to_owned())
 }
 
-/// What the entry `new` of `task` says otherwise than the `old` one. `agent` is the one that the
-/// task has now, if that is known, and `names` are those of the tasks of the file.
+/// What the entry `new` of `task` says otherwise than the `old` one. `names` are those of the tasks
+/// of the file.
 fn changed(
     task: &Task,
-    agent: Option<&String>,
     old: &PlannedTask,
     new: &PlannedTask,
     names: &HashMap<TaskId, String>,
@@ -275,14 +274,21 @@ fn changed(
         read: _,
         after,
         branch,
-        agent: new_agent,
+        agent,
         scope,
         title,
         priority,
     } = new;
     let issue_text = |issue: Option<u64>| issue.map(|number| format!("#{number}"));
     let title_text = |title: &Option<_>| title.clone().map(String::from);
-    let agent = agent.or(old.agent.as_ref()).cloned();
+    // What a person wrote is all that the task is asked, also instead of the text of the issue. It
+    // is lost with another issue too, because the agent would not hear of that otherwise.
+    let is_prompt_same = old.prompt == *prompt && (old.issue == *issue || !task.has_own_prompt);
+    let asked = if task.has_own_prompt {
+        &task.prompt
+    } else {
+        &old.prompt
+    };
     let waits_for = task.after.iter().map(|on| match names.get(on) {
         Some(name) => Needed::Name(name.clone()),
         None => Needed::Task(*on),
@@ -293,12 +299,7 @@ fn changed(
             changes.push(FieldChange { key, from, to });
         }
     };
-    compare(
-        Key::Prompt,
-        old.prompt == *prompt,
-        old.prompt.clone(),
-        prompt.clone(),
-    );
+    compare(Key::Prompt, is_prompt_same, asked.clone(), prompt.clone());
     compare(
         Key::Issue,
         old.issue == *issue,
@@ -319,9 +320,9 @@ fn changed(
     );
     compare(
         Key::Agent,
-        old.agent == *new_agent,
-        agent,
-        new_agent.clone(),
+        old.agent == *agent,
+        task.agent.clone(),
+        agent.clone(),
     );
     compare(
         Key::Scope,

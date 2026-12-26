@@ -263,6 +263,7 @@
         "needs_agreement": true
       },
       "given_title": "Fix \"it\"",
+      "agent": "claude",
       "note": "the docs",
       "account": "00c0ffee",
       "stopped_at_limit": {
@@ -569,6 +570,7 @@
         ],
         "needs_agreement": true
       },
+      "agent": "claude",
       "note": "the docs",
       "account": "00c0ffee",
       "stopped_at_limit": {

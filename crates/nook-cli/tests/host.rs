@@ -434,6 +434,33 @@ fn a_task_is_started_and_decided_on_another_machine() {
 }
 
 #[test]
+fn a_file_for_another_machine_needs_no_repository_here_but_is_known_again_only_in_one() {
+    let fixture = Fixture::with_a_project();
+    let _stop = StopDaemon(&fixture.there);
+    fixture.finish();
+    let here = fixture.here.path().join("repo");
+    fs::write(here.join("plan.toml"), "[[task]]\nprompt = \"one\"\n").unwrap();
+    let is_known = || {
+        let said = fixture.nook(&["run", "--file", "plan.toml"]);
+        said.contains("was given before and has not changed")
+    };
+    assert!(!is_known());
+    assert!(!is_known());
+
+    // One that Git cannot use is none either.
+    let git = here.join(".git");
+    fs::write(&git, "gitdir: /nowhere\n").unwrap();
+    assert!(!is_known());
+    fs::remove_file(&git).unwrap();
+
+    let mut init = fixture.here.command("git");
+    init.args(["init", "-q"]).current_dir(&here);
+    succeed(&init.output().unwrap());
+    assert!(!is_known());
+    assert!(is_known());
+}
+
+#[test]
 fn a_connection_that_breaks_keeps_the_task_and_the_screen() {
     let fixture = Fixture::with_a_project();
     let _stop = StopDaemon(&fixture.there);

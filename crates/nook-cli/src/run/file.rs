@@ -11,7 +11,7 @@ use anyhow::{Context, anyhow, bail};
 use nook_client::text::one_line;
 use nook_client::{self as client, Address};
 use nook_core::file_plan::{GivenFile, Step};
-use nook_core::project::find_repository;
+use nook_core::project::{find_repository, worktree_root};
 use nook_core::protocol::{Request, Response};
 use nook_core::scheduler::{Mistake, PlannedTask, RequestedTask};
 use nook_core::task::TaskId;
@@ -67,7 +67,7 @@ pub(super) fn run(daemon: &Address, path: &Path, options: Options) -> anyhow::Re
         here: Here::open(daemon)?,
         shown,
         file,
-        path: in_repository(path)?,
+        path: in_repository(daemon, path)?,
         options,
     };
     let asks =
@@ -107,15 +107,22 @@ pub(super) fn run(daemon: &Address, path: &Path, options: Options) -> anyhow::Re
 }
 
 /// The path of the file at `path` from the root of its worktree, by which Nook finds its tasks
-/// again. `None` if that is no worktree of the repository of the current directory. It is the
-/// same in every worktree, and however the user wrote it.
-fn in_repository(path: &Path) -> anyhow::Result<Option<String>> {
-    let has_git = |dir: &&Path| dir.join(".git").exists();
+/// again. `None` if that is no worktree of the repository of the current directory, whose project
+/// `daemon` has. It is the same in every worktree, and however the user wrote it.
+fn in_repository(daemon: &Address, path: &Path) -> anyhow::Result<Option<String>> {
+    let has_git = |dir: &Path| dir.join(".git").exists();
     let dir = current_dir()?;
-    // If the project is on another machine, there can be no repository here.
-    let is_in_one = dir.ancestors().any(|dir| has_git(&dir));
+    let is_elsewhere = || matches!(daemon, Address::Ssh(_)) || !dir.ancestors().any(has_git);
+    let repository = match find_repository(&dir) {
+        Ok(repository) => repository,
+        // The project is on another machine, to which a socket can lead too. So this one need not
+        // have a repository here.
+        Err(_) if is_elsewhere() => return Ok(None),
+        // The daemon has just found it. Without it, all tasks would be created once more.
+        Err(error) => return Err(error.into()),
+    };
     // `plan.toml` alone has an empty parent, which is the current directory.
-    let (true, Some(parent), Some(name)) = (is_in_one, path.parent(), path.file_name()) else {
+    let (Some(parent), Some(name)) = (path.parent(), path.file_name()) else {
         return Ok(None);
     };
     let parent = dir.join(parent).canonicalize();
@@ -127,14 +134,16 @@ fn in_repository(path: &Path) -> anyhow::Result<Option<String>> {
     } else {
         file.canonicalize().unwrap_or(file)
     };
-    let repository = find_repository(&dir)?;
-    for root in parent.ancestors().filter(has_git) {
-        if find_repository(root)? == repository {
-            let within = file.strip_prefix(root).ok().and_then(Path::to_str);
-            return Ok(within.map(str::to_owned));
-        }
-    }
-    Ok(None)
+    // A `.git` that Git cannot use is none of this repository. Git refuses some of them, and
+    // passes over others, so that it finds the worktree around them.
+    let is_root = |dir: &&Path| {
+        has_git(dir)
+            && worktree_root(dir).is_ok_and(|root| root == *dir)
+            && find_repository(dir).is_ok_and(|found| found == repository)
+    };
+    let root = parent.ancestors().find(is_root);
+    let within = root.and_then(|root| file.strip_prefix(root).ok()?.to_str());
+    Ok(within.map(str::to_owned))
 }
 
 impl Given<'_> {

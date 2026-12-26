@@ -58,7 +58,9 @@ This creates 1 task and changes 1 task and drops 1 task. Go on? [y/N]
 - **A task is found again by its `name`**, and only among the tasks from the same file. The file is the same if it has the same path in the repository, also in another worktree, and wherever you call Nook. A link counts by its own path, not by where it leads. With another name, it is another task: the old one is dropped, and a new one is created.
 - **A task without a `name` is found only if nothing in its entry has changed.** Nothing else says which one it is, and Nook does not guess. If you change such an entry, the old task is dropped and a new one is created. So give a name to each task that you may want to change.
 - **A task that has started is never changed.** That is every task of which a run has begun, also if it failed and waits to run again. A task that you dropped and then retried counts as started too, because you have decided about it yourself. One that went back to Waiting because [the changes that it needs conflict](task-model.md#where-a-task-starts) has not started. Nook only lists a started task, each time that the file says something else about it or does not have it. The same is true for a task that is closed, except that nobody has to know if the file does not have that one anymore.
-- **Only what the file says anew is changed.** What you have changed with `nook task change` stays, unless the file has another value for the same key than before. If the prompt changes and the issue does not, the text of the issue stays as the task got it. If a task gets another issue and that one is closed, Nook warns you before it asks.
+- **Only what the file says anew is changed.** What you have changed with `nook task change`, `nook task prompt`, or [`E`](terminal-ui/prompt.md) stays, unless the file has another value for the same key than before. If the prompt changes and the issue does not, the text of the issue stays as the task got it.
+- **A text that you wrote for a task is replaced as a whole** if the file has a new `prompt` for it, or another `issue`, because the agent would otherwise not hear of that. The difference shows your text under `prompt` before you answer, even if only the issue is another one.
+- **With another issue, the task starts from the text of that one.** If it is closed, Nook warns you before it asks. If Nook [writes to issues](terminal-ui/issues.md#the-state-of-a-task-on-its-issue), the earlier one says that the task has left it.
 - **Nook changes everything, or nothing.** Every mistake is told with its line, as for a new file. If something has changed by the time of your answer, for example because a task has started, nothing is changed, and Nook shows the new difference.
 - **No task gets stuck.** Dropping a task would leave those that wait for it behind. The file says what its own tasks wait for now. If another task still waits for the dropped one, Nook refuses the file and names the command that takes the dependency away. It also refuses a file with which a task would begin to wait for one that was dropped or cleaned, or in which tasks would wait for each other in a circle, also through tasks outside of the file. If a mistake hides which task an entry is about, such as a wrong `name`, correct that first: Nook tells only then which tasks would get stuck.
 
@@ -66,7 +68,7 @@ Without a terminal, nothing is changed unless you add `--yes`, and the exit code
 
 **To create all tasks once more**, for example because they are all closed, use `--again`. The earlier tasks stay as they are, and the file is about the new ones from then on.
 
-Nook does not know a file again if it is outside of the repository, as a file in `/tmp` or `/dev/stdin` is, or if you gave it only to a Nook that did not record the files yet. Then it creates every task, as for a new file.
+Nook does not know a file again if it is outside of the repository, as a file in `/tmp` or `/dev/stdin` is, or if you gave it only to a Nook that did not record the files yet. The same is true with `--host`, unless you call it in a copy of the repository on your machine and the file is in there. In all these cases, Nook creates every task, as for a new file.
 
 ## JSON
 
@@ -93,4 +95,4 @@ Each item of `difference`:
 | `task` | number or null | The ID of the task, or null for one that is created. |
 | `name` | string or null | The `name` in the file. |
 | `title` | string | What the task is about. |
-| `fields` | array | The keys with another value. Each has the `key`, the value `from` before, and the value `to` that the file has now, as text or null. For `after`, `priority`, and `agent`, `from` is what the task has now. Empty if the task is created or not in the file. |
+| `fields` | array | The keys with another value. Each has the `key`, the value `from` before, and the value `to` that the file has now, as text or null. For `after`, `priority`, and `agent`, `from` is what the task has now, and so it is for `prompt` if a person wrote the text of the task. Empty if the task is created or not in the file. |

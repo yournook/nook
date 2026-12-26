@@ -287,7 +287,8 @@ impl Round<'_> {
             };
             self.drop_unstarted(task, change, reason)?;
         } else if change != known {
-            self.store.record_issue_change(task.id, change)?;
+            self.store
+                .record_issue_change(task.id, issue.number, change)?;
         }
         self.store.task(task.id)
     }

@@ -12,6 +12,8 @@ use crate::store::fixture::{change, created};
 use crate::task::TaskState::{self, Cleaned, Dropped, Failed, Passed, Preparing, Queued, Waiting};
 use crate::task_file::TaskFile;
 
+mod by_hand;
+
 #[test]
 fn a_task_is_created_after_those_that_it_needs_and_otherwise_as_in_the_list() {
     let order = |needs: &[&[usize]]| {

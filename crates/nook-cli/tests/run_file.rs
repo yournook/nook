@@ -736,6 +736,59 @@ fn a_file_is_known_by_its_place_in_the_repository_however_it_is_written() {
 }
 
 #[test]
+fn a_folder_that_git_cannot_use_is_no_repository_of_the_file() {
+    let fixture = Fixture::with_plan();
+    let _stop = StopDaemon(&fixture.home);
+    let repo = fixture.repo.path();
+    let is_known = |file: &std::path::Path| {
+        fs::write(file, PLAN).unwrap();
+        let path = file.to_str().unwrap();
+        let (code, stdout, stderr) = ends(fixture.nook(&["run", "--file", path]));
+        assert_eq!((code, stderr.as_str()), (0, ""), "{path}");
+        stdout.contains("was given before and has not changed")
+    };
+    // Dotfiles can be in a bare one. Git passes over an empty one, and refuses the others.
+    for kind in ["bare", "empty", "lost"] {
+        let [outside, inside] = [fixture.home.path(), repo].map(|dir| dir.join(kind));
+        for dir in [&outside, &inside] {
+            fs::create_dir(dir).unwrap();
+            let git = dir.join(".git");
+            match kind {
+                "bare" => {
+                    let init = ["init", "-q", "--bare", git.to_str().unwrap()];
+                    fixture.repo.git(&init);
+                }
+                "empty" => fs::create_dir(git).unwrap(),
+                _ => fs::write(git, "gitdir: /nowhere\n").unwrap(),
+            }
+        }
+        let sub = outside.join("plans");
+        fs::create_dir(&sub).unwrap();
+        for file in [outside.join("plan.toml"), sub.join("plan.toml")] {
+            assert!(!is_known(&file), "{kind}");
+            assert!(!is_known(&file), "{kind}");
+        }
+        // This one is in the repository of the project, at a place of its own.
+        let file = inside.join("plan.toml");
+        assert!(!is_known(&file), "{kind}");
+        assert!(is_known(&file), "{kind}");
+    }
+}
+
+#[test]
+fn nothing_is_created_twice_because_git_could_not_say_where_the_file_is() {
+    let fixture = Fixture::with_plan();
+    let _stop = StopDaemon(&fixture.home);
+    let mut command = fixture.given(PLAN, &[]);
+    // The daemon still has the Git that it started with.
+    command.env("PATH", fixture.home.path());
+    let (code, stdout, stderr) = ends(command);
+    assert_eq!((code, stdout.as_str()), (1, ""));
+    assert!(stderr.contains("git"), "{stderr}");
+    assert_eq!(fixture.states().len(), 3);
+}
+
+#[test]
 fn a_mistake_in_a_file_that_was_given_before_changes_nothing() {
     let fixture = Fixture::with_plan();
     let _stop = StopDaemon(&fixture.home);

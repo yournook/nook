@@ -120,6 +120,7 @@ use serde_json::Value;
 use crate::VERSION;
 use crate::account::sign_in::SigningIn;
 use crate::account::{AccountKey, AccountList, AccountName, AccountReport};
+use crate::behind::{Behind, Way};
 use crate::changes::ChangesSoFar;
 use crate::commits::TaskCommit;
 use crate::engine::Engine;
@@ -274,6 +275,21 @@ pub enum Request {
         task: TaskId,
         #[serde(flatten)]
         change: Reschedule,
+    },
+    /// Asks for the tasks that wait for one that was dropped or cleaned, or takes a way for all
+    /// of them in one step. It answers [`Response::Behind`] if nothing was changed, and
+    /// [`Response::BehindChanged`] if the way was taken.
+    PlanBehind {
+        project: ProjectName,
+        /// The task that they wait for.
+        task: TaskId,
+        /// The way to take. Without one, the tasks are only shown.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        way: Option<Way>,
+        /// The tasks that the client showed. Nothing is changed if others wait now. `None` if
+        /// the client only asks whether the way can be taken.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        seen: Option<Behind>,
     },
     /// Removes the worktree of a finished task, and its branch if that is
     /// merged, or cancels a waiting or queued task. It answers
@@ -891,6 +907,17 @@ pub enum Response {
         is_pushed: bool,
     },
     TaskDropped(Ended<DropOutcome>),
+    /// The answer to [`Request::PlanBehind`] if nothing was changed.
+    Behind {
+        behind: Behind,
+        /// The title of each task: first the direct ones, then the others.
+        titles: Vec<String>,
+    },
+    /// The answer to [`Request::PlanBehind`] if the way was taken.
+    BehindChanged {
+        /// The tasks that it changed, as they are then.
+        tasks: Vec<TaskReport>,
+    },
     FixPlan(Box<FixPlan>),
     PullRequestPlan(Box<Plan>),
     /// The answer to [`Request::OpenPullRequest`].
@@ -1325,6 +1352,7 @@ mod tests {
         for name in [
             "run",
             "decide_task",
+            "plan_behind",
             "update_task",
             "merge_pull_request",
             "attach",

@@ -840,6 +840,7 @@ mod tests {
             left_running: Vec::new(),
             pulled: Vec::new(),
             made_by_setup: Vec::new(),
+            disk: None,
             logs: Vec::new(),
             gate_runs_since: None,
         }

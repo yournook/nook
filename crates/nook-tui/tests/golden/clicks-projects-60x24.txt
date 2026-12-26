@@ -21,7 +21,7 @@ bbbbbbbbbbbbbbbbbbbbbbcccccccccccccccccccccccccccccccccccccc
 bbbbbbbbbbbbbbbbbbbbbbcccccccccccccccccccccccccccccccccccccc
 bbbbbbbbbbbbbbbbbbbbbbcccccccccccccccccccccccccccccccccccccc
 hhhhhhhhhhhhhhhhhhhhhbaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-aaaaaaaaaaaaaaaaaaaaaaaaaiiiiiiiajjjjjjjjajjjjjjjjaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaiiiiiiiajjjjjjjjakkkkkkkkaaaaaaaaaa
 
 a click: projects have keys: false
   wheel: 
@@ -41,5 +41,7 @@ h click: project form true; asks for ["Repositories"]
   wheel: board api; chosen Some(TaskId(1))
 i click: project form true; asks for ["Repositories"]
   wheel: 
-j click: project form true
+j click: project form true; asks for ["Disk"]
+  wheel: 
+k click: project form true
   wheel: 

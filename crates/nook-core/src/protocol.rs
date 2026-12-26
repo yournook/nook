@@ -123,6 +123,7 @@ use crate::account::{AccountKey, AccountList, AccountName, AccountReport};
 use crate::behind::{Behind, Way};
 use crate::changes::ChangesSoFar;
 use crate::commits::TaskCommit;
+use crate::disk_use::ProjectDiskUse;
 use crate::engine::Engine;
 use crate::event::{IssueOpened, PullRequest, RecordedEvent, Verdict};
 use crate::file_plan::{GivenFile, Step};
@@ -915,6 +916,9 @@ pub enum Response {
         /// [`Config::kind_hints`](crate::config::Config::kind_hints). It is empty if they
         /// cannot be read.
         hints: Vec<String>,
+        /// What the worktrees take on the disk, or `None` if they could not be found.
+        #[serde(default)]
+        disk: Option<Box<ProjectDiskUse>>,
     },
     TaskDetails(Box<TaskDetails>),
     TaskText(TextPiece),

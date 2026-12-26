@@ -8,6 +8,7 @@
 use std::time::SystemTime;
 
 use nook_core::activity::Activity;
+use nook_core::disk_use::{DiskUse, ProjectDiskUse};
 use nook_core::event::MadeEntry;
 use nook_core::next_start::NextStart;
 use nook_core::text::is_invisible;
@@ -44,6 +45,29 @@ pub fn age(since: SystemTime, now: SystemTime) -> String {
         3600..86400 => format!("{}h", seconds / 3600),
         _ => format!("{}d", seconds / 86400),
     }
+}
+
+/// What a worktree takes on the disk and how old that number is, such as
+/// `6.1 GB, up to 5.8 GB can go, 3m ago`.
+#[must_use]
+pub fn disk_use(disk: &DiskUse, now: SystemTime) -> String {
+    format!("{}, {} ago", disk.describe(), age(disk.measured_at, now))
+}
+
+/// The same for all worktrees of a project, such as
+/// `41 GB in 8 worktrees, up to 38 GB can go, the oldest 3h ago`.
+#[must_use]
+pub fn project_disk_use(disk: &ProjectDiskUse, now: SystemTime) -> String {
+    let said = disk.describe();
+    let Some(oldest) = disk.oldest_measured_at else {
+        return said;
+    };
+    let which = if disk.worktrees > 1 {
+        "the oldest "
+    } else {
+        ""
+    };
+    format!("{said}, {which}{} ago", age(oldest, now))
 }
 
 /// How long what does `activity` has given no sign, such as `quiet 4m`, once that is long
@@ -92,7 +116,39 @@ mod tests {
     use nook_core::activity::Activity;
     use nook_core::next_start::{NextStart, StartReason};
 
-    use super::{age, everything, next_start, quiet};
+    use nook_core::disk_use::{DiskUse, ProjectDiskUse};
+
+    use super::{age, disk_use, everything, next_start, project_disk_use, quiet};
+
+    #[test]
+    fn what_the_disk_has_says_how_old_the_number_is() {
+        let now = UNIX_EPOCH + Duration::from_hours(9);
+        let ago = |minutes| now - Duration::from_mins(minutes);
+        let disk = DiskUse {
+            bytes: 6_100_000_000,
+            is_complete: true,
+            reclaimable_bytes: Some(5_800_000_000),
+            measured_at: ago(3),
+        };
+        let says = "6.1 GB, up to 5.8 GB can go, 3m ago";
+        assert_eq!(disk_use(&disk, now), says);
+
+        let mut project = ProjectDiskUse {
+            worktrees: 1,
+            incomplete: 1,
+            ..ProjectDiskUse::default()
+        };
+        let says = "1 worktree, not measured yet";
+        assert_eq!(project_disk_use(&project, now), says);
+        project.incomplete = 0;
+        project.bytes = 41_000_000_000;
+        project.oldest_measured_at = Some(ago(180));
+        let says = "41 GB in 1 worktree, 3h ago";
+        assert_eq!(project_disk_use(&project, now), says);
+        project.worktrees = 2;
+        let says = "41 GB in 2 worktrees, the oldest 3h ago";
+        assert_eq!(project_disk_use(&project, now), says);
+    }
 
     #[test]
     fn a_retry_says_in_how_long_it_starts_or_that_it_is_due() {

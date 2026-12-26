@@ -7,14 +7,17 @@
 use std::ffi::OsString;
 use std::fs;
 use std::io;
+use std::ops::ControlFlow;
 use std::os::fd::OwnedFd;
 use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use rustix::fs::{AtFlags, Dir, FileType, Mode, open, openat, renameat, statat};
+use rustix::fs::{AtFlags, Dir, Mode, open, openat, renameat, statat};
 use rustix::io::Errno;
 
+use super::measure::Pace;
+use super::walk::{Seen, walk};
 use crate::Error;
 use crate::delete::{NO_LINK, make_writable, remove_all};
 use crate::git::STATUS;
@@ -57,31 +60,12 @@ impl<'a> Output<'a> {
         dir: &Path,
         kept: &[PathBuf],
     ) -> Result<Option<Self>, Error> {
-        let dir = &*normalized(dir);
-        let is_kept = |path: &PathBuf| path.starts_with(dir) || dir.starts_with(path);
-        if kept.iter().any(is_kept) {
-            return Ok(None);
-        }
-        let failed = |error: Errno| {
-            let what = format!("could not look up {} in the worktree", dir.display());
-            Error::failed(what, io::Error::from(error))
-        };
-        let looked_up = look_up(git.worktree(), dir).map_err(failed)?;
-        let Some((parent, name, inside)) = looked_up else {
+        let Some((parent, name, inside)) = ignored(git, dir, kept)? else {
             return Ok(None);
         };
-        // The entries of `nook.toml` are paths and no patterns.
-        let list = ["--literal-pathspecs", "ls-files", "-z", "--cached"];
-        let list = git.git_with_its_index(&list);
-        let list = list.args(["--others", "--exclude-standard", "--"]);
-        if !list.args([dir]).entries()?.is_empty() {
-            return Ok(None);
-        }
         let status = status(git)?;
-        // Last, because it takes the longest, and somebody could make one meanwhile. What
-        // cannot be searched has to stay too.
-        if has_repository(&inside).unwrap_or(true) {
-            tracing::debug!("kept {}, which can have a repository", dir.display());
+        // Last, because it takes the longest, and somebody could make one meanwhile.
+        if can_have_repository(&inside, dir, &mut || ControlFlow::Continue(())) {
             return Ok(None);
         }
         Ok(Some(Self {
@@ -133,6 +117,58 @@ impl<'a> Output<'a> {
     }
 }
 
+/// Whether [`Output::find`] would find `dir` now, for somebody who only wants to know. If `pace`
+/// ends it, this says no.
+///
+/// # Errors
+///
+/// Fails as [`Output::find`] does.
+pub(crate) fn can_go(
+    git: &TaskGit,
+    dir: &Path,
+    kept: &[PathBuf],
+    pace: &mut Pace<'_>,
+) -> Result<bool, Error> {
+    let found = ignored(git, dir, kept)?;
+    let mut step = || pace.step();
+    Ok(found.is_some_and(|(_, _, inside)| !can_have_repository(&inside, dir, &mut step)))
+}
+
+/// Looks up `dir`, which has to be a directory that Git ignores with everything in it and that has
+/// nothing to do with one of the paths `kept`.
+fn ignored(git: &TaskGit, dir: &Path, kept: &[PathBuf]) -> Result<Option<LookedUp>, Error> {
+    let dir = &*normalized(dir);
+    let is_kept = |path: &PathBuf| path.starts_with(dir) || dir.starts_with(path);
+    if kept.iter().any(is_kept) {
+        return Ok(None);
+    }
+    let failed = |error: Errno| {
+        let what = format!("could not look up {} in the worktree", dir.display());
+        Error::failed(what, io::Error::from(error))
+    };
+    let Some(found) = look_up(git.worktree(), dir).map_err(failed)? else {
+        return Ok(None);
+    };
+    // The entries of `nook.toml` are paths and no patterns.
+    let list = ["--literal-pathspecs", "ls-files", "-z", "--cached"];
+    let list = git.git_with_its_index(&list);
+    let list = list.args(["--others", "--exclude-standard", "--"]);
+    Ok(list.args([dir]).entries()?.is_empty().then_some(found))
+}
+
+/// Whether `inside`, which is `dir`, can have a repository. What cannot be searched can have one.
+fn can_have_repository(
+    inside: &OwnedFd,
+    dir: &Path,
+    step: &mut dyn FnMut() -> ControlFlow<()>,
+) -> bool {
+    let can_have = has_repository(inside, step).unwrap_or(true);
+    if can_have {
+        tracing::debug!("kept {}, which can have a repository", dir.display());
+    }
+    can_have
+}
+
 /// What Git says about the worktree of `git`, without what differs inside a submodule. Git would
 /// run in there with its settings, which an agent can write, and which can name programs. No
 /// output is taken out of a submodule, so nothing in there is at stake.
@@ -141,10 +177,12 @@ fn status(git: &TaskGit) -> Result<Vec<String>, Error> {
     status.args(["--ignore-submodules=dirty"]).entries()
 }
 
-/// The directory that has `dir`, the name of `dir` in it, and `dir`, both opened. `None` if a
-/// part of the path is missing, is no directory but for example a link, or is a repository of its
-/// own.
-fn look_up(worktree: &Path, dir: &Path) -> Result<Option<(OwnedFd, OsString, OwnedFd)>, Errno> {
+/// The directory that has another one, the name of that one in it, and that one, both opened.
+type LookedUp = (OwnedFd, OsString, OwnedFd);
+
+/// Looks up `dir`. Returns `None` if a part of the path is missing, is no directory but for example
+/// a link, or is a repository of its own.
+fn look_up(worktree: &Path, dir: &Path) -> Result<Option<LookedUp>, Errno> {
     let mut found = None;
     let mut parent = open(worktree, NO_LINK, Mode::empty())?;
     for name in dir {
@@ -171,32 +209,23 @@ fn look_up(worktree: &Path, dir: &Path) -> Result<Option<(OwnedFd, OsString, Own
 
 /// Whether a `.git` is anywhere below `dir`: the directory of a repository, or the file of a
 /// worktree or a submodule. Git says nothing about a repository in a directory that it ignores,
-/// and its commits may be nowhere else. No link is followed.
-fn has_repository(dir: &OwnedFd) -> Result<bool, Errno> {
-    let mut inner = Vec::new();
-    for entry in Dir::read_from(dir)? {
-        let entry = entry?;
-        let name = entry.file_name();
-        if name == c".git" {
-            return Ok(true);
+/// and its commits may be nowhere else. No link is followed. It fails if `step`, which is asked
+/// before each entry, ends it.
+fn has_repository(dir: &OwnedFd, step: &mut dyn FnMut() -> ControlFlow<()>) -> Result<bool, Errno> {
+    let mut found = Ok(false);
+    let _ = walk(dir, (), usize::MAX, &mut |(), seen| {
+        if step().is_break() {
+            found = Err(Errno::CANCELED);
+            return ControlFlow::Break(());
         }
-        // Not every file system says what an entry is.
-        let may_be_dir = matches!(entry.file_type(), FileType::Directory | FileType::Unknown);
-        if may_be_dir && ![c".", c".."].contains(&name) {
-            inner.push(name.to_owned());
-        }
-    }
-    for name in inner {
-        let inside = match openat(dir, &name, NO_LINK, Mode::empty()) {
-            // It is no directory, or it is gone.
-            Err(Errno::NOTDIR | Errno::LOOP | Errno::NOENT) => continue,
-            opened => opened?,
+        found = match seen {
+            Seen::Entry { name, .. } if name == c".git" => Ok(true),
+            Seen::Entry { .. } => return ControlFlow::Continue(Some(())),
+            Seen::Failed(error) => Err(error),
         };
-        if has_repository(&inside)? {
-            return Ok(true);
-        }
-    }
-    Ok(false)
+        ControlFlow::Break(())
+    });
+    found
 }
 
 impl Trash {
@@ -257,6 +286,7 @@ fn left_in(parent: &Path) -> io::Result<Vec<PathBuf>> {
 #[cfg(test)]
 mod tests {
     use std::os::unix::fs::{PermissionsExt, symlink};
+    use std::time::Duration;
 
     use nook_test_support::{TempHome, TestRepo};
 
@@ -358,6 +388,33 @@ mod tests {
         }
         assert!(fixture.find("out").is_none(), "a directory");
         assert!(fixture.find("sub/cache").is_none(), "a file");
+    }
+
+    #[test]
+    fn output_goes_however_deep_it_is() {
+        let fixture = Fixture::new();
+        let deep = format!("out/{}file", "d/".repeat(150));
+        fixture.repo.write(deep, "x");
+        assert!(fixture.find("out").is_some());
+    }
+
+    #[test]
+    fn who_only_wants_to_know_can_end_the_search() {
+        let fixture = Fixture::new();
+        let mut asked = 0;
+        for may_ask in 0..=2 {
+            asked = 0;
+            let mut go_on = || {
+                asked += 1;
+                asked <= may_ask
+            };
+            let mut pace = Pace::new(Duration::ZERO, &mut go_on);
+            let found = can_go(&fixture.git, Path::new("out"), &[], &mut pace).unwrap();
+            // There are a directory and a file in it.
+            assert_eq!(found, may_ask == 2);
+            assert_eq!(pace.step().is_break(), may_ask < 2 || asked > 2);
+        }
+        assert_eq!(asked, 3);
     }
 
     #[test]

@@ -4,8 +4,9 @@ aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 aa...................................................aaa..aa
+aa........................................................aa
+aa........................................................aa
 aa........................................................aa
 aa........................................................aa
 aa........................................................aa
@@ -21,11 +22,10 @@ aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 
 a click: project form false
   wheel: 
-b click: cursor (13, 10); row 6 ╭─ Project app ──────────────────────────────────── ✕ ─╮m [╭─ Project app ──────────────────────────────────── ✕ ─╮]; row 7 ●│ name     app                                         │h [●││]
+b click: cursor (13, 11); row 5 ▌ ╭─ Project app ──────────────────────────────────── ✕ ─╮h [▌╭─ Project app ──────────────────────────────────── ✕ ─╮]; row 6 │ name     app                                         │m [││]
   wheel: 
 c click: project form false
-  wheel: row 15 │  enter save   esc cancel   tab  group                │ [│ enter save esccancel│]
+  wheel: row 16 │  enter save   esc cancel   tab  group                │h [│ enter save esccancel│]

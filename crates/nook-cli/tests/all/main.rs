@@ -34,6 +34,8 @@ mod daemon;
 mod decide;
 #[path = "../details.rs"]
 mod details;
+#[path = "../disk.rs"]
+mod disk;
 #[path = "../drop.rs"]
 mod drop;
 #[path = "../during.rs"]

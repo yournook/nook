@@ -40,6 +40,7 @@ use crate::talk::can_start;
 use crate::text::{fit, fit_end, fold};
 use crate::theme::Hue;
 
+pub(crate) mod disk;
 pub(crate) mod operations;
 mod relations;
 
@@ -116,6 +117,8 @@ enum ItemId {
     Blocker(IssueRef),
     /// Where the branch of the task started.
     Start,
+    /// What the worktree takes on the disk.
+    Disk,
 }
 
 /// What is shown of a chosen item.
@@ -140,6 +143,8 @@ pub(crate) struct Item {
     /// When it began, if it is a gate that runs. Then it shows there how long that is
     /// ago.
     pub(crate) runs_since: Option<SystemTime>,
+    /// When it was found out, if it can be old. Then it shows there how long that is ago.
+    pub(crate) found_at: Option<SystemTime>,
     /// What it is about, on a line of its own, such as a path.
     pub(crate) about: Option<String>,
     /// What is said above the text.
@@ -219,6 +224,7 @@ impl Item {
             is_dim: false,
             right: String::new(),
             runs_since: None,
+            found_at: None,
             about: None,
             note: None,
             unreachable: None,
@@ -958,6 +964,7 @@ fn sections(results: &Results, names_accounts: bool) -> Vec<Section> {
         all.push(changes(details, diff));
     }
     all.extend(relations::start(details));
+    all.extend(disk::disk(details.disk.as_ref()));
     let before = details.logs.iter().filter(|log| !log.is_gate());
     let before: Vec<Item> = before.map(step).collect();
     if !before.is_empty() {

@@ -43,6 +43,7 @@ mod clean;
 mod close;
 mod conversation;
 mod decision;
+mod disk;
 mod end;
 mod fix;
 mod follow;
@@ -167,6 +168,8 @@ struct Inner {
     job_ends: Mutex<rerun::Reading>,
     /// Which answers of GitHub about pull requests were taken in.
     questions: Mutex<follow::Questions>,
+    /// What the worktrees took on the disk last.
+    measures: Mutex<disk::Measures>,
 }
 
 /// The tasks that are running.
@@ -292,6 +295,7 @@ impl Scheduler {
             issues: Mutex::new(()),
             job_ends: Mutex::default(),
             questions: Mutex::default(),
+            measures: Mutex::default(),
         }))
     }
 

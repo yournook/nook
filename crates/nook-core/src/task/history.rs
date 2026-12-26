@@ -83,6 +83,8 @@ pub(crate) struct History {
     /// The commit that the task branch started at. `None` if nook has not
     /// created the branch, or was killed before it recorded that.
     pub(crate) base_commit: Option<String>,
+    /// How many worktrees Nook has made for the task, one after the other.
+    pub(crate) worktrees: u32,
     /// The tasks whose changes that commit has, because this one needs them.
     pub(crate) contains: Vec<TaskId>,
     /// The commits of the base branch that the task started with or may have merged since.
@@ -293,6 +295,7 @@ impl History {
             Event::StartFound(built_on) => self.starts.push(built_on),
             Event::WorktreeCreated(created) => {
                 self.base_commit = Some(created.base_commit);
+                self.worktrees += 1;
                 self.contains = created.contains;
                 self.bases.add(created.from_github);
                 if self.readiness == Readiness::Removed {
@@ -1112,6 +1115,7 @@ mod tests {
         });
         let taken = history(vec![created, Event::ChangesTaken(sample_built_on())]);
         assert_eq!(taken.base_commit, Some(sample_built_on().start));
+        assert_eq!(taken.worktrees, 1);
         assert_eq!(taken.contains, [TaskId::new(1).unwrap()]);
     }
 

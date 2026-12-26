@@ -14,7 +14,7 @@ use tokio::time::sleep;
 
 use super::Scheduler;
 use crate::Error;
-use crate::config::load_project;
+use crate::config::{Config, Worktree, load_project};
 use crate::error::describe;
 use crate::event::Event;
 use crate::lock::ProjectLock;
@@ -22,6 +22,7 @@ use crate::prepared;
 use crate::private;
 use crate::project::{ProjectName, Registry};
 use crate::store::EventStore;
+use crate::task::history::History;
 use crate::task::{Task, TaskId, TaskState};
 use crate::task_dir;
 use crate::task_git::TaskGit;
@@ -194,13 +195,7 @@ impl Scheduler {
             return Ok(Vec::new());
         }
         let history = store.history(id)?;
-        // The worktree was prepared with the settings of the first run.
-        let settings = history.worktree().unwrap_or(&loaded.config.worktree);
-        let mut kept: Vec<PathBuf> = prepared::paths(settings).collect();
-        if let Some(placed) = &history.placed {
-            kept.extend(placed.copied.iter().map(|file| file.path.clone()));
-            kept.extend(placed.shared.iter().map(|link| link.path.clone()));
-        }
+        let (settings, kept) = settings_and_kept(&history, &loaded.config);
         // Until the worktree is made, somebody else can have a directory with its path. Then the
         // task ends before it has one. A person can also have removed it.
         let has_worktree = history.has_recorded_worktree() && task.worktree.is_dir();
@@ -228,6 +223,7 @@ impl Scheduler {
             }
             if output.move_to(&mut trash)? {
                 removed.push(dir.clone());
+                self.note_reclaimed(project, id);
             }
         }
         // The task can go on while the output is deleted. The index of the next run has the same
@@ -237,6 +233,21 @@ impl Scheduler {
         trash.delete()?;
         Ok(removed)
     }
+}
+
+/// The settings with which the worktree was prepared, which are those of the first run, and the
+/// paths that Nook put there and that nothing makes again.
+pub(super) fn settings_and_kept<'a>(
+    history: &'a History,
+    config: &'a Config,
+) -> (&'a Worktree, Vec<PathBuf>) {
+    let settings = history.worktree().unwrap_or(&config.worktree);
+    let mut kept: Vec<PathBuf> = prepared::paths(settings).collect();
+    if let Some(placed) = &history.placed {
+        kept.extend(placed.copied.iter().map(|file| file.path.clone()));
+        kept.extend(placed.shared.iter().map(|link| link.path.clone()));
+    }
+    (settings, kept)
 }
 
 /// Writes to the file `note` that the setup has to run again, because `dir` goes. Nook cannot

@@ -401,6 +401,7 @@ fn event_loop(
         app.settle_talk();
         app.settle_sign_in();
         app.settle_selection();
+        app.follow_disk();
         pass_on(&mut app, &mut long, todo, followers);
         // Everything that is waiting is taken in before the next drawing.
         let mut messages = Vec::new();

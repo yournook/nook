@@ -5,6 +5,8 @@
 
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use nook_client::text::age;
+
 /// How long the mark stays as it is. It goes around once a second.
 const STEP: Duration = Duration::from_millis(100);
 
@@ -65,6 +67,11 @@ impl Motion {
             60..3600 => format!("{}m {}s", seconds / 60, seconds % 60),
             _ => format!("{}h {}m", seconds / 3600, seconds % 3600 / 60),
         }
+    }
+
+    /// How long ago something was found out, such as `3m ago`.
+    pub(crate) fn ago(self, since: SystemTime) -> String {
+        format!("{} ago", age(since, self.now))
     }
 
     fn since_epoch(self) -> Duration {

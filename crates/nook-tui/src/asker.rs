@@ -60,6 +60,10 @@ pub(crate) enum Then {
     Issues { form: u64 },
     /// The repositories that the dialog lists.
     Repositories { form: u64 },
+    /// What the worktrees of the project take on the disk.
+    Disk { form: u64 },
+    /// What the worktree of a task takes on the disk now, for its open details.
+    DiskOf { project: ProjectName, task: TaskId },
     /// What became of what the dialog had the daemon do for `purpose`.
     Done {
         form: u64,

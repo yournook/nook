@@ -27,6 +27,8 @@ use crate::project_group::Entry;
 use crate::space::{Space, Spaces};
 use crate::text::{fit, fold};
 
+pub(crate) mod disk;
+
 /// What a path begins with, which is said where nothing fits.
 pub(crate) const PATH_HINT: &str = "A path begins with / or ~.";
 
@@ -114,6 +116,8 @@ pub(crate) struct ProjectForm {
     pub(crate) folder: String,
     /// The group of the project, in the dialog that changes it.
     pub(crate) group: Option<GroupRow>,
+    /// What its worktrees take on the disk, once the daemon has said it for that dialog.
+    pub(crate) disk: Option<disk::Said>,
     /// Who stopped it and why, if it was stopped when the dialog was opened.
     pub(crate) stop: String,
     /// What the user looks for, or the name or the reason that the user writes.
@@ -141,6 +145,7 @@ impl ProjectForm {
             label: String::new(),
             folder: String::new(),
             group: None,
+            disk: None,
             stop: String::new(),
             field,
             first,
@@ -419,7 +424,11 @@ impl App {
                     return;
                 };
                 let space = (&self.spaces, space);
-                ProjectForm::about(number, change.clone(), space, self.home.as_deref())
+                let form = ProjectForm::about(number, change.clone(), space, self.home.as_deref());
+                if let Change::Rename(project) = change {
+                    self.ask_disk(number, project);
+                }
+                form
             }
             Change::RenameGroup(id) | Change::RemoveGroup(id) => {
                 let form = ProjectForm::about_group(number, change.clone(), id, &self.spaces);
@@ -826,6 +835,8 @@ mod tests {
     fn about(key: char) -> App {
         let mut app = managing(Scheme::Plain);
         type_keys(&mut app, &format!("w{key}"));
+        // What it asks about the disk is tested with that.
+        app.asks.clear();
         app
     }
 

@@ -3,20 +3,20 @@
   Projects           │limiting to the lo… every check passed, but Specs ar… 12m
                      │ API client from t… every check passed, but lint: pa… 50m
   1  shop ▾          │rash when the conf… the task changed nothing           1h
-     ?8  ▸5  ·1  ✓3  │counts never confi… every check passed, but high ris…  2h
-        ╭─ Project app ──────────────────────────────────────────── ✕ ─╮    25m
-▌   11 a│ name     app                                                 │     1h
-▌      ?│ folder   /code/app                                           │
-        │                                                              │     0s
-   ●12 a│ group    find one or name a new one                          │    21m
-       ?│          ✓ shop                                              │     8m
-        │            no group                                          │     1m
-  2  web│ A project is in one group at most. Its board shows the tasks │
-     ✓1 │ of its projects together.                                    │     1m
-        │                                                              │
-  3  doc│  enter save   esc cancel   ↑ ↓  choose    tab  name          │     5h
-     no ╰──────────────────────────────────────────────────────────────╯     1d
-                     │
+     ?8 ╭─ Project app ──────────────────────────────────────────── ✕ ─╮is…  2h
+        │ name     app                                                 │    25m
+▌   11 a│ folder   /code/app                                           │     1h
+▌      ?│ disk     41.3 GB in 8 worktrees, up to 38 GB can go, 1 not   │
+        │          fully measured, the oldest 3h ago                   │     0s
+   ●12 a│                                                              │    21m
+       ?│ group    find one or name a new one                          │     8m
+        │          ✓ shop                                              │     1m
+  2  web│            no group                                          │
+     ✓1 │ A project is in one group at most. Its board shows the tasks │     1m
+        │ of its projects together.                                    │
+  3  doc│                                                              │     5h
+     no │  enter save   esc cancel   ↑ ↓  choose    tab  name          │     1d
+        ╰──────────────────────────────────────────────────────────────╯
                      │
                      │
                      │
@@ -101,36 +101,25 @@
 5:4-4 on yellow
 5:5-6 ink on yellow bold
 5:7-7 on yellow
-5:8-8 on panel
-5:9-10 blue on panel
-5:11-12 on panel
-5:13-14 dim on panel
-5:15-16 on panel
-5:17-18 green on panel
-5:19-20 on panel
-5:21-21 yellow on panel bold
-5:22-27 #767a91 bold
-5:29-33 #767a91 bold
-5:35-40 #767a91 bold
-5:42-46 #8c806f
-5:48-52 #8c806f
-5:54-60 #8c806f
-5:62-64 #8c806f
-5:66-69 #8c806f
-5:71-74 #8c806f
+5:8-9 blue on panel
+5:10-10 on panel
+5:11-17 blue on panel bold
+5:18-18 on panel
+5:19-21 blue on panel bold
+5:22-22 on panel
+5:23-66 blue on panel
+5:67-67 on surface
+5:68-68 on surface bold
+5:69-69 on surface
+5:70-71 blue on panel
+5:72-74 #8c806f
 5:77-78 #56586d
 6:0-7 on panel
-6:8-9 blue on panel
-6:10-10 on panel
-6:11-17 blue on panel bold
-6:18-18 on panel
-6:19-21 blue on panel bold
-6:22-22 on panel
-6:23-66 blue on panel
-6:67-67 on surface
-6:68-68 on surface bold
-6:69-69 on surface
-6:70-71 blue on panel
+6:8-8 blue on panel
+6:9-17 on panel
+6:18-69 on surface
+6:70-70 on panel
+6:71-71 blue on panel
 6:76-78 #56586d
 7:0-0 yellow on surface bold
 7:1-3 on surface
@@ -138,9 +127,9 @@
 7:6-6 on surface
 7:7-7 on surface bold
 7:8-8 blue on panel
-7:9-17 on panel
-7:18-69 on surface
-7:70-70 on panel
+7:9-9 on panel
+7:10-15 dim on panel
+7:16-70 on panel
 7:71-71 blue on panel
 7:77-78 #56586d
 8:0-0 yellow on surface bold
@@ -148,8 +137,8 @@
 8:7-7 ink on yellow bold
 8:8-8 blue on panel
 8:9-9 on panel
-8:10-15 dim on panel
-8:16-70 on panel
+8:10-13 dim on panel
+8:14-70 on panel
 8:71-71 blue on panel
 9:0-7 on panel
 9:8-8 blue on panel
@@ -161,39 +150,39 @@
 10:4-5 dim on panel
 10:6-7 on panel
 10:8-8 blue on panel
-10:9-17 on panel
-10:18-18 on surface
-10:19-22 dim on surface
-10:23-23 on surface
-10:24-26 dim on surface
-10:27-27 on surface
-10:28-29 dim on surface
-10:30-30 on surface
-10:31-34 dim on surface
-10:35-35 on surface
-10:36-36 dim on surface
-10:37-37 on surface
-10:38-40 dim on surface
-10:41-41 on surface
-10:42-44 dim on surface
-10:45-69 on surface
-10:70-70 on panel
+10:9-70 on panel
 10:71-71 blue on panel
 10:76-78 #56586d
 11:0-5 on panel
 11:6-6 on yellow
 11:7-7 ink on yellow bold
 11:8-8 blue on panel
-11:9-18 on surface
-11:19-19 green on surface bold
-11:20-20 on surface
-11:21-24 on surface bold
-11:25-70 on surface
+11:9-17 on panel
+11:18-18 on surface
+11:19-22 dim on surface
+11:23-23 on surface
+11:24-26 dim on surface
+11:27-27 on surface
+11:28-29 dim on surface
+11:30-30 on surface
+11:31-34 dim on surface
+11:35-35 on surface
+11:36-36 dim on surface
+11:37-37 on surface
+11:38-40 dim on surface
+11:41-41 on surface
+11:42-44 dim on surface
+11:45-69 on surface
+11:70-70 on panel
 11:71-71 blue on panel
 11:77-78 #56586d
 12:0-7 on panel
 12:8-8 blue on panel
-12:9-70 on panel
+12:9-18 on surface
+12:19-19 green on surface bold
+12:20-20 on surface
+12:21-24 on surface bold
+12:25-70 on surface
 12:71-71 blue on panel
 12:77-78 #56586d
 13:0-1 on panel
@@ -217,36 +206,38 @@
 16:2-2 dim on panel
 16:3-7 on panel
 16:8-8 blue on panel
-16:9-9 on panel
-16:10-10 on blue
-16:11-15 ink on blue bold
-16:16-16 on blue
-16:17-20 ink on blue bold
-16:21-21 on blue
-16:22-22 on panel
-16:23-23 on surface
-16:24-26 yellow on surface bold
-16:27-34 on surface
-16:35-36 on panel
-16:37-37 dim on panel
-16:38-38 on panel
-16:39-39 dim on panel
-16:40-41 on panel
-16:42-47 dim on panel
-16:48-51 on panel
-16:52-54 dim on panel
-16:55-56 on panel
-16:57-60 dim on panel
-16:61-70 on panel
+16:9-70 on panel
 16:71-71 blue on panel
 16:77-78 #56586d
 17:0-4 on panel
 17:5-6 dim on panel
 17:7-7 on panel
-17:8-71 blue on panel
+17:8-8 blue on panel
+17:9-9 on panel
+17:10-10 on blue
+17:11-15 ink on blue bold
+17:16-16 on blue
+17:17-20 ink on blue bold
+17:21-21 on blue
+17:22-22 on panel
+17:23-23 on surface
+17:24-26 yellow on surface bold
+17:27-34 on surface
+17:35-36 on panel
+17:37-37 dim on panel
+17:38-38 on panel
+17:39-39 dim on panel
+17:40-41 on panel
+17:42-47 dim on panel
+17:48-51 on panel
+17:52-54 dim on panel
+17:55-56 on panel
+17:57-60 dim on panel
+17:61-70 on panel
+17:71-71 blue on panel
 17:77-78 #56586d
-18:0-20 on panel
-18:21-21 yellow on panel bold
+18:0-7 on panel
+18:8-71 blue on panel
 19:0-20 on panel
 19:21-21 yellow on panel bold
 20:0-20 on panel

@@ -57,12 +57,14 @@ mod clean;
 mod drop_task;
 pub(crate) mod event;
 mod gone;
+pub(crate) mod measure;
 mod prepare;
 pub(crate) mod protocol;
 pub(crate) mod reclaim;
 pub(crate) mod rest;
 mod teardown;
 mod tracked;
+mod walk;
 
 pub use around::worktree_around;
 pub use clean::{KeptBecause, Outcome, clean};

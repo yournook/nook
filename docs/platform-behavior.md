@@ -985,3 +985,27 @@ changes. That was not tried, because it could make a service of the system grow.
 
 **Decision.** Nook does nothing about `fseventsd`. It does not watch directories itself, and it
 never stops a process of the system.
+
+## 22. Measuring a worktree
+
+Measured on 2026-12-26 on the Mac of section 17, on APFS, with a debug build, while other tasks
+were building. The worktree had 100,000 files of 10 bytes in 1,000 directories, and the system had
+their entries in its cache. To repeat it:
+
+```sh
+cargo test -p nook-core --lib how_long_100_000 -- --ignored --nocapture
+```
+
+| | Time |
+| --- | --- |
+| Without rests | 0.35 s |
+| As the daemon does it, with rests | 2.9 s |
+
+- The first row is also the most CPU time that it can take, because one thread does it. So a
+  measure takes about an eighth of one core, for 3 s.
+- It was not measured with an empty cache or on Linux. There the bursts take longer, and the rests
+  grow with them.
+
+**Decision.** Nook works for 5 ms and then rests four times as long as it has worked, at most 1 s.
+macOS and Linux have no common way to give one thread a low priority without `unsafe` code, and the
+priority of the process would count for the agents too, because they inherit it.

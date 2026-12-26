@@ -10,6 +10,7 @@ use std::time::{Duration, SystemTime};
 use anyhow::Context;
 use clap::Args;
 use nook_core::config::OnFail;
+use nook_core::disk_use::ProjectDiskUse;
 use nook_core::event::{
     CheckOutcome, CheckResult, Decider, Decision, DiffSummary, FileChange, MadeEntry, PullRequest,
     Risk, Signal, Subject, Verdict,
@@ -32,7 +33,8 @@ use nook_core::task::TaskId;
 use serde::Serialize;
 
 use nook_client::text::{
-    MADE_ADVICE, NOT_FOUND, WAITS_FOR_YOU, age, made_rule, next_start, one_line, quiet,
+    MADE_ADVICE, NOT_FOUND, WAITS_FOR_YOU, age, disk_use, made_rule, next_start, one_line,
+    project_disk_use, quiet,
 };
 use nook_client::{self as client, Address};
 
@@ -68,6 +70,10 @@ pub const JSON_VERSION: u32 = 2;
 /// last, why not later, and which of them have no task yet. After that, it says which agents
 /// of the project lack a `kind` that Nook knows.
 ///
+/// Once Nook has measured a worktree, the list and the task say what is on the disk, how much
+/// of that Nook can remove at most before the worktrees go, and how old the numbers are. Files
+/// that are clones of others free less.
+///
 /// The exit code does not depend on the state of a task.
 #[derive(Debug, Args)]
 pub struct StatusArgs {
@@ -100,6 +106,7 @@ struct List {
     next: Option<Next>,
     issues: Option<Box<IssueSync>>,
     stop: Option<Box<Stop>>,
+    disk: Option<Box<ProjectDiskUse>>,
 }
 
 #[derive(Debug, Serialize)]
@@ -142,16 +149,18 @@ pub fn status(
         let request = Request::ListTasks {
             project: here.name(),
         };
-        let (mut tasks, next, issues, stop, hints) = match here.connection.request(&request)? {
-            Response::Tasks {
-                tasks,
-                next,
-                issues,
-                stop,
-                hints,
-            } => (tasks, next, issues, stop, hints),
-            other => return Err(client::unexpected(other)),
-        };
+        let (mut tasks, next, issues, stop, hints, disk) =
+            match here.connection.request(&request)? {
+                Response::Tasks {
+                    tasks,
+                    next,
+                    issues,
+                    stop,
+                    hints,
+                    disk,
+                } => (tasks, next, issues, stop, hints, disk),
+                other => return Err(client::unexpected(other)),
+            };
         if closed {
             tasks.retain(|task| task.state.is_closed());
         }
@@ -161,6 +170,7 @@ pub fn status(
                 next,
                 issues,
                 stop,
+                disk,
             };
             to_json(&here.project, list)?
         } else if closed {
@@ -172,6 +182,10 @@ pub fn status(
             if let Some(issues) = issues {
                 let issues = issues_text(&issues, SystemTime::now());
                 let _ = write!(text, "\n{issues}");
+            }
+            if let Some(disk) = disk.filter(|disk| disk.oldest_measured_at.is_some()) {
+                let disk = project_disk_use(&disk, SystemTime::now());
+                let _ = write!(text, "\ndisk: {disk}\n");
             }
             // A nook.toml that is not valid is reported where it matters, by `nook run`.
             for hint in hints {
@@ -424,6 +438,7 @@ fn details(daemon: &Address, details: &TaskDetails, now: SystemTime) -> String {
         left_running,
         pulled,
         made_by_setup,
+        disk: _,
         logs,
     } = details;
     let facts = facts(daemon, details, now);
@@ -517,11 +532,13 @@ fn facts(daemon: &Address, details: &TaskDetails, now: SystemTime) -> Vec<[Strin
         pull_request_status,
         pull_request_unreachable,
         push_failed,
+        disk,
         ..
     } = details;
     let problems = details.pull_request_problems();
     let readiness = details.pull_request_readiness();
     let has_worktree = !task.state.is_pending() && !task.state.is_closed();
+    let worktree = has_worktree.then(|| worktree.to_string_lossy().into_owned());
     let how = if *interactive { " (interactive)" } else { "" };
     let patterns: Vec<_> = scope.iter().map(PathPattern::to_string).collect();
     let not_pushed = if pull_request.is_some() {
@@ -550,10 +567,8 @@ fn facts(daemon: &Address, details: &TaskDetails, now: SystemTime) -> Vec<[Strin
         ("branch", Some(task.branch.clone())),
         ("start", start.as_ref().and_then(StartedAt::describe)),
         ("earlier tasks", task.about_earlier.clone()),
-        (
-            "worktree",
-            has_worktree.then(|| worktree.to_string_lossy().into_owned()),
-        ),
+        ("worktree", worktree),
+        ("disk", disk.as_ref().map(|disk| disk_use(disk, now))),
         ("agent", agent.as_ref().map(|agent| format!("{agent}{how}"))),
         ("resume", details.about_resume()),
         (

@@ -43,6 +43,7 @@ mod behind;
 mod daemon;
 mod design;
 mod dialogs;
+mod disk;
 mod earlier;
 mod fix;
 mod gate;
@@ -415,6 +416,7 @@ pub(crate) fn results(overview: &Task) -> Results {
         left_running: Vec::new(),
         pulled: Vec::new(),
         made_by_setup: Vec::new(),
+        disk: None,
         logs: vec![log("setup", "setup", true), log("agent", "agent", true)],
     };
     Results {
@@ -580,6 +582,7 @@ pub(crate) fn press_keys(app: &mut App, keys: &str) {
                 | Asked::Resume(..)
                 | Asked::PullRequest(..)
                 | Asked::Merge(..)
+                | Asked::Disk(_)
         )
     {
         app.answered(answers::granted(app, form, asked));

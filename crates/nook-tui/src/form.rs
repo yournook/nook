@@ -1206,6 +1206,11 @@ impl App {
                 self.repositories_found(form, Ok(found));
             }
             (Then::Repositories { form }, Err(error)) => self.repositories_found(form, Err(error)),
+            (Then::Disk { form }, Ok(Got::Response(Response::Tasks { disk, .. }))) => {
+                self.disk_answered(form, Ok(disk));
+            }
+            (Then::Disk { form }, Err(error)) => self.disk_answered(form, Err(error)),
+            (Then::DiskOf { project, task }, got) => self.disk_of_answered(&project, task, got),
             (Then::Project { form, change }, Ok(Got::Projects(changed))) => {
                 self.project_changed(form, &change, Ok(changed));
             }

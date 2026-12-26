@@ -180,6 +180,7 @@ impl Engine {
                     issues: issues.map(Box::new),
                     stop: stop.map(Box::new),
                     hints: s.kind_hints(&project).await,
+                    disk: s.project_disk_use(&project).await.map(Box::new),
                 }
             }
             Request::ChangeTask {

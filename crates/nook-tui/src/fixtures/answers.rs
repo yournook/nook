@@ -140,6 +140,8 @@ pub(crate) enum Asked {
     /// What a task of each of these issues would be.
     Several(Vec<u64>),
     Repositories,
+    /// What the worktrees of the project take on the disk.
+    Disk(ProjectName),
     /// That the daemon does it.
     Do(ProjectName, Purpose, Box<Request>),
     /// That the projects are changed.
@@ -174,6 +176,10 @@ pub(crate) fn asked(Ask { want, then }: Ask) -> (u64, Asked) {
         },
         (Then::Issues { form }, _) => (form, Asked::Issues),
         (Then::Repositories { form }, _) => (form, Asked::Repositories),
+        (Then::Disk { form }, Want::Daemon(request)) => match *request {
+            Request::ListTasks { project } => (form, Asked::Disk(project)),
+            other => panic!("the disk is not asked for with {other:?}"),
+        },
         (
             Then::Done {
                 form,
@@ -202,6 +208,7 @@ pub(crate) fn refused(form: u64, asked: Asked, why: &str) -> Answer {
         Asked::Issues => issues(form, Err(why)),
         Asked::Several(_) => issues_planned(form, Err(why)),
         Asked::Repositories => repositories(form, Err(why)),
+        Asked::Disk(_) => super::disk_answer(form, Err(why)),
         Asked::Do(project, purpose, _) => done(form, project, purpose, Err(why)),
         Asked::Project(work) => project_changed(form, work.change(), Err(why)),
         Asked::Open(_) | Asked::Other => panic!("no dialog asked"),
@@ -227,6 +234,7 @@ pub(crate) fn granted(app: &App, form: u64, asked: Asked) -> Answer {
         Asked::Issues => issues(form, Ok(super::issues())),
         Asked::Several(numbers) => issues_planned(form, Ok(super::planned(&numbers))),
         Asked::Repositories => repositories(form, Ok(super::repositories())),
+        Asked::Disk(_) => super::disk_answer(form, Ok(Some(Box::new(super::eight_worktrees())))),
         Asked::Do(project, purpose, _) => {
             let id = purpose.task().map_or(1, TaskId::get);
             let task = super::task(id, TaskState::Running, "why", 1).into();

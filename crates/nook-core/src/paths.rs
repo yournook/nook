@@ -228,6 +228,13 @@ impl NookDir {
         self.project_dir(project).join(format!("changes-{id}"))
     }
 
+    /// Where the git that measures the worktree of task `id` would keep an index. It makes none, but
+    /// it must not take that of a run away.
+    #[must_use]
+    pub(crate) fn disk_index(&self, project: &ProjectName, id: TaskId) -> PathBuf {
+        self.project_dir(project).join(format!("disk-{id}"))
+    }
+
     /// The git objects with the files of task `id` from the start of a conversation.
     #[must_use]
     pub(crate) fn changes_objects(&self, project: &ProjectName, id: TaskId) -> PathBuf {

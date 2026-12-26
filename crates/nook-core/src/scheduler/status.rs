@@ -3,6 +3,7 @@
 use std::collections::BTreeMap;
 
 use super::Scheduler;
+use super::disk::Which;
 use crate::Error;
 use crate::activity::Activity;
 use crate::config::{Config, load_project};
@@ -92,12 +93,14 @@ impl Scheduler {
         let accounts = self.0.accounts.clone();
         let read = self.with_store(project, move |store| {
             status::details_and(store, &logs, id, |task, history| {
-                resume::if_resumed(task, history, &accounts, || {
+                let if_resumed = resume::if_resumed(task, history, &accounts, || {
                     load_project(&nook, &name).map(|(_, loaded)| loaded.config)
-                })
+                });
+                (if_resumed, Which::of(task, history))
             })
         });
-        let (mut details, if_resumed) = read.await?;
+        let (mut details, (if_resumed, worktree)) = read.await?;
+        details.disk = worktree.and_then(|which| self.disk_use(project, id, which));
         match if_resumed {
             Ok(does) => details.if_resumed = Some(does),
             Err(why) => details.cannot_resume = Some(why),

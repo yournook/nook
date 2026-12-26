@@ -7,21 +7,21 @@
                      │
     11 app           │
        ?6 ▸4 ·1 ✓2   │
-                     │
-   ●12 api           │      ╭─ Project docs ─────────────────────────────────────────── ✕ ─╮
-       ?2  ▸1  ✓1    │      │ name     docs                                                │
-                     │      │ folder   /code/docs                                          │
-  2  website         │      │                                                              │
-     ✓1              │      │ group    sh                                                  │
-                     │      │            shop                                              │
-▌ 3  docs            │      │            new group “sh”                                    │
-▌    no open tasks   │      │          ✓ no group                                          │
+                     │      ╭─ Project docs ─────────────────────────────────────────── ✕ ─╮
+   ●12 api           │      │ name     docs                                                │
+       ?2  ▸1  ✓1    │      │ folder   /code/docs                                          │
+                     │      │ disk     41.3 GB in 8 worktrees, up to 38 GB can go, 1 not   │
+  2  website         │      │          fully measured, the oldest 3h ago                   │
+     ✓1              │      │                                                              │
+                     │      │ group    sh                                                  │
+▌ 3  docs            │      │            shop                                              │
+▌    no open tasks   │      │            new group “sh”                                    │
+                     │      │          ✓ no group                                          │
                      │      │ A project is in one group at most. Its board shows the tasks │
                      │      │ of its projects together.                                    │
                      │      │                                                              │
                      │      │  enter save   esc cancel   ↑ ↓  choose    tab  name          │
                      │      ╰──────────────────────────────────────────────────────────────╯
-                     │
                      │
                      │
                      │
@@ -60,24 +60,27 @@
 8:13-14 dim
 8:21-21 bold
 9:21-21 bold
+9:28-29 bold
+9:31-37 bold
+9:39-42 bold
+9:44-86 bold
+9:88-88 bold
+9:90-91 bold
 10:3-3 bold
 10:4-5 dim
 10:21-21 bold
-10:28-29 bold
-10:31-37 bold
-10:39-42 bold
-10:44-86 bold
-10:88-88 bold
-10:90-91 bold
+10:28-28 bold
+10:91-91 bold
 11:6-6 reversed
 11:7-8 bold | reversed
 11:9-9 reversed
 11:21-21 bold
 11:28-28 bold
+11:30-35 dim
 11:91-91 bold
 12:21-21 bold
 12:28-28 bold
-12:30-35 dim
+12:30-33 dim
 12:91-91 bold
 13:2-2 dim
 13:21-21 bold
@@ -88,13 +91,13 @@
 14:91-91 bold
 15:21-21 bold
 15:28-28 bold
-15:41-44 bold
 15:91-91 bold
 16:0-0 bold
 16:2-2 dim
 16:5-8 bold
 16:21-21 bold
 16:28-28 bold
+16:41-44 bold
 16:91-91 bold
 17:0-0 bold
 17:5-6 dim
@@ -102,10 +105,10 @@
 17:13-17 dim
 17:21-21 bold
 17:28-28 bold
-17:39-39 bold
 17:91-91 bold
 18:21-21 bold
 18:28-28 bold
+18:39-39 bold
 18:91-91 bold
 19:21-21 bold
 19:28-28 bold
@@ -115,21 +118,23 @@
 20:91-91 bold
 21:21-21 bold
 21:28-28 bold
-21:30-30 reversed
-21:31-35 bold | reversed
-21:36-36 reversed
-21:37-40 bold | reversed
-21:41-41 reversed
-21:44-46 bold
-21:57-57 dim
-21:59-59 dim
-21:62-67 dim
-21:72-74 dim
-21:77-80 dim
 21:91-91 bold
 22:21-21 bold
-22:28-91 bold
+22:28-28 bold
+22:30-30 reversed
+22:31-35 bold | reversed
+22:36-36 reversed
+22:37-40 bold | reversed
+22:41-41 reversed
+22:44-46 bold
+22:57-57 dim
+22:59-59 dim
+22:62-67 dim
+22:72-74 dim
+22:77-80 dim
+22:91-91 bold
 23:21-21 bold
+23:28-91 bold
 24:21-21 bold
 25:21-21 bold
 26:21-21 bold

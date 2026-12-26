@@ -649,7 +649,7 @@ mod tests {
     fn asks_nothing_for_a_task(app: &App) -> bool {
         app.asks
             .iter()
-            .all(|ask| matches!(answers::of(ask), (_, Asked::Repositories)))
+            .all(|ask| matches!(answers::of(ask), (_, Asked::Repositories | Asked::Disk(_))))
     }
 
     #[test]

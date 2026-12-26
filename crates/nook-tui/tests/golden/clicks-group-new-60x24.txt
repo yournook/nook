@@ -2,9 +2,10 @@ aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbcccbbaa
 aabbbbbbbbbbddddddddddddddddddddddddddddddddddddddddddddbbaa
+aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
+aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
 aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
 aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
 aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
@@ -21,19 +22,18 @@ aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 
-a click: row 15 │ Still open, to keep what you wrote. esc closes it.   │ [│Still open, to keep what you wrote. esc closes it.│]
-  wheel: row 10 │            shop                                      │ [││]; row 11 │            new group “sh”                            │ [│new group “sh”│]
+a click: row 16 ▌ │ Still open, to keep what you wrote. esc closes it.   │ [▌│Still open, to keep what you wrote. esc closes it.│]
+  wheel: row 11 │            shop                                      │ [││]; row 12 │            new group “sh”                            │ [│new group “sh”│]
 b click: 
-  wheel: row 10 │            shop                                      │ [││]; row 11 │            new group “sh”                            │ [│new group “sh”│]
+  wheel: row 11 │            shop                                      │ [││]; row 12 │            new group “sh”                            │ [│new group “sh”│]
 c click: project form false
-  wheel: row 10 │            shop                                      │ [││]; row 11 │            new group “sh”                            │ [│new group “sh”│]
-d click: cursor (17, 8); row 5 ?8  ▸5  ·1  ✓3  │ [?8 │]; row 6 │ [│]
-  wheel: row 10 │            shop                                      │ [││]; row 11 │            new group “sh”                            │ [│new group “sh”│]
-e click: row 10 │            shop                                      │ [││]; row 11 │            new group “sh”                            │ [│new group “sh”│]
-  wheel: row 10 │            shop                                      │ [││]; row 11 │            new group “sh”                            │ [│new group “sh”│]
-f click: row 10 │            shop                                      │ [││]; row 12 │          ✓ no group                                  │ [│✓no group│]
-  wheel: row 10 │            shop                                      │ [││]; row 11 │            new group “sh”                            │ [│new group “sh”│]
-g click: asks for ["Project"]; cursor (0, 0); row 16 ▌ │ Saving…                                              │ [▌│Saving…│]
-  wheel: row 10 │            shop                                      │ [││]; row 11 │            new group “sh”                            │ [│new group “sh”│]
+  wheel: row 11 │            shop                                      │ [││]; row 12 │            new group “sh”                            │ [│new group “sh”│]
+d click: cursor (17, 7); row 4 1  shop ▾          │ [│]; row 5 ?8  ▸5  ·1  ✓3  │ [?8 │]
+  wheel: row 11 │            shop                                      │ [││]; row 12 │            new group “sh”                            │ [│new group “sh”│]
+e click: row 11 │            shop                                      │ [││]; row 12 │            new group “sh”                            │ [│new group “sh”│]
+  wheel: row 11 │            shop                                      │ [││]; row 12 │            new group “sh”                            │ [│new group “sh”│]
+f click: row 11 │            shop                                      │ [││]; row 13 │          ✓ no group                                  │ [│✓no group│]
+  wheel: row 11 │            shop                                      │ [││]; row 12 │            new group “sh”                            │ [│new group “sh”│]
+g click: asks for ["Project"]; cursor (0, 0); row 17 ▌ │ Saving…                                              │ [▌│Saving…│]
+  wheel: row 11 │            shop                                      │ [││]; row 12 │            new group “sh”                            │ [│new group “sh”│]

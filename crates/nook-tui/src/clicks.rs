@@ -43,6 +43,7 @@ fn name_of(ask: &Ask) -> &'static str {
         (Then::Plan { .. }, _) => "Plan",
         (Then::Issues { .. }, _) => "Issues",
         (Then::Repositories { .. }, _) => "Repositories",
+        (Then::Disk { .. } | Then::DiskOf { .. }, _) => "Disk",
         (Then::Done { .. }, _) => "Do",
         (Then::Behind(_), _) => "Behind",
         (Then::Project { .. }, _) => "Project",

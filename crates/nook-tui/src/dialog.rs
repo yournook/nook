@@ -486,7 +486,8 @@ fn item_line(ui: &mut Ui<'_>, mut row: Rect, item: &Item, chosen: bool) {
         number => (None, number),
     };
     let dim = theme.fg(Hue::Dim);
-    let time = item.runs_since.map(|since| motion.running_for(since));
+    let runs = item.runs_since.map(|since| motion.running_for(since));
+    let time = runs.or_else(|| item.found_at.map(|since| motion.ago(since)));
     let right = time.as_deref().unwrap_or(&item.right);
     let right = fit(right, usize::from(row.width / 3));
     if !right.is_empty() {

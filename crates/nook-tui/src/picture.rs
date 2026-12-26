@@ -451,6 +451,7 @@ fn write_pictures() {
                 running_pictures(scheme, size),
                 asked_screens(scheme, size),
                 behind_screens(scheme, size),
+                disk_screens(scheme, size),
                 left_screens(scheme, size),
                 pulled_screens(scheme, size),
                 made_screens(scheme, size),

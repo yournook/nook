@@ -8,20 +8,20 @@
 ▌   11 app           │╰────────────────╯ ╰─────────────────╯ ╰ ✓agent ✗gates ?you ·PR ─╯ ╰ ✓agent ✓gates -you ·PR ────╯
 ▌      ?6 ▸4 ·1 ✓2   │
                      │                   ╭─ ⠋ 21 ──── 21m ─╮ ╭─ ? 16 ──────────── 50m ─╮ ╭─ ✓ 10 ──────────────── 1d ─╮
-   ●12 api           │                   │ Rework the set… │ │ Regenerate the API cli… │ │ Remove the unused feature… │
-       ?2  ▸1  ✓1    │      ╭─ Project app ──────────────────────────────────────────── ✕ ─╮very check passed         │
-                     │      │ name     app                                                 │agent ✓gates -you ·PR ────╯
-  2  website         │      │ folder   /code/app                                           │
-     ✓1              │      │                                                              │
-                     │      │ group    find one or name a new one                          │
-  3  docs            │      │          ✓ shop                                              │
-     no open tasks   │      │            no group                                          │
+   ●12 api           │      ╭─ Project app ──────────────────────────────────────────── ✕ ─╮emove the unused feature… │
+       ?2  ▸1  ✓1    │      │ name     app                                                 │very check passed         │
+                     │      │ folder   /code/app                                           │agent ✓gates -you ·PR ────╯
+  2  website         │      │ disk     41.3 GB in 8 worktrees, up to 38 GB can go, 1 not   │
+     ✓1              │      │          fully measured, the oldest 3h ago                   │
+                     │      │                                                              │
+  3  docs            │      │ group    find one or name a new one                          │
+     no open tasks   │      │          ✓ shop                                              │
+                     │      │            no group                                          │
                      │      │ A project is in one group at most. Its board shows the tasks │
                      │      │ of its projects together.                                    │
                      │      │                                                              │
                      │      │  enter save   esc cancel   ↑ ↓  choose    tab  name          │
                      │      ╰──────────────────────────────────────────────────────────────╯
-                     │                                         ↓ 2 more
                      │
                      │
                      │╭─ task 18  Add rate limiting to the login endpoint ─────────────────────────────────────────────╮
@@ -190,19 +190,13 @@
 10:3-3 bold
 10:4-5 dim
 10:21-21 bold
-10:41-41 dim
-10:43-48 dim
-10:50-52 dim
-10:54-57 dim
-10:59-59 dim
-10:61-61 dim
-10:63-72 dim
-10:74-76 dim
-10:78-80 dim
-10:82-85 dim
-10:87-87 dim
-10:89-89 dim
-10:91-96 dim
+10:28-29 bold
+10:31-37 bold
+10:39-41 bold
+10:43-86 bold
+10:88-88 bold
+10:90-91 bold
+10:92-96 dim
 10:98-100 dim
 10:102-107 dim
 10:109-116 dim
@@ -211,18 +205,15 @@
 11:7-8 bold | reversed
 11:9-9 reversed
 11:21-21 bold
-11:28-29 bold
-11:31-37 bold
-11:39-41 bold
-11:43-86 bold
-11:88-88 bold
-11:90-91 bold
+11:28-28 bold
+11:91-91 bold
 11:92-95 dim
 11:97-101 dim
 11:103-108 dim
 11:118-118 dim
 12:21-21 bold
 12:28-28 bold
+12:30-35 dim
 12:91-91 bold
 12:92-96 dim
 12:98-103 dim
@@ -232,32 +223,32 @@
 13:2-2 dim
 13:21-21 bold
 13:28-28 bold
-13:30-35 dim
+13:30-33 dim
 13:91-91 bold
 14:21-21 bold
 14:28-28 bold
 14:91-91 bold
 15:21-21 bold
 15:28-28 bold
-15:39-42 dim
-15:44-46 dim
-15:48-49 dim
-15:51-54 dim
-15:56-56 dim
-15:58-60 dim
-15:62-64 dim
 15:91-91 bold
 16:2-2 dim
 16:21-21 bold
 16:28-28 bold
-16:39-39 bold
-16:41-44 bold
+16:39-42 dim
+16:44-46 dim
+16:48-49 dim
+16:51-54 dim
+16:56-56 dim
+16:58-60 dim
+16:62-64 dim
 16:91-91 bold
 17:5-6 dim
 17:8-11 dim
 17:13-17 dim
 17:21-21 bold
 17:28-28 bold
+17:39-39 bold
+17:41-44 bold
 17:91-91 bold
 18:21-21 bold
 18:28-28 bold
@@ -270,24 +261,23 @@
 20:91-91 bold
 21:21-21 bold
 21:28-28 bold
-21:30-30 reversed
-21:31-35 bold | reversed
-21:36-36 reversed
-21:37-40 bold | reversed
-21:41-41 reversed
-21:44-46 bold
-21:57-57 dim
-21:59-59 dim
-21:62-67 dim
-21:72-74 dim
-21:77-80 dim
 21:91-91 bold
 22:21-21 bold
-22:28-91 bold
+22:28-28 bold
+22:30-30 reversed
+22:31-35 bold | reversed
+22:36-36 reversed
+22:37-40 bold | reversed
+22:41-41 reversed
+22:44-46 bold
+22:57-57 dim
+22:59-59 dim
+22:62-67 dim
+22:72-74 dim
+22:77-80 dim
+22:91-91 bold
 23:21-21 bold
-23:63-63 dim
-23:65-65 dim
-23:67-70 dim
+23:28-91 bold
 24:21-21 bold
 25:21-21 bold
 26:21-21 bold

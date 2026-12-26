@@ -119,7 +119,7 @@ impl Diff {
     /// Makes the diff with `git`, whose index is in the directory too.
     fn make(&self, mut git: TaskGit, compared: &Comparison) -> Result<(), Error> {
         let (objects, expected) = (self.0.join("objects"), compared.expected());
-        let files = git.keep_files(objects, &compared.left_out, &expected)?;
+        let files = git.keep_files(objects, &compared.left_out, Some(&expected))?;
         let (_, start) = compared.start(&git)?;
         write_diff(&git, &start, &files, &self.path())
     }
@@ -148,6 +148,7 @@ mod tests {
 
     use super::{Preparation, Source};
     use crate::config;
+    use crate::error::describe;
     use crate::event::{BuiltOn, Event, UpdateConflict};
     use crate::refs::GitSettings;
     use crate::store::fixture::{Fixture, created};
@@ -226,19 +227,6 @@ mod tests {
             repo.git(&["commit", "--quiet", "--message", "mine"]);
             repo.git(&["merge", "--quiet", "--no-commit", &others]);
 
-            let mut store = fixture.open();
-            let id = store.create_task(|_| created("nook/1")).unwrap().id;
-            let conflict = UpdateConflict {
-                commit: base.clone(),
-                built_on: BuiltOn {
-                    start: others,
-                    of: Vec::new(),
-                    from_github: None,
-                },
-                files: Vec::new(),
-            };
-            let conflict = Event::UpdateConflicted(Box::new(conflict));
-            store.record(id, conflict).unwrap();
             let config = config::Worktree {
                 base: None,
                 setup: None,
@@ -254,6 +242,26 @@ mod tests {
                 config: &config,
                 dir: home.path().join("during"),
             };
+            let mut store = fixture.open();
+            let id = store.create_task(|_| created("nook/1")).unwrap().id;
+
+            // Nook did not ask for it yet. The diff would say that the task takes it back.
+            let preparation = Preparation::new(&store, id, &source, false).unwrap();
+            let error = describe(&preparation.run().unwrap_err());
+            let says = "a change of other/file is staged but not committed";
+            assert!(error.contains(says), "{error}");
+
+            let conflict = UpdateConflict {
+                commit: base.clone(),
+                built_on: BuiltOn {
+                    start: others,
+                    of: Vec::new(),
+                    from_github: None,
+                },
+                files: Vec::new(),
+            };
+            let conflict = Event::UpdateConflicted(Box::new(conflict));
+            store.record(id, conflict).unwrap();
 
             let preparation = Preparation::new(&store, id, &source, false).unwrap();
             let diff = preparation.run().unwrap().unwrap();

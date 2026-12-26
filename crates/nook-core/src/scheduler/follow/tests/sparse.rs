@@ -128,6 +128,48 @@ async fn a_conversation_that_is_stopped_after_such_a_merge_has_changed_something
     }
 }
 
+/// An earlier run left the merge. The user ends the agent without a word, or it goes on by itself.
+#[tokio::test]
+async fn a_merge_that_an_earlier_run_left_is_not_committed_until_an_agent_goes_on_with_it() {
+    for mode in MODES {
+        for (does, state) in [
+            ("true", TaskState::Error),
+            ("git add code", TaskState::Passed),
+        ] {
+            let (fixture, others) = Fixture::sparse_with_conflict(mode, "echo mine > code").await;
+            fixture.talk().await;
+            let worktree = fixture.task().worktree;
+            let merge = crate::git::git(&worktree, ["merge", "--quiet", &others]);
+            assert!(!merge.succeeds().unwrap(), "there is a conflict");
+            if state == TaskState::Passed {
+                fs::write(worktree.join("code"), "mine\n").unwrap();
+            }
+            fixture.scheduler.stop(&project(), id(1)).await.unwrap();
+            let left = fixture.scheduler.wait(&project(), id(1)).await.unwrap();
+            assert_eq!(left.state, TaskState::Error);
+            let head = fixture.head_of(1);
+            let files = fs::read_to_string(worktree.join("code")).unwrap();
+            assert_eq!(files.contains("<<<<<<<"), state == TaskState::Error);
+
+            let agent = fixture.home.path().join("agent.sh");
+            write_executable(&agent, &format!("#!/bin/sh\n{does}\n"));
+            let started = fixture.scheduler.start_conversation(project(), id(1));
+            started.await.unwrap();
+            let task = fixture.scheduler.wait(&project(), id(1)).await.unwrap();
+
+            assert_eq!(task.state, state, "{}", task.reason);
+            if state == TaskState::Passed {
+                assert_eq!(fixture.parents("nook/1"), format!("{head} {others}"));
+                fixture.has_others("nook/1", &others, &task);
+            } else {
+                assert_eq!(task.reason, left.reason);
+                assert_eq!(fixture.head_of(1), head);
+                assert_eq!(git(&worktree, &["rev-parse", "MERGE_HEAD"]), others);
+            }
+        }
+    }
+}
+
 #[tokio::test]
 async fn something_else_that_is_staged_in_the_merge_needs_a_person_in_a_sparse_checkout() {
     for mode in MODES {
@@ -250,14 +292,25 @@ async fn a_conflict_with_an_earlier_task_is_solved_in_a_sparse_checkout() {
     }
 }
 
-/// Task 2 of a project with a sparse checkout, whose daemon was killed in an update: the branch and
-/// the files have it, and the index of the worktree is from before.
+/// No sparse checkout.
+const ORDINARY: &[&str] = &["config", "core.sparseCheckout", "false"];
+
+/// A line that changes `code` and `other/changed` of a task in the checkout that `mode` makes.
+fn better(mode: &[&str]) -> String {
+    if mode == ORDINARY {
+        "echo better > code; echo better > other/changed".to_owned()
+    } else {
+        format!("echo better > code; {}", outside("better"))
+    }
+}
+
+/// Task 2 of a project, whose daemon was killed in an update: the branch and the files have it, and
+/// the index of the worktree is from before.
 async fn killed_in_an_update(mode: &[&str]) -> (Fixture, Task) {
     let fixture = Fixture::sparse(mode);
     fixture.pass_after(&[], "echo mine > code").await;
     fixture.pass_after(&[1], MORE).await;
-    let line = format!("echo better > code; {}", outside("better"));
-    let (_, first) = fixture.change_the_first(&line).await;
+    let (_, first) = fixture.change_the_first(&better(mode)).await;
 
     let mut store = fixture.store();
     let task = store.task(id(2)).unwrap();
@@ -292,14 +345,14 @@ async fn killed_in_an_update(mode: &[&str]) -> (Fixture, Task) {
     nook_git.unwrap().move_to(&merged).unwrap_err();
     fs::remove_dir(&in_the_way).unwrap();
     assert_eq!(fixture.head_of(2), merged);
-    let status = git(&task.worktree, &["status", "--porcelain"]);
-    assert!(status.contains("M  other/changed"), "{status}");
+    let staged = git(&task.worktree, &["diff", "--cached", "--name-only"]);
+    assert_eq!(staged, "code\nother/changed");
     (fixture, store.task(id(2)).unwrap())
 }
 
 #[tokio::test]
 async fn a_daemon_that_was_killed_in_an_update_leaves_no_changes_of_others_to_a_person() {
-    for mode in MODES {
+    for mode in [ORDINARY, MODES[0], MODES[1]] {
         for then in ["retry", "drop", "clean"] {
             let (fixture, task) = killed_in_an_update(mode).await;
             let nook = NookDir::new(fixture.home.nook_dir());
@@ -349,24 +402,23 @@ async fn an_index_that_the_next_daemon_cannot_repair_is_named_in_the_reason() {
 
     let left = fixture.store().task(id(2)).unwrap();
     assert_eq!(left.state, TaskState::Error);
-    let says = "the task was interrupted by the user; Git shows the new changes of the earlier \
-                tasks as staged ones in the worktree, because its index could not be brought up \
-                to date: ";
+    let says = "the task was interrupted by the user; a commit in the worktree would take back \
+                the new changes of the earlier tasks, ";
     assert!(left.reason.starts_with(says), "{}", left.reason);
     assert!(left.reason.contains("nook-index"), "{}", left.reason);
 }
 
-/// As with a full disk. Nothing repairs the index then, and the next commit has to know it.
+/// As with a full disk. No agent starts while the index is from before the update, and nothing else
+/// begins that would read it.
 #[tokio::test]
 async fn an_update_that_could_not_replace_the_index_loses_nothing() {
-    for mode in MODES {
-        for is_dropped in [false, true] {
+    for mode in [ORDINARY, MODES[0], MODES[1]] {
+        for then in ["retry", "drop", "clean"] {
             let fixture = Fixture::sparse(mode);
             fixture.pass_after(&[], "echo mine > code").await;
             fixture.pass_after(&[1], MORE).await;
             let worktree = fixture.store().task(id(2)).unwrap().worktree;
-            let line = format!("echo better > code; {}", outside("better"));
-            fixture.change_the_first(&line).await;
+            fixture.change_the_first(&better(mode)).await;
             let git_dir = git(&worktree, &["rev-parse", "--absolute-git-dir"]);
             let in_the_way = Path::new(&git_dir).join("nook-index");
             fs::create_dir(&in_the_way).unwrap();
@@ -374,17 +426,83 @@ async fn an_update_that_could_not_replace_the_index_loses_nothing() {
             let task = fixture.scheduler.wait(&project(), id(2)).await.unwrap();
             assert_eq!(task.state, TaskState::Error);
             assert!(task.reason.contains("nook-index"), "{}", task.reason);
-            fs::remove_dir(&in_the_way).unwrap();
 
-            if is_dropped {
-                let dropped = fixture.scheduler.drop_task(project(), id(2), None);
-                dropped.await.unwrap();
-            } else {
-                let task = fixture.retried(2).await;
-                assert_eq!(task.state, TaskState::Passed, "{}", task.reason);
-                assert_eq!(git(&task.worktree, &["status", "--porcelain"]), "");
+            // The agent commits as anybody would.
+            let ran = fixture.home.path().join("ran");
+            let script = format!(
+                "touch '{}'; echo again > again; git add again; git commit -qm again",
+                ran.display()
+            );
+            for is_repaired in [false, true] {
+                if is_repaired {
+                    fs::remove_dir(&in_the_way).unwrap();
+                }
+                let done = match then {
+                    "retry" => {
+                        let script = Some(script.clone());
+                        let retry = fixture.scheduler.retry(project(), id(2), script, None);
+                        retry.await.map(drop)
+                    }
+                    "drop" => {
+                        let dropped = fixture.scheduler.drop_task(project(), id(2), None);
+                        dropped.await.map(drop)
+                    }
+                    _ => {
+                        let cleaned = fixture.scheduler.clean(project(), id(2));
+                        cleaned.await.map(drop)
+                    }
+                };
+                if is_repaired {
+                    done.unwrap();
+                } else {
+                    let error = done.unwrap_err().to_string();
+                    let says = "would take back the new changes of the earlier tasks";
+                    assert!(error.contains(says), "{then}: {error}");
+                    assert!(worktree.exists() && !ran.exists());
+                }
             }
-            assert_eq!(fixture.file_at("nook/2", "other/changed"), "better");
+            if then == "retry" {
+                let task = fixture.scheduler.wait(&project(), id(2)).await.unwrap();
+                assert_eq!(task.state, TaskState::Passed, "{}", task.reason);
+                assert!(ran.exists());
+                assert_eq!(git(&worktree, &["status", "--porcelain"]), "");
+                assert_eq!(fixture.file_at("nook/2", "again"), "again");
+                assert_eq!(changed(&fixture.details_of(2).await), ["added", "again"]);
+            }
+            assert_eq!(worktree.exists(), then == "retry");
+            for path in ["code", "other/changed"] {
+                assert_eq!(fixture.file_at("nook/2", path), "better", "{path}");
+            }
         }
+    }
+}
+
+/// The index is up to date after the update, so this is a change of the agent.
+#[tokio::test]
+async fn what_an_agent_stages_after_an_update_as_it_was_before_is_not_lost() {
+    for mode in MODES {
+        let fixture = Fixture::sparse(mode);
+        fixture.pass_after(&[], "echo mine > code").await;
+        fixture.pass_after(&[1], MORE).await;
+        let line = "mkdir -p other; echo new > other/new; git add --sparse other/new; \
+                    git commit -qm outside; rm -rf other";
+        fixture.change_the_first(line).await;
+        fixture.scheduler.update(project(), id(2)).await.unwrap();
+        let task = fixture.scheduler.wait(&project(), id(2)).await.unwrap();
+        assert_eq!(task.state, TaskState::Passed, "{}", task.reason);
+        assert_eq!(fixture.file_at("nook/2", "other/new"), "new");
+
+        let agent = fixture.home.path().join("agent.sh");
+        let script = "#!/bin/sh\necho again > again\ngit rm -q --cached --sparse other/new\n";
+        write_executable(&agent, script);
+        let started = fixture.scheduler.start_conversation(project(), id(2));
+        started.await.unwrap();
+        let task = fixture.scheduler.wait(&project(), id(2)).await.unwrap();
+
+        assert_eq!(task.state, TaskState::Error, "{}", task.reason);
+        let says = "a change of other/new is staged but not committed";
+        assert!(task.reason.contains(says), "{}", task.reason);
+        let status = git(&task.worktree, &["status", "--porcelain"]);
+        assert_eq!(status, "D  other/new\n?? again");
     }
 }

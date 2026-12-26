@@ -47,7 +47,7 @@ use crate::supervisor::Supervisor;
 use crate::task::history::History;
 use crate::task::{Task, TaskState};
 use crate::task_git::TaskGit;
-use crate::task_git::sparse::staged::Expected;
+use crate::task_git::sparse::staged::{Expected, Merging};
 use crate::task_log;
 use crate::terminal::Host;
 use crate::transition::Trigger;
@@ -99,6 +99,8 @@ struct Checked<'a> {
 struct Before {
     refs: Arc<refs::Snapshot>,
     git: Arc<TaskGit>,
+    /// The merge that an earlier run left in a sparse checkout.
+    merging: Option<Arc<Merging>>,
     /// What the agent has said since then about branches and tags.
     heard: RefWatch,
 }
@@ -583,6 +585,7 @@ impl TaskRun<'_> {
             let refs = refs::Snapshot::take(store, id, &lock, &git_dir, &git)?;
             Ok(Before {
                 refs: Arc::new(refs),
+                merging: git.merge_to_commit()?.map(Arc::new),
                 git: Arc::new(git),
                 heard,
             })
@@ -653,9 +656,9 @@ impl TaskRun<'_> {
             Err(_) => return Compared::Unknown,
         }
         let (branch, changes) = (task.branch.clone(), changes.clone());
-        let git = before.git.clone();
+        let (git, merging) = (before.git.clone(), before.merging.clone());
         let compared = spawn_blocking(move || {
-            if git.has_merge_to_commit(&expected)? {
+            if git.has_new_merge(&expected, merging.as_deref())? {
                 return Ok(Compared::Changed);
             }
             let changes = changes.lock().expect("comparing files does not panic");
@@ -722,9 +725,10 @@ impl TaskRun<'_> {
             return false;
         }
         let (git, branch) = (before.git.clone(), task.branch.clone());
+        let merging = before.merging.clone();
         let compared = spawn_blocking(move || {
             git.ensure_on_branch(&branch)?;
-            if git.has_merge_to_commit(&expected)? {
+            if git.has_new_merge(&expected, merging.as_deref())? {
                 return Err(Error::other("a merge is not committed yet"));
             }
             git.ensure_matches(&commit, &left_out)

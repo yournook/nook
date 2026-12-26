@@ -499,7 +499,7 @@ mod tests {
             let mut gate = git.with_index(home.join("during")).unwrap();
             let left_out = LeftOut::default();
             let objects = home.join("during-objects");
-            let files = gate.keep_files(objects, &left_out, &Expected::default());
+            let files = gate.keep_files(objects, &left_out, Some(&Expected::default()));
             let diff = gate.diff(&base, &files.unwrap()).unwrap();
             assert_ne!(diff, b"");
             silent("the diff before the agent ends");

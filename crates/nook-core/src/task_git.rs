@@ -10,6 +10,7 @@
 
 #[cfg(test)]
 pub(crate) mod fixture;
+mod moved;
 pub(crate) mod sparse;
 mod submodules;
 mod uncommitted;
@@ -107,10 +108,13 @@ impl TaskGit {
     ///
     /// # Errors
     ///
-    /// Fails if `worktree` is in no repository or a file of it cannot be read.
+    /// Fails if `worktree` is in no repository or a file of it cannot be read, or if the index of
+    /// the worktree itself is from before Nook moved the branch and cannot be brought up to date.
     pub fn open(worktree: &Path, index: PathBuf) -> Result<Self, Error> {
         let (git_dir, common_dir) = dirs_of(worktree)?;
-        Self::with_dirs(worktree, git_dir, common_dir, index)
+        let git = Self::with_dirs(worktree, git_dir, common_dir, index)?;
+        git.finish_move()?;
+        Ok(git)
     }
 
     fn with_dirs(
@@ -147,7 +151,8 @@ impl TaskGit {
     /// # Errors
     ///
     /// Fails if the worktree is not one of the repository in this sense, if git cannot be
-    /// run, and if a file of the Git directory cannot be read.
+    /// run, if a file of the Git directory cannot be read, and as [`open`](Self::open) does if the
+    /// index of the worktree itself cannot be brought up to date.
     pub(crate) fn reopen(
         id: TaskId,
         repo: &Path,
@@ -160,6 +165,28 @@ impl TaskGit {
     /// Like [`reopen`](Self::reopen), but fails with `gone` if the worktree is not one of the
     /// repository.
     pub(crate) fn reopen_or(
+        gone: impl Fn() -> Error,
+        repo: &Path,
+        worktree: &Path,
+        index: PathBuf,
+    ) -> Result<Self, Error> {
+        let git = Self::find(gone, repo, worktree, index)?;
+        git.finish_move()?;
+        Ok(git)
+    }
+
+    /// Like [`reopen`](Self::reopen), but leaves the index of the worktree itself as it is, for
+    /// what does not read it.
+    pub(crate) fn reopen_as_it_is(
+        id: TaskId,
+        repo: &Path,
+        worktree: &Path,
+        index: PathBuf,
+    ) -> Result<Self, Error> {
+        Self::find(|| worktree_gone(id, worktree), repo, worktree, index)
+    }
+
+    fn find(
         gone: impl Fn() -> Error,
         repo: &Path,
         worktree: &Path,
@@ -279,23 +306,6 @@ impl TaskGit {
         self.mark_left_out(&self.index).map(drop)
     }
 
-    /// Moves the branch that is checked out and the files to `commit`, which was made on top of
-    /// the branch, and in a sparse checkout the index of the worktree itself too. If a daemon ends
-    /// before that, [`finish_move`](Self::finish_move) does the rest. A submodule keeps the commit
-    /// that is checked out in it.
-    pub(crate) fn move_to(&self, commit: &str) -> Result<(), Error> {
-        self.read_to_replace(&Expected::default())?;
-        // Otherwise git takes every file for changed, because it does not know their times.
-        self.git(["update-index", "-q", "--refresh"]).succeeds()?;
-        let merge = ["merge", "--quiet", "--ff-only", "--no-verify-signatures"];
-        self.git(merge).args([commit]).run()?;
-        if self.has_patterns()? {
-            // Otherwise what changed outside the patterns would count as staged by somebody.
-            self.publish_index()?;
-        }
-        Ok(())
-    }
-
     /// The commit that is checked out.
     pub(crate) fn head(&self) -> Result<String, Error> {
         let head = self.git(["rev-parse", "HEAD"]).text()?;
@@ -380,13 +390,15 @@ impl TaskGit {
     /// Keeps the files of the worktree as they are now, without ignored ones and
     /// without what is `left_out` and `HEAD` does not have, and returns the tree
     /// that has them. Their objects go to the new directory `objects`, not to the
-    /// repository, and so does what every later command writes. The tree also has what an
-    /// `expected` merge staged for files that a sparse checkout leaves out.
+    /// repository, and so does what every later command writes.
+    ///
+    /// If the tree is to have what a commit would, `to_commit` says what it takes over from the
+    /// index of the worktree itself, and this fails if a commit would.
     pub(crate) fn keep_files(
         &mut self,
         objects: PathBuf,
         left_out: &LeftOut,
-        expected: &Expected,
+        to_commit: Option<&Expected>,
     ) -> Result<String, Error> {
         // Left by a crash.
         remove_dir(&objects)?;
@@ -396,8 +408,10 @@ impl TaskGit {
             .map_err(|error| file_error(&objects, &error))?;
         self.objects = Some(objects);
         let kept = (|| {
-            // Something else that is staged stops only a commit.
-            self.read_with_merge(expected)?;
+            match to_commit {
+                Some(expected) => self.read_to_replace(expected)?,
+                None => self.read("HEAD")?,
+            }
             self.add_changes(left_out)?;
             let tree = self.git(["write-tree"]).text()?;
             Ok(tree.trim().to_owned())

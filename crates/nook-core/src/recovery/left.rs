@@ -54,13 +54,14 @@ impl Left<'_> {
     /// then. If it is still Verifying, its checks are to run again.
     pub(super) fn settle(&self, store: &mut EventStore) -> Result<Task, Error> {
         // Before the task ends, so that this is done again if this daemon is killed too.
-        let not_moved = self.finish_update(store).err();
+        // Why the worktree cannot be opened at all is said where its settings are compared.
+        let not_moved = self.reopen().ok().and_then(|git| git.finish_move().err());
         if let Some(error) = &not_moved {
             tracing::error!(
                 project = self.project.as_str(),
                 task = %self.task.id,
                 error = describe(error),
-                "could not bring the index of a worktree to an update"
+                "could not bring the index of a worktree up to date"
             );
         }
         let (read, ended, stopped) = match store.kept(self.task.id) {
@@ -112,27 +113,16 @@ impl Left<'_> {
             store.forget_refs_read(self.task.id)?;
         }
         if let Some(error) = not_moved {
-            change.reason = format!(
-                "{}; Git shows the new changes of the earlier tasks as staged ones in the \
-                 worktree, because its index could not be brought up to date: {}",
-                change.reason,
-                describe(&error)
-            );
+            // A person can go on in the worktree before Nook opens it again.
+            change.reason = format!("{}; {}", change.reason, describe(&error));
         }
         store.change_state(self.task.id, change)
     }
 
-    /// Brings the index of the worktree to the update with new changes of the earlier tasks, if the
-    /// branch is there already.
-    fn finish_update(&self, store: &EventStore) -> Result<(), Error> {
-        let id = self.task.id;
-        let Some(update) = store.history(id)?.update else {
-            return Ok(());
-        };
-        let index = self.nook.task_index(self.project, id);
-        // Why a worktree cannot be opened is said where its settings are compared.
-        TaskGit::reopen(id, self.git_dir, &self.task.worktree, index)
-            .map_or(Ok(()), |git| git.finish_move(&update))
+    /// The worktree, also if its index cannot be brought up to date.
+    fn reopen(&self) -> Result<TaskGit, Error> {
+        let index = self.nook.task_index(self.project, self.task.id);
+        TaskGit::reopen_as_it_is(self.task.id, self.git_dir, &self.task.worktree, index)
     }
 
     /// Records the refs and the settings that changed since the last run of the task `read` them,
@@ -153,9 +143,8 @@ impl Left<'_> {
         };
         let (id, project) = (self.task.id, self.project);
         let snapshot = Snapshot::kept(store, read)?;
-        let index = self.nook.task_index(project, id);
         // The refs can still be compared if the agent removed the worktree.
-        let git = TaskGit::reopen(id, self.git_dir, &self.task.worktree, index);
+        let git = self.reopen();
         let lock = self.nook.project_lock(project);
         let changes = snapshot.changes(store, &lock, self.git_dir, git.as_ref().ok())?;
         // The remote is not asked, because the daemon would start only after it has answered. What

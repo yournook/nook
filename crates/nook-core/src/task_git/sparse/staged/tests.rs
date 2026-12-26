@@ -3,8 +3,9 @@ use std::fs;
 
 use super::super::PATTERNS;
 use super::super::tests::{MODES, NONE, Sparse, index_info};
+use nook_test_support::{TempHome, TestRepo};
+
 use super::*;
-use crate::earlier::event::samples::sample_built_on;
 use crate::git::git;
 use crate::prepared::made::LeftOut;
 
@@ -94,7 +95,6 @@ impl Sparse {
 fn asked(commit: &str) -> Expected {
     Expected {
         merges: vec!["c0ffee".to_owned(), commit.to_owned()],
-        update: None,
     }
 }
 
@@ -242,16 +242,23 @@ fn the_files_that_are_kept_during_a_merge_have_what_it_staged() {
         };
         let before = state();
         let mut git = sparse.open();
-        let mut differ = |from: &str, expected: &Expected| {
+        let mut differ = |from: &str, to_commit: Option<&Expected>| {
             let objects = sparse.home.path().join("objects");
-            let files = git.keep_files(objects, &LeftOut::default(), expected);
-            let differs = ["diff-tree", "-r", "--name-only", from, &files.unwrap()];
-            git.git(differs).text().unwrap()
+            let files = git.keep_files(objects.clone(), &LeftOut::default(), to_commit);
+            assert_eq!(objects.exists(), files.is_ok());
+            let files = files.map_err(|error| error.to_string())?;
+            let differs = ["diff-tree", "-r", "--name-only", from, &files];
+            Ok::<_, String>(git.git(differs).text().unwrap())
         };
 
-        assert_eq!(differ(&theirs, &asked(&theirs)), "code\nother/both\n");
-        // What Nook does not expect is not in them, and is no error yet.
-        assert_eq!(differ("HEAD", &Expected::default()), "code\n");
+        let kept = differ(&theirs, Some(&asked(&theirs)));
+        assert_eq!(kept.unwrap(), "code\nother/both\n");
+        // A commit would fail for this reason too.
+        let error = differ("HEAD", Some(&Expected::default())).unwrap_err();
+        let says = "a change of other/both is staged but not committed";
+        assert!(error.starts_with(says), "{error}");
+        // To compare the files, nothing that is staged matters.
+        assert_eq!(differ("HEAD", None).unwrap(), "code\n");
         assert_eq!(state(), before);
     }
 }
@@ -260,17 +267,85 @@ fn the_files_that_are_kept_during_a_merge_have_what_it_staged() {
 fn only_an_expected_merge_in_a_sparse_checkout_waits_for_a_commit() {
     for mode in MODES {
         let (sparse, theirs) = Sparse::with_theirs(mode);
-        let waits = |expected: &Expected| {
-            let waits = sparse.open().has_merge_to_commit(expected);
-            waits.unwrap()
+        let is_new = |expected: &Expected, before: Option<&Merging>| {
+            let is_new = sparse.open().has_new_merge(expected, before);
+            is_new.unwrap()
         };
-        assert!(!waits(&asked(&theirs)));
+        assert!(!is_new(&asked(&theirs), None));
         sparse.merge(&theirs);
-        assert!(waits(&asked(&theirs)));
-        assert!(!waits(&asked("c0de")));
+        assert!(is_new(&asked(&theirs), None));
+        assert!(!is_new(&asked("c0de"), None));
+
+        // The next agent finds it.
+        let before = sparse.open().merge_to_commit().unwrap();
+        assert!(!is_new(&asked(&theirs), before.as_ref()));
+        sparse.stage("other/same", "mine\n");
+        assert!(is_new(&asked(&theirs), before.as_ref()));
+        // The same is staged for another merge.
+        sparse.unstage_new("other/same");
+        assert!(!is_new(&asked(&theirs), before.as_ref()));
+        let another = sparse.git(&["rev-parse", "HEAD"]);
+        fs::write(sparse.path_of("MERGE_HEAD"), format!("{another}\n")).unwrap();
+        assert!(is_new(&asked(&another), before.as_ref()));
+
         fs::remove_file(sparse.path_of(PATTERNS)).unwrap();
-        assert!(!waits(&asked(&theirs)));
+        assert!(!is_new(&asked(&another), None));
     }
+}
+
+/// Git can merge the bases of the two sides only where it finds no submodule, and where `HEAD` is
+/// none of the repository, if files are missing for that.
+#[test]
+fn a_merge_with_several_bases_is_committed_in_a_partial_clone() {
+    let home = TempHome::new();
+    let origin = TestRepo::init(home.path().join("origin"));
+    origin.git(&["config", "uploadpack.allowFilter", "true"]);
+    origin.git(&["config", "uploadpack.allowAnySHA1InWant", "true"]);
+    let commit = |parents: &[&str], changed: &[(char, &str)]| {
+        let content = changed
+            .iter()
+            .fold(LINES.to_owned(), |content, (line, to)| {
+                content.replace(*line, to)
+            });
+        origin.write("app/code", "x\n").write("other/file", content);
+        origin.git(&["add", "--all"]);
+        let tree = origin.git(&["write-tree"]);
+        let parents = parents.iter().flat_map(|parent| ["-p", *parent]);
+        let mut commit = vec!["commit-tree", "-m", "a commit", &tree];
+        commit.extend(parents);
+        let commit = origin.git(&commit);
+        origin.git(&["update-ref", &format!("refs/heads/at-{commit}"), &commit]);
+        commit
+    };
+    let [one, two, three, four] = [('1', "one"), ('3', "two"), ('5', "three"), ('7', "four")];
+    let base = commit(&[], &[]);
+    let first = commit(&[&base], &[one]);
+    let second = commit(&[&base], &[two]);
+    // Each has something of its own that is not in what it merges.
+    let third = commit(&[&first, &second], &[one, two, three]);
+    let fourth = commit(&[&second, &first], &[one, two, four]);
+    let all = [one, two, three, four];
+    let ours = commit(&[&third, &fourth], &all);
+    let theirs = commit(&[&third, &fourth], &[&all[..], &[('9', "theirs")]].concat());
+    let worktree = home.path().join("worktree");
+    let url = format!("file://{}", origin.path().display());
+    let clone = ["clone", "--quiet", "--no-checkout", "--filter=blob:none"];
+    let to = worktree.to_str().unwrap();
+    origin.git(&[&clone[..], &[&url, to]].concat());
+    let in_clone = |args: &[&str]| nook_test_support::git(&worktree, args);
+    in_clone(MODES[0]);
+    in_clone(&["checkout", "--quiet", "--detach", &ours]);
+    // What an agent leaves that merged, without what Git fetched for it.
+    in_clone(&["read-tree", &theirs]);
+    let merge_head = worktree.join(".git/MERGE_HEAD");
+    fs::write(merge_head, format!("{theirs}\n")).unwrap();
+
+    let git = TaskGit::open(&worktree, home.path().join("index")).unwrap();
+    git.read_to_replace(&asked(&theirs)).unwrap();
+
+    let entry = git.git(["ls-files", "--stage", "other/file"]).text();
+    let blob = origin.git(&["rev-parse", &format!("{theirs}:other/file")]);
+    assert!(entry.unwrap().contains(&blob));
 }
 
 /// Changes the file at a path outside the patterns so that `git status` shows it with `letters`.
@@ -374,65 +449,66 @@ fn what_an_error_advises_gives_a_change_up() {
     }
 }
 
-/// The branch and the files have the update then, and the index is from before.
+/// The branch and the files are at the new commit then, and the index is from before.
 #[test]
-fn an_update_that_a_daemon_did_not_finish_is_finished_or_at_least_known() {
+fn a_move_that_a_daemon_did_not_finish_is_finished_for_files_outside_too() {
     for mode in MODES {
-        let sparse = Sparse::new(mode);
-        let old = sparse.git(&["rev-parse", "HEAD"]);
-        let repo = &sparse.repo;
-        repo.git(&["switch", "--quiet", "--create", "newer"]);
-        for path in ["app/code", "other/file", "other/new"] {
-            repo.write(path, "newer\n");
-        }
-        let update = Update {
-            commit: old,
-            built_on: sample_built_on(),
-            merged: repo.commit("newer"),
-        };
-        let expected = Expected {
-            merges: Vec::new(),
-            update: Some(update.clone()),
-        };
-        let own = sparse.path_of("index");
-        let before = fs::read(&own).unwrap();
-        sparse.open().finish_move(&update).unwrap();
-        assert_eq!(fs::read(&own).unwrap(), before, "it did not begin");
-
-        sparse.open().move_to(&update.merged).unwrap();
-        let is_not_finished = || {
-            fs::write(&own, &before).unwrap();
+        for staged in ["", "other/mine", "other/file"] {
+            let sparse = Sparse::new(mode);
+            let repo = &sparse.repo;
+            repo.git(&["switch", "--quiet", "--create", "newer"]);
+            for path in ["app/code", "other/file", "other/new"] {
+                repo.write(path, "newer\n");
+            }
+            let newer = repo.commit("newer");
+            let in_the_way = sparse.path_of("nook-index");
+            fs::create_dir(&in_the_way).unwrap();
+            sparse.open().move_to(&newer).unwrap_err();
+            fs::remove_dir(&in_the_way).unwrap();
             let status = sparse.status();
             assert!(status.contains("M  other/file"), "{status}");
-        };
-        is_not_finished();
-        for _ in 0..2 {
-            sparse.open().finish_move(&update).unwrap();
-            assert_eq!(sparse.status(), "");
-            assert_eq!(sparse.changes(), NONE);
+            if !staged.is_empty() {
+                sparse.stage(staged, "mine\n");
+            }
+
+            let own = sparse.path_of("index");
+            let before = fs::read(&own).unwrap();
+            let opened = TaskGit::open(&sparse.worktree, sparse.home.path().join("index"));
+
+            assert!(!sparse.home.path().join("index.own").exists());
+            if staged == "other/file" {
+                // Nobody can tell what is to become of it.
+                opened.unwrap_err();
+                assert!(fs::read(&own).unwrap() == before);
+                continue;
+            }
+            opened.unwrap();
+            if staged.is_empty() {
+                assert_eq!(sparse.status(), "");
+                assert_eq!(sparse.changes(), NONE);
+                sparse.commit_expected(&Expected::default()).unwrap();
+                assert_eq!(sparse.committed("other/file"), "newer");
+            } else {
+                assert_eq!(sparse.status(), format!("A  {staged}"));
+            }
         }
+    }
+}
 
-        // What somebody staged is kept.
-        is_not_finished();
-        sparse.stage("other/mine", "mine\n");
-        sparse.open().finish_move(&update).unwrap();
-        assert_eq!(sparse.status(), "A  other/mine");
-        is_not_finished();
-        sparse.stage("other/file", "mine\n");
-        let staged = fs::read(&own).unwrap();
-        sparse.open().finish_move(&update).unwrap_err();
-        assert_eq!(fs::read(&own).unwrap(), staged);
-        assert!(!sparse.home.path().join("index.own").exists());
-        let error = sparse.commit_expected(&expected).unwrap_err();
-        assert!(error.starts_with("a change of other/file "), "{error}");
+/// The index is up to date then, so what looks like the old one is from somebody.
+#[test]
+fn what_is_staged_after_a_move_as_it_was_before_is_not_lost() {
+    for mode in MODES {
+        let sparse = Sparse::new(mode);
+        let repo = &sparse.repo;
+        repo.git(&["switch", "--quiet", "--create", "newer"]);
+        let newer = repo.write("other/new", "newer\n").commit("newer");
+        sparse.open().move_to(&newer).unwrap();
 
-        // Without that, the next commit knows where the index is from.
-        is_not_finished();
-        sparse.commit_expected(&expected).unwrap();
-        assert_eq!(sparse.committed("other/file"), "newer");
-        assert_eq!(sparse.status(), "");
-        // Nook gave the worktree another index with that commit, so this is from somebody.
-        is_not_finished();
-        sparse.commit_expected(&expected).unwrap_err();
+        sparse.unstage_new("other/new");
+
+        let error = sparse.commit_expected(&Expected::default()).unwrap_err();
+        assert!(error.starts_with("a change of other/new "), "{error}");
+        assert_eq!(sparse.status(), "D  other/new");
     }
 }

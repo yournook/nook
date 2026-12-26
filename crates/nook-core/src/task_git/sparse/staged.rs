@@ -10,7 +10,6 @@ use std::path::Path;
 
 use super::{Outside, displayed};
 use crate::Error;
-use crate::event::Update;
 use crate::start::merge_with;
 use crate::task_git::{MAX_LISTED, TaskGit, read_if_exists, remove};
 
@@ -19,9 +18,15 @@ use crate::task_git::{MAX_LISTED, TaskGit, read_if_exists, remove};
 pub(crate) struct Expected {
     /// The commits that Nook asked an agent to merge, or may have.
     pub(crate) merges: Vec<String>,
-    /// The last update with newer changes of earlier tasks. If the daemon ended right after the
-    /// branch had it, the index is still from before.
-    pub(crate) update: Option<Update>,
+}
+
+/// A merge in a sparse checkout that is not committed.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct Merging {
+    /// The content of `MERGE_HEAD`.
+    commit: String,
+    /// The entries of the index of the worktree itself.
+    staged: Vec<u8>,
 }
 
 impl TaskGit {
@@ -33,16 +38,6 @@ impl TaskGit {
     /// Fails also if only the index of the worktree has a change of a file outside the patterns
     /// that is not `expected`, because the change would be lost.
     pub(crate) fn read_to_replace(&self, expected: &Expected) -> Result<(), Error> {
-        self.read_with_merge(expected)?
-            .map_or(Ok(()), |lost| Err(Error::other(lost)))
-    }
-
-    /// Like [`read_to_replace`](Self::read_to_replace), but returns what would be lost. The index
-    /// then has only `HEAD`.
-    pub(in crate::task_git) fn read_with_merge(
-        &self,
-        expected: &Expected,
-    ) -> Result<Option<String>, Error> {
         self.git(["read-tree", "--reset", "HEAD"]).run()?;
         // Also a file that somebody staged as deleted.
         let in_head = self.mark_left_out(&self.index)?;
@@ -51,7 +46,7 @@ impl TaskGit {
             .copy_marked(&copy)
             .and_then(|own| own.map_or(Ok(None), |own| self.take(&copy, in_head, own, expected)));
         remove(&copy)?;
-        lost
+        lost?.map_or(Ok(()), |lost| Err(Error::other(lost)))
     }
 
     /// Takes over what an `expected` merge staged in `copy`, that of the index of the worktree
@@ -75,15 +70,11 @@ impl TaskGit {
             in_head.gone.into_iter().chain(own.gone).collect()
         };
         self.keep_differing(copy, "HEAD", &mut lost)?;
-        if let Some(update) = &expected.update
-            && self.head()? == update.merged
-        {
-            self.keep_differing(copy, &update.commit, &mut lost)?;
-        }
         let staged = lost.clone();
         if let Some(commit) = expected.asked(merging.as_deref()) {
             self.keep_differing(copy, commit, &mut lost)?;
-            let merged = merge_with(|| self.git([""; 0]), "HEAD", commit)?;
+            // Not by its name, because Git may have to merge where `HEAD` is another one.
+            let merged = merge_with(|| self.git([""; 0]), &self.head()?, commit)?;
             // What Git writes for a file in conflict is no result of the merge.
             let files: HashSet<String> = merged.files.into_iter().collect();
             let mut unclear = lost.clone();
@@ -152,35 +143,29 @@ impl TaskGit {
         Ok(content.map(|it| String::from_utf8_lossy(&it).trim_end().to_owned()))
     }
 
-    /// Whether there is a sparse checkout with an `expected` merge that is not committed. The files
-    /// in the worktree can then be as before all the same.
-    pub(crate) fn has_merge_to_commit(&self, expected: &Expected) -> Result<bool, Error> {
-        Ok(self.has_patterns()? && expected.asked(self.merging()?.as_deref()).is_some())
+    /// The merge that is not committed, if there is one in a sparse checkout.
+    pub(crate) fn merge_to_commit(&self) -> Result<Option<Merging>, Error> {
+        if !self.has_patterns()? {
+            return Ok(None);
+        }
+        let Some(commit) = self.merging()? else {
+            return Ok(None);
+        };
+        let staged = self.git_with_its_index(&["ls-files", "--stage", "-z"]);
+        let staged = staged.bytes()?;
+        Ok(Some(Merging { commit, staged }))
     }
 
-    /// Brings the index of the worktree itself to `HEAD` if a daemon ended after `update` had moved
-    /// the branch and before that index did. What somebody staged since stays.
-    ///
-    /// # Errors
-    ///
-    /// Fails if git fails, also because somebody staged a change of a file that the update changed.
-    /// The index is as before then.
-    pub(crate) fn finish_move(&self, update: &Update) -> Result<(), Error> {
-        if self.head()? != update.merged {
-            return Ok(());
-        }
-        let copy = self.index.with_extension("own");
-        let moved = self.copy_marked(&copy).and_then(|own| {
-            if own.is_none() {
-                return Ok(());
-            }
-            let merge = ["read-tree", "-m", "-i", &update.commit, &update.merged];
-            self.git_in(&self.worktree, &copy, merge).run()?;
-            self.mark_left_out(&copy)?;
-            self.publish(&copy)
-        });
-        remove(&copy)?;
-        moved
+    /// Whether an `expected` merge in a sparse checkout is not committed, and is not as it was
+    /// `before`. The files in the worktree can be as before all the same.
+    pub(crate) fn has_new_merge(
+        &self,
+        expected: &Expected,
+        before: Option<&Merging>,
+    ) -> Result<bool, Error> {
+        let now = self.merge_to_commit()?;
+        let asked = expected.asked(now.as_ref().map(|now| &*now.commit));
+        Ok(asked.is_some() && now.as_ref() != before)
     }
 
     /// Why Nook has not committed one of `changes`, entries of `git status`, as the end of an error

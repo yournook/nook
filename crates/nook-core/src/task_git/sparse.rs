@@ -95,14 +95,19 @@ impl TaskGit {
     /// [`mark_left_out`](Self::mark_left_out) sets them, and returns what that does. Returns
     /// `None` without a copy if there is no sparse checkout, or no such index.
     pub(super) fn copy_marked(&self, copy: &Path) -> Result<Option<Outside>, Error> {
-        if !self.has_patterns()? {
-            return Ok(None);
+        if self.has_patterns()? && self.copy_own(copy)? {
+            return self.mark_left_out(copy).map(Some);
         }
+        Ok(None)
+    }
+
+    /// Writes the index of the worktree itself to `copy`, and returns whether there is one.
+    pub(super) fn copy_own(&self, copy: &Path) -> Result<bool, Error> {
         let own = self.git_dir.join("index");
         // Before the content, so that it is never too new.
         let modified = fs::metadata(&own).and_then(|found| found.modified());
         let Some(content) = read_if_exists(&own)? else {
-            return Ok(None);
+            return Ok(false);
         };
         // Left by a crash of the machine. Git would refuse to change the copy.
         remove(&copy.with_extension("own.lock"))?;
@@ -116,7 +121,7 @@ impl TaskGit {
                     .set_modified(modified)
             })
             .map_err(|error| file_error(copy, &error))?;
-        self.mark_left_out(copy).map(Some)
+        Ok(true)
     }
 
     /// Whether the worktree may have a sparse checkout. A setting can still turn it off, and then
@@ -207,8 +212,6 @@ mod tests {
     use super::*;
     use crate::bases::Bases;
     use crate::changes::{Changes, Compared};
-    use crate::earlier::event::samples::sample_built_on;
-    use crate::event::Update;
     use crate::prepared::made::LeftOut;
 
     /// What puts only `app` and the files at the root in the worktree, with cone mode and without.
@@ -667,31 +670,6 @@ mod tests {
             assert_eq!(sparse.changes(), NONE);
             assert_eq!(sparse.git(&["status", "--porcelain"]), "");
         }
-    }
-
-    /// The commit after it does that.
-    #[test]
-    fn without_a_sparse_checkout_a_move_leaves_the_index_of_the_worktree() {
-        let sparse = Sparse::new(MODES[0]);
-        let repo = &sparse.repo;
-        let newer = sparse.repo.write("other/file", "newer\n").commit("newer");
-        repo.git(&["reset", "--quiet", "--hard", "HEAD^"]);
-        let index = repo.path().join(".git/index");
-        let before = fs::read(&index).unwrap();
-
-        let update = Update {
-            commit: repo.head(),
-            built_on: sample_built_on(),
-            merged: newer.clone(),
-        };
-
-        let git = TaskGit::open(repo.path(), sparse.home.path().join("index")).unwrap();
-        git.move_to(&newer).unwrap();
-        // What a daemon does that finds the task after another one was killed.
-        git.finish_move(&update).unwrap();
-
-        assert_eq!(repo.head(), newer);
-        assert!(fs::read(&index).unwrap() == before);
     }
 
     /// Git wants a changed `.gitmodules` to be staged before a submodule goes.

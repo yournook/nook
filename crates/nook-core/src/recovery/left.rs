@@ -49,11 +49,19 @@ pub(super) struct Left<'a> {
     pub(super) task: &'a Task,
     /// That a process of it may still run, if so. No other run may start then.
     pub(super) still_runs: Option<String>,
+    /// Whether the caller settles it again after an error of the store, which can be over soon.
+    /// Otherwise such an error counts as one of the comparison, so that the task ends.
+    pub(super) is_repeated: bool,
 }
 
 impl Left<'_> {
     /// Records what changed while the task ran, and what becomes of it. Returns the task as it is
     /// then. If it is still Verifying, its checks are to run again.
+    ///
+    /// # Errors
+    ///
+    /// Fails if what becomes of it cannot be recorded, and with each error of the store if it
+    /// [is repeated](Self::is_repeated). The task is as it was then.
     pub(super) fn settle(&self, store: &mut EventStore) -> Result<Task, Error> {
         // Before the task ends, so that this is done again if this daemon is killed too.
         // Why the worktree cannot be opened at all is said where its settings are compared.
@@ -77,7 +85,10 @@ impl Left<'_> {
             }
             Err(error) => (Err(error), None, None),
         };
-        let compared = read.and_then(|read| self.record_ref_changes(store, read));
+        let compared = match read.and_then(|read| self.record_ref_changes(store, read)) {
+            Err(error @ Error::EventStore { .. }) if self.is_repeated => return Err(error),
+            compared => compared,
+        };
         if let Err(error) = &compared {
             tracing::error!(
                 project = self.project.as_str(),

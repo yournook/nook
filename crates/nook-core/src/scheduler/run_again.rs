@@ -68,7 +68,7 @@ impl Scheduler {
     ) -> Result<Task, Error> {
         let read = load_project(&self.0.nook, project)?;
         self.ensure_git(&read.1.config)?;
-        self.run_again_as_read(&read, project, id, ask)
+        self.run_again_as_read(&read, (project, id), true, ask)
     }
 
     /// Like [`run_again`](Self::run_again), if nobody asked for the run or Git was looked at.
@@ -79,15 +79,28 @@ impl Scheduler {
         ask: impl Fn(&Task, &History, &EventStore, &Config) -> Result<Again, Error>,
     ) -> Result<Task, Error> {
         let read = load_project(&self.0.nook, project)?;
-        self.run_again_as_read(&read, project, id, ask)
+        self.run_again_as_read(&read, (project, id), true, ask)
     }
 
-    /// `read` is the project and its configuration, as they were just read.
+    /// Like [`run_again_by_itself`](Self::run_again_by_itself), but fails with
+    /// [`Error::RunNotOver`] instead of waiting for the earlier run, because others wait for this.
+    pub(super) fn run_again_if_over(
+        &self,
+        project: &ProjectName,
+        id: TaskId,
+        ask: impl Fn(&Task, &History, &EventStore, &Config) -> Result<Again, Error>,
+    ) -> Result<Task, Error> {
+        let read = load_project(&self.0.nook, project)?;
+        self.run_again_as_read(&read, (project, id), false, ask)
+    }
+
+    /// `read` is the project and its configuration, as they were just read. `waits` is whether this
+    /// waits for the earlier run.
     fn run_again_as_read(
         &self,
         read: &(Project, LoadedConfig),
-        project: &ProjectName,
-        id: TaskId,
+        (project, id): (&ProjectName, TaskId),
+        waits: bool,
         ask: impl Fn(&Task, &History, &EventStore, &Config) -> Result<Again, Error>,
     ) -> Result<Task, Error> {
         let (registered, loaded) = read;
@@ -105,7 +118,7 @@ impl Scheduler {
         // The lock is held to the end. It is taken before `running`, and never the
         // other way round.
         let (_lock, (mut task, history, mut again)) =
-            self.lock_when_over(project, id, || ask_now(&store))?;
+            self.lock_when_over(project, id, waits, || ask_now(&store))?;
         let repo = &registered.git_dir;
         let index = self.0.nook.task_index(project, id);
         // Found again when the run starts.

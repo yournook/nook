@@ -14,6 +14,9 @@
 //! that long, or the task really waited. Only the clock of Nook counts for that, and nothing that the
 //! agent says. A clock that is set forward by as much allows that many starts again, once.
 //!
+//! All that begins anew only when a person starts the agent, because they looked at the task then.
+//! An automatic retry in between changes nothing about it.
+//!
 //! A start that never came to its agent, for example because the daemon was killed during the setup,
 //! says nothing about the limit. The task [waits as before](start), and Nook tries again after a
 //! while. Such a start got no further, however long it took.
@@ -88,10 +91,13 @@ pub struct LimitWait {
     /// What it was before the last run. It holds again if that run brings the task back to where
     /// it was.
     before: Option<Plan>,
-    /// The end of the limit after which Nook began the last run by itself, if it did.
+    /// Whether Nook began the last run because a limit was over.
+    began_last: bool,
+    /// The end of the last limit after which Nook began a run, unless a person has begun one since.
+    /// An automatic retry is not one of a person.
     #[serde(with = "unix_millis::optional")]
     began_after: Option<SystemTime>,
-    /// How many runs in a row Nook began like that without getting further, with the last one.
+    /// How many runs in a row Nook began like that without getting further.
     starts: u32,
     /// When the next one has to come at the earliest, so that the last one got further. `None` if
     /// its agent has not started.
@@ -143,20 +149,10 @@ impl LimitWait {
         }
         let plan = self.plan.take();
         if change.starts_run() {
-            let is_over = change.limit_step == Some(LimitStep::Over);
-            self.began_after = plan.filter(|_| is_over).and_then(Plan::end);
-            let got_further = self.far_from.is_some_and(|far| at >= far);
-            self.starts = match self.began_after {
-                Some(_) if got_further => 1,
-                Some(_) => self.starts + 1,
-                // Somebody else began it, so a person looked at the task.
-                None => 0,
-            };
-            self.far_from = None;
-            self.before = plan;
+            self.begin_run(change, at, plan);
         }
         // The task can have waited for its slot since it was started.
-        if change.to == TaskState::Running && self.began_last() {
+        if change.to == TaskState::Running && self.began_last {
             self.far_from = at.checked_add(FAR);
         }
         match change.limit_step {
@@ -169,6 +165,22 @@ impl LimitWait {
                 self.plan = self.began_after.map(|end| self.plan_again(end, at));
             }
             Some(LimitStep::Over) | None => {}
+        }
+    }
+
+    /// Takes in a change that starts a run at `at`, before which the task had this `plan`.
+    fn begin_run(&mut self, change: &StateChanged, at: SystemTime, plan: Option<Plan>) {
+        self.before = plan;
+        self.began_last = change.limit_step == Some(LimitStep::Over);
+        if self.began_last {
+            let got_further = self.far_from.is_some_and(|far| at >= far);
+            self.starts = if got_further { 1 } else { self.starts + 1 };
+            self.began_after = plan.and_then(Plan::end);
+            self.far_from = None;
+        } else if !change.is_by_nook() && change.to != TaskState::Verifying {
+            // A person began it, so they looked at the task. A run of the checks alone does not say
+            // that: Nook also updates a task by itself, and no agent goes on in either.
+            (self.starts, self.began_after, self.far_from) = (0, None, None);
         }
     }
 
@@ -228,15 +240,9 @@ impl LimitWait {
         }
     }
 
-    /// Whether the task ended because its agent stopped at a limit, or because the agent of the
-    /// resume after that did not start.
-    pub(crate) fn has_stopped(&self) -> bool {
-        self.plan.is_some()
-    }
-
     /// Whether Nook began the last run of the task because a limit was over.
     pub(crate) fn began_last(&self) -> bool {
-        self.began_after.is_some()
+        self.began_last
     }
 
     /// Whether Nook tries again to resume the task, after a start that did not come to its agent.
@@ -277,6 +283,7 @@ pub(crate) mod samples {
                 end: last,
                 at: last + Duration::from_mins(6),
             }),
+            began_last: true,
             began_after: Some(last),
             starts: 2,
             far_from: Some(last + Duration::from_mins(66)),

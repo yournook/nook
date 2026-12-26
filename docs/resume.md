@@ -69,7 +69,7 @@ A task whose agent stopped at [a usage limit](terminal-ui/usage.md#a-task-that-w
 - **If the account of the conversation is [left over](terminal-ui/accounts.md#remove-an-account) from a removal,** no retry gives up the conversation without you. One that is due does not start, and one that has begun ends in an Error. Remove the account, with `D` in the dialog or with `nook account remove`. After that, the conversation is gone for good. A retry that is still planned then starts a new one by itself. After an Error, start a new one with `T` or `nook task retry`.
 - **An agent without `{prompt}` in its `args`** cannot be told anything when it works alone. If you started its task with `--interactive`, a retry waits until you add it.
 
-`nook status` says when the next retry starts, and `nook status 1` also how many the task had. On [the board](terminal-ui/board.md), a task that will be retried is in the group Queued. It moves to Needs you once no other retry comes. `nook run --wait` ends at the first failure, also if a retry follows.
+`nook status` says when the next retry starts, and `nook status 1` also how many the task had. On [the board](terminal-ui/board.md), a task that will be retried is in the group Queued. It moves to Needs you once no other retry comes. `nook run --wait` ends at the first failure, also if a retry follows, or [a resume after a usage limit](terminal-ui/usage.md#a-task-that-waits-for-its-limit). If you press `Ctrl-C` just when the task has ended, Nook does not resume it after its limit. A retry still follows, and the command says so.
 
 ## After the daemon stopped unexpectedly
 

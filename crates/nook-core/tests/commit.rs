@@ -169,9 +169,10 @@ impl Fixture {
         );
         // Longer than the agent may run.
         let ran = timeout(LONG * 2, ran).await.expect("it ends");
-        let Ran::Over(task) = ran.unwrap() else {
+        let Ran::Over { task, is_compared } = ran.unwrap() else {
             panic!("it has no conversation to leave");
         };
+        assert!(!is_compared, "the caller does that before it commits");
         assert_eq!(task.state, TaskState::Verifying, "{}", task.reason);
         (*task, git)
     }

@@ -165,6 +165,7 @@ async fn recover_in(
                 git_dir: &git_dir,
                 task: &task,
                 still_runs: group.and_then(|group| still_runs(&group, boot)),
+                is_repeated: false,
             };
             let settled = left.settle(&mut store);
             // Usually gone already. A task that had none is no failure either.
@@ -227,6 +228,7 @@ pub(crate) fn record_kept_end(
         task,
         // The end says so itself.
         still_runs: None,
+        is_repeated: true,
     };
     left.settle(store)?;
     Ok(true)

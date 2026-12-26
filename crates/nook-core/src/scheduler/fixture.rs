@@ -6,14 +6,17 @@ use std::time::Duration;
 
 use nook_test_support::{TempHome, TestRepo, wait_until_written};
 use rustix::process::{Pid, test_kill_process};
+use tokio::sync::watch;
 use tokio::time::{sleep, timeout};
 
+use crate::changes;
 use crate::paths::NookDir;
 use crate::project::ProjectName;
-use crate::scheduler::{NewTask, Scheduler, Work};
+use crate::scheduler::{Controls, NewTask, Scheduler, Work};
 use crate::store::EventStore;
 use crate::supervisor::Supervisor;
 use crate::task::{Task, TaskId, TaskState};
+use crate::terminal;
 
 /// How long something may take on a slow computer.
 pub(super) const DEADLINE: Duration = Duration::from_secs(60);
@@ -89,6 +92,36 @@ impl App {
     pub(super) async fn until_over(&self, id: TaskId) {
         let is_over = || self.scheduler.is_over(&self.project, id).unwrap();
         until("the run is over", is_over).await;
+    }
+
+    /// The run of the task `id`, which has ended, does not let go. The controls of a run are
+    /// removed a moment after its end is recorded, so putting them back stands for that moment, or
+    /// for a run that hangs there. Returns whether the run is interrupted. It takes no slot, so
+    /// that another task can start.
+    pub(super) fn hang(&self, id: TaskId) -> watch::Receiver<bool> {
+        let (interrupt, interrupted) = watch::channel(false);
+        let controls = Controls {
+            interrupt,
+            terminal: terminal::channel().1,
+            changes: changes::Shared::default(),
+            takes_slot: false,
+            _work: self.scheduler.supervisor().room().work(),
+        };
+        let mut running = self.scheduler.running();
+        let running = running.as_mut().unwrap();
+        running
+            .controls
+            .insert((self.project.clone(), id), controls);
+        interrupted
+    }
+
+    /// The run of the task `id` hangs no longer, and says so as [`Scheduler::run`] does at its end.
+    pub(super) fn end_hang(&self, id: TaskId) {
+        let mut running = self.scheduler.running();
+        let running = running.as_mut().unwrap();
+        running.controls.remove(&(self.project.clone(), id));
+        self.scheduler.0.ended.send_replace(());
+        self.scheduler.0.to_start.notify_one();
     }
 
     /// Stops the task `id`, and fails if that takes too long.

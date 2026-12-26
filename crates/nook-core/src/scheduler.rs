@@ -422,13 +422,14 @@ impl Scheduler {
     ///
     /// `check` refuses a task that has not ended. It is asked before the wait, so that a
     /// refusal does not wait, and again after it, because another request may have
-    /// taken the lock first.
+    /// taken the lock first. Fails with [`Error::RunNotOver`] instead of waiting unless it `waits`.
     ///
     /// The caller must not hold `running`.
     fn lock_when_over<T>(
         &self,
         project: &ProjectName,
         id: TaskId,
+        waits: bool,
         check: impl Fn() -> Result<T, Error>,
     ) -> Result<(ProjectLock, T), Error> {
         let path = self.0.nook.project_lock(project);
@@ -438,6 +439,9 @@ impl Scheduler {
             // Only a holder of the lock starts another run of a task that has ended.
             if self.is_over(project, id)? {
                 return Ok((lock, checked));
+            }
+            if !waits {
+                return Err(Error::RunNotOver { id });
             }
             drop(lock);
             self.wait_until_over(project, id)?;

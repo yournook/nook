@@ -78,15 +78,17 @@ After `s`, the task needs you, and `t` still resumes it. If its agent stops at a
 
 - **the end of the limit is not known,** because the agent did not say it.
 - **it stopped at the same limit again.** Nook had resumed the task, and its agent stopped at a limit that ends no later than the one before. Another try would only go around in circles. If the new limit ends later, Nook waits for that. If that is over too by the time Nook records it, for example because the machine slept, the task goes on at once.
-- **it got no further in 3 starts.** Nook had started the task 3 times in a row, and each time the agent stopped at another limit that ended soon, or did not even start. A start got further if the next one is due at least an hour after its agent began. So a limit that is hours away, such as one of five hours or of a week, never leads to this, however many of them there are.
+- **it got no further in 3 starts.** Nook had started the task 3 times in a row, and each time the agent stopped at another limit that ended soon, or did not even start. An automatic retry in between changes nothing about that, but after a run that you start, the count begins anew. A start got further if the next one is due at least an hour after its agent began. So a limit that is hours away, such as one of five hours or of a week, never leads to this, however many of them there are.
 - **a protected Git setting changed** while the agent ran. You have to look at that first.
-- **you turned that off,** with `s` or `nook task no-resume`.
+- **you turned that off,** with `s` or `nook task no-resume`, or with `Ctrl-C` in `nook run --wait` just when the agent had stopped at its limit.
 
 The task then needs you, and its card and `nook status` give the reason, such as `no resume by itself: the end of the limit is not known`.
 
 **A resume that fails before the agent starts.** The daemon can be stopped or killed during the setup, the setup can fail, or the disk can be full. The task is then an Error with that reason, and Nook tries again. How long it waits depends on the starts in a row that got no further, of whatever kind: 5 minutes after the first one, an hour after the second, and after the third the task needs you. The card says when, such as `resumes at 14:05`.
 
 Nook does not try again if you stopped the task. If a process of the last try may still run, Nook waits for its end: the card says `no resume yet` and names the process group, and Nook looks again about once a minute. If the daemon was killed and the next one cannot stop such a process, the task needs you, and its reason says so.
+
+**A last run that does not end.** A run can hang after the task has ended, for example on a disk that does not answer. Nook then starts the other tasks that are due. A minute after the end, the card says `no resume yet` and that the last run still works in its worktree. The task goes on as soon as that is over. An automatic retry waits in the same way.
 
 **A full disk when the agent stops.** If Nook cannot record that the agent stopped at its limit, the task stays Running until there is room again. Nook then compares the Git settings, and the task waits for its limit as usual.
 

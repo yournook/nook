@@ -260,6 +260,95 @@ fn an_agent_that_names_ends_that_are_over_again_and_again_is_not_started_for_eve
     }
 }
 
+/// Only a person who starts the agent has looked at the task.
+#[test]
+fn an_automatic_retry_between_two_limits_does_not_let_an_agent_go_around_in_circles() {
+    /// The agent of a resume that begins at `now` fails, and that of the retry stops at `stops`, at
+    /// a limit which is over at `end`.
+    fn retried(told: &mut Told, now: u64, [stops, end]: [u64; 2]) {
+        told.fire(now, Trigger::ConditionMet);
+        assert!(told.task().limit_wait.began_last());
+        told.fire(now, Trigger::PreparationSucceeded);
+        told.fire(now, Trigger::AgentFailed);
+        told.fire(stops, Trigger::AutoRetry);
+        assert!(!told.task().limit_wait.began_last(), "it is no resume");
+        told.fire(stops, Trigger::PreparationSucceeded);
+        told.record(stops, Event::StateChanged(limited(Some(end))));
+    }
+
+    // Each resume is followed by a retry, and each limit is a new one that ends soon.
+    let mut told = Told::stopped(1_000, Some(1_030));
+    let mut starts = 0;
+    while let Some(due) = told.next() {
+        starts += 1;
+        assert!(starts < 100, "it goes around in circles");
+        retried(&mut told, due, [due + 60, due + 90]);
+    }
+    assert_eq!((starts, told.never()), (3, Some(NoResume::NoProgress)));
+
+    // The limit is still the one after which Nook had resumed the task.
+    for (end, next) in [(5_000, None), (5_001, Some(5_061))] {
+        let mut same = Told::stopped(100, Some(5_000));
+        retried(&mut same, 5_060, [5_120, end]);
+        assert_eq!(same.next(), next, "{end}");
+        let never = next.is_none().then_some(NoResume::SameLimit);
+        assert_eq!(same.task().no_resume(), never, "{end}");
+    }
+
+    // Whether the last of three resumes got further is as without the retry.
+    let far = 1_270 + HOUR;
+    for (stops, end, next) in [
+        (far, 1_271, Some(1_331)),
+        (far - 1, 1_271, None),
+        (1_300, far - 60, Some(far)),
+        (1_300, far - 61, None),
+    ] {
+        let mut works = Told::stopped(1_000, Some(1_030));
+        works.stop_again(1_090, Trigger::ConditionMet, Some(1_120));
+        works.stop_again(1_180, Trigger::ConditionMet, Some(1_210));
+        retried(&mut works, 1_270, [stops, end]);
+        assert_eq!(works.next(), next, "{stops} {end}");
+    }
+}
+
+/// Nook does that by itself too, and the event does not say who it was.
+#[test]
+fn a_run_of_the_checks_alone_says_nothing_about_who_looked_at_the_task() {
+    for (checks, starts_left) in [
+        (Trigger::Update, 1),
+        (Trigger::Recheck, 1),
+        // A person started the agent.
+        (Trigger::Retry, 3),
+        (Trigger::RetryAtLimit, 3),
+    ] {
+        let mut told = Told::stopped(1_000, Some(1_030));
+        told.stop_again(1_090, Trigger::ConditionMet, Some(1_120));
+        told.fire(1_180, Trigger::ConditionMet);
+        for trigger in [
+            Trigger::PreparationSucceeded,
+            Trigger::AgentSucceeded,
+            Trigger::CheckFailed,
+            checks,
+        ] {
+            told.fire(1_180, trigger);
+        }
+        if told.task().state == TaskState::Queued {
+            told.fire(1_180, Trigger::SlotFreed);
+        }
+        if told.task().state == TaskState::Verifying {
+            told.fire(1_180, Trigger::CheckFailed);
+            told.fire(1_180, Trigger::AutoRetry);
+        }
+        told.fire(1_180, Trigger::PreparationSucceeded);
+        told.record(1_180, Event::StateChanged(limited(Some(1_210))));
+        assert_eq!(
+            told.starts_until_a_person_is_needed(),
+            starts_left,
+            "{checks}"
+        );
+    }
+}
+
 /// Such as one with a short window, which moves with each request.
 #[test]
 fn an_agent_whose_limits_all_end_soon_is_not_started_for_ever() {

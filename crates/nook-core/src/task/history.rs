@@ -104,6 +104,8 @@ pub(crate) struct History {
     /// The process group that the last run started last. The ID of one of an earlier run can be that
     /// of another program by now.
     pub(crate) process_group: Option<ProcessGroupStarted>,
+    /// That of the run before. It holds again if the last one goes back to where the task was.
+    group_before: Option<ProcessGroupStarted>,
     /// What the steps of every run left running, in the order in which they ended.
     pub(crate) left_running: Vec<LeftRunning>,
     /// The notes that no person has decided about yet, each with its run, oldest first. A
@@ -538,6 +540,7 @@ impl History {
         }
         if change.goes_back() {
             self.found = std::mem::take(&mut self.before);
+            self.process_group = self.group_before.take();
         } else if change.to.is_finished() && !change.from.is_finished() {
             self.stopped_in = run;
             // Only the run that it started brings it in.
@@ -643,7 +646,7 @@ impl History {
 
     fn start_run(&mut self, change: &StateChanged) {
         self.back_in_run = None;
-        self.process_group = None;
+        self.group_before = self.process_group.take();
         self.if_unchanged = if_unchanged(change);
         self.goes_on_from = (!change.more_time.is_empty()).then_some(self.found.run);
         let retried = { self.stopped.as_ref() }.filter(|_| change.is_by_nook());
@@ -1013,6 +1016,37 @@ mod tests {
             events.push(Event::StateChanged(changed(from, trigger)));
             let found = history(events.clone()).process_group;
             assert_eq!(found, is_known.then(|| started.clone()), "{trigger}");
+        }
+    }
+
+    /// Whatever the run before a conversation left can still run after that, if nothing happened in
+    /// it.
+    #[test]
+    fn a_process_group_is_known_again_after_a_conversation_in_which_nothing_happened() {
+        let group = |pgid| ProcessGroupStarted {
+            pgid,
+            boot_id: "a boot".to_owned(),
+            beside: None,
+        };
+        let failed = changed(TaskState::Preparing, Trigger::PreparationFailed);
+        let mut events = vec![
+            Event::TaskCreated(created("nook/1")),
+            Event::ProcessGroupStarted(group(7)),
+            Event::StateChanged(failed.clone()),
+        ];
+        let find = |events: &[Event]| history(events.to_vec()).process_group;
+        for pgid in [8, 9] {
+            events.push(again(TaskState::Error, Trigger::Talk, None));
+            assert_eq!(find(&events), None);
+            events.push(Event::ProcessGroupStarted(group(pgid)));
+            let mut ended = events.clone();
+            events.push(Event::StateChanged(StateChanged::back_to(failed.clone())));
+
+            assert_eq!(find(&events), Some(group(7)));
+            // Something happened in this one.
+            let end = changed(TaskState::Running, Trigger::AgentFailed);
+            ended.push(Event::StateChanged(end));
+            assert_eq!(find(&ended), Some(group(pgid)));
         }
     }
 

@@ -32,7 +32,7 @@ A task has the field `no_resume` only if its agent stopped at a usage limit, or 
 | `same_limit` | Nook had resumed the task after a limit, and its agent stopped at one that ends no later. |
 | `no_progress` | Nook had started the task 3 times in a row, and each time its agent stopped at another limit that ended soon, or did not even start. |
 | `settings_changed` | The agent changed a protected Git setting. |
-| `declined` | You turned it off, with `nook task no-resume` or `s`. |
+| `declined` | You turned it off, with `nook task no-resume` or `s`, or with `Ctrl-C` in `nook run --wait` just when the agent had stopped there. |
 
 There can be other values later.
 

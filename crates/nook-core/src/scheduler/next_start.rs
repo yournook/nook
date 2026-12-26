@@ -7,13 +7,17 @@
 //! None starts in a stopped project. Why a start did not come about is recorded, because the user
 //! has to know it. It is tried again after a while, at most [`FOLLOW_INTERVAL`]: no error says for
 //! sure that it stays, and a `nook.toml` that is being edited must not end the retries of a task.
+//!
+//! The due tasks of a project start one after the other, so nothing here waits for a single one of
+//! them. The last run of one can hang, for example on a disk that does not answer.
 
 use std::cmp::Reverse;
-use std::collections::HashSet;
+use std::collections::HashMap;
+use std::future::pending;
 use std::time::{Duration, SystemTime};
 
 use tokio::task::{JoinSet, spawn_blocking};
-use tokio::time::timeout;
+use tokio::time::sleep;
 
 use super::resume::go_on;
 use super::run_again::{Again, GoesOn, Runs};
@@ -40,33 +44,34 @@ impl Scheduler {
     /// `clock` says what time it is. It is asked again at least every [`FOLLOW_INTERVAL`], so a
     /// start that was due while the machine slept comes soon after it wakes.
     pub(crate) async fn start_planned_tasks(self, clock: impl Fn() -> SystemTime) {
-        let mut starting = HashSet::new();
+        let mut starting = HashMap::new();
         let mut starts = JoinSet::new();
         loop {
-            while let Some(started) = starts.try_join_next() {
-                for start in started.unwrap_or_default() {
-                    starting.remove(&start);
-                }
-            }
             let this = self.clone();
             let planned = spawn_blocking(move || this.planned_starts()).await;
-            let (mut due, wait) = sort_out(planned.unwrap_or_default(), clock());
-            due.retain(|start| starting.insert(start.clone()));
+            let now = clock();
+            let (mut due, wait) = sort_out(planned.unwrap_or_default(), now);
+            leave_out(&mut starting, &mut due);
             // Each project on its own, because a start can wait for the lock of its project.
             for due in due.chunk_by(|one, next| one.0 == next.0) {
-                starts.spawn(self.clone().start_in_order(due.to_vec()));
+                starts.spawn(self.clone().start_in_order(due.to_vec(), now));
             }
-            let _ = timeout(wait, self.0.to_start.notified()).await;
+            tokio::select! {
+                () = until_due_again(&mut starting, &mut starts) => {}
+                () = self.0.to_start.notified() => {}
+                () = sleep(wait) => {}
+            }
         }
     }
 
-    /// Starts the tasks of one project that are `due`, one after the other. Side by side, any of
-    /// them could take the last free slot. Returns those that can be tried again.
-    async fn start_in_order(self, due: Vec<Planned>) -> Vec<Planned> {
+    /// Starts the tasks of one project that are `due` at `now`, one after the other. Side by side,
+    /// any of them could take the last free slot. One that cannot start now does not keep the
+    /// others from it. Returns those that can be tried again.
+    async fn start_in_order(self, due: Vec<Planned>, now: SystemTime) -> Vec<Planned> {
         let mut tried = Vec::new();
         for start in due {
             let (this, (project, id, planned)) = (self.clone(), start.clone());
-            let started = spawn_blocking(move || this.start_planned(&project, id, planned));
+            let started = spawn_blocking(move || this.start_planned(&project, id, planned, now));
             // One that panicked is not among them, so that it is not tried without end. The panic
             // is already reported by the panic hook.
             if started.await.is_ok() {
@@ -122,9 +127,15 @@ impl Scheduler {
     }
 
     /// Starts the task `id`, or lets it wait for a slot, unless it is not to start as `planned`
-    /// anymore. Records why if it cannot start.
-    pub(super) fn start_planned(&self, project: &ProjectName, id: TaskId, planned: NextStart) {
-        let started = self.run_again_by_itself(project, id, |task, history, _, config| {
+    /// anymore. It is due at `now`. Records why if it cannot start.
+    pub(super) fn start_planned(
+        &self,
+        project: &ProjectName,
+        id: TaskId,
+        planned: NextStart,
+        now: SystemTime,
+    ) {
+        let started = self.run_again_if_over(project, id, |task, history, _, config| {
             if task.planned_start() != Some(planned) {
                 return Err(Error::other(
                     "something else happened to the task meanwhile",
@@ -149,9 +160,12 @@ impl Scheduler {
         if self.is_not_about_task(&error) {
             return;
         }
-        let recorded = self
-            .open_store(project)
-            .and_then(|mut store| store.record_start_failed(id, planned, detail));
+        let recorded = self.open_store(project).and_then(|mut store| {
+            if matches!(error, Error::RunNotOver { .. }) && has_just_ended(&store.task(id)?, now) {
+                return Ok(());
+            }
+            store.record_start_failed(id, planned, detail)
+        });
         if let Err(error) = recorded {
             tracing::error!(
                 project = project.as_str(),
@@ -171,6 +185,38 @@ impl Scheduler {
         );
         is_known || self.running().is_none()
     }
+}
+
+/// Leaves out of `due` those that are `starting` already, and adds the others to these. The value
+/// of one says whether it was left out since it began: it may be able to start only now.
+fn leave_out(starting: &mut HashMap<Planned, bool>, due: &mut Vec<Planned>) {
+    due.retain(|start| {
+        let is_new = !starting.contains_key(start);
+        starting.insert(start.clone(), !is_new);
+        is_new
+    });
+}
+
+/// Takes those whose start is over out of `starting`, until one of them was left out meanwhile.
+/// The others are not tried again at once: that would not end if they cannot start.
+async fn until_due_again(
+    starting: &mut HashMap<Planned, bool>,
+    starts: &mut JoinSet<Vec<Planned>>,
+) {
+    while let Some(started) = starts.join_next().await {
+        let started = started.unwrap_or_default();
+        let left_out = { started.iter() }.filter(|start| starting.remove(start) == Some(true));
+        if left_out.count() > 0 {
+            return;
+        }
+    }
+    pending::<()>().await;
+}
+
+/// Whether the end of `task` is so new at `now` that its run usually still lets go of the worktree.
+/// The next look comes by the time that this is over, so a person hears of a run that hangs.
+fn has_just_ended(task: &Task, now: SystemTime) -> bool {
+    { now.duration_since(task.state_since) }.is_ok_and(|since| since < FOLLOW_INTERVAL)
 }
 
 /// Those of `planned` that are due at `now`, and how long to wait before looking again. That is

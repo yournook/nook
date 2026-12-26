@@ -29,6 +29,7 @@ fn planned(plan: &serde_json::Value, task: Task) -> Task {
     let wait = serde_json::json!({
         "plan": plan,
         "before": null,
+        "began_last": false,
         "began_after": null,
         "starts": 0,
         "far_from": null,

@@ -15,12 +15,14 @@ impl Scheduler {
     /// task stops what it runs and ends in Error. A waiting or queued one is cancelled,
     /// so it ends in Cleaned without having started, unless it waits to run
     /// again: that one has a worktree, which [`clean`](Self::clean) removes. One
-    /// that has ended is left as it is.
+    /// that has ended is left as it is, but it is not resumed by itself: a client that waits for
+    /// the end does not see that it was too late.
     ///
     /// # Errors
     ///
     /// Fails once the scheduler is closed, if there is no such project or task, if the
-    /// task waits to run again, and as [`EventStore::change_state`] does.
+    /// task waits to run again or has ended and will be retried, and as
+    /// [`EventStore::change_state`] does.
     pub async fn interrupt(&self, project: ProjectName, id: TaskId) -> Result<(), Error> {
         self.blocking(move |this| this.interrupt_now(project, id))
             .await
@@ -32,12 +34,17 @@ impl Scheduler {
         // Held to the end, so that a queued task does not start meanwhile.
         let running = self.running();
         let running = running.as_ref().ok_or_else(Error::daemon_stopping)?;
-        let task = store.task(id)?;
-        if let Some(controls) = running.controls.get(&(project, id)) {
+        if let Some(controls) = running.controls.get(&(project, id))
             // First, because the step can take a while to end, and the daemon can be killed then.
-            store.keep_stop(StopOf::User, |of| of == id);
+            // A task that has just ended can still have its controls.
+            && store.keep_stop(StopOf::User, |of| of == id)
+        {
             controls.interrupt.send_replace(true);
-        } else if task.state.is_pending() {
+            return Ok(());
+        }
+        // Read after that, so that an end which the stop came too late for is known.
+        let task = store.task(id)?;
+        if task.state.is_pending() {
             if task.runs > 1 {
                 return Err(not_stoppable(id, task.state));
             }
@@ -48,6 +55,14 @@ impl Scheduler {
             )?;
             store.change_state(id, change)?;
             self.0.ended.send_replace(());
+        } else if task.can_decline_resume() {
+            store.decline_resume(id)?;
+        } else if task.planned_start().is_some() {
+            return Err(Error::other(format!(
+                "task {id} is {} already, and nook will retry it by itself; `nook task stop {id}` \
+                 stops it once it runs again",
+                task.state
+            )));
         }
         Ok(())
     }
@@ -102,16 +117,11 @@ fn not_stoppable(id: TaskId, state: TaskState) -> Error {
 #[cfg(test)]
 mod tests {
     use nook_test_support::{TempHome, run_until_stopped, wait_until_exists, write_executable};
-    use tokio::sync::watch;
-    use tokio::task::spawn_blocking;
 
-    use crate::changes;
     use crate::event::{Event, Unused};
     use crate::lock::ProjectLock;
-    use crate::scheduler::Controls;
     use crate::scheduler::fixture::{App, DO_NOTHING, until};
     use crate::task::TaskState;
-    use crate::terminal;
 
     #[tokio::test]
     async fn a_person_who_stops_a_task_does_not_wait_for_other_work_in_the_project() {
@@ -193,29 +203,14 @@ mod tests {
         assert_eq!(ends, [(TaskState::Error, None)]);
     }
 
-    /// The controls of a run are removed a moment after its end is recorded. Here they are put
-    /// back, which stands for that moment.
     #[tokio::test]
     async fn a_task_that_has_just_ended_is_not_stopped_while_its_controls_are_there() {
         let app = App::new(&DO_NOTHING.replacen("\"true\"", "\"false\"", 1));
         let (scheduler, project) = (&app.scheduler, &app.project);
         let store = app.open_store();
         let id = app.request().await;
-        scheduler.wait(project, id).await.unwrap();
-        let (waits, name) = (scheduler.clone(), project.clone());
-        let over = spawn_blocking(move || waits.wait_until_over(&name, id));
-        over.await.unwrap().unwrap();
-        let (interrupt, interrupted) = watch::channel(false);
-        let controls = Controls {
-            interrupt,
-            terminal: terminal::channel().1,
-            changes: changes::Shared::default(),
-            takes_slot: true,
-            _work: scheduler.supervisor().room().work(),
-        };
-        if let Some(running) = scheduler.running().as_mut() {
-            running.controls.insert((project.clone(), id), controls);
-        }
+        app.end(id).await;
+        let interrupted = app.hang(id);
         let events = store.events(id).unwrap();
 
         let stopped = scheduler.stop(project, id).await;
@@ -228,5 +223,22 @@ mod tests {
         );
         assert!(!*interrupted.borrow());
         assert_eq!(store.events(id).unwrap(), events);
+    }
+
+    /// The start of a run can be a conflict, so the task waits again before that run lets go.
+    #[tokio::test]
+    async fn a_waiting_task_is_cancelled_also_while_its_last_run_lets_go() {
+        let app = App::new(DO_NOTHING);
+        let name = || app.project.clone();
+        let stop = app.scheduler.stop_project(name(), None, false);
+        stop.await.unwrap();
+        let id = app.request().await;
+        let interrupted = app.hang(id);
+
+        app.scheduler.interrupt(name(), id).await.unwrap();
+
+        let cancelled = app.open_store().task(id).unwrap();
+        assert_eq!(cancelled.state, TaskState::Cleaned, "{}", cancelled.reason);
+        assert!(!*interrupted.borrow());
     }
 }

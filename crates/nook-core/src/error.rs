@@ -27,6 +27,10 @@ pub enum Error {
     /// A task is pushed for one request at a time.
     #[error("task {id} is being pushed; try again when that is over")]
     PushInProgress { id: crate::task::TaskId },
+    /// The end of its last run is recorded, but that has not let go of the worktree. Usually it
+    /// does in a moment.
+    #[error("the last run of task {id} still works in its worktree")]
+    RunNotOver { id: crate::task::TaskId },
     /// The checks of a task that has ended were to run again.
     #[error("{hold}, so the task was not rechecked; try again when that has changed")]
     HeldBack { hold: crate::hold::Hold },

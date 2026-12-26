@@ -14,7 +14,7 @@ use crate::limit_wait::NoResume;
 use crate::paths::NookDir;
 use crate::project::ProjectName;
 use crate::recovery::kept::StopOf;
-use crate::recovery::record_kept_end;
+use crate::recovery::{record_kept_end, recover};
 use crate::refs::{Snapshot, note};
 use crate::store::EventStore;
 use crate::task::event::samples::sample_limit;
@@ -171,6 +171,7 @@ impl Fixture {
             git_dir: &self.repo.path().join(".git"),
             task: &task,
             still_runs: still_runs.map(str::to_owned),
+            is_repeated: false,
         };
         let settled = left.settle(&mut self.store).unwrap();
         assert_eq!(settled, self.task());
@@ -180,6 +181,12 @@ impl Fixture {
             _ => None,
         });
         changes.next().unwrap()
+    }
+
+    /// The daemon in which the end could not be recorded tries that again.
+    fn record_kept(&mut self) -> Result<bool, Error> {
+        let (task, git_dir) = (self.task(), self.repo.path().join(".git"));
+        record_kept_end(&self.nook, &self.project, &git_dir, &mut self.store, &task)
     }
 }
 
@@ -241,17 +248,11 @@ fn how_an_agent_ended_outlives_the_daemon_that_did_not_record_it() {
 
 #[test]
 fn a_daemon_whose_store_failed_records_later_how_a_step_ended_but_no_success() {
-    let record = |fixture: &mut Fixture| {
-        let task = fixture.task();
-        let git_dir = fixture.repo.path().join(".git");
-        let (nook, project) = (&fixture.nook, &fixture.project);
-        record_kept_end(nook, project, &git_dir, &mut fixture.store, &task)
-    };
     // Nothing is known, or nothing went on after the agent.
     let mut finished = Fixture::running();
     finished.keep_end(Trigger::AgentSucceeded, None);
     for mut fixture in [Fixture::running(), finished] {
-        assert!(!record(&mut fixture).unwrap());
+        assert!(!fixture.record_kept().unwrap());
         assert_eq!(fixture.task().state, TaskState::Running);
     }
 
@@ -261,15 +262,55 @@ fn a_daemon_whose_store_failed_records_later_how_a_step_ended_but_no_success() {
     limited.store.conn().execute_batch(refuses).unwrap();
     limited.keep_limit();
     // It is not even tried before the next daemon would know it too.
-    let fails = record(&mut limited).unwrap_err();
+    let fails = limited.record_kept().unwrap_err();
     assert!(matches!(fails, Error::EventStore { .. }), "{fails}");
     assert_eq!(limited.task().state, TaskState::Running);
     let accepts = "DROP TRIGGER refusal";
     limited.store.conn().execute_batch(accepts).unwrap();
-    assert!(record(&mut limited).unwrap());
+    assert!(limited.record_kept().unwrap());
     let task = limited.task();
     assert_eq!((task.state, &*task.reason), (TaskState::Error, "limit"));
     assert!(task.next_start().is_some());
+}
+
+/// The store fails only once the comparison has found something to record.
+#[tokio::test]
+async fn a_store_that_fails_during_the_comparison_ends_the_wait_for_a_limit_only_in_the_next_daemon()
+ {
+    let limited = || {
+        let mut fixture = Fixture::running();
+        fixture.keep_limit();
+        // Nothing that a person has to look at before the task goes on.
+        fixture.repo.git(&["branch", "other"]);
+        let refuses = "CREATE TRIGGER refusal BEFORE INSERT ON events
+                       WHEN NEW.kind = 'refs_changed'
+                       BEGIN SELECT RAISE(ABORT, 'refused by the test'); END";
+        fixture.store.conn().execute_batch(refuses).unwrap();
+        fixture
+    };
+
+    let mut again = limited();
+    for _ in 0..2 {
+        let fails = again.record_kept().unwrap_err();
+        assert!(matches!(fails, Error::EventStore { .. }), "{fails}");
+        assert_eq!(again.task().state, TaskState::Running);
+    }
+    let accepts = "DROP TRIGGER refusal";
+    again.store.conn().execute_batch(accepts).unwrap();
+    assert!(again.record_kept().unwrap());
+    let task = again.task();
+    assert_eq!((task.state, &*task.reason), (TaskState::Error, "limit"));
+    assert!(task.next_start().is_some());
+    let run = again.store.history(again.id).unwrap().runs.pop().unwrap();
+    assert_eq!(run.ref_changes.len(), 1, "{run:?}");
+
+    // Nobody would try it once more there, and the task must not stay active.
+    let next = limited();
+    recover(&next.nook).await.unwrap();
+    let ended = next.task();
+    let why = "limit; could not find out whether Git settings changed: ";
+    assert!(ended.reason.starts_with(why), "{}", ended.reason);
+    assert_eq!((ended.state, ended.next_start()), (TaskState::Error, None));
 }
 
 #[test]

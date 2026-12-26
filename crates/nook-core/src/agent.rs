@@ -177,8 +177,15 @@ pub struct Ready<'a> {
 /// What came of an agent that ran.
 #[derive(Debug)]
 pub enum Ran {
-    /// It is over, and this is the task then.
-    Over(Box<Task>),
+    /// It is over.
+    Over {
+        /// The task then.
+        task: Box<Task>,
+        /// Whether what the agent changed was compared and recorded before the end was. If it is
+        /// compared again, what a person changes from then on counts as changed by the agent. The
+        /// end itself does not say it, because a stop of the user can change that.
+        is_compared: bool,
+    },
     /// The conversation in which it was to go on is gone, as this says, and it is to start in a new
     /// one. The task is still Running.
     Anew(String),
@@ -315,19 +322,21 @@ pub async fn run(
     }
     // What follows can take a while, and the next daemon has to know it if this one stops then.
     store.keep_end(id, &ends);
-    if (cause.failure.is_some() || cause.waits)
-        && let Err(error) = note_refs(store, run.task, changed_refs, cancel).await
-    {
-        if matches!(error, Error::EventStore { .. }) {
+    let mut is_compared = false;
+    if cause.failure.is_some() || cause.waits {
+        match note_refs(store, run.task, changed_refs, cancel).await {
+            Ok(_) => is_compared = true,
             // That can be over soon, and the settings are compared again then.
-            return Err(error);
-        }
-        (cause.failure, cause.waits) = (None, false);
-        if matches!(error, Error::Interrupted { .. }) {
-            trigger = Trigger::Interrupted;
-            reason.push_str("; the user stopped the task");
-        } else {
-            reason = format!("{reason}; {}", refs::why_not_compared(&error));
+            Err(error @ Error::EventStore { .. }) => return Err(error),
+            Err(error) => {
+                (cause.failure, cause.waits) = (None, false);
+                if matches!(error, Error::Interrupted { .. }) {
+                    trigger = Trigger::Interrupted;
+                    reason.push_str("; the user stopped the task");
+                } else {
+                    reason = format!("{reason}; {}", refs::why_not_compared(&error));
+                }
+            }
         }
     }
     let mut unused = did_nothing(&run, trigger).filter(|_| is_over && !has_note);
@@ -341,7 +350,8 @@ pub async fn run(
     {
         (trigger, reason) = (instead, "the agent changed nothing".to_owned());
     }
-    finish(store, id, trigger, reason, cause, unused).map(over)
+    let ended = finish(store, id, trigger, reason, cause, unused)?;
+    Ok(over(ended, is_compared))
 }
 
 /// Records that the agent of the task `id` was `unheard`, if so, and the `note` that it left.
@@ -360,8 +370,9 @@ fn record_said(
     Ok(())
 }
 
-fn over(task: Task) -> Ran {
-    Ran::Over(Box::new(task))
+fn over(task: Task, is_compared: bool) -> Ran {
+    let task = Box::new(task);
+    Ran::Over { task, is_compared }
 }
 
 /// Leaves the conversation of `run`, which is gone, as `reason` says: for a new one, if there is a
@@ -380,10 +391,12 @@ async fn leave(
     let id = run.task.id;
     if run.if_gone.is_none() {
         let (gone, cause) = (Trigger::ConversationGone, Cause::default());
-        return finish(store, id, gone, reason, cause, None).map(over);
+        return Ok(over(finish(store, id, gone, reason, cause, None)?, false));
     }
     store.record_conversation_left(id, reason.clone())?;
-    let (trigger, why) = match note_refs(store, run.task, changed_refs, cancel).await {
+    let compared = note_refs(store, run.task, changed_refs, cancel).await;
+    let is_compared = compared.is_ok();
+    let (trigger, why) = match compared {
         Ok(None) => {
             // What a person changes from now on, before the next one starts, is not from an agent.
             store.forget_refs_read(id)?;
@@ -393,7 +406,8 @@ async fn leave(
         Err(error @ Error::Interrupted { .. }) => (Trigger::Interrupted, describe(&error)),
         Err(error) => (Trigger::AgentFailed, refs::why_not_compared(&error)),
     };
-    finish(store, id, trigger, why, Cause::default(), None).map(over)
+    let ended = finish(store, id, trigger, why, Cause::default(), None)?;
+    Ok(over(ended, is_compared))
 }
 
 /// Records what `changed_refs` finds for the last run of `task`. Returns why the task cannot go on
@@ -1272,7 +1286,7 @@ mod tests {
                     ready(Ok(RefsChanged::default())),
                 );
                 match ran.await? {
-                    Ran::Over(task) => return Ok(*task),
+                    Ran::Over { task, .. } => return Ok(*task),
                     Ran::Anew(reason) => assert!(run.start_anew(&reason)),
                 }
             }
@@ -2197,9 +2211,12 @@ mod tests {
                     assert_eq!((&*reason, state), ("it is gone", TaskState::Running));
                     None
                 }
-                Ran::Over(ended) => {
-                    assert_eq!((ended.state, state), (TaskState::Error, TaskState::Error));
-                    Some(ended.reason)
+                Ran::Over { task, is_compared } => {
+                    assert_eq!((task.state, state), (TaskState::Error, TaskState::Error));
+                    // If it was, there is something that ended the task.
+                    let run = self.store.history(id).unwrap().runs.pop().unwrap();
+                    assert_eq!(is_compared, !run.ref_changes.is_empty());
+                    Some(task.reason)
                 }
             }
         }
@@ -2290,7 +2307,10 @@ mod tests {
                 // Whoever records it later knows that the agent failed.
                 assert_eq!(kept.unwrap().failure, Some(Failure::Agent));
             } else {
-                assert!(matches!(ran, Ok(Ran::Over(_))), "{ran:?}");
+                let Ok(Ran::Over { is_compared, .. }) = ran else {
+                    panic!("{ran:?}");
+                };
+                assert!(!is_compared, "nobody knows what changed");
                 assert_eq!((state, kept), (TaskState::Error, None));
             }
         }
@@ -2333,9 +2353,15 @@ mod tests {
             );
             let ran = timeout(DEADLINE, ran).await.expect("it ends").unwrap();
 
-            let Ran::Over(ended) = ran else {
+            let Ran::Over {
+                task: ended,
+                is_compared,
+            } = ran
+            else {
                 panic!("it had no conversation");
             };
+            // The stop came later, and changes only what the end says.
+            assert!(is_compared, "{by:?}");
             let events = store.events(id).unwrap();
             let Event::StateChanged(end) = &events.last().unwrap().event else {
                 panic!("{events:?}");

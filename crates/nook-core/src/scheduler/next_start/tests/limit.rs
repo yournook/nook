@@ -6,12 +6,14 @@ use std::fs::File;
 use std::io::Write;
 use std::os::unix::process::CommandExt;
 use std::path::Path;
+use std::process::{Child, Command};
 use std::time::UNIX_EPOCH;
 
 use nook_test_support::{TempHome, TestRepo, kill_process_group, test_is_there, write_executable};
 use tokio::time::{Instant, timeout};
 
 use super::*;
+use crate::event::ProcessGroupStarted;
 use crate::limit_wait::{LimitStep, NoResume};
 use crate::next_start::StartReason;
 use crate::operation::{Message, Said};
@@ -19,6 +21,8 @@ use crate::prompt::NewPrompt;
 use crate::queue::Priority;
 use crate::scheduler::fixture::DEADLINE;
 use crate::store::EventStore;
+
+mod let_go;
 
 /// One slot, and an agent that Nook can ask about its conversation.
 const ONE_SLOT: &str = "max_parallel = 1\n[pull_request]\nauto = false\n";
@@ -51,7 +55,7 @@ fn settings(home: &TempHome, rest: &str) -> String {
     let agent = home.path().join("agent");
     format!(
         "{ONE_SLOT}{rest}\n[[agent]]\nname = \"fake\"\nkind = \"claude-code\"\ntimeout = \"60s\"\n\
-         command = {agent:?}\nargs = [\"{{prompt}}\"]\n"
+         command = {agent:?}\nargs = [\"{{prompt}}\"]\ninteractive_args = [\"{{prompt}}\"]\n"
     )
 }
 
@@ -395,7 +399,9 @@ async fn tasks_whose_limits_are_over_start_by_priority_and_only_in_free_slots() 
     let found: Vec<_> = planned.iter().map(|(_, id, _)| *id).collect();
     assert_eq!(found, order);
 
-    let tried = app.scheduler.clone().start_in_order(planned.clone()).await;
+    let starts = app.scheduler.clone();
+    let tried = starts.start_in_order(planned.clone(), SystemTime::now());
+    let tried = tried.await;
 
     assert_eq!(tried, planned);
     for ((run, first), id) in (5..).zip([4, 2, 3, 1]).zip(order) {
@@ -718,6 +724,36 @@ async fn a_resume_whose_agent_cannot_start_is_tried_again() {
     assert_eq!(app.ended(id).await.state, TaskState::Passed);
 }
 
+/// The process group that the last run of a task started last. It runs until this is dropped.
+struct Unstoppable {
+    group: u32,
+    child: Child,
+}
+
+impl Unstoppable {
+    fn of(app: &App, id: TaskId) -> Self {
+        let mut command = Command::new("sh");
+        command.args(["-c", &run_until_stopped()]).process_group(0);
+        let child = crate::spawn::spawn_blocking(&mut command).unwrap();
+        let group = child.id();
+        let started = ProcessGroupStarted {
+            pgid: group,
+            boot_id: crate::recovery::boot_id().unwrap(),
+            beside: None,
+        };
+        let recorded = app.open_store().record_process_group(id, started);
+        recorded.unwrap();
+        Self { group, child }
+    }
+}
+
+impl Drop for Unstoppable {
+    fn drop(&mut self) {
+        kill_process_group(self.group);
+        let _ = self.child.wait();
+    }
+}
+
 #[tokio::test]
 async fn a_resume_is_not_tried_again_while_a_process_of_the_last_try_may_run() {
     let app = limited_with_setup();
@@ -728,28 +764,18 @@ async fn a_resume_is_not_tried_again_while_a_process_of_the_last_try_may_run() {
     let failed = app.ended(id).await;
     app.until_over(id).await;
     // As if nobody could stop the setup.
-    let mut command = std::process::Command::new("sh");
-    command.args(["-c", &run_until_stopped()]).process_group(0);
-    let mut child = crate::spawn::spawn_blocking(&mut command).unwrap();
-    let group = child.id();
-    let started = crate::event::ProcessGroupStarted {
-        pgid: group,
-        boot_id: crate::recovery::boot_id().unwrap(),
-        beside: None,
-    };
-    let recorded = app.open_store().record_process_group(id, started);
-    recorded.unwrap();
+    let left = Unstoppable::of(&app, id);
     app.set_up_with(id, "");
     let planned = failed.next_start().unwrap();
 
     let waits = app.start_as(id, planned).await;
 
-    kill_process_group(group);
-    child.wait().unwrap();
     assert_eq!((waits.state, waits.runs), (TaskState::Error, 2));
     let why = waits.start_failed.unwrap().to_string();
+    let group = left.group;
     let says = format!("no resume yet: its process group {group} may still run");
     assert_eq!(why, says);
+    drop(left);
     app.start_as(id, planned).await;
     app.work(2, 1).await;
     assert_eq!(app.ended(id).await.state, TaskState::Passed);
@@ -761,17 +787,7 @@ async fn a_resume_is_tried_again_whatever_has_the_process_group_of_an_earlier_ru
     let app = limited(PASSING);
     let stopped = app.stopped_at(1, Some(this_second() - hours(1))).await;
     let id = stopped.id;
-    let mut command = std::process::Command::new("sh");
-    command.args(["-c", &run_until_stopped()]).process_group(0);
-    let mut child = crate::spawn::spawn_blocking(&mut command).unwrap();
-    let group = child.id();
-    let started = crate::event::ProcessGroupStarted {
-        pgid: group,
-        boot_id: crate::recovery::boot_id().unwrap(),
-        beside: None,
-    };
-    let recorded = app.open_store().record_process_group(id, started);
-    recorded.unwrap();
+    let other = Unstoppable::of(&app, id);
     // The next run starts no process.
     let (agent, moved) = (app.home.path().join("agent"), app.home.path().join("moved"));
     fs::rename(&agent, &moved).unwrap();
@@ -782,8 +798,7 @@ async fn a_resume_is_tried_again_whatever_has_the_process_group_of_an_earlier_ru
 
     let started = app.start_as(id, failed.next_start().unwrap()).await;
 
-    kill_process_group(group);
-    child.wait().unwrap();
+    drop(other);
     assert_eq!((started.runs, started.start_failed), (3, None));
     app.work(2, 1).await;
     assert_eq!(app.ended(id).await.state, TaskState::Passed);

@@ -158,7 +158,7 @@ impl Fixture {
         );
         // Longer than the agent may run.
         let ran = timeout(LONG * 2, ran).await.expect("it ends");
-        let Ran::Over(returned) = ran.unwrap() else {
+        let Ran::Over { task: returned, .. } = ran.unwrap() else {
             panic!("it has no conversation to leave");
         };
         assert_eq!(self.store.task(self.task.id).unwrap(), *returned);

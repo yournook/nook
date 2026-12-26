@@ -95,8 +95,9 @@ pub struct StateChanged {
     /// begins with everything that they asked for.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub or_anew: bool,
-    /// Whether the state changed because the conversation in which the agent was to go on is
-    /// gone. The task is Failed then, and the user is asked whether to retry it.
+    /// Whether the state changed because the agent cannot go on in its conversation: that is gone,
+    /// or a variable in the environment decides about the login, without which it goes on again.
+    /// The task is Failed then, and the user is asked whether to retry it.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub conversation_gone: bool,
     /// Whether Nook lost sight of the agent, for example because the daemon was killed, and

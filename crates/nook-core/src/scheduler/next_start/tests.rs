@@ -501,8 +501,10 @@ async fn a_retry_keeps_the_conversation_until_the_accounts_and_the_record_can_be
     let left = format!("{there}unfinished = \"removing\"\n");
     let (_, loaded) = load_project(&app.nook, &app.project).unwrap();
     let step = |from, trigger| StateChanged::new(from, trigger, "test".to_owned()).unwrap();
+    // Its user talked to the agent, but nobody talks in a retry of Nook.
     let first = TaskCreated {
         agent: Some("other".to_owned()),
+        interactive: true,
         ..created("nook/1")
     };
     let used = AccountUsed {

@@ -594,11 +594,17 @@ impl Accounts {
     /// Why an agent that starts in `environment` cannot go on in `conversation` because of its
     /// account, unless a person changes the settings: it was removed, or a variable decides about
     /// the login. An [`Obstacle::Now`] is none, because the start itself fails with that.
+    ///
+    /// If the user `talks` to the agent, that goes for a variable too: the start fails with it, and
+    /// the task goes back to where it was. The conversation goes on once the variable is gone.
     pub(crate) fn lasting(
         &self,
         conversation: &Conversation,
         environment: &Environment,
+        talks: bool,
     ) -> Option<String> {
+        let nothing = Environment::default();
+        let environment = if talks { &nothing } else { environment };
         match self.check_in(Some(conversation), environment) {
             Err(Obstacle::Lasting(why)) => Some(why),
             Ok(()) | Err(Obstacle::Now(_)) => None,

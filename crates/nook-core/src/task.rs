@@ -346,7 +346,7 @@ pub struct Task {
     /// been created. It tells where a task that ended in an error stopped.
     pub previous_state: Option<TaskState>,
     /// What it was when the user resumed it, as long as that run goes on, and after it if the
-    /// conversation to go on in was gone. [`Task::verdict_state`] and [`Task::rejection`] say
+    /// conversation could not go on. [`Task::verdict_state`] and [`Task::rejection`] say
     /// what that means.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub before_resume: Option<Box<BeforeResume>>,

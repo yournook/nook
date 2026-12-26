@@ -120,9 +120,9 @@ def State.hasRun : State → Bool
 
 theorem hasRun_step {task after : Task} {event : Event} (happens : step task event = some after)
     (ran : after.state.hasRun = true) : task.state.hasRun = true ∨ after.state = .preparing := by
-  obtain ⟨state, began⟩ := task
+  obtain ⟨state, began, resumed⟩ := task
   cases event with
-  | nothingHappened => cases state <;> simp_all [step, State.hasRun]
+  | nothingHappened | neverStarted => cases state <;> simp_all [step, State.hasRun]
   | trigger trigger =>
     cases state <;> cases trigger <;> simp_all [step, next, Task.move, Task.resume, State.hasRun] <;>
       grind
@@ -537,9 +537,9 @@ theorem nothing_starts_while_stopped {before after : Project} {events : List Pro
 theorem talks_stays {entry : Entry} {event : Event} {after : Task}
     (happens : step entry.task event = some after) (active : entry.task.state.active = true) :
     entry.talksAfter event = entry.talks := by
-  obtain ⟨⟨state, began⟩, _, _, _, _, _, _, _, _⟩ := entry
+  obtain ⟨⟨state, began, resumed⟩, _, _, _, _, _, _, _, _⟩ := entry
   cases event with
-  | nothingHappened => rfl
+  | nothingHappened | neverStarted => rfl
   | trigger trigger =>
     cases state <;> cases trigger <;> simp_all [step, next, State.active, Entry.talksAfter]
 

@@ -629,8 +629,8 @@ impl App {
             } else {
                 let before = overview.verdict_state();
                 format!(
-                    "Task {id} was {before} before its conversation was gone, so it cannot be \
-                     {done}."
+                    "Task {id} was {before} before its conversation could not go on, so it cannot \
+                     be {done}."
                 )
             };
             self.bottom = Bottom::Wrong(why);

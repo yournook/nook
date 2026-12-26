@@ -9,7 +9,7 @@ You need Lean only to change the table or the proofs, not to build or test Nook.
 1. A task becomes Passed in three ways only:
    - All its gates passed and nothing speaks against the result.
    - A person approved it.
-   - A run that began from Passed ended without a change. A person started that run, as a conversation or as a fix. A [resumed](#tasks-that-run-again) task is not in this case.
+   - A run that began from Passed ended without a change. A person started that run, as a conversation or as a fix. A [resumed](#tasks-that-run-again) task is in this case only if its agent never started.
 2. A task that is Failed or Error does not become Passed later unless its gates passed or a person approved it in between. The same goes for a new task.
 3. Nothing leaves Cleaned or Merged. A Dropped task comes back only if a person asks for it.
 4. A task in Needs review stays there until a person does something, or its pull request is merged.
@@ -52,7 +52,7 @@ The table has these triggers for a task that runs again without a person who ret
 | `condition_met_at_limit` | The limit of the plan is over, but there is no free slot | Error | Queued |
 | `resources_low` | There is too little disk space or memory to start the task | Queued | Queued, with that as the reason |
 | `checks_restarted` | The daemon stopped while the gates ran, and the next one runs them again | Verifying | Verifying |
-| `conversation_gone` | A person resumed the task, and the conversation in which the agent was to go on is gone | Preparing, Running | Failed, and a person is asked whether to retry |
+| `conversation_gone` | A person resumed the task, and its agent cannot go on in the conversation: that is gone, or a variable decides about the login | Preparing, Running | Failed, and a person is asked whether to retry |
 
 These rules hold for them:
 
@@ -61,7 +61,7 @@ These rules hold for them:
 3. While a project is stopped, no automatic retry starts in it.
 4. While the automatic retries of a project are stopped, none starts until a person allows them again.
 5. What cleaning may remove never belongs to a task that runs, that waits for its start or for a decision, or that is in a conversation.
-6. A resumed task becomes Passed only if its gates pass or a person approves it, whatever state it had before.
+6. A resumed task becomes Passed only if its gates pass or a person approves it, whatever state it had before. The one exception is a Passed task whose agent never started: it is still Passed.
 
 The proofs are in [RunAgain.lean](../formal/Nook/RunAgain.lean) and, for rule 5, in [Cleaning.lean](../formal/Nook/Cleaning.lean). For each rule there is also a proof that the thing itself does happen: a failed task is retried, a resumed one passes, and cleaning finds something to remove.
 
@@ -71,8 +71,8 @@ The proofs hold only with these details:
 - **A task that goes on after the limit of the plan is not retried.** This does not count, and it needs no rule that allows retries. If the run that the limit interrupted was an automatic retry, the next one still is one.
 - **An automatic retry in the queue can lose its turn.** If the automatic retries are stopped while it waits, it does not start, and another task can be the next. So Nook looks at this when a task starts, not only when it decides on the retry. If the retry is already Preparing, it goes on.
 - **Two stops are two decisions.** Starting a stopped project again does not allow its automatic retries, if those were stopped too.
-- **A resumed Passed task gives up its verdict.** If its agent changes nothing, the gates run all the same. A conversation or a fix goes back to Passed then.
-- **A lost conversation is no error.** The task is Failed, and what was found about it before the resume holds again. A task that a person rejected still counts as rejected. One that had passed or needed a review is Failed too, and nothing lets it pass more easily than before the resume. Nook does not retry the task by itself, because a person is asked.
+- **A resumed Passed task gives up its verdict.** If its agent changes nothing, the gates run all the same. A conversation or a fix goes back to Passed then. If you were to talk to the agent and it never started, for example because a variable decides about the login, the task goes back to Passed too, unless something changed.
+- **A lost conversation is no error.** The same goes for one that only a variable stands in the way of, unless you talk to the agent. The task is Failed, and what was found about it before the resume holds again. A task that a person rejected still counts as rejected. One that had passed or needed a review is Failed too, and nothing lets it pass more easily than before the resume. Nook does not retry the task by itself, because a person is asked.
 - **Only a person who resumed the task is asked.** If the conversation is gone in an automatic retry, Nook starts a new one in the same run, and there is no `conversation_gone`. The model does not say who started the run in which a conversation is lost. It allows the trigger in every run, so what is proved holds for the fewer cases in which Nook gives it.
 - **An automatic retry is no conversation,** also of a task that was created as one, because nobody may be there. So it needs a slot.
 - **Gates that are to run again wait in a stopped project.** The task stays Verifying, as if the daemon had not stopped. They start from the first gate, and no result from before the stop counts. But a gate that had another result on the same commit before the stop is flaky, so the task needs review. The last gate that ended before the stop is not if a signal killed it, because the signal can be what stopped the daemon.

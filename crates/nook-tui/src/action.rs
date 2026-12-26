@@ -94,7 +94,8 @@ impl Action {
             Self::Close => overview.pull_request_to_close().is_ok(),
             Self::Fix => overview.can_be_fixed(),
             Self::Recheck | Self::Update if overview.rejection().is_some() => false,
-            // The table knows the state now, and not the one before a conversation was gone.
+            // The table knows the state now, and not the one before a conversation could not
+            // go on.
             Self::Recheck | Self::Update if !self.is_allowed_in(overview.verdict_state()) => false,
             Self::Update if !overview.may_need_update() => false,
             _ => self.is_allowed_in(overview.state),
@@ -377,7 +378,7 @@ mod tests {
         assert!(matches!(answers::all(&app.asks)[..], [(_, Asked::Agents)]));
     }
 
-    /// A task whose conversation was gone when the user resumed it from `state`.
+    /// A task whose conversation could not go on when the user resumed it from `state`.
     fn lost(state: TaskState, previous: TaskState) -> Task {
         Task {
             previous_state: Some(TaskState::Running),
@@ -427,8 +428,8 @@ mod tests {
             assert_eq!(app.form.is_some(), can, "{state}");
             if !can {
                 let why = format!(
-                    "Task 1 was {state} before its conversation was gone, so it cannot be checked \
-                     again."
+                    "Task 1 was {state} before its conversation could not go on, so it cannot be \
+                     checked again."
                 );
                 assert_eq!(app.bottom, Bottom::Wrong(why));
             }

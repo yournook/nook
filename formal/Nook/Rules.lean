@@ -19,8 +19,10 @@ structure Task where
   state : State
   /-- The state from which the run that goes on began: that of a task that had ended, and that a
   person or Nook ran again. `none` in the first run, if nothing runs, and in a run that resumes a
-  Passed task, because that one needs a new verdict and never goes back to Passed without it. -/
+  Passed task, because that one needs a new verdict unless its agent never starts. -/
   began : Option State
+  /-- Whether the run that goes on resumes a Passed task. -/
+  resumedPassed : Bool := false
   deriving DecidableEq, Repr
 
 inductive Event where
@@ -30,6 +32,10 @@ inductive Event where
   The task goes back to where the run began. This is `StateChanged::back_to` in the code, which
   does not go through the table. -/
   | nothingHappened
+  /-- A person resumed a Passed task, but its agent never started and nothing changed. So the task
+  is still what it was: `Left::BackIfNotStarted` in the code. Any other task goes back with
+  `nothingHappened` then. -/
+  | neverStarted
   deriving DecidableEq, Repr
 
 /-- The task after it moved to the state `to`. -/
@@ -39,11 +45,13 @@ def Task.move (task : Task) (to : State) : Task where
     if to.ended then none
     else if task.state.ended then some task.state
     else task.began
+  resumedPassed := !to.ended && !task.state.ended && task.resumedPassed
 
 /-- The task after a person resumed it, which moved it to the state `to`. -/
 def Task.resume (task : Task) (to : State) : Task where
   state := to
   began := if task.state = .passed then none else some task.state
+  resumedPassed := task.state = .passed
 
 /-- A new task, if the trigger creates one. -/
 def create (trigger : Trigger) : Option Task :=
@@ -62,6 +70,8 @@ def step (task : Task) : Event → Option Task
   | .trigger .resumeAtLimit => (next (some task.state) .resumeAtLimit).map task.resume
   | .trigger trigger => (next (some task.state) trigger).map task.move
   | .nothingHappened => if task.state = .running then task.began.map task.move else none
+  | .neverStarted =>
+    if task.state = .running ∧ task.resumedPassed = true then some (task.move .passed) else none
 
 /-- The task after all the events, one after the other. -/
 def steps (task : Task) : List Event → Option Task
@@ -84,16 +94,19 @@ def Trigger.isByPerson : Trigger → Bool
 /-! ## Rule 1: how a task becomes Passed -/
 
 /-- A task becomes Passed in three ways only: its gates passed and nothing speaks against the
-result, a person approved it, or a run that began from Passed ended without a change. -/
+result, a person approved it, or a run that began from Passed ended without a change. If that run
+resumed the task, its agent never started. -/
 theorem passed_in_three_ways {task after : Task} {event : Event}
     (happens : step task event = some after) (passed : after.state = .passed) :
     (task.state = .verifying ∧ event = .trigger .checksPassed)
     ∨ (task.state = .needsReview ∧ event = .trigger .approve)
-    ∨ (task.state = .running ∧ task.began = some .passed
-      ∧ (event = .trigger .nothingChanged ∨ event = .nothingHappened)) := by
-  obtain ⟨state, began⟩ := task
+    ∨ (task.state = .running
+      ∧ ((task.began = some .passed ∧ (event = .trigger .nothingChanged ∨ event = .nothingHappened))
+        ∨ (task.resumedPassed = true ∧ event = .neverStarted))) := by
+  obtain ⟨state, began, resumed⟩ := task
   cases event with
   | nothingHappened => cases state <;> simp_all [step, Task.move] <;> grind
+  | neverStarted => cases state <;> simp_all [step, Task.move]
   | trigger trigger =>
     cases state <;> cases trigger <;> simp_all [step, next, Task.move, Task.resume] <;> grind
 
@@ -111,9 +124,10 @@ theorem began_passed_by_talk_fix_or_update {task after : Task} {event : Event}
     ∨ (task.state = .passed
       ∧ (event = .trigger .talk ∨ event = .trigger .fix ∨ event = .trigger .fixAtLimit
         ∨ event = .trigger .update)) := by
-  obtain ⟨state, origin⟩ := task
+  obtain ⟨state, origin, resumed⟩ := task
   cases event with
   | nothingHappened => cases state <;> simp_all [step, Task.move] <;> grind [State.ended]
+  | neverStarted => cases state <;> simp_all [step, Task.move, State.ended] <;> grind
   | trigger trigger =>
     cases state <;> cases trigger <;> simp_all [step, next, Task.move, Task.resume, State.ended] <;>
       grind
@@ -130,16 +144,18 @@ theorem fix_without_change_passes :
 
 /-- The task is not Passed and does not go back to it when its run ends without a change. -/
 def Task.needsVerdict (task : Task) : Prop :=
-  task.state ≠ .passed ∧ (task.state.ended = false → task.began ≠ some .passed)
+  task.state ≠ .passed
+  ∧ (task.state.ended = false → task.began ≠ some .passed ∧ task.resumedPassed = false)
 
 theorem needsVerdict_step {task after : Task} {event : Event}
     (needs : task.needsVerdict) (happens : step task event = some after)
     (other : event.isVerdict = false) : after.needsVerdict := by
-  obtain ⟨state, began⟩ := task
+  obtain ⟨state, began, resumed⟩ := task
   obtain ⟨notPassed, notBegan⟩ := needs
   cases event with
   | nothingHappened =>
     cases state <;> simp_all [step, Task.move, Task.needsVerdict, State.ended] <;> grind
+  | neverStarted => cases state <;> simp_all [step, State.ended]
   | trigger trigger =>
     cases state <;> cases trigger <;>
       simp_all [step, next, Task.move, Task.resume, Task.needsVerdict, State.ended,
@@ -185,9 +201,9 @@ theorem new_needs_verdict {trigger : Trigger} {task after : Task} {events : List
 /-- Nothing leaves Cleaned or Merged. -/
 theorem cleaned_and_merged_stay {task : Task} (event : Event)
     (closed : task.state = .cleaned ∨ task.state = .merged) : step task event = none := by
-  obtain ⟨state, began⟩ := task
+  obtain ⟨state, began, resumed⟩ := task
   cases event with
-  | nothingHappened => rcases closed with closed | closed <;> simp_all [step]
+  | nothingHappened | neverStarted => rcases closed with closed | closed <;> simp_all [step]
   | trigger trigger =>
     rcases closed with closed | closed <;> cases trigger <;> simp_all [step, next]
 
@@ -195,9 +211,9 @@ theorem cleaned_and_merged_stay {task : Task} (event : Event)
 theorem dropped_stays_until_person {task after : Task} {event : Event}
     (dropped : task.state = .dropped) (happens : step task event = some after) :
     ∃ trigger, event = .trigger trigger ∧ trigger.isByPerson = true := by
-  obtain ⟨state, began⟩ := task
+  obtain ⟨state, began, resumed⟩ := task
   cases event with
-  | nothingHappened => simp_all [step]
+  | nothingHappened | neverStarted => simp_all [step]
   | trigger trigger => cases trigger <;> simp_all [step, next, Trigger.isByPerson]
 
 /-! ## Rule 4: Needs review waits for a person -/
@@ -207,9 +223,9 @@ merged. -/
 theorem needsReview_stays_until_person_or_merge {task after : Task} {event : Event}
     (review : task.state = .needsReview) (happens : step task event = some after) :
     ∃ trigger, event = .trigger trigger ∧ (trigger.isByPerson = true ∨ trigger = .merge) := by
-  obtain ⟨state, began⟩ := task
+  obtain ⟨state, began, resumed⟩ := task
   cases event with
-  | nothingHappened => simp_all [step]
+  | nothingHappened | neverStarted => simp_all [step]
   | trigger trigger => cases trigger <;> simp_all [step, next, Trigger.isByPerson]
 
 end Nook

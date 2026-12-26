@@ -114,8 +114,8 @@ impl<'a> AgentRun<'a> {
         }
     }
 
-    /// Lets the agent start in a new conversation, because the earlier one is gone, as `reason`
-    /// says. Returns whether it may.
+    /// Lets the agent start in a new conversation, because the earlier one cannot go on, as
+    /// `reason` says. Returns whether it may.
     fn start_anew(&mut self, reason: &str) -> bool {
         let Some(prompt) = self.if_gone.take() else {
             return false;
@@ -243,10 +243,12 @@ pub async fn run(
                     None,
                 );
             }
-            // The project may have been stopped meanwhile.
-            stop::wait_until_started(supervisor, store, STEP, cancel.as_mut()).await?;
+            // Before the wait. If that is cut short, or the daemon is killed, nothing else says that
+            // the agent before did not get what the user wrote.
             prompt = run.text(note::with_form);
             record_prompt(store, &run, prompt.as_ref())?;
+            // The project may have been stopped meanwhile.
+            stop::wait_until_started(supervisor, store, STEP, cancel.as_mut()).await?;
             continue;
         }
         let unheard = unheard(&run, asking.as_ref(), &ended);
@@ -409,7 +411,10 @@ pub(crate) async fn converse(
     let (mut trigger, mut reason) = outcome(ended, None, &waited);
     let mut unused = None;
     if is_over && !has_message {
-        let left = untouched.await;
+        let left = match untouched.await {
+            Left::BackIfNotStarted(stop) if not_started => Left::Back(Box::new(Ok(*stop))),
+            left => left,
+        };
         if !matches!(left, Left::Changes) {
             unused = did_nothing(&run, trigger);
         }
@@ -446,6 +451,9 @@ pub(crate) enum Left {
     Changes,
     /// Nothing that Nook knows of, but the task does not go back to where it was.
     NothingKnown,
+    /// Nothing, and this change had ended the task before, to which it goes back only if its agent
+    /// never started: the user resumed a Passed task, which otherwise needs a new verdict.
+    BackIfNotStarted(Box<StateChanged>),
     /// Nothing, and this change had ended the task before, to which it goes back. An error if
     /// that failed.
     Back(Box<Result<StateChanged, Error>>),
@@ -455,7 +463,7 @@ pub(crate) enum Left {
 enum Begun {
     /// The task is Running, and its agent gets this whole text, if it gets one.
     Running { prompt: Option<String> },
-    /// The conversation is gone, so the task is this one, and its agent does not start.
+    /// The conversation cannot go on, so the task is this one, and its agent does not start.
     Gone(Box<Task>),
 }
 
@@ -524,9 +532,11 @@ fn record_prompt(
     store.record_agent_prompt(run.task.id, AgentPrompted { agent, prompt })
 }
 
-/// Why the conversation in which the agent of `run` was to go on is gone, if the agent ended
-/// because of that: it failed by itself, before it said anything through `asking`. Or it did not
-/// start, because its account was removed while the start waited for the end of that.
+/// Why the agent of `run` cannot go on in its conversation, if it ended because of that: it failed
+/// by itself, before it said anything through `asking`. Or it did not start, because its account
+/// was removed while the start waited for the end of that, or because a variable decides about the
+/// login. The conversation goes on without the variable, so that does not count if the user
+/// `talks` to the agent.
 async fn lost(
     run: &AgentRun<'_>,
     asking: Option<&Asking<'_>>,
@@ -544,7 +554,8 @@ async fn lost(
         // Somebody who stopped the task wants no new conversation.
         Ok(_) | Err(Error::Interrupted { .. }) => return None,
         Err(_) => {
-            let why = run.accounts.lasting(conversation, run.environment);
+            let accounts = run.accounts;
+            let why = accounts.lasting(conversation, run.environment, talks);
             return why.map(resume::ask);
         }
     };
@@ -901,7 +912,7 @@ mod tests {
     use crate::account::AccountId;
     use crate::config::{Agent, ConfigFile, Failure};
     use crate::environment::Environment;
-    use crate::event::{AccountUsed, Event, RefsChanged, TaskCreated};
+    use crate::event::{AccountUsed, Event, RefsChanged, StateChanged, TaskCreated};
     use crate::note::FORM;
     use crate::operation::{Hooks, RefWatch, log};
     use crate::resume::Conversation;
@@ -1267,6 +1278,8 @@ mod tests {
         Goes,
         UserStops,
         DaemonStops,
+        /// The account is there, but a variable decides about the login.
+        IsOverridden,
     }
 
     /// An agent that gets its prompt, whether the user talks to it or not.
@@ -1286,12 +1299,15 @@ mod tests {
 
     /// The task whose agent was told "go on" in a conversation of an account that is being
     /// removed, after what happens `meanwhile`, and the texts that were for an agent. The agent
-    /// exits with code 0, and gets the text `if_gone` in a new conversation.
+    /// exits with code 0, and gets the text `if_gone` in a new conversation. The user talks to it
+    /// if there is a `left`, which is as for [`converse`].
     async fn waits(
         meanwhile: Meanwhile,
         if_gone: Option<&str>,
-        talks: bool,
+        left: Option<Left>,
     ) -> (Task, Vec<String>) {
+        let talks = left.is_some();
+        let is_overridden = matches!(meanwhile, Meanwhile::IsOverridden);
         let (fixture, home) = (Fixture::new(), TempHome::new());
         let mut store = fixture.open();
         let repo = TestRepo::init(home.path().join("repo"));
@@ -1302,8 +1318,11 @@ mod tests {
         fs::create_dir_all(fixture.nook.account_home(id)).unwrap();
         let there = "[[account]]\nid = \"0000000a\"\nkind = \"claude-code\"\nname = \"work\"\n";
         let file = fixture.nook.accounts_file();
-        fs::write(&file, format!("{there}unfinished = \"removing\"\n")).unwrap();
+        let removing = format!("{there}unfinished = \"removing\"\n");
+        fs::write(&file, if is_overridden { there } else { &removing }).unwrap();
         let accounts = fixture.accounts();
+        let key = if is_overridden { "key" } else { "" };
+        let variables = [("PATH", "/usr/bin:/bin"), ("ANTHROPIC_API_KEY", key)];
         let removal = accounts.unfinished();
         let created = TaskCreated {
             worktree: repo.path().to_owned(),
@@ -1332,7 +1351,7 @@ mod tests {
             prompt: Some("go on"),
             conversation: Some(&conversation),
             if_gone,
-            environment: &Environment::from_iter([("PATH", "/usr/bin:/bin")]),
+            environment: &Environment::from_iter(variables),
             logs: &fixture.nook.task_logs(&fixture.project, task.id),
             hooks: &Hooks::new(&fixture.nook, Stores::new(fixture.nook.clone())),
             refs: &RefWatch::default(),
@@ -1344,8 +1363,8 @@ mod tests {
         let is_over = Cell::new(false);
         let runs = async {
             let (cancel, unchanged) = (stops.notified(), ready(None));
-            let ended = if talks {
-                let left = ready(Left::Changes);
+            let ended = if let Some(left) = left {
+                let left = ready(left);
                 converse(&supervisor, &mut store, run, host, cancel, left, unchanged).await
             } else {
                 let (touched, same_refs) = (ready(true), ready(Ok(RefsChanged::default())));
@@ -1378,6 +1397,7 @@ mod tests {
                     stops.notify_one();
                 }
                 Meanwhile::DaemonStops => supervisor.shutdown().await.unwrap(),
+                Meanwhile::IsOverridden => {}
             }
             // After a stop, the removal goes on, so nothing else ends the wait.
             let goes_on = matches!(meanwhile, Meanwhile::UserStops | Meanwhile::DaemonStops);
@@ -1433,7 +1453,8 @@ mod tests {
             ),
         ] {
             for talks in [false, true] {
-                let (task, texts) = waits(meanwhile, None, talks).await;
+                let left = talks.then_some(Left::Changes);
+                let (task, texts) = waits(meanwhile, None, left).await;
                 assert_eq!(task.reason, reason, "{meanwhile:?} {talks}");
                 assert_eq!(task.state, state, "{meanwhile:?} {talks}");
                 assert_eq!(texts.len(), 1, "{texts:?}");
@@ -1444,10 +1465,39 @@ mod tests {
             (Meanwhile::Goes, TaskState::Verifying, 2),
             (Meanwhile::UserStops, TaskState::Error, 1),
         ] {
-            let (task, texts) = waits(meanwhile, Some("anew"), false).await;
+            let (task, texts) = waits(meanwhile, Some("anew"), None).await;
             assert_eq!(task.state, state, "{}", task.reason);
             assert_eq!(texts.len(), count, "{texts:?}");
         }
+    }
+
+    /// The conversation goes on again without the variable, so a person who only opens it must not
+    /// lose what the task was.
+    #[tokio::test]
+    async fn a_variable_in_the_way_of_a_conversation_leaves_the_task_as_it_was() {
+        let why = "it needs the account \"work\", but ANTHROPIC_API_KEY in its environment decides \
+                   about the login";
+        let ended = |trigger| {
+            let stop = StateChanged::new(TaskState::Verifying, trigger, "as before".to_owned());
+            stop.unwrap()
+        };
+        let (passed, review) = (ended(Trigger::ChecksPassed), ended(Trigger::SignalsFound));
+        for (left, state) in [
+            (Left::Back(Box::new(Ok(review))), TaskState::NeedsReview),
+            (Left::BackIfNotStarted(Box::new(passed)), TaskState::Passed),
+        ] {
+            let (task, _) = waits(Meanwhile::IsOverridden, None, Some(left)).await;
+            assert_eq!(task.state, state, "{}", task.reason);
+            let says = format!("as before; in the last run, its agent did not start: {why}");
+            assert_eq!(task.reason, says);
+        }
+        // Without them, they are asked, or have said already what to do.
+        let (task, texts) = waits(Meanwhile::IsOverridden, None, None).await;
+        assert_eq!((task.state, texts.len()), (TaskState::Failed, 0));
+        let asks = format!("{why}; retry the task in a new conversation?");
+        assert_eq!(task.reason, asks);
+        let (task, texts) = waits(Meanwhile::IsOverridden, Some("anew"), None).await;
+        assert_eq!((task.state, texts.len()), (TaskState::Verifying, 1));
     }
 
     const SESSION: &str = "0a218508-f669-482b-ad25-ea58910aeb76";

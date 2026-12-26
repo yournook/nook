@@ -143,9 +143,12 @@ pub enum Trigger {
     ResourcesLow,
     /// An earlier daemon stopped while the checks of the task ran, and this one runs them again.
     ChecksRestarted,
-    /// The conversation in which the user wanted the agent to go on is gone, which may show only
-    /// after the start. They are asked whether to retry the task. If Nook itself let the agent
-    /// go on, it starts a new conversation in the same run instead, without this trigger.
+    /// The agent cannot go on in the conversation in which the user wanted it to, which may show
+    /// only after the start. The conversation is gone, or a variable in the environment decides
+    /// about the login: without that, it goes on again. The user is asked whether to retry the
+    /// task. If Nook itself let the agent go on, it starts a new conversation in the same run
+    /// instead, without this trigger. If the user talks to the agent, a variable does not cause
+    /// it: the task goes back to where it was.
     ConversationGone,
 }
 

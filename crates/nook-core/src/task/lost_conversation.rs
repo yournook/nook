@@ -1,4 +1,5 @@
-//! What still holds for a task whose agent was to go on in a conversation that is gone.
+//! What still holds for a task whose agent was to go on in its conversation and could not: that is
+//! gone, or a variable in the environment stands in the way, without which it goes on again.
 //!
 //! The task is Failed then, whatever it was when the user resumed it, but nothing was done to
 //! its commit. So what may be done with it is what was allowed before, and a rejection holds.
@@ -21,8 +22,8 @@ pub struct BeforeResume {
 
 impl Task {
     /// The state that says what may be done with the commit of the task. It differs from
-    /// `state` only if the conversation of a resumed task was gone: the state is Failed then,
-    /// and this is the one that the task was resumed from.
+    /// `state` only if the conversation of a resumed task could not go on: the state is Failed
+    /// then, and this is the one that the task was resumed from.
     #[must_use]
     pub fn verdict_state(&self) -> TaskState {
         self.lost().map_or(self.state, |before| before.state)
@@ -45,7 +46,7 @@ impl Task {
         if state == verdict {
             format!("is {state}")
         } else {
-            format!("is {state}, and was {verdict} before its conversation was gone")
+            format!("is {state}, and was {verdict} before its conversation could not go on")
         }
     }
 

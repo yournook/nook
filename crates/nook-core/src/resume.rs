@@ -5,7 +5,9 @@
 //! that the agent printed ([`printed`]). That record can be gone, for
 //! example because the agent deletes old ones. So Nook looks for it when the user asks, again
 //! just before the agent starts, and once more if the agent ends at once. A task whose
-//! conversation is gone is no Error: the user is asked whether to retry it.
+//! conversation is gone is no Error: the user is asked whether to retry it. So they are if a
+//! variable decides about the login, unless they talk to the agent: the conversation is still
+//! there then.
 
 pub(crate) mod printed;
 pub(crate) mod record;
@@ -221,7 +223,7 @@ pub(crate) async fn is_gone(
     let (accounts, environment) = (accounts.clone(), environment.clone());
     let looked = spawn_blocking(move || {
         // First, because the record is in the home of the account.
-        if let Some(why) = accounts.lasting(&conversation, &environment) {
+        if let Some(why) = accounts.lasting(&conversation, &environment, talks) {
             return Err(why);
         }
         look_for(Some(&conversation), &agent, talks)
@@ -280,7 +282,7 @@ pub(crate) async fn mark(conversation: &Conversation) -> Option<Mark> {
         .ok()
 }
 
-/// Asks the user what to do about a task whose conversation is gone, and says `why` it is.
+/// Asks the user what to do about a task whose conversation cannot go on, and says `why`.
 pub(crate) fn ask(why: String) -> String {
     why + "; retry the task in a new conversation?"
 }
@@ -582,6 +584,9 @@ mod tests {
         let why = "it needs the account \"work\", but ANTHROPIC_API_KEY in its environment decides \
                    about the login; retry the task in a new conversation?";
         assert_eq!(gone.as_deref(), Some(why));
+        // A person who only opens it loses nothing: the start fails, and the task goes back.
+        let gone = super::is_gone(&known, &agent, &accounts, &decided, true).await;
+        assert_eq!(gone, None);
     }
 
     #[test]

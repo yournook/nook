@@ -31,7 +31,8 @@ def rules : List Name :=
     `Nook.reviewed_and_passed_wait_for_person,
     `Nook.no_retry_while_stopped, `Nook.no_retry_until_allowed,
     `Nook.queued_retry_waits_for_person,
-    `Nook.resumed_needs_verdict, `Nook.resumes_from, `Nook.resumed_can_pass,
+    `Nook.resumed_needs_verdict, `Nook.only_passed_goes_back_to_passed,
+    `Nook.passed_goes_back_if_never_started, `Nook.resumes_from, `Nook.resumed_can_pass,
     `Nook.gone_conversation_asks, `Nook.gone_conversation_can_be_retried,
     `Nook.removed_belongs_to_nobody, `Nook.removable_states]
 

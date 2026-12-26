@@ -14,7 +14,7 @@ In the dialog for a new task, go to `Talk with the agent` with `tab` and press `
   - `enter` alone, and `/exit`, `/quit`, `exit`, or `quit` are no message. Everything else that you send is one, also the answer to a question of the agent if you type more than `enter`.
   - A change is a file that is not as it was, a commit, another branch or tag, or a setting of the repository. If Nook cannot tell, the gates run. In a repository with submodules they always run.
   - Files that Git ignores and those that Nook copied into the worktree, such as `.env`, do not count, and neither does [what the setup made](made-by-setup.md) and nobody changed, because the gates would not commit them either.
-  - If the agent did not start at all, for example because its program is gone or `{prompt}` is no longer in `interactive_args`, the reason of the task also says why. What you wrote for it [is kept](../resume.md#when-a-task-cannot-be-resumed) for the next agent.
+  - If the agent did not start at all, for example because its program is gone, `{prompt}` is no longer in `interactive_args`, or [a variable](accounts.md#if-the-choice-has-no-effect) decides about the login of a conversation that you resume with `t`, the reason of the task also says why. What you wrote for it [is kept](../resume.md#when-a-task-cannot-be-resumed) for the next agent.
   - If the daemon was killed or crashed during the conversation, the task is Error, as for every task that runs. `c` runs its gates again.
 - **You wrote something, but nothing changed.** A Passed task is Passed again at once, with the decision it had, and no gate runs. Every other task goes through the gates again.
 - [`t` and `T`](resume.md) let the agent work alone again, if the task was started so.

@@ -8,21 +8,31 @@ use std::path::{Path, PathBuf};
 use super::canonical;
 use crate::Error;
 use crate::git::git;
-use crate::project::find_repository;
+use crate::project::{Found, look_for_repository};
 
 /// The root of the worktree around `folder`, if it is one of the repository that `dir` is in.
 ///
 /// A worktree is one of the repository if its `.git` leads there. Git is not asked about
 /// `folder`, because it fails in the same way in a folder that has nothing to do with the
 /// repository. So it does not matter who owns the worktree, or whether it was moved.
+/// `None` also if `dir` is in no repository.
 ///
 /// # Errors
 ///
-/// Fails if Git fails in `dir`, and if the repository lists a worktree around `folder` whose
-/// `.git` leads to no repository. It can be broken, or another folder can be in its place.
+/// Fails if Git fails in `dir`, if a `.git` there is a link to something that is gone, and if the
+/// repository lists a worktree around `folder` whose `.git` leads to no repository. It can be
+/// broken, or another folder can be in its place.
 pub fn worktree_around(dir: &Path, folder: &Path) -> Result<Option<PathBuf>, Error> {
-    let repository = find_repository(dir)?;
-    let list = git(dir, ["worktree", "list", "--porcelain", "-z"]).bytes()?;
+    let repository = match look_for_repository(dir)? {
+        Found::Repository(git_dir) => git_dir,
+        Found::Bare(git_dir) => canonical(&git_dir),
+        Found::Nothing => return without_repository(dir),
+    };
+    // Before 2.46, Git in a linked worktree does not say that the repository is bare if that is
+    // in its `config.worktree`, as after `git sparse-checkout set`. So it is named here.
+    let list = git(dir, [OsStr::new("--git-dir"), repository.as_os_str()]);
+    let list = list.args(["worktree", "list", "--porcelain", "-z"]);
+    let list = list.bytes()?;
     let fields = || list.split(|&byte| byte == 0);
     // Git lists the repository itself first, which is no worktree if it is bare.
     let is_bare = fields().any(|field| field == b"bare");
@@ -48,6 +58,19 @@ pub fn worktree_around(dir: &Path, folder: &Path) -> Result<Option<PathBuf>, Err
         }
     }
     Ok(None)
+}
+
+/// The answer for a `dir` in which Git finds no repository. It passes over a link that leads
+/// nowhere, for example while its disk is away.
+fn without_repository(dir: &Path) -> Result<Option<PathBuf>, Error> {
+    let mut links = dir.ancestors().map(|dir| dir.join(".git"));
+    match links.find(|link| link.is_symlink() && !link.exists()) {
+        Some(link) => Err(Error::other(format!(
+            "{} is a link to something that is not there",
+            link.display()
+        ))),
+        None => Ok(None),
+    }
 }
 
 /// Where the `.git` in `root` leads, also if nothing is there.
@@ -207,6 +230,34 @@ mod tests {
         fixture.assert_root("tree/sub", None);
     }
 
+    /// For example a bare `~/.git` for dotfiles, and a folder in the home directory.
+    #[test]
+    fn nothing_is_a_worktree_if_git_finds_no_repository_around_the_directory() {
+        let fixture = Fixture::new();
+        let plans = fixture.at("plans/sub");
+        fs::create_dir_all(&plans).unwrap();
+        let link = fixture.at("plans/.git");
+        let around = || worktree_around(&plans, &plans);
+        assert_eq!(around().unwrap(), None);
+        fs::create_dir(&link).unwrap();
+        assert_eq!(around().unwrap(), None);
+        fixture
+            .repo
+            .git(&["init", "-q", "--bare", link.to_str().unwrap()]);
+        assert_eq!(around().unwrap(), None);
+        fs::remove_dir_all(&link).unwrap();
+
+        symlink("/nowhere", &link).unwrap();
+        let error = around().unwrap_err().to_string();
+        assert!(error.ends_with("plans/.git is a link to something that is not there"));
+        fs::remove_file(&link).unwrap();
+        symlink(fixture.at("repo/.git"), &link).unwrap();
+        assert_eq!(around().unwrap(), Some(fixture.at("plans")));
+        fs::remove_file(&link).unwrap();
+        fs::write(&link, "gitdir: /nowhere\n").unwrap();
+        around().unwrap_err();
+    }
+
     #[test]
     fn a_submodule_is_a_repository_of_its_own() {
         let fixture = Fixture::new();
@@ -248,11 +299,22 @@ mod tests {
             if folder == "app" {
                 fs::write(fixture.at("app/.git"), "gitdir: ./.bare\n").unwrap();
             }
-            for (around, root) in [(main.join("sub"), Some(&main)), (fixture.at(folder), None)] {
-                fs::create_dir_all(&around).unwrap();
-                let found = worktree_around(&main, &around).unwrap();
-                assert_eq!(found.as_ref(), root, "{}", around.display());
-            }
+            let check = || {
+                for (around, root) in [(main.join("sub"), Some(&main)), (fixture.at(folder), None)]
+                {
+                    fs::create_dir_all(&around).unwrap();
+                    // It is the same from the directory of the bare one.
+                    for dir in [&main, &fixture.at(folder)] {
+                        let found = worktree_around(dir, &around).unwrap();
+                        assert_eq!(found.as_ref(), root, "{}", around.display());
+                    }
+                }
+            };
+            check();
+            // Only `config.worktree` of the bare one says then that it is bare.
+            let sparse = ["-C", main.to_str().unwrap(), "sparse-checkout", "set", "a"];
+            fixture.repo.git(&sparse);
+            check();
         }
     }
 }

@@ -447,6 +447,14 @@ fn a_file_for_another_machine_needs_no_repository_here_but_is_known_again_only_i
     assert!(!is_known());
     assert!(!is_known());
 
+    // One for dotfiles has no worktree here.
+    let mut bare = fixture.here.command("git");
+    bare.args(["init", "-q", "--bare", ".git"])
+        .current_dir(&here);
+    succeed(&bare.output().unwrap());
+    assert!(!is_known());
+    fs::remove_dir_all(here.join(".git")).unwrap();
+
     // With one that Git cannot use, Nook does not take the file for a new one without a word.
     let git = here.join(".git");
     let is_refused = || {

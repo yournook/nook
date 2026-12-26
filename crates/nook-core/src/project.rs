@@ -780,6 +780,16 @@ fn random_suffix() -> String {
     (0..SUFFIX_LEN).map(|_| fastrand::digit(36)).collect()
 }
 
+/// What Git finds when it looks for a repository from a directory upwards.
+pub(crate) enum Found {
+    /// The canonical Git directory that all worktrees of the repository share.
+    Repository(PathBuf),
+    /// The Git directory of one that has no worktree there.
+    Bare(PathBuf),
+    /// There is none.
+    Nothing,
+}
+
 /// Returns the canonical Git directory shared by all worktrees of the
 /// repository that contains `dir`.
 ///
@@ -789,6 +799,26 @@ fn random_suffix() -> String {
 /// worktree, and if git fails otherwise, for example in a linked worktree whose
 /// repository was moved.
 pub(crate) fn find_repository(dir: &Path) -> Result<PathBuf, Error> {
+    match look_for_repository(dir)? {
+        Found::Repository(git_dir) => Ok(git_dir),
+        Found::Bare(git_dir) => Err(Error::other(format!(
+            "{} is a bare repository; register a repository that has a worktree",
+            git_dir.display()
+        ))),
+        Found::Nothing => Err(Error::other(format!(
+            "{} is not in a Git repository; nook needs Git, so run `git init` there first",
+            dir.display()
+        ))),
+    }
+}
+
+/// Looks for the repository that contains `dir`.
+///
+/// # Errors
+///
+/// Fails if `dir` is not a directory, and if git fails for another reason than that there is no
+/// repository.
+pub(crate) fn look_for_repository(dir: &Path) -> Result<Found, Error> {
     if !dir.is_dir() {
         return Err(Error::other(format!(
             "{} is not a directory",
@@ -804,10 +834,7 @@ pub(crate) fn find_repository(dir: &Path) -> Result<PathBuf, Error> {
         // The message git prints when no repository is found while searching
         // up from `dir`. Other failures have causes that `git init` won't fix.
         if detail.starts_with("fatal: not a git repository (or any") {
-            return Err(Error::other(format!(
-                "{} is not in a Git repository; nook needs Git, so run `git init` there first",
-                dir.display()
-            )));
+            return Ok(Found::Nothing);
         }
         return Err(unexpected(detail));
     }
@@ -820,12 +847,10 @@ pub(crate) fn find_repository(dir: &Path) -> Result<PathBuf, Error> {
     // A relative path is relative to `dir`; joining leaves an absolute one as it is.
     let git_dir = dir.join(OsStr::from_bytes(&stdout[..split]));
     if &stdout[split + 1..] == b"true" {
-        return Err(Error::other(format!(
-            "{} is a bare repository; register a repository that has a worktree",
-            git_dir.display()
-        )));
+        return Ok(Found::Bare(git_dir));
     }
     fs::canonicalize(&git_dir)
+        .map(Found::Repository)
         .map_err(|error| unexpected(format!("could not resolve {}: {error}", git_dir.display())))
 }
 

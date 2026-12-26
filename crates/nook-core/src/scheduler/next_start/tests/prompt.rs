@@ -1,7 +1,16 @@
 //! Tests of what a person writes for a task that no agent works on yet, see [`crate::prompt`].
 
+use std::cell::Cell;
+
 use super::*;
+use crate::config::Config;
+use crate::fix::FixPlan;
 use crate::prompt::NewPrompt;
+use crate::scheduler::fix::{Confirmed, by_the_user as fix_by_the_user};
+use crate::scheduler::retry::retry_by_the_user;
+use crate::scheduler::run_again::Again;
+use crate::status;
+use crate::store::EventStore;
 
 /// The script of an agent that does what the user wrote if they wrote "keep the name". One that is
 /// told to hold waits until [`App::let_go`].
@@ -26,6 +35,20 @@ impl App {
         let mut new = self.new_task();
         new.work = Work::Prompt(prompt.to_owned());
         self.scheduler.request(new).await.unwrap().id
+    }
+
+    async fn plan_fix(&self, id: TaskId) -> FixPlan {
+        let plan = self.scheduler.plan_fix(self.project.clone(), id, 0);
+        plan.await.unwrap()
+    }
+
+    /// Confirms `plan` with `prompt`, which the user can have changed.
+    async fn fix(&self, id: TaskId, plan: &FixPlan, prompt: &str) -> Result<Task, crate::Error> {
+        let (project, faults) = (self.project.clone(), plan.faults());
+        let prompt = prompt.to_owned();
+        self.scheduler
+            .fix(project, id, faults, prompt, plan.as_of, None)
+            .await
     }
 
     fn let_go(&self) {
@@ -153,14 +176,12 @@ async fn a_run_that_the_user_starts_before_the_automatic_retry_gets_what_was_add
     for is_planned_first in [true, false] {
         let (app, failed) = App::waits_for_a_retry().await;
         let id = failed.id;
-        let mut plan = app.scheduler.plan_fix(project(&app), id).await.unwrap();
+        let mut plan = app.plan_fix(id).await;
         app.write_for(id, " keep the name\n").await.unwrap();
         if !is_planned_first {
-            plan = app.scheduler.plan_fix(project(&app), id).await.unwrap();
+            plan = app.plan_fix(id).await;
         }
-        let (faults, prompt) = (plan.faults(), plan.prompt.clone());
-        let fixed = app.scheduler.fix(project(&app), id, faults, prompt, None);
-        fixed.await.unwrap();
+        app.fix(id, &plan, &plan.prompt).await.unwrap();
         assert_eq!(app.ended(id).await.state, TaskState::Passed);
         let told = app.last_prompt(id);
         assert_eq!(count(&told, "keep the name"), 1, "{told}");
@@ -173,8 +194,8 @@ async fn a_run_that_the_user_starts_before_the_automatic_retry_gets_what_was_add
 #[tokio::test]
 async fn a_fix_gets_a_text_that_a_conversation_in_between_did_not_deliver() {
     let (app, failed) = App::waits_for_a_retry().await;
-    let (id, project) = (failed.id, app.project.clone());
-    let plan = app.scheduler.plan_fix(project.clone(), id).await.unwrap();
+    let id = failed.id;
+    let plan = app.plan_fix(id).await;
     app.write_for(id, "keep the name").await.unwrap();
     // The user opens a conversation and leaves it without a word.
     let mut store = app.open_store();
@@ -189,13 +210,126 @@ async fn a_fix_gets_a_text_that_a_conversation_in_between_did_not_deliver() {
     store.change_state(id, talk).unwrap();
     store.change_state(id, StateChanged::back_to(stop)).unwrap();
 
-    let (faults, prompt) = (plan.faults(), plan.prompt);
-    let fix = app.scheduler.fix(project, id, faults, prompt, None);
-    fix.await.unwrap();
+    app.fix(id, &plan, &plan.prompt).await.unwrap();
 
     let fixed = app.ended(id).await;
     assert_eq!(fixed.state, TaskState::Passed, "{}", fixed.reason);
     assert_eq!(count(&app.last_prompt(id), "keep the name"), 1);
+}
+
+#[tokio::test]
+async fn a_text_that_the_user_took_out_of_a_fix_does_not_come_back() {
+    let (app, failed) = App::waits_for_a_retry().await;
+    let id = failed.id;
+    app.write_for(id, "drop\u{7} the table").await.unwrap();
+    let plan = app.plan_fix(id).await;
+    assert_eq!(count(&plan.prompt, "drop\u{7} the table"), 1);
+    app.write_for(id, "and the order").await.unwrap();
+
+    // The field of the dialog does not show every character.
+    let edited = plan.prompt.replace("drop\u{7} the table", "keep the name");
+    app.fix(id, &plan, &edited).await.unwrap();
+
+    let fixed = app.ended(id).await;
+    assert_eq!(fixed.state, TaskState::Passed, "{}", fixed.reason);
+    let told = app.last_prompt(id);
+    assert!(!told.contains("the table"), "{told}");
+    let now = "\n## What the user asks for now\n\nand the order";
+    assert!(told.contains(now), "{told}");
+}
+
+#[tokio::test]
+async fn the_same_words_again_after_a_fix_was_planned_are_told_again() {
+    let (app, failed) = App::waits_for_a_retry().await;
+    let id = failed.id;
+    app.write_for(id, "keep the name").await.unwrap();
+    let plan = app.plan_fix(id).await;
+    app.write_for(id, "keep the name").await.unwrap();
+
+    let edited = plan.prompt.replace("keep the name", "drop it");
+    app.fix(id, &plan, &edited).await.unwrap();
+
+    assert_eq!(app.ended(id).await.state, TaskState::Passed);
+    assert_eq!(count(&app.last_prompt(id), "keep the name"), 1);
+}
+
+impl App {
+    /// Lets `asks` start another run of the task `id`, for which a person writes `text` right
+    /// after it was asked for the first time: while Nook still looks at the worktree.
+    async fn run_again_while_writing(
+        &self,
+        id: TaskId,
+        text: &str,
+        asks: impl Fn(&Task, &History, &EventStore, &Config) -> Result<Again, crate::Error>
+        + Send
+        + 'static,
+    ) -> Result<Task, crate::Error> {
+        let (project, text) = (self.project.clone(), text.to_owned());
+        let run_again = move |this: &Scheduler| {
+            let is_written = Cell::new(false);
+            this.run_again(&project, id, |task, history, store, config| {
+                let again = asks(task, history, store, config);
+                if !is_written.replace(true) {
+                    let new = NewPrompt {
+                        text: text.clone(),
+                        expects: None,
+                    };
+                    this.open_store(&project)?.edit_prompt(id, &new)?;
+                }
+                again
+            })
+        };
+        self.scheduler.blocking(run_again).await
+    }
+}
+
+#[tokio::test]
+async fn a_text_that_is_taken_while_another_run_starts_goes_with_that_run() {
+    for is_fix in [true, false] {
+        let (app, failed) = App::waits_for_a_retry().await;
+        let id = failed.id;
+        let plan = app.plan_fix(id).await;
+        let logs = app.nook.task_logs(&app.project, id);
+        let confirmed = Confirmed {
+            faults: plan.faults(),
+            prompt: plan.prompt,
+            as_of: plan.as_of,
+            agent: None,
+        };
+        let started = app.run_again_while_writing(
+            id,
+            "keep the name",
+            move |task, history, store, config| {
+                if is_fix {
+                    let details = status::details(store, &logs, id)?;
+                    fix_by_the_user(&details, history, config, &confirmed)
+                } else {
+                    retry_by_the_user(task, history, config, None, None, GoesOn::No)
+                }
+            },
+        );
+        started.await.unwrap();
+
+        let ended = app.ended(id).await;
+        assert_eq!(ended.state, TaskState::Passed, "{}", ended.reason);
+        let told = app.last_prompt(id);
+        assert_eq!(count(&told, "keep the name"), 1, "{told}");
+    }
+}
+
+#[tokio::test]
+async fn a_text_that_no_longer_fits_when_the_run_starts_is_refused() {
+    let (app, failed) = App::waits_for_a_retry().await;
+    let long = "x".repeat(crate::prompt::LONGEST_TEXT * 2 / 3);
+    let mine = "y".repeat(crate::prompt::LONGEST_TEXT * 2 / 3);
+
+    let started = app.run_again_while_writing(failed.id, &long, move |task, history, _, config| {
+        retry_by_the_user(task, history, config, Some(&mine), None, GoesOn::No)
+    });
+    let refused = started.await.unwrap_err();
+
+    assert!(refused.to_string().contains("too long"), "{refused}");
+    assert_eq!(app.task(failed.id), failed);
 }
 
 /// Each request works on a thread of its own.
@@ -214,20 +348,22 @@ async fn of_two_texts_at_once_that_fit_only_alone_one_is_refused() {
 #[tokio::test]
 async fn a_fix_that_is_too_long_with_what_was_added_is_refused_before_it_starts() {
     let (app, failed) = App::waits_for_a_retry().await;
-    let (id, project) = (failed.id, app.project.clone());
-    let plan = app.scheduler.plan_fix(project.clone(), id).await.unwrap();
-    // It fits with what was asked before, and not with the text of the fix.
-    let long = "x".repeat(crate::prompt::LONGEST_TEXT - 100);
+    let id = failed.id;
+    let plan = app.plan_fix(id).await;
+    // As long as Nook takes it with what was asked before.
+    let long = "x".repeat(crate::prompt::LONGEST_TEXT - "a prompt".len());
     app.write_for(id, &long).await.unwrap();
 
-    let (faults, prompt) = (plan.faults(), plan.prompt);
-    let fix = app.scheduler.fix(project, id, faults, prompt, None);
-    let refused = fix.await.unwrap_err();
+    let more = plan.prompt_with(&"y".repeat(4 * 1024));
+    let refused = app.fix(id, &plan, &more).await.unwrap_err();
 
     assert!(refused.to_string().contains("too long"), "{refused}");
     assert_eq!(app.task(id), failed);
     let history = app.open_store().history(id).unwrap();
     assert_eq!(history.undelivered.prompts(), [long]);
+    // What Nook itself says about the gate is no reason to refuse it.
+    app.fix(id, &plan, &plan.prompt).await.unwrap();
+    app.end(id).await;
 }
 
 #[tokio::test]
@@ -286,6 +422,61 @@ async fn a_task_that_cannot_be_resumed_is_retried_only_if_the_user_wants_that() 
         "{refused}"
     );
     assert_eq!(app.task(id), ended);
+}
+
+/// The agent has no conversation that it could go on in.
+#[tokio::test]
+async fn a_retry_instead_of_a_resume_gets_everything_and_a_plain_one_only_the_first_text() {
+    let app = app(&listens(), NEEDS_FIXED);
+    let id = app.run_one().await.id;
+    let project = || app.project.clone();
+    let later = Some("mind the order".to_owned());
+    let retried = app.scheduler.retry(project(), id, later, None).await;
+    retried.unwrap();
+    app.ended(id).await;
+
+    app.scheduler
+        .retry(project(), id, None, None)
+        .await
+        .unwrap();
+    app.ended(id).await;
+    let told = app.last_prompt(id);
+    assert!(!told.contains("mind the order"), "{told}");
+
+    let first = "a prompt".to_owned();
+    for (prompt, order) in [
+        (None, ["a prompt", "now\n\nmind the order"]),
+        // The user asks for the first text again, so it is the last word.
+        (Some(first), ["mind the order", "now\n\na prompt"]),
+    ] {
+        let resumed = app.scheduler.resume(project(), id, prompt, true);
+        resumed.await.unwrap();
+        app.ended(id).await;
+        let told = app.last_prompt(id);
+        let at = order.map(|text| told.find(text));
+        assert!(at[0].is_some() && at[0] < at[1], "{told}");
+    }
+}
+
+#[tokio::test]
+async fn the_long_first_prompt_again_is_too_long_for_an_agent_that_is_told_everything() {
+    let app = app(&listens(), NEEDS_FIXED);
+    let first = "x".repeat(crate::prompt::LONGEST_TEXT * 2 / 3);
+    let id = app.request_with(&first).await;
+    app.ended(id).await;
+    let resume = |prompt: Option<&str>| {
+        let prompt = prompt.map(str::to_owned);
+        app.scheduler.resume(app.project.clone(), id, prompt, true)
+    };
+
+    // It is there once.
+    resume(Some(&first)).await.unwrap();
+    app.ended(id).await;
+    resume(Some("b")).await.unwrap();
+    app.ended(id).await;
+    let refused = resume(Some(&first)).await.unwrap_err();
+
+    assert!(refused.to_string().contains("too long"), "{refused}");
 }
 
 #[tokio::test]

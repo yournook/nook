@@ -158,7 +158,7 @@ impl Told {
     fn answers(&self) -> Answers {
         let (task, history) = (self.task(), self.history());
         let details = status::describe(task.clone(), Path::new("/no/logs"), self.history());
-        let plan = fix::plan(&details);
+        let plan = fix::plan(&details, 0, 0);
         Answers {
             can_be_rechecked: ensure_recheckable(&task, &history).is_ok(),
             can_be_updated: ensure_updatable(&task, &history).is_ok(),

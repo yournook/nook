@@ -18,7 +18,7 @@ use super::output::FailedGates;
 /// output of the gates gets only what they leave. The text is one argument of a program, and
 /// Linux allows 128 KiB for one. The rest is for what the settings of the agent and Nook put
 /// around it.
-const TEXT_LIMIT: usize = 96 * 1024;
+pub(crate) const TEXT_LIMIT: usize = 96 * 1024;
 
 /// The two texts for an automatic retry.
 #[derive(Debug, PartialEq, Eq)]

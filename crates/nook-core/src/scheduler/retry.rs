@@ -52,36 +52,41 @@ impl Scheduler {
     ) -> Result<Task, Error> {
         self.blocking(move |this| {
             this.run_again(&project, id, |task, history, _, config| {
-                retry_by_the_user(task, history, config, prompt.as_deref(), agent.as_deref())
+                let (prompt, agent) = (prompt.as_deref(), agent.as_deref());
+                retry_by_the_user(task, history, config, prompt, agent, GoesOn::No)
             })
         })
         .await
     }
 }
 
-/// The run that the user asks for if they retry `task` with `prompt` and `agent`.
+/// The run that the user asks for if they retry `task` with `prompt` and `agent`. `starts` says
+/// whether that is because the conversation is gone.
 pub(super) fn retry_by_the_user(
     task: &Task,
     history: &History,
     config: &Config,
     prompt: Option<&str>,
     agent: Option<&str>,
+    starts: GoesOn,
 ) -> Result<Again, Error> {
     retry::ensure_retryable(task)?;
     let agent = config.agent(agent.or(history.agent()))?;
-    let retry = start_over(task, history, agent, prompt)?;
+    let retry = start_over(task, history, agent, prompt, starts == GoesOn::Anew)?;
     Ok(Again {
         reason: "the user asked for a retry".to_owned(),
-        runs: Runs::Agent(retry, (Trigger::Retry, Trigger::RetryAtLimit), GoesOn::No),
+        runs: Runs::Agent(retry, (Trigger::Retry, Trigger::RetryAtLimit), starts),
     })
 }
 
-/// The run in which `agent` works on `task` in a new conversation, with `prompt`.
+/// The run in which `agent` works on `task` in a new conversation, with `prompt`. The default for
+/// that is what the user asked for last if the agent is told everything, as `tells_all` says.
 fn start_over(
     task: &Task,
     history: &History,
     agent: &Agent,
     prompt: Option<&str>,
+    tells_all: bool,
 ) -> Result<Retry, Error> {
     let talks = history.was_created_to_talk();
     let is_blank = prompt.is_some_and(|prompt| prompt.trim().is_empty());
@@ -93,7 +98,9 @@ fn start_over(
     // With the first prompt alone, the agent would not get the others.
     let mut left = history.undelivered.prompts().iter().rev();
     let left = left.find(|left| Some(left.as_str()) != first);
-    let default = left.map(String::as_str).or(first);
+    let left = left.map(String::as_str);
+    let last = history.last_asked().filter(|_| tells_all);
+    let default = last.or(left).or(first);
     let prompt = prompt.or(default.filter(|_| agent.takes_prompt(talks)));
     if talks {
         agent.check_interactive(prompt.is_some())?;
@@ -147,9 +154,11 @@ mod tests {
             for (arg, expected) in [("{prompt}", Some(default)), ("chat", None)] {
                 let mut agent = sample_config().agents.remove(0);
                 agent.interactive_args = Some(vec![arg.to_owned()]);
-                let retry = start_over(&task, &history, &agent, None).unwrap();
-                assert_eq!(retry.prompt.as_deref(), expected, "{arg}");
-                let told = start_over(&task, &history, &agent, Some("a"));
+                for tells_all in [false, true] {
+                    let retry = start_over(&task, &history, &agent, None, tells_all).unwrap();
+                    assert_eq!(retry.prompt.as_deref(), expected, "{arg}");
+                }
+                let told = start_over(&task, &history, &agent, Some("a"), false);
                 assert_eq!(told.is_ok(), expected.is_some(), "{arg}");
             }
         }

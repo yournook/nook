@@ -11,15 +11,15 @@ const NOTHING_TO_FIX: &str = "there is nothing left to fix about task 1, so no a
 
 impl Fixture {
     async fn plan(&self) -> Result<FixPlan, Error> {
-        self.scheduler.plan_fix(project(), id(1)).await
+        self.scheduler.plan_fix(project(), id(1), 0).await
     }
 
     /// Confirms `faults` and lets the agent run `script` for them.
     async fn fix(&self, faults: Vec<Fault>, script: &str) -> Result<Task, Error> {
-        let script = script.to_owned();
-        let fix = self.scheduler.fix(project(), id(1), faults, script, None);
+        let (script, scheduler) = (script.to_owned(), &self.scheduler);
+        let fix = scheduler.fix(project(), id(1), faults, script, 0, None);
         fix.await?;
-        self.scheduler.wait(&project(), id(1)).await
+        scheduler.wait(&project(), id(1)).await
     }
 
     /// Lets the only check of pull request 1 fail with `log`.
@@ -132,6 +132,80 @@ async fn of_a_long_log_the_agent_gets_the_end_and_is_told_so() {
     assert!(!plan.prompt.contains("the beginning"));
     assert!(plan.prompt.len() < 20 * 1024, "{}", plan.prompt.len());
     assert_eq!(plan.faults[0].details, ["error: the reason"]);
+}
+
+#[tokio::test]
+async fn logs_and_comments_get_only_the_room_that_what_the_user_asked_for_leaves() {
+    let kib = |count: usize| count * 1024;
+    let (log, comment) = ("a\n".repeat(kib(20)), "b\n".repeat(2000));
+    let left_out = [
+        "There is no room for its log here.",
+        "there is no room for them here",
+    ];
+    // How much the user asked for, what they are about to add, and how much of each is there.
+    for (asked, adds, has_some) in [
+        (0, 0, true),
+        (0, kib(60), true),
+        (kib(40), kib(35), true),
+        (0, kib(118), false),
+    ] {
+        let script = format!("echo mine > code # {}", "x".repeat(asked));
+        let fixture = Fixture::with_pull_request(&script).await;
+        fixture.fail_check(&format!("{log}the end of the log\n"));
+        let github = &fixture.github;
+        github.set_reviews(1, &[("R1", "mika", "CHANGES_REQUESTED")]);
+        github.set_comments(1, &[("noor", "OWNER", &*comment); 9]);
+
+        let plan = || fixture.scheduler.plan_fix(project(), id(1), adds);
+        let planned = plan().await.unwrap();
+
+        let told = &planned.prompt;
+        let all = told.len() + adds;
+        let shown = [all, asked, adds];
+        assert_eq!(
+            told.contains("    the end of the log\n"),
+            has_some,
+            "{shown:?}"
+        );
+        assert_eq!(told.contains("noor:\n\n> b\n> b"), has_some, "{shown:?}");
+        for says in left_out {
+            assert_eq!(told.contains(says), !has_some, "{says}: {shown:?}");
+        }
+        if has_some {
+            assert!(told.contains("was too long and was cut"), "{shown:?}");
+            assert!(told.contains("Nook cut this comment here."), "{shown:?}");
+            assert!(all <= kib(97), "{shown:?}");
+        }
+        assert!(all <= kib(121), "{shown:?}");
+        // The user sees the same as ever.
+        assert_eq!(planned.faults[1].details, ["the end of the log"]);
+
+        // Without a log, the comments have all of the room.
+        github.set_checks(1, &[("test", Some("SUCCESS"))]);
+        let planned = plan().await.unwrap();
+        assert_eq!(planned.faults.len(), 1);
+        let all = planned.prompt.len() + adds;
+        let is_used = (kib(90)..=kib(97)).contains(&all);
+        assert_eq!(is_used, has_some && adds > 0, "{all}");
+    }
+}
+
+#[tokio::test]
+async fn comments_are_in_the_prompt_only_if_there_are_some_that_a_fault_is_about() {
+    let fixture = Fixture::with_pull_request("echo mine > code").await;
+    fixture.fail_check("it broke\n");
+    let github = &fixture.github;
+    for (is_reviewed, has_comments) in [(false, true), (true, false), (true, true)] {
+        let reviews = [("R1", "mika", "CHANGES_REQUESTED")];
+        github.set_reviews(1, &reviews[..usize::from(is_reviewed)]);
+        let comments = [("noor", "OWNER", "Please do.")];
+        github.set_comments(1, &comments[..usize::from(has_comments)]);
+
+        let told = fixture.plan().await.unwrap().prompt;
+
+        let is_there = told.contains("\n## Comments on the pull request\n");
+        assert_eq!(is_there, is_reviewed && has_comments, "{told}");
+    }
 }
 
 #[tokio::test]
@@ -333,7 +407,7 @@ async fn a_fix_waits_for_a_slot() {
     let prompt = "echo fixed > code".to_owned();
     let fix = fixture
         .scheduler
-        .fix(project(), id(1), check_failed(), prompt, None);
+        .fix(project(), id(1), check_failed(), prompt, 0, None);
     let task = fix.await.unwrap();
 
     assert_eq!(task.state, TaskState::Queued);

@@ -90,7 +90,9 @@ pub struct StateChanged {
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub resumes: bool,
     /// Whether the agent starts in a new conversation if the one in which it was to go on is gone
-    /// by then, because the user asked for a retry in that case. Otherwise they are asked.
+    /// by then, because the user asked for a retry in that case. Otherwise they are asked. Without
+    /// `resumes`, it was gone already, and this is that retry. In both cases, the new conversation
+    /// begins with everything that they asked for.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub or_anew: bool,
     /// Whether the state changed because the conversation in which the agent was to go on is

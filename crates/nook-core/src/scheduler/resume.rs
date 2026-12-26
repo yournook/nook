@@ -28,7 +28,8 @@ impl Scheduler {
     ///
     /// If the conversation is gone when the agent starts, the task is Failed, and the user is
     /// asked whether to retry it, unless they said so with `or_retry`: then the agent starts in a
-    /// new conversation. Otherwise it is as for [`Scheduler::retry`].
+    /// new conversation. Otherwise it is as for [`Scheduler::retry`]. With `or_retry`, a new
+    /// conversation begins with everything that the user asked for, also without a `prompt`.
     ///
     /// A refusal changes nothing.
     ///
@@ -53,10 +54,14 @@ impl Scheduler {
                 } else {
                     GoesOn::Yes
                 };
+                if or_retry && let Some(new) = &prompt {
+                    history.ensure_all_fits(new)?;
+                }
                 let resumed = by_the_user(task, history, config, prompt.clone(), goes_on);
                 match resumed {
                     Err(_) if or_retry && can_never_go_on(history, config) => {
-                        retry_by_the_user(task, history, config, prompt.as_deref(), None)
+                        let prompt = prompt.as_deref();
+                        retry_by_the_user(task, history, config, prompt, None, GoesOn::Anew)
                     }
                     resumed => resumed,
                 }

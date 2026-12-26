@@ -274,6 +274,7 @@ impl Fixture {
         let plan = self.request(&Request::PlanFix {
             project: project.clone(),
             task,
+            adds: 0,
         });
         let Response::FixPlan(plan) = plan else {
             panic!("another answer: {plan:?}");
@@ -283,6 +284,7 @@ impl Fixture {
             task,
             faults: plan.faults(),
             prompt: plan.prompt,
+            as_of: plan.as_of,
             agent: None,
         });
         let Response::Task(report) = fixed else {

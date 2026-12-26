@@ -60,7 +60,11 @@ async fn a_log_that_github_does_not_give_is_asked_for_three_times_and_again_for_
     assert!(requests[3].starts_with("101/logs"), "{requests:?}");
 
     fixture.github.set_job_log(100, "it broke\n");
-    let plan = fixture.scheduler.plan_fix(project(), id(1)).await.unwrap();
+    let plan = fixture
+        .scheduler
+        .plan_fix(project(), id(1), 0)
+        .await
+        .unwrap();
     assert!(plan.prompt.contains("    it broke\n"), "{}", plan.prompt);
     assert_eq!(fixture.kept_log().as_deref(), Some("it broke\n"));
 }

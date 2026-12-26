@@ -190,6 +190,15 @@ impl History {
         }
         Ok(())
     }
+
+    /// Like [`Self::ensure_fits`] for an agent that is told everything, so also what came after
+    /// the first text if `new` repeats that.
+    pub(crate) fn ensure_all_fits(&self, new: &str) -> Result<(), Error> {
+        if self.last_asked() == Some(new) {
+            return Ok(());
+        }
+        ensure_fits(self.asked.iter().map(|part| part.text.as_str()), new)
+    }
 }
 
 /// Refuses `new` if an agent cannot get it after the `earlier` texts.

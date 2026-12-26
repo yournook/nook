@@ -27,11 +27,11 @@ A task that has run before and waits to run again keeps its text, unless Nook be
 - **The retry does not start earlier,** and your text is no retry of its own. It counts for nothing in `max` of `[retry]`.
 - **The agent gets it once.** You can add more than one text. The agent gets all of them, in order.
 - **It also works while the retry waits for a slot.** Once its agent has started, it is too late, and Nook says so.
-- **If you resume, retry, or fix the task before that,** your text goes with that run.
+- **If you resume, retry, or fix the task before that,** your text goes with that run, also if you add it in the moment in which the run begins. For [a fix](fix.md), it is in the prompt that you can change. If you take it out there, it does not come back.
 
 ## How long a text can be
 
-An agent gets everything that you asked for as one argument of its program, and Linux allows 128 KiB for that. So Nook refuses a text if it has more than 120 KiB together with the earlier ones. That holds for a resume too: its agent remembers the earlier ones, but a later run can need a new conversation. Put a long text in a file of the repository, and name that file.
+An agent gets everything that you asked for as one argument of its program, and Linux allows 128 KiB for that. So Nook refuses a text if it has more than 120 KiB together with the earlier ones. That holds for a resume too: its agent remembers the earlier ones, but a later run can need a new conversation. What Nook adds to it, such as the end of a log, gets only the room that your texts leave. Put a long text in a file of the repository, and name that file.
 
 ## What was asked so far
 

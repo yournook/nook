@@ -16,9 +16,9 @@ use crate::Here;
 /// after both every check runs again.
 ///
 /// A task that failed, ended in an error, needs review, passed, or was dropped can be resumed.
-/// This works with Claude Code, and with Codex if Nook knows the conversation. It is refused, and nothing changes, if the agent
-/// cannot go on. The error says why, and `nook status` says it before. With `--or-retry`, the
-/// task is then retried instead.
+/// This works with Claude Code, and with Codex if Nook knows the conversation. It is refused,
+/// and nothing changes, if the agent cannot go on. The error says why, and `nook status` says it
+/// before. With `--or-retry`, the task is then retried instead.
 ///
 /// If the agent has lost the conversation by the time it starts, the task fails and asks you
 /// whether to retry it. With `--or-retry`, the agent then starts a new conversation at once,
@@ -35,11 +35,11 @@ pub struct ResumeArgs {
     /// yet].
     #[arg(value_parser = NonEmptyStringValueParser::new())]
     prompt: Option<String>,
-    /// If the task cannot be resumed, retry it, as `nook task retry` does. It says which of
-    /// the two it did.
+    /// If the task cannot be resumed, retry it. It says which of the two it did.
     ///
-    /// The agent then starts a new conversation and gets everything that you asked for, with
-    /// PROMPT at the end.
+    /// The agent then starts a new conversation and gets everything that you asked for so far,
+    /// with PROMPT at the end. Without PROMPT, `nook task retry` can leave out what you asked
+    /// for after the first time, and this does not.
     #[arg(long)]
     or_retry: bool,
 }

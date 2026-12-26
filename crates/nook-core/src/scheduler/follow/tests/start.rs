@@ -213,8 +213,12 @@ async fn how_the_first_is_merged_decides_what_the_pull_request_of_the_second_sho
         // does not count as one of the second.
         let merge = format!("git merge -q {main} || true; echo ours > code; git commit -qam Merge");
         let scheduler = &fixture.scheduler;
-        let faults: Vec<Fault> = scheduler.plan_fix(project(), id(2)).await.unwrap().faults();
-        let fix = scheduler.fix(project(), id(2), faults, merge, None);
+        let faults: Vec<Fault> = scheduler
+            .plan_fix(project(), id(2), 0)
+            .await
+            .unwrap()
+            .faults();
+        let fix = scheduler.fix(project(), id(2), faults, merge, 0, None);
         fix.await.unwrap();
         let task = scheduler.wait(&project(), id(2)).await.unwrap();
         assert_eq!(task.state, TaskState::Passed, "{how:?}: {}", task.reason);

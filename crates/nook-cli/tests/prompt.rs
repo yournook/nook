@@ -263,6 +263,74 @@ fn a_conversation_that_is_gone_only_at_the_start_leads_to_a_new_one_with_the_tex
     }
 }
 
+/// The agent that is gone got both texts, so neither is left for the next run by itself.
+#[test]
+fn a_new_conversation_gets_what_was_asked_later_also_without_a_new_text() {
+    for is_gone_at_once in [true, false] {
+        let fixture = Fixture::new();
+        let _stop = StopDaemon(&fixture.home);
+        fixture.run_one_that_fails();
+        fixture.agent.will_call(&[bash("echo x >> bad")]);
+        fixture.nook(&["task", "resume", "1", "Keep the name."], 0);
+        wait_until(LONG, || {
+            let task = fixture.details(1);
+            let has_ended = task["runs"] == 2 && task["state"] == "failed";
+            if has_ended { Ok(()) } else { Err(task) }
+        });
+
+        let resume = ["task", "resume", "1", "--or-retry"];
+        if is_gone_at_once {
+            fixture.agent.will_call(&[bash("rm bad; echo x > added")]);
+            fixture.forget(1);
+            let says = "task 1 cannot be resumed; retrying it in a new conversation\n";
+            assert_eq!(fixture.nook(&resume, 0), says);
+        } else {
+            let go = fixture.take_the_slot();
+            let says = "queued task 1, which then goes on\n";
+            assert_eq!(fixture.nook(&resume, 0), says);
+            fixture.forget(1);
+            fs::write(go, "").expect("the task should end");
+        }
+
+        let passed = fixture.wait_for_state(1, "passed");
+        assert_eq!(passed["runs"], 3);
+        let said = fixture.agent.remembered();
+        let last = said.last().expect("it was told something");
+        let at = ["quince", "Keep the name."].map(|text| last.find(text));
+        assert!(at[0].is_some() && at[0] < at[1], "{last}");
+    }
+}
+
+/// How long the logs are is nothing that the user can do anything about.
+#[test]
+fn a_fix_with_a_long_text_starts_also_if_the_log_is_long() {
+    let fixture = Fixture::new();
+    let _stop = StopDaemon(&fixture.home);
+    fixture.repo.write_nook_toml(&format!(
+        "[[agent]]\nname = \"fake\"\nkind = \"claude-code\"\ncommand = \"{}\"\n\
+         args = [\"--print\", \"--\", \"{{prompt}}\"]\n\
+         [[gate]]\nname = \"test\"\n\
+         command = \"test ! -e bad || {{ yes broken | head -n 9000; exit 1; }}\"\n\
+         [pull_request]\nauto = false\n",
+        fixture.agent.path().display()
+    ));
+    fixture.repo.commit("a gate that prints much");
+    fixture.run_one_that_fails();
+
+    let long = format!("{} is the end", "x".repeat(110 * 1024));
+    let says = "fixing task 1: gate did not pass: test\n";
+    assert_eq!(
+        fixture.nook(&["task", "fix", "1", "--prompt", &long], 0),
+        says
+    );
+
+    fixture.wait_for_state(1, "passed");
+    let said = fixture.agent.remembered();
+    let last = said.last().expect("it was told something");
+    assert!(last.contains("x is the end"), "{}", last.len());
+    assert!(last.contains("There is no room for its standard output here."));
+}
+
 #[test]
 fn a_conversation_that_cannot_be_read_now_is_not_given_up() {
     let fixture = Fixture::new();

@@ -33,6 +33,8 @@ use crate::transition::Trigger;
 /// What was recorded about the runs of a task, up to the one that its events end in.
 #[derive(Debug, Default)]
 pub(crate) struct History {
+    /// The last event of the task that is in it.
+    pub(crate) as_of: u64,
     /// Every run, in order.
     pub(crate) runs: Vec<Run>,
     /// Every run of the agent, in order, without its last message. A recheck has none.
@@ -122,7 +124,8 @@ pub(crate) struct Run {
     pub(crate) talks: bool,
     /// Whether the agent goes on in its last conversation.
     resumes: bool,
-    /// Whether it starts a new one if that is gone by then, because the user said so.
+    /// Whether the agent of a new one gets everything that the user asked for, because they said
+    /// so if the last one is gone, before the run or by the time it starts.
     or_anew: bool,
     /// Whether its agent is told everything that the user asked for: in a conversation about the
     /// task, and in an automatic retry.
@@ -239,6 +242,7 @@ impl History {
             ..Self::default()
         };
         for recorded in events {
+            history.as_of = recorded.seq;
             history.apply(recorded.event);
         }
         history
@@ -307,7 +311,7 @@ impl History {
             Event::IssueUpdated(issue) => self.ask_first(Some(issue.text()), AskedBy::Issue),
             Event::PromptChanged(changed) => self.ask_first(changed.prompt, AskedBy::User),
             Event::PromptAdded(added) => {
-                self.undelivered.add(&added.prompt);
+                self.undelivered.add(&added.prompt, self.as_of);
                 let has_run = self.state.is_some_and(TaskState::is_pending);
                 self.asked.push(AskedPart {
                     text: added.prompt,
@@ -374,7 +378,7 @@ impl History {
         self.undelivered = Undelivered::default();
         self.asked.clear();
         if let Some(prompt) = &prompt {
-            self.undelivered.add(prompt);
+            self.undelivered.add(prompt, self.as_of);
             self.asked.push(AskedPart {
                 text: prompt.clone(),
                 by,
@@ -542,7 +546,7 @@ impl History {
                 && let Some(asked) = report.asked()
             {
                 if change.resumes || self.first_prompt() != Some(asked) {
-                    self.undelivered.add(asked);
+                    self.undelivered.add(asked, self.as_of);
                 }
                 if Requests::of(&self.asked).is_new(asked) {
                     self.asked.push(AskedPart {
@@ -597,7 +601,8 @@ impl History {
             return false;
         };
         let has_more = last.asked().is_some() && last.asked() != self.first_prompt();
-        !last.fix.is_empty() || run.resumes || run.tells_all || has_more
+        let is_anew = run.or_anew && last.prompt.is_some();
+        !last.fix.is_empty() || run.resumes || run.tells_all || is_anew || has_more
     }
 
     /// Notes which of the prompts that no agent got yet the agent of this run is told now.
@@ -718,16 +723,18 @@ impl History {
         self.agent_runs.first()?.prompt.as_deref()
     }
 
+    /// The last thing that the task was asked.
+    pub(crate) fn last_asked(&self) -> Option<&str> {
+        self.asked.last().map(|part| part.text.as_str())
+    }
+
     /// What the agent of the last run is asked if the conversation in which it was to go on is
     /// gone, or `None` if the user is to be asked. They are there if they talk to it.
     pub(crate) fn prompt_if_gone(&self) -> Option<String> {
         { self.runs.last() }.filter(|run| run.or_anew && !run.talks)?;
         let now = self.agent_runs.last()?.prompt.as_deref();
-        // Without a text of its own, it is as for a retry without one.
-        now.map_or_else(
-            || self.first_prompt().map(str::to_owned),
-            |now| Some(Requests::of(&self.asked).whole(now)),
-        )
+        let now = now.or(self.last_asked())?;
+        Some(Requests::of(&self.asked).whole(now))
     }
 
     /// What the agent of the last run is asked: what the user confirmed for a fix, or else
@@ -735,10 +742,13 @@ impl History {
     pub(crate) fn prompt(&self) -> Option<String> {
         let last = self.agent_runs.last()?;
         let prompt = last.prompt.as_deref()?;
-        Some(if last.fix.is_empty() {
-            Requests::of(&self.asked).text(prompt)
-        } else {
+        let requests = Requests::of(&self.asked);
+        Some(if !last.fix.is_empty() {
             prompt.to_owned()
+        } else if self.runs.last().is_some_and(|run| run.or_anew) {
+            requests.whole(prompt)
+        } else {
+            requests.text(prompt)
         })
     }
 

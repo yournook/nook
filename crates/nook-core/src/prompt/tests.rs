@@ -396,6 +396,73 @@ fn an_agent_starts_anew_only_if_the_user_said_so_and_does_not_talk_to_it() {
 }
 
 #[test]
+fn a_new_conversation_instead_of_one_that_is_gone_has_everything_that_was_asked() {
+    use crate::event::{AgentPrompted, ProcessGroupStarted, Retry};
+    use crate::task::history::History;
+    let step = |from, trigger| StateChanged::new(from, trigger, "test".to_owned()).unwrap();
+    let again = |trigger, prompt: Option<&str>| {
+        step(TaskState::Error, trigger).with_retry(Retry {
+            prompt: prompt.map(str::to_owned),
+            agent: "fake".to_owned(),
+            interactive: false,
+            fix: Vec::new(),
+        })
+    };
+    let stops = || Event::StateChanged(step(TaskState::Preparing, Trigger::PreparationFailed));
+    // The task was asked "a" and then "b". The last run gets `prompt`, and ends if `is_over`.
+    let history = |trigger, prompt, is_over| {
+        let mut first = created("nook/1");
+        (first.prompt, first.agent) = (Some("a".to_owned()), Some("fake".to_owned()));
+        let last = again(trigger, prompt).resuming(trigger == Trigger::Resume, true);
+        let mut events = vec![
+            Event::TaskCreated(first),
+            stops(),
+            Event::StateChanged(again(Trigger::Retry, Some("b"))),
+            stops(),
+            Event::StateChanged(last),
+        ];
+        if is_over {
+            let ready = step(TaskState::Preparing, Trigger::PreparationSucceeded);
+            events.extend([
+                Event::StateChanged(ready),
+                Event::AgentPrompted(AgentPrompted {
+                    agent: "fake".to_owned(),
+                    prompt: "a text".to_owned(),
+                }),
+                Event::ProcessGroupStarted(ProcessGroupStarted {
+                    pgid: 7,
+                    boot_id: "b007".to_owned(),
+                }),
+                Event::StateChanged(step(TaskState::Running, Trigger::AgentFailed)),
+            ]);
+        }
+        History::read(recorded(events))
+    };
+
+    // Gone only when the agent starts, and nothing new was asked.
+    let told = history(Trigger::Resume, None, false).prompt_if_gone();
+    let told = told.unwrap();
+    assert!(
+        told.contains("\n\na\n") && told.ends_with("\n\nb"),
+        "{told}"
+    );
+    // Gone before, and the user asks for the first text again.
+    let told = history(Trigger::Retry, Some("a"), false).prompt().unwrap();
+    assert!(
+        told.contains("\n\nb\n") && told.ends_with("\n\na"),
+        "{told}"
+    );
+
+    let left = |prompt| {
+        let history = history(Trigger::Retry, prompt, true);
+        history.undelivered.prompts().to_vec()
+    };
+    assert_eq!(left(Some("a")), [""; 0]);
+    // An agent on a terminal can start without a text.
+    assert_eq!(left(None), ["a", "b"]);
+}
+
+#[test]
 fn each_part_names_the_run_that_it_was_written_for() {
     use crate::event::{PromptAdded, Retry};
     let add = |text: &str| {

@@ -28,6 +28,9 @@ pub(super) struct Again {
 pub(super) enum GoesOn {
     /// It starts a new one.
     No,
+    /// It starts a new one, because the one that it had is gone, and gets everything that the
+    /// user asked for.
+    Anew,
     /// It does. What happens if that is gone by then is not for this run to say.
     Yes,
     /// It does, or it starts a new one if that is gone by then.
@@ -53,7 +56,8 @@ pub(super) enum Runs {
 
 impl Scheduler {
     /// Starts or queues another run of a task that has ended, as `ask` says, unless it
-    /// refuses. `ask` is called again if it had to wait for the earlier run.
+    /// refuses. `ask` is called again if it had to wait for the earlier run, and if something was
+    /// recorded for the task before the run is: a person can add a text until then.
     pub(super) fn run_again(
         &self,
         project: &ProjectName,
@@ -63,14 +67,17 @@ impl Scheduler {
         let read = load_project(&self.0.nook, project)?;
         let (registered, loaded) = &read;
         let mut store = self.open_store(project)?;
+        let ask_now = |store: &EventStore| {
+            // Read first, so that whatever is newer than it is noticed below.
+            let history = store.history(id)?;
+            let task = store.task(id)?;
+            let again = ask(&task, &history, store, &loaded.config)?;
+            Ok((task, history, again))
+        };
         // The lock is held to the end. It is taken before `running`, and never the
         // other way round.
-        let (_lock, (task, history, again)) = self.lock_when_over(project, id, || {
-            let task = store.task(id)?;
-            let history = store.history(id)?;
-            let again = ask(&task, &history, &store, &loaded.config)?;
-            Ok((task, history, again))
-        })?;
+        let (_lock, (mut task, history, mut again)) =
+            self.lock_when_over(project, id, || ask_now(&store))?;
         let repo = &registered.git_dir;
         let index = self.0.nook.task_index(project, id);
         // Found again when the run starts.
@@ -98,6 +105,10 @@ impl Scheduler {
         let running = running.as_mut().ok_or_else(Error::daemon_stopping)?;
         // The project may have been removed while the configuration was read.
         Registry::load(&self.0.nook)?.find_by_name(project)?;
+        // Texts are taken only under `running` too, so none can come between this and the run.
+        if store.history(id)?.as_of != history.as_of {
+            (task, _, again) = ask_now(&store)?;
+        }
         let Again { reason, runs } = again;
         let change = |trigger, reason| StateChanged::new(task.state, trigger, reason);
         let task = match runs {
@@ -112,7 +123,8 @@ impl Scheduler {
                             change(waits, format!("{reason}, which waits {why}"))
                         }
                     };
-                    let (resumes, or_anew) = (goes_on != GoesOn::No, goes_on == GoesOn::OrAnew);
+                    let resumes = matches!(goes_on, GoesOn::Yes | GoesOn::OrAnew);
+                    let or_anew = matches!(goes_on, GoesOn::Anew | GoesOn::OrAnew);
                     Ok(change?.with_retry(retry).resuming(resumes, or_anew))
                 })?
             }

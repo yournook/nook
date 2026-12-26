@@ -190,6 +190,8 @@ pub(crate) struct ForFix {
     pub(crate) edits: bool,
     /// Whether the text of the user is about what was wrong before.
     pub(crate) is_old: bool,
+    /// The last event of the task that the plan knew from which the text in the field is.
+    pub(crate) as_of: u64,
 }
 
 /// What only the dialog for an issue has. Its text is in [`Form::text`].
@@ -428,6 +430,7 @@ impl Form {
             if self.text.text() == self.first {
                 prompt.text().clone_into(&mut self.first);
                 self.text = prompt;
+                self.fix.as_of = plan.as_of;
             } else if is_new {
                 self.fix.is_old = true;
             }
@@ -719,7 +722,11 @@ impl App {
             }
             Purpose::Act(Action::Fix, task) => {
                 form.fix.plan.said = error.map(Err);
-                Request::PlanFix { project, task }
+                Request::PlanFix {
+                    project,
+                    task,
+                    adds: 0,
+                }
             }
             // The record of the conversation can be gone since the details were read.
             Purpose::Act(Action::Resume, task) => {
@@ -1494,16 +1501,17 @@ fn request_for_fix(
         return Err("The prompt is empty.".to_owned());
     }
     // The field does not keep every character as it was.
-    let is_changed = text != form.first;
+    let (prompt, as_of) = if text == form.first {
+        (plan.prompt.clone(), plan.as_of)
+    } else {
+        (text.to_owned(), form.fix.as_of)
+    };
     Ok(Request::FixTask {
         project,
         task,
         faults: plan.faults(),
-        prompt: if is_changed {
-            text.to_owned()
-        } else {
-            plan.prompt.clone()
-        },
+        prompt,
+        as_of,
         agent,
     })
 }
@@ -1987,15 +1995,58 @@ mod tests {
             Err("something else is wrong".to_owned()),
         ));
         plan.faults.remove(0);
+        let knew = plan.as_of;
         plan.prompt = "Another prompt".to_owned();
+        plan.as_of += 1;
 
-        let shown = give_fix_plan(&mut app, Ok(plan));
+        let shown = give_fix_plan(&mut app, Ok(plan.clone()));
 
         assert!(shown.contains("Mine"), "{shown}");
         assert!(
             shown.contains("You wrote this before something else went wrong."),
             "{shown}"
         );
+        // What came between the two plans is not in the text.
+        press(&mut app, KeyCode::Enter);
+        let Request::FixTask { as_of, faults, .. } = only_request(&mut app).2 else {
+            panic!("another request");
+        };
+        assert_eq!((as_of, faults), (knew, plan.faults()));
+    }
+
+    #[test]
+    fn a_fix_that_the_user_leaves_as_it_is_goes_with_what_its_last_plan_knew() {
+        let (mut app, mut plan) = fixing(failed_and_in_conflict());
+        give_fix_plan(&mut app, Ok(plan.clone()));
+        for reverts in [false, true] {
+            if reverts {
+                type_keys(&mut app, "ex");
+            }
+            screen(&mut app, (120, 34));
+            press(&mut app, KeyCode::Enter);
+            let (form, purpose, request) = only_request(&mut app);
+            if !reverts {
+                let sent = matches!(request, Request::FixTask { as_of, .. } if as_of == plan.as_of);
+                assert!(sent, "{request:?}");
+            }
+            app.answered(answers::done(
+                form,
+                app.spaces.shown().project.clone(),
+                purpose,
+                Err("something else is wrong".to_owned()),
+            ));
+            plan.as_of += 1;
+            plan.prompt += "More.\n";
+            give_fix_plan(&mut app, Ok(plan.clone()));
+        }
+
+        // The text is again the one of the plan before.
+        press(&mut app, KeyCode::Backspace);
+        press(&mut app, KeyCode::Enter);
+        let Request::FixTask { as_of, prompt, .. } = only_request(&mut app).2 else {
+            panic!("another request");
+        };
+        assert_eq!((as_of, prompt), (plan.as_of, plan.prompt));
     }
 
     #[test]

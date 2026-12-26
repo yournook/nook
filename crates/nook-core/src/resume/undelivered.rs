@@ -7,6 +7,7 @@
 //! sent once more does little harm, and one that is lost without a word does more, so what is in
 //! doubt stays.
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::io::ErrorKind;
 use std::path::Path;
@@ -17,6 +18,8 @@ use crate::operation::log;
 #[derive(Debug, Default)]
 pub(crate) struct Undelivered {
     prompts: Vec<String>,
+    /// The last event with which the user wrote each text so far, also those that an agent got.
+    written: BTreeMap<String, u64>,
     /// Those that are in the text for the agent of the last run that got to Running.
     told: Vec<String>,
     /// Whether a process was started since then.
@@ -24,13 +27,21 @@ pub(crate) struct Undelivered {
 }
 
 impl Undelivered {
-    /// The user wrote `prompt` for a run that begins. What no agent got yet is there once, where
-    /// they wrote it last. A blank one adds nothing.
-    pub(crate) fn add(&mut self, prompt: &str) {
+    /// The user wrote `prompt` for a run that begins, with the event `seq`. What no agent got yet
+    /// is there once, where they wrote it last. A blank one adds nothing.
+    pub(crate) fn add(&mut self, prompt: &str, seq: u64) {
         if !prompt.trim().is_empty() {
             self.prompts.retain(|earlier| earlier != prompt);
             self.prompts.push(prompt.to_owned());
+            self.written.insert(prompt.to_owned(), seq);
         }
+    }
+
+    /// Those that the user wrote last after the event `seq`, the oldest first.
+    pub(crate) fn after(&self, seq: u64) -> impl Iterator<Item = &str> {
+        let is_newer =
+            move |prompt: &&String| self.written.get(*prompt).is_some_and(|at| *at > seq);
+        self.prompts.iter().filter(is_newer).map(String::as_str)
     }
 
     /// The task is Running now, so what starts next is its agent.

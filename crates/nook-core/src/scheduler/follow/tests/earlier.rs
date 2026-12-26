@@ -305,7 +305,11 @@ async fn an_update_that_conflicts_is_solved_by_the_agent() {
             (before.state, &before.commit, before.runs)
         );
         assert!(task.can_be_fixed());
-        let plan = fixture.scheduler.plan_fix(project(), id(2)).await.unwrap();
+        let plan = fixture
+            .scheduler
+            .plan_fix(project(), id(2), 0)
+            .await
+            .unwrap();
         let faults = plan.faults();
         let tasks = "task 1".to_owned();
         assert_eq!(faults, [Fault::EarlierConflict { tasks }]);
@@ -320,7 +324,7 @@ async fn an_update_that_conflicts_is_solved_by_the_agent() {
             let faults = faults.clone();
             fixture
                 .scheduler
-                .fix(project(), id(2), faults, script, None)
+                .fix(project(), id(2), faults, script, 0, None)
         };
         if is_over {
             fix(merge).await.unwrap();
@@ -350,7 +354,11 @@ async fn a_conflict_of_a_task_that_the_user_rejected_is_not_fixed() {
         .change_while_the_second_runs("echo ours > code", "echo better > code")
         .await;
     fixture.update_error(2).await;
-    fixture.scheduler.plan_fix(project(), id(2)).await.unwrap();
+    fixture
+        .scheduler
+        .plan_fix(project(), id(2), 0)
+        .await
+        .unwrap();
 
     let reason = "Not like this.".to_owned();
     let rejected = Verdict::Rejected { reason };
@@ -360,7 +368,7 @@ async fn a_conflict_of_a_task_that_the_user_rejected_is_not_fixed() {
     assert_eq!(task.state, TaskState::Failed);
     assert!(fixture.second().update_conflict.is_some());
     assert!(!fixture.second().can_be_fixed());
-    let refused = fixture.scheduler.plan_fix(project(), id(2)).await;
+    let refused = fixture.scheduler.plan_fix(project(), id(2), 0).await;
     let says = "there is nothing left to fix about task 2, so no agent was started";
     assert_eq!(refused.unwrap_err().to_string(), says);
 }

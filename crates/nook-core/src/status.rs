@@ -1129,7 +1129,7 @@ mod tests {
             let gate = Fault::GateNotPassed {
                 name: "test".to_owned(),
             };
-            assert_eq!(fix::plan(&details).unwrap().faults(), [gate]);
+            assert_eq!(fix::plan(&details, 0, 0).unwrap().faults(), [gate]);
         }
     }
 

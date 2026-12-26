@@ -11,11 +11,11 @@ use anyhow::{Context, anyhow, bail};
 use nook_client::text::one_line;
 use nook_client::{self as client, Address};
 use nook_core::file_plan::{GivenFile, Step};
-use nook_core::project::{find_repository, worktree_root};
 use nook_core::protocol::{Request, Response};
 use nook_core::scheduler::{Mistake, PlannedTask, RequestedTask};
 use nook_core::task::TaskId;
 use nook_core::task_file::TaskFile;
+use nook_core::worktree::worktree_around;
 use serde::Serialize;
 
 use super::said;
@@ -63,11 +63,23 @@ pub(super) fn run(daemon: &Address, path: &Path, options: Options) -> anyhow::Re
         }
         return Err(refusal("created no task", shown, file, Vec::new()));
     }
+    let here = Here::open(daemon)?;
+    let path = match in_repository(path) {
+        Ok(path) => path,
+        Err(why) if options.again => {
+            eprintln!("warning: Nook will not know {shown} again: {why:#}");
+            None
+        }
+        Err(why) => bail!(
+            "created no task, because Nook cannot tell whether {shown} was given before; if you \
+             want all of its tasks as new ones, use `--again`: {why:#}"
+        ),
+    };
     let mut given = Given {
-        here: Here::open(daemon)?,
+        here,
         shown,
         file,
-        path: in_repository(daemon, path)?,
+        path,
         options,
     };
     let asks =
@@ -107,20 +119,16 @@ pub(super) fn run(daemon: &Address, path: &Path, options: Options) -> anyhow::Re
 }
 
 /// The path of the file at `path` from the root of its worktree, by which Nook finds its tasks
-/// again. `None` if that is no worktree of the repository of the current directory, whose project
-/// `daemon` has. It is the same in every worktree, and however the user wrote it.
-fn in_repository(daemon: &Address, path: &Path) -> anyhow::Result<Option<String>> {
-    let has_git = |dir: &Path| dir.join(".git").exists();
+/// again. `None` if that is no worktree of the repository of the current directory. It is the same
+/// in every worktree, and however the user wrote it.
+fn in_repository(path: &Path) -> anyhow::Result<Option<String>> {
     let dir = current_dir()?;
-    let is_elsewhere = || matches!(daemon, Address::Ssh(_)) || !dir.ancestors().any(has_git);
-    let repository = match find_repository(&dir) {
-        Ok(repository) => repository,
-        // The project is on another machine, to which a socket can lead too. So this one need not
-        // have a repository here.
-        Err(_) if is_elsewhere() => return Ok(None),
-        // The daemon has just found it. Without it, all tasks would be created once more.
-        Err(error) => return Err(error.into()),
-    };
+    let has_git = |dir: &Path| dir.join(".git").symlink_metadata().is_ok();
+    // The project can be on another machine, to which a socket can lead too, so there need not be
+    // a repository here. If there is one, all tasks would be created twice without its Git.
+    if !dir.ancestors().any(has_git) {
+        return Ok(None);
+    }
     // `plan.toml` alone has an empty parent, which is the current directory.
     let (Some(parent), Some(name)) = (path.parent(), path.file_name()) else {
         return Ok(None);
@@ -134,16 +142,9 @@ fn in_repository(daemon: &Address, path: &Path) -> anyhow::Result<Option<String>
     } else {
         file.canonicalize().unwrap_or(file)
     };
-    // A `.git` that Git cannot use is none of this repository. Git refuses some of them, and
-    // passes over others, so that it finds the worktree around them.
-    let is_root = |dir: &&Path| {
-        has_git(dir)
-            && worktree_root(dir).is_ok_and(|root| root == *dir)
-            && find_repository(dir).is_ok_and(|found| found == repository)
-    };
-    let root = parent.ancestors().find(is_root);
-    let within = root.and_then(|root| file.strip_prefix(root).ok()?.to_str());
-    Ok(within.map(str::to_owned))
+    let root = worktree_around(&dir, &parent)?;
+    let within = root.and_then(|root| Some(file.strip_prefix(root).ok()?.to_str()?.to_owned()));
+    Ok(within)
 }
 
 impl Given<'_> {

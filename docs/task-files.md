@@ -70,6 +70,8 @@ Without a terminal, nothing is changed unless you add `--yes`, and the exit code
 
 Nook does not know a file again if it is outside of the repository, as a file in `/tmp` or `/dev/stdin` is, or if you gave it only to a Nook that did not record the files yet. The same is true with `--host`, unless you call it in a copy of the repository on your machine and the file is in there. In all these cases, Nook creates every task, as for a new file.
 
+If there is a `.git` in or above the current directory, but Git fails there, Nook cannot tell whether the file was given before. The same is true if the file is in a worktree of the repository whose `.git` is broken. Nook then creates nothing, also with `--host`, and says why. Repair it, or use `--again` if you want all tasks as new ones. Nook then warns you that it will not know the file again.
+
 ## JSON
 
 `nook run --file plan.toml --json` prints one object with `version`, `project`, and `project_name`, as [`nook status --json`](status-json.md) does, and `tasks`, the tasks that it created, in the order of the file. Each task has the fields of a task in that list, and these:

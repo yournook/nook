@@ -447,10 +447,25 @@ fn a_file_for_another_machine_needs_no_repository_here_but_is_known_again_only_i
     assert!(!is_known());
     assert!(!is_known());
 
-    // One that Git cannot use is none either.
+    // With one that Git cannot use, Nook does not take the file for a new one without a word.
     let git = here.join(".git");
+    let is_refused = || {
+        let said = fail(&fixture.run(&["run", "--file", "plan.toml", "--yes"]));
+        assert!(said.contains("cannot tell whether plan.toml"), "{said}");
+        assert!(said.contains("use `--again`: "), "{said}");
+    };
     fs::write(&git, "gitdir: /nowhere\n").unwrap();
-    assert!(!is_known());
+    is_refused();
+    fs::remove_file(&git).unwrap();
+    symlink("/nowhere", &git).unwrap();
+    is_refused();
+    let status = fixture.nook(&["status"]);
+    assert!(!status.contains("task 3"), "{status}");
+    let output = fixture.run(&["run", "--file", "plan.toml", "--again"]);
+    let warning = String::from_utf8_lossy(&output.stderr);
+    let says = "warning: Nook will not know plan.toml again: ";
+    assert!(warning.contains(says), "{warning}");
+    assert!(succeed(&output).contains("task 3"));
     fs::remove_file(&git).unwrap();
 
     let mut init = fixture.here.command("git");

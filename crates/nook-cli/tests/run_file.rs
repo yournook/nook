@@ -776,16 +776,72 @@ fn a_folder_that_git_cannot_use_is_no_repository_of_the_file() {
 }
 
 #[test]
+fn a_file_in_a_worktree_that_git_refuses_because_of_its_owner_is_known() {
+    let fixture = Fixture::with_plan();
+    let _stop = StopDaemon(&fixture.home);
+    let repo = fixture.repo.path().canonicalize().unwrap();
+    let tree = fixture.home.path().join("tree");
+    fixture
+        .repo
+        .git(&["worktree", "add", "--detach", tree.to_str().unwrap()]);
+    fs::write(tree.join("plan.toml"), PLAN).unwrap();
+    // As if both were of another user, and only the first one were trusted.
+    let distrust = |command: &mut Command| {
+        command
+            .env("GIT_TEST_ASSUME_DIFFERENT_OWNER", "1")
+            .env("GIT_CONFIG_COUNT", "1")
+            .env("GIT_CONFIG_KEY_0", "safe.directory")
+            .env("GIT_CONFIG_VALUE_0", &repo);
+    };
+    let mut git = fixture.home.command("git");
+    git.args(["rev-parse", "--git-dir"]).current_dir(&tree);
+    distrust(&mut git);
+    let (code, _, stderr) = ends(git);
+    assert_eq!(code, 128);
+    assert!(stderr.contains("dubious ownership"), "{stderr}");
+
+    let mut nook = fixture.nook(&["run", "--file", "../tree/plan.toml"]);
+    distrust(&mut nook);
+    let (code, stdout, stderr) = ends(nook);
+    assert_eq!((code, stderr.as_str()), (0, ""));
+    assert!(stdout.contains("was given before and has not changed"));
+    assert_eq!(fixture.states().len(), 3);
+}
+
+#[test]
 fn nothing_is_created_twice_because_git_could_not_say_where_the_file_is() {
     let fixture = Fixture::with_plan();
     let _stop = StopDaemon(&fixture.home);
-    let mut command = fixture.given(PLAN, &[]);
+    let refuses = |command: Command, why: &str| {
+        let (code, stdout, stderr) = ends(command);
+        assert_eq!((code, stdout.as_str()), (1, ""));
+        assert!(stderr.contains("was given before"), "{stderr}");
+        assert!(stderr.contains("use `--again`"), "{stderr}");
+        assert!(stderr.contains(why), "{stderr}");
+        assert_eq!(fixture.states().len(), 3);
+    };
+    let mut command = fixture.given(PLAN, &["--yes"]);
     // The daemon still has the Git that it started with.
     command.env("PATH", fixture.home.path());
-    let (code, stdout, stderr) = ends(command);
-    assert_eq!((code, stdout.as_str()), (1, ""));
-    assert!(stderr.contains("git"), "{stderr}");
-    assert_eq!(fixture.states().len(), 3);
+    refuses(command, "git");
+
+    let tree = fixture.home.path().join("tree");
+    fixture
+        .repo
+        .git(&["worktree", "add", "--detach", tree.to_str().unwrap()]);
+    fs::write(tree.join("plan.toml"), PLAN).unwrap();
+    // As if the repository had been moved.
+    fs::write(tree.join(".git"), "gitdir: /nowhere/.git/worktrees/tree\n").unwrap();
+    let file = ["run", "--file", "../tree/plan.toml"];
+    refuses(fixture.nook(&file), "run `git worktree repair`");
+
+    // Who wants new ones can have them.
+    let again = [&file[..], &["--again"]].concat();
+    let (code, _, stderr) = ends(fixture.nook(&again));
+    assert_eq!(code, 0);
+    let warning = "warning: Nook will not know ../tree/plan.toml again: Git lists ";
+    assert!(stderr.starts_with(warning), "{stderr}");
+    assert_eq!(fixture.states().len(), 6);
 }
 
 #[test]

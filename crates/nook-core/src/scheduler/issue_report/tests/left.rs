@@ -169,6 +169,80 @@ async fn a_comment_whose_answer_was_lost_is_found_after_a_restart_also_if_the_ta
 }
 
 #[tokio::test]
+async fn another_login_that_may_not_change_the_old_comment_writes_one_of_its_own() {
+    for is_answer_lost in [false, true] {
+        let mut fixture = Fixture::new(WRITE);
+        let id = fixture.stuck(7);
+        // Without the answer, Nook knows the comment only by its first line.
+        fixture.github.lose_answers(is_answer_lost);
+        fixture.round().await;
+        fixture.github.lose_answers(false);
+        fixture.github.switch_login();
+        fixture.give(id, None);
+
+        // It has no right to write at all yet, which is told, and tried again.
+        fixture.github.refuse_comments(Some("Must have access"));
+        fixture.restart();
+        fixture.round().await;
+        assert_eq!(fixture.comments(7), [is_stuck(id)]);
+        let why = "issue #7, which the task has left: Must have access (HTTP 403)";
+        assert_eq!(fixture.problem(id).await.as_deref(), Some(why));
+
+        fixture.github.refuse_comments(None);
+        fixture.restart();
+        fixture.round().await;
+        assert_eq!(fixture.comments(7), [is_stuck(id), has_left(id)]);
+        assert_eq!(fixture.problem(id).await, None);
+        fixture.assert_settled().await;
+
+        // Back on the issue, it goes on with its own.
+        fixture.give(id, Some(7));
+        fixture.round().await;
+        assert_eq!(fixture.comments(7), [is_stuck(id), is_stuck(id)]);
+    }
+}
+
+#[tokio::test]
+async fn the_comment_of_another_login_is_found_among_those_that_it_may_not_change() {
+    let mut fixture = Fixture::new(WRITE);
+    let id = fixture.stuck(7);
+    fixture.round().await;
+    let (_, first) = fixture.github.issue_comments(7).pop_first().unwrap();
+    fixture.github.switch_login();
+    fixture.give(id, None);
+    fixture.github.lose_answers(true);
+    fixture.round().await;
+    assert_eq!(fixture.comments(7), [is_stuck(id), has_left(id)]);
+
+    // Somebody can copy one with its first line, which GitHub does not show.
+    fixture.github.lose_answers(false);
+    let (last, _) = fixture.github.issue_comments(7).pop_last().unwrap();
+    fixture.github.add_foreign_comment(7, last + 1, &first);
+    fixture.restart();
+    fixture.round().await;
+    let all = [is_stuck(id), has_left(id), is_stuck(id)];
+    assert_eq!(fixture.comments(7), all);
+    assert_eq!(fixture.problem(id).await, None);
+    fixture.assert_settled().await;
+}
+
+#[tokio::test]
+async fn an_old_comment_that_somebody_else_rewrote_is_still_there() {
+    let mut fixture = Fixture::new(WRITE);
+    let id = fixture.stuck(7);
+    fixture.round().await;
+    let (&first, _) = fixture.github.issue_comments(7).first_key_value().unwrap();
+    // It has lost the first line, by which Nook finds it.
+    fixture.github.switch_login();
+    fixture.github.add_foreign_comment(7, first, "Rewritten");
+    fixture.give(id, None);
+    fixture.round().await;
+    let own = has_left(id);
+    assert_eq!(fixture.comments(7), ["Rewritten", own.as_str()]);
+    fixture.assert_settled().await;
+}
+
+#[tokio::test]
 async fn an_old_issue_without_a_comment_gets_none() {
     let mut fixture = Fixture::new(LABELS);
     let id = fixture.stuck(7);

@@ -454,7 +454,7 @@ impl IssueReport {
                 self.left_nothing = true;
                 return Ok(());
             }
-            (Found::Nothing, _) => here.add_comment(number, &body)?,
+            (Found::Nothing | Found::Foreign, _) => here.add_comment(number, &body)?,
         };
         let text = Some(text.to_owned());
         self.comment = Some(Comment { id, text });
@@ -490,6 +490,8 @@ enum Found {
     NoIssue,
     /// The issue has no such comment.
     Nothing,
+    /// The issue has only one that this login must not change.
+    Foreign,
     /// This comment, with the text that it has now.
     Comment(Comment),
 }
@@ -509,7 +511,7 @@ impl GitHub<'_> {
         known: Option<u64>,
     ) -> Result<(String, Found), Error> {
         let mut after = None;
-        let mut ours = None;
+        let mut found = Found::Nothing;
         loop {
             let part = Part {
                 name: COMMENTS,
@@ -539,16 +541,22 @@ impl GitHub<'_> {
                 let rest = node.body.strip_prefix(marker);
                 let text = rest.and_then(|rest| rest.strip_prefix('\n'));
                 let text = text.map(str::to_owned);
-                if known == Some(id) && node.viewer_can_update {
+                let is_known = known == Some(id);
+                if is_known && node.viewer_can_update {
                     let known = Found::Comment(Comment { id, text });
                     return Ok((answer.repository.name_with_owner, known));
                 }
+                // The first one that the login wrote counts.
+                if matches!(found, Found::Comment(_)) {
+                    continue;
+                }
                 if node.viewer_did_author && rest.is_some() {
-                    ours.get_or_insert(Comment { id, text });
+                    found = Found::Comment(Comment { id, text });
+                } else if is_known || rest.is_some() {
+                    found = Found::Foreign;
                 }
             }
             if !comments.page_info.has_next_page {
-                let found = ours.map_or(Found::Nothing, Found::Comment);
                 return Ok((answer.repository.name_with_owner, found));
             }
             let next = comments.page_info.end_cursor;

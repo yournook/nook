@@ -6,6 +6,7 @@ use crate::Error;
 use crate::branch::ensure_at;
 use crate::config::{Config, load_project};
 use crate::event::{Event, Retry, StateChanged, Update};
+use crate::hold::although;
 use crate::limit::GateLimit;
 use crate::prepared::made::LeftOut;
 use crate::project::{ProjectName, Registry};
@@ -84,6 +85,8 @@ impl Scheduler {
             history.find_worktree(repo, &task, index)?;
         }
 
+        let short = self.measure(registered, &loaded.config);
+        let read = (&read, &short);
         let mut running = self.running();
         let running = running.as_mut().ok_or_else(Error::daemon_stopping)?;
         // The project may have been removed while the configuration was read.
@@ -93,10 +96,10 @@ impl Scheduler {
         let task = match runs {
             Runs::Agent(retry, (starts, waits), goes_on) => {
                 let talks = retry.interactive;
-                let limits = running.limits(&loaded.config);
+                let limits = running.limits(&loaded.config, &short);
                 store.request_retry(id, &limits, talks, |hold| {
                     let change = match hold {
-                        None => change(starts, reason),
+                        None => change(starts, although(&reason, short.disk())),
                         Some(hold) => {
                             let why = hold.why(&limits);
                             change(waits, format!("{reason}, which waits {why}"))
@@ -106,22 +109,26 @@ impl Scheduler {
                 })?
             }
             Runs::Conversation(retry) => {
+                let reason = although(&reason, short.disk());
                 store.change_state(id, change(Trigger::Talk, reason)?.with_retry(retry))?
             }
             Runs::Checks(more_time) => {
                 // Queued tasks have waited longer, so they take free slots first.
-                self.fill(running, &mut store, project, &read)?;
+                self.fill(running, &mut store, project, read)?;
                 let change = change(Trigger::Recheck, reason)?.with_more_time(more_time);
-                let limits = running.limits(&loaded.config);
-                store.change_state_in_slot(id, Vec::new(), change, &limits)?
+                let limits = running.limits(&loaded.config, &short);
+                { store.change_state_in_slot(id, Vec::new(), change, &limits) }
+                    .inspect_err(|error| self.note_refused(project, error))?
             }
             Runs::Update(update) => {
-                self.fill(running, &mut store, project, &read)?;
+                self.fill(running, &mut store, project, read)?;
                 let update = vec![Event::UpdatePrepared(Box::new(update))];
-                let limits = running.limits(&loaded.config);
-                store.change_state_in_slot(id, update, change(Trigger::Update, reason)?, &limits)?
+                let limits = running.limits(&loaded.config, &short);
+                let change = change(Trigger::Update, reason)?;
+                { store.change_state_in_slot(id, update, change, &limits) }
+                    .inspect_err(|error| self.note_refused(project, error))?
             }
         };
-        Ok(self.start_requested(running, &mut store, project, &read, task))
+        Ok(self.start_requested(running, &mut store, project, read, task))
     }
 }

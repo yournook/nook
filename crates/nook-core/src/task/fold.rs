@@ -117,6 +117,7 @@ impl Task {
             retries: AutoRetries::default(),
             start_failed: None,
             activity: None,
+            no_room: None,
         }
     }
 

@@ -26,6 +26,7 @@ use crate::event::{
 };
 use crate::issue::Issue;
 use crate::pattern::PathPattern;
+use crate::protocol::NoRoom;
 use crate::pull_request::{self, Problem, PullRequestStatus, PullRequestUnreachable, Readiness};
 use crate::queue::{Priority, PrioritySource, Turn};
 use crate::retry::auto::AutoRetries;
@@ -395,6 +396,10 @@ pub struct Task {
     /// it: only the daemon that runs it knows.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub activity: Option<Activity>,
+    /// What the machine lacks, if the task is queued and waits for that. Only a client that
+    /// follows the project knows it, see [`LiveTasks`](crate::subscription::LiveTasks).
+    #[serde(skip)]
+    pub no_room: Option<Box<NoRoom>>,
 }
 
 impl Task {
@@ -585,6 +590,7 @@ pub(crate) mod samples {
             retries: AutoRetries::default(),
             start_failed: None,
             activity: None,
+            no_room: None,
         }
     }
 }

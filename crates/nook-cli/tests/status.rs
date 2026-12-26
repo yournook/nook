@@ -16,7 +16,7 @@ use nook_core::event::{
     CommitRecorded, Decider, Decision, DiffSummary, Event, FileChange, LeftProcess,
     MatchedRiskRule, MovedTest, OtherTask, Place, PlannedCheck, ProcessesLeft, PullRequest,
     RefChange, Risk, Signal, SignalKind, SignalsFound, StateChanged, Subject, TaskCreated, Verdict,
-    WorktreeCreated,
+    WaitsFor, WorktreeCreated,
 };
 use nook_core::issue::Issue;
 use nook_core::paths::NookDir;
@@ -496,10 +496,10 @@ fn waits_for(project: Option<&str>) -> Recorded {
             name: "mutants".to_owned(),
             number: 2,
             total: 3,
-            waits_for: OtherTask {
+            waits_for: WaitsFor::Task(OtherTask {
                 project: project.map(|name| name.parse().expect("the name is valid")),
                 task: TaskId::new(19),
-            },
+            }),
         }),
         steps: &["agent", "check-1"],
         ..Recorded::new(TaskState::Verifying, "the agent exited with code 0")

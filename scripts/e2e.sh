@@ -91,6 +91,8 @@ unset XDG_CONFIG_HOME
 export GIT_CONFIG_NOSYSTEM=1 SHELL=/bin/sh
 # If something kills this script, no daemon outlives it.
 export NOOK_STOP_WITH_PID=$$
+# An empty file says that there is room, so a full disk does not keep the tasks waiting.
+export NOOK_ROOM_FILE=/dev/null
 
 run=""
 # Whether it was seen that no process of the run is left.

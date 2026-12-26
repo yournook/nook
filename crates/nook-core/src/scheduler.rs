@@ -64,6 +64,7 @@ mod request;
 mod restart;
 mod resume;
 mod retry;
+mod room;
 mod run_again;
 mod run_all;
 mod session;
@@ -109,6 +110,8 @@ pub(crate) use follow::INTERVAL as FOLLOW_INTERVAL;
 pub use groups::ProjectsWatcher;
 use pull_request::Pushing;
 pub use request::{NewTask, Work};
+pub(crate) use room::Held;
+use room::Short;
 pub use run_all::{Field, Mistake, Needed, PlannedTask, RequestedTask};
 
 /// How long to wait before the event store is tried again after it failed.
@@ -147,6 +150,9 @@ struct Inner {
     to_start: Notify,
     /// Wakes the one that looks for what tasks left behind, after a task was closed.
     closed: Notify,
+    /// What the machine lacks for the tasks that wait. What is said of the queued ones changes only
+    /// while `running` is locked.
+    held: watch::Sender<Held>,
     /// Tells that the daemon is to start again once nothing is active.
     restart: Notify,
     /// Locked while the issues of a project are read and its tasks follow them, so that a
@@ -184,6 +190,8 @@ struct Controls {
     /// Whether the run counts for the limits of tasks that run at once, which that of a
     /// conversation does not.
     takes_slot: bool,
+    /// Counts the run as one that works, see [`crate::room`].
+    _work: crate::room::Work,
 }
 
 /// Keeps the queued tasks of a project from starting until it is dropped.
@@ -230,6 +238,7 @@ impl Running {
             terminal,
             changes: changes.clone(),
             takes_slot: task.takes_slot(),
+            _work: scheduler.0.supervisor.room().work(),
         };
         if controls.takes_slot {
             self.took_turn(project);
@@ -269,6 +278,7 @@ impl Scheduler {
             to_push: Notify::new(),
             to_start: Notify::new(),
             closed: Notify::new(),
+            held: watch::Sender::default(),
             restart: Notify::new(),
             issues: Mutex::new(()),
         }))
@@ -305,13 +315,13 @@ impl Scheduler {
     }
 
     /// Starts `task`, which was just recorded, unless it has to wait. `loaded` is as for
-    /// [`Running::start`]. Returns the task as it is then.
+    /// [`Running::start`], and `short` as for [`Running::limits`]. Returns the task as it is then.
     fn start_requested(
         &self,
         running: &mut Running,
         store: &mut EventStore,
         project: &ProjectName,
-        loaded: &(Project, LoadedConfig),
+        (loaded, short): (&(Project, LoadedConfig), &Short),
         task: Task,
     ) -> Task {
         if !task.state.is_pending() {
@@ -321,7 +331,7 @@ impl Scheduler {
         // read earlier, and the new task may then start too, or if the task was one of too
         // many in Needs review.
         let current = self
-            .fill(running, store, project, loaded)
+            .fill(running, store, project, (loaded, short))
             .and_then(|()| store.task(task.id));
         current.unwrap_or_else(|error| {
             // The task is recorded, so the request did not fail.

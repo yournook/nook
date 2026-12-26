@@ -45,7 +45,8 @@ impl Scheduler {
             // `running` is not locked meanwhile, because git and the teardown may take long.
             let _pause = QueuePause::new(self, project);
             let repo = &registered.git_dir;
-            worktree::clean(&mut store, &lock, repo, id, base, Some(&teardown))
+            let index = self.0.nook.task_index(project, id);
+            worktree::clean(&mut store, &lock, repo, index, id, base, Some(&teardown))
         };
         self.after_closing(project, cleaned.is_ok());
         cleaned

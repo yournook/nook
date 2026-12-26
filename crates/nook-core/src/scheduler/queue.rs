@@ -4,6 +4,7 @@ use super::{Running, Scheduler};
 use crate::Error;
 use crate::config::load_project;
 use crate::dependency;
+use crate::hold::{self, Limits};
 use crate::project::{ProjectName, Registry};
 use crate::queue::{Next, Reschedule};
 use crate::status::TaskReport;
@@ -51,7 +52,9 @@ impl Scheduler {
             let task = store.reschedule(id, &change)?;
             this.start_queued_of_now(&project);
             // The change is recorded, so the request did not fail.
-            Ok(store.task(id).unwrap_or(task))
+            let mut task = store.task(id).unwrap_or(task);
+            this.tell_why_now(&project, [(id, task.state, &mut task.reason)]);
+            Ok(task)
         })
         .await
     }
@@ -86,13 +89,14 @@ impl Scheduler {
 
     /// Why the queued task `id` of `project` does not start.
     async fn why_queued(&self, project: &ProjectName, id: TaskId) -> Result<String, Error> {
-        let Some(config) = self.config_of(project).await else {
+        let name = project.clone();
+        let read = self.blocking(move |this| this.limits_now(&name));
+        let Some(limits) = read.await else {
             return Ok("the settings of the project cannot be read".to_owned());
         };
-        let (limits, is_paused) = {
-            let (running, closed) = (self.running(), Running::default());
-            let running = running.as_ref().unwrap_or(&closed);
-            (running.limits(&config), running.closing.contains(project))
+        let is_paused = {
+            let running = self.running();
+            { running.as_ref() }.is_some_and(|running| running.closing.contains(project))
         };
         let hold = self.with_store(project, move |store| store.hold(&limits, id));
         Ok(match hold.await? {
@@ -100,6 +104,46 @@ impl Scheduler {
             None if is_paused => "a task is being cleaned or dropped".to_owned(),
             None => "a slot is free, so it starts in a moment".to_owned(),
         })
+    }
+
+    /// What holds back the tasks of `project` now, or `None` if its settings cannot be read. It
+    /// must be called where it may block.
+    fn limits_now(&self, project: &ProjectName) -> Option<Limits> {
+        let (registered, loaded) = load_project(&self.0.nook, project).ok()?;
+        let short = self.measure(&registered, &loaded.config);
+        let (running, closed) = (self.running(), Running::default());
+        let running = running.as_ref().unwrap_or(&closed);
+        Some(running.limits(&loaded.config, &short))
+    }
+
+    /// Corrects the recorded reason of each of `tasks` of `project` that names something that the
+    /// machine lacked when the task was queued: it says what holds the task back now. So whoever
+    /// is told of the task never hears of a lack that is over. It must be called where it may
+    /// block, and measures nothing if there is no such reason.
+    pub(super) fn tell_why_now<'a>(
+        &self,
+        project: &ProjectName,
+        tasks: impl IntoIterator<Item = (TaskId, TaskState, &'a mut String)>,
+    ) {
+        let mut tasks = { tasks.into_iter() }
+            .filter(|(_, state, reason)| {
+                *state == TaskState::Queued && hold::lacks(reason).is_some()
+            })
+            .peekable();
+        if tasks.peek().is_none() {
+            return;
+        }
+        let now = self.open_store(project).ok().zip(self.limits_now(project));
+        for (id, _, reason) in tasks {
+            let hold = now.as_ref().and_then(|(store, limits)| {
+                let hold = store.hold(limits, id).ok()??;
+                Some(hold.why(limits))
+            });
+            *reason = match hold {
+                Some(why) => hold::now(reason, &why),
+                None => hold::without_lack(reason),
+            };
+        }
     }
 }
 

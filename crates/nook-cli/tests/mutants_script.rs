@@ -191,6 +191,7 @@ fn the_script_leaves_nothing_behind_and_exits_like_cargo_mutants() {
     let left_out = if cfg!(target_os = "linux") {
         "--exclude crates/nook-core/src/delete/macos.rs \
          --exclude crates/nook-core/src/left/macos.rs \
+         --exclude crates/nook-core/src/room/macos.rs \
          --exclude crates/nook-test-support/src/locked.rs "
     } else {
         ""

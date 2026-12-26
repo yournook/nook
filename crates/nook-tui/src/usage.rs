@@ -640,7 +640,7 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<(u16,
     }
     let mut about = inner.take_bottom(below_rows);
     about.take_right(1);
-    about.take_top(u16::from(below_rows > 0));
+    about.take_top(1);
     let field = about.take_bottom(field_rows);
     for ((text, style), row) in said.iter().zip(about.rows()) {
         ui.put(row, text, *style);

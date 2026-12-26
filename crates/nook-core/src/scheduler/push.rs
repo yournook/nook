@@ -118,7 +118,7 @@ impl Scheduler {
         let pushed = match self.try_push_unasked(project, id) {
             Ok(Push::Over) => Ok(()),
             Ok(Push::NeedsUpdate { commit }) => {
-                // If it is held back, the end of a run or a decision comes back here.
+                // If it is held back, the end of a run, a decision, or new room comes back here.
                 pushing.looks_again = false;
                 drop(pushing);
                 self.update_unasked(project, id, commit)
@@ -171,8 +171,12 @@ impl Scheduler {
         commit: String,
     ) -> Result<(), Error> {
         match self.bring_up_to_date(project, id, AFTER_MERGE) {
+            Err(Error::HeldBack { hold }) => {
+                self.note_refused_update(project, hold);
+                Ok(())
+            }
             // The start of a stopped project comes back here too.
-            Ok(_) | Err(Error::HeldBack { .. } | Error::ProjectStopped { .. }) => Ok(()),
+            Ok(_) | Err(Error::ProjectStopped { .. }) => Ok(()),
             Err(error) => self.leave_to_user(project, id, commit, &error, true),
         }
     }

@@ -854,6 +854,21 @@ fn a_gate_that_waits_says_for_which_task_in_the_details_and_on_the_board() {
 }
 
 #[test]
+fn a_gate_that_waits_for_memory_says_in_the_details_when_it_starts() {
+    let (overview, results) = last_gate_waits_for_memory();
+    for size in SIZES {
+        golden_of("details-gate-waits-memory", &TWO, size, || {
+            let mut app = app(Scheme::Dark, vec![overview.clone()]);
+            render(&mut app, size.0, size.1);
+            open(&mut app, results.clone(), &named);
+            // The gate comes after what was asked and three others.
+            press_keys(&mut app, "jjjj");
+            app
+        });
+    }
+}
+
+#[test]
 fn the_board_shows_what_is_quiet_and_which_agent_waits_for_the_user() {
     for size in SIZES {
         golden("board-quiet", &ALL, &like_the_design_and_quiet(), 0, size);

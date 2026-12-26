@@ -5,6 +5,7 @@ use std::path::PathBuf;
 use super::Scheduler;
 use crate::Error;
 use crate::project::ProjectName;
+use crate::room::Work;
 use crate::trial::{self, Plan, Teller, Trial, Watched};
 
 /// Keeps other trials of a project from starting, and the project from being removed, until
@@ -12,6 +13,8 @@ use crate::trial::{self, Plan, Teller, Trial, Watched};
 struct Trying {
     scheduler: Scheduler,
     project: ProjectName,
+    /// Counts the trial as one that works, see [`crate::room`].
+    _work: Work,
 }
 
 impl Trying {
@@ -26,6 +29,7 @@ impl Trying {
         Ok(Self {
             scheduler: scheduler.clone(),
             project: project.clone(),
+            _work: scheduler.0.supervisor.room().work(),
         })
     }
 }

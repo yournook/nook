@@ -25,4 +25,4 @@ These fields say in which order the tasks of a project start. [The rules of a ta
 | Field | Type | Meaning |
 | --- | --- | --- |
 | `task` | number | The ID of the task with the lowest `place` among those without `same_files`, or among all if each has some. |
-| `reason` | string | Why it has not started yet: which [limit](../task-model.md#what-else-holds-a-task-back) is reached, or what it waits for. The wording can change. |
+| `reason` | string | Why it has not started yet: which [limit](../task-model.md#what-else-holds-a-task-back) is reached, or what it waits for, such as `the disk of ~/.nook has 3.1 GB free, and min_free_disk is 5 GB`. It is about this moment. The wording can change. |

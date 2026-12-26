@@ -1,6 +1,7 @@
 use std::io::{BufRead as _, BufReader};
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdout, Command, Stdio};
+use std::sync::Arc;
 
 use rustix::process::{Pid, Signal, kill_process, test_kill_process};
 use tokio::sync::watch;
@@ -10,12 +11,14 @@ use super::super::fixture::{App, DO_NOTHING, that_leaves, until, until_ended, wa
 use super::*;
 use crate::changes;
 use crate::config::load_project;
-use crate::event::{ProcessesLeft, Retry, StateChanged};
+use crate::environment::Environment;
+use crate::event::{LeftProcess, ProcessGroupStarted, ProcessesLeft, Retry, StateChanged};
 use crate::logging::logged;
 use crate::paths::NookDir;
 use crate::recovery::boot_id;
 use crate::store::EventStore;
 use crate::store::fixture::created;
+use crate::supervisor::Supervisor;
 use crate::task_dir::{self, MARK, Whose};
 use crate::terminal;
 use crate::transition::Trigger;
@@ -394,6 +397,7 @@ async fn a_run_that_is_not_over_keeps_the_temporary_files() {
         terminal: terminal::channel().1,
         changes: changes::Shared::default(),
         takes_slot: true,
+        _work: app.scheduler.supervisor().room().work(),
     };
     let with_running = |change: &mut dyn FnMut(&mut super::super::Running)| {
         change(app.scheduler.running().as_mut().unwrap());
@@ -516,6 +520,132 @@ async fn the_files_of_a_trial_stay_if_nobody_knows_what_it_left() {
     let kept = fs::read_to_string(&names).unwrap();
     let earlier = kept.replace(&boot_id().unwrap(), "an earlier start");
     fs::write(&names, earlier).unwrap();
+    look(&app).await;
+    assert!(!tmp.exists() && !names.exists());
+}
+
+/// Records that a step in the boot `boot` left `processes`, which are empty if Nook could not find
+/// them.
+fn record_left(store: &mut EventStore, id: TaskId, boot: &str, processes: Vec<LeftProcess>) {
+    let group = ProcessGroupStarted {
+        pgid: 1,
+        boot_id: boot.to_owned(),
+        beside: None,
+    };
+    store.record_process_group(id, group).unwrap();
+    let step = "agent".to_owned();
+    let left = ProcessesLeft { step, processes };
+    store.record_processes_left(id, left).unwrap();
+}
+
+/// A process that has ended.
+fn ended() -> LeftProcess {
+    LeftProcess {
+        pid: u32::MAX >> 1,
+        command: "server".to_owned(),
+        started: Some("today".to_owned()),
+    }
+}
+
+/// Makes everything that `store` has recorded look as if the computer had started again since.
+fn start_computer_again(store: &EventStore) {
+    let boot = boot_id().unwrap();
+    // The events are append-only, so the trigger that says so steps aside.
+    let sql = format!(
+        "DROP TRIGGER events_are_not_updated;
+         UPDATE events SET data = replace(data, '{boot}', 'an earlier start');"
+    );
+    store.conn().execute_batch(&sql).unwrap();
+}
+
+const UNTIL_THE_NEXT_START: &str = "kept the temporary files until the computer starts again";
+
+/// A later step that names what it left says nothing about the earlier one.
+#[tokio::test]
+async fn the_files_of_a_task_stay_until_the_next_start_if_nobody_knows_what_a_step_left() {
+    for is_dropped in [true, false] {
+        let app = App::new(DO_NOTHING);
+        let task = app.run("anything").await;
+        let mut store = app.open_store();
+        let boot = boot_id().unwrap();
+        record_left(&mut store, task.id, &boot, Vec::new());
+        record_left(&mut store, task.id, &boot, vec![ended()]);
+        let project = app.project.clone();
+        if is_dropped {
+            let dropped = app.scheduler.drop_task(project, task.id, None);
+            dropped.await.unwrap();
+        } else {
+            app.scheduler.clean(project, task.id).await.unwrap();
+        }
+        assert!(!task.worktree.exists());
+        let temporary = temporary(&app, &task);
+        assert!(temporary.join(MARK).exists());
+
+        let log = look(&app).await;
+        assert!(temporary.join(MARK).exists());
+        assert!(log.contains(UNTIL_THE_NEXT_START), "{log}");
+        assert!(log.contains(&format!("whose=task {}", task.id)), "{log}");
+        // As the next daemon does.
+        let supervisor = Arc::new(Supervisor::new());
+        let next = Scheduler::new(app.nook.clone(), supervisor, Environment::default());
+        next.blocking(|this: &Scheduler| this.remove_left_behind())
+            .await;
+        assert!(temporary.join(MARK).exists());
+
+        start_computer_again(&store);
+        look(&app).await;
+        assert!(!temporary.exists());
+    }
+}
+
+/// It is stopped all the same.
+#[tokio::test]
+async fn a_process_of_a_task_that_left_something_unknown_too_ends_and_the_files_stay() {
+    let app = App::new(DO_NOTHING);
+    let task = task_after(&app, &[Trigger::Drop]);
+    let mut process = process_of(&app, &task);
+    let mut store = app.open_store();
+    record_left(&mut store, task.id, &boot_id().unwrap(), Vec::new());
+
+    look(&app).await;
+
+    assert!(!process.goes_on());
+    assert!(temporary(&app, &task).join(MARK).exists());
+}
+
+/// The records of a trial go with it, but not that something of it is unknown.
+#[tokio::test]
+async fn the_files_of_a_trial_stay_until_the_next_start_if_a_step_could_not_name_what_it_left() {
+    let app = App::new(DO_NOTHING);
+    let (nook, project) = (&app.nook, &app.project);
+    let tmp = task_dir::create(nook, project, Whose::Trial).unwrap();
+    let (registered, _) = load_project(nook, project).unwrap();
+    let (trial, names) = (nook.trial(project), nook.trial_left(project));
+    let boot = boot_id().unwrap();
+    let one_that_left = |boot: &str, processes| {
+        let mut store = EventStore::open(&trial, project).unwrap();
+        let of_trial = store.create_task(|_| created("HEAD")).unwrap();
+        record_left(&mut store, of_trial.id, boot, processes);
+    };
+    one_that_left(&boot, Vec::new());
+    let log = look(&app).await;
+    assert!(tmp.join(MARK).exists());
+    assert!(log.contains(UNTIL_THE_NEXT_START), "{log}");
+    assert!(log.contains("whose=the trial"), "{log}");
+    fs::remove_file(&names).unwrap();
+
+    trial::discard(nook, &registered).unwrap();
+    assert!(!trial.root().exists());
+    // Nor does a later trial make it known, or one from before the last start.
+    for (boot, processes) in [(&*boot, vec![ended()]), ("an earlier start", Vec::new())] {
+        one_that_left(boot, processes);
+        trial::discard(nook, &registered).unwrap();
+        look(&app).await;
+        assert!(tmp.join(MARK).exists());
+    }
+
+    let kept = fs::read_to_string(&names).unwrap();
+    fs::write(&names, kept.replace(&boot, "an earlier start")).unwrap();
     look(&app).await;
     assert!(!tmp.exists() && !names.exists());
 }

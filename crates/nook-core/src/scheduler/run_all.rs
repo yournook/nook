@@ -139,8 +139,9 @@ impl Scheduler {
     ///
     /// # Errors
     ///
-    /// Fails if there is no task, once the scheduler is closed, if there is no such project,
-    /// and if its configuration, its repository, or its event store cannot be used.
+    /// Fails if there is no task, if Git is too old, once the scheduler is closed, if there is
+    /// no such project, and if its configuration, its repository, or its event store cannot be
+    /// used.
     pub(crate) async fn request_all(
         &self,
         project: ProjectName,
@@ -162,6 +163,7 @@ impl Scheduler {
         }
         let read = load_project(&self.0.nook, project)?;
         let (registered, loaded) = &read;
+        self.ensure_git(&loaded.config)?;
         let mut mistakes = Mistakes::default();
         let needs = needs(tasks, &mut mistakes);
         let mut checked = Vec::new();

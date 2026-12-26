@@ -149,6 +149,7 @@ fn an_agent_with_a_sandbox_gets_it_in_each_run_and_the_details_show_it() {
         "filesystem": {
             "allowWrite": [fixture.cache(), temporary],
             "denyWrite": [temporary.join(".nook-task")],
+            "allowRead": [nook.join("tmp/app/1.gitconfig")],
         },
         "network": {
             "allowedDomains": ["crates.io", "*.example.com"],

@@ -138,8 +138,8 @@ impl Scheduler {
     ///
     /// # Errors
     ///
-    /// Fails if the prompt is blank and the agent works alone, once the scheduler is
-    /// closed, if there is no such project, if the agent of a conversation cannot run
+    /// Fails if the prompt is blank and the agent works alone, if Git is too old, once the
+    /// scheduler is closed, if there is no such project, if the agent of a conversation cannot run
     /// interactively or would not get the prompt, and as
     /// [`config::load`](crate::config::load),
     /// [`Config::agent`](crate::config::Config::agent), [`BranchName::parse`], and
@@ -174,6 +174,10 @@ impl Scheduler {
         }
         let read = load_project(&self.0.nook, project)?;
         let (registered, loaded) = &read;
+        // For the label, Git was looked at once for all issues.
+        if by_label.is_none() {
+            self.ensure_git(&loaded.config)?;
+        }
         let agent = match by_label {
             Some(_) => loaded.config.agent_for_issues()?,
             None => loaded.config.agent(agent.as_deref())?,

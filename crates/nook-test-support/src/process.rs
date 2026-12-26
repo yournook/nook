@@ -80,7 +80,9 @@ pub fn is_live_process(pid: u32) -> bool {
     !live_processes("pid=", pid).is_empty()
 }
 
-/// The pids of the processes that are still alive and have `wanted` in `column` of `ps`.
+/// The pids of the processes that are still alive and have `wanted` in `column` of `ps`. One that
+/// macOS lists with an `E` is exiting. It runs nothing anymore, and the system already denies it a
+/// session, so Nook does not wait for the rest.
 fn live_processes(column: &str, wanted: u32) -> Vec<u32> {
     let mut ps = Command::new("ps");
     ps.args(["-A", "-o", "pid=", "-o", column, "-o", "stat="]);
@@ -97,7 +99,7 @@ fn live_processes(column: &str, wanted: u32) -> Vec<u32> {
             let process: u32 = columns.next()?.parse().ok()?;
             let found: u32 = columns.next()?.parse().ok()?;
             let state = columns.next()?;
-            (found == wanted && !state.starts_with('Z')).then_some(process)
+            (found == wanted && !state.contains(['Z', 'E'])).then_some(process)
         })
         .collect()
 }

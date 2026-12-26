@@ -197,13 +197,13 @@ impl ProcessGroup {
     }
 
     /// Whether no process is left in the group.
-    fn is_gone(&self) -> bool {
+    pub(crate) fn is_gone(&self) -> bool {
         test_kill_process_group(self.pgid) == Err(Errno::SRCH)
     }
 
     /// Whether a process of the group may still do something. One that has exited stays in the
     /// group until its parent reaps it, which may never happen, for example in a container.
-    pub(crate) fn may_run(&self) -> bool {
+    fn may_run(&self) -> bool {
         if self.is_gone() {
             return false;
         }
@@ -329,14 +329,26 @@ async fn terminate_groups(mut groups: Vec<ProcessGroup>, grace: Duration) -> Res
     kill(groups).await
 }
 
+/// Does what [`kill_within`] says, within [`KILL_DEADLINE`].
+///
+/// # Errors
+///
+/// The errors of [`kill_within`].
+pub(crate) async fn kill(groups: Vec<ProcessGroup>) -> Result<(), Error> {
+    kill_within(groups, KILL_DEADLINE).await
+}
+
 /// Sends `SIGKILL` to `groups` until none has a process left. One signal is not
 /// enough: on macOS it can miss a process that is being forked at that moment.
 ///
 /// # Errors
 ///
-/// Fails if a group still has a process after [`KILL_DEADLINE`].
-pub(crate) async fn kill(mut groups: Vec<ProcessGroup>) -> Result<(), Error> {
-    let deadline = Instant::now() + KILL_DEADLINE;
+/// Fails if a group still has a process after `limit`.
+pub(crate) async fn kill_within(
+    mut groups: Vec<ProcessGroup>,
+    limit: Duration,
+) -> Result<(), Error> {
+    let deadline = Instant::now() + limit;
     loop {
         for group in &groups {
             group.send(Signal::KILL);
@@ -792,7 +804,8 @@ mod tests {
     use tokio::process::Command;
 
     use super::{
-        GRACE, Output, ProcessGroup, Supervisor, parent_in, parents, process_ids, terminate,
+        GRACE, Output, ProcessGroup, Supervisor, kill_within, parent_in, parents, process_ids,
+        terminate,
     };
 
     const LONG: Duration = Duration::from_secs(30);
@@ -981,6 +994,22 @@ mod tests {
             left.is_empty().then_some(()).ok_or("it is not killed yet")
         });
         assert_eq!(live_processes_in_group(other.0), [other.0]);
+    }
+
+    /// A process that has exited stays in its group until somebody asks for its end.
+    #[tokio::test(start_paused = true)]
+    async fn a_group_that_stays_after_sigkill_is_waited_for_only_until_the_limit() {
+        let mut command = std::process::Command::new("true");
+        std::os::unix::process::CommandExt::process_group(&mut command, 0);
+        let mut exited = crate::spawn::spawn_blocking(&mut command).unwrap();
+        let start = tokio::time::Instant::now();
+
+        let group = ProcessGroup::orphan(exited.id()).unwrap();
+        let killed = kill_within(vec![group], LONG).await;
+
+        exited.wait().unwrap();
+        killed.unwrap_err();
+        assert_eq!(start.elapsed(), LONG);
     }
 
     /// The computer can shut down and end the processes itself, before the supervisor does.

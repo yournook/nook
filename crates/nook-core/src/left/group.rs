@@ -4,7 +4,7 @@ use std::io;
 use std::time::Duration;
 
 use nook_agent::text::cut;
-use tokio::time::{Instant, sleep, timeout};
+use tokio::time::{Instant, sleep, timeout_at};
 
 use super::MAX_COMMAND;
 #[cfg(target_os = "linux")]
@@ -23,33 +23,30 @@ const ASK_LIMIT: usize = 3;
 /// How long it waits before it asks again.
 const PAUSE: Duration = Duration::from_millis(200);
 
-/// How long the system may take in all to say what runs, whatever it is asked. The client waits 10
-/// seconds for a new daemon, which asks this before it answers and gives what it stops 5 seconds.
-const PATIENCE: Duration = Duration::from_secs(5);
-
-/// How much of [`PATIENCE`] the questions about open files may take. `lsof` can hang on a network drive
-/// that does not answer. The lists of the processes, which do not depend on one, keep the rest.
-const PATIENCE_WITH_FILES: Duration = Duration::from_secs(2);
-
-/// How long a starting daemon still waits for what the system says. Once a time is over, nothing is
-/// asked anymore, so nothing more is proven.
+/// Until when a starting daemon waits for what the system says, whatever it is asked. Nothing is asked
+/// after that, so nothing more is proven.
 pub(crate) struct Patience {
-    left: Duration,
-    with_files: Duration,
+    end: Instant,
+    /// The same for questions about open files.
+    with_files: Instant,
 }
 
 impl Patience {
-    pub(crate) fn new() -> Self {
-        Self {
-            left: PATIENCE,
-            with_files: PATIENCE_WITH_FILES,
-        }
+    /// Until `end`. The questions about open files only get the first half of the time. `lsof` can
+    /// hang on a network drive that does not answer, and the lists of the processes, which do not
+    /// depend on one, keep the rest.
+    pub(crate) fn until(end: Instant) -> Self {
+        let now = Instant::now();
+        let with_files = now + end.saturating_duration_since(now) / 2;
+        Self { end, with_files }
     }
 
-    /// The answer of `ask` about the processes, if it comes in time.
-    async fn wait<T>(&mut self, ask: impl Future<Output = io::Result<T>>) -> io::Result<T> {
-        let answer = within(&mut self.left, ask).await;
-        answer.unwrap_or_else(|| {
+    /// The answer of `ask` about the processes, if it comes in time. It gets half of what is left, so
+    /// that one that hangs leaves time to ask again.
+    pub(crate) async fn wait<T>(&self, ask: impl Future<Output = io::Result<T>>) -> io::Result<T> {
+        let now = Instant::now();
+        let end = now + self.end.saturating_duration_since(now) / 2;
+        by(end, ask).await.unwrap_or_else(|| {
             Err(io::Error::other(
                 "the system took too long to say what runs",
             ))
@@ -57,27 +54,17 @@ impl Patience {
     }
 
     /// Lets `ask` find out something about open files. Returns whether it has ended in time.
-    async fn wait_for_files(&mut self, ask: impl Future<Output = ()>) -> bool {
-        let mut limit = self.with_files.min(self.left);
-        let before = limit;
-        let ended = within(&mut limit, ask).await;
-        let taken = before.saturating_sub(limit);
-        self.with_files -= taken;
-        self.left -= taken;
-        ended.is_some()
+    async fn wait_for_files(&self, ask: impl Future<Output = ()>) -> bool {
+        by(self.with_files, ask).await.is_some()
     }
 }
 
-/// What `ask` returns, or `None` if it takes longer than `left`, from which the time that it takes
-/// goes. It is not even begun if nothing is left.
-async fn within<T>(left: &mut Duration, ask: impl Future<Output = T>) -> Option<T> {
-    if left.is_zero() {
+/// What `ask` returns, or `None` if it does not by `end`. It is not even begun after that.
+async fn by<T>(end: Instant, ask: impl Future<Output = T>) -> Option<T> {
+    if Instant::now() >= end {
         return None;
     }
-    let start = Instant::now();
-    let answer = timeout(*left, ask).await.ok();
-    *left = left.saturating_sub(start.elapsed());
-    answer
+    timeout_at(end, ask).await.ok()
 }
 
 /// A process group that was recorded, and what can prove that the one with its ID is still that one.
@@ -127,9 +114,9 @@ pub(crate) struct Members {
 /// Fails if the processes cannot be listed.
 pub(crate) async fn members_of(
     groups: &[Recorded<'_>],
-    patience: &mut Patience,
+    patience: &Patience,
 ) -> io::Result<Vec<Members>> {
-    let running = patience.wait(whole_list(running)).await?;
+    let running = whole_list(patience, running).await?;
     let mut all: Vec<_> = groups.iter().map(|it| it.members(&running)).collect();
     prove_by_files(groups, &mut all, patience, are_held).await;
     Ok(all)
@@ -139,9 +126,9 @@ pub(crate) async fn members_of(
 /// true when a signal is sent right after it.
 pub(crate) async fn members_now(
     groups: &[Recorded<'_>],
-    patience: &mut Patience,
+    patience: &Patience,
 ) -> io::Result<Vec<Members>> {
-    let running = patience.wait(whole_list(listed)).await?;
+    let running = whole_list(patience, listed).await?;
     Ok(groups.iter().map(|it| it.members(&running)).collect())
 }
 
@@ -174,7 +161,7 @@ impl Recorded<'_> {
 async fn prove_by_files<'a, F: Future<Output = Vec<io::Result<bool>>>>(
     groups: &[Recorded<'a>],
     all: &mut [Members],
-    patience: &mut Patience,
+    patience: &Patience,
     ask: impl Fn(Vec<Asked<'a>>) -> F,
 ) {
     let mut open: Vec<_> = { groups.iter().zip(all) }
@@ -242,14 +229,14 @@ async fn asked_again<T, F: Future<Output = io::Result<T>>>(ask: impl Fn() -> F) 
 
 /// What `list` returns, which is every process that runs. `ps` can fail without a word, but it lists
 /// this process if it works.
-async fn whole_list<F>(list: impl Fn() -> F) -> io::Result<Vec<Running>>
+async fn whole_list<F>(patience: &Patience, list: impl Fn() -> F) -> io::Result<Vec<Running>>
 where
     F: Future<Output = io::Result<Vec<Running>>>,
 {
     let own = std::process::id();
     let list = &list;
     let whole = || async move {
-        let listed = list().await?;
+        let listed = patience.wait(list()).await?;
         if listed.iter().any(|running| running.process.pid == own) {
             Ok(listed)
         } else {
@@ -307,6 +294,9 @@ mod tests {
         assert_eq!(started(cat.id()).await, None);
     }
 
+    /// The clock of these tests does not run, so nobody waits for this.
+    const LONG: Duration = Duration::from_secs(60);
+
     /// A list with the process `id` alone.
     fn only(id: u32) -> Vec<Running> {
         let process = LeftProcess {
@@ -348,7 +338,7 @@ mod tests {
         /// Which of them are proven once `ask` was asked for the open files.
         async fn proven<'a, F: Future<Output = Vec<io::Result<bool>>>>(
             &'a self,
-            patience: &mut Patience,
+            patience: &Patience,
             ask: impl Fn(Vec<Asked<'a>>) -> F,
         ) -> [bool; 5] {
             let groups = self.groups.iter().zip(FOUND);
@@ -376,9 +366,9 @@ mod tests {
     async fn the_open_files_are_asked_for_once_and_not_for_a_group_without_processes() {
         let unproven = Unproven::new();
         let asked = std::cell::RefCell::new(Vec::new());
-        let mut patience = Patience::new();
+        let patience = Patience::until(Instant::now() + LONG);
 
-        let proven = unproven.proven(&mut patience, |all| {
+        let proven = unproven.proven(&patience, |all| {
             asked.borrow_mut().push(format!("{all:?}"));
             std::future::ready(vec![Ok(false), Ok(true)])
         });
@@ -395,9 +385,9 @@ mod tests {
         for failures in 0..=ASK_LIMIT {
             let unproven = Unproven::new();
             let asked = std::cell::RefCell::new(Vec::new());
-            let mut patience = Patience::new();
+            let patience = Patience::until(Instant::now() + LONG);
 
-            let proven = unproven.proven(&mut patience, |all| {
+            let proven = unproven.proven(&patience, |all| {
                 asked.borrow_mut().push(all.len());
                 let answers = all.iter().map(|it| match it.mark {
                     "one" if asked.borrow().len() <= failures => failed(),
@@ -417,8 +407,8 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn a_question_that_hangs_proves_nothing_and_leaves_time_for_the_lists() {
         let unproven = Unproven::new();
-        let mut patience = Patience::new();
         let start = Instant::now();
+        let patience = Patience::until(start + LONG);
         let asked = std::cell::Cell::new(0);
         let hangs = |_: Vec<Asked<'_>>| {
             asked.set(asked.get() + 1);
@@ -426,46 +416,34 @@ mod tests {
         };
 
         for _ in 0..2 {
-            let proven = unproven.proven(&mut patience, hangs).await;
+            let proven = unproven.proven(&patience, hangs).await;
             assert_eq!(proven, [false, false, true, false, false]);
-            assert_eq!(start.elapsed(), PATIENCE_WITH_FILES);
+            assert_eq!(start.elapsed(), LONG / 2);
             assert_eq!(asked.get(), 1, "it is not asked again");
         }
 
         assert_eq!(patience.wait(async { Ok(7) }).await.unwrap(), 7);
-        let hangs = std::future::pending::<io::Result<()>>();
-        patience.wait(hangs).await.unwrap_err();
-        assert_eq!(start.elapsed(), PATIENCE, "it is one limit for all");
-        patience.wait(async { Ok(7) }).await.unwrap_err();
-        let mut patience = Patience::new();
-        let hangs = std::future::pending::<io::Result<()>>();
-        patience.wait(hangs).await.unwrap_err();
-        assert!(!patience.wait_for_files(async {}).await, "no time is left");
     }
 
-    /// Time that was needed counts, also if the answer came.
     #[tokio::test(start_paused = true)]
-    async fn slow_answers_take_from_the_time_of_the_next_ones() {
-        let mut patience = Patience::new();
-        let second = Duration::from_secs(1);
-        for _ in 0..2 {
-            assert!(patience.wait_for_files(sleep(second * 3 / 4)).await);
-        }
-        assert!(!patience.wait_for_files(sleep(second * 3 / 4)).await);
-
+    async fn a_list_that_hangs_leaves_time_for_the_next_one_and_all_have_one_end() {
         let start = Instant::now();
-        let slow = async || {
-            sleep(second).await;
-            Ok(())
+        let patience = Patience::until(start + LONG);
+        let asked = std::cell::Cell::new(0);
+        let list = async || {
+            asked.set(asked.get() + 1);
+            if asked.get() == 1 {
+                std::future::pending::<()>().await;
+            }
+            Ok(only(std::process::id()))
         };
-        patience.wait(slow()).await.unwrap();
-        patience.wait(slow()).await.unwrap();
-        patience.wait(sleep_for_ever()).await.unwrap_err();
-        assert_eq!(start.elapsed() + PATIENCE_WITH_FILES, PATIENCE);
-    }
 
-    async fn sleep_for_ever() -> io::Result<()> {
-        std::future::pending().await
+        assert_eq!(whole_list(&patience, list).await.unwrap().len(), 1);
+
+        assert_eq!(start.elapsed(), LONG / 2 + PAUSE);
+        sleep(LONG).await;
+        assert!(whole_list(&patience, list).await.is_err());
+        assert_eq!(asked.get(), 2, "nothing is asked after the end");
     }
 
     #[tokio::test(start_paused = true)]
@@ -497,7 +475,8 @@ mod tests {
         for fails in [failed, || Ok(Vec::new()), || Ok(only(1))] {
             for failures in 0..=ASK_LIMIT {
                 let asked = std::cell::Cell::new(0);
-                let listed = whole_list(|| {
+                let patience = Patience::until(Instant::now() + LONG);
+                let listed = whole_list(&patience, || {
                     asked.set(asked.get() + 1);
                     std::future::ready(if asked.get() <= failures {
                         fails()

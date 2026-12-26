@@ -65,6 +65,7 @@ mod rust_tests;
 pub mod scheduler;
 mod spawn;
 mod start;
+mod start_time;
 pub mod status;
 mod step;
 pub mod stop;

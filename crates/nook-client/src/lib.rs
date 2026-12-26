@@ -49,8 +49,8 @@ pub use tell::tell_projects_changed;
 pub const EXIT_ALREADY_RUNNING: u8 = 3;
 
 /// How long [`connect`] waits for a daemon to come up, and how long a
-/// handshake may take.
-pub const START_TIMEOUT: Duration = Duration::from_secs(10);
+/// handshake may take. The daemon shares it out among what it waits for.
+pub use nook_core::daemon::START_TIMEOUT;
 
 /// How long [`stop_daemon`] waits. A daemon may first have to finish starting,
 /// and each step that ends process groups gives them several seconds.
@@ -651,10 +651,22 @@ pub fn connect(daemon: impl Into<Address>) -> anyhow::Result<Connection> {
         Address::Local(nook) => nook,
         Address::Ssh(host) => return host.connect(),
     };
-    let deadline = Instant::now() + START_TIMEOUT;
+    connect_within(&nook, START_TIMEOUT)
+}
+
+/// Does what [`connect`] says for the daemon of `nook`, with `limit` for its start and for its answer.
+fn connect_within(nook: &NookDir, limit: Duration) -> anyhow::Result<Connection> {
+    let deadline = Instant::now() + limit;
     let mut starter: Option<Child> = None;
     loop {
-        match attempt(&nook)? {
+        let attempt = match attempt_within(nook, limit) {
+            // Its socket is open before it has started what waits, and only then it answers.
+            Err(error) if error.downcast_ref().is_some_and(is_late) => {
+                bail!(no_daemon_yet(nook, ""))
+            }
+            attempt => attempt?,
+        };
+        match attempt {
             Attempt::Ready(connection) => return Ok(connection),
             Attempt::OtherVersion {
                 daemon_protocol, ..
@@ -701,14 +713,28 @@ pub fn connect(daemon: impl Into<Address>) -> anyhow::Result<Connection> {
             {
                 reason = format!(": {}", stderr_of(child));
             }
-            bail!(
-                "the daemon did not answer on {} within {} seconds{reason}",
-                nook.socket().display(),
-                START_TIMEOUT.as_secs()
-            );
+            bail!(no_daemon_yet(nook, &reason));
         }
         sleep(POLL_INTERVAL);
     }
+}
+
+/// What [`connect`] says when its time is over. A daemon that holds the lock is healthy, but it can
+/// have much to do before it opens its socket, such as after a crash, and one that stops can wait
+/// for its tasks. `reason` is what the daemon that this process started has said if it has ended.
+fn no_daemon_yet(nook: &NookDir, reason: &str) -> String {
+    let seconds = START_TIMEOUT.as_secs();
+    if let Ok(LockHolder::Daemon(_)) = LockHolder::find(nook) {
+        return format!(
+            "the daemon runs, but it did not answer within {seconds} seconds. It can still be \
+             starting or stopping. Try again in a moment. If that does not help, see {}",
+            nook.daemon_log().display()
+        );
+    }
+    format!(
+        "the daemon did not answer on {} within {seconds} seconds{reason}",
+        nook.socket().display()
+    )
 }
 
 /// Stops the daemon of `nook` and waits until it has released its lock, which
@@ -837,6 +863,34 @@ mod tests {
             };
             assert_eq!(message, expected);
         }
+    }
+
+    /// The socket opens only once what an earlier daemon left is tidied up.
+    #[test]
+    fn a_daemon_that_is_not_ready_in_time_is_told_from_none() {
+        let home = nook_test_support::TempHome::new();
+        let nook = NookDir::new(home.nook_dir());
+        nook.create().unwrap();
+        let socket = nook.socket().display().to_string();
+        let none = format!("the daemon did not answer on {socket} within 10 seconds: it failed");
+        assert_eq!(no_daemon_yet(&nook, ": it failed"), none);
+
+        let lock = nook_core::lock::ProjectLock::try_acquire(&nook.root().join("daemon.lock"));
+        let _held = lock.unwrap().expect("nobody else has it");
+
+        let log = nook.daemon_log().display().to_string();
+        let starts = format!(
+            "the daemon runs, but it did not answer within 10 seconds. It can still be starting or \
+             stopping. Try again in a moment. If that does not help, see {log}"
+        );
+        assert_eq!(no_daemon_yet(&nook, ""), starts);
+
+        // It opens its socket before it answers.
+        let _socket = std::os::unix::net::UnixListener::bind(nook.socket()).unwrap();
+        let error = connect_within(&nook, Duration::from_millis(1))
+            .err()
+            .unwrap();
+        assert_eq!(error.to_string(), starts);
     }
 
     #[test]

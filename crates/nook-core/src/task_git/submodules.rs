@@ -152,6 +152,38 @@ mod tests {
     }
 
     #[test]
+    fn a_directory_that_nobody_can_look_at_is_not_taken_for_one_that_is_gone() {
+        let fixture = Fixture::new();
+        let git = fixture.git();
+        let at = |path: &str| git.directory_at(path.as_ref());
+        assert!(at("sub").unwrap().is_some());
+        for gone in ["none", "sub/none", "code"] {
+            assert_eq!(at(gone).unwrap(), None, "{gone}");
+        }
+        // No system takes a name of this length.
+        assert!(at(&"x".repeat(1000)).is_err());
+    }
+
+    #[test]
+    fn what_git_has_staged_for_a_submodule_stays() {
+        let fixture = Fixture::new();
+        let git = fixture.git();
+        git.read("HEAD").unwrap();
+        let hidden = git.hide_submodules().unwrap();
+        assert_eq!(hidden.len(), 1);
+        let commit = "c0de".repeat(10);
+        git.set_entries([format!("160000,{commit},sub")]).unwrap();
+
+        git.show_submodules(&hidden).unwrap();
+
+        let entries = git.git(["ls-files", "--stage", "sub"]).text().unwrap();
+        assert!(
+            entries.starts_with(&format!("160000 {commit} ")),
+            "{entries}"
+        );
+    }
+
+    #[test]
     fn a_commit_has_what_is_now_in_the_place_of_a_submodule() {
         let fixture = Fixture::new();
         let repo = &fixture.repo;

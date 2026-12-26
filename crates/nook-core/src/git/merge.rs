@@ -206,6 +206,15 @@ mod tests {
         git_in(&clone, &["fsck", "--connectivity-only"]);
     }
 
+    #[test]
+    fn the_empty_worktree_of_a_merge_is_deleted() {
+        let nowhere = Nowhere::new().unwrap();
+        let dir = nowhere.dir.clone();
+        assert!(nowhere.worktree().is_dir());
+        drop(nowhere);
+        assert!(!dir.exists());
+    }
+
     /// The repository may fetch what it lacks, and the submodule may not at the same time.
     #[test]
     fn only_the_repository_fetches_if_both_sides_also_moved_a_submodule() {

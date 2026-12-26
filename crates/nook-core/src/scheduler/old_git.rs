@@ -1,8 +1,8 @@
 //! Refusing to start a task with a Git that is too old.
 //!
 //! A person who asks for a start is told, and nothing is recorded. What Nook goes on with by
-//! itself, such as the queue or an automatic retry, is not refused, or each task would say the
-//! same. An agent still starts only if its Git cannot push, see [`crate::no_push`].
+//! itself, such as the queue, an automatic retry, or a resume after a usage limit, is not refused,
+//! or each task would say the same. An agent still starts only if its Git cannot push, see [`crate::no_push`].
 
 use super::Scheduler;
 use crate::Error;

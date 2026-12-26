@@ -7,15 +7,16 @@ use std::io::{BufRead, BufReader, Write};
 use std::os::unix::net::UnixListener;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Output, Stdio};
-use std::sync::mpsc;
+use std::sync::{Arc, Mutex, mpsc};
 use std::thread;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 
 use common::{LONG, StopDaemon, project};
+use nook_core::next_start::{NextStart, StartReason};
 use nook_core::note::FORM;
 use nook_core::paths::NookDir;
-use nook_core::project::{Project, Registry};
-use nook_core::protocol::{ListedProject, PROTOCOL_VERSION, Request, Response};
+use nook_core::project::Registry;
+use nook_core::protocol::{ErrorCode, ListedProject, PROTOCOL_VERSION, Request, Response};
 use nook_core::queue::Priority;
 use nook_core::status::TaskReport;
 use nook_core::store::EventStore;
@@ -424,19 +425,47 @@ fn sigint_cancels_a_queued_task_and_leaves_the_running_one() {
     fixture.wait_for_states(&[TaskState::Running, TaskState::Cleaned]);
 }
 
-/// A daemon that finds `project`, and accepts a task and its interruption but never says
-/// that the task has ended. It names each request that it received.
-fn daemon_that_never_finishes(socket: PathBuf, project: Project) -> mpsc::Receiver<Request> {
+/// The task that a fake daemon runs.
+fn preparing_task() -> TaskReport {
+    TaskReport {
+        id: first_task(),
+        branch: "nook/1".to_owned(),
+        state: TaskState::Preparing,
+        reason: "a slot was free".to_owned(),
+        waiting_check: None,
+        held_back_by: Vec::new(),
+        blocked_by: Vec::new(),
+        about_earlier: None,
+        priority: Priority::Normal,
+        turn: None,
+        activity: None,
+        starts: Box::default(),
+        from_file: None,
+    }
+}
+
+/// A daemon that finds the project of `fixture` and accepts a task. `answer` gives what it answers
+/// to a request to wait for the task or to interrupt it, which can take a while. It names each
+/// request that it has answered or left without an answer, and `None` for each connection that a
+/// client has closed.
+fn fake_daemon(
+    fixture: &Fixture,
+    answer: impl Fn(&Request) -> Option<Response> + Send + Sync + 'static,
+) -> mpsc::Receiver<Option<Request>> {
+    let nook = NookDir::new(fixture.home.nook_dir());
+    let registry = Registry::load(&nook).expect("the registry should load");
+    let project = registry.find_by_name(&project()).expect("it is registered");
     let found = Response::Project(ListedProject {
         label: project.name.to_string(),
         project,
     });
-    let listener = UnixListener::bind(socket).expect("the socket should bind");
+    let listener = UnixListener::bind(nook.socket()).expect("the socket should bind");
     let (sender, requests) = mpsc::channel();
+    let answer = Arc::new(answer);
     thread::spawn(move || {
         for stream in listener.incoming() {
             let mut reader = BufReader::new(stream.expect("a client should connect"));
-            let (sender, found) = (sender.clone(), found.clone());
+            let (sender, found, answer) = (sender.clone(), found.clone(), Arc::clone(&answer));
             thread::spawn(move || {
                 let mut line = String::new();
                 while reader.read_line(&mut line).is_ok_and(|read| read > 0) {
@@ -449,58 +478,120 @@ fn daemon_that_never_finishes(socket: PathBuf, project: Project) -> mpsc::Receiv
                             version: "test".to_owned(),
                         }),
                         Request::FindProject { .. } => Some(found.clone()),
-                        Request::Run { .. } => Some(Response::Task(TaskReport {
-                            id: first_task(),
-                            branch: "nook/1".to_owned(),
-                            state: TaskState::Preparing,
-                            reason: "a slot was free".to_owned(),
-                            waiting_check: None,
-                            held_back_by: Vec::new(),
-                            blocked_by: Vec::new(),
-                            about_earlier: None,
-                            priority: Priority::Normal,
-                            turn: None,
-                            activity: None,
-                            starts: Box::default(),
-                            from_file: None,
-                        })),
-                        Request::Interrupt { .. } => Some(Response::InterruptRequested),
-                        _ => None,
+                        Request::Run { .. } => Some(Response::Task(preparing_task())),
+                        other => answer(other),
                     };
                     if let Some(response) = response {
                         let mut out = serde_json::to_vec(&response).expect("a response serializes");
                         out.push(b'\n');
-                        reader
-                            .get_mut()
-                            .write_all(&out)
-                            .expect("the answer should be sent");
+                        // The client does not have to be there anymore.
+                        let _ = reader.get_mut().write_all(&out);
                     }
-                    let _ = sender.send(request);
+                    let _ = sender.send(Some(request));
                 }
+                let _ = sender.send(None);
             });
         }
     });
     requests
 }
 
+/// Waits until a fake daemon says what is `expected`.
+#[track_caller]
+fn next_is(
+    requests: &mpsc::Receiver<Option<Request>>,
+    expected: impl Fn(Option<&Request>) -> bool,
+) {
+    loop {
+        let next = requests.recv_timeout(LONG).expect("a request should come");
+        if expected(next.as_ref()) {
+            return;
+        }
+    }
+}
+
+fn is_wait(request: Option<&Request>) -> bool {
+    matches!(request, Some(Request::Wait { .. }))
+}
+
+/// The end can come first, while the daemon has not answered whether the interrupt was in time.
+#[test]
+fn an_interrupt_is_answered_before_nook_ends_if_the_task_would_go_on_by_itself() {
+    for goes_on in [true, false] {
+        let fixture = Fixture::new(&FakeAgent::new(), "", "true");
+        let mut ended = preparing_task();
+        ended.state = TaskState::Error;
+        ended.reason = "usage limit".to_owned();
+        ended.starts.next_start = goes_on.then(|| NextStart {
+            at: SystemTime::now() + LONG,
+            why: StartReason::LimitOver,
+        });
+        let (interrupts, is_interrupted) = mpsc::channel();
+        let (answers, may_answer) = mpsc::channel::<()>();
+        let (is_interrupted, may_answer) = (Mutex::new(is_interrupted), Mutex::new(may_answer));
+        let requests = fake_daemon(&fixture, move |request| match request {
+            Request::Wait { .. } => {
+                let interrupted = is_interrupted.lock().unwrap().recv_timeout(LONG);
+                interrupted.expect("the task should be interrupted");
+                Some(Response::Task(ended.clone()))
+            }
+            Request::Interrupt { .. } => {
+                interrupts.send(()).unwrap();
+                may_answer.lock().unwrap().recv_timeout(LONG).ok()?;
+                Some(Response::Error {
+                    code: ErrorCode::RequestFailed,
+                    message: "it is too late".to_owned(),
+                })
+            }
+            _ => None,
+        });
+        let mut nook = fixture
+            .nook_run(&["--wait"])
+            .spawn()
+            .expect("nook should run");
+        next_is(&requests, |request| {
+            matches!(request, Some(Request::Run { .. }))
+        });
+
+        send_sigint(&nook);
+        next_is(&requests, is_wait);
+        if goes_on {
+            // Nook has read the end once it has closed the connection.
+            next_is(&requests, |request| request.is_none());
+            answers.send(()).unwrap();
+        }
+        let has_ended = || nook.try_wait().unwrap().ok_or("it still waits");
+        wait_until(LONG, has_ended);
+        let output = nook.wait_with_output().expect("nook should finish");
+
+        let says = "could not interrupt task 1: it is too late";
+        let told = stderr_of(&output);
+        assert_eq!(told.contains(says), goes_on, "{told}");
+        let printed = stdout_of(&output);
+        let end = "task 1 ended in an error: usage limit\n";
+        assert!(printed.ends_with(end), "{printed}");
+        assert_eq!(output.status.code(), Some(5), "{told}");
+    }
+}
+
 #[test]
 fn a_second_sigint_stops_waiting() {
     let fixture = Fixture::new(&FakeAgent::new(), "", "true");
-    let nook = NookDir::new(fixture.home.nook_dir());
-    let registry = Registry::load(&nook).expect("the registry should load");
-    let app = registry.find_by_name(&project()).expect("it is registered");
-    let requests = daemon_that_never_finishes(nook.socket(), app);
-    let next_is = |expected: fn(&Request) -> bool| {
-        while !expected(&requests.recv_timeout(LONG).expect("a request should come")) {}
-    };
+    // It never says that the task has ended.
+    let requests = fake_daemon(&fixture, |request| match request {
+        Request::Interrupt { .. } => Some(Response::InterruptRequested),
+        _ => None,
+    });
     let nook = fixture
         .nook_run(&["--wait"])
         .spawn()
         .expect("nook should run");
-    next_is(|request| matches!(request, Request::Wait { .. }));
+    next_is(&requests, is_wait);
 
     send_sigint(&nook);
-    next_is(|request| matches!(request, Request::Interrupt { .. }));
+    next_is(&requests, |request| {
+        matches!(request, Some(Request::Interrupt { .. }))
+    });
     send_sigint(&nook);
     let output = nook.wait_with_output().expect("nook should finish");
 

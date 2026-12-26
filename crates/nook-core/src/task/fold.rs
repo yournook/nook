@@ -12,6 +12,7 @@ use crate::event::{
     CheckOutcome, Event, IssueChange, PullRequest, RecordedEvent, Replanned, Rescheduled,
     StateChanged, TaskCreated, Verdict,
 };
+use crate::limit_wait::LimitWait;
 use crate::queue::{PrioritySource, Turn, arrange};
 use crate::refs;
 use crate::retry::auto::AutoRetries;
@@ -119,6 +120,7 @@ impl Task {
             account: None,
             stopped_at_limit: None,
             retries: AutoRetries::default(),
+            limit_wait: LimitWait::default(),
             start_failed: None,
             activity: None,
             no_room: None,
@@ -178,6 +180,7 @@ impl Task {
             Event::PushFailed(failed) => self.push_failed = Some(failed.clone()),
             Event::ConfigRecorded(config) => self.retries.keep_rule(&config.retry),
             Event::StartFailed(failed) => self.start_failed = Some(failed.clone()),
+            Event::ResumeDeclined(_) => self.keep_from_resuming(),
             Event::RefsChanged(changed) => {
                 if changed.changes.iter().any(|it| refs::stops(it, self)) {
                     self.retries.note_changed_settings();
@@ -201,9 +204,7 @@ impl Task {
                 self.prompt.clone_from(&changed.prompt);
                 self.has_own_prompt = true;
             }
-            Event::AccountTaken(taken) => {
-                self.account = taken.account.as_ref().map(|account| account.id);
-            }
+            Event::AccountTaken(taken) => self.account = taken.account.as_ref().map(|it| it.id),
             Event::TaskCreated(_)
             | Event::DiffSummaryRecorded(_)
             | Event::ProcessGroupStarted(_)
@@ -274,6 +275,7 @@ impl Task {
         self.state = TaskState::Error;
         self.reason = reason;
         self.retries.lose_state();
+        self.limit_wait.lose_state();
     }
 
     fn change_state(&mut self, change: &StateChanged, at: SystemTime) {
@@ -306,6 +308,7 @@ impl Task {
         self.push_failed = None;
         self.start_failed = None;
         self.retries.change_state(change);
+        self.limit_wait.change_state(change, at);
         // Only the end of an agent says something about the limit, unless nothing happened.
         let did_nothing = change.back_from.is_some() || change.conversation_gone;
         if change.from == TaskState::Running && !did_nothing {

@@ -4,6 +4,7 @@ pub mod behind;
 pub mod change;
 pub mod fix;
 pub mod log;
+pub mod no_resume;
 pub mod prompt;
 pub mod pull_request;
 pub mod rerun_ci;
@@ -181,6 +182,7 @@ pub enum TaskCommand {
         task_id: TaskId,
     },
     Resume(resume::ResumeArgs),
+    NoResume(no_resume::NoResumeArgs),
     /// Run the agent of a task again, on top of what it already did.
     ///
     /// The agent starts a new conversation, so it remembers nothing of the earlier
@@ -334,6 +336,7 @@ pub fn run(daemon: &Address, command: TaskCommand) -> anyhow::Result<()> {
             }
         }
         TaskCommand::Resume(args) => return resume::resume(&mut here, args),
+        TaskCommand::NoResume(args) => return no_resume::no_resume(&mut here, &args),
         TaskCommand::Fix(args) => return fix::fix(&mut here, args),
         TaskCommand::Change(args) => return change::change(&mut here, args),
         TaskCommand::Prompt(args) => return prompt::prompt(&mut here, args),

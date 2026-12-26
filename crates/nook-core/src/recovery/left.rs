@@ -10,8 +10,10 @@
 //! purpose: the user the task or its project, or the daemon everything when it stopped in order.
 //! The task just had not ended yet.
 //!
-//! `[retry]` applies to a task that was Running as it does after a failed agent. For that, the Git
-//! settings have to be compared first, because another run would hide a changed one. A Verifying
+//! `[retry]` applies to a task that was Running as it does after a failed agent, and one whose agent
+//! had stopped at a limit of its plan waits for the end of that. For either, the Git settings have
+//! to be compared first, because another run would hide a changed one. A resume after a limit that
+//! never came to its agent [is tried again](crate::limit_wait::start). A Verifying
 //! task becomes an Error if its checks cannot run again as they were, and nothing is committed here.
 
 use std::path::Path;
@@ -47,11 +49,19 @@ pub(super) struct Left<'a> {
     pub(super) task: &'a Task,
     /// That a process of it may still run, if so. No other run may start then.
     pub(super) still_runs: Option<String>,
+    /// Whether the caller settles it again after an error of the store, which can be over soon.
+    /// Otherwise such an error counts as one of the comparison, so that the task ends.
+    pub(super) is_repeated: bool,
 }
 
 impl Left<'_> {
     /// Records what changed while the task ran, and what becomes of it. Returns the task as it is
     /// then. If it is still Verifying, its checks are to run again.
+    ///
+    /// # Errors
+    ///
+    /// Fails if what becomes of it cannot be recorded, and with each error of the store if it
+    /// [is repeated](Self::is_repeated). The task is as it was then.
     pub(super) fn settle(&self, store: &mut EventStore) -> Result<Task, Error> {
         // Before the task ends, so that this is done again if this daemon is killed too.
         // Why the worktree cannot be opened at all is said where its settings are compared.
@@ -75,7 +85,10 @@ impl Left<'_> {
             }
             Err(error) => (Err(error), None, None),
         };
-        let compared = read.and_then(|read| self.record_ref_changes(store, read));
+        let compared = match read.and_then(|read| self.record_ref_changes(store, read)) {
+            Err(error @ Error::EventStore { .. }) if self.is_repeated => return Err(error),
+            compared => compared,
+        };
         if let Err(error) = &compared {
             tracing::error!(
                 project = self.project.as_str(),
@@ -86,7 +99,10 @@ impl Left<'_> {
             );
         }
         let mut change = match (self.task.state, compared) {
-            (TaskState::Running, compared) => self.end_agent(ended, stopped, compared.err())?,
+            (TaskState::Running, compared) => {
+                let end = self.end_agent(ended, stopped)?;
+                self.end_run(store, end, compared.err())?
+            }
             (TaskState::Verifying, Ok(task)) if task.state != TaskState::Verifying => {
                 return Ok(task);
             }
@@ -98,10 +114,13 @@ impl Left<'_> {
                     (_, None) => self.check_again(store, compared.err())?,
                 }
             }
-            _ => match stopped {
-                Some(by) => self.stop(by, "")?,
-                None => self.crash(REASON.to_owned())?,
-            },
+            (_, compared) => {
+                let end = match stopped {
+                    Some(by) => self.stop(by, "")?,
+                    None => self.crash(REASON.to_owned())?,
+                };
+                self.end_run(store, end, compared.err())?
+            }
         };
         if change.to == TaskState::Verifying {
             // The checks can wait for hours until their project is started. What a person changes
@@ -159,20 +178,19 @@ impl Left<'_> {
     }
 
     /// The end of the Running task, whose agent `ended` so, and which was `stopped` by somebody, as
-    /// far as that is known. `not_compared` is why nobody knows whether the settings changed.
+    /// far as that is known.
     fn end_agent(
         &self,
         ended: Option<StateChanged>,
         stopped: Option<StopOf>,
-        not_compared: Option<Error>,
     ) -> Result<StateChanged, Error> {
         // What a successful agent left is not committed yet, and nothing is committed here.
         let after = " after the agent had finished";
-        let mut change = match (ended, stopped) {
+        Ok(match (ended, stopped) {
             // The user stopped it before it was recorded, so no other run may follow.
-            (Some(ended), Some(StopOf::User)) if ended.failure.is_some() => {
-                let reason = format!("{}; the user stopped the task", ended.reason);
-                StateChanged::new(self.task.state, Trigger::Interrupted, reason)?
+            (Some(mut ended), Some(StopOf::User)) if ended.lets_nook_go_on() => {
+                ended.stop_by_user();
+                ended
             }
             (Some(ended), _) if ended.to != TaskState::Verifying => ended,
             (ended, Some(by)) => self.stop(by, if ended.is_some() { after } else { "" })?,
@@ -188,12 +206,24 @@ impl Left<'_> {
                 // was gone, and what it changed was compared before the next one was to start.
                 change.with_failure((!self.task.talks).then_some(Failure::Agent))
             }
-        };
+        })
+    }
+
+    /// The `end` of the run, after which a resume that never came to its agent is tried again.
+    /// Nothing follows by itself while a process of it may still run, nor if nobody knows whether
+    /// the settings changed or who stopped the task, which `not_compared` tells.
+    fn end_run(
+        &self,
+        store: &EventStore,
+        end: StateChanged,
+        not_compared: Option<Error>,
+    ) -> Result<StateChanged, Error> {
+        let mut change = store.end_of_start(self.task.id, end)?;
         let compared = not_compared.map(|error| why_not_compared(&error));
-        if change.failure.is_some()
+        if change.lets_nook_go_on()
             && let Some(why) = self.still_runs.clone().or(compared)
         {
-            change.failure = None;
+            (change.failure, change.limit_step) = (None, None);
             change.reason = format!("{}; {why}", change.reason);
         }
         Ok(change)

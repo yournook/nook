@@ -10,7 +10,7 @@
   │ GitHub                 │ c recheck   Only the gates run again.           │s
   │ Issues                 │ C change    Its priority and earlier tasks.     │m
   │ Agents                 │ E edit, add What it or its next retry is told.  │m
-  │ Keys                   │ s stop      Stops the agent or the gates.       │m
+  │ Keys                   │ s stop      Stops a run, or a planned resume.   │m
  Q│                        │ D drop      Ends it. Keeps its branch and logs. │
   │                        │ o           What every run was asked and told.  │m
  R│                        │ e           Shows the other output of a log.    │

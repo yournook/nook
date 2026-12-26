@@ -4,6 +4,7 @@
 use std::collections::BTreeSet;
 use std::time::SystemTime;
 
+use nook_client::clock::Now;
 use nook_client::text::{MADE_ADVICE, NOT_FOUND, WAITS_FOR_YOU, made_rule, one_line, quiet};
 use nook_core::commits::TaskCommit;
 use nook_core::config::OnFail;
@@ -724,7 +725,7 @@ pub(crate) struct Status {
 }
 
 impl Status {
-    pub(crate) fn of(overview: &Task, details: &Details, looked: &Looked, now: SystemTime) -> Self {
+    pub(crate) fn of(overview: &Task, details: &Details, looked: &Looked, now: Now<'_>) -> Self {
         let approved = || {
             overview.previous_state == Some(TaskState::NeedsReview)
                 // A conversation that changed nothing leaves the approval as it was.
@@ -732,7 +733,7 @@ impl Status {
         };
         let more = match overview.state {
             TaskState::Running if overview.interactive || overview.waits_for_user() => {
-                quiet(overview.activity, now).unwrap_or_default()
+                quiet(overview.activity, now.at).unwrap_or_default()
             }
             TaskState::NeedsReview => {
                 let (total, left) = details.signals(looked);
@@ -1755,6 +1756,7 @@ fn log_of(details: &TaskDetails, step: &str) -> Show {
 mod tests {
     use std::time::Duration;
 
+    use nook_core::activity::Activity;
     use nook_core::config::OnFail;
     use nook_core::dependency::{Blocker, BlockerStatus};
     use nook_core::event::{
@@ -2958,7 +2960,7 @@ mod tests {
             screen(&mut app);
             let details = app.details.as_ref().unwrap();
             let looked = &app.spaces.shown().looked;
-            let status = super::Status::of(&overview, details, looked, now());
+            let status = super::Status::of(&overview, details, looked, here());
             (status.more, status.next)
         };
         let by_itself = "next: the agent, by itself";
@@ -2983,6 +2985,29 @@ mod tests {
             ..failed_with_retries(2, None)
         });
         assert_eq!(more, failed);
+    }
+
+    #[test]
+    fn of_a_conversation_and_of_an_agent_that_waits_only_how_long_it_is_quiet_is_said() {
+        for (interactive, waits_for_user, more) in [
+            (true, false, "quiet 4m"),
+            (false, true, "quiet 4m"),
+            (false, false, "the agent works · quiet 4m"),
+        ] {
+            let mut overview = task(1, TaskState::Running, "ready", 600);
+            overview.interactive = interactive;
+            overview.activity = Some(Activity {
+                last_output: Some(now() - Duration::from_mins(4)),
+                last_operation: None,
+                waits_for_user,
+            });
+            let mut app = of_pull_request(overview.clone());
+            screen(&mut app);
+            let details = app.details.as_ref().unwrap();
+            let looked = &app.spaces.shown().looked;
+            let status = super::Status::of(&overview, details, looked, here());
+            assert_eq!(status.more, more, "{interactive} {waits_for_user}");
+        }
     }
 
     #[test]

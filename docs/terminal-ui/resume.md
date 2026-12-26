@@ -16,6 +16,7 @@ To let the agent repair a gate or a pull request, [`f`](fix.md) is shorter: it w
 - **After `T`, the field can have a text already:** your reason if you rejected the task, or after [a usage limit](usage.md#when-a-limit-is-reached) that the agent is to go on from its changes. You can change it. After `t` the field is empty, because the agent is told your reason anyway and remembers its work.
 - **The agent** of a resume is the one that has the conversation, even if the last run was to be one of another agent. For a retry you can choose another one.
 - **The account** of a resume is the one in which the conversation began, also if you chose [another one](accounts.md) since. A retry uses the chosen one. If the task stopped at a limit and there is another account, the dialog says which account it waits for.
+- **At a usage limit,** the dialog says when the limit ends, and whether [Nook resumes the task by itself](usage.md#a-task-that-waits-for-its-limit) after that. `enter` resumes it now.
 - **A dropped task** gets a new worktree from its branch, which has the changes.
 
 ## When the task cannot be resumed

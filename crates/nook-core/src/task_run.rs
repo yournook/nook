@@ -10,9 +10,11 @@
 use std::path::PathBuf;
 use std::pin::pin;
 use std::sync::Arc;
+use std::time::Duration;
 
 use tokio::sync::watch;
 use tokio::task::spawn_blocking;
+use tokio::time::sleep;
 
 use crate::Error;
 use crate::account::Accounts;
@@ -52,6 +54,9 @@ use crate::task_log;
 use crate::terminal::Host;
 use crate::transition::Trigger;
 use crate::worktree::{self, Preparation, Teardown};
+
+/// How often a run looks whether something else still works in the repository.
+const POLL: Duration = Duration::from_millis(50);
 
 /// One run of a task, with the configuration as it was when the run started. A
 /// later change of a `nook.toml` does not reach it. The first run and a retry start
@@ -176,6 +181,7 @@ impl TaskRun<'_> {
             prompt: prompt.as_deref(),
             conversation: history.goes_on_in(),
             if_gone: if_gone.as_deref(),
+            anew_because: None,
             environment: &self.environment.of_task(task.id, self.project),
             accounts: self.accounts,
             logs: &self.logs(task),
@@ -184,6 +190,7 @@ impl TaskRun<'_> {
             refs: &RefWatch::default(),
             during: None,
             watch: &watch,
+            look: agent::LOOK,
         };
         let around = Around {
             history: &history,
@@ -258,7 +265,7 @@ impl TaskRun<'_> {
                     environment: &environment,
                     refs: &before.heard,
                     during: during.as_ref(),
-                    ..run
+                    ..run.clone()
                 },
                 given,
             };
@@ -276,9 +283,14 @@ impl TaskRun<'_> {
                 let left = self.left(task, history, compared);
                 let conversation =
                     agent::converse(supervisor, store, ready, host, cancel, left, unchanged);
-                Ran::Over(Box::new(Box::pin(conversation).await?))
+                let task = Box::new(Box::pin(conversation).await?);
+                // The worktree is gone, and with it the settings to compare. It was done before.
+                let is_compared = task.state == TaskState::Dropped;
+                Ran::Over { task, is_compared }
             } else {
-                let is_changed = async { compared.await == Compared::Changed };
+                // Without the comparison, the next agent gets the text again, which does no harm.
+                let is_changed =
+                    async { self.is_free().await && compared.await == Compared::Changed };
                 let refs = self.changed_refs(task, &before);
                 let (supervisor, cancel) = (self.supervisor, self.interruption());
                 let work = agent::run(
@@ -286,22 +298,14 @@ impl TaskRun<'_> {
                 );
                 Box::pin(work).await?
             };
-            let ended = match ran {
-                Ran::Over(ended) => *ended,
+            match ran {
+                Ran::Over { task, is_compared } => {
+                    return Ok((!is_compared).then_some((*task, before)));
+                }
                 Ran::Anew(reason) => {
                     run.start_anew(&reason);
-                    continue;
                 }
-            };
-            // The worktree of a dropped one is gone, and with it the settings to compare. They were
-            // compared before it was removed. What an agent changed that failed by itself was
-            // recorded before the failure.
-            let is_compared = match ended.state {
-                TaskState::Dropped => true,
-                TaskState::Error => !talks && ended.retries.failure().is_some(),
-                _ => false,
-            };
-            return Ok((!is_compared).then_some((ended, before)));
+            }
         }
     }
 
@@ -876,6 +880,28 @@ impl TaskRun<'_> {
                 "could not compare the refs"
             );
         })
+    }
+
+    /// Waits until nothing else works in the repository, and returns `true` then. It is `false` if
+    /// the user stops the task before that, because they do not wait for other work.
+    async fn is_free(&self) -> bool {
+        let mut interruption = pin!(self.interruption());
+        loop {
+            let lock = self.nook.project_lock(self.project);
+            // It does not wait for the lock, because nothing can end such a wait. It would go on
+            // after the end of the task, and take the lock at some time.
+            let is_locked = spawn_blocking(move || {
+                // If this fails, the comparison finds that out too, and says so.
+                matches!(ProjectLock::try_acquire(&lock), Ok(None))
+            });
+            if !is_locked.await.expect("looking at a lock does not panic") {
+                return true;
+            }
+            tokio::select! {
+                () = interruption.as_mut() => return false,
+                () = sleep(POLL) => {}
+            }
+        }
     }
 
     /// The log directory of the last run of `task`.

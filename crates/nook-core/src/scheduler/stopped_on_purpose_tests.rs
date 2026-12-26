@@ -8,6 +8,7 @@ use nook_test_support::{TempHome, TestRepo, wait_until_exists};
 
 use super::fixture::{App, until};
 use super::restarted_checks_tests::{app_in, kill, restart, stop_at_once};
+use crate::event::{Event, RecordedEvent};
 use crate::lock::ProjectLock;
 use crate::recovery::kept::StopOf;
 use crate::store::fixture::created;
@@ -25,7 +26,8 @@ fn started(app: &App) -> Vec<String> {
 }
 
 /// A project that retries a failed agent, and a task of it that is at `step`. Each step says that it
-/// has started, and waits for the file with its name in the home.
+/// has started, and waits for the file with its name in the home. The gate fails if the file `fails`
+/// is there.
 async fn app_at(step: &str) -> (App, TaskId) {
     let home = TempHome::new();
     let at = |name: &str| format!("'{}'", home.path().join(name).display());
@@ -33,6 +35,7 @@ async fn app_at(step: &str) -> (App, TaskId) {
         let waits = wait_until_exists(&at(name));
         format!("echo {name} >> {}; {waits}", at("started"))
     });
+    let gate = format!("{gate}; [ ! -e {} ]", at("fails"));
     let toml = format!(
         "[retry]\nmax = 2\nwait = \"1h\"\n\
          [worktree]\nsetup = '''{setup}'''\n\
@@ -181,6 +184,35 @@ async fn a_task_is_stopped_also_if_that_cannot_be_kept() {
         assert_eq!(stopped.state, TaskState::Error);
         let says = "interrupted by the user";
         assert!(stopped.reason.ends_with(says), "{}", stopped.reason);
+    }
+}
+
+/// What changed is compared after the last check, and nothing asks for a stop anymore then.
+#[tokio::test]
+async fn a_task_whose_checks_fail_while_the_user_stops_it_is_not_retried() {
+    for stops in [false, true] {
+        let (app, id) = app_at("gate").await;
+        // The settings are compared under it, so the run gets no further than that.
+        let lock = ProjectLock::acquire(&app.nook.project_lock(&app.project)).unwrap();
+        for file in ["fails", "gate"] {
+            fs::write(app.home.path().join(file), "").unwrap();
+        }
+        let store = app.open_store();
+        let is_result = |it: &RecordedEvent| matches!(it.event, Event::CheckResult(_));
+        let has_failed = || store.events(id).unwrap().iter().any(is_result);
+        until("the check has failed", has_failed).await;
+        if stops {
+            let project = app.project.clone();
+            app.scheduler.interrupt_active(project, id).unwrap();
+        }
+        drop(lock);
+
+        let failed = app.end(id).await;
+
+        assert_eq!(failed.state, TaskState::Failed, "{}", failed.reason);
+        assert_eq!(failed.next_start().is_none(), stops, "{}", failed.reason);
+        let says = failed.reason.ends_with("; the user stopped the task");
+        assert_eq!(says, stops, "{}", failed.reason);
     }
 }
 

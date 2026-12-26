@@ -6,14 +6,14 @@ use std::os::unix::fs::OpenOptionsExt as _;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::thread::sleep;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use rustix::fs::OFlags;
 
 use crate::process::output;
 
-/// How long the readers may take to end.
-const LIMIT: Duration = Duration::from_secs(20);
+/// How often the readers are let go on. With the pauses, that takes about 20 seconds.
+const TRIES: usize = 100;
 
 /// A file that keeps whoever reads it waiting, until this is dropped. It is empty then, so nothing
 /// that a test started waits longer than the test, also if the test fails.
@@ -54,17 +54,17 @@ impl SilentFile {
         writes
             .write(true)
             .custom_flags(OFlags::NONBLOCK.bits().cast_signed());
-        let (end, mut moment) = (Instant::now() + LIMIT, Duration::from_millis(1));
-        while let Ok(opened) = writes.open(&pipe) {
-            if Instant::now() > end {
-                return Err(io::Error::other("somebody still reads it"));
-            }
+        let mut moment = Duration::from_millis(1);
+        for _ in 0..TRIES {
+            let Ok(opened) = writes.open(&pipe) else {
+                return fs::remove_file(&pipe);
+            };
             sleep(moment);
             drop(opened);
             sleep(moment);
-            moment = (moment * 2).min(Duration::from_millis(100));
+            moment = moment.saturating_mul(2).min(Duration::from_millis(100));
         }
-        fs::remove_file(&pipe)
+        Err(io::Error::other("somebody still reads it"))
     }
 }
 

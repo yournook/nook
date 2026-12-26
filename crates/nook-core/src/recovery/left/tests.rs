@@ -315,7 +315,12 @@ fn an_agent_whose_settings_cannot_be_compared_is_not_retried_and_says_why() {
 fn a_setting_that_the_agent_changed_is_found() {
     let mut fixture = Fixture::running();
     fixture.change_setting();
-    fixture.settle();
+    // It could be compared, so the reason says nothing about that.
+    let ended = fixture.settle();
+    assert_eq!(
+        (&*ended.reason, ended.failure),
+        (NOT_KNOWN, Some(Failure::Agent))
+    );
     let run = fixture.store.history(fixture.id).unwrap().runs.pop();
     let changes = run.unwrap().ref_changes.into_iter();
     let names: Vec<_> = changes

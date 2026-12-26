@@ -20,7 +20,7 @@ These are fields of [one task](../status-json.md#one-task).
 | `base` | string | The branch that it is to be merged into. |
 | `base_commit` | string or null | The last commit of that branch, or null if the branch is gone. |
 | `mergeability` | object | Whether it can be merged. `state` is `clean`, `conflict`, or `unknown` while GitHub has not decided. A `conflict` also has `base_commit`, the commit of the base branch that it conflicts with, and `files`, the paths in conflict, or null if Nook could not find them out. |
-| `checks` | array | Every check of the last commit, also those that GitHub does not require. Each has a `name`; an `outcome`, which is `running`, `running_again` after it failed, `passed`, `failed`, or `cancelled` when it was cancelled or went stale on GitHub; a `url` or null; `job`, the number of its job in GitHub Actions or null; and `log`, the file with the end of the log of a failed job as plain text, without escape sequences, or null. |
+| `checks` | array | Every check of the last commit, also those that GitHub does not require. Each has a `name`; an `outcome`, as below; a `url` or null; `job`, the number of its job in GitHub Actions or null; `log`, the file with the end of the log of a job that did not succeed as plain text, without escape sequences, or null; and `job_end`, how that job ended, which is left out if it passed, if it is not known, or if the check is of another app. |
 | `reviews` | array | The last opinion of every person who can write to the repository. Each has the `id` of the review, its `author`, a `verdict`, which is `approved` or `changes_requested`, and `is_answered`, whether Nook has pushed since. |
 | `comments` | array | The comments of reviews that are not resolved, and those of the conversation. Each has an `author`, a `path` and a `line` or null, a `body`, and `by_member`, which is whether the author is the owner, a member, or a collaborator of the repository, and false if GitHub did not say so yet. |
 | `has_more` | boolean | Whether GitHub has more checks, reviews, or comments than these. |
@@ -28,7 +28,38 @@ These are fields of [one task](../status-json.md#one-task).
 | `rules` | string | What the rules of the repository say about a merge of `commit`, apart from the checks and conflicts: `met`; `needs_approval` if a required approval is missing; `behind` if the branch has to be up to date with `base` and is not; `blocked` for another rule, such as a required check that has not passed; or `unknown` while GitHub has not decided. |
 | `checks_registered` | boolean | Whether GitHub has registered the checks of `commit`: it lists one, or two minutes have passed since Nook pushed the commit, or since GitHub first named it if somebody else pushed it. Until then, a commit without checks may only not have them yet. |
 
-The pull request can be merged now if it is open, has `commit` of the task, has no check that runs or failed, no conflict, and no changes that are requested, if `checks_registered` is true, `is_draft` false, and `rules` is `met`. The terminal UI and `nook status` say this in words, such as `✓ ready to merge`, `✓ checks passed, draft`, or `has other commits, ✓ checks passed`. Nook does not merge the commits of somebody else, because no gate checked them.
+The pull request can be merged now if it is open, has `commit` of the task, has no check that runs, failed, or was cut off, no conflict, and no changes that are requested, if `checks_registered` is true, `is_draft` false, and `rules` is `met`. The terminal UI and `nook status` say this in words, such as `✓ ready to merge`, `✓ checks passed, draft`, or `has other commits, ✓ checks passed`. Nook does not merge the commits of somebody else, because no gate checked them.
+
+The `outcome` of a check:
+
+| Value | Meaning |
+| --- | --- |
+| `running` | It waits or runs. |
+| `running_again` | It runs again after it failed on this commit. |
+| `asked_again` | The user had it [run again](../terminal-ui/rerun-ci.md), and GitHub does not show that yet. Two minutes after that, or after the last job of the commit ended, what it was before is there again. It is not while a job of the commit runs. |
+| `passed` | It passed or was skipped. |
+| `failed` | It failed, or nothing surer is known. |
+| `cut_off` | It has no result: its machine was stopped or never came. For a check of another app, that it was cancelled or went stale. It does not say why. Older versions of Nook called it `cancelled`. |
+
+`job_end`:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `run` | number | The run on GitHub Actions that the job belongs to. |
+| `how` | string | `failed`; `cut_off`; or `cancelled` if it was cancelled while a step ran, by somebody or at its time limit. The `outcome` is then `failed`. |
+| `step` | string or null | The step that did not get to its end, or null if there is none. |
+| `seconds` | number or null | How long the job ran, or null if it never got a machine. |
+| `cut_off_before` | array | One item for each earlier attempt on this commit in which the same check was cut off: how many seconds it ran, or null. |
+
+An item of `ci_reruns`:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `commit` | string | The commit that the checks ran on. |
+| `by` | string | Who asked for it: `user`. Nook never does it on its own. |
+| `checks` | array | The checks that had not succeeded. Each has its `name`, its `job`, the `run` on GitHub Actions, and `was_cut_off`, which is false if it had failed. |
+| `asked_at_ms` | number | When, in milliseconds since 1970 in UTC. |
+| `refused` | object or null | What GitHub refused: the `runs`, and `why` in its words. Null if it refused nothing. |
 
 `pull_request_unreachable`:
 

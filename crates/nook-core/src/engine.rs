@@ -308,6 +308,9 @@ impl Engine {
                 .close_pull_request(project, task, number, reason)
                 .await?
                 .into(),
+            Request::RerunCi { project, task } => {
+                Response::ChecksRunAgain(s.rerun_ci(project, task).await?)
+            }
             Request::DraftIssue { project, task, run } => {
                 Response::IssueDraft(Box::new(s.draft_issue(project, task, run).await?))
             }

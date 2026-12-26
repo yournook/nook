@@ -22,8 +22,8 @@ use nook_core::issue::Issue;
 use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
 use nook_core::pull_request::{
-    Comment, Conflict, Mergeability, PullRequestCheck, PullRequestCheckOutcome, PullRequestState,
-    PullRequestStatus, PullRequestUnreachable, Review, ReviewVerdict, Rules,
+    Comment, Conflict, JobEnd, JobEnded, Mergeability, PullRequestCheck, PullRequestCheckOutcome,
+    PullRequestState, PullRequestStatus, PullRequestUnreachable, Review, ReviewVerdict, Rules,
 };
 use nook_core::queue::Priority;
 use nook_core::reach::{Reach, Reached, RepoGiven, RepoMissing, ReposGiven};
@@ -601,6 +601,13 @@ fn on_github(state: PullRequestState) -> PullRequestStatus {
                 "/home/dev/.nook/projects/app/logs/1/pull-request/{job}.log"
             ))
         }),
+        job_end: job.map(|_| JobEnd {
+            run: 1,
+            how: JobEnded::CutOff,
+            step: Some("Run the tests".to_owned()),
+            seconds: Some(754),
+            cut_off_before: vec![Some(731)],
+        }),
     };
     PullRequestStatus {
         state,
@@ -613,7 +620,7 @@ fn on_github(state: PullRequestState) -> PullRequestStatus {
         }),
         checks: vec![
             check("build", PullRequestCheckOutcome::Passed, None),
-            check("test", PullRequestCheckOutcome::Failed, Some(2)),
+            check("test", PullRequestCheckOutcome::CutOff, Some(2)),
         ],
         reviews: vec![Review {
             id: "PRR_1".to_owned(),

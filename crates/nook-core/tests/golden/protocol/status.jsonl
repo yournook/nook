@@ -703,6 +703,22 @@
     "last_answer_ms": 1700000000456,
     "detail": "no answer after 60 seconds"
   },
+  "ci_reruns": [
+    {
+      "commit": "c0ffee",
+      "by": "user",
+      "checks": [
+        {
+          "name": "test",
+          "job": 2,
+          "run": 1,
+          "was_cut_off": true
+        }
+      ],
+      "asked_at_ms": 1700000000123,
+      "refused": null
+    }
+  ],
   "push_failed": {
     "commit": "c0ffee",
     "detail": "the repository has no remote",

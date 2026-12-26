@@ -25,6 +25,7 @@ pub(crate) use super::pulled::*;
 pub(crate) use super::queue::*;
 pub(crate) use super::reach::*;
 pub(crate) use super::relations::*;
+pub(crate) use super::rerun_ci::*;
 pub(crate) use super::resume::*;
 pub(crate) use super::retry::*;
 pub(crate) use super::review::*;

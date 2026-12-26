@@ -326,8 +326,11 @@ task 14 passed
   resume        no, the agent plain has no `kind`, so Nook does not know how to resume it
   commit        c0ffee
   pull request  https://github.com/yournook/app/pull/40
-  on GitHub     conflicts with main, changes requested, CI failed: test
+  on GitHub     conflicts with main, changes requested, CI cut off 2 times, maybe by the code: test
   no answer     gh: Bad \u{1b}[31mGateway (HTTP 502)
+
+checks on GitHub
+  test  cut off during the step Run the tests; it ran for 12m 34s, and before that it ran for 12m 11s
 
 changed files (2)
   +10 -2  src/lib.rs
@@ -341,6 +344,9 @@ task 15 merged
   commit        c0ffee
   pull request  https://github.com/yournook/app/pull/40
   on GitHub     merged
+
+checks on GitHub
+  test  cut off during the step Run the tests; it ran for 12m 34s, and before that it ran for 12m 11s
 
 changed files (2)
   +10 -2  src/lib.rs

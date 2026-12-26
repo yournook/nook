@@ -57,6 +57,7 @@ mod projects_view;
 mod reach;
 mod reader;
 mod relations;
+mod rerun_ci;
 mod resume;
 mod resume_view;
 mod review;

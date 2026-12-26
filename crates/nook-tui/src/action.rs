@@ -22,6 +22,8 @@ pub(crate) enum Action {
     Change,
     /// Let the agent fix what is wrong with the task or its pull request.
     Fix,
+    /// Run the checks of its pull request on GitHub again that did not succeed.
+    RerunCi,
     /// Let the agent go on in its last conversation, or retry if it cannot.
     Resume,
     /// Run the agent again in a new conversation.
@@ -40,12 +42,13 @@ pub(crate) enum Action {
 
 impl Action {
     /// In the order in which they are offered.
-    pub(crate) const ALL: [Self; 13] = [
+    pub(crate) const ALL: [Self; 14] = [
         Self::Approve,
         Self::Reject,
         Self::Stop,
         Self::Change,
         Self::Fix,
+        Self::RerunCi,
         Self::Resume,
         Self::Retry,
         Self::Update,
@@ -67,7 +70,7 @@ impl Action {
             Self::Retry => &[Trigger::Retry],
             Self::Update => &[Trigger::Update],
             Self::Recheck => &[Trigger::Recheck],
-            Self::Change | Self::PullRequest | Self::Merge | Self::Close => &[],
+            Self::Change | Self::RerunCi | Self::PullRequest | Self::Merge | Self::Close => &[],
             Self::Drop => &[Trigger::Drop],
         }
     }
@@ -86,6 +89,7 @@ impl Action {
             Self::Merge => overview.pull_request_to_merge().is_ok(),
             Self::Close => overview.pull_request_to_close().is_ok(),
             Self::Fix => overview.can_be_fixed(),
+            Self::RerunCi => overview.checks_to_run_again().is_ok(),
             Self::Recheck | Self::Update if overview.rejection().is_some() => false,
             // The table knows the state now, and not the one before a conversation was gone.
             Self::Recheck | Self::Update if !self.is_allowed_in(overview.verdict_state()) => false,
@@ -98,6 +102,16 @@ impl Action {
     pub(crate) fn offered(overview: &Task) -> Vec<Self> {
         let mut all = Self::ALL.to_vec();
         all.retain(|action| action.is_possible(overview));
+        if all.contains(&Self::RerunCi) {
+            // They have the same key, and the dialog of the first leads to the other.
+            all.retain(|action| *action != Self::Recheck);
+        }
+        let both = [Self::Fix, Self::RerunCi];
+        if overview.runs_ci_again_first()
+            && let Some(fix) = all.windows(2).position(|two| two == both)
+        {
+            all.swap(fix, fix + 1);
+        }
         if Self::Resume.is_beside_a_decision(overview) {
             // In 80 columns the last ones have no room, and what decides about the result needs it.
             all.retain(|action| *action != Self::Resume);
@@ -112,9 +126,21 @@ impl Action {
         self == Self::Resume && self.is_possible(overview) && !Self::Retry.is_possible(overview)
     }
 
-    /// What `key` does to a task, or would do if the task allowed it.
-    pub(crate) fn of_key(key: char) -> Option<Self> {
-        Self::ALL.into_iter().find(|action| action.key() == key)
+    /// What `key` does to the task `overview`, or would do if the task allowed it. The checks
+    /// on GitHub and the gates run again with the same key. The gates of a task that passed
+    /// never do, so it says what there is to say about the checks.
+    pub(crate) fn of_key(key: char, overview: Option<&Task>) -> Option<Self> {
+        let action = Self::ALL.into_iter().find(|action| action.key() == key)?;
+        let is_about_ci = |overview: &Task| {
+            Self::RerunCi.is_possible(overview)
+                || overview.state == TaskState::Passed && overview.pull_request.is_some()
+        };
+        let is_about_gates = action == Self::RerunCi && !overview.is_some_and(is_about_ci);
+        Some(if is_about_gates {
+            Self::Recheck
+        } else {
+            action
+        })
     }
 
     /// The key, as it is shown.
@@ -128,7 +154,7 @@ impl Action {
             Self::Resume => "t",
             Self::Retry => "T",
             Self::Update => "U",
-            Self::Recheck => "c",
+            Self::RerunCi | Self::Recheck => "c",
             Self::PullRequest => "p",
             Self::Merge => "m",
             Self::Close => "X",
@@ -148,6 +174,7 @@ impl Action {
             Self::Stop => "stop",
             Self::Change => "change",
             Self::Fix => "fix",
+            Self::RerunCi => "rerun-ci",
             Self::Resume => "resume",
             Self::Retry => "retry",
             Self::Update => "update",
@@ -163,6 +190,7 @@ impl Action {
     /// A small button for it.
     pub(crate) fn button(self) -> Button {
         let name = match self {
+            Self::RerunCi => "run CI again",
             Self::PullRequest => "pull request",
             Self::Close => "close PR",
             _ => self.name(),
@@ -194,6 +222,7 @@ impl Action {
             Self::Stop => "stopped",
             Self::Change => "changed",
             Self::Fix => "fixed",
+            Self::RerunCi => "run again on GitHub",
             Self::Resume => "resumed",
             Self::Retry => "run again",
             Self::Update => "updated",
@@ -212,6 +241,7 @@ impl Action {
             Self::Reject | Self::Stop | Self::Close | Self::Drop => Hue::Red,
             Self::Change
             | Self::Fix
+            | Self::RerunCi
             | Self::Resume
             | Self::Retry
             | Self::Update

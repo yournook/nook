@@ -215,6 +215,7 @@ impl App {
                     problems: overview.pull_request_problems(),
                     readiness: overview.pull_request_readiness(),
                     other_commits: overview.about_other_commits(),
+                    reruns: &[],
                     issue: overview.issue.as_ref(),
                     branch: &overview.branch,
                     commits: 0,

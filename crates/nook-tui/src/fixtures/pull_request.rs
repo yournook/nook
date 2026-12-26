@@ -72,6 +72,7 @@ pub(crate) fn with_check(
         url: None,
         job: None,
         log: None,
+        job_end: None,
     });
     status
 }

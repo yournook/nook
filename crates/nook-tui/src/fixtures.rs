@@ -60,6 +60,7 @@ mod pulled;
 mod queue;
 mod reach;
 mod relations;
+mod rerun_ci;
 mod resume;
 mod retry;
 mod review;
@@ -396,6 +397,7 @@ pub(crate) fn results(overview: &Task) -> Results {
         pull_request: overview.pull_request.clone(),
         pull_request_status: overview.pull_request_status.clone(),
         pull_request_unreachable: overview.pull_request_unreachable.clone(),
+        ci_reruns: Vec::new(),
         push_failed: overview.push_failed.clone(),
         issue_write_failed: None,
         issue: overview.issue.clone(),

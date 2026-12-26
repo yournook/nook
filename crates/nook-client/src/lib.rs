@@ -488,6 +488,8 @@ fn has_hung_up(error: &io::Error) -> bool {
             io::ErrorKind::UnexpectedEof
                 | io::ErrorKind::ConnectionReset
                 | io::ErrorKind::BrokenPipe
+                // What macOS can answer a moment after the daemon has closed.
+                | io::ErrorKind::NotConnected
         )
 }
 
@@ -843,6 +845,16 @@ mod tests {
         let attempt = attempt.expect("a closed connection should be no error");
 
         assert!(matches!(attempt, Attempt::Stopping), "{attempt:?}");
+    }
+
+    #[test]
+    fn a_socket_that_is_not_connected_anymore_was_closed_by_the_daemon() {
+        for errno in [Errno::NOTCONN, Errno::CONNRESET, Errno::PIPE, Errno::INVAL] {
+            assert!(has_hung_up(&errno.into()), "{errno}");
+        }
+        for errno in [Errno::ACCESS, Errno::AGAIN] {
+            assert!(!has_hung_up(&errno.into()), "{errno}");
+        }
     }
 
     #[test]

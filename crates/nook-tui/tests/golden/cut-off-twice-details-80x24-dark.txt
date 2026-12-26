@@ -1,0 +1,291 @@
+ nook app  ? help                   6 need you  4/4 running  1 queued  3 closed
+ ┏━ 4 of 6  Delete accounts never confirmed ━━━━━━━━━━━ task 12 · 2h ━ ? ━ ✕ ━┓
+ ┃ ✓ agent ─ ✓ gates ─ - you ─ ? PR            fix gives the log to the agent ┃
+ ┃ ? undecided  PR #40 CI cut off 2 times, maybe by the code…  tab next task  ┃
+ ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
+ ┃│ asked  from GitHub                                                       │┃
+ ┃│   #47 Delete accounts that were never confirmed                   claude │┃
+ ┃│ pull request  check cut off                                              │┃
+ ┃│ ▸ #40 Delete accounts never confirmed                                    │┃
+ ┃│ logs                                                                     │┃
+ ┃│   setup                                                                  │┃
+ ┃│   agent                                                                  │┃
+ ┃╰──────────────────────────────────────────────────────────────────────────╯┃
+ ┃╭─ pull request #40 ───────────────────────────────────────────────────────╮┃
+ ┃│ Delete accounts never confirmed                                          │┃
+ ┃│ check cut off, nook/12 into main                                         │┃
+ ┃│ closes issue #47                                                         │┃
+ ┃│                                                                          │┃
+ ┃│ checks on GitHub  ✓ build  ○ Try mutants (9) cut off 2 times, maybe by   │┃
+ ┃╰────────────────────────────────────────────────────────────── 1-5 of 13 ─╯┃
+ ┃                                                                            ┃
+ ┃  space keys   q close   f fix   c run CI again   i talk   m no merge       ┃
+ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  space keys   enter open   f fix   c run CI again   i talk   X close PR
+--- styles
+0:0-0 on #1c1c2b
+0:1-4 #5b4e74 on #1c1c2b bold
+0:5-5 on #1c1c2b
+0:6-8 #5b5e73 on #1c1c2b bold
+0:9-9 on #1c1c2b
+0:10-10 on #252536
+0:11-11 #6b635b on #252536 bold
+0:12-12 on #252536
+0:13-16 #5b5e73 on #252536
+0:17-17 on #252536
+0:18-34 on #1c1c2b
+0:35-35 on #6b635b
+0:36-36 #191927 on #6b635b bold
+0:37-37 on #6b635b
+0:38-41 #191927 on #6b635b bold
+0:42-42 on #6b635b
+0:43-45 #191927 on #6b635b bold
+0:46-46 on #6b635b
+0:47-47 on #1c1c2b
+0:48-50 hover on #1c1c2b
+0:51-51 on #1c1c2b
+0:52-58 hover on #1c1c2b
+0:59-60 on #1c1c2b
+0:61-61 hover on #1c1c2b
+0:62-62 on #1c1c2b
+0:63-68 hover on #1c1c2b
+0:69-70 on #1c1c2b
+0:71-71 hover on #1c1c2b
+0:72-72 on #1c1c2b
+0:73-78 hover on #1c1c2b
+0:79-79 on #1c1c2b
+1:1-2 yellow
+1:4-4 yellow bold
+1:6-7 yellow bold
+1:9-9 yellow bold
+1:12-17 yellow bold
+1:19-26 yellow bold
+1:28-32 yellow bold
+1:34-42 yellow bold
+1:44-54 yellow
+1:56-59 dim
+1:61-62 dim
+1:64-64 dim
+1:66-67 dim
+1:69-69 yellow
+1:70-70 on surface
+1:71-71 yellow on surface bold
+1:72-72 on surface
+1:73-73 yellow
+1:74-74 on surface
+1:75-75 on surface bold
+1:76-76 on surface
+1:77-78 yellow
+2:1-1 yellow
+2:3-3 green
+2:5-9 green
+2:11-11 line
+2:13-13 green
+2:15-19 green
+2:21-21 line
+2:23-23 dim
+2:25-27 dim
+2:29-29 line
+2:31-31 yellow bold
+2:33-34 yellow bold
+2:47-49 dim
+2:51-55 dim
+2:57-59 dim
+2:61-63 dim
+2:65-66 dim
+2:68-70 dim
+2:72-76 dim
+2:78-78 yellow
+3:1-1 yellow
+3:2-2 on panel
+3:3-3 yellow on panel bold
+3:4-4 on panel
+3:5-13 yellow on panel bold
+3:14-15 on panel
+3:16-17 on panel underlined
+3:18-18 on panel
+3:19-21 on panel underlined
+3:22-61 on panel
+3:62-62 on surface
+3:63-65 yellow on surface bold
+3:66-76 on surface
+3:77-77 on panel
+3:78-78 yellow
+4:1-3 yellow
+4:5-8 yellow bold
+4:10-78 yellow
+5:0-0 on #252536
+5:1-2 yellow
+5:4-8 blue bold
+5:11-14 blue bold
+5:16-21 blue bold
+5:77-78 yellow
+5:79-79 on #252536
+6:1-2 yellow
+6:6-8 underlined
+6:70-75 dim
+6:77-78 yellow
+7:1-2 yellow
+7:4-7 blue bold
+7:9-15 blue bold
+7:18-22 blue bold
+7:24-26 blue bold
+7:28-30 blue bold
+7:77-78 yellow
+8:1-2 yellow
+8:3-3 on surface
+8:4-4 blue on surface
+8:5-5 on surface
+8:6-8 on surface bold | underlined
+8:9-9 on surface
+8:10-15 on surface bold
+8:16-16 on surface
+8:17-24 on surface bold
+8:25-25 on surface
+8:26-30 on surface bold
+8:31-31 on surface
+8:32-40 on surface bold
+8:41-76 on surface
+8:77-78 yellow
+9:1-2 yellow
+9:4-7 blue bold
+9:77-78 yellow
+10:1-2 yellow
+10:77-78 yellow
+11:1-2 yellow
+11:77-78 yellow
+12:1-78 yellow
+13:1-1 yellow
+13:2-3 line
+13:5-8 blue bold | underlined
+13:10-16 blue bold | underlined
+13:18-20 blue bold | underlined
+13:22-77 line
+13:78-78 yellow
+14:1-1 yellow
+14:2-2 line
+14:77-77 line
+14:78-78 yellow
+15:1-1 yellow
+15:2-2 line
+15:4-8 yellow
+15:10-12 yellow
+15:14-17 yellow
+15:19-25 yellow
+15:27-30 yellow
+15:32-35 yellow
+15:77-77 line
+15:78-78 yellow
+16:1-1 yellow
+16:2-2 line
+16:11-15 underlined
+16:17-19 underlined
+16:77-77 line
+16:78-78 yellow
+17:1-1 yellow
+17:2-2 line
+17:77-77 line
+17:78-78 yellow
+18:1-1 yellow
+18:2-2 line
+18:4-9 red
+18:11-12 red
+18:14-19 red
+18:22-22 red
+18:24-28 red
+18:31-31 red
+18:33-35 red
+18:37-43 red
+18:45-47 red
+18:49-51 red
+18:53-55 red
+18:57-57 red
+18:59-64 red
+18:66-70 red
+18:72-73 red
+18:77-77 line
+18:78-78 yellow
+19:1-1 yellow
+19:2-64 line
+19:66-68 dim
+19:70-71 dim
+19:73-74 dim
+19:76-77 line
+19:78-78 yellow
+20:1-1 yellow
+20:78-78 yellow
+21:1-1 yellow
+21:2-2 on panel
+21:3-3 on surface
+21:4-8 yellow on surface bold
+21:9-14 on surface
+21:15-15 on panel
+21:16-16 on surface
+21:17-17 yellow on surface bold
+21:18-24 on surface
+21:25-25 on panel
+21:26-26 on surface
+21:27-27 yellow on surface bold
+21:28-32 on surface
+21:33-33 on panel
+21:34-34 on surface
+21:35-35 yellow on surface bold
+21:36-49 on surface
+21:50-50 on panel
+21:51-51 on surface
+21:52-52 yellow on surface bold
+21:53-58 on surface
+21:59-59 on panel
+21:60-60 on surface
+21:61-61 dim on surface
+21:62-62 on surface
+21:63-64 dim on surface
+21:65-65 on surface
+21:66-70 dim on surface
+21:71-71 on surface
+21:72-77 on panel
+21:78-78 yellow
+22:1-78 yellow
+23:0-0 on #1c1c2b
+23:1-1 on #252536
+23:2-6 #6b635b on #252536 bold
+23:7-7 on #252536
+23:8-11 #5b5e73 on #252536
+23:12-12 on #252536
+23:13-13 on #1c1c2b
+23:14-14 on #252536
+23:15-19 #6b635b on #252536 bold
+23:20-20 on #252536
+23:21-24 #5b5e73 on #252536
+23:25-25 on #252536
+23:26-26 on #1c1c2b
+23:27-27 on #252536
+23:28-28 #6b635b on #252536 bold
+23:29-29 on #252536
+23:30-32 #5b5e73 on #252536
+23:33-33 on #252536
+23:34-34 on #1c1c2b
+23:35-35 on #252536
+23:36-36 #6b635b on #252536 bold
+23:37-37 on #252536
+23:38-40 #5b5e73 on #252536
+23:41-41 on #252536
+23:42-43 #5b5e73 on #252536
+23:44-44 on #252536
+23:45-49 #5b5e73 on #252536
+23:50-50 on #252536
+23:51-51 on #1c1c2b
+23:52-52 on #252536
+23:53-53 #6b635b on #252536 bold
+23:54-54 on #252536
+23:55-58 #5b5e73 on #252536
+23:59-59 on #252536
+23:60-60 on #1c1c2b
+23:61-61 on #252536
+23:62-62 #6b635b on #252536 bold
+23:63-63 on #252536
+23:64-68 #5b5e73 on #252536
+23:69-69 on #252536
+23:70-71 #5b5e73 on #252536
+23:72-72 on #252536
+23:73-79 on #1c1c2b

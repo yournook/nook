@@ -39,6 +39,7 @@ pub(crate) fn all() -> Samples {
                 },
             ],
             only_check: true,
+            file: None,
         }],
         responses: vec![
             Response::TasksRequested {

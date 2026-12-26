@@ -21,6 +21,7 @@ use crate::event::{
     DiffSummary, IssueChange, LeftProcess, MadeEntry, NoteIssue, OperationRefused, PullRequest,
     PushFailed, RefChange, Risk, Signal, UpdateConflict, unix_millis,
 };
+use crate::file_plan::PlaceInFile;
 use crate::fix::Fault;
 use crate::issue::Issue;
 use crate::limit::{self, GateLimit};
@@ -71,6 +72,9 @@ pub struct TaskReport {
     /// What Nook did and will do to start it again by itself.
     #[serde(flatten)]
     pub starts: Box<StartReport>,
+    /// The file that it was created from, unless that has dropped it since.
+    #[serde(default)]
+    pub from_file: Option<Box<PlaceInFile>>,
 }
 
 impl From<Task> for TaskReport {
@@ -78,6 +82,7 @@ impl From<Task> for TaskReport {
         Self {
             about_earlier: task.about_earlier(),
             starts: Box::new(StartReport::of(&task)),
+            from_file: task.from_file.map(|from| Box::new((*from).into())),
             id: task.id,
             branch: task.branch,
             state: task.state,
@@ -186,7 +191,8 @@ pub struct TaskDetails {
     /// Why Nook did not push the commit on its own, if it tried and failed.
     pub push_failed: Option<PushFailed>,
     /// Why the issue does not have the current state of the task, if Nook tried to write it
-    /// there and failed. It tries again.
+    /// there and failed. It tries again. Also why an issue that the task has left does not say
+    /// so.
     pub issue_write_failed: Option<String>,
     /// The conflict that keeps newer changes of the earlier tasks out of the branch, if
     /// there is one. Only the daemon needs it, to plan a fix.
@@ -582,10 +588,13 @@ pub(crate) fn details_and<T>(
     // reported as ended without its last results.
     let task = store.task(id)?;
     let history = store.history(id)?;
-    let report = store.issue_report(id)?;
+    let reports = store.issue_reports_of(id)?;
+    let number = task.issue_number();
+    let problems = reports.iter().filter_map(|it| it.describe_problem(number));
+    let problems: Vec<_> = problems.collect();
     let also = also(&task, &history);
     let details = TaskDetails {
-        issue_write_failed: report.and_then(|report| report.problem),
+        issue_write_failed: (!problems.is_empty()).then(|| problems.join("; ")),
         ..describe(task, logs, history)
     };
     Ok((details, also))

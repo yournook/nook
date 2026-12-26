@@ -1,0 +1,463 @@
+{
+  "type": "run_all",
+  "project": "app",
+  "tasks": [
+    {
+      "prompt": "Add the table"
+    }
+  ],
+  "only_check": false,
+  "file": {
+    "path": "plans/app.toml",
+    "again": true,
+    "is_unclear": true
+  }
+}
+{
+  "type": "run_all",
+  "project": "app",
+  "tasks": [
+    {
+      "prompt": "Add the table"
+    }
+  ],
+  "only_check": false,
+  "file": {
+    "path": "plans/app.toml",
+    "seen": [
+      {
+        "what": "create",
+        "task": null,
+        "name": "docs",
+        "title": "Use the table",
+        "fields": []
+      },
+      {
+        "what": "change",
+        "task": 7,
+        "name": "api",
+        "title": "Use the table",
+        "fields": [
+          {
+            "key": "prompt",
+            "from": null,
+            "to": "Use the table"
+          },
+          {
+            "key": "issue",
+            "from": "#52",
+            "to": "#53"
+          },
+          {
+            "key": "after",
+            "from": "\"table\", 5",
+            "to": null
+          },
+          {
+            "key": "priority",
+            "from": "normal",
+            "to": "urgent"
+          },
+          {
+            "key": "agent",
+            "from": "plain",
+            "to": null
+          },
+          {
+            "key": "scope",
+            "from": null,
+            "to": "src/**, docs/**"
+          },
+          {
+            "key": "branch",
+            "from": null,
+            "to": "feature/x"
+          },
+          {
+            "key": "title",
+            "from": "Fix it",
+            "to": null
+          }
+        ]
+      },
+      {
+        "what": "keep_started",
+        "task": 5,
+        "name": "table",
+        "title": "Use the table",
+        "fields": [
+          {
+            "key": "title",
+            "from": null,
+            "to": "Fix it"
+          }
+        ]
+      },
+      {
+        "what": "keep_closed",
+        "task": 6,
+        "name": "ui",
+        "title": "Use the table",
+        "fields": [
+          {
+            "key": "title",
+            "from": null,
+            "to": "Fix it"
+          }
+        ]
+      },
+      {
+        "what": "drop",
+        "task": 8,
+        "name": null,
+        "title": "Use the table",
+        "fields": []
+      }
+    ]
+  }
+}
+{
+  "type": "file_differs",
+  "difference": [
+    {
+      "what": "create",
+      "task": null,
+      "name": "docs",
+      "title": "Use the table",
+      "fields": []
+    },
+    {
+      "what": "change",
+      "task": 7,
+      "name": "api",
+      "title": "Use the table",
+      "fields": [
+        {
+          "key": "prompt",
+          "from": null,
+          "to": "Use the table"
+        },
+        {
+          "key": "issue",
+          "from": "#52",
+          "to": "#53"
+        },
+        {
+          "key": "after",
+          "from": "\"table\", 5",
+          "to": null
+        },
+        {
+          "key": "priority",
+          "from": "normal",
+          "to": "urgent"
+        },
+        {
+          "key": "agent",
+          "from": "plain",
+          "to": null
+        },
+        {
+          "key": "scope",
+          "from": null,
+          "to": "src/**, docs/**"
+        },
+        {
+          "key": "branch",
+          "from": null,
+          "to": "feature/x"
+        },
+        {
+          "key": "title",
+          "from": "Fix it",
+          "to": null
+        }
+      ]
+    },
+    {
+      "what": "keep_started",
+      "task": 5,
+      "name": "table",
+      "title": "Use the table",
+      "fields": [
+        {
+          "key": "title",
+          "from": null,
+          "to": "Fix it"
+        }
+      ]
+    },
+    {
+      "what": "keep_closed",
+      "task": 6,
+      "name": "ui",
+      "title": "Use the table",
+      "fields": [
+        {
+          "key": "title",
+          "from": null,
+          "to": "Fix it"
+        }
+      ]
+    },
+    {
+      "what": "drop",
+      "task": 8,
+      "name": null,
+      "title": "Use the table",
+      "fields": []
+    }
+  ],
+  "closed_issues": [
+    53
+  ]
+}
+{
+  "type": "file_applied",
+  "created": [
+    {
+      "id": 7,
+      "branch": "nook/7",
+      "state": "failed",
+      "reason": "checks failed: \"test\" exited with code 1",
+      "waiting_check": null,
+      "held_back_by": [
+        {
+          "task": 5,
+          "state": "needs_review"
+        }
+      ],
+      "blocked_by": [
+        {
+          "repository": null,
+          "number": 3,
+          "status": "task",
+          "task": 5
+        },
+        {
+          "repository": null,
+          "number": 4,
+          "status": "open"
+        },
+        {
+          "repository": null,
+          "number": 5,
+          "status": "completed",
+          "base_commit": "c0ffee"
+        },
+        {
+          "repository": "yournook/other",
+          "number": 6,
+          "status": "not_planned"
+        },
+        {
+          "repository": "yournook/other",
+          "number": 7,
+          "status": "unreadable",
+          "why": "GitHub does not show it"
+        }
+      ],
+      "about_earlier": "task 6 has commit c2 now, and this one has its commit c1",
+      "priority": "low",
+      "turn": {
+        "since_ms": 1700000000100,
+        "place": 2,
+        "taken_over": {
+          "priority": "urgent",
+          "from": 9
+        },
+        "stuck_behind": [
+          {
+            "task": 4,
+            "state": "dropped"
+          }
+        ],
+        "conflict": {
+          "tasks": [
+            {
+              "task": 5,
+              "state": "merged",
+              "commit": "c5"
+            },
+            {
+              "task": 6,
+              "state": "passed",
+              "commit": "c6"
+            }
+          ],
+          "files": [
+            "src/lib.rs"
+          ]
+        },
+        "same_files": [
+          3
+        ]
+      },
+      "activity": null,
+      "auto_retries": {
+        "had": 1,
+        "left": 1,
+        "same_gate": "test"
+      },
+      "next_start": {
+        "at_ms": 1700000060123,
+        "why": "auto_retry"
+      },
+      "start_failed": {
+        "why": "auto_retry",
+        "detail": "the worktree is gone"
+      },
+      "no_resume": "same_limit",
+      "queued_by": "limit_over",
+      "from_file": {
+        "path": "plans/app.toml",
+        "name": "api"
+      },
+      "title": "Fix \"it\"",
+      "is_issue_closed": false
+    }
+  ],
+  "changed": [
+    {
+      "id": 7,
+      "branch": "nook/7",
+      "state": "failed",
+      "reason": "checks failed: \"test\" exited with code 1",
+      "waiting_check": null,
+      "held_back_by": [
+        {
+          "task": 5,
+          "state": "needs_review"
+        }
+      ],
+      "blocked_by": [
+        {
+          "repository": null,
+          "number": 3,
+          "status": "task",
+          "task": 5
+        },
+        {
+          "repository": null,
+          "number": 4,
+          "status": "open"
+        },
+        {
+          "repository": null,
+          "number": 5,
+          "status": "completed",
+          "base_commit": "c0ffee"
+        },
+        {
+          "repository": "yournook/other",
+          "number": 6,
+          "status": "not_planned"
+        },
+        {
+          "repository": "yournook/other",
+          "number": 7,
+          "status": "unreadable",
+          "why": "GitHub does not show it"
+        }
+      ],
+      "about_earlier": "task 6 has commit c2 now, and this one has its commit c1",
+      "priority": "low",
+      "turn": {
+        "since_ms": 1700000000100,
+        "place": 2,
+        "taken_over": {
+          "priority": "urgent",
+          "from": 9
+        },
+        "stuck_behind": [
+          {
+            "task": 4,
+            "state": "dropped"
+          }
+        ],
+        "conflict": {
+          "tasks": [
+            {
+              "task": 5,
+              "state": "merged",
+              "commit": "c5"
+            },
+            {
+              "task": 6,
+              "state": "passed",
+              "commit": "c6"
+            }
+          ],
+          "files": [
+            "src/lib.rs"
+          ]
+        },
+        "same_files": [
+          3
+        ]
+      },
+      "activity": null,
+      "auto_retries": {
+        "had": 1,
+        "left": 1,
+        "same_gate": "test"
+      },
+      "next_start": {
+        "at_ms": 1700000060123,
+        "why": "auto_retry"
+      },
+      "start_failed": {
+        "why": "auto_retry",
+        "detail": "the worktree is gone"
+      },
+      "no_resume": "same_limit",
+      "queued_by": "limit_over",
+      "from_file": {
+        "path": "plans/app.toml",
+        "name": "api"
+      },
+      "title": "Fix \"it\"",
+      "is_issue_closed": true
+    }
+  ]
+}
+{
+  "type": "file_refused",
+  "mistakes": [
+    {
+      "task": 1,
+      "field": "prompt",
+      "message": "the prompt is empty"
+    }
+  ]
+}
+{
+  "type": "event",
+  "seq": 42,
+  "task": 7,
+  "recorded_at_ms": 1700000000042,
+  "kind": "replanned",
+  "data": {
+    "from_file": {
+      "path": "plans/app.toml",
+      "round": 2,
+      "entry": {
+        "name": "api",
+        "prompt": "Use the table"
+      }
+    },
+    "prompt": "Use the table",
+    "issue": {
+      "number": 52,
+      "url": "https://github.com/yournook/app/issues/52",
+      "title": "Fix it",
+      "body": "Now."
+    },
+    "title": "Fix \"it\"",
+    "scope": [
+      "src/**"
+    ],
+    "branch": "feature/x",
+    "worktree": "/n/worktrees/app/feature-x"
+  }
+}

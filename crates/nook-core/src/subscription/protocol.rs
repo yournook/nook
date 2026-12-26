@@ -121,6 +121,8 @@ pub(crate) mod samples {
             by_label: true,
             issue_change: sample_change(),
             given_title: Some("Fix \"it\"".parse().unwrap()),
+            from_file: None,
+            agent: Some("claude".to_owned()),
             note: Some("the docs".to_owned()),
             account: Some(sample_account().id),
             stopped_at_limit: Some(LimitStop {

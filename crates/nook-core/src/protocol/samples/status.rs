@@ -10,6 +10,7 @@ use crate::dependency::Holder;
 use crate::during::event::samples::sample_no_result;
 use crate::during::{GatesDuring, HearsGates};
 use crate::event::{Decider, Decision, RefChange, Verdict};
+use crate::file_plan::event::samples::sample_from_file;
 use crate::issue::event::samples::{sample_blockers, sample_change};
 use crate::issue::known::{IssueSync, LeftOut};
 use crate::judgment::event::samples::sample_signals;
@@ -74,6 +75,7 @@ pub(crate) fn sample_task() -> TaskReport {
             no_resume: Some(NoResume::SameLimit),
             queued_by: Some(StartReason::LimitOver),
         }),
+        from_file: Some(Box::new((*sample_from_file()).into())),
     }
 }
 

@@ -1012,6 +1012,7 @@ mod tests {
                 waits_for_user,
             }),
             starts: Box::default(),
+            from_file: None,
         };
         let lines = |task: &TaskReport| {
             let rows = rows(&[task], now);
@@ -1153,6 +1154,7 @@ mod tests {
             turn: None,
             activity: None,
             starts: Box::new(starts),
+            from_file: None,
         }
     }
 

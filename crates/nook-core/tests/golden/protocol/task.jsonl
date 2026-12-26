@@ -152,7 +152,11 @@
     "detail": "the worktree is gone"
   },
   "no_resume": "same_limit",
-  "queued_by": "limit_over"
+  "queued_by": "limit_over",
+  "from_file": {
+    "path": "plans/app.toml",
+    "name": "api"
+  }
 }
 {
   "type": "interrupt_requested"
@@ -234,6 +238,14 @@
       }
     ],
     "priority": "low",
+    "from_file": {
+      "path": "plans/app.toml",
+      "round": 2,
+      "entry": {
+        "name": "api",
+        "prompt": "Use the table"
+      }
+    },
     "reach": {
       "group": "shop",
       "projects": [

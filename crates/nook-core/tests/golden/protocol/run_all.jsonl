@@ -127,6 +127,10 @@
       },
       "no_resume": "same_limit",
       "queued_by": "limit_over",
+      "from_file": {
+        "path": "plans/app.toml",
+        "name": "api"
+      },
       "title": "Fix \"it\"",
       "is_issue_closed": true
     }

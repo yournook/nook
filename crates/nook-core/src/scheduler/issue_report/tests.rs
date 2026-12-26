@@ -31,6 +31,8 @@ use crate::task::event::samples::sample_limit;
 use crate::task::{Task, TaskId, TaskState};
 use crate::terminal;
 
+mod left;
+
 const LONG: Duration = Duration::from_secs(60);
 
 const WRITE: &str = "[github.issues]\nwrite = true\n";
@@ -1140,11 +1142,11 @@ async fn a_comment_that_may_have_changed_is_corrected_when_the_task_goes_back() 
             let write = move || {
                 let github = GitHub {
                     environment: &scheduler.0.environment,
-                    repository: &job.repository,
+                    repository: &job.place.repository,
                 };
                 let save = |report: &IssueReport| store.save_issue_report(id, report);
                 let report = &mut job.report;
-                report.write(&github, job.number, &job.change, save, |_| Ok(()))
+                report.write(&github, job.place.number, &job.change, save, |_| Ok(()))
             };
             // Nothing after this gets into the database.
             spawn_blocking(write).await.unwrap().unwrap_err();
@@ -1295,14 +1297,14 @@ async fn a_round_without_readable_settings_does_not_shorten_the_pauses() {
 async fn a_project_that_is_removed_during_a_round_is_not_made_again() {
     let fixture = Fixture::new(WRITE);
     let id = fixture.create(7);
-    let mut report = IssueReport::new(id);
-    report.problem = Some("No".to_owned());
     let mut jobs = fixture.scheduler.issues_to_write(&mut Memory::default());
+    let mut report = IssueReport::new(id, jobs[0].place.clone());
+    report.problem = Some("No".to_owned());
     let database = NookDir::new(fixture.home.nook_dir()).database(&project());
     fs::remove_dir_all(database.parent().unwrap()).unwrap();
 
     assert!(fixture.scheduler.write_issue(jobs.remove(0)));
-    let key = (project(), id);
+    let key = (project(), id, 7);
     fixture.scheduler.forget_problem(&key, &mut report);
 
     assert!(!database.exists());

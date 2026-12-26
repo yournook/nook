@@ -69,7 +69,7 @@ pub(super) mod tests {
             let project = app.project.clone();
             let several = app
                 .scheduler
-                .request_all(project, vec![planned], only_check);
+                .request_all(project, vec![planned], only_check, None);
             let several = several.await.unwrap_err();
             assert!(several.to_string().starts_with(TOO_OLD), "{several}");
         }

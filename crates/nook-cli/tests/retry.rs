@@ -555,6 +555,7 @@ fn a_task_in_any_other_state_is_refused() {
                 after: Vec::new(),
                 blocked_by: Vec::new(),
                 priority: Priority::Normal,
+                from_file: None,
                 scope: Vec::new(),
                 reach: None,
             }

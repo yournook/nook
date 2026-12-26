@@ -19,7 +19,7 @@ In all of them, the agent works alone, and every gate runs after it ends. You ca
 
 - **The field has the text of now.** Change it, and press `enter`. `nook task prompt` replaces the whole text.
 - **The task keeps its place in the queue,** and everything else that you chose for it.
-- **If the task starts while the dialog is open,** the daemon refuses the text and says so. The agent never gets a part of it, and what you wrote stays in the dialog until you close it. The same goes if somebody else changed the text meanwhile. The dialog then shows how theirs begins, and a second `enter` replaces it with yours.
+- **If the task starts while the dialog is open,** the daemon refuses the text and says so. The agent never gets a part of it, and what you wrote stays in the dialog until you close it. The same goes if somebody else changed the text meanwhile, also with [a file that was given again](../task-files.md#giving-a-file-again). The dialog then shows how theirs begins, and a second `enter` replaces it with yours.
 - **An issue on GitHub stays as it is.** Only the task changes. If the issue gets [another text later](issues.md#tasks-from-a-label), the task keeps yours, and Nook shows that the issue changed.
 - **An empty text is refused.** Only a [conversation](talking.md) can start without one: its agent then waits for what you type.
 

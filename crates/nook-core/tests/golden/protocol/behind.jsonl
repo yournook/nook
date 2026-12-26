@@ -154,7 +154,11 @@
         "detail": "the worktree is gone"
       },
       "no_resume": "same_limit",
-      "queued_by": "limit_over"
+      "queued_by": "limit_over",
+      "from_file": {
+        "path": "plans/app.toml",
+        "name": "api"
+      }
     }
   ]
 }

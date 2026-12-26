@@ -1,5 +1,6 @@
 //! What a person writes for a task that no agent works on yet, in its dialog and in the details.
 
+use nook_core::event::{Event, Replanned};
 use nook_core::prompt::{Expected, NewPrompt};
 use nook_core::protocol::Request;
 use nook_core::requests::{AskedBy, AskedPart};
@@ -246,6 +247,35 @@ fn the_dialog_says_that_somebody_else_changed_the_text_before_it_is_replaced() {
     answers::refuse_last(&mut app, "the daemon does not answer");
     put(&mut app, theirs(None));
     assert_shows(&mut app, "nothing");
+}
+
+/// The event of a file that says `prompt` for the task of [`unstarted`].
+fn replanned(prompt: &str) -> Event {
+    let task = unstarted(TaskState::Queued);
+    Event::Replanned(Box::new(Replanned {
+        from_file: None,
+        prompt: Some(prompt.to_owned()),
+        issue: task.issue,
+        title: task.given_title,
+        scope: task.scope,
+        branch: task.branch,
+        worktree: task.worktree,
+    }))
+}
+
+#[test]
+fn the_dialog_says_that_a_file_changed_the_text() {
+    let says = "This text was changed while the dialog was open";
+    let mut app = start(unstarted(TaskState::Queued), "E now");
+    let before = unstarted(TaskState::Queued).prompt.unwrap();
+
+    happened(&mut app, 1, replanned(&before));
+    let shown = screen(&mut app);
+    assert!(!shown.contains(says), "{shown}");
+
+    happened(&mut app, 1, replanned("Sort by name"));
+    assert_shows(&mut app, says);
+    assert_shows(&mut app, "Sort by name");
 }
 
 #[test]

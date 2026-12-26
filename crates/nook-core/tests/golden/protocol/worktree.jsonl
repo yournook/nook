@@ -109,7 +109,11 @@
       "detail": "the worktree is gone"
     },
     "no_resume": "same_limit",
-    "queued_by": "limit_over"
+    "queued_by": "limit_over",
+    "from_file": {
+      "path": "plans/app.toml",
+      "name": "api"
+    }
   },
   "worktree": "/n/worktrees/app/nook-7",
   "outcome": "cancelled",
@@ -210,7 +214,11 @@
       "detail": "the worktree is gone"
     },
     "no_resume": "same_limit",
-    "queued_by": "limit_over"
+    "queued_by": "limit_over",
+    "from_file": {
+      "path": "plans/app.toml",
+      "name": "api"
+    }
   },
   "worktree": "/n/worktrees/app/nook-7",
   "outcome": "branch_deleted",
@@ -311,7 +319,11 @@
       "detail": "the worktree is gone"
     },
     "no_resume": "same_limit",
-    "queued_by": "limit_over"
+    "queued_by": "limit_over",
+    "from_file": {
+      "path": "plans/app.toml",
+      "name": "api"
+    }
   },
   "worktree": "/n/worktrees/app/nook-7",
   "outcome": {
@@ -418,7 +430,11 @@
       "detail": "the worktree is gone"
     },
     "no_resume": "same_limit",
-    "queued_by": "limit_over"
+    "queued_by": "limit_over",
+    "from_file": {
+      "path": "plans/app.toml",
+      "name": "api"
+    }
   },
   "worktree": "/n/worktrees/app/nook-7",
   "outcome": {
@@ -521,7 +537,11 @@
       "detail": "the worktree is gone"
     },
     "no_resume": "same_limit",
-    "queued_by": "limit_over"
+    "queued_by": "limit_over",
+    "from_file": {
+      "path": "plans/app.toml",
+      "name": "api"
+    }
   },
   "worktree": "/n/worktrees/app/nook-7",
   "outcome": "nothing_found",
@@ -622,7 +642,11 @@
       "detail": "the worktree is gone"
     },
     "no_resume": "same_limit",
-    "queued_by": "limit_over"
+    "queued_by": "limit_over",
+    "from_file": {
+      "path": "plans/app.toml",
+      "name": "api"
+    }
   },
   "worktree": "/n/worktrees/app/nook-7",
   "outcome": "cancelled",
@@ -724,7 +748,11 @@
       "detail": "the worktree is gone"
     },
     "no_resume": "same_limit",
-    "queued_by": "limit_over"
+    "queued_by": "limit_over",
+    "from_file": {
+      "path": "plans/app.toml",
+      "name": "api"
+    }
   },
   "worktree": "/n/worktrees/app/nook-7",
   "outcome": {
@@ -830,7 +858,11 @@
       "detail": "the worktree is gone"
     },
     "no_resume": "same_limit",
-    "queued_by": "limit_over"
+    "queued_by": "limit_over",
+    "from_file": {
+      "path": "plans/app.toml",
+      "name": "api"
+    }
   },
   "worktree": "/n/worktrees/app/nook-7",
   "outcome": {
@@ -936,7 +968,11 @@
       "detail": "the worktree is gone"
     },
     "no_resume": "same_limit",
-    "queued_by": "limit_over"
+    "queued_by": "limit_over",
+    "from_file": {
+      "path": "plans/app.toml",
+      "name": "api"
+    }
   },
   "worktree": "/n/worktrees/app/nook-7",
   "outcome": "no_worktree",

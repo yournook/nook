@@ -249,6 +249,7 @@ mod tests {
                     after: Vec::new(),
                     blocked_by: Vec::new(),
                     priority: crate::queue::Priority::Normal,
+                    from_file: None,
                     reach: None,
                 })
                 .unwrap()

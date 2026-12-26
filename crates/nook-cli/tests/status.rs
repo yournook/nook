@@ -120,6 +120,7 @@ impl Fixture {
                     after,
                     blocked_by: Vec::new(),
                     priority: Priority::Normal,
+                    from_file: None,
                     reach: task.reads.as_ref().map(|(reach, _)| reach.clone()),
                 }
             })

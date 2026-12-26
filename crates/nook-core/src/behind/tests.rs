@@ -87,7 +87,7 @@ impl Project {
     /// What `way` records for the tasks behind task 1, or why it is refused. None of them has a
     /// worktree.
     fn events(&self, way: Way) -> Result<Vec<(TaskId, Event)>, String> {
-        let events = { self.behind(1) }.events(id(1), way, &self.tasks(), |_| false);
+        let events = { self.behind(1) }.events(id(1), way, &self.tasks(), |_| None);
         events.map_err(|error| error.to_string())
     }
 }

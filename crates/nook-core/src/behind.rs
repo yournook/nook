@@ -133,8 +133,8 @@ impl Behind {
     }
 
     /// What has to be recorded to take `way` for the tasks behind the task `id`, for each task
-    /// of its own. `has_worktree` tells of one that waits whether an earlier run left it a
-    /// worktree.
+    /// of its own. `why_drop_by_itself` says of one that waits why it cannot be dropped with the
+    /// others, if an earlier run may have left it a worktree.
     ///
     /// # Errors
     ///
@@ -144,7 +144,7 @@ impl Behind {
         id: TaskId,
         way: Way,
         tasks: &BTreeMap<TaskId, Task>,
-        has_worktree: impl Fn(&Task) -> bool,
+        why_drop_by_itself: impl Fn(&Task) -> Option<String>,
     ) -> Result<Vec<(TaskId, Event)>, Error> {
         let mut mistakes = Vec::new();
         let other = match way {
@@ -158,12 +158,8 @@ impl Behind {
         let changed = self.changed_by(way).into_iter();
         for task in changed.filter_map(|task| tasks.get(&task)) {
             if way == Way::DropAll {
-                if has_worktree(task) {
-                    mistakes.push(format!(
-                        "task {} still has the worktree of an earlier run, so drop it by itself \
-                         first",
-                        task.id
-                    ));
+                if let Some(why) = why_drop_by_itself(task) {
+                    mistakes.push(format!("task {} {why}", task.id));
                 } else {
                     let reason = format!("dropped by the user with task {id}");
                     let change = StateChanged::new(task.state, Trigger::Drop, reason)?;

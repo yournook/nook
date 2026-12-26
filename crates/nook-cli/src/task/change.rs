@@ -2,7 +2,6 @@
 
 use clap::builder::{PossibleValuesParser, TypedValueParser as _};
 use clap::{ArgGroup, Args};
-use nook_client::text::one_line;
 use nook_core::dependency;
 use nook_core::protocol::Request;
 use nook_core::queue::{Priority, Reschedule};
@@ -72,17 +71,16 @@ pub fn change(here: &mut Here, args: ChangeArgs) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// What `task`, which waited to start, does after the change. It is safe to print, although an
-/// agent chooses the names of the files in a conflict.
+/// What `task`, which waited to start, does after the change.
 pub(super) fn now(task: &TaskReport) -> String {
     match task.state {
         TaskState::Waiting => {
             let turn = task.turn.as_ref();
             let conflict = turn.and_then(|turn| turn.open_conflict(&task.held_back_by));
-            one_line(&conflict.map_or_else(
+            conflict.map_or_else(
                 || dependency::describe(&task.held_back_by, &task.blocked_by),
                 |conflict| format!("waits because {conflict}"),
-            ))
+            )
         }
         TaskState::Queued => "is queued".to_owned(),
         _ => "started".to_owned(),

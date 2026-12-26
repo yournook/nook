@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
+use super::gone::is_gone;
 use super::protocol::{Ended, Problems};
 use super::remove_listed;
 use super::rest::{Keeper, LEFT};
@@ -110,9 +111,10 @@ impl fmt::Display for Outcome {
 ///
 /// Fails if the project lock cannot be taken, if there is no such task, if it is
 /// Preparing, Running, Verifying, or already Cleaned, if the worktree has uncommitted
-/// changes or is no longer one of the repository, if a prepared file cannot be removed, if `base` is not a local branch, if the
-/// daemon stops during the teardown, and if git cannot be run or a git command fails. Also
-/// fails as [`EventStore::change_state`] does.
+/// changes, is no longer one of the repository, or cannot be looked up, if a prepared file
+/// cannot be removed, if `base` is not a local branch, if the daemon stops during the teardown,
+/// and if git cannot be run or a git command fails. Also fails as [`EventStore::change_state`]
+/// does.
 pub fn clean(
     store: &mut EventStore,
     lock: &Path,
@@ -203,7 +205,7 @@ fn remove_worktree_and_branch(
     }
     let mut git = None;
     let mut untracked_prepared = Vec::new();
-    if task.worktree.exists() {
+    if !is_gone(&task.worktree).map_err(|why| cannot_be_read(&task.worktree, &why))? {
         // An agent can have put another repository in the place of its `.git`.
         let why = "it is no longer a worktree of this repository, so nobody can tell what is not \
                    committed in it; delete the directory yourself if you need nothing in it";
@@ -331,6 +333,15 @@ pub(super) fn not_removed(worktree: &Path, why: &str) -> Error {
     Error::other(format!(
         "the worktree {worktree} was not removed, because {why}"
     ))
+}
+
+/// The error for a `worktree` of which [`is_gone`] cannot tell whether it is there, because of
+/// `why`.
+pub(super) fn cannot_be_read(worktree: &Path, why: &str) -> Error {
+    not_removed(
+        worktree,
+        &format!("nobody can tell what is not committed in it: {why}"),
+    )
 }
 
 /// The commit of the local branch `branch`, or `None` if it does not exist.

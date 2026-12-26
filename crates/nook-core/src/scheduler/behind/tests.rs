@@ -1,9 +1,17 @@
 //! Taking a way in the daemon, where everything is changed or nothing is.
 
+use std::fs;
+use std::os::unix::fs::symlink;
+use std::path::PathBuf;
+
+use tokio::time::timeout;
+
 use crate::Error;
 use crate::behind::{Behind, Planned, Way};
 use crate::event::{BuiltOn, Retry, TaskCreated};
-use crate::scheduler::fixture::{App, DO_NOTHING, was_woken};
+use crate::lock::ProjectLock;
+use crate::scheduler::QueuePause;
+use crate::scheduler::fixture::{App, DEADLINE, DO_NOTHING, was_woken};
 use crate::store::fixture::{change, created};
 use crate::task::TaskState::{self, Dropped, Failed, Preparing, Queued, Waiting};
 use crate::task::{Task, TaskId};
@@ -42,14 +50,19 @@ impl Fixture {
     }
 
     fn add(&self, state: TaskState, after: &[u64]) {
-        let init = |task| TaskCreated {
+        let init = |task: TaskId| TaskCreated {
             state,
             after: after.iter().map(|&number| id(number)).collect(),
             prompt: Some(format!("the prompt of {task}")),
-            worktree: self.app.home.path().join(format!("worktree-{task}")),
+            worktree: self.worktrees().join(task.to_string()),
             ..created(&format!("nook/{task}"))
         };
         self.app.open_store().create_task(init).unwrap();
+    }
+
+    /// The directory with the worktrees of all tasks.
+    fn worktrees(&self) -> PathBuf {
+        self.app.home.path().join("worktrees")
     }
 
     fn move_to(&self, number: u64, to: TaskState) {
@@ -129,6 +142,14 @@ impl Fixture {
         };
         let said = tasks.iter().map(|task| (task.id.get(), task.state));
         said.collect()
+    }
+
+    /// Why `way` is refused at once for the tasks that wait at first.
+    async fn refused(&self, way: Way) -> String {
+        let planned = self.plan(Some(way), Some(behind(&[3, 4], &[5])));
+        let planned = timeout(DEADLINE, planned).await;
+        let refused = planned.expect("nothing is waited for").unwrap_err();
+        refused.to_string()
     }
 }
 
@@ -241,7 +262,7 @@ async fn all_are_dropped_if_one_that_was_to_run_before_has_no_worktree() {
     let fixture = Fixture::new();
     fixture.move_to(3, Dropped);
     fixture.retry(3, Dropped);
-    std::fs::create_dir(fixture.task(3).worktree).unwrap();
+    fs::create_dir_all(fixture.task(3).worktree).unwrap();
     let changed = fixture.take(Way::DropAll).await;
     assert_eq!(changed, [(3, Dropped), (4, Dropped), (5, Dropped)]);
     assert!(fixture.task(3).worktree.exists());
@@ -286,13 +307,138 @@ async fn a_worktree_that_nook_did_not_record_or_git_forgot_is_not_left_behind() 
     forgotten.move_to(3, Failed);
     forgotten.retry(3, Failed);
     forgotten.forget_worktree();
-    std::fs::create_dir(forgotten.task(3).worktree).unwrap();
+    fs::create_dir_all(forgotten.task(3).worktree).unwrap();
 
-    for fixture in [unrecorded, forgotten] {
-        let seen = Some(behind(&[3, 4], &[5]));
-        let refused = fixture.plan(Some(Way::DropAll), seen).await;
-        assert_eq!(refused.unwrap_err().to_string(), HAS_WORKTREE);
+    // Its directory was deleted by hand, and Git would know it for good.
+    let deleted = Fixture::new();
+    deleted.make_worktree();
+    deleted.record_worktree();
+    deleted.move_to(3, Failed);
+    deleted.retry(3, Failed);
+    fs::remove_dir_all(deleted.task(3).worktree).unwrap();
+
+    for fixture in [unrecorded, forgotten, deleted] {
+        assert_eq!(fixture.refused(Way::DropAll).await, HAS_WORKTREE);
         assert_eq!(fixture.states(), [Waiting; 3]);
+    }
+}
+
+/// Makes the directory with the worktrees a link to a disk that is away.
+fn link_to_nowhere(fixture: &Fixture) {
+    symlink(fixture.app.home.path().join("disk"), fixture.worktrees()).unwrap();
+}
+
+#[tokio::test]
+async fn a_worktree_that_cannot_be_seen_is_not_taken_for_one_that_is_gone() {
+    for is_recorded in [true, false] {
+        for is_link in [true, false] {
+            let fixture = Fixture::new();
+            fixture.make_worktree();
+            if is_recorded {
+                fixture.record_worktree();
+            }
+            fixture.move_to(3, Failed);
+            fixture.retry(3, Failed);
+            let before = fixture.last_seq();
+            let away = fixture.app.home.path().join("away");
+            fs::rename(fixture.worktrees(), &away).unwrap();
+            let what = if is_link {
+                link_to_nowhere(&fixture);
+                let link = fixture.worktrees();
+                format!("the link {} cannot be followed: ", link.display())
+            } else {
+                // Nothing below a file can be looked up.
+                fs::write(fixture.worktrees(), "").unwrap();
+                let worktree = fixture.task(3).worktree;
+                format!("{} cannot be read: ", worktree.display())
+            };
+
+            let refused = fixture.refused(Way::DropAll).await;
+
+            let says = format!("task 3 may still have work in its worktree: {what}");
+            assert!(refused.starts_with(&says), "{refused}");
+            assert_eq!(fixture.last_seq(), before);
+
+            // It is back, with what is in it.
+            fs::remove_file(fixture.worktrees()).unwrap();
+            fs::rename(away, fixture.worktrees()).unwrap();
+            assert_eq!(fixture.refused(Way::DropAll).await, HAS_WORKTREE);
+        }
+    }
+}
+
+#[tokio::test]
+async fn a_task_without_a_worktree_is_dropped_also_if_nobody_can_see_its_path() {
+    let fixture = Fixture::new();
+    fixture.move_to(3, Dropped);
+    fixture.retry(3, Dropped);
+    link_to_nowhere(&fixture);
+    fixture.take(Way::DropAll).await;
+    assert_eq!(fixture.states(), [Dropped; 3]);
+
+    let fixture = Fixture::new();
+    fixture.move_to(3, Dropped);
+    fixture.retry(3, Dropped);
+    link_to_nowhere(&fixture);
+    let App {
+        scheduler, project, ..
+    } = &fixture.app;
+    let dropped = scheduler.drop_task(project.clone(), id(3), None).await;
+    dropped.unwrap();
+    assert_eq!(fixture.states(), [Dropped, Waiting, Waiting]);
+}
+
+/// A teardown holds the lock of the project for as long as it runs, and the client gives up
+/// before that. The tasks would be dropped after the user was told that it failed.
+#[tokio::test]
+async fn nobody_waits_until_another_task_is_closed() {
+    let fixture = Fixture::new();
+    fixture.move_to(3, Dropped);
+    fixture.retry(3, Dropped);
+    let before = fixture.last_seq();
+    let App {
+        scheduler, project, ..
+    } = &fixture.app;
+    let lock = ProjectLock::acquire(&fixture.app.nook.project_lock(project)).unwrap();
+
+    let at_work = "nothing was changed, because Nook is at work on the branches and worktrees of \
+                   this project; try again in a moment";
+    assert_eq!(fixture.refused(Way::DropAll).await, at_work);
+    {
+        let other = "other".parse().unwrap();
+        let _closing = QueuePause::new(scheduler, &other);
+        assert_eq!(fixture.refused(Way::DropAll).await, at_work);
+        let _closing = QueuePause::new(scheduler, project);
+        assert_eq!(
+            fixture.refused(Way::DropAll).await,
+            "nothing was changed, because another task is being closed, which takes as long as \
+             its teardown; try again after that"
+        );
+    }
+    assert_eq!(fixture.last_seq(), before);
+
+    drop(lock);
+    fixture.take(Way::DropAll).await;
+    assert_eq!(fixture.states(), [Dropped; 3]);
+}
+
+#[tokio::test]
+async fn a_way_that_needs_no_worktree_is_taken_while_another_task_is_closed() {
+    // None of the tasks was to run before.
+    let never_ran = Fixture::new();
+    // The other ways leave every worktree as it is.
+    let retried = Fixture::new();
+    retried.move_to(3, Dropped);
+    retried.retry(3, Dropped);
+    for (fixture, way, after) in [
+        (never_ran, Way::DropAll, [Dropped; 3]),
+        (retried, Way::DoNotWait, [Queued, Queued, Waiting]),
+    ] {
+        let App { nook, project, .. } = &fixture.app;
+        let _lock = ProjectLock::acquire(&nook.project_lock(project)).unwrap();
+        let taken = timeout(DEADLINE, fixture.take(way)).await;
+        taken.expect("nothing is waited for");
+        assert_eq!(fixture.states(), after);
     }
 }
 

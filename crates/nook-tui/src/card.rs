@@ -88,7 +88,7 @@ impl Standing {
             TaskState::Verifying => ("▸", Cyan, ["✓", "▸", "·"]),
             TaskState::NeedsReview => ("?", Yellow, ["✓", gates, "?"]),
             TaskState::Failed => {
-                // If its conversation was gone, it is as far as it was before the resume.
+                // If its conversation could not go on, it is as far as it was before the resume.
                 let resumed = overview.before_resume.as_ref();
                 let steps = match overview.verdict_state() {
                     _ if overview.rejection().is_some() => ["✓", gates, "✗"],

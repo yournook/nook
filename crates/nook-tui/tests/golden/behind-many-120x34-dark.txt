@@ -31,7 +31,7 @@
                      ││ Step number 2                                                                                  │
                      │╰────────────────────────────────────────────────────────────────────────────────────────────────╯
   + add a project    │
-  space keys   enter open   C change   D drop   n new   o task
+  space keys   enter open   C change   E edit   D drop   n new   o task
 --- styles
 0:0-0 on panel
 0:1-4 mauve on panel bold
@@ -347,9 +347,13 @@
 33:46-46 on panel
 33:47-47 on surface
 33:48-48 yellow on surface bold
-33:49-53 on surface
-33:54-54 on panel
-33:55-55 on surface
-33:56-56 yellow on surface bold
-33:57-62 on surface
-33:63-119 on panel
+33:49-54 on surface
+33:55-55 on panel
+33:56-56 on surface
+33:57-57 yellow on surface bold
+33:58-62 on surface
+33:63-63 on panel
+33:64-64 on surface
+33:65-65 yellow on surface bold
+33:66-71 on surface
+33:72-119 on panel

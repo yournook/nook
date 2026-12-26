@@ -28,10 +28,10 @@
     ┃│                                            │ │                                                             │┃   │
     ┃╰────────────────────────────────────────────╯ ╰─────────────────────────────────────────────────────────────╯┃   │
     ┃                                                                                                              ┃t  │
-    ┃  space keys   q close   C change   D drop   tab next                  j k move  ctrl+d ctrl+u scroll  / find ┃   │
+    ┃  space keys   q close   C change   E edit   D drop   tab next         j k move  ctrl+d ctrl+u scroll  / find ┃   │
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
   + add a project    │
-  space keys   enter open   C change   D drop   n new   o task
+  space keys   enter open   C change   E edit   D drop   n new   o task
 --- styles
 0:0-0 on #1c1c2b
 0:1-4 #5b4e74 on #1c1c2b bold
@@ -296,9 +296,13 @@
 30:42-47 on surface
 30:48-48 on panel
 30:49-49 on surface
-30:50-52 yellow on surface bold
-30:53-58 on surface
-30:59-75 on panel
+30:50-50 yellow on surface bold
+30:51-56 on surface
+30:57-57 on panel
+30:58-58 on surface
+30:59-61 yellow on surface bold
+30:62-67 on surface
+30:68-75 on panel
 30:76-76 dim on panel
 30:77-77 on panel
 30:78-78 dim on panel
@@ -353,12 +357,18 @@
 33:47-47 on #252536
 33:48-48 #6b635b on #252536 bold
 33:49-49 on #252536
-33:50-52 #5b5e73 on #252536
-33:53-53 on #252536
-33:54-54 on #1c1c2b
-33:55-55 on #252536
-33:56-56 #6b635b on #252536 bold
-33:57-57 on #252536
-33:58-61 #5b5e73 on #252536
+33:50-53 #5b5e73 on #252536
+33:54-54 on #252536
+33:55-55 on #1c1c2b
+33:56-56 on #252536
+33:57-57 #6b635b on #252536 bold
+33:58-58 on #252536
+33:59-61 #5b5e73 on #252536
 33:62-62 on #252536
-33:63-119 on #1c1c2b
+33:63-63 on #1c1c2b
+33:64-64 on #252536
+33:65-65 #6b635b on #252536 bold
+33:66-66 on #252536
+33:67-70 #5b5e73 on #252536
+33:71-71 on #252536
+33:72-119 on #1c1c2b

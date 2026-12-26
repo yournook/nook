@@ -19,7 +19,7 @@ pub enum Need<'a> {
     Review,
     /// A person rejected it.
     Rejected,
-    /// The conversation to go on in was gone.
+    /// The conversation could not go on: it was gone, or a variable stood in the way.
     ConversationGone,
     /// A check failed.
     CheckFailed,

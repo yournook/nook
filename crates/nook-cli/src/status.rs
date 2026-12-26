@@ -1,5 +1,6 @@
 //! `nook status`: show the tasks of a project, as text or as JSON.
 
+mod asked;
 mod queue;
 
 use std::fmt::Write as _;
@@ -19,6 +20,7 @@ use nook_core::project::{DisplayName, Project, ProjectName};
 use nook_core::protocol::{Request, Response};
 use nook_core::pull_request::{Problem, PullRequestState, PullRequestStatus, Readiness};
 use nook_core::queue::Next;
+use nook_core::requests::AskedPart;
 use nook_core::status::{
     AgentReport, LeftRunning, Operations, StartedAt, StepLog, TaskDetails, TaskReport,
     UnfinishedCheck, UnfinishedState,
@@ -42,7 +44,7 @@ pub const JSON_VERSION: u32 = 2;
 ///
 /// Lists every open task with its state, its branch, and the reason for the
 /// state, and says how many are closed: merged, cleaned, or dropped. With a task ID,
-/// open or closed, shows the agent, the scope, what you wrote, the
+/// open or closed, shows the agent, the scope, each part of what the task was asked, the
 /// whole text that the agent got if it differs, the arguments and variables that Nook added
 /// for its kind, how many operations the agent told Nook about and how many of them were
 /// refused, the notes that it left for you, the check results, what a step left running,
@@ -387,6 +389,7 @@ fn details(daemon: &Address, details: &TaskDetails, now: SystemTime) -> String {
         scope: _,
         agent_prompt: _,
         agent_runs,
+        asked,
         start: _,
         commit: _,
         runs: _,
@@ -419,7 +422,7 @@ fn details(daemon: &Address, details: &TaskDetails, now: SystemTime) -> String {
     let facts = facts(daemon, details, now);
     let mut text = format!("task {} {}\n{}", task.id, task.state, table("  ", &facts));
 
-    text += &agent_sections(agent_runs);
+    text += &agent_sections(agent_runs, asked);
     text += &check_sections(details);
     text += &ci_sections(details, now);
     text += &left_section(left_running);
@@ -469,14 +472,20 @@ fn details(daemon: &Address, details: &TaskDetails, now: SystemTime) -> String {
     if let Some(diff) = diff {
         let _ = write!(text, "\n{}", changes(diff));
     }
-    if !logs.is_empty() {
-        let rows: Vec<_> = logs
-            .iter()
-            .map(|log| [step_name(&log.name, log.run), log_files(log)])
-            .collect();
-        text += &section("logs", &rows);
-    }
+    text += &logs_section(logs);
     text
+}
+
+/// The log files of each step, or nothing if there is none.
+fn logs_section(logs: &[StepLog]) -> String {
+    if logs.is_empty() {
+        return String::new();
+    }
+    let rows: Vec<_> = logs
+        .iter()
+        .map(|log| [step_name(&log.name, log.run), log_files(log)])
+        .collect();
+    section("logs", &rows)
 }
 
 /// The facts at the top of the details, in one table.
@@ -625,11 +634,11 @@ fn made_section(made_by_setup: &[MadeEntry]) -> String {
 }
 
 /// What the agent was asked to do, with the agent and the prompt of each run if it
-/// ran more than once. The account of each run is there if one is not the default. The whole
-/// text that it got is left out if it is what the user wrote. After that, the notes that it
-/// left.
-fn agent_sections(runs: &[AgentReport]) -> String {
-    let mut text = String::new();
+/// ran more than once. What is in `asked` comes first, and not again with its run. The account of
+/// each run is there if one is not the default. The whole text that the agent got is left out if it
+/// is what the user wrote. After that, the notes that it left.
+fn agent_sections(runs: &[AgentReport], asked: &[AskedPart]) -> String {
+    let mut text = asked::sections(asked);
     let several = runs.len() > 1;
     let names_accounts = runs.iter().any(|run| run.account.is_some());
     if several || names_accounts {
@@ -655,7 +664,9 @@ fn agent_sections(runs: &[AgentReport]) -> String {
         } else {
             String::new()
         };
-        if let Some(prompt) = &run.prompt {
+        if let Some(prompt) = &run.prompt
+            && !asked::has_prompt_of(asked, run)
+        {
             let _ = write!(text, "\nprompt{of_run}\n{}", indented(prompt));
         }
         if run.agent_prompt != run.prompt
@@ -908,11 +919,13 @@ mod tests {
     use nook_core::pull_request::{
         Checks, Mergeability, Open, Problem, PullRequestState, PullRequestStatus, Readiness, Rules,
     };
+    use std::slice;
     use std::time::{Duration, UNIX_EPOCH};
 
     use nook_core::activity::Activity;
     use nook_core::during::{GatesDuring, HearsGates};
     use nook_core::queue::Priority;
+    use nook_core::requests::{AskedBy, AskedPart};
     use nook_core::status::{AgentReport, Operations, OperationsLog, TaskReport};
     use nook_core::task::{TaskId, TaskState};
 
@@ -1102,10 +1115,10 @@ mod tests {
             gates_during: None,
         };
 
-        let only = agent_sections(&[left(1, false)]);
+        let only = agent_sections(&[left(1, false)], &[]);
         assert_eq!(only, "\nnote of the agent\n  look\n");
 
-        let both = agent_sections(&[left(1, false), left(2, true)]);
+        let both = agent_sections(&[left(1, false), left(2, true)], &[]);
         let notes = "\nnote of the agent of run 1\n  look\n\
              \nnote of the agent of run 2\n  look\n  (cut here, the last message has more)\n";
         assert!(both.ends_with(notes), "{both}");
@@ -1118,7 +1131,7 @@ mod tests {
             ..left(1, false)
         };
         assert_eq!(
-            agent_sections(&[opened]),
+            agent_sections(&[opened], &[]),
             "\nnote of the agent  issue #61 https://github.com/yournook/app/issues/61\n  look\n"
         );
     }
@@ -1150,13 +1163,13 @@ mod tests {
         let of_work = run(2, work, true);
         let queued = run(3, Value::Null, false);
 
-        let several = agent_sections(&[default.clone(), of_work.clone(), queued]);
+        let several = agent_sections(&[default.clone(), of_work.clone(), queued], &[]);
         assert!(several.contains("claude  account default\n"), "{several}");
         assert!(several.contains("claude  account work\n"), "{several}");
         assert_eq!(several.matches("account").count(), 2, "{several}");
-        let only = agent_sections(&[of_work]);
+        let only = agent_sections(&[of_work], &[]);
         assert!(only.contains("claude  account work\n"), "{only}");
-        let unnamed = agent_sections(&[default.clone(), default]);
+        let unnamed = agent_sections(&[default.clone(), default], &[]);
         assert!(!unnamed.contains("account"), "{unnamed}");
     }
 
@@ -1183,10 +1196,29 @@ mod tests {
             operations: Operations::default(),
             gates_during: None,
         };
+        let part = |by| AskedPart {
+            text: "Fix it".to_owned(),
+            by,
+            run: Some(1),
+        };
+        let rest = "\nadded by Nook for the agent\n  no sandbox\n  --settings\n  a\\u{1b}[2J\n  \
+                    the variable AGENT_CONFIG\n";
+        // The prompt is there once, with its run or as a part.
         assert_eq!(
-            agent_sections(&[run]),
-            "\nprompt\n  Fix it\n\nadded by Nook for the agent\n  no sandbox\n  --settings\n  a\\u{1b}[2J\n  \
-             the variable AGENT_CONFIG\n"
+            agent_sections(slice::from_ref(&run), &[part(AskedBy::User)]),
+            format!("\nprompt\n  Fix it\n{rest}")
+        );
+        assert_eq!(
+            agent_sections(slice::from_ref(&run), &[part(AskedBy::Issue)]),
+            format!("\nasked by the issue, for run 1\n  Fix it\n{rest}")
+        );
+        let later = AskedPart {
+            run: Some(2),
+            ..part(AskedBy::Issue)
+        };
+        assert_eq!(
+            agent_sections(&[run], &[later]),
+            format!("\nasked by the issue, for run 2\n  Fix it\n\nprompt\n  Fix it\n{rest}")
         );
     }
 
@@ -1215,7 +1247,7 @@ mod tests {
             gates_during: Some(gates),
         };
         assert_eq!(
-            agent_sections(&[run]),
+            agent_sections(&[run], &[]),
             "\ngates before the agent ended\n  sent back 2 times by a\\u{1b}[2J; fmt\n"
         );
     }

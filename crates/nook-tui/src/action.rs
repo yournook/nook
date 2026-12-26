@@ -3,7 +3,8 @@
 //! Which action a state allows is not decided here. Each action names its rows of
 //! the transition table, and the table says in which states they are. Opening a pull
 //! request, merging it, closing it, and changing when a task starts are not in the table, so
-//! `nook-core` is asked whether there is something to push, to merge, to close, or to change.
+//! `nook-core` is asked whether there is something to push, to merge, to close, or to change. The
+//! same is true for the text of a task that no agent works on yet.
 
 use nook_core::task::{Task, TaskState};
 use nook_core::transition::{Trigger, transitions};
@@ -11,6 +12,7 @@ use ratatui::crossterm::event::KeyCode;
 
 use crate::card::has_other_commits;
 use crate::parts::Button;
+use crate::prompt_form;
 use crate::theme::Hue;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -28,6 +30,9 @@ pub(crate) enum Action {
     Resume,
     /// Run the agent again in a new conversation.
     Retry,
+    /// Change what a task is asked that has not started, or add to what its next automatic retry
+    /// is told.
+    Prompt,
     /// Bring in what the tasks that it needs have now, and run the gates again.
     Update,
     Recheck,
@@ -42,7 +47,7 @@ pub(crate) enum Action {
 
 impl Action {
     /// In the order in which they are offered.
-    pub(crate) const ALL: [Self; 14] = [
+    pub(crate) const ALL: [Self; 15] = [
         Self::Approve,
         Self::Reject,
         Self::Stop,
@@ -51,6 +56,7 @@ impl Action {
         Self::RerunCi,
         Self::Resume,
         Self::Retry,
+        Self::Prompt,
         Self::Update,
         Self::Recheck,
         Self::PullRequest,
@@ -70,7 +76,12 @@ impl Action {
             Self::Retry => &[Trigger::Retry],
             Self::Update => &[Trigger::Update],
             Self::Recheck => &[Trigger::Recheck],
-            Self::Change | Self::RerunCi | Self::PullRequest | Self::Merge | Self::Close => &[],
+            Self::Change
+            | Self::RerunCi
+            | Self::Prompt
+            | Self::PullRequest
+            | Self::Merge
+            | Self::Close => &[],
             Self::Drop => &[Trigger::Drop],
         }
     }
@@ -85,13 +96,15 @@ impl Action {
     pub(crate) fn is_possible(self, overview: &Task) -> bool {
         match self {
             Self::Change => overview.state.is_pending(),
+            Self::Prompt => overview.prompt_edit().is_some(),
             Self::PullRequest => overview.commit_to_push().is_ok(),
             Self::Merge => overview.pull_request_to_merge().is_ok(),
             Self::Close => overview.pull_request_to_close().is_ok(),
             Self::Fix => overview.can_be_fixed(),
             Self::RerunCi => overview.checks_to_run_again().is_ok(),
             Self::Recheck | Self::Update if overview.rejection().is_some() => false,
-            // The table knows the state now, and not the one before a conversation was gone.
+            // The table knows the state now, and not the one before a conversation could not
+            // go on.
             Self::Recheck | Self::Update if !self.is_allowed_in(overview.verdict_state()) => false,
             Self::Update if !overview.may_need_update() => false,
             _ => self.is_allowed_in(overview.state),
@@ -153,6 +166,8 @@ impl Action {
             Self::Fix => "f",
             Self::Resume => "t",
             Self::Retry => "T",
+            // `e` shows the other output of a log.
+            Self::Prompt => "E",
             Self::Update => "U",
             Self::RerunCi | Self::Recheck => "c",
             Self::PullRequest => "p",
@@ -177,6 +192,7 @@ impl Action {
             Self::RerunCi => "rerun-ci",
             Self::Resume => "resume",
             Self::Retry => "retry",
+            Self::Prompt => "prompt",
             Self::Update => "update",
             Self::Recheck => "recheck",
             Self::PullRequest => "pr",
@@ -187,10 +203,11 @@ impl Action {
         }
     }
 
-    /// A small button for it.
-    pub(crate) fn button(self) -> Button {
+    /// A small button for it, for the task `overview`.
+    pub(crate) fn button(self, overview: &Task) -> Button {
         let name = match self {
             Self::RerunCi => "run CI again",
+            Self::Prompt => prompt_form::verb(overview.prompt_edit()),
             Self::PullRequest => "pull request",
             Self::Close => "close PR",
             _ => self.name(),
@@ -225,6 +242,7 @@ impl Action {
             Self::RerunCi => "run again on GitHub",
             Self::Resume => "resumed",
             Self::Retry => "run again",
+            Self::Prompt => "given your text",
             Self::Update => "updated",
             Self::Recheck => "checked again",
             Self::PullRequest => "put into a pull request",
@@ -244,6 +262,7 @@ impl Action {
             | Self::RerunCi
             | Self::Resume
             | Self::Retry
+            | Self::Prompt
             | Self::Update
             | Self::Recheck => Hue::Blue,
         }
@@ -282,9 +301,11 @@ mod tests {
     ];
 
     /// The keys of `TRIGGERS`, and those for a pull request: one is allowed where there is
-    /// something to push, and the others where one is open. `C` is for a task that has not
-    /// started, and `f` for one that failed.
-    const KEYS: [char; 12] = ['a', 'r', 's', 'C', 'f', 't', 'T', 'c', 'p', 'm', 'X', 'D'];
+    /// something to push, and the others where one is open. `C` and `E` are for a task that has
+    /// not started, and `f` for one that failed.
+    const KEYS: [char; 13] = [
+        'a', 'r', 's', 'C', 'f', 't', 'T', 'E', 'c', 'p', 'm', 'X', 'D',
+    ];
 
     /// The details of a task in `state`, also of one that is not on the board.
     fn details_in(state: TaskState) -> App {
@@ -311,7 +332,7 @@ mod tests {
             let mut allowed = KEYS.to_vec();
             allowed.retain(|&key| match key {
                 'p' => state == TaskState::Passed,
-                'C' => matches!(state, TaskState::Waiting | TaskState::Queued),
+                'C' | 'E' => matches!(state, TaskState::Waiting | TaskState::Queued),
                 'f' => state == TaskState::Failed,
                 _ => in_the_table(key),
             });
@@ -392,7 +413,7 @@ mod tests {
         assert!(matches!(answers::all(&app.asks)[..], [(_, Asked::Agents)]));
     }
 
-    /// A task whose conversation was gone when the user resumed it from `state`.
+    /// A task whose conversation could not go on when the user resumed it from `state`.
     fn lost(state: TaskState, previous: TaskState) -> Task {
         Task {
             previous_state: Some(TaskState::Running),
@@ -442,8 +463,8 @@ mod tests {
             assert_eq!(app.form.is_some(), can, "{state}");
             if !can {
                 let why = format!(
-                    "Task 1 was {state} before its conversation was gone, so it cannot be checked \
-                     again."
+                    "Task 1 was {state} before its conversation could not go on, so it cannot be \
+                     checked again."
                 );
                 assert_eq!(app.bottom, Bottom::Wrong(why));
             }

@@ -45,6 +45,7 @@ mod label;
 mod plan_issues;
 mod priority;
 mod rerun;
+mod sparse;
 mod start;
 mod submodules;
 mod teardown;

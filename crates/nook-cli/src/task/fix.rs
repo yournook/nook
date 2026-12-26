@@ -34,7 +34,7 @@ pub struct FixArgs {
     /// The ID of the task to fix.
     task_id: TaskId,
     /// What to tell the agent after what is wrong. Only this fix gets it, and no later
-    /// retry or fix.
+    /// retry or fix. The logs and comments get only the room that it leaves.
     #[arg(long, value_name = "TEXT", value_parser = NonEmptyStringValueParser::new())]
     prompt: Option<String>,
 }
@@ -45,6 +45,7 @@ pub fn fix(here: &mut Here, args: FixArgs) -> anyhow::Result<()> {
     let request = Request::PlanFix {
         project: here.name(),
         task: id,
+        adds: args.prompt.as_ref().map_or(0, String::len),
     };
     let plan = match here.connection.request(&request)? {
         Response::FixPlan(plan) => plan,
@@ -62,6 +63,7 @@ pub fn fix(here: &mut Here, args: FixArgs) -> anyhow::Result<()> {
         task: id,
         faults,
         prompt,
+        as_of: plan.as_of,
         agent: None,
     })?;
     match task.state {

@@ -166,7 +166,7 @@ pub(crate) fn asked(Ask { want, then }: Ask) -> (u64, Asked) {
         (Then::Plan { form }, Want::Daemon(request)) => match *request {
             Request::PlanPullRequest { project, task } => (form, Asked::PullRequest(project, task)),
             Request::PlanMerge { project, task } => (form, Asked::Merge(project, task)),
-            Request::PlanFix { project, task } => (form, Asked::Fix(project, task)),
+            Request::PlanFix { project, task, .. } => (form, Asked::Fix(project, task)),
             Request::ShowTask { project, task } => (form, Asked::Resume(project, task)),
             Request::DraftIssue { project, task, run } => (form, Asked::Issue(project, task, run)),
             Request::PlanIssues { numbers, .. } => (form, Asked::Several(numbers)),

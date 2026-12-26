@@ -12,6 +12,7 @@ use crate::issue::Issue;
 use crate::queue::Reschedule;
 
 mod agreement;
+mod own_prompt;
 
 /// Waits for [`Fixture::free`], or until the test is gone, with the script that
 /// [`Fixture::holding`] writes.

@@ -21,7 +21,7 @@ use crate::event::{
 use crate::pull_request::{
     Comment, Conflict, JobEnd, Mergeability, Problem, PullRequestCheck, PullRequestStatus, cut_off,
 };
-use crate::status::{self, AgentReport, TaskDetails};
+use crate::status::{self, TaskDetails};
 use crate::task::history::History;
 use crate::task::{Task, TaskState};
 
@@ -56,15 +56,20 @@ pub(crate) fn ensure_stopped(task: &Task) -> Result<(), Error> {
 /// `logs` its log directory.
 pub(crate) fn opening(task: &Task, logs: &Path, events: &[RecordedEvent]) -> Option<String> {
     let before = at_start(task, logs, events, StateChanged::starts_conversation)?;
-    Some(describe(&before.details, &before.undelivered))
+    let (stands, undelivered) = (&before.stands, &before.undelivered);
+    Some(describe(&before.details, stands, undelivered))
 }
 
 /// What a task was before a run.
 pub(crate) struct BeforeRun<'a> {
     /// The change that started the run.
     pub(crate) start: &'a StateChanged,
+    /// The state of the task and its reason, for the agent. A resume whose conversation could not
+    /// go on does not count.
+    pub(crate) stands: String,
     /// What the agent could fix by itself, if the task stopped because of that.
     pub(crate) failure: Option<Failure>,
+    /// Its state and reason are those of the task now, in the run.
     pub(crate) details: TaskDetails,
     /// What the user wrote before the run that no agent got, the oldest first.
     pub(crate) undelivered: Vec<String>,
@@ -82,6 +87,8 @@ pub(crate) fn at_start<'a>(
         |recorded| matches!(&recorded.event, Event::StateChanged(change) if change.starts_run()),
     )?;
     let (before, rest) = events.split_at(start);
+    // The user can still add to an automatic retry while it waits for a slot.
+    let added = { rest.iter() }.filter(|it| matches!(it.event, Event::PromptAdded(_)));
     let start = match &rest[0].event {
         Event::StateChanged(change) if is_meant(change) => change,
         _ => return None,
@@ -93,25 +100,29 @@ pub(crate) fn at_start<'a>(
             Event::StateChanged(change) => Some(change),
             _ => None,
         });
-    let stopped = Task {
-        state: start.from,
-        reason: stop.map_or_else(String::new, |stop| stop.reason.clone()),
-        ..task.clone()
-    };
     // The end of a run that changed nothing names no failure. The one from before it still holds.
     let as_it_was = before.iter().fold(None, Task::after);
-    let history = History::read(before.to_vec());
+    // That a conversation could not go on is for the user, and changed nothing about the task.
+    // Everything else is about the task as it is now: a dropped one is not closed anymore.
+    let reason = stop.map_or_else(String::new, |stop| stop.reason.clone());
+    let (state, why) = match as_it_was.as_ref().and_then(Task::lost) {
+        Some(before) => (before.state, &before.reason),
+        None => (start.from, &reason),
+    };
+    let stands = format!("{}: {why}", state.as_str().replace('_', " "));
+    let history = History::read(before.iter().chain(added).cloned().collect());
     Some(BeforeRun {
         start,
+        stands,
         failure: as_it_was.and_then(|task| task.retries.failure()),
         undelivered: history.undelivered.prompts().to_vec(),
-        details: status::describe(stopped, logs, history),
+        details: status::describe(task.clone(), logs, history),
     })
 }
 
-/// Says what there is to know about the stopped task of `details`. No agent got what the user
-/// wrote in `undelivered` yet.
-fn describe(details: &TaskDetails, undelivered: &[String]) -> String {
+/// Says what there is to know about the stopped task of `details`, which `stands` as [`BeforeRun`]
+/// says. No agent got what the user wrote in `undelivered` yet.
+fn describe(details: &TaskDetails, stands: &str, undelivered: &[String]) -> String {
     let task = &details.task;
     let mut text = format!(
         "The user wants to talk with you about task {}, which has stopped. An agent worked on it \
@@ -125,11 +136,7 @@ fn describe(details: &TaskDetails, undelivered: &[String]) -> String {
         let _ = write!(text, "\n## {heading}\n\n{}\n", body.trim_end());
     };
 
-    let state = task.state.as_str().replace('_', " ");
-    part(
-        "Where the task stands",
-        &format!("{state}: {}", task.reason),
-    );
+    part("Where the task stands", stands);
     if let Some(diff) = &details.diff {
         part(
             "The changes",
@@ -148,8 +155,7 @@ fn describe(details: &TaskDetails, undelivered: &[String]) -> String {
     if let Some(first) = first {
         part("What the user asked for", first);
     }
-    let mut runs = details.agent_runs.iter().rev();
-    let last = runs.find_map(AgentReport::asked);
+    let last = details.asked.last().map(|part| part.text.as_str());
     let undelivered = undelivered.iter().map(String::as_str);
     for asked in undelivered.filter(|asked| Some(*asked) != first && Some(*asked) != last) {
         part("What the user asked for that no agent got yet", asked);

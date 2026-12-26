@@ -56,6 +56,7 @@ mod project_form_view;
 mod project_group;
 mod projects;
 mod projects_view;
+mod prompt_form;
 mod reader;
 mod relations;
 mod rerun_ci;

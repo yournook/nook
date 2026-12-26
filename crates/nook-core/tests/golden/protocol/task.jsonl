@@ -491,3 +491,17 @@
     "auto_retry": true
   }
 }
+{
+  "type": "event",
+  "seq": 37,
+  "task": 7,
+  "recorded_at_ms": 1700000000037,
+  "kind": "state_changed",
+  "data": {
+    "from": "error",
+    "to": "queued",
+    "reason": "the user resumed it",
+    "resumes": true,
+    "or_anew": true
+  }
+}

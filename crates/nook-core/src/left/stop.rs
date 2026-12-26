@@ -362,6 +362,15 @@ impl Owner {
         dirs.map(|(id, dir)| (id, is_here(&dir))).collect()
     }
 
+    /// Whether the process has the ID of a named one, but provably started at another time. So the named
+    /// one has ended, and its ID was given out again.
+    pub(super) fn is_after_a_named_one(&self, running: &LeftProcess) -> bool {
+        self.named.iter().any(|named| {
+            let starts = named.started.as_ref().zip(running.started.as_ref());
+            named.pid == running.pid && starts.is_some_and(|(named, now)| named != now)
+        })
+    }
+
     /// Whether the process provably belongs to this owner.
     pub(super) fn owns(&self, running: &Running) -> bool {
         let Running {

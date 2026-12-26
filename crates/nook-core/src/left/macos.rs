@@ -3,11 +3,14 @@
 //! The mutation tests of CI run on Linux, which does not compile this file, so
 //! `scripts/mutants.sh` leaves it out there. Its tests run on macOS.
 
-use std::collections::HashMap;
-use std::io::{self, PipeReader};
-use std::os::fd::AsRawFd;
-use std::path::PathBuf;
+use std::collections::{BTreeSet, HashMap};
+use std::fs::{self, File};
+use std::io::{self, PipeReader, PipeWriter};
+use std::os::fd::{AsFd as _, OwnedFd};
+use std::os::unix::fs::{MetadataExt as _, OpenOptionsExt as _};
+use std::path::{Path, PathBuf};
 use std::process::Stdio;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
 use super::stop::Running;
@@ -16,13 +19,59 @@ use crate::event::LeftProcess;
 /// The columns of `ps` that [`process`] reads.
 const COLUMNS: &str = "pid=,stat=,lstart=,command=";
 
-/// The processes that have the other end of `pipe`.
-pub(super) async fn holders(pipe: &PipeReader) -> io::Result<Vec<LeftProcess>> {
-    // Without names of hosts and ports, which take long to look up.
-    let args = ["-w", "-n", "-P", "-d", "0-1048576", "-F", "pfdn"];
-    let files = output_of("/usr/sbin/lsof", &args).await?;
-    let ids = ids_of_holders(&files, std::process::id(), pipe.as_raw_fd())
-        .ok_or_else(|| io::Error::other("lsof does not list the pipe"))?;
+/// Opens a pipe for the trace of a step, whose two ends are a file on the disk that has no name anymore.
+///
+/// macOS tells the pipes of [`io::pipe`] apart only by an address in its memory, which another one can
+/// get later. The number of a file is never used again. If there can be no such file, as on a full
+/// disk, it is a pipe without a [mark](mark_of), and the step runs all the same.
+pub(crate) fn trace_pipe(dir: &Path) -> io::Result<(PipeReader, PipeWriter)> {
+    named_pipe(dir).or_else(|error| {
+        tracing::warn!(%error, "could not create a pipe with a mark");
+        io::pipe()
+    })
+}
+
+fn named_pipe(dir: &Path) -> io::Result<(PipeReader, PipeWriter)> {
+    static NUMBER: AtomicU64 = AtomicU64::new(0);
+
+    let number = NUMBER.fetch_add(1, Ordering::Relaxed);
+    let path = dir.join(format!("nook-{}-{number}.pipe", std::process::id()));
+    // Left by a daemon with this ID that was killed right here.
+    let _ = fs::remove_file(&path);
+    nix::unistd::mkfifo(&path, nix::sys::stat::Mode::S_IRWXU)?;
+    let open = || {
+        // It would wait for the other end.
+        let flag = rustix::fs::OFlags::NONBLOCK.bits().cast_signed();
+        let reader = File::options().read(true).custom_flags(flag).open(&path)?;
+        let writer = File::options().write(true).open(&path)?;
+        Ok((OwnedFd::from(reader).into(), OwnedFd::from(writer).into()))
+    };
+    let opened = open();
+    fs::remove_file(&path)?;
+    opened
+}
+
+/// The mark of a pipe of [`trace_pipe`], as [`marks`] says it.
+pub(super) fn mark_of(pipe: &PipeReader) -> io::Result<String> {
+    let file = File::from(pipe.as_fd().try_clone_to_owned()?).metadata()?;
+    // Only a file is on a device.
+    if file.dev() == 0 {
+        return Err(io::Error::other("the pipe is no file on the disk"));
+    }
+    Ok(mark(file.ino()))
+}
+
+/// The mark of the named pipe whose file has this `number`.
+fn mark(number: impl std::fmt::Display) -> String {
+    format!("fifo:[{number}]")
+}
+
+/// The other processes that have the pipe with this `mark`.
+pub(super) async fn holders(mark: String) -> io::Result<Vec<LeftProcess>> {
+    let files = open_files(&[]).await?;
+    let own = std::process::id();
+    let holders = marks(&files).filter(|(id, it)| *id != own && *it == mark);
+    let ids: BTreeSet<u32> = holders.map(|(id, _)| id).collect();
     if ids.is_empty() {
         return Ok(Vec::new());
     }
@@ -30,6 +79,26 @@ pub(super) async fn holders(pipe: &PipeReader) -> io::Result<Vec<LeftProcess>> {
     let args = ["-ww", "-o", COLUMNS, "-p", &ids.join(",")];
     let processes = output_of("/bin/ps", &args).await?;
     Ok(processes.lines().filter_map(process).collect())
+}
+
+/// Whether one of the processes `ids` has the pipe with this `mark`.
+pub(super) async fn is_held(ids: &[u32], mark: &str) -> io::Result<bool> {
+    let own = std::process::id();
+    let which: Vec<String> = ids.iter().chain([&own]).map(u32::to_string).collect();
+    let files = open_files(&["-a", "-p", &which.join(",")]).await?;
+    // `lsof` can fail without a word. It lists this process if it works.
+    if !files.lines().any(|line| line == format!("p{own}")) {
+        return Err(io::Error::other("lsof does not list this process"));
+    }
+    let is_held = marks(&files).any(|(id, it)| ids.contains(&id) && it == mark);
+    Ok(is_held)
+}
+
+/// What `lsof` says about the open files of the processes that `which` selects, for [`marks`].
+async fn open_files(which: &[&str]) -> io::Result<String> {
+    // Without names of hosts and ports, which take long to look up.
+    let args = ["-w", "-n", "-P", "-d", "0-1048576", "-F", "pfti"];
+    output_of("/usr/sbin/lsof", &[&args, which].concat()).await
 }
 
 /// The process `id`, unless it has exited or `ps` does not say.
@@ -127,39 +196,22 @@ async fn output_of(program: &str, args: &[&str]) -> io::Result<String> {
     Ok(String::from_utf8_lossy(&output.stdout).into_owned())
 }
 
-/// The processes in `files`, the output of `lsof -F pfdn`, that have the other end of the
-/// pipe that is the descriptor `fd` of the process `own`. `None` if that is not in there.
-///
-/// Each end of a pipe has a device of its own, and is named `->` and the device of the other.
-fn ids_of_holders(files: &str, own: u32, fd: i32) -> Option<Vec<u32>> {
-    let (mut pid, mut number, mut device) = (0, "", "");
-    let mut own_device = None;
-    let mut ends = Vec::new();
-    for line in files.lines() {
-        let Some((field, value)) = line.split_at_checked(1) else {
-            continue;
-        };
+/// The mark of each named pipe in `files`, the output of `lsof -F pfti`, with the process that has it
+/// open. `lsof` does not say on which disk one is.
+fn marks(files: &str) -> impl Iterator<Item = (u32, String)> {
+    let (mut pid, mut kind) = (0, "");
+    files.lines().filter_map(move |line| {
+        let (field, value) = line.split_at_checked(1)?;
         match field {
             "p" => pid = value.parse().unwrap_or(0),
-            "f" => (number, device) = (value, ""),
-            "d" => device = value,
-            "n" => {
-                if let Some(other) = value.strip_prefix("->") {
-                    ends.push((pid, other));
-                    if pid == own && number == fd.to_string() {
-                        own_device = Some(device);
-                    }
-                }
-            }
+            // Another file, whose type can be missing.
+            "f" => kind = "",
+            "t" => kind = value,
+            "i" if kind == "FIFO" => return Some((pid, mark(value))),
             _ => {}
         }
-    }
-    let own_device = own_device?;
-    let mut ids: Vec<u32> = { ends.into_iter() }
-        .filter_map(|(pid, other)| (other == own_device).then_some(pid))
-        .collect();
-    ids.dedup();
-    Some(ids)
+        None
+    })
 }
 
 #[cfg(test)]
@@ -195,17 +247,46 @@ mod tests {
     }
 
     #[test]
-    fn the_holders_of_a_pipe_are_told_from_those_of_other_pipes() {
-        // Process 7 is Nook with the read ends of two pipes. 8 has the write end of the
-        // first one twice, 9 that of the second one, and 10 a file.
-        let files = "p7\nf3\nd0xa\nn->0xb\nf4\nd0xc\nn->0xd\n\
-                     p8\nf10\nd0xb\nn->0xa\nf11\nd0xb\nn->0xa\n\
-                     p9\nf10\nd0xd\nn->0xc\n\
-                     p10\nf3\nd1,2\nn/a/file\n";
+    fn each_open_file_has_the_process_and_the_mark() {
+        // Process 8 has a named pipe twice, and a socket, which has no number. 9 has another one, a
+        // file with the number of the first one, and something of which the type is not known.
+        let files = "p8\nf3\ntFIFO\ni7\nf4\ntFIFO\ni7\nf5\ntunix\n\
+                     p9\nf3\ntFIFO\ni8\nf4\ntREG\ni7\nf5\ntFIFO\ni9\nf6\ni7\n";
 
-        assert_eq!(ids_of_holders(files, 7, 3), Some(vec![8]));
-        assert_eq!(ids_of_holders(files, 7, 4), Some(vec![9]));
-        assert_eq!(ids_of_holders(files, 7, 5), None);
-        assert_eq!(ids_of_holders(files, 6, 3), None);
+        let found: Vec<_> = marks(files).collect();
+
+        let found: Vec<_> = found.iter().map(|(id, mark)| (*id, &**mark)).collect();
+        let expected = [
+            (8, "fifo:[7]"),
+            (8, "fifo:[7]"),
+            (9, "fifo:[8]"),
+            (9, "fifo:[9]"),
+        ];
+        assert_eq!(found, expected);
+    }
+
+    /// A step must not fail because the directory is gone.
+    #[test]
+    fn a_pipe_has_a_mark_of_its_own_and_none_if_there_can_be_no_file() {
+        let home = nook_test_support::TempHome::new();
+        let [(one, _first), (two, _second)] = [(); 2].map(|()| trace_pipe(home.path()).unwrap());
+        assert_ne!(mark_of(&one).unwrap(), mark_of(&two).unwrap());
+        let mut left = std::fs::read_dir(home.path()).unwrap();
+        assert!(left.all(|file| !file.unwrap().path().to_string_lossy().ends_with(".pipe")));
+
+        let (reader, _writer) = trace_pipe(&home.path().join("gone")).unwrap();
+        mark_of(&reader).unwrap_err();
+    }
+
+    #[tokio::test]
+    async fn a_pipe_is_held_by_whoever_has_it_open() {
+        let home = nook_test_support::TempHome::new();
+        let (reader, writer) = trace_pipe(home.path()).unwrap();
+        let mark = mark_of(&reader).unwrap();
+        let own = std::process::id();
+        assert!(is_held(&[1, own], &mark).await.unwrap());
+        assert!(!is_held(&[1], &mark).await.unwrap(), "not by that one");
+        drop((reader, writer));
+        assert!(!is_held(&[own], &mark).await.unwrap());
     }
 }

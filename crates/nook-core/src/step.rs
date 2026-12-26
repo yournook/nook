@@ -24,7 +24,7 @@ use crate::account::InUse;
 use crate::environment::{CheckVariables, Environment, TaskVariables};
 use crate::event::{AgentStarted, ProcessGroupStarted, ProcessesLeft};
 use crate::launch::{Launch, Launched, Output, never_ran};
-use crate::left::group;
+use crate::left::{Trace, group};
 use crate::project::ProjectName;
 use crate::recovery::boot_id;
 use crate::recovery::event::Leader;
@@ -228,6 +228,7 @@ pub(crate) async fn run(
         pgid,
         // It still waits, so it is there to be asked about.
         started: group::started(pgid).await,
+        mark: trace.as_ref().and_then(Trace::mark),
     };
     let is_beside = beside.is_some();
     let group = ProcessGroupStarted::new(leader, boot_id, beside);

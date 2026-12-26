@@ -15,7 +15,7 @@ use nook_core::protocol::Request;
 use nook_core::store::EventStore;
 use nook_test_support::{
     Cli, FakeCli, TempHome, TestRepo, child_processes, run_until_stopped, stderr_of, stdout_of,
-    wait_until, wait_until_exists,
+    wait_until, wait_until_exists, write_executable,
 };
 use rusqlite::Connection;
 use rustix::process::{Pid, Signal, kill_process};
@@ -408,6 +408,41 @@ fn a_library_that_the_setup_has_yet_to_build_is_not_loaded_into_nook() {
     assert_eq!(output.status.code(), Some(0), "{output:?}");
     let ran = fs::read_to_string(ran).expect("the commands ran");
     assert_eq!(ran, "the setup\nthe agent\nthe gate\n");
+}
+
+/// As an update, a rollback, or `brew upgrade` does while the daemon runs.
+#[test]
+fn steps_start_also_once_the_program_of_the_daemon_was_replaced_or_deleted() {
+    for is_deleted in [true, false] {
+        let fixture = Fixture::new();
+        let _stop = StopDaemon(&fixture.home);
+        let place = fixture.home.path().join("nook");
+        // Another process writes the file, because Linux runs none that a child of another test may
+        // still hold open.
+        let mut install = fixture.home.command("install");
+        install.args(["-m", "755", env!("CARGO_BIN_EXE_nook")]);
+        let placed = install.arg(&place).status();
+        assert!(placed.expect("install should run").success());
+        // It starts the daemon.
+        let mut status = fixture.home.command(&place);
+        let status = status.arg("status").current_dir(fixture.repo.path());
+        let status = status.output().expect("nook should run");
+        assert!(status.status.success(), "{status:?}");
+
+        fs::remove_file(&place).expect("it is there");
+        if !is_deleted {
+            write_executable(&place, "#!/bin/sh\nexit 1\n");
+        }
+        fixture
+            .start(&["run", "do it", "--wait"])
+            .wait()
+            .expect("nook ran");
+
+        // What the agent does depends on its hook too, which is not a step.
+        let ran = fixture.ran();
+        let has_run = |step: &str| ran.iter().any(|it| it == step);
+        assert!(has_run("setup") && has_run("gate"), "{}", fixture.details());
+    }
 }
 
 #[test]

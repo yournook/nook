@@ -30,7 +30,8 @@
   "data": {
     "pgid": 4444,
     "boot_id": "b007",
-    "leader_started": "b007 8675309"
+    "leader_started": "b007 8675309",
+    "mark": "pipe:[4444]"
   }
 }
 {
@@ -44,6 +45,8 @@
     "boot_id": "b007",
     "beside": 4444,
     "leader_started": "b007 8675310",
-    "beside_started": "b007 8675309"
+    "beside_started": "b007 8675309",
+    "mark": "pipe:[4545]",
+    "beside_mark": "pipe:[4444]"
   }
 }

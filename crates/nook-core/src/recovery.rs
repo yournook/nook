@@ -331,7 +331,12 @@ mod tests {
         async fn leader(&self) -> Leader {
             let (pgid, started) = (self.0, started(self.0).await);
             assert!(started.is_some());
-            Leader { pgid, started }
+            let mark = None;
+            Leader {
+                pgid,
+                started,
+                mark,
+            }
         }
 
         fn runs(&self) -> bool {
@@ -345,6 +350,7 @@ mod tests {
             // No process has an ID as high as this.
             pgid: i32::MAX.unsigned_abs(),
             started: None,
+            mark: None,
         };
         ProcessGroupStarted::new(leader, "another boot".to_owned(), None)
     }
@@ -537,15 +543,22 @@ mod tests {
         let unproven = |pgid| Leader {
             pgid,
             started: None,
+            mark: None,
         };
         // No process has an ID as high as this.
         let gone = || unproven(i32::MAX.unsigned_abs());
+        // The system has given out the ID again.
+        let another = || Leader {
+            started: Some("long ago".to_owned()),
+            ..unproven(group.0)
+        };
         let of = |leader, beside| ProcessGroupStarted::new(leader, "a".to_owned(), beside);
         let says = Some(format!("its process group {} may still run", group.0));
         for (started, boot, expected) in [
             (of(unproven(group.0), None), "a", &says),
             (of(unproven(group.0), None), "b", &None),
             (of(gone(), None), "a", &None),
+            (of(another(), None), "a", &None),
             // The agent beside a gate counts too, also if that is gone.
             (of(gone(), Some(unproven(group.0))), "a", &says),
         ] {
@@ -568,6 +581,7 @@ mod tests {
         let leader = Leader {
             pgid: child.id(),
             started: None,
+            mark: None,
         };
         let started = ProcessGroupStarted::new(leader, "a".to_owned(), None);
         assert_eq!(why_not_checked_again(started, "a").await, None);

@@ -113,7 +113,10 @@ fn start_leader(
     terminal: Option<Pts>,
     input: Option<OwnedFd>,
 ) -> io::Result<(tokio::process::Child, PipeReader)> {
+    #[cfg(target_os = "linux")]
     let (reader, writer) = io::pipe()?;
+    #[cfg(not(target_os = "linux"))]
+    let (reader, writer) = crate::left::trace_pipe(&std::env::temp_dir())?;
     // Scripts use the numbers below 10 for files of their own.
     let writer = fcntl_dupfd_cloexec(&writer, 10)?;
     // Under the lock, only this process can inherit it.

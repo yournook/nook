@@ -3,7 +3,7 @@
 //! It has to be the `nook` of the daemon itself. An update, a rollback, or Homebrew can put another
 //! one in its place while tasks run, or delete it, and an older one does not know how to wait.
 
-use std::fs;
+use std::fs::{self, Metadata};
 use std::io;
 use std::os::unix::fs::MetadataExt as _;
 use std::path::{Path, PathBuf};
@@ -29,20 +29,59 @@ pub(crate) fn running() -> io::Result<PathBuf> {
     Ok(nook_test_support::waiter())
 }
 
-/// Like [`running`], for the daemon of `nook`, which holds the single-instance lock. The path that
-/// this returns stays that of the program for as long as the daemon runs. The daemon has to call this
+/// The program in which steps wait.
+#[derive(Debug)]
+pub(crate) struct Program {
+    path: PathBuf,
+    /// Where it is too once another file is at `path`.
+    kept: Option<Kept>,
+}
+
+/// The copy of a program.
+#[derive(Debug)]
+struct Kept {
+    path: PathBuf,
+    /// The file that was copied.
+    file: FileId,
+}
+
+/// The device and the number of a file.
+type FileId = (u64, u64);
+
+impl Program {
+    /// The program at `path`, whatever is there.
+    pub(crate) fn at(path: PathBuf) -> Self {
+        Self { path, kept: None }
+    }
+
+    /// Where the program is now. The copy is used only if it has to be, because macOS checks a new
+    /// file for a while when it first starts from it.
+    pub(crate) fn path(&self) -> &Path {
+        let is_replaced =
+            |kept: &&Kept| fs::metadata(&self.path).map_or(true, |now| id_of(&now) != kept.file);
+        let kept = self.kept.as_ref().filter(is_replaced);
+        kept.map_or(&self.path, |kept| &kept.path)
+    }
+}
+
+fn id_of(file: &Metadata) -> FileId {
+    (file.dev(), file.ino())
+}
+
+/// Like [`running`], for the daemon of `nook`, which holds the single-instance lock. What this
+/// returns leads to the program for as long as the daemon runs. The daemon has to call this
 /// as soon as it has the lock, because another `nook` can take the place of its own at any time.
 ///
 /// # Errors
 ///
 /// Fails if the program is not there anymore. No step could start then, so the daemon must not. The
 /// next command starts one from the `nook` that is there by then.
-pub(crate) fn of_daemon(nook: &NookDir) -> Result<PathBuf, Error> {
+pub(crate) fn of_daemon(nook: &NookDir) -> Result<Program, Error> {
     let program = found(running())?;
     if cfg!(target_os = "linux") {
-        return Ok(program);
+        return Ok(Program::at(program));
     }
-    Ok(keep(&program, &nook.daemon_program()))
+    Ok(keep(program, nook.daemon_program()))
 }
 
 /// The program that was `looked` for, or what the daemon says if it is not there.
@@ -52,33 +91,33 @@ fn found(looked: io::Result<PathBuf>) -> Result<PathBuf, Error> {
     looked.map_err(|error| Error::failed(what, error))
 }
 
-/// Gives the file `program` the second name `kept`, in place of what an earlier daemon kept there.
-/// Returns that name, or `program` if this is not possible.
-fn keep(program: &Path, kept: &Path) -> PathBuf {
-    match put(program, kept) {
-        Ok(()) => kept.to_owned(),
-        Err(error) => {
-            tracing::warn!(
-                %error,
-                "could not keep the program of this daemon; if nook is replaced while tasks run, \
-                 their next steps can fail"
-            );
-            program.to_owned()
-        }
+/// Keeps a copy of `program` as `kept`, in place of what an earlier daemon kept there. If this is not
+/// possible, the program is only where it is.
+fn keep(program: PathBuf, kept: PathBuf) -> Program {
+    let put = put(&program, &kept).inspect_err(|error| {
+        tracing::warn!(
+            %error,
+            "could not keep the program of this daemon; if nook is replaced while tasks run, \
+             their next steps can fail"
+        );
+    });
+    Program {
+        path: program,
+        kept: put.ok().map(|file| Kept { path: kept, file }),
     }
 }
 
-/// Makes `kept` a name of the file `program`. What is there stays until the new one is complete,
-/// because it can be the last copy of nook, and the one that runs now.
-fn put(program: &Path, kept: &Path) -> io::Result<()> {
-    let own = fs::metadata(program)?;
+/// Makes `kept` a copy of `program`, and returns which file the program is. What is there stays
+/// until the new one is complete, because it can be the last copy of nook, and the one that runs now.
+///
+/// It is no hard link. Whenever a name of a file goes, macOS can kill a program that starts from another
+/// name of it at that moment, see `docs/platform-behavior.md`, section 22.
+fn put(program: &Path, kept: &Path) -> io::Result<FileId> {
+    let own = id_of(&fs::metadata(program)?);
     // A link is another file, also if it leads to the program.
-    let is_own = |path: &Path| {
-        fs::symlink_metadata(path)
-            .is_ok_and(|there| (there.dev(), there.ino()) == (own.dev(), own.ino()))
-    };
+    let is_own = |path: &Path| fs::symlink_metadata(path).is_ok_and(|there| id_of(&there) == own);
     if is_own(kept) {
-        return Ok(());
+        return Ok(own);
     }
     // Only the daemon that holds the lock writes here, but an earlier one can have been killed.
     let new = kept.with_extension("new");
@@ -88,15 +127,13 @@ fn put(program: &Path, kept: &Path) -> io::Result<()> {
             Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
             _ => {}
         }
-        // The other directory can be on another disk.
-        fs::hard_link(program, &new)
-            .or_else(|_| fs::copy(program, &new).map(drop))
-            .inspect_err(|_| {
-                // A part of a copy only takes space.
-                let _ = fs::remove_file(&new);
-            })?;
+        fs::copy(program, &new).inspect_err(|_| {
+            // A part of a copy only takes space.
+            let _ = fs::remove_file(&new);
+        })?;
     }
-    fs::rename(&new, kept)
+    fs::rename(&new, kept)?;
+    Ok(own)
 }
 
 #[cfg(test)]
@@ -108,6 +145,12 @@ mod tests {
 
     use super::*;
 
+    /// Keeps `program` as `kept`. Returns where the program is before another one takes its place.
+    fn keep(program: &Path, kept: &Path) -> PathBuf {
+        let program = super::keep(program.to_owned(), kept.to_owned());
+        program.path().to_owned()
+    }
+
     #[test]
     fn the_program_of_the_daemon_stays_when_another_one_takes_its_place() {
         let home = TempHome::new();
@@ -116,15 +159,27 @@ mod tests {
         fs::write(&kept, "earlier").unwrap();
         fs::write(&program, "own").unwrap();
 
-        assert_eq!(keep(&program, &kept), kept);
+        let own = super::keep(program.clone(), kept.clone());
 
         let inode = |path| fs::metadata(path).unwrap().ino();
-        assert_eq!(inode(&kept), inode(&program), "it is no copy");
+        // macOS can kill what starts from a file that has another name, once that goes.
+        assert_ne!(inode(&kept), inode(&program), "it is a copy");
+        // Nothing starts from the copy before that is necessary.
+        assert_eq!(own.path(), program);
         fs::write(&new, "new").unwrap();
         fs::rename(&new, &program).unwrap();
+        assert_eq!(own.path(), kept);
         assert_eq!(fs::read_to_string(&kept).unwrap(), "own");
         fs::remove_file(&program).unwrap();
+        assert_eq!(own.path(), kept);
         assert_eq!(fs::read_to_string(&kept).unwrap(), "own");
+    }
+
+    /// Such as a `nook` that is somewhere else. Whoever says where it is may replace it.
+    #[test]
+    fn a_program_without_a_copy_is_where_it_was() {
+        let path = Path::new("/gone/nook");
+        assert_eq!(Program::at(path.to_owned()).path(), path);
     }
 
     /// Such as when nook was uninstalled, and a person runs the copy that is left.
@@ -152,7 +207,9 @@ mod tests {
             let inode = |path| fs::metadata(path).unwrap().ino();
             let own = inode(&program);
 
-            assert_eq!(keep(&program, &kept), kept, "{name}");
+            // Only `kept.new` gets another name.
+            let expected = if name == "kept.new" { &kept } else { &program };
+            assert_eq!(&keep(&program, &kept), expected, "{name}");
 
             assert_eq!(fs::read_to_string(&kept).unwrap(), "own", "{name}");
             assert_eq!(inode(&kept), own, "{name}");
@@ -169,7 +226,7 @@ mod tests {
             fs::write(&other, "other").unwrap();
             symlink(if of_the_program { &program } else { &other }, &kept).unwrap();
 
-            assert_eq!(keep(&program, &kept), kept);
+            keep(&program, &kept);
 
             fs::remove_file(&program).unwrap();
             assert_eq!(fs::read_to_string(&kept).unwrap(), "own");
@@ -186,14 +243,14 @@ mod tests {
         fs::write(&other, "other").unwrap();
         fs::hard_link(&other, &new).unwrap();
 
-        assert_eq!(keep(&program, &kept), kept);
+        keep(&program, &kept);
 
         assert_eq!(fs::read_to_string(&kept).unwrap(), "own");
         assert_eq!(fs::read_to_string(&other).unwrap(), "other");
         assert!(!new.exists());
     }
 
-    /// As on a full disk. A directory can neither be linked nor copied.
+    /// As on a full disk. A directory cannot be copied like a file.
     #[test]
     fn what_is_kept_stays_if_the_new_one_cannot_be_made() {
         let home = TempHome::new();
@@ -208,7 +265,7 @@ mod tests {
     }
 
     #[test]
-    fn without_a_second_name_the_program_is_used_where_it_is() {
+    fn a_program_that_cannot_be_copied_is_used_where_it_is() {
         let home = TempHome::new();
         let program = home.path().join("nook");
         fs::write(&program, "own").unwrap();
@@ -227,17 +284,18 @@ mod tests {
         assert_eq!(there, "earlier");
     }
 
-    /// As between two disks, where the system makes no second name.
     #[test]
-    fn a_program_that_can_have_no_second_name_is_copied() {
+    fn the_copy_of_a_program_can_run_also_from_another_disk() {
         let home = TempHome::new();
         let kept = home.path().join("kept");
-        // It is on the disk of the system, and nobody but the superuser can link to it.
+        // It is on the disk of the system.
         let program = Path::new("/bin/ls");
 
-        assert_eq!(keep(program, &kept), kept);
+        assert_eq!(keep(program, &kept), program);
 
         assert_eq!(fs::read(&kept).unwrap(), fs::read(program).unwrap());
+        let mode = fs::metadata(&kept).unwrap().permissions().mode();
+        assert_eq!(mode & 0o111, 0o111);
     }
 
     #[test]
@@ -249,7 +307,7 @@ mod tests {
     }
 
     #[test]
-    fn only_macos_needs_a_second_name() {
+    fn only_macos_needs_a_copy() {
         let home = TempHome::new();
         let nook = NookDir::new(home.nook_dir());
         fs::create_dir_all(nook.root()).unwrap();
@@ -258,11 +316,7 @@ mod tests {
 
         let kept = nook.daemon_program();
         assert_eq!(kept.exists(), !cfg!(target_os = "linux"));
-        let expected = if kept.exists() {
-            kept
-        } else {
-            running().unwrap()
-        };
-        assert_eq!(program, expected);
+        assert_eq!(program.kept.is_some(), kept.exists());
+        assert_eq!(program.path(), running().unwrap());
     }
 }

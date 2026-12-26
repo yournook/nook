@@ -2131,6 +2131,8 @@ mod tests {
                 beside: None,
                 leader_started: None,
                 beside_started: None,
+                mark: None,
+                beside_mark: None,
             };
             self.store.record_process_group(id, started).unwrap();
 

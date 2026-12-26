@@ -245,6 +245,8 @@ fn crashing_daemon_fixture() {
                     beside: None,
                     leader_started: Some(started(pgid)),
                     beside_started: None,
+                    mark: None,
+                    beside_mark: None,
                 },
             )
             .expect("the group should be recorded");

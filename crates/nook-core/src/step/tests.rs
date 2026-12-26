@@ -114,8 +114,9 @@ async fn a_step_runs_once_its_group_is_recorded_and_others_hear_of_it() {
         panic!("{:?}", ran.recorded);
     };
     assert_eq!(ran.told, Some(group.pgid));
-    // The next daemon knows it by that.
+    // The next daemon knows it by each of them.
     assert!(group.leader_started.is_some());
+    assert!(group.mark.is_some());
 }
 
 /// Only what an agent was told can be delivered, so only of an agent it is recorded that it ran.

@@ -7,73 +7,129 @@ use nook_agent::text::cut;
 use tokio::time::sleep;
 
 use super::MAX_COMMAND;
+#[cfg(target_os = "linux")]
+use super::is_held;
 #[cfg(not(target_os = "linux"))]
-use super::macos::{process_with, running};
+use super::macos::{is_held, process_with, running};
 #[cfg(target_os = "linux")]
 use super::stop::running;
 use super::stop::{Owner, Running};
 use crate::event::LeftProcess;
 use crate::supervisor::ProcessGroup;
 
-/// How often the processes are listed if that fails.
+/// How often the system is asked if that fails.
 const ASK_LIMIT: usize = 3;
 
-/// How long it waits before it lists them again.
+/// How long it waits before it asks again.
 const PAUSE: Duration = Duration::from_millis(200);
 
-/// What runs in a process group.
+/// A process group that was recorded, and what can prove that the one with its ID is still that one.
+pub(crate) struct Recorded<'a> {
+    pub(crate) group: &'a ProcessGroup,
+    /// Whom it belongs to. It names the leader.
+    pub(crate) owner: &'a Owner,
+    /// What everything has open that its step started, see [`Trace::mark`](super::Trace::mark).
+    pub(crate) mark: Option<&'a str>,
+}
+
+/// Whether the group that has a recorded ID now is the one that was recorded.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(crate) enum Proof {
+    /// It is, because one of its processes provably belongs to the owner.
+    Proven,
+    /// It is not. Another process has the ID of the leader, which the system gives out only once
+    /// nothing is left in the group and in the session of the leader.
+    Gone,
+    /// Nobody knows.
+    #[default]
+    Unknown,
+}
+
+/// What runs in a process group. Nothing if that is [gone](Proof::Gone).
 #[derive(Debug, Default)]
 pub(crate) struct Members {
     pub(crate) processes: Vec<LeftProcess>,
-    /// Whether one of them provably belongs to the owner that was asked about.
-    pub(crate) is_proven: bool,
+    pub(crate) proof: Proof,
 }
 
-/// What runs now in each of `groups`, or in the session that its leader led, in this order. Each comes
-/// with whom it may belong to.
+/// What runs now in each of `groups`, or in the session that its leader led, in this order.
 ///
 /// # Errors
 ///
 /// Fails if the processes cannot be listed.
-pub(crate) async fn members_of(groups: Vec<(&ProcessGroup, &Owner)>) -> io::Result<Vec<Members>> {
+pub(crate) async fn members_of(groups: Vec<Recorded<'_>>) -> io::Result<Vec<Members>> {
     let running = whole_list(running).await?;
-    let members = |(group, owner): (&ProcessGroup, &Owner)| {
+    let mut all = Vec::new();
+    for Recorded { group, owner, mark } in groups {
         let mut members = Members::default();
+        if { running.iter() }.any(|running| owner.is_after_a_named_one(&running.process)) {
+            members.proof = Proof::Gone;
+            all.push(members);
+            continue;
+        }
         for running in &running {
             let mut process = running.process.clone();
             if group.reaches(process.pid.cast_signed()) {
                 if owner.owns(running) {
-                    members.is_proven = true;
+                    members.proof = Proof::Proven;
                 }
                 cut(&mut process.command, MAX_COMMAND);
                 members.processes.push(process);
             }
         }
-        members
-    };
-    Ok(groups.into_iter().map(members).collect())
+        if members.proof == Proof::Unknown
+            && let Some(mark) = mark
+            && one_has(mark, &members.processes).await
+        {
+            members.proof = Proof::Proven;
+        }
+        all.push(members);
+    }
+    Ok(all)
 }
 
-/// What `list` returns, which is every process that runs. It can fail for a moment, such as while too
-/// many files are open, and what is decided by it is decided for good, so it is asked again. `ps` can
-/// also fail without a word, but it lists this process if it works.
-async fn whole_list(list: impl AsyncFn() -> io::Result<Vec<Running>>) -> io::Result<Vec<Running>> {
-    let own = std::process::id();
+/// Whether one of `processes` has the file with this `mark` open. If nobody can say it, it is not
+/// proven.
+async fn one_has(mark: &str, processes: &[LeftProcess]) -> bool {
+    let ids: Vec<u32> = processes.iter().map(|process| process.pid).collect();
+    let is_held = asked_again(|| is_held(&ids, mark)).await;
+    is_held.unwrap_or_else(|error| {
+        tracing::warn!(?ids, %error, "could not find out whether processes are of a step");
+        false
+    })
+}
+
+/// What `ask` returns. It can fail for a moment, such as while too many files are open, and what is
+/// decided by it is decided for good, so it is asked again.
+async fn asked_again<T, F: Future<Output = io::Result<T>>>(ask: impl Fn() -> F) -> io::Result<T> {
     let mut asked = 1;
     loop {
-        let listed = list().await.and_then(|listed| {
-            if listed.iter().any(|running| running.process.pid == own) {
-                Ok(listed)
-            } else {
-                Err(io::Error::other("the list of the processes is not whole"))
-            }
-        });
-        if listed.is_ok() || asked == ASK_LIMIT {
-            return listed;
+        let answer = ask().await;
+        if answer.is_ok() || asked == ASK_LIMIT {
+            return answer;
         }
         asked += 1;
         sleep(PAUSE).await;
     }
+}
+
+/// What `list` returns, which is every process that runs. `ps` can fail without a word, but it lists
+/// this process if it works.
+async fn whole_list<F>(list: impl Fn() -> F) -> io::Result<Vec<Running>>
+where
+    F: Future<Output = io::Result<Vec<Running>>>,
+{
+    let own = std::process::id();
+    let list = &list;
+    let whole = || async move {
+        let listed = list().await?;
+        if listed.iter().any(|running| running.process.pid == own) {
+            Ok(listed)
+        } else {
+            Err(io::Error::other("the list of the processes is not whole"))
+        }
+    };
+    asked_again(whole).await
 }
 
 /// When the process `id` started, as [`LeftProcess::started`], or `None` if it has exited or the
@@ -82,20 +138,17 @@ pub(crate) async fn started(id: u32) -> Option<String> {
     started_of(|| process_with(id)).await
 }
 
-/// When the process that `look` returns started. A look can fail for a moment as in [`whole_list`],
-/// and a step that is recorded without its start is never proven by it, so it looks again.
+/// When the process that `look` returns started. A step that is recorded without its start is never
+/// proven by it, so it looks again if it finds none.
 async fn started_of<F: Future<Output = Option<LeftProcess>>>(
     look: impl Fn() -> F,
 ) -> Option<String> {
-    let mut asked = 1;
-    loop {
+    let look = &look;
+    let started = || async move {
         let started = look().await.and_then(|process| process.started);
-        if started.is_some() || asked == ASK_LIMIT {
-            return started;
-        }
-        asked += 1;
-        sleep(PAUSE).await;
-    }
+        started.ok_or_else(|| io::Error::other("the process is not listed"))
+    };
+    asked_again(started).await.ok()
 }
 
 /// The process `id`, unless it has exited.
@@ -170,13 +223,13 @@ mod tests {
         for fails in [failed, || Ok(Vec::new()), || Ok(only(1))] {
             for failures in 0..=ASK_LIMIT {
                 let asked = std::cell::Cell::new(0);
-                let listed = whole_list(async || {
+                let listed = whole_list(|| {
                     asked.set(asked.get() + 1);
-                    if asked.get() <= failures {
+                    std::future::ready(if asked.get() <= failures {
                         fails()
                     } else {
                         Ok(only(own))
-                    }
+                    })
                 });
                 let listed = listed.await;
 

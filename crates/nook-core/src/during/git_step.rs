@@ -71,10 +71,13 @@ pub(super) async fn run<T: Send + 'static>(
     command.beside = beside;
     command.started = Some(started);
     // A task of its own, because it is left alone if git cannot be stopped.
+    let joining = supervisor.joining();
     let worked = tokio::spawn(async move {
         let mut open = open;
         let group = group.await.ok()?;
-        let worked = spawn_blocking(move || in_group(group, &printed, work)).await;
+        // The leader outlives the signal that ends the step. So the work learns from the next git, which
+        // does not start, that it is over.
+        let worked = spawn_blocking(move || in_group((joining, group), &printed, work)).await;
         // A filter can outlive git, and then only the leader still proves the group.
         if let Some(group) = ProcessGroup::orphan(group) {
             group.until_leader_is_alone().await;

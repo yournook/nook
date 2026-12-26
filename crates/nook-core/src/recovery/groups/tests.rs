@@ -2,15 +2,18 @@ use std::io::{BufRead as _, BufReader};
 use std::os::unix::process::CommandExt as _;
 use std::path::{Path, PathBuf};
 use std::process::{ChildStdin, Command, Stdio};
+use std::time::Duration;
 
-use nook_test_support::{TempHome, TestRepo, kill_process_group, live_processes_in_group};
+use nook_test_support::{
+    TempHome, TestRepo, kill_process_group, live_processes_in_group, wait_until,
+};
 use tokio::task::spawn_blocking;
 
-use super::{look, take};
+use super::{Members, Proof, look, take};
 use crate::check::event::samples::sample_result;
 use crate::event::{Event, LeftProcess, ProcessGroupStarted, ProcessesLeft};
-use crate::left::group;
 use crate::left::remove::{NeededBy, stop_left};
+use crate::left::{Trace, group};
 use crate::paths::NookDir;
 use crate::recovery::event::Leader;
 use crate::recovery::{boot_id, recover_in};
@@ -103,6 +106,43 @@ impl Group {
         }
     }
 
+    /// What a step leaves whose leader has ended, as after the hangup of its terminal if it was `on_a_terminal`.
+    /// It shows no environment, and is in a group of its own then. Returns its mark too.
+    async fn without_leader(on_a_terminal: bool, dir: &Path) -> (Self, String) {
+        let own_group = if on_a_terminal { "setpgid 0, 0;" } else { "" };
+        let test = std::process::id();
+        let script = format!(
+            "use POSIX; $SIG{{HUP}} = 'IGNORE'; exit if fork; {own_group} \
+             open F, '>', 'new'; print F $$; close F; rename 'new', 'stays'; \
+             sleep 1 while kill 0, {test}"
+        );
+        let mut command = tokio::process::Command::new("perl");
+        command.args(["-e", &script]).current_dir(dir);
+        command.stdout(Stdio::null());
+        let size = crate::terminal::TerminalSize {
+            rows: 24.try_into().unwrap(),
+            cols: 80.try_into().unwrap(),
+        };
+        let terminal = on_a_terminal.then(|| crate::spawn::open_terminal(size).unwrap());
+        let (_ours, its) = terminal.unzip();
+        let (mut leader, pipe) = crate::spawn::spawn_leader(command, its).unwrap();
+        let id = leader.id().unwrap();
+        leader.wait().await.unwrap();
+        let stays = wait_until(LONG, || {
+            let written = std::fs::read_to_string(dir.join("stays"));
+            written.map_err(|error| error.to_string())
+        });
+        let stays = stays.parse().unwrap();
+        // As in a daemon that is killed, the other end of the pipe is closed now.
+        let mark = Trace::new(pipe).unwrap().mark().unwrap();
+        let group = Self {
+            ids: vec![id, stays],
+            stays,
+            _input: None,
+        };
+        (group, mark)
+    }
+
     fn runs(&self) -> bool {
         { self.ids.iter() }.any(|id| !live_processes_in_group(*id).is_empty())
     }
@@ -119,10 +159,14 @@ impl Group {
         let leader = Leader {
             pgid: self.ids[0],
             started,
+            mark: None,
         };
         ProcessGroupStarted::new(leader, boot.to_owned(), None)
     }
 }
+
+/// Long enough for every machine. A test that passes does not wait for it.
+const LONG: Duration = Duration::from_secs(60);
 
 /// When no process here started.
 fn long_ago() -> String {
@@ -245,27 +289,137 @@ async fn a_teardown_is_stopped_wherever_it_works() {
 async fn a_group_that_is_not_proven_goes_on_for_good_and_is_told() {
     let boot = boot_id().unwrap();
     for is_active in [true, false] {
-        for leader_started in [Some(long_ago()), None] {
+        let mut app = App::preparing();
+        app.goes(Preparing, if is_active { Running } else { Errored });
+        let step = if is_active { "agent" } else { "teardown" };
+        let group = Group::in_dir(&app.worktree());
+
+        // Nobody knows when its leader started.
+        app.recover(group.started(&boot, None), Some(&boot)).await;
+
+        assert!(group.runs());
+        let told = [(step.to_owned(), vec![group.stays])];
+        assert_eq!(app.left(), told);
+        assert_eq!(app.state(), Errored);
+        recover_in(&app.nook, Some(&boot)).await.unwrap();
+        assert_eq!(app.left(), told, "it is told once");
+
+        // Nobody knows what it is, so it may need the temporary files.
+        assert_eq!(app.stop_left().await, NeededBy::Unknown);
+        assert!(group.runs());
+    }
+}
+
+/// The system gives out the ID of a leader again only once nothing is left of its group. The process
+/// that has it now can even have the environment of the task, such as a shell that somebody opened
+/// from its agent.
+#[tokio::test]
+async fn a_group_whose_leader_is_another_process_now_is_gone_and_nothing_is_told() {
+    let boot = boot_id().unwrap();
+    for is_active in [true, false] {
+        for has_environment in [true, false] {
             let mut app = App::preparing();
             app.goes(Preparing, if is_active { Running } else { Errored });
-            let step = if is_active { "agent" } else { "teardown" };
-            let group = Group::in_dir(&app.worktree());
+            let variables = app.variables();
+            let group = if has_environment {
+                Group::with_environment("", &app.worktree(), &borrowed(&variables))
+            } else {
+                Group::in_dir(&app.worktree())
+            };
 
-            let recorded = group.started(&boot, leader_started);
+            let recorded = group.started(&boot, Some(long_ago()));
             app.recover(recorded, Some(&boot)).await;
 
             assert!(group.runs());
-            let told = [(step.to_owned(), vec![group.stays])];
-            assert_eq!(app.left(), told);
+            assert_eq!(app.left(), []);
             assert_eq!(app.state(), Errored);
-            recover_in(&app.nook, Some(&boot)).await.unwrap();
-            assert_eq!(app.left(), told, "it is told once");
-
-            // Nobody knows what it is, so it may need the temporary files.
-            assert_eq!(app.stop_left().await, NeededBy::Unknown);
-            assert!(group.runs());
+            let reason = app.store.task(app.id).unwrap().reason;
+            assert!(!reason.contains("may still run"), "{reason}");
+            if !has_environment {
+                // Nothing of the task needs its temporary files.
+                assert_eq!(app.stop_left().await, NeededBy::Nothing);
+                assert!(group.runs());
+            }
         }
     }
+}
+
+/// What is found of the process that has the ID now says nothing about the group, whatever it is.
+#[tokio::test]
+async fn a_group_that_is_gone_stays_so() {
+    let app = App::new();
+    let running = Group::in_dir(&app.worktree());
+    let leader = running.recorded("now").await.leader();
+    let found = |proof| {
+        let processes = Vec::new();
+        Ok(vec![Members { processes, proof }])
+    };
+    // It can have been proven before, and its ID was given out again while it was stopped.
+    for before in [Proof::Unknown, Proof::Proven] {
+        let of = (app.id, Step::Teardown);
+        let whose = Whose::Task(app.id);
+        let group = super::Group::new(of, leader.clone(), whose, &app.worktree());
+        let mut group = group.unwrap();
+        take(&mut [&mut group], found(before));
+        assert!(group.still_runs(app.id).is_some());
+
+        let failed = Err(std::io::Error::other("too many open files"));
+        for found in [found(Proof::Gone), found(Proof::Proven), failed] {
+            take(&mut [&mut group], found);
+            assert_eq!(group.still_runs(app.id), None, "{before:?}");
+            assert_eq!(group.proof, Proof::Gone);
+        }
+    }
+}
+
+/// An agent on a terminal gets a hangup when the daemon dies, and what it left can ignore that. The
+/// programs of macOS hide their environment, so only the file that they inherited proves them.
+#[tokio::test]
+async fn a_rest_of_a_step_is_stopped_if_it_has_the_file_of_the_step_open() {
+    for on_a_terminal in [true, false] {
+        for is_of_the_step in [true, false] {
+            let mut app = App::new();
+            let (group, mark) = Group::without_leader(on_a_terminal, &app.worktree()).await;
+            assert_ne!(group.stays, group.ids[0]);
+            let leader = Leader {
+                mark: Some(if is_of_the_step {
+                    mark
+                } else {
+                    format!("{mark}0")
+                }),
+                ..group.started("now", Some(long_ago())).leader()
+            };
+
+            let started = ProcessGroupStarted::new(leader, "now".to_owned(), None);
+            app.recover(started, Some("now")).await;
+
+            assert_eq!(group.runs(), !is_of_the_step, "{on_a_terminal}");
+            let told = [("teardown".to_owned(), vec![group.stays])];
+            let told = if is_of_the_step { &[][..] } else { &told };
+            assert_eq!(app.left(), told, "{on_a_terminal}");
+        }
+    }
+}
+
+/// The agent has ended, and the next one in a new conversation can wait for days until its project
+/// goes on. Another program can get the ID of the group meanwhile.
+#[tokio::test]
+async fn the_group_of_an_agent_that_left_its_conversation_is_over() {
+    let mut app = App::preparing();
+    app.goes(Preparing, Running);
+    let group = Group::in_dir(&app.worktree());
+    let started = group.started("now", None);
+    app.store.record_process_group(app.id, started).unwrap();
+    let reason = "the conversation is gone".to_owned();
+    app.store.record_conversation_left(app.id, reason).unwrap();
+
+    recover_in(&app.nook, Some("now")).await.unwrap();
+
+    assert!(group.runs());
+    assert_eq!(app.left(), []);
+    let task = app.store.task(app.id).unwrap();
+    assert_eq!(task.state, Errored);
+    assert!(!task.reason.contains("may still run"), "{}", task.reason);
 }
 
 /// Another process of the group can have started at the same time as the leader.
@@ -316,6 +470,7 @@ async fn a_step_may_still_run_if_the_processes_cannot_be_listed() {
     let gone = Leader {
         pgid: i32::MAX.unsigned_abs(),
         started: Some(long_ago()),
+        mark: None,
     };
     let [mut group, mut gone] = [leader, gone].map(|leader| {
         let of = (app.id, Step::Teardown);
@@ -331,7 +486,7 @@ async fn a_step_may_still_run_if_the_processes_cannot_be_listed() {
     assert_eq!(group.still_runs(other), None);
     assert_eq!(gone.still_runs(app.id), None);
     for group in [group, gone] {
-        assert!(!group.is_proven);
+        assert_eq!(group.proof, Proof::Unknown);
         group.record(&mut app.store);
     }
     assert_eq!(app.left(), [("teardown".to_owned(), vec![])]);
@@ -416,6 +571,7 @@ async fn nothing_is_told_of_a_step_that_has_ended() {
     let leader = Leader {
         pgid: i32::MAX.unsigned_abs(),
         started: Some(long_ago()),
+        mark: None,
     };
     let gone = ProcessGroupStarted::new(leader, "now".to_owned(), None);
 
@@ -435,7 +591,7 @@ async fn only_the_proven_one_of_two_groups_is_stopped_and_only_the_other_one_is_
             if is_proven {
                 group.recorded("now").await.leader()
             } else {
-                group.started("now", Some(long_ago())).leader()
+                group.started("now", None).leader()
             }
         };
         let beside = leader(&agent, is_agent_proven).await;

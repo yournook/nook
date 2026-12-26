@@ -503,6 +503,8 @@ fn a_text_for_a_lost_conversation_is_asked_once_and_is_for_the_next_agent_of_the
             beside: None,
             leader_started: None,
             beside_started: None,
+            mark: None,
+            beside_mark: None,
         })
     };
     let runs = || Event::AgentStarted(AgentStarted { pgid: 7 });

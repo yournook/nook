@@ -119,7 +119,6 @@ impl Git {
         for var in GIT_LOCATION_VARS {
             command.env_remove(var);
         }
-        group::join(&mut command);
         command
             .env("LC_ALL", "C")
             // Objects are what their hash says, whatever `refs/replace` and

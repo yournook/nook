@@ -10,6 +10,7 @@ fn the_last_group_is_that_of_a_teardown_only_if_no_run_ended_after_it() {
         let leader = Leader {
             pgid,
             started: None,
+            mark: None,
         };
         let started = ProcessGroupStarted::new(leader, "now".to_owned(), None);
         Event::ProcessGroupStarted(started)

@@ -34,27 +34,41 @@ pub struct ProcessGroupStarted {
     /// The same for the group `beside` it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub beside_started: Option<String>,
+    /// The mark of the file that everything has open that the step starts, see
+    /// [`left`](crate::left). It proves the group also once its leader has ended. `None` if the
+    /// system did not say it, or if an older version of Nook recorded the group.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mark: Option<String>,
+    /// The same for the group `beside` it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub beside_mark: Option<String>,
 }
 
-/// The process that leads a process group, by which the next daemon knows the group.
+/// The process that leads a process group, and by what the next daemon knows the group.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Leader {
     /// The ID of the process, which is that of the group.
     pub(crate) pgid: u32,
     /// As [`ProcessGroupStarted::leader_started`].
     pub(crate) started: Option<String>,
+    /// As [`ProcessGroupStarted::mark`].
+    pub(crate) mark: Option<String>,
 }
 
 impl ProcessGroupStarted {
     /// The group that `leader` leads and the one `beside` it, both started in the boot `boot_id`.
     pub(crate) fn new(leader: Leader, boot_id: String, beside: Option<Leader>) -> Self {
         let beside_id = beside.as_ref().map(|beside| beside.pgid);
+        let (beside_started, beside_mark) =
+            beside.map_or((None, None), |beside| (beside.started, beside.mark));
         Self {
             pgid: leader.pgid,
             boot_id,
             beside: beside_id,
             leader_started: leader.started,
-            beside_started: beside.and_then(|beside| beside.started),
+            beside_started,
+            mark: leader.mark,
+            beside_mark,
         }
     }
 
@@ -62,6 +76,7 @@ impl ProcessGroupStarted {
         Leader {
             pgid: self.pgid,
             started: self.leader_started.clone(),
+            mark: self.mark.clone(),
         }
     }
 
@@ -69,6 +84,7 @@ impl ProcessGroupStarted {
         self.beside.map(|pgid| Leader {
             pgid,
             started: self.beside_started.clone(),
+            mark: self.beside_mark.clone(),
         })
     }
 
@@ -101,9 +117,11 @@ pub(crate) mod samples {
     use crate::protocol::samples::sample_recorded;
 
     pub(crate) fn all() -> Vec<Response> {
-        let leader = |pgid, started: Option<&str>| Leader {
+        let leader = |pgid: u32, started: Option<&str>| Leader {
             pgid,
             started: started.map(str::to_owned),
+            // An older version of Nook recorded neither.
+            mark: started.map(|_| format!("pipe:[{pgid}]")),
         };
         let started = |leader, beside| {
             let started = ProcessGroupStarted::new(leader, "b007".to_owned(), beside);

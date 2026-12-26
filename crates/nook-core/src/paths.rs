@@ -18,7 +18,7 @@
 //! ├── ssh-<hash>                        # the socket of a login to another machine
 //! ├── update-check.json                 # whether there is a newer version of nook
 //! ├── replaced-nook                     # the program before the last update
-//! ├── daemon-nook                       # that of the daemon, on macOS
+//! ├── daemon-nook                       # a copy of that of the daemon, on macOS
 //! ├── projects/<project>/
 //! │   ├── nook.db
 //! │   ├── git.lock                  # held while worktrees or branches change
@@ -197,7 +197,7 @@ impl NookDir {
         self.root.join("replaced-nook")
     }
 
-    /// The program of the daemon that runs, which it [keeps](crate::launch::program) on macOS.
+    /// The copy of its program that the daemon [keeps](crate::launch::program) on macOS.
     pub(crate) fn daemon_program(&self) -> PathBuf {
         self.root.join("daemon-nook")
     }

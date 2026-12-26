@@ -340,7 +340,8 @@ does, is killed with `SIGKILL`.
 **Decision for #87.** A crash of the daemon ends most agents, but not all
 processes. The next daemon stops what is left in the same two steps as in
 section 8. The process group ID that Nook records is enough to find both. Whether they are still those
-of the step needs a proof, see [section 22](#22-a-daemon-that-dies-while-it-starts-a-step).
+of the step needs a proof, and the agent that led them has often ended by then. See
+[section 22](#22-a-daemon-that-dies-while-it-starts-a-step).
 
 ## 10. The size of the terminal (#87)
 
@@ -564,12 +565,20 @@ their own.
 
 | | How |
 | --- | --- |
-| macOS | `lsof -F pfdn` lists the open files of all processes. The two ends of a pipe have a device each, and each is named `->` and the device of the other. `ps` has the commands. |
+| macOS | `lsof -F pfti` lists the open files of all processes, each with its type and the number of its file. The pipe is a named one, of the type `FIFO`, see below. `ps` has the commands. |
 | Linux | Both ends of a pipe are links to the same name in `/proc/<pid>/fd`, such as `pipe:[4026]`. The command is in `/proc/<pid>/cmdline`. |
 
 Neither shows the files of a process of another user, unless Nook runs as root. Then
 Nook says that something runs that it could not find. `lsof` gets 20 seconds, because it
 can hang on a network drive that does not answer.
+
+**The mark of the pipe** is what tells it from the others: `pipe:[4026]` on Linux, and `fifo:[<number>]`
+on macOS. Nook records it with the process group, so that the next daemon knows the processes of the
+step too ([section 22](#22-a-daemon-that-dies-while-it-starts-a-step)). macOS has no such mark for a pipe without a
+name. `lsof` shows only a value made from its address in memory, which another pipe can get later.
+So the pipe is a named one there. Nook makes it in its directory for temporary files, opens both ends, and deletes
+the name at once. If that fails, as on a full disk, Nook takes a pipe without a name, and the step runs all
+the same. What it leaves is then something that Nook could not find.
 
 **What is not noticed.**
 
@@ -577,7 +586,7 @@ can hang on a network drive that does not answer.
   they start, and so do some libraries for every program that they start, such as
   `subprocess` of Python by default.
 - What a step left outside its group when the daemon stopped or crashed during it. The next
-  daemon looks at the group, but the pipe is gone.
+  daemon looks only at the group and at the session of its leader.
 
 **Decisions.**
 
@@ -1032,7 +1041,8 @@ place of `nook`, 60 variables of 90 bytes made a start less than 0.1 ms slower t
 
 On macOS, each step also waits for one call of `ps`, which says when its process started. That took
 1.6 ms, and 90% were faster than 1.8 ms, while `/usr/bin/true` took 1.2 ms in turn with it. Linux reads
-one file in `/proc` instead.
+one file in `/proc` instead. The named pipe of [section 16](#16-what-a-step-leaves-running-258) takes less
+than 0.1 ms more than one without a name.
 
 **Why `nook` waits and not the process that `fork` made.** That one still has every file of the
 daemon, such as its lock and the sockets of other steps, so a daemon that dies would not be noticed.
@@ -1042,13 +1052,20 @@ waits would change variables such as `SHLVL`, and a missing command would be an 
 **The program** has to be that of the daemon. While tasks run, an update or a rollback can put
 another version in its place, and `brew upgrade` deletes it. An older version cannot wait. On
 Linux, `/proc/self/exe` leads to the file of the daemon also after that. macOS has nothing like it, so
-the daemon gives its file a second name, `~/.nook/daemon-nook`, which keeps the file. It is a hard link
-and takes no space of its own. If `~/.nook` is on another disk, it is a copy. It is made as
-`daemon-nook.new` and then renamed, so the one of an earlier daemon stays until the new one is complete.
-That can be the last `nook` that is left, and you can start the daemon from it. The daemon sees by the
-device and the number of the file that it is the same, and leaves it as it is. The daemon does this
+the daemon keeps a copy of its program, `~/.nook/daemon-nook`. On APFS, a copy takes no space of its own
+while the program is there, and was made in 0.2 ms. Steps start from the copy only once another file, or
+none, is where the program was. The daemon sees that by the device and the number of the file. Until then the copy
+is not started, because macOS checks each new program when it starts first, which can take a second.
+
+The copy is no hard link. Whenever a name of a file goes, macOS 26.7.4 sometimes ends a program with signal 9
+that starts from another name of the same file at that moment. Measured with 8 threads that started `nook` while
+names of it came and went: 4 of 17,500 starts were ended with hard links, and none of 38,000 with copies.
+
+The copy is made as `daemon-nook.new` and then renamed, so the one of an earlier daemon stays until the new
+one is complete. That can be the last `nook` that is left, and you can start the daemon from it. The daemon sees
+that it is the same file, and leaves it as it is. The daemon does this
 first of all, because your login shell and the tasks of an earlier daemon can then take many seconds.
-If neither can be made, as on a full disk, the log says so, and the path of `nook` is used. If a program
+If no copy can be made, as on a full disk, the log says so, and the path of `nook` is used. If a program
 that cannot wait is there later, the step fails, and the reason of the task says so. If the file is gone
 already when the daemon starts, the daemon ends with an error, because no step could start. The next
 command starts a daemon from the `nook` that is there by then.
@@ -1066,17 +1083,27 @@ when the process that leads the group of a step started, while that still waits.
 - One of its processes has the `NOOK_WORKTREE` and the `NOOK_TASK_ID` of the task in its environment. No
   other group gets the ID while a process of the first one is left. macOS hides the environment of its
   own programs, such as `/bin/sh`.
+- One of its processes has the pipe open that everything inherits from the step
+  ([section 16](#16-what-a-step-leaves-running-258)). The end of the daemon hangs up the terminal of an agent
+  ([section 9](#9-the-daemon-dies-87)), so the agent has often ended when the next daemon looks, and only a
+  job that ignores the hangup is left. The pipe proves it, also if macOS hides its environment.
 
-Without a proof, nothing is stopped, and the task lists the processes of the group under `still ran
+**If another process has the ID of the leader,** which its start tells, the group is gone for certain. The
+system gives out the ID again only once nothing is left in the group and in the session. So nothing of the
+step runs there, and Nook says nothing about it.
+
+**Without a proof either way,** nothing is stopped, and the task lists the processes of the group under `still ran
 afterwards`. They are recorded without their start, so the record never makes a later daemon take them for those of
 the task, also not when the worktree goes. They may need the temporary files, so those stay until the computer
-starts again. This happens if the leader ended before the others and the daemon was killed right then. If
-the processes cannot be listed, Nook tries it three times, and then says that something may still run.
+starts again. This happens if the leader has ended, and what is left hides its environment and has closed the
+pipe. It also happens if the system did not say when the leader started. If the processes cannot be listed, Nook
+tries it three times, and then says that something may still run.
 
 **Git, while it makes the diff for a gate,** has neither the environment nor a leader that is Git. The
 leader is a shell that only waits. It ignores the signal that asks the group to end, as a filter can. Once
 Git has ended, Nook gives the filters that are left 5 seconds, and only then lets the shell end. If the
-daemon is gone, the shell stays, so the next daemon can prove the group.
+daemon is gone, the shell stays, so the next daemon can prove the group. Once Nook has begun to stop the
+group, no other Git starts in it. That one would have missed the signal, and the stop would wait for it.
 
 **A teardown that was running already** at the crash is looked for too, although its task was over before it
 began. It runs again when the worktree is removed the next time.

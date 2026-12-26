@@ -101,7 +101,8 @@ pub(crate) struct History {
     pub(crate) placed: Option<WorktreePrepared>,
     /// Whether an agent has started in the worktree, so that its work can be there.
     pub(crate) has_run_here: bool,
-    /// The process group that was started last in the state that the task has now.
+    /// The process group that was started last in the state that the task has now, unless it is known
+    /// to have ended.
     pub(crate) process_group: Option<ProcessGroupStarted>,
     /// What the steps of every run left running, in the order in which they ended.
     pub(crate) left_running: Vec<LeftRunning>,
@@ -315,7 +316,11 @@ impl History {
                 }
                 self.tell();
             }
-            Event::ConversationLeft(_) => self.undelivered.begin(),
+            Event::ConversationLeft(_) => {
+                self.undelivered.begin();
+                // The agent has ended, and the next one can wait for days, such as for its project.
+                self.process_group = None;
+            }
             Event::AgentExtended(added) => self.in_last_run(|last| last.added = added),
             Event::AccountTaken(taken) => self.in_last_run(|last| last.account = taken.account),
             Event::ReposGiven(repos) => self.in_last_run(|last| last.repositories = Some(repos)),

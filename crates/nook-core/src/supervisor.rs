@@ -13,7 +13,7 @@ use std::collections::HashMap;
 use std::io::{self, PipeReader};
 use std::path::{Path, PathBuf};
 use std::process::ExitStatus;
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use pty_process::Pts;
@@ -25,6 +25,7 @@ use tokio::task::spawn_blocking;
 use tokio::time::{Instant, sleep};
 
 use crate::Error;
+use crate::launch::program::Program;
 use crate::launch::{self, Launch, Output, not_started};
 use crate::left::Trace;
 use crate::paths::NookDir;
@@ -462,16 +463,70 @@ async fn wait_until_gone(groups: &mut Vec<ProcessGroup>, timeout: Duration) {
 #[derive(Debug)]
 enum State {
     /// Running; holds the groups started so far.
-    Accepting(Vec<ProcessGroup>),
+    Accepting(Vec<Known>),
     /// Shutting down or shut down; starts nothing.
     Stopping,
+}
+
+/// A group that a [`Supervisor`] started.
+#[derive(Debug)]
+struct Known {
+    group: ProcessGroup,
+    /// Whether it is being stopped, so that nothing can join it anymore.
+    is_over: bool,
+}
+
+/// Holds the lock on what a [`Supervisor`] knows. That stays valid when a holder panics: it is a
+/// plain list.
+fn locked(state: &Mutex<State>) -> MutexGuard<'_, State> {
+    state.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Starts processes in groups that a [`Supervisor`] has started already.
+#[derive(Debug, Clone)]
+pub(crate) struct Joining(Arc<Mutex<State>>);
+
+impl Joining {
+    /// Starts `command` in the group `pgid`, where the caller may block. A group that is being
+    /// stopped takes no process anymore, because that would miss the signal that the others got.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the group is being stopped or is gone, or if the process cannot be started.
+    pub(crate) fn start(
+        &self,
+        pgid: u32,
+        command: &mut std::process::Command,
+    ) -> io::Result<std::process::Child> {
+        use std::os::unix::process::CommandExt as _;
+
+        // Until it has started, so that the signal comes either after that or not at all.
+        let state = locked(&self.0);
+        let takes_it = |known: &Known| known.group.id() == pgid && !known.is_over;
+        match &*state {
+            State::Accepting(groups) if groups.iter().any(takes_it) => {}
+            _ => return Err(io::Error::other("the step that it belongs to is over")),
+        }
+        command.process_group(pgid.cast_signed());
+        spawn::spawn_blocking(command)
+    }
+
+    /// For the group `pgid`, which no supervisor started.
+    #[cfg(test)]
+    pub(crate) fn of(pgid: u32) -> Self {
+        let known = Known {
+            group: ProcessGroup::orphan(pgid).unwrap(),
+            is_over: false,
+        };
+        Self(Arc::new(Mutex::new(State::Accepting(vec![known]))))
+    }
 }
 
 /// Starts processes as leaders of their own process groups and stops them all
 /// on shutdown.
 #[derive(Debug)]
 pub struct Supervisor {
-    state: Mutex<State>,
+    state: Arc<Mutex<State>>,
     /// The process groups of the agents that run, also while they are being stopped.
     agents: Mutex<Vec<u32>>,
     /// Holds `true` once the shutdown has begun.
@@ -479,7 +534,7 @@ pub struct Supervisor {
     /// Whether there is room for what is to start.
     room: Room,
     /// The program in which a step [waits](launch), or `None` if its path is not known.
-    nook: Option<PathBuf>,
+    nook: Option<Program>,
 }
 
 impl Default for Supervisor {
@@ -493,7 +548,7 @@ impl Supervisor {
     /// callers that run without a daemon can make their own.
     #[must_use]
     pub fn new() -> Self {
-        Self::with(launch::program::running().ok())
+        Self::with(launch::program::running().ok().map(Program::at))
     }
 
     /// Like [`new`](Self::new), for the daemon of `nook`. Its steps also start after another version
@@ -503,19 +558,19 @@ impl Supervisor {
     ///
     /// Fails as [`launch::program::of_daemon`] does.
     pub(crate) fn of_daemon(nook: &NookDir) -> Result<Self, Error> {
-        launch::program::of_daemon(nook).map(Self::with_program)
+        launch::program::of_daemon(nook).map(|program| Self::with(Some(program)))
     }
 
     /// Like [`new`](Self::new), for a caller that is not the program `nook`. Its steps wait in
     /// `nook`, which can be any program that does what [`launch::wait`] says.
     #[must_use]
     pub fn with_program(nook: PathBuf) -> Self {
-        Self::with(Some(nook))
+        Self::with(Some(Program::at(nook)))
     }
 
-    fn with(nook: Option<PathBuf>) -> Self {
+    fn with(nook: Option<Program>) -> Self {
         Self {
-            state: Mutex::new(State::Accepting(Vec::new())),
+            state: Arc::new(Mutex::new(State::Accepting(Vec::new()))),
             agents: Mutex::default(),
             stopping: watch::Sender::new(false),
             room: Room::default(),
@@ -527,9 +582,13 @@ impl Supervisor {
         &self.room
     }
 
+    /// What lets others start processes in the groups of this supervisor.
+    pub(crate) fn joining(&self) -> Joining {
+        Joining(Arc::clone(&self.state))
+    }
+
     fn lock(&self) -> MutexGuard<'_, State> {
-        // The state stays valid when a holder panics: it is a plain list.
-        self.state.lock().unwrap_or_else(PoisonError::into_inner)
+        locked(&self.state)
     }
 
     fn lock_agents(&self) -> MutexGuard<'_, Vec<u32>> {
@@ -553,7 +612,8 @@ impl Supervisor {
         output: Output,
         is_agent: bool,
     ) -> Result<(Spawned, Launch), Error> {
-        let start = || ProcessGroup::launch(self.nook.as_deref(), command, output);
+        let nook = self.nook.as_ref().map(Program::path);
+        let start = || ProcessGroup::launch(nook, command, output);
         let (spawned, launch) = self.start(start)?;
         if is_agent {
             // It cannot ask for something before it is known, because it still waits.
@@ -586,7 +646,10 @@ impl Supervisor {
             return Err(Error::daemon_stopping());
         };
         let (group, started) = start()?;
-        groups.push(group);
+        groups.push(Known {
+            group,
+            is_over: false,
+        });
         Ok(started)
     }
 
@@ -600,8 +663,14 @@ impl Supervisor {
     /// Fails if the group still has a process after `SIGKILL`, or the processes of a
     /// session cannot be found. Shutdown then tries again.
     pub async fn stop(&self, pgid: u32) -> Result<(), Error> {
-        let group = match &*self.lock() {
-            State::Accepting(groups) => groups.iter().find(|group| group.id() == pgid).cloned(),
+        let group = match &mut *self.lock() {
+            State::Accepting(groups) => {
+                let known = groups.iter_mut().find(|known| known.group.id() == pgid);
+                known.map(|known| {
+                    known.is_over = true;
+                    known.group.clone()
+                })
+            }
             State::Stopping => None,
         };
         let Some(group) = group else {
@@ -609,7 +678,7 @@ impl Supervisor {
         };
         terminate(vec![group], GRACE).await?;
         if let State::Accepting(groups) = &mut *self.lock() {
-            groups.retain(|group| group.id() != pgid);
+            groups.retain(|known| known.group.id() != pgid);
         }
         self.lock_agents().retain(|&id| id != pgid);
         Ok(())
@@ -662,10 +731,11 @@ impl Supervisor {
         &self,
         first: impl Future<Output = ()>,
     ) -> Result<(), Error> {
-        let mut groups = match std::mem::replace(&mut *self.lock(), State::Stopping) {
+        let known = match std::mem::replace(&mut *self.lock(), State::Stopping) {
             State::Accepting(groups) => groups,
             State::Stopping => Vec::new(),
         };
+        let mut groups: Vec<_> = known.into_iter().map(|known| known.group).collect();
         self.stopping.send_replace(true);
         first.await;
         groups.retain(|group| !group.is_gone());
@@ -780,6 +850,38 @@ mod tests {
                 .to_string(),
             "the daemon is stopping and accepts no new processes"
         );
+    }
+
+    #[tokio::test]
+    async fn a_process_joins_only_a_group_of_the_supervisor_that_goes_on() {
+        let supervisor = Supervisor::new();
+        let start = || {
+            KillGroup(
+                supervisor
+                    .spawn(endless_command(), None)
+                    .expect("it starts")
+                    .pgid,
+            )
+        };
+        let (stopped, goes_on) = (start(), start());
+        let joining = supervisor.joining();
+        // It would end by itself, but only the group says whether it was started.
+        let join = |pgid| joining.start(pgid, &mut std::process::Command::new("true"));
+        for group in [&stopped, &goes_on] {
+            assert!(join(group.0).unwrap().wait().unwrap().success());
+        }
+
+        supervisor.stop(stopped.0).await.unwrap();
+
+        // One that no supervisor started is refused too, though it is there.
+        let own = rustix::process::getpgrp().as_raw_nonzero().get();
+        for pgid in [stopped.0, own.cast_unsigned()] {
+            let error = join(pgid).unwrap_err();
+            assert_eq!(error.to_string(), "the step that it belongs to is over");
+        }
+        assert!(join(goes_on.0).unwrap().wait().unwrap().success());
+        supervisor.shutdown().await.unwrap();
+        join(goes_on.0).unwrap_err();
     }
 
     #[tokio::test]

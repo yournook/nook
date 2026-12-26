@@ -920,6 +920,7 @@ mod tests {
             let leader = |pgid: u32| Leader {
                 pgid,
                 started: Some(format!("start of {pgid}")),
+                mark: Some(format!("mark of {pgid}")),
             };
             let boot = crate::recovery::boot_id().unwrap();
             let group = ProcessGroupStarted::new(leader(pgid), boot, beside.map(leader));
@@ -1678,6 +1679,61 @@ mod tests {
         };
         assert_eq!(error.to_string(), "git was stopped before it started");
         assert!(!begins.exists());
+    }
+
+    /// The leader of the group outlives the signal, so a git that joined it afterwards would run until
+    /// the group is killed, or until it has made a long diff.
+    #[tokio::test]
+    async fn no_git_starts_once_the_work_is_over() {
+        for is_shutdown in [false, true] {
+            let ending = Ending::new();
+            let dir = ending.home.path().to_owned();
+            let printed = dir.join("printed");
+            std::fs::create_dir(&printed).unwrap();
+            let runs = run_until_stopped();
+            let run_git = {
+                let (repo, dir) = (ending.repo.path().to_owned(), dir.clone());
+                move |name: &str| {
+                    let file = dir.join(name);
+                    let alias = format!("alias.hang=!touch '{}'; exec {runs}", file.display());
+                    crate::git::git(&repo, ["-c", &alias, "hang"]).run()
+                }
+            };
+            let (over, is_over) = tokio::sync::oneshot::channel::<()>();
+            let mut store = ending.fixture.open();
+            let worked = git_step::run(
+                &ending.supervisor,
+                &mut store,
+                (ending.task.id, None),
+                LIMIT,
+                async {
+                    is_over.await.unwrap_or_else(|_| panic!("it is told"));
+                },
+                printed,
+                move || {
+                    // Only the signal ends the first one, so the second one comes after that.
+                    run_git("first").unwrap_err();
+                    run_git("second")
+                },
+            );
+            let end = async {
+                while !dir.join("first").exists() {
+                    sleep(Duration::from_millis(10)).await;
+                }
+                if is_shutdown {
+                    ending.supervisor.shutdown().await.unwrap();
+                }
+                let _ = over.send(());
+            };
+            let (worked, ()) = tokio::join!(worked, end);
+
+            let Worked::Done(Err(error)) = worked.unwrap() else {
+                panic!("it should have failed");
+            };
+            let why = "the step that it belongs to is over";
+            assert!(crate::error::describe(&error).contains(why), "{error}");
+            assert!(!dir.join("second").exists(), "{is_shutdown}");
+        }
     }
 
     #[tokio::test]

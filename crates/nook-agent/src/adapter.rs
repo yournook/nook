@@ -213,9 +213,22 @@ pub enum Arg {
 pub type CheckResume =
     fn(args: &[String], sandbox: Option<&Sandbox>, session: &str) -> Result<(), String>;
 
-/// Fails if the agent cannot be given the directory with this absolute path to read. The error
-/// says why, for the user and the agent and without a full stop.
-pub type CheckRead = fn(dir: &str) -> Result<(), String>;
+/// Fails if the agent cannot be given the directory with this absolute path without links to
+/// read. The error says why, for the user and the agent and without a full stop.
+pub type CheckRead = fn(dir: &str, reader: &Reader<'_>) -> Result<(), String>;
+
+/// The agent that is to read a directory, as far as that decides where its commands can write.
+#[derive(Debug, Clone, Copy)]
+pub struct Reader<'a> {
+    /// As in [`StartContext::args`].
+    pub args: &'a [String],
+    /// As in [`StartContext::sandbox`].
+    pub sandbox: Option<&'a Sandbox>,
+    /// As in [`StartContext::environment`].
+    pub environment: &'a BTreeMap<OsString, OsString>,
+    /// The [`Temporary::dir`] of the agent, if it gets one as its `TMPDIR`.
+    pub temporary: Option<&'a Path>,
+}
 
 /// How to find out whether an agent can go on in an earlier conversation.
 #[derive(Debug, Clone, Copy)]

@@ -16,7 +16,7 @@
 pub(crate) mod event;
 
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::pin::{Pin, pin};
 
 use nook_agent::{Arg, ReachedLimit, Start, StartContext, Temporary};
@@ -25,7 +25,7 @@ use tokio::process::Command;
 use tokio::task::spawn_blocking;
 
 use crate::Error;
-use crate::account::{Accounts, InUse, Wanted};
+use crate::account::{Accounts, Home, InUse, Wanted};
 use crate::activity::Watch;
 use crate::config::{self, Failure, PROMPT};
 use crate::during::{self, During, SentBack};
@@ -36,10 +36,10 @@ use crate::event::{
     StateChanged, Unused,
 };
 use crate::note;
-use crate::operation::{self, Asking, Guard, Hooks, RefWatch};
+use crate::operation::{self, Asking, FileId, Guard, Hooks, RefWatch};
 use crate::paths::NookDir;
 use crate::project::ProjectName;
-use crate::reach::{self, LIMIT, ReposGiven};
+use crate::reach::{self, LIMIT, Looked, ReposGiven, Starting};
 use crate::refs;
 use crate::resume::undelivered::is_in_doubt;
 use crate::resume::{self, Conversation, printed};
@@ -145,7 +145,18 @@ struct Given {
     /// The whole text, if it gets one.
     prompt: Option<String>,
     /// The repositories of other projects.
-    repos: ReposGiven,
+    looked: Looked,
+    /// The account that it uses, if its kind has some.
+    account: Option<InUse>,
+}
+
+/// An agent that is ready to start.
+struct ToStart<'h, 'a> {
+    command: StepCommand<'h>,
+    /// Listens to the agent, if its kind says what it does.
+    asking: Option<Asking<'a>>,
+    /// The whole text that it gets, if it gets one.
+    prompt: Option<String>,
 }
 
 /// Runs the agent of a prepared task to its end and returns the task, which is
@@ -213,18 +224,22 @@ pub async fn run(
     // Also counts for a new conversation, because it is the same run.
     let mut sent_back = SentBack::default();
     let (ended, prompt, unheard, limit) = loop {
-        let given = give(supervisor, store, &run, note::with_form, cancel.as_mut());
-        let (prompt, command) = match given.await {
-            Ok(given) => {
-                let args = &run.agent.args;
-                let command =
-                    command(supervisor, store, &run, args, &given, None, cancel.as_mut()).await;
-                (given.prompt, command)
-            }
-            Err(error) => (None, Err(error)),
+        let args = &run.agent.args;
+        let given = give(
+            supervisor,
+            store,
+            &run,
+            args,
+            note::with_form,
+            cancel.as_mut(),
+        );
+        let ready = match given.await {
+            Ok(given) => to_start(store, &run, args, given, None).await,
+            Err(error) => Err(error),
         };
-        let (ended, asking) = match command {
-            Ok((command, asking)) => {
+        let (ended, asking, prompt) = match ready {
+            Ok(ready) => {
+                let (command, asking) = (ready.command, ready.asking);
                 // In a box, because each of those around it would hold a copy.
                 let working = Box::pin(step::run(
                     supervisor,
@@ -237,9 +252,9 @@ pub async fn run(
                 let working =
                     during::beside(supervisor, &run, asking.as_ref(), &mut sent_back, working);
                 let ended = printed::follow(asking.as_ref(), run.logs, working).await;
-                (ended, asking)
+                (ended, asking, ready.prompt)
             }
-            Err(error) => (Err(error), None),
+            Err(error) => (Err(error), None, None),
         };
         if let Some(reason) = lost(&run, asking.as_ref(), &ended, false).await {
             if !run.start_anew(&reason) {
@@ -363,23 +378,33 @@ pub(crate) async fn converse(
         return Ok(*task);
     }
     let (id, timeout) = (run.task.id, run.agent.timeout);
-    let given = give(supervisor, store, &run, str::to_owned, cancel.as_mut()).await;
     let has_prompt = run.prompt.is_some();
-    host.watch.begin_session(has_prompt);
-    let ready = given.and_then(|given| {
-        // The settings can have changed while the task waited, and the prompt must not get lost.
-        run.agent.check_interactive(has_prompt)?;
-        Ok((given, run.agent.interactive_args()?))
-    });
-    let command = match ready {
-        Ok((given, args)) => {
-            let host = Some(&mut host);
-            command(supervisor, store, &run, args, &given, host, cancel.as_mut()).await
+    // The settings can have changed while the task waited, and the prompt must not get lost.
+    let args =
+        { run.agent.check_interactive(has_prompt) }.and_then(|()| run.agent.interactive_args());
+    let given = match args {
+        Ok(args) => {
+            let given = give(
+                supervisor,
+                store,
+                &run,
+                args,
+                str::to_owned,
+                cancel.as_mut(),
+            );
+            given.await.map(|given| (args, given))
         }
         Err(error) => Err(error),
     };
-    let (ended, asking) = match command {
-        Ok((command, asking)) => {
+    host.watch.begin_session(has_prompt);
+    let ready = match given {
+        Ok((args, given)) => to_start(store, &run, args, given, Some(&mut host)).await,
+        Err(error) => Err(error),
+    };
+    let (ended, asking) = match ready {
+        Ok(ToStart {
+            command, asking, ..
+        }) => {
             // It can wait for its user for days.
             let _rests = supervisor.room().rest();
             let ended = step::run(supervisor, store, id, command, timeout, cancel).await;
@@ -505,40 +530,65 @@ async fn begin(
     Ok(Begun::Running)
 }
 
-/// Finds and records what the agent of the Running task of `run` gets: the repositories that it
-/// can read besides its own, as they are now, and the whole text, if it gets one. `complete` is as
-/// for [`AgentRun::text`].
+/// Finds and records what the agent of the Running task of `run` gets, which starts with `args`:
+/// the repositories that it can read besides its own, as they are now, the whole text, if it gets
+/// one, and its account. `complete` is as for [`AgentRun::text`].
+///
+/// The project can be stopped while this waits for a disk or for the account. The agent then
+/// starts only after the next start of the project, which can be days later. So all of it is found
+/// and recorded again, and the agent is told what is there then.
 ///
 /// # Errors
 ///
-/// Fails as [`reach::look`] and the `store` do, and if `cancel` completes or the daemon stops
-/// first.
+/// Fails as [`reach::look`], [`take_account`], and the `store` do, and if `cancel` completes or
+/// the daemon stops first.
 async fn give(
     supervisor: &Supervisor,
     store: &mut EventStore,
     run: &AgentRun<'_>,
+    args: &[String],
     complete: fn(&str) -> String,
-    cancel: impl Future<Output = ()>,
+    mut cancel: Pin<&mut impl Future<Output = ()>>,
 ) -> Result<Given, Error> {
     let (task, agent) = (run.task, run.agent);
-    let mut repos = ReposGiven::default();
-    if let Some(reach) = &task.reach {
-        let nook = NookDir::new(run.hooks.dir());
-        let looks = reach::look(&nook, reach, run.project, &task.worktree, agent, LIMIT);
-        repos = tokio::select! {
-            biased;
-            () = cancel => return Err(Error::Interrupted { step: STEP.to_owned() }),
-            () = supervisor.stopping() => return Err(Error::daemon_stopping()),
-            repos = looks => repos?,
-        };
-        store.record_repos(task.id, repos.clone())?;
+    loop {
+        let mut looked = Looked::default();
+        if let Some(reach) = &task.reach {
+            let nook = NookDir::new(run.hooks.dir());
+            let starting = Starting {
+                project: run.project,
+                worktree: &task.worktree,
+                agent,
+                args,
+                environment: run.environment,
+            };
+            looked = tokio::select! {
+                biased;
+                () = cancel.as_mut() => {
+                    return Err(Error::Interrupted { step: STEP.to_owned() });
+                }
+                () = supervisor.stopping() => return Err(Error::daemon_stopping()),
+                looked = reach::look(&nook, reach, starting, LIMIT) => looked?,
+            };
+            store.record_repos(task.id, looked.repos.clone())?;
+        }
+        let prompt = run.text(&looked.repos, complete);
+        if let Some(prompt) = prompt.clone() {
+            let agent = agent.name.clone();
+            store.record_agent_prompt(task.id, AgentPrompted { agent, prompt })?;
+        }
+        let account = take_account(supervisor, store, run, cancel.as_mut()).await?;
+        if store.stop()?.is_none() {
+            return Ok(Given {
+                prompt,
+                looked,
+                account,
+            });
+        }
+        // Somebody may want to remove it meanwhile.
+        drop(account);
+        stop::wait_until_started(supervisor, store, STEP, cancel.as_mut()).await?;
     }
-    let prompt = run.text(&repos, complete);
-    if let Some(prompt) = prompt.clone() {
-        let agent = agent.name.clone();
-        store.record_agent_prompt(task.id, AgentPrompted { agent, prompt })?;
-    }
-    Ok(Given { prompt, repos })
 }
 
 /// Why the conversation in which the agent of `run` was to go on is gone, if the agent ended
@@ -728,24 +778,25 @@ async fn take_account(
     account.map(Some)
 }
 
-/// The command of the agent with `args`, in which the text of `given` replaces `{prompt}`, and
-/// with what the adapter of its kind adds, such as to read the repositories of `given`. That is
-/// recorded. An agent without a kind gets nothing else.
+/// The agent with `args`, in which the text of `given` replaces `{prompt}`, and with what the
+/// adapter of its kind adds, such as to read the repositories of `given`. That is recorded. An
+/// agent without a kind gets nothing else.
 ///
-/// An agent whose kind says what it does can do so as long as the caller keeps the
-/// [`Asking`]. `cancel` ends the wait for its account, see [`take_account`].
-async fn command<'h, 'a>(
-    supervisor: &Supervisor,
+/// An agent whose kind says what it does can do so as long as the caller keeps the [`Asking`].
+async fn to_start<'h, 'a>(
     store: &mut EventStore,
     run: &AgentRun<'a>,
     args: &[String],
-    given: &Given,
+    given: Given,
     host: Option<&'h mut Host>,
-    cancel: impl Future<Output = ()>,
-) -> Result<(StepCommand<'h>, Option<Asking<'a>>), Error> {
+) -> Result<ToStart<'h, 'a>, Error> {
+    let Given {
+        prompt,
+        looked,
+        account,
+    } = given;
     let new = operation::new_uuid()
         .map_err(|error| Error::failed("could not make an ID for the conversation", error))?;
-    let account = take_account(supervisor, store, run, cancel).await?;
     let environment = match &account {
         Some(account) => run.environment.with_overrides(&account.variables),
         None => run.environment.clone(),
@@ -755,7 +806,7 @@ async fn command<'h, 'a>(
         None => nook_agent::Conversation::New(&new),
     };
     // Their paths are UTF-8, or they would be missing.
-    let reads: Vec<_> = given.repos.dirs().filter_map(Path::to_str).collect();
+    let reads: Vec<_> = looked.repos.dirs().filter_map(Path::to_str).collect();
     let mut start = match run.agent.kind {
         Some(kind) => {
             kind.start(&StartContext {
@@ -782,11 +833,8 @@ async fn command<'h, 'a>(
     let asks = run.agent.kind.is_some_and(|kind| kind.hook().is_some());
     let mut asking = if asks {
         let rules = store.history(run.task.id)?.forbidden();
-        let mut guard = guard(rules, run, host.is_some()).await?;
-        if let Some(home) = account.as_ref().and_then(|account| account.home.clone()) {
-            guard.open(&home);
-        }
-        guard.close(given.repos.dirs());
+        let home = account.as_ref().and_then(|account| account.home.clone());
+        let guard = guard(rules, run, host.is_some(), home, looked.clones).await?;
         let (refs, watch) = (run.refs.clone(), run.watch.clone());
         let asking = { run.hooks }.begin(run.project, run.task, run.logs, guard, refs, watch)?;
         Some(asking)
@@ -823,7 +871,7 @@ async fn command<'h, 'a>(
         start
             .args
             .into_iter()
-            .filter_map(|arg| match (arg, given.prompt.as_deref()) {
+            .filter_map(|arg| match (arg, prompt.as_deref()) {
                 (Arg::Nook(arg), _) => Some(arg),
                 (Arg::User(arg), Some(prompt)) => Some(arg.replace(PROMPT, prompt)),
                 (Arg::User(arg), None) => (!arg.contains(PROMPT)).then_some(arg),
@@ -835,16 +883,33 @@ async fn command<'h, 'a>(
         .apply(command, "agent", host)?;
     command.is_agent = true;
     command.account = account;
-    Ok((command, asking))
+    Ok(ToStart {
+        command,
+        asking,
+        prompt,
+    })
 }
 
-/// What the agent of `run` must not do, by `rules`. `talks` says whether the user talks to it.
-async fn guard(rules: Rules, run: &AgentRun<'_>, talks: bool) -> Result<Guard, Error> {
+/// What the agent of `run` must not do, by `rules`. `talks` says whether the user talks to it, and
+/// `home` is that of its account. It only reads the `clones`.
+async fn guard(
+    rules: Rules,
+    run: &AgentRun<'_>,
+    talks: bool,
+    home: Option<Home>,
+    clones: Vec<(PathBuf, FileId)>,
+) -> Result<Guard, Error> {
     let nook = run.hooks.dir().to_owned();
     let (worktree, environment) = (run.task.worktree.clone(), run.environment.clone());
-    spawn_blocking(move || Guard::new(rules, &nook, &worktree, &environment, talks))
-        .await
-        .expect("asking Git does not panic")
+    let made = spawn_blocking(move || {
+        let mut guard = Guard::new(rules, &nook, &worktree, &environment, talks)?;
+        if let Some(home) = home {
+            guard.open(&home);
+        }
+        guard.close(clones);
+        Ok(guard)
+    });
+    made.await.expect("asking Git does not panic")
 }
 
 /// How the agent ended and why.
@@ -899,11 +964,12 @@ mod tests {
     use std::fs;
     use std::future::{pending, ready};
     use std::os::unix::process::ExitStatusExt as _;
+    use std::path::Path;
     use std::process::ExitStatus;
-    use std::time::Duration;
+    use std::time::{Duration, SystemTime};
 
     use nook_agent::Kind;
-    use nook_test_support::{FakeAgent, OTHER_AGENT, Step, TempHome, TestRepo};
+    use nook_test_support::{FakeAgent, OTHER_AGENT, Step, TempHome, TestRepo, wait_until_exists};
     use tokio::sync::Notify;
 
     use super::{AgentRun, Left, converse, failure, take_account};
@@ -914,10 +980,12 @@ mod tests {
     use crate::event::{AccountUsed, Event, RefsChanged, StateChanged, TaskCreated};
     use crate::note::FORM;
     use crate::operation::{Hooks, RefWatch, log};
-    use crate::reach::Reach;
+    use crate::project::{self, Registration};
     use crate::reach::event::samples::sample_reach;
+    use crate::reach::{Reach, Reached};
     use crate::resume::Conversation;
     use crate::step::{End, Ended};
+    use crate::stop::StoppedBy;
     use crate::store::fixture::{Fixture, created};
     use crate::store::{EventStore, Stores};
     use crate::supervisor::Supervisor;
@@ -1309,6 +1377,16 @@ mod tests {
         Goes,
         UserStops,
         DaemonStops,
+        /// The account stays, but the project is stopped by then. A person starts it again once the
+        /// task waits for that.
+        ProjectStops,
+    }
+
+    /// Waits until `is_so`, or until the run of the task `is_over`, which the test then notices.
+    async fn until(is_over: &Cell<bool>, is_so: impl Fn() -> bool) {
+        while !is_so() && !is_over.get() {
+            tokio::task::yield_now().await;
+        }
     }
 
     /// An agent that gets its prompt, whether the user talks to it or not.
@@ -1335,7 +1413,8 @@ mod tests {
         talks: bool,
     ) -> (Task, Vec<String>) {
         let (fixture, home) = (Fixture::new(), TempHome::new());
-        let mut store = fixture.open();
+        let stores = Stores::new(fixture.nook.clone());
+        let mut store = stores.open(&fixture.project).unwrap();
         let repo = TestRepo::init(home.path().join("repo"));
         let record = repo.path().join("record");
         fs::write(&record, SAID).unwrap();
@@ -1346,7 +1425,7 @@ mod tests {
         let file = fixture.nook.accounts_file();
         fs::write(&file, format!("{there}unfinished = \"removing\"\n")).unwrap();
         let accounts = fixture.accounts();
-        let removal = accounts.unfinished();
+        let mut removal = Some(accounts.unfinished());
         let created = TaskCreated {
             worktree: repo.path().to_owned(),
             interactive: talks,
@@ -1382,8 +1461,9 @@ mod tests {
             accounts: &accounts,
             during: None,
         };
-        let (supervisor, stops) = (Supervisor::new(), Notify::new());
-        let is_over = Cell::new(false);
+        let (supervisor, stops, is_over) = (Supervisor::new(), Notify::new(), Cell::new(false));
+        // The task rests while it waits for a start of the project.
+        let _works = supervisor.room().work();
         let runs = async {
             let (cancel, unchanged) = (stops.notified(), ready(None));
             let ended = if talks {
@@ -1407,10 +1487,8 @@ mod tests {
         };
         let happens = async {
             // The text is recorded just before the agent starts.
-            let other = fixture.open();
-            while texts_of(&other, task.id).is_empty() && !is_over.get() {
-                tokio::task::yield_now().await;
-            }
+            let mut other = stores.open(&fixture.project).unwrap();
+            until(&is_over, || !texts_of(&other, task.id).is_empty()).await;
             match meanwhile {
                 Meanwhile::Stays => fs::write(&file, there).unwrap(),
                 Meanwhile::Goes => fs::write(&file, "").unwrap(),
@@ -1420,6 +1498,13 @@ mod tests {
                     stops.notify_one();
                 }
                 Meanwhile::DaemonStops => supervisor.shutdown().await.unwrap(),
+                Meanwhile::ProjectStops => {
+                    other.stop_project(StoppedBy::User, None).unwrap();
+                    fs::write(&file, there).unwrap();
+                    removal.take();
+                    until(&is_over, || !supervisor.room().is_at_work()).await;
+                    other.start_project().unwrap();
+                }
             }
             // After a stop, the removal goes on, so nothing else ends the wait.
             let goes_on = matches!(meanwhile, Meanwhile::UserStops | Meanwhile::DaemonStops);
@@ -1481,6 +1566,13 @@ mod tests {
                 assert_eq!(texts.len(), 1, "{texts:?}");
             }
         }
+        // It gets its text again then, because the first one can be old.
+        for talks in [false, true] {
+            let (task, texts) = waits(Meanwhile::ProjectStops, None, talks).await;
+            assert_eq!(task.state, TaskState::Verifying, "{}", task.reason);
+            assert_eq!(texts.len(), 2, "{texts:?}");
+            assert_eq!(texts[0], texts[1]);
+        }
         // Without the user, it begins again, but not after somebody stopped it.
         for (meanwhile, state, count) in [
             (Meanwhile::Goes, TaskState::Verifying, 2),
@@ -1540,7 +1632,7 @@ mod tests {
             prompt: "{task}".to_owned(),
             command: script.path().display().to_string(),
             args: Vec::new(),
-            interactive_args: Some(Vec::new()),
+            interactive_args: Some(vec!["{prompt}".to_owned()]),
             sandbox: None,
             timeout: Duration::from_secs(60),
             file: ConfigFile::Project,
@@ -1656,6 +1748,133 @@ mod tests {
             let (task, prompts) = goes.await;
             assert_eq!(prompts, texts, "{}", task.reason);
         }
+    }
+
+    /// A clone in `home` whose files Git compares only once `go` is there. It makes `looks` before
+    /// it waits for that.
+    fn clone_that_waits(home: &Path, looks: &Path, go: &Path) -> TestRepo {
+        let api = TestRepo::init(home.join("api"));
+        api.write("file", "api\n").commit("a commit");
+        let waits = wait_until_exists(&format!("'{}'", go.display()));
+        let filter = format!("touch '{}'; {waits}; cat", looks.display());
+        api.git(&["config", "filter.waits.clean", &filter]);
+        fs::write(api.path().join(".git/info/attributes"), "* filter=waits\n").unwrap();
+        // Git reads a file again to compare it if it has another time.
+        let file = fs::File::open(api.path().join("file")).unwrap();
+        let long_ago = SystemTime::UNIX_EPOCH + Duration::from_secs(1_000_000_000);
+        file.set_modified(long_ago).unwrap();
+        api
+    }
+
+    /// Lets the agent of a task start that reads the project "api", which is on the branch main.
+    /// The project of the task is stopped while Nook looks at that one, and only started again
+    /// once the task waits for that and "api" is on the branch feature.
+    async fn starts_after_a_stop(talks: bool) {
+        let (fixture, home) = (Fixture::new(), TempHome::new());
+        let stores = Stores::new(fixture.nook.clone());
+        let mut store = stores.open(&fixture.project).unwrap();
+        let repo = TestRepo::init(home.path().join("repo"));
+        let [looks, go] = ["looks", "go"].map(|name| home.path().join(name));
+        let api = clone_that_waits(home.path(), &looks, &go);
+        let api_name = match project::register(&fixture.nook, api.path(), None).unwrap() {
+            Registration::Added(project) => project.name,
+            other => panic!("{other:?}"),
+        };
+        let created = TaskCreated {
+            worktree: repo.path().to_owned(),
+            interactive: talks,
+            reach: Some(Reach {
+                group: None,
+                projects: vec![Reached {
+                    name: api_name,
+                    label: "api".to_owned(),
+                }],
+            }),
+            ..created("nook/1")
+        };
+        let task = store.create_task(|_| created).unwrap();
+        let script = FakeAgent::new().step(Step::Write {
+            path: "started".to_owned(),
+            contents: String::new(),
+        });
+        let script = script.write_to(home.path());
+        let kind = Some("claude-code".parse().unwrap());
+        let agent = that_is_told(kind, script.path().display().to_string());
+        let (host, _terminal) = channel();
+        let run = AgentRun {
+            task: &task,
+            project: &fixture.project,
+            agent: &agent,
+            prompt: Some("a"),
+            conversation: None,
+            if_gone: None,
+            environment: &Environment::from_iter([("PATH", "/usr/bin:/bin")]),
+            logs: &fixture.nook.task_logs(&fixture.project, task.id),
+            hooks: &Hooks::new(&fixture.nook, stores.clone()),
+            refs: &RefWatch::default(),
+            watch: &host.watch.clone(),
+            accounts: &fixture.accounts(),
+            during: None,
+        };
+        let supervisor = Supervisor::new();
+        // The task rests while it waits for a start of the project.
+        let _works = supervisor.room().work();
+        let is_over = Cell::new(false);
+        let runs = async {
+            let (never, unchanged) = (pending(), ready(None));
+            let ended = if talks {
+                let left = ready(Left::Changes);
+                converse(&supervisor, &mut store, run, host, never, left, unchanged).await
+            } else {
+                let (touched, same_refs) = (ready(true), ready(Ok(RefsChanged::default())));
+                super::run(
+                    &supervisor,
+                    &mut store,
+                    run,
+                    never,
+                    touched,
+                    unchanged,
+                    same_refs,
+                )
+                .await
+            };
+            is_over.set(true);
+            ended
+        };
+        let stops = async {
+            let mut other = stores.open(&fixture.project).unwrap();
+            until(&is_over, || looks.exists()).await;
+            other.stop_project(StoppedBy::User, None).unwrap();
+            fs::write(&go, "").unwrap();
+            until(&is_over, || !supervisor.room().is_at_work()).await;
+            let has_started = repo.path().join("started").exists();
+            api.git(&["switch", "-q", "-c", "feature"]);
+            other.start_project().unwrap();
+            has_started
+        };
+        let (ended, has_started) = tokio::join!(runs, stops);
+
+        let ended = ended.unwrap();
+        assert_eq!(ended.state, TaskState::Verifying, "{}", ended.reason);
+        assert!(!has_started);
+        assert!(repo.path().join("started").exists());
+        let texts = texts_of(&store, task.id);
+        let last = texts.last().unwrap();
+        assert!(last.contains("on the branch feature"), "{last}");
+        let history = store.history(task.id).unwrap();
+        let repos = history.agent_runs.last().unwrap().repositories.clone();
+        let branch = repos.unwrap().given[0].branch.clone();
+        assert_eq!(branch.as_deref(), Some("feature"));
+    }
+
+    #[tokio::test]
+    async fn an_agent_does_not_start_if_its_project_is_stopped_during_the_look_at_the_others() {
+        starts_after_a_stop(false).await;
+    }
+
+    #[tokio::test]
+    async fn no_conversation_starts_if_the_project_is_stopped_during_the_look_at_the_others() {
+        starts_after_a_stop(true).await;
     }
 
     #[test]

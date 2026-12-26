@@ -101,10 +101,10 @@ impl Adapter for Codex {
         true
     }
 
-    /// Its sandbox lets commands read every file and write only to what is opened, so nothing is
-    /// added for a directory. `--add-dir` would let them write to it.
+    /// Its sandbox lets commands read every file and write only to what is open, so nothing is
+    /// added for a directory, and one that is open is refused. `--add-dir` would open it.
     fn reads_others(&self) -> Option<CheckRead> {
-        Some(|_| Ok(()))
+        Some(sandbox::check_read)
     }
 
     fn usage(&self) -> Option<UsageQuery> {

@@ -19,15 +19,17 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
-use nook_agent::{CheckRead, Kind};
+use nook_agent::{CheckRead, Kind, Reader};
 use serde::{Deserialize, Serialize};
 use tokio::task::spawn_blocking;
 use tokio::time::{Instant, timeout_at};
 
 use crate::Error;
 use crate::config;
+use crate::environment::Environment;
 use crate::error::describe;
 use crate::git::git;
+use crate::operation::{FileId, file_id};
 use crate::paths::NookDir;
 use crate::project::group::GroupName;
 use crate::project::{Project, ProjectName, Registry};
@@ -172,29 +174,49 @@ fn reader(agent: &config::Agent) -> Result<CheckRead, Error> {
     )))
 }
 
-/// Looks at the clones of the projects of `reach` other than `own`, for `agent`, which is about to
-/// start in `worktree`. One that it cannot have is among the missing ones, and so is one that takes
-/// longer than `limit`.
+/// The agent that is about to start and read the repositories of others.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Starting<'a> {
+    pub(crate) project: &'a ProjectName,
+    pub(crate) worktree: &'a Path,
+    pub(crate) agent: &'a config::Agent,
+    /// Those of the `agent` with which it starts.
+    pub(crate) args: &'a [String],
+    pub(crate) environment: &'a Environment,
+}
+
+/// What [`look`] found.
+#[derive(Debug, Default)]
+pub(crate) struct Looked {
+    pub(crate) repos: ReposGiven,
+    /// The directory of each repository that is given, and what the system knows it by. The guard
+    /// of the agent needs both, and must not ask the disk of another project itself.
+    pub(crate) clones: Vec<(PathBuf, FileId)>,
+}
+
+/// Looks at the clones of the projects of `reach` other than its own, for the agent that is
+/// `starting`. One that it cannot have is among the missing ones, and so is one that takes longer
+/// than `limit`.
 ///
 /// # Errors
 ///
-/// Fails as [`Reach::check`] does, and if the registry or the repository of `worktree` cannot be
+/// Fails as [`Reach::check`] does, and if the registry or the repository of the worktree cannot be
 /// read.
 pub(crate) async fn look(
     nook: &NookDir,
     reach: &Reach,
-    own: &ProjectName,
-    worktree: &Path,
-    agent: &config::Agent,
+    starting: Starting<'_>,
     limit: Duration,
-) -> Result<ReposGiven, Error> {
-    let mut repos = ReposGiven::default();
-    let others: Vec<_> = reach.others(own).cloned().collect();
+) -> Result<Looked, Error> {
+    let mut looked = Looked::default();
+    let others: Vec<_> = reach.others(starting.project).cloned().collect();
     if others.is_empty() {
-        return Ok(repos);
+        return Ok(looked);
     }
-    let check = reader(agent)?;
-    let (nook, worktree) = (nook.clone(), worktree.to_owned());
+    let check = reader(starting.agent)?;
+    let (nook, worktree) = (nook.clone(), starting.worktree.to_owned());
+    let (args, sandbox) = (starting.args.to_vec(), starting.agent.sandbox.clone());
+    let environment = starting.environment.clone();
     let known = spawn_blocking(move || {
         // The agent has to change these.
         let common = dir_of(&worktree, "--git-common-dir")?;
@@ -202,10 +224,19 @@ pub(crate) async fn look(
         Ok::<_, Error>(Arc::new((Registry::load(&nook)?, kept)))
     });
     let known = known.await.expect(NO_PANIC)?;
+    let check = Arc::new(move |dir: &str| {
+        let reader = Reader {
+            args: &args,
+            sandbox: sandbox.as_ref(),
+            environment: environment.variables(),
+            temporary: environment.temporary(),
+        };
+        check(dir, &reader)
+    });
     // All at once, so that the agent waits only for the slowest.
     let looks = others.into_iter().map(|project| {
-        let (known, of) = (Arc::clone(&known), project.clone());
-        let look = spawn_blocking(move || open(&known.0, &of, &known.1, check));
+        let (known, of, check) = (Arc::clone(&known), project.clone(), Arc::clone(&check));
+        let look = spawn_blocking(move || open(&known.0, &of, &known.1, &*check));
         (project, look)
     });
     let looks: Vec<_> = looks.collect();
@@ -216,26 +247,29 @@ pub(crate) async fn look(
             Err(_) => Err(format!("it took longer than {limit:?} to look at it")),
         };
         match opened {
-            Ok(given) => repos.given.push(given),
+            Ok((given, id)) => {
+                looked.clones.push((given.dir.clone(), id));
+                looked.repos.given.push(given);
+            }
             Err(reason) => {
                 tracing::warn!(project = %project.name, reason, "an agent starts without it");
-                repos.missing.push(RepoMissing { project, reason });
+                looked.repos.missing.push(RepoMissing { project, reason });
             }
         }
     }
-    Ok(repos)
+    Ok(looked)
 }
 
 const NO_PANIC: &str = "looking at a repository does not panic";
 
-/// The clone of `project`, or why no agent can have it that has to change what is in `kept` and
-/// says with `check` which directories it takes.
+/// The clone of `project` and what the system knows its directory by, or why no agent can have it
+/// that has to change what is in `kept` and says with `check` which directories it takes.
 fn open(
     registry: &Registry,
     project: &Reached,
     kept: &[PathBuf],
-    check: CheckRead,
-) -> Result<RepoGiven, String> {
+    check: impl Fn(&str) -> Result<(), String>,
+) -> Result<(RepoGiven, FileId), String> {
     let git_dir = { registry.find_by_name(&project.name) }
         .map_err(|_| "it was removed from Nook".to_owned())?
         .git_dir;
@@ -243,9 +277,12 @@ fn open(
     fs::read_dir(&git_dir).map_err(|error| unreadable(&git_dir, error))?;
     let dir = main_worktree(&git_dir).map_err(|error| describe(&error))?;
     // An older Git leaves links in the path.
-    let dir = {
-        dir.canonicalize()
-            .and_then(|real| fs::read_dir(&real).map(|_| real))
+    let (dir, id) = {
+        dir.canonicalize().and_then(|real| {
+            fs::read_dir(&real)?;
+            let id = file_id(&real)?;
+            Ok((real, id))
+        })
     }
     .map_err(|error| unreadable(&dir, error))?;
     // Nook takes the Git directory for the worktree if it is bare, or not in one.
@@ -265,13 +302,14 @@ fn open(
     let name = { dir.to_str() }.ok_or_else(|| format!("{} is not UTF-8", dir.display()))?;
     check(name)?;
     let seen = Seen::of(&dir).map_err(|error| describe(&error))?;
-    Ok(RepoGiven {
+    let given = RepoGiven {
         project: project.clone(),
         commit: seen.commit,
         branch: seen.branch,
         is_changed: seen.is_changed,
         dir,
-    })
+    };
+    Ok((given, id))
 }
 
 /// What a clone shows whoever reads its files.
@@ -389,13 +427,15 @@ mod tests {
     use std::process::Command;
     use std::time::{Duration, SystemTime};
 
-    use nook_agent::Kind;
+    use nook_agent::{Kind, Sandbox};
     use nook_test_support::{OTHER_AGENT, TempHome, TestRepo};
     use tokio::runtime::Builder;
 
-    use super::{LIMIT, Reach, Reached, Reaches, ReposGiven, look};
+    use super::{LIMIT, Reach, Reached, Reaches, ReposGiven, Starting, look};
     use crate::Error;
     use crate::config::{Agent, ConfigFile};
+    use crate::environment::Environment;
+    use crate::operation::file_id;
     use crate::paths::NookDir;
     use crate::project::group::{self, GroupKey, ProjectGroup, ToGroup};
     use crate::project::{self, ProjectName, Registration};
@@ -455,9 +495,36 @@ mod tests {
         }
 
         fn look_at(&self, reach: &Reach, agent: &Agent) -> Result<ReposGiven, Error> {
+            self.look_in(reach, agent, &Environment::default())
+        }
+
+        /// The same for an agent that gets `environment`.
+        fn look_in(
+            &self,
+            reach: &Reach,
+            agent: &Agent,
+            environment: &Environment,
+        ) -> Result<ReposGiven, Error> {
             let runtime = Builder::new_current_thread().enable_time().build().unwrap();
-            let own = &self.projects[0];
-            runtime.block_on(look(&self.nook, reach, own, &self.worktree, agent, LIMIT))
+            let starting = self.starting(agent, environment);
+            let looked = runtime.block_on(look(&self.nook, reach, starting, LIMIT))?;
+            let clones = looked.clones.iter().map(|(dir, _)| dir.as_path());
+            assert!(clones.eq(looked.repos.dirs()));
+            for (dir, id) in &looked.clones {
+                assert_eq!(*id, file_id(dir).unwrap());
+            }
+            Ok(looked.repos)
+        }
+
+        /// The agent of `app` that starts with its `args`.
+        fn starting<'a>(&'a self, agent: &'a Agent, environment: &'a Environment) -> Starting<'a> {
+            Starting {
+                project: &self.projects[0],
+                worktree: &self.worktree,
+                args: &agent.args,
+                agent,
+                environment,
+            }
         }
 
         /// Changes where a project is, as a person can with an editor.
@@ -661,11 +728,12 @@ mod tests {
         touch(api);
 
         let (nook, agent, limit) = (&fixture.nook, claude(), Duration::from_millis(50));
-        let own = &fixture.projects[0];
-        let repos = look(nook, &reach, own, &fixture.worktree, &agent, limit).await;
+        let environment = Environment::default();
+        let starting = fixture.starting(&agent, &environment);
+        let looked = look(nook, &reach, starting, limit).await.unwrap();
 
         let slow = "it took longer than 50ms to look at it";
-        assert_eq!(found(&repos.unwrap()), (vec![], vec![("api", slow)]));
+        assert_eq!(found(&looked.repos), (vec![], vec![("api", slow)]));
         // Lets Git end.
         fs::File::options().write(true).open(&pipe).unwrap();
     }
@@ -790,6 +858,43 @@ mod tests {
             panic!("{missing:?}")
         };
         assert!(reason.contains("Claude Code"), "{reason}");
+    }
+
+    #[test]
+    fn a_clone_where_the_commands_of_the_agent_can_write_is_missing() {
+        let fixture = Fixture::new();
+        let [_, api, web] = [0, 1, 2].map(|at| fixture.repos[at].path());
+        let reach = fixture.reach(Reaches::All).unwrap();
+        let sandbox = Sandbox {
+            write: vec![api.to_str().unwrap().to_owned()],
+            ..Sandbox::default()
+        };
+        let environment = Environment::from_iter([("HOME", fixture.home.path())]);
+        let environment = environment.with_temporary(web.to_owned());
+        let found_with = |mode: &str| {
+            let agent = Agent {
+                args: vec!["--sandbox".to_owned(), mode.to_owned()],
+                sandbox: Some(sandbox.clone()),
+                ..agent(Some("codex".parse().unwrap()))
+            };
+            fixture.look_in(&reach, &agent, &environment).unwrap()
+        };
+
+        assert_eq!(
+            found(&found_with("read-only")),
+            (vec!["api", "web"], vec![])
+        );
+
+        let repos = found_with("workspace-write");
+        let why = [api, web].map(|dir| {
+            let dir = dir.display();
+            format!(
+                "the sandbox of Codex lets commands write in {dir}, so nothing would keep them \
+                 from changing files in {dir}"
+            )
+        });
+        let missing = vec![("api", &*why[0]), ("web", &*why[1])];
+        assert_eq!(found(&repos), (vec![], missing));
     }
 
     #[test]

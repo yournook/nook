@@ -10,7 +10,7 @@
 use serde_json::{Map, Value};
 
 use super::sandbox::{self, list_in, object_in};
-use crate::StartContext;
+use crate::{Reader, StartContext};
 
 /// Keeps the file tools in the directories of the agent, and ignores the settings of a project.
 const RESTRICTED: &str = "--restricted";
@@ -23,7 +23,7 @@ const SPECIAL: [char; 9] = ['*', '?', '[', ']', '{', '}', '(', ')', '\\'];
 
 /// Fails if no rule can name `dir`, because the rule would be about other files too, or about
 /// none.
-pub(super) fn check(dir: &str) -> Result<(), String> {
+pub(super) fn check(dir: &str, _: &Reader<'_>) -> Result<(), String> {
     match dir
         .chars()
         .find(|char| SPECIAL.contains(char) || char.is_control())
@@ -51,7 +51,11 @@ pub(super) fn open(
         let rules = { context.reads.iter() }.map(|dir| format!("{tool}(/{dir}/**)").into());
         list_in(permissions, key, "permissions")?.extend(rules);
     }
-    if context.sandbox.is_some() {
+    // By the `[[agent]]`, or by the user in the settings themselves.
+    let is_sandboxed = { settings.get("sandbox") }
+        .and_then(|sandbox| sandbox.get("enabled"))
+        .is_some_and(|enabled| *enabled == true);
+    if is_sandboxed {
         sandbox::close(settings, context.reads)?;
     }
     Ok(())
@@ -81,7 +85,7 @@ mod tests {
     use serde_json::{Value, json};
 
     use super::super::{ClaudeCode, sandbox};
-    use crate::{Adapter as _, Arg, Conversation, Sandbox, Start, StartContext};
+    use crate::{Adapter as _, Arg, Conversation, Reader, Sandbox, Start, StartContext};
 
     /// The start of an agent with the settings `own` that can read `reads`. Its sandbox is on if
     /// there is a directory `bin` with the programs for it.
@@ -185,6 +189,27 @@ mod tests {
     }
 
     #[test]
+    fn a_sandbox_of_the_user_is_closed_too_and_one_that_is_not_on_stays_as_it_is() {
+        let filesystem = json!({ "allowWrite": ["/src"] });
+        let on = json!({ "enabled": true, "filesystem": filesystem });
+        let start = started(&json!({ "sandbox": on }), &["/src/api"], None).unwrap();
+        assert_eq!(
+            settings(&start)["sandbox"],
+            json!({
+                "enabled": true,
+                "filesystem": { "allowWrite": ["/src"], "denyWrite": ["/src/api"] },
+            })
+        );
+        for own in [
+            json!({ "enabled": false, "filesystem": filesystem }),
+            json!({ "filesystem": filesystem }),
+        ] {
+            let start = started(&json!({ "sandbox": own }), &["/src/api"], None).unwrap();
+            assert_eq!(settings(&start)["sandbox"], own);
+        }
+    }
+
+    #[test]
     fn settings_that_would_turn_the_rules_off_are_an_error() {
         for (own, reason) in [
             (json!([]), "`permissions` in its settings is not an object"),
@@ -205,7 +230,13 @@ mod tests {
 
     #[test]
     fn a_directory_whose_name_is_a_pattern_cannot_be_given() {
-        let check = ClaudeCode.reads_others().unwrap();
+        let reader = Reader {
+            args: &[],
+            sandbox: None,
+            environment: &BTreeMap::new(),
+            temporary: None,
+        };
+        let check = |dir: &str| ClaudeCode.reads_others().unwrap()(dir, &reader);
         for dir in ["/src/my web", "/src/ä-b_c.d/e@f", "/src/a,b"] {
             check(dir).unwrap();
         }

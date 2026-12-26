@@ -722,7 +722,8 @@ help of `claude` was read. **docs** (the help of `claude`):
 What Nook writes because of that, for each repository `/src/api`:
 
 - In the settings, `"permissions": {"allow": ["Read(//src/api/**)"], "deny": ["Edit(//src/api/**)"]}`,
-  and with the sandbox also `"sandbox": {"filesystem": {"denyWrite": ["/src/api"]}}`.
+  and with the sandbox also `"sandbox": {"filesystem": {"denyWrite": ["/src/api"]}}`, whether
+  the `[[agent]]` or the `--settings` of the user turn it on.
 - `--add-dir /src/api`, only if the `args` have `--restricted`.
 
 **Not tried**, and so nobody knows it for certain:
@@ -730,6 +731,7 @@ What Nook writes because of that, for each repository `/src/api`:
 - That these rules have the effect that is meant: `//` for a path from the root, a
   denied `Edit` that also holds for `Write`, that counts for more than `--add-dir` and
   `acceptEdits`, and that a `denyWrite` counts for more than an `allowWrite` around it.
+- Whether the `Edit` rules reach the sandbox too. Nook does not rely on it.
 - Whether `Read` alone opens the directory without `--restricted`, also for `Glob` and
   `Grep`.
 - Whether a skill, a setting, or a `CLAUDE.md` of the other repository is loaded.

@@ -19,7 +19,7 @@ reads app, api · from the agent of shop
 
 ## What the agent gets
 
-**It reads your clone as it is,** on whatever branch that is, with the changes that are not committed. Nook switches, pulls, and cleans nothing there. Right before each run, it looks at the clones and tells the agent which commit and which branch it sees, and whether something is not committed. Changes in the files of a submodule do not count.
+**It reads your clone as it is,** on whatever branch that is, with the changes that are not committed. Nook switches, pulls, and cleans nothing there. Right before each run, it looks at the clones and tells the agent which commit and which branch it sees, and whether something is not committed. Changes in the files of a submodule do not count. If you [stop the project](projects.md#stopping) of the task during that look, the agent does not start. Once you start the project again, Nook looks again, so the agent is told what is there then.
 
 **An agent that starts without a text is told nothing,** as in a conversation that you resume without writing one. The row and `nook status <id>` still tell you.
 
@@ -29,15 +29,16 @@ The agent starts without a project, and is told so, if
 - its clone was moved or deleted, or cannot be read,
 - the look at its clone took longer than a minute, for example because a network disk does not answer,
 - Nook knows only its Git directory and not where its files are, as for a bare repository,
-- its clone is around the worktree of the task or around the Git directory that the task needs, because the agent has to change these, or
+- its clone is around the worktree of the task or around the Git directory that the task needs, because the agent has to change these,
+- for Codex, its sandbox lets commands write in the clone, as [the table](#what-each-agent-can-do) says, or
 - the path of the clone has a character that the agent cannot be told about: for Claude Code one of `* ? [ ] { } ( ) \`, and for every agent one that is not UTF-8.
 
 ## What each agent can do
 
 | Kind | Reads other projects | What keeps it from changing them |
 |---|---|---|
-| `claude-code` | Yes. Nook adds rules to its `--settings` that allow it to read these directories. If its `args` have `--restricted`, as `nook init` writes them, Nook also adds `--add-dir`, because the agent sees only its own directories otherwise. | Rules that deny its tools every edit there, whatever your `args` allow. The hook of Nook refuses such an edit too. With [`sandbox = true`](agents.md#the-sandbox), commands cannot write there either, also if `sandbox_write` opens a directory around it. |
-| `codex` | Yes. It can read everything anyway, so Nook adds nothing. | The hook of Nook refuses a patch there, once [you trust it](agents.md#codex). With `sandbox = true`, commands cannot write there, unless `sandbox_write` opens a directory around it. |
+| `claude-code` | Yes. Nook adds rules to its `--settings` that allow it to read these directories. If its `args` have `--restricted`, as `nook init` writes them, Nook also adds `--add-dir`, because the agent sees only its own directories otherwise. | Rules that deny its tools every edit there, whatever your `args` allow. The hook of Nook refuses such an edit too. With [`sandbox = true`](agents.md#the-sandbox), or with a sandbox that your own `--settings` in the `args` turn on, commands cannot write there either, also if a directory around it is open. Nook does not see a sandbox that only a settings file of yours turns on. |
+| `codex` | Yes. It can read everything anyway, so Nook adds nothing. | The hook of Nook refuses a patch there, once [you trust it](agents.md#codex). Its sandbox keeps commands from writing there. With `--sandbox workspace-write`, commands can write in `/tmp`, in the `TMPDIR` of the agent, and in the directories of `sandbox_write`. So the agent does not get a clone that is in one of them or around one, and is told why. The same holds if the `args` name no mode. With `read-only`, it gets every clone. With `danger-full-access` or `--yolo`, there is no sandbox, and commands can write in every clone. Nook does not look at `writable_roots` in your own `config.toml`, or, without `sandbox = true`, at `writable_roots` and `--add-dir` in the `args`. |
 | `opencode` | No | Nobody has tried how it can be kept from changing them. |
 | No `kind` | No | Nook does not know how to tell it. |
 

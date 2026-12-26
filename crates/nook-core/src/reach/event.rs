@@ -13,7 +13,7 @@ use crate::task::TaskId;
 /// The data of [`Event::ReposGiven`]: the repositories of the other projects of a
 /// [`Reach`](super::Reach), as Nook found them right before an agent got its text. Recorded in
 /// each run of an agent whose task has a reach, and again if the agent starts anew in the same
-/// run. The last one of a run counts.
+/// run, or later because its project was stopped meanwhile. The last one of a run counts.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ReposGiven {
     /// Those that the agent can read, in the order of the reach.

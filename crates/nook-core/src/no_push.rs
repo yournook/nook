@@ -33,8 +33,9 @@
 //! - Only the variables are left if a script sets `GIT_CONFIG_NOSYSTEM`, or a `GIT_CONFIG_SYSTEM`
 //!   of its own. Then Git has read the rules of the user first, and of two for the same prefix the
 //!   first one wins. So a `pushInsteadOf` to another machine is followed, but not for an address
-//!   of a remote that was there at the start, unless the rule is for all of that address. And
-//!   before Git 2.46, a `pushurl` of the user is pushed to before that of Nook.
+//!   of a remote that was there at the start, unless the rule is for all of that address, or a
+//!   password is in it. And before Git 2.46, a `pushurl` of the user is pushed to before that of
+//!   Nook.
 //!
 //! This is no boundary: an agent can remove the variables, and a script can lose both.
 
@@ -103,7 +104,7 @@ pub(crate) fn without_push(
         let options = { for_addresses.iter() }.map(|(base, prefix)| instead_of(base, prefix));
         let mut options: Vec<_> = options.collect();
         let refused = refused(environment, worktree, &options)?;
-        // Not in the file, which does not need them: an address can have a password in it.
+        // Not in the file, which does not need them.
         let known = known(environment, worktree, &rules)?;
         options.extend(known.iter().map(|address| instead_of(NOWHERE, address)));
         options.extend(for_remotes(&refused));
@@ -337,28 +338,48 @@ fn for_addresses(rules: &[Rule]) -> Vec<(&'static str, String)> {
     nooks
 }
 
-/// The addresses of the remotes in `worktree`, each with and without its end, that one of `rules`
-/// sends to another machine. Without the file, that rule wins over the one of Nook for the same
-/// beginning, but not over one for the whole address. Whatever else begins with the address is
-/// refused with the file too, unless a longer rule for pushes to this machine matches.
+/// The addresses of the remotes in `worktree`, as they are written and as `git remote -v` shows
+/// them, each with and without its end, that one of `rules` sends to another machine. Without the
+/// file, that rule wins over the one of Nook for the same beginning, but not over one for the whole
+/// address. Whatever else begins with the address is refused with the file too, unless a longer
+/// rule for pushes to this machine matches.
 fn known(
     environment: &Environment,
     worktree: &Path,
     rules: &[Rule],
 ) -> Result<BTreeSet<String>, Error> {
-    let addresses = configured(environment, worktree, r"^remote\..*\.(url|pushurl)$")?;
-    let addresses = addresses.into_iter().flatten().flat_map(|(_, address)| {
-        let without_end = address.strip_suffix(".git").map(str::to_owned);
-        [Some(address), without_end].into_iter().flatten()
-    });
-    let is_refused = |address: &String| {
+    let written = configured(environment, worktree, r"^remote\..*\.(url|pushurl)$")?;
+    let mut addresses = BTreeSet::new();
+    for (_, address) in written.into_iter().flatten() {
+        let changed = rules.iter().filter_map(|rule| {
+            let rest = address.strip_prefix(&rule.prefix)?;
+            Some(format!("{}{rest}", rule.base))
+        });
+        addresses.extend(changed);
+        addresses.insert(address);
+    }
+    let without_end = addresses.iter().filter_map(|it| it.strip_suffix(".git"));
+    let without_end: Vec<_> = without_end.map(str::to_owned).collect();
+    addresses.extend(without_end);
+
+    let is_refused = |address: &str| {
         let matching = rules
             .iter()
             .filter(|rule| rule.is_for_pushes && address.starts_with(&rule.prefix));
-        let longest = matching.max_by_key(|rule| rule.prefix.len());
-        longest.is_some_and(|rule| !stays(rule, rules))
+        let longest = matching.clone().map(|rule| rule.prefix.len()).max();
+        // Of two for the same beginning, Git may take either.
+        matching
+            .filter(|rule| Some(rule.prefix.len()) == longest)
+            .any(|rule| !stays(rule, rules))
     };
-    Ok(addresses.filter(is_refused).collect())
+    // Tests and reports of crashes print the variables.
+    addresses.retain(|address| !has_secret(address) && is_refused(address));
+    Ok(addresses)
+}
+
+/// Whether `address` can have a password or a token in it. The user of SSH is neither.
+fn has_secret(address: &str) -> bool {
+    !address.starts_with("ssh://") && without_logins(address) != address
 }
 
 /// The option that changes the beginning `prefix` of an address into `base` for a push.
@@ -984,6 +1005,76 @@ exec git "$@"
             for to in [near, "near", "../local.git"] {
                 run(&environment, &repo, &["push", to, "main"]).unwrap();
             }
+        }
+    }
+
+    /// Git shows it after an `insteadOf`, for example with `git remote get-url`.
+    #[test]
+    fn a_script_without_the_file_cannot_push_to_the_address_that_git_shows() {
+        let home = TempHome::new();
+        let repo = repository(&home);
+        let rules = rule("https://example.com/", "insteadOf", "short:")
+            + &rule("git@example.com:", "pushInsteadOf", "https://example.com/");
+        let (name, file) = of_user(&home, &rules);
+        repo.git(&["remote", "add", "origin", "short:me/app.git"]);
+        let environment = environment(Reads::AsInstalled, &home, &repo, &[(name, &file)]);
+
+        for environment in with_only_the_variables(&environment) {
+            let shown = run(&environment, &repo, &["remote", "get-url", "origin"]).unwrap();
+            assert_eq!(shown.trim(), "https://example.com/me/app.git");
+            for to in [shown.trim(), "https://example.com/me/app"] {
+                assert_refused(&environment, &repo, to);
+            }
+        }
+    }
+
+    #[test]
+    fn a_script_without_the_file_follows_neither_of_two_rules_for_one_beginning() {
+        let address = "https://example.com/local.git";
+        let home = TempHome::new();
+        let here = format!("{}/", home.path().display());
+        let [far, near] = ["git@example.com:", &here]
+            .map(|base| rule(base, "pushInsteadOf", "https://example.com/"));
+        // Git takes the first one.
+        for rules in [format!("{far}{near}"), format!("{near}{far}")] {
+            let home = TempHome::new();
+            let repo = repository(&home);
+            let (name, file) = of_user(&home, &rules);
+            repo.git(&["remote", "add", "origin", address]);
+            let environment = environment(Reads::AsInstalled, &home, &repo, &[(name, &file)]);
+            for environment in with_only_the_variables(&environment) {
+                assert_refused(&environment, &repo, address);
+            }
+        }
+    }
+
+    #[test]
+    fn a_password_in_the_address_of_a_remote_is_in_no_variable() {
+        let home = TempHome::new();
+        let repo = repository(&home);
+        let rules = rule("git@example.com:", "pushInsteadOf", "https://")
+            + &rule("git@example.com:", "pushInsteadOf", "ssh://");
+        let (name, file) = of_user(&home, &rules);
+        for (remote, address) in [
+            ("password", "https://me:secret@example.com/app.git"),
+            ("token", "https://secret@example.com/app.git"),
+            ("ssh", "ssh://me@example.com/app.git"),
+        ] {
+            repo.git(&["remote", "add", remote, address]);
+        }
+        let environment = environment(Reads::AsInstalled, &home, &repo, &[(name, &file)]);
+
+        let values = environment.variables().values();
+        let values: Vec<_> = values.map(|value| value.to_string_lossy()).collect();
+        assert!(!values.iter().any(|value| value.contains("secret")));
+        // Its user is no secret.
+        assert!(
+            values
+                .iter()
+                .any(|value| value == "ssh://me@example.com/app.git")
+        );
+        for remote in ["password", "token", "ssh"] {
+            assert_refused(&environment, &repo, remote);
         }
     }
 

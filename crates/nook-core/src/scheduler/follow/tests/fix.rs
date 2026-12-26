@@ -7,8 +7,9 @@ use nook_test_support::FakeJob;
 
 use super::*;
 use crate::Error;
-use crate::event::{Event, PromptAdded, Verdict};
-use crate::fix::{Fault, FixPlan, with_added};
+use crate::earlier::event::samples::sample_conflict;
+use crate::event::{Event, PromptAdded, UpdateConflict, Verdict};
+use crate::fix::{self, Fault, FixPlan, with_added};
 use crate::note::with_form;
 use crate::prompt::LONGEST_TEXT;
 use crate::scheduler::{NewTask, Work};
@@ -175,6 +176,22 @@ async fn a_fix_is_never_too_long_because_of_what_nook_says_in_it() {
         assert_eq!(is_named, !tells_all, "{adds}: {}", plan.prompt);
         let cuts_files = whole.contains(" more, for which there is no room here\n\nTo solve it");
         assert_eq!(cuts_files, !tells_all, "{adds}: {}", plan.prompt);
+    }
+
+    // It conflicts with an earlier task too.
+    let mut details = fixture.details().await;
+    let files = (1..=60).map(|i| format!("code-of-a-file-with-a-long-name-{i}"));
+    details.update_conflict = Some(Box::new(UpdateConflict {
+        files: files.collect(),
+        ..sample_conflict()
+    }));
+    for adds in [0, LONGEST_TEXT - asked] {
+        let plan = fix::plan(&details, 0, adds).unwrap();
+        assert_eq!(plan.faults.len(), 43);
+        for merge in [merge.as_str(), "run `git merge ba5e2`"] {
+            assert!(plan.prompt.contains(merge), "{adds}: {}", plan.prompt);
+        }
+        with_added(&plan.prompt_with(&"y".repeat(adds)), empty()).unwrap();
     }
 }
 

@@ -354,7 +354,7 @@ async fn a_fix_that_is_too_long_with_what_was_added_is_refused_before_it_starts(
     let long = "x".repeat(crate::prompt::LONGEST_TEXT - "a prompt".len());
     app.write_for(id, &long).await.unwrap();
 
-    let more = plan.prompt_with(&"y".repeat(4 * 1024));
+    let more = plan.prompt_with(&"y".repeat(5 * 1024));
     let refused = app.fix(id, &plan, &more).await.unwrap_err();
 
     assert!(refused.to_string().contains("too long"), "{refused}");

@@ -9,11 +9,11 @@ use crate::retry::opening::TEXT_LIMIT;
 
 /// How many bytes Nook can say at least, however much the user asked for: the beginning, the
 /// headings of their texts as far as those do not count as text, and [`FAULTS`].
-pub(super) const OWN: usize = 4 * 1024;
+pub(super) const OWN: usize = 4 * 1024 + 512;
 
 /// How many bytes it can say about the faults at least, after everything that is there already.
 /// The rest of [`OWN`] is enough for what is there, so the user can still add to a planned fix.
-const FAULTS: usize = 2560;
+const FAULTS: usize = 3 * 1024;
 
 /// How many bytes the part has at most that only names faults.
 const NAMES: usize = 1024;
@@ -22,8 +22,8 @@ const NAMES: usize = 1024;
 const NAMES_ALONE: usize = 600;
 
 /// How much of what Nook can say about the faults the files of one conflict get: one part of this
-/// many.
-const FILES_SHARE: usize = 5;
+/// many. So how to solve both conflicts that a task can have fits beside [`NAMES`].
+const FILES_SHARE: usize = 8;
 
 /// How long a text can be that has `there` bytes before Nook says anything about the faults, as
 /// far as it does not depend on logs and comments. What is there are the beginning, and what the
@@ -110,7 +110,7 @@ mod tests {
         let edge = TEXT_LIMIT - FAULTS;
         let limits = [0, edge, edge + 1].map(limit);
         assert_eq!(limits, [TEXT_LIMIT, TEXT_LIMIT, TEXT_LIMIT + 1]);
-        assert_eq!([0, edge].map(of_files), [TEXT_LIMIT / 5, FAULTS / 5]);
+        assert_eq!([0, edge].map(of_files), [TEXT_LIMIT / 8, FAULTS / 8]);
         // The most that can be there, with a branch of 255 bytes: 16 earlier headings and the last
         // one do not count as text.
         let beginning = 400 + 255;

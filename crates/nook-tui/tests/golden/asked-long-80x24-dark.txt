@@ -17,7 +17,7 @@
  ┃│ Nook added before the prompt, see the whole text: You work in the repos… │┃
  ┃│                                                                          │┃
  ┃│ Log the address of the receiver too                                      │┃
- ┃╰────────────────────────────────────────────────────────────── 1-5 of 23 ─╯┃
+ ┃╰────────────────────────────────────────────────────────────── 1-5 of 27 ─╯┃
  ┃                                                                            ┃
  ┃  space keys   q close   p pull request   i talk   D drop   t resume        ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛

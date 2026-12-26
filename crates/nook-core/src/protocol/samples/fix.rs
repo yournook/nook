@@ -33,12 +33,14 @@ pub(crate) fn all() -> Samples {
             Request::PlanFix {
                 project: "app".parse().unwrap(),
                 task: TaskId::new(7).unwrap(),
+                adds: 10,
             },
             Request::FixTask {
                 project: "app".parse().unwrap(),
                 task: TaskId::new(7).unwrap(),
                 faults: sample_faults(),
                 prompt: "Fix it.".to_owned(),
+                as_of: 30,
                 agent: None,
             },
         ],
@@ -52,6 +54,7 @@ pub(crate) fn all() -> Samples {
             pull_request: Some(40),
             prompt: "Fix it.".to_owned(),
             ignored_comments: 2,
+            as_of: 30,
         }))],
         ..Samples::default()
     }

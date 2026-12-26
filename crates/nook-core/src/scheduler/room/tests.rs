@@ -11,6 +11,7 @@ use super::super::fixture::{App, DEADLINE, until};
 use super::*;
 use crate::event::WaitsFor;
 use crate::exclusive;
+use crate::prompt::NewPrompt;
 use crate::protocol::{NoRoom, Response, Snapshot};
 use crate::queue::{Priority, Reschedule};
 use crate::room::LOOK_AGAIN;
@@ -376,6 +377,13 @@ async fn a_reason_from_when_the_task_was_queued_never_says_that_the_machine_lack
     let changed = scheduler.change_task(project.clone(), id_of(2), urgent);
     let changed = changed.await.unwrap();
     assert_eq!((changed.state, &*changed.reason), (Queued, total));
+    let new = NewPrompt {
+        text: "another prompt".to_owned(),
+        expects: None,
+    };
+    let edited = scheduler.edit_prompt(project.clone(), id_of(2), new);
+    let edited = edited.await.unwrap();
+    assert_eq!((edited.state, &*edited.reason), (Queued, total));
     assert_eq!(fixture.task(2).reason, "waiting for memory", "as recorded");
 
     // Nothing is known without the settings.

@@ -251,7 +251,11 @@ async fn a_conflict_with_an_earlier_task_is_solved_in_a_sparse_checkout() {
             refused.unwrap_err();
             let before = fixture.store().task(id(2)).unwrap();
             let theirs = before.update_conflict.clone().unwrap().built_on.start;
-            let plan = fixture.scheduler.plan_fix(project(), id(2)).await.unwrap();
+            let plan = fixture
+                .scheduler
+                .plan_fix(project(), id(2), 0)
+                .await
+                .unwrap();
             // The files in the worktree are as before then.
             let merge = format!("git merge -q {theirs} || true; echo ours > code; git add code");
             let script = if then.is_empty() {
@@ -262,7 +266,7 @@ async fn a_conflict_with_an_earlier_task_is_solved_in_a_sparse_checkout() {
 
             let fix = fixture
                 .scheduler
-                .fix(project(), id(2), plan.faults(), script, None);
+                .fix(project(), id(2), plan.faults(), script, 0, None);
             fix.await.unwrap();
             let mut task = fixture.scheduler.wait(&project(), id(2)).await.unwrap();
 

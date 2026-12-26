@@ -56,6 +56,7 @@ mod new_project;
 mod note;
 mod operations;
 mod project;
+mod prompt;
 mod pull_request;
 mod pulled;
 mod queue;
@@ -120,6 +121,7 @@ pub(crate) fn task(id: u64, state: TaskState, reason: &str, seconds: u64) -> Tas
         state,
         reason: reason.to_owned(),
         prompt: Some(format!("Task number {id}\nwith a second line")),
+        has_own_prompt: false,
         interactive: false,
         talks: false,
         scope: Vec::new(),
@@ -375,6 +377,9 @@ pub(crate) fn results(overview: &Task) -> Results {
         scope: Vec::new(),
         agent_prompt: overview.prompt.clone(),
         agent_runs: vec![run],
+        asked: { overview.prompt.iter() }
+            .map(|text| asked_for(text, 1))
+            .collect(),
         start: None,
         commit: None,
         runs: 1,

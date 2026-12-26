@@ -1,25 +1,32 @@
 //! Tests of fixing what is wrong with a task and its pull request. The agent runs its
 //! prompt, so a test sends one of its own for the fix, as a user who changed the text.
 
+use std::iter::empty;
+
+use nook_test_support::FakeJob;
+
 use super::*;
 use crate::Error;
-use crate::event::Verdict;
-use crate::fix::{Fault, FixPlan};
+use crate::earlier::event::samples::sample_conflict;
+use crate::event::{Event, PromptAdded, UpdateConflict, Verdict};
+use crate::fix::{self, Fault, FixPlan, with_added};
+use crate::note::with_form;
+use crate::prompt::LONGEST_TEXT;
 use crate::scheduler::{NewTask, Work};
 
 const NOTHING_TO_FIX: &str = "there is nothing left to fix about task 1, so no agent was started";
 
 impl Fixture {
     async fn plan(&self) -> Result<FixPlan, Error> {
-        self.scheduler.plan_fix(project(), id(1)).await
+        self.scheduler.plan_fix(project(), id(1), 0).await
     }
 
     /// Confirms `faults` and lets the agent run `script` for them.
     async fn fix(&self, faults: Vec<Fault>, script: &str) -> Result<Task, Error> {
-        let script = script.to_owned();
-        let fix = self.scheduler.fix(project(), id(1), faults, script, None);
+        let (script, scheduler) = (script.to_owned(), &self.scheduler);
+        let fix = scheduler.fix(project(), id(1), faults, script, 0, None);
         fix.await?;
-        self.scheduler.wait(&project(), id(1)).await
+        scheduler.wait(&project(), id(1)).await
     }
 
     /// Lets the only check of pull request 1 fail with `log`.
@@ -91,6 +98,8 @@ async fn one_plan_has_everything_that_is_wrong_and_what_belongs_to_it() {
         &merge,
         "mika on code:1:\n\n> Say ours.",
         "noor:\n\n> Please do.",
+        "\n## Fix the check that failed on GitHub: test\n\nIt ran on the last commit that was \
+         pushed.",
         "    2026-12-20T10:00:01.0000000Z test login ... FAILED\n",
     ] {
         assert!(plan.prompt.contains(part), "{part}: {}", plan.prompt);
@@ -99,6 +108,12 @@ async fn one_plan_has_everything_that_is_wrong_and_what_belongs_to_it() {
     assert!(!plan.prompt.contains("was cut"), "{}", plan.prompt);
     assert_eq!(fixture.task().state, TaskState::Passed);
 
+    // What Nook says about all of it leaves room for the longest text that the user may add.
+    let adds = LONGEST_TEXT - "echo mine > code".len();
+    let planned = fixture.scheduler.plan_fix(project(), id(1), adds).await;
+    let whole = planned.unwrap().prompt_with(&"y".repeat(adds));
+    with_added(&whole, empty()).unwrap();
+
     // One fix is for all of it, and can merge what Nook fetched.
     let script = format!("git merge -q {theirs} || true; echo ours > code; git commit -qam Merge");
     let task = fixture.fix(plan.faults(), &script).await.unwrap();
@@ -106,6 +121,129 @@ async fn one_plan_has_everything_that_is_wrong_and_what_belongs_to_it() {
     let details = fixture.details().await;
     assert_eq!(details.agent_runs[1].fix, plan.faults());
     assert_eq!(details.agent_runs[1].prompt, Some(script));
+}
+
+#[tokio::test]
+async fn a_fix_is_never_too_long_because_of_what_nook_says_in_it() {
+    let writes = |what: &str| {
+        format!("for i in $(seq 60); do echo {what} > code-of-a-file-with-a-long-name-$i; done")
+    };
+    let mut fixture = Fixture::with_pull_request(&writes("mine")).await;
+    let theirs = fixture.commit_on_github(|clone| {
+        for i in 1..=60 {
+            clone.write(format!("code-of-a-file-with-a-long-name-{i}"), "theirs\n");
+        }
+    });
+    let github = &fixture.github;
+    let names = (100..140).map(|job| (job, format!("test on machine {job}").leak()));
+    let checks: Vec<(u64, &'static str)> = names.map(|(job, name)| (job, &*name)).collect();
+    let jobs = { checks.iter() }.map(|(job, name)| FakeJob::cut_off(*job, 1, name));
+    let jobs: Vec<FakeJob> = jobs.collect();
+    for (job, _) in &checks {
+        github.set_job_log(*job, &"it goes on\n".repeat(1000));
+    }
+    let shown = { checks.iter() }.map(|(job, name)| (*job, *name, Some("FAILURE")));
+    github.set_checks_of_jobs(1, &shown.collect::<Vec<_>>());
+    github.set_run(1, true, &jobs);
+    github.set_reviews(1, &[("R1", "mika", "CHANGES_REQUESTED")]);
+    github.set_comments(1, &[("noor", "OWNER", &*"Please do.\n".repeat(400))]);
+    fixture.round().await;
+
+    let asked = writes("mine").len();
+    let merge = format!("To solve it, run `git merge {theirs}`");
+    for (adds, tells_all) in [
+        (0, true),
+        (60 * 1024, true),
+        (92 * 1024, false),
+        (LONGEST_TEXT - 600, false),
+        (LONGEST_TEXT - asked, false),
+    ] {
+        let planned = fixture.scheduler.plan_fix(project(), id(1), adds).await;
+        let plan = planned.unwrap();
+        let whole = with_added(&plan.prompt_with(&"y".repeat(adds)), empty()).unwrap();
+
+        // Linux allows 128 KiB, and the settings of the agent add to it too.
+        let whole = with_form(&whole);
+        assert!(whole.len() < 125 * 1024, "{adds}: {}", whole.len());
+        // The logs get only what the names of the other faults leave.
+        let is_within = plan.prompt.len() + adds <= 96 * 1024;
+        assert_eq!(
+            is_within,
+            adds <= 92 * 1024,
+            "{adds}: {}",
+            plan.prompt.len()
+        );
+        // The user sees everything.
+        assert_eq!(plan.faults.len(), 42);
+        assert_eq!(plan.faults[0].details.len(), 60);
+        // How to merge is only in this text.
+        assert!(whole.contains(&merge), "{adds}: {}", plan.prompt);
+        let told = whole.matches("\n## Find out why a check on GitHub").count();
+        assert_eq!(told == 40, tells_all, "{adds}: {told}");
+        let is_named = whole.contains("\n## What else is wrong\n");
+        assert_eq!(is_named, !tells_all, "{adds}: {}", plan.prompt);
+        let cuts_files = whole.contains(" more, for which there is no room here\n\nTo solve it");
+        assert_eq!(cuts_files, !tells_all, "{adds}: {}", plan.prompt);
+    }
+
+    // It conflicts with an earlier task too.
+    let mut details = fixture.details().await;
+    let files = (1..=60).map(|i| format!("code-of-a-file-with-a-long-name-{i}"));
+    details.update_conflict = Some(Box::new(UpdateConflict {
+        files: files.collect(),
+        ..sample_conflict()
+    }));
+    for adds in [0, LONGEST_TEXT - asked] {
+        let plan = fix::plan(&details, 0, adds).unwrap();
+        assert_eq!(plan.faults.len(), 43);
+        for merge in [merge.as_str(), "run `git merge ba5e2`"] {
+            assert!(plan.prompt.contains(merge), "{adds}: {}", plan.prompt);
+        }
+        with_added(&plan.prompt_with(&"y".repeat(adds)), empty()).unwrap();
+    }
+}
+
+#[tokio::test]
+async fn a_fix_says_how_to_merge_also_if_the_user_wrote_many_texts() {
+    let writes = |what: &str| {
+        format!("for i in $(seq 60); do echo {what} > code-of-a-file-with-a-long-name-$i; done")
+    };
+    // Each text has a heading. The last case has almost as many as fit.
+    for (count, length) in [(60, 1550), (500, 160), (590, 160)] {
+        let fixture = Fixture::with_pull_request(&writes("mine")).await;
+        let theirs = fixture.commit_on_github(|clone| {
+            for i in 1..=60 {
+                clone.write(format!("code-of-a-file-with-a-long-name-{i}"), "theirs\n");
+            }
+        });
+        let merge = format!(
+            " more, for which there is no room here\n\nTo solve it, run `git merge {theirs}`"
+        );
+        let mut store = fixture.store();
+        for at in 0..count {
+            let prompt = format!("{at:0length$}");
+            let added = Event::PromptAdded(PromptAdded { prompt });
+            store.record(id(1), added).unwrap();
+        }
+        let size = writes("mine").len() + count * length;
+
+        let plan = fixture.plan().await.unwrap();
+
+        assert_eq!(
+            plan.prompt
+                .matches("What the user asked for after that")
+                .count(),
+            count
+        );
+        assert!(plan.prompt.contains(&merge), "{count}: {}", plan.prompt);
+        assert!(!plan.prompt.contains("What else is wrong"), "{count}");
+        // What still fits can also be written after the plan was made.
+        let history = fixture.store().history(id(1)).unwrap();
+        let headings = (count + 1 - 16) * 48;
+        let rest = "y".repeat(LONGEST_TEXT - size - headings);
+        history.ensure_fits(&rest).unwrap();
+        with_added(&plan.prompt, [rest.as_str()].into_iter()).unwrap();
+    }
 }
 
 #[tokio::test]
@@ -132,6 +270,110 @@ async fn of_a_long_log_the_agent_gets_the_end_and_is_told_so() {
     assert!(!plan.prompt.contains("the beginning"));
     assert!(plan.prompt.len() < 20 * 1024, "{}", plan.prompt.len());
     assert_eq!(plan.faults[0].details, ["error: the reason"]);
+}
+
+#[tokio::test]
+async fn logs_and_comments_get_only_the_room_that_what_the_user_asked_for_leaves() {
+    let kib = |count: usize| count * 1024;
+    let (log, comment) = ("a\n".repeat(kib(20)), "b\n".repeat(2000));
+    let left_out = [
+        "There is no room for its log here.",
+        "there is no room for them here",
+    ];
+    // How much the user asked for, what they are about to add, and how much of each is there.
+    for (asked, adds, has_some) in [
+        (0, 0, true),
+        (0, kib(60), true),
+        (kib(40), kib(35), true),
+        (0, kib(118), false),
+    ] {
+        let script = format!("echo mine > code # {}", "x".repeat(asked));
+        let fixture = Fixture::with_pull_request(&script).await;
+        fixture.fail_check(&format!("{log}the end of the log\n"));
+        let github = &fixture.github;
+        github.set_reviews(1, &[("R1", "mika", "CHANGES_REQUESTED")]);
+        github.set_comments(1, &[("noor", "OWNER", &*comment); 9]);
+
+        let plan = || fixture.scheduler.plan_fix(project(), id(1), adds);
+        let planned = plan().await.unwrap();
+
+        let told = &planned.prompt;
+        let all = told.len() + adds;
+        let shown = [all, asked, adds];
+        assert_eq!(
+            told.contains("    the end of the log\n"),
+            has_some,
+            "{shown:?}"
+        );
+        assert_eq!(told.contains("noor:\n\n> b\n> b"), has_some, "{shown:?}");
+        for says in left_out {
+            assert_eq!(told.contains(says), !has_some, "{says}: {shown:?}");
+        }
+        if has_some {
+            assert!(told.contains("was too long and was cut"), "{shown:?}");
+            assert!(told.contains("Nook cut this comment here."), "{shown:?}");
+            let whole = planned.prompt_with(&"y".repeat(adds)).len();
+            assert!(whole <= kib(96), "{whole}: {shown:?}");
+            // The logs have more of it, but the comments a good part too.
+            let length = |heading: &str| {
+                let mut parts = told.split("\n## ");
+                parts.find(|part| part.starts_with(heading)).unwrap().len()
+            };
+            let (log, said) = (length("Fix the check"), length("Comments on"));
+            assert!(said < log && log < 3 * said, "{log}, {said}: {shown:?}");
+        }
+        assert!(all <= kib(121), "{shown:?}");
+        // The user sees the same as ever.
+        assert_eq!(planned.faults[1].details, ["the end of the log"]);
+
+        // Without a log, the comments have all of the room.
+        github.set_checks(1, &[("test", Some("SUCCESS"))]);
+        let planned = plan().await.unwrap();
+        assert_eq!(planned.faults.len(), 1);
+        let all = planned.prompt.len() + adds;
+        // The sentences around them can go a little over the limit.
+        let is_used = (kib(90)..=kib(96) + 200).contains(&all);
+        assert_eq!(is_used, has_some && adds > 0, "{all}");
+    }
+}
+
+#[tokio::test]
+async fn both_logs_of_a_gate_share_the_room_and_a_short_one_leaves_its_part_to_the_other() {
+    let kib = |count: usize| count * 1024;
+    for stdout in ["yes out | head -n 9000", "echo out"] {
+        let gate = format!("{{ {stdout}; yes err | head -n 9000 >&2; exit 1; }}");
+        let fixture = Fixture::with_gate(&gate);
+        fixture.run("echo bad > code").await;
+
+        // It leaves room for a part of one long log.
+        let adds = kib(76);
+        let planned = fixture.scheduler.plan_fix(project(), id(1), adds);
+        let told = planned.await.unwrap().prompt;
+
+        for log in ["\n    out\n", "\n    err\n"] {
+            assert!(told.contains(log), "{stdout}: {log}");
+        }
+        let all = told.len() + adds;
+        assert!((kib(95)..=kib(96)).contains(&all), "{stdout}: {all}");
+    }
+}
+
+#[tokio::test]
+async fn comments_are_in_the_prompt_only_if_there_are_some_that_a_fault_is_about() {
+    let fixture = Fixture::with_pull_request("echo mine > code").await;
+    fixture.fail_check("it broke\n");
+    let github = &fixture.github;
+    for (is_reviewed, has_comments) in [(false, true), (true, false), (true, true)] {
+        let reviews = [("R1", "mika", "CHANGES_REQUESTED")];
+        github.set_reviews(1, &reviews[..usize::from(is_reviewed)]);
+        let comments = [("noor", "OWNER", "Please do.")];
+        github.set_comments(1, &comments[..usize::from(has_comments)]);
+
+        let told = fixture.plan().await.unwrap().prompt;
+
+        let is_there = told.contains("\n## Comments on the pull request\n");
+        assert_eq!(is_there, is_reviewed && has_comments, "{told}");
+    }
 }
 
 #[tokio::test]
@@ -227,11 +469,8 @@ async fn a_failed_gate_is_fixed_and_a_fix_that_changes_nothing_leaves_it_failed(
     let expected = ("gate did not pass: test".to_owned(), vec!["code: FAILED"]);
     assert_eq!(shown(&plan), [expected]);
     assert_eq!(plan.pull_request, None);
-    assert!(
-        plan.prompt.contains("How it ended: exit"),
-        "{}",
-        plan.prompt
-    );
+    let begins = "\n## Fix the gate that did not pass: test\n\nHow it ended: exit";
+    assert!(plan.prompt.contains(begins), "{}", plan.prompt);
     assert!(
         plan.prompt.contains("\n    code: FAILED\n"),
         "{}",
@@ -333,7 +572,7 @@ async fn a_fix_waits_for_a_slot() {
     let prompt = "echo fixed > code".to_owned();
     let fix = fixture
         .scheduler
-        .fix(project(), id(1), check_failed(), prompt, None);
+        .fix(project(), id(1), check_failed(), prompt, 0, None);
     let task = fix.await.unwrap();
 
     assert_eq!(task.state, TaskState::Queued);

@@ -28,6 +28,8 @@ The dialog lists everything that is wrong, and one fix is for all of it. The age
 - **If the agent changed nothing,** the card says so, nothing is pushed, and the task still needs you.
 - **Nook asks GitHub again** when you open the dialog and when you press `enter`. If nothing is wrong anymore, or something else is, no agent starts, and the dialog says why. If GitHub does not answer, what it said last counts.
 - **Of a long log,** the agent gets at most the last 16 KiB, and less if there are many logs. The prompt then says that the log was cut and where the file is.
+- **What you asked for goes first.** Logs and comments get only the room that your texts leave, because an operating system limits how long the arguments of a program are. The prompt says where a comment was cut, and which logs or comments had no room. If your texts are very long and a lot is wrong, even that does not fit. The prompt then has all about the conflicts and the review first, then about the gates and the checks as far as there is room, and only names the rest. Of a long list of files in conflict, it has the first ones and the number of the others. A fix is never refused because of what Nook says in it.
+- **What you [add to the task](prompt.md) while the dialog is open** comes at the end of the prompt. What you take out of the prompt with `e` stays out of this fix. The task was still asked for it, so a later fix or retry can have it again.
 - **Only comments of people who belong to the repository** are in the prompt: its owner, members of its organization, and collaborators. Anyone can comment in a public repository, and nobody watches the agent while it works. The dialog says how many comments were left out. You can add one with `e`.
 
 ## From the command line

@@ -206,6 +206,7 @@ mod tests {
             retry: None,
             interrupted: false,
             resumes: false,
+            or_anew: false,
             conversation_gone: false,
             agent_in_doubt: false,
             back_from: None,

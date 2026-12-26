@@ -181,28 +181,29 @@ const GATES: Page = Page {
 const DECISIONS: Page = Page {
     title: "Approve, reject, drop",
     address: "terminal-ui/actions.md",
-    groups: &[
-        &[
-            says("● ○", "A reason not seen yet, a seen one."),
-            colored(
-                "a approve",
-                "Accepts every reason. Its branch is then pushed, never merged.",
-                Hue::Green,
-            ),
-            colored("r reject", "Says what is wrong. The task stays.", Hue::Red),
-            colored("f fix", "The agent fixes what is wrong.", Hue::Blue),
-            colored("t resume", "The agent goes on and remembers.", Hue::Blue),
-            colored("T retry", "It starts over, on the same files.", Hue::Blue),
-            colored("c recheck", "Only the gates run again.", Hue::Blue),
-            colored("C change", "Its priority and earlier tasks.", Hue::Blue),
-            colored("s stop", "Stops the agent or the gates.", Hue::Red),
-            colored("D drop", "Ends it. Keeps its branch and logs.", Hue::Red),
-        ],
-        &[
-            says("o", "What every run was asked and told."),
-            says("e", "Shows the other output of a log."),
-        ],
-    ],
+    groups: &[&[
+        says("● ○", "A reason not seen yet, a seen one."),
+        colored(
+            "a approve",
+            "Accepts every reason. Its branch is then pushed, never merged.",
+            Hue::Green,
+        ),
+        colored("r reject", "Says what is wrong. The task stays.", Hue::Red),
+        colored("f fix", "The agent fixes what is wrong.", Hue::Blue),
+        colored("t resume", "The agent goes on and remembers.", Hue::Blue),
+        colored("T retry", "It starts over, on the same files.", Hue::Blue),
+        colored("c recheck", "Only the gates run again.", Hue::Blue),
+        colored("C change", "Its priority and earlier tasks.", Hue::Blue),
+        colored(
+            "E edit, add",
+            "What it or its next retry is told.",
+            Hue::Blue,
+        ),
+        colored("s stop", "Stops the agent or the gates.", Hue::Red),
+        colored("D drop", "Ends it. Keeps its branch and logs.", Hue::Red),
+        says("o", "What every run was asked and told."),
+        says("e", "Shows the other output of a log."),
+    ]],
 };
 
 const TALKING: Page = Page {

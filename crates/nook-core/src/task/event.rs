@@ -89,8 +89,15 @@ pub struct StateChanged {
     /// task with this change, or because it is an `auto_retry` that found one.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub resumes: bool,
-    /// Whether the state changed because the conversation in which the agent was to go on is
-    /// gone. The task is Failed then, and the user is asked whether to retry it.
+    /// Whether the agent starts in a new conversation if the one in which it was to go on is gone
+    /// by then, because the user asked for a retry in that case. Otherwise they are asked. Without
+    /// `resumes`, it was gone already, and this is that retry. In both cases, the new conversation
+    /// begins with everything that they asked for.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub or_anew: bool,
+    /// Whether the state changed because the agent cannot go on in its conversation: that is gone,
+    /// or a variable in the environment decides about the login, without which it goes on again.
+    /// The task is Failed then, and the user is asked what to do.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub conversation_gone: bool,
     /// Whether Nook lost sight of the agent, for example because the daemon was killed, and
@@ -228,6 +235,7 @@ pub(crate) mod samples {
                     retry: None,
                     interrupted: false,
                     resumes: false,
+                    or_anew: false,
                     conversation_gone: false,
                     agent_in_doubt: false,
                     back_from: None,
@@ -267,6 +275,7 @@ pub(crate) mod samples {
                     retry: None,
                     interrupted: false,
                     resumes: false,
+                    or_anew: false,
                     conversation_gone: false,
                     agent_in_doubt: false,
                     back_from: None,
@@ -287,6 +296,7 @@ pub(crate) mod samples {
                     retry: None,
                     interrupted: false,
                     resumes: false,
+                    or_anew: false,
                     conversation_gone: false,
                     agent_in_doubt: false,
                     back_from: None,
@@ -316,6 +326,7 @@ pub(crate) mod samples {
                     retry: None,
                     interrupted: false,
                     resumes: false,
+                    or_anew: false,
                     conversation_gone: false,
                     agent_in_doubt: false,
                     back_from: None,
@@ -341,6 +352,7 @@ pub(crate) mod samples {
                     }),
                     interrupted: false,
                     resumes: false,
+                    or_anew: false,
                     conversation_gone: false,
                     agent_in_doubt: false,
                     back_from: None,
@@ -366,6 +378,7 @@ pub(crate) mod samples {
                     }),
                     interrupted: false,
                     resumes: false,
+                    or_anew: false,
                     conversation_gone: false,
                     agent_in_doubt: false,
                     back_from: None,
@@ -386,6 +399,7 @@ pub(crate) mod samples {
                     retry: None,
                     interrupted: false,
                     resumes: false,
+                    or_anew: false,
                     conversation_gone: false,
                     agent_in_doubt: false,
                     back_from: None,
@@ -406,6 +420,7 @@ pub(crate) mod samples {
                     retry: None,
                     interrupted: true,
                     resumes: false,
+                    or_anew: false,
                     conversation_gone: false,
                     agent_in_doubt: false,
                     back_from: None,
@@ -426,6 +441,7 @@ pub(crate) mod samples {
                     retry: None,
                     interrupted: false,
                     resumes: false,
+                    or_anew: false,
                     conversation_gone: false,
                     agent_in_doubt: false,
                     back_from: Some(TaskState::Verifying),
@@ -451,6 +467,7 @@ pub(crate) mod samples {
                     }),
                     interrupted: false,
                     resumes: true,
+                    or_anew: false,
                     conversation_gone: false,
                     agent_in_doubt: false,
                     back_from: None,
@@ -471,6 +488,7 @@ pub(crate) mod samples {
                     retry: None,
                     interrupted: false,
                     resumes: false,
+                    or_anew: false,
                     conversation_gone: true,
                     agent_in_doubt: false,
                     back_from: None,
@@ -491,6 +509,7 @@ pub(crate) mod samples {
                     retry: None,
                     interrupted: false,
                     resumes: false,
+                    or_anew: false,
                     conversation_gone: false,
                     agent_in_doubt: true,
                     back_from: None,
@@ -530,6 +549,14 @@ pub(crate) mod samples {
                     resumes: true,
                     auto_retry: true,
                     ..change(TaskState::Error, TaskState::Queued, "retried automatically")
+                }),
+            ),
+            sample_recorded(
+                37,
+                Event::StateChanged(StateChanged {
+                    resumes: true,
+                    or_anew: true,
+                    ..change(TaskState::Error, TaskState::Queued, "the user resumed it")
                 }),
             ),
         ]

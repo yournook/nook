@@ -4,7 +4,7 @@ use nook_core::config::OnFail;
 use nook_core::event::AgentExtended;
 use nook_core::fix::Fault;
 use nook_core::note::FORM;
-use nook_core::requests::Requests;
+use nook_core::requests::{AskedBy, AskedPart, Requests};
 use nook_core::status::{AgentReport, Operations};
 use nook_core::task::TaskId;
 
@@ -44,6 +44,15 @@ pub(crate) fn fix_run(run: u32, agent: &str, prompt: &str, whole: &str) -> Agent
     }
 }
 
+/// What the user wrote for `run`.
+pub(crate) fn asked_for(text: &str, run: u32) -> AskedPart {
+    AskedPart {
+        text: text.to_owned(),
+        by: AskedBy::User,
+        run: Some(run),
+    }
+}
+
 /// `results` of a task whose agent had these `runs`.
 pub(crate) fn asked_in(mut results: Results, runs: Vec<AgentReport>) -> Results {
     let details = &mut results.details;
@@ -54,6 +63,16 @@ pub(crate) fn asked_in(mut results: Results, runs: Vec<AgentReport>) -> Results 
         (details.agent, details.prompt) = (Some(last.agent), last.prompt);
         details.agent_prompt = last.agent_prompt;
     }
+    // A run with the words of an earlier one adds nothing.
+    let mut parts: Vec<AskedPart> = Vec::new();
+    for run in &runs {
+        if let Some(text) = run.asked()
+            && parts.iter().all(|part| part.text != text)
+        {
+            parts.push(asked_for(text, run.run));
+        }
+    }
+    details.asked = parts;
     details.agent_runs = runs;
     results
 }

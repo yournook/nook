@@ -325,11 +325,11 @@ fn a_rejected_task_is_retried_with_a_text_after_the_first_prompt() {
     // The decision was about the change before the retry.
     assert_eq!(details["decision"], Value::Null);
     let text = stdout_of(&fixture.nook(&["status", "1"], 0));
-    assert!(text.contains("\nprompt of run 1\n  a prompt\n"), "{text}");
-    assert!(
-        text.contains("\nprompt of run 2\n  change something\n"),
-        "{text}"
-    );
+    let asked = "\nasked by the user, for run 1\n  a prompt\n\n\
+                 asked by the user, for run 2\n  change something\n";
+    assert!(text.contains(asked), "{text}");
+    // Only the whole text for the agent has it once more.
+    assert_eq!(text.matches("\n  change something\n").count(), 2, "{text}");
 }
 
 #[test]

@@ -83,7 +83,7 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<Rect>
     let is_small = |action: Action| {
         matches!(
             action,
-            Action::Change | Action::Recheck | Action::Close | Action::Drop
+            Action::Change | Action::Prompt | Action::Recheck | Action::Close | Action::Drop
         ) || action.is_beside_a_decision(overview)
     };
     let (large, small): (Vec<Action>, Vec<Action>) = Action::offered(overview)
@@ -122,7 +122,7 @@ fn small_buttons(overview: &Task, actions: &[Action], others_are_large: bool) ->
         (talk::button(overview), merge_waits)
     };
     let ends = |action: &&Action| matches!(action, Action::Close | Action::Drop);
-    let mut all = talk::buttons_with(talk, actions);
+    let mut all = talk::buttons_with(talk, overview, actions);
     let before = actions.iter().take_while(|action| !ends(action)).count();
     let at = all.len() - (actions.len() - before);
     all.splice(at..at, merge_waits);
@@ -184,6 +184,7 @@ fn large_buttons(
         Action::Reject => "Reject".to_owned(),
         Action::Stop => "Stop".to_owned(),
         Action::Change => "Change".to_owned(),
+        Action::Prompt => "Edit".to_owned(),
         Action::Fix => "Fix".to_owned(),
         Action::RerunCi => "Run CI again".to_owned(),
         Action::Resume => "Resume".to_owned(),

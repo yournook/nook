@@ -9,8 +9,8 @@ use std::time::SystemTime;
 
 use crate::earlier::{Earlier, look};
 use crate::event::{
-    CheckOutcome, Event, IssueChange, RecordedEvent, Rescheduled, StateChanged, TaskCreated,
-    Verdict,
+    CheckOutcome, Event, IssueChange, PullRequest, RecordedEvent, Rescheduled, StateChanged,
+    TaskCreated, Verdict,
 };
 use crate::queue::{PrioritySource, Turn, arrange};
 use crate::refs;
@@ -78,6 +78,7 @@ impl Task {
             state: created.state,
             reason: created.reason,
             prompt: created.prompt,
+            has_own_prompt: false,
             interactive: created.interactive,
             talks: created.interactive,
             scope: created.scope,
@@ -162,12 +163,7 @@ impl Task {
                     self.note = Some(note.first_line());
                 }
             }
-            Event::PullRequestRecorded(pull_request) => {
-                self.pull_request = Some(pull_request.clone());
-                self.pull_request_status = None;
-                self.pull_request_unreachable = None;
-                self.push_failed = None;
-            }
+            Event::PullRequestRecorded(pull_request) => self.record_pull_request(pull_request),
             Event::PullRequestObserved(status) => {
                 self.pull_request_status = Some((**status).clone());
                 self.pull_request_unreachable = None;
@@ -198,6 +194,10 @@ impl Task {
                 self.prompt = Some(issue.text());
                 self.issue = Some(issue.clone());
             }
+            Event::PromptChanged(changed) => {
+                self.prompt.clone_from(&changed.prompt);
+                self.has_own_prompt = true;
+            }
             Event::AccountTaken(taken) => {
                 self.account = taken.account.as_ref().map(|account| account.id);
             }
@@ -220,8 +220,16 @@ impl Task {
             | Event::GateWithoutResult(_)
             | Event::ReposGiven(_)
             | Event::ConversationLeft(_)
-            | Event::UpdatePrepared(_) => {}
+            | Event::UpdatePrepared(_)
+            | Event::PromptAdded(_) => {}
         }
+    }
+
+    fn record_pull_request(&mut self, pull_request: &PullRequest) {
+        self.pull_request = Some(pull_request.clone());
+        self.pull_request_status = None;
+        self.pull_request_unreachable = None;
+        self.push_failed = None;
     }
 
     fn reschedule(&mut self, rescheduled: &Rescheduled) {

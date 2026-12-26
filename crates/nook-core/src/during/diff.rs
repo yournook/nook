@@ -118,7 +118,8 @@ impl Diff {
 
     /// Makes the diff with `git`, whose index is in the directory too.
     fn make(&self, mut git: TaskGit, compared: &Comparison) -> Result<(), Error> {
-        let files = git.keep_files(self.0.join("objects"), &compared.left_out)?;
+        let (objects, expected) = (self.0.join("objects"), compared.expected());
+        let files = git.keep_files(objects, &compared.left_out, Some(&expected))?;
         let (_, start) = compared.start(&git)?;
         write_diff(&git, &start, &files, &self.path())
     }
@@ -147,6 +148,8 @@ mod tests {
 
     use super::{Preparation, Source};
     use crate::config;
+    use crate::error::describe;
+    use crate::event::{BuiltOn, Event, UpdateConflict};
     use crate::refs::GitSettings;
     use crate::store::fixture::{Fixture, created};
     use crate::task_git::TaskGit;
@@ -203,6 +206,70 @@ mod tests {
         assert_eq!(files, expected);
         drop(diff);
         assert!(!dir.exists());
+    }
+
+    /// Only the index of the worktree has what others changed there.
+    #[test]
+    fn the_diff_during_a_merge_in_a_sparse_checkout_has_no_changes_of_others() {
+        for mode in [
+            &["sparse-checkout", "set", "--cone", "app"][..],
+            &["sparse-checkout", "set", "--no-cone", "/*", "!/other/"],
+        ] {
+            let (fixture, home) = (Fixture::new(), TempHome::new());
+            let repo = TestRepo::init(home.path().join("repo"));
+            repo.set_user().write("other/file", "a\n");
+            let base = repo.write("code", "a\n").commit("initial commit");
+            repo.git(&["switch", "--quiet", "--create", "others"]);
+            let others = repo.write("other/file", "theirs\n").commit("others");
+            repo.git(&["switch", "--quiet", "--detach", &base]);
+            repo.git(mode);
+            repo.write("code", "mine\n").git(&["add", "code"]);
+            repo.git(&["commit", "--quiet", "--message", "mine"]);
+            repo.git(&["merge", "--quiet", "--no-commit", &others]);
+
+            let config = config::Worktree {
+                base: None,
+                setup: None,
+                setup_timeout: Duration::from_mins(1),
+                copy: Vec::new(),
+                shared: Vec::new(),
+            };
+            let git = Arc::new(TaskGit::open(repo.path(), home.path().join("index")).unwrap());
+            let source = Source {
+                git: &git,
+                settings: &Arc::new(GitSettings::read(&git).unwrap()),
+                base_commit: &base,
+                config: &config,
+                dir: home.path().join("during"),
+            };
+            let mut store = fixture.open();
+            let id = store.create_task(|_| created("nook/1")).unwrap().id;
+
+            // Nook did not ask for it yet. The diff would say that the task takes it back.
+            let preparation = Preparation::new(&store, id, &source, false).unwrap();
+            let error = describe(&preparation.run().unwrap_err());
+            let says = "a change of other/file is staged but not committed";
+            assert!(error.contains(says), "{error}");
+
+            let conflict = UpdateConflict {
+                commit: base.clone(),
+                built_on: BuiltOn {
+                    start: others,
+                    of: Vec::new(),
+                    from_github: None,
+                },
+                files: Vec::new(),
+            };
+            let conflict = Event::UpdateConflicted(Box::new(conflict));
+            store.record(id, conflict).unwrap();
+
+            let preparation = Preparation::new(&store, id, &source, false).unwrap();
+            let diff = preparation.run().unwrap().unwrap();
+
+            let diff = fs::read_to_string(diff.path()).unwrap();
+            assert!(diff.contains("+mine"), "{diff}");
+            assert!(!diff.contains("other/file"), "{diff}");
+        }
     }
 
     /// Git would run it to see whether something in there is not committed.

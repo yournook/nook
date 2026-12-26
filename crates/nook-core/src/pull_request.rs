@@ -493,14 +493,22 @@ struct Prompt {
 fn prompts(details: &TaskDetails) -> Vec<Prompt> {
     let issue = details.issue.as_ref();
     let runs = details.agent_runs.iter();
-    let asked: Vec<(u32, &str)> = runs
+    let asked: Vec<(u32, String)> = runs
         .filter_map(|run| {
-            let prompt = run.asked()?.trim();
-            let added = issue.map_or(prompt, |issue| added_to(issue, prompt));
-            Some((run.run, added))
+            // The user can have added several texts for a run, also for one that Nook began.
+            let parts = details.asked.iter();
+            let parts = parts.filter(|part| part.run == Some(run.run));
+            let mut parts: Vec<&str> = parts.map(|part| part.text.trim()).collect();
+            if parts.is_empty() {
+                // It has the words of an earlier run again.
+                parts.push(run.asked()?.trim());
+            }
+            let prompt = parts.join("\n\n");
+            let added = issue.map_or(&*prompt, |issue| added_to(issue, &prompt));
+            Some((run.run, added.to_owned()))
         })
         .collect();
-    let (Some(&(_, first)), Some(&(_, last))) = (asked.first(), asked.last()) else {
+    let (Some((_, first)), Some((_, last))) = (asked.first(), asked.last()) else {
         return Vec::new();
     };
     let block = |prompt: &str, text: String| {
@@ -519,7 +527,7 @@ fn prompts(details: &TaskDetails) -> Vec<Prompt> {
     if issue.is_some() {
         let top = Prompt {
             heading: None,
-            text: first.to_owned(),
+            text: first.clone(),
         };
         if last == first {
             return vec![top];
@@ -533,7 +541,7 @@ fn prompts(details: &TaskDetails) -> Vec<Prompt> {
         return vec![block(last, text.to_owned()), top];
     }
     if last == first {
-        return vec![block(last, last.to_owned())];
+        return vec![block(last, last.clone())];
     }
     // Markdown that the last one leaves open, such as a code block, ends with the quote and
     // does not hide the first one.
@@ -618,6 +626,7 @@ mod tests {
     use crate::fix::Fault;
     use crate::git::without_logins;
     use crate::issue::Issue;
+    use crate::requests::{AskedBy, AskedPart};
     use crate::status::{AgentReport, CheckReport, TaskDetails, TaskReport};
     use crate::task::samples::task;
     use crate::task::{Task, TaskId, TaskState};
@@ -803,6 +812,7 @@ mod tests {
             reach: None,
             agent_prompt: None,
             agent_runs,
+            asked: Vec::new(),
             start: None,
             commit: None,
             runs,
@@ -913,6 +923,27 @@ mod tests {
             body(3, runs, None),
             format!("{NO_GATES}- runs: 3\n{last}{first}")
         );
+    }
+
+    #[test]
+    fn each_text_that_was_added_for_a_run_is_there_also_if_nook_began_it() {
+        let part = |text: &str, run| AskedPart {
+            text: text.to_owned(),
+            by: AskedBy::User,
+            run: Some(run),
+        };
+        let by_itself = AgentReport::new(2, "fake".to_owned(), None);
+        let fix = ", with a prompt that Nook wrote to fix something in run 2";
+        for (second, says) in [(by_itself, ""), (fixed(2), fix)] {
+            let mut details = described(2, vec![asked(1, "Do it."), second], None);
+            details.asked = vec![part("Do it.", 1), part("b\n", 2), part("c", 2)];
+            let last = block("Prompt of run 2", "> b\n>\n> c");
+            let first = block("Prompt of run 1", "> Do it.");
+            assert_eq!(
+                body_for(&details),
+                format!("{NO_GATES}- runs: 2{says}\n{last}{first}")
+            );
+        }
     }
 
     #[test]

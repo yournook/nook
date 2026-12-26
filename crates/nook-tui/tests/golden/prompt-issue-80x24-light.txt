@@ -1,0 +1,194 @@
+ nook app  ? help                      nothing needs you  0/4 running  1 queued
+ Queued 1
+ ▌╭─ Change what task 1 is asked ──────────────────────────────────────── ✕ ─╮s
+  │ Login has no rate limit                                                  │
+  │                                                                          │
+  │ The agent has not started, and gets this text instead. The task keeps    │
+  │ its place in the queue.                                                  │
+  │ Only the task changes, and issue #52 on GitHub stays as it is. If that   │
+  │ text changes later, the task keeps yours.                                │
+  │                                                                          │
+  │  Login has no rate limit                                                 │
+  │                                                                          │
+  │  An attacker can try passwords as fast as the server answers.            │
+  │                                                                          │
+  │  Limit the attempts per email address. The spec in docs/spec/auth.md     │
+  │  says 5 attempts.                                                        │
+  │                                                                          │
+  │                                                                          │
+  │                                                                          │
+  │  enter change   esc cancel   ctrl+j new line                             │
+  ╰──────────────────────────────────────────────────────────────────────────╯
+
+
+  space keys   enter open   C change   E edit   D drop   n new   o task
+--- styles
+0:0-0 on panel
+0:1-4 mauve on panel bold
+0:5-5 on panel
+0:6-8 on panel bold
+0:9-9 on panel
+0:10-10 on surface
+0:11-11 yellow on surface bold
+0:12-17 on surface
+0:18-38 on panel
+0:39-45 dim on panel
+0:46-46 on panel
+0:47-51 dim on panel
+0:52-52 on panel
+0:53-55 dim on panel
+0:56-57 on panel
+0:58-60 dim on panel
+0:61-61 on panel
+0:62-68 dim on panel
+0:69-70 on panel
+0:71-71 dim on panel
+0:72-72 on panel
+0:73-78 dim on panel
+0:79-79 on panel
+1:1-6 dim bold
+1:8-8 dim
+2:0-0 on surface
+2:1-1 dim on surface
+2:2-3 blue on panel
+2:4-4 on panel
+2:5-10 blue on panel bold
+2:11-11 on panel
+2:12-15 blue on panel bold
+2:16-16 on panel
+2:17-20 blue on panel bold
+2:21-21 on panel
+2:22-22 blue on panel bold
+2:23-23 on panel
+2:24-25 blue on panel bold
+2:26-26 on panel
+2:27-31 blue on panel bold
+2:32-32 on panel
+2:33-72 blue on panel
+2:73-73 on surface
+2:74-74 on surface bold
+2:75-75 on surface
+2:76-77 blue on panel
+2:78-78 dim on surface
+2:79-79 on surface
+3:2-2 blue on panel
+3:3-3 on panel
+3:4-8 on panel bold
+3:9-9 on panel
+3:10-12 on panel bold
+3:13-13 on panel
+3:14-15 on panel bold
+3:16-16 on panel
+3:17-20 on panel bold
+3:21-21 on panel
+3:22-26 on panel bold
+3:27-76 on panel
+3:77-77 blue on panel
+4:2-2 blue on panel
+4:3-76 on panel
+4:77-77 blue on panel
+5:2-2 blue on panel
+5:3-76 on panel
+5:77-77 blue on panel
+6:2-2 blue on panel
+6:3-76 on panel
+6:77-77 blue on panel
+7:2-2 blue on panel
+7:3-76 on panel
+7:77-77 blue on panel
+8:2-2 blue on panel
+8:3-76 on panel
+8:77-77 blue on panel
+9:2-2 blue on panel
+9:3-76 on panel
+9:77-77 blue on panel
+10:2-2 blue on panel
+10:3-3 on panel
+10:4-75 on surface
+10:76-76 on panel
+10:77-77 blue on panel
+11:2-2 blue on panel
+11:3-3 on panel
+11:4-75 on surface
+11:76-76 on panel
+11:77-77 blue on panel
+12:2-2 blue on panel
+12:3-3 on panel
+12:4-75 on surface
+12:76-76 on panel
+12:77-77 blue on panel
+13:2-2 blue on panel
+13:3-3 on panel
+13:4-75 on surface
+13:76-76 on panel
+13:77-77 blue on panel
+14:2-2 blue on panel
+14:3-3 on panel
+14:4-75 on surface
+14:76-76 on panel
+14:77-77 blue on panel
+15:2-2 blue on panel
+15:3-3 on panel
+15:4-75 on surface
+15:76-76 on panel
+15:77-77 blue on panel
+16:2-2 blue on panel
+16:3-3 on panel
+16:4-75 on surface
+16:76-76 on panel
+16:77-77 blue on panel
+17:2-2 blue on panel
+17:3-76 on panel
+17:77-77 blue on panel
+18:2-2 blue on panel
+18:3-76 on panel
+18:77-77 blue on panel
+19:2-2 blue on panel
+19:3-3 on panel
+19:4-4 on blue
+19:5-9 ink on blue bold
+19:10-10 on blue
+19:11-16 ink on blue bold
+19:17-17 on blue
+19:18-18 on panel
+19:19-19 on surface
+19:20-22 yellow on surface bold
+19:23-30 on surface
+19:31-32 on panel
+19:33-38 dim on panel
+19:39-39 on panel
+19:40-42 dim on panel
+19:43-43 on panel
+19:44-47 dim on panel
+19:48-76 on panel
+19:77-77 blue on panel
+20:2-77 blue on panel
+23:0-0 on panel
+23:1-1 on surface
+23:2-6 yellow on surface bold
+23:7-12 on surface
+23:13-13 on panel
+23:14-14 on surface
+23:15-19 yellow on surface bold
+23:20-25 on surface
+23:26-26 on panel
+23:27-27 on surface
+23:28-28 yellow on surface bold
+23:29-36 on surface
+23:37-37 on panel
+23:38-38 on surface
+23:39-39 yellow on surface bold
+23:40-45 on surface
+23:46-46 on panel
+23:47-47 on surface
+23:48-48 yellow on surface bold
+23:49-54 on surface
+23:55-55 on panel
+23:56-56 on surface
+23:57-57 yellow on surface bold
+23:58-62 on surface
+23:63-63 on panel
+23:64-64 on surface
+23:65-65 yellow on surface bold
+23:66-71 on surface
+23:72-79 on panel

@@ -33,6 +33,7 @@ use crate::pull_request::{
 };
 use crate::queue::{Priority, Turn};
 use crate::reach::{Reach, ReposGiven};
+use crate::requests::AskedPart;
 pub use crate::resume::IfResumed;
 use crate::store::EventStore;
 use crate::task::history::{History, Run};
@@ -123,6 +124,10 @@ pub struct TaskDetails {
     /// Every run of the agent, in order. A recheck has none. The fields above are
     /// those of the last one.
     pub agent_runs: Vec<AgentReport>,
+    /// Each part of what the task was asked, in the order in which it was added. What Nook wrote
+    /// for a fix is not in it.
+    #[serde(default)]
+    pub asked: Vec<AskedPart>,
     /// Where the task branch started, once Nook has created it.
     pub start: Option<StartedAt>,
     /// The commit to verify, once the agent has ended. A retry starts without one.
@@ -637,6 +642,7 @@ pub(crate) fn describe(task: Task, logs: &Path, history: History) -> TaskDetails
         scope: history.scope,
         agent_prompt,
         agent_runs,
+        asked: history.asked,
         start: history.base_commit.map(|commit| StartedAt {
             commit,
             contains: history.contains,
@@ -1194,7 +1200,7 @@ mod tests {
             let gate = Fault::GateNotPassed {
                 name: "test".to_owned(),
             };
-            assert_eq!(fix::plan(&details).unwrap().faults(), [gate]);
+            assert_eq!(fix::plan(&details, 0, 0).unwrap().faults(), [gate]);
         }
     }
 

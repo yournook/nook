@@ -1,7 +1,8 @@
 {
   "type": "plan_fix",
   "project": "app",
-  "task": 7
+  "task": 7,
+  "adds": 10
 }
 {
   "type": "fix_task",
@@ -34,7 +35,8 @@
       "kind": "closed"
     }
   ],
-  "prompt": "Fix it."
+  "prompt": "Fix it.",
+  "as_of": 30
 }
 {
   "type": "fix_plan",
@@ -49,5 +51,6 @@
   ],
   "pull_request": 40,
   "prompt": "Fix it.",
-  "ignored_comments": 2
+  "ignored_comments": 2,
+  "as_of": 30
 }

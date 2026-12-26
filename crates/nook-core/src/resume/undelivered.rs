@@ -7,6 +7,7 @@
 //! sent once more does little harm, and one that is lost without a word does more, so what is in
 //! doubt stays.
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::io::ErrorKind;
 use std::path::Path;
@@ -17,31 +18,42 @@ use crate::operation::log;
 #[derive(Debug, Default)]
 pub(crate) struct Undelivered {
     prompts: Vec<String>,
+    /// The last event with which the user wrote each text so far, also those that an agent got.
+    written: BTreeMap<String, u64>,
     /// Those that are in the text for the agent of the last run that got to Running.
     told: Vec<String>,
-    /// Whether a process was started since then.
+    /// Whether a process was started since that text was ready.
     has_started: bool,
 }
 
 impl Undelivered {
-    /// The user wrote `prompt` for a run that begins. What no agent got yet is there once, where
-    /// they wrote it last. A blank one adds nothing.
-    pub(crate) fn add(&mut self, prompt: &str) {
+    /// The user wrote `prompt` for a run that begins, with the event `seq`. What no agent got yet
+    /// is there once, where they wrote it last. A blank one adds nothing.
+    pub(crate) fn add(&mut self, prompt: &str, seq: u64) {
         if !prompt.trim().is_empty() {
             self.prompts.retain(|earlier| earlier != prompt);
             self.prompts.push(prompt.to_owned());
+            self.written.insert(prompt.to_owned(), seq);
         }
+    }
+
+    /// Those that the user wrote last after the event `seq`, the oldest first.
+    pub(crate) fn after(&self, seq: u64) -> impl Iterator<Item = &str> {
+        let is_newer =
+            move |prompt: &&String| self.written.get(*prompt).is_some_and(|at| *at > seq);
+        self.prompts.iter().filter(is_newer).map(String::as_str)
     }
 
     /// The task is Running now, or the conversation of its agent is gone. So what starts next is
     /// its agent, and no agent has got anything yet.
     pub(crate) fn begin(&mut self) {
         self.told.clear();
-        self.has_started = false;
     }
 
-    /// The text for the agent has each of the prompts for which `is_told` holds.
+    /// The text for the agent has each of the prompts for which `is_told` holds. That agent starts
+    /// next, also if another one of the run found its conversation gone.
     pub(crate) fn tell(&mut self, is_told: impl Fn(&str) -> bool) {
+        self.has_started = false;
         let told = self.prompts.iter().filter(|prompt| is_told(prompt));
         self.told = told.cloned().collect();
     }
@@ -256,6 +268,15 @@ mod tests {
             let expected: &[&str] = if is_left { &["a"] } else { &[] };
             assert_left(&[ran(), resume(Some("a")), run], expected);
         }
+    }
+
+    #[test]
+    fn a_new_agent_in_place_of_one_whose_conversation_was_gone_gets_it_only_when_it_starts() {
+        let failed = || step(Running, Trigger::AgentFailed);
+        let anew = |then| runs([vec![prompted(), group(), prompted()], then].concat());
+        assert_left(&[ran(), resume(Some("a")), anew(vec![failed()])], &["a"]);
+        let started = anew(vec![group(), failed()]);
+        assert_left(&[ran(), resume(Some("a")), started], &[]);
     }
 
     #[test]

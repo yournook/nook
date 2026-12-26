@@ -15,6 +15,7 @@ use nook_core::scheduler::{NewTask, Work};
 use nook_core::store::EventStore;
 use nook_test_support::{
     Cli, FakeCli, TempHome, TestRepo, run_until_stopped, stderr_of, stdout_of, wait_until,
+    wait_until_exists,
 };
 use rustix::process::{Signal, kill_process};
 use serde_json::Value;
@@ -100,17 +101,20 @@ impl Fixture {
         self.wait_for(1, "failed");
     }
 
-    /// The files in which Nook recorded that the agent keeps the conversations of task 1.
-    fn records(&self) -> Vec<Option<PathBuf>> {
+    /// What was recorded for task 1.
+    fn events(&self) -> impl Iterator<Item = Event> {
         let nook = NookDir::new(self.home.nook_dir());
         let store = EventStore::open(&nook, &project()).expect("the store should open");
         let events = store.events(task_id(1)).expect("the events are read");
-        let records = events
-            .into_iter()
-            .filter_map(|recorded| match recorded.event {
-                Event::SessionReported(reported) => Some(reported.transcript),
-                _ => None,
-            });
+        events.into_iter().map(|recorded| recorded.event)
+    }
+
+    /// The files in which Nook recorded that the agent keeps the conversations of task 1.
+    fn records(&self) -> Vec<Option<PathBuf>> {
+        let records = self.events().filter_map(|event| match event {
+            Event::SessionReported(reported) => Some(reported.transcript),
+            _ => None,
+        });
         records.collect()
     }
 }
@@ -290,6 +294,53 @@ fn what_codex_did_not_get_because_it_failed_at_once_is_for_the_next_one() {
             remembered[1].contains("Keep the old name."),
             "{remembered:?}"
         );
+    }
+}
+
+#[test]
+fn a_text_is_kept_if_the_agent_in_place_of_one_that_lost_its_conversation_never_starts() {
+    for end in ["the task", "the daemon", "a crash"] {
+        let fixture = Fixture::new(true, false);
+        let _stop = StopDaemon(&fixture.home);
+        fixture.run_one_that_fails();
+        let record = { fixture.records().pop().flatten() }.expect("the file is known");
+        let [held, go] = ["held", "go"].map(|name| fixture.home.path().join(name));
+        fixture.agent.will_refuse_after(&format!(
+            "touch '{}'; {}; rm '{}'",
+            held.display(),
+            wait_until_exists(&format!("'{}'", go.display())),
+            record.display()
+        ));
+        let resume = ["task", "resume", "1", "Keep the old name.", "--or-retry"];
+        fixture.nook(&resume, 0);
+        wait_until(LONG, || held.exists().then_some(()).ok_or("not there"));
+
+        // The next agent of the run waits for the start of the project.
+        fixture.nook(&["project", "stop"], 0);
+        fs::write(go, "").expect("the file is written");
+        wait_until(LONG, || {
+            let is_left = |event| matches!(event, Event::ConversationLeft(_));
+            { fixture.events().any(is_left).then_some(()) }.ok_or("the conversation goes on")
+        });
+        match end {
+            "the task" => drop(fixture.nook(&["task", "stop", "1"], 0)),
+            "the daemon" => drop(fixture.nook(&["daemon", "stop"], 0)),
+            _ => {
+                let daemon = pid_in_lock(&fixture.home).expect("a daemon runs");
+                kill_process(daemon, Signal::KILL).expect("SIGKILL should be sent");
+                wait_until(LONG, || (!is_alive(daemon)).then_some(()).ok_or("alive"));
+            }
+        }
+        fixture.wait_for(2, "error");
+        assert_eq!(fixture.agent.remembered().len(), 1, "{end}: it started");
+
+        fixture.nook(&["project", "start"], 0);
+        fixture.nook(&["task", "retry", "1"], 0);
+
+        fixture.wait_for(3, "failed");
+        let remembered = fixture.agent.remembered();
+        let last = remembered.last().expect("something was said");
+        assert!(last.contains("Keep the old name."), "{end}: {last}");
     }
 }
 

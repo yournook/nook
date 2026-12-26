@@ -6,8 +6,9 @@ mod printed;
 
 use std::ffi::OsStr;
 use std::fmt;
+use std::fs::File;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output};
+use std::process::{Command, Output, Stdio};
 
 use crate::Error;
 use crate::environment::Environment;
@@ -71,6 +72,8 @@ pub(crate) struct Git {
     command: Command,
     /// How many arguments are not from the caller.
     set_up: usize,
+    /// What git reads, if it reads anything.
+    input: Option<File>,
 }
 
 /// Git in `dir` with `args`, without hooks.
@@ -120,7 +123,12 @@ impl Git {
             .env("GIT_GRAFT_FILE", "/dev/null")
             .arg("-C")
             .arg(dir);
-        let git = Self { command, set_up: 0 }.settings(&[
+        let git = Self {
+            command,
+            set_up: 0,
+            input: None,
+        };
+        let git = git.settings(&[
             // Said about each graft file, and it would be the reason of every failure.
             "advice.graftFileDeprecated=false",
             // A cache of the parents of each commit, which the agent can write.
@@ -157,6 +165,12 @@ impl Git {
         self
     }
 
+    /// Lets git read `input`. Not for [`stream`](Self::stream).
+    pub(crate) fn input(mut self, input: File) -> Self {
+        self.input = Some(input);
+        self
+    }
+
     /// Takes the attributes of the files from `commit`, which can also be a tree, and not
     /// from the worktree, where the agent could change them. Git before 2.41 ignores this.
     pub(crate) fn attributes_from(self, commit: &str) -> Self {
@@ -178,7 +192,8 @@ impl Git {
     /// Runs git and returns its output whatever its exit status. Fails only if git cannot
     /// be started.
     pub(crate) fn output(&mut self) -> Result<Output, Error> {
-        group::output(&mut self.command).map_err(|error| self.failed(error))
+        let input = self.input.take().map_or_else(Stdio::null, Stdio::from);
+        group::output(&mut self.command, input).map_err(|error| self.failed(error))
     }
 
     /// What git prints.

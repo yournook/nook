@@ -21,6 +21,7 @@ pub(crate) use super::new_project::*;
 pub(crate) use super::note::*;
 pub(crate) use super::operations::*;
 pub(crate) use super::project::*;
+pub(crate) use super::prompt::*;
 pub(crate) use super::pull_request::*;
 pub(crate) use super::pulled::*;
 pub(crate) use super::queue::*;

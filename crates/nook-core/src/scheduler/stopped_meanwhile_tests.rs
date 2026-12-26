@@ -159,16 +159,22 @@ impl Fixture {
         retry.await.unwrap();
     }
 
-    /// Lets Nook retry the task by itself now, in the conversation of its last agent.
-    async fn retry_by_itself(&self) {
+    /// Lets the last agent have a conversation that it does not know anymore when it is to go on.
+    fn had_a_conversation(&self) {
         let record = self.at("record");
         fs::write(&record, "{\"type\":\"user\"}\n").unwrap();
-        let mut store = self.app.open_store();
         let session = SessionReported {
             session: SESSION.to_owned(),
             transcript: Some(record),
         };
+        let mut store = self.app.open_store();
         store.record_session(self.id, session).unwrap();
+    }
+
+    /// Lets Nook retry the task by itself now, in the conversation of its last agent.
+    async fn retry_by_itself(&self) {
+        self.had_a_conversation();
+        let mut store = self.app.open_store();
         let reason = "nook retried the task by itself".to_owned();
         let retried = StateChanged::new(TaskState::Error, Trigger::AutoRetryAtLimit, reason);
         let retried = StateChanged {
@@ -403,6 +409,57 @@ async fn what_the_user_wrote_stays_if_the_task_is_stopped_before_a_new_conversat
     let history = fixture.app.open_store().history(fixture.id).unwrap();
     assert_eq!(history.undelivered.prompts(), ["Do it."]);
     assert!(!fixture.has("started"));
+}
+
+/// The user writes a text for a resume, and wants a retry if that cannot be. The conversation turns
+/// out to be gone, and the task `is_stopped` before the next agent of the run starts, or not.
+#[tokio::test]
+async fn a_text_for_a_conversation_that_is_gone_reaches_the_next_agent_once_and_is_asked_once() {
+    const TEXT: &str = "Keep the old name.";
+    for is_stopped in [false, true] {
+        let fixture = Fixture::new();
+        let (scheduler, project) = (&fixture.app.scheduler, &fixture.app.project);
+        fixture.run_once(true).await;
+        fixture.had_a_conversation();
+        fixture.go_on(DISK);
+        let before = fixture.texts().len();
+        let resume = scheduler.resume(project.clone(), fixture.id, Some(TEXT.to_owned()), true);
+        resume.await.unwrap();
+        until("the agent works", || fixture.has("agent-waits")).await;
+        if is_stopped {
+            let stop = scheduler.stop_project(project.clone(), None, false);
+            stop.await.unwrap();
+        }
+        fixture.go_on(AGENT);
+        if is_stopped {
+            let room = scheduler.supervisor().room();
+            until("the task waits", || !room.is_at_work()).await;
+            let stop = scheduler.interrupt(project.clone(), fixture.id);
+            stop.await.unwrap();
+            fixture.app.end(fixture.id).await;
+            let history = fixture.app.open_store().history(fixture.id).unwrap();
+            // The first agent failed without a word to Nook, so the first prompt is in doubt too.
+            assert_eq!(history.undelivered.prompts(), ["Do it.", TEXT]);
+            scheduler.start_project(project.clone()).await.unwrap();
+            fixture.retry().await;
+        }
+        fixture.app.end(fixture.id).await;
+
+        // One text for the agent whose conversation was gone, and one for the next one.
+        let texts = fixture.texts().split_off(before);
+        let counts: Vec<_> = texts.iter().map(|it| it.matches(TEXT).count()).collect();
+        assert_eq!(counts, [1, 1], "{is_stopped}: {texts:?}");
+        assert!(texts[1].contains("Do it."), "{}", texts[1]);
+        assert_eq!(fs::read_to_string(fixture.at("started")).unwrap(), "x\n");
+        let history = fixture.app.open_store().history(fixture.id).unwrap();
+        assert_eq!(history.undelivered.prompts(), [""; 0]);
+        let asked: Vec<_> = history
+            .asked
+            .iter()
+            .map(|part| part.text.as_str())
+            .collect();
+        assert_eq!(asked, ["Do it.", TEXT], "{is_stopped}");
+    }
 }
 
 #[tokio::test]

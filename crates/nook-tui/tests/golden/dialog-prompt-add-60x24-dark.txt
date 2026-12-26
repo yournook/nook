@@ -1,0 +1,224 @@
+ nook app          nothing needs you  0/4 running  1 queued
+ Q╭─ Add to the next retry of task 1 ──────────────── ✕ ─╮
+ ▌│ Sort the search results                              │s
+  │                                                      │
+  │ Nook retries the task by itself in 40s. Its agent    │
+  │ then gets your text once, after what you asked       │
+  │ before.                                              │
+  │ The retry does not start earlier, and it is no extra │
+  │ one.                                                 │
+  │ If you resume, retry, or fix the task before that,   │
+  │ your text goes with that run.                        │
+  │                                                      │
+  │  Keep the old name                                   │
+  │                                                      │
+  │                                                      │
+  │                                                      │
+  │                                                      │
+  │                                                      │
+  │                                                      │
+  │                                                      │
+  │                                                      │
+  │  enter add   esc cancel   ctrl+j new line            │
+  ╰──────────────────────────────────────────────────────╯
+  space keys   enter open   f fix   i talk   t resume
+--- styles
+0:0-0 on panel
+0:1-4 mauve on panel bold
+0:5-5 on panel
+0:6-8 on panel bold
+0:9-18 on panel
+0:19-25 dim on panel
+0:26-26 on panel
+0:27-31 dim on panel
+0:32-32 on panel
+0:33-35 dim on panel
+0:36-37 on panel
+0:38-40 dim on panel
+0:41-41 on panel
+0:42-48 dim on panel
+0:49-50 on panel
+0:51-51 dim on panel
+0:52-52 on panel
+0:53-58 dim on panel
+0:59-59 on panel
+1:1-1 dim bold
+1:2-3 blue on panel
+1:4-4 on panel
+1:5-7 blue on panel bold
+1:8-8 on panel
+1:9-10 blue on panel bold
+1:11-11 on panel
+1:12-14 blue on panel bold
+1:15-15 on panel
+1:16-19 blue on panel bold
+1:20-20 on panel
+1:21-25 blue on panel bold
+1:26-26 on panel
+1:27-28 blue on panel bold
+1:29-29 on panel
+1:30-33 blue on panel bold
+1:34-34 on panel
+1:35-35 blue on panel bold
+1:36-36 on panel
+1:37-52 blue on panel
+1:53-53 on surface
+1:54-54 on surface bold
+1:55-55 on surface
+1:56-57 blue on panel
+2:0-0 on surface
+2:1-1 red on surface
+2:2-2 blue on panel
+2:3-3 on panel
+2:4-7 on panel bold
+2:8-8 on panel
+2:9-11 on panel bold
+2:12-12 on panel
+2:13-18 on panel bold
+2:19-19 on panel
+2:20-26 on panel bold
+2:27-56 on panel
+2:57-57 blue on panel
+2:58-58 dim on surface
+2:59-59 on surface
+3:2-2 blue on panel
+3:3-56 on panel
+3:57-57 blue on panel
+4:2-2 blue on panel
+4:3-56 on panel
+4:57-57 blue on panel
+5:2-2 blue on panel
+5:3-56 on panel
+5:57-57 blue on panel
+6:2-2 blue on panel
+6:3-56 on panel
+6:57-57 blue on panel
+7:2-2 blue on panel
+7:3-56 on panel
+7:57-57 blue on panel
+8:2-2 blue on panel
+8:3-56 on panel
+8:57-57 blue on panel
+9:2-2 blue on panel
+9:3-3 on panel
+9:4-5 dim on panel
+9:6-6 on panel
+9:7-9 dim on panel
+9:10-10 on panel
+9:11-17 dim on panel
+9:18-18 on panel
+9:19-24 dim on panel
+9:25-25 on panel
+9:26-27 dim on panel
+9:28-28 on panel
+9:29-31 dim on panel
+9:32-32 on panel
+9:33-35 dim on panel
+9:36-36 on panel
+9:37-40 dim on panel
+9:41-41 on panel
+9:42-47 dim on panel
+9:48-48 on panel
+9:49-53 dim on panel
+9:54-56 on panel
+9:57-57 blue on panel
+10:2-2 blue on panel
+10:3-3 on panel
+10:4-7 dim on panel
+10:8-8 on panel
+10:9-12 dim on panel
+10:13-13 on panel
+10:14-17 dim on panel
+10:18-18 on panel
+10:19-22 dim on panel
+10:23-23 on panel
+10:24-27 dim on panel
+10:28-28 on panel
+10:29-32 dim on panel
+10:33-56 on panel
+10:57-57 blue on panel
+11:2-2 blue on panel
+11:3-56 on panel
+11:57-57 blue on panel
+12:2-2 blue on panel
+12:3-3 on panel
+12:4-55 on surface
+12:56-56 on panel
+12:57-57 blue on panel
+13:2-2 blue on panel
+13:3-3 on panel
+13:4-55 on surface
+13:56-56 on panel
+13:57-57 blue on panel
+14:2-2 blue on panel
+14:3-3 on panel
+14:4-55 on surface
+14:56-56 on panel
+14:57-57 blue on panel
+15:2-2 blue on panel
+15:3-3 on panel
+15:4-55 on surface
+15:56-56 on panel
+15:57-57 blue on panel
+16:2-2 blue on panel
+16:3-3 on panel
+16:4-55 on surface
+16:56-56 on panel
+16:57-57 blue on panel
+17:2-2 blue on panel
+17:3-3 on panel
+17:4-55 on surface
+17:56-56 on panel
+17:57-57 blue on panel
+18:2-2 blue on panel
+18:3-3 on panel
+18:4-55 on surface
+18:56-56 on panel
+18:57-57 blue on panel
+19:2-2 blue on panel
+19:3-56 on panel
+19:57-57 blue on panel
+20:2-2 blue on panel
+20:3-56 on panel
+20:57-57 blue on panel
+21:2-2 blue on panel
+21:3-3 on panel
+21:4-4 on blue
+21:5-9 ink on blue bold
+21:10-10 on blue
+21:11-13 ink on blue bold
+21:14-14 on blue
+21:15-15 on panel
+21:16-16 on surface
+21:17-19 yellow on surface bold
+21:20-27 on surface
+21:28-29 on panel
+21:30-35 dim on panel
+21:36-36 on panel
+21:37-39 dim on panel
+21:40-40 on panel
+21:41-44 dim on panel
+21:45-56 on panel
+21:57-57 blue on panel
+22:2-57 blue on panel
+23:0-0 on panel
+23:1-1 on surface
+23:2-6 yellow on surface bold
+23:7-12 on surface
+23:13-13 on panel
+23:14-14 on surface
+23:15-19 yellow on surface bold
+23:20-25 on surface
+23:26-26 on panel
+23:27-27 on surface
+23:28-28 yellow on surface bold
+23:29-33 on surface
+23:34-34 on panel
+23:35-35 on surface
+23:36-36 yellow on surface bold
+23:37-42 on surface
+23:43-43 on panel
+23:44-44 on surface
+23:45-45 yellow on surface bold
+23:46-53 on surface
+23:54-59 on panel

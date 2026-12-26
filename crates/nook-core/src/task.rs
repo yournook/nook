@@ -273,6 +273,10 @@ pub struct LimitStop {
 }
 
 /// A task as it is now, which [`fold`] derives from its events.
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each one is a fact of its own about the task"
+)]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Task {
     /// The ID of the task.
@@ -288,6 +292,10 @@ pub struct Task {
     /// What the agent is asked to do. `None` if the user started a conversation
     /// without a prompt.
     pub prompt: Option<String>,
+    /// Whether a person changed the prompt before the task started. A later change of its issue
+    /// then leaves it alone.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub has_own_prompt: bool,
     /// Whether the user talks to the agent on a terminal.
     pub interactive: bool,
     /// Whether the last run is a conversation, also while its gates run. It takes no slot
@@ -342,7 +350,7 @@ pub struct Task {
     /// been created. It tells where a task that ended in an error stopped.
     pub previous_state: Option<TaskState>,
     /// What it was when the user resumed it, as long as that run goes on, and after it if the
-    /// conversation to go on in was gone. [`Task::verdict_state`] and [`Task::rejection`] say
+    /// conversation could not go on. [`Task::verdict_state`] and [`Task::rejection`] say
     /// what that means.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub before_resume: Option<Box<BeforeResume>>,
@@ -560,6 +568,7 @@ pub(crate) mod samples {
             runs: 1,
             checks_passed: None,
             prompt: None,
+            has_own_prompt: false,
             state_since: UNIX_EPOCH,
             running_check: None,
             waiting_check: None,

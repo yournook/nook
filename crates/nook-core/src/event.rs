@@ -44,6 +44,7 @@ pub use crate::note::event::*;
 pub use crate::note_issue::event::*;
 pub use crate::operation::event::*;
 pub use crate::prepared::event::*;
+pub use crate::prompt::event::*;
 pub use crate::pull_request::event::*;
 pub use crate::pull_request::rerun::{AskedBy, CheckAgain, ChecksNotRunAgain, ChecksRunAgain};
 use crate::pull_request::{PullRequestStatus, PullRequestUnreachable};
@@ -108,6 +109,8 @@ pub enum Event {
     AccountTaken(AccountTaken),
     ReposGiven(crate::reach::ReposGiven),
     ConversationLeft(ConversationLeft),
+    PromptChanged(PromptChanged),
+    PromptAdded(PromptAdded),
 }
 
 /// An event as stored.

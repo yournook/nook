@@ -457,6 +457,7 @@ fn write_pictures() {
                 new_project_screens(scheme, size),
                 note_screens(scheme, size),
                 operations_screens(scheme, size),
+                prompt_screens(scheme, size),
                 queue_screens(scheme, size),
                 reach_screens(scheme, size),
                 relations_screens(scheme, size),

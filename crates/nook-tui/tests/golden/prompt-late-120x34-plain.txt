@@ -1,0 +1,201 @@
+ nook app  ? help                                                                        nothing needs you  1/4 running
+                     │
+  Projects           │ Queued 0   Working              1   Needs you                0   Ready                        0
+                     │ ────────   ──────────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━━   ──────────────────────────────
+▌ 1 app              │           ┏━ ⠋ 1 ━━━━━━━━━━ 40s ━┓
+▌   ▸1               │           ┃ Sort the search res… ┃
+                     │           ┃ the agent works      ┃
+                     │           ┗━━━━━━━━━━━━━━━━━━━━━━┛
+                     │╭─ Change what task 1 is asked ──────────────────────────────────────── ✕ ─╮
+                     ││ Sort the search results                                                  │
+                     ││                                                                          │
+                     ││ The task is running by now, so it cannot take this text anymore. What    │
+                     ││ you wrote stays here until you close the dialog.                         │
+                     ││                                                                          │
+                     ││  Sort the search results                                                 │
+                     ││                                                                          │
+                     ││  The newest one is first. Keep ties in order.                            │
+                     ││                                                                          │
+                     ││                                                                          │
+                     ││                                                                          │
+                     ││                                                                          │
+                     ││                                                                          │
+                     ││ task 1 has started already and is running, so nothing was changed        │
+                     ││  enter change   esc cancel   ctrl+j new line                             │
+                     │╰──────────────────────────────────────────────────────────────────────────╯
+                     │
+                     │╭─ task 1  Sort the search results ──────────────────────────────────────────────────────────────╮
+                     ││ the agent works                                                                                │
+                     ││                                                                                                │
+                     ││                                                                                                │
+                     ││ Sort the search results  The newest one is first.                                              │
+                     │╰────────────────────────────────────────────────────────────────────────────────────────────────╯
+  + add a project    │
+  space keys   enter open   s stop   n new   o task
+--- styles
+0:1-4 bold
+0:6-8 bold
+0:11-11 bold
+0:89-95 dim
+0:97-101 dim
+0:103-105 dim
+0:108-110 dim
+0:112-118 dim
+1:21-21 dim
+2:2-9 bold
+2:21-21 dim
+2:23-28 bold | dim
+2:30-30 bold | dim
+2:34-40 bold
+2:55-55 bold
+2:59-63 bold
+2:65-67 bold
+2:84-84 bold
+2:88-92 bold
+2:117-117 bold
+3:21-21 dim
+3:23-30 dim
+4:0-0 dim
+4:2-2 dim
+4:4-6 bold
+4:21-21 dim
+4:33-34 bold
+4:36-36 bold
+4:38-38 dim
+4:40-49 bold
+4:51-53 dim
+4:55-56 bold
+5:0-0 dim
+5:21-21 dim
+5:33-33 bold
+5:35-38 bold
+5:40-42 bold
+5:44-49 bold
+5:51-54 bold
+5:56-56 bold
+6:21-21 dim
+6:33-33 bold
+6:35-37 dim
+6:39-43 dim
+6:45-49 dim
+6:56-56 bold
+7:21-21 dim
+7:33-56 bold
+8:21-21 dim
+8:22-23 bold
+8:25-30 bold
+8:32-35 bold
+8:37-40 bold
+8:42-42 bold
+8:44-45 bold
+8:47-51 bold
+8:53-92 bold
+8:94-94 bold
+8:96-97 bold
+9:21-21 dim
+9:22-22 bold
+9:24-27 bold
+9:29-31 bold
+9:33-38 bold
+9:40-46 bold
+9:97-97 bold
+10:21-21 dim
+10:22-22 bold
+10:97-97 bold
+11:21-21 dim
+11:22-22 bold
+11:97-97 bold
+12:21-21 dim
+12:22-22 bold
+12:97-97 bold
+13:21-21 dim
+13:22-22 bold
+13:97-97 bold
+14:21-21 dim
+14:22-22 bold
+14:97-97 bold
+15:21-21 dim
+15:22-22 bold
+15:97-97 bold
+16:21-21 dim
+16:22-22 bold
+16:97-97 bold
+17:21-21 dim
+17:22-22 bold
+17:97-97 bold
+18:21-21 dim
+18:22-22 bold
+18:97-97 bold
+19:21-21 dim
+19:22-22 bold
+19:97-97 bold
+20:21-21 dim
+20:22-22 bold
+20:97-97 bold
+21:21-21 dim
+21:22-22 bold
+21:97-97 bold
+22:21-21 dim
+22:22-22 bold
+22:24-27 bold
+22:29-29 bold
+22:31-33 bold
+22:35-41 bold
+22:43-49 bold
+22:51-53 bold
+22:55-56 bold
+22:58-65 bold
+22:67-68 bold
+22:70-76 bold
+22:78-80 bold
+22:82-88 bold
+22:97-97 bold
+23:21-21 dim
+23:22-22 bold
+23:24-24 reversed
+23:25-29 bold | reversed
+23:30-30 reversed
+23:31-36 bold | reversed
+23:37-37 reversed
+23:40-42 bold
+23:53-58 dim
+23:60-62 dim
+23:64-67 dim
+23:97-97 bold
+24:21-21 dim
+24:22-97 bold
+25:21-21 dim
+26:21-21 dim
+26:25-28 bold
+26:30-30 bold
+26:33-36 bold
+26:38-40 bold
+26:42-47 bold
+26:49-55 bold
+27:21-21 dim
+27:24-26 dim
+27:28-32 dim
+27:34-38 dim
+28:21-21 dim
+29:21-21 dim
+30:21-21 dim
+30:24-27 dim
+30:29-31 dim
+30:33-38 dim
+30:40-46 dim
+30:49-51 dim
+30:53-58 dim
+30:60-62 dim
+30:64-65 dim
+30:67-72 dim
+31:21-21 dim
+32:2-2 dim
+32:4-6 dim
+32:8-8 dim
+32:10-16 dim
+32:21-21 dim
+33:2-6 bold
+33:15-19 bold
+33:28-28 bold
+33:37-37 bold
+33:45-45 bold

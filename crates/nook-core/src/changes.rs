@@ -173,7 +173,7 @@ impl Changes {
         objects: PathBuf,
     ) -> Result<Self, Error> {
         let head = git.head()?;
-        let kept = git.keep_files(objects, &left_out);
+        let kept = git.keep_files(objects, &left_out, None);
         let is_kept = kept.is_ok();
         let start = kept.unwrap_or_else(|error| {
             let error = describe(&error);

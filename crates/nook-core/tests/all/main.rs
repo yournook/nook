@@ -36,6 +36,8 @@ mod repository_config;
 mod scheduler;
 #[path = "../serialize.rs"]
 mod serialize;
+#[path = "../sparse_checkout.rs"]
+mod sparse_checkout;
 #[path = "../store_processes.rs"]
 mod store_processes;
 #[path = "../tampering.rs"]

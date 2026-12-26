@@ -158,7 +158,7 @@ impl Told {
     fn answers(&self) -> Answers {
         let (task, history) = (self.task(), self.history());
         let details = status::describe(task.clone(), Path::new("/no/logs"), self.history());
-        let plan = fix::plan(&details);
+        let plan = fix::plan(&details, 0, 0);
         Answers {
             can_be_rechecked: ensure_recheckable(&task, &history).is_ok(),
             can_be_updated: ensure_updatable(&task, &history).is_ok(),
@@ -219,8 +219,8 @@ fn a_rejection_and_a_verdict_are_not_forgotten_with_the_conversation() {
     };
     let rejected = "task 1 was rejected by the user, so it is not rechecked";
     assert_eq!(refused(End::Rejected), Err(rejected.to_owned()));
-    let passed = "task 1 is failed, and was passed before its conversation was gone; only a task \
-                  that needs review, failed, or ended in an error can be rechecked";
+    let passed = "task 1 is failed, and was passed before its conversation could not go on; only \
+                  a task that needs review, failed, or ended in an error can be rechecked";
     assert_eq!(refused(End::Passed), Err(passed.to_owned()));
     assert_eq!(refused(End::Approved), Err(passed.to_owned()));
     assert_eq!(refused(End::NeedsReview), Ok(()));

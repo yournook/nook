@@ -1,0 +1,123 @@
+ nook app  ? help                      nothing needs you  0/4 running  1 queued
+ Queued 1
+ ▌╭─ Add to the next retry of task 1 ──────────────────────────────────── ✕ ─╮s
+  │ Sort the search results                                                  │
+  │                                                                          │
+  │ Nook retries the task by itself in 40s. Its agent then gets your text    │
+  │ once, after what you asked before.                                       │
+  │ The retry does not start earlier, and it is no extra one.                │
+  │ If you resume, retry, or fix the task before that, your text goes with   │
+  │ that run.                                                                │
+  │                                                                          │
+  │  Keep the old name                                                       │
+  │                                                                          │
+  │                                                                          │
+  │                                                                          │
+  │                                                                          │
+  │                                                                          │
+  │                                                                          │
+  │                                                                          │
+  │                                                                          │
+  │  enter add   esc cancel   ctrl+j new line                                │
+  ╰──────────────────────────────────────────────────────────────────────────╯
+
+  space keys   enter open   f fix   i talk   t resume   T retry   E add
+--- styles
+0:1-4 bold
+0:6-8 bold
+0:11-11 bold
+0:39-45 dim
+0:47-51 dim
+0:53-55 dim
+0:58-60 dim
+0:62-68 dim
+0:71-71 dim
+0:73-78 dim
+1:1-6 bold | dim
+1:8-8 dim
+2:2-3 bold
+2:5-7 bold
+2:9-10 bold
+2:12-14 bold
+2:16-19 bold
+2:21-25 bold
+2:27-28 bold
+2:30-33 bold
+2:35-35 bold
+2:37-72 bold
+2:74-74 bold
+2:76-77 bold
+2:78-78 dim
+3:2-2 bold
+3:4-7 bold
+3:9-11 bold
+3:13-18 bold
+3:20-26 bold
+3:77-77 bold
+4:2-2 bold
+4:77-77 bold
+5:2-2 bold
+5:77-77 bold
+6:2-2 bold
+6:77-77 bold
+7:2-2 bold
+7:77-77 bold
+8:2-2 bold
+8:4-5 dim
+8:7-9 dim
+8:11-17 dim
+8:19-24 dim
+8:26-27 dim
+8:29-31 dim
+8:33-35 dim
+8:37-40 dim
+8:42-47 dim
+8:49-53 dim
+8:55-58 dim
+8:60-63 dim
+8:65-68 dim
+8:70-73 dim
+8:77-77 bold
+9:2-2 bold
+9:4-7 dim
+9:9-12 dim
+9:77-77 bold
+10:2-2 bold
+10:77-77 bold
+11:2-2 bold
+11:77-77 bold
+12:2-2 bold
+12:77-77 bold
+13:2-2 bold
+13:77-77 bold
+14:2-2 bold
+14:77-77 bold
+15:2-2 bold
+15:77-77 bold
+16:2-2 bold
+16:77-77 bold
+17:2-2 bold
+17:77-77 bold
+18:2-2 bold
+18:77-77 bold
+19:2-2 bold
+19:77-77 bold
+20:2-2 bold
+20:4-4 reversed
+20:5-9 bold | reversed
+20:10-10 reversed
+20:11-13 bold | reversed
+20:14-14 reversed
+20:17-19 bold
+20:30-35 dim
+20:37-39 dim
+20:41-44 dim
+20:77-77 bold
+21:2-77 bold
+23:2-6 bold
+23:15-19 bold
+23:28-28 bold
+23:36-36 bold
+23:45-45 bold
+23:56-56 bold
+23:66-66 bold

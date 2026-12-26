@@ -13,7 +13,7 @@ The details open over the board. The list has everything there is to look at, an
 | `n`, `N` after `/` | Goes to the next or the previous line that has it, until `esc` ends the search |
 | `n` | Starts a new task |
 | `i` | [Talks with the agent](talking.md): goes on with the conversation, or starts one about a task that has stopped |
-| `a`, `r`, `s`, `C`, `f`, `t`, `T`, `U`, `c`, `p`, `m`, `X`, `D` | [Does something with the task](actions.md) |
+| `a`, `r`, `s`, `C`, `E`, `f`, `t`, `T`, `U`, `c`, `p`, `m`, `X`, `D` | [Does something with the task](actions.md) |
 | `o` | Chooses [what was asked](#what-was-asked) in every run, with what Nook added |
 | `O` | Opens the pull request of the task on GitHub, or its issue if it has no pull request or while what was asked is chosen |
 | `P` | Shows [the pull request or the issue](pull-requests.md#look-at-a-pull-request-or-an-issue) that is chosen in the list, or else the pull request of the task, or else its issue |
@@ -57,6 +57,8 @@ The heading says how many operations Nook refused and how many others there were
 
 `o` shows the prompt that you wrote. If the agent ran more than once, the prompt of every run is there, the last one first, each with the number of its run and its agent. The first line says how many runs there are, such as `2 runs, last one first · Nook added text after the prompt`. Scroll down for the earlier ones.
 
+- **In the order it was asked.** If you asked for more than one thing, the end of the text has one row for each part, the first one first: who wrote it, for which run, and its first line. The text of an issue is from `the issue`.
+- **For the next automatic retry.** What you [added for it](prompt.md) is above the runs, under `from the user, for the next run`. Once the retry has started, it is with that run.
 - **The account.** If you have [several accounts](accounts.md) of an agent, or a run of the task used another one than `default`, each run says which one it used, such as `run 1  claude  account work`.
 - **What Nook added.** An agent can get more than your prompt, because its `prompt` in `nook.toml` is [a text around it](agents.md), and because Nook tells an agent that works alone [how to leave a note](notes.md). What came before your prompt is above it, and what came after is below it, so you read both in the order in which the agent got them:
 

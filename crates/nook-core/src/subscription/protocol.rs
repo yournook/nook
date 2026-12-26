@@ -79,6 +79,7 @@ pub(crate) mod samples {
             state_event: 40,
             run_event: 38,
             prompt: Some("fix \"it\"\nnow".to_owned()),
+            has_own_prompt: true,
             interactive: true,
             talks: true,
             scope: vec!["src/**".parse().unwrap()],

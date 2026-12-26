@@ -25,7 +25,7 @@
     ┃│                                            │ │ You go on with task 11, which had stopped. What you changed │┃
     ┃│                                            │ │ is still here, in this worktree and on the branch nook/11.  │┃
     ┃│                                            │ │                                                             │┃───╮
-    ┃╰────────────────────────────────────────────╯ ╰──────────────────────────────────────────────── 1-19 of 36 ─╯┃   │
+    ┃╰────────────────────────────────────────────╯ ╰──────────────────────────────────────────────── 1-19 of 40 ─╯┃   │
     ┃  p Open a pull request   i Talk to the agent                                                                 ┃   │
     ┃                                                                                                              ┃e  │
     ┃  space keys   q close   D drop   t resume   tab next                  j k move  ctrl+d ctrl+u scroll  / find ┃   │

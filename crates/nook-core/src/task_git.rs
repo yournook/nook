@@ -10,6 +10,8 @@
 
 #[cfg(test)]
 pub(crate) mod fixture;
+mod moved;
+pub(crate) mod sparse;
 mod submodules;
 mod uncommitted;
 
@@ -30,6 +32,7 @@ use crate::git::{
 };
 use crate::prepared::made::{LeftOut, is_below};
 use crate::task::TaskId;
+use crate::task_git::sparse::staged::Expected;
 
 /// How many changed files an error names.
 const MAX_LISTED: usize = 10;
@@ -105,10 +108,13 @@ impl TaskGit {
     ///
     /// # Errors
     ///
-    /// Fails if `worktree` is in no repository or a file of it cannot be read.
+    /// Fails if `worktree` is in no repository or a file of it cannot be read, or if the index of
+    /// the worktree itself is from before Nook moved the branch and cannot be brought up to date.
     pub fn open(worktree: &Path, index: PathBuf) -> Result<Self, Error> {
         let (git_dir, common_dir) = dirs_of(worktree)?;
-        Self::with_dirs(worktree, git_dir, common_dir, index)
+        let git = Self::with_dirs(worktree, git_dir, common_dir, index)?;
+        git.finish_move()?;
+        Ok(git)
     }
 
     fn with_dirs(
@@ -145,7 +151,8 @@ impl TaskGit {
     /// # Errors
     ///
     /// Fails if the worktree is not one of the repository in this sense, if git cannot be
-    /// run, and if a file of the Git directory cannot be read.
+    /// run, if a file of the Git directory cannot be read, and as [`open`](Self::open) does if the
+    /// index of the worktree itself cannot be brought up to date.
     pub(crate) fn reopen(
         id: TaskId,
         repo: &Path,
@@ -158,6 +165,28 @@ impl TaskGit {
     /// Like [`reopen`](Self::reopen), but fails with `gone` if the worktree is not one of the
     /// repository.
     pub(crate) fn reopen_or(
+        gone: impl Fn() -> Error,
+        repo: &Path,
+        worktree: &Path,
+        index: PathBuf,
+    ) -> Result<Self, Error> {
+        let git = Self::find(gone, repo, worktree, index)?;
+        git.finish_move()?;
+        Ok(git)
+    }
+
+    /// Like [`reopen`](Self::reopen), but leaves the index of the worktree itself as it is, for
+    /// what does not read it.
+    pub(crate) fn reopen_as_it_is(
+        id: TaskId,
+        repo: &Path,
+        worktree: &Path,
+        index: PathBuf,
+    ) -> Result<Self, Error> {
+        Self::find(|| worktree_gone(id, worktree), repo, worktree, index)
+    }
+
+    fn find(
         gone: impl Fn() -> Error,
         repo: &Path,
         worktree: &Path,
@@ -270,19 +299,11 @@ impl TaskGit {
     }
 
     /// Fills the index with `commit`. Entries that stay the same keep what is
-    /// known about their files.
+    /// known about their files. A file that a sparse checkout leaves out does not count as deleted
+    /// then.
     pub(crate) fn read(&self, commit: &str) -> Result<(), Error> {
-        self.git(["read-tree", "--reset", commit]).run()
-    }
-
-    /// Moves the branch that is checked out, and the files, to `commit`, which was made on top of
-    /// it. A submodule keeps the commit that is checked out in it.
-    pub(crate) fn move_to(&self, commit: &str) -> Result<(), Error> {
-        self.read("HEAD")?;
-        // Otherwise git takes every file for changed, because it does not know their times.
-        self.git(["update-index", "-q", "--refresh"]).succeeds()?;
-        let merge = ["merge", "--quiet", "--ff-only", "--no-verify-signatures"];
-        self.git(merge).args([commit]).run()
+        self.git(["read-tree", "--reset", commit]).run()?;
+        self.mark_left_out(&self.index).map(drop)
     }
 
     /// The commit that is checked out.
@@ -370,10 +391,14 @@ impl TaskGit {
     /// without what is `left_out` and `HEAD` does not have, and returns the tree
     /// that has them. Their objects go to the new directory `objects`, not to the
     /// repository, and so does what every later command writes.
+    ///
+    /// If the tree is to have what a commit would, `to_commit` says what it takes over from the
+    /// index of the worktree itself, and this fails if a commit would.
     pub(crate) fn keep_files(
         &mut self,
         objects: PathBuf,
         left_out: &LeftOut,
+        to_commit: Option<&Expected>,
     ) -> Result<String, Error> {
         // Left by a crash.
         remove_dir(&objects)?;
@@ -383,7 +408,10 @@ impl TaskGit {
             .map_err(|error| file_error(&objects, &error))?;
         self.objects = Some(objects);
         let kept = (|| {
-            self.read("HEAD")?;
+            match to_commit {
+                Some(expected) => self.read_to_replace(expected)?,
+                None => self.read("HEAD")?,
+            }
             self.add_changes(left_out)?;
             let tree = self.git(["write-tree"]).text()?;
             Ok(tree.trim().to_owned())
@@ -446,10 +474,15 @@ impl TaskGit {
     /// Gives the worktree itself the index that was committed, so that Git
     /// shows the files as committed there too.
     pub(crate) fn publish_index(&self) -> Result<(), Error> {
+        self.publish(&self.index)
+    }
+
+    /// Gives the worktree itself a copy of `index`.
+    fn publish(&self, index: &Path) -> Result<(), Error> {
         // Renamed into place, so that a link in its place is not followed.
         let new = self.git_dir.join("nook-index");
         remove(&new)?;
-        fs::copy(&self.index, &new)
+        fs::copy(index, &new)
             .and_then(|_| fs::rename(&new, self.git_dir.join("index")))
             .map_err(|error| file_error(&new, &error))
     }
@@ -514,6 +547,7 @@ impl TaskGit {
         if changes.is_empty() {
             return Ok(());
         }
+        let why = self.why_not_committed(&changes);
         let hidden = changes.len().saturating_sub(MAX_LISTED);
         changes.truncate(MAX_LISTED);
         if hidden > 0 {
@@ -521,7 +555,7 @@ impl TaskGit {
         }
         Err(Error::other(format!(
             "the worktree does not match the commit {commit}, so a result would not belong to it \
-             (ignore the files that a check writes):\n{}",
+             (ignore the files that a check writes):\n{}{why}",
             listed(&changes)
         )))
     }

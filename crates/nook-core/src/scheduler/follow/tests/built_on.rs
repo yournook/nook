@@ -84,10 +84,12 @@ async fn an_update_that_never_reached_the_branch_does_not_hide_a_conflict_that_w
     let refused = refused.unwrap_err().to_string();
     assert!(refused.contains("conflict"), "{refused}");
 
-    let faults = { fixture.scheduler.plan_fix(project(), id(2)).await }.unwrap();
+    let faults = { fixture.scheduler.plan_fix(project(), id(2), 0).await }.unwrap();
     let faults = faults.faults();
     let merge = format!("git merge -q {main} || true; {MORE}; git commit -qam Merge");
-    let fixed = fixture.scheduler.fix(project(), id(2), faults, merge, None);
+    let fixed = fixture
+        .scheduler
+        .fix(project(), id(2), faults, merge, 0, None);
     fixed.await.unwrap();
     let task = fixture.scheduler.wait(&project(), id(2)).await.unwrap();
 
@@ -194,7 +196,7 @@ async fn a_task_that_an_update_brought_in_stays_if_the_agent_merges_more_of_anot
     refused.unwrap_err();
     let conflict = fixture.store().task(id(3)).unwrap().update_conflict;
     let theirs = conflict.unwrap().built_on.start;
-    let faults = { fixture.scheduler.plan_fix(project(), id(3)).await }.unwrap();
+    let faults = { fixture.scheduler.plan_fix(project(), id(3), 0).await }.unwrap();
     let faults = faults.faults();
     let script = format!(
         "git merge -q {theirs} || true; echo ours > two; git commit -qam Merge; \
@@ -203,7 +205,7 @@ async fn a_task_that_an_update_brought_in_stays_if_the_agent_merges_more_of_anot
     let script = fixture.after_the_change(&script);
     let fixed = fixture
         .scheduler
-        .fix(project(), id(3), faults, script, None);
+        .fix(project(), id(3), faults, script, 0, None);
     fixed.await.unwrap();
     fixture
         .change_the_first_meanwhile("echo better > code")
@@ -235,7 +237,7 @@ async fn a_newer_commit_of_a_task_that_only_the_update_brought_in_counts() {
     let refused = fixture.scheduler.update(project(), id(3)).await;
     refused.unwrap_err();
     let theirs = first.commit.unwrap();
-    let faults = { fixture.scheduler.plan_fix(project(), id(3)).await }.unwrap();
+    let faults = { fixture.scheduler.plan_fix(project(), id(3), 0).await }.unwrap();
     let faults = faults.faults();
     let script = format!(
         "git merge -q {theirs} || true; echo ours > code; git commit -qam Merge; \
@@ -244,7 +246,7 @@ async fn a_newer_commit_of_a_task_that_only_the_update_brought_in_counts() {
     let script = fixture.after_the_change(&script);
     let fixed = fixture
         .scheduler
-        .fix(project(), id(3), faults, script, None);
+        .fix(project(), id(3), faults, script, 0, None);
     fixed.await.unwrap();
     fixture.change_the_first_meanwhile("echo one > one").await;
     let task = fixture.scheduler.wait(&project(), id(3)).await.unwrap();

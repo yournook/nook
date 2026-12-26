@@ -1,6 +1,7 @@
 //! Nothing here waits until a start is due: each test starts what is planned itself.
 
 use std::fs;
+use std::os::unix::fs::symlink;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
@@ -10,7 +11,7 @@ use nook_test_support::{
 };
 use tokio::task::spawn_blocking;
 
-use super::{Again, NextStart, Planned, Runs, auto_retry, sort_out};
+use super::{Again, GoesOn, NextStart, Planned, Runs, auto_retry, sort_out};
 use crate::account::AccountId;
 use crate::account::event::AccountTaken;
 use crate::config::event::samples::sample_config;
@@ -28,6 +29,8 @@ use crate::task::history::History;
 use crate::task::samples::task;
 use crate::task::{Task, TaskId, TaskState};
 use crate::transition::Trigger;
+
+mod prompt;
 
 /// Two retries of everything that is retried at all.
 const RETRY: &str = "[retry]\nmax = 2\nwait = \"1h\"\n";
@@ -480,12 +483,12 @@ fn a_text_that_no_agent_got_is_no_prompt_of_the_retry() {
     let Runs::Agent(retry, _, goes_on) = retry.runs else {
         panic!("an agent runs");
     };
-    assert_eq!((retry.prompt, goes_on), (None, true));
+    assert_eq!((retry.prompt, goes_on), (None, GoesOn::Yes));
 }
 
 /// A retry that began anew would give up the conversation for good.
 #[tokio::test]
-async fn a_retry_keeps_the_conversation_until_the_accounts_can_be_read_again() {
+async fn a_retry_keeps_the_conversation_until_the_accounts_and_the_record_can_be_read_again() {
     let agent = "[[agent]]\nname = \"other\"\nkind = \"claude-code\"\ncommand = \"/bin/sh\"\n\
                  args = [\"{prompt}\"]\n";
     let app = app("exit 1", &format!("{RETRY}{PASSING}{agent}"));
@@ -498,8 +501,10 @@ async fn a_retry_keeps_the_conversation_until_the_accounts_can_be_read_again() {
     let left = format!("{there}unfinished = \"removing\"\n");
     let (_, loaded) = load_project(&app.nook, &app.project).unwrap();
     let step = |from, trigger| StateChanged::new(from, trigger, "test".to_owned()).unwrap();
+    // Its user talked to the agent, but nobody talks in a retry of Nook.
     let first = TaskCreated {
         agent: Some("other".to_owned()),
+        interactive: true,
         ..created("nook/1")
     };
     let used = AccountUsed {
@@ -515,7 +520,7 @@ async fn a_retry_keeps_the_conversation_until_the_accounts_can_be_read_again() {
         }),
         Event::SessionReported(SessionReported {
             session: "0a218508-f669-482b-ad25-ea58910aeb76".to_owned(),
-            transcript: Some(record),
+            transcript: Some(record.clone()),
         }),
         Event::StateChanged(step(TaskState::Running, Trigger::AgentFailed)),
     ]));
@@ -538,14 +543,30 @@ async fn a_retry_keeps_the_conversation_until_the_accounts_can_be_read_again() {
         assert!(refused.contains(why), "{refused}");
     }
     fs::write(&file, there).unwrap();
-    assert_eq!(retry(&loaded.config), Ok(true));
+    assert_eq!(retry(&loaded.config), Ok(GoesOn::Yes));
     // It is over with the conversation if the account is gone, or something else decides.
     let mut decided = loaded.config.clone();
     let key = "ANTHROPIC_API_KEY".to_owned();
     decided.env.insert(key, "key".to_owned());
-    assert_eq!(retry(&decided), Ok(false));
+    assert_eq!(retry(&decided), Ok(GoesOn::No));
+
+    fs::remove_file(&record).unwrap();
+    // A link to itself is an error for everyone, also for root.
+    symlink(&record, &record).unwrap();
+    let refused = retry(&loaded.config).unwrap_err();
+    assert!(refused.contains("cannot be read"), "{refused}");
+    fs::remove_file(&record).unwrap();
+    assert_eq!(retry(&loaded.config), Ok(GoesOn::No));
+    fs::write(&record, "{\"type\":\"user\"}\n").unwrap();
+    // The retry works alone, so what the agent does on a terminal says nothing about it.
+    let mut elsewhere = loaded.config.clone();
+    for agent in &mut elsewhere.agents {
+        agent.args.push("--continue".to_owned());
+        agent.interactive_args = Some(Vec::new());
+    }
+    assert_eq!(retry(&elsewhere), Ok(GoesOn::No));
     fs::write(&file, "").unwrap();
-    assert_eq!(retry(&loaded.config), Ok(false));
+    assert_eq!(retry(&loaded.config), Ok(GoesOn::No));
 }
 
 #[tokio::test]

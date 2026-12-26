@@ -15,7 +15,7 @@ use tokio::task::{JoinSet, spawn_blocking};
 use tokio::time::timeout;
 
 use super::resume::go_on;
-use super::run_again::{Again, Runs};
+use super::run_again::{Again, GoesOn, Runs};
 use super::{FOLLOW_INTERVAL, Scheduler};
 use crate::Error;
 use crate::account::Accounts;
@@ -24,6 +24,7 @@ use crate::error::describe;
 use crate::event::Retry;
 use crate::next_start::{NextStart, StartReason};
 use crate::project::{ProjectName, Registry};
+use crate::resume::can_never_go_on;
 use crate::task::history::History;
 use crate::task::{Task, TaskId};
 use crate::transition::Trigger;
@@ -101,7 +102,7 @@ impl Scheduler {
 
     /// Starts the task `id`, or lets it wait for a slot, unless it is not to start as `planned`
     /// anymore. Records why if it cannot start.
-    fn start_planned(&self, project: &ProjectName, id: TaskId, planned: NextStart) {
+    pub(super) fn start_planned(&self, project: &ProjectName, id: TaskId, planned: NextStart) {
         let started = self.run_again(project, id, |task, history, _, config| {
             if task.planned_start() != Some(planned) {
                 return Err(Error::other(
@@ -178,9 +179,11 @@ fn auto_retry(
     config: &Config,
 ) -> Result<Again, Error> {
     let resumed = go_on(task, history, accounts, config, None, false)?;
-    let goes_on = resumed.is_ok();
+    let goes_on = resumed.as_ref().map_or(GoesOn::No, |_| GoesOn::Yes);
     let retry = match resumed {
         Ok(retry) => retry,
+        // Its record cannot be read now.
+        Err(error) if !can_never_go_on(history, accounts, config, false) => return Err(error),
         Err(_) => Retry {
             prompt: None,
             agent: config.agent(history.agent())?.name.clone(),

@@ -73,14 +73,14 @@ impl AgentExtended {
     }
 }
 
-/// The data of [`Event::ConversationLeft`]: the conversation in which the agent was to go on is
-/// gone, and Nook starts one in a new conversation in the same run. The task stays Running.
+/// The data of [`Event::ConversationLeft`]: the agent cannot go on in its conversation, and Nook
+/// starts one in a new conversation in the same run. The task stays Running.
 ///
 /// It is recorded as soon as that is known. So whatever ends the run before the next start, what
 /// the agent was told counts as not delivered.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ConversationLeft {
-    /// Why it is gone.
+    /// Why it cannot go on there.
     pub reason: String,
 }
 

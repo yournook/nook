@@ -1,0 +1,105 @@
+ nook app  ? help                      nothing needs you  0/4 running  1 queued
+ Queued 1
+ ▌╭─ Change what task 1 is asked ──────────────────────────────────────── ✕ ─╮s
+  │ Login has no rate limit                                                  │
+  │                                                                          │
+  │ The agent has not started, and gets this text instead. The task keeps    │
+  │ its place in the queue.                                                  │
+  │ Only the task changes, and issue #52 on GitHub stays as it is. If that   │
+  │ text changes later, the task keeps yours.                                │
+  │                                                                          │
+  │  Login has no rate limit                                                 │
+  │                                                                          │
+  │  An attacker can try passwords as fast as the server answers.            │
+  │                                                                          │
+  │  Limit the attempts per email address. The spec in docs/spec/auth.md     │
+  │  says 5 attempts.                                                        │
+  │                                                                          │
+  │                                                                          │
+  │                                                                          │
+  │  enter change   esc cancel   ctrl+j new line                             │
+  ╰──────────────────────────────────────────────────────────────────────────╯
+
+
+  space keys   enter open   C change   E edit   D drop   n new   o task
+--- styles
+0:1-4 bold
+0:6-8 bold
+0:11-11 bold
+0:39-45 dim
+0:47-51 dim
+0:53-55 dim
+0:58-60 dim
+0:62-68 dim
+0:71-71 dim
+0:73-78 dim
+1:1-6 bold | dim
+1:8-8 dim
+2:1-1 dim
+2:2-3 bold
+2:5-10 bold
+2:12-15 bold
+2:17-20 bold
+2:22-22 bold
+2:24-25 bold
+2:27-31 bold
+2:33-72 bold
+2:74-74 bold
+2:76-77 bold
+2:78-78 dim
+3:2-2 bold
+3:4-8 bold
+3:10-12 bold
+3:14-15 bold
+3:17-20 bold
+3:22-26 bold
+3:77-77 bold
+4:2-2 bold
+4:77-77 bold
+5:2-2 bold
+5:77-77 bold
+6:2-2 bold
+6:77-77 bold
+7:2-2 bold
+7:77-77 bold
+8:2-2 bold
+8:77-77 bold
+9:2-2 bold
+9:77-77 bold
+10:2-2 bold
+10:77-77 bold
+11:2-2 bold
+11:77-77 bold
+12:2-2 bold
+12:77-77 bold
+13:2-2 bold
+13:77-77 bold
+14:2-2 bold
+14:77-77 bold
+15:2-2 bold
+15:77-77 bold
+16:2-2 bold
+16:77-77 bold
+17:2-2 bold
+17:77-77 bold
+18:2-2 bold
+18:77-77 bold
+19:2-2 bold
+19:4-4 reversed
+19:5-9 bold | reversed
+19:10-10 reversed
+19:11-16 bold | reversed
+19:17-17 reversed
+19:20-22 bold
+19:33-38 dim
+19:40-42 dim
+19:44-47 dim
+19:77-77 bold
+20:2-77 bold
+23:2-6 bold
+23:15-19 bold
+23:28-28 bold
+23:39-39 bold
+23:48-48 bold
+23:57-57 bold
+23:65-65 bold

@@ -7,8 +7,13 @@
 use super::{Fault, part};
 use crate::retry::opening::TEXT_LIMIT;
 
-/// How many bytes Nook can say at least, however much the user asked for.
+/// How many bytes Nook can say at least, however much the user asked for: the beginning, the
+/// headings of their texts as far as those do not count as text, and [`FAULTS`].
 pub(super) const OWN: usize = 4 * 1024;
+
+/// How many bytes it can say about the faults at least, after everything that is there already.
+/// The rest of [`OWN`] is enough for what is there, so the user can still add to a planned fix.
+const FAULTS: usize = 2560;
 
 /// How many bytes the part has at most that only names faults.
 const NAMES: usize = 1024;
@@ -16,18 +21,20 @@ const NAMES: usize = 1024;
 /// How many bytes the names in it have at most. The rest is for what is around them.
 const NAMES_ALONE: usize = 600;
 
-/// How much of what Nook can say the files of one conflict get: one part of this many.
-const FILES_SHARE: usize = 8;
+/// How much of what Nook can say about the faults the files of one conflict get: one part of this
+/// many.
+const FILES_SHARE: usize = 5;
 
-/// How long a text can be in which the user asked for `words` bytes, as far as it does not depend
-/// on logs and comments.
-pub(super) fn limit(words: usize) -> usize {
-    TEXT_LIMIT.max(words + OWN)
+/// How long a text can be that has `there` bytes before Nook says anything about the faults, as
+/// far as it does not depend on logs and comments. What is there are the beginning, and what the
+/// user asked for and adds, with the headings.
+pub(super) fn limit(there: usize) -> usize {
+    TEXT_LIMIT.max(there + FAULTS)
 }
 
 /// How many bytes the list of the files of one conflict can have in it.
-pub(super) fn of_files(words: usize) -> usize {
-    (limit(words) - words) / FILES_SHARE
+pub(super) fn of_files(there: usize) -> usize {
+    (limit(there) - there) / FILES_SHARE
 }
 
 /// The first of `items` that fit in a list of `room` bytes, and how many others there are.
@@ -93,16 +100,22 @@ fn rank(fault: &Fault) -> u8 {
 
 #[cfg(test)]
 mod tests {
-    use super::{NAMES, OWN, limit, listed, named, of_files, that_fit};
-    use crate::fix::Fault;
+    use super::{FAULTS, NAMES, limit, listed, named, of_files, that_fit};
+    use crate::fix::{Fault, LONGEST_FIX};
+    use crate::prompt::LONGEST_TEXT;
     use crate::retry::opening::TEXT_LIMIT;
 
     #[test]
     fn nook_has_room_for_its_own_words_however_much_the_user_asked_for() {
-        let edge = TEXT_LIMIT - OWN;
+        let edge = TEXT_LIMIT - FAULTS;
         let limits = [0, edge, edge + 1].map(limit);
         assert_eq!(limits, [TEXT_LIMIT, TEXT_LIMIT, TEXT_LIMIT + 1]);
-        assert_eq!([0, edge].map(of_files), [TEXT_LIMIT / 8, OWN / 8]);
+        assert_eq!([0, edge].map(of_files), [TEXT_LIMIT / 5, FAULTS / 5]);
+        // The most that can be there, with a branch of 255 bytes: 16 earlier headings and the last
+        // one do not count as text.
+        let beginning = 400 + 255;
+        let most = LONGEST_TEXT + beginning + 17 * 48;
+        assert!(limit(most) <= LONGEST_FIX);
     }
 
     #[test]

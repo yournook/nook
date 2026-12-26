@@ -7,7 +7,7 @@ use nook_test_support::FakeJob;
 
 use super::*;
 use crate::Error;
-use crate::event::Verdict;
+use crate::event::{Event, PromptAdded, Verdict};
 use crate::fix::{Fault, FixPlan, with_added};
 use crate::note::with_form;
 use crate::prompt::LONGEST_TEXT;
@@ -175,6 +175,49 @@ async fn a_fix_is_never_too_long_because_of_what_nook_says_in_it() {
         assert_eq!(is_named, !tells_all, "{adds}: {}", plan.prompt);
         let cuts_files = whole.contains(" more, for which there is no room here\n\nTo solve it");
         assert_eq!(cuts_files, !tells_all, "{adds}: {}", plan.prompt);
+    }
+}
+
+#[tokio::test]
+async fn a_fix_says_how_to_merge_also_if_the_user_wrote_many_texts() {
+    let writes = |what: &str| {
+        format!("for i in $(seq 60); do echo {what} > code-of-a-file-with-a-long-name-$i; done")
+    };
+    // Each text has a heading. The last case has almost as many as fit.
+    for (count, length) in [(60, 1550), (500, 160), (590, 160)] {
+        let fixture = Fixture::with_pull_request(&writes("mine")).await;
+        let theirs = fixture.commit_on_github(|clone| {
+            for i in 1..=60 {
+                clone.write(format!("code-of-a-file-with-a-long-name-{i}"), "theirs\n");
+            }
+        });
+        let merge = format!(
+            " more, for which there is no room here\n\nTo solve it, run `git merge {theirs}`"
+        );
+        let mut store = fixture.store();
+        for at in 0..count {
+            let prompt = format!("{at:0length$}");
+            let added = Event::PromptAdded(PromptAdded { prompt });
+            store.record(id(1), added).unwrap();
+        }
+        let size = writes("mine").len() + count * length;
+
+        let plan = fixture.plan().await.unwrap();
+
+        assert_eq!(
+            plan.prompt
+                .matches("What the user asked for after that")
+                .count(),
+            count
+        );
+        assert!(plan.prompt.contains(&merge), "{count}: {}", plan.prompt);
+        assert!(!plan.prompt.contains("What else is wrong"), "{count}");
+        // What still fits can also be written after the plan was made.
+        let history = fixture.store().history(id(1)).unwrap();
+        let headings = (count + 1 - 16) * 48;
+        let rest = "y".repeat(LONGEST_TEXT - size - headings);
+        history.ensure_fits(&rest).unwrap();
+        with_added(&plan.prompt, [rest.as_str()].into_iter()).unwrap();
     }
 }
 

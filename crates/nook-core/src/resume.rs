@@ -401,6 +401,7 @@ impl TaskDetails {
 pub(crate) fn opening(task: &Task, logs: &Path, events: &[RecordedEvent]) -> Option<String> {
     let BeforeRun {
         start,
+        stands,
         details,
         mut undelivered,
         ..
@@ -414,11 +415,7 @@ pub(crate) fn opening(task: &Task, logs: &Path, events: &[RecordedEvent]) -> Opt
          worktree and on the branch {}.\n",
         task.id, task.branch
     );
-    let state = details.task.state.as_str().replace('_', " ");
-    let mut parts = vec![(
-        "Where the task stands",
-        format!("{state}: {}", details.task.reason),
-    )];
+    let mut parts = vec![("Where the task stands", stands)];
     if let Some(failed) = conversation::failed_gates(&details) {
         parts.push(("Gates that did not pass", failed));
     }
@@ -455,6 +452,7 @@ mod tests {
         AccountUsed, AgentPrompted, Event, ProcessGroupStarted, Retry, StateChanged,
     };
     use crate::paths::NookDir;
+    use crate::pull_request::event::samples::{sample_pull_request, sample_status};
     use crate::resume::in_the_way::stopped_by_account;
     use crate::status::describe;
     use crate::store::fixture::{Fixture, created, recorded};
@@ -736,7 +734,11 @@ mod tests {
             });
             Event::StateChanged(change)
         };
-        let mut events = vec![Event::TaskCreated(created("nook/1"))];
+        let mut events = vec![
+            Event::TaskCreated(created("nook/1")),
+            Event::PullRequestRecorded(sample_pull_request()),
+            Event::PullRequestObserved(Box::new(sample_status())),
+        ];
         let mut state = TaskState::Preparing;
         for (from, trigger, reason) in stops {
             let change = step(*from, *trigger, reason);
@@ -751,13 +753,44 @@ mod tests {
             events.push(Event::StateChanged(gone));
         }
         events.push(begin(state, trigger));
-        let task = Fixture::new().open().create_task(|_| created("nook/1"));
-        let (task, logs) = (task.unwrap(), TempHome::new());
+        let (events, logs) = (recorded(events), TempHome::new());
+        let task = events.iter().fold(None, Task::after).unwrap();
         let opening = match trigger {
             Trigger::Talk => conversation::opening,
             _ => opening,
         };
-        opening(&task, logs.path(), &recorded(events))
+        opening(&task, logs.path(), &events)
+    }
+
+    /// The task is not closed anymore, so its pull request matters again.
+    #[test]
+    fn an_agent_is_told_what_is_wrong_with_the_pull_request_of_a_task_that_was_dropped() {
+        use Trigger::{AgentSucceeded, ChecksPassed, Drop, PreparationSucceeded, Talk};
+        let passed = [
+            (TaskState::Preparing, PreparationSucceeded, "ready"),
+            (TaskState::Running, AgentSucceeded, "done"),
+            (TaskState::Verifying, ChecksPassed, "fine"),
+        ];
+        let dropped = [&passed[..], &[(TaskState::Passed, Drop, "not now")]].concat();
+        for times in [1, 2] {
+            for (stops, says) in [
+                (&passed[..], "passed: fine"),
+                (&dropped, "dropped: not now"),
+            ] {
+                let told = stands(stops, times, Talk).unwrap();
+                for part in [
+                    &format!("\n## Where the task stands\n\n{says}\n"),
+                    "run `git merge ba5e2`",
+                    "Changes were requested by mika.",
+                    "These checks on GitHub failed:\n\n- test",
+                ] {
+                    assert!(told.contains(part), "{part}: {told}");
+                }
+            }
+        }
+        // An agent that is resumed right after the drop is told of that.
+        let told = stands(&dropped, 0, Trigger::Resume).unwrap();
+        assert!(told.contains("\n\ndropped: not now\n"), "{told}");
     }
 
     #[test]

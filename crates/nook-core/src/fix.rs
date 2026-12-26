@@ -306,12 +306,11 @@ pub(crate) fn plan(details: &TaskDetails, as_of: u64, adds: usize) -> Result<Fix
         return Err(nothing_to_fix(task.id));
     }
     let mut text = begin(task);
-    let mut words = adds;
     for (heading, asked) in Requests::of(&details.asked).parts() {
-        words += asked.len();
         text += &part(heading, asked);
     }
-    let evidence = Evidence::of(details, &found, room::of_files(words));
+    let there = text.len() + asked_now("").len() + adds;
+    let evidence = Evidence::of(details, &found, room::of_files(there));
     let uses_comments = found
         .iter()
         .any(|fault| matches!(fault, Fault::ChangesRequested { .. } | Fault::Closed));
@@ -328,7 +327,7 @@ pub(crate) fn plan(details: &TaskDetails, as_of: u64, adds: usize) -> Result<Fix
     let has_comments = uses_comments && !evidence.said.comments.is_empty();
 
     // How long the text is without any log or comment.
-    let mut least = text.len() + asked_now("").len() + adds;
+    let mut least = there;
     let comments = |limit| {
         let said = evidence.said.text(limit);
         part("Comments on the pull request", &said)
@@ -338,7 +337,7 @@ pub(crate) fn plan(details: &TaskDetails, as_of: u64, adds: usize) -> Result<Fix
     }
     let sizes = { found.iter().zip(&abouts) }.map(|(fault, about)| (fault, about.least()));
     let sizes: Vec<(&Fault, usize)> = sizes.collect();
-    let fits = room::that_fit(&sizes, room::limit(words).saturating_sub(least));
+    let fits = room::that_fit(&sizes, room::limit(there).saturating_sub(least));
     let (mut named, mut logs_left) = (Vec::new(), 0);
     for ((&fits, about), (fault, size)) in fits.iter().zip(&abouts).zip(sizes) {
         if fits {

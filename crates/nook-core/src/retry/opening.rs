@@ -33,14 +33,13 @@ pub(crate) struct Opening {
 /// another run. `task` is the task that they belong to, and `logs` its log directory.
 pub(crate) fn opening(task: &Task, logs: &Path, events: &[RecordedEvent]) -> Option<Opening> {
     let BeforeRun {
+        stands,
         failure,
         details,
         undelivered,
         ..
     } = conversation::at_start(task, logs, events, |start| start.auto_retry)?;
-    let state = details.task.state.as_str().replace('_', " ");
-    let reason = &details.task.reason;
-    let stands = ("Where the task stands", format!("{state}: {reason}"));
+    let stands = ("Where the task stands", stands);
     let gates = FailedGates::read(&details);
     let undelivered = undelivered.into_iter();
     let since = undelivered.map(|asked| ("What the user asked for since you stopped", asked));

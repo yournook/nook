@@ -56,13 +56,17 @@ pub(crate) fn ensure_stopped(task: &Task) -> Result<(), Error> {
 /// `logs` its log directory.
 pub(crate) fn opening(task: &Task, logs: &Path, events: &[RecordedEvent]) -> Option<String> {
     let before = at_start(task, logs, events, StateChanged::starts_conversation)?;
-    Some(describe(&before.details, &before.undelivered))
+    let (stands, undelivered) = (&before.stands, &before.undelivered);
+    Some(describe(&before.details, stands, undelivered))
 }
 
 /// What a task was before a run.
 pub(crate) struct BeforeRun<'a> {
     /// The change that started the run.
     pub(crate) start: &'a StateChanged,
+    /// The state of the task and its reason, for the agent. A resume whose conversation could not
+    /// go on does not count, so it can differ from those in `details`.
+    pub(crate) stands: String,
     /// What the agent could fix by itself, if the task stopped because of that.
     pub(crate) failure: Option<Failure>,
     pub(crate) details: TaskDetails,
@@ -98,30 +102,31 @@ pub(crate) fn at_start<'a>(
     // The end of a run that changed nothing names no failure. The one from before it still holds.
     let as_it_was = before.iter().fold(None, Task::after);
     // That a conversation could not go on is for the user, and changed nothing about the task.
-    let (state, reason) = match as_it_was.as_ref().and_then(Task::lost) {
-        Some(before) => (before.state, before.reason.clone()),
-        None => (
-            start.from,
-            stop.map_or_else(String::new, |stop| stop.reason.clone()),
-        ),
+    // Everything else is about the task as it is now: a dropped one is not closed anymore.
+    let reason = stop.map_or_else(String::new, |stop| stop.reason.clone());
+    let (state, why) = match as_it_was.as_ref().and_then(Task::lost) {
+        Some(before) => (before.state, &before.reason),
+        None => (start.from, &reason),
     };
+    let stands = format!("{}: {why}", state.as_str().replace('_', " "));
     let stopped = Task {
-        state,
+        state: start.from,
         reason,
         ..task.clone()
     };
     let history = History::read(before.iter().chain(added).cloned().collect());
     Some(BeforeRun {
         start,
+        stands,
         failure: as_it_was.and_then(|task| task.retries.failure()),
         undelivered: history.undelivered.prompts().to_vec(),
         details: status::describe(stopped, logs, history),
     })
 }
 
-/// Says what there is to know about the stopped task of `details`. No agent got what the user
-/// wrote in `undelivered` yet.
-fn describe(details: &TaskDetails, undelivered: &[String]) -> String {
+/// Says what there is to know about the stopped task of `details`, which `stands` as [`BeforeRun`]
+/// says. No agent got what the user wrote in `undelivered` yet.
+fn describe(details: &TaskDetails, stands: &str, undelivered: &[String]) -> String {
     let task = &details.task;
     let mut text = format!(
         "The user wants to talk with you about task {}, which has stopped. An agent worked on it \
@@ -135,11 +140,7 @@ fn describe(details: &TaskDetails, undelivered: &[String]) -> String {
         let _ = write!(text, "\n## {heading}\n\n{}\n", body.trim_end());
     };
 
-    let state = task.state.as_str().replace('_', " ");
-    part(
-        "Where the task stands",
-        &format!("{state}: {}", task.reason),
-    );
+    part("Where the task stands", stands);
     if let Some(diff) = &details.diff {
         part(
             "The changes",

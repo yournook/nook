@@ -819,6 +819,11 @@ So #497 keeps this directory, with its mark, while a process of the task goes on
 processes cannot be listed. By default, the server of `sccache` ends after 10 minutes without
 work, and the daemon of Gradle after 3 hours. #498 removes the directory after that.
 
+A step can also leave something that Nook could not find (section 16), or that an older version
+recorded without its start. Then no look can say that it has ended, whatever later steps name. So
+#544 keeps the directory until the computer starts again. Each step records the ID of the boot
+before it starts, so the records of the task say in which boot something unknown was left.
+
 #498 looks for the rest of closed tasks, and of tasks that have ended and whose worktree is gone:
 when the daemon starts, after each task that was closed, and every 24 hours. It lists the
 processes once for all tasks, and each task that has something goes through the steps of #497,
@@ -827,8 +832,8 @@ to name in the log who still works in a worktree that is gone. When the daemon s
 waits for this, and the next one looks at its start. A trial of the gates has the same rules, with
 `NOOK_TASK_ID=0`. Its records go with it, so the names of the processes that its steps left are
 kept in `~/.nook/projects/<project>/trial-left.json` while one goes on. If the records cannot be
-read, this file says so with the ID of the boot, and the temporary files stay until the computer
-starts again. Each trial has an empty `TMPDIR` of its own, `~/.nook/tmp/<project>/trial/<number>`,
+read, or say that a step left something unknown in this boot, this file says so with the ID of the
+boot, and the temporary files stay until the computer starts again. Each trial has an empty `TMPDIR` of its own, `~/.nook/tmp/<project>/trial/<number>`,
 because a server of an earlier one can still use the files there. All of them go together once
 nothing of the trials runs.
 

@@ -12,8 +12,8 @@ use tokio::sync::oneshot;
 use tokio::time::{Instant, sleep};
 
 use super::{
-    Disk, LOOK_AGAIN, Machine, Measure, Place, Room, ShortDisk, Told, free_of, in_home, memory,
-    stat, wait_for_memory,
+    Disk, LOOK_AGAIN, Machine, Measure, Place, Room, ShortDisk, Told, free_of, in_home, stat,
+    wait_for_memory,
 };
 use crate::Error;
 use crate::exclusive::Line;
@@ -230,17 +230,32 @@ fn this_machine_can_be_measured() {
     let (one, two) = (home.path().join("one"), home.path().join("two"));
     fs::create_dir(&one).unwrap();
     fs::create_dir(&two).unwrap();
-    let [one, two] = [one, two].map(|dir| Machine.disk(&dir).unwrap());
+    let [one, two] = [one, two].map(|dir| Machine::default().disk(&dir).unwrap());
     assert_eq!(one.id, two.id);
-    assert!(Machine.disk(&home.path().join("none")).is_err());
-    let is_short = Machine.is_memory_short().unwrap();
-    assert_eq!(is_short, memory::is_short().unwrap());
+    assert!(Machine::default().disk(&home.path().join("none")).is_err());
+    Machine::default().is_memory_short().unwrap();
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn the_files_of_the_system_say_whether_memory_is_short() {
+    let home = TempHome::new();
+    let machine = Machine {
+        root: home.path().to_owned(),
+    };
+    assert!(machine.is_memory_short().is_err());
+    fs::create_dir(home.path().join("proc")).unwrap();
+    for (available, is_short) in [(1, true), (4_000_000, false)] {
+        let info = format!("MemTotal: 8000000 kB\nMemAvailable: {available} kB\n");
+        fs::write(home.path().join("proc/meminfo"), info).unwrap();
+        assert_eq!(machine.is_memory_short().unwrap(), is_short);
+    }
 }
 
 #[test]
 fn as_much_is_free_as_df_says() {
     let home = TempHome::new();
-    let kilobytes = || Machine.disk(home.path()).unwrap().free / 1024;
+    let kilobytes = || Machine::default().disk(home.path()).unwrap().free / 1024;
     // Other programs write meanwhile, so what `df` says has to be between what is read before and
     // after it, once at least.
     wait_until(LONG, || {

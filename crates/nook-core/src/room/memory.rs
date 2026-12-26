@@ -1,65 +1,20 @@
-//! Whether the memory of this machine is short.
+//! Whether the memory of a machine with Linux is short. For macOS, see [`super::macos`].
 //!
-//! On macOS, only the level "critical" counts. The level "warning" was seen for minutes while
-//! normal builds went on without an error, so a machine that builds all day would stand still with
-//! it. See section 20 of `docs/platform-behavior.md`.
-//!
-//! On Linux, memory is short if less than 1 GB is available, or less than a tenth where there is
+//! It is short if less than 1 GB is available, or less than a tenth where there is
 //! less than 10 GB in all. That is looked at for the whole machine and for each group (cgroup) that
 //! Nook is in, because a group can have a limit of its own, and so can each one around it.
 
-#[cfg(any(target_os = "linux", test))]
 use std::path::Path;
-#[cfg(target_os = "macos")]
-use std::process::Command;
-#[cfg(any(target_os = "linux", test))]
 use std::{fs, io};
 
 use crate::Error;
-#[cfg(target_os = "macos")]
-use crate::spawn;
-
-/// Whether memory is short now. It must be called where it may block.
-///
-/// # Errors
-///
-/// Fails if the system does not say it.
-#[cfg(target_os = "macos")]
-pub(super) fn is_short() -> Result<bool, Error> {
-    let name = "kern.memorystatus_vm_pressure_level";
-    let output = spawn::output(Command::new("/usr/sbin/sysctl").args(["-n", name]))
-        .map_err(|error| Error::failed("could not run /usr/sbin/sysctl", error))?;
-    is_critical(&String::from_utf8_lossy(&output.stdout))
-}
-
-/// Whether memory is short now. It must be called where it may block.
-///
-/// # Errors
-///
-/// Fails if the system does not say it.
-#[cfg(target_os = "linux")]
-pub(super) fn is_short() -> Result<bool, Error> {
-    is_short_below(Path::new("/"))
-}
-
-/// Whether `level` is that of macOS for memory that is as good as used up. 1 is normal, and 2 is a
-/// warning.
-#[cfg(any(target_os = "macos", test))]
-fn is_critical(level: &str) -> Result<bool, Error> {
-    let number: Option<u32> = level.trim().parse().ok();
-    number
-        .map(|level| level >= 4)
-        .ok_or_else(|| Error::other(format!("sysctl said {level:?} about the memory")))
-}
 
 /// Memory with a limit: that of the machine, or of a group.
-#[cfg(any(target_os = "linux", test))]
 struct Memory {
     total: u64,
     available: u64,
 }
 
-#[cfg(any(target_os = "linux", test))]
 impl Memory {
     fn is_short(&self) -> bool {
         self.available < (self.total / 10).min(1_000_000_000)
@@ -67,7 +22,6 @@ impl Memory {
 }
 
 /// The names of the files of a group in one version of cgroup.
-#[cfg(any(target_os = "linux", test))]
 struct Files {
     /// Where the groups are.
     root: &'static str,
@@ -79,7 +33,6 @@ struct Files {
     cached: [&'static str; 2],
 }
 
-#[cfg(any(target_os = "linux", test))]
 const V2: Files = Files {
     root: "sys/fs/cgroup",
     limit: "memory.max",
@@ -87,7 +40,6 @@ const V2: Files = Files {
     cached: ["inactive_file", "active_file"],
 };
 
-#[cfg(any(target_os = "linux", test))]
 const V1: Files = Files {
     root: "sys/fs/cgroup/memory",
     limit: "memory.limit_in_bytes",
@@ -95,9 +47,13 @@ const V1: Files = Files {
     cached: ["total_inactive_file", "total_active_file"],
 };
 
-/// Like [`is_short`], with the files of the system below `root`.
-#[cfg(any(target_os = "linux", test))]
-fn is_short_below(root: &Path) -> Result<bool, Error> {
+/// Whether memory is short now, as the files of the system below `root` say. It must be called
+/// where it may block.
+///
+/// # Errors
+///
+/// Fails if they do not say it.
+pub(super) fn is_short(root: &Path) -> Result<bool, Error> {
     let info = root.join("proc/meminfo");
     let info = read(&info)?.unwrap_or_default();
     let of_machine = |name| {
@@ -139,7 +95,6 @@ fn is_short_below(root: &Path) -> Result<bool, Error> {
 }
 
 /// The memory of the group at `dir`, or `None` if it has no limit.
-#[cfg(any(target_os = "linux", test))]
 fn group_memory(dir: &Path, files: &Files) -> Result<Option<Memory>, Error> {
     let number =
         |name| Ok::<_, Error>(read(&dir.join(name))?.and_then(|it| it.trim().parse().ok()));
@@ -157,7 +112,6 @@ fn group_memory(dir: &Path, files: &Files) -> Result<Option<Memory>, Error> {
 }
 
 /// The number after `name` in a file with one name and its value on each line.
-#[cfg(any(target_os = "linux", test))]
 fn value_of(text: &str, name: &str) -> Option<u64> {
     let mut lines = text.lines().map(str::split_whitespace);
     let mut line = lines.find_map(|mut line| (line.next() == Some(name)).then_some(line))?;
@@ -165,7 +119,6 @@ fn value_of(text: &str, name: &str) -> Option<u64> {
 }
 
 /// The text of the file at `path`, or `None` if there is none.
-#[cfg(any(target_os = "linux", test))]
 fn read(path: &Path) -> Result<Option<String>, Error> {
     match fs::read_to_string(path) {
         Ok(text) => Ok(Some(text)),
@@ -183,7 +136,7 @@ mod tests {
 
     use nook_test_support::TempHome;
 
-    use super::{Memory, is_critical, is_short, is_short_below};
+    use super::{Memory, is_short};
 
     const MB: u64 = 1_000_000;
 
@@ -221,24 +174,8 @@ mod tests {
         }
 
         fn is_short(&self) -> bool {
-            is_short_below(self.0.path()).unwrap()
+            is_short(self.0.path()).unwrap()
         }
-    }
-
-    #[test]
-    fn this_machine_says_whether_its_memory_is_short() {
-        is_short().unwrap();
-    }
-
-    #[test]
-    fn on_macos_a_warning_is_not_yet_short() {
-        for (level, short) in [("1\n", false), ("2\n", false), ("4\n", true)] {
-            assert_eq!(is_critical(level).unwrap(), short, "{level}");
-        }
-        assert_eq!(
-            is_critical("").unwrap_err().to_string(),
-            "sysctl said \"\" about the memory"
-        );
     }
 
     #[test]
@@ -334,12 +271,12 @@ mod tests {
     fn a_system_that_does_not_say_it_is_an_error() {
         let system = System::new(32_000, 20_000, "");
         system.write("proc/meminfo", "MemTotal: 32000000 kB\n");
-        let error = is_short_below(system.0.path()).unwrap_err();
+        let error = is_short(system.0.path()).unwrap_err();
         assert_eq!(error.to_string(), "/proc/meminfo has no MemAvailable:");
         // A directory in the place of the file cannot be read.
         let system = System::new(32_000, 20_000, "0::/a\n");
         system.write("sys/fs/cgroup/a/memory.max/file", "");
-        let error = is_short_below(system.0.path()).unwrap_err().to_string();
+        let error = is_short(system.0.path()).unwrap_err().to_string();
         assert!(error.starts_with("could not read "), "{error}");
     }
 }

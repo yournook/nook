@@ -279,7 +279,7 @@ impl Daemon {
         let room = self.supervisor.room();
         match told {
             Some(file) => room.measure_with(Told(file)),
-            None => room.measure_with(Machine),
+            None => room.measure_with(Machine::default()),
         }
         self
     }

@@ -795,3 +795,20 @@ async fn a_trial_of_the_gates_waits_for_memory_and_says_so() {
     told_until(&mut trial, "Started { step: Gate(\"test\") }").await;
     told_until(&mut trial, "Over").await;
 }
+
+/// Without it, Nook would look again and again although nothing waits.
+#[test]
+fn nothing_is_held_only_without_queued_tasks_and_updates_that_wait() {
+    let name = || "app".parse::<ProjectName>().unwrap();
+    let waits = || BTreeMap::from([(name(), Hold::Memory)]);
+    assert!(Held::default().is_empty());
+    let queued = Held {
+        queued: waits(),
+        ..Held::default()
+    };
+    let updates = Held {
+        updates: waits(),
+        ..Held::default()
+    };
+    assert!(!queued.is_empty() && !updates.is_empty());
+}

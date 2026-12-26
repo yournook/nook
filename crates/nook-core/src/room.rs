@@ -12,6 +12,9 @@
 //!
 //! What cannot be measured counts as enough, and the log says so once.
 
+#[cfg(not(target_os = "linux"))]
+mod macos;
+#[cfg(any(target_os = "linux", test))]
 mod memory;
 pub(crate) mod size;
 
@@ -25,14 +28,16 @@ use std::pin::Pin;
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use std::time::Duration;
 
-#[cfg(target_os = "macos")]
-use rustix::fs::{StatFs, statfs as stat};
-#[cfg(not(target_os = "macos"))]
+#[cfg(target_os = "linux")]
 use rustix::fs::{StatVfs, statvfs as stat};
 use tokio::sync::watch;
 use tokio::task::spawn_blocking;
 use tokio::time::sleep;
 
+#[cfg(not(target_os = "linux"))]
+use self::macos::{free_of, is_short, stat};
+#[cfg(target_os = "linux")]
+use self::memory::is_short;
 use crate::Error;
 use crate::error::describe;
 use crate::exclusive;
@@ -61,7 +66,16 @@ pub(crate) struct Disk {
 
 /// This machine.
 #[derive(Debug)]
-pub(crate) struct Machine;
+pub(crate) struct Machine {
+    /// What is before the paths of the files of the system, which only Linux has.
+    root: PathBuf,
+}
+
+impl Default for Machine {
+    fn default() -> Self {
+        Self { root: "/".into() }
+    }
+}
 
 impl Measure for Machine {
     fn disk(&self, path: &Path) -> io::Result<Disk> {
@@ -72,19 +86,12 @@ impl Measure for Machine {
     }
 
     fn is_memory_short(&self) -> Result<bool, Error> {
-        memory::is_short()
+        is_short(&self.root)
     }
 }
 
-/// How many bytes a normal user can still write. The counts of `statvfs` have only 32 bits on
-/// macOS, so a disk with a little more than 2^32 free blocks, which are 17.6 TB, would look full.
-#[cfg(target_os = "macos")]
-fn free_of(stat: &StatFs) -> u64 {
-    stat.f_bavail.saturating_mul(stat.f_bsize.into())
-}
-
 /// How many bytes a normal user can still write.
-#[cfg(not(target_os = "macos"))]
+#[cfg(target_os = "linux")]
 fn free_of(stat: &StatVfs) -> u64 {
     stat.f_bavail.saturating_mul(stat.f_frsize)
 }

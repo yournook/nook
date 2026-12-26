@@ -16,7 +16,7 @@ use crate::protocol::{NoRoom, Response, Snapshot};
 use crate::queue::{Priority, Reschedule};
 use crate::room::LOOK_AGAIN;
 use crate::room::tests::Fake;
-use crate::scheduler::{NewTask, PlannedTask, Work};
+use crate::scheduler::{NewTask, PlannedTask, Work, as_requested};
 use crate::store::fixture::change;
 use crate::subscription::LiveTasks;
 use crate::supervisor::Supervisor;
@@ -267,6 +267,9 @@ async fn a_conversation_starts_on_a_full_disk_and_the_person_is_told() {
     fixture.go(1);
     fixture.app.end(task.id).await;
     let short = fixture.short_text();
+    // Also if the agent has ended before the answer is made.
+    let answer = as_requested(&fixture.app.open_store(), &task).unwrap();
+    assert_eq!(crate::hold::warning(&answer.reason), Some(&*short));
     let created = &fixture.app.open_store().events(task.id).unwrap()[0].event;
     let says = format!("a conversation needs no slot, although {short}");
     assert!(format!("{created:?}").contains(&says), "{created:?}");

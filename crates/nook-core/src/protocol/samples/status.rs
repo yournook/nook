@@ -223,6 +223,7 @@ pub(crate) fn sample_sync() -> IssueSync {
         label: "nook".to_owned(),
         last_read: Some(UNIX_EPOCH + Duration::from_secs(1_700_000_000)),
         problem: Some("no answer after 60 seconds".to_owned()),
+        no_tasks: Some("Git 2.42.4 is too old for Nook".to_owned()),
         left_out: vec![LeftOut {
             number: 7,
             title: "Fix it".to_owned(),
@@ -271,7 +272,7 @@ pub(crate) fn all() -> Samples {
                     task: TaskId::new(8).unwrap(),
                     reason: "all 2 slots are in use".to_owned(),
                 }),
-                issues: Some(sample_sync()),
+                issues: Some(Box::new(sample_sync())),
                 stop: Some(Box::new(sample_stop())),
                 hints: vec!["the agent \"main\" has no `kind`".to_owned()],
             },

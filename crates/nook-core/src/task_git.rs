@@ -287,7 +287,6 @@ impl TaskGit {
     /// `diff-tree` ignores most of the user's configuration, and the options
     /// undo the rest. The attributes, which decide what counts as binary, come
     /// from `base_commit`, so that the agent cannot hide the lines of a file.
-    /// Git before 2.41 reads them from the worktree instead.
     pub(crate) fn diff(&self, base_commit: &str, commit: &str) -> Result<Vec<u8>, Error> {
         self.git(["-c", "core.quotePath=true"])
             .args(PATCH_SETTINGS)

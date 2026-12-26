@@ -188,6 +188,21 @@ jobs:
       - name: Check
         run: cargo check --workspace --all-targets --locked
 
+  # The oldest Git that Nook supports, see docs/install.md, which Ubuntu 24.04 has. All tests
+  # of the crates that start Git, also only in a test, run here, so that nobody has to name a
+  # new one. A test in crates/nook-core/tests/repository_config.rs finds a missing crate.
+  oldest-git:
+    name: Oldest Git
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Install the oldest supported Git
+        run: bash scripts/oldest-git.sh 2.43
+      - name: Test what depends on Git
+        run: cargo test -p nook-cli -p nook-core -p nook-presets --locked
+
   # The proofs about the states of a task, see docs/task-model.md.
   lean:
     name: Lean

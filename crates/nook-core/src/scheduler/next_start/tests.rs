@@ -22,6 +22,7 @@ use crate::event::{
 use crate::lock::ProjectLock;
 use crate::recovery::recover;
 use crate::scheduler::fixture::{App, until};
+use crate::scheduler::old_git::tests::{TOO_OLD, put_old_git};
 use crate::scheduler::{FOLLOW_INTERVAL, NewTask, Scheduler, Work};
 use crate::store::fixture::{created, recorded};
 use crate::supervisor::Supervisor;
@@ -175,6 +176,29 @@ async fn each_failure_that_the_agent_can_fix_is_retried_and_the_agent_is_told_ab
         let reasons: Vec<_> = by_itself.map(|it| it.reason.as_str()).collect();
         assert_eq!(reasons, ["nook retried the task by itself"]);
     }
+}
+
+/// Only a person who asks for a start is told about it.
+#[tokio::test]
+async fn an_old_git_does_not_keep_a_task_from_its_retry() {
+    let script = "case \"$0\" in *\"The last run failed\"*) echo x > fixed;; *) exit 3;; esac";
+    let app = app(script, &format!("{RETRY}{NEEDS_FIXED}"));
+    let failed = app.run_one().await;
+    let bin = app.home.path().join("bin");
+    fs::create_dir(&bin).unwrap();
+    put_old_git(&bin);
+    let env = format!("[env]\nPATH = \"{}:/usr/bin:/bin\"\n", bin.display());
+    fs::write(app.nook.config_file(), env).unwrap();
+    let asked = app
+        .scheduler
+        .retry(app.project.clone(), failed.id, None, None);
+    let refused = asked.await.unwrap_err().to_string();
+    assert!(refused.starts_with(TOO_OLD), "{refused}");
+
+    app.start_as(failed.id, failed.next_start().unwrap()).await;
+
+    let retried = app.ended(failed.id).await;
+    assert_eq!(retried.state, TaskState::Passed, "{}", retried.reason);
 }
 
 #[tokio::test]

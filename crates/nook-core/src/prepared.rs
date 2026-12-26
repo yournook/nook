@@ -51,6 +51,7 @@ pub(crate) fn kept(
             .cloned()
             .collect(),
         made: earlier.made.clone(),
+        in_submodules: earlier.in_submodules.clone(),
     }
 }
 
@@ -94,6 +95,7 @@ pub(crate) fn scan(
         copied: kept.copied.iter().cloned().chain(copied).collect(),
         shared: kept.shared.iter().cloned().chain(shared).collect(),
         made: kept.made.clone(),
+        in_submodules: kept.in_submodules.clone(),
     }
 }
 
@@ -313,7 +315,7 @@ mod tests {
                 path: "target".into(),
                 target: "/repo/target".into(),
             }],
-            made: None,
+            ..WorktreePrepared::default()
         };
         let look = |name: &str| compare(Some(&placed), home.path(), name.as_ref());
 
@@ -371,9 +373,8 @@ mod tests {
             ..MadeBySetup::default()
         };
         let placed = WorktreePrepared {
-            copied: Vec::new(),
-            shared: Vec::new(),
             made: Some(made),
+            ..WorktreePrepared::default()
         };
         let look = |name: &str| compare(Some(&placed), home.path(), name.as_ref());
 

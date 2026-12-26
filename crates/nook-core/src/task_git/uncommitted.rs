@@ -15,7 +15,8 @@ use crate::git::STATUS;
 pub(crate) struct Uncommitted {
     /// The changes as [`STATUS`] prints them, also those in submodules.
     pub(crate) changes: Vec<String>,
-    /// The paths of the submodules, without those in other submodules.
+    /// The paths of the submodules, also of those that are not filled in, but without those in
+    /// other submodules.
     pub(crate) submodules: Vec<PathBuf>,
 }
 

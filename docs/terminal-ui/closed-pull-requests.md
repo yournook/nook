@@ -43,20 +43,21 @@ The task then stays under Needs you, and the details and `nook status <task-id>`
 | Something that only you can solve, from [the list below](#what-only-you-can-solve) | Leaves the task to you and does not try this way again, whoever sets the label or closes the issue again. The other way still works, and so does `D` once you have solved it |
 | [Somebody without rights closed the issue](#who-may-close-the-issue) | Leaves the task to you. If somebody with rights closes the issue later, that counts, also if it is the same person who has rights by then |
 | Something else goes on: the task is being pushed, its last run is not quite over, or Nook makes or removes another worktree of the project | Tries again in the next minute |
-| Anything else, for example a mistake in `nook.toml`, a lock of Git that somebody holds, a file that cannot be read, or no answer from GitHub | Tries again, at first in the next minute and later about every ten. The reason stays in sight until it works. A restart of the daemon begins this anew, and so does another label or another person who closes the issue |
+| Anything else, for example a mistake in `nook.toml`, a lock of Git that somebody holds, a file that cannot be read, a submodule that Git cannot read, or no answer from GitHub | Tries again, at first in the next minute and later about every ten. The reason stays in sight until it works. A restart of the daemon begins this anew, and so does another label or another person who closes the issue |
 
 As long as the task waits, the details and the dialog of `P` name only the ways that still work. For one that was refused, they say that Nook does not try it again and that `D` drops the task.
 
 **A drop that does not happen changes nothing.** Before Nook commits anything, it looks for everything that could refuse the drop. So the branch, what is staged, and your files are as before, whether Nook leaves the task to you or tries again.
 
-There is one exception: Nook has made the commit or begun the teardown, and only then something fails, for example because Git cannot remove the worktree or the daemon is stopped. Nook then takes nothing back and does not go on by itself. It leaves the task to you, and says what failed and which commit on the branch has what was not committed. No check has seen that commit, so [recheck the task](actions.md) before you push it, or drop the task with `D`. If Nook cannot record that, for example because the disk is full, the details say so, and Nook tries only to record it again, not the drop. If the daemon is killed at that moment, for example because the computer loses power, it can record nothing. The next daemon then asks GitHub again and finishes the drop if the rule still holds. If it does not, the task waits for you with the commit on its branch.
+There is one exception: Nook has made the commit or begun the teardown, and only then something fails, for example because Git cannot remove the worktree, the daemon is stopped, or somebody made a commit in a submodule during the teardown that [may be nowhere else](../security-model.md#what-nook-protects). Nook then takes nothing back and does not go on by itself. It leaves the task to you, and says what failed and which commit on the branch has what was not committed. No check has seen that commit, so [recheck the task](actions.md) before you push it, or drop the task with `D`. If Nook cannot record that, for example because the disk is full, the details say so, and Nook tries only to record it again, not the drop. If the daemon is killed at that moment, for example because the computer loses power, it can record nothing. The next daemon then asks GitHub again and finishes the drop if the rule still holds. If it does not, the task waits for you with the commit on its branch.
 
 ### What only you can solve
 
 - A file that Nook copied into the worktree was edited.
 - Something is staged that the files do not have anymore. The commit has what the files have, so it would be lost. `D` does not look for this.
 - The worktree is locked, is on another branch, or has a Git repository of its own in it.
-- It has a submodule that was filled in, or a change in a submodule.
+- It has a change in a submodule, or a commit that is [only in a submodule](../security-model.md#what-nook-protects). A submodule in which nothing would be lost does not keep the task.
+- A submodule needs objects that go with the worktree or with the temporary files of the task, keeps no reflog, or has worktrees of its own. Something that is only staged in what is left of a submodule counts too.
 - It has a change that Nook cannot commit, such as a file outside the patterns of a sparse checkout.
 - Its branch is gone, or Git does not take it for a worktree of the repository anymore.
 - Nook was stopped while it brought new changes of [earlier tasks](earlier-tasks.md) into the worktree, and has not finished that.

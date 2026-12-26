@@ -28,7 +28,8 @@ const OF_A_STRANGER: LabeledIssue = LabeledIssue {
     ..NOT_PLANNED
 };
 
-const BY_LABEL: &str = "PR #1 was closed, and it has the label \"nook: wontfix\" from mika";
+pub(super) const BY_LABEL: &str =
+    "PR #1 was closed, and it has the label \"nook: wontfix\" from mika";
 const BY_ISSUE: &str = "PR #1 was closed, and issue #7 was closed as not planned";
 
 /// A change that the agent of a further run makes.
@@ -105,13 +106,13 @@ impl Fixture {
     }
 
     /// Lets `mika` set the label that drops the task.
-    fn label(&self) {
+    pub(super) fn label(&self) {
         self.github
             .set_pull_request_labels(1, &[(WONTFIX, Some("mika"))]);
     }
 
     /// What the details say that the rules did.
-    async fn rules(&self) -> Vec<String> {
+    pub(super) async fn rules(&self) -> Vec<String> {
         let rules = self.details().await.closing_rules.into_iter();
         rules.map(|report| report.to_string()).collect()
     }
@@ -126,13 +127,13 @@ impl Fixture {
     }
 
     /// What the details say that keeps the rules from deciding now.
-    async fn put_off(&self) -> String {
+    pub(super) async fn put_off(&self) -> String {
         self.details().await.rule_put_off.unwrap_or_default()
     }
 
     /// Asks GitHub, and checks that nothing is recorded about the drop for the label, which did
     /// not work because of `why`, and that the details say so.
-    async fn assert_put_off(&mut self, why: &str) {
+    pub(super) async fn assert_put_off(&mut self, why: &str) {
         self.assert_nothing_happens().await;
         let put_off = self.put_off().await;
         let begin = format!("{BY_LABEL}, but Nook could not drop the task yet, and tries again: ");
@@ -155,7 +156,7 @@ impl Fixture {
     }
 
     #[track_caller]
-    fn assert_dropped(&self, number: u64, why: &str) {
+    pub(super) fn assert_dropped(&self, number: u64, why: &str) {
         let task = self.store().task(id(number)).unwrap();
         assert_eq!(task.state, TaskState::Dropped, "{}", task.reason);
         assert!(task.reason.contains(why), "{}", task.reason);

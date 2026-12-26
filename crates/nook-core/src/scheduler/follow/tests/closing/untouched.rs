@@ -18,7 +18,7 @@ impl Fixture {
 
     /// Lets a round try the drop for the label, and checks that it is left to a person because of
     /// `why`, once.
-    async fn assert_refused(&mut self, why: &str) {
+    pub(in super::super) async fn assert_refused(&mut self, why: &str) {
         self.label();
         self.round().await;
         let rules = self.rules().await;

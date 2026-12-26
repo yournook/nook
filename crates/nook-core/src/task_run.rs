@@ -527,6 +527,7 @@ impl TaskRun<'_> {
             .await
             .expect("finding the main worktree does not panic")?;
         let preparation = Preparation {
+            nook: self.nook,
             task,
             project: self.project,
             repo: &repo,
@@ -599,6 +600,7 @@ impl TaskRun<'_> {
             .expect("finding the main worktree does not panic")?;
         let history = store.history(task.id)?;
         let preparation = Preparation {
+            nook: self.nook,
             task,
             project: self.project,
             repo: &repo,

@@ -1619,7 +1619,7 @@ mod tests {
                 path: "target".into(),
                 target: "/repo/target".into(),
             }],
-            made: None,
+            ..WorktreePrepared::default()
         };
         store.record_prepared(id, prepared).unwrap();
         let changed = RefsChanged {

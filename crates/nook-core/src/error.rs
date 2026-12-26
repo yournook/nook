@@ -90,6 +90,14 @@ impl Error {
         Self::Refused { text: text.into() }
     }
 
+    /// This error with another `text`. It is still for a person if this one is.
+    pub(crate) fn reworded(&self, text: impl Into<String>) -> Self {
+        match self {
+            Self::Refused { .. } => Self::refused(text),
+            _ => Self::other(text),
+        }
+    }
+
     /// `what` did not work because of `source`.
     pub(crate) fn failed(
         what: impl Into<String>,

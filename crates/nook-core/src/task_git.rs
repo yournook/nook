@@ -219,11 +219,23 @@ impl TaskGit {
         Self::with_dirs(worktree, git_dir, common_dir, index)
     }
 
-    /// Finds the submodules that are filled in now, also those in other submodules. No
-    /// agent may run. [`ensure_matches`](Self::ensure_matches) then expects their files,
-    /// and cannot tell without this whether an empty one was ever filled in.
+    /// Remembers which [submodules are filled in](Self::submodules) now. No agent may run.
+    /// [`ensure_matches`](Self::ensure_matches) then expects their files, and cannot tell without
+    /// this whether an empty one was ever filled in.
     pub(crate) fn remember_submodules(&mut self) -> Result<(), Error> {
-        let mut entries = self.git(LIST_TREE).args(["HEAD"]).text()?;
+        self.filled_in = self.submodules()?;
+        Ok(())
+    }
+
+    /// The paths of the submodules that are filled in now, also of those in other submodules.
+    pub(crate) fn submodules(&self) -> Result<Vec<PathBuf>, Error> {
+        self.submodules_in("HEAD")
+    }
+
+    /// Like [`submodules`](Self::submodules), but as if `commit` was checked out in the worktree
+    /// itself. It can also be a tree.
+    pub(crate) fn submodules_in(&self, commit: &str) -> Result<Vec<PathBuf>, Error> {
+        let mut entries = self.git(LIST_TREE).args([commit]).text()?;
         let mut found = vec![PathBuf::new()];
         let mut searched = 0;
         while let Some(repository) = found.get(searched).cloned() {
@@ -238,8 +250,7 @@ impl TaskGit {
                 fs::symlink_metadata(pointer).is_ok()
             }));
         }
-        self.filled_in = found.split_off(1);
-        Ok(())
+        Ok(found.split_off(1))
     }
 
     /// Git in the same worktree and with the same Git directories, but with an index of its own

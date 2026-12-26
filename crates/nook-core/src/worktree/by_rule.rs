@@ -12,7 +12,7 @@
 
 use std::fs;
 use std::io::ErrorKind;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use super::clean::{
     NOT_ITS_WORKTREE, branch_commit, check_nothing_remains, is_locked, not_removed,
@@ -21,7 +21,7 @@ use super::drop_task::{
     DropOutcome, Place, There, give_up, short, untouched_copies, what_is_there,
 };
 use super::protocol::Ended;
-use super::teardown::{IS_LOCKED, why_it_stays};
+use super::teardown::{IS_LOCKED, check_not_kept};
 use crate::Error;
 use crate::error::describe;
 use crate::git::listed;
@@ -103,11 +103,30 @@ fn ensure_droppable(store: &mut EventStore, place: &Place<'_>, task: &Task) -> R
     let mut git = open(place, task)?;
     match try_commit(&mut git, place, task, &history, base_commit) {
         Err(error) if !matches!(error, Error::Refused { .. }) => {
-            // This is certain, also if something else cannot be told now.
-            Err(why_it_stays(&git, &[]).unwrap_or(error))
+            // This can be certain, also if something else cannot be told now.
+            let submodules = git.submodules().unwrap_or_default();
+            match check_kept(&git, place, task, &history, &submodules) {
+                Err(certain @ Error::Refused { .. }) => Err(certain),
+                _ => Err(error),
+            }
         }
         tried => tried,
     }
+}
+
+/// Fails if the drop would keep the worktree of `task` whatever is not committed in it.
+/// `submodules` are the paths of those that are filled in.
+fn check_kept(
+    git: &TaskGit,
+    place: &Place<'_>,
+    task: &Task,
+    history: &History,
+    submodules: &[PathBuf],
+) -> Result<(), Error> {
+    let before = history.placed.as_ref();
+    let before = before.map_or_default(|placed| &*placed.in_submodules);
+    let keeper = place.teardown.keeper(task);
+    check_not_kept(git, submodules, before, Some(keeper))
 }
 
 /// Opens the worktree of `task` and leaves its index as it is.
@@ -166,13 +185,15 @@ fn try_commit(
     let copies = untouched_copies(git, task, history, left_out.placed())?;
     let merged = history.bases.merged(git, base_commit)?;
     let objects = place.index.with_extension("objects");
-    git.keep_files(objects, &left_out, Some(&history.expected()))?;
+    let tree = git.keep_files(objects, &left_out, Some(&history.expected()))?;
     git.refuse_new_repositories(&merged)?;
     let mut not_committed = left_out.made_in(&task.worktree);
     not_committed.extend(copies);
     let placed = history.placed.as_ref();
-    let submodules = check_nothing_remains(git, &not_committed, placed)?.submodules;
-    why_it_stays(git, &submodules).map_or(Ok(()), Err)
+    check_nothing_remains(git, &not_committed, placed)?;
+    // The drop looks for them after the commit, which can have one that `HEAD` lacks now.
+    let submodules = git.submodules_in(&tree)?;
+    check_kept(git, place, task, history, &submodules)
 }
 
 /// Fails if somebody has staged something that the files do not have anymore. The commit is made

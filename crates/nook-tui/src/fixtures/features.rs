@@ -4,6 +4,7 @@
 pub(crate) use super::accounts::*;
 pub(crate) use super::activity::*;
 pub(crate) use super::asked::*;
+pub(crate) use super::behind::*;
 pub(crate) use super::daemon::*;
 pub(crate) use super::design::*;
 pub(crate) use super::dialogs::*;
@@ -20,6 +21,7 @@ pub(crate) use super::new_project::*;
 pub(crate) use super::note::*;
 pub(crate) use super::operations::*;
 pub(crate) use super::project::*;
+pub(crate) use super::prompt::*;
 pub(crate) use super::pull_request::*;
 pub(crate) use super::pulled::*;
 pub(crate) use super::queue::*;

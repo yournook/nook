@@ -16,6 +16,8 @@ mod agree_view;
 mod app;
 mod asked;
 mod asker;
+mod behind;
+mod behind_view;
 mod canvas;
 mod card;
 #[cfg(test)]
@@ -54,6 +56,7 @@ mod project_form_view;
 mod project_group;
 mod projects;
 mod projects_view;
+mod prompt_form;
 mod reader;
 mod relations;
 mod rerun_ci;

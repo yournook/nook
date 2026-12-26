@@ -168,9 +168,13 @@ pub(crate) fn place_among(actions: &[Action]) -> usize {
     actions.iter().take_while(decides).count()
 }
 
-/// Small buttons for `actions`, with `talk` among them.
-pub(crate) fn buttons_with(talk: Option<Button>, actions: &[Action]) -> Vec<Button> {
-    let mut all: Vec<Button> = actions.iter().copied().map(Action::button).collect();
+/// Small buttons for `actions` of the task `overview`, with `talk` among them.
+pub(crate) fn buttons_with(
+    talk: Option<Button>,
+    overview: &Task,
+    actions: &[Action],
+) -> Vec<Button> {
+    let mut all: Vec<Button> = actions.iter().map(|it| it.button(overview)).collect();
     if let Some(talk) = talk {
         all.insert(place_among(actions), talk);
     }
@@ -309,7 +313,7 @@ fn is_within(since: Option<SystemTime>, time: Duration, now: SystemTime) -> bool
 
 impl App {
     /// Whether the keys go to the agent now.
-    fn types_to_the_agent(&self) -> bool {
+    pub(crate) fn types_to_the_agent(&self) -> bool {
         self.talk
             .as_ref()
             .is_some_and(|talk| talk.phase == Phase::Typing)

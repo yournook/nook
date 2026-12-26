@@ -476,6 +476,13 @@ $ nook status 1 --json
         "gates_during": null
       }
     ],
+    "asked": [
+      {
+        "text": "fix the login",
+        "by": "user",
+        "run": 1
+      }
+    ],
     "start": null,
     "commit": null,
     "runs": 1,
@@ -562,6 +569,7 @@ $ nook status 2 --json
         "gates_during": null
       }
     ],
+    "asked": [],
     "start": null,
     "commit": null,
     "runs": 1,
@@ -655,6 +663,13 @@ $ nook status 3 --json
           "log": null
         },
         "gates_during": null
+      }
+    ],
+    "asked": [
+      {
+        "text": "fix the login\n\n  - keep \"remember me\"\n  - \u001b[31mred\n",
+        "by": "user",
+        "run": 1
       }
     ],
     "start": null,
@@ -760,6 +775,7 @@ $ nook status 4 --json
         "gates_during": null
       }
     ],
+    "asked": [],
     "start": {
       "commit": "ba5e",
       "contains": []
@@ -904,6 +920,13 @@ $ nook status 5 --json
         "gates_during": null
       }
     ],
+    "asked": [
+      {
+        "text": "explain the login",
+        "by": "user",
+        "run": 1
+      }
+    ],
     "start": {
       "commit": "ba5e",
       "contains": []
@@ -1030,6 +1053,7 @@ $ nook status 6 --json
         "gates_during": null
       }
     ],
+    "asked": [],
     "start": {
       "commit": "ba5e",
       "contains": []
@@ -1237,6 +1261,7 @@ $ nook status 7 --json
         "gates_during": null
       }
     ],
+    "asked": [],
     "start": null,
     "commit": null,
     "runs": 1,
@@ -1332,6 +1357,7 @@ $ nook status 8 --json
         "gates_during": null
       }
     ],
+    "asked": [],
     "start": {
       "commit": "ba5e",
       "contains": []
@@ -1446,6 +1472,7 @@ $ nook status 9 --json
         "gates_during": null
       }
     ],
+    "asked": [],
     "start": {
       "commit": "ba5e",
       "contains": []
@@ -1648,6 +1675,7 @@ $ nook status 10 --json
         "gates_during": null
       }
     ],
+    "asked": [],
     "start": {
       "commit": "ba5e",
       "contains": []
@@ -1855,6 +1883,7 @@ $ nook status 11 --json
         "gates_during": null
       }
     ],
+    "asked": [],
     "start": {
       "commit": "ba5e",
       "contains": []
@@ -2062,6 +2091,7 @@ $ nook status 12 --json
         "gates_during": null
       }
     ],
+    "asked": [],
     "start": {
       "commit": "ba5e",
       "contains": []
@@ -2228,6 +2258,7 @@ $ nook status 13 --json
         "gates_during": null
       }
     ],
+    "asked": [],
     "start": {
       "commit": "ba5e",
       "contains": []
@@ -2392,6 +2423,7 @@ $ nook status 14 --json
         "gates_during": null
       }
     ],
+    "asked": [],
     "start": {
       "commit": "ba5e",
       "contains": []
@@ -2563,6 +2595,7 @@ $ nook status 15 --json
         "gates_during": null
       }
     ],
+    "asked": [],
     "start": {
       "commit": "ba5e",
       "contains": []
@@ -2739,6 +2772,7 @@ $ nook status 16 --json
         "gates_during": null
       }
     ],
+    "asked": [],
     "start": {
       "commit": "ba5e",
       "contains": []
@@ -2896,6 +2930,7 @@ $ nook status 17 --json
         "gates_during": null
       }
     ],
+    "asked": [],
     "start": {
       "commit": "ba5e",
       "contains": []
@@ -3045,6 +3080,7 @@ $ nook status 18 --json
         "gates_during": null
       }
     ],
+    "asked": [],
     "start": {
       "commit": "ba5e",
       "contains": []
@@ -3223,6 +3259,7 @@ $ nook status 19 --json
         "gates_during": null
       }
     ],
+    "asked": [],
     "start": {
       "commit": "ba5e",
       "contains": []
@@ -3401,6 +3438,7 @@ $ nook status 20 --json
         "gates_during": null
       }
     ],
+    "asked": [],
     "start": {
       "commit": "ba5e",
       "contains": []
@@ -3586,6 +3624,7 @@ $ nook status 21 --json
         "gates_during": null
       }
     ],
+    "asked": [],
     "start": {
       "commit": "ba5e",
       "contains": []
@@ -3788,6 +3827,7 @@ $ nook status 22 --json
         "gates_during": null
       }
     ],
+    "asked": [],
     "start": null,
     "commit": null,
     "runs": 1,

@@ -44,6 +44,7 @@ fn name_of(ask: &Ask) -> &'static str {
         (Then::Issues { .. }, _) => "Issues",
         (Then::Repositories { .. }, _) => "Repositories",
         (Then::Done { .. }, _) => "Do",
+        (Then::Behind(_), _) => "Behind",
         (Then::Project { .. }, _) => "Project",
         (Then::Started { .. }, _) => "Talk",
         (Then::Finished { .. }, _) => "Finish",
@@ -106,6 +107,7 @@ fn state_of(app: &mut App, _: (u16, u16)) -> Vec<String> {
         format!("number {:?}", app.number.as_ref().map(|open| &open.about)),
         format!("issues that wait {}", reads_issues(app)),
         format!("form {:?}", app.form.as_ref().map(|form| form.purpose)),
+        format!("stuck tasks {:?}", app.behind.as_ref().map(|it| it.step)),
         format!("project form {}", app.project_form.is_some()),
         format!("new project {}", app.new_project.is_some()),
         format!("tells the trial {:?}", app.to_trial),
@@ -471,6 +473,15 @@ fn a_click_before_several_tasks_are_created_is_for_the_task_or_the_link_that_is_
         let mut screens = review_screens(Scheme::Plain, size).into_iter();
         screens.find(|(name, _)| *name == "review").unwrap().1
     });
+}
+
+#[test]
+fn a_click_in_the_dialog_about_stuck_tasks_is_for_the_way_or_the_task_that_is_drawn_there() {
+    for (name, steps) in [("behind", &[][..]), ("behind-other", &["w"])] {
+        map_of(name, &[(60, 24)], state_with_dialog, |size| {
+            stuck_dialog(Scheme::Plain, size, steps)
+        });
+    }
 }
 
 #[test]

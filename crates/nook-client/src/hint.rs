@@ -145,9 +145,9 @@ fn reasons_of(response: &mut Response) -> Vec<(TaskState, &mut String)> {
         Response::TaskDetails(details) => vec![of(&mut details.task)],
         Response::Task(task) => vec![of(task)],
         Response::TasksRequested { tasks } => tasks.iter_mut().map(|it| of(&mut it.task)).collect(),
-        Response::Tasks { tasks, .. } | Response::IssuesSynced { tasks, .. } => {
-            tasks.iter_mut().map(of).collect()
-        }
+        Response::Tasks { tasks, .. }
+        | Response::IssuesSynced { tasks, .. }
+        | Response::BehindChanged { tasks } => tasks.iter_mut().map(of).collect(),
         _ => Vec::new(),
     }
 }
@@ -170,7 +170,8 @@ mod tests {
     use crate::ssh::Host;
 
     /// One of every answer of the daemon, as the tests of the protocol have them.
-    const ANSWERS: [&str; 8] = [
+    const ANSWERS: [&str; 9] = [
+        include_str!("../../nook-core/tests/golden/protocol/behind.jsonl"),
         include_str!("../../nook-core/tests/golden/protocol/issue.jsonl"),
         include_str!("../../nook-core/tests/golden/protocol/projects.jsonl"),
         include_str!("../../nook-core/tests/golden/protocol/pull_request.jsonl"),
@@ -289,6 +290,7 @@ mod tests {
         let kinds = |is_kind: fn(&Response) -> bool| all.iter().any(is_kind);
         assert!(kinds(|it| matches!(it, Response::Task(_))));
         assert!(kinds(|it| matches!(it, Response::Tasks { .. })));
+        assert!(kinds(|it| matches!(it, Response::BehindChanged { .. })));
         assert!(kinds(|it| matches!(it, Response::TaskDetails(_))));
         assert!(kinds(|it| matches!(it, Response::Snapshot(_))));
         assert!(kinds(|it| matches!(it, Response::Event(_))));

@@ -1,0 +1,216 @@
+ nook app  ? help                                                              nothing needs you  0/4 running  1 queued
+                     │
+  Projects           │ Queued         1   Working         0   Needs you               0   Ready                      0
+                     │ ────────────────   ─────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────────────
+▌ 1 app              │┏━ · 1 ━ #52 ━━━━┓
+▌   ·1               │┃ Login has no … ┃
+                     │┃ waiting for o… ┃
+                     │╭─ Change what task 1 is asked ──────────────────────────────────────── ✕ ─╮
+                     ││ Login has no rate limit                                                  │
+                     ││                                                                          │
+                     ││ The agent has not started, and gets this text instead. The task keeps    │
+                     ││ its place in the queue.                                                  │
+                     ││ Only the task changes, and issue #52 on GitHub stays as it is. If that   │
+                     ││ text changes later, the task keeps yours.                                │
+                     ││                                                                          │
+                     ││  Login has no rate limit                                                 │
+                     ││                                                                          │
+                     ││  An attacker can try passwords as fast as the server answers.            │
+                     ││                                                                          │
+                     ││  Limit the attempts per email address. The spec in docs/spec/auth.md     │
+                     ││  says 5 attempts.                                                        │
+                     ││                                                                          │
+                     ││                                                                          │
+                     ││                                                                          │
+                     ││  enter change   esc cancel   ctrl+j new line                             │
+                     │╰──────────────────────────────────────────────────────────────────────────╯
+                     │╭─ task 1  Login has no rate limit ──────────────────────────────────────────────────────────────╮
+                     ││ waiting for one of 3 slots                                                                     │
+                     ││                                                                                                │
+                     ││                                                                                                │
+                     ││ issue #52  Login has no rate limit  An attacker can try passwords as fast as the server answ…  │
+                     │╰────────────────────────────────────────────────────────────────────────────────────────────────╯
+  + add a project    │
+  space keys   enter open   C change   E edit   D drop   n new   o task
+--- styles
+0:1-4 bold
+0:6-8 bold
+0:11-11 bold
+0:79-85 dim
+0:87-91 dim
+0:93-95 dim
+0:98-100 dim
+0:102-108 dim
+0:111-111 dim
+0:113-118 dim
+1:21-21 dim
+2:2-9 bold
+2:21-21 dim
+2:23-28 bold | dim
+2:38-38 bold | dim
+2:42-48 bold
+2:58-58 bold
+2:62-66 bold
+2:68-70 bold
+2:86-86 bold
+2:90-94 bold
+2:117-117 bold
+3:21-21 dim
+3:23-38 dim
+4:0-0 dim
+4:2-2 dim
+4:4-6 bold
+4:21-21 dim
+4:22-23 bold | dim
+4:25-25 bold | dim
+4:27-27 dim
+4:29-29 bold | dim
+4:31-33 dim | underlined
+4:35-39 bold | dim
+5:0-0 dim
+5:4-5 dim
+5:21-21 dim
+5:22-22 bold | dim
+5:24-28 bold
+5:30-32 bold
+5:34-35 bold
+5:37-37 bold
+5:39-39 bold | dim
+6:21-21 dim
+6:22-22 bold | dim
+6:24-30 dim
+6:32-34 dim
+6:36-37 dim
+6:39-39 bold | dim
+7:21-21 dim
+7:22-23 bold
+7:25-30 bold
+7:32-35 bold
+7:37-40 bold
+7:42-42 bold
+7:44-45 bold
+7:47-51 bold
+7:53-92 bold
+7:94-94 bold
+7:96-97 bold
+8:21-21 dim
+8:22-22 bold
+8:24-28 bold
+8:30-32 bold
+8:34-35 bold
+8:37-40 bold
+8:42-46 bold
+8:97-97 bold
+9:21-21 dim
+9:22-22 bold
+9:97-97 bold
+10:21-21 dim
+10:22-22 bold
+10:97-97 bold
+11:21-21 dim
+11:22-22 bold
+11:97-97 bold
+12:21-21 dim
+12:22-22 bold
+12:97-97 bold
+13:21-21 dim
+13:22-22 bold
+13:97-97 bold
+14:21-21 dim
+14:22-22 bold
+14:97-97 bold
+15:21-21 dim
+15:22-22 bold
+15:97-97 bold
+16:21-21 dim
+16:22-22 bold
+16:97-97 bold
+17:21-21 dim
+17:22-22 bold
+17:97-97 bold
+18:21-21 dim
+18:22-22 bold
+18:97-97 bold
+19:21-21 dim
+19:22-22 bold
+19:97-97 bold
+20:21-21 dim
+20:22-22 bold
+20:97-97 bold
+21:21-21 dim
+21:22-22 bold
+21:97-97 bold
+22:21-21 dim
+22:22-22 bold
+22:97-97 bold
+23:21-21 dim
+23:22-22 bold
+23:97-97 bold
+24:21-21 dim
+24:22-22 bold
+24:24-24 reversed
+24:25-29 bold | reversed
+24:30-30 reversed
+24:31-36 bold | reversed
+24:37-37 reversed
+24:40-42 bold
+24:53-58 dim
+24:60-62 dim
+24:64-67 dim
+24:97-97 bold
+25:21-21 dim
+25:22-97 bold
+26:21-23 dim
+26:25-28 bold | dim
+26:30-30 bold | dim
+26:33-37 bold | dim
+26:39-41 bold | dim
+26:43-44 bold | dim
+26:46-49 bold | dim
+26:51-55 bold | dim
+26:57-119 dim
+27:21-22 dim
+27:24-30 dim
+27:32-34 dim
+27:36-38 dim
+27:40-41 dim
+27:43-43 dim
+27:45-49 dim
+27:119-119 dim
+28:21-22 dim
+28:119-119 dim
+29:21-22 dim
+29:119-119 dim
+30:21-22 dim
+30:24-28 underlined
+30:30-32 underlined
+30:35-39 dim
+30:41-43 dim
+30:45-46 dim
+30:48-51 dim
+30:53-57 dim
+30:60-61 dim
+30:63-70 dim
+30:72-74 dim
+30:76-78 dim
+30:80-88 dim
+30:90-91 dim
+30:93-96 dim
+30:98-99 dim
+30:101-103 dim
+30:105-110 dim
+30:112-116 dim
+30:119-119 dim
+31:21-119 dim
+32:2-2 dim
+32:4-6 dim
+32:8-8 dim
+32:10-16 dim
+32:21-21 dim
+33:2-6 bold
+33:15-19 bold
+33:28-28 bold
+33:39-39 bold
+33:48-48 bold
+33:57-57 bold
+33:65-65 bold

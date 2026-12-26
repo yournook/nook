@@ -14,6 +14,7 @@
 //! What a feature records is next to the data of its events, in the `event.rs` of the
 //! feature.
 
+mod change_all;
 mod create_all;
 #[cfg(test)]
 pub(crate) mod fixture;
@@ -861,6 +862,20 @@ impl EventStore {
     ) -> Result<(), Error> {
         self.append(|tasks| Ok(may(tasks.task(id)?).then_some((id, events))))?;
         Ok(())
+    }
+
+    /// Records the event that `decide` makes for the task `id` as it is at that moment, or fails
+    /// as `decide` does. Returns the task as it is right after that.
+    pub(crate) fn record_checked(
+        &mut self,
+        id: TaskId,
+        decide: impl FnOnce(&Task) -> Result<Option<Event>, Error>,
+    ) -> Result<Task, Error> {
+        let changed = self.append(|tasks| {
+            let event = decide(tasks.task(id)?)?;
+            Ok(event.map(|event| (id, vec![event])))
+        })?;
+        changed.map_or_else(|| self.task(id), Ok)
     }
 
     /// The current state of a task.

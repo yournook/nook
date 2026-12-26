@@ -274,6 +274,7 @@ impl Fixture {
         let plan = self.request(&Request::PlanFix {
             project: project.clone(),
             task,
+            adds: 0,
         });
         let Response::FixPlan(plan) = plan else {
             panic!("another answer: {plan:?}");
@@ -283,6 +284,7 @@ impl Fixture {
             task,
             faults: plan.faults(),
             prompt: plan.prompt,
+            as_of: plan.as_of,
             agent: None,
         });
         let Response::Task(report) = fixed else {
@@ -1197,6 +1199,18 @@ fn tasks_that_conflict_keep_another_from_starting() {
     let ways_out = "correct task 1 or task 2, or run `nook task change 3` with --not-after 1 or \
                     --not-after 2, or give it up with `nook task drop 3`\n";
     assert!(details.contains(ways_out), "{details}");
+
+    // Another change does not solve it.
+    let changed = shown(&["task", "change", "3", "--priority", "urgent"]);
+    assert_eq!(
+        changed,
+        format!("changed task 3, which waits because {says}\n")
+    );
+    let changed = shown(&["task", "prompt", "3", "another prompt"]);
+    assert_eq!(
+        changed,
+        format!("changed what task 3 is asked, which waits because {says}\n")
+    );
 
     fixture.nook(&["task", "change", "3", "--not-after", "1"], 0);
 

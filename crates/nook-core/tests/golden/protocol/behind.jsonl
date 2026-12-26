@@ -1,0 +1,158 @@
+{
+  "type": "plan_behind",
+  "project": "app",
+  "task": 7
+}
+{
+  "type": "plan_behind",
+  "project": "app",
+  "task": 7,
+  "way": "do_not_wait"
+}
+{
+  "type": "plan_behind",
+  "project": "app",
+  "task": 7,
+  "way": {
+    "wait_for": 5
+  },
+  "seen": {
+    "direct": [
+      8,
+      9
+    ],
+    "through": [
+      11
+    ]
+  }
+}
+{
+  "type": "plan_behind",
+  "project": "app",
+  "task": 7,
+  "way": "drop_all",
+  "seen": {
+    "direct": [
+      8,
+      9
+    ],
+    "through": [
+      11
+    ]
+  }
+}
+{
+  "type": "behind",
+  "behind": {
+    "direct": [
+      8,
+      9
+    ],
+    "through": [
+      11
+    ]
+  },
+  "titles": [
+    "Use the table",
+    "Fix \"it\"",
+    "Write the docs"
+  ]
+}
+{
+  "type": "behind_changed",
+  "tasks": [
+    {
+      "id": 7,
+      "branch": "nook/7",
+      "state": "failed",
+      "reason": "checks failed: \"test\" exited with code 1",
+      "waiting_check": null,
+      "held_back_by": [
+        {
+          "task": 5,
+          "state": "needs_review"
+        }
+      ],
+      "blocked_by": [
+        {
+          "repository": null,
+          "number": 3,
+          "status": "task",
+          "task": 5
+        },
+        {
+          "repository": null,
+          "number": 4,
+          "status": "open"
+        },
+        {
+          "repository": null,
+          "number": 5,
+          "status": "completed",
+          "base_commit": "c0ffee"
+        },
+        {
+          "repository": "yournook/other",
+          "number": 6,
+          "status": "not_planned"
+        },
+        {
+          "repository": "yournook/other",
+          "number": 7,
+          "status": "unreadable",
+          "why": "GitHub does not show it"
+        }
+      ],
+      "about_earlier": "task 6 has commit c2 now, and this one has its commit c1",
+      "priority": "low",
+      "turn": {
+        "since_ms": 1700000000100,
+        "place": 2,
+        "taken_over": {
+          "priority": "urgent",
+          "from": 9
+        },
+        "stuck_behind": [
+          {
+            "task": 4,
+            "state": "dropped"
+          }
+        ],
+        "conflict": {
+          "tasks": [
+            {
+              "task": 5,
+              "state": "merged",
+              "commit": "c5"
+            },
+            {
+              "task": 6,
+              "state": "passed",
+              "commit": "c6"
+            }
+          ],
+          "files": [
+            "src/lib.rs"
+          ]
+        },
+        "same_files": [
+          3
+        ]
+      },
+      "activity": null,
+      "auto_retries": {
+        "had": 1,
+        "left": 1,
+        "same_gate": "test"
+      },
+      "next_start": {
+        "at_ms": 1700000060123,
+        "why": "auto_retry"
+      },
+      "start_failed": {
+        "why": "auto_retry",
+        "detail": "the worktree is gone"
+      }
+    }
+  ]
+}

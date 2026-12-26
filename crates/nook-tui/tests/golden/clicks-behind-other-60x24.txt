@@ -1,0 +1,37 @@
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbcccbbaa
+aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
+aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
+aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
+aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
+aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
+aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
+aabbddddddddddddddddddddddddddddddddddddddddddddddddddddbbaa
+aabbeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeebbaa
+aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
+aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
+aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
+aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
+aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
+aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
+aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
+aabbfffffffffffffffffffbaaaaaaaaaabbbbbbbbbbbbbbbbbbbbbbbbaa
+aabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+
+a click: stuck tasks Some(Ways); cursor (0, 0); row 3 ? 4   Describe the new parser task 1 was dropped ·… after [?Describe the new parserafter]; row 4 ╭─ Behind task 1 ────────────────────────────────── ✕ ─╮s [╭─ Behind task 1 ────────────────────────────────── ✕ ─╮]
+  wheel: row 9 │    7 Keep the old parser            queued           │m [││]; row 10 │    6 Log requests to a file         needs review     │ [│   6Log requests to a file│]
+b click: 
+  wheel: row 9 │    7 Keep the old parser            queued           │m [││]; row 10 │    6 Log requests to a file         needs review     │ [│   6Log requests to a file│]
+c click: stuck tasks None
+  wheel: row 9 │    7 Keep the old parser            queued           │m [││]; row 10 │    6 Log requests to a file         needs review     │ [│   6Log requests to a file│]
+d click: row 9 │    7 Keep the old parser            queued           │m [││]; row 10 │    6 Log requests to a file         needs review     │ [│   6Log requests to a file│]
+  wheel: row 9 │    7 Keep the old parser            queued           │m [││]; row 10 │    6 Log requests to a file         needs review     │ [│   6Log requests to a file│]
+e click: row 9 │    7 Keep the old parser            queued           │m [││]; row 11 │    5 Add a login page               running          │ [│   5Add a login page│]
+  wheel: row 9 │    7 Keep the old parser            queued           │m [││]; row 10 │    6 Log requests to a file         needs review     │ [│   6Log requests to a file│]
+f click: asks for ["Behind"]; cursor (0, 0); row 19 │ Asking the daemon…                                   │ [│Asking the daemon…│]
+  wheel: row 9 │    7 Keep the old parser            queued           │m [││]; row 10 │    6 Log requests to a file         needs review     │ [│   6Log requests to a file│]

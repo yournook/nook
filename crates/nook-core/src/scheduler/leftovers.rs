@@ -14,8 +14,6 @@ mod tests;
 
 use std::collections::BTreeSet;
 use std::fs;
-use std::io;
-use std::path::Path;
 use std::time::Duration;
 
 use tokio::runtime::Handle;
@@ -32,7 +30,7 @@ use crate::lock::ProjectLock;
 use crate::project::{ProjectName, Registry};
 use crate::task::{Task, TaskId, TaskState};
 use crate::trial;
-use crate::worktree::canonical;
+use crate::worktree::{self, canonical};
 
 /// A task that no longer needs what it made outside of its worktree.
 struct Done {
@@ -60,15 +58,9 @@ fn no_longer_needs(task: &Task) -> bool {
     }
 }
 
-/// Whether nothing is at the path of the worktree. One that only cannot be looked up is not gone,
-/// and neither is one below a link that leads nowhere, such as to a disk that is away.
+/// Whether the worktree is proved to be gone. If nobody can tell, it may still be there.
 fn is_gone(task: &Task) -> bool {
-    let is_missing = |path: &Path| {
-        let found = fs::symlink_metadata(path);
-        found.is_err_and(|error| error.kind() == io::ErrorKind::NotFound)
-    };
-    let nearest = { task.worktree.ancestors() }.find(|path| !is_missing(path));
-    nearest.is_some_and(|nearest| nearest != task.worktree && nearest.is_dir())
+    worktree::is_gone(&task.worktree) == Ok(true)
 }
 
 impl Scheduler {

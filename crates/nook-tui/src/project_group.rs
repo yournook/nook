@@ -475,6 +475,7 @@ impl App {
         self.details.is_some()
             || self.talk.is_some()
             || self.form.is_some()
+            || self.behind.is_some()
             || self.number.is_some()
             || self.agree.is_some()
     }

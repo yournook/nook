@@ -31,7 +31,7 @@ use crate::text::{fit, width, wrap};
 use crate::theme::{BEHIND_A_TASK, BESIDE_THE_LIST, Hue};
 use crate::ui::{Area, Does, Hits, Ui};
 use crate::{
-    agree_view, closed, dialog, form_view, help_view, menu, new_project_view, number,
+    agree_view, behind_view, closed, dialog, form_view, help_view, menu, new_project_view, number,
     project_form_view, projects_view, talk, talk_view, usage,
 };
 
@@ -178,6 +178,7 @@ fn dialogs(app: &mut App, ui: &mut Ui<'_>, area: Rect) -> Option<(u16, u16)> {
     let mut below = area;
     below.take_top(u16::from(app.machine.name().is_some()));
     let cursor = form_view::draw(app, ui, below);
+    let cursor = cursor.or(behind_view::draw(app, ui, below));
     let cursor = cursor.or(project_form_view::draw(app, ui, below));
     new_project_view::draw(app, ui, below);
     menu::draw(app, ui, below);
@@ -988,7 +989,8 @@ fn buttons_of(app: &App, board: &Board<Card>) -> Vec<Button> {
     }
     if let Some(overview) = app.spaces.shown().selected_task() {
         let actions = Action::offered(overview);
-        all.extend(talk::buttons_with(talk::button(overview), &actions));
+        let talk = talk::button(overview);
+        all.extend(talk::buttons_with(talk, overview, &actions));
     }
     if !searches {
         all.push(Button::new(KeyCode::Char('n'), "n", "new"));

@@ -143,9 +143,11 @@ pub enum Trigger {
     ResourcesLow,
     /// An earlier daemon stopped while the checks of the task ran, and this one runs them again.
     ChecksRestarted,
-    /// The conversation in which the user wanted the agent to go on is gone, which may show only
-    /// after the start. They are asked whether to retry the task. If Nook itself let the agent
-    /// go on, it starts a new conversation in the same run instead, without this trigger.
+    /// The agent cannot go on in the conversation in which the user wanted it to, which may show
+    /// only after the start. The conversation is gone, or a variable in the environment decides
+    /// about the login: without that, it goes on again. The user is asked whether to retry the
+    /// task, or to resume it again without the variable. If Nook itself let the agent go on, it
+    /// starts a new conversation in the same run instead, without this trigger.
     ConversationGone,
 }
 
@@ -416,6 +418,7 @@ impl StateChanged {
             retry: None,
             interrupted: trigger == Trigger::Interrupted,
             resumes: matches!(trigger, Trigger::Resume | Trigger::ResumeAtLimit),
+            or_anew: false,
             conversation_gone: trigger == Trigger::ConversationGone,
             agent_in_doubt: false,
             back_from: None,
@@ -443,6 +446,7 @@ impl StateChanged {
             retry: None,
             interrupted: false,
             resumes: false,
+            or_anew: false,
             conversation_gone: false,
             agent_in_doubt: false,
             more_time: Vec::new(),
@@ -488,9 +492,14 @@ impl StateChanged {
         Self { failure, ..self }
     }
 
-    /// This change, with whether the agent goes on in the conversation that it had.
-    pub(crate) fn resuming(self, resumes: bool) -> Self {
-        Self { resumes, ..self }
+    /// This change, with whether the agent goes on in the conversation that it had, and whether it
+    /// starts a new one if that is gone by then.
+    pub(crate) fn resuming(self, resumes: bool, or_anew: bool) -> Self {
+        Self {
+            resumes,
+            or_anew,
+            ..self
+        }
     }
 
     /// This change with `more_time` as the new limits of the gates that did not finish.

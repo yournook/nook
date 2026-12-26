@@ -70,14 +70,18 @@ impl Fixture {
 async fn a_fix_goes_by_its_own_answer_if_an_older_one_arrives_while_it_waits() {
     let fixture = Fixture::with_pull_request("echo mine > code").await;
     fixture.github.set_checks(1, FAILED);
-    let plan = fixture.scheduler.plan_fix(project(), id(1)).await.unwrap();
+    let plan = fixture
+        .scheduler
+        .plan_fix(project(), id(1), 0)
+        .await
+        .unwrap();
     fixture.github.set_checks(1, PASSED);
     let round = fixture.hold("older", fixture.another_round()).await;
     fixture.github.set_checks(1, FAILED);
     let scheduler = fixture.scheduler.clone();
     let script = "echo fixed > code".to_owned();
     let fix = async move {
-        let fix = scheduler.fix(project(), id(1), plan.faults(), script, None);
+        let fix = scheduler.fix(project(), id(1), plan.faults(), script, plan.as_of, None);
         fix.await
     };
     let fix = fixture.hold("newer", fix).await;
@@ -128,7 +132,7 @@ async fn an_answer_is_worked_out_anew_if_an_older_one_is_recorded_while_the_log_
     fixture.github.set_checks(1, FAILED);
     fixture.github.set_job_log(100, "it broke\n");
     let scheduler = fixture.scheduler.clone();
-    let plan = async move { scheduler.plan_fix(project(), id(1)).await };
+    let plan = async move { scheduler.plan_fix(project(), id(1), 0).await };
     let plan = fixture.hold("newer", plan).await;
     fixture.github.hold_next_answer("log");
     fixture.github.hand_out("newer");

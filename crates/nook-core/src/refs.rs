@@ -58,6 +58,7 @@ use crate::lock::ProjectLock;
 use crate::stop::StoppedBy;
 use crate::store::EventStore;
 use crate::task::{Task, TaskId, TaskState};
+use crate::task_git::sparse::PATTERNS;
 use crate::task_git::{TaskGit, file_error, read_if_exists};
 use crate::transition::Trigger;
 use crate::worktree::was_branch_deleted;
@@ -316,7 +317,7 @@ fn stop_project(store: &mut EventStore, id: TaskId, changes: &[RefChange]) -> Re
 
 /// Whether `change` is to a setting that only the worktree of the task has.
 fn is_of_worktree(change: &RefChange) -> bool {
-    change.name == COMMONDIR || change.name.starts_with(WORKTREE_CONFIG)
+    [COMMONDIR, PATTERNS].contains(&&*change.name) || change.name.starts_with(WORKTREE_CONFIG)
 }
 
 /// Records what `changed` for the last run of the task `id`, if there is anything and the run
@@ -453,6 +454,8 @@ fn read_settings(common: &Path, own: &Path) -> Result<BTreeMap<String, String>, 
         // Where the repository is. Git looks for branches through it even if
         // `GIT_COMMON_DIR` is set.
         (own, COMMONDIR),
+        // Says which files of the commit are not in the worktree, so no check sees them.
+        (own, PATTERNS),
     ] {
         if let Some(value) = value_of(&dir.join(file))? {
             settings.insert(file.to_owned(), value);

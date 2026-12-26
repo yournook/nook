@@ -34,6 +34,7 @@ use crate::pull_request::event::samples::{
 };
 use crate::pull_request::rerun::samples::sample_rerun;
 use crate::queue::{Next, Priority};
+use crate::requests::{AskedBy, AskedPart};
 use crate::retry::auto::AutoRetryReport;
 use crate::status::{
     AgentReport, CheckReport, IfResumed, LeftRunning, Operations, OperationsLog, OperationsSource,
@@ -114,6 +115,18 @@ fn sample_details() -> TaskDetails {
                 no_result: vec![sample_no_result()],
             }),
         }],
+        asked: vec![
+            AskedPart {
+                text: "fix it".to_owned(),
+                by: AskedBy::Issue,
+                run: Some(1),
+            },
+            AskedPart {
+                text: "keep the old name".to_owned(),
+                by: AskedBy::User,
+                run: None,
+            },
+        ],
         start: Some(StartedAt {
             commit: "ba5e".to_owned(),
             contains: vec![TaskId::new(5).unwrap(), TaskId::new(6).unwrap()],

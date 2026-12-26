@@ -25,7 +25,7 @@ If you choose a task, the tasks directly before and after it say `before` or `af
 
 - **Needs review is not enough.** The task starts after you approve the other one.
 - **If the other task fails,** this one stays where it is, and every task that does not need it goes on. Once the other one runs again and passes, this one starts by itself.
-- **If you drop or clean the other task,** this one would wait forever, and so would the tasks behind it. They all move to Needs you, with the mark `?`, and Nook does nothing about them by itself. [`C`](actions.md#when-a-task-starts) takes the dependency away or drops the task too, and so do `nook task change 14 --not-after 12` and `nook task drop 14`. A dropped task can also be retried: the others go back to the group Queued at once, and start after it passes.
+- **If you drop or clean the other task,** this one would wait forever, and so would the tasks behind it. They all move to Needs you, with the mark `?`, and Nook does nothing about them by itself. [`B`](stuck-tasks.md) is for all of them at once, and so is `nook task behind 12`: they do not wait for it anymore, wait for another task instead, or are dropped too. For one alone, [`C`](actions.md#when-a-task-starts) takes the dependency away or drops the task too, and so do `nook task change 14 --not-after 12` and `nook task drop 14`. A dropped task can also be retried: the others go back to the group Queued at once, and start after it passes.
 - **If the changes of the other tasks conflict,** this one cannot start, because [it starts with their changes](../task-model.md#where-a-task-starts). It moves to Needs you, and its card names the tasks and the files. Correct one of the tasks, for example in [a conversation](talking.md#a-conversation-about-a-task-that-has-stopped). This one starts by itself if that solved it.
 - **If an issue that blocks this one was closed as not planned** and has no task, nobody will do it. The task moves to Needs you, and its card says `#5 is not planned`. [Remove the blocker on GitHub, reopen it, or drop the task](issues.md#issues-that-block-each-other).
 
@@ -149,7 +149,7 @@ The mark is then `▸`. The setting belongs to you, so the `nook.toml` of a repo
 | `n` | Starts a new task |
 | `i` | [Talks with the agent](talking.md) of the chosen task: goes on with the conversation, or starts one about a task that has stopped |
 | `n`, `N` after `/` | Goes to the next or the previous task that was found. `esc` ends the search, and `n` starts a new task again |
-| `a`, `r`, `s`, `C`, `f`, `t`, `T`, `U`, `c`, `p`, `m`, `X`, `D` | [Does something with the chosen task](actions.md) |
+| `a`, `r`, `s`, `C`, `E`, `f`, `t`, `T`, `U`, `c`, `p`, `m`, `X`, `D` | [Does something with the chosen task](actions.md) |
 | `o` | Shows [what was asked](details.md#what-was-asked) in the details of the chosen task |
 | `O` | Opens the pull request of the chosen task on GitHub, or else its issue |
 | `P` | Shows [what Nook knows about the pull request](pull-requests.md#look-at-a-pull-request-or-an-issue) of the chosen task, or else about its issue |

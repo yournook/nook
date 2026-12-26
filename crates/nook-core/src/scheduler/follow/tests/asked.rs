@@ -92,11 +92,15 @@ async fn after_a_fix_the_prompt_of_the_person_is_there_and_not_that_of_the_fix()
     let fixture = Fixture::with_gate("grep good code");
     let task = fixture.run("echo bad > code").await;
     assert_eq!(task.state, TaskState::Failed);
-    let plan = fixture.scheduler.plan_fix(project(), id(1)).await.unwrap();
+    let plan = fixture
+        .scheduler
+        .plan_fix(project(), id(1), 0)
+        .await
+        .unwrap();
     let script = "echo good > code".to_owned();
     let fix = fixture
         .scheduler
-        .fix(project(), id(1), plan.faults(), script, None);
+        .fix(project(), id(1), plan.faults(), script, 0, None);
     fix.await.unwrap();
     let task = fixture.scheduler.wait(&project(), id(1)).await.unwrap();
     assert_eq!(task.state, TaskState::Passed, "{}", task.reason);

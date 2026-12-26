@@ -8,9 +8,10 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use super::clean::{
-    branch_commit, check_no_changes, delete_branch, forgotten, has_worktree, with_details,
-    worktrees_on,
+    branch_commit, cannot_be_read, check_no_changes, delete_branch, forgotten, has_worktree,
+    with_details, worktrees_on,
 };
+use super::gone::is_gone;
 use super::protocol::{Ended, Problems};
 use super::rest::LEFT;
 use super::teardown::{Teardown, tear_down};
@@ -25,7 +26,7 @@ use crate::pull_request::PullRequestStatus;
 use crate::retry::Found;
 use crate::start::unrecorded;
 use crate::store::EventStore;
-use crate::task::history::{History, Readiness};
+use crate::task::history::History;
 use crate::task::{Task, TaskId, TaskState};
 use crate::task_git::TaskGit;
 use crate::transition::Trigger;
@@ -96,8 +97,9 @@ pub(crate) struct Place<'a> {
 /// # Errors
 ///
 /// Fails if the state of the task does not allow it, if a file that nook copied into the
-/// worktree was edited, as [`History::find_worktree`] does, if the changes cannot be
-/// committed, if the daemon stops during the teardown, and if git cannot remove the worktree.
+/// worktree was edited, as [`History::find_worktree`] does, if nobody can tell whether the
+/// worktree is still there, if the changes cannot be committed, if the daemon stops during the
+/// teardown, and if git cannot remove the worktree.
 pub(crate) fn drop_task(
     store: &mut EventStore,
     place: &Place<'_>,
@@ -125,6 +127,35 @@ pub(crate) fn drop_task(
     let change = StateChanged::new(task.state, Trigger::Drop, with_details(note, details))?;
     let task = store.change_state(id, change)?;
     Ok(Ended::new(task, outcome, problems))
+}
+
+/// What is said of a task that has a worktree, after its name, if [`why_drop_by_itself`] finds one.
+pub(crate) const HAS_WORKTREE: &str =
+    "still has the worktree of an earlier run, so drop it by itself first";
+
+/// Why dropping `task`, which waits to start, has to look after a worktree, to be said after its
+/// name: Git knows one of it, or the one that Nook made is still there, or nobody can tell. If it
+/// is `None`, there is at most its branch, which dropping keeps. The caller holds the
+/// [`ProjectLock`].
+///
+/// # Errors
+///
+/// Fails if git or SQLite fails.
+pub(crate) fn why_drop_by_itself(
+    store: &EventStore,
+    repo: &Path,
+    task: &Task,
+) -> Result<Option<String>, Error> {
+    let is_listed = has_worktree(repo, task)?;
+    // What is there now can be of somebody else if Nook removed its own.
+    if !is_listed && !store.history(task.id)?.has_recorded_worktree() {
+        return Ok(None);
+    }
+    Ok(match is_gone(&task.worktree) {
+        Ok(true) if !is_listed => None,
+        Ok(_) => Some(HAS_WORKTREE.to_owned()),
+        Err(why) => Some(format!("may still have work in its worktree: {why}")),
+    })
 }
 
 /// Removes the worktree that a retry made for the dropped task `id`, before the task goes
@@ -272,16 +303,16 @@ fn save_and_remove(
     let teardown = Some(&place.teardown);
     let is_listed = has_worktree(place.repo, task)?;
     let no_worktree = (DropOutcome::NoWorktree, Problems::default());
-    if !task.worktree.exists() {
+    if !is_listed && !history.has_recorded_worktree() {
+        // What is there now is not of this task.
+        return Ok(no_worktree);
+    }
+    if is_gone(&task.worktree).map_err(|why| cannot_be_read(&task.worktree, &why))? {
         if !is_listed {
             return Ok(no_worktree);
         }
         let problems = tear_down(store, place.repo, task, None, &[], teardown)?;
         return Ok((DropOutcome::WorktreeRemoved { saved: None }, problems));
-    }
-    if history.readiness == Readiness::Removed && !is_listed {
-        // What is there now is not of this task.
-        return Ok(no_worktree);
     }
     if let Some(left) = forgotten(place.repo, task, history)? {
         let problems = Problems {
@@ -300,7 +331,7 @@ fn save_and_remove(
     let left_out = LeftOut::new(&settings, history.placed.as_ref());
     let copies = untouched_copies(&git, task, history, left_out.placed())?;
     let merged = history.bases.merged(&git, &base_commit)?;
-    let recorded = commit(&git, task, &merged, &left_out)?;
+    let recorded = commit(&git, task, &merged, &left_out, &history.expected())?;
     let mut not_committed = left_out.made_in(&task.worktree);
     not_committed.extend(copies);
     let untracked = check_no_changes(&git, &not_committed)?.ours;

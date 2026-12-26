@@ -9,3 +9,9 @@
   "task": 7,
   "prompt": "keep the old name"
 }
+{
+  "type": "resume_task",
+  "project": "app",
+  "task": 7,
+  "or_retry": true
+}

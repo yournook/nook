@@ -1,5 +1,6 @@
 //! The list of everything that can be done on the screen, with its keys.
 
+use nook_core::task::Task;
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use ratatui::layout::Rect;
 
@@ -8,6 +9,7 @@ use crate::app::{App, Group, Layout};
 use crate::canvas::THIN;
 use crate::details::{Details, Pane};
 use crate::parts::control;
+use crate::prompt_form;
 use crate::rerun_ci::in_the_menu;
 use crate::talk::{END, can_start, is_open, place_among};
 use crate::text::fit;
@@ -184,6 +186,7 @@ impl App {
                     Action::RerunCi | Action::Recheck => in_the_menu(action, overview).to_owned(),
                     Action::Resume => "resume the conversation".to_owned(),
                     Action::Retry => "retry in a new one".to_owned(),
+                    Action::Prompt => prompt_form::about(overview.prompt_edit()).to_owned(),
                     Action::Update => "bring in the new changes".to_owned(),
                     Action::PullRequest => match &overview.pull_request {
                         Some(open) => format!("push to PR #{}", open.number),
@@ -192,11 +195,8 @@ impl App {
                     Action::Merge | Action::Close => {
                         let open = overview.pull_request.as_ref();
                         let number = open.map_or(0, |open| open.number);
-                        let verb = if action == Action::Merge {
-                            "merge"
-                        } else {
-                            "close"
-                        };
+                        let closes = action == Action::Close;
+                        let verb = if closes { "close" } else { "merge" };
                         format!("{verb} PR #{number}")
                     }
                     Action::Drop if overview.never_ran() => "cancel".to_owned(),
@@ -220,9 +220,7 @@ impl App {
                 let name = format!("show {}", number.name());
                 entries.push(does("P", KeyCode::Char('P'), name));
             }
-            if overview.note.is_some() {
-                entries.push(does("I", KeyCode::Char('I'), "open an issue from the note"));
-            }
+            entries.extend(self.what_is_left_of(overview));
             if !entries.is_empty() {
                 all.push(Section {
                     title: format!("task {}", overview.id),
@@ -242,6 +240,18 @@ impl App {
             entries: self.ways(),
         });
         all
+    }
+
+    /// What a person can do about the note of a task and the tasks that are stuck with it.
+    fn what_is_left_of(&self, task: &Task) -> Vec<Entry> {
+        let mut entries = Vec::new();
+        if task.note.is_some() {
+            entries.push(does("I", KeyCode::Char('I'), "open an issue from the note"));
+        }
+        if self.has_behind(task) {
+            entries.push(does("B", KeyCode::Char('B'), "plan what is stuck"));
+        }
+        entries
     }
 
     /// The keys that only move, on the screen that is shown.

@@ -11,6 +11,7 @@ use nook_core::limit::{self, GateLimit};
 use nook_core::note_issue::IssueDraft;
 use nook_core::pattern::PathPattern;
 use nook_core::project::ProjectName;
+use nook_core::prompt::Expected;
 use nook_core::protocol::{Request, Response};
 use nook_core::pull_request::{MergeMethod, MergePlan, Plan};
 use nook_core::queue::Turn;
@@ -23,12 +24,14 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use crate::action::Action;
 use crate::app::{App, Bottom, Group, Link};
 use crate::asker::{Answer, Ask, Got, Then, Want};
+use crate::behind::Wants;
 use crate::card::needs_you;
 use crate::field::Field;
 use crate::group_task::ForGroup;
 use crate::issues::{Picker, Way};
 use crate::preview::Preview;
 use crate::project_group::{Card, Entry};
+use crate::prompt_form;
 use crate::reader::Reading;
 use crate::rerun_ci;
 use crate::resume::{ForResume, text_for_retry};
@@ -127,6 +130,8 @@ pub(crate) struct Form {
     run: Option<u32>,
     pub(crate) fix: ForFix,
     pub(crate) resume: ForResume,
+    /// How the user saw the task whose text the dialog changes or adds to.
+    pub(crate) expects: Option<Expected>,
     pub(crate) issue: ForIssue,
     pub(crate) schedule: Schedule,
     /// Where the text of a new task comes from.
@@ -197,6 +202,8 @@ pub(crate) struct ForFix {
     pub(crate) edits: bool,
     /// Whether the text of the user is about what was wrong before.
     pub(crate) is_old: bool,
+    /// The last event of the task that the plan knew from which the text in the field is.
+    pub(crate) as_of: u64,
 }
 
 /// What only the dialog for an issue has. Its text is in [`Form::text`].
@@ -261,6 +268,7 @@ impl Form {
             run: None,
             fix: ForFix::default(),
             resume: ForResume::default(),
+            expects: None,
             issue: ForIssue::default(),
             schedule: Schedule::default(),
             way: Way::Write,
@@ -313,9 +321,10 @@ impl Form {
             Purpose::Act(Action::Change, _) => &[Row::Priority, Row::After],
             Purpose::Act(Action::Retry, _) => &[Row::Text, Row::Agent],
             Purpose::Act(Action::Fix, _) if self.fix.edits => &[Row::Text, Row::Agent],
-            Purpose::Act(Action::Approve | Action::Reject | Action::Close | Action::Drop, _) => {
-                &[Row::Text]
-            }
+            Purpose::Act(
+                Action::Approve | Action::Reject | Action::Prompt | Action::Close | Action::Drop,
+                _,
+            ) => &[Row::Text],
             Purpose::Act(Action::Resume, _) if self.resume.has_field() => &[Row::Text],
             Purpose::Act(Action::PullRequest, _) if self.opens_one() => &[Row::Text, Row::Draft],
             Purpose::Act(Action::Recheck, _) if self.more_time => &[Row::Text],
@@ -450,6 +459,7 @@ impl Form {
             if self.text.text() == self.first {
                 prompt.text().clone_into(&mut self.first);
                 self.text = prompt;
+                self.fix.as_of = plan.as_of;
             } else if is_new {
                 self.fix.is_old = true;
             }
@@ -610,6 +620,8 @@ impl App {
             };
             let why = if let Some(error) = what_is_missing {
                 sentence(&error.to_string())
+            } else if action == Action::Prompt {
+                prompt_form::why_not(overview)
             } else if is_fix {
                 format!("Nothing is wrong with task {id} that its agent could fix.")
             } else if action == Action::Update && !overview.may_need_update() {
@@ -621,8 +633,8 @@ impl App {
             } else {
                 let before = overview.verdict_state();
                 format!(
-                    "Task {id} was {before} before its conversation was gone, so it cannot be \
-                     {done}."
+                    "Task {id} was {before} before its conversation could not go on, so it cannot \
+                     be {done}."
                 )
             };
             self.bottom = Bottom::Wrong(why);
@@ -630,8 +642,10 @@ impl App {
         }
         let first = match action {
             Action::Retry => text_for_retry(overview),
+            Action::Prompt => prompt_form::first(overview),
             _ => String::new(),
         };
+        let expects = prompt_form::seen(overview);
         let number = overview.pull_request.as_ref().map(|open| open.number);
         let schedule = Schedule::of(overview);
         self.open_form(Purpose::Act(action, id), &first, text);
@@ -640,6 +654,9 @@ impl App {
         }
         if let Some(form) = self.form.as_mut().filter(|_| action == Action::Close) {
             form.closes = number;
+        }
+        if let Some(form) = self.form.as_mut().filter(|_| action == Action::Prompt) {
+            form.expects = expects;
         }
     }
 
@@ -743,7 +760,11 @@ impl App {
             }
             Purpose::Act(Action::Fix, task) => {
                 form.fix.plan.said = error.map(Err);
-                Request::PlanFix { project, task }
+                Request::PlanFix {
+                    project,
+                    task,
+                    adds: 0,
+                }
             }
             // The record of the conversation can be gone since the details were read.
             Purpose::Act(Action::Resume, task) => {
@@ -1065,8 +1086,11 @@ impl App {
                     project,
                     task,
                     prompt: (!is_empty).then(|| text.to_owned()),
+                    // The dialog says which of the two it is before.
+                    or_retry: false,
                 }
             }
+            Action::Prompt => return prompt_form::request(form, project, task),
             Action::Retry => {
                 form.resume.ensure_seen()?;
                 Request::RetryTask {
@@ -1177,6 +1201,7 @@ impl App {
             ) => {
                 self.was_refused(form, &project, purpose, &error);
             }
+            (Then::Behind(about), got) => self.behind_answered(about, got),
             (Then::Repositories { form }, Ok(Got::Repositories(found))) => {
                 self.repositories_found(form, Ok(found));
             }
@@ -1236,7 +1261,11 @@ impl App {
         if let Some(open) = self.form.take_if(|open| open.number == form) {
             self.go_on(open, response, goes_on);
         }
-        self.tell_about(project, said(purpose, response, goes_on));
+        let said = said(purpose, response, goes_on);
+        if let (Purpose::Act(Action::Drop, task), Bottom::Message(text)) = (purpose, &said) {
+            self.ask_behind(project.clone(), task, Wants::Offer(text.clone()));
+        }
+        self.tell_about(project, said);
     }
 
     /// Says why the daemon did not do what the dialog `form` asked for: in the dialog,
@@ -1249,6 +1278,11 @@ impl App {
             // wrong by now.
             self.ask_for_plan(&mut open);
             open.run = self.last_run(&open);
+            // The user has read that the task is not as before.
+            let overview = open.task().and_then(|id| self.spaces.shown().live.task(id));
+            if let Some(now) = overview.and_then(prompt_form::seen) {
+                open.expects = Some(now);
+            }
             self.form = Some(open);
             return;
         }
@@ -1291,7 +1325,7 @@ impl App {
                 self.close_talk();
             }
             // The user sees where the task is now.
-            Purpose::Act(Action::Change, _) => return,
+            Purpose::Act(Action::Change | Action::Prompt, _) => return,
             // What it means for the task comes from GitHub, so the user stays here.
             Purpose::Act(Action::Merge | Action::Close, _) => {
                 if task.state.is_closed() {
@@ -1469,6 +1503,9 @@ impl App {
             form.leave_list();
             return;
         }
+        if self.behind.is_some() {
+            return self.behind_key(KeyCode::Esc.into());
+        }
         let (has_text, sending, error) = match (&mut self.form, &mut self.project_form) {
             (Some(form), _) => (form.has_text(), form.sending, &mut form.error),
             (None, Some(form)) => (form.has_text(), form.sending, &mut form.error),
@@ -1512,16 +1549,17 @@ fn request_for_fix(
         return Err("The prompt is empty.".to_owned());
     }
     // The field does not keep every character as it was.
-    let is_changed = text != form.first;
+    let (prompt, as_of) = if text == form.first {
+        (plan.prompt.clone(), plan.as_of)
+    } else {
+        (text.to_owned(), form.fix.as_of)
+    };
     Ok(Request::FixTask {
         project,
         task,
         faults: plan.faults(),
-        prompt: if is_changed {
-            text.to_owned()
-        } else {
-            plan.prompt.clone()
-        },
+        prompt,
+        as_of,
         agent,
     })
 }
@@ -1619,8 +1657,11 @@ fn why_it_waits(task: &TaskReport, for_what: &str) -> String {
 }
 
 /// What a task that does not run yet waits for.
-fn what_it_waits_for(task: &TaskReport) -> &'static str {
+pub(crate) fn what_it_waits_for(task: &TaskReport) -> &'static str {
+    let turn = task.turn.as_deref();
+    let conflict = turn.and_then(|turn| turn.open_conflict(&task.held_back_by));
     match task.state {
+        TaskState::Waiting if conflict.is_some() => "you to solve a conflict",
         TaskState::Waiting => "other tasks",
         _ => hold::lacks(&task.reason).unwrap_or("a slot"),
     }
@@ -1733,6 +1774,7 @@ fn said(purpose: Purpose, response: &Response, goes_on: bool) -> Bottom {
             format!("Task {id} waits for {for_what} and then runs again.")
         }
         Purpose::Act(Action::Retry, _) => format!("Task {id} runs again."),
+        Purpose::Act(Action::Prompt, _) => prompt_form::said(task),
         Purpose::Act(Action::PullRequest, _) => format!("Pushed task {id}."),
         Purpose::Act(Action::Merge, _) if task.state == TaskState::Merged => {
             format!("Merged and closed task {id}. v shows the closed tasks.")
@@ -2023,15 +2065,58 @@ mod tests {
             Err("something else is wrong".to_owned()),
         ));
         plan.faults.remove(0);
+        let knew = plan.as_of;
         plan.prompt = "Another prompt".to_owned();
+        plan.as_of += 1;
 
-        let shown = give_fix_plan(&mut app, Ok(plan));
+        let shown = give_fix_plan(&mut app, Ok(plan.clone()));
 
         assert!(shown.contains("Mine"), "{shown}");
         assert!(
             shown.contains("You wrote this before something else went wrong."),
             "{shown}"
         );
+        // What came between the two plans is not in the text.
+        press(&mut app, KeyCode::Enter);
+        let Request::FixTask { as_of, faults, .. } = only_request(&mut app).2 else {
+            panic!("another request");
+        };
+        assert_eq!((as_of, faults), (knew, plan.faults()));
+    }
+
+    #[test]
+    fn a_fix_that_the_user_leaves_as_it_is_goes_with_what_its_last_plan_knew() {
+        let (mut app, mut plan) = fixing(failed_and_in_conflict());
+        give_fix_plan(&mut app, Ok(plan.clone()));
+        for reverts in [false, true] {
+            if reverts {
+                type_keys(&mut app, "ex");
+            }
+            screen(&mut app, (120, 34));
+            press(&mut app, KeyCode::Enter);
+            let (form, purpose, request) = only_request(&mut app);
+            if !reverts {
+                let sent = matches!(request, Request::FixTask { as_of, .. } if as_of == plan.as_of);
+                assert!(sent, "{request:?}");
+            }
+            app.answered(answers::done(
+                form,
+                app.spaces.shown().project.clone(),
+                purpose,
+                Err("something else is wrong".to_owned()),
+            ));
+            plan.as_of += 1;
+            plan.prompt += "More.\n";
+            give_fix_plan(&mut app, Ok(plan.clone()));
+        }
+
+        // The text is again the one of the plan before.
+        press(&mut app, KeyCode::Backspace);
+        press(&mut app, KeyCode::Enter);
+        let Request::FixTask { as_of, prompt, .. } = only_request(&mut app).2 else {
+            panic!("another request");
+        };
+        assert_eq!((as_of, prompt), (plan.as_of, plan.prompt));
     }
 
     #[test]
@@ -3996,6 +4081,13 @@ mod tests {
                 );
             }
         }
+
+        // Nothing starts it but the user.
+        let conflicted = crate::fixtures::conflicted(1).into();
+        assert_eq!(
+            crate::prompt_form::said(&conflicted),
+            "Changed what task 1 is asked. It still waits for you to solve a conflict."
+        );
     }
 
     #[test]

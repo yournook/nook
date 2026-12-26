@@ -37,6 +37,7 @@
 
 mod account;
 mod agreement;
+mod behind;
 mod check_again;
 mod clean;
 mod close;
@@ -56,6 +57,7 @@ mod old_git;
 mod plan_issues;
 mod project;
 mod projects;
+mod prompt;
 mod pull_request;
 mod push;
 mod queue;

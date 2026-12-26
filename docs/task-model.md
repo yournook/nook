@@ -52,7 +52,7 @@ The table has these triggers for a task that runs again without a person who ret
 | `condition_met_at_limit` | The limit of the plan is over, but there is no free slot | Error | Queued |
 | `resources_low` | There is too little disk space or memory to start the task | Queued | Queued, with that as the reason |
 | `checks_restarted` | The daemon stopped while the gates ran, and the next one runs them again | Verifying | Verifying |
-| `conversation_gone` | A person resumed the task, and the conversation in which the agent was to go on is gone | Preparing, Running | Failed, and a person is asked whether to retry |
+| `conversation_gone` | A person resumed the task, and its agent cannot go on in the conversation: that is gone, or a variable decides about the login | Preparing, Running | Failed, and a person is asked whether to retry, or to resume again without the variable |
 
 These rules hold for them:
 
@@ -72,7 +72,7 @@ The proofs hold only with these details:
 - **An automatic retry in the queue can lose its turn.** If the automatic retries are stopped while it waits, it does not start, and another task can be the next. So Nook looks at this when a task starts, not only when it decides on the retry. If the retry is already Preparing, it goes on.
 - **Two stops are two decisions.** Starting a stopped project again does not allow its automatic retries, if those were stopped too.
 - **A resumed Passed task gives up its verdict.** If its agent changes nothing, the gates run all the same. A conversation or a fix goes back to Passed then.
-- **A lost conversation is no error.** The task is Failed, and what was found about it before the resume holds again. A task that a person rejected still counts as rejected. One that had passed or needed a review is Failed too, and nothing lets it pass more easily than before the resume. Nook does not retry the task by itself, because a person is asked.
+- **A lost conversation is no error.** The same goes for one that is still there, but that a variable stands in the way of. The task is Failed, and what was found about it before the resume holds again. A task that a person rejected still counts as rejected. One that had passed or needed a review is Failed too, and nothing lets it pass more easily than before the resume. Nook does not retry the task by itself, because a person is asked.
 - **Only a person who resumed the task is asked.** If the conversation is gone in an automatic retry, Nook starts a new one in the same run, and there is no `conversation_gone`. The model does not say who started the run in which a conversation is lost. It allows the trigger in every run, so what is proved holds for the fewer cases in which Nook gives it.
 - **An automatic retry is no conversation,** also of a task that was created as one, because nobody may be there. So it needs a slot.
 - **Gates that are to run again wait in a stopped project.** The task stays Verifying, as if the daemon had not stopped. They start from the first gate, and no result from before the stop counts. But a gate that had another result on the same commit before the stop is flaky, so the task needs review. The last gate that ended before the stop is not if a signal killed it, because the signal can be what stopped the daemon.
@@ -166,6 +166,8 @@ Each time that a slot is free, Nook starts:
 - **An urgent task stops nothing.** It starts when a slot is free and nothing else [holds it back](#what-else-holds-a-task-back).
 - **A low task can wait for a long time.** Nook shows for how long, and does not raise its priority.
 - **`nook task change` changes a Waiting or Queued task:** its priority, what it waits for, and its agent. It keeps its age. If nothing holds it back anymore, it is Queued in the same transaction, and starts if there is a slot.
+- **`nook task prompt` changes the text of a task that has not started,** or [adds to its next automatic retry](terminal-ui/prompt.md). The task keeps its place, and the text from before stays in the events.
+- **A task behind one that was dropped or cleaned never starts by itself.** `nook task behind` changes [all the tasks behind it](stuck-tasks.md) in one transaction, or none: they do not wait for it anymore, wait for another task instead, or are dropped too. It touches only Waiting tasks, and refuses a circle, a closed task, and a task that is stuck itself.
 - **Only the priority that you or the labels of the issue gave is recorded,** and which of the two it was. What a task takes over, its place, and what it is stuck behind come from the other tasks each time, so they are never out of date.
 
 The model is in [Order.lean](../formal/Nook/Order.lean), with the proofs. The code has it in [queue.rs](../crates/nook-core/src/queue.rs).

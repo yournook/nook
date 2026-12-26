@@ -25,7 +25,7 @@
     ┃│                                            │ │ run 1  claude-rules                                         │┃
     ┃│                                            │ │ Nook added before the prompt:                               │┃
     ┃│                                            │ │ You work in the repository of a shop.                       │┃───╮
-    ┃╰────────────────────────────────────────────╯ ╰──────────────────────────────────────────────── 1-14 of 23 ─╯┃   │
+    ┃╰────────────────────────────────────────────╯ ╰──────────────────────────────────────────────── 1-14 of 27 ─╯┃   │
     ┃  p Open a pull request   i Talk to the agent                                                                 ┃   │
     ┃                                                                                                              ┃e  │
     ┃  space keys   q close   D drop   t resume   tab next                  j k move  ctrl+d ctrl+u scroll  / find ┃   │

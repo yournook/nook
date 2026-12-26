@@ -19,6 +19,7 @@ use ratatui::layout::Position;
 use crate::accounts::AccountsDialog;
 use crate::agree::AgreeDialog;
 use crate::asker::Ask;
+use crate::behind::BehindForm;
 use crate::card::{Standing, fit_reason, reason, waits_on_pull_request};
 use crate::clipboard::Clipboard;
 use crate::closed::Closed;
@@ -310,6 +311,8 @@ pub(crate) struct App {
     pub(crate) to_session: Vec<Command>,
     /// The dialog that asks before something is done, over everything else.
     pub(crate) form: Option<Form>,
+    /// The dialog about the tasks behind a dropped or cleaned one, never together with another.
+    pub(crate) behind: Option<Box<BehindForm>>,
     /// The dialog that adds, renames, or removes a project. It is never open
     /// together with [`Self::form`]. It is boxed, so that the state of the UI stays
     /// small.
@@ -409,6 +412,7 @@ impl App {
             talk: None,
             to_session: Vec::new(),
             form: None,
+            behind: None,
             project_form: None,
             new_project: None,
             to_trial: Vec::new(),
@@ -790,6 +794,7 @@ impl App {
         }
         // The dialogs are about a task of the board that is left.
         self.form = None;
+        self.behind = None;
         self.number = None;
         self.agree = None;
         self.glance = None;
@@ -973,6 +978,7 @@ mod tests {
                 retry: None,
                 interrupted: false,
                 resumes: false,
+                or_anew: false,
                 conversation_gone: false,
                 agent_in_doubt: false,
                 back_from: None,

@@ -78,17 +78,15 @@ impl Scheduler {
         // Held to the end, so that a queued task does not start meanwhile.
         let running = self.running();
         let running = running.as_ref().ok_or_else(Error::daemon_stopping)?;
-        let state = store.task(id)?.state;
-        match running.controls.get(&(project, id)) {
-            // A task that has just ended can still have its controls.
-            Some(controls) if !state.is_finished() => {
-                // First, as in `interrupt_now`.
-                store.keep_stop(StopOf::User, |of| of == id);
-                controls.interrupt.send_replace(true);
-                Ok(())
-            }
-            _ => Err(not_stoppable(id, state)),
+        if let Some(controls) = running.controls.get(&(project, id))
+            // First, as in `interrupt_now`. A task that has just ended can still have its controls.
+            // Its end does not know of this stop, and Nook may start it again, so the user is told.
+            && store.keep_stop(StopOf::User, |of| of == id)
+        {
+            controls.interrupt.send_replace(true);
+            return Ok(());
         }
+        Err(not_stoppable(id, store.task(id)?.state))
     }
 }
 
@@ -103,7 +101,7 @@ fn not_stoppable(id: TaskId, state: TaskState) -> Error {
 
 #[cfg(test)]
 mod tests {
-    use nook_test_support::{TempHome, run_until_stopped, write_executable};
+    use nook_test_support::{TempHome, run_until_stopped, wait_until_exists, write_executable};
     use tokio::sync::watch;
     use tokio::task::spawn_blocking;
 
@@ -165,9 +163,9 @@ mod tests {
         let home = TempHome::new();
         let agent = home.path().join("agent");
         let [started, go, done] = ["started", "go", "done"].map(|name| home.path().join(name));
+        let waits = wait_until_exists(&format!("{go:?}"));
         let script = format!(
-            "#!/bin/sh\necho x > code\ntouch {started:?}\nuntil [ -e {go:?} ]; do sleep 0.01; \
-             done\ntouch {done:?}\nexit 1\n"
+            "#!/bin/sh\necho x > code\ntouch {started:?}\n{waits}\ntouch {done:?}\nexit 1\n"
         );
         write_executable(&agent, &script);
         let app = App::in_home(

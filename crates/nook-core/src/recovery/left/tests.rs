@@ -313,6 +313,14 @@ fn an_agent_whose_settings_cannot_be_compared_is_not_retried_and_says_why() {
     assert_eq!(ended.reason, "the end; something runs");
     assert_eq!(ended.failure, None);
 
+    // Nor is what the user stopped, whatever Nook can find out.
+    let mut stopped = failed();
+    stopped.store.keep_stop(StopOf::User, |_| true);
+    stopped.break_settings();
+    let ended = stopped.settle();
+    assert_eq!(ended.reason, "the end; the user stopped the task");
+    assert!(ended.interrupted);
+
     // It is not retried anyway, so there is nothing to explain.
     let mut fixture = Fixture::running();
     fixture.keep_end(Trigger::AgentFailed, None);

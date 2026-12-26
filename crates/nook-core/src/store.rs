@@ -24,7 +24,7 @@ mod readable;
 mod refs_read;
 mod stop;
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fs::{DirBuilder, OpenOptions};
 use std::io;
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
@@ -191,6 +191,9 @@ struct Folded {
     tasks: BTreeMap<TaskId, Task>,
     /// Why the project is stopped, if it is.
     stop: Option<Stop>,
+    /// The tasks that the user stopped while the database could not
+    /// [keep](EventStore::keep_stop) that, until their runs have ended.
+    stopped: BTreeSet<TaskId>,
 }
 
 impl Folded {
@@ -532,7 +535,8 @@ impl EventStore {
     /// the [refs](refs_read) that it read are removed with them.
     ///
     /// Whatever starts an agent or a gate records it here first, so this is where a stopped
-    /// project refuses it.
+    /// project refuses it. The end of a run is recorded here too, so this is where a stop by the
+    /// user counts that came at any moment before that.
     fn append(
         &mut self,
         decide: impl FnOnce(&Folded) -> Result<Option<(TaskId, Vec<Event>)>, Error>,
@@ -542,10 +546,11 @@ impl EventStore {
         let (id, events, mut task) = {
             let mut folded = lock(&self.folded);
             folded.catch_up(&tx, path)?;
-            let Some((id, events)) = decide(&folded)? else {
+            let Some((id, mut events)) = decide(&folded)? else {
                 return Ok(None);
             };
             folded.ensure_may_start(&events)?;
+            refs_read::heed_stop(&tx, path, &folded, id, &mut events)?;
             let settled = folded.settle(id, &events)?;
             let events = events.into_iter().map(|event| (id, event));
             let events: Vec<_> = events.chain(settled).collect();
@@ -567,10 +572,14 @@ impl EventStore {
             }
             task = tasks.remove(&id);
         }
-        if task.as_ref().is_some_and(|task| !task.state.is_active()) {
+        let is_over = task.as_ref().is_some_and(|task| !task.state.is_active());
+        if is_over {
             refs_read::forget(&tx, path, id)?;
         }
         tx.commit().in_db(path)?;
+        if is_over {
+            lock(&self.folded).stopped.remove(&id);
+        }
         self.recorded.send_replace(());
         Ok(task)
     }

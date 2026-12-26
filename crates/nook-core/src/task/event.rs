@@ -168,6 +168,20 @@ impl StateChanged {
         self.auto_retry || self.limit_step == Some(LimitStep::Over)
     }
 
+    /// Whether Nook may start the task again by itself after this end of a run: a retry, or a resume
+    /// once the limit of the plan is over. Both need the Git settings to be compared.
+    pub(crate) fn lets_nook_go_on(&self) -> bool {
+        self.failure.is_some() || self.limit_step == Some(LimitStep::Waits)
+    }
+
+    /// Makes this the end of a run whose task the user stopped before it was recorded. What came of
+    /// the run stays as it is, but Nook does not start the task again by itself.
+    pub(crate) fn stop_by_user(&mut self) {
+        (self.failure, self.limit_step) = (None, None);
+        self.interrupted = true;
+        self.reason.push_str("; the user stopped the task");
+    }
+
     /// Whether the user caused this change, so that it is no news to them: they decided,
     /// they interrupted the task, or they ended a conversation that changed nothing,
     /// after which the task is where it was. `talked` is whether the run was a

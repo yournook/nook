@@ -7,7 +7,7 @@ use std::io::Write;
 use std::path::Path;
 use std::time::UNIX_EPOCH;
 
-use nook_test_support::{TempHome, TestRepo, write_executable};
+use nook_test_support::{TempHome, TestRepo, test_is_there, write_executable};
 use tokio::time::{Instant, timeout};
 
 use super::*;
@@ -60,9 +60,10 @@ fn limited(rest: &str) -> App {
     let runs = home.path().join("runs");
     fs::create_dir(&runs).unwrap();
     let dir = runs.to_str().unwrap();
-    let waits = wait_until_exists("\"$run/go\"");
+    let (waits, test_is_there) = (wait_until_exists("\"$run/go\""), test_is_there());
     let script = format!(
-        "#!/bin/sh\nn=1\nwhile ! mkdir '{dir}'/$n 2>/dev/null; do n=$((n+1)); done\n\
+        "#!/bin/sh\nn=1\nwhile ! mkdir '{dir}'/$n 2>/dev/null; do {test_is_there} || exit 1; \
+         n=$((n+1)); done\n\
          run='{dir}'/$n\nprintf '%s\\n' \"$@\" > \"$run/args\"\n\
          printf %s \"$NOOK_HOOK_SECRET\" > \"$run/new\"\nmv \"$run/new\" \"$run/secret\"\n\
          {waits}\n. \"$run/go\"\n"
@@ -306,6 +307,27 @@ async fn an_agent_that_stops_at_the_limit_again_waits_only_for_a_later_end() {
     }
     assert_eq!(task.no_resume(), Some(NoResume::SameLimit));
     assert_eq!(app.planned().await, []);
+}
+
+/// As after a sleep between the stop of the agent and the record of it.
+#[tokio::test]
+async fn a_later_limit_that_is_over_when_it_is_recorded_is_due_at_once() {
+    let app = limited(PASSING);
+    let first = this_second() - hours(6);
+    let stopped = app.stopped_at(1, Some(first)).await;
+    let (id, record) = (stopped.id, app.record_of(1));
+    app.start_as(id, stopped.next_start().unwrap()).await;
+    let later = first + hours(5);
+    app.reach_limit(2, &record, Some(later), STOPS).await;
+
+    let again = app.end(id).await;
+
+    let planned = a_minute_after(later);
+    assert_eq!((again.runs, again.no_resume()), (2, None));
+    assert_eq!(app.planned().await, [(app.project.clone(), id, planned)]);
+    app.start_as(id, planned).await;
+    app.work(3, 1).await;
+    assert_eq!(app.ended(id).await.state, TaskState::Passed);
 }
 
 /// The most urgent one is first, then the one whose limit was over first, and then the older one.

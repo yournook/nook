@@ -77,7 +77,8 @@ After `s`, the task needs you, and `t` still resumes it. If its agent stops at a
 **Nook does not resume the task by itself if:**
 
 - **the end of the limit is not known,** because the agent did not say it.
-- **it stopped at the same limit again.** Nook had resumed the task, and its agent stopped at a limit that ends no later than the one before, or that is over already. Another try would only go around in circles. If the new limit ends later, Nook waits for that.
+- **it stopped at the same limit again.** Nook had resumed the task, and its agent stopped at a limit that ends no later than the one before. Another try would only go around in circles. If the new limit ends later, Nook waits for that. If that is over too by the time Nook records it, for example because the machine slept, the task goes on at once.
+- **it keeps stopping at limits that are over.** Nook starts a task at most 3 times in a row after limits that were over when it recorded them. If the agent then stops at another one, something else is wrong.
 - **a protected Git setting changed** while the agent ran. You have to look at that first.
 - **you turned that off,** with `s` or `nook task no-resume`.
 

@@ -21,7 +21,7 @@ fn stopped(plan: &serde_json::Value, ends: Option<Duration>) -> Task {
     if let (None, Some(stop)) = (ends, &mut stopped.stopped_at_limit) {
         stop.limit.ends_at = None;
     }
-    let wait = serde_json::json!({ "plan": plan, "before": null, "began_after": null });
+    let wait = serde_json::json!({ "plan": plan, "before": null, "began_after": null, "over": 0 });
     Task {
         limit_wait: serde_json::from_value(wait).unwrap(),
         prompt: Some("Sort the search results".to_owned()),
@@ -53,7 +53,8 @@ fn was_due(ago: Duration) -> Task {
     let clock = now() - ago - Duration::from_mins(1);
     let end = clock.duration_since(UNIX_EPOCH).unwrap();
     let end = u64::try_from(end.as_millis()).unwrap();
-    let wait = serde_json::json!({ "plan": { "after": end }, "before": null, "began_after": null });
+    let plan = serde_json::json!({ "after": end });
+    let wait = serde_json::json!({ "plan": plan, "before": null, "began_after": null, "over": 0 });
     Task {
         limit_wait: serde_json::from_value(wait).unwrap(),
         ..over
@@ -246,6 +247,11 @@ fn a_person_reads_in_which_way_the_task_waits_and_whether_it_needs_them() {
         (
             never_resumes("same_limit"),
             "no resume by itself: it stopped at the same limit again · usage limit",
+            true,
+        ),
+        (
+            never_resumes("keeps_stopping"),
+            "no resume by itself: it keeps stopping at limits that are over · usage limit",
             true,
         ),
     ] {

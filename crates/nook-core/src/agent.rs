@@ -228,7 +228,8 @@ struct ToStart<'h, 'a> {
 /// Another run would hide a changed Git setting, so `changed_refs` is awaited and recorded before
 /// that, while the task is still Running. If it fails or `cancel` completes first, no [`Failure`]
 /// is recorded, the task does not wait, and the reason says so. So wherever there is one of them,
-/// the settings were compared.
+/// the settings were compared. If the user stops the task later than that, the store leaves both
+/// out of what it records.
 /// Until then, how the agent ended is kept for the [`recovery`](crate::recovery) after a crash.
 ///
 /// After its prompt, the agent is told how to leave a note ([`crate::note`]). If it left
@@ -1192,6 +1193,7 @@ mod tests {
     use crate::operation::{Hooks, RefWatch, log};
     use crate::reach::Reach;
     use crate::reach::event::samples::sample_reach;
+    use crate::recovery::kept::StopOf;
     use crate::resume::Conversation;
     use crate::step::{End, Ended};
     use crate::stop::StoppedBy;
@@ -2227,6 +2229,62 @@ mod tests {
         assert_eq!(ended.as_deref(), Some(why));
         assert!(!was_interrupted(&unknown.store, unknown.task.id));
         assert_eq!(unknown.undelivered(), ["Do it."]);
+    }
+
+    /// Nook looks at the worktree for a silent agent after it compared the refs, and waits for other
+    /// work in the project before.
+    #[tokio::test]
+    async fn an_agent_that_the_user_stops_while_nook_looks_what_it_left_is_not_retried() {
+        for by in [None, Some(StopOf::Daemon), Some(StopOf::User)] {
+            let (mut told, home) = (Told::new(), TempHome::new());
+            let repo = TestRepo::init(home.path().join("repo"));
+            repo.path().clone_into(&mut told.task.worktree);
+            let fails = "/usr/bin/false".to_owned();
+            told.agent = that_is_told(Some(Kind::new(&OTHER_AGENT)), fails);
+            let id = told.task.id;
+            // The stop comes from another part of the daemon.
+            let mut other = told.fixture.open();
+            let looks = async {
+                if let Some(by) = by {
+                    assert!(other.keep_stop(by, |of| of == id));
+                }
+                false
+            };
+            let supervisor = Supervisor::new();
+            let (store, mut run) = told.parts();
+            let look = || ready(Ok(()));
+            let given = get_ready(&supervisor, store, &mut run, false, pending(), look);
+            let (given, ()) = given.await.unwrap().unwrap();
+            let same = ready(Ok(RefsChanged::default()));
+            let to_start = Ready { run, given };
+            let ran = super::run(
+                &supervisor,
+                store,
+                to_start,
+                pending(),
+                looks,
+                ready(None),
+                same,
+            );
+            let ran = timeout(DEADLINE, ran).await.expect("it ends").unwrap();
+
+            let Ran::Over(ended) = ran else {
+                panic!("it had no conversation");
+            };
+            let events = store.events(id).unwrap();
+            let Event::StateChanged(end) = &events.last().unwrap().event else {
+                panic!("{events:?}");
+            };
+            let is_by_user = by == Some(StopOf::User);
+            let failure = (!is_by_user).then_some(Failure::Agent);
+            assert_eq!(end.failure, failure, "{by:?}: {}", end.reason);
+            assert_eq!(end.interrupted, is_by_user, "{by:?}");
+            // What it says about the agent stays.
+            assert!(end.unused.is_some(), "{by:?}");
+            assert!(ended.reason.starts_with("the agent "), "{}", ended.reason);
+            let says = ended.reason.ends_with("; the user stopped the task");
+            assert_eq!(says, is_by_user, "{}", ended.reason);
+        }
     }
 
     /// Whoever stops a task can remove its worktree too.

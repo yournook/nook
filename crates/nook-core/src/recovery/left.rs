@@ -24,7 +24,6 @@ use crate::branch::ensure_at;
 use crate::config::Failure;
 use crate::error::describe;
 use crate::event::{HeardOfRefs, RefsChanged, RefsRead, StateChanged};
-use crate::limit_wait::LimitStep;
 use crate::paths::NookDir;
 use crate::project::ProjectName;
 use crate::recheck;
@@ -172,10 +171,9 @@ impl Left<'_> {
         let after = " after the agent had finished";
         let mut change = match (ended, stopped) {
             // The user stopped it before it was recorded, so no other run may follow.
-            (Some(ended), Some(StopOf::User)) if goes_on(&ended) => {
-                let reason = format!("{}; the user stopped the task", ended.reason);
-                StateChanged::new(self.task.state, Trigger::Interrupted, reason)?
-                    .with_usage_limit(ended.usage_limit)
+            (Some(mut ended), Some(StopOf::User)) if ended.lets_nook_go_on() => {
+                ended.stop_by_user();
+                ended
             }
             (Some(ended), _) if ended.to != TaskState::Verifying => ended,
             (ended, Some(by)) => self.stop(by, if ended.is_some() { after } else { "" })?,
@@ -193,7 +191,7 @@ impl Left<'_> {
             }
         };
         let compared = not_compared.map(|error| why_not_compared(&error));
-        if goes_on(&change)
+        if change.lets_nook_go_on()
             && let Some(why) = self.still_runs.clone().or(compared)
         {
             (change.failure, change.limit_step) = (None, None);
@@ -282,12 +280,6 @@ impl Left<'_> {
         let change = StateChanged::new(self.task.state, trigger, reason)?;
         Ok(change.out_of_sight(&task_log::run_dir(&logs, self.task.runs)))
     }
-}
-
-/// Whether Nook may start the task again by itself after `end`: a retry, or a resume once the limit
-/// of the plan is over. Both need the Git settings to be compared.
-fn goes_on(end: &StateChanged) -> bool {
-    end.failure.is_some() || end.limit_step == Some(LimitStep::Waits)
 }
 
 #[cfg(test)]

@@ -161,11 +161,12 @@ fn a_task_that_stops_at_a_limit_again_waits_only_for_a_later_end() {
     for (trigger, now, end, next) in [
         (Trigger::ConditionMet, 5_100, 9_000, Some(9_060)),
         (Trigger::ConditionMetAtLimit, 5_100, 9_000, Some(9_060)),
-        // The same end, an earlier one, and one that is over by now.
+        // The same end, and an earlier one.
         (Trigger::ConditionMet, 5_100, 5_000, None),
         (Trigger::ConditionMetAtLimit, 5_100, 4_000, None),
-        (Trigger::ConditionMet, 9_000, 9_000, None),
-        (Trigger::ConditionMet, 8_999, 9_000, Some(9_060)),
+        // A later one, which was recorded only when it was over. The agent stopped long before.
+        (Trigger::ConditionMet, 90_000, 9_000, Some(9_060)),
+        (Trigger::ConditionMetAtLimit, 90_000, 5_001, Some(5_061)),
         // The clock was set back since, so nothing is over by it.
         (Trigger::ConditionMet, 10, 5_000, None),
         // A person did that, so it is no circle.
@@ -188,6 +189,74 @@ fn a_task_that_stops_at_a_limit_again_waits_only_for_a_later_end() {
     later.stop_again(5_100, Trigger::ConditionMet, Some(5_000));
     later.stop_again(5_200, Trigger::Resume, Some(5_000));
     assert_eq!(later.next(), Some(5_060));
+}
+
+#[test]
+fn an_agent_that_names_ends_that_are_over_again_and_again_is_not_started_for_ever() {
+    // The first limit has ended in the second in which it is recorded, like all that follow.
+    let started_three_times = || {
+        let mut told = Told::stopped(1_000, Some(1_000));
+        for now in [2_000, 3_000, 4_000] {
+            assert_eq!(told.next(), Some(now - 1_000 + 60));
+            told.stop_again(now, Trigger::ConditionMet, Some(now));
+        }
+        told
+    };
+    let told = started_three_times();
+    assert_eq!(told.never(), Some(NoResume::KeepsStopping));
+    assert!(!told.task().can_decline_resume());
+    let says = "no resume by itself: it keeps stopping at limits that are over";
+    assert_eq!(told.task().no_resume().unwrap().to_string(), says);
+
+    // A person looked at it, so all of it begins anew.
+    for trigger in [Trigger::Resume, Trigger::Retry] {
+        let mut resumed = started_three_times();
+        resumed.stop_again(5_000, trigger, Some(5_000));
+        for now in [6_000, 7_000, 8_000] {
+            assert!(resumed.next().is_some(), "{trigger} {now}");
+            resumed.stop_again(now, Trigger::ConditionMetAtLimit, Some(now));
+        }
+        assert_eq!(resumed.never(), Some(NoResume::KeepsStopping), "{trigger}");
+    }
+}
+
+#[test]
+fn a_task_that_really_waited_for_a_limit_begins_the_count_of_the_others_anew() {
+    let mut told = Told::stopped(1_000, Some(1_000));
+    told.stop_again(2_000, Trigger::ConditionMet, Some(2_000));
+    told.stop_again(3_000, Trigger::ConditionMet, Some(3_000));
+    // One second is left of it.
+    told.stop_again(3_999, Trigger::ConditionMet, Some(4_000));
+    for now in [5_000, 6_000, 7_000] {
+        told.stop_again(now, Trigger::ConditionMet, Some(now));
+        assert_eq!(told.next(), Some(now + 60));
+    }
+    told.stop_again(8_000, Trigger::ConditionMet, Some(8_000));
+    assert_eq!(told.never(), Some(NoResume::KeepsStopping));
+}
+
+#[test]
+fn a_clock_that_is_set_does_not_let_an_agent_go_around_in_circles() {
+    // Each end is one second after the last one. The clock is set back during the second run, and
+    // the task waits until it is there again.
+    let mut told = Told::stopped(9_000, Some(5_000));
+    let mut starts = 0;
+    while let Some(due) = told.next() {
+        starts += 1;
+        assert!(starts < 100, "it goes around in circles");
+        let now = if starts == 2 { 100 } else { due };
+        told.stop_again(now, Trigger::ConditionMet, Some(5_000 + starts));
+    }
+    assert_eq!(told.never(), Some(NoResume::KeepsStopping));
+    // Two before that, one for the end that seemed to be still to come, and three more.
+    assert_eq!(starts, 6);
+
+    // An agent that names the same end is found by any clock.
+    for now in [1, 5_000, 90_000] {
+        let mut same = Told::stopped(9_000, Some(5_000));
+        same.stop_again(now, Trigger::ConditionMet, Some(5_000));
+        assert_eq!(same.never(), Some(NoResume::SameLimit), "{now}");
+    }
 }
 
 #[test]

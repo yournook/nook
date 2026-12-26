@@ -29,7 +29,8 @@ A task has the field `no_resume` only if its agent stopped at a usage limit and 
 | Value | Why |
 | --- | --- |
 | `time_unknown` | The agent did not say when the limit ends. |
-| `same_limit` | Nook had resumed the task after a limit, and its agent stopped at one that ends no later, or that is over already. |
+| `same_limit` | Nook had resumed the task after a limit, and its agent stopped at one that ends no later. |
+| `keeps_stopping` | Nook had started the task 3 times in a row after limits that were over when it recorded them, and its agent stopped at another one of them. |
 | `settings_changed` | The agent changed a protected Git setting. |
 | `declined` | You turned it off, with `nook task no-resume` or `s`. |
 

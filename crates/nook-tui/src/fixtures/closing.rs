@@ -198,3 +198,39 @@ fn nobody_is_told_how_to_let_a_rule_drop_a_task_that_it_cannot_drop() {
     };
     assert_eq!(shown(&elsewhere), [true, false]);
 }
+
+/// Its card says when Nook goes on, and the details also say what can drop it before that.
+#[test]
+fn a_task_that_waits_for_its_limit_shows_its_closed_pull_request_too() {
+    let waits = super::limit_wait::resumes_after(Duration::from_hours(3));
+    let both = Task {
+        id: id(12),
+        state: waits.state,
+        reason: waits.reason,
+        limit_wait: waits.limit_wait,
+        stopped_at_limit: waits.stopped_at_limit,
+        ..closed_task(true)
+    };
+    assert!(!crate::card::needs_you(&both));
+    let mut board = app(Scheme::Plain, vec![both.clone()]);
+    let board = text(&render(&mut board, 120, 34));
+    assert!(board.contains("resumes at"), "{board}");
+
+    let mut known = results(&both);
+    let why = "Nook could not drop the task yet, and tries again: the disk is full";
+    known.details.rule_put_off = Some(why.to_owned());
+    let mut shown = app(Scheme::Plain, vec![both.clone()]);
+    render(&mut shown, 120, 34);
+    open(&mut shown, known, &named);
+    // From why it stopped to the pull request.
+    press_keys(&mut shown, "jj");
+    let shown = text(&render(&mut shown, 120, 34));
+    for says in [
+        "resumes at",
+        "next: the agent, by itself",
+        "rules about the closed pull request",
+        "Nook drops the task by itself if",
+    ] {
+        assert!(shown.contains(says), "{says}: {shown}");
+    }
+}

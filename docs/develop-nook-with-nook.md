@@ -51,7 +51,7 @@ To talk to the agent instead, add `--interactive`.
 
 - **Add a text when you run a failed task again,** with `T` in the terminal UI, or with `nook task retry <task-id> --prompt "..."`. The agent also gets the first prompt, so write only what to add.
 - **Let the agent go on in the same conversation** after an interruption or for a small correction, with `t` in the terminal UI, or with [`nook task resume <task-id> "..."`](resume.md).
-- **After the error `usage limit`,** [wait until it ends](terminal-ui/usage.md#when-a-limit-is-reached) before you run the task again.
+- **After the error `usage limit`,** you need not do anything: Nook [resumes the task](terminal-ui/usage.md#a-task-that-waits-for-its-limit) once the limit is over. If it does not, `nook status` says why.
 - **Talk with the agent** about a task in any of these states: press `i` [in the terminal UI](terminal-ui/talking.md#a-conversation-about-a-task-that-has-stopped).
 - **Read the log of an earlier run** with `nook task log <task-id> <gate> --run 1`. Without `--run`, it is the log of the latest run that has the gate. It works for `agent` and `setup` too.
 

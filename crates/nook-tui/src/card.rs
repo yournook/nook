@@ -3,8 +3,9 @@
 
 use std::time::SystemTime;
 
+use nook_client::clock::Now;
 pub(crate) use nook_client::text::age;
-use nook_client::text::{WAITS_FOR_YOU, next_start, quiet};
+use nook_client::text::{WAITS_FOR_YOU, next_start, next_start_within, quiet};
 use nook_core::dependency;
 use nook_core::hold;
 use nook_core::note::NOTE_LEFT;
@@ -168,7 +169,7 @@ pub(crate) fn title(overview: &Task) -> &str {
 }
 
 /// What the task is doing, or why it is where it is, as of `now`.
-pub(crate) fn reason(overview: &Task, now: SystemTime) -> String {
+pub(crate) fn reason(overview: &Task, now: Now<'_>) -> String {
     let (text, end) = reason_and_end(overview, now, true);
     text + &end
 }
@@ -176,10 +177,12 @@ pub(crate) fn reason(overview: &Task, now: SystemTime) -> String {
 /// The [`reason`] in two parts, with the number of the pull request in it only if
 /// `names_pull_request`. A card leaves it out where its steps show it. The second part is
 /// what says the most in little room: how long the task has been quiet, such as
-/// ` · quiet 4m`, the task that a gate waits for, or when Nook retries the task.
-fn reason_and_end(overview: &Task, now: SystemTime, names_pull_request: bool) -> (String, String) {
-    let quiet =
-        || quiet(overview.activity, now).map_or_else(String::new, |quiet| format!(" · {quiet}"));
+/// ` · quiet 4m`, the task that a gate waits for, or when Nook starts the task again.
+fn reason_and_end(overview: &Task, now: Now<'_>, names_pull_request: bool) -> (String, String) {
+    let quiet = || {
+        let quiet = quiet(overview.activity, now.at);
+        quiet.map_or_else(String::new, |quiet| format!(" · {quiet}"))
+    };
     let text = match overview.state {
         TaskState::Preparing => "setup".to_owned(),
         TaskState::Running if overview.waits_for_user() => WAITS_FOR_YOU.to_owned(),
@@ -207,8 +210,9 @@ fn reason_and_end(overview: &Task, now: SystemTime, names_pull_request: bool) ->
         TaskState::Failed | TaskState::Error => {
             let note = overview.note.as_ref().map(|_| "note".to_owned());
             let not_started = overview.start_failed.as_ref().map(ToString::to_string);
+            let no_resume = overview.no_resume().map(|why| why.to_string());
             let reason = Some(overview.reason.clone());
-            let said: Vec<_> = { [note, not_started, reason].into_iter() }
+            let said: Vec<_> = { [note, not_started, no_resume, reason].into_iter() }
                 .flatten()
                 .collect();
             let next = overview.next_start().map(|next| next_start(next, now));
@@ -230,7 +234,7 @@ fn reason_and_end(overview: &Task, now: SystemTime, names_pull_request: bool) ->
             .or_else(|| Some(overview.no_room.as_ref()?.reason.clone()))
             .unwrap_or_else(|| hold::without_lack(&overview.reason)),
         TaskState::Cleaned | TaskState::Dropped | TaskState::Merged => overview.reason.clone(),
-        TaskState::Passed => passed_reason(overview, now, names_pull_request),
+        TaskState::Passed => passed_reason(overview, now.at, names_pull_request),
     };
     (text, String::new())
 }
@@ -244,7 +248,7 @@ const SHORTEST_BEFORE_QUIET: usize = 12;
 /// a task waits for is said in fewer words.
 pub(crate) fn fit_reason(
     overview: &Task,
-    now: SystemTime,
+    now: Now<'_>,
     room: usize,
     names_pull_request: bool,
 ) -> String {
@@ -263,7 +267,10 @@ pub(crate) fn fit_reason(
     let before = room.saturating_sub(width(&end));
     let is_cut = width(&text) > before;
     match end.strip_prefix(" · ") {
-        Some(quiet) if is_cut && before < SHORTEST_BEFORE_QUIET => fit(quiet, room),
+        Some(end) if is_cut && before < SHORTEST_BEFORE_QUIET => match overview.next_start() {
+            Some(next) => fit(&next_start_within(next, now, room), room),
+            None => fit(end, room),
+        },
         _ if before == 0 => fit(end.trim_start(), room),
         _ => fit(&text, before) + &end,
     }
@@ -414,7 +421,7 @@ pub(crate) fn draw(
     (overview, project): (&Task, Option<&str>),
     chosen: bool,
     relations: Relations,
-    now: SystemTime,
+    now: Now<'_>,
 ) {
     if area.width < 6 {
         return;
@@ -438,7 +445,7 @@ pub(crate) fn draw(
     let side = relations.side;
     let (age, age_style) = match side {
         Some(side) => (format!(" {} ", side.word()), theme.bold(Hue::Blue)),
-        None => (format!(" {} ", age(overview.state_since, now)), dim),
+        None => (format!(" {} ", age(overview.state_since, now.at)), dim),
     };
     // The mark, and a line before the age and after it.
     let room = usize::from(inside.width).saturating_sub(6 + width(&age));
@@ -553,7 +560,7 @@ mod tests {
 
     #[test]
     fn a_task_that_runs_says_how_long_it_is_quiet() {
-        let said = |overview, seconds| reason(&quiet_for(overview, seconds), now());
+        let said = |overview, seconds| reason(&quiet_for(overview, seconds), here());
         let agent = || task(1, TaskState::Running, "ready", 600);
         let talk = || Task {
             interactive: true,
@@ -583,20 +590,20 @@ mod tests {
     #[test]
     fn the_name_of_a_gate_is_cut_before_how_long_it_is_quiet() {
         let gate = quiet_for(verifying(1, (2, 4, "integration"), 600), 240);
-        let fitted = |room| fit_reason(&gate, now(), room, true);
+        let fitted = |room| fit_reason(&gate, here(), room, true);
         assert_eq!(fitted(35), "gate 2 of 4: integration · quiet 4m");
         assert_eq!(fitted(34), "gate 2 of 4: integrati… · quiet 4m");
         assert_eq!(fitted(23), "gate 2 of 4… · quiet 4m");
         assert_eq!(fitted(22), "quiet 4m");
         let agent = quiet_for(task(1, TaskState::Running, "ready", 600), 240);
-        let fitted = |room| fit_reason(&agent, now(), room, true);
+        let fitted = |room| fit_reason(&agent, here(), room, true);
         assert_eq!(fitted(26), "the agent works · quiet 4m");
         assert_eq!(fitted(25), "the agent wor… · quiet 4m");
         assert_eq!(fitted(16), "quiet 4m");
         for (language, name) in LANGUAGES {
             let gate = quiet_for(verifying(1, (2, 4, name), 600), 240);
             for room in 0..60 {
-                let text = fit_reason(&gate, now(), room, true);
+                let text = fit_reason(&gate, here(), room, true);
                 assert!(width(&text) <= room, "{language}, {room}: {text}");
                 let is_whole = text.ends_with("quiet 4m");
                 assert_eq!(is_whole, room >= 8, "{language}, {room}: {text}");
@@ -630,7 +637,7 @@ mod tests {
                 note: Some("the docs are wrong".to_owned()),
                 ..task(7, state, text, 1)
             };
-            reason(&overview, now())
+            reason(&overview, here())
         };
         let left = "the agent left a note: the docs are wrong";
         for (text, expected) in [
@@ -659,7 +666,7 @@ mod tests {
             assert_eq!(said(state, "why"), "why");
         }
         let without = task(7, TaskState::Failed, "exit code 1", 1);
-        assert_eq!(reason(&without, now()), "exit code 1");
+        assert_eq!(reason(&without, here()), "exit code 1");
     }
 
     #[test]
@@ -668,8 +675,8 @@ mod tests {
         assert_eq!(Standing::of(&planned).group, Some(Group::Queued));
         assert_eq!(Standing::of(&planned).mark, Mark::Still("✗"));
         assert_eq!(steps(&planned), "✓agent ✗gates ·you ·PR");
-        assert_eq!(reason(&planned, now()), "test: exit code 1 · retry in 40s");
-        assert_eq!(fit_reason(&planned, now(), 14, true), "retry in 40s");
+        assert_eq!(reason(&planned, here()), "test: exit code 1 · retry in 40s");
+        assert_eq!(fit_reason(&planned, here(), 14, true), "retry in 40s");
         let error = Task {
             state: TaskState::Error,
             ..planned.clone()
@@ -682,7 +689,7 @@ mod tests {
         ] {
             assert_eq!(Standing::of(&left).group, Some(Group::NeedsYou));
             assert_eq!(steps(&left), "✓agent ✗gates ?you ·PR");
-            assert_eq!(reason(&left, now()), "test: exit code 1");
+            assert_eq!(reason(&left, here()), "test: exit code 1");
         }
 
         let not_started = Task {
@@ -694,7 +701,7 @@ mod tests {
         };
         assert_eq!(Standing::of(&not_started).group, Some(Group::NeedsYou));
         assert_eq!(
-            reason(&not_started, now()),
+            reason(&not_started, here()),
             "no retry yet: no agent · test: exit code 1"
         );
     }
@@ -714,16 +721,16 @@ mod tests {
 
     #[test]
     fn the_reason_of_a_task_that_works_says_what_it_does() {
-        let reason_of = |state| reason(&task(1, state, "recorded", 1), now());
+        let reason_of = |state| reason(&task(1, state, "recorded", 1), here());
 
         assert_eq!(reason_of(TaskState::Preparing), "setup");
         assert_eq!(reason_of(TaskState::Running), "the agent works");
         assert_eq!(
-            reason(&verifying(1, (2, 4, "lint"), 1), now()),
+            reason(&verifying(1, (2, 4, "lint"), 1), here()),
             "gate 2 of 4: lint"
         );
         assert_eq!(
-            reason(&task(1, TaskState::Verifying, "recorded", 1), now()),
+            reason(&task(1, TaskState::Verifying, "recorded", 1), here()),
             "verifying"
         );
     }
@@ -740,10 +747,10 @@ mod tests {
         };
 
         let said = "waits for task 12 (needs review), task 3 (failed)";
-        assert_eq!(reason(&waiting, now()), said);
+        assert_eq!(reason(&waiting, here()), said);
         assert_eq!(Standing::of(&waiting).mark, Mark::Still("·"));
         assert_eq!(steps(&waiting), "·agent ·gates ·you ·PR");
-        let fitted = |room| fit_reason(&waiting, now(), room, true);
+        let fitted = |room| fit_reason(&waiting, here(), room, true);
         assert_eq!(fitted(49), "task 12 needs review · task 3 failed");
         assert_eq!(fitted(14), "task 12 needs…");
         // The user has to act on those, not on this one.
@@ -756,12 +763,15 @@ mod tests {
         let no_room = Some(Box::new(full_disk()));
         let mut queued = task(2, TaskState::Queued, "waiting for space on the disk", 1);
         // There is room again, and a slot or something else is what it waits for now.
-        assert_eq!(reason(&queued, now()), "waiting for its turn");
-        assert_eq!(fit_reason(&queued, now(), 60, true), "waiting for its turn");
+        assert_eq!(reason(&queued, here()), "waiting for its turn");
+        assert_eq!(
+            fit_reason(&queued, here(), 60, true),
+            "waiting for its turn"
+        );
         queued.no_room.clone_from(&no_room);
         let said = "the disk of ~/.nook has 3.1 GB free, and min_free_disk is 5 GB";
-        assert_eq!(reason(&queued, now()), said);
-        let fitted = |room| fit_reason(&queued, now(), room, true);
+        assert_eq!(reason(&queued, here()), said);
+        let fitted = |room| fit_reason(&queued, here(), room, true);
         assert_eq!(fitted(said.len()), said);
         assert_eq!(fitted(said.len() - 1), "3.1 GB free on ~/.nook");
         assert_eq!(fitted(16), "3.1 GB free on …");
@@ -771,7 +781,7 @@ mod tests {
             no_room,
             ..same_files(2, 1)
         };
-        let fitted = |room| fit_reason(&same_files, now(), room, true);
+        let fitted = |room| fit_reason(&same_files, here(), room, true);
         assert_eq!(fitted(60), "task 1 runs and may change the same files");
         assert!(fitted(20).starts_with("task 1 runs"));
     }
@@ -783,7 +793,7 @@ mod tests {
             ..conflicted(4)
         };
         let said = "the changes of task 2 and task 3 conflict in src/lib.rs";
-        assert_eq!(fit_reason(&blocked, now(), 60, true), said);
+        assert_eq!(fit_reason(&blocked, here(), 60, true), said);
         assert_eq!(Standing::of(&blocked).group, Some(Group::NeedsYou));
     }
 
@@ -792,11 +802,11 @@ mod tests {
         let first = stuck(2, (1, TaskState::Dropped));
         let second = stuck(3, (2, TaskState::Waiting));
 
-        assert_eq!(reason(&first, now()), "waits for task 1 (dropped)");
+        assert_eq!(reason(&first, here()), "waits for task 1 (dropped)");
         let said = "waits for task 2 (waiting), stuck behind task 1 (dropped)";
-        assert_eq!(reason(&second, now()), said);
+        assert_eq!(reason(&second, here()), said);
         // A card has little room, so the task that was dropped comes first there.
-        let fitted = |stuck, room| fit_reason(stuck, now(), room, true);
+        let fitted = |stuck, room| fit_reason(stuck, here(), room, true);
         assert_eq!(fitted(&first, 36), "task 1 was dropped");
         assert_eq!(fitted(&second, 36), "task 1 was dropped · after task 2");
         for stuck in [first, second] {
@@ -826,26 +836,26 @@ mod tests {
             ),
         ] {
             let waiting = waiting(status);
-            assert_eq!(reason(&waiting, now()), format!("waits for {says}"));
+            assert_eq!(reason(&waiting, here()), format!("waits for {says}"));
             assert_eq!(Standing::of(&waiting).group, Some(group));
         }
     }
 
     #[test]
     fn a_task_whose_gate_waits_stands_still_and_says_for_which_task() {
-        let here = waiting(21, "mutants", None, 1);
-        assert_eq!(reason(&here, now()), "mutants waits for task 19");
-        assert_eq!(Standing::of(&here).mark, Mark::Still("·"));
-        assert_eq!(steps(&here), "✓agent ·gates ·you ·PR");
+        let near = waiting(21, "mutants", None, 1);
+        assert_eq!(reason(&near, here()), "mutants waits for task 19");
+        assert_eq!(Standing::of(&near).mark, Mark::Still("·"));
+        assert_eq!(steps(&near), "✓agent ·gates ·you ·PR");
 
         let elsewhere = waiting(21, "mutants", Some("web"), 1);
-        let said = reason(&elsewhere, now());
+        let said = reason(&elsewhere, here());
         assert_eq!(said, "mutants waits for task 19 of web");
     }
 
     #[test]
     fn the_name_of_a_gate_that_waits_is_cut_before_the_task_that_it_waits_for() {
-        let fitted = |of, room| fit_reason(&waiting(21, "mutants", of, 1), now(), room, true);
+        let fitted = |of, room| fit_reason(&waiting(21, "mutants", of, 1), here(), room, true);
         assert_eq!(fitted(None, 25), "mutants waits for task 19");
         assert_eq!(fitted(None, 24), "mutan… waits for task 19");
         assert_eq!(fitted(None, 19), "… waits for task 19");
@@ -858,17 +868,17 @@ mod tests {
 
         for (language, name) in LANGUAGES {
             for room in 0..60 {
-                let text = fit_reason(&waiting(21, name, None, 1), now(), room, true);
+                let text = fit_reason(&waiting(21, name, None, 1), here(), room, true);
                 assert!(width(&text) <= room, "{language}, {room}: {text}");
                 let is_whole = text.ends_with("waits for task 19");
                 assert_eq!(is_whole, room >= 17, "{language}, {room}: {text}");
             }
         }
         let hostile = waiting(21, "a\u{1b}[31m\u{202e}b", None, 1);
-        let text = fit_reason(&hostile, now(), 60, true);
+        let text = fit_reason(&hostile, here(), 60, true);
         assert_eq!(text, r"a\u{1b}[31m\u{202e}b waits for task 19");
         let other = task(1, TaskState::Error, "agent: exit code 1", 1);
-        assert_eq!(fit_reason(&other, now(), 8, true), "agent: …");
+        assert_eq!(fit_reason(&other, here(), 8, true), "agent: …");
     }
 
     #[test]
@@ -880,7 +890,7 @@ mod tests {
             TaskState::Failed,
             TaskState::Error,
         ] {
-            assert_eq!(reason(&task(1, state, "recorded", 1), now()), "recorded");
+            assert_eq!(reason(&task(1, state, "recorded", 1), here()), "recorded");
         }
     }
 
@@ -904,7 +914,7 @@ mod tests {
                 push_failed: Some(failed.clone()),
                 ..task(1, TaskState::Passed, "recorded", 1)
             };
-            assert_eq!(reason(&overview, now()), says);
+            assert_eq!(reason(&overview, here()), says);
             assert_eq!(Standing::of(&overview).group, Some(Group::Ready));
         }
     }
@@ -919,7 +929,7 @@ mod tests {
             }),
             ..task(1, TaskState::Passed, "recorded", 1)
         };
-        assert_eq!(reason(&overview, now()), "no PR: git merge failed");
+        assert_eq!(reason(&overview, here()), "no PR: git merge failed");
         assert_eq!(Standing::of(&overview).group, Some(Group::NeedsYou));
     }
 
@@ -935,7 +945,7 @@ mod tests {
                 pull_request: Some(pull_request(1)),
                 ..task(1, TaskState::Passed, "recorded", 1)
             };
-            assert_eq!(reason(&overview, now()), says);
+            assert_eq!(reason(&overview, here()), says);
             let steps = super::steps(&overview, still(Scheme::Plain), "");
             assert_eq!(steps[3].0, step);
         }
@@ -1084,7 +1094,7 @@ mod tests {
         let mut buffer = Buffer::empty(area);
         draw_in(&mut buffer, still(Scheme::Plain), |ui| {
             let relations = Relations::default();
-            draw(ui, area, (overview, None), chosen, relations, now());
+            draw(ui, area, (overview, None), chosen, relations, here());
         });
         (0..w).map(|x| buffer[(x, 0)].symbol()).collect()
     }
@@ -1095,7 +1105,14 @@ mod tests {
         let mut buffer = Buffer::empty(area);
         draw_in(&mut buffer, still(Scheme::Plain), |ui| {
             let relations = Relations::default();
-            draw(ui, area, (overview, Some(project)), false, relations, now());
+            draw(
+                ui,
+                area,
+                (overview, Some(project)),
+                false,
+                relations,
+                here(),
+            );
         });
         (0..w).map(|x| buffer[(x, 0)].symbol()).collect()
     }
@@ -1302,7 +1319,7 @@ mod tests {
 
             // The verdict of the task does not change.
             assert_eq!(overview.state, TaskState::Passed);
-            assert_eq!(reason(&overview, now()), says);
+            assert_eq!(reason(&overview, here()), says);
             assert_eq!(Standing::of(&overview).mark, Mark::Still("?"), "{says}");
             assert_eq!(Standing::of(&overview).hue, Hue::Yellow, "{says}");
             assert!(waits_on_pull_request(&overview), "{says}");
@@ -1398,7 +1415,7 @@ mod tests {
         for (status, says, step, hue) in cases {
             let overview = with_status(1, status, 60);
 
-            assert_eq!(reason(&overview, now()), says);
+            assert_eq!(reason(&overview, here()), says);
             assert_eq!(Standing::of(&overview).mark, Mark::Still("✓"), "{says}");
             assert_eq!(Standing::of(&overview).hue, Hue::Green, "{says}");
             assert_eq!(Standing::of(&overview).group, Some(Group::Ready), "{says}");
@@ -1434,7 +1451,7 @@ mod tests {
             (&draft, "PR #40 draft", Hue::Yellow),
         ] {
             assert_eq!(steps(overview), "✓agent ✓gates -you ·PR");
-            assert_eq!(reason(overview, now()), says);
+            assert_eq!(reason(overview, here()), says);
             let styles = super::steps(overview, look, "");
             assert_eq!(styles[3].1, theme.fg(hue), "{says}");
         }
@@ -1453,7 +1470,7 @@ mod tests {
         };
         for status in [unregistered, undecided] {
             let overview = with_status(1, status, 60);
-            let said = reason(&overview, now());
+            let said = reason(&overview, here());
             assert_eq!(said, "PR #40 ▸ waits for GitHub");
             assert!(!said.contains("passed") && !said.contains('✓'), "{said}");
             assert_eq!(steps(&overview), "✓agent ✓gates -you ▸PR");
@@ -1469,7 +1486,7 @@ mod tests {
             ..with_status(1, status, 60)
         };
 
-        assert_eq!(reason(&overview, now()), "PR #40 lacks the last commit");
+        assert_eq!(reason(&overview, here()), "PR #40 lacks the last commit");
         assert_eq!(Standing::of(&overview).group, Some(Group::Ready));
         assert_eq!(steps(&overview), "✓agent ✓gates -you ·PR");
         // A pull request that is closed lacks the commit, but needs the user.
@@ -1503,7 +1520,7 @@ mod tests {
 
     #[test]
     fn a_card_says_how_long_ago_github_last_answered() {
-        let read = |overview: &Task| reason(overview, now());
+        let read = |overview: &Task| reason(overview, here());
         let quiet = unreachable_for(with_status(1, github(), 60), 12 * 60 + 30);
         let asks = unreachable_for(
             with_status(
@@ -1535,7 +1552,7 @@ mod tests {
         let area = Rect::new(0, 0, w, CARD_HEIGHT);
         let mut buffer = Buffer::empty(area);
         draw_in(&mut buffer, still(Scheme::Plain), |ui| {
-            draw(ui, area, (overview, None), false, relations, now());
+            draw(ui, area, (overview, None), false, relations, here());
         });
         (0..CARD_HEIGHT)
             .map(|y| (0..w).map(|x| buffer[(x, y)].symbol()).collect())
@@ -1692,7 +1709,7 @@ mod tests {
         }
         // Without the number, they fit in 16 columns.
         for room in 0..40 {
-            let text = fit_reason(&overview, now(), room, false);
+            let text = fit_reason(&overview, here(), room, false);
             assert!(width(&text) <= room, "{room}: {text}");
             assert_eq!(text == "✓ ready to merge", room >= 16, "{room}: {text}");
         }
@@ -1709,7 +1726,7 @@ mod tests {
         assert_eq!(Standing::of(&merged).group, None);
         assert_eq!(Standing::of(&merged).mark, Mark::Still("✓"));
         assert_eq!(Standing::of(&merged).hue, Hue::Mauve);
-        assert_eq!(reason(&merged, now()), "PR #38");
+        assert_eq!(reason(&merged, here()), "PR #38");
         assert_eq!(steps(&merged), "✓agent ✓gates -you ✓PR");
     }
 }

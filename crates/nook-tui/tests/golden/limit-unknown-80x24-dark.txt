@@ -1,0 +1,110 @@
+ nook app  ? help                                       1 need you  0/4 running
+ Needs you 1
+ ▌! 1   Sort the search results           no resume by itself: the end of t… 1m
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  space keys   enter open   i talk   t resume   T retry   c recheck   D drop
+--- styles
+0:0-0 on panel
+0:1-4 mauve on panel bold
+0:5-5 on panel
+0:6-8 on panel bold
+0:9-9 on panel
+0:10-10 on surface
+0:11-11 yellow on surface bold
+0:12-17 on surface
+0:18-54 on panel
+0:55-55 on yellow
+0:56-56 ink on yellow bold
+0:57-57 on yellow
+0:58-61 ink on yellow bold
+0:62-62 on yellow
+0:63-65 ink on yellow bold
+0:66-66 on yellow
+0:67-67 on panel
+0:68-70 dim on panel
+0:71-71 on panel
+0:72-78 dim on panel
+0:79-79 on panel
+1:1-5 yellow bold
+1:7-9 yellow bold
+1:11-11 dim
+2:0-0 on surface
+2:1-1 red on surface
+2:2-2 red on surface bold
+2:3-3 on surface
+2:4-4 dim on surface
+2:5-7 on surface
+2:8-11 on surface bold
+2:12-12 on surface
+2:13-15 on surface bold
+2:16-16 on surface
+2:17-22 on surface bold
+2:23-23 on surface
+2:24-30 on surface bold
+2:31-41 on surface
+2:42-43 red on surface
+2:44-44 on surface
+2:45-50 red on surface
+2:51-51 on surface
+2:52-53 red on surface
+2:54-54 on surface
+2:55-61 red on surface
+2:62-62 on surface
+2:63-65 red on surface
+2:66-66 on surface
+2:67-69 red on surface
+2:70-70 on surface
+2:71-72 red on surface
+2:73-73 on surface
+2:74-75 red on surface
+2:76-76 on surface
+2:77-78 dim on surface
+2:79-79 on surface
+23:0-0 on panel
+23:1-1 on surface
+23:2-6 yellow on surface bold
+23:7-12 on surface
+23:13-13 on panel
+23:14-14 on surface
+23:15-19 yellow on surface bold
+23:20-25 on surface
+23:26-26 on panel
+23:27-27 on surface
+23:28-28 yellow on surface bold
+23:29-34 on surface
+23:35-35 on panel
+23:36-36 on surface
+23:37-37 yellow on surface bold
+23:38-45 on surface
+23:46-46 on panel
+23:47-47 on surface
+23:48-48 yellow on surface bold
+23:49-55 on surface
+23:56-56 on panel
+23:57-57 on surface
+23:58-58 yellow on surface bold
+23:59-67 on surface
+23:68-68 on panel
+23:69-69 on surface
+23:70-70 yellow on surface bold
+23:71-76 on surface
+23:77-79 on panel

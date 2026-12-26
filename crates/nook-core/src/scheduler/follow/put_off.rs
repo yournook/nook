@@ -28,6 +28,8 @@ pub(crate) struct PutOffs(HashMap<(ProjectName, TaskId), PutOff>);
 pub(in crate::scheduler) struct PutOff {
     /// What GitHub could not read.
     pub(super) unread: Option<String>,
+    /// Whether a rule asked for a drop that has not been done, also if none was tried yet.
+    is_asked: bool,
     /// The drop that did not work.
     drop: Option<DropPutOff>,
     /// The refusal that could not be recorded.
@@ -102,6 +104,7 @@ impl PutOff {
     /// Notes that `rule` asks for a drop now. What is known about a drop for another one, or for
     /// the same one because of somebody else, says nothing about that.
     pub(super) fn is_asked_by(&mut self, rule: &AppliedRule) {
+        self.is_asked = true;
         self.drop.take_if(|drop| drop.rule != *rule);
     }
 
@@ -165,6 +168,7 @@ impl PutOff {
     /// Forgets the drop, because it was done or because no rule asks for it now.
     pub(super) fn forget_drop(&mut self) {
         self.drop = None;
+        self.is_asked = false;
     }
 }
 
@@ -199,6 +203,13 @@ impl Scheduler {
             Some((*id, refused.left.clone()))
         });
         refused.collect()
+    }
+
+    /// Whether a rule asked for the drop of the task `id`, which is still to be done.
+    pub(in crate::scheduler) fn is_to_be_dropped(&self, project: &ProjectName, id: TaskId) -> bool {
+        let put_offs = self.0.put_offs.borrow();
+        let put_off = put_offs.0.get(&(project.clone(), id));
+        put_off.is_some_and(|put_off| put_off.is_asked)
     }
 
     /// Why no rule has decided about the task `id` yet, if something is in the way that Nook

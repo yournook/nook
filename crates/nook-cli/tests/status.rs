@@ -134,6 +134,7 @@ impl Fixture {
             let prompted = AgentPrompted {
                 agent: agent.to_owned(),
                 prompt: whole.to_owned(),
+                anew_because: None,
             };
             store.record_agent_prompt(id, prompted).expect("recorded");
         }
@@ -187,8 +188,7 @@ impl Fixture {
             let observed = Event::PullRequestObserved(Box::new(status));
             let unreachable = unreachable.map(Event::PullRequestUnreachable);
             for event in [observed].into_iter().chain(unreachable) {
-                let recorded = store.record_about_pull_request(id, &pull_request, event);
-                recorded.expect("recorded");
+                { store.record_about_pull_request(id, &pull_request, event) }.expect("recorded");
             }
         }
         if let Some(decision) = task.decision {

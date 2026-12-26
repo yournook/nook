@@ -143,6 +143,7 @@ impl Fixture {
             prompt: Some("a prompt"),
             conversation: None,
             if_gone: None,
+            anew_because: None,
             environment: &environment,
             logs: &logs,
             hooks: &Hooks::new(&self.nook, Stores::new(self.nook.clone())),
@@ -150,6 +151,7 @@ impl Fixture {
             watch: &Watch::default(),
             accounts: &Accounts::new(self.nook.clone(), Environment::default()),
             during: None,
+            look: agent::LOOK,
         };
         let (store, never, look) = (&mut self.store, std::future::pending(), || {
             std::future::ready(Ok(()))
@@ -168,9 +170,10 @@ impl Fixture {
         );
         // Longer than the agent may run.
         let ran = timeout(LONG * 2, ran).await.expect("it ends");
-        let Ran::Over(task) = ran.unwrap() else {
+        let Ran::Over { task, is_compared } = ran.unwrap() else {
             panic!("it has no conversation to leave");
         };
+        assert!(!is_compared, "the caller does that before it commits");
         assert_eq!(task.state, TaskState::Verifying, "{}", task.reason);
         (*task, git)
     }

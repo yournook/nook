@@ -5,16 +5,20 @@ use std::path::PathBuf;
 use nook_test_support::{TempHome, TestRepo, git};
 
 use super::{Left, MAX_RESTARTS};
+use crate::Error;
 use crate::config::Failure;
 use crate::event::{
-    BuiltOn, CommitRecorded, DiffSummary, Event, HeardOfRefs, RefChange, RefsChanged, StateChanged,
-    TaskCreated, Update,
+    BuiltOn, CommitRecorded, DiffSummary, Event, HeardOfRefs, ProcessGroupStarted, RefChange,
+    RefsChanged, StateChanged, TaskCreated, Update,
 };
+use crate::limit_wait::NoResume;
 use crate::paths::NookDir;
 use crate::project::ProjectName;
 use crate::recovery::kept::StopOf;
+use crate::recovery::{record_kept_end, recover};
 use crate::refs::{Snapshot, note};
 use crate::store::EventStore;
+use crate::task::event::samples::sample_limit;
 use crate::task::{Task, TaskId, TaskState};
 use crate::task_git::TaskGit;
 use crate::transition::Trigger;
@@ -126,6 +130,23 @@ impl Fixture {
         self.store.keep_end(self.id, &end);
     }
 
+    /// The daemon still kept that the agent stopped at a limit of its plan, whose end is known.
+    fn keep_limit(&mut self) {
+        let end = StateChanged::new(TaskState::Running, Trigger::AgentFailed, "limit".to_owned());
+        let end = end.unwrap().with_usage_limit(Some(sample_limit()));
+        self.store.keep_end(self.id, &end.waiting_for_limit(true));
+    }
+
+    /// The setup or the agent, or whatever the task runs now, was started before the machine was.
+    fn record_process(&mut self) {
+        let started = ProcessGroupStarted {
+            pgid: 1,
+            boot_id: "another boot".to_owned(),
+            beside: None,
+        };
+        self.store.record_process_group(self.id, started).unwrap();
+    }
+
     /// The agent changed a setting that its worktree alone has.
     fn change_setting(&self) {
         let args = ["config", "--worktree", "core.hooksPath", "hooks"];
@@ -151,6 +172,7 @@ impl Fixture {
             git_dir: &self.repo.path().join(".git"),
             task: &task,
             still_runs: still_runs.map(str::to_owned),
+            is_repeated: false,
         };
         let settled = left.settle(&mut self.store).unwrap();
         assert_eq!(settled, self.task());
@@ -160,6 +182,12 @@ impl Fixture {
             _ => None,
         });
         changes.next().unwrap()
+    }
+
+    /// The daemon in which the end could not be recorded tries that again.
+    fn record_kept(&mut self) -> Result<bool, Error> {
+        let (task, git_dir) = (self.task(), self.repo.path().join(".git"));
+        record_kept_end(&self.nook, &self.project, &git_dir, &mut self.store, &task)
     }
 }
 
@@ -217,6 +245,73 @@ fn how_an_agent_ended_outlives_the_daemon_that_did_not_record_it() {
     let after = format!("{NOT_KNOWN} after the agent had finished");
     assert_eq!((ended.to, ended.reason), (TaskState::Error, after));
     assert_eq!(ended.failure, Some(Failure::Agent));
+}
+
+#[test]
+fn a_daemon_whose_store_failed_records_later_how_a_step_ended_but_no_success() {
+    // Nothing is known, or nothing went on after the agent.
+    let mut finished = Fixture::running();
+    finished.keep_end(Trigger::AgentSucceeded, None);
+    for mut fixture in [Fixture::running(), finished] {
+        assert!(!fixture.record_kept().unwrap());
+        assert_eq!(fixture.task().state, TaskState::Running);
+    }
+
+    let mut limited = Fixture::running();
+    let refuses = "CREATE TRIGGER refusal BEFORE INSERT ON refs_read
+                   BEGIN SELECT RAISE(ABORT, 'refused by the test'); END";
+    limited.store.conn().execute_batch(refuses).unwrap();
+    limited.keep_limit();
+    // It is not even tried before the next daemon would know it too.
+    let fails = limited.record_kept().unwrap_err();
+    assert!(matches!(fails, Error::EventStore { .. }), "{fails}");
+    assert_eq!(limited.task().state, TaskState::Running);
+    let accepts = "DROP TRIGGER refusal";
+    limited.store.conn().execute_batch(accepts).unwrap();
+    assert!(limited.record_kept().unwrap());
+    let task = limited.task();
+    assert_eq!((task.state, &*task.reason), (TaskState::Error, "limit"));
+    assert!(task.next_start().is_some());
+}
+
+/// The store fails only once the comparison has found something to record.
+#[tokio::test]
+async fn a_store_that_fails_during_the_comparison_ends_the_wait_for_a_limit_only_in_the_next_daemon()
+ {
+    let limited = || {
+        let mut fixture = Fixture::running();
+        fixture.keep_limit();
+        // Nothing that a person has to look at before the task goes on.
+        fixture.repo.git(&["branch", "other"]);
+        let refuses = "CREATE TRIGGER refusal BEFORE INSERT ON events
+                       WHEN NEW.kind = 'refs_changed'
+                       BEGIN SELECT RAISE(ABORT, 'refused by the test'); END";
+        fixture.store.conn().execute_batch(refuses).unwrap();
+        fixture
+    };
+
+    let mut again = limited();
+    for _ in 0..2 {
+        let fails = again.record_kept().unwrap_err();
+        assert!(matches!(fails, Error::EventStore { .. }), "{fails}");
+        assert_eq!(again.task().state, TaskState::Running);
+    }
+    let accepts = "DROP TRIGGER refusal";
+    again.store.conn().execute_batch(accepts).unwrap();
+    assert!(again.record_kept().unwrap());
+    let task = again.task();
+    assert_eq!((task.state, &*task.reason), (TaskState::Error, "limit"));
+    assert!(task.next_start().is_some());
+    let run = again.store.history(again.id).unwrap().runs.pop().unwrap();
+    assert_eq!(run.ref_changes.len(), 1, "{run:?}");
+
+    // Nobody would try it once more there, and the task must not stay active.
+    let next = limited();
+    recover(&next.nook).await.unwrap();
+    let ended = next.task();
+    let why = "limit; could not find out whether Git settings changed: ";
+    assert!(ended.reason.starts_with(why), "{}", ended.reason);
+    assert_eq!((ended.state, ended.next_start()), (TaskState::Error, None));
 }
 
 #[test]
@@ -305,11 +400,166 @@ fn an_agent_whose_settings_cannot_be_compared_is_not_retried_and_says_why() {
     assert_eq!(ended.reason, "the end; something runs");
     assert_eq!(ended.failure, None);
 
+    // Nor is what the user stopped, whatever Nook can find out.
+    let mut stopped = failed();
+    stopped.store.keep_stop(StopOf::User, |_| true);
+    stopped.break_settings();
+    let ended = stopped.settle();
+    assert_eq!(ended.reason, "the end; the user stopped the task");
+    assert!(ended.interrupted);
+
     // It is not retried anyway, so there is nothing to explain.
     let mut fixture = Fixture::running();
     fixture.keep_end(Trigger::AgentFailed, None);
     fixture.break_settings();
     assert_eq!(fixture.settle().reason, "the end");
+}
+
+#[test]
+fn a_task_at_a_limit_waits_for_its_end_unless_the_user_stopped_it() {
+    let settled = |by: Option<StopOf>| {
+        let mut fixture = Fixture::running();
+        fixture.keep_limit();
+        if let Some(by) = by {
+            fixture.store.keep_stop(by, |_| true);
+        }
+        let ended = fixture.settle();
+        let task = fixture.task();
+        // Every dialog still says that the limit is reached.
+        assert_eq!(task.stopped_at_limit.unwrap().limit, sample_limit());
+        assert_eq!(task.no_resume(), None);
+        (ended.reason, task.next_start().is_some())
+    };
+    assert_eq!(settled(None), ("limit".to_owned(), true));
+    assert_eq!(settled(Some(StopOf::Daemon)), ("limit".to_owned(), true));
+    let stopped = "limit; the user stopped the task".to_owned();
+    assert_eq!(settled(Some(StopOf::User)), (stopped, false));
+}
+
+#[test]
+fn a_task_at_a_limit_waits_for_a_person_if_something_may_be_wrong_with_its_worktree() {
+    let mut broken = Fixture::running();
+    broken.keep_limit();
+    broken.break_settings();
+    let ended = broken.settle();
+    let why = "limit; could not find out whether Git settings changed: ";
+    assert!(ended.reason.starts_with(why), "{}", ended.reason);
+    assert_eq!(broken.task().next_start(), None);
+
+    let mut runs = Fixture::running();
+    runs.keep_limit();
+    let ended = runs.settle_while(Some("something runs"));
+    assert_eq!(ended.reason, "limit; something runs");
+    assert_eq!(runs.task().next_start(), None);
+
+    let mut changed = Fixture::running();
+    changed.keep_limit();
+    changed.change_setting();
+    assert_eq!(changed.settle().reason, "limit");
+    let task = changed.task();
+    assert_eq!(task.next_start(), None);
+    assert_eq!(task.no_resume(), Some(NoResume::SettingsChanged));
+}
+
+/// Nook has begun the resume after a limit, and the task is in `state`. Its agent has not started.
+fn resuming(state: TaskState) -> Fixture {
+    let mut left = Fixture::running();
+    // That of the run before.
+    left.record_process();
+    left.keep_limit();
+    left.settle();
+    left.change(Trigger::ConditionMet);
+    // Its setup.
+    left.record_process();
+    if state == TaskState::Running {
+        left.start_agent();
+    }
+    assert_eq!(left.task().state, state);
+    left
+}
+
+const BEFORE_THE_AGENT: [TaskState; 2] = [TaskState::Preparing, TaskState::Running];
+
+#[test]
+fn a_resume_that_never_came_to_its_agent_is_tried_again() {
+    for state in BEFORE_THE_AGENT {
+        let mut left = resuming(state);
+        let ended = left.settle();
+        assert_eq!((ended.to, &*ended.reason), (TaskState::Error, NOT_KNOWN));
+        // It is no failure of the agent, so it uses up no automatic retry.
+        assert_eq!(ended.failure, None);
+        assert!(left.task().next_start().is_some(), "{state}");
+
+        // A daemon that stops in order does not want to end the task either.
+        let mut stopped = resuming(state);
+        stopped.store.keep_stop(StopOf::Daemon, |_| true);
+        assert_eq!(stopped.settle().reason, "the daemon was stopped");
+        assert!(stopped.task().next_start().is_some(), "{state}");
+    }
+
+    // That it could not start was still kept, and not yet recorded.
+    let mut failed = resuming(TaskState::Running);
+    failed.keep_end(Trigger::AgentFailed, None);
+    assert_eq!(failed.settle().reason, "the end");
+    assert!(failed.task().next_start().is_some());
+}
+
+#[test]
+fn a_resume_that_a_person_stopped_before_its_agent_started_is_not_tried_again() {
+    const BY_USER: &str = "the task was interrupted by the user";
+    for state in BEFORE_THE_AGENT {
+        let mut left = resuming(state);
+        left.store.keep_stop(StopOf::User, |_| true);
+        let ended = left.settle();
+        assert_eq!((&*ended.reason, ended.interrupted), (BY_USER, true));
+        assert_eq!(left.task().next_start(), None, "{state}");
+    }
+
+    let mut failed = resuming(TaskState::Running);
+    failed.keep_end(Trigger::AgentFailed, None);
+    failed.store.keep_stop(StopOf::User, |_| true);
+    let ended = failed.settle();
+    assert_eq!(ended.reason, "the end; the user stopped the task");
+    assert_eq!(failed.task().next_start(), None);
+}
+
+#[test]
+fn a_resume_waits_for_a_person_if_nook_cannot_know_that_another_one_is_safe() {
+    for state in BEFORE_THE_AGENT {
+        let mut runs = resuming(state);
+        let ended = runs.settle_while(Some("something runs"));
+        assert_eq!(ended.reason, format!("{NOT_KNOWN}; something runs"));
+        assert_eq!(runs.task().next_start(), None, "{state}");
+
+        // A person can have stopped it.
+        let mut unknown = resuming(state);
+        unknown.store.keep_stop(StopOf::User, |_| true);
+        let spoil = "UPDATE refs_read SET data = 'not JSON'";
+        unknown.store.conn().execute_batch(spoil).unwrap();
+        let ended = unknown.settle();
+        let says = format!("{NOT_KNOWN}; could not find out whether Git settings changed: ");
+        assert!(ended.reason.starts_with(&says), "{}", ended.reason);
+        assert_eq!(unknown.task().next_start(), None, "{state}");
+    }
+}
+
+#[test]
+fn only_a_resume_after_a_limit_whose_agent_never_started_is_tried_again() {
+    // The agent started, so it failed like any other.
+    let mut ran = resuming(TaskState::Running);
+    ran.record_process();
+    let ended = ran.settle();
+    assert_eq!(ended.failure, Some(Failure::Agent));
+    assert_eq!(ran.task().next_start(), None);
+
+    // A person began this one.
+    let mut resumed = Fixture::running();
+    resumed.keep_limit();
+    resumed.settle();
+    resumed.change(Trigger::Resume);
+    let ended = resumed.settle();
+    assert_eq!((&*ended.reason, ended.limit_step), (NOT_KNOWN, None));
+    assert_eq!(resumed.task().next_start(), None);
 }
 
 #[test]

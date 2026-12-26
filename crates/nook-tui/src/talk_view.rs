@@ -2,8 +2,8 @@
 //! of the details of its task.
 
 use std::ops::Range;
-use std::time::SystemTime;
 
+use nook_client::clock::Now;
 use nook_core::task::Task;
 use ratatui::crossterm::event::KeyCode;
 use ratatui::layout::Rect;
@@ -52,7 +52,7 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<Drawn
         ),
         Known::Reading | Known::Failed(_) => (None, None),
     };
-    let (status, status_hue, next) = status(app, overview, app.clock);
+    let (status, status_hue, next) = status(app, overview, app.now());
     let head = Head {
         overview,
         project: app.names(space),
@@ -201,7 +201,7 @@ fn draw_changes(
 }
 
 /// Where the conversation stands, in which color, and what the user can say about it.
-fn status(app: &App, overview: &Task, now: SystemTime) -> (Status, Hue, Option<Button>) {
+fn status(app: &App, overview: &Task, now: Now<'_>) -> (Status, Hue, Option<Button>) {
     let next = "next: the gates";
     let of_task = || {
         let details = app.details.as_ref();
@@ -243,7 +243,7 @@ fn status(app: &App, overview: &Task, now: SystemTime) -> (Status, Hue, Option<B
         (mark, "decided", more, Hue::Green, Some(button))
     } else {
         let button = button('a', ["a", "ctrl+g a"], "it is decided");
-        if talk.works(now) {
+        if talk.works(now.at) {
             let more = String::new();
             (Mark::Runs, "working", more, Hue::Mauve, Some(button))
         } else {

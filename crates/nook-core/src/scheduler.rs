@@ -51,6 +51,7 @@ mod interrupt;
 mod issue;
 mod issue_report;
 mod leftovers;
+mod limit_wait;
 mod next_start;
 mod note_issue;
 mod old_git;
@@ -102,6 +103,7 @@ use crate::lock::ProjectLock;
 use crate::operation::{Answer, Hooks, Message, Said};
 use crate::paths::NookDir;
 use crate::project::{Project, ProjectName, Registry};
+use crate::recovery::record_kept_end;
 use crate::store::{EventStore, Stores};
 use crate::supervisor::Supervisor;
 use crate::task::{Task, TaskId, TaskState};
@@ -374,7 +376,17 @@ impl Scheduler {
     pub async fn wait(&self, project: &ProjectName, id: TaskId) -> Result<Task, Error> {
         Registry::load(&self.0.nook)?.find_by_name(project)?;
         // Subscribed before the state is read, so that no end is missed.
-        let mut ended = self.0.ended.subscribe();
+        self.until_ended(project, id, self.0.ended.subscribe())
+            .await
+    }
+
+    /// Like [`wait`](Self::wait), but looks at the task only each time that `news` says something.
+    async fn until_ended(
+        &self,
+        project: &ProjectName,
+        id: TaskId,
+        mut news: watch::Receiver<()>,
+    ) -> Result<Task, Error> {
         loop {
             let name = project.clone();
             let task = self
@@ -387,8 +399,7 @@ impl Scheduler {
             if task.state.is_finished() {
                 return Ok(task);
             }
-            ended
-                .changed()
+            news.changed()
                 .await
                 .expect("the scheduler keeps the sender");
         }
@@ -414,13 +425,14 @@ impl Scheduler {
     ///
     /// `check` refuses a task that has not ended. It is asked before the wait, so that a
     /// refusal does not wait, and again after it, because another request may have
-    /// taken the lock first.
+    /// taken the lock first. Fails with [`Error::RunNotOver`] instead of waiting unless it `waits`.
     ///
     /// The caller must not hold `running`.
     fn lock_when_over<T>(
         &self,
         project: &ProjectName,
         id: TaskId,
+        waits: bool,
         check: impl Fn() -> Result<T, Error>,
     ) -> Result<(ProjectLock, T), Error> {
         let path = self.0.nook.project_lock(project);
@@ -430,6 +442,9 @@ impl Scheduler {
             // Only a holder of the lock starts another run of a task that has ended.
             if self.is_over(project, id)? {
                 return Ok((lock, checked));
+            }
+            if !waits {
+                return Err(Error::RunNotOver { id });
             }
             drop(lock);
             self.wait_until_over(project, id)?;
@@ -533,6 +548,7 @@ impl Scheduler {
         // clients only after the error is recorded.
         let mut host = Some(host);
         let session = (&mut host, &changes);
+        let git_dir = config.0.git_dir.clone();
         let Err(error) = self
             .run_steps(project, task, config, interrupted, session)
             .await
@@ -543,6 +559,12 @@ impl Scheduler {
         // Only a step that waited for the start of its project leaves this to be recorded here.
         let by_user = matches!(error, Error::Interrupted { .. });
         self.until_store_works(id, "could not record how the task ended", move |this| {
+            let mut store = this.open_store(&project)?;
+            let task = store.task(id)?;
+            // The reason of the store says nothing about an agent that had ended before.
+            if record_kept_end(&this.0.nook, &project, &git_dir, &mut store, &task)? {
+                return Ok(());
+            }
             this.record_error(&project, id, reason.clone(), by_user)
         })
         .await
@@ -644,7 +666,7 @@ impl Scheduler {
         };
         let logs = crate::task_log::run_dir(&self.0.nook.task_logs(project, id), runs);
         let change = StateChanged::new(state, trigger, reason)?.out_of_sight(&logs);
-        store.change_state(id, change)?;
+        store.change_state(id, store.end_of_start(id, change)?)?;
         Ok(())
     }
 

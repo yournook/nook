@@ -1,17 +1,23 @@
 //! Nothing here waits until a start is due: each test starts what is planned itself.
 
+use std::collections::HashMap;
 use std::fs;
 use std::os::unix::fs::symlink;
 use std::path::PathBuf;
+use std::slice;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
 use nook_test_support::{
     live_processes_in_group, run_until_stopped, wait_until, wait_until_exists,
 };
-use tokio::task::spawn_blocking;
+use tokio::task::{JoinSet, spawn_blocking};
+use tokio::time::{Instant, sleep, timeout};
 
-use super::{Again, GoesOn, NextStart, Planned, Runs, auto_retry, sort_out};
+use super::{
+    Again, GoesOn, NextStart, Planned, Runs, auto_retry, has_just_ended, leave_out, sort_out,
+    until_due_again,
+};
 use crate::account::AccountId;
 use crate::account::event::AccountTaken;
 use crate::config::event::samples::sample_config;
@@ -21,7 +27,7 @@ use crate::event::{
 };
 use crate::lock::ProjectLock;
 use crate::recovery::recover;
-use crate::scheduler::fixture::{App, until};
+use crate::scheduler::fixture::{App, DEADLINE, until};
 use crate::scheduler::old_git::tests::{TOO_OLD, put_old_git};
 use crate::scheduler::{FOLLOW_INTERVAL, NewTask, Scheduler, Work};
 use crate::store::fixture::{created, recorded};
@@ -31,6 +37,7 @@ use crate::task::samples::task;
 use crate::task::{Task, TaskId, TaskState};
 use crate::transition::Trigger;
 
+mod limit;
 mod prompt;
 
 /// Two retries of everything that is retried at all.
@@ -73,7 +80,8 @@ impl App {
     }
 
     async fn ended(&self, id: TaskId) -> Task {
-        self.scheduler.wait(&self.project, id).await.unwrap()
+        let end = self.scheduler.wait(&self.project, id);
+        timeout(DEADLINE, end).await.expect("it ends").unwrap()
     }
 
     /// How many times it was recorded that `id` could not start by itself.
@@ -92,10 +100,14 @@ impl App {
         planned.await.unwrap()
     }
 
-    /// Starts `id` as `planned`, like the daemon once that is due.
+    /// Starts `id` as `planned`, like the daemon once that is due and the last run is over.
     async fn start_as(&self, id: TaskId, planned: NextStart) -> Task {
+        if self.scheduler.running().is_some() {
+            self.until_over(id).await;
+        }
         let (scheduler, project) = (self.scheduler.clone(), self.project.clone());
-        let started = spawn_blocking(move || scheduler.start_planned(&project, id, planned));
+        let now = SystemTime::now();
+        let started = spawn_blocking(move || scheduler.start_planned(&project, id, planned, now));
         started.await.unwrap();
         self.task(id)
     }
@@ -692,4 +704,93 @@ fn what_is_due_starts_and_the_next_look_is_when_another_one_is() {
     assert_eq!(sorted, (vec![over, exact], second));
     let far = at(now + 2 * FOLLOW_INTERVAL);
     assert_eq!(sort_out(vec![far], now), (Vec::new(), FOLLOW_INTERVAL));
+}
+
+/// The time stands still, and goes on only once nothing else is left to do.
+#[tokio::test(start_paused = true)]
+async fn what_was_due_during_its_start_is_looked_at_again_and_nothing_else_is() {
+    let planned = |id: &str| -> Planned {
+        let why = crate::next_start::StartReason::AutoRetry;
+        let at = SystemTime::UNIX_EPOCH;
+        (
+            "app".parse().unwrap(),
+            id.parse().unwrap(),
+            NextStart { at, why },
+        )
+    };
+    let (one, other) = (planned("1"), planned("2"));
+    let mut starting = HashMap::new();
+    let mut starts = JoinSet::new();
+    let look = |starting: &mut HashMap<_, _>, found: &[&Planned]| {
+        let mut due: Vec<_> = found.iter().map(|start| (*start).clone()).collect();
+        leave_out(starting, &mut due);
+        due
+    };
+    let second = Duration::from_secs(1);
+
+    assert_eq!(look(&mut starting, &[&one]), slice::from_ref(&one));
+    let begun = vec![one.clone()];
+    starts.spawn(async { begun });
+    let again = until_due_again(&mut starting, &mut starts);
+    // One that cannot start would be tried without end.
+    assert!(timeout(second, again).await.is_err());
+    assert_eq!(starting, HashMap::new());
+
+    // It is due as before at the next look, and the other one only during that start.
+    assert_eq!(
+        look(&mut starting, &[&one, &other]),
+        [one.clone(), other.clone()]
+    );
+    assert_eq!(look(&mut starting, &[&other]), []);
+    let (first, second_one) = (vec![one.clone()], vec![other]);
+    starts.spawn(async { first });
+    starts.spawn(async move {
+        sleep(second).await;
+        second_one
+    });
+    let since = Instant::now();
+    let again = until_due_again(&mut starting, &mut starts);
+    timeout(DEADLINE, again).await.expect("one was left out");
+    assert_eq!(since.elapsed(), second);
+    assert_eq!(starting, HashMap::new());
+}
+
+#[test]
+fn a_run_that_has_just_ended_is_no_reason_of_the_task() {
+    let mut task = task(TaskState::Error);
+    let now = SystemTime::now();
+    let moment = Duration::from_millis(1);
+    for (since, just_ended) in [
+        (now, true),
+        (now - FOLLOW_INTERVAL + moment, true),
+        (now - FOLLOW_INTERVAL, false),
+        // The clock was set back, so nobody knows how long that may last.
+        (now + moment, false),
+    ] {
+        task.state_since = since;
+        assert_eq!(has_just_ended(&task, now), just_ended);
+    }
+}
+
+/// A client that waits for the end does not see that the task will go on.
+#[tokio::test]
+async fn a_person_who_interrupts_a_task_that_will_be_retried_is_told_so() {
+    for (rest, is_retried) in [(RETRY, true), ("", false)] {
+        let app = app("exit 1", &format!("{rest}{PASSING}"));
+        let failed = app.run_one().await;
+        app.until_over(failed.id).await;
+        assert_eq!(failed.next_start().is_some(), is_retried);
+        let events = app.open_store().events(failed.id).unwrap();
+
+        let answer = app
+            .scheduler
+            .interrupt(app.project.clone(), failed.id)
+            .await;
+
+        let told = answer.err().map(|error| error.to_string());
+        let says = "task 1 is error already, and nook will retry it by itself; \
+                    `nook task stop 1` stops it once it runs again";
+        assert_eq!(told.as_deref(), is_retried.then_some(says));
+        assert_eq!(app.open_store().events(failed.id).unwrap(), events);
+    }
 }

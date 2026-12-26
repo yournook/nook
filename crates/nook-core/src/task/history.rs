@@ -101,8 +101,11 @@ pub(crate) struct History {
     pub(crate) placed: Option<WorktreePrepared>,
     /// Whether an agent has started in the worktree, so that its work can be there.
     pub(crate) has_run_here: bool,
-    /// The process group that was started last.
+    /// The process group that the last run started last. The ID of one of an earlier run can be that
+    /// of another program by now.
     pub(crate) process_group: Option<ProcessGroupStarted>,
+    /// That of the run before. It holds again if the last one goes back to where the task was.
+    group_before: Option<ProcessGroupStarted>,
     /// What the steps of every run left running, in the order in which they ended.
     pub(crate) left_running: Vec<LeftRunning>,
     /// The notes that no person has decided about yet, each with its run, oldest first. A
@@ -138,16 +141,20 @@ pub(crate) struct Run {
     /// so if the last one is gone, before the run or by the time it starts.
     or_anew: bool,
     /// Whether its agent is told everything that the user asked for: in a conversation about the
-    /// task, and in an automatic retry.
+    /// task, and in a run that Nook began by itself.
     tells_all: bool,
     /// Why Nook began it by itself, if it did.
     retried: Option<String>,
+    /// Why its agent started in a new conversation, if it was to go on in one.
+    anew_because: Option<String>,
     /// How often its checks began again because the daemon had stopped while they ran.
     restarts: u32,
     /// Why they did the last time.
     restarted: Option<String>,
     /// Whether its checks have begun, also if they were interrupted since. Its setup is over then.
     pub(crate) is_set_up: bool,
+    /// Whether a process was started while the task was Running. The first one is the agent.
+    agent_started: bool,
     /// Every check that the run is to have. Empty until the first one is about to start.
     pub(crate) planned: Vec<PlannedCheck>,
     /// The name of the check that was started and has no result, if there is
@@ -310,10 +317,12 @@ impl History {
             Event::UpdateConflicted(conflict) => self.offered.push(conflict.built_on),
             Event::WorktreePrepared(placed) => self.placed = Some(placed),
             Event::ProcessGroupStarted(started) => {
+                run.agent_started |= self.state == Some(TaskState::Running);
                 self.process_group = Some(started);
                 self.undelivered.start();
             }
             Event::AgentPrompted(prompted) => {
+                run.anew_because = prompted.anew_because;
                 if let Some(last) = self.agent_runs.last_mut() {
                     last.agent_prompt = Some(prompted.prompt);
                 }
@@ -377,7 +386,8 @@ impl History {
             | Event::BlockersChanged(_)
             | Event::PriorityChanged(_)
             | Event::StartConflicted(_)
-            | Event::StartFailed(_) => {}
+            | Event::StartFailed(_)
+            | Event::ResumeDeclined(_) => {}
         }
     }
 
@@ -534,6 +544,7 @@ impl History {
         }
         if change.goes_back() {
             self.found = std::mem::take(&mut self.before);
+            self.process_group = self.group_before.take();
         } else if change.to.is_finished() && !change.from.is_finished() {
             self.stopped_in = run;
             // Only the run that it started brings it in.
@@ -598,17 +609,28 @@ impl History {
         run.restart_checks(reason);
     }
 
+    /// Whether an agent of the last run has started, also if its conversation was gone.
+    pub(crate) fn agent_started(&self) -> bool {
+        self.runs.last().is_some_and(|run| run.agent_started)
+    }
+
     /// How often the checks of the last run began again because the daemon had stopped.
     pub(crate) fn restarts(&self) -> u32 {
         self.runs.last().map_or(0, |run| run.restarts)
     }
 
-    /// Why Nook began the last run, and then its checks again, by itself, as far as it did.
+    /// Why Nook began the last run, its conversation, and then its checks again, by itself, as far
+    /// as it did.
     pub(crate) fn began_again(&self) -> Vec<String> {
-        let run = self.runs.last().into_iter();
-        run.flat_map(|run| run.retried.iter().chain(&run.restarted))
-            .cloned()
-            .collect()
+        let Some(run) = self.runs.last() else {
+            return Vec::new();
+        };
+        let anew = run.anew_because.as_ref();
+        let anew = anew.map(|why| {
+            format!("its conversation could not go on, so the agent started a new one: {why}")
+        });
+        let (retried, restarted) = (run.retried.clone(), run.restarted.clone());
+        [retried, anew, restarted].into_iter().flatten().collect()
     }
 
     /// What the next checks are compared with.
@@ -628,17 +650,25 @@ impl History {
 
     fn start_run(&mut self, change: &StateChanged) {
         self.back_in_run = None;
+        self.group_before = self.process_group.take();
         self.if_unchanged = if_unchanged(change);
         self.goes_on_from = (!change.more_time.is_empty()).then_some(self.found.run);
-        let retried = { self.stopped.as_ref() }.filter(|_| change.auto_retry);
+        let retried = { self.stopped.as_ref() }.filter(|_| change.is_by_nook());
         let how = if change.resumes { "resumed" } else { "retried" };
+        // It says why the conversation that was to go on after a limit cannot.
+        let says_all = change.limit_step.is_some() && !change.resumes;
         self.runs.push(Run {
-            retried: retried
-                .map(|stop| format!("nook {how} the task by itself after: {}", stop.reason)),
+            retried: retried.map(|stop| {
+                if says_all {
+                    change.reason.clone()
+                } else {
+                    format!("nook {how} the task by itself after: {}", stop.reason)
+                }
+            }),
             talks: change.interactive().unwrap_or(self.talks()),
             resumes: change.resumes,
             or_anew: change.or_anew,
-            tells_all: change.starts_conversation() || change.auto_retry,
+            tells_all: change.starts_conversation() || change.is_by_nook(),
             ..Run::default()
         });
         let run = self.run();
@@ -940,9 +970,9 @@ mod tests {
     use crate::earlier::event::samples::{sample_built_on, sample_conflict};
     use crate::earlier::event::{BuiltOn, Update, UpdateConflict};
     use crate::event::{
-        AgentUnheard, CheckOutcome, CheckResult, CommitRecorded, CopiedFile, Event,
-        OperationRefused, PullRequest, Retry, SessionReported, StateChanged, TaskCreated,
-        WorktreeCreated, WorktreePrepared,
+        AgentPrompted, AgentUnheard, CheckOutcome, CheckResult, CommitRecorded, CopiedFile, Event,
+        OperationRefused, ProcessGroupStarted, PullRequest, Retry, SessionReported, StateChanged,
+        TaskCreated, WorktreeCreated, WorktreePrepared,
     };
     use crate::fix::Fault;
     use crate::operation::{Operation, Refusal};
@@ -969,6 +999,59 @@ mod tests {
             taken_from: None,
             ..sample_result()
         })
+    }
+
+    /// After a while, the ID of the group of an earlier run can be that of another program, which
+    /// nobody may stop or wait for.
+    #[test]
+    fn a_process_group_is_known_until_the_next_run_begins() {
+        let started = ProcessGroupStarted {
+            pgid: 7,
+            boot_id: "a boot".to_owned(),
+            beside: None,
+        };
+        let mut events = vec![Event::TaskCreated(created("nook/1"))];
+        events.push(Event::ProcessGroupStarted(started.clone()));
+        for (from, trigger, is_known) in [
+            (TaskState::Preparing, Trigger::PreparationSucceeded, true),
+            (TaskState::Running, Trigger::AgentFailed, true),
+            (TaskState::Error, Trigger::Retry, false),
+        ] {
+            events.push(Event::StateChanged(changed(from, trigger)));
+            let found = history(events.clone()).process_group;
+            assert_eq!(found, is_known.then(|| started.clone()), "{trigger}");
+        }
+    }
+
+    /// Whatever the run before a conversation left can still run after that, if nothing happened in
+    /// it.
+    #[test]
+    fn a_process_group_is_known_again_after_a_conversation_in_which_nothing_happened() {
+        let group = |pgid| ProcessGroupStarted {
+            pgid,
+            boot_id: "a boot".to_owned(),
+            beside: None,
+        };
+        let failed = changed(TaskState::Preparing, Trigger::PreparationFailed);
+        let mut events = vec![
+            Event::TaskCreated(created("nook/1")),
+            Event::ProcessGroupStarted(group(7)),
+            Event::StateChanged(failed.clone()),
+        ];
+        let find = |events: &[Event]| history(events.to_vec()).process_group;
+        for pgid in [8, 9] {
+            events.push(again(TaskState::Error, Trigger::Talk, None));
+            assert_eq!(find(&events), None);
+            events.push(Event::ProcessGroupStarted(group(pgid)));
+            let mut ended = events.clone();
+            events.push(Event::StateChanged(StateChanged::back_to(failed.clone())));
+
+            assert_eq!(find(&events), Some(group(7)));
+            // Something happened in this one.
+            let end = changed(TaskState::Running, Trigger::AgentFailed);
+            ended.push(Event::StateChanged(end));
+            assert_eq!(find(&ended), Some(group(pgid)));
+        }
     }
 
     #[test]
@@ -1052,6 +1135,45 @@ mod tests {
         let recheck = changed(TaskState::Failed, Trigger::Recheck);
         events.push(Event::StateChanged(recheck));
         assert_eq!(state(&events), (0, vec![]));
+    }
+
+    #[test]
+    fn a_run_after_a_limit_says_why_it_is_not_in_the_conversation_of_before() {
+        let because = |from, trigger, reason: &str| {
+            StateChanged::new(from, trigger, reason.to_owned()).unwrap()
+        };
+        let prompted = |anew_because: Option<&str>| {
+            Event::AgentPrompted(AgentPrompted {
+                agent: "plain".to_owned(),
+                prompt: "go on".to_owned(),
+                anew_because: anew_because.map(str::to_owned),
+            })
+        };
+        let anew = "retried in a new conversation, because the old one is gone";
+        let resumed = "nook resumed the task by itself after: usage limit";
+        let lost = "its conversation could not go on, so the agent started a new one: it is gone";
+        for (resumes, gone, expected) in [
+            (true, None, &[resumed][..]),
+            (true, Some("it is gone"), &[resumed, lost]),
+            // The reason of the change says all of it.
+            (false, None, &[anew]),
+        ] {
+            let stop = because(TaskState::Running, Trigger::AgentFailed, "usage limit");
+            let start = because(TaskState::Error, Trigger::ConditionMet, anew);
+            let mut events = vec![
+                Event::TaskCreated(created("nook/1")),
+                Event::StateChanged(stop.waiting_for_limit(true)),
+                Event::StateChanged(start.resuming(resumes, false)),
+                prompted(gone),
+            ];
+            assert_eq!(history(events.clone()).began_again(), expected);
+
+            // The checks begin again after all that.
+            let restart = because(TaskState::Verifying, Trigger::ChecksRestarted, "a crash");
+            events.push(Event::StateChanged(restart));
+            let with_checks: Vec<_> = expected.iter().copied().chain(["a crash"]).collect();
+            assert_eq!(history(events).began_again(), with_checks);
+        }
     }
 
     #[test]

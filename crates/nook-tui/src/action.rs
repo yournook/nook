@@ -33,6 +33,8 @@ pub(crate) enum Action {
     /// Change what a task is asked that has not started, or add to what its next automatic retry
     /// is told.
     Prompt,
+    /// Keep Nook from resuming it by itself once a usage limit is over.
+    NoResume,
     /// Bring in what the tasks that it needs have now, and run the gates again.
     Update,
     Recheck,
@@ -47,7 +49,7 @@ pub(crate) enum Action {
 
 impl Action {
     /// In the order in which they are offered.
-    pub(crate) const ALL: [Self; 15] = [
+    pub(crate) const ALL: [Self; 16] = [
         Self::Approve,
         Self::Reject,
         Self::Stop,
@@ -57,6 +59,7 @@ impl Action {
         Self::Resume,
         Self::Retry,
         Self::Prompt,
+        Self::NoResume,
         Self::Update,
         Self::Recheck,
         Self::PullRequest,
@@ -79,6 +82,7 @@ impl Action {
             Self::Change
             | Self::RerunCi
             | Self::Prompt
+            | Self::NoResume
             | Self::PullRequest
             | Self::Merge
             | Self::Close => &[],
@@ -97,6 +101,7 @@ impl Action {
         match self {
             Self::Change => overview.state.is_pending(),
             Self::Prompt => overview.prompt_edit().is_some(),
+            Self::NoResume => overview.can_decline_resume(),
             Self::PullRequest => overview.commit_to_push().is_ok(),
             Self::Merge => overview.pull_request_to_merge().is_ok(),
             Self::Close => overview.pull_request_to_close().is_ok(),
@@ -141,9 +146,13 @@ impl Action {
 
     /// What `key` does to the task `overview`, or would do if the task allowed it. The checks
     /// on GitHub and the gates run again with the same key. The gates of a task that passed
-    /// never do, so it says what there is to say about the checks.
+    /// never do, so it says what there is to say about the checks. What stops a task that works
+    /// also stops the plan to resume one.
     pub(crate) fn of_key(key: char, overview: Option<&Task>) -> Option<Self> {
         let action = Self::ALL.into_iter().find(|action| action.key() == key)?;
+        if action == Self::Stop && overview.is_some_and(|it| Self::NoResume.is_possible(it)) {
+            return Some(Self::NoResume);
+        }
         let is_about_ci = |overview: &Task| {
             Self::RerunCi.is_possible(overview)
                 || overview.state == TaskState::Passed && overview.pull_request.is_some()
@@ -161,7 +170,8 @@ impl Action {
         match self {
             Self::Approve => "a",
             Self::Reject => "r",
-            Self::Stop => "s",
+            // No task has both.
+            Self::Stop | Self::NoResume => "s",
             Self::Change => "C",
             Self::Fix => "f",
             Self::Resume => "t",
@@ -193,6 +203,7 @@ impl Action {
             Self::Resume => "resume",
             Self::Retry => "retry",
             Self::Prompt => "prompt",
+            Self::NoResume => "no-resume",
             Self::Update => "update",
             Self::Recheck => "recheck",
             Self::PullRequest => "pr",
@@ -208,6 +219,7 @@ impl Action {
         let name = match self {
             Self::RerunCi => "run CI again",
             Self::Prompt => prompt_form::verb(overview.prompt_edit()),
+            Self::NoResume => "no resume",
             Self::PullRequest => "pull request",
             Self::Close => "close PR",
             _ => self.name(),
@@ -243,6 +255,7 @@ impl Action {
             Self::Resume => "resumed",
             Self::Retry => "run again",
             Self::Prompt => "given your text",
+            Self::NoResume => "kept from resuming",
             Self::Update => "updated",
             Self::Recheck => "checked again",
             Self::PullRequest => "put into a pull request",
@@ -256,7 +269,7 @@ impl Action {
     pub(crate) fn hue(self) -> Hue {
         match self {
             Self::Approve | Self::PullRequest | Self::Merge => Hue::Green,
-            Self::Reject | Self::Stop | Self::Close | Self::Drop => Hue::Red,
+            Self::Reject | Self::Stop | Self::NoResume | Self::Close | Self::Drop => Hue::Red,
             Self::Change
             | Self::Fix
             | Self::RerunCi

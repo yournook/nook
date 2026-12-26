@@ -11,6 +11,7 @@ use crate::event::{Decision, Retry};
 use crate::file_plan::FromFile;
 use crate::issue::Issue;
 use crate::limit::GateLimit;
+use crate::limit_wait::LimitStep;
 use crate::pattern::PathPattern;
 use crate::pull_request::AppliedRule;
 use crate::queue::Priority;
@@ -143,6 +144,10 @@ pub struct StateChanged {
     /// The rule about its closed pull request that dropped the task, if one did.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rule: Option<Box<AppliedRule>>,
+    /// Whether the task waits for the end of `usage_limit` from this change on, Nook started this
+    /// run by itself because a limit was over, or that run ended before its agent started.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub limit_step: Option<LimitStep>,
 }
 
 /// Why nothing came of what an agent was told.
@@ -163,6 +168,29 @@ impl StateChanged {
     #[must_use]
     pub fn starts_run(&self) -> bool {
         self.from.is_finished() && !self.to.is_finished()
+    }
+
+    /// Whether Nook starts the agent with this change by itself, so that nobody wrote anything for
+    /// the run: an automatic retry, or a resume after a limit.
+    #[must_use]
+    pub fn is_by_nook(&self) -> bool {
+        self.auto_retry || self.limit_step == Some(LimitStep::Over)
+    }
+
+    /// Whether Nook may start the task again by itself after this end of a run: a retry, or a resume
+    /// once the limit of the plan is over. If an agent ran, both need the Git settings to be
+    /// compared.
+    pub(crate) fn lets_nook_go_on(&self) -> bool {
+        let waits = [LimitStep::Waits, LimitStep::StillWaits].map(Some);
+        self.failure.is_some() || waits.contains(&self.limit_step)
+    }
+
+    /// Makes this the end of a run whose task the user stopped before it was recorded. What came of
+    /// the run stays as it is, but Nook does not start the task again by itself.
+    pub(crate) fn stop_by_user(&mut self) {
+        (self.failure, self.limit_step) = (None, None);
+        self.interrupted = true;
+        self.reason.push_str("; the user stopped the task");
     }
 
     /// Whether the user caused this change, so that it is no news to them: they decided,
@@ -234,7 +262,7 @@ pub(crate) mod samples {
         ReachedLimit {
             agent: Kind::of_template(),
             kind: LimitKind::FiveHours,
-            ends_at: UNIX_EPOCH + Duration::from_millis(1_700_010_000_123),
+            ends_at: Some(UNIX_EPOCH + Duration::from_millis(1_700_010_000_123)),
         }
     }
 
@@ -260,6 +288,7 @@ pub(crate) mod samples {
                     failure: None,
                     auto_retry: false,
                     rule: None,
+                    limit_step: None,
                 }),
             ),
             sample_recorded(
@@ -303,6 +332,7 @@ pub(crate) mod samples {
                     failure: None,
                     auto_retry: false,
                     rule: None,
+                    limit_step: None,
                 }),
             ),
             sample_recorded(
@@ -328,6 +358,7 @@ pub(crate) mod samples {
                     failure: None,
                     auto_retry: false,
                     rule: None,
+                    limit_step: None,
                 }),
             ),
             sample_recorded(
@@ -356,6 +387,7 @@ pub(crate) mod samples {
                     failure: None,
                     auto_retry: false,
                     rule: None,
+                    limit_step: None,
                 }),
             ),
             sample_recorded(
@@ -383,6 +415,7 @@ pub(crate) mod samples {
                     failure: None,
                     auto_retry: false,
                     rule: None,
+                    limit_step: None,
                 }),
             ),
             sample_recorded(
@@ -410,6 +443,7 @@ pub(crate) mod samples {
                     failure: None,
                     auto_retry: false,
                     rule: None,
+                    limit_step: None,
                 }),
             ),
             sample_recorded(
@@ -432,6 +466,7 @@ pub(crate) mod samples {
                     failure: None,
                     auto_retry: false,
                     rule: None,
+                    limit_step: None,
                 }),
             ),
             sample_recorded(
@@ -454,6 +489,7 @@ pub(crate) mod samples {
                     failure: None,
                     auto_retry: false,
                     rule: None,
+                    limit_step: None,
                 }),
             ),
             sample_recorded(
@@ -476,6 +512,7 @@ pub(crate) mod samples {
                     failure: None,
                     auto_retry: false,
                     rule: None,
+                    limit_step: None,
                 }),
             ),
             sample_recorded(
@@ -503,6 +540,7 @@ pub(crate) mod samples {
                     failure: None,
                     auto_retry: false,
                     rule: None,
+                    limit_step: None,
                 }),
             ),
             sample_recorded(
@@ -525,6 +563,7 @@ pub(crate) mod samples {
                     failure: None,
                     auto_retry: false,
                     rule: None,
+                    limit_step: None,
                 }),
             ),
             sample_recorded(
@@ -547,6 +586,7 @@ pub(crate) mod samples {
                     failure: None,
                     auto_retry: false,
                     rule: None,
+                    limit_step: None,
                 }),
             ),
             sample_recorded(

@@ -1,6 +1,7 @@
 //! `nook task prompt`: what a person writes for a task that no agent works on yet.
 
 use clap::Args;
+use nook_core::next_start::StartReason;
 use nook_core::prompt::{NewPrompt, PromptEdit};
 use nook_core::protocol::Request;
 use nook_core::status::TaskReport;
@@ -9,8 +10,8 @@ use nook_core::task::TaskId;
 use super::change::now;
 use crate::Here;
 
-/// Change what a task is asked before it starts, or add to what its next automatic retry is
-/// told.
+/// Change what a task is asked before it starts, or add to what it is told when Nook starts it
+/// again by itself.
 ///
 /// Which of the two it is depends on the task, and the command says what it did:
 ///
@@ -19,11 +20,12 @@ use crate::Here;
 /// stays as it is, and a later change of its text does not replace yours.
 ///
 /// A task that Nook retries by itself, see `[retry]` in nook.toml, gets PROMPT with its next
-/// retry, after what you asked for before. The retry does not start earlier. If you resume,
-/// retry, or fix the task before that, PROMPT goes with that run instead.
+/// retry, after what you asked for before. So does one that Nook resumes once the limit of its
+/// plan is over. Neither starts earlier. If you resume, retry, or fix the task before that,
+/// PROMPT goes with that run instead.
 ///
 /// It is refused, and nothing changes, if the agent has started already. For a task that has
-/// stopped and that Nook does not retry by itself, use `nook task resume --or-retry`.
+/// stopped and that Nook does not start by itself, use `nook task resume --or-retry`.
 #[derive(Debug, Args)]
 pub struct PromptArgs {
     /// The ID of the task.
@@ -54,14 +56,20 @@ pub fn prompt(here: &mut Here, args: PromptArgs) -> anyhow::Result<()> {
 /// What the text did to `task`, which took it.
 fn said(task: &TaskReport) -> String {
     let id = task.id;
+    let is_resume = task.started_by_nook() == Some(StartReason::LimitOver);
+    let start = if is_resume {
+        "resume after the limit"
+    } else {
+        "automatic retry"
+    };
     if !task.state.is_pending() {
-        return format!("added to what the next automatic retry of task {id} is told");
+        return format!("added to what the next {start} of task {id} is told");
     }
     let now = now(task);
     match task.took_text() {
         PromptEdit::Change => format!("changed what task {id} is asked, which {now}"),
         PromptEdit::Add => {
-            format!("added to what the automatic retry of task {id} is told, which {now}")
+            format!("added to what the {start} of task {id} is told, which {now}")
         }
     }
 }

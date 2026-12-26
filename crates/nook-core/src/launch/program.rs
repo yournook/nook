@@ -41,12 +41,37 @@ pub(crate) struct Program {
 #[derive(Debug)]
 struct Kept {
     path: PathBuf,
-    /// The file that was copied.
-    file: FileId,
+    /// The file that was copied, as it was then.
+    file: Seen,
 }
 
 /// The device and the number of a file.
 type FileId = (u64, u64);
+
+/// What tells whether a file is still the one that was seen, with the same content. A program that
+/// writes into it keeps its [`FileId`], as `cp` does, and can also set back when it was modified. When
+/// it was changed is for the system to say.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Seen {
+    id: FileId,
+    size: u64,
+    /// In seconds and nanoseconds, as the next one.
+    modified: (i64, i64),
+    changed: (i64, i64),
+}
+
+impl Seen {
+    /// The file at `path`, or the one that the link there leads to.
+    fn at(path: &Path) -> io::Result<Self> {
+        let file = fs::metadata(path)?;
+        Ok(Self {
+            id: id_of(&file),
+            size: file.size(),
+            modified: (file.mtime(), file.mtime_nsec()),
+            changed: (file.ctime(), file.ctime_nsec()),
+        })
+    }
+}
 
 impl Program {
     /// The program at `path`, whatever is there.
@@ -55,10 +80,10 @@ impl Program {
     }
 
     /// Where the program is now. The copy is used only if it has to be, because macOS checks a new
-    /// file for a while when it first starts from it.
+    /// file for a while when it first starts from it. It is also used while another program is still
+    /// being written into the file.
     pub(crate) fn path(&self) -> &Path {
-        let is_replaced =
-            |kept: &&Kept| fs::metadata(&self.path).map_or(true, |now| id_of(&now) != kept.file);
+        let is_replaced = |kept: &&Kept| Seen::at(&self.path).map_or(true, |now| now != kept.file);
         let kept = self.kept.as_ref().filter(is_replaced);
         kept.map_or(&self.path, |kept| &kept.path)
     }
@@ -74,14 +99,15 @@ fn id_of(file: &Metadata) -> FileId {
 ///
 /// # Errors
 ///
-/// Fails if the program is not there anymore. No step could start then, so the daemon must not. The
-/// next command starts one from the `nook` that is there by then.
+/// Fails if the program is not there anymore, or if another one was put in its place right now. No step
+/// could start then, so the daemon must not. The next command starts one from the `nook` that is
+/// there by then.
 pub(crate) fn of_daemon(nook: &NookDir) -> Result<Program, Error> {
     let program = found(running())?;
     if cfg!(target_os = "linux") {
         return Ok(Program::at(program));
     }
-    Ok(keep(program, nook.daemon_program()))
+    keep(program, nook.daemon_program(), copy)
 }
 
 /// The program that was `looked` for, or what the daemon says if it is not there.
@@ -91,33 +117,62 @@ fn found(looked: io::Result<PathBuf>) -> Result<PathBuf, Error> {
     looked.map_err(|error| Error::failed(what, error))
 }
 
-/// Keeps a copy of `program` as `kept`, in place of what an earlier daemon kept there. If this is not
-/// possible, the program is only where it is.
-fn keep(program: PathBuf, kept: PathBuf) -> Program {
-    let put = put(&program, &kept).inspect_err(|error| {
+/// Makes the file at the second path a copy of the first one.
+fn copy(from: &Path, to: &Path) -> io::Result<()> {
+    fs::copy(from, to).map(drop)
+}
+
+/// Keeps what `copy` makes of `program` as `kept`, in place of what an earlier daemon kept there. If
+/// this is not possible, the program is only where it is.
+///
+/// # Errors
+///
+/// Fails if the program became another one meanwhile.
+fn keep(
+    program: PathBuf,
+    kept: PathBuf,
+    copy: impl Fn(&Path, &Path) -> io::Result<()>,
+) -> Result<Program, Error> {
+    let put = put(&program, &kept, copy).inspect_err(|error| {
         tracing::warn!(
             %error,
             "could not keep the program of this daemon; if nook is replaced while tasks run, \
              their next steps can fail"
         );
     });
-    Program {
+    let kept = match put {
+        Ok(Some(file)) => Some(Kept { path: kept, file }),
+        Ok(None) => {
+            return Err(Error::other(
+                "the nook of this daemon, which starts the steps of the tasks, was replaced just now. \
+                 Run the command again",
+            ));
+        }
+        Err(_) => None,
+    };
+    Ok(Program {
         path: program,
-        kept: put.ok().map(|file| Kept { path: kept, file }),
-    }
+        kept,
+    })
 }
 
-/// Makes `kept` a copy of `program`, and returns which file the program is. What is there stays
+/// Makes `kept` what `copy` makes of `program`, and returns which file the program is, or `None` if it
+/// became another one meanwhile. Then the copy can have a part of each. What is there stays
 /// until the new one is complete, because it can be the last copy of nook, and the one that runs now.
 ///
 /// It is no hard link. Whenever a name of a file goes, macOS can kill a program that starts from another
 /// name of it at that moment, see `docs/platform-behavior.md`, section 22.
-fn put(program: &Path, kept: &Path) -> io::Result<FileId> {
-    let own = id_of(&fs::metadata(program)?);
+fn put(
+    program: &Path,
+    kept: &Path,
+    copy: impl Fn(&Path, &Path) -> io::Result<()>,
+) -> io::Result<Option<Seen>> {
+    let own = Seen::at(program)?;
     // A link is another file, also if it leads to the program.
-    let is_own = |path: &Path| fs::symlink_metadata(path).is_ok_and(|there| id_of(&there) == own);
+    let is_own =
+        |path: &Path| fs::symlink_metadata(path).is_ok_and(|there| id_of(&there) == own.id);
     if is_own(kept) {
-        return Ok(own);
+        return Ok(Some(own));
     }
     // Only the daemon that holds the lock writes here, but an earlier one can have been killed.
     let new = kept.with_extension("new");
@@ -127,13 +182,19 @@ fn put(program: &Path, kept: &Path) -> io::Result<FileId> {
             Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
             _ => {}
         }
-        fs::copy(program, &new).inspect_err(|_| {
+        let copied = copy(program, &new);
+        let is_still_own = Seen::at(program).is_ok_and(|now| now == own);
+        if copied.is_err() || !is_still_own {
             // A part of a copy only takes space.
             let _ = fs::remove_file(&new);
-        })?;
+        }
+        if !is_still_own {
+            return Ok(None);
+        }
+        copied?;
     }
     fs::rename(&new, kept)?;
-    Ok(own)
+    Ok(Some(own))
 }
 
 #[cfg(test)]
@@ -147,8 +208,74 @@ mod tests {
 
     /// Keeps `program` as `kept`. Returns where the program is before another one takes its place.
     fn keep(program: &Path, kept: &Path) -> PathBuf {
-        let program = super::keep(program.to_owned(), kept.to_owned());
-        program.path().to_owned()
+        let program = super::keep(program.to_owned(), kept.to_owned(), copy);
+        program.unwrap().path().to_owned()
+    }
+
+    /// As `cp new-nook ~/bin/nook` does it: the file keeps its number. A tool can set back when it was
+    /// modified, and the other program can have the same size.
+    #[test]
+    fn the_copy_is_used_once_something_is_written_into_the_program() {
+        let of_the_same_size = |program: &Path| {
+            let modified = fs::metadata(program).unwrap().modified().unwrap();
+            let changed = || {
+                let file = fs::metadata(program).unwrap();
+                (file.ctime(), file.ctime_nsec())
+            };
+            let before = changed();
+            // The clock of Linux for this ticks only every few milliseconds.
+            while changed() == before {
+                fs::write(program, "new").unwrap();
+                let file = fs::File::options().write(true).open(program).unwrap();
+                file.set_modified(modified).unwrap();
+            }
+        };
+        // It is empty at first, and grows until it is complete.
+        let half_written = |program: &Path| drop(fs::File::create(program).unwrap());
+        for write in [&of_the_same_size as &dyn Fn(&Path), &half_written] {
+            let home = TempHome::new();
+            let [program, kept] = ["nook", "kept"].map(|name| home.path().join(name));
+            fs::write(&program, "own").unwrap();
+            let own = super::keep(program.clone(), kept.clone(), copy).unwrap();
+            assert_eq!(own.path(), program);
+            let id = |path| id_of(&fs::metadata(path).unwrap());
+            let before = id(&program);
+
+            write(&program);
+
+            assert_eq!(id(&program), before);
+            assert_eq!(own.path(), kept);
+            assert_eq!(fs::read_to_string(&kept).unwrap(), "own");
+        }
+    }
+
+    /// The copy can have a part of each then, and the steps would start in a program that is not that
+    /// of the daemon. What an earlier daemon kept stays.
+    #[test]
+    fn a_daemon_whose_program_changes_while_it_is_copied_does_not_start() {
+        for (is_copied, is_gone) in [(true, false), (false, false), (true, true)] {
+            let home = TempHome::new();
+            let [program, kept] = ["nook", "kept"].map(|name| home.path().join(name));
+            fs::write(&program, "own").unwrap();
+            fs::write(&kept, "earlier").unwrap();
+            let change = |from: &Path, to: &Path| {
+                copy(from, to)?;
+                if is_gone {
+                    fs::remove_file(from)?;
+                } else {
+                    fs::write(from, "another")?;
+                }
+                let failed = || io::Error::other("the disk is full");
+                is_copied.then_some(()).ok_or_else(failed)
+            };
+
+            let error = super::keep(program, kept.clone(), change).unwrap_err();
+
+            let error = error.to_string();
+            assert!(error.contains("replaced just now"), "{error}");
+            assert_eq!(fs::read_to_string(&kept).unwrap(), "earlier");
+            assert!(!home.path().join("kept.new").exists());
+        }
     }
 
     #[test]
@@ -159,7 +286,7 @@ mod tests {
         fs::write(&kept, "earlier").unwrap();
         fs::write(&program, "own").unwrap();
 
-        let own = super::keep(program.clone(), kept.clone());
+        let own = super::keep(program.clone(), kept.clone(), copy).unwrap();
 
         let inode = |path| fs::metadata(path).unwrap().ino();
         // macOS can kill what starts from a file that has another name, once that goes.

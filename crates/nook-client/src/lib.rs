@@ -595,7 +595,9 @@ fn handshake(stream: UnixStream, limit: Duration) -> anyhow::Result<Attempt> {
 
 /// Starts `nook daemon run` of the nook `program` in the background. It moves to a
 /// session of its own, so Ctrl-C in the user's terminal does not reach it, and neither
-/// it nor anything it starts can use that terminal. It outlives this process.
+/// it nor anything it starts can use that terminal. It outlives this process, and also the
+/// directory for temporary files that this one may have, such as that of a task whose agent
+/// runs `nook`. So it uses that of the system.
 ///
 /// # Errors
 ///
@@ -604,6 +606,7 @@ pub fn spawn_daemon(program: &Path) -> anyhow::Result<Child> {
     Command::new(program)
         // Not the leader of a process group, which could not start a session.
         .args(["daemon", "run", "--new-session"])
+        .env_remove("TMPDIR")
         .current_dir("/")
         .stdin(Stdio::null())
         .stdout(Stdio::null())

@@ -4,16 +4,16 @@ use std::io;
 use std::time::Duration;
 
 use nook_agent::text::cut;
-use tokio::time::sleep;
+use tokio::time::{Instant, sleep, timeout};
 
 use super::MAX_COMMAND;
 #[cfg(target_os = "linux")]
 use super::is_held;
 #[cfg(not(target_os = "linux"))]
-use super::macos::{is_held, process_with, running};
+use super::macos::{are_held, listed, process_with, running};
+use super::stop::{Owner, Running, is_same};
 #[cfg(target_os = "linux")]
-use super::stop::running;
-use super::stop::{Owner, Running};
+use super::stop::{running, running as listed};
 use crate::event::LeftProcess;
 use crate::supervisor::ProcessGroup;
 
@@ -23,6 +23,63 @@ const ASK_LIMIT: usize = 3;
 /// How long it waits before it asks again.
 const PAUSE: Duration = Duration::from_millis(200);
 
+/// How long the system may take in all to say what runs, whatever it is asked. The client waits 10
+/// seconds for a new daemon, which asks this before it answers and gives what it stops 5 seconds.
+const PATIENCE: Duration = Duration::from_secs(5);
+
+/// How much of [`PATIENCE`] the questions about open files may take. `lsof` can hang on a network drive
+/// that does not answer. The lists of the processes, which do not depend on one, keep the rest.
+const PATIENCE_WITH_FILES: Duration = Duration::from_secs(2);
+
+/// How long a starting daemon still waits for what the system says. Once a time is over, nothing is
+/// asked anymore, so nothing more is proven.
+pub(crate) struct Patience {
+    left: Duration,
+    with_files: Duration,
+}
+
+impl Patience {
+    pub(crate) fn new() -> Self {
+        Self {
+            left: PATIENCE,
+            with_files: PATIENCE_WITH_FILES,
+        }
+    }
+
+    /// The answer of `ask` about the processes, if it comes in time.
+    async fn wait<T>(&mut self, ask: impl Future<Output = io::Result<T>>) -> io::Result<T> {
+        let answer = within(&mut self.left, ask).await;
+        answer.unwrap_or_else(|| {
+            Err(io::Error::other(
+                "the system took too long to say what runs",
+            ))
+        })
+    }
+
+    /// Lets `ask` find out something about open files. Returns whether it has ended in time.
+    async fn wait_for_files(&mut self, ask: impl Future<Output = ()>) -> bool {
+        let mut limit = self.with_files.min(self.left);
+        let before = limit;
+        let ended = within(&mut limit, ask).await;
+        let taken = before.saturating_sub(limit);
+        self.with_files -= taken;
+        self.left -= taken;
+        ended.is_some()
+    }
+}
+
+/// What `ask` returns, or `None` if it takes longer than `left`, from which the time that it takes
+/// goes. It is not even begun if nothing is left.
+async fn within<T>(left: &mut Duration, ask: impl Future<Output = T>) -> Option<T> {
+    if left.is_zero() {
+        return None;
+    }
+    let start = Instant::now();
+    let answer = timeout(*left, ask).await.ok();
+    *left = left.saturating_sub(start.elapsed());
+    answer
+}
+
 /// A process group that was recorded, and what can prove that the one with its ID is still that one.
 pub(crate) struct Recorded<'a> {
     pub(crate) group: &'a ProcessGroup,
@@ -30,6 +87,16 @@ pub(crate) struct Recorded<'a> {
     pub(crate) owner: &'a Owner,
     /// What everything has open that its step started, see [`Trace::mark`](super::Trace::mark).
     pub(crate) mark: Option<&'a str>,
+    /// What was in the group when it was proven. While one of them is still there, the group is still
+    /// the same.
+    pub(crate) proven: &'a [LeftProcess],
+}
+
+/// The question whether one of the processes `ids` has the file with this `mark` open.
+#[derive(Debug, Clone)]
+pub(super) struct Asked<'a> {
+    pub(super) ids: Vec<u32>,
+    pub(super) mark: &'a str,
 }
 
 /// Whether the group that has a recorded ID now is the one that was recorded.
@@ -52,51 +119,111 @@ pub(crate) struct Members {
     pub(crate) proof: Proof,
 }
 
-/// What runs now in each of `groups`, or in the session that its leader led, in this order.
+/// What runs now in each of `groups`, or in the session that its leader led, in this order. It
+/// uses every proof that there is, so it can take long.
 ///
 /// # Errors
 ///
 /// Fails if the processes cannot be listed.
-pub(crate) async fn members_of(groups: Vec<Recorded<'_>>) -> io::Result<Vec<Members>> {
-    let running = whole_list(running).await?;
-    let mut all = Vec::new();
-    for Recorded { group, owner, mark } in groups {
+pub(crate) async fn members_of(
+    groups: &[Recorded<'_>],
+    patience: &mut Patience,
+) -> io::Result<Vec<Members>> {
+    let running = patience.wait(whole_list(running)).await?;
+    let mut all: Vec<_> = groups.iter().map(|it| it.members(&running)).collect();
+    prove_by_files(groups, &mut all, patience, are_held).await;
+    Ok(all)
+}
+
+/// Like [`members_of`], but only with what a single list of the processes proves. So it is still
+/// true when a signal is sent right after it.
+pub(crate) async fn members_now(
+    groups: &[Recorded<'_>],
+    patience: &mut Patience,
+) -> io::Result<Vec<Members>> {
+    let running = patience.wait(whole_list(listed)).await?;
+    Ok(groups.iter().map(|it| it.members(&running)).collect())
+}
+
+impl Recorded<'_> {
+    /// Which of the processes that are `running` are in the group, and what they prove.
+    fn members(&self, running: &[Running]) -> Members {
         let mut members = Members::default();
-        if { running.iter() }.any(|running| owner.is_after_a_named_one(&running.process)) {
+        if { running.iter() }.any(|running| self.owner.is_after_a_named_one(&running.process)) {
             members.proof = Proof::Gone;
-            all.push(members);
-            continue;
+            return members;
         }
-        for running in &running {
+        for running in running {
             let mut process = running.process.clone();
-            if group.reaches(process.pid.cast_signed()) {
-                if owner.owns(running) {
+            if self.group.reaches(process.pid.cast_signed()) {
+                let was_there = { self.proven.iter() }.any(|proven| is_same(proven, &process));
+                if was_there || self.owner.owns(running) {
                     members.proof = Proof::Proven;
                 }
                 cut(&mut process.command, MAX_COMMAND);
                 members.processes.push(process);
             }
         }
-        if members.proof == Proof::Unknown
-            && let Some(mark) = mark
-            && one_has(mark, &members.processes).await
-        {
-            members.proof = Proof::Proven;
-        }
-        all.push(members);
+        members
     }
-    Ok(all)
 }
 
-/// Whether one of `processes` has the file with this `mark` open. If nobody can say it, it is not
-/// proven.
-async fn one_has(mark: &str, processes: &[LeftProcess]) -> bool {
-    let ids: Vec<u32> = processes.iter().map(|process| process.pid).collect();
-    let is_held = asked_again(|| is_held(&ids, mark)).await;
-    is_held.unwrap_or_else(|error| {
-        tracing::warn!(?ids, %error, "could not find out whether processes are of a step");
-        false
-    })
+/// Proves those of `groups` that are not yet proven in `all` and have a process with the file of
+/// their step open. `ask` is asked for all of them at once, and only if there is something to ask. If
+/// it cannot say it, or not in time, they are not proven.
+async fn prove_by_files<'a, F: Future<Output = Vec<io::Result<bool>>>>(
+    groups: &[Recorded<'a>],
+    all: &mut [Members],
+    patience: &mut Patience,
+    ask: impl Fn(Vec<Asked<'a>>) -> F,
+) {
+    let mut open: Vec<_> = { groups.iter().zip(all) }
+        .filter(|(_, it)| it.proof == Proof::Unknown && !it.processes.is_empty())
+        .filter_map(|(group, it)| {
+            let ids = it.processes.iter().map(|process| process.pid).collect();
+            let mark = group.mark?;
+            Some((Asked { ids, mark }, it))
+        })
+        .collect();
+    let ask_for_all = async {
+        let mut asked = 0;
+        while !open.is_empty() && asked < ASK_LIMIT {
+            if asked > 0 {
+                // It can fail for a moment, as in `asked_again`.
+                sleep(PAUSE).await;
+            }
+            asked += 1;
+            let answers = ask(open.iter().map(|(asked, _)| asked.clone()).collect()).await;
+            let mut answers = answers.into_iter();
+            open.retain_mut(|(asked, members)| match answers.next() {
+                Some(Ok(is_held)) => {
+                    if is_held {
+                        members.proof = Proof::Proven;
+                    }
+                    false
+                }
+                answer => {
+                    let error = answer.and_then(Result::err);
+                    tracing::warn!(
+                        ?asked,
+                        ?error,
+                        "nobody says whether processes are of a step"
+                    );
+                    true
+                }
+            });
+        }
+    };
+    if !patience.wait_for_files(ask_for_all).await {
+        tracing::warn!("it took too long to find out whether processes are of a step");
+    }
+}
+
+/// The answer to each of `asked`.
+#[cfg(target_os = "linux")]
+async fn are_held(asked: Vec<Asked<'_>>) -> Vec<io::Result<bool>> {
+    let asked = asked.iter();
+    asked.map(|it| is_held(&it.ids, it.mark)).collect()
 }
 
 /// What `ask` returns. It can fail for a moment, such as while too many files are open, and what is
@@ -192,6 +319,153 @@ mod tests {
             process,
             environment,
         }]
+    }
+
+    /// Nothing is looked up or signalled with these.
+    struct Unproven {
+        groups: [ProcessGroup; 5],
+        owner: Owner,
+    }
+
+    /// The mark of each of the groups of [`Unproven`], and what is found of it.
+    const FOUND: [(Option<&str>, Option<u32>, Proof); 5] = [
+        (Some("nobody is there"), None, Proof::Unknown),
+        (Some("one"), Some(11), Proof::Unknown),
+        (Some("proven"), Some(12), Proof::Proven),
+        (None, Some(13), Proof::Unknown),
+        (Some("two"), Some(14), Proof::Unknown),
+    ];
+
+    impl Unproven {
+        fn new() -> Self {
+            let nowhere = std::path::Path::new("/nowhere");
+            Self {
+                groups: [2, 3, 4, 5, 6].map(|id| ProcessGroup::orphan(id).unwrap()),
+                owner: Owner::new(crate::task_dir::Whose::Trial, nowhere, nowhere, Vec::new()),
+            }
+        }
+
+        /// Which of them are proven once `ask` was asked for the open files.
+        async fn proven<'a, F: Future<Output = Vec<io::Result<bool>>>>(
+            &'a self,
+            patience: &mut Patience,
+            ask: impl Fn(Vec<Asked<'a>>) -> F,
+        ) -> [bool; 5] {
+            let groups = self.groups.iter().zip(FOUND);
+            let groups: Vec<_> = groups
+                .map(|(group, (mark, ..))| Recorded {
+                    group,
+                    owner: &self.owner,
+                    mark,
+                    proven: &[],
+                })
+                .collect();
+            let mut all = FOUND.map(|(_, id, proof)| Members {
+                processes: id
+                    .into_iter()
+                    .map(|id| only(id).remove(0).process)
+                    .collect(),
+                proof,
+            });
+            prove_by_files(&groups, &mut all, patience, ask).await;
+            all.map(|it| it.proof == Proof::Proven)
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn the_open_files_are_asked_for_once_and_not_for_a_group_without_processes() {
+        let unproven = Unproven::new();
+        let asked = std::cell::RefCell::new(Vec::new());
+        let mut patience = Patience::new();
+
+        let proven = unproven.proven(&mut patience, |all| {
+            asked.borrow_mut().push(format!("{all:?}"));
+            std::future::ready(vec![Ok(false), Ok(true)])
+        });
+
+        assert_eq!(proven.await, [false, false, true, false, true]);
+        let expected = "[Asked { ids: [11], mark: \"one\" }, Asked { ids: [14], mark: \"two\" }]";
+        assert_eq!(*asked.borrow(), [expected]);
+    }
+
+    /// One whose files cannot be read does not keep the other one from its proof.
+    #[tokio::test(start_paused = true)]
+    async fn only_what_nobody_could_say_is_asked_again() {
+        let failed = || Err(io::Error::other("too many open files"));
+        for failures in 0..=ASK_LIMIT {
+            let unproven = Unproven::new();
+            let asked = std::cell::RefCell::new(Vec::new());
+            let mut patience = Patience::new();
+
+            let proven = unproven.proven(&mut patience, |all| {
+                asked.borrow_mut().push(all.len());
+                let answers = all.iter().map(|it| match it.mark {
+                    "one" if asked.borrow().len() <= failures => failed(),
+                    _ => Ok(true),
+                });
+                std::future::ready(answers.collect())
+            });
+
+            let is_known = failures < ASK_LIMIT;
+            assert_eq!(proven.await, [false, is_known, true, false, true]);
+            let expected = [2, 1, 1];
+            assert_eq!(*asked.borrow(), expected[..ASK_LIMIT.min(failures + 1)]);
+        }
+    }
+
+    /// As `lsof` on a network drive that does not answer.
+    #[tokio::test(start_paused = true)]
+    async fn a_question_that_hangs_proves_nothing_and_leaves_time_for_the_lists() {
+        let unproven = Unproven::new();
+        let mut patience = Patience::new();
+        let start = Instant::now();
+        let asked = std::cell::Cell::new(0);
+        let hangs = |_: Vec<Asked<'_>>| {
+            asked.set(asked.get() + 1);
+            std::future::pending()
+        };
+
+        for _ in 0..2 {
+            let proven = unproven.proven(&mut patience, hangs).await;
+            assert_eq!(proven, [false, false, true, false, false]);
+            assert_eq!(start.elapsed(), PATIENCE_WITH_FILES);
+            assert_eq!(asked.get(), 1, "it is not asked again");
+        }
+
+        assert_eq!(patience.wait(async { Ok(7) }).await.unwrap(), 7);
+        let hangs = std::future::pending::<io::Result<()>>();
+        patience.wait(hangs).await.unwrap_err();
+        assert_eq!(start.elapsed(), PATIENCE, "it is one limit for all");
+        patience.wait(async { Ok(7) }).await.unwrap_err();
+        let mut patience = Patience::new();
+        let hangs = std::future::pending::<io::Result<()>>();
+        patience.wait(hangs).await.unwrap_err();
+        assert!(!patience.wait_for_files(async {}).await, "no time is left");
+    }
+
+    /// Time that was needed counts, also if the answer came.
+    #[tokio::test(start_paused = true)]
+    async fn slow_answers_take_from_the_time_of_the_next_ones() {
+        let mut patience = Patience::new();
+        let second = Duration::from_secs(1);
+        for _ in 0..2 {
+            assert!(patience.wait_for_files(sleep(second * 3 / 4)).await);
+        }
+        assert!(!patience.wait_for_files(sleep(second * 3 / 4)).await);
+
+        let start = Instant::now();
+        let slow = async || {
+            sleep(second).await;
+            Ok(())
+        };
+        patience.wait(slow()).await.unwrap();
+        patience.wait(slow()).await.unwrap();
+        patience.wait(sleep_for_ever()).await.unwrap_err();
+        assert_eq!(start.elapsed() + PATIENCE_WITH_FILES, PATIENCE);
+    }
+
+    async fn sleep_for_ever() -> io::Result<()> {
+        std::future::pending().await
     }
 
     #[tokio::test(start_paused = true)]

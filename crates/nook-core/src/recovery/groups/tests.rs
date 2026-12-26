@@ -1,3 +1,4 @@
+use std::cell::Cell;
 use std::io::{BufRead as _, BufReader};
 use std::os::unix::process::CommandExt as _;
 use std::path::{Path, PathBuf};
@@ -9,7 +10,9 @@ use nook_test_support::{
 };
 use tokio::task::spawn_blocking;
 
-use super::{Members, Proof, look, take};
+use super::{
+    Members, Owner, Patience, Proof, Recorded, look, members_now, members_of, stop_after, take,
+};
 use crate::check::event::samples::sample_result;
 use crate::event::{Event, LeftProcess, ProcessGroupStarted, ProcessesLeft};
 use crate::left::remove::{NeededBy, stop_left};
@@ -125,7 +128,8 @@ impl Group {
         };
         let terminal = on_a_terminal.then(|| crate::spawn::open_terminal(size).unwrap());
         let (_ours, its) = terminal.unzip();
-        let (mut leader, pipe) = crate::spawn::spawn_leader(command, its).unwrap();
+        let name = dir.join("pipe");
+        let (mut leader, pipe) = crate::spawn::spawn_leader(command, its, &name).unwrap();
         let id = leader.id().unwrap();
         leader.wait().await.unwrap();
         let stays = wait_until(LONG, || {
@@ -493,6 +497,143 @@ async fn a_step_may_still_run_if_the_processes_cannot_be_listed() {
     assert_eq!(app.stop_left().await, NeededBy::Unknown);
 }
 
+/// What a leader does that gives its group to a process that nothing proves, once it is told to
+/// [hand it over](hand_over). It is as if the group had ended, and a shell of a person had got its ID.
+fn hands_over(first: &str) -> String {
+    let test = std::process::id();
+    // Whoever takes over says its ID too, when nobody reads it anymore.
+    format!(
+        "{first} $SIG{{PIPE}} = 'IGNORE'; syswrite STDOUT, qq($$\\n); \
+         until (-e 'go') {{ select undef, undef, undef, 0.01; exit if !kill 0, {test} }} \
+         exit if fork;"
+    )
+}
+
+/// Lets the leader of `group`, which [`hands_over`] in `dir`, do so. Returns who is there then.
+fn hand_over(group: &Group, dir: &Path) -> u32 {
+    std::fs::write(dir.join("go"), "").unwrap();
+    wait_until(LONG, || match live_processes_in_group(group.ids[0])[..] {
+        [other] if other != group.ids[0] => Ok(other),
+        _ => Err("the leader is still there"),
+    })
+}
+
+/// The recorded `groups` of the teardown of the task of `app`.
+async fn recorded<const N: usize>(app: &App, groups: [&Group; N]) -> [super::Group; N] {
+    let mut leaders = Vec::new();
+    for group in groups {
+        leaders.push(group.recorded("now").await.leader());
+    }
+    let of = (app.id, Step::Teardown);
+    let new = |leader| super::Group::new(of, leader, Whose::Task(app.id), &app.worktree()).unwrap();
+    let groups: Vec<_> = leaders.into_iter().map(new).collect();
+    groups.try_into().ok().unwrap()
+}
+
+/// To ask for the open files takes long, and the group ends meanwhile.
+#[tokio::test]
+async fn a_group_that_became_another_one_since_it_was_proven_gets_no_signal() {
+    let ignores = "$SIG{TERM} = 'IGNORE';";
+    // Before SIGTERM, and after it, before SIGKILL.
+    for (first, changes_after) in [("", 1), (ignores, 2)] {
+        let mut app = App::new();
+        let dir = app.worktree();
+        let running = Group::of(&hands_over(first), &dir);
+        let [mut group] = recorded(&app, [&running]).await;
+        let (asked, other) = (Cell::new(0), Cell::new(0));
+        let ask = async |groups: &[Recorded<'_>], patience: &mut Patience| {
+            let found = members_of(groups, patience).await;
+            assert_eq!(found.as_ref().unwrap()[0].proof, Proof::Proven);
+            asked.set(asked.get() + 1);
+            if asked.get() == changes_after {
+                other.set(hand_over(&running, &dir));
+            }
+            found
+        };
+
+        stop_after(ask, vec![&mut group], true, Duration::ZERO).await;
+
+        assert_eq!(asked.get(), changes_after);
+        assert_eq!(live_processes_in_group(running.ids[0]), [other.get()]);
+        // It is told, and no later daemon takes it for one of the task.
+        group.record(&mut app.store);
+        assert_eq!(app.left(), [("teardown".to_owned(), vec![other.get()])]);
+        assert_eq!(app.all_left()[0].processes[0].started, None);
+    }
+}
+
+/// Nothing that was known of the group is left after SIGTERM, but what it started since can be proven
+/// by the file of the step.
+#[tokio::test]
+async fn what_a_group_started_while_it_was_stopped_is_killed_if_it_is_proven() {
+    let app = App::new();
+    let dir = app.worktree();
+    let running = Group::of(&hands_over("$SIG{TERM} = 'IGNORE';"), &dir);
+    let [mut group] = recorded(&app, [&running]).await;
+    let asked = Cell::new(0);
+    let ask = async |groups: &[Recorded<'_>], patience: &mut Patience| {
+        asked.set(asked.get() + 1);
+        if asked.get() == 2 {
+            hand_over(&running, &dir);
+        }
+        let mut found = members_of(groups, patience).await?;
+        found[0].proof = Proof::Proven;
+        Ok(found)
+    };
+
+    stop_after(ask, vec![&mut group], true, Duration::ZERO).await;
+
+    assert!(asked.get() > 1, "the group was handed over");
+    assert!(!running.runs());
+    assert_eq!(group.still_runs(app.id), None);
+}
+
+/// It had no time to end by itself.
+#[tokio::test]
+async fn a_group_that_got_no_sigterm_is_not_killed_with_another_one() {
+    let app = App::new();
+    let ignores = "$SIG{TERM} = 'IGNORE';";
+    let [stubborn, late] = [(); 2].map(|()| Group::of(ignores, &app.worktree()));
+    let [mut first, mut second] = recorded(&app, [&stubborn, &late]).await;
+    // Nothing proves it at first.
+    second.owner = Owner::new(Whose::Trial, &app.worktree(), &app.worktree(), Vec::new());
+    let asked = Cell::new(0);
+    let ask = async |groups: &[Recorded<'_>], patience: &mut Patience| {
+        asked.set(asked.get() + 1);
+        let mut found = members_of(groups, patience).await?;
+        if asked.get() > 1 {
+            found[1].proof = Proof::Proven;
+        }
+        Ok(found)
+    };
+
+    stop_after(ask, vec![&mut first, &mut second], true, Duration::ZERO).await;
+
+    assert!(asked.get() > 1);
+    assert!(!stubborn.runs());
+    assert!(late.runs());
+}
+
+#[tokio::test]
+async fn a_group_can_end_by_itself_before_it_is_killed_and_nothing_is_asked_then() {
+    let app = App::new();
+    let says_so = "$SIG{TERM} = sub { open F, '>', 'ended'; close F; exit };";
+    let running = Group::of(says_so, &app.worktree());
+    let [mut group] = recorded(&app, [&running]).await;
+    let asked = Cell::new(0);
+    let ask = async |groups: &[Recorded<'_>], patience: &mut Patience| {
+        asked.set(asked.get() + 1);
+        members_of(groups, patience).await
+    };
+
+    stop_after(ask, vec![&mut group], true, LONG).await;
+
+    assert!(!running.runs());
+    assert!(app.worktree().join("ended").exists());
+    assert_eq!(asked.get(), 1);
+    assert_eq!(group.still_runs(app.id), None);
+}
+
 /// The leader has ended when somebody looks what is left after the group was to be stopped.
 #[tokio::test]
 async fn a_group_that_was_proven_stays_so_when_its_leader_has_ended() {
@@ -503,13 +644,13 @@ async fn a_group_that_was_proven_stays_so_when_its_leader_has_ended() {
     let leader = running.recorded("now").await.leader();
     let of = (app.id, Step::Teardown);
     let mut group = super::Group::new(of, leader, Whose::Task(app.id), &app.worktree()).unwrap();
-    look(&mut [&mut group]).await;
+    look(members_of, &mut [&mut group], &mut Patience::new()).await;
     assert_eq!(group.left.as_ref().unwrap().len(), 2);
 
     let id = rustix::process::Pid::from_raw(running.stays.cast_signed()).unwrap();
     rustix::process::kill_process(id, rustix::process::Signal::KILL).unwrap();
     while group.left.as_ref().unwrap().len() == 2 {
-        look(&mut [&mut group]).await;
+        look(members_now, &mut [&mut group], &mut Patience::new()).await;
     }
     group.record(&mut app.store);
 

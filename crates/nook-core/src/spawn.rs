@@ -17,6 +17,7 @@
 use std::io::{self, PipeReader, PipeWriter};
 use std::os::fd::OwnedFd;
 use std::os::unix::net::UnixStream;
+use std::path::Path;
 use std::process::{Output, Stdio};
 #[cfg(not(test))]
 use std::sync::{Mutex, MutexGuard, PoisonError};
@@ -24,6 +25,8 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use pty_process::{Pts, Pty};
 use rustix::io::{FdFlags, fcntl_dupfd_cloexec, fcntl_setfd};
 
+#[cfg(not(target_os = "linux"))]
+use crate::left::trace_pipe;
 use crate::terminal::TerminalSize;
 
 /// Held from the creation of the pipes of a process until it has started.
@@ -86,13 +89,15 @@ pub(crate) fn open_terminal(size: TerminalSize) -> io::Result<(Pty, Pts)> {
 /// it leads a new session as well, and the terminal is its standard input, output, and
 /// error.
 ///
-/// It and everything that it starts inherit the write end of the pipe that is returned.
+/// It and everything that it starts inherit the write end of the pipe that is returned. On macOS,
+/// that has the name `pipe` until it is open. No other process may use the name.
 pub(crate) fn spawn_leader(
     command: tokio::process::Command,
     terminal: Option<Pts>,
+    pipe: &Path,
 ) -> io::Result<(tokio::process::Child, PipeReader)> {
     let _starting = starting();
-    start_leader(command, terminal, None)
+    start_leader(command, terminal, None, pipe)
 }
 
 /// Like [`spawn_leader`], but its standard input is one end of a pair of sockets, also with a
@@ -100,11 +105,18 @@ pub(crate) fn spawn_leader(
 pub(crate) fn spawn_leader_with_socket(
     command: tokio::process::Command,
     terminal: Option<Pts>,
+    pipe: &Path,
 ) -> io::Result<(tokio::process::Child, PipeReader, UnixStream)> {
     let _starting = starting();
     let (ours, its) = UnixStream::pair()?;
-    let (child, reader) = start_leader(command, terminal, Some(its.into()))?;
+    let (child, reader) = start_leader(command, terminal, Some(its.into()), pipe)?;
     Ok((child, reader, ours))
+}
+
+/// A pipe for the trace of a step. On Linux, it has a mark also without a name.
+#[cfg(target_os = "linux")]
+fn trace_pipe(_name: &Path) -> io::Result<(PipeReader, PipeWriter)> {
+    io::pipe()
 }
 
 /// Does what [`spawn_leader`] says, for a caller that holds the lock.
@@ -112,11 +124,9 @@ fn start_leader(
     mut command: tokio::process::Command,
     terminal: Option<Pts>,
     input: Option<OwnedFd>,
+    pipe: &Path,
 ) -> io::Result<(tokio::process::Child, PipeReader)> {
-    #[cfg(target_os = "linux")]
-    let (reader, writer) = io::pipe()?;
-    #[cfg(not(target_os = "linux"))]
-    let (reader, writer) = crate::left::trace_pipe(&std::env::temp_dir())?;
+    let (reader, writer) = trace_pipe(pipe)?;
     // Scripts use the numbers below 10 for files of their own.
     let writer = fcntl_dupfd_cloexec(&writer, 10)?;
     // Under the lock, only this process can inherit it.

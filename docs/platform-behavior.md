@@ -576,8 +576,9 @@ can hang on a network drive that does not answer.
 on macOS. Nook records it with the process group, so that the next daemon knows the processes of the
 step too ([section 22](#22-a-daemon-that-dies-while-it-starts-a-step)). macOS has no such mark for a pipe without a
 name. `lsof` shows only a value made from its address in memory, which another pipe can get later.
-So the pipe is a named one there. Nook makes it in its directory for temporary files, opens both ends, and deletes
-the name at once. If that fails, as on a full disk, Nook takes a pipe without a name, and the step runs all
+So the pipe is a named one there. Nook makes it as `~/.nook/trace.pipe`, opens both ends, and deletes
+the name at once. The `TMPDIR` of the daemon would not do: it was that of whoever started the daemon, which can be
+an agent, and then it goes with the task of that agent. If the pipe cannot be made, as on a full disk, Nook takes a pipe without a name, and the step runs all
 the same. What it leaves is then something that Nook could not find.
 
 **What is not noticed.**
@@ -1054,7 +1055,10 @@ another version in its place, and `brew upgrade` deletes it. An older version ca
 Linux, `/proc/self/exe` leads to the file of the daemon also after that. macOS has nothing like it, so
 the daemon keeps a copy of its program, `~/.nook/daemon-nook`. On APFS, a copy takes no space of its own
 while the program is there, and was made in 0.2 ms. Steps start from the copy only once another file, or
-none, is where the program was. The daemon sees that by the device and the number of the file. Until then the copy
+none, is where the program was. The daemon looks before each step, and compares the device, the number, and the size
+of the file, and when it was modified and changed. The number alone would not do, because `cp new-nook ~/bin/nook`
+writes into the same file. The time of the change is set by the system, so it also tells of a tool that sets back
+the other one, and of a file that is only half written yet. Until then the copy
 is not started, because macOS checks each new program when it starts first, which can take a second.
 
 The copy is no hard link. Whenever a name of a file goes, macOS 26.7.4 sometimes ends a program with signal 9
@@ -1067,8 +1071,8 @@ that it is the same file, and leaves it as it is. The daemon does this
 first of all, because your login shell and the tasks of an earlier daemon can then take many seconds.
 If no copy can be made, as on a full disk, the log says so, and the path of `nook` is used. If a program
 that cannot wait is there later, the step fails, and the reason of the task says so. If the file is gone
-already when the daemon starts, the daemon ends with an error, because no step could start. The next
-command starts a daemon from the `nook` that is there by then.
+already when the daemon starts, or changes while it is copied, the daemon ends with an error, because no step could
+start. The next command starts a daemon from the `nook` that is there by then.
 
 **If something kills the process while it waits,** such as the system when memory is short, the
 command never ran. So this is an error of the task and not a gate or a setup that failed.
@@ -1098,6 +1102,18 @@ the task, also not when the worktree goes. They may need the temporary files, so
 starts again. This happens if the leader has ended, and what is left hides its environment and has closed the
 pipe. It also happens if the system did not say when the leader started. If the processes cannot be listed, Nook
 tries it three times, and then says that something may still run.
+
+**Right before each signal, the group is proven again,** with one new list of the processes. To ask `lsof` who has the
+pipe open can take seconds, and so does the wait between SIGTERM and SIGKILL. The group can end meanwhile, and a
+shell of yours can get its ID. It is enough that one process that was in the group when it was proven is still in it,
+with the same ID and start. If none is, the group gets no signal, and what runs there is only listed.
+
+**The daemon does this before it opens its socket,** and a command waits 10 seconds for a new daemon. So all these
+questions together get 5 seconds, and `lsof` gets at most 2 of them, because it can hang on a network drive that does
+not answer. It is asked once for all groups, and only about those that nothing else proves and that have a process.
+What cannot be proved in this time is not stopped, and is listed. What gets SIGTERM has 5 seconds, as always. The socket does not open
+earlier: a command would only wait for its answer instead, for the same 10 seconds, or see tasks as running that no
+daemon runs.
 
 **Git, while it makes the diff for a gate,** has neither the environment nor a leader that is Git. The
 leader is a shell that only waits. It ignores the signal that asks the group to end, as a filter can. Once

@@ -10,9 +10,9 @@ use std::os::fd::{AsFd as _, OwnedFd};
 use std::os::unix::fs::{MetadataExt as _, OpenOptionsExt as _};
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
+use super::group::Asked;
 use super::stop::Running;
 use crate::event::LeftProcess;
 
@@ -24,30 +24,28 @@ const COLUMNS: &str = "pid=,stat=,lstart=,command=";
 /// macOS tells the pipes of [`io::pipe`] apart only by an address in its memory, which another one can
 /// get later. The number of a file is never used again. If there can be no such file, as on a full
 /// disk, it is a pipe without a [mark](mark_of), and the step runs all the same.
-pub(crate) fn trace_pipe(dir: &Path) -> io::Result<(PipeReader, PipeWriter)> {
-    named_pipe(dir).or_else(|error| {
+///
+/// It is made as `name`, which only one caller at a time may use.
+pub(crate) fn trace_pipe(name: &Path) -> io::Result<(PipeReader, PipeWriter)> {
+    named_pipe(name).or_else(|error| {
         tracing::warn!(%error, "could not create a pipe with a mark");
         io::pipe()
     })
 }
 
-fn named_pipe(dir: &Path) -> io::Result<(PipeReader, PipeWriter)> {
-    static NUMBER: AtomicU64 = AtomicU64::new(0);
-
-    let number = NUMBER.fetch_add(1, Ordering::Relaxed);
-    let path = dir.join(format!("nook-{}-{number}.pipe", std::process::id()));
-    // Left by a daemon with this ID that was killed right here.
-    let _ = fs::remove_file(&path);
-    nix::unistd::mkfifo(&path, nix::sys::stat::Mode::S_IRWXU)?;
+fn named_pipe(name: &Path) -> io::Result<(PipeReader, PipeWriter)> {
+    // Left by a daemon that was killed right here.
+    let _ = fs::remove_file(name);
+    nix::unistd::mkfifo(name, nix::sys::stat::Mode::S_IRWXU)?;
     let open = || {
         // It would wait for the other end.
         let flag = rustix::fs::OFlags::NONBLOCK.bits().cast_signed();
-        let reader = File::options().read(true).custom_flags(flag).open(&path)?;
-        let writer = File::options().write(true).open(&path)?;
+        let reader = File::options().read(true).custom_flags(flag).open(name)?;
+        let writer = File::options().write(true).open(name)?;
         Ok((OwnedFd::from(reader).into(), OwnedFd::from(writer).into()))
     };
     let opened = open();
-    fs::remove_file(&path)?;
+    fs::remove_file(name)?;
     opened
 }
 
@@ -81,23 +79,30 @@ pub(super) async fn holders(mark: String) -> io::Result<Vec<LeftProcess>> {
     Ok(processes.lines().filter_map(process).collect())
 }
 
-/// Whether one of the processes `ids` has the pipe with this `mark`.
-pub(super) async fn is_held(ids: &[u32], mark: &str) -> io::Result<bool> {
+/// The answer to each of `asked`, for which `lsof` runs once. If it fails, nobody knows any of them.
+pub(super) async fn are_held(asked: Vec<Asked<'_>>) -> Vec<io::Result<bool>> {
     let own = std::process::id();
-    let which: Vec<String> = ids.iter().chain([&own]).map(u32::to_string).collect();
-    let files = open_files(&["-a", "-p", &which.join(",")]).await?;
-    // `lsof` can fail without a word. It lists this process if it works.
-    if !files.lines().any(|line| line == format!("p{own}")) {
-        return Err(io::Error::other("lsof does not list this process"));
-    }
-    let is_held = marks(&files).any(|(id, it)| ids.contains(&id) && it == mark);
-    Ok(is_held)
+    let ids = asked.iter().flat_map(|asked| &asked.ids).chain([&own]);
+    let ids: Vec<String> = ids.map(u32::to_string).collect();
+    let files = open_files(&["-a", "-p", &ids.join(",")]).await;
+    let files = files.map_err(|error| error.to_string()).and_then(|files| {
+        // `lsof` can fail without a word. It lists this process if it works.
+        let is_whole = files.lines().any(|line| line == format!("p{own}"));
+        let failed = || "lsof does not list this process".to_owned();
+        is_whole.then_some(files).ok_or_else(failed)
+    });
+    let answer = |Asked { ids, mark }: &Asked<'_>| match &files {
+        Ok(files) => Ok(marks(files).any(|(id, it)| ids.contains(&id) && it == *mark)),
+        Err(error) => Err(io::Error::other(error.clone())),
+    };
+    asked.iter().map(answer).collect()
 }
 
 /// What `lsof` says about the open files of the processes that `which` selects, for [`marks`].
 async fn open_files(which: &[&str]) -> io::Result<String> {
-    // Without names of hosts and ports, which take long to look up.
-    let args = ["-w", "-n", "-P", "-d", "0-1048576", "-F", "pfti"];
+    // Without names of hosts and ports, which take long to look up. `-b` as in `working_dirs`: the
+    // number of a pipe is known also without the calls that can hang.
+    let args = ["-w", "-b", "-n", "-P", "-d", "0-1048576", "-F", "pfti"];
     output_of("/usr/sbin/lsof", &[&args, which].concat()).await
 }
 
@@ -109,9 +114,22 @@ pub(super) async fn process_with(id: u32) -> Option<LeftProcess> {
     listed.ok()?.lines().find_map(process)
 }
 
+/// Like [`running`], but without any environment, which takes `ps` a second call.
+pub(super) async fn listed() -> io::Result<Vec<Running>> {
+    let processes = output_of("/bin/ps", &["-Aww", "-o", COLUMNS]).await?;
+    let listed = processes
+        .lines()
+        .filter_map(process)
+        .map(|process| Running {
+            process,
+            environment: String::new(),
+        });
+    Ok(listed.collect())
+}
+
 /// Every process, without those that have exited.
 pub(super) async fn running() -> io::Result<Vec<Running>> {
-    let processes = output_of("/bin/ps", &["-Aww", "-o", COLUMNS]).await?;
+    let processes = listed().await?;
     // It prints the environment right after the arguments. Without them, an argument that
     // names the worktree would count.
     let args = ["-AEww", "-o", "pid=,command="];
@@ -120,7 +138,7 @@ pub(super) async fn running() -> io::Result<Vec<Running>> {
         .lines()
         .filter_map(|line| line.trim_start().split_once(' '))
         .collect();
-    let running = processes.lines().filter_map(process).map(|process| {
+    let running = processes.into_iter().map(|Running { process, .. }| {
         // It has no line, or one with another command, if it has ended or started another program
         // since the first call. It is listed all the same, or it would count as ended.
         let whole = with_environment.get(&*process.pid.to_string());
@@ -269,24 +287,39 @@ mod tests {
     #[test]
     fn a_pipe_has_a_mark_of_its_own_and_none_if_there_can_be_no_file() {
         let home = nook_test_support::TempHome::new();
-        let [(one, _first), (two, _second)] = [(); 2].map(|()| trace_pipe(home.path()).unwrap());
+        let name = home.path().join("pipe");
+        // Left by a daemon that was killed before it could delete it.
+        std::fs::write(&name, "").unwrap();
+        let [(one, _first), (two, _second)] = [(); 2].map(|()| trace_pipe(&name).unwrap());
         assert_ne!(mark_of(&one).unwrap(), mark_of(&two).unwrap());
-        let mut left = std::fs::read_dir(home.path()).unwrap();
-        assert!(left.all(|file| !file.unwrap().path().to_string_lossy().ends_with(".pipe")));
+        assert!(!name.exists());
 
-        let (reader, _writer) = trace_pipe(&home.path().join("gone")).unwrap();
+        let (reader, _writer) = trace_pipe(&home.path().join("gone/pipe")).unwrap();
         mark_of(&reader).unwrap_err();
     }
 
     #[tokio::test]
     async fn a_pipe_is_held_by_whoever_has_it_open() {
         let home = nook_test_support::TempHome::new();
-        let (reader, writer) = trace_pipe(home.path()).unwrap();
+        let (reader, writer) = trace_pipe(&home.path().join("pipe")).unwrap();
         let mark = mark_of(&reader).unwrap();
         let own = std::process::id();
-        assert!(is_held(&[1, own], &mark).await.unwrap());
-        assert!(!is_held(&[1], &mark).await.unwrap(), "not by that one");
+        let are_held = async || {
+            let of = |ids: &[u32], mark| {
+                let ids = ids.to_vec();
+                Asked { ids, mark }
+            };
+            // One call answers for each by itself.
+            let asked = vec![
+                of(&[1, own], &*mark),
+                of(&[1], &mark),
+                of(&[own], "fifo:[0]"),
+            ];
+            let answers = are_held(asked).await.into_iter();
+            answers.map(Result::unwrap).collect::<Vec<_>>()
+        };
+        assert_eq!(are_held().await, [true, false, false]);
         drop((reader, writer));
-        assert!(!is_held(&[own], &mark).await.unwrap());
+        assert_eq!(are_held().await, [false; 3]);
     }
 }

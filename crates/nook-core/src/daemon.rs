@@ -214,7 +214,7 @@ impl Daemon {
     ///
     /// With the lock held, the daemon first keeps its program, in which the steps
     /// of the tasks start (see [`crate::launch`]), and refuses to start if that is
-    /// gone. If it is there and cannot be kept, as on a full disk, the log says so,
+    /// gone or is replaced right then. If it is there and cannot be kept, as on a full disk, the log says so,
     /// and the daemon goes on with the path. Then it loads the environment of the user's
     /// login shell (see [`crate::environment`]) and refuses to start if that
     /// fails. Then it recovers the tasks that an earlier daemon left active

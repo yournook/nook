@@ -19,6 +19,7 @@
 //! ├── update-check.json                 # whether there is a newer version of nook
 //! ├── replaced-nook                     # the program before the last update
 //! ├── daemon-nook                       # a copy of that of the daemon, on macOS
+//! ├── trace.pipe                        # there for a moment when a step starts, on macOS
 //! ├── projects/<project>/
 //! │   ├── nook.db
 //! │   ├── git.lock                  # held while worktrees or branches change
@@ -202,6 +203,11 @@ impl NookDir {
         self.root.join("daemon-nook")
     }
 
+    /// The name that the [trace](crate::left) of a step has on macOS until it is open.
+    pub(crate) fn trace_pipe(&self) -> PathBuf {
+        self.root.join("trace.pipe")
+    }
+
     /// The directory holding the data of `project`.
     #[must_use]
     pub(crate) fn project_dir(&self, project: &ProjectName) -> PathBuf {
@@ -383,6 +389,7 @@ mod tests {
         assert_eq!(nook.update_check(), Path::new("/n/update-check.json"));
         assert_eq!(nook.replaced_program(), Path::new("/n/replaced-nook"));
         assert_eq!(nook.daemon_program(), Path::new("/n/daemon-nook"));
+        assert_eq!(nook.trace_pipe(), Path::new("/n/trace.pipe"));
         assert_eq!(nook.worktrees(&project), Path::new("/n/worktrees/app"));
         assert_eq!(nook.trial(&project).root(), Path::new("/n/trials/app"));
         assert_eq!(nook.trial_tmp(&project), Path::new("/n/tmp/app/trial"));

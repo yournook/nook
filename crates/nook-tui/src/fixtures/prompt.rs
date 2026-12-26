@@ -236,7 +236,7 @@ fn the_dialog_says_that_somebody_else_changed_the_text_before_it_is_replaced() {
     };
     put(&mut app, theirs(Some("\nSort by name\nand by age")));
     assert_shows(&mut app, says);
-    assert_shows(&mut app, "Sort by name");
+    assert_shows(&mut app, "it: Sort by name");
     // It is still said after an error that has nothing to do with it.
     let sent = confirm(&mut app);
     assert_eq!(sent.expects, seen(&before));

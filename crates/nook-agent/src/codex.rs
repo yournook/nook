@@ -8,9 +8,29 @@ mod resume;
 mod sandbox;
 mod usage;
 
-use crate::{Adapter, Arg, Hook, ReachedLimit, Resume, Sandbox, Start, StartContext, UsageQuery};
+use crate::{
+    Adapter, Arg, Hook, Login, ReachedLimit, Resume, Sandbox, Start, StartContext, UsageQuery,
+};
 
 const TEMPLATE: &str = include_str!("codex/template.toml");
+
+/// The login is in `auth.json` or in the keychain, and neither is shared.
+const LOGIN: Login = Login {
+    home: "CODEX_HOME",
+    sign_in: &["login"],
+    sign_out: &["logout"],
+    shared: &[
+        "config.toml",
+        "hooks.json",
+        "AGENTS.md",
+        "AGENTS.override.md",
+        "prompts",
+        "rules",
+        "skills",
+        "plugins",
+    ],
+    deciding: &["CODEX_API_KEY", "CODEX_ACCESS_TOKEN"],
+};
 
 #[derive(Debug)]
 pub(crate) struct Codex;
@@ -62,6 +82,10 @@ impl Adapter for Codex {
             printed: resume::printed(context),
             ..Start::default()
         })
+    }
+
+    fn login(&self) -> Option<&'static Login> {
+        Some(&LOGIN)
     }
 
     fn resume(&self) -> Option<Resume> {

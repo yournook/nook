@@ -69,6 +69,12 @@ pub trait Adapter: Debug + Sync {
         None
     }
 
+    /// How the agent keeps a login in a home of its own, so that a user can have several, or
+    /// `None` if nobody knows how it does.
+    fn login(&self) -> Option<&'static Login> {
+        None
+    }
+
     /// How the agent goes on in an earlier conversation, or `None` if it cannot. If it can,
     /// [`Adapter::start`] makes it do so for a [`Conversation::Resumed`].
     fn resume(&self) -> Option<Resume> {
@@ -208,6 +214,32 @@ pub struct Resume {
     /// Whether the agent, which has failed after it printed this, says there that it does not
     /// know the conversation with this ID.
     pub is_lost: fn(session: &str, printed: &[u8]) -> bool,
+}
+
+/// How an agent keeps its login and its settings in a directory, its home. Nook never opens a
+/// file with a login: it only names the home, and the agent does the rest.
+#[derive(Debug, Clone, Copy)]
+pub struct Login {
+    /// The variable that names the home. Without it, the agent uses [`Adapter::settings`].
+    pub home: &'static str,
+    /// The arguments with which the agent signs in on a terminal. It exits with code 0 if that
+    /// worked.
+    pub sign_in: &'static [&'static str],
+    /// The arguments with which it signs out, without a question.
+    pub sign_out: &'static [&'static str],
+    /// What a home can share with another one: the settings, instructions, and skills of the
+    /// user. Never a login, a conversation, or a file with something about the account in it.
+    pub shared: &'static [&'static str],
+    /// The other variables that say with which login the agent works. If a user has set one,
+    /// the login in the home does not count.
+    pub deciding: &'static [&'static str],
+}
+
+impl Login {
+    /// Every variable that says with which login the agent works.
+    pub fn variables(&self) -> impl Iterator<Item = &'static str> {
+        std::iter::once(self.home).chain(self.deciding.iter().copied())
+    }
 }
 
 /// How an agent is asked how much of its plan is used. That must cost nothing and leave

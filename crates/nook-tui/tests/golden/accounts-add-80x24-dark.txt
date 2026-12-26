@@ -1,0 +1,338 @@
+ nook app  ? help                   6 need you  4/4 running  1 queued  3 closed
+ Needs╭─ Usage and accounts ──────────────────────────────────────── ✕ ─╮
+ ▌? 18│ Claude Code                                      updated 0s ago │r… 12m
+  ? 16│   ● default  ! limit until 11:41  week   61% 1d8h               │a… 50m
+  ? 14│       5 hours          ▓▓▓▓▓▓▓▓▓▓▓▓▓▓ ! 100%  11:41             │    1h
+  ? 12│       week             ▓▓▓▓▓▓▓▓▓░░░░░    61%  Sat 16:00         │s…  2h
+  ✗ 17│       week (Fable)     ░░░░░░░░░░░░░░     0%  Sat 16:00         │   25m
+  ! 15│       credits          off                                      │    1h
+ Worki│    work      5h    5% 3h41m     week   49% 1d8h                 │
+  ⠋ 22│ ›   + add an account                                            │    0s
+  ⠋ 21│                                                                 │   21m
+  ⠋ 20│ Codex                                            updated 0s ago │    8m
+  ⠋ 19│   ● default  5h   30% 2h10m     week   12% 4d3h                 │    1m
+ Queue│       5 hours          ▓▓▓▓▓░░░░░░░░░    30%  10:10             │
+  · 23│       week             ▓▓░░░░░░░░░░░░    12%  Tue 11:00         │    1m
+ Ready│     + add an account                                            │
+  ✓ 11│                                                                 │    5h
+  ✓ 10│ The name of the new account of Claude Code:                     │    1d
+      │ private                                                         │
+      │                                                                 │
+      │  enter sign in   esc back                                       │
+      ╰─────────────────────────────────────────────────────────────────╯
+
+  space keys   enter open   a approve             claude default  ! limit 3h41m
+--- styles
+0:0-0 on panel
+0:1-4 mauve on panel bold
+0:5-5 on panel
+0:6-8 on panel bold
+0:9-9 on panel
+0:10-10 on surface
+0:11-11 yellow on surface bold
+0:12-17 on surface
+0:18-34 on panel
+0:35-35 on yellow
+0:36-36 ink on yellow bold
+0:37-37 on yellow
+0:38-41 ink on yellow bold
+0:42-42 on yellow
+0:43-45 ink on yellow bold
+0:46-46 on yellow
+0:47-47 on panel
+0:48-50 dim on panel
+0:51-51 on panel
+0:52-58 dim on panel
+0:59-60 on panel
+0:61-61 dim on panel
+0:62-62 on panel
+0:63-68 dim on panel
+0:69-70 on panel
+0:71-71 dim on panel
+0:72-72 on panel
+0:73-78 dim on panel
+0:79-79 on panel
+1:1-5 yellow bold
+1:6-7 blue on panel
+1:8-8 on panel
+1:9-13 blue on panel bold
+1:14-14 on panel
+1:15-17 blue on panel bold
+1:18-18 on panel
+1:19-26 blue on panel bold
+1:27-27 on panel
+1:28-67 blue on panel
+1:68-68 on surface
+1:69-69 on surface bold
+1:70-70 on surface
+1:71-72 blue on panel
+2:0-0 on surface
+2:1-1 yellow on surface
+2:2-2 yellow on surface bold
+2:3-3 on surface
+2:4-5 dim on surface
+2:6-6 blue on panel
+2:7-7 on panel
+2:8-13 on panel bold
+2:14-14 on panel
+2:15-18 on panel bold
+2:19-56 on panel
+2:57-63 dim on panel
+2:64-64 on panel
+2:65-66 dim on panel
+2:67-67 on panel
+2:68-70 dim on panel
+2:71-71 on panel
+2:72-72 blue on panel
+2:73-74 yellow on surface
+2:75-75 on surface
+2:76-78 dim on surface
+2:79-79 on surface
+3:2-2 yellow bold
+3:4-5 dim
+3:6-6 blue on panel
+3:7-9 on panel
+3:10-10 green on panel
+3:11-20 on panel
+3:21-21 yellow on panel bold
+3:22-22 on panel
+3:23-27 yellow on panel bold
+3:28-28 on panel
+3:29-33 yellow on panel bold
+3:34-34 on panel
+3:35-39 yellow on panel bold
+3:40-41 on panel
+3:42-45 dim on panel
+3:46-48 on panel
+3:49-51 dim on panel
+3:52-52 on panel
+3:53-56 dim on panel
+3:57-71 on panel
+3:72-72 blue on panel
+3:73-74 yellow
+3:76-78 dim
+4:2-2 yellow bold
+4:4-5 dim
+4:6-6 blue on panel
+4:7-30 on panel
+4:31-44 yellow on panel
+4:45-45 on panel
+4:46-46 yellow on panel bold
+4:47-47 on panel
+4:48-51 yellow on panel bold
+4:52-53 on panel
+4:54-58 dim on panel
+4:59-71 on panel
+4:72-72 blue on panel
+4:77-78 dim
+5:2-2 yellow bold
+5:4-5 dim
+5:6-6 blue on panel
+5:7-39 on panel
+5:40-44 line on panel
+5:45-53 on panel
+5:54-56 dim on panel
+5:57-57 on panel
+5:58-62 dim on panel
+5:63-71 on panel
+5:72-72 blue on panel
+5:73-74 yellow
+5:77-78 dim
+6:2-2 red bold
+6:4-5 dim
+6:6-6 blue on panel
+6:7-30 on panel
+6:31-44 line on panel
+6:45-53 on panel
+6:54-56 dim on panel
+6:57-57 on panel
+6:58-62 dim on panel
+6:63-71 on panel
+6:72-72 blue on panel
+6:76-78 dim
+7:2-2 red bold
+7:4-5 dim
+7:6-6 blue on panel
+7:7-30 on panel
+7:31-33 dim on panel
+7:34-71 on panel
+7:72-72 blue on panel
+7:77-78 dim
+8:1-5 blue bold
+8:6-6 blue on panel
+8:7-20 on panel
+8:21-22 dim on panel
+8:23-26 on panel
+8:27-28 dim on panel
+8:29-29 on panel
+8:30-34 dim on panel
+8:35-39 on panel
+8:40-43 dim on panel
+8:44-46 on panel
+8:47-49 dim on panel
+8:50-50 on panel
+8:51-54 dim on panel
+8:55-71 on panel
+8:72-72 blue on panel
+9:2-2 blue bold
+9:4-5 dim
+9:6-6 blue on panel
+9:7-7 on panel
+9:8-8 blue on surface bold
+9:9-11 on surface
+9:12-12 dim on surface
+9:13-13 on surface
+9:14-16 dim on surface
+9:17-17 on surface
+9:18-19 dim on surface
+9:20-20 on surface
+9:21-27 dim on surface
+9:28-70 on surface
+9:71-71 on panel
+9:72-72 blue on panel
+9:77-78 dim
+10:2-2 blue bold
+10:4-5 dim
+10:6-6 blue on panel
+10:7-71 on panel
+10:72-72 blue on panel
+10:76-78 dim
+11:2-2 blue bold
+11:4-5 dim
+11:6-6 blue on panel
+11:7-7 on panel
+11:8-12 on panel bold
+11:13-56 on panel
+11:57-63 dim on panel
+11:64-64 on panel
+11:65-66 dim on panel
+11:67-67 on panel
+11:68-70 dim on panel
+11:71-71 on panel
+11:72-72 blue on panel
+11:77-78 dim
+12:2-2 cyan bold
+12:4-5 dim
+12:6-6 blue on panel
+12:7-9 on panel
+12:10-10 green on panel
+12:11-20 on panel
+12:21-22 dim on panel
+12:23-25 on panel
+12:26-28 dim on panel
+12:29-29 on panel
+12:30-34 dim on panel
+12:35-39 on panel
+12:40-43 dim on panel
+12:44-46 on panel
+12:47-49 dim on panel
+12:50-50 on panel
+12:51-54 dim on panel
+12:55-71 on panel
+12:72-72 blue on panel
+12:77-78 dim
+13:1-5 dim bold
+13:6-6 blue on panel
+13:7-35 on panel
+13:36-44 line on panel
+13:45-53 on panel
+13:54-58 dim on panel
+13:59-71 on panel
+13:72-72 blue on panel
+14:2-2 dim bold
+14:4-5 dim
+14:6-6 blue on panel
+14:7-32 on panel
+14:33-44 line on panel
+14:45-53 on panel
+14:54-56 dim on panel
+14:57-57 on panel
+14:58-62 dim on panel
+14:63-71 on panel
+14:72-72 blue on panel
+14:77-78 dim
+15:1-5 green bold
+15:6-6 blue on panel
+15:7-11 on panel
+15:12-12 dim on panel
+15:13-13 on panel
+15:14-16 dim on panel
+15:17-17 on panel
+15:18-19 dim on panel
+15:20-20 on panel
+15:21-27 dim on panel
+15:28-71 on panel
+15:72-72 blue on panel
+16:2-2 green bold
+16:4-5 dim
+16:6-6 blue on panel
+16:7-71 on panel
+16:72-72 blue on panel
+16:77-78 dim
+17:2-2 green bold
+17:4-5 dim
+17:6-6 blue on panel
+17:7-7 on panel
+17:8-10 yellow on panel bold
+17:11-11 on panel
+17:12-15 yellow on panel bold
+17:16-16 on panel
+17:17-18 yellow on panel bold
+17:19-19 on panel
+17:20-22 yellow on panel bold
+17:23-23 on panel
+17:24-26 yellow on panel bold
+17:27-27 on panel
+17:28-34 yellow on panel bold
+17:35-35 on panel
+17:36-37 yellow on panel bold
+17:38-38 on panel
+17:39-44 yellow on panel bold
+17:45-45 on panel
+17:46-50 yellow on panel bold
+17:51-71 on panel
+17:72-72 blue on panel
+17:77-78 dim
+18:6-6 blue on panel
+18:7-7 on panel
+18:8-70 on surface
+18:71-71 on panel
+18:72-72 blue on panel
+19:6-6 blue on panel
+19:7-71 on panel
+19:72-72 blue on panel
+20:6-6 blue on panel
+20:7-7 on panel
+20:8-8 on surface
+20:9-13 yellow on surface bold
+20:14-22 on surface
+20:23-23 on panel
+20:24-24 on surface
+20:25-27 yellow on surface bold
+20:28-33 on surface
+20:34-71 on panel
+20:72-72 blue on panel
+21:6-72 blue on panel
+23:0-0 on panel
+23:1-1 on surface
+23:2-6 yellow on surface bold
+23:7-12 on surface
+23:13-13 on panel
+23:14-14 on surface
+23:15-19 yellow on surface bold
+23:20-25 on surface
+23:26-26 on panel
+23:27-27 on surface
+23:28-28 yellow on surface bold
+23:29-37 on surface
+23:38-49 on panel
+23:50-55 dim on panel
+23:56-56 on panel
+23:57-63 dim on panel
+23:64-65 on panel
+23:66-66 yellow on panel bold
+23:67-67 on panel
+23:68-72 yellow on panel bold
+23:73-73 on panel
+23:74-78 yellow on panel bold
+23:79-79 on panel

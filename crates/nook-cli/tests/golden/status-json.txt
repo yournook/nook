@@ -452,6 +452,8 @@ $ nook status 1 --json
       {
         "run": 1,
         "agent": "pstack",
+        "account": null,
+        "has_account": false,
         "resumed": false,
         "prompt": "fix the login",
         "agent_prompt": null,
@@ -535,6 +537,8 @@ $ nook status 2 --json
       {
         "run": 1,
         "agent": "plain",
+        "account": null,
+        "has_account": false,
         "resumed": false,
         "prompt": null,
         "agent_prompt": null,
@@ -627,6 +631,8 @@ $ nook status 3 --json
       {
         "run": 1,
         "agent": "pstack",
+        "account": null,
+        "has_account": false,
         "resumed": false,
         "prompt": "fix the login\n\n  - keep \"remember me\"\n  - \u001b[31mred\n",
         "agent_prompt": "/skill fix the login\n\n  - keep \"remember me\"\n  - \u001b[31mred\n",
@@ -727,6 +733,8 @@ $ nook status 4 --json
       {
         "run": 1,
         "agent": "plain",
+        "account": null,
+        "has_account": false,
         "resumed": false,
         "prompt": null,
         "agent_prompt": null,
@@ -868,6 +876,8 @@ $ nook status 5 --json
       {
         "run": 1,
         "agent": "plain",
+        "account": null,
+        "has_account": false,
         "resumed": false,
         "prompt": "explain the login",
         "agent_prompt": "explain the login",
@@ -991,6 +1001,8 @@ $ nook status 6 --json
       {
         "run": 1,
         "agent": "plain",
+        "account": null,
+        "has_account": false,
         "resumed": false,
         "prompt": null,
         "agent_prompt": null,
@@ -1195,6 +1207,8 @@ $ nook status 7 --json
       {
         "run": 1,
         "agent": "plain",
+        "account": null,
+        "has_account": false,
         "resumed": false,
         "prompt": null,
         "agent_prompt": null,
@@ -1287,6 +1301,8 @@ $ nook status 8 --json
       {
         "run": 1,
         "agent": "plain",
+        "account": null,
+        "has_account": false,
         "resumed": false,
         "prompt": null,
         "agent_prompt": null,
@@ -1398,6 +1414,8 @@ $ nook status 9 --json
       {
         "run": 1,
         "agent": "plain",
+        "account": null,
+        "has_account": false,
         "resumed": false,
         "prompt": null,
         "agent_prompt": null,
@@ -1597,6 +1615,8 @@ $ nook status 10 --json
       {
         "run": 1,
         "agent": "plain",
+        "account": null,
+        "has_account": false,
         "resumed": false,
         "prompt": null,
         "agent_prompt": null,
@@ -1801,6 +1821,8 @@ $ nook status 11 --json
       {
         "run": 1,
         "agent": "plain",
+        "account": null,
+        "has_account": false,
         "resumed": false,
         "prompt": null,
         "agent_prompt": null,
@@ -2005,6 +2027,8 @@ $ nook status 12 --json
       {
         "run": 1,
         "agent": "plain",
+        "account": null,
+        "has_account": false,
         "resumed": false,
         "prompt": null,
         "agent_prompt": null,
@@ -2168,6 +2192,8 @@ $ nook status 13 --json
       {
         "run": 1,
         "agent": "plain",
+        "account": null,
+        "has_account": false,
         "resumed": false,
         "prompt": null,
         "agent_prompt": null,
@@ -2329,6 +2355,8 @@ $ nook status 14 --json
       {
         "run": 1,
         "agent": "plain",
+        "account": null,
+        "has_account": false,
         "resumed": false,
         "prompt": null,
         "agent_prompt": null,
@@ -2488,6 +2516,8 @@ $ nook status 15 --json
       {
         "run": 1,
         "agent": "plain",
+        "account": null,
+        "has_account": false,
         "resumed": false,
         "prompt": null,
         "agent_prompt": null,
@@ -2652,6 +2682,8 @@ $ nook status 16 --json
       {
         "run": 1,
         "agent": "plain",
+        "account": null,
+        "has_account": false,
         "resumed": false,
         "prompt": null,
         "agent_prompt": null,
@@ -2806,6 +2838,8 @@ $ nook status 17 --json
       {
         "run": 1,
         "agent": "plain",
+        "account": null,
+        "has_account": false,
         "resumed": false,
         "prompt": null,
         "agent_prompt": null,
@@ -2952,6 +2986,8 @@ $ nook status 18 --json
       {
         "run": 1,
         "agent": "plain",
+        "account": null,
+        "has_account": false,
         "resumed": false,
         "prompt": null,
         "agent_prompt": null,
@@ -3127,6 +3163,8 @@ $ nook status 19 --json
       {
         "run": 1,
         "agent": "plain",
+        "account": null,
+        "has_account": false,
         "resumed": false,
         "prompt": null,
         "agent_prompt": null,
@@ -3302,6 +3340,8 @@ $ nook status 20 --json
       {
         "run": 1,
         "agent": "plain",
+        "account": null,
+        "has_account": false,
         "resumed": false,
         "prompt": null,
         "agent_prompt": null,
@@ -3484,6 +3524,8 @@ $ nook status 21 --json
       {
         "run": 1,
         "agent": "plain",
+        "account": null,
+        "has_account": false,
         "resumed": false,
         "prompt": null,
         "agent_prompt": null,
@@ -3683,6 +3725,8 @@ $ nook status 22 --json
       {
         "run": 1,
         "agent": "plain",
+        "account": null,
+        "has_account": false,
         "resumed": false,
         "prompt": null,
         "agent_prompt": null,

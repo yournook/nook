@@ -447,6 +447,7 @@ fn write_pictures() {
                 pull_request_screens(scheme, size),
                 usage_pictures(scheme, size),
                 usage_of_two_screens(scheme, size),
+                accounts_screens(scheme, size),
                 running_pictures(scheme, size),
                 asked_screens(scheme, size),
                 behind_screens(scheme, size),

@@ -35,6 +35,7 @@ use crate::ui::{Does, Ui};
 use crate::view::draw;
 
 // One line for each feature, sorted by name, and one in `features.rs`.
+mod accounts;
 mod activity;
 pub(crate) mod answers;
 mod asked;
@@ -157,6 +158,7 @@ pub(crate) fn task(id: u64, state: TaskState, reason: &str, seconds: u64) -> Tas
         issue_change: IssueChange::default(),
         given_title: None,
         note: None,
+        account: None,
         stopped_at_limit: None,
         retries: AutoRetries::default(),
         start_failed: None,
@@ -186,7 +188,9 @@ pub(crate) fn spaces(names: &[&str]) -> Spaces {
 
 /// An app that has one project, `app`, and no task and no message yet.
 pub(crate) fn blank_app(scheme: Scheme) -> App {
-    App::new(spaces(&["app"]), Theme::new(scheme, Depth::Exact))
+    let mut app = App::new(spaces(&["app"]), Theme::new(scheme, Depth::Exact));
+    app.accounts = no_added_account();
+    app
 }
 
 /// Tells the app what the daemon says about the shown project.
@@ -347,6 +351,8 @@ pub(crate) fn results(overview: &Task) -> Results {
     let run = AgentReport {
         run: 1,
         agent: "claude".to_owned(),
+        account: None,
+        has_account: false,
         resumed: false,
         prompt: overview.prompt.clone(),
         agent_prompt: overview.prompt.clone(),

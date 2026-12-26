@@ -182,7 +182,7 @@ mod tests {
 
     /// Where Nook names commands in an answer, and in how many of [`ANSWERS`].
     const SAID: [(&str, usize); 12] = [
-        ("/message", 7),
+        ("/message", 8),
         ("/mistakes/0/message", 1),
         ("/data/detail", 2),
         ("/issues/problem", 3),

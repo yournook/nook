@@ -17,6 +17,7 @@ use tokio::sync::oneshot;
 use tokio::time::{Instant, sleep};
 
 use crate::Error;
+use crate::account::InUse;
 use crate::environment::{CheckVariables, Environment, TaskVariables};
 use crate::event::{ProcessGroupStarted, ProcessesLeft};
 use crate::project::ProjectName;
@@ -51,6 +52,8 @@ pub(crate) struct StepCommand<'h> {
     terminal: Option<(Pts, Screen<'h>)>,
     /// Whether it is the agent, which may not decide about tasks.
     pub(crate) is_agent: bool,
+    /// The account of the agent, which nobody can remove until the step is over.
+    pub(crate) account: Option<InUse>,
     /// The process group of the same task that goes on beside it, if there is one.
     pub(crate) beside: Option<u32>,
     /// Gets the ID of the process group once it is recorded, for whoever lets other processes join
@@ -69,6 +72,7 @@ impl StepCommand<'static> {
             is_agent: false,
             beside: None,
             started: None,
+            account: None,
         }
     }
 }
@@ -76,7 +80,7 @@ impl StepCommand<'static> {
 /// What the terminal of an interactive step calls itself. The clients show its
 /// screen with `vt100`, which understands what a program prints for an xterm,
 /// whatever terminal they run in.
-const TERM: &str = "xterm-256color";
+pub(crate) const TERM: &str = "xterm-256color";
 
 impl Surroundings<'_> {
     /// Lets `command` run in the worktree with the environment of the task and
@@ -139,6 +143,7 @@ impl Surroundings<'_> {
             trimmer: Some(trimmer),
             terminal,
             is_agent: false,
+            account: None,
             beside: None,
             started: None,
         })
@@ -198,6 +203,7 @@ pub(crate) async fn run(
         trimmer,
         terminal,
         is_agent,
+        account: _in_use,
         beside,
         started: tell,
     } = command;

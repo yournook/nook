@@ -6,6 +6,8 @@ use std::path::PathBuf;
 use std::time::{Duration, SystemTime};
 
 use jiff::tz::TimeZone;
+use nook_core::account::AccountList;
+use nook_core::config::Kind;
 use nook_core::event::Event;
 use nook_core::project::ProjectName;
 use nook_core::protocol::{Response, TaskActivity};
@@ -14,6 +16,7 @@ use nook_core::task::{Task, TaskId, TaskState};
 use nook_core::usage::Usage;
 use ratatui::layout::Position;
 
+use crate::accounts::AccountsDialog;
 use crate::agree::AgreeDialog;
 use crate::asker::Ask;
 use crate::behind::BehindForm;
@@ -37,6 +40,7 @@ use crate::projects::ProjectList;
 use crate::reader::{Read, Reading, Results, Wanted};
 use crate::select::{Press, Selection};
 use crate::session::Command;
+use crate::sign_in::SignIn;
 use crate::space::{Spaces, ToFollow};
 use crate::talk::Talk;
 use crate::terminal::Keyboard;
@@ -342,8 +346,17 @@ pub(crate) struct App {
     /// What the daemon knows of the usage of each kind of agent, or `None` without a
     /// connection to it.
     pub(crate) usage: Option<Vec<Usage>>,
-    /// Whether the dialog with the usage is open, over everything else.
+    /// The accounts, as the daemon told them last.
+    pub(crate) accounts: AccountList,
+    /// Whether the dialog with the usage and the accounts is open, over everything else.
     pub(crate) shows_usage: bool,
+    /// What that dialog keeps while it is open.
+    pub(crate) account_dialog: AccountsDialog,
+    /// The sign-in to a new account, over that dialog. It is boxed, so that the state of the UI
+    /// stays small.
+    pub(crate) sign_in: Option<Box<SignIn>>,
+    /// What has to be done to its terminal, until it is done.
+    pub(crate) to_sign_in: Vec<Command>,
     /// The dialog about a pull request or an issue, over everything else. It is boxed, so
     /// that the state of the UI stays small.
     pub(crate) number: Option<Box<NumberDialog>>,
@@ -413,7 +426,11 @@ impl App {
             menu: None,
             help: None,
             usage: None,
+            accounts: AccountList::default(),
             shows_usage: false,
+            account_dialog: AccountsDialog::default(),
+            sign_in: None,
+            to_sign_in: Vec::new(),
             number: None,
             agree: None,
             zone: TimeZone::UTC,
@@ -700,6 +717,7 @@ impl App {
         self.look_at_selected();
         let number = self.next_number();
         if let Some(details) = &mut self.details {
+            details.name_accounts(Kind::all().any(|kind| self.accounts.has_several(kind)));
             details.relate(&self.spaces.shown().live, self.clock);
             details.settle(number);
             details.note_looked(&mut self.spaces.shown_mut().looked);

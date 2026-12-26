@@ -322,13 +322,19 @@ pub(crate) struct Details {
     pub(crate) search: Option<String>,
     /// The details from which these were opened, to go back to.
     before: Option<Box<Details>>,
+    /// Whether they say the account of each run, because there is more than one.
+    names_accounts: bool,
 }
 
 impl Details {
     pub(crate) fn new(reading: Reading) -> Self {
         Self {
             task: reading.task,
-            sections: reading.results.as_ref().map_or_else(Vec::new, sections),
+            sections: reading
+                .results
+                .as_ref()
+                .map_or_else(Vec::new, |it| sections(it, false)),
+            names_accounts: false,
             reading,
             chosen: None,
             pane: Pane::List,
@@ -379,13 +385,23 @@ impl Details {
     pub(crate) fn take_count(&mut self, run: u32, count: (usize, bool)) {
         if let Some(results) = &mut self.reading.results {
             operations::count(&mut results.details, run, count);
-            self.sections = sections(results);
+            self.sections = sections(results, self.names_accounts);
+        }
+    }
+
+    /// Says the account of each run or not, from now on.
+    pub(crate) fn name_accounts(&mut self, are_named: bool) {
+        if self.names_accounts != are_named {
+            self.names_accounts = are_named;
+            if let Some(results) = &self.reading.results {
+                self.sections = sections(results, are_named);
+            }
         }
     }
 
     pub(crate) fn take_results(&mut self, revision: u64, results: Result<Box<Results>, String>) {
         if let Ok(results) = &results {
-            self.sections = sections(results);
+            self.sections = sections(results, self.names_accounts);
         }
         self.reading.take(revision, results);
     }
@@ -845,7 +861,7 @@ fn next_for_pull_request(overview: &Task) -> String {
 }
 
 /// Everything there is to look at, in the order in which a person needs it.
-fn sections(results: &Results) -> Vec<Section> {
+fn sections(results: &Results, names_accounts: bool) -> Vec<Section> {
     let details = &results.details;
     let state = details.task.state;
     let mut all = vec![section(
@@ -855,7 +871,7 @@ fn sections(results: &Results) -> Vec<Section> {
             "asked"
         },
         Tone::Busy,
-        asked_items(details),
+        asked_items(details, names_accounts),
     )];
     all.extend(details.about_issue().as_deref().map(issue_now));
     all.extend({ details.issue_write_failed.as_deref() }.map(issue_not_written));
@@ -1400,7 +1416,7 @@ fn changes(details: &TaskDetails, diff: &DiffSummary) -> Section {
 }
 
 /// What was asked, and the whole text of the last run if Nook added something to it.
-fn asked_items(details: &TaskDetails) -> Vec<Item> {
+fn asked_items(details: &TaskDetails, names_accounts: bool) -> Vec<Item> {
     let (name, title) = match &details.issue {
         Some(issue) => (
             format!("#{} {}", issue.number, issue.title),
@@ -1413,7 +1429,11 @@ fn asked_items(details: &TaskDetails) -> Vec<Item> {
         title,
         number: issue.map(|issue| Numbered::Asked(details.task.id, issue.number)),
         right: details.agent.clone().unwrap_or_default(),
-        ..Item::new(ItemId::Asked, name, Show::Styled(asked::lines(details)))
+        ..Item::new(
+            ItemId::Asked,
+            name,
+            Show::Styled(asked::lines(details, names_accounts)),
+        )
     }];
     items.extend(asked::whole(details).map(|whole| {
         let show = Show::Text(whole.to_owned());

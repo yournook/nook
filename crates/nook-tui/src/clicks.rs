@@ -51,6 +51,9 @@ fn name_of(ask: &Ask) -> &'static str {
         (Then::Changes { .. }, _) => "Changes",
         (Then::Sync(_), _) => "Sync",
         (Then::Tried, Want::Open(_)) => "Open",
+        (Then::Tried, Want::Daemon(request)) if matches!(**request, Request::UseAccount(_)) => {
+            "UseAccount"
+        }
         (Then::Tried, _) => "RefreshUsage",
     }
 }
@@ -403,6 +406,28 @@ fn a_click_is_never_for_what_is_behind_the_menu_the_help_or_the_usage() {
     map("menu-over-board", after(board, " "));
     map("usage-over-board", after(board, "u"));
     map("help-over-details", after(details, "?"));
+}
+
+#[test]
+fn a_click_on_an_account_is_for_its_row() {
+    let with_accounts = |size| {
+        let mut app = board(size);
+        (app.usage, app.accounts) = (Some(usage_with_work()), with_work(work()));
+        app
+    };
+    let state = |app: &mut App, size: (u16, u16)| {
+        let mut all = state_of(app, size);
+        let is_asked = app.account_dialog.question.is_some();
+        all.push(format!("row {:?}", app.account_choice()));
+        all.push(format!("asks about an account: {is_asked}"));
+        all
+    };
+    for (name, keys) in [
+        ("accounts-over-board", "u"),
+        ("accounts-remove-over-board", "uD"),
+    ] {
+        map_of(name, &SIZES, state, after(with_accounts, keys));
+    }
 }
 
 #[test]

@@ -22,7 +22,54 @@
       "asking": true,
       "answer": null
     }
-  ]
+  ],
+  "accounts": {
+    "accounts": [
+      {
+        "kind": "claude-code",
+        "name": "default",
+        "is_chosen": false,
+        "running": 0,
+        "is_left_over": false
+      },
+      {
+        "kind": "claude-code",
+        "account": "00c0ffee",
+        "name": "work",
+        "is_chosen": true,
+        "running": 2,
+        "is_left_over": true
+      }
+    ],
+    "overrides": [
+      {
+        "kind": "claude-code",
+        "variable": "SOME_KEY",
+        "projects": null,
+        "is_from_shell": true
+      },
+      {
+        "kind": "claude-code",
+        "variable": "SOME_KEY",
+        "projects": [
+          "app",
+          "web"
+        ],
+        "is_from_shell": false
+      }
+    ],
+    "scripts": [
+      {
+        "kind": "claude-code",
+        "command": "/bin/my-agent",
+        "projects": [
+          "app",
+          "web"
+        ]
+      }
+    ],
+    "problem": "the file is not there"
+  }
 }
 {
   "type": "usage",
@@ -54,7 +101,13 @@
         "credits": false
       }
     }
-  ]
+  ],
+  "accounts": {
+    "accounts": [],
+    "overrides": [],
+    "scripts": [],
+    "problem": null
+  }
 }
 {
   "type": "usage",
@@ -68,7 +121,13 @@
         "reason": "The agent exited with code 1."
       }
     }
-  ]
+  ],
+  "accounts": {
+    "accounts": [],
+    "overrides": [],
+    "scripts": [],
+    "problem": null
+  }
 }
 {
   "type": "usage",
@@ -81,7 +140,13 @@
         "finding": "not_used"
       }
     }
-  ]
+  ],
+  "accounts": {
+    "accounts": [],
+    "overrides": [],
+    "scripts": [],
+    "problem": null
+  }
 }
 {
   "type": "refresh_requested"

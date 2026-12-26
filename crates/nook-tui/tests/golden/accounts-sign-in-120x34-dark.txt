@@ -1,0 +1,200 @@
+ nook app  ? help                                                           6 need you  4/4 running  1 queued  3 closed
+╭─ sign in to private ───────────────────────────────────────────────────────────────────────────────────────────── ✕ ─╮
+│Opening browser to sign in                                                                                            │
+│If it did not open, visit https://example.com/login?code=true                                                         │
+│                                                                                                                      │
+│Paste code here if prompted >                                                                                         │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│ ctrl+g cancel   Every other key goes to Claude Code.                                                                 │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+  + add a project    │
+  space keys   enter open   a approve   r reject      claude default  ! limit until 11:41   codex  30% 2h10m   12% 4d3h
+--- styles
+0:0-0 on panel
+0:1-4 mauve on panel bold
+0:5-5 on panel
+0:6-8 on panel bold
+0:9-9 on panel
+0:10-10 on surface
+0:11-11 yellow on surface bold
+0:12-17 on surface
+0:18-74 on panel
+0:75-75 on yellow
+0:76-76 ink on yellow bold
+0:77-77 on yellow
+0:78-81 ink on yellow bold
+0:82-82 on yellow
+0:83-85 ink on yellow bold
+0:86-86 on yellow
+0:87-87 on panel
+0:88-90 dim on panel
+0:91-91 on panel
+0:92-98 dim on panel
+0:99-100 on panel
+0:101-101 dim on panel
+0:102-102 on panel
+0:103-108 dim on panel
+0:109-110 on panel
+0:111-111 dim on panel
+0:112-112 on panel
+0:113-118 dim on panel
+0:119-119 on panel
+1:0-1 blue on panel
+1:2-2 on panel
+1:3-6 blue on panel bold
+1:7-7 on panel
+1:8-9 blue on panel bold
+1:10-10 on panel
+1:11-12 blue on panel bold
+1:13-13 on panel
+1:14-20 blue on panel bold
+1:21-21 on panel
+1:22-114 blue on panel
+1:115-115 on surface
+1:116-116 on surface bold
+1:117-117 on surface
+1:118-119 blue on panel
+2:0-0 blue on panel
+2:119-119 blue on panel
+3:0-0 blue on panel
+3:119-119 blue on panel
+4:0-0 blue on panel
+4:119-119 blue on panel
+5:0-0 blue on panel
+5:119-119 blue on panel
+6:0-0 blue on panel
+6:119-119 blue on panel
+7:0-0 blue on panel
+7:119-119 blue on panel
+8:0-0 blue on panel
+8:119-119 blue on panel
+9:0-0 blue on panel
+9:119-119 blue on panel
+10:0-0 blue on panel
+10:119-119 blue on panel
+11:0-0 blue on panel
+11:119-119 blue on panel
+12:0-0 blue on panel
+12:119-119 blue on panel
+13:0-0 blue on panel
+13:119-119 blue on panel
+14:0-0 blue on panel
+14:119-119 blue on panel
+15:0-0 blue on panel
+15:119-119 blue on panel
+16:0-0 blue on panel
+16:119-119 blue on panel
+17:0-0 blue on panel
+17:119-119 blue on panel
+18:0-0 blue on panel
+18:119-119 blue on panel
+19:0-0 blue on panel
+19:119-119 blue on panel
+20:0-0 blue on panel
+20:119-119 blue on panel
+21:0-0 blue on panel
+21:119-119 blue on panel
+22:0-0 blue on panel
+22:119-119 blue on panel
+23:0-0 blue on panel
+23:119-119 blue on panel
+24:0-0 blue on panel
+24:119-119 blue on panel
+25:0-0 blue on panel
+25:119-119 blue on panel
+26:0-0 blue on panel
+26:119-119 blue on panel
+27:0-0 blue on panel
+27:119-119 blue on panel
+28:0-0 blue on panel
+28:119-119 blue on panel
+29:0-0 blue on panel
+29:119-119 blue on panel
+30:0-0 blue on panel
+30:1-1 on surface
+30:2-7 yellow on surface bold
+30:8-15 on surface
+30:16-17 on panel
+30:18-22 dim on panel
+30:23-23 on panel
+30:24-28 dim on panel
+30:29-29 on panel
+30:30-32 dim on panel
+30:33-33 on panel
+30:34-37 dim on panel
+30:38-38 on panel
+30:39-40 dim on panel
+30:41-41 on panel
+30:42-47 dim on panel
+30:48-48 on panel
+30:49-53 dim on panel
+30:54-118 on panel
+30:119-119 blue on panel
+31:0-119 blue on panel
+32:2-2 dim
+32:4-6 dim
+32:8-8 dim
+32:10-16 dim
+32:21-21 line
+33:0-0 on panel
+33:1-1 on surface
+33:2-6 yellow on surface bold
+33:7-12 on surface
+33:13-13 on panel
+33:14-14 on surface
+33:15-19 yellow on surface bold
+33:20-25 on surface
+33:26-26 on panel
+33:27-27 on surface
+33:28-28 yellow on surface bold
+33:29-37 on surface
+33:38-38 on panel
+33:39-39 on surface
+33:40-40 yellow on surface bold
+33:41-48 on surface
+33:49-53 on panel
+33:54-59 dim on panel
+33:60-60 on panel
+33:61-67 dim on panel
+33:68-69 on panel
+33:70-70 yellow on panel bold
+33:71-71 on panel
+33:72-76 yellow on panel bold
+33:77-77 on panel
+33:78-82 yellow on panel bold
+33:83-83 on panel
+33:84-88 yellow on panel bold
+33:89-91 on panel
+33:92-96 dim on panel
+33:97-98 on panel
+33:99-101 dim on panel
+33:102-102 on panel
+33:103-107 dim on panel
+33:108-110 on panel
+33:111-113 dim on panel
+33:114-114 on panel
+33:115-118 dim on panel
+33:119-119 on panel

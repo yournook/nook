@@ -1,6 +1,7 @@
 //! The names of every feature, so that they can be used from `crate::fixtures`.
 
 // One line for each feature, sorted by name.
+pub(crate) use super::accounts::*;
 pub(crate) use super::activity::*;
 pub(crate) use super::asked::*;
 pub(crate) use super::behind::*;

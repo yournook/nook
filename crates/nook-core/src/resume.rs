@@ -20,10 +20,11 @@ use serde::{Deserialize, Serialize};
 use tokio::task::spawn_blocking;
 
 use crate::Error;
+use crate::account::{Accounts, Obstacle};
 use crate::config::{self, Config};
 use crate::conversation::{self, BeforeRun};
 use crate::error::describe;
-use crate::event::{RecordedEvent, SessionReported, Verdict};
+use crate::event::{AccountUsed, RecordedEvent, SessionReported, Verdict};
 use crate::note::read_end;
 use crate::requests::asked_now;
 use crate::resume::record::Mark;
@@ -50,6 +51,9 @@ pub struct Conversation {
     pub(crate) session: String,
     /// The file in which the agent keeps it, if it named one.
     pub(crate) transcript: Option<PathBuf>,
+    /// The account in which it began. No other one can go on in it. `None` for the one that every
+    /// agent finds by itself.
+    pub(crate) account: Option<AccountUsed>,
 }
 
 /// The conversations in the runs of a task, as far as one of them can go on.
@@ -71,12 +75,19 @@ impl Conversations {
     }
 
     /// The `agent` said which conversation it has.
-    pub(crate) fn report(&mut self, agent: String, kind: Option<Kind>, reported: SessionReported) {
+    pub(crate) fn report(
+        &mut self,
+        agent: String,
+        kind: Option<Kind>,
+        account: Option<AccountUsed>,
+        reported: SessionReported,
+    ) {
         self.last = Some(Conversation {
             agent,
             kind,
             session: reported.session,
             transcript: reported.transcript,
+            account,
         });
     }
 
@@ -183,10 +194,19 @@ fn is_remembered(path: &Path, session: &str, resume: Resume) -> io::Result<bool>
 pub(crate) async fn is_gone(
     conversation: &Conversation,
     agent: &config::Agent,
+    accounts: &Accounts,
     talks: bool,
 ) -> Option<String> {
     let (conversation, agent) = (conversation.clone(), agent.clone());
-    let looked = spawn_blocking(move || look_for(Some(&conversation), &agent, talks)).await;
+    let accounts = accounts.clone();
+    let looked = spawn_blocking(move || {
+        // First, because the record was in the home of the account.
+        if let Some(removed) = accounts.removed(&conversation) {
+            return Err(removed);
+        }
+        look_for(Some(&conversation), &agent, talks)
+    });
+    let looked = looked.await;
     let looked = looked.expect("reading a record does not panic");
     if let Ok(Err(error)) = &looked {
         tracing::warn!(%error, "could not look for the record of a conversation");
@@ -200,10 +220,11 @@ pub(crate) async fn is_gone(
 pub(crate) async fn was_lost(
     conversation: &Conversation,
     agent: &config::Agent,
+    accounts: &Accounts,
     talks: bool,
     logs: &Path,
 ) -> Option<String> {
-    if let Some(reason) = is_gone(conversation, agent, talks).await {
+    if let Some(reason) = is_gone(conversation, agent, accounts, talks).await {
         return Some(reason);
     }
     let kind = conversation.kind?;
@@ -238,7 +259,7 @@ pub(crate) async fn mark(conversation: &Conversation) -> Option<Mark> {
 }
 
 /// Asks the user what to do about a task whose conversation is gone, and says `why` it is.
-fn ask(why: String) -> String {
+pub(crate) fn ask(why: String) -> String {
     why + "; retry the task in a new conversation?"
 }
 
@@ -310,12 +331,16 @@ pub(crate) fn agent_of<'a>(
 pub(crate) fn if_resumed(
     task: &Task,
     history: &History,
+    accounts: &Accounts,
     config: impl FnOnce() -> Result<Config, Error>,
 ) -> Result<IfResumed, String> {
     check_state(task.state)?;
     let config = config().map_err(|error| describe(&error))?;
     let agent = agent_of(history, &config).map_err(|error| describe(&error))?;
     let talks = history.was_created_to_talk();
+    // First, because the record is in the home of the account.
+    let checked = accounts.check(history.conversation(), &config.env);
+    checked.map_err(Obstacle::into_reason)?;
     check(history.conversation(), agent, talks)?;
     Ok(IfResumed::of(history, agent, talks))
 }
@@ -394,9 +419,14 @@ mod tests {
     use nook_test_support::TempHome;
 
     use super::{Conversation, check, check_state, is_gone, opening, refuse};
+    use crate::account::Accounts;
     use crate::config::Agent;
     use crate::config::event::samples::sample_config;
-    use crate::event::{AgentPrompted, Event, ProcessGroupStarted, Retry, StateChanged};
+    use crate::environment::Environment;
+    use crate::event::{
+        AccountUsed, AgentPrompted, Event, ProcessGroupStarted, Retry, StateChanged,
+    };
+    use crate::paths::NookDir;
     use crate::status::describe;
     use crate::store::fixture::{Fixture, created, recorded};
     use crate::task::history::History;
@@ -419,6 +449,7 @@ mod tests {
             kind: agent(Some("claude-code")).kind,
             session: "0a218508-f669-482b-ad25-ea58910aeb76".to_owned(),
             transcript: record.map(Path::to_owned),
+            account: None,
         }
     }
 
@@ -473,16 +504,53 @@ mod tests {
         let error = check(Some(&known), &agent, false).unwrap_err();
         let says = "the record of its last conversation cannot be read: ";
         assert!(error.starts_with(says), "{error}");
-        assert_eq!(is_gone(&known, &agent, false).await, None);
+        let accounts = accounts(&home);
+        let is_gone = async |it: &Conversation| is_gone(it, &agent, &accounts, false).await;
+        assert_eq!(is_gone(&known).await, None);
 
         fs::remove_file(&record).unwrap();
-        let gone = is_gone(&known, &agent, false).await.unwrap();
+        let gone = is_gone(&known).await.unwrap();
         assert!(gone.contains("conversation is gone: "), "{gone}");
         fs::write(&record, SAID).unwrap();
-        assert_eq!(is_gone(&known, &agent, false).await, None);
+        assert_eq!(is_gone(&known).await, None);
         let below = conversation(Some(&record.join("below")));
-        let gone = is_gone(&below, &agent, false).await.unwrap();
+        let gone = is_gone(&below).await.unwrap();
         assert!(gone.contains("conversation is gone: "), "{gone}");
+    }
+
+    fn accounts(home: &TempHome) -> Accounts {
+        Accounts::new(NookDir::new(home.nook_dir()), Environment::default())
+    }
+
+    #[tokio::test]
+    async fn a_conversation_whose_account_was_removed_is_gone_for_that_reason() {
+        let home = TempHome::new();
+        let record = home.path().join("record.jsonl");
+        let agent = agent(Some("claude-code"));
+        let known = Conversation {
+            account: Some(AccountUsed {
+                id: "0000000a".to_owned().try_into().unwrap(),
+                name: "work".parse().unwrap(),
+            }),
+            ..conversation(Some(&record))
+        };
+        let accounts = accounts(&home);
+        let is_gone = async || is_gone(&known, &agent, &accounts, false).await;
+
+        // Also if the record is gone with it.
+        let why = "its last conversation began in the account \"work\", which was removed; retry \
+                   the task in a new conversation?";
+        assert_eq!(is_gone().await.as_deref(), Some(why));
+
+        fs::write(&record, SAID).unwrap();
+        let file = NookDir::new(home.nook_dir()).accounts_file();
+        fs::create_dir_all(home.nook_dir()).unwrap();
+        // Nobody knows now whether it is there, so the start of the agent says why.
+        fs::write(&file, "account = 7").unwrap();
+        assert_eq!(is_gone().await, None);
+        let there = "[[account]]\nid = \"0000000a\"\nkind = \"claude-code\"\nname = \"work\"\n";
+        fs::write(&file, there).unwrap();
+        assert_eq!(is_gone().await, None);
     }
 
     #[test]

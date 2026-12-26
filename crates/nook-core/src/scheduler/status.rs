@@ -89,9 +89,10 @@ impl Scheduler {
         Registry::load(&self.0.nook)?.find_by_name(project)?;
         let logs = self.0.nook.task_logs(project, id);
         let (nook, name) = (self.0.nook.clone(), project.clone());
+        let accounts = self.0.accounts.clone();
         let read = self.with_store(project, move |store| {
             status::details_and(store, &logs, id, |task, history| {
-                resume::if_resumed(task, history, || {
+                resume::if_resumed(task, history, &accounts, || {
                     load_project(&nook, &name).map(|(_, loaded)| loaded.config)
                 })
             })

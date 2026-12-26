@@ -10,10 +10,14 @@ use nook_test_support::{
 };
 use tokio::task::spawn_blocking;
 
-use super::{NextStart, Planned, Runs, auto_retry, sort_out};
+use super::{Again, NextStart, Planned, Runs, auto_retry, sort_out};
+use crate::account::AccountId;
+use crate::account::event::AccountTaken;
 use crate::config::event::samples::sample_config;
-use crate::config::{Failure, load_project};
-use crate::event::{Event, Retry, SessionReported, StateChanged, TaskCreated, Verdict};
+use crate::config::{Config, Failure, load_project};
+use crate::event::{
+    AccountUsed, Event, Retry, SessionReported, StateChanged, TaskCreated, Verdict,
+};
 use crate::lock::ProjectLock;
 use crate::recovery::recover;
 use crate::scheduler::fixture::{App, until};
@@ -426,7 +430,8 @@ fn an_agent_that_only_talked_so_far_is_not_retried_without_its_text() {
             ..created("nook/1")
         };
         let history = History::read(recorded(vec![Event::TaskCreated(first)]));
-        let retry = auto_retry(&task(TaskState::Failed), &history, &config);
+        let accounts = app.scheduler.accounts();
+        let retry = auto_retry(&task(TaskState::Failed), &history, accounts, &config);
         let why = retry.err().map(|error| error.to_string());
         assert_eq!(why.is_none(), starts, "{interactive} {arg}: {why:?}");
         if let Some(why) = why {
@@ -469,12 +474,78 @@ fn a_text_that_no_agent_got_is_no_prompt_of_the_retry() {
     ]));
     assert_eq!(history.undelivered.last(), Some("left"));
 
-    let retry = auto_retry(&task(TaskState::Error), &history, &loaded.config).unwrap();
+    let (stopped, accounts) = (task(TaskState::Error), app.scheduler.accounts());
+    let retry = auto_retry(&stopped, &history, accounts, &loaded.config).unwrap();
 
     let Runs::Agent(retry, _, goes_on) = retry.runs else {
         panic!("an agent runs");
     };
     assert_eq!((retry.prompt, goes_on), (None, true));
+}
+
+/// A retry that began anew would give up the conversation for good.
+#[tokio::test]
+async fn a_retry_keeps_the_conversation_until_the_accounts_can_be_read_again() {
+    let agent = "[[agent]]\nname = \"other\"\nkind = \"claude-code\"\ncommand = \"/bin/sh\"\n\
+                 args = [\"{prompt}\"]\n";
+    let app = app("exit 1", &format!("{RETRY}{PASSING}{agent}"));
+    let record = app.home.path().join("record.jsonl");
+    fs::write(&record, "{\"type\":\"user\"}\n").unwrap();
+    let id = AccountId::try_from("0000000a".to_owned()).unwrap();
+    fs::create_dir_all(app.nook.account_home(id)).unwrap();
+    let file = app.nook.accounts_file();
+    let there = "[[account]]\nid = \"0000000a\"\nkind = \"claude-code\"\nname = \"work\"\n";
+    let left = format!("{there}unfinished = \"removing\"\n");
+    let (_, loaded) = load_project(&app.nook, &app.project).unwrap();
+    let step = |from, trigger| StateChanged::new(from, trigger, "test".to_owned()).unwrap();
+    let first = TaskCreated {
+        agent: Some("other".to_owned()),
+        ..created("nook/1")
+    };
+    let used = AccountUsed {
+        id,
+        name: "work".parse().unwrap(),
+    };
+    let history = History::read(recorded(vec![
+        Event::TaskCreated(first),
+        Event::ConfigRecorded((&loaded).into()),
+        Event::StateChanged(step(TaskState::Preparing, Trigger::PreparationSucceeded)),
+        Event::AccountTaken(AccountTaken {
+            account: Some(used),
+        }),
+        Event::SessionReported(SessionReported {
+            session: "0a218508-f669-482b-ad25-ea58910aeb76".to_owned(),
+            transcript: Some(record),
+        }),
+        Event::StateChanged(step(TaskState::Running, Trigger::AgentFailed)),
+    ]));
+    let (stopped, accounts) = (task(TaskState::Error), app.scheduler.accounts());
+    let retry = |config: &Config| match auto_retry(&stopped, &history, accounts, config) {
+        Ok(Again {
+            runs: Runs::Agent(_, _, goes_on),
+            ..
+        }) => Ok(goes_on),
+        Ok(_) => panic!("an agent runs"),
+        Err(error) => Err(error.to_string()),
+    };
+
+    for (text, why) in [
+        ("account = 7", "accounts.toml"),
+        (&*left, "whose removal did not come to its end"),
+    ] {
+        fs::write(&file, text).unwrap();
+        let refused = retry(&loaded.config).unwrap_err();
+        assert!(refused.contains(why), "{refused}");
+    }
+    fs::write(&file, there).unwrap();
+    assert_eq!(retry(&loaded.config), Ok(true));
+    // It is over with the conversation if the account is gone, or something else decides.
+    let mut decided = loaded.config.clone();
+    let key = "ANTHROPIC_API_KEY".to_owned();
+    decided.env.insert(key, "key".to_owned());
+    assert_eq!(retry(&decided), Ok(false));
+    fs::write(&file, "").unwrap();
+    assert_eq!(retry(&loaded.config), Ok(false));
 }
 
 #[tokio::test]

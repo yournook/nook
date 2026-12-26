@@ -1,0 +1,319 @@
+ nook app  ? help                                                           6 need you  4/4 running  1 queued  3 closed
+                     │
+  Projects           │ Queued         1   Working         4   Needs you               6   Ready                      2
+                     │ ────────────────   ─────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────────────
+▌ 1 app              │╭─ ·╭─ Usage and accounts ──────────────────────────────────────── ✕ ─╮ 11 ──────────────── 5h ─╮
+▌   ?6  ▸4  ·1  ✓2   ││ Up│ Claude Code                                      updated 0s ago │e the new logger in the… │
+                     ││ wa│    default   ! limit until 11:41  week   61% 1d8h               │ery check passed         │
+                     │╰───│ › ● work     5h    5% 3h41m     week   49% 1d8h                 │gent ✓gates -you ·PR ────╯
+                     │    │       5 hours          ▓░░░░░░░░░░░░░     5%  11:41             │
+                     │    │       week             ▓▓▓▓▓▓▓░░░░░░░    49%  Sat 16:00         │ 10 ──────────────── 1d ─╮
+                     │    │       week (Fable)     ░░░░░░░░░░░░░░     0%  Sat 16:00         │move the unused feature… │
+                     │    │       credits          off                                      │ery check passed         │
+                     │    │     + add an account                                            │gent ✓gates -you ·PR ────╯
+                     │    │                                                                 │
+                     │    │ Codex                                            updated 0s ago │
+                     │    │   ● default  5h   30% 2h10m     week   12% 4d3h                 │
+                     │    │       5 hours          ▓▓▓▓▓░░░░░░░░░    30%  10:10             │
+                     │    │       week             ▓▓░░░░░░░░░░░░    12%  Tue 11:00         │
+                     │    │     + add an account                                            │
+                     │    │                                                                 │
+                     │    │ New tasks use work.                                             │
+                     │    │ The choice has no effect in api: ANTHROPIC_API_KEY in its [env] │
+                     │    │ decides about the login of Claude Code.                         │
+                     │    │ The choice may have no effect in shop, web: Claude Code runs    │
+                     │    │ there through claude-of-work, which may choose the login        │
+                     │    │ itself.                                                         │
+                     │╭─ t│                                                                 │──────────────────────────╮
+                     ││ ● │  e rename   D remove   r ask again   esc close                  │                          │
+                     ││ ● ╰─────────────────────────────────────────────────────────────────╯ck                     …  │
+                     ││ gates  ✓ format  ✓ lint  ✓ test  ✗ mutation                                3 commits, 6 files  │
+                     ││ issue #52  Add rate limiting to the login endpoint  An attacker can try passwords as fast as…  │
+                     │╰────────────────────────────────────────────────────────────────────────────────────────────────╯
+  + add a project    │
+  space keys   enter open   a approve   r reject         claude work  5% 3h41m   49% 1d8h   codex  30% 2h10m   12% 4d3h
+--- styles
+0:1-4 bold
+0:6-8 bold
+0:11-11 bold
+0:75-75 reversed
+0:76-76 bold | reversed
+0:77-77 reversed
+0:78-81 bold | reversed
+0:82-82 reversed
+0:83-85 bold | reversed
+0:86-86 reversed
+0:88-90 dim
+0:92-98 dim
+0:101-101 dim
+0:103-108 dim
+0:111-111 dim
+0:113-118 dim
+1:21-21 dim
+2:2-9 bold
+2:21-21 dim
+2:23-28 bold | dim
+2:38-38 bold | dim
+2:42-48 bold
+2:58-58 bold
+2:62-66 bold
+2:68-70 bold
+2:86-86 bold
+2:90-94 bold
+2:117-117 bold
+3:21-21 dim
+3:23-38 dim
+4:0-0 dim
+4:2-2 dim
+4:4-6 bold
+4:21-23 dim
+4:25-25 bold | dim
+4:26-27 bold
+4:29-33 bold
+4:35-37 bold
+4:39-46 bold
+4:48-87 bold
+4:89-89 bold
+4:91-92 bold
+4:94-95 dim
+4:97-112 dim
+4:114-115 dim
+4:117-118 dim
+5:0-0 dim
+5:3-3 reversed
+5:4-5 bold | reversed
+5:6-6 reversed
+5:12-13 dim
+5:21-22 dim
+5:26-26 bold
+5:28-33 bold
+5:35-38 bold
+5:77-83 dim
+5:85-86 dim
+5:88-90 dim
+5:92-92 bold
+5:118-118 dim
+6:21-22 dim
+6:24-25 dim
+6:26-26 bold
+6:41-41 bold
+6:43-47 bold
+6:49-53 bold
+6:55-59 bold
+6:62-65 dim
+6:69-71 dim
+6:73-76 dim
+6:92-92 bold
+6:93-95 dim
+6:97-101 dim
+6:103-108 dim
+6:118-118 dim
+7:21-25 dim
+7:26-26 bold
+7:28-28 bold
+7:41-42 dim
+7:47-48 dim
+7:50-54 dim
+7:60-63 dim
+7:67-69 dim
+7:71-74 dim
+7:92-92 bold
+7:105-108 dim
+7:110-112 dim
+7:114-118 dim
+8:21-21 dim
+8:26-26 bold
+8:52-64 dim
+8:74-78 dim
+8:92-92 bold
+9:21-21 dim
+9:26-26 bold
+9:58-64 dim
+9:74-76 dim
+9:78-82 dim
+9:92-92 bold
+9:94-95 dim
+9:97-112 dim
+9:114-115 dim
+9:117-118 dim
+10:21-21 dim
+10:26-26 bold
+10:51-64 dim
+10:74-76 dim
+10:78-82 dim
+10:92-92 bold
+10:118-118 dim
+11:21-21 dim
+11:26-26 bold
+11:51-53 dim
+11:92-92 bold
+11:93-95 dim
+11:97-101 dim
+11:103-108 dim
+11:118-118 dim
+12:21-21 dim
+12:26-26 bold
+12:32-32 dim
+12:34-36 dim
+12:38-39 dim
+12:41-47 dim
+12:92-92 bold
+12:105-108 dim
+12:110-112 dim
+12:114-118 dim
+13:21-21 dim
+13:26-26 bold
+13:92-92 bold
+14:21-21 dim
+14:26-26 bold
+14:28-32 bold
+14:77-83 dim
+14:85-86 dim
+14:88-90 dim
+14:92-92 bold
+15:21-21 dim
+15:26-26 bold
+15:41-42 dim
+15:46-48 dim
+15:50-54 dim
+15:60-63 dim
+15:67-69 dim
+15:71-74 dim
+15:92-92 bold
+16:21-21 dim
+16:26-26 bold
+16:56-64 dim
+16:74-78 dim
+16:92-92 bold
+17:21-21 dim
+17:26-26 bold
+17:53-64 dim
+17:74-76 dim
+17:78-82 dim
+17:92-92 bold
+18:21-21 dim
+18:26-26 bold
+18:32-32 dim
+18:34-36 dim
+18:38-39 dim
+18:41-47 dim
+18:92-92 bold
+19:21-21 dim
+19:26-26 bold
+19:92-92 bold
+20:21-21 dim
+20:26-26 bold
+20:92-92 bold
+21:21-21 dim
+21:26-26 bold
+21:28-30 bold
+21:32-37 bold
+21:39-41 bold
+21:43-44 bold
+21:46-51 bold
+21:53-54 bold
+21:56-59 bold
+21:61-77 bold
+21:79-80 bold
+21:82-84 bold
+21:86-90 bold
+21:92-92 bold
+22:21-21 dim
+22:26-26 bold
+22:28-34 bold
+22:36-40 bold
+22:42-44 bold
+22:46-50 bold
+22:52-53 bold
+22:55-60 bold
+22:62-66 bold
+22:92-92 bold
+23:21-21 dim
+23:26-26 bold
+23:28-30 bold
+23:32-37 bold
+23:39-41 bold
+23:43-46 bold
+23:48-49 bold
+23:51-56 bold
+23:58-59 bold
+23:61-65 bold
+23:67-70 bold
+23:72-77 bold
+23:79-82 bold
+23:84-87 bold
+23:92-92 bold
+24:21-21 dim
+24:26-26 bold
+24:28-32 bold
+24:34-40 bold
+24:42-56 bold
+24:58-62 bold
+24:64-66 bold
+24:68-73 bold
+24:75-77 bold
+24:79-83 bold
+24:92-92 bold
+25:21-21 dim
+25:26-26 bold
+25:28-34 bold
+25:92-92 bold
+26:21-21 dim
+26:25-26 bold
+26:92-92 bold
+27:21-21 dim
+27:26-26 bold
+27:29-29 bold
+27:40-40 bold
+27:51-51 bold
+27:65-67 bold
+27:92-92 bold
+28:21-21 dim
+28:26-92 bold
+28:93-94 dim
+28:116-116 dim
+29:21-21 dim
+29:24-28 dim
+29:99-99 dim
+29:101-108 dim
+29:110-110 dim
+29:112-116 dim
+30:21-21 dim
+30:24-28 underlined
+30:30-32 underlined
+30:35-37 dim
+30:39-42 dim
+30:44-51 dim
+30:53-54 dim
+30:56-58 dim
+30:60-64 dim
+30:66-73 dim
+30:76-77 dim
+30:79-86 dim
+30:88-90 dim
+30:92-94 dim
+30:96-104 dim
+30:106-107 dim
+30:109-112 dim
+30:114-116 dim
+31:21-21 dim
+32:2-2 dim
+32:4-6 dim
+32:8-8 dim
+32:10-16 dim
+32:21-21 dim
+33:2-6 bold
+33:15-19 bold
+33:28-28 bold
+33:40-40 bold
+33:57-62 dim
+33:64-67 dim
+33:70-71 dim
+33:73-77 dim
+33:81-83 dim
+33:85-88 dim
+33:92-96 dim
+33:99-101 dim
+33:103-107 dim
+33:111-113 dim
+33:115-118 dim

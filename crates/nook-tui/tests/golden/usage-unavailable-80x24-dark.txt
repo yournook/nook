@@ -3,19 +3,19 @@
  ▌? 18 ─ #52 Add rate limiting to the lo… every check passed, but Specs ar… 12m
   ? 16  Regenerate the API client from t… every check passed, but lint: pa… 50m
   ? 14 ─ #55 Fix the crash when the conf… the task changed nothing           1h
-  ? 12 ─ #47 Delete accounts never confi… every check passed, but high ris…  2h
-  ✗ 17 ─ #49 Export the customer list as… test: exit code 101               25m
-  ! 15  Move╭─ Usage ────────────────────────────────────────── ✕ ─╮         1h
- Working 4  │ claude                                updated 0s ago │
-  ⠋ 22  Show│ usage unavailable                                    │         0s
-  ⠋ 21  Rewo│ Claude Code reports no limits. That takes a login    │        21m
-  ⠋ 20  Sort│ with a plan, not an API key, and a recent version of │         8m
-  ⠋ 19  Repl│ Claude Code.                                         │         1m
- Queued 1   │                                                      │
-  · 23  Upda│  r refresh   esc close                               │         1m
- Ready 2    ╰──────────────────────────────────────────────────────╯
-  ✓ 11  Use the new logger in the mailer  every check passed                 5h
-  ✓ 10  Remove the unused feature flags   every check passed                 1d
+  ? 12╭─ Usage and accounts ──────────────────────────────────────── ✕ ─╮s…  2h
+  ✗ 17│ Claude Code                                      updated 0s ago │   25m
+  ! 15│ › ● default  usage unavailable                                  │    1h
+ Worki│     usage unavailable                                           │
+  ⠋ 22│     Claude Code reports no limits. That takes a login with a    │    0s
+  ⠋ 21│     plan, not an API key, and a recent version of Claude Code.  │   21m
+  ⠋ 20│     + add an account                                            │    8m
+  ⠋ 19│                                                                 │    1m
+ Queue│ New tasks use default.                                          │
+  · 23│                                                                 │    1m
+ Ready│                                                                 │
+  ✓ 11│  r ask again   esc close                                        │    5h
+  ✓ 10╰─────────────────────────────────────────────────────────────────╯    1d
 
 
 
@@ -123,120 +123,123 @@
 4:77-78 dim
 5:2-2 yellow bold
 5:4-5 dim
-5:7-7 line
-5:9-11 dim underlined
-5:13-18 bold
-5:20-27 bold
-5:29-33 bold
-5:35-40 bold
-5:42-46 yellow
-5:48-52 yellow
-5:54-60 yellow
-5:62-64 yellow
-5:66-69 yellow
-5:71-74 yellow
+5:6-7 blue on panel
+5:8-8 on panel
+5:9-13 blue on panel bold
+5:14-14 on panel
+5:15-17 blue on panel bold
+5:18-18 on panel
+5:19-26 blue on panel bold
+5:27-27 on panel
+5:28-67 blue on panel
+5:68-68 on surface
+5:69-69 on surface bold
+5:70-70 on surface
+5:71-72 blue on panel
+5:73-74 yellow
 5:77-78 dim
 6:2-2 red bold
 6:4-5 dim
-6:7-7 line
-6:9-11 dim underlined
-6:13-18 bold
-6:20-22 bold
-6:24-31 bold
-6:33-36 bold
-6:38-40 bold
-6:42-46 red
-6:48-51 red
-6:53-56 red
-6:58-60 red
+6:6-6 blue on panel
+6:7-7 on panel
+6:8-13 on panel bold
+6:14-14 on panel
+6:15-18 on panel bold
+6:19-56 on panel
+6:57-63 dim on panel
+6:64-64 on panel
+6:65-66 dim on panel
+6:67-67 on panel
+6:68-70 dim on panel
+6:71-71 on panel
+6:72-72 blue on panel
 6:76-78 dim
 7:2-2 red bold
 7:4-5 dim
-7:8-11 bold
-7:12-13 blue on panel
-7:14-14 on panel
-7:15-19 blue on panel bold
-7:20-20 on panel
-7:21-62 blue on panel
-7:63-63 on surface
-7:64-64 on surface bold
-7:65-65 on surface
-7:66-67 blue on panel
+7:6-6 blue on panel
+7:7-7 on panel
+7:8-8 blue on surface bold
+7:9-9 on surface
+7:10-10 green on surface
+7:11-20 on surface
+7:21-25 dim on surface
+7:26-26 on surface
+7:27-37 dim on surface
+7:38-70 on surface
+7:71-71 on panel
+7:72-72 blue on panel
 7:77-78 dim
-8:1-7 blue bold
-8:9-9 dim
-8:12-12 blue on panel
-8:13-13 on panel
-8:14-19 on panel bold
-8:20-51 on panel
-8:52-58 dim on panel
-8:59-59 on panel
-8:60-61 dim on panel
-8:62-62 on panel
-8:63-65 dim on panel
-8:66-66 on panel
-8:67-67 blue on panel
+8:1-5 blue bold
+8:6-6 blue on panel
+8:7-11 on panel
+8:12-16 red on panel bold
+8:17-17 on panel
+8:18-28 red on panel bold
+8:29-71 on panel
+8:72-72 blue on panel
 9:2-2 blue bold
 9:4-5 dim
-9:12-12 blue on panel
-9:13-13 on panel
-9:14-18 red on panel bold
-9:19-19 on panel
-9:20-30 red on panel bold
-9:31-66 on panel
-9:67-67 blue on panel
+9:6-6 blue on panel
+9:7-71 on panel
+9:72-72 blue on panel
 9:77-78 dim
 10:2-2 blue bold
 10:4-5 dim
-10:12-12 blue on panel
-10:13-66 on panel
-10:67-67 blue on panel
+10:6-6 blue on panel
+10:7-71 on panel
+10:72-72 blue on panel
 10:76-78 dim
 11:2-2 blue bold
 11:4-5 dim
-11:12-12 blue on panel
-11:13-66 on panel
-11:67-67 blue on panel
+11:6-6 blue on panel
+11:7-11 on panel
+11:12-12 dim on panel
+11:13-13 on panel
+11:14-16 dim on panel
+11:17-17 on panel
+11:18-19 dim on panel
+11:20-20 on panel
+11:21-27 dim on panel
+11:28-71 on panel
+11:72-72 blue on panel
 11:77-78 dim
 12:2-2 cyan bold
 12:4-5 dim
-12:12-12 blue on panel
-12:13-66 on panel
-12:67-67 blue on panel
+12:6-6 blue on panel
+12:7-71 on panel
+12:72-72 blue on panel
 12:77-78 dim
-13:1-6 dim bold
-13:8-8 dim
-13:12-12 blue on panel
-13:13-66 on panel
-13:67-67 blue on panel
+13:1-5 dim bold
+13:6-6 blue on panel
+13:7-71 on panel
+13:72-72 blue on panel
 14:2-2 dim bold
 14:4-5 dim
-14:12-12 blue on panel
-14:13-13 on panel
-14:14-14 on surface
-14:15-15 yellow on surface bold
-14:16-24 on surface
-14:25-25 on panel
-14:26-26 on surface
-14:27-29 yellow on surface bold
-14:30-36 on surface
-14:37-66 on panel
-14:67-67 blue on panel
+14:6-6 blue on panel
+14:7-71 on panel
+14:72-72 blue on panel
 14:77-78 dim
 15:1-5 green bold
-15:7-7 dim
-15:12-67 blue on panel
+15:6-6 blue on panel
+15:7-71 on panel
+15:72-72 blue on panel
 16:2-2 green bold
 16:4-5 dim
-16:42-46 dim
-16:48-52 dim
-16:54-59 dim
+16:6-6 blue on panel
+16:7-7 on panel
+16:8-8 on surface
+16:9-9 yellow on surface bold
+16:10-20 on surface
+16:21-21 on panel
+16:22-22 on surface
+16:23-25 yellow on surface bold
+16:26-32 on surface
+16:33-71 on panel
+16:72-72 blue on panel
 16:77-78 dim
 17:2-2 green bold
 17:4-5 dim
-17:42-46 dim
-17:48-52 dim
-17:54-59 dim
+17:6-72 blue on panel
 17:77-78 dim
 23:0-0 on panel
 23:1-1 on surface

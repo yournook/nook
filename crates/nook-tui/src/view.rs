@@ -169,7 +169,7 @@ fn dialogs(app: &mut App, ui: &mut Ui<'_>, area: Rect) -> Option<(u16, u16)> {
         return None;
     }
     ui.look = app.look_on_top();
-    usage::draw(app, ui, area);
+    let in_the_usage = usage::draw(app, ui, area);
     if app.has_dialog() {
         // Also where a small window has no room for the dialog.
         ui.hits.push((area, Does::Nothing));
@@ -186,7 +186,7 @@ fn dialogs(app: &mut App, ui: &mut Ui<'_>, area: Rect) -> Option<(u16, u16)> {
     agree_view::draw(app, ui, area);
     // It can be over a dialog that asks before something is done.
     number::draw(app, ui, area);
-    cursor.filter(|_| app.number.is_none())
+    cursor.filter(|_| app.number.is_none()).or(in_the_usage)
 }
 
 /// How long it is until a mark on the screen turns, if one does. A dialog can be over

@@ -20,6 +20,11 @@ use serde_json::{Value, json};
 /// test moves its end.
 const LIMIT: &str = include_str!("../../nook-core/tests/fixtures/claude-limit.jsonl");
 
+/// The reason of a task whose agent did not go on because of a variable.
+const VARIABLE_ASKS: &str = "it needs the account \"work\", but ANTHROPIC_API_KEY in its \
+     environment decides about the login; the conversation is still there: remove the variable and \
+     resume the task again, or retry it in a new conversation";
+
 /// The registered project `app` with two slots, whose only agent is the fake Claude Code.
 struct Fixture {
     home: TempHome,
@@ -455,10 +460,74 @@ fn a_variable_that_comes_while_a_resume_waits_leads_to_a_new_conversation_if_the
         if or_retry {
             began_anew_with_both_texts(&fixture.wait_for_second_run());
         } else {
-            let why = "it needs the account \"work\", but ANTHROPIC_API_KEY in its environment \
-                       decides about the login; retry the task in a new conversation?";
-            assert_eq!(fixture.wait_for_second_run()["reason"], why);
+            assert_eq!(fixture.wait_for_second_run()["reason"], VARIABLE_ASKS);
         }
+    }
+}
+
+/// Nothing is lost for the user: the rejection, the conversation, and what they wrote.
+#[test]
+fn a_rejected_task_stays_so_while_a_variable_is_in_the_way_and_then_goes_on_as_if_it_never_was() {
+    for has_submodule in [false, true] {
+        let review = "[[gate]]\nname = \"look\"\ncommand = \"test ! -e look\"\n\
+                      on_fail = \"review\"\n[env]\n";
+        let fixture = Fixture::new("");
+        let settings = fixture.repo.path().join("nook.toml");
+        let without = fs::read_to_string(settings).expect("the settings can be read");
+        let without = without.replace("[env]\n", review);
+        fixture.repo.write_nook_toml(&without);
+        if has_submodule {
+            let nested = TestRepo::init(fixture.repo.path().join("nested"));
+            nested.set_user();
+            nested.write("file", "one\n").commit("nested");
+        }
+        fixture.repo.commit("another gate");
+        let _stop = StopDaemon(&fixture.home);
+        fixture.add("work");
+        fixture.nook(&["account", "use", "claude", "work"], 0);
+        fixture.agent.will_call(&[bash("echo x >> look")]);
+        fixture.nook(&["run", "The word is quince."], 0);
+        fixture.wait_for_state(1, "needs_review");
+        fixture.nook(&["account", "use", "claude", "default"], 0);
+        fixture.nook(&["task", "reject", "1", "--reason", "Too long."], 0);
+        let go = fixture.take_the_slots();
+        fixture.nook(&["task", "resume", "1", "Keep the name."], 0);
+
+        let key = "ANTHROPIC_API_KEY = \"key\"\n";
+        fixture.repo.write_nook_toml(&(without.clone() + key));
+        fixture.repo.commit("a key of its own");
+        fs::write(go, "").expect("the gate should open");
+
+        let stopped = fixture.wait_for_second_run();
+        assert_eq!(stopped["reason"], VARIABLE_ASKS);
+        let status = fixture.nook(&["status", "1"], 0);
+        let cannot = "its conversation goes on once the variable ANTHROPIC_API_KEY is removed; it \
+                      decides about the login in place of the account \"work\"";
+        for says in ["rejected by the user", "Too long.", VARIABLE_ASKS, cannot] {
+            assert!(status.contains(says), "{says}: {status}");
+        }
+        let refused = fixture.nook(&["task", "recheck", "1"], 1);
+        assert!(refused.contains("was rejected by the user"), "{refused}");
+        let refused = fixture.nook(&["task", "resume", "1"], 1);
+        let retry = "`nook task retry 1` runs its agent in a new conversation";
+        assert!(refused.contains(&format!("{cannot}; {retry}")), "{refused}");
+
+        fixture.repo.write_nook_toml(&without);
+        fixture.repo.commit("no key anymore");
+        fixture.nook(&["task", "resume", "1"], 0);
+
+        let done = fixture.wait_for_state(1, "needs_review");
+        let sessions = [0, 2].map(|run| done["agent_runs"][run]["session"].as_str());
+        assert!(
+            sessions[0].is_some() && sessions[0] == sessions[1],
+            "{done}"
+        );
+        let remembered = fixture.agent.remembered();
+        let [first, last] = &remembered[..] else {
+            panic!("{remembered:?}");
+        };
+        assert!(first.contains("quince"), "{first}");
+        assert!(last.contains("Keep the name."), "{last}");
     }
 }
 

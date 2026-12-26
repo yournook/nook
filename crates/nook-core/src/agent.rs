@@ -411,10 +411,7 @@ pub(crate) async fn converse(
     let (mut trigger, mut reason) = outcome(ended, None, &waited);
     let mut unused = None;
     if is_over && !has_message {
-        let left = match untouched.await {
-            Left::BackIfNotStarted(stop) if not_started => Left::Back(Box::new(Ok(*stop))),
-            left => left,
-        };
+        let left = untouched.await;
         if !matches!(left, Left::Changes) {
             unused = did_nothing(&run, trigger);
         }
@@ -451,9 +448,6 @@ pub(crate) enum Left {
     Changes,
     /// Nothing that Nook knows of, but the task does not go back to where it was.
     NothingKnown,
-    /// Nothing, and this change had ended the task before, to which it goes back only if its agent
-    /// never started: the user resumed a Passed task, which otherwise needs a new verdict.
-    BackIfNotStarted(Box<StateChanged>),
     /// Nothing, and this change had ended the task before, to which it goes back. An error if
     /// that failed.
     Back(Box<Result<StateChanged, Error>>),
@@ -535,8 +529,7 @@ fn record_prompt(
 /// Why the agent of `run` cannot go on in its conversation, if it ended because of that: it failed
 /// by itself, before it said anything through `asking`. Or it did not start, because its account
 /// was removed while the start waited for the end of that, or because a variable decides about the
-/// login. The conversation goes on without the variable, so that does not count if the user
-/// `talks` to the agent.
+/// login. `talks` says whether the user talks to it.
 async fn lost(
     run: &AgentRun<'_>,
     asking: Option<&Asking<'_>>,
@@ -553,11 +546,7 @@ async fn lost(
         }) => status,
         // Somebody who stopped the task wants no new conversation.
         Ok(_) | Err(Error::Interrupted { .. }) => return None,
-        Err(_) => {
-            let accounts = run.accounts;
-            let why = accounts.lasting(conversation, run.environment, talks);
-            return why.map(resume::ask);
-        }
+        Err(_) => return run.accounts.lasting(conversation, run.environment),
     };
     if status.success() || asking?.is_heard() {
         return None;
@@ -1471,31 +1460,23 @@ mod tests {
         }
     }
 
-    /// The conversation goes on again without the variable, so a person who only opens it must not
-    /// lose what the task was.
+    /// Also if the user talks to the agent, and whether or not the task could go back to what it
+    /// was: only a Failed one keeps its verdict and says what to do.
     #[tokio::test]
-    async fn a_variable_in_the_way_of_a_conversation_leaves_the_task_as_it_was() {
-        let why = "it needs the account \"work\", but ANTHROPIC_API_KEY in its environment decides \
-                   about the login";
-        let ended = |trigger| {
-            let stop = StateChanged::new(TaskState::Verifying, trigger, "as before".to_owned());
-            stop.unwrap()
-        };
-        let (passed, review) = (ended(Trigger::ChecksPassed), ended(Trigger::SignalsFound));
-        for (left, state) in [
-            (Left::Back(Box::new(Ok(review))), TaskState::NeedsReview),
-            (Left::BackIfNotStarted(Box::new(passed)), TaskState::Passed),
-        ] {
-            let (task, _) = waits(Meanwhile::IsOverridden, None, Some(left)).await;
-            assert_eq!(task.state, state, "{}", task.reason);
-            let says = format!("as before; in the last run, its agent did not start: {why}");
-            assert_eq!(task.reason, says);
+    async fn a_variable_in_the_way_of_a_conversation_is_named_with_both_ways_to_go_on() {
+        let says = "it needs the account \"work\", but ANTHROPIC_API_KEY in its environment decides \
+                    about the login; the conversation is still there: remove the variable and \
+                    resume the task again, or retry it in a new conversation";
+        let stop = "as before".to_owned();
+        let stop = StateChanged::new(TaskState::Verifying, Trigger::SignalsFound, stop).unwrap();
+        let back = Left::Back(Box::new(Ok(stop)));
+        for left in [None, Some(Left::NothingKnown), Some(back)] {
+            let what = format!("{left:?}");
+            let (task, texts) = waits(Meanwhile::IsOverridden, None, left).await;
+            assert_eq!(task.state, TaskState::Failed, "{what}");
+            assert_eq!((task.reason.as_str(), texts.len()), (says, 0), "{what}");
         }
-        // Without them, they are asked, or have said already what to do.
-        let (task, texts) = waits(Meanwhile::IsOverridden, None, None).await;
-        assert_eq!((task.state, texts.len()), (TaskState::Failed, 0));
-        let asks = format!("{why}; retry the task in a new conversation?");
-        assert_eq!(task.reason, asks);
+        // Without the user, it begins again if they said so.
         let (task, texts) = waits(Meanwhile::IsOverridden, Some("anew"), None).await;
         assert_eq!((task.state, texts.len()), (TaskState::Verifying, 1));
     }

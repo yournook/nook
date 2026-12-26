@@ -638,12 +638,6 @@ impl TaskRun<'_> {
                     Ok(stop)
                 }))
             }
-            None if compared == Compared::Untouched => {
-                let stop = history.if_not_started();
-                stop.map_or(Left::NothingKnown, |stop| {
-                    Left::BackIfNotStarted(Box::new(stop))
-                })
-            }
             _ => Left::NothingKnown,
         }
     }

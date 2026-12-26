@@ -885,10 +885,13 @@ fn sections(results: &Results, names_accounts: bool) -> Vec<Section> {
         let items = details.signals.iter().map(|found| signal(details, found));
         all.push(section(title, Tone::Waits, items.collect()));
     }
+    // A rejection is shown as the decision. It holds also if a resume could not go on after it,
+    // and then the reason is another one.
+    let is_decision = details.decision.as_ref().is_some_and(|decision| {
+        matches!(&decision.verdict, Verdict::Rejected { reason } if *reason == details.task.reason)
+    });
     let ended = match state {
-        TaskState::Failed | TaskState::Error if details.decision.is_none() => {
-            Some(("why it stopped", Tone::Bad))
-        }
+        TaskState::Failed | TaskState::Error if !is_decision => Some(("why it stopped", Tone::Bad)),
         TaskState::Dropped => Some(("why it was dropped", Tone::Busy)),
         _ => None,
     };
@@ -2774,6 +2777,30 @@ mod tests {
         for (width, height) in [(120, 34), (80, 24)] {
             let screen = text(&render(&mut app, width, height));
             assert!(screen.contains("xxx… │"), "{screen}");
+        }
+    }
+
+    /// The line on which the task stands has no room for what the user can do.
+    #[test]
+    fn a_decision_hides_why_a_task_stopped_only_if_that_is_the_decision() {
+        for (reason, is_shown) in [("too slow", false), ("remove the variable", true)] {
+            let overview = task(1, TaskState::Failed, reason, 60);
+            let mut results = results(&overview);
+            results.details.decision = Some(Decision {
+                by: Decider::User,
+                commit: "c0de".to_owned(),
+                verdict: Verdict::Rejected {
+                    reason: "too slow".to_owned(),
+                },
+            });
+            let app = opened(overview.clone(), results, &named);
+            let details = app.details.as_ref().unwrap();
+            let mut texts = details.items().filter_map(|item| match &item.show {
+                Show::Text(text) if item.id == ItemId::Reason => Some(text),
+                _ => None,
+            });
+            let reason = is_shown.then_some(&overview.reason);
+            assert_eq!(texts.next(), reason);
         }
     }
 

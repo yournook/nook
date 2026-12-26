@@ -19,12 +19,15 @@ For a task that has not started, or that Nook retries by itself, `nook task prom
 
 - **The agent cannot go on.** It has no [`kind`](terminal-ui/agents.md#the-kind-of-an-agent) or the one of OpenCode, or its `args` have an option that decides about the conversation, such as `--continue`. For Codex, [some other settings](terminal-ui/agents.md#resume-codex) prevent it too.
 - **Its last conversation is not known.** For example, the agent was stopped in its first moments, it ran before Nook kept this, or you do not trust the hooks of Nook in Codex. Nook never takes another conversation instead, such as the last one of the agent.
-- **Its account is gone or cannot be used.** A conversation goes on only in [the account](terminal-ui/accounts.md) in which it began. If you removed that, retry the task. If a variable in your environment now decides about the login, the conversation is still there: it goes on once you remove the variable. Or retry the task.
+- **Its account is gone or cannot be used.** A conversation goes on only in [the account](terminal-ui/accounts.md) in which it began. If you removed that, retry the task. If a variable in your environment now decides about the login, the conversation is still there: it goes on once you remove the variable. If that is in your login shell, run `nook daemon stop` too, because the daemon reads the shell only when it starts. Or retry the task.
 - **The record is gone.** The agents keep their conversations in files. Claude Code deletes them after 30 days unless you changed that.
 
-If the record or the account is gone only when the agent starts, or a variable decides about the login only then, the task is Failed, and its reason asks whether to retry it. With `--or-retry`, you have answered that already: the agent starts a new conversation in the same run and gets everything that you asked for.
+If this turns out only when the agent starts, the task is Failed, also if it was Passed or needed a review before. What was found about it still counts, and a task that you rejected stays rejected. The reason says what you can do:
 
-A task in which you talk to the agent still asks if the record or the account is gone. If only a variable stands in the way, it goes back to what it was, for example Needs review or Passed, and its reason says why the agent did not start.
+- **The record or the account is gone:** it asks whether to retry the task.
+- **A variable decides about the login:** nothing is lost. The reason names the variable and says that the conversation is still there. Remove the variable and resume the task again, or retry it in a new conversation.
+
+With `--or-retry`, you have answered that already: the agent starts a new conversation in the same run and gets everything that you asked for. This does not apply to a task in which you talk to the agent. There, the reason still asks.
 
 What you wrote for the resume is kept until an agent gets it, also if you drop the task meanwhile: the next `nook task retry` or `nook task resume` gives it to the agent, and you need not write it again.
 

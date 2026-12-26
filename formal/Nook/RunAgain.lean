@@ -231,9 +231,9 @@ theorem reviewed_and_passed_wait_for_person {before after : Project} {event : Pr
   · obtain rfl := Option.some.inj (was.symm.trans there)
     exact absurd same moved
   · obtain rfl := Option.some.inj (was.symm.trans there)
-    obtain ⟨⟨state, began, resumed⟩, _, _, _, _, _, _, _, _⟩ := old
+    obtain ⟨⟨state, began⟩, _, _, _, _, _, _, _, _⟩ := old
     cases change with
-    | nothingHappened | neverStarted => rcases waits with waits | waits <;> simp_all [step]
+    | nothingHappened => rcases waits with waits | waits <;> simp_all [step]
     | trigger trigger =>
       refine ⟨trigger, rfl, ?_⟩
       rcases waits with waits | waits <;> cases trigger <;>
@@ -324,73 +324,18 @@ theorem queued_retry_waits_for_person : ∃ queued halted allowed after,
 
 /-! ## Rule 6: a resumed task needs a verdict -/
 
-/-- A run that resumed a Passed task keeps to that until there is a verdict or its agent never
-started. Once it has ended in another way, the task needs a verdict. -/
-def Task.resumesOrNeedsVerdict (task : Task) : Prop :=
-  task.state ≠ .passed ∧ (task.state.ended = false → task.began ≠ some .passed)
-
-theorem resumesOrNeedsVerdict_step {task after : Task} {event : Event}
-    (holds : task.resumesOrNeedsVerdict) (happens : step task event = some after)
-    (other : event.isVerdict = false) (started : event ≠ .neverStarted) :
-    after.resumesOrNeedsVerdict := by
-  obtain ⟨state, began, resumed⟩ := task
-  obtain ⟨notPassed, notBegan⟩ := holds
-  cases event with
-  | nothingHappened =>
-    cases state <;> simp_all [step, Task.move, Task.resumesOrNeedsVerdict, State.ended] <;> grind
-  | neverStarted => exact absurd rfl started
-  | trigger trigger =>
-    cases state <;> cases trigger <;>
-      simp_all [step, next, Task.move, Task.resume, Task.resumesOrNeedsVerdict, State.ended,
-        Event.isVerdict] <;> grind
-
 /-- A task that was resumed is Passed later only if its gates passed or a person approved it in
-between, or if its agent never started, see `only_passed_goes_back_to_passed`. That is so from
-whichever state it was resumed, and also if it was Passed then and nothing changed. -/
+between. That is so from whichever state it was resumed, and also if it was Passed then and nothing
+changed. -/
 theorem resumed_needs_verdict {task resumed after : Task} {trigger : Trigger}
     {events : List Event} (resumes : trigger = .resume ∨ trigger = .resumeAtLimit)
     (happens : step task (.trigger trigger) = some resumed)
     (happen : steps resumed events = some after) (passed : after.state = .passed) :
-    ∃ event ∈ events, event.isVerdict = true ∨ event = .neverStarted := by
-  have holds : resumed.resumesOrNeedsVerdict := by
-    obtain ⟨state, began, before⟩ := task
-    rcases resumes with rfl | rfl <;> cases state <;>
-      simp_all [step, next, Task.resume, Task.resumesOrNeedsVerdict] <;> grind
-  clear happens
-  induction events generalizing resumed with
-  | nil =>
-    simp only [steps, Option.some.injEq] at happen
-    exact absurd (happen ▸ passed) holds.1
-  | cons event events rest =>
-    simp only [steps, Option.bind_eq_some_iff] at happen
-    obtain ⟨between, first, others⟩ := happen
-    by_cases ends : event.isVerdict = true ∨ event = .neverStarted
-    · exact ⟨event, List.mem_cons_self, ends⟩
-    · simp only [not_or, Bool.not_eq_true] at ends
-      obtain ⟨found, among, is⟩ :=
-        rest others (resumesOrNeedsVerdict_step holds first ends.1 ends.2)
-      exact ⟨found, List.mem_cons_of_mem _ among, is⟩
-
-/-- Only a task that was Passed when it was resumed is Passed again because its agent never
-started. Any other one needs a verdict. -/
-theorem only_passed_goes_back_to_passed {task resumed after : Task} {trigger : Trigger}
-    {events : List Event} (resumes : trigger = .resume ∨ trigger = .resumeAtLimit)
-    (other : task.state ≠ .passed) (happens : step task (.trigger trigger) = some resumed)
-    (happen : steps resumed events = some after) (passed : after.state = .passed) :
     ∃ event ∈ events, event.isVerdict = true := by
   refine needsVerdict_steps ?_ happen passed
-  obtain ⟨state, began, before⟩ := task
+  obtain ⟨state, began⟩ := task
   rcases resumes with rfl | rfl <;> cases state <;>
     simp_all [step, next, Task.resume, Task.needsVerdict] <;> grind
-
-/-- A resumed Passed task whose agent never started does go back, and one whose agent started and
-did nothing does not. -/
-theorem passed_goes_back_if_never_started :
-    (steps { state := .passed, began := none } [.trigger .resume, .trigger .preparationSucceeded,
-      .neverStarted]).map (·.state) = some .passed
-    ∧ steps { state := .passed, began := none } [.trigger .resume, .trigger .preparationSucceeded,
-      .nothingHappened] = none := by
-  decide
 
 /-- The states from which a task can be resumed, with and without a free slot. -/
 theorem resumes_from {state : State} {began : Option State} :
@@ -420,7 +365,7 @@ theorem gone_conversation_asks {before after later : Project} {id : Nat} {event 
     ∧ event.retries id = false := by
   obtain ⟨old, task, there, moved, _, _, rfl⟩ := gone
   have failed : task.state = .failed := by
-    obtain ⟨⟨state, began, resumed⟩, _, _, _, _, _, _, _, _⟩ := old
+    obtain ⟨⟨state, began⟩, _, _, _, _, _, _, _, _⟩ := old
     cases state <;> simp_all [step, next] <;> grind [Task.move]
   have is : (before.put id (old.move (.trigger .conversationGone) task)).tasks[id]?
       = some (old.move (.trigger .conversationGone) task) := by

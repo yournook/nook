@@ -89,12 +89,7 @@ impl Fixture {
 
     /// The same for a task that is a conversation. Nobody is at its terminal.
     fn talk_until_it_fails(&self) {
-        self.talk("echo x >> bad", "failed");
-    }
-
-    /// Runs task 1, a conversation whose agent runs `command`, until it ends in `state`.
-    fn talk(&self, command: &str, state: &str) {
-        self.agent.will_call(&[bash(command)]);
+        self.agent.will_call(&[bash("echo x >> bad")]);
         // Starts the daemon.
         self.nook(&["status"], 0);
         let work = Work::Conversation(Some("The word is quince.".to_owned()));
@@ -103,7 +98,7 @@ impl Fixture {
             Ok(Attempt::Ready(mut connection)) => connection.request(&run).expect("it is taken"),
             _ => panic!("the daemon should answer"),
         };
-        self.wait_for(1, state);
+        self.wait_for(1, "failed");
     }
 
     /// The files in which Nook recorded that the agent keeps the conversations of task 1.
@@ -344,53 +339,6 @@ fn a_text_is_kept_if_the_agent_in_place_of_one_that_lost_its_conversation_never_
         let remembered = fixture.agent.remembered();
         let last = remembered.last().expect("something was said");
         assert!(last.contains("Keep the old name."), "{end}: {last}");
-    }
-}
-
-#[test]
-fn a_passed_task_stays_passed_if_the_agent_of_its_resume_never_starts() {
-    let changes = "echo x >> added";
-    for (starts, is_known, state) in [
-        (false, true, "passed"),
-        // Nook does not look into a repository inside of the worktree.
-        (false, false, "error"),
-        // It needs a new verdict then.
-        (true, true, "error"),
-    ] {
-        let fixture = Fixture::new(true, false);
-        if !is_known {
-            let nested = TestRepo::init(fixture.repo.path().join("nested"));
-            nested.set_user();
-            nested.write("file", "one\n").commit("nested");
-            fixture.repo.commit("add a submodule");
-        }
-        let _stop = StopDaemon(&fixture.home);
-        fixture.talk(changes, "passed");
-        let passed = fixture.details()["reason"].take();
-        let program = fixture.agent.path();
-        let away = program.with_extension("away");
-        if starts {
-            fixture.agent.will_refuse();
-        } else {
-            fs::rename(&program, &away).expect("it is there");
-        }
-
-        fixture.nook(&["task", "resume", "1", "Keep the old name."], 0);
-
-        let ended = fixture.wait_for(2, state);
-        let reason = ended["reason"].as_str().expect("it has a reason");
-        let passed = passed.as_str().expect("it has a reason");
-        let says = format!("{passed}; in the last run, its agent did not start: ");
-        assert_eq!(reason.starts_with(&says), state == "passed", "{reason}");
-        if state == "passed" {
-            // The next agent gets the text.
-            fs::rename(&away, &program).expect("it is there");
-            fixture.nook(&["task", "resume", "1"], 0);
-            fixture.wait_for(3, "passed");
-            let remembered = fixture.agent.remembered();
-            let last = remembered.last().expect("something was said");
-            assert!(last.contains("Keep the old name."), "{last}");
-        }
     }
 }
 

@@ -5,9 +5,9 @@
 //! that the agent printed ([`printed`]). That record can be gone, for
 //! example because the agent deletes old ones. So Nook looks for it when the user asks, again
 //! just before the agent starts, and once more if the agent ends at once. A task whose
-//! conversation is gone is no Error: the user is asked whether to retry it. So they are if a
-//! variable decides about the login, unless they talk to the agent: the conversation is still
-//! there then.
+//! conversation is gone is no Error: the user is asked whether to retry it. If a variable decides
+//! about the login, the conversation is still there, so they are also told that it goes on without
+//! that.
 
 pub(crate) mod printed;
 pub(crate) mod record;
@@ -136,8 +136,8 @@ pub(crate) fn check(
 }
 
 /// Whether the agent of the task with `history` can neither go on in its last conversation now nor
-/// later, because of its account, its agent, or its record. An error that says nothing about them
-/// can be over in a moment. `talks` says whether the user talks to the agent.
+/// later, because of its account, its agent, or its record, unless a person changes the settings.
+/// An error that says nothing about them can be over in a moment. `talks` says whether the user talks to the agent.
 pub(crate) fn can_never_go_on(
     history: &History,
     accounts: &Accounts,
@@ -146,7 +146,7 @@ pub(crate) fn can_never_go_on(
 ) -> bool {
     // First, because the record is in the home of the account.
     match accounts.check(history.conversation(), &config.env) {
-        Err(obstacle) => matches!(obstacle, Obstacle::Lasting(_)),
+        Err(obstacle) => !matches!(obstacle, Obstacle::Now(_)),
         Ok(()) => agent_of(history, config).map_or(true, |agent| {
             look_for(history.conversation(), agent, talks).is_err()
         }),
@@ -223,17 +223,17 @@ pub(crate) async fn is_gone(
     let (accounts, environment) = (accounts.clone(), environment.clone());
     let looked = spawn_blocking(move || {
         // First, because the record is in the home of the account.
-        if let Some(why) = accounts.lasting(&conversation, &environment, talks) {
-            return Err(why);
+        if let Some(asks) = accounts.lasting(&conversation, &environment) {
+            return Err(asks);
         }
-        look_for(Some(&conversation), &agent, talks)
+        look_for(Some(&conversation), &agent, talks).map_err(ask)
     });
     let looked = looked.await;
     let looked = looked.expect("reading a record does not panic");
     if let Ok(Err(error)) = &looked {
         tracing::warn!(%error, "could not look for the record of a conversation");
     }
-    looked.err().map(ask)
+    looked.err()
 }
 
 /// Like [`is_gone`] for an agent that has failed without a word to Nook, and whose log is in
@@ -282,9 +282,15 @@ pub(crate) async fn mark(conversation: &Conversation) -> Option<Mark> {
         .ok()
 }
 
-/// Asks the user what to do about a task whose conversation cannot go on, and says `why`.
+/// Asks the user what to do about a task whose conversation is gone, and says `why` it is.
 pub(crate) fn ask(why: String) -> String {
     why + "; retry the task in a new conversation?"
+}
+
+/// Like [`ask`], if the conversation is still there and `why` names the variable that is in the way.
+pub(crate) fn ask_without_variable(why: String) -> String {
+    why + "; the conversation is still there: remove the variable and resume the task again, or \
+           retry it in a new conversation"
 }
 
 /// The error for a user who wanted to resume `task`, with `why` that is not possible and what
@@ -580,13 +586,13 @@ mod tests {
 
         // The variable can have come while the task waited.
         let decided = Environment::from_iter([("ANTHROPIC_API_KEY", "key")]);
-        let gone = super::is_gone(&known, &agent, &accounts, &decided, false).await;
         let why = "it needs the account \"work\", but ANTHROPIC_API_KEY in its environment decides \
-                   about the login; retry the task in a new conversation?";
-        assert_eq!(gone.as_deref(), Some(why));
-        // A person who only opens it loses nothing: the start fails, and the task goes back.
-        let gone = super::is_gone(&known, &agent, &accounts, &decided, true).await;
-        assert_eq!(gone, None);
+                   about the login; the conversation is still there: remove the variable and \
+                   resume the task again, or retry it in a new conversation";
+        for talks in [false, true] {
+            let gone = super::is_gone(&known, &agent, &accounts, &decided, talks).await;
+            assert_eq!(gone.as_deref(), Some(why), "{talks}");
+        }
     }
 
     #[test]

@@ -113,8 +113,7 @@ pub(super) fn go_on(
     // First, because the record is in the home of the account.
     let has_account = match accounts.check(history.conversation(), &config.env) {
         Err(Obstacle::Now(why)) => return Err(refuse(task, &why)),
-        Err(Obstacle::Lasting(why)) => Err(why),
-        Ok(()) => Ok(()),
+        checked => checked.map_err(Obstacle::into_reason),
     };
     Ok(go_on_with(
         task,

@@ -44,7 +44,7 @@ use crate::error::describe;
 use crate::paths::NookDir;
 use crate::private;
 use crate::project::Registry;
-use crate::resume::Conversation;
+use crate::resume::{self, Conversation};
 
 pub use list::{AccountList, AccountReport, Override, Script};
 
@@ -274,8 +274,11 @@ impl<'a> Standing<'a> {
 /// Why an agent cannot go on in a conversation because of its account, for people.
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum Obstacle {
-    /// It cannot, unless a person changes the settings.
+    /// The account was removed, so it never can.
     Lasting(String),
+    /// This variable decides about the login, and not the account with this name. It goes on once a
+    /// person removes the variable.
+    Overridden(&'static str, AccountName),
     /// Nobody knows now whether it can, so the conversation is not lost.
     Now(String),
 }
@@ -284,6 +287,12 @@ impl Obstacle {
     pub(crate) fn into_reason(self) -> String {
         match self {
             Self::Lasting(why) | Self::Now(why) => why,
+            // A dialog can cut the end, so what the user can do is first.
+            Self::Overridden(variable, name) => format!(
+                "its conversation goes on once the variable {variable} is removed; it decides \
+                 about the login in place of the account {:?}",
+                name.as_str()
+            ),
         }
     }
 }
@@ -591,22 +600,20 @@ impl Accounts {
         }
     }
 
-    /// Why an agent that starts in `environment` cannot go on in `conversation` because of its
-    /// account, unless a person changes the settings: it was removed, or a variable decides about
-    /// the login. An [`Obstacle::Now`] is none, because the start itself fails with that.
-    ///
-    /// If the user `talks` to the agent, that goes for a variable too: the start fails with it, and
-    /// the task goes back to where it was. The conversation goes on once the variable is gone.
+    /// What the user is asked if an agent that starts in `environment` cannot go on in
+    /// `conversation` because of its account, unless a person changes the settings: it was removed,
+    /// or a variable decides about the login. An [`Obstacle::Now`] is none, because the start
+    /// itself fails with that.
     pub(crate) fn lasting(
         &self,
         conversation: &Conversation,
         environment: &Environment,
-        talks: bool,
     ) -> Option<String> {
-        let nothing = Environment::default();
-        let environment = if talks { &nothing } else { environment };
         match self.check_in(Some(conversation), environment) {
-            Err(Obstacle::Lasting(why)) => Some(why),
+            Err(Obstacle::Lasting(why)) => Some(resume::ask(why)),
+            Err(Obstacle::Overridden(variable, name)) => {
+                Some(resume::ask_without_variable(not_this(variable, &name)))
+            }
             Ok(()) | Err(Obstacle::Now(_)) => None,
         }
     }
@@ -641,7 +648,7 @@ impl Accounts {
             Standing::Gone => return Err(Obstacle::Lasting(lost(account))),
         };
         match decided_by(kind, environment) {
-            Some(variable) => Err(Obstacle::Lasting(not_this(variable, &there.name))),
+            Some(variable) => Err(Obstacle::Overridden(variable, there.name.clone())),
             None => Ok(()),
         }
     }

@@ -762,17 +762,10 @@ impl History {
 
     /// The change that the task goes back to if nothing happens in the conversation of the last
     /// run. `None` in the first run, and if the user resumed a Passed task: that one is Passed
-    /// again only after its gates or by a person, or as [`Self::if_not_started`] says.
+    /// again only after its gates or by a person.
     pub(crate) fn if_untouched(&self) -> Option<StateChanged> {
         let stopped = self.stopped.clone()?;
         (!self.resumes() || stopped.to != TaskState::Passed).then_some(stopped)
-    }
-
-    /// The change that the task goes back to if the agent of the last run never started, which is
-    /// the only way in which a resumed task is Passed again without a new verdict. `None` in the
-    /// first run.
-    pub(crate) fn if_not_started(&self) -> Option<StateChanged> {
-        self.stopped.clone()
     }
 
     /// Whether the task was created for that. A retry runs as the task was created,
@@ -1127,15 +1120,9 @@ mod tests {
             let resumed = (state != TaskState::Passed).then_some(state);
             assert_eq!(back(ended, Some(Trigger::Resume)), resumed);
             assert_eq!(back(ended, Some(Trigger::ResumeAtLimit)), resumed);
-            // Nobody has done anything to it if its agent never started.
-            let ends = changed(TaskState::Verifying, ended);
-            let again = changed(ends.to, Trigger::Resume);
-            let events = [ends, again].map(Event::StateChanged).to_vec();
-            let never = history(events).if_not_started();
-            assert_eq!(never.map(|stop| stop.to), Some(state));
         }
-        let first = history(vec![Event::TaskCreated(created("nook/1"))]);
-        assert_eq!((first.if_untouched(), first.if_not_started()), (None, None));
+        let first = vec![Event::TaskCreated(created("nook/1"))];
+        assert_eq!(history(first).if_untouched(), None);
     }
 
     fn said(session: &str) -> Event {

@@ -2525,10 +2525,13 @@ mod tests {
         };
         let (at_limit, failed) = ("usage limit", "the agent exited with code 1");
         let earlier = format!("{SAID}{limit}");
+        // One line can have a whole output in it.
+        let long = format!("{SAID}{}{}\n", limit.trim_end(), " ".repeat(100_000));
         for (before, now, reason) in [
             (SAID, None, failed),
             (&earlier, None, failed),
             (SAID, Some(earlier.clone()), at_limit),
+            (SAID, Some(long), at_limit),
             (&earlier, Some(format!("{earlier}{limit}")), at_limit),
             (&earlier, Some(format!("{earlier}{SAID}")), failed),
             // Another file, a shorter one, and a longer one with another start.

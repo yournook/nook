@@ -295,7 +295,7 @@ mod tests {
         let start = Instant::now();
         let mut sent = Vec::new();
         for after in [Duration::ZERO, GATHER, GATHER * 2, GATHER * 3] {
-            let bytes = app.notifier.due(&app.spaces, start + after, here());
+            let bytes = app.due(start + after);
             sent.extend(bytes.into_iter().flatten());
         }
         String::from_utf8(sent).unwrap()

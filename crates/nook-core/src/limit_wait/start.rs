@@ -183,7 +183,9 @@ mod tests {
     #[test]
     fn only_a_start_that_is_tried_again_waits_for_what_the_last_one_left() {
         let mut command = Command::new("sh");
-        command.args(["-c", &run_until_stopped()]).process_group(0);
+        // One process, so that the group is gone once that has been waited for.
+        command.args(["-c", &format!("exec {}", run_until_stopped())]);
+        command.process_group(0);
         let mut child = crate::spawn::spawn_blocking(&mut command).unwrap();
         let started = Event::ProcessGroupStarted(group(child.id()));
         let left = History::read(recorded([Event::TaskCreated(created("nook/1")), started]));

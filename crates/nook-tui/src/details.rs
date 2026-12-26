@@ -1782,6 +1782,7 @@ fn log_of(details: &TaskDetails, step: &str) -> Show {
 mod tests {
     use std::time::Duration;
 
+    use nook_core::activity::Activity;
     use nook_core::config::OnFail;
     use nook_core::dependency::{Blocker, BlockerStatus};
     use nook_core::event::{
@@ -3010,6 +3011,29 @@ mod tests {
             ..failed_with_retries(2, None)
         });
         assert_eq!(more, failed);
+    }
+
+    #[test]
+    fn of_a_conversation_and_of_an_agent_that_waits_only_how_long_it_is_quiet_is_said() {
+        for (interactive, waits_for_user, more) in [
+            (true, false, "quiet 4m"),
+            (false, true, "quiet 4m"),
+            (false, false, "the agent works · quiet 4m"),
+        ] {
+            let mut overview = task(1, TaskState::Running, "ready", 600);
+            overview.interactive = interactive;
+            overview.activity = Some(Activity {
+                last_output: Some(now() - Duration::from_mins(4)),
+                last_operation: None,
+                waits_for_user,
+            });
+            let mut app = of_pull_request(overview.clone());
+            screen(&mut app);
+            let details = app.details.as_ref().unwrap();
+            let looked = &app.spaces.shown().looked;
+            let status = super::Status::of(&overview, details, looked, here());
+            assert_eq!(status.more, more, "{interactive} {waits_for_user}");
+        }
     }
 
     #[test]

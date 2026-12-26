@@ -251,7 +251,6 @@ impl History {
         history
     }
 
-    #[expect(clippy::too_many_lines, reason = "it has one arm for each event")]
     fn apply(&mut self, event: Event) {
         let number = self.run();
         let run = self.runs.last_mut().expect("there is a run");
@@ -320,12 +319,10 @@ impl History {
                 }
             }
             // The task has not started, so there is only the first run.
-            Event::IssueUpdated(issue) => {
-                if let Some(first) = self.agent_runs.first_mut() {
-                    first.prompt = Some(issue.text());
-                    self.undelivered = Undelivered::default();
-                    self.undelivered.add(&issue.text());
-                }
+            Event::IssueUpdated(issue) => self.change_prompt(Some(issue.text())),
+            Event::Replanned(replanned) => {
+                self.scope = replanned.scope;
+                self.change_prompt(replanned.prompt);
             }
             Event::Rescheduled(changed) => self.change_agent(changed.agent),
             Event::RefsChanged(changed) => run.ref_changes.push(changed),
@@ -673,6 +670,17 @@ impl History {
     fn change_agent(&mut self, agent: Option<String>) {
         if let (Some(last), Some(agent)) = (self.agent_runs.last_mut(), agent) {
             last.agent = agent;
+        }
+    }
+
+    /// Takes in what the agent of a task that has not started is asked now.
+    fn change_prompt(&mut self, prompt: Option<String>) {
+        if let Some(first) = self.agent_runs.first_mut() {
+            self.undelivered = Undelivered::default();
+            if let Some(prompt) = &prompt {
+                self.undelivered.add(prompt);
+            }
+            first.prompt = prompt;
         }
     }
 

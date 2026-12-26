@@ -119,6 +119,7 @@ impl Fixture {
                     after,
                     blocked_by: Vec::new(),
                     priority: Priority::Normal,
+                    from_file: None,
                 }
             })
             .expect("the task should be created")

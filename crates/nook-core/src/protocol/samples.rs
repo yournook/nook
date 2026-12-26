@@ -8,6 +8,7 @@ mod ci_rerun;
 mod conversation;
 mod decision;
 mod earlier;
+mod file_plan;
 pub(crate) mod fix;
 pub(crate) mod group;
 pub(crate) mod issue;
@@ -69,6 +70,7 @@ pub(super) fn features() -> Vec<(&'static str, Samples)> {
         ("decision", decision::all()),
         ("during", Samples::of_events(crate::during::event::samples::all())),
         ("earlier", earlier::all()),
+        ("file_plan", file_plan::all()),
         ("fix", fix::all()),
         ("group", group::all()),
         ("issue", issue::all()),

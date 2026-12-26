@@ -548,8 +548,11 @@ async fn several_tasks_that_are_created_at_once_say_that_they_wait_for_room() {
     };
     let tasks = vec![planned("one"), planned("two")];
     let scheduler = &fixture.app.scheduler;
-    let requested = scheduler.request_all(fixture.app.project.clone(), tasks, false);
-    for requested in requested.await.unwrap().unwrap() {
+    let requested = scheduler.request_all(fixture.app.project.clone(), tasks, false, None);
+    let Response::TasksRequested { tasks } = requested.await.unwrap() else {
+        panic!("they are created");
+    };
+    for requested in tasks {
         assert_eq!(requested.task.state, Queued);
         assert_eq!(requested.task.reason, "waiting for space on the disk");
     }

@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 use crate::config::Failure;
 use crate::dependency::Blocker;
 use crate::event::{Decision, Retry};
+use crate::file_plan::FromFile;
 use crate::issue::Issue;
 use crate::limit::GateLimit;
 use crate::pattern::PathPattern;
@@ -60,6 +61,10 @@ pub struct TaskCreated {
     /// `by_label`.
     #[serde(default, skip_serializing_if = "Priority::is_normal")]
     pub priority: Priority,
+    /// The file that describes the task, if it was created with `nook run --file` and the file is
+    /// in the repository.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub from_file: Option<Box<FromFile>>,
 }
 
 /// The data of [`Event::StateChanged`]. The task moved to another state.
@@ -198,6 +203,7 @@ pub(crate) mod samples {
     use super::{StateChanged, TaskCreated, Unused};
     use crate::config::Failure;
     use crate::event::{Decider, Decision, Event, Retry, Verdict};
+    use crate::file_plan::event::samples::sample_from_file;
     use crate::issue::event::samples::sample_blockers;
     use crate::limit::GateLimit;
     use crate::protocol::Response;
@@ -255,6 +261,7 @@ pub(crate) mod samples {
                     after: vec![TaskId::new(5).unwrap(), TaskId::new(6).unwrap()],
                     blocked_by: sample_blockers(),
                     priority: Priority::Low,
+                    from_file: Some(sample_from_file()),
                 }),
             ),
             sample_recorded(

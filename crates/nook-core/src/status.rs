@@ -21,6 +21,7 @@ use crate::event::{
     DiffSummary, IssueChange, LeftProcess, MadeEntry, NoteIssue, OperationRefused, PullRequest,
     PushFailed, RefChange, Risk, Signal, UpdateConflict, unix_millis,
 };
+use crate::file_plan::PlaceInFile;
 use crate::fix::Fault;
 use crate::issue::Issue;
 use crate::limit::{self, GateLimit};
@@ -69,6 +70,9 @@ pub struct TaskReport {
     /// What Nook did and will do to start it again by itself.
     #[serde(flatten)]
     pub starts: Box<StartReport>,
+    /// The file that it was created from, unless that has dropped it since.
+    #[serde(default)]
+    pub from_file: Option<Box<PlaceInFile>>,
 }
 
 impl From<Task> for TaskReport {
@@ -76,6 +80,7 @@ impl From<Task> for TaskReport {
         Self {
             about_earlier: task.about_earlier(),
             starts: Box::new(StartReport::of(&task)),
+            from_file: task.from_file.map(|from| Box::new((*from).into())),
             id: task.id,
             branch: task.branch,
             state: task.state,

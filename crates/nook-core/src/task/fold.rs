@@ -9,9 +9,10 @@ use std::time::SystemTime;
 
 use crate::earlier::{Earlier, look};
 use crate::event::{
-    CheckOutcome, Event, IssueChange, RecordedEvent, Rescheduled, StateChanged, TaskCreated,
-    Verdict,
+    CheckOutcome, Event, IssueChange, RecordedEvent, Replanned, Rescheduled, StateChanged,
+    TaskCreated, Verdict,
 };
+use crate::issue::Issue;
 use crate::queue::{PrioritySource, Turn, arrange};
 use crate::refs;
 use crate::retry::auto::AutoRetries;
@@ -111,6 +112,7 @@ impl Task {
             by_label: created.by_label,
             issue_change: IssueChange::default(),
             given_title: created.title,
+            from_file: created.from_file,
             note: None,
             account: None,
             stopped_at_limit: None,
@@ -185,6 +187,7 @@ impl Task {
                 }
             }
             Event::Rescheduled(rescheduled) => self.reschedule(rescheduled),
+            Event::Replanned(replanned) => self.replan(replanned),
             Event::StartConflicted(conflict) => {
                 if let Some(turn) = &mut self.turn {
                     turn.conflict = Some(Box::new(conflict.clone()));
@@ -227,6 +230,22 @@ impl Task {
             self.priority_from = PrioritySource::Person;
         }
         self.after.clone_from(&rescheduled.after);
+    }
+
+    fn replan(&mut self, replanned: &Replanned) {
+        let replanned = replanned.clone();
+        let number = |issue: &Option<Issue>| issue.as_ref().map(|issue| issue.number);
+        if number(&self.issue) != number(&replanned.issue) {
+            // It is about the issue that the task was from.
+            self.issue_change = IssueChange::default();
+        }
+        self.from_file = replanned.from_file;
+        self.prompt = replanned.prompt;
+        self.issue = replanned.issue;
+        self.given_title = replanned.title;
+        self.scope = replanned.scope;
+        self.branch = replanned.branch;
+        self.worktree = replanned.worktree;
     }
 
     /// Its state is not known anymore, because the event that changed it cannot be read.

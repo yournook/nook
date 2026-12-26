@@ -788,7 +788,7 @@ fn random_suffix() -> String {
 /// Fails if `dir` is not a directory or not in a Git repository, if the repository has no
 /// worktree, and if git fails otherwise, for example in a linked worktree whose
 /// repository was moved.
-pub(crate) fn find_repository(dir: &Path) -> Result<PathBuf, Error> {
+pub fn find_repository(dir: &Path) -> Result<PathBuf, Error> {
     if !dir.is_dir() {
         return Err(Error::other(format!(
             "{} is not a directory",

@@ -1,5 +1,7 @@
 //! `nook run --file`: hand all tasks of a file to the daemon.
 
+mod replan;
+
 use std::collections::HashMap;
 use std::fs;
 use std::io::{self, IsTerminal, Write};
@@ -8,6 +10,8 @@ use std::path::Path;
 use anyhow::{Context, anyhow, bail};
 use nook_client::text::one_line;
 use nook_client::{self as client, Address};
+use nook_core::file_plan::{GivenFile, Step};
+use nook_core::project::find_repository;
 use nook_core::protocol::{Request, Response};
 use nook_core::scheduler::{Mistake, PlannedTask, RequestedTask};
 use nook_core::task::TaskId;
@@ -15,15 +19,16 @@ use nook_core::task_file::TaskFile;
 use serde::Serialize;
 
 use super::said;
-use crate::Here;
 use crate::status::{table, to_json};
 use crate::terminal::print;
+use crate::{Here, current_dir};
 
 /// How the user wants the tasks of a file to be created.
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Options {
     pub(super) yes: bool,
     pub(super) json: bool,
+    pub(super) again: bool,
 }
 
 /// What `--json` prints for a task.
@@ -34,36 +39,57 @@ struct Created<'a> {
     task: &'a RequestedTask,
 }
 
+/// A file with tasks for the project `here`.
+struct Given<'a> {
+    here: Here,
+    /// Its path as the user wrote it.
+    shown: &'a str,
+    file: &'a TaskFile,
+    /// Its path in the repository, if it is there.
+    path: Option<String>,
+    options: Options,
+}
+
 /// Creates the tasks of the file at `path`, all or none, and prints the ID of each. Shows
-/// them first and asks, if there is a terminal and `options` do not say otherwise.
+/// them first and asks, if there is a terminal and `options` do not say otherwise. If the file
+/// was given before, does the same with what is different in it.
 pub(super) fn run(daemon: &Address, path: &Path, options: Options) -> anyhow::Result<()> {
-    let shown = one_line(&path.to_string_lossy());
+    let shown = &one_line(&path.to_string_lossy());
     let text = fs::read_to_string(path).with_context(|| format!("could not read {shown}"))?;
-    let file = TaskFile::parse(&text);
+    let file = &TaskFile::parse(&text);
     if file.tasks.is_empty() {
         if file.is_valid() {
             bail!("{shown} has no [[task]]");
         }
-        return Err(refusal(&shown, &file, Vec::new()));
+        return Err(refusal("created no task", shown, file, Vec::new()));
     }
-    let mut here = Here::open(daemon)?;
+    let mut given = Given {
+        here: Here::open(daemon)?,
+        shown,
+        file,
+        path: in_repository(path)?,
+        options,
+    };
     let asks =
         !options.yes && !options.json && io::stdin().is_terminal() && io::stdout().is_terminal();
-    if asks || !file.is_valid() {
-        let answer = request(&mut here, &file.tasks, true)?;
-        let planned = match answer {
-            Ok(planned) if file.is_valid() => planned,
-            answer => return Err(refusal(&shown, &file, answer.err().unwrap_or_default())),
-        };
-        warn_of_closed(&file.tasks, &planned);
-        print(&list(&file.tasks, &planned))?;
-        if !confirm(planned.len())? {
+    let mut response = given.request(asks, None)?;
+    if asks && let Response::TasksRequested { tasks } = &response {
+        warn_of_closed(&file.tasks, tasks);
+        print(&list(&file.tasks, tasks))?;
+        if !confirm(tasks.len())? {
             return print("created no task\n");
         }
+        // Something can have changed since the check, so everything is checked again.
+        response = given.request(false, None)?;
     }
-    // Something can have changed since the check, so everything is checked again.
-    let created = request(&mut here, &file.tasks, false)?
-        .map_err(|mistakes| refusal(&shown, &file, mistakes))?;
+    let created = match response {
+        Response::TasksRequested { tasks } => tasks,
+        Response::FileDiffers {
+            difference,
+            closed_issues,
+        } => return replan::run(&mut given, difference, closed_issues),
+        other => return Err(client::unexpected(other)),
+    };
     if !asks {
         warn_of_closed(&file.tasks, &created);
     }
@@ -72,7 +98,7 @@ pub(super) fn run(daemon: &Address, path: &Path, options: Options) -> anyhow::Re
     if options.json {
         let tasks: Vec<_> = named.map(|(name, task)| Created { name, task }).collect();
         return print(&to_json(
-            &here.project,
+            &given.here.project,
             serde_json::json!({ "tasks": tasks }),
         )?);
     }
@@ -80,26 +106,69 @@ pub(super) fn run(daemon: &Address, path: &Path, options: Options) -> anyhow::Re
     print(&lines.collect::<String>())
 }
 
-fn request(
-    here: &mut Here,
-    tasks: &[PlannedTask],
-    only_check: bool,
-) -> anyhow::Result<Result<Vec<RequestedTask>, Vec<Mistake>>> {
-    let request = Request::RunAll {
-        project: here.name(),
-        tasks: tasks.to_vec(),
-        only_check,
+/// The path of the file at `path` from the root of its worktree, by which Nook finds its tasks
+/// again. `None` if that is no worktree of the repository of the current directory. It is the
+/// same in every worktree, and however the user wrote it.
+fn in_repository(path: &Path) -> anyhow::Result<Option<String>> {
+    let has_git = |dir: &&Path| dir.join(".git").exists();
+    let dir = current_dir()?;
+    // If the project is on another machine, there can be no repository here.
+    let is_in_one = dir.ancestors().any(|dir| has_git(&dir));
+    // `plan.toml` alone has an empty parent, which is the current directory.
+    let (true, Some(parent), Some(name)) = (is_in_one, path.parent(), path.file_name()) else {
+        return Ok(None);
     };
-    match here.connection.request(&request)? {
-        Response::TasksRequested { tasks } => Ok(Ok(tasks)),
-        Response::TasksRefused { mistakes } => Ok(Err(mistakes)),
-        other => Err(client::unexpected(other)),
+    let parent = dir.join(parent).canonicalize();
+    let parent = parent.context("could not find the directory of the file")?;
+    let file = parent.join(name);
+    // A Mac finds `plan.toml` as `Plan.toml` too. A link is the file at its own place.
+    let file = if file.is_symlink() {
+        file
+    } else {
+        file.canonicalize().unwrap_or(file)
+    };
+    let repository = find_repository(&dir)?;
+    for root in parent.ancestors().filter(has_git) {
+        if find_repository(root)? == repository {
+            let within = file.strip_prefix(root).ok().and_then(Path::to_str);
+            return Ok(within.map(str::to_owned));
+        }
+    }
+    Ok(None)
+}
+
+impl Given<'_> {
+    /// Hands the tasks to the daemon, or lets it only check them, which it also does if there is
+    /// a mistake in the file already. `seen` is the difference that the user agreed to. Every
+    /// mistake is an error.
+    fn request(&mut self, only_check: bool, seen: Option<Vec<Step>>) -> anyhow::Result<Response> {
+        let file = self.path.clone().map(|path| GivenFile {
+            path,
+            again: self.options.again,
+            is_unclear: self.file.is_unclear(),
+            seen,
+        });
+        let request = Request::RunAll {
+            project: self.here.name(),
+            tasks: self.file.tasks.clone(),
+            only_check: only_check || !self.file.is_valid(),
+            file,
+        };
+        let (nothing, found) = match self.here.connection.request(&request)? {
+            Response::TasksRefused { mistakes } => ("created no task", mistakes),
+            Response::FileRefused { mistakes } => ("changed nothing", mistakes),
+            other if self.file.is_valid() => return Ok(other),
+            Response::FileDiffers { .. } => ("changed nothing", Vec::new()),
+            _ => ("created no task", Vec::new()),
+        };
+        Err(refusal(nothing, self.shown, self.file, found))
     }
 }
 
-/// Every mistake in the `file` at `path` with its line, and those that the daemon `found`.
-fn refusal(path: &str, file: &TaskFile, found: Vec<Mistake>) -> anyhow::Error {
-    let mut lines = vec!["created no task".to_owned()];
+/// Every mistake in the `file` at `path` with its line, and those that the daemon `found`, after
+/// what did not happen because of them.
+fn refusal(nothing: &str, path: &str, file: &TaskFile, found: Vec<Mistake>) -> anyhow::Error {
+    let mut lines = vec![nothing.to_owned()];
     lines.extend(file.mistakes(found).into_iter().map(|mistake| {
         let message = one_line(&mistake.message);
         format!("{path}:{}: {message}", mistake.line)

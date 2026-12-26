@@ -32,7 +32,8 @@ If the command fails, for example because the task does not exist, it prints not
       "activity": null,
       "auto_retries": null,
       "next_start": null,
-      "start_failed": null
+      "start_failed": null,
+      "from_file": null
     },
     {
       "id": 2,
@@ -48,7 +49,8 @@ If the command fails, for example because the task does not exist, it prints not
       "activity": null,
       "auto_retries": null,
       "next_start": null,
-      "start_failed": null
+      "start_failed": null,
+      "from_file": null
     }
   ],
   "next": null,
@@ -77,6 +79,7 @@ If the command fails, for example because the task does not exist, it prints not
 | [`auto_retries`](status-json/next-start.md) | object or null | How many times Nook has retried the task by itself, and how many more its settings allow. Null if they allow none. |
 | [`next_start`](status-json/next-start.md) | object or null | When and why Nook starts a task that has failed again by itself, or null if it does not. |
 | [`start_failed`](status-json/next-start.md) | object or null | Why Nook could not start the task by itself when that was due, or null if that did not happen. |
+| `from_file` | object or null | The [file](task-files.md#giving-a-file-again) that the task was created from: its `path` from the root of the repository, and the `name` of the task in it, or null if it has none. Null if there is no such file, if it is outside of the repository, if the task is from before Nook recorded this, and if the file dropped the task. |
 | [`next`](status-json/turn.md) | object or null | Next to `tasks`, the task that starts next and why it has not started yet, or null if none is to start. |
 | [`issues`](status-json/issues.md) | object or null | Next to `tasks`, how far Nook has read the issues of the project, or null if it does not read them, or has not tried yet. |
 | `stop` | object or null | Next to `tasks`, that the project is [stopped](terminal-ui/projects.md#stopping), or null if it is not. |
@@ -127,6 +130,7 @@ If the command fails, for example because the task does not exist, it prints not
     "auto_retries": null,
     "next_start": null,
     "start_failed": null,
+    "from_file": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-1",
     "agent": "pstack",
     "interactive": false,
@@ -353,7 +357,7 @@ If the command fails, for example because the task does not exist, it prints not
 }
 ```
 
-`task` has the fields `id`, `branch`, `state`, `reason`, `waiting_check`, `held_back_by`, `blocked_by`, `about_earlier`, `priority`, `turn`, `activity`, `auto_retries`, `next_start`, and `start_failed` from the list, and these fields:
+`task` has the fields `id`, `branch`, `state`, `reason`, `waiting_check`, `held_back_by`, `blocked_by`, `about_earlier`, `priority`, `turn`, `activity`, `auto_retries`, `next_start`, `start_failed`, and `from_file` from the list, and these fields:
 
 | Field | Type | Meaning |
 | --- | --- | --- |
@@ -457,7 +461,8 @@ Each item of `logs`:
     "activity": null,
     "auto_retries": null,
     "next_start": null,
-    "start_failed": null
+    "start_failed": null,
+    "from_file": null
   },
   "pull_request": {
     "number": 1,

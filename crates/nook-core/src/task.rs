@@ -24,6 +24,7 @@ use crate::event::{
     CheckStarted, CheckWaiting, IssueChange, PullRequest, PushFailed, StartConflict, StartFailed,
     UpdateConflict, unix_millis,
 };
+use crate::file_plan::FromFile;
 use crate::issue::Issue;
 use crate::pattern::PathPattern;
 use crate::protocol::NoRoom;
@@ -375,6 +376,10 @@ pub struct Task {
     /// missing.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub given_title: Option<TaskTitle>,
+    /// The file that describes it, if that is known. Only the daemon compares it with a new one,
+    /// so a [`Snapshot`](crate::protocol::Snapshot) does not have it.
+    #[serde(skip)]
+    pub from_file: Option<Box<FromFile>>,
     /// The first line of the last note that an agent left, until a person decides about
     /// the task.
     pub note: Option<String>,
@@ -581,6 +586,7 @@ pub(crate) mod samples {
             by_label: false,
             issue_change: IssueChange::default(),
             given_title: None,
+            from_file: None,
             note: None,
             account: None,
             stopped_at_limit: None,

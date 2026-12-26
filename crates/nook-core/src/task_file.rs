@@ -25,6 +25,8 @@ pub struct TaskFile {
     /// The lines of each task.
     lines: Vec<Lines>,
     mistakes: Vec<FileMistake>,
+    /// How many of the mistakes are in an entry with a name.
+    in_named: usize,
 }
 
 /// Something that is wrong in a file.
@@ -96,6 +98,13 @@ impl TaskFile {
         self.mistakes.is_empty()
     }
 
+    /// Whether a mistake hides which task an entry is about. Only a name tells that despite a
+    /// mistake in the entry.
+    #[must_use]
+    pub fn is_unclear(&self) -> bool {
+        self.in_named != self.mistakes.len()
+    }
+
     /// The mistakes in the file and those that the daemon `found` in its tasks, by line.
     #[must_use]
     pub fn mistakes(&self, found: Vec<Mistake>) -> Vec<FileMistake> {
@@ -125,6 +134,7 @@ impl TaskFile {
     fn read_task(&mut self, start: usize, table: &DeTable, line_of: impl Fn(&Value) -> usize) {
         let mut task = PlannedTask::default();
         let mut fields = Vec::new();
+        let before = self.mistakes.len();
         for (key, value) in table {
             let key: &str = key.get_ref();
             let line = line_of(value);
@@ -189,6 +199,9 @@ impl TaskFile {
                     task.prompt.get_or_insert_with(|| "?".to_owned());
                 }
             }
+        }
+        if task.name.is_some() {
+            self.in_named += self.mistakes.len() - before;
         }
         self.tasks.push(task);
         self.lines.push(Lines { start, fields });
@@ -351,6 +364,22 @@ issue = 0
         assert_eq!(mistakes(&file, found), expected.lines().collect::<Vec<_>>());
         // The daemon does not say again that they have no prompt.
         assert!(file.tasks.iter().all(|task| task.prompt.is_some()));
+    }
+
+    #[test]
+    fn only_a_mistake_outside_of_an_entry_with_a_name_hides_which_task_it_is_about() {
+        let named = "[[task]]\nname = \"a\"\nprompt = 5\npriority = 5\n";
+        for (text, is_unclear) in [
+            ("[[task]]\nprompt = \"a\"\n".to_owned(), false),
+            (named.to_owned(), false),
+            (named.repeat(2), false),
+            (format!("color = 5\n{named}"), true),
+            (format!("{named}[[task]]\nprompt = 5\n"), true),
+            ("[[task]]\nname = 5\nprompt = \"a\"\n".to_owned(), true),
+            ("task = [5]\n".to_owned(), true),
+        ] {
+            assert_eq!(TaskFile::parse(&text).is_unclear(), is_unclear, "{text}");
+        }
     }
 
     #[test]

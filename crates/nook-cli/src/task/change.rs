@@ -128,6 +128,7 @@ mod tests {
             })),
             activity: None,
             starts: Box::default(),
+            from_file: None,
         };
         assert_eq!(
             now(&task),

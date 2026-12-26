@@ -150,6 +150,10 @@
   "start_failed": {
     "why": "auto_retry",
     "detail": "the worktree is gone"
+  },
+  "from_file": {
+    "path": "plans/app.toml",
+    "name": "api"
   }
 }
 {
@@ -231,7 +235,15 @@
         "why": "GitHub does not show it"
       }
     ],
-    "priority": "low"
+    "priority": "low",
+    "from_file": {
+      "path": "plans/app.toml",
+      "round": 2,
+      "entry": {
+        "name": "api",
+        "prompt": "Use the table"
+      }
+    }
   }
 }
 {

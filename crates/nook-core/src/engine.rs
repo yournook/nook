@@ -147,10 +147,8 @@ impl Engine {
                 project,
                 tasks,
                 only_check,
-            } => match s.request_all(project, tasks, only_check).await? {
-                Ok(tasks) => Response::TasksRequested { tasks },
-                Err(mistakes) => Response::TasksRefused { mistakes },
-            },
+                file,
+            } => s.request_all(project, tasks, only_check, file).await?,
             Request::FinishSession { project, task } => {
                 s.finish_session(project, task).await?;
                 Response::FinishRequested

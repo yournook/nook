@@ -83,6 +83,10 @@ const STOP_WITH_PID: &str = "NOOK_STOP_WITH_PID";
 /// requests, in milliseconds. Only for tests.
 const FOLLOW_EVERY: &str = "NOOK_FOLLOW_EVERY_MS";
 
+/// The environment variable with a file that says how much room there is on the disk and whether
+/// memory is short, instead of the machine. Only for tests, which pass on a full machine too.
+const ROOM_FILE: &str = "NOOK_ROOM_FILE";
+
 /// How often the daemon checks whether the process of [`STOP_WITH_PID`] is there.
 const STOP_WITH_INTERVAL: Duration = Duration::from_millis(500);
 
@@ -144,7 +148,8 @@ fn run_daemon(new_session: bool) -> anyhow::Result<()> {
         .build()
         .context("could not start the async runtime")?;
     let result = runtime.block_on(async {
-        let mut daemon = Daemon::start(&nook).await?;
+        let room = std::env::var_os(ROOM_FILE).map(Into::into);
+        let mut daemon = Daemon::start(&nook).await?.wait_for_room(room);
         if let Some(interval) = follow_interval {
             daemon = daemon.follow_every(interval);
         }

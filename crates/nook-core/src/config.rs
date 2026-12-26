@@ -76,6 +76,11 @@ pub struct Config {
     pub max_parallel_total: Option<NonZeroUsize>,
     /// With how many tasks in Needs review no other one starts, if a file limits it.
     pub max_in_review: Option<NonZeroUsize>,
+    /// How many bytes have to be free on each disk that a task writes to before it starts.
+    /// With 0, none have to.
+    pub min_free_disk: u64,
+    /// Whether tasks and gates wait while memory is short.
+    pub wait_for_memory: bool,
     /// The coding agents, those of the project first and then in file order. The
     /// first is the default. Empty if neither file has one.
     pub agents: Vec<Agent>,
@@ -1141,6 +1146,54 @@ mod tests {
             zero.ends_with("\nmax_parallel_total: must be at least 1"),
             "{zero}"
         );
+    }
+
+    #[test]
+    fn only_home_says_how_much_room_the_machine_has_to_have() {
+        let print =
+            |config: &Config| format!("{} {}", config.min_free_disk, config.wait_for_memory);
+        let default = "5000000000 true";
+        assert_merged(&[
+            (
+                "min_free_disk = \"20GB\"\nwait_for_memory = false",
+                "",
+                print,
+                [default, "20000000000 false", default, "20000000000 false"],
+            ),
+            (
+                "min_free_disk = 0",
+                "",
+                print,
+                [default, "0 true", default, "0 true"],
+            ),
+        ]);
+        let found = issues("min_free_disk = 0\nwait_for_memory = true");
+        let found: Vec<_> = { found.iter() }
+            .map(|issue| (issue.path.as_str(), issue.message.as_str()))
+            .collect();
+        let of_home = "is about the whole machine, so it can only be set in ~/.nook/nook.toml";
+        assert_eq!(
+            found,
+            [("min_free_disk", of_home), ("wait_for_memory", of_home)]
+        );
+        for (text, says) in [
+            (
+                "min_free_disk = 5",
+                "\nmin_free_disk: expected a string such as \"5GB\", or 0, found integer",
+            ),
+            (
+                "min_free_disk = \"5 GB\"",
+                "\nmin_free_disk: invalid size \"5 GB\": expected a whole number",
+            ),
+            (
+                "wait_for_memory = 1",
+                "\nwait_for_memory: expected a boolean, found integer",
+            ),
+        ] {
+            let error = Settings::parse(ConfigFile::Home, text).unwrap_err();
+            let error = error.to_string();
+            assert!(error.contains(says), "{error}");
+        }
     }
 
     #[test]

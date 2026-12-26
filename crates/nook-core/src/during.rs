@@ -11,6 +11,9 @@
 //! Nothing here keeps an agent from ending. It ends if a gate cannot run or takes too long, if the
 //! project is stopped, and if it was sent back [`MOST`] times already in the run.
 //!
+//! The gates do not wait while memory is short, see [`crate::room`]. They are part of an agent that
+//! works already, and their time is taken from its time.
+//!
 //! The agent can have changed the Git settings, and a gate runs outside of its sandbox. So they are
 //! compared before each gate as before a check, also before [the diff](diff) is made. If one
 //! changed, no gate runs. The task then ends as after every such change, see [`crate::refs`].
@@ -622,9 +625,9 @@ mod tests {
 
     use nook_agent::Kind;
     use nook_test_support::{
-        OTHER_AGENT, TempHome, TestRepo, run_until_stopped, wait_until_exists,
+        OTHER_AGENT, TempHome, TestRepo, is_live_process, run_until_stopped, wait_until_exists,
     };
-    use rustix::process::{Pid, Signal, kill_process, test_kill_process};
+    use rustix::process::{Pid, Signal, kill_process};
     use tokio::sync::{mpsc, oneshot, watch};
     use tokio::time::sleep;
 
@@ -811,7 +814,7 @@ mod tests {
 
         /// Whether the process runs whose ID is in the file `name`.
         fn runs(&self, name: &str) -> bool {
-            test_kill_process(self.pid_in(name)).is_ok()
+            is_live_process(self.pid_in(name).as_raw_nonzero().get().unsigned_abs())
         }
 
         fn pid_in(&self, name: &str) -> Pid {

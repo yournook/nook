@@ -2,18 +2,21 @@
 //!
 //! A free slot is not always a good reason to start the next task. It also waits while as
 //! many tasks run over all projects as the user allows, while too many wait for a person in
-//! Needs review, and while a task runs that may change the same files. A conversation waits
-//! for none of this, because the user is there. In a [stopped](crate::stop) project, nothing
-//! starts at all.
+//! Needs review, while a disk or the memory is short (see [`crate::room`]), and while a task
+//! runs that may change the same files. A conversation waits for none of this, because the
+//! user is there. In a [stopped](crate::stop) project, nothing starts at all.
 //!
 //! None of it is recorded as a state. It comes from the settings and from what the tasks are
-//! at the moment, so it is never out of date.
+//! at the moment, so it is never out of date. The reason that is recorded when a task is queued
+//! can be, so nobody is told from it that the machine lacks something, see [`without_lack`].
 
 use std::collections::BTreeMap;
 use std::fmt;
 use std::num::NonZeroUsize;
 
 use crate::pattern::PathPattern;
+use crate::protocol::NoRoom;
+use crate::room::{Place, ShortDisk, size};
 use crate::task::{Task, TaskId, TaskState};
 
 /// How many tasks may run, for one project at one moment.
@@ -26,6 +29,8 @@ pub struct Limits {
     /// How many tasks may run over all projects, if as many do now. The tasks of the other
     /// projects are not known here, so the caller has counted them.
     pub total_reached: Option<NonZeroUsize>,
+    /// What the machine lacks for one more task. It is measured before the store is asked.
+    pub no_room: Option<Hold>,
 }
 
 impl Limits {
@@ -36,6 +41,7 @@ impl Limits {
             max_parallel,
             max_in_review: None,
             total_reached: None,
+            no_room: None,
         }
     }
 }
@@ -54,6 +60,16 @@ pub enum Hold {
     Slots { limit: NonZeroUsize },
     /// As many tasks as `max_parallel_total` allows run over all projects.
     Total { limit: NonZeroUsize },
+    /// These disks have less than `min` bytes free, which is `min_free_disk`.
+    Disk {
+        disks: Vec<ShortDisk>,
+        min: u64,
+        /// Whether the project says which build output Nook can remove, with
+        /// `worktree.reclaim`.
+        can_reclaim: bool,
+    },
+    /// Memory is short, and something of Nook works that may give some back.
+    Memory,
     /// These tasks run and may change the same files.
     SameFiles(Vec<TaskId>),
     /// Others that wait come first, or have to be done first.
@@ -67,7 +83,33 @@ impl Hold {
             Self::Slots { .. } | Self::Others => {
                 format!("for one of {} slots", limits.max_parallel)
             }
+            // This is recorded, and how much is free soon changes.
+            Self::Disk { .. } => format!("for {DISK}"),
+            Self::Memory => format!("for {MEMORY}"),
             _ => format!("because {self}"),
+        }
+    }
+
+    /// Whether the machine lacks something, so that nothing tells when this is over.
+    pub(crate) fn is_no_room(&self) -> bool {
+        matches!(self, Self::Disk { .. } | Self::Memory)
+    }
+
+    /// What a client shows on each task that waits for this.
+    pub(crate) fn no_room(&self) -> NoRoom {
+        let short = match self {
+            Self::Disk { disks, .. } => {
+                let free = |disk: &ShortDisk| {
+                    format!("{} free on {}", size::show_free(disk.free), disk.name)
+                };
+                disks.iter().map(free).collect::<Vec<_>>().join(", ")
+            }
+            Self::Memory => "memory is short".to_owned(),
+            _ => self.to_string(),
+        };
+        NoRoom {
+            reason: self.to_string(),
+            short,
         }
     }
 }
@@ -87,6 +129,26 @@ impl fmt::Display for Hold {
                 f,
                 "as many tasks run over all projects as max_parallel_total allows, which is {limit}"
             ),
+            Self::Disk {
+                disks,
+                min,
+                can_reclaim,
+            } => {
+                for ShortDisk { name, free, .. } in disks {
+                    write!(
+                        f,
+                        "the disk of {name} has {} free, ",
+                        size::show_free(*free)
+                    )?;
+                }
+                write!(f, "and min_free_disk is {}", size::show(*min))?;
+                let has_worktrees = disks.iter().any(|disk| disk.place == Place::Worktrees);
+                if has_worktrees && !can_reclaim {
+                    f.write_str(" (with worktree.reclaim, Nook could remove old build output)")?;
+                }
+                Ok(())
+            }
+            Self::Memory => f.write_str("memory is short, and wait_for_memory is true"),
             Self::SameFiles(tasks) => {
                 let verb = if tasks.len() == 1 { "runs" } else { "run" };
                 write!(f, "{} {verb} and may change the same files", names(tasks))
@@ -94,6 +156,51 @@ impl fmt::Display for Hold {
             Self::Others => f.write_str("other tasks come first"),
         }
     }
+}
+
+const DISK: &str = "space on the disk";
+const MEMORY: &str = "memory";
+
+/// What the machine lacks for a task that has just been queued for this `reason`, if that is why:
+/// `space on the disk` or `memory`.
+#[must_use]
+pub fn lacks(reason: &str) -> Option<&'static str> {
+    let is_lacking = |what: &&str| reason.ends_with(&format!("for {what}"));
+    [DISK, MEMORY].into_iter().find(is_lacking)
+}
+
+/// The recorded `reason` of a task that still waits, for one who does not know that the machine
+/// lacks anything now. What it lacked when that was recorded may be there again, so it is not
+/// repeated: `waiting for its turn`.
+#[must_use]
+pub fn without_lack(reason: &str) -> String {
+    now(reason, "for its turn")
+}
+
+/// The recorded `reason` of a task that still waits, with `why` it waits now, as [`Hold::why`]
+/// says it, in the place of what the machine lacked then. Any other reason stays as it is.
+pub(crate) fn now(reason: &str, why: &str) -> String {
+    let lacked = lacks(reason).and_then(|what| reason.strip_suffix(&format!("for {what}")));
+    lacked.map_or_else(|| reason.to_owned(), |start| format!("{start}{why}"))
+}
+
+/// What comes between why a conversation has started and what the machine lacks for it.
+const ALTHOUGH: &str = ", although ";
+
+/// The `reason` why a conversation starts, and after it what the person has to know if a disk
+/// is short.
+pub(crate) fn although(reason: &str, no_room: Option<&Hold>) -> String {
+    match no_room {
+        Some(hold @ Hold::Disk { .. }) => format!("{reason}{ALTHOUGH}{hold}"),
+        _ => reason.to_owned(),
+    }
+}
+
+/// What the person has to know about a conversation that has just started for this `reason`,
+/// if a disk is short: `the disk of ~/.nook has 3.1 GB free, and min_free_disk is 5 GB`.
+#[must_use]
+pub fn warning(reason: &str) -> Option<&str> {
+    Some(reason.split_once(ALTHOUGH)?.1)
 }
 
 fn names(tasks: &[TaskId]) -> String {
@@ -121,7 +228,8 @@ pub(crate) fn by_limits(
     if used_slots(tasks) >= limit.get() {
         return Some(Hold::Slots { limit });
     }
-    limits.total_reached.map(|limit| Hold::Total { limit })
+    let total = limits.total_reached.map(|limit| Hold::Total { limit });
+    total.or_else(|| limits.no_room.clone())
 }
 
 /// How many slots are in use. There can be more than the limit after it was lowered.
@@ -144,9 +252,10 @@ pub(crate) fn same_files(tasks: &BTreeMap<TaskId, Task>, scope: &[PathPattern]) 
 mod tests {
     use std::num::NonZeroUsize;
 
-    use super::{Hold, Limits};
+    use super::{Hold, Limits, warning};
     use crate::event::TaskCreated;
     use crate::queue::{Priority, Reschedule};
+    use crate::room::{Place, ShortDisk};
     use crate::stop::StoppedBy;
     use crate::store::EventStore;
     use crate::store::fixture::{Fixture, change, created};
@@ -330,6 +439,56 @@ mod tests {
     }
 
     #[test]
+    fn without_room_only_a_conversation_starts_and_who_asks_for_the_checks_hears_why() {
+        let mut project = Project::new();
+        project.add(false, &[]);
+        project.limits.no_room = Some(Hold::Memory);
+        assert_eq!(project.add(false, &[]).1, Some(Hold::Memory));
+        assert_eq!(project.add(true, &[]).0.state, Preparing);
+        assert_eq!(project.start(), None);
+        project.move_to(1, Failed);
+        let again = change(Failed, TaskState::Verifying, "test");
+        let store = &mut project.store;
+        let refused = store.change_state_in_slot(id_of(1), Vec::new(), again, &project.limits);
+        assert_eq!(
+            refused.unwrap_err().to_string(),
+            "memory is short, and wait_for_memory is true, so the task was not rechecked; try \
+             again when that has changed"
+        );
+        // Those that a person can end are said first.
+        let limit = NonZeroUsize::new(3).unwrap();
+        project.limits.total_reached = Some(limit);
+        let hold = project.store.hold(&project.limits, id_of(2)).unwrap();
+        assert_eq!(hold, Some(Hold::Total { limit }));
+        project.limits.total_reached = None;
+        project.limits.no_room = None;
+        assert_eq!(project.start(), Some(2));
+    }
+
+    #[test]
+    fn the_queue_waits_for_room_only_if_a_task_could_start_otherwise() {
+        let mut project = Project::new();
+        project.limits.no_room = Some(Hold::Memory);
+        let no_room = |project: &Project| project.store.no_room(&project.limits).unwrap();
+        assert_eq!(no_room(&project), None);
+        // A conversation that is queued is held back by nothing of this.
+        let talks = TaskCreated {
+            state: Queued,
+            interactive: true,
+            ..created("talks")
+        };
+        project.store.create_task(|_| talks).unwrap();
+        assert_eq!(no_room(&project), None);
+        project.add(false, &[]);
+        assert_eq!(no_room(&project), Some(Hold::Memory));
+        project.limits.total_reached = NonZeroUsize::new(3);
+        assert_eq!(no_room(&project), None);
+        project.limits.total_reached = None;
+        project.store.stop_project(StoppedBy::User, None).unwrap();
+        assert_eq!(no_room(&project), None);
+    }
+
+    #[test]
     fn in_a_stopped_project_nothing_starts_and_afterwards_all_go_on_in_their_order() {
         let mut project = Project::new();
         project.limits.max_in_review = NonZeroUsize::new(1);
@@ -373,7 +532,35 @@ mod tests {
             limit: limit(tasks.len()),
             tasks: ids(tasks),
         };
+        let disk = |disks: &[(&str, u64, Place)], can_reclaim| Hold::Disk {
+            disks: { disks.iter() }
+                .map(|&(name, free, place)| ShortDisk {
+                    name: name.to_owned(),
+                    free,
+                    place,
+                })
+                .collect(),
+            min: 5_000_000_000,
+            can_reclaim,
+        };
+        let of_nook = ("~/.nook", 3_140_000_000, Place::Worktrees);
+        let of_app = ("/app", 2_000_000, Place::Repository);
         let rows = [
+            (
+                disk(&[of_nook], true),
+                "the disk of ~/.nook has 3.1 GB free, and min_free_disk is 5 GB",
+            ),
+            (
+                disk(&[of_nook, of_app], false),
+                "the disk of ~/.nook has 3.1 GB free, the disk of /app has 2 MB free, and \
+                 min_free_disk is 5 GB (with worktree.reclaim, Nook could remove old build \
+                 output)",
+            ),
+            (
+                disk(&[of_app], false),
+                "the disk of /app has 2 MB free, and min_free_disk is 5 GB",
+            ),
+            (Hold::Memory, "memory is short, and wait_for_memory is true"),
             (Hold::Stopped, "the project is stopped"),
             (review(&[4]), "task 4 needs review, and max_in_review is 1"),
             (
@@ -398,12 +585,36 @@ mod tests {
         let limits = Limits::new(limit(3));
         for (hold, text) in rows {
             assert_eq!(hold.to_string(), text);
+            let told = matches!(hold, Hold::Disk { .. }).then_some(text);
+            assert_eq!(warning(&super::although("why", Some(&hold))), told);
             let why = match hold {
                 Hold::Slots { .. } => "for one of 3 slots".to_owned(),
+                Hold::Disk { .. } => "for space on the disk".to_owned(),
+                Hold::Memory => "for memory".to_owned(),
                 _ => format!("because {text}"),
             };
             assert_eq!(hold.why(&limits), why);
+            let lacks = match hold {
+                Hold::Disk { .. } => Some("space on the disk"),
+                Hold::Memory => Some("memory"),
+                _ => None,
+            };
+            let recorded = format!("a retry, which waits {why}");
+            assert_eq!(super::lacks(&recorded), lacks);
+            // Only what the machine lacked is not repeated.
+            let without = match lacks {
+                Some(_) => "a retry, which waits for its turn",
+                None => &recorded,
+            };
+            assert_eq!(super::without_lack(&recorded), without);
+            assert_eq!(hold.no_room().reason, text);
         }
+        let short = |hold: Hold| hold.no_room().short;
+        assert_eq!(
+            short(disk(&[of_nook, of_app], false)),
+            "3.1 GB free on ~/.nook, 2 MB free on /app"
+        );
+        assert_eq!(short(Hold::Memory), "memory is short");
         assert_eq!(Hold::Others.why(&limits), "for one of 3 slots");
     }
 }

@@ -14,6 +14,7 @@ use crate::branch::{BranchName, known_names};
 use crate::config::load_project;
 use crate::error::describe;
 use crate::event::TaskCreated;
+use crate::hold::{self, Hold};
 use crate::issue::{self, Issue, NamedIssue};
 use crate::pattern::PathPattern;
 use crate::project::{Project, ProjectName, Registry};
@@ -172,6 +173,7 @@ impl Scheduler {
         }
         let mut used = known_names(&registered.git_dir)?;
         let mut store = self.open_store(project)?;
+        let short = self.measure(registered, &loaded.config);
         let mut running = self.running();
         let running = running.as_mut().ok_or_else(Error::daemon_stopping)?;
         // As for a single task, neither the project nor a name can be taken away from here on.
@@ -188,8 +190,10 @@ impl Scheduler {
             used.extend([branch.as_str().to_owned(), branch.dir_name()]);
         }
         let order = creation_order(&needs);
-        let limit = loaded.config.max_parallel;
+        let limits = running.limits(&loaded.config, &short);
         let created = store.create_all(only_check, |there, first| {
+            let hold = hold::by_limits(&limits, there, None).unwrap_or(Hold::Others);
+            let waits = format!("waiting {}", hold.why(&limits));
             let mut ids = vec![first; tasks.len()];
             for (id, &place) in (first.get()..).zip(&order) {
                 ids[place] = TaskId::new(id).expect("it is not 0");
@@ -210,8 +214,7 @@ impl Scheduler {
                     let reason = "a task that it needs is not done".to_owned();
                     (Trigger::RunWaiting, reason)
                 } else {
-                    let reason = format!("waiting for one of {limit} slots");
-                    (Trigger::RunAtLimit, reason)
+                    (Trigger::RunAtLimit, waits.clone())
                 };
                 let issue = checked.issue.as_ref().map(|named| &named.issue);
                 let branch = checked.branch.clone().unwrap_or_else(|| {
@@ -239,7 +242,8 @@ impl Scheduler {
         requested.sort_unstable_by_key(|&(place, _)| place);
         let report = |(place, mut task): (usize, Task)| {
             if !only_check {
-                task = self.start_requested(running, &mut store, project, &read, task);
+                let read = (&read, &short);
+                task = self.start_requested(running, &mut store, project, read, task);
             }
             let issue: &Option<NamedIssue> = &checked[place].issue;
             RequestedTask {

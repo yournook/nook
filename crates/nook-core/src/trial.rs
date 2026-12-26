@@ -37,7 +37,7 @@ use crate::check;
 use crate::config::{self, Config, Gate};
 use crate::environment::{CheckVariables, Environment};
 use crate::error::{describe, describe_exit};
-use crate::event::{LeftProcess, OtherTask, TaskCreated, WorktreePrepared};
+use crate::event::{LeftProcess, OtherTask, TaskCreated, WaitsFor, WorktreePrepared};
 use crate::exclusive::{Line, Place};
 use crate::git::git;
 use crate::limit;
@@ -47,6 +47,7 @@ use crate::paths::NookDir;
 use crate::private;
 use crate::project::{self, Project, ProjectName, Registry};
 use crate::protocol::{ErrorCode, Response};
+use crate::room;
 use crate::step::{self, End, Surroundings};
 use crate::store::EventStore;
 use crate::supervisor::Supervisor;
@@ -276,10 +277,30 @@ impl Trial<'_> {
         }
         for (number, gate) in (1..).zip(check::in_order(gates)) {
             // Kept until the gate has ended.
-            let _turn = if gate.exclusive {
-                Some(self.wait_for_turn(gate, tell, cancel.as_mut()).await?)
-            } else {
-                None
+            let _turn = loop {
+                let mut turn = if gate.exclusive {
+                    Some(self.wait_for_turn(gate, tell, cancel.as_mut()).await?)
+                } else {
+                    None
+                };
+                if !self.plan.config.wait_for_memory {
+                    break turn;
+                }
+                let step = TrialStep::Gate(gate.name.clone());
+                let waiting = TrialProgress::Waiting {
+                    step: step.clone(),
+                    waits_for: WaitsFor::MEMORY,
+                };
+                let tell = || {
+                    tell(waiting);
+                    Ok(())
+                };
+                let name = || step.to_string();
+                let (supervisor, cancel) = (self.supervisor, cancel.as_mut());
+                let gave_back = room::wait_for_memory(supervisor, name, cancel, &mut turn, tell);
+                if !gave_back.await? {
+                    break turn;
+                }
             };
             let gate = Step {
                 kind: TrialStep::Gate(gate.name.clone()),
@@ -305,8 +326,9 @@ impl Trial<'_> {
             let step = TrialStep::Gate(gate.name.clone());
             tell(TrialProgress::Waiting {
                 step: step.clone(),
-                waits_for: OtherTask::seen_from(self.name(), &holder),
+                waits_for: WaitsFor::Task(OtherTask::seen_from(self.name(), &holder)),
             });
+            let _rests = self.supervisor.room().rest();
             tokio::select! {
                 biased;
                 () = cancel.as_mut() => return Err(interrupted(&step)),

@@ -562,11 +562,11 @@ mod tests {
                 )
                 .await
                 .unwrap();
-            // The welcome, the snapshot, the slots, that the project is not stopped, and that
-            // its issues are not read. Then the subscription waits for an event that never
-            // comes.
+            // The welcome, the snapshot, the slots, that the project is not stopped, that its
+            // issues are not read, and that its tasks do not wait for room. Then the subscription
+            // waits for an event that never comes.
             let mut responses = Vec::new();
-            for _ in 0..5 {
+            for _ in 0..6 {
                 let line = lines.next_line().await.unwrap().unwrap();
                 responses.push(serde_json::from_str::<Response>(&line).unwrap());
             }
@@ -578,6 +578,7 @@ mod tests {
             assert!(matches!(responses[2], Response::Slots(_)));
             assert_eq!(responses[3], Response::ProjectStop { stop: None });
             assert_eq!(responses[4], Response::IssueSync { issues: None });
+            assert_eq!(responses[5], Response::NoRoom { no_room: None });
             // A daemon that starts again does not wait for the end of a subscription.
             engine.all_answered().await;
             write.shutdown().await.unwrap();

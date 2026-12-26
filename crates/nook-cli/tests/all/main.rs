@@ -106,6 +106,8 @@ mod resume_codex;
 mod retry;
 #[path = "../risk.rs"]
 mod risk;
+#[path = "../room.rs"]
+mod room;
 #[path = "../run.rs"]
 mod run;
 #[path = "../run_file.rs"]

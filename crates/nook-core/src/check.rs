@@ -34,6 +34,9 @@
 //! stopped or the daemon stops while it waits, it never starts, and the task ends as
 //! if the check had been running.
 //!
+//! While memory is short, the next check of any kind waits in the same way, unless nothing else of
+//! Nook works, see [`crate::room`].
+//!
 //! While the project is [stopped](crate::stop), no check starts. The next one waits for the start
 //! in the same way, without a turn.
 //!
@@ -60,7 +63,7 @@ use crate::environment::{CheckVariables, Environment};
 use crate::error::{describe, describe_exit, describe_exit_code};
 use crate::event::{
     CheckOutcome, CheckResult, CheckStarted, CheckWaiting, ChecksPlanned, DiffSummary, OtherTask,
-    PlannedCheck, RefsChanged, StateChanged, WorktreePrepared,
+    PlannedCheck, RefsChanged, StateChanged, WaitsFor, WorktreePrepared,
 };
 use crate::exclusive::{Line, Place};
 use crate::judgment::{self, EndedCheck, Facts};
@@ -68,12 +71,13 @@ use crate::limit;
 use crate::prepared::made::LeftOut;
 use crate::project::ProjectName;
 use crate::refs::{self, GitSettings};
+use crate::room;
 use crate::status::CheckReport;
 use crate::step::{self, End, StepCommand, Surroundings};
 use crate::stop;
 use crate::store::EventStore;
 use crate::supervisor::Supervisor;
-use crate::task::{Task, TaskState};
+use crate::task::{Task, TaskId, TaskState};
 use crate::task_git::TaskGit;
 use crate::task_log;
 use crate::test_files::{self, TestFiles};
@@ -409,11 +413,17 @@ async fn run_one(
     let went_on = left.is_some_and(|mut files| files.next().is_some());
     // The turn is kept until the result is recorded. However this ends, the drop passes it on.
     let (_turn, command) = loop {
-        let turn = if check.exclusive {
+        let mut turn = if check.exclusive {
             Some(wait_for_turn(supervisor, store, run, &position, cancel.as_mut()).await?)
         } else {
             None
         };
+        let (id, cancelled) = (run.task.id, cancel.as_mut());
+        if run.config.config.wait_for_memory
+            && wait_for_memory(supervisor, store, id, &position, cancelled, &mut turn).await?
+        {
+            continue;
+        }
         let (git, settings) = (run.git.clone(), run.settings.clone());
         let commit = run.commit.to_owned();
         let left_out = LeftOut::new(&run.config.config.worktree, run.prepared);
@@ -498,8 +508,9 @@ async fn wait_for_turn(
             name: position.name.clone(),
             number: position.number,
             total: position.total,
-            waits_for: OtherTask::seen_from(run.project, &holder),
+            waits_for: WaitsFor::Task(OtherTask::seen_from(run.project, &holder)),
         };
+        let _rests = supervisor.room().rest();
         tracing::info!(task = %run.task.id, "{waiting}");
         store.record_check_waiting(run.task.id, waiting)?;
         tokio::select! {
@@ -515,6 +526,31 @@ async fn wait_for_turn(
         }
     }
     Ok(place)
+}
+
+/// Waits while memory is short and something else of Nook works, and records that the check at
+/// `position` does. Returns whether it gave back its `turn` for that, see
+/// [`room::wait_for_memory`].
+async fn wait_for_memory(
+    supervisor: &Supervisor,
+    store: &mut EventStore,
+    id: TaskId,
+    position: &CheckStarted,
+    cancel: Pin<&mut impl Future<Output = ()>>,
+    turn: &mut Option<Place>,
+) -> Result<bool, Error> {
+    let tell = || {
+        let waiting = CheckWaiting {
+            name: position.name.clone(),
+            number: position.number,
+            total: position.total,
+            waits_for: WaitsFor::MEMORY,
+        };
+        tracing::info!(task = %id, "{waiting}");
+        store.record_check_waiting(id, waiting)
+    };
+    let step = || step_name(&position.name);
+    room::wait_for_memory(supervisor, step, cancel, turn, tell).await
 }
 
 fn interrupted(check: &str) -> Error {

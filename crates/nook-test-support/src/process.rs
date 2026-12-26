@@ -62,6 +62,17 @@ pub fn live_processes_in_group(pgid: u32) -> Vec<u32> {
     live_processes("pgid=", pgid)
 }
 
+/// Whether the process `pid` is still alive. A zombie, which has exited and only waits to be
+/// reaped, is not.
+///
+/// # Panics
+///
+/// Panics if `ps` cannot run.
+#[must_use]
+pub fn is_live_process(pid: u32) -> bool {
+    !live_processes("pid=", pid).is_empty()
+}
+
 /// The pids of the processes that are still alive and have `wanted` in `column` of `ps`.
 fn live_processes(column: &str, wanted: u32) -> Vec<u32> {
     let mut ps = Command::new("ps");

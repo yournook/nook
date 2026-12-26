@@ -200,6 +200,8 @@ mod tests {
                 max_parallel: NonZeroUsize::MIN,
                 max_parallel_total: None,
                 max_in_review: None,
+                min_free_disk: 0,
+                wait_for_memory: true,
                 agents: Vec::new(),
                 gates: Vec::new(),
                 protect: Vec::new(),

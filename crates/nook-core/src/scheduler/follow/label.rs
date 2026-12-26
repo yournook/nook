@@ -67,7 +67,10 @@ impl Scheduler {
             }
             let sync = round.store.issue_sync()?;
             let tasks = touched.into_iter().map(|id| round.store.task(id));
-            let tasks = tasks.collect::<Result<_, _>>()?;
+            let mut tasks: Vec<Task> = tasks.collect::<Result<_, _>>()?;
+            let reasons = tasks.iter_mut();
+            let reasons = reasons.map(|task| (task.id, task.state, &mut task.reason));
+            this.tell_why_now(&project, reasons);
             Ok((sync.unwrap_or_else(|| IssueSync::new(labels.task)), tasks))
         })
         .await

@@ -99,7 +99,7 @@ pub struct CheckStarted {
 /// `mutants waits for task 19`.
 ///
 /// An exclusive check cannot start yet, because that of another task runs. Recorded again
-/// when the turn goes to a third task.
+/// when the turn goes to a third task. Any check can also wait because memory is short.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CheckWaiting {
     /// The name of the check that waits.
@@ -108,8 +108,33 @@ pub struct CheckWaiting {
     pub number: u32,
     /// How many checks the task has, as in [`CheckStarted`].
     pub total: u32,
+    pub waits_for: WaitsFor,
+}
+
+/// What a check waits for before it starts.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum WaitsFor {
+    /// Memory, which is short, see [`crate::room`].
+    Memory {
+        /// Always true.
+        memory: bool,
+    },
     /// The task whose exclusive check runs.
-    pub waits_for: OtherTask,
+    Task(OtherTask),
+}
+
+impl WaitsFor {
+    pub const MEMORY: Self = Self::Memory { memory: true };
+}
+
+impl fmt::Display for WaitsFor {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Memory { .. } => f.write_str("memory"),
+            Self::Task(task) => task.fmt(f),
+        }
+    }
 }
 
 /// A task that another one waits for.
@@ -212,7 +237,7 @@ pub(crate) mod samples {
 
     use super::{
         CheckOutcome, CheckResult, CheckStarted, CheckWaiting, ChecksPlanned, OtherTask,
-        PlannedCheck,
+        PlannedCheck, WaitsFor,
     };
     use crate::config::OnFail;
     use crate::event::Event;
@@ -225,10 +250,10 @@ pub(crate) mod samples {
             name: "mutants".to_owned(),
             number: 2,
             total: 3,
-            waits_for: OtherTask {
+            waits_for: WaitsFor::Task(OtherTask {
                 project: project.map(|name| name.parse().unwrap()),
                 task: TaskId::new(19),
-            },
+            }),
         }
     }
 
@@ -279,10 +304,17 @@ pub(crate) mod samples {
             sample_recorded(
                 9,
                 Event::CheckWaiting(CheckWaiting {
-                    waits_for: OtherTask {
+                    waits_for: WaitsFor::Task(OtherTask {
                         project: None,
                         task: None,
-                    },
+                    }),
+                    ..sample_waiting(None)
+                }),
+            ),
+            sample_recorded(
+                10,
+                Event::CheckWaiting(CheckWaiting {
+                    waits_for: WaitsFor::MEMORY,
                     ..sample_waiting(None)
                 }),
             ),

@@ -468,12 +468,12 @@ fn a_file_for_another_machine_needs_no_repository_here_but_is_known_again_only_i
     symlink("/nowhere", &git).unwrap();
     is_refused();
     let status = fixture.nook(&["status"]);
-    assert!(!status.contains("task 3"), "{status}");
+    assert!(!status.contains("task 4"), "{status}");
     let output = fixture.run(&["run", "--file", "plan.toml", "--again"]);
     let warning = String::from_utf8_lossy(&output.stderr);
     let says = "warning: Nook will not know plan.toml again: ";
     assert!(warning.contains(says), "{warning}");
-    assert!(succeed(&output).contains("task 3"));
+    assert!(succeed(&output).contains("task 4"));
     fs::remove_file(&git).unwrap();
 
     let mut init = fixture.here.command("git");

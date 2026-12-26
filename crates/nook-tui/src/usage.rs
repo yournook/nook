@@ -1,10 +1,8 @@
 //! How much of the plan of each kind of agent is used: in short in the last row of the
 //! board, and in full in a dialog.
 
-use std::time::{Duration, SystemTime};
+use std::time::SystemTime;
 
-use jiff::Timestamp;
-use jiff::tz::TimeZone;
 use nook_core::account::{AccountKey, AccountReport};
 use nook_core::config::Kind;
 use nook_core::protocol::Request;
@@ -64,9 +62,6 @@ const BAR_WIDTH: u16 = 14;
 /// The most rows that a reason takes.
 const REASON_ROWS: usize = 4;
 
-/// For how long the name of a day says which one it is.
-const DAYS_WITH_NAMES: Duration = Duration::from_hours(6 * 24);
-
 impl App {
     /// Does what `key` does while the dialog is open.
     pub(crate) fn usage_key(&mut self, key: KeyEvent) {
@@ -112,21 +107,6 @@ fn left(at: SystemTime, now: SystemTime) -> String {
         _ if hours > 0 => format!("{hours}h{}m", minutes % 60),
         _ => format!("{minutes}m"),
     }
-}
-
-/// When `at` is, for a person in `zone`: the time, and before it the day unless that is
-/// today.
-pub(crate) fn clock(at: SystemTime, now: SystemTime, zone: &TimeZone) -> Option<String> {
-    let zoned = |time| Some(Timestamp::try_from(time).ok()?.to_zoned(zone.clone()));
-    let (there, here) = (zoned(at)?, zoned(now)?);
-    let format = if there.date() == here.date() {
-        "%H:%M"
-    } else if at < now + DAYS_WITH_NAMES {
-        "%a %H:%M"
-    } else {
-        "%b %-d %H:%M"
-    };
-    Some(there.strftime(format).to_string())
 }
 
 /// How much the board says of one kind of agent.
@@ -192,9 +172,9 @@ pub(crate) fn account_of(stop: &LimitStop) -> AccountKey {
     }
 }
 
-/// Whether the limit at which an agent stopped still holds. It does not after its end, and if
-/// the agent said later that the limit is not even near, or that credits pay now. A share
-/// that is only a little too low can be from right before the limit.
+/// Whether the limit at which an agent stopped still holds. It does not after its end, if that is
+/// known, and if the agent said later that the limit is not even near, or that credits pay now. A
+/// share that is only a little too low can be from right before the limit.
 pub(crate) fn still_holds(app: &App, stop: &LimitStop) -> bool {
     let numbers = usage_of(app, account_of(stop)).and_then(|it| it.numbers(app.clock));
     let is_taken_back = numbers.is_some_and(|(at, report)| {
@@ -202,7 +182,7 @@ pub(crate) fn still_holds(app: &App, stop: &LimitStop) -> bool {
         let is_free = limits.any(|limit| limit.kind == stop.limit.kind && !limit.is_near);
         at > stop.at && (is_free || report.credits == Some(true))
     });
-    stop.limit.ends_at > app.clock && !is_taken_back
+    stop.limit.ends_at.is_none_or(|end| end > app.clock) && !is_taken_back
 }
 
 /// When an agent of the account `key` can work again, also for a person, if a limit is reached
@@ -215,7 +195,7 @@ fn reached_until(app: &App, key: AccountKey) -> Option<(SystemTime, String)> {
         .filter_map(|task| task.stopped_at_limit)
         .filter(|stop| account_of(stop) == key)
         .filter(|stop| stops_all(stop.limit.kind) && still_holds(app, stop))
-        .map(|stop| stop.limit.ends_at);
+        .filter_map(|stop| stop.limit.ends_at);
     let numbers = usage_of(app, key).and_then(|it| it.numbers(app.clock));
     let report = numbers.map(|(_, report)| report);
     let told = report
@@ -225,7 +205,7 @@ fn reached_until(app: &App, key: AccountKey) -> Option<(SystemTime, String)> {
         .filter(|limit| stops_all(limit.kind) && limit.percent >= 100 && !limit.is_over(app.clock))
         .filter_map(|limit| limit.resets_at);
     let at = stopped.chain(told).max()?;
-    Some((at, clock(at, app.clock, &app.zone)?))
+    Some((at, app.now().clock(at)?))
 }
 
 /// A kind of agent that a project uses, as far as is known.
@@ -749,7 +729,7 @@ fn draw_limit(ui: &mut Ui<'_>, mut row: Rect, limit: &Limit, app: &App) {
     ui.put_next(&mut row, &percent, number);
     row.take_left(2);
     let resets = limit.resets_at;
-    if let Some(time) = resets.and_then(|at| clock(at, app.clock, &app.zone)) {
+    if let Some(time) = resets.and_then(|at| app.now().clock(at)) {
         ui.put(row, &time, dim);
     }
 }
@@ -760,7 +740,6 @@ mod tests {
     use nook_core::protocol::{Request, Response, Snapshot};
     use std::time::Duration;
 
-    use jiff::tz::{TimeZone, offset};
     use nook_core::account::Override;
     use nook_core::config::Kind;
     use nook_core::task::{TaskId, TaskState};
@@ -769,7 +748,7 @@ mod tests {
     use ratatui::layout::Rect;
     use ratatui::style::Modifier;
 
-    use super::{clock, left, of_account};
+    use super::{left, of_account};
     use crate::app::{App, Bottom, Update};
     use crate::asker::Ask;
     use crate::fixtures::*;
@@ -1115,18 +1094,6 @@ mod tests {
             assert_eq!(left(now() + duration, now()), expected);
         }
         assert_eq!(left(now() - HOUR, now()), "<1m");
-    }
-
-    #[test]
-    fn the_time_of_a_reset_has_its_day_unless_that_is_today() {
-        // It is Friday, 2027-01-15, 08:00 in UTC.
-        let utc = |after| clock(now() + after, now(), &TimeZone::UTC).unwrap();
-        assert_eq!(utc(HOUR * 3), "11:00");
-        assert_eq!(utc(HOUR * 16), "Sat 00:00");
-        assert_eq!(utc(DAY * 5), "Wed 08:00");
-        assert_eq!(utc(DAY * 7), "Jan 22 08:00");
-        let tokyo = TimeZone::fixed(offset(9));
-        assert_eq!(clock(now() + HOUR * 7, now(), &tokyo).unwrap(), "Sat 00:00");
     }
 
     #[test]

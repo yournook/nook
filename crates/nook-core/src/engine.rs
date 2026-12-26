@@ -191,6 +191,9 @@ impl Engine {
             Request::EditPrompt { project, task, new } => {
                 s.edit_prompt(project, task, new).await?.into()
             }
+            Request::DeclineResume { project, task } => {
+                s.decline_resume(project, task).await?.into()
+            }
             Request::ShowTask { project, task } => {
                 Response::TaskDetails(Box::new(s.task_details(&project, task).await?))
             }

@@ -107,7 +107,8 @@ impl<'a> Pace<'a> {
     /// To be called before each piece of work.
     pub(super) fn step(&mut self) -> ControlFlow<()> {
         let worked = self.since.elapsed();
-        if worked < self.burst && !self.is_over {
+        let has_time = !self.burst.saturating_sub(worked).is_zero();
+        if has_time && !self.is_over {
             return ControlFlow::Continue(());
         }
         self.ask()?;

@@ -199,7 +199,7 @@ const DECISIONS: Page = Page {
             "What it or its next retry is told.",
             Hue::Blue,
         ),
-        colored("s stop", "Stops the agent or the gates.", Hue::Red),
+        colored("s stop", "Stops a run, or a planned resume.", Hue::Red),
         colored("D drop", "Ends it. Keeps its branch and logs.", Hue::Red),
         says("o", "What every run was asked and told."),
         says("e", "Shows the other output of a log."),

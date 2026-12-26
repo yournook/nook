@@ -7,12 +7,17 @@
 //! None starts in a stopped project. Why a start did not come about is recorded, because the user
 //! has to know it. It is tried again after a while, at most [`FOLLOW_INTERVAL`]: no error says for
 //! sure that it stays, and a `nook.toml` that is being edited must not end the retries of a task.
+//!
+//! The due tasks of a project start one after the other, so nothing here waits for a single one of
+//! them. The last run of one can hang, for example on a disk that does not answer.
 
-use std::collections::HashSet;
+use std::cmp::Reverse;
+use std::collections::HashMap;
+use std::future::pending;
 use std::time::{Duration, SystemTime};
 
 use tokio::task::{JoinSet, spawn_blocking};
-use tokio::time::timeout;
+use tokio::time::sleep;
 
 use super::resume::go_on;
 use super::run_again::{Again, GoesOn, Runs};
@@ -22,9 +27,10 @@ use crate::account::Accounts;
 use crate::config::{Config, PROMPT};
 use crate::error::describe;
 use crate::event::Retry;
+use crate::limit_wait::start::ensure_over;
 use crate::next_start::{NextStart, StartReason};
 use crate::project::{ProjectName, Registry};
-use crate::resume::can_never_go_on;
+use crate::resume::why_never;
 use crate::task::history::History;
 use crate::task::{Task, TaskId};
 use crate::transition::Trigger;
@@ -34,33 +40,45 @@ type Planned = (ProjectName, TaskId, NextStart);
 
 impl Scheduler {
     /// Starts every task that is to start by itself, when it is due. Never returns.
-    pub(crate) async fn start_planned_tasks(self) {
-        let mut starting = HashSet::new();
+    ///
+    /// `clock` says what time it is. It is asked again at least every [`FOLLOW_INTERVAL`], so a
+    /// start that was due while the machine slept comes soon after it wakes.
+    pub(crate) async fn start_planned_tasks(self, clock: impl Fn() -> SystemTime) {
+        let mut starting = HashMap::new();
         let mut starts = JoinSet::new();
         loop {
-            while let Some(started) = starts.try_join_next() {
-                // One that panicked stays, so that it is not tried without end. The panic is
-                // already reported by the panic hook.
-                if let Ok(key) = started {
-                    starting.remove(&key);
-                }
-            }
             let this = self.clone();
             let planned = spawn_blocking(move || this.planned_starts()).await;
-            let (due, wait) = sort_out(planned.unwrap_or_default(), SystemTime::now());
-            for (project, id, planned) in due {
-                let key = (project.clone(), id, planned.at);
-                if starting.insert(key.clone()) {
-                    let this = self.clone();
-                    // Each on its own, because it can wait for the lock of its project.
-                    starts.spawn_blocking(move || {
-                        this.start_planned(&project, id, planned);
-                        key
-                    });
-                }
+            let now = clock();
+            let (mut due, wait) = sort_out(planned.unwrap_or_default(), now);
+            leave_out(&mut starting, &mut due);
+            // Each project on its own, because a start can wait for the lock of its project.
+            for due in due.chunk_by(|one, next| one.0 == next.0) {
+                starts.spawn(self.clone().start_in_order(due.to_vec(), now));
             }
-            let _ = timeout(wait, self.0.to_start.notified()).await;
+            tokio::select! {
+                () = until_due_again(&mut starting, &mut starts) => {}
+                () = self.0.to_start.notified() => {}
+                () = sleep(wait) => {}
+            }
         }
+    }
+
+    /// Starts the tasks of one project that are `due` at `now`, one after the other. Side by side,
+    /// any of them could take the last free slot. One that cannot start now does not keep the
+    /// others from it. Returns those that can be tried again.
+    async fn start_in_order(self, due: Vec<Planned>, now: SystemTime) -> Vec<Planned> {
+        let mut tried = Vec::new();
+        for start in due {
+            let (this, (project, id, planned)) = (self.clone(), start.clone());
+            let started = spawn_blocking(move || this.start_planned(&project, id, planned, now));
+            // One that panicked is not among them, so that it is not tried without end. The panic
+            // is already reported by the panic hook.
+            if started.await.is_ok() {
+                tried.push(start);
+            }
+        }
+        tried
     }
 
     /// The tasks of all projects that are to start by themselves, now or later.
@@ -89,6 +107,7 @@ impl Scheduler {
         found
     }
 
+    /// Those of `project`, in the order in which they get the free slots if all of them are due.
     fn planned_starts_of(&self, project: &ProjectName) -> Result<Vec<Planned>, Error> {
         let store = self.open_store(project)?;
         if store.stop()?.is_some() {
@@ -96,21 +115,36 @@ impl Scheduler {
             return Ok(Vec::new());
         }
         let tasks = store.tasks()?;
-        let planned = |task: &Task| Some((project.clone(), task.id, task.planned_start()?));
-        Ok(tasks.iter().filter_map(planned).collect())
+        let mut planned: Vec<_> = { tasks.iter() }
+            .filter_map(|task| Some((task, task.planned_start()?)))
+            .collect();
+        planned
+            .sort_by_key(|(task, start)| (Reverse(task.effective_priority()), start.at, task.id));
+        let planned = planned.into_iter();
+        Ok(planned
+            .map(|(task, start)| (project.clone(), task.id, start))
+            .collect())
     }
 
     /// Starts the task `id`, or lets it wait for a slot, unless it is not to start as `planned`
-    /// anymore. Records why if it cannot start.
-    pub(super) fn start_planned(&self, project: &ProjectName, id: TaskId, planned: NextStart) {
-        let started = self.run_again_by_itself(project, id, |task, history, _, config| {
+    /// anymore. It is due at `now`. Records why if it cannot start.
+    pub(super) fn start_planned(
+        &self,
+        project: &ProjectName,
+        id: TaskId,
+        planned: NextStart,
+        now: SystemTime,
+    ) {
+        let started = self.run_again_if_over(project, id, |task, history, _, config| {
             if task.planned_start() != Some(planned) {
                 return Err(Error::other(
                     "something else happened to the task meanwhile",
                 ));
             }
+            let accounts = self.accounts();
             match planned.why {
-                StartReason::AutoRetry => auto_retry(task, history, self.accounts(), config),
+                StartReason::AutoRetry => auto_retry(task, history, accounts, config),
+                StartReason::LimitOver => after_limit(task, history, accounts, config),
             }
         });
         let Err(error) = started else {
@@ -126,9 +160,12 @@ impl Scheduler {
         if self.is_not_about_task(&error) {
             return;
         }
-        let recorded = self
-            .open_store(project)
-            .and_then(|mut store| store.record_start_failed(id, planned, detail));
+        let recorded = self.open_store(project).and_then(|mut store| {
+            if matches!(error, Error::RunNotOver { .. }) && has_just_ended(&store.task(id)?, now) {
+                return Ok(());
+            }
+            store.record_start_failed(id, planned, detail)
+        });
         if let Err(error) = recorded {
             tracing::error!(
                 project = project.as_str(),
@@ -150,6 +187,38 @@ impl Scheduler {
     }
 }
 
+/// Leaves out of `due` those that are `starting` already, and adds the others to these. The value
+/// of one says whether it was left out since it began: it may be able to start only now.
+fn leave_out(starting: &mut HashMap<Planned, bool>, due: &mut Vec<Planned>) {
+    due.retain(|start| {
+        let is_new = !starting.contains_key(start);
+        starting.insert(start.clone(), !is_new);
+        is_new
+    });
+}
+
+/// Takes those whose start is over out of `starting`, until one of them was left out meanwhile.
+/// The others are not tried again at once: that would not end if they cannot start.
+async fn until_due_again(
+    starting: &mut HashMap<Planned, bool>,
+    starts: &mut JoinSet<Vec<Planned>>,
+) {
+    while let Some(started) = starts.join_next().await {
+        let started = started.unwrap_or_default();
+        let left_out = { started.iter() }.filter(|start| starting.remove(start) == Some(true));
+        if left_out.count() > 0 {
+            return;
+        }
+    }
+    pending::<()>().await;
+}
+
+/// Whether the end of `task` is so new at `now` that its run usually still lets go of the worktree.
+/// The next look comes by the time that this is over, so a person hears of a run that hangs.
+fn has_just_ended(task: &Task, now: SystemTime) -> bool {
+    { now.duration_since(task.state_since) }.is_ok_and(|since| since < FOLLOW_INTERVAL)
+}
+
 /// Those of `planned` that are due at `now`, and how long to wait before looking again. That is
 /// never long, in case a store could not be read or the clock was set.
 fn sort_out(planned: Vec<Planned>, now: SystemTime) -> (Vec<Planned>, Duration) {
@@ -165,31 +234,84 @@ fn sort_out(planned: Vec<Planned>, now: SystemTime) -> (Vec<Planned>, Duration) 
     (due, wait)
 }
 
-/// The automatic retry of `task`: in its last conversation if that can go on, and otherwise in a
-/// new one of the same agent. The user is not there, so it never talks to them.
+/// The automatic retry of `task`, as [`by_itself`] says.
 ///
 /// # Errors
 ///
-/// Fails, among other things, if nobody can say now whether the conversation can go on. A new one
-/// would give it up for good.
+/// Fails as [`by_itself`] does.
 fn auto_retry(
     task: &Task,
     history: &History,
     accounts: &Accounts,
     config: &Config,
 ) -> Result<Again, Error> {
-    let resumed = go_on(task, history, accounts, config, None, false)?;
-    let goes_on = resumed.as_ref().map_or(GoesOn::No, |_| GoesOn::Yes);
-    let retry = match resumed {
-        Ok(retry) => retry,
-        // Its record cannot be read now.
-        Err(error) if !can_never_go_on(history, accounts, config, false) => return Err(error),
-        Err(_) => Retry {
-            prompt: None,
-            agent: config.agent(history.agent())?.name.clone(),
-            interactive: false,
-            fix: Vec::new(),
-        },
+    let (retry, lost) = by_itself(task, history, accounts, config)?;
+    let triggers = (Trigger::AutoRetry, Trigger::AutoRetryAtLimit);
+    let goes_on = lost.map_or(GoesOn::Yes, |_| GoesOn::No);
+    Ok(Again {
+        reason: "nook retried the task by itself".to_owned(),
+        runs: Runs::Agent(retry, triggers, goes_on),
+    })
+}
+
+/// The resume of `task` after a limit of the plan, as [`by_itself`] says.
+///
+/// # Errors
+///
+/// Fails as [`by_itself`] and [`ensure_over`] do.
+fn after_limit(
+    task: &Task,
+    history: &History,
+    accounts: &Accounts,
+    config: &Config,
+) -> Result<Again, Error> {
+    ensure_over(task, history)?;
+    let (retry, lost) = by_itself(task, history, accounts, config)?;
+    let triggers = (Trigger::ConditionMet, Trigger::ConditionMetAtLimit);
+    let over = "after the usage limit";
+    let (goes_on, reason) = match lost {
+        None => (
+            GoesOn::Yes,
+            format!("nook resumed the task by itself {over}"),
+        ),
+        Some(why) => (
+            GoesOn::No,
+            format!("nook retried the task by itself in a new conversation {over}, because {why}"),
+        ),
+    };
+    let runs = Runs::Agent(retry, triggers, goes_on);
+    Ok(Again { reason, runs })
+}
+
+/// The run of `task` that Nook starts by itself: in its last conversation if that can go on, and
+/// otherwise in a new one of the same agent, with why. The user is not there, so it never talks to
+/// them.
+///
+/// # Errors
+///
+/// Fails, among other things, if nobody can say now whether the conversation can go on. A new one
+/// would give it up for good.
+fn by_itself(
+    task: &Task,
+    history: &History,
+    accounts: &Accounts,
+    config: &Config,
+) -> Result<(Retry, Option<String>), Error> {
+    let (retry, lost) = match go_on(task, history, accounts, config, None, false)? {
+        Ok(retry) => (retry, None),
+        Err(error) => {
+            let Some(why) = why_never(history, accounts, config, false) else {
+                // Its record cannot be read now.
+                return Err(error);
+            };
+            let anew = Retry {
+                prompt: None,
+                agent: config.agent(history.agent())?.name.clone(),
+                interactive: false,
+                fix: Vec::new(),
+            };
+            (anew, Some(why))
+        }
     };
     // Until now, the agent may have run only with its `interactive_args`.
     let agent = config.agent(Some(&retry.agent))?;
@@ -205,11 +327,7 @@ fn auto_retry(
         prompt: None,
         ..retry
     };
-    let triggers = (Trigger::AutoRetry, Trigger::AutoRetryAtLimit);
-    Ok(Again {
-        reason: "nook retried the task by itself".to_owned(),
-        runs: Runs::Agent(retry, triggers, goes_on),
-    })
+    Ok((retry, lost))
 }
 
 #[cfg(test)]

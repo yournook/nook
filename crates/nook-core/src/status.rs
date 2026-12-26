@@ -346,8 +346,8 @@ pub struct AgentReport {
     /// The repositories of the other projects of the [reach](TaskDetails::reach) as Nook found
     /// them for the agent. `None` for a task that reads only its own project, and until then.
     pub repositories: Option<ReposGiven>,
-    /// Whether the task was resumed with this run, by the user or by an automatic retry, so that
-    /// the agent was to go on in the conversation that it had.
+    /// Whether the task was resumed with this run, by the user, by an automatic retry, or by Nook
+    /// after a usage limit, so that the agent was to go on in the conversation that it had.
     pub resumed: bool,
     /// What the user wrote, or `None` for an interactive or a resumed run without a prompt.
     pub prompt: Option<String>,

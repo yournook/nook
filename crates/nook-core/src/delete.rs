@@ -352,7 +352,7 @@ mod tests {
         let opened = openat(CWD, dir, NO_LINK, Mode::empty()).unwrap();
         let mut deletion = Deletion::default();
 
-        assert!(!deletion.empty(&opened, dir, None).unwrap());
+        assert!(!deletion.empty(&opened, dir, &[]).unwrap());
 
         assert_eq!(deletion.removed, 0);
         assert!(deletion.left().unwrap().starts_with("/proc/self/ns/"));

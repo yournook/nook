@@ -276,9 +276,13 @@ fn the_tmpdir_of_a_server_that_a_trial_started_stays_until_it_has_ended() {
     kill_process(fixture.server(), Signal::KILL).expect("SIGKILL should be sent");
     until_dead(fixture.server());
     fixture.assert_next_daemon_removes_the_files();
-    let projects = fs::read_dir(fixture.home.nook_dir().join("projects"));
-    let mut projects = projects.expect("there is a project").flatten();
-    assert!(!projects.any(|project| project.path().join("trial-left.json").exists()));
+    // What names the server goes after the files.
+    wait_until(LONG, || {
+        let projects = fs::read_dir(fixture.home.nook_dir().join("projects"));
+        let mut projects = projects.expect("there is a project").flatten();
+        let left = projects.find(|project| project.path().join("trial-left.json").exists());
+        left.map_or(Ok(()), Err)
+    });
 }
 
 /// Such as that of `RuboCop`.

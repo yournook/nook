@@ -73,9 +73,15 @@
 //! again, and the daemon decides how often it looks at the worktree.
 //!
 //! `watch_usage` takes over the connection as well. The daemon sends a `usage` message
-//! with what it knows of each kind of agent, and another one each time that this changes.
-//! It finds out the usage only while a client watches. `watch_projects` does the same with a
-//! `projects` message for the projects and their groups, which any client can change.
+//! with what it knows of each account of each kind of agent and with the accounts, and another
+//! one each time that this changes. It finds out the usage only while a client watches.
+//! `watch_projects` does the same with a `projects` message for the projects and their groups,
+//! which any client can change.
+//!
+//! `add_account` runs the sign-in of an agent in a new account, on a terminal like that of a
+//! session. An accepted one takes over the connection, and both sides send the same messages as
+//! after `attach`. Only the last one is `account_added`, or an `error` if there is no account. A
+//! client cancels the sign-in by closing the connection.
 //!
 //! `try_gates` takes over the connection too. The daemon sends a `trial` message for each
 //! thing that happens. The last one is `over`, or an `error` if the trial could not go on,
@@ -105,12 +111,15 @@
 use std::fmt;
 use std::path::PathBuf;
 
+use nook_agent::Kind;
 use serde::de::DeserializeOwned;
 use serde::de::value::MapDeserializer;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::VERSION;
+use crate::account::sign_in::SigningIn;
+use crate::account::{AccountKey, AccountList, AccountName, AccountReport};
 use crate::changes::ChangesSoFar;
 use crate::commits::TaskCommit;
 use crate::engine::Engine;
@@ -538,6 +547,36 @@ pub enum Request {
     },
     WatchUsage,
     RefreshUsage,
+    /// Lists the accounts of the agents. It answers [`Response::Accounts`].
+    ListAccounts,
+    /// Makes a new account and lets a person sign in to it. It takes over the connection, and
+    /// answers with the messages described in the documentation of [`crate::protocol`], or with
+    /// an error if it is refused.
+    AddAccount {
+        kind: Kind,
+        name: AccountName,
+        /// The size that the terminal gets.
+        #[serde(flatten)]
+        size: TerminalSize,
+    },
+    /// Lets every agent of a kind that starts from now on use this account. It answers
+    /// [`Response::Accounts`].
+    UseAccount(AccountKey),
+    /// Gives an account another name. It answers [`Response::Accounts`].
+    RenameAccount {
+        #[serde(flatten)]
+        account: AccountKey,
+        name: AccountName,
+    },
+    /// Signs out of an account and deletes its home. Sent only after the user agreed, and
+    /// refused if an agent works with it. It answers [`Response::Accounts`] when that is over.
+    RemoveAccount {
+        #[serde(flatten)]
+        account: AccountKey,
+        /// Deletes the home although the login may stay valid, for one that cannot sign out.
+        #[serde(default)]
+        without_sign_out: bool,
+    },
     /// Runs the setup and the gates once, in a worktree that is removed afterwards, and
     /// takes over the connection. These are commands of the project, so it is sent only after
     /// the user agreed. It answers with [`Response::Trial`] messages, or with an error if it
@@ -718,6 +757,7 @@ impl Request {
                 | Self::WatchProjects
                 | Self::RefreshProjects
                 | Self::RefreshUsage
+                | Self::ListAccounts
                 | Self::HearAgent { .. }
         )
     }
@@ -928,11 +968,20 @@ pub enum Response {
     Event(Box<RecordedEvent>),
     Slots(Slots),
     Activity(TaskActivity),
+    /// Whether the queued tasks of a project wait for room, in a subscription.
+    NoRoom {
+        /// `None` if they do not.
+        no_room: Option<NoRoom>,
+    },
     Usage {
-        /// One for each kind of agent that can tell its usage, always in the same order.
+        /// One for each account of each kind of agent that can tell its usage, always in the
+        /// same order.
         usages: Vec<Usage>,
+        accounts: AccountList,
     },
     RefreshRequested,
+    Accounts(AccountList),
+    AccountAdded(AccountReport),
     SessionResized(TerminalSize),
     SessionOutput(SessionOutput),
     SessionEnded,
@@ -1013,6 +1062,8 @@ pub enum ErrorCode {
     LineTooLong,
     /// The request is valid, but the daemon could not do what it asks.
     RequestFailed,
+    /// The agent ended a sign-in by itself without a login, and its terminal says why.
+    SignInFailed,
     /// The client speaks another protocol version than the daemon.
     VersionMismatch {
         /// The version the daemon speaks.
@@ -1068,6 +1119,9 @@ pub enum Reply {
     Projects(ProjectsWatcher),
     /// Connect the client with this session from now on.
     Session(Attachment),
+    /// Connect the client with this sign-in from now on, and cancel it when the client closes
+    /// the connection.
+    SignIn(SigningIn),
     /// Send the messages of this trial from now on, and stop it when the client closes the
     /// connection or its sending side.
     Trial(Watched),
@@ -1277,6 +1331,7 @@ mod tests {
             "watch_projects",
             "refresh_projects",
             "refresh_usage",
+            "list_accounts",
             "hear_agent",
         ];
         assert_eq!(for_agents, expected.map(str::to_owned).into());
@@ -1298,6 +1353,10 @@ mod tests {
             "rename_group",
             "remove_group",
             "restart_daemon",
+            "add_account",
+            "use_account",
+            "rename_account",
+            "remove_account",
         ] {
             assert!(for_people.contains(name), "{name}: {for_people:?}");
         }

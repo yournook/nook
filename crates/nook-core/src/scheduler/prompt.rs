@@ -36,9 +36,13 @@ impl Scheduler {
                     .agent(history.agent())?
                     .check_interactive(true)?;
             }
-            // One after the other, or two texts that fit only alone would both be taken.
-            let _running = this.running();
-            store.edit_prompt(id, &new)
+            let mut task = {
+                // One after the other, or two texts that fit only alone would both be taken.
+                let _running = this.running();
+                store.edit_prompt(id, &new)?
+            };
+            this.tell_why_now(&project, [(id, task.state, &mut task.reason)]);
+            Ok(task)
         })
         .await
     }

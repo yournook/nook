@@ -17,6 +17,9 @@ use crate::Error;
 use crate::update::Update;
 
 const DEFAULT_MAX_PARALLEL: NonZeroUsize = NonZeroUsize::new(3).unwrap();
+/// A build of Nook made 4.3 GB, and that of every other kind of project less than 0.3 GB, see
+/// section 17 of `docs/platform-behavior.md`.
+const DEFAULT_MIN_FREE_DISK: u64 = 5_000_000_000;
 const DEFAULT_SETUP_TIMEOUT: Duration = Duration::from_mins(10);
 /// Shorter than that of the setup, because the project is locked meanwhile.
 const DEFAULT_TEARDOWN_TIMEOUT: Duration = Duration::from_mins(2);
@@ -28,6 +31,8 @@ pub struct Settings {
     pub(super) max_parallel: Option<NonZeroUsize>,
     pub(super) max_parallel_total: Option<NonZeroUsize>,
     pub(super) max_in_review: Option<NonZeroUsize>,
+    pub(super) min_free_disk: Option<u64>,
+    pub(super) wait_for_memory: Option<bool>,
     pub(super) agents: Vec<Agent>,
     pub(super) gates: Vec<Gate>,
     pub(super) protect: Vec<Protect>,
@@ -117,9 +122,9 @@ impl Config {
     /// - The rules for protected files, for forbidden commands, and for the risk of
     ///   both apply, so that a project cannot turn off those of `home`. Only `home`
     ///   says which commands are not forbidden by default.
-    /// - Only `home` limits the tasks of all projects together. Of two limits for the tasks
-    ///   in Needs review, the lower one counts, so that a project cannot raise that of
-    ///   `home`.
+    /// - Only `home` limits the tasks of all projects together, and says how much room the
+    ///   machine has to have. Of two limits for the tasks in Needs review, the lower one
+    ///   counts, so that a project cannot raise that of `home`.
     /// - Nook opens pull requests on its own only if neither file turns that off, so
     ///   that a project cannot turn it on against `home`.
     /// - Nook writes to issues, and sets labels there, only if a file turns that on and
@@ -170,6 +175,8 @@ impl Config {
             max_in_review: { home.max_in_review.into_iter() }
                 .chain(project.max_in_review)
                 .min(),
+            min_free_disk: home.min_free_disk.unwrap_or(DEFAULT_MIN_FREE_DISK),
+            wait_for_memory: home.wait_for_memory.unwrap_or(true),
             agents,
             gates,
             protect: protect_rules,

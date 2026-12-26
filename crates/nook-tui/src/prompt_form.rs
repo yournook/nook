@@ -11,12 +11,12 @@ use nook_core::project::ProjectName;
 use nook_core::prompt::{Expected, NewPrompt, PromptEdit};
 use nook_core::protocol::Request;
 use nook_core::status::TaskReport;
-use nook_core::task::{Task, TaskId, TaskState};
+use nook_core::task::{Task, TaskId};
 use nook_core::text::plain;
 use ratatui::style::Style;
 
 use crate::action::Action;
-use crate::form::Form;
+use crate::form::{Form, what_it_waits_for};
 use crate::text::{fit, wrap_between_words};
 use crate::theme::{Hue, Theme};
 
@@ -175,11 +175,9 @@ pub(crate) fn request(form: &Form, project: ProjectName, task: TaskId) -> Result
 pub(crate) fn said(task: &TaskReport) -> String {
     let id = task.id;
     match (task.took_text(), task.state) {
-        (PromptEdit::Change, TaskState::Waiting) => {
-            format!("Changed what task {id} is asked. It still waits for other tasks.")
-        }
         (PromptEdit::Change, _) => {
-            format!("Changed what task {id} is asked. It still waits for a slot.")
+            let for_what = what_it_waits_for(task);
+            format!("Changed what task {id} is asked. It still waits for {for_what}.")
         }
         (PromptEdit::Add, _) => format!("The next automatic retry of task {id} gets your text."),
     }

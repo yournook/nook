@@ -1,0 +1,62 @@
+ nook app  ? help                      nothing needs you  1/4 running  1 queued
+ Working 1
+ ▌· 21  Sort the results by date          mutants waits for memory           2m
+ Queued 1
+  · 22  Task number 22                    memory is short                   40s
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  space keys   enter open   s stop   n new   o task
+--- styles
+0:1-4 bold
+0:6-8 bold
+0:11-11 bold
+0:39-45 dim
+0:47-51 dim
+0:53-55 dim
+0:58-60 dim
+0:62-68 dim
+0:71-71 dim
+0:73-78 dim
+1:1-7 bold
+1:9-9 dim
+2:2-2 bold
+2:4-5 dim
+2:8-11 bold
+2:13-15 bold
+2:17-23 bold
+2:25-26 bold
+2:28-31 bold
+2:42-48 dim
+2:50-54 dim
+2:56-58 dim
+2:60-65 dim
+2:77-78 dim
+3:1-6 bold | dim
+3:8-8 dim
+4:2-2 bold | dim
+4:4-5 dim
+4:42-47 dim
+4:49-50 dim
+4:52-56 dim
+4:76-78 dim
+23:2-6 bold
+23:15-19 bold
+23:28-28 bold
+23:37-37 bold
+23:45-45 bold

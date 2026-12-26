@@ -6,7 +6,9 @@
 use std::sync::mpsc::{self, Receiver, Sender, SyncSender};
 use std::thread;
 
-use nook_client::{SessionWriter, unexpected};
+use nook_client::{Connection, SessionWriter, Subscription, unexpected};
+use nook_core::account::AccountName;
+use nook_core::config::Kind;
 use nook_core::project::ProjectName;
 use nook_core::protocol::Response;
 use nook_core::task::TaskId;
@@ -31,9 +33,16 @@ pub(crate) enum Command {
         task: TaskId,
         size: TerminalSize,
     },
+    /// Let the user sign in to a new account.
+    SignIn {
+        number: u64,
+        kind: Kind,
+        name: AccountName,
+        size: TerminalSize,
+    },
     Type(Vec<u8>),
     Resize(TerminalSize),
-    /// Detach. The agent goes on.
+    /// Detach. The agent of a task goes on, and a sign-in is cancelled.
     Close,
 }
 
@@ -93,24 +102,43 @@ impl Sessions {
                 },
                 _,
             ) => {
-                self.close();
-                self.number = number;
-                let access = self.access.clone();
-                let updates = self.updates.clone();
-                thread::spawn(move || {
-                    let session = (number, task, size);
-                    if let Err(error) = follow(&access, project, session, &updates) {
-                        let what = What::Lost(format!("{error:#}"));
-                        // The UI may be gone.
-                        let _ = updates.send(Message::Session(Update { number, what }));
-                    }
-                });
+                self.open(number, move |daemon| daemon.attach(project, task, size));
             }
+            (
+                Command::SignIn {
+                    number,
+                    kind,
+                    name,
+                    size,
+                },
+                _,
+            ) => self.open(number, move |daemon| daemon.sign_in(kind, name, size)),
             (Command::Type(bytes), Some(line)) => drop(line.writer.input(&bytes)),
             (Command::Resize(size), Some(line)) => drop(line.writer.resize(size)),
             (Command::Type(_) | Command::Resize(_), None) => {}
             (Command::Close, _) => self.close(),
         }
+    }
+
+    /// Follows the session that `begin` opens, in place of an earlier one.
+    fn open(&mut self, number: u64, begin: impl FnOnce(Connection) -> Opened + Send + 'static) {
+        self.close();
+        self.number = number;
+        let access = self.access.clone();
+        let updates = self.updates.clone();
+        thread::spawn(move || {
+            let opened = access.connect().and_then(begin);
+            if let Err(error) = opened.and_then(|opened| follow(opened, number, &updates)) {
+                let what = What::Lost(format!("{error:#}"));
+                // The UI may be gone.
+                let _ = updates.send(Message::Session(Update { number, what }));
+            }
+        });
+    }
+
+    /// Whether the session with this `number` is the one that was opened last.
+    pub(crate) fn has(&self, number: u64) -> bool {
+        self.number == number
     }
 
     /// Keeps the way to the agent, unless another session was opened meanwhile.
@@ -149,14 +177,15 @@ impl Drop for Sessions {
     }
 }
 
-/// Attaches to the agent and passes its messages on until the session ends.
+/// The two sides of a session.
+type Opened = anyhow::Result<(Subscription, SessionWriter)>;
+
+/// Passes the messages of the session with this `number` on until it ends.
 fn follow(
-    access: &Access,
-    project: ProjectName,
-    (number, task, size): (u64, TaskId, TerminalSize),
+    (mut reader, writer): (Subscription, SessionWriter),
+    number: u64,
     updates: &Sender<Message>,
 ) -> anyhow::Result<()> {
-    let (mut reader, writer) = access.connect()?.attach(project, task, size)?;
     let (note, waiting): (SyncSender<()>, _) = mpsc::sync_channel(WAITING);
     let line = Line { writer, waiting };
     if updates.send(Message::Attached(number, line)).is_err() {
@@ -167,7 +196,7 @@ fn follow(
             error @ Response::Error { .. } => return Err(unexpected(error)),
             message => message,
         };
-        let ends = message == Response::SessionEnded;
+        let ends = matches!(message, Response::SessionEnded | Response::AccountAdded(_));
         let what = What::Message(message);
         let update = Message::Session(Update { number, what });
         // Waits while too much is waiting. Fails once the UI has left the session.

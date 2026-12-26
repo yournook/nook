@@ -137,16 +137,27 @@ fn answer(app: &mut App, now: Task) {
 
 #[test]
 fn a_changed_text_is_sent_with_the_one_that_the_user_saw() {
-    for (state, waits) in [(TaskState::Queued, "a slot"), (TaskState::Waiting, "other")] {
+    for (state, reason, waits) in [
+        (TaskState::Queued, "waits", "a slot"),
+        (TaskState::Queued, "waiting for memory", "memory"),
+        (TaskState::Waiting, "waits", "other tasks"),
+    ] {
         let mut app = start(unstarted(state), "E Keep ties.");
         let new = confirm(&mut app);
         assert_eq!(new.text, format!("{ASKED} Keep ties."));
         assert_eq!(new.expects, Some(Expected::Unstarted(Some(ASKED.into()))));
 
-        answer(&mut app, unstarted(state));
+        let reason = reason.to_owned();
+        answer(
+            &mut app,
+            Task {
+                reason,
+                ..unstarted(state)
+            },
+        );
         assert!(app.form.is_none());
-        assert_shows(&mut app, "Changed what task 1 is asked. It still waits for");
-        assert_shows(&mut app, waits);
+        let says = format!("Changed what task 1 is asked. It still waits for {waits}.");
+        assert_shows(&mut app, &says);
     }
 }
 

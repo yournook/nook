@@ -896,6 +896,21 @@ impl EventStore {
         Ok(self.folded()?.queued().next().is_some())
     }
 
+    /// What the machine lacks, if that is what holds back the queued tasks that are no
+    /// conversations.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::EventStore`] if SQLite fails.
+    pub(crate) fn no_room(&self, limits: &Limits) -> Result<Option<Hold>, Error> {
+        let folded = self.folded()?;
+        if folded.stop.is_some() || folded.queued().all(|task| task.talks) {
+            return Ok(None);
+        }
+        let hold = hold::by_limits(limits, &folded.tasks, None);
+        Ok(hold.filter(Hold::is_no_room))
+    }
+
     /// The current state of every task, ordered by ID.
     ///
     /// # Errors
@@ -979,6 +994,24 @@ impl EventStore {
     pub fn used_slots(&self) -> Result<u32, Error> {
         let used = hold::used_slots(&self.folded()?.tasks);
         Ok(u32::try_from(used).unwrap_or(u32::MAX))
+    }
+
+    /// Refuses a run of the ended task `id` that takes a slot at once if something holds it back
+    /// now, for the reason that [`EventStore::change_state_in_slot`] would name.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::ProjectStopped`], [`Error::HeldBack`], or an error of
+    /// [`EventStore::hold`].
+    pub(crate) fn ensure_free(&self, limits: &Limits, id: TaskId) -> Result<(), Error> {
+        let folded = self.folded()?;
+        if let Some(stop) = &folded.stop {
+            return Err(Error::ProjectStopped { stop: stop.clone() });
+        }
+        match folded.hold(limits, Some(id), &folded.task(id)?.scope) {
+            Some(hold) => Err(Error::HeldBack { hold }),
+            None => Ok(()),
+        }
     }
 
     /// What keeps the queued task `id` from starting besides the tasks that it needs, if

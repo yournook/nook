@@ -628,7 +628,8 @@ mod tests {
         assert!(it.text().contains("color = \"red\""), "{}", it.text());
         // Nobody sees the group `old`, so its name is free, and the next change removes it.
         assert_eq!(it.add("old", &["api"]).unwrap(), [""; 0]);
-        assert!(!it.text().contains("g2"), "{}", it.text());
+        // The new one has a random ID, which can have `g2` in it.
+        assert!(!it.text().contains("[groups.g2]"), "{}", it.text());
         assert_eq!(it.groups(), ["Shop: app", "old: api"]);
     }
 }

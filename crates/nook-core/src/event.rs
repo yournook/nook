@@ -25,6 +25,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 
+pub use crate::account::event::*;
 pub use crate::agent::event::*;
 pub use crate::check::event::*;
 pub use crate::commit::event::*;
@@ -102,6 +103,7 @@ pub enum Event {
     StartFailed(StartFailed),
     AgentSentBack(AgentSentBack),
     GateWithoutResult(GateWithoutResult),
+    AccountTaken(AccountTaken),
     PromptChanged(PromptChanged),
     PromptAdded(PromptAdded),
 }

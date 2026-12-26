@@ -374,6 +374,8 @@ class Nook:
             "LANG": "en_US.UTF-8",
             # The daemon ends with this script, also if the script is killed.
             "NOOK_STOP_WITH_PID": str(os.getpid()),
+            # An empty file says that there is room, so no task waits for space or memory.
+            "NOOK_ROOM_FILE": "/dev/null",
         }
         # What a login shell gives to the agents and to `gh`.
         (self.home / ".profile").write_text(

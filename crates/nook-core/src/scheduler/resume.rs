@@ -5,6 +5,7 @@ use super::Scheduler;
 use super::retry::retry_by_the_user;
 use super::run_again::{Again, GoesOn, Runs};
 use crate::Error;
+use crate::account::{Accounts, Obstacle};
 use crate::config::Config;
 use crate::event::Retry;
 use crate::project::ProjectName;
@@ -58,9 +59,11 @@ impl Scheduler {
                 if or_retry && let Some(new) = told {
                     history.ensure_all_fits(new)?;
                 }
-                let resumed = by_the_user(task, history, config, prompt.clone(), goes_on);
+                let accounts = &this.0.accounts;
+                let resumed =
+                    by_the_user(task, history, accounts, config, prompt.clone(), goes_on)?;
                 match resumed {
-                    Err(_) if or_retry && can_never_go_on(history, config) => {
+                    Err(_) if or_retry && can_never_go_on(history, accounts, config) => {
                         let prompt = prompt.as_deref();
                         retry_by_the_user(task, history, config, prompt, None, GoesOn::Anew)
                     }
@@ -72,28 +75,61 @@ impl Scheduler {
     }
 }
 
-/// The run that the user asks for if they resume `task` with `prompt`.
+/// The run that the user asks for if they resume `task` with `prompt`. The two errors are those of
+/// [`go_on`].
 fn by_the_user(
     task: &Task,
     history: &History,
+    accounts: &Accounts,
     config: &Config,
     prompt: Option<String>,
     goes_on: GoesOn,
-) -> Result<Again, Error> {
+) -> Result<Result<Again, Error>, Error> {
     check_state(task.state).map_err(|why| refuse(task, &why))?;
     let talks = history.was_created_to_talk();
-    let retry = go_on(task, history, config, prompt, talks)?;
-    Ok(Again {
+    let retry = go_on(task, history, accounts, config, prompt, talks)?;
+    Ok(retry.map(|retry| Again {
         reason: "the user resumed the task".to_owned(),
         runs: Runs::Agent(retry, (Trigger::Resume, Trigger::ResumeAtLimit), goes_on),
-    })
+    }))
 }
 
 /// The run in which the agent of `task` goes on in its last conversation, with `prompt`. `talks`
-/// says whether the user talks to it.
+/// says whether the user talks to it. The inner error says why the agent cannot go on in it.
+///
+/// # Errors
+///
+/// Fails if nobody can say now whether it can, because of its account. The conversation is not
+/// lost then.
 pub(super) fn go_on(
     task: &Task,
     history: &History,
+    accounts: &Accounts,
+    config: &Config,
+    prompt: Option<String>,
+    talks: bool,
+) -> Result<Result<Retry, Error>, Error> {
+    // First, because the record is in the home of the account.
+    let has_account = match accounts.check(history.conversation(), &config.env) {
+        Err(Obstacle::Now(why)) => return Err(refuse(task, &why)),
+        Err(Obstacle::Lasting(why)) => Err(why),
+        Ok(()) => Ok(()),
+    };
+    Ok(go_on_with(
+        task,
+        history,
+        has_account,
+        config,
+        prompt,
+        talks,
+    ))
+}
+
+/// Like [`go_on`], once it is known whether the agent `has_account`, or why not.
+fn go_on_with(
+    task: &Task,
+    history: &History,
+    has_account: Result<(), String>,
     config: &Config,
     prompt: Option<String>,
     talks: bool,
@@ -104,7 +140,9 @@ pub(super) fn go_on(
     }
     let conversation = history.conversation();
     let agent = agent_of(history, config)?;
-    check(conversation, agent, talks).map_err(|why| refuse(task, &why))?;
+    has_account
+        .and_then(|()| check(conversation, agent, talks))
+        .map_err(|why| refuse(task, &why))?;
     // A later run can need a new conversation, whose agent gets all of it.
     { prompt.as_deref() }.map_or(Ok(()), |new| history.ensure_fits(new))?;
     let without = IfResumed::of(history, agent, talks);
@@ -182,14 +220,17 @@ mod tests {
             state: TaskState::Error,
             ..task.clone()
         };
+        let accounts = &app.scheduler.0.accounts;
         prompts.map(|prompt| {
             let run = go_on(
                 &task,
                 &history,
+                accounts,
                 &loaded.config,
                 prompt.map(str::to_owned),
                 true,
             );
+            let run = run.unwrap();
             if prompt.is_none() {
                 // Before the user resumes the task, they are told the same.
                 let does = run.as_ref().ok().map(|run| IfResumed {
@@ -198,7 +239,7 @@ mod tests {
                     prompt: run.prompt.clone(),
                 });
                 let config = || Ok(loaded.config.clone());
-                assert_eq!(if_resumed(&stopped, &history, config).ok(), does);
+                assert_eq!(if_resumed(&stopped, &history, accounts, config).ok(), does);
             }
             let run = run.map_err(|error| error.to_string())?;
             assert!(run.interactive);
@@ -230,16 +271,17 @@ mod tests {
             step(TaskState::Running, Trigger::AgentFailed),
         ]));
         let mut config = loaded.config;
+        let accounts = &app.scheduler.0.accounts;
 
-        assert!(can_never_go_on(&history, &config));
+        assert!(can_never_go_on(&history, accounts, &config));
         // A link to itself is an error for everyone, also for root.
         symlink(&record, &record).unwrap();
-        assert!(!can_never_go_on(&history, &config));
+        assert!(!can_never_go_on(&history, accounts, &config));
         fs::remove_file(&record).unwrap();
         fs::write(&record, "{\"type\":\"user\"}\n").unwrap();
-        assert!(!can_never_go_on(&history, &config));
+        assert!(!can_never_go_on(&history, accounts, &config));
         config.agents.clear();
-        assert!(can_never_go_on(&history, &config));
+        assert!(can_never_go_on(&history, accounts, &config));
     }
 
     #[test]

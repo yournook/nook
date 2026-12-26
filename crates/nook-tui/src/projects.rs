@@ -271,7 +271,7 @@ impl App {
                 self.projects.hidden |= self.projects.is_wide && !self.spaces.is_empty();
                 self.give_the_board_the_keys();
             }
-            KeyCode::Char('u') => self.shows_usage = true,
+            KeyCode::Char('u') => self.open_usage(),
             KeyCode::Char(' ') => self.menu = Some(0),
             KeyCode::Char('?') => self.open_help(),
             KeyCode::Char('n') => self.open_project_form(Change::Add),

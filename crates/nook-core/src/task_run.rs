@@ -15,6 +15,7 @@ use tokio::sync::watch;
 use tokio::task::spawn_blocking;
 
 use crate::Error;
+use crate::account::Accounts;
 use crate::agent::{self, AgentRun, Left};
 use crate::changes::{self, Changes, Compared};
 use crate::check::{self, CheckRun, EarlierChecks};
@@ -63,6 +64,7 @@ pub(crate) struct TaskRun<'a> {
     /// Where the exclusive checks of every project wait for their turn.
     pub(crate) line: &'a Line,
     pub(crate) hooks: &'a Hooks,
+    pub(crate) accounts: &'a Accounts,
     /// Holds `true` once the user has interrupted the task.
     pub(crate) interrupted: &'a watch::Receiver<bool>,
     pub(crate) project: &'a ProjectName,
@@ -105,7 +107,6 @@ impl TaskRun<'_> {
     /// if it is Running, and as a recheck if it is Verifying. If it is interactive, its
     /// agent runs on the terminal of `host`, which is taken then, and `changes` gets
     /// what it changes.
-    #[expect(clippy::too_many_lines, reason = "it has every step of a run in order")]
     pub(crate) async fn run(
         &self,
         store: &mut EventStore,
@@ -134,11 +135,11 @@ impl TaskRun<'_> {
         if !history.is_ready()
             && if_gone.is_none()
             && let Some(conversation) = history.goes_on_in()
-            && let Some(reason) = resume::is_gone(conversation, agent, history.talks()).await
+            && let Some(reason) =
+                resume::is_gone(conversation, agent, self.accounts, history.talks()).await
         {
             let gone = StateChanged::new(TaskState::Preparing, Trigger::ConversationGone, reason)?;
-            store.change_state(task.id, gone)?;
-            return Ok(());
+            return store.change_state(task.id, gone).map(drop);
         }
         let Some(base_commit) = self.open_worktree(task).await? else {
             return Ok(());
@@ -184,6 +185,7 @@ impl TaskRun<'_> {
             conversation: history.goes_on_in(),
             if_gone: if_gone.as_deref(),
             environment: &self.environment_of_agent(task).await?,
+            accounts: self.accounts,
             logs: &self.logs(task),
             hooks: self.hooks,
             refs: &before.heard,
@@ -210,19 +212,34 @@ impl TaskRun<'_> {
         let refs = self.changed_refs(&ended, &before).await?;
         let task = refs::record(store, ended, refs)?;
         if task.state == TaskState::Verifying {
-            let (recorded, changes) = self
-                .commit(store, &task, &base_commit, &loaded.config.worktree, &before)
+            self.verify(store, &task, &base_commit, &loaded, &history, &before)
                 .await?;
-            let checked = Checked {
-                commit: &recorded.commit,
-                changes: &changes,
-                loaded: &loaded,
-                earlier: history.earlier_checks(),
-                goes_on_from: None,
-            };
-            self.run_checks(store, &task, checked, &before).await?;
         }
         Ok(())
+    }
+
+    /// Commits what the agent of the Verifying `task` changed since `base_commit`, and runs the
+    /// checks on that.
+    async fn verify(
+        &self,
+        store: &mut EventStore,
+        task: &Task,
+        base_commit: &str,
+        loaded: &LoadedConfig,
+        history: &History,
+        before: &Before,
+    ) -> Result<(), Error> {
+        let (recorded, changes) = self
+            .commit(store, task, base_commit, &loaded.config.worktree, before)
+            .await?;
+        let checked = Checked {
+            commit: &recorded.commit,
+            changes: &changes,
+            loaded,
+            earlier: history.earlier_checks(),
+            goes_on_from: None,
+        };
+        self.run_checks(store, task, checked, before).await
     }
 
     /// What the gates before the end of the agent of `task` get their diff from.

@@ -9,7 +9,8 @@ use std::time::SystemTime;
 
 use crate::earlier::{Earlier, look};
 use crate::event::{
-    CheckOutcome, Event, IssueChange, RecordedEvent, StateChanged, TaskCreated, Verdict,
+    CheckOutcome, Event, IssueChange, RecordedEvent, Rescheduled, StateChanged, TaskCreated,
+    Verdict,
 };
 use crate::queue::{PrioritySource, Turn, arrange};
 use crate::refs;
@@ -112,14 +113,15 @@ impl Task {
             issue_change: IssueChange::default(),
             given_title: created.title,
             note: None,
+            account: None,
             stopped_at_limit: None,
             retries: AutoRetries::default(),
             start_failed: None,
             activity: None,
+            no_room: None,
         }
     }
 
-    #[expect(clippy::too_many_lines, reason = "it has one arm for each event")]
     fn apply(&mut self, recorded: &RecordedEvent) {
         match &recorded.event {
             Event::StateChanged(change) => {
@@ -181,13 +183,7 @@ impl Task {
                     self.retries.note_changed_settings();
                 }
             }
-            Event::Rescheduled(rescheduled) => {
-                self.priority = rescheduled.priority;
-                if rescheduled.sets_priority {
-                    self.priority_from = PrioritySource::Person;
-                }
-                self.after.clone_from(&rescheduled.after);
-            }
+            Event::Rescheduled(rescheduled) => self.reschedule(rescheduled),
             Event::StartConflicted(conflict) => {
                 if let Some(turn) = &mut self.turn {
                     turn.conflict = Some(Box::new(conflict.clone()));
@@ -203,6 +199,9 @@ impl Task {
             Event::PromptChanged(changed) => {
                 self.prompt.clone_from(&changed.prompt);
                 self.has_own_prompt = true;
+            }
+            Event::AccountTaken(taken) => {
+                self.account = taken.account.as_ref().map(|account| account.id);
             }
             Event::TaskCreated(_)
             | Event::DiffSummaryRecorded(_)
@@ -224,6 +223,14 @@ impl Task {
             | Event::UpdatePrepared(_)
             | Event::PromptAdded(_) => {}
         }
+    }
+
+    fn reschedule(&mut self, rescheduled: &Rescheduled) {
+        self.priority = rescheduled.priority;
+        if rescheduled.sets_priority {
+            self.priority_from = PrioritySource::Person;
+        }
+        self.after.clone_from(&rescheduled.after);
     }
 
     /// Its state is not known anymore, because the event that changed it cannot be read.
@@ -270,6 +277,7 @@ impl Task {
         if change.from == TaskState::Running && !did_nothing {
             self.stopped_at_limit = change.usage_limit.map(|limit| LimitStop {
                 limit,
+                account: self.account,
                 at,
                 is_last_end: true,
             });
@@ -278,6 +286,9 @@ impl Task {
         }
         if change.to == TaskState::Verifying {
             self.checks_passed = None;
+        }
+        if change.to == TaskState::Running {
+            self.account = None;
         }
         if let Some(decision) = &change.decision {
             self.note = None;
@@ -309,13 +320,14 @@ impl Task {
 mod tests {
     use std::time::{Duration, UNIX_EPOCH};
 
+    use crate::account::event::samples::sample_account;
     use crate::activity::Activity;
     use crate::check::event::samples::{sample_result, sample_waiting};
     use crate::commit::event::samples::sample_diff;
     use crate::earlier::event::samples::sample_conflict;
     use crate::event::{
-        CheckOutcome, CheckResult, CheckStarted, CommitRecorded, Decider, Decision, DiffSummary,
-        Event, RecordedEvent, StateChanged, Verdict,
+        AccountTaken, CheckOutcome, CheckResult, CheckStarted, CommitRecorded, Decider, Decision,
+        DiffSummary, Event, RecordedEvent, StateChanged, Verdict,
     };
     use crate::pull_request::PullRequestStatus;
     use crate::pull_request::event::samples::{
@@ -339,6 +351,7 @@ mod tests {
             pull_request_unreachable: Some(sample_unreachable()),
             push_failed: Some(sample_push_failed()),
             note: Some("look at the docs".to_owned()),
+            account: Some(sample_account().id),
             activity: Some(Activity {
                 last_output: None,
                 last_operation: None,
@@ -465,6 +478,7 @@ mod tests {
         let stopped = after(&task(TaskState::Running), Event::StateChanged(stop.clone()));
         let known = Some(LimitStop {
             limit: sample_limit(),
+            account: None,
             at: UNIX_EPOCH + Duration::from_secs(9),
             is_last_end: true,
         });
@@ -473,6 +487,7 @@ mod tests {
         // The other changes come later, and must not make the stop look newer.
         let earlier = Some(LimitStop {
             limit: sample_limit(),
+            account: Some(sample_account().id),
             at: UNIX_EPOCH,
             is_last_end: true,
         });
@@ -512,6 +527,32 @@ mod tests {
         for trigger in [Trigger::AgentSucceeded, Trigger::AgentFailed] {
             assert_eq!(left(change(TaskState::Running, trigger)), None, "{trigger}");
         }
+    }
+
+    #[test]
+    fn a_limit_is_that_of_the_account_that_the_run_took() {
+        let work = sample_account();
+        let taken = |account| Event::AccountTaken(AccountTaken { account });
+        let starts = Trigger::PreparationSucceeded;
+        let running = StateChanged::new(TaskState::Preparing, starts, "why".to_owned()).unwrap();
+        let stop = StateChanged::new(TaskState::Running, Trigger::AgentFailed, "why".to_owned());
+        let stop = stop.unwrap().with_usage_limit(Some(sample_limit()));
+        let stopped_with = |task: &Task| {
+            let stopped = after(task, Event::StateChanged(stop.clone()));
+            stopped.stopped_at_limit.unwrap().account
+        };
+
+        let first = after(&task(TaskState::Running), taken(Some(work.clone())));
+        assert_eq!(first.account, Some(work.id));
+        assert_eq!(stopped_with(&first), Some(work.id));
+
+        let preparing = Task {
+            account: Some(work.id),
+            ..task(TaskState::Preparing)
+        };
+        let next = after(&preparing, Event::StateChanged(running));
+        assert_eq!((next.account, stopped_with(&next)), (None, None));
+        assert_eq!(after(&first, taken(None)).account, None);
     }
 
     #[test]

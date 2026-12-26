@@ -45,6 +45,11 @@
 }
 {
   "type": "error",
+  "code": "sign_in_failed",
+  "message": "no account was added"
+}
+{
+  "type": "error",
   "code": "version_mismatch",
   "daemon_protocol": 1,
   "client_protocol": 2,

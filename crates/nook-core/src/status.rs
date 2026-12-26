@@ -11,14 +11,15 @@ use std::{fs, io};
 use serde::{Deserialize, Serialize};
 
 use crate::Error;
+use crate::account::DEFAULT;
 use crate::activity::Activity;
 use crate::config::OnFail;
 use crate::dependency::{Blocker, Holder};
 use crate::during::GatesDuring;
 use crate::event::{
-    AgentExtended, AgentNote, CheckOutcome, CheckResult, CheckWaiting, Decision, DiffSummary,
-    IssueChange, LeftProcess, MadeEntry, NoteIssue, OperationRefused, PullRequest, PushFailed,
-    RefChange, Risk, Signal, UpdateConflict, unix_millis,
+    AccountUsed, AgentExtended, AgentNote, CheckOutcome, CheckResult, CheckWaiting, Decision,
+    DiffSummary, IssueChange, LeftProcess, MadeEntry, NoteIssue, OperationRefused, PullRequest,
+    PushFailed, RefChange, Risk, Signal, UpdateConflict, unix_millis,
 };
 use crate::fix::Fault;
 use crate::issue::Issue;
@@ -311,6 +312,12 @@ pub struct AgentReport {
     pub run: u32,
     /// The name of the agent.
     pub agent: String,
+    /// The account with which the agent works, as it was called then. `None` for the one that
+    /// every agent finds by itself, and until it starts.
+    pub account: Option<AccountUsed>,
+    /// Whether the agent has started, and is of a kind that can have several accounts. Without an
+    /// `account`, it works with the one that it finds by itself then.
+    pub has_account: bool,
     /// Whether the task was resumed with this run, by the user or by an automatic retry, so that
     /// the agent was to go on in the conversation that it had.
     pub resumed: bool,
@@ -398,11 +405,23 @@ pub struct OperationsLog {
 }
 
 impl AgentReport {
+    /// What the account of the run was called when its agent started. `None` before that, and for
+    /// an agent whose kind has no accounts.
+    #[must_use]
+    pub fn account_name(&self) -> Option<&str> {
+        match &self.account {
+            Some(account) => Some(account.name.as_str()),
+            None => self.has_account.then_some(DEFAULT),
+        }
+    }
+
     /// A run whose agent has not started.
     pub(crate) fn new(run: u32, agent: String, prompt: Option<String>) -> Self {
         Self {
             run,
             agent,
+            account: None,
+            has_account: false,
             resumed: false,
             prompt,
             agent_prompt: None,
@@ -811,7 +830,7 @@ mod tests {
         AgentNote, CheckOutcome, CheckResult, CheckStarted, CheckWaiting, ChecksPlanned,
         CommitRecorded, Decider, Decision, DiffSummary, IssueOpened, LeftProcess, NoteIssue,
         OtherTask, PlannedCheck, ProcessesLeft, Retry, Risk, Signal, SignalKind, SignalsFound,
-        StateChanged, TaskCreated, Verdict,
+        StateChanged, TaskCreated, Verdict, WaitsFor,
     };
     use crate::fix::{self, Fault};
     use crate::logging::logged;
@@ -1611,10 +1630,10 @@ mod tests {
             name: "mutants".to_owned(),
             number: 1,
             total: 2,
-            waits_for: OtherTask {
+            waits_for: WaitsFor::Task(OtherTask {
                 project: None,
                 task: TaskId::new(19),
-            },
+            }),
         };
         { fixture.store.record_check_waiting(fixture.task.id, waiting) }.unwrap();
         let coverage = is("check-2", "coverage", ToCome);

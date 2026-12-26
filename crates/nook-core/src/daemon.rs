@@ -42,6 +42,7 @@ use crate::paths::NookDir;
 use crate::peer::Peer;
 use crate::project::ProjectName;
 use crate::recovery::recover;
+use crate::room::{LOOK_AGAIN, Machine, Told};
 use crate::scheduler::{FOLLOW_INTERVAL, Scheduler};
 use crate::supervisor::{GRACE, Supervisor};
 use crate::task::TaskId;
@@ -271,6 +272,18 @@ impl Daemon {
         }
     }
 
+    /// Lets tasks and gates wait for space on the disks and for memory of this machine, or, for a
+    /// test, for what the file `told` says, see [`Told`].
+    #[must_use]
+    pub fn wait_for_room(self, told: Option<PathBuf>) -> Self {
+        let room = self.supervisor.room();
+        match told {
+            Some(file) => room.measure_with(Told(file)),
+            None => room.measure_with(Machine::default()),
+        }
+        self
+    }
+
     /// The environment loaded from the login shell at start, before a
     /// project's `[env]` and the task variables are applied.
     #[must_use]
@@ -287,7 +300,8 @@ impl Daemon {
     /// Runs the checks again that an earlier daemon left, starts the queued tasks as far as slots
     /// are free, retries the failed tasks whose settings say so, pushes the tasks that pass, follows
     /// the pull requests on GitHub, writes the states of the tasks to their issues, removes what
-    /// tasks no longer need, also what an earlier daemon had no time for, finds out how much of a
+    /// tasks no longer need, also what an earlier daemon had no time for, makes room on a disk that
+    /// is too full and starts the tasks that wait for it, finds out how much of a
     /// plan is used while a client shows it, and serves clients until `SIGTERM` or `SIGINT`, or
     /// until a client of a newer protocol version meets a daemon with no active task. Then it
     /// removes the socket, starts no more queued tasks, shuts the supervisor down, lets the tasks
@@ -302,6 +316,12 @@ impl Daemon {
     ///
     /// Returns the error of [`Supervisor::shutdown`].
     pub async fn run(mut self) -> Result<Ended, Error> {
+        let mut reclaiming = JoinSet::new();
+        // No client is served yet, so all that is unfinished is of an earlier daemon. This comes
+        // before the first agent starts, so that one that needs such an account waits for it.
+        let accounts = self.scheduler.accounts().clone();
+        let unfinished = accounts.unfinished();
+        reclaiming.spawn(accounts.finish(unfinished));
         let to_check = std::mem::take(&mut self.to_check);
         self.scheduler.check_again(to_check).await;
         self.scheduler.start_queued().await;
@@ -315,23 +335,17 @@ impl Daemon {
         starting.spawn(self.scheduler.clone().start_planned_tasks());
         let scheduler = self.scheduler.clone();
         on_github.spawn(scheduler.report_to_issues(self.follow_interval));
-        let mut reclaiming = JoinSet::new();
         let scheduler = self.scheduler.clone();
         reclaiming.spawn(scheduler.reclaim_unused(RECLAIM_INTERVAL, std::time::SystemTime::now));
         reclaiming.spawn(self.scheduler.clone().remove_leftovers(LEFTOVERS_INTERVAL));
+        reclaiming.spawn(self.scheduler.clone().wait_for_room(LOOK_AGAIN));
         // Dropping it kills an agent that is being asked.
         let mut metering = JoinSet::new();
         let asker = Asker {
             nook: self.nook.clone(),
-            environment: self.environment.clone(),
+            accounts: self.scheduler.accounts().clone(),
         };
-        for kind in self.engine.meter().kinds() {
-            let (meter, asker) = (Arc::clone(self.engine.meter()), asker.clone());
-            metering.spawn(async move {
-                let ask = || asker.ask(kind, || meter.set_asking(kind));
-                meter.run(kind, ask).await;
-            });
-        }
+        metering.spawn(Arc::clone(self.engine.meter()).run_all(asker));
         let (terminate, interrupt) = &mut self.signals;
         // Dropping the set aborts the connections that are still open.
         let mut connections = JoinSet::new();

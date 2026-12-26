@@ -109,10 +109,12 @@ impl TempHome {
 
     /// Builds a command to run with this home as its whole environment:
     /// `HOME` and `XDG_CONFIG_HOME` point inside the home, `NOOK_LOG` and
-    /// `CODEX_HOME` are removed, and Git is isolated as by [`isolate_git`]. A
+    /// every variable that names a login of an agent are removed, and Git is
+    /// isolated as by [`isolate_git`]. A
     /// daemon that the command starts stops when this process is gone, also when
     /// it was killed (`NOOK_STOP_WITH_PID`). Nook asks nobody for a newer version
-    /// (`NOOK_NO_UPDATE_CHECK`).
+    /// (`NOOK_NO_UPDATE_CHECK`), and does not measure how full this machine is
+    /// ([`TempHome::set_room`]).
     #[must_use]
     pub fn command(&self, program: impl AsRef<OsStr>) -> Command {
         let mut command = Command::new(program);
@@ -121,9 +123,33 @@ impl TempHome {
             .env("XDG_CONFIG_HOME", self.path.join(".config"))
             .env("NOOK_STOP_WITH_PID", std::process::id().to_string())
             .env("NOOK_NO_UPDATE_CHECK", "1")
+            .env("NOOK_ROOM_FILE", self.room_file())
             .env_remove("CODEX_HOME")
             .env_remove("NOOK_LOG");
+        // The login of whoever runs the tests decides nothing.
+        let logins = nook_agent::Kind::all().filter_map(|kind| kind.login());
+        for variable in logins.flat_map(nook_agent::Login::variables) {
+            command.env_remove(variable);
+        }
         command
+    }
+
+    fn room_file(&self) -> PathBuf {
+        self.path.join("room")
+    }
+
+    /// Says to a daemon of [`TempHome::command`] how many bytes the disk has free and whether
+    /// memory is short (`NOOK_ROOM_FILE`). Until then, there is room.
+    ///
+    /// # Panics
+    ///
+    /// Panics if it cannot be written.
+    pub fn set_room(&self, free: u64, is_memory_short: bool) {
+        let memory = if is_memory_short { "short" } else { "enough" };
+        // A daemon never reads half of it.
+        let new = NamedTempFile::new_in(&self.path).expect("a file should be created");
+        fs::write(new.path(), format!("{free} {memory}")).expect("the room should be written");
+        { new.persist(self.room_file()) }.expect("the room should be replaced");
     }
 
     /// The file with what the daemon of [`TempHome::start_daemon`] printed to its standard

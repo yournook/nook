@@ -10,10 +10,10 @@
 //! A subscription yields messages in this order: the tasks as of a sequence
 //! number, or nothing if the client resumes after an event it saw; then every
 //! event after that number, in order; and the slots after each of these steps
-//! that changed them. Whether the project is stopped, and then how far its issues are read,
-//! come after the first slots, and again whenever they change. The events are handed out in
-//! batches, so that a client that is far behind catches up without the daemon reading
-//! everything at once.
+//! that changed them. Whether the project is stopped, how far its issues are read, and whether
+//! its queued tasks wait for room come after the first slots, in this order, and again whenever
+//! they change. The events are handed out in batches, so that a client that is far behind
+//! catches up without the daemon reading everything at once.
 //!
 //! What the agents and the gates do is not in the store ([`crate::activity`]). While a
 //! task of the project is active, the subscription looks at it every [`INTERVAL`], and
@@ -30,14 +30,15 @@ use tokio::time::timeout;
 
 use crate::Error;
 use crate::activity::{Activity, INTERVAL};
+use crate::hold::Hold;
 use crate::issue::known::IssueSync;
 use crate::project::ProjectName;
-use crate::protocol::{Response, Snapshot, TaskActivity};
-use crate::scheduler::Scheduler;
+use crate::protocol::{NoRoom, Response, Snapshot, TaskActivity};
+use crate::scheduler::{Held, Scheduler};
 use crate::stop::Stop;
 use crate::store::EventStore;
 use crate::task::fold::fold;
-use crate::task::{Task, TaskId};
+use crate::task::{Task, TaskId, TaskState};
 
 /// The most events that one batch holds.
 const BATCH: usize = 100;
@@ -69,12 +70,13 @@ pub struct LiveTasks {
     slots: Option<Slots>,
     stop: Option<Stop>,
     issues: Option<IssueSync>,
+    no_room: Option<Box<NoRoom>>,
 }
 
 impl LiveTasks {
     /// Takes in the next message of a subscription. A snapshot replaces the
-    /// tasks, an event or an activity changes one, and `slots`, `project_stop`, and
-    /// `issue_sync` replace what they are about. Any other message is ignored.
+    /// tasks, an event or an activity changes one, and `slots`, `project_stop`,
+    /// `issue_sync`, and `no_room` replace what they are about. Any other message is ignored.
     pub fn apply(&mut self, message: Response) {
         match message {
             Response::Snapshot(Snapshot { tasks, .. }) => {
@@ -89,7 +91,13 @@ impl LiveTasks {
                     task.tell(Some(activity));
                 }
             }
+            Response::NoRoom { no_room } => self.no_room = no_room.map(Box::new),
             _ => {}
+        }
+        // A conversation waits for no room.
+        for task in self.tasks.values_mut() {
+            let waits = task.state == TaskState::Queued && !task.talks;
+            task.no_room = self.no_room.clone().filter(|_| waits);
         }
     }
 
@@ -139,6 +147,10 @@ pub struct Subscription {
     stop: Option<Box<Response>>,
     /// The same about how far the issues are read.
     issues: Option<Box<Response>>,
+    /// The projects whose queued tasks wait for room.
+    held: watch::Receiver<Held>,
+    /// The same as `stop` about whether this one is among them.
+    no_room: Option<Box<Response>>,
     /// The activities that the client knows.
     activities: BTreeMap<TaskId, Activity>,
 }
@@ -151,6 +163,7 @@ impl Subscription {
         after: Option<u64>,
     ) -> Self {
         Self {
+            held: scheduler.held(),
             scheduler,
             project,
             recorded,
@@ -158,6 +171,7 @@ impl Subscription {
             slots: None,
             stop: None,
             issues: None,
+            no_room: None,
             activities: BTreeMap::new(),
         }
     }
@@ -217,9 +231,13 @@ impl Subscription {
                     Ok((store.stop()?, store.issue_sync()?))
                 })
                 .await?;
+            let no_room = { self.held.borrow_and_update() }
+                .of_queued(&self.project)
+                .map(Hold::no_room);
             for (message, last) in [
                 (Response::ProjectStop { stop }, &mut self.stop),
                 (Response::IssueSync { issues }, &mut self.issues),
+                (Response::NoRoom { no_room }, &mut self.no_room),
             ] {
                 if last.as_deref() != Some(&message) {
                     *last = Some(Box::new(message.clone()));
@@ -236,12 +254,17 @@ impl Subscription {
             if !messages.is_empty() {
                 return Ok(messages);
             }
-            let recorded = self.recorded.changed();
+            let changed = async {
+                tokio::select! {
+                    recorded = self.recorded.changed() => recorded,
+                    held = self.held.changed() => held,
+                }
+            };
             if self.scheduler.runs_a_task(&self.project) {
                 // Looks again then, also if nothing was recorded.
-                let _ = timeout(INTERVAL, recorded).await;
+                let _ = timeout(INTERVAL, changed).await;
             } else {
-                recorded.await.expect("the scheduler keeps the sender");
+                changed.await.expect("the scheduler keeps the senders");
             }
         }
     }
@@ -271,7 +294,7 @@ mod tests {
     use crate::event::{
         AgentNote, CheckOutcome, CheckResult, CheckStarted, CheckWaiting, CommitRecorded, Decider,
         Decision, DiffSummary, Event, FileChange, OtherTask, PullRequest, PushFailed, Retry,
-        StateChanged, TaskCreated, Verdict,
+        StateChanged, TaskCreated, Verdict, WaitsFor,
     };
     use crate::paths::NookDir;
     use crate::protocol::{Response, TaskActivity};
@@ -520,10 +543,10 @@ mod tests {
             name: format!("check {number}"),
             number,
             total: 3,
-            waits_for: OtherTask {
+            waits_for: WaitsFor::Task(OtherTask {
                 project: project.map(|name| name.parse().unwrap()),
                 task: TaskId::new(19),
-            },
+            }),
         }
     }
 

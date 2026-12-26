@@ -264,10 +264,12 @@
       },
       "given_title": "Fix \"it\"",
       "note": "the docs",
+      "account": "00c0ffee",
       "stopped_at_limit": {
         "agent": "claude-code",
         "kind": "five_hours",
         "ends_at_ms": 1700010000123,
+        "account": "00c0ffee",
         "at_ms": 1700000000000,
         "is_last_end": true
       },
@@ -568,10 +570,12 @@
         "needs_agreement": true
       },
       "note": "the docs",
+      "account": "00c0ffee",
       "stopped_at_limit": {
         "agent": "claude-code",
         "kind": "five_hours",
         "ends_at_ms": 1700010000123,
+        "account": "00c0ffee",
         "at_ms": 1700000000000,
         "is_last_end": true
       },
@@ -646,4 +650,15 @@
     "last_operation_ms": 1700000000790,
     "waits_for_user": true
   }
+}
+{
+  "type": "no_room",
+  "no_room": {
+    "reason": "memory is short, and wait_for_memory is true",
+    "short": "memory is short"
+  }
+}
+{
+  "type": "no_room",
+  "no_room": null
 }

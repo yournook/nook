@@ -88,7 +88,9 @@ mod tests {
     }
 
     fn shown(details: &TaskDetails) -> String {
-        let lines = lines(details).into_iter().map(|(_, line)| line + "\n");
+        let lines = lines(details, false)
+            .into_iter()
+            .map(|(_, line)| line + "\n");
         lines.collect()
     }
 

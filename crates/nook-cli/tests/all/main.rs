@@ -6,6 +6,8 @@
 
 #![allow(clippy::duplicate_mod, reason = "the files share the module `common`")]
 
+#[path = "../account.rs"]
+mod account;
 #[path = "../act.rs"]
 mod act;
 #[path = "../after.rs"]
@@ -108,6 +110,8 @@ mod resume_codex;
 mod retry;
 #[path = "../risk.rs"]
 mod risk;
+#[path = "../room.rs"]
+mod room;
 #[path = "../run.rs"]
 mod run;
 #[path = "../run_file.rs"]

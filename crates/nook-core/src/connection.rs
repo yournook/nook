@@ -17,6 +17,7 @@ use tokio::io::{
 };
 use tokio::task::spawn_blocking;
 
+use crate::account::sign_in::{NotAdded, SigningIn};
 use crate::engine::Engine;
 use crate::error::describe;
 use crate::peer::Peer;
@@ -92,7 +93,7 @@ pub(crate) enum Closed {
     /// A subscription could not read the event store. The daemon sent the
     /// error and ended the connection.
     SubscriptionFailed,
-    /// The session that the client was attached to has ended.
+    /// The session or the sign-in that the client was attached to has ended.
     SessionEnded,
     /// The trial that the client started is over, also if the client stopped it.
     TrialOver,
@@ -109,7 +110,7 @@ pub(crate) enum Closed {
 /// when the subscription cannot read the event store.
 ///
 /// A session takes over the connection too, until it ends or the client closes the
-/// connection. So does a trial, which goes on sending while it stops.
+/// connection. So does a sign-in, and a trial, which goes on sending while it stops.
 ///
 /// # Errors
 ///
@@ -153,7 +154,27 @@ pub(crate) async fn serve<S: AsyncRead + AsyncWrite>(
                 return show_each(&mut reader, &mut writer, Changing::Projects(watcher)).await;
             }
             Reply::Session(attachment) => {
-                return converse(&mut reader, &mut writer, attachment).await;
+                let last = async { Response::SessionEnded };
+                return converse(&mut reader, &mut writer, attachment, last).await;
+            }
+            Reply::SignIn(SigningIn {
+                attachment,
+                outcome,
+            }) => {
+                let last = async {
+                    match outcome.added().await {
+                        Ok(account) => Response::AccountAdded(account),
+                        Err(NotAdded { error, says_why }) => {
+                            let code = if says_why {
+                                ErrorCode::SignInFailed
+                            } else {
+                                ErrorCode::RequestFailed
+                            };
+                            Response::error(code, describe(&error))
+                        }
+                    }
+                };
+                return converse(&mut reader, &mut writer, attachment, last).await;
             }
             Reply::Trial(trial) => return show_trial(&mut reader, &mut writer, trial).await,
         };
@@ -216,9 +237,10 @@ impl Changing {
     /// How it is now, and then each time that it has changed.
     async fn next(&mut self) -> Response {
         match self {
-            Self::Usage(watcher) => Response::Usage {
-                usages: watcher.next().await,
-            },
+            Self::Usage(watcher) => {
+                let (usages, accounts) = watcher.next().await;
+                Response::Usage { usages, accounts }
+            }
             Self::Projects(watcher) => Response::Projects(watcher.next().await),
         }
     }
@@ -244,11 +266,12 @@ async fn show_each<R: AsyncRead + Unpin, W: AsyncWrite + Unpin>(
 }
 
 /// Sends what the agent prints and passes on what the client types, until the
-/// session ends or the client closes the connection.
+/// session ends, which the message `last` says, or the client closes the connection.
 async fn converse<R: AsyncRead + Unpin, W: AsyncWrite + Unpin>(
     reader: &mut BufReader<R>,
     writer: &mut W,
     mut attachment: Attachment,
+    last: impl Future<Output = Response>,
 ) -> io::Result<Closed> {
     let keyboard = attachment.keyboard.clone();
     let showing = async {
@@ -258,7 +281,7 @@ async fn converse<R: AsyncRead + Unpin, W: AsyncWrite + Unpin>(
                 pending::<()>().await;
             }
         }
-        write_all(writer, &[Response::SessionEnded]).await?;
+        write_all(writer, &[last.await]).await?;
         Ok(Closed::SessionEnded)
     };
     let typing = async {
@@ -562,11 +585,11 @@ mod tests {
                 )
                 .await
                 .unwrap();
-            // The welcome, the snapshot, the slots, that the project is not stopped, and that
-            // its issues are not read. Then the subscription waits for an event that never
-            // comes.
+            // The welcome, the snapshot, the slots, that the project is not stopped, that its
+            // issues are not read, and that its tasks do not wait for room. Then the subscription
+            // waits for an event that never comes.
             let mut responses = Vec::new();
-            for _ in 0..5 {
+            for _ in 0..6 {
                 let line = lines.next_line().await.unwrap().unwrap();
                 responses.push(serde_json::from_str::<Response>(&line).unwrap());
             }
@@ -578,6 +601,7 @@ mod tests {
             assert!(matches!(responses[2], Response::Slots(_)));
             assert_eq!(responses[3], Response::ProjectStop { stop: None });
             assert_eq!(responses[4], Response::IssueSync { issues: None });
+            assert_eq!(responses[5], Response::NoRoom { no_room: None });
             // A daemon that starts again does not wait for the end of a subscription.
             engine.all_answered().await;
             write.shutdown().await.unwrap();

@@ -149,6 +149,34 @@ mod tests {
     }
 
     #[test]
+    fn homes_share_no_login_no_conversation_and_nothing_about_the_account() {
+        let private = [
+            // Claude Code
+            ".claude.json",
+            ".credentials.json",
+            "history.jsonl",
+            "projects",
+            "sessions",
+            // Codex
+            "auth.json",
+            "archived_sessions",
+        ];
+        let mut names = Vec::new();
+        for kind in Kind::all() {
+            let Some(login) = kind.login() else { continue };
+            names.push(kind.name());
+            for name in login.shared {
+                assert!(!private.contains(name), "{kind:?}: {name}");
+                // One entry of the home itself, so that a link in it leads nowhere else.
+                assert!(!name.contains('/') && *name != "..", "{kind:?}: {name}");
+            }
+            assert_eq!(login.variables().next(), Some(login.home));
+            assert_eq!(login.variables().count(), login.deciding.len() + 1);
+        }
+        assert_eq!(names, ["claude-code", "codex"]);
+    }
+
+    #[test]
     fn only_the_installed_program_suggests_a_kind() {
         for (command, name) in [
             ("claude", "claude-code"),

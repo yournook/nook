@@ -16,7 +16,7 @@ use nook_core::protocol::Request;
 use nook_core::store::EventStore;
 use nook_test_support::{
     Cli, FakeCli, FakeGitHub, TempHome, TestRepo, run_until_stopped, stderr_of, stdout_of,
-    wait_until,
+    wait_until, wait_until_exists,
 };
 use rustix::process::{Pid, Signal, getpgid, kill_process};
 use serde_json::{Value, json};
@@ -247,6 +247,40 @@ fn an_agent_is_sent_back_at_most_three_times_in_a_run_and_the_checks_decide() {
         let path = fs::read_to_string(file).expect("the gate wrote it");
         assert!(path.ends_with(diff), "{path}");
     }
+}
+
+#[test]
+fn a_gate_before_an_end_does_not_wait_for_memory_nor_for_the_turn_of_one_that_does() {
+    let fixture = Fixture::new(&[("lint", "", "during = true\nexclusive = true")]);
+    let _stop = StopDaemon(&fixture.home);
+    let go = |id: &str| format!("{}/go-{id}", fixture.home.path().display());
+    let waits = wait_until_exists(&format!("\"{}\"", go("$NOOK_TASK_ID")));
+    fixture
+        .agent
+        .will_call(&[bash(&format!("{waits}; echo x > work"))]);
+    for _ in 0..2 {
+        fixture.nook(&["run", "do it"], 0);
+    }
+    fixture.home.set_room(100_000_000_000, true);
+
+    // The agent of task 1 works, so only the gate after the end waits.
+    fs::write(go("2"), "").expect("the file is written");
+    wait_until(LONG, || {
+        let printed = fixture.nook(&["status", "--json"], 0);
+        let status: Value = serde_json::from_str(&printed).expect("the output is JSON");
+        let waits_for = &status["tasks"][1]["waiting_check"]["waits_for"];
+        let is_waiting = *waits_for == json!({ "memory": true });
+        is_waiting.then_some(()).ok_or(status)
+    });
+    assert_eq!(fixture.ran(), ["lint during"]);
+
+    // That one waits because the agent works, so the agent must not wait for it.
+    fs::write(go("1"), "").expect("the file is written");
+    let expected = ["lint during", "lint during", "lint after", "lint after"];
+    wait_until(LONG, || {
+        let ran = fixture.ran();
+        (ran == expected).then_some(()).ok_or(ran)
+    });
 }
 
 #[test]

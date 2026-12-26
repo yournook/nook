@@ -58,6 +58,7 @@ The heading says how many operations Nook refused and how many others there were
 
 - **In the order it was asked.** If you asked for more than one thing, the end of the text has one row for each part, the first one first: who wrote it, for which run, and its first line. The text of an issue is from `the issue`.
 - **For the next automatic retry.** What you [added for it](prompt.md) is above the runs, under `from the user, for the next run`. Once the retry has started, it is with that run.
+- **The account.** If you have [several accounts](accounts.md) of an agent, or a run of the task used another one than `default`, each run says which one it used, such as `run 1  claude  account work`.
 - **What Nook added.** An agent can get more than your prompt, because its `prompt` in `nook.toml` is [a text around it](agents.md), and because Nook tells an agent that works alone [how to leave a note](notes.md). What came before your prompt is above it, and what came after is below it, so you read both in the order in which the agent got them:
 
   ```text

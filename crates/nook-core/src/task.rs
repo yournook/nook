@@ -16,6 +16,7 @@ use rusqlite::types::{Assign, FromSql, FromSqlError, FromSqlResult, ToSql, Value
 use serde::{Deserialize, Serialize};
 
 use crate::Error;
+use crate::account::AccountId;
 use crate::activity::Activity;
 use crate::dependency::{Blocker, Holder};
 use crate::earlier::Earlier;
@@ -25,6 +26,7 @@ use crate::event::{
 };
 use crate::issue::Issue;
 use crate::pattern::PathPattern;
+use crate::protocol::NoRoom;
 use crate::pull_request::{self, Problem, PullRequestStatus, PullRequestUnreachable, Readiness};
 use crate::queue::{Priority, PrioritySource, Turn};
 use crate::retry::auto::AutoRetries;
@@ -256,6 +258,9 @@ pub struct LimitStop {
     /// The limit.
     #[serde(flatten)]
     pub limit: ReachedLimit,
+    /// The account whose limit it is, or `None` for the one that every agent finds by itself.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub account: Option<AccountId>,
     /// When the agent stopped. What it told about its usage before that is old.
     #[serde(rename = "at_ms", with = "unix_millis")]
     pub at: SystemTime,
@@ -381,6 +386,10 @@ pub struct Task {
     /// The first line of the last note that an agent left, until a person decides about
     /// the task.
     pub note: Option<String>,
+    /// The account that its last agent used, or `None` for the one that every agent finds by
+    /// itself.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub account: Option<AccountId>,
     /// The limit of the plan at which its agent stopped, until an agent of the task ends in
     /// another way.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -395,6 +404,10 @@ pub struct Task {
     /// it: only the daemon that runs it knows.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub activity: Option<Activity>,
+    /// What the machine lacks, if the task is queued and waits for that. Only a client that
+    /// follows the project knows it, see [`LiveTasks`](crate::subscription::LiveTasks).
+    #[serde(skip)]
+    pub no_room: Option<Box<NoRoom>>,
 }
 
 impl Task {
@@ -581,10 +594,12 @@ pub(crate) mod samples {
             issue_change: IssueChange::default(),
             given_title: None,
             note: None,
+            account: None,
             stopped_at_limit: None,
             retries: AutoRetries::default(),
             start_failed: None,
             activity: None,
+            no_room: None,
         }
     }
 }

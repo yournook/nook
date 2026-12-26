@@ -60,6 +60,37 @@ async fn a_worktree_behind_a_link_loses_its_files_too() {
     assert_eq!(left, 0);
 }
 
+/// What was not committed is still on the disk that is away.
+#[tokio::test]
+async fn a_task_whose_worktree_is_on_a_disk_that_is_away_is_not_dropped() {
+    let fixture = Fixture::new();
+    let task = fixture.run("echo mine > code").await;
+    fs::write(task.worktree.join("note"), "left").unwrap();
+    let away = fixture.home.path().join("away");
+    fs::rename(&task.worktree, &away).unwrap();
+    let disk = fixture.home.path().join("disk");
+    std::os::unix::fs::symlink(disk, &task.worktree).unwrap();
+
+    let refused = fixture.scheduler.drop_task(project(), id(1), None).await;
+
+    let refused = refused.unwrap_err().to_string();
+    let worktree = task.worktree.display();
+    let says = format!(
+        "the worktree {worktree} was not removed, because nobody can tell what is not committed \
+         in it: the link {worktree} cannot be followed: "
+    );
+    assert!(refused.starts_with(&says), "{refused}");
+    assert_eq!(fixture.task().state, TaskState::Passed);
+
+    // The disk is back, and the work with it.
+    fs::remove_file(&task.worktree).unwrap();
+    fs::rename(&away, &task.worktree).unwrap();
+    let dropped = fixture.scheduler.drop_task(project(), id(1), None).await;
+    dropped.unwrap();
+    assert!(!task.worktree.exists());
+    fixture.repo.git(&["cat-file", "-e", "nook/1:note"]);
+}
+
 /// Without a teardown, nothing else can have made the file, so it can be work of the agent.
 #[tokio::test]
 async fn what_a_process_writes_while_it_is_stopped_is_not_lost() {

@@ -2,6 +2,7 @@
 //! file here, and those of its events next to its code. The golden files are made of them.
 
 mod account;
+mod behind;
 mod changes;
 mod ci_rerun;
 mod conversation;
@@ -58,6 +59,7 @@ pub(super) fn features() -> Vec<(&'static str, Samples)> {
         // One line for each feature, sorted by name.
         ("account", account::all()),
         ("agent", Samples::of_events(crate::agent::event::samples::all())),
+        ("behind", behind::all()),
         ("changes", changes::all()),
         ("check", Samples::of_events(crate::check::event::samples::all())),
         ("ci_rerun", ci_rerun::all()),

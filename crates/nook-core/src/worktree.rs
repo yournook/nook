@@ -55,6 +55,7 @@ mod away;
 mod clean;
 mod drop_task;
 pub(crate) mod event;
+mod gone;
 mod prepare;
 pub(crate) mod protocol;
 pub(crate) mod reclaim;
@@ -67,7 +68,11 @@ pub(crate) use clean::{
     branch_commit, canonical, delete_branch, has_worktree, is_locked, worktrees_on,
 };
 pub use drop_task::DropOutcome;
-pub(crate) use drop_task::{Place, close_merged, drop_again, drop_task, was_branch_deleted};
+pub(crate) use drop_task::{
+    HAS_WORKTREE, Place, close_merged, drop_again, drop_task, was_branch_deleted,
+    why_drop_by_itself,
+};
+pub(crate) use gone::is_gone;
 pub use prepare::{Preparation, prepare};
 pub(crate) use prepare::{place_files, set_up_again};
 pub use protocol::Ended;

@@ -886,6 +886,39 @@ fn a_worktree_that_is_gone_is_cleaned_and_the_teardown_is_missed() {
     assert_eq!(fixture.seen(), None);
 }
 
+/// What was not committed is still on the disk that is away.
+#[test]
+fn a_worktree_whose_disk_is_away_is_not_cleaned() {
+    let mut fixture = Fixture::new();
+    let task = fixture.task_with_worktree("nook/1", &TO_PASSED);
+    std::fs::write(task.worktree.join("note"), "mine").unwrap();
+    let away = fixture.home.path().join("away");
+    std::fs::rename(&task.worktree, &away).unwrap();
+    let disk = fixture.home.path().join("disk");
+    std::os::unix::fs::symlink(disk, &task.worktree).unwrap();
+    let before = fixture.refs_and_worktrees();
+
+    let refused = fixture.clean(&task).unwrap_err().to_string();
+
+    let worktree = task.worktree.display();
+    let says = format!(
+        "the worktree {worktree} was not removed, because nobody can tell what is not committed \
+         in it: the link {worktree} cannot be followed: "
+    );
+    assert!(refused.starts_with(&says), "{refused}");
+    assert_eq!(fixture.refs_and_worktrees(), before);
+    assert_eq!(fixture.store.task(task.id).unwrap(), task);
+
+    // The disk is back, and the work with it.
+    std::fs::remove_file(&task.worktree).unwrap();
+    std::fs::rename(&away, &task.worktree).unwrap();
+    let refused = fixture.clean(&task).unwrap_err().to_string();
+    assert!(refused.contains("note"), "{refused}");
+    std::fs::remove_file(task.worktree.join("note")).unwrap();
+    let cleaned = fixture.clean(&task).unwrap();
+    assert_eq!(cleaned.outcome, Outcome::BranchDeleted);
+}
+
 #[test]
 fn a_task_stays_if_the_daemon_stops_before_its_teardown_has_ended() {
     let mut fixture = Fixture::new();

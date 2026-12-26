@@ -14,6 +14,7 @@
 //! What a feature records is next to the data of its events, in the `event.rs` of the
 //! feature.
 
+mod change_all;
 mod create_all;
 #[cfg(test)]
 pub(crate) mod fixture;

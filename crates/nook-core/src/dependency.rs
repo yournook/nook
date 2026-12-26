@@ -13,6 +13,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::issue::known::IssueRef;
 use crate::task::{Task, TaskId, TaskState};
+use crate::text::one_line;
 
 /// An issue on GitHub that blocks the issue of a task.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -75,6 +76,8 @@ impl Blocker {
     }
 }
 
+/// Names the issue with its status: `#5 (open)`. It is safe to print, although the status can
+/// be the text of an error from GitHub.
 impl fmt::Display for Blocker {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let status = match &self.status {
@@ -82,7 +85,7 @@ impl fmt::Display for Blocker {
             BlockerStatus::Open => "open",
             BlockerStatus::Completed { .. } => "closed",
             BlockerStatus::NotPlanned => "closed as not planned",
-            BlockerStatus::Unreadable { why } => why,
+            BlockerStatus::Unreadable { why } => &one_line(why),
         };
         write!(f, "{} ({status})", self.issue)
     }
@@ -189,7 +192,8 @@ pub fn holders(
 }
 
 /// Says what a task waits for that `holders` hold back and whose issue `blocked_by` blocks,
-/// such as `waits for task 12 (failed), task 13 (running, #4 on GitHub), #5 (open)`.
+/// such as `waits for task 12 (failed), task 13 (running, #4 on GitHub), #5 (open)`. It is
+/// safe to print, as [`Blocker`] is.
 #[must_use]
 pub fn describe(holders: &[Holder], blocked_by: &[Blocker]) -> String {
     let tasks = holders.iter().map(|holder| holder.describe(blocked_by));
@@ -319,6 +323,22 @@ mod tests {
             "waits for task 1 (running), task 2 (running, #4 on GitHub), #5 (open), \
              #7 (closed as not planned), a/b#8 (GitHub does not show it)"
         );
+    }
+
+    #[test]
+    fn an_error_from_github_cannot_change_what_the_terminal_shows() {
+        let blocked_by = [Blocker {
+            issue: IssueRef {
+                repository: None,
+                number: 8,
+            },
+            status: BlockerStatus::Unreadable {
+                why: "gone\u{1b}[2J\nfor good".to_owned(),
+            },
+        }];
+        let expected = r"waits for #8 (gone\u{1b}[2J for good)";
+        assert_eq!(describe(&[], &blocked_by), expected);
+        assert_eq!(describe_stuck(&[], &blocked_by, &[]), expected);
     }
 
     #[test]

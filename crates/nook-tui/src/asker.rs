@@ -18,6 +18,7 @@ use nook_core::task::TaskId;
 
 use crate::Message;
 use crate::agree::AboutSync;
+use crate::behind::AboutBehind;
 use crate::daemon::Access;
 use crate::form::Purpose;
 use crate::project_form::{Change, Changed};
@@ -65,6 +66,8 @@ pub(crate) enum Then {
         project: ProjectName,
         purpose: Purpose,
     },
+    /// The tasks behind another one, or what became of them.
+    Behind(AboutBehind),
     /// What became of the projects that the dialog changed.
     Project { form: u64, change: Change },
     /// Whether a conversation about `task` has begun.

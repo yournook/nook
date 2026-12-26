@@ -162,6 +162,32 @@ async fn the_label_makes_the_task_that_nook_run_makes_and_only_one() {
 }
 
 #[tokio::test]
+async fn an_old_git_is_named_once_and_the_issues_get_their_tasks_with_a_newer_one() {
+    let mut fixture = Fixture::with_a_full_queue(SYNC).await;
+    let bin = fixture.home.path().join("github/bin");
+    let old = "#!/bin/sh\necho 'git version 2.42.4'\n";
+    write_executable(&bin.join("git"), old);
+    let other = LabeledIssue { number: 8, ..OLD };
+    fixture.follow(&[OLD, other]).await;
+
+    let problem = fixture.sync().problem.unwrap();
+    let expected =
+        "no issue gets a task: Git 2.42.4 is too old for Nook, which needs 2.43 or later";
+    assert!(problem.starts_with(expected), "{problem}");
+    assert_eq!(fixture.left_out(), Vec::<String>::new());
+    assert_eq!(fixture.tasks(), Vec::<String>::new());
+
+    // Without an issue that waits for a task, there is nothing to say.
+    fixture.follow(&[]).await;
+    assert_eq!(fixture.sync().problem, None);
+
+    fs::remove_file(bin.join("git")).unwrap();
+    fixture.follow(&[OLD, other]).await;
+    assert_eq!(fixture.sync().problem, None);
+    assert_eq!(fixture.tasks(), ["2 queued", "3 queued"]);
+}
+
+#[tokio::test]
 async fn only_members_of_the_repository_start_a_task_with_a_label() {
     let mut fixture = Fixture::with_a_full_queue(SYNC).await;
     let roles = [

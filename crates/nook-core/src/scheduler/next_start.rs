@@ -102,7 +102,7 @@ impl Scheduler {
     /// Starts the task `id`, or lets it wait for a slot, unless it is not to start as `planned`
     /// anymore. Records why if it cannot start.
     fn start_planned(&self, project: &ProjectName, id: TaskId, planned: NextStart) {
-        let started = self.run_again(project, id, |task, history, _, config| {
+        let started = self.run_again_by_itself(project, id, |task, history, _, config| {
             if task.planned_start() != Some(planned) {
                 return Err(Error::other(
                     "something else happened to the task meanwhile",

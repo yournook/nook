@@ -28,6 +28,7 @@
 //! │                                    # agent of the run <n> is about to end
 //! │   ├── setup-<task-id>           # the setup has to run again, because Nook
 //! │                                    # removed output that it may have made
+//! │   ├── gitconfig-<task-id>       # keeps the Git of its agent from pushing
 //! │   ├── trial-left.json           # what the trials of the gates left running
 //! │   ├── logs/<task-id>/               # setup, agent, check-1, check-2, …
 //! │                                    # each as <name>.stdout, <name>.stderr,
@@ -262,6 +263,12 @@ impl NookDir {
         self.project_dir(project).join(format!("setup-{id}"))
     }
 
+    /// The configuration that the Git of the agent of task `id` reads first.
+    #[must_use]
+    pub(crate) fn git_config_of_agent(&self, project: &ProjectName, id: TaskId) -> PathBuf {
+        self.project_dir(project).join(format!("gitconfig-{id}"))
+    }
+
     /// The directory for the temporary files of task `id`. It is short, because programs make
     /// sockets in it, whose path can have 103 bytes on macOS.
     #[must_use]
@@ -346,6 +353,10 @@ mod tests {
         assert_eq!(
             nook.setup_again(&project, TaskId::new(7).unwrap()),
             Path::new("/n/projects/app/setup-7")
+        );
+        assert_eq!(
+            nook.git_config_of_agent(&project, TaskId::new(7).unwrap()),
+            Path::new("/n/projects/app/gitconfig-7")
         );
         assert_eq!(
             nook.during(&project, TaskId::new(7).unwrap(), 2),

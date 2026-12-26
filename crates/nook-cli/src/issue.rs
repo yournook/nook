@@ -56,7 +56,7 @@ fn sync(daemon: &Address) -> anyhow::Result<()> {
     };
     terminal::print(&format!("{tasks}\n{}", issues_text(&issues, now)))?;
     if issues.problem.is_some() {
-        bail!("not everything could be read");
+        bail!("not everything could be read, or no issue can get a task");
     }
     Ok(())
 }

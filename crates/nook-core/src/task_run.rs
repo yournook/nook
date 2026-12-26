@@ -559,7 +559,8 @@ impl TaskRun<'_> {
     /// checks, and Nook itself do not get it.
     async fn environment_of_agent(&self, task: &Task) -> Result<Environment, Error> {
         let (environment, worktree) = (self.environment.clone(), task.worktree.clone());
-        spawn_blocking(move || without_push(&environment, &worktree))
+        let first = self.nook.git_config_of_agent(self.project, task.id);
+        spawn_blocking(move || without_push(&environment, &worktree, &first))
             .await
             .expect("reading the remotes does not panic")
     }

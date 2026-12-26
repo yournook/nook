@@ -222,11 +222,15 @@ impl Teardown<'_> {
     }
 
     /// Removes what is left of `task`, whose worktree is gone: its processes, its temporary
-    /// files, unless something [can still need them](left::remove::NeededBy), and the note that its setup has to run again. Does nothing if it is gone too.
+    /// files, unless something [can still need them](left::remove::NeededBy), the configuration
+    /// for the Git of its agent, and the note that its setup has to run again. Does nothing if it
+    /// is gone too.
     pub(super) fn remove_rest(&self, store: &EventStore, task: &Task) {
         // Usually there is none.
         let _ = fs::remove_file(self.nook.setup_again(self.project, task.id));
         let needed_by = left::remove::stop_left(self.nook, self.project, store, task);
+        // Not before what the agent left is stopped. A task without an agent has none.
+        let _ = fs::remove_file(self.nook.git_config_of_agent(self.project, task.id));
         left::remove::remove_temporary(self.nook, self.project, task.id.into(), needed_by);
     }
 }

@@ -76,6 +76,8 @@ mod mutants_script;
 mod note;
 #[path = "../notify.rs"]
 mod notify;
+#[path = "../old_git.rs"]
+mod old_git;
 #[path = "../other_machine.rs"]
 mod other_machine;
 #[path = "../output.rs"]

@@ -5,6 +5,7 @@ use super::*;
 use crate::event::Event;
 use crate::fix::Fault;
 use crate::room::tests::Fake;
+use crate::scheduler::old_git::tests::{TOO_OLD, put_old_git};
 use tokio::time::timeout;
 
 const MORE: &str = "echo more > added";
@@ -249,6 +250,22 @@ async fn the_pull_request_opens_after_the_merge_with_only_its_own_changes() {
         let problems = fixture.second().pull_request_problems().len();
         assert_eq!(problems, 0, "{how:?}");
     }
+}
+
+/// Only a person who asks for an update is told about it.
+#[tokio::test]
+async fn an_old_git_does_not_keep_nook_from_the_update_before_a_push() {
+    let mut fixture = Fixture::with_pull_request("echo mine > code").await;
+    fixture.pass_after(&[1], MORE).await;
+    put_old_git(&fixture.home.path().join("github/bin"));
+    let refused = fixture.update_error(2).await;
+    assert!(refused.starts_with(TOO_OLD), "{refused}");
+    let _pushes = fixture.push_unasked();
+
+    fixture.merge_and_ask(1, Merge::Squash).await;
+
+    let task = fixture.until(|task| task.pull_request.is_some()).await;
+    assert_eq!(task.runs, 2);
 }
 
 #[tokio::test]

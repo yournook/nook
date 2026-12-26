@@ -178,7 +178,7 @@ async fn a_merged_task_with_a_file_that_cannot_be_deleted_loses_its_branch_too()
 
 /// Merges task 1 while another task runs, and returns its reason. The branch is gone, and the
 /// other task must not take that for a change of its agent.
-async fn merged_while_another_runs(fixture: &mut Fixture) -> String {
+pub(super) async fn merged_while_another_runs(fixture: &mut Fixture) -> String {
     let go = fixture.home.path().join("go");
     let started = fixture.home.path().join("started");
     let script = format!(

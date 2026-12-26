@@ -18,7 +18,7 @@ use nook_core::task::{Task, TaskId, TaskState};
 use nook_core::transition::Trigger;
 use nook_core::worktree::{self, Preparation};
 use nook_test_support::{
-    TempHome, TestRepo, kill_process_group, live_processes_in_group, run_until_stopped,
+    TempHome, TestRepo, git, kill_process_group, live_processes_in_group, run_until_stopped,
 };
 
 const MINIMAL: &str = r#"
@@ -364,6 +364,61 @@ fn what_is_there_before_setup_is_recorded_as_made_only_if_nobody_can_have_worked
         fs::write(fixture.task.worktree.join("work"), "x").unwrap();
         fixture.prepare().unwrap();
         assert_eq!(made(&fixture), [PathBuf::from("made")]);
+    }
+}
+
+/// A person can have worked there between two setups, and an agent before the last one.
+#[test]
+fn only_the_commits_that_a_setup_brings_into_a_submodule_before_any_agent_are_recorded() {
+    let brought = |fixture: &Fixture| fixture.last_prepared().unwrap().in_submodules;
+    for fails in [false, true] {
+        let mut fixture = Fixture::new("");
+        let library = TestRepo::init(fixture.outside("library"));
+        library.write("file", "x\n").commit("a library");
+        let allow = ["-c", "protocol.file.allow=always"];
+        let library = library.path().to_str().unwrap();
+        let add = ["submodule", "--quiet", "add", library, "sub"];
+        fixture.repo.git(&[&allow[..], &add].concat());
+        fixture.repo.commit("add a submodule");
+        let worktree = fixture.task.worktree.clone();
+        git(&worktree, &["reset", "--quiet", "--hard", "main"]);
+        // An agent of Nook that runs this test cannot push to `origin`, see `no_push`.
+        let fill_in = "git -c protocol.file.allow=always submodule --quiet update --init && \
+                       { ! git -C sub config remote.origin.url || \
+                       git -C sub remote rename origin library; }";
+        fixture.config.setup = Some(fill_in.to_owned());
+        if !fails {
+            fixture.prepare().unwrap();
+            assert_eq!(brought(&fixture), Vec::<String>::new(), "the remote has it");
+        }
+
+        let make = "git -c user.name=a -c user.email=a@example.com -C sub commit-tree -p HEAD -m";
+        let set_up = |fixture: &mut Fixture, branch: &str, then: &str| {
+            fixture.config.setup = Some(format!(
+                "{fill_in} && git -C sub branch {branch} $({make} {branch} 'HEAD^{{tree}}'); {then}"
+            ));
+            let is_ok = fixture.prepare().is_ok();
+            let commit = git(&worktree.join("sub"), &["rev-parse", branch]);
+            (is_ok, commit.trim().to_owned())
+        };
+        if fails {
+            let (is_ok, first) = set_up(&mut fixture, "first", "exit 1");
+            assert!(!is_ok);
+            assert_eq!(brought(&fixture), [first]);
+            continue;
+        }
+
+        let (_, first) = set_up(&mut fixture, "first", "");
+        assert_eq!(brought(&fixture), [&*first]);
+        let theirs = ["commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", "theirs"];
+        let theirs = git(&worktree.join("sub"), &theirs);
+        git(&worktree.join("sub"), &["branch", "theirs", theirs.trim()]);
+        let (_, second) = set_up(&mut fixture, "second", "");
+        assert_eq!(brought(&fixture), [&*first, &second]);
+
+        fixture.has_run = true;
+        set_up(&mut fixture, "third", "");
+        assert_eq!(brought(&fixture), [first, second]);
     }
 }
 

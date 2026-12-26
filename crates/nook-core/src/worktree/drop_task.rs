@@ -12,8 +12,10 @@ use super::clean::{
     with_details, worktrees_on,
 };
 use super::gone::is_gone;
+use super::kept::KEPT;
 use super::protocol::{Ended, Problems};
 use super::rest::LEFT;
+use super::submodules::give_back_modules;
 use super::teardown::{Teardown, tear_down};
 use crate::Error;
 use crate::commit::commit;
@@ -249,7 +251,8 @@ pub(crate) fn was_branch_deleted(task: &Task) -> bool {
     let details = task.reason.strip_prefix(&merged_reason(pull_request));
     let is_about_something_else = |details: &str| {
         let details = details.strip_prefix(" (");
-        details.is_some_and(|it| it.starts_with("the teardown ") || it.starts_with(LEFT))
+        let problems = ["the teardown ", LEFT, KEPT];
+        details.is_some_and(|it| problems.iter().any(|problem| it.starts_with(problem)))
     };
     task.state == TaskState::Merged
         && details.is_some_and(|details| details.is_empty() || is_about_something_else(details))
@@ -288,9 +291,9 @@ fn close_worktree(
     place: &Place<'_>,
     task: &Task,
 ) -> Result<(DropOutcome, Problems), Error> {
-    let closed = save_and_remove(store, place, task)?;
+    let (outcome, problems) = save_and_remove(store, place, task)?;
     place.teardown.remove_rest(store, task);
-    Ok(closed)
+    Ok((outcome, problems.with_kept(place.repo, &task.worktree)))
 }
 
 fn save_and_remove(
@@ -327,6 +330,7 @@ fn save_and_remove(
         return Ok(no_worktree);
     };
     let git = TaskGit::open(&task.worktree, place.index.clone())?;
+    give_back_modules(git.git_dir());
     let settings = history.settings(place.loaded).config.worktree;
     let left_out = LeftOut::new(&settings, history.placed.as_ref());
     let copies = untouched_copies(&git, task, history, left_out.placed())?;

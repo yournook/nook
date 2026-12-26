@@ -141,12 +141,12 @@ pub fn clean(
         // waited, and the new state must not be recorded from an old one.
         (task, trigger) = cleanable(store, id)?;
         let history = unrecorded::complete(store, repo, &task)?;
-        let removed =
+        let (outcome, problems) =
             remove_worktree_and_branch(store, repo, index, &task, base, &history, teardown)?;
         if let Some(teardown) = teardown {
             teardown.remove_rest(store, &task);
         }
-        removed
+        (outcome, problems.with_kept(repo, &task.worktree))
     };
     let reason = with_details(outcome.to_string(), problems.details());
     let change = StateChanged::new(task.state, trigger, reason)?;
@@ -213,6 +213,7 @@ fn remove_worktree_and_branch(
                    committed in it; delete the directory yourself if you need nothing in it";
         let gone = || not_removed(&task.worktree, why);
         let git = git.insert(TaskGit::reopen_or(gone, repo, &task.worktree, index)?);
+        submodules::give_back_modules(git.git_dir());
         let prepared = history.placed.as_ref();
         let unchanged =
             prepared.map_or_default(|prepared| prepared::unchanged(prepared, &task.worktree));
@@ -270,24 +271,24 @@ pub(super) fn forgotten(
 /// Git has to be forced if one of the files cannot be moved away, such as one in a read-only
 /// directory. So everything that Git would refuse is looked for right before, with `git`, which is
 /// `None` if the directory of the worktree is gone. Git also refuses a worktree with submodules.
-/// Only a [teardown](tear_down) removes one. `made_at` is as for [`submodules::check`].
+/// Only a [teardown](tear_down) removes one. `before` is as for [`submodules::look`].
 pub(super) fn remove_worktree(
     repo: &Path,
     worktree: &Path,
     git: Option<&TaskGit>,
     untracked_prepared: &[PathBuf],
-    made_at: Option<&str>,
+    before: &[String],
     keeper: Option<Keeper<'_>>,
 ) -> Result<Option<String>, Error> {
     let Some(git) = git else {
-        return submodules::remove_gone(repo, worktree, made_at, keeper);
+        return submodules::remove_gone(repo, worktree, before, keeper);
     };
     let mut left = None;
     prepared::set_aside(worktree, untracked_prepared, |stuck| {
         let options: &[&str] = if stuck.is_empty() {
             &[]
         } else {
-            check_removable(git, stuck, made_at, keeper)?;
+            check_removable(git, stuck, before, keeper)?;
             &["--force"]
         };
         left = remove_listed(repo, options, worktree, keeper)?;
@@ -449,7 +450,7 @@ mod tests {
         fs::set_permissions(&mods, fs::Permissions::from_mode(0o500)).unwrap();
         let git = TaskGit::open(&worktree, home.path().join("index")).unwrap();
         let prepared = [PathBuf::from("mods/file")];
-        let remove = || remove_worktree(repo.path(), &worktree, Some(&git), &prepared, None, None);
+        let remove = || remove_worktree(repo.path(), &worktree, Some(&git), &prepared, &[], None);
 
         fs::write(worktree.join("code"), "changed").unwrap();
         let error = remove().unwrap_err().to_string();

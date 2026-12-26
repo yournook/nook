@@ -83,9 +83,6 @@ pub(crate) struct History {
     /// The commit that the task branch started at. `None` if nook has not
     /// created the branch, or was killed before it recorded that.
     pub(crate) base_commit: Option<String>,
-    /// What `base_commit` was when the worktree was made, before any agent was in it. A later one
-    /// can have work of this task that was merged meanwhile.
-    pub(crate) made_at: Option<String>,
     /// The tasks whose changes that commit has, because this one needs them.
     pub(crate) contains: Vec<TaskId>,
     /// The commits of the base branch that the task started with or may have merged since.
@@ -279,7 +276,6 @@ impl History {
             Event::ConfigRecorded(config) => self.take_config(config),
             Event::StartFound(built_on) => self.starts.push(built_on),
             Event::WorktreeCreated(created) => {
-                self.made_at = Some(created.base_commit.clone());
                 self.base_commit = Some(created.base_commit);
                 self.contains = created.contains;
                 self.bases.add(created.from_github);
@@ -1076,8 +1072,6 @@ mod tests {
         let taken = history(vec![created, Event::ChangesTaken(sample_built_on())]);
         assert_eq!(taken.base_commit, Some(sample_built_on().start));
         assert_eq!(taken.contains, [TaskId::new(1).unwrap()]);
-        // No agent was in the worktree then.
-        assert_eq!(taken.made_at.as_deref(), Some("ba5e"));
     }
 
     #[test]

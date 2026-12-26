@@ -1,7 +1,7 @@
 //! Preparing a worktree: copying files, linking directories, and running
 //! `worktree.setup`.
 
-use std::collections::HashSet;
+use std::collections::{BTreeSet, HashSet};
 use std::fs::{self, DirBuilder};
 use std::future::ready;
 use std::io;
@@ -14,6 +14,7 @@ use std::time::Duration;
 use tokio::process::Command;
 use tokio::task::spawn_blocking;
 
+use super::submodules;
 use super::tracked::{Tracked, named};
 use crate::Error;
 use crate::config;
@@ -63,7 +64,8 @@ pub struct Preparation<'a> {
 ///
 /// The copies and links are recorded in `store` for [`clean`](super::clean()), before setup
 /// runs and again after it if setup changed them. What setup made and Git does not ignore is
-/// recorded then too, because it is no part of the change of the task.
+/// recorded then too, because it is no part of the change of the task. So are the commits that it
+/// brought into the submodules and that no remote is known to have, unless an agent has run.
 ///
 /// After an earlier preparation that did not finish, everything is done again,
 /// and setup runs from the start. A copy that was edited since is kept, and so is a
@@ -260,9 +262,16 @@ async fn set_up(
         return Ok(SetupEnd::Succeeded);
     };
     let others = made_by_others(preparation, &before).await?;
-    let ended = run_setup(supervisor, store, preparation, (setup, line), cancel).await;
+    let there = named_in_submodules(preparation).await;
+    let run = run_setup(supervisor, store, preparation, (setup, line), cancel);
+    // It is large, and everything that waits for this would have it in its own future.
+    let ended = Box::pin(run).await;
     // Setup may fill in a copied file, and that is not the agent's work.
     let mut after = prepared::scan(repo, &task.worktree, config, kept);
+    // What was there before can be the work of a person, who tries it again after a failure.
+    let now = named_in_submodules(preparation).await;
+    let brought = now.difference(&there).cloned();
+    after.in_submodules.extend(brought);
     let worktree = task.worktree.clone();
     // Also after a setup that failed, so that the worktree can be removed.
     let found = spawn_blocking(move || made::find(&worktree, &others))
@@ -306,6 +315,26 @@ async fn made_by_others(
         others.extend(there.expect("looking for files does not panic")?);
     }
     Ok(others)
+}
+
+/// The commits that have a [name now](submodules::named) in a submodule of the worktree of
+/// `preparation`. None if an agent has run in it, because it can have made them, and none if nobody
+/// can tell. The worktree then stays later if one of them is nowhere else.
+async fn named_in_submodules(preparation: &Preparation<'_>) -> BTreeSet<String> {
+    if preparation.has_run {
+        return BTreeSet::new();
+    }
+    let worktree = preparation.task.worktree.clone();
+    // Listing the submodules needs none, so Git never writes it.
+    let index = preparation.logs.join("submodules.index");
+    spawn_blocking(move || submodules::named(&worktree, index))
+        .await
+        .expect("looking into submodules does not panic")
+        .inspect_err(|error| {
+            let error = describe(error);
+            tracing::warn!(error, "could not look into the submodules");
+        })
+        .unwrap_or_default()
 }
 
 /// Copies and links into `worktree` what `config` says, except for the copies in `kept`.

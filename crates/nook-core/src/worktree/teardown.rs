@@ -9,6 +9,7 @@ use tokio::runtime::Handle;
 
 use super::away;
 use super::clean::{check_no_changes, not_removed, remove_worktree};
+use super::kept;
 use super::protocol::Problems;
 use super::rest::Keeper;
 use super::submodules;
@@ -16,12 +17,9 @@ use crate::Error;
 use crate::config;
 use crate::environment::Environment;
 use crate::error::{describe, describe_exit};
-use crate::event::WorktreePrepared;
 use crate::left;
 use crate::limit;
 use crate::paths::NookDir;
-use crate::prepared;
-use crate::private;
 use crate::project::ProjectName;
 use crate::step::{self, End, Surroundings};
 use crate::store::EventStore;
@@ -68,10 +66,10 @@ pub struct Teardown<'a> {
 /// # Errors
 ///
 /// Fails if the worktree cannot be removed, as when something other than the paths
-/// `untracked_prepared` is not committed. Also fails if the daemon stops meanwhile, or if somebody
-/// makes a commit in a submodule that is nowhere else. The worktree then stays, so the teardown
-/// runs again the next time. After such a commit, the worktree [gets its files
-/// back](Teardown::put_back).
+/// `untracked_prepared` is not committed. Also fails if the daemon stops meanwhile. The worktree
+/// then stays, so the teardown runs again the next time. If somebody makes a commit in a submodule
+/// during the teardown that is nowhere else, the worktree goes all the same, and everything in it
+/// is [kept](kept).
 pub(super) fn tear_down(
     store: &mut EventStore,
     repo: &Path,
@@ -83,8 +81,9 @@ pub(super) fn tear_down(
     let worktree = &task.worktree;
     let keeper = teardown.map(|teardown| teardown.keeper(task));
     let history = store.history(task.id)?;
-    let made_at = history.made_at.as_deref();
-    let remove = || remove_worktree(repo, worktree, git, untracked_prepared, made_at, keeper);
+    let placed = history.placed.as_ref();
+    let before = placed.map_or_default(|placed| &*placed.in_submodules);
+    let remove = || remove_worktree(repo, worktree, git, untracked_prepared, before, keeper);
     let Some(teardown) = teardown else {
         return remove().map(|left| Problems {
             teardown_failure: None,
@@ -102,25 +101,27 @@ pub(super) fn tear_down(
             left,
         });
     };
-    let submodules = check_removable(git, untracked_prepared, made_at, keeper)?;
+    let submodules = check_removable(git, untracked_prepared, before, keeper)?;
     let teardown_failure = match &teardown.config {
         Some(config) => teardown.run(config, store, task)?,
         None => None,
     };
     teardown.empty(store, task);
-    // Somebody can have worked in it meanwhile.
-    if teardown.config.is_none() {
-        check_removable(git, untracked_prepared, made_at, keeper)?;
+    // Somebody can have worked in it meanwhile. Once the teardown has run, the worktree goes in
+    // every case. Everything of the task is committed, so only files that the teardown left are
+    // lost. But a commit in a submodule is on no branch of the repository.
+    let doubts = if teardown.config.is_none() {
+        check_removable(git, untracked_prepared, before, keeper)?;
+        Vec::new()
     } else {
-        // Everything of the task is committed, so only files that the teardown left are lost. But
-        // a commit in a submodule is on no branch of the repository.
-        submodules::check(git, &submodules, made_at, keeper).map_err(|error| {
-            let placed = history.placed.as_ref();
-            let done = teardown.put_back(task, git, &submodules, placed);
-            Error::other(format!("{}; {done}", describe(&error)))
-        })?;
-    }
-    let left = away::remove(repo, worktree, git.git_dir(), teardown.keeper(task))?;
+        submodules::look(git, &submodules, before, keeper)
+    };
+    let left = if doubts.is_empty() {
+        away::remove(repo, worktree, git.git_dir(), teardown.keeper(task))?
+    } else {
+        let dirs = (git.git_dir(), git.common_dir());
+        Some(kept::keep(repo, worktree, dirs, &doubts)?)
+    };
     Ok(Problems {
         teardown_failure,
         left,
@@ -134,12 +135,12 @@ pub(super) fn tear_down(
 /// - A commit in a submodule [may be nowhere else](submodules).
 /// - The user locked the worktree.
 ///
-/// Returns the paths of the submodules that are filled in, for [`submodules::check`], which also
-/// says what `made_at` and `keeper` are for.
+/// Returns the paths of the submodules that are filled in, for [`submodules::look`], which also
+/// says what `before` and `keeper` are for.
 pub(super) fn check_removable(
     git: &TaskGit,
     untracked_prepared: &[PathBuf],
-    made_at: Option<&str>,
+    before: &[String],
     keeper: Option<Keeper<'_>>,
 ) -> Result<Vec<PathBuf>, Error> {
     let prepared = untracked_prepared.iter().cloned().collect();
@@ -149,7 +150,7 @@ pub(super) fn check_removable(
         return Err(not_removed(git.worktree(), why));
     }
     let submodules = git.submodules()?;
-    submodules::check(git, &submodules, made_at, keeper)?;
+    submodules::check(git, &submodules, before, keeper)?;
     Ok(submodules)
 }
 
@@ -220,47 +221,6 @@ impl Teardown<'_> {
             (Some(failure), Some(unprepared)) => Some(format!("{failure}; {unprepared}")),
             (failure, unprepared) => failure.or(unprepared),
         })
-    }
-
-    /// Gives the worktree of `task`, which stays although the teardown has run, the
-    /// [files back](TaskGit::put_back) that it had before. Or else a later drop would commit what
-    /// the teardown did as work of the task. What Nook and the setup `placed` stays, as far as it
-    /// is as it was, and the setup runs again before a recheck, because the teardown can have
-    /// deleted what Git ignores. Returns what a person has to know of it.
-    fn put_back(
-        &self,
-        task: &Task,
-        git: &TaskGit,
-        submodules: &[PathBuf],
-        placed: Option<&WorktreePrepared>,
-    ) -> String {
-        let aside = (1..).map(|number| {
-            let mut path = task.worktree.as_os_str().to_owned();
-            // A branch name cannot contain `~`, so no worktree has this path.
-            path.push(format!("~teardown-{number}"));
-            PathBuf::from(path)
-        });
-        // An earlier one can have files of a person.
-        let aside = { aside }.find(|path| fs::symlink_metadata(path).is_err());
-        let aside = aside.expect("there is always another number");
-        let kept = placed.map_or_default(|placed| prepared::unchanged(placed, &task.worktree));
-        let done = git.put_back(submodules, &kept, &aside);
-        let note = self.nook.setup_again(self.project, task.id);
-        let noted = private::replace(&note, b"the teardown has run\n").map_err(|error| {
-            let what = format!("could not write {}", note.display());
-            Error::failed(what, error)
-        });
-
-        let mut says = "the teardown has run already, and runs again the next time".to_owned();
-        if aside.exists() {
-            says += "; what was written in the worktree meanwhile is in ";
-            says += &aside.to_string_lossy();
-        }
-        if let Err(error) = done.and(noted) {
-            says += "; not everything in the worktree is as it was before: ";
-            says += &describe(&error);
-        }
-        says
     }
 
     /// What takes the files of the worktree of `task` that cannot be deleted.
@@ -387,7 +347,7 @@ mod tests {
         repo.write("code", "x\n");
         repo.commit("initial commit");
         let git = TaskGit::open(repo.path(), home.path().join("index")).unwrap();
-        let check = || check_removable(&git, &[PathBuf::from(".env")], None, None);
+        let check = || check_removable(&git, &[PathBuf::from(".env")], &[], None);
         repo.write(".env", "TOKEN=1\n");
         check().unwrap();
 

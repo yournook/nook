@@ -33,6 +33,7 @@ A drag over the text or over the reason above it [copies it](copying.md).
 - The log of a step that runs is followed while its end is in view. Scroll up to stay at a place, and press `G` to follow it again.
 - Of a patch over 64 MiB, only the beginning is shown.
 - `pulled while it ran` lists the branches that moved forward to what GitHub has, such as a `main` that you pulled, each with its old and new commit. They are [no reason to look at the task](../security-model.md#what-nook-protects).
+- If the first row begins with `reads`, the agent of a group made the task, and its agents [read other projects too](reach.md).
 
 ## What a task depends on
 

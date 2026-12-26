@@ -79,6 +79,7 @@ pub(super) fn features() -> Vec<(&'static str, Samples)> {
         ("projects", crate::project::protocol::samples::all()),
         ("pull_request", pull_request::all()),
         ("queue", queue::all()),
+        ("reach", Samples::of_events(crate::reach::event::samples::all())),
         ("recheck", recheck::all()),
         ("recovery", Samples::of_events(crate::recovery::event::samples::all())),
         ("refs", Samples::of_events(crate::refs::event::samples::all())),

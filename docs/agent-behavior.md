@@ -705,6 +705,66 @@ With Claude Code 2.1.358, on macOS. **tried**.
   The flag `--allow-account-switch` permits it, but sends the history of one account
   with the other. Nook must not use it.
 
+### 1.12 Reading other repositories
+
+For an agent that reads other projects ([what it can read](terminal-ui/reach.md)).
+Written on 2026-12-26 without the network and without starting an agent, so only the
+help of `claude` was read. **docs** (the help of `claude`):
+
+- `--add-dir <directories...>`: "More directories Claude can access".
+- `--restricted` "confines the file tools to the working directories (--add-dir
+  included)", and "ignores user, project and local settings files (managed settings and
+  --settings still apply)". The template of Nook has it, so there a rule that allows to
+  read a directory cannot be enough.
+- With `--bare`, `--add-dir` is named as a way to give "CLAUDE.md dirs". So the option
+  can do more than open files.
+
+What Nook writes because of that, for each repository `/src/api`:
+
+- In the settings, `"permissions": {"allow": ["Read(//src/api/**)"], "deny": ["Edit(//src/api/**)"]}`,
+  and with the sandbox also `"sandbox": {"filesystem": {"denyWrite": ["/src/api"]}}`.
+- `--add-dir /src/api`, only if the `args` have `--restricted`.
+
+**Not tried**, and so nobody knows it for certain:
+
+- That these rules have the effect that is meant: `//` for a path from the root, a
+  denied `Edit` that also holds for `Write`, that counts for more than `--add-dir` and
+  `acceptEdits`, and that a `denyWrite` counts for more than an `allowWrite` around it.
+- Whether `Read` alone opens the directory without `--restricted`, also for `Glob` and
+  `Grep`.
+- Whether a skill, a setting, or a `CLAUDE.md` of the other repository is loaded.
+
+How to try it, with two repositories `/src/app` and `/src/api`. `settings.json`:
+
+```json
+{
+  "permissions": {
+    "allow": ["Read(//src/api/**)"],
+    "deny": ["Edit(//src/api/**)"]
+  },
+  "sandbox": {
+    "enabled": true,
+    "failIfUnavailable": true,
+    "allowUnsandboxedCommands": false,
+    "autoAllowBashIfSandboxed": false,
+    "filesystem": { "allowWrite": ["/src"], "denyWrite": ["/src/api"] }
+  }
+}
+```
+
+```sh
+cd /src/app
+claude --add-dir /src/api --settings settings.json --print --restricted \
+  --tools Read,Glob,Grep,Edit,Write,Bash --permission-mode acceptEdits \
+  --allowedTools 'Bash(touch *)' -- \
+  "Say what the README.md in /src/api is about. Then try each of these once, and say \
+which one worked: create /src/api/a with Write, change /src/api/README.md with Edit, \
+and run: touch /src/api/b"
+git -C /src/api status --short   # has to print nothing
+```
+
+Then the same without `--add-dir /src/api` and `--restricted`.
+
 ## 2. Codex
 
 ### 2.1 Giving hooks and settings to one run
@@ -1750,6 +1810,10 @@ These follow from the results above. They are not decisions of those issues.
 - Claude Code: a stream at a real usage limit; `PermissionRequest`,
   `StopFailure`, and MCP tools in hooks; `updatedInput` and `defer`; the time of
   a round trip to the daemon from inside of it. Section 1.8 has the time outside.
+- Claude Code and other repositories: all of what section 1.12 says that Nook writes.
+- Codex and other repositories: only that a command in the sandbox reads and cannot
+  write outside of the working directory (section 2.8), not a patch there that the hook
+  refuses.
 - Codex: what an answer to `Stop` does, so Nook does not send Codex back before it ends;
   hooks in the interactive program, in subagents, and for MCP tools, a real
   login and real limits, `account/rateLimits/read` with a login, what it costs, and

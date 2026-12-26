@@ -23,6 +23,7 @@ pub(crate) use super::project::*;
 pub(crate) use super::pull_request::*;
 pub(crate) use super::pulled::*;
 pub(crate) use super::queue::*;
+pub(crate) use super::reach::*;
 pub(crate) use super::relations::*;
 pub(crate) use super::resume::*;
 pub(crate) use super::retry::*;

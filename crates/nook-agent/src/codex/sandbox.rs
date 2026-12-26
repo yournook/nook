@@ -227,6 +227,8 @@ mod tests {
                 environment: &environment,
                 temporary: None,
                 worktree: &self.0.join("worktree"),
+                // Nothing that is only read is opened to be written.
+                reads: &["/src/api"],
                 files: "/n/files".as_ref(),
                 nook: "/nook".as_ref(),
                 conversation: Conversation::New("new"),

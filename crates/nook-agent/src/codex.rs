@@ -9,7 +9,8 @@ mod sandbox;
 mod usage;
 
 use crate::{
-    Adapter, Arg, Hook, Login, ReachedLimit, Resume, Sandbox, Start, StartContext, UsageQuery,
+    Adapter, Arg, CheckRead, Hook, Login, ReachedLimit, Resume, Sandbox, Start, StartContext,
+    UsageQuery,
 };
 
 const TEMPLATE: &str = include_str!("codex/template.toml");
@@ -98,6 +99,12 @@ impl Adapter for Codex {
 
     fn has_sandbox(&self) -> bool {
         true
+    }
+
+    /// Its sandbox lets commands read every file and write only to what is opened, so nothing is
+    /// added for a directory. `--add-dir` would let them write to it.
+    fn reads_others(&self) -> Option<CheckRead> {
+        Some(|_| Ok(()))
     }
 
     fn usage(&self) -> Option<UsageQuery> {

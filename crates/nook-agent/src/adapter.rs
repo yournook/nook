@@ -15,7 +15,7 @@ use crate::{Hook, ReachedLimit, Report, Sandbox};
 ///
 /// - It never adds an argument, a variable, or a file that gives an agent more permissions
 ///   than the user gave it. Only [`Adapter::template`] names permissions, in a file that the
-///   user reviews and commits.
+///   user reviews and commits. The one exception is to read what is in [`StartContext::reads`].
 /// - It never changes the user's own settings of the agent. What it adds goes into the
 ///   arguments, the environment, or files in [`StartContext::files`].
 ///
@@ -81,6 +81,14 @@ pub trait Adapter: Debug + Sync {
         None
     }
 
+    /// Says whether the agent can be given a directory outside of its worktree to read, or `None`
+    /// if it can be given none, or nobody knows how it is kept from changing one. If it can,
+    /// [`Adapter::start`] lets it read each of [`StartContext::reads`], and not change them as far
+    /// as the agent offers a way for that.
+    fn reads_others(&self) -> Option<CheckRead> {
+        None
+    }
+
     /// The limit of the plan at which the agent stopped, if `transcript` proves that this was
     /// the last thing that happened. It is the end of the file that a [`Message`] named, so
     /// its first line can be cut off. The user is told what this says, so it never guesses.
@@ -113,6 +121,9 @@ pub struct StartContext<'a> {
     pub temporary: Option<Temporary<'a>>,
     /// The directory that the agent runs in.
     pub worktree: &'a Path,
+    /// The directories of other repositories that the agent reads and must not change. Their
+    /// paths are absolute and without links, and [`Adapter::reads_others`] takes each of them.
+    pub reads: &'a [&'a str],
     /// The directory below `~/.nook` for [`Start::files`]. It exists only if there are some.
     pub files: &'a Path,
     /// The absolute path of the program `nook`, for [`Adapter::hook`].
@@ -201,6 +212,10 @@ pub enum Arg {
 /// See [`Resume::check`].
 pub type CheckResume =
     fn(args: &[String], sandbox: Option<&Sandbox>, session: &str) -> Result<(), String>;
+
+/// Fails if the agent cannot be given the directory with this absolute path to read. The error
+/// says why, for the user and the agent and without a full stop.
+pub type CheckRead = fn(dir: &str) -> Result<(), String>;
 
 /// How to find out whether an agent can go on in an earlier conversation.
 #[derive(Debug, Clone, Copy)]

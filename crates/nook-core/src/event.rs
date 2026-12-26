@@ -103,6 +103,7 @@ pub enum Event {
     AgentSentBack(AgentSentBack),
     GateWithoutResult(GateWithoutResult),
     AccountTaken(AccountTaken),
+    ReposGiven(crate::reach::ReposGiven),
 }
 
 /// An event as stored.

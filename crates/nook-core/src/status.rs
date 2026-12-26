@@ -30,6 +30,7 @@ use crate::operation;
 use crate::pattern::PathPattern;
 use crate::pull_request::{self, Problem, PullRequestStatus, PullRequestUnreachable, Readiness};
 use crate::queue::{Priority, Turn};
+use crate::reach::{Reach, ReposGiven};
 pub use crate::resume::IfResumed;
 use crate::store::EventStore;
 use crate::task::history::{History, Run};
@@ -112,6 +113,8 @@ pub struct TaskDetails {
     /// The files that the user expects the task to change, or empty if the user
     /// gave no scope.
     pub scope: Vec<PathPattern>,
+    /// The projects that its agents can read, or `None` if that is only its own.
+    pub reach: Option<Reach>,
     /// The whole text that the agent got in its last run, once it was started with
     /// one.
     pub agent_prompt: Option<String>,
@@ -313,6 +316,9 @@ pub struct AgentReport {
     /// Whether the agent has started, and is of a kind that can have several accounts. Without an
     /// `account`, it works with the one that it finds by itself then.
     pub has_account: bool,
+    /// The repositories of the other projects of the [reach](TaskDetails::reach) as Nook found
+    /// them for the agent. `None` for a task that reads only its own project, and until then.
+    pub repositories: Option<ReposGiven>,
     /// Whether the task was resumed with this run, by the user or by an automatic retry, so that
     /// the agent was to go on in the conversation that it had.
     pub resumed: bool,
@@ -417,6 +423,7 @@ impl AgentReport {
             agent,
             account: None,
             has_account: false,
+            repositories: None,
             resumed: false,
             prompt,
             agent_prompt: None,
@@ -618,6 +625,7 @@ pub(crate) fn describe(task: Task, logs: &Path, history: History) -> TaskDetails
         settled_in_run: (found.run != runs).then_some(found.run),
         cannot_resume: None,
         if_resumed: None,
+        reach: task.reach.clone(),
         task: task.into(),
         agent,
         interactive,

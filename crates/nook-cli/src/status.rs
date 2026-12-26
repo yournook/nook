@@ -1,6 +1,7 @@
 //! `nook status`: show the tasks of a project, as text or as JSON.
 
 mod queue;
+mod reach;
 
 use std::fmt::Write as _;
 use std::time::{Duration, SystemTime};
@@ -19,6 +20,7 @@ use nook_core::project::{DisplayName, Project, ProjectName};
 use nook_core::protocol::{Request, Response};
 use nook_core::pull_request::{Problem, PullRequestState, PullRequestStatus, Readiness};
 use nook_core::queue::Next;
+use nook_core::reach::Reach;
 use nook_core::status::{
     AgentReport, LeftRunning, Operations, StartedAt, StepLog, TaskDetails, TaskReport,
     UnfinishedCheck, UnfinishedState,
@@ -45,8 +47,9 @@ pub const JSON_VERSION: u32 = 2;
 /// open or closed, shows the agent, the scope, what you wrote, the
 /// whole text that the agent got if it differs, the arguments and variables that Nook added
 /// for its kind, how many operations the agent told Nook about and how many of them were
-/// refused, the notes that it left for you, the check results, what a step left running,
-/// why the task needs review, the changed files, and the log files of that task.
+/// refused, what it could read of other projects, the notes that it left for you, the check
+/// results, what a step left running, why the task needs review, the changed files, and the log
+/// files of that task.
 /// `nook task message` prints the last message of the agent.
 ///
 /// The reason of a failed task that Nook retries by itself ends with when that is. With its ID,
@@ -385,6 +388,7 @@ fn details(daemon: &Address, details: &TaskDetails, now: SystemTime) -> String {
         issue: _,
         issue_change: _,
         scope: _,
+        reach: _,
         agent_prompt: _,
         agent_runs,
         start: _,
@@ -486,6 +490,7 @@ fn facts(daemon: &Address, details: &TaskDetails, now: SystemTime) -> Vec<[Strin
         interactive,
         issue,
         scope,
+        reach,
         start,
         commit,
         runs,
@@ -543,6 +548,7 @@ fn facts(daemon: &Address, details: &TaskDetails, now: SystemTime) -> Vec<[Strin
         ("issue now", details.about_issue()),
         ("not on issue", details.issue_write_failed.clone()),
         ("scope", (!patterns.is_empty()).then(|| patterns.join(", "))),
+        ("reads", reach.as_ref().map(Reach::describe)),
         ("commit", commit.clone()),
         // The pull request, what GitHub says about it, and why it says nothing newer.
         (
@@ -643,6 +649,7 @@ fn agent_sections(runs: &[AgentReport]) -> String {
             let rows: Vec<_> = rows.iter().map(|added| [one_line(added)]).collect();
             text += &section(&format!("added by Nook for the agent{of_run}"), &rows);
         }
+        text += &reach::repositories(run.repositories.as_ref(), &of_run);
         let session = run.session.as_deref().map(one_line);
         let told = [
             ("operations", operations(&run.operations)),
@@ -1056,6 +1063,7 @@ mod tests {
             agent: "claude".to_owned(),
             account: None,
             has_account: false,
+            repositories: None,
             resumed: false,
             prompt: None,
             agent_prompt: None,
@@ -1139,6 +1147,7 @@ mod tests {
             agent: "claude".to_owned(),
             account: None,
             has_account: false,
+            repositories: None,
             resumed: false,
             prompt: Some("Fix it".to_owned()),
             agent_prompt: None,
@@ -1174,6 +1183,7 @@ mod tests {
             agent: "claude".to_owned(),
             account: None,
             has_account: false,
+            repositories: None,
             prompt: None,
             agent_prompt: None,
             resumed: false,

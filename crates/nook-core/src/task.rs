@@ -28,6 +28,7 @@ use crate::issue::Issue;
 use crate::pattern::PathPattern;
 use crate::pull_request::{self, Problem, PullRequestStatus, PullRequestUnreachable, Readiness};
 use crate::queue::{Priority, PrioritySource, Turn};
+use crate::reach::Reach;
 use crate::retry::auto::AutoRetries;
 
 pub use lost_conversation::BeforeResume;
@@ -294,6 +295,9 @@ pub struct Task {
     /// The files that the user expects the task to change. Empty if they named none.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub scope: Vec<PathPattern>,
+    /// The projects that its agents can read, if it is not only its own. It never changes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reach: Option<Reach>,
     /// The tasks that the user wants done before this one starts. It also needs those of
     /// `blocked_by`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -567,6 +571,7 @@ pub(crate) mod samples {
             interactive: false,
             talks: false,
             scope: Vec::new(),
+            reach: None,
             after: Vec::new(),
             blocked_by: Vec::new(),
             held_back_by: Vec::new(),

@@ -43,6 +43,7 @@ Each feature has a page of its own:
 - [What a step leaves running](terminal-ui/left-running.md): processes that go on after the setup, the agent, or a gate has ended
 - [What the setup made](terminal-ui/made-by-setup.md): files that are left out of the change, and what to add to the `.gitignore`
 - [Agents](terminal-ui/agents.md): the programs that write the code
+- [What an agent can read](terminal-ui/reach.md): its own project, and when it is more than that
 - [Notifications](terminal-ui/notifications.md): how you hear that a task needs you
 - [Copying text](terminal-ui/copying.md): how to select text with the mouse
 - [The daemon on another machine](terminal-ui/another-machine.md): what comes from the daemon, what stays on your machine, and what is not offered

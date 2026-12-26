@@ -64,6 +64,7 @@ pub(crate) fn created(branch: &str) -> TaskCreated {
         after: Vec::new(),
         blocked_by: Vec::new(),
         priority: Priority::Normal,
+        reach: None,
     }
 }
 

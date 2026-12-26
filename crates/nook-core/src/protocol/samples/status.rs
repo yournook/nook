@@ -33,6 +33,7 @@ use crate::pull_request::event::samples::{
     sample_pull_request, sample_push_failed, sample_status, sample_unreachable,
 };
 use crate::queue::{Next, Priority};
+use crate::reach::event::samples::{sample_reach, sample_repos};
 use crate::retry::auto::AutoRetryReport;
 use crate::status::{
     AgentReport, CheckReport, IfResumed, LeftRunning, Operations, OperationsLog, OperationsSource,
@@ -77,6 +78,7 @@ fn sample_details() -> TaskDetails {
         worktree: "/n/worktrees/app/nook-7".into(),
         agent: Some("plain".to_owned()),
         scope: vec!["src/**".parse().unwrap()],
+        reach: Some(sample_reach()),
         interactive: true,
         prompt: Some("fix it".to_owned()),
         agent_prompt: Some("/skill fix it".to_owned()),
@@ -85,6 +87,7 @@ fn sample_details() -> TaskDetails {
             agent: "plain".to_owned(),
             account: Some(sample_account()),
             has_account: true,
+            repositories: Some(sample_repos()),
             resumed: true,
             prompt: Some("fix it".to_owned()),
             agent_prompt: Some("/skill fix it".to_owned()),

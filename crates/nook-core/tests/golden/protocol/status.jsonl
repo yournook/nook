@@ -262,6 +262,23 @@
   "scope": [
     "src/**"
   ],
+  "reach": {
+    "group": "shop",
+    "projects": [
+      {
+        "name": "app",
+        "label": "app"
+      },
+      {
+        "name": "api-k3x9",
+        "label": "api"
+      },
+      {
+        "name": "web-m2p4",
+        "label": "web"
+      }
+    ]
+  },
   "agent_prompt": "/skill fix it",
   "agent_runs": [
     {
@@ -272,6 +289,25 @@
         "name": "work"
       },
       "has_account": true,
+      "repositories": {
+        "given": [
+          {
+            "name": "api-k3x9",
+            "label": "api",
+            "dir": "/src/api",
+            "commit": "c0ffee",
+            "branch": "main",
+            "is_changed": true
+          }
+        ],
+        "missing": [
+          {
+            "name": "web-m2p4",
+            "label": "web",
+            "reason": "it was removed from Nook"
+          }
+        ]
+      },
       "resumed": true,
       "prompt": "fix it",
       "agent_prompt": "/skill fix it",

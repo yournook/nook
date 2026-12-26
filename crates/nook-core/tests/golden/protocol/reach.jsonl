@@ -1,0 +1,26 @@
+{
+  "type": "event",
+  "seq": 70,
+  "task": 7,
+  "recorded_at_ms": 1700000000070,
+  "kind": "repos_given",
+  "data": {
+    "given": [
+      {
+        "name": "api-k3x9",
+        "label": "api",
+        "dir": "/src/api",
+        "commit": "c0ffee",
+        "branch": "main",
+        "is_changed": true
+      }
+    ],
+    "missing": [
+      {
+        "name": "web-m2p4",
+        "label": "web",
+        "reason": "it was removed from Nook"
+      }
+    ]
+  }
+}

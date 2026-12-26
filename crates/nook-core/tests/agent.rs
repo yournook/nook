@@ -11,13 +11,14 @@ use nook_core::agent::{self, AgentRun};
 use nook_core::config::{self, Failure, Kind, Sandbox};
 use nook_core::environment::Environment;
 use nook_core::event::{
-    AgentExtended, AgentNote, AgentUnheard, Event, RefChange, RefsChanged, StateChanged,
-    TaskCreated,
+    AgentExtended, AgentNote, AgentUnheard, Event, RecordedEvent, RefChange, RefsChanged,
+    StateChanged, TaskCreated,
 };
 use nook_core::note::FORM;
 use nook_core::operation::{Hooks, Message, RefWatch, Said};
 use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
+use nook_core::reach::{Reach, Reached};
 use nook_core::store::{EventStore, Stores};
 use nook_core::supervisor::Supervisor;
 use nook_core::task::{Task, TaskState};
@@ -146,6 +147,24 @@ impl Fixture {
         .unwrap();
         assert_eq!(self.store.task(self.task.id).unwrap(), returned);
         returned
+    }
+
+    /// Lets the agent, which is Claude Code from now on, read the new project `api`, and returns
+    /// its repository.
+    fn let_agent_read_api(&mut self) -> TestRepo {
+        let api = TestRepo::init(self.home.path().join("api"));
+        api.write("file", "").commit("a commit");
+        self.home.register_project("api", api.path());
+        let reached = |name: &str| Reached {
+            name: name.parse().unwrap(),
+            label: name.to_owned(),
+        };
+        self.task.reach = Some(Reach {
+            group: Some("shop".parse().unwrap()),
+            projects: ["app", "api"].map(reached).to_vec(),
+        });
+        self.agent.kind = Some(claude_code());
+        api
     }
 
     /// Runs the agent with no cancel request.
@@ -329,6 +348,71 @@ async fn an_agent_of_another_kind_asks_in_its_own_form_as_long_as_it_runs() {
         ended.unwrap_err().to_string(),
         "no agent that runs now has this secret"
     );
+}
+
+#[tokio::test]
+async fn an_agent_is_refused_a_change_in_a_repository_that_it_only_reads() {
+    let agent = FakeAgent::new().step(Step::RecordEnv).write("asks", "");
+    let mut fixture = Fixture::new(&agent.step(Step::RunUntilStopped));
+    let api = fixture.let_agent_read_api();
+    let (hooks, script) = (Arc::clone(&fixture.hooks), fixture.script.clone());
+    let worktree = fixture.task.worktree.clone();
+    let hook = claude_code().hook().unwrap();
+    let while_it_runs = async {
+        while !worktree.join("asks").exists() {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        for (tool, dir, is_refused) in [
+            ("Write", api.path(), true),
+            ("Read", api.path(), false),
+            ("Write", worktree.as_path(), false),
+        ] {
+            let asks = serde_json::json!({
+                "session_id": "s", "cwd": worktree, "hook_event_name": "PreToolUse",
+                "tool_name": tool, "tool_input": { "file_path": dir.join("file") },
+            });
+            let message = (hook.read)(asks.to_string().as_bytes()).unwrap();
+            let answer = hooks.hear(&script.env()["NOOK_HOOK_SECRET"], message);
+            let answer = format!("{:?}", answer.unwrap());
+            let refuses = answer.contains("repository of another project");
+            assert_eq!(refuses, is_refused, "{tool} {}: {answer}", dir.display());
+        }
+    };
+
+    let task = fixture.run("a prompt", while_it_runs).await;
+
+    assert!(task.reason.contains("interrupted"), "{}", task.reason);
+}
+
+/// To look at a large repository on a slow disk takes a while.
+#[tokio::test]
+async fn an_agent_that_is_stopped_before_it_has_its_repositories_does_not_start() {
+    for (by_user, reason) in [
+        (true, "the agent was interrupted by the user"),
+        (false, "the daemon is stopping"),
+    ] {
+        let mut fixture = Fixture::new(&FakeAgent::new().write("started", ""));
+        fixture.let_agent_read_api();
+
+        let task = if by_user {
+            fixture.run("a prompt", std::future::ready(())).await
+        } else {
+            fixture.supervisor.shutdown().await.unwrap();
+            fixture.run("a prompt", std::future::pending()).await
+        };
+
+        assert_eq!(task.state, TaskState::Error);
+        assert!(task.reason.contains(reason), "{}", task.reason);
+        let events = fixture.store.events(fixture.task.id).unwrap();
+        let got = |recorded: &RecordedEvent| {
+            matches!(
+                recorded.event,
+                Event::ReposGiven(_) | Event::AgentPrompted(_)
+            )
+        };
+        assert!(!events.iter().any(got), "{events:?}");
+        assert!(!fixture.task.worktree.join("started").exists());
+    }
 }
 
 #[tokio::test]

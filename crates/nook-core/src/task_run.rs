@@ -130,6 +130,8 @@ impl TaskRun<'_> {
         store.record_config(task.id, (&loaded).into())?;
         let (prompt, if_gone) = self.prompt(task, &history, &events)?;
         let agent = loaded.config.agent(history.agent())?;
+        // The settings can have changed since the run was requested.
+        task.check_reach(self.project, agent)?;
         // Before a worktree is made and prepared for nothing. It is looked for again just before
         // the agent starts.
         if !history.is_ready()

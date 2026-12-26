@@ -37,6 +37,9 @@ pub(crate) struct Guard {
     /// [`Protected`]. The innermost one around a path counts, because these two are in the
     /// directory of Nook.
     places: Vec<(PathBuf, Option<Protected>)>,
+    /// The clones of other projects, which count for more than any place: the home of an account
+    /// can have links to one, such as to a repository with the settings of the user.
+    clones: Vec<PathBuf>,
     worktree: PathBuf,
     /// What `~` stands for.
     home: PathBuf,
@@ -53,6 +56,8 @@ enum Protected {
     Git,
     /// The home of another account of the agent.
     Account,
+    /// The clone of another project, which the agent can only read.
+    Other,
     /// It could be any of them, because the path has too many links to follow.
     Unknown,
 }
@@ -86,6 +91,7 @@ impl Guard {
             rules,
             aliases: aliases(worktree, environment)?,
             places,
+            clones: Vec::new(),
             worktree: worktree.to_owned(),
             home: home.map_or_default(PathBuf::from),
             talks,
@@ -101,6 +107,11 @@ impl Guard {
         self.places.push((home.default.clone(), account));
         let shared = home.shared.iter().map(|name| home.default.join(name));
         self.places.extend(shared.map(|path| (path, None)));
+    }
+
+    /// Keeps the agent from changing what is in `clones`, those of other projects.
+    pub(crate) fn close<'a>(&mut self, clones: impl Iterator<Item = &'a Path>) {
+        self.clones.extend(clones.map(Path::to_owned));
     }
 
     /// What Nook says to `operation`.
@@ -156,6 +167,12 @@ impl Guard {
                  there.",
                 "Nook has no action for it, so the user has to change it after this conversation.",
             ),
+            Protected::Other => (
+                "belongs to the repository of another project, which you can only read",
+                "Change only files in your worktree. Go on without it, and say what is to be \
+                 changed there.",
+                "The user can change it with an editor, or start a task in that project.",
+            ),
             Protected::Unknown => (
                 "has too many symbolic links to see where it leads",
                 "Name the file in your worktree by a path without these links.",
@@ -193,11 +210,16 @@ impl Guard {
             })
     }
 
-    /// What the innermost place around `path`, which has no links in it, protects. The files
-    /// are compared and not the names, because one directory can have several names, such as
-    /// `.nook` and `.NOOK` on a Mac.
+    /// What the innermost place around `path`, which has no links in it, protects, unless it is in
+    /// one of the `clones`. The files are compared and not the names, because one directory can
+    /// have several names, such as `.nook` and `.NOOK` on a Mac.
     fn innermost(&self, path: &Path) -> Option<Protected> {
-        let innermost = path.ancestors().filter_map(file_id).find_map(|id| {
+        let around: Vec<_> = path.ancestors().filter_map(file_id).collect();
+        let mut clones = self.clones.iter().filter_map(|clone| file_id(clone));
+        if clones.any(|id| around.contains(&id)) {
+            return Some(Protected::Other);
+        }
+        let innermost = around.into_iter().find_map(|id| {
             let mut places = self.places.iter();
             places.find(|(place, _)| file_id(place) == Some(id))
         });
@@ -459,6 +481,63 @@ mod tests {
             "../accounts.toml",
         ] {
             refusal(guard.answer(&to(path)));
+        }
+    }
+
+    #[test]
+    fn the_clone_of_another_project_can_be_read_and_not_edited() {
+        let fixture = Fixture::new();
+        let api = fixture.home.path().join("api");
+        fs::create_dir_all(api.join(".git")).unwrap();
+        fixture.link("to-api", &api);
+        let mut guard = fixture.guard(true);
+        let paths = ["~/api/new/file", "~/api/.git/config", "to-api/file"];
+        for path in paths {
+            assert_eq!(guard.answer(&edit(&[path])), Answer::Allow, "{path}");
+        }
+
+        guard.close([api.as_path()].into_iter());
+
+        for path in paths {
+            let Refusal { reason, instead } = refusal(guard.answer(&edit(&[path])));
+            assert!(reason.contains("of another project"), "{reason}");
+            assert!(
+                instead.contains("start a task in that project"),
+                "{instead}"
+            );
+        }
+        let path = "~/api/file".to_owned();
+        assert_eq!(guard.answer(&Operation::Read { path }), Answer::Allow);
+        for own in ["file", "~/api-2/file"] {
+            assert_eq!(guard.answer(&edit(&[own])), Answer::Allow, "{own}");
+        }
+    }
+
+    #[test]
+    fn the_settings_that_accounts_share_cannot_be_edited_in_the_clone_of_another_project() {
+        let fixture = Fixture::new();
+        let (home, nook) = (fixture.home.path(), fixture.home.nook_dir());
+        let clone = home.join("dotfiles");
+        fs::create_dir_all(clone.join("skills")).unwrap();
+        let default = home.join(".codex");
+        fs::create_dir_all(&default).unwrap();
+        symlink(clone.join("skills"), default.join("skills")).unwrap();
+        let mut guard = fixture.guard(false);
+        guard.open(&Home {
+            own: nook.join("accounts/1"),
+            default,
+            shared: &["skills"],
+        });
+        let paths = ["~/.codex/skills/a.md", "~/dotfiles/skills/a.md"];
+        for path in paths {
+            assert_eq!(guard.answer(&edit(&[path])), Answer::Allow, "{path}");
+        }
+
+        guard.close([clone.as_path()].into_iter());
+
+        for path in paths {
+            let refusal = refusal(guard.answer(&edit(&[path])));
+            assert!(refusal.reason.contains("of another project"), "{path}");
         }
     }
 

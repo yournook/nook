@@ -277,16 +277,13 @@ impl History {
                 }
                 self.tell();
             }
-            Event::AgentExtended(added) => {
-                if let Some(last) = self.agent_runs.last_mut() {
-                    last.added = added;
-                }
-            }
+            Event::AgentExtended(added) => self.in_last_run(|last| last.added = added),
             Event::AccountTaken(taken) => {
                 if let Some(last) = self.agent_runs.last_mut() {
                     last.account = taken.account;
                 }
             }
+            Event::ReposGiven(repos) => self.in_last_run(|last| last.repositories = Some(repos)),
             Event::NoteLeft(note) => self.take_note(number, note),
             Event::OperationRefused(refused) => {
                 if let Some(last) = self.agent_runs.last_mut() {
@@ -342,6 +339,13 @@ impl History {
             | Event::PriorityChanged(_)
             | Event::StartConflicted(_)
             | Event::StartFailed(_) => {}
+        }
+    }
+
+    /// Changes what is known about the last run of an agent.
+    fn in_last_run(&mut self, change: impl FnOnce(&mut AgentReport)) {
+        if let Some(last) = self.agent_runs.last_mut() {
+            change(last);
         }
     }
 
@@ -780,6 +784,8 @@ mod tests {
     use nook_shell::{Rule, Rules};
 
     use super::{History, OperationsSource, Readiness};
+    use crate::agent::event::AgentExtended;
+    use crate::agent::event::samples::sample_extended;
     use crate::check::event::samples::sample_result;
     use crate::config::Agent;
     use crate::config::event::samples::sample_config;
@@ -792,6 +798,7 @@ mod tests {
     };
     use crate::fix::Fault;
     use crate::operation::{Operation, Refusal};
+    use crate::reach::event::samples::sample_repos;
     use crate::status::LAST_REFUSED;
     use crate::store::fixture::{created, recorded};
     use crate::task::{TaskId, TaskState};
@@ -1430,6 +1437,35 @@ mod tests {
             let expected = has_one.then(|| "default".to_owned());
             assert_eq!(named(kind, command), expected, "{kind:?} {command}");
         }
+    }
+
+    #[test]
+    fn each_run_has_the_repositories_and_arguments_that_its_agent_got_last() {
+        let first = sample_repos();
+        let mut anew = sample_repos();
+        anew.given.clear();
+        let created = TaskCreated {
+            agent: Some("claude".to_owned()),
+            ..created("nook/1")
+        };
+        let history = history(vec![
+            Event::TaskCreated(created),
+            Event::ReposGiven(first.clone()),
+            again(TaskState::Error, Trigger::Retry, None),
+            Event::ReposGiven(first.clone()),
+            Event::ReposGiven(anew.clone()),
+            Event::AgentExtended(sample_extended()),
+            again(TaskState::Error, Trigger::Retry, None),
+        ]);
+        let got = { history.agent_runs.into_iter() }.map(|run| (run.repositories, run.added));
+        assert_eq!(
+            got.collect::<Vec<_>>(),
+            [
+                (Some(first), AgentExtended::default()),
+                (Some(anew), sample_extended()),
+                (None, AgentExtended::default()),
+            ]
+        );
     }
 
     #[test]

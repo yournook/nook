@@ -5,6 +5,7 @@ use std::path::PathBuf;
 use nook_test_support::git;
 
 use super::*;
+use crate::Error;
 
 const ALLOW_FILES: [&str; 2] = ["-c", "protocol.file.allow=always"];
 
@@ -84,6 +85,10 @@ async fn what_is_in_a_submodule_keeps_the_worktree_and_no_program_of_it_runs() {
     for error in task.refused().await {
         assert!(error.contains("whose commits would be lost"), "{error}");
     }
+    let scheduler = &task.fixture.scheduler;
+    let dropped = scheduler.drop_task(project(), id(1), None).await;
+    let error = dropped.unwrap_err();
+    assert!(matches!(error, Error::Refused { .. }), "{error:?}");
 
     fs::write(&file, "y\n").unwrap();
     for error in task.refused().await {

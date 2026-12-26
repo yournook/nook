@@ -65,6 +65,13 @@ status() {
     printf '"commits":{"nodes":[{"commit":{"oid":"%s","statusCheckRollup":%s}}]}' \
         "$head" "$(part "checks-$head" null)"
 }
+# Adds an error at the path $3 if GitHub cannot read something in the pull request or the issue
+# $2, as $1 says. What was sent of it looks whole.
+hole() {
+    if [ -e "$dir/broken-$1" ] && [ "$(cat "$dir/broken-$1")" = "$2" ]; then
+        errors="$errors${errors:+,}{\"type\":\"INTERNAL\",\"message\":\"A part is missing\",\"path\":$3}"
+    fi
+}
 pulls() {
     none='{"pageInfo":{"hasNextPage":false,"hasPreviousPage":false},"nodes":[]}'
     separator=''
@@ -76,6 +83,7 @@ pulls() {
         *"p$number: pullRequest(number: $number)"*)
             printf '%s"p%s":{%s}' "$separator" "$number" "$(status)"
             separator=','
+            hole pull "$number" "[\"repository\",\"p$number\",\"reviews\"]"
             ;;
         esac
     done
@@ -121,6 +129,7 @@ closed() {
         pull="$dir/pulls/$number"
         printf ',"pull%s":{"state":"%s","labels":%s,"timelineItems":%s}' "$number" \
             "$(part state OPEN)" "$(part labels '{"nodes":[]}')" "$(part labeled '{"nodes":[]}')"
+        hole pull "$number" "[\"closed\",\"pull$number\",\"labels\"]"
     done
     for number in $(printf '%s' "$request" | grep -o 'task[0-9]*: issue(' | tr -dc '0-9\n' | sort -u); do
         issue="$dir/labeled/$number.json"
@@ -128,6 +137,7 @@ closed() {
         if [ -e "$dir/forbidden-issues" ]; then why=FORBIDDEN; fi
         if [ -e "$issue" ] && [ $why = NOT_FOUND ]; then
             printf ',"task%s":%s' "$number" "$(cat "$issue")"
+            hole task "$number" "[\"closed\",\"task$number\",\"timelineItems\",\"nodes\",0]"
         else
             printf ',"task%s":null' "$number"
             missing=$(printf '{"type":"%s","path":["closed","task%s"]}' "$why" "$number")
@@ -1387,6 +1397,20 @@ impl FakeGitHub {
     /// until it is called with `false`. It still answers everything else in the request.
     pub fn break_closed(&self, breaks: bool) {
         self.set("broken-closed", breaks.then_some(""));
+    }
+
+    /// Lets GitHub not read something inside of pull request `number`, until it is `None`. What it
+    /// sends of the pull request still looks whole.
+    pub fn break_pull_request(&self, number: Option<u64>) {
+        let number = number.map(|number| number.to_string());
+        self.set("broken-pull", number.as_deref());
+    }
+
+    /// Does the same as [`Self::break_pull_request`] for the issue `number` of a task whose pull
+    /// request was closed.
+    pub fn break_issue_of_task(&self, number: Option<u64>) {
+        let number = number.map(|number| number.to_string());
+        self.set("broken-task", number.as_deref());
     }
 
     /// Lets GitHub refuse to show the issues of the tasks with a closed pull request, as for a

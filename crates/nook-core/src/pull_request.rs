@@ -50,9 +50,7 @@ use crate::task::history::History;
 use crate::task::{Task, TaskId, TaskState};
 
 pub(crate) use answer::{BATCH, kept_of_comment, read_statuses, statuses};
-pub use closing::{
-    AppliedRule, CloseRule, Closing, NotDropped, RuleReport, WONTFIX, is_issue_read,
-};
+pub use closing::{AppliedRule, CloseRule, Closing, DropRule, NotDropped, RuleReport, WONTFIX};
 pub use end::{MergeMethod, MergePlan, MergeTarget};
 pub(crate) use end::{merge_target, no_open_pull_request};
 pub(crate) use job::{Job, take_job_ends};
@@ -836,7 +834,8 @@ mod tests {
             pull_request_unreachable: None,
             ci_reruns: Vec::new(),
             closing_rules: Vec::new(),
-            waits_for_a_rule: false,
+            drop_rules: Vec::new(),
+            rule_put_off: None,
             push_failed: None,
             issue_write_failed: None,
             update_conflict: None,

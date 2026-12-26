@@ -166,6 +166,8 @@ struct Inner {
     job_ends: Mutex<rerun::Reading>,
     /// Which answers of GitHub about pull requests were taken in.
     questions: Mutex<follow::Questions>,
+    /// What keeps the rules about closed pull requests from deciding now.
+    put_offs: Mutex<follow::PutOffs>,
 }
 
 /// The tasks that are running.
@@ -291,6 +293,7 @@ impl Scheduler {
             issues: Mutex::new(()),
             job_ends: Mutex::default(),
             questions: Mutex::default(),
+            put_offs: Mutex::default(),
         }))
     }
 

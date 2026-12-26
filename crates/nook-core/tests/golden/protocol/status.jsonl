@@ -712,7 +712,18 @@
       "not_dropped": null
     }
   ],
-  "waits_for_a_rule": true,
+  "drop_rules": [
+    {
+      "rule": "label",
+      "refused": false
+    },
+    {
+      "rule": "issue_not_planned",
+      "issue": 52,
+      "refused": true
+    }
+  ],
+  "rule_put_off": "Nook could not drop the task yet, and tries again",
   "push_failed": {
     "commit": "c0ffee",
     "detail": "the repository has no remote",

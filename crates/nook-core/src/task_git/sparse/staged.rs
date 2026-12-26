@@ -46,7 +46,7 @@ impl TaskGit {
             .copy_marked(&copy)
             .and_then(|own| own.map_or(Ok(None), |own| self.take(&copy, in_head, own, expected)));
         remove(&copy)?;
-        lost?.map_or(Ok(()), |lost| Err(Error::other(lost)))
+        lost?.map_or(Ok(()), |lost| Err(Error::refused(lost)))
     }
 
     /// Takes over what an `expected` merge staged in `copy`, that of the index of the worktree

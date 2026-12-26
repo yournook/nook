@@ -9,7 +9,7 @@ use crate::config::{LoadedConfig, load_project};
 use crate::project::ProjectName;
 use crate::store::EventStore;
 use crate::task::{Task, TaskId};
-use crate::worktree::{self, DropOutcome, DroppedBy, Ended, Outcome, Teardown};
+use crate::worktree::{self, DropOutcome, Ended, Outcome, Teardown};
 
 /// How long the user waits for the end of a push before the answer is that it goes on. A
 /// push that fails at once, for example because there is no remote, does not refuse anything.
@@ -88,17 +88,22 @@ impl Scheduler {
         note: Option<String>,
     ) -> Result<Ended<DropOutcome>, Error> {
         let note = note.filter(|note| !note.trim().is_empty());
-        self.blocking(move |this| this.drop_now(&project, id, DroppedBy::User(note)))
-            .await
+        self.blocking(move |this| {
+            this.drop_with(&project, id, |store, place| {
+                worktree::drop_task(store, place, id, note)
+            })
+        })
+        .await
     }
 
-    /// Does what [`Self::drop_task`] says, for the user or for a rule.
-    pub(super) fn drop_now(
+    /// Drops the task `id` with `drop`, once its last run is over, and while it is not pushed and
+    /// no queued task of the project starts.
+    pub(super) fn drop_with<T>(
         &self,
         project: &ProjectName,
         id: TaskId,
-        by: DroppedBy,
-    ) -> Result<Ended<DropOutcome>, Error> {
+        drop: impl FnOnce(&mut EventStore, &worktree::Place<'_>) -> Result<T, Error>,
+    ) -> Result<T, Error> {
         let (registered, loaded) = load_project(&self.0.nook, project)?;
         let mut store = self.open_store(project)?;
         let _pushing = self.keep_from_pushing(&store, project, &store.task(id)?)?;
@@ -114,9 +119,10 @@ impl Scheduler {
             if store.task(id)?.state.is_finished() {
                 self.wait_until_over(project, id)?;
             }
-            worktree::drop_task(&mut store, &place, id, by)
+            drop(&mut store, &place)
         };
-        self.after_closing(project, dropped.is_ok());
+        let is_closed = store.task(id).is_ok_and(|task| task.state.is_closed());
+        self.after_closing(project, is_closed);
         dropped
     }
 

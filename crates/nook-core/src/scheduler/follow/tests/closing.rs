@@ -2,7 +2,7 @@
 
 use std::path::PathBuf;
 
-use nook_test_support::LabeledIssue;
+use nook_test_support::{LabeledIssue, git};
 
 use super::label::read;
 use super::*;
@@ -10,6 +10,7 @@ use crate::event::NotDropped;
 use crate::issue::Issue;
 use crate::project::unregister;
 use crate::pull_request::{AppliedRule, CloseRule, WONTFIX};
+use crate::scheduler::follow::put_off::{PutOff, PutOffs};
 
 /// The issue 7 by `mika`, which `noor` closed as not planned.
 const NOT_PLANNED: LabeledIssue = LabeledIssue {
@@ -29,6 +30,12 @@ const BY_ISSUE: &str = "PR #1 was closed, and issue #7 was closed as not planned
 
 /// A change that the agent of a further run makes.
 const AGAIN: &str = "echo ours > code";
+
+/// Whether each rule that is looked for was refused already.
+fn refused(details: &TaskDetails) -> Vec<bool> {
+    let rules = details.drop_rules.iter();
+    rules.map(|rule| rule.refused).collect()
+}
 
 impl Fixture {
     /// Task 1, whose pull request 1 was closed, as Nook has heard.
@@ -87,6 +94,21 @@ impl Fixture {
         assert_eq!(self.events(), events);
     }
 
+    /// What the details say that keeps the rules from deciding now.
+    async fn put_off(&self) -> String {
+        self.details().await.rule_put_off.unwrap_or_default()
+    }
+
+    /// Asks GitHub, and checks that nothing is recorded about the drop for the label, which did
+    /// not work because of `why`, and that the details say so.
+    async fn assert_put_off(&mut self, why: &str) {
+        self.assert_nothing_happens().await;
+        let put_off = self.put_off().await;
+        let begin = format!("{BY_LABEL}, but Nook could not drop the task yet, and tries again: ");
+        assert!(put_off.starts_with(&begin), "{put_off}");
+        assert!(put_off.contains(why), "{put_off}");
+    }
+
     /// Asks GitHub, and checks that task 1 is left to a person because of `why`, once.
     async fn assert_left_to_a_person(&mut self, why: &str) {
         self.round().await;
@@ -95,7 +117,8 @@ impl Fixture {
         let rules = details.closing_rules.iter();
         let rules: Vec<_> = rules.map(ToString::to_string).collect();
         assert_eq!(rules, [format!("not dropped: {why}")]);
-        assert!(details.waits_for_a_rule);
+        // Another person can still close the issue, or set the label.
+        assert_eq!(refused(&details), [false, false]);
         assert!(details.worktree.exists());
         self.assert_nothing_happens().await;
     }
@@ -165,7 +188,7 @@ async fn the_label_drops_the_task_and_keeps_what_was_not_committed() {
     assert_eq!(task.dropped_by.unwrap().rule, CloseRule::Label);
     let dropped = [format!("dropped by a rule: {BY_LABEL}")];
     assert_eq!(fixture.rules().await, dropped);
-    assert!(!fixture.details().await.waits_for_a_rule);
+    assert_eq!(fixture.details().await.drop_rules, []);
 
     // Nobody asks about a closed task, and nothing is done twice.
     let (events, requests) = (fixture.events(), fixture.github.requests().len());
@@ -232,9 +255,13 @@ async fn an_issue_that_was_closed_in_another_way_or_is_another_one_changes_nothi
         fixture.github.set_labeled_issues(&[issue]);
         fixture.assert_nothing_happens().await;
     }
+    assert_eq!(fixture.put_off().await, "");
     // It was deleted, and the label still counts.
     fixture.github.set_labeled_issues(&[]);
     fixture.assert_nothing_happens().await;
+    let says = "Nook could not read how issue #7 was closed, and asks again: ";
+    let put_off = fixture.put_off().await;
+    assert!(put_off.starts_with(says), "{put_off}");
     fixture.label();
     fixture.round().await;
     fixture.assert_dropped(1, BY_LABEL);
@@ -299,7 +326,7 @@ async fn the_label_wins_over_an_issue_that_nobody_with_rights_closed() {
 }
 
 #[tokio::test]
-async fn two_tasks_from_one_issue_are_both_dropped_and_need_one_request() {
+async fn two_tasks_from_one_issue_need_one_request_and_are_dropped_one_after_the_other() {
     let mut fixture = Fixture::new();
     for number in [1, 2] {
         fixture
@@ -313,8 +340,14 @@ async fn two_tasks_from_one_issue_are_both_dropped_and_need_one_request() {
     let requests = fixture.github.requests().len();
     fixture.round().await;
 
-    assert_eq!(fixture.github.requests().len(), requests + 1);
+    // One about both, and one about the task that is dropped. The teardown of the other one
+    // could take long too, and nothing is followed meanwhile.
+    assert_eq!(fixture.github.requests().len(), requests + 2);
     fixture.assert_dropped(1, "PR #1 was closed, and issue #7");
+    let other = fixture.store().task(id(2)).unwrap();
+    assert!(other.waits_for_a_rule());
+
+    fixture.round().await;
     fixture.assert_dropped(2, "PR #2 was closed, and issue #7");
 }
 
@@ -357,14 +390,160 @@ async fn nothing_happens_to_an_open_pull_request_nor_to_one_that_is_open_again()
 #[tokio::test]
 async fn if_github_does_not_say_what_the_rules_need_a_person_decides_until_it_does() {
     let mut fixture = Fixture::closed().await;
-    fixture.label();
-    fixture.github.break_closed(true);
-    fixture.assert_nothing_happens().await;
-    assert_eq!(fixture.task().pull_request_unreachable, None);
+    let unreachable = |fixture: &Fixture| {
+        let unreachable = fixture.task().pull_request_unreachable;
+        unreachable.map(|unreachable| unreachable.detail)
+    };
+    // The whole part, and something inside of what it says about this pull request: the list of
+    // the labels looks empty then.
+    for (breaks_all, why) in [(true, "No access"), (false, "A part is missing")] {
+        fixture.github.break_closed(breaks_all);
+        fixture
+            .github
+            .break_pull_request((!breaks_all).then_some(1));
+        fixture.round().await;
+        assert_eq!(unreachable(&fixture).as_deref(), Some(why));
+        fixture.assert_nothing_happens().await;
 
-    fixture.github.break_closed(false);
+        fixture.github.break_closed(false);
+        fixture.github.break_pull_request(None);
+        fixture.round().await;
+        assert_eq!(unreachable(&fixture), None);
+        assert!(fixture.task().waits_for_a_rule());
+        fixture.assert_nothing_happens().await;
+    }
+    fixture.label();
+    fixture.github.break_pull_request(Some(1));
+    fixture.round().await;
+    assert_eq!(fixture.task().state, TaskState::Passed);
+
+    fixture.github.break_pull_request(None);
     fixture.round().await;
     fixture.assert_dropped(1, BY_LABEL);
+}
+
+#[tokio::test]
+async fn what_is_wrong_with_a_closed_pull_request_never_affects_an_open_one() {
+    let mut fixture = Fixture::closed().await;
+    fixture.run("echo other > code").await;
+    fixture.push(id(2)).await;
+    fixture.round().await;
+    let checks = |fixture: &Fixture| {
+        let status = fixture.store().task(id(2)).unwrap().pull_request_status;
+        status.unwrap().checks.len()
+    };
+    let checked = [("build", Some("SUCCESS")), ("lint", Some("SUCCESS"))];
+    for (at, breaks_all) in [(1, false), (2, true)] {
+        fixture.github.break_closed(breaks_all);
+        fixture
+            .github
+            .break_pull_request((!breaks_all).then_some(1));
+        fixture.github.set_checks(2, &checked[..at]);
+
+        fixture.round().await;
+
+        assert_eq!(checks(&fixture), at);
+        let open = fixture.store().task(id(2)).unwrap();
+        assert_eq!(open.pull_request_unreachable, None);
+        assert!(fixture.task().pull_request_unreachable.is_some());
+        let pace = &fixture.memory.as_ref().unwrap().paces[&project()];
+        assert_eq!((pace.failures, pace.pause), (0, 0));
+    }
+
+    // What is wrong with the open one is no reason to know nothing of the closed one either.
+    fixture.github.break_closed(false);
+    fixture.github.break_pull_request(Some(2));
+    fixture.label();
+    fixture.round().await;
+    fixture.assert_dropped(1, BY_LABEL);
+}
+
+#[tokio::test]
+async fn github_is_asked_less_often_if_it_answers_nothing_about_closed_pull_requests() {
+    let mut fixture = Fixture::closed().await;
+    // An earlier daemon heard it, and this one hears it again.
+    fixture.make_earlier("pull_request_observed", LONG * 60);
+    let before = SystemTime::now();
+    fixture.assert_nothing_happens().await;
+    fixture.github.fail(Some("no network"));
+
+    fixture.round().await;
+
+    let unreachable = fixture.task().pull_request_unreachable.unwrap();
+    assert_eq!(unreachable.detail, "no network");
+    assert!(unreachable.last_answer >= before);
+    let pace = &fixture.memory.as_ref().unwrap().paces[&project()];
+    assert_eq!((pace.failures, pace.pause), (1, 1));
+}
+
+/// A drop that began with an answer which is not true anymore.
+#[tokio::test]
+async fn a_drop_acts_only_on_what_github_says_right_before_it() {
+    let fixture = Fixture::closed_with(LabeledIssue::new(7)).await;
+    fixture.label();
+    fixture.github.reopen(1);
+    let events = fixture.events();
+    fixture.drop_by_the_label().await;
+    assert_eq!(fixture.events(), events);
+
+    // Somebody took the label away, and the author closed the issue, which is for a person.
+    fixture.github.close(1);
+    fixture.github.set_pull_request_labels(1, &[]);
+    fixture.drop_by_the_label().await;
+    let by_the_author = LabeledIssue {
+        closed_by: Some(("User", "mika")),
+        ..OF_A_STRANGER
+    };
+    fixture.github.set_labeled_issues(&[by_the_author]);
+    fixture.drop_by_the_label().await;
+    assert_eq!(fixture.events(), events);
+    assert_eq!(fixture.put_off().await, "");
+
+    // GitHub does not say what it needs, so it is tried again.
+    fixture.github.break_issue_of_task(Some(7));
+    fixture.drop_by_the_label().await;
+    assert_eq!(fixture.events(), events);
+    let put_off = fixture.put_off().await;
+    assert!(put_off.contains("A part is missing"), "{put_off}");
+    fixture.github.break_issue_of_task(None);
+
+    // Another person set it.
+    let labels = &[(WONTFIX, Some("noor"))];
+    fixture.github.set_pull_request_labels(1, labels);
+    fixture.drop_by_the_label().await;
+    let why = "PR #1 was closed, and it has the label \"nook: wontfix\" from noor";
+    fixture.assert_dropped(1, why);
+}
+
+#[tokio::test]
+async fn a_label_that_is_taken_away_during_another_teardown_drops_nothing() {
+    let mut fixture = Fixture::with_pull_request("echo mine > code").await;
+    let waits = wait_until_exists("HOME/go");
+    fixture.set_teardown(&format!("touch HOME/tearing; {waits}"));
+    fixture.run("echo other > code").await;
+    fixture.close_on_github().await;
+    fixture.label();
+
+    let scheduler = fixture.scheduler.clone();
+    let other = tokio::spawn(async move { scheduler.drop_task(project(), id(2), None).await });
+    let tearing = fixture.home.path().join("tearing");
+    let tears = move || wait_until(LONG, || fs::metadata(&tearing));
+    spawn_blocking(tears).await.unwrap();
+    let begin = async {
+        // The rule has read the label, and waits for the end of the other teardown.
+        let scheduler = fixture.scheduler.clone();
+        let drops = move || scheduler.running().as_ref().unwrap().closing.len();
+        let both = move || wait_until(LONG, || (drops() == 2).then_some(()).ok_or(()));
+        spawn_blocking(both).await.unwrap();
+        fixture.github.set_pull_request_labels(1, &[]);
+        fs::write(fixture.home.path().join("go"), "").unwrap();
+    };
+    tokio::join!(fixture.drop_by_the_label(), begin);
+
+    other.await.unwrap().unwrap();
+    fixture.assert_nothing_happens().await;
+    assert_eq!(fixture.put_off().await, "");
+    assert!(fixture.task().worktree.exists());
 }
 
 #[tokio::test]
@@ -388,6 +567,7 @@ async fn a_person_who_let_the_agent_do_it_again_has_decided() {
             by: None,
         },
         why: "nobody knows".to_owned(),
+        refused: false,
     };
     let scheduler = &fixture.scheduler;
     scheduler.leave_it(&project(), id(1), left).unwrap();
@@ -414,6 +594,14 @@ async fn a_task_is_not_dropped_while_its_agent_talks() {
 #[tokio::test]
 async fn an_issue_that_github_does_not_show_keeps_no_label_from_counting() {
     let mut fixture = Fixture::closed_with(NOT_PLANNED).await;
+    // Also if it looks as if somebody had closed it: GitHub did not say all of it.
+    fixture.github.break_issue_of_task(Some(7));
+    fixture.assert_nothing_happens().await;
+    assert_eq!(
+        fixture.put_off().await,
+        "Nook could not read how issue #7 was closed, and asks again: GitHub did not answer as \
+         expected: A part is missing"
+    );
     fixture.github.forbid_issues();
     fixture.assert_nothing_happens().await;
     fixture.run("echo other > code").await;
@@ -512,8 +700,14 @@ async fn a_drop_that_is_refused_leaves_the_task_with_the_reason_and_is_not_tried
     assert_eq!(fixture.problems(), ["was closed without a merge"]);
     assert_eq!(fs::read_to_string(&copy).unwrap(), "TOKEN=2\n");
 
-    // A person was told, so they decide, also if it would work now.
+    // A person was told, so they decide, also if it would work now, and whoever sets the label
+    // again.
+    assert_eq!(refused(&fixture.details().await), [true, false]);
+    assert_eq!(fixture.put_off().await, "");
     fs::write(&copy, "TOKEN=1\n").unwrap();
+    fixture.assert_nothing_happens().await;
+    let labels = &[(WONTFIX, Some("noor"))];
+    fixture.github.set_pull_request_labels(1, labels);
     fixture.assert_nothing_happens().await;
     let scheduler = &fixture.scheduler;
     let dropped = scheduler.drop_task(project(), id(1), None).await.unwrap();
@@ -522,17 +716,147 @@ async fn a_drop_that_is_refused_leaves_the_task_with_the_reason_and_is_not_tried
     assert_eq!(fixture.rules().await, rules);
 }
 
+/// Each of these stays as it is until a person does something about it.
+#[tokio::test]
+async fn what_only_a_person_can_solve_in_the_worktree_is_left_to_one() {
+    let cases = [
+        ("worktree lock .", "it is locked"),
+        ("checkout -qb other", "not on the task's branch"),
+        (
+            "clone -q --no-hardlinks . nested",
+            "is a git repository of its own",
+        ),
+    ];
+    for (command, why) in cases {
+        let mut fixture = Fixture::closed().await;
+        let worktree = fixture.task().worktree;
+        git(&worktree, &command.split(' ').collect::<Vec<_>>());
+        fixture.label();
+        fixture.round().await;
+        let rules = fixture.rules().await;
+        assert_eq!(rules.len(), 1, "{why}: {}", fixture.put_off().await);
+        assert!(rules[0].contains(why), "{rules:?}");
+        assert_eq!(refused(&fixture.details().await), [true], "{why}");
+        assert!(worktree.exists());
+        fixture.assert_nothing_happens().await;
+    }
+}
+
 #[tokio::test]
 async fn a_push_that_goes_on_only_puts_the_drop_off() {
     let mut fixture = Fixture::closed().await;
     fixture.label();
     let scheduler = fixture.scheduler.clone();
     let pushing = Pushing::new(&scheduler, &project(), id(1)).unwrap();
-    fixture.assert_nothing_happens().await;
+    fixture.assert_put_off("task 1 is being pushed").await;
     drop(pushing);
 
     fixture.round().await;
     fixture.assert_dropped(1, BY_LABEL);
+}
+
+#[tokio::test]
+async fn a_mistake_in_the_settings_only_puts_the_drop_off() {
+    let mut fixture = Fixture::closed().await;
+    fixture.label();
+    let settings = fixture.home.nook_dir().join("nook.toml");
+    fs::write(&settings, "max_parallel = \"many\"\n").unwrap();
+    fixture.assert_put_off("max_parallel").await;
+
+    fs::remove_file(&settings).unwrap();
+    fixture.round().await;
+    fixture.assert_dropped(1, BY_LABEL);
+}
+
+#[tokio::test]
+async fn a_lock_of_git_that_somebody_holds_only_puts_the_drop_off() {
+    let mut fixture = Fixture::closed().await;
+    fixture.label();
+    fs::write(fixture.task().worktree.join("left"), "not committed\n").unwrap();
+    let lock = fixture.repo.path().join(".git/refs/heads/nook/1.lock");
+    fs::write(&lock, "").unwrap();
+    fixture.assert_put_off("1.lock").await;
+
+    fs::remove_file(&lock).unwrap();
+    fixture.round().await;
+    fixture.assert_dropped(1, BY_LABEL);
+}
+
+/// Nobody can tell whether it was edited, and it was not. The other task keeps its turn.
+#[tokio::test]
+async fn a_copy_that_cannot_be_read_only_puts_the_drop_off_and_others_go_first() {
+    let (mut fixture, copy) = Fixture::closed_with_an_edited_copy().await;
+    fs::write(&copy, "TOKEN=1\n").unwrap();
+    let allow = |mode| fs::set_permissions(&copy, fs::Permissions::from_mode(mode)).unwrap();
+    allow(0o000);
+    fixture.label();
+    fixture.assert_put_off("cannot be read").await;
+    fixture.run("echo other > code").await;
+    fixture.push(id(2)).await;
+    fixture.github.close(2);
+    fixture.assert_put_off("cannot be read").await;
+
+    let labels = &[(WONTFIX, Some("mika"))];
+    fixture.github.set_pull_request_labels(2, labels);
+    // It has failed twice, so it is left out in one round.
+    fixture.round().await;
+    fixture.assert_dropped(2, "PR #2 was closed, and it has the label");
+    let failed = fixture.put_off().await;
+    assert!(failed.contains("cannot be read"), "{failed}");
+
+    allow(0o600);
+    fixture.round().await;
+    fixture.assert_dropped(1, BY_LABEL);
+}
+
+#[tokio::test]
+async fn a_task_that_failed_to_be_dropped_lets_the_next_one_go_first() {
+    let mut fixture = Fixture::new();
+    for number in [1, 2] {
+        fixture
+            .passes_from(read(&LabeledIssue::new(7)), number)
+            .await;
+    }
+    fixture.github.set_labeled_issues(&[NOT_PLANNED]);
+    fixture.github.close(2);
+    fixture.close_on_github().await;
+    let scheduler = fixture.scheduler.clone();
+    let pushing = Pushing::new(&scheduler, &project(), id(1)).unwrap();
+    fixture.assert_nothing_happens().await;
+    let other = fixture.store().task(id(2)).unwrap();
+    assert_eq!(other.state, TaskState::Passed);
+
+    fixture.assert_nothing_happens().await;
+    fixture.assert_dropped(2, "PR #2 was closed, and issue #7");
+    drop(pushing);
+    fixture.round().await;
+    fixture.assert_dropped(1, BY_ISSUE);
+}
+
+#[tokio::test]
+async fn why_a_drop_was_put_off_is_forgotten_when_it_is_not_wanted_anymore() {
+    let mut fixture = Fixture::closed().await;
+    let settings = fixture.home.nook_dir().join("nook.toml");
+    let elsewhere = ("other".parse().unwrap(), id(1));
+    let known = PutOffs::from([(elsewhere.clone(), PutOff::default())]);
+    *fixture.scheduler.put_offs() = known;
+
+    fixture.label();
+    fs::write(&settings, "max_parallel = \"many\"\n").unwrap();
+    fixture.assert_put_off("max_parallel").await;
+    fixture.github.set_pull_request_labels(1, &[]);
+    fixture.assert_nothing_happens().await;
+    assert_eq!(fixture.put_off().await, "");
+
+    fixture.label();
+    fixture.assert_put_off("max_parallel").await;
+    fs::remove_file(&settings).unwrap();
+    fixture.do_it_again().await;
+    assert_eq!(fixture.put_off().await, "");
+    // The next one that is closed begins anew, also of a task with the same number.
+    fixture.round().await;
+    let known: Vec<_> = fixture.scheduler.put_offs().keys().cloned().collect();
+    assert_eq!(known, [elsewhere]);
 }
 
 #[tokio::test]

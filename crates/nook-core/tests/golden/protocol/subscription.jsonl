@@ -240,7 +240,8 @@
             "rule": "issue_not_planned",
             "issue": 52,
             "by": null,
-            "why": "GitHub does not say who closed it"
+            "why": "GitHub does not say who closed it",
+            "refused": false
           }
         ]
       },
@@ -563,7 +564,8 @@
             "rule": "issue_not_planned",
             "issue": 52,
             "by": null,
-            "why": "GitHub does not say who closed it"
+            "why": "GitHub does not say who closed it",
+            "refused": false
           }
         ]
       },

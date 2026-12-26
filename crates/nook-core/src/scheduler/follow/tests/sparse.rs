@@ -4,6 +4,7 @@ use nook_test_support::git;
 
 use super::start::{changed, start};
 use super::*;
+use crate::Error;
 use crate::earlier::event::{BuiltOn, Taken, Update};
 use crate::event::Event;
 use crate::recovery::kept::StopOf;
@@ -186,8 +187,9 @@ async fn something_else_that_is_staged_in_the_merge_needs_a_person_in_a_sparse_c
         let says = "a change of other/same is staged but not committed";
         assert!(task.reason.contains(says), "{}", task.reason);
         let dropped = fixture.scheduler.drop_task(project(), id(1), None).await;
-        let error = dropped.unwrap_err().to_string();
-        assert!(error.contains(says), "{error}");
+        let error = dropped.unwrap_err();
+        assert!(matches!(error, Error::Refused { .. }), "{error:?}");
+        assert!(error.to_string().contains(says), "{error}");
 
         // As the error says.
         git(&task.worktree, &["commit", "-qm", "all of it"]);

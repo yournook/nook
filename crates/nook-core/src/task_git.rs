@@ -253,7 +253,7 @@ impl TaskGit {
         if is_branch(head.as_deref(), branch) {
             return Ok(());
         }
-        Err(Error::other(format!(
+        Err(Error::refused(format!(
             "the worktree is on {}, not on the task's branch {branch:?}",
             head.as_deref().unwrap_or("a detached HEAD")
         )))
@@ -496,7 +496,7 @@ impl TaskGit {
         let known: Vec<&str> = gitlinks(&known).map(|(path, _)| path).collect();
         let entries = self.git(["ls-files", "--stage", "-z"]).text()?;
         match gitlinks(&entries).find(|(path, _)| !known.contains(path)) {
-            Some((path, _)) => Err(Error::other(format!(
+            Some((path, _)) => Err(Error::refused(format!(
                 "{path} is a git repository of its own, so its files would not be in the commit; \
                  add a submodule to the base branch first"
             ))),

@@ -107,6 +107,10 @@ impl Scheduler {
         let check_runs = checks.any(|check| check.state == UnfinishedState::Running);
         let runs = details.task.state == TaskState::Running || check_runs;
         details.task.activity = activity.filter(|_| runs);
+        // It can be from before a person decided.
+        if !details.drop_rules.is_empty() {
+            details.rule_put_off = self.why_put_off(project, id);
+        }
         let project = project.clone();
         let told = self.blocking(move |this| {
             let task = &mut details.task;

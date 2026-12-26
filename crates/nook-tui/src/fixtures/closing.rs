@@ -79,13 +79,40 @@ pub(crate) fn closing_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static
             left: vec![NotDropped {
                 rule: not_planned(),
                 why: why.to_owned(),
+                refused: false,
             }],
         })),
         ..closed_task(true)
     };
+    let refused = "the worktree was not removed, because it is locked";
+    let refused_for = |rules: &[AppliedRule]| {
+        let left = rules.iter().map(|rule| NotDropped {
+            rule: rule.clone(),
+            why: refused.to_owned(),
+            refused: true,
+        });
+        let left = left.collect();
+        Task {
+            closing: Some(Box::new(Closing { left })),
+            ..closed_task(true)
+        }
+    };
+    let for_the_label = refused_for(std::slice::from_ref(&label));
+    let for_both = refused_for(&[label.clone(), not_planned()]);
+    let was_refused = vec![report(label.clone(), Some(refused))];
+    let mut put_off = of(&closed_task(true), vec![], "");
+    let mut known = results(&closed_task(true));
+    known.details.rule_put_off = Some(format!(
+        "{label}, but Nook could not drop the task yet, and tries again: the disk is full"
+    ));
+    open(&mut put_off, known, &named);
+    press_keys(&mut put_off, "k");
     vec![
         // The details begin with the pull request, and what the rules did is above it.
         ("closing-details", of(&closed_task(true), vec![], "")),
+        ("closing-put-off", put_off),
+        ("closing-refused", of(&for_the_label, was_refused, "")),
+        ("closing-number-refused", of(&for_both, vec![], "P")),
         ("closing-no-issue", of(&closed_task(false), vec![], "")),
         ("closing-left", of(&closed_task(true), left(), "k")),
         ("closing-number", of(&closed_task(true), vec![], "P")),

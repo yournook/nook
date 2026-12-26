@@ -3,13 +3,14 @@
 //! the same way, but its branch is deleted if the pull request had all of it.
 
 use std::collections::HashSet;
+use std::fs;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
 use super::clean::{
     branch_commit, cannot_be_read, check_no_changes, delete_branch, forgotten, has_worktree,
-    with_details, worktrees_on,
+    not_removed, with_details, worktrees_on,
 };
 use super::gone::is_gone;
 use super::protocol::{Ended, Problems};
@@ -64,15 +65,6 @@ impl DropOutcome {
     }
 }
 
-/// Who drops a task, and why.
-#[derive(Debug, Clone)]
-pub(crate) enum DroppedBy {
-    /// The user, who may have said why.
-    User(Option<String>),
-    /// A rule about its closed pull request.
-    Rule(AppliedRule),
-}
-
 fn short(commit: &str) -> &str {
     commit.get(..12).unwrap_or(commit)
 }
@@ -93,7 +85,7 @@ pub(crate) struct Place<'a> {
 }
 
 /// Drops the task `id`: commits what is left in its worktree to its branch, runs the
-/// teardown, removes the worktree, and records what `by` says. The branch and the logs stay.
+/// teardown, removes the worktree, and records the `note` of the user. The branch and the logs stay.
 ///
 /// Ignored files are not committed and go with the worktree. The copies and links
 /// that nook put there are not committed either. If one of them holds something
@@ -104,16 +96,15 @@ pub(crate) struct Place<'a> {
 ///
 /// # Errors
 ///
-/// Fails if the state of the task does not allow it, if a person has decided meanwhile what
-/// becomes of a task that a rule drops, if a file that nook copied into the worktree was
-/// edited, as [`History::find_worktree`] does, if nobody can tell whether the worktree is still
+/// Fails if the state of the task does not allow it, if a file that nook copied into the worktree
+/// was edited, as [`History::find_worktree`] does, if nobody can tell whether the worktree is still
 /// there, if the changes cannot be committed, if the daemon stops during the teardown, and if
 /// git cannot remove the worktree.
 pub(crate) fn drop_task(
     store: &mut EventStore,
     place: &Place<'_>,
     id: TaskId,
-    by: DroppedBy,
+    note: Option<String>,
 ) -> Result<Ended<DropOutcome>, Error> {
     // Held until the new state is recorded, as in `clean`, because the branch may
     // move.
@@ -126,27 +117,56 @@ pub(crate) fn drop_task(
             task.state
         ))
     })?;
-    if let DroppedBy::Rule(rule) = &by
-        && !task.waits_for_a_rule_on(rule.pull_request)
-    {
-        return Err(Error::other(format!(
-            "somebody has decided about task {id} already"
-        )));
+    let note = note.unwrap_or_else(|| "dropped by the user".to_owned());
+    give_up(store, place, &task, note, None)
+}
+
+/// Drops the task `id` as [`drop_task`] does, if a rule about its closed pull request says so.
+/// `confirm` finds that out. It is called after every wait for something else and right before
+/// anything is changed, because another teardown can hold the [`ProjectLock`] for long.
+///
+/// Returns `None` and changes nothing if no rule says so anymore, or if a person has decided
+/// meanwhile what becomes of the task.
+///
+/// # Errors
+///
+/// Fails as `confirm` and [`drop_task`] do. Only [`Error::Refused`] is for a person to solve.
+pub(crate) fn drop_by_rule(
+    store: &mut EventStore,
+    place: &Place<'_>,
+    id: TaskId,
+    confirm: impl FnOnce() -> Result<Option<AppliedRule>, Error>,
+) -> Result<Option<Ended<DropOutcome>>, Error> {
+    let _lock = ProjectLock::acquire(place.lock)?;
+    let Some(rule) = confirm()? else {
+        return Ok(None);
+    };
+    let task = store.task(id)?;
+    if !task.waits_for_a_rule_on(rule.pull_request) {
+        return Ok(None);
     }
+    let note = format!("dropped by a rule: {rule}");
+    give_up(store, place, &task, note, Some(rule)).map(Some)
+}
+
+/// Removes the worktree of `task`, and records that it was dropped, with the reason `note` and
+/// the `rule` that did it. The caller holds the [`ProjectLock`].
+fn give_up(
+    store: &mut EventStore,
+    place: &Place<'_>,
+    task: &Task,
+    note: String,
+    rule: Option<AppliedRule>,
+) -> Result<Ended<DropOutcome>, Error> {
     let (outcome, problems) = if task.never_ran() {
         (DropOutcome::Cancelled, Problems::default())
     } else {
-        close_worktree(store, place, &task)?
+        close_worktree(store, place, task)?
     };
-    let (note, rule) = match by {
-        DroppedBy::User(note) => (note, None),
-        DroppedBy::Rule(rule) => (Some(format!("dropped by a rule: {rule}")), Some(rule)),
-    };
-    let note = note.unwrap_or_else(|| "dropped by the user".to_owned());
     let details = outcome.saved().into_iter().chain(problems.details());
     let mut change = StateChanged::new(task.state, Trigger::Drop, with_details(note, details))?;
     change.rule = rule.map(Box::new);
-    let task = store.change_state(id, change)?;
+    let task = store.change_state(task.id, change)?;
     Ok(Ended::new(task, outcome, problems))
 }
 
@@ -383,12 +403,24 @@ fn untouched_copies(
         .filter_map(|entry| untracked_path(entry))
         .filter(|path| prepared.iter().any(|entry| path.starts_with(entry)))
         .filter(|path| !unchanged.contains(*path))
-        .map(Path::to_string_lossy)
         .collect();
     if edited.is_empty() {
         return Ok(unchanged);
     }
-    Err(Error::other(format!(
+    // One that cannot be read now looks as if it was edited.
+    let is_readable = |path: &&Path| {
+        let path = task.worktree.join(path);
+        prepared::file_hash(&path).is_some() || fs::read_link(path).is_ok()
+    };
+    let is_certain = edited.iter().any(is_readable);
+    let edited: Vec<_> = edited.iter().map(|path| path.to_string_lossy()).collect();
+    if !is_certain {
+        let why = "files that Nook copied into it cannot be read, so nobody can tell whether they \
+                   were edited";
+        let why = format!("{why}:\n{}", listed(&edited));
+        return Err(not_removed(&task.worktree, &why));
+    }
+    Err(Error::refused(format!(
         "the worktree {} was not removed, because files that Nook copied into it were edited, and \
          Nook does not commit those; copy what you need and delete them:\n{}",
         task.worktree.display(),

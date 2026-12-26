@@ -2,7 +2,8 @@
 //!
 //! The rules read only a label and how the issue of the task was closed, and never the words of
 //! anybody. A rule that applies drops the task as a person can. Everything that it cannot tell is
-//! for a person, as is a drop that was refused.
+//! for a person, as is a drop that was refused. A drop that did not work for another reason is
+//! tried again. What GitHub could not read decides nothing.
 //!
 //! [`Closing`] says that nobody has decided yet. It begins with the answer of GitHub that names
 //! the pull request as closed, and ends when it is open again, when another one takes its place,
@@ -19,9 +20,9 @@ use std::time::SystemTime;
 
 use serde::{Deserialize, Serialize};
 
-pub use self::answer::is_issue_read;
-pub(crate) use self::answer::{Asked, Verdict, Verdicts, ask, read};
+pub(crate) use self::answer::{Asked, Heard, Verdict, ask, read};
 use super::{PullRequestState, PullRequestStatus};
+use crate::Error;
 use crate::event::{Event, RecordedEvent, StateChanged, unix_millis};
 use crate::task::Task;
 
@@ -79,6 +80,11 @@ pub struct NotDropped {
     pub rule: AppliedRule,
     /// Why Nook did not drop the task.
     pub why: String,
+    /// Whether the drop was refused, because of something in the worktree of the task. Nook
+    /// follows the rule no more then, whoever sets the label or closes the issue again. If not,
+    /// it cannot tell only about what this person did.
+    #[serde(default)]
+    pub refused: bool,
 }
 
 impl Display for NotDropped {
@@ -101,10 +107,33 @@ pub struct Closing {
 }
 
 impl Closing {
-    /// Whether Nook left to a person already what `rule` says.
-    pub(crate) fn has_left(&self, rule: &AppliedRule) -> bool {
-        self.left.iter().any(|left| left.rule == *rule)
+    /// Whether the drop for `rule` was refused.
+    fn has_refused(&self, rule: CloseRule) -> bool {
+        { self.left.iter() }.any(|left| left.refused && left.rule.rule == rule)
     }
+
+    /// Whether Nook left to a person already what `rule` says.
+    fn has_left(&self, rule: &AppliedRule) -> bool {
+        self.has_refused(rule.rule) || self.left.iter().any(|left| left.rule == *rule)
+    }
+
+    /// The first of `verdicts` that was not left to a person. There is one at a time, so that a
+    /// rule whose drop is only put off comes before the next.
+    pub(crate) fn next<'a>(&self, verdicts: &'a [Result<Verdict, Error>]) -> Option<&'a Verdict> {
+        let mut readable = verdicts.iter().flatten();
+        readable.find(|verdict| !self.has_left(verdict.rule()))
+    }
+}
+
+/// A way in which somebody on GitHub can have the task dropped, for `nook status` and the
+/// terminal UI.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DropRule {
+    /// The rule.
+    #[serde(flatten)]
+    pub rule: CloseRule,
+    /// Whether that was refused already. Nook does not try it again.
+    pub refused: bool,
 }
 
 /// What a rule did about a closed pull request.
@@ -151,6 +180,24 @@ impl Task {
     #[must_use]
     pub fn waits_for_a_rule(&self) -> bool {
         self.closing.is_some() && self.state.is_finished()
+    }
+
+    /// The rules that Nook looks for as long as the task [waits for one](Self::waits_for_a_rule),
+    /// with those that it does not try again. Otherwise there is none.
+    #[must_use]
+    pub fn drop_rules(&self) -> Vec<DropRule> {
+        let (Some(asked), Some(closing)) = (Asked::of(self), &self.closing) else {
+            return Vec::new();
+        };
+        let issue = asked
+            .issue
+            .map(|issue| CloseRule::IssueNotPlanned { issue });
+        let rules = [CloseRule::Label].into_iter().chain(issue);
+        let rules = rules.map(|rule| DropRule {
+            rule,
+            refused: closing.has_refused(rule),
+        });
+        rules.collect()
     }
 
     /// Whether that is so because of the pull request `number`.
@@ -214,11 +261,12 @@ pub(crate) mod samples {
                 ..sample_label()
             },
             why: "GitHub does not say who closed it".to_owned(),
+            refused: false,
         }
     }
 
     pub(crate) fn sample_reports() -> Vec<RuleReport> {
-        let NotDropped { rule, why } = sample_not_dropped();
+        let NotDropped { rule, why, .. } = sample_not_dropped();
         let at = |seconds: u64| UNIX_EPOCH + Duration::from_secs(1_700_000_000 + seconds);
         vec![
             RuleReport {
@@ -250,9 +298,12 @@ mod tests {
     use std::time::UNIX_EPOCH;
 
     use super::samples::{sample_label, sample_not_dropped};
-    use super::{Closing, PullRequestState, PullRequestStatus};
+    use super::{CloseRule, Closing, NotDropped, PullRequestState, PullRequestStatus};
     use crate::event::{Event, PullRequest, RecordedEvent, Retry, StateChanged};
+    use crate::issue::Issue;
+    use crate::protocol::samples::issue::sample_issue;
     use crate::pull_request::event::samples::{sample_pull_request, sample_status};
+    use crate::pull_request::repository_with;
     use crate::task::samples::task;
     use crate::task::{Task, TaskState};
     use crate::transition::Trigger;
@@ -343,6 +394,50 @@ mod tests {
             left: vec![sample_not_dropped()],
         };
         assert_eq!(told.closing.as_deref(), Some(&expected));
+    }
+
+    /// An issue in the repository of the sample pull request, or in the one with this name.
+    fn from_issue(task: &Task, repository: &str) -> Task {
+        let issue = Issue {
+            number: 52,
+            url: format!("https://github.com/{repository}/issues/52"),
+            ..sample_issue()
+        };
+        Task {
+            issue: Some(issue),
+            ..task.clone()
+        }
+    }
+
+    #[test]
+    fn a_task_names_the_rules_that_can_drop_it_and_those_that_were_refused() {
+        let rules = |task: &Task| {
+            let rules = task.drop_rules().into_iter();
+            rules
+                .map(|known| (known.rule, known.refused))
+                .collect::<Vec<_>>()
+        };
+        let not_planned = CloseRule::IssueNotPlanned { issue: 52 };
+        let repository = repository_with(&sample_pull_request()).unwrap();
+        let closed = closed(TaskState::Passed);
+        let open = told(&closed, PullRequestState::Open);
+        assert_eq!(rules(&from_issue(&open, &repository)), []);
+        let elsewhere = from_issue(&closed, "yournook/elsewhere");
+        assert_eq!(rules(&elsewhere), [(CloseRule::Label, false)]);
+
+        let task = from_issue(&closed, &repository);
+        // Another person can still close the issue.
+        let unclear = after(&task, Event::NotDropped(sample_not_dropped()));
+        let both = [(CloseRule::Label, false), (not_planned, false)];
+        assert_eq!(rules(&unclear), both);
+        let refused = NotDropped {
+            refused: true,
+            ..sample_not_dropped()
+        };
+        let refused = after(&unclear, Event::NotDropped(refused));
+        let one = [(CloseRule::Label, false), (not_planned, true)];
+        assert_eq!(rules(&refused), one);
+        assert_eq!(rules(&told(&refused, PullRequestState::Closed)), one);
     }
 
     #[test]

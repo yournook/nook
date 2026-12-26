@@ -18,7 +18,9 @@ use nook_core::limit;
 use nook_core::pattern::PathPattern;
 use nook_core::project::{DisplayName, Project, ProjectName};
 use nook_core::protocol::{Request, Response};
-use nook_core::pull_request::{Problem, PullRequestState, PullRequestStatus, Readiness};
+use nook_core::pull_request::{
+    CloseRule, DropRule, Problem, PullRequestState, PullRequestStatus, Readiness, WONTFIX,
+};
 use nook_core::queue::Next;
 use nook_core::requests::AskedPart;
 use nook_core::status::{
@@ -411,7 +413,8 @@ fn details(daemon: &Address, details: &TaskDetails, now: SystemTime) -> String {
         pull_request_unreachable: _,
         ci_reruns: _,
         closing_rules: _,
-        waits_for_a_rule: _,
+        drop_rules: _,
+        rule_put_off: _,
         push_failed: _,
         issue_write_failed: _,
         update_conflict: _,
@@ -578,6 +581,7 @@ fn facts(daemon: &Address, details: &TaskDetails, now: SystemTime) -> Vec<[Strin
                 .as_ref()
                 .map(|unreachable| unreachable.detail.clone()),
         ),
+        ("not dropped", not_dropped(daemon, details)),
         (
             not_pushed,
             push_failed.as_ref().map(|failed| failed.detail.clone()),
@@ -592,6 +596,30 @@ fn facts(daemon: &Address, details: &TaskDetails, now: SystemTime) -> Vec<[Strin
     { facts.into_iter() }
         .filter_map(|(name, fact)| Some([name.to_owned(), one_line(&fact?)]))
         .collect()
+}
+
+/// What keeps the rules about the closed pull request from dropping the task.
+fn not_dropped(daemon: &Address, details: &TaskDetails) -> Option<String> {
+    let refused = refused(daemon, &details.drop_rules, details.task.id);
+    let why: Vec<_> = { details.rule_put_off.clone().into_iter() }
+        .chain(refused)
+        .collect();
+    (!why.is_empty()).then(|| why.join("; "))
+}
+
+/// Which rules about the closed pull request Nook follows no more, because the drop was refused.
+fn refused(daemon: &Address, rules: &[DropRule], id: TaskId) -> Option<String> {
+    let refused = rules.iter().filter(|known| known.refused);
+    let refused = refused.map(|known| match known.rule {
+        CloseRule::Label => format!("the label \"{WONTFIX}\""),
+        CloseRule::IssueNotPlanned { issue } => format!("issue #{issue}"),
+    });
+    let refused: Vec<String> = refused.collect();
+    (!refused.is_empty()).then(|| {
+        let refused = refused.join(" or ");
+        let drop = host::command_for(daemon, &format!("task drop {id}"));
+        format!("Nook does not try again to drop the task for {refused}, but `{drop}` drops it")
+    })
 }
 
 /// A part of the details: a blank line, the title, and the rows, indented.
@@ -940,7 +968,9 @@ mod tests {
     use nook_core::status::{AgentReport, Operations, OperationsLog, TaskReport};
     use nook_core::task::{TaskId, TaskState};
 
+    use nook_client::ssh::Host;
     use nook_core::issue::known::{IssueSync, LeftOut};
+    use nook_core::paths::NookDir;
 
     use serde_json::{Value, json};
 
@@ -949,8 +979,8 @@ mod tests {
     use nook_core::retry::auto::AutoRetryReport;
 
     use super::{
-        activity, agent_sections, issues_text, operations, pull_request_line, retries, rows,
-        short_reason,
+        CloseRule, DropRule, activity, agent_sections, issues_text, operations, pull_request_line,
+        retries, rows, short_reason,
     };
 
     #[test]
@@ -1282,6 +1312,32 @@ mod tests {
             counted(Some((12, true)), 1).as_deref(),
             Some("at least 12, 1 refused")
         );
+    }
+
+    #[test]
+    fn only_the_rules_whose_drop_was_refused_are_named_with_what_drops_the_task_instead() {
+        let nook = NookDir::new("/home/me/.nook");
+        let there = Host::new("build", &nook).unwrap().into();
+        let shown = |refused: [bool; 2]| {
+            let rules = [CloseRule::Label, CloseRule::IssueNotPlanned { issue: 7 }];
+            let rules = rules.into_iter().zip(refused);
+            let rules: Vec<_> = rules
+                .map(|(rule, refused)| DropRule { rule, refused })
+                .collect();
+            super::refused(&there, &rules, TaskId::new(3).unwrap())
+        };
+        let refused_for = |what: &str| {
+            Some(format!(
+                "Nook does not try again to drop the task for {what}, but `nook --host build \
+                 task drop 3` drops it"
+            ))
+        };
+        assert_eq!(shown([false, false]), None);
+        let label = "the label \"nook: wontfix\"";
+        assert_eq!(shown([true, false]), refused_for(label));
+        assert_eq!(shown([false, true]), refused_for("issue #7"));
+        let both = format!("{label} or issue #7");
+        assert_eq!(shown([true, true]), refused_for(&both));
     }
 
     #[test]

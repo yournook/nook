@@ -124,14 +124,14 @@ pub(super) fn check_removable(git: &TaskGit, untracked_prepared: &[PathBuf]) -> 
     let (worktree, git_dir) = (git.worktree(), git.git_dir());
     if git_dir.join("locked").exists() {
         let why = "it is locked; unlock it with git worktree unlock";
-        return Err(not_removed(worktree, why));
+        return Err(Error::refused(not_removed(worktree, why).to_string()));
     }
     let mut submodules = submodules.iter().map(|path| worktree.join(path));
     let is_filled_in = submodules.any(|submodule| submodule.join(".git").exists());
     if is_filled_in || git_dir.join("modules").exists() {
         let why = "it has submodules, whose commits would be lost; if you do not need them, \
                    remove it with git worktree remove --force, without the teardown";
-        return Err(not_removed(worktree, why));
+        return Err(Error::refused(not_removed(worktree, why).to_string()));
     }
     Ok(())
 }

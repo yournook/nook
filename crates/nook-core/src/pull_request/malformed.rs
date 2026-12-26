@@ -20,7 +20,7 @@ use serde_json::{Value, json};
 use tokio::runtime::Builder;
 use tokio::task::spawn_blocking;
 
-use super::closing::{self, Asked, CloseRule, Verdicts};
+use super::closing::{self, Asked, CloseRule, Heard, Verdict};
 use super::{GitHub, MergeMethod, MergeTarget};
 use crate::Error;
 use crate::environment::Environment;
@@ -417,28 +417,42 @@ const CLOSED: Asked = Asked {
     issue: Some(52),
 };
 
-fn read_closed(github: &GitHub<'_>, asked: &[Asked]) -> Result<Verdicts, Error> {
+fn read_closed(github: &GitHub<'_>, asked: &[Asked]) -> Result<Vec<Result<Heard, Error>>, Error> {
     let mut answers = github.ask(&[closing::ask(asked)])?;
     closing::read(&mut answers, asked)
 }
 
-/// What the rules say about `asked` if GitHub gives this `answer`: the number of each pull
-/// request, and the rule, or `None` if what it needs could not be read.
-fn verdicts(answer: &Value, asked: &'static [Asked]) -> Vec<(u64, Option<CloseRule>)> {
-    let answer = answer.to_string();
+/// What is said about one pull request: `None` if it cannot be read, or else each rule that
+/// applies, or `None` in its place if what it needs cannot be read.
+type Said = Option<Vec<Option<CloseRule>>>;
+
+const LABEL: Option<CloseRule> = Some(CloseRule::Label);
+const NOT_PLANNED: Option<CloseRule> = Some(CloseRule::IssueNotPlanned { issue: 52 });
+
+/// What the rules say about each of `asked` if GitHub gives this `answer`, which can have
+/// `errors`. That a pull request is not closed anymore is as if no rule applied.
+fn verdicts(answer: &Value, asked: &'static [Asked]) -> Vec<Said> {
+    let answer = answer.clone();
     blocking(move || {
         let home = TempHome::new();
-        let gh = FixedGh::new(home.path());
-        gh.print(answer.as_bytes());
-        let environment = Environment::from_iter([("PATH", gh.path())]);
+        // As `gh` ends if there is an error for a part.
+        let end = answer.get("errors").map_or("", |_| "exit 1");
+        let script = format!("#!/bin/sh\ncat <<'END'\n{answer}\nEND\n{end}\n");
+        write_executable(&home.path().join("gh"), &script);
+        let path = format!("{}:/usr/bin:/bin", home.path().display());
+        let environment = Environment::from_iter([("PATH", path)]);
         let github = GitHub {
             environment: &environment,
             repository: "yournook/app",
         };
-        let verdicts = read_closed(&github, asked).unwrap().into_iter();
-        verdicts
-            .map(|(number, verdict)| (number, verdict.ok().map(|verdict| verdict.rule().rule)))
-            .collect()
+        let rule = |verdict: Result<Verdict, Error>| Some(verdict.ok()?.rule().rule);
+        let said = |heard: Result<Heard, Error>| match heard {
+            Ok(Heard::Closed(verdicts)) => Some(verdicts.into_iter().map(rule).collect()),
+            Ok(Heard::Changed) => Some(Vec::new()),
+            Err(_) => None,
+        };
+        let heard = read_closed(&github, asked).unwrap().into_iter();
+        heard.map(said).collect()
     })
 }
 
@@ -446,24 +460,8 @@ fn verdicts(answer: &Value, asked: &'static [Asked]) -> Vec<(u64, Option<CloseRu
 fn what_the_rules_read_about_a_closed_pull_request_is_refused_if_it_cannot_be_read() {
     const ALLOWED: &[Allow] = &[
         Allow::null(
-            "data.closed",
-            "`repository` is null if GitHub shows no such one",
-        ),
-        Allow::null(
-            "data.closed.pull40",
-            "`pullRequest` is null if there is none",
-        ),
-        Allow::null(
-            "data.closed.pull40.labels",
-            "`labels` is nullable for a pull request",
-        ),
-        Allow::null(
             "data.closed.pull40.timelineItems.nodes[].actor",
             "the account was deleted",
-        ),
-        Allow::null(
-            "data.closed.task52",
-            "`issue` is null if the repository does not have it any more",
         ),
         Allow::null("data.closed.task52.author", "the account was deleted"),
         Allow::null(
@@ -476,8 +474,13 @@ fn what_the_rules_read_about_a_closed_pull_request_is_refused_if_it_cannot_be_re
         ),
     ];
     check_github(&closed(), ALLOWED, |github| {
-        let mut verdicts = read_closed(github, &[CLOSED])?.into_iter();
-        verdicts.try_for_each(|(_, verdict)| verdict.map(drop))
+        for heard in read_closed(github, &[CLOSED])? {
+            if let Heard::Closed(verdicts) = heard? {
+                let mut verdicts = verdicts.into_iter();
+                verdicts.try_for_each(|verdict| verdict.map(drop))?;
+            }
+        }
+        Ok(())
     });
 }
 
@@ -490,33 +493,50 @@ fn what_cannot_be_read_for_one_rule_or_pull_request_says_nothing_about_the_other
             issue: None,
         },
     ];
-    let label = Some(CloseRule::Label);
-    let not_planned = Some(CloseRule::IssueNotPlanned { issue: 52 });
-    let mut answer = closed();
-    answer["data"]["closed"]["pull41"] = answer["data"]["closed"]["pull40"].clone();
-    assert_eq!(
-        verdicts(&answer, BOTH),
-        [(40, label), (40, not_planned), (41, label)]
-    );
+    let mut whole = closed();
+    whole["data"]["closed"]["pull41"] = whole["data"]["closed"]["pull40"].clone();
+    let other = Some(vec![LABEL]);
+    let all = [Some(vec![LABEL, NOT_PLANNED]), other.clone()];
+    assert_eq!(verdicts(&whole, BOTH), all);
+    let mut answer = whole.clone();
     answer["data"]["closed"]["task52"]["state"] = json!(1);
-    assert_eq!(
-        verdicts(&answer, BOTH),
-        [(40, label), (40, None), (41, label)]
-    );
+    let no_issue = [Some(vec![LABEL, None]), other.clone()];
+    assert_eq!(verdicts(&answer, BOTH), no_issue);
     answer["data"]["closed"]["pull40"]["state"] = json!(1);
-    assert_eq!(verdicts(&answer, BOTH), [(40, None), (41, label)]);
+    assert_eq!(verdicts(&answer, BOTH), [None, other.clone()]);
+
+    // GitHub says that something is missing, however deep. What it sent looks whole.
+    let failed = |path: Value| {
+        let mut answer = whole.clone();
+        answer["errors"] = json!([{ "message": "No access", "path": path }]);
+        verdicts(&answer, BOTH)
+    };
+    for path in [
+        json!(["closed", "task52"]),
+        json!(["closed", "task52", "stateReason"]),
+        json!(["closed", "task52", "timelineItems", "nodes", 0, "actor"]),
+    ] {
+        assert_eq!(failed(path.clone()), no_issue, "{path}");
+    }
+    for path in [
+        json!(["closed", "pull40"]),
+        json!(["closed", "pull40", "labels", "nodes", 0]),
+    ] {
+        assert_eq!(failed(path.clone()), [None, other.clone()], "{path}");
+    }
 }
 
 #[test]
 fn no_rule_applies_to_a_pull_request_that_the_same_answer_does_not_call_closed() {
     let mut answer = closed();
-    assert_eq!(verdicts(&answer, &[CLOSED]).len(), 2);
+    let both = Some(vec![LABEL, NOT_PLANNED]);
+    assert_eq!(verdicts(&answer, &[CLOSED]), [both]);
     for state in ["OPEN", "MERGED"] {
         answer["data"]["closed"]["pull40"]["state"] = json!(state);
-        assert_eq!(verdicts(&answer, &[CLOSED]), [], "{state}");
+        assert_eq!(verdicts(&answer, &[CLOSED]), [Some(vec![])], "{state}");
     }
     answer["data"]["closed"]["pull40"] = Value::Null;
-    assert_eq!(verdicts(&answer, &[CLOSED]), []);
+    assert_eq!(verdicts(&answer, &[CLOSED]), [None]);
 }
 
 #[test]

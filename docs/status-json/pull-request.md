@@ -72,6 +72,14 @@ An item of `closing_rules`:
 | `at_ms` | number | When Nook did what the rule says, in milliseconds since 1970 in UTC. |
 | `not_dropped` | string or null | Why Nook left the task to a person, for people. Null if it dropped the task. |
 
+An item of `drop_rules`:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `rule` | string | `label` or `issue_not_planned`, as in `closing_rules`. |
+| `issue` | number | The issue. Only there for `issue_not_planned`. |
+| `refused` | boolean | Whether the drop for this rule was refused. Nook does not try it again, whoever sets the label or closes the issue again. |
+
 `pull_request_unreachable`:
 
 | Field | Type | Meaning |

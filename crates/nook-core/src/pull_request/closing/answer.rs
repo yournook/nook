@@ -39,8 +39,7 @@ impl Asked {
 
 /// Whether a rule reads how `issue` was closed when `pull_request` is. The number says nothing
 /// about an issue in another repository, and one that was renamed between the two looks like it.
-#[must_use]
-pub fn is_issue_read(issue: &Issue, pull_request: &PullRequest) -> bool {
+fn is_issue_read(issue: &Issue, pull_request: &PullRequest) -> bool {
     let same = repository_of_issue(issue).zip(repository_with(pull_request));
     same.is_some_and(|(issue, pull_request)| issue.eq_ignore_ascii_case(&pull_request))
 }
@@ -98,37 +97,27 @@ pub(crate) fn ask(closed: &[Asked]) -> Part<'static> {
     }
 }
 
-/// What the rules say about pull requests, by the number of each. An error is about one rule and
-/// one pull request, and says nothing about the others.
-pub(crate) type Verdicts = Vec<(u64, Result<Verdict, Error>)>;
+/// What GitHub said about one pull request that was closed when Nook asked last.
+#[derive(Debug)]
+pub(crate) enum Heard {
+    /// It is still closed. The rules say this about it, the label first, because it is about this
+    /// pull request alone. A rule that does not apply is missing, and an error is about what one
+    /// rule needs.
+    Closed(Vec<Result<Verdict, Error>>),
+    /// It is open again or was merged.
+    Changed,
+}
 
-/// Reads what GitHub said to [`ask`]: what the rules say about each of `closed`. The label is the
-/// first, because it is about this pull request alone. A rule that does not apply is missing.
-pub(crate) fn read(answers: &mut Answers, closed: &[Asked]) -> Result<Verdicts, Error> {
+/// Reads what GitHub said to [`ask`] about each of `closed`, in the same order. What it could not
+/// read about one of them says nothing about the others.
+pub(crate) fn read(
+    answers: &mut Answers,
+    closed: &[Asked],
+) -> Result<Vec<Result<Heard, Error>>, Error> {
     let said: Option<Closed> = answers.take(CLOSED)?;
-    let Some(said) = said else {
-        return Ok(Vec::new());
-    };
-    let mut verdicts = Vec::new();
-    for asked in closed {
-        let number = asked.pull_request;
-        let pull = match said.pull(number) {
-            // The answer about the state that Nook records can be missing while this one is there.
-            Ok(Some(pull)) if pull.state == "CLOSED" => pull,
-            Ok(_) => continue,
-            Err(error) => {
-                verdicts.push((number, Err(error)));
-                continue;
-            }
-        };
-        let label = pull.verdict(number).map(Ok);
-        let issue = asked.issue.and_then(|issue| {
-            let issue = said.issue(issue).transpose()?;
-            issue.map(|issue| issue.verdict(number)).transpose()
-        });
-        verdicts.extend({ label.into_iter().chain(issue) }.map(|verdict| (number, verdict)));
-    }
-    Ok(verdicts)
+    let said = said.ok_or_else(|| unreadable("it has no repository"))?;
+    let heard = closed.iter().map(|&asked| said.about(answers, asked));
+    Ok(heard.collect())
 }
 
 #[derive(Debug, Deserialize)]
@@ -140,24 +129,40 @@ struct Closed {
 }
 
 impl Closed {
-    fn pull(&self, number: u64) -> Result<Option<ClosedPull>, Error> {
-        self.entry(&format!("pull{number}"))
+    fn about(&self, answers: &Answers, asked: Asked) -> Result<Heard, Error> {
+        let number = asked.pull_request;
+        let pull: ClosedPull = self.entry(answers, &format!("pull{number}"))?;
+        if pull.state != State::Closed {
+            return Ok(Heard::Changed);
+        }
+        let label = pull.verdict(number).map(Ok);
+        let issue = { asked.issue }.and_then(|issue| {
+            let issue = self.issue(answers, issue).transpose()?;
+            issue.map(|issue| issue.verdict(number)).transpose()
+        });
+        Ok(Heard::Closed(label.into_iter().chain(issue).collect()))
     }
 
     /// The issue `number`, unless it was moved: GitHub answers with the one in the other
     /// repository then.
-    fn issue(&self, number: u64) -> Result<Option<ClosedIssue>, Error> {
-        let issue: Option<ClosedIssue> = self.entry(&format!("task{number}"))?;
-        Ok(issue.filter(|issue| {
-            issue.number == number && issue.repository.name_with_owner == self.name_with_owner
-        }))
+    fn issue(&self, answers: &Answers, number: u64) -> Result<Option<ClosedIssue>, Error> {
+        let issue: ClosedIssue = self.entry(answers, &format!("task{number}"))?;
+        let is_it =
+            issue.number == number && issue.repository.name_with_owner == self.name_with_owner;
+        Ok(is_it.then_some(issue))
     }
 
-    /// The entry `name`, or `None` if GitHub does not have it any more.
-    fn entry<T: for<'de> Deserialize<'de>>(&self, name: &str) -> Result<Option<T>, Error> {
+    /// The entry `name`, if GitHub could read all of it. It sends `null` for what it could not
+    /// read, or leaves it out of a list, which must not look as if there was nothing.
+    fn entry<T: for<'de> Deserialize<'de>>(
+        &self,
+        answers: &Answers,
+        name: &str,
+    ) -> Result<T, Error> {
+        answers.ensure_whole(CLOSED, name)?;
         let entry = self.entries.get(name);
         let entry = entry.ok_or_else(|| unreadable(format!("it has no {name:?}")))?;
-        Option::deserialize(entry).map_err(unreadable)
+        T::deserialize(entry).map_err(unreadable)
     }
 }
 
@@ -191,12 +196,20 @@ struct Author {
     login: String,
 }
 
+#[derive(Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+enum State {
+    Open,
+    Closed,
+    Merged,
+}
+
+/// GitHub may send `null` for the labels, and does not say what that means. So it is no answer.
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct ClosedPull {
-    state: String,
-    #[serde(deserialize_with = "nullable")]
-    labels: Option<Nodes<Label>>,
+    state: State,
+    labels: Nodes<Label>,
     timeline_items: Nodes<Labeled>,
 }
 
@@ -210,8 +223,7 @@ struct Labeled {
 impl ClosedPull {
     /// Only who may change the repository can set a label, so everybody who did has the rights.
     fn verdict(self, pull_request: u64) -> Option<Verdict> {
-        let labels = self.labels?.nodes;
-        labels.iter().find(|label| label.is_wontfix())?;
+        { self.labels.nodes.iter() }.find(|label| label.is_wontfix())?;
         let mut set = self.timeline_items.nodes.into_iter().rev();
         let set = set.find(|set| set.label.is_wontfix());
         Some(Verdict::Drop(AppliedRule {
@@ -276,7 +288,11 @@ impl ClosedIssue {
             by: closed_by.map(|actor| actor.login),
         };
         Some(match why {
-            Some(why) => Verdict::Ask(NotDropped { rule, why }),
+            Some(why) => Verdict::Ask(NotDropped {
+                rule,
+                why,
+                refused: false,
+            }),
             None => Verdict::Drop(rule),
         })
     }

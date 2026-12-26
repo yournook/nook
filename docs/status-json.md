@@ -313,7 +313,8 @@ If the command fails, for example because the task does not exist, it prints not
     "pull_request_unreachable": null,
     "ci_reruns": [],
     "closing_rules": [],
-    "waits_for_a_rule": false,
+    "drop_rules": [],
+    "rule_put_off": null,
     "push_failed": null,
     "issue_write_failed": null,
     "left_running": [
@@ -394,7 +395,8 @@ If the command fails, for example because the task does not exist, it prints not
 | [`pull_request_unreachable`](status-json/pull-request.md) | object or null | Why GitHub does not say anything new about `pull_request`, or null if it answered the last time that Nook asked. |
 | [`ci_reruns`](status-json/pull-request.md) | array | Each time that the user had checks of the pull request [run again on GitHub](terminal-ui/rerun-ci.md), the first one first. It stays when the checks have passed since, and after a later commit. Empty if that never happened. |
 | [`closing_rules`](status-json/pull-request.md) | array | What [the rules about a closed pull request](terminal-ui/closed-pull-requests.md) did, the first one first: each time that one dropped the task, or would have and left it to a person. It stays after a retry and after the task is closed. Empty if that never happened. |
-| `waits_for_a_rule` | boolean | Whether such a rule can still drop the task, because its pull request was closed, nobody has decided about it, and nothing runs in the task. |
+| [`drop_rules`](status-json/pull-request.md) | array | The rules that Nook looks for because the pull request was closed, nobody has decided about it, and nothing runs in the task. One with `refused` true cannot drop the task anymore. Empty if that is not so. |
+| `rule_put_off` | string or null | What keeps `drop_rules` from deciding now, for people: GitHub could not say something, or a drop did not work. Nook tries again. Null if nothing does. |
 | [`push_failed`](status-json/pull-request.md) | object or null | Why Nook could not push the task or open its pull request [on its own](terminal-ui/pull-requests.md), or null if that did not happen. Null again after the next push to a pull request and after the next run. |
 | `issue_write_failed` | string or null | Why Nook could not write the state of the task [to its issue](terminal-ui/issues.md#the-state-of-a-task-on-its-issue), or null if it could or if it does not write there. Nook tries again, and `state` does not change. |
 | [`left_running`](status-json/left-running.md) | array | The steps of every run that left something running when they ended, in the order in which they ended. Empty if Nook noticed nothing. |

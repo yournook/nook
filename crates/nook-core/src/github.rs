@@ -154,7 +154,10 @@ impl GitHub<'_> {
             };
             (part.name.to_owned(), found)
         };
-        Ok(Answers(parts.iter().map(read).collect()))
+        Ok(Answers {
+            parts: parts.iter().map(read).collect(),
+            holes: errors.iter().filter_map(Failure::hole).collect(),
+        })
     }
 
     /// Runs `gh api` with `args`.
@@ -222,13 +225,27 @@ pub(crate) struct Part<'a> {
 }
 
 /// What GitHub said about each [`Part`].
-pub(crate) struct Answers(HashMap<String, Result<Value, Error>>);
+pub(crate) struct Answers {
+    parts: HashMap<String, Result<Value, Error>>,
+    /// Why GitHub could not read an entry of a part or something in it, by the names of both.
+    holes: HashMap<(String, String), String>,
+}
 
 impl Answers {
     /// The part `name`, which was asked for, or `None` if GitHub shows no such repository.
     pub(crate) fn take<T: DeserializeOwned>(&mut self, name: &str) -> Result<Option<T>, Error> {
-        let part = self.0.remove(name).expect("the part was asked for")?;
+        let part = self.parts.remove(name).expect("the part was asked for")?;
         serde_json::from_value(part).map_err(unreadable)
+    }
+
+    /// Fails if GitHub could not read the `entry` of the part `name`, or something in it. What
+    /// it sent of the entry can look whole then.
+    pub(crate) fn ensure_whole(&self, name: &str, entry: &str) -> Result<(), Error> {
+        let hole = self.holes.get(&(name.to_owned(), entry.to_owned()));
+        hole.map_or(Ok(()), |detail| {
+            let detail = detail.clone();
+            Err(Error::GitHub { detail })
+        })
     }
 }
 
@@ -251,6 +268,7 @@ pub(crate) struct Failure {
     path: Vec<Value>,
     #[serde(rename = "type")]
     kind: Option<String>,
+    message: Option<String>,
 }
 
 impl Failure {
@@ -264,10 +282,18 @@ impl Failure {
         self.path.len() <= 2
     }
 
-    /// Whether it is one whole field of the part, and neither the part nor something inside of
-    /// the field. The other fields are not affected then.
+    /// Whether it is one entry of the part or something inside of one, and not the part. Who goes
+    /// on with the others has to ask [`Answers::ensure_whole`] about each.
     pub(crate) fn is_about_one_entry(&self) -> bool {
-        self.path.len() == 2
+        self.hole().is_some()
+    }
+
+    /// The names of the part and of its entry that GitHub could not read as a whole, and why.
+    fn hole(&self) -> Option<((String, String), String)> {
+        let name = |at: usize| Some(self.path.get(at)?.as_str()?.to_owned());
+        let why = "GitHub could not read it and does not say why";
+        let why = self.message.clone().unwrap_or_else(|| why.to_owned());
+        Some(((name(0)?, name(1)?), why))
     }
 
     /// Whether it is a whole entry that GitHub does not have, or hides from the login.

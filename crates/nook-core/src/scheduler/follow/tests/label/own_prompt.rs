@@ -87,6 +87,7 @@ async fn what_a_person_writes_while_nook_looks_at_the_issue_stays() {
         repo: fixture.repo.path(),
         store,
         log_tries: &mut HashMap::new(),
+        to_drop: Vec::new(),
     };
     let drop = |round: &mut Round<'_>, seen: &Task| {
         let dropped = round.drop_unstarted(seen, IssueChange::default(), "changed".to_owned());

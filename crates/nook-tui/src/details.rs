@@ -18,9 +18,9 @@ use nook_core::limit;
 use nook_core::note::NOTE_LEFT;
 use nook_core::project::ProjectName;
 use nook_core::pull_request::{
-    CiRerun, Comment, Mergeability, NotDropped, Problem, PullRequestCheck, PullRequestCheckOutcome,
-    PullRequestState, PullRequestStatus, PullRequestUnreachable, Readiness, ReviewVerdict, cut_off,
-    is_issue_read, reviews_said,
+    CiRerun, Comment, DropRule, Mergeability, NotDropped, Problem, PullRequestCheck,
+    PullRequestCheckOutcome, PullRequestState, PullRequestStatus, PullRequestUnreachable,
+    Readiness, ReviewVerdict, cut_off, reviews_said,
 };
 use nook_core::status::{
     CheckReport, LeftRunning, StepLog, TaskDetails, UnfinishedCheck, UnfinishedState,
@@ -115,6 +115,8 @@ enum ItemId {
     Related(TaskId),
     /// An issue without a task that blocks that of the task.
     Blocker(IssueRef),
+    /// What keeps the rules about a closed pull request from deciding now.
+    RulePutOff,
     /// What a rule did about a closed pull request, by its place among them.
     Rule(usize),
     /// Where the branch of the task started.
@@ -1137,7 +1139,7 @@ fn pull_request(results: &Results, open: &PullRequest) -> Section {
         readiness: details.pull_request_readiness(),
         other_commits: details.about_other_commits(),
         reruns: &details.ci_reruns,
-        waits_for_a_rule: details.waits_for_a_rule,
+        drop_rules: details.drop_rules.clone(),
         // They have a section of their own here.
         left: &[],
         issue: details.issue.as_ref(),
@@ -1168,8 +1170,8 @@ pub(crate) struct KnownPullRequest<'a> {
     pub(crate) other_commits: Option<&'static str>,
     /// Each time that the user had its checks run again, if that was read.
     pub(crate) reruns: &'a [CiRerun],
-    /// Whether a rule can still drop the task because it was closed.
-    pub(crate) waits_for_a_rule: bool,
+    /// The rules that Nook looks for because it was closed.
+    pub(crate) drop_rules: Vec<DropRule>,
     /// What the rules left to the user, unless that is shown elsewhere.
     pub(crate) left: &'a [NotDropped],
     /// The issue that it closes.
@@ -1194,9 +1196,8 @@ pub(crate) fn pull_request_text(known: &KnownPullRequest<'_>) -> Vec<(LineKind, 
         lines.push(state_line(known, status));
         lines.extend(closes);
         lines.push(blank());
-        if known.waits_for_a_rule {
-            let issue = known.issue.filter(|issue| is_issue_read(issue, known.open));
-            let how = closing::how_to_drop(issue.is_some()).into_iter();
+        if !known.drop_rules.is_empty() {
+            let how = closing::how_to_drop(&known.drop_rules).into_iter();
             lines.extend(how.map(|line| (Plain, line)));
             lines.push(blank());
             for left in known.left {

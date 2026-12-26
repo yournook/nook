@@ -8,11 +8,11 @@
   │ Approve, reject, drop  │ review      If it asks for changes, or a check  │h
  W│ Talking to the agent   │             fails, the task needs you. f lets   │
   │ GitHub                 │             the agent fix it, i talks to it.    │s
-  │ Issues                 │ m           Merges it, once you confirm.        │m
-  │ Agents                 │ X           Only closes it. The task stays.     │m
-  │ Keys                   │ #40         A number of GitHub. Task 18 is one  │m
- Q│                        │             of nook.                            │
-  │                        │                                                 │m
+  │ Issues                 │ c           Runs its failed checks there again. │m
+  │ Agents                 │ m           Merges it, once you confirm.        │m
+  │ Keys                   │ X           Only closes it. The task stays.     │m
+ Q│                        │ #40         A number of GitHub. Task 18 is one  │
+  │                        │             of nook.                            │m
  R│                        │                                                 │
   │                        │                                                 │h
   │                        │ https://github.com/yournook/nook/blob/main/docs │d
@@ -93,12 +93,13 @@
 11:78-78 dim
 12:2-2 bold
 12:27-27 dim
-12:29-31 bold
+12:29-29 bold
 12:77-77 bold
 12:78-78 dim
 13:1-1 bold | dim
 13:2-2 bold
 13:27-27 dim
+13:29-31 bold
 13:77-77 bold
 14:2-2 bold
 14:27-27 dim

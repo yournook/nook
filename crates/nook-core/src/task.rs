@@ -503,10 +503,7 @@ impl Task {
             TaskState::Failed => self.rejection().is_none(),
             TaskState::Passed => {
                 let problems = self.pull_request_problems();
-                let fixes = |problem: &Problem| {
-                    !matches!(problem, Problem::Merged | Problem::ChecksCancelled(_))
-                };
-                problems.iter().any(fixes)
+                { problems.iter() }.any(|problem| *problem != Problem::Merged)
             }
             _ => false,
         }

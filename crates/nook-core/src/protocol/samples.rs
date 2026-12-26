@@ -4,6 +4,7 @@
 mod account;
 mod behind;
 mod changes;
+mod ci_rerun;
 mod conversation;
 mod decision;
 mod earlier;
@@ -61,6 +62,7 @@ pub(super) fn features() -> Vec<(&'static str, Samples)> {
         ("behind", behind::all()),
         ("changes", changes::all()),
         ("check", Samples::of_events(crate::check::event::samples::all())),
+        ("ci_rerun", ci_rerun::all()),
         ("commit", Samples::of_events(crate::commit::event::samples::all())),
         ("config", Samples::of_events(crate::config::event::samples::all())),
         ("conversation", conversation::all()),

@@ -1,0 +1,191 @@
+ nook app  ? help                                                                               1 need you  0/4 running
+                     │
+  Projects           │ Queued 0   Working              0   Needs you                1   Ready                        0
+                     │ ────────   ──────────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━━   ──────────────────────────────
+▌ 1 app              │                                    ┏━ ✗ 12 ━━━━━━━━━━━━━━ 1m ━┓
+▌   ?1               │                                    ┃ Task number 12           ┃
+                     │                                    ┃ test: exit code 101      ┃
+                     │                                    ┗ ✓agent ✗gates ?you ·PR ━━┛
+                     │
+                     │
+                     │╭─ Run the checks of task 12 on GitHub again? ───────────────────────── ✕ ─╮
+                     ││ Task number 12                                                           │
+                     ││                                                                          │
+                     ││ cut off, no result: Try mutants (9)                                      │
+                     ││ failed: Mutants                                                          │
+                     ││                                                                          │
+                     ││ GitHub runs them again on the same commit.                               │
+                     ││ The agent does not run, and nothing is pushed.                           │
+                     ││ g runs the gates on this machine again instead.                          │
+                     ││                                                                          │
+                     ││                                                                          │
+                     ││  enter run CI again   g the gates instead   esc cancel                   │
+                     │╰──────────────────────────────────────────────────────────────────────────╯
+                     │
+                     │
+                     │
+                     │╭─ task 12  Task number 12 ──────────────────────────────────────────────────────────────────────╮
+                     ││ test: exit code 101                                                                            │
+                     ││                                                                                                │
+                     ││                                                                                                │
+                     ││ Task number 12 with a second line                                                              │
+                     │╰────────────────────────────────────────────────────────────────────────────────────────────────╯
+  + add a project    │
+  space keys   enter open   c run CI again   f fix   i talk   t resume   T retry   X close PR   D drop   n new
+--- styles
+0:1-4 bold
+0:6-8 bold
+0:11-11 bold
+0:95-95 reversed
+0:96-96 bold | reversed
+0:97-97 reversed
+0:98-101 bold | reversed
+0:102-102 reversed
+0:103-105 bold | reversed
+0:106-106 reversed
+0:108-110 dim
+0:112-118 dim
+1:21-21 dim
+2:2-9 bold
+2:21-21 dim
+2:23-28 bold | dim
+2:30-30 bold | dim
+2:34-40 bold
+2:55-55 bold
+2:59-63 bold
+2:65-67 bold
+2:84-84 bold
+2:88-92 bold
+2:117-117 bold
+3:21-21 dim
+3:23-30 dim
+4:0-0 dim
+4:2-2 dim
+4:4-6 bold
+4:21-21 dim
+4:58-59 bold
+4:61-61 bold
+4:63-64 dim
+4:66-79 bold
+4:81-82 dim
+4:84-85 bold
+5:0-0 dim
+5:3-3 reversed
+5:4-5 bold | reversed
+5:6-6 reversed
+5:21-21 dim
+5:58-58 bold
+5:60-63 bold
+5:65-70 bold
+5:72-73 bold
+5:85-85 bold
+6:21-21 dim
+6:58-58 bold
+6:85-85 bold
+7:21-21 dim
+7:58-58 bold
+7:67-72 bold
+7:74-77 bold
+7:79-81 dim
+7:83-85 bold
+8:21-21 dim
+9:21-21 dim
+10:21-21 dim
+10:22-23 bold
+10:25-27 bold
+10:29-31 bold
+10:33-38 bold
+10:40-41 bold
+10:43-46 bold
+10:48-49 bold
+10:51-52 bold
+10:54-59 bold
+10:61-66 bold
+10:68-92 bold
+10:94-94 bold
+10:96-97 bold
+11:21-21 dim
+11:22-22 bold
+11:24-27 bold
+11:29-34 bold
+11:36-37 bold
+11:97-97 bold
+12:21-21 dim
+12:22-22 bold
+12:97-97 bold
+13:21-21 dim
+13:22-22 bold
+13:97-97 bold
+14:21-21 dim
+14:22-22 bold
+14:97-97 bold
+15:21-21 dim
+15:22-22 bold
+15:97-97 bold
+16:21-21 dim
+16:22-22 bold
+16:97-97 bold
+17:21-21 dim
+17:22-22 bold
+17:97-97 bold
+18:21-21 dim
+18:22-22 bold
+18:97-97 bold
+19:21-21 dim
+19:22-22 bold
+19:97-97 bold
+20:21-21 dim
+20:22-22 bold
+20:97-97 bold
+21:21-21 dim
+21:22-22 bold
+21:24-24 reversed
+21:25-29 bold | reversed
+21:30-30 reversed
+21:31-33 bold | reversed
+21:34-34 reversed
+21:35-36 bold | reversed
+21:37-37 reversed
+21:38-42 bold | reversed
+21:43-43 reversed
+21:46-46 bold
+21:68-70 bold
+21:97-97 bold
+22:21-21 dim
+22:22-97 bold
+23:21-21 dim
+24:21-21 dim
+25:21-21 dim
+26:21-21 dim
+26:25-28 bold
+26:30-31 bold
+26:34-37 bold
+26:39-44 bold
+26:46-47 bold
+27:21-21 dim
+28:21-21 dim
+29:21-21 dim
+30:21-21 dim
+30:24-27 dim
+30:29-34 dim
+30:36-37 dim
+30:39-42 dim
+30:44-44 dim
+30:46-51 dim
+30:53-56 dim
+31:21-21 dim
+32:2-2 dim
+32:4-6 dim
+32:8-8 dim
+32:10-16 dim
+32:21-21 dim
+33:2-6 bold
+33:15-19 bold
+33:28-28 bold
+33:45-45 bold
+33:53-53 bold
+33:62-62 bold
+33:73-73 bold
+33:83-83 bold
+33:96-96 bold
+33:105-105 bold

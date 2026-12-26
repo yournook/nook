@@ -61,6 +61,11 @@ impl GitHub<'_> {
         parsed(&self.rest(path, &options, input.to_string().as_bytes())?)
     }
 
+    /// Asks for what `path` of the repository does. The answer says nothing more.
+    pub(crate) fn post(&self, path: &str) -> Result<(), Error> {
+        self.rest(path, &["--method", "POST"], &[]).map(drop)
+    }
+
     /// Deletes `path` of the repository.
     pub(crate) fn delete(&self, path: &str) -> Result<(), Error> {
         self.rest(path, &["--method", "DELETE"], &[]).map(drop)

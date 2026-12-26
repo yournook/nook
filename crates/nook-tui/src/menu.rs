@@ -9,6 +9,7 @@ use crate::app::{App, Group, Layout};
 use crate::canvas::THIN;
 use crate::details::{Details, Pane};
 use crate::parts::control;
+use crate::rerun_ci::in_the_menu;
 use crate::talk::{END, can_start, is_open, place_among};
 use crate::text::fit;
 use crate::theme::Hue;
@@ -181,10 +182,10 @@ impl App {
                     },
                     Action::Change => "priority, earlier tasks".to_owned(),
                     Action::Fix => "let the agent fix it".to_owned(),
+                    Action::RerunCi | Action::Recheck => in_the_menu(action, overview).to_owned(),
                     Action::Resume => "resume the conversation".to_owned(),
                     Action::Retry => "retry in a new one".to_owned(),
                     Action::Update => "bring in the new changes".to_owned(),
-                    Action::Recheck => "run the gates again".to_owned(),
                     Action::PullRequest => match &overview.pull_request {
                         Some(open) => format!("push to PR #{}", open.number),
                         None => "open a pull request".to_owned(),

@@ -66,15 +66,16 @@ The task stays Passed whatever GitHub says, but it moves to Needs you if somethi
 |---|---|
 | `PR #40 conflicts with main` | `f`: the agent merges the base branch into the branch of the task and solves the conflict |
 | `PR #40 changes requested` | `f`: the agent does what the comments that are not resolved ask for |
-| `PR #40 CI failed: test` | `f`: the agent gets the log of the failed check and fixes it. Or run the check again on GitHub |
-| `PR #40 CI cancelled: test` | Nothing is wrong with the code. Run the check again on GitHub: `O` opens the pull request there |
+| `PR #40 CI failed: test` | `f`: the agent gets the log of the failed check and fixes it. Or `c`: GitHub [runs the check again](rerun-ci.md) |
+| `PR #40 CI cut off, no result: test` | The machine of the check was stopped or never came, which does not say why. `c`: GitHub [runs the check again](rerun-ci.md). Or `f`: the agent looks for a reason in the code |
+| `PR #40 CI cut off 2 times, maybe by the code: test` | The same, but `f` is offered first |
 | `PR #40 was closed without a merge` | `f`: the agent does the task again in another way. `p` opens another pull request, and `D` drops the task |
 | `PR #40 was merged, but the task is open` | The task has commits that the pull request lacked. `p` opens another one for them, and `D` drops the task |
 
 - **`f` is [a fix](fix.md)** that the agent does alone. With `i`, you talk with the agent about the same things.
 - **After both,** all gates run again. If the task is Passed, its new commit goes to the same pull request. Nothing is fixed until you ask.
-- **It goes back to Ready on its own** when nothing is wrong anymore, for example after a check passed that was run again. Until then it stays where it is, also while that check runs or while GitHub has not decided about a conflict. A request for changes is answered by a push, and counts again with the next review.
-- **Every check counts,** also one that GitHub does not require. One that timed out or could not start has failed, and one that was skipped has passed. One that was cancelled or went stale has to run again, and no agent gets it. If another check failed, the card says only that, because the fix runs all checks again. Only people who can write to the repository can request changes.
+- **It goes back to Ready on its own** when nothing is wrong anymore, for example after a check passed that was run again. Until then it stays where it is, also while that check runs, unless you had it run again [with `c`](rerun-ci.md#after-you-asked), or while GitHub has not decided about a conflict. A request for changes is answered by a push, and counts again with the next review.
+- **Every check counts,** also one that GitHub does not require. One that timed out or could not start has failed, and one that was skipped has passed. One that was [cut off](rerun-ci.md#failed-or-cut-off) has no result, and stops a merge too. Only people who can write to the repository can request changes.
 - **When the pull request is merged,** the task is closed as merged and leaves the board. Its worktree and its local branch are removed, and its logs stay. Changes that were not committed are committed to the branch first. The branch stays if its last commit is not the one that GitHub merged, for example because of such changes, if another worktree has it checked out, or if Git cannot delete it. [The list of closed tasks](closed-tasks.md) then says why. It does not matter whether your local base branch has the merge, or whether it was a squash or a rebase. A task that ended in an error after its last push stays, because it can hold work that was never checked.
 - **If GitHub does not answer,** the card keeps its last mark and says how old it is, such as `PR #40 ✓ ready to merge, as of 5m ago`, and the details show what GitHub said last. No task moves because of it, and Nook asks less often until there is an answer.
 - A pull request that was closed and opened again on GitHub is followed again after `p`.

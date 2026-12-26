@@ -174,6 +174,7 @@ pub(crate) fn task(id: u64, state: TaskState, reason: &str, seconds: u64) -> Tas
         start_failed: None,
         activity: None,
         no_room: None,
+        rule_put_off: None,
     }
 }
 

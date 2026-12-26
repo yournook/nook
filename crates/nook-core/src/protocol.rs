@@ -1041,6 +1041,11 @@ pub enum Response {
         /// `None` if they do not.
         no_room: Option<NoRoom>,
     },
+    /// What keeps the rules about closed pull requests from deciding, in a subscription.
+    RulesPutOff {
+        /// One for each task about which they cannot decide now, ordered by ID.
+        tasks: Vec<RulePutOff>,
+    },
     Usage {
         /// One for each account of each kind of agent that can tell its usage, always in the
         /// same order.

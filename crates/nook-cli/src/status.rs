@@ -534,11 +534,7 @@ fn facts(daemon: &Address, details: &TaskDetails, now: SystemTime) -> Vec<[Strin
     } else {
         "no pull request"
     };
-    // Which run the state is from, if that is not the last.
-    let runs = match back_in_run {
-        Some(run) => Some(format!("{runs}, nothing happened after run {run}")),
-        None => (*runs > 1).then(|| runs.to_string()),
-    };
+    let runs = runs_so_far(*runs, *back_in_run);
     let [priority, queue, (needs_you, ways_out)] = queue::facts(task, now);
     let named = |text: String| host::commands_in(daemon, &text);
     let facts = [
@@ -608,6 +604,14 @@ fn facts(daemon: &Address, details: &TaskDetails, now: SystemTime) -> Vec<[Strin
     { facts.into_iter() }
         .filter_map(|(name, fact)| Some([name.to_owned(), one_line(&fact?)]))
         .collect()
+}
+
+/// How often the task ran, and which run its state is from, if that is not the last.
+fn runs_so_far(runs: u32, back_in_run: Option<u32>) -> Option<String> {
+    match back_in_run {
+        Some(run) => Some(format!("{runs}, nothing happened after run {run}")),
+        None => (runs > 1).then(|| runs.to_string()),
+    }
 }
 
 /// What keeps the rules about the closed pull request from dropping the task.

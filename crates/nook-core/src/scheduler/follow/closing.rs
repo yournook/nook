@@ -11,13 +11,15 @@ use std::time::SystemTime;
 use super::answers::Question;
 use super::{Round, detail_of};
 use crate::Error;
+use crate::config::load_project;
 use crate::error::describe;
 use crate::event::{Event, NotDropped, PullRequest};
 use crate::github::GitHub;
+use crate::lock::ProjectLock;
 use crate::project::ProjectName;
 use crate::pull_request::closing::{self as rules, Asked, Heard, Verdict};
 use crate::pull_request::{self, AppliedRule};
-use crate::scheduler::Scheduler;
+use crate::scheduler::{Pushing, QueuePause, Scheduler};
 use crate::task::{Task, TaskId};
 use crate::worktree;
 
@@ -32,16 +34,25 @@ pub(super) struct Waiting {
 pub(super) struct ToDrop {
     id: TaskId,
     rule: AppliedRule,
-    /// How often in a row that did not work.
-    failures: u32,
+    /// How often in a row that was put off.
+    tries: u32,
+}
+
+/// What came of a drop that a rule asked for.
+enum Tried {
+    /// The task was dropped, or no rule asks for it anymore.
+    Over,
+    /// The drop would have had to wait for this.
+    Busy(&'static str),
 }
 
 impl Round<'_> {
     /// Forgets what kept the rules from deciding about tasks that are not in `waiting` anymore.
     pub(super) fn forget_put_offs<'a>(&self, waiting: impl Iterator<Item = &'a Waiting>) {
         let waiting: Vec<TaskId> = waiting.map(|waiting| waiting.task.id).collect();
-        let mut put_offs = self.scheduler.put_offs();
-        put_offs.retain(|(project, id), _| project != self.project || waiting.contains(id));
+        let project = self.project;
+        self.scheduler
+            .change_put_offs(project, |known| known.keep(project, &waiting));
     }
 
     /// Takes in what GitHub said to `question` about each of `closed`, or why it said nothing.
@@ -91,6 +102,16 @@ impl Round<'_> {
         verdicts: &[Result<Verdict, Error>],
     ) -> Result<(), Error> {
         let id = known.task.id;
+        if let Some(left) = self.scheduler.unrecorded_refusal(self.project, id) {
+            if let Err(error) = self.scheduler.leave_it(self.project, id, left) {
+                let error = describe(&error);
+                tracing::error!(task = %id, error, "could not record why it was not dropped");
+                return Ok(());
+            }
+            self.scheduler.change_put_offs(self.project, |known| {
+                known.about(self.project, id).forget_refusal();
+            });
+        }
         let task = self.store.task(id)?;
         let Some(closing) = &task.closing else {
             return Ok(());
@@ -107,85 +128,123 @@ impl Round<'_> {
             let why = describe(error);
             format!("Nook could not read how issue #{issue} was closed, and asks again: {why}")
         });
-        let turn = {
-            let mut put_offs = self.scheduler.put_offs();
-            let put_off = put_offs.entry((self.project.clone(), id)).or_default();
+        let turn = self.scheduler.change_put_offs(self.project, |known| {
+            let put_off = known.about(self.project, id);
             put_off.unread = unread;
-            if !matches!(next, Some(Verdict::Drop(_))) {
-                put_off.forget_drop();
+            match &next {
+                Some(Verdict::Drop(rule)) => put_off.is_asked_by(rule),
+                _ => put_off.forget_drop(),
             }
             put_off.turn()
-        };
+        });
         match (next, turn) {
             (Some(Verdict::Ask(left)), _) => self.scheduler.leave_it(self.project, id, left)?,
-            (Some(Verdict::Drop(rule)), Some(failures)) => {
-                self.to_drop.push(ToDrop { id, rule, failures });
+            (Some(Verdict::Drop(rule)), Some(tries)) => {
+                self.to_drop.push(ToDrop { id, rule, tries });
             }
             _ => {}
         }
         Ok(())
     }
 
-    /// Drops one of the tasks for which a rule said so in this round. One that failed before
+    /// Drops one of the tasks for which a rule said so in this round. One that was put off before
     /// comes after the others, so that it keeps none from its turn.
-    pub(super) fn drop_one(&mut self) -> Result<(), Error> {
-        let next = { self.to_drop.drain(..) }.min_by_key(|to_drop| to_drop.failures);
-        next.map_or(Ok(()), |ToDrop { id, rule, .. }| {
-            self.scheduler.drop_by_rule(self.project, id, rule)
-        })
+    pub(super) fn drop_one(&mut self) {
+        let next = { self.to_drop.drain(..) }.min_by_key(|to_drop| to_drop.tries);
+        if let Some(ToDrop { id, rule, .. }) = next {
+            self.scheduler.drop_by_rule(self.project, id, rule);
+        }
     }
 }
 
 impl Scheduler {
     /// Drops the task `id` if a rule still says so. In the last answer of GitHub, that was `rule`.
     ///
+    /// GitHub can take a minute to answer, so it is asked while nothing is held that a person could
+    /// wait for. What the drop needs is then taken only if all of it is free at once. If not, the
+    /// answer would be old by the time it is, so the next round asks again.
+    ///
     /// Only what a person has to solve is left to one. Every other error counts as one that can
     /// be over the next time, also if Nook does not know it: a drop that is given up for a typo
     /// in a file would never be tried again, and one that is tried in vain costs little and stays
     /// in sight.
-    pub(super) fn drop_by_rule(
+    pub(super) fn drop_by_rule(&self, project: &ProjectName, id: TaskId, mut rule: AppliedRule) {
+        let tried = self.rule_now(project, id).and_then(|now| {
+            let Some(now) = now else {
+                // The next round takes in what is different.
+                return Ok(Tried::Over);
+            };
+            rule.clone_from(&now);
+            self.drop_if_free(project, id, now)
+        });
+        let failed = tried.as_ref().err().map(describe);
+        if let Some(why) = &failed {
+            tracing::warn!(task = %id, %rule, error = why, "could not drop the task");
+        }
+        let why = failed.unwrap_or_default();
+        let refused = matches!(tried, Err(Error::Refused { .. })).then(|| NotDropped {
+            rule: rule.clone(),
+            why: why.clone(),
+            refused: true,
+        });
+        // It can name a commit that nobody else knows of.
+        let unrecorded = refused.and_then(|left| {
+            let error = self.leave_it(project, id, left.clone()).err()?;
+            Some((left, error))
+        });
+        self.change_put_offs(project, |known| {
+            let put_off = known.about(project, id);
+            match tried {
+                Ok(Tried::Busy(with)) => put_off.wait(rule, with),
+                Ok(Tried::Over) | Err(Error::Refused { .. }) => put_off.forget_drop(),
+                Err(_) => put_off.fail(rule, &why),
+            }
+            if let Some((left, error)) = unrecorded {
+                put_off.refuse(left, &error);
+            }
+        });
+    }
+
+    /// Drops the task `id` for `rule` if nothing else goes on that the drop would have to wait for.
+    fn drop_if_free(
         &self,
         project: &ProjectName,
         id: TaskId,
-        mut rule: AppliedRule,
-    ) -> Result<(), Error> {
-        let dropped = self.drop_with(project, id, |store, place| {
-            worktree::drop_by_rule(store, place, id, || {
-                let now = self.rule_now(project, id)?;
-                if let Some(now) = &now {
-                    rule.clone_from(now);
-                }
-                Ok(now)
-            })
-        });
-        let failed = match dropped {
-            Ok(dropped) => {
-                // If it was not, the next round takes in what is different.
-                if dropped.is_some() {
-                    tracing::info!(task = %id, %rule, "dropped the task");
-                }
-                None
+        rule: AppliedRule,
+    ) -> Result<Tried, Error> {
+        let (registered, loaded) = load_project(&self.0.nook, project)?;
+        let mut store = self.open_store(project)?;
+        let _pushing = match Pushing::new(self, project, id) {
+            Err(Error::PushInProgress { .. }) => {
+                return Ok(Tried::Busy("the task is being pushed"));
             }
-            Err(error) => {
-                let why = describe(&error);
-                tracing::warn!(task = %id, %rule, error = why, "could not drop the task");
-                if matches!(error, Error::Refused { .. }) {
-                    let refused = true;
-                    self.leave_it(project, id, NotDropped { rule, why, refused })?;
-                    None
-                } else {
-                    let what = "but Nook could not drop the task yet, and tries again";
-                    Some(format!("{rule}, {what}: {why}"))
-                }
-            }
+            pushing => pushing?,
         };
-        let mut put_offs = self.put_offs();
-        let known = put_offs.entry((project.clone(), id)).or_default();
-        match failed {
-            Some(why) => known.fail(why),
-            None => known.forget_drop(),
+        let place = worktree::Place {
+            lock: &self.0.nook.project_lock(project),
+            repo: &registered.git_dir,
+            index: self.0.nook.task_index(project, id),
+            loaded: &loaded,
+            teardown: self.teardown(project, id, &loaded),
+        };
+        let dropped = {
+            // Held until the new state is recorded, as when a person drops it.
+            let Some(_lock) = ProjectLock::try_acquire(place.lock)? else {
+                let with = "Nook is making or removing another worktree of the project";
+                return Ok(Tried::Busy(with));
+            };
+            // Only a holder of the lock starts another run.
+            if !self.is_over(project, id)? {
+                return Ok(Tried::Busy("the last run of the task is not over yet"));
+            }
+            let _pause = QueuePause::new(self, project);
+            worktree::drop_by_rule(&mut store, &place, id, rule)
+        };
+        self.after_closing(project, matches!(dropped, Ok(Some(_))));
+        if let Some(ended) = dropped? {
+            tracing::info!(task = %id, reason = ended.task.reason, "dropped the task");
         }
-        Ok(())
+        Ok(Tried::Over)
     }
 
     /// Asks GitHub which rule drops the task `id` now, if one does.

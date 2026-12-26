@@ -217,6 +217,7 @@ impl App {
                     other_commits: overview.about_other_commits(),
                     reruns: &[],
                     drop_rules: overview.drop_rules(),
+                    put_off: overview.rule_put_off.as_deref(),
                     left: { overview.closing.as_ref() }.map_or(&[], |closing| &closing.left),
                     issue: overview.issue.as_ref(),
                     branch: &overview.branch,

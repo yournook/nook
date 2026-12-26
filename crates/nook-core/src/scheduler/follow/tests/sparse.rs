@@ -204,6 +204,31 @@ async fn something_else_that_is_staged_in_the_merge_needs_a_person_in_a_sparse_c
     }
 }
 
+/// Nook commits none of it, so no later try would do it.
+#[tokio::test]
+async fn a_change_outside_the_patterns_leaves_a_drop_by_a_rule_to_a_person_and_nothing_changes() {
+    for mode in MODES {
+        for (is_staged, why) in [
+            (true, "a change of other/same is staged but not committed"),
+            (false, "other/same is outside the patterns"),
+        ] {
+            let mut fixture = Fixture::sparse(mode);
+            let task = fixture.run("echo mine > code").await;
+            fixture.push(task.id).await;
+            fixture.close_on_github().await;
+            fixture.leave_something();
+            let other = task.worktree.join("other");
+            fs::create_dir(&other).unwrap();
+            fs::write(other.join("same"), "mine\n").unwrap();
+            if is_staged {
+                git(&task.worktree, &["add", "--sparse", "other/same"]);
+                fs::remove_dir_all(&other).unwrap();
+            }
+            fixture.assert_refused_and_untouched(why).await;
+        }
+    }
+}
+
 #[tokio::test]
 async fn a_conflict_outside_the_patterns_is_an_error_that_says_so() {
     for mode in MODES {

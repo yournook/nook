@@ -3,6 +3,7 @@
 use std::time::Duration;
 
 use nook_core::issue::Issue;
+use nook_core::protocol::{Response, RulePutOff};
 use nook_core::pull_request::{
     AppliedRule, CloseRule, Closing, NotDropped, PullRequestState, RuleReport,
 };
@@ -102,12 +103,16 @@ pub(crate) fn closing_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static
     let was_refused = vec![report(label.clone(), Some(refused))];
     let mut put_off = of(&closed_task(true), vec![], "");
     let mut known = results(&closed_task(true));
-    known.details.rule_put_off = Some(format!(
-        "{label}, but Nook could not drop the task yet, and tries again: the disk is full"
-    ));
+    let why =
+        format!("{label}, but Nook could not drop the task yet, and tries again: the disk is full");
+    known.details.rule_put_off = Some(why.clone());
     open(&mut put_off, known, &named);
     press_keys(&mut put_off, "k");
+    // The dialog is open already when the daemon says it.
+    let mut number_put_off = of(&closed_task(true), vec![], "P");
+    tell_put_off(&mut number_put_off, &[(12, &why)]);
     vec![
+        ("closing-number-put-off", number_put_off),
         // The details begin with the pull request, and what the rules did is above it.
         ("closing-details", of(&closed_task(true), vec![], "")),
         ("closing-put-off", put_off),
@@ -126,6 +131,41 @@ pub(crate) fn closing_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static
             ),
         ),
     ]
+}
+
+/// Tells the app for which tasks the drop by a rule is put off, and why.
+fn tell_put_off(app: &mut App, tasks: &[(u64, &str)]) {
+    let tasks = tasks.iter().map(|&(task, why)| RulePutOff {
+        task: id(task),
+        why: why.to_owned(),
+    });
+    let tasks = tasks.collect();
+    from_daemon(app, Update::Message(Response::RulesPutOff { tasks }));
+}
+
+/// No event says that a drop is put off, or that this is over.
+#[test]
+fn what_is_shown_of_a_task_is_read_again_whenever_its_drop_is_put_off_for_another_reason() {
+    for has_details in [true, false] {
+        let mut app = app(Scheme::Plain, vec![closed_task(true)]);
+        render(&mut app, 120, 34);
+        if has_details {
+            app.open_details();
+        }
+        app.settle_details();
+        let mut is_read_again = |tasks: &[(u64, &str)]| {
+            let before = app.wanted().unwrap().revision;
+            tell_put_off(&mut app, tasks);
+            app.wanted().unwrap().revision != before
+        };
+        assert!(!is_read_again(&[]));
+        assert!(is_read_again(&[(12, "a push")]));
+        assert!(!is_read_again(&[(12, "a push")]));
+        assert!(!is_read_again(&[(11, "a lock"), (12, "a push")]));
+        assert!(is_read_again(&[(11, "a lock"), (12, "a lock")]));
+        assert!(is_read_again(&[(11, "a lock")]));
+        assert!(!is_read_again(&[]));
+    }
 }
 
 #[test]

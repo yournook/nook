@@ -62,7 +62,8 @@ pub enum Error {
     #[error("{step} was interrupted by the user")]
     Interrupted { step: String },
     /// The worktree of a task was not removed, because something in it would be lost or is in the
-    /// way that only a person can deal with. `text` says what. Trying again changes nothing.
+    /// way that only a person can deal with. `text` says what. Trying again changes nothing. Also
+    /// that removing it has begun and failed, so that only a person can say what it is worth now.
     ///
     /// Only what Nook has seen for certain is this. A Git that fails or a file that cannot be read
     /// is not, because that can be over in a moment.

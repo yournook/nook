@@ -87,23 +87,16 @@ impl Scheduler {
         id: TaskId,
         note: Option<String>,
     ) -> Result<Ended<DropOutcome>, Error> {
-        let note = note.filter(|note| !note.trim().is_empty());
-        self.blocking(move |this| {
-            this.drop_with(&project, id, |store, place| {
-                worktree::drop_task(store, place, id, note)
-            })
-        })
-        .await
+        self.blocking(move |this| this.drop_now(&project, id, note))
+            .await
     }
 
-    /// Drops the task `id` with `drop`, once its last run is over, and while it is not pushed and
-    /// no queued task of the project starts.
-    pub(super) fn drop_with<T>(
+    fn drop_now(
         &self,
         project: &ProjectName,
         id: TaskId,
-        drop: impl FnOnce(&mut EventStore, &worktree::Place<'_>) -> Result<T, Error>,
-    ) -> Result<T, Error> {
+        note: Option<String>,
+    ) -> Result<Ended<DropOutcome>, Error> {
         let (registered, loaded) = load_project(&self.0.nook, project)?;
         let mut store = self.open_store(project)?;
         let _pushing = self.keep_from_pushing(&store, project, &store.task(id)?)?;
@@ -114,15 +107,15 @@ impl Scheduler {
             loaded: &loaded,
             teardown: self.teardown(project, id, &loaded),
         };
+        let note = note.filter(|note| !note.trim().is_empty());
         let dropped = {
             let _pause = QueuePause::new(self, project);
             if store.task(id)?.state.is_finished() {
                 self.wait_until_over(project, id)?;
             }
-            drop(&mut store, &place)
+            worktree::drop_task(&mut store, &place, id, note)
         };
-        let is_closed = store.task(id).is_ok_and(|task| task.state.is_closed());
-        self.after_closing(project, is_closed);
+        self.after_closing(project, dropped.is_ok());
         dropped
     }
 

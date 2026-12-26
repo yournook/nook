@@ -37,7 +37,7 @@ use self::answers::{Answer, Question};
 pub(super) use self::blockers::{ask_for, was_given_up};
 use self::closing::{ToDrop, Waiting};
 use self::issues::Reading;
-pub(super) use self::put_off::PutOffs;
+pub(crate) use self::put_off::PutOffs;
 use super::{Pushing, QueuePause, Scheduler};
 use crate::Error;
 use crate::bases::{has_commit, is_ancestor};
@@ -164,7 +164,8 @@ impl Scheduler {
                     to_drop: Vec::new(),
                 };
                 round.ask(pace, labels)?;
-                round.drop_one()
+                round.drop_one();
+                Ok(())
             });
             if let Err(error) = asked {
                 tracing::error!(

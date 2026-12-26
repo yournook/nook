@@ -33,12 +33,22 @@ pub struct NoRoom {
     pub short: String,
 }
 
+/// That something keeps the rules about a closed pull request from deciding about a task, and Nook
+/// tries again, see [`TaskDetails::rule_put_off`](crate::status::TaskDetails::rule_put_off).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RulePutOff {
+    /// The task.
+    pub task: TaskId,
+    /// What it is.
+    pub why: String,
+}
+
 #[cfg(test)]
 pub(crate) mod samples {
     use std::num::NonZeroUsize;
     use std::time::{Duration, UNIX_EPOCH};
 
-    use super::{NoRoom, Snapshot, TaskActivity};
+    use super::{NoRoom, RulePutOff, Snapshot, TaskActivity};
     use crate::account::event::samples::sample_account;
     use crate::activity::Activity;
     use crate::check::event::samples::sample_waiting;
@@ -140,6 +150,7 @@ pub(crate) mod samples {
             start_failed: Some(sample_start_failed()),
             activity: None,
             no_room: None,
+            rule_put_off: None,
         }
     }
 
@@ -189,6 +200,12 @@ pub(crate) mod samples {
                 }),
             },
             Response::NoRoom { no_room: None },
+            Response::RulesPutOff {
+                tasks: vec![RulePutOff {
+                    task: TaskId::new(7).unwrap(),
+                    why: "Nook could not drop the task yet, and tries again".to_owned(),
+                }],
+            },
         ]
     }
 

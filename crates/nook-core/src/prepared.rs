@@ -126,6 +126,63 @@ fn still_the_same(files: &[CopiedFile], links: &[SharedLink], worktree: &Path) -
     copied.chain(shared).collect()
 }
 
+/// What [`compare`] says about a path.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Comparison {
+    /// It is as recorded.
+    Same,
+    /// It is something else, for certain.
+    Edited,
+    /// It cannot be read now, for example because too many files are open, or is gone meanwhile.
+    Unclear,
+}
+
+/// Compares what is at `path` in `worktree` with what was `placed`, which has also what the setup
+/// made. Unlike [`unchanged`], it tells what was edited from what could not be read.
+pub(crate) fn compare(
+    placed: Option<&WorktreePrepared>,
+    worktree: &Path,
+    path: &Path,
+) -> Comparison {
+    let is_same = |same| {
+        if same {
+            Comparison::Same
+        } else {
+            Comparison::Edited
+        }
+    };
+    let made = placed.and_then(|placed| placed.made.as_ref());
+    // With files below it, it is a directory now.
+    let copied = placed.iter().flat_map(|placed| &placed.copied);
+    let mut copied = copied.chain(made.iter().flat_map(|made| &made.files));
+    if let Some(file) = copied.find(|file| path.starts_with(&file.path)) {
+        let full = worktree.join(&file.path);
+        return match fs::symlink_metadata(&full) {
+            Ok(found) if !found.is_file() => Comparison::Edited,
+            _ => file_hash(&full)
+                .map_or(Comparison::Unclear, |sha256| is_same(sha256 == file.sha256)),
+        };
+    }
+    let shared = placed.iter().flat_map(|placed| &placed.shared);
+    let mut shared = shared.chain(made.iter().flat_map(|made| &made.links));
+    if let Some(link) = shared.find(|link| path.starts_with(&link.path)) {
+        return match fs::read_link(worktree.join(&link.path)) {
+            Ok(target) => is_same(target == link.target),
+            // It is no link.
+            Err(error) if error.kind() == io::ErrorKind::InvalidInput => Comparison::Edited,
+            Err(_) => Comparison::Unclear,
+        };
+    }
+    // Nothing says which files these had, so one below them is not known.
+    let mut directories = made.iter().flat_map(|made| &made.directories);
+    if directories.any(|directory| directory == path) {
+        return fs::symlink_metadata(worktree.join(path))
+            .map_or(Comparison::Unclear, |found| is_same(found.is_dir()));
+    }
+    // Nook put nothing there, so it is of somebody else, whatever is in it.
+    Comparison::Edited
+}
+
 /// The paths of the copies and links of `config`, the way git prints them.
 pub(crate) fn paths(config: &config::Worktree) -> impl Iterator<Item = PathBuf> {
     config
@@ -231,13 +288,111 @@ pub(crate) fn set_aside(
 #[cfg(test)]
 mod tests {
     use std::fs;
-    use std::os::unix::fs::PermissionsExt as _;
+    use std::os::unix::fs::{PermissionsExt as _, symlink};
     use std::path::PathBuf;
 
     use nook_test_support::TempHome;
 
-    use super::set_aside;
+    use super::{Comparison, compare, file_hash, set_aside};
     use crate::Error;
+    use crate::event::{CopiedFile, MadeBySetup, SharedLink, WorktreePrepared};
+
+    /// "Edited" gives up a rule for good, so it needs a comparison that worked.
+    #[test]
+    fn only_what_was_compared_counts_as_edited() {
+        use Comparison::{Edited, Same, Unclear};
+        let home = TempHome::new();
+        let path = |name: &str| home.path().join(name);
+        fs::write(path(".env"), "TOKEN=1\n").unwrap();
+        let placed = WorktreePrepared {
+            copied: vec![CopiedFile {
+                path: ".env".into(),
+                sha256: file_hash(&path(".env")).unwrap(),
+            }],
+            shared: vec![SharedLink {
+                path: "target".into(),
+                target: "/repo/target".into(),
+            }],
+            made: None,
+        };
+        let look = |name: &str| compare(Some(&placed), home.path(), name.as_ref());
+
+        assert_eq!(look(".env"), Same);
+        fs::set_permissions(path(".env"), fs::Permissions::from_mode(0o000)).unwrap();
+        assert_eq!(look(".env"), Unclear);
+        fs::remove_file(path(".env")).unwrap();
+        assert_eq!(look(".env"), Unclear);
+        fs::write(path(".env"), "TOKEN=2\n").unwrap();
+        assert_eq!(look(".env"), Edited);
+        fs::remove_file(path(".env")).unwrap();
+        symlink("elsewhere", path(".env")).unwrap();
+        assert_eq!(look(".env"), Edited);
+        fs::remove_file(path(".env")).unwrap();
+        fs::create_dir(path(".env")).unwrap();
+        assert_eq!(look(".env/new"), Edited);
+
+        assert_eq!(look("target"), Unclear);
+        symlink("/repo/target", path("target")).unwrap();
+        assert_eq!(look("target"), Same);
+        fs::remove_file(path("target")).unwrap();
+        symlink("/elsewhere", path("target")).unwrap();
+        assert_eq!(look("target"), Edited);
+        fs::remove_file(path("target")).unwrap();
+        fs::create_dir(path("target")).unwrap();
+        assert_eq!(look("target/built"), Edited);
+
+        assert_eq!(look("never-copied"), Edited);
+        assert_eq!(
+            compare(None, home.path(), ".env".as_ref()),
+            Edited,
+            "Nook put nothing there"
+        );
+    }
+
+    /// The settings can name a file that the repository lacks and the setup makes.
+    #[test]
+    fn what_the_setup_made_counts_as_edited_only_if_it_was_compared_too() {
+        use Comparison::{Edited, Same, Unclear};
+        let home = TempHome::new();
+        let path = |name: &str| home.path().join(name);
+        fs::write(path(".env"), "TOKEN=1\n").unwrap();
+        symlink("/cache", path("cache")).unwrap();
+        fs::create_dir(path("modules")).unwrap();
+        let made = MadeBySetup {
+            files: vec![CopiedFile {
+                path: ".env".into(),
+                sha256: file_hash(&path(".env")).unwrap(),
+            }],
+            links: vec![SharedLink {
+                path: "cache".into(),
+                target: "/cache".into(),
+            }],
+            directories: vec!["modules".into()],
+            ..MadeBySetup::default()
+        };
+        let placed = WorktreePrepared {
+            copied: Vec::new(),
+            shared: Vec::new(),
+            made: Some(made),
+        };
+        let look = |name: &str| compare(Some(&placed), home.path(), name.as_ref());
+
+        for name in [".env", "cache", "modules/"] {
+            assert_eq!(look(name), Same, "{name}");
+        }
+        assert_eq!(look("modules/new"), Edited);
+        fs::set_permissions(path(".env"), fs::Permissions::from_mode(0o000)).unwrap();
+        fs::remove_file(path("cache")).unwrap();
+        fs::remove_dir(path("modules")).unwrap();
+        for name in [".env", "cache", "modules"] {
+            assert_eq!(look(name), Unclear, "{name}");
+        }
+        fs::remove_file(path(".env")).unwrap();
+        for name in [".env", "cache", "modules"] {
+            fs::write(path(name), "mine\n").unwrap();
+            assert_eq!(look(name), Edited, "{name}");
+        }
+    }
 
     #[test]
     fn a_file_that_is_not_there_any_more_stops_the_removal() {

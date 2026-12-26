@@ -272,19 +272,22 @@ fn the_status_says_what_keeps_a_rule_from_dropping_the_task_and_whether_it_is_tr
     fs::write(worktree.join("left"), "not committed\n").unwrap();
     let lock = fixture.repo.path().join(".git/refs/heads/nook/1.lock");
     fs::write(&lock, "").unwrap();
-    let worktree = worktree.to_str().unwrap();
-    fixture.repo.git(&["worktree", "lock", worktree]);
+    terminal.send(b"P");
+    terminal.wait_for_text(LONG, "the pull request gets the label");
 
     let labels = &[("nook: wontfix", Some("mika"))];
     fixture.github.set_pull_request_labels(1, labels);
     status_with("but Nook could not drop the task yet, and tries again: ");
+    // The dialog is open since before that, and nobody pressed a key.
+    terminal.wait_for_text(LONG, "could not drop the task yet, and tries again");
 
+    let worktree = worktree.to_str().unwrap();
+    fixture.repo.git(&["worktree", "lock", worktree]);
     fs::remove_file(&lock).unwrap();
     status_with(
         "Nook does not try again to drop the task for the label \"nook: wontfix\", but `nook \
          task drop 1` drops it",
     );
-    terminal.send(b"P");
     terminal.wait_for_text(LONG, "Nook does not try it again, but D drops the task");
     assert_eq!(fixture.task().state, TaskState::Passed);
 }

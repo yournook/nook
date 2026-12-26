@@ -129,6 +129,36 @@ async fn what_is_in_a_submodule_keeps_the_worktree_and_no_program_of_it_runs() {
     assert!(task.has_run(), "git alone runs it");
 }
 
+/// Nook does not commit in a submodule, so no later try would do it.
+#[tokio::test]
+async fn what_is_in_a_submodule_leaves_a_drop_by_a_rule_to_a_person_and_nothing_changes() {
+    type Changes = fn(&WithSubmodule);
+    let cases: [(&str, Changes); 4] = [
+        ("whose commits would be lost", |_| {}),
+        (" M sub/file", |task| {
+            fs::write(task.sub.join("file"), "y\n").unwrap();
+        }),
+        // It cannot be compared, but it is filled in for certain.
+        ("whose commits would be lost", |task| {
+            fs::write(task.git_dir().join("index"), "broken").unwrap();
+        }),
+        // Nothing else keeps the worktree.
+        ("?? sub/new", |task| {
+            fs::remove_dir_all(task.git_dir().parent().unwrap()).unwrap();
+            fs::remove_dir_all(&task.sub).unwrap();
+            fs::create_dir(&task.sub).unwrap();
+            fs::write(task.sub.join("new"), "z\n").unwrap();
+        }),
+    ];
+    for (why, change) in cases {
+        let mut task = WithSubmodule::new().await;
+        task.fixture.close_on_github().await;
+        task.fixture.leave_something();
+        change(&task);
+        task.fixture.assert_refused_and_untouched(why).await;
+    }
+}
+
 #[tokio::test]
 async fn a_merged_task_with_a_change_in_a_submodule_stays_and_no_program_of_it_runs() {
     let mut task = WithSubmodule::new().await;

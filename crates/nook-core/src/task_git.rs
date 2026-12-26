@@ -25,6 +25,7 @@ use std::path::{Path, PathBuf};
 
 use rustix::fs::OFlags;
 
+pub(crate) use self::uncommitted::Uncommitted;
 use crate::Error;
 use crate::error::describe;
 use crate::git::{
@@ -186,7 +187,8 @@ impl TaskGit {
         Self::find(|| worktree_gone(id, worktree), repo, worktree, index)
     }
 
-    fn find(
+    /// Like [`reopen_or`](Self::reopen_or), but leaves the index of the worktree itself as it is.
+    pub(crate) fn find(
         gone: impl Fn() -> Error,
         repo: &Path,
         worktree: &Path,

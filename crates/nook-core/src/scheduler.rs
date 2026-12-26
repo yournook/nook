@@ -110,7 +110,7 @@ use crate::task_run::{TaskRun, with_store};
 use crate::terminal::{self, Host, Terminal};
 use crate::transition::Trigger;
 
-pub(crate) use follow::INTERVAL as FOLLOW_INTERVAL;
+pub(crate) use follow::{INTERVAL as FOLLOW_INTERVAL, PutOffs};
 pub use groups::ProjectsWatcher;
 use pull_request::Pushing;
 pub use request::{NewTask, Work};
@@ -168,7 +168,7 @@ struct Inner {
     /// Which answers of GitHub about pull requests were taken in.
     questions: Mutex<follow::Questions>,
     /// What keeps the rules about closed pull requests from deciding now.
-    put_offs: Mutex<follow::PutOffs>,
+    put_offs: watch::Sender<PutOffs>,
 }
 
 /// The tasks that are running.
@@ -294,7 +294,7 @@ impl Scheduler {
             issues: Mutex::new(()),
             job_ends: Mutex::default(),
             questions: Mutex::default(),
-            put_offs: Mutex::default(),
+            put_offs: watch::Sender::default(),
         }))
     }
 

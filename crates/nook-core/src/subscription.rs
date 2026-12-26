@@ -10,10 +10,11 @@
 //! A subscription yields messages in this order: the tasks as of a sequence
 //! number, or nothing if the client resumes after an event it saw; then every
 //! event after that number, in order; and the slots after each of these steps
-//! that changed them. Whether the project is stopped, how far its issues are read, and whether
-//! its queued tasks wait for room come after the first slots, in this order, and again whenever
-//! they change. The events are handed out in batches, so that a client that is far behind
-//! catches up without the daemon reading everything at once.
+//! that changed them. Whether the project is stopped, how far its issues are read, whether
+//! its queued tasks wait for room, and what keeps the rules about closed pull requests from
+//! deciding come after the first slots, in this order, and again whenever they change. The events
+//! are handed out in batches, so that a client that is far behind catches up without the daemon
+//! reading everything at once.
 //!
 //! What the agents and the gates do is not in the store ([`crate::activity`]). While a
 //! task of the project is active, the subscription looks at it every [`INTERVAL`], and
@@ -34,7 +35,7 @@ use crate::hold::Hold;
 use crate::issue::known::IssueSync;
 use crate::project::ProjectName;
 use crate::protocol::{NoRoom, Response, Snapshot, TaskActivity};
-use crate::scheduler::{Held, Scheduler};
+use crate::scheduler::{Held, PutOffs, Scheduler};
 use crate::stop::Stop;
 use crate::store::EventStore;
 use crate::task::fold::fold;
@@ -71,12 +72,14 @@ pub struct LiveTasks {
     stop: Option<Stop>,
     issues: Option<IssueSync>,
     no_room: Option<Box<NoRoom>>,
+    put_off: BTreeMap<TaskId, String>,
 }
 
 impl LiveTasks {
     /// Takes in the next message of a subscription. A snapshot replaces the
     /// tasks, an event or an activity changes one, and `slots`, `project_stop`,
-    /// `issue_sync`, and `no_room` replace what they are about. Any other message is ignored.
+    /// `issue_sync`, `no_room`, and `rules_put_off` replace what they are about. Any other message
+    /// is ignored.
     pub fn apply(&mut self, message: Response) {
         match message {
             Response::Snapshot(Snapshot { tasks, .. }) => {
@@ -92,12 +95,19 @@ impl LiveTasks {
                 }
             }
             Response::NoRoom { no_room } => self.no_room = no_room.map(Box::new),
+            Response::RulesPutOff { tasks } => {
+                let tasks = tasks.into_iter();
+                self.put_off = tasks.map(|put_off| (put_off.task, put_off.why)).collect();
+            }
             _ => {}
         }
-        // A conversation waits for no room.
         for task in self.tasks.values_mut() {
+            // A conversation waits for no room.
             let waits = task.state == TaskState::Queued && !task.talks;
             task.no_room = self.no_room.clone().filter(|_| waits);
+            // It can be from before a person decided.
+            let put_off = self.put_off.get(&task.id);
+            task.rule_put_off = put_off.filter(|_| task.waits_for_a_rule()).cloned();
         }
     }
 
@@ -151,6 +161,10 @@ pub struct Subscription {
     held: watch::Receiver<Held>,
     /// The same as `stop` about whether this one is among them.
     no_room: Option<Box<Response>>,
+    /// What keeps the rules about closed pull requests from deciding, in every project.
+    put_offs: watch::Receiver<PutOffs>,
+    /// The same as `stop` about the tasks of this one that are put off.
+    rules_put_off: Option<Box<Response>>,
     /// The activities that the client knows.
     activities: BTreeMap<TaskId, Activity>,
 }
@@ -164,6 +178,7 @@ impl Subscription {
     ) -> Self {
         Self {
             held: scheduler.held(),
+            put_offs: scheduler.put_offs(),
             scheduler,
             project,
             recorded,
@@ -172,6 +187,7 @@ impl Subscription {
             stop: None,
             issues: None,
             no_room: None,
+            rules_put_off: None,
             activities: BTreeMap::new(),
         }
     }
@@ -234,10 +250,12 @@ impl Subscription {
             let no_room = { self.held.borrow_and_update() }
                 .of_queued(&self.project)
                 .map(Hold::no_room);
+            let tasks = self.put_offs.borrow_and_update().of(&self.project);
             for (message, last) in [
                 (Response::ProjectStop { stop }, &mut self.stop),
                 (Response::IssueSync { issues }, &mut self.issues),
                 (Response::NoRoom { no_room }, &mut self.no_room),
+                (Response::RulesPutOff { tasks }, &mut self.rules_put_off),
             ] {
                 if last.as_deref() != Some(&message) {
                     *last = Some(Box::new(message.clone()));
@@ -254,19 +272,23 @@ impl Subscription {
             if !messages.is_empty() {
                 return Ok(messages);
             }
-            let changed = async {
-                tokio::select! {
-                    recorded = self.recorded.changed() => recorded,
-                    held = self.held.changed() => held,
-                }
-            };
             if self.scheduler.runs_a_task(&self.project) {
                 // Looks again then, also if nothing was recorded.
-                let _ = timeout(INTERVAL, changed).await;
+                let _ = timeout(INTERVAL, self.changed()).await;
             } else {
-                changed.await.expect("the scheduler keeps the senders");
+                self.changed().await;
             }
         }
+    }
+
+    /// Waits until something changes that no message has told yet. An activity is not among that.
+    pub(crate) async fn changed(&mut self) {
+        let changed = tokio::select! {
+            recorded = self.recorded.changed() => recorded,
+            held = self.held.changed() => held,
+            put_off =self.put_offs.changed() => put_off,
+        };
+        changed.expect("the scheduler keeps the senders");
     }
 
     async fn current_slots(&self) -> Result<Slots, Error> {

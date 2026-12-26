@@ -732,3 +732,12 @@
   "type": "no_room",
   "no_room": null
 }
+{
+  "type": "rules_put_off",
+  "tasks": [
+    {
+      "task": 7,
+      "why": "Nook could not drop the task yet, and tries again"
+    }
+  ]
+}

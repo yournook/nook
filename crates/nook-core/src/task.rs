@@ -429,6 +429,10 @@ pub struct Task {
     /// follows the project knows it, see [`LiveTasks`](crate::subscription::LiveTasks).
     #[serde(skip)]
     pub no_room: Option<Box<NoRoom>>,
+    /// What keeps the rules about its closed pull request from deciding now, if something does.
+    /// Nook tries again. Only such a client knows it too.
+    #[serde(skip)]
+    pub rule_put_off: Option<String>,
 }
 
 impl Task {
@@ -628,6 +632,7 @@ pub(crate) mod samples {
             start_failed: None,
             activity: None,
             no_room: None,
+            rule_put_off: None,
         }
     }
 }

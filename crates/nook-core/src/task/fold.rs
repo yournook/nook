@@ -12,6 +12,7 @@ use crate::event::{
     CheckOutcome, Event, IssueChange, PullRequest, RecordedEvent, Replanned, Rescheduled,
     StateChanged, TaskCreated, Verdict,
 };
+use crate::pull_request::PullRequestStatus;
 use crate::queue::{PrioritySource, Turn, arrange};
 use crate::refs;
 use crate::retry::auto::AutoRetries;
@@ -124,6 +125,7 @@ impl Task {
             start_failed: None,
             activity: None,
             no_room: None,
+            rule_put_off: None,
         }
     }
 
@@ -168,11 +170,7 @@ impl Task {
                 }
             }
             Event::PullRequestRecorded(pull_request) => self.record_pull_request(pull_request),
-            Event::PullRequestObserved(status) => {
-                self.note_closing(status);
-                self.pull_request_status = Some((**status).clone());
-                self.pull_request_unreachable = None;
-            }
+            Event::PullRequestObserved(status) => self.observe_pull_request(status),
             Event::PullRequestUnreachable(unreachable) => {
                 self.pull_request_unreachable = Some(unreachable.clone());
             }
@@ -238,6 +236,12 @@ impl Task {
         self.pull_request_unreachable = None;
         self.push_failed = None;
         self.closing = None;
+    }
+
+    fn observe_pull_request(&mut self, status: &PullRequestStatus) {
+        self.note_closing(status);
+        self.pull_request_status = Some(status.clone());
+        self.pull_request_unreachable = None;
     }
 
     fn reschedule(&mut self, rescheduled: &Rescheduled) {

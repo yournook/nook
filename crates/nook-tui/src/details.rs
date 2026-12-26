@@ -1140,7 +1140,8 @@ fn pull_request(results: &Results, open: &PullRequest) -> Section {
         other_commits: details.about_other_commits(),
         reruns: &details.ci_reruns,
         drop_rules: details.drop_rules.clone(),
-        // They have a section of their own here.
+        // These have a section of their own here.
+        put_off: None,
         left: &[],
         issue: details.issue.as_ref(),
         branch: &details.task.branch,
@@ -1172,6 +1173,8 @@ pub(crate) struct KnownPullRequest<'a> {
     pub(crate) reruns: &'a [CiRerun],
     /// The rules that Nook looks for because it was closed.
     pub(crate) drop_rules: Vec<DropRule>,
+    /// What keeps them from deciding now, unless that is shown elsewhere.
+    pub(crate) put_off: Option<&'a str>,
     /// What the rules left to the user, unless that is shown elsewhere.
     pub(crate) left: &'a [NotDropped],
     /// The issue that it closes.
@@ -1200,8 +1203,9 @@ pub(crate) fn pull_request_text(known: &KnownPullRequest<'_>) -> Vec<(LineKind, 
             let how = closing::how_to_drop(&known.drop_rules).into_iter();
             lines.extend(how.map(|line| (Plain, line)));
             lines.push(blank());
-            for left in known.left {
-                lines.push((LineKind::Waits, one_line(&left.to_string())));
+            let left = known.left.iter().map(ToString::to_string);
+            for said in known.put_off.map(str::to_owned).into_iter().chain(left) {
+                lines.push((LineKind::Waits, one_line(&said)));
                 lines.push(blank());
             }
         }

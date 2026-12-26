@@ -11,7 +11,7 @@
 //! a recheck decides nothing.
 //!
 //! That a rule dropped a task is in the same event as the new state. So a daemon that is killed
-//! has either done both or none of it, and then the next one finds the label again.
+//! has either recorded both or none of it, and then the next one finds the label again.
 
 mod answer;
 
@@ -112,16 +112,23 @@ impl Closing {
         { self.left.iter() }.any(|left| left.refused && left.rule.rule == rule)
     }
 
-    /// Whether Nook left to a person already what `rule` says.
-    fn has_left(&self, rule: &AppliedRule) -> bool {
-        self.has_refused(rule.rule) || self.left.iter().any(|left| left.rule == *rule)
+    /// Whether nothing is to be done about `verdict`, because Nook left that to a person already.
+    ///
+    /// What it left because of missing rights holds back no drop that is allowed now, also if the
+    /// same person closed the issue again. It is only not said twice.
+    fn has_left(&self, verdict: &Verdict) -> bool {
+        let rule = verdict.rule();
+        let is_said = || {
+            matches!(verdict, Verdict::Ask(_)) && self.left.iter().any(|left| left.rule == *rule)
+        };
+        self.has_refused(rule.rule) || is_said()
     }
 
     /// The first of `verdicts` that was not left to a person. There is one at a time, so that a
     /// rule whose drop is only put off comes before the next.
     pub(crate) fn next<'a>(&self, verdicts: &'a [Result<Verdict, Error>]) -> Option<&'a Verdict> {
         let mut readable = verdicts.iter().flatten();
-        readable.find(|verdict| !self.has_left(verdict.rule()))
+        readable.find(|verdict| !self.has_left(verdict))
     }
 }
 

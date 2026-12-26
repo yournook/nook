@@ -53,6 +53,7 @@ use crate::task::Task;
 
 mod around;
 mod away;
+mod by_rule;
 mod clean;
 mod drop_task;
 pub(crate) mod event;
@@ -65,13 +66,14 @@ mod teardown;
 mod tracked;
 
 pub use around::worktree_around;
+pub(crate) use by_rule::drop_by_rule;
 pub use clean::{KeptBecause, Outcome, clean};
 pub(crate) use clean::{
     branch_commit, canonical, delete_branch, has_worktree, is_locked, worktrees_on,
 };
 pub use drop_task::DropOutcome;
 pub(crate) use drop_task::{
-    HAS_WORKTREE, Place, close_merged, drop_again, drop_by_rule, drop_task, was_branch_deleted,
+    HAS_WORKTREE, Place, close_merged, drop_again, drop_task, was_branch_deleted,
     why_drop_by_itself,
 };
 pub(crate) use gone::is_gone;

@@ -515,12 +515,19 @@ impl App {
             && is_shown
             && !matches!(message, Response::Error { .. })
         {
+            let number = self.next_number();
+            let live = &self.spaces.shown().live;
             let is_about = |task| match message {
                 Response::Snapshot { .. } => true,
                 Response::Event(recorded) => recorded.task == task,
+                // The details say it too, and no event does.
+                Response::RulesPutOff { tasks } => {
+                    let now = tasks.iter().find(|put_off| put_off.task == task);
+                    let known = live.task(task).and_then(|task| task.rule_put_off.as_ref());
+                    now.map(|put_off| &put_off.why) != known
+                }
                 _ => false,
             };
-            let number = self.next_number();
             if let Some(details) = &mut self.details
                 && is_about(details.task)
             {

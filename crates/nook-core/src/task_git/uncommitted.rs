@@ -32,19 +32,33 @@ impl TaskGit {
         let copy = self.index.with_extension("own");
         let found = self
             .copy_marked(&copy)
-            .and_then(|copied| self.uncommitted_in(copied.map(|_| &*copy)));
+            .and_then(|copied| self.uncommitted_in(copied.map(|_| &*copy), |_| true));
         remove(&copy)?;
         found
     }
 
+    /// What [`uncommitted`](Self::uncommitted) would find after a commit of what this index has.
+    pub(crate) fn uncommitted_after_commit(&self) -> Result<Uncommitted, Error> {
+        // The second letter is about the worktree. The first one is about what the commit has.
+        self.uncommitted_in(Some(&self.index), |change| {
+            change.as_bytes().get(1) != Some(&b' ')
+        })
+    }
+
     /// What differs from `copy`, that of the index of the worktree itself, or else from that index.
-    fn uncommitted_in(&self, copy: Option<&Path>) -> Result<Uncommitted, Error> {
+    /// Outside of the submodules, only what `counts`.
+    fn uncommitted_in(
+        &self,
+        copy: Option<&Path>,
+        counts: impl Fn(&str) -> bool,
+    ) -> Result<Uncommitted, Error> {
         let git = |args: &[&str]| match copy {
             Some(copy) => self.git_in(&self.worktree, copy, args),
             None => self.git_with_its_index(args),
         };
         let status = git(&STATUS);
         let mut changes = status.args(["--ignore-submodules=dirty"]).entries()?;
+        changes.retain(|change| counts(change));
         let entries = git(&["ls-files", "--stage", "-z"]).text()?;
         let mut submodules = Vec::new();
         for (path, commit) in gitlinks(&entries) {

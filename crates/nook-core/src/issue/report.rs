@@ -678,6 +678,7 @@ mod tests {
                     kind: LimitKind::FiveHours,
                     ends_at: UNIX_EPOCH,
                 },
+                account: None,
                 at: UNIX_EPOCH,
                 is_last_end,
             }),

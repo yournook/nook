@@ -1,0 +1,220 @@
+ nook app  ? help                   6 need you  4/4 running  1 queued  3 closed
+ Needs you 6
+ ▌? 18╭─ Usage and accounts ──────────────────────────────────────── ✕ ─╮r… 12m
+  ? 16│ Claude Code                                      updated 0s ago │a… 50m
+  ? 14│    default   ! limit until 11:41  week   61% 1d8h               │    1h
+  ? 12│ › ● work     5h    5% 3h41m     week   49% 1d8h                 │s…  2h
+  ✗ 17│     + add an account                                            │   25m
+  ! 15│                                                                 │    1h
+ Worki│ Codex                                            updated 0s ago │
+  ⠋ 22│   ● default  5h   30% 2h10m     week   12% 4d3h                 │    0s
+  ⠋ 21│     + add an account                                            │   21m
+  ⠋ 20│                                                                 │    8m
+  ⠋ 19│ New tasks use work.                                             │    1m
+ Queue│ The choice has no effect in api: ANTHROPIC_API_KEY in its [env] │
+  · 23│ decides about the login of Claude Code.                         │    1m
+ Ready│ The choice may have no effect in shop, web: Claude Code runs    │
+  ✓ 11│ there through claude-of-work, which may choose the login        │    5h
+  ✓ 10│ itself.                                                         │    1d
+      │                                                                 │
+      │  e rename   D remove   r ask again   esc close                  │
+      ╰──────────────────────────────────── a larger window shows more ─╯
+
+
+  space keys   enter open   a approve   r reject          claude work  49% 1d8h
+--- styles
+0:1-4 bold
+0:6-8 bold
+0:11-11 bold
+0:35-35 reversed
+0:36-36 bold | reversed
+0:37-37 reversed
+0:38-41 bold | reversed
+0:42-42 reversed
+0:43-45 bold | reversed
+0:46-46 reversed
+0:48-50 dim
+0:52-58 dim
+0:61-61 dim
+0:63-68 dim
+0:71-71 dim
+0:73-78 dim
+1:1-5 bold
+1:7-9 bold
+1:11-11 dim
+2:2-2 bold
+2:4-5 dim
+2:6-7 bold
+2:9-13 bold
+2:15-17 bold
+2:19-26 bold
+2:28-67 bold
+2:69-69 bold
+2:71-72 bold
+2:76-78 dim
+3:2-2 bold
+3:4-5 dim
+3:6-6 bold
+3:8-13 bold
+3:15-18 bold
+3:57-63 dim
+3:65-66 dim
+3:68-70 dim
+3:72-72 bold
+3:76-78 dim
+4:2-2 bold
+4:4-5 dim
+4:6-6 bold
+4:21-21 bold
+4:23-27 bold
+4:29-33 bold
+4:35-39 bold
+4:42-45 dim
+4:49-51 dim
+4:53-56 dim
+4:72-72 bold
+4:77-78 dim
+5:2-2 bold
+5:4-5 dim
+5:6-6 bold
+5:8-8 bold
+5:21-22 dim
+5:27-28 dim
+5:30-34 dim
+5:40-43 dim
+5:47-49 dim
+5:51-54 dim
+5:72-72 bold
+5:77-78 dim
+6:2-2 bold
+6:4-5 dim
+6:6-6 bold
+6:12-12 dim
+6:14-16 dim
+6:18-19 dim
+6:21-27 dim
+6:72-72 bold
+6:76-78 dim
+7:2-2 bold
+7:4-5 dim
+7:6-6 bold
+7:72-72 bold
+7:77-78 dim
+8:1-6 bold
+8:8-12 bold
+8:57-63 dim
+8:65-66 dim
+8:68-70 dim
+8:72-72 bold
+9:2-2 bold
+9:4-5 dim
+9:6-6 bold
+9:21-22 dim
+9:26-28 dim
+9:30-34 dim
+9:40-43 dim
+9:47-49 dim
+9:51-54 dim
+9:72-72 bold
+9:77-78 dim
+10:2-2 bold
+10:4-5 dim
+10:6-6 bold
+10:12-12 dim
+10:14-16 dim
+10:18-19 dim
+10:21-27 dim
+10:72-72 bold
+10:76-78 dim
+11:2-2 bold
+11:4-5 dim
+11:6-6 bold
+11:72-72 bold
+11:77-78 dim
+12:2-2 bold
+12:4-5 dim
+12:6-6 bold
+12:72-72 bold
+12:77-78 dim
+13:1-5 bold | dim
+13:6-6 bold
+13:8-10 bold
+13:12-17 bold
+13:19-21 bold
+13:23-24 bold
+13:26-31 bold
+13:33-34 bold
+13:36-39 bold
+13:41-57 bold
+13:59-60 bold
+13:62-64 bold
+13:66-70 bold
+13:72-72 bold
+14:2-2 bold | dim
+14:4-5 dim
+14:6-6 bold
+14:8-14 bold
+14:16-20 bold
+14:22-24 bold
+14:26-30 bold
+14:32-33 bold
+14:35-40 bold
+14:42-46 bold
+14:72-72 bold
+14:77-78 dim
+15:1-6 bold
+15:8-10 bold
+15:12-17 bold
+15:19-21 bold
+15:23-26 bold
+15:28-29 bold
+15:31-36 bold
+15:38-39 bold
+15:41-45 bold
+15:47-50 bold
+15:52-57 bold
+15:59-62 bold
+15:64-67 bold
+15:72-72 bold
+16:2-2 bold
+16:4-5 dim
+16:6-6 bold
+16:8-12 bold
+16:14-20 bold
+16:22-36 bold
+16:38-42 bold
+16:44-46 bold
+16:48-53 bold
+16:55-57 bold
+16:59-63 bold
+16:72-72 bold
+16:77-78 dim
+17:2-2 bold
+17:4-5 dim
+17:6-6 bold
+17:8-14 bold
+17:72-72 bold
+17:77-78 dim
+18:6-6 bold
+18:72-72 bold
+19:6-6 bold
+19:9-9 bold
+19:20-20 bold
+19:31-31 bold
+19:45-47 bold
+19:72-72 bold
+20:6-42 bold
+20:44-44 dim
+20:46-51 dim
+20:53-58 dim
+20:60-64 dim
+20:66-69 dim
+20:71-72 bold
+23:2-6 bold
+23:15-19 bold
+23:28-28 bold
+23:40-40 bold
+23:58-63 dim
+23:65-68 dim
+23:71-73 dim
+23:75-78 dim

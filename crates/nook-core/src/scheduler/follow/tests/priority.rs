@@ -7,6 +7,7 @@ use super::label::{OLD, read};
 use super::*;
 use crate::queue::Priority::{self, Low, Normal, Urgent};
 use crate::queue::Reschedule;
+use crate::room::tests::Fake;
 
 const PLAIN: &[&str] = &["nook"];
 const HIGH: &[&str] = &["nook", "priority: high"];
@@ -184,6 +185,30 @@ async fn of_new_issues_the_most_urgent_one_gets_the_free_slot() {
     assert_eq!(numbers, [9, 8, 7]);
     assert!(tasks[0].state.is_active(), "{:?}", tasks[0]);
     assert_eq!(fixture.tasks()[1..], ["2 queued", "3 queued"]);
+}
+
+#[tokio::test]
+async fn the_command_does_not_repeat_that_the_disk_was_short() {
+    let mut fixture = Fixture::with_one_slot(SYNC);
+    let fake = Fake::new();
+    fake.says().free = 1_000_000_000;
+    let supervisor = fixture.scheduler.supervisor();
+    supervisor.room().measure_with(fake.clone());
+    fixture.follow(&[issue(7, PLAIN)]).await;
+    let reason = fixture.store().task(id(1)).unwrap().reason;
+    assert_eq!(reason, "waiting for space on the disk");
+
+    // It cannot start, so it is still queued when the command tells of it.
+    let stop = fixture.scheduler.stop_project(project(), None, false);
+    stop.await.unwrap();
+    fake.says().free = 5_000_000_000;
+    fixture.github.set_labeled_issues(&[issue(7, HIGH)]);
+    let (_, tasks) = fixture.scheduler.sync_issues(project()).await.unwrap();
+    let told: Vec<_> = { tasks.iter() }
+        .map(|task| (task.priority, &*task.reason))
+        .collect();
+    let because = "waiting because the project is stopped";
+    assert_eq!(told, [(Urgent, because)]);
 }
 
 #[tokio::test]

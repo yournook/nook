@@ -267,6 +267,11 @@
     {
       "run": 1,
       "agent": "plain",
+      "account": {
+        "id": "00c0ffee",
+        "name": "work"
+      },
+      "has_account": true,
       "resumed": true,
       "prompt": "fix it",
       "agent_prompt": "/skill fix it",

@@ -10,7 +10,7 @@
 
 use tokio::task::spawn_blocking;
 
-use super::{Running, Scheduler};
+use super::{Running, Scheduler, Short};
 use crate::Error;
 use crate::config::{Config, LoadedConfig, load_project};
 use crate::error::describe;
@@ -23,11 +23,13 @@ struct Queue {
     project: ProjectName,
     store: EventStore,
     loaded: (Project, LoadedConfig),
+    short: Short,
 }
 
 impl Running {
-    /// The limits of a project with `config`, as they are at the moment.
-    pub(super) fn limits(&self, config: &Config) -> Limits {
+    /// The limits of a project with `config`, as they are at the moment. `short` is what the
+    /// machine lacks for its tasks.
+    pub(super) fn limits(&self, config: &Config, short: &Short) -> Limits {
         let used = { self.controls.values() }
             .filter(|it| it.takes_slot)
             .count();
@@ -35,6 +37,7 @@ impl Running {
             max_parallel: config.max_parallel,
             max_in_review: config.max_in_review,
             total_reached: config.max_parallel_total.filter(|max| used >= max.get()),
+            no_room: short.hold(),
         }
     }
 
@@ -107,6 +110,8 @@ impl Scheduler {
             }
         }
         if let Some(running) = self.running().as_mut() {
+            let looked_at: Vec<_> = queues.iter().map(|queue| queue.project.clone()).collect();
+            self.forget_held(running, &looked_at);
             while let Some(next) =
                 (0..queues.len()).min_by_key(|&index| running.last_turn(&queues[index].project))
             {
@@ -114,8 +119,9 @@ impl Scheduler {
                     project,
                     store,
                     loaded,
+                    short,
                 } = &mut queues[next];
-                match self.start_one(running, store, project, loaded) {
+                match self.start_one(running, store, project, (loaded, short)) {
                     Ok(true) => continue,
                     Ok(false) => {}
                     Err(error) => failed(project, error),
@@ -132,23 +138,26 @@ impl Scheduler {
         if !store.has_queued()? {
             return Ok(None);
         }
+        let loaded = load_project(&self.0.nook, project)?;
+        let short = self.measure(&loaded.0, &loaded.1.config);
         Ok(Some(Queue {
             project: project.clone(),
             store,
-            loaded: load_project(&self.0.nook, project)?,
+            loaded,
+            short,
         }))
     }
 
     /// Starts the queued tasks of `project` alone until something holds back all that are
-    /// left. `loaded` is as for [`Running::start`].
+    /// left. `loaded` is as for [`Running::start`], and `short` as for [`Running::limits`].
     pub(super) fn fill(
         &self,
         running: &mut Running,
         store: &mut EventStore,
         project: &ProjectName,
-        loaded: &(Project, LoadedConfig),
+        (loaded, short): (&(Project, LoadedConfig), &Short),
     ) -> Result<(), Error> {
-        while self.start_one(running, store, project, loaded)? {}
+        while self.start_one(running, store, project, (loaded, short))? {}
         Ok(())
     }
 
@@ -158,15 +167,17 @@ impl Scheduler {
         running: &mut Running,
         store: &mut EventStore,
         project: &ProjectName,
-        loaded: &(Project, LoadedConfig),
+        (loaded, short): (&(Project, LoadedConfig), &Short),
     ) -> Result<bool, Error> {
         if running.closing.contains(project) {
             return Ok(false);
         }
-        let next = store.start_next(&running.limits(&loaded.1.config))?;
+        let limits = running.limits(&loaded.1.config, short);
+        let next = store.start_next(&limits)?;
         let starts = next.is_some();
-        if let Some(task) = next {
-            running.start(self, project, task, loaded);
+        match next {
+            Some(task) => running.start(self, project, task, loaded),
+            None => self.note_held(project, store.no_room(&limits)?),
         }
         Ok(starts)
     }

@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 
-use crate::event::{LeftProcess, OtherTask, millis};
+use crate::event::{LeftProcess, WaitsFor, millis};
 #[cfg(doc)]
 use crate::protocol::Request;
 
@@ -13,10 +13,11 @@ use crate::protocol::Request;
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "progress", rename_all = "snake_case")]
 pub enum TrialProgress {
-    /// An exclusive gate cannot start yet, because that of a task or of another trial runs.
+    /// An exclusive gate cannot start yet, because that of a task or of another trial runs, or a
+    /// gate cannot, because memory is short.
     Waiting {
         step: TrialStep,
-        waits_for: OtherTask,
+        waits_for: WaitsFor,
     },
     Started {
         step: TrialStep,
@@ -80,7 +81,7 @@ pub(crate) mod samples {
     use std::time::Duration;
 
     use super::{EndedStep, StepFailure, TrialProgress, TrialStep};
-    use crate::event::OtherTask;
+    use crate::event::{OtherTask, WaitsFor};
     use crate::left::event::samples::sample_process;
     use crate::protocol::samples::Samples;
     use crate::protocol::{Request, Response};
@@ -99,10 +100,14 @@ pub(crate) mod samples {
             }),
             TrialProgress::Waiting {
                 step: test(),
-                waits_for: OtherTask {
+                waits_for: WaitsFor::Task(OtherTask {
                     project: Some("web".parse().unwrap()),
                     task: TaskId::new(19),
-                },
+                }),
+            },
+            TrialProgress::Waiting {
+                step: test(),
+                waits_for: WaitsFor::MEMORY,
             },
             TrialProgress::Ended(EndedStep {
                 step: test(),

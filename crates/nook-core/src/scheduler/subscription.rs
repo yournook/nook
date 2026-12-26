@@ -103,14 +103,14 @@ mod tests {
         let environment = std::iter::empty::<(&str, &str)>().collect();
         let scheduler = Scheduler::new(NookDir::new(home.nook_dir()), Arc::default(), environment);
         let mut client = scheduler.subscribe(project.clone(), None).await.unwrap();
-        assert_eq!(next(&mut client).await.last(), Some(&told(None)));
+        assert!(next(&mut client).await.contains(&told(None)));
 
         let mut store = scheduler.open_store(&project).unwrap();
         store.save_issues(&sample_sync(), []).unwrap();
         assert_eq!(next(&mut client).await, [told(Some(sample_sync()))]);
         let mut resumed = scheduler.subscribe(project, Some(0)).await.unwrap();
         let first = next(&mut resumed).await;
-        assert_eq!(first.last(), Some(&told(Some(sample_sync()))));
+        assert!(first.contains(&told(Some(sample_sync()))));
 
         store.forget_issues().unwrap();
         assert_eq!(next(&mut client).await, [told(None)]);

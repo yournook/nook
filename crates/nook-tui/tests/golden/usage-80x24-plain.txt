@@ -3,20 +3,20 @@
  ▌? 18 ─ #52 Add rate limiting to the lo… every check passed, but Specs ar… 12m
   ? 16  Regenerate the API client from t… every check passed, but lint: pa… 50m
   ? 14 ─ #55 Fix the crash when the conf… the task changed nothing           1h
-  ? 12 ─ #47 Delete accounts never confi… every check passed, but high ris…  2h
-  ✗ 17 ─ #49 Export the customer list as… test: exit code 101               25m
-  ! 15  Move╭─ Usage ────────────────────────────────────────── ✕ ─╮         1h
- Working 4  │ claude                                updated 0s ago │
-  ⠋ 22  Show│   5 hours          ▓░░░░░░░░░░░░░     5%  11:41      │         0s
-  ⠋ 21  Rewo│   week             ▓▓▓▓▓▓▓▓▓▓▓▓░░  ! 85%  Sat 16:00  │        21m
-  ⠋ 20  Sort│   week (Fable)     ░░░░░░░░░░░░░░     0%  Sat 16:00  │         8m
-  ⠋ 19  Repl│   credits          off                               │         1m
- Queued 1   │                                                      │
-  · 23  Upda│  r refresh   esc close                               │         1m
- Ready 2    ╰──────────────────────────────────────────────────────╯
-  ✓ 11  Use the new logger in the mailer  every check passed                 5h
-  ✓ 10  Remove the unused feature flags   every check passed                 1d
-
+  ? 12╭─ Usage and accounts ──────────────────────────────────────── ✕ ─╮s…  2h
+  ✗ 17│ Claude Code                                      updated 0s ago │   25m
+  ! 15│ › ● default  5h    5% 3h41m     week ! 85% 1d8h                 │    1h
+ Worki│       5 hours          ▓░░░░░░░░░░░░░     5%  11:41             │
+  ⠋ 22│       week             ▓▓▓▓▓▓▓▓▓▓▓▓░░  ! 85%  Sat 16:00         │    0s
+  ⠋ 21│       week (Fable)     ░░░░░░░░░░░░░░     0%  Sat 16:00         │   21m
+  ⠋ 20│       credits          off                                      │    8m
+  ⠋ 19│     + add an account                                            │    1m
+ Queue│                                                                 │
+  · 23│ New tasks use default.                                          │    1m
+ Ready│                                                                 │
+  ✓ 11│                                                                 │    5h
+  ✓ 10│  r ask again   esc close                                        │    1d
+      ╰─────────────────────────────────────────────────────────────────╯
 
 
 
@@ -75,96 +75,97 @@
 4:77-78 dim
 5:2-2 bold
 5:4-5 dim
-5:7-7 dim
-5:9-11 dim | underlined
-5:13-18 bold
-5:20-27 bold
-5:29-33 bold
-5:35-40 bold
+5:6-7 bold
+5:9-13 bold
+5:15-17 bold
+5:19-26 bold
+5:28-67 bold
+5:69-69 bold
+5:71-72 bold
 5:77-78 dim
 6:2-2 bold
 6:4-5 dim
-6:7-7 dim
-6:9-11 dim | underlined
-6:13-18 bold
-6:20-22 bold
-6:24-31 bold
-6:33-36 bold
-6:38-40 bold
+6:6-6 bold
+6:8-13 bold
+6:15-18 bold
+6:57-63 dim
+6:65-66 dim
+6:68-70 dim
+6:72-72 bold
 6:76-78 dim
 7:2-2 bold
 7:4-5 dim
-7:8-13 bold
-7:15-19 bold
-7:21-62 bold
-7:64-64 bold
-7:66-67 bold
+7:6-6 bold
+7:8-8 bold
+7:21-22 dim
+7:27-28 dim
+7:30-34 dim
+7:40-43 bold
+7:45-45 bold
+7:47-49 bold
+7:51-54 bold
+7:72-72 bold
 7:77-78 dim
-8:1-7 bold
-8:9-9 dim
-8:12-12 bold
-8:14-19 bold
-8:52-58 dim
-8:60-61 dim
-8:63-65 dim
-8:67-67 bold
+8:1-6 bold
+8:32-44 dim
+8:54-58 dim
+8:72-72 bold
 9:2-2 bold
 9:4-5 dim
-9:12-12 bold
-9:34-46 dim
-9:56-60 dim
-9:67-67 bold
+9:6-6 bold
+9:43-44 dim
+9:47-47 bold
+9:49-51 bold
+9:54-56 dim
+9:58-62 dim
+9:72-72 bold
 9:77-78 dim
 10:2-2 bold
 10:4-5 dim
-10:12-12 bold
-10:45-46 dim
-10:49-49 bold
-10:51-53 bold
-10:56-58 dim
-10:60-64 dim
-10:67-67 bold
+10:6-6 bold
+10:31-44 dim
+10:54-56 dim
+10:58-62 dim
+10:72-72 bold
 10:76-78 dim
 11:2-2 bold
 11:4-5 dim
-11:12-12 bold
-11:33-46 dim
-11:56-58 dim
-11:60-64 dim
-11:67-67 bold
+11:6-6 bold
+11:31-33 dim
+11:72-72 bold
 11:77-78 dim
 12:2-2 bold
 12:4-5 dim
-12:12-12 bold
-12:33-35 dim
-12:67-67 bold
+12:6-6 bold
+12:12-12 dim
+12:14-16 dim
+12:18-19 dim
+12:21-27 dim
+12:72-72 bold
 12:77-78 dim
-13:1-6 bold | dim
-13:8-8 dim
-13:12-12 bold
-13:67-67 bold
+13:1-5 bold | dim
+13:6-6 bold
+13:72-72 bold
 14:2-2 bold | dim
 14:4-5 dim
-14:12-12 bold
-14:15-15 bold
-14:27-29 bold
-14:67-67 bold
+14:6-6 bold
+14:72-72 bold
 14:77-78 dim
-15:1-5 bold
-15:7-7 dim
-15:12-67 bold
+15:1-6 bold
+15:72-72 bold
 16:2-2 bold
 16:4-5 dim
-16:42-46 dim
-16:48-52 dim
-16:54-59 dim
+16:6-6 bold
+16:72-72 bold
 16:77-78 dim
 17:2-2 bold
 17:4-5 dim
-17:42-46 dim
-17:48-52 dim
-17:54-59 dim
+17:6-6 bold
+17:9-9 bold
+17:23-25 bold
+17:72-72 bold
 17:77-78 dim
+18:6-72 bold
 23:2-6 bold
 23:15-19 bold
 23:28-28 bold

@@ -1,6 +1,7 @@
 //! The examples of every message. Those of the requests and responses of a feature are in a
 //! file here, and those of its events next to its code. The golden files are made of them.
 
+mod account;
 mod changes;
 mod ci_rerun;
 mod conversation;
@@ -55,6 +56,7 @@ impl Samples {
 pub(super) fn features() -> Vec<(&'static str, Samples)> {
     vec![
         // One line for each feature, sorted by name.
+        ("account", account::all()),
         ("agent", Samples::of_events(crate::agent::event::samples::all())),
         ("changes", changes::all()),
         ("check", Samples::of_events(crate::check::event::samples::all())),
@@ -122,6 +124,7 @@ fn shared() -> Samples {
             Response::error(ErrorCode::UnknownCommand, "unknown command \"nope\""),
             Response::error(ErrorCode::HandshakeRequired, "send hello first"),
             Response::error(ErrorCode::LineTooLong, "the line is too long"),
+            Response::error(ErrorCode::SignInFailed, "no account was added"),
             Response::error(
                 ErrorCode::VersionMismatch {
                     daemon_protocol: 1,

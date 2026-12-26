@@ -56,6 +56,7 @@ The heading says how many operations Nook refused and how many others there were
 
 `o` shows the prompt that you wrote. If the agent ran more than once, the prompt of every run is there, the last one first, each with the number of its run and its agent. The first line says how many runs there are, such as `2 runs, last one first · Nook added text after the prompt`. Scroll down for the earlier ones.
 
+- **The account.** If you have [several accounts](accounts.md) of an agent, or a run of the task used another one than `default`, each run says which one it used, such as `run 1  claude  account work`.
 - **What Nook added.** An agent can get more than your prompt, because its `prompt` in `nook.toml` is [a text around it](agents.md), and because Nook tells an agent that works alone [how to leave a note](notes.md). What came before your prompt is above it, and what came after is below it, so you read both in the order in which the agent got them:
 
   ```text

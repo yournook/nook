@@ -106,11 +106,11 @@ impl Action {
             // They have the same key, and the dialog of the first leads to the other.
             all.retain(|action| *action != Self::Recheck);
         }
-        let place = |of| all.iter().position(|action| *action == of);
-        if let (Some(fix), Some(rerun)) = (place(Self::Fix), place(Self::RerunCi))
-            && overview.runs_ci_again_first()
+        let both = [Self::Fix, Self::RerunCi];
+        if overview.runs_ci_again_first()
+            && let Some(fix) = all.windows(2).position(|two| two == both)
         {
-            all.swap(fix, rerun);
+            all.swap(fix, fix + 1);
         }
         if Self::Resume.is_beside_a_decision(overview) {
             // In 80 columns the last ones have no room, and what decides about the result needs it.

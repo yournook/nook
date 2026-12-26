@@ -23,8 +23,8 @@ pub mod text;
 mod usage;
 
 pub use adapter::{
-    Adapter, Arg, CheckResume, Conversation, Dialog, Printed, Resume, Start, StartContext, Step,
-    Temporary, UsageQuery,
+    Adapter, Arg, CheckResume, Conversation, Dialog, Login, Printed, Resume, Start, StartContext,
+    Step, Temporary, UsageQuery,
 };
 pub use kind::{Kind, UnknownKind};
 pub use operation::{Answer, Hook, MCP, Message, Operation, OperationEnd, Refusal, Said, Told};

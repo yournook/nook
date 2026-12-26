@@ -1,0 +1,192 @@
+ nook app  ? help                   6 need you  4/4 running  1 queued  3 closed
+ Needs╭─ Usage and accounts ──────────────────────────────────────── ✕ ─╮
+ ▌? 18│ Claude Code                                      updated 0s ago │r… 12m
+  ? 16│   ● default  ! limit until 11:41  week   61% 1d8h               │a… 50m
+  ? 14│       5 hours          ▓▓▓▓▓▓▓▓▓▓▓▓▓▓ ! 100%  11:41             │    1h
+  ? 12│       week             ▓▓▓▓▓▓▓▓▓░░░░░    61%  Sat 16:00         │s…  2h
+  ✗ 17│       week (Fable)     ░░░░░░░░░░░░░░     0%  Sat 16:00         │   25m
+  ! 15│       credits          off                                      │    1h
+ Worki│ ›  work      5h    5% 3h41m     week   49% 1d8h                 │
+  ⠋ 22│     + add an account                                            │    0s
+  ⠋ 21│                                                                 │   21m
+  ⠋ 20│ Codex                                            updated 0s ago │    8m
+  ⠋ 19│   ● default  5h   30% 2h10m     week   12% 4d3h                 │    1m
+ Queue│       5 hours          ▓▓▓▓▓░░░░░░░░░    30%  10:10             │
+  · 23│       week             ▓▓░░░░░░░░░░░░    12%  Tue 11:00         │    1m
+ Ready│     + add an account                                            │
+  ✓ 11│                                                                 │    5h
+  ✓ 10│ 2 running tasks stay with default. New ones will use work.      │    1d
+      │                                                                 │
+      │                                                                 │
+      │  enter use   e rename   D remove   r ask again   esc close      │
+      ╰─────────────────────────────────────────────────────────────────╯
+
+  space keys   enter open   a approve             claude default  ! limit 3h41m
+--- styles
+0:1-4 bold
+0:6-8 bold
+0:11-11 bold
+0:35-35 reversed
+0:36-36 bold | reversed
+0:37-37 reversed
+0:38-41 bold | reversed
+0:42-42 reversed
+0:43-45 bold | reversed
+0:46-46 reversed
+0:48-50 dim
+0:52-58 dim
+0:61-61 dim
+0:63-68 dim
+0:71-71 dim
+0:73-78 dim
+1:1-7 bold
+1:9-13 bold
+1:15-17 bold
+1:19-26 bold
+1:28-67 bold
+1:69-69 bold
+1:71-72 bold
+2:2-2 bold
+2:4-5 dim
+2:6-6 bold
+2:8-13 bold
+2:15-18 bold
+2:57-63 dim
+2:65-66 dim
+2:68-70 dim
+2:72-72 bold
+2:76-78 dim
+3:2-2 bold
+3:4-5 dim
+3:6-6 bold
+3:21-21 bold
+3:23-27 bold
+3:29-33 bold
+3:35-39 bold
+3:42-45 dim
+3:49-51 dim
+3:53-56 dim
+3:72-72 bold
+3:76-78 dim
+4:2-2 bold
+4:4-5 dim
+4:6-6 bold
+4:46-46 bold
+4:48-51 bold
+4:54-58 dim
+4:72-72 bold
+4:77-78 dim
+5:2-2 bold
+5:4-5 dim
+5:6-6 bold
+5:40-44 dim
+5:54-56 dim
+5:58-62 dim
+5:72-72 bold
+5:77-78 dim
+6:2-2 bold
+6:4-5 dim
+6:6-6 bold
+6:31-44 dim
+6:54-56 dim
+6:58-62 dim
+6:72-72 bold
+6:76-78 dim
+7:2-2 bold
+7:4-5 dim
+7:6-6 bold
+7:31-33 dim
+7:72-72 bold
+7:77-78 dim
+8:1-6 bold
+8:8-8 bold
+8:21-22 dim
+8:27-28 dim
+8:30-34 dim
+8:40-43 dim
+8:47-49 dim
+8:51-54 dim
+8:72-72 bold
+9:2-2 bold
+9:4-5 dim
+9:6-6 bold
+9:12-12 dim
+9:14-16 dim
+9:18-19 dim
+9:21-27 dim
+9:72-72 bold
+9:77-78 dim
+10:2-2 bold
+10:4-5 dim
+10:6-6 bold
+10:72-72 bold
+10:76-78 dim
+11:2-2 bold
+11:4-5 dim
+11:6-6 bold
+11:8-12 bold
+11:57-63 dim
+11:65-66 dim
+11:68-70 dim
+11:72-72 bold
+11:77-78 dim
+12:2-2 bold
+12:4-5 dim
+12:6-6 bold
+12:21-22 dim
+12:26-28 dim
+12:30-34 dim
+12:40-43 dim
+12:47-49 dim
+12:51-54 dim
+12:72-72 bold
+12:77-78 dim
+13:1-5 bold | dim
+13:6-6 bold
+13:36-44 dim
+13:54-58 dim
+13:72-72 bold
+14:2-2 bold | dim
+14:4-5 dim
+14:6-6 bold
+14:33-44 dim
+14:54-56 dim
+14:58-62 dim
+14:72-72 bold
+14:77-78 dim
+15:1-6 bold
+15:12-12 dim
+15:14-16 dim
+15:18-19 dim
+15:21-27 dim
+15:72-72 bold
+16:2-2 bold
+16:4-5 dim
+16:6-6 bold
+16:72-72 bold
+16:77-78 dim
+17:2-2 bold
+17:4-5 dim
+17:6-6 bold
+17:72-72 bold
+17:77-78 dim
+18:6-6 bold
+18:72-72 bold
+19:6-6 bold
+19:72-72 bold
+20:6-6 bold
+20:9-13 bold
+20:21-21 bold
+20:32-32 bold
+20:43-43 bold
+20:57-59 bold
+20:72-72 bold
+21:6-72 bold
+23:2-6 bold
+23:15-19 bold
+23:28-28 bold
+23:50-55 dim
+23:57-63 dim
+23:66-66 bold
+23:68-72 bold
+23:74-78 bold

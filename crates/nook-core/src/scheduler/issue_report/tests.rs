@@ -1200,6 +1200,7 @@ async fn a_conversation_in_which_the_agent_waits_is_said_on_the_issue() {
         terminal,
         changes: changes::Shared::default(),
         takes_slot: false,
+        _work: fixture.scheduler.supervisor().room().work(),
     };
     {
         let mut running = fixture.scheduler.running();

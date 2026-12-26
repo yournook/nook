@@ -4,7 +4,9 @@ use std::time::{Duration, UNIX_EPOCH};
 
 use nook_agent::Kind;
 
+use crate::account::AccountList;
 use crate::protocol::samples::Samples;
+use crate::protocol::samples::account::sample_accounts;
 use crate::protocol::{Request, Response};
 use crate::usage::{Answer, Finding, Limit, LimitKind, Report, Usage};
 
@@ -51,9 +53,11 @@ pub(crate) fn all() -> Samples {
     let answers = [reported, failed, sample_usage(Finding::NotUsed)];
     let mut responses = vec![Response::Usage {
         usages: usages.collect(),
+        accounts: sample_accounts(),
     }];
     responses.extend(answers.map(|usage| Response::Usage {
         usages: vec![usage],
+        accounts: AccountList::default(),
     }));
     responses.push(Response::RefreshRequested);
     Samples {

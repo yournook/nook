@@ -18,6 +18,7 @@ use super::resume::go_on;
 use super::run_again::{Again, Runs};
 use super::{FOLLOW_INTERVAL, Scheduler};
 use crate::Error;
+use crate::account::Accounts;
 use crate::config::{Config, PROMPT};
 use crate::error::describe;
 use crate::event::Retry;
@@ -108,7 +109,7 @@ impl Scheduler {
                 ));
             }
             match planned.why {
-                StartReason::AutoRetry => auto_retry(task, history, config),
+                StartReason::AutoRetry => auto_retry(task, history, self.accounts(), config),
             }
         });
         let Err(error) = started else {
@@ -165,8 +166,18 @@ fn sort_out(planned: Vec<Planned>, now: SystemTime) -> (Vec<Planned>, Duration) 
 
 /// The automatic retry of `task`: in its last conversation if that can go on, and otherwise in a
 /// new one of the same agent. The user is not there, so it never talks to them.
-fn auto_retry(task: &Task, history: &History, config: &Config) -> Result<Again, Error> {
-    let resumed = go_on(task, history, config, None, false);
+///
+/// # Errors
+///
+/// Fails, among other things, if nobody can say now whether the conversation can go on. A new one
+/// would give it up for good.
+fn auto_retry(
+    task: &Task,
+    history: &History,
+    accounts: &Accounts,
+    config: &Config,
+) -> Result<Again, Error> {
+    let resumed = go_on(task, history, accounts, config, None, false)?;
     let goes_on = resumed.is_ok();
     let retry = match resumed {
         Ok(retry) => retry,

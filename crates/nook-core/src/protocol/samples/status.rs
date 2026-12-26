@@ -16,6 +16,7 @@ use crate::judgment::event::samples::sample_signals;
 use crate::judgment::risk::event::samples::sample_risk;
 use crate::left::event::samples::sample_process;
 use crate::limit::GateLimit;
+use crate::limit_wait::NoResume;
 use crate::next_start::event::samples::sample_start_failed;
 use crate::next_start::{NextStart, StartReason, StartReport};
 use crate::note::LastMessage;
@@ -69,6 +70,8 @@ pub(crate) fn sample_task() -> TaskReport {
                 why: StartReason::AutoRetry,
             }),
             start_failed: Some(sample_start_failed()),
+            no_resume: Some(NoResume::SameLimit),
+            queued_by: Some(StartReason::LimitOver),
         }),
     }
 }

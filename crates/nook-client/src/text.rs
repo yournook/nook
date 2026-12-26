@@ -5,13 +5,16 @@
 //! as a Passed, so it is escaped. The same goes for the characters that change
 //! the direction of the text after them.
 
+use std::iter;
 use std::time::SystemTime;
 
 use nook_core::activity::Activity;
 use nook_core::event::MadeEntry;
-use nook_core::next_start::NextStart;
+use nook_core::next_start::{NextStart, StartReason};
 use nook_core::text::is_invisible;
 pub use nook_core::text::{lines, one_line};
+
+use crate::clock::Now;
 
 /// What a task says whose agent waits for the user.
 pub const WAITS_FOR_YOU: &str = "waits for you";
@@ -55,14 +58,43 @@ pub fn quiet(activity: Option<Activity>, now: SystemTime) -> Option<String> {
 }
 
 /// What Nook starts by itself next, and in how long: `retry in 40s`. It is `retry due` once
-/// that is over, for example while the project is stopped.
+/// that is over, for example while the project is stopped. The end of a limit can be hours away,
+/// so that says when it is: `resumes at 14:05`.
 #[must_use]
-pub fn next_start(next: NextStart, now: SystemTime) -> String {
-    let what = next.why.describe();
-    if next.at > now {
-        format!("{what} in {}", age(now, next.at))
-    } else {
-        format!("{what} due")
+pub fn next_start(next: NextStart, now: Now<'_>) -> String {
+    let is_over = next.at <= now.at;
+    match next.why {
+        StartReason::AutoRetry if is_over => "retry due".to_owned(),
+        StartReason::AutoRetry => format!("retry in {}", age(now.at, next.at)),
+        StartReason::LimitOver => {
+            let what = if is_over { "resume due" } else { "resumes" };
+            format!("{what}{}", at(next.at, now))
+        }
+    }
+}
+
+/// The same in at most `room` columns, if it can be said in so few. The time of a resume says more
+/// than that there is one: `resumes at 14:05`, `resumes 14:05`, `14:05`.
+#[must_use]
+pub fn next_start_within(next: NextStart, now: Now<'_>, room: usize) -> String {
+    let whole = next_start(next, now);
+    let shorter = match (next.why, now.clock(next.at)) {
+        (StartReason::LimitOver, _) if next.at <= now.at => vec!["resume due".to_owned()],
+        (StartReason::LimitOver, Some(time)) => vec![format!("resumes {time}"), time],
+        _ => vec![],
+    };
+    let mut all = iter::once(whole.clone()).chain(shorter);
+    all.find(|text| text.len() <= room).unwrap_or(whole)
+}
+
+/// When `time` is, to put it after a verb: ` at 14:05`, or ` Sat 08:00` on another day. It is empty
+/// if no calendar has the time.
+#[must_use]
+pub fn at(time: SystemTime, now: Now<'_>) -> String {
+    match now.clock(time) {
+        Some(with_day) if with_day.contains(' ') => format!(" {with_day}"),
+        Some(time) => format!(" at {time}"),
+        None => String::new(),
     }
 }
 
@@ -92,19 +124,62 @@ mod tests {
     use nook_core::activity::Activity;
     use nook_core::next_start::{NextStart, StartReason};
 
-    use super::{age, everything, next_start, quiet};
+    use super::{age, everything, next_start, next_start_within, quiet};
+    use crate::clock::tests::friday;
 
     #[test]
     fn a_retry_says_in_how_long_it_starts_or_that_it_is_due() {
-        let now = UNIX_EPOCH + Duration::from_hours(1);
+        let now = friday();
         let said = |at| {
             let why = StartReason::AutoRetry;
             next_start(NextStart { at, why }, now)
         };
-        assert_eq!(said(now + Duration::from_secs(40)), "retry in 40s");
-        assert_eq!(said(now + Duration::from_secs(150)), "retry in 2m");
-        assert_eq!(said(now), "retry due");
+        assert_eq!(said(now.at + Duration::from_secs(40)), "retry in 40s");
+        assert_eq!(said(now.at + Duration::from_secs(150)), "retry in 2m");
+        assert_eq!(said(now.at), "retry due");
         assert_eq!(said(UNIX_EPOCH), "retry due");
+    }
+
+    #[test]
+    fn a_resume_after_a_limit_says_at_what_time_it_is() {
+        let now = friday();
+        let said = |at| {
+            let why = StartReason::LimitOver;
+            next_start(NextStart { at, why }, now)
+        };
+        assert_eq!(said(now.at + Duration::from_mins(65)), "resumes at 09:05");
+        let tomorrow = now.at + Duration::from_hours(24);
+        assert_eq!(said(tomorrow), "resumes Sat 08:00");
+        // It says when that was, because the clock of the daemon can be another one.
+        assert_eq!(said(now.at), "resume due at 08:00");
+        let yesterday = now.at - Duration::from_hours(24);
+        assert_eq!(said(yesterday), "resume due Jan 14 08:00");
+        // No calendar has that year.
+        let never = now.at + Duration::from_hours(24 * 4_000_000);
+        assert_eq!(said(never), "resumes");
+    }
+
+    #[test]
+    fn little_room_leaves_the_time_of_a_resume_longest() {
+        let now = friday();
+        let said = |why, after, room| {
+            let at = now.at + after;
+            next_start_within(NextStart { at, why }, now, room)
+        };
+        let hour = Duration::from_hours(1);
+        let resume = |after, room| said(StartReason::LimitOver, after, room);
+        assert_eq!(resume(hour, 16), "resumes at 09:00");
+        assert_eq!(resume(hour, 15), "resumes 09:00");
+        assert_eq!(resume(hour, 13), "resumes 09:00");
+        assert_eq!(resume(hour, 12), "09:00");
+        assert_eq!(resume(hour, 5), "09:00");
+        assert_eq!(resume(hour * 24, 14), "Sat 08:00");
+        // Nothing is short enough, so whoever shows it cuts it.
+        assert_eq!(resume(hour, 4), "resumes at 09:00");
+
+        assert_eq!(resume(Duration::ZERO, 19), "resume due at 08:00");
+        assert_eq!(resume(Duration::ZERO, 18), "resume due");
+        assert_eq!(said(StartReason::AutoRetry, hour, 3), "retry in 1h");
     }
 
     #[test]

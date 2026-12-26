@@ -332,7 +332,8 @@ impl Daemon {
         on_github.spawn(scheduler.follow_pull_requests(self.follow_interval));
         // Dropping it aborts it too. A start that goes on finds the scheduler closed.
         let mut starting = JoinSet::new();
-        starting.spawn(self.scheduler.clone().start_planned_tasks());
+        let scheduler = self.scheduler.clone();
+        starting.spawn(scheduler.start_planned_tasks(std::time::SystemTime::now));
         let scheduler = self.scheduler.clone();
         on_github.spawn(scheduler.report_to_issues(self.follow_interval));
         let scheduler = self.scheduler.clone();

@@ -9,11 +9,13 @@ use crate::event::{
     BuiltOn, CommitRecorded, DiffSummary, Event, HeardOfRefs, RefChange, RefsChanged, StateChanged,
     TaskCreated, Update,
 };
+use crate::limit_wait::NoResume;
 use crate::paths::NookDir;
 use crate::project::ProjectName;
 use crate::recovery::kept::StopOf;
 use crate::refs::{Snapshot, note};
 use crate::store::EventStore;
+use crate::task::event::samples::sample_limit;
 use crate::task::{Task, TaskId, TaskState};
 use crate::task_git::TaskGit;
 use crate::transition::Trigger;
@@ -123,6 +125,13 @@ impl Fixture {
         let end = StateChanged::new(TaskState::Running, trigger, "the end".to_owned());
         let end = end.unwrap().with_failure(failure);
         self.store.keep_end(self.id, &end);
+    }
+
+    /// The daemon still kept that the agent stopped at a limit of its plan, whose end is known.
+    fn keep_limit(&mut self) {
+        let end = StateChanged::new(TaskState::Running, Trigger::AgentFailed, "limit".to_owned());
+        let end = end.unwrap().with_usage_limit(Some(sample_limit()));
+        self.store.keep_end(self.id, &end.waiting_for_limit(true));
     }
 
     /// The agent changed a setting that its worktree alone has.
@@ -298,6 +307,52 @@ fn an_agent_whose_settings_cannot_be_compared_is_not_retried_and_says_why() {
     fixture.keep_end(Trigger::AgentFailed, None);
     fixture.break_settings();
     assert_eq!(fixture.settle().reason, "the end");
+}
+
+#[test]
+fn a_task_at_a_limit_waits_for_its_end_unless_the_user_stopped_it() {
+    let settled = |by: Option<StopOf>| {
+        let mut fixture = Fixture::running();
+        fixture.keep_limit();
+        if let Some(by) = by {
+            fixture.store.keep_stop(by, |_| true);
+        }
+        let ended = fixture.settle();
+        let task = fixture.task();
+        // Every dialog still says that the limit is reached.
+        assert_eq!(task.stopped_at_limit.unwrap().limit, sample_limit());
+        assert_eq!(task.no_resume(), None);
+        (ended.reason, task.next_start().is_some())
+    };
+    assert_eq!(settled(None), ("limit".to_owned(), true));
+    assert_eq!(settled(Some(StopOf::Daemon)), ("limit".to_owned(), true));
+    let stopped = "limit; the user stopped the task".to_owned();
+    assert_eq!(settled(Some(StopOf::User)), (stopped, false));
+}
+
+#[test]
+fn a_task_at_a_limit_waits_for_a_person_if_something_may_be_wrong_with_its_worktree() {
+    let mut broken = Fixture::running();
+    broken.keep_limit();
+    broken.break_settings();
+    let ended = broken.settle();
+    let why = "limit; could not find out whether Git settings changed: ";
+    assert!(ended.reason.starts_with(why), "{}", ended.reason);
+    assert_eq!(broken.task().next_start(), None);
+
+    let mut runs = Fixture::running();
+    runs.keep_limit();
+    let ended = runs.settle_while(Some("something runs"));
+    assert_eq!(ended.reason, "limit; something runs");
+    assert_eq!(runs.task().next_start(), None);
+
+    let mut changed = Fixture::running();
+    changed.keep_limit();
+    changed.change_setting();
+    assert_eq!(changed.settle().reason, "limit");
+    let task = changed.task();
+    assert_eq!(task.next_start(), None);
+    assert_eq!(task.no_resume(), Some(NoResume::SettingsChanged));
 }
 
 #[test]

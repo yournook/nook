@@ -8,6 +8,7 @@ use crate::action::Action;
 use crate::app::{App, Group, Layout};
 use crate::canvas::THIN;
 use crate::details::{Details, Pane};
+use crate::no_resume;
 use crate::parts::control;
 use crate::prompt_form;
 use crate::rerun_ci::in_the_menu;
@@ -186,7 +187,8 @@ impl App {
                     Action::RerunCi | Action::Recheck => in_the_menu(action, overview).to_owned(),
                     Action::Resume => "resume the conversation".to_owned(),
                     Action::Retry => "retry in a new one".to_owned(),
-                    Action::Prompt => prompt_form::about(overview.prompt_edit()).to_owned(),
+                    Action::Prompt => prompt_form::about(overview).to_owned(),
+                    Action::NoResume => no_resume::ABOUT.to_owned(),
                     Action::Update => "bring in the new changes".to_owned(),
                     Action::PullRequest => match &overview.pull_request {
                         Some(open) => format!("push to PR #{}", open.number),

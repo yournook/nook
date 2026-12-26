@@ -3,6 +3,7 @@
 //!
 //! The functions block. A client needs no async runtime to talk to the daemon.
 
+pub mod clock;
 mod hint;
 mod patience;
 mod refusal;

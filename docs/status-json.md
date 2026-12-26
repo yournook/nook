@@ -75,8 +75,10 @@ If the command fails, for example because the task does not exist, it prints not
 | [`turn`](status-json/turn.md) | object or null | Where a `waiting` or `queued` task is among those that are to start, and whether it needs the user first. Null for every other task. |
 | `activity` | object or null | What Nook sees of the agent or the check that runs now, or null if neither has started, also during the setup. |
 | [`auto_retries`](status-json/next-start.md) | object or null | How many times Nook has retried the task by itself, and how many more its settings allow. Null if they allow none. |
-| [`next_start`](status-json/next-start.md) | object or null | When and why Nook starts a task that has failed again by itself, or null if it does not. |
+| [`next_start`](status-json/next-start.md) | object or null | When and why Nook starts a task again by itself that has failed or stopped at a usage limit, or null if it does not. |
 | [`start_failed`](status-json/next-start.md) | object or null | Why Nook could not start the task by itself when that was due, or null if that did not happen. |
+| [`no_resume`](status-json/next-start.md) | string | Only if the agent stopped at a usage limit and Nook does not resume the task by itself: why. |
+| [`queued_by`](status-json/next-start.md) | string | Only if the task is `queued` or `waiting` and Nook began that run by itself: why. |
 | [`next`](status-json/turn.md) | object or null | Next to `tasks`, the task that starts next and why it has not started yet, or null if none is to start. |
 | [`issues`](status-json/issues.md) | object or null | Next to `tasks`, how far Nook has read the issues of the project, or null if it does not read them, or has not tried yet. |
 | `stop` | object or null | Next to `tasks`, that the project is [stopped](terminal-ui/projects.md#stopping), or null if it is not. |
@@ -360,7 +362,7 @@ If the command fails, for example because the task does not exist, it prints not
 }
 ```
 
-`task` has the fields `id`, `branch`, `state`, `reason`, `waiting_check`, `held_back_by`, `blocked_by`, `about_earlier`, `priority`, `turn`, `activity`, `auto_retries`, `next_start`, and `start_failed` from the list, and these fields:
+`task` has the fields `id`, `branch`, `state`, `reason`, `waiting_check`, `held_back_by`, `blocked_by`, `about_earlier`, `priority`, `turn`, `activity`, `auto_retries`, `next_start`, `start_failed`, `no_resume`, and `queued_by` from the list, and these fields:
 
 | Field | Type | Meaning |
 | --- | --- | --- |
@@ -376,7 +378,7 @@ If the command fails, for example because the task does not exist, it prints not
 | [`asked`](status-json/asked.md) | array | Each part of what a person asked for, in the order in which it was added, with who wrote it and for which run. |
 | `start` | object or null | Where the branch of the task started, or null before Nook has created it. |
 | `commit` | string or null | The commit that the checks verify, or null before it is recorded. Null again when `nook task retry`, `nook task resume`, or a fix starts or queues a new run, or a conversation starts. If a conversation about a passed task or a fix of it ends and nothing changed, it is the one from before again, and so are `risk`, `signals`, `decision`, and `diff`. The same holds for every task if `back_in_run` is not null. |
-| `runs` | number | How many times the task has run, counting the one that runs or is queued now. 1 at first, and one more for each `nook task recheck`, each `nook task update`, each `nook task retry`, each `nook task resume`, each automatic retry, each fix, and each conversation about a task that has stopped, also if nothing happened in it. The card on the board shows the same number. |
+| `runs` | number | How many times the task has run, counting the one that runs or is queued now. 1 at first, and one more for each `nook task recheck`, each `nook task update`, each `nook task retry`, each `nook task resume`, each automatic retry, each resume after a usage limit, each fix, and each conversation about a task that has stopped, also if nothing happened in it. The card on the board shows the same number. |
 | `back_in_run` | number or null | The run that `state`, `reason`, and the results of the task are from, if the last run was a conversation in which the user wrote nothing and nothing changed. Null if they are from the last run. |
 | `began_again` | array | Why Nook began the last run by itself, and then why it began the checks of that run again [after the daemon stopped unexpectedly](resume.md#after-the-daemon-stopped-unexpectedly). Each is a string for people, whose wording can change. Empty if neither happened. |
 | `cannot_resume` | string or null | Why [`nook task resume`](resume.md) cannot let the agent go on in its last conversation now, for people. Null if it can. Nook looks for the record of the conversation and reads the present `nook.toml` each time, so this can change without a change of the task. |

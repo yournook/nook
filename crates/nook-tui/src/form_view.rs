@@ -20,6 +20,7 @@ use crate::form::{Form, Known, Purpose, Row, sentence};
 use crate::input::Top;
 use crate::issues::Way;
 use crate::issues_view;
+use crate::no_resume;
 use crate::number::{Numbered, link};
 use crate::parts::{Button, Look, buttons, columns, edge_hint, out_of_view};
 use crate::prompt_form;
@@ -299,6 +300,7 @@ fn field_rows(form: &Form, frame_width: u16) -> u16 {
             | Action::RerunCi
             | Action::Resume
             | Action::Retry
+            | Action::NoResume
             | Action::Update
             | Action::Recheck
             | Action::Merge,
@@ -488,6 +490,7 @@ fn main_button(app: &App, form: &Form) -> (Hue, &'static str) {
                 Action::Close => "close it",
                 Action::RerunCi => "run CI again",
                 Action::Prompt => prompt_form::main_verb(form),
+                Action::NoResume => "do not resume",
                 Action::Fix if form.is_about_closed() => "do it again",
                 Action::PullRequest => match &form.pull_request.plan.said {
                     Some(Err(_)) => "try again",
@@ -784,9 +787,15 @@ fn says(app: &App, form: &Form, theme: Theme, room: usize) -> Says {
             }
         }
         Action::Prompt => {
-            says.title = prompt_form::title(form, task);
-            let lines = overview.map(|it| prompt_form::says(form, it, app.clock, theme, room));
+            says.title = overview.map_or_default(|it| prompt_form::title(form, it));
+            let lines = overview.map(|it| prompt_form::says(form, it, app.now(), theme, room));
             says.before.extend(lines.into_iter().flatten());
+        }
+        Action::NoResume => {
+            says.title = no_resume::title(task);
+            for said in overview.map_or_default(|it| no_resume::says(it, app.now())) {
+                line(&said, text);
+            }
         }
         Action::Retry => {
             says.title = format!("Retry task {task}?");

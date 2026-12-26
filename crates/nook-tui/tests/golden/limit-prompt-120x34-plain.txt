@@ -1,0 +1,217 @@
+ nook app  ? help                                                              nothing needs you  0/4 running  1 queued
+                     │
+  Projects           │ Queued         1   Working         0   Needs you               0   Ready                      0
+                     │ ────────────────   ─────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────────────
+▌ 1 app              │┏━ ! 1 ━━━━━ 1m ━┓
+▌   ·1               │┃ Sort the sear… ┃
+                     │┃ resumes 11:01  ┃
+                     │╭─ Add to what task 1 is told when it resumes ───────────────────────── ✕ ─╮
+                     ││ Sort the search results                                                  │
+                     ││                                                                          │
+                     ││ Nook resumes the task by itself at 11:01, once the usage limit is over.  │
+                     ││ Its agent then gets your text.                                           │
+                     ││ The task does not resume earlier. t does that.                           │
+                     ││ If you resume, retry, or fix the task before that, your text goes with   │
+                     ││ that run.                                                                │
+                     ││                                                                          │
+                     ││  Keep the old name                                                       │
+                     ││                                                                          │
+                     ││                                                                          │
+                     ││                                                                          │
+                     ││                                                                          │
+                     ││                                                                          │
+                     ││                                                                          │
+                     ││                                                                          │
+                     ││                                                                          │
+                     ││  enter add   esc cancel   ctrl+j new line                                │
+                     │╰──────────────────────────────────────────────────────────────────────────╯─────────────────────╮
+                     ││ usage limit · resumes at 11:01                                                                 │
+                     ││                                                                                                │
+                     ││                                                                                                │
+                     ││ Sort the search results                                                                        │
+                     │╰────────────────────────────────────────────────────────────────────────────────────────────────╯
+  + add a project    │
+  space keys   enter open   i talk   t resume   T retry          claude  ! limit reached, no agent can work until 11:00
+--- styles
+0:1-4 bold
+0:6-8 bold
+0:11-11 bold
+0:79-85 dim
+0:87-91 dim
+0:93-95 dim
+0:98-100 dim
+0:102-108 dim
+0:111-111 dim
+0:113-118 dim
+1:21-21 dim
+2:2-9 bold
+2:21-21 dim
+2:23-28 bold | dim
+2:38-38 bold | dim
+2:42-48 bold
+2:58-58 bold
+2:62-66 bold
+2:68-70 bold
+2:86-86 bold
+2:90-94 bold
+2:117-117 bold
+3:21-21 dim
+3:23-38 dim
+4:0-0 dim
+4:2-2 dim
+4:4-6 bold
+4:21-21 dim
+4:22-23 bold
+4:25-25 bold
+4:27-27 dim
+4:29-33 bold
+4:35-36 dim
+4:38-39 bold
+5:0-0 dim
+5:4-5 dim
+5:21-21 dim
+5:22-22 bold
+5:24-27 bold
+5:29-31 bold
+5:33-37 bold
+5:39-39 bold
+6:21-21 dim
+6:22-22 bold
+6:24-30 dim
+6:32-36 dim
+6:39-39 bold
+7:21-21 dim
+7:22-23 bold
+7:25-27 bold
+7:29-30 bold
+7:32-35 bold
+7:37-40 bold
+7:42-42 bold
+7:44-45 bold
+7:47-50 bold
+7:52-55 bold
+7:57-58 bold
+7:60-66 bold
+7:68-92 bold
+7:94-94 bold
+7:96-97 bold
+8:21-21 dim
+8:22-22 bold
+8:24-27 bold
+8:29-31 bold
+8:33-38 bold
+8:40-46 bold
+8:97-97 bold
+9:21-21 dim
+9:22-22 bold
+9:97-97 bold
+10:21-21 dim
+10:22-22 bold
+10:97-97 bold
+11:21-21 dim
+11:22-22 bold
+11:97-97 bold
+12:21-21 dim
+12:22-22 bold
+12:97-97 bold
+13:21-21 dim
+13:22-22 bold
+13:24-25 dim
+13:27-29 dim
+13:31-37 dim
+13:39-44 dim
+13:46-47 dim
+13:49-51 dim
+13:53-55 dim
+13:57-60 dim
+13:62-67 dim
+13:69-73 dim
+13:75-78 dim
+13:80-83 dim
+13:85-88 dim
+13:90-93 dim
+13:97-97 bold
+14:21-21 dim
+14:22-22 bold
+14:24-27 dim
+14:29-32 dim
+14:97-97 bold
+15:21-21 dim
+15:22-22 bold
+15:97-97 bold
+16:21-21 dim
+16:22-22 bold
+16:97-97 bold
+17:21-21 dim
+17:22-22 bold
+17:97-97 bold
+18:21-21 dim
+18:22-22 bold
+18:97-97 bold
+19:21-21 dim
+19:22-22 bold
+19:97-97 bold
+20:21-21 dim
+20:22-22 bold
+20:97-97 bold
+21:21-21 dim
+21:22-22 bold
+21:97-97 bold
+22:21-21 dim
+22:22-22 bold
+22:97-97 bold
+23:21-21 dim
+23:22-22 bold
+23:97-97 bold
+24:21-21 dim
+24:22-22 bold
+24:97-97 bold
+25:21-21 dim
+25:22-22 bold
+25:24-24 reversed
+25:25-29 bold | reversed
+25:30-30 reversed
+25:31-33 bold | reversed
+25:34-34 reversed
+25:37-39 bold
+25:50-55 dim
+25:57-59 dim
+25:61-64 dim
+25:97-97 bold
+26:21-21 dim
+26:22-97 bold
+27:21-21 dim
+27:24-28 dim
+27:30-34 dim
+27:36-36 dim
+27:38-44 dim
+27:46-47 dim
+27:49-53 dim
+28:21-21 dim
+29:21-21 dim
+30:21-21 dim
+30:24-27 dim
+30:29-31 dim
+30:33-38 dim
+30:40-46 dim
+31:21-21 dim
+32:2-2 dim
+32:4-6 dim
+32:8-8 dim
+32:10-16 dim
+32:21-21 dim
+33:2-6 bold
+33:15-19 bold
+33:28-28 bold
+33:37-37 bold
+33:48-48 bold
+33:65-70 dim
+33:73-73 bold
+33:75-79 bold
+33:81-88 bold
+33:90-91 bold
+33:93-97 bold
+33:99-101 bold
+33:103-106 bold
+33:108-112 bold
+33:114-118 bold

@@ -10,6 +10,7 @@ use nook_test_support::{
     live_processes_in_group, run_until_stopped, wait_until, wait_until_exists,
 };
 use tokio::task::spawn_blocking;
+use tokio::time::timeout;
 
 use super::{Again, GoesOn, NextStart, Planned, Runs, auto_retry, sort_out};
 use crate::account::AccountId;
@@ -21,7 +22,7 @@ use crate::event::{
 };
 use crate::lock::ProjectLock;
 use crate::recovery::recover;
-use crate::scheduler::fixture::{App, until};
+use crate::scheduler::fixture::{App, DEADLINE, until};
 use crate::scheduler::{FOLLOW_INTERVAL, NewTask, Scheduler, Work};
 use crate::store::fixture::{created, recorded};
 use crate::supervisor::Supervisor;
@@ -30,6 +31,7 @@ use crate::task::samples::task;
 use crate::task::{Task, TaskId, TaskState};
 use crate::transition::Trigger;
 
+mod limit;
 mod prompt;
 
 /// Two retries of everything that is retried at all.
@@ -72,7 +74,8 @@ impl App {
     }
 
     async fn ended(&self, id: TaskId) -> Task {
-        self.scheduler.wait(&self.project, id).await.unwrap()
+        let end = self.scheduler.wait(&self.project, id);
+        timeout(DEADLINE, end).await.expect("it ends").unwrap()
     }
 
     /// How many times it was recorded that `id` could not start by itself.

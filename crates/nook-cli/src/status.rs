@@ -15,6 +15,7 @@ use nook_core::event::{
 };
 use nook_core::issue::known::IssueSync;
 use nook_core::limit;
+use nook_core::next_start::{NextStart, StartReason};
 use nook_core::pattern::PathPattern;
 use nook_core::project::{DisplayName, Project, ProjectName};
 use nook_core::protocol::{Request, Response};
@@ -29,6 +30,7 @@ use nook_core::stop::{HOW_TO_START, Stop};
 use nook_core::task::TaskId;
 use serde::Serialize;
 
+use nook_client::clock::{Now, TimeZone};
 use nook_client::text::{
     MADE_ADVICE, NOT_FOUND, WAITS_FOR_YOU, age, made_rule, next_start, one_line, quiet,
 };
@@ -53,6 +55,10 @@ pub const JSON_VERSION: u32 = 2;
 ///
 /// The reason of a failed task that Nook retries by itself ends with when that is. With its ID,
 /// you also see how many of these retries it had, and how many `[retry]` allows.
+///
+/// If the agent stopped at a limit of its plan, the reason ends with when Nook resumes the
+/// task by itself, or with why it does not. `nook task resume` resumes it now, and
+/// `nook task no-resume` keeps Nook from doing it.
 ///
 /// Below the list are the tasks that have not started, in the order in which they start if
 /// each one passes, with their priority, how long they have waited, and why the first one
@@ -295,6 +301,8 @@ fn closed_list(project: &str, tasks: &[TaskReport]) -> String {
 /// `tasks` as a table with a header.
 pub fn rows(tasks: &[&TaskReport], now: SystemTime) -> String {
     let header = ["ID", "STATE", "BRANCH", "REASON"].map(str::to_owned);
+    let zone = &TimeZone::system();
+    let now = Now { at: now, zone };
     let rows = tasks.iter().map(|task| {
         [
             task.id.to_string(),
@@ -307,7 +315,7 @@ pub fn rows(tasks: &[&TaskReport], now: SystemTime) -> String {
 }
 
 /// What the task waits for, or why it is in its state and how long it has been quiet.
-fn short_reason(task: &TaskReport, now: SystemTime) -> String {
+fn short_reason(task: &TaskReport, now: Now<'_>) -> String {
     if let Some(waits) = waits_for(task) {
         return one_line(&waits);
     }
@@ -323,18 +331,43 @@ fn short_reason(task: &TaskReport, now: SystemTime) -> String {
     parts.extend(task.starts.next_start.map(|next| next_start(next, now)));
     let failed = task.starts.start_failed.as_ref();
     parts.extend(failed.map(|failed| one_line(&failed.to_string())));
-    parts.extend(quiet(task.activity, now));
+    parts.extend(task.starts.no_resume.map(|why| why.to_string()));
+    parts.extend(quiet(task.activity, now.at));
     parts.join(" · ")
 }
 
 /// How many automatic retries the task had, how many its settings allow, and when the next
 /// one starts or why none does.
-fn retries(task: &TaskReport, now: SystemTime) -> Option<String> {
+fn retries(task: &TaskReport, now: Now<'_>) -> Option<String> {
     let mut text = task.starts.auto_retries.as_ref()?.describe();
-    if let Some(next) = task.starts.next_start {
+    if let Some(next) = planned(task, StartReason::AutoRetry) {
         let _ = write!(text, ", {}", next_start(next, now));
     }
     Some(text)
+}
+
+/// When Nook resumes a task whose agent stopped at a limit of its plan, and how to prevent
+/// that, or why it does not.
+fn after_limit(task: &TaskReport, now: Now<'_>) -> Option<String> {
+    let next = planned(task, StartReason::LimitOver).map(|next| next_start(next, now));
+    // If the start failed, the row below this one says why.
+    let failed = { task.starts.start_failed.as_ref() }
+        .filter(|failed| failed.why == StartReason::LimitOver)
+        .map(|_| "nook tries again to resume it".to_owned());
+    let resumes = next.or(failed);
+    let resumes =
+        resumes.map(|it| format!("{it}, `nook task no-resume {}` prevents that", task.id));
+    resumes.or_else(|| Some(task.starts.no_resume?.to_string()))
+}
+
+/// Why the last start by Nook itself did not work.
+fn not_started(task: &TaskReport) -> Option<String> {
+    Some(task.starts.start_failed.as_ref()?.to_string())
+}
+
+/// The next start of the task, if that is why Nook starts it.
+fn planned(task: &TaskReport, why: StartReason) -> Option<NextStart> {
+    task.starts.next_start.filter(|next| next.why == why)
 }
 
 /// The other tasks or the gate of another task that the task waits for.
@@ -523,6 +556,8 @@ fn facts(daemon: &Address, details: &TaskDetails, now: SystemTime) -> Vec<[Strin
         Some(run) => Some(format!("{runs}, nothing happened after run {run}")),
         None => (*runs > 1).then(|| runs.to_string()),
     };
+    let zone = &TimeZone::system();
+    let here = Now { at: now, zone };
     let [priority, queue, (needs_you, ways_out)] = queue::facts(task, now);
     let named = |text: String| host::commands_in(daemon, &text);
     let facts = [
@@ -581,11 +616,9 @@ fn facts(daemon: &Address, details: &TaskDetails, now: SystemTime) -> Vec<[Strin
             push_failed.as_ref().map(|failed| failed.detail.clone()),
         ),
         ("runs", runs),
-        ("retries", retries(task, now)),
-        (
-            "not started",
-            task.starts.start_failed.as_ref().map(ToString::to_string),
-        ),
+        ("retries", retries(task, here)),
+        ("after limit", after_limit(task, here).map(named)),
+        ("not started", not_started(task)),
     ];
     { facts.into_iter() }
         .filter_map(|(name, fact)| Some([name.to_owned(), one_line(&fact?)]))
@@ -934,12 +967,15 @@ mod tests {
     use serde_json::{Value, json};
 
     use nook_core::event::StartFailed;
+    use nook_core::limit_wait::NoResume;
     use nook_core::next_start::{NextStart, StartReason, StartReport};
     use nook_core::retry::auto::AutoRetryReport;
 
+    use nook_client::clock::{Now, TimeZone};
+
     use super::{
-        activity, agent_sections, issues_text, operations, pull_request_line, retries, rows,
-        short_reason,
+        activity, after_limit, agent_sections, issues_text, operations, pull_request_line, retries,
+        rows, short_reason,
     };
 
     #[test]
@@ -991,21 +1027,8 @@ mod tests {
 
     #[test]
     fn a_failed_task_says_when_it_is_retried_or_why_it_is_not() {
-        let now = UNIX_EPOCH + Duration::from_hours(1);
-        let task = |starts| TaskReport {
-            id: TaskId::new(1).expect("the ID is valid"),
-            branch: "nook/1".to_owned(),
-            state: TaskState::Failed,
-            reason: "lint failed".to_owned(),
-            waiting_check: None,
-            held_back_by: Vec::new(),
-            blocked_by: Vec::new(),
-            about_earlier: None,
-            priority: Priority::Normal,
-            turn: None,
-            activity: None,
-            starts: Box::new(starts),
-        };
+        let now = an_hour();
+        let task = |starts| ended(TaskState::Failed, "lint failed", starts);
         let report = |same_gate: Option<&str>| AutoRetryReport {
             had: 1,
             left: 1,
@@ -1014,10 +1037,10 @@ mod tests {
         let planned = task(StartReport {
             auto_retries: Some(report(None)),
             next_start: Some(NextStart {
-                at: now + Duration::from_secs(40),
+                at: now.at + Duration::from_secs(40),
                 why: StartReason::AutoRetry,
             }),
-            start_failed: None,
+            ..StartReport::default()
         });
         assert_eq!(short_reason(&planned, now), "lint failed · retry in 40s");
         assert_eq!(
@@ -1027,11 +1050,11 @@ mod tests {
 
         let failed = task(StartReport {
             auto_retries: Some(report(Some("lint"))),
-            next_start: None,
             start_failed: Some(StartFailed {
                 why: StartReason::AutoRetry,
                 detail: "no\nagent".to_owned(),
             }),
+            ..StartReport::default()
         });
         assert_eq!(
             short_reason(&failed, now),
@@ -1042,6 +1065,82 @@ mod tests {
             Some("1 of 2, no more because \"lint\" failed twice in a row")
         );
         assert_eq!(retries(&task(StartReport::default()), now), None);
+        assert_eq!(after_limit(&planned, now), None);
+    }
+
+    #[test]
+    fn a_task_that_stopped_at_a_limit_says_when_it_is_resumed_or_why_it_is_not() {
+        let now = an_hour();
+        let task = |starts| ended(TaskState::Error, "usage limit", starts);
+        let resumed = task(StartReport {
+            auto_retries: Some(AutoRetryReport {
+                had: 0,
+                left: 2,
+                same_gate: None,
+            }),
+            next_start: Some(NextStart {
+                at: now.at + Duration::from_mins(65),
+                why: StartReason::LimitOver,
+            }),
+            ..StartReport::default()
+        });
+        assert_eq!(
+            short_reason(&resumed, now),
+            "usage limit · resumes at 02:05"
+        );
+        assert_eq!(
+            after_limit(&resumed, now).as_deref(),
+            Some("resumes at 02:05, `nook task no-resume 1` prevents that")
+        );
+        // It is no retry.
+        assert_eq!(retries(&resumed, now).as_deref(), Some("0 of 2"));
+
+        let waits = task(StartReport {
+            no_resume: Some(NoResume::TimeUnknown),
+            ..StartReport::default()
+        });
+        let why = "no resume by itself: the end of the limit is not known";
+        assert_eq!(short_reason(&waits, now), format!("usage limit · {why}"));
+        assert_eq!(after_limit(&waits, now).as_deref(), Some(why));
+
+        // It was due and did not start. A person can still end the tries.
+        let failed = |why| {
+            let detail = "the worktree is gone".to_owned();
+            let failed = task(StartReport {
+                start_failed: Some(StartFailed { why, detail }),
+                ..StartReport::default()
+            });
+            after_limit(&failed, now)
+        };
+        let tries = "nook tries again to resume it, `nook task no-resume 1` prevents that";
+        assert_eq!(failed(StartReason::LimitOver).as_deref(), Some(tries));
+        assert_eq!(failed(StartReason::AutoRetry), None);
+    }
+
+    fn an_hour() -> Now<'static> {
+        static UTC: TimeZone = TimeZone::UTC;
+        Now {
+            at: UNIX_EPOCH + Duration::from_hours(1),
+            zone: &UTC,
+        }
+    }
+
+    /// The task 1, which has stopped.
+    fn ended(state: TaskState, reason: &str, starts: StartReport) -> TaskReport {
+        TaskReport {
+            id: TaskId::new(1).expect("the ID is valid"),
+            branch: "nook/1".to_owned(),
+            state,
+            reason: reason.to_owned(),
+            waiting_check: None,
+            held_back_by: Vec::new(),
+            blocked_by: Vec::new(),
+            about_earlier: None,
+            priority: Priority::Normal,
+            turn: None,
+            activity: None,
+            starts: Box::new(starts),
+        }
     }
 
     #[test]

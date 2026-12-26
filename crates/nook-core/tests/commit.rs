@@ -148,6 +148,7 @@ impl Fixture {
             watch: &Watch::default(),
             accounts: &Accounts::new(self.nook.clone(), Environment::default()),
             during: None,
+            look: agent::LOOK,
         };
         let task = agent::run(
             &supervisor,

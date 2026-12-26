@@ -6,9 +6,10 @@ While no agent works on a task, you can write what its agent gets next. What hap
 |---|---|---|---|
 | Has not started: it is Waiting or Queued | `E`, with the word `edit` | `nook task prompt 1 "..."` | The agent is asked your text instead of the one before |
 | Failed, and Nook will [retry it by itself](../resume.md#automatic-retries) | `E`, with the word `add` | `nook task prompt 1 "..."` | The next automatic retry gets your text, after what you asked for before |
-| Stopped | [`t`](resume.md) | `nook task resume 1 "..." --or-retry` | The agent goes on at once with your text, or starts a new conversation if it cannot go on |
+| Stopped at a usage limit, and Nook will [resume it by itself](usage.md#a-task-that-waits-for-its-limit) | `E`, with the word `add` | `nook task prompt 1 "..."` | The agent gets your text when it goes on |
+| Stopped for another reason | [`t`](resume.md) | `nook task resume 1 "..." --or-retry` | The agent goes on at once with your text, or starts a new conversation if it cannot go on |
 
-In all three, the agent works alone, and every gate runs after it ends. You can leave. To talk with the agent instead, press [`i`](talking.md#a-conversation-about-a-task-that-has-stopped).
+In all of them, the agent works alone, and every gate runs after it ends. You can leave. To talk with the agent instead, press [`i`](talking.md#a-conversation-about-a-task-that-has-stopped).
 
 `:prompt` opens the same dialog as `E`. The key is not `e`, because that one shows the other output of a log in [the details](details.md).
 
@@ -32,6 +33,10 @@ A task that has run before and waits to run again keeps its text, unless Nook be
 - **The agent gets it once.** You can add more than one text. The agent gets all of them, in order.
 - **It also works while the retry waits for a slot.** Once its agent has started, it is too late, and Nook says so.
 - **If you resume, retry, or fix the task before that,** your text goes with that run, also if you add it in the moment in which the run begins. For [a fix](fix.md), it is in the prompt that you can change. If you take it out there, this fix is without it. A later fix or retry can have it again, because the task was still asked for it.
+
+## Before Nook resumes a task
+
+A task that [waits for the end of its usage limit](usage.md#a-task-that-waits-for-its-limit) takes a text in the same way, and the same rules hold. The dialog says when the task resumes. Your text does not make it resume earlier: `t` does that.
 
 ## How long a text can be
 

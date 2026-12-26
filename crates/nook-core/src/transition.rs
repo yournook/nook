@@ -19,6 +19,7 @@ use crate::config::Failure;
 use crate::event::{Decision, Retry, StateChanged, TaskCreated, Unused, Verdict};
 use crate::issue::Issue;
 use crate::limit::GateLimit;
+use crate::limit_wait::LimitStep;
 use crate::queue::Priority;
 use crate::resume::undelivered::is_in_doubt;
 use crate::task::{TaskState, TaskTitle};
@@ -427,6 +428,13 @@ impl StateChanged {
             unused: None,
             failure: (trigger == Trigger::CheckFailed).then_some(Failure::Check),
             auto_retry: matches!(trigger, Trigger::AutoRetry | Trigger::AutoRetryAtLimit),
+            limit_step: match (from, trigger) {
+                // From Queued, it is about the disk space and the memory of the machine.
+                (TaskState::Error, Trigger::ConditionMet | Trigger::ConditionMetAtLimit) => {
+                    Some(LimitStep::Over)
+                }
+                _ => None,
+            },
         })
     }
 
@@ -438,6 +446,7 @@ impl StateChanged {
         Self {
             failure: stop.failure,
             auto_retry: false,
+            limit_step: None,
             back_from: Some(stop.previous_state()),
             from: TaskState::Running,
             to: stop.to,
@@ -490,6 +499,15 @@ impl StateChanged {
     /// This change with `failure` as what the agent could fix by itself.
     pub(crate) fn with_failure(self, failure: Option<Failure>) -> Self {
         Self { failure, ..self }
+    }
+
+    /// This change of a task whose agent stopped at a limit, after which Nook may resume it if
+    /// `waits`.
+    pub(crate) fn waiting_for_limit(self, waits: bool) -> Self {
+        Self {
+            limit_step: waits.then_some(LimitStep::Waits),
+            ..self
+        }
     }
 
     /// This change, with whether the agent goes on in the conversation that it had, and whether it

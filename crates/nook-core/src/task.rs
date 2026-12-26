@@ -25,6 +25,7 @@ use crate::event::{
     UpdateConflict, unix_millis,
 };
 use crate::issue::Issue;
+use crate::limit_wait::LimitWait;
 use crate::pattern::PathPattern;
 use crate::protocol::NoRoom;
 use crate::pull_request::{self, Problem, PullRequestStatus, PullRequestUnreachable, Readiness};
@@ -397,6 +398,10 @@ pub struct Task {
     /// What decides whether Nook retries it by itself. [`Task::next_start`] says when.
     #[serde(default, skip_serializing_if = "AutoRetries::is_empty")]
     pub retries: AutoRetries,
+    /// What decides whether Nook resumes it by itself after a limit of the plan.
+    /// [`Task::next_start`] says when.
+    #[serde(default, skip_serializing_if = "LimitWait::is_empty")]
+    pub limit_wait: LimitWait,
     /// Why Nook did not start it by itself when that was due, if it tried and failed.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub start_failed: Option<StartFailed>,
@@ -548,6 +553,7 @@ pub(crate) mod samples {
 
     use super::{Task, TaskId, TaskState};
     use crate::event::IssueChange;
+    use crate::limit_wait::LimitWait;
     use crate::queue::{Priority, PrioritySource};
     use crate::retry::auto::AutoRetries;
 
@@ -594,6 +600,7 @@ pub(crate) mod samples {
             account: None,
             stopped_at_limit: None,
             retries: AutoRetries::default(),
+            limit_wait: LimitWait::default(),
             start_failed: None,
             activity: None,
             no_room: None,

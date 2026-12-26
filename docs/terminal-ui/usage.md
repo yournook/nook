@@ -44,17 +44,46 @@ In a window with less room it is `claude  ! limit until 16:40`, or `claude  ! li
 
 The row says it as soon as an agent has stopped there, on the board of every project. It also says it if Claude Code or Codex reports 100% and no credits pay for more. It stops when the limit ends, or when the agent reports later that less than 80% is used or that credits pay.
 
-The task whose agent stopped is an Error with the reason `usage limit`. Nothing is lost: the changes are still in the worktree. To go on:
-
-1. Wait until the time in the last row. A run before that stops again.
-2. Choose the task and press `t`. The dialog says whether the limit has ended.
-3. Press `enter`. The agent goes on in the same conversation. If that is not possible, the dialog says why and [starts a new one](resume.md#when-the-task-cannot-be-resumed). Its field then has a text that tells the agent to go on from the changes in the worktree, which you can change.
+The task whose agent stopped is an Error with the reason `usage limit`. Nothing is lost: the changes are still in the worktree, and [Nook resumes the task by itself](#a-task-that-waits-for-its-limit) once the limit is over.
 
 A limit is that of one account. If you have [another account](accounts.md), press `u` and choose it, and new agents can work at once. The task that stopped waits for its own account: `t` says so, and `T` starts a new conversation with the chosen one.
 
-With commands, `nook task resume <task-id>` lets Claude Code or Codex go on [in the same conversation](../resume.md), and `nook task retry <task-id> --prompt "..."` starts a new one. Nook does not start the task again by itself.
-
 Nook says `usage limit` only if the agent itself recorded that it stopped there. That needs [a `kind`](agents.md#the-kind-of-an-agent) for the agent, and for Codex that [you trust the hooks of Nook](agents.md#codex) or have [`--json` in `args`](agents.md#resume-codex). Without that, and if Nook is not sure, the reason is what it is for any failure, such as `the agent exited with code 1`. A limit of only one model is the reason of the task too, but the last row does not say it, because agents with another model can work. In a conversation, the agent tells you about the limit itself.
+
+## A task that waits for its limit
+
+One minute after the limit is over, Nook resumes the task. Until then it is in the group Queued of the board and needs nobody. Its card, its details, and `nook status` say when it goes on:
+
+![The board with a task that stopped at its usage limit, and says when it resumes](../images/terminal-ui/limit-board.svg)
+
+- **This is no automatic retry.** It needs no `[retry]` in a `nook.toml`, and it does not count as one.
+- **The agent goes on in its conversation,** and is told that the limit is over. If the conversation cannot go on, the agent starts a new one and gets what you asked for before. The details and `nook status 1` say why.
+- **It waits for a slot** like every other task. If several tasks wait for the same limit, the free slots and [the priorities](../task-model.md#which-task-is-next) decide which one goes on first.
+- **In a stopped project, nothing resumes.** What was due meanwhile goes on after the start, in the usual order.
+- **The time is that of the machine that the daemon runs on,** shown in your time zone, also with `nook --host`. If that machine slept, the task goes on after it wakes.
+
+You can do something else at any time:
+
+| To | In the terminal UI | In the command line |
+|---|---|---|
+| Resume it now, for example because credits pay for more | [`t`](resume.md) | `nook task resume 1` |
+| Keep it from resuming by itself | `s` | `nook task no-resume 1` |
+| Add to what the agent is told | [`E`](prompt.md#before-nook-resumes-a-task) | `nook task prompt 1 "..."` |
+
+![The dialog that keeps a task from resuming by itself](../images/terminal-ui/limit-no-resume.svg)
+
+After `s`, the task needs you, and `t` still resumes it. If its agent stops at a limit after that, Nook plans the next resume again.
+
+**Nook does not resume the task by itself if:**
+
+- **the end of the limit is not known,** because the agent did not say it.
+- **it stopped at the same limit again.** Nook had resumed the task, and its agent stopped at a limit that ends no later than the one before, or that is over already. Another try would only go around in circles. If the new limit ends later, Nook waits for that.
+- **a protected Git setting changed** while the agent ran. You have to look at that first.
+- **you turned that off,** with `s` or `nook task no-resume`.
+
+The task then needs you, and its card and `nook status` give the reason, such as `no resume by itself: the end of the limit is not known`.
+
+**An agent that stays open at its limit.** Claude Code can stay open there, for example while a command runs that it started in the background. Nook looks at the record of the conversation every 10 seconds. If two looks in a row find that it ends with the same limit, Nook stops the agent and what it started, as at the end of every agent, and the task waits for its limit like any other. In [a conversation](talking.md) Nook stops nothing: you see the limit there, and decide.
 
 ## All limits
 

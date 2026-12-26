@@ -1,0 +1,182 @@
+ nook app  ? help                                                              nothing needs you  0/4 running  1 queued
+                     │
+  Projects           │ Queued         1   Working         0   Needs you               0   Ready                      0
+                     │ ────────────────   ─────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────────────
+▌ 1 app              │┏━ ! 1 ━━━━━ 1m ━┓
+▌   ·1               │┃ Sort the sear… ┃
+                     │┃ resumes 11:01  ┃
+                     │┗━━━━━━━━━━━━━━━━┛
+                     │
+                     │
+                     │
+                     │
+                     │╭─ Keep task 1 from resuming? ───────────────────────────────────────── ✕ ─╮
+                     ││ Sort the search results                                                  │
+                     ││                                                                          │
+                     ││ Nook would resume it by itself at 11:01.                                 │
+                     ││ It waits for you then. t resumes it at any time.                         │
+                     ││                                                                          │
+                     ││                                                                          │
+                     ││  enter do not resume   esc cancel                                        │
+                     │╰──────────────────────────────────────────────────────────────────────────╯
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │╭─ task 1  Sort the search results ──────────────────────────────────────────────────────────────╮
+                     ││ usage limit · resumes at 11:01                                                                 │
+                     ││                                                                                                │
+                     ││                                                                                                │
+                     ││ Sort the search results                                                                        │
+                     │╰────────────────────────────────────────────────────────────────────────────────────────────────╯
+  + add a project    │
+  space keys   enter open   i talk   t resume   T retry          claude  ! limit reached, no agent can work until 11:00
+--- styles
+0:1-4 bold
+0:6-8 bold
+0:11-11 bold
+0:79-85 dim
+0:87-91 dim
+0:93-95 dim
+0:98-100 dim
+0:102-108 dim
+0:111-111 dim
+0:113-118 dim
+1:21-21 dim
+2:2-9 bold
+2:21-21 dim
+2:23-28 bold | dim
+2:38-38 bold | dim
+2:42-48 bold
+2:58-58 bold
+2:62-66 bold
+2:68-70 bold
+2:86-86 bold
+2:90-94 bold
+2:117-117 bold
+3:21-21 dim
+3:23-38 dim
+4:0-0 dim
+4:2-2 dim
+4:4-6 bold
+4:21-21 dim
+4:22-23 bold
+4:25-25 bold
+4:27-27 dim
+4:29-33 bold
+4:35-36 dim
+4:38-39 bold
+5:0-0 dim
+5:4-5 dim
+5:21-21 dim
+5:22-22 bold
+5:24-27 bold
+5:29-31 bold
+5:33-37 bold
+5:39-39 bold
+6:21-21 dim
+6:22-22 bold
+6:24-30 dim
+6:32-36 dim
+6:39-39 bold
+7:21-21 dim
+7:22-39 bold
+8:21-21 dim
+9:21-21 dim
+10:21-21 dim
+11:21-21 dim
+12:21-21 dim
+12:22-23 bold
+12:25-28 bold
+12:30-33 bold
+12:35-35 bold
+12:37-40 bold
+12:42-50 bold
+12:52-92 bold
+12:94-94 bold
+12:96-97 bold
+13:21-21 dim
+13:22-22 bold
+13:24-27 bold
+13:29-31 bold
+13:33-38 bold
+13:40-46 bold
+13:97-97 bold
+14:21-21 dim
+14:22-22 bold
+14:97-97 bold
+15:21-21 dim
+15:22-22 bold
+15:97-97 bold
+16:21-21 dim
+16:22-22 bold
+16:97-97 bold
+17:21-21 dim
+17:22-22 bold
+17:97-97 bold
+18:21-21 dim
+18:22-22 bold
+18:97-97 bold
+19:21-21 dim
+19:22-22 bold
+19:24-24 reversed
+19:25-29 bold | reversed
+19:30-30 reversed
+19:31-32 bold | reversed
+19:33-33 reversed
+19:34-36 bold | reversed
+19:37-37 reversed
+19:38-43 bold | reversed
+19:44-44 reversed
+19:47-49 bold
+19:97-97 bold
+20:21-21 dim
+20:22-97 bold
+21:21-21 dim
+22:21-21 dim
+23:21-21 dim
+24:21-21 dim
+25:21-21 dim
+26:21-21 dim
+26:25-28 bold
+26:30-30 bold
+26:33-36 bold
+26:38-40 bold
+26:42-47 bold
+26:49-55 bold
+27:21-21 dim
+27:24-28 dim
+27:30-34 dim
+27:36-36 dim
+27:38-44 dim
+27:46-47 dim
+27:49-53 dim
+28:21-21 dim
+29:21-21 dim
+30:21-21 dim
+30:24-27 dim
+30:29-31 dim
+30:33-38 dim
+30:40-46 dim
+31:21-21 dim
+32:2-2 dim
+32:4-6 dim
+32:8-8 dim
+32:10-16 dim
+32:21-21 dim
+33:2-6 bold
+33:15-19 bold
+33:28-28 bold
+33:37-37 bold
+33:48-48 bold
+33:65-70 dim
+33:73-73 bold
+33:75-79 bold
+33:81-88 bold
+33:90-91 bold
+33:93-97 bold
+33:99-101 bold
+33:103-106 bold
+33:108-112 bold
+33:114-118 bold

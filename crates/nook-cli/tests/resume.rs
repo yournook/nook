@@ -363,7 +363,10 @@ fn a_resumed_agent_did_not_stop_at_the_limit_of_the_run_before() {
     let fixture = Fixture::new();
     let _stop = StopDaemon(&fixture.home);
     fixture.agent.will_call(&[]);
-    fixture.agent.will_fail("You've hit your limit", LIMIT);
+    // Nook would resume the task by itself if the limit were over.
+    let limit = LIMIT.replace("1793595600", "4102488000");
+    assert_ne!(limit, LIMIT);
+    fixture.agent.will_fail("You've hit your limit", &limit);
     fixture.nook(&["run", "do it"], 0);
     let reason = || fixture.wait_for_state(1, "error")["reason"].take();
     assert_eq!(reason(), "usage limit");

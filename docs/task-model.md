@@ -40,7 +40,7 @@ The proofs hold only with these details:
 
 ## Tasks that run again
 
-The table has these triggers for a task that runs again without a person who retries it, or that goes on where it was. So far, Nook gives only `auto_retry` and `auto_retry_at_limit`, for [the automatic retries](resume.md#automatic-retries), `resume` and `resume_at_limit`, which `nook task resume` causes, `checks_restarted`, [after the daemon stopped unexpectedly](resume.md#after-the-daemon-stopped-unexpectedly), and `conversation_gone`.
+The table has these triggers for a task that runs again without a person who retries it, or that goes on where it was. So far, Nook gives only `auto_retry` and `auto_retry_at_limit`, for [the automatic retries](resume.md#automatic-retries), `resume` and `resume_at_limit`, which `nook task resume` causes, `condition_met` and `condition_met_at_limit`, but only [after a usage limit](terminal-ui/usage.md#a-task-that-waits-for-its-limit), `checks_restarted`, [after the daemon stopped unexpectedly](resume.md#after-the-daemon-stopped-unexpectedly), and `conversation_gone`.
 
 | Trigger | When | From | To |
 | --- | --- | --- | --- |

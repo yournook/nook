@@ -6,8 +6,9 @@
 
 use std::collections::BTreeSet;
 use std::ffi::OsStr;
-use std::time::{Duration, Instant, SystemTime};
+use std::time::{Duration, Instant};
 
+use nook_client::clock::Now;
 use nook_core::config::Notify;
 use nook_core::task::{Task, TaskId, TaskState};
 
@@ -69,12 +70,7 @@ impl Notifier {
 
     /// What to send to the terminal now, if anything. Call it after everything that
     /// happened was taken in. A task that does not need the user anymore is left out.
-    pub(crate) fn due(
-        &mut self,
-        spaces: &Spaces,
-        now: Instant,
-        clock: SystemTime,
-    ) -> Option<Vec<u8>> {
+    pub(crate) fn due(&mut self, spaces: &Spaces, now: Instant, clock: Now<'_>) -> Option<Vec<u8>> {
         if self.tasks.is_empty() || now < *self.at.get_or_insert(now + GATHER) {
             return None;
         }
@@ -113,7 +109,7 @@ pub(crate) fn is_tmux(tmux: Option<&OsStr>, term: Option<&OsStr>) -> bool {
 
 /// The project, the task, and why it needs the user. It begins with a fixed word,
 /// because a terminal can take an `OSC 9` that begins with a number for a command.
-fn about(space: &Space, overview: &Task, clock: SystemTime) -> String {
+fn about(space: &Space, overview: &Task, clock: Now<'_>) -> String {
     let reason = reason(overview, clock);
     let (state, why) = match overview.state {
         TaskState::NeedsReview => ("needs review", Some(reason)),
@@ -215,6 +211,7 @@ mod tests {
             unused: None,
             failure: None,
             auto_retry: false,
+            limit_step: None,
         }
     }
 
@@ -266,7 +263,7 @@ mod tests {
         let mut app = app();
         waits(&mut app, API, true);
         assert_eq!(
-            app.notifier.due(&app.spaces, Instant::now(), now()),
+            app.notifier.due(&app.spaces, Instant::now(), here()),
             None,
             "it gathers"
         );
@@ -286,7 +283,7 @@ mod tests {
         change(&mut app, WEB, 1, to(TaskState::Failed));
         waits(&mut app, API, true);
         let start = Instant::now();
-        assert_eq!(app.notifier.due(&app.spaces, start, now()), None);
+        assert_eq!(app.notifier.due(&app.spaces, start, here()), None);
         app.open_talk(TaskId::new(1).unwrap());
         assert_eq!(app.notifier.time_left(start), Some(GATHER));
         assert_eq!(sent(&mut app), ONE);
@@ -297,7 +294,7 @@ mod tests {
         let start = Instant::now();
         let mut sent = Vec::new();
         for after in [Duration::ZERO, GATHER, GATHER * 2, GATHER * 3] {
-            let bytes = app.notifier.due(&app.spaces, start + after, now());
+            let bytes = app.notifier.due(&app.spaces, start + after, here());
             sent.extend(bytes.into_iter().flatten());
         }
         String::from_utf8(sent).unwrap()
@@ -338,14 +335,14 @@ mod tests {
         let start = Instant::now();
         assert_eq!(app.notifier.time_left(start), None);
         change(&mut app, API, 1, to(TaskState::Failed));
-        assert_eq!(app.notifier.due(&app.spaces, start, now()), None);
+        assert_eq!(app.notifier.due(&app.spaces, start, here()), None);
         assert_eq!(app.notifier.time_left(start), Some(GATHER));
 
         let later = start + GATHER.saturating_sub(Duration::from_millis(1));
         change(&mut app, WEB, 1, to(TaskState::Error));
         change(&mut app, WEB, 2, to(TaskState::NeedsReview));
-        assert_eq!(app.notifier.due(&app.spaces, later, now()), None);
-        let bytes = app.notifier.due(&app.spaces, start + GATHER, now());
+        assert_eq!(app.notifier.due(&app.spaces, later, here()), None);
+        let bytes = app.notifier.due(&app.spaces, start + GATHER, here());
 
         let text = "\x1b]9;nook: 3 tasks need you\x1b\\\x07";
         assert_eq!(bytes.as_deref(), Some(text.as_bytes()));

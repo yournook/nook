@@ -54,7 +54,9 @@ on = ["check", "agent", "timeout"]  # which failures are retried
 | The agent failed, or the daemon [stopped unexpectedly](#after-the-daemon-stopped-unexpectedly) while it ran | `agent` | That the last run failed |
 | The agent ran out of time | `timeout` | That it ran out of time |
 
-Nothing else is retried: the setup or the commit failed, a protected Git setting changed during the run, for which [Nook can stop the project](terminal-ui/projects.md#stopping), the task needs review, the agent reached [the limit of its plan](terminal-ui/usage.md#when-a-limit-is-reached), you stopped or rejected the task, or you were talking to the agent when it ended. If Nook could not find out whether a protected Git setting changed, it does not retry the task either, and the reason of the task says so.
+Nothing else is retried: the setup or the commit failed, a protected Git setting changed during the run, for which [Nook can stop the project](terminal-ui/projects.md#stopping), the task needs review, you stopped or rejected the task, or you were talking to the agent when it ended. If Nook could not find out whether a protected Git setting changed, it does not retry the task either, and the reason of the task says so.
+
+A task whose agent stopped at [a usage limit](terminal-ui/usage.md#a-task-that-waits-for-its-limit) is not retried either. Nook resumes it once the limit is over, also without `[retry]`, and that does not count as a retry.
 
 - **The agent goes on in its conversation** if the task can be resumed. Otherwise, it starts a new one and gets what you asked for before. If the conversation turns out to be gone, Nook does not ask, and starts a new one in the same run. It never waits for you, also in a task that you started with `--interactive`.
 - **The same gate twice in a row ends the retries,** even if some are left. Nook compares the names of the gates and not their output. A run in which no gate came to a result, such as one in which the agent failed, does not count in between. Neither does the result of a gate that a recheck did not run again.

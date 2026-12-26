@@ -136,10 +136,12 @@ pub(crate) struct Run {
     /// so if the last one is gone, before the run or by the time it starts.
     or_anew: bool,
     /// Whether its agent is told everything that the user asked for: in a conversation about the
-    /// task, and in an automatic retry.
+    /// task, and in a run that Nook began by itself.
     tells_all: bool,
     /// Why Nook began it by itself, if it did.
     retried: Option<String>,
+    /// Why its agent started in a new conversation, if it was to go on in one.
+    anew_because: Option<String>,
     /// How often its checks began again because the daemon had stopped while they ran.
     restarts: u32,
     /// Why they did the last time.
@@ -295,6 +297,7 @@ impl History {
                 self.undelivered.start();
             }
             Event::AgentPrompted(prompted) => {
+                run.anew_because = prompted.anew_because;
                 if let Some(last) = self.agent_runs.last_mut() {
                     last.agent_prompt = Some(prompted.prompt);
                 }
@@ -371,7 +374,8 @@ impl History {
             | Event::BlockersChanged(_)
             | Event::PriorityChanged(_)
             | Event::StartConflicted(_)
-            | Event::StartFailed(_) => {}
+            | Event::StartFailed(_)
+            | Event::ResumeDeclined(_) => {}
         }
     }
 
@@ -561,12 +565,18 @@ impl History {
         self.runs.last().map_or(0, |run| run.restarts)
     }
 
-    /// Why Nook began the last run, and then its checks again, by itself, as far as it did.
+    /// Why Nook began the last run, its conversation, and then its checks again, by itself, as far
+    /// as it did.
     pub(crate) fn began_again(&self) -> Vec<String> {
-        let run = self.runs.last().into_iter();
-        run.flat_map(|run| run.retried.iter().chain(&run.restarted))
-            .cloned()
-            .collect()
+        let Some(run) = self.runs.last() else {
+            return Vec::new();
+        };
+        let anew = run.anew_because.as_ref();
+        let anew = anew.map(|why| {
+            format!("its conversation could not go on, so the agent started a new one: {why}")
+        });
+        let (retried, restarted) = (run.retried.clone(), run.restarted.clone());
+        [retried, anew, restarted].into_iter().flatten().collect()
     }
 
     /// What the next checks are compared with.
@@ -588,15 +598,22 @@ impl History {
         self.back_in_run = None;
         self.if_unchanged = if_unchanged(change);
         self.goes_on_from = (!change.more_time.is_empty()).then_some(self.found.run);
-        let retried = { self.stopped.as_ref() }.filter(|_| change.auto_retry);
+        let retried = { self.stopped.as_ref() }.filter(|_| change.is_by_nook());
         let how = if change.resumes { "resumed" } else { "retried" };
+        // It says why the conversation that was to go on after a limit cannot.
+        let says_all = change.limit_step.is_some() && !change.resumes;
         self.runs.push(Run {
-            retried: retried
-                .map(|stop| format!("nook {how} the task by itself after: {}", stop.reason)),
+            retried: retried.map(|stop| {
+                if says_all {
+                    change.reason.clone()
+                } else {
+                    format!("nook {how} the task by itself after: {}", stop.reason)
+                }
+            }),
             talks: change.interactive().unwrap_or(self.talks()),
             resumes: change.resumes,
             or_anew: change.or_anew,
-            tells_all: change.starts_conversation() || change.auto_retry,
+            tells_all: change.starts_conversation() || change.is_by_nook(),
             ..Run::default()
         });
         let run = self.run();
@@ -896,7 +913,7 @@ mod tests {
     use crate::earlier::event::samples::{sample_built_on, sample_conflict};
     use crate::earlier::event::{BuiltOn, Update, UpdateConflict};
     use crate::event::{
-        AgentUnheard, CheckOutcome, CheckResult, CommitRecorded, CopiedFile, Event,
+        AgentPrompted, AgentUnheard, CheckOutcome, CheckResult, CommitRecorded, CopiedFile, Event,
         OperationRefused, PullRequest, Retry, SessionReported, StateChanged, TaskCreated,
         WorktreeCreated, WorktreePrepared,
     };
@@ -1007,6 +1024,45 @@ mod tests {
         let recheck = changed(TaskState::Failed, Trigger::Recheck);
         events.push(Event::StateChanged(recheck));
         assert_eq!(state(&events), (0, vec![]));
+    }
+
+    #[test]
+    fn a_run_after_a_limit_says_why_it_is_not_in_the_conversation_of_before() {
+        let because = |from, trigger, reason: &str| {
+            StateChanged::new(from, trigger, reason.to_owned()).unwrap()
+        };
+        let prompted = |anew_because: Option<&str>| {
+            Event::AgentPrompted(AgentPrompted {
+                agent: "plain".to_owned(),
+                prompt: "go on".to_owned(),
+                anew_because: anew_because.map(str::to_owned),
+            })
+        };
+        let anew = "retried in a new conversation, because the old one is gone";
+        let resumed = "nook resumed the task by itself after: usage limit";
+        let lost = "its conversation could not go on, so the agent started a new one: it is gone";
+        for (resumes, gone, expected) in [
+            (true, None, &[resumed][..]),
+            (true, Some("it is gone"), &[resumed, lost]),
+            // The reason of the change says all of it.
+            (false, None, &[anew]),
+        ] {
+            let stop = because(TaskState::Running, Trigger::AgentFailed, "usage limit");
+            let start = because(TaskState::Error, Trigger::ConditionMet, anew);
+            let mut events = vec![
+                Event::TaskCreated(created("nook/1")),
+                Event::StateChanged(stop.waiting_for_limit(true)),
+                Event::StateChanged(start.resuming(resumes, false)),
+                prompted(gone),
+            ];
+            assert_eq!(history(events.clone()).began_again(), expected);
+
+            // The checks begin again after all that.
+            let restart = because(TaskState::Verifying, Trigger::ChecksRestarted, "a crash");
+            events.push(Event::StateChanged(restart));
+            let with_checks: Vec<_> = expected.iter().copied().chain(["a crash"]).collect();
+            assert_eq!(history(events).began_again(), with_checks);
+        }
     }
 
     #[test]

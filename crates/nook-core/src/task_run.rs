@@ -10,9 +10,11 @@
 use std::path::PathBuf;
 use std::pin::pin;
 use std::sync::Arc;
+use std::time::Duration;
 
 use tokio::sync::watch;
 use tokio::task::spawn_blocking;
+use tokio::time::sleep;
 
 use crate::Error;
 use crate::account::Accounts;
@@ -52,6 +54,9 @@ use crate::task_log;
 use crate::terminal::Host;
 use crate::transition::Trigger;
 use crate::worktree::{self, Preparation, Teardown};
+
+/// How often a run looks whether something else still works in the repository.
+const POLL: Duration = Duration::from_millis(50);
 
 /// One run of a task, with the configuration as it was when the run started. A
 /// later change of a `nook.toml` does not reach it. The first run and a retry start
@@ -201,6 +206,7 @@ impl TaskRun<'_> {
             refs: &before.heard,
             watch: &watch,
             during: during.as_ref(),
+            look: agent::LOOK,
         };
         let compared = Box::pin(self.compare(task, changes, &before, history.expected()));
         let ended = if let Some(host) = host {
@@ -210,9 +216,9 @@ impl TaskRun<'_> {
                 agent::converse(supervisor, store, run, host, cancel, left, unchanged);
             Box::pin(conversation).await.map(Some)
         } else {
-            let is_changed = async { compared.await == Compared::Changed };
-            let work = self.run_alone(store, run, is_changed, unchanged, &before);
-            Box::pin(work).await
+            // Without the comparison, the next agent gets the text again, which does no harm.
+            let is_changed = async { self.is_free().await && compared.await == Compared::Changed };
+            Box::pin(self.run_alone(store, run, is_changed, unchanged, &before)).await
         };
         let Some(ended) = ended?.filter(|ended| ended.state != TaskState::Dropped) else {
             // The worktree of a dropped one is gone, and with it the settings to compare. They
@@ -291,8 +297,8 @@ impl TaskRun<'_> {
     }
 
     /// Runs an agent to whom nobody talks. `changed` and `unchanged` are as for [`agent::run`]. Returns the task
-    /// as it is then, or `None` if a failure of the agent ended the run: what changed since
-    /// `before` was recorded before the failure, so nothing is left to do.
+    /// as it is then, or `None` if a failure of the agent or a limit of its plan ended the run: what
+    /// changed since `before` was recorded before that, so nothing is left to do.
     async fn run_alone(
         &self,
         store: &mut EventStore,
@@ -312,10 +318,8 @@ impl TaskRun<'_> {
             refs,
         )
         .await?;
-        Ok(match (ended.state, ended.retries.failure()) {
-            (TaskState::Error, Some(_)) => None,
-            _ => Some(ended),
-        })
+        let is_compared = ended.retries.failure().is_some() || ended.limit_wait.has_stopped();
+        Ok(Some(ended).filter(|ended| ended.state != TaskState::Error || !is_compared))
     }
 
     /// What the agent of `task` is told in the run that `events` end in, or `None` if the user
@@ -817,6 +821,28 @@ impl TaskRun<'_> {
                 "could not compare the refs"
             );
         })
+    }
+
+    /// Waits until nothing else works in the repository, and returns `true` then. It is `false` if
+    /// the user stops the task before that, because they do not wait for other work.
+    async fn is_free(&self) -> bool {
+        let mut interruption = pin!(self.interruption());
+        loop {
+            let lock = self.nook.project_lock(self.project);
+            // It does not wait for the lock, because nothing can end such a wait. It would go on
+            // after the end of the task, and take the lock at some time.
+            let is_locked = spawn_blocking(move || {
+                // If this fails, the comparison finds that out too, and says so.
+                matches!(ProjectLock::try_acquire(&lock), Ok(None))
+            });
+            if !is_locked.await.expect("looking at a lock does not panic") {
+                return true;
+            }
+            tokio::select! {
+                () = interruption.as_mut() => return false,
+                () = sleep(POLL) => {}
+            }
+        }
     }
 
     /// The log directory of the last run of `task`.

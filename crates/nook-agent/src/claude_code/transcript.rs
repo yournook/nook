@@ -38,8 +38,9 @@ struct Params {
 #[serde(rename_all = "camelCase")]
 struct Info {
     status: String,
-    /// In seconds since the epoch.
-    resets_at: i64,
+    /// In seconds since the epoch. Without a number that is a time, the limit is there all the same.
+    #[serde(default)]
+    resets_at: Value,
     rate_limit_type: String,
 }
 
@@ -59,6 +60,7 @@ pub(super) fn reached_limit(transcript: &[u8]) -> Option<ReachedLimit> {
     if info.status != "rejected" {
         return None;
     }
+    let ends_at = { info.resets_at.as_i64() }.and_then(|at| Timestamp::from_second(at).ok());
     Some(ReachedLimit {
         agent: Kind::new(&ClaudeCode),
         kind: match info.rate_limit_type.as_str() {
@@ -66,7 +68,7 @@ pub(super) fn reached_limit(transcript: &[u8]) -> Option<ReachedLimit> {
             "seven_day" => LimitKind::Week,
             _ => LimitKind::Other,
         },
-        ends_at: Timestamp::from_second(info.resets_at).ok()?.into(),
+        ends_at: ends_at.map(Into::into),
     })
 }
 
@@ -96,7 +98,7 @@ mod tests {
         ReachedLimit {
             agent: "claude-code".parse::<Kind>().unwrap(),
             kind,
-            ends_at: Timestamp::from_second(1_793_595_600).unwrap().into(),
+            ends_at: Some(Timestamp::from_second(1_793_595_600).unwrap().into()),
         }
     }
 
@@ -140,11 +142,24 @@ mod tests {
             ("/apiErrorParams", json!(null)),
             ("/apiErrorParams/rate_limit_info", json!({})),
             ("/apiErrorParams/rate_limit_info/status", json!("allowed")),
-            ("/apiErrorParams/rate_limit_info/resetsAt", json!(null)),
-            ("/apiErrorParams/rate_limit_info/resetsAt", json!(i64::MAX)),
         ] {
             let line = with(pointer, value.clone());
             assert_eq!(read(&[&line]), None, "{pointer} {value}");
         }
+    }
+
+    #[test]
+    fn a_limit_whose_end_is_no_time_is_still_the_reason() {
+        let expected = Some(ReachedLimit {
+            ends_at: None,
+            ..limit(LimitKind::FiveHours)
+        });
+        for value in [json!(null), json!(i64::MAX), json!("soon"), json!(1.5)] {
+            let line = with("/apiErrorParams/rate_limit_info/resetsAt", value.clone());
+            assert_eq!(read(&[&line]), expected, "{value}");
+        }
+        let without = RECORDED.replace("\"resetsAt\"", "\"endsAt\"");
+        assert_ne!(without, RECORDED);
+        assert_eq!(read(&[&without]), expected);
     }
 }

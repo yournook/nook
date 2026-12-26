@@ -1,7 +1,6 @@
 //! The list of the closed tasks, as a dialog over the board.
 
-use std::time::SystemTime;
-
+use nook_client::clock::Now;
 use nook_core::task::{Task, TaskId};
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use ratatui::layout::Rect;
@@ -136,12 +135,16 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<Rect>
     closed.scroll = first;
     let widths = widths(tasks.iter().map(|&(_, overview)| overview), app.clock);
     let name_width = project_width(&app.spaces, inner.width);
+    let now = Now {
+        at: app.clock,
+        zone: &app.zone,
+    };
     for (&(card, overview), row) in tasks.iter().skip(first).zip(inner.rows()) {
         ui.hits.push((row, Does::Task(card)));
         let is_chosen = closed.selected == Some(card);
         let project = app.spaces.find(card).map_or("", |(space, _)| &space.label);
         let project = (project, name_width);
-        closed_row(ui, row, (overview, project), is_chosen, widths, app.clock);
+        closed_row(ui, row, (overview, project), is_chosen, widths, now);
     }
     ui.hint(frame, &out_of_view(first, closed.room, tasks.len()));
 
@@ -172,7 +175,7 @@ fn closed_row(
     (overview, (project, name_width)): (&Task, (&str, u16)),
     is_chosen: bool,
     (id_width, age_width): (usize, usize),
-    now: SystemTime,
+    now: Now<'_>,
 ) {
     let theme = ui.theme();
     let standing = Standing::of(overview);
@@ -206,7 +209,7 @@ fn closed_row(
     ui.put(left, title(overview), name);
 
     let mut right = right.inset();
-    let age = format!("{:>age_width$}", age(overview.state_since, now));
+    let age = format!("{:>age_width$}", age(overview.state_since, now.at));
     ui.put_last(&mut right, &age, dim);
     right.take_right(1);
     let state = right.take_left(9).take_left(7);

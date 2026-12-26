@@ -46,6 +46,7 @@ mod menu;
 mod motion;
 mod new_project;
 mod new_project_view;
+mod no_resume;
 mod notify;
 mod number;
 mod parts;
@@ -90,7 +91,7 @@ use std::thread;
 use std::time::{Duration, Instant, SystemTime};
 
 use anyhow::{Context, bail};
-use jiff::tz::TimeZone;
+use nook_client::clock::TimeZone;
 use nook_client::{Address, Connection, TrialStopper};
 use nook_core::account::AccountList;
 use nook_core::config::{Settings, home_settings};
@@ -451,7 +452,7 @@ fn event_loop(
         if let Some(bytes) = app.clipboard.take() {
             terminal.backend_mut().send(&bytes)?;
         }
-        if let Some(bytes) = app.notifier.due(&app.spaces, Instant::now(), app.clock) {
+        if let Some(bytes) = app.due(Instant::now()) {
             terminal.backend_mut().send(&bytes)?;
         }
         let wanted = app.wanted();

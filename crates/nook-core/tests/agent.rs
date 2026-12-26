@@ -14,6 +14,7 @@ use nook_core::event::{
     AgentExtended, AgentNote, AgentUnheard, Event, RefChange, RefsChanged, StateChanged,
     TaskCreated,
 };
+use nook_core::next_start::StartReason;
 use nook_core::note::FORM;
 use nook_core::operation::{Hooks, Message, RefWatch, Said};
 use nook_core::paths::NookDir;
@@ -44,6 +45,7 @@ struct Fixture {
     logs: PathBuf,
     hooks: Arc<Hooks>,
     accounts: Accounts,
+    look: Duration,
 }
 
 impl Fixture {
@@ -90,6 +92,7 @@ impl Fixture {
             logs,
             hooks: Arc::new(Hooks::new(&nook, Stores::new(nook.clone()))),
             accounts: Accounts::new(nook, Environment::default()),
+            look: agent::LOOK,
         }
     }
 
@@ -136,6 +139,7 @@ impl Fixture {
                 watch: &Watch::default(),
                 accounts: &self.accounts,
                 during: None,
+                look: self.look,
             },
             cancel,
             std::future::ready(true),
@@ -609,9 +613,23 @@ async fn end_with_transcripts(
     code: i32,
     transcripts: &[Option<&Path>],
 ) -> Task {
+    let (_, task) =
+        run_with_transcripts(kind, vec![Step::Exit(code)], agent::LOOK, transcripts).await;
+    task
+}
+
+/// Like [`end_with_transcripts`], for an agent that then does `steps`, and at which Nook looks every
+/// `look`.
+async fn run_with_transcripts(
+    kind: Option<Kind>,
+    steps: Vec<Step>,
+    look: Duration,
+    transcripts: &[Option<&Path>],
+) -> (Fixture, Task) {
     let agent = FakeAgent::new().step(Step::RecordEnv).write("asks", "");
-    let agent = agent.step(Step::WaitForFile("heard".into())).exit(code);
-    let mut fixture = Fixture::new(&agent);
+    let agent = agent.step(Step::WaitForFile("heard".into()));
+    let mut fixture = Fixture::new(&steps.into_iter().fold(agent, FakeAgent::step));
+    fixture.look = look;
     if let Some(kind) = kind {
         fixture.agent.kind = Some(kind);
         kind.program().clone_into(&mut fixture.agent.command);
@@ -639,7 +657,8 @@ async fn end_with_transcripts(
         std::fs::write(worktree.join("heard"), "").unwrap();
         std::future::pending::<()>().await;
     };
-    fixture.run("a prompt", while_it_runs).await
+    let task = fixture.run("a prompt", while_it_runs).await;
+    (fixture, task)
 }
 
 fn claude_code() -> Kind {
@@ -668,10 +687,38 @@ async fn an_agent_that_failed_at_a_limit_says_so_and_when_it_ends() {
         assert_eq!(task.reason, "usage limit");
         let stop = task.stopped_at_limit.unwrap();
         assert_eq!(stop.limit.kind, LimitKind::FiveHours);
-        let ends_at = stop.limit.ends_at.duration_since(UNIX_EPOCH).unwrap();
+        let ends_at = stop.limit.ends_at.unwrap();
+        let ends_at = ends_at.duration_since(UNIX_EPOCH).unwrap();
         assert_eq!(ends_at.as_secs(), 1_793_595_600);
         assert_eq!(stop.at, task.state_since);
     }
+}
+
+/// Claude Code waits for a command that it had started in the background, also at a limit.
+#[tokio::test]
+async fn an_agent_that_does_not_end_at_its_limit_is_stopped_and_waits_for_the_end_of_that() {
+    let home = TempHome::new();
+    let limit = home.path().join("limit.jsonl");
+    std::fs::write(&limit, LIMIT).unwrap();
+    let waits = vec![
+        Step::Background(vec![Step::RunUntilStopped]),
+        Step::RunUntilStopped,
+    ];
+    let look = Duration::from_millis(20);
+
+    let told = [Some(&*limit)];
+    let run = run_with_transcripts(Some(claude_code()), waits, look, &told);
+    let (fixture, task) = run.await;
+
+    assert_eq!(task.state, TaskState::Error);
+    let says = "usage limit; nook stopped the agent and what it still ran";
+    assert_eq!(task.reason, says);
+    let resumes = task.next_start().expect("a resume is planned");
+    assert_eq!(resumes.why, StartReason::LimitOver);
+    let at = resumes.at.duration_since(UNIX_EPOCH).unwrap();
+    assert_eq!(at.as_secs(), 1_793_595_660);
+    assert_eq!(fixture.last_change().failure, None);
+    fixture.assert_group_is_gone();
 }
 
 #[tokio::test]
@@ -703,7 +750,7 @@ async fn codex_that_failed_at_a_limit_says_so_too() {
     assert_eq!(task.reason, "usage limit");
     let limit = task.stopped_at_limit.unwrap().limit;
     assert_eq!((limit.agent, limit.kind), (codex, LimitKind::Week));
-    let ends_at = limit.ends_at.duration_since(UNIX_EPOCH).unwrap();
+    let ends_at = limit.ends_at.unwrap().duration_since(UNIX_EPOCH).unwrap();
     assert_eq!(ends_at.as_secs(), 1_793_595_600);
 }
 

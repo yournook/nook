@@ -277,16 +277,24 @@ pub enum Request {
         #[serde(flatten)]
         change: Reschedule,
     },
-    /// Changes what a task is asked that has not started, or adds to what the next automatic
-    /// retry of a task is told. It answers [`Response::Task`] with the task as it is then, whose
-    /// state and place in the queue are as before. It is refused, and changes nothing, if the
-    /// task has started, if no automatic retry of it is planned, if it is not as `expects` says,
+    /// Changes what a task is asked that has not started, or adds to what the next run of a task
+    /// is told that Nook starts by itself. It answers [`Response::Task`] with the task as it is
+    /// then, whose state and place in the queue are as before. It is refused, and changes nothing,
+    /// if the task has started, if no such run of it is planned, if it is not as `expects` says,
     /// and if the text is empty or too long.
     EditPrompt {
         project: ProjectName,
         task: TaskId,
         #[serde(flatten)]
         new: NewPrompt,
+    },
+    /// Keeps Nook from resuming a task by itself once the limit of the plan is over at which its
+    /// agent stopped. It answers [`Response::Task`] with the task as it is then, which waits for a
+    /// person. It is refused, and changes nothing, if the task does not wait for the end of a
+    /// limit.
+    DeclineResume {
+        project: ProjectName,
+        task: TaskId,
     },
     /// Asks for the tasks that wait for one that was dropped or cleaned, or takes a way for all
     /// of them in one step. It answers [`Response::Behind`] if nothing was changed, and

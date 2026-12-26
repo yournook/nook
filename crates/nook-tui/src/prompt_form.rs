@@ -1,12 +1,12 @@
 //! The dialog with what a person writes for a task that no agent works on yet.
 //!
-//! It changes what a task is asked that has not started, or adds to what the next automatic retry
-//! of a task is told. It sends what the person saw, so that the daemon refuses the text if the
-//! task has gone on since. The text then stays in the dialog.
+//! It changes what a task is asked that has not started, or adds to what a task is told when Nook
+//! starts it again by itself. It sends what the person saw, so that the daemon refuses the text if
+//! the task has gone on since. The text then stays in the dialog.
 
-use std::time::SystemTime;
-
-use nook_client::text::age;
+use nook_client::clock::Now;
+use nook_client::text::{age, at};
+use nook_core::next_start::StartReason;
 use nook_core::project::ProjectName;
 use nook_core::prompt::{Expected, NewPrompt, PromptEdit};
 use nook_core::protocol::Request;
@@ -45,8 +45,9 @@ pub(crate) fn verb(edit: Option<PromptEdit>) -> &'static str {
 }
 
 /// What it does, in the list of the keys.
-pub(crate) fn about(edit: Option<PromptEdit>) -> &'static str {
-    match edit {
+pub(crate) fn about(overview: &Task) -> &'static str {
+    match overview.prompt_edit() {
+        Some(PromptEdit::Add) if overview.resumes_after_limit() => "add to what it is told",
         Some(PromptEdit::Add) => "tell the next retry more",
         Some(PromptEdit::Change) | None => "change what it is asked",
     }
@@ -62,20 +63,24 @@ pub(crate) fn why_not(overview: &Task) -> String {
     } else if state.is_active() {
         format!("Task {id} has started already, so what it is asked stays.")
     } else if Action::Resume.is_possible(overview) {
-        format!("Nook does not retry task {id} by itself. t resumes it with what you write.")
+        format!("Nook does not start task {id} again by itself. t resumes it with what you write.")
     } else {
         format!("Task {id} is {state}, so no agent gets another text.")
     }
 }
 
-/// The dialog has the text of a task that has not started, and not one for a retry.
+/// The dialog has the text of a task that has not started, and not one for a run that Nook starts
+/// by itself.
 fn changes(form: &Form) -> bool {
     matches!(form.expects, Some(Expected::Unstarted(_)))
 }
 
-pub(crate) fn title(form: &Form, task: TaskId) -> String {
+pub(crate) fn title(form: &Form, overview: &Task) -> String {
+    let task = overview.id;
     if changes(form) {
         format!("Change what task {task} is asked")
+    } else if overview.resumes_after_limit() {
+        format!("Add to what task {task} is told when it resumes")
     } else {
         format!("Add to the next retry of task {task}")
     }
@@ -90,7 +95,7 @@ pub(crate) fn main_verb(form: &Form) -> &'static str {
 pub(crate) fn says(
     form: &Form,
     overview: &Task,
-    now: SystemTime,
+    now: Now<'_>,
     theme: Theme,
     room: usize,
 ) -> Vec<(String, Style)> {
@@ -138,15 +143,28 @@ pub(crate) fn says(
             all.push((says.to_owned(), dim));
         }
     } else {
-        let next = overview.next_start().filter(|next| next.at > now);
-        let next = next.map_or_else(String::new, |next| format!(" in {}", age(now, next.at)));
-        let says = format!(
-            "Nook retries the task by itself{next}. Its agent then gets your text once, after \
-             what you asked before."
-        );
-        all.push((says, text));
-        let says = "The retry does not start earlier, and it is no extra one.";
-        all.push((says.to_owned(), text));
+        let next = overview.next_start().filter(|next| next.at > now.at);
+        let [starts, no_earlier] = if overview.resumes_after_limit() {
+            let next = next.map_or_else(String::new, |next| {
+                format!("{}, once the usage limit is over", at(next.at, now))
+            });
+            [
+                format!("Nook resumes the task by itself{next}. Its agent then gets your text."),
+                "The task does not resume earlier. t does that.".to_owned(),
+            ]
+        } else {
+            let next =
+                next.map_or_else(String::new, |next| format!(" in {}", age(now.at, next.at)));
+            [
+                format!(
+                    "Nook retries the task by itself{next}. Its agent then gets your text once, \
+                     after what you asked before."
+                ),
+                "The retry does not start earlier, and it is no extra one.".to_owned(),
+            ]
+        };
+        all.push((starts, text));
+        all.push((no_earlier, text));
         let says = "If you resume, retry, or fix the task before that, your text goes with that \
                     run.";
         all.push((says.to_owned(), dim));
@@ -178,6 +196,9 @@ pub(crate) fn said(task: &TaskReport) -> String {
         (PromptEdit::Change, _) => {
             let for_what = what_it_waits_for(task);
             format!("Changed what task {id} is asked. It still waits for {for_what}.")
+        }
+        (PromptEdit::Add, _) if task.started_by_nook() == Some(StartReason::LimitOver) => {
+            format!("The agent of task {id} gets your text when Nook resumes it.")
         }
         (PromptEdit::Add, _) => format!("The next automatic retry of task {id} gets your text."),
     }

@@ -1635,6 +1635,7 @@ mod tests {
         let prompted = AgentPrompted {
             agent: "claude".to_owned(),
             prompt: "/skill fix it".to_owned(),
+            anew_because: None,
         };
         store.record_agent_prompt(id, prompted).unwrap();
         store

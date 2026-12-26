@@ -120,7 +120,9 @@
     "start_failed": {
       "why": "auto_retry",
       "detail": "the worktree is gone"
-    }
+    },
+    "no_resume": "same_limit",
+    "queued_by": "limit_over"
   },
   "is_pushed": true
 }

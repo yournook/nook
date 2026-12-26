@@ -51,6 +51,7 @@ mod interrupt;
 mod issue;
 mod issue_report;
 mod leftovers;
+mod limit_wait;
 mod next_start;
 mod note_issue;
 mod plan_issues;
@@ -370,7 +371,17 @@ impl Scheduler {
     pub async fn wait(&self, project: &ProjectName, id: TaskId) -> Result<Task, Error> {
         Registry::load(&self.0.nook)?.find_by_name(project)?;
         // Subscribed before the state is read, so that no end is missed.
-        let mut ended = self.0.ended.subscribe();
+        self.until_ended(project, id, self.0.ended.subscribe())
+            .await
+    }
+
+    /// Like [`wait`](Self::wait), but looks at the task only each time that `news` says something.
+    async fn until_ended(
+        &self,
+        project: &ProjectName,
+        id: TaskId,
+        mut news: watch::Receiver<()>,
+    ) -> Result<Task, Error> {
         loop {
             let name = project.clone();
             let task = self
@@ -383,8 +394,7 @@ impl Scheduler {
             if task.state.is_finished() {
                 return Ok(task);
             }
-            ended
-                .changed()
+            news.changed()
                 .await
                 .expect("the scheduler keeps the sender");
         }

@@ -101,7 +101,9 @@
       "start_failed": {
         "why": "auto_retry",
         "detail": "the worktree is gone"
-      }
+      },
+      "no_resume": "same_limit",
+      "queued_by": "limit_over"
     }
   ],
   "next": {
@@ -227,6 +229,8 @@
     "why": "auto_retry",
     "detail": "the worktree is gone"
   },
+  "no_resume": "same_limit",
+  "queued_by": "limit_over",
   "worktree": "/n/worktrees/app/nook-7",
   "agent": "plain",
   "interactive": true,

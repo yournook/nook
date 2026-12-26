@@ -85,10 +85,16 @@ impl App {
         task
     }
 
+    /// Waits on no thread of its own: one that never ends would keep a failed test from ending.
     pub(super) async fn until_over(&self, id: TaskId) {
-        let project = self.project.clone();
-        let over = move |this: &Scheduler| this.wait_until_over(&project, id);
-        self.scheduler.blocking(over).await.unwrap();
+        let is_over = || self.scheduler.is_over(&self.project, id).unwrap();
+        until("the run is over", is_over).await;
+    }
+
+    /// Stops the task `id`, and fails if that takes too long.
+    pub(super) async fn stop(&self, id: TaskId) -> Task {
+        let stop = self.scheduler.stop(&self.project, id);
+        timeout(DEADLINE, stop).await.expect("it stops").unwrap()
     }
 }
 

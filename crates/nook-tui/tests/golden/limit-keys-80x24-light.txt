@@ -1,0 +1,288 @@
+ nook app  ? help                      nothing needs you  0/4 running  1 queued
+ Queued 1
+ ▌! 1   Sort the search results           usage limit · resumes at 11:01     1m
+
+╭─ what you can do here ───────────────────────────────────────────────────╮
+│ task 1                              go                                   │
+│  enter     open                      n         new task                  │
+│  i         talk to the agent         /         find a task               │
+│  t         resume the conversation   :         type a command            │
+│  T         retry in a new one        ?         what it all means         │
+│  E         add to what it is told    v         closed tasks              │
+│  s         keep it from resuming     w         projects                  │
+│  c         run the gates again       h         projects too              │
+│  D         drop                      b         hide or show the list     │
+│  o         what was asked            ctrl+j/k  next, previous project    │
+│ move                                 u         usage of your plan        │
+│  j k       card                      q q       leave nook                │
+│  gg G      first, last card                                              │
+│  ctrl+d/u  3 cards down, up                                              │
+│  0-9       a task by its number                                          │
+│                                                                          │
+│  press a key, or ↑ ↓ and enter    esc  close                             │
+╰──────────────────────────────────────────────────────────────────────────╯
+  space keys   enter open   i talk   t resume       claude  ! limit until 11:00
+--- styles
+0:0-0 on panel
+0:1-4 mauve on panel bold
+0:5-5 on panel
+0:6-8 on panel bold
+0:9-9 on panel
+0:10-10 on surface
+0:11-11 yellow on surface bold
+0:12-17 on surface
+0:18-38 on panel
+0:39-45 dim on panel
+0:46-46 on panel
+0:47-51 dim on panel
+0:52-52 on panel
+0:53-55 dim on panel
+0:56-57 on panel
+0:58-60 dim on panel
+0:61-61 on panel
+0:62-68 dim on panel
+0:69-70 on panel
+0:71-71 dim on panel
+0:72-72 on panel
+0:73-78 dim on panel
+0:79-79 on panel
+1:1-6 dim bold
+1:8-8 dim
+2:0-0 on surface
+2:1-1 red on surface
+2:2-2 red on surface bold
+2:3-3 on surface
+2:4-4 dim on surface
+2:5-7 on surface
+2:8-11 on surface bold
+2:12-12 on surface
+2:13-15 on surface bold
+2:16-16 on surface
+2:17-22 on surface bold
+2:23-23 on surface
+2:24-30 on surface bold
+2:31-41 on surface
+2:42-46 dim on surface
+2:47-47 on surface
+2:48-52 dim on surface
+2:53-53 on surface
+2:54-54 dim on surface
+2:55-55 on surface
+2:56-62 dim on surface
+2:63-63 on surface
+2:64-65 dim on surface
+2:66-66 on surface
+2:67-71 dim on surface
+2:72-76 on surface
+2:77-78 dim on surface
+2:79-79 on surface
+4:0-1 yellow on panel
+4:2-2 on panel
+4:3-6 yellow on panel bold
+4:7-7 on panel
+4:8-10 yellow on panel bold
+4:11-11 on panel
+4:12-14 yellow on panel bold
+4:15-15 on panel
+4:16-17 yellow on panel bold
+4:18-18 on panel
+4:19-22 yellow on panel bold
+4:23-23 on panel
+4:24-75 yellow on panel
+5:0-0 yellow on panel
+5:1-1 on panel
+5:2-5 blue on panel bold
+5:6-6 on panel
+5:7-7 blue on panel bold
+5:8-37 on panel
+5:38-39 blue on panel bold
+5:40-74 on panel
+5:75-75 yellow on panel
+6:0-0 yellow on panel
+6:1-1 on panel
+6:2-2 on surface
+6:3-7 yellow on surface bold
+6:8-12 on surface
+6:13-16 on surface bold
+6:17-36 on surface
+6:37-38 on panel
+6:39-39 yellow on panel bold
+6:40-74 on panel
+6:75-75 yellow on panel
+7:0-0 yellow on panel
+7:1-2 on panel
+7:3-3 yellow on panel bold
+7:4-38 on panel
+7:39-39 yellow on panel bold
+7:40-74 on panel
+7:75-75 yellow on panel
+8:0-0 yellow on panel
+8:1-2 on panel
+8:3-3 yellow on panel bold
+8:4-38 on panel
+8:39-39 yellow on panel bold
+8:40-74 on panel
+8:75-75 yellow on panel
+9:0-0 yellow on panel
+9:1-2 on panel
+9:3-3 yellow on panel bold
+9:4-38 on panel
+9:39-39 yellow on panel bold
+9:40-74 on panel
+9:75-75 yellow on panel
+10:0-0 yellow on panel
+10:1-2 on panel
+10:3-3 yellow on panel bold
+10:4-38 on panel
+10:39-39 yellow on panel bold
+10:40-74 on panel
+10:75-75 yellow on panel
+11:0-0 yellow on panel
+11:1-2 on panel
+11:3-3 yellow on panel bold
+11:4-38 on panel
+11:39-39 yellow on panel bold
+11:40-74 on panel
+11:75-75 yellow on panel
+12:0-0 yellow on panel
+12:1-2 on panel
+12:3-3 yellow on panel bold
+12:4-38 on panel
+12:39-39 yellow on panel bold
+12:40-74 on panel
+12:75-75 yellow on panel
+13:0-0 yellow on panel
+13:1-2 on panel
+13:3-3 yellow on panel bold
+13:4-38 on panel
+13:39-39 yellow on panel bold
+13:40-74 on panel
+13:75-75 yellow on panel
+14:0-0 yellow on panel
+14:1-2 on panel
+14:3-3 yellow on panel bold
+14:4-38 on panel
+14:39-46 yellow on panel bold
+14:47-48 on panel
+14:49-53 dim on panel
+14:54-54 on panel
+14:55-62 dim on panel
+14:63-63 on panel
+14:64-70 dim on panel
+14:71-74 on panel
+14:75-75 yellow on panel
+15:0-0 yellow on panel
+15:1-1 on panel
+15:2-5 blue on panel bold
+15:6-38 on panel
+15:39-39 yellow on panel bold
+15:40-74 on panel
+15:75-75 yellow on panel
+16:0-0 yellow on panel
+16:1-2 on panel
+16:3-3 yellow on panel bold
+16:4-4 on panel
+16:5-5 yellow on panel bold
+16:6-12 on panel
+16:13-16 dim on panel
+16:17-38 on panel
+16:39-39 yellow on panel bold
+16:40-40 on panel
+16:41-41 yellow on panel bold
+16:42-74 on panel
+16:75-75 yellow on panel
+17:0-0 yellow on panel
+17:1-2 on panel
+17:3-4 yellow on panel bold
+17:5-5 on panel
+17:6-6 yellow on panel bold
+17:7-12 on panel
+17:13-18 dim on panel
+17:19-19 on panel
+17:20-23 dim on panel
+17:24-24 on panel
+17:25-28 dim on panel
+17:29-74 on panel
+17:75-75 yellow on panel
+18:0-0 yellow on panel
+18:1-2 on panel
+18:3-10 yellow on panel bold
+18:11-12 on panel
+18:13-13 dim on panel
+18:14-14 on panel
+18:15-19 dim on panel
+18:20-20 on panel
+18:21-25 dim on panel
+18:26-26 on panel
+18:27-28 dim on panel
+18:29-74 on panel
+18:75-75 yellow on panel
+19:0-0 yellow on panel
+19:1-2 on panel
+19:3-5 yellow on panel bold
+19:6-12 on panel
+19:13-13 dim on panel
+19:14-14 on panel
+19:15-18 dim on panel
+19:19-19 on panel
+19:20-21 dim on panel
+19:22-22 on panel
+19:23-25 dim on panel
+19:26-26 on panel
+19:27-32 dim on panel
+19:33-74 on panel
+19:75-75 yellow on panel
+20:0-0 yellow on panel
+20:1-74 on panel
+20:75-75 yellow on panel
+21:0-0 yellow on panel
+21:1-2 on panel
+21:3-7 dim on panel
+21:8-8 on panel
+21:9-9 dim on panel
+21:10-10 on panel
+21:11-14 dim on panel
+21:15-15 on panel
+21:16-17 dim on panel
+21:18-18 on panel
+21:19-19 dim on panel
+21:20-20 on panel
+21:21-21 dim on panel
+21:22-22 on panel
+21:23-25 dim on panel
+21:26-26 on panel
+21:27-31 dim on panel
+21:32-35 on panel
+21:36-38 dim on panel
+21:39-40 on panel
+21:41-45 dim on panel
+21:46-74 on panel
+21:75-75 yellow on panel
+22:0-75 yellow on panel
+23:0-0 on panel
+23:1-1 on surface
+23:2-6 yellow on surface bold
+23:7-12 on surface
+23:13-13 on panel
+23:14-14 on surface
+23:15-19 yellow on surface bold
+23:20-25 on surface
+23:26-26 on panel
+23:27-27 on surface
+23:28-28 yellow on surface bold
+23:29-34 on surface
+23:35-35 on panel
+23:36-36 on surface
+23:37-37 yellow on surface bold
+23:38-45 on surface
+23:46-51 on panel
+23:52-57 dim on panel
+23:58-59 on panel
+23:60-60 yellow on panel bold
+23:61-61 on panel
+23:62-66 yellow on panel bold
+23:67-67 on panel
+23:68-72 yellow on panel bold
+23:73-73 on panel
+23:74-78 yellow on panel bold
+23:79-79 on panel

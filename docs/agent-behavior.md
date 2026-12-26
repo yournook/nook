@@ -564,8 +564,14 @@ claude --print --restricted --strict-mcp-config --tools Read,Glob,Grep,Edit,Writ
   and 2.1.348 or later. **source**, **docs** (headless).
 - A stream that reaches a limit was not seen. A limit cannot be reached on
   purpose. So the order of these events at a limit is **not found**.
+- With `--print`, the process can stay after the agent has stopped at a limit, as
+  long as a command runs that the agent started in the background. A run of Nook on
+  2026-12-26 went on for ten minutes in this way, until a person ended it. This is
+  what that person saw. It was not repeated in a trial. So Nook reads the end of the
+  transcript while the agent runs, and stops an agent whose record ends at the same
+  limit twice, 10 seconds apart.
 - A hook `StopFailure` with the matcher `rate_limit` fires when a turn ends at a
-  limit. **docs** (hooks). Not tried.
+  limit. **docs** (hooks). Not tried, so Nook does not rely on it.
 - The input of a `statusLine` command has `rate_limits.five_hour` and
   `rate_limits.seven_day`, each `{"used_percentage": 23.5, "resets_at": 1738425600}`,
   only for plans of claude.ai. **docs** (https://code.claude.com/docs/en/statusline).

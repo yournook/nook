@@ -47,6 +47,7 @@ pub(crate) mod samples {
     use crate::earlier::event::samples::sample_conflict;
     use crate::event::CheckStarted;
     use crate::issue::event::samples::{sample_blockers, sample_change};
+    use crate::limit_wait::samples::sample_limit_wait;
     use crate::next_start::event::samples::sample_start_failed;
     use crate::protocol::samples::Samples;
     use crate::protocol::samples::issue::sample_issue;
@@ -128,6 +129,7 @@ pub(crate) mod samples {
                 is_last_end: true,
             }),
             retries: sample_retries(),
+            limit_wait: sample_limit_wait(),
             start_failed: Some(sample_start_failed()),
             activity: None,
             no_room: None,

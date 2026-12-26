@@ -10,8 +10,9 @@
 //! purpose: the user the task or its project, or the daemon everything when it stopped in order.
 //! The task just had not ended yet.
 //!
-//! `[retry]` applies to a task that was Running as it does after a failed agent. For that, the Git
-//! settings have to be compared first, because another run would hide a changed one. A Verifying
+//! `[retry]` applies to a task that was Running as it does after a failed agent, and one whose agent
+//! had stopped at a limit of its plan waits for the end of that. For either, the Git settings have
+//! to be compared first, because another run would hide a changed one. A Verifying
 //! task becomes an Error if its checks cannot run again as they were, and nothing is committed here.
 
 use std::path::Path;
@@ -23,6 +24,7 @@ use crate::branch::ensure_at;
 use crate::config::Failure;
 use crate::error::describe;
 use crate::event::{HeardOfRefs, RefsChanged, RefsRead, StateChanged};
+use crate::limit_wait::LimitStep;
 use crate::paths::NookDir;
 use crate::project::ProjectName;
 use crate::recheck;
@@ -175,9 +177,10 @@ impl Left<'_> {
         let after = " after the agent had finished";
         let mut change = match (ended, stopped) {
             // The user stopped it before it was recorded, so no other run may follow.
-            (Some(ended), Some(StopOf::User)) if ended.failure.is_some() => {
+            (Some(ended), Some(StopOf::User)) if goes_on(&ended) => {
                 let reason = format!("{}; the user stopped the task", ended.reason);
                 StateChanged::new(self.task.state, Trigger::Interrupted, reason)?
+                    .with_usage_limit(ended.usage_limit)
             }
             (Some(ended), _) if ended.to != TaskState::Verifying => ended,
             (ended, Some(by)) => self.stop(by, if ended.is_some() { after } else { "" })?,
@@ -194,10 +197,10 @@ impl Left<'_> {
             }
         };
         let compared = not_compared.map(|error| why_not_compared(&error));
-        if change.failure.is_some()
+        if goes_on(&change)
             && let Some(why) = self.still_runs.clone().or(compared)
         {
-            change.failure = None;
+            (change.failure, change.limit_step) = (None, None);
             change.reason = format!("{}; {why}", change.reason);
         }
         Ok(change)
@@ -283,6 +286,12 @@ impl Left<'_> {
         let change = StateChanged::new(self.task.state, trigger, reason)?;
         Ok(change.out_of_sight(&task_log::run_dir(&logs, self.task.runs)))
     }
+}
+
+/// Whether Nook may start the task again by itself after `end`: a retry, or a resume once the limit
+/// of the plan is over. Both need the Git settings to be compared.
+fn goes_on(end: &StateChanged) -> bool {
+    end.failure.is_some() || end.limit_step == Some(LimitStep::Waits)
 }
 
 fn why_not_compared(error: &Error) -> String {

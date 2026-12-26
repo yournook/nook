@@ -35,7 +35,7 @@ Each feature has a page of its own:
 - [What the agent tells you](terminal-ui/notes.md): its last message, its notes, and an issue from a note
 - [The closed tasks](terminal-ui/closed-tasks.md): those that were merged, cleaned, or dropped
 - [What you can do with a task](terminal-ui/actions.md): the keys and the dialogs, from a new task to a dropped one
-- [Add to what a task is asked](terminal-ui/prompt.md): change the text of a task before it starts, or tell its next automatic retry more
+- [Add to what a task is asked](terminal-ui/prompt.md): change the text of a task before it starts, or tell its agent more before Nook starts it again by itself
 - [The tasks behind a dropped one](terminal-ui/stuck-tasks.md): three ways for all the tasks that would wait forever
 - [Fix what is wrong](terminal-ui/fix.md): what the agent gets when a gate or a pull request needs a fix
 - [Tasks from an issue](terminal-ui/issues.md): start a task from an issue on GitHub
@@ -64,7 +64,7 @@ A click on `✕` or outside closes it too. The screen behind it is as it was. In
 
 ## Commands
 
-`:` takes the name of an action and opens the same dialog as its key: `new`, `approve`, `reject`, `stop`, `change`, `prompt`, `fix`, `rerun-ci`, `resume`, `retry`, `recheck`, `update`, `pr`, `merge`, `close-pr`, or `drop`. `:talk` does the same as `i`, `:issue` the same as `I`, `:behind` the same as `B`, `:closed` the same as `v`, and `:help` the same as `?`. An action is always about the chosen task.
+`:` takes the name of an action and opens the same dialog as its key: `new`, `approve`, `reject`, `stop`, `change`, `prompt`, `fix`, `rerun-ci`, `resume`, `no-resume`, `retry`, `recheck`, `update`, `pr`, `merge`, `close-pr`, or `drop`. `:talk` does the same as `i`, `:issue` the same as `I`, `:behind` the same as `B`, `:closed` the same as `v`, and `:help` the same as `?`. An action is always about the chosen task.
 
 - Text after `new`, `approve`, `prompt`, `resume`, `retry`, and `drop` is put into the dialog: `:new Fix the login`.
 - `:reject <reason>` rejects the task at once, and `:close-pr <reason>` closes its pull request at once. If another task was chosen while you typed, nothing happens.

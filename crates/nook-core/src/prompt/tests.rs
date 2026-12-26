@@ -1,5 +1,9 @@
+use std::time::UNIX_EPOCH;
+
 use super::{Expected, LONGEST_TEXT, NewPrompt, PromptEdit, ensure_fits};
 use crate::event::{Event, StateChanged};
+use crate::limit_wait::samples::{begins_again, waits_for_limit};
+use crate::next_start::event::samples::sample_start_failed;
 use crate::queue::{Priority, Reschedule};
 use crate::requests::{AskedBy, AskedPart, Requests};
 use crate::retry::auto::samples::will_be_retried;
@@ -97,24 +101,54 @@ fn a_text_changes_a_task_that_has_not_started_and_adds_to_an_automatic_retry() {
 
 #[test]
 fn the_answer_says_which_of_the_two_it_was() {
-    use crate::retry::auto::AutoRetryReport;
     use crate::status::TaskReport;
 
-    let took = |state, had: Option<u32>| {
-        let mut report = TaskReport::from(task(state));
-        report.starts.auto_retries = had.map(|had| AutoRetryReport {
-            had,
-            left: 1,
-            same_gate: None,
-        });
-        report.took_text()
+    let took = |task: Task| TaskReport::from(task).took_text();
+    assert_eq!(took(queued(Some("a"))), PromptEdit::Change);
+    assert_eq!(took(task(TaskState::Waiting)), PromptEdit::Change);
+    // The run waits for a slot, or is still to come.
+    assert_eq!(took(again(Trigger::AutoRetryAtLimit)), PromptEdit::Add);
+    let resumed = begins_again(Trigger::ConditionMetAtLimit);
+    assert_eq!(took(resumed), PromptEdit::Add);
+    assert_eq!(took(will_be_retried()), PromptEdit::Add);
+    assert_eq!(took(waits_for_limit(UNIX_EPOCH)), PromptEdit::Add);
+}
+
+#[test]
+fn a_text_adds_to_a_resume_after_a_limit_until_that_starts() {
+    let add = Some(PromptEdit::Add);
+    assert_eq!(waits_for_limit(UNIX_EPOCH).prompt_edit(), add);
+    let queued = begins_again(Trigger::ConditionMetAtLimit);
+    assert_eq!(queued.prompt_edit(), add);
+    assert!(queued.resumes_after_limit());
+    let started = begins_again(Trigger::ConditionMet);
+    assert_eq!(started.prompt_edit(), None);
+    assert!(!started.resumes_after_limit());
+    assert!(!will_be_retried().resumes_after_limit());
+}
+
+#[test]
+fn a_report_says_why_nook_starts_the_task_by_itself() {
+    use crate::next_start::StartReason::{AutoRetry, LimitOver};
+    use crate::status::TaskReport;
+
+    let failed_start = Task {
+        start_failed: Some(sample_start_failed()),
+        ..waits_for_limit(UNIX_EPOCH)
     };
-    // The project retries nothing, or its settings were read and the task went back to Waiting.
-    assert_eq!(took(TaskState::Queued, None), PromptEdit::Change);
-    assert_eq!(took(TaskState::Waiting, Some(0)), PromptEdit::Change);
-    // The retry waits for a slot, or is still to come.
-    assert_eq!(took(TaskState::Queued, Some(1)), PromptEdit::Add);
-    assert_eq!(took(TaskState::Failed, Some(0)), PromptEdit::Add);
+    for (task, by) in [
+        (will_be_retried(), Some(AutoRetry)),
+        (waits_for_limit(UNIX_EPOCH), Some(LimitOver)),
+        // It is tried again.
+        (failed_start, Some(sample_start_failed().why)),
+        (again(Trigger::AutoRetryAtLimit), Some(AutoRetry)),
+        (begins_again(Trigger::ConditionMetAtLimit), Some(LimitOver)),
+        (again(Trigger::RetryAtLimit), None),
+        (task(TaskState::Failed), None),
+    ] {
+        let state = task.state;
+        assert_eq!(TaskReport::from(task).started_by_nook(), by, "{state}");
+    }
 }
 
 #[test]
@@ -145,7 +179,7 @@ fn a_text_that_comes_too_late_is_refused_with_what_to_do() {
         (
             task(TaskState::Dropped),
             None,
-            "task 1 is dropped, and Nook does not retry it by itself; `nook task resume \
+            "task 1 is dropped, and Nook does not start it by itself; `nook task resume \
              --or-retry 1 PROMPT` starts its agent with your text",
         ),
         // It started and failed while the person wrote.
@@ -154,6 +188,18 @@ fn a_text_that_comes_too_late_is_refused_with_what_to_do() {
             unstarted(),
             "task 1 is failed and waits for an automatic retry now, so nothing was changed; look \
              at it again",
+        ),
+        (
+            waits_for_limit(UNIX_EPOCH),
+            unstarted(),
+            "task 1 is error and waits for a resume by Nook now, so nothing was changed; look at \
+             it again",
+        ),
+        (
+            begins_again(Trigger::ConditionMetAtLimit),
+            unstarted(),
+            "task 1 is queued and waits for a resume by Nook now, so nothing was changed; look at \
+             it again",
         ),
         (
             queued(Some("a")),
@@ -445,6 +491,7 @@ fn a_new_conversation_instead_of_one_that_is_gone_has_everything_that_was_asked(
                 Event::AgentPrompted(AgentPrompted {
                     agent: "fake".to_owned(),
                     prompt: "a text".to_owned(),
+                    anew_because: None,
                 }),
                 Event::ProcessGroupStarted(ProcessGroupStarted {
                     pgid: 7,

@@ -1,0 +1,63 @@
+{
+  "type": "decline_resume",
+  "project": "app",
+  "task": 7
+}
+{
+  "type": "event",
+  "seq": 38,
+  "task": 7,
+  "recorded_at_ms": 1700000000038,
+  "kind": "state_changed",
+  "data": {
+    "from": "running",
+    "to": "error",
+    "reason": "usage limit",
+    "usage_limit": {
+      "agent": "claude-code",
+      "kind": "five_hours",
+      "ends_at_ms": 1700010000123
+    },
+    "limit_step": "waits"
+  }
+}
+{
+  "type": "event",
+  "seq": 39,
+  "task": 7,
+  "recorded_at_ms": 1700000000039,
+  "kind": "state_changed",
+  "data": {
+    "from": "running",
+    "to": "error",
+    "reason": "usage limit",
+    "usage_limit": {
+      "agent": "claude-code",
+      "kind": "five_hours",
+      "ends_at_ms": null
+    },
+    "limit_step": "waits"
+  }
+}
+{
+  "type": "event",
+  "seq": 40,
+  "task": 7,
+  "recorded_at_ms": 1700000000040,
+  "kind": "state_changed",
+  "data": {
+    "from": "error",
+    "to": "queued",
+    "reason": "the limit is over",
+    "resumes": true,
+    "limit_step": "over"
+  }
+}
+{
+  "type": "event",
+  "seq": 41,
+  "task": 7,
+  "recorded_at_ms": 1700000000041,
+  "kind": "resume_declined",
+  "data": {}
+}

@@ -127,6 +127,11 @@ impl AutoRetries {
         self.stop.failure
     }
 
+    /// Whether a protected Git setting changed in the last run, so that a person has to look first.
+    pub(crate) fn changed_settings(&self) -> bool {
+        self.stop.changed_settings
+    }
+
     /// Whether the last run of the task is an automatic retry.
     pub(crate) fn began_last(&self) -> bool {
         self.began_last

@@ -1,9 +1,9 @@
 //! What a person writes for a task that no agent works on yet.
 //!
 //! As long as a task has not started, they can change what it is asked. Once it waits for a retry
-//! that Nook starts by itself, they can add to what that retry is told. Neither starts anything,
-//! and neither changes when the task starts. What a task that has started was first asked is never
-//! changed. For a task that has stopped for good, there is a resume or a retry with a text.
+//! or a resume that Nook starts by itself, they can add to what that is told. Neither starts
+//! anything, and neither changes when the task starts. What a task that has started was first asked
+//! is never changed. For a task that has stopped for good, there is a resume or a retry with a text.
 //!
 //! The store decides which of the two it is, in the same step in which it records the text. So a
 //! task that starts meanwhile either gets the new text, or the person is told that they are too
@@ -15,6 +15,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::Error;
 use crate::event::{Event, PromptAdded, PromptChanged};
+use crate::next_start::StartReason;
 use crate::requests::Requests;
 use crate::status::TaskReport;
 use crate::store::EventStore;
@@ -38,7 +39,7 @@ const HEADING: usize = 48;
 pub enum PromptEdit {
     /// Change what it is asked, because it has not started.
     Change,
-    /// Add to what its next automatic retry is told.
+    /// Add to what the next run is told that Nook starts by itself.
     Add,
 }
 
@@ -59,21 +60,28 @@ pub struct NewPrompt {
 pub enum Expected {
     /// The task had not started and was asked this, or nothing if it is a conversation.
     Unstarted(Option<String>),
-    /// It waited for an automatic retry.
+    /// It waited for a run that Nook starts by itself: an automatic retry, or a resume after a
+    /// limit.
     AutoRetry,
 }
 
 impl TaskReport {
-    /// What the text did that the task has just taken, if this is the answer to that. A task that
-    /// is still to start has had an automatic retry only if it waits for the start of one.
+    /// What the text did that the task has just taken, if this is the answer to that.
     #[must_use]
     pub fn took_text(&self) -> PromptEdit {
-        let retries = self.starts.auto_retries.as_ref();
-        if self.state.is_pending() && retries.is_none_or(|retries| retries.had == 0) {
+        if self.state.is_pending() && self.starts.queued_by.is_none() {
             PromptEdit::Change
         } else {
             PromptEdit::Add
         }
+    }
+
+    /// Why Nook starts the task by itself, or did so while it still waits, if that is so.
+    #[must_use]
+    pub fn started_by_nook(&self) -> Option<StartReason> {
+        let next = self.starts.next_start.map(|next| next.why);
+        let failed = self.starts.start_failed.as_ref().map(|failed| failed.why);
+        next.or(failed).or(self.starts.queued_by)
     }
 }
 
@@ -87,10 +95,17 @@ impl Task {
             let has_agent = self.prompt.is_some() || self.interactive;
             has_agent.then_some(PromptEdit::Change)
         } else if self.state.is_pending() {
-            self.retries.began_last().then_some(PromptEdit::Add)
+            self.queued_by().map(|_| PromptEdit::Add)
         } else {
             self.planned_start().map(|_| PromptEdit::Add)
         }
+    }
+
+    /// Whether what Nook starts next, or lets wait, is a resume after a limit.
+    #[must_use]
+    pub fn resumes_after_limit(&self) -> bool {
+        let next = self.planned_start().map(|next| next.why);
+        next.or(self.queued_by()) == Some(StartReason::LimitOver)
     }
 
     /// What is recorded if a person writes `new` for the task as it is now, or `None` if that is
@@ -134,6 +149,7 @@ impl Task {
         // The task takes a text, but not as the person saw it.
         let now = self.prompt_edit().map(|edit| match edit {
             PromptEdit::Change => "has not started",
+            PromptEdit::Add if self.resumes_after_limit() => "waits for a resume by Nook now",
             PromptEdit::Add => "waits for an automatic retry now",
         });
         Error::other(if let Some(now) = now {
@@ -151,7 +167,7 @@ impl Task {
             format!("task {id} is {state}, so nothing was changed")
         } else {
             format!(
-                "task {id} is {state}, and Nook does not retry it by itself; \
+                "task {id} is {state}, and Nook does not start it by itself; \
                  `nook task resume --or-retry {id} PROMPT` starts its agent with your text"
             )
         })

@@ -12,11 +12,12 @@ use std::time::SystemTime;
 use serde::{Deserialize, Serialize};
 
 use crate::event::{StartFailed, unix_millis};
+use crate::limit_wait::NoResume;
 use crate::retry::auto::AutoRetryReport;
 use crate::task::Task;
 
 /// The next start of a task that Nook has planned.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct NextStart {
     /// When it starts, or begins to wait for a slot. It can be over, for example while the
     /// project is stopped.
@@ -27,11 +28,13 @@ pub struct NextStart {
 }
 
 /// Why Nook starts a task by itself.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum StartReason {
     /// It failed, and its `[retry]` allows another run.
     AutoRetry,
+    /// Its agent stopped at a limit of its plan, and that is over then.
+    LimitOver,
 }
 
 /// What Nook did and will do to start a task again by itself, for a person.
@@ -44,6 +47,12 @@ pub struct StartReport {
     /// Why it did not start the task when that was due, if it tried and failed. It keeps
     /// trying.
     pub start_failed: Option<StartFailed>,
+    /// Why it does not resume the task by itself, if the agent stopped at a limit of its plan.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub no_resume: Option<NoResume>,
+    /// Why it let the task wait for its start, if it did so by itself and the task still waits.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub queued_by: Option<StartReason>,
 }
 
 impl StartReport {
@@ -52,6 +61,8 @@ impl StartReport {
             auto_retries: task.retries.report(),
             next_start: task.next_start(),
             start_failed: task.start_failed.clone(),
+            no_resume: task.no_resume(),
+            queued_by: task.queued_by(),
         }
     }
 }
@@ -62,6 +73,7 @@ impl StartReason {
     pub fn describe(self) -> &'static str {
         match self {
             Self::AutoRetry => "retry",
+            Self::LimitOver => "resume",
         }
     }
 }
@@ -77,6 +89,31 @@ impl Task {
     /// Like [`next_start`](Self::next_start), but also if the start was due and failed. Nook
     /// keeps trying, because the reason can go away, such as a mistake in a `nook.toml`.
     pub(crate) fn planned_start(&self) -> Option<NextStart> {
-        self.retries.next(self.state_since)
+        // A task stops because of a limit or because of something that its agent could fix, so there
+        // is never more than one of them.
+        let resume = { self.limit_wait.next() }.filter(|_| !self.retries.changed_settings());
+        self.retries.next(self.state_since).or(resume)
+    }
+
+    /// Why Nook let the task wait for its start, if it did so by itself and the task still waits.
+    pub(crate) fn queued_by(&self) -> Option<StartReason> {
+        if !self.state.is_pending() {
+            None
+        } else if self.retries.began_last() {
+            Some(StartReason::AutoRetry)
+        } else {
+            self.limit_wait
+                .began_last()
+                .then_some(StartReason::LimitOver)
+        }
+    }
+
+    /// Why Nook does not resume the task by itself, if its agent stopped at a limit of its plan and
+    /// that is so.
+    #[must_use]
+    pub fn no_resume(&self) -> Option<NoResume> {
+        let changed = self.limit_wait.next().is_some() && self.retries.changed_settings();
+        let changed = changed.then_some(NoResume::SettingsChanged);
+        self.limit_wait.never().or(changed)
     }
 }

@@ -1,0 +1,269 @@
+ nook app  ? help                      nothing needs you  0/4 running  1 queued
+ Queued 1
+ ▌! 1   Sort the search results           usage limit · resumes at 11:01     1m
+
+
+
+  ╭─ Keep task 1 from resuming? ───────────────────────────────────────── ✕ ─╮
+  │ Sort the search results                                                  │
+  │                                                                          │
+  │ Nook would resume it by itself at 11:01.                                 │
+  │ It waits for you then. t resumes it at any time.                         │
+  │                                                                          │
+  │ the task was changed by another client while this dialog was open, so no │
+  │ thing was done; close it with esc, look at the task again in its details │
+  │ , and then decide whether you still want to do this, because the answer  │
+  │ may be another one                                                       │
+  │  enter do not resume   esc cancel                                        │
+  ╰──────────────────────────────────────────────────────────────────────────╯
+
+
+
+
+
+  space keys   enter open   i talk   t resume       claude  ! limit until 11:00
+--- styles
+0:0-0 on panel
+0:1-4 mauve on panel bold
+0:5-5 on panel
+0:6-8 on panel bold
+0:9-9 on panel
+0:10-10 on surface
+0:11-11 yellow on surface bold
+0:12-17 on surface
+0:18-38 on panel
+0:39-45 dim on panel
+0:46-46 on panel
+0:47-51 dim on panel
+0:52-52 on panel
+0:53-55 dim on panel
+0:56-57 on panel
+0:58-60 dim on panel
+0:61-61 on panel
+0:62-68 dim on panel
+0:69-70 on panel
+0:71-71 dim on panel
+0:72-72 on panel
+0:73-78 dim on panel
+0:79-79 on panel
+1:1-6 dim bold
+1:8-8 dim
+2:0-0 on surface
+2:1-1 red on surface
+2:2-2 red on surface bold
+2:3-3 on surface
+2:4-4 dim on surface
+2:5-7 on surface
+2:8-11 on surface bold
+2:12-12 on surface
+2:13-15 on surface bold
+2:16-16 on surface
+2:17-22 on surface bold
+2:23-23 on surface
+2:24-30 on surface bold
+2:31-41 on surface
+2:42-46 dim on surface
+2:47-47 on surface
+2:48-52 dim on surface
+2:53-53 on surface
+2:54-54 dim on surface
+2:55-55 on surface
+2:56-62 dim on surface
+2:63-63 on surface
+2:64-65 dim on surface
+2:66-66 on surface
+2:67-71 dim on surface
+2:72-76 on surface
+2:77-78 dim on surface
+2:79-79 on surface
+6:2-3 red on panel
+6:4-4 on panel
+6:5-8 red on panel bold
+6:9-9 on panel
+6:10-13 red on panel bold
+6:14-14 on panel
+6:15-15 red on panel bold
+6:16-16 on panel
+6:17-20 red on panel bold
+6:21-21 on panel
+6:22-30 red on panel bold
+6:31-31 on panel
+6:32-72 red on panel
+6:73-73 on surface
+6:74-74 on surface bold
+6:75-75 on surface
+6:76-77 red on panel
+7:2-2 red on panel
+7:3-3 on panel
+7:4-7 on panel bold
+7:8-8 on panel
+7:9-11 on panel bold
+7:12-12 on panel
+7:13-18 on panel bold
+7:19-19 on panel
+7:20-26 on panel bold
+7:27-76 on panel
+7:77-77 red on panel
+8:2-2 red on panel
+8:3-76 on panel
+8:77-77 red on panel
+9:2-2 red on panel
+9:3-76 on panel
+9:77-77 red on panel
+10:2-2 red on panel
+10:3-76 on panel
+10:77-77 red on panel
+11:2-2 red on panel
+11:3-76 on panel
+11:77-77 red on panel
+12:2-2 red on panel
+12:3-3 on panel
+12:4-6 red on panel bold
+12:7-7 on panel
+12:8-11 red on panel bold
+12:12-12 on panel
+12:13-15 red on panel bold
+12:16-16 on panel
+12:17-23 red on panel bold
+12:24-24 on panel
+12:25-26 red on panel bold
+12:27-27 on panel
+12:28-34 red on panel bold
+12:35-35 on panel
+12:36-41 red on panel bold
+12:42-42 on panel
+12:43-47 red on panel bold
+12:48-48 on panel
+12:49-52 red on panel bold
+12:53-53 on panel
+12:54-59 red on panel bold
+12:60-60 on panel
+12:61-63 red on panel bold
+12:64-64 on panel
+12:65-69 red on panel bold
+12:70-70 on panel
+12:71-72 red on panel bold
+12:73-73 on panel
+12:74-75 red on panel bold
+12:76-76 on panel
+12:77-77 red on panel
+13:2-2 red on panel
+13:3-3 on panel
+13:4-8 red on panel bold
+13:9-9 on panel
+13:10-12 red on panel bold
+13:13-13 on panel
+13:14-18 red on panel bold
+13:19-19 on panel
+13:20-24 red on panel bold
+13:25-25 on panel
+13:26-27 red on panel bold
+13:28-28 on panel
+13:29-32 red on panel bold
+13:33-33 on panel
+13:34-37 red on panel bold
+13:38-38 on panel
+13:39-42 red on panel bold
+13:43-43 on panel
+13:44-45 red on panel bold
+13:46-46 on panel
+13:47-49 red on panel bold
+13:50-50 on panel
+13:51-54 red on panel bold
+13:55-55 on panel
+13:56-60 red on panel bold
+13:61-61 on panel
+13:62-63 red on panel bold
+13:64-64 on panel
+13:65-67 red on panel bold
+13:68-68 on panel
+13:69-75 red on panel bold
+13:76-76 on panel
+13:77-77 red on panel
+14:2-2 red on panel
+14:3-3 on panel
+14:4-4 red on panel bold
+14:5-5 on panel
+14:6-8 red on panel bold
+14:9-9 on panel
+14:10-13 red on panel bold
+14:14-14 on panel
+14:15-20 red on panel bold
+14:21-21 on panel
+14:22-28 red on panel bold
+14:29-29 on panel
+14:30-32 red on panel bold
+14:33-33 on panel
+14:34-38 red on panel bold
+14:39-39 on panel
+14:40-43 red on panel bold
+14:44-44 on panel
+14:45-46 red on panel bold
+14:47-47 on panel
+14:48-49 red on panel bold
+14:50-50 on panel
+14:51-55 red on panel bold
+14:56-56 on panel
+14:57-63 red on panel bold
+14:64-64 on panel
+14:65-67 red on panel bold
+14:68-68 on panel
+14:69-74 red on panel bold
+14:75-76 on panel
+14:77-77 red on panel
+15:2-2 red on panel
+15:3-3 on panel
+15:4-6 red on panel bold
+15:7-7 on panel
+15:8-9 red on panel bold
+15:10-10 on panel
+15:11-17 red on panel bold
+15:18-18 on panel
+15:19-21 red on panel bold
+15:22-76 on panel
+15:77-77 red on panel
+16:2-2 red on panel
+16:3-3 on panel
+16:4-4 on red
+16:5-9 ink on red bold
+16:10-10 on red
+16:11-12 ink on red bold
+16:13-13 on red
+16:14-16 ink on red bold
+16:17-17 on red
+16:18-23 ink on red bold
+16:24-24 on red
+16:25-25 on panel
+16:26-26 on surface
+16:27-29 yellow on surface bold
+16:30-37 on surface
+16:38-76 on panel
+16:77-77 red on panel
+17:2-77 red on panel
+23:0-0 on panel
+23:1-1 on surface
+23:2-6 yellow on surface bold
+23:7-12 on surface
+23:13-13 on panel
+23:14-14 on surface
+23:15-19 yellow on surface bold
+23:20-25 on surface
+23:26-26 on panel
+23:27-27 on surface
+23:28-28 yellow on surface bold
+23:29-34 on surface
+23:35-35 on panel
+23:36-36 on surface
+23:37-37 yellow on surface bold
+23:38-45 on surface
+23:46-51 on panel
+23:52-57 dim on panel
+23:58-59 on panel
+23:60-60 yellow on panel bold
+23:61-61 on panel
+23:62-66 yellow on panel bold
+23:67-67 on panel
+23:68-72 yellow on panel bold
+23:73-73 on panel
+23:74-78 yellow on panel bold
+23:79-79 on panel

@@ -2,6 +2,7 @@
 
 use std::time::SystemTime;
 
+use nook_client::clock::Now;
 use nook_core::event::{Signal, Subject};
 use nook_core::pull_request::{PullRequestState, PullRequestUnreachable};
 use nook_core::task::Task;
@@ -63,13 +64,17 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<Rect>
         task: overview.id,
     };
     let others_wait = waiting.iter().any(|&other| other != card);
+    let now = Now {
+        at: app.clock,
+        zone: &app.zone,
+    };
     let head = Head {
         overview,
         project,
         place: place_of(card, mark, waiting, ui.look.motion),
         run: None,
         hue,
-        status: Status::of(overview, details, &space.looked, app.clock),
+        status: Status::of(overview, details, &space.looked, now),
         status_hue: hue,
         next: (others_wait && overview.state != TaskState::NeedsReview)
             .then(|| Button::new(KeyCode::Tab, "tab", "next task")),
@@ -80,7 +85,12 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<Rect>
     let is_small = |action: Action| {
         matches!(
             action,
-            Action::Change | Action::Prompt | Action::Recheck | Action::Close | Action::Drop
+            Action::Change
+                | Action::Prompt
+                | Action::NoResume
+                | Action::Recheck
+                | Action::Close
+                | Action::Drop
         ) || action.is_beside_a_decision(overview)
     };
     let (large, small): (Vec<Action>, Vec<Action>) = Action::offered(overview)
@@ -182,6 +192,7 @@ fn large_buttons(
         Action::Stop => "Stop".to_owned(),
         Action::Change => "Change".to_owned(),
         Action::Prompt => "Edit".to_owned(),
+        Action::NoResume => "Do not resume".to_owned(),
         Action::Fix => "Fix".to_owned(),
         Action::RerunCi => "Run CI again".to_owned(),
         Action::Resume => "Resume".to_owned(),

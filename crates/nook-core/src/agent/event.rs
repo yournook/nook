@@ -23,6 +23,10 @@ pub struct AgentPrompted {
     /// place of `{task}`, and after it [`FORM`](crate::note::FORM) if nobody talks to the
     /// agent.
     pub prompt: String,
+    /// Why the agent starts a new conversation although it was to go on in the one that it had, if
+    /// that is so.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub anew_because: Option<String>,
 }
 
 /// The data of [`Event::AgentExtended`]: what Nook added to what `nook.toml` says about the
@@ -129,6 +133,15 @@ pub(crate) mod samples {
                 Event::AgentPrompted(AgentPrompted {
                     agent: "plain".to_owned(),
                     prompt: "/skill fix \"it\"".to_owned(),
+                    anew_because: None,
+                }),
+            ),
+            sample_recorded(
+                42,
+                Event::AgentPrompted(AgentPrompted {
+                    agent: "plain".to_owned(),
+                    prompt: "go on".to_owned(),
+                    anew_because: Some("its conversation is gone".to_owned()),
                 }),
             ),
             sample_recorded(25, Event::AgentExtended(sample_extended())),

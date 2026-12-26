@@ -309,6 +309,15 @@
         },
         "began_last": true
       },
+      "limit_wait": {
+        "plan": {
+          "after": 1700010000123
+        },
+        "before": {
+          "never": "time_unknown"
+        },
+        "began_after": 1700000000000
+      },
       "start_failed": {
         "why": "auto_retry",
         "detail": "the worktree is gone"
@@ -614,6 +623,15 @@
           "changed_settings": false
         },
         "began_last": true
+      },
+      "limit_wait": {
+        "plan": {
+          "after": 1700010000123
+        },
+        "before": {
+          "never": "time_unknown"
+        },
+        "began_after": 1700000000000
       },
       "start_failed": {
         "why": "auto_retry",

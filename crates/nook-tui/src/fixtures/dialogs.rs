@@ -182,6 +182,12 @@ fn retried(size: Size) -> App {
     with_text(Scheme::Dark, size, waits_for_retry(), "")
 }
 
+/// A task that Nook resumes by itself once its usage limit is over.
+fn at_its_limit(size: Size) -> App {
+    let waits = resumes_after(Duration::from_hours(3));
+    with_text(Scheme::Dark, size, waits, "")
+}
+
 /// A push of commits into the pull request that is open.
 fn push(size: Size) -> App {
     let mut app = chosen(11)(size);
@@ -249,6 +255,8 @@ pub(crate) fn dialogs() -> Vec<(&'static str, Make)> {
         ("change-given-up", Box::new(given_up)),
         ("prompt-change", after(chosen(23), &["E", " and 0.4.1"])),
         ("prompt-add", after(retried, &["E", "Keep the old name"])),
+        ("prompt-resume", after(at_its_limit, &["E", "Keep it"])),
+        ("no-resume", after(at_its_limit, &["s"])),
         ("pull-request", after(chosen(11), &["p"])),
         ("pull-request-asking", asking(chosen(11), "p")),
         ("pull-request-no-plan", without(chosen(11), "p")),
@@ -294,6 +302,7 @@ pub(crate) fn refused_dialogs() -> Vec<(&'static str, Make)> {
         "new-task-from-issue",
         "prompt-change",
         "prompt-add",
+        "no-resume",
         "pull-request",
         "pull-request-push",
         "merge",

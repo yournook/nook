@@ -7,7 +7,7 @@ use std::path::Path;
 
 use crate::config::Failure;
 use crate::conversation::{self, BeforeRun};
-use crate::event::RecordedEvent;
+use crate::event::{RecordedEvent, StateChanged};
 use crate::prompt::LONGEST_TEXT;
 use crate::requests::Requests;
 use crate::task::Task;
@@ -29,16 +29,17 @@ pub(crate) struct Opening {
     pub(crate) starts_anew: String,
 }
 
-/// What the agent is told in the automatic retry that `events` end in, or `None` if they end in
-/// another run. `task` is the task that they belong to, and `logs` its log directory.
+/// What the agent is told in the automatic retry that `events` end in, or in the resume after a
+/// limit. `None` if they end in another run. `task` is the task that they belong to, and `logs` its
+/// log directory.
 pub(crate) fn opening(task: &Task, logs: &Path, events: &[RecordedEvent]) -> Option<Opening> {
     let BeforeRun {
+        start,
         stands,
         failure,
         details,
         undelivered,
-        ..
-    } = conversation::at_start(task, logs, events, |start| start.auto_retry)?;
+    } = conversation::at_start(task, logs, events, StateChanged::is_by_nook)?;
     let stands = ("Where the task stands", stands);
     let gates = FailedGates::read(&details);
     let undelivered = undelivered.into_iter();
@@ -57,17 +58,32 @@ pub(crate) fn opening(task: &Task, logs: &Path, events: &[RecordedEvent]) -> Opt
     }
 
     let (id, branch) = (task.id, &task.branch);
+    // The agent would otherwise look for what it did wrong, or fear that the limit still holds.
+    let at_limit = start.limit_step.is_some();
+    let (resumed, retried, to_do) = if at_limit {
+        (
+            "had stopped at a usage limit. That is over now, so Nook resumes it by itself",
+            "it had stopped at a usage limit, which is over now",
+            "The last run stopped at a usage limit before the work was done. Look at what is there \
+             and finish it.",
+        )
+    } else {
+        (
+            "had stopped. Nook retries it by itself",
+            "it stopped",
+            what_to_do(failure),
+        )
+    };
     let goes_on = format!(
-        "You go on with task {id}, which had stopped. Nook retries it by itself, and nobody has \
-         looked at it. What you changed is still here, in this worktree and on the branch \
-         {branch}.\n"
+        "You go on with task {id}, which {resumed}, and nobody has looked at it. What you changed \
+         is still here, in this worktree and on the branch {branch}.\n"
     );
     let starts_anew = format!(
-        "Nook retries task {id} by itself, because it stopped, and nobody has looked at it. An \
+        "Nook retries task {id} by itself, because {retried}, and nobody has looked at it. An \
          agent worked on it before you, in this worktree and on the branch {branch}. What it \
          changed is still here.\n"
     );
-    let now = format!("\n## What to do now\n\n{}", what_to_do(failure));
+    let now = format!("\n## What to do now\n\n{to_do}");
     let whole = |before: String, after: String| {
         let after = after + &now;
         let gates = gates.as_ref().map_or_default(|gates| {
@@ -160,6 +176,7 @@ mod tests {
         let prompted = AgentPrompted {
             agent: "plain".to_owned(),
             prompt: "the whole text".to_owned(),
+            anew_because: None,
         };
         [
             Event::StateChanged(step(TaskState::Preparing, Trigger::PreparationSucceeded)),
@@ -211,7 +228,7 @@ mod tests {
     }
 
     /// Both texts for the agent of an automatic retry of the task that stopped at the end of
-    /// `events`. `print` makes the logs of the first check.
+    /// `events`, or of a resume if that was at a limit. `print` makes the logs of the first check.
     fn told(mut events: Vec<Event>, print: impl FnOnce([PathBuf; 2])) -> [String; 2] {
         let home = TempHome::new();
         let logs = home.path().join("logs");
@@ -221,11 +238,41 @@ mod tests {
         let Some(Event::StateChanged(stop)) = events.last() else {
             panic!("the task has stopped");
         };
-        let start = step(stop.to, Trigger::AutoRetry).with_retry(retry(None, Vec::new()));
+        let trigger = if stop.limit_step.is_some() {
+            Trigger::ConditionMet
+        } else {
+            Trigger::AutoRetry
+        };
+        let start = step(stop.to, trigger).with_retry(retry(None, Vec::new()));
         events.push(Event::StateChanged(start));
         let task = Fixture::new().open().create_task(|_| created("nook/1"));
         let opening = opening(&task.unwrap(), &logs, &recorded(events)).unwrap();
         [opening.goes_on, opening.starts_anew]
+    }
+
+    #[test]
+    fn after_a_limit_the_agent_is_told_that_it_is_over_and_not_that_it_failed() {
+        let mut events = begun();
+        let stop = step(TaskState::Running, Trigger::AgentFailed).waiting_for_limit(true);
+        events.push(Event::StateChanged(stop));
+        let [goes_on, starts_anew] = told(events, |_| {});
+        for (text, says) in [
+            (
+                goes_on,
+                "which had stopped at a usage limit. That is over now, so Nook resumes it by \
+                 itself, and nobody has looked at it.",
+            ),
+            (
+                starts_anew,
+                "because it had stopped at a usage limit, which is over now, and nobody has \
+                 looked at it.",
+            ),
+        ] {
+            assert!(text.contains(says), "{text}");
+            let to_do = "The last run stopped at a usage limit before the work was done.";
+            assert!(text.contains(to_do), "{text}");
+            assert!(!text.contains("The last run failed"), "{text}");
+        }
     }
 
     #[test]

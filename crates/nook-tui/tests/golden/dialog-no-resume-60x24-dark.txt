@@ -1,0 +1,150 @@
+ nook app          nothing needs you  0/4 running  1 queued
+ Queued 1
+ ▌! 1   Sort the search results resumes at 11:01         1m
+
+
+
+
+  ╭─ Keep task 1 from resuming? ───────────────────── ✕ ─╮
+  │ Sort the search results                              │
+  │                                                      │
+  │ Nook would resume it by itself at 11:01.             │
+  │ It waits for you then. t resumes it at any time.     │
+  │                                                      │
+  │                                                      │
+  │  enter do not resume   esc cancel                    │
+  ╰──────────────────────────────────────────────────────╯
+
+
+
+
+
+
+
+  space keys   enter open   i talk     claude  ! limit 3h0m
+--- styles
+0:0-0 on panel
+0:1-4 mauve on panel bold
+0:5-5 on panel
+0:6-8 on panel bold
+0:9-18 on panel
+0:19-25 dim on panel
+0:26-26 on panel
+0:27-31 dim on panel
+0:32-32 on panel
+0:33-35 dim on panel
+0:36-37 on panel
+0:38-40 dim on panel
+0:41-41 on panel
+0:42-48 dim on panel
+0:49-50 on panel
+0:51-51 dim on panel
+0:52-52 on panel
+0:53-58 dim on panel
+0:59-59 on panel
+1:1-6 dim bold
+1:8-8 dim
+2:0-0 on surface
+2:1-1 red on surface
+2:2-2 red on surface bold
+2:3-3 on surface
+2:4-4 dim on surface
+2:5-7 on surface
+2:8-11 on surface bold
+2:12-12 on surface
+2:13-15 on surface bold
+2:16-16 on surface
+2:17-22 on surface bold
+2:23-23 on surface
+2:24-30 on surface bold
+2:31-31 on surface
+2:32-38 dim on surface
+2:39-39 on surface
+2:40-41 dim on surface
+2:42-42 on surface
+2:43-47 dim on surface
+2:48-56 on surface
+2:57-58 dim on surface
+2:59-59 on surface
+7:2-3 red on panel
+7:4-4 on panel
+7:5-8 red on panel bold
+7:9-9 on panel
+7:10-13 red on panel bold
+7:14-14 on panel
+7:15-15 red on panel bold
+7:16-16 on panel
+7:17-20 red on panel bold
+7:21-21 on panel
+7:22-30 red on panel bold
+7:31-31 on panel
+7:32-52 red on panel
+7:53-53 on surface
+7:54-54 on surface bold
+7:55-55 on surface
+7:56-57 red on panel
+8:2-2 red on panel
+8:3-3 on panel
+8:4-7 on panel bold
+8:8-8 on panel
+8:9-11 on panel bold
+8:12-12 on panel
+8:13-18 on panel bold
+8:19-19 on panel
+8:20-26 on panel bold
+8:27-56 on panel
+8:57-57 red on panel
+9:2-2 red on panel
+9:3-56 on panel
+9:57-57 red on panel
+10:2-2 red on panel
+10:3-56 on panel
+10:57-57 red on panel
+11:2-2 red on panel
+11:3-56 on panel
+11:57-57 red on panel
+12:2-2 red on panel
+12:3-56 on panel
+12:57-57 red on panel
+13:2-2 red on panel
+13:3-56 on panel
+13:57-57 red on panel
+14:2-2 red on panel
+14:3-3 on panel
+14:4-4 on red
+14:5-9 ink on red bold
+14:10-10 on red
+14:11-12 ink on red bold
+14:13-13 on red
+14:14-16 ink on red bold
+14:17-17 on red
+14:18-23 ink on red bold
+14:24-24 on red
+14:25-25 on panel
+14:26-26 on surface
+14:27-29 yellow on surface bold
+14:30-37 on surface
+14:38-56 on panel
+14:57-57 red on panel
+15:2-57 red on panel
+23:0-0 on panel
+23:1-1 on surface
+23:2-6 yellow on surface bold
+23:7-12 on surface
+23:13-13 on panel
+23:14-14 on surface
+23:15-19 yellow on surface bold
+23:20-25 on surface
+23:26-26 on panel
+23:27-27 on surface
+23:28-28 yellow on surface bold
+23:29-34 on surface
+23:35-38 on panel
+23:39-44 dim on panel
+23:45-46 on panel
+23:47-47 yellow on panel bold
+23:48-48 on panel
+23:49-53 yellow on panel bold
+23:54-54 on panel
+23:55-58 yellow on panel bold
+23:59-59 on panel

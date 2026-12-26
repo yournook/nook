@@ -130,6 +130,7 @@ impl Fixture {
             let prompted = AgentPrompted {
                 agent: agent.to_owned(),
                 prompt: whole.to_owned(),
+                anew_because: None,
             };
             store.record_agent_prompt(id, prompted).expect("recorded");
         }

@@ -787,6 +787,7 @@ mod tests {
                 watch: &self.watch,
                 accounts: &self.fixture.accounts(),
                 during: Some(&during),
+                look: crate::agent::LOOK,
             };
             let (over, watched) = watch::channel(());
             self.over.replace((!is_over).then_some(over));

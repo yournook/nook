@@ -224,18 +224,18 @@ pub(super) fn reached_limit(transcript: &[u8]) -> Option<ReachedLimit> {
     None
 }
 
-/// The limit that is used up. If there are several, no agent can work before the last ends.
+/// The limit that is used up. If there are several, no agent can work before the last ends, and that
+/// can be one whose end nobody knows.
 fn used_up(limits: Limits) -> Option<ReachedLimit> {
     let limits = limits.report()?.limits.into_iter();
-    let ends = limits.filter(|limit| limit.percent >= 100).map(|limit| {
-        limit.resets_at.map(|ends_at| ReachedLimit {
+    let ends = limits
+        .filter(|limit| limit.percent >= 100)
+        .map(|limit| ReachedLimit {
             agent: Kind::new(&Codex),
             kind: limit.kind,
-            ends_at,
-        })
-    });
-    let ends = ends.collect::<Option<Vec<_>>>()?;
-    ends.into_iter().max_by_key(|limit| limit.ends_at)
+            ends_at: limit.resets_at,
+        });
+    ends.max_by_key(|limit| (limit.ends_at.is_none(), limit.ends_at))
 }
 
 #[cfg(test)]
@@ -473,11 +473,13 @@ mod tests {
         json!({ "type": "event_msg", "payload": payload }).to_string()
     }
 
-    /// The limit at which a turn with these lines stopped, and its end in seconds.
+    /// The limit at which a turn with these lines stopped, and its end in seconds, or 0 if nobody
+    /// knows that.
     fn stopped(lines: &[&str]) -> Option<(LimitKind, u64)> {
         let limit = reached_limit(lines.join("\n").as_bytes())?;
         assert_eq!(limit.agent.name(), "codex");
-        let ends_at = limit.ends_at.duration_since(UNIX_EPOCH).unwrap();
+        let ends_at = limit.ends_at.unwrap_or(UNIX_EPOCH);
+        let ends_at = ends_at.duration_since(UNIX_EPOCH).unwrap();
         Some((limit.kind, ends_at.as_secs()))
     }
 
@@ -502,8 +504,19 @@ mod tests {
                 Some((LimitKind::FiveHours, 901)),
             ),
             ([(99.0, json!(500)), (99.0, json!(900))], None),
-            // Nobody knows when the longer one ends.
-            ([(100.0, json!(500)), (100.0, json!(null))], None),
+            // Nobody knows when one of them ends, so nobody knows when an agent can work.
+            (
+                [(100.0, json!(500)), (100.0, json!(null))],
+                Some((LimitKind::Week, 0)),
+            ),
+            (
+                [(100.0, json!(null)), (100.0, json!(900))],
+                Some((LimitKind::FiveHours, 0)),
+            ),
+            (
+                [(100.0, json!(500)), (99.0, json!(null))],
+                Some((LimitKind::FiveHours, 500)),
+            ),
         ] {
             let numbers = counted(windows);
             assert_eq!(stopped(&[&numbers, &limit]), expected, "{numbers}");

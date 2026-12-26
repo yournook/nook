@@ -1,8 +1,7 @@
 //! The tasks and issues that a task depends on, the tasks that need it, and where its branch
 //! started, as the details show them.
 
-use std::time::SystemTime;
-
+use nook_client::clock::Now;
 use nook_core::dependency::{Blocker, BlockerStatus};
 use nook_core::status::TaskDetails;
 use nook_core::subscription::LiveTasks;
@@ -35,7 +34,7 @@ impl Details {
     /// Shows the tasks that this one depends on and those that need it as they are now.
     /// Other tasks change without this one, so they are not in its results. They matter most
     /// before the task has started, and are at the end afterwards.
-    pub(crate) fn relate(&mut self, live: &LiveTasks, now: SystemTime) {
+    pub(crate) fn relate(&mut self, live: &LiveTasks, now: Now<'_>) {
         let Some(task) = live.task(self.task) else {
             return;
         };
@@ -91,7 +90,7 @@ impl Details {
 
 /// Another task, with its number, its title, and its state. The color of its mark never says
 /// that this task needs the user.
-fn related(other: &Task, now: SystemTime) -> Item {
+fn related(other: &Task, now: Now<'_>) -> Item {
     let state = other.state.as_str().replace('_', " ");
     let mark = match Standing::of(other).mark {
         // It says where the other task is, and nothing here goes on.

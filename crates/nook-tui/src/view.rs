@@ -3,6 +3,7 @@
 
 use std::time::{Duration, SystemTime};
 
+use nook_client::clock::Now;
 use nook_core::event::CheckOutcome;
 use nook_core::status::UnfinishedState;
 use nook_core::stop::Stop;
@@ -544,7 +545,7 @@ fn draw_column(app: &mut App, cards: &[Card], group: Group, ui: &mut Ui<'_>, col
         let project = app.names(space);
         let named = (overview, project.as_deref());
         let chosen = selected == Some(task);
-        card::draw(&mut ui, card, named, chosen, relations, app.clock);
+        card::draw(&mut ui, card, named, chosen, relations, app.now());
         y += CARD_HEIGHT + 1;
     }
     let below = total - first - visible;
@@ -585,7 +586,7 @@ fn box_below(app: &App, (space, overview): (&Space, &Task), ui: &mut Ui<'_>, are
         _ => {
             let [_, style] = text_styles(theme, overview, false);
             let pull_request = Numbered::in_reason(overview);
-            let lines = wrap(&reason(overview, app.clock), top.width.into(), 2);
+            let lines = wrap(&reason(overview, app.now()), top.width.into(), 2);
             for (line, mut row) in lines.iter().zip(top.rows()) {
                 ui.put_linked(&mut row, line, style, pull_request.as_ref());
             }
@@ -848,7 +849,7 @@ fn list(app: &mut App, board: &Board<Card>, ui: &mut Ui<'_>, mut area: Rect) {
                 let relations = related(space, overview, selected);
                 let named = (overview, (space.label.as_str(), name_width));
                 let chosen = selected == Some(card);
-                task_row(ui, line, named, chosen, relations, widths, app.clock);
+                task_row(ui, line, named, chosen, relations, widths, app.now());
             }
         }
     }
@@ -902,7 +903,7 @@ fn task_row(
     chosen: bool,
     relations: Relations,
     (id_width, age_width): (usize, usize),
-    now: SystemTime,
+    now: Now<'_>,
 ) {
     let theme = ui.theme();
     let Standing { mark, hue, .. } = Standing::of(overview);
@@ -916,7 +917,7 @@ fn task_row(
     // A task before or after the selected one says that in place of its age.
     let (age, age_style) = match relations.side {
         Some(side) => (side.word().to_owned(), theme.bold(Hue::Blue)),
-        None => (age(overview.state_since, now), dim),
+        None => (age(overview.state_since, now.at), dim),
     };
     let age = format!("{age:>age_width$} ");
     if whole >= start + width(&age) + 5 {
@@ -1596,7 +1597,7 @@ mod tests {
                 let card = rows.collect::<Vec<_>>().join("\n");
                 let mark = card.chars().find(|char| "·⠋?✗!✓".contains(*char));
                 let overview = app.spaces.shown().live.task(*id).unwrap();
-                let why = crate::card::reason(overview, now());
+                let why = crate::card::reason(overview, here());
                 assert!(card.contains(&why), "{card}");
                 assert!(seen.insert((mark.unwrap(), why)), "{card}");
                 if card.contains('┏') || card.contains('▌') {

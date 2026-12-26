@@ -385,6 +385,7 @@ mod tests {
             unused: None,
             failure: None,
             auto_retry: false,
+            limit_step: None,
         });
         let recorded = RecordedEvent {
             seq: 2,

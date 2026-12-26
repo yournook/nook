@@ -3,11 +3,13 @@
 use std::path::PathBuf;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use nook_client::clock::{Now, TimeZone};
 use nook_core::commits::TaskCommit;
 use nook_core::config::OnFail;
 use nook_core::event::{
     AgentExtended, CheckOutcome, CheckResult, DiffSummary, FileChange, IssueChange,
 };
+use nook_core::limit_wait::LimitWait;
 use nook_core::project::{DisplayName, Project, ProjectName};
 use nook_core::protocol::{Response, Snapshot};
 use nook_core::queue::{Priority, PrioritySource};
@@ -50,6 +52,7 @@ mod groups;
 mod input;
 mod issue;
 mod left;
+mod limit_wait;
 mod machine;
 mod made;
 mod new_project;
@@ -112,6 +115,15 @@ pub(crate) fn now() -> SystemTime {
     UNIX_EPOCH + Duration::from_hours(500_000)
 }
 
+/// The same, for a person in UTC.
+pub(crate) fn here() -> Now<'static> {
+    static UTC: TimeZone = TimeZone::UTC;
+    Now {
+        at: now(),
+        zone: &UTC,
+    }
+}
+
 /// A task that has been in its state for `seconds`.
 pub(crate) fn task(id: u64, state: TaskState, reason: &str, seconds: u64) -> Task {
     Task {
@@ -164,6 +176,7 @@ pub(crate) fn task(id: u64, state: TaskState, reason: &str, seconds: u64) -> Tas
         account: None,
         stopped_at_limit: None,
         retries: AutoRetries::default(),
+        limit_wait: LimitWait::default(),
         start_failed: None,
         activity: None,
         no_room: None,

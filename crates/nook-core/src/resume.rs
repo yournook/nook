@@ -147,12 +147,29 @@ pub(crate) fn can_never_go_on(
     config: &Config,
     talks: bool,
 ) -> bool {
+    why_never(history, accounts, config, talks).is_some()
+}
+
+/// Like [`can_never_go_on`], but why that is so, or `None` if it is not.
+pub(crate) fn why_never(
+    history: &History,
+    accounts: &Accounts,
+    config: &Config,
+    talks: bool,
+) -> Option<String> {
+    let conversation = history.conversation();
     // First, because the record is in the home of the account.
-    match accounts.check(history.conversation(), &config.env) {
-        Err(obstacle) => !matches!(obstacle, Obstacle::Now(_)),
-        Ok(()) => agent_of(history, config).map_or(true, |agent| {
-            look_for(history.conversation(), agent, talks).is_err()
-        }),
+    let obstacle = accounts.check(conversation, &config.env).err();
+    if let Some(Obstacle::Now(_)) = obstacle {
+        return None;
+    }
+    let agent = match agent_of(history, config) {
+        Ok(agent) => agent,
+        Err(error) => return Some(describe(&error)),
+    };
+    match obstacle {
+        Some(obstacle) => Some(why_not(obstacle, conversation, agent, talks)),
+        None => look_for(conversation, agent, talks).err(),
     }
 }
 
@@ -656,6 +673,7 @@ mod tests {
             Event::AgentPrompted(AgentPrompted {
                 agent: "plain".to_owned(),
                 prompt: "First".to_owned(),
+                anew_because: None,
             }),
             Event::ProcessGroupStarted(ProcessGroupStarted {
                 pgid: 7,

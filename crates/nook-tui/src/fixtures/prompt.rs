@@ -304,7 +304,7 @@ fn the_key_says_why_it_does_nothing_and_what_to_do_instead() {
         ),
         (
             task(1, TaskState::Failed, "test: exit code 1", 60),
-            "Nook does not retry task 1 by itself. t resumes it with what you write.",
+            "Nook does not start task 1 again by itself. t resumes it with what you write.",
         ),
     ] {
         let app = start(overview, "E");

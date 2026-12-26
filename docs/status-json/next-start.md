@@ -1,6 +1,6 @@
 # When Nook starts a task again
 
-These fields say what Nook does by itself about a task that failed. [Automatic retries](../resume.md#automatic-retries) has the settings and the rules.
+These fields say what Nook does by itself about a task that failed or stopped at a usage limit. [Automatic retries](../resume.md#automatic-retries) has the settings and the rules of a retry, and [A task that waits for its limit](../terminal-ui/usage.md#a-task-that-waits-for-its-limit) those of a resume.
 
 `auto_retries` is a field of every task, and null if its settings allow no automatic retry, or if it has not started yet:
 
@@ -15,7 +15,7 @@ These fields say what Nook does by itself about a task that failed. [Automatic r
 | Field | Type | Meaning |
 | --- | --- | --- |
 | `at_ms` | number | When it starts, or begins to wait for a slot, in milliseconds since 1970 in UTC. It can be over, for example while the project is stopped. |
-| `why` | string | `auto_retry`. There can be other values later. |
+| `why` | string | `auto_retry`, or `limit_over` if the agent stopped at a usage limit and Nook resumes the task one minute after its end. There can be other values later. |
 
 `start_failed` is a field of every task, and null unless such a start was due and did not come about. `next_start` is null then, because the task may need you. Nook still tries again about once a minute, and the field is null again once the task has started:
 
@@ -23,3 +23,16 @@ These fields say what Nook does by itself about a task that failed. [Automatic r
 | --- | --- | --- |
 | `why` | string | As in `next_start`. |
 | `detail` | string | What went wrong, for people. The wording can change. |
+
+A task has the field `no_resume` only if its agent stopped at a usage limit and Nook does not resume it by itself. It then needs you. The field is a string:
+
+| Value | Why |
+| --- | --- |
+| `time_unknown` | The agent did not say when the limit ends. |
+| `same_limit` | Nook had resumed the task after a limit, and its agent stopped at one that ends no later, or that is over already. |
+| `settings_changed` | The agent changed a protected Git setting. |
+| `declined` | You turned it off, with `nook task no-resume` or `s`. |
+
+There can be other values later.
+
+A task has the field `queued_by` only if it is `queued` or `waiting` and Nook began that run by itself. It has the same values as `why` in `next_start`.

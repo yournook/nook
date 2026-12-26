@@ -17,7 +17,7 @@ use crate::form_view::VALUE_AT;
 use crate::resume::Possible;
 use crate::text::{fit, wrap_between_words};
 use crate::theme::{Hue, Theme};
-use crate::usage::{account_of, clock, still_holds};
+use crate::usage::{account_of, still_holds};
 
 /// How many rows the reason has at most why a task can only be retried.
 const REASON_ROWS: usize = 3;
@@ -79,54 +79,55 @@ impl Drawn<'_> {
 
     /// Whether the agent of another run can work, after the last one stopped at a usage limit.
     fn after_limit(self, stop: &LimitStop) -> Line {
-        let until = clock(stop.limit.ends_at, self.app.clock, &self.app.zone);
+        if !still_holds(self.app, stop) {
+            let over = "The usage limit is not reached anymore, so the agent can go on.";
+            return (over.to_owned(), self.theme.fg(Hue::Text));
+        }
+        let mut says = self.before_the_end(stop);
+        if self.overview.next_start().is_some() {
+            says += " Nook resumes it by itself after that.";
+        }
+        (says, self.theme.bold(Hue::Yellow))
+    }
+
+    /// What a run does that starts before the limit at which the last one stopped is over.
+    fn before_the_end(self, stop: &LimitStop) -> String {
+        let until = stop.limit.ends_at.and_then(|at| self.app.now().clock(at));
+        let until = until.unwrap_or_else(|| "at an unknown time".to_owned());
         let accounts = &self.app.accounts;
         let own = account_of(stop);
         let chosen = accounts.find(accounts.chosen(own.kind));
         let decider = self.app.decider(own.kind);
         let decider = decider.filter(|_| accounts.has_several(own.kind));
-        match until.filter(|_| still_holds(self.app, stop)) {
-            Some(until) if let Some(Override { variable, .. }) = decider => {
-                let says = if own.id.is_none() {
-                    format!(
-                        "The usage limit ends {until}. A run before that stops again, also in a \
-                         new conversation, because {variable} decides about the login."
-                    )
-                } else {
-                    let name = accounts.find(own).map_or("its account", |it| &it.name);
-                    format!(
-                        "The usage limit of {name} ends {until}. A new conversation uses the \
-                         login that {variable} names."
-                    )
-                };
-                (says, self.theme.bold(Hue::Yellow))
+        if let Some(Override { variable, .. }) = decider {
+            if own.id.is_none() {
+                return format!(
+                    "The usage limit ends {until}. A run before that stops again, also in a new \
+                     conversation, because {variable} decides about the login."
+                );
             }
+            let name = accounts.find(own).map_or("its account", |it| &it.name);
+            return format!(
+                "The usage limit of {name} ends {until}. A new conversation uses the login that \
+                 {variable} names."
+            );
+        }
+        match chosen {
             // A limit is only that of the account in which the conversation began.
-            Some(until) if chosen.is_some_and(|chosen| chosen.key != own) => {
+            Some(chosen) if chosen.key != own => {
                 let name = accounts.find(own).map_or("its account", |it| &it.name);
-                let chosen = chosen.map_or("", |it| &it.name);
-                let says = format!(
+                format!(
                     "The usage limit of {name} ends {until}, and a resume before that stops \
-                     again. A new conversation uses {chosen}."
-                );
-                (says, self.theme.bold(Hue::Yellow))
+                     again. A new conversation uses {}.",
+                    chosen.name
+                )
             }
-            Some(until) if accounts.has_several(own.kind) => {
-                let name = chosen.map_or("", |it| &it.name);
-                let says = format!(
-                    "The usage limit of {name} ends {until}. A run before that stops again, \
-                     unless it is a new conversation and you choose another account with u."
-                );
-                (says, self.theme.bold(Hue::Yellow))
-            }
-            Some(until) => (
-                format!("The usage limit ends {until}. A run before that stops again."),
-                self.theme.bold(Hue::Yellow),
+            Some(chosen) if accounts.has_several(own.kind) => format!(
+                "The usage limit of {} ends {until}. A run before that stops again, unless it is \
+                 a new conversation and you choose another account with u.",
+                chosen.name
             ),
-            None => (
-                "The usage limit is not reached anymore, so the agent can go on.".to_owned(),
-                self.theme.fg(Hue::Text),
-            ),
+            _ => format!("The usage limit ends {until}. A run before that stops again."),
         }
     }
 

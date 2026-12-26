@@ -29,6 +29,7 @@ use crate::card::needs_you;
 use crate::field::Field;
 use crate::group_task::ForGroup;
 use crate::issues::{Picker, Way};
+use crate::no_resume;
 use crate::preview::Preview;
 use crate::project_group::{Card, Entry};
 use crate::prompt_form;
@@ -335,6 +336,7 @@ impl Form {
                 | Action::Fix
                 | Action::RerunCi
                 | Action::Resume
+                | Action::NoResume
                 | Action::Update
                 | Action::Recheck
                 | Action::PullRequest
@@ -622,6 +624,8 @@ impl App {
                 sentence(&error.to_string())
             } else if action == Action::Prompt {
                 prompt_form::why_not(overview)
+            } else if action == Action::NoResume {
+                no_resume::why_not(id)
             } else if is_fix {
                 format!("Nothing is wrong with task {id} that its agent could fix.")
             } else if action == Action::Update && !overview.may_need_update() {
@@ -1060,6 +1064,7 @@ impl App {
                 },
             },
             Action::Stop => Request::StopTask { project, task },
+            Action::NoResume => Request::DeclineResume { project, task },
             Action::Change => Request::ChangeTask {
                 project,
                 task,
@@ -1775,6 +1780,7 @@ fn said(purpose: Purpose, response: &Response, goes_on: bool) -> Bottom {
         }
         Purpose::Act(Action::Retry, _) => format!("Task {id} runs again."),
         Purpose::Act(Action::Prompt, _) => prompt_form::said(task),
+        Purpose::Act(Action::NoResume, _) => no_resume::said(id),
         Purpose::Act(Action::PullRequest, _) => format!("Pushed task {id}."),
         Purpose::Act(Action::Merge, _) if task.state == TaskState::Merged => {
             format!("Merged and closed task {id}. v shows the closed tasks.")

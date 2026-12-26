@@ -676,7 +676,7 @@ mod tests {
                 limit: ReachedLimit {
                     agent: Kind::of_template(),
                     kind: LimitKind::FiveHours,
-                    ends_at: UNIX_EPOCH,
+                    ends_at: None,
                 },
                 account: None,
                 at: UNIX_EPOCH,

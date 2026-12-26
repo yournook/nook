@@ -168,6 +168,7 @@ mod tests {
         Event::AgentPrompted(AgentPrompted {
             agent: "plain".to_owned(),
             prompt: "a text".to_owned(),
+            anew_because: None,
         })
     }
 

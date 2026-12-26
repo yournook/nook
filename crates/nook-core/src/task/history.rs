@@ -290,10 +290,9 @@ impl History {
             }
             Event::UpdateConflicted(conflict) => self.offered.push(conflict.built_on),
             Event::WorktreePrepared(placed) => self.placed = Some(placed),
-            Event::ProcessGroupStarted(started) => {
-                self.process_group = Some(started);
-                self.undelivered.start();
-            }
+            // Its command may never run.
+            Event::ProcessGroupStarted(started) => self.process_group = Some(started),
+            Event::AgentStarted(_) => self.undelivered.start(),
             Event::AgentPrompted(prompted) => {
                 if let Some(last) = self.agent_runs.last_mut() {
                     last.agent_prompt = Some(prompted.prompt);

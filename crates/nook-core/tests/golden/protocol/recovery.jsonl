@@ -21,3 +21,15 @@
     "beside": 4242
   }
 }
+{
+  "type": "event",
+  "seq": 13,
+  "task": 7,
+  "recorded_at_ms": 1700000000013,
+  "kind": "process_group_started",
+  "data": {
+    "pgid": 4444,
+    "boot_id": "b007",
+    "leader_started": "b007 8675309"
+  }
+}

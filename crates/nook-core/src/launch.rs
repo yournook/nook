@@ -3,12 +3,18 @@
 //! If the daemon were killed after the command started and before the group was recorded, the next
 //! daemon would not know the group, and the command would go on. So the process first runs
 //! `nook` itself, which [waits](wait) for the daemon and then becomes the command with `exec`. It
-//! keeps its ID, its group, its session, its terminal, its environment, and its files. If the
-//! daemon is gone, the process ends, and the command never runs.
+//! keeps its ID, its group, its session, its terminal, and its files. If the daemon is gone, the
+//! process ends, and the command never runs.
 //!
 //! The two talk through a pair of sockets. That of the process is its standard input until the
 //! command starts, so nothing else has to be passed on. That of the daemon closes with the daemon,
 //! and no other process inherits it, see [`spawn`](crate::spawn).
+//!
+//! `nook` itself starts without any variable, and gets those of the command through the socket. Some
+//! of them, such as `DYLD_INSERT_LIBRARIES` and `LD_PRELOAD`, let the system load a library into each
+//! program that starts. It would be code of the project in `nook`, or the setup has yet to build it,
+//! and then `nook` could not start. No list says which variables do that, so none is passed. In the
+//! arguments, others could read them.
 //!
 //! The process waits after `exec` and not between `fork` and `exec`. There, it would still have
 //! every file of the daemon, such as its lock and the sockets of the other steps, and only
@@ -19,13 +25,14 @@ pub(crate) mod program;
 mod tests;
 pub mod wait;
 
-use std::ffi::{OsStr, OsString};
+use std::ffi::{CString, OsStr, OsString};
 use std::io;
+use std::os::unix::ffi::OsStrExt as _;
 use std::path::Path;
 use std::process::{ExitStatus, Stdio};
 
 use pty_process::Pts;
-use tokio::io::AsyncReadExt as _;
+use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 use tokio::net::UnixStream;
 use tokio::process::Command;
 
@@ -41,16 +48,12 @@ pub(crate) enum Output {
     Terminal(Pts),
 }
 
-/// The command that waits in `nook` before it becomes `command`. It has the environment that was
-/// set for `command` and nothing else.
+/// The command that waits in `nook` before it becomes `command`. It has no environment, see
+/// [`Launch::new`].
 pub(crate) fn waiting(nook: &Path, command: &Command, output: Output) -> (Command, Option<Pts>) {
     let command = command.as_std();
     let mut waits = Command::new(nook);
-    waits.env_clear().envs(
-        command
-            .get_envs()
-            .filter_map(|(name, value)| Some((name, value?))),
-    );
+    waits.env_clear();
     if let Some(dir) = command.get_current_dir() {
         waits.current_dir(dir);
     }
@@ -68,34 +71,62 @@ pub(crate) fn waiting(nook: &Path, command: &Command, output: Output) -> (Comman
     (waits, terminal)
 }
 
+/// What the daemon writes to let the process run `command`: the length of its environment, the
+/// environment with a NUL after each name and each value, and [`GO`].
+///
+/// # Errors
+///
+/// Fails if there is a NUL in the environment, as the start of `command` itself would.
+fn message(command: &std::process::Command) -> io::Result<Vec<u8>> {
+    let mut environment = Vec::new();
+    let variables = command.get_envs();
+    for (name, value) in variables.filter_map(|(name, value)| Some((name, value?))) {
+        for part in [name, value] {
+            let part = CString::new(part.as_bytes()).map_err(|_| {
+                let why = "nul byte found in provided data";
+                io::Error::new(io::ErrorKind::InvalidInput, why)
+            })?;
+            environment.extend(part.into_bytes_with_nul());
+        }
+    }
+    let len = environment.len().to_ne_bytes();
+    Ok([&len[..], &environment, &[GO]].concat())
+}
+
 /// A process that waits. If this is dropped, it ends, and its command never runs.
 #[derive(Debug)]
 pub(crate) struct Launch {
     program: OsString,
+    message: Vec<u8>,
     socket: UnixStream,
 }
 
 impl Launch {
-    /// The process that waits to become `program` and has the other end of `socket`. Must be called
-    /// inside a Tokio runtime.
+    /// The process that waits to become `command` and has the other end of `socket`. The command gets
+    /// the environment that was set for it and nothing else. Must be called inside a Tokio runtime.
     pub(crate) fn new(
-        program: OsString,
+        command: &Command,
         socket: std::os::unix::net::UnixStream,
     ) -> io::Result<Self> {
+        let command = command.as_std();
+        let message = message(command)?;
         socket.set_nonblocking(true)?;
-        let socket = UnixStream::from_std(socket)?;
-        Ok(Self { program, socket })
+        Ok(Self {
+            program: command.get_program().to_owned(),
+            message,
+            socket: UnixStream::from_std(socket)?,
+        })
     }
 
-    /// Lets the command run when this is first polled, and waits until it does.
+    /// Lets the command run, and waits until it does. If this is dropped before the process has got
+    /// the whole message, the command never runs.
     ///
     /// # Errors
     ///
     /// Fails if the command cannot be started, as when there is no such program.
     pub(crate) async fn let_go(mut self) -> Result<Launched, Error> {
-        // Nothing was written before, so there is room. If the process has ended, this can fail, and
-        // the answer is empty.
-        let _ = rustix::io::write(&self.socket, &[GO]);
+        // If the process has ended, this can fail, and the answer is empty.
+        let _ = self.socket.write_all(&self.message).await;
         let mut answer = Vec::new();
         let _ = self.socket.read_to_end(&mut answer).await;
         match answer.split_first() {

@@ -212,7 +212,10 @@ impl Daemon {
     /// the lock is held cannot hit the default action and kill the process
     /// without a graceful shutdown.
     ///
-    /// With the lock held, the daemon loads the environment of the user's
+    /// With the lock held, the daemon first keeps its program, in which the steps
+    /// of the tasks start (see [`crate::launch`]), and refuses to start if that is
+    /// gone. If it is there and cannot be kept, as on a full disk, the log says so,
+    /// and the daemon goes on with the path. Then it loads the environment of the user's
     /// login shell (see [`crate::environment`]) and refuses to start if that
     /// fails. Then it recovers the tasks that an earlier daemon left active
     /// (see [`crate::recovery`]) before it binds the socket, so no
@@ -225,7 +228,7 @@ impl Daemon {
     ///
     /// Returns [`Error::DaemonAlreadyRunning`] if another daemon runs. Also fails
     /// if a signal handler cannot be installed, if the lock file cannot be locked, if the
-    /// login shell gives no environment, if the project registry cannot be read, if the
+    /// program of the daemon is not there anymore, if the login shell gives no environment, if the project registry cannot be read, if the
     /// socket path is too long to bind, and if the directory or the socket cannot be set
     /// up.
     pub async fn start(nook: &NookDir) -> Result<Self, Error> {
@@ -237,6 +240,8 @@ impl Daemon {
             install(SignalKind::interrupt())?,
         );
         let lock = take_lock(nook)?;
+        // What follows can take many seconds, in which an update can replace the program.
+        let supervisor = Arc::new(Supervisor::of_daemon(nook)?);
         let environment = Environment::from_login_shell().await?;
         let to_check = recover(nook).await?;
         let listener = bind_socket(nook)?;
@@ -245,7 +250,6 @@ impl Daemon {
             pid = std::process::id(),
             "daemon started"
         );
-        let supervisor = Arc::new(Supervisor::of_daemon(nook));
         let scheduler = Scheduler::new(nook.clone(), Arc::clone(&supervisor), environment.clone());
         Ok(Self {
             _lock: lock,

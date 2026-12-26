@@ -34,3 +34,13 @@
     }
   }
 }
+{
+  "type": "event",
+  "seq": 26,
+  "task": 7,
+  "recorded_at_ms": 1700000000026,
+  "kind": "agent_started",
+  "data": {
+    "pgid": 4242
+  }
+}

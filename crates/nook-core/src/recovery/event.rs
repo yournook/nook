@@ -25,6 +25,12 @@ pub struct ProcessGroupStarted {
     /// of the agent while a gate runs [before it ends](crate::during).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub beside: Option<u32>,
+    /// When the process that leads the group started, as
+    /// [`LeftProcess::started`](crate::event::LeftProcess::started) says it. Only that of a teardown
+    /// has it, and only if the system said it. The next daemon can read the record of a teardown
+    /// long after that has ended, when another group can have the ID.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub leader_started: Option<String>,
 }
 
 impl ProcessGroupStarted {
@@ -57,16 +63,18 @@ pub(crate) mod samples {
     use crate::protocol::samples::sample_recorded;
 
     pub(crate) fn all() -> Vec<Response> {
-        let started = |pgid, beside| {
+        let started = |pgid, beside, leader_started: Option<&str>| {
             Event::ProcessGroupStarted(ProcessGroupStarted {
                 pgid,
                 boot_id: "b007".to_owned(),
                 beside,
+                leader_started: leader_started.map(str::to_owned),
             })
         };
         vec![
-            sample_recorded(11, started(4242, None)),
-            sample_recorded(12, started(4343, Some(4242))),
+            sample_recorded(11, started(4242, None, None)),
+            sample_recorded(12, started(4343, Some(4242), None)),
+            sample_recorded(13, started(4444, None, Some("b007 8675309"))),
         ]
     }
 }

@@ -414,7 +414,7 @@ fn an_agent_starts_anew_only_if_the_user_said_so_and_does_not_talk_to_it() {
 
 #[test]
 fn a_new_conversation_instead_of_one_that_is_gone_has_everything_that_was_asked() {
-    use crate::event::{AgentPrompted, ProcessGroupStarted, Retry};
+    use crate::event::{AgentPrompted, AgentStarted, Retry};
     use crate::task::history::History;
     let step = |from, trigger| StateChanged::new(from, trigger, "test".to_owned()).unwrap();
     let again = |trigger, prompt: Option<&str>| {
@@ -446,11 +446,7 @@ fn a_new_conversation_instead_of_one_that_is_gone_has_everything_that_was_asked(
                     agent: "fake".to_owned(),
                     prompt: "a text".to_owned(),
                 }),
-                Event::ProcessGroupStarted(ProcessGroupStarted {
-                    pgid: 7,
-                    boot_id: "b007".to_owned(),
-                    beside: None,
-                }),
+                Event::AgentStarted(AgentStarted { pgid: 7 }),
                 Event::StateChanged(step(TaskState::Running, Trigger::AgentFailed)),
             ]);
         }

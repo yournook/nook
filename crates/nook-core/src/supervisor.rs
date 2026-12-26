@@ -125,7 +125,7 @@ impl ProcessGroup {
             let (child, pipe, socket) = spawn::spawn_leader_with_socket(waiting, terminal)?;
             let (group, spawned) = Self::lead(child, pipe, may_lead_session)?;
             // If this fails, the socket is closed, which ends the process.
-            let launch = Launch::new(program.to_owned(), socket)?;
+            let launch = Launch::new(command, socket)?;
             Ok((group, (spawned, launch)))
         };
         start().map_err(|error| not_started(program, error))
@@ -469,13 +469,17 @@ impl Supervisor {
     /// callers that run without a daemon can make their own.
     #[must_use]
     pub fn new() -> Self {
-        Self::with(launch::program::running())
+        Self::with(launch::program::running().ok())
     }
 
     /// Like [`new`](Self::new), for the daemon of `nook`. Its steps also start after another version
     /// of `nook` was put in the place of its own.
-    pub(crate) fn of_daemon(nook: &NookDir) -> Self {
-        Self::with(launch::program::of_daemon(nook))
+    ///
+    /// # Errors
+    ///
+    /// Fails as [`launch::program::of_daemon`] does.
+    pub(crate) fn of_daemon(nook: &NookDir) -> Result<Self, Error> {
+        launch::program::of_daemon(nook).map(Self::with_program)
     }
 
     /// Like [`new`](Self::new), for a caller that is not the program `nook`. Its steps wait in

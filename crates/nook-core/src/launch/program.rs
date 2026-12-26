@@ -7,34 +7,48 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
+use crate::Error;
 use crate::paths::NookDir;
 
-/// The program that runs now, or `None` if its path is not known.
+/// The program that runs now. Fails if it is not known where it is, or it is gone.
 #[cfg(not(test))]
-pub(crate) fn running() -> Option<PathBuf> {
+pub(crate) fn running() -> io::Result<PathBuf> {
     if cfg!(target_os = "linux") {
         // This leads to the file of the running program, also once its path leads to another one.
-        return Some(Path::new("/proc/self/exe").to_owned());
+        return Ok(Path::new("/proc/self/exe").to_owned());
     }
     // The path can be a link.
-    fs::canonicalize(std::env::current_exe().ok()?).ok()
+    fs::canonicalize(std::env::current_exe()?)
 }
 
 /// The unit tests run in a program that cannot wait.
 #[cfg(test)]
 #[expect(clippy::unnecessary_wraps, reason = "as above")]
-pub(crate) fn running() -> Option<PathBuf> {
-    Some(nook_test_support::waiter())
+pub(crate) fn running() -> io::Result<PathBuf> {
+    Ok(nook_test_support::waiter())
 }
 
 /// Like [`running`], for the daemon of `nook`, which holds the single-instance lock. The path that
-/// this returns stays that of the program for as long as the daemon runs.
-pub(crate) fn of_daemon(nook: &NookDir) -> Option<PathBuf> {
-    let program = running()?;
+/// this returns stays that of the program for as long as the daemon runs. The daemon has to call this
+/// as soon as it has the lock, because another `nook` can take the place of its own at any time.
+///
+/// # Errors
+///
+/// Fails if the program is not there anymore. No step could start then, so the daemon must not. The
+/// next command starts one from the `nook` that is there by then.
+pub(crate) fn of_daemon(nook: &NookDir) -> Result<PathBuf, Error> {
+    let program = found(running())?;
     if cfg!(target_os = "linux") {
-        return Some(program);
+        return Ok(program);
     }
-    Some(keep(&program, &nook.daemon_program()))
+    Ok(keep(&program, &nook.daemon_program()))
+}
+
+/// The program that was `looked` for, or what the daemon says if it is not there.
+fn found(looked: io::Result<PathBuf>) -> Result<PathBuf, Error> {
+    let what = "could not find the nook of this daemon, which starts the steps of the tasks; was it \
+                replaced or removed just now? Run the command again";
+    looked.map_err(|error| Error::failed(what, error))
 }
 
 /// Gives the file `program` the second name `kept`, in place of what an earlier daemon kept there.
@@ -121,6 +135,14 @@ mod tests {
         assert_eq!(keep(program, &kept), kept);
 
         assert_eq!(fs::read(&kept).unwrap(), fs::read(program).unwrap());
+    }
+
+    #[test]
+    fn a_daemon_whose_program_is_gone_says_so_and_what_to_do() {
+        let error = found(Err(io::ErrorKind::NotFound.into())).unwrap_err();
+        let error = crate::error::describe(&error);
+        assert!(error.contains("could not find the nook"), "{error}");
+        assert!(error.contains("Run the command again: "), "{error}");
     }
 
     #[test]

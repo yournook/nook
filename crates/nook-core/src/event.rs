@@ -109,6 +109,7 @@ pub enum Event {
     AccountTaken(AccountTaken),
     PromptChanged(PromptChanged),
     PromptAdded(PromptAdded),
+    AgentStarted(AgentStarted),
 }
 
 /// An event as stored.

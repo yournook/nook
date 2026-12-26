@@ -170,7 +170,9 @@ impl Teardown<'_> {
             is_trial: false,
         };
         let end = Handle::current().block_on(async {
-            let command = surroundings.apply(shell, &Step::Teardown.id(), None)?;
+            let mut command = surroundings.apply(shell, &Step::Teardown.id(), None)?;
+            // No active task leads the next daemon to it.
+            command.names_leader = true;
             let run = step::run(
                 self.supervisor,
                 store,

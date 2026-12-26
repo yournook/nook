@@ -32,6 +32,14 @@ pub(super) async fn holders(pipe: &PipeReader) -> io::Result<Vec<LeftProcess>> {
     Ok(processes.lines().filter_map(process).collect())
 }
 
+/// The process `id`, unless it has exited or `ps` does not say.
+pub(super) async fn process_with(id: u32) -> Option<LeftProcess> {
+    let args = ["-ww", "-o", COLUMNS, "-p", &id.to_string()];
+    let listed = output_of("/bin/ps", &args).await;
+    let listed = listed.inspect_err(|error| tracing::warn!(%error, "could not look at a process"));
+    listed.ok()?.lines().find_map(process)
+}
+
 /// Every process, without those that have exited.
 pub(super) async fn running() -> io::Result<Vec<Running>> {
     let processes = output_of("/bin/ps", &["-Aww", "-o", COLUMNS]).await?;

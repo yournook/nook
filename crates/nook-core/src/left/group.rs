@@ -1,4 +1,4 @@
-//! What runs in a process group that an earlier daemon has started.
+//! What runs in a process group that an earlier daemon has started, and whether it is still that one.
 
 use std::io;
 
@@ -6,10 +6,9 @@ use nook_agent::text::cut;
 
 use super::MAX_COMMAND;
 #[cfg(not(target_os = "linux"))]
-use super::macos::{running, working_dirs};
-use super::stop::Owner;
+use super::macos::{process_with, running};
 #[cfg(target_os = "linux")]
-use super::stop::{running, working_dirs};
+use super::stop::running;
 use crate::event::LeftProcess;
 use crate::supervisor::ProcessGroup;
 
@@ -28,10 +27,38 @@ pub(crate) async fn processes_in(group: &ProcessGroup) -> io::Result<Vec<LeftPro
     Ok(processes)
 }
 
-/// Whether one of `processes` works in the directories of `owner`. If the system does not say where
-/// they work, none does.
-pub(crate) async fn works_for(owner: &Owner, processes: &[LeftProcess]) -> bool {
-    let ids = processes.iter().map(|process| process.pid).collect();
-    let here = owner.which_are_here(ids, working_dirs).await;
-    here.into_values().any(|is_here| is_here)
+/// When the process `id` started, as [`LeftProcess::started`], or `None` if it has exited or the
+/// system does not say. It stays the same when the process becomes another program.
+pub(crate) async fn started(id: u32) -> Option<String> {
+    process_with(id).await?.started
+}
+
+/// The process `id`, unless it has exited.
+#[cfg(target_os = "linux")]
+fn process_with(id: u32) -> std::future::Ready<Option<LeftProcess>> {
+    std::future::ready(super::process(id.cast_signed()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::spawn::spawn_blocking;
+
+    #[tokio::test]
+    async fn the_start_of_a_process_is_that_of_the_list_and_gone_with_it() {
+        let mut command = std::process::Command::new("cat");
+        command.stdin(std::process::Stdio::piped());
+        let mut cat = spawn_blocking(&mut command).unwrap();
+        let listed = running().await.unwrap().into_iter();
+        let mut listed = listed.map(|running| running.process);
+        let listed = listed.find(|process| process.pid == cat.id()).unwrap();
+
+        let started_at = started(cat.id()).await;
+
+        assert!(started_at.is_some());
+        assert_eq!(started_at, listed.started);
+        drop(cat.stdin.take());
+        cat.wait().unwrap();
+        assert_eq!(started(cat.id()).await, None);
+    }
 }

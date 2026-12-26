@@ -84,6 +84,7 @@ mod tests {
             pgid: 1,
             boot_id: boot.to_owned(),
             beside: None,
+            leader_started: None,
         })
     }
 

@@ -26,6 +26,8 @@ struct Ran {
     /// The group that others may join, if somebody was told about it.
     told: Option<u32>,
     recorded: Vec<ProcessGroupStarted>,
+    /// The groups of the agents of which it is recorded that they run.
+    agents: Vec<u32>,
 }
 
 impl Ran {
@@ -35,11 +37,13 @@ impl Ran {
         has_task: bool,
         cancel: impl Future<Output = ()>,
     ) -> Self {
-        Self::of("touch", supervisor, has_task, cancel).await
+        Self::of("touch", true, supervisor, has_task, cancel).await
     }
 
+    /// Like [`new`](Self::new), but with another `program`, which is an agent if it `is_agent`.
     async fn of(
         program: &str,
+        is_agent: bool,
         supervisor: &Supervisor,
         has_task: bool,
         cancel: impl Future<Output = ()>,
@@ -53,7 +57,7 @@ impl Ran {
         let output = [Stdio::null(), Stdio::null()];
         let mut command = StepCommand::without_logs("test", touch, output);
         let (tell, told) = oneshot::channel();
-        command.started = Some(tell);
+        (command.started, command.is_agent) = (Some(tell), is_agent);
         let id = if has_task {
             task
         } else {
@@ -62,12 +66,14 @@ impl Ran {
 
         let ended = run(supervisor, &mut store, id, command, LONG, cancel).await;
 
-        let groups = store.events(task).unwrap().into_iter();
-        let recorded = groups.filter_map(|it| match it.event {
-            Event::ProcessGroupStarted(group) => Some(group),
-            _ => None,
-        });
-        let recorded: Vec<_> = recorded.collect();
+        let (mut recorded, mut agents) = (Vec::new(), Vec::new());
+        for it in store.events(task).unwrap() {
+            match it.event {
+                Event::ProcessGroupStarted(group) => recorded.push(group),
+                Event::AgentStarted(agent) => agents.push(agent.pgid),
+                _ => {}
+            }
+        }
         for group in &recorded {
             assert_eq!(live_processes_in_group(group.pgid), Vec::<u32>::new());
         }
@@ -76,14 +82,17 @@ impl Ran {
             has_run: home.path().join("ran").exists(),
             told: told.await.ok(),
             recorded,
+            agents,
         }
     }
 
-    /// Checks that the command did not run and that nobody heard of the group.
+    /// Checks that the command did not run, that nobody heard of the group, and that nothing says
+    /// that there was an agent.
     #[track_caller]
     fn assert_not_run(&self) {
         assert!(!self.has_run);
         assert_eq!(self.told, None);
+        assert_eq!(self.agents, Vec::<u32>::new());
     }
 }
 
@@ -105,6 +114,21 @@ async fn a_step_runs_once_its_group_is_recorded_and_others_hear_of_it() {
         panic!("{:?}", ran.recorded);
     };
     assert_eq!(ran.told, Some(group.pgid));
+    // It costs time, and only a teardown needs it.
+    assert_eq!(group.leader_started, None);
+}
+
+/// Only what an agent was told can be delivered, so only of an agent it is recorded that it ran.
+#[tokio::test]
+async fn it_is_recorded_that_an_agent_runs_but_not_that_another_step_does() {
+    for is_agent in [true, false] {
+        let ran = Ran::of("touch", is_agent, &Supervisor::new(), true, pending()).await;
+
+        assert!(ran.has_run);
+        let groups = ran.recorded.iter().map(|group| group.pgid);
+        let expected: Vec<u32> = groups.filter(|_| is_agent).collect();
+        assert_eq!(ran.agents, expected, "{is_agent}");
+    }
 }
 
 #[tokio::test]
@@ -144,7 +168,7 @@ async fn a_step_that_is_over_before_it_is_let_go_never_runs() {
 #[tokio::test]
 async fn a_step_that_cannot_start_is_an_error_and_nobody_hears_of_its_group() {
     let supervisor = Supervisor::new();
-    let ran = Ran::of("no-such-program", &supervisor, true, pending()).await;
+    let ran = Ran::of("no-such-program", true, &supervisor, true, pending()).await;
 
     ran.assert_not_run();
     let error = describe(&ran.ended.unwrap_err());

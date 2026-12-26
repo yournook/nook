@@ -73,7 +73,27 @@ impl AgentExtended {
     }
 }
 
+/// The data of [`Event::AgentStarted`]: the command of the agent runs.
+///
+/// Its process group is recorded before that ([`Event::ProcessGroupStarted`]), while the command can
+/// still turn out to be missing. So only this event says that there was an agent, which could get
+/// what it was told.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AgentStarted {
+    /// The ID of its process group.
+    pub pgid: u32,
+}
+
 impl EventStore {
+    /// Records that the command of the agent of a task runs.
+    ///
+    /// # Errors
+    ///
+    /// Fails if there is no such task or SQLite fails.
+    pub fn record_agent_started(&mut self, id: TaskId, started: AgentStarted) -> Result<(), Error> {
+        self.record(id, Event::AgentStarted(started))
+    }
+
     /// Records the whole text that the agent of a task gets.
     ///
     /// # Errors
@@ -105,7 +125,7 @@ impl EventStore {
 pub(crate) mod samples {
     use nook_agent::Sandbox;
 
-    use super::{AgentExtended, AgentPrompted};
+    use super::{AgentExtended, AgentPrompted, AgentStarted};
     use crate::event::Event;
     use crate::protocol::Response;
     use crate::protocol::samples::sample_recorded;
@@ -132,6 +152,7 @@ pub(crate) mod samples {
                 }),
             ),
             sample_recorded(25, Event::AgentExtended(sample_extended())),
+            sample_recorded(26, Event::AgentStarted(AgentStarted { pgid: 4242 })),
         ]
     }
 }

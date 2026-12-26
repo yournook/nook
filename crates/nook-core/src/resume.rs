@@ -448,9 +448,7 @@ mod tests {
     use crate::config::Agent;
     use crate::config::event::samples::sample_config;
     use crate::environment::Environment;
-    use crate::event::{
-        AccountUsed, AgentPrompted, Event, ProcessGroupStarted, Retry, StateChanged,
-    };
+    use crate::event::{AccountUsed, AgentPrompted, AgentStarted, Event, Retry, StateChanged};
     use crate::paths::NookDir;
     use crate::pull_request::event::samples::{sample_pull_request, sample_status};
     use crate::resume::in_the_way::stopped_by_account;
@@ -657,11 +655,7 @@ mod tests {
                 agent: "plain".to_owned(),
                 prompt: "First".to_owned(),
             }),
-            Event::ProcessGroupStarted(ProcessGroupStarted {
-                pgid: 7,
-                boot_id: "b007".to_owned(),
-                beside: None,
-            }),
+            Event::AgentStarted(AgentStarted { pgid: 7 }),
             Event::StateChanged(step(TaskState::Running, Trigger::AgentFailed)),
         ];
         for prompt in lost {

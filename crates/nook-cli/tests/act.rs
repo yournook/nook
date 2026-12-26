@@ -105,7 +105,12 @@ impl Fixture {
     fn comparable(&self, id: u64) -> Vec<Value> {
         let events = self.events(id).into_iter();
         events
-            .filter(|event| !matches!(event, Event::ProcessGroupStarted(_)))
+            .filter(|event| {
+                !matches!(
+                    event,
+                    Event::ProcessGroupStarted(_) | Event::AgentStarted(_)
+                )
+            })
             .map(|event| {
                 let json = serde_json::to_string(&event).expect("an event is JSON");
                 let json = json

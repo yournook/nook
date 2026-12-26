@@ -921,6 +921,7 @@ mod tests {
                 pgid,
                 boot_id: crate::recovery::boot_id().unwrap(),
                 beside,
+                leader_started: None,
             };
             let mut store = self.fixture.open();
             let recorded = store.record_process_group(self.task.id, group.clone());

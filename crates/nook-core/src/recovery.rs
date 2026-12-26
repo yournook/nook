@@ -163,7 +163,7 @@ async fn recover_in(
         teardowns,
     } in orphans
     {
-        teardown::stop(teardowns, nook, &project, &mut store, boot.is_some()).await;
+        teardown::stop(teardowns, &mut store, boot.is_some()).await;
         for (task, group) in tasks {
             trim_logs(&nook.task_logs(&project, task.id), &store, &task);
             let left = Left {
@@ -247,7 +247,17 @@ fn find_orphans(
     let mut teardowns = Vec::new();
     for task in store.tasks()? {
         if !task.state.is_active() {
-            teardowns.extend(teardown::find(&store, task, boot)?);
+            let id = task.id;
+            match teardown::find(&store, task, boot) {
+                Ok(teardown) => teardowns.extend(teardown),
+                // The task is over, and others can have an agent that still runs.
+                Err(error) => tracing::error!(
+                    project = project.name.as_str(),
+                    task = %id,
+                    %error,
+                    "could not find out whether a teardown of the task still runs"
+                ),
+            }
             continue;
         }
         let group = store.history(task.id)?.process_group;
@@ -277,6 +287,7 @@ mod tests {
     use nook_test_support::{
         TempHome, TestRepo, kill_process_group, live_processes_in_group, run_until_stopped,
     };
+    use rusqlite::Connection;
     use rustix::process::{Pid, WaitId, WaitIdOptions, waitid};
 
     use super::{REASON, boot_id, recover, recover_in, still_runs};
@@ -287,6 +298,7 @@ mod tests {
     use crate::operation::log;
     use crate::paths::NookDir;
     use crate::store::EventStore;
+    use crate::store::fixture::created;
     use crate::task::{TaskId, TaskState};
     use crate::task_log;
     use crate::transition::Trigger;
@@ -329,6 +341,7 @@ mod tests {
                     pgid,
                     boot_id: boot,
                     beside: None,
+                    leader_started: None,
                 },
             )
             .unwrap();
@@ -371,6 +384,31 @@ mod tests {
         assert_eq!(live_processes_in_group(group.0), Vec::<u32>::new());
     }
 
+    /// An older task can have an event that this Nook cannot read. That is no reason to let the agent
+    /// of another task go on.
+    #[tokio::test]
+    async fn a_task_that_is_over_and_cannot_be_read_does_not_keep_a_group_from_being_stopped() {
+        let home = TempHome::new();
+        let group = group_of_one();
+        let (nook, mut store) = running_task(&home, group.0, boot_id().unwrap());
+        let broken = store.create_task(|_| created("nook/broken")).unwrap().id;
+        let database = Connection::open(nook.database(&"app".parse().unwrap())).unwrap();
+        let sql = "INSERT INTO events (task_id, kind, data, recorded_at) \
+                   VALUES (?1, 'state_changed', '{}', 0)";
+        database.execute(sql, [broken.get()]).unwrap();
+        store.events(broken).unwrap_err();
+        assert!(!store.task(broken).unwrap().state.is_active());
+
+        recover(&nook).await.unwrap();
+
+        assert_eq!(live_processes_in_group(group.0), Vec::<u32>::new());
+        let task = &store.tasks().unwrap()[0];
+        assert_eq!(
+            (task.state, task.reason.as_str()),
+            (TaskState::Error, REASON)
+        );
+    }
+
     #[tokio::test]
     async fn the_agent_is_stopped_with_the_gate_that_ran_before_it_ended() {
         let home = TempHome::new();
@@ -381,6 +419,7 @@ mod tests {
             pgid: gate.0,
             boot_id: boot_id().unwrap(),
             beside: Some(agent.0),
+            leader_started: None,
         };
         store.record_process_group(id, started).unwrap();
         let log = { nook.task_logs(&"app".parse().unwrap(), id) }.join("during-3/check-1.stdout");
@@ -454,6 +493,7 @@ mod tests {
             pgid,
             boot_id: boot.to_owned(),
             beside: None,
+            leader_started: None,
         };
         let says = format!("its process group {} may still run", group.0);
         assert_eq!(still_runs(&of(group.0, "a"), Some("a")), Some(says));
@@ -485,6 +525,7 @@ mod tests {
             pgid: child.id(),
             boot_id: "a".to_owned(),
             beside: None,
+            leader_started: None,
         };
         assert_eq!(still_runs(&group, Some("a")), None);
         child.wait().unwrap();

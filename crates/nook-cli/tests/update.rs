@@ -471,6 +471,11 @@ fn without_another_address_the_files_are_those_of_one_release_on_github() {
 /// Starts a task whose agent waits for the file `go`, and then has a gate. Returns `nook`, which
 /// waits for the result, once the agent runs.
 fn start_task(machine: &Machine, go: &Path) -> Child {
+    start_task_with(machine, go, machine.command(machine.installed()))
+}
+
+/// Like [`start_task`], with `run` as the `nook` that starts the daemon.
+fn start_task_with(machine: &Machine, go: &Path, mut run: Command) -> Child {
     let agent = FakeAgent::new()
         .step(Step::RecordArgs)
         .step(Step::WaitForFile(go.to_owned()))
@@ -485,7 +490,6 @@ fn start_task(machine: &Machine, go: &Path) -> Child {
     ));
     repo.commit("initial commit");
     machine.home.register_project("app", repo.path());
-    let mut run = machine.command(machine.installed());
     let run = run
         .args(["run", "a prompt", "--wait"])
         .current_dir(repo.path())
@@ -522,6 +526,32 @@ fn the_steps_of_an_active_task_still_start_after_going_back_to_an_older_version(
     let result = succeeded(&run.wait_with_output().expect("nook should end"));
     assert!(result.contains("task 1 passed"), "{result}");
     machine.wait_for_daemon_of(OLD, before);
+}
+
+/// The login shell and the recovery can take many seconds, in which an update can end.
+#[test]
+fn the_steps_start_also_if_another_version_took_the_place_while_the_daemon_started() {
+    let machine = Machine::new();
+    let _stop = StopDaemon(&machine.home);
+    let older = machine.path("older");
+    machine.place_text("#!/bin/sh\nexit 2\n", &older);
+    let shell = machine.path("shell");
+    let replaces = format!(
+        "#!/bin/sh\nmv -f '{}' '{}'\nexec /bin/sh \"$@\"\n",
+        older.display(),
+        machine.installed().display()
+    );
+    machine.place_text(&replaces, &shell);
+    let go = machine.path("go");
+    fs::write(&go, "").expect("the file should be written");
+    let mut run = machine.command(machine.installed());
+    run.env("SHELL", &shell);
+
+    let run = start_task_with(&machine, &go, run);
+
+    let result = succeeded(&run.wait_with_output().expect("nook should end"));
+    assert!(result.contains("task 1 passed"), "{result}");
+    assert!(!older.exists(), "the shell did not run");
 }
 
 #[test]

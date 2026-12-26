@@ -359,6 +359,28 @@ fn a_resumed_agent_that_fails_after_it_started_ends_in_an_error() {
 }
 
 #[test]
+fn an_agent_gets_what_was_asked_while_its_command_was_missing() {
+    let fixture = Fixture::new();
+    let _stop = StopDaemon(&fixture.home);
+    fixture.run_one_that_fails();
+    let away = fixture.home.path().join("away");
+    fs::rename(fixture.agent.path(), &away).expect("the agent should move");
+    fixture.nook(&["task", "resume", "1", "Keep the old name."], 0);
+    let ended = fixture.wait_for_state(1, "error");
+    let reason = ended["reason"].as_str().expect("it has a reason");
+    assert!(reason.contains("could not start"), "{reason}");
+    fs::rename(&away, fixture.agent.path()).expect("the agent should move back");
+
+    fixture.agent.will_call(&[bash("rm bad; echo x > added")]);
+    fixture.nook(&["task", "resume", "1"], 0);
+
+    fixture.wait_for_state(1, "passed");
+    let said = fixture.agent.remembered().pop();
+    let said = said.expect("something was said");
+    assert!(said.contains("Keep the old name."), "{said}");
+}
+
+#[test]
 fn a_resumed_agent_did_not_stop_at_the_limit_of_the_run_before() {
     let fixture = Fixture::new();
     let _stop = StopDaemon(&fixture.home);

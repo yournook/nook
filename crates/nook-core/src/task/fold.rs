@@ -209,6 +209,7 @@ impl Task {
             | Event::WorktreePrepared(_)
             | Event::AgentPrompted(_)
             | Event::AgentExtended(_)
+            | Event::AgentStarted(_)
             | Event::ChecksPlanned(_)
             | Event::SignalsFound(_)
             | Event::RiskJudged(_)

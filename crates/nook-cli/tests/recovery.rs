@@ -222,6 +222,7 @@ fn crashing_daemon_fixture() {
                     pgid,
                     boot_id: boot_id().expect("the boot ID should be read"),
                     beside: None,
+                    leader_started: None,
                 },
             )
             .expect("the group should be recorded");

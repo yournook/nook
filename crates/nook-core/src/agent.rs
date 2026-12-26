@@ -1022,6 +1022,17 @@ mod tests {
         untouched: bool,
         talks: bool,
     ) -> Vec<String> {
+        left_after_start(kind, steps, untouched, talks, true).await
+    }
+
+    /// Like [`left_after`], but the command of the agent is missing unless it `is_there`.
+    async fn left_after_start(
+        kind: Option<Kind>,
+        steps: &[Step],
+        untouched: bool,
+        talks: bool,
+        is_there: bool,
+    ) -> Vec<String> {
         let (fixture, home) = (Fixture::new(), TempHome::new());
         let mut store = fixture.open();
         let repo = TestRepo::init(home.path().join("repo"));
@@ -1042,6 +1053,9 @@ mod tests {
         };
         let script = { steps.iter().map(tells) }.fold(FakeAgent::new(), FakeAgent::step);
         let script = script.write_to(home.path());
+        if !is_there {
+            fs::remove_file(script.path()).unwrap();
+        }
         let agent = Agent {
             name: "fake".to_owned(),
             kind,
@@ -1116,6 +1130,16 @@ mod tests {
                 let left = left_after(kind, &steps, untouched, talks).await;
                 let expected: &[&str] = if is_left { &["a"] } else { &[] };
                 assert_eq!(left, expected, "{kind:?} {steps:?} {untouched} {talks}");
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn an_agent_whose_command_is_missing_did_not_get_the_prompt() {
+        for kind in [None, Some(Kind::new(&OTHER_AGENT))] {
+            for (talks, untouched) in [(false, false), (true, false), (true, true)] {
+                let left = left_after_start(kind, &[], untouched, talks, false).await;
+                assert_eq!(left, ["a"], "{kind:?} {talks} {untouched}");
             }
         }
     }

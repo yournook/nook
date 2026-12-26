@@ -22,8 +22,9 @@ use tokio::time::{Instant, sleep};
 use crate::Error;
 use crate::account::InUse;
 use crate::environment::{CheckVariables, Environment, TaskVariables};
-use crate::event::{ProcessGroupStarted, ProcessesLeft};
+use crate::event::{AgentStarted, ProcessGroupStarted, ProcessesLeft};
 use crate::launch::{Launch, Launched, Output, never_ran};
+use crate::left::group;
 use crate::project::ProjectName;
 use crate::recovery::boot_id;
 use crate::store::EventStore;
@@ -65,6 +66,8 @@ pub(crate) struct StepCommand<'h> {
     /// Gets the ID of the process group once it is recorded, for whoever lets other processes join
     /// it. Dropped without one if the step does not start.
     pub(crate) started: Option<oneshot::Sender<u32>>,
+    /// Whether to record when its process started, see [`ProcessGroupStarted::leader_started`].
+    pub(crate) names_leader: bool,
 }
 
 impl StepCommand<'static> {
@@ -79,6 +82,7 @@ impl StepCommand<'static> {
             is_agent: false,
             beside: None,
             started: None,
+            names_leader: false,
             account: None,
         }
     }
@@ -154,6 +158,7 @@ impl Surroundings<'_> {
             account: None,
             beside: None,
             started: None,
+            names_leader: false,
         })
     }
 }
@@ -189,7 +194,7 @@ pub(crate) struct Ended {
 ///
 /// Its process group is recorded, so that the next daemon can stop it after a
 /// crash. The command runs only after that, see [`launch`](crate::launch). It never runs if the
-/// group cannot be recorded, or if `cancel` has completed by then.
+/// group cannot be recorded, or if `cancel` has completed by then. That an agent runs is recorded too.
 ///
 /// What still runs although the group was stopped is recorded too, and goes on.
 ///
@@ -216,6 +221,7 @@ pub(crate) async fn run(
         account: _in_use,
         beside,
         started: tell,
+        names_leader,
     } = command;
     // Read before the process starts, so that a failure leaves no process.
     let boot_id =
@@ -226,6 +232,12 @@ pub(crate) async fn run(
         pgid,
         boot_id,
         beside,
+        // It still waits, so it is there to be asked about.
+        leader_started: if names_leader {
+            group::started(pgid).await
+        } else {
+            None
+        },
     };
     let recorded = store.record_process_group(id, group);
     // The command does not run while its group is being recorded, so that is not its time.
@@ -234,6 +246,13 @@ pub(crate) async fn run(
         Ok(()) => {
             let begins = || {
                 tracing::info!(task = %id, pgid, "started a step");
+                // Without the event, the agent counts as one that never got its text, and the next
+                // one is told it once more. That is no reason to stop this one.
+                if is_agent
+                    && let Err(error) = store.record_agent_started(id, AgentStarted { pgid })
+                {
+                    tracing::error!(task = %id, %error, "could not record that the agent runs");
+                }
                 // The step goes on if nobody wants to know it anymore.
                 let _ = tell.map(|tell| tell.send(pgid));
             };

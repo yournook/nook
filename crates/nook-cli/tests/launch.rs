@@ -374,6 +374,41 @@ fn a_gate_of_a_trial_that_is_not_recorded_does_not_run_after_a_crash() {
     wait_until(LONG, || (!database.exists()).then_some(()).ok_or("there"));
 }
 
+/// The system loads such a library into each program that it does not protect, so `nook` could not
+/// start before the setup has built it.
+#[test]
+fn a_library_that_the_setup_has_yet_to_build_is_not_loaded_into_nook() {
+    let home = TempHome::new();
+    let _stop = StopDaemon(&home);
+    let repo = TestRepo::init(home.path().join("repo"));
+    repo.set_user();
+    let library = home.path().join("library");
+    let ran = home.path().join("ran");
+    let says = |name: &str| format!("echo $NAMED {name} >> '{}'", ran.display());
+    repo.write_nook_toml(&format!(
+        "[env]\nDYLD_INSERT_LIBRARIES = \"{0}\"\nLD_PRELOAD = \"{0}\"\nNAMED = \"the\"\n\
+         [[agent]]\nname = \"sh\"\ncommand = \"/bin/sh\"\n\
+         args = [\"-c\", \"{1}; echo x > work\", \"{{prompt}}\"]\n\
+         [worktree]\nsetup = \"{2}\"\n\
+         [[gate]]\nname = \"test\"\ncommand = \"{3}\"\n",
+        library.display(),
+        says("agent"),
+        says("setup"),
+        says("gate"),
+    ));
+    repo.commit("initial commit");
+    home.register_project("app", repo.path());
+
+    let mut run = home.command(env!("CARGO_BIN_EXE_nook"));
+    run.args(["run", "do it", "--wait"])
+        .current_dir(repo.path());
+    let output = run.output().expect("nook should run");
+
+    assert_eq!(output.status.code(), Some(0), "{output:?}");
+    let ran = fs::read_to_string(ran).expect("the commands ran");
+    assert_eq!(ran, "the setup\nthe agent\nthe gate\n");
+}
+
 #[test]
 fn a_command_whose_process_group_cannot_be_recorded_does_not_run_and_the_task_says_why() {
     for (more, before) in [
@@ -393,6 +428,24 @@ fn a_command_whose_process_group_cannot_be_recorded_does_not_run_and_the_task_sa
         let reason = details["reason"].as_str().expect("there is a reason");
         assert!(reason.contains("database or disk is full"), "{reason}");
     }
+}
+
+/// Its group is recorded, so it is no danger. At worst, the next agent is told its text once more.
+#[test]
+fn an_agent_goes_on_if_it_cannot_be_recorded_that_it_runs() {
+    let fixture = Fixture::new();
+    let _stop = StopDaemon(&fixture.home);
+    let database = Connection::open(fixture.database()).expect("the database should open");
+    let trigger = format!(
+        "CREATE TRIGGER held BEFORE INSERT ON events \
+         WHEN NEW.kind = 'agent_started' BEGIN {FAIL}; END"
+    );
+    let created = database.execute_batch(&trigger);
+    created.expect("the trigger should be created");
+
+    fixture.nook(&["run", "do it", "--wait"], 0);
+
+    assert_eq!(fixture.ran(), PASSED);
 }
 
 #[test]

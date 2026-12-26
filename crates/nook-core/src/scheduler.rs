@@ -467,10 +467,9 @@ impl Scheduler {
         session: (Host, changes::Shared),
     ) {
         tracing::info!(project = project.as_str(), task = %task.id, "started the task");
-        if let Err(error) = self
-            .run_to_end(&project, &task, loaded, &interrupted, session)
-            .await
-        {
+        // The future of a whole run is large.
+        let runs = Box::pin(self.run_to_end(&project, &task, loaded, &interrupted, session));
+        if let Err(error) = runs.await {
             tracing::error!(
                 project = project.as_str(),
                 task = %task.id,
@@ -953,13 +952,14 @@ mod tests {
         let store = app.open_store();
         let mut recorded = scheduler.0.stores.subscribe();
         let id = app.request().await;
-        // Nothing else is recorded before the step ends.
+        // Nothing else is recorded before the step ends. That an agent runs comes after its group.
+        let is_last = |event: &Event| match during {
+            TaskState::Running => matches!(event, Event::AgentStarted(_)),
+            _ => matches!(event, Event::ProcessGroupStarted(_)),
+        };
         let step_runs = async {
             while store.task(id).unwrap().state != during
-                || !matches!(
-                    store.events(id).unwrap().last().unwrap().event,
-                    Event::ProcessGroupStarted(_)
-                )
+                || !is_last(&store.events(id).unwrap().last().unwrap().event)
             {
                 recorded.changed().await.unwrap();
             }

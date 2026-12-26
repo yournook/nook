@@ -1,13 +1,13 @@
-use std::fs;
-use std::path::Path;
+use std::fs::{self, File};
+use std::path::{Path, PathBuf};
 use std::process::Stdio;
 
-use nook_test_support::{TempHome, is_live_process, write_executable};
+use nook_test_support::{TempHome, is_live_process, waiter, write_executable};
 use pty_process::Pty;
 use tokio::io::AsyncWriteExt as _;
 use tokio::process::Command;
 
-use super::{Launch, Launched, Output, never_ran};
+use super::{Launch, Launched, Output, message, never_ran};
 use crate::error::describe;
 use crate::spawn;
 use crate::supervisor::{Spawned, Supervisor};
@@ -142,6 +142,89 @@ async fn a_command_on_a_terminal_sees_nothing_of_the_wait() {
     }
 }
 
+/// What `env` prints in `home` with `variables`, in the lines of each run: once with the wait in the
+/// program `nook` and once without.
+async fn environments(home: &TempHome, nook: PathBuf, variables: &[(&str, &str)]) -> [String; 2] {
+    let mut printed = [const { String::new() }; 2];
+    for (waits, printed) in [true, false].into_iter().zip(&mut printed) {
+        let path = home.path().join("printed");
+        let file = || Stdio::from(File::create(&path).unwrap());
+        let mut env = command("env", &[], home.path());
+        env.envs(variables.iter().copied());
+        let process = if waits {
+            let output = Output::To([file(), Stdio::null()]);
+            let supervisor = Supervisor::with_program(nook.clone());
+            let (process, launch) = supervisor.launch(&env, output, false).unwrap();
+            assert!(matches!(launch.let_go().await.unwrap(), Launched::Runs));
+            process
+        } else {
+            env.stdout(file()).stderr(Stdio::null());
+            Supervisor::new().spawn(env, None).unwrap()
+        };
+        assert!(process.wait().await.unwrap().success());
+        *printed = fs::read_to_string(&path).unwrap();
+    }
+    printed
+}
+
+/// Some variables let the system load a library into each program that starts. It can be one that
+/// the setup has yet to build, and it is code of the project.
+#[tokio::test]
+async fn the_variables_of_the_command_reach_the_command_and_not_nook() {
+    let home = TempHome::new();
+    let seen = home.path().join("seen");
+    let nook = home.path().join("nook");
+    let script = format!(
+        "#!/bin/sh\nenv > '{}'\nOF_NOOK=1 exec '{}' \"$@\"\n",
+        seen.display(),
+        waiter().display()
+    );
+    write_executable(&nook, &script);
+    let variables = [
+        ("DYLD_INSERT_LIBRARIES", "/no/such/library"),
+        ("LD_PRELOAD", "/no/such/library"),
+        ("EMPTY", ""),
+        ("LINES", "one\ntwo=2"),
+    ];
+
+    let [waited, direct] = environments(&home, nook, &variables).await;
+
+    assert_eq!(waited, direct);
+    assert!(waited.lines().any(|line| line == "EMPTY="), "{waited}");
+    let seen = fs::read_to_string(seen).unwrap();
+    for (name, _) in variables {
+        assert!(!seen.contains(name), "{seen}");
+    }
+}
+
+/// More than a socket takes at once.
+#[tokio::test]
+async fn a_command_gets_a_large_environment_as_it_is() {
+    let home = TempHome::new();
+    let value = "x".repeat(100_000);
+    let variables = ["A", "B", "C", "D", "E"].map(|name| (name, value.as_str()));
+
+    let [waited, direct] = environments(&home, waiter(), &variables).await;
+
+    assert!(waited == direct && waited.len() > 500_000);
+}
+
+#[tokio::test]
+async fn a_process_that_gets_only_a_part_of_the_environment_never_runs_its_command() {
+    let home = TempHome::new();
+    let mut touch = command("touch", &["ran"], home.path());
+    touch.env("A", "x");
+    let whole = message(touch.as_std()).unwrap();
+    for len in 0..whole.len() {
+        let (process, launch) = launch(&touch, null());
+        // It is so little that there is room.
+        rustix::io::write(&launch.socket, &whole[..len]).unwrap();
+        drop(launch);
+        assert_eq!(process.wait().await.unwrap().code(), Some(1), "{len}");
+        assert!(!home.path().join("ran").exists(), "{len}");
+    }
+}
+
 #[tokio::test]
 async fn a_process_that_is_not_let_go_ends_and_never_runs_its_command() {
     let home = TempHome::new();
@@ -167,13 +250,26 @@ async fn a_command_that_cannot_start_has_the_error_that_it_has_without_the_wait(
     let locked = home.path().join("locked");
     fs::write(&locked, "").unwrap();
     let gone = home.path().join("gone");
-    for (program, dir, says) in [
-        ("no-such-program", home.path(), "(os error 2)"),
-        ("/no/such/program", home.path(), "(os error 2)"),
-        (locked.to_str().unwrap(), home.path(), "(os error 13)"),
-        ("true", &gone, "(os error 2)"),
+    // More than any system lets a program have.
+    let huge = "x".repeat(8 << 20);
+    for (program, dir, variable, says) in [
+        ("no-such-program", home.path(), "", "(os error 2)"),
+        ("/no/such/program", home.path(), "", "(os error 2)"),
+        (locked.to_str().unwrap(), home.path(), "", "(os error 13)"),
+        ("true", &gone, "", "(os error 2)"),
+        ("true", home.path(), &huge, "(os error 7)"),
+        (
+            "true",
+            home.path(),
+            "a\0b",
+            "nul byte found in provided data",
+        ),
     ] {
-        let command = || command(program, &[], dir);
+        let command = || {
+            let mut command = command(program, &[], dir);
+            command.env("A", variable);
+            command
+        };
         let direct = Supervisor::new().spawn(command(), None).unwrap_err();
         let waited = match Supervisor::new().launch(&command(), null(), false) {
             Ok((process, launch)) => {

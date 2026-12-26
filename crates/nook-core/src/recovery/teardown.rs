@@ -4,19 +4,18 @@
 //! in the worktree, where the next teardown of the task would run beside it.
 //!
 //! Its record can also be old: the teardown can have ended long ago, and the worktree stayed, for
-//! example because it was locked. The ID of its process group can be that of another one by then. So
-//! the group is stopped only if a process in it works in the directories of the task. If none does,
-//! the group may be the teardown or not. Then its processes are recorded as left running.
+//! example because it was locked. The ID of its process group can be that of another one by then, such
+//! as a shell of a person that works in the worktree. So the group is stopped only if the process that
+//! leads it is the one that Nook started, which its ID and the time of its start tell
+//! ([`ProcessGroupStarted::leader_started`]). Otherwise the group may be the teardown or not, also if
+//! its leader has ended. Then nothing is stopped, and its processes are recorded as left running.
 
 #[cfg(test)]
 mod tests;
 
 use crate::Error;
 use crate::event::{Event, LeftProcess, ProcessGroupStarted, ProcessesLeft};
-use crate::left::group::{processes_in, works_for};
-use crate::left::stop::Owner;
-use crate::paths::NookDir;
-use crate::project::ProjectName;
+use crate::left::group::processes_in;
 use crate::store::EventStore;
 use crate::supervisor::{GRACE, ProcessGroup, terminate};
 use crate::task::Task;
@@ -61,44 +60,43 @@ fn last_group(events: impl Iterator<Item = Event>) -> Option<ProcessGroupStarted
     last
 }
 
-/// Stops each of `teardowns` that still runs, or records in the `store` of `project` that it may.
-/// If the ID of this boot is not known, nothing is stopped.
-pub(super) async fn stop(
-    teardowns: Vec<Teardown>,
-    nook: &NookDir,
-    project: &ProjectName,
-    store: &mut EventStore,
-    knows_boot: bool,
-) {
+/// Stops each of `teardowns` that still runs, or records in `store` that it may. If the ID of this
+/// boot is not known, nothing is stopped.
+pub(super) async fn stop(teardowns: Vec<Teardown>, store: &mut EventStore, knows_boot: bool) {
     for teardown in teardowns {
-        teardown.stop(nook, project, store, knows_boot).await;
+        teardown.stop(store, knows_boot).await;
     }
 }
 
+/// Whether one of `processes` is the leader of the group that was `recorded`, and not another one
+/// that got its ID later.
+fn has_leader(processes: &[LeftProcess], recorded: &ProcessGroupStarted) -> bool {
+    recorded.leader_started.is_some()
+        && processes.iter().any(|process| {
+            process.pid == recorded.pgid && process.started == recorded.leader_started
+        })
+}
+
 impl Teardown {
-    async fn stop(
-        self,
-        nook: &NookDir,
-        project: &ProjectName,
-        store: &mut EventStore,
-        knows_boot: bool,
-    ) {
-        let Self { task, group } = self;
-        let Some(group) = ProcessGroup::orphan(group.pgid).filter(ProcessGroup::may_run) else {
+    async fn stop(self, store: &mut EventStore, knows_boot: bool) {
+        let Self {
+            task,
+            group: recorded,
+        } = self;
+        let Some(group) = ProcessGroup::orphan(recorded.pgid).filter(ProcessGroup::may_run) else {
             return;
         };
         let pgid = group.id();
         let mut runs = processes_in(&group).await;
-        if knows_boot && let Ok(processes) = &runs {
-            let temporary = nook.task_tmp(project, task.id);
-            let owner = Owner::new(task.id.into(), &task.worktree, &temporary, Vec::new());
-            if works_for(&owner, processes).await {
-                tracing::info!(task = %task.id, pgid, "stopping the teardown of an earlier daemon");
-                if let Err(error) = terminate(vec![group.clone()], GRACE).await {
-                    tracing::error!(task = %task.id, %error, "could not stop a teardown");
-                }
-                runs = processes_in(&group).await;
+        if knows_boot
+            && let Ok(processes) = &runs
+            && has_leader(processes, &recorded)
+        {
+            tracing::info!(task = %task.id, pgid, "stopping the teardown of an earlier daemon");
+            if let Err(error) = terminate(vec![group.clone()], GRACE).await {
+                tracing::error!(task = %task.id, %error, "could not stop a teardown");
             }
+            runs = processes_in(&group).await;
         }
         let processes = runs.unwrap_or_else(|error| {
             tracing::warn!(task = %task.id, %error, "could not find the processes of a teardown");

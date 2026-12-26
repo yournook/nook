@@ -336,7 +336,7 @@ impl Owner {
 
     /// Whether each process in `ids` works in the places of the task, by its ID, without those
     /// of which the system does not say where they work, also when it is asked again.
-    pub(super) async fn which_are_here(
+    async fn which_are_here(
         &self,
         mut ids: Vec<u32>,
         working_dirs: impl AsyncFn(Vec<u32>) -> io::Result<HashMap<u32, PathBuf>>,

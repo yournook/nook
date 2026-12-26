@@ -1002,11 +1002,22 @@ of sockets, and the process has its end as its standard input until then. If the
 the group could not be recorded, the process reads the end of the input and exits. The command then
 never ran.
 
+So a recorded group does not say that its command ran. For an agent, Nook records that on its own,
+once the command runs. What you wrote for an agent that never ran is for the next one.
+
 **What the command sees of it.** Nothing, on either system. `exec` keeps the process ID, the group,
 the session, the terminal with its size and the input that was typed already, the environment, and
 the directory. The standard input is replaced, and the sockets close. The signals and their mask
 are as after any other start, because the standard library resets them before `exec`. The error for a
 command that does not exist is the same, because the process sends its number to the daemon.
+
+**What `nook` sees of the command.** Not its environment. macOS loads the libraries in
+`DYLD_INSERT_LIBRARIES` into each program that it does not protect, and Linux those in `LD_PRELOAD`
+into each one that is linked dynamically. That would be code of the project in `nook`. If the setup
+has yet to build the library, macOS ends `nook` with signal 6, so the setup could never start. So
+`nook` waits without any variable, and gets those of the command through the socket, together with the
+word to go on. It is all or nothing: if a part is missing, the command does not run. As arguments, every
+user of the computer could read them with `ps`.
 
 **What it costs.** `/usr/bin/true` from its start to its exit, 400 times each, in turn:
 
@@ -1014,6 +1025,10 @@ command that does not exist is the same, because the process sends its number to
 | --- | --- | --- |
 | Started directly | 1.1 ms | 1.2 ms |
 | Through `nook`, built for a release | 3.7 ms | 4.0 ms |
+
+This was before the environment went through the socket. With the small program of the unit tests in
+place of `nook`, 60 variables of 90 bytes made a start less than 0.1 ms slower than none. A teardown
+also waits for one call of `ps` on macOS, which says when its process started.
 
 **Why `nook` waits and not the process that `fork` made.** That one still has every file of the
 daemon, such as its lock and the sockets of other steps, so a daemon that dies would not be noticed.
@@ -1023,17 +1038,23 @@ waits would change variables such as `SHLVL`, and a missing command would be an 
 **The program** has to be that of the daemon. While tasks run, an update or a rollback can put
 another version in its place, and `brew upgrade` deletes it. An older version cannot wait. On
 Linux, `/proc/self/exe` leads to the file of the daemon also after that. macOS has nothing like it, so
-the daemon gives its file a second name when it starts, `~/.nook/daemon-nook`, which keeps the file.
-It is a hard link and takes no space of its own. If `~/.nook` is on another disk, it is a copy. If
-neither can be made, the log says so, and the path of `nook` is used. If no program that can wait is
-there, the step fails, and the reason of the task says so.
+the daemon gives its file a second name, `~/.nook/daemon-nook`, which keeps the file. It is a hard link
+and takes no space of its own. If `~/.nook` is on another disk, it is a copy. The daemon does this
+first of all, because your login shell and the tasks of an earlier daemon can then take many seconds.
+If neither can be made, as on a full disk, the log says so, and the path of `nook` is used. If a program
+that cannot wait is there later, the step fails, and the reason of the task says so. If the file is gone
+already when the daemon starts, the daemon ends with an error, because no step could start. The next
+command starts a daemon from the `nook` that is there by then.
 
 **If something kills the process while it waits,** such as the system when memory is short, the
 command never ran. So this is an error of the task and not a gate or a setup that failed.
 
 **A teardown that was running already** at the crash is stopped by the next daemon too. Its task was
 over before it began, so no active task leads to it, and its record can be old. The teardown can have
-ended long ago while the worktree stayed, and another program can have the ID of its group. So the
-next daemon stops the group only if one of its processes works in the worktree or in the directory
-for the temporary files of the task. If none does, the group goes on, and the task lists its processes
-under `still ran afterwards`. The teardown runs again when the worktree is removed the next time.
+ended long ago while the worktree stayed, and another program can have the ID of its group, such as a
+shell that you opened in the worktree. So Nook records when the process that leads the group of a
+teardown started, while that still waits. It stays the same after `exec`. The next daemon stops the
+group only if its leader has the same ID and the same start. The time of the record would not do, because
+the clock can be set. If the leader has ended, or the system did not say when it started, nothing is
+stopped, and the task lists the processes of the group under `still ran afterwards`. The teardown runs
+again when the worktree is removed the next time.

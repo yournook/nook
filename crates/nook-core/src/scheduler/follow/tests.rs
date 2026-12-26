@@ -32,6 +32,7 @@ use crate::transition::Trigger;
 
 mod agent;
 mod asked;
+mod at_once;
 mod away;
 mod branch;
 mod built_on;

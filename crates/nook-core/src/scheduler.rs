@@ -152,6 +152,8 @@ struct Inner {
     /// Which tasks have the ends of their failed checks read from GitHub, and how often that
     /// was tried.
     job_ends: Mutex<rerun::Reading>,
+    /// Which answers of GitHub about pull requests were taken in.
+    questions: Mutex<follow::Questions>,
 }
 
 /// The tasks that are running.
@@ -271,6 +273,7 @@ impl Scheduler {
             restart: Notify::new(),
             issues: Mutex::new(()),
             job_ends: Mutex::default(),
+            questions: Mutex::default(),
         }))
     }
 

@@ -659,8 +659,8 @@ async fn a_slow_answer_about_jobs_holds_up_nothing_else() {
     fixture.round().await;
     fixture.round().await;
     assert_eq!(fixture.problems(), [CUT_OFF]);
-    // The late answer did not bring the old status back. So the job was asked for once more,
-    // and never by two at once.
+    // The late answer did not bring the old status back, and it was not lost. So GitHub was
+    // asked once about the job and once about the others of its run.
     assert!(fixture.status().is_draft);
-    assert_eq!(fixture.job_requests().len(), 4);
+    assert_eq!(fixture.job_requests().len(), 2);
 }

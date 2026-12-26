@@ -181,6 +181,14 @@ lose_answer() {
         exit 1
     fi
 }
+# Comes after an answer was written. Who asked has it only once this gh has ended.
+hold_answer() {
+    if mv "$dir/holds-answer" "$dir/holding.$$" 2> /dev/null; then
+        held="$dir/held-$(cat "$dir/holding.$$")"
+        mv "$dir/holding.$$" "$held"
+        {wait_while_it_is_held}
+    fi
+}
 # Ends with what the file $1 says, if there is one.
 unless_refused() {
     if [ -e "$dir/$1" ]; then
@@ -275,6 +283,7 @@ graphql)
     esac
     if [ -z "$errors" ]; then
         printf '}}'
+        hold_answer
         exit
     fi
     printf '},"errors":[%s]}' "$errors"
@@ -299,6 +308,7 @@ graphql)
         exit 1
     fi
     cat "$log"
+    hold_answer
     ;;
 'repos/yournook/app/actions/runs/'*'/rerun-failed-jobs')
     [ "$5 $6" = '--method POST' ]
@@ -710,8 +720,10 @@ impl FakeGitHub {
             let hangs = wait_while_exists("\"$dir/hangs\"");
             let jobs_hang = wait_while_exists("\"$dir/hangs-jobs\"");
             let holds = wait_while_exists("'{dir}/holds-pushes'");
+            let is_held = wait_while_exists("\"$held\"");
             let text = text
                 .replace("{wait_while_it_hangs}", &hangs)
+                .replace("{wait_while_it_is_held}", &is_held)
                 .replace("{wait_while_jobs_hang}", &jobs_hang)
                 .replace("{wait_while_pushes_are_held}", &holds)
                 .replace("{dir}", path);
@@ -1386,6 +1398,29 @@ impl FakeGitHub {
         self.set("hangs", hang.then_some(""));
     }
 
+    /// Lets the next question about pull requests, or for the log of a job, be answered with
+    /// what is true when it is asked, but only once [`hand_out`](Self::hand_out) is called with
+    /// `name`. The answer waits as soon as [`held`](Self::held) is there. Questions that come
+    /// later are answered meanwhile.
+    pub fn hold_next_answer(&self, name: &str) {
+        self.set("holds-answer", Some(name));
+    }
+
+    /// The file that is there while the answer `name` waits.
+    #[must_use]
+    pub fn held(&self, name: &str) -> PathBuf {
+        self.dir.join(format!("held-{name}"))
+    }
+
+    /// Gives the answer `name` to who asked.
+    ///
+    /// # Panics
+    ///
+    /// Panics if it does not wait.
+    pub fn hand_out(&self, name: &str) {
+        fs::remove_file(self.held(name)).expect("the answer should wait");
+    }
+
     /// The branch of pull request `number`.
     fn head(&self, number: u64) -> String {
         fs::read_to_string(self.part(number, "head")).expect("the pull request should exist")
@@ -1454,6 +1489,11 @@ impl Drop for FakeGitHub {
         let _ = fs::remove_file(self.dir.join("holds-pushes"));
         let _ = fs::remove_file(self.dir.join("hangs"));
         let _ = fs::remove_file(self.dir.join("hangs-jobs"));
+        for file in fs::read_dir(&self.dir).into_iter().flatten().flatten() {
+            if file.file_name().to_string_lossy().starts_with("held-") {
+                let _ = fs::remove_file(file.path());
+            }
+        }
     }
 }
 

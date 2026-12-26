@@ -86,20 +86,28 @@ impl EventStore {
         })
     }
 
-    /// Records the new `status` of `pull_request`, which was made from what `task` says. If
-    /// something else became known about it meanwhile, that stays, and GitHub is asked again
-    /// in the next round.
+    /// Records the new `status` of the pull request of `task`, which was made from what `task`
+    /// says about it, if `is_wanted` then.
+    ///
+    /// Returns `false` and records nothing if something else became known about the pull
+    /// request meanwhile. The caller has to make the status anew from that, so that neither
+    /// of the two is lost.
     pub(crate) fn record_pull_request_status(
         &mut self,
         task: &Task,
-        pull_request: &PullRequest,
         status: PullRequestStatus,
-    ) -> Result<(), Error> {
+        is_wanted: impl FnOnce() -> bool,
+    ) -> Result<bool, Error> {
         let event = Event::PullRequestObserved(Box::new(status));
+        let mut is_up_to_date = false;
         self.record_if(task.id, vec![event], |now| {
-            now.pull_request.as_ref() == Some(pull_request)
+            is_up_to_date = now.pull_request == task.pull_request
                 && now.pull_request_status == task.pull_request_status
-        })
+                && now.pull_request_unreachable == task.pull_request_unreachable
+                && now.state.is_closed() == task.state.is_closed();
+            is_up_to_date && is_wanted()
+        })?;
+        Ok(is_up_to_date)
     }
 
     /// Records that Nook could not push a task on its own, unless the task is not Passed
@@ -226,12 +234,13 @@ pub(crate) mod samples {
 
 #[cfg(test)]
 mod tests {
+    use super::samples::{sample_pull_request, sample_status, sample_unreachable};
     use super::{PullRequest, PushFailed};
     use crate::event::CommitRecorded;
     use crate::protocol::Response;
     use crate::store::fixture::{Fixture, change, created};
     use crate::subscription::LiveTasks;
-    use crate::task::TaskState;
+    use crate::task::{Task, TaskState};
 
     /// The task moves on while Nook tries to push it, so the failure can come too late.
     #[test]
@@ -276,6 +285,52 @@ mod tests {
             }
             assert_eq!(live.task(id), Some(&task), "{state:?}");
         }
+    }
+
+    #[test]
+    fn a_status_is_made_anew_if_something_else_became_known_about_the_pull_request() {
+        let fixture = Fixture::new();
+        let mut store = fixture.open();
+        let id = store.create_task(|_| created("nook/1")).unwrap().id;
+        store
+            .record_pull_request(id, sample_pull_request())
+            .unwrap();
+        let now = store.task(id).unwrap();
+        for seen in [
+            Task {
+                pull_request: None,
+                ..now.clone()
+            },
+            Task {
+                pull_request_status: Some(sample_status()),
+                ..now.clone()
+            },
+            Task {
+                pull_request_unreachable: Some(sample_unreachable()),
+                ..now.clone()
+            },
+            Task {
+                state: TaskState::Dropped,
+                ..now.clone()
+            },
+        ] {
+            let ask = || panic!("it does not matter whether it is wanted");
+            let recorded = store.record_pull_request_status(&seen, sample_status(), ask);
+            assert!(!recorded.unwrap());
+        }
+
+        // Whatever else the task does has nothing to do with it.
+        let seen = Task {
+            state: TaskState::Running,
+            ..now.clone()
+        };
+        let mut record = |is_wanted| {
+            let recorded = store.record_pull_request_status(&seen, sample_status(), || is_wanted);
+            assert!(recorded.unwrap());
+            store.task(id).unwrap().pull_request_status
+        };
+        assert_eq!(record(false), None);
+        assert_eq!(record(true), Some(sample_status()));
     }
 
     #[test]

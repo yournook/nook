@@ -18,9 +18,10 @@ use crate::github::GitHub;
 use crate::project::ProjectName;
 use crate::pull_request::rerun::{is_refusal, runs_of};
 use crate::pull_request::{
-    PullRequestCheckOutcome, PullRequestStatus, RerunAnswer, no_open_pull_request, repository_with,
-    take_job_ends,
+    Job, PullRequestCheckOutcome, PullRequestStatus, RerunAnswer, no_open_pull_request,
+    repository_with, take_job_ends,
 };
+use crate::store::EventStore;
 use crate::task::{Task, TaskId};
 
 /// How often the end of a job is asked for while its pull request is followed.
@@ -177,6 +178,7 @@ impl Scheduler {
         };
         let github = self.github_at(&repository);
         let mut status = status.clone();
+        let mut found = Vec::new();
         let mut failed = None;
         let mut jobs: Vec<u64> = status.checks.iter().filter_map(|check| check.job).collect();
         let tries = |job: &u64| {
@@ -195,7 +197,10 @@ impl Scheduler {
                 continue;
             }
             match github.jobs_beside(job) {
-                Ok(jobs) => take_job_ends(&mut status.checks, &jobs),
+                Ok(jobs) => {
+                    take_job_ends(&mut status.checks, &jobs);
+                    found.push(jobs);
+                }
                 Err(error) => failed = Some(error),
             }
             if lacks_end(&status) {
@@ -207,9 +212,7 @@ impl Scheduler {
                 break;
             }
         }
-        if task.pull_request_status.as_ref() != Some(&status) {
-            store.record_pull_request_status(&task, open, status)?;
-        }
+        while !record_job_ends(&mut store, id, &found)? {}
         failed.map_or(Ok(()), Err)
     }
 
@@ -274,6 +277,23 @@ impl Drop for OneReads<'_> {
     fn drop(&mut self) {
         self.scheduler.job_ends().tasks.remove(self.key);
     }
+}
+
+/// Puts what the jobs of each of the `runs` say into what is known now about the checks of the
+/// task `id`, which can be more than when GitHub was asked. Returns `false` if it has to be
+/// tried again, because something else became known at this moment.
+fn record_job_ends(store: &mut EventStore, id: TaskId, runs: &[Vec<Job>]) -> Result<bool, Error> {
+    let task = store.task(id)?;
+    let Some(mut status) = task.pull_request_status.clone() else {
+        return Ok(true);
+    };
+    for jobs in runs {
+        take_job_ends(&mut status.checks, jobs);
+    }
+    if task.pull_request_status.as_ref() == Some(&status) {
+        return Ok(true);
+    }
+    store.record_pull_request_status(&task, status, || true)
 }
 
 /// Whether the end of a job of `task` is not known and may still be asked for.

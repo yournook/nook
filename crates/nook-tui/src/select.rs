@@ -769,7 +769,11 @@ mod tests {
 
         let (from, to) = (place(&mut app, "https"), end_of(&mut app, "xend"));
         assert!(to.1 > from.1, "it takes two rows");
-        assert_eq!(drag(&mut app, from, to), Some(address));
+        hold(&mut app, from, to);
+        // Drawing it again keeps what is marked, although a dialog covers everything else.
+        draw(&mut app);
+        mouse(&mut app, MouseEventKind::Up(LEFT), to);
+        assert_eq!(copied(&mut app), Some(address));
         assert!(app.to_sign_in.is_empty() && app.to_session.is_empty());
 
         // The first row is not covered, and has nothing of the sign-in.

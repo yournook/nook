@@ -12,14 +12,14 @@ use nook_test_support::{
     TempHome, TestRepo, live_processes_in_group, run_until_stopped, wait_until, write_executable,
 };
 use tokio::task::spawn_blocking;
-use tokio::time::{advance, pause, resume};
+use tokio::time::{advance, pause, resume, timeout};
 
 use super::event::AccountUsed;
 use super::file::Unfinished;
 use super::sign_in::SigningIn;
 use super::{
     AccountId, AccountKey, AccountName, AccountReport, Accounts, DEFAULT, Home, Obstacle, Override,
-    Purpose, Script, Wanted,
+    Purpose, QUESTION_POLL, Script, Wanted,
 };
 use crate::Error;
 use crate::environment::Environment;
@@ -1073,7 +1073,10 @@ async fn an_account_that_works_stays_and_a_question_only_delays_its_removal() {
         assert!(fixture.home_of(key).is_dir());
         assert_eq!(fixture.calls().len(), 1);
         assert!(fixture.accounts.uses().contains(&(key, Purpose::Question)));
+        let waits = fixture.accounts.wait_for_questions(key);
+        assert!(timeout(QUESTION_POLL * 3, waits).await.is_err());
         drop(question);
+        fixture.accounts.wait_for_questions(key).await;
     };
     tokio::join!(is_removed, answers);
     assert_eq!(fixture.homes(), 0);

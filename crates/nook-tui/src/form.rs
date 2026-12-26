@@ -4576,6 +4576,17 @@ mod tests {
 
         let mut app = dialog("pull-request", size);
         press(&mut app, KeyCode::Esc);
+        for got in [
+            Got::Nothing,
+            Got::Response(Response::RefreshRequested),
+            Got::Response(Response::Accounts(no_added_account())),
+        ] {
+            app.answered(Answer {
+                then: Then::Tried,
+                got: Ok(got),
+            });
+            assert!(!matches!(app.bottom, Bottom::Wrong(_)), "{:?}", app.bottom);
+        }
         app.answered(Answer {
             then: Then::Tried,
             got: Ok(Got::Repositories(Vec::new())),

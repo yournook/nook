@@ -259,13 +259,14 @@ fn as_much_is_free_as_df_says() {
 
 #[test]
 fn a_disk_with_more_free_blocks_than_32_bits_can_count_is_not_full() {
-    let mut huge = stat("/").unwrap();
-    huge.f_bavail = 1 << 33;
-    let mut tiny = huge;
-    tiny.f_bavail = 1;
-    let block = free_of(&tiny);
+    let free_with = |blocks| {
+        let mut stat = stat("/").unwrap();
+        stat.f_bavail = blocks;
+        free_of(&stat)
+    };
+    let block = free_with(1);
     assert!(block >= 512, "{block}");
-    assert_eq!(free_of(&huge), block << 33);
+    assert_eq!(free_with(1 << 33), block << 33);
 }
 
 #[test]

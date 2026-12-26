@@ -42,7 +42,9 @@
 //! │   └── trial/<number>/           # the same for each trial of the gates; all go together
 //! ├── trials/<project>/             # while its gates are tried: what a task has
 //! │                                    # in projects/ and worktrees/
-//! └── worktrees/<project>/<dir-name>/
+//! └── worktrees/<project>/
+//!     ├── <dir-name>/
+//!     └── .nook-kept/<dir-name>/<n>/    # what could be lost otherwise; only you delete it
 //! ```
 //!
 //! `<project>` is the internal name of a project, the key in `projects.toml`.

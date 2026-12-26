@@ -8,7 +8,8 @@
 //! the repository names for a submodule proves nothing, also not at the start of the task, because
 //! that can be the work of another agent. A name is a branch, a tag, a stash or any other ref, what
 //! is checked out, and each entry of a reflog. If nobody can tell, the worktree stays. Only after
-//! a teardown it goes all the same, and everything in it is [kept](super::kept).
+//! a teardown it goes all the same, and everything in it is [kept](super::kept). A repository that
+//! needs the objects of another one that goes would be useless then, so that is refused before.
 //!
 //! An agent can write the settings of a submodule, and they can name programs. The commands here
 //! only read refs, commits, and the index, for which Git runs none, and they fetch nothing.
@@ -21,12 +22,15 @@ use std::iter;
 use std::os::unix::ffi::OsStrExt as _;
 use std::path::{Path, PathBuf};
 
+use serde::{Deserialize, Serialize};
+
 use super::clean::{canonical, not_removed};
 use super::rest::Keeper;
 use super::{kept, remove_listed};
 use crate::Error;
 use crate::error::describe;
 use crate::git::{Git, PROTOCOLS, git};
+use crate::paths::NookDir;
 use crate::task_git::{TaskGit, dir_of, file_error, read_if_exists};
 
 /// Where the repositories of submodules are in the Git directory of a worktree.
@@ -35,14 +39,30 @@ pub(super) const MODULES: &str = "modules";
 /// What Nook calls them once the worktree goes.
 pub(super) const ASIDE: &str = "nook-modules";
 
+/// The file with the objects of a repository that names other directories with some.
+pub(super) const ALTERNATES: &str = "info/alternates";
+
 /// Why something in a submodule could be lost with the worktree.
-#[derive(Debug)]
+#[derive(Debug, Serialize, Deserialize)]
 pub(super) struct Doubt {
     /// Such as `the submodule sub has the commit …`.
     pub(super) why: String,
-    /// The newest commit that would be lost, and the repository that has it. `None` if nobody can
-    /// tell what would be.
-    pub(super) commit: Option<(PathBuf, String)>,
+    pub(super) about: About,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub(super) enum About {
+    /// The newest commit that would be lost, and the repository that has it.
+    Commit { repository: PathBuf, commit: String },
+    /// The directory `objects` of another repository that goes, too, and that this one needs. The
+    /// file `alternates` names it.
+    Borrowed {
+        repository: PathBuf,
+        alternates: PathBuf,
+        objects: PathBuf,
+    },
+    /// Nobody can tell what would be lost.
+    Unknown,
 }
 
 impl Doubt {
@@ -52,22 +72,37 @@ impl Doubt {
             why: format!(
                 "nobody can tell whether everything in {name} is somewhere else too: {error}"
             ),
-            commit: None,
+            about: About::Unknown,
         }
     }
 
     /// Why `worktree` stays, and what a person can do.
     fn refusal(&self, worktree: &Path) -> Error {
-        let way_out = self.commit.as_ref().map_or_default(|(repository, commit)| {
-            let git = git_in(repository);
-            format!(
-                "; if no branch of a remote has it, push it to one with {git} push <remote> \
-                 {commit}:refs/heads/<branch>, and in a shallow clone, which does not note that, \
-                 run {git} fetch --unshallow <remote> <branch>:refs/remotes/<remote>/<branch> \
-                 after it; or if you do not need it, remove the worktree with git worktree remove \
-                 --force, without the teardown"
-            )
-        });
+        let way_out = match &self.about {
+            About::Commit { repository, commit } => {
+                let git = git_in(repository);
+                format!(
+                    "; if no branch of a remote has it, push it to one with {git} push <remote> \
+                     {commit}:refs/heads/<branch>, and in a shallow clone, which does not note \
+                     that, run {git} fetch --unshallow <remote> \
+                     <branch>:refs/remotes/<remote>/<branch> after it; or if you do not need it, \
+                     remove the worktree with git worktree remove --force, without the teardown"
+                )
+            }
+            About::Borrowed {
+                repository,
+                alternates,
+                ..
+            } => {
+                let git = git_in(repository);
+                let file = quoted(&alternates.to_string_lossy());
+                format!(
+                    ", which goes with the worktree or with the temporary files of the task; to \
+                     give it all that it needs, run {git} repack -a -d && rm {file}"
+                )
+            }
+            About::Unknown => String::new(),
+        };
         not_removed(worktree, &format!("{}{way_out}", self.why))
     }
 }
@@ -96,10 +131,10 @@ pub(super) fn check(
     doubt.map_or(Ok(()), |doubt| Err(doubt.refusal(git.worktree())))
 }
 
-/// Looks for commits in submodules that could be lost with the worktree of `git`, and for what
-/// is staged in one that is no longer in its place. Returns at most one doubt for each repository,
-/// and none if nothing would be lost. `submodules` are the paths of those that are filled in, also
-/// in other submodules. `before` are the commits that the setup
+/// Looks for commits in submodules that could be lost with the worktree of `git`, for what is
+/// staged in one that is no longer in its place, and for one that needs the objects of another
+/// repository that goes. Returns none if nothing would be lost. `submodules` are the paths of those
+/// that are filled in, also in other submodules. `before` are the commits that the setup
 /// [brought in](crate::event::WorktreePrepared::in_submodules). Nothing in the directory of Nook,
 /// that of `keeper`, counts as somewhere else, because Nook deletes the temporary files and the
 /// worktrees there.
@@ -113,29 +148,77 @@ pub(super) fn look(
     look_in(git.worktree(), dirs, submodules, before, keeper)
 }
 
-/// The commits that have a name now in a submodule of `worktree`, and that no remote is known to
-/// have. No agent may have been in the worktree. `index` is as for [`TaskGit::open`].
-pub(super) fn named(worktree: &Path, index: PathBuf) -> Result<BTreeSet<String>, Error> {
-    let git = TaskGit::open(worktree, index)?;
-    let going = [canonical(worktree), canonical(git.git_dir())];
-    let repositories = repositories_of(worktree, &going[1], &git.submodules()?);
-    let mut found = BTreeSet::new();
-    for repository in repositories
-        .map_err(|doubt| Error::other(doubt.why))?
-        .keys()
-    {
-        // If nobody can tell now, that will keep the worktree later, too.
-        let unknown = without_a_remote(repository, &going).unwrap_or_default();
-        // What these lead to is not recorded, because that can be the whole history.
-        let named = listed_commits(repository, &["--no-walk", "--all", "--reflog"]);
-        found.extend(unknown.into_iter().filter(|commit| named.contains(commit)));
+/// The repositories of the submodules of a worktree at one time.
+#[derive(Debug)]
+pub(super) struct Seen {
+    /// Where `git submodule` puts them. The others are known only if a commit names them.
+    modules: PathBuf,
+    /// What each one has, or `None` if nobody can tell.
+    repositories: BTreeMap<PathBuf, Option<Unknown>>,
+}
+
+/// The commits of a repository that no remote is known to have.
+#[derive(Debug)]
+struct Unknown {
+    all: HashSet<String>,
+    /// Those with a name. They lead to the others, which can be the whole history.
+    named: BTreeSet<String>,
+}
+
+impl Seen {
+    /// Those of `worktree` now. `index` is as for [`TaskGit::open`]. As in [`look`], nothing in
+    /// the directory of `nook` counts as somewhere else.
+    pub(super) fn now(nook: &NookDir, worktree: &Path, index: PathBuf) -> Result<Self, Error> {
+        let git = TaskGit::open(worktree, index)?;
+        let git_dir = canonical(git.git_dir());
+        let repositories = repositories_of(worktree, &git_dir, &git.submodules()?);
+        let repositories = repositories.map_err(|doubt| Error::other(doubt.why))?;
+        let modules = git_dir.join(MODULES);
+        let going = [canonical(worktree), git_dir, canonical(nook.root())];
+        let unknown_in = |repository: &Path| {
+            let all = without_a_remote(repository, &going).ok()?;
+            let all: HashSet<_> = all.into_iter().collect();
+            let mut named = listed_commits(repository, &["--no-walk", "--all", "--reflog"]);
+            named.retain(|commit| all.contains(commit));
+            let named = named.into_iter().collect();
+            Some(Unknown { all, named })
+        };
+        let repositories = repositories.into_keys().map(|repository| {
+            let unknown = unknown_in(&repository);
+            (repository, unknown)
+        });
+        Ok(Self {
+            modules,
+            repositories: repositories.collect(),
+        })
     }
-    Ok(found)
+
+    /// The commits with a name that a setup brought in which ran between `before` and this, before
+    /// any agent. It counts as a whole for each repository whether it was there before. If it was,
+    /// a person can have worked in it, also during the setup, so nothing in it is from the setup.
+    /// If it was not, everything in it is, and so is all that this leads to.
+    pub(super) fn brought_since(&self, before: &Self) -> BTreeSet<String> {
+        let mut theirs = HashSet::new();
+        for (path, had) in &before.repositories {
+            let (Some(had), Some(Some(has))) = (had, self.repositories.get(path)) else {
+                // A setup can move one, and then nobody can tell which of the new ones it is.
+                return BTreeSet::new();
+            };
+            theirs.extend(had.all.iter().chain(&has.all));
+        }
+        let new = self.repositories.iter().filter_map(|(path, has)| {
+            // Those that were there have what is theirs, and so has one that a setup copied.
+            let is_from_setup = |has: &&Unknown| theirs.is_disjoint(&has.all.iter().collect());
+            let has = has.as_ref().filter(is_from_setup)?;
+            path.starts_with(&self.modules).then_some(&has.named)
+        });
+        new.flatten().cloned().collect()
+    }
 }
 
 /// Makes Git forget `worktree`, whose directory is gone, if its Git directory has nothing that
 /// would be lost, for which `before` is as for [`look`]. If Nook has moved the directory away
-/// itself to keep it, the rest is [kept](kept::go_on) as well. The caller holds the
+/// itself to keep it, it [goes on](kept::go_on) with that. The caller holds the
 /// [`ProjectLock`](crate::lock::ProjectLock). Returns what a person has to know of what is left.
 pub(super) fn remove_gone(
     repo: &Path,
@@ -154,12 +237,15 @@ pub(super) fn remove_gone(
         let written = git_dir.join(OsStr::from_bytes(written.trim_ascii_end()));
         if canonical(&written) == pointer {
             let dirs = (&*git_dir, &*common_dir);
+            // This comes first, because the repositories can be moved already.
+            if let Some(kept) = kept::go_on(repo, worktree, dirs)? {
+                return Ok(Some(kept));
+            }
             let doubts = look_in(worktree, dirs, &[], before, keeper);
-            let Some(doubt) = doubts.first() else {
-                return without_modules(&git_dir, remove);
-            };
-            let kept = kept::go_on(repo, worktree, dirs, &doubts)?;
-            return kept.map_or_else(|| Err(doubt.refusal(worktree)), |kept| Ok(Some(kept)));
+            return doubts.first().map_or_else(
+                || without_modules(&git_dir, remove),
+                |doubt| Err(doubt.refusal(worktree)),
+            );
         }
     }
     remove()
@@ -198,11 +284,19 @@ fn look_in(
         Err(doubt) => return vec![doubt],
     };
     let mut going = vec![canonical(worktree), git_dir];
+    let with_worktree = going.clone();
     going.extend(keeper.map(|keeper| canonical(keeper.nook.root())));
 
     let mut doubts = Vec::new();
     let mut lost = Vec::new();
     for (repository, name) in &repositories {
+        match needs(repository, name, &with_worktree, &going) {
+            Ok(doubt) => doubts.extend(doubt),
+            Err(error) => {
+                doubts.push(Doubt::cannot_tell(name, &error));
+                continue;
+            }
+        }
         match without_a_remote(repository, &going) {
             Ok(commits) => lost.push((repository, name, commits)),
             Err(error) => doubts.push(Doubt::cannot_tell(name, &error)),
@@ -273,11 +367,49 @@ fn only_there(repository: &Path, name: &str, commits: &[String]) -> Doubt {
             "{name} has the commit {newest}{more}, and Nook knows of no remote and no submodule \
              of the repository that has it too"
         ),
-        commit: Some((repository.to_path_buf(), newest.clone())),
+        about: About::Commit {
+            repository: repository.to_path_buf(),
+            commit: newest.clone(),
+        },
     }
 }
 
-/// The commits `before` and all that they lead to, as far as the `repositories` have them.
+/// Whether the `repository` of the submodule `name` needs objects that would be missing if it was
+/// [kept](super::kept): others than its own in one of the directories `going`. Fails if its own are
+/// in one of those, but not in one of `with_worktree`, because then it could not be kept at all.
+fn needs(
+    repository: &Path,
+    name: &str,
+    with_worktree: &[PathBuf],
+    going: &[PathBuf],
+) -> Result<Option<Doubt>, Error> {
+    let all = objects_of(repository)?;
+    let (own, borrowed) = all.split_first().expect("the first ones are its own");
+    for part in [own, repository] {
+        if is_in(part, going) && !is_in(part, with_worktree) {
+            return Err(Error::other(format!(
+                "it needs {}, which goes with the temporary files of the task; move its repository \
+                 to the submodule, in place of the file .git",
+                part.display()
+            )));
+        }
+    }
+    // Without those that are gone already, Git says itself what is missing.
+    let mut borrowed = borrowed.iter();
+    let objects = borrowed.find(|objects| objects.is_dir() && is_in(objects, going));
+    Ok(objects.map(|objects| Doubt {
+        why: format!("{name} needs the objects in {}", objects.display()),
+        about: About::Borrowed {
+            repository: repository.to_path_buf(),
+            alternates: own.join(ALTERNATES),
+            objects: objects.clone(),
+        },
+    }))
+}
+
+/// The commits `before` and all that they lead to, as far as the `repositories` have them. A
+/// commit names those before it, so nobody can add one to them later. And in a repository that
+/// the setup made, nobody else had made one of them.
 fn led_to(before: &[String], repositories: &BTreeMap<PathBuf, String>) -> HashSet<String> {
     // Each one has only its own.
     let mut list = vec!["--ignore-missing"];
@@ -337,36 +469,103 @@ fn without_a_remote(repository: &Path, going: &[PathBuf]) -> Result<Vec<String>,
 }
 
 /// Whether the remote at `url` stays if the directories `going` go. One on this machine has to be
-/// there now.
+/// there now, and it has to be clear which repository Git would use.
 fn is_elsewhere(url: &str, going: &[PathBuf]) -> bool {
-    let path = url.strip_prefix("file://").unwrap_or(url);
+    let is_word = |text: &str| {
+        let is_part = |char: char| char.is_ascii_alphanumeric() || "+-.".contains(char);
+        !text.is_empty() && text.chars().all(is_part)
+    };
+    if let Some((helper, address)) = url.split_once("::")
+        && is_word(helper)
+    {
+        // A program takes the address, and it can also be a path or a command for this machine.
+        let protocol = address.split_once("://").map(|(protocol, _)| protocol);
+        return protocol.is_some_and(|protocol| is_word(protocol) && protocol != "file");
+    }
+    let path = match url.strip_prefix("file://") {
+        // Git reads `%41` as `A` here.
+        Some(path) if path.contains('%') => return false,
+        path => path.unwrap_or(url),
+    };
     // Git takes what is before a colon for a host, or for a protocol, unless it has a slash.
     let host = path.split_once(':').map(|(host, _)| host);
     if host.is_some_and(|host| !host.contains('/')) {
         return true;
     }
-    // Where Git looks for it, in this order.
-    let places = ["/.git", "", ".git/.git", ".git"].map(|end| format!("{path}{end}"));
-    let mut places = places.iter().map(Path::new);
-    let repository = places.find(|place| place.join("HEAD").exists());
     // Nobody can tell from where a relative one was meant.
-    repository.is_some_and(|it| it.is_absolute() && is_whole_without(it, going))
+    let repository = repository_at(path).filter(|repository| repository.is_absolute());
+    repository.is_some_and(|repository| is_whole_without(&repository, going))
 }
 
-/// Whether `repository` still has all its objects if the directories `going` go. It can borrow
-/// some from another one, as after `git clone --shared`.
+/// The repository that Git uses for the remote at `path`, or `None` if there is none, or if this
+/// is not clear. That is so for a file, which can lead to any other place.
+fn repository_at(path: &str) -> Option<PathBuf> {
+    // Where Git looks for it, in this order.
+    for end in ["/.git", "", ".git/.git", ".git"] {
+        let place = PathBuf::from(format!("{path}{end}"));
+        match fs::metadata(&place) {
+            Ok(found) if found.is_dir() => {
+                // One that has it and is broken all the same is not whole.
+                if fs::symlink_metadata(place.join("HEAD")).is_ok() {
+                    return Some(place);
+                }
+            }
+            Err(error) if error.kind() == ErrorKind::NotFound => {}
+            _ => return None,
+        }
+    }
+    None
+}
+
+/// Whether `repository` is still there with all its objects if the directories `going` go. It can
+/// borrow some from another one, as after `git clone --shared`.
 fn is_whole_without(repository: &Path, going: &[PathBuf]) -> bool {
-    let Ok(counted) = git_of(repository, &["count-objects", "--verbose"]).text() else {
+    let Ok(mut needed) = objects_of(repository) else {
         return false;
     };
-    let borrowed = counted
-        .lines()
-        .filter_map(|line| line.strip_prefix("alternate: "));
-    let own = repository.join("objects");
-    borrowed.map(PathBuf::from).chain([own]).all(|objects| {
-        let place = objects.canonicalize();
-        place.is_ok_and(|place| !going.iter().any(|dir| place.starts_with(dir)))
-    })
+    needed.push(canonical(repository));
+    needed.iter().all(|dir| dir.is_dir() && !is_in(dir, going))
+}
+
+/// The directories from which `repository` takes its objects, its own first. A path is canonical
+/// if something is there.
+///
+/// # Errors
+///
+/// Fails if it is no repository, and if nobody can tell.
+fn objects_of(repository: &Path) -> Result<Vec<PathBuf>, Error> {
+    let own = ["--path-format=absolute", "--git-path", "objects"];
+    let own = git_of(repository, &["rev-parse"]).args(own).path()?;
+    let own = own
+        .canonicalize()
+        .map_err(|error| file_error(&own, &error))?;
+    let mut found = vec![own];
+    let mut searched = 0;
+    // Such a directory can name more of them.
+    while let Some(objects) = found.get(searched).cloned() {
+        searched += 1;
+        let file = objects.join(ALTERNATES);
+        let content = read_if_exists(&file)?.unwrap_or_default();
+        for line in content.split(|&byte| byte == b'\n') {
+            if line.is_empty() || line.starts_with(b"#") {
+                continue;
+            }
+            if line.starts_with(b"\"") {
+                let why = format!("{} has a path in quotes", file.display());
+                return Err(Error::other(why));
+            }
+            let place = canonical(&objects.join(OsStr::from_bytes(line)));
+            if !found.contains(&place) {
+                found.push(place);
+            }
+        }
+    }
+    Ok(found)
+}
+
+/// Whether the canonical `path` is in one of the directories `dirs`.
+fn is_in(path: &Path, dirs: &[PathBuf]) -> bool {
+    dirs.iter().any(|dir| path.starts_with(dir))
 }
 
 /// The commits that `repository` still has if the directories `going` go, and that its refs, and
@@ -387,7 +586,7 @@ fn listed_commits(repository: &Path, args: &[&str]) -> HashSet<String> {
 }
 
 /// Git with `args` in the repository of a submodule, whose files may be gone. It fetches nothing.
-fn git_of(repository: &Path, args: &[&str]) -> Git {
+pub(super) fn git_of(repository: &Path, args: &[&str]) -> Git {
     git(repository, args)
         .env("GIT_DIR", repository)
         .env("GIT_WORK_TREE", repository)
@@ -396,7 +595,7 @@ fn git_of(repository: &Path, args: &[&str]) -> Git {
 
 /// The repositories of submodules below `modules`, also those of submodules in them. The name of
 /// a submodule can have slashes, so they are not all directly in it.
-fn repositories_in(modules: &Path) -> Result<Vec<PathBuf>, Error> {
+pub(super) fn repositories_in(modules: &Path) -> Result<Vec<PathBuf>, Error> {
     let mut found = Vec::new();
     for dir in dirs_in(modules)? {
         let has_objects = |dir: &Path| fs::symlink_metadata(dir.join("objects")).is_ok();

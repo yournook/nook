@@ -21,9 +21,10 @@ pub struct WorktreePrepared {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub made: Option<MadeBySetup>,
     /// The commits that `worktree.setup` brought into the submodules before any agent was in the
-    /// worktree: those that a branch, a tag, or something else names there since, and that no
-    /// remote is known to have. The setup got them from somewhere else, so they and all that they
-    /// lead to do not keep the worktree. Usually there are none, except in a shallow submodule.
+    /// worktree: those that a branch, a tag, or something else names in a repository that was not
+    /// there before it, and that no remote is known to have. The setup got them from somewhere
+    /// else, so they and all that they lead to do not keep the worktree. Usually there are none,
+    /// except in a shallow submodule.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub in_submodules: Vec<String>,
 }

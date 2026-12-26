@@ -135,6 +135,7 @@ impl Fixture {
                 &supervisor,
                 &mut self.store,
                 Preparation {
+                    nook: &self.nook,
                     task: &task,
                     project: &self.project,
                     repo: self.repo.path(),
@@ -869,13 +870,15 @@ fn a_commit_that_is_only_in_a_submodule_refuses_before_the_teardown_and_is_kept_
             "library",
             &format!("HEAD:refs/heads/{branch}"),
         ]);
-        let kept = task.worktree.with_file_name("nook-1~kept-1");
+        let all_kept = task.worktree.with_file_name(".nook-kept");
+        let kept = all_kept.join("nook-1/1");
         if branch == "nook/2" {
             let command = "touch HOME/seen; rm -r module; echo left > new";
             let ended = fixture.tear_down(&task, command).unwrap();
             assert_eq!(ended.left, None);
             assert!(fixture.seen().is_some() && !task.worktree.exists());
-            assert_eq!(worktree_dirs(&task), [kept], "what was kept earlier stays");
+            assert_eq!(worktree_dirs(&task), [all_kept]);
+            assert!(kept.join("module").exists(), "what was kept earlier stays");
             return;
         }
 

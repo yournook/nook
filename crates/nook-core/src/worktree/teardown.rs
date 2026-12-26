@@ -120,7 +120,7 @@ pub(super) fn tear_down(
         away::remove(repo, worktree, git.git_dir(), teardown.keeper(task))?
     } else {
         let dirs = (git.git_dir(), git.common_dir());
-        Some(kept::keep(repo, worktree, dirs, &doubts)?)
+        Some(kept::keep(repo, worktree, dirs, doubts)?)
     };
     Ok(Problems {
         teardown_failure,

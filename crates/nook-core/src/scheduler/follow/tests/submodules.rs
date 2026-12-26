@@ -248,7 +248,12 @@ const WORKS_LATE: &str = "; echo ran >> HOME/runs; echo left > left; rm code; \
 impl WithSubmodule {
     /// One whose teardown [works late](WORKS_LATE), with the commit that it makes.
     async fn works_late() -> (Self, String) {
-        let task = Self::with(WORKS_LATE).await;
+        Self::works_late_and("").await
+    }
+
+    /// One whose teardown also does `more` then.
+    async fn works_late_and(more: &str) -> (Self, String) {
+        let task = Self::with(&format!("{WORKS_LATE}{more}")).await;
         let commit = ["commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", "late"];
         let commit = git(&task.sub, &commit);
         fs::write(task.fixture.home.path().join("late"), &commit).unwrap();
@@ -258,7 +263,7 @@ impl WithSubmodule {
 
     /// Where everything of the worktree is kept.
     fn kept(&self) -> PathBuf {
-        self.worktree.with_file_name("nook-1~kept-1")
+        self.worktree.with_file_name(".nook-kept/nook-1/1")
     }
 }
 
@@ -316,28 +321,38 @@ async fn a_task_is_closed_after_its_teardown_and_a_late_commit_is_kept() {
     }
 }
 
-/// Nook is killed before Git has forgotten the worktree, or before the task is closed.
+/// Nook is killed before Git has forgotten the worktree, or before the task is closed. Here files
+/// are in the way of the repositories, so that it ends right after it has moved the directory.
 #[tokio::test]
 async fn closing_a_task_goes_on_after_nook_was_killed_while_it_kept_a_worktree() {
     for (is_dropped, is_forgotten) in [(false, false), (false, true), (true, false), (true, true)] {
-        let (task, commit) = WithSubmodule::works_late().await;
-        git(&task.sub, &["branch", "late", &commit]);
+        let (task, commit) = WithSubmodule::works_late_and("; echo x > nook-modules").await;
         let modules = task.git_dir();
         let modules = modules.parent().unwrap();
         let kept = task.kept();
-        fs::rename(&task.worktree, &kept).unwrap();
+        let scheduler = &task.fixture.scheduler;
+        let close = async || {
+            if is_dropped {
+                let ended = scheduler.drop_task(project(), id(1), None).await;
+                ended.map(|ended| ended.left)
+            } else {
+                let ended = scheduler.clean(project(), id(1)).await;
+                ended.map(|ended| ended.left)
+            }
+        };
+        let in_repository = task.fixture.repo.path().join(".git/nook-kept");
+        fs::write(&in_repository, "").unwrap();
+        let error = close().await.unwrap_err().to_string();
+        assert!(error.contains("could not be moved after it"), "{error}");
+        assert_eq!(task.fixture.task().state, TaskState::Passed);
+        fs::remove_file(&in_repository).unwrap();
+        fs::remove_file(kept.join("nook-modules")).unwrap();
         if is_forgotten {
             fs::rename(modules, kept.join("nook-modules")).unwrap();
             task.fixture.repo.git(&["worktree", "prune"]);
         }
 
-        let scheduler = &task.fixture.scheduler;
-        let left = if is_dropped {
-            let ended = scheduler.drop_task(project(), id(1), None).await;
-            ended.unwrap().left
-        } else {
-            scheduler.clean(project(), id(1)).await.unwrap().left
-        };
+        let left = close().await.unwrap();
 
         let left = left.unwrap();
         let says = format!(
@@ -349,9 +364,10 @@ async fn closing_a_task_goes_on_after_nook_was_killed_while_it_kept_a_worktree()
         let closed = task.fixture.task();
         assert!(closed.state.is_closed(), "{}", closed.state);
         assert!(closed.reason.contains(&left), "{}", closed.reason);
-        assert!(!task.was_torn_down());
+        let runs = fs::read_to_string(task.fixture.home.path().join("runs"));
+        assert_eq!(runs.unwrap(), "ran\n");
         let late = kept.join("nook-modules/sub/refs/heads/late");
-        assert!(late.exists() && kept.join("code").exists());
+        assert!(late.exists() && kept.join("left").exists());
         let worktrees = task.fixture.repo.git(&["worktree", "list"]);
         assert_eq!(worktrees.lines().count(), 1, "{worktrees}");
     }

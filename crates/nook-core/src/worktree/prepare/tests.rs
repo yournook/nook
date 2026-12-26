@@ -117,6 +117,7 @@ impl Fixture {
         };
         let environment = [("PATH", "/usr/bin:/bin")].into_iter().collect();
         let preparation = Preparation {
+            nook: &NookDir::new(self.home.nook_dir()),
             task: &self.task,
             project: &self.project,
             repo: &self.task.worktree,

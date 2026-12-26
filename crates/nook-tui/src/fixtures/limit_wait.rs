@@ -21,11 +21,22 @@ fn stopped(plan: &serde_json::Value, ends: Option<Duration>) -> Task {
     if let (None, Some(stop)) = (ends, &mut stopped.stopped_at_limit) {
         stop.limit.ends_at = None;
     }
-    let wait = serde_json::json!({ "plan": plan, "before": null, "began_after": null, "over": 0 });
+    planned(plan, stopped)
+}
+
+/// `task`, with `plan` as what comes after its limit, as it is stored.
+fn planned(plan: &serde_json::Value, task: Task) -> Task {
+    let wait = serde_json::json!({
+        "plan": plan,
+        "before": null,
+        "began_after": null,
+        "starts": 0,
+        "far_from": null,
+    });
     Task {
         limit_wait: serde_json::from_value(wait).unwrap(),
         prompt: Some("Sort the search results".to_owned()),
-        ..stopped
+        ..task
     }
 }
 
@@ -53,12 +64,19 @@ fn was_due(ago: Duration) -> Task {
     let clock = now() - ago - Duration::from_mins(1);
     let end = clock.duration_since(UNIX_EPOCH).unwrap();
     let end = u64::try_from(end.as_millis()).unwrap();
-    let plan = serde_json::json!({ "after": end });
-    let wait = serde_json::json!({ "plan": plan, "before": null, "began_after": null, "over": 0 });
-    Task {
-        limit_wait: serde_json::from_value(wait).unwrap(),
-        ..over
-    }
+    planned(&serde_json::json!({ "after": end }), over)
+}
+
+/// The task 1, whose limit is over. Its setup failed when Nook resumed it, which it tries again in
+/// five minutes.
+fn tries_again() -> Task {
+    let mut failed = resumes_after(Duration::ZERO);
+    failed.reason = "the setup exited with code 3".to_owned();
+    failed.stopped_at_limit.as_mut().unwrap().is_last_end = false;
+    let now = now().duration_since(UNIX_EPOCH).unwrap().as_millis();
+    let now = u64::try_from(now).unwrap();
+    let again = serde_json::json!({ "end_ms": now, "at_ms": now + 300_000 });
+    planned(&serde_json::json!({ "again": again }), failed)
 }
 
 /// The same, but its start failed.
@@ -209,6 +227,7 @@ fn only_a_task_that_resumes_by_itself_offers_not_to() {
         (resumes_after(Duration::from_hours(3)), true),
         (is_due(), true),
         (could_not_start(), true),
+        (tries_again(), true),
         (never_resumes("declined"), false),
         (never_resumes("time_unknown"), false),
         (waits_for_retry(), false),
@@ -250,9 +269,14 @@ fn a_person_reads_in_which_way_the_task_waits_and_whether_it_needs_them() {
             true,
         ),
         (
-            never_resumes("keeps_stopping"),
-            "no resume by itself: it keeps stopping at limits that are over · usage limit",
+            never_resumes("no_progress"),
+            "no resume by itself: it got no further in 3 starts · usage limit",
             true,
+        ),
+        (
+            tries_again(),
+            "the setup exited with code 3 · resumes at 08:05",
+            false,
         ),
     ] {
         let mut app = start(overview, "");
@@ -303,6 +327,12 @@ fn what_is_added_for_the_resume_says_when_the_agent_gets_it() {
         let mut app = start(due, "E");
         assert_shows(&mut app, "Nook resumes the task by itself. Its agent then");
     }
+    // The limit is over, and the last start failed.
+    let mut app = start(tries_again(), "E");
+    assert_shows(
+        &mut app,
+        "Nook resumes the task by itself at 08:05. Its agent",
+    );
     assert_shows(&mut waiting(" "), "add to what it is told");
 }
 

@@ -302,19 +302,7 @@ impl TaskRun<'_> {
                     continue;
                 }
             };
-            // The worktree of a dropped one is gone, and with it the settings to compare. They were
-            // compared before it was removed. What an agent changed that failed by itself, or
-            // stopped at a limit of its plan, was recorded before that.
-            let is_compared = match ended.state {
-                TaskState::Dropped => true,
-                TaskState::Error => {
-                    let goes_on =
-                        ended.retries.failure().is_some() || ended.limit_wait.has_stopped();
-                    !talks && goes_on
-                }
-                _ => false,
-            };
-            return Ok((!is_compared).then_some((ended, before)));
+            return Ok((!is_compared(&ended, talks)).then_some((ended, before)));
         }
     }
 
@@ -930,6 +918,24 @@ impl TaskRun<'_> {
     }
 }
 
+/// Whether the refs and the settings were compared before the end of the agent was recorded, after
+/// which the task `ended` like this. If they are compared again, what a person changes from then on
+/// counts as changed by the agent. `talks` says whether the user talked to it.
+fn is_compared(ended: &Task, talks: bool) -> bool {
+    match ended.state {
+        // The worktree is gone, and with it the settings to compare. It was done before that.
+        TaskState::Dropped => true,
+        TaskState::Error => {
+            // A task whose agent never started can wait for its limit too, and nothing was compared
+            // then.
+            let at_limit = ended.stopped_at_limit.is_some_and(|stop| stop.is_last_end);
+            let waits = at_limit && ended.limit_wait.has_stopped();
+            !talks && (ended.retries.failure().is_some() || waits)
+        }
+        _ => false,
+    }
+}
+
 /// Gives each gate of `loaded` its limit in `given`, if the user gave it one.
 fn with_given_limits(loaded: &mut LoadedConfig, given: &[GateLimit]) {
     for limit in given {
@@ -957,5 +963,63 @@ async fn interruption(mut interrupted: watch::Receiver<bool>) {
     if interrupted.wait_for(|&yes| yes).await.is_err() {
         // The scheduler closed, so no interruption can come anymore.
         std::future::pending::<()>().await;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_compared;
+    use crate::event::{Event, StateChanged};
+    use crate::limit_wait::LimitStep;
+    use crate::limit_wait::samples::begins_again;
+    use crate::retry::rule::Failure;
+    use crate::store::fixture::{change, recorded};
+    use crate::task::event::samples::sample_limit;
+    use crate::task::{Task, TaskState};
+    use crate::transition::Trigger;
+
+    #[test]
+    fn what_an_agent_changed_is_compared_once() {
+        use TaskState::{Dropped, Error, Running, Verifying};
+        let stops = |waits: bool| {
+            let stop = change(Running, Error, "usage limit").with_usage_limit(Some(sample_limit()));
+            stop.waiting_for_limit(waits)
+        };
+        let failure = Some(Failure::Agent);
+        // How the resume after a limit ended, and whether what its agent changed was compared
+        // before that: if there was one that nobody talked to, and if there was one that somebody
+        // did talk to.
+        for (end, alone, talked) in [
+            (stops(true), true, false),
+            // A person stopped it while it was compared, so that did not come to its end.
+            (stops(false), false, false),
+            (
+                change(Running, Error, "exit 1").with_failure(failure),
+                true,
+                false,
+            ),
+            (change(Running, Error, "stopped"), false, false),
+            // No agent started, so nothing was compared, although the task waits.
+            (
+                StateChanged {
+                    limit_step: Some(LimitStep::StillWaits),
+                    ..change(Running, Error, "no agent")
+                },
+                false,
+                false,
+            ),
+            (change(Running, Verifying, "done"), false, false),
+            (change(Running, Dropped, "dropped"), true, true),
+        ] {
+            let says = format!("{end:?}");
+            let changes = [change(TaskState::Preparing, Running, "ready"), end];
+            let events = recorded(changes.map(Event::StateChanged));
+            let before = Some(begins_again(Trigger::ConditionMet));
+            let ended = events.iter().fold(before, Task::after).unwrap();
+
+            let found = [false, true].map(|talks| is_compared(&ended, talks));
+
+            assert_eq!(found, [alone, talked], "{says}");
+        }
     }
 }

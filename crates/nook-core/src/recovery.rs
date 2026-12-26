@@ -197,9 +197,44 @@ async fn recover_in(
     Ok(to_check)
 }
 
+/// Records how the last step of `task` ended, which this daemon could not do before because its
+/// event store failed. It is what the next daemon would do: the settings are compared first, and a
+/// stop by the user counts. Returns whether there was such an end.
+///
+/// A step that succeeded is left to the caller, because nothing went on after it.
+///
+/// # Errors
+///
+/// Fails if the store still does.
+pub(crate) fn record_kept_end(
+    nook: &NookDir,
+    project: &ProjectName,
+    git_dir: &Path,
+    store: &mut EventStore,
+    task: &Task,
+) -> Result<bool, Error> {
+    let ended = store.kept(task.id)?.ended;
+    let Some(ended) = ended.filter(|ended| ended.to != TaskState::Verifying) else {
+        return Ok(false);
+    };
+    // The comparison can take a while, and the next daemon has to know it if this one stops then.
+    // While nothing can be written, it would be made for nothing.
+    store.try_keep_end(task.id, &ended)?;
+    let left = Left {
+        nook,
+        project,
+        git_dir,
+        task,
+        // The end says so itself.
+        still_runs: None,
+    };
+    left.settle(store)?;
+    Ok(true)
+}
+
 /// That a process of `group`, or of the one beside it, may still run after it was to be stopped, if
 /// so. Without the ID of this `boot`, it was not even tried.
-fn still_runs(group: &ProcessGroupStarted, boot: Option<&str>) -> Option<String> {
+pub(crate) fn still_runs(group: &ProcessGroupStarted, boot: Option<&str>) -> Option<String> {
     if boot.is_some_and(|boot| boot != group.boot_id) {
         return None;
     }

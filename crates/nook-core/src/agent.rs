@@ -230,7 +230,9 @@ struct ToStart<'h, 'a> {
 /// is recorded, the task does not wait, and the reason says so. So wherever there is one of them,
 /// the settings were compared. If the user stops the task later than that, the store leaves both
 /// out of what it records.
-/// Until then, how the agent ended is kept for the [`recovery`](crate::recovery) after a crash.
+/// Until then, how the agent ended is kept for the [`recovery`](crate::recovery) after a crash. If
+/// the event store fails meanwhile, the caller has to
+/// [record](crate::recovery::record_kept_end) what is kept once the store works.
 ///
 /// After its prompt, the agent is told how to leave a note ([`crate::note`]). If it left
 /// one, that is recorded however the agent ended.
@@ -302,20 +304,24 @@ pub async fn run(
     };
     let has_note = note.is_some() || sent_back.has_note;
     let needs_a_look = has_note || unheard.is_some();
-    if let Some(unheard) = unheard {
-        store.record_agent_unheard(id, unheard)?;
-    }
-    if let Some(note) = note {
-        store.record_note(id, note)?;
-    }
     let is_over = ended.as_ref().is_ok_and(|ended| ended.stopped.is_ok());
     let mut cause = Cause::of(&ended, limit);
     let (mut trigger, mut reason) = outcome(ended, limit, &format!("{timeout:?}"));
+    let ends = end(trigger, reason.clone(), cause)?;
+    if let Err(error) = record_said(store, id, unheard, note) {
+        // Nobody records anymore whether the agent was heard.
+        store.keep_end(id, &ends.out_of_sight(run.logs));
+        return Err(error);
+    }
     // What follows can take a while, and the next daemon has to know it if this one stops then.
-    store.keep_end(id, &end(trigger, reason.clone(), cause)?);
+    store.keep_end(id, &ends);
     if (cause.failure.is_some() || cause.waits)
         && let Err(error) = note_refs(store, run.task, changed_refs, cancel).await
     {
+        if matches!(error, Error::EventStore { .. }) {
+            // That can be over soon, and the settings are compared again then.
+            return Err(error);
+        }
         (cause.failure, cause.waits) = (None, false);
         if matches!(error, Error::Interrupted { .. }) {
             trigger = Trigger::Interrupted;
@@ -336,6 +342,22 @@ pub async fn run(
         (trigger, reason) = (instead, "the agent changed nothing".to_owned());
     }
     finish(store, id, trigger, reason, cause, unused).map(over)
+}
+
+/// Records that the agent of the task `id` was `unheard`, if so, and the `note` that it left.
+fn record_said(
+    store: &mut EventStore,
+    id: TaskId,
+    unheard: Option<AgentUnheard>,
+    note: Option<AgentNote>,
+) -> Result<(), Error> {
+    if let Some(unheard) = unheard {
+        store.record_agent_unheard(id, unheard)?;
+    }
+    if let Some(note) = note {
+        store.record_note(id, note)?;
+    }
+    Ok(())
 }
 
 fn over(task: Task) -> Ran {
@@ -914,8 +936,8 @@ fn finish(
     unused: Option<Unused>,
 ) -> Result<Task, Error> {
     tracing::info!(task = %id, %trigger, reason, "the agent ended");
-    let change = end(trigger, reason, cause)?;
-    store.change_state(id, change.with_unused(unused))
+    let change = end(trigger, reason, cause)?.with_unused(unused);
+    store.change_state(id, store.end_of_start(id, change)?)
 }
 
 /// The change of a Running task whose agent ended as for [`finish`].
@@ -2229,6 +2251,49 @@ mod tests {
         assert_eq!(ended.as_deref(), Some(why));
         assert!(!was_interrupted(&unknown.store, unknown.task.id));
         assert_eq!(unknown.undelivered(), ["Do it."]);
+    }
+
+    /// The disk can be full for a moment.
+    #[tokio::test]
+    async fn the_settings_are_compared_again_later_if_only_the_store_failed_meanwhile() {
+        let store_fails = || Error::EventStore {
+            what: "could not write".to_owned(),
+            source: rusqlite::Error::InvalidQuery.into(),
+        };
+        for (fails, is_store) in [(store_fails(), true), (Error::other("no Git"), false)] {
+            let (mut told, home) = (Told::new(), TempHome::new());
+            let repo = TestRepo::init(home.path().join("repo"));
+            repo.path().clone_into(&mut told.task.worktree);
+            told.agent = that_is_told(None, "/usr/bin/false".to_owned());
+            let id = told.task.id;
+            let supervisor = Supervisor::new();
+            let (store, mut run) = told.parts();
+            let look = || ready(Ok(()));
+            let given = get_ready(&supervisor, store, &mut run, false, pending(), look);
+            let (given, ()) = given.await.unwrap().unwrap();
+            let ran = super::run(
+                &supervisor,
+                store,
+                Ready { run, given },
+                pending(),
+                ready(false),
+                ready(None),
+                ready(Err(fails)),
+            );
+            let ran = timeout(DEADLINE, ran).await.expect("it ends");
+
+            let kept = store.kept(id).unwrap().ended;
+            let state = store.task(id).unwrap().state;
+            if is_store {
+                assert!(matches!(ran, Err(Error::EventStore { .. })), "{ran:?}");
+                assert_eq!(state, TaskState::Running);
+                // Whoever records it later knows that the agent failed.
+                assert_eq!(kept.unwrap().failure, Some(Failure::Agent));
+            } else {
+                assert!(matches!(ran, Ok(Ran::Over(_))), "{ran:?}");
+                assert_eq!((state, kept), (TaskState::Error, None));
+            }
+        }
     }
 
     /// Nook looks at the worktree for a silent agent after it compared the refs, and waits for other

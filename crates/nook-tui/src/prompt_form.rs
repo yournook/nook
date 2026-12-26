@@ -145,9 +145,16 @@ pub(crate) fn says(
     } else {
         let next = overview.next_start().filter(|next| next.at > now.at);
         let [starts, no_earlier] = if overview.resumes_after_limit() {
-            let next = next.map_or_else(String::new, |next| {
-                format!("{}, once the usage limit is over", at(next.at, now))
-            });
+            // If its last start failed, the limit is over already.
+            let at_limit = overview
+                .stopped_at_limit
+                .is_some_and(|stop| stop.is_last_end);
+            let once = if at_limit {
+                ", once the usage limit is over"
+            } else {
+                ""
+            };
+            let next = next.map_or_else(String::new, |next| format!("{}{once}", at(next.at, now)));
             [
                 format!("Nook resumes the task by itself{next}. Its agent then gets your text."),
                 "The task does not resume earlier. t does that.".to_owned(),

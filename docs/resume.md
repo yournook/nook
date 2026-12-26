@@ -77,8 +77,8 @@ If the daemon crashed, was killed, or the machine went down, the next daemon fin
 
 | Where the task was | What the next daemon does |
 | --- | --- |
-| Preparing | The task ends in an Error |
-| Running | The task ends in an Error. With `[retry]` and `agent` in `on`, it is retried like one whose agent failed, and goes on in its conversation if it can |
+| Preparing | The task ends in an Error. If Nook had resumed it after [a usage limit](terminal-ui/usage.md#a-task-that-waits-for-its-limit), it tries that again later |
+| Running | The task ends in an Error. With `[retry]` and `agent` in `on`, it is retried like one whose agent failed, and goes on in its conversation if it can. If its agent had stopped at a usage limit, or Nook had resumed it after one and its agent had not started yet, it waits as before, also without `[retry]` |
 | Verifying | The gates run again from the first one, on the commit that was recorded. The agent does not run, and nothing new is committed |
 
 - **How the agent ended is not lost.** If it ended just before the stop, the reason of the task says how, and `on` counts it as that. If it had succeeded and its changes were not committed yet, the task ends in an Error, and its changes stay in the worktree.
@@ -89,4 +89,4 @@ If the daemon crashed, was killed, or the machine went down, the next daemon fin
 
 The details and the row `began again` of `nook status 1` say why the gates ran again or why the agent did.
 
-**What you stopped stays stopped.** If you stop a task, its project with `--now`, or the daemon with `nook daemon stop`, the tasks that run end in an Error, and neither their agents nor their gates start again by themselves. Nook notes that before it stops the first process, so it holds also if a task needs longer to end than the daemon waits, or if the daemon is killed meanwhile. The next daemon then records the Error. If the agent or a gate failed, or the agent stopped at a usage limit, just before you stopped the task, its reason says both, and Nook neither retries nor resumes it. If an agent had already failed by itself when you stopped the daemon, that is the reason of the task, and `[retry]` applies to it as usual.
+**What you stopped stays stopped.** If you stop a task, its project with `--now`, or the daemon with `nook daemon stop`, the tasks that run end in an Error, and neither their agents nor their gates start again by themselves. Nook notes that before it stops the first process, so it holds also if a task needs longer to end than the daemon waits, or if the daemon is killed meanwhile. The next daemon then records the Error. If the agent or a gate failed, or the agent stopped at a usage limit, just before you stopped the task, its reason says both, and Nook neither retries nor resumes it. If an agent had already failed by itself when you stopped the daemon, that is the reason of the task, and `[retry]` applies to it as usual. A task that waits for its usage limit goes on waiting after `nook daemon stop`, also if Nook was just about to resume it and its agent had not started.

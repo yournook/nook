@@ -8,13 +8,18 @@
 //! again after such a resume, there has to be a later end. Otherwise the task would go around in
 //! circles, so it waits for a person then.
 //!
-//! A later end can be over too when it is recorded, long after the agent stopped, for example
-//! because the machine slept. The task is due then. An agent that names one such end after the other
-//! gets [`MAX_OVER`] starts for them, and then the task waits for a person. An end that is still to
-//! come begins that count anew, because the task really waits for it. By a clock that was set back,
-//! an end can seem to be still to come, so each such change of the clock allows that many again.
+//! An agent can also name a later end each time, and each of them soon, or over already when it is
+//! recorded. So Nook starts a task at most [`MAX_STARTS`] times in a row without getting further. A
+//! start got further if the next one comes at least [`FAR`] after its agent began: the agent worked
+//! that long, or the task really waited. Only the clock of Nook counts for that, and nothing that the
+//! agent says. A clock that is set forward by as much allows that many starts again, once.
+//!
+//! A start that never came to its agent, for example because the daemon was killed during the setup,
+//! says nothing about the limit. The task [waits as before](start), and Nook tries again after a
+//! while. Such a start got no further, however long it took.
 
 pub(crate) mod event;
+pub(crate) mod start;
 
 use std::fmt;
 use std::time::{Duration, SystemTime};
@@ -23,14 +28,26 @@ use serde::{Deserialize, Serialize};
 
 use crate::event::{StateChanged, unix_millis};
 use crate::next_start::{NextStart, StartReason};
+use crate::task::TaskState;
 
 /// How long after the end of the limit the task is resumed. The clock of this machine can be ahead
 /// of that of the provider. A task that is resumed too early stops at the same limit again, and
 /// then waits for a person.
 const MARGIN: Duration = Duration::from_mins(1);
 
-/// How often in a row Nook starts a task because of a limit that was over when it was recorded.
-const MAX_OVER: u32 = 3;
+/// How often in a row Nook starts a task after a limit without getting further.
+const MAX_STARTS: u32 = 3;
+
+/// How long after the agent of a start began the next one has to come, so that the task got further.
+/// The limits that a plan usually has are hours apart.
+const FAR: Duration = Duration::from_hours(1);
+
+/// How long Nook waits after the first start in a row that did not come to its agent. The machine
+/// may just have been busy.
+const SOON: Duration = Duration::from_mins(5);
+
+/// How long it waits after a later one, so that a person can make room on a full disk, for example.
+const LATER: Duration = Duration::from_hours(1);
 
 /// What a change of the state has to do with the limit of a plan.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -42,19 +59,21 @@ pub enum LimitStep {
     Waits,
     /// Nook started this run by itself, because the limit was over.
     Over,
+    /// That run ended before its agent started, and nobody stopped it. So Nook may try again.
+    StillWaits,
 }
 
 /// Why Nook does not resume a task by itself whose agent stopped at a limit.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum NoResume {
-    /// The agent did not say when the limit is over.
+    /// The agent did not say when the limit is over, or named a time that no clock gets to.
     TimeUnknown,
     /// Nook had resumed it after a limit, and the agent stopped at one that ends no later.
     SameLimit,
-    /// Nook had resumed it several times in a row after limits that were over when they were
-    /// recorded, and the agent stopped at another one of them.
-    KeepsStopping,
+    /// Nook had started it several times in a row, and each time the agent stopped at another limit
+    /// soon, or did not even start.
+    NoProgress,
     /// The agent changed a protected Git setting, which a person has to look at.
     SettingsChanged,
     /// A person does not want it.
@@ -72,9 +91,12 @@ pub struct LimitWait {
     /// The end of the limit after which Nook began the last run by itself, if it did.
     #[serde(with = "unix_millis::optional")]
     began_after: Option<SystemTime>,
-    /// How many limits in a row were over when they were recorded, without a run in between that
-    /// began in another way than after a limit.
-    over: u32,
+    /// How many runs in a row Nook began like that without getting further, with the last one.
+    starts: u32,
+    /// When the next one has to come at the earliest, so that the last one got further. `None` if
+    /// its agent has not started.
+    #[serde(with = "unix_millis::optional")]
+    far_from: Option<SystemTime>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -82,6 +104,13 @@ pub struct LimitWait {
 enum Plan {
     /// Nook resumes the task after this end of the limit.
     After(#[serde(with = "unix_millis")] SystemTime),
+    /// It did after `end`, but the agent did not start. It tries again at `at`.
+    Again {
+        #[serde(rename = "end_ms", with = "unix_millis")]
+        end: SystemTime,
+        #[serde(rename = "at_ms", with = "unix_millis")]
+        at: SystemTime,
+    },
     /// It does not.
     Never(NoResume),
 }
@@ -89,14 +118,14 @@ enum Plan {
 impl fmt::Display for NoResume {
     /// For a person: `no resume by itself: you turned that off`.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let why = match self {
-            Self::TimeUnknown => "the end of the limit is not known",
-            Self::SameLimit => "it stopped at the same limit again",
-            Self::KeepsStopping => "it keeps stopping at limits that are over",
-            Self::SettingsChanged => "a protected Git setting changed",
-            Self::Declined => "you turned that off",
-        };
-        write!(f, "no resume by itself: {why}")
+        f.write_str("no resume by itself: ")?;
+        match self {
+            Self::TimeUnknown => f.write_str("the end of the limit is not known"),
+            Self::SameLimit => f.write_str("it stopped at the same limit again"),
+            Self::NoProgress => write!(f, "it got no further in {MAX_STARTS} starts"),
+            Self::SettingsChanged => f.write_str("a protected Git setting changed"),
+            Self::Declined => f.write_str("you turned that off"),
+        }
     }
 }
 
@@ -114,35 +143,60 @@ impl LimitWait {
         }
         let plan = self.plan.take();
         if change.starts_run() {
-            self.began_after = match plan {
-                Some(Plan::After(end)) if change.limit_step == Some(LimitStep::Over) => Some(end),
-                _ => None,
+            let is_over = change.limit_step == Some(LimitStep::Over);
+            self.began_after = plan.filter(|_| is_over).and_then(Plan::end);
+            let got_further = self.far_from.is_some_and(|far| at >= far);
+            self.starts = match self.began_after {
+                Some(_) if got_further => 1,
+                Some(_) => self.starts + 1,
+                // Somebody else began it, so a person looked at the task.
+                None => 0,
             };
-            if self.began_after.is_none() {
-                self.over = 0;
-            }
+            self.far_from = None;
             self.before = plan;
         }
-        if change.limit_step == Some(LimitStep::Waits) {
-            let end = change.usage_limit.and_then(|limit| limit.ends_at);
-            self.plan = Some(self.plan_after(end, at));
+        // The task can have waited for its slot since it was started.
+        if change.to == TaskState::Running && self.began_last() {
+            self.far_from = at.checked_add(FAR);
+        }
+        match change.limit_step {
+            Some(LimitStep::Waits) => {
+                let end = change.usage_limit.and_then(|limit| limit.ends_at);
+                self.plan = Some(self.plan_after(end, at));
+            }
+            Some(LimitStep::StillWaits) => {
+                self.far_from = None;
+                self.plan = self.began_after.map(|end| self.plan_again(end, at));
+            }
+            Some(LimitStep::Over) | None => {}
         }
     }
 
     /// What comes after a limit that is over at `end`, which was recorded at `at`. The agent can have
     /// stopped there long before that, so `at` does not tell whether it is a new one.
-    fn plan_after(&mut self, end: Option<SystemTime>, at: SystemTime) -> Plan {
-        let Some(end) = end else {
+    fn plan_after(&self, end: Option<SystemTime>, at: SystemTime) -> Plan {
+        let known = end.and_then(|end| Some((end, end.checked_add(MARGIN)?)));
+        let Some((end, due)) = known else {
             return Plan::Never(NoResume::TimeUnknown);
         };
         if self.began_after.is_some_and(|last| end <= last) {
             return Plan::Never(NoResume::SameLimit);
         }
-        self.over = if end <= at { self.over + 1 } else { 0 };
-        if self.over > MAX_OVER {
-            return Plan::Never(NoResume::KeepsStopping);
+        let gets_further = self.far_from.is_some_and(|far| due.max(at) >= far);
+        if self.starts >= MAX_STARTS && !gets_further {
+            return Plan::Never(NoResume::NoProgress);
         }
         Plan::After(end)
+    }
+
+    /// What comes after a start that did not come to its agent, which was recorded at `at`. Nook had
+    /// begun it after the `end` of a limit.
+    fn plan_again(&self, end: SystemTime, at: SystemTime) -> Plan {
+        if self.starts >= MAX_STARTS {
+            return Plan::Never(NoResume::NoProgress);
+        }
+        let wait = if self.starts == 1 { SOON } else { LATER };
+        Plan::Again { end, at: at + wait }
     }
 
     /// A person does not want the task to be resumed by itself.
@@ -157,24 +211,25 @@ impl LimitWait {
 
     /// When Nook resumes the task, if it does.
     pub(crate) fn next(&self) -> Option<NextStart> {
-        match self.plan? {
-            Plan::After(end) => Some(NextStart {
-                at: end.checked_add(MARGIN)?,
-                why: StartReason::LimitOver,
-            }),
-            Plan::Never(_) => None,
-        }
+        let at = match self.plan? {
+            Plan::After(end) => end.checked_add(MARGIN)?,
+            Plan::Again { at, .. } => at,
+            Plan::Never(_) => return None,
+        };
+        let why = StartReason::LimitOver;
+        Some(NextStart { at, why })
     }
 
     /// Why it does not, if the agent stopped at a limit and that is so.
     pub(crate) fn never(&self) -> Option<NoResume> {
         match self.plan? {
-            Plan::After(_) => None,
+            Plan::After(_) | Plan::Again { .. } => None,
             Plan::Never(why) => Some(why),
         }
     }
 
-    /// Whether the task ended because its agent stopped at a limit.
+    /// Whether the task ended because its agent stopped at a limit, or because the agent of the
+    /// resume after that did not start.
     pub(crate) fn has_stopped(&self) -> bool {
         self.plan.is_some()
     }
@@ -183,13 +238,28 @@ impl LimitWait {
     pub(crate) fn began_last(&self) -> bool {
         self.began_after.is_some()
     }
+
+    /// Whether Nook tries again to resume the task, after a start that did not come to its agent.
+    pub(crate) fn tries_again(&self) -> bool {
+        matches!(self.plan, Some(Plan::Again { .. }))
+    }
+}
+
+impl Plan {
+    /// The end of the limit after which Nook resumes the task, if it does.
+    fn end(self) -> Option<SystemTime> {
+        match self {
+            Self::After(end) | Self::Again { end, .. } => Some(end),
+            Self::Never(_) => None,
+        }
+    }
 }
 
 #[cfg(test)]
 pub(crate) mod samples {
     use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-    use super::{LimitWait, NoResume, Plan};
+    use super::{LimitWait, Plan};
     use crate::event::{Event, StateChanged};
     use crate::store::fixture::{change, created, recorded};
     use crate::task::event::samples::sample_limit;
@@ -197,14 +267,19 @@ pub(crate) mod samples {
     use crate::task::{Task, TaskState};
     use crate::transition::Trigger;
 
-    /// The task stopped at another limit after a resume.
+    /// The task stopped at another limit after a resume, which had been tried twice.
     pub(crate) fn sample_limit_wait() -> LimitWait {
         let end = UNIX_EPOCH + Duration::from_millis(1_700_010_000_123);
+        let last = UNIX_EPOCH + Duration::from_secs(1_700_000_000);
         LimitWait {
             plan: Some(Plan::After(end)),
-            before: Some(Plan::Never(NoResume::TimeUnknown)),
-            began_after: Some(UNIX_EPOCH + Duration::from_secs(1_700_000_000)),
-            over: 2,
+            before: Some(Plan::Again {
+                end: last,
+                at: last + Duration::from_mins(6),
+            }),
+            began_after: Some(last),
+            starts: 2,
+            far_from: Some(last + Duration::from_mins(66)),
         }
     }
 

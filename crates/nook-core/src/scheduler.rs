@@ -103,6 +103,7 @@ use crate::lock::ProjectLock;
 use crate::operation::{Answer, Hooks, Message, Said};
 use crate::paths::NookDir;
 use crate::project::{Project, ProjectName, Registry};
+use crate::recovery::record_kept_end;
 use crate::store::{EventStore, Stores};
 use crate::supervisor::Supervisor;
 use crate::task::{Task, TaskId, TaskState};
@@ -540,6 +541,7 @@ impl Scheduler {
         // clients only after the error is recorded.
         let mut host = Some(host);
         let session = (&mut host, &changes);
+        let git_dir = config.0.git_dir.clone();
         let Err(error) = self
             .run_steps(project, task, config, interrupted, session)
             .await
@@ -550,6 +552,12 @@ impl Scheduler {
         // Only a step that waited for the start of its project leaves this to be recorded here.
         let by_user = matches!(error, Error::Interrupted { .. });
         self.until_store_works(id, "could not record how the task ended", move |this| {
+            let mut store = this.open_store(&project)?;
+            let task = store.task(id)?;
+            // The reason of the store says nothing about an agent that had ended before.
+            if record_kept_end(&this.0.nook, &project, &git_dir, &mut store, &task)? {
+                return Ok(());
+            }
             this.record_error(&project, id, reason.clone(), by_user)
         })
         .await
@@ -651,7 +659,7 @@ impl Scheduler {
         };
         let logs = crate::task_log::run_dir(&self.0.nook.task_logs(project, id), runs);
         let change = StateChanged::new(state, trigger, reason)?.out_of_sight(&logs);
-        store.change_state(id, change)?;
+        store.change_state(id, store.end_of_start(id, change)?)?;
         Ok(())
     }
 

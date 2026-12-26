@@ -140,8 +140,8 @@ pub struct StateChanged {
     /// that is finished says how the run ended.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub auto_retry: bool,
-    /// Whether the task waits for the end of `usage_limit` from this change on, or Nook started
-    /// this run by itself because a limit was over.
+    /// Whether the task waits for the end of `usage_limit` from this change on, Nook started this
+    /// run by itself because a limit was over, or that run ended before its agent started.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub limit_step: Option<LimitStep>,
 }
@@ -174,9 +174,11 @@ impl StateChanged {
     }
 
     /// Whether Nook may start the task again by itself after this end of a run: a retry, or a resume
-    /// once the limit of the plan is over. Both need the Git settings to be compared.
+    /// once the limit of the plan is over. If an agent ran, both need the Git settings to be
+    /// compared.
     pub(crate) fn lets_nook_go_on(&self) -> bool {
-        self.failure.is_some() || self.limit_step == Some(LimitStep::Waits)
+        let waits = [LimitStep::Waits, LimitStep::StillWaits].map(Some);
+        self.failure.is_some() || waits.contains(&self.limit_step)
     }
 
     /// Makes this the end of a run whose task the user stopped before it was recorded. What came of

@@ -90,11 +90,16 @@ pub(crate) mod samples {
             limit_step: Some(LimitStep::Over),
             ..change(TaskState::Error, TaskState::Queued, "the limit is over")
         };
+        let still_waits = StateChanged {
+            limit_step: Some(LimitStep::StillWaits),
+            ..change(TaskState::Preparing, TaskState::Error, "the setup failed")
+        };
         vec![
             sample_recorded(38, Event::StateChanged(waits)),
             sample_recorded(39, Event::StateChanged(unknown)),
             sample_recorded(40, Event::StateChanged(over)),
             sample_recorded(41, Event::ResumeDeclined(ResumeDeclined {})),
+            sample_recorded(42, Event::StateChanged(still_waits)),
         ]
     }
 }

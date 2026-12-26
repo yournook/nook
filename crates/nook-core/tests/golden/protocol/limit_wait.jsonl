@@ -61,3 +61,16 @@
   "kind": "resume_declined",
   "data": {}
 }
+{
+  "type": "event",
+  "seq": 42,
+  "task": 7,
+  "recorded_at_ms": 1700000000042,
+  "kind": "state_changed",
+  "data": {
+    "from": "preparing",
+    "to": "error",
+    "reason": "the setup failed",
+    "limit_step": "still_waits"
+  }
+}

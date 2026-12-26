@@ -23,6 +23,7 @@ use crate::account::Accounts;
 use crate::config::{Config, PROMPT};
 use crate::error::describe;
 use crate::event::Retry;
+use crate::limit_wait::start::ensure_over;
 use crate::next_start::{NextStart, StartReason};
 use crate::project::{ProjectName, Registry};
 use crate::resume::why_never;
@@ -211,13 +212,14 @@ fn auto_retry(
 ///
 /// # Errors
 ///
-/// Fails as [`by_itself`] does.
+/// Fails as [`by_itself`] and [`ensure_over`] do.
 fn after_limit(
     task: &Task,
     history: &History,
     accounts: &Accounts,
     config: &Config,
 ) -> Result<Again, Error> {
+    ensure_over(task, history)?;
     let (retry, lost) = by_itself(task, history, accounts, config)?;
     let triggers = (Trigger::ConditionMet, Trigger::ConditionMetAtLimit);
     let over = "after the usage limit";

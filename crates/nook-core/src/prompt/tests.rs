@@ -78,7 +78,7 @@ fn a_text_changes_a_task_that_has_not_started_and_adds_to_an_automatic_retry() {
         state: TaskState::Waiting,
         ..queued(Some("a"))
     };
-    for (what, task, edit) in [
+    for (what, task, edit) in vec![
         ("queued", queued(Some("a")), Some(PromptEdit::Change)),
         ("waiting", waiting, Some(PromptEdit::Change)),
         ("a conversation", talks, Some(PromptEdit::Change)),

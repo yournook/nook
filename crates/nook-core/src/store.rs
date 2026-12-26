@@ -194,6 +194,9 @@ struct Folded {
     /// The tasks that the user stopped while the database could not
     /// [keep](EventStore::keep_stop) that, until their runs have ended.
     stopped: BTreeSet<TaskId>,
+    /// How the last step of these tasks ended, if the database could not
+    /// [keep](EventStore::keep_end) that, until it is recorded.
+    ended: BTreeMap<TaskId, StateChanged>,
 }
 
 impl Folded {
@@ -578,7 +581,9 @@ impl EventStore {
         }
         tx.commit().in_db(path)?;
         if is_over {
-            lock(&self.folded).stopped.remove(&id);
+            let mut folded = lock(&self.folded);
+            folded.stopped.remove(&id);
+            folded.ended.remove(&id);
         }
         self.recorded.send_replace(());
         Ok(task)

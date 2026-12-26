@@ -4,10 +4,11 @@
 use std::cell::Cell;
 use std::fs::File;
 use std::io::Write;
+use std::os::unix::process::CommandExt;
 use std::path::Path;
 use std::time::UNIX_EPOCH;
 
-use nook_test_support::{TempHome, TestRepo, test_is_there, write_executable};
+use nook_test_support::{TempHome, TestRepo, kill_process_group, test_is_there, write_executable};
 use tokio::time::{Instant, timeout};
 
 use super::*;
@@ -17,6 +18,7 @@ use crate::operation::{Message, Said};
 use crate::prompt::NewPrompt;
 use crate::queue::Priority;
 use crate::scheduler::fixture::DEADLINE;
+use crate::store::EventStore;
 
 /// One slot, and an agent that Nook can ask about its conversation.
 const ONE_SLOT: &str = "max_parallel = 1\n[pull_request]\nauto = false\n";
@@ -56,7 +58,19 @@ fn settings(home: &TempHome, rest: &str) -> String {
 /// A project whose agent waits in each run for what [`App::go`] tells it, with `rest` in the
 /// settings. The runs of all tasks are counted from 1.
 fn limited(rest: &str) -> App {
+    limited_in(TempHome::new(), rest)
+}
+
+/// Like [`limited`], and the setup of each worktree is what [`App::set_up_with`] says.
+fn limited_with_setup() -> App {
     let home = TempHome::new();
+    let setup = home.path().join("setup");
+    fs::write(&setup, "").unwrap();
+    let setup = format!("[worktree]\nsetup = \"sh '{}'\"\n", setup.display());
+    limited_in(home, &format!("{RETRY}{setup}{PASSING}"))
+}
+
+fn limited_in(home: TempHome, rest: &str) -> App {
     let runs = home.path().join("runs");
     fs::create_dir(&runs).unwrap();
     let dir = runs.to_str().unwrap();
@@ -153,6 +167,32 @@ impl App {
         let record = self.record_of(run);
         self.reach_limit(run, &record, end, STOPS).await;
         self.end(id).await
+    }
+
+    /// The next run of the task `id` does `script` as its setup, as after a cleanup of its worktree.
+    fn set_up_with(&self, id: TaskId, script: &str) {
+        fs::write(self.home.path().join("setup"), script).unwrap();
+        fs::write(self.nook.setup_again(&self.project, id), "").unwrap();
+    }
+
+    /// Nook resumes the task `id` after its limit, and its setup runs until it is stopped.
+    async fn until_set_up(&self, id: TaskId) {
+        let began = self.home.path().join("began");
+        let runs = run_until_stopped();
+        self.set_up_with(id, &format!("touch '{}'; {runs}", began.display()));
+        let planned = self.task(id).next_start().unwrap();
+        self.start_as(id, planned).await;
+        until_there(began).await;
+        assert_eq!(self.task(id).state, TaskState::Preparing);
+    }
+
+    /// The daemon is gone, and another one starts.
+    async fn restart(&mut self) {
+        drop(self.scheduler.close());
+        recover(&self.nook).await.unwrap();
+        let environment = [("PATH", "/usr/bin:/bin")].into_iter().collect();
+        let supervisor = Arc::new(Supervisor::new());
+        self.scheduler = Scheduler::new(self.nook.clone(), supervisor, environment);
     }
 
     fn args(&self, run: u32) -> String {
@@ -464,6 +504,313 @@ async fn a_daemon_that_stopped_before_it_recorded_the_limit_still_resumes_the_ta
     app.work(2, 1).await;
     let resumed = app.ended(id).await;
     assert_eq!((resumed.state, resumed.runs), (TaskState::Passed, 2));
+}
+
+/// As on a full disk: nothing is written for a run but where its conversation is.
+const DISK_FULL: &str = "
+    CREATE TRIGGER no_end BEFORE INSERT ON refs_read
+    BEGIN SELECT RAISE(ABORT, 'refused by the test'); END;
+    CREATE TRIGGER no_event BEFORE INSERT ON events WHEN NEW.kind <> 'session_reported'
+    BEGIN SELECT RAISE(ABORT, 'refused by the test'); END";
+
+impl App {
+    /// The disk is full from now on.
+    fn fill_disk(&self) {
+        self.open_store().conn().execute_batch(DISK_FULL).unwrap();
+    }
+
+    /// Waits until the run of the task `id` could not record how its agent ended. Still no event can
+    /// be recorded then.
+    async fn until_run_gave_up(&self, id: TaskId) {
+        let has_end = |store: &EventStore| store.kept(id).unwrap().ended.is_some();
+        let of_the_daemon = self.scheduler.open_store(&self.project).unwrap();
+        let is_known = || has_end(&of_the_daemon);
+        until("the daemon knows how the agent ended", is_known).await;
+        // The run does not try to keep it again, so this comes from what follows it.
+        let store = self.open_store();
+        assert!(!has_end(&store));
+        store.conn().execute_batch("DROP TRIGGER no_end").unwrap();
+        until("the run gave up", || has_end(&store)).await;
+        assert_eq!(self.task(id).state, TaskState::Running);
+    }
+
+    /// There is room on the disk again.
+    fn free_disk(&self) {
+        let store = self.open_store();
+        store.conn().execute_batch("DROP TRIGGER no_event").unwrap();
+    }
+}
+
+#[tokio::test]
+async fn a_task_that_stops_at_its_limit_while_the_disk_is_full_waits_for_the_end_all_the_same() {
+    for is_stopped in [false, true] {
+        let app = limited(PASSING);
+        let id = app.request().await;
+        app.until_begun(1).await;
+        app.fill_disk();
+        let end = this_second() + hours(2);
+        app.reach_limit(1, &app.record_of(1), Some(end), STOPS)
+            .await;
+        app.until_run_gave_up(id).await;
+        if is_stopped {
+            let project = app.project.clone();
+            app.scheduler.interrupt_active(project, id).unwrap();
+        }
+
+        app.free_disk();
+        let ended = app.end(id).await;
+
+        assert_eq!(ended.state, TaskState::Error);
+        if is_stopped {
+            assert_eq!(ended.reason, "usage limit; the user stopped the task");
+            assert_eq!(ended.next_start(), None);
+        } else {
+            assert_eq!(ended.reason, "usage limit");
+            assert_eq!(ended.next_start(), Some(a_minute_after(end)));
+        }
+    }
+}
+
+/// The settings are compared only once there is room again.
+#[tokio::test]
+async fn a_setting_that_changed_while_the_disk_was_full_keeps_the_task_from_being_resumed() {
+    let app = limited(PASSING);
+    let id = app.request().await;
+    app.until_begun(1).await;
+    app.fill_disk();
+    let end = Some(this_second() + hours(2));
+    let script = "git config --worktree core.hooksPath hooks; exit 1";
+    app.reach_limit(1, &app.record_of(1), end, script).await;
+    app.until_run_gave_up(id).await;
+
+    app.free_disk();
+    let ended = app.end(id).await;
+
+    assert_eq!(ended.no_resume(), Some(NoResume::SettingsChanged));
+    assert_eq!(ended.next_start(), None);
+}
+
+#[tokio::test]
+async fn an_agent_that_fails_while_the_disk_is_full_is_retried_and_what_it_got_stays_in_doubt() {
+    let app = limited(&format!("{RETRY}{PASSING}"));
+    let id = app.request().await;
+    app.until_begun(1).await;
+    app.fill_disk();
+    // It has told Nook nothing, which cannot be recorded either.
+    app.go(1, "exit 3");
+    app.until_run_gave_up(id).await;
+
+    app.free_disk();
+    let ended = app.end(id).await;
+
+    assert!(!ended.reason.contains("refused"), "{}", ended.reason);
+    let why = ended.next_start().map(|next| next.why);
+    assert_eq!(why, Some(StartReason::AutoRetry));
+    let last = app.changes(id).pop().unwrap();
+    assert_eq!(last.failure, Some(Failure::Agent));
+    assert!(last.agent_in_doubt);
+}
+
+/// Whether the next start of `task` is planned for `wait` after its last one failed.
+#[track_caller]
+fn assert_tries_again_after(task: &Task, wait: Duration) {
+    assert_eq!(task.state, TaskState::Error, "{}", task.reason);
+    let expected = NextStart {
+        at: task.state_since + wait,
+        why: StartReason::LimitOver,
+    };
+    assert_eq!(task.next_start(), Some(expected), "{}", task.reason);
+}
+
+#[tokio::test]
+async fn a_daemon_that_is_killed_during_the_setup_of_a_resume_does_not_end_it() {
+    let mut app = limited_with_setup();
+    let stopped = app.stopped_at(1, Some(this_second() - hours(1))).await;
+    let id = stopped.id;
+    app.until_set_up(id).await;
+
+    app.restart().await;
+
+    let left = app.task(id);
+    assert_eq!(left.reason, "daemon stopped unexpectedly");
+    assert_tries_again_after(&left, Duration::from_mins(5));
+    let planned = left.next_start().unwrap();
+    assert_eq!(app.planned().await, [(app.project.clone(), id, planned)]);
+    app.set_up_with(id, "");
+    app.start_as(id, planned).await;
+    app.work(2, 1).await;
+    let resumed = app.ended(id).await;
+    assert_eq!((resumed.state, resumed.runs), (TaskState::Passed, 3));
+    // It goes on where its agent was, and that is still told why it had stopped.
+    assert!(app.args(2).contains("0a218508"), "{}", app.args(2));
+    let told = app.last_prompt(id);
+    assert!(told.contains("usage limit"), "{told}");
+    // None of it was an automatic retry.
+    assert_eq!(resumed.retries.report().unwrap().had, 0);
+}
+
+#[tokio::test]
+async fn a_person_who_stops_the_setup_of_a_resume_keeps_it_from_starting_again() {
+    let mut app = limited_with_setup();
+    let stopped = app.stopped_at(1, Some(this_second() - hours(1))).await;
+    let id = stopped.id;
+    app.until_set_up(id).await;
+
+    let stopped = app.stop(id).await;
+
+    assert_eq!(stopped.state, TaskState::Error);
+    assert_eq!((stopped.next_start(), stopped.no_resume()), (None, None));
+    assert!(stopped.reason.contains("interrupted"), "{}", stopped.reason);
+    app.until_over(id).await;
+    app.restart().await;
+    assert_eq!(app.task(id), stopped);
+    assert_eq!(app.planned().await, []);
+}
+
+/// Whatever is wrong with it can go away, but the setup costs time in each start.
+#[tokio::test]
+async fn a_resume_whose_setup_fails_is_tried_again_only_so_often_and_says_why() {
+    let app = limited_with_setup();
+    let stopped = app.stopped_at(1, Some(this_second() - hours(1))).await;
+    let id = stopped.id;
+    let mut task = stopped;
+    for wait in [Some(Duration::from_mins(5)), Some(hours(1)), None] {
+        app.until_over(id).await;
+        app.set_up_with(id, "exit 3");
+        app.start_as(id, task.next_start().unwrap()).await;
+        task = app.ended(id).await;
+        assert!(task.reason.contains("setup"), "{}", task.reason);
+        match wait {
+            Some(wait) => assert_tries_again_after(&task, wait),
+            None => assert_eq!(task.no_resume(), Some(NoResume::NoProgress)),
+        }
+    }
+    assert_eq!(app.planned().await, []);
+    assert!(!app.run_dir(2).exists(), "no agent started");
+
+    // A person who made it work resumes the task.
+    app.until_over(id).await;
+    app.set_up_with(id, "");
+    let resumed = app.scheduler.resume(app.project.clone(), id, None, false);
+    resumed.await.unwrap();
+    app.work(2, 1).await;
+    assert_eq!(app.ended(id).await.state, TaskState::Passed);
+}
+
+#[tokio::test]
+async fn a_resume_whose_agent_cannot_start_is_tried_again() {
+    let app = limited(PASSING);
+    let stopped = app.stopped_at(1, Some(this_second() - hours(1))).await;
+    let id = stopped.id;
+    let (agent, moved) = (app.home.path().join("agent"), app.home.path().join("moved"));
+    fs::rename(&agent, &moved).unwrap();
+
+    app.start_as(id, stopped.next_start().unwrap()).await;
+    let failed = app.ended(id).await;
+
+    assert_eq!(failed.runs, 2);
+    assert!(failed.reason.contains("agent"), "{}", failed.reason);
+    assert_tries_again_after(&failed, Duration::from_mins(5));
+    app.until_over(id).await;
+    fs::rename(&moved, &agent).unwrap();
+    app.start_as(id, failed.next_start().unwrap()).await;
+    app.work(2, 1).await;
+    assert_eq!(app.ended(id).await.state, TaskState::Passed);
+}
+
+#[tokio::test]
+async fn a_resume_is_not_tried_again_while_a_process_of_the_last_try_may_run() {
+    let app = limited_with_setup();
+    let stopped = app.stopped_at(1, Some(this_second() - hours(1))).await;
+    let id = stopped.id;
+    app.set_up_with(id, "exit 3");
+    app.start_as(id, stopped.next_start().unwrap()).await;
+    let failed = app.ended(id).await;
+    app.until_over(id).await;
+    // As if nobody could stop the setup.
+    let mut command = std::process::Command::new("sh");
+    command.args(["-c", &run_until_stopped()]).process_group(0);
+    let mut child = crate::spawn::spawn_blocking(&mut command).unwrap();
+    let group = child.id();
+    let started = crate::event::ProcessGroupStarted {
+        pgid: group,
+        boot_id: crate::recovery::boot_id().unwrap(),
+        beside: None,
+    };
+    let recorded = app.open_store().record_process_group(id, started);
+    recorded.unwrap();
+    app.set_up_with(id, "");
+    let planned = failed.next_start().unwrap();
+
+    let waits = app.start_as(id, planned).await;
+
+    kill_process_group(group);
+    child.wait().unwrap();
+    assert_eq!((waits.state, waits.runs), (TaskState::Error, 2));
+    let why = waits.start_failed.unwrap().to_string();
+    let says = format!("no resume yet: its process group {group} may still run");
+    assert_eq!(why, says);
+    app.start_as(id, planned).await;
+    app.work(2, 1).await;
+    assert_eq!(app.ended(id).await.state, TaskState::Passed);
+}
+
+/// The ID of the group of an earlier run can be that of another program by now.
+#[tokio::test]
+async fn a_resume_is_tried_again_whatever_has_the_process_group_of_an_earlier_run() {
+    let app = limited(PASSING);
+    let stopped = app.stopped_at(1, Some(this_second() - hours(1))).await;
+    let id = stopped.id;
+    let mut command = std::process::Command::new("sh");
+    command.args(["-c", &run_until_stopped()]).process_group(0);
+    let mut child = crate::spawn::spawn_blocking(&mut command).unwrap();
+    let group = child.id();
+    let started = crate::event::ProcessGroupStarted {
+        pgid: group,
+        boot_id: crate::recovery::boot_id().unwrap(),
+        beside: None,
+    };
+    let recorded = app.open_store().record_process_group(id, started);
+    recorded.unwrap();
+    // The next run starts no process.
+    let (agent, moved) = (app.home.path().join("agent"), app.home.path().join("moved"));
+    fs::rename(&agent, &moved).unwrap();
+    app.start_as(id, stopped.next_start().unwrap()).await;
+    let failed = app.ended(id).await;
+    app.until_over(id).await;
+    fs::rename(&moved, &agent).unwrap();
+
+    let started = app.start_as(id, failed.next_start().unwrap()).await;
+
+    kill_process_group(group);
+    child.wait().unwrap();
+    assert_eq!((started.runs, started.start_failed), (3, None));
+    app.work(2, 1).await;
+    assert_eq!(app.ended(id).await.state, TaskState::Passed);
+}
+
+#[tokio::test]
+async fn a_setting_that_changed_is_found_also_if_a_person_stops_the_task_at_its_limit() {
+    let app = limited(PASSING);
+    let id = app.request().await;
+    app.until_begun(1).await;
+    // The settings are compared under it, so the run gets no further than that.
+    let lock = ProjectLock::acquire(&app.nook.project_lock(&app.project)).unwrap();
+    let end = Some(this_second() + hours(2));
+    let script = "git config --worktree core.hooksPath hooks; exit 1";
+    app.reach_limit(1, &app.record_of(1), end, script).await;
+    let store = app.open_store();
+    let is_kept = || store.kept(id).unwrap().ended.is_some();
+    until("the end of the agent is kept", is_kept).await;
+
+    app.stop(id).await;
+    drop(lock);
+    app.until_over(id).await;
+
+    let run = app.open_store().history(id).unwrap().runs.pop().unwrap();
+    let changes = { run.ref_changes.iter() }.flat_map(|changed| &changed.changes);
+    let names: Vec<_> = changes.map(|change| change.name.as_str()).collect();
+    assert_eq!(names, ["worktree config core.hookspath"]);
 }
 
 #[tokio::test]

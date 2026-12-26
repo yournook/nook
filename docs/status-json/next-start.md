@@ -15,7 +15,7 @@ These fields say what Nook does by itself about a task that failed or stopped at
 | Field | Type | Meaning |
 | --- | --- | --- |
 | `at_ms` | number | When it starts, or begins to wait for a slot, in milliseconds since 1970 in UTC. It can be over, for example while the project is stopped. |
-| `why` | string | `auto_retry`, or `limit_over` if the agent stopped at a usage limit and Nook resumes the task one minute after its end. There can be other values later. |
+| `why` | string | `auto_retry`, or `limit_over` if the agent stopped at a usage limit and Nook resumes the task one minute after its end, or later if a resume failed before the agent started. There can be other values later. |
 
 `start_failed` is a field of every task, and null unless such a start was due and did not come about. `next_start` is null then, because the task may need you. Nook still tries again about once a minute, and the field is null again once the task has started:
 
@@ -24,13 +24,13 @@ These fields say what Nook does by itself about a task that failed or stopped at
 | `why` | string | As in `next_start`. |
 | `detail` | string | What went wrong, for people. The wording can change. |
 
-A task has the field `no_resume` only if its agent stopped at a usage limit and Nook does not resume it by itself. It then needs you. The field is a string:
+A task has the field `no_resume` only if its agent stopped at a usage limit, or a resume after that failed before the agent started, and Nook does not resume it by itself. It then needs you. The field is a string:
 
 | Value | Why |
 | --- | --- |
-| `time_unknown` | The agent did not say when the limit ends. |
+| `time_unknown` | The agent did not say when the limit ends, or named a time that no clock gets to. |
 | `same_limit` | Nook had resumed the task after a limit, and its agent stopped at one that ends no later. |
-| `keeps_stopping` | Nook had started the task 3 times in a row after limits that were over when it recorded them, and its agent stopped at another one of them. |
+| `no_progress` | Nook had started the task 3 times in a row, and each time its agent stopped at another limit that ended soon, or did not even start. |
 | `settings_changed` | The agent changed a protected Git setting. |
 | `declined` | You turned it off, with `nook task no-resume` or `s`. |
 

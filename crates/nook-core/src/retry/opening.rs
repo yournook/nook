@@ -64,8 +64,9 @@ pub(crate) fn opening(task: &Task, logs: &Path, events: &[RecordedEvent]) -> Opt
         (
             "had stopped at a usage limit. That is over now, so Nook resumes it by itself",
             "it had stopped at a usage limit, which is over now",
-            "The last run stopped at a usage limit before the work was done. Look at what is there \
-             and finish it.",
+            // The last run can be a resume that never came to its agent.
+            "A usage limit stopped the work before it was done. Look at what is there and finish \
+             it.",
         )
     } else {
         (
@@ -269,7 +270,7 @@ mod tests {
             ),
         ] {
             assert!(text.contains(says), "{text}");
-            let to_do = "The last run stopped at a usage limit before the work was done.";
+            let to_do = "A usage limit stopped the work before it was done.";
             assert!(text.contains(to_do), "{text}");
             assert!(!text.contains("The last run failed"), "{text}");
         }

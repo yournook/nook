@@ -79,7 +79,7 @@ If the command fails, for example because the task does not exist, it prints not
 | [`auto_retries`](status-json/next-start.md) | object or null | How many times Nook has retried the task by itself, and how many more its settings allow. Null if they allow none. |
 | [`next_start`](status-json/next-start.md) | object or null | When and why Nook starts a task again by itself that has failed or stopped at a usage limit, or null if it does not. |
 | [`start_failed`](status-json/next-start.md) | object or null | Why Nook could not start the task by itself when that was due, or null if that did not happen. |
-| [`no_resume`](status-json/next-start.md) | string | Only if the agent stopped at a usage limit and Nook does not resume the task by itself: why. |
+| [`no_resume`](status-json/next-start.md) | string | Only if the task waited for the end of a usage limit and Nook does not resume it by itself: why. |
 | [`queued_by`](status-json/next-start.md) | string | Only if the task is `queued` or `waiting` and Nook began that run by itself: why. |
 | `from_file` | object or null | The [file](task-files.md#giving-a-file-again) that the task was created from: its `path` from the root of the repository, and the `name` of the task in it, or null if it has none. Null if there is no such file, if it is outside of the repository, if the task is from before Nook recorded this, and if the file dropped the task. |
 | [`next`](status-json/turn.md) | object or null | Next to `tasks`, the task that starts next and why it has not started yet, or null if none is to start. |

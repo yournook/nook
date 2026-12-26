@@ -16,6 +16,9 @@ use crate::task::event::samples::sample_limit;
 use crate::task::{Task, TaskId, TaskState};
 use crate::transition::Trigger;
 
+/// In seconds.
+const HOUR: u64 = 3_600;
+
 fn at(seconds: u64) -> SystemTime {
     UNIX_EPOCH + Duration::from_secs(seconds)
 }
@@ -79,6 +82,43 @@ impl Told {
         self.record(now, Event::StateChanged(limited(end)));
     }
 
+    /// Nook starts the task again at `now`, and its agent begins at `begins`, and stops at `stops` at
+    /// a limit which is over at `end`.
+    fn work_again(&mut self, now: u64, [begins, stops, end]: [u64; 3]) {
+        self.fire(now, Trigger::ConditionMetAtLimit);
+        self.fire(begins, Trigger::SlotFreed);
+        self.fire(begins, Trigger::PreparationSucceeded);
+        self.record(stops, Event::StateChanged(limited(Some(end))));
+    }
+
+    /// Nook starts the task again at `now`, and that fails at `fails` in the state `from`, before
+    /// its agent starts.
+    fn fail_start(&mut self, now: u64, fails: u64, from: TaskState) {
+        self.fire(now, Trigger::ConditionMet);
+        if from == TaskState::Running {
+            self.fire(now, Trigger::PreparationSucceeded);
+        }
+        let end = StateChanged::new(from, Trigger::DaemonCrashed, "it crashed".to_owned());
+        let end = StateChanged {
+            limit_step: Some(LimitStep::StillWaits),
+            ..end.unwrap()
+        };
+        self.record(fails, Event::StateChanged(end));
+    }
+
+    /// How often Nook starts the task from now on, if its agent stops in the same second each time,
+    /// at a limit that is over 30 seconds later.
+    fn starts_until_a_person_is_needed(&mut self) -> u32 {
+        let mut starts = 0;
+        while let Some(due) = self.next() {
+            starts += 1;
+            assert!(starts < 100, "it goes around in circles");
+            self.stop_again(due, Trigger::ConditionMet, Some(due + 30));
+        }
+        assert_eq!(self.never(), Some(NoResume::NoProgress));
+        starts
+    }
+
     /// The user opens a conversation and closes it, and nothing happens in it.
     fn talk_without_a_word(&mut self, stop: StateChanged) {
         self.fire(100, Trigger::Talk);
@@ -128,9 +168,9 @@ fn a_task_is_resumed_a_minute_after_the_end_of_its_limit_if_that_is_known() {
 
     let unknown = Told::stopped(100, None);
     assert_eq!(unknown.never(), Some(NoResume::TimeUnknown));
-    // A time beyond all that this machine can count is no reason to panic.
+    // A time beyond all that this machine can count is no reason to panic, nor to say nothing.
     let last = Told::stopped(100, Some(i64::MAX.unsigned_abs()));
-    assert_eq!(last.next(), None);
+    assert_eq!(last.never(), Some(NoResume::TimeUnknown));
 }
 
 #[test]
@@ -203,9 +243,9 @@ fn an_agent_that_names_ends_that_are_over_again_and_again_is_not_started_for_eve
         told
     };
     let told = started_three_times();
-    assert_eq!(told.never(), Some(NoResume::KeepsStopping));
+    assert_eq!(told.never(), Some(NoResume::NoProgress));
     assert!(!told.task().can_decline_resume());
-    let says = "no resume by itself: it keeps stopping at limits that are over";
+    let says = "no resume by itself: it got no further in 3 starts";
     assert_eq!(told.task().no_resume().unwrap().to_string(), says);
 
     // A person looked at it, so all of it begins anew.
@@ -216,23 +256,179 @@ fn an_agent_that_names_ends_that_are_over_again_and_again_is_not_started_for_eve
             assert!(resumed.next().is_some(), "{trigger} {now}");
             resumed.stop_again(now, Trigger::ConditionMetAtLimit, Some(now));
         }
-        assert_eq!(resumed.never(), Some(NoResume::KeepsStopping), "{trigger}");
+        assert_eq!(resumed.never(), Some(NoResume::NoProgress), "{trigger}");
+    }
+}
+
+/// Such as one with a short window, which moves with each request.
+#[test]
+fn an_agent_whose_limits_all_end_soon_is_not_started_for_ever() {
+    for trigger in [Trigger::ConditionMet, Trigger::ConditionMetAtLimit] {
+        let mut told = Told::stopped(1_000, Some(1_030));
+        let mut starts = 0;
+        while let Some(due) = told.next() {
+            starts += 1;
+            assert!(starts < 100, "it goes around in circles");
+            told.stop_again(due, trigger, Some(due + 30));
+        }
+        assert_eq!(starts, 3);
+        assert_eq!(told.task().runs, 4);
+        assert_eq!(told.never(), Some(NoResume::NoProgress));
+    }
+
+    // However long each start waits for its slot: the task gets no further there.
+    let mut queued = Told::stopped(1_000, Some(1_030));
+    let mut starts = 0;
+    while let Some(due) = queued.next() {
+        starts += 1;
+        assert!(starts < 100, "it goes around in circles");
+        let begins = due + 2 * HOUR;
+        queued.work_again(due, [begins, begins, begins + 30]);
+    }
+    assert_eq!((starts, queued.never()), (3, Some(NoResume::NoProgress)));
+}
+
+#[test]
+fn a_task_goes_on_after_each_limit_that_is_hours_away_however_many_there_are() {
+    // A limit of a week can come right after one of five hours.
+    let mut told = Told::stopped(1_000, Some(5 * HOUR));
+    for wait in [5, 7 * 24, 5, 5, 7 * 24, 7 * 24, 5, 5, 5, 5] {
+        let due = told.next().expect("it is resumed");
+        told.stop_again(due, Trigger::ConditionMet, Some(due + wait * HOUR));
+    }
+    assert!(told.next().is_some());
+
+    // The agent worked for most of the five hours, so little of them is left.
+    let mut works = Told::stopped(1_000, Some(5 * HOUR));
+    for _ in 0..10 {
+        let due = works.next().expect("it is resumed");
+        let end = due + 5 * HOUR;
+        works.work_again(due, [due, end - 1_200, end]);
+    }
+    assert!(works.next().is_some());
+}
+
+#[test]
+fn a_start_got_further_if_the_next_one_comes_an_hour_after_its_agent_began() {
+    // The last of three starts, whose agent begins at 10 000.
+    let third = |stops, end| {
+        let mut told = Told::stopped(1_000, Some(1_030));
+        told.stop_again(1_090, Trigger::ConditionMet, Some(1_120));
+        told.stop_again(1_180, Trigger::ConditionMet, Some(1_210));
+        told.work_again(1_270, [10_000, stops, end]);
+        told
+    };
+    let due = 10_000 + HOUR;
+    // When the next one is due counts, and also when the end was recorded, if that is later.
+    for (stops, end, next) in [
+        (10_000, due - 60, Some(due)),
+        (10_000, due - 61, None),
+        (due, 10_001, Some(10_061)),
+        (due - 1, 10_001, None),
+    ] {
+        let mut told = third(stops, end);
+        assert_eq!(told.next(), next, "{stops} {end}");
+        if next.is_none() {
+            assert_eq!(told.never(), Some(NoResume::NoProgress), "{stops} {end}");
+        } else {
+            told.fire(due, Trigger::ConditionMet);
+            told.fire(due, Trigger::PreparationSucceeded);
+            told.record(due, Event::StateChanged(limited(Some(due + 30))));
+            // That one was the first of three.
+            assert_eq!(told.starts_until_a_person_is_needed(), 2);
+        }
+    }
+
+    // The second start comes that late, or one second before.
+    for (now, more) in [(due, 2), (due - 1, 1)] {
+        let mut told = Told::stopped(1_000, Some(1_030));
+        told.work_again(1_090, [10_000, 10_000, 10_030]);
+        told.stop_again(now, Trigger::ConditionMet, Some(now + 30));
+        assert_eq!(told.starts_until_a_person_is_needed(), more, "{now}");
     }
 }
 
 #[test]
-fn a_task_that_really_waited_for_a_limit_begins_the_count_of_the_others_anew() {
-    let mut told = Told::stopped(1_000, Some(1_000));
-    told.stop_again(2_000, Trigger::ConditionMet, Some(2_000));
-    told.stop_again(3_000, Trigger::ConditionMet, Some(3_000));
-    // One second is left of it.
-    told.stop_again(3_999, Trigger::ConditionMet, Some(4_000));
-    for now in [5_000, 6_000, 7_000] {
-        told.stop_again(now, Trigger::ConditionMet, Some(now));
-        assert_eq!(told.next(), Some(now + 60));
+fn a_start_that_never_came_to_its_agent_is_tried_again_after_a_while_but_not_for_ever() {
+    // The daemon can be gone for hours after each of them.
+    for (from, gone) in [
+        (TaskState::Preparing, 0),
+        (TaskState::Preparing, 10 * HOUR),
+        (TaskState::Running, 0),
+        (TaskState::Running, 10 * HOUR),
+    ] {
+        let mut told = Told::stopped(100, Some(5_000));
+        for wait in [300, HOUR] {
+            let due = told.next().unwrap();
+            let fails = due + gone;
+            told.fail_start(due, fails, from);
+            assert_eq!(told.next(), Some(fails + wait), "{from} {gone}");
+            assert!(told.task().limit_wait.tries_again());
+            assert!(told.task().can_decline_resume());
+            assert_eq!(told.task().no_resume(), None);
+        }
+        let due = told.next().unwrap();
+        told.fail_start(due, due + gone, from);
+        assert_eq!(told.never(), Some(NoResume::NoProgress), "{from} {gone}");
+        assert!(!told.task().limit_wait.tries_again());
     }
-    told.stop_again(8_000, Trigger::ConditionMet, Some(8_000));
-    assert_eq!(told.never(), Some(NoResume::KeepsStopping));
+
+    // Both kinds of starts got no further.
+    let mut mixed = Told::stopped(1_000, Some(1_030));
+    mixed.stop_again(1_090, Trigger::ConditionMet, Some(1_120));
+    mixed.fail_start(1_180, 1_180, TaskState::Preparing);
+    assert_eq!(mixed.next(), Some(1_180 + HOUR));
+    mixed.stop_again(1_180 + HOUR, Trigger::ConditionMet, Some(1_190 + HOUR));
+    assert_eq!(mixed.never(), Some(NoResume::NoProgress));
+}
+
+#[test]
+fn a_start_that_never_came_to_its_agent_changes_nothing_else_about_the_limit() {
+    let failed = || {
+        let mut told = Told::stopped(100, Some(5_000));
+        assert!(!told.task().limit_wait.tries_again());
+        told.fail_start(5_060, 5_060, TaskState::Preparing);
+        told
+    };
+    // It is still known after which limit it was.
+    let mut same = failed();
+    same.stop_again(5_360, Trigger::ConditionMet, Some(5_000));
+    assert_eq!(same.never(), Some(NoResume::SameLimit));
+
+    // The agent ran and then waits for hours, so the next start is the first one again.
+    let mut later = failed();
+    later.stop_again(5_360, Trigger::ConditionMet, Some(5 * HOUR));
+    let due = 5 * HOUR + 60;
+    assert_eq!(later.next(), Some(due));
+    later.fail_start(due, due, TaskState::Preparing);
+    assert_eq!(later.next(), Some(due + 300));
+
+    // It holds after a conversation in which nothing happened, and a person can end it.
+    let mut talked = failed();
+    let stop = StateChanged::new(
+        TaskState::Preparing,
+        Trigger::DaemonCrashed,
+        "it".to_owned(),
+    );
+    talked.talk_without_a_word(stop.unwrap());
+    assert_eq!(talked.next(), Some(5_360));
+    talked.record(5_100, Event::ResumeDeclined(ResumeDeclined {}));
+    assert_eq!(talked.never(), Some(NoResume::Declined));
+
+    // A person began that run, so nothing waits.
+    let mut resumed = Told::stopped(100, Some(5_000));
+    resumed.fire(200, Trigger::Resume);
+    let end = StateChanged::new(
+        TaskState::Preparing,
+        Trigger::DaemonCrashed,
+        "it".to_owned(),
+    );
+    let end = StateChanged {
+        limit_step: Some(LimitStep::StillWaits),
+        ..end.unwrap()
+    };
+    resumed.record(200, Event::StateChanged(end));
+    assert_eq!(resumed.never(), None);
 }
 
 #[test]
@@ -247,9 +443,9 @@ fn a_clock_that_is_set_does_not_let_an_agent_go_around_in_circles() {
         let now = if starts == 2 { 100 } else { due };
         told.stop_again(now, Trigger::ConditionMet, Some(5_000 + starts));
     }
-    assert_eq!(told.never(), Some(NoResume::KeepsStopping));
-    // Two before that, one for the end that seemed to be still to come, and three more.
-    assert_eq!(starts, 6);
+    assert_eq!(told.never(), Some(NoResume::NoProgress));
+    // Two before the clock was right again. That looked like a long wait, so there are three more.
+    assert_eq!(starts, 5);
 
     // An agent that names the same end is found by any clock.
     for now in [1, 5_000, 90_000] {

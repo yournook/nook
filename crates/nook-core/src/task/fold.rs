@@ -204,9 +204,7 @@ impl Task {
                 self.prompt.clone_from(&changed.prompt);
                 self.has_own_prompt = true;
             }
-            Event::AccountTaken(taken) => {
-                self.account = taken.account.as_ref().map(|account| account.id);
-            }
+            Event::AccountTaken(taken) => self.account = taken.account.as_ref().map(|it| it.id),
             Event::TaskCreated(_)
             | Event::DiffSummaryRecorded(_)
             | Event::ProcessGroupStarted(_)

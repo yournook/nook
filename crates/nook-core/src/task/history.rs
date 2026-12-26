@@ -101,7 +101,8 @@ pub(crate) struct History {
     pub(crate) placed: Option<WorktreePrepared>,
     /// Whether an agent has started in the worktree, so that its work can be there.
     pub(crate) has_run_here: bool,
-    /// The process group that was started last.
+    /// The process group that the last run started last. The ID of one of an earlier run can be that
+    /// of another program by now.
     pub(crate) process_group: Option<ProcessGroupStarted>,
     /// What the steps of every run left running, in the order in which they ended.
     pub(crate) left_running: Vec<LeftRunning>,
@@ -148,6 +149,8 @@ pub(crate) struct Run {
     restarted: Option<String>,
     /// Whether its checks have begun, also if they were interrupted since. Its setup is over then.
     pub(crate) is_set_up: bool,
+    /// Whether a process was started while the task was Running. The first one is the agent.
+    agent_started: bool,
     /// Every check that the run is to have. Empty until the first one is about to start.
     pub(crate) planned: Vec<PlannedCheck>,
     /// The name of the check that was started and has no result, if there is
@@ -309,6 +312,7 @@ impl History {
             Event::UpdateConflicted(conflict) => self.offered.push(conflict.built_on),
             Event::WorktreePrepared(placed) => self.placed = Some(placed),
             Event::ProcessGroupStarted(started) => {
+                run.agent_started |= self.state == Some(TaskState::Running);
                 self.process_group = Some(started);
                 self.undelivered.start();
             }
@@ -598,6 +602,11 @@ impl History {
         run.restart_checks(reason);
     }
 
+    /// Whether an agent of the last run has started, also if its conversation was gone.
+    pub(crate) fn agent_started(&self) -> bool {
+        self.runs.last().is_some_and(|run| run.agent_started)
+    }
+
     /// How often the checks of the last run began again because the daemon had stopped.
     pub(crate) fn restarts(&self) -> u32 {
         self.runs.last().map_or(0, |run| run.restarts)
@@ -634,6 +643,7 @@ impl History {
 
     fn start_run(&mut self, change: &StateChanged) {
         self.back_in_run = None;
+        self.process_group = None;
         self.if_unchanged = if_unchanged(change);
         self.goes_on_from = (!change.more_time.is_empty()).then_some(self.found.run);
         let retried = { self.stopped.as_ref() }.filter(|_| change.is_by_nook());
@@ -954,8 +964,8 @@ mod tests {
     use crate::earlier::event::{BuiltOn, Update, UpdateConflict};
     use crate::event::{
         AgentPrompted, AgentUnheard, CheckOutcome, CheckResult, CommitRecorded, CopiedFile, Event,
-        OperationRefused, PullRequest, Retry, SessionReported, StateChanged, TaskCreated,
-        WorktreeCreated, WorktreePrepared,
+        OperationRefused, ProcessGroupStarted, PullRequest, Retry, SessionReported, StateChanged,
+        TaskCreated, WorktreeCreated, WorktreePrepared,
     };
     use crate::fix::Fault;
     use crate::operation::{Operation, Refusal};
@@ -982,6 +992,28 @@ mod tests {
             taken_from: None,
             ..sample_result()
         })
+    }
+
+    /// After a while, the ID of the group of an earlier run can be that of another program, which
+    /// nobody may stop or wait for.
+    #[test]
+    fn a_process_group_is_known_until_the_next_run_begins() {
+        let started = ProcessGroupStarted {
+            pgid: 7,
+            boot_id: "a boot".to_owned(),
+            beside: None,
+        };
+        let mut events = vec![Event::TaskCreated(created("nook/1"))];
+        events.push(Event::ProcessGroupStarted(started.clone()));
+        for (from, trigger, is_known) in [
+            (TaskState::Preparing, Trigger::PreparationSucceeded, true),
+            (TaskState::Running, Trigger::AgentFailed, true),
+            (TaskState::Error, Trigger::Retry, false),
+        ] {
+            events.push(Event::StateChanged(changed(from, trigger)));
+            let found = history(events.clone()).process_group;
+            assert_eq!(found, is_known.then(|| started.clone()), "{trigger}");
+        }
     }
 
     #[test]

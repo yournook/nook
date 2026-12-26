@@ -68,8 +68,9 @@ impl EventStore {
                 kept.read = Some(read.clone());
                 kept.ended = None;
             },
-        )
-        .map(drop)
+        )?;
+        lock(&self.folded).ended.remove(&id);
+        Ok(())
     }
 
     /// Forgets what the current run of the task `id` read, because what changed since is recorded.
@@ -79,12 +80,19 @@ impl EventStore {
     }
 
     /// Keeps that the agent or the checks of the task `id` `ended` so, until that is recorded for
-    /// the task. An error is only logged, because it matters only if the daemon stops before that.
+    /// the task. An error is only logged: the stores of this daemon know it all the same, and it
+    /// matters only if the daemon stops before that.
     pub(crate) fn keep_end(&mut self, id: TaskId, ended: &StateChanged) {
-        let kept = self.keep(|of| of == id, |kept| kept.ended = Some(ended.clone()));
-        if let Err(error) = kept {
+        if let Err(error) = self.try_keep_end(id, ended) {
             tracing::warn!(task = %id, error = describe(&error), "could not keep how a step ended");
+            lock(&self.folded).ended.insert(id, ended.clone());
         }
+    }
+
+    /// Like [`keep_end`](Self::keep_end), for a caller that tries again if the database fails.
+    pub(crate) fn try_keep_end(&mut self, id: TaskId, ended: &StateChanged) -> Result<(), Error> {
+        self.keep(|of| of == id, |kept| kept.ended = Some(ended.clone()))
+            .map(drop)
     }
 
     /// Keeps that `by` stops the runs of the tasks that `is_it` holds for, before anything of them
@@ -118,7 +126,12 @@ impl EventStore {
     /// What is kept about the current run of the task `id`, which is nothing if the task is not
     /// active.
     pub(crate) fn kept(&self, id: TaskId) -> Result<Kept, Error> {
-        read(&self.conn, &self.path, id)
+        let kept = read(&self.conn, &self.path, id)?;
+        let only_here = lock(&self.folded).ended.get(&id).cloned();
+        Ok(Kept {
+            ended: only_here.or(kept.ended),
+            ..kept
+        })
     }
 
     /// Makes `change` to what is kept about each active task that `is_it` holds for. A task that
@@ -165,6 +178,7 @@ mod tests {
 
     use crate::config::Failure;
     use crate::event::{Event, RefsRead, StateChanged};
+    use crate::limit_wait::LimitStep;
     use crate::recovery::kept::{Kept, StopOf};
     use crate::store::fixture::{Fixture, change, created, note};
     use crate::store::{EventStore, Stores};
@@ -247,6 +261,41 @@ mod tests {
         assert_eq!(store.kept(one).unwrap().ended, None);
     }
 
+    /// As on a full disk. The daemon still has to record it once there is room.
+    #[test]
+    fn how_a_step_ended_is_known_to_the_same_daemon_also_if_it_cannot_be_kept() {
+        let fixture = Fixture::new();
+        let stores = Stores::new(fixture.nook.clone());
+        let mut store = stores.open(&fixture.project).unwrap();
+        let [one, other] = two_tasks(&mut store);
+        let end = change(Preparing, Error, "the end");
+        let refuse = |store: &EventStore| store.conn().execute_batch(REFUSES).unwrap();
+        let allow = |store: &EventStore| {
+            let drops = "DROP TRIGGER refusal";
+            store.conn().execute_batch(drops).unwrap();
+        };
+        refuse(&store);
+
+        store.keep_end(one, &end);
+
+        let of_this_daemon = stores.open(&fixture.project).unwrap();
+        let kept = of_this_daemon.kept(one).unwrap();
+        assert_eq!(kept.ended, Some(end.clone()));
+        assert_eq!(store.kept(other).unwrap(), Kept::default());
+        assert_eq!(fixture.open().kept(one).unwrap(), Kept::default());
+
+        // The next step of the run has another end.
+        allow(&store);
+        store.keep_refs_read(one, &read("a")).unwrap();
+        assert_eq!(store.kept(one).unwrap().ended, None);
+
+        refuse(&store);
+        store.keep_end(one, &end);
+        allow(&store);
+        store.change_state(one, end).unwrap();
+        assert_eq!(store.kept(one).unwrap(), Kept::default());
+    }
+
     #[test]
     fn nothing_is_kept_about_a_task_that_has_ended() {
         let mut store = Fixture::new().open();
@@ -295,11 +344,15 @@ mod tests {
     fn nothing_follows_by_itself_after_an_end_that_is_recorded_after_a_stop_by_the_user() {
         let retried = fails(Running);
         let resumed = fails(Running).with_failure(None).waiting_for_limit(true);
+        let resumed_again = StateChanged {
+            limit_step: Some(LimitStep::StillWaits),
+            ..resumed.clone()
+        };
         let checks = StateChanged {
             to: Failed,
             ..fails(Verifying)
         };
-        for end in [retried, resumed, checks] {
+        for end in [retried, resumed, resumed_again, checks] {
             assert_eq!(ends_after_stop(StopOf::Daemon, &end), end);
             // What came of the run is still there.
             let expected = StateChanged {

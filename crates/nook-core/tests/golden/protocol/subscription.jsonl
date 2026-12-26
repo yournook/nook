@@ -332,10 +332,14 @@
           "after": 1700010000123
         },
         "before": {
-          "never": "time_unknown"
+          "again": {
+            "end_ms": 1700000000000,
+            "at_ms": 1700000360000
+          }
         },
         "began_after": 1700000000000,
-        "over": 2
+        "starts": 2,
+        "far_from": 1700003960000
       },
       "start_failed": {
         "why": "auto_retry",
@@ -666,10 +670,14 @@
           "after": 1700010000123
         },
         "before": {
-          "never": "time_unknown"
+          "again": {
+            "end_ms": 1700000000000,
+            "at_ms": 1700000360000
+          }
         },
         "began_after": 1700000000000,
-        "over": 2
+        "starts": 2,
+        "far_from": 1700003960000
       },
       "start_failed": {
         "why": "auto_retry",

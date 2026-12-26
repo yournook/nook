@@ -4,6 +4,7 @@
 pub(crate) use super::accounts::*;
 pub(crate) use super::activity::*;
 pub(crate) use super::asked::*;
+pub(crate) use super::behind::*;
 pub(crate) use super::daemon::*;
 pub(crate) use super::design::*;
 pub(crate) use super::dialogs::*;

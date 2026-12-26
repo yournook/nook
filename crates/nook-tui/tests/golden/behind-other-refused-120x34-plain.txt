@@ -1,0 +1,246 @@
+ nook app  ? help                                                           4 need you  1/4 running  1 queued  2 closed
+                     │
+  Projects           │ Queued         1   Working         1   Needs you               4   Ready                      0
+                     │ ────────────────   ─────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────────────
+▌ 1 app              │╭─ · 7 ───── 1m ─╮ ╭─ ⠋ 5 ────── 1m ─╮ ╭─ ? 6 ────────────── 1m ─╮
+▌   ?4  ▸1  ·1       ││ Keep the old … │ │ Add a login pa… │ │ Log requests to a file  │
+                     ││ why            │ │ the agent works │ │ why                     │
+                     │╰────────────────╯ ╰─────────────────╯ ╰ ✓agent ✓gates ?you ·PR ─╯
+                     │╭─ Instead of task 1 ────────────────────────────────────────────────── ✕ ─╮
+                     ││ This makes tasks 2, 3 wait for the marked task instead, with task 4      │
+                     ││ still behind.                                                            │
+                     ││                                                                          │
+                     ││ find  a word of the title, a state, or a number                          │
+                     ││                                                                          │
+                     ││    7 Keep the old parser                                queued           │
+                     ││    6 Log requests to a file                             needs review     │
+                     ││    5 Add a login page                                   running          │
+                     ││                                                                          │
+                     ││                                                                          │
+                     ││                                                                          │
+                     ││                                                                          │
+                     ││                                                                          │
+                     ││                                                                          │
+                     ││ Task 7 is merged; only an open task can be waited for                    │
+                     ││  enter wait for it   esc back                                            │
+                     │╰──────────────────────────────────────────────────────────────────────────╯
+                     │╭─ task 2  Use the new parser ───────────────────────────────────────────────────────────────────╮
+                     ││ waits for task 1 (dropped)                                                                     │
+                     ││                                                                                                │
+                     ││                                                                                                │
+                     ││ Use the new parser                                                                             │
+                     │╰────────────────────────────────────────────────────────────────────────────────────────────────╯
+  + add a project    │
+  space keys   enter open   C change   D drop   n new   o task
+--- styles
+0:1-4 bold
+0:6-8 bold
+0:11-11 bold
+0:75-75 reversed
+0:76-76 bold | reversed
+0:77-77 reversed
+0:78-81 bold | reversed
+0:82-82 reversed
+0:83-85 bold | reversed
+0:86-86 reversed
+0:88-90 dim
+0:92-98 dim
+0:101-101 dim
+0:103-108 dim
+0:111-111 dim
+0:113-118 dim
+1:21-21 dim
+2:2-9 bold
+2:21-21 dim
+2:23-28 bold | dim
+2:38-38 bold | dim
+2:42-48 bold
+2:58-58 bold
+2:62-66 bold
+2:68-70 bold
+2:86-86 bold
+2:90-94 bold
+2:117-117 bold
+3:21-21 dim
+3:23-38 dim
+4:0-0 dim
+4:2-2 dim
+4:4-6 bold
+4:21-23 dim
+4:25-25 bold | dim
+4:27-27 dim
+4:29-33 dim
+4:35-36 dim
+4:38-39 dim
+4:41-42 dim
+4:44-44 bold
+4:46-46 dim
+4:48-53 dim
+4:55-56 dim
+4:58-59 dim
+4:61-62 dim
+4:64-64 bold
+4:66-66 dim
+4:68-81 dim
+4:83-84 dim
+4:86-87 dim
+5:0-0 dim
+5:3-3 reversed
+5:4-5 bold | reversed
+5:6-6 reversed
+5:12-13 dim
+5:21-22 dim
+5:39-39 dim
+5:41-41 dim
+5:59-59 dim
+5:61-61 dim
+5:63-65 bold
+5:67-74 bold
+5:76-77 bold
+5:79-79 bold
+5:81-84 bold
+5:87-87 dim
+6:21-22 dim
+6:24-26 dim
+6:39-39 dim
+6:41-41 dim
+6:43-45 dim
+6:47-51 dim
+6:53-57 dim
+6:59-59 dim
+6:61-61 dim
+6:87-87 dim
+7:21-39 dim
+7:41-59 dim
+7:61-61 dim
+7:77-80 bold
+7:82-84 dim
+7:86-87 dim
+8:21-21 dim
+8:22-23 bold
+8:25-31 bold
+8:33-34 bold
+8:36-39 bold
+8:41-41 bold
+8:43-92 bold
+8:94-94 bold
+8:96-97 bold
+9:21-21 dim
+9:22-22 bold
+9:97-97 bold
+10:21-21 dim
+10:22-22 bold
+10:97-97 bold
+11:21-21 dim
+11:22-22 bold
+11:97-97 bold
+12:21-21 dim
+12:22-22 bold
+12:24-27 dim
+12:30-30 dim
+12:32-35 dim
+12:37-38 dim
+12:40-42 dim
+12:44-49 dim
+12:51-51 dim
+12:53-58 dim
+12:60-61 dim
+12:63-63 dim
+12:65-70 dim
+12:97-97 bold
+13:21-21 dim
+13:22-22 bold
+13:97-97 bold
+14:21-21 dim
+14:22-22 bold
+14:27-27 bold
+14:29-32 bold
+14:34-36 bold
+14:38-40 bold
+14:42-47 bold
+14:80-85 dim
+14:97-97 bold
+15:21-21 dim
+15:22-22 bold
+15:80-84 dim
+15:86-91 dim
+15:97-97 bold
+16:21-21 dim
+16:22-22 bold
+16:80-86 dim
+16:97-97 bold
+17:21-21 dim
+17:22-22 bold
+17:97-97 bold
+18:21-21 dim
+18:22-22 bold
+18:97-97 bold
+19:21-21 dim
+19:22-22 bold
+19:97-97 bold
+20:21-21 dim
+20:22-22 bold
+20:97-97 bold
+21:21-21 dim
+21:22-22 bold
+21:97-97 bold
+22:21-21 dim
+22:22-22 bold
+22:97-97 bold
+23:21-21 dim
+23:22-22 bold
+23:24-27 bold
+23:29-29 bold
+23:31-32 bold
+23:34-40 bold
+23:42-45 bold
+23:47-48 bold
+23:50-53 bold
+23:55-58 bold
+23:60-62 bold
+23:64-65 bold
+23:67-72 bold
+23:74-76 bold
+23:97-97 bold
+24:21-21 dim
+24:22-22 bold
+24:24-24 reversed
+24:25-29 bold | reversed
+24:30-30 reversed
+24:31-34 bold | reversed
+24:35-35 reversed
+24:36-38 bold | reversed
+24:39-39 reversed
+24:40-41 bold | reversed
+24:42-42 reversed
+24:45-47 bold
+24:97-97 bold
+25:21-21 dim
+25:22-97 bold
+26:21-21 dim
+26:25-28 bold
+26:30-30 bold
+26:33-35 bold
+26:37-39 bold
+26:41-43 bold
+26:45-50 bold
+27:21-21 dim
+28:21-21 dim
+29:21-21 dim
+30:21-21 dim
+30:24-26 dim
+30:28-30 dim
+30:32-34 dim
+30:36-41 dim
+31:21-21 dim
+32:2-2 dim
+32:4-6 dim
+32:8-8 dim
+32:10-16 dim
+32:21-21 dim
+33:2-6 bold
+33:15-19 bold
+33:28-28 bold
+33:39-39 bold
+33:48-48 bold
+33:56-56 bold

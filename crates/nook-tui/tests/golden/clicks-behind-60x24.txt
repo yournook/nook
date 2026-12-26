@@ -1,0 +1,35 @@
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aa...................................................aaa..aa
+aa........................................................aa
+aa........................................................aa
+aa........................................................aa
+aa........................................................aa
+aa........................................................aa
+aa........................................................aa
+aa..bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb..aa
+aa..bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb..aa
+aa..cccccccccccccccccccccccccccccccccccccccccccccccccccc..aa
+aa..cccccccccccccccccccccccccccccccccccccccccccccccccccc..aa
+aa..cccccccccccccccccccccccccccccccccccccccccccccccccccc..aa
+aa..dddddddddddddddddddddddddddddddddddddddddddddddddddd..aa
+aa........................................................aa
+aa..eeeeeeeeeeeeeeee......................................aa
+aa........................................................aa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+
+a click: stuck tasks None
+  wheel: 
+b click: asks for ["Behind"]; row 18 │ Asking the daemon…                                   │ [│Asking the daemon…│]
+  wheel: 
+c click: stuck tasks Some(Other); cursor (10, 7); row 3 ╭─ Instead of task 1 ────────────────────────────── ✕ ─╮r [╭─ Instead of task 1 ────────────────────────────── ✕ ─╮r]; row 4 │ This makes tasks 2, 3 wait for the marked task       │s [││]
+  wheel: 
+d click: stuck tasks Some(DropAll); row 4 ? 3   Measure the new parser  task 1 was dropped      40s [?Measure the new parser]; row 5 ▌? 2   Use the new parser      task 1 was dropped      40s [?Use the new parser]
+  wheel: 
+e click: stuck tasks None
+  wheel: row 18 │  esc leave them                                      │ [│escleave them│]

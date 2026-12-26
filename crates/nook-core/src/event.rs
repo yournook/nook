@@ -107,6 +107,8 @@ pub enum Event {
     ChecksRunAgain(ChecksRunAgain),
     ChecksNotRunAgain(ChecksNotRunAgain),
     AccountTaken(AccountTaken),
+    ReposGiven(crate::reach::ReposGiven),
+    ConversationLeft(ConversationLeft),
     PromptChanged(PromptChanged),
     PromptAdded(PromptAdded),
 }

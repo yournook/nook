@@ -82,6 +82,7 @@ impl Task {
             interactive: created.interactive,
             talks: created.interactive,
             scope: created.scope,
+            reach: created.reach,
             after: created.after,
             blocked_by: created.blocked_by,
             held_back_by: Vec::new(),
@@ -217,6 +218,8 @@ impl Task {
             | Event::SessionReported(_)
             | Event::AgentUnheard(_)
             | Event::GateWithoutResult(_)
+            | Event::ReposGiven(_)
+            | Event::ConversationLeft(_)
             | Event::UpdatePrepared(_)
             | Event::PromptAdded(_) => {}
         }

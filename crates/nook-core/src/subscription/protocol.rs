@@ -83,6 +83,7 @@ pub(crate) mod samples {
             interactive: true,
             talks: true,
             scope: vec!["src/**".parse().unwrap()],
+            reach: Some(crate::reach::event::samples::sample_reach()),
             after: [5, 6].map(|id| TaskId::new(id).unwrap()).to_vec(),
             blocked_by: sample_blockers(),
             held_back_by: vec![Holder {

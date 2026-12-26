@@ -609,9 +609,7 @@ pub(crate) fn describe(task: Task, logs: &Path, history: History) -> TaskDetails
     let (agent, prompt, agent_prompt) = last.map_or((None, None, None), |last| {
         (Some(last.agent), last.prompt, last.agent_prompt)
     });
-    // Each comparison of a run is with its start, so the last one has all of them.
-    let compared = history.runs.iter().filter_map(|run| run.ref_changes.last());
-    let pulled = compared.flat_map(|last| last.pulled.clone()).collect();
+    let pulled = history.runs.iter().flat_map(Run::pulled).collect();
     let found = history.found;
     TaskDetails {
         began_again,
@@ -825,6 +823,7 @@ fn step_log(
 mod tests {
     use std::fs;
     use std::path::PathBuf;
+    use std::slice;
     use std::time::{Duration, UNIX_EPOCH};
 
     use nook_test_support::TempHome;
@@ -837,8 +836,8 @@ mod tests {
     use crate::event::{
         AgentNote, CheckOutcome, CheckResult, CheckStarted, CheckWaiting, ChecksPlanned,
         CommitRecorded, Decider, Decision, DiffSummary, IssueOpened, LeftProcess, NoteIssue,
-        OtherTask, PlannedCheck, ProcessesLeft, Retry, Risk, Signal, SignalKind, SignalsFound,
-        StateChanged, TaskCreated, Verdict, WaitsFor,
+        OtherTask, PlannedCheck, ProcessesLeft, RefChange, RefsChanged, Retry, Risk, Signal,
+        SignalKind, SignalsFound, StateChanged, TaskCreated, Verdict, WaitsFor,
     };
     use crate::fix::{self, Fault};
     use crate::logging::logged;
@@ -1018,6 +1017,40 @@ mod tests {
         let logs = details.logs.iter();
         logs.map(|log| (&*log.step, log.run, &*log.name, log.ended))
             .collect()
+    }
+
+    /// The conversation of the first agent was gone, so what the second one leaves is compared with
+    /// its own start.
+    #[test]
+    fn what_was_pulled_since_each_start_of_a_run_is_there_once() {
+        let moved = |name: &str, old: &str, new: &str| RefChange {
+            name: name.to_owned(),
+            old: Some(old.to_owned()),
+            new: Some(new.to_owned()),
+        };
+        let mut fixture = Fixture::new();
+        let mut find = |changes: &[&RefChange], pulled: &[&RefChange]| {
+            let found = RefsChanged {
+                changes: changes.iter().copied().cloned().collect(),
+                pulled: pulled.iter().copied().cloned().collect(),
+                ..RefsChanged::default()
+            };
+            let recorded = fixture.store.record_refs_changed(fixture.task.id, found);
+            recorded.unwrap();
+            fixture.details().pulled
+        };
+        let (main, develop) = (moved("main", "a", "b"), moved("develop", "a", "b"));
+        assert_eq!(find(&[], &[&main]), slice::from_ref(&main));
+        assert_eq!(find(&[], &[&develop]), [main.clone(), develop]);
+
+        // Both were pulled once more while the checks ran.
+        let (further, again) = (moved("develop", "a", "c"), moved("main", "b", "c"));
+        let all = [main.clone(), further.clone(), again.clone()];
+        assert_eq!(find(&[], &[&further, &again]), all);
+
+        // A commit on top of a pull is a signal instead.
+        let committed = moved("develop", "a", "d");
+        assert_eq!(find(&[&committed], &[&again]), [main, again]);
     }
 
     #[test]

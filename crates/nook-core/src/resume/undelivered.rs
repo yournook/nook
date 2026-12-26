@@ -33,7 +33,8 @@ impl Undelivered {
         }
     }
 
-    /// The task is Running now, so what starts next is its agent.
+    /// The task is Running now, or the conversation of its agent is gone. So what starts next is
+    /// its agent, and no agent has got anything yet.
     pub(crate) fn begin(&mut self) {
         self.told.clear();
         self.has_started = false;
@@ -89,8 +90,8 @@ mod tests {
     use super::is_in_doubt;
     use crate::config::event::samples::sample_config;
     use crate::event::{
-        AgentPrompted, AgentUnheard, Event, ProcessGroupStarted, Retry, SessionReported,
-        StateChanged, Unused,
+        AgentPrompted, AgentUnheard, ConversationLeft, Event, ProcessGroupStarted, Retry,
+        SessionReported, StateChanged, Unused,
     };
     use crate::fix::Fault;
     use crate::operation::log;
@@ -235,6 +236,26 @@ mod tests {
         // The words of the first prompt are new in a resume.
         assert_left(&[ran(), resume(Some("Fix it")), lost()], &["Fix it"]);
         assert_left(&[ran(), resume(Some(" ")), lost()], &[]);
+    }
+
+    /// Nook starts another agent in the same run then, unless something ends the run before.
+    #[test]
+    fn what_an_agent_was_told_in_a_lost_conversation_is_for_the_next_one_of_the_run() {
+        let left = Event::ConversationLeft(ConversationLeft {
+            reason: "it is gone".to_owned(),
+        });
+        let first = [prompted(), group(), left];
+        for (next, trigger, is_left) in [
+            (vec![], Trigger::AgentFailed, true),
+            (vec![], Trigger::Interrupted, true),
+            (vec![], Trigger::DaemonCrashed, true),
+            (vec![prompted()], Trigger::AgentFailed, true),
+            (vec![prompted(), group()], Trigger::AgentFailed, false),
+        ] {
+            let run = runs([&first[..], &next, &[step(Running, trigger)]].concat());
+            let expected: &[&str] = if is_left { &["a"] } else { &[] };
+            assert_left(&[ran(), resume(Some("a")), run], expected);
+        }
     }
 
     #[test]

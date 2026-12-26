@@ -107,6 +107,7 @@ pub enum Event {
     ChecksNotRunAgain(ChecksNotRunAgain),
     AccountTaken(AccountTaken),
     ReposGiven(crate::reach::ReposGiven),
+    ConversationLeft(ConversationLeft),
 }
 
 /// An event as stored.

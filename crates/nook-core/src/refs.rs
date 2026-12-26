@@ -52,6 +52,7 @@ use sha2::{Digest, Sha256};
 use crate::Error;
 use crate::branch::default_branch;
 use crate::environment::Environment;
+use crate::error::describe;
 use crate::event::{HeardOfRefs, RefChange, RefsChanged, RefsRead, StateChanged};
 use crate::git::{git, without_logins};
 use crate::lock::ProjectLock;
@@ -307,6 +308,12 @@ pub(crate) fn why_stopped(task: &Task, changed: &RefsChanged) -> Option<String> 
         "refs or Git settings outside the task branch changed while the task ran: {}",
         listed.join(", ")
     ))
+}
+
+/// What the reason of a task says if `error` kept Nook from comparing. No other run follows then.
+pub(crate) fn why_not_compared(error: &Error) -> String {
+    let why = describe(error);
+    format!("could not find out whether Git settings changed: {why}")
 }
 
 /// Stops the project if one of `changes`, which were found after a run of the task `id`, would

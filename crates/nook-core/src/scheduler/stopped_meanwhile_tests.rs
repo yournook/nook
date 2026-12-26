@@ -12,6 +12,7 @@ use nook_test_support::{SilentFile, TempHome, TestRepo, write_executable};
 
 use super::fixture::{App, until};
 use super::restarted_checks_tests::{kill, restart};
+use crate::config::Failure;
 use crate::event::{Event, Retry, SessionReported, StateChanged, TaskCreated};
 use crate::lock::ProjectLock;
 use crate::reach::{Reach, Reached};
@@ -386,6 +387,24 @@ async fn an_agent_starts_in_a_new_conversation_only_after_the_start_of_its_proje
     starts_after_a_stop(At::Anew, false).await;
 }
 
+/// The agent whose conversation was gone started, but it did not get anything.
+#[tokio::test]
+async fn what_the_user_wrote_stays_if_the_task_is_stopped_before_a_new_conversation_starts() {
+    let fixture = Fixture::new();
+    fixture.stop_at(At::Anew, false).await;
+
+    let stop = { &fixture.app.scheduler }.interrupt(fixture.app.project.clone(), fixture.id);
+    stop.await.unwrap();
+    let ended = fixture.app.end(fixture.id).await;
+
+    assert_eq!(ended.state, TaskState::Error);
+    assert_eq!(ended.reason, "the agent was interrupted by the user");
+    assert_eq!(ended.retries.failure(), None);
+    let history = fixture.app.open_store().history(fixture.id).unwrap();
+    assert_eq!(history.undelivered.prompts(), ["Do it."]);
+    assert!(!fixture.has("started"));
+}
+
 #[tokio::test]
 async fn what_a_person_changes_in_a_stopped_project_is_not_from_the_task_also_after_a_crash() {
     for at in [At::Snapshot, At::Anew] {
@@ -398,5 +417,8 @@ async fn what_a_person_changes_in_a_stopped_project_is_not_from_the_task_also_af
 
         assert_eq!(fixture.task().state, TaskState::Error, "{at:?}");
         assert_eq!(fixture.blamed_for(), Vec::<String>::new(), "{at:?}");
+        // Nook can retry the task only if it had an agent, also if that lost its conversation.
+        let failure = (at == At::Anew).then_some(Failure::Agent);
+        assert_eq!(fixture.task().retries.failure(), failure, "{at:?}");
     }
 }

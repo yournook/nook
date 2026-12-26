@@ -16,8 +16,8 @@ use crate::during::{self, GatesDuring};
 use crate::event::{
     AccountUsed, AgentNote, AgentUnheard, BuiltOn, CheckResult, ChecksNotRunAgain, ConfigRecorded,
     Decision, DiffSummary, Event, PlannedCheck, ProcessGroupStarted, ProcessesLeft, RecordedEvent,
-    RefsChanged, Risk, SessionReported, Signal, StateChanged, TaskCreated, Update, Verdict,
-    WorktreePrepared,
+    RefChange, RefsChanged, Risk, SessionReported, Signal, StateChanged, TaskCreated, Update,
+    Verdict, WorktreePrepared,
 };
 use crate::fix::Fault;
 use crate::limit::GateLimit;
@@ -146,6 +146,23 @@ pub(crate) struct Run {
 }
 
 impl Run {
+    /// The branches that were pulled while its agent and its checks went on.
+    ///
+    /// Each comparison is with the last start of the run, and it can have several: when the
+    /// conversation of its agent was gone, and when its checks began again. What a later comparison
+    /// says about the same commit of a branch replaces what an earlier one said.
+    pub(crate) fn pulled(&self) -> Vec<RefChange> {
+        let mut pulled: Vec<RefChange> = Vec::new();
+        for found in &self.ref_changes {
+            pulled.retain(|earlier| {
+                let mut now = found.changes.iter().chain(&found.pulled);
+                !now.any(|change| (&change.name, &change.old) == (&earlier.name, &earlier.old))
+            });
+            pulled.extend(found.pulled.iter().cloned());
+        }
+        pulled
+    }
+
     /// Which pass over the checks the last one is, counted from 1.
     fn pass(&self) -> u32 {
         self.restarts + 1
@@ -287,12 +304,9 @@ impl History {
                 }
                 self.tell();
             }
+            Event::ConversationLeft(_) => self.undelivered.begin(),
             Event::AgentExtended(added) => self.in_last_run(|last| last.added = added),
-            Event::AccountTaken(taken) => {
-                if let Some(last) = self.agent_runs.last_mut() {
-                    last.account = taken.account;
-                }
-            }
+            Event::AccountTaken(taken) => self.in_last_run(|last| last.account = taken.account),
             Event::ReposGiven(repos) => self.in_last_run(|last| last.repositories = Some(repos)),
             Event::NoteLeft(note) => self.take_note(number, note),
             Event::OperationRefused(refused) => {

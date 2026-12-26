@@ -769,7 +769,7 @@ mod tests {
     use ratatui::layout::Rect;
     use ratatui::style::Modifier;
 
-    use super::{clock, left};
+    use super::{clock, left, of_account};
     use crate::app::{App, Bottom, Update};
     use crate::asker::Ask;
     use crate::fixtures::*;
@@ -949,6 +949,23 @@ mod tests {
         press_keys(&mut app, "u");
         let shown = screen(&mut app, SIZE);
         assert!(!shown.contains("can work until"), "{shown}");
+    }
+
+    #[test]
+    fn beside_a_limit_that_is_reached_an_account_says_only_a_week_that_has_something_left() {
+        for (shares, expected) in [
+            ([5, 49], &["5h    5% 3h41m", "week   49% 1d8h"][..]),
+            ([100, 49], &["! limit until 11:41", "week   49% 1d8h"]),
+            ([5, 100], &["! limit until Sat 16:00"]),
+            ([100, 100], &["! limit until Sat 16:00"]),
+        ] {
+            let mut app = board(shares);
+            // The time is that of the last frame.
+            render(&mut app, SIZE.0, SIZE.1);
+            let says = of_account(&app, Kind::of_template().into());
+            let says: Vec<_> = says.iter().map(|(text, _)| text.as_str()).collect();
+            assert_eq!(says, expected, "{shares:?}");
+        }
     }
 
     #[test]

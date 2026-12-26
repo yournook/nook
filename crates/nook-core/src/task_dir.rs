@@ -2,7 +2,8 @@
 //!
 //! Every step gets it as `TMPDIR`. Without it, all tasks and all other programs of the user
 //! share one directory, and nothing there says which task made what. Nook removes only a
-//! directory with the file that names the task.
+//! directory with the file that names the task, and with it the configuration next to it that
+//! keeps the Git of the agent from pushing.
 //!
 //! The [trials](crate::trial) of a project share such a directory, in which each has one of its
 //! own. It is not in that of the trial, because it can have to stay longer.
@@ -121,14 +122,19 @@ fn write_new(path: &Path, contents: &[u8]) -> io::Result<()> {
 }
 
 /// Removes the directory of a task with everything in it, and never follows a link in it.
-/// Returns `None` and removes nothing if it does not have the mark of this task, because it may
-/// not be Nook's.
+/// Returns `None` and leaves the directory if it does not have the mark of this task, because it
+/// may not be Nook's. The [configuration for the Git](NookDir::git_config_of_agent) of its agent
+/// goes in each case.
 ///
 /// If something cannot be deleted, the rest goes all the same. The mark goes last, so it is still
 /// there then, also if Nook is killed meanwhile, and the next call goes on.
 pub(crate) fn remove(nook: &NookDir, project: &ProjectName, whose: Whose) -> Option<Deletion> {
     let dir = whose.dir(nook, project);
     let mut deletion = Deletion::default();
+    // Before the directory, whose mark says until the end that something is left.
+    if let Whose::Task(id) = whose {
+        deletion.delete(&nook.git_config_of_agent(project, id));
+    }
     if fs::symlink_metadata(&dir).is_err_and(|error| error.kind() == io::ErrorKind::NotFound) {
         return Some(deletion);
     }
@@ -280,6 +286,36 @@ mod tests {
         fixture.create();
         assert_eq!(fs::read_to_string(&elsewhere).unwrap(), "of the user");
         assert!(fixture.remove(), "the next run marks it again");
+    }
+
+    /// The agent can have deleted the directory, and nobody can say whose one without a mark is.
+    #[test]
+    fn the_configuration_for_git_goes_whatever_became_of_the_directory_and_only_for_this_task() {
+        let fixture = Fixture::new();
+        let of = |id| {
+            let id = TaskId::new(id).unwrap();
+            fixture.nook.git_config_of_agent(&fixture.project, id)
+        };
+        let is_removed = || {
+            fs::write(of(7), "x").unwrap();
+            let is_all = fixture.remove();
+            assert!(!of(7).exists());
+            is_all
+        };
+        let dir = fixture.create();
+        fs::write(of(8), "x").unwrap();
+
+        assert!(is_removed());
+        assert!(!dir.exists());
+        assert!(is_removed(), "there is no directory");
+        fs::create_dir(&dir).unwrap();
+        assert!(!is_removed(), "there is no mark");
+        assert!(dir.exists());
+        assert!(of(8).exists());
+
+        let trial = create(&fixture.nook, &fixture.project, Whose::Trial).unwrap();
+        remove(&fixture.nook, &fixture.project, Whose::Trial).unwrap();
+        assert!(!trial.exists() && of(8).exists());
     }
 
     #[test]

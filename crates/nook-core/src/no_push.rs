@@ -7,7 +7,11 @@
 //! Git puts [`NOWHERE`] in front of an address that begins with a prefix, and the longest
 //! prefix wins. The empty one is for every address, also of a remote that the agent adds. It
 //! loses against a `pushInsteadOf` of the user, and it does not apply to a `pushurl`. So the
-//! remotes that are there when the agent starts also get a `pushurl` of their own.
+//! remotes that push to another machine when the agent starts also get [`NOWHERE`] as their
+//! `pushurl`. Which ones do is what Git says, because only Git knows all of its rules.
+//!
+//! The options are for every repository in which the agent starts Git, and a remote there can have
+//! the same name. So a remote never gets a real address from Nook.
 //!
 //! Git pushes to each `pushurl` in their order, and ends at the first one that does not exist.
 //! The variables come after the configuration of the repository, and only Git since 2.46 lets
@@ -16,12 +20,13 @@
 //!
 //! This is no boundary: an agent can remove the variables.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 
 use crate::environment::Environment;
-use crate::git::{Git, Hooks, without_logins};
+use crate::error::describe;
+use crate::git::{Git, Hooks, ensure_new_enough, without_logins};
 use crate::{Error, private};
 
 /// Where a push goes instead. It cannot exist, because `/dev/null` is no directory, and Git
@@ -38,32 +43,28 @@ pub(crate) const COUNT: &str = "GIT_CONFIG_COUNT";
 /// The file that Git reads before all others.
 pub(crate) const SYSTEM: &str = "GIT_CONFIG_SYSTEM";
 
-/// The addresses of a remote.
-#[derive(Debug, Default)]
-struct Remote {
-    urls: Vec<String>,
-    /// Where pushes go instead, if there are any.
-    push_urls: Vec<String>,
-    /// Every address on another machine, also one that an empty one took back. A Git before
-    /// 2.46 still uses it.
-    far: Vec<String>,
-    /// Whether a `pushurl` is one of them.
-    has_far_push_url: bool,
+/// How the names of the remotes begin that exist only while Nook asks Git about an address.
+const ASKED: &str = "nook-asks-";
+
+/// What Git pushes to another machine, after all rules of the user.
+#[derive(Debug)]
+struct Far {
+    /// The names of the remotes with a push there.
+    remotes: BTreeSet<String>,
+    /// The addresses of remotes, each with and without its end, that lead there if they are
+    /// written out.
+    addresses: BTreeSet<String>,
 }
 
-impl Remote {
-    /// Where Git since 2.46 pushes to.
-    fn pushed_to(&self) -> &[String] {
-        if self.push_urls.is_empty() {
-            &self.urls
-        } else {
-            &self.push_urls
-        }
-    }
-
-    fn is_pushed_far(&self) -> bool {
-        !self.pushed_to().iter().all(|address| is_local(address))
-    }
+/// What Git reads before the configuration of the user.
+#[derive(Debug)]
+enum BeforeUser {
+    /// This configuration of the system.
+    System(PathBuf),
+    /// Only a file that no variable names, such as the one that the Git of Apple has in Xcode.
+    Unnamed,
+    /// Nothing, for example because the user set `GIT_CONFIG_NOSYSTEM`.
+    Nothing,
 }
 
 /// `environment` for an agent in `worktree`, in which Git does not push to another machine.
@@ -79,25 +80,46 @@ pub(crate) fn without_push(
     worktree: &Path,
     first: &Path,
 ) -> Result<Environment, Error> {
-    let remotes = remotes(environment, worktree)?;
-    let system = system_file(environment, worktree)?;
+    let read = || {
+        let before = before_user(environment, worktree)?;
+        let far = far(environment, worktree)?;
+        Ok((before, far, rules_to_here(environment, worktree)?))
+    };
+    // An old Git does not know some of the options.
+    let (before, far, to_here) =
+        read().map_err(|error| ensure_new_enough(Some(environment)).err().unwrap_or(error))?;
     let written = private::create_parent(first)
-        .and_then(|()| private::replace(first, &first_file(&remotes, system.as_deref())));
+        .and_then(|()| private::replace(first, &first_file(&far, &before)));
     written
         .map_err(|error| Error::failed(format!("could not write {}", first.display()), error))?;
 
-    let changed = with_options(environment, options(&remotes), first);
+    let changed = with_options(&with_first(environment, first), options(&far, to_here));
     let listed = Git::new(Hooks::Off, Some(&changed), worktree).args(["remote", "-v"]);
     let listed = listed.text()?;
     let elsewhere = pushed_elsewhere(&listed);
     if elsewhere.is_empty() {
         return Ok(changed);
     }
+    let why = match ensure_new_enough(Some(environment)) {
+        Err(error) => describe(&error),
+        Ok(()) => "a rule `url.<address>.insteadOf` in the configuration of Git sends pushes \
+                   there; `git config --show-origin --get-regexp ^url` shows where it is"
+            .to_owned(),
+    };
     Err(Error::other(format!(
-        "the agent was not started, because its Git could push to {} before the checks; install \
-         Git 2.43 or later",
+        "the agent was not started, because its Git could push to {} before the checks: {why}",
         without_logins(&elsewhere.join(", "))
     )))
+}
+
+/// Each address in `listed`, the output of `git remote -v`, to which a remote pushes, after the
+/// name of the remote. Git before 2.46 lists an empty one too, and cannot push to it.
+fn pushes(listed: &str) -> impl Iterator<Item = (&str, &str)> {
+    let pushes = listed
+        .lines()
+        .filter_map(|line| line.strip_suffix(" (push)"));
+    let pushes = pushes.filter_map(|push| push.split_once('\t'));
+    pushes.filter(|(_, address)| !address.is_empty())
 }
 
 /// The addresses on other machines that a push to a remote reaches, if `listed` is the output of
@@ -105,35 +127,35 @@ pub(crate) fn without_push(
 fn pushed_elsewhere(listed: &str) -> Vec<&str> {
     // The remote whose pushes have ended.
     let mut ended = None;
-    let addresses = listed.lines().filter_map(|line| {
-        let (name, address) = line.strip_suffix(" (push)")?.split_once('\t')?;
+    let addresses = pushes(listed).filter_map(|(name, address)| {
         if address.starts_with(NOWHERE) {
             ended = Some(name);
         }
-        // Git before 2.46 lists an empty one too, and cannot push to it.
-        let is_reached = ended != Some(name) && !address.is_empty() && !is_local(address);
-        is_reached.then_some(address)
+        (ended != Some(name) && !is_local(address)).then_some(address)
     });
     addresses.collect()
 }
 
-/// `environment` in which Git reads `first` before all others, and `options` after those that
-/// it has.
-fn with_options(
-    environment: &Environment,
-    options: Vec<(String, String)>,
-    first: &Path,
-) -> Environment {
+/// `environment` in which Git reads `first` before all others.
+fn with_first(environment: &Environment, first: &Path) -> Environment {
+    environment.with_overrides(&BTreeMap::from([
+        (SYSTEM.to_owned(), first.display().to_string()),
+        // Else Git does not read `first`. If the user leaves out the configuration of the
+        // system with this, `first` does not include it. But the Git of Apple then also reads
+        // its file in Xcode again, of which `first` takes back only the keychain, and the name
+        // of the branch in a new repository stays.
+        ("GIT_CONFIG_NOSYSTEM".to_owned(), "0".to_owned()),
+    ]))
+}
+
+/// `environment` in which Git has `options` after those that it has already.
+fn with_options(environment: &Environment, options: Vec<(String, String)>) -> Environment {
     let count = environment.variables().get(OsStr::new(COUNT));
     // Git takes an empty one for 0, and has just refused any other that is not a number.
     let start = count.and_then(|count| count.to_str()?.trim().parse().ok());
     let start: usize = start.unwrap_or(0);
-    let mut added = BTreeMap::from([
-        (COUNT.to_owned(), (start + options.len()).to_string()),
-        (SYSTEM.to_owned(), first.display().to_string()),
-        // Else Git does not read it. What the user leaves out with this is not included.
-        ("GIT_CONFIG_NOSYSTEM".to_owned(), "0".to_owned()),
-    ]);
+    let count = (start + options.len()).to_string();
+    let mut added = BTreeMap::from([(COUNT.to_owned(), count)]);
     for (index, (key, value)) in (start..).zip(options) {
         added.insert(format!("GIT_CONFIG_KEY_{index}"), key);
         added.insert(format!("GIT_CONFIG_VALUE_{index}"), value);
@@ -141,8 +163,8 @@ fn with_options(
     environment.with_overrides(&added)
 }
 
-/// The configuration of the system that Git reads in `environment`, if it has any.
-fn system_file(environment: &Environment, worktree: &Path) -> Result<Option<PathBuf>, Error> {
+/// What Git reads in `environment` before the configuration of the user.
+fn before_user(environment: &Environment, worktree: &Path) -> Result<BeforeUser, Error> {
     let entries = Git::new(Hooks::Off, Some(environment), worktree)
         .args([
             "config",
@@ -154,93 +176,125 @@ fn system_file(environment: &Environment, worktree: &Path) -> Result<Option<Path
         .entries()?;
     let (entries, _) = entries.as_chunks();
     // The files that it includes come after its own option for that.
-    let first = entries.iter().find_map(|[scope, origin, _]| {
+    let system = entries.iter().find_map(|[scope, origin, _]| {
         let file = origin.strip_prefix("file:")?;
         (scope == "system").then(|| worktree.join(file))
     });
-    Ok(first)
+    // Git does not say what the file of Apple is.
+    let has_unnamed = entries.iter().any(|[scope, ..]| scope == "unknown");
+    Ok(match system {
+        Some(system) => BeforeUser::System(system),
+        None if has_unnamed => BeforeUser::Unnamed,
+        None => BeforeUser::Nothing,
+    })
 }
 
 /// What Git reads first: a `pushurl` for each remote with a push to another machine, and then
-/// `system`.
-fn first_file(remotes: &BTreeMap<String, Remote>, system: Option<&Path>) -> Vec<u8> {
+/// what it read `before`.
+fn first_file(far: &Far, before: &BeforeUser) -> Vec<u8> {
     let quoted = |text: &str| text.replace('\\', r"\\").replace('"', "\\\"");
     let mut text = String::new();
-    for (name, remote) in remotes {
-        if remote.has_far_push_url || remote.is_pushed_far() {
-            let name = quoted(name);
-            text.extend(["[remote \"", &name, "\"]\n\tpushurl = \"", NOWHERE, "\"\n"]);
-        }
+    for name in &far.remotes {
+        let name = quoted(name);
+        text.extend(["[remote \"", &name, "\"]\n\tpushurl = \"", NOWHERE, "\"\n"]);
     }
-    if let Some(system) = system {
-        let system = quoted(&system.display().to_string());
-        text.extend(["[include]\n\tpath = \"", &system, "\"\n"]);
+    match before {
+        BeforeUser::System(system) => {
+            let system = quoted(&system.display().to_string());
+            text.extend(["[include]\n\tpath = \"", &system, "\"\n"]);
+        }
+        BeforeUser::Unnamed => {}
+        // An empty one takes back those before it, in every version of Git.
+        BeforeUser::Nothing => text.push_str("[credential]\n\thelper =\n"),
     }
     text.into_bytes()
 }
 
-/// The remotes in the configuration that Git has in `worktree`, by name.
-fn remotes(environment: &Environment, worktree: &Path) -> Result<BTreeMap<String, Remote>, Error> {
-    let of_remotes = r"^remote\..*\.(url|pushurl)$";
+/// The options in the configuration of Git whose names match `names`, each with its value.
+fn configured(
+    environment: &Environment,
+    worktree: &Path,
+    names: &str,
+) -> Result<Vec<(String, String)>, Error> {
     let found = Git::new(Hooks::Off, Some(environment), worktree)
-        .args(["config", "--null", "--get-regexp", of_remotes])
+        .args(["config", "--null", "--get-regexp", names])
         .find()?;
     let found = String::from_utf8_lossy(&found.unwrap_or_default()).into_owned();
-    let mut remotes: BTreeMap<String, Remote> = BTreeMap::new();
-    for entry in found.split_terminator('\0') {
-        // An option without a value has no line for it, and Git refuses it here.
-        let Some((key, address)) = entry.split_once('\n') else {
-            continue;
-        };
-        let named = key.strip_prefix("remote.");
-        let Some((name, option)) = named.and_then(|named| named.rsplit_once('.')) else {
-            continue;
-        };
-        let remote = remotes.entry(name.to_owned()).or_default();
-        let is_far = !address.is_empty() && !is_local(address);
-        if is_far {
-            remote.far.push(address.to_owned());
-        }
-        let addresses = if option == "pushurl" {
-            remote.has_far_push_url |= is_far;
-            &mut remote.push_urls
-        } else {
-            &mut remote.urls
-        };
-        if address.is_empty() {
-            // It takes back those before it.
-            addresses.clear();
-        } else {
-            addresses.push(address.to_owned());
-        }
-    }
-    Ok(remotes)
+    // An option without a value has no line for it.
+    let options = { found.split_terminator('\0') }.filter_map(|entry| entry.split_once('\n'));
+    let options = options.map(|(name, value)| (name.to_owned(), value.to_owned()));
+    Ok(options.collect())
 }
 
-/// The options that keep Git from pushing, each with its value.
-fn options(remotes: &BTreeMap<String, Remote>) -> Vec<(String, String)> {
-    let instead_of = |base: &str, prefix: &str| {
-        let key = format!("url.{base}.pushInsteadOf");
-        (key, prefix.to_owned())
+/// Asks Git what it pushes to another machine in `worktree`.
+fn far(environment: &Environment, worktree: &Path) -> Result<Far, Error> {
+    let addresses = configured(environment, worktree, r"^remote\..*\.(url|pushurl)$")?;
+    // The agent may write an address out, with or without the end.
+    let written = addresses.iter().flat_map(|(_, address)| {
+        let without_end = address.strip_suffix(".git").unwrap_or(address);
+        [address.as_str(), without_end]
+    });
+    // An empty one takes back those before it.
+    let written: BTreeSet<_> = written.filter(|address| !address.is_empty()).collect();
+    let written = Vec::from_iter(written);
+    // Git says where an address leads only for a remote. An address can have a password in it, so
+    // it is not in the arguments, which other users can list.
+    let asked = { written.iter().enumerate() }
+        .map(|(index, address)| (format!("remote.{ASKED}{index}.url"), (*address).to_owned()));
+    let asked = with_options(environment, asked.collect());
+    let listed = Git::new(Hooks::Off, Some(&asked), worktree).args(["remote", "-v"]);
+    let listed = listed.text()?;
+
+    let mut far = Far {
+        remotes: BTreeSet::new(),
+        addresses: BTreeSet::new(),
     };
-    let mut options = vec![instead_of(NOWHERE, "")];
+    for (name, _) in pushes(&listed).filter(|(_, address)| !is_local(address)) {
+        let asked = name
+            .strip_prefix(ASKED)
+            .and_then(|index| index.parse().ok());
+        match asked.and_then(|index: usize| written.get(index)) {
+            Some(&address) => far.addresses.insert(address.to_owned()),
+            None => far.remotes.insert(name.to_owned()),
+        };
+    }
+    Ok(far)
+}
+
+/// The rules of the user that change the beginning of an address into one on this machine, each
+/// as a rule for pushes. Git does not look at `insteadOf` where one for pushes matches, and those
+/// of Nook match every address.
+fn rules_to_here(
+    environment: &Environment,
+    worktree: &Path,
+) -> Result<Vec<(String, String)>, Error> {
+    let rules = configured(environment, worktree, r"^url\..*\.insteadof$")?;
+    let rules = rules.into_iter().filter_map(|(name, prefix)| {
+        let base = name.strip_prefix("url.")?.strip_suffix(".insteadof")?;
+        is_local(base).then(|| instead_of(base, &prefix))
+    });
+    Ok(rules.collect())
+}
+
+/// The option that changes the beginning `prefix` of an address into `base` for a push.
+fn instead_of(base: &str, prefix: &str) -> (String, String) {
+    (format!("url.{base}.pushInsteadOf"), prefix.to_owned())
+}
+
+/// The options that keep Git from pushing, each with its value. Of two rules for the same
+/// beginning the first one wins, so those of the user come first.
+fn options(far: &Far, to_here: Vec<(String, String)>) -> Vec<(String, String)> {
+    let mut options = to_here;
+    options.push(instead_of(NOWHERE, ""));
     options.extend(LOCAL.map(|local| instead_of(local, local)));
-    for (name, remote) in remotes {
-        for address in &remote.far {
-            // The agent may write the address out, with or without the end.
-            let address = address.strip_suffix(".git").unwrap_or(address);
-            options.push(instead_of(NOWHERE, address));
-        }
-        if !remote.is_pushed_far() {
-            continue;
-        }
+    let addresses = far.addresses.iter();
+    options.extend(addresses.map(|address| instead_of(NOWHERE, address)));
+    for name in &far.remotes {
         let key = format!("remote.{name}.pushurl");
-        // Since 2.46, Git takes back all others by this, so that the local ones get a push.
+        // Since 2.46, an empty one of the user takes back the one in the first file, and this one
+        // takes back those of the user.
         options.push((key.clone(), String::new()));
-        options.extend(remote.pushed_to().iter().map(|address| {
-            let address = if is_local(address) { address } else { NOWHERE };
-            (key.clone(), address.to_owned())
-        }));
+        options.push((key, NOWHERE.to_owned()));
     }
     options
 }
@@ -255,7 +309,9 @@ mod tests {
     use std::path::{Path, PathBuf};
     use std::process::Command;
 
-    use nook_test_support::{TempHome, TestRepo, git, isolate_git, stderr_of, write_executable};
+    use nook_test_support::{
+        TempHome, TestRepo, git, isolate_git, stderr_of, test_is_there, write_executable,
+    };
 
     use super::{NOWHERE, pushed_elsewhere, without_push};
     use crate::environment::Environment;
@@ -283,6 +339,7 @@ case " $* " in
 esac
 index=0
 while [ "$index" -lt "${GIT_CONFIG_COUNT:-0}" ]; do
+    {test_is_there} || exit 1
     eval "key=\$GIT_CONFIG_KEY_$index value=\$GIT_CONFIG_VALUE_$index"
     case "$key=$value" in
         remote.*.pushurl=) export "GIT_CONFIG_VALUE_$index=/an-empty-address" ;;
@@ -297,6 +354,7 @@ exec git "$@"
         let bin = home.path().join("other-git");
         fs::create_dir_all(&bin).unwrap();
         let path = std::env::var("PATH").unwrap();
+        let script = script.replace("{test_is_there}", &test_is_there());
         let script = format!("#!/bin/sh\nPATH='{path}'\nexport PATH\n{script}");
         write_executable(&bin.join("git"), &script);
         ("PATH", format!("{}:{path}", bin.display()))
@@ -351,11 +409,11 @@ exec git "$@"
     }
 
     /// Whether an empty `pushurl` takes back those before it, as in Git since 2.46.
-    fn takes_back(reads: Reads, repo: &TestRepo) -> bool {
+    fn takes_back(repo: &TestRepo) -> bool {
         let options = ["/before", "", "/after"].map(|url| format!("remote.a.pushurl={url}"));
         let mut args: Vec<_> = options.iter().flat_map(|option| ["-c", option]).collect();
         args.extend(["remote", "-v"]);
-        reads == Reads::AsInstalled && !repo.git(&args).contains("/before")
+        !repo.git(&args).contains("/before")
     }
 
     /// What Git says in `environment` if it fails.
@@ -424,6 +482,12 @@ exec git "$@"
                     &["rev-parse", &format!("branch-{index}")],
                 );
             }
+
+            // The remote gets nothing of Nook, so the agent can change it.
+            git(home.path(), &["init", "-q", "--bare", "other.git"]);
+            repo.git(&["remote", "set-url", "origin", "../other.git"]);
+            run(&environment, &repo, &["push", "origin", "main"]).unwrap();
+            git(&home.path().join("other.git"), &["rev-parse", "main"]);
         }
     }
 
@@ -447,16 +511,14 @@ exec git "$@"
 
             assert_refused(&environment, &repo, "far");
             run(&environment, &repo, &["push", "near", "main:near"]).unwrap();
+            let all = ["remote", "get-url", "--push", "--all", "near"];
+            let near = run(&environment, &repo, &all).unwrap();
+            assert_eq!(near, "../local.git\n", "it is pushed to once");
             assert_refused(&environment, &repo, "both");
-            // The local one of the two gets it, unless Git ends before it.
-            let expected = if takes_back(reads, &repo) {
-                "main\nnear"
-            } else {
-                "near"
-            };
+            // Not even the local one of the two gets it.
             let local = home.path().join("local.git");
             let branches = git(&local, &["branch", "--format=%(refname:short)"]);
-            assert_eq!(branches, expected, "{reads:?}");
+            assert_eq!(branches, "near", "{reads:?}");
         }
     }
 
@@ -488,6 +550,209 @@ exec git "$@"
             let environment = environment(reads, &home, &repo, &[]);
 
             assert_refused(&environment, &repo, "origin");
+        }
+    }
+
+    /// Such as a mirror on this machine for fetches.
+    #[test]
+    fn a_local_address_that_a_rule_sends_to_another_machine_gets_no_push() {
+        let local_rule = "/mirror/";
+        for reads in BOTH {
+            for (option, rule) in [
+                ("url", "pushInsteadOf"),
+                ("url", "insteadOf"),
+                ("pushurl", "insteadOf"),
+            ] {
+                let home = TempHome::new();
+                let repo = repository(&home);
+                repo.git(&["remote", "add", "origin", "/mirror/app.git"]);
+                if option == "pushurl" {
+                    repo.git(&["remote", "set-url", "origin", "../local.git"]);
+                    repo.git(&["config", "remote.origin.pushurl", "/mirror/app.git"]);
+                }
+                let rule = format!("url.git@example.com:.{rule}");
+                repo.git(&["config", &rule, local_rule]);
+                let pushed = repo.git(&["remote", "get-url", "--push", "origin"]);
+                assert_eq!(pushed, "git@example.com:app.git", "{option}");
+
+                let environment = environment(reads, &home, &repo, &[]);
+
+                assert_refused(&environment, &repo, "origin");
+                if option == "url" {
+                    assert_refused(&environment, &repo, "/mirror/app.git");
+                }
+                if rule.ends_with(".insteadOf") {
+                    // One of no remote. There is no such directory.
+                    let other = ["push", "/mirror/other.git", "main"];
+                    let error = run(&environment, &repo, &other).unwrap_err();
+                    assert!(!error.contains("ssh was started"), "{error}");
+                }
+                run(&environment, &repo, &["push", "../local.git", "main"]).unwrap();
+            }
+        }
+    }
+
+    /// Written out, it is still that of a local repository.
+    #[test]
+    fn the_local_address_of_a_remote_that_pushes_elsewhere_gets_a_push_by_itself() {
+        for reads in BOTH {
+            // The other address takes its place for a push, or is a second one.
+            for option in ["--push", "--add"] {
+                let home = TempHome::new();
+                let repo = repository(&home);
+                repo.git(&["remote", "add", "origin", "../local.git"]);
+                let far = "git@example.com:me/app.git";
+                repo.git(&["remote", "set-url", option, "origin", far]);
+                let environment = environment(reads, &home, &repo, &[]);
+
+                assert_refused(&environment, &repo, "origin");
+                run(&environment, &repo, &["push", "../local.git", "main"]).unwrap();
+            }
+        }
+    }
+
+    #[test]
+    fn an_address_that_a_rule_sends_to_this_machine_gets_the_push_there() {
+        const FAR: &str = "https://example.com/";
+        const NEAR: &str = "/mirror/";
+        for reads in BOTH {
+            for (option, rule, from) in [
+                ("url", "pushInsteadOf", FAR),
+                ("url", "insteadOf", FAR),
+                ("pushurl", "insteadOf", FAR),
+                ("url", "pushInsteadOf", NEAR),
+                ("url", "insteadOf", NEAR),
+                ("pushurl", "insteadOf", NEAR),
+            ] {
+                let home = TempHome::new();
+                let repo = repository(&home);
+                let local = home.path().join("local.git");
+                let address = format!("{from}local.git");
+                repo.git(&["remote", "add", "origin", &address]);
+                if option == "pushurl" {
+                    repo.git(&["config", "remote.origin.pushurl", &address]);
+                }
+                let here = format!("url.{}/.{rule}", home.path().display());
+                repo.git(&["config", &here, from]);
+                let environment = environment(reads, &home, &repo, &[]);
+
+                run(&environment, &repo, &["push", "origin", "main"]).unwrap();
+                run(&environment, &repo, &["push", &address, "main:out"]).unwrap();
+
+                for branch in ["main", "out"] {
+                    git(&local, &["rev-parse", branch]);
+                }
+            }
+        }
+    }
+
+    /// The other Git of these tests takes only an empty one in the variables for an address.
+    #[test]
+    fn an_empty_pushurl_of_the_user_does_not_take_back_that_of_nook() {
+        let home = TempHome::new();
+        let repo = repository(&home);
+        let far = "ssh://example.com/me/app";
+        repo.git(&["remote", "add", "origin", far]);
+        for address in ["", "../local.git", far] {
+            repo.git(&["config", "--add", "remote.origin.pushurl", address]);
+        }
+        let environment = environment(Reads::AsInstalled, &home, &repo, &[]);
+
+        assert_refused(&environment, &repo, "origin");
+        assert_eq!(git(&home.path().join("local.git"), &["branch"]), "");
+    }
+
+    /// Its tests may clone, and the remote of the clone is `origin` too.
+    #[test]
+    fn a_push_in_another_repository_never_reaches_a_remote_of_this_one() {
+        for reads in BOTH {
+            for is_by_rule in [true, false] {
+                let home = TempHome::new();
+                let repo = repository(&home);
+                let local = home.path().join("local.git").display().to_string();
+                if is_by_rule {
+                    let address = "https://example.com/local.git";
+                    repo.git(&["remote", "add", "origin", address]);
+                    let here = format!("url.{}/.insteadOf", home.path().display());
+                    repo.git(&["config", &here, "https://example.com/"]);
+                } else {
+                    repo.git(&["remote", "add", "origin", &local]);
+                    for address in [&local, "git@example.com:me/app.git"] {
+                        repo.git(&["config", "--add", "remote.origin.pushurl", address]);
+                    }
+                }
+                let environment = environment(reads, &home, &repo, &[]);
+                git(home.path(), &["init", "-q", "--bare", "other.git"]);
+                let other = TestRepo::init(home.path().join("clone"));
+                other.write("file", "x\n").commit("a commit");
+                other.git(&["remote", "add", "origin", "../other.git"]);
+
+                let pushed = run(&environment, &other, &["push", "origin", "main"]);
+
+                assert_eq!(pushed.is_ok(), is_by_rule, "{pushed:?}");
+                let branches = |name| git(&home.path().join(name), &["branch"]);
+                assert_eq!(branches("local.git"), "");
+                assert_eq!(branches("other.git").is_empty(), !is_by_rule);
+            }
+        }
+    }
+
+    #[test]
+    fn a_rule_of_the_user_to_this_machine_counts_once_and_for_every_address() {
+        for reads in BOTH {
+            let home = TempHome::new();
+            git(home.path(), &["init", "-q", "--bare", "srv/mirror/app.git"]);
+            let repo = repository(&home);
+            let srv = home.path().join("srv").display().to_string();
+            // Its result begins as the rule does.
+            let rule = format!("url.{srv}/mirror/.insteadOf");
+            repo.git(&["config", &rule, &format!("{srv}/")]);
+            let address = format!("{srv}/app.git");
+            repo.git(&["remote", "add", "origin", &address]);
+            let environment = environment(reads, &home, &repo, &[]);
+            repo.git(&["remote", "add", "later", &address]);
+
+            for (branch, to) in [("a", "origin"), ("b", "later"), ("c", &address)] {
+                let branch = format!("main:{branch}");
+                run(&environment, &repo, &["push", to, &branch]).unwrap();
+            }
+            let app = home.path().join("srv/mirror/app.git");
+            let branches = git(&app, &["branch", "--format=%(refname:short)"]);
+            assert_eq!(branches, "a\nb\nc");
+        }
+    }
+
+    #[test]
+    fn a_rule_for_one_local_address_refuses_no_other_that_begins_like_it() {
+        for reads in BOTH {
+            let home = TempHome::new();
+            let repo = repository(&home);
+            git(home.path(), &["init", "-q", "--bare", "app-local.git"]);
+            repo.git(&["remote", "add", "origin", "../app.git"]);
+            let far = "url.git@example.com:me/app.git.pushInsteadOf";
+            repo.git(&["config", far, "../app.git"]);
+            let environment = environment(reads, &home, &repo, &[]);
+
+            assert_refused(&environment, &repo, "origin");
+            run(&environment, &repo, &["push", "../app-local.git", "main"]).unwrap();
+        }
+    }
+
+    /// The remote itself pushes to this machine.
+    #[test]
+    fn the_address_of_a_fetch_that_a_rule_sends_to_another_machine_gets_no_push() {
+        for reads in BOTH {
+            let home = TempHome::new();
+            let repo = repository(&home);
+            repo.git(&["remote", "add", "origin", "/mirror/app.git"]);
+            repo.git(&["remote", "set-url", "--push", "origin", "../local.git"]);
+            repo.git(&["config", "url.git@example.com:.pushInsteadOf", "/mirror/"]);
+            let environment = environment(reads, &home, &repo, &[]);
+
+            for to in ["/mirror/app.git", "/mirror/app"] {
+                assert_refused(&environment, &repo, to);
+            }
+            run(&environment, &repo, &["push", "origin", "main"]).unwrap();
         }
     }
 
@@ -543,10 +808,10 @@ exec git "$@"
 
             let pushed = run(&environment, &repo, &["push", "two", "main"]);
 
-            if takes_back(Reads::AsInstalled, &repo) {
+            if takes_back(&repo) {
                 pushed.unwrap();
                 let first = fs::read_to_string(first(&home)).unwrap();
-                assert_eq!(first.contains(NOWHERE), option == "pushurl", "{first}");
+                assert!(!first.contains(NOWHERE), "{first}");
             } else {
                 assert!(pushed.unwrap_err().contains(REFUSED), "{option}");
             }
@@ -563,7 +828,7 @@ exec git "$@"
         fs::create_dir(&dir).unwrap();
         fs::write(
             dir.join("system"),
-            "[include]\n\tpath = more\n[user]\n\tname = me\n",
+            "[include]\n\tpath = more\n[user]\n\tname = me\n[credential]\n\thelper = mine\n",
         )
         .unwrap();
         fs::write(dir.join("more"), "[user]\n\temail = me@example.com\n").unwrap();
@@ -580,6 +845,71 @@ exec git "$@"
             assert_eq!(read("user.name"), name);
             assert_eq!(read("user.email").is_empty(), name.is_empty());
             assert_refused(&environment, &repo, r#"a"b\c"#);
+            let helpers = if name.is_empty() {
+                vec![]
+            } else {
+                vec!["mine"]
+            };
+            assert_eq!(helpers_in(&environment, &repo), helpers);
+        }
+    }
+
+    /// The programs that Git asks for a password in `environment`. An empty one takes back those
+    /// before it.
+    fn helpers_in(environment: &Environment, repo: &TestRepo) -> Vec<String> {
+        let all = ["config", "--get-all", "credential.helper"];
+        let all = run(environment, repo, &all).unwrap_or_default();
+        let mut helpers: Vec<_> = all
+            .lines()
+            .rev()
+            .take_while(|name| !name.is_empty())
+            .collect();
+        helpers.reverse();
+        helpers.into_iter().map(str::to_owned).collect()
+    }
+
+    /// What Nook takes back must have been left out before, or a person would lose a setting.
+    #[test]
+    fn the_program_for_passwords_is_taken_back_only_if_git_read_none_before_the_user() {
+        let home = TempHome::new();
+        let repo = repository(&home);
+        // As the Git of Apple lists its file in Xcode.
+        let script = r#"
+case " $* " in
+    *" --show-scope "*) printf 'unknown\0file:/xcode\0credential.helper\nosxkeychain\0' ;;
+esac
+exec git "$@"
+"#;
+        let (name, path) = other_git(&home, script);
+        for (variables, is_taken_back) in [(vec![], true), (vec![(name, path.as_str())], false)] {
+            without_push(&before(&variables), repo.path(), &first(&home)).unwrap();
+
+            let first = fs::read_to_string(first(&home)).unwrap();
+            let expected = if is_taken_back {
+                "[credential]\n\thelper =\n"
+            } else {
+                ""
+            };
+            assert_eq!(first, expected);
+        }
+    }
+
+    /// It reads a file in Xcode before all others, which no variable replaces, unless the user
+    /// leaves out the configuration of the system.
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn the_git_of_apple_asks_the_keychain_only_if_it_did_before() {
+        let home = TempHome::new();
+        let repo = repository(&home);
+        let (name, path) = other_git(&home, "exec /usr/bin/git \"$@\"\n");
+        for is_left_out in ["0", "1"] {
+            let variables = [(name, path.as_str()), ("GIT_CONFIG_NOSYSTEM", is_left_out)];
+            let expected = helpers_in(&before(&variables), &repo);
+
+            let environment = without_push(&before(&variables), repo.path(), &first(&home));
+
+            let helpers = helpers_in(&environment.unwrap(), &repo);
+            assert_eq!(helpers, expected, "{is_left_out}");
         }
     }
 
@@ -590,16 +920,44 @@ exec git "$@"
         let address = "https://me:secret@example.com/me/app.git";
         repo.git(&["remote", "add", "origin", address]);
         // As Git before 2.31, which knows none of these variables.
-        let script = "unset GIT_CONFIG_COUNT GIT_CONFIG_SYSTEM\nexec git \"$@\"\n";
+        let script = "case \" $* \" in *' version '*) echo 'git version 2.30.2'; exit ;; esac\n\
+                      unset GIT_CONFIG_COUNT GIT_CONFIG_SYSTEM\nexec git \"$@\"\n";
         let (name, path) = other_git(&home, script);
+        let refused = |variables: &[(&str, &str)]| {
+            let refused = without_push(&before(variables), repo.path(), &first(&home));
+            refused.unwrap_err().to_string()
+        };
 
-        let refused = without_push(&before(&[(name, &path)]), repo.path(), &first(&home));
+        let too_old = refused(&[(name, &path)]);
+        let expected = "the agent was not started, because its Git could push to \
+                        https://example.com/me/app.git before the checks: Git 2.30.2 is too old \
+                        for Nook, which needs 2.43 or later; ";
+        assert!(too_old.starts_with(expected), "{too_old}");
 
-        assert_eq!(
-            refused.unwrap_err().to_string(),
-            "the agent was not started, because its Git could push to \
-             https://example.com/me/app.git before the checks; install Git 2.43 or later"
+        // Git before 2.26 does not even know how to say what Nook asks.
+        let script = "case \" $* \" in\n*' version '*) echo 'git version 2.25.1' ;;\n\
+                      *' --show-scope '*) echo 'unknown option' >&2; exit 129 ;;\n\
+                      *) exec git \"$@\" ;;\nesac\n";
+        let (name, path) = other_git(&home, script);
+        let older = refused(&[(name, &path)]);
+        let expected = "Git 2.25.1 is too old for Nook, which needs 2.43 or later; ";
+        assert!(older.starts_with(expected), "{older}");
+
+        // It changes the address of Nook too.
+        let rule = [
+            ("GIT_CONFIG_COUNT", "1"),
+            ("GIT_CONFIG_KEY_0", "url.git@example.com:.insteadOf"),
+            ("GIT_CONFIG_VALUE_0", "/dev/"),
+        ];
+        let by_rule = refused(&rule);
+        assert!(
+            by_rule.contains("push to git@example.com:null/"),
+            "{by_rule}"
         );
+        let expected = " before the checks: a rule `url.<address>.insteadOf` in the configuration \
+                        of Git sends pushes there; `git config --show-origin --get-regexp ^url` \
+                        shows where it is";
+        assert!(by_rule.ends_with(expected), "{by_rule}");
 
         let below_a_file = repo.path().join("file/gitconfig");
         let failed = without_push(&before(&[]), repo.path(), &below_a_file).unwrap_err();

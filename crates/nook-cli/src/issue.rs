@@ -25,7 +25,8 @@ pub enum IssueCommand {
     /// of its issue mean unless you set one. `agent` under [github.issues] names the agent
     /// of the new tasks. Prints the tasks that changed, and the issues without a task.
     ///
-    /// Nothing is written to GitHub. If GitHub does not answer, the exit code is 1.
+    /// Nothing is written to GitHub. If GitHub does not answer, or if an issue needs a task and
+    /// Git is too old for one, the exit code is 1.
     ///
     /// An issue that somebody else wrote gets a task after `nook issue agree`.
     Sync,
@@ -56,7 +57,10 @@ fn sync(daemon: &Address) -> anyhow::Result<()> {
     };
     terminal::print(&format!("{tasks}\n{}", issues_text(&issues, now)))?;
     if issues.problem.is_some() {
-        bail!("not everything could be read, or no issue can get a task");
+        bail!("not everything could be read");
+    }
+    if issues.no_tasks.is_some() {
+        bail!("no issue can get a task");
     }
     Ok(())
 }

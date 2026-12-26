@@ -479,7 +479,13 @@ mod tests {
         for path in ["1/file", "1/new/file", "2/../1/file"] {
             assert_eq!(guard.answer(&to(path)), Answer::Allow, "{path}");
         }
-        for path in ["1/.nook-task", "2/file", "1/to-others/2/file", "file"] {
+        for path in [
+            "1/.nook-task",
+            "1.gitconfig",
+            "2/file",
+            "1/to-others/2/file",
+            "file",
+        ] {
             let refusal = refusal(guard.answer(&to(path)));
             assert!(refusal.reason.contains("directory of Nook"), "{path}");
         }

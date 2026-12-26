@@ -167,7 +167,7 @@ impl Round<'_> {
             }
             circle.is_none()
         });
-        self.keep_if_git_is_new_enough(&mut ready, &mut sync.problem);
+        sync.no_tasks = self.leave_all_if_git_is_too_old(&mut ready);
         // Each one takes a free slot as soon as it is made.
         ready.sort_by_key(|issue| Reverse(priority_of(issue, labels)));
         let tasks = self.store.tasks()?;
@@ -215,23 +215,17 @@ impl Round<'_> {
         Ok(touched)
     }
 
-    /// Empties `ready`, the issues that get a task, if Git is too old for one, and says so once as
-    /// the `problem` and not for each issue. Settings that cannot be read are said for each one.
-    fn keep_if_git_is_new_enough(
-        &self,
-        ready: &mut Vec<&KnownIssue>,
-        problem: &mut Option<String>,
-    ) {
+    /// Empties `ready`, the issues that get a task, if Git is too old for one, and returns why.
+    /// So it is said once and not for each issue. Settings that cannot be read are said for each
+    /// one.
+    fn leave_all_if_git_is_too_old(&self, ready: &mut Vec<&KnownIssue>) -> Option<String> {
         if ready.is_empty() {
-            return;
+            return None;
         }
-        let Ok((_, loaded)) = load_project(&self.scheduler.0.nook, self.project) else {
-            return;
-        };
-        if let Err(error) = self.scheduler.ensure_git(&loaded.config) {
-            ready.clear();
-            *problem = Some(format!("no issue gets a task: {}", describe(&error)));
-        }
+        let (_, loaded) = load_project(&self.scheduler.0.nook, self.project).ok()?;
+        let too_old = self.scheduler.ensure_git(&loaded.config).err()?;
+        ready.clear();
+        Some(describe(&too_old))
     }
 
     /// Takes over into `task`, the last one of `issue`, what GitHub says about the issue. The

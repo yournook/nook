@@ -169,6 +169,7 @@ sandbox_localhost = true
 - **It covers the commands of the agent and what they start.** The agent's own tools for editing files and for the web run outside of it, and so do local MCP servers. Nook sees those tools [before each operation](#what-an-agent-did).
 - **The gates run outside of it.** A test that the agent wrote can do there what you can do.
 - **It applies to [conversations](talking.md) too.** There, Claude Code can ask you whether a command may reach another host. Without `--restricted`, it also reads your own settings files, which can open more.
+- **Commands can read one file of Nook in `~/.nook/tmp`,** which [keeps Git from pushing](../security-model.md#what-nook-protects). Without it, no Git command would work. Nook opens it also if your own settings of Claude Code close the directory with `denyRead`. If you turn on the sandbox only in your own settings, and not with `sandbox = true`, leave `~/.nook/tmp` readable there.
 - **Install dependencies in `worktree.setup`.** It runs before the agent and outside of the sandbox.
 - **If the sandbox cannot start, neither does the agent.** The task is then an Error. A command that fails in the sandbox is never tried again outside of it.
 - **It gives no permissions.** A command that your `args` do not allow is still refused.

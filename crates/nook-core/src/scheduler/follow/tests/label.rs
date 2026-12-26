@@ -170,20 +170,22 @@ async fn an_old_git_is_named_once_and_the_issues_get_their_tasks_with_a_newer_on
     let other = LabeledIssue { number: 8, ..OLD };
     fixture.follow(&[OLD, other]).await;
 
-    let problem = fixture.sync().problem.unwrap();
-    let expected =
-        "no issue gets a task: Git 2.42.4 is too old for Nook, which needs 2.43 or later";
-    assert!(problem.starts_with(expected), "{problem}");
+    let no_tasks = fixture.sync().no_tasks.unwrap();
+    let expected = "Git 2.42.4 is too old for Nook, which needs 2.43 or later";
+    assert!(no_tasks.starts_with(expected), "{no_tasks}");
+    assert_eq!(fixture.sync().problem, None, "the issues were read");
     assert_eq!(fixture.left_out(), Vec::<String>::new());
     assert_eq!(fixture.tasks(), Vec::<String>::new());
 
     // Without an issue that waits for a task, there is nothing to say.
     fixture.follow(&[]).await;
-    assert_eq!(fixture.sync().problem, None);
+    assert_eq!(fixture.sync().no_tasks, None);
 
+    fixture.follow(&[OLD, other]).await;
+    assert!(fixture.sync().no_tasks.is_some());
     fs::remove_file(bin.join("git")).unwrap();
     fixture.follow(&[OLD, other]).await;
-    assert_eq!(fixture.sync().problem, None);
+    assert_eq!(fixture.sync().no_tasks, None);
     assert_eq!(fixture.tasks(), ["2 queued", "3 queued"]);
 }
 

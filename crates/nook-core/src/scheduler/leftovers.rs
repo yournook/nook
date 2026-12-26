@@ -131,7 +131,13 @@ impl Scheduler {
                     );
                 }
             }
-            let has_files = fs::symlink_metadata(self.0.nook.task_tmp(project, id)).is_ok();
+            let nook = &self.0.nook;
+            // The agent can have deleted the first one.
+            let files = [
+                nook.task_tmp(project, id),
+                nook.git_config_of_agent(project, id),
+            ];
+            let has_files = files.iter().any(|path| fs::symlink_metadata(path).is_ok());
             let has_processes = { snapshot.as_ref() }.is_some_and(|it| it.has_any_of(owner));
             if !has_files && !has_processes {
                 continue;

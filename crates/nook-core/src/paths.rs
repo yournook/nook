@@ -28,7 +28,6 @@
 //! │                                    # agent of the run <n> is about to end
 //! │   ├── setup-<task-id>           # the setup has to run again, because Nook
 //! │                                    # removed output that it may have made
-//! │   ├── gitconfig-<task-id>       # keeps the Git of its agent from pushing
 //! │   ├── trial-left.json           # what the trials of the gates left running
 //! │   ├── logs/<task-id>/               # setup, agent, check-1, check-2, …
 //! │                                    # each as <name>.stdout, <name>.stderr,
@@ -38,6 +37,8 @@
 //! ├── tmp/<project>/
 //! │   ├── <task-id>/                # the TMPDIR of a task, until its worktree is gone and
 //! │   │                                # no process that the task started needs it
+//! │   ├── <task-id>.gitconfig       # keeps the Git of its agent from pushing, as long
+//! │   │                                # as the directory is there
 //! │   └── trial/<number>/           # the same for each trial of the gates; all go together
 //! ├── trials/<project>/             # while its gates are tried: what a task has
 //! │                                    # in projects/ and worktrees/
@@ -263,17 +264,19 @@ impl NookDir {
         self.project_dir(project).join(format!("setup-{id}"))
     }
 
-    /// The configuration that the Git of the agent of task `id` reads first.
-    #[must_use]
-    pub(crate) fn git_config_of_agent(&self, project: &ProjectName, id: TaskId) -> PathBuf {
-        self.project_dir(project).join(format!("gitconfig-{id}"))
-    }
-
     /// The directory for the temporary files of task `id`. It is short, because programs make
     /// sockets in it, whose path can have 103 bytes on macOS.
     #[must_use]
     pub fn task_tmp(&self, project: &ProjectName, id: TaskId) -> PathBuf {
         self.tmp().join(project.as_str()).join(id.to_string())
+    }
+
+    /// The configuration that the Git of the agent of task `id` reads first. Whatever can still
+    /// need [the temporary files](Self::task_tmp) can need it too, so it goes with them. It is
+    /// next to them, because an agent may delete everything in its `TMPDIR`.
+    #[must_use]
+    pub(crate) fn git_config_of_agent(&self, project: &ProjectName, id: TaskId) -> PathBuf {
+        self.task_tmp(project, id).with_added_extension("gitconfig")
     }
 
     /// The directory that has a directory for the temporary files of each project.
@@ -356,7 +359,7 @@ mod tests {
         );
         assert_eq!(
             nook.git_config_of_agent(&project, TaskId::new(7).unwrap()),
-            Path::new("/n/projects/app/gitconfig-7")
+            Path::new("/n/tmp/app/7.gitconfig")
         );
         assert_eq!(
             nook.during(&project, TaskId::new(7).unwrap(), 2),

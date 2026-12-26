@@ -838,7 +838,7 @@ pub enum Response {
         /// itself.
         next: Option<Next>,
         /// How far Nook has read the issues of the project, or `None` if it does not.
-        issues: Option<IssueSync>,
+        issues: Option<Box<IssueSync>>,
         /// Why the project is stopped, or `None` if it is not.
         stop: Option<Box<Stop>>,
         /// What to add to the settings, see

@@ -111,7 +111,13 @@ pub(super) fn tear_down(
     if teardown.config.is_none() {
         check_removable(git, untracked_prepared, before, keeper)?;
     } else {
-        submodules::check(git, &submodules, before, keeper).map_err(|error| {
+        // Those from before count too, because the teardown can have checked out another commit.
+        let check_again = || {
+            let mut submodules = submodules;
+            submodules.extend(git.submodules()?);
+            submodules::check(git, &submodules, before, keeper)
+        };
+        check_again().map_err(|error| {
             Error::other(format!(
                 "{error}; the teardown has run already, and runs again when you clean or drop the \
                  task after that; if it changed files that Git does not ignore, a drop commits \

@@ -891,6 +891,34 @@ fn a_commit_that_is_only_in_a_submodule_refuses_before_and_after_the_teardown() 
     assert_eq!(worktree_dirs(&task), Vec::<PathBuf>::new());
 }
 
+/// Before the teardown, there was nothing to look at.
+#[test]
+fn a_submodule_that_is_filled_in_during_the_teardown_is_looked_at_too() {
+    let mut fixture = Fixture::new();
+    let task = fixture.task_with_worktree("nook/1", &TO_PASSED);
+    let submodule = format!("160000,{},module", "1".repeat(40));
+    let add = ["update-index", "--add", "--cacheinfo", &submodule];
+    git(&task.worktree, &add);
+    git(&task.worktree, &["commit", "-q", "-m", "add a submodule"]);
+    std::fs::create_dir(task.worktree.join("module")).unwrap();
+
+    let command = "git init -q module; git -C module -c user.name=a -c user.email=a@example.com \
+                   commit -q --allow-empty -m late";
+    let error = fixture.tear_down(&task, command).unwrap_err().to_string();
+
+    let late = git(&task.worktree.join("module"), &["rev-parse", "HEAD"]);
+    let says = format!(
+        "because the submodule module has the commit {}, ",
+        late.trim()
+    );
+    assert!(error.contains(&says), "{error}");
+    assert!(
+        error.contains("; the teardown has run already, "),
+        "{error}"
+    );
+    assert_eq!(fixture.store.task(task.id).unwrap(), task);
+}
+
 #[test]
 fn a_worktree_that_is_gone_is_cleaned_and_the_teardown_is_missed() {
     let mut fixture = Fixture::new();

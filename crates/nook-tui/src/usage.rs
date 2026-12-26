@@ -604,7 +604,7 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<(u16,
     let theme = ui.theme();
     let dim = theme.fg(Hue::Dim);
     let width = WIDTH.min(screen.width.saturating_sub(4));
-    let room = usize::from(width.saturating_sub(4).max(INDENT + 1));
+    let room = usize::from(width.saturating_sub(4).max(INDENT));
     let most = screen.height.saturating_sub(FREE_ROWS);
     let (said, field_rows) = below(app, ui.look, room, most);
     let mut below_rows = u16::try_from(said.len()).unwrap_or(0) + field_rows;
@@ -1091,7 +1091,12 @@ mod tests {
             app.usage = usage;
             press_keys(&mut app, "u");
             let shown = screen(&mut app, SIZE);
-            assert!(shown.contains(expected), "{shown}");
+            let mut rows = shown.lines().skip_while(|row| !row.contains(expected));
+            // One empty row is between them, because there is nothing about an account.
+            assert!(
+                rows.nth(2).is_some_and(|row| row.contains(" esc ")),
+                "{shown}"
+            );
         }
     }
 
@@ -1521,6 +1526,13 @@ mod tests {
             let mut app = board([5, 85]);
             press_keys(&mut app, "u");
             render(&mut app, 80, rows);
+            assert!(app.shows_usage);
+        }
+        for columns in 1..=20 {
+            let mut app = board([5, 85]);
+            app.accounts = with_work(work());
+            press_keys(&mut app, "u");
+            render(&mut app, columns, 34);
             assert!(app.shows_usage);
         }
     }

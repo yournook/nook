@@ -1255,6 +1255,26 @@ async fn a_removal_without_signing_out_stays_one_until_the_home_is_gone() {
 }
 
 #[tokio::test]
+async fn an_account_is_forgotten_without_its_home_and_stays_if_that_cannot_be_deleted() {
+    let fixture = Fixture::new();
+    let key = fixture.add("work").await;
+    let home = fixture.home_of(key);
+    fs::remove_dir_all(&home).unwrap();
+
+    // Something that is no directory is not what Nook made.
+    fs::write(&home, "").unwrap();
+    let error = text(&fixture.accounts.delete(key).unwrap_err());
+    assert!(error.contains("could not delete"), "{error}");
+    assert!(home.exists());
+    assert_eq!(fixture.accounts.unfinished().len(), 1);
+
+    fs::remove_file(&home).unwrap();
+    fixture.accounts.delete(key).unwrap();
+    assert_eq!(fixture.names(), ["default*"]);
+    assert_eq!(fixture.accounts.unfinished().len(), 0);
+}
+
+#[tokio::test]
 async fn an_account_that_cannot_be_written_down_is_none_and_what_is_left_can_be_removed() {
     let fixture = Fixture::new();
     let size = TerminalSize::DEFAULT;

@@ -636,6 +636,14 @@ fn a_sign_in_begins_once_with_the_size_of_its_terminal_and_follows_the_window() 
 }
 
 #[test]
+fn what_a_sign_in_shows_is_in_no_message_for_developers() {
+    let (app, _) = signing_in("the code is s3cret");
+    let said = format!("{:?}", app.sign_in);
+    assert!(said.contains("private"), "{said}");
+    assert!(!said.contains("s3cret"), "{said}");
+}
+
+#[test]
 fn the_cursor_is_where_the_agent_that_signs_in_has_it_and_hidden_if_it_hides_it() {
     for (output, column, row, is_visible) in [
         ("one\r\n\r\n\r\n\r\nPaste > ", 8, 4, true),

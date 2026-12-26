@@ -233,7 +233,7 @@ impl Task {
     /// Ends the wait for a rule if `change` decides what becomes of the task.
     pub(crate) fn end_closing(&mut self, change: &StateChanged) {
         let does_it_again =
-            change.retry.is_some() && !change.starts_conversation() && !change.auto_retry;
+            change.retry.is_some() && !change.starts_conversation() && !change.is_by_nook();
         if change.to.is_closed() || does_it_again {
             self.closing = None;
         }
@@ -470,6 +470,16 @@ mod tests {
         assert!(by_nook.closing.is_some());
         // Nothing decides about a task in which something runs.
         assert!(!by_nook.waits_for_a_rule());
+
+        // Nobody decided anything when a limit is over either.
+        let stopped = closed(TaskState::Error);
+        for trigger in [Trigger::ConditionMet, Trigger::ConditionMetAtLimit] {
+            let resumed = changed(&stopped, trigger, Some(retry(false)));
+            assert!(resumed.closing.is_some(), "{trigger:?}");
+            assert!(!resumed.waits_for_a_rule(), "{trigger:?}");
+        }
+        let resumed = changed(&stopped, Trigger::Resume, Some(retry(false)));
+        assert_eq!(resumed.closing, None, "a person resumed it");
     }
 
     #[test]

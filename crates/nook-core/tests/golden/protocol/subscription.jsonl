@@ -344,6 +344,21 @@
         },
         "began_last": true
       },
+      "limit_wait": {
+        "plan": {
+          "after": 1700010000123
+        },
+        "before": {
+          "again": {
+            "end_ms": 1700000000000,
+            "at_ms": 1700000360000
+          }
+        },
+        "began_last": true,
+        "began_after": 1700000000000,
+        "starts": 2,
+        "far_from": 1700003960000
+      },
       "start_failed": {
         "why": "auto_retry",
         "detail": "the worktree is gone"
@@ -684,6 +699,21 @@
           "changed_settings": false
         },
         "began_last": true
+      },
+      "limit_wait": {
+        "plan": {
+          "after": 1700010000123
+        },
+        "before": {
+          "again": {
+            "end_ms": 1700000000000,
+            "at_ms": 1700000360000
+          }
+        },
+        "began_last": true,
+        "began_after": 1700000000000,
+        "starts": 2,
+        "far_from": 1700003960000
       },
       "start_failed": {
         "why": "auto_retry",

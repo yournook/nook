@@ -298,7 +298,10 @@ async fn a_planned_retry_and_the_text_for_it_stay_when_the_checks_run_again() {
     assert_eq!((after.state, &after.reason), (before.state, &before.reason));
 
     let starts = scheduler.clone();
-    let started = spawn_blocking(move || starts.start_planned(&project(), id(1), planned));
+    let started = spawn_blocking(move || {
+        starts.wait_until_over(&project(), id(1)).unwrap();
+        starts.start_planned(&project(), id(1), planned, SystemTime::now());
+    });
     started.await.unwrap();
     scheduler.wait(&project(), id(1)).await.unwrap();
     let events = fixture.store().events(id(1)).unwrap().into_iter().rev();

@@ -1,0 +1,79 @@
+//! A time of day, for the person who reads it. The daemon can be on another machine: a time is
+//! what its clock says, shown in the time zone of the person.
+
+use std::time::{Duration, SystemTime};
+
+use jiff::Timestamp;
+pub use jiff::tz::TimeZone;
+
+/// For how long the name of a day that comes says which one it is.
+const DAYS_WITH_NAMES: Duration = Duration::from_hours(6 * 24);
+
+/// When and where a person reads something.
+#[derive(Debug, Clone, Copy)]
+pub struct Now<'a> {
+    pub at: SystemTime,
+    pub zone: &'a TimeZone,
+}
+
+impl Now<'_> {
+    /// When `time` is, for the person: the time of day, and before it the day unless that is
+    /// today. `None` for a year that no calendar has.
+    #[must_use]
+    pub fn clock(self, time: SystemTime) -> Option<String> {
+        let zoned = |time| Some(Timestamp::try_from(time).ok()?.to_zoned(self.zone.clone()));
+        let (there, here) = (zoned(time)?, zoned(self.at)?);
+        let format = if there.date() == here.date() {
+            "%H:%M"
+        } else if (self.at..self.at + DAYS_WITH_NAMES).contains(&time) {
+            "%a %H:%M"
+        } else {
+            "%b %-d %H:%M"
+        };
+        Some(there.strftime(format).to_string())
+    }
+}
+
+#[cfg(test)]
+pub(crate) mod tests {
+    use std::time::{Duration, UNIX_EPOCH};
+
+    use jiff::tz::{TimeZone, offset};
+
+    use super::Now;
+
+    const HOUR: Duration = Duration::from_hours(1);
+    const DAY: Duration = Duration::from_hours(24);
+
+    static UTC: TimeZone = TimeZone::UTC;
+
+    /// It is Friday, 2027-01-15, 08:00 in UTC.
+    pub(crate) fn friday() -> Now<'static> {
+        Now {
+            at: UNIX_EPOCH + Duration::from_hours(500_000),
+            zone: &UTC,
+        }
+    }
+
+    #[test]
+    fn a_time_has_its_day_unless_that_is_today() {
+        let friday = friday();
+        let utc = |after| friday.clock(friday.at + after).unwrap();
+        assert_eq!(utc(HOUR * 3), "11:00");
+        assert_eq!(utc(HOUR * 16), "Sat 00:00");
+        assert_eq!(utc(DAY * 5), "Wed 08:00");
+        assert_eq!(utc(DAY * 6), "Jan 21 08:00");
+        assert_eq!(utc(DAY * 7), "Jan 22 08:00");
+        // One that is over is never named like one that comes.
+        let before = |ago| friday.clock(friday.at - ago).unwrap();
+        assert_eq!(before(HOUR * 8), "00:00");
+        assert_eq!(before(HOUR * 9), "Jan 14 23:00");
+        let zone = TimeZone::fixed(offset(9));
+        let tokyo = Now {
+            zone: &zone,
+            ..friday
+        };
+        assert_eq!(tokyo.clock(tokyo.at + HOUR * 7).unwrap(), "Sat 00:00");
+        assert_eq!(tokyo.clock(tokyo.at + DAY * 4_000_000), None);
+    }
+}

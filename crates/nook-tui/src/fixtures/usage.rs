@@ -78,7 +78,7 @@ pub(crate) fn at_limit_of(agent: Kind, id: u64, kind: LimitKind, after: Duration
             limit: ReachedLimit {
                 agent,
                 kind,
-                ends_at: now() + after,
+                ends_at: Some(now() + after),
             },
             at: task.state_since,
             account: None,

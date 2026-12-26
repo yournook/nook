@@ -13,6 +13,7 @@ use crate::project::unregister;
 use crate::pull_request::closing::samples::sample_label;
 use crate::pull_request::{AppliedRule, CloseRule, WONTFIX};
 
+mod at_limit;
 mod inventory;
 mod untouched;
 

@@ -19,6 +19,7 @@ The details of the task say so as long as you have not decided, and so does the 
 - **The teardown runs without you.** It is the command of your project, but it runs on files that the agent wrote, [outside of the sandbox](../security-model.md). No agent and no gate starts.
 - **Whatever refuses a drop refuses this one too.** See [when Nook does not drop the task](#when-nook-does-not-drop-the-task).
 - **If you were first, Nook does nothing.** That is so after `f`, after `p`, and after you retried, cleaned, or dropped the task. A conversation and a recheck decide nothing, so a rule can still drop the task after them, but never while something runs in it.
+- **What Nook starts by itself decides nothing either.** A task can wait for [the end of its usage limit](usage.md#a-task-that-waits-for-its-limit) or for [an automatic retry](../resume.md#automatic-retries) when its pull request is closed. It stays in the group Queued then, and its details say that the pull request is closed. If a rule drops it, it does not start anymore, and it does not start while Nook puts the drop off either. If no rule applies, it goes on when it is due, and a rule can still drop it after that run.
 - **If the pull request is opened again,** Nook follows it as before, and the label does nothing. If the label is still there at the next close, it counts.
 
 ## Who may close the issue

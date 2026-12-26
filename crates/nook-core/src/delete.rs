@@ -63,13 +63,21 @@ impl Deletion {
         self.remove(CWD, path, path);
     }
 
-    /// Deletes everything in the directory `dir` except the entry `kept`.
-    pub(crate) fn delete_others(&mut self, dir: &Path, kept: &CStr) {
+    /// Deletes everything in the directory `dir` except the entries `kept`.
+    pub(crate) fn delete_others(&mut self, dir: &Path, kept: &[&CStr]) {
         let emptied = make_writable(CWD, dir)
             .and_then(|()| openat(CWD, dir, NO_LINK, Mode::empty()))
-            .and_then(|opened| self.empty(&opened, dir, Some(kept)));
+            .and_then(|opened| self.empty(&opened, dir, kept));
         if let Err(error) = emptied {
             self.keep(dir, error);
+        }
+    }
+
+    /// Notes that what is at `path` could not be deleted because of `error`.
+    pub(crate) fn keep(&mut self, path: &Path, error: Errno) {
+        self.number_left += 1;
+        if self.number_left <= NAMED {
+            self.left.push((path.to_owned(), error));
         }
     }
 
@@ -88,17 +96,10 @@ impl Deletion {
         (!parts.is_empty()).then(|| parts.join(", "))
     }
 
-    fn keep(&mut self, path: &Path, error: Errno) {
-        self.number_left += 1;
-        if self.number_left <= NAMED {
-            self.left.push((path.to_owned(), error));
-        }
-    }
-
     /// Deletes the entry `name` of `parent`, whose path is `path`.
-    fn remove(&mut self, parent: impl AsFd, name: impl Arg + Copy, path: &Path) {
+    pub(crate) fn remove(&mut self, parent: impl AsFd, name: impl Arg + Copy, path: &Path) {
         let removed = self.unlink(&parent, name).and_then(|dir| match dir {
-            Some((dir, freed)) if self.empty(&dir, path, None)? => {
+            Some((dir, freed)) if self.empty(&dir, path, &[])? => {
                 self.remove_dir(parent, name, freed)
             }
             _ => Ok(()),
@@ -148,9 +149,9 @@ impl Deletion {
     }
 
     /// Deletes everything in `dir`, whose path is `path`, except `kept`. Returns whether it is gone.
-    fn empty(&mut self, dir: &OwnedFd, path: &Path, kept: Option<&CStr>) -> Result<bool, Errno> {
+    fn empty(&mut self, dir: &OwnedFd, path: &Path, kept: &[&CStr]) -> Result<bool, Errno> {
         let mut names = names_in(dir)?;
-        names.retain(|name| Some(&**name) != kept);
+        names.retain(|name| !kept.contains(&&**name));
         let mut way = Descent::new(dir);
         let mut path = path.to_owned();
         let mut level = Level::new(names, 0);
@@ -216,7 +217,7 @@ impl Level {
 }
 
 /// The names in `dir`, read before anything there changes.
-fn names_in(dir: &OwnedFd) -> Result<Vec<CString>, Errno> {
+pub(crate) fn names_in(dir: &OwnedFd) -> Result<Vec<CString>, Errno> {
     let names = Dir::read_from(dir)?.map(|entry| Ok(entry?.file_name().to_owned()));
     let mut names: Vec<_> = names.collect::<Result<_, Errno>>()?;
     names.retain(|name| ![c".", c".."].contains(&&**name));
@@ -249,7 +250,7 @@ mod tests {
 
     fn delete_others(dir: &Path, kept: &CStr) -> Deletion {
         let mut deletion = Deletion::default();
-        deletion.delete_others(dir, kept);
+        deletion.delete_others(dir, &[kept]);
         deletion
     }
 

@@ -5,6 +5,7 @@ mod queue;
 mod reach;
 
 use std::fmt::Write as _;
+use std::path::PathBuf;
 use std::time::{Duration, SystemTime};
 
 use anyhow::Context;
@@ -33,8 +34,8 @@ use nook_core::task::TaskId;
 use serde::Serialize;
 
 use nook_client::text::{
-    MADE_ADVICE, NOT_FOUND, WAITS_FOR_YOU, age, disk_use, made_rule, next_start, one_line,
-    project_disk_use, quiet,
+    KEPT_ADVICE, MADE_ADVICE, NOT_FOUND, WAITS_FOR_YOU, age, disk_use, made_rule, next_start,
+    one_line, project_disk_use, quiet,
 };
 use nook_client::{self as client, Address};
 
@@ -439,6 +440,7 @@ fn details(daemon: &Address, details: &TaskDetails, now: SystemTime) -> String {
         pulled,
         made_by_setup,
         disk: _,
+        kept_output,
         logs,
     } = details;
     let facts = facts(daemon, details, now);
@@ -449,6 +451,7 @@ fn details(daemon: &Address, details: &TaskDetails, now: SystemTime) -> String {
     text += &ci_sections(details, now);
     text += &left_section(left_running);
     text += &made_section(made_by_setup);
+    text += &kept_section(kept_output);
     if let Some(risk) = risk {
         text += &section(&format!("risk {}", risk.level), &risk_rules(risk));
     }
@@ -658,6 +661,17 @@ fn made_section(made_by_setup: &[MadeEntry]) -> String {
         .collect();
     let title = "made by the setup and left out of the change";
     section(title, &rows) + &format!("  {MADE_ADVICE}\n")
+}
+
+/// What Nook moved out of the worktree and does not delete, or nothing if there is none.
+fn kept_section(kept_output: &[PathBuf]) -> String {
+    if kept_output.is_empty() {
+        return String::new();
+    }
+    let rows: Vec<_> = { kept_output.iter() }
+        .map(|place| [one_line(&place.to_string_lossy())])
+        .collect();
+    section("taken out of the worktree and kept", &rows) + &format!("  {KEPT_ADVICE}\n")
 }
 
 /// What the agent was asked to do, with the agent and the prompt of each run if it

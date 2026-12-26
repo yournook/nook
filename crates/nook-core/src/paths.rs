@@ -39,7 +39,9 @@
 //! │   │                                # no process that the task started needs it
 //! │   ├── <task-id>.gitconfig       # keeps the Git of its agent from pushing, as long
 //! │   │                                # as the directory is there
-//! │   └── trial/<number>/           # the same for each trial of the gates; all go together
+//! │   ├── <task-id>.kept/<number>   # what Nook moved out of the worktree of the task and
+//! │   │                                # never deletes, because somebody may need it
+//! │   └── trial/<number>/          # the same for each trial of the gates; all go together
 //! ├── trials/<project>/             # while its gates are tried: what a task has
 //! │                                    # in projects/ and worktrees/
 //! └── worktrees/<project>/<dir-name>/

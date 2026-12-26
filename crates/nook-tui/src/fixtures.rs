@@ -418,6 +418,7 @@ pub(crate) fn results(overview: &Task) -> Results {
         pulled: Vec::new(),
         made_by_setup: Vec::new(),
         disk: None,
+        kept_output: Vec::new(),
         logs: vec![log("setup", "setup", true), log("agent", "agent", true)],
     };
     Results {

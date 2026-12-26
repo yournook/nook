@@ -6,6 +6,9 @@
 //! Anybody can change the worktree meanwhile, and what moves from a directory that was not read yet
 //! to one that was is never seen. So at the end, each directory has to be as it was when it was
 //! read. If one is not, or cannot be read, the sum says that it is not complete.
+//!
+//! Some file systems, such as ZFS, give a new file its blocks only some seconds after it was
+//! written. So the sum is not complete either if a file has [fewer than it may get](is_early).
 
 #[cfg(test)]
 mod tests;
@@ -17,7 +20,7 @@ use std::ops::ControlFlow;
 use std::os::unix::ffi::OsStrExt as _;
 use std::path::{Path, PathBuf};
 use std::thread::sleep;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use rustix::fs::{AtFlags, FileType, Mode, Stat, fstat, lstat, open, statat};
 
@@ -40,6 +43,10 @@ const REST: u32 = 4;
 
 const LONGEST_REST: Duration = Duration::from_secs(1);
 
+/// How long after its last change every file has its blocks. ZFS writes them every 5 seconds, and
+/// later on a disk that is busy.
+pub(crate) const SETTLED: Duration = Duration::from_mins(1);
+
 /// How many bytes some files take, and whether those are all.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Sum {
@@ -59,6 +66,9 @@ pub(crate) struct Measured {
     /// What would go with the directories that have output. A file with another name outside of them
     /// would stay, so it is not in here.
     pub(crate) output: Sum,
+    /// Whether a file is [early](is_early), so that another measure is worth it once [`SETTLED`]
+    /// has passed.
+    pub(crate) is_early: bool,
     pub(crate) shared: Shared,
 }
 
@@ -131,6 +141,24 @@ fn bytes_of(stat: &Stat) -> u64 {
     u64::try_from(stat.st_blocks).unwrap_or_default() * 512
 }
 
+/// Whether a file with this `length` may still get more than its `bytes` on the disk, because it
+/// `changed` only just before `now`. Both are since 1970. It can also have a hole or be compressed,
+/// and nothing tells that apart until [`SETTLED`] has passed.
+fn is_early(length: u64, bytes: u64, changed: Duration, now: Duration) -> bool {
+    // It is 0 for a change in the future: the clock was set back, or the file changed meanwhile.
+    bytes < length && now.saturating_sub(changed) < SETTLED
+}
+
+/// [`is_early`] for what `stat` is about. A link has its length without any block.
+fn is_early_file(stat: &Stat, now: Duration) -> bool {
+    let length = u64::try_from(stat.st_size).unwrap_or_default();
+    // The time of the content is often that of an archive or of a copied file.
+    let changed = u64::try_from(i128::from(stat.st_ctime)).unwrap_or_default();
+    let changed = Duration::from_secs(changed);
+    FileType::from_raw_mode(stat.st_mode) == FileType::RegularFile
+        && is_early(length, bytes_of(stat), changed, now)
+}
+
 /// A directory that is read.
 struct Folder {
     /// Relative to the worktree.
@@ -142,6 +170,7 @@ struct Folder {
 /// A file with several names.
 struct Linked {
     bytes: u64,
+    is_early: bool,
     names: u128,
     /// How many of them were met.
     seen: u128,
@@ -151,6 +180,8 @@ struct Linked {
 
 struct Tally<'a> {
     outputs: &'a [PathBuf],
+    /// When this began, since 1970.
+    now: Duration,
     device: i128,
     folders: Vec<Folder>,
     /// By device and number.
@@ -161,14 +192,17 @@ struct Tally<'a> {
 impl<'a> Tally<'a> {
     /// With only the worktree itself, which is at place 0 of `folders`.
     fn new(root: &Stat, outputs: &'a [PathBuf]) -> Self {
+        let now = SystemTime::now().duration_since(UNIX_EPOCH);
         let mut tally = Self {
             outputs,
+            now: now.unwrap_or_default(),
             device: i128::from(root.st_dev),
             folders: Vec::new(),
             linked: HashMap::new(),
             measured: Measured {
                 all: NOTHING,
                 output: NOTHING,
+                is_early: false,
                 shared: Shared {
                     device: i128::from(root.st_dev),
                     files: Vec::new(),
@@ -194,6 +228,15 @@ impl<'a> Tally<'a> {
         self.measured.all.bytes += bytes;
         if is_output {
             self.measured.output.bytes += bytes;
+        }
+    }
+
+    /// Adds a file, of which more may come if it `is_early`.
+    fn add_file(&mut self, bytes: u64, is_early: bool, is_output: bool) {
+        self.add(bytes, is_output);
+        if is_early {
+            self.measured.is_early = true;
+            self.miss(is_output);
         }
     }
 
@@ -238,14 +281,16 @@ impl<'a> Tally<'a> {
         if FileType::from_raw_mode(stat.st_mode) == FileType::Directory {
             return self.look_at_folder(of, name, &stat);
         }
+        let is_early = is_early_file(&stat, self.now);
         let names = u128::from(stat.st_nlink);
         if names == 1 {
-            self.add(bytes_of(&stat), is_output);
+            self.add_file(bytes_of(&stat), is_early, is_output);
             return None;
         }
         let file = (i128::from(stat.st_dev), stat.st_ino);
         let linked = self.linked.entry(file).or_insert(Linked {
             bytes: bytes_of(&stat),
+            is_early,
             names,
             seen: 0,
             in_output: 0,
@@ -274,7 +319,8 @@ pub(crate) fn measure(
         return None;
     }
     for ((device, file), linked) in take(&mut tally.linked) {
-        tally.add(linked.bytes, linked.in_output == linked.names);
+        let is_output = linked.in_output == linked.names;
+        tally.add_file(linked.bytes, linked.is_early, is_output);
         if linked.seen < linked.names && device == tally.device {
             tally.measured.shared.files.push((file, linked.bytes));
         }

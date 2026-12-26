@@ -5,11 +5,14 @@
 //! the UI asks for the last number every few seconds. The daemon answers from its memory and measures
 //! nothing for that.
 
+use std::path::PathBuf;
 use std::time::{Duration, SystemTime};
 
+use nook_client::text::{KEPT_ADVICE, one_line};
 use nook_core::disk_use::DiskUse;
 use nook_core::project::ProjectName;
 use nook_core::protocol::{Request, Response};
+use nook_core::status::TaskDetails;
 use nook_core::task::TaskId;
 
 use super::{Details, Item, ItemId, Section, Show, Tone, section, sections};
@@ -73,10 +76,34 @@ pub(super) fn disk(disk: Option<&DiskUse>) -> Option<Section> {
     Some(section("disk", Tone::Busy, vec![item]))
 }
 
+/// What Nook has moved out of the worktree and does not delete, if there is any.
+pub(super) fn kept(places: &[PathBuf]) -> Option<Section> {
+    let paths: Vec<_> = { places.iter() }
+        .map(|place| one_line(&place.to_string_lossy()))
+        .collect();
+    let first = paths.first()?;
+    let item = Item {
+        right: paths.len().to_string(),
+        title: "what Nook took out of the worktree and kept".to_owned(),
+        ..Item::new(
+            ItemId::KeptOutput,
+            first.clone(),
+            Show::Text(format!("{}\n\n{KEPT_ADVICE}\n", paths.join("\n"))),
+        )
+    };
+    Some(section(
+        "taken out of the worktree and kept",
+        Tone::Waits,
+        vec![item],
+    ))
+}
+
 impl Details {
-    fn take_disk(&mut self, disk: Option<DiskUse>) {
+    /// Takes in what can change of `now` without a run or a decision.
+    fn take_disk(&mut self, now: TaskDetails) {
         if let Some(results) = &mut self.reading.results {
-            results.details.disk = disk;
+            results.details.disk = now.disk;
+            results.details.kept_output = now.kept_output;
             self.sections = sections(results, self.names_accounts);
         }
     }
@@ -128,7 +155,7 @@ impl App {
         let details = self.details.as_mut();
         let details = details.filter(|details| is_shown && details.task == task);
         if let (Ok(Got::Response(Response::TaskDetails(now))), Some(details)) = (got, details) {
-            details.take_disk(now.disk);
+            details.take_disk(*now);
         }
     }
 }

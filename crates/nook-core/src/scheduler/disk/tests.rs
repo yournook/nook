@@ -15,6 +15,7 @@ use crate::descent::tests::make_deep;
 use crate::lock::ProjectLock;
 use crate::scheduler::Work;
 use crate::task::TaskState;
+use crate::worktree::reclaim::tests::{IN_THE_WAY, once_out_is_gone};
 
 const BIG: u64 = 300_000;
 
@@ -168,8 +169,15 @@ fn a_number_is_old_after_a_run_and_after_a_day() {
             reclaimable_bytes,
             measured_at,
         },
+        is_early: false,
+    };
+    let early = |runs| Measure {
+        is_early: true,
+        ..measure(runs, false, None)
     };
     for (measure, limit) in [
+        (early(2), SETTLED),
+        (early(1), SHORTEST),
         (measure(2, true, Some(0)), LONGEST),
         (measure(2, true, None), PARTLY),
         (measure(2, false, Some(0)), PARTLY),
@@ -344,6 +352,32 @@ async fn output_that_cannot_be_searched_is_not_said_to_stay() {
     assert!(disk.reclaimable_bytes >= Some(BIG), "{disk:?}");
 }
 
+/// The output has left the worktree, although nobody may delete it.
+#[tokio::test]
+async fn output_that_cannot_get_back_is_not_counted_and_the_task_says_where_it_is() {
+    let app = that_builds();
+    let task = app.run("build").await;
+    measure_after(&app, Duration::ZERO).await;
+    let before = disk_of(&app, task.id).await.unwrap();
+    once_out_is_gone(&task.worktree, "src/file", IN_THE_WAY);
+
+    reclaim(&app).await;
+
+    let details = app.scheduler.task_details(&app.project, task.id);
+    let [place] = &details.await.unwrap().kept_output[..] else {
+        panic!("it was kept");
+    };
+    assert!(place.join("built").exists());
+    assert_eq!(disk_of(&app, task.id).await, None);
+    let woken = timeout(Duration::ZERO, app.scheduler.0.reclaimed.notified());
+    woken.await.expect("there is something new to measure");
+    assert_eq!(measure_after(&app, Duration::ZERO).await, [task.id]);
+    let now = disk_of(&app, task.id).await.unwrap();
+    // What is in the way takes some blocks too.
+    assert!(now.bytes + BIG / 2 < before.bytes, "{before:?} {now:?}");
+    assert!(now.reclaimable_bytes < Some(BIG / 2), "{now:?}");
+}
+
 /// What the link leads to can be on a disk that is away.
 #[tokio::test]
 async fn a_worktree_that_somebody_puts_elsewhere_counts_but_is_not_measured() {
@@ -424,7 +458,7 @@ async fn nobody_waits_for_a_disk_that_does_not_even_say_what_it_is() {
         disks_of(paths)
     };
     let often = Duration::from_millis(1);
-    let measuring = tokio::spawn(app.scheduler.clone().measure_on(often, disks_of));
+    let measuring = tokio::spawn(app.scheduler.clone().measure_on(often, SETTLED, disks_of));
     let asked = |of: &AtomicUsize| of.load(Ordering::SeqCst);
     until("the other one goes on", || asked(&asked_here) > 2).await;
     assert_eq!(asked(&asked_away), 1, "one thread waits for it");
@@ -457,7 +491,7 @@ async fn a_project_that_is_added_again_does_not_wait_for_the_disk_it_was_on() {
         disks_of(paths)
     };
     let often = Duration::from_millis(1);
-    let measuring = tokio::spawn(app.scheduler.clone().measure_on(often, disks_of));
+    let measuring = tokio::spawn(app.scheduler.clone().measure_on(often, SETTLED, disks_of));
     let is_asked = |of: &PathBuf| asked.lock().unwrap().contains(of);
     until("it is asked about the first one", || is_asked(&away)).await;
 
@@ -744,6 +778,93 @@ async fn a_measure_ends_with_the_daemon() {
     drop(app.scheduler.close());
     measure_at(&app, &place);
     assert!(!is_measured(&app, task.id));
+}
+
+/// Writes a file with a hole. It looks like one that ZFS has not given its blocks yet.
+fn write_hole(worktree: &Path) {
+    let file = fs::File::create(worktree.join("hole")).unwrap();
+    file.set_len(1 << 30).unwrap();
+}
+
+#[tokio::test]
+async fn a_number_from_before_the_files_have_their_blocks_is_not_complete_and_soon_measured_again()
+{
+    let app = that_builds();
+    let other = app.run("build").await;
+    let another = app.run("build").await;
+    let task = app.run("build").await;
+    write_hole(&another.worktree);
+    write_hole(&task.worktree);
+    let project = &app.project;
+    let measure = async || {
+        let mut stuck = Stuck::new(DEADLINE);
+        let measured = app
+            .scheduler
+            .measure_project(project, [None; 2], &mut stuck);
+        measured.await
+    };
+    // The last one that is measured is the first task, whose number is not early.
+    assert!(measure().await);
+    assert!(is_measured(&app, other.id));
+    let disk = disk_of(&app, task.id).await.unwrap();
+    assert!(!disk.is_complete && disk.bytes >= BIG, "{disk:?}");
+    assert_eq!(sum_of(&app).await.incomplete, 2);
+    assert!(!measure().await, "there is no new number");
+
+    assert!(due(&app, SETTLED / 2).await.is_empty());
+    let mut places = due(&app, SETTLED).await;
+    let ids: Vec<_> = places.iter().map(|place| place.task.id).collect();
+    assert_eq!(ids, [task.id, another.id]);
+    let place = places.remove(0);
+    fs::remove_file(another.worktree.join("hole")).unwrap();
+    measure_at(&app, &places[0]);
+    // It is still written. The second look does not have another one so soon.
+    let again = || {
+        let measured = app.scheduler.measure_now(project, &place, &mut || true);
+        let last = disk_of(&app, task.id);
+        async move { (measured, last.await.unwrap().is_complete) }
+    };
+    assert_eq!(again().await, (false, false));
+    assert!(due(&app, SETTLED).await.is_empty());
+    assert_eq!(due(&app, PARTLY).await.len(), 1);
+    assert_eq!(again().await, (true, false), "an hour later");
+
+    fs::remove_file(task.worktree.join("hole")).unwrap();
+    assert_eq!(again().await, (false, true));
+}
+
+/// Whatever the runs before had, the files of a new one can lack their blocks again.
+#[tokio::test]
+async fn each_run_has_a_second_look() {
+    let app = that_builds();
+    let task = app.run("build").await;
+    write_hole(&task.worktree);
+    let mut place = due(&app, Duration::ZERO).await.pop().unwrap();
+    let mut measure = |runs| {
+        place.task.runs = runs;
+        app.scheduler
+            .measure_now(&app.project, &place, &mut || true)
+    };
+    assert_eq!([1, 2, 2].map(&mut measure), [true, true, false]);
+}
+
+#[tokio::test]
+async fn nook_looks_again_by_itself_once_the_files_have_their_blocks() {
+    let app = that_builds();
+    let task = app.run("build").await;
+    write_hole(&task.worktree);
+    let looks = Arc::new(AtomicUsize::new(0));
+    let looked = looks.clone();
+    let disks_of = move |paths: &[PathBuf; 2]| {
+        looked.fetch_add(1, Ordering::SeqCst);
+        disks_of(paths)
+    };
+    let (interval, settled) = (DEADLINE * 60, Duration::from_millis(1));
+    let measuring = app.scheduler.clone();
+    let measuring = tokio::spawn(measuring.measure_on(interval, settled, disks_of));
+    until("it looks again", || looks.load(Ordering::SeqCst) > 1).await;
+    assert!(is_measured(&app, task.id));
+    measuring.abort();
 }
 
 fn is_measured(app: &App, id: TaskId) -> bool {

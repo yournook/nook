@@ -119,6 +119,8 @@ enum ItemId {
     Start,
     /// What the worktree takes on the disk.
     Disk,
+    /// What Nook has moved out of the worktree and does not delete.
+    KeptOutput,
 }
 
 /// What is shown of a chosen item.
@@ -868,6 +870,25 @@ fn next_for_pull_request(overview: &Task) -> String {
     }
 }
 
+/// Why Nook could not push the task or open its pull request, if that happened.
+fn not_pushed(details: &TaskDetails) -> Option<Section> {
+    let failed = details.push_failed.as_ref()?;
+    let title = if details.pull_request.is_some() {
+        "not pushed"
+    } else {
+        "no pull request"
+    };
+    let item = Item {
+        title: title.to_owned(),
+        ..Item::new(
+            ItemId::Reason,
+            &failed.detail,
+            Show::Text(failed.detail.clone()),
+        )
+    };
+    Some(section(title, Tone::Waits, vec![item]))
+}
+
 /// Everything there is to look at, in the order in which a person needs it.
 fn sections(results: &Results, names_accounts: bool) -> Vec<Section> {
     let details = &results.details;
@@ -915,22 +936,8 @@ fn sections(results: &Results, names_accounts: bool) -> Vec<Section> {
     if !notes.is_empty() {
         all.push(section("the agent left a note", Tone::Waits, notes));
     }
-    all.extend(details.push_failed.as_ref().map(|failed| {
-        let title = if details.pull_request.is_some() {
-            "not pushed"
-        } else {
-            "no pull request"
-        };
-        let item = Item {
-            title: title.to_owned(),
-            ..Item::new(
-                ItemId::Reason,
-                &failed.detail,
-                Show::Text(failed.detail.clone()),
-            )
-        };
-        section(title, Tone::Waits, vec![item])
-    }));
+    all.extend(not_pushed(details));
+    all.extend(disk::kept(&details.kept_output));
     let fixed = fixed(results);
     if !fixed.is_empty() {
         let run = details.agent_runs.last();

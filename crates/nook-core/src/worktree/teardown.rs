@@ -11,7 +11,7 @@ use super::away;
 use super::clean::{cannot_be_read, check_no_changes, not_removed, remove_worktree};
 use super::gone::is_gone;
 use super::protocol::Problems;
-use super::rest::Keeper;
+use super::rest::{self, Keeper};
 use super::submodules;
 use crate::Error;
 use crate::config;
@@ -249,12 +249,15 @@ impl Teardown<'_> {
 
     /// Removes what is left of `task`, whose worktree is gone: its processes, its temporary
     /// files, unless something [can still need them](left::remove::NeededBy), and the note that
-    /// its setup has to run again. Does nothing if it is gone too.
-    pub(super) fn remove_rest(&self, store: &EventStore, task: &Task) {
+    /// its setup has to run again. Does nothing if it is gone too. Returns what Nook has moved out
+    /// of the worktree and does not delete, for the user, also if the temporary files stay.
+    pub(super) fn remove_rest(&self, store: &EventStore, task: &Task) -> Option<String> {
         // Usually there is none.
         let _ = fs::remove_file(self.nook.setup_again(self.project, task.id));
         let needed_by = left::remove::stop_left(self.nook, self.project, store, task);
+        let kept = task_dir::settle(self.nook, self.project, task.id.into());
         left::remove::remove_temporary(self.nook, self.project, task.id.into(), needed_by);
+        rest::kept(&kept)
     }
 }
 

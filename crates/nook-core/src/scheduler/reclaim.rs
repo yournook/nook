@@ -24,9 +24,9 @@ use crate::project::{ProjectName, Registry};
 use crate::store::EventStore;
 use crate::task::history::History;
 use crate::task::{Task, TaskId, TaskState};
-use crate::task_dir;
+use crate::task_dir::{self, trash::Trash};
 use crate::task_git::TaskGit;
-use crate::worktree::reclaim::{Output, Trash};
+use crate::worktree::reclaim::{Moved, Output};
 
 /// How long a person who retries a task that passed still finds its output.
 const AFTER_PASSED: Duration = Duration::from_hours(1);
@@ -223,9 +223,23 @@ impl Scheduler {
                 note_setup(&nook.setup_again(project, id), dir)?;
             }
             let removal = removal.get_or_insert_with(|| self.begin_removal(project, id));
-            if output.move_to(&mut trash)? {
-                removal.is_gone = true;
-                removed.push(dir.clone());
+            match output.move_to(&mut trash)? {
+                Moved::Out => {
+                    removal.is_gone = true;
+                    removed.push(dir.clone());
+                }
+                Moved::Back => {}
+                Moved::Kept { at, why } => {
+                    removal.is_gone = true;
+                    tracing::warn!(
+                        %project,
+                        task = %id,
+                        error = %why,
+                        "{} is needed but could not get back into the worktree, so it is in {} now",
+                        dir.display(),
+                        at.display()
+                    );
+                }
             }
         }
         drop(removal);

@@ -841,6 +841,7 @@ mod tests {
             pulled: Vec::new(),
             made_by_setup: Vec::new(),
             disk: None,
+            kept_output: Vec::new(),
             logs: Vec::new(),
             gate_runs_since: None,
         }

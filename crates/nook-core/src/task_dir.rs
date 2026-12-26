@@ -8,10 +8,13 @@
 //! The [trials](crate::trial) of a project share such a directory, in which each has one of its
 //! own. It is not in that of the trial, because it can have to stay longer.
 
-use std::ffi::CStr;
+pub(crate) mod trash;
+
+use std::ffi::{CStr, OsStr};
 use std::fmt;
 use std::fs;
 use std::io::{self, Write};
+use std::os::unix::ffi::OsStrExt as _;
 use std::path::{Path, PathBuf};
 
 use rustix::fs::CWD;
@@ -128,6 +131,10 @@ fn write_new(path: &Path, contents: &[u8]) -> io::Result<()> {
 ///
 /// If something cannot be deleted, the rest goes all the same. The mark goes last, so it is still
 /// there then, also if Nook is killed meanwhile, and the next call goes on.
+///
+/// What Nook has moved there out of the worktree goes only if it is [cleared](trash). The rest
+/// moves to where nothing deletes it, or stays with the mark if it cannot be moved. The caller holds
+/// the [`ProjectLock`](crate::lock::ProjectLock) of the project, so nobody decides about it now.
 pub(crate) fn remove(nook: &NookDir, project: &ProjectName, whose: Whose) -> Option<Deletion> {
     let dir = whose.dir(nook, project);
     let mut deletion = Deletion::default();
@@ -143,11 +150,51 @@ pub(crate) fn remove(nook: &NookDir, project: &ProjectName, whose: Whose) -> Opt
     if !names(&dir, project, whose) {
         return None;
     }
-    deletion.delete_others(&dir, MARK_ENTRY);
+    match trash::settle_all(&dir, &mut deletion) {
+        Ok(stuck) => {
+            for (name, error) in &stuck {
+                deletion.keep(&dir.join(OsStr::from_bytes(name.to_bytes())), *error);
+            }
+            let stuck = stuck.iter().map(|(name, _)| &**name);
+            let stay: Vec<&CStr> = stuck.chain([MARK_ENTRY]).collect();
+            deletion.delete_others(&dir, &stay);
+        }
+        Err(error) => deletion.keep(&dir, error),
+    }
     if deletion.left().is_none() {
         deletion.delete(&dir);
     }
     Some(deletion)
+}
+
+/// What Nook has moved out of a worktree of `whose` and never deletes, as far as a person has not
+/// moved it away or deleted it. What Nook still decides about is not in it.
+pub(crate) fn kept(nook: &NookDir, project: &ProjectName, whose: Whose) -> Vec<PathBuf> {
+    let dir = whose.dir(nook, project);
+    let mut all = trash::all_kept(&dir);
+    all.extend(trash::all_stuck(&dir));
+    all
+}
+
+/// Does with what Nook has moved out of a worktree of `whose` what [`remove`] does, also if the
+/// directory has to stay longer. Returns everything that a person has to look at: what is kept, and
+/// each directory with something that could not be moved there. Under the same lock as [`remove`].
+pub(crate) fn settle(nook: &NookDir, project: &ProjectName, whose: Whose) -> Vec<PathBuf> {
+    let dir = whose.dir(nook, project);
+    let mut stuck = Vec::new();
+    let _ = make_writable(CWD, &dir);
+    // `remove` says what cannot be deleted or listed, and deletes nothing then.
+    if names(&dir, project, whose)
+        && let Ok(found) = trash::settle_all(&dir, &mut Deletion::default())
+    {
+        let paths = found
+            .iter()
+            .map(|(name, _)| OsStr::from_bytes(name.to_bytes()));
+        stuck.extend(paths.map(|name| dir.join(name)));
+    }
+    let mut all = trash::all_kept(&dir);
+    all.append(&mut stuck);
+    all
 }
 
 /// Moves `dir`, which could not be deleted, into the directory of a task, so that its path is free
@@ -286,6 +333,54 @@ mod tests {
         fixture.create();
         assert_eq!(fs::read_to_string(&elsewhere).unwrap(), "of the user");
         assert!(fixture.remove(), "the next run marks it again");
+    }
+
+    #[test]
+    fn what_nook_moved_out_of_the_worktree_goes_only_if_nobody_needs_it() {
+        let fixture = Fixture::new();
+        let whose = Whose::Task(fixture.id);
+        let settle = || settle(&fixture.nook, &fixture.project, whose);
+        let kept = || kept(&fixture.nook, &fixture.project, whose);
+        let make = |path: &Path| fs::create_dir_all(path.join("tool")).unwrap();
+        let dir = fixture.create();
+        make(&dir.join(".nook-reclaimed-0/0.cleared"));
+        make(&dir.join(".nook-reclaimed-0/1"));
+
+        assert!(fixture.remove());
+
+        assert!(!dir.exists());
+        let of_the_project = dir.parent().unwrap();
+        let place = of_the_project.join("7.kept/1");
+        assert!(place.join("tool").exists());
+        assert_eq!(kept(), [&*place]);
+        assert_eq!(settle(), [&*place]);
+
+        // It cannot be moved there, so it stays where it is, with the mark.
+        fs::remove_dir_all(of_the_project.join("7.kept")).unwrap();
+        fs::write(of_the_project.join("7.kept"), "x").unwrap();
+        fixture.create();
+        let stuck = dir.join(".nook-reclaimed-1");
+        make(&stuck.join("0"));
+        fs::write(dir.join("other"), "x").unwrap();
+        assert_eq!(settle(), [of_the_project.join("7.kept"), stuck.clone()]);
+        assert!(!fixture.remove());
+        let named = stuck.join("0.stuck");
+        assert!(named.join("tool").exists() && !dir.join("other").exists());
+        assert_eq!(kept(), [of_the_project.join("7.kept"), named.clone()]);
+        assert!(names(&dir, &fixture.project, whose));
+
+        // Nobody can say whose it is without the mark.
+        fs::remove_file(of_the_project.join("7.kept")).unwrap();
+        let mark = fs::read(dir.join(MARK)).unwrap();
+        fs::remove_file(dir.join(MARK)).unwrap();
+        assert_eq!(settle(), Vec::<PathBuf>::new());
+        assert!(named.join("tool").exists());
+
+        fs::write(dir.join(MARK), mark).unwrap();
+        // The directory itself stays if something else needs it.
+        assert_eq!(settle(), [place]);
+        assert!(!stuck.exists() && dir.exists());
+        assert!(fixture.remove());
     }
 
     /// The agent can have deleted the directory, and nobody can say whose one without a mark is.

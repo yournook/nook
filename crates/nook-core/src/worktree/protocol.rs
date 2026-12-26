@@ -25,8 +25,10 @@ pub struct Ended<O> {
     /// log`. The worktree is gone all the same. The reason of the task says it too.
     pub teardown_failure: Option<String>,
     /// Which files of the worktree could not be deleted, and why, such as `Nook could not delete
-    /// /w/file: Operation not permitted`. The worktree is gone for Git all the same. The reason
-    /// of the task says it too.
+    /// /w/file: Operation not permitted`. The worktree is gone for Git all the same. Also names
+    /// what Nook moved out of the worktree and does not delete, see
+    /// [`TaskDetails::kept_output`](crate::status::TaskDetails::kept_output). The reason of the
+    /// task says it too.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub left: Option<String>,
 }
@@ -39,6 +41,12 @@ pub(super) struct Problems {
 }
 
 impl Problems {
+    /// Adds what else could not be deleted.
+    pub(super) fn add_left(&mut self, left: Option<String>) {
+        let all = [self.left.take(), left].into_iter().flatten();
+        self.left = all.reduce(|before, more| format!("{before}; {more}"));
+    }
+
     /// Each problem, for the reason of the task.
     pub(super) fn details(&self) -> impl Iterator<Item = String> {
         [&self.teardown_failure, &self.left]
@@ -60,6 +68,29 @@ impl<O> Ended<O> {
             outcome,
             teardown_failure,
             left,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn everything_that_is_left_is_named() {
+        let cases = [
+            (None, None, None),
+            (Some("a"), None, Some("a")),
+            (None, Some("b"), Some("b")),
+            (Some("a"), Some("b"), Some("a; b")),
+        ];
+        for (before, more, expected) in cases {
+            let mut problems = Problems {
+                left: before.map(str::to_owned),
+                ..Problems::default()
+            };
+            problems.add_left(more.map(str::to_owned));
+            assert_eq!(problems.left.as_deref(), expected);
         }
     }
 }

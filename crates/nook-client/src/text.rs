@@ -24,6 +24,11 @@ pub const NOT_FOUND: &str = "something that Nook could not find";
 pub const MADE_ADVICE: &str = "Git does not ignore this. To make it, add these lines to the \
                                .gitignore in the root of the repository.";
 
+/// What can be done about the output that Nook moved out of a worktree and kept.
+pub const KEPT_ADVICE: &str = "Nook moved this out of the worktree and cannot tell whether you \
+                               need it, for example because a Git repository was made in it. Move \
+                               what you need to another place, and delete the rest. Nook never does.";
+
 /// Until when `made` is no part of the change.
 #[must_use]
 pub fn made_rule(made: &MadeEntry) -> &'static str {

@@ -94,7 +94,66 @@ fn a_file_with_a_hole_takes_less_than_its_length() {
     file.set_len(length).unwrap();
     let measured = tree.measure(&[]).all;
     assert!(measured.bytes - before < length / 2, "{measured:?}");
-    assert!(measured.is_complete);
+}
+
+#[test]
+fn a_file_is_early_if_it_has_changed_just_now_and_takes_less_than_its_length() {
+    let now = Duration::from_hours(500_000);
+    let changed = |ago: u64| now.checked_sub(Duration::from_secs(ago)).unwrap();
+    for (length, bytes, changed, expected) in [
+        // ZFS says this of each new file.
+        (BIG as u64, 512, changed(0), true),
+        (BIG as u64, 0, changed(59), true),
+        (BIG as u64, 0, changed(60), false),
+        (BIG as u64, 0, Duration::ZERO, false),
+        // Only a part is written yet.
+        (4097, 4096, changed(1), true),
+        (4096, 4096, changed(1), false),
+        (1, 4096, changed(1), false),
+        (0, 0, changed(1), false),
+        // It changed while Nook measured, or the clock was set back.
+        (1, 0, now + Duration::from_hours(1), true),
+    ] {
+        let is_early = is_early(length, bytes, changed, now);
+        assert_eq!(is_early, expected, "{length} {bytes} {changed:?}");
+    }
+}
+
+/// A file with a hole that was just written looks like one without its blocks.
+#[test]
+fn a_number_with_a_file_that_may_lack_blocks_is_not_complete() {
+    let tree = Tree::new();
+    // Its text is longer than what it takes.
+    symlink("x".repeat(50), tree.path("src/link")).unwrap();
+    let is_known = || {
+        let measured = tree.measure(&["out"]);
+        let [all, output] = [measured.all, measured.output].map(|sum| sum.is_complete);
+        (all, output, measured.is_early)
+    };
+    assert_eq!(is_known(), (true, true, false));
+    let hole = |path: &str| {
+        let file = File::create(tree.path(path)).unwrap();
+        file.set_len(1 << 30).unwrap();
+    };
+    hole("src/hole");
+    assert_eq!(is_known(), (false, true, true));
+
+    // With several names, it is output only if all are.
+    fs::hard_link(tree.path("src/hole"), tree.path("out/hole")).unwrap();
+    assert_eq!(is_known(), (false, true, true));
+    fs::rename(tree.path("src/hole"), tree.path("out/again")).unwrap();
+    assert_eq!(is_known(), (false, false, true));
+    for name in ["out/again", "out/hole"] {
+        fs::remove_file(tree.path(name)).unwrap();
+    }
+    hole("out/hole");
+    assert_eq!(is_known(), (false, false, true));
+
+    // Something else that is not known is not worth another look so soon.
+    fs::remove_file(tree.path("out/hole")).unwrap();
+    make_deep(&tree.path("src"));
+    assert_eq!(is_known(), (false, true, false));
+    remove_all(&tree.path("src")).unwrap();
 }
 
 #[test]

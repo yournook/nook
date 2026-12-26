@@ -288,9 +288,9 @@ fn close_worktree(
     place: &Place<'_>,
     task: &Task,
 ) -> Result<(DropOutcome, Problems), Error> {
-    let closed = save_and_remove(store, place, task)?;
-    place.teardown.remove_rest(store, task);
-    Ok(closed)
+    let (outcome, mut problems) = save_and_remove(store, place, task)?;
+    problems.add_left(place.teardown.remove_rest(store, task));
+    Ok((outcome, problems))
 }
 
 fn save_and_remove(

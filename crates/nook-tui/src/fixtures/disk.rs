@@ -1,6 +1,7 @@
 //! What a worktree takes on the disk, in the details of its task, and what all worktrees of a
 //! project take, in the dialog about the project.
 
+use std::path::PathBuf;
 use std::time::{Duration, SystemTime};
 
 use nook_core::config::OnFail;
@@ -233,6 +234,54 @@ fn open_details_do_not_offer_any_longer_what_nook_has_removed() {
     });
     let screen = text(&render(&mut app, SIZE.0, SIZE.1));
     assert!(!screen.contains("can go"), "{screen}");
+}
+
+#[test]
+fn open_details_name_what_nook_keeps_as_long_as_it_is_there() {
+    let mut app = details_with_a_size(Scheme::Plain, SIZE);
+    let task = with_a_size().0.id;
+    let mut says = |places: &[&str]| {
+        let mut details = with_a_size().1.details;
+        details.kept_output = places.iter().map(PathBuf::from).collect();
+        let project = name("app");
+        app.clock = now();
+        app.disk_asked = None;
+        app.follow_disk();
+        app.answered(Answer {
+            then: Then::DiskOf { project, task },
+            got: Ok(Got::Response(Response::TaskDetails(Box::new(details)))),
+        });
+        press_keys(&mut app, "gg");
+        text(&render(&mut app, SIZE.0, SIZE.1))
+    };
+    let title = "taken out of the worktree and kept";
+    let before = says(&[]);
+    assert!(!before.contains(title), "{before}");
+
+    let screen = says(&["/t/7.kept/1", "/t/7.kept/2"]);
+    assert!(screen.contains(title), "{screen}");
+    let is_row = |row: &str| row.contains(" /t/7.kept/1 ") && row.contains(" 2 ");
+    assert!(screen.lines().any(is_row), "{screen}");
+
+    let after = says(&[]);
+    assert!(!after.contains(title), "{after}");
+}
+
+#[test]
+fn what_nook_keeps_is_shown_with_each_place_and_what_to_do() {
+    let (_, mut results) = with_a_size();
+    let mut app = details_with_a_size(Scheme::Plain, SIZE);
+    // A program can have made a name with a line break in it.
+    let places = ["/t/7.kept/1", "/t/7\n.kept/2"].map(PathBuf::from);
+    results.details.kept_output = places.to_vec();
+    open(&mut app, results, &text_like_the_design);
+    // It is right below what was asked.
+    press_keys(&mut app, "ggj");
+    let screen = text(&render(&mut app, SIZE.0, SIZE.1));
+    let title = "what Nook took out of the worktree and kept";
+    for says in [title, "/t/7.kept/1", ".kept/2", "Nook never does."] {
+        assert!(screen.contains(says), "{says}: {screen}");
+    }
 }
 
 #[test]

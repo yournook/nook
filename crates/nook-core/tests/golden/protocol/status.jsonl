@@ -790,6 +790,9 @@
     "reclaimable_bytes": 5800000000,
     "measured_at_ms": 1700000000123
   },
+  "kept_output": [
+    "/n/tmp/app/7.kept/1"
+  ],
   "logs": [
     {
       "step": "check-1",

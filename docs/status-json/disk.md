@@ -7,7 +7,7 @@
 | Field | Type | Meaning |
 | --- | --- | --- |
 | `bytes` | number | What the worktree takes on the disk. |
-| `is_complete` | boolean | Whether that is everything. If it is false, something in the worktree could not be read or changed while Nook measured, or the path of a directory in it is longer than the system looks up, which is about 1,000 bytes on macOS and 4,000 on Linux. Then it can take more than `bytes`, and less if something was removed meanwhile. |
+| `is_complete` | boolean | Whether that is everything. If it is false, something in the worktree could not be read or changed while Nook measured, or the path of a directory in it is longer than the system looks up, which is about 1,000 bytes on macOS and 4,000 on Linux. It is also false if a file that changed in the last minute took less than its length, because [some file systems](../terminal-ui/disk.md) say only some seconds later what a new file takes. Then it can take more than `bytes`, and less if something was removed meanwhile. |
 | `reclaimable_bytes` | number or null | How much of `bytes` is in directories that Nook can remove before the worktree goes, see `reclaim` of `[worktree]`. At most this much comes free: the files can be clones of others, and then it is much less. It is 0 for a closed task. Null if Nook could not find it out, for example because a directory in the output cannot be read. |
 | `measured_at_ms` | number | When Nook began to measure, in milliseconds since 1970. |
 

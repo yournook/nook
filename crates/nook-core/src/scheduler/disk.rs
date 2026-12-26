@@ -6,6 +6,9 @@
 //! While Nook itself removes output, there is no number, and a new one is measured right after that.
 //! Nothing is measured because a client asks.
 //!
+//! Right after a run, files can still lack their blocks, see [`crate::worktree::measure`]. Then the
+//! worktree is measured a second time as soon as they have to be there.
+//!
 //! One worktree is measured at a time, on a thread of its own, without a lock of the project. A
 //! disk that is away can keep a thread for ever. Such a thread is left alone. The other worktrees on
 //! that disk wait until it answers, and the projects on others go on. For the same reason, a request
@@ -21,6 +24,7 @@ mod tests;
 use std::cmp::Reverse;
 use std::collections::{HashMap, HashSet};
 use std::fs;
+use std::future::pending;
 use std::os::unix::fs::MetadataExt as _;
 use std::path::{Path, PathBuf};
 use std::pin::pin;
@@ -30,7 +34,7 @@ use std::time::{Duration, SystemTime};
 
 use tokio::sync::mpsc;
 use tokio::task::spawn_blocking;
-use tokio::time::sleep;
+use tokio::time::{Instant, sleep_until};
 
 use self::stuck::Stuck;
 use super::Scheduler;
@@ -45,7 +49,7 @@ use crate::store::EventStore;
 use crate::task::{Task, TaskId};
 use crate::task_git::TaskGit;
 use crate::worktree;
-use crate::worktree::measure::{BURST, Pace, Shared, measure};
+use crate::worktree::measure::{BURST, Pace, SETTLED, Shared, measure};
 use crate::worktree::reclaim::can_go;
 
 /// How long a number stays at least, however often the task runs meanwhile.
@@ -172,6 +176,9 @@ struct Measure {
     /// How many runs the task had.
     runs: u32,
     disk: DiskUse,
+    /// Whether another one follows once the files have settled. That one has no other, or a program
+    /// that writes a file with a hole all the time would make Nook measure all the time.
+    is_early: bool,
     shared: Arc<Shared>,
 }
 
@@ -181,6 +188,8 @@ impl Measure {
         let is_sure = self.disk.is_complete && self.disk.reclaimable_bytes.is_some();
         let limit = if self.runs != runs {
             SHORTEST
+        } else if self.is_early {
+            SETTLED
         } else if is_sure {
             LONGEST
         } else {
@@ -225,14 +234,16 @@ impl Scheduler {
     /// Measures the worktrees whose number is missing or old, now, each time a run has ended or Nook
     /// has removed output, and each time `interval` has passed. Never returns.
     pub(crate) async fn measure_worktrees(self, interval: Duration) {
-        self.measure_on(interval, disks_of).await;
+        self.measure_on(interval, SETTLED, disks_of).await;
     }
 
     /// Does that with what `disks_of` says about the directory of the worktrees and the repository
-    /// of a project. Nobody waits for that answer, because it never comes if a disk is away.
+    /// of a project. Nobody waits for that answer, because it never comes if a disk is away. If a
+    /// measure was [early](Measure::is_early), this also looks again after `settled`.
     async fn measure_on(
         self,
         interval: Duration,
+        settled: Duration,
         disks_of: impl Fn(&[PathBuf; 2]) -> Disks + Clone + Send + 'static,
     ) {
         let mut ended = self.0.ended.subscribe();
@@ -241,6 +252,8 @@ impl Scheduler {
         // The projects without an answer yet, each with its repository: another one can get the
         // same name meanwhile.
         let mut asked = HashSet::new();
+        // When every early number is old. It stays if something else comes first.
+        let mut again: Option<Instant> = None;
         loop {
             ended.mark_unchanged();
             let this = self.clone();
@@ -265,13 +278,25 @@ impl Scheduler {
                     asked.remove(&project);
                 }
             }
-            let mut next = pin!(sleep(interval));
+            let mut next = pin!(sleep_until(Instant::now() + interval));
             loop {
+                let is_settled = async {
+                    match again {
+                        Some(again) => sleep_until(again).await,
+                        None => pending().await,
+                    }
+                };
                 tokio::select! {
                     biased;
                     Some((project, disks)) = answers.recv() => {
                         asked.remove(&project);
-                        self.measure_project(&project.0, disks, &mut stuck).await;
+                        if self.measure_project(&project.0, disks, &mut stuck).await {
+                            again = Some(Instant::now() + settled);
+                        }
+                    }
+                    () = is_settled => {
+                        again = None;
+                        break;
                     }
                     () = &mut next => break,
                     () = self.0.reclaimed.notified() => break,
@@ -282,19 +307,27 @@ impl Scheduler {
     }
 
     /// Measures what is due in `project`, one worktree after the other. If one of its `disks` stops
-    /// to answer, this gives up on everything with the same ones until it answers again.
-    async fn measure_project(&self, project: &ProjectName, disks: Disks, stuck: &mut Stuck<Disks>) {
+    /// to answer, this gives up on everything with the same ones until it answers again. Returns
+    /// whether a number is [early](Measure::is_early).
+    async fn measure_project(
+        &self,
+        project: &ProjectName,
+        disks: Disks,
+        stuck: &mut Stuck<Disks>,
+    ) -> bool {
         let (this, name) = (self.clone(), project.clone());
         let look =
             move |go_on: &mut dyn FnMut() -> bool| this.to_measure(&name, SystemTime::now(), go_on);
         let due = stuck.run(disks, project, look).await;
+        let mut is_early = false;
         for place in due.unwrap_or_default() {
             let (this, name) = (self.clone(), project.clone());
-            let work = move |go_on: &mut dyn FnMut() -> bool| {
-                this.measure_now(&name, &place, go_on);
-            };
-            stuck.run(disks, project, work).await;
+            let work =
+                move |go_on: &mut dyn FnMut() -> bool| this.measure_now(&name, &place, go_on);
+            // Without an answer, the number from before stays.
+            is_early |= stuck.run(disks, project, work).await.unwrap_or_default();
         }
+        is_early
     }
 
     fn registered(&self) -> Vec<Project> {
@@ -367,12 +400,18 @@ impl Scheduler {
     }
 
     /// Measures the worktree `at` a place, unless `go_on` or a run of the task ends that. A number
-    /// from while Nook removes output there does not count.
-    fn measure_now(&self, project: &ProjectName, at: &Place, go_on: &mut dyn FnMut() -> bool) {
+    /// from while Nook removes output there does not count. Returns whether there is a new one that
+    /// is [early](Measure::is_early).
+    fn measure_now(
+        &self,
+        project: &ProjectName,
+        at: &Place,
+        go_on: &mut dyn FnMut() -> bool,
+    ) -> bool {
         let task = &at.task;
         let key = (project.clone(), task.id);
         let Some(removed) = self.with_measures(|measures| measures.removed(&key)) else {
-            return;
+            return false;
         };
         let measured_at = SystemTime::now();
         // It fails once the daemon stops.
@@ -385,7 +424,7 @@ impl Scheduler {
         let dirs = outputs.as_deref().unwrap_or_default();
         let Some(measured) = measure(&task.worktree, dirs, &mut pace) else {
             tracing::debug!(%project, task = %task.id, "did not measure the worktree");
-            return;
+            return false;
         };
         let is_known = outputs.is_ok() && measured.output.is_complete;
         let disk = DiskUse {
@@ -394,18 +433,25 @@ impl Scheduler {
             reclaimable_bytes: is_known.then_some(measured.output.bytes),
             measured_at,
         };
-        let measure = Measure {
+        let mut measure = Measure {
             which: at.which,
             identity: at.identity,
             runs: task.runs,
             disk,
+            is_early: measured.is_early,
             shared: Arc::new(measured.shared),
         };
         self.with_measures(|measures| {
-            if measures.removed(&key) == Some(removed) {
-                measures.last.insert(key, measure);
+            if measures.removed(&key) != Some(removed) {
+                return false;
             }
-        });
+            let last = measures.last(&key, at.which);
+            let is_second = last.is_some_and(|last| last.is_early && last.runs == task.runs);
+            measure.is_early &= !is_second;
+            let is_early = measure.is_early;
+            measures.last.insert(key, measure);
+            is_early
+        })
     }
 
     /// The directories in the worktree of `task` that Nook can remove before the worktree goes, now

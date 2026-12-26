@@ -202,6 +202,7 @@ fn sample_details() -> TaskDetails {
         }],
         made_by_setup: sample_entries(),
         disk: Some(sample_disk_use()),
+        kept_output: vec!["/n/tmp/app/7.kept/1".into()],
         logs: vec![
             StepLog {
                 step: "check-1".to_owned(),

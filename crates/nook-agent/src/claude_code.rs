@@ -4,6 +4,7 @@
 //! adds with those that the user has in `args`.
 
 mod hook;
+mod reads;
 mod resume;
 mod sandbox;
 mod transcript;
@@ -14,8 +15,8 @@ use serde_json::Value;
 use crate::text::short_line;
 use crate::usage::{NEAR, whole_percent};
 use crate::{
-    Adapter, Hook, Limit, LimitKind, Login, ReachedLimit, Report, Resume, Sandbox, Start,
-    StartContext, UsageQuery,
+    Adapter, CheckRead, Hook, Limit, LimitKind, Login, ReachedLimit, Report, Resume, Sandbox,
+    Start, StartContext, UsageQuery,
 };
 
 const TEMPLATE: &str = include_str!("claude_code/template.toml");
@@ -114,6 +115,10 @@ impl Adapter for ClaudeCode {
 
     fn has_sandbox(&self) -> bool {
         true
+    }
+
+    fn reads_others(&self) -> Option<CheckRead> {
+        Some(reads::check)
     }
 
     fn usage(&self) -> Option<UsageQuery> {

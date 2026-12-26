@@ -20,6 +20,7 @@ ID  STATE         BRANCH         REASON
 20  failed        nook/20        checks failed: "clippy" exited with code 101
 21  passed        nook/21        every check passed
 22  waiting       nook/22        waits for task 8 (cleaned, so it never passes), task 11 (failed) · needs you
+23  running       nook/23        the worktree is ready
 
 start in this order
   task 1  normal  waited 5m · all 3 slots are in use
@@ -504,4 +505,16 @@ task 22 waiting
   reason     a task that it needs is not done
   branch     nook/22
   agent      plain
+
+$ nook status 23
+task 23 running
+  reason    the worktree is ready
+  branch    nook/23
+  worktree  /home/dev/.nook/worktrees/app/nook-23
+  agent     plain
+  reads     app, api, web · from the agent of shop
+
+other projects for the agent
+  api  /home/dev/api, at commit c0ffee on the branch main, with changes that are not committed
+  web  not given: it was removed from Nook
 

@@ -3,10 +3,18 @@
 //! A [`Guard`] belongs to one run and is made before its agent starts, so nothing that changes
 //! later, such as a `nook.toml` or an alias of Git, reaches it. It prevents mistakes. It is no
 //! boundary for security, because it sees only what the agent says before an operation.
+//!
+//! What it protects can be on other disks, such as the clone of another project, and one of them may
+//! stop answering while the agent works. So it finds out only once, at the start, where each
+//! [`Place`] is and what is there. An edit follows its own path and looks at what is around that,
+//! and at nothing else. Once the path is in the clone of another project, its name is enough, and
+//! that disk is not asked. An edit can still name something on any other disk, so whoever asks a
+//! guard must hold no lock that the end of a task needs.
 
 use std::collections::BTreeMap;
 use std::ffi::OsStr;
 use std::fs;
+use std::io;
 use std::os::unix::fs::MetadataExt as _;
 use std::path::{Component, Path, PathBuf};
 
@@ -33,15 +41,66 @@ pub(crate) struct Guard {
     rules: Rules,
     /// Those of Git in the worktree, each with its name.
     aliases: BTreeMap<String, String>,
-    /// What the agent must not change, and its worktree and its temporary files, which are no
-    /// [`Protected`]. The innermost one around a path counts, because these two are in the
-    /// directory of Nook.
-    places: Vec<(PathBuf, Option<Protected>)>,
+    /// Where the agent works. Nothing else counts for a path that leads there.
+    own: Vec<Own>,
+    /// The clones of other projects, which count for more than the `places`: the home of an account
+    /// can have links to one, such as to a repository with the settings of the user.
+    clones: Vec<Place>,
+    /// The paths of those clones of which the name is enough: nothing that the agent may change is
+    /// in there or behind a link there.
+    closed: Vec<PathBuf>,
+    /// The links on the way to what the agent may change, each with what comes after it.
+    ways: Vec<PathBuf>,
+    /// What else the agent must not change, and what in there it may change, which is no
+    /// [`Protected`]. The innermost one around a path counts.
+    places: Vec<(Place, Option<Protected>)>,
     worktree: PathBuf,
     /// What `~` stands for.
     home: PathBuf,
     /// Whether the user talks to the agent.
     talks: bool,
+}
+
+/// A file or a directory as it was when the agent started.
+#[derive(Debug)]
+struct Place {
+    /// Its path without links.
+    path: PathBuf,
+    /// `None` if nothing was there.
+    id: Option<FileId>,
+}
+
+impl Place {
+    /// What is at `path` now. This blocks as long as its disk does not answer.
+    fn find(path: &Path) -> Self {
+        Self::find_through(path, &mut Vec::new())
+    }
+
+    /// The same, and adds the links on the way there to `ways`.
+    fn find_through(path: &Path, ways: &mut Vec<PathBuf>) -> Self {
+        let mut links = Vec::new();
+        let real = follow(path, &mut links, |_| false);
+        ways.extend(links);
+        let path = real.unwrap_or_else(|_| path.to_owned());
+        let id = file_id(&path).ok();
+        Self { path, id }
+    }
+
+    /// Whether it is among the files `around` a path. Its name is all that is left of one that was
+    /// replaced. What was there counts too, because one directory can have several names, such as
+    /// `.nook` and `.NOOK` on a Mac.
+    fn is_in(&self, around: &[(&Path, Option<FileId>)]) -> bool {
+        let is_it = |id: &FileId| self.id.as_ref() == Some(id);
+        { around.iter() }.any(|(path, id)| *path == self.path || id.as_ref().is_some_and(is_it))
+    }
+}
+
+/// A directory that the agent works in, and the one thing in there that it must not change.
+#[derive(Debug)]
+struct Own {
+    dir: Place,
+    closed: Place,
+    protected: Protected,
 }
 
 /// What an agent could use to change the settings and the verdict of later tasks.
@@ -53,13 +112,15 @@ enum Protected {
     Git,
     /// The home of another account of the agent.
     Account,
+    /// The clone of another project, which the agent can only read.
+    Other,
     /// It could be any of them, because the path has too many links to follow.
     Unknown,
 }
 
 impl Guard {
-    /// The guard for an agent that starts in `worktree` with `environment`. This runs Git, so
-    /// it blocks.
+    /// The guard for an agent that starts in `worktree` with `environment`. This runs Git and looks
+    /// at what is protected, so it blocks.
     ///
     /// # Errors
     ///
@@ -71,21 +132,28 @@ impl Guard {
         environment: &Environment,
         talks: bool,
     ) -> Result<Self, Error> {
-        let mut places = vec![
-            (worktree.join(".git"), Some(Protected::Git)),
-            (dir_of(worktree, "--git-common-dir")?, Some(Protected::Git)),
-            (nook.to_owned(), Some(Protected::Nook)),
-            (worktree.to_owned(), None),
-        ];
-        if let Some(temporary) = environment.temporary() {
-            places.push((temporary.join(task_dir::MARK), Some(Protected::Nook)));
-            places.push((temporary.to_owned(), None));
-        }
+        let mut ways = Vec::new();
+        let mut find = |dir: &Path, closed: &str, protected| Own {
+            dir: Place::find_through(dir, &mut ways),
+            closed: Place::find(&dir.join(closed)),
+            protected,
+        };
+        let mut own = vec![find(worktree, ".git", Protected::Git)];
+        let temporary = environment.temporary();
+        own.extend(temporary.map(|dir| find(dir, task_dir::MARK, Protected::Nook)));
+        let git = dir_of(worktree, "--git-common-dir")?;
         let home = environment.variables().get(OsStr::new("HOME"));
         Ok(Self {
             rules,
             aliases: aliases(worktree, environment)?,
-            places,
+            own,
+            clones: Vec::new(),
+            closed: Vec::new(),
+            ways,
+            places: vec![
+                (Place::find(&git), Some(Protected::Git)),
+                (Place::find(nook), Some(Protected::Nook)),
+            ],
             worktree: worktree.to_owned(),
             home: home.map_or_default(PathBuf::from),
             talks,
@@ -94,13 +162,32 @@ impl Guard {
 
     /// Lets the agent change what is in the `home` of its account, which is in the directory of
     /// Nook. It keeps its plans and its memory there. The homes of the others stay closed, also
-    /// the default one, apart from the settings that all share.
+    /// the default one, apart from the settings that all share. This blocks.
     pub(crate) fn open(&mut self, home: &Home) {
         let account = Some(Protected::Account);
-        self.places.push((home.own.clone(), None));
-        self.places.push((home.default.clone(), account));
+        self.places.push((Place::find(&home.default), account));
         let shared = home.shared.iter().map(|name| home.default.join(name));
-        self.places.extend(shared.map(|path| (path, None)));
+        for path in [home.own.clone()].into_iter().chain(shared) {
+            let place = Place::find_through(&path, &mut self.ways);
+            self.places.push((place, None));
+        }
+    }
+
+    /// Keeps the agent from changing what is in `clones`, those of other projects. Each is a path
+    /// without links and what was there when the agent got it. This comes after
+    /// [`open`](Self::open), because the way to what is open can go through a clone.
+    pub(crate) fn close(&mut self, clones: Vec<(PathBuf, FileId)>) {
+        let is_closed = |clone: &&PathBuf| {
+            let mut own = self.own.iter().map(|own| &own.dir.path);
+            !own.any(|dir| clone.starts_with(dir))
+                && !self.ways.iter().any(|way| way.starts_with(clone))
+        };
+        let paths = clones.iter().map(|(path, _)| path);
+        self.closed = paths.filter(is_closed).cloned().collect();
+        let places = clones
+            .into_iter()
+            .map(|(path, id)| Place { path, id: Some(id) });
+        self.clones = places.collect();
     }
 
     /// What Nook says to `operation`.
@@ -156,6 +243,12 @@ impl Guard {
                  there.",
                 "Nook has no action for it, so the user has to change it after this conversation.",
             ),
+            Protected::Other => (
+                "belongs to the repository of another project, which you can only read",
+                "Change only files in your worktree. Go on without it, and say what is to be \
+                 changed there.",
+                "The user can change it with an editor, or start a task in that project.",
+            ),
             Protected::Unknown => (
                 "has too many symbolic links to see where it leads",
                 "Name the file in your worktree by a path without these links.",
@@ -183,25 +276,53 @@ impl Guard {
             Ok(rest) => self.home.join(rest),
             Err(_) => self.worktree.join(path),
         };
+        let short = without_parents(&path);
         // An agent may take out each `..` before the system sees the path, or leave it in. After
-        // a link, these are two places.
-        [&path, &without_parents(&path)]
-            .into_iter()
-            .find_map(|path| match follow(PathBuf::new(), path, &mut 0) {
-                Some(real) => self.innermost(&real),
-                None => Some(Protected::Unknown),
-            })
+        // a link, these are two places. Only without them can the name of a clone be enough.
+        [&short, &path].into_iter().find_map(|path| {
+            let mut links = Vec::new();
+            let is_closed = |at: &Path| self.closed.iter().any(|clone| at.starts_with(clone));
+            match follow(path, &mut links, is_closed) {
+                Ok(real) => self.protected_at(&real, &links),
+                Err(protected) => Some(protected),
+            }
+        })
     }
 
-    /// What the innermost place around `path`, which has no links in it, protects. The files
-    /// are compared and not the names, because one directory can have several names, such as
-    /// `.nook` and `.NOOK` on a Mac.
-    fn innermost(&self, path: &Path) -> Option<Protected> {
-        let innermost = path.ancestors().filter_map(file_id).find_map(|id| {
+    /// What a change at `real` would change, if that is protected. It has no links in it, and the
+    /// way there went through the `links`.
+    ///
+    /// The directories of the task come first. The way to them can go through a clone and leave it
+    /// by a link, and the system can give a new file in them the number of a clone that is gone.
+    fn protected_at(&self, real: &Path, links: &[PathBuf]) -> Option<Protected> {
+        let around: Vec<_> = { real.ancestors() }
+            .map(|path| (path, file_id(path).ok()))
+            .collect();
+        if let Some(own) = self.own.iter().find(|own| own.dir.is_in(&around)) {
+            return own.closed.is_in(&around).then_some(own.protected);
+        }
+        if self.clones.iter().any(|clone| clone.is_in(&around)) {
+            return Some(Protected::Other);
+        }
+        let innermost = around.iter().find_map(|at| {
             let mut places = self.places.iter();
-            places.find(|(place, _)| file_id(place) == Some(id))
+            places.find(|(place, _)| place.is_in(&[*at]))
         });
-        innermost.and_then(|(_, protected)| *protected)
+        // Where nothing was at the start, somebody can have made a link since.
+        let made_since = || {
+            let mut names = links.iter().flat_map(|link| link.ancestors());
+            names.find_map(|at| {
+                let mut places = self.places.iter();
+                places.find(|(place, _)| place.id.is_none() && place.path == at)
+            })
+        };
+        if let Some((_, protected)) = innermost.or_else(made_since) {
+            return *protected;
+        }
+        // A link in a clone can lead out of it, such as to a larger disk.
+        let is_on_the_way = |clone: &Place| links.iter().any(|link| link.starts_with(&clone.path));
+        let mut clones = self.clones.iter();
+        clones.any(is_on_the_way).then_some(Protected::Other)
     }
 }
 
@@ -223,26 +344,46 @@ fn aliases(worktree: &Path, environment: &Environment) -> Result<BTreeMap<String
     Ok(aliases.collect())
 }
 
-/// Where `path` leads from the directory `real`, if each link in it is followed. What does not
-/// exist stays as it is, because the operation may create it. After more than [`LINKS`] links,
-/// it is not known where the path leads.
-fn follow(mut real: PathBuf, path: &Path, links: &mut usize) -> Option<PathBuf> {
-    for part in path.components() {
+/// Where `path` leads, if each link in it is followed. What does not exist stays as it is, because
+/// the operation may create it. Each link goes into `links`, with what comes after it.
+///
+/// # Errors
+///
+/// Fails with what a change would change, if the rest of the way does not matter: it is somewhere
+/// that `is_closed`, about which no disk is asked then, or it has more than [`LINKS`] links.
+fn follow(
+    path: &Path,
+    links: &mut Vec<PathBuf>,
+    is_closed: impl Fn(&Path) -> bool,
+) -> Result<PathBuf, Protected> {
+    let (mut real, mut rest) = (PathBuf::new(), path.to_owned());
+    loop {
+        let mut parts = rest.components();
+        let Some(part) = parts.next() else {
+            return Ok(real);
+        };
+        let then = parts.as_path().to_owned();
         if part == Component::ParentDir {
             real.pop();
+            rest = then;
             continue;
         }
         let next = real.join(part);
-        real = match fs::read_link(&next) {
-            Ok(target) if *links < LINKS => {
-                *links += 1;
-                follow(real, &target, links)?
+        let may_leave = then.components().any(|part| part == Component::ParentDir);
+        if !may_leave && is_closed(&next) {
+            return Err(Protected::Other);
+        }
+        #[cfg(test)]
+        disk::ask(&next);
+        match fs::read_link(&next) {
+            Ok(_) if links.len() == LINKS => return Err(Protected::Unknown),
+            Ok(target) => {
+                rest = target.join(&then);
+                links.push(next.join(then));
             }
-            Ok(_) => return None,
-            Err(_) => next,
-        };
+            Err(_) => (real, rest) = (next, then),
+        }
     }
-    Some(real)
 }
 
 /// `path`, in which each `..` takes away the name in front of it.
@@ -258,10 +399,15 @@ fn without_parents(path: &Path) -> PathBuf {
     short
 }
 
+/// What the system knows a file by, whatever it is called: its disk, and its number there.
+pub(crate) type FileId = (u64, u64);
+
 /// What the system knows the file at `path` by.
-fn file_id(path: &Path) -> Option<(u64, u64)> {
-    let metadata = fs::metadata(path).ok()?;
-    Some((metadata.dev(), metadata.ino()))
+pub(crate) fn file_id(path: &Path) -> io::Result<FileId> {
+    #[cfg(test)]
+    disk::ask(path);
+    let metadata = fs::metadata(path)?;
+    Ok((metadata.dev(), metadata.ino()))
 }
 
 /// `text`, which a user wrote, with a full stop if it has no end.
@@ -274,6 +420,28 @@ fn sentence(text: &str) -> String {
     format!("{text}{end}")
 }
 
+/// Lets a test see what the disks are asked, or let one of them not answer.
+#[cfg(test)]
+pub(super) mod disk {
+    use std::cell::RefCell;
+    use std::path::Path;
+
+    type Asked = Box<dyn Fn(&Path)>;
+
+    thread_local! {
+        static ASKED: RefCell<Option<Asked>> = const { RefCell::new(None) };
+    }
+
+    /// Calls `asked` with each path before this thread asks a disk about it.
+    pub(in crate::operation) fn watch(asked: impl Fn(&Path) + 'static) {
+        ASKED.set(Some(Box::new(asked)));
+    }
+
+    pub(super) fn ask(path: &Path) {
+        ASKED.with_borrow(|asked| asked.iter().for_each(|asked| asked(path)));
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use std::fs;
@@ -284,7 +452,7 @@ mod tests {
     use nook_shell::Rules;
     use nook_test_support::{TempHome, TestRepo};
 
-    use super::Guard;
+    use super::{FileId, Guard, disk, file_id};
     use crate::account::Home;
     use crate::environment::Environment;
 
@@ -361,6 +529,11 @@ mod tests {
         Operation::Edit {
             paths: paths.iter().map(|&path| path.to_owned()).collect(),
         }
+    }
+
+    /// The clone `dir` as an agent gets it.
+    fn known(dir: &Path) -> (PathBuf, FileId) {
+        (dir.to_owned(), file_id(dir).unwrap())
     }
 
     #[test]
@@ -460,6 +633,323 @@ mod tests {
         ] {
             refusal(guard.answer(&to(path)));
         }
+    }
+
+    #[test]
+    fn the_clone_of_another_project_can_be_read_and_not_edited() {
+        let fixture = Fixture::new();
+        let api = fixture.home.path().join("api");
+        fs::create_dir_all(api.join(".git")).unwrap();
+        fixture.link("to-api", &api);
+        let mut guard = fixture.guard(true);
+        let paths = ["~/api/new/file", "~/api/.git/config", "to-api/file"];
+        for path in paths {
+            assert_eq!(guard.answer(&edit(&[path])), Answer::Allow, "{path}");
+        }
+
+        guard.close(vec![known(&api)]);
+
+        for path in paths {
+            let Refusal { reason, instead } = refusal(guard.answer(&edit(&[path])));
+            assert!(reason.contains("of another project"), "{reason}");
+            assert!(
+                instead.contains("start a task in that project"),
+                "{instead}"
+            );
+        }
+        let path = "~/api/file".to_owned();
+        assert_eq!(guard.answer(&Operation::Read { path }), Answer::Allow);
+        for own in ["file", "~/api-2/file"] {
+            assert_eq!(guard.answer(&edit(&[own])), Answer::Allow, "{own}");
+        }
+    }
+
+    /// Whether `guard` refuses to change `path` because it is in the clone of another project.
+    fn is_refused(guard: &Guard, path: &str) -> bool {
+        match guard.answer(&edit(&[path])) {
+            Answer::Allow => false,
+            Answer::Refuse(refusal) => {
+                assert!(refusal.reason.contains("of another project"), "{refusal:?}");
+                true
+            }
+        }
+    }
+
+    #[test]
+    fn a_clone_is_known_by_what_it_was_at_the_start_and_by_its_name() {
+        let fixture = Fixture::new();
+        let (home, worktree) = (fixture.home.path(), &fixture.worktree);
+        let api = home.join("api");
+        fs::create_dir(&api).unwrap();
+        fs::create_dir(worktree.join("src")).unwrap();
+        fixture.link("to-api", &api);
+        let mut guard = fixture.guard(false);
+        guard.close(vec![known(&api)]);
+
+        // It has another name now, as `API` is one of `api` on many a Mac.
+        fs::rename(&api, home.join("renamed")).unwrap();
+        for path in ["~/renamed/new/file", "~/api/file", "to-api/file"] {
+            assert!(is_refused(&guard, path), "{path}");
+        }
+
+        // The edits in the worktree would be refused if anything asked now what the clone is. Its
+        // name still stands for it, wherever that leads.
+        symlink(worktree, &api).unwrap();
+        for own in ["file", "src/file"] {
+            assert!(!is_refused(&guard, own), "{own}");
+        }
+        assert!(is_refused(&guard, "~/api/file"));
+
+        // A person moved it to another disk and left a link.
+        fs::remove_file(&api).unwrap();
+        fs::create_dir(home.join("other")).unwrap();
+        symlink(home.join("other"), &api).unwrap();
+        assert!(is_refused(&guard, "~/api/file"));
+        assert!(!is_refused(&guard, "~/other/file"));
+
+        // Another directory is in its place, and only the end of the link has its name.
+        fs::remove_file(&api).unwrap();
+        fs::create_dir(&api).unwrap();
+        assert!(is_refused(&guard, "to-api/file"));
+    }
+
+    /// The agent would only learn that there was no answer in time.
+    #[test]
+    fn an_edit_in_the_clone_of_another_project_is_refused_without_a_look_at_its_disk() {
+        let fixture = Fixture::new();
+        let (home, worktree) = (fixture.home.path(), &fixture.worktree);
+        let (api, free) = (home.join("api"), home.join("free"));
+        for dir in [&api, &free, &worktree.join("vendor")] {
+            fs::create_dir(dir).unwrap();
+        }
+        fixture.link("to-api", &api);
+        fixture.link("through-api", home.join("api/../free"));
+        fixture.link("to-free", &free);
+        let mut guard = fixture.guard(false);
+        // Somebody can have registered a clone in the worktree too.
+        guard.close(vec![known(&api), known(&worktree.join("vendor"))]);
+
+        let dead = api.clone();
+        disk::watch(move |path| assert!(!path.starts_with(&dead), "{}", path.display()));
+
+        for path in [
+            "~/api/new/file",
+            "~/api",
+            "to-api/file",
+            "~/free/../api/file",
+            "~/api/../api/file",
+        ] {
+            assert!(is_refused(&guard, path), "{path}");
+        }
+        for path in ["file", "to-free/file", "vendor/file"] {
+            assert!(!is_refused(&guard, path), "{path}");
+        }
+        // The way leaves the clone again, so that is asked where.
+        disk::watch(|_| {});
+        assert!(!is_refused(&guard, "through-api/file"));
+    }
+
+    /// The agents make the directory with their settings themselves.
+    #[test]
+    fn a_link_to_the_settings_of_another_account_that_was_made_since_the_start_is_known() {
+        let fixture = Fixture::new();
+        let (home, default) = (fixture.home.path(), fixture.home.path().join(".codex"));
+        let settings = home.join("dotfiles/codex");
+        fs::create_dir_all(&settings).unwrap();
+        fixture.link("to-codex", &default);
+        let mut guard = fixture.guard(false);
+        guard.open(&Home {
+            own: fixture.home.nook_dir().join("accounts/1"),
+            default: default.clone(),
+            shared: &["skills"],
+        });
+
+        symlink(&settings, &default).unwrap();
+
+        for path in ["~/.codex/auth.json", "~/.codex", "to-codex/auth.json"] {
+            let refusal = refusal(guard.answer(&edit(&[path])));
+            assert!(refusal.reason.contains("another account"), "{refusal:?}");
+        }
+        for path in ["~/.codex/skills/a.md", "~/dotfiles/file"] {
+            assert_eq!(guard.answer(&edit(&[path])), Answer::Allow, "{path}");
+        }
+    }
+
+    /// Some people have their settings in a repository that is their home directory, and what is
+    /// large on another disk.
+    #[test]
+    fn the_way_to_the_files_of_the_task_can_go_through_the_clone_of_another_project() {
+        let disk = TempHome::new();
+        let home = TempHome::new();
+        let nook = disk.path().join("nook");
+        fs::create_dir_all(nook.join("accounts/1")).unwrap();
+        fs::create_dir_all(home.path().join(".codex/skills")).unwrap();
+        symlink(&nook, home.nook_dir()).unwrap();
+        symlink(disk.path(), home.path().join("disk")).unwrap();
+        let repo = TestRepo::init(disk.path().join("repo"));
+        repo.write("file", "x\n").commit("a commit");
+        let worktree = home.nook_dir().join("worktrees/app/nook-1");
+        fs::create_dir_all(worktree.parent().unwrap()).unwrap();
+        repo.git(&["worktree", "add", "-q", worktree.to_str().unwrap()]);
+        let temporary = home.nook_dir().join("tmp/app/1");
+        fs::create_dir_all(&temporary).unwrap();
+        let fixture = Fixture {
+            home,
+            repo,
+            worktree,
+        };
+        let environment = fixture.environment().with_temporary(temporary);
+        let mut guard = fixture.guard_in(&environment, false);
+        guard.open(&Home {
+            own: fixture.home.nook_dir().join("accounts/1"),
+            default: fixture.home.path().join(".codex"),
+            shared: &["skills"],
+        });
+        guard.close(vec![known(fixture.home.path())]);
+
+        let real = nook.join("worktrees/app/nook-1/file");
+        for own in [
+            "file",
+            "new/file",
+            "~/.nook/worktrees/app/nook-1/file",
+            real.to_str().unwrap(),
+            "~/.nook/tmp/app/1/file",
+            "~/.nook/accounts/1/plans/a.md",
+        ] {
+            assert!(!is_refused(&guard, own), "{own}");
+        }
+        // These are in the clone, and nobody knows what the last one is.
+        for path in ["~/file", "~/.codex/skills/a.md", "~/disk/file"] {
+            assert!(is_refused(&guard, path), "{path}");
+        }
+        for (path, says) in [
+            (".git", "the Git directory"),
+            ("~/.nook/worktrees/app/nook-1/.git", "the Git directory"),
+            ("~/.nook/tmp/app/1/.nook-task", "directory of Nook"),
+            ("~/.nook/nook.toml", "directory of Nook"),
+            ("~/.nook/worktrees/app/nook-2/file", "directory of Nook"),
+        ] {
+            let refusal = refusal(guard.answer(&edit(&[path])));
+            assert!(refusal.reason.contains(says), "{path}: {refusal:?}");
+        }
+    }
+
+    /// The system gives the number of a directory that is gone to a new one.
+    #[test]
+    fn a_new_directory_with_the_number_of_a_deleted_clone_can_be_edited() {
+        let fixture = Fixture::new();
+        let temporary = fixture.home.nook_dir().join("tmp/app/1");
+        let own = [fixture.worktree.join("new"), temporary.join("new")];
+        for dir in &own {
+            fs::create_dir_all(dir).unwrap();
+        }
+        let environment = fixture.environment().with_temporary(temporary);
+        let mut guard = fixture.guard_in(&environment, false);
+        let deleted = own.iter().map(|dir| {
+            let was_at = fixture.home.path().join("deleted");
+            (was_at, file_id(dir).unwrap())
+        });
+        guard.close(deleted.collect());
+
+        for dir in &own {
+            let file = dir.join("file").display().to_string();
+            assert!(!is_refused(&guard, &file), "{file}");
+        }
+        assert!(is_refused(&guard, "~/deleted/file"));
+    }
+
+    /// The disk of one of them can stop answering, and nothing may ask it then.
+    #[test]
+    fn what_is_protected_is_known_from_the_start() {
+        let fixture = Fixture::new();
+        let (home, src) = (fixture.home.path(), fixture.worktree.join("src"));
+        let (disk, default) = (home.join("disk"), home.join(".codex"));
+        for dir in [&disk.join("plans"), &default, &src] {
+            fs::create_dir_all(dir).unwrap();
+        }
+        // The way to the settings goes through a clone and ends outside of it.
+        let clone = home.join("dotfiles");
+        fs::create_dir(&clone).unwrap();
+        fs::create_dir(home.join("skills")).unwrap();
+        symlink(home.join("skills"), clone.join("skills")).unwrap();
+        symlink(clone.join("skills"), default.join("skills")).unwrap();
+        let mut guard = fixture.guard(false);
+        guard.open(&Home {
+            own: fixture.home.nook_dir().join("accounts/1"),
+            default: disk.clone(),
+            shared: &[],
+        });
+        guard.open(&Home {
+            own: fixture.home.nook_dir().join("accounts/1"),
+            default: default.clone(),
+            shared: &["skills"],
+        });
+        guard.close(vec![known(&clone)]);
+        for path in ["~/skills/a.md", "~/.codex/skills/a.md"] {
+            assert_eq!(guard.answer(&edit(&[path])), Answer::Allow, "{path}");
+        }
+
+        // Both would lead into the worktree if anything asked now where they are.
+        fs::rename(&disk, home.join("moved")).unwrap();
+        symlink(&src, &disk).unwrap();
+        fs::remove_file(clone.join("skills")).unwrap();
+        symlink(&src, clone.join("skills")).unwrap();
+
+        assert_eq!(guard.answer(&edit(&["src/file"])), Answer::Allow);
+        // It has another name now, and is what it was.
+        let refusal = refusal(guard.answer(&edit(&["~/moved/plans/a.md"])));
+        assert!(refusal.reason.contains("another account"), "{refusal:?}");
+    }
+
+    #[test]
+    fn the_settings_that_accounts_share_cannot_be_edited_in_the_clone_of_another_project() {
+        let fixture = Fixture::new();
+        let (home, nook) = (fixture.home.path(), fixture.home.nook_dir());
+        let clone = home.join("dotfiles");
+        fs::create_dir_all(clone.join("skills")).unwrap();
+        let default = home.join(".codex");
+        fs::create_dir_all(&default).unwrap();
+        symlink(clone.join("skills"), default.join("skills")).unwrap();
+        let mut guard = fixture.guard(false);
+        guard.open(&Home {
+            own: nook.join("accounts/1"),
+            default,
+            shared: &["skills"],
+        });
+        let paths = ["~/.codex/skills/a.md", "~/dotfiles/skills/a.md"];
+        for path in paths {
+            assert_eq!(guard.answer(&edit(&[path])), Answer::Allow, "{path}");
+        }
+
+        guard.close(vec![known(&clone)]);
+
+        for path in paths {
+            assert!(is_refused(&guard, path), "{path}");
+        }
+    }
+
+    #[test]
+    fn an_edit_in_the_worktree_does_not_look_at_settings_in_the_clone_of_another_project() {
+        let fixture = Fixture::new();
+        let (home, src) = (fixture.home.path(), fixture.worktree.join("src"));
+        let (clone, default) = (home.join("dotfiles"), home.join(".codex"));
+        for dir in [&clone.join("codex"), &src] {
+            fs::create_dir_all(dir).unwrap();
+        }
+        symlink(clone.join("codex"), &default).unwrap();
+        let mut guard = fixture.guard(false);
+        guard.open(&Home {
+            own: fixture.home.nook_dir().join("accounts/1"),
+            default,
+            shared: &[],
+        });
+        guard.close(vec![known(&clone)]);
+
+        // The edit would be refused if anything asked now what is there.
+        fs::remove_dir(clone.join("codex")).unwrap();
+        symlink(&src, clone.join("codex")).unwrap();
+
+        assert!(!is_refused(&guard, "src/file"));
     }
 
     #[test]

@@ -590,6 +590,7 @@ mod tests {
             blocked_by: Vec::new(),
             priority: Priority::Urgent,
             from_file: None,
+            reach: None,
         });
         created.unwrap();
     }

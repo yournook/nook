@@ -46,7 +46,7 @@ use crate::project::ProjectName;
 use crate::resume::record::Mark;
 use crate::store::{EventStore, Stores};
 use crate::task::{Task, TaskId};
-pub(crate) use guard::Guard;
+pub(crate) use guard::{FileId, Guard, file_id};
 use log::{Line, LoggedOperation, OperationLog};
 
 /// The variable with the secret of the run.
@@ -103,7 +103,8 @@ struct Run {
     task: TaskId,
     /// Counted from 1.
     number: u32,
-    guard: Guard,
+    /// Asked without the lock of the run, because it can wait for a disk.
+    guard: Arc<Guard>,
     log: OperationLog,
     /// The ID that the agent gave its conversation last.
     session: Option<String>,
@@ -166,7 +167,7 @@ impl Hooks {
             project: project.clone(),
             task: task.id,
             number: task.runs,
-            guard,
+            guard: Arc::new(guard),
             log: OperationLog::create(logs)?,
             session: None,
             transcript: None,
@@ -192,18 +193,33 @@ impl Hooks {
     ///
     /// What cannot be kept is only logged: it decides nothing, and the agent can go on.
     ///
+    /// An operation can name a file on a disk that does not answer. Only its own answer waits for
+    /// that then. The run can end meanwhile, and nothing of the operation is kept.
+    ///
     /// # Errors
     ///
-    /// Fails if no agent that runs now has this secret.
+    /// Fails if no agent that runs now has this secret, also if it has none anymore once the answer
+    /// is known.
     pub fn hear(&self, secret: &str, message: Message) -> Result<Answer, Error> {
-        let run = lock(&self.runs).get(secret).cloned();
-        let run = run.ok_or_else(|| Error::other("no agent that runs now has this secret"))?;
-        // Locked to the end, so that the operations are kept in the order of their answers.
-        let mut run = lock(&run);
+        let ended = || Error::other("no agent that runs now has this secret");
+        let asked = { lock(&self.runs).get(secret).cloned() }.ok_or_else(ended)?;
+        let mut run = lock(&asked);
         run.refs.hear(false);
         let (task, number, at) = (run.task, run.number, SystemTime::now());
         if let Some(reported) = run.take_conversation(message.session, message.transcript) {
             self.record(&run, |store| store.record_session(task, reported));
+        }
+        let guard = run.guard.clone();
+        drop(run);
+        let answer = match &message.said {
+            Said::Asks { operation, .. } => guard.answer(operation),
+            _ => Answer::Allow,
+        };
+        // Locked to the end, so that the operations are kept in the order of their answers, and
+        // the run does not end before that.
+        let mut run = lock(&asked);
+        if !lock(&self.runs).contains_key(secret) {
+            return Err(ended());
         }
         let (line, answer) = match message.said {
             Said::Started | Said::Ends { .. } => return Ok(Answer::Allow),
@@ -217,7 +233,6 @@ impl Hooks {
                 (ended, Answer::Allow)
             }
             Said::Asks { call, operation } => {
-                let answer = run.guard.answer(&operation);
                 // Before it is cut. What is refused does not happen.
                 if answer == Answer::Allow && run.guard.may_change_refs(&operation) {
                     run.refs.hear(true);
@@ -389,6 +404,8 @@ impl Asking<'_> {
 
 impl Drop for Asking<'_> {
     fn drop(&mut self) {
+        // What is just being kept of the run belongs to it.
+        let _run = lock(&self.run);
         lock(&self.hooks.runs).remove(&self.secret);
     }
 }
@@ -431,15 +448,18 @@ pub(crate) fn random<const N: usize>() -> io::Result<[u8; N]> {
 #[cfg(test)]
 mod tests {
     use std::fs;
+    use std::os::unix::fs::symlink;
     use std::path::PathBuf;
-    use std::time::{SystemTime, UNIX_EPOCH};
+    use std::sync::mpsc::channel;
+    use std::thread;
+    use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
     use nook_shell::Rules;
-    use nook_test_support::{TempHome, TestRepo};
+    use nook_test_support::{SilentFile, TempHome, TestRepo};
 
     use super::{
         Answer, Asking, Guard, Hooks, Message, Operation, OperationEnd, RefWatch, SECRET, Said,
-        lock, log, new_uuid,
+        guard, lock, log, new_uuid,
     };
     use crate::activity::Watch;
     use crate::environment::Environment;
@@ -534,6 +554,71 @@ mod tests {
             let said = lock(&asking.run).take_conversation(Some(found.session), found.transcript);
             assert_eq!(said.is_none(), is_recorded);
         }
+    }
+
+    /// A network disk can stop answering while an agent works, and the user can still stop the task.
+    #[test]
+    fn a_run_ends_while_an_edit_of_its_agent_waits_for_a_disk_and_keeps_nothing_of_it() {
+        let limit = Duration::from_secs(60);
+        let (fixture, home) = (Fixture::new(), TempHome::new());
+        let mut store = fixture.open();
+        let task = store.create_task(|_| created("nook/1")).unwrap();
+        let hooks = Hooks::new(&fixture.nook, Stores::new(fixture.nook.clone()));
+        let asking = begin(&hooks, &fixture, &task, &Watch::default());
+        let secret = asking.variables()[SECRET].clone();
+        let (disk, silent) = (home.path().join("disk"), home.path().join("silent"));
+        // It is refused once the disk answers.
+        symlink(hooks.dir(), &disk).unwrap();
+        let answers = SilentFile::new(silent.clone());
+
+        thread::scope(|scope| {
+            // Dropped first if something below fails, so that nothing waits any longer.
+            let answers = answers;
+            let ((asks, asked), (says, said)) = (channel(), channel());
+            let (hooks, dir) = (&hooks, disk.clone());
+            scope.spawn(move || {
+                guard::disk::watch(move |path| {
+                    if path == dir {
+                        asks.send(()).unwrap();
+                        let _ = fs::read(&silent);
+                    }
+                });
+                let paths = vec![disk.join("nook.toml").display().to_string()];
+                let edit = Message {
+                    session: Some("a".to_owned()),
+                    transcript: None,
+                    said: Said::Asks {
+                        call: None,
+                        operation: Operation::Edit { paths },
+                    },
+                };
+                says.send(hooks.hear(&secret, edit)).unwrap();
+            });
+            asked.recv_timeout(limit).expect("the disk is asked");
+
+            // As at the end of an agent.
+            let (ends, ended) = channel();
+            scope.spawn(move || {
+                let is_heard = asking.is_heard();
+                drop(asking);
+                ends.send(is_heard).unwrap();
+            });
+            let is_heard = ended.recv_timeout(limit);
+            assert_eq!(is_heard, Ok(true), "the run can end");
+
+            drop(answers);
+            let answer = said.recv_timeout(limit).expect("the disk answers");
+            answer.expect_err("the run is over");
+        });
+
+        let events = store.events(task.id).unwrap().into_iter().skip(1);
+        let events: Vec<Event> = events.map(|recorded| recorded.event).collect();
+        assert!(
+            matches!(&events[..], [Event::SessionReported(_)]),
+            "{events:?}"
+        );
+        let logs = fixture.nook.task_logs(&fixture.project, task.id);
+        assert_eq!(fs::read_to_string(log::path(&logs)).unwrap(), "");
     }
 
     #[test]

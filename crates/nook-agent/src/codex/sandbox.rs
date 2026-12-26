@@ -5,11 +5,14 @@
 //! Codex has two ways to choose a sandbox: a mode, and a profile, which can open hosts one by
 //! one. Nobody has tried what it does with both, so whatever else chooses one is an error.
 
+use std::ffi::OsStr;
+use std::path::Path;
+
 use super::args::{self, SANDBOX, config, overridden};
 use super::hook::quoted;
-use crate::StartContext;
 use crate::options::take;
-use crate::sandbox::{Sandbox, check_programs};
+use crate::sandbox::{Sandbox, check_programs, real};
+use crate::{Reader, StartContext};
 
 /// The program that the sandbox needs on Linux, and its package. Without it, Codex uses one of
 /// its own, which may not start, and nobody knows what then happens to a command.
@@ -17,6 +20,9 @@ const PROGRAMS: [(&str, &str); 1] = [("bwrap", "bubblewrap")];
 
 const WRITES: &str = "workspace-write";
 const READS: &str = "read-only";
+
+/// The mode without a sandbox.
+const NONE: &str = "danger-full-access";
 
 /// The feature that limits the hosts. Without it, a profile with a network opens all of them.
 const PROXY: &str = "network_proxy";
@@ -119,13 +125,49 @@ fn with_hosts(mode: &str, hosts: &[String]) -> Result<Vec<String>, String> {
     Ok(added)
 }
 
+/// Fails if the sandbox of `reader` lets commands write in `dir`, which the agent is only to read.
+/// Without a sandbox they can write everywhere, so no directory is worse than another one then.
+///
+/// The settings of the user can choose the mode too. So if the arguments do not, it counts as the
+/// one that writes.
+pub(super) fn check_read(dir: &str, reader: &Reader<'_>) -> Result<(), String> {
+    let mode = take(&mut reader.args.to_vec(), &SANDBOX)?.pop();
+    let is_known = mode.is_some_and(|mode| [READS, NONE].contains(&mode.as_str()));
+    if is_known || options(reader.args).any(|arg| turns_off(arg)) {
+        return Ok(());
+    }
+    let variable = reader.environment.get(OsStr::new("TMPDIR"));
+    let variable = variable.filter(|dir| !dir.is_empty()).map(Path::new);
+    let named = { reader.sandbox }.map_or(Ok(Vec::new()), |it| it.writable(reader.environment))?;
+    // The user is told of the first one, so those that a setting can change come first.
+    let open = { named.iter().map(Path::new) }.chain(reader.temporary.or(variable));
+    let mut open = open.chain([Path::new("/tmp")]).map(real);
+    let dir = Path::new(dir);
+    match open.find(|open| dir.starts_with(open) || open.starts_with(dir)) {
+        None => Ok(()),
+        Some(open) => Err(format!(
+            "the sandbox of Codex lets commands write in {}, so nothing would keep them from \
+             changing files in {}",
+            open.display(),
+            dir.display()
+        )),
+    }
+}
+
+/// What of the arguments `args` can be an option.
+fn options(args: &[String]) -> impl Iterator<Item = &String> + Clone {
+    args.iter().take_while(|&arg| arg != "--")
+}
+
+/// Whether the option `arg` turns the sandbox off.
+fn turns_off(arg: &str) -> bool {
+    arg.starts_with("--dangerously-bypass-approvals") || arg == "--yolo"
+}
+
 /// Fails if something in the arguments `user` could open the sandbox.
 fn check_args(user: &[String]) -> Result<(), String> {
-    let options = user.iter().take_while(|&arg| arg != "--");
-    let opens = |arg: &&String| {
-        let is_bypass = arg.starts_with("--dangerously-bypass-approvals") || *arg == "--yolo";
-        is_bypass || arg.contains(PROXY)
-    };
+    let options = options(user);
+    let opens = |arg: &&String| turns_off(arg) || arg.contains(PROXY);
     let keys = overridden(user)?;
     let is_add_dir = |arg: &String| arg.split('=').next() == Some(ADD_DIR);
     let adds_dir = options.clone().any(is_add_dir).then_some(ADD_DIR);
@@ -186,10 +228,11 @@ mod tests {
     use std::collections::BTreeMap;
     use std::ffi::OsString;
     use std::fs;
-    use std::path::PathBuf;
+    use std::os::unix::fs::symlink;
+    use std::path::{Path, PathBuf};
 
     use crate::codex::Codex;
-    use crate::{Adapter as _, Arg, Conversation, Sandbox, StartContext};
+    use crate::{Adapter as _, Arg, Conversation, Reader, Sandbox, StartContext};
 
     /// A home and a worktree. On Linux, `bwrap` is there.
     struct Fixture(PathBuf);
@@ -227,6 +270,8 @@ mod tests {
                 environment: &environment,
                 temporary: None,
                 worktree: &self.0.join("worktree"),
+                // Nothing that is only read is opened to be written.
+                reads: &["/src/api"],
                 files: "/n/files".as_ref(),
                 nook: "/nook".as_ref(),
                 conversation: Conversation::New("new"),
@@ -382,6 +427,91 @@ mod tests {
         sandbox.write = vec!["~/.codex".to_owned()];
         let error = fixture.started_in(&sandbox, &write).unwrap_err();
         assert!(error.contains("get around the sandbox"), "{error}");
+    }
+
+    /// What Codex with `args` and this home says to reading `dir`, if its commands can write in
+    /// `write`, its `TMPDIR` is `variable`, and Nook gives it `temporary` instead.
+    fn check_read(
+        dir: &str,
+        args: &[&str],
+        write: Option<&str>,
+        variable: Option<&str>,
+        temporary: Option<&str>,
+    ) -> Result<(), String> {
+        let args: Vec<String> = args.iter().map(|&arg| arg.to_owned()).collect();
+        let sandbox = write.map(|dir| Sandbox {
+            write: vec![dir.to_owned()],
+            ..Sandbox::default()
+        });
+        let mut environment: BTreeMap<OsString, OsString> =
+            BTreeMap::from([("HOME".into(), "/no-home".into())]);
+        environment.extend(variable.map(|dir| ("TMPDIR".into(), dir.into())));
+        let reader = Reader {
+            args: &args,
+            sandbox: sandbox.as_ref(),
+            environment: &environment,
+            temporary: temporary.map(Path::new),
+        };
+        Codex.reads_others().unwrap()(dir, &reader)
+    }
+
+    #[test]
+    fn a_directory_is_not_read_where_the_sandbox_lets_commands_write() {
+        // It is a link on a Mac.
+        let tmp = Path::new("/tmp").canonicalize().unwrap();
+        let tmp = tmp.to_str().unwrap();
+        let in_tmp = format!("{tmp}/src/api");
+        let refused = |open: &str, dir: &str| {
+            Err(format!(
+                "the sandbox of Codex lets commands write in {open}, so nothing would keep them \
+                 from changing files in {dir}"
+            ))
+        };
+        let write = ["exec", "--sandbox", "workspace-write", "--", "{prompt}"];
+        // The settings of the user can choose the mode if the arguments do not.
+        for args in [&write[..], &["exec"], &["exec", "--", "--yolo"]] {
+            let check = |dir| check_read(dir, args, None, None, None);
+            assert_eq!(check(&in_tmp), refused(tmp, &in_tmp), "{args:?}");
+            assert_eq!(check("/src/api"), Ok(()), "{args:?}");
+            assert_eq!(check(&format!("{tmp}-2/api")), Ok(()), "{args:?}");
+        }
+        // Either nothing is open, or everything is.
+        for args in [
+            &["exec", "-s", "read-only"][..],
+            &["exec", "-s", "danger-full-access"],
+            &["exec", "--yolo"],
+            &["exec", "--dangerously-bypass-approvals-and-sandbox"],
+        ] {
+            let check = check_read(&in_tmp, args, None, None, None);
+            assert_eq!(check, Ok(()), "{args:?}");
+        }
+
+        for (dir, temporary) in [("/ram/api", "/ram"), ("/src/api", "/src/api/tmp")] {
+            let expected = refused(temporary, dir);
+            for (write_to, variable, given) in [
+                (Some(temporary), None, None),
+                (None, Some(temporary), None),
+                (None, Some("/other"), Some(temporary)),
+            ] {
+                let check = check_read(dir, &write, write_to, variable, given);
+                assert_eq!(check, expected, "{write_to:?} {variable:?} {given:?}");
+            }
+            let replaced = check_read(dir, &write, None, Some(temporary), Some("/other"));
+            assert_eq!(replaced, Ok(()));
+        }
+        // Read by its real path, also if the variable names a link to it.
+        let fixture = Fixture::new("codex-read");
+        let (home, link) = (fixture.0.join("home"), fixture.0.join("link"));
+        symlink(&home, &link).unwrap();
+        let home = home.canonicalize().unwrap();
+        let home = home.to_str().unwrap();
+        let through_link = check_read(home, &write, None, link.to_str(), None);
+        assert_eq!(through_link, refused(home, home));
+
+        // It names no directory.
+        assert_eq!(check_read("/src/api", &write, None, Some(""), None), Ok(()));
+        let error = check_read("/src/api", &["exec", "-s"], None, None, None);
+        assert_eq!(error, Err("-s in its args has no value".to_owned()));
     }
 
     #[test]

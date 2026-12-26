@@ -26,6 +26,8 @@ mod environment;
 mod logs;
 #[path = "../prepare.rs"]
 mod prepare;
+#[path = "../reach.rs"]
+mod reach;
 #[path = "../refs.rs"]
 mod refs;
 #[path = "../repository_config.rs"]

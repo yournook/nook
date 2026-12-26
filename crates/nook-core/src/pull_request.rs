@@ -810,6 +810,7 @@ mod tests {
             issue,
             issue_change: crate::event::IssueChange::default(),
             scope: Vec::new(),
+            reach: None,
             agent_prompt: None,
             agent_runs,
             asked: Vec::new(),

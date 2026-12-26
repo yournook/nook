@@ -57,9 +57,9 @@ pub(super) enum Runs {
 
 impl Scheduler {
     /// Starts or queues another run of a task that has ended, for which a person asked, as `ask`
-    /// says, unless it refuses or Git is too old. `ask` is called again if it had to wait for the
-    /// earlier run, and if something was recorded for the task before the run is: a person can add
-    /// a text until then.
+    /// says, unless it refuses, names an agent that cannot read what the task is to read, or Git is
+    /// too old. `ask` is called again if it had to wait for the earlier run, and if something was
+    /// recorded for the task before the run is: a person can add a text until then.
     pub(super) fn run_again(
         &self,
         project: &ProjectName,
@@ -97,6 +97,9 @@ impl Scheduler {
             let history = store.history(id)?;
             let task = store.task(id)?;
             let again = ask(&task, &history, store, &loaded.config)?;
+            if let Runs::Agent(retry, ..) | Runs::Conversation(retry) = &again.runs {
+                task.check_reach(project, loaded.config.agent(Some(&retry.agent))?)?;
+            }
             Ok((task, history, again))
         };
         // The lock is held to the end. It is taken before `running`, and never the

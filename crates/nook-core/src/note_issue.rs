@@ -250,6 +250,7 @@ mod tests {
                     blocked_by: Vec::new(),
                     priority: crate::queue::Priority::Normal,
                     from_file: None,
+                    reach: None,
                 })
                 .unwrap()
                 .id;

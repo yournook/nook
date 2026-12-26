@@ -13,6 +13,7 @@ use crate::issue::Issue;
 use crate::limit::GateLimit;
 use crate::pattern::PathPattern;
 use crate::queue::Priority;
+use crate::reach::Reach;
 use crate::task::{TaskId, TaskState, TaskTitle};
 
 /// The data of [`Event::TaskCreated`]. The task was created. Always the first event of a
@@ -65,6 +66,9 @@ pub struct TaskCreated {
     /// in the repository.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub from_file: Option<Box<FromFile>>,
+    /// The projects that its agent can read, if it is not only its own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reach: Option<Reach>,
 }
 
 /// The data of [`Event::StateChanged`]. The task moved to another state.
@@ -218,6 +222,7 @@ pub(crate) mod samples {
     use crate::protocol::samples::issue::sample_issue;
     use crate::protocol::samples::sample_recorded;
     use crate::queue::Priority;
+    use crate::reach::event::samples::sample_reach;
     use crate::store::fixture::change;
     use crate::task::{TaskId, TaskState};
 
@@ -270,6 +275,7 @@ pub(crate) mod samples {
                     blocked_by: sample_blockers(),
                     priority: Priority::Low,
                     from_file: Some(sample_from_file()),
+                    reach: Some(sample_reach()),
                 }),
             ),
             sample_recorded(

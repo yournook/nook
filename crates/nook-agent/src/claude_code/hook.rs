@@ -7,7 +7,7 @@ use std::time::Duration;
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
-use super::{ClaudeCode, resume, sandbox};
+use super::{ClaudeCode, reads, resume, sandbox};
 use crate::operation::{end_hook_command, hook_command, path_in, tell_by_code, text_of, unknown};
 use crate::options::{WithValue, take};
 use crate::sandbox::check_programs;
@@ -68,12 +68,14 @@ pub(super) fn start(context: &StartContext<'_>) -> Result<Start, String> {
             sandbox::open_temporary(&mut settings, temporary)?;
         }
     }
+    reads::open(&mut settings, context)?;
     let file = context.files.join(FILE);
     let file = file
         .to_str()
         .ok_or("the path of its settings is not UTF-8")?;
     let (conversation, session) = resume::arguments(context.conversation, &user)?;
-    let added = [SETTINGS.long, file].map(str::to_owned);
+    let mut added = reads::arguments(&user, context.reads);
+    added.extend([SETTINGS.long, file].map(str::to_owned));
     Ok(Start {
         args: { added.into_iter().chain(conversation).map(Arg::Nook) }
             .chain(user.into_iter().map(Arg::User))
@@ -289,6 +291,7 @@ mod tests {
             environment: &BTreeMap::new(),
             temporary: None,
             worktree,
+            reads: &[],
             files: Path::new("/n/files"),
             nook: Path::new("/it's/nook"),
             conversation: Conversation::New(NEW),

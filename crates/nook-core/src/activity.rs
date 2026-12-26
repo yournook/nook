@@ -124,9 +124,11 @@ impl Watch {
         }
     }
 
-    /// Keeps that the agent told of the start or the end of an operation `at` this time.
+    /// Keeps that the agent told of the start or the end of an operation `at` this time. Another
+    /// one that it told of later can come first, because Nook answers several at once.
     pub(crate) fn heard_operation(&self, at: SystemTime) {
-        self.watched().last_operation = Some(at);
+        let mut watched = self.watched();
+        watched.last_operation = watched.last_operation.max(Some(at));
     }
 
     /// Keeps whether the agent `waits` for Nook from now on. It is not quiet while it does.
@@ -445,6 +447,8 @@ mod tests {
             watch.clone().heard_operation(at(time));
             assert_eq!(last_operation(), Some(at(time)));
         }
+        watch.heard_operation(at(1));
+        assert_eq!(last_operation(), Some(at(2)), "it was told of late");
 
         watch.begin_session(true);
         watch.heard_operation(at(3));

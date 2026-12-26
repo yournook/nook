@@ -45,6 +45,7 @@ mod plan_issues;
 mod priority;
 mod rerun;
 mod start;
+mod submodules;
 mod teardown;
 mod unrecorded;
 

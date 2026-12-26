@@ -16,14 +16,16 @@ use super::teardown::{Teardown, check_removable, tear_down};
 use crate::Error;
 use crate::bases::is_ancestor;
 use crate::branch::resolve_branch;
+use crate::error::describe;
 use crate::event::StateChanged;
-use crate::git::{STATUS, git, listed, untracked_path};
+use crate::git::{git, listed, untracked_path};
 use crate::lock::ProjectLock;
 use crate::prepared::{self, made::is_below};
 use crate::start::unrecorded;
 use crate::store::EventStore;
 use crate::task::history::History;
 use crate::task::{Task, TaskId};
+use crate::task_git::TaskGit;
 use crate::transition::Trigger;
 
 /// What [`clean`] did to the worktree and branch of a task.
@@ -83,7 +85,8 @@ impl fmt::Display for Outcome {
 /// caller makes sure that it does not start meanwhile. For these, the worktree is the entry of `git worktree list`
 /// that has both the task's branch and the task's stored path; the name of the
 /// directory is never used. A worktree with uncommitted changes, untracked
-/// files included, is not removed. The untracked copies and links that
+/// files and those in submodules included, is not removed, and neither is one with a submodule
+/// that cannot be compared. The untracked copies and links that
 /// [`prepare`](super::prepare()) recorded, and what it recorded of the setup, are no such
 /// change while they are as recorded, and they are removed with the worktree; a link is
 /// removed itself, never the directory it points to. A copy that was edited since is a change. The branch is
@@ -96,8 +99,9 @@ impl fmt::Display for Outcome {
 /// that fails, and the reason of the task says so. The processes and the temporary files that
 /// the task left go too. This needs a Tokio runtime.
 ///
-/// `repo` is any path inside the repository, and `lock` the lock file of the
-/// project, from [`NookDir::project_lock`](crate::paths::NookDir::project_lock).
+/// `repo` is any path inside the repository, `index` is as for [`TaskGit::open`], and `lock` is
+/// the lock file of the project, from
+/// [`NookDir::project_lock`](crate::paths::NookDir::project_lock).
 /// Removing the worktree and the branch holds the [`ProjectLock`], so it waits
 /// for another operation that changes the repository's metadata. Cancelling a
 /// task that has never run does not take it.
@@ -106,13 +110,14 @@ impl fmt::Display for Outcome {
 ///
 /// Fails if the project lock cannot be taken, if there is no such task, if it is
 /// Preparing, Running, Verifying, or already Cleaned, if the worktree has uncommitted
-/// changes, if a prepared file cannot be removed, if `base` is not a local branch, if the
+/// changes or is no longer one of the repository, if a prepared file cannot be removed, if `base` is not a local branch, if the
 /// daemon stops during the teardown, and if git cannot be run or a git command fails. Also
 /// fails as [`EventStore::change_state`] does.
 pub fn clean(
     store: &mut EventStore,
     lock: &Path,
     repo: &Path,
+    index: PathBuf,
     id: TaskId,
     base: &str,
     teardown: Option<&Teardown<'_>>,
@@ -132,7 +137,8 @@ pub fn clean(
         // waited, and the new state must not be recorded from an old one.
         (task, trigger) = cleanable(store, id)?;
         let history = unrecorded::complete(store, repo, &task)?;
-        let removed = remove_worktree_and_branch(store, repo, &task, base, &history, teardown)?;
+        let removed =
+            remove_worktree_and_branch(store, repo, index, &task, base, &history, teardown)?;
         if let Some(teardown) = teardown {
             teardown.remove_rest(store, &task);
         }
@@ -175,6 +181,7 @@ fn cleanable(store: &EventStore, id: TaskId) -> Result<(Task, Trigger), Error> {
 fn remove_worktree_and_branch(
     store: &mut EventStore,
     repo: &Path,
+    index: PathBuf,
     task: &Task,
     base: &str,
     history: &History,
@@ -194,21 +201,27 @@ fn remove_worktree_and_branch(
         };
         return Ok((outcome, problems));
     }
-    let untracked_prepared = if task.worktree.exists() {
+    let mut git = None;
+    let mut untracked_prepared = Vec::new();
+    if task.worktree.exists() {
+        // An agent can have put another repository in the place of its `.git`.
+        let why = "it is no longer a worktree of this repository, so nobody can tell what is not \
+                   committed in it; delete the directory yourself if you need nothing in it";
+        let gone = || not_removed(&task.worktree, why);
+        let git = git.insert(TaskGit::reopen_or(gone, repo, &task.worktree, index)?);
         let prepared = history.placed.as_ref();
         let unchanged =
             prepared.map_or_default(|prepared| prepared::unchanged(prepared, &task.worktree));
-        check_no_changes(&task.worktree, &unchanged)?
-    } else {
-        Vec::new()
-    };
+        untracked_prepared = check_no_changes(git, &unchanged)?.ours;
+    }
     let base_commit = resolve_branch(repo, base)?;
     let branch_commit = branch_commit.ok_or_else(|| Error::BranchNotFound {
         branch: task.branch.clone(),
     })?;
     let merged = is_ancestor(repo, &branch_commit, &base_commit)?;
 
-    let problems = tear_down(store, repo, task, &untracked_prepared, teardown)?;
+    let git = git.as_ref();
+    let problems = tear_down(store, repo, task, git, &untracked_prepared, teardown)?;
     if !merged {
         let base = base.to_owned();
         let outcome = Outcome::BranchKept(KeptBecause::Unmerged { base });
@@ -251,20 +264,23 @@ pub(super) fn forgotten(
 /// [`rest::delete`](super::rest::delete).
 ///
 /// Git has to be forced if one of the files cannot be moved away, such as one in a read-only
-/// directory. So everything that Git would refuse is looked for right before.
+/// directory. So everything that Git would refuse is looked for right before, with `git`, which is
+/// `None` if the directory of the worktree is gone.
 pub(super) fn remove_worktree(
     repo: &Path,
     worktree: &Path,
+    git: Option<&TaskGit>,
     untracked_prepared: &[PathBuf],
     keeper: Option<Keeper<'_>>,
 ) -> Result<Option<String>, Error> {
     let mut left = None;
     prepared::set_aside(worktree, untracked_prepared, |stuck| {
-        let options: &[&str] = if stuck.is_empty() {
-            &[]
-        } else {
-            check_removable(worktree, stuck)?;
-            &["--force"]
+        let options: &[&str] = match git {
+            Some(git) if !stuck.is_empty() => {
+                check_removable(git, stuck)?;
+                &["--force"]
+            }
+            _ => &[],
         };
         left = remove_listed(repo, options, worktree, keeper)?;
         Ok(())
@@ -272,28 +288,49 @@ pub(super) fn remove_worktree(
     Ok(left)
 }
 
-/// Fails if `worktree` has uncommitted changes other than untracked files at or below
-/// `prepared`, the paths of what nook and the setup put there, and returns those files.
+/// What [`check_no_changes`] found in a worktree without changes.
+pub(super) struct Unchanged {
+    /// The untracked files that nook and the setup put there.
+    pub(super) ours: Vec<PathBuf>,
+    /// The paths of the submodules.
+    pub(super) submodules: Vec<PathBuf>,
+}
+
+/// Fails if the worktree of `git` or a submodule in it has uncommitted changes other than
+/// untracked files at or below `prepared`, the paths of what nook and the setup put there. Also
+/// fails if nobody can tell, as with a damaged submodule.
 pub(super) fn check_no_changes(
-    worktree: &Path,
+    git: &TaskGit,
     prepared: &HashSet<PathBuf>,
-) -> Result<Vec<PathBuf>, Error> {
+) -> Result<Unchanged, Error> {
+    let worktree = git.worktree();
+    let found = git
+        .uncommitted()
+        .map_err(|error| not_removed(worktree, &describe(&error)))?;
     let mut ours = Vec::new();
     let mut changes = Vec::new();
-    for entry in git(worktree, STATUS).entries()? {
+    for entry in found.changes {
         match untracked_path(&entry) {
             Some(path) if is_below(prepared, path) => ours.push(path.to_path_buf()),
             _ => changes.push(entry),
         }
     }
     if changes.is_empty() {
-        return Ok(ours);
+        let submodules = found.submodules;
+        return Ok(Unchanged { ours, submodules });
     }
     Err(Error::other(format!(
         "the worktree {} has uncommitted changes and was not removed:\n{}",
         worktree.display(),
         listed(&changes)
     )))
+}
+
+pub(super) fn not_removed(worktree: &Path, why: &str) -> Error {
+    let worktree = worktree.display();
+    Error::other(format!(
+        "the worktree {worktree} was not removed, because {why}"
+    ))
 }
 
 /// The commit of the local branch `branch`, or `None` if it does not exist.
@@ -368,10 +405,13 @@ pub(crate) fn canonical(path: &Path) -> PathBuf {
 #[cfg(test)]
 mod tests {
     use std::fs;
+    use std::os::unix::fs::PermissionsExt as _;
+    use std::path::PathBuf;
 
     use nook_test_support::{TempHome, TestRepo};
 
-    use super::{branch_commit, canonical, delete_branch, is_listed, is_locked};
+    use super::{branch_commit, canonical, delete_branch, is_listed, is_locked, remove_worktree};
+    use crate::task_git::TaskGit;
 
     /// The system says without links where a process works, also after the directories are gone.
     #[test]
@@ -384,6 +424,32 @@ mod tests {
         for below in ["", "app", "app/worktrees/nook-1"] {
             assert_eq!(canonical(&link.join(below)), home.join("disk").join(below));
         }
+    }
+
+    /// Git is forced only if nothing else would be lost.
+    #[test]
+    fn a_prepared_file_in_a_read_only_directory_goes_with_the_worktree_but_not_with_a_change() {
+        let home = TempHome::new();
+        let repo = TestRepo::init(home.path().join("repo"));
+        repo.write("code", "x").commit("one");
+        let worktree = home.path().join("worktree");
+        repo.git(&["worktree", "add", "-q", worktree.to_str().unwrap()]);
+        let mods = worktree.join("mods");
+        fs::create_dir(&mods).unwrap();
+        fs::write(mods.join("file"), "x").unwrap();
+        fs::set_permissions(&mods, fs::Permissions::from_mode(0o500)).unwrap();
+        let git = TaskGit::open(&worktree, home.path().join("index")).unwrap();
+        let prepared = [PathBuf::from("mods/file")];
+        let remove = || remove_worktree(repo.path(), &worktree, Some(&git), &prepared, None);
+
+        fs::write(worktree.join("code"), "changed").unwrap();
+        let error = remove().unwrap_err().to_string();
+        assert!(error.contains("uncommitted changes"), "{error}");
+        assert!(mods.join("file").exists());
+
+        fs::write(worktree.join("code"), "x").unwrap();
+        assert_eq!(remove().unwrap(), None);
+        assert!(!worktree.exists());
     }
 
     #[test]

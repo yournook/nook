@@ -265,8 +265,9 @@ async fn a_cancelled_task_never_starts_and_the_next_one_takes_the_slot() {
     let repo = fixture.repo.path();
     let nook = NookDir::new(fixture.home.nook_dir());
     let lock = nook.project_lock(&fixture.project);
-    let cleaned =
-        worktree::clean(&mut fixture.store, &lock, repo, second.id, "main", None).unwrap();
+    let (id, index) = (second.id, nook.task_index(&fixture.project, second.id));
+    let cleaned = worktree::clean(&mut fixture.store, &lock, repo, index, id, "main", None);
+    let cleaned = cleaned.unwrap();
     assert_eq!(cleaned.outcome, Outcome::Cancelled);
     fixture.open_gate();
     fixture.wait_for(&[Error, Cleaned, Error]).await;

@@ -208,6 +208,7 @@ async fn cleaning_a_task_keeps_its_logs() {
         &mut ended.store,
         &ended.lock,
         ended.repo.path(),
+        ended.home.path().join("index"),
         ended.task.id,
         "main",
         None,

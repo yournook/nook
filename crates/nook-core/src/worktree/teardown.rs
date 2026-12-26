@@ -8,14 +8,13 @@ use tokio::process::Command;
 use tokio::runtime::Handle;
 
 use super::away;
-use super::clean::{check_no_changes, remove_worktree};
+use super::clean::{check_no_changes, not_removed, remove_worktree};
 use super::protocol::Problems;
 use super::rest::Keeper;
 use crate::Error;
 use crate::config;
 use crate::environment::Environment;
 use crate::error::{describe, describe_exit};
-use crate::git::git;
 use crate::left;
 use crate::limit;
 use crate::paths::NookDir;
@@ -25,7 +24,7 @@ use crate::store::EventStore;
 use crate::supervisor::Supervisor;
 use crate::task::Task;
 use crate::task_dir;
-use crate::task_git::{dir_of, gitlinks};
+use crate::task_git::TaskGit;
 use crate::task_log::{self, Step};
 
 /// What happens in and around the worktree of a task before it is removed, as the counterpart
@@ -57,6 +56,8 @@ pub struct Teardown<'a> {
 /// Without a teardown, this is [`remove_worktree`]. The teardown does not run in a worktree
 /// that cannot be removed, because the task then stays and still needs what it deletes.
 ///
+/// `git` is that of the worktree, or `None` if its directory is gone.
+///
 /// Must be called where it may block, with a Tokio runtime, and by the holder of the
 /// [`ProjectLock`](crate::lock::ProjectLock).
 ///
@@ -69,19 +70,20 @@ pub(super) fn tear_down(
     store: &mut EventStore,
     repo: &Path,
     task: &Task,
+    git: Option<&TaskGit>,
     untracked_prepared: &[PathBuf],
     teardown: Option<&Teardown<'_>>,
 ) -> Result<Problems, Error> {
     let worktree = &task.worktree;
     let keeper = teardown.map(|teardown| teardown.keeper(task));
-    let remove = || remove_worktree(repo, worktree, untracked_prepared, keeper);
+    let remove = || remove_worktree(repo, worktree, git, untracked_prepared, keeper);
     let Some(teardown) = teardown else {
         return remove().map(|left| Problems {
             teardown_failure: None,
             left,
         });
     };
-    if !worktree.exists() {
+    let Some(git) = git else {
         let left = remove()?;
         // It can have run before, if Nook was killed while it removed the worktree.
         let why =
@@ -91,8 +93,8 @@ pub(super) fn tear_down(
             teardown_failure,
             left,
         });
-    }
-    check_removable(worktree, untracked_prepared)?;
+    };
+    check_removable(git, untracked_prepared)?;
     let teardown_failure = match &teardown.config {
         Some(config) => teardown.run(config, store, task)?,
         None => None,
@@ -101,7 +103,7 @@ pub(super) fn tear_down(
     if teardown.config.is_none() {
         // Somebody can have written in it meanwhile. After a teardown, everything of the task is
         // committed, so only what that left is lost.
-        check_removable(worktree, untracked_prepared)?;
+        check_removable(git, untracked_prepared)?;
     }
     let left = away::remove(repo, worktree, teardown.keeper(task))?;
     Ok(Problems {
@@ -110,34 +112,26 @@ pub(super) fn tear_down(
     })
 }
 
-/// Fails if removing `worktree` by force could lose something, or would fail:
+/// Fails if removing the worktree of `git` by force could lose something, or would fail:
 ///
 /// - Something other than the paths `untracked_prepared` is not committed. The user can have
 ///   changed it since the caller looked.
 /// - A submodule was filled in. Its commits may be nowhere else.
 /// - The user locked the worktree.
-pub(super) fn check_removable(
-    worktree: &Path,
-    untracked_prepared: &[PathBuf],
-) -> Result<(), Error> {
-    check_no_changes(worktree, &untracked_prepared.iter().cloned().collect())?;
-    let refused = |why: &str| {
-        Err(Error::other(format!(
-            "the worktree {} was not removed, because {why}",
-            worktree.display()
-        )))
-    };
-    let git_dir = dir_of(worktree, "--git-dir")?;
+pub(super) fn check_removable(git: &TaskGit, untracked_prepared: &[PathBuf]) -> Result<(), Error> {
+    let prepared = untracked_prepared.iter().cloned().collect();
+    let submodules = check_no_changes(git, &prepared)?.submodules;
+    let (worktree, git_dir) = (git.worktree(), git.git_dir());
     if git_dir.join("locked").exists() {
-        return refused("it is locked; unlock it with git worktree unlock");
+        let why = "it is locked; unlock it with git worktree unlock";
+        return Err(not_removed(worktree, why));
     }
-    let files = git(worktree, ["ls-files", "--stage", "-z"]).text()?;
-    let is_filled_in = gitlinks(&files).any(|(path, _)| worktree.join(path).join(".git").exists());
+    let mut submodules = submodules.iter().map(|path| worktree.join(path));
+    let is_filled_in = submodules.any(|submodule| submodule.join(".git").exists());
     if is_filled_in || git_dir.join("modules").exists() {
-        return refused(
-            "it has submodules, whose commits would be lost; if you do not need them, remove it \
-             with git worktree remove --force, without the teardown",
-        );
+        let why = "it has submodules, whose commits would be lost; if you do not need them, \
+                   remove it with git worktree remove --force, without the teardown";
+        return Err(not_removed(worktree, why));
     }
     Ok(())
 }
@@ -228,13 +222,12 @@ impl Teardown<'_> {
     }
 
     /// Removes what is left of `task`, whose worktree is gone: its processes, its temporary
-    /// files, unless a process [still needs them](left::remove::remove_temporary), and the note
-    /// that its setup has to run again. Does nothing if it is gone too.
+    /// files, unless something [can still need them](left::remove::NeededBy), and the note that its setup has to run again. Does nothing if it is gone too.
     pub(super) fn remove_rest(&self, store: &EventStore, task: &Task) {
         // Usually there is none.
         let _ = fs::remove_file(self.nook.setup_again(self.project, task.id));
-        let nothing_runs = left::remove::stop_left(self.nook, self.project, store, task);
-        left::remove::remove_temporary(self.nook, self.project, task.id.into(), nothing_runs);
+        let needed_by = left::remove::stop_left(self.nook, self.project, store, task);
+        left::remove::remove_temporary(self.nook, self.project, task.id.into(), needed_by);
     }
 }
 
@@ -335,7 +328,8 @@ mod tests {
         let repo = TestRepo::init(home.path().join("repo"));
         repo.write("code", "x\n");
         repo.commit("initial commit");
-        let check = || check_removable(repo.path(), &[PathBuf::from(".env")]);
+        let git = TaskGit::open(repo.path(), home.path().join("index")).unwrap();
+        let check = || check_removable(&git, &[PathBuf::from(".env")]);
         repo.write(".env", "TOKEN=1\n");
         check().unwrap();
 

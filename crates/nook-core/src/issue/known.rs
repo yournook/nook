@@ -164,6 +164,11 @@ pub struct IssueSync {
     pub last_read: Option<SystemTime>,
     /// Why something could not be read the last time, or `None` if everything was.
     pub problem: Option<String>,
+    /// Why no issue gets a task at all, such as because of an old Git, although the issues were
+    /// read. `None` if nothing is in the way, or if no issue is ready for one.
+    // An earlier version of Nook has stored it without this.
+    #[serde(default)]
+    pub no_tasks: Option<String>,
     /// The issues that would have a task if nothing kept them from it.
     pub left_out: Vec<LeftOut>,
     /// The circles in which issues or tasks would wait for each other, such as `#1 needs #2
@@ -178,6 +183,7 @@ impl IssueSync {
             label,
             last_read: None,
             problem: None,
+            no_tasks: None,
             left_out: Vec::new(),
             circles: Vec::new(),
         }

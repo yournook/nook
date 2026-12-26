@@ -169,8 +169,8 @@ impl App {
     }
 
     /// The project whose issues are shown and read. On the board of a group, that is one where
-    /// something waits for a person, or else one whose issues could not be read, or else one
-    /// whose issues Nook reads. That of the chosen card comes first.
+    /// something waits for a person, or else one whose issues could not be read or cannot get a
+    /// task, or else one whose issues Nook reads. That of the chosen card comes first.
     pub(crate) fn space_with_issues(&self) -> &Space {
         let shown = self.spaces.shown();
         // The dialog stays with the project that it was opened for.
@@ -184,7 +184,7 @@ impl App {
         let best = read.into_iter().min_by_key(|space| {
             let sync = space.live.issues();
             let waits = !sync.map_or_default(waiting).is_empty();
-            let failed = sync.is_some_and(|sync| sync.problem.is_some());
+            let failed = sync.is_some_and(|sync| sync.problem.is_some() || sync.no_tasks.is_some());
             (!waits, !failed)
         });
         best.unwrap_or(shown)
@@ -259,13 +259,20 @@ impl App {
                 _,
             ))
             | Err(problem) => problem,
-            Ok((_, changed)) => {
+            Ok((issues, changed)) => {
                 let tasks = match changed {
                     0 => "No task changed.".to_owned(),
                     1 => "1 task changed.".to_owned(),
                     count => format!("{count} tasks changed."),
                 };
-                let said = Bottom::done(format!("Read the issues. {tasks}"));
+                let said = format!("Read the issues. {tasks}");
+                let said = match issues.no_tasks {
+                    None => Bottom::done(said),
+                    Some(why) => {
+                        let why = one_line(&why);
+                        Bottom::Wrong(format!("{said} No issue gets a task: {why}"))
+                    }
+                };
                 return self.tell_about(project, said);
             }
         };

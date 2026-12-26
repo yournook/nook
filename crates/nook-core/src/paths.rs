@@ -37,6 +37,8 @@
 //! ├── tmp/<project>/
 //! │   ├── <task-id>/                # the TMPDIR of a task, until its worktree is gone and
 //! │   │                                # no process that the task started needs it
+//! │   ├── <task-id>.gitconfig       # keeps the Git of its agent from pushing, as long
+//! │   │                                # as the directory is there
 //! │   └── trial/<number>/           # the same for each trial of the gates; all go together
 //! ├── trials/<project>/             # while its gates are tried: what a task has
 //! │                                    # in projects/ and worktrees/
@@ -269,6 +271,14 @@ impl NookDir {
         self.tmp().join(project.as_str()).join(id.to_string())
     }
 
+    /// The configuration that the Git of the agent of task `id` reads first. Whatever can still
+    /// need [the temporary files](Self::task_tmp) can need it too, so it goes with them. It is
+    /// next to them, because an agent may delete everything in its `TMPDIR`.
+    #[must_use]
+    pub(crate) fn git_config_of_agent(&self, project: &ProjectName, id: TaskId) -> PathBuf {
+        self.task_tmp(project, id).with_added_extension("gitconfig")
+    }
+
     /// The directory that has a directory for the temporary files of each project.
     pub(crate) fn tmp(&self) -> PathBuf {
         self.root.join("tmp")
@@ -346,6 +356,10 @@ mod tests {
         assert_eq!(
             nook.setup_again(&project, TaskId::new(7).unwrap()),
             Path::new("/n/projects/app/setup-7")
+        );
+        assert_eq!(
+            nook.git_config_of_agent(&project, TaskId::new(7).unwrap()),
+            Path::new("/n/tmp/app/7.gitconfig")
         );
         assert_eq!(
             nook.during(&project, TaskId::new(7).unwrap(), 2),

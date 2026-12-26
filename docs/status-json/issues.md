@@ -8,6 +8,7 @@
 | `label` | string | The label that the issues have. |
 | `last_read_ms` | number or null | When Nook last read the whole list, in milliseconds since 1970 in UTC, or null if it has not yet. |
 | `problem` | string or null | Why Nook could not read all it asked for the last time, or null if it could. The wording can change. |
+| `no_tasks` | string or null | Why no issue gets a task, although Nook read them: Git is [too old](../install.md#where-it-runs). It is said here once, and these issues are not in `left_out`. Null if nothing is in the way, or if no issue was ready for a task. If Nook could not read the issues after that, this is as old as the last list. The wording can change. |
 | `left_out` | array | The open issues with the label that would have a task if nothing kept them from it. |
 | `circles` | array | The circles in which issues, or tasks because of their issues, would wait for each other, each as a text such as `#7 needs #9 needs #7`. What their tasks wait for stays as it was. |
 

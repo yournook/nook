@@ -98,7 +98,7 @@ struct Output<'a, T> {
 struct List {
     tasks: Vec<TaskReport>,
     next: Option<Next>,
-    issues: Option<IssueSync>,
+    issues: Option<Box<IssueSync>>,
     stop: Option<Box<Stop>>,
 }
 
@@ -257,8 +257,8 @@ fn list(daemon: &Address, project: &str, tasks: &[TaskReport], next: Option<&Nex
     text
 }
 
-/// When the issues on GitHub were read last, and why not later. After that, those that have
-/// no task, and why.
+/// When the issues on GitHub were read last, and why not later. After that, why none of them gets
+/// a task, or those that have none, and why.
 pub fn issues_text(issues: &IssueSync, now: SystemTime) -> String {
     let read = match issues.last_read {
         Some(time) => format!("read {} ago", age(time, now)),
@@ -266,6 +266,9 @@ pub fn issues_text(issues: &IssueSync, now: SystemTime) -> String {
     };
     let problem = { issues.problem.as_ref() }
         .map_or_else(String::new, |problem| format!(", {}", one_line(problem)));
+    let no_tasks = { issues.no_tasks.as_ref() }.map_or_else(String::new, |why| {
+        format!("  no issue gets a task: {}\n", one_line(why))
+    });
     let left_out = issues.left_out.iter().map(|issue| {
         [
             format!("#{}", issue.number),
@@ -278,7 +281,7 @@ pub fn issues_text(issues: &IssueSync, now: SystemTime) -> String {
         format!("  in a circle: {circle}; what their tasks wait for stays as it was\n")
     });
     format!(
-        "issues labeled \"{}\": {read}{problem}\n{}{}",
+        "issues labeled \"{}\": {read}{problem}\n{no_tasks}{}{}",
         one_line(&issues.label),
         circles.collect::<String>(),
         table("  ", &left_out.collect::<Vec<_>>())
@@ -1057,8 +1060,9 @@ mod tests {
     #[test]
     fn the_text_about_the_issues_says_when_they_were_read_and_which_have_no_task() {
         let read = UNIX_EPOCH + Duration::from_hours(1);
-        let text = |last_read, problem: Option<&str>, left_out: Vec<_>| {
+        let with = |last_read, problem: Option<&str>, no_tasks: Option<&str>, left_out: Vec<_>| {
             let issues = IssueSync {
+                no_tasks: no_tasks.map(str::to_owned),
                 circles: { left_out.iter() }
                     .take(1)
                     .map(|_| "#7 needs #12 needs #7".to_owned())
@@ -1071,6 +1075,11 @@ mod tests {
             };
             issues_text(&issues, read + Duration::from_mins(4))
         };
+        let text = |last_read, problem, left_out| with(last_read, problem, None, left_out);
+        assert_eq!(
+            with(Some(read), None, Some("Git is\ntoo old"), Vec::new()),
+            "issues labeled \"nook\": read 4m ago\n  no issue gets a task: Git is too old\n"
+        );
         assert_eq!(
             text(Some(read), Some("no\nanswer"), Vec::new()),
             "issues labeled \"nook\": read 4m ago, no answer\n"

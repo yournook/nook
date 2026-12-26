@@ -243,7 +243,7 @@ impl TaskRun<'_> {
                         kept => kept?,
                     }
                 }
-                Ok((before, environment_of_agent(own, task).await?))
+                Ok((before, self.environment_of_agent(own, task).await?))
             };
             let cancel = self.interruption();
             let ready = agent::get_ready(self.supervisor, store, &mut run, talks, cancel, look);
@@ -615,6 +615,20 @@ impl TaskRun<'_> {
             .map_err(|error| Error::failed(format!("could not delete {}", note.display()), error))
     }
 
+    /// `environment` for the agent of `task`, in which Git does not push. The setup, the checks, and
+    /// Nook itself do not get it.
+    async fn environment_of_agent(
+        &self,
+        environment: &Environment,
+        task: &Task,
+    ) -> Result<Environment, Error> {
+        let (environment, worktree) = (environment.clone(), task.worktree.clone());
+        let first = self.nook.git_config_of_agent(self.project, task.id);
+        spawn_blocking(move || without_push(&environment, &worktree, &first))
+            .await
+            .expect("reading the remotes does not panic")
+    }
+
     /// The agent of an earlier run may have changed what the worktree points to, so
     /// that is compared with the repository.
     async fn look_before(&self, task: &Task) -> Result<Before, Error> {
@@ -879,18 +893,6 @@ impl TaskRun<'_> {
     fn interruption(&self) -> impl Future<Output = ()> + use<> {
         interruption(self.interrupted.clone())
     }
-}
-
-/// `environment` for the agent of `task`, in which Git does not push. The setup, the checks, and Nook
-/// itself do not get it.
-async fn environment_of_agent(
-    environment: &Environment,
-    task: &Task,
-) -> Result<Environment, Error> {
-    let (environment, worktree) = (environment.clone(), task.worktree.clone());
-    spawn_blocking(move || without_push(&environment, &worktree))
-        .await
-        .expect("reading the remotes does not panic")
 }
 
 /// Gives each gate of `loaded` its limit in `given`, if the user gave it one.

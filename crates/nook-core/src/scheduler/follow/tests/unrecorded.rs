@@ -42,16 +42,17 @@ impl Fixture {
     /// Lets a person make a worktree at the place of that of task 2, which needs task 1 and waits
     /// for it. Then task 2 starts. Returns it once it has ended.
     async fn start_where_somebody_else_works(&self) -> Task {
-        let go = self.home.path().join("go");
-        let wait = wait_until_exists(&format!("'{}'", go.display()));
-        self.request_after(&[], &format!("{wait}; echo mine > code"))
-            .await;
+        // Git can fail if it makes two worktrees at once, and a branch that appears while an agent
+        // works fails its task. So no task runs meanwhile.
+        let stop = self.scheduler.stop_project(project(), None, false);
+        stop.await.unwrap();
+        self.request_after(&[], "echo mine > code").await;
         self.request_after(&[1], MORE).await;
         let worktree = self.store().task(id(2)).unwrap().worktree;
         let path = worktree.to_str().unwrap();
         let add = ["worktree", "add", "-q", "-b", "nook/2", path];
         self.repo.git(&add);
-        fs::write(go, "").unwrap();
+        self.scheduler.start_project(project()).await.unwrap();
         self.scheduler.wait(&project(), id(2)).await.unwrap()
     }
 

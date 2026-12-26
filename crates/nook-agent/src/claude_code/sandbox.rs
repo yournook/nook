@@ -5,6 +5,7 @@
 
 use std::collections::BTreeMap;
 use std::ffi::{OsStr, OsString};
+use std::path::Path;
 
 use serde_json::{Map, Value, json};
 
@@ -19,6 +20,9 @@ pub(super) const PROGRAMS: [(&str, &str); 2] = [("bwrap", "bubblewrap"), ("socat
 /// connect there and not to a port. `/tmp` is a link to `/private/tmp` there, and one of the two
 /// paths opens a socket for both.
 const DATABASES: [&str; 2] = ["/tmp/.s.PGSQL.5432", "/tmp/mysql.sock"];
+
+/// The variable with the file of Nook that keeps the Git of the agent from pushing.
+const GIT_CONFIG: &str = "GIT_CONFIG_SYSTEM";
 
 /// Turns the sandbox on in `settings`, which can have settings of the user for it. The agent has
 /// the variables `environment`.
@@ -55,6 +59,11 @@ pub(super) fn turn_on(
         "`sandbox.filesystem.allowWrite` is in its settings: name these directories in \
          `sandbox_write` of its [[agent]] instead",
     )?;
+    if let Some(first) = environment.get(OsStr::new(GIT_CONFIG)) {
+        // Git ends with an error if it is there and cannot be read. The user can have closed a
+        // directory around it with `denyRead`, also in settings that Nook does not see.
+        add_path(filesystem, "allowRead", &real(Path::new(first)))?;
+    }
     let network = object_in(own, "network", "sandbox.network")?;
     set(
         network,
@@ -94,10 +103,14 @@ pub(super) fn open_temporary(
     let filesystem = object_in(own, "filesystem", "sandbox.filesystem")?;
     // The system compares paths without links.
     let dir = real(temporary.dir);
-    for (key, path) in [("denyWrite", dir.join(temporary.mark)), ("allowWrite", dir)] {
-        let path = { path.to_str() }.ok_or("the path of its temporary files is not UTF-8")?;
-        list_in(filesystem, key, "sandbox.filesystem")?.push(path.into());
-    }
+    add_path(filesystem, "denyWrite", &dir.join(temporary.mark))?;
+    add_path(filesystem, "allowWrite", &dir)
+}
+
+/// Adds `path` to the list `key` in `filesystem`, which can have paths of the user.
+fn add_path(filesystem: &mut Map<String, Value>, key: &str, path: &Path) -> Result<(), String> {
+    let path = { path.to_str() }.ok_or("the path of its temporary files is not UTF-8")?;
+    list_in(filesystem, key, "sandbox.filesystem")?.push(path.into());
     Ok(())
 }
 
@@ -272,6 +285,40 @@ mod tests {
             refused,
             "`sandbox.filesystem.denyWrite` in its settings is not a list"
         );
+    }
+
+    /// Many people close their home and open only the worktree.
+    #[test]
+    fn git_can_read_the_file_of_nook_also_if_the_user_closed_the_directory_around_it() {
+        let root = std::env::temp_dir().join(format!("nook-claude-git-{}", std::process::id()));
+        fs::create_dir_all(root.join("tmp")).unwrap();
+        fs::write(root.join("tmp/7.gitconfig"), "").unwrap();
+        symlink("tmp", root.join("link")).unwrap();
+        let file = root.canonicalize().unwrap().join("tmp/7.gitconfig");
+        let environment = BTreeMap::from([(
+            "GIT_CONFIG_SYSTEM".into(),
+            root.join("link/7.gitconfig").into(),
+        )]);
+        let read_with = |filesystem: Value| {
+            let own = json!({ "sandbox": { "filesystem": filesystem } });
+            let mut settings = own.as_object().unwrap().clone();
+            turn_on(&mut settings, &Sandbox::default(), &environment)?;
+            Ok(settings["sandbox"]["filesystem"].clone())
+        };
+        let alone = read_with(json!({}));
+        let own = read_with(json!({ "denyRead": ["~/"], "allowRead": ["."] }));
+        let wrong = read_with(json!({ "allowRead": "." }));
+        fs::remove_dir_all(&root).unwrap();
+
+        assert_eq!(alone, Ok(json!({ "allowWrite": [], "allowRead": [file] })));
+        let expected = json!({
+            "allowWrite": [],
+            "denyRead": ["~/"],
+            "allowRead": [".", file],
+        });
+        assert_eq!(own, Ok(expected));
+        let why = "`sandbox.filesystem.allowRead` in its settings is not a list";
+        assert_eq!(wrong, Err(why.to_owned()));
     }
 
     #[test]

@@ -53,6 +53,7 @@ mod issue_report;
 mod leftovers;
 mod next_start;
 mod note_issue;
+mod old_git;
 mod plan_issues;
 mod project;
 mod projects;

@@ -2,6 +2,7 @@
 
 mod asked;
 mod queue;
+mod reach;
 
 use std::fmt::Write as _;
 use std::time::{Duration, SystemTime};
@@ -11,7 +12,7 @@ use clap::Args;
 use nook_core::config::OnFail;
 use nook_core::event::{
     CheckOutcome, CheckResult, Decider, Decision, DiffSummary, FileChange, MadeEntry, PullRequest,
-    Risk, Subject, Verdict,
+    Risk, Signal, Subject, Verdict,
 };
 use nook_core::issue::known::IssueSync;
 use nook_core::limit;
@@ -21,6 +22,7 @@ use nook_core::project::{DisplayName, Project, ProjectName};
 use nook_core::protocol::{Request, Response};
 use nook_core::pull_request::{Problem, PullRequestState, PullRequestStatus, Readiness};
 use nook_core::queue::Next;
+use nook_core::reach::Reach;
 use nook_core::requests::AskedPart;
 use nook_core::status::{
     AgentReport, LeftRunning, Operations, StartedAt, StepLog, TaskDetails, TaskReport,
@@ -49,8 +51,9 @@ pub const JSON_VERSION: u32 = 2;
 /// open or closed, shows the agent, the scope, each part of what the task was asked, the
 /// whole text that the agent got if it differs, the arguments and variables that Nook added
 /// for its kind, how many operations the agent told Nook about and how many of them were
-/// refused, the notes that it left for you, the check results, what a step left running,
-/// why the task needs review, the changed files, and the log files of that task.
+/// refused, what it could read of other projects, the notes that it left for you, the check
+/// results, what a step left running, why the task needs review, the changed files, and the log
+/// files of that task.
 /// `nook task message` prints the last message of the agent.
 ///
 /// The reason of a failed task that Nook retries by itself ends with when that is. With its ID,
@@ -101,7 +104,7 @@ struct Output<'a, T> {
 struct List {
     tasks: Vec<TaskReport>,
     next: Option<Next>,
-    issues: Option<IssueSync>,
+    issues: Option<Box<IssueSync>>,
     stop: Option<Box<Stop>>,
 }
 
@@ -260,8 +263,8 @@ fn list(daemon: &Address, project: &str, tasks: &[TaskReport], next: Option<&Nex
     text
 }
 
-/// When the issues on GitHub were read last, and why not later. After that, those that have
-/// no task, and why.
+/// When the issues on GitHub were read last, and why not later. After that, why none of them gets
+/// a task, or those that have none, and why.
 pub fn issues_text(issues: &IssueSync, now: SystemTime) -> String {
     let read = match issues.last_read {
         Some(time) => format!("read {} ago", age(time, now)),
@@ -269,6 +272,9 @@ pub fn issues_text(issues: &IssueSync, now: SystemTime) -> String {
     };
     let problem = { issues.problem.as_ref() }
         .map_or_else(String::new, |problem| format!(", {}", one_line(problem)));
+    let no_tasks = { issues.no_tasks.as_ref() }.map_or_else(String::new, |why| {
+        format!("  no issue gets a task: {}\n", one_line(why))
+    });
     let left_out = issues.left_out.iter().map(|issue| {
         [
             format!("#{}", issue.number),
@@ -281,7 +287,7 @@ pub fn issues_text(issues: &IssueSync, now: SystemTime) -> String {
         format!("  in a circle: {circle}; what their tasks wait for stays as it was\n")
     });
     format!(
-        "issues labeled \"{}\": {read}{problem}\n{}{}",
+        "issues labeled \"{}\": {read}{problem}\n{no_tasks}{}{}",
         one_line(&issues.label),
         circles.collect::<String>(),
         table("  ", &left_out.collect::<Vec<_>>())
@@ -420,6 +426,7 @@ fn details(daemon: &Address, details: &TaskDetails, now: SystemTime) -> String {
         issue: _,
         issue_change: _,
         scope: _,
+        reach: _,
         agent_prompt: _,
         agent_runs,
         asked,
@@ -464,34 +471,7 @@ fn details(daemon: &Address, details: &TaskDetails, now: SystemTime) -> String {
         text += &section(&format!("risk {}", risk.level), &risk_rules(risk));
     }
     if !signals.is_empty() {
-        let rows: Vec<_> = signals
-            .iter()
-            .flat_map(|signal| {
-                let below: Vec<String> = match &signal.subject {
-                    Some(Subject::MovedTests { tests }) => {
-                        tests.iter().map(ToString::to_string).collect()
-                    }
-                    Some(Subject::Refs { refs }) => refs.iter().map(ToString::to_string).collect(),
-                    _ => Vec::new(),
-                };
-                let detail = match &signal.subject {
-                    Some(subject) if below.is_empty() => format!("{subject}: {}", signal.detail),
-                    _ => signal.detail.clone(),
-                };
-                let log = match &signal.subject {
-                    Some(Subject::Check { name }) => check_log(details, name),
-                    _ => None,
-                };
-                let output =
-                    log.map_or_else(String::new, |log| format!(", see {}", log_files(log)));
-                let row = [signal.kind.as_str().to_owned(), one_line(&detail) + &output];
-                let below = below
-                    .into_iter()
-                    .map(|line| [String::new(), format!("  {}", one_line(&line))]);
-                [row].into_iter().chain(below)
-            })
-            .collect();
-        text += &section("signals", &rows);
+        text += &section("signals", &signal_rows(details, signals));
     }
     if !pulled.is_empty() {
         let rows: Vec<_> = { pulled.iter() }
@@ -507,6 +487,36 @@ fn details(daemon: &Address, details: &TaskDetails, now: SystemTime) -> String {
     }
     text += &logs_section(logs);
     text
+}
+
+/// The rows about `signals`, each with what it is about below it.
+fn signal_rows(details: &TaskDetails, signals: &[Signal]) -> Vec<[String; 2]> {
+    signals
+        .iter()
+        .flat_map(|signal| {
+            let below: Vec<String> = match &signal.subject {
+                Some(Subject::MovedTests { tests }) => {
+                    tests.iter().map(ToString::to_string).collect()
+                }
+                Some(Subject::Refs { refs }) => refs.iter().map(ToString::to_string).collect(),
+                _ => Vec::new(),
+            };
+            let detail = match &signal.subject {
+                Some(subject) if below.is_empty() => format!("{subject}: {}", signal.detail),
+                _ => signal.detail.clone(),
+            };
+            let log = match &signal.subject {
+                Some(Subject::Check { name }) => check_log(details, name),
+                _ => None,
+            };
+            let output = log.map_or_else(String::new, |log| format!(", see {}", log_files(log)));
+            let row = [signal.kind.as_str().to_owned(), one_line(&detail) + &output];
+            let below = below
+                .into_iter()
+                .map(|line| [String::new(), format!("  {}", one_line(&line))]);
+            [row].into_iter().chain(below)
+        })
+        .collect()
 }
 
 /// The log files of each step, or nothing if there is none.
@@ -530,6 +540,7 @@ fn facts(daemon: &Address, details: &TaskDetails, now: SystemTime) -> Vec<[Strin
         interactive,
         issue,
         scope,
+        reach,
         start,
         commit,
         runs,
@@ -589,6 +600,7 @@ fn facts(daemon: &Address, details: &TaskDetails, now: SystemTime) -> Vec<[Strin
         ("issue now", details.about_issue()),
         ("not on issue", details.issue_write_failed.clone()),
         ("scope", (!patterns.is_empty()).then(|| patterns.join(", "))),
+        ("reads", reach.as_ref().map(Reach::describe)),
         ("commit", commit.clone()),
         // The pull request, what GitHub says about it, and why it says nothing newer.
         (
@@ -713,6 +725,7 @@ fn agent_sections(runs: &[AgentReport], asked: &[AskedPart]) -> String {
             let rows: Vec<_> = rows.iter().map(|added| [one_line(added)]).collect();
             text += &section(&format!("added by Nook for the agent{of_run}"), &rows);
         }
+        text += &reach::repositories(run.repositories.as_ref(), &of_run);
         let session = run.session.as_deref().map(one_line);
         let told = [
             ("operations", operations(&run.operations)),
@@ -1146,8 +1159,9 @@ mod tests {
     #[test]
     fn the_text_about_the_issues_says_when_they_were_read_and_which_have_no_task() {
         let read = UNIX_EPOCH + Duration::from_hours(1);
-        let text = |last_read, problem: Option<&str>, left_out: Vec<_>| {
+        let with = |last_read, problem: Option<&str>, no_tasks: Option<&str>, left_out: Vec<_>| {
             let issues = IssueSync {
+                no_tasks: no_tasks.map(str::to_owned),
                 circles: { left_out.iter() }
                     .take(1)
                     .map(|_| "#7 needs #12 needs #7".to_owned())
@@ -1160,6 +1174,11 @@ mod tests {
             };
             issues_text(&issues, read + Duration::from_mins(4))
         };
+        let text = |last_read, problem, left_out| with(last_read, problem, None, left_out);
+        assert_eq!(
+            with(Some(read), None, Some("Git is\ntoo old"), Vec::new()),
+            "issues labeled \"nook\": read 4m ago\n  no issue gets a task: Git is too old\n"
+        );
         assert_eq!(
             text(Some(read), Some("no\nanswer"), Vec::new()),
             "issues labeled \"nook\": read 4m ago, no answer\n"
@@ -1194,6 +1213,7 @@ mod tests {
             agent: "claude".to_owned(),
             account: None,
             has_account: false,
+            repositories: None,
             resumed: false,
             prompt: None,
             agent_prompt: None,
@@ -1277,6 +1297,7 @@ mod tests {
             agent: "claude".to_owned(),
             account: None,
             has_account: false,
+            repositories: None,
             resumed: false,
             prompt: Some("Fix it".to_owned()),
             agent_prompt: None,
@@ -1331,6 +1352,7 @@ mod tests {
             agent: "claude".to_owned(),
             account: None,
             has_account: false,
+            repositories: None,
             prompt: None,
             agent_prompt: None,
             resumed: false,

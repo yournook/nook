@@ -136,6 +136,7 @@ impl Fixture {
                 after: Vec::new(),
                 blocked_by: Vec::new(),
                 priority: Priority::Normal,
+                reach: None,
             }
         };
         let task = self.store().create_task(created);

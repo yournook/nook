@@ -57,7 +57,7 @@ One minute after the limit is over, Nook resumes the task. Until then it is in t
 ![The board with a task that stopped at its usage limit, and says when it resumes](../images/terminal-ui/limit-board.svg)
 
 - **This is no automatic retry.** It needs no `[retry]` in a `nook.toml`, and it does not count as one.
-- **The agent goes on in its conversation,** and is told that the limit is over. If the conversation cannot go on, the agent starts a new one and gets what you asked for before. The details and `nook status 1` say why.
+- **The agent goes on in its conversation,** and is told that the limit is over. If the conversation cannot go on, the agent starts a new one and gets what you asked for before. If the agent finds that out only after it has started, and a Git setting, a hook, or the default branch changed by then, the task ends in an Error instead. The details and `nook status 1` say why.
 - **It waits for a slot** like every other task. If several tasks wait for the same limit, the free slots and [the priorities](../task-model.md#which-task-is-next) decide which one goes on first.
 - **In a stopped project, nothing resumes.** What was due meanwhile goes on after the start, in the usual order.
 - **The time is that of the machine that the daemon runs on,** shown in your time zone, also with `nook --host`. If that machine slept, the task goes on after it wakes.

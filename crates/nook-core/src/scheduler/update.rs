@@ -23,14 +23,18 @@ impl Scheduler {
     ///
     /// # Errors
     ///
-    /// Fails if the task did not start from the changes of another one or has them all, if
-    /// they conflict, which is recorded so that a fix can solve it, if one of the earlier
+    /// Fails if Git is too old, if the task did not start from the changes of another one or
+    /// has them all, if they conflict, which is recorded so that a fix can solve it, if one of the earlier
     /// tasks is not done, if the task is not Needs review, Passed, or Failed or a person
     /// rejected it, and as [`Scheduler::recheck`] does.
     pub async fn update(&self, project: ProjectName, id: TaskId) -> Result<Task, Error> {
         let reason = "the user asked for the new changes of the tasks that it needs";
-        self.blocking(move |this| this.bring_up_to_date(&project, id, reason))
-            .await
+        self.blocking(move |this| {
+            let (_, loaded) = load_project(&this.0.nook, &project)?;
+            this.ensure_git(&loaded.config)?;
+            this.bring_up_to_date(&project, id, reason)
+        })
+        .await
     }
 
     /// Does what [`Scheduler::update`] does, for this `reason`.
@@ -81,7 +85,7 @@ impl Scheduler {
                 return Err(refused);
             }
         };
-        self.run_again(project, id, |task, history, _, _| {
+        self.run_again_by_itself(project, id, |task, history, _, _| {
             ensure_updatable(task, history)?;
             let (now, _) = recheck::verified(id, history)?;
             if now != update.commit {

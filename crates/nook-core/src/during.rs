@@ -780,6 +780,7 @@ mod tests {
                 prompt: None,
                 conversation: None,
                 if_gone: None,
+                anew_because: None,
                 environment: &environment,
                 logs: &self.logs(),
                 hooks: &Hooks::new(&self.fixture.nook, stores.clone()),

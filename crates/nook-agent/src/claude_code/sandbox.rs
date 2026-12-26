@@ -5,6 +5,7 @@
 
 use std::collections::BTreeMap;
 use std::ffi::{OsStr, OsString};
+use std::path::Path;
 
 use serde_json::{Map, Value, json};
 
@@ -19,6 +20,9 @@ pub(super) const PROGRAMS: [(&str, &str); 2] = [("bwrap", "bubblewrap"), ("socat
 /// connect there and not to a port. `/tmp` is a link to `/private/tmp` there, and one of the two
 /// paths opens a socket for both.
 const DATABASES: [&str; 2] = ["/tmp/.s.PGSQL.5432", "/tmp/mysql.sock"];
+
+/// The variable with the file of Nook that keeps the Git of the agent from pushing.
+const GIT_CONFIG: &str = "GIT_CONFIG_SYSTEM";
 
 /// Turns the sandbox on in `settings`, which can have settings of the user for it. The agent has
 /// the variables `environment`.
@@ -55,6 +59,11 @@ pub(super) fn turn_on(
         "`sandbox.filesystem.allowWrite` is in its settings: name these directories in \
          `sandbox_write` of its [[agent]] instead",
     )?;
+    if let Some(first) = environment.get(OsStr::new(GIT_CONFIG)) {
+        // Git ends with an error if it is there and cannot be read. The user can have closed a
+        // directory around it with `denyRead`, also in settings that Nook does not see.
+        add_path(filesystem, "allowRead", &real(Path::new(first)))?;
+    }
     let network = object_in(own, "network", "sandbox.network")?;
     set(
         network,
@@ -94,14 +103,24 @@ pub(super) fn open_temporary(
     let filesystem = object_in(own, "filesystem", "sandbox.filesystem")?;
     // The system compares paths without links.
     let dir = real(temporary.dir);
-    for (key, path) in [("denyWrite", dir.join(temporary.mark)), ("allowWrite", dir)] {
-        let path = { path.to_str() }.ok_or("the path of its temporary files is not UTF-8")?;
-        let paths = filesystem.entry(key).or_insert_with(|| json!([]));
-        let paths = paths
-            .as_array_mut()
-            .ok_or_else(|| format!("`sandbox.filesystem.{key}` in its settings is not a list"))?;
-        paths.push(path.into());
-    }
+    add_path(filesystem, "denyWrite", &dir.join(temporary.mark))?;
+    add_path(filesystem, "allowWrite", &dir)
+}
+
+/// Adds `path` to the list `key` in `filesystem`, which can have paths of the user.
+fn add_path(filesystem: &mut Map<String, Value>, key: &str, path: &Path) -> Result<(), String> {
+    let path = { path.to_str() }.ok_or("the path of its temporary files is not UTF-8")?;
+    list_in(filesystem, key, "sandbox.filesystem")?.push(path.into());
+    Ok(())
+}
+
+/// Keeps commands from writing to `dirs`, in `settings` in which the sandbox is on. That counts
+/// for more than an opening for a directory around one of them.
+pub(super) fn close(settings: &mut Map<String, Value>, dirs: &[&str]) -> Result<(), String> {
+    let own = object_in(settings, "sandbox", "sandbox")?;
+    let filesystem = object_in(own, "filesystem", "sandbox.filesystem")?;
+    let closed = list_in(filesystem, "denyWrite", "sandbox.filesystem")?;
+    closed.extend(dirs.iter().map(|&dir| Value::from(dir)));
     Ok(())
 }
 
@@ -126,7 +145,7 @@ fn set(table: &mut Map<String, Value>, key: &str, value: Value, taken: &str) -> 
 
 /// The object `key` in `parent`, which is created if it is missing. `path` is its name for the
 /// user.
-fn object_in<'a>(
+pub(super) fn object_in<'a>(
     parent: &'a mut Map<String, Value>,
     key: &str,
     path: &str,
@@ -136,6 +155,20 @@ fn object_in<'a>(
         .or_insert_with(|| json!({}))
         .as_object_mut()
         .ok_or_else(|| format!("`{path}` in its settings is not an object"))
+}
+
+/// The list `key` in `parent`, which is created if it is missing. `path` is the name of `parent`
+/// for the user.
+pub(super) fn list_in<'a>(
+    parent: &'a mut Map<String, Value>,
+    key: &str,
+    path: &str,
+) -> Result<&'a mut Vec<Value>, String> {
+    parent
+        .entry(key)
+        .or_insert_with(|| json!([]))
+        .as_array_mut()
+        .ok_or_else(|| format!("`{path}.{key}` in its settings is not a list"))
 }
 
 #[cfg(test)]
@@ -226,6 +259,7 @@ mod tests {
                     mark: ".mark",
                 }),
                 worktree: "/w".as_ref(),
+                reads: &[],
                 files: "/n/files".as_ref(),
                 nook: "/nook".as_ref(),
             })
@@ -251,6 +285,40 @@ mod tests {
             refused,
             "`sandbox.filesystem.denyWrite` in its settings is not a list"
         );
+    }
+
+    /// Many people close their home and open only the worktree.
+    #[test]
+    fn git_can_read_the_file_of_nook_also_if_the_user_closed_the_directory_around_it() {
+        let root = std::env::temp_dir().join(format!("nook-claude-git-{}", std::process::id()));
+        fs::create_dir_all(root.join("tmp")).unwrap();
+        fs::write(root.join("tmp/7.gitconfig"), "").unwrap();
+        symlink("tmp", root.join("link")).unwrap();
+        let file = root.canonicalize().unwrap().join("tmp/7.gitconfig");
+        let environment = BTreeMap::from([(
+            "GIT_CONFIG_SYSTEM".into(),
+            root.join("link/7.gitconfig").into(),
+        )]);
+        let read_with = |filesystem: Value| {
+            let own = json!({ "sandbox": { "filesystem": filesystem } });
+            let mut settings = own.as_object().unwrap().clone();
+            turn_on(&mut settings, &Sandbox::default(), &environment)?;
+            Ok(settings["sandbox"]["filesystem"].clone())
+        };
+        let alone = read_with(json!({}));
+        let own = read_with(json!({ "denyRead": ["~/"], "allowRead": ["."] }));
+        let wrong = read_with(json!({ "allowRead": "." }));
+        fs::remove_dir_all(&root).unwrap();
+
+        assert_eq!(alone, Ok(json!({ "allowWrite": [], "allowRead": [file] })));
+        let expected = json!({
+            "allowWrite": [],
+            "denyRead": ["~/"],
+            "allowRead": [".", file],
+        });
+        assert_eq!(own, Ok(expected));
+        let why = "`sandbox.filesystem.allowRead` in its settings is not a list";
+        assert_eq!(wrong, Err(why.to_owned()));
     }
 
     #[test]

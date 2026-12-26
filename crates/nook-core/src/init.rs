@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::Error;
 use crate::config::{self, Kind, Sandbox, Settings};
-use crate::git::git;
+use crate::git::{ensure_new_enough, git};
 use crate::paths::NookDir;
 use crate::project::{self, DisplayName, Registration};
 
@@ -96,8 +96,10 @@ impl Proposal {
 ///
 /// # Errors
 ///
-/// Returns the errors of [`project::worktree_root`] and [`config::home_settings`].
+/// Fails if Git is too old, and returns the errors of [`project::worktree_root`] and
+/// [`config::home_settings`].
 pub fn propose(nook: &NookDir, dir: &Path) -> Result<Option<Proposal>, Error> {
+    ensure_new_enough(None)?;
     let root = project::worktree_root(dir)?;
     Ok(Proposal::new(&root, &config::home_settings(nook)?))
 }
@@ -128,15 +130,17 @@ pub struct Initialized {
 ///
 /// # Errors
 ///
-/// Returns the errors of [`project::worktree_root`], [`config::home_settings`],
-/// `choose`, and [`project::register`]. Nothing is registered then. Also fails, and
-/// writes nothing, if the repository is registered under another name than `name`.
+/// Fails if Git is too old, and returns the errors of [`project::worktree_root`],
+/// [`config::home_settings`], `choose`, and [`project::register`]. Nothing is registered
+/// then. Also fails, and writes nothing, if the repository is registered under another name
+/// than `name`.
 pub fn init(
     nook: &NookDir,
     dir: &Path,
     name: Option<DisplayName>,
     choose: impl FnOnce(&Proposal) -> io::Result<Option<Draft>>,
 ) -> Result<Initialized, Error> {
+    ensure_new_enough(None)?;
     let root = project::worktree_root(dir)?;
     let home = config::home_settings(nook)?;
     let path = root.join(config::CONFIG_FILE);

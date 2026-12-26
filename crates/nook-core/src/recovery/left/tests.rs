@@ -186,17 +186,28 @@ fn an_agent_that_was_cut_short_counts_as_failed() {
 }
 
 #[test]
-fn an_agent_that_the_user_talked_to_or_whose_settings_were_not_read_did_not_fail() {
+fn an_agent_that_the_user_talked_to_did_not_fail() {
     let mut talked = Fixture::new(true);
     talked.start_agent();
-    let mut not_read = Fixture::new(false);
-    not_read.change(Trigger::PreparationSucceeded);
+    let ended = talked.settle();
+    assert_eq!((ended.to, &*ended.reason), (TaskState::Error, NOT_KNOWN));
+    assert_eq!(ended.failure, None);
+}
 
-    for mut fixture in [talked, not_read] {
-        let ended = fixture.settle();
-        assert_eq!((ended.to, &*ended.reason), (TaskState::Error, NOT_KNOWN));
-        assert_eq!(ended.failure, None);
-    }
+/// Its conversation was gone, and the next one waits for the start of the project.
+#[test]
+fn an_agent_failed_also_if_the_next_one_had_not_started_yet() {
+    let mut left = Fixture::running();
+    left.store.forget_refs_read(left.id).unwrap();
+    // A person did that meanwhile.
+    left.change_setting();
+
+    let ended = left.settle();
+
+    assert_eq!((ended.to, &*ended.reason), (TaskState::Error, NOT_KNOWN));
+    assert_eq!(ended.failure, Some(Failure::Agent));
+    let run = left.store.history(left.id).unwrap().runs.pop().unwrap();
+    assert_eq!(run.ref_changes, []);
 }
 
 #[test]
@@ -359,7 +370,12 @@ fn a_task_at_a_limit_waits_for_a_person_if_something_may_be_wrong_with_its_workt
 fn a_setting_that_the_agent_changed_is_found() {
     let mut fixture = Fixture::running();
     fixture.change_setting();
-    fixture.settle();
+    // It could be compared, so the reason says nothing about that.
+    let ended = fixture.settle();
+    assert_eq!(
+        (&*ended.reason, ended.failure),
+        (NOT_KNOWN, Some(Failure::Agent))
+    );
     let run = fixture.store.history(fixture.id).unwrap().runs.pop();
     let changes = run.unwrap().ref_changes.into_iter();
     let names: Vec<_> = changes

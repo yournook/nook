@@ -51,6 +51,7 @@ pub mod prompt;
 pub mod protocol;
 pub mod pull_request;
 pub mod queue;
+pub mod reach;
 mod recheck;
 pub mod recovery;
 pub mod refs;

@@ -580,6 +580,7 @@ fn a_task_in_any_other_state_is_refused() {
                 after: Vec::new(),
                 blocked_by: Vec::new(),
                 priority: Priority::Normal,
+                reach: None,
             }
         };
         let id = fixture

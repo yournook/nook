@@ -22,8 +22,8 @@ const FREE_ROWS: u16 = 3;
 /// is shown, the keys, and an empty row above each of these two.
 const OTHER_ROWS: u16 = 7;
 
-/// Says in the second `row` of the board when the issues were read last, or why not, and
-/// how many of them wait for a person. Says nothing if Nook does not read them.
+/// Says in the second `row` of the board when the issues were read last, or why not, or why none
+/// gets a task, and how many of them wait for a person. Says nothing if Nook does not read them.
 pub(crate) fn line(app: &App, ui: &mut Ui<'_>, row: Rect) {
     let space = app.space_with_issues();
     let Some(sync) = space.live.issues() else {
@@ -65,7 +65,7 @@ pub(crate) fn line(app: &App, ui: &mut Ui<'_>, row: Rect) {
         "all".to_owned()
     };
     let ago = { sync.last_read }.map(|read| format!("read {} ago", age(read, app.clock)));
-    let read = match (&sync.problem, ago) {
+    let mut read = match (&sync.problem, ago) {
         (None, Some(ago)) => format!("{issues} {ago}"),
         (None, None) => format!("{issues} not read yet"),
         (Some(problem), ago) => {
@@ -74,6 +74,11 @@ pub(crate) fn line(app: &App, ui: &mut Ui<'_>, row: Rect) {
             format!("! {issues} {ago}: {}", one_line(problem))
         }
     };
+    // It is as old as the last list, so a newer problem goes before it.
+    if let (None, Some(why)) = (&sync.problem, &sync.no_tasks) {
+        dim = theme.fg(Hue::Red);
+        read = format!("! {read}, but none gets a task: {}", one_line(why));
+    }
     ui.put(row, &read, dim);
 }
 

@@ -233,7 +233,24 @@
         "why": "GitHub does not show it"
       }
     ],
-    "priority": "low"
+    "priority": "low",
+    "reach": {
+      "group": "shop",
+      "projects": [
+        {
+          "name": "app",
+          "label": "app"
+        },
+        {
+          "name": "api-k3x9",
+          "label": "api"
+        },
+        {
+          "name": "web-m2p4",
+          "label": "web"
+        }
+      ]
+    }
   }
 }
 {

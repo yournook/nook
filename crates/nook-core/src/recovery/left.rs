@@ -28,7 +28,7 @@ use crate::limit_wait::LimitStep;
 use crate::paths::NookDir;
 use crate::project::ProjectName;
 use crate::recheck;
-use crate::refs::{self, Snapshot};
+use crate::refs::{self, Snapshot, why_not_compared};
 use crate::store::EventStore;
 use crate::task::{Task, TaskState};
 use crate::task_git::{TaskGit, worktree_gone};
@@ -77,8 +77,6 @@ impl Left<'_> {
             }
             Err(error) => (Err(error), None, None),
         };
-        // A run that was cut short before it read them has nothing that could be compared.
-        let is_comparable = !matches!(read, Ok(None));
         let compared = read.and_then(|read| self.record_ref_changes(store, read));
         if let Err(error) = &compared {
             tracing::error!(
@@ -90,9 +88,7 @@ impl Left<'_> {
             );
         }
         let mut change = match (self.task.state, compared) {
-            (TaskState::Running, compared) => {
-                self.end_agent(ended, stopped, is_comparable, compared.err())?
-            }
+            (TaskState::Running, compared) => self.end_agent(ended, stopped, compared.err())?,
             (TaskState::Verifying, Ok(task)) if task.state != TaskState::Verifying => {
                 return Ok(task);
             }
@@ -170,7 +166,6 @@ impl Left<'_> {
         &self,
         ended: Option<StateChanged>,
         stopped: Option<StopOf>,
-        is_comparable: bool,
         not_compared: Option<Error>,
     ) -> Result<StateChanged, Error> {
         // What a successful agent left is not committed yet, and nothing is committed here.
@@ -191,9 +186,10 @@ impl Left<'_> {
                 } else {
                     self.crash(REASON.to_owned())?
                 };
-                // The user saw how far the agent of a conversation came.
-                let failed = is_comparable && !self.task.talks;
-                change.with_failure(failed.then_some(Failure::Agent))
+                // The user saw how far the agent of a conversation came. Any other one is Running
+                // only once the settings were read. If they are not kept anymore, its conversation
+                // was gone, and what it changed was compared before the next one was to start.
+                change.with_failure((!self.task.talks).then_some(Failure::Agent))
             }
         };
         let compared = not_compared.map(|error| why_not_compared(&error));
@@ -292,11 +288,6 @@ impl Left<'_> {
 /// of the plan is over. Both need the Git settings to be compared.
 fn goes_on(end: &StateChanged) -> bool {
     end.failure.is_some() || end.limit_step == Some(LimitStep::Waits)
-}
-
-fn why_not_compared(error: &Error) -> String {
-    let why = describe(error);
-    format!("could not find out whether Git settings changed: {why}")
 }
 
 #[cfg(test)]

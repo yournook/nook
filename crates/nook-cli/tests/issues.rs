@@ -350,6 +350,35 @@ fn nook_issue_sync_makes_the_same_task_of_an_issue_as_nook_run() {
     assert!(said.ends_with(", Bad Gateway (HTTP 502)\n"), "{said}");
 }
 
+#[test]
+fn nook_issue_sync_says_that_the_issues_were_read_and_that_git_is_too_old_for_a_task() {
+    let fixture = Fixture::new();
+    fixture.github.set_labeled_issues(&[LabeledIssue::new(52)]);
+    let git = "#!/bin/sh\nPATH=/usr/bin:/bin\nexport PATH\n\
+               case \" $* \" in *\" version \"*) exec echo 'git version 2.42.4' ;; esac\n\
+               exec git \"$@\"\n";
+    let old = fixture.home.path().join("browser/git");
+    write_executable(&old, git);
+    let _stop = StopDaemon(&fixture.home);
+
+    let output = fixture.command(&["issue", "sync"]).output().unwrap();
+    assert_eq!(output.status.code(), Some(1), "{output:?}");
+    let said = stdout_of(&output);
+    assert!(said.starts_with("no task changed\n"), "{said}");
+    assert!(said.contains("issues labeled \"nook\": read "), "{said}");
+    let why = "ago\n  no issue gets a task: Git 2.42.4 is too old for Nook";
+    assert!(said.contains(why), "{said}");
+    let error = stderr_of(&output);
+    assert!(error.contains("no issue can get a task"), "{error}");
+    let status = fixture.nook(&["status"]);
+    assert!(status.contains(why), "{status}");
+
+    fs::remove_file(old).unwrap();
+    let said = fixture.nook(&["issue", "sync"]);
+    assert!(!said.contains("no issue gets a task"), "{said}");
+    assert!(fixture.store().task(id()).is_ok());
+}
+
 /// The key that gives the tasks from issues to the agent `name`.
 fn for_issues(name: &str) -> String {
     format!("[github.issues]\nagent = \"{name}\"\n")

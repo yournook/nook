@@ -527,6 +527,84 @@ fn a_new_conversation_instead_of_one_that_is_gone_has_everything_that_was_asked(
     assert_eq!(left(None), ["a", "b"]);
 }
 
+/// Whether the text came with the resume, or was added for an automatic retry.
+#[test]
+fn a_text_for_a_lost_conversation_is_asked_once_and_is_for_the_next_agent_of_the_run() {
+    use crate::event::{AgentPrompted, ConversationLeft, ProcessGroupStarted, Retry};
+    use crate::task::history::History;
+    let step = |from, trigger| StateChanged::new(from, trigger, "test".to_owned()).unwrap();
+    let begin = |trigger, prompt: Option<&str>| {
+        step(TaskState::Error, trigger).with_retry(Retry {
+            prompt: prompt.map(str::to_owned),
+            agent: "fake".to_owned(),
+            interactive: false,
+            fix: Vec::new(),
+        })
+    };
+    let prompted = || {
+        Event::AgentPrompted(AgentPrompted {
+            agent: "fake".to_owned(),
+            prompt: "a text".to_owned(),
+            anew_because: None,
+        })
+    };
+    let group = || {
+        Event::ProcessGroupStarted(ProcessGroupStarted {
+            pgid: 7,
+            boot_id: "b007".to_owned(),
+            beside: None,
+        })
+    };
+    let ready = || Event::StateChanged(step(TaskState::Preparing, Trigger::PreparationSucceeded));
+    let fails = || Event::StateChanged(step(TaskState::Running, Trigger::AgentFailed));
+    let added = Event::PromptAdded(crate::event::PromptAdded {
+        prompt: "b".to_owned(),
+    });
+    let resumed = begin(Trigger::Resume, Some("b")).resuming(true, true);
+    let mut retried = begin(Trigger::AutoRetry, None).resuming(true, false);
+    retried.auto_retry = true;
+    let asked = [
+        part("a", AskedBy::User, Some(1)),
+        part("b", AskedBy::User, Some(2)),
+    ];
+    for starts in [
+        vec![Event::StateChanged(resumed)],
+        vec![added, Event::StateChanged(retried)],
+    ] {
+        for (next, left) in [
+            (vec![], vec!["b"]),
+            (vec![prompted()], vec!["b"]),
+            (vec![prompted(), group()], vec![]),
+        ] {
+            let mut first = created("nook/1");
+            (first.prompt, first.agent) = (Some("a".to_owned()), Some("fake".to_owned()));
+            let gone = Event::ConversationLeft(ConversationLeft {
+                reason: "it is gone".to_owned(),
+            });
+            let ran = vec![Event::TaskCreated(first), ready(), prompted(), group()];
+            let lost = vec![ready(), prompted(), group(), gone];
+            let mut events = [ran, vec![fails()], starts.clone(), lost, next].concat();
+            events.push(fails());
+            let history = History::read(recorded(events.clone()));
+            assert_eq!(history.undelivered.prompts(), left);
+            assert_eq!(history.asked, asked);
+
+            // The next run has what is left, and that is no new part.
+            let again = begin(Trigger::Resume, left.first().copied()).resuming(true, true);
+            events.extend([
+                Event::StateChanged(again),
+                ready(),
+                prompted(),
+                group(),
+                fails(),
+            ]);
+            let history = History::read(recorded(events));
+            assert_eq!(history.undelivered.prompts(), [""; 0]);
+            assert_eq!(history.asked, asked);
+        }
+    }
+}
+
 #[test]
 fn each_part_names_the_run_that_it_was_written_for() {
     use crate::event::{PromptAdded, Retry};

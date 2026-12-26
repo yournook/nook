@@ -54,6 +54,7 @@ mod leftovers;
 mod limit_wait;
 mod next_start;
 mod note_issue;
+mod old_git;
 mod plan_issues;
 mod project;
 mod projects;
@@ -716,6 +717,9 @@ mod lost_conversation_tests;
 
 #[cfg(test)]
 mod restarted_checks_tests;
+
+#[cfg(test)]
+mod stopped_meanwhile_tests;
 
 #[cfg(test)]
 mod stopped_on_purpose_tests;

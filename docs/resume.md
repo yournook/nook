@@ -29,7 +29,7 @@ If this turns out only when the agent starts, the task is Failed, also if it was
 
 The agent that goes on after that is not told about it. It learns where the task stood before, such as why you rejected it.
 
-With `--or-retry`, you have answered that already: the agent starts a new conversation in the same run and gets everything that you asked for. This does not apply to a task in which you talk to the agent. There, the reason still asks.
+With `--or-retry`, you have answered that already: the agent starts a new conversation in the same run and gets everything that you asked for. Only if a Git setting, a hook, or the default branch changed by then does the task end in an Error. This does not apply to a task in which you talk to the agent. There, the reason still asks.
 
 What you wrote for the resume is kept until an agent gets it, also if you drop the task meanwhile: the next `nook task retry` or `nook task resume` gives it to the agent, and you need not write it again.
 
@@ -58,7 +58,7 @@ Nothing else is retried: the setup or the commit failed, a protected Git setting
 
 A task whose agent stopped at [a usage limit](terminal-ui/usage.md#a-task-that-waits-for-its-limit) is not retried either. Nook resumes it once the limit is over, also without `[retry]`, and that does not count as a retry.
 
-- **The agent goes on in its conversation** if the task can be resumed. Otherwise, it starts a new one and gets what you asked for before. If the conversation turns out to be gone, Nook does not ask, and starts a new one in the same run. It never waits for you, also in a task that you started with `--interactive`.
+- **The agent goes on in its conversation** if the task can be resumed. Otherwise, it starts a new one and gets what you asked for before. If the conversation turns out to be gone, Nook does not ask, and starts a new one in the same run. Only if a Git setting, a hook, or the default branch changed by then does the task end in an Error. Whatever ends the task before the new conversation starts, such as you or a crash of the daemon, what you wrote stays for the next agent. It never waits for you, also in a task that you started with `--interactive`.
 - **The same gate twice in a row ends the retries,** even if some are left. Nook compares the names of the gates and not their output. A run in which no gate came to a result, such as one in which the agent failed, does not count in between. Neither does the result of a gate that a recheck did not run again.
 - **Nothing sets the count back.** A retry of your own gives the task no new automatic ones.
 - **A retry waits for a slot** like a new task, behind the urgent ones. In a stopped project none starts, and one that was due starts after `nook project start`.

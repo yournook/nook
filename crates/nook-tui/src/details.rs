@@ -2992,7 +2992,7 @@ mod tests {
         for (interactive, waits_for_user, more) in [
             (true, false, "quiet 4m"),
             (false, true, "quiet 4m"),
-            (false, false, "ready · quiet 4m"),
+            (false, false, "the agent works · quiet 4m"),
         ] {
             let mut overview = task(1, TaskState::Running, "ready", 600);
             overview.interactive = interactive;

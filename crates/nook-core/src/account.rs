@@ -502,6 +502,18 @@ impl Accounts {
         taken.map(Some)
     }
 
+    /// How many follow the accounts. Whoever waits for one that is being removed does.
+    #[cfg(test)]
+    pub(crate) fn followers(&self) -> usize {
+        self.0.list.receiver_count()
+    }
+
+    /// How many agents have an account now, or are about to start with one.
+    #[cfg(test)]
+    pub(crate) fn users(&self) -> usize {
+        self.uses().len()
+    }
+
     /// Gives an agent of `kind` that is only asked something the account `id`, as
     /// [`Accounts::begin`] does. It does not wait.
     pub(crate) fn begin_question(

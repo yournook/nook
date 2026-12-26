@@ -2,7 +2,9 @@
 //! agent and whole runs of the scheduler. Nothing but a test makes such a task yet.
 
 use std::fs;
+use std::os::unix::fs::symlink;
 use std::sync::Arc;
+use std::time::Duration;
 
 use nook_core::Error;
 use nook_core::environment::Environment;
@@ -19,6 +21,7 @@ use nook_core::task::{Task, TaskState};
 use nook_core::transition::Trigger;
 use nook_test_support::{AgentScript, FakeAgent, Step, TempHome, TestRepo};
 use serde_json::{Value, json};
+use tokio::time::timeout;
 
 const PROJECTS: [&str; 3] = ["app", "api", "web"];
 
@@ -37,7 +40,7 @@ fn settings(kind: &str, script: &AgentScript) -> String {
 /// The projects `app`, `api`, and `web`, of which the first two are in the group "shop". The
 /// agents of `app` record their arguments and exit with code 1.
 struct Fixture {
-    _home: TempHome,
+    home: TempHome,
     nook: NookDir,
     repos: Vec<TestRepo>,
     app: ProjectName,
@@ -70,7 +73,7 @@ impl Fixture {
         let environment: Environment = [("PATH", "/usr/bin:/bin")].into_iter().collect();
         let scheduler = Scheduler::new(nook.clone(), Arc::new(Supervisor::new()), environment);
         Self {
-            _home: home,
+            home,
             nook,
             repos,
             app,
@@ -115,7 +118,14 @@ impl Fixture {
         let scheduler = &self.scheduler;
         let retried = scheduler.retry(self.app.clone(), task.id, None, None);
         retried.await.unwrap();
-        scheduler.wait(&self.app, task.id).await.unwrap()
+        self.end(task).await
+    }
+
+    /// The task once it has ended.
+    async fn end(&self, task: &Task) -> Task {
+        let end = self.scheduler.wait(&self.app, task.id);
+        let end = timeout(Duration::from_secs(60), end).await;
+        end.expect("it ends").unwrap()
     }
 
     /// What was recorded about the other repositories, in each run.
@@ -217,6 +227,45 @@ async fn a_retry_reads_the_same_projects_as_they_are_then_also_without_the_group
     assert!(fixture.got().2.contains(&seen[1]), "{:?}", fixture.got().2);
 }
 
+/// What `[env]` says stands for something else in each task.
+#[tokio::test]
+async fn a_clone_is_missing_where_the_commands_of_this_task_can_write() {
+    let mut fixture = Fixture::new(CLAUDE);
+    let home = fixture.home.path().to_owned();
+    // The directory for temporary files of the first task of `app`, and its home.
+    symlink(fixture.repos[1].path(), home.join("tmp-app-1")).unwrap();
+    symlink(home.join("src"), home.join("home-app-1")).unwrap();
+    let home = home.display();
+    fixture.repos[0].write_nook_toml(&format!(
+        "[env]\nTMPDIR = \"{home}/tmp-$NOOK_PROJECT-$NOOK_TASK_ID\"\n\
+         HOME = \"{home}/home-$NOOK_PROJECT-$NOOK_TASK_ID\"\n\
+         [[agent]]\nname = \"fake\"\nkind = \"codex\"\ncommand = \"false\"\n\
+         args = [\"--sandbox\", \"workspace-write\", \"{{prompt}}\"]\n\
+         sandbox = true\nsandbox_write = [\"~/web\"]\n\
+         [[gate]]\nname = \"test\"\ncommand = \"true\"\n"
+    ));
+    fixture.repos[0].commit("an agent in a sandbox");
+
+    let task = fixture.run(Reaches::All).await;
+
+    let [repos] = &fixture.repos_given(&task)[..] else {
+        panic!("{}", task.reason)
+    };
+    assert_eq!(repos.given, []);
+    let missing = repos.missing.iter();
+    let missing: Vec<_> = missing
+        .map(|it| (&*it.project.label, &*it.reason))
+        .collect();
+    let why = |nr: usize| {
+        let dir = fixture.repos[nr].path().display();
+        format!(
+            "the sandbox of Codex lets commands write in {dir}, so nothing would keep them from \
+             changing files in {dir}"
+        )
+    };
+    assert_eq!(missing, [("api", &*why(1)), ("web", &*why(2))]);
+}
+
 /// Whether `asked` was refused because the agent cannot read other projects.
 fn is_refused(asked: &Result<Task, Error>) -> bool {
     let error = asked.as_ref().err().map(Error::to_string);
@@ -265,7 +314,7 @@ async fn an_agent_that_cannot_read_other_projects_fails_before_a_worktree_is_mad
 
         fixture.remove_kind();
         scheduler.start_project(app.clone()).await.unwrap();
-        let task = scheduler.wait(app, task.id).await.unwrap();
+        let task = fixture.end(&task).await;
 
         assert_eq!(task.state, TaskState::Error);
         assert_eq!(task.reason.contains(CANNOT), reads, "{}", task.reason);

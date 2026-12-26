@@ -3986,6 +3986,7 @@ $ nook status 23 --json
     "pull_request": null,
     "pull_request_status": null,
     "pull_request_unreachable": null,
+    "ci_reruns": [],
     "push_failed": null,
     "issue_write_failed": null,
     "left_running": [],

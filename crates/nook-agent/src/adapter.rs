@@ -113,8 +113,8 @@ pub struct StartContext<'a> {
     pub args: &'a [String],
     /// The sandbox that the user wants, only for an agent with [`Adapter::has_sandbox`].
     pub sandbox: Option<&'a Sandbox>,
-    /// The variables that the agent gets, with the `[env]` of the project, but without the
-    /// `TMPDIR` in [`temporary`](Self::temporary).
+    /// The variables that the agent gets, with the `[env]` of the project and the values of its
+    /// task, but without the `TMPDIR` in [`temporary`](Self::temporary).
     pub environment: &'a BTreeMap<OsString, OsString>,
     /// The directory that Nook made for the temporary files of the task, if the agent gets it
     /// as its `TMPDIR`.

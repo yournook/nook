@@ -11,7 +11,7 @@ use clap::Args;
 use nook_core::config::OnFail;
 use nook_core::event::{
     CheckOutcome, CheckResult, Decider, Decision, DiffSummary, FileChange, MadeEntry, PullRequest,
-    Risk, Subject, Verdict,
+    Risk, Signal, Subject, Verdict,
 };
 use nook_core::issue::known::IssueSync;
 use nook_core::limit;
@@ -432,34 +432,7 @@ fn details(daemon: &Address, details: &TaskDetails, now: SystemTime) -> String {
         text += &section(&format!("risk {}", risk.level), &risk_rules(risk));
     }
     if !signals.is_empty() {
-        let rows: Vec<_> = signals
-            .iter()
-            .flat_map(|signal| {
-                let below: Vec<String> = match &signal.subject {
-                    Some(Subject::MovedTests { tests }) => {
-                        tests.iter().map(ToString::to_string).collect()
-                    }
-                    Some(Subject::Refs { refs }) => refs.iter().map(ToString::to_string).collect(),
-                    _ => Vec::new(),
-                };
-                let detail = match &signal.subject {
-                    Some(subject) if below.is_empty() => format!("{subject}: {}", signal.detail),
-                    _ => signal.detail.clone(),
-                };
-                let log = match &signal.subject {
-                    Some(Subject::Check { name }) => check_log(details, name),
-                    _ => None,
-                };
-                let output =
-                    log.map_or_else(String::new, |log| format!(", see {}", log_files(log)));
-                let row = [signal.kind.as_str().to_owned(), one_line(&detail) + &output];
-                let below = below
-                    .into_iter()
-                    .map(|line| [String::new(), format!("  {}", one_line(&line))]);
-                [row].into_iter().chain(below)
-            })
-            .collect();
-        text += &section("signals", &rows);
+        text += &section("signals", &signal_rows(details, signals));
     }
     if !pulled.is_empty() {
         let rows: Vec<_> = { pulled.iter() }
@@ -481,6 +454,36 @@ fn details(daemon: &Address, details: &TaskDetails, now: SystemTime) -> String {
         text += &section("logs", &rows);
     }
     text
+}
+
+/// The rows about `signals`, each with what it is about below it.
+fn signal_rows(details: &TaskDetails, signals: &[Signal]) -> Vec<[String; 2]> {
+    signals
+        .iter()
+        .flat_map(|signal| {
+            let below: Vec<String> = match &signal.subject {
+                Some(Subject::MovedTests { tests }) => {
+                    tests.iter().map(ToString::to_string).collect()
+                }
+                Some(Subject::Refs { refs }) => refs.iter().map(ToString::to_string).collect(),
+                _ => Vec::new(),
+            };
+            let detail = match &signal.subject {
+                Some(subject) if below.is_empty() => format!("{subject}: {}", signal.detail),
+                _ => signal.detail.clone(),
+            };
+            let log = match &signal.subject {
+                Some(Subject::Check { name }) => check_log(details, name),
+                _ => None,
+            };
+            let output = log.map_or_else(String::new, |log| format!(", see {}", log_files(log)));
+            let row = [signal.kind.as_str().to_owned(), one_line(&detail) + &output];
+            let below = below
+                .into_iter()
+                .map(|line| [String::new(), format!("  {}", one_line(&line))]);
+            [row].into_iter().chain(below)
+        })
+        .collect()
 }
 
 /// The facts at the top of the details, in one table.

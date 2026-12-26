@@ -251,7 +251,6 @@ impl History {
         history
     }
 
-    #[expect(clippy::too_many_lines, reason = "it has one arm for each event")]
     fn apply(&mut self, event: Event) {
         let number = self.run();
         let run = self.runs.last_mut().expect("there is a run");

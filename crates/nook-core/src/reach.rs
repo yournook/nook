@@ -424,12 +424,12 @@ mod tests {
     use std::fs;
     use std::os::unix::fs::{PermissionsExt as _, symlink};
     use std::path::{Path, PathBuf};
-    use std::process::Command;
     use std::time::{Duration, SystemTime};
 
     use nook_agent::{Kind, Sandbox};
-    use nook_test_support::{OTHER_AGENT, TempHome, TestRepo};
+    use nook_test_support::{OTHER_AGENT, SilentFile, TempHome, TestRepo};
     use tokio::runtime::Builder;
+    use tokio::time::timeout;
 
     use super::{LIMIT, Reach, Reached, Reaches, ReposGiven, Starting, look};
     use crate::Error;
@@ -439,7 +439,6 @@ mod tests {
     use crate::paths::NookDir;
     use crate::project::group::{self, GroupKey, ProjectGroup, ToGroup};
     use crate::project::{self, ProjectName, Registration};
-    use crate::spawn;
 
     /// The projects `app`, `api`, and `web`, and a worktree of `app`.
     struct Fixture {
@@ -717,12 +716,10 @@ mod tests {
         let fixture = Fixture::new();
         fixture.group(&fixture.projects[..2]);
         let reach = fixture.reach(Reaches::Group).unwrap();
-        // Git waits in the filter for whoever opens the other end of the pipe.
+        // Git waits in the filter.
         let api = &fixture.repos[1];
-        let pipe = fixture.home.path().join("pipe");
-        let made = spawn::output(Command::new("mkfifo").arg(&pipe)).unwrap();
-        assert!(made.status.success());
-        let filter = format!("cat '{}'", pipe.display());
+        let silent = SilentFile::new(fixture.home.path().join("pipe"));
+        let filter = format!("cat '{}'", silent.path().display());
         api.git(&["config", "filter.waits.clean", &filter]);
         fs::write(api.path().join(".git/info/attributes"), "* filter=waits\n").unwrap();
         touch(api);
@@ -730,12 +727,12 @@ mod tests {
         let (nook, agent, limit) = (&fixture.nook, claude(), Duration::from_millis(50));
         let environment = Environment::default();
         let starting = fixture.starting(&agent, &environment);
-        let looked = look(nook, &reach, starting, limit).await.unwrap();
+        let looked = look(nook, &reach, starting, limit);
+        let looked = timeout(Duration::from_secs(60), looked).await;
 
+        let looked = looked.expect("it has a limit").unwrap();
         let slow = "it took longer than 50ms to look at it";
         assert_eq!(found(&looked.repos), (vec![], vec![("api", slow)]));
-        // Lets Git end.
-        fs::File::options().write(true).open(&pipe).unwrap();
     }
 
     #[test]

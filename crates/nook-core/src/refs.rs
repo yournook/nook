@@ -286,18 +286,27 @@ pub(crate) fn record(
     task: Task,
     changed: RefsChanged,
 ) -> Result<Task, Error> {
+    let stopped = why_stopped(&task, &changed);
+    note(store, task.id, changed)?;
+    match stopped {
+        Some(reason) if task.state == TaskState::Verifying => {
+            let change = StateChanged::new(task.state, Trigger::SettingsChanged, reason)?;
+            store.change_state(task.id, change)
+        }
+        _ => Ok(task),
+    }
+}
+
+/// Why `task` cannot go on after what `changed`, if one change [`stops`] it.
+pub(crate) fn why_stopped(task: &Task, changed: &RefsChanged) -> Option<String> {
+    if !{ changed.changes.iter() }.any(|change| stops(change, task)) {
+        return None;
+    }
     let listed: Vec<String> = changed.changes.iter().map(ToString::to_string).collect();
-    let reason = format!(
+    Some(format!(
         "refs or Git settings outside the task branch changed while the task ran: {}",
         listed.join(", ")
-    );
-    let stopped = { changed.changes.iter() }.any(|change| stops(change, &task));
-    note(store, task.id, changed)?;
-    if task.state != TaskState::Verifying || !stopped {
-        return Ok(task);
-    }
-    let change = StateChanged::new(task.state, Trigger::SettingsChanged, reason)?;
-    store.change_state(task.id, change)
+    ))
 }
 
 /// Stops the project if one of `changes`, which were found after a run of the task `id`, would

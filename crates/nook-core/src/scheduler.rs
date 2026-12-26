@@ -706,6 +706,9 @@ mod lost_conversation_tests;
 mod restarted_checks_tests;
 
 #[cfg(test)]
+mod stopped_meanwhile_tests;
+
+#[cfg(test)]
 mod stopped_on_purpose_tests;
 
 #[cfg(test)]

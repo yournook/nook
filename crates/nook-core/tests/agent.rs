@@ -7,7 +7,7 @@ use std::time::{Duration, UNIX_EPOCH};
 use nook_core::Error;
 use nook_core::account::Accounts;
 use nook_core::activity::Watch;
-use nook_core::agent::{self, AgentRun};
+use nook_core::agent::{self, AgentRun, Ran, Ready};
 use nook_core::config::{self, Failure, Kind, Sandbox};
 use nook_core::environment::Environment;
 use nook_core::event::{
@@ -29,6 +29,7 @@ use nook_test_support::{
     live_processes_in_group, write_executable,
 };
 use tokio::sync::Notify;
+use tokio::time::timeout;
 
 /// Longer than any test should take, so an agent that is not stopped for
 /// another reason ends with a timeout and fails the test.
@@ -120,33 +121,43 @@ impl Fixture {
     ) -> Task {
         let path = format!("{}:/usr/bin:/bin", self.home.path().display());
         let environment: Environment = [("PATH", path)].into_iter().collect();
-        let returned = agent::run(
-            &self.supervisor,
-            &mut self.store,
-            AgentRun {
-                task: &self.task,
-                project: &self.project,
-                agent: &self.agent,
-                prompt: Some(prompt),
-                conversation: None,
-                if_gone: None,
-                environment: &environment,
-                logs: &self.logs,
-                hooks: &self.hooks,
-                refs: &RefWatch::default(),
-                watch: &Watch::default(),
-                accounts: &self.accounts,
-                during: None,
-            },
+        let mut run = AgentRun {
+            task: &self.task,
+            project: &self.project,
+            agent: &self.agent,
+            prompt: Some(prompt),
+            conversation: None,
+            if_gone: None,
+            environment: &environment,
+            logs: &self.logs,
+            hooks: &self.hooks,
+            refs: &RefWatch::default(),
+            watch: &Watch::default(),
+            accounts: &self.accounts,
+            during: None,
+        };
+        let mut cancel = std::pin::pin!(cancel);
+        let (supervisor, store) = (&self.supervisor, &mut self.store);
+        let look = || std::future::ready(Ok(()));
+        let ready = agent::get_ready(supervisor, store, &mut run, false, cancel.as_mut(), look);
+        let ready = timeout(LONG, ready).await.expect("it gets ready");
+        let (given, ()) = ready.unwrap().unwrap();
+        let ran = agent::run(
+            supervisor,
+            store,
+            Ready { run, given },
             cancel,
             std::future::ready(true),
             std::future::ready(unchanged),
             changed_refs,
-        )
-        .await
-        .unwrap();
-        assert_eq!(self.store.task(self.task.id).unwrap(), returned);
-        returned
+        );
+        // Longer than the agent may run.
+        let ran = timeout(LONG * 2, ran).await.expect("it ends");
+        let Ran::Over(returned) = ran.unwrap() else {
+            panic!("it has no conversation to leave");
+        };
+        assert_eq!(self.store.task(self.task.id).unwrap(), *returned);
+        *returned
     }
 
     /// Lets the agent, which is Claude Code from now on, read the new project `api`, and returns

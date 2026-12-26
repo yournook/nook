@@ -13,6 +13,7 @@ use super::gone::is_gone;
 use super::protocol::{Ended, Problems};
 use super::remove_listed;
 use super::rest::{Keeper, LEFT};
+use super::submodules;
 use super::teardown::{Teardown, check_removable, tear_down};
 use crate::Error;
 use crate::bases::is_ancestor;
@@ -83,21 +84,23 @@ impl fmt::Display for Outcome {
 ///
 /// A task that waits for its first run has nothing in git, so only its state
 /// changes. One that waits for a retry is treated like one that has ended. The
-/// caller makes sure that it does not start meanwhile. For these, the worktree is the entry of `git worktree list`
-/// that has both the task's branch and the task's stored path; the name of the
-/// directory is never used. A worktree with uncommitted changes, untracked
-/// files and those in submodules included, is not removed, and neither is one with a submodule
-/// that cannot be compared. The untracked copies and links that
+/// caller makes sure that it does not start meanwhile. For these, the worktree is the
+/// entry of `git worktree list` that has both the task's branch and the task's stored
+/// path; the name of the directory is never used. A worktree with uncommitted changes,
+/// untracked files and those in submodules included, is not removed, and neither is one
+/// with a submodule that cannot be compared or whose commits
+/// [may be nowhere else](super::submodules). The untracked copies and links that
 /// [`prepare`](super::prepare()) recorded, and what it recorded of the setup, are no such
 /// change while they are as recorded, and they are removed with the worktree; a link is
-/// removed itself, never the directory it points to. A copy that was edited since is a change. The branch is
-/// deleted only by its exact name and only if it still points to the commit
-/// that was checked as merged; otherwise it is kept, and so is a branch whose
+/// removed itself, never the directory it points to. A copy that was edited since is a
+/// change. The branch is deleted only by its exact name and only if it still points to
+/// the commit that was checked as merged; otherwise it is kept, and so is a branch whose
 /// worktree was not found, because it may not be the task's own. Nothing is
 /// changed until every check has passed. The logs of the task are kept.
 ///
 /// With a `teardown`, its command then runs in the worktree. The worktree is removed even if
-/// that fails, and the reason of the task says so. The processes and the temporary files that
+/// that fails, and the reason of the task says so. Only if a commit that was made in a submodule
+/// meanwhile would be lost, it stays, and this fails. The processes and the temporary files that
 /// the task left go too. This needs a Tokio runtime.
 ///
 /// `repo` is any path inside the repository, `index` is as for [`TaskGit::open`], and `lock` is
@@ -214,7 +217,7 @@ fn remove_worktree_and_branch(
         let prepared = history.placed.as_ref();
         let unchanged =
             prepared.map_or_default(|prepared| prepared::unchanged(prepared, &task.worktree));
-        untracked_prepared = check_no_changes(git, &unchanged)?.ours;
+        untracked_prepared = check_no_changes(git, &unchanged)?;
     }
     let base_commit = resolve_branch(repo, base)?;
     let branch_commit = branch_commit.ok_or_else(|| Error::BranchNotFound {
@@ -267,22 +270,26 @@ pub(super) fn forgotten(
 ///
 /// Git has to be forced if one of the files cannot be moved away, such as one in a read-only
 /// directory. So everything that Git would refuse is looked for right before, with `git`, which is
-/// `None` if the directory of the worktree is gone.
+/// `None` if the directory of the worktree is gone. Git also refuses a worktree with submodules.
+/// Only a [teardown](tear_down) removes one. `before` is as for [`submodules::check`].
 pub(super) fn remove_worktree(
     repo: &Path,
     worktree: &Path,
     git: Option<&TaskGit>,
     untracked_prepared: &[PathBuf],
+    before: &[String],
     keeper: Option<Keeper<'_>>,
 ) -> Result<Option<String>, Error> {
+    let Some(git) = git else {
+        return submodules::remove_gone(repo, worktree, before, keeper);
+    };
     let mut left = None;
     prepared::set_aside(worktree, untracked_prepared, |stuck| {
-        let options: &[&str] = match git {
-            Some(git) if !stuck.is_empty() => {
-                check_removable(git, stuck)?;
-                &["--force"]
-            }
-            _ => &[],
+        let options: &[&str] = if stuck.is_empty() {
+            &[]
+        } else {
+            check_removable(git, stuck, before, keeper)?;
+            &["--force"]
         };
         left = remove_listed(repo, options, worktree, keeper)?;
         Ok(())
@@ -290,36 +297,27 @@ pub(super) fn remove_worktree(
     Ok(left)
 }
 
-/// What [`check_no_changes`] found in a worktree without changes.
-pub(super) struct Unchanged {
-    /// The untracked files that nook and the setup put there.
-    pub(super) ours: Vec<PathBuf>,
-    /// The paths of the submodules.
-    pub(super) submodules: Vec<PathBuf>,
-}
-
 /// Fails if the worktree of `git` or a submodule in it has uncommitted changes other than
 /// untracked files at or below `prepared`, the paths of what nook and the setup put there. Also
-/// fails if nobody can tell, as with a damaged submodule.
+/// fails if nobody can tell, as with a damaged submodule. Returns those untracked files.
 pub(super) fn check_no_changes(
     git: &TaskGit,
     prepared: &HashSet<PathBuf>,
-) -> Result<Unchanged, Error> {
+) -> Result<Vec<PathBuf>, Error> {
     let worktree = git.worktree();
     let found = git
         .uncommitted()
         .map_err(|error| not_removed(worktree, &describe(&error)))?;
     let mut ours = Vec::new();
     let mut changes = Vec::new();
-    for entry in found.changes {
+    for entry in found {
         match untracked_path(&entry) {
             Some(path) if is_below(prepared, path) => ours.push(path.to_path_buf()),
             _ => changes.push(entry),
         }
     }
     if changes.is_empty() {
-        let submodules = found.submodules;
-        return Ok(Unchanged { ours, submodules });
+        return Ok(ours);
     }
     Err(Error::other(format!(
         "the worktree {} has uncommitted changes and was not removed:\n{}{}",
@@ -452,7 +450,7 @@ mod tests {
         fs::set_permissions(&mods, fs::Permissions::from_mode(0o500)).unwrap();
         let git = TaskGit::open(&worktree, home.path().join("index")).unwrap();
         let prepared = [PathBuf::from("mods/file")];
-        let remove = || remove_worktree(repo.path(), &worktree, Some(&git), &prepared, None);
+        let remove = || remove_worktree(repo.path(), &worktree, Some(&git), &prepared, &[], None);
 
         fs::write(worktree.join("code"), "changed").unwrap();
         let error = remove().unwrap_err().to_string();

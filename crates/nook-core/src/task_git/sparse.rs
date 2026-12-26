@@ -282,7 +282,7 @@ mod tests {
         /// be the same.
         pub(super) fn changes(&self) -> Vec<String> {
             let git = self.open();
-            let mut changes = git.uncommitted().unwrap().changes;
+            let mut changes = git.uncommitted().unwrap();
             changes.sort();
             let matches = git.ensure_matches(&git.head().unwrap(), &LeftOut::default());
             let error = matches.map_or_else(|error| error.to_string(), |()| String::new());
@@ -363,7 +363,7 @@ mod tests {
             sparse.write("other/file", "staged\n");
             sparse.git(&["add", "--sparse", "other/file"]);
             sparse.delete("other/file");
-            let uncommitted = || sparse.open().uncommitted().unwrap().changes;
+            let uncommitted = || sparse.open().uncommitted().unwrap();
             assert_eq!(uncommitted(), ["M  other/file"]);
             sparse.git(&["reset", "--quiet", "--hard"]);
             assert_eq!(uncommitted(), NONE);
@@ -538,7 +538,7 @@ mod tests {
             assert_eq!(sparse.changes(), NONE);
 
             sparse.delete("app/line\nbreak");
-            let changes = sparse.open().uncommitted().unwrap().changes;
+            let changes = sparse.open().uncommitted().unwrap();
             assert_eq!(changes, [" D app/line\nbreak"]);
         }
     }
@@ -597,7 +597,7 @@ mod tests {
             sleep(Duration::from_millis(10));
         }
 
-        assert_eq!(sparse.open().uncommitted().unwrap().changes, [" M code"]);
+        assert_eq!(sparse.open().uncommitted().unwrap(), [" M code"]);
     }
 
     #[test]

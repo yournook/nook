@@ -32,10 +32,12 @@ name = "clippy"
 command = "cargo clippy --workspace --all-targets --locked -- -D warnings"
 timeout = "10m"
 
+# One at a time over all tasks. Several at once took about 20 minutes each on 10 cores, and one alone 6.
 [[gate]]
 name = "test"
 command = "scripts/test-with-unwritable-home.sh --exclude nook-platform-experiments"
 timeout = "30m"
+exclusive = true
 
 [[protect]]
 paths = [".github/**", "scripts/**", "rustfmt.toml", "crates/*/clippy.toml"]

@@ -55,6 +55,12 @@ unicode-normalization = "0.1"
 unicode-segmentation = "1"
 unicode-width = "0.2"
 
+# Without debug info, a build of the tests takes a quarter less processor time and less than half the
+# space. A panic still names its file and line, and a backtrace its functions. For a debugger, set
+# CARGO_PROFILE_DEV_DEBUG=2.
+[profile.dev]
+debug = 0
+
 # The tests of the terminal UI draw thousands of screens, and without optimization they
 # take twice as long. Only the terminal UI and the libraries that it draws with are
 # optimized, because with every library a clean build took 36 s instead of 22 s.

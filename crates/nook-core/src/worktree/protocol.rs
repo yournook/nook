@@ -1,10 +1,9 @@
 //! What a client sends to clean or drop a task, and what it gets.
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
-use super::kept::{self, KEPT};
 #[cfg(doc)]
 use crate::protocol::Request;
 use crate::status::TaskReport;
@@ -26,9 +25,8 @@ pub struct Ended<O> {
     /// log`. The worktree is gone all the same. The reason of the task says it too.
     pub teardown_failure: Option<String>,
     /// Which files of the worktree could not be deleted, and why, such as `Nook could not delete
-    /// /w/file: Operation not permitted`, or where everything of it is now, because a commit in a
-    /// submodule may be nowhere else. The worktree is gone for Git all the same. The reason of the
-    /// task says it too.
+    /// /w/file: Operation not permitted`. The worktree is gone for Git all the same. The reason
+    /// of the task says it too.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub left: Option<String>,
 }
@@ -41,18 +39,6 @@ pub(super) struct Problems {
 }
 
 impl Problems {
-    /// Also says what is [kept](kept::there) of `worktree`, if that is not said already.
-    pub(super) fn with_kept(mut self, repo: &Path, worktree: &Path) -> Self {
-        let is_said = |left: &String| left.starts_with(KEPT);
-        if !self.left.as_ref().is_some_and(is_said)
-            && let Some(kept) = kept::there(repo, worktree)
-        {
-            let left = self.left.map(|left| format!("{left}; "));
-            self.left = Some(left.unwrap_or_default() + &kept);
-        }
-        self
-    }
-
     /// Each problem, for the reason of the task.
     pub(super) fn details(&self) -> impl Iterator<Item = String> {
         [&self.teardown_failure, &self.left]

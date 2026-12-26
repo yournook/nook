@@ -895,8 +895,6 @@ fn sections(results: &Results, names_accounts: bool) -> Vec<Section> {
     let ended = match state {
         TaskState::Failed | TaskState::Error if !is_decision => Some(("why it stopped", Tone::Bad)),
         TaskState::Dropped => Some(("why it was dropped", Tone::Busy)),
-        // Such as where Nook kept what would have been lost.
-        TaskState::Cleaned | TaskState::Merged => Some(("how it was closed", Tone::Busy)),
         _ => None,
     };
     if let Some((title, tone)) = ended {
@@ -2811,29 +2809,6 @@ mod tests {
             });
             let reason = is_shown.then_some(&overview.reason);
             assert_eq!(texts.next(), reason);
-        }
-    }
-
-    /// It can name a directory that Nook kept, and the line on which the task stands is too short.
-    #[test]
-    fn the_whole_reason_of_a_closed_task_can_be_read() {
-        for (state, title) in [
-            (TaskState::Cleaned, "how it was closed"),
-            (TaskState::Merged, "how it was closed"),
-            (TaskState::Dropped, "why it was dropped"),
-        ] {
-            let reason = format!("PR #1 ({}the end of it)", "a word ".repeat(60));
-            let overview = task(1, state, &reason, 60);
-            let mut app = app(Scheme::Plain, vec![overview.clone()]);
-            press(&mut app, KeyCode::Char('v'));
-            screen(&mut app);
-            open(&mut app, results(&overview), &named);
-            let at = place(&screen(&mut app), title);
-
-            click(&mut app, (at.0, at.1 + 1));
-
-            let shown = screen(&mut app);
-            assert!(shown.contains("the end of it)"), "{state}:\n{shown}");
         }
     }
 

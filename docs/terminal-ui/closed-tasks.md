@@ -1,6 +1,6 @@
 # The closed tasks
 
-`v` lists the tasks that were merged, cleaned, or dropped, with the last one first: how each ended, and why. Of a dropped task, the reason is your note. Their worktrees are gone, but everything that Nook recorded is still there. The details show the whole reason. It also says if Nook [kept everything of a worktree](../security-model.md#what-nook-protects) because of a commit in a submodule, and where.
+`v` lists the tasks that were merged, cleaned, or dropped, with the last one first: how each ended, and why. Of a dropped task, the reason is your note. Their worktrees are gone, but everything that Nook recorded is still there.
 
 | Key | What it does |
 |---|---|

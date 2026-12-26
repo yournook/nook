@@ -4,7 +4,6 @@ use std::path::PathBuf;
 
 use nook_test_support::git;
 
-use super::teardown::merged_while_another_runs;
 use super::*;
 
 const ALLOW_FILES: [&str; 2] = ["-c", "protocol.file.allow=always"];
@@ -241,157 +240,122 @@ async fn a_task_goes_with_a_shallow_submodule_that_its_setup_filled_in() {
     }
 }
 
-/// Writes a file, deletes one, and makes the commit in the submodule that the file `late` names.
-const WORKS_LATE: &str = "; echo ran >> HOME/runs; echo left > left; rm code; \
-                          git -C sub update-ref refs/heads/late $(cat HOME/late)";
+/// Writes a file and deletes one. The first time, it also makes the commit in the submodule that
+/// the file `late` names.
+const WORKS_LATE: &str = "; echo ran >> HOME/runs; echo left > left; rm -f code; \
+                          test ! -e HOME/late || { \
+                          git -C sub update-ref refs/heads/late $(cat HOME/late); rm HOME/late; }";
 
 impl WithSubmodule {
-    /// One whose teardown [works late](WORKS_LATE), with the commit that it makes.
-    async fn works_late() -> (Self, String) {
-        Self::works_late_and("").await
+    /// Lets the task end as `end`, a merged one in a round of its own. Returns why it did not, which
+    /// only the log says of a merged one.
+    async fn close(&mut self, end: TaskState) -> Result<(), String> {
+        let scheduler = &self.fixture.scheduler;
+        let closed = match end {
+            TaskState::Cleaned => scheduler.clean(project(), id(1)).await.map(drop),
+            TaskState::Dropped => {
+                let dropped = scheduler.drop_task(project(), id(1), None);
+                dropped.await.map(drop)
+            }
+            _ => {
+                self.fixture.round().await;
+                let is_closed = self.fixture.task().state == end;
+                return is_closed.then_some(()).ok_or_else(String::new);
+            }
+        };
+        closed.map_err(|error| crate::error::describe(&error))
     }
+}
 
-    /// One whose teardown also does `more` then.
-    async fn works_late_and(more: &str) -> (Self, String) {
-        let task = Self::with(&format!("{WORKS_LATE}{more}")).await;
+/// Somebody makes a commit in the submodule while the teardown runs. The teardown does not run
+/// again before that commit is safe, and Nook changes nothing in the worktree.
+#[tokio::test]
+async fn a_late_commit_in_a_submodule_keeps_the_task_open_until_it_is_safe() {
+    for end in [TaskState::Cleaned, TaskState::Dropped, TaskState::Merged] {
+        let mut task = WithSubmodule::with(WORKS_LATE).await;
         let commit = ["commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", "late"];
         let commit = git(&task.sub, &commit);
         fs::write(task.fixture.home.path().join("late"), &commit).unwrap();
-        task.has_run();
-        (task, commit)
-    }
-
-    /// Where everything of the worktree is kept.
-    fn kept(&self) -> PathBuf {
-        self.worktree.with_file_name(".nook-kept/nook-1/1")
-    }
-}
-
-/// Somebody makes a commit in the submodule while the teardown runs.
-#[tokio::test]
-async fn a_task_is_closed_after_its_teardown_and_a_late_commit_is_kept() {
-    for end in [TaskState::Cleaned, TaskState::Dropped, TaskState::Merged] {
-        let (mut task, commit) = WithSubmodule::works_late().await;
         let head = task.fixture.repo.git(&["rev-parse", "nook/1"]);
-        let scheduler = &task.fixture.scheduler;
-
-        let left = match end {
-            TaskState::Cleaned => {
-                let ended = scheduler.clean(project(), id(1)).await.unwrap();
-                ended.left
-            }
-            TaskState::Dropped => {
-                let ended = scheduler.drop_task(project(), id(1), None).await;
-                ended.unwrap().left
-            }
-            _ => {
-                let reason = merged_while_another_runs(&mut task.fixture).await;
-                let left = reason.strip_prefix("PR #1 (").unwrap();
-                Some(left.strip_suffix(')').unwrap().to_owned())
-            }
+        if end == TaskState::Merged {
+            task.fixture.github.merge(1, Merge::Squash);
+        }
+        let runs = |task: &WithSubmodule| {
+            fs::read_to_string(task.fixture.home.path().join("runs")).unwrap()
         };
+        let says = format!("because the submodule sub has the commit {commit}, ");
+        let has_run_already = "; the teardown has run already, ";
+        task.has_run();
+
+        let error = task.close(end).await.unwrap_err();
 
         assert!(!task.has_run());
-        let (left, kept) = (left.unwrap(), task.kept());
-        let says = format!(
-            "Nook kept everything of the worktree in {}, because the submodule sub has the commit \
-             {commit}, ",
-            kept.display()
-        );
-        assert!(left.starts_with(&says), "{left}");
-        let closed = task.fixture.task();
-        assert_eq!(closed.state, end);
-        assert!(closed.reason.contains(&left), "{}", closed.reason);
-        assert!(!task.worktree.exists());
-        let worktrees = task.fixture.repo.git(&["worktree", "list"]);
-        assert!(!worktrees.contains("nook-1"), "{worktrees}");
-        let runs = fs::read_to_string(task.fixture.home.path().join("runs"));
-        assert_eq!(runs.unwrap(), "ran\n");
         if end != TaskState::Merged {
-            // What the teardown did is no work of the task.
-            assert_eq!(task.fixture.repo.git(&["rev-parse", "nook/1"]), head);
+            assert!(error.contains(&says), "{error}");
+            assert!(error.contains(has_run_already), "{error}");
         }
-
-        let look = |this: &Scheduler| this.remove_left_behind();
-        task.fixture.scheduler.blocking(look).await;
-        assert!(kept.join("left").exists() && !kept.join("code").exists());
-        let repository = kept.join("nook-modules/sub/refs/heads/late");
-        let late = fs::read_to_string(repository).unwrap();
-        assert_eq!(late.trim_end(), commit);
-    }
-}
-
-/// Nook is killed before Git has forgotten the worktree, or before the task is closed. Here files
-/// are in the way of the repositories, so that it ends right after it has moved the directory.
-#[tokio::test]
-async fn closing_a_task_goes_on_after_nook_was_killed_while_it_kept_a_worktree() {
-    for (is_dropped, is_forgotten) in [(false, false), (false, true), (true, false), (true, true)] {
-        let (task, commit) = WithSubmodule::works_late_and("; echo x > nook-modules").await;
-        let modules = task.git_dir();
-        let modules = modules.parent().unwrap();
-        let kept = task.kept();
-        let scheduler = &task.fixture.scheduler;
-        let close = async || {
-            if is_dropped {
-                let ended = scheduler.drop_task(project(), id(1), None).await;
-                ended.map(|ended| ended.left)
-            } else {
-                let ended = scheduler.clean(project(), id(1)).await;
-                ended.map(|ended| ended.left)
-            }
-        };
-        let in_repository = task.fixture.repo.path().join(".git/nook-kept");
-        fs::write(&in_repository, "").unwrap();
-        let error = close().await.unwrap_err().to_string();
-        assert!(error.contains("could not be moved after it"), "{error}");
         assert_eq!(task.fixture.task().state, TaskState::Passed);
-        fs::remove_file(&in_repository).unwrap();
-        fs::remove_file(kept.join("nook-modules")).unwrap();
-        if is_forgotten {
-            fs::rename(modules, kept.join("nook-modules")).unwrap();
-            task.fixture.repo.git(&["worktree", "prune"]);
+        assert_eq!(task.fixture.repo.git(&["rev-parse", "nook/1"]), head);
+        let left = task.worktree.join("left");
+        assert!(left.exists() && !task.worktree.join("code").exists());
+
+        for _ in 0..2 {
+            let error = task.close(end).await.unwrap_err();
+            assert_eq!(runs(&task), "ran\n", "{end}: {error}");
+            assert_eq!(task.fixture.task().state, TaskState::Passed);
+            assert_eq!(git(&task.sub, &["rev-parse", "late"]), commit);
+            assert!(!error.contains(has_run_already), "{error}");
+        }
+        if end == TaskState::Merged {
+            // This is how a person gets to know why it is still open.
+            let error = task.close(TaskState::Dropped).await.unwrap_err();
+            assert!(error.contains(&says), "{error}");
+            assert_eq!(runs(&task), "ran\n");
         }
 
-        let left = close().await.unwrap();
+        if end == TaskState::Cleaned {
+            git(&task.sub, &["branch", "--quiet", "-D", "late"]);
+            let error = task.close(end).await.unwrap_err();
+            assert!(error.contains("uncommitted changes"), "{error}");
+            assert_eq!(runs(&task), "ran\n");
+            fs::remove_file(&left).unwrap();
+            git(&task.worktree, &["checkout", "--quiet", "--", "code"]);
+        } else {
+            let push = ["push", "--quiet", "origin", "late:refs/heads/theirs"];
+            git(&task.sub, &push);
+        }
+        task.close(end).await.unwrap();
 
-        let left = left.unwrap();
-        let says = format!(
-            "Nook kept everything of the worktree in {}, because ",
-            kept.display()
-        );
-        assert!(left.starts_with(&says), "{left}");
-        assert_eq!(left.contains(&commit), !is_forgotten, "{left}");
-        let closed = task.fixture.task();
-        assert!(closed.state.is_closed(), "{}", closed.state);
-        assert!(closed.reason.contains(&left), "{}", closed.reason);
-        let runs = fs::read_to_string(task.fixture.home.path().join("runs"));
-        assert_eq!(runs.unwrap(), "ran\n");
-        let late = kept.join("nook-modules/sub/refs/heads/late");
-        assert!(late.exists() && kept.join("left").exists());
-        let worktrees = task.fixture.repo.git(&["worktree", "list"]);
-        assert_eq!(worktrees.lines().count(), 1, "{worktrees}");
+        assert_eq!(runs(&task), "ran\nran\n");
+        assert_eq!(task.fixture.task().state, end);
+        assert!(!task.worktree.exists());
+        let saved = ["log", "--format=%H", "nook/1", "--", "left"];
+        let saved = task.fixture.repo.git(&saved);
+        assert_eq!(saved.is_empty(), end == TaskState::Cleaned, "{saved}");
     }
 }
 
-/// Nook is killed while Git deletes the files of the worktree where they are, which it does if
-/// they cannot be moved away first. The repositories have another name then.
+/// Nook is killed while Git deletes one file of the repositories after the other.
 #[tokio::test]
 async fn a_task_can_be_closed_after_nook_was_killed_while_git_removed_its_worktree() {
-    for is_dropped in [false, true] {
-        let task = WithSubmodule::new().await;
-        let modules = task.git_dir();
-        let modules = modules.parent().unwrap();
-        fs::rename(modules, modules.with_file_name("nook-modules")).unwrap();
+    for end in [TaskState::Cleaned, TaskState::Dropped] {
+        let mut task = WithSubmodule::new().await;
+        fs::remove_dir_all(task.git_dir().join("refs")).unwrap();
+        fs::remove_dir_all(&task.worktree).unwrap();
 
-        let scheduler = &task.fixture.scheduler;
-        if is_dropped {
-            let dropped = scheduler.drop_task(project(), id(1), None);
-            dropped.await.unwrap();
-        } else {
-            scheduler.clean(project(), id(1)).await.unwrap();
+        for error in task.refused().await {
+            let says = "because nobody can tell whether everything in the repository ";
+            assert!(error.contains(says), "{error}");
+            let way_out = "; if you do not need it, remove the worktree with git worktree remove \
+                           --force, without the teardown";
+            assert!(error.ends_with(way_out), "{error}");
         }
 
-        assert!(task.was_torn_down() && !task.worktree.exists());
+        let worktree = task.worktree.to_str().unwrap();
+        let remove = ["worktree", "remove", "--force", worktree];
+        task.fixture.repo.git(&remove);
+        task.close(end).await.unwrap();
+        assert_eq!(task.fixture.task().state, end);
     }
 }
 

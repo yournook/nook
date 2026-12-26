@@ -9,7 +9,6 @@ use tokio::runtime::Handle;
 
 use super::away;
 use super::clean::{check_no_changes, not_removed, remove_worktree};
-use super::kept;
 use super::protocol::Problems;
 use super::rest::Keeper;
 use super::submodules;
@@ -66,10 +65,9 @@ pub struct Teardown<'a> {
 /// # Errors
 ///
 /// Fails if the worktree cannot be removed, as when something other than the paths
-/// `untracked_prepared` is not committed. Also fails if the daemon stops meanwhile. The worktree
-/// then stays, so the teardown runs again the next time. If somebody makes a commit in a submodule
-/// during the teardown that is nowhere else, the worktree goes all the same, and everything in it
-/// is [kept](kept).
+/// `untracked_prepared` is not committed. Also fails if the daemon stops meanwhile, or if a commit
+/// that somebody made in a submodule during the teardown [may be nowhere else](submodules). The
+/// worktree then stays as it is, so the teardown runs again once the worktree can be removed.
 pub(super) fn tear_down(
     store: &mut EventStore,
     repo: &Path,
@@ -107,21 +105,21 @@ pub(super) fn tear_down(
         None => None,
     };
     teardown.empty(store, task);
-    // Somebody can have worked in it meanwhile. Once the teardown has run, the worktree goes in
-    // every case. Everything of the task is committed, so only files that the teardown left are
-    // lost. But a commit in a submodule is on no branch of the repository.
-    let doubts = if teardown.config.is_none() {
+    // Somebody can have worked in it meanwhile. After a teardown, everything of the task is
+    // committed, so only files that it left are lost. But a commit in a submodule is on no branch
+    // of the repository.
+    if teardown.config.is_none() {
         check_removable(git, untracked_prepared, before, keeper)?;
-        Vec::new()
     } else {
-        submodules::look(git, &submodules, before, keeper)
-    };
-    let left = if doubts.is_empty() {
-        away::remove(repo, worktree, git.git_dir(), teardown.keeper(task))?
-    } else {
-        let dirs = (git.git_dir(), git.common_dir());
-        Some(kept::keep(repo, worktree, dirs, doubts)?)
-    };
+        submodules::check(git, &submodules, before, keeper).map_err(|error| {
+            Error::other(format!(
+                "{error}; the teardown has run already, and runs again when you clean or drop the \
+                 task after that; if it changed files that Git does not ignore, a drop commits \
+                 them to the branch, and a clean refuses"
+            ))
+        })?;
+    }
+    let left = away::remove(repo, worktree, teardown.keeper(task))?;
     Ok(Problems {
         teardown_failure,
         left,
@@ -135,7 +133,7 @@ pub(super) fn tear_down(
 /// - A commit in a submodule [may be nowhere else](submodules).
 /// - The user locked the worktree.
 ///
-/// Returns the paths of the submodules that are filled in, for [`submodules::look`], which also
+/// Returns the paths of the submodules that are filled in, for [`submodules::check`], which also
 /// says what `before` and `keeper` are for.
 pub(super) fn check_removable(
     git: &TaskGit,

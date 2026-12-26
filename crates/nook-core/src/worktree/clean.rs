@@ -99,7 +99,8 @@ impl fmt::Display for Outcome {
 /// changed until every check has passed. The logs of the task are kept.
 ///
 /// With a `teardown`, its command then runs in the worktree. The worktree is removed even if
-/// that fails, and the reason of the task says so. The processes and the temporary files that
+/// that fails, and the reason of the task says so. Only if a commit that was made in a submodule
+/// meanwhile would be lost, it stays, and this fails. The processes and the temporary files that
 /// the task left go too. This needs a Tokio runtime.
 ///
 /// `repo` is any path inside the repository, `index` is as for [`TaskGit::open`], and `lock` is
@@ -141,12 +142,12 @@ pub fn clean(
         // waited, and the new state must not be recorded from an old one.
         (task, trigger) = cleanable(store, id)?;
         let history = unrecorded::complete(store, repo, &task)?;
-        let (outcome, problems) =
+        let removed =
             remove_worktree_and_branch(store, repo, index, &task, base, &history, teardown)?;
         if let Some(teardown) = teardown {
             teardown.remove_rest(store, &task);
         }
-        (outcome, problems.with_kept(repo, &task.worktree))
+        removed
     };
     let reason = with_details(outcome.to_string(), problems.details());
     let change = StateChanged::new(task.state, trigger, reason)?;
@@ -213,7 +214,6 @@ fn remove_worktree_and_branch(
                    committed in it; delete the directory yourself if you need nothing in it";
         let gone = || not_removed(&task.worktree, why);
         let git = git.insert(TaskGit::reopen_or(gone, repo, &task.worktree, index)?);
-        submodules::give_back_modules(git.git_dir());
         let prepared = history.placed.as_ref();
         let unchanged =
             prepared.map_or_default(|prepared| prepared::unchanged(prepared, &task.worktree));
@@ -271,7 +271,7 @@ pub(super) fn forgotten(
 /// Git has to be forced if one of the files cannot be moved away, such as one in a read-only
 /// directory. So everything that Git would refuse is looked for right before, with `git`, which is
 /// `None` if the directory of the worktree is gone. Git also refuses a worktree with submodules.
-/// Only a [teardown](tear_down) removes one. `before` is as for [`submodules::look`].
+/// Only a [teardown](tear_down) removes one. `before` is as for [`submodules::check`].
 pub(super) fn remove_worktree(
     repo: &Path,
     worktree: &Path,

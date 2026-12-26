@@ -14,16 +14,16 @@ use crate::worktree::away;
 
 /// A worktree of a repository with the submodule `sub`, which has the submodule `inner`. Both are
 /// filled in, and their remotes are the directories `outer` and `inner`.
-pub(crate) struct Fixture {
+struct Fixture {
     home: TempHome,
     nook: NookDir,
     project: ProjectName,
-    pub(crate) repo: TestRepo,
-    pub(crate) worktree: PathBuf,
+    repo: TestRepo,
+    worktree: PathBuf,
 }
 
 impl Fixture {
-    pub(crate) fn new() -> Self {
+    fn new() -> Self {
         let home = TempHome::new();
         let library = |name: &str| {
             let library = TestRepo::init(home.path().join(name));
@@ -144,22 +144,22 @@ impl Fixture {
         file
     }
 
-    pub(crate) fn fill_in(&self, worktree: &Path) {
+    fn fill_in(&self, worktree: &Path) {
         assert!(worktree.starts_with(self.home.path()));
         let fill_in = ["submodule", "--quiet", "update", "--init", "--recursive"];
         git(worktree, &[&ALLOW_FILES[..], &fill_in].concat());
     }
 
-    pub(crate) fn path(&self, name: &str) -> PathBuf {
+    fn path(&self, name: &str) -> PathBuf {
         self.home.path().join(name)
     }
 
     /// Git in the directory `dir` of the worktree.
-    pub(crate) fn git(&self, dir: &str, args: &[&str]) -> String {
+    fn git(&self, dir: &str, args: &[&str]) -> String {
         git(&self.worktree.join(dir), args)
     }
 
-    pub(crate) fn git_dir_of(&self, dir: &str) -> PathBuf {
+    fn git_dir_of(&self, dir: &str) -> PathBuf {
         self.git(dir, &["rev-parse", "--absolute-git-dir"]).into()
     }
 
@@ -172,7 +172,7 @@ impl Fixture {
     }
 
     /// A commit in the submodule `sub` that only a branch there has.
-    pub(crate) fn on_a_branch(&self, sub: &str) -> String {
+    fn on_a_branch(&self, sub: &str) -> String {
         let commit = self.commit(sub, "on a branch");
         self.git(sub, &["update-ref", "refs/heads/mine", &commit]);
         commit
@@ -217,13 +217,13 @@ impl Fixture {
         remove_gone(self.repo.path(), &self.worktree, &[], None)
     }
 
-    pub(crate) fn is_listed(&self) -> bool {
+    fn is_listed(&self) -> bool {
         let list = self.repo.git(&["worktree", "list", "--porcelain"]);
         list.contains("refs/heads/worktree")
     }
 
     /// Runs `command`, which a message names, somewhere else than in the worktree.
-    pub(crate) fn follow(&self, command: &str, branch: &str) {
+    fn follow(&self, command: &str, branch: &str) {
         let command = command.replace("<remote>", "origin");
         let command = command.replace("<branch>", branch);
         let mut shell = Command::new("/bin/sh");
@@ -308,11 +308,42 @@ fn the_refusal_names_the_newest_commit_says_how_many_there_are_and_what_to_do() 
 
 #[test]
 fn a_path_is_one_word_of_the_shell_whatever_it_has() {
-    for path in ["/a b/$HOME", "/it's/`x`/\"y\"/\\"] {
-        let command = format!("printf %s {}", quoted(path));
+    for path in [
+        &b"/a b/$HOME"[..],
+        b"/it's/`x`/\"y\"/\\",
+        b"/it's/`x`/\"y\"/\\/100%/a-b_c.1/\xff7\n/z",
+    ] {
+        let word = quoted(Path::new(OsStr::from_bytes(path)));
+        let command = format!("printf %s {word}");
         let output = crate::spawn::output(Command::new("/bin/sh").args(["-c", &command]));
-        assert_eq!(String::from_utf8(output.unwrap().stdout).unwrap(), path);
+        assert_eq!(output.unwrap().stdout, path, "{word}");
     }
+    let readable = quoted(Path::new(OsStr::from_bytes(b"/a-b_c.1/\xff")));
+    assert_eq!(readable, r#""$(printf '/a-b_c.1/\377')""#);
+}
+
+/// Not every file system takes such a name. Those of Linux do, and that of macOS does not.
+#[test]
+fn a_submodule_whose_name_is_not_utf8_is_looked_at_and_the_refusal_helps() {
+    let fixture = Fixture::new();
+    let repository = fixture.without_inner();
+    let place = repository.with_file_name(OsStr::from_bytes(b"it's \xff"));
+    if fs::rename(&repository, &place).is_err() {
+        return;
+    }
+    let pointer = [b"gitdir: ", place.as_os_str().as_bytes(), b"\n"].concat();
+    fs::write(fixture.worktree.join("sub/.git"), pointer).unwrap();
+    fixture.check().unwrap();
+    let commit = fixture.on_a_branch("sub");
+
+    let error = fixture.refused();
+
+    let says = format!("because the submodule sub has the commit {commit}, ");
+    assert!(error.contains(&says), "{error}");
+    let (_, push) = error.split_once("push it to one with ").unwrap();
+    let (push, _) = push.split_once(", and in a shallow clone").unwrap();
+    fixture.follow(push, "theirs");
+    fixture.check().unwrap();
 }
 
 #[test]
@@ -532,7 +563,7 @@ fn only_a_repository_where_git_puts_those_of_submodules_is_from_the_setup() {
     assert_eq!(fixture.named(), BTreeSet::new());
 }
 
-/// Once Nook keeps the submodule, it would have only a part of its objects.
+/// The teardown can delete those, and then nobody can push a commit that somebody makes meanwhile.
 #[test]
 fn a_submodule_that_borrows_its_objects_from_what_goes_is_refused_with_what_helps() {
     for from in ["temporary", "submodule", "outside"] {
@@ -600,7 +631,7 @@ fn a_submodule_that_borrows_its_objects_from_what_goes_is_refused_with_what_help
     }
 }
 
-/// Nook moves only what is in the worktree and in its Git directory.
+/// The teardown can delete those, and with them a commit that somebody makes meanwhile.
 #[test]
 fn a_repository_that_is_with_the_temporary_files_is_refused() {
     for part in ["", "objects"] {
@@ -626,7 +657,7 @@ fn a_repository_that_is_with_the_temporary_files_is_refused() {
         };
         let says = format!(
             "it needs {}, which goes with the temporary files of the task; move its repository \
-             to the submodule, in place of the file .git",
+             to the submodule, in place of the file .git; {GIVE_UP}",
             missing.display()
         );
         assert!(error.ends_with(&says), "{error}\n{says}");
@@ -1077,7 +1108,7 @@ fn a_repository_that_is_left_of_a_submodule_is_looked_at() {
     let error = fixture.refused();
     let says = format!(
         "nobody can tell whether everything in {} is somewhere else too: it has staged changes \
-         that are not committed",
+         that are not committed; {GIVE_UP}",
         whose(&place)
     );
     assert!(error.ends_with(&says), "{error}");
@@ -1126,6 +1157,7 @@ fn the_worktree_stays_if_nobody_can_tell_and_the_reason_says_why() {
                  else too: {why}"
             );
             assert!(error.contains(&says), "{error}\n{says}");
+            assert!(error.ends_with(&format!("; {GIVE_UP}")), "{error}");
         };
 
         let (log, aside) = (git_dir.join("logs/HEAD"), fixture.path("aside"));
@@ -1268,20 +1300,6 @@ fn a_commit_in_a_submodule_keeps_a_worktree_whose_directory_is_gone() {
     assert_eq!(git(&sub, &["rev-parse", "theirs"]), theirs);
 }
 
-/// Git refuses a worktree that is locked.
-#[test]
-fn the_repositories_stay_where_they_are_if_git_does_not_remove_the_worktree() {
-    let fixture = Fixture::new();
-    let repository = fixture.git_dir_of("sub");
-    let worktree = fixture.worktree.to_str().unwrap();
-    fixture.repo.git(&["worktree", "lock", worktree]);
-
-    let error = fixture.remove_gone().unwrap_err().to_string();
-
-    assert!(error.contains("locked"), "{error}");
-    assert!(repository.join("HEAD").exists());
-}
-
 /// As on a full disk, where the worktree cannot be moved away first.
 #[test]
 fn a_worktree_with_submodules_goes_also_if_it_cannot_be_moved_away() {
@@ -1289,33 +1307,9 @@ fn a_worktree_with_submodules_goes_also_if_it_cannot_be_moved_away() {
     fs::create_dir_all(fixture.nook.root()).unwrap();
     fs::write(fixture.nook.root().join("tmp"), "").unwrap();
     let git_dir = fixture.git_dir_of(".");
-    let worktree = &fixture.worktree;
-    let remove = || away::remove(fixture.repo.path(), worktree, &git_dir, fixture.keeper());
-    let name = worktree.to_str().unwrap();
-    fixture.repo.git(&["worktree", "lock", name]);
-    remove().unwrap_err();
-    fixture.check().unwrap();
-    fixture.repo.git(&["worktree", "unlock", name]);
 
-    assert_eq!(remove().unwrap(), None);
+    let removed = away::remove(fixture.repo.path(), &fixture.worktree, fixture.keeper());
 
-    assert!(!worktree.exists() && !git_dir.exists());
-}
-
-/// Nook can be killed while Git deletes one file after the other.
-#[test]
-fn a_removal_that_was_cut_short_goes_on() {
-    let fixture = Fixture::new();
-    let git_dir = fixture.git_dir_of(".");
-    let cut_short = without_modules(&git_dir, || {
-        assert!(!git_dir.join(MODULES).exists(), "nobody takes it for whole");
-        fs::remove_dir_all(git_dir.join("nook-modules/sub/refs")).unwrap();
-        Ok(())
-    });
-    cut_short.unwrap();
-
-    assert_eq!(fixture.remove_gone().unwrap(), None);
-
-    assert!(!fixture.is_listed());
-    assert!(!git_dir.exists());
+    assert_eq!(removed.unwrap(), None);
+    assert!(!fixture.worktree.exists() && !git_dir.exists());
 }

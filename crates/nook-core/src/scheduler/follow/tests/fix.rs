@@ -167,7 +167,12 @@ async fn a_fix_is_never_too_long_because_of_what_nook_says_in_it() {
         assert!(whole.len() < 125 * 1024, "{adds}: {}", whole.len());
         // The logs get only what the names of the other faults leave.
         let is_within = plan.prompt.len() + adds <= 96 * 1024;
-        assert_eq!(is_within, adds <= 92 * 1024, "{adds}: {}", plan.prompt.len());
+        assert_eq!(
+            is_within,
+            adds <= 92 * 1024,
+            "{adds}: {}",
+            plan.prompt.len()
+        );
         // The user sees everything.
         assert_eq!(plan.faults.len(), 42);
         assert_eq!(plan.faults[0].details.len(), 60);

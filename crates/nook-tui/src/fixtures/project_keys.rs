@@ -63,7 +63,8 @@ fn ctrl_with_a_number_is_named_nowhere_if_the_terminal_does_not_report_it() {
     }
 }
 
-/// `1 shop` with `11 api` and `12 web`, and `2 docs`. The board of `api` is shown.
+/// `1 shop` with `11 api` and `12 web`, and `2 docs`. The board of `api` is shown, in a
+/// terminal that reports `ctrl` with a digit.
 fn shop_and_docs() -> App {
     let tasks = |states: &[(u64, TaskState)]| -> Vec<Task> {
         let make = |&(number, state)| task(number, state, "why", 60);
@@ -82,6 +83,7 @@ fn shop_and_docs() -> App {
         ("docs", "docs", tasks(&[(1, Passed), (2, Running)])),
     ];
     let mut app = projects_app(Scheme::Plain, &all);
+    app.keyboard = Keyboard::Exact;
     tell_groups(&mut app, &[("shop", "shop", &["api", "web"])]);
     render(&mut app, WIDE.0, WIDE.1);
     let rows = ["1 shop", " 11 api", " 12 web", "2 docs"];
@@ -175,6 +177,183 @@ fn a_number_with_ctrl_that_nothing_has_says_so_and_changes_nothing() {
         assert_eq!(app.bottom, wrong("Nothing has the number 0."));
         assert_eq!(app.list_has_keys(), in_the_list);
     }
+}
+
+#[test]
+fn a_zero_and_then_a_digit_is_no_number_with_ctrl_and_without() {
+    for with_ctrl in [false, true] {
+        let mut app = shop_and_docs();
+        type_keys(&mut app, "\u{10}");
+        if with_ctrl {
+            ctrl(&mut app, "02");
+        } else {
+            type_keys(&mut app, "02");
+        }
+        assert_eq!(app.bottom, wrong("Nothing has the number 02."));
+        assert_eq!(shown(&app), project("api"));
+    }
+}
+
+#[test]
+fn a_terminal_that_does_not_report_ctrl_with_a_digit_goes_nowhere_with_it() {
+    for in_the_list in [false, true] {
+        let mut app = shop_and_docs();
+        app.keyboard = Keyboard::Plain;
+        type_keys(&mut app, "/why\n");
+        assert!(app.search.is_some());
+        if in_the_list {
+            type_keys(&mut app, "\u{10}");
+        }
+        for digit in "0123456789".chars() {
+            press(&mut app, control(digit));
+            assert_eq!((shown(&app), &app.bottom), (project("api"), &Bottom::Keys));
+            assert_eq!(app.list_has_keys(), in_the_list);
+            assert!(app.search.is_some(), "the search goes on");
+        }
+    }
+}
+
+/// The board of `docs` is shown, and both projects of `shop` have a mark in the list.
+fn shop_is_marked() -> App {
+    let mut app = shop_and_docs();
+    app.show_entry(&project("docs"));
+    for project in ["api", "web"] {
+        app.spaces.by_project_mut(&name(project)).unwrap().is_marked = true;
+    }
+    app
+}
+
+fn marks(app: &App) -> Vec<bool> {
+    app.spaces.iter().map(|space| space.is_marked).collect()
+}
+
+#[test]
+fn on_the_way_to_a_project_the_other_ones_of_its_group_keep_their_marks() {
+    let mut app = shop_is_marked();
+    ctrl(&mut app, "1");
+    assert_eq!(shown(&app), group("shop"));
+    assert_eq!(marks(&app), [true, true, false]);
+    assert!(
+        !app.is_open(&name("api")),
+        "a new task that needs you marks it"
+    );
+    ctrl(&mut app, "2");
+    assert_eq!(shown(&app), project("web"));
+    assert_eq!(marks(&app), [true, false, false]);
+    assert!(app.is_open(&name("web")));
+}
+
+#[test]
+fn a_group_that_stays_on_the_board_loses_its_marks_once_its_number_cannot_go_on() {
+    // Without a key, after the 2 seconds.
+    let mut app = shop_is_marked();
+    ctrl(&mut app, "1");
+    let start = app.clock;
+    app.set_clock(start + Duration::from_millis(1999));
+    assert_eq!(marks(&app), [true, true, false]);
+    app.set_clock(start + Duration::from_secs(2));
+    assert_eq!(marks(&app), [false, false, false]);
+    assert!(app.is_open(&name("api")));
+    // Its own number again does not leave it.
+    ctrl(&mut app, "1");
+    assert!(app.is_open(&name("api")));
+
+    // With another key, also one that does nothing or goes to the list.
+    for key in [
+        KeyCode::Char('x').into(),
+        KeyCode::Char('2').into(),
+        control('x'),
+        control('p'),
+    ] {
+        let mut app = shop_is_marked();
+        ctrl(&mut app, "1");
+        press(&mut app, key);
+        assert_eq!(marks(&app), [false, false, false], "{key:?}");
+    }
+
+    // With a click, here on the heading of the list.
+    let mut app = shop_is_marked();
+    ctrl(&mut app, "1");
+    click(&mut app, (3, 2));
+    assert_eq!(marks(&app), [false, false, false]);
+
+    // With a digit that comes too late and begins another number.
+    let mut app = shop_is_marked();
+    ctrl(&mut app, "1");
+    app.clock += Duration::from_secs(2);
+    ctrl(&mut app, "2");
+    assert_eq!(shown(&app), project("docs"));
+    assert_eq!(marks(&app), [false, false, false]);
+
+    // A further digit that nothing has does not end it before.
+    let mut app = shop_is_marked();
+    ctrl(&mut app, "13");
+    assert_eq!(marks(&app), [true, true, false]);
+    app.set_clock(app.clock + Duration::from_secs(2));
+    assert_eq!(marks(&app), [false, false, false]);
+}
+
+#[test]
+fn a_number_in_the_list_does_not_close_the_board_that_the_list_was_opened_from() {
+    let mut app = shop_is_marked();
+    app.show_entry(&group("shop"));
+    type_keys(&mut app, "\u{10}j");
+    assert_eq!(shown(&app), project("api"));
+    ctrl(&mut app, "1");
+    assert_eq!((shown(&app), app.list_has_keys()), (group("shop"), true));
+    assert!(app.is_open(&name("api")));
+}
+
+/// Tells the app that `project` has another task now, the running task 6.
+fn add_task_6(app: &mut App, project: &str) {
+    let space = app.spaces.by_project(&name(project)).unwrap();
+    let mut tasks: Vec<Task> = space.live.tasks().cloned().collect();
+    tasks.push(task(6, Running, "why", 60));
+    let (number, snapshot) = (space.number, Snapshot { seq: 2, tasks });
+    app.daemon(number, Update::Message(Response::Snapshot(snapshot)));
+}
+
+#[test]
+fn a_new_task_is_chosen_in_its_project_wherever_the_user_is_when_it_comes() {
+    // On the board of its group, on that of another group, or on that of another project.
+    for elsewhere in [None, Some(group("text")), Some(project("web"))] {
+        let mut app = shop_and_docs();
+        type_keys(&mut app, "2");
+        let both: [(&str, &str, &[&str]); 2] = [
+            ("shop", "shop", &["api", "web"]),
+            ("text", "text", &["docs"]),
+        ];
+        tell_groups(&mut app, &both);
+        app.show_entry(&group("shop"));
+        app.spaces.by_project_mut(&name("api")).unwrap().follow = Some((id(6), false));
+        if let Some(elsewhere) = &elsewhere {
+            app.show_entry(elsewhere);
+        }
+        add_task_6(&mut app, "api");
+        if elsewhere.is_none() {
+            assert_eq!(chosen_card(&app), "api 6");
+            app.choose(card_in(&app, "api", 3));
+            assert_eq!(chosen_card(&app), "api 3", "only on the board of the group");
+        }
+        app.show_entry(&project("api"));
+        assert_eq!(chosen_card(&app), "api 6", "{elsewhere:?}");
+    }
+}
+
+#[test]
+fn if_the_shown_project_is_removed_the_next_one_has_its_own_card() {
+    let mut app = shop_and_docs();
+    app.show_entry(&project("docs"));
+    type_keys(&mut app, "1");
+    tell_groups(&mut app, &[("shop", "shop", &["web", "docs"])]);
+    app.show_entry(&group("shop"));
+    app.choose(card_in(&app, "docs", 2));
+    app.choose(card_in(&app, "web", 5));
+    tell_groups(&mut app, &[]);
+    assert_eq!(shown(&app), project("web"));
+    tell_projects(&mut app, &["api", "docs"], &[]);
+    assert_eq!(shown(&app), project("docs"));
+    assert_eq!(chosen_card(&app), "docs 1");
 }
 
 #[test]
@@ -569,6 +748,7 @@ fn while_the_user_types_to_the_agent_every_one_of_these_keys_is_for_the_agent() 
 #[test]
 fn without_a_project_ctrl_with_a_number_says_that_nothing_has_it() {
     let mut app = no_project(Scheme::Plain);
+    app.keyboard = Keyboard::Exact;
     render(&mut app, WIDE.0, WIDE.1);
     ctrl(&mut app, "1");
     assert_eq!(app.bottom, wrong("Nothing has the number 1."));

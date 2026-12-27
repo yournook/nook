@@ -190,8 +190,8 @@ impl Space {
         followed.and_then(|(id, talks)| talks.then_some(id))
     }
 
-    /// Chooses the task that is followed once it is on the board. Returns it, and whether its
-    /// conversation is to be opened.
+    /// Chooses the task that is followed once it is on the board, also on its own board if what
+    /// was chosen there was put aside. Returns it, and whether its conversation is to be opened.
     pub(crate) fn choose_followed(&mut self) -> Option<(TaskId, bool)> {
         let is_open = |(id, _): &(TaskId, bool)| {
             let overview = self.live.task(*id);
@@ -200,6 +200,9 @@ impl Space {
         let (id, talks) = self.follow.filter(is_open)?;
         self.follow = None;
         self.select(id);
+        if self.own.take().is_some() {
+            self.put_choice_aside();
+        }
         Some((id, talks))
     }
 
@@ -370,6 +373,10 @@ impl Spaces {
         let mut fitted = Fitted::default();
         for name in &gone {
             fitted.shown_is_gone |= self.remove(name);
+        }
+        if fitted.shown_is_gone {
+            // The board of another project can be shown now, without having been gone to.
+            self.choose_what_was_put_aside();
         }
         for (place, (project, label)) in projects.iter().enumerate() {
             if let Some(space) = self.by_project_mut(&project.name) {

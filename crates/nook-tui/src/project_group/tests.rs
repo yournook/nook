@@ -519,6 +519,7 @@ fn going_to_a_project_from_the_board_opens_it_so_that_it_is_not_marked() {
 #[test]
 fn opening_the_board_of_a_group_takes_the_marks_of_its_projects_away() {
     let mut app = shop_of_two();
+    type_keys(&mut app, "\u{10}");
     for project in ["a", "b", "c"] {
         app.spaces.by_project_mut(&name(project)).unwrap().is_marked = true;
     }
@@ -526,7 +527,7 @@ fn opening_the_board_of_a_group_takes_the_marks_of_its_projects_away() {
         let spaces = app.spaces.iter();
         spaces.map(|space| space.is_marked).collect()
     };
-    type_keys(&mut app, "\u{10}1");
+    type_keys(&mut app, "1");
     assert_eq!(marks(&app), [true, true, true, false]);
     type_keys(&mut app, "\n");
     assert_eq!(marks(&app), [false, false, true, false]);

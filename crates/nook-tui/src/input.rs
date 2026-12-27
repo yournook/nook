@@ -118,6 +118,10 @@ impl App {
         if !types {
             key.code = half_width(key.code);
         }
+        if digits.is_none() || !matches!(key.code, KeyCode::Char('0'..='9')) {
+            // The user stays on a board that they may only have passed until now.
+            self.look_at_the_board();
+        }
         let modified = !key.modifiers.difference(KeyModifiers::SHIFT).is_empty();
         let pressed = match key.code {
             KeyCode::Char('c') if key.modifiers.contains(KeyModifiers::CONTROL) => {
@@ -466,6 +470,7 @@ impl App {
         let on = place.as_ref().and_then(|(area, _)| self.card_under(*area));
         let does = place.map_or(Does::Nothing, |(_, does)| does);
         self.digits = None;
+        self.look_at_the_board();
         if self.top() == Top::Projects
             && matches!(
                 does,

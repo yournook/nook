@@ -23,6 +23,9 @@ pub(crate) struct Digits {
     number: String,
     /// Whether they were typed with `ctrl`. Only a digit that is typed the same way goes on.
     with_ctrl: bool,
+    /// Whether they went from another board to that of a group, which the user may only pass on
+    /// the way to one of its projects.
+    passes: bool,
     /// When the last one was typed. Of a number that nothing has, it is when the last one was
     /// typed that something had, or else the first, so that a new number is not held up.
     at: SystemTime,
@@ -617,14 +620,14 @@ impl App {
 
     /// The number that `digit` ends, after the digits `typed` that came just before.
     fn number_typed(&self, typed: Option<Digits>, digit: char, with_ctrl: bool) -> Digits {
-        let at = typed.as_ref().map_or(self.clock, |typed| typed.at);
-        let mut number = typed.map_or_default(|typed| typed.number);
-        number.push(digit);
-        Digits {
-            number,
+        let mut typed = typed.unwrap_or_else(|| Digits {
+            number: String::new(),
             with_ctrl,
-            at,
-        }
+            passes: false,
+            at: self.clock,
+        });
+        typed.number.push(digit);
+        typed
     }
 
     /// Shows what has the number that `digit` ends, after the digits `typed` that came just
@@ -636,19 +639,35 @@ impl App {
         digit: char,
         with_ctrl: bool,
     ) {
-        let typed = self.number_typed(typed, digit, with_ctrl);
+        let mut typed = self.number_typed(typed, digit, with_ctrl);
         let number = &typed.number;
-        let entry = number.parse().ok().and_then(|it| self.spaces.numbered(it));
-        let Some(entry) = entry else {
+        // No number begins with a zero, so `01` is not `1`.
+        let parsed = { number.parse().ok() }.filter(|_| !number.starts_with('0'));
+        let Some(entry) = parsed.and_then(|it| self.spaces.numbered(it)) else {
             self.bottom = Bottom::Wrong(format!("Nothing has the number {number}."));
             self.digits = Some(typed);
             return;
         };
+        typed.passes = self.choosing.is_none() && self.spaces.shown_entry() != entry;
         self.show_entry(&entry);
         if matches!(entry, Entry::Group(_)) {
             // It has one digit, which was typed just now.
             self.digits = Some(typed);
         }
+    }
+
+    /// Whether the user may only pass the board that is shown: a further digit still goes on
+    /// from the group to one of its projects.
+    pub(crate) fn passes_the_board(&self) -> bool {
+        let typed = self.digits.as_ref();
+        typed.is_some_and(|typed| typed.passes && self.can_go_on(typed))
+    }
+
+    /// Whether a digit that is typed now comes soon enough after `typed`.
+    fn can_go_on(&self, typed: &Digits) -> bool {
+        // If the clock was set back, a digit begins a new number.
+        let ago = self.clock.duration_since(typed.at);
+        ago.is_ok_and(|ago| ago < DIGITS_GO_ON)
     }
 
     /// Chooses the task whose number `digit` ends, after the digits `typed` that came just
@@ -693,11 +712,8 @@ impl App {
     /// The digits that were typed just before, which a digit goes on with if it is typed
     /// `with_ctrl` as they were. Every key and every click takes them.
     pub(crate) fn take_digits(&mut self, with_ctrl: bool) -> Option<Digits> {
-        // If the clock was set back, a digit begins a new number.
-        self.digits.take().filter(|typed| {
-            let ago = self.clock.duration_since(typed.at);
-            typed.with_ctrl == with_ctrl && ago.is_ok_and(|ago| ago < DIGITS_GO_ON)
-        })
+        let typed = self.digits.take();
+        typed.filter(|typed| typed.with_ctrl == with_ctrl && self.can_go_on(typed))
     }
 }
 

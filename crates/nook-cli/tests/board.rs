@@ -742,6 +742,38 @@ fn a_terminal_that_does_not_report_ctrl_with_a_digit_keeps_esc_and_goes_with_ctr
     leave_and_wait(terminal);
 }
 
+#[test]
+fn a_terminal_that_does_not_report_ctrl_with_a_digit_goes_nowhere_with_the_keys_that_look_like_it()
+{
+    let fixture = Fixture::new(&FakeAgent::new());
+    let _stop = fixture.daemon();
+    // Each of the numbers 4 to 7 is there.
+    for project in ["b", "c", "d", "e", "f", "g"] {
+        fixture.add_project(project);
+    }
+    let terminal = fixture.board(&size(40, 140));
+    wait_for_board_of(&terminal, "app");
+    // `ctrl+\`, `ctrl+]`, `ctrl+^`, and `ctrl+/`, on the board and in the list. The digit after
+    // them says which board is there then.
+    for (byte, on_the_board, in_the_list) in [
+        (0x1c, b'4', b'0'),
+        (0x1d, b'5', b'1'),
+        (0x1e, b'6', b'2'),
+        (0x1f, b'7', b'3'),
+    ] {
+        for (keys, digit) in [
+            (vec![byte, on_the_board], on_the_board),
+            (vec![0x10, byte, b'\r', in_the_list], in_the_list),
+        ] {
+            terminal.send(&keys);
+            let said = format!("There is no task {} on this board.", char::from(digit));
+            terminal.wait_for_text(LONG, &said);
+            wait_for_board_of(&terminal, "app");
+        }
+    }
+    leave_and_wait(terminal);
+}
+
 /// A repository that no project is registered for.
 fn unregistered() -> (TempHome, TestRepo) {
     let home = TempHome::new();

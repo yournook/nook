@@ -9,6 +9,7 @@ use crate::input::LETTER_HINT;
 use crate::last::Last;
 use crate::project_form::Change;
 use crate::project_group::{Digits, Entry};
+use crate::terminal::Keyboard;
 
 /// How wide the list is, with its rule at the right edge.
 pub(crate) const LIST_WIDTH: u16 = 22;
@@ -85,8 +86,11 @@ impl App {
 
     /// Whether the board with the tasks of `project` is open: it is shown, and the keys are
     /// on the board or on the list that was left from this board. A task that begins to
-    /// need the user there is seen at once.
+    /// need the user there is seen at once. A board that the user may only pass is not open.
     pub(crate) fn is_open(&self, project: &ProjectName) -> bool {
+        if self.passes_the_board() {
+            return false;
+        }
         let shown = self.spaces.shown_entry();
         let is_shown = self.choosing.as_ref().is_none_or(|before| *before == shown);
         let mut spaces = self.spaces.spaces_of(&shown).into_iter();
@@ -161,6 +165,15 @@ impl App {
     /// Gives the keys to the board that is shown, which is then open.
     pub(crate) fn give_the_board_the_keys(&mut self) {
         self.choosing = None;
+        self.look_at_the_board();
+    }
+
+    /// Takes the marks of the projects on the board away if the board has the keys. One that
+    /// the user may only pass keeps them for now.
+    pub(crate) fn look_at_the_board(&mut self) {
+        if self.choosing.is_some() || self.passes_the_board() {
+            return;
+        }
         let on_the_board = self.spaces.on_the_board();
         let shown: Vec<u64> = on_the_board.iter().map(|space| space.number).collect();
         for number in shown {
@@ -200,11 +213,16 @@ impl App {
     /// to the other. `ctrl+j` and `ctrl+k`, or the arrows with ctrl, show the next or the
     /// previous group or project, and a digit the one with that number: there, the keys stay
     /// where they are. `typed` are the digits that came just before, also with ctrl.
+    ///
+    /// Without exact keys, a digit does nothing: other keys arrive as one, such as `ctrl+/` as
+    /// `ctrl+7`.
     pub(crate) fn projects_control(&mut self, code: KeyCode, typed: Option<Digits>) {
         match code {
             KeyCode::Char('j') | KeyCode::Down => self.show_nearby(1),
             KeyCode::Char('k') | KeyCode::Up => self.show_nearby(-1),
-            KeyCode::Char(digit @ '0'..='9') => self.number_in_the_list(typed, digit, true),
+            KeyCode::Char(digit @ '0'..='9') if self.keyboard == Keyboard::Exact => {
+                self.number_in_the_list(typed, digit, true);
+            }
             KeyCode::Char('p') if self.list_has_keys() => return self.go_back(),
             KeyCode::Char('p') => return self.give_the_list_the_keys(),
             _ if self.list_has_keys() => return,

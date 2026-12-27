@@ -3,9 +3,14 @@
 //!
 //! - Only a check that did fail is named as failed.
 //! - The task is not ready while a check runs that can be the rerun of a failed one.
+//! - No failure is there twice.
 //!
-//! Which check that is, this says for itself and not as the code under test does: after a
-//! failed check is not listed anymore, any check that runs may be its rerun.
+//! The first answer can also be what an older version stored, with checks that run again. A job
+//! that failed can run again, and checks without a job can have one of two addresses.
+//!
+//! Which check that is, this says for itself and not as the code under test does. A job is one
+//! check. Without a job, only the address tells that two are one, so after a failed one any
+//! check that runs may be its rerun.
 
 use std::collections::{BTreeSet, HashSet};
 use std::path::PathBuf;
@@ -17,7 +22,7 @@ use crate::pull_request::status::problems;
 use crate::pull_request::{Problem, PullRequestCheck, PullRequestCheckOutcome, PullRequestStatus};
 use crate::task::TaskState;
 
-use PullRequestCheckOutcome::{CutOff, Failed, Passed, Running};
+use PullRequestCheckOutcome::{CutOff, Failed, Passed, Running, RunningAgain};
 
 /// A check as GitHub lists it. The `tag` tells it in this test: the number of its job, or for
 /// one without a job a number that no other one has.
@@ -25,13 +30,17 @@ use PullRequestCheckOutcome::{CutOff, Failed, Passed, Running};
 struct Listed {
     tag: u64,
     outcome: PullRequestCheckOutcome,
+    address: Option<u8>,
 }
 
 fn is_running(listed: &[Listed]) -> bool {
-    listed.iter().any(|check| check.outcome == Running)
+    listed
+        .iter()
+        .any(|check| matches!(check.outcome, Running | RunningAgain))
 }
 
-/// The status that GitHub gives for `listed`, all of one name and source.
+/// The status that GitHub gives for `listed`, all of one name and source. One with a check
+/// that runs again is what an older version stored, which did not keep the source.
 fn answered(listed: &[Listed], has_jobs: bool) -> PullRequestStatus {
     let source = if has_jobs {
         CheckSource::CheckRun {
@@ -42,13 +51,13 @@ fn answered(listed: &[Listed], has_jobs: bool) -> PullRequestStatus {
     } else {
         CheckSource::CommitStatus
     };
+    let is_old = listed.iter().any(|check| check.outcome == RunningAgain);
     let check = |listed: &Listed| PullRequestCheck {
         name: "test".to_owned(),
         alike: None,
-        source: Some(source.clone()),
-        runs_for: None,
+        source: (!is_old).then(|| source.clone()),
         outcome: listed.outcome,
-        url: None,
+        url: listed.address.map(|address| address.to_string()),
         job: has_jobs.then_some(listed.tag),
         // Nothing compares it, so it keeps the tag also of one that has no job.
         log: Some(PathBuf::from(listed.tag.to_string())),
@@ -70,44 +79,100 @@ fn tag(check: &PullRequestCheck) -> u64 {
 }
 
 /// What is known after some answers.
-#[derive(Clone)]
+#[derive(Clone, Default)]
 struct Seen {
     listed: Vec<Listed>,
     shown: Option<PullRequestStatus>,
-    /// The tags of those that GitHub ever listed as failed.
+    /// The tags of those that did fail.
     failed: HashSet<u64>,
-    /// The tags of those that were the only one, after the only one had failed.
-    only_reruns: HashSet<u64>,
-    /// For checks with jobs, those that can be the rerun of a failed one that is gone.
-    reruns: BTreeSet<u64>,
-    /// For checks without jobs, whether one that runs can be such a rerun.
-    may_be_rerun: bool,
+    /// Of jobs, those that did fail and are not over.
+    open: BTreeSet<u64>,
+    /// Without jobs, the addresses at which a failed one may not be over.
+    open_at: BTreeSet<Option<u8>>,
 }
 
 impl Seen {
-    /// All that a later answer is taken in with and checked against. Two sequences that agree
-    /// in it go on in the same way.
-    fn known(&self) -> String {
-        let shown = self.shown.iter().flat_map(|status| &status.checks);
-        let shown = shown.flat_map(|check| [Some(check), check.runs_for.as_deref()]);
-        let shown = shown.flatten().map(tag);
-        let listed = self.listed.iter().map(|check| check.tag);
-        // Only the tags of these can be named later, or of new ones.
-        let there: BTreeSet<u64> = shown.chain(listed).collect();
-        let of = |tags: &HashSet<u64>| {
-            let there = there.iter().filter(|tag| tags.contains(tag));
-            there.copied().collect::<Vec<_>>()
-        };
-        format!(
-            "{:?} {:?} {:?} {} {:?} {:?}",
-            self.listed,
-            self.shown,
-            self.reruns,
-            self.may_be_rerun,
-            of(&self.failed),
-            of(&self.only_reruns)
-        )
+    fn shown(&self) -> &[PullRequestCheck] {
+        self.shown.as_ref().map_or(&[], |status| &status.checks)
     }
+
+    /// All that a later answer is taken in with and checked against, with the tags and the
+    /// addresses numbered in the order in which they come up. Only whether two are equal
+    /// counts, new tags differ from all of them, and each address comes with each result. So
+    /// two sequences that agree in it go on in the same way.
+    fn known(&self) -> String {
+        let (mut tags, mut addresses) = (Vec::new(), Vec::new());
+        let mut tag_of = |check: u64| number(&mut tags, check);
+        let mut address_of =
+            |address: Option<String>| address.map(|address| number(&mut addresses, address));
+        let shown: Vec<_> = { self.shown().iter() }
+            .map(|check| {
+                let failed = self.failed.contains(&tag(check));
+                let address = address_of(check.url.clone());
+                let has_source = check.source.is_some();
+                (
+                    tag_of(tag(check)),
+                    check.outcome,
+                    address,
+                    has_source,
+                    failed,
+                )
+            })
+            .collect();
+        let listed: Vec<_> = { self.listed.iter() }
+            .map(|check| {
+                let failed = self.failed.contains(&check.tag);
+                let address = address_of(check.address.map(|it| it.to_string()));
+                (tag_of(check.tag), check.outcome, address, failed)
+            })
+            .collect();
+        let open: BTreeSet<_> = self.open.iter().map(|&it| tag_of(it)).collect();
+        let open_at: BTreeSet<_> = { self.open_at.iter() }
+            .map(|address| address_of(address.map(|it| it.to_string())))
+            .collect();
+        format!("{shown:?} {listed:?} {open:?} {open_at:?}")
+    }
+}
+
+/// Where `item` is in `seen`, which it is added to if it is new.
+fn number<T: PartialEq>(seen: &mut Vec<T>, item: T) -> usize {
+    seen.iter().position(|it| *it == item).unwrap_or_else(|| {
+        seen.push(item);
+        seen.len() - 1
+    })
+}
+
+/// The jobs of those that did fail and are not over after `listed`.
+fn open_jobs(before: &BTreeSet<u64>, listed: &[Listed]) -> BTreeSet<u64> {
+    let has_failed = |check: &&Listed| matches!(check.outcome, Failed | RunningAgain);
+    let failed = listed.iter().filter(has_failed).map(|check| check.tag);
+    let all: BTreeSet<u64> = before.iter().copied().chain(failed).collect();
+    { all.into_iter() }
+        .filter(|&tag| match listed.iter().find(|check| check.tag == tag) {
+            Some(check) => !matches!(check.outcome, Passed | CutOff),
+            None => is_running(listed),
+        })
+        .collect()
+}
+
+/// The addresses at which a check without a job that did fail may not be over after `listed`.
+/// One that GitHub lists as failed can stand for any earlier one.
+fn open_addresses(before: &BTreeSet<Option<u8>>, listed: &[Listed]) -> BTreeSet<Option<u8>> {
+    let failed: BTreeSet<_> = { listed.iter() }
+        .filter(|check| matches!(check.outcome, Failed | RunningAgain))
+        .map(|check| check.address)
+        .collect();
+    if !failed.is_empty() || !is_running(listed) {
+        return failed;
+    }
+    let has_ended = |address: Option<u8>| {
+        let at = { listed.iter() }.filter(|check| check.address == address);
+        let at: Vec<_> = at.map(|check| check.outcome).collect();
+        address.is_some() && matches!(at[..], [Passed | CutOff])
+    };
+    { before.iter().copied() }
+        .filter(|&address| !has_ended(address))
+        .collect()
 }
 
 /// Takes in the next answer, and fails if what is shown then breaks a rule.
@@ -117,63 +182,84 @@ fn take(seen: &Seen, listed: Vec<Listed>, has_jobs: bool, so_far: &dyn Fn() -> S
         Some(before) => answer.after(before),
         None => answer,
     };
-
-    let mut failed = seen.failed.clone();
-    let of_answer = listed.iter().filter(|check| check.outcome == Failed);
-    failed.extend(of_answer.map(|check| check.tag));
-
-    let had_failed = || { seen.listed.iter() }.filter(|check| check.outcome == Failed);
-    let running = { listed.iter() }.filter(|check| check.outcome == Running);
-    let mut reruns = BTreeSet::new();
-    for gone in had_failed()
-        .map(|check| check.tag)
-        .chain(seen.reruns.clone())
-    {
-        match listed.iter().find(|check| check.tag == gone) {
-            // Its own job, which runs on.
-            Some(still) if seen.reruns.contains(&gone) && still.outcome == Running => {
-                reruns.insert(gone);
-            }
-            Some(_) => {}
-            None => reruns.extend(running.clone().map(|check| check.tag)),
-        }
-    }
-    let may_be_rerun = is_running(&listed) && (seen.may_be_rerun || had_failed().next().is_some());
-
-    let shown_before = seen.shown.as_ref().map_or(&[][..], |status| &status.checks);
     let as_failed: Vec<&PullRequestCheck> = { shown.checks.iter() }
         .filter(|check| check.outcome.counts_as_failed())
         .collect();
-    // The only one of its kind, after the only one had failed, runs for that one, and stays
-    // that rerun as long as GitHub lists it.
-    let mut only_reruns = seen.only_reruns.clone();
-    if listed.len() == 1 && shown_before.len() == 1 && shown_before[0].outcome.counts_as_failed() {
-        only_reruns.insert(listed[0].tag);
+    let failed_before: Vec<&PullRequestCheck> = { seen.shown().iter() }
+        .filter(|check| check.outcome.counts_as_failed())
+        .collect();
+
+    let mut failed = seen.failed.clone();
+    let of_answer =
+        { listed.iter() }.filter(|check| matches!(check.outcome, Failed | RunningAgain));
+    failed.extend(of_answer.map(|check| check.tag));
+    // Without a job, one that runs alone at the address of one that did fail is that one.
+    for check in &listed {
+        let address = check.address.map(|address| address.to_string());
+        let is_alone = { listed.iter() }
+            .filter(|it| it.address == check.address)
+            .count()
+            == 1;
+        if !has_jobs
+            && check.outcome == Running
+            && is_alone
+            && address.is_some()
+            && failed_before.iter().any(|it| it.url == address)
+        {
+            failed.insert(check.tag);
+        }
     }
     for check in &as_failed {
-        let is_listed = listed.iter().any(|it| it.tag == tag(check));
         assert!(
-            failed.contains(&tag(check)) || is_listed && only_reruns.contains(&tag(check)),
+            failed.contains(&tag(check)),
             "{} is named as failed: {}",
             tag(check),
             so_far()
         );
     }
 
-    let is_waiting = if has_jobs {
-        !reruns.is_empty()
+    let (open, open_at) = if has_jobs {
+        (open_jobs(&seen.open, &listed), BTreeSet::new())
     } else {
-        may_be_rerun
+        (BTreeSet::new(), open_addresses(&seen.open_at, &listed))
     };
-    assert!(!is_waiting || !as_failed.is_empty(), "ready: {}", so_far());
-
-    // What GitHub lists is shown, and nothing else once none of it runs.
-    let tags: Vec<u64> = shown.checks.iter().map(tag).collect();
+    let is_named = |job| as_failed.iter().any(|check| tag(check) == job);
+    assert!(open.iter().all(|&job| is_named(job)), "lost: {}", so_far());
     assert!(
-        listed.iter().all(|check| tags.contains(&check.tag)),
-        "{}",
+        open_at.is_empty() || !as_failed.is_empty(),
+        "ready: {}",
         so_far()
     );
+
+    // No failure twice: no check is there twice, and an address that GitHub lists once has no
+    // more entries than it had failures, or one.
+    let tags: Vec<u64> = shown.checks.iter().map(tag).collect();
+    let different: HashSet<u64> = tags.iter().copied().collect();
+    assert_eq!(different.len(), tags.len(), "twice: {}", so_far());
+    for address in [1, 2].map(|address| Some(address.to_string())) {
+        let once = { listed.iter() }
+            .filter(|check| check.address.map(|it| it.to_string()) == address)
+            .count()
+            == 1;
+        let there = shown.checks.iter().filter(|check| check.url == address);
+        let were = failed_before.iter().filter(|check| check.url == address);
+        assert!(
+            !once || there.count() <= were.count().max(1),
+            "twice at {address:?}: {}",
+            so_far()
+        );
+    }
+    if failed_before.len() == 1 && listed.len() == 1 && listed[0].outcome == Running {
+        assert_eq!(tags.len(), 1, "two entries: {}", so_far());
+    }
+
+    // What GitHub lists is shown, except the only check of a kind that a kept one stands for.
+    // Once none of them runs, nothing else is shown.
+    if !listed.iter().all(|check| tags.contains(&check.tag)) {
+        let is_stood_for = listed.len() == 1 && listed[0].outcome == Running;
+        let is_alone = shown.checks.len() == 1 && as_failed.len() == 1;
+        assert!(is_stood_for && is_alone, "not shown: {}", so_far());
+    }
     if !is_running(&listed) {
         assert_eq!(tags.len(), listed.len(), "{}", so_far());
     }
@@ -192,20 +278,19 @@ fn take(seen: &Seen, listed: Vec<Listed>, has_jobs: bool, so_far: &dyn Fn() -> S
         listed,
         shown: Some(shown),
         failed,
-        only_reruns,
-        reruns,
-        may_be_rerun,
+        open,
+        open_at,
     }
 }
 
-/// Every list of at most `most` of the `results`, in every order.
-fn lists(results: &[PullRequestCheckOutcome], most: usize) -> Vec<Vec<PullRequestCheckOutcome>> {
+/// Every list of at most `most` of the `items`, in every order.
+fn lists<T: Copy>(items: &[T], most: usize) -> Vec<Vec<T>> {
     let mut all = vec![Vec::new()];
     let mut last = all.clone();
     for _ in 0..most {
         let longer = last.iter().flat_map(|list| {
-            let with = |&result| [&list[..], &[result]].concat();
-            results.iter().map(with)
+            let with = |&item| [&list[..], &[item]].concat();
+            items.iter().map(with)
         });
         last = longer.collect();
         all.extend(last.clone());
@@ -213,28 +298,37 @@ fn lists(results: &[PullRequestCheckOutcome], most: usize) -> Vec<Vec<PullReques
     all
 }
 
+/// The results that GitHub gives.
+const RESULTS: [PullRequestCheckOutcome; 4] = [Running, Passed, Failed, CutOff];
+
+/// What GitHub or, in the first `step`, an older version can say of a new check.
+fn results(step: u64) -> Vec<PullRequestCheckOutcome> {
+    let old = (step == 1).then_some(RunningAgain);
+    RESULTS.into_iter().chain(old).collect()
+}
+
 /// Checks that are listed for the first time in the answer `step`.
-fn new(results: &[PullRequestCheckOutcome], step: u64) -> Vec<Listed> {
+fn new(listed: &[(PullRequestCheckOutcome, Option<u8>)], step: u64) -> Vec<Listed> {
     let tags = 10 * step..;
-    let listed = tags.zip(results);
+    let listed = tags.zip(listed);
     listed
-        .map(|(tag, &outcome)| Listed { tag, outcome })
+        .map(|(tag, &(outcome, address))| Listed {
+            tag,
+            outcome,
+            address,
+        })
         .collect()
 }
 
-/// Every answer with jobs that can come after `before`: each job of it is gone or stays, with
-/// the same result unless it ran, and new ones come.
-fn next_with_jobs(
-    before: &[Listed],
-    step: u64,
-    results: &[PullRequestCheckOutcome],
-) -> Vec<Vec<Listed>> {
+/// Every answer with jobs that can come after `before`: each job of it is gone or stays, and
+/// new ones come.
+fn next_with_jobs(before: &[Listed], step: u64) -> Vec<Vec<Listed>> {
     let mut staying = vec![Vec::new()];
     for check in before {
-        let now = if check.outcome == Running {
-            results.to_vec()
-        } else {
-            vec![check.outcome]
+        let now = match check.outcome {
+            Running | RunningAgain => RESULTS.to_vec(),
+            Failed => vec![Failed, Running],
+            ended => vec![ended],
         };
         let with: Vec<Vec<Listed>> = { staying.iter() }
             .flat_map(|list| {
@@ -244,8 +338,9 @@ fn next_with_jobs(
             .collect();
         staying.extend(with);
     }
+    let items: Vec<_> = results(step).into_iter().map(|it| (it, None)).collect();
     let with_new = staying.iter().flat_map(|list| {
-        let added = lists(results, 3 - list.len());
+        let added = lists(&items, 3 - list.len());
         added
             .into_iter()
             .map(|added| [&list[..], &new(&added, step)].concat())
@@ -255,21 +350,18 @@ fn next_with_jobs(
 
 /// Takes in every sequence of three answers, where `next` gives those that can follow.
 fn every_three(has_jobs: bool, next: &dyn Fn(&Seen, u64) -> Vec<Vec<Listed>>) {
-    let nothing = Seen {
-        listed: Vec::new(),
-        shown: None,
-        failed: HashSet::new(),
-        only_reruns: HashSet::new(),
-        reruns: BTreeSet::new(),
-        may_be_rerun: false,
-    };
-    let mut followed = HashSet::new();
+    let nothing = Seen::default();
+    // Each state is followed once, after one answer and after two.
+    let (mut after_one, mut after_two) = (HashSet::new(), HashSet::new());
     for first in next(&nothing, 1) {
         let one = take(&nothing, first.clone(), has_jobs, &|| format!("{first:?}"));
+        if !after_one.insert(one.known()) {
+            continue;
+        }
         for second in next(&one, 2) {
             let said = || format!("{first:?} then {second:?}");
             let two = take(&one, second.clone(), has_jobs, &said);
-            if !followed.insert(two.known()) {
+            if !after_two.insert(two.known()) {
                 continue;
             }
             for third in next(&two, 3) {
@@ -282,16 +374,27 @@ fn every_three(has_jobs: bool, next: &dyn Fn(&Seen, u64) -> Vec<Vec<Listed>>) {
 
 #[test]
 fn every_three_answers_of_checks_with_jobs() {
-    let results = [Running, Passed, Failed, CutOff];
-    every_three(true, &|seen, step| {
-        next_with_jobs(&seen.listed, step, &results)
-    });
+    every_three(true, &|seen, step| next_with_jobs(&seen.listed, step));
 }
 
 #[test]
 fn every_three_answers_of_checks_without_a_job() {
-    let results = lists(&[Running, Passed, Failed, CutOff], 3);
     every_three(false, &|_, step| {
-        results.iter().map(|list| new(list, step)).collect()
+        let items: Vec<_> = results(step).into_iter().map(|it| (it, None)).collect();
+        let all = lists(&items, 3);
+        all.iter().map(|list| new(list, step)).collect()
+    });
+}
+
+#[test]
+fn every_three_answers_of_checks_without_a_job_at_two_addresses() {
+    // A check that was cut off is to these rules as one that passed.
+    every_three(false, &|_, step| {
+        let results = results(step).into_iter().filter(|&it| it != CutOff);
+        let items: Vec<_> = results
+            .flat_map(|it| [(it, Some(1)), (it, Some(2))])
+            .collect();
+        let all = lists(&items, 3);
+        all.iter().map(|list| new(list, step)).collect()
     });
 }

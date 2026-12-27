@@ -105,7 +105,10 @@ pub(crate) fn take_job_ends(checks: &mut [PullRequestCheck], jobs: &[Job]) {
     for check in checks.iter_mut().filter(|check| check.lacks_job_end()) {
         let job = jobs.iter().find(|job| Some(job.id) == check.job);
         if let Some(end) = job.and_then(|job| job.end(jobs)) {
-            check.outcome = end.outcome();
+            // It failed, or runs again for that. Only that it did not fail changes this.
+            if end.how == JobEnded::CutOff {
+                check.outcome = end.outcome();
+            }
             check.job_end = Some(end);
         }
     }

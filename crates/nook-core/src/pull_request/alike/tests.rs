@@ -8,7 +8,6 @@ fn check(name: &str, job: Option<u64>, outcome: PullRequestCheckOutcome) -> Pull
         name: name.to_owned(),
         alike: None,
         source: None,
-        runs_for: None,
         outcome,
         url: None,
         job,

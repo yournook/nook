@@ -39,7 +39,6 @@ fn with_check(
         name: "test".to_owned(),
         alike: None,
         source: None,
-        runs_for: None,
         outcome,
         url: None,
         job: None,

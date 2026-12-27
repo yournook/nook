@@ -24,7 +24,6 @@ fn check(
         name: name.to_owned(),
         alike: None,
         source: None,
-        runs_for: None,
         outcome,
         url: None,
         job: Some(job),
@@ -197,11 +196,11 @@ fn a_check_runs_again_only_if_the_one_that_it_takes_the_place_of_failed() {
     };
     let still = vec![twin(2, Failed), twin(3, Running)];
     assert_eq!(now(still), [Failed, Running]);
-    // There were two, so the new job may be either, and the one that had failed stays.
+    // Which job runs for the failed one is not known, so it stays.
     let again = vec![twin(7, Running), twin(3, Running)];
     assert_eq!(now(again), [Running, Running, RunningAgain]);
     let alone = vec![check("test", 7, Running, 0)];
-    assert_eq!(now(alone), [Running, RunningAgain]);
+    assert_eq!(now(alone), [RunningAgain]);
 }
 
 #[test]
@@ -436,20 +435,11 @@ fn a_check_runs_as_asked_only_if_the_job_that_failed_was_to_run_again() {
         outcomes.collect::<Vec<_>>()
     };
     let old = || check("test", 2, Failed, 0);
-    // What runs as asked runs for no failed one anymore.
-    let carried = |events: Vec<Event>| {
-        let before = status(vec![old()]);
-        let mut now = status(vec![check("test", 7, Running, 0)]).after(&before);
-        now.follow_reruns(&before, &Reruns::on("c0ffee", &recorded(events)), at(9999));
-        now.checks[0].runs_for.as_ref().and_then(|check| check.job)
-    };
-    assert_eq!(carried(vec![asked()]), None);
-    assert_eq!(carried(Vec::new()), Some(2));
     let others = [check("test", 3, Passed, 0), check("lint", 4, Failed, 0)];
     let mut before = vec![old()];
     before.extend(others);
-    // The new job may be that of the one that had passed, so the failed one stays too.
-    assert_eq!(followed(vec![asked()], before), [Running, Running]);
+    // The one kept is all that is listed, and it runs as asked.
+    assert_eq!(followed(vec![asked()], before), [Running]);
     let refused_another = vec![asked(), refused(9)];
     assert_eq!(followed(refused_another, vec![old()]), [Running]);
     assert_eq!(

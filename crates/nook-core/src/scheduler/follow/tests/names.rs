@@ -208,11 +208,12 @@ async fn a_failed_check_stays_while_another_of_its_name_runs_that_may_be_its_rer
 
     listed(&mut fixture, &[runs]).await;
 
-    assert_eq!(fixture.problems(), ["CI failed: test (job 100)"]);
+    // The one kept stands for the one that runs, too.
+    assert_eq!(fixture.problems(), ["CI failed: test"]);
     let prompt = fixture.prompt_of_fix().await;
     let heading = "## Fix the check that failed on GitHub: ";
-    assert_has(&prompt, &[&format!("{heading}test (job 100)\n")]);
-    assert_has(&prompt, &["    the first log"]);
+    assert_has(&prompt, &[&format!("{heading}test\n")]);
+    assert_has(&prompt, &["job/100.", "    the first log"]);
     assert_eq!(prompt.matches(heading).count(), 1, "{prompt}");
 
     listed(&mut fixture, &[(101, Some("SUCCESS"))]).await;

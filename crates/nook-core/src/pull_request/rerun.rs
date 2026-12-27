@@ -24,7 +24,7 @@ use super::end::no_open_pull_request;
 use super::status::{
     Problem, PullRequestCheck, PullRequestCheckOutcome, PullRequestState, PullRequestStatus,
 };
-use super::succession::{Kinds, predecessors};
+use super::succession::Kinds;
 use crate::Error;
 use crate::event::{Event, RecordedEvent, unix_millis};
 use crate::github::GitHub;
@@ -202,13 +202,10 @@ impl PullRequestStatus {
     /// Takes in what the user had run again on this commit. `self` is what GitHub says `now`,
     /// after `before`.
     pub(crate) fn follow_reruns(&mut self, before: &Self, reruns: &Reruns, now: SystemTime) {
-        let same = predecessors(&before.checks, &self.checks);
-        for (check, same) in self.checks.iter_mut().zip(same) {
-            if check.outcome == PullRequestCheckOutcome::RunningAgain
-                && same.is_some_and(|at| reruns.has_asked_for(&before.checks[at]))
+        for check in &mut self.checks {
+            if check.outcome == PullRequestCheckOutcome::RunningAgain && reruns.has_asked_for(check)
             {
                 check.outcome = PullRequestCheckOutcome::Running;
-                check.runs_for = None;
             }
         }
         if reruns.may_still_start(self, now) {

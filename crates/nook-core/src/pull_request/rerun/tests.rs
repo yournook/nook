@@ -23,6 +23,8 @@ fn check(
     PullRequestCheck {
         name: name.to_owned(),
         alike: None,
+        source: None,
+        runs_for: None,
         outcome,
         url: None,
         job: Some(job),
@@ -195,27 +197,29 @@ fn a_check_runs_again_only_if_the_one_that_it_takes_the_place_of_failed() {
     };
     let still = vec![twin(2, Failed), twin(3, Running)];
     assert_eq!(now(still), [Failed, Running]);
+    // There were two, so the new job may be either, and the one that had failed stays.
     let again = vec![twin(7, Running), twin(3, Running)];
-    assert_eq!(now(again), [RunningAgain, Running]);
-    // The twin is not in the list for a moment, so this one is the only `test`.
+    assert_eq!(now(again), [Running, Running, RunningAgain]);
     let alone = vec![check("test", 7, Running, 0)];
-    assert_eq!(now(alone), [RunningAgain]);
+    assert_eq!(now(alone), [Running, RunningAgain]);
 }
 
 #[test]
-fn only_the_job_that_a_check_takes_the_place_of_has_to_be_asked_for() {
+fn a_failed_check_that_stays_runs_as_asked_only_if_its_own_job_was_asked_for() {
     let asked = recorded(vec![Event::ChecksRunAgain(sample_asked())]);
     let followed = |before: &PullRequestStatus, checks| {
         let mut now = status(checks).after(before);
         now.follow_reruns(before, &Reruns::on("c0ffee", &asked), at(9999));
-        now.checks[0].outcome
+        let outcomes = now.checks.iter().map(|check| check.outcome);
+        outcomes.collect::<Vec<_>>()
     };
     // The job 2 was asked for, the job 5 of another workflow was not.
     let before = status(vec![twin(2, Failed), twin(5, Failed)]);
     let listed = vec![twin(7, Running), twin(5, Failed)];
-    assert_eq!(followed(&before, listed), Running);
+    assert_eq!(followed(&before, listed), [Running, Failed, Running]);
+    // Its twin is not listed either, and stays as one that runs again.
     let gone = vec![check("test", 7, Running, 0)];
-    assert_eq!(followed(&before, gone), RunningAgain);
+    assert_eq!(followed(&before, gone), [Running, Running, RunningAgain]);
 }
 
 #[test]
@@ -425,28 +429,43 @@ fn a_check_runs_as_asked_only_if_the_job_that_failed_was_to_run_again() {
         let before = status(before);
         let now = status(vec![check("test", 7, Running, 0)]);
         let mut now = now.after(&before);
-        assert_eq!(now.checks[0].outcome, RunningAgain);
         assert!(now.may_follow_reruns(&before));
         let reruns = Reruns::on("c0ffee", &recorded(events));
         now.follow_reruns(&before, &reruns, at(9999));
-        now.checks[0].outcome
+        let outcomes = now.checks.iter().map(|check| check.outcome);
+        outcomes.collect::<Vec<_>>()
     };
     let old = || check("test", 2, Failed, 0);
+    // What runs as asked runs for no failed one anymore.
+    let carried = |events: Vec<Event>| {
+        let before = status(vec![old()]);
+        let mut now = status(vec![check("test", 7, Running, 0)]).after(&before);
+        now.follow_reruns(&before, &Reruns::on("c0ffee", &recorded(events)), at(9999));
+        now.checks[0].runs_for.as_ref().and_then(|check| check.job)
+    };
+    assert_eq!(carried(vec![asked()]), None);
+    assert_eq!(carried(Vec::new()), Some(2));
     let others = [check("test", 3, Passed, 0), check("lint", 4, Failed, 0)];
     let mut before = vec![old()];
     before.extend(others);
-    assert_eq!(followed(vec![asked()], before), Running);
-    assert_eq!(followed(vec![asked(), refused(9)], vec![old()]), Running);
+    // The new job may be that of the one that had passed, so the failed one stays too.
+    assert_eq!(followed(vec![asked()], before), [Running, Running]);
+    let refused_another = vec![asked(), refused(9)];
+    assert_eq!(followed(refused_another, vec![old()]), [Running]);
     assert_eq!(
         followed(vec![asked(), refused(1)], vec![old()]),
-        RunningAgain
+        [RunningAgain]
     );
-    assert_eq!(followed(Vec::new(), vec![old()]), RunningAgain);
-    // Another workflow has a check with the same name, or it failed once more.
+    assert_eq!(followed(Vec::new(), vec![old()]), [RunningAgain]);
+    // Another workflow has a check with the same name, or it failed once more. The one that
+    // nobody asked for still runs again.
     let two = vec![old(), check("test", 5, Failed, 0)];
-    assert_eq!(followed(vec![asked()], two), RunningAgain);
+    assert_eq!(
+        followed(vec![asked()], two),
+        [Running, Running, RunningAgain]
+    );
     let newer = vec![check("test", 5, Failed, 0)];
-    assert_eq!(followed(vec![asked()], newer), RunningAgain);
+    assert_eq!(followed(vec![asked()], newer), [RunningAgain]);
 }
 
 #[test]

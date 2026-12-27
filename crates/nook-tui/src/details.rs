@@ -1330,7 +1330,7 @@ fn review_lines(
         row("review", &review),
     ));
     if let Mergeability::Conflict(conflict) = &status.mergeability {
-        let base = one_line(&status.base);
+        let base = one_line(&status.base.to_string());
         match conflict.files.as_deref() {
             Some(files) if !files.is_empty() => {
                 lines.push((Waits, format!("conflicts with {base} in")));

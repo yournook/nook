@@ -137,7 +137,7 @@ fn ask(store: &mut EventStore, task: &Task, answers: bool) {
         Event::PullRequestObserved(Box::new(PullRequestStatus {
             state: PullRequestState::Open,
             commit: "c0ffee".to_owned(),
-            base: "main".to_owned(),
+            base: "main".into(),
             base_commit: None,
             mergeability: Mergeability::Unknown,
             checks: Vec::new(),

@@ -7,6 +7,8 @@ fn check(name: &str, job: Option<u64>, outcome: PullRequestCheckOutcome) -> Pull
     PullRequestCheck {
         name: name.to_owned(),
         alike: None,
+        source: None,
+        runs_for: None,
         outcome,
         url: None,
         job,
@@ -98,22 +100,4 @@ fn checks_are_told_apart_anew_after_one_was_added_or_left_out() {
     checks.pop();
     tell_apart(&mut checks);
     assert_eq!(checks, [check("test", Some(1), Failed)]);
-}
-
-#[test]
-fn a_check_follows_one_of_its_name_with_its_job_or_whose_place_it_took() {
-    let mut now = check("test (job 2)", Some(2), Passed);
-    now.alike = Some("test".to_owned());
-    let follows = |known: &PullRequestCheck, stayed: &[Option<u64>]| now.follows(known, stayed);
-
-    // Its own job, which stayed.
-    assert!(follows(&check("test", Some(2), Failed), &[Some(2)]));
-    // The job 1 is gone and the job 2 is new.
-    assert!(follows(&check("test", Some(1), Failed), &[]));
-    // The job 3 is still there, beside this one.
-    assert!(!follows(&check("test", Some(3), Failed), &[Some(3)]));
-    // This one was there before, so it did not take the place of the job 1.
-    assert!(!follows(&check("test", Some(1), Failed), &[Some(2)]));
-    // Another name, also if the job is gone.
-    assert!(!follows(&check("lint", Some(1), Failed), &[]));
 }

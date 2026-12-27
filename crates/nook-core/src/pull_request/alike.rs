@@ -3,11 +3,11 @@
 //!
 //! Each gets its job into its name, so that the person and the agent can tell them apart. The
 //! job is another one after a rerun, so what compares one answer of GitHub with the next goes
-//! by the name that GitHub has, and by the job.
+//! by the name that GitHub has, see [`succession`](super::succession).
 
 use std::collections::{HashMap, HashSet};
 
-use super::status::{PullRequestCheck, PullRequestStatus};
+use super::status::PullRequestCheck;
 use crate::text::SHORT;
 
 /// Gives each of `checks`, which are all of one commit, a name of its own, also anew after
@@ -47,24 +47,6 @@ impl PullRequestCheck {
     /// The name that GitHub has for it, which another check can have too.
     pub(crate) fn on_github(&self) -> &str {
         self.alike.as_deref().unwrap_or(&self.name)
-    }
-
-    /// Whether this check can be `known` of an earlier answer about the same commit: GitHub
-    /// has the same name for both, and it is the same job, or one took the place of the other.
-    /// Then neither job is one of those that `stayed`, which both answers list.
-    pub(crate) fn follows(&self, known: &Self, stayed: &[Option<u64>]) -> bool {
-        self.on_github() == known.on_github()
-            && (self.job == known.job
-                || !stayed.contains(&self.job) && !stayed.contains(&known.job))
-    }
-}
-
-impl PullRequestStatus {
-    /// The jobs that both this answer and the one `before` it list.
-    pub(crate) fn stayed(&self, before: &Self) -> Vec<Option<u64>> {
-        let listed = |job: &Option<u64>| before.checks.iter().any(|known| known.job == *job);
-        let jobs = self.checks.iter().map(|check| check.job);
-        jobs.filter(listed).collect()
     }
 }
 

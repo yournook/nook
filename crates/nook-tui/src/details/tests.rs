@@ -1643,7 +1643,7 @@ fn text_from_github_cannot_change_the_screen() {
     let status = with_review(status, evil, ReviewVerdict::ChangesRequested, false);
     let status = with_comment(status, evil, Some((evil, 1)), evil);
     let mut status = conflicting(status, Some(&[evil]));
-    status.base = evil.to_owned();
+    status.base = evil.into();
     let mut overview = with_status(1, status, 60);
     overview.pull_request.as_mut().unwrap().title = evil.to_owned();
     overview.issue = Some(crate::fixtures::issue(47));

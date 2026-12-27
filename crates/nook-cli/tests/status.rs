@@ -609,6 +609,8 @@ fn on_github(state: PullRequestState) -> PullRequestStatus {
     let check = |name: &str, outcome, job: Option<u64>| PullRequestCheck {
         name: name.to_owned(),
         alike: None,
+        source: None,
+        runs_for: None,
         outcome,
         url: Some("https://github.com/yournook/app/actions/runs/1".to_owned()),
         job,
@@ -628,7 +630,7 @@ fn on_github(state: PullRequestState) -> PullRequestStatus {
     PullRequestStatus {
         state,
         commit: "c0ffee".to_owned(),
-        base: "main".to_owned(),
+        base: "main".into(),
         base_commit: Some("ba5e2".to_owned()),
         mergeability: Mergeability::Conflict(Conflict {
             base_commit: "ba5e2".to_owned(),

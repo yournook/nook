@@ -58,7 +58,7 @@ status() {
     printf '"state":"%s","mergeable":"%s","headRefOid":"%s",' "$(part state OPEN)" "$mergeable" "$head"
     printf '"isDraft":%s,"mergeStateStatus":"%s","reviewDecision":null,' \
         "$(part draft false)" "$merge_state"
-    printf '"baseRefName":"main","baseRef":{"target":{"oid":"%s"}},' "$base"
+    printf '"baseRefName":"%s","baseRef":{"target":{"oid":"%s"}},' "$(part base main)" "$base"
     printf '"latestOpinionatedReviews":%s,' "$(part opinions "$none")"
     printf '"reviews":%s,"reviewThreads":%s,"comments":%s,' \
         "$(part reviews "$none")" "$(part threads "$none")" "$(part comments "$none")"
@@ -1246,6 +1246,8 @@ impl FakeGitHub {
     pub fn set_checks_of_jobs(&self, number: u64, checks: &[(u64, &str, Option<&str>)]) {
         let check = |(job, name, conclusion): &(u64, &str, Option<&str>)| {
             let app = if *job == 0 { "other" } else { "github-actions" };
+            let run = json!({ "event": "push", "workflow": { "name": "CI" } });
+            let run = (*job != 0).then_some(run);
             json!({
                 "__typename": "CheckRun",
                 "name": name,
@@ -1253,7 +1255,7 @@ impl FakeGitHub {
                 "conclusion": conclusion,
                 "databaseId": job,
                 "detailsUrl": format!("https://github.com/yournook/app/actions/runs/1/job/{job}"),
-                "checkSuite": { "app": { "slug": app } },
+                "checkSuite": { "app": { "slug": app }, "workflowRun": run },
             })
         };
         let nodes: Vec<Value> = checks.iter().map(check).collect();
@@ -1261,6 +1263,17 @@ impl FakeGitHub {
         let head = self.branch(&self.head(number));
         let head = head.expect("the branch of the pull request should exist");
         self.set_part(number, &format!("checks-{head}"), &rollup);
+    }
+
+    /// Lets GitHub say that the pull request `number` is to be merged into the branch `base`,
+    /// which goes into the answer as it is, so without quotes and backslashes. What it merges
+    /// into is still `main`.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the file cannot be written.
+    pub fn set_base(&self, number: u64, base: &str) {
+        self.write_whole(&self.part(number, "base"), base);
     }
 
     /// Lets the last commit of the pull request `number` have these commit statuses, each with

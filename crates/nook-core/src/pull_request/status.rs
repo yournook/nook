@@ -12,7 +12,10 @@ use serde::{Deserialize, Serialize};
 #[cfg(doc)]
 use crate::event::Event;
 use crate::event::{PullRequest, unix_millis};
+use crate::pull_request::alike::tell_apart;
+use crate::pull_request::base::BaseBranch;
 use crate::pull_request::job::JobEnd;
+use crate::pull_request::succession::{CheckSource, kept, predecessors};
 use crate::task::TaskState;
 
 /// A pull request as GitHub told it last.
@@ -28,7 +31,7 @@ pub struct PullRequestStatus {
     /// The last commit on its branch on GitHub.
     pub commit: String,
     /// The branch that it is to be merged into.
-    pub base: String,
+    pub base: BaseBranch,
     /// The last commit of that branch on GitHub, or `None` if the branch is gone. Nook
     /// compares a task that merged the branch with the part of it that is in here.
     pub base_commit: Option<String>,
@@ -121,6 +124,13 @@ pub struct PullRequestCheck {
     /// has it too. `name` then also says which of them this is.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub alike: Option<String>,
+    /// Who reports it, or `None` if that is not known.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source: Option<CheckSource>,
+    /// For one that runs again: the check that did fail and that it runs for. It is what stays
+    /// in the list if this one is not listed anymore.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub runs_for: Option<Box<PullRequestCheck>>,
     /// How it ended, if it did.
     pub outcome: PullRequestCheckOutcome,
     /// Its page, if it has one.
@@ -136,6 +146,12 @@ pub struct PullRequestCheck {
 }
 
 impl PullRequestCheck {
+    /// The check that did fail: the one that this one runs for, or itself. Its log, its page,
+    /// and its end say something about the failure.
+    pub(crate) fn did_fail(&self) -> &Self {
+        self.runs_for.as_deref().unwrap_or(self)
+    }
+
     /// Whether it did not succeed, and its job can say more about that.
     pub(crate) fn lacks_job_end(&self) -> bool {
         let has_failed = self.outcome == PullRequestCheckOutcome::Failed;
@@ -294,14 +310,15 @@ impl PullRequestStatus {
             self.rules = before.rules;
         }
         self.checks_registered |= before.checks_registered;
-        let stayed = self.stayed(before);
-        for check in &mut self.checks {
-            let failed_before = before
-                .checks
-                .iter()
-                .any(|known| known.outcome.counts_as_failed() && check.follows(known, &stayed));
-            if check.outcome == PullRequestCheckOutcome::Running && failed_before {
+        let same = predecessors(&before.checks, &self.checks);
+        let kept = kept(&before.checks, &self.checks, &same);
+        for (check, same) in self.checks.iter_mut().zip(same) {
+            let known = same.map(|at| &before.checks[at]);
+            if check.outcome == PullRequestCheckOutcome::Running
+                && let Some(known) = known.filter(|known| known.outcome.counts_as_failed())
+            {
                 check.outcome = PullRequestCheckOutcome::RunningAgain;
+                check.runs_for = Some(Box::new(known.did_fail().clone()));
             }
             // The end of a job does not change, so it is asked for once.
             if check.lacks_job_end()
@@ -313,6 +330,12 @@ impl PullRequestStatus {
                 check.job_end = Some(end);
             }
         }
+        let kept = kept.into_iter().cloned();
+        self.checks.extend(kept.map(|known| PullRequestCheck {
+            outcome: PullRequestCheckOutcome::RunningAgain,
+            ..known
+        }));
+        tell_apart(&mut self.checks);
         self
     }
 
@@ -356,7 +379,7 @@ pub enum Problem<'a> {
     /// It was merged, but the task is still open.
     Merged,
     /// It conflicts with this base branch.
-    Conflict(&'a str),
+    Conflict(&'a BaseBranch),
     /// These people request changes.
     ChangesRequested(Vec<&'a str>),
     /// These checks failed.

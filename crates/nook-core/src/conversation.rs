@@ -233,7 +233,7 @@ fn pull_request(
                     Mergeability::Unknown | Mergeability::Clean => None,
                 });
                 text.push_str(&conflict_with(
-                    base,
+                    &base.to_string(),
                     conflict,
                     "If the user asks you to solve it",
                 ));
@@ -264,6 +264,8 @@ fn pull_request(
 /// A line about a check that did not succeed, with what stopped it and where its log is.
 fn check_on_github(check: &PullRequestCheck) -> String {
     let mut text = format!("\n- {}", check.name);
+    // The job of one that runs again says nothing yet.
+    let check = check.did_fail();
     if let Some(told) = check.job_end.as_ref().and_then(JobEnd::told) {
         let _ = write!(text, " was {told}");
     }

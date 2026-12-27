@@ -1,6 +1,7 @@
+use std::os::unix::fs::symlink;
 use std::process::Command;
 
-use super::{SYSTEM, path_with_git_of, system_path};
+use super::{SYSTEM, chosen_tools, path_with_git_of, system_path};
 use crate::{TempHome, stdout_of, write_executable};
 
 #[test]
@@ -18,6 +19,18 @@ fn the_git_that_the_system_would_start_comes_first() {
     }
 
     assert_eq!(path_with_git_of(&home.path().join("none")), SYSTEM);
+}
+
+#[test]
+fn other_developer_tools_have_another_name() {
+    let home = TempHome::new();
+    let link = home.path().join("link");
+    assert_eq!(chosen_tools(&link, None), "");
+
+    symlink("/Applications/Xcode-1.app", &link).unwrap();
+
+    assert_eq!(chosen_tools(&link, None), "_Applications_Xcode_1_app");
+    assert_eq!(chosen_tools(&link, Some("/own".into())), "_own");
 }
 
 #[test]

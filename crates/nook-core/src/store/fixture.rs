@@ -48,6 +48,9 @@ impl EventStore {
     }
 }
 
+/// The boot in which the processes of a copied home ran.
+pub(crate) const EARLIER_BOOT: &str = "an earlier start";
+
 /// Changes the events in `database` as `set` says, which is what follows `SET` in SQL.
 pub(crate) fn update_events(database: &Path, set: &str) {
     let database = Connection::open(database).unwrap();
@@ -68,6 +71,9 @@ pub(crate) fn update_events(database: &Path, set: &str) {
 /// Lets the events in the `database` of a [copied](TempHome::copy_of) `home` be about that home,
 /// and as old as they were when the original was filled. Each of `others` is a text there and what
 /// it is here.
+///
+/// The process groups are of an [`EARLIER_BOOT`], so that Nook does not look for them: the original
+/// can be so old that another program has the ID of one by now.
 pub(crate) fn move_events(
     database: &Path,
     original: &Original,
@@ -79,6 +85,10 @@ pub(crate) fn move_events(
     let moved = texts.iter().fold("data".to_owned(), |data, (was, is)| {
         format!("replace({data}, '{was}', '{is}')")
     });
+    let moved = format!(
+        "CASE WHEN json_type(data, '$.boot_id') IS NULL THEN {moved} \
+         ELSE json_set({moved}, '$.boot_id', '{EARLIER_BOOT}') END"
+    );
     let age = original.age.as_millis();
     update_events(
         database,

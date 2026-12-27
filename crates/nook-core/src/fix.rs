@@ -496,7 +496,7 @@ impl<'a> Evidence<'a> {
                 let checks = self.status.map_or_default(PullRequestStatus::shown_checks);
                 let mut checks = checks.into_iter();
                 let about = checks
-                    .find(|(shown, check)| shown == name && check.times_cut_off() == *times)
+                    .find(|(shown, _)| shown == name)
                     .map_or_default(|(_, check)| cut_off_log(check, *times, self.limit));
                 let heading = format!("Find out why a check on GitHub was cut off: {name}");
                 return Ok(About { heading, ..about });

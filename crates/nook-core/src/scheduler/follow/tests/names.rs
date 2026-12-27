@@ -3,7 +3,7 @@
 
 use super::*;
 use crate::event::{Event, Signal, SignalKind, SignalsFound};
-use crate::pull_request::{Conflict, JobEnd, JobEnded, Mergeability};
+use crate::pull_request::{CheckSource, Conflict, JobEnd, JobEnded, Mergeability};
 
 /// A name with line breaks of each kind and with escape sequences, which would be a part of
 /// its own in a prompt.
@@ -174,6 +174,12 @@ async fn checks_of_the_same_name_are_told_apart_by_their_jobs() {
     github.set_job_log(101, "the second log\n");
 
     let prompt = fixture.prompt_of_fix().await;
+    let source = CheckSource::CheckRun {
+        app: Some("github-actions".to_owned()),
+        workflow: Some("CI".to_owned()),
+        event: Some("push".to_owned()),
+    };
+    assert_eq!(fixture.status().checks[0].source, Some(source));
     let (first, second) = (
         "## Fix the check that failed on GitHub: build a (job 100)\n",
         "## Fix the check that failed on GitHub: build a (job 101)\n",

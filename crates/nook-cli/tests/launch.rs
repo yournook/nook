@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::thread;
 
+use common::own_nook::OwnNook;
 use common::{LONG, StopDaemon, bash, is_alive, pid_in_lock, project, task_id};
 use nook_client::Attempt;
 use nook_core::paths::NookDir;
@@ -423,16 +424,12 @@ fn a_library_that_the_setup_has_yet_to_build_is_not_loaded_into_nook() {
 /// As an update, a rollback, or `brew upgrade` does while the daemon runs.
 #[test]
 fn steps_start_also_once_the_program_of_the_daemon_was_replaced_or_deleted() {
+    let own = OwnNook::new();
     for is_deleted in [true, false] {
         let fixture = Fixture::new();
         let _stop = StopDaemon(&fixture.home);
         let place = fixture.home.path().join("nook");
-        // Another process writes the file, because Linux runs none that a child of another test may
-        // still hold open.
-        let mut install = fixture.home.command("install");
-        install.args(["-m", "755", env!("CARGO_BIN_EXE_nook")]);
-        let placed = install.arg(&place).status();
-        assert!(placed.expect("install should run").success());
+        own.place(&place);
         // It starts the daemon.
         let mut status = fixture.home.command(&place);
         let status = status.arg("status").current_dir(fixture.repo.path());

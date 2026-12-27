@@ -9,7 +9,7 @@ use std::num::NonZeroU16;
 use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::time::{Duration, Instant, SystemTime};
+use std::time::{Instant, SystemTime};
 
 use common::{LONG, StopDaemon, is_alive, pid_in_lock, project};
 use nook_client::{Attempt, Connection, Subscription};
@@ -750,21 +750,24 @@ fn an_agent_that_never_rests_is_not_disturbed_and_seldom_looked_at() {
 
     let began = Instant::now();
     let (mut last, mut questions, mut differing) = (0, 0, 0);
-    while began.elapsed() < Duration::from_secs(4) {
+    // Until there were computations while the agent worked, and many questions for each of them. How
+    // long that takes depends on the machine.
+    while last < 4 || questions <= 10 * last {
         // Two clients, of which one knows the last answer.
         (last, _) = changes(&fixture, None);
         let (computation, found) = changes(&fixture, Some(last));
         differing += u64::from(found.is_some());
         last = computation;
         questions += 2;
+
+        // Before the first question, nothing was computed.
+        let bound = began.elapsed().as_secs() + 1;
+        assert!(last <= bound, "{last} computations in {bound} seconds");
+        let is_late = began.elapsed() > LONG * 2;
+        assert!(!is_late, "{last} computations for {questions} questions");
     }
-    // Before the first question, nothing was computed.
-    let bound = began.elapsed().as_secs() + 1;
     fs::write(fixture.record("end"), "").expect("the record is written");
 
-    assert!(last <= bound, "{last} computations in {bound} seconds");
-    assert!(last >= 2, "{last} computations");
-    assert!(questions > 10 * last, "{questions} questions");
     assert!(differing < last, "{differing} of {last}");
     fixture.wait_for_end(TaskState::Passed);
     let count = fs::read_to_string(fixture.record("count")).expect("the agent has ended well");

@@ -48,7 +48,8 @@ impl Fixture {
 /// Merges the pull request of a task with `method`, which GitHub has to know as `name`, and
 /// checks that the merge has so many `parents`.
 async fn merges(method: MergeMethod, name: &str, parents: usize) {
-    let fixture = Fixture::ready_to_merge().await;
+    let fixture = Fixture::pushed_here("echo mine > code").await;
+    fixture.github.set_checks(1, &[("test", Some("SUCCESS"))]);
     let worktree = fixture.details().await.worktree;
     let commit = fixture.github.branch("nook/1").unwrap();
 
@@ -325,8 +326,7 @@ async fn a_merge_that_github_refuses_says_why_and_changes_nothing() {
 
 #[tokio::test]
 async fn a_task_without_a_pull_request_has_nothing_to_merge_or_to_close() {
-    let fixture = Fixture::new();
-    fixture.run("echo mine > code").await;
+    let fixture = Fixture::with_first().await;
     let expected = "task 1 has no open pull request";
     let error = fixture.plan_merge().await.unwrap_err();
     assert_eq!(error.to_string(), expected);
@@ -336,7 +336,7 @@ async fn a_task_without_a_pull_request_has_nothing_to_merge_or_to_close() {
 
 #[tokio::test]
 async fn a_closed_pull_request_leaves_the_task_and_its_branches() {
-    let fixture = Fixture::with_pull_request("echo mine > code").await;
+    let fixture = Fixture::pushed_here("echo mine > code").await;
     let commit = fixture.github.branch("nook/1");
 
     // The user has seen another number.
@@ -445,8 +445,7 @@ async fn a_pull_request_is_not_ended_while_its_task_is_pushed() {
 
 #[tokio::test]
 async fn a_push_that_soon_ends_without_a_pull_request_does_not_stop_a_drop() {
-    let fixture = Fixture::new();
-    fixture.run("echo mine > code").await;
+    let fixture = Fixture::with_first().await;
     let pushing = Pushing::new(&fixture.scheduler, &project(), id(1)).unwrap();
     let scheduler = fixture.scheduler.clone();
     let dropped = tokio::spawn(async move { scheduler.drop_task(project(), id(1), None).await });

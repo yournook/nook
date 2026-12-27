@@ -93,9 +93,8 @@ impl Fixture {
     /// Task 1 from issue 7, which a comment has done again and which waits for the only slot. Task
     /// 2 has that.
     async fn queued_by_a_comment() -> Self {
-        let mut fixture = Self::with_one_slot("");
         let issue = LabeledIssue::new(7);
-        fixture.passes_from(read(&issue), 1).await;
+        let mut fixture = Self::one_slot_with_pull_request(Some(read(&issue))).await;
         fixture.github.set_labeled_issues(&[issue]);
         fixture.close_on_github().await;
         fixture.take_the_slot().await;
@@ -685,7 +684,10 @@ async fn a_retry_that_waits_for_a_slot_is_dropped_by_a_label_and_not_by_another_
 
 #[tokio::test]
 async fn a_retry_in_a_stopped_project_waits_until_somebody_starts_it() {
-    let mut fixture = Fixture::closed().await;
+    let mut fixture = Fixture::pushed_here("echo mine > code").await;
+    // A round does not wait for the end of the run, but puts the retry off.
+    fixture.until_over(1).await;
+    fixture.close_on_github().await;
     let scheduler = fixture.scheduler.clone();
     let stopped = scheduler.stop_project(project(), None, false);
     stopped.await.unwrap();

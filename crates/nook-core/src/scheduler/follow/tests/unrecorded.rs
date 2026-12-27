@@ -91,9 +91,7 @@ async fn a_task_knows_what_it_is_built_on_wherever_its_start_was_cut_off() {
     for kind in ["worktree_created", "changes_taken"] {
         for is_dropped in [false, true] {
             let case = format!("{kind}, dropped: {is_dropped}");
-            let fixture = Fixture::new();
-            fixture.pass_after(&[], "echo mine > code").await;
-            fixture.pass_after(&[], "echo two > two").await;
+            let fixture = Fixture::with_two().await;
             fixture.cut_off(3, kind);
             fixture.request_after(&[1, 2], MORE).await;
             fixture.is_cut_off(3).await;
@@ -121,8 +119,7 @@ async fn a_task_knows_what_it_is_built_on_wherever_its_start_was_cut_off() {
 /// What the agent of a dropped task did is on its branch, and is its own.
 #[tokio::test]
 async fn a_drop_keeps_what_somebody_wrote_in_a_worktree_that_was_not_recorded() {
-    let fixture = Fixture::new();
-    fixture.pass_after(&[], "echo mine > code").await;
+    let fixture = Fixture::with_first().await;
     let started = fixture.cut_short_after(&[1]).await;
     let worktree = fixture.store().task(id(2)).unwrap().worktree;
     fs::write(worktree.join("written"), "x\n").unwrap();
@@ -174,8 +171,8 @@ async fn a_retry_goes_on_although_two_closed_issues_have_no_commit_in_common() {
 
 #[tokio::test]
 async fn a_task_that_was_cut_off_before_it_had_a_branch_starts_again() {
-    let fixture = Fixture::new();
-    let first = fixture.pass_after(&[], "echo mine > code").await;
+    let fixture = Fixture::with_first().await;
+    let first = fixture.task();
     fixture.cut_off(2, "start_found");
     fixture.request_after(&[1], MORE).await;
     fixture.is_cut_off(2).await;
@@ -241,8 +238,7 @@ async fn a_clean_removes_only_a_worktree_that_nook_made() {
 #[tokio::test]
 async fn a_worktree_that_git_has_not_finished_is_not_used() {
     for is_made_again in [false, true] {
-        let fixture = Fixture::new();
-        fixture.pass_after(&[], "echo mine > code").await;
+        let fixture = Fixture::with_first().await;
         if is_made_again {
             fixture.pass_after(&[1], MORE).await;
             fixture.drop_it(2).await;
@@ -282,8 +278,7 @@ async fn a_worktree_that_git_has_not_finished_is_not_used() {
 async fn a_retry_goes_on_if_only_the_branch_was_made_and_nobody_uses_it() {
     let elsewhere = |fixture: &Fixture| fixture.home.path().join("elsewhere");
     for (case, is_used) in [("unused", false), ("moved", true), ("checked out", true)] {
-        let fixture = Fixture::new();
-        fixture.pass_after(&[], "echo mine > code").await;
+        let fixture = Fixture::with_first().await;
         fixture.cut_short_after(&[1]).await;
         let worktree = fixture.store().task(id(2)).unwrap().worktree;
         let worktree = worktree.to_str().unwrap();

@@ -64,9 +64,14 @@ impl Fixture {
     /// With `settings` for every project, and the script that [`HOLD`] runs.
     pub(super) fn holding(settings: &str) -> Self {
         let fixture = Self::with_settings(settings);
-        let waits = wait_until_exists("\"$home/go\"");
-        fs::write(fixture.home.path().join("hold"), waits).unwrap();
+        fixture.write_hold();
         fixture
+    }
+
+    /// Writes the script that [`HOLD`] runs, which waits only as long as this test is there.
+    pub(super) fn write_hold(&self) {
+        let waits = wait_until_exists("\"$home/go\"");
+        fs::write(self.home.path().join("hold"), waits).unwrap();
     }
 
     /// Like [`Fixture::holding`], with one slot.

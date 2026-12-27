@@ -4,7 +4,7 @@
 use std::fs;
 use std::num::NonZeroU16;
 use std::os::unix::fs::PermissionsExt as _;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
@@ -15,6 +15,7 @@ use tokio::task::{JoinSet, spawn_blocking};
 use tokio::time::{advance, pause, sleep};
 
 use super::{INTERVAL, Memory};
+use crate::environment::Environment;
 use crate::event::{SignalKind, StateChanged, Verdict};
 use crate::paths::NookDir;
 use crate::project::ProjectName;
@@ -37,6 +38,7 @@ mod away;
 mod branch;
 mod built_on;
 mod closing;
+mod copied;
 mod earlier;
 mod end;
 mod fix;
@@ -44,6 +46,7 @@ mod issues;
 mod job_log;
 mod label;
 mod names;
+mod one_daemon;
 mod plan_issues;
 mod priority;
 mod rerun;
@@ -101,21 +104,20 @@ impl Fixture {
     fn with_gate(gate: &str) -> Self {
         let home = TempHome::new();
         let github = FakeGitHub::new(home.path());
-        let agent = home.path().join("agent.sh");
         let dir = home.path().display();
         write_executable(
-            &agent,
+            &agent(&home),
             &format!("#!/bin/sh\nset -eu\nhome='{dir}'\n{AGENT}"),
         );
         let repo = TestRepo::init(home.path().join("repo"));
         repo.set_user();
-        let agent = agent.display();
-        // Not `cp`: on Linux it fails if the gate of another task makes the file at that moment.
+        // It does not name the home, so that a copy of it can have the same commits. Not `cp`: on
+        // Linux it fails if the gate of another task makes the file at that moment.
         repo.write_nook_toml(&format!(
             "max_parallel = 10\n\
-             [[agent]]\nname = \"fake\"\ncommand = \"{agent}\"\nargs = [\"work\", \"{{prompt}}\"]\n\
+             [[agent]]\nname = \"fake\"\ncommand = \"agent.sh\"\nargs = [\"work\", \"{{prompt}}\"]\n\
              interactive_args = [\"talk\", \"{{prompt}}\"]\n\
-             [[gate]]\nname = \"test\"\ncommand = '''cat \"$NOOK_DIFF\" > '{dir}/diff' && {gate}'''\n\
+             [[gate]]\nname = \"test\"\ncommand = '''cat \"$NOOK_DIFF\" > \"$HOME/diff\" && {gate}'''\n\
              [[protect]]\npaths = [\"guarded\"]\nreason = \"It is guarded\"\n"
         ));
         repo.write("code", "base\n");
@@ -124,24 +126,20 @@ impl Fixture {
         repo.commit("initial commit");
         github.be_origin_of(&repo);
         home.register_project("app", repo.path());
-        let path = format!("{dir}/github/bin:{}", std::env::var("PATH").unwrap());
-        let ssh = format!("{dir}/github/bin/ssh");
-        let environment = [
-            ("PATH", path.as_str()),
-            ("HOME", home.path().to_str().unwrap()),
-            ("GIT_SSH_COMMAND", &ssh),
-            ("GIT_SSH_VARIANT", "simple"),
-            ("GIT_CONFIG_NOSYSTEM", "1"),
-        ];
+        Self::in_home(home)
+    }
+
+    /// With the files that are in `home` already.
+    fn in_home(home: TempHome) -> Self {
         let scheduler = Scheduler::new(
             NookDir::new(home.nook_dir()),
             Arc::new(Supervisor::new()),
-            environment.into_iter().collect(),
+            environment(home.path()),
         );
         Self {
+            repo: TestRepo::at(home.path().join("repo")),
+            github: FakeGitHub::at(home.path()),
             home,
-            repo,
-            github,
             scheduler,
             memory: Some(Memory::default()),
         }
@@ -168,6 +166,14 @@ impl Fixture {
 
     /// Task 1, which passed and is in pull request 1.
     async fn with_pull_request(script: &str) -> Self {
+        let runs = script.to_owned();
+        let begin = async move || Self::pushed_here(&runs).await;
+        Self::copied(&["with_pull_request", script], begin).await
+    }
+
+    /// The same without a copy: the scheduler of the test ran the task and pushed it. See
+    /// [`one_daemon`] for the tests that need this.
+    async fn pushed_here(script: &str) -> Self {
         let fixture = Self::new();
         let task = fixture.run(script).await;
         assert_eq!(task.state, TaskState::Passed, "{}", task.reason);
@@ -299,16 +305,21 @@ impl Fixture {
 
     /// Makes the events of `kind` of task 1 look `ago` older, as if that time had passed.
     fn make_earlier(&self, kind: &str, ago: Duration) {
+        let ago = ago.as_millis();
+        self.update_events(&format!(
+            "recorded_at = recorded_at - {ago} WHERE task_id = 1 AND kind = '{kind}'"
+        ));
+    }
+
+    fn update_events(&self, set: &str) {
         let database = NookDir::new(self.home.nook_dir()).database(&project());
         let database = rusqlite::Connection::open(database).unwrap();
-        let ago = ago.as_millis();
         // The events are append-only, so the trigger that says so steps aside meanwhile.
         database
             .execute_batch(&format!(
                 "BEGIN;
                  DROP TRIGGER events_are_not_updated;
-                 UPDATE events SET recorded_at = recorded_at - {ago}
-                     WHERE task_id = 1 AND kind = '{kind}';
+                 UPDATE events SET {set};
                  CREATE TRIGGER events_are_not_updated BEFORE UPDATE ON events
                  BEGIN
                      SELECT RAISE(ABORT, 'events are append-only');
@@ -322,6 +333,26 @@ impl Fixture {
     fn diff(&self) -> String {
         fs::read_to_string(self.home.path().join("diff")).unwrap()
     }
+}
+
+/// Where the agent of a fixture is, which is in its `PATH`.
+fn agent(home: &TempHome) -> PathBuf {
+    home.path().join("github/bin/agent.sh")
+}
+
+/// What the scheduler of a fixture in `home` gives to every process.
+fn environment(home: &Path) -> Environment {
+    let bin = home.join("github/bin");
+    let path = format!("{}:{}", bin.display(), std::env::var("PATH").unwrap());
+    [
+        ("PATH", path.as_str()),
+        ("HOME", home.to_str().unwrap()),
+        ("GIT_SSH_COMMAND", bin.join("ssh").to_str().unwrap()),
+        ("GIT_SSH_VARIANT", "simple"),
+        ("GIT_CONFIG_NOSYSTEM", "1"),
+    ]
+    .into_iter()
+    .collect()
 }
 
 fn project() -> ProjectName {
@@ -478,7 +509,7 @@ async fn a_commit_from_elsewhere_without_checks_has_none_two_minutes_after_githu
 
 #[tokio::test]
 async fn the_agent_gets_the_comments_and_the_same_pull_request_gets_the_fix() {
-    let mut fixture = Fixture::with_pull_request("echo mine > code").await;
+    let mut fixture = Fixture::pushed_here("echo mine > code").await;
     let github = &fixture.github;
     github.set_reviews(1, &[("R1", "mika", "CHANGES_REQUESTED")]);
     github.set_line_comments(

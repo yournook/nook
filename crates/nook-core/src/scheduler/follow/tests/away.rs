@@ -47,8 +47,8 @@ async fn a_worktree_that_git_cannot_forget_keeps_every_file() {
 /// A person can have moved it to another disk. Nobody would know of what stays there.
 #[tokio::test]
 async fn a_worktree_behind_a_link_loses_its_files_too() {
-    let fixture = Fixture::new();
-    let task = fixture.run("echo mine > code").await;
+    let fixture = Fixture::with_first().await;
+    let task = fixture.task();
     let elsewhere = fixture.home.path().join("elsewhere");
     fs::rename(&task.worktree, &elsewhere).unwrap();
     std::os::unix::fs::symlink(&elsewhere, &task.worktree).unwrap();
@@ -63,8 +63,8 @@ async fn a_worktree_behind_a_link_loses_its_files_too() {
 /// What was not committed is still on the disk that is away.
 #[tokio::test]
 async fn a_task_whose_worktree_is_on_a_disk_that_is_away_is_not_dropped() {
-    let fixture = Fixture::new();
-    let task = fixture.run("echo mine > code").await;
+    let fixture = Fixture::with_first().await;
+    let task = fixture.task();
     fs::write(task.worktree.join("note"), "left").unwrap();
     let away = fixture.home.path().join("away");
     fs::rename(&task.worktree, &away).unwrap();
@@ -121,8 +121,8 @@ async fn what_a_process_writes_while_it_is_stopped_is_not_lost() {
 /// The directory of the worktree is moved away then, and Git still knows it.
 #[tokio::test]
 async fn a_drop_goes_on_after_the_daemon_was_killed_while_it_removed_the_worktree() {
-    let fixture = Fixture::new();
-    let task = fixture.run("echo mine > code").await;
+    let fixture = Fixture::with_first().await;
+    let task = fixture.task();
     let temporary = NookDir::new(fixture.home.nook_dir()).task_tmp(&project(), id(1));
     let moved = temporary.join(".nook-left-1");
     fs::rename(&task.worktree, &moved).unwrap();

@@ -77,7 +77,7 @@ impl Fixture {
 
 #[tokio::test]
 async fn failed_and_cut_off_checks_are_told_apart_and_run_again_together() {
-    let mut fixture = Fixture::with_pull_request("echo mine > code").await;
+    let mut fixture = Fixture::pushed_here("echo mine > code").await;
     let checks = [
         (100, "lint", FAILURE),
         (101, "test", FAILURE),

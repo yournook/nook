@@ -23,28 +23,21 @@ impl WithSubmodule {
         Self::with("").await
     }
 
-    /// One whose teardown also does `more`, in which `HOME` is the directory of the test.
-    async fn with(more: &str) -> Self {
-        let fixture = Fixture::new();
-        let library = TestRepo::init(fixture.home.path().join("library"));
-        library.write("file", "x\n").commit("a library");
-        let library = library.path().to_str().unwrap();
-        let add = ["submodule", "--quiet", "add", library, "sub"];
-        fixture.repo.git(&[&ALLOW_FILES[..], &add].concat());
-        fixture.repo.commit("add a submodule");
-        fixture.set_teardown(&format!("cp sub/file HOME/seen{more}"));
-        let task = fixture.run("echo mine > code").await;
-        assert_eq!(task.state, TaskState::Passed, "{}", task.reason);
-        fixture.push(task.id).await;
+    /// One whose teardown also does `more`, for which `~` is the directory of the test.
+    async fn with(more: &'static str) -> Self {
+        let begin = async move || Self::begin(more).await;
+        Self::in_fixture(Fixture::copied(&["with_submodule", more], begin).await)
+    }
 
-        let worktree = task.worktree.clone();
-        let fill_in = ["submodule", "--quiet", "update", "--init"];
-        git(&worktree, &[&ALLOW_FILES[..], &fill_in].concat());
+    /// The same without a copy, see [`one_daemon`](super::one_daemon).
+    async fn pushed_here() -> Self {
+        Self::in_fixture(Self::begin("").await)
+    }
+
+    fn in_fixture(fixture: Fixture) -> Self {
+        let worktree = fixture.task().worktree;
         let sub = worktree.join("sub");
         let program = fixture.home.path().join("filter");
-        let ran = fixture.home.path().join("ran");
-        let script = format!("#!/bin/sh\ntouch '{}'\ncat\n", ran.display());
-        write_executable(&program, &script);
         git(
             &sub,
             &["config", "filter.agent.clean", program.to_str().unwrap()],
@@ -58,6 +51,34 @@ impl WithSubmodule {
         fs::create_dir_all(&info).unwrap();
         fs::write(info.join("attributes"), "* filter=agent\n").unwrap();
         task
+    }
+
+    /// The same, before the submodule names the program.
+    async fn begin(more: &str) -> Fixture {
+        let fixture = Fixture::new();
+        let library = TestRepo::init(fixture.home.path().join("library"));
+        library.write("file", "x\n").commit("a library");
+        let library = library.path().to_str().unwrap();
+        let add = ["submodule", "--quiet", "add", library, "sub"];
+        fixture.repo.git(&[&ALLOW_FILES[..], &add].concat());
+        // Git goes by its settings and not by this file from now on. The path of the test must not
+        // be in a commit, see `TempHome::copy_of`.
+        let anywhere = ["submodule.sub.url", "https://example.com/library"];
+        let anywhere = [&["config", "--file", ".gitmodules"][..], &anywhere].concat();
+        fixture.repo.git(&anywhere);
+        fixture.repo.commit("add a submodule");
+        fixture.set_teardown(&format!("cp sub/file ~/seen{more}"));
+        let task = fixture.run("echo mine > code").await;
+        assert_eq!(task.state, TaskState::Passed, "{}", task.reason);
+        fixture.push(task.id).await;
+
+        let fill_in = ["submodule", "--quiet", "update", "--init"];
+        git(&task.worktree, &[&ALLOW_FILES[..], &fill_in].concat());
+        let program = fixture.home.path().join("filter");
+        let ran = fixture.home.path().join("ran");
+        let script = format!("#!/bin/sh\ntouch '{}'\ncat\n", ran.display());
+        write_executable(&program, &script);
+        fixture
     }
 
     fn git_dir(&self) -> PathBuf {
@@ -291,29 +312,32 @@ async fn a_commit_in_a_submodule_of_a_deleted_worktree_leaves_a_drop_by_a_rule_t
     assert!(git_dir.exists());
 }
 
+/// Lets a task `end` that has a submodule in which nothing would be lost.
+async fn goes_with_its_submodule(end: TaskState) {
+    let mut task = WithSubmodule::pushed_here().await;
+    let git_dir = task.git_dir();
+    // Git needs the filter to see that it is the same.
+    fs::write(task.sub.join("file"), "x\n").unwrap();
+    task.has_run();
+
+    task.close(end).await.unwrap();
+
+    assert_eq!(task.fixture.task().state, end);
+    assert!(!task.has_run());
+    assert!(task.was_torn_down());
+    assert!(!task.worktree.exists() && !git_dir.exists());
+    let list = task.fixture.repo.git(&["worktree", "list", "--porcelain"]);
+    assert_eq!(list.matches("worktree ").count(), 1, "{list}");
+}
+
 #[tokio::test]
-async fn a_task_goes_with_a_submodule_in_which_nothing_would_be_lost() {
-    for is_dropped in [true, false] {
-        let task = WithSubmodule::new().await;
-        let git_dir = task.git_dir();
-        // Git needs the filter to see that it is the same.
-        fs::write(task.sub.join("file"), "x\n").unwrap();
-        task.has_run();
+async fn a_dropped_task_goes_with_a_submodule_in_which_nothing_would_be_lost() {
+    goes_with_its_submodule(TaskState::Dropped).await;
+}
 
-        let scheduler = &task.fixture.scheduler;
-        if is_dropped {
-            let dropped = scheduler.drop_task(project(), id(1), None);
-            dropped.await.unwrap();
-        } else {
-            scheduler.clean(project(), id(1)).await.unwrap();
-        }
-
-        assert!(!task.has_run());
-        assert!(task.was_torn_down());
-        assert!(!task.worktree.exists() && !git_dir.exists());
-        let list = task.fixture.repo.git(&["worktree", "list", "--porcelain"]);
-        assert_eq!(list.matches("worktree ").count(), 1, "{list}");
-    }
+#[tokio::test]
+async fn a_cleaned_task_goes_with_a_submodule_in_which_nothing_would_be_lost() {
+    goes_with_its_submodule(TaskState::Cleaned).await;
 }
 
 /// The commit that the repository names is not the tip of the branch of the library, so no
@@ -330,7 +354,9 @@ async fn a_task_goes_with_a_shallow_submodule_that_its_setup_filled_in() {
     let shallow = [&["config", "--file", ".gitmodules"][..], &shallow].concat();
     fixture.repo.git(&shallow);
     let settings = fixture.repo.git(&["show", "main:nook.toml"]);
-    let fill_in = "git -c protocol.file.allow=always submodule --quiet update --init";
+    // Git also fetches the commit, and would start a process that packs the submodule.
+    let fill_in = "git -c protocol.file.allow=always -c maintenance.auto=false \
+                   submodule --quiet update --init";
     let setup = format!("[worktree]\nsetup = \"{fill_in}\"\n");
     let settings = format!("{settings}\n{setup}");
     fixture.repo.write_nook_toml(&settings);
@@ -391,9 +417,9 @@ async fn a_task_goes_with_a_shallow_submodule_that_its_setup_filled_in() {
 
 /// Writes a file and deletes one. The first time, it also makes the commit in the submodule that
 /// the file `late` names.
-const WORKS_LATE: &str = "; echo ran >> HOME/runs; echo left > left; rm -f code; \
-                          test ! -e HOME/late || { \
-                          git -C sub update-ref refs/heads/late $(cat HOME/late); rm HOME/late; }";
+const WORKS_LATE: &str = "; echo ran >> ~/runs; echo left > left; rm -f code; \
+                          test ! -e ~/late || { \
+                          git -C sub update-ref refs/heads/late $(cat ~/late); rm ~/late; }";
 
 impl WithSubmodule {
     /// Lets the task end as `end`, a merged one in a round of its own. Returns why it did not, which
@@ -541,8 +567,8 @@ async fn a_merged_task_with_a_change_in_a_submodule_stays_and_no_program_of_it_r
 /// An agent can make the repository of a person look like the worktree, in which nothing changed.
 #[tokio::test]
 async fn a_worktree_that_now_says_it_is_another_repository_is_not_cleaned() {
-    let fixture = Fixture::new();
-    let task = fixture.run("echo mine > code").await;
+    let fixture = Fixture::with_first().await;
+    let task = fixture.task();
     let pointer = task.worktree.join(".git");
     let own = fs::read_to_string(&pointer).unwrap();
     let other = TestRepo::init(fixture.home.path().join("other"));
@@ -568,8 +594,8 @@ async fn a_worktree_that_now_says_it_is_another_repository_is_not_cleaned() {
 /// It is what the error of the clean says a person can do.
 #[tokio::test]
 async fn a_task_whose_worktree_a_person_deleted_can_be_cleaned() {
-    let fixture = Fixture::new();
-    let task = fixture.run("echo mine > code").await;
+    let fixture = Fixture::with_first().await;
+    let task = fixture.task();
     fs::write(task.worktree.join(".git"), "gitdir: nowhere\n").unwrap();
     fixture.scheduler.clean(project(), id(1)).await.unwrap_err();
 

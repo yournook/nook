@@ -110,8 +110,7 @@ async fn a_task_at_its_limit_is_not_resumed_while_a_refusal_cannot_be_recorded()
 
 #[tokio::test]
 async fn a_task_at_its_limit_is_resumed_if_only_the_rights_of_a_person_were_missing() {
-    let mut fixture = Fixture::new();
-    fixture.passes_from(read(&LabeledIssue::new(7)), 1).await;
+    let mut fixture = Fixture::from_issue().await;
     let by_its_author = LabeledIssue {
         closed_by: Some(("User", "mika")),
         ..OF_A_STRANGER
@@ -153,8 +152,7 @@ async fn a_task_at_its_limit_waits_until_this_daemon_has_heard_about_its_closed_
 
 #[tokio::test]
 async fn a_drop_for_the_issue_comes_first_also_while_the_issue_cannot_be_read() {
-    let mut fixture = Fixture::new();
-    fixture.passes_from(read(&LabeledIssue::new(7)), 1).await;
+    let mut fixture = Fixture::from_issue().await;
     fixture.github.set_labeled_issues(&[NOT_PLANNED]);
     fixture.stops_at_limit(1).await;
     fixture.close_on_github().await;

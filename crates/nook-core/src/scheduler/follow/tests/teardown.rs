@@ -145,13 +145,18 @@ async fn the_teardown_runs_also_if_the_temporary_files_of_the_task_have_no_place
 async fn a_merged_task_keeps_the_tmpdir_of_a_server_that_goes_on() {
     let written = wait_until_written("\"$TMPDIR/pid\"");
     let test = std::process::id();
-    let mut fixture = Fixture::with_pull_request(&format!(
-        "perl -e 'use POSIX; setsid(); chdir q(/); open(F, q(>), $ENV{{TMPDIR}}.q(/pid));
+    // Not a copy of a home, because the server is of this test.
+    let mut fixture = Fixture::new();
+    let task = fixture
+        .run(&format!(
+            "perl -e 'use POSIX; setsid(); chdir q(/); open(F, q(>), $ENV{{TMPDIR}}.q(/pid));
              print F $$; close F; sleep 1 while kill 0, {test}' &
          {written}
          echo mine > code"
-    ))
-    .await;
+        ))
+        .await;
+    assert_eq!(task.state, TaskState::Passed, "{}", task.reason);
+    fixture.push(task.id).await;
     let temporary = NookDir::new(fixture.home.nook_dir()).task_tmp(&project(), id(1));
 
     let merged = fixture.merge_first().await;

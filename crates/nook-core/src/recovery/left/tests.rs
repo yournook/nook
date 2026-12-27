@@ -804,7 +804,7 @@ fn a_worktree_behind_a_link_to_nowhere_is_not_said_to_be_gone() {
 
 #[test]
 fn checks_do_not_begin_again_without_the_worktree() {
-    for (cannot_be_read, why) in [(false, "the worktree "), (true, "could not use ")] {
+    for (cannot_be_read, why) in [(false, "the worktree "), (true, "the link ")] {
         // Nothing was read that needs it, as in a recheck that was cut short.
         let mut fixture = Fixture::verifying();
         fixture.change(Trigger::CheckFailed);

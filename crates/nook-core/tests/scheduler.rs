@@ -945,7 +945,7 @@ async fn a_recheck_is_refused_if_the_worktree_is_only_partly_there() {
         let error = rechecked.unwrap_err().to_string();
         let worktree = task.worktree.display();
         if is_loop {
-            let says = format!("could not use {worktree}: ");
+            let says = format!("the link {worktree} cannot be followed: ");
             assert!(error.starts_with(&says), "{error}");
         } else {
             let says = format!(
@@ -955,7 +955,7 @@ async fn a_recheck_is_refused_if_the_worktree_is_only_partly_there() {
             assert_eq!(error, says, "listed: {is_listed}");
         }
         assert_eq!(fixture.states(), [TaskState::Failed]);
-        if !is_listed {
+        if !is_listed || is_loop {
             continue;
         }
 

@@ -56,6 +56,7 @@ mod limit_wait;
 mod next_start;
 mod note_issue;
 mod old_git;
+mod passed_over;
 mod plan_issues;
 mod project;
 mod projects;
@@ -184,6 +185,8 @@ struct Inner {
     kept_look: Mutex<()>,
     /// Why nobody can tell whether these projects have tasks, as the log says it, see `unclear.rs`.
     unclear: Mutex<HashMap<ProjectName, String>>,
+    /// The projects whose queued tasks are still to be started.
+    passed_over: passed_over::PassedOver,
     #[cfg(test)]
     times_added: std::sync::atomic::AtomicUsize,
 }
@@ -317,6 +320,7 @@ impl Scheduler {
             added: disk::AllAdded::default(),
             kept_look: Mutex::default(),
             unclear: Mutex::default(),
+            passed_over: passed_over::PassedOver::default(),
             #[cfg(test)]
             times_added: std::sync::atomic::AtomicUsize::default(),
         }))

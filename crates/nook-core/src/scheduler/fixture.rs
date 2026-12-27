@@ -10,8 +10,10 @@ use rustix::process::{Pid, test_kill_process};
 use tokio::sync::watch;
 use tokio::time::{sleep, timeout};
 
+use crate::branch::BranchName;
 use crate::changes;
 use crate::engine::Engine;
+use crate::event::TaskCreated;
 use crate::logging::logged;
 use crate::paths::NookDir;
 use crate::peer::Peer;
@@ -24,6 +26,7 @@ use crate::store::EventStore;
 use crate::supervisor::Supervisor;
 use crate::task::{Task, TaskId, TaskState};
 use crate::terminal;
+use crate::transition::Trigger;
 
 /// How long something may take on a slow computer.
 pub(super) const DEADLINE: Duration = Duration::from_secs(60);
@@ -190,6 +193,21 @@ pub(super) async fn that_leaves(place: &str) -> (App, Task, Pid) {
     let pid = Pid::from_raw(pid.parse().unwrap()).unwrap();
     test_kill_process(pid).expect("it runs");
     (app, task, pid)
+}
+
+/// Records that the first task of `project` is queued for the agent `fake`, and starts nothing.
+pub(super) fn queue_task(nook: &NookDir, project: &ProjectName) -> TaskId {
+    let mut store = EventStore::create(nook, project).unwrap();
+    let queued = store.create_task(|id| {
+        let branch = BranchName::for_task(id);
+        let worktree = nook.task_worktree(project, &branch);
+        let branch = branch.as_str().to_owned();
+        TaskCreated::new(Trigger::RunAtLimit, branch, worktree, "queued".to_owned())
+            .unwrap()
+            .with_agent("fake".to_owned())
+            .with_prompt("b1".to_owned())
+    });
+    queued.unwrap().id
 }
 
 /// Does `rounds` while the disk is away to which a link leads that is the directory of `project`:

@@ -2,7 +2,6 @@
 //! they start and end once there is a file `go`.
 
 use std::fs;
-use std::num::NonZeroUsize;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -10,13 +9,12 @@ use nook_test_support::{TempHome, TestRepo, wait_until_exists};
 use tokio::time::timeout;
 
 use crate::Error;
-use crate::branch::BranchName;
-use crate::event::{TaskCreated, Verdict};
-use crate::hold::{Hold, Limits};
+use crate::event::Verdict;
+use crate::hold::Hold;
 use crate::logging::logged;
 use crate::paths::NookDir;
 use crate::project::ProjectName;
-use crate::scheduler::fixture::{leaves_alone, while_disk_is_away};
+use crate::scheduler::fixture::{leaves_alone, queue_task, until, while_disk_is_away};
 use crate::scheduler::{NewTask, Scheduler, Work};
 use crate::store::EventStore;
 use crate::supervisor::Supervisor;
@@ -215,42 +213,99 @@ fn a_project_whose_disk_is_away_gets_no_turn_and_the_others_do() {
     });
 }
 
-/// Nothing else would start them: their project was left out when a slot was free.
+/// The task 1 of the project `b` is queued, and nothing but the one that tries again starts it.
+struct PassedOver {
+    fixture: Fixture,
+    nook: NookDir,
+    project: ProjectName,
+}
+
+impl PassedOver {
+    fn new() -> Self {
+        let fixture = Fixture::new("");
+        fixture.go();
+        let nook = NookDir::new(fixture.home.nook_dir());
+        let project = project_of("b");
+        queue_task(&nook, &project);
+        Self {
+            fixture,
+            nook,
+            project,
+        }
+    }
+
+    /// Checks that nothing starts, and returns the log.
+    fn nothing_starts(&self) -> String {
+        let (shared, log) = logged(|| self.fixture.scheduler.share_slots(None));
+        shared.unwrap();
+        let store = EventStore::create(&self.nook, &self.project).unwrap();
+        assert_eq!(store.task(TaskId::new(1).unwrap()).unwrap().state, Queued);
+        log
+    }
+
+    /// Checks that the task starts now, and that nothing is tried again after that.
+    async fn starts(&self) {
+        let scheduler = &self.fixture.scheduler;
+        let tries = scheduler.clone().start_passed_over(AT_ONCE);
+        let tries = tokio::spawn(tries);
+        assert_eq!(self.fixture.end_of("b", 1).await.state, NeedsReview);
+        let is_done = || scheduler.0.passed_over.is_empty();
+        until("no project is passed over anymore", is_done).await;
+        tries.abort();
+    }
+}
+
+const AT_ONCE: Duration = Duration::from_millis(10);
+
 #[tokio::test]
 async fn the_queued_tasks_of_a_project_start_once_its_disk_is_back() {
     let project = project_of("b");
     // Either one that starts tasks of all projects or one that is about this project finds out
     // that the disk is away.
     for own in [None, Some(&project)] {
-        // The end of a task would start the next one of its project.
-        let fixture = Fixture::new("");
-        fixture.go();
-        let nook = NookDir::new(fixture.home.nook_dir());
-        let mut store = EventStore::create(&nook, &project).unwrap();
-        let limits = Limits {
-            total_reached: Some(NonZeroUsize::MIN),
-            ..Limits::new(NonZeroUsize::MIN)
-        };
-        let queued = store.request_task(&limits, false, &[], &[], |id, trigger, _| {
-            let branch = BranchName::for_task(id);
-            let worktree = nook.task_worktree(&project, &branch);
-            let branch = branch.as_str().to_owned();
-            let created = TaskCreated::new(trigger, branch, worktree, "requested".to_owned())?;
-            let created = created.with_agent("fake".to_owned());
-            Ok(created.with_prompt("b1".to_owned()))
-        });
-        assert_eq!(queued.unwrap().state, Queued);
-        drop(store);
-        while_disk_is_away(&nook, &project, || {
-            let shared = fixture.scheduler.share_slots(own);
+        let passed_over = PassedOver::new();
+        while_disk_is_away(&passed_over.nook, &project, || {
+            let shared = passed_over.fixture.scheduler.share_slots(own);
             assert_eq!(shared.is_err(), own.is_some());
         });
-
-        let of_a_round = project.clone();
-        let look = move |this: &Scheduler| this.look_for_database(&of_a_round);
-        assert_eq!(fixture.scheduler.blocking(look).await, Some(true));
-        assert_eq!(fixture.end_of("b", 1).await.state, NeedsReview);
+        passed_over.starts().await;
     }
+}
+
+#[tokio::test]
+async fn the_queued_tasks_of_a_project_start_also_if_its_repository_comes_back_after_its_database()
+{
+    let passed_over = PassedOver::new();
+    let repo = passed_over.fixture.repos[1].path();
+    let aside = repo.with_file_name("aside");
+    fs::rename(repo, &aside).unwrap();
+    while_disk_is_away(&passed_over.nook, &passed_over.project, || {
+        passed_over.fixture.scheduler.share_slots(None).unwrap();
+    });
+
+    // Said once, however often it is tried.
+    let logs = [(); 3].map(|()| passed_over.nothing_starts());
+    let told = "could not start the queued tasks of the project project=\"b\"";
+    assert!(logs[0].contains(told), "{logs:?}");
+    assert_eq!(logs[1..], ["", ""]);
+
+    fs::rename(&aside, repo).unwrap();
+    passed_over.starts().await;
+}
+
+#[tokio::test]
+async fn the_queued_tasks_of_a_project_start_once_its_database_takes_their_start() {
+    let passed_over = PassedOver::new();
+    let database = passed_over.nook.database(&passed_over.project);
+    let database = rusqlite::Connection::open(database).unwrap();
+    let refuses = "CREATE TRIGGER refusal BEFORE INSERT ON events
+                   BEGIN SELECT RAISE(ABORT, 'refused by the test'); END";
+    database.execute_batch(refuses).unwrap();
+    let log = passed_over.nothing_starts();
+    assert!(log.contains("refused by the test"), "{log}");
+
+    database.execute_batch("DROP TRIGGER refusal").unwrap();
+    passed_over.starts().await;
 }
 
 #[tokio::test]

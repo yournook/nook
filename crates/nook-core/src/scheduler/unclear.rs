@@ -15,20 +15,8 @@ impl Scheduler {
     /// Whether `project` has a database, for a round over the projects in the background. `None` if
     /// nobody can tell. The log says why, once for all rounds until that changes.
     ///
-    /// Starts the queued tasks if this is the first look that can tell again, because what would
-    /// have started them meanwhile left the project out. Must be called where it may block, with
-    /// a Tokio runtime if there are any, and not while `running` is locked.
+    /// Only looks: some rounds do so on a thread that may hang and has no Tokio runtime.
     pub(super) fn look_for_database(&self, project: &ProjectName) -> Option<bool> {
-        let (found, is_clear_again) = self.note_database(project);
-        if is_clear_again {
-            self.start_queued_of_now(project);
-        }
-        found
-    }
-
-    /// As [`look_for_database`](Self::look_for_database), but only returns whether this is the
-    /// first look that can tell again. For the one that starts the queued tasks itself.
-    pub(super) fn note_database(&self, project: &ProjectName) -> (Option<bool>, bool) {
         let found = self.0.nook.has_database(project);
         let mut unclear = self
             .0
@@ -36,7 +24,10 @@ impl Scheduler {
             .lock()
             .unwrap_or_else(PoisonError::into_inner);
         match found {
-            Ok(has_database) => (Some(has_database), unclear.remove(project).is_some()),
+            Ok(has_database) => {
+                unclear.remove(project);
+                Some(has_database)
+            }
             Err(error) => {
                 let why = describe(&error);
                 if unclear.insert(project.clone(), why.clone()).as_ref() != Some(&why) {
@@ -46,7 +37,7 @@ impl Scheduler {
                         "nothing is done for the project in the background"
                     );
                 }
-                (None, false)
+                None
             }
         }
     }

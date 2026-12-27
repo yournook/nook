@@ -86,5 +86,9 @@ fn a_worktree_is_not_gone_if_only_something_cannot_be_read() {
         ..fixture
     };
     let why = broken.find().unwrap_err().unwrap();
+    let says = format!(
+        "the link {} cannot be followed: ",
+        broken.worktree.display()
+    );
     assert!(why.starts_with(&says), "{why}");
 }

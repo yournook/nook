@@ -11,7 +11,7 @@ use nook_test_support::{TempHome, TestRepo, wait_until_exists};
 use tokio::sync::oneshot;
 use tokio::time::timeout;
 
-use super::super::fixture::{App, DEADLINE, leaves_alone, until};
+use super::super::fixture::{App, DEADLINE, leaves_alone, queue_task, until, while_disk_is_away};
 use super::*;
 use crate::delete::remove_all;
 use crate::descent::tests::make_deep;
@@ -52,6 +52,30 @@ fn nothing_is_measured_for_a_project_whose_disk_is_away() {
         let due = app.scheduler.to_measure(&app.project, now, &mut || true);
         assert!(due.is_empty());
     });
+}
+
+/// The daemon measures on a thread that has no Tokio runtime and may hang.
+#[tokio::test]
+async fn what_measures_starts_no_task_once_a_disk_is_back() {
+    let app = that_builds();
+    let id = queue_task(&app.nook, &app.project);
+    while_disk_is_away(&app.nook, &app.project, || {
+        assert_eq!(app.scheduler.look_for_database(&app.project), None);
+        let start = app.scheduler.try_start_queued_of(&app.project);
+        start.unwrap_err();
+    });
+    let mut stuck = Stuck::new(DEADLINE);
+    let measure = app
+        .scheduler
+        .measure_project(&app.project, [None; 2], &mut stuck);
+    measure.await;
+    let task = app.open_store().task(id).unwrap();
+    assert_eq!(task.state, TaskState::Queued, "{}", task.reason);
+
+    let scheduler = app.scheduler.clone();
+    let tries = tokio::spawn(scheduler.start_passed_over(Duration::from_millis(10)));
+    assert_eq!(app.end(id).await.state, TaskState::Passed);
+    tries.abort();
 }
 
 fn blocks(paths: &[PathBuf]) -> u64 {

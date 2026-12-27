@@ -20,7 +20,7 @@ use nook_core::store::EventStore;
 use nook_core::supervisor::Supervisor;
 use nook_core::task::{Task, TaskState};
 use nook_core::transition::Trigger;
-use nook_test_support::{AgentScript, FakeAgent, Step, TempHome, TestRepo, waiter};
+use nook_test_support::{AgentScript, FakeAgent, Step, TempHome, TestRepo, system_path, waiter};
 use serde_json::{Value, json};
 use tokio::time::timeout;
 
@@ -71,7 +71,7 @@ impl Fixture {
         let [app, api, _] = PROJECTS.map(|name| name.parse::<ProjectName>().unwrap());
         group::add(&nook, "shop".parse().unwrap(), &[app.clone(), api]).unwrap();
         let store = EventStore::create(&nook, &app).unwrap();
-        let environment: Environment = [("PATH", "/usr/bin:/bin")].into_iter().collect();
+        let environment: Environment = [("PATH", system_path())].into_iter().collect();
         let supervisor = Arc::new(Supervisor::with_program(waiter()));
         let scheduler = Scheduler::new(nook.clone(), supervisor, environment);
         Self {

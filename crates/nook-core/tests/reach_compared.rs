@@ -17,7 +17,8 @@ use nook_core::supervisor::Supervisor;
 use nook_core::task::{Task, TaskState};
 use nook_core::transition::Trigger;
 use nook_test_support::{
-    AgentScript, FakeAgent, SilentFile, Step, TempHome, TestRepo, run_until_stopped, waiter,
+    AgentScript, FakeAgent, SilentFile, Step, TempHome, TestRepo, run_until_stopped, system_path,
+    waiter,
 };
 use tokio::task::LocalSet;
 use tokio::time::{sleep, timeout};
@@ -75,7 +76,7 @@ impl Fixture {
         // The scheduler starts a task that it did not make only with a retry.
         let crashed = StateChanged::new(task.state, Trigger::DaemonCrashed, "test".to_owned());
         let task = store.change_state(task.id, crashed.unwrap()).unwrap();
-        let environment: Environment = [("PATH", "/usr/bin:/bin")].into_iter().collect();
+        let environment: Environment = [("PATH", system_path())].into_iter().collect();
         let supervisor = Arc::new(Supervisor::with_program(waiter()));
         let scheduler = Scheduler::new(nook, Arc::clone(&supervisor), environment);
         Self {

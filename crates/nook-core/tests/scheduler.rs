@@ -24,7 +24,9 @@ use nook_core::task::{Task, TaskId, TaskState};
 use nook_core::terminal::TerminalSize;
 use nook_core::transition::Trigger;
 use nook_core::worktree::{self, Outcome};
-use nook_test_support::{FakeAgent, Step, TempHome, TestRepo, waiter, write_executable};
+use nook_test_support::{
+    FakeAgent, Step, TempHome, TestRepo, system_path, waiter, write_executable,
+};
 
 const LONG: Duration = Duration::from_secs(60);
 
@@ -57,7 +59,7 @@ impl Fixture {
         let project: ProjectName = "app".parse().unwrap();
         home.register_project("app", repo.path());
         let store = EventStore::create(&nook, &project).unwrap();
-        let environment: Environment = [("PATH", "/usr/bin:/bin")].into_iter().collect();
+        let environment: Environment = [("PATH", system_path())].into_iter().collect();
         let scheduler = Scheduler::new(
             nook,
             Arc::new(Supervisor::with_program(waiter())),
@@ -435,7 +437,7 @@ async fn the_same_checks_on_the_same_input_record_the_same_input() {
     let second = fixture.request().await;
     fixture.wait_for(&[TaskState::NeedsReview; 2]).await;
 
-    let environment: Environment = [("PATH", "/usr/bin:/bin"), ("EXTRA", "1")]
+    let environment: Environment = [("PATH", system_path()), ("EXTRA", "1")]
         .into_iter()
         .collect();
     let env_hash = environment.hash().to_string();

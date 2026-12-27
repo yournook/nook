@@ -7,16 +7,20 @@ use tokio::time::timeout;
 use super::issues::SYNC;
 use super::*;
 use crate::dependency;
-use crate::event::IssueChange;
+use crate::event::{IssueChange, TaskCreated};
 use crate::issue::Issue;
 use crate::queue::Reschedule;
+use crate::store::fixture::{change, created};
 
 mod agreement;
 mod own_prompt;
 
 /// Waits for [`Fixture::free`], or until the test is gone, with the script that
 /// [`Fixture::holding`] writes.
-const HOLD: &str = r#". "$home/hold""#;
+pub(super) const HOLD: &str = r#". "$home/hold""#;
+
+/// The prompt of the task that has the slot in [`Fixture::with_a_full_queue`].
+const HOLDS: &str = "has the only slot";
 
 /// Its agent says which text it got, once it may go on. Others can say theirs at the same time, so
 /// nobody may read a half of it.
@@ -85,16 +89,43 @@ impl Fixture {
     }
 
     /// With one slot, which task 1 has until [`Fixture::free`], so that no other task
-    /// starts.
+    /// starts. Only the store has its run, so this can begin with a copy.
     pub(super) async fn with_a_full_queue(settings: &str) -> Self {
-        let fixture = Self::with_one_slot(settings);
-        let holds = NewTask::new(project(), Work::Prompt(HOLD.to_owned()));
-        fixture.scheduler.request(holds).await.unwrap();
+        let begins = ["with_a_full_queue", settings];
+        let settings = settings.to_owned();
+        let begin = async move || {
+            let fixture = Self::with_one_slot(&settings);
+            let mut store = fixture.store();
+            let holds = |_| TaskCreated {
+                worktree: fixture.home.path().join("no-worktree"),
+                prompt: Some(HOLDS.to_owned()),
+                ..created("nook/1")
+            };
+            assert_eq!(store.create_task(holds).unwrap().id, id(1));
+            let runs = change(TaskState::Preparing, TaskState::Running, "it runs");
+            store.change_state(id(1), runs).unwrap();
+            fixture
+        };
+        let fixture = Self::copied(&begins, begin).await;
+        fixture.write_hold();
         fixture
     }
 
-    fn free(&self) {
+    /// Lets the agents go on that wait with [`HOLD`], and ends the run of
+    /// [`Fixture::with_a_full_queue`].
+    async fn free(&self) {
         fs::write(self.home.path().join("go"), "").unwrap();
+        let mut store = self.store();
+        let holds = store.task(id(1)).is_ok_and(|task| {
+            task.state == TaskState::Running && task.prompt.as_deref() == Some(HOLDS)
+        });
+        if holds {
+            let ends = change(TaskState::Running, TaskState::Error, "it is over");
+            store.change_state(id(1), ends).unwrap();
+            let scheduler = self.scheduler.clone();
+            let start = move || scheduler.start_queued_of_now(&project());
+            spawn_blocking(start).await.unwrap();
+        }
     }
 
     /// Reads `issues` until nothing about them is new. An issue needs one round for the
@@ -132,7 +163,7 @@ impl Fixture {
 
     /// Lets the agents go on, and waits until task `number` has passed.
     pub(super) async fn finish(&self, number: u64) -> Task {
-        self.free();
+        self.free().await;
         let task = self.scheduler.wait(&project(), id(number)).await.unwrap();
         assert_eq!(task.state, TaskState::Passed, "{}", task.reason);
         task
@@ -692,7 +723,7 @@ async fn what_a_person_lets_a_task_wait_for_stays() {
 #[tokio::test]
 async fn a_task_starts_with_the_change_that_closed_its_blocker_on_github() {
     let mut fixture = Fixture::holding(SYNC);
-    fixture.free();
+    fixture.free().await;
     let blocker = LabeledIssue {
         number: 4,
         labels: &[],

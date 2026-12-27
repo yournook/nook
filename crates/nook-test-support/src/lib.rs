@@ -27,6 +27,7 @@ mod repo;
 mod shared;
 mod shell;
 mod silent;
+mod system;
 mod terminal;
 mod wait;
 
@@ -51,5 +52,6 @@ pub use shell::{
     wait_until_exists, wait_until_written, wait_while_exists, wait_while_larger, wait_with_traps,
 };
 pub use silent::SilentFile;
+pub use system::system_path;
 pub use terminal::{Modes, SettingsRecord, Terminal, TerminalOptions};
 pub use wait::wait_until;

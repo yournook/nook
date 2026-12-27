@@ -196,7 +196,7 @@ impl App {
     async fn restart(&mut self) {
         drop(self.scheduler.close());
         recover(&self.nook).await.unwrap();
-        let environment = [("PATH", "/usr/bin:/bin")].into_iter().collect();
+        let environment = [("PATH", system_path())].into_iter().collect();
         let supervisor = Arc::new(Supervisor::new());
         self.scheduler = Scheduler::new(self.nook.clone(), supervisor, environment);
     }
@@ -505,7 +505,7 @@ async fn a_daemon_that_stopped_before_it_recorded_the_limit_still_resumes_the_ta
     let stopped = app.task(id);
     assert_eq!(stopped.reason, "usage limit");
     assert_eq!(stopped.next_start(), Some(planned));
-    let environment = [("PATH", "/usr/bin:/bin")].into_iter().collect();
+    let environment = [("PATH", system_path())].into_iter().collect();
     app.scheduler = Scheduler::new(app.nook.clone(), Arc::new(Supervisor::new()), environment);
     assert_eq!(app.planned().await, [(app.project.clone(), id, planned)]);
     app.start_as(id, planned).await;

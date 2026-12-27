@@ -4,7 +4,9 @@ use std::fs;
 use std::sync::Arc;
 use std::time::Duration;
 
-use nook_test_support::{TempHome, TestRepo, git, wait_until_written, write_executable};
+use nook_test_support::{
+    TempHome, TestRepo, git, system_path, wait_until_written, write_executable,
+};
 use tokio::time::{advance, pause, resume, timeout};
 
 use super::Scheduler;
@@ -177,7 +179,7 @@ impl Fixture {
 
 fn daemon(nook: &NookDir) -> (Arc<Supervisor>, Scheduler) {
     let supervisor = Arc::new(Supervisor::new());
-    let environment = [("PATH", "/usr/bin:/bin")].into_iter().collect();
+    let environment = [("PATH", system_path())].into_iter().collect();
     let scheduler = Scheduler::new(nook.clone(), Arc::clone(&supervisor), environment);
     (supervisor, scheduler)
 }

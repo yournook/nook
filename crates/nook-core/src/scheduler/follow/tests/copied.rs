@@ -10,6 +10,7 @@ use tokio::runtime::Builder;
 
 use super::*;
 use crate::event::Event;
+use crate::store::fixture::{assert_closed, move_events};
 
 impl Fixture {
     /// A copy of the fixture that `begin` makes. `begins` names it, with everything that
@@ -61,15 +62,9 @@ impl Fixture {
 
     /// Lets the events be about this home, and as old as they were when the original was filled.
     fn move_events(&self, original: &Original) {
-        let [was, is] = [original.path.as_path(), self.home.path()];
-        let [old, new] = [was, is].map(|home| environment(home).hash().to_string());
-        self.update_events(&format!(
-            "data = replace(replace(data, '{}', '{}'), '{old}', '{new}'), \
-             recorded_at = recorded_at + {}",
-            was.display(),
-            is.display(),
-            original.age.as_millis()
-        ));
+        let home = self.home.path();
+        let [was, is] = [&*original.path, home].map(|home| environment(home).hash().to_string());
+        move_events(&self.database(), original, home, &[(&was, &is)]);
     }
 }
 
@@ -100,10 +95,7 @@ fn files_of(begin: impl AsyncFnOnce() -> Fixture) -> TempHome {
     drop(scheduler);
     // Waits for what still runs on a thread.
     drop(runtime);
-    let database = NookDir::new(home.nook_dir()).database(&project());
-    // SQLite removes it with the last connection.
-    let log = database.with_extension("db-wal");
-    assert!(database.exists() && !log.exists(), "the database is open");
+    assert_closed(&NookDir::new(home.nook_dir()).database(&project()));
     home
 }
 

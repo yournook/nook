@@ -15,7 +15,9 @@ use nook_core::supervisor::Supervisor;
 use nook_core::task::{Task, TaskId, TaskState};
 use nook_core::transition::Trigger;
 use nook_core::worktree::{self, KeptBecause, Outcome, Preparation, Teardown};
-use nook_test_support::{TempHome, TestRepo, git, run_until_stopped, waiter, worktree_paths};
+use nook_test_support::{
+    TempHome, TestRepo, git, run_until_stopped, system_path, waiter, worktree_paths,
+};
 
 /// More than any teardown here needs that is not stopped.
 const LONG: Duration = Duration::from_secs(60);
@@ -142,7 +144,7 @@ impl Fixture {
                     config: &config,
                     earlier: None,
                     has_run: false,
-                    environment: &[("PATH", "/usr/bin:/bin")].into_iter().collect(),
+                    environment: &[("PATH", system_path())].into_iter().collect(),
                     logs: &logs,
                 },
                 std::future::pending(),
@@ -205,7 +207,7 @@ impl Fixture {
                 command: command.replace("HOME", self.home.path().to_str().unwrap()),
                 timeout,
             }),
-            environment: [("PATH", "/usr/bin:/bin"), ("OWN", "from the project")]
+            environment: [("PATH", system_path()), ("OWN", "from the project")]
                 .into_iter()
                 .collect(),
             logs: self.nook.task_logs(&self.project, task.id),

@@ -1,6 +1,7 @@
 //! Tests of changing the agent of a task that has not started. Those of the agent that
 //! `[github.issues]` names are in `crates/nook-cli/tests/issues.rs`.
 
+use super::label::HOLD;
 use super::*;
 use crate::Error;
 use crate::queue::Reschedule;
@@ -61,7 +62,7 @@ async fn a_task_that_waits_to_run_again_gets_the_agent_for_that_run_only() {
     let fixture = Fixture::with_one_slot(&agent("mine"));
     let failed = fixture.run("exit 1").await;
     assert_eq!(failed.state, TaskState::Error, "{}", failed.reason);
-    let holds = Work::Prompt(r#". "$home/hold""#.to_owned());
+    let holds = Work::Prompt(HOLD.to_owned());
     let holds = fixture.scheduler.request(NewTask::new(project(), holds));
     holds.await.unwrap();
     let again = fixture.scheduler.retry(project(), id(1), None, None).await;

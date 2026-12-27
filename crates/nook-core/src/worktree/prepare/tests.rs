@@ -4,7 +4,7 @@ use std::process::ExitStatus;
 use std::task::Context;
 use std::task::Poll::{Pending, Ready};
 
-use nook_test_support::{TempHome, TestRepo};
+use nook_test_support::{TempHome, TestRepo, system_path};
 use tokio::time::{Instant, sleep, timeout};
 
 use super::*;
@@ -116,7 +116,7 @@ impl Fixture {
             copy: Vec::new(),
             shared: Vec::new(),
         };
-        let environment = [("PATH", "/usr/bin:/bin")].into_iter().collect();
+        let environment = [("PATH", system_path())].into_iter().collect();
         let preparation = Preparation {
             nook: &NookDir::new(self.home.nook_dir()),
             task: &self.task,

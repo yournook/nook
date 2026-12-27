@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
-use nook_test_support::{TempHome, run_until_stopped, wait_until, wait_until_written};
+use nook_test_support::{TempHome, run_until_stopped, system_path, wait_until, wait_until_written};
 use rustix::process::{Pid, test_kill_process};
 use tokio::task::spawn_blocking;
 use tokio::time::timeout;
@@ -75,7 +75,7 @@ pub(super) async fn stop_at_once(app: &App) {
 
 /// Starts another daemon.
 pub(super) async fn restart(app: &mut App) {
-    let environment = [("PATH", "/usr/bin:/bin")].into_iter().collect();
+    let environment = [("PATH", system_path())].into_iter().collect();
     app.scheduler = Scheduler::new(app.nook.clone(), Arc::new(Supervisor::new()), environment);
     let left = recover(&app.nook).await.unwrap();
     app.scheduler.check_again(left).await;

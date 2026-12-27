@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use std::pin::pin;
 use std::sync::Arc;
 
-use nook_test_support::wait_until_exists;
+use nook_test_support::{system_path, wait_until_exists};
 use tokio::task::{AbortHandle, JoinSet, yield_now};
 use tokio::time::{advance, pause, resume, timeout};
 
@@ -522,7 +522,7 @@ async fn after_a_restart_the_task_still_waits_and_then_starts() {
     let mut fixture = Fixture::new("");
     fixture.fake.says().free = 1;
     fixture.request().await;
-    let environment = [("PATH", "/usr/bin:/bin")].into_iter().collect();
+    let environment = [("PATH", system_path())].into_iter().collect();
     let supervisor = Arc::new(Supervisor::new());
     supervisor.room().measure_with(fixture.fake.clone());
     fixture.app.scheduler = Scheduler::new(fixture.app.nook.clone(), supervisor, environment);

@@ -5,7 +5,7 @@ use std::fs;
 use std::sync::Arc;
 use std::time::Duration;
 
-use nook_test_support::{TempHome, TestRepo, wait_until_exists};
+use nook_test_support::{TempHome, TestRepo, system_path, wait_until_exists};
 use tokio::time::timeout;
 
 use crate::Error;
@@ -49,7 +49,7 @@ impl Fixture {
         }
         let nook = NookDir::new(home.nook_dir());
         fs::write(nook.config_file(), settings).unwrap();
-        let environment = [("PATH", "/usr/bin:/bin")].into_iter().collect();
+        let environment = [("PATH", system_path())].into_iter().collect();
         Self {
             repos,
             scheduler: Scheduler::new(nook, Arc::new(Supervisor::new()), environment),

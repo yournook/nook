@@ -10,7 +10,7 @@ use super::fixture::{DEADLINE, until};
 use super::restarted_checks_tests::{kill, restart, stop_at_once};
 use super::stopped_meanwhile_tests::{DISK, Fixture, GATE, SESSION, STAYS};
 use crate::Error;
-use crate::event::{Event, StateChanged, Verdict};
+use crate::event::{Event, StateChanged};
 use crate::task::{Task, TaskState};
 
 /// The states of a task that no other check has to run for before it can pass.
@@ -55,12 +55,8 @@ const CODEX: [(&str, &str); 2] = [
 /// The same with other `settings` for the conversation, each in place of another text, and nobody has
 /// saved the file yet. If the `agent_saves` it, it does that before it waits.
 async fn talks_with(before: TaskState, settings: &[(&str, &str)], agent_saves: bool) -> Fixture {
-    let fixture = Fixture::new();
-    let mut was = fixture.run_once(false).await;
-    fixture.had_a_conversation();
-    if before == TaskState::Passed {
-        was = fixture.decide(&Verdict::Approved { reason: None }).await;
-    }
+    let fixture = Fixture::after_a_run(before == TaskState::Passed).await;
+    let was = fixture.task();
     assert_eq!(was.state, before, "{}", was.reason);
     if !settings.is_empty() {
         let toml = fs::read_to_string(fixture.app.repo.path().join("nook.toml")).unwrap();

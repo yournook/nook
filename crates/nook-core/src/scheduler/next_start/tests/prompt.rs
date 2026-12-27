@@ -15,10 +15,16 @@ use crate::status;
 use crate::store::EventStore;
 
 /// The script of an agent that does what the user wrote if they wrote "keep the name". One that is
-/// told to hold waits until [`App::let_go`].
+/// told to hold waits until [`App::let_go`], if the project has [`App::write_hold`].
 fn listens() -> String {
-    let holds = wait_until_exists("\"$(git rev-parse --git-common-dir)/go\"");
-    format!("case \"$0\" in *\"keep the name\"*) echo x > fixed;; *hold*) {holds};; *) true;; esac")
+    format!("case \"$0\" in *\"keep the name\"*) echo x > fixed;; *hold*) {HOLD};; *) true;; esac")
+}
+
+/// [`app`] with the agent that [`listens`].
+fn listening(rest: &str) -> App {
+    let app = app(&listens(), rest);
+    app.write_hold();
+    app
 }
 
 impl App {
@@ -53,15 +59,17 @@ impl App {
             .await
     }
 
-    fn let_go(&self) {
-        fs::write(self.repo.path().join(".git/go"), "").unwrap();
-    }
-
-    /// A task whose gate failed, and which waits for an automatic retry.
+    /// A task whose gate failed, and which waits for an automatic retry. This is a copy, so another
+    /// daemon ran the task.
     async fn waits_for_a_retry() -> (Self, Task) {
-        let app = app(&listens(), &format!("{RETRY}{NEEDS_FIXED}"));
-        let failed = app.run_one().await;
-        assert!(failed.next_start().is_some(), "{}", failed.reason);
+        let app = Self::copied(&["waits_for_a_retry"], async || {
+            let app = listening(&format!("{RETRY}{NEEDS_FIXED}"));
+            app.run_to_a_retry().await;
+            app
+        });
+        let app = app.await;
+        app.write_hold();
+        let failed = app.task(TaskId::new(1).unwrap());
         (app, failed)
     }
 }
@@ -129,7 +137,7 @@ async fn an_automatic_retry_that_waits_for_a_slot_gets_what_is_added_then() {
 
 #[tokio::test]
 async fn a_task_that_waits_for_a_slot_starts_with_its_new_text() {
-    let app = app(&listens(), NEEDS_FIXED);
+    let app = listening(NEEDS_FIXED);
     let holds = app.request_with("hold").await;
     let waits = app.request().await;
     let before = app.task(waits);
@@ -372,7 +380,7 @@ async fn a_fix_that_is_too_long_with_what_was_added_is_refused_before_it_starts(
 
 #[tokio::test]
 async fn the_long_first_prompt_again_is_no_text_that_comes_on_top_of_it() {
-    let app = app(&listens(), NEEDS_FIXED);
+    let app = listening(NEEDS_FIXED);
     let first = "x".repeat(crate::prompt::LONGEST_TEXT * 2 / 3);
     let id = app.request_with(&first).await;
     app.ended(id).await;
@@ -389,7 +397,7 @@ async fn the_long_first_prompt_again_is_no_text_that_comes_on_top_of_it() {
 
 #[tokio::test]
 async fn a_task_that_cannot_be_resumed_is_retried_only_if_the_user_wants_that() {
-    let app = app(&listens(), NEEDS_FIXED);
+    let app = listening(NEEDS_FIXED);
     let failed = app.run_one().await;
     let id = failed.id;
     assert_eq!(failed.state, TaskState::Failed, "{}", failed.reason);
@@ -431,7 +439,7 @@ async fn a_task_that_cannot_be_resumed_is_retried_only_if_the_user_wants_that() 
 /// The agent has no conversation that it could go on in.
 #[tokio::test]
 async fn a_retry_instead_of_a_resume_gets_everything_and_a_plain_one_only_the_first_text() {
-    let app = app(&listens(), NEEDS_FIXED);
+    let app = listening(NEEDS_FIXED);
     let id = app.run_one().await.id;
     let project = || app.project.clone();
     let later = Some("mind the order".to_owned());
@@ -465,7 +473,7 @@ async fn a_retry_instead_of_a_resume_gets_everything_and_a_plain_one_only_the_fi
 
 #[tokio::test]
 async fn the_long_first_prompt_again_is_too_long_for_an_agent_that_is_told_everything() {
-    let app = app(&listens(), NEEDS_FIXED);
+    let app = listening(NEEDS_FIXED);
     let first = "x".repeat(crate::prompt::LONGEST_TEXT * 2 / 3);
     let id = app.request_with(&first).await;
     app.ended(id).await;
@@ -494,6 +502,7 @@ async fn a_conversation_gets_a_text_only_if_its_agent_can() {
         )
     };
     let app = App::new(&settings("[\"{prompt}\"]"));
+    app.write_hold();
     let holds = app.request_with("hold").await;
     let mut new = app.new_task();
     (new.work, new.after) = (Work::Conversation(Some("a".to_owned())), vec![holds]);
@@ -522,6 +531,7 @@ async fn a_conversation_that_waits_can_have_only_an_agent_that_gets_its_text() {
     };
     let agents = [agent("fake", "[\"{prompt}\"]"), agent("silent", "[]")].concat();
     let app = App::new(&format!("max_parallel = 1\n{agents}"));
+    app.write_hold();
     let holds = app.request_with("hold").await;
     let silent = async |work: Work| {
         let mut new = app.new_task();

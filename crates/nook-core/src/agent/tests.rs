@@ -806,6 +806,14 @@ async fn goes_on_or(
     let (with, host) = ((&Supervisor::new(), &mut store), talks.then_some(host));
     let task = work(with, run, host, pending(), Left::Changes, None).await;
     let task = task.unwrap();
+    // Only what an agent did wrong by itself may let Nook start it again without asking.
+    let last = store.events(task.id).unwrap().pop().unwrap().event;
+    let Event::StateChanged(last) = last else {
+        panic!("{last:?}");
+    };
+    let is_at_fault = !talks && task.reason == "the agent exited with code 1";
+    let failure = is_at_fault.then_some(Failure::Agent);
+    assert_eq!(last.failure, failure, "{}", task.reason);
     let texts = texts_of(&store, task.id);
     (task, texts)
 }

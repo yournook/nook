@@ -77,6 +77,43 @@ fn a_daemon_whose_program_changes_while_it_is_copied_does_not_start() {
     }
 }
 
+/// Such as by a backup, or by macOS when the program starts for the first time.
+#[test]
+fn a_program_that_only_gets_a_name_or_an_attribute_while_it_is_copied_is_copied_again() {
+    for (times, is_kept) in [(1, true), (COPIES - 1, true), (COPIES, false)] {
+        let home = TempHome::new();
+        let [program, kept] = ["nook", "kept"].map(|name| home.path().join(name));
+        fs::write(&program, "own").unwrap();
+        let copies = std::cell::Cell::new(0);
+        let change = |from: &Path, to: &Path| {
+            copies.set(copies.get() + 1);
+            if copies.get() > times {
+                return copy(from, to);
+            }
+            // As if the copy had a part of something else.
+            fs::write(to, "part")?;
+            let before = Seen::at(from)?;
+            // The clock of Linux for this ticks only every few milliseconds.
+            while Seen::at(from)? == before {
+                fs::set_permissions(from, Permissions::from_mode(0o700))?;
+            }
+            Ok(())
+        };
+
+        let own = super::keep(program.clone(), kept.clone(), change);
+
+        assert_eq!(own.is_ok(), is_kept, "{times}");
+        assert_eq!(copies.get(), COPIES.min(times + 1));
+        if is_kept {
+            assert_eq!(fs::read_to_string(&kept).unwrap(), "own");
+            assert_eq!(own.unwrap().path(), program, "it is as it was seen last");
+        } else {
+            assert!(!kept.exists());
+        }
+        assert!(!home.path().join("kept.new").exists());
+    }
+}
+
 #[test]
 fn the_program_of_the_daemon_stays_when_another_one_takes_its_place() {
     let home = TempHome::new();

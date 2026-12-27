@@ -1071,7 +1071,7 @@ that it is the same file, and leaves it as it is. The daemon does this
 first of all, because your login shell and the tasks of an earlier daemon can then take many seconds.
 If no copy can be made, as on a full disk, the log says so, and the path of `nook` is used. If a program
 that cannot wait is there later, the step fails, and the reason of the task says so. If the file is gone
-already when the daemon starts, or changes while it is copied, the daemon ends with an error, because no step could
+already when the daemon starts, or has other content after it was copied, the daemon ends with an error, because no step could
 start. The next command starts a daemon from the `nook` that is there by then.
 
 **If something kills the process while it waits,** such as the system when memory is short, the

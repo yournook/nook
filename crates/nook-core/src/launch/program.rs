@@ -60,6 +60,9 @@ struct Seen {
     changed: (i64, i64),
 }
 
+/// How often the program is copied if something about its file changes each time.
+const COPIES: usize = 5;
+
 impl Seen {
     /// The file at `path`, or the one that the link there leads to.
     fn at(path: &Path) -> io::Result<Self> {
@@ -70,6 +73,13 @@ impl Seen {
             modified: (file.mtime(), file.mtime_nsec()),
             changed: (file.ctime(), file.ctime_nsec()),
         })
+    }
+
+    /// Whether nothing tells that `now` has other content than this. The system also sets when a file
+    /// was changed if it only gets another name or an attribute, such as by a backup.
+    fn may_be_as_before(self, now: Self) -> bool {
+        let changed = self.changed;
+        self == Self { changed, ..now }
     }
 }
 
@@ -167,7 +177,7 @@ fn put(
     kept: &Path,
     copy: impl Fn(&Path, &Path) -> io::Result<()>,
 ) -> io::Result<Option<Seen>> {
-    let own = Seen::at(program)?;
+    let mut own = Seen::at(program)?;
     // A link is another file, also if it leads to the program.
     let is_own =
         |path: &Path| fs::symlink_metadata(path).is_ok_and(|there| id_of(&there) == own.id);
@@ -182,16 +192,26 @@ fn put(
             Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
             _ => {}
         }
-        let copied = copy(program, &new);
-        let is_still_own = Seen::at(program).is_ok_and(|now| now == own);
-        if copied.is_err() || !is_still_own {
-            // A part of a copy only takes space.
-            let _ = fs::remove_file(&new);
+        let mut tries = 1;
+        loop {
+            let copied = copy(program, &new);
+            let now = Seen::at(program).ok();
+            let is_still_own = now == Some(own);
+            if copied.is_err() || !is_still_own {
+                // A part of a copy only takes space.
+                let _ = fs::remove_file(&new);
+            }
+            if is_still_own {
+                copied?;
+                break;
+            }
+            let Some(now) = now.filter(|now| tries < COPIES && own.may_be_as_before(*now)) else {
+                return Ok(None);
+            };
+            // Something may have been written all the same, so this copy does not count.
+            own = now;
+            tries += 1;
         }
-        if !is_still_own {
-            return Ok(None);
-        }
-        copied?;
     }
     fs::rename(&new, kept)?;
     Ok(Some(own))

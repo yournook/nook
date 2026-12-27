@@ -611,6 +611,7 @@ fn on_github(state: PullRequestState) -> PullRequestStatus {
         alike: None,
         source: None,
         outcome,
+        kept: false,
         url: Some("https://github.com/yournook/app/actions/runs/1".to_owned()),
         job,
         log: job.map(|job| {

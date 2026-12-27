@@ -1533,6 +1533,30 @@ fn a_check_that_was_cut_off_is_told_from_a_failed_one() {
 }
 
 #[test]
+fn a_failed_check_and_the_one_that_runs_for_it_are_one_on_the_screen() {
+    use PullRequestCheckOutcome::{Running, RunningAgain};
+    let status = with_check(github(), "test (job 7)", Running);
+    let status = with_check(status, "test (job 2)", RunningAgain);
+    let mut status = with_log(status, "test (job 2)");
+    for check in &mut status.checks {
+        check.alike = Some("test".to_owned());
+    }
+    status.checks[1].kept = true;
+    status.checks[1].job = Some(2);
+    let mut app = of_pull_request(with_status(1, status, 60));
+    let shown = screen(&mut app);
+
+    for text in [
+        "checks on GitHub  ▸ test runs again",
+        "log of test  /logs/pull-request/test (job 2).log",
+        "test: Nook knows nothing more about how it ended",
+    ] {
+        assert!(shown.contains(text), "{text:?} is not on\n{shown}");
+    }
+    assert!(!shown.contains("job 7"), "{shown}");
+}
+
+#[test]
 fn the_text_of_a_pull_request_has_the_state_the_checks_the_review_and_every_comment() {
     use PullRequestCheckOutcome::{Failed, Passed, Running, RunningAgain};
     use ReviewVerdict::{Approved, ChangesRequested};

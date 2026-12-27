@@ -1289,7 +1289,9 @@ fn review_lines(
     use LineKind::{Failure, Plain, Quiet, Waits};
     // The names are in a column of their own.
     let row = |name: &str, text: &str| format!("{name:<18}{text}");
-    let checks: Vec<String> = status.checks.iter().map(check_text).collect();
+    let shown = status.shown_checks();
+    let checks = shown.iter().map(|&(name, check)| check_text(name, check));
+    let checks: Vec<String> = checks.collect();
     let checks = if checks.is_empty() {
         "none".to_owned()
     } else {
@@ -1312,13 +1314,12 @@ fn review_lines(
         },
         row("checks on GitHub", &checks),
     ));
-    for check in status
-        .checks
-        .iter()
-        .filter(|check| check.outcome.counts_as_failed() || was_cut_off(check))
+    for (name, check) in shown
+        .into_iter()
+        .filter(|(_, check)| check.outcome.counts_as_failed() || was_cut_off(check))
     {
         if let Some(log) = &check.log {
-            let name = one_line(&check.name);
+            let name = one_line(name);
             lines.push((Quiet, format!("  log of {name}  {}", log.display())));
         }
     }
@@ -1347,8 +1348,8 @@ fn review_lines(
 }
 
 /// A check with its mark.
-fn check_text(check: &PullRequestCheck) -> String {
-    let name = one_line(&check.name);
+fn check_text(name: &str, check: &PullRequestCheck) -> String {
+    let name = one_line(name);
     match check.outcome {
         PullRequestCheckOutcome::Passed => format!("✓ {name}"),
         PullRequestCheckOutcome::Failed => format!("✗ {name}"),

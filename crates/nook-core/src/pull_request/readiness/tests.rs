@@ -40,6 +40,7 @@ fn with_check(
         alike: None,
         source: None,
         outcome,
+        kept: false,
         url: None,
         job: None,
         log: None,

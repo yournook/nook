@@ -10,14 +10,15 @@
 //!    [`CheckSource`].
 //! 3. Without a job, a check is an earlier failed one of its kind if it has the same address.
 //!    Then each one left that GitHub lists as failed stands for one that had failed.
-//! 4. Where one failed check of a kind is kept and GitHub lists one check of that kind, which
-//!    runs, only the kept one is in the list. That is decided anew from each answer.
+//!
+//! The list has every check that GitHub lists, and then those that are kept. Whatever decides
+//! something reads all of it. A person reads it with [`PullRequestStatus::shown_checks`].
 
 use std::collections::HashSet;
 
 use serde::{Deserialize, Serialize};
 
-use super::status::{PullRequestCheck, PullRequestCheckOutcome};
+use super::status::{PullRequestCheck, PullRequestCheckOutcome, PullRequestStatus};
 
 /// Who reports a check. It tells apart checks of one name whose jobs have changed.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -118,27 +119,61 @@ pub(super) fn followed(
     let kept: Vec<PullRequestCheck> = gone
         .map(|(_, check)| PullRequestCheck {
             outcome: PullRequestCheckOutcome::RunningAgain,
+            kept: true,
             ..check.clone()
         })
         .collect();
 
-    // A new one that runs says nothing that the only kept one of its kind does not say. One
-    // is only kept while its kind runs, so the only one of that kind does.
-    let is_said: Vec<bool> = { now.iter().zip(&same) }
-        .map(|(check, same)| {
-            let of_kind =
-                |list: &[PullRequestCheck]| list.iter().filter(|it| kinds.same(it, check)).count();
-            same.is_none() && of_kind(&now) == 1 && of_kind(&kept) == 1
-        })
-        .collect();
     for (check, same) in now.iter_mut().zip(&same) {
         if same.is_some() && runs(check) {
             check.outcome = PullRequestCheckOutcome::RunningAgain;
         }
     }
-    let listed = now.into_iter().zip(is_said);
-    let listed = listed.filter_map(|(check, is_said)| (!is_said).then_some(check));
-    listed.chain(kept).collect()
+    now.extend(kept);
+    now
+}
+
+impl PullRequestStatus {
+    /// The checks as a person reads them, each with its name there. Where one check of a kind
+    /// is kept, and the only other one of its kind runs, both are one entry: the kept one, in
+    /// the place of the one that runs. What decides something reads [`Self::checks`].
+    #[must_use]
+    pub fn shown_checks(&self) -> Vec<(&str, &PullRequestCheck)> {
+        let checks = &self.checks;
+        let kinds = Kinds::of(checks, &[]);
+        // The kept one that `check` is one entry with, if it is with one.
+        let one_entry = |check: &PullRequestCheck| {
+            let of_kind: Vec<_> = checks.iter().filter(|it| kinds.same(it, check)).collect();
+            let [one, other] = of_kind[..] else {
+                return None;
+            };
+            let both = [(one, other), (other, one)].into_iter();
+            let mut found = both.filter(|(kept, runs)| {
+                kept.kept && runs.outcome == PullRequestCheckOutcome::Running
+            });
+            found.next().map(|(kept, _)| kept)
+        };
+        let entries = checks.iter().filter_map(|check| match one_entry(check) {
+            None => Some(check),
+            // It comes where the one that runs is, so not where it is itself.
+            Some(kept) => (!check.kept).then_some(kept),
+        });
+        let entries: Vec<&PullRequestCheck> = entries.collect();
+        let named = entries.iter().map(|&check| {
+            // The one that is left of two has no other one to be told apart from.
+            let so_named = entries
+                .iter()
+                .filter(|it| it.on_github() == check.on_github());
+            let is_alone = so_named.count() == 1;
+            let name = if is_alone {
+                check.on_github()
+            } else {
+                &check.name
+            };
+            (name, check)
+        });
+        named.collect()
+    }
 }
 
 #[cfg(test)]

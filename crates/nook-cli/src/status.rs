@@ -704,9 +704,9 @@ fn section<const N: usize>(title: &str, rows: &[[String; N]]) -> String {
 /// simply fail, and each time that they were run again, or nothing if there is none.
 fn ci_sections(details: &TaskDetails, now: SystemTime) -> String {
     let status = details.pull_request_status.as_ref();
-    let checks = status.into_iter().flat_map(|status| &status.checks);
-    let ended: Vec<_> = checks
-        .filter_map(|check| Some([one_line(&check.name), one_line(&check.about_end()?)]))
+    let checks = status.map_or_default(PullRequestStatus::shown_checks);
+    let ended: Vec<_> = { checks.into_iter() }
+        .filter_map(|(name, check)| Some([one_line(name), one_line(&check.about_end()?)]))
         .collect();
     let again: Vec<_> = { details.ci_reruns.iter() }
         .map(|rerun| {

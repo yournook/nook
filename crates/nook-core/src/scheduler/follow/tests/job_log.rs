@@ -91,18 +91,16 @@ async fn a_failed_job_that_runs_again_has_its_log_and_end() {
         let jobs = [FakeJob::failed(100, 1, "test")];
         fixture.github.set_run(1, true, &jobs);
 
-        listed(&mut fixture, running, None).await;
+        for _ in 0..2 {
+            listed(&mut fixture, running, None).await;
 
-        assert_eq!(fixture.kept_log().as_deref(), Some("it broke\n"));
-        let check = &fixture.status().checks[0];
-        assert_eq!(check.outcome, PullRequestCheckOutcome::RunningAgain);
-        assert!(check.job_end.is_some(), "{running}: {check:?}");
-
-        listed(&mut fixture, running, None).await;
-        assert_eq!(fixture.kept_log().as_deref(), Some("it broke\n"));
-        let check = &fixture.status().checks[0];
-        assert_eq!(check.outcome, PullRequestCheckOutcome::RunningAgain);
-        assert!(check.job_end.is_some(), "{running}: {check:?}");
+            // The failed one is after the new one, which GitHub lists.
+            let check = fixture.status().checks.pop().unwrap();
+            let log = fs::read_to_string(check.log.as_ref().unwrap()).unwrap();
+            assert_eq!(log, "it broke\n");
+            assert_eq!(check.outcome, PullRequestCheckOutcome::RunningAgain);
+            assert!(check.job_end.is_some(), "{running}: {check:?}");
+        }
         assert_eq!(fixture.log_requests().len(), 2, "{running}");
     }
 }

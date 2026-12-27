@@ -202,6 +202,11 @@ impl PullRequestStatus {
     /// Takes in what the user had run again on this commit. `self` is what GitHub says `now`,
     /// after `before`.
     pub(crate) fn follow_reruns(&mut self, before: &Self, reruns: &Reruns, now: SystemTime) {
+        // For a kept one that was to run again, the new job stands.
+        self.checks
+            .retain(|check| !(check.kept && reruns.has_asked_for(check)));
+        tell_apart(&mut self.checks);
+        // So what is left of those is listed by GitHub as running.
         for check in &mut self.checks {
             if check.outcome == PullRequestCheckOutcome::RunningAgain && reruns.has_asked_for(check)
             {

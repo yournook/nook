@@ -9,6 +9,7 @@ fn check(name: &str, job: Option<u64>, outcome: PullRequestCheckOutcome) -> Pull
         alike: None,
         source: None,
         outcome,
+        kept: false,
         url: None,
         job,
         log: None,

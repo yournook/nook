@@ -250,7 +250,15 @@ fn remove_listed(
 
 /// The working tree that the repository with the Git directory `git_dir` was
 /// created with, which git lists first.
-pub(crate) fn main_worktree(git_dir: &Path) -> Result<PathBuf, Error> {
+///
+/// `lock` is the lock file of its project, which the caller does not hold. Git reads the entries of
+/// all worktrees for the list, and fails while another one is half made or half removed.
+///
+/// # Errors
+///
+/// Fails if the project lock cannot be taken, and if git cannot be run or fails.
+pub(crate) fn main_worktree(lock: &Path, git_dir: &Path) -> Result<PathBuf, Error> {
+    let _lock = ProjectLock::acquire(lock)?;
     let list = git(git_dir, ["worktree", "list", "--porcelain", "-z"]).text()?;
     list.split('\0')
         .next()

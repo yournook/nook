@@ -217,14 +217,14 @@ pub(crate) async fn look(
         return Ok(looked);
     }
     let check = reader(starting.agent)?;
-    let (nook, worktree) = (nook.clone(), starting.worktree.to_owned());
+    let (registered, worktree) = (nook.clone(), starting.worktree.to_owned());
     let (args, sandbox) = (starting.args.to_vec(), starting.agent.sandbox.clone());
     let environment = starting.environment.clone();
     let known = spawn_blocking(move || {
         // The agent has to change these.
         let common = dir_of(&worktree, "--git-common-dir")?;
         let kept = [worktree, common].map(|dir| dir.canonicalize().unwrap_or(dir));
-        Ok::<_, Error>(Arc::new((Registry::load(&nook)?, kept)))
+        Ok::<_, Error>(Arc::new((Registry::load(&registered)?, kept)))
     });
     let known = known.await.expect(NO_PANIC)?;
     let check = Arc::new(move |dir: &str| {
@@ -239,7 +239,8 @@ pub(crate) async fn look(
     // All at once, so that the agent waits only for the slowest.
     let looks = others.into_iter().map(|project| {
         let (known, of, check) = (Arc::clone(&known), project.clone(), Arc::clone(&check));
-        let look = spawn_blocking(move || open(&known.0, &of, &known.1, &*check));
+        let path = nook.project_lock(&project.name);
+        let look = spawn_blocking(move || open(&known.0, &of, &path, &known.1, &*check));
         (project, look)
     });
     let looks: Vec<_> = looks.collect();
@@ -269,9 +270,12 @@ const NO_PANIC: &str = "looking at a repository does not panic";
 
 /// The clone of `project` and what the system knows its directory by, or why no agent can have it
 /// that has to change what is in `kept` and says with `check` which directories it takes.
+///
+/// `lock` is the lock file of `project`.
 fn open(
     registry: &Registry,
     project: &Reached,
+    lock: &Path,
     kept: &[PathBuf],
     check: impl Fn(&str) -> Result<(), String>,
 ) -> Result<(RepoGiven, FileId), String> {
@@ -280,7 +284,7 @@ fn open(
         .git_dir;
     let unreadable = |dir: &Path, error| format!("{} cannot be read: {error}", dir.display());
     fs::read_dir(&git_dir).map_err(|error| unreadable(&git_dir, error))?;
-    let dir = main_worktree(&git_dir).map_err(|error| describe(&error))?;
+    let dir = main_worktree(lock, &git_dir).map_err(|error| describe(&error))?;
     // An older Git leaves links in the path.
     let (dir, id) = {
         dir.canonicalize().and_then(|real| {

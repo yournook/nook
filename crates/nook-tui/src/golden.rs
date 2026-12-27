@@ -1101,7 +1101,7 @@ fn more_projects_than_fit_scroll_to_the_shown_one_and_count_the_rest() {
             let mut app = many_projects(Scheme::Dark, 12, 8);
             // Where the list is not beside the board, it is only seen with the keys.
             if size.0 < 118 {
-                press_keys(&mut app, "w");
+                press_keys(&mut app, "\u{10}");
             }
             app
         });
@@ -1113,7 +1113,7 @@ fn the_list_with_the_keys_has_a_yellow_edge_and_the_board_fades_and_loses_its_th
     golden_of("projects-list-keys", &ALL, (118, 34), || {
         let mut app = four_projects(Scheme::Dark);
         // The board of `api` is shown, `app` is where the user was.
-        press_keys(&mut app, "wj");
+        press_keys(&mut app, "\u{10}j");
         app
     });
 }
@@ -1129,7 +1129,7 @@ fn the_board_with_the_keys_has_a_gray_edge_beside_it() {
 fn in_80_columns_the_list_is_over_the_board_while_it_has_the_keys() {
     golden_of("projects-80-columns", &ALL, (80, 24), || {
         let mut app = four_projects(Scheme::Dark);
-        press_keys(&mut app, "w");
+        press_keys(&mut app, "\u{10}");
         app
     });
 }
@@ -1145,7 +1145,7 @@ fn in_80_columns_the_head_says_how_many_need_you_elsewhere_and_that_one_began_to
 /// is shown open over it: the keys that open it are `n`, `e`, or `D`.
 fn about_a_project(key: char) -> App {
     let mut app = managing(Scheme::Dark);
-    press_keys(&mut app, &format!("w{key}"));
+    press_keys(&mut app, &format!("\u{10}{key}"));
     app
 }
 
@@ -1185,7 +1185,7 @@ fn the_dialog_that_adds_a_project_says_when_nothing_is_found_and_when_it_still_l
     for size in SIZES {
         golden_of("add-a-project-nothing-found", &ALL, size, || {
             let mut app = managing(Scheme::Dark);
-            press_keys(&mut app, "w");
+            press_keys(&mut app, "\u{10}");
             app.open_project_form(Change::Add);
             let form = app.project_form.as_ref().map(|form| form.number);
             let found = Ok(Vec::new());
@@ -1195,7 +1195,7 @@ fn the_dialog_that_adds_a_project_says_when_nothing_is_found_and_when_it_still_l
     }
     golden_of("add-a-project-looking", &TWO, (80, 24), || {
         let mut app = managing(Scheme::Dark);
-        press_keys(&mut app, "w");
+        press_keys(&mut app, "\u{10}");
         app.open_project_form(Change::Add);
         app
     });

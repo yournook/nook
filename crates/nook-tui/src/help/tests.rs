@@ -13,6 +13,7 @@ use crate::fixtures::*;
 use crate::menu::tests::{Made, screens};
 use crate::motion::TURN;
 use crate::parts::control;
+use crate::terminal::Keyboard;
 use crate::theme::Scheme;
 use crate::ui::Does;
 
@@ -63,7 +64,7 @@ fn kinds(size: (u16, u16)) -> Vec<Kind> {
         (
             "projects",
             Topic::Projects,
-            Box::new(move || with_keys(managing(Scheme::Plain), size, "w")),
+            Box::new(move || with_keys(managing(Scheme::Plain), size, "\u{10}")),
         ),
         (
             "no project",
@@ -199,9 +200,14 @@ fn no_key_reaches_the_screen_behind_it() {
 
 #[test]
 fn nothing_that_it_says_is_cut_off() {
-    for size in SIZES {
+    let keyboards = [Keyboard::Exact, Keyboard::Plain];
+    for (size, keyboard) in SIZES
+        .into_iter()
+        .flat_map(|size| keyboards.map(|it| (size, it)))
+    {
         for topic in Topic::ALL {
             let mut app = app(Scheme::Plain, vec![]);
+            app.keyboard = keyboard;
             app.help = Some(topic);
             let screen = text(&render(&mut app, size.0, size.1));
             // What is at the right of the rule, in one line.
@@ -211,8 +217,8 @@ fn nothing_that_it_says_is_cut_off() {
             };
             let rows: Vec<String> = screen.lines().filter_map(right).collect();
             let said = rows.join(" ");
-            let groups = topic.page().groups.iter().copied();
-            for Meaning { term, text, .. } in groups.flatten() {
+            let all = topic.page().groups.iter().copied().flatten();
+            for Meaning { term, text, .. } in all.filter(|it| it.holds_for(keyboard)) {
                 let wanted = format!("{term} {text}");
                 assert!(said.contains(&wanted), "{size:?} {wanted}: {screen}");
             }
@@ -229,10 +235,11 @@ fn nothing_that_it_says_is_cut_off() {
     }
 }
 
-/// The words of every term.
-fn terms(topics: &[Topic]) -> BTreeSet<&'static str> {
+/// The words of every term, in a terminal with `keyboard`.
+fn terms(topics: &[Topic], keyboard: Keyboard) -> BTreeSet<&'static str> {
     let groups = topics.iter().flat_map(|topic| topic.page().groups);
     let meanings = groups.copied().flatten();
+    let meanings = meanings.filter(|it| it.holds_for(keyboard));
     meanings.flat_map(|it| it.term.split(' ')).collect()
 }
 
@@ -262,7 +269,7 @@ fn every_screen(size: (u16, u16)) -> Vec<Made> {
             with_keys(app, size, "j")
         }),
     ));
-    for keys in ["", "w"] {
+    for keys in ["", "\u{10}"] {
         all.push((
             format!("projects {keys}"),
             Box::new(move || with_keys(managing(Scheme::Plain), size, keys)),
@@ -279,16 +286,19 @@ fn every_screen(size: (u16, u16)) -> Vec<Made> {
 fn every_key_of_the_list_of_keys_is_explained() {
     for size in SIZES {
         for (name, make) in every_screen(size) {
-            let app = make();
-            // The keys of the list of projects mean something else there.
-            let explained = if app.list_has_keys() {
-                terms(&[Topic::Projects, Topic::Groups, Topic::Keys])
-            } else {
-                terms(&Topic::ALL)
-            };
-            for entry in app.sections().iter().flat_map(|it| &it.entries) {
-                for key in entry.label.split(' ') {
-                    assert!(explained.contains(key), "{name}: {} ({key})", entry.label);
+            let mut app = make();
+            for keyboard in [Keyboard::Exact, Keyboard::Plain] {
+                app.keyboard = keyboard;
+                // The keys of the list of projects mean something else there.
+                let explained = if app.list_has_keys() {
+                    terms(&[Topic::Projects, Topic::Groups, Topic::Keys], keyboard)
+                } else {
+                    terms(&Topic::ALL, keyboard)
+                };
+                for entry in app.sections().iter().flat_map(|it| &it.entries) {
+                    for key in entry.label.split(' ') {
+                        assert!(explained.contains(key), "{name}: {} ({key})", entry.label);
+                    }
                 }
             }
         }
@@ -297,7 +307,9 @@ fn every_key_of_the_list_of_keys_is_explained() {
 
 #[test]
 fn every_mark_that_is_drawn_is_explained() {
-    let explained = terms(&Topic::ALL).into_iter().collect::<String>();
+    let explained = terms(&Topic::ALL, Keyboard::Plain)
+        .into_iter()
+        .collect::<String>();
     let borders: String = [&THIN, &THICK]
         .map(|it| {
             [

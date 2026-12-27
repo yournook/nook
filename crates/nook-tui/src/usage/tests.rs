@@ -836,7 +836,7 @@ fn a_key_and_a_click_open_it_and_each_way_out_leaves_the_board_as_it_was() {
 #[test]
 fn it_opens_beside_the_list_of_projects_also_while_that_has_the_keys() {
     let size = (118, 34);
-    for keys in ["", "w"] {
+    for keys in ["", "\u{10}"] {
         let mut app = managing(Scheme::Dark);
         app.usage = Some(usage([5, 49]));
         render(&mut app, size.0, size.1);
@@ -854,7 +854,7 @@ fn it_takes_the_place_of_the_keys_that_choose_a_project_which_space_lists() {
         let mut app = managing(Scheme::Dark);
         app.usage = Some(usage([5, 49]));
         render(&mut app, size.0, size.1);
-        press_keys(&mut app, "w");
+        press_keys(&mut app, "\u{10}");
         let shown = row(&mut app, size);
         assert!(
             shown.starts_with("enter go to the board   n add"),

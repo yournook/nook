@@ -23,7 +23,7 @@
 │  i         talk to the agent         gg G      first, last card          :         type a command              │
 │  t         resume the conversation   ctrl+d/u  3 cards down, up          ?         what it all means           │
 │  T         retry in a new one        0-9       a task by its number      v         closed tasks                │
-│  E         tell the next retry more                                      w         projects                    │
+│  E         tell the next retry more                                      ctrl+p    projects                    │
 │  c         run the gates again                                           b         hide or show the list       │─────╮
 │  D         drop                                                          ctrl+j/k  next, previous project      │     │
 │  o         what was asked                                                u         usage of your plan          │     │
@@ -238,8 +238,8 @@
 25:1-2 on 234
 25:3-3 223 on 234 bold
 25:4-74 on 234
-25:75-75 223 on 234 bold
-25:76-112 on 234
+25:75-80 223 on 234 bold
+25:81-112 on 234
 25:113-113 223 on 234
 26:0-0 223 on 234
 26:1-2 on 234

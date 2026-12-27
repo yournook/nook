@@ -735,7 +735,7 @@ fn a_project_is_not_removed_from_the_list_while_a_task_is_being_pushed() {
     let registry = || fs::read(fixture.home.nook_dir().join("projects.toml")).unwrap();
     let before = registry();
 
-    terminal.send(b"w");
+    terminal.send(b"\x10");
     terminal.send(b"D");
     terminal.wait_for_text(LONG, "Remove app from nook");
     terminal.send(b"\r");

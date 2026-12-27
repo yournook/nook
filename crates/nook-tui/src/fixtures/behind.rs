@@ -444,7 +444,7 @@ fn an_offer_does_not_come_between_a_user_and_what_they_do_by_then() {
         (" ", false),
         ("?", false),
         ("u", false),
-        ("w", false),
+        ("\u{10}", false),
         ("n", true),
         ("/log", true),
     ] {

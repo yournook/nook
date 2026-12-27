@@ -12,13 +12,13 @@
           │ The line on a card     │ !           No connection. The numbers are old.                         │        │
           │ Gates                  │ ■           Stopped. Nothing starts in it.                              │·PR ────╯
           │ Approve, reject, drop  │                                                                         │
-          │ Talking to the agent   │ w           Goes to the list, or back.                                  │
+          │ Talking to the agent   │ ctrl+p      Goes to the list, or back.                                  │
           │ GitHub                 │ 1-9         In the list: goes to that number.                           │
           │ Issues                 │ b           Hides the list, or shows it.                                │
           │ Agents                 │ n +         In the list: adds a repository.                             │
           │ Keys                   │ e           In the list: its name, its group.                           │
           │                        │ s           In the list: stops or starts it.                            │
-          │                        │ D           In the list: removes the project. Nothing is deleted.       │
+          │                        │ D           Removes it there. Deletes nothing.                          │
           │                        │                                                                         │
           │                        │                                                                         │
           │                        │                                                                         │
@@ -158,7 +158,7 @@
 13:109-109 bold
 14:10-10 bold
 14:35-35 dim
-14:37-37 bold
+14:37-42 bold
 14:109-109 bold
 15:10-10 bold
 15:35-35 dim

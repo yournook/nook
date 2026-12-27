@@ -23,7 +23,7 @@
 │  c         run the gates again       0-9       a task by its number      :         type a command              │
 │  D         drop                                                          ?         what it all means           │
 │  t         resume the conversation                                       v         closed tasks                │
-│  o         what was asked                                                w         projects                    │
+│  o         what was asked                                                ctrl+p    projects                    │
 │  O         issue #52 on GitHub                                           b         hide or show the list       │─────╮
 │  P         show issue #52                                                ctrl+j/k  next, previous project      │     │
 │                                                                          u         usage of your plan          │  …  │
@@ -406,8 +406,8 @@
 25:1-2 on 234
 25:3-3 223 on 234 bold
 25:4-74 on 234
-25:75-75 223 on 234 bold
-25:76-112 on 234
+25:75-80 223 on 234 bold
+25:81-112 on 234
 25:113-113 223 on 234
 26:0-0 223 on 234
 26:1-2 on 234

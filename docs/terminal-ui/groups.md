@@ -33,7 +33,7 @@ A group is a heading with its projects indented under it. The row of the group h
 
 The numbers go from the top. A group, or a project in no group, has one digit. A project in a group has two: `11` and `12` are the first two projects of group `1`, and the next entry is `2`. Beyond nine entries, or nine projects in a group, there is no number.
 
-`w` goes to the list, or `h` from the first column. Then:
+`ctrl+p` goes to the list, or `h` from the first column. Then:
 
 | Key | What it does |
 |---|---|
@@ -46,6 +46,8 @@ The numbers go from the top. A group, or a project in no group, has one digit. A
 | `s` | [Stops](projects.md#stopping) one project. Choose it first, because a group cannot be stopped |
 
 A group that is folded has the marks of its projects: `●`, `!`, and `■`. While the board of one of its projects is shown, the projects are listed.
+
+**From the board, hold `ctrl` while you type the number**, and you do not have to go to the list first. `ctrl+1` shows the board of group `1` at once, and `ctrl+2` within 2 seconds goes on to project `12`. Hold `ctrl` for both digits: without it, a digit on the board begins the number of a task. [Not every terminal reports these keys](../terminal-ui.md#what-depends-on-the-terminal). `ctrl+p` and then the number, such as `1` `2`, works in all of them.
 
 `ctrl+j` and `ctrl+k` go to the next and the previous group or project, from the list and from the board. `ctrl+down` and `ctrl+up` do the same.
 

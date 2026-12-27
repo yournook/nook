@@ -36,7 +36,7 @@
                      ││                                                                                                                                        │
                      ││ issue #52  Add rate limiting to the login endpoint  An attacker can try passwords as fast as the server answers.                       │
                      │╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-  + add a project    │ shop is not in nook. w and then n adds it.
+  + add a project    │ shop is not in nook. ctrl+p and then n adds it.
   space keys   enter open   a approve   r reject   i talk   c recheck   D drop   t resume   n new   o task
 --- styles
 0:0-0 on panel
@@ -562,12 +562,12 @@
 38:31-33 green bold
 38:35-36 green bold
 38:38-42 green bold
-38:44-44 green bold
-38:46-48 green bold
-38:50-53 green bold
-38:55-55 green bold
-38:57-60 green bold
-38:62-64 green bold
+38:44-49 green bold
+38:51-53 green bold
+38:55-58 green bold
+38:60-60 green bold
+38:62-65 green bold
+38:67-69 green bold
 39:0-0 on panel
 39:1-1 on surface
 39:2-6 yellow on surface bold

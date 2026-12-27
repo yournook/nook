@@ -57,7 +57,9 @@ fn a_daemon_whose_program_changes_while_it_is_copied_does_not_start() {
         let [program, kept] = ["nook", "kept"].map(|name| home.path().join(name));
         fs::write(&program, "own").unwrap();
         fs::write(&kept, "earlier").unwrap();
+        let copies = std::cell::Cell::new(0);
         let change = |from: &Path, to: &Path| {
+            copies.set(copies.get() + 1);
             copy(from, to)?;
             if is_gone {
                 fs::remove_file(from)?;
@@ -72,6 +74,7 @@ fn a_daemon_whose_program_changes_while_it_is_copied_does_not_start() {
 
         let error = error.to_string();
         assert!(error.contains("replaced just now"), "{error}");
+        assert_eq!(copies.get(), 1, "it is another program from now on");
         assert_eq!(fs::read_to_string(&kept).unwrap(), "earlier");
         assert!(!home.path().join("kept.new").exists());
     }

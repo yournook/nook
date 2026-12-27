@@ -368,8 +368,6 @@ pub(crate) fn pull_request_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'s
     ]
 }
 
-/// The tasks of [`like_the_design`], where some have a pull request that needs the
-/// user and one that does not, and another was merged.
 /// Tasks whose pull requests need nothing of the user, one for each way that GitHub can
 /// be about them, and one that works again and has the pull request of an earlier run.
 pub(crate) fn ready_pull_requests() -> Vec<Task> {
@@ -425,6 +423,8 @@ pub(crate) fn ready_pull_requests() -> Vec<Task> {
     ]
 }
 
+/// The tasks of [`like_the_design`], where some have a pull request that needs the
+/// user and one that does not, and another was merged.
 pub(crate) fn like_the_design_with_pull_requests() -> Vec<Task> {
     use PullRequestCheckOutcome::{Passed, Running};
     let (mut tasks, _) = like_the_design();

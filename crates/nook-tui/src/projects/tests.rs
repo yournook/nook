@@ -84,11 +84,13 @@ fn becomes(app: &mut App, number: u64, task: u64, to: TaskState) {
     app.daemon(number, Update::Message(message));
 }
 
-/// The row of the screen that has `needle`.
+/// The first row of the screen that has `needle`, which must be there.
+#[track_caller]
 fn row_with(app: &mut App, size: (u16, u16), needle: &str) -> String {
     let screen = text(&render(app, size.0, size.1));
     let found = screen.lines().find(|line| line.contains(needle));
-    found.unwrap_or_default().to_owned()
+    let row = found.unwrap_or_else(|| panic!("no row has {needle:?}\n{screen}"));
+    row.to_owned()
 }
 
 #[test]
@@ -98,11 +100,13 @@ fn a_task_that_begins_to_need_the_user_marks_its_project_and_opening_the_board_r
     becomes(&mut app, WEB, 1, NeedsReview);
 
     assert!(is_marked(&app, "web"));
-    assert!(row_with(&mut app, (132, 40), "web").contains('●'));
+    // With its number, because the head of its board has only its name.
+    let in_the_list = "2 web";
+    assert!(row_with(&mut app, (132, 40), in_the_list).contains('●'));
     type_keys(&mut app, "\u{10}2\n");
     assert_eq!(shown(&app), "web");
     assert!(!is_marked(&app, "web"));
-    assert!(!row_with(&mut app, (132, 40), "web").contains('●'));
+    assert!(!row_with(&mut app, (132, 40), in_the_list).contains('●'));
 }
 
 #[test]
@@ -665,6 +669,7 @@ fn ctrl_p_b_and_digits_do_nothing_in_the_details_the_closed_tasks_and_a_dialog()
         }
         let before = (
             shown(&app).to_owned(),
+            app.spaces.shown().selected,
             app.list_has_keys(),
             app.projects.hidden,
         );
@@ -673,15 +678,14 @@ fn ctrl_p_b_and_digits_do_nothing_in_the_details_the_closed_tasks_and_a_dialog()
             app.closed.is_some(),
             app.form.is_some(),
         );
-        if opened == "n" {
-            // A dialog types them.
-            continue;
-        }
+        let seen = text(&render(&mut app, 132, 40));
 
-        type_keys(&mut app, "\u{10}b12");
+        // On the board, the 2 chooses another task.
+        type_keys(&mut app, "\u{10}b21");
 
         let now = (
             shown(&app).to_owned(),
+            app.spaces.shown().selected,
             app.list_has_keys(),
             app.projects.hidden,
         );
@@ -692,6 +696,12 @@ fn ctrl_p_b_and_digits_do_nothing_in_the_details_the_closed_tasks_and_a_dialog()
             app.form.is_some(),
         );
         assert_eq!(still, was, "{opened:?}");
+        // A dialog takes `b` and the digits as text. Elsewhere, nothing is to be seen of them.
+        let typed = app.form.as_ref().map(|form| form.text.text());
+        assert_eq!(typed, (opened == "n").then_some("b21"), "{opened:?}");
+        if opened != "n" {
+            assert_eq!(text(&render(&mut app, 132, 40)), seen, "{opened:?}");
+        }
     }
 }
 

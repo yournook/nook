@@ -242,11 +242,11 @@ pub(crate) static PYTHON: Preset = Preset {
             reason: "Dependency change, or a change of the settings of the gates",
         },
         MIGRATIONS,
-        // Those of Alembic, which most FastAPI projects with a database use.
         Rule {
             paths: &["**/manage.py"],
             reason: "Can change what the gates run",
         },
+        // The migrations of Alembic, which most FastAPI projects with a database use.
         Rule {
             paths: &["**/alembic/versions/**"],
             reason: "Changes a database",

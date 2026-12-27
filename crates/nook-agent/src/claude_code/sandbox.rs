@@ -109,8 +109,9 @@ pub(super) fn open_temporary(
 
 /// Adds `path` to the list `key` in `filesystem`, which can have paths of the user.
 fn add_path(filesystem: &mut Map<String, Value>, key: &str, path: &Path) -> Result<(), String> {
-    let path = { path.to_str() }.ok_or("the path of its temporary files is not UTF-8")?;
-    list_in(filesystem, key, "sandbox.filesystem")?.push(path.into());
+    let text =
+        { path.to_str() }.ok_or_else(|| format!("the path {} is not UTF-8", path.display()))?;
+    list_in(filesystem, key, "sandbox.filesystem")?.push(text.into());
     Ok(())
 }
 

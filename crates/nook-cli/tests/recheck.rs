@@ -44,9 +44,7 @@ struct Fixture {
 }
 
 impl Fixture {
-    /// `gates` is the text of the `[[gate]]` entries, and `config` what follows
-    /// them. `{counter}` and `{go}` in either are the paths of files in the home
-    /// directory.
+    /// `gates` is as in [`write_config`](Self::write_config), whose `config` is empty.
     fn new(agent: &FakeAgent, gates: &str) -> Self {
         Self::in_home(TempHome::new(), agent, 3, gates, "")
     }
@@ -67,7 +65,9 @@ impl Fixture {
         fixture
     }
 
-    /// Writes `nook.toml` without committing it.
+    /// Writes `nook.toml` without committing it. `gates` is the text of the
+    /// `[[gate]]` entries, and `config` what stands before them, after the agent.
+    /// `{counter}` and `{go}` in either are the paths of files in the home directory.
     fn write_config(&self, gates: &str, config: &str) {
         let text = format!(
             "max_parallel = {}\n[[agent]]\nname = \"fake\"\ncommand = \"{}\"\n{config}{gates}",

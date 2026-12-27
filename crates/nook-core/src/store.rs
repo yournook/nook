@@ -25,7 +25,7 @@ mod refs_read;
 mod retry_stop;
 mod stop;
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fs::{DirBuilder, OpenOptions};
 use std::io;
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
@@ -262,6 +262,9 @@ struct Folded {
     /// Who stopped these tasks since this daemon runs, also if the database could not
     /// [keep](EventStore::keep_stop) that, until their runs have ended.
     stopped: BTreeMap<TaskId, StopOf>,
+    /// The tasks whose current runs [failed](EventStore::note_failed) before somebody stopped them,
+    /// until that is recorded.
+    failed: BTreeSet<TaskId>,
     /// How the last step of these tasks ended, if the database could not
     /// [keep](EventStore::keep_end) that, until it is recorded.
     ended: BTreeMap<TaskId, StateChanged>,
@@ -674,6 +677,7 @@ impl EventStore {
         if is_over {
             let mut folded = lock(&self.folded);
             folded.stopped.remove(&id);
+            folded.failed.remove(&id);
             folded.ended.remove(&id);
         }
         self.recorded.send_replace(());

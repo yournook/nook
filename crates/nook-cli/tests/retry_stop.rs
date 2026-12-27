@@ -10,9 +10,10 @@ use nook_test_support::{TempHome, TestRepo, stderr_of, stdout_of, wait_until, wr
 use rustix::process::{Signal, kill_process};
 use serde_json::{Value, json};
 
-/// The projects `app` and `other` with one slot each, whose tasks are retried twice by
-/// themselves. The gate of a project fails while the home directory has a file such as
-/// `broken-app`, like one that needs a service that is down.
+/// The projects `app` and `other`, whose tasks are retried twice by themselves. The gate of a
+/// project fails while the home directory has a file such as `broken-app`, like one that needs a
+/// service that is down. Five tasks have a slot at once, because Nook waits some seconds after each
+/// retry that failed.
 struct Fixture {
     home: TempHome,
     repos: [(&'static str, TestRepo); 2],
@@ -27,7 +28,7 @@ impl Fixture {
             let repo = TestRepo::init(home.path().join(name));
             repo.set_user();
             repo.write_nook_toml(&format!(
-                "max_parallel = 1\n[pull_request]\nauto = false\n\
+                "max_parallel = 5\n[pull_request]\nauto = false\n\
                  [[agent]]\nname = \"fake\"\ncommand = \"{}\"\n\
                  [[gate]]\nname = \"test\"\ncommand = \"test ! -e '{}'\"\n\
                  [retry]\nmax = 2\nwait = \"1s\"\n",

@@ -11,7 +11,7 @@ use nook_agent::Kind;
 use nook_shell::Rules;
 use nook_test_support::{FakeAgent, OTHER_AGENT, SilentFile, Step, TempHome, TestRepo};
 use tokio::sync::Notify;
-use tokio::time::timeout;
+use tokio::time::{Instant, timeout};
 
 use super::{
     AgentRun, Cause, LOOK, Left, Ran, Ready, converse, failure, get_ready, guard, leave,
@@ -32,6 +32,7 @@ use crate::reach::Reach;
 use crate::reach::event::samples::sample_reach;
 use crate::recovery::kept::StopOf;
 use crate::resume::Conversation;
+use crate::retry_stop::with_daemon::MOMENT;
 use crate::step::{End, Ended};
 use crate::stop::StoppedBy;
 use crate::store::fixture::{Fixture, created};
@@ -1042,7 +1043,9 @@ impl Told {
             has_run: true,
             ..Cause::default()
         };
-        let left = leave(store, &run, (reason, cause), changed_refs, cancel);
+        let supervisor = Supervisor::new();
+        let gone = (reason, cause);
+        let left = leave(&supervisor, store, &run, gone, changed_refs, cancel);
         let left = timeout(DEADLINE, left).await.expect("it ends");
 
         let state = self.store.task(id).unwrap().state;
@@ -1108,6 +1111,26 @@ async fn an_agent_whose_conversation_is_gone_can_be_stopped_while_nook_looks_wha
     assert_eq!(ended.as_deref(), Some(why));
     assert!(!was_interrupted(&unknown.store, unknown.task.id));
     assert_eq!(unknown.undelivered(), ["Do it."]);
+}
+
+/// The daemon can be about to stop too, see [`crate::retry_stop::with_daemon`].
+#[tokio::test(start_paused = true)]
+async fn an_automatic_retry_that_fails_after_its_conversation_was_gone_waits_before_it_ends() {
+    for (start, waits) in [
+        (Trigger::Retry, Duration::ZERO),
+        (Trigger::AutoRetry, MOMENT),
+    ] {
+        let mut told = Told::new();
+        for trigger in [Trigger::PreparationFailed, start] {
+            let change = StateChanged::new(told.task.state, trigger, "test".to_owned());
+            let changed = told.store.change_state(told.task.id, change.unwrap());
+            told.task = changed.unwrap();
+        }
+        let began = Instant::now();
+        let fails = ready(Err(Error::other("Git does not work")));
+        assert!(told.leaves(fails, pending()).await.is_some());
+        assert_eq!(began.elapsed(), waits, "{start}");
+    }
 }
 
 /// The disk can be full for a moment.

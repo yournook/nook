@@ -26,11 +26,12 @@ use tokio::task::{JoinSet, spawn_blocking};
 use tokio::time::sleep;
 
 use super::resume::go_on;
+use super::retry_stop::Asked;
 use super::run_again::{Again, GoesOn, Runs};
 use super::{FOLLOW_INTERVAL, Scheduler};
 use crate::Error;
 use crate::account::Accounts;
-use crate::config::{Agent, Config, PROMPT};
+use crate::config::Config;
 use crate::error::describe;
 use crate::event::Retry;
 use crate::next_start::{NextStart, StartReason};
@@ -328,7 +329,8 @@ fn by_itself(
     accounts: &Accounts,
     config: &Config,
 ) -> Result<(Retry, Option<String>), Error> {
-    let (retry, lost) = match go_on(task, history, accounts, config, None, false)? {
+    let asked = Asked::ended(task, history);
+    let (retry, lost) = match go_on(asked, accounts, config, None, false)? {
         Ok(retry) => (retry, None),
         Err(error) => {
             let Some(why) = why_never(history, accounts, config, false) else {
@@ -344,26 +346,13 @@ fn by_itself(
             (anew, Some(why))
         }
     };
-    ensure_works_alone(config.agent(Some(&retry.agent))?, history)?;
+    history.ensure_told_alone(config.agent(Some(&retry.agent))?)?;
     // What the user wrote before is no prompt of this run. The agent gets it with the rest.
     let retry = Retry {
         prompt: None,
         ..retry
     };
     Ok((retry, lost))
-}
-
-/// Fails if `agent` would not get a prompt in a run that nobody in front of Nook asked for. Until
-/// now, it may have run only with its `interactive_args`.
-pub(super) fn ensure_works_alone(agent: &Agent, history: &History) -> Result<(), Error> {
-    if history.was_created_to_talk() && !agent.args.iter().any(|arg| arg.contains(PROMPT)) {
-        return Err(Error::other(format!(
-            "the agent {:?} does not get a prompt when it works alone: add \"{{prompt}}\" to its \
-             `args` in {}",
-            agent.name, agent.file
-        )));
-    }
-    Ok(())
 }
 
 #[cfg(test)]

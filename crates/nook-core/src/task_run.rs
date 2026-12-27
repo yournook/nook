@@ -384,7 +384,8 @@ impl TaskRun<'_> {
         let goes_on = history.goes_on_in().is_some();
         if let Some(opening) = retry::opening::opening(task, &logs, events) {
             return Ok(if goes_on {
-                (Some(opening.goes_on), Some(opening.starts_anew))
+                let if_gone = (!history.asks_if_gone()).then_some(opening.starts_anew);
+                (Some(opening.goes_on), if_gone)
             } else {
                 (Some(opening.starts_anew), None)
             });
@@ -824,7 +825,8 @@ impl TaskRun<'_> {
         before: &Before,
     ) -> Result<(CommitRecorded, DiffSummary), Error> {
         let diff = self.diff(task);
-        commit::run(store, task, base_commit, config, &before.git, &diff).await
+        let ends = (&**self.supervisor, self.interruption());
+        commit::run(ends, store, task, base_commit, config, &before.git, &diff).await
     }
 
     /// Runs every check on `checked.commit`, which the worktree of the Verifying
@@ -948,7 +950,7 @@ pub(crate) async fn with_store<T: Send + 'static>(
 }
 
 /// Completes when the task is interrupted, also if it already was.
-async fn interruption(mut interrupted: watch::Receiver<bool>) {
+pub(crate) async fn interruption(mut interrupted: watch::Receiver<bool>) {
     if interrupted.wait_for(|&yes| yes).await.is_err() {
         // The scheduler closed, so no interruption can come anymore.
         std::future::pending::<()>().await;

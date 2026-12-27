@@ -11,6 +11,8 @@
 //! one that waits already in the queue. One that runs goes on to its end.
 
 pub(crate) mod event;
+pub(crate) mod resume;
+pub(crate) mod with_daemon;
 
 use std::fmt;
 use std::time::SystemTime;

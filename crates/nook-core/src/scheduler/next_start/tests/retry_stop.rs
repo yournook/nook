@@ -7,6 +7,7 @@ use crate::protocol::{Request, Response};
 use crate::pull_request::closing::samples::sample_not_dropped;
 use crate::pull_request::event::samples::{sample_pull_request, sample_status};
 use crate::pull_request::{PullRequestState, PullRequestStatus};
+use crate::queue::Reschedule;
 use crate::retry_stop::{FAILURES_IN_A_ROW, RetryStop};
 use crate::scheduler::fixture::{asked, listed};
 use crate::status::TaskReport;
@@ -26,7 +27,15 @@ fn fails() -> App {
 impl App {
     /// The automatic retries of another task, which only the store has, fail until those of the
     /// project are stopped. It has none left then.
-    fn stop_retries(&self) -> RetryStop {
+    pub(super) fn stop_retries(&self) -> RetryStop {
+        let id = self.fail_retries(FAILURES_IN_A_ROW);
+        let stop = self.retry_stop().unwrap();
+        assert_eq!(stop.task, id);
+        stop
+    }
+
+    /// As many automatic retries of another task, which only the store has, fail. Returns it.
+    pub(super) fn fail_retries(&self, times: u32) -> TaskId {
         let mut store = self.open_store();
         let task = store.create_task(|id| created(&format!("other/{id}")));
         let id = task.unwrap().id;
@@ -46,13 +55,11 @@ impl App {
             store.change_state(id, change).unwrap();
         };
         fire(Trigger::PreparationFailed);
-        for _ in 0..FAILURES_IN_A_ROW {
+        for _ in 0..times {
             fire(Trigger::AutoRetry);
             fire(Trigger::PreparationFailed);
         }
-        let stop = store.retry_stop().unwrap().unwrap();
-        assert_eq!(stop.task, id);
-        stop
+        id
     }
 
     fn retry_stop(&self) -> Option<RetryStop> {
@@ -348,7 +355,23 @@ async fn another_agent_that_a_person_gives_a_held_retry_is_told_everything() {
     store.change_state(failed.id, retry).unwrap();
     let history = store.history(failed.id).unwrap();
     assert_eq!(history.goes_on_in().unwrap().agent, "first");
+    let changed = async || {
+        let change = Reschedule {
+            agent: Some("fake".to_owned()),
+            ..Reschedule::default()
+        };
+        let project = app.project.clone();
+        let changed = app.scheduler.change_task(project, failed.id, change);
+        changed.await.unwrap_err().to_string()
+    };
+    let refused = "task 1 was resumed in a conversation of the agent first, which no other agent \
+                   knows; ";
+    let instead = "drop it, and then retry it with another agent";
+    assert_eq!(changed().await, format!("{refused}{instead}"));
     app.stop_retries();
+    // The person can have that at once then, which is what follows.
+    let instead = "`nook task retry 1 --agent fake` begins a new one";
+    assert_eq!(changed().await, format!("{refused}{instead}"));
 
     let (prompt, agent) = ("keep the name".to_owned(), "fake".to_owned());
     let (project, scheduler) = (app.project.clone(), &app.scheduler);

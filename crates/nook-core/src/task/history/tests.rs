@@ -14,7 +14,8 @@ use crate::earlier::event::{BuiltOn, Update, UpdateConflict};
 use crate::event::{
     AgentPrompted, AgentUnheard, CheckOutcome, CheckResult, CommitRecorded, CopiedFile, Event,
     OperationRefused, ProcessGroupStarted, PullRequest, Rescheduled, Retry, RetryTakenOver,
-    SessionReported, StateChanged, TaskCreated, WorktreeCreated, WorktreePrepared,
+    SessionReported, StateChanged, TakenConversation, TaskCreated, WorktreeCreated,
+    WorktreePrepared,
 };
 use crate::fix::Fault;
 use crate::operation::{Operation, Refusal};
@@ -487,9 +488,20 @@ fn a_run_that_waits_goes_on_in_the_conversation_only_with_the_agent_that_knows_i
 
     let by_itself = history(events(None)).began_again();
     assert_eq!(by_itself, ["nook resumed the task by itself after: test"]);
-    let taken_over = Event::RetryTakenOver(RetryTakenOver {});
-    let taken_over = history([events(None), vec![taken_over]].concat());
-    assert_eq!(taken_over.began_again(), [""; 0], "it is a run of the user");
+    // What the user decided about the conversation, whether the run is still one that goes on in it,
+    // and whether they are asked if it is gone when the agent starts.
+    for (conversation, goes_on, asks) in [
+        (None, true, false),
+        (Some(TakenConversation::OrAsk), true, true),
+        (Some(TakenConversation::Gone), false, false),
+    ] {
+        let taken_over = Event::RetryTakenOver(RetryTakenOver { conversation });
+        let taken_over = history([events(None), vec![taken_over]].concat());
+        assert_eq!(taken_over.began_again(), [""; 0], "it is a run of the user");
+        assert_eq!(taken_over.goes_on_in().is_some(), goes_on);
+        assert_eq!(taken_over.agent_runs[1].resumed, goes_on);
+        assert_eq!(taken_over.asks_if_gone(), asks);
+    }
 }
 
 #[test]

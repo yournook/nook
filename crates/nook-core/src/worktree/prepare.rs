@@ -24,6 +24,7 @@ use crate::event::{StateChanged, WorktreePrepared};
 use crate::paths::NookDir;
 use crate::prepared::{self, made};
 use crate::project::ProjectName;
+use crate::retry_stop::with_daemon::{lasting, settle};
 use crate::step::{self, End, Ended, Surroundings};
 use crate::stop;
 use crate::store::EventStore;
@@ -94,13 +95,15 @@ pub async fn prepare(
     preparation: Preparation<'_>,
     cancel: impl Future<Output = ()>,
 ) -> Result<(), Error> {
-    let result = run_steps(supervisor, store, &preparation, cancel).await;
+    let mut cancel = pin!(lasting(cancel));
+    let result = run_steps(supervisor, store, &preparation, cancel.as_mut()).await;
     if let Err(error) = &result {
         let trigger = match error {
             Error::Interrupted { .. } => Trigger::Interrupted,
             _ => Trigger::PreparationFailed,
         };
         let change = StateChanged::new(TaskState::Preparing, trigger, describe(error))?;
+        settle(supervisor, store, preparation.task.id, &change, cancel).await;
         store.change_state(preparation.task.id, change)?;
     }
     result

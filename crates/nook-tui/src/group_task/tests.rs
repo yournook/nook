@@ -46,7 +46,7 @@ fn goes_to(app: &App) -> &str {
     app.spaces.shown().project.as_str()
 }
 
-/// Presses tab until the project of the new task has the keys.
+/// Presses tab once, which gives the keys to the project of the new task.
 fn to_project(app: &mut App) {
     press(app, KeyCode::Tab);
     assert_eq!(form(app).row, Some(Row::Project));

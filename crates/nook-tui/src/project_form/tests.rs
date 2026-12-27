@@ -75,8 +75,8 @@ fn work(app: &mut App) -> Work {
     }
 }
 
-/// The projects of the app as the registry would list them after `project` went
-/// away, or after the others were renamed to `labels`.
+/// The projects of the app as the registry would list them, each with its label, but
+/// not the project `without`. An empty `without` leaves none out.
 fn listed(app: &App, without: &str) -> Vec<(Project, String)> {
     let all = app.spaces.iter();
     let all = all.filter(|space| space.project.as_str() != without);

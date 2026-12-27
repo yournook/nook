@@ -450,6 +450,14 @@ async fn a_push_that_soon_ends_without_a_pull_request_does_not_stop_a_drop() {
     let scheduler = fixture.scheduler.clone();
     let dropped = tokio::spawn(async move { scheduler.drop_task(project(), id(1), None).await });
     sleep(Duration::from_millis(200)).await;
+    assert!(!dropped.is_finished());
+    // Without the wait, it would not have ended yet either, but would have begun.
+    let closing = fixture
+        .scheduler
+        .running()
+        .as_ref()
+        .map(|it| it.closing.clone());
+    assert_eq!(closing, Some(Vec::new()));
     drop(pushing);
 
     let dropped = dropped.await.unwrap().unwrap();

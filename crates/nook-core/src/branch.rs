@@ -69,39 +69,38 @@ impl BranchName {
     }
 
     /// This name if it is free, or else the first free one of `<name>-2`, `<name>-3`,
-    /// and so on. A name is not free if `used` has it or `is_in_the_way` says so.
+    /// and so on. A name is not free if `used` has it or `is_in_the_way` says so, which must
+    /// not be so for every name.
     ///
-    /// The case of `used` does not count, because a file system may not tell `Fix` from
-    /// `fix`, and a name from [`BranchName::for_issue`] has only small letters. A name is
-    /// not free either if it is a directory of a used one, as `fix` is of `fix/login`,
-    /// because Git cannot have both.
+    /// A name is not free either if it is a directory of a used one, as `fix` is of
+    /// `fix/login`, because Git cannot have both. If a used name is a directory of this one, as
+    /// `nook` is of `nook/12`, no number helps, so the name is `nook-12` instead, and the
+    /// numbers come after that.
     pub(crate) fn first_free(self, used: &[String], is_in_the_way: impl Fn(&Self) -> bool) -> Self {
-        let is_free = |name: &Self| {
-            let is_used = used.iter().any(|used| {
-                let used = used.to_ascii_lowercase();
-                let rest = used.strip_prefix(&name.0);
-                rest.is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
-            });
-            !is_used && !is_in_the_way(name)
+        // A number changes only the last part of a name, so what is above this one is above all
+        // of them, and nothing is above one without a `/`. After this, each used name can take
+        // only one of them, so the loop ends.
+        let first = match self.0.rsplit_once('/') {
+            Some((directory, _)) if used.iter().any(|used| is_in(directory, used)) => {
+                Self(self.dir_name())
+            }
+            _ => self,
         };
-        let mut name = self.clone();
+        let is_free =
+            |name: &Self| !used.iter().any(|used| is_in(used, &name.0)) && !is_in_the_way(name);
+        let mut name = first.clone();
         let mut number = 2;
         while !is_free(&name) {
-            name = Self(format!("{}-{number}", self.0));
+            name = Self(format!("{}-{number}", first.0));
             number += 1;
         }
         name
     }
 
     /// Whether there cannot be a branch of this name next to `other`: both are the same, or one
-    /// is a directory of the other. The case does not count, as in [`BranchName::first_free`].
+    /// is a directory of the other.
     pub(crate) fn excludes(&self, other: &str) -> bool {
-        let (name, other) = (self.0.to_ascii_lowercase(), other.to_ascii_lowercase());
-        let is_in = |name: &str, directory: &str| {
-            let rest = name.strip_prefix(directory);
-            rest.is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
-        };
-        is_in(&name, &other) || is_in(&other, &name)
+        is_in(&self.0, other) || is_in(other, &self.0)
     }
 
     /// The name as a string.
@@ -116,6 +115,14 @@ impl BranchName {
     pub fn dir_name(&self) -> String {
         self.0.replace('/', "-")
     }
+}
+
+/// Whether the branch `name` is `directory` or below it. The case does not count, because a file
+/// system may not tell `Fix` from `fix`.
+fn is_in(name: &str, directory: &str) -> bool {
+    let (name, directory) = (name.to_ascii_lowercase(), directory.to_ascii_lowercase());
+    let rest = name.strip_prefix(&directory);
+    rest.is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
 }
 
 /// The words of `title` in kebab case, as far as they fit, or `None` if they give no
@@ -142,8 +149,8 @@ fn from_title(title: &str) -> Option<String> {
         name.push('-');
         name.push_str(word);
     }
-    // With a branch `nook`, Git could not create `nook/<id>` for any other task. The
-    // others can mean a commit: `HEAD`, where the case may not count, and a hash.
+    // With a branch `nook`, no other task could get `nook/<id>`. The others can mean a
+    // commit: `HEAD`, where the case may not count, and a hash.
     let is_hash = name.len() == 40 && name.bytes().all(|byte| byte.is_ascii_hexdigit());
     (name != "nook" && name != "head" && !is_hash).then_some(name)
 }

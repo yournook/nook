@@ -99,7 +99,8 @@ pub struct RunArgs {
     #[arg(long, conflicts_with = "wait")]
     interactive: bool,
     /// The name of the branch to create for the task [default: nook/<task-id>,
-    /// or with --issue a free name after the title of the issue].
+    /// or nook-<task-id> if a branch nook is in the way, or with --issue a free
+    /// name after the title of the issue].
     #[arg(long, value_name = "NAME")]
     branch: Option<String>,
     /// The name of an agent in nook.toml or ~/.nook/nook.toml [default: the

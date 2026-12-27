@@ -2,13 +2,14 @@
 
 mod common;
 
+use std::env;
 use std::fs::{self, File};
 use std::io::Read as _;
 use std::path::PathBuf;
 use std::process::{Command, Output};
 
 use common::with_small_files;
-use nook_test_support::{FakeGitHub, Merge, TempHome, TestRepo, git};
+use nook_test_support::{FakeGitHub, Merge, TempHome, TestRepo, git, write_executable};
 use serde_json::{Value, json};
 
 const ISSUES: &str = "repos/yournook/app/issues";
@@ -195,6 +196,104 @@ fn a_test_replaces_a_file_that_gh_may_be_reading() {
     fixture.assert_replaces(&["pulls/1.merged-head", "pulls/1.state"], |github| {
         github.merge(1, Merge::Squash);
     });
+}
+
+/// It remembers for two commits whether they conflict, and says it anew for each other commit.
+#[test]
+fn whether_there_is_a_conflict_follows_every_commit_of_both_branches() {
+    let fixture = Fixture::new();
+    let github = &fixture.github;
+    assert_eq!(github.open("work"), 1);
+    let repo = TestRepo::at(fixture.home.path().join("repo"));
+    let remote = github.repository();
+    // Moves `branch` on GitHub to a commit on top of the first one with this `code`.
+    let moves = |branch: &str, code: &str| {
+        repo.git(&["checkout", "-q", "--detach", &fixture.head]);
+        repo.write("code", code);
+        let commit = repo.commit(code);
+        let to = format!("HEAD:refs/heads/{branch}");
+        repo.git(&["push", "-q", "-f", remote.to_str().unwrap(), &to]);
+        commit
+    };
+    let request = json!({
+        "query": "repository: repository( p1: pullRequest(number: 1)",
+        "variables": { "name": "App", "owner": "YourNook" },
+    });
+    let input = fixture.home.path().join("asked");
+    fs::write(&input, request.to_string()).unwrap();
+    let path = env::var("PATH").unwrap();
+    let asked_with = |path: &str| {
+        let output = Command::new(fixture.file("bin/gh"))
+            .args(["api", "--hostname", "github.com", "graphql", "--input", "-"])
+            .env("PATH", path)
+            .stdin(File::open(&input).unwrap())
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{output:?}");
+        let answer: Value = serde_json::from_slice(&output.stdout).unwrap();
+        let pull = &answer["data"]["repository"]["p1"];
+        let says = [&pull["mergeable"], &pull["mergeStateStatus"]];
+        let says = says.map(|word| word.as_str().unwrap().to_owned());
+        let commits = [&pull["headRefOid"], &pull["baseRef"]["target"]["oid"]];
+        (says, commits.map(|oid| oid.as_str().unwrap().to_owned()))
+    };
+    let asked = || asked_with(&path);
+    let clean = ["MERGEABLE", "CLEAN"].map(str::to_owned);
+    let conflict = ["CONFLICTING", "DIRTY"].map(str::to_owned);
+    let first = fixture.head.clone();
+
+    let work = moves("work", "mine\n");
+    let main = moves("main", "theirs\n");
+    for _ in 0..2 {
+        let commits = [work.clone(), main.clone()];
+        assert_eq!(asked(), (conflict.clone(), commits));
+    }
+
+    let solved = moves("work", "theirs\n");
+    // A git that fails, such as without memory, says nothing about the next answer.
+    let broken = fixture.home.path().join("broken");
+    fs::create_dir(&broken).unwrap();
+    write_executable(&broken.join("git"), "#!/bin/sh\nexit 128\n");
+    asked_with(&format!("{}:{path}", broken.display()));
+    for _ in 0..2 {
+        let commits = [solved.clone(), main.clone()];
+        assert_eq!(asked(), (clean.clone(), commits));
+    }
+
+    // The other branch moves, and the first commits come again.
+    git(&remote, &["update-ref", "refs/heads/work", &work]);
+    assert_eq!(asked().0, conflict);
+    git(&remote, &["update-ref", "refs/heads/main", &first]);
+    let answer = (clean, [work, first]);
+    assert_eq!(asked(), answer);
+
+    // No branch has a file of its own then.
+    git(&remote, &["pack-refs", "--all"]);
+    assert!(!remote.join("refs/heads/main").exists());
+    assert_eq!(asked(), answer);
+}
+
+/// Those of the original belong to a test that may be gone, and end instead of waiting.
+#[test]
+fn the_programs_of_a_copied_github_are_those_of_the_test_that_has_it() {
+    let Fixture { home, .. } = Fixture::new();
+    let github = home.path().join("github");
+    let programs = [
+        "bin/gh",
+        "bin/ssh",
+        "app.git/hooks/pre-receive",
+        "app.git/hooks/post-receive",
+    ];
+    let read = |name: &str| fs::read_to_string(github.join(format!("{name}.body"))).unwrap();
+    let written = programs.map(read);
+    for name in programs {
+        fs::write(github.join(format!("{name}.body")), "#!/bin/sh\nexit 1\n").unwrap();
+    }
+
+    let copied = FakeGitHub::at(home.path());
+
+    assert_eq!(programs.map(read), written);
+    assert_eq!(copied.open("work"), 1);
 }
 
 /// A test that fails can leave a `gh` or a push that waits, and nobody would end it anymore.

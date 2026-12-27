@@ -12,8 +12,11 @@ use crate::recovery::recover;
 use crate::start::{commit_tree, merge};
 use crate::task_git::TaskGit;
 
+/// The arguments of Git that decide which files a checkout has.
+type Mode = &'static [&'static str];
+
 /// What leaves out `other`, with cone mode and without it.
-const MODES: [&[&str]; 2] = [
+const MODES: [Mode; 2] = [
     &["sparse-checkout", "set", "--cone", "src"],
     &["sparse-checkout", "set", "--no-cone", "/*", "!/other/"],
 ];
@@ -23,7 +26,7 @@ const MORE: &str = "echo more > added";
 impl Fixture {
     /// With the files `other/changed`, `other/gone`, and `other/same`, which a new worktree does
     /// not get.
-    fn sparse(mode: &[&str]) -> Self {
+    fn sparse(mode: Mode) -> Self {
         let fixture = Self::new();
         for path in ["other/changed", "other/gone", "other/same"] {
             fixture.repo.write(path, "base\n");
@@ -36,23 +39,56 @@ impl Fixture {
         fixture
     }
 
-    /// Task 1 of such a project, which ran `script` and is in pull request 1. Others have changed
-    /// the same file since, and files outside the patterns. Returns their commit too.
-    async fn sparse_with_conflict(mode: &[&str], script: &str) -> (Self, String) {
-        let mut fixture = Self::sparse(mode);
-        let task = fixture.run(script).await;
-        assert_eq!(task.state, TaskState::Passed, "{}", task.reason);
-        assert!(!task.worktree.join("other").exists());
-        fixture.push(task.id).await;
-        let others = fixture.commit_on_github(|main| {
-            main.write("code", "theirs\n");
-            main.write("other/changed", "theirs\n");
-            main.write("other/new", "theirs\n");
-            main.delete("other/gone");
-        });
+    /// Task 1 of such a project, which ran `script` and is in pull request 1.
+    async fn sparse_with_pull_request(mode: Mode, script: &str) -> Self {
+        let runs = script.to_owned();
+        let begin = async move || {
+            let fixture = Self::sparse(mode);
+            let task = fixture.run(&runs).await;
+            assert_eq!(task.state, TaskState::Passed, "{}", task.reason);
+            assert!(!task.worktree.join("other").exists());
+            fixture.push(task.id).await;
+            fixture
+        };
+        let begins = ["sparse_with_pull_request", &mode.join(" "), script];
+        Self::copied(&begins, begin).await
+    }
+
+    /// The same, and others have changed the same file since, and files outside the patterns.
+    /// Returns their commit too.
+    async fn sparse_with_conflict(mode: Mode, script: &str) -> (Self, String) {
+        let runs = script.to_owned();
+        let begin = async move || {
+            let fixture = Self::sparse_with_pull_request(mode, &runs).await;
+            fixture.commit_on_github(|main| {
+                main.write("code", "theirs\n");
+                main.write("other/changed", "theirs\n");
+                main.write("other/new", "theirs\n");
+                main.delete("other/gone");
+            });
+            fixture
+        };
+        let begins = ["sparse_with_conflict", &mode.join(" "), script];
+        let mut fixture = Self::copied(&begins, begin).await;
         fixture.round().await;
         assert_eq!(fixture.problems(), ["conflicts with main"]);
+        let others = fixture.github.branch("main").unwrap();
         (fixture, others)
+    }
+
+    /// Tasks 1 and 2 of such a project. The second one ran `second` with the changes of the first
+    /// one, which has done `again` since.
+    async fn sparse_and_behind(mode: Mode, second: &'static str, again: &str) -> Self {
+        let line = again.to_owned();
+        let begin = async move || {
+            let fixture = Self::sparse(mode);
+            fixture.pass_after(&[], "echo mine > code").await;
+            fixture.pass_after(&[1], second).await;
+            fixture.change_the_first(&line).await;
+            fixture
+        };
+        let begins = ["sparse_and_behind", &mode.join(" "), second, again];
+        Self::copied(&begins, begin).await
     }
 
     /// Fails unless `commit` has the files outside the patterns as `others` does, and nothing is
@@ -152,8 +188,7 @@ async fn a_merge_that_an_earlier_run_left_is_not_committed_until_an_agent_goes_o
             let files = fs::read_to_string(worktree.join("code")).unwrap();
             assert_eq!(files.contains("<<<<<<<"), state == TaskState::Error);
 
-            let agent = fixture.home.path().join("agent.sh");
-            write_executable(&agent, &format!("#!/bin/sh\n{does}\n"));
+            write_executable(&agent(&fixture.home), &format!("#!/bin/sh\n{does}\n"));
             let started = fixture.scheduler.start_conversation(project(), id(1));
             started.await.unwrap();
             let task = fixture.scheduler.wait(&project(), id(1)).await.unwrap();
@@ -212,9 +247,9 @@ async fn a_change_outside_the_patterns_leaves_a_drop_by_a_rule_to_a_person_and_n
             (true, "a change of other/same is staged but not committed"),
             (false, "other/same is outside the patterns"),
         ] {
-            let mut fixture = Fixture::sparse(mode);
-            let task = fixture.run("echo mine > code").await;
-            fixture.push(task.id).await;
+            let script = "echo mine > code";
+            let mut fixture = Fixture::sparse_with_pull_request(mode, script).await;
+            let task = fixture.task();
             fixture.close_on_github().await;
             fixture.leave_something();
             let other = task.worktree.join("other");
@@ -269,11 +304,8 @@ async fn a_conflict_outside_the_patterns_is_an_error_that_says_so() {
 async fn a_conflict_with_an_earlier_task_is_solved_in_a_sparse_checkout() {
     for mode in MODES {
         for then in ["", "drop", "retry"] {
-            let fixture = Fixture::sparse(mode);
-            fixture.pass_after(&[], "echo mine > code").await;
-            fixture.pass_after(&[1], "echo ours > code").await;
-            let line = format!("echo better > code; {}", outside("better"));
-            fixture.change_the_first(&line).await;
+            let ours = "echo ours > code";
+            let fixture = Fixture::sparse_and_behind(mode, ours, &better(mode)).await;
             let refused = fixture.scheduler.update(project(), id(2)).await;
             refused.unwrap_err();
             let before = fixture.store().task(id(2)).unwrap();
@@ -324,10 +356,10 @@ async fn a_conflict_with_an_earlier_task_is_solved_in_a_sparse_checkout() {
 }
 
 /// No sparse checkout.
-const ORDINARY: &[&str] = &["config", "core.sparseCheckout", "false"];
+const ORDINARY: Mode = &["config", "core.sparseCheckout", "false"];
 
 /// A line that changes `code` and `other/changed` of a task in the checkout that `mode` makes.
-fn better(mode: &[&str]) -> String {
+fn better(mode: Mode) -> String {
     if mode == ORDINARY {
         "echo better > code; echo better > other/changed".to_owned()
     } else {
@@ -337,11 +369,9 @@ fn better(mode: &[&str]) -> String {
 
 /// Task 2 of a project, whose daemon was killed in an update: the branch and the files have it, and
 /// the index of the worktree is from before.
-async fn killed_in_an_update(mode: &[&str]) -> (Fixture, Task) {
-    let fixture = Fixture::sparse(mode);
-    fixture.pass_after(&[], "echo mine > code").await;
-    fixture.pass_after(&[1], MORE).await;
-    let (_, first) = fixture.change_the_first(&better(mode)).await;
+async fn killed_in_an_update(mode: Mode) -> (Fixture, Task) {
+    let fixture = Fixture::sparse_and_behind(mode, MORE, &better(mode)).await;
+    let first = fixture.task().commit.unwrap();
 
     let mut store = fixture.store();
     let task = store.task(id(2)).unwrap();
@@ -445,11 +475,8 @@ async fn an_index_that_the_next_daemon_cannot_repair_is_named_in_the_reason() {
 async fn an_update_that_could_not_replace_the_index_loses_nothing() {
     for mode in [ORDINARY, MODES[0], MODES[1]] {
         for then in ["retry", "drop", "clean"] {
-            let fixture = Fixture::sparse(mode);
-            fixture.pass_after(&[], "echo mine > code").await;
-            fixture.pass_after(&[1], MORE).await;
+            let fixture = Fixture::sparse_and_behind(mode, MORE, &better(mode)).await;
             let worktree = fixture.store().task(id(2)).unwrap().worktree;
-            fixture.change_the_first(&better(mode)).await;
             let git_dir = git(&worktree, &["rev-parse", "--absolute-git-dir"]);
             let in_the_way = Path::new(&git_dir).join("nook-index");
             fs::create_dir(&in_the_way).unwrap();
@@ -512,20 +539,16 @@ async fn an_update_that_could_not_replace_the_index_loses_nothing() {
 #[tokio::test]
 async fn what_an_agent_stages_after_an_update_as_it_was_before_is_not_lost() {
     for mode in MODES {
-        let fixture = Fixture::sparse(mode);
-        fixture.pass_after(&[], "echo mine > code").await;
-        fixture.pass_after(&[1], MORE).await;
         let line = "mkdir -p other; echo new > other/new; git add --sparse other/new; \
                     git commit -qm outside; rm -rf other";
-        fixture.change_the_first(line).await;
+        let fixture = Fixture::sparse_and_behind(mode, MORE, line).await;
         fixture.scheduler.update(project(), id(2)).await.unwrap();
         let task = fixture.scheduler.wait(&project(), id(2)).await.unwrap();
         assert_eq!(task.state, TaskState::Passed, "{}", task.reason);
         assert_eq!(fixture.file_at("nook/2", "other/new"), "new");
 
-        let agent = fixture.home.path().join("agent.sh");
         let script = "#!/bin/sh\necho again > again\ngit rm -q --cached --sparse other/new\n";
-        write_executable(&agent, script);
+        write_executable(&agent(&fixture.home), script);
         let started = fixture.scheduler.start_conversation(project(), id(2));
         started.await.unwrap();
         let task = fixture.scheduler.wait(&project(), id(2)).await.unwrap();

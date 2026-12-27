@@ -23,28 +23,13 @@ impl WithSubmodule {
         Self::with("").await
     }
 
-    /// One whose teardown also does `more`, in which `HOME` is the directory of the test.
-    async fn with(more: &str) -> Self {
-        let fixture = Fixture::new();
-        let library = TestRepo::init(fixture.home.path().join("library"));
-        library.write("file", "x\n").commit("a library");
-        let library = library.path().to_str().unwrap();
-        let add = ["submodule", "--quiet", "add", library, "sub"];
-        fixture.repo.git(&[&ALLOW_FILES[..], &add].concat());
-        fixture.repo.commit("add a submodule");
-        fixture.set_teardown(&format!("cp sub/file HOME/seen{more}"));
-        let task = fixture.run("echo mine > code").await;
-        assert_eq!(task.state, TaskState::Passed, "{}", task.reason);
-        fixture.push(task.id).await;
-
-        let worktree = task.worktree.clone();
-        let fill_in = ["submodule", "--quiet", "update", "--init"];
-        git(&worktree, &[&ALLOW_FILES[..], &fill_in].concat());
+    /// One whose teardown also does `more`, for which `~` is the directory of the test.
+    async fn with(more: &'static str) -> Self {
+        let begin = async move || Self::begin(more).await;
+        let fixture = Fixture::copied(&["with_submodule", more], begin).await;
+        let worktree = fixture.task().worktree;
         let sub = worktree.join("sub");
         let program = fixture.home.path().join("filter");
-        let ran = fixture.home.path().join("ran");
-        let script = format!("#!/bin/sh\ntouch '{}'\ncat\n", ran.display());
-        write_executable(&program, &script);
         git(
             &sub,
             &["config", "filter.agent.clean", program.to_str().unwrap()],
@@ -58,6 +43,34 @@ impl WithSubmodule {
         fs::create_dir_all(&info).unwrap();
         fs::write(info.join("attributes"), "* filter=agent\n").unwrap();
         task
+    }
+
+    /// The same, before the submodule names the program.
+    async fn begin(more: &str) -> Fixture {
+        let fixture = Fixture::new();
+        let library = TestRepo::init(fixture.home.path().join("library"));
+        library.write("file", "x\n").commit("a library");
+        let library = library.path().to_str().unwrap();
+        let add = ["submodule", "--quiet", "add", library, "sub"];
+        fixture.repo.git(&[&ALLOW_FILES[..], &add].concat());
+        // Git goes by its settings and not by this file from now on. The path of the test must not
+        // be in a commit, see `TempHome::copy_of`.
+        let anywhere = ["submodule.sub.url", "https://example.com/library"];
+        let anywhere = [&["config", "--file", ".gitmodules"][..], &anywhere].concat();
+        fixture.repo.git(&anywhere);
+        fixture.repo.commit("add a submodule");
+        fixture.set_teardown(&format!("cp sub/file ~/seen{more}"));
+        let task = fixture.run("echo mine > code").await;
+        assert_eq!(task.state, TaskState::Passed, "{}", task.reason);
+        fixture.push(task.id).await;
+
+        let fill_in = ["submodule", "--quiet", "update", "--init"];
+        git(&task.worktree, &[&ALLOW_FILES[..], &fill_in].concat());
+        let program = fixture.home.path().join("filter");
+        let ran = fixture.home.path().join("ran");
+        let script = format!("#!/bin/sh\ntouch '{}'\ncat\n", ran.display());
+        write_executable(&program, &script);
+        fixture
     }
 
     fn git_dir(&self) -> PathBuf {
@@ -391,9 +404,9 @@ async fn a_task_goes_with_a_shallow_submodule_that_its_setup_filled_in() {
 
 /// Writes a file and deletes one. The first time, it also makes the commit in the submodule that
 /// the file `late` names.
-const WORKS_LATE: &str = "; echo ran >> HOME/runs; echo left > left; rm -f code; \
-                          test ! -e HOME/late || { \
-                          git -C sub update-ref refs/heads/late $(cat HOME/late); rm HOME/late; }";
+const WORKS_LATE: &str = "; echo ran >> ~/runs; echo left > left; rm -f code; \
+                          test ! -e ~/late || { \
+                          git -C sub update-ref refs/heads/late $(cat ~/late); rm ~/late; }";
 
 impl WithSubmodule {
     /// Lets the task end as `end`, a merged one in a round of its own. Returns why it did not, which
@@ -541,8 +554,8 @@ async fn a_merged_task_with_a_change_in_a_submodule_stays_and_no_program_of_it_r
 /// An agent can make the repository of a person look like the worktree, in which nothing changed.
 #[tokio::test]
 async fn a_worktree_that_now_says_it_is_another_repository_is_not_cleaned() {
-    let fixture = Fixture::new();
-    let task = fixture.run("echo mine > code").await;
+    let fixture = Fixture::with_first().await;
+    let task = fixture.task();
     let pointer = task.worktree.join(".git");
     let own = fs::read_to_string(&pointer).unwrap();
     let other = TestRepo::init(fixture.home.path().join("other"));
@@ -568,8 +581,8 @@ async fn a_worktree_that_now_says_it_is_another_repository_is_not_cleaned() {
 /// It is what the error of the clean says a person can do.
 #[tokio::test]
 async fn a_task_whose_worktree_a_person_deleted_can_be_cleaned() {
-    let fixture = Fixture::new();
-    let task = fixture.run("echo mine > code").await;
+    let fixture = Fixture::with_first().await;
+    let task = fixture.task();
     fs::write(task.worktree.join(".git"), "gitdir: nowhere\n").unwrap();
     fixture.scheduler.clean(project(), id(1)).await.unwrap_err();
 

@@ -325,8 +325,7 @@ async fn a_merge_that_github_refuses_says_why_and_changes_nothing() {
 
 #[tokio::test]
 async fn a_task_without_a_pull_request_has_nothing_to_merge_or_to_close() {
-    let fixture = Fixture::new();
-    fixture.run("echo mine > code").await;
+    let fixture = Fixture::with_first().await;
     let expected = "task 1 has no open pull request";
     let error = fixture.plan_merge().await.unwrap_err();
     assert_eq!(error.to_string(), expected);
@@ -445,8 +444,7 @@ async fn a_pull_request_is_not_ended_while_its_task_is_pushed() {
 
 #[tokio::test]
 async fn a_push_that_soon_ends_without_a_pull_request_does_not_stop_a_drop() {
-    let fixture = Fixture::new();
-    fixture.run("echo mine > code").await;
+    let fixture = Fixture::with_first().await;
     let pushing = Pushing::new(&fixture.scheduler, &project(), id(1)).unwrap();
     let scheduler = fixture.scheduler.clone();
     let dropped = tokio::spawn(async move { scheduler.drop_task(project(), id(1), None).await });

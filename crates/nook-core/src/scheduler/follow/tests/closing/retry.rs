@@ -93,9 +93,8 @@ impl Fixture {
     /// Task 1 from issue 7, which a comment has done again and which waits for the only slot. Task
     /// 2 has that.
     async fn queued_by_a_comment() -> Self {
-        let mut fixture = Self::with_one_slot("");
         let issue = LabeledIssue::new(7);
-        fixture.passes_from(read(&issue), 1).await;
+        let mut fixture = Self::one_slot_with_pull_request(Some(read(&issue))).await;
         fixture.github.set_labeled_issues(&[issue]);
         fixture.close_on_github().await;
         fixture.take_the_slot().await;

@@ -36,11 +36,14 @@ impl Fixture {
 
     /// Task 1, which changed the protected file and was approved.
     async fn with_a_guarded_change() -> Self {
-        let fixture = Self::new();
-        let task = fixture.run("echo mine > code; echo mine > guarded").await;
-        assert_eq!(task.state, TaskState::NeedsReview, "{}", task.reason);
-        fixture.approve(1).await;
-        fixture
+        let begin = async || {
+            let fixture = Self::new();
+            let task = fixture.run("echo mine > code; echo mine > guarded").await;
+            assert_eq!(task.state, TaskState::NeedsReview, "{}", task.reason);
+            fixture.approve(1).await;
+            fixture
+        };
+        Self::copied(&["with_a_guarded_change"], begin).await
     }
 
     pub(super) async fn approve(&self, number: u64) {
@@ -453,8 +456,7 @@ impl Fixture {
 /// The daemon was killed between making the worktree and recording where it started.
 #[tokio::test]
 async fn a_retry_finds_what_a_branch_has_whose_start_was_not_recorded() {
-    let fixture = Fixture::new();
-    fixture.pass_after(&[], "echo mine > code").await;
+    let fixture = Fixture::with_first().await;
     let started = fixture.cut_short_after(&[1]).await;
     fixture.go_on_here();
 
@@ -470,9 +472,7 @@ async fn a_retry_finds_what_a_branch_has_whose_start_was_not_recorded() {
 
 #[tokio::test]
 async fn a_retry_finds_the_merge_that_a_branch_started_at_and_that_was_not_recorded() {
-    let fixture = Fixture::new();
-    fixture.pass_after(&[], "echo mine > code").await;
-    fixture.pass_after(&[], "echo two > two").await;
+    let fixture = Fixture::with_two().await;
     let started = fixture.cut_short_after(&[1, 2]).await;
     // So that Nook makes another commit of the same merge.
     fixture.repo.git(&["config", "user.name", "Another"]);

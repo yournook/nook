@@ -42,6 +42,12 @@ impl TestRepo {
         Self { path }
     }
 
+    /// The repository that is at `dir` already, in a [copy](crate::TempHome::copy_of) of a home.
+    #[must_use]
+    pub fn at(dir: impl Into<PathBuf>) -> Self {
+        Self { path: dir.into() }
+    }
+
     /// The working directory of the repository.
     #[must_use]
     pub fn path(&self) -> &Path {

@@ -56,11 +56,20 @@ impl Fixture {
 
     /// The same, made from the issue 7, which GitHub gives as `issue`.
     async fn closed_with(issue: LabeledIssue) -> Self {
-        let mut fixture = Self::new();
-        fixture.passes_from(read(&LabeledIssue::new(7)), 1).await;
+        let mut fixture = Self::from_issue().await;
         fixture.github.set_labeled_issues(&[issue]);
         fixture.close_on_github().await;
         fixture
+    }
+
+    /// Task 1, which was made from the issue 7, passed, and is in pull request 1.
+    async fn from_issue() -> Self {
+        let begin = async || {
+            let fixture = Self::new();
+            fixture.passes_from(read(&LabeledIssue::new(7)), 1).await;
+            fixture
+        };
+        Self::copied(&["from_issue"], begin).await
     }
 
     /// Makes task `number` from `issue`, which passes and gets the pull request of that number.
@@ -80,7 +89,7 @@ impl Fixture {
 
     /// Waits until the run of task `number` that has ended has let go of everything. A drop by a
     /// rule does not wait for that.
-    async fn until_over(&self, number: u64) {
+    pub(super) async fn until_over(&self, number: u64) {
         let over = move |this: &Scheduler| this.wait_until_over(&project(), id(number));
         self.scheduler.blocking(over).await.unwrap();
     }
@@ -709,15 +718,18 @@ impl Fixture {
     /// [`Self::closed_with`] an open issue, and a copied file that was edited, which refuses a
     /// drop. Returns the file too.
     async fn closed_with_an_edited_copy() -> (Self, PathBuf) {
-        let mut fixture = Self::new();
-        let settings = fixture.repo.git(&["show", "main:nook.toml"]);
-        let settings = format!("{settings}\n[worktree]\ncopy = [\".env\"]\n");
-        fixture.repo.write_nook_toml(&settings);
-        fixture.repo.commit("copy a file");
-        fixture.repo.write(".env", "TOKEN=1\n");
-        let issue = LabeledIssue::new(7);
-        fixture.passes_from(read(&issue), 1).await;
-        fixture.github.set_labeled_issues(&[issue]);
+        let begin = async || {
+            let fixture = Self::new();
+            let settings = fixture.repo.git(&["show", "main:nook.toml"]);
+            let settings = format!("{settings}\n[worktree]\ncopy = [\".env\"]\n");
+            fixture.repo.write_nook_toml(&settings);
+            fixture.repo.commit("copy a file");
+            fixture.repo.write(".env", "TOKEN=1\n");
+            fixture.passes_from(read(&LabeledIssue::new(7)), 1).await;
+            fixture
+        };
+        let mut fixture = Self::copied(&["with_a_copy"], begin).await;
+        fixture.github.set_labeled_issues(&[LabeledIssue::new(7)]);
         fixture.close_on_github().await;
         let copy = fixture.task().worktree.join(".env");
         fs::write(&copy, "TOKEN=2\n").unwrap();

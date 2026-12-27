@@ -40,30 +40,65 @@ write_whole() {
 is_open() {
     [ -e "$1" ] && [ "$(cat "${1%.json}.head")" = "$2" ] && [ ! -e "${1%.json}.state" ]
 }
+# What follows starts no process for what the shell can do itself, because every test that follows a
+# pull request asks often.
+#
+# Sets `part` to the line in the file $pull.$1, or to $2 if there is no such file.
 part() {
-    if [ -e "$pull.$1" ]; then cat "$pull.$1"; else printf '%s' "$2"; fi
+    part=$2
+    # `read` fails for a line without a newline, but has it then.
+    if [ -e "$pull.$1" ]; then IFS= read -r part < "$pull.$1" || :; fi
 }
 in_app() { git --git-dir="$dir/app.git" "$@"; }
+# Sets `commit` to that of the branch $1. Only git can read it once it is packed.
+commit_of() {
+    if [ -e "$dir/app.git/refs/heads/$1" ]; then
+        read -r commit < "$dir/app.git/refs/heads/$1"
+    else
+        commit=$(in_app rev-parse "refs/heads/$1")
+    fi
+}
+# Whether $1 and $2 have no conflict. Git decides that once for the same two commits, unless it
+# fails, which is more than 1.
+merges() {
+    known="$dir/merge-$1-$2"
+    [ ! -e "$known.clean" ] || return 0
+    [ ! -e "$known.conflict" ] || return 1
+    code=0
+    in_app merge-tree --write-tree "$1" "$2" > /dev/null || code=$?
+    case $code in
+    0) : > "$known.clean" ;;
+    1) : > "$known.conflict" ;;
+    esac
+    return "$code"
+}
 status() {
-    # Read without git, because a test with many pull requests asks often.
-    read -r head < "$dir/app.git/refs/heads/$(cat "$pull.head")"
-    head=$(part merged-head "$head")
+    part head ''
+    commit_of "$part"
+    part merged-head "$commit"
+    head=$part
     if [ -e "$dir/undecided" ]; then
         mergeable=UNKNOWN merge_state=UNKNOWN
-    elif in_app merge-tree --write-tree "$head" "$base" > /dev/null; then
+    elif merges "$head" "$base"; then
         mergeable=MERGEABLE merge_state=CLEAN
     else
         mergeable=CONFLICTING merge_state=DIRTY
     fi
-    printf '"state":"%s","mergeable":"%s","headRefOid":"%s",' "$(part state OPEN)" "$mergeable" "$head"
-    printf '"isDraft":%s,"mergeStateStatus":"%s","reviewDecision":null,' \
-        "$(part draft false)" "$merge_state"
+    part state OPEN
+    printf '"state":"%s","mergeable":"%s","headRefOid":"%s",' "$part" "$mergeable" "$head"
+    part draft false
+    printf '"isDraft":%s,"mergeStateStatus":"%s","reviewDecision":null,' "$part" "$merge_state"
     printf '"baseRefName":"main","baseRef":{"target":{"oid":"%s"}},' "$base"
-    printf '"latestOpinionatedReviews":%s,' "$(part opinions "$none")"
-    printf '"reviews":%s,"reviewThreads":%s,"comments":%s,' \
-        "$(part reviews "$none")" "$(part threads "$none")" "$(part comments "$none")"
-    printf '"commits":{"nodes":[{"commit":{"oid":"%s","statusCheckRollup":%s}}]}' \
-        "$head" "$(part "checks-$head" null)"
+    part opinions "$none"
+    printf '"latestOpinionatedReviews":%s,' "$part"
+    part reviews "$none"
+    printf '"reviews":%s,' "$part"
+    part threads "$none"
+    printf '"reviewThreads":%s,' "$part"
+    part comments "$none"
+    printf '"comments":%s,' "$part"
+    part "checks-$head" null
+    printf '"commits":{"nodes":[{"commit":{"oid":"%s","statusCheckRollup":%s}}]}' "$head" "$part"
 }
 # Adds an error at the path $3 if GitHub cannot read something in the pull request or the issue
 # $2, as $1 says. What was sent of it looks whole.
@@ -75,7 +110,8 @@ hole() {
 pulls() {
     none='{"pageInfo":{"hasNextPage":false,"hasPreviousPage":false},"nodes":[]}'
     separator=''
-    base=$(in_app rev-parse refs/heads/main)
+    commit_of main
+    base=$commit
     for pull in "$dir"/pulls/*.json; do
         pull=${pull%.json}
         number=${pull##*/}
@@ -128,10 +164,15 @@ named() {
 closed() {
     for number in $(printf '%s' "$request" | grep -o 'pull[0-9]*: pullRequest(' | tr -dc '0-9\n'); do
         pull="$dir/pulls/$number"
-        printf ',"pull%s":{"state":"%s","labels":%s,"timelineItems":%s}' "$number" \
-            "$(part state OPEN)" "$(part labels '{"nodes":[]}')" "$(part labeled '{"nodes":[]}')"
+        part state OPEN
+        printf ',"pull%s":{"state":"%s",' "$number" "$part"
+        part labels '{"nodes":[]}'
+        printf '"labels":%s,' "$part"
+        part labeled '{"nodes":[]}'
+        printf '"timelineItems":%s}' "$part"
         hole pull "$number" "[\"closed\",\"pull$number\",\"labels\"]"
-        printf ',"said%s":%s' "$number" "$(part said null)"
+        part said null
+        printf ',"said%s":%s' "$number" "$part"
         hole said "$number" "[\"closed\",\"said$number\",\"timelineItems\",\"nodes\",1]"
     done
     for number in $(printf '%s' "$request" | grep -o 'task[0-9]*: issue(' | tr -dc '0-9\n' | sort -u); do
@@ -220,7 +261,7 @@ lose_answer() {
 }
 # Comes after an answer was written. Who asked has it only once this gh has ended.
 hold_answer() {
-    if mv "$dir/holds-answer" "$dir/holding.$$" 2> /dev/null; then
+    if [ -e "$dir/holds-answer" ] && mv "$dir/holds-answer" "$dir/holding.$$" 2> /dev/null; then
         held="$dir/held-$(cat "$dir/holding.$$")"
         mv "$dir/holding.$$" "$held"
         {wait_while_it_is_held}
@@ -274,8 +315,8 @@ graphql)
         *"...$name "*) refuse "Fragment $name is missing" ;;
         esac
     done
-    repository=$(printf '%s' "$request" |
-        sed 's/.*"name":"\([^"]*\)","owner":"\([^"]*\)".*/\2\/\1/' | tr '[:upper:]' '[:lower:]')
+    repository=$(printf '%s' "$request" | sed 's/.*"name":"\([^"]*\)","owner":"\([^"]*\)".*/\2\/\1/
+        y/ABCDEFGHIJKLMNOPQRSTUVWXYZ/abcdefghijklmnopqrstuvwxyz/')
     errors=''
     before=''
     printf '{"data":{'
@@ -301,8 +342,8 @@ graphql)
     esac
     case "$request" in
     *'head: repository('*'refs/heads/main'*)
-        printf '%s"head":{"ref":{"target":{"oid":"%s"}}}' "$before" \
-            "$(in_app rev-parse refs/heads/main)"
+        commit_of main
+        printf '%s"head":{"ref":{"target":{"oid":"%s"}}}' "$before" "$commit"
         before=','
         ;;
     *'head: repository('*)
@@ -809,6 +850,24 @@ impl FakeGitHub {
             git(new, &["init", "-q", "--bare", "-b", "main"]);
         });
         copy(&empty, &dir.join("app.git"));
+        let path = dir.to_str().expect("the path should be UTF-8");
+        let profile = PROFILE.replace("{dir}", path);
+        fs::write(home.join(".profile"), profile).expect("the profile should be written");
+        let github = Self::at(home);
+        github.allow_merges([true; 3], "MERGE");
+        github
+    }
+
+    /// The one that is in `home` already, which is a [copy](crate::TempHome::copy_of). Its
+    /// programs are written anew, because each belongs to the test that wrote it, and does not
+    /// wait for anything once that is gone.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the programs cannot be written.
+    #[must_use]
+    pub fn at(home: &Path) -> Self {
+        let dir = home.join("github");
         let hooks = dir.join("app.git/hooks");
         fs::create_dir_all(&hooks).expect("the directory should be created");
         let path = dir.to_str().expect("the path should be UTF-8");
@@ -830,11 +889,7 @@ impl FakeGitHub {
                 .replace("{dir}", path);
             write_executable(&file, &text);
         }
-        let profile = PROFILE.replace("{dir}", path);
-        fs::write(home.join(".profile"), profile).expect("the profile should be written");
-        let github = Self { dir };
-        github.allow_merges([true; 3], "MERGE");
-        github
+        Self { dir }
     }
 
     /// Makes this the `origin` of `repo`, which is on `main`, as if `main` had been pushed

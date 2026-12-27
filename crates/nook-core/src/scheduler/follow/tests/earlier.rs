@@ -114,8 +114,7 @@ fn change((before, after): &(String, String)) -> String {
 
 #[tokio::test]
 async fn a_change_before_the_start_is_in_the_start() {
-    let fixture = Fixture::new();
-    fixture.pass_after(&[], "echo mine > code").await;
+    let fixture = Fixture::with_first().await;
     let go = fixture.home.path().join("go");
     let wait = wait_until_exists(&format!("'{}'", go.display()));
     let two = format!("{wait}; echo two > two");
@@ -135,8 +134,7 @@ async fn a_change_before_the_start_is_in_the_start() {
 
 #[tokio::test]
 async fn a_change_while_the_later_one_runs_is_a_signal_until_it_is_brought_in() {
-    let fixture = Fixture::new();
-    fixture.pass_after(&[], "echo mine > code").await;
+    let fixture = Fixture::with_first().await;
 
     let commits = fixture
         .change_while_the_second_runs(MORE, "echo better > code")
@@ -214,8 +212,7 @@ async fn a_change_after_the_later_one_passed_keeps_it_from_a_pull_request() {
 /// What a person approved is right for them with the changes that the earlier task had then.
 #[tokio::test]
 async fn an_approval_settles_a_change_until_the_next_one() {
-    let fixture = Fixture::new();
-    fixture.pass_after(&[], "echo mine > code").await;
+    let fixture = Fixture::with_first().await;
     fixture
         .change_while_the_second_runs(MORE, "echo better > code")
         .await;
@@ -303,8 +300,7 @@ async fn a_merge_into_another_branch_asks_for_no_update() {
 #[tokio::test]
 async fn an_update_that_conflicts_is_solved_by_the_agent() {
     for is_over in [true, false] {
-        let fixture = Fixture::new();
-        fixture.pass_after(&[], "echo mine > code").await;
+        let fixture = Fixture::with_first().await;
         let (ours, better) = ("echo ours > code", "echo better > code");
         if is_over {
             fixture.pass_after(&[1], ours).await;
@@ -393,8 +389,7 @@ async fn a_fix_says_how_to_merge_also_if_many_files_conflict_and_the_texts_are_l
 /// Only the person can say what is wrong with it then.
 #[tokio::test]
 async fn a_conflict_of_a_task_that_the_user_rejected_is_not_fixed() {
-    let fixture = Fixture::new();
-    fixture.pass_after(&[], "echo mine > code").await;
+    let fixture = Fixture::with_first().await;
     fixture
         .change_while_the_second_runs("echo ours > code", "echo better > code")
         .await;
@@ -487,9 +482,7 @@ async fn an_update_waits_for_a_slot_only_if_nook_wants_it() {
 
 #[tokio::test]
 async fn nook_makes_room_for_an_update_that_the_full_disk_held_back() {
-    let fixture = Fixture::new();
-    fixture.pass_after(&[], "echo mine > code").await;
-    fixture.pass_after(&[1], MORE).await;
+    let fixture = Fixture::with_one_on_another().await;
     fixture.change_the_first("echo better > code").await;
     let fake = Fake::new();
     fake.says().free = 1_000_000_000;
@@ -509,9 +502,7 @@ async fn nook_makes_room_for_an_update_that_the_full_disk_held_back() {
 /// Room would not help then, so nothing is made for it and nobody hears of it.
 #[tokio::test]
 async fn an_update_on_a_full_disk_names_what_else_holds_it_back_first() {
-    let fixture = Fixture::new();
-    fixture.pass_after(&[], "echo mine > code").await;
-    fixture.pass_after(&[1], MORE).await;
+    let fixture = Fixture::with_one_on_another().await;
     fixture.change_the_first("echo better > code").await;
     let go = fixture.home.path().join("go");
     let wait = wait_until_exists(&format!("'{}'", go.display()));
@@ -626,8 +617,7 @@ async fn an_update_that_nook_wants_waits_until_the_project_is_started_again() {
 
 #[tokio::test]
 async fn an_update_is_refused_if_there_is_nothing_to_bring_in_or_the_user_rejected_it() {
-    let fixture = Fixture::new();
-    fixture.pass_after(&[], "echo mine > code").await;
+    let fixture = Fixture::with_first().await;
     let alone = "task 1 did not start from the changes of another task";
     assert_eq!(fixture.update_error(1).await, alone);
     fixture

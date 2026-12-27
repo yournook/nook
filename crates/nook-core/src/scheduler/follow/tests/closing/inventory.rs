@@ -545,6 +545,19 @@ async fn a_file_in_a_clone_of_the_setup_that_cannot_be_read_only_puts_the_drop_o
     fixture.assert_goes().await;
 }
 
+/// Nobody can tell whether it is still a repository.
+#[tokio::test]
+async fn a_clone_of_the_setup_that_cannot_be_entered_only_puts_the_drop_off() {
+    let mut fixture = Fixture::closed_with_worktree(CLONES).await;
+    let clone = fixture.path("lib");
+    let allow = |mode| fs::set_permissions(&clone, fs::Permissions::from_mode(mode)).unwrap();
+    allow(0o000);
+    fixture.label();
+    fixture.assert_put_off("lib: Permission denied").await;
+    allow(0o755);
+    fixture.assert_goes().await;
+}
+
 #[tokio::test]
 async fn a_repository_in_an_ignored_directory_is_left_to_a_person() {
     for (command, path) in [

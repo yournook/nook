@@ -39,6 +39,7 @@ use crate::number::Numbered;
 use crate::patch::counts_of;
 use crate::reader::{Piece, Reading, Results, Source, Wanted};
 use crate::rerun_ci;
+use crate::retry_stop::{HELD, WHAT_TO_DO, is_held};
 use crate::talk::can_start;
 use crate::text::{fit, fit_end, fold};
 use crate::theme::Hue;
@@ -774,8 +775,8 @@ impl Status {
         let more = Some(more).filter(|more| !more.is_empty());
         let results = details.reading.results.iter();
         let by_itself = results.flat_map(|results| results.details.began_again.clone());
-        let said = { more.into_iter().chain(about) }.chain(retries(overview));
-        let said: Vec<String> = said.chain(by_itself).collect();
+        let said = { more.into_iter().chain(about) }.chain(held_as_well(overview));
+        let said: Vec<String> = said.chain(retries(overview)).chain(by_itself).collect();
         let (name, next) = name_and_next(overview);
         Self {
             mark: Standing::of(overview).mark,
@@ -786,19 +787,27 @@ impl Status {
     }
 }
 
-/// How many automatic retries a task that has stopped had, and why no more come, once there is
-/// something to say about them.
+/// How many automatic retries a task had that has stopped or whose next one is held back, and why
+/// no more come, once there is something to say about them.
 fn retries(overview: &Task) -> Option<String> {
     let has_stopped = matches!(overview.state, TaskState::Failed | TaskState::Error);
-    let report = overview.retries.report().filter(|_| has_stopped)?;
+    let report = { overview.retries.report() }.filter(|_| has_stopped || is_held(overview))?;
     let is_new = report.had == 0 && report.same_gate.is_none();
     (!is_new).then(|| format!("retries: {}", report.describe()))
+}
+
+/// That the retry of a task is held back, where its reason is about the tasks that it waits for.
+fn held_as_well(overview: &Task) -> Option<String> {
+    let is_so = overview.state == TaskState::Waiting && is_held(overview);
+    is_so.then(|| HELD.to_owned())
 }
 
 /// How it is called where a task stands, and what comes next, in a few words.
 fn name_and_next(overview: &Task) -> (&'static str, String) {
     let is_planned = overview.next_start().is_some();
-    let again = if is_planned {
+    let again = if is_held(overview) {
+        WHAT_TO_DO
+    } else if is_planned {
         "next: the agent, by itself"
     } else if can_start(overview) {
         "resume, retry, and talk go back"
@@ -821,6 +830,8 @@ fn name_and_next(overview: &Task) -> (&'static str, String) {
         TaskState::Waiting if overview.open_conflict().is_some() => {
             ("stuck", "correct one of them, or free it with C")
         }
+        TaskState::Waiting if is_held(overview) => ("waiting", WHAT_TO_DO),
+        TaskState::Queued if is_held(overview) => ("queued", WHAT_TO_DO),
         TaskState::Waiting => ("waiting", "next: the agent, once they are done"),
         TaskState::Queued => ("queued", "next: the agent"),
         TaskState::Running if overview.waits_for_user() => (WAITS_FOR_YOU, "i goes on talking"),

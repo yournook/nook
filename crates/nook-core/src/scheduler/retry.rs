@@ -27,7 +27,10 @@ impl Scheduler {
     /// of the last run. Both `nook.toml` files are read again when the run starts. The
     /// worktree is not prepared again, and keeps the settings that it was prepared with,
     /// unless no run has finished preparing it.
-    /// A dropped task gets a new worktree from its branch.
+    /// A dropped task gets a new worktree from its branch. One that waits in the queue for an
+    /// automatic retry while those are [stopped](crate::retry_stop) goes on with that run, which
+    /// is the user's then: it works alone, stays in its conversation if it can and has no other
+    /// `agent`, and gets `prompt` too.
     /// If the task was created interactive, the user talks to the agent again, and
     /// there may be no prompt. Otherwise the agent works alone, also after a
     /// conversation.
@@ -51,8 +54,11 @@ impl Scheduler {
         agent: Option<String>,
     ) -> Result<Task, Error> {
         self.blocking(move |this| {
+            let (prompt, agent) = (prompt.as_deref(), agent.as_deref());
+            if let Some(taken) = this.take_over_retry(&project, id, prompt, agent)? {
+                return Ok(taken);
+            }
             this.run_again(&project, id, |task, history, _, config| {
-                let (prompt, agent) = (prompt.as_deref(), agent.as_deref());
                 retry_by_the_user(task, history, config, prompt, agent, GoesOn::No)
             })
         })

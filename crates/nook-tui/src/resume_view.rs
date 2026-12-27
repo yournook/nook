@@ -15,6 +15,7 @@ use crate::canvas::Canvas;
 use crate::form::Form;
 use crate::form_view::VALUE_AT;
 use crate::resume::Possible;
+use crate::retry_stop::{TAKEN_OVER, is_held_in_the_queue};
 use crate::text::{fit, wrap_between_words};
 use crate::theme::{Hue, Theme};
 use crate::usage::{account_of, still_holds};
@@ -170,6 +171,9 @@ impl Drawn<'_> {
     /// What a retry does.
     fn retries(self) -> Vec<Line> {
         let (text, dim) = (self.theme.fg(Hue::Text), self.theme.fg(Hue::Dim));
+        if is_held_in_the_queue(self.overview) {
+            return self.all(&TAKEN_OVER.map(|line| (line, text)));
+        }
         let empty = if self.overview.prompt.is_some() {
             "An empty field gives it the first prompt, or what no agent got yet."
         } else {

@@ -10,10 +10,12 @@ use std::time::{Duration, Instant};
 
 use nook_client::clock::Now;
 use nook_core::config::Notify;
+use nook_core::retry_stop::RetryStop;
 use nook_core::task::{Task, TaskId, TaskState};
 
 use crate::card::{needs_you, reason, title};
 use crate::clipboard::osc;
+use crate::retry_stop::sentence_of;
 use crate::space::{Space, Spaces};
 use crate::text::fit;
 
@@ -37,6 +39,8 @@ pub(crate) struct Notifier {
     pub(crate) has_focus: Option<bool>,
     /// The tasks to tell about, each with the number of its space.
     tasks: BTreeSet<(u64, TaskId)>,
+    /// The spaces to tell about because their automatic retries were stopped.
+    retry_stops: BTreeSet<u64>,
     /// When to tell about them, once the loop has seen the first one.
     at: Option<Instant>,
 }
@@ -55,12 +59,21 @@ impl Notifier {
         self.tasks.extend(tasks.into_iter().map(|id| (number, id)));
     }
 
+    /// Takes in that the automatic retries of the space `number` were stopped.
+    pub(crate) fn add_retry_stop(&mut self, number: u64) {
+        self.retry_stops.insert(number);
+    }
+
     /// Takes in that the user looks at task `id` of the space `number`.
     pub(crate) fn forget(&mut self, number: u64, id: TaskId) {
         self.tasks.remove(&(number, id));
-        if self.tasks.is_empty() {
+        if self.has_nothing() {
             self.at = None;
         }
+    }
+
+    fn has_nothing(&self) -> bool {
+        self.tasks.is_empty() && self.retry_stops.is_empty()
     }
 
     /// How long it is until something is due, if anything will be.
@@ -69,9 +82,10 @@ impl Notifier {
     }
 
     /// What to send to the terminal now, if anything. Call it after everything that
-    /// happened was taken in. A task that does not need the user anymore is left out.
+    /// happened was taken in. A task that does not need the user anymore is left out, and so is a
+    /// project whose retries somebody allowed again.
     pub(crate) fn due(&mut self, spaces: &Spaces, now: Instant, clock: Now<'_>) -> Option<Vec<u8>> {
-        if self.tasks.is_empty() || now < *self.at.get_or_insert(now + GATHER) {
+        if self.has_nothing() || now < *self.at.get_or_insert(now + GATHER) {
             return None;
         }
         self.at = None;
@@ -84,10 +98,18 @@ impl Notifier {
                 (needs_you(overview)).then_some((space, overview))
             })
             .collect();
-        let text = match waiting.as_slice() {
-            [] => return None,
-            [(space, overview)] => about(space, overview, clock),
-            several => format!("nook: {} tasks need you", several.len()),
+        let retry_stops = std::mem::take(&mut self.retry_stops);
+        let stopped = spaces.iter().filter(|it| retry_stops.contains(&it.number));
+        let stopped = stopped.filter_map(|space| Some((space, space.live.retry_stop()?)));
+        let stopped = about_retry_stops(&stopped.collect::<Vec<_>>());
+        let text = match (stopped, waiting.as_slice()) {
+            (None, []) => return None,
+            (None, [(space, overview)]) => about(space, overview, clock),
+            (None, several) => format!("nook: {} tasks need you", several.len()),
+            (Some(stopped), []) => stopped,
+            // The retry that failed last is often one of them.
+            (Some(stopped), [_]) => format!("{stopped} · 1 task needs you"),
+            (Some(stopped), several) => format!("{stopped} · {} tasks need you", several.len()),
         };
         let mut bytes = Vec::new();
         if self.settings.desktop && self.has_focus != Some(true) {
@@ -105,6 +127,23 @@ impl Notifier {
 pub(crate) fn is_tmux(tmux: Option<&OsStr>, term: Option<&OsStr>) -> bool {
     tmux.is_some_and(|tmux| !tmux.is_empty())
         || term.is_some_and(|term| term.as_encoded_bytes().starts_with(b"tmux"))
+}
+
+/// That the automatic retries of these projects were stopped, and why if it is one. It begins with
+/// a fixed word like [`about`].
+fn about_retry_stops(stopped: &[(&Space, RetryStop)]) -> Option<String> {
+    Some(match stopped {
+        [] => return None,
+        [(space, stop)] => format!(
+            "nook: {} · {}",
+            clean(&space.label, LABEL),
+            clean(&sentence_of(*stop), REASON),
+        ),
+        several => {
+            let count = several.len();
+            format!("nook: the automatic retries of {count} projects are stopped")
+        }
+    })
 }
 
 /// The project, the task, and why it needs the user. It begins with a fixed word,

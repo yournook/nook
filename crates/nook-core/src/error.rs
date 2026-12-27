@@ -37,6 +37,9 @@ pub enum Error {
     /// An agent or a gate was to start in a stopped project.
     #[error("{stop}; {}", crate::stop::HOW_TO_START)]
     ProjectStopped { stop: crate::stop::Stop },
+    /// An automatic retry was to begin while those of the project are stopped.
+    #[error("{stop}; {}", crate::retry_stop::HOW_TO_ALLOW)]
+    RetriesStopped { stop: crate::retry_stop::RetryStop },
     #[error(
         "the local branch {branch:?} does not exist in this repository; if it is the \
          worktree.base of nook.toml or ~/.nook/nook.toml, change it there"

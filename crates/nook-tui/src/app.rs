@@ -585,6 +585,9 @@ impl App {
                 if matches!(message, Response::Snapshot { .. }) {
                     space.link = Link::Live;
                 }
+                if space.hears_of_a_retry_stop(&message) {
+                    self.notifier.add_retry_stop(number);
+                }
                 let tasks = space.apply(message);
                 begins_to_need_you = !tasks.is_empty();
                 if is_news {

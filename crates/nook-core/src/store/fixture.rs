@@ -89,6 +89,7 @@ pub(crate) fn change(from: TaskState, to: TaskState, reason: &str) -> StateChang
         auto_retry: false,
         rule: None,
         limit_step: None,
+        run_end: None,
     }
 }
 

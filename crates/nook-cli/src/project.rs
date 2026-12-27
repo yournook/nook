@@ -98,6 +98,19 @@ pub enum ProjectCommand {
         /// several have the same [default: the project of the current directory].
         project: Option<String>,
     },
+    /// Let Nook retry the tasks of a project by itself again.
+    ///
+    /// When 5 automatic retries of a project fail in a row, of any of its tasks, the cause is
+    /// probably none of the tasks, so Nook stops retrying them by itself. The project goes on,
+    /// and `nook task retry` still retries one task. Once what is broken works again, use this
+    /// command: the count begins anew, and each task that has retries left is retried.
+    ///
+    /// Only a person can do this, no agent.
+    AllowRetries {
+        /// The name that is shown for the project, or its internal name if
+        /// several have the same [default: the project of the current directory].
+        project: Option<String>,
+    },
 }
 
 pub fn run(daemon: &Address, command: ProjectCommand) -> anyhow::Result<()> {
@@ -108,6 +121,7 @@ pub fn run(daemon: &Address, command: ProjectCommand) -> anyhow::Result<()> {
             now,
         } => stop(daemon, project, reason, now),
         ProjectCommand::Start { project } => start(daemon, project),
+        ProjectCommand::AllowRetries { project } => allow_retries(daemon, project),
         ProjectCommand::Rename { name } => rename(daemon, name),
         ProjectCommand::Join { group, project } => {
             let group = ToGroup::Existing(GroupKey::Name(group));
@@ -195,6 +209,24 @@ fn start(daemon: &Address, name: Option<String>) -> anyhow::Result<()> {
     }
     println!(
         "started the project \"{}\"",
+        one_line(project.display_name.as_str())
+    );
+    Ok(())
+}
+
+/// Allows the automatic retries of the project called `name`, or of the one of the current
+/// directory.
+fn allow_retries(daemon: &Address, name: Option<String>) -> anyhow::Result<()> {
+    let (mut connection, project) = named_or_current(daemon, name)?;
+    let request = Request::AllowRetries {
+        project: project.name,
+    };
+    match connection.request(&request)? {
+        Response::RetryStop { stop: None } => {}
+        other => return Err(client::unexpected(other)),
+    }
+    println!(
+        "allowed the automatic retries of the project \"{}\"",
         one_line(project.display_name.as_str())
     );
     Ok(())

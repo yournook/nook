@@ -13,11 +13,12 @@ use crate::earlier::event::samples::{sample_built_on, sample_conflict};
 use crate::earlier::event::{BuiltOn, Update, UpdateConflict};
 use crate::event::{
     AgentPrompted, AgentUnheard, CheckOutcome, CheckResult, CommitRecorded, CopiedFile, Event,
-    OperationRefused, ProcessGroupStarted, PullRequest, Retry, SessionReported, StateChanged,
-    TaskCreated, WorktreeCreated, WorktreePrepared,
+    OperationRefused, ProcessGroupStarted, PullRequest, Rescheduled, Retry, RetryTakenOver,
+    SessionReported, StateChanged, TaskCreated, WorktreeCreated, WorktreePrepared,
 };
 use crate::fix::Fault;
 use crate::operation::{Operation, Refusal};
+use crate::queue::Priority;
 use crate::reach::event::samples::sample_repos;
 use crate::recovery::event::Leader;
 use crate::status::LAST_REFUSED;
@@ -438,6 +439,57 @@ fn a_task_goes_on_in_its_last_conversation_in_which_something_happened() {
         assert_eq!(last, session, "{then:?}");
         assert_eq!(history.goes_on_in().is_some(), goes_on, "{then:?}");
     }
+}
+
+#[test]
+fn a_run_that_waits_goes_on_in_the_conversation_only_with_the_agent_that_knows_it() {
+    let step = |from, trigger| Event::StateChanged(changed(from, trigger));
+    let ready = || step(TaskState::Preparing, Trigger::PreparationSucceeded);
+    let mut begins = changed(TaskState::Error, Trigger::AutoRetryAtLimit).resuming(true, false);
+    begins.retry = Some(Retry {
+        prompt: None,
+        agent: "plain".to_owned(),
+        interactive: false,
+        fix: Vec::new(),
+    });
+    let events = |agent: Option<&str>| {
+        let rescheduled = Rescheduled {
+            priority: Priority::Normal,
+            after: Vec::new(),
+            sets_priority: false,
+            agent: agent.map(str::to_owned),
+        };
+        vec![
+            Event::TaskCreated(TaskCreated {
+                agent: Some("plain".to_owned()),
+                ..created("nook/1")
+            }),
+            ready(),
+            said("a"),
+            step(TaskState::Running, Trigger::AgentFailed),
+            Event::StateChanged(begins.clone()),
+            Event::Rescheduled(rescheduled),
+        ]
+    };
+    for (agent, goes_on) in [(None, true), (Some("plain"), true), (Some("other"), false)] {
+        let waits = history(events(agent));
+        assert_eq!(waits.goes_on_in().is_some(), goes_on, "{agent:?}");
+        assert_eq!(waits.agent_runs[1].resumed, goes_on, "{agent:?}");
+        assert_eq!(waits.agent(), Some(agent.unwrap_or("plain")));
+        let began = [
+            events(agent),
+            vec![step(TaskState::Queued, Trigger::SlotFreed), ready()],
+        ];
+        let session = history(began.concat());
+        let session = session.conversation().map(|it| it.session.as_str());
+        assert_eq!(session, goes_on.then_some("a"), "{agent:?}");
+    }
+
+    let by_itself = history(events(None)).began_again();
+    assert_eq!(by_itself, ["nook resumed the task by itself after: test"]);
+    let taken_over = Event::RetryTakenOver(RetryTakenOver {});
+    let taken_over = history([events(None), vec![taken_over]].concat());
+    assert_eq!(taken_over.began_again(), [""; 0], "it is a run of the user");
 }
 
 #[test]

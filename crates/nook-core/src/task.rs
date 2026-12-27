@@ -438,7 +438,8 @@ pub struct Task {
     #[serde(skip)]
     pub no_room: Option<Box<NoRoom>>,
     /// What holds back every queued task now, if this is one: that the project is stopped, or that
-    /// each slot is in use. Only such a client knows it too.
+    /// each slot is in use. If its next start is an automatic retry, also if it is not queued yet,
+    /// it is that those of the project are stopped. Only such a client knows it too.
     #[serde(skip)]
     pub queue_hold: Option<Box<Hold>>,
     /// What keeps the rules about its closed pull request from deciding now, if something does.

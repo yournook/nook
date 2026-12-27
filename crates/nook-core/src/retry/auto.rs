@@ -18,7 +18,8 @@ use crate::task::TaskState;
 pub struct AutoRetries {
     /// The rule that the task started with, once it has. A later one does not reach it.
     rule: Option<RetryRule>,
-    /// How many it had. Nothing sets this back, also not a retry of the user.
+    /// How many it had. Nothing sets this back, also not a retry of the user, but one that the user
+    /// [took over](Self::take_over) is none of them.
     had: u32,
     /// How the task stopped.
     stop: Stop,
@@ -130,6 +131,17 @@ impl AutoRetries {
     /// Whether a protected Git setting changed in the last run, so that a person has to look first.
     pub(crate) fn changed_settings(&self) -> bool {
         self.stop.changed_settings
+    }
+
+    /// Whether a gate already failed the checks that run now.
+    pub(crate) fn gate_failed(&self) -> bool {
+        !self.stop.failing.is_empty()
+    }
+
+    /// The automatic retry that still waits to start is a run of the user from now on.
+    pub(crate) fn take_over(&mut self) {
+        self.had = self.had.saturating_sub(1);
+        self.began_last = false;
     }
 
     /// Whether the last run of the task is an automatic retry.

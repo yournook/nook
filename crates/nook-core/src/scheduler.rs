@@ -70,6 +70,7 @@ mod rerun;
 mod restart;
 mod resume;
 mod retry;
+mod retry_stop;
 mod room;
 mod run_again;
 mod run_all;

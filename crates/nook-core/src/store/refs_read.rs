@@ -12,7 +12,8 @@ use crate::Error;
 use crate::error::describe;
 use crate::event::{Event, RefsRead, StateChanged};
 use crate::recovery::kept::{Kept, StopOf};
-use crate::task::TaskId;
+use crate::retry_stop::RunEnd;
+use crate::task::{Task, TaskId, TaskState};
 
 /// Removes what is kept about the run of the task `id`, if there is something.
 pub(super) fn forget(conn: &Connection, path: &Path, id: TaskId) -> Result<(), Error> {
@@ -36,7 +37,8 @@ fn read(conn: &Connection, path: &Path, id: TaskId) -> Result<Kept, Error> {
 
 /// Lets no other run follow by itself after an end of a run among `events` of the task `id`, if the
 /// user stopped the task before. It is part of the transaction that records the end, so no stop can
-/// come in between.
+/// come in between. A run that failed after somebody stopped it, or for which nobody can tell, says
+/// nothing about [what is outside of its task](RunEnd).
 pub(super) fn heed_stop(
     conn: &Connection,
     path: &Path,
@@ -49,13 +51,56 @@ pub(super) fn heed_stop(
             && end.lets_nook_go_on()
             // It is where it was before the conversation that the user stopped.
             && end.back_from.is_none()
-            && (folded.stopped.contains(&id)
+            && (folded.stopped.get(&id) == Some(&StopOf::User)
                 || read(conn, path, id)?.stopped == Some(StopOf::User))
         {
             end.stop_by_user();
         }
+        if let Event::StateChanged(end) = event
+            && end.run_end == Some(RunEnd::Failed)
+        {
+            let known = Known::of(folded, id);
+            let kept = read(conn, path, id);
+            end.run_end = end
+                .run_end
+                .filter(|_| kept.is_ok_and(|kept| known.failed_by_itself(&kept)));
+        }
     }
     Ok(())
+}
+
+/// What the stores of this daemon know about the current run of a task, whatever could be kept.
+#[derive(Clone, Copy)]
+struct Known {
+    stopped: Option<StopOf>,
+    gate_failed: bool,
+}
+
+impl Known {
+    fn of(folded: &Folded, id: TaskId) -> Self {
+        let fails = |task: &Task| task.state == TaskState::Verifying && task.retries.gate_failed();
+        Self {
+            stopped: folded.stopped.get(&id).copied(),
+            gate_failed: folded.tasks.get(&id).is_some_and(fails),
+        }
+    }
+
+    /// Whether the run, of which that is `kept`, failed before anybody stopped it. A daemon that
+    /// stops in order can still have to record that.
+    fn failed_by_itself(self, kept: &Kept) -> bool {
+        // The daemon can stop what the user had stopped before, and keep only that.
+        let by_user = self.stopped.filter(|by| *by == StopOf::User);
+        match by_user.or(kept.stopped).or(self.stopped) {
+            None => true,
+            Some(StopOf::User) => false,
+            // The run fails whatever the other gates say. An end that is kept after the stop does
+            // not say so.
+            Some(StopOf::Daemon) => {
+                let ended = kept.ended.as_ref();
+                self.gate_failed || ended.is_some_and(|it| it.run_end == Some(RunEnd::Failed))
+            }
+        }
+    }
 }
 
 impl EventStore {
@@ -91,36 +136,45 @@ impl EventStore {
 
     /// Like [`keep_end`](Self::keep_end), for a caller that tries again if the database fails.
     pub(crate) fn try_keep_end(&mut self, id: TaskId, ended: &StateChanged) -> Result<(), Error> {
-        self.keep(|of| of == id, |kept| kept.ended = Some(ended.clone()))
-            .map(drop)
+        let known = Known::of(&*self.folded()?, id);
+        self.keep(
+            |of| of == id,
+            |kept| {
+                kept.ended = Some(StateChanged {
+                    run_end: ended.run_end.filter(|_| known.failed_by_itself(kept)),
+                    ..ended.clone()
+                });
+            },
+        )
+        .map(drop)
     }
 
     /// Keeps that `by` stops the runs of the tasks that `is_it` holds for, before anything of them
     /// is stopped. Whoever was first stays. An error is only logged: the runs are stopped all the
-    /// same, the stores of this daemon still know what the user stopped, and it matters only if
-    /// the daemon is gone before they have ended.
+    /// same, the stores of this daemon still know it, and it matters only if the daemon is gone
+    /// before they have ended.
     ///
     /// Returns whether one of the tasks was still active. If not, their ends were recorded before
     /// this, and do not know of it.
     pub(crate) fn keep_stop(&mut self, by: StopOf, is_it: impl Fn(TaskId) -> bool) -> bool {
+        // First, because another program can hold the lock of the database until the runs have
+        // ended.
+        let known = self.folded().map(|mut folded| {
+            let active = folded.active(&is_it);
+            for &id in &active {
+                folded.stopped.entry(id).or_insert(by);
+            }
+            !active.is_empty()
+        });
         let kept = self.keep(&is_it, |kept| {
             kept.stopped.get_or_insert(by);
         });
-        let error = match kept {
-            Ok(was_active) => return was_active,
-            Err(error) => error,
-        };
-        let database = self.path.display();
-        tracing::warn!(%database, ?by, error = describe(&error), "could not keep who stopped tasks");
-        // Without the tasks, nobody can say that they have ended.
-        let Ok(mut folded) = self.folded() else {
-            return true;
-        };
-        let active = folded.active(is_it);
-        if by == StopOf::User {
-            folded.stopped.extend(&active);
-        }
-        !active.is_empty()
+        kept.unwrap_or_else(|error| {
+            let (database, error) = (self.path.display(), describe(&error));
+            tracing::warn!(%database, ?by, error, "could not keep who stopped tasks");
+            // Without the tasks, nobody can say that they have ended.
+            known.unwrap_or(true)
+        })
     }
 
     /// What is kept about the current run of the task `id`, which is nothing if the task is not

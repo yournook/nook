@@ -55,6 +55,7 @@ pub use crate::queue::event::*;
 pub use crate::recovery::event::*;
 pub use crate::refs::event::*;
 pub use crate::retry::event::*;
+pub use crate::retry_stop::event::*;
 pub use crate::start::event::*;
 use crate::task::TaskId;
 #[cfg(doc)]
@@ -118,6 +119,8 @@ pub enum Event {
     NotDropped(NotDropped),
     AgentStarted(AgentStarted),
     ResumeDeclined(ResumeDeclined),
+    RetriesAllowed(RetriesAllowed),
+    RetryTakenOver(RetryTakenOver),
 }
 
 /// An event as stored.

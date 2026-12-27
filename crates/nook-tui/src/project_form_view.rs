@@ -13,6 +13,7 @@ use crate::parts::{
     Button, Look, buttons, edge_hint, error_below_list, out_of_view, row_ground, scrolled,
 };
 use crate::project_form::{Change, PATH_HINT, ProjectForm, disk};
+use crate::retry_stop;
 use crate::text::{fit, fit_end, wrap_words};
 use crate::theme::{Hue, Theme};
 use crate::ui::{Does, Ui};
@@ -51,6 +52,7 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<(u16,
         | Change::Remove(_)
         | Change::Stop(_)
         | Change::Start(_)
+        | Change::AllowRetries(_)
         | Change::RenameGroup(_)
         | Change::RemoveGroup(_) => draw_about(app, &mut form, ui, screen),
     };
@@ -204,15 +206,38 @@ struct About {
     lines: Vec<(Line, Style)>,
 }
 
+fn wrapped(said: &str, room: usize, style: Style) -> impl Iterator<Item = (Line, Style)> + use<> {
+    let rows = wrap_words(said, room, 3).into_iter();
+    rows.map(move |row| (Line::Text(row), style))
+}
+
+/// What the dialog that ends a stop says: why something is stopped, and what `follows`. `title` is
+/// before the name of the project, and `verb` on the button.
+fn about_end(
+    form: &ProjectForm,
+    theme: Theme,
+    room: usize,
+    (title, verb): (&str, &'static str),
+    follows: &str,
+) -> About {
+    let text = theme.fg(Hue::Text);
+    let mut lines: Vec<_> = wrapped(&form.stop, room, theme.bold(Hue::Text)).collect();
+    lines.push((Line::Text(String::new()), text));
+    lines.extend(wrapped(follows, room, text));
+    About {
+        title: format!("{title} {}", fit(&form.label, TITLE_NAME)),
+        hue: Hue::Green,
+        verb,
+        lines,
+    }
+}
+
 /// What the dialog about one project or group says. It lists the groups in at most `most`
 /// rows.
 fn about(app: &App, form: &ProjectForm, theme: Theme, room: usize, most: usize) -> About {
     let (text, dim) = (theme.fg(Hue::Text), theme.fg(Hue::Dim));
     let name = fit(&form.label, TITLE_NAME);
-    let wrapped = |said: &str, style: Style| {
-        let rows = wrap_words(said, room, 3).into_iter();
-        rows.map(move |row| (Line::Text(row), style))
-    };
+    let wrapped = |said: &str, style: Style| wrapped(said, room, style);
     if matches!(form.change, Change::Stop(_)) {
         let stays = "No agent and no gate starts in it until you start it again. A step \
                      that runs goes on to its end, and the queue stays as it is.";
@@ -228,15 +253,19 @@ fn about(app: &App, form: &ProjectForm, theme: Theme, room: usize, most: usize) 
             lines,
         }
     } else if matches!(form.change, Change::Start(_)) {
-        let mut lines: Vec<_> = wrapped(&form.stop, theme.bold(Hue::Text)).collect();
-        lines.push((Line::Text(String::new()), text));
-        lines.extend(wrapped("Its tasks go on in the order of the queue.", text));
-        About {
-            title: format!("Start {name}"),
-            hue: Hue::Green,
-            verb: "start",
-            lines,
-        }
+        let follows = "Its tasks go on in the order of the queue.";
+        about_end(form, theme, room, ("Start", "start"), follows)
+    } else if let Change::AllowRetries(project) = &form.change {
+        let space = app.spaces.by_project(project);
+        let is_stopped = space.is_some_and(|space| space.live.stop().is_some());
+        let does = ("Allow the automatic retries of", "allow");
+        about_end(
+            form,
+            theme,
+            room,
+            does,
+            retry_stop::what_follows(is_stopped),
+        )
     } else if matches!(form.change, Change::Remove(_)) {
         let path = fit_end(&form.folder, room);
         let mut lines = vec![
@@ -537,9 +566,11 @@ fn last_row(
         let waits = match form.change {
             Change::Add => "Adding the project…",
             Change::Rename(_) | Change::RenameGroup(_) => "Saving…",
-            Change::Remove(_) | Change::Stop(_) | Change::Start(_) | Change::RemoveGroup(_) => {
-                "Asking the daemon…"
-            }
+            Change::Remove(_)
+            | Change::Stop(_)
+            | Change::Start(_)
+            | Change::AllowRetries(_)
+            | Change::RemoveGroup(_) => "Asking the daemon…",
         };
         canvas.put(last.x, last.y, waits, theme.bold(hue));
         return;

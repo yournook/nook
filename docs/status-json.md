@@ -56,6 +56,7 @@ If the command fails, for example because the task does not exist, it prints not
   "next": null,
   "issues": null,
   "stop": null,
+  "retry_stop": null,
   "disk": {
     "worktrees": 1,
     "incomplete": 1,
@@ -93,6 +94,7 @@ If the command fails, for example because the task does not exist, it prints not
 | [`next`](status-json/turn.md) | object or null | Next to `tasks`, the task that starts next and why it has not started yet, or null if none is to start. |
 | [`issues`](status-json/issues.md) | object or null | Next to `tasks`, how far Nook has read the issues of the project, or null if it does not read them, or has not tried yet. |
 | `stop` | object or null | Next to `tasks`, that the project is [stopped](terminal-ui/projects.md#stopping), or null if it is not. |
+| [`retry_stop`](status-json/next-start.md) | object or null | Next to `tasks`, that the [automatic retries of the project are stopped](terminal-ui/stopped-retries.md), or null if they are not. A task has a field of this name only if this holds back its next start. |
 | [`disk`](status-json/disk.md) | object or null | Next to `tasks`, what the worktrees of all tasks of the project take on the disk. Also with `--closed`, it is about all of them. Null if Nook could not find the worktrees. |
 
 `stop`:

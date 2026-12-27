@@ -495,6 +495,10 @@ fn the_daemon_says_who_goes_on_and_with_what_after_a_retry_that_never_began() {
     let resumed = fixture.wait_for_state(1, "failed");
     assert_eq!(resumed["agent"], "fake");
     assert_eq!(resumed["prompt"], "Keep the old name.");
+
+    // A retry does not go on in the conversation, so it can have any agent.
+    fixture.nook(&["task", "retry", "1", "--agent", "plain"], 0);
+    assert_eq!(fixture.details(1)["agent"], "plain");
 }
 
 #[test]

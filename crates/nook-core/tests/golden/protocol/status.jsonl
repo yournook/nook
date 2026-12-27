@@ -104,6 +104,10 @@
       },
       "no_resume": "same_limit",
       "queued_by": "limit_over",
+      "retry_stop": {
+        "task": 7,
+        "at_ms": 1700000000123
+      },
       "from_file": {
         "path": "plans/app.toml",
         "name": "api"
@@ -135,6 +139,10 @@
   "stop": {
     "by": "nook",
     "reason": "while task 7 ran, hooks/pre-commit changed",
+    "at_ms": 1700000000123
+  },
+  "retry_stop": {
+    "task": 7,
     "at_ms": 1700000000123
   },
   "hints": [
@@ -244,6 +252,10 @@
   },
   "no_resume": "same_limit",
   "queued_by": "limit_over",
+  "retry_stop": {
+    "task": 7,
+    "at_ms": 1700000000123
+  },
   "from_file": {
     "path": "plans/app.toml",
     "name": "api"

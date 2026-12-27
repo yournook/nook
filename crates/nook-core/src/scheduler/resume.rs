@@ -49,6 +49,10 @@ impl Scheduler {
         or_retry: bool,
     ) -> Result<Task, Error> {
         self.blocking(move |this| {
+            // It goes on in its conversation, or in a new one if that is gone.
+            if let Some(taken) = this.take_over_retry(&project, id, prompt.as_deref(), None)? {
+                return Ok(taken);
+            }
             this.run_again(&project, id, |task, history, _, config| {
                 let or_retry = or_retry && ensure_retryable(task).is_ok();
                 let goes_on = if or_retry {

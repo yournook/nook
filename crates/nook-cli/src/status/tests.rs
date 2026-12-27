@@ -3,7 +3,7 @@ use nook_core::pull_request::{
     Checks, Mergeability, Open, Problem, PullRequestState, PullRequestStatus, Readiness, Rules,
 };
 use std::slice;
-use std::time::{Duration, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use nook_core::activity::Activity;
 use nook_core::during::{GatesDuring, HearsGates};
@@ -22,12 +22,15 @@ use nook_core::event::StartFailed;
 use nook_core::limit_wait::NoResume;
 use nook_core::next_start::{NextStart, StartReason, StartReport};
 use nook_core::retry::auto::AutoRetryReport;
+use nook_core::retry_stop::RetryStop;
+use nook_core::stop::{Stop, StoppedBy};
 
+use nook_client::Address;
 use nook_client::clock::{Now, TimeZone};
 
 use super::{
     CloseRule, DropRule, activity, after_limit, agent_sections, issues_text, not_started,
-    operations, pull_request_line, retries, rows, short_reason,
+    operations, pull_request_line, retries, rows, short_reason, stops_text,
 };
 
 #[test]
@@ -124,6 +127,71 @@ fn a_failed_task_says_when_it_is_retried_or_why_it_is_not() {
     assert_eq!(not_started(&planned), None);
     assert_eq!(retries(&task(StartReport::default()), now), None);
     assert_eq!(after_limit(&planned, now), None);
+}
+
+#[test]
+fn a_task_whose_retry_is_held_says_that_and_what_to_do() {
+    let now = an_hour();
+    let starts = StartReport {
+        auto_retries: Some(AutoRetryReport {
+            had: 1,
+            left: 1,
+            same_gate: None,
+        }),
+        next_start: Some(NextStart {
+            at: now.at,
+            why: StartReason::AutoRetry,
+        }),
+        retry_stop: Some(RetryStop {
+            task: TaskId::new(3).expect("the ID is valid"),
+            at: now.at,
+        }),
+        ..StartReport::default()
+    };
+    let what_to_do = "1 of 2, but the automatic retries of the project are stopped, `nook project \
+                      allow-retries` allows them again, `nook task retry 1` retries only this task";
+    let failed = ended(TaskState::Failed, "lint failed", starts.clone());
+    let says = "lint failed · the automatic retries of the project are stopped";
+    assert_eq!(short_reason(&failed, now), says);
+    assert_eq!(retries(&failed, now).as_deref(), Some(what_to_do));
+
+    let starts = StartReport {
+        next_start: None,
+        ..starts
+    };
+    let says = "waiting because the automatic retries of the project are stopped";
+    let queued = ended(TaskState::Queued, says, starts);
+    assert_eq!(short_reason(&queued, now), says);
+    assert_eq!(retries(&queued, now).as_deref(), Some(what_to_do));
+}
+
+#[test]
+fn the_list_begins_with_what_is_stopped_and_how_to_end_it_for_the_daemon_that_was_asked() {
+    let at = SystemTime::now() - Duration::from_secs(200);
+    let stop = Stop {
+        by: StoppedBy::User,
+        reason: None,
+        at,
+    };
+    let retry_stop = RetryStop {
+        task: TaskId::new(3).expect("the ID is valid"),
+        at,
+    };
+    let nook = NookDir::new("/home/me/.nook");
+    let there = Host::new("build", &nook).unwrap().into();
+    let local = Address::Local(nook);
+    let project = "the project is stopped\nstopped 3m ago, `nook project start` starts \
+                   it again\n\n";
+    let retries = "nook stopped the automatic retries: 5 failed in a row, the last one in task 3\n\
+                   stopped 3m ago, `nook project allow-retries` allows them again\n\n";
+    assert_eq!(stops_text(&local, None, None), "");
+    assert_eq!(stops_text(&local, Some(&stop), None), project);
+    assert_eq!(stops_text(&local, None, Some(retry_stop)), retries);
+    let both = stops_text(&local, Some(&stop), Some(retry_stop));
+    assert_eq!(both, format!("{project}{retries}"));
+    let how = "`nook --host build project allow-retries` allows them again\n\n";
+    let there = stops_text(&there, None, Some(retry_stop));
+    assert!(there.ends_with(how), "{there}");
 }
 
 #[test]

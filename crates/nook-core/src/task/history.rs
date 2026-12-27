@@ -15,9 +15,9 @@ use crate::config::{Agent, Worktree};
 use crate::during::{self, GatesDuring};
 use crate::event::{
     AccountUsed, AgentNote, AgentUnheard, BuiltOn, CheckResult, ChecksNotRunAgain, ConfigRecorded,
-    Decision, DiffSummary, Event, PlannedCheck, ProcessGroupStarted, ProcessesLeft, RecordedEvent,
-    RefChange, RefsChanged, Replanned, Risk, SessionReported, Signal, StateChanged, TaskCreated,
-    Update, Verdict, WorktreePrepared,
+    Decision, DiffSummary, Event, IssueOpened, PlannedCheck, ProcessGroupStarted, ProcessesLeft,
+    RecordedEvent, RefChange, RefsChanged, Replanned, Risk, SessionReported, Signal, StateChanged,
+    TaskCreated, Update, Verdict, WorktreePrepared,
 };
 use crate::fix::Fault;
 use crate::issue::Issue;
@@ -353,17 +353,13 @@ impl History {
             Event::GateWithoutResult(gate) => self.gates_during(|it| it.no_result.push(gate)),
             Event::SessionReported(reported) => self.take_session(reported),
             Event::AgentUnheard(unheard) => self.add_unheard(unheard),
-            Event::IssueOpened(opened) => {
-                let mut reports = self.agent_runs.iter_mut();
-                if let Some(report) = reports.find(|report| report.run == opened.run) {
-                    report.issue = Some(opened.issue);
-                }
-            }
+            Event::IssueOpened(opened) => self.take_opened_issue(opened),
             Event::IssueUpdated(issue) => self.ask_first(Some(issue.text()), AskedBy::Issue),
             Event::Replanned(replanned) => self.replan(*replanned),
             Event::PromptChanged(changed) => self.ask_first(changed.prompt, AskedBy::User),
             Event::PromptAdded(added) => self.ask_more(number, added.prompt),
             Event::Rescheduled(changed) => self.change_agent(changed.agent),
+            Event::RetryTakenOver(_) => self.take_over(),
             Event::RefsChanged(changed) => run.ref_changes.push(changed),
             Event::CommitRecorded(recorded) => self.found.commit = Some(recorded.commit),
             Event::DiffSummaryRecorded(summary) => self.found.diff = Some(summary),
@@ -393,7 +389,15 @@ impl History {
             | Event::PriorityChanged(_)
             | Event::StartConflicted(_)
             | Event::StartFailed(_)
-            | Event::ResumeDeclined(_) => {}
+            | Event::ResumeDeclined(_)
+            | Event::RetriesAllowed(_) => {}
+        }
+    }
+
+    fn take_opened_issue(&mut self, opened: IssueOpened) {
+        let mut reports = self.agent_runs.iter_mut();
+        if let Some(report) = reports.find(|report| report.run == opened.run) {
+            report.issue = Some(opened.issue);
         }
     }
 
@@ -823,10 +827,25 @@ impl History {
     }
 
     /// Takes in the new `agent` of the run that waits, if the user named one. That run is the
-    /// last one of an agent, because no recheck waits.
+    /// last one of an agent, because no recheck waits. Another agent than that of the conversation
+    /// does not know it, so it begins a new one.
     fn change_agent(&mut self, agent: Option<String>) {
-        if let (Some(last), Some(agent)) = (self.agent_runs.last_mut(), agent) {
+        let Some(agent) = agent else {
+            return;
+        };
+        let knows = self.goes_on_in().is_some_and(|it| it.agent == agent);
+        if let (Some(run), Some(last)) = (self.runs.last_mut(), self.agent_runs.last_mut()) {
+            run.resumes = knows;
+            last.resumed = knows;
             last.agent = agent;
+        }
+    }
+
+    /// The run that waits is that of the user from now on, and not one that Nook began by itself.
+    /// Its agent is still told everything, as Nook had planned.
+    fn take_over(&mut self) {
+        if let Some(run) = self.runs.last_mut() {
+            run.retried = None;
         }
     }
 

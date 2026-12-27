@@ -184,6 +184,11 @@ impl Task {
             Event::ConfigRecorded(config) => self.retries.keep_rule(&config.retry),
             Event::StartFailed(failed) => self.start_failed = Some(failed.clone()),
             Event::ResumeDeclined(_) => self.keep_from_resuming(),
+            Event::RetryTakenOver(_) => {
+                self.retries.take_over();
+                // As with any other retry of a person, no rule decides about the task anymore.
+                self.closing = None;
+            }
             Event::RefsChanged(changed) => {
                 if changed.changes.iter().any(|it| refs::stops(it, self)) {
                     self.retries.note_changed_settings();
@@ -229,7 +234,8 @@ impl Task {
             | Event::ReposGiven(_)
             | Event::ConversationLeft(_)
             | Event::UpdatePrepared(_)
-            | Event::PromptAdded(_) => {}
+            | Event::PromptAdded(_)
+            | Event::RetriesAllowed(_) => {}
         }
     }
 

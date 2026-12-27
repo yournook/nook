@@ -446,6 +446,7 @@ $ nook status --json
   },
   "issues": null,
   "stop": null,
+  "retry_stop": null,
   "disk": {
     "worktrees": 15,
     "incomplete": 15,

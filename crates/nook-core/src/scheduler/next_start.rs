@@ -4,7 +4,8 @@
 //! be remembered over a restart, and a start that was cut short is simply done again. This looks
 //! for the tasks that are due, and sleeps until the next one is.
 //!
-//! None starts in a stopped project. Why a start did not come about is recorded, because the user
+//! None starts in a stopped project, and no automatic retry while those of the project are
+//! [stopped](crate::retry_stop). Why a start did not come about is recorded, because the user
 //! has to know it. It is tried again after a while, at most [`FOLLOW_INTERVAL`]: no error says for
 //! sure that it stays, and a `nook.toml` that is being edited must not end the retries of a task.
 //!
@@ -118,9 +119,12 @@ impl Scheduler {
             // Its start wakes the one that asks.
             return Ok(Vec::new());
         }
+        // So does the person who allows them again.
+        let has_retries = store.retry_stop()?.is_none();
         let tasks = store.tasks()?;
         let mut planned: Vec<_> = { tasks.iter() }
             .filter_map(|task| Some((task, task.planned_start()?)))
+            .filter(|(_, start)| has_retries || start.why != StartReason::AutoRetry)
             .collect();
         planned
             .sort_by_key(|(task, start)| (Reverse(task.effective_priority()), start.at, task.id));
@@ -203,12 +207,12 @@ impl Scheduler {
         }
     }
 
-    /// Whether `error` is nothing to record for the task: its store does not work, or its project
-    /// or this daemon is gone.
+    /// Whether `error` is nothing to record for the task: its store does not work, its project or
+    /// this daemon is gone, or the automatic retries were stopped meanwhile.
     fn is_not_about_task(&self, error: &Error) -> bool {
         let is_known = matches!(
             error,
-            Error::EventStore { .. } | Error::ProjectNotFound { .. }
+            Error::EventStore { .. } | Error::ProjectNotFound { .. } | Error::RetriesStopped { .. }
         );
         is_known || self.running().is_none()
     }

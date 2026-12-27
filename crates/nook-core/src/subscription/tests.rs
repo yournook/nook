@@ -17,13 +17,18 @@ use crate::event::{
 use crate::hold::Hold;
 use crate::paths::NookDir;
 use crate::protocol::{Response, Snapshot, TaskActivity};
+use crate::pull_request::closing::samples::queued_and_closed;
 use crate::pull_request::{
     Mergeability, PullRequestState, PullRequestStatus, PullRequestUnreachable, Rules,
 };
 use crate::queue::{Priority, Reschedule};
+use crate::retry::auto::samples::will_be_retried;
+use crate::retry_stop::RetryStop;
 use crate::stop::{Stop, StoppedBy};
 use crate::store::EventStore;
+use crate::store::fixture::recorded;
 use crate::task::{Task, TaskId, TaskState, samples};
+use crate::transition::Trigger;
 
 /// What the store is asked to do. A task is named by its position among
 /// the tasks, so that every operation makes sense after the ones before.
@@ -185,6 +190,7 @@ fn move_to(store: &mut EventStore, id: TaskId, to: TaskState, interactive: Optio
         auto_retry: false,
         rule: None,
         limit_step: None,
+        run_end: None,
     };
     // Moving a closed task back may find its branch taken.
     let _ = store.change_state(id, change);
@@ -211,6 +217,7 @@ fn go_back(store: &mut EventStore, id: TaskId) {
         auto_retry: false,
         rule: None,
         limit_step: None,
+        run_end: None,
     };
     // As for any other move.
     let _ = store.change_state(id, change);
@@ -250,6 +257,7 @@ fn decide(store: &mut EventStore, id: TaskId) {
         auto_retry: false,
         rule: None,
         limit_step: None,
+        run_end: None,
     };
     // As for any other move.
     let _ = store.change_state(id, change);
@@ -770,4 +778,71 @@ fn a_queued_task_has_what_holds_back_all_of_them_as_the_daemon_said_last() {
     assert_eq!(holds(Response::ProjectStop { stop: None }), Some(full));
     // The settings cannot be read, so nobody knows how many there are.
     assert_eq!(holds(slots(0, 3)), None);
+}
+
+#[test]
+fn a_task_that_nook_would_retry_says_that_the_retries_are_stopped_whatever_else_holds_it() {
+    let failed = will_be_retried();
+    let with = |id, trigger| {
+        let events = [StateChanged::new(failed.state, trigger, "again".to_owned()).unwrap()];
+        let events = recorded(events.map(Event::StateChanged));
+        let task = { events.iter() }.fold(Some(failed.clone()), Task::after);
+        Task {
+            id: TaskId::new(id).unwrap(),
+            ..task.unwrap()
+        }
+    };
+    let mut live = LiveTasks::default();
+    live.apply(Response::Snapshot(Snapshot {
+        seq: 1,
+        tasks: vec![
+            failed.clone(),
+            with(2, Trigger::AutoRetryAtLimit),
+            with(3, Trigger::RetryAtLimit),
+        ],
+    }));
+    live.apply(Response::NoRoom {
+        no_room: Some(Hold::Memory.no_room()),
+    });
+    let stop = RetryStop {
+        task: failed.id,
+        at: UNIX_EPOCH,
+    };
+    let project = Stop {
+        by: StoppedBy::User,
+        reason: None,
+        at: UNIX_EPOCH,
+    };
+    let holds = |live: &LiveTasks| -> Vec<_> {
+        let of = |task: &Task| (task.queue_hold.as_deref().cloned(), task.no_room.is_some());
+        live.tasks().map(of).collect()
+    };
+    assert_eq!(live.retry_stop(), None);
+    assert_eq!(holds(&live), [(None, false), (None, true), (None, true)]);
+
+    live.apply(Response::RetryStop { stop: Some(stop) });
+    assert_eq!(live.retry_stop(), Some(stop));
+    let held = || (Some(Hold::Retries), false);
+    assert_eq!(holds(&live), [held(), held(), (None, true)]);
+    live.apply(Response::ProjectStop {
+        stop: Some(project),
+    });
+    let stopped = (Some(Hold::Stopped), true);
+    assert_eq!(holds(&live), [held(), held(), stopped.clone()]);
+
+    live.apply(Response::RetryStop { stop: None });
+    assert_eq!(live.retry_stop(), None);
+    assert_eq!(holds(&live), [(None, false), stopped.clone(), stopped]);
+
+    // To allow them does not start one whose drop by a rule was refused.
+    let [closed, refused] = queued_and_closed();
+    for (queued, is_held) in [(closed, true), (refused, false)] {
+        let mut live = LiveTasks::default();
+        live.apply(Response::Snapshot(Snapshot {
+            seq: 1,
+            tasks: vec![queued],
+        }));
+        live.apply(Response::RetryStop { stop: Some(stop) });
+        assert_eq!(holds(&live), [(is_held.then_some(Hold::Retries), false)]);
+    }
 }

@@ -317,6 +317,7 @@ impl App {
                     None => Change::Stop(project),
                 });
             }
+            KeyCode::Char('r') => self.allow_retries_of_chosen(),
             KeyCode::Char('D') => {
                 let change = match self.spaces.shown_entry() {
                     Entry::Project(project) => Change::Remove(project),

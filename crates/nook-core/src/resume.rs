@@ -14,7 +14,6 @@ pub(crate) mod printed;
 pub(crate) mod record;
 pub(crate) mod undelivered;
 
-use std::fmt::Write as _;
 use std::io::{self, BufReader, ErrorKind, Read as _};
 use std::path::{Path, PathBuf};
 
@@ -30,6 +29,7 @@ use crate::environment::Environment;
 use crate::error::describe;
 use crate::event::{AccountUsed, RecordedEvent, SessionReported, Verdict};
 use crate::note::read_end;
+use crate::prompt::parts::Parts;
 use crate::requests::asked_now;
 use crate::resume::in_the_way::{ask_about, why_not};
 use crate::resume::record::Mark;
@@ -448,27 +448,27 @@ pub(crate) fn opening(task: &Task, logs: &Path, events: &[RecordedEvent]) -> Opt
     if retry.interactive && retry.prompt.is_none() {
         return None;
     }
-    let mut text = format!(
+    let beginning = format!(
         "You go on with task {}, which had stopped. What you changed is still here, in this \
          worktree and on the branch {}.\n",
         task.id, task.branch
     );
-    let mut parts = vec![("Where the task stands", stands)];
+    let mut parts = Parts::default();
+    parts.tell("Where the task stands", stands);
     if let Some(failed) = conversation::failed_gates(&details) {
-        parts.push(("Gates that did not pass", failed));
+        parts.tell("Gates that did not pass", failed);
     }
     if let Some(Verdict::Rejected { reason }) = { details.decision }.map(|it| it.verdict) {
-        parts.push(("Why the user rejected it", reason));
+        parts.tell("Why the user rejected it", reason);
     }
     // It is what they ask for now.
     undelivered.pop_if(|last| retry.prompt.as_ref() == Some(last));
-    let undelivered = undelivered.into_iter();
-    parts.extend(undelivered.map(|asked| ("What the user asked for since you stopped", asked)));
-    for (heading, body) in parts {
-        let _ = write!(text, "\n## {heading}\n\n{}\n", body.trim_end());
+    for asked in undelivered {
+        parts.ask("What the user asked for since you stopped", asked);
     }
     let now = retry.prompt.as_deref();
-    Some(text + &asked_now(now.unwrap_or("Go on from where you stopped.")))
+    let now = asked_now(now.unwrap_or("Go on from where you stopped."));
+    Some(parts.between(&beginning, &now))
 }
 
 #[cfg(test)]

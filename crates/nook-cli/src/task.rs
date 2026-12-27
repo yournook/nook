@@ -118,6 +118,10 @@ pub enum TaskCommand {
     /// ignore SIGTERM are killed after 5 seconds. The next queued task then
     /// starts.
     ///
+    /// A conversation about a task that had stopped is no error if nothing happened in it: the task
+    /// is as it was before. If something else needs a look, its gates run at once. Stop the task
+    /// again to end those.
+    ///
     /// The task keeps its worktree and branch, until you drop or clean it. A
     /// waiting or queued task is cancelled with `nook task drop` instead.
     Stop {
@@ -470,12 +474,20 @@ fn diff(here: &mut Here, id: TaskId, stat: bool) -> anyhow::Result<()> {
     copier.finish()
 }
 
-/// Stops the active task `id`, waits until it has ended, and prints the recorded reason.
+/// Stops the active task `id`, waits until it has ended, and prints the recorded reason. If only its
+/// conversation was stopped, its gates can run then, and nobody waits for those.
 fn stop(here: &mut Here, id: TaskId) -> anyhow::Result<()> {
     let task = here.connection.request_task(&Request::StopTask {
         project: here.name(),
         task: id,
     })?;
+    if task.state == TaskState::Verifying {
+        println!(
+            "stopped the conversation about task {id}. It is verifying now: {}",
+            one_line(&task.reason)
+        );
+        return Ok(());
+    }
     if task.state != TaskState::Error {
         if here.details(id)?.back_in_run.is_some() {
             println!(

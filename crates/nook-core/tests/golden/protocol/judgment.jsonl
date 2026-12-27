@@ -91,6 +91,22 @@
           "run": 2
         },
         "detail": "nothing changed compared to the base commit ba5e"
+      },
+      {
+        "kind": "nothing_changed",
+        "subject": {
+          "type": "repository",
+          "run": 2,
+          "project": "api-k3x9",
+          "label": "api",
+          "changed": [
+            "branch main",
+            "notes.txt"
+          ],
+          "more": 2,
+          "is_complete": true
+        },
+        "detail": "nothing changed compared to the base commit ba5e"
       }
     ]
   }

@@ -1,6 +1,6 @@
  nook app  ? help                                nothing needs you  0/4 running
  ┏━ ✓  Use the new logger in the mailer ━━━━━━━━━━━━━━━ task 11 · 1m ━ ? ━ ✕ ━┓
- ┃ reads app, api, web · from the agent… · without web: it was removed from … ┃
+ ┃ reads app, api, web · from the lead … · without web: it was removed from … ┃
  ┃ ✓ agent ─ ✓ gates ─ - you ─ · PR                      next: a pull request ┃
  ┃ ✓ ready  every check passed                                                ┃
  ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃

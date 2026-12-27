@@ -251,6 +251,7 @@ impl Scheduler {
         };
         // Also if there is a mistake already, because this finds more of them.
         attempt.add(apply.events(&order, &waits)?)?;
+        apply.check_prompts(attempt.tasks(), &mut mistakes);
         apply.check_waits(attempt.tasks(), &mut mistakes);
         let mistakes = mistakes.0;
         if !mistakes.is_empty() {

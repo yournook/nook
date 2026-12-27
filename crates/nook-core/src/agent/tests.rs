@@ -73,9 +73,9 @@ async fn work(
                 ready(unchanged),
             );
             if let Some(host) = host.take() {
-                let (cancel, left) = (cancel.as_mut(), ready(left));
+                let (cancel, left) = (cancel.as_mut(), |_| ready(left));
                 let ended = converse(supervisor, store, to_start, host, cancel, left, unchanged);
-                return ended.await;
+                return ended.await.map(|talked| talked.task);
             }
             let ran = super::run(
                 supervisor,
@@ -190,6 +190,21 @@ async fn an_agent_that_would_not_get_its_prompt_does_not_start_and_the_prompt_st
         "{}",
         task.reason
     );
+}
+
+/// The checks run for another reason, so no Error says that nobody got the prompt.
+#[tokio::test]
+async fn the_prompt_of_an_agent_that_did_not_start_stays_also_if_the_checks_run() {
+    for (args, undelivered) in [(["{prompt}"], &[][..]), (["chat"], &["a"])] {
+        let to_check = Left::ToCheck {
+            nothing_happened: false,
+        };
+        let (task, left) = talks(None, &args, Some("a"), to_check, None).await;
+        assert_eq!(task.state, TaskState::Verifying, "{}", task.reason);
+        assert_eq!(left, undelivered, "{}", task.reason);
+        let says = task.reason.contains("does not get a prompt");
+        assert_eq!(says, !undelivered.is_empty(), "{}", task.reason);
+    }
 }
 
 #[tokio::test]
@@ -1148,9 +1163,15 @@ async fn the_settings_are_compared_again_later_if_only_the_store_failed_meanwhil
         let id = told.task.id;
         let supervisor = Supervisor::new();
         let (store, mut run) = told.parts();
-        let look = || ready(Ok(()));
+        let looks = Cell::new(0);
+        let look = || {
+            looks.set(looks.get() + 1);
+            ready(Ok(()))
+        };
         let given = get_ready(&supervisor, store, &mut run, false, pending(), look);
         let (given, ()) = given.await.unwrap().unwrap();
+        // The look can take a while, and it reads no other project.
+        assert_eq!(looks.get(), 1);
         let ran = super::run(
             &supervisor,
             store,

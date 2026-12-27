@@ -384,6 +384,7 @@ pub(crate) fn results(overview: &Task) -> Results {
         account: None,
         has_account: false,
         repositories: None,
+        repositories_changed: None,
         resumed: false,
         prompt: overview.prompt.clone(),
         agent_prompt: overview.prompt.clone(),

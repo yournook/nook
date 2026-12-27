@@ -10,6 +10,7 @@
 //! late.
 
 pub(crate) mod event;
+pub(crate) mod parts;
 
 use serde::{Deserialize, Serialize};
 
@@ -24,9 +25,12 @@ use crate::task::history::History;
 use crate::task::{Task, TaskId, TaskState};
 
 /// How long everything that the user asked for can be, in bytes. The agent gets it as one argument
-/// of its program, and Linux allows 128 KiB for one. The rest is for what Nook and the settings of
-/// the agent put around it.
+/// of its program, and [`ARGUMENT`] is what Linux allows for one. The rest is for what Nook and the
+/// settings of the agent put around it.
 pub const LONGEST_TEXT: usize = 120 * 1024;
+
+/// How many bytes one argument of a program can have on Linux, with the zero at its end.
+const ARGUMENT: usize = 128 * 1024;
 
 /// How many texts the user can write before the headings that they get count too. So many
 /// headings are in the rest.
@@ -236,6 +240,11 @@ impl History {
         }
         Ok(())
     }
+}
+
+/// Whether a program can start with `args` once `text` is in each place of the prompt.
+pub(crate) fn fits_in(args: &[String], text: &str) -> bool {
+    { args.iter() }.all(|arg| arg.replace(PROMPT, text).len() < ARGUMENT)
 }
 
 /// Refuses `new` if an agent cannot get it after the `earlier` texts.

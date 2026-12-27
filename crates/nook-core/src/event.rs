@@ -113,6 +113,7 @@ pub enum Event {
     AccountTaken(AccountTaken),
     Replanned(Box<Replanned>),
     ReposGiven(crate::reach::ReposGiven),
+    ReposCompared(crate::reach::ReposCompared),
     ConversationLeft(ConversationLeft),
     PromptChanged(PromptChanged),
     PromptAdded(PromptAdded),

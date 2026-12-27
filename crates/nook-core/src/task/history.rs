@@ -24,6 +24,7 @@ use crate::issue::Issue;
 use crate::limit::GateLimit;
 use crate::pattern::PathPattern;
 use crate::pull_request::{CiRerun, RuleReport};
+use crate::reach::{RepoChanged, RepoGiven};
 use crate::requests::{AskedBy, AskedPart, Requests};
 use crate::resume::undelivered::Undelivered;
 use crate::resume::{Conversation, Conversations};
@@ -115,6 +116,13 @@ pub(crate) struct History {
     /// The runs whose agent never told Nook anything, as long as no person has decided about
     /// the task since. A later run keeps what such an agent did.
     pub(crate) unheard: Vec<(u32, AgentUnheard)>,
+    /// The clones of other projects that changed while an agent could read them, or of which that
+    /// is not known, each with its run, as long as no person has decided about the task since. A
+    /// recheck, an update, or a conversation is no decision, and neither is the earlier one that a
+    /// task has again when it goes back.
+    pub(crate) others_changed: Vec<(u32, RepoChanged)>,
+    /// Those that the last agent could read and that were not compared since.
+    pub(crate) uncompared: Vec<RepoGiven>,
     /// Whether the user let the agent do the task again after its last pull request, which
     /// was closed. The result may then go to another one without asking again.
     pub(crate) replaces_closed: bool,
@@ -320,12 +328,8 @@ impl History {
             }
             Event::UpdateConflicted(conflict) => self.offered.push(conflict.built_on),
             Event::WorktreePrepared(placed) => self.placed = Some(placed),
-            // Its command may never run.
-            Event::ProcessGroupStarted(started) => self.process_group = Some(started),
-            Event::AgentStarted(_) => {
-                run.agent_started = true;
-                self.undelivered.start();
-            }
+            Event::ProcessGroupStarted(started) => self.start_process(started),
+            Event::AgentStarted(_) => self.start_agent(),
             Event::AgentPrompted(prompted) => {
                 run.anew_because = prompted.anew_because;
                 if let Some(last) = self.agent_runs.last_mut() {
@@ -341,6 +345,7 @@ impl History {
             Event::AgentExtended(added) => self.in_last_run(|last| last.added = added),
             Event::AccountTaken(taken) => self.in_last_run(|last| last.account = taken.account),
             Event::ReposGiven(repos) => self.in_last_run(|last| last.repositories = Some(repos)),
+            Event::ReposCompared(compared) => self.take_compared(compared.changed),
             Event::NoteLeft(note) => self.take_note(number, note),
             Event::OperationRefused(refused) => {
                 if let Some(last) = self.agent_runs.last_mut() {
@@ -409,6 +414,52 @@ impl History {
         if let Some(last) = self.agent_runs.last_mut() {
             change(last);
         }
+    }
+
+    fn start_agent(&mut self) {
+        self.runs.last_mut().expect("there is a run").agent_started = true;
+        self.undelivered.start();
+    }
+
+    /// Its command may never run. But if it is an agent, that it runs may not be recorded either, so
+    /// the clones that it could read count as not compared from here on.
+    fn start_process(&mut self, started: ProcessGroupStarted) {
+        if self.state == Some(TaskState::Running) {
+            let given = self
+                .agent_runs
+                .last()
+                .and_then(|it| it.repositories.as_ref());
+            self.uncompared = given.map_or_else(Vec::new, |it| it.given.clone());
+        }
+        self.process_group = Some(started);
+    }
+
+    /// Takes in which clones of other projects `changed` while the last agent could read them.
+    fn take_compared(&mut self, changed: Vec<RepoChanged>) {
+        let run = self.run();
+        self.uncompared.clear();
+        self.others_changed
+            .extend(changed.iter().map(|repo| (run, repo.clone())));
+        self.in_last_run(|last| {
+            // One more if its conversation was gone and another agent started.
+            let all = last.repositories_changed.get_or_insert_default();
+            all.extend(changed);
+        });
+    }
+
+    /// The agent has ended, and nobody compared what it could read: the daemon was killed, or could
+    /// not record what it found.
+    fn miss_compared(&mut self) {
+        if self.uncompared.is_empty() {
+            return;
+        }
+        let missed = std::mem::take(&mut self.uncompared).into_iter();
+        let why = "it was not compared after the agent had ended";
+        self.take_compared(
+            missed
+                .map(|repo| RepoChanged::unknown(repo, why.to_owned()))
+                .collect(),
+        );
     }
 
     /// What the index of the worktree can have without a commit because of Nook.
@@ -530,6 +581,9 @@ impl History {
     }
 
     fn change_state(&mut self, mut change: StateChanged) {
+        if change.from == TaskState::Running {
+            self.miss_compared();
+        }
         if change.starts_run() {
             self.start_run(&change);
         }
@@ -561,6 +615,10 @@ impl History {
             // Its agent did nothing that a person has to look at.
             self.unheard.retain(|(unheard, _)| *unheard != run);
             self.back_in_run = Some(self.stopped_in);
+        }
+        // Its checks can run all the same, because something else needs a look.
+        let is_checked_anyway = change.unused.is_some() && change.to == TaskState::Verifying;
+        if change.back_from.is_some() || is_checked_anyway {
             self.conversations.go_back();
         }
         if change.goes_back() {
@@ -573,8 +631,13 @@ impl History {
         }
         if change.decision.is_some() {
             self.found.decision.clone_from(&change.decision);
-            self.unread_notes.clear();
-            self.unheard.clear();
+            // A task that goes back has an earlier decision again. Whoever made that did not know what
+            // came after it.
+            if change.back_from.is_none() {
+                self.unread_notes.clear();
+                self.unheard.clear();
+                self.others_changed.clear();
+            }
         }
         for limit in &change.more_time {
             self.limits.retain(|earlier| earlier.name != limit.name);

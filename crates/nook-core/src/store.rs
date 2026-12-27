@@ -55,7 +55,7 @@ use crate::project::ProjectName;
 use crate::protocol::Snapshot;
 use crate::pull_request::PullRequestStatus;
 use crate::queue::{self, PrioritySource, Reschedule};
-use crate::recovery::kept::StopOf;
+use crate::recovery::kept::Kept;
 use crate::retry_stop::Streak;
 use crate::stop::{Stop, lets_start};
 use crate::task::fold::{fold, fold_unarranged};
@@ -260,8 +260,9 @@ struct Folded {
     /// Its automatic retries that failed in a row.
     streak: Streak,
     /// Who stopped these tasks since this daemon runs, also if the database could not
-    /// [keep](EventStore::keep_stop) that, until their runs have ended.
-    stopped: BTreeMap<TaskId, StopOf>,
+    /// [keep](EventStore::keep_stop) that, until their runs have ended. Nothing
+    /// else of what is kept is in here.
+    stopped: BTreeMap<TaskId, Kept>,
     /// The tasks whose current runs [failed](EventStore::note_failed) before somebody stopped them,
     /// until that is recorded.
     failed: BTreeSet<TaskId>,

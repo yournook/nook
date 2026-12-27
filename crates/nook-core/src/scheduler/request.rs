@@ -70,7 +70,8 @@ pub struct NewTask {
     pub project: ProjectName,
     /// The name of the branch to create. If it is missing, the branch is named after
     /// the title of the issue, or after the ID of the task if there is no issue, with a
-    /// number after it if that name is taken.
+    /// number after it if that name is taken. After the ID it is `nook/<id>`, or `nook-<id>`
+    /// if a branch `nook` is in the way.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub branch: Option<String>,
     /// The name of a configured agent, or the first one if missing.

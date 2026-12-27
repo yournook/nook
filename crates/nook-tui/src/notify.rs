@@ -30,6 +30,7 @@ const REASON: usize = 160;
 /// Gathers the tasks that begin to need the user, and makes what is sent to the
 /// terminal about them.
 #[derive(Debug, Default)]
+#[cfg_attr(test, derive(Clone))]
 pub(crate) struct Notifier {
     settings: Notify,
     in_tmux: bool,

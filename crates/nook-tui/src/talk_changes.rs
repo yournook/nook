@@ -23,6 +23,7 @@ pub(crate) type Answered = Result<(u64, Option<ChangesSoFar>), String>;
 
 /// The changes of one conversation.
 #[derive(Debug, Default)]
+#[cfg_attr(test, derive(Clone))]
 pub(crate) struct TalkChanges {
     /// The computation that the text is from.
     known: Option<u64>,
@@ -34,6 +35,7 @@ pub(crate) struct TalkChanges {
 }
 
 #[derive(Debug)]
+#[cfg_attr(test, derive(Clone))]
 struct Text {
     total: u64,
     pager: Pager,

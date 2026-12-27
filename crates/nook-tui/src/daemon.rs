@@ -18,8 +18,8 @@ use crate::machine::Machine;
 use crate::space::ToFollow;
 use crate::waits::{Rest, Waits};
 
-/// How long to wait before the daemon is tried again.
-const RETRY: Duration = Duration::from_millis(500);
+/// How long to wait before the daemon is tried again. No test looks at how long that is.
+const RETRY: Duration = Duration::from_millis(if cfg!(test) { 10 } else { 500 });
 
 /// The only way from the UI to the daemon, which all threads share. It never starts a daemon.
 ///

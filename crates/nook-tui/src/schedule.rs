@@ -28,6 +28,7 @@ pub(crate) fn turned(priority: Priority, forward: bool) -> Priority {
 
 /// What a dialog says about when its task starts.
 #[derive(Debug, Default)]
+#[cfg_attr(test, derive(Clone))]
 pub(crate) struct Schedule {
     pub(crate) priority: Priority,
     /// The tasks that it waits for.
@@ -40,6 +41,7 @@ pub(crate) struct Schedule {
 
 /// The tasks of the project to choose from.
 #[derive(Debug)]
+#[cfg_attr(test, derive(Clone))]
 pub(crate) struct TaskList {
     pub(crate) find: Field,
     /// The task that is marked. The board can change while the list is open, so its place

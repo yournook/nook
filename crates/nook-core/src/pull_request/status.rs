@@ -15,7 +15,7 @@ use crate::event::{PullRequest, unix_millis};
 use crate::pull_request::alike::tell_apart;
 use crate::pull_request::base::BaseBranch;
 use crate::pull_request::job::JobEnd;
-use crate::pull_request::succession::{CheckSource, succession};
+use crate::pull_request::succession::{CheckSource, kept, predecessors};
 use crate::task::TaskState;
 
 /// A pull request as GitHub told it last.
@@ -127,6 +127,10 @@ pub struct PullRequestCheck {
     /// Who reports it, or `None` if that is not known.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source: Option<CheckSource>,
+    /// For one that runs again: the check that did fail and that it runs for. It is what stays
+    /// in the list if this one is not listed anymore.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub runs_for: Option<Box<PullRequestCheck>>,
     /// How it ended, if it did.
     pub outcome: PullRequestCheckOutcome,
     /// Its page, if it has one.
@@ -142,6 +146,12 @@ pub struct PullRequestCheck {
 }
 
 impl PullRequestCheck {
+    /// The check that did fail: the one that this one runs for, or itself. Its log, its page,
+    /// and its end say something about the failure.
+    pub(crate) fn did_fail(&self) -> &Self {
+        self.runs_for.as_deref().unwrap_or(self)
+    }
+
     /// Whether it did not succeed, and its job can say more about that.
     pub(crate) fn lacks_job_end(&self) -> bool {
         let has_failed = self.outcome == PullRequestCheckOutcome::Failed;
@@ -300,10 +310,15 @@ impl PullRequestStatus {
             self.rules = before.rules;
         }
         self.checks_registered |= before.checks_registered;
-        let taken_over = succession(&before.checks, &self.checks);
-        for (check, failed) in self.checks.iter_mut().zip(taken_over.failed) {
-            if check.outcome == PullRequestCheckOutcome::Running && failed {
+        let same = predecessors(&before.checks, &self.checks);
+        let kept = kept(&before.checks, &self.checks, &same);
+        for (check, same) in self.checks.iter_mut().zip(same) {
+            let known = same.map(|at| &before.checks[at]);
+            if check.outcome == PullRequestCheckOutcome::Running
+                && let Some(known) = known.filter(|known| known.outcome.counts_as_failed())
+            {
                 check.outcome = PullRequestCheckOutcome::RunningAgain;
+                check.runs_for = Some(Box::new(known.did_fail().clone()));
             }
             // The end of a job does not change, so it is asked for once.
             if check.lacks_job_end()
@@ -315,8 +330,8 @@ impl PullRequestStatus {
                 check.job_end = Some(end);
             }
         }
-        let open = taken_over.open.into_iter().cloned();
-        self.checks.extend(open.map(|known| PullRequestCheck {
+        let kept = kept.into_iter().cloned();
+        self.checks.extend(kept.map(|known| PullRequestCheck {
             outcome: PullRequestCheckOutcome::RunningAgain,
             ..known
         }));

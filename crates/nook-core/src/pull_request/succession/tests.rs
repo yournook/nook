@@ -16,6 +16,8 @@ use std::collections::HashSet;
 use std::path::PathBuf;
 use std::time::{Duration, SystemTime};
 
+mod every;
+
 use super::CheckSource;
 use crate::event::{Event, RecordedEvent};
 use crate::pull_request::alike::tell_apart;
@@ -64,6 +66,7 @@ fn check(written: &str) -> PullRequestCheck {
         name: "test".to_owned(),
         alike: None,
         source,
+        runs_for: None,
         outcome,
         url: address,
         job: who.parse().ok(),
@@ -189,21 +192,92 @@ fn a_check_that_runs_again_stays_so() {
         "the check of another app gets a new address",
         &[("x✗@1", "x✗"), ("x▸@2", "x↻")],
     );
+    // The one that did fail is then in the list once, however GitHub comes to list it.
+    let taken_over = [("2✗", "2✗"), ("7▸", "7↻")];
+    let back = [&taken_over[..], &[("2✗ 7▸", "2✗ 7↻")]].concat();
+    follow(
+        "listed again, and gone again",
+        &[&back[..], &[("8▸", "8▸ 2↻")]].concat(),
+    );
+    follow(
+        "listed again beside another one",
+        &[&taken_over[..], &[("2✗ 8▸", "2✗ 8▸")]].concat(),
+    );
 }
 
 #[test]
-fn checks_without_a_job_are_told_apart_by_kind_address_and_result() {
+fn what_nobody_can_know_is_not_guessed() {
+    // The first that runs is no more the rerun of the failed one than the second.
     follow(
-        "of two at one address, the one that runs again stays that one",
-        &[("s✗ s✓", "s✗ s✓"), ("s▸ s✓", "s↻ s✓"), ("s▸ s▸", "s↻ s▸")],
+        "one is listed after the other",
+        &[
+            ("2✗ 3✓", "2✗ 3✓"),
+            ("7▸", "7▸ 2↻"),
+            ("7▸ 8▸", "7▸ 8▸ 2↻"),
+            ("7✓ 8✓", "7✓ 8✓"),
+        ],
     );
     follow(
-        "the one that runs stays it, and the failed one runs beside it",
-        &[("s✗ s▸", "s✗ s▸"), ("s▸ s▸", "s▸ s↻")],
+        "and a third is added",
+        &[
+            ("2✗ 3✓", "2✗ 3✓"),
+            ("7▸ 8▸", "7▸ 8▸ 2↻"),
+            ("7▸ 8▸ 9▸", "7▸ 8▸ 9▸ 2↻"),
+        ],
     );
     follow(
-        "the one that passed stays it",
-        &[("s✗ s✓", "s✗ s✓"), ("s✓ s▸", "s✓ s↻")],
+        "without a job, at one address",
+        &[
+            ("x✗@1 x✓@1", "x✗ x✓"),
+            ("x▸@1 x✓@1", "x▸ x✓ x↻"),
+            ("x▸@1 x▸@1", "x▸ x▸ x↻"),
+            ("x✓@1 x▸@1", "x✓ x▸ x↻"),
+            ("x✓@1 x✓@1", "x✓ x✓"),
+        ],
+    );
+    follow(
+        "the same, listed in the other order",
+        &[
+            ("x✓@1 x✗@1", "x✓ x✗"),
+            ("x✓@1 x▸@1", "x✓ x▸ x↻"),
+            ("x▸@1 x▸@1", "x▸ x▸ x↻"),
+            ("x▸@1 x✓@1", "x▸ x✓ x↻"),
+            ("x✓@1 x✓@1", "x✓ x✓"),
+        ],
+    );
+    follow(
+        "one that was there all along runs",
+        &[
+            ("2✗ 3✓ 4▸", "2✗ 3✓ 4▸"),
+            ("7✓ 8✓ 4▸", "7✓ 8✓ 4▸ 2↻"),
+            ("7✓ 8✓ 4✓", "7✓ 8✓ 4✓"),
+        ],
+    );
+}
+
+#[test]
+fn checks_without_a_job_of_one_kind_are_counted_and_not_matched() {
+    follow(
+        "also at different addresses",
+        &[("s✓@1 s✗@2", "s✓ s✗"), ("s▸@2", "s▸ s↻")],
+    );
+    follow(
+        "also if the newer answer lists only one of two",
+        &[("s✗ s▸", "s✗ s▸"), ("s▸", "s▸ s↻")],
+    );
+    follow(
+        "as many failed ones as before stand for them",
+        &[("s✗ s✓", "s✗ s✓"), ("s▸ s✗", "s▸ s✗")],
+    );
+    follow(
+        "also kept ones count",
+        &[
+            ("s✗ s✗", "s✗ s✗"),
+            ("s▸ s✗", "s▸ s✗ s↻"),
+            ("s▸ s▸", "s▸ s▸ s↻ s↻"),
+            ("s▸ s✗", "s▸ s✗ s↻"),
+            ("s✓ s✗", "s✓ s✗"),
+        ],
     );
     follow("one is added", &[("s✗", "s✗"), ("s✗ s▸", "s✗ s▸")]);
     follow(
@@ -211,32 +285,21 @@ fn checks_without_a_job_are_told_apart_by_kind_address_and_result() {
         &[("s✗", "s✗"), ("s▸ s▸", "s▸ s▸ s↻")],
     );
     follow(
-        "the address tells which it is",
-        &[("s✓@1 s✗@2", "s✓ s✗"), ("s▸@2 x▸", "s↻ x▸")],
-    );
-    follow(
-        "one at another address is not one of those at this one",
-        &[("s✓@1 s✗@1 s✓@2", "s✓ s✗ s✓"), ("s✓@1 s▸@1", "s✓ s↻")],
-    );
-    follow(
         "a commit status is not the check of another app",
         &[("x✗", "x✗"), ("s▸", "s▸")],
     );
     follow(
-        "a job is not one without a job, also if nothing tells who reports them",
-        &[
-            ("2✓.? x✗.?", "2✓ x✗"),
-            ("2✓.? x▸.?", "2✓ x↻"),
-            ("7▸.?", "7▸ x↻"),
-        ],
+        "a failed one of another kind stands for none",
+        &[("x✗", "x✗"), ("s✗ x▸ x▸", "s✗ x▸ x▸ x↻")],
+    );
+    // An older version did not keep who reports a check, so both are of one kind.
+    follow(
+        "a job that failed does not stand for one without a job",
+        &[("x✗.?", "x✗"), ("7✗.? 8▸.?", "7✗ 8▸ x↻")],
     );
     follow(
-        "nor the other way around",
-        &[
-            ("2✗.? x✓.?", "2✗ x✓"),
-            ("7▸.? x✓.?", "7↻ x✓"),
-            ("x▸.?", "x▸ 7↻"),
-        ],
+        "one without a job does not stand for a job",
+        &[("2✗.?", "2✗"), ("x✗.? 9▸.?", "x✗ 9▸ 2↻")],
     );
 }
 
@@ -267,13 +330,16 @@ fn checks_of_one_name_that_are_replaced_at_once() {
         "but not if an older version stored the first",
         &[("2✗.? 3✓.?", "2✗ 3✓"), ("7▸ 8▸.pr", "7▸ 8▸ 2↻")],
     );
-    follow("both had failed", &[("2✗ 3✗", "2✗ 3✗"), ("7▸ 8▸", "7↻ 8↻")]);
+    follow(
+        "both had failed",
+        &[("2✗ 3✗", "2✗ 3✗"), ("7▸ 8▸", "7▸ 8▸ 2↻ 3↻")],
+    );
     follow(
         "both had failed, and GitHub lists them one after the other",
         &[
             ("2✗ 3✗", "2✗ 3✗"),
-            ("7▸", "7↻ 3↻"),
-            ("7▸ 8▸", "7↻ 8↻"),
+            ("7▸", "7▸ 2↻ 3↻"),
+            ("7▸ 8▸", "7▸ 8▸ 2↻ 3↻"),
             ("7✓ 8✓", "7✓ 8✓"),
         ],
     );
@@ -312,7 +378,7 @@ fn three_checks_of_one_name() {
         &[
             steady,
             steady,
-            ("4▸ 2✓ 3▸", "4↻ 2✓ 3▸"),
+            ("4▸ 2✓ 3▸", "4▸ 2✓ 3▸ 1↻"),
             ("4✓ 2✓ 3✓", "4✓ 2✓ 3✓"),
         ],
     );

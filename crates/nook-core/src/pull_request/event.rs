@@ -151,6 +151,7 @@ pub(crate) mod samples {
             name: name.to_owned(),
             alike: None,
             source: None,
+            runs_for: None,
             outcome,
             url: Some("https://github.com/yournook/app/actions/runs/1/job/2".to_owned()),
             job,

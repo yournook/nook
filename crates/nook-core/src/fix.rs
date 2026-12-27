@@ -659,6 +659,8 @@ fn gate_log(details: &TaskDetails, check: &CheckReport, limit: usize) -> About {
 
 /// The same for a check on GitHub.
 fn check_log(check: &PullRequestCheck, limit: usize) -> About {
+    // The job of one that runs again says nothing yet.
+    let check = check.did_fail();
     let mut about = About {
         body: "It ran on the last commit that was pushed.".to_owned(),
         ..About::default()

@@ -220,6 +220,22 @@ async fn a_failed_check_stays_while_another_of_its_name_runs_that_may_be_its_rer
 }
 
 #[tokio::test]
+async fn what_a_check_that_runs_again_gives_the_agent_is_of_the_job_that_failed() {
+    let mut fixture = Fixture::with_pull_request("echo mine > code").await;
+    fixture.github.set_job_log(100, "the first log\n");
+    listed(&mut fixture, &[(100, Some("FAILURE"))]).await;
+
+    listed(&mut fixture, &[(101, None)]).await;
+
+    assert_eq!(fixture.problems(), ["CI failed: test"]);
+    let prompt = fixture.prompt_of_fix().await;
+    assert_has(&prompt, &["job/100.", "    the first log"]);
+    assert!(!prompt.contains("job/101"), "{prompt}");
+    let prompt = fixture.prompt_of_conversation().await;
+    assert_has(&prompt, &["\n- test. The end of its log is in ", "100.log"]);
+}
+
+#[tokio::test]
 async fn two_checks_of_one_name_that_run_again_at_once_leave_only_the_failed_one() {
     let mut fixture = Fixture::with_pull_request("echo mine > code").await;
     listed(

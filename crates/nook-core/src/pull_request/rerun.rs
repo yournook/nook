@@ -24,7 +24,7 @@ use super::end::no_open_pull_request;
 use super::status::{
     Problem, PullRequestCheck, PullRequestCheckOutcome, PullRequestState, PullRequestStatus,
 };
-use super::succession::{Kinds, succession};
+use super::succession::{Kinds, predecessors};
 use crate::Error;
 use crate::event::{Event, RecordedEvent, unix_millis};
 use crate::github::GitHub;
@@ -202,12 +202,13 @@ impl PullRequestStatus {
     /// Takes in what the user had run again on this commit. `self` is what GitHub says `now`,
     /// after `before`.
     pub(crate) fn follow_reruns(&mut self, before: &Self, reruns: &Reruns, now: SystemTime) {
-        let taken_over = succession(&before.checks, &self.checks);
-        for (check, can_be) in self.checks.iter_mut().zip(taken_over.can_be) {
+        let same = predecessors(&before.checks, &self.checks);
+        for (check, same) in self.checks.iter_mut().zip(same) {
             if check.outcome == PullRequestCheckOutcome::RunningAgain
-                && reruns.has_asked_for(&can_be)
+                && same.is_some_and(|at| reruns.has_asked_for(&before.checks[at]))
             {
                 check.outcome = PullRequestCheckOutcome::Running;
+                check.runs_for = None;
             }
         }
         if reruns.may_still_start(self, now) {
@@ -254,11 +255,10 @@ impl Reruns {
         reruns
     }
 
-    /// Whether the user had each of the checks run again that one which runs again `can_be`.
-    /// One that failed after that and runs once more is not what the user asked for.
-    fn has_asked_for(&self, can_be: &[&PullRequestCheck]) -> bool {
-        let mut known = can_be.iter();
-        known.all(|known| known.job.is_some_and(|job| self.asked.contains_key(&job)))
+    /// Whether the user had the job of `check` run again. One that failed after that and runs
+    /// once more is not what the user asked for.
+    fn has_asked_for(&self, check: &PullRequestCheck) -> bool {
+        check.job.is_some_and(|job| self.asked.contains_key(&job))
     }
 
     /// Whether a check that was to run again may still start. `status` is what GitHub says

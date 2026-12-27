@@ -1,16 +1,17 @@
-//! Which check of one answer of GitHub each check of a newer answer about the same commit is,
-//! or took the place of.
+//! What a newer answer of GitHub takes over from an earlier one about the same commit.
 //!
-//! A check that runs again gets another job, and a commit status mostly another address. It is
-//! decided for a whole answer at once, so that no earlier check passes on what is known of it
-//! to two newer ones:
+//! A check that runs again gets another job. Among several checks of a kind, which have one
+//! name and one [`CheckSource`], nobody can know which new job runs for which check. So Nook
+//! does not guess:
 //!
-//! 1. What is certainly the same: the same job, and without a job the same address.
-//! 2. What is left, among those of one name and one [`CheckSource`]: if all that are gone had
-//!    failed, and no more are new than are gone, each new one runs for one of them.
-//! 3. Otherwise it is not known which one took the place of a failed one. That one stays in
-//!    the list, as it runs again, as long as a check of its name and source runs. So the task
-//!    never looks ready, and no check counts as failed of which that is not known.
+//! 1. A check is an earlier one if it has the same job, or if it is the only one of its kind
+//!    now and that one was the only one before.
+//! 2. A failed check that is none of those now stays in the list as itself, as it runs again,
+//!    for as long as a check of its kind runs. So none counts as failed that did not fail, and
+//!    the task is not ready while one runs that may run for it. Of one that took over a
+//!    failure and never failed itself, the one that did is what stays.
+//! 3. Checks without a job are not told apart from each other. Of those that had failed, as
+//!    many stay as GitHub lists fewer failed ones.
 
 use std::collections::HashSet;
 
@@ -57,116 +58,63 @@ impl Kinds {
     }
 }
 
-/// What a newer answer takes over from an earlier one.
-pub(super) struct Succession<'a> {
-    /// For each newer check, whether it is one that failed, or runs for one.
-    pub(super) failed: Vec<bool>,
-    /// For each newer check, the one that it certainly is, or else the failed ones that it can
-    /// be.
-    pub(super) can_be: Vec<Vec<&'a PullRequestCheck>>,
-    /// The failed ones of which it is not known which check took their place.
-    pub(super) open: Vec<&'a PullRequestCheck>,
-}
-
-/// What `outcome` is in an answer of GitHub, which does not say that something runs again.
-fn listed(outcome: PullRequestCheckOutcome) -> PullRequestCheckOutcome {
-    match outcome {
-        PullRequestCheckOutcome::RunningAgain => PullRequestCheckOutcome::Running,
-        outcome => outcome,
-    }
-}
-
-/// For each check of `now`, the one of `before` that it certainly is, by their positions.
-fn certainly(
-    kinds: &Kinds,
+/// For each check of `now`, where in `before` the one is that it is, if that is certain.
+pub(super) fn predecessors(
     before: &[PullRequestCheck],
     now: &[PullRequestCheck],
 ) -> Vec<Option<usize>> {
-    let at_one_place = |one: &PullRequestCheck, other: &PullRequestCheck| {
-        one.job.is_none() && other.job.is_none() && one.url == other.url && kinds.same(one, other)
+    let kinds = Kinds::of(before, now);
+    let of = |check: &PullRequestCheck| {
+        let mut known = before.iter();
+        let same_job = known.position(|known| check.job.is_some() && known.job == check.job);
+        same_job.or_else(|| {
+            let mut earlier = (0..before.len()).filter(|&at| kinds.same(&before[at], check));
+            let is_alone = now.iter().filter(|it| kinds.same(it, check)).count() == 1;
+            let (first, second) = (earlier.next(), earlier.next());
+            first.filter(|_| is_alone && second.is_none())
+        })
     };
-    let same_job = |check: &PullRequestCheck| {
-        let mut before = before.iter();
-        before.position(|known| check.job.is_some() && known.job == check.job)
-    };
-    let mut is: Vec<Option<usize>> = now.iter().map(same_job).collect();
-    // Also the same result: which of several of those it is changes nothing.
-    for (new, check) in now.iter().enumerate() {
-        let found = before.iter().enumerate().position(|(old, known)| {
-            !is.contains(&Some(old))
-                && at_one_place(check, known)
-                && listed(known.outcome) == listed(check.outcome)
-        });
-        is[new] = is[new].or(found);
-    }
-    // Another result: only if there is just one that it can be, and one that can be that.
-    for (new, check) in now.iter().enumerate() {
-        if is[new].is_some() {
-            continue;
-        }
-        let olds = { before.iter().enumerate() }
-            .filter(|&(old, known)| !is.contains(&Some(old)) && at_one_place(check, known));
-        let olds: Vec<usize> = olds.map(|(old, _)| old).collect();
-        let news = { now.iter().zip(&is) }
-            .filter(|(other, found)| found.is_none() && at_one_place(check, other));
-        if let [old] = olds[..]
-            && news.count() == 1
-        {
-            is[new] = Some(old);
-        }
-    }
-    is
+    now.iter().map(of).collect()
 }
 
-/// What `now` takes over from `before`, both checks of one commit.
-pub(super) fn succession<'a>(
+/// The failed checks of `before` that stay in the list beside those of `now`, an answer of
+/// GitHub. `same` says which of them `now` still has, as [`predecessors`] gives it.
+pub(super) fn kept<'a>(
     before: &'a [PullRequestCheck],
     now: &[PullRequestCheck],
-) -> Succession<'a> {
+    same: &[Option<usize>],
+) -> Vec<&'a PullRequestCheck> {
     let kinds = Kinds::of(before, now);
-    let is = certainly(&kinds, before, now);
-    let known = |new: usize| is[new].map(|old| &before[old]);
-    let mut failed: Vec<bool> = (0..now.len())
-        .map(|new| known(new).is_some_and(|known| known.outcome.counts_as_failed()))
+    // Each failed one without a job that GitHub lists stands for one that had failed.
+    let mut listed: Vec<&PullRequestCheck> = { now.iter() }
+        .filter(|check| check.job.is_none() && check.outcome == PullRequestCheckOutcome::Failed)
         .collect();
-    let mut can_be: Vec<Vec<&PullRequestCheck>> = (0..now.len())
-        .map(|new| known(new).into_iter().collect())
-        .collect();
-
-    let gone: Vec<&PullRequestCheck> = { before.iter().enumerate() }
-        .filter(|&(old, _)| !is.contains(&Some(old)))
-        .map(|(_, known)| known)
-        .collect();
-    let mut open = Vec::new();
-    for (first, one) in gone.iter().enumerate() {
-        // Each kind once.
-        if gone[..first].iter().any(|other| kinds.same(one, other)) {
+    let mut kept = Vec::new();
+    for (at, known) in before.iter().enumerate() {
+        if !known.outcome.counts_as_failed() || same.contains(&Some(at)) {
             continue;
         }
-        let of_its_kind = gone.iter().filter(|other| kinds.same(one, other));
-        let (lost, others): (Vec<&PullRequestCheck>, Vec<_>) =
-            of_its_kind.partition(|known| known.outcome.counts_as_failed());
-        let new: Vec<usize> = (0..now.len())
-            .filter(|&new| is[new].is_none() && kinds.same(one, &now[new]))
-            .collect();
-        let run_for_them = others.is_empty() && new.len() <= lost.len();
-        for &new in &new {
-            can_be[new].clone_from(&lost);
-            failed[new] = run_for_them;
-        }
-        let is_running = |check: &PullRequestCheck| {
-            check.outcome == PullRequestCheckOutcome::Running && kinds.same(one, check)
-        };
-        if now.iter().any(is_running) {
-            let passed_on = if run_for_them { new.len() } else { 0 };
-            open.extend(lost.into_iter().skip(passed_on));
+        if known.job.is_none()
+            && let Some(stands) = listed.iter().position(|it| kinds.same(it, known))
+        {
+            listed.swap_remove(stands);
+        } else if now.iter().any(|check| {
+            check.outcome == PullRequestCheckOutcome::Running && kinds.same(check, known)
+        }) {
+            // One that only took over the failure of another did not fail itself. GitHub
+            // can list the one that did again, and it then has an entry of its own.
+            let has_entry = |job| {
+                let lists =
+                    |checks: &[PullRequestCheck]| checks.iter().any(|it| it.job == Some(job));
+                lists(now) || (known.runs_for.is_some() && lists(before))
+            };
+            let did_fail = known.did_fail();
+            if !did_fail.job.is_some_and(has_entry) {
+                kept.push(did_fail);
+            }
         }
     }
-    Succession {
-        failed,
-        can_be,
-        open,
-    }
+    kept
 }
 
 #[cfg(test)]

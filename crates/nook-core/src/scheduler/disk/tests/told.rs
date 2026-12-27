@@ -52,6 +52,37 @@ async fn who_follows_a_project_is_told_at_first_also_that_nothing_is_known() {
     assert_eq!(disk.tasks, []);
     assert_eq!(disk.all.describe(), "1 worktree, not measured yet");
     assert!(is_silent(&mut client).await);
+
+    // One that comes back and missed no event does not know it either.
+    let last = app.open_store().last_seq().unwrap();
+    let client = app.scheduler.subscribe(app.project.clone(), Some(last));
+    let resumed = next(&mut client.await.unwrap()).await;
+    assert_eq!(disk_in(&resumed), [disk]);
+}
+
+/// No event comes with a number, and nobody has to ask for it.
+#[tokio::test]
+async fn who_waits_is_told_as_soon_as_a_worktree_is_measured() {
+    let app = that_builds();
+    let task = app.run("build").await;
+    let client = app.scheduler.subscribe(app.project.clone(), None);
+    let mut client = client.await.unwrap();
+    next(&mut client).await;
+    let mut told = pin!(client.next());
+    pause();
+    let early = timeout(DEADLINE, &mut told).await;
+    assert!(early.is_err(), "{early:?}");
+    resume();
+
+    measure_after(&app, Duration::ZERO).await;
+
+    let told = timeout(DEADLINE, told).await.expect("nothing is told");
+    let told = told.unwrap();
+    let [disk] = disk_in(&told)[..] else {
+        panic!("{told:?}");
+    };
+    assert_eq!(disk.of(task.id).disk, disk_of(&app, task.id).await);
+    assert!(disk.of(task.id).disk.is_some());
 }
 
 #[tokio::test]
@@ -72,7 +103,7 @@ async fn a_number_that_comes_and_goes_is_told_with_the_same_values_as_to_who_ask
         ..TaskDisk::unknown(task.id)
     };
     assert!(expected.disk.is_some());
-    assert_eq!(told.tasks, [expected.clone()]);
+    assert_eq!(told.tasks, [expected]);
     assert_eq!(told.all, sum_of(&app).await);
     let mut live = LiveTasks::default();
     assert_eq!(live.disk(), None);

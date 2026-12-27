@@ -132,8 +132,9 @@ struct Changes {
     /// How often it began that, and how often it ended it.
     begun: u64,
     ended: u64,
-    /// When the last number was measured that took the place of one which went because of that.
-    measured_at: Option<SystemTime>,
+    /// How many runs the task had, and when, as the last number was measured that took the place of
+    /// one which went because of that.
+    replaced: Option<(u32, SystemTime)>,
 }
 
 /// Nook changes files in a worktree until this is dropped.
@@ -198,9 +199,9 @@ impl Measures {
             return last.is_old(runs, now);
         }
         // Closing a merged task is tried again every minute, and each time it can fail after the
-        // teardown.
-        let before = self.changes.get(key).and_then(|it| it.measured_at);
-        before.is_none_or(|before| has_passed(SHORTEST, before, now))
+        // teardown. That does not happen again and again with a run in between.
+        let replaced = self.changes.get(key).and_then(|it| it.replaced);
+        replaced.is_none_or(|(had, at)| had != runs || has_passed(SHORTEST, at, now))
     }
 
     /// Another number than before if what is known of the worktrees of `project` may have changed.
@@ -496,7 +497,7 @@ impl Scheduler {
             if last.is_none()
                 && let Some(changes) = measures.changes.get_mut(&key)
             {
-                changes.measured_at = Some(measured_at);
+                changes.replaced = Some((task.runs, measured_at));
             }
             let is_early = measure.is_early;
             measures.last.insert(key, measure);

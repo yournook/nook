@@ -62,7 +62,8 @@ pub struct Slots {
 }
 
 /// What a client that follows a project knows: its tasks, its slots, whether it is stopped,
-/// how far its issues are read, and what its worktrees take on the disk, kept up to date from the messages of a [`Subscription`].
+/// how far its issues are read, and what its worktrees take on the disk, kept up to date from the
+/// messages of a [`Subscription`].
 ///
 /// It takes in an event as the event store does, so that after a snapshot and the events
 /// that follow, both know the same tasks.
@@ -79,7 +80,8 @@ pub struct LiveTasks {
 impl LiveTasks {
     /// Takes in the next message of a subscription. A snapshot replaces the
     /// tasks, an event or an activity changes one, and `slots`, `project_stop`,
-    /// `issue_sync`, `no_room`, and `worktrees_disk` replace what they are about. Any other message is ignored.
+    /// `issue_sync`, `no_room`, and `worktrees_disk` replace what they are about. Any other message
+    /// is ignored.
     pub fn apply(&mut self, message: Response) {
         match message {
             Response::Snapshot(Snapshot { tasks, .. }) => {

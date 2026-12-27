@@ -216,10 +216,11 @@ fn what_nook_keeps_is_shown_with_each_place_and_what_to_do() {
 fn the_dialog_says_what_the_daemon_tells_about_its_project_and_asks_for_nothing() {
     let mut app = managing(Scheme::Plain);
     app.clock = now();
-    // The second project is not the one that is shown.
     type_keys(&mut app, "wje");
     let form = app.project_form.as_ref().unwrap();
     assert_eq!(form.change, Change::Rename(name("api")));
+    // The dialog is not about the one that is shown.
+    assert!(app.spaces.show(&name("app")));
     let numbers = ["app", "api"].map(|project| {
         let space = app.spaces.by_project(&name(project));
         space.unwrap().number

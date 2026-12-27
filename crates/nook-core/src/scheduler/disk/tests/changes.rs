@@ -1,5 +1,7 @@
 //! Tests of the number of a worktree that Nook changes without a run of the task.
 
+use std::panic::{AssertUnwindSafe, catch_unwind};
+
 use super::*;
 use crate::worktree::reclaim::tests::git_fails_once_out_is_gone;
 
@@ -104,12 +106,72 @@ async fn a_close_that_is_refused_before_the_teardown_keeps_the_number() {
     assert!(before.is_some());
     fs::write(task.worktree.join("mine"), "x").unwrap();
 
-    assert!(!close(&app, task.id, false).await);
+    let is_refused = async |drops| {
+        assert!(!close(&app, task.id, drops).await);
+        assert!(!app.home.path().join("begun").exists());
+        assert_eq!(disk_of(&app, task.id).await, before);
+        assert!(!is_woken(&app).await);
+        assert!(due(&app, SHORTEST).await.is_empty());
+    };
+    is_refused(false).await;
 
-    assert!(!app.home.path().join("begun").exists());
-    assert_eq!(disk_of(&app, task.id).await, before);
-    assert!(!is_woken(&app).await);
-    assert!(due(&app, SHORTEST).await.is_empty());
+    // This is seen last, right before the teardown.
+    fs::remove_file(task.worktree.join("mine")).unwrap();
+    let worktree = task.worktree.to_str().unwrap();
+    app.repo.git(&["worktree", "lock", worktree]);
+    for drops in [true, false] {
+        is_refused(drops).await;
+    }
+}
+
+/// Such as on a full disk, where Nook removes the output soon after each run.
+#[tokio::test]
+async fn output_that_goes_after_each_run_is_measured_each_time_at_once() {
+    let app = that_builds();
+    let settings = fs::read_to_string(app.repo.path().join("nook.toml")).unwrap();
+    let fails = settings.replace("> out/built", "> out/built && false");
+    app.repo.write_nook_toml(&fails);
+    app.repo.commit("let the gate fail");
+    let task = app.run("build").await;
+    assert_eq!(task.state, TaskState::Failed, "{}", task.reason);
+    measure_after(&app, Duration::ZERO).await;
+    for runs_again in [true, false] {
+        assert!(task.worktree.join("out/built").exists());
+        reclaim(&app).await;
+        assert!(!task.worktree.join("out").exists());
+        assert_eq!(disk_of(&app, task.id).await, None);
+        assert_eq!(measure_after(&app, Duration::ZERO).await, [task.id]);
+        let disk = disk_of(&app, task.id).await.unwrap();
+        assert_eq!(disk.reclaimable_bytes, Some(0));
+        if runs_again {
+            let project = app.project.clone();
+            let recheck = app.scheduler.recheck(project, task.id, Vec::new());
+            recheck.await.unwrap();
+            app.end(task.id).await;
+            // This number takes the place of an old one, and not of one that went.
+            assert_eq!(measure_after(&app, SHORTEST).await, [task.id]);
+        }
+    }
+}
+
+/// Nobody knows how far it got.
+#[tokio::test]
+async fn a_close_that_panics_leaves_no_number() {
+    let app = that_builds();
+    let task = app.run("build").await;
+    measure_after(&app, Duration::ZERO).await;
+    let (_, loaded) = load_project(&app.nook, &app.project).unwrap();
+    let teardown = app.scheduler.teardown(&app.project, task.id, &loaded);
+
+    let close = || {
+        app.scheduler
+            .closing(&teardown, task.id, || panic!("in a test"))
+    };
+    catch_unwind(AssertUnwindSafe(close)).unwrap_err();
+
+    assert_eq!(disk_of(&app, task.id).await, None);
+    assert!(is_woken(&app).await);
+    assert_eq!(measure_after(&app, Duration::ZERO).await, [task.id]);
 }
 
 /// Nook can only remove what is new there, which is small.
@@ -140,6 +202,35 @@ async fn output_that_got_back_under_another_name_is_measured_again_also_if_git_f
         let disk = disk_of(&app, task.id).await.unwrap();
         assert!(disk.bytes >= BIG, "{disk:?}");
         assert!(disk.reclaimable_bytes < Some(BIG), "{disk:?}");
+    }
+}
+
+/// The first one is gone, whatever becomes of the second one.
+#[tokio::test]
+async fn one_output_that_is_gone_is_enough_to_measure_again() {
+    for gets_back in [true, false] {
+        let app = that_builds();
+        let settings = fs::read_to_string(app.repo.path().join("nook.toml")).unwrap();
+        let two = settings.replace("\"./out\"", "\"./out\", \"deps\"");
+        app.repo.write_nook_toml(&two);
+        app.repo.write(".gitignore", "out/\ndeps/\n");
+        app.repo.commit("remove two directories");
+        let task = app.run("build").await;
+        fs::create_dir(task.worktree.join("deps")).unwrap();
+        fs::write(task.worktree.join("deps/file"), "x").unwrap();
+        measure_after(&app, Duration::ZERO).await;
+        assert!(disk_of(&app, task.id).await.is_some());
+        if gets_back {
+            let sees = "test -d deps || echo > not-ignored";
+            once_out_is_gone(&task.worktree, "src/file", sees);
+        }
+
+        reclaim(&app).await;
+
+        assert!(!task.worktree.join("out").exists());
+        assert_eq!(task.worktree.join("deps/file").exists(), gets_back);
+        assert_eq!(disk_of(&app, task.id).await, None);
+        assert!(is_woken(&app).await);
     }
 }
 

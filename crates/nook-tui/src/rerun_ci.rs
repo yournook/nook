@@ -56,9 +56,10 @@ pub(crate) fn said(purpose: Purpose, answer: &RerunAnswer) -> Bottom {
 
 /// What is known about how each check ended, and each time that they were run again.
 pub(crate) fn about(status: &PullRequestStatus, reruns: &[CiRerun]) -> Vec<String> {
-    let ends = status.checks.iter().filter_map(|check| {
+    let checks = status.shown_checks().into_iter();
+    let ends = checks.filter_map(|(name, check)| {
         let end = check.about_end()?;
-        Some(one_line(&format!("  {}: {end}", check.name)))
+        Some(one_line(&format!("  {name}: {end}")))
     });
     let reruns = reruns.iter().map(|rerun| {
         let told = rerun.describe(Some(status));

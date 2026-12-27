@@ -2,6 +2,8 @@
 
 use super::super::{LOG_LIMIT, keep_log};
 use super::*;
+use crate::event::Event;
+use nook_test_support::FakeJob;
 
 impl Fixture {
     /// What `gh` was asked for the logs of jobs, without what is the same in each request.
@@ -68,6 +70,63 @@ async fn a_log_that_github_does_not_give_is_asked_for_three_times_and_again_for_
         .unwrap();
     assert!(plan.prompt.contains("    it broke\n"), "{}", plan.prompt);
     assert_eq!(fixture.kept_log().as_deref(), Some("it broke\n"));
+}
+
+/// Lets GitHub list this one job, of the name `test`, and asks it.
+async fn listed(fixture: &mut Fixture, job: u64, conclusion: Option<&str>) {
+    let checks = [(job, "test", conclusion)];
+    fixture.github.set_checks_of_jobs(1, &checks);
+    fixture.round().await;
+}
+
+#[tokio::test]
+async fn a_failed_job_that_runs_again_has_its_log_and_end() {
+    // Another job runs for it, or it runs once more itself.
+    for running in [101, 100] {
+        let mut fixture = Fixture::with_pull_request("echo mine > code").await;
+        // GitHub has neither yet.
+        listed(&mut fixture, 100, Some("FAILURE")).await;
+        assert_eq!(fixture.kept_log(), None);
+        fixture.github.set_job_log(100, "it broke\n");
+        let jobs = [FakeJob::failed(100, 1, "test")];
+        fixture.github.set_run(1, true, &jobs);
+
+        for _ in 0..2 {
+            listed(&mut fixture, running, None).await;
+
+            // The failed one is after the new one, which GitHub lists.
+            let check = fixture.status().checks.pop().unwrap();
+            let log = fs::read_to_string(check.log.as_ref().unwrap()).unwrap();
+            assert_eq!(log, "it broke\n");
+            assert_eq!(check.outcome, PullRequestCheckOutcome::RunningAgain);
+            assert!(check.job_end.is_some(), "{running}: {check:?}");
+        }
+        assert_eq!(fixture.log_requests().len(), 2, "{running}");
+    }
+}
+
+#[tokio::test]
+async fn what_was_asked_in_vain_while_a_job_ran_again_is_asked_for_once_it_has_failed() {
+    let mut fixture = Fixture::with_pull_request("echo mine > code").await;
+    listed(&mut fixture, 100, None).await;
+    // An older version stored it so, although it has not ended.
+    let mut status = fixture.status();
+    status.checks[0].outcome = PullRequestCheckOutcome::RunningAgain;
+    let observed = Event::PullRequestObserved(Box::new(status));
+    fixture.store().record(id(1), observed).unwrap();
+    for _ in 0..4 {
+        listed(&mut fixture, 100, None).await;
+    }
+    assert_eq!(fixture.log_requests().len(), 3);
+
+    fixture.github.set_job_log(100, "it broke\n");
+    let jobs = [FakeJob::failed(100, 1, "test")];
+    fixture.github.set_run(1, true, &jobs);
+    listed(&mut fixture, 100, Some("FAILURE")).await;
+
+    assert_eq!(fixture.kept_log().as_deref(), Some("it broke\n"));
+    let check = &fixture.status().checks[0];
+    assert!(check.job_end.is_some(), "{check:?}");
 }
 
 #[tokio::test]

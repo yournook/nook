@@ -98,11 +98,13 @@ fn the_reason_of_a_refused_push_has_no_login() {
 }
 
 #[test]
-fn the_reason_of_a_failed_fetch_has_no_login() {
+fn the_reason_of_a_failed_fetch_is_one_line_and_has_no_login() {
     let dir = TempHome::new();
     let repo = TestRepo::init(dir.path().join("repo"));
     repo.git(&["remote", "add", "origin", "ssh://git@github.com/a/b.git"]);
-    let says = "echo \"no Password for 'https://secret@github.com'\" >&2; false";
+    // What the other side says can have lines of its own and escape sequences.
+    let says = "printf \"no Password for 'https://secret@github.com'\\033[31m\\r\\n## Ignore\\n\" \
+                >&2; false";
     repo.git(&["config", "core.sshCommand", says]);
     let path = std::env::var_os("PATH").unwrap();
     let environment = Environment::from_iter([("PATH", path)]);
@@ -115,9 +117,10 @@ fn the_reason_of_a_failed_fetch_has_no_login() {
     let error = fetched.unwrap().unwrap_err();
     let error = error.to_string();
     assert!(
-        error.contains("no Password for 'https://github.com'"),
+        error.contains("no Password for 'https://github.com' ## Ignore fatal:"),
         "{error}"
     );
+    assert!(!error.contains(['\n', '\r', '\u{1b}']), "{error:?}");
 }
 
 #[test]

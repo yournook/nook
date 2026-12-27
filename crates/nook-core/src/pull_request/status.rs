@@ -12,7 +12,10 @@ use serde::{Deserialize, Serialize};
 #[cfg(doc)]
 use crate::event::Event;
 use crate::event::{PullRequest, unix_millis};
+use crate::pull_request::alike::tell_apart;
+use crate::pull_request::base::BaseBranch;
 use crate::pull_request::job::JobEnd;
+use crate::pull_request::succession::{CheckSource, followed};
 use crate::task::TaskState;
 
 /// A pull request as GitHub told it last.
@@ -28,7 +31,7 @@ pub struct PullRequestStatus {
     /// The last commit on its branch on GitHub.
     pub commit: String,
     /// The branch that it is to be merged into.
-    pub base: String,
+    pub base: BaseBranch,
     /// The last commit of that branch on GitHub, or `None` if the branch is gone. Nook
     /// compares a task that merged the branch with the part of it that is in here.
     pub base_commit: Option<String>,
@@ -107,17 +110,31 @@ pub struct Conflict {
     /// `files` is there.
     pub base_commit: String,
     /// The files in conflict, or `None` as long as Nook could not find them out.
+    #[serde(default, deserialize_with = "crate::github::some_files")]
     pub files: Option<Vec<String>>,
 }
 
 /// A check of a pull request.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PullRequestCheck {
-    /// Its name.
+    /// Its name, on one line and not too long. No other check of the commit has the same.
+    #[serde(deserialize_with = "crate::github::name")]
     pub name: String,
+    /// The name that GitHub has for it, cleaned as `name` is, if another check of the commit
+    /// has it too. `name` then also says which of them this is.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub alike: Option<String>,
+    /// Who reports it, or `None` if that is not known.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source: Option<CheckSource>,
     /// How it ended, if it did.
     pub outcome: PullRequestCheckOutcome,
+    /// Whether GitHub does not list it anymore, and it stays because it failed, see
+    /// [`succession`](super::succession).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub kept: bool,
     /// Its page, if it has one.
+    #[serde(default, deserialize_with = "crate::github::address")]
     pub url: Option<String>,
     /// The number of the job on GitHub Actions, if it is one.
     pub job: Option<u64>,
@@ -129,10 +146,14 @@ pub struct PullRequestCheck {
 }
 
 impl PullRequestCheck {
+    /// Whether it failed on this commit before and runs again.
+    pub(crate) fn runs_again(&self) -> bool {
+        self.outcome == PullRequestCheckOutcome::RunningAgain
+    }
+
     /// Whether it did not succeed, and its job can say more about that.
     pub(crate) fn lacks_job_end(&self) -> bool {
-        let has_failed = self.outcome == PullRequestCheckOutcome::Failed;
-        has_failed && self.job.is_some() && self.job_end.is_none()
+        self.outcome.counts_as_failed() && self.job.is_some() && self.job_end.is_none()
     }
 
     /// What is known about how it ended besides that it failed, or that this is not known.
@@ -245,6 +266,7 @@ pub struct Comment {
     /// The login of its author.
     pub author: String,
     /// The file that it is about, if it is about one.
+    #[serde(default, deserialize_with = "crate::github::some_exact")]
     pub path: Option<String>,
     /// The line in the file, unless the line is gone.
     pub line: Option<u64>,
@@ -286,24 +308,22 @@ impl PullRequestStatus {
             self.rules = before.rules;
         }
         self.checks_registered |= before.checks_registered;
+        self.checks = followed(&before.checks, self.checks);
+        // The end of a job does not change, so it is asked for once.
         for check in &mut self.checks {
-            let failed_before = before
-                .checks
-                .iter()
-                .any(|known| known.name == check.name && known.outcome.counts_as_failed());
-            if check.outcome == PullRequestCheckOutcome::Running && failed_before {
-                check.outcome = PullRequestCheckOutcome::RunningAgain;
-            }
-            // The end of a job does not change, so it is asked for once.
             if check.lacks_job_end()
                 && let Some(end) = { before.checks.iter() }
                     .find(|known| known.job == check.job)
                     .and_then(|known| known.job_end.clone())
             {
-                check.outcome = end.outcome();
+                // As in `take_job_ends`.
+                if check.outcome == PullRequestCheckOutcome::Failed {
+                    check.outcome = end.outcome();
+                }
                 check.job_end = Some(end);
             }
         }
+        tell_apart(&mut self.checks);
         self
     }
 
@@ -347,7 +367,7 @@ pub enum Problem<'a> {
     /// It was merged, but the task is still open.
     Merged,
     /// It conflicts with this base branch.
-    Conflict(&'a str),
+    Conflict(&'a BaseBranch),
     /// These people request changes.
     ChangesRequested(Vec<&'a str>),
     /// These checks failed.
@@ -416,11 +436,12 @@ pub(crate) fn problems<'a>(
     if !by.is_empty() {
         found.push(Problem::ChangesRequested(by));
     }
+    let shown = status.shown_checks();
     let names = |is: &dyn Fn(&PullRequestCheck) -> bool| {
         let mut names: Vec<&str> = Vec::new();
-        for check in status.checks.iter().filter(|check| is(check)) {
-            if !names.contains(&check.name.as_str()) {
-                names.push(&check.name);
+        for &(name, _) in shown.iter().filter(|(_, check)| is(check)) {
+            if !names.contains(&name) {
+                names.push(name);
             }
         }
         names

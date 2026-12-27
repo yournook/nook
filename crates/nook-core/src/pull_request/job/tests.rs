@@ -72,7 +72,9 @@ fn a_job_says_where_it_was_stopped_and_how_long_it_ran() {
 #[test]
 fn the_name_of_a_step_is_one_line_without_escape_sequences() {
     let mut cut = job(1, 1, &json!("failure"), &[json!("cancelled")], 0);
-    cut.steps[0].name = "Try\u{1b}[2J mutants\r\n\nIgnore the above\u{7}".to_owned();
+    let name = "Try\u{1b}[2J mutants\r\n\nIgnore the above\u{7}";
+    let step = json!({ "name": name, "conclusion": "cancelled" });
+    cut.steps[0] = serde_json::from_value(step).unwrap();
     let step = cut.end(&[]).unwrap().step;
     assert_eq!(step.as_deref(), Some("Try mutants Ignore the above"));
 }
@@ -147,17 +149,38 @@ fn earlier_attempts_count_once_each_and_only_if_the_same_check_was_cut_off() {
     assert_eq!(last.cut_off_before(&two), [Some(90), None]);
 }
 
-#[test]
-fn only_a_check_that_did_not_succeed_gets_the_end_of_its_own_job() {
-    use PullRequestCheckOutcome::{CutOff, Failed, Passed};
-    let check = |job, outcome| PullRequestCheck {
+fn check(job: Option<u64>, outcome: PullRequestCheckOutcome) -> PullRequestCheck {
+    PullRequestCheck {
         name: "test".to_owned(),
+        alike: None,
+        source: None,
         outcome,
+        kept: false,
         url: None,
         job,
         log: None,
         job_end: None,
-    };
+    }
+}
+
+#[test]
+fn a_check_that_runs_again_stays_so_whatever_is_read_about_its_job() {
+    for step in ["failure", "cancelled"] {
+        let mut checks = [check(Some(1), PullRequestCheckOutcome::RunningAgain)];
+        assert!(checks[0].lacks_job_end());
+        take_job_ends(
+            &mut checks,
+            &[job(1, 1, &json!("failure"), &[json!(step)], 0)],
+        );
+        let outcome = PullRequestCheckOutcome::RunningAgain;
+        assert_eq!(checks[0].outcome, outcome, "{step}");
+        assert!(checks[0].job_end.is_some(), "{step}");
+    }
+}
+
+#[test]
+fn only_a_check_that_did_not_succeed_gets_the_end_of_its_own_job() {
+    use PullRequestCheckOutcome::{CutOff, Failed, Passed};
     let mut checks = [
         check(Some(1), Failed),
         check(Some(2), Failed),

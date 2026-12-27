@@ -242,7 +242,7 @@ fn faults(details: &TaskDetails) -> Vec<Fault> {
             }
             Problem::Closed => found.push(Fault::Closed),
             Problem::Conflict(base) => found.push(Fault::Conflict {
-                base: base.to_owned(),
+                base: base.to_string(),
             }),
             Problem::ChangesRequested(by) => found.push(Fault::ChangesRequested {
                 by: by.into_iter().map(str::to_owned).collect(),
@@ -275,7 +275,20 @@ fn failed_gates(details: &TaskDetails) -> impl Iterator<Item = &CheckReport> {
     })
 }
 
-/// Fails unless exactly `confirmed` is wrong with the task of `details`.
+/// Whether both say that the same is wrong, in whatever order.
+///
+/// Where several checks have one name, each says its job. After a rerun that is another one, and
+/// then the user looks again: what failed can be another check of that name.
+fn are_the_same(found: &[Fault], confirmed: &[Fault]) -> bool {
+    let mut left = confirmed.to_vec();
+    let all_confirmed = found.iter().all(|fault| {
+        let at = left.iter().position(|it| it == fault);
+        at.map(|at| left.swap_remove(at)).is_some()
+    });
+    all_confirmed && left.is_empty()
+}
+
+/// Fails unless `confirmed` is what is wrong with the task of `details`.
 ///
 /// # Errors
 ///
@@ -286,7 +299,7 @@ pub(crate) fn ensure_still(details: &TaskDetails, confirmed: &[Fault]) -> Result
     if found.is_empty() {
         return Err(nothing_to_fix(id));
     }
-    if found != confirmed {
+    if !are_the_same(&found, confirmed) {
         return Err(Error::other(format!(
             "something else is wrong with task {id} by now, so no agent was started; look at it \
              again"
@@ -472,19 +485,22 @@ impl<'a> Evidence<'a> {
                 return Ok(About { heading, ..about });
             }
             Fault::CheckFailed { name } => {
-                let checks = self.status.into_iter().flat_map(|status| &status.checks);
-                let mut failed = checks.filter(|check| check.outcome.counts_as_failed());
+                let checks = self.status.map_or_default(PullRequestStatus::shown_checks);
+                let mut failed = checks
+                    .into_iter()
+                    .filter(|(_, check)| check.outcome.counts_as_failed());
                 let about = failed
-                    .find(|check| check.name == *name)
-                    .map_or_default(|check| check_log(check, self.limit));
+                    .find(|(shown, _)| shown == name)
+                    .map_or_default(|(_, check)| check_log(check, self.limit));
                 let heading = format!("Fix the check that failed on GitHub: {name}");
                 return Ok(About { heading, ..about });
             }
             Fault::CheckCutOff { name, times } => {
-                let mut checks = self.status.into_iter().flat_map(|status| &status.checks);
+                let checks = self.status.map_or_default(PullRequestStatus::shown_checks);
+                let mut checks = checks.into_iter();
                 let about = checks
-                    .find(|check| check.name == *name && check.times_cut_off() == *times)
-                    .map_or_default(|check| cut_off_log(check, *times, self.limit));
+                    .find(|(shown, _)| shown == name)
+                    .map_or_default(|(_, check)| cut_off_log(check, *times, self.limit));
                 let heading = format!("Find out why a check on GitHub was cut off: {name}");
                 return Ok(About { heading, ..about });
             }

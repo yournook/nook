@@ -95,7 +95,9 @@ impl Starts<'_> {
         }
         let status = task.pull_request_status.as_ref();
         let merged = status
-            .filter(|status| status.state == PullRequestState::Merged && status.base == self.base)
+            .filter(|status| {
+                status.state == PullRequestState::Merged && status.base.as_git() == self.base
+            })
             // One that has more than its pull request had is not Merged.
             .filter(|_| task.state == TaskState::Merged)
             .and_then(|status| status.base_commit.clone());

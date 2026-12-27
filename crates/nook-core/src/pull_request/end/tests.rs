@@ -27,6 +27,7 @@ fn a_pull_request_that_is_not_ready_says_why_it_is_not_merged() {
         found.map(|found| found.number).map_err(|e| e.to_string())
     };
     let passed = TaskState::Passed;
+    let main = "main".into();
     assert_eq!(why(passed, open(Checks::Passed, &[])), Ok(40));
     assert_eq!(why(passed, open(Checks::None, &[])), Ok(40));
     for (state, readiness, says) in [
@@ -43,7 +44,7 @@ fn a_pull_request_that_is_not_ready_says_why_it_is_not_merged() {
         ),
         (
             passed,
-            Readiness::NeedsYou(vec![Problem::Conflict("main"), Problem::Closed]),
+            Readiness::NeedsYou(vec![Problem::Conflict(&main), Problem::Closed]),
             "conflicts with main",
         ),
         (

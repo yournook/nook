@@ -5,12 +5,15 @@ use std::fmt::Write as _;
 
 use serde::Deserialize;
 
+use super::alike::tell_apart;
 use super::status::{
     Comment, Conflict, Mergeability, PullRequestCheck, PullRequestCheckOutcome, PullRequestState,
     PullRequestStatus, Review, ReviewVerdict, Rules,
 };
+use super::succession::CheckSource;
 use crate::Error;
-use crate::github::{Answers, Failure, GitHub, Part, is_member, nullable};
+use crate::github::{Answers, GitHub, Part, address, exact, is_member, name, nullable};
+use crate::text::plain;
 
 /// How many pull requests one request asks for. GitHub limits how much one may ask for.
 pub(crate) const BATCH: usize = 20;
@@ -44,7 +47,8 @@ const FRAGMENTS: &str = "fragment fields on PullRequest {
       nodes {
         __typename
         ... on CheckRun {
-          name status conclusion databaseId detailsUrl checkSuite { app { slug } }
+          name status conclusion databaseId detailsUrl
+          checkSuite { app { slug } workflowRun { event workflow { name } } }
         }
         ... on StatusContext { context state targetUrl }
       }
@@ -85,7 +89,8 @@ pub(crate) fn statuses(numbers: &[u64]) -> Part<'static> {
         name: PULLS,
         fields,
         fragments: FRAGMENTS,
-        may_lack: Failure::is_about_a_whole_entry,
+        // A login that must not read workflows gets all of the rest.
+        may_lack: |failure| failure.is_about_a_whole_entry() || failure.is_about("workflowRun"),
     }
 }
 
@@ -115,6 +120,7 @@ struct Pull {
     #[serde(deserialize_with = "nullable")]
     review_decision: Option<String>,
     head_ref_oid: String,
+    /// As it is, because Git finds the branch by it.
     base_ref_name: String,
     #[serde(deserialize_with = "nullable")]
     base_ref: Option<Ref>,
@@ -176,6 +182,7 @@ impl<T> List<T> {
 /// The author is missing if the account was deleted.
 #[derive(Debug, Deserialize)]
 struct Author {
+    #[serde(deserialize_with = "name")]
     login: String,
 }
 
@@ -200,6 +207,7 @@ struct Said {
 #[serde(rename_all = "camelCase")]
 struct Thread {
     is_resolved: bool,
+    #[serde(deserialize_with = "exact")]
     path: String,
     #[serde(deserialize_with = "nullable")]
     line: Option<u64>,
@@ -230,29 +238,46 @@ struct Rollup {
 enum Context {
     #[serde(rename_all = "camelCase")]
     CheckRun {
+        #[serde(deserialize_with = "name")]
         name: String,
         status: String,
         #[serde(deserialize_with = "nullable")]
         conclusion: Option<String>,
         #[serde(deserialize_with = "nullable")]
         database_id: Option<u64>,
-        #[serde(deserialize_with = "nullable")]
+        #[serde(deserialize_with = "address")]
         details_url: Option<String>,
         check_suite: Suite,
     },
     #[serde(rename_all = "camelCase")]
     StatusContext {
+        #[serde(deserialize_with = "name")]
         context: String,
         state: String,
-        #[serde(deserialize_with = "nullable")]
+        #[serde(deserialize_with = "address")]
         target_url: Option<String>,
     },
 }
 
 #[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct Suite {
     #[serde(deserialize_with = "nullable")]
     app: Option<App>,
+    #[serde(deserialize_with = "nullable")]
+    workflow_run: Option<WorkflowRun>,
+}
+
+#[derive(Debug, Deserialize)]
+struct WorkflowRun {
+    event: String,
+    workflow: Workflow,
+}
+
+#[derive(Debug, Deserialize)]
+struct Workflow {
+    #[serde(deserialize_with = "name")]
+    name: String,
 }
 
 #[derive(Debug, Deserialize)]
@@ -307,7 +332,7 @@ impl From<Pull> for PullRequestStatus {
                 PullState::Merged => PullRequestState::Merged,
             },
             commit: pull.head_ref_oid,
-            base: pull.base_ref_name,
+            base: pull.base_ref_name.into(),
             base_commit,
             mergeability,
             reviews: reviews.into_iter().filter_map(Opinion::review).collect(),
@@ -362,13 +387,17 @@ impl Rollup {
         if is_cut && let Some(outcome) = hidden {
             checks.push(PullRequestCheck {
                 name: "a check that only GitHub lists".to_owned(),
+                alike: None,
+                source: None,
                 outcome,
+                kept: false,
                 url: None,
                 job: None,
                 log: None,
                 job_end: None,
             });
         }
+        tell_apart(&mut checks);
         checks
     }
 }
@@ -391,10 +420,22 @@ impl Context {
                 details_url,
                 check_suite,
             } => {
-                let app = check_suite.app;
-                let is_action = app.is_some_and(|app| app.slug == "github-actions");
+                let app = check_suite.app.map(|app| app.slug);
+                let is_action = app.as_deref() == Some("github-actions");
+                let run = check_suite.workflow_run;
+                // Without the workflow of a job, it is not known what else is one of it.
+                let source = (!is_action || run.is_some()).then(|| {
+                    let (workflow, event) = run.map(|run| (run.workflow.name, run.event)).unzip();
+                    CheckSource::CheckRun {
+                        app,
+                        workflow,
+                        event,
+                    }
+                });
                 PullRequestCheck {
-                    name: clean(&name),
+                    name,
+                    alike: None,
+                    source,
                     outcome: match conclusion.as_deref() {
                         _ if status != "COMPLETED" => Running,
                         Some("SUCCESS" | "NEUTRAL" | "SKIPPED") => Passed,
@@ -402,6 +443,7 @@ impl Context {
                         Some("CANCELLED" | "STALE") if !is_action => CutOff,
                         _ => Failed,
                     },
+                    kept: false,
                     url: details_url,
                     job: database_id.filter(|_| is_action),
                     log: None,
@@ -413,12 +455,15 @@ impl Context {
                 state,
                 target_url,
             } => PullRequestCheck {
-                name: clean(&context),
+                name: context,
+                alike: None,
+                source: Some(CheckSource::CommitStatus),
                 outcome: match state.as_str() {
                     "SUCCESS" => Passed,
                     "PENDING" | "EXPECTED" => Running,
                     _ => Failed,
                 },
+                kept: false,
                 url: target_url,
                 job: None,
                 log: None,
@@ -453,7 +498,7 @@ impl Said {
         }
         Some(Comment {
             author: login(self.author),
-            path: path.map(clean),
+            path: path.map(str::to_owned),
             line,
             body,
             by_member: is_member(&self.association),
@@ -468,19 +513,13 @@ fn login(author: Option<Author>) -> String {
 /// What is kept of a comment with this `text`: at most [`LONGEST_COMMENT`] characters, and
 /// `…` if there were more.
 pub(crate) fn kept_of_comment(text: &str) -> String {
-    let text = clean(text.trim());
+    // Every kind of line break becomes one that a quote of the comment marks.
+    let text = plain(text.trim());
     let mut kept: String = text.chars().take(LONGEST_COMMENT).collect();
     if kept.len() < text.len() {
         kept.push('…');
     }
     kept
-}
-
-/// `text` without the control characters that could change a terminal.
-fn clean(text: &str) -> String {
-    text.chars()
-        .filter(|&char| !char.is_control() || matches!(char, '\n' | '\t'))
-        .collect()
 }
 
 #[cfg(test)]

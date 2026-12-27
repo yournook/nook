@@ -1,7 +1,7 @@
 //! Cleaning text that nook did not write.
 
 /// The most characters of a [`short_line`].
-const SHORT: usize = 200;
+pub const SHORT: usize = 200;
 
 /// `raw` without what could control a terminal, for text that is pasted or comes from
 /// GitHub. Whole escape sequences go, such as the colors of a copied log, and so do the

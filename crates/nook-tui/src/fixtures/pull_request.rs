@@ -36,7 +36,7 @@ pub(crate) fn github() -> PullRequestStatus {
     PullRequestStatus {
         state: PullRequestState::Open,
         commit: "c0de".to_owned(),
-        base: "main".to_owned(),
+        base: "main".into(),
         base_commit: Some("ba5e".to_owned()),
         mergeability: Mergeability::Clean,
         checks: Vec::new(),
@@ -68,7 +68,10 @@ pub(crate) fn with_check(
 ) -> PullRequestStatus {
     status.checks.push(PullRequestCheck {
         name: name.to_owned(),
+        alike: None,
+        source: None,
         outcome,
+        kept: false,
         url: None,
         job: None,
         log: None,

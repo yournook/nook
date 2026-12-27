@@ -551,7 +551,7 @@ fn the_line_about_github_says_what_the_card_says() {
     let status = PullRequestStatus {
         state: PullRequestState::Open,
         commit: "c0de".to_owned(),
-        base: "main".to_owned(),
+        base: "main".into(),
         base_commit: None,
         mergeability: Mergeability::Clean,
         checks: Vec::new(),
@@ -571,8 +571,9 @@ fn the_line_about_github_says_what_the_card_says() {
         pull_request_line(&status, &[], &open),
         "✓ checks passed, draft"
     );
+    let main = "main".into();
     let problems = [
-        Problem::Conflict("main"),
+        Problem::Conflict(&main),
         Problem::ChecksFailed(vec!["test"]),
     ];
     assert_eq!(

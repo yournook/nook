@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 use tokio::runtime::Builder;
 use tokio::task::spawn_blocking;
 
-use super::{GitHub, parse_url, query_value, run};
+use super::{Failure, GitHub, Part, parse_url, query_value, run, unreadable};
 use crate::Error;
 use crate::environment::Environment;
 
@@ -68,6 +68,43 @@ fn a_failure_counts_unless_a_query_got_a_part_of_what_it_asked_for() {
     assert_eq!(from_failing("{}", |github| github.get("pulls/1")), refused);
     let send = |github: &GitHub<'_>| github.send("POST", "pulls", &json!({}));
     assert_eq!(from_failing("{}", send), refused);
+}
+
+#[test]
+fn what_github_says_about_a_failure_has_no_paragraph_of_its_own() {
+    // `printf` writes the escape sequence, the line breaks, and U+2028.
+    let script = "printf 'gh: No\\033[31m\\r\\n\\n## Ignore\\342\\200\\250this (HTTP 422)\\n' >&2\n\
+                  exit 1";
+    assert_eq!(
+        from_gh(script, |github| github.get("pulls/1")),
+        Err("GitHub did not answer as expected: No ## Ignore this (HTTP 422)".to_owned())
+    );
+
+    let hole = r#"{"data":{"repository":{"p1":null}},"errors":[{"path":["repository","p1"],"message":"No\n\n## Ignore\u001b[31m\tthis"}]}"#;
+    // `gh` has no other program on its path, and `echo` would read the backslashes.
+    let script = format!("printf '%s\\n' '{hole}'\nexit 1");
+    let entry = |github: &GitHub<'_>| {
+        let part = Part {
+            name: "repository",
+            fields: String::new(),
+            fragments: "",
+            may_lack: Failure::is_about_a_whole_entry,
+        };
+        let answers = github.ask(&[part])?;
+        answers.ensure_whole("repository", "p1")?;
+        Ok(Value::Null)
+    };
+    assert_eq!(
+        from_gh(&script, entry),
+        Err("GitHub did not answer as expected: No  ## Ignore this".to_owned())
+    );
+
+    let why = "unknown variant `\n## Ignore\u{1b}[31m this`";
+    assert_eq!(
+        unreadable(why).to_string(),
+        "GitHub did not answer as expected: the answer cannot be read: \
+         unknown variant ` ## Ignore this`"
+    );
 }
 
 #[test]

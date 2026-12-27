@@ -19,10 +19,12 @@ use std::time::{Duration, SystemTime};
 
 use serde::{Deserialize, Serialize};
 
+use super::alike::tell_apart;
 use super::end::no_open_pull_request;
 use super::status::{
     Problem, PullRequestCheck, PullRequestCheckOutcome, PullRequestState, PullRequestStatus,
 };
+use super::succession::Kinds;
 use crate::Error;
 use crate::event::{Event, RecordedEvent, unix_millis};
 use crate::github::GitHub;
@@ -145,23 +147,32 @@ impl PullRequestStatus {
 
     /// Keeps each check of `before` that was asked for again as long as GitHub shows its old
     /// job, or nothing in its place. `self` is a newer answer about the same commit.
+    ///
+    /// Something is in its place if GitHub lists as many of its kind as there were, with those
+    /// that were kept, because a new job can be the one of any of them. If GitHub leaves a check
+    /// out for a moment, this waits longer than it has to, and never says too early that all
+    /// have passed.
     fn keep_asked(&mut self, before: &Self) {
         if self.commit != before.commit {
             return;
         }
-        let count = |status: &Self, name: &str| {
-            let checks = status.checks.iter();
-            checks.filter(|check| check.name == name).count()
-        };
+        let kinds = Kinds::of(&before.checks, &self.checks);
         let asked =
             |check: &&PullRequestCheck| check.outcome == PullRequestCheckOutcome::AskedAgain;
         for known in before.checks.iter().filter(asked) {
+            let is_same = |check: &&PullRequestCheck| kinds.same(check, known);
+            let listed = self.checks.iter().filter(|check| !check.kept);
+            let (listed, were) = (
+                listed.filter(is_same).count(),
+                before.checks.iter().filter(is_same).count(),
+            );
             if let Some(old) = self.checks.iter_mut().find(|check| check.job == known.job) {
                 *old = known.clone();
-            } else if count(self, &known.name) < count(before, &known.name) {
+            } else if listed < were {
                 self.checks.push(known.clone());
             }
         }
+        tell_apart(&mut self.checks);
     }
 
     /// Whether GitHub does not show yet that a check runs that was asked for again.
@@ -191,17 +202,19 @@ impl PullRequestStatus {
     /// this is asked in each round.
     pub(crate) fn may_follow_reruns(&self, before: &Self) -> bool {
         let mut checks = self.checks.iter();
-        before.waits_for_a_rerun()
-            || checks.any(|check| check.outcome == PullRequestCheckOutcome::RunningAgain)
+        before.waits_for_a_rerun() || checks.any(PullRequestCheck::runs_again)
     }
 
     /// Takes in what the user had run again on this commit. `self` is what GitHub says `now`,
     /// after `before`.
     pub(crate) fn follow_reruns(&mut self, before: &Self, reruns: &Reruns, now: SystemTime) {
+        // For a kept one that was to run again, the new job stands.
+        self.checks
+            .retain(|check| !(check.kept && reruns.has_asked_for(check)));
+        tell_apart(&mut self.checks);
+        // So what is left of those is listed by GitHub as running.
         for check in &mut self.checks {
-            if check.outcome == PullRequestCheckOutcome::RunningAgain
-                && reruns.has_asked_for(&check.name, before)
-            {
+            if check.runs_again() && reruns.has_asked_for(check) {
                 check.outcome = PullRequestCheckOutcome::Running;
             }
         }
@@ -249,13 +262,10 @@ impl Reruns {
         reruns
     }
 
-    /// Whether the user had each check `name` run again that counts as failed in `before`. One
-    /// that failed after that and runs once more is not what the user asked for.
-    fn has_asked_for(&self, name: &str, before: &PullRequestStatus) -> bool {
-        let checks = before.checks.iter();
-        let mut failed =
-            checks.filter(|check| check.name == name && check.outcome.counts_as_failed());
-        failed.all(|check| check.job.is_some_and(|job| self.asked.contains_key(&job)))
+    /// Whether the user had the job of `check` run again. One that failed after that and runs
+    /// once more is not what the user asked for.
+    fn has_asked_for(&self, check: &PullRequestCheck) -> bool {
+        check.job.is_some_and(|job| self.asked.contains_key(&job))
     }
 
     /// Whether a check that was to run again may still start. `status` is what GitHub says

@@ -25,6 +25,7 @@ use serde::{Deserialize, Serialize};
 use crate::Error;
 use crate::bases::is_ancestor;
 use crate::git::git;
+use crate::github::lines;
 use crate::pull_request::{PullRequestState, Push, fetch, lacks_commit};
 use crate::recheck;
 use crate::start::{commit_tree, merge};
@@ -266,7 +267,7 @@ pub(crate) fn update(
         return Ok(Merged::Conflict(UpdateConflict {
             commit: commit.to_owned(),
             built_on,
-            files: merged.files,
+            files: lines(&merged.files),
         }));
     }
     let parents = [commit, built_on.start.as_str()];
@@ -314,7 +315,7 @@ impl Push<'_> {
         let task = store.task(self.id)?;
         for earlier in task.earlier.iter().filter(|earlier| earlier.is_merged()) {
             let status = store.task(earlier.task)?.pull_request_status;
-            let status = status.filter(|status| status.base == self.base);
+            let status = status.filter(|status| status.base.as_git() == self.base);
             let Some(named) = status.and_then(|status| status.base_commit) else {
                 continue;
             };

@@ -13,7 +13,7 @@ use serde_json::json;
 use super::depends_on::depends_on;
 use super::known::{IssueRef, KnownIssue, KnownIssueState, KnownIssueText};
 use crate::Error;
-use crate::github::{Answers, Failure, Part, nullable, unreadable};
+use crate::github::{Answers, Failure, Part, name, nullable, unreadable};
 use crate::text::{plain, plain_line};
 
 /// The names of the parts.
@@ -216,6 +216,7 @@ enum State {
 /// The author is missing if the account was deleted.
 #[derive(Deserialize)]
 struct Author {
+    #[serde(deserialize_with = "name")]
     login: String,
 }
 
@@ -312,3 +313,6 @@ impl NamedEntry {
         })
     }
 }
+
+#[cfg(test)]
+mod tests;

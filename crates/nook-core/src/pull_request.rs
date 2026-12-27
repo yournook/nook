@@ -16,7 +16,9 @@
 //! missing, and a pull request that is open for the branch is used and not opened
 //! twice.
 
+mod alike;
 mod answer;
+mod base;
 pub(crate) mod closing;
 mod end;
 pub(crate) mod event;
@@ -26,6 +28,7 @@ mod malformed;
 mod readiness;
 pub(crate) mod rerun;
 mod status;
+mod succession;
 
 use std::fmt::Write as _;
 use std::path::Path;
@@ -48,8 +51,10 @@ use crate::status::TaskDetails;
 use crate::store::EventStore;
 use crate::task::history::History;
 use crate::task::{Task, TaskId, TaskState};
+use crate::text::plain;
 
 pub(crate) use answer::{BATCH, kept_of_comment, read_statuses, statuses};
+pub use base::BaseBranch;
 pub use closing::{
     AppliedRule, CloseRule, ClosedInQueue, Closing, DropRule, NotDropped, RETRY, RetryComment,
     RuleReport, RuleRetries, WONTFIX,
@@ -67,6 +72,7 @@ pub use status::{
     PullRequestState, PullRequestStatus, PullRequestUnreachable, Review, ReviewVerdict, Rules,
     cut_off, reviews_said,
 };
+pub use succession::CheckSource;
 
 /// How long a push may take. A hook of the repository can run meanwhile.
 const PUSH_TIMEOUT: Duration = Duration::from_mins(10);
@@ -417,8 +423,10 @@ pub(crate) fn fetch(repo: &Path, environment: &Environment, commit: &str) -> Res
     if output.status.success() {
         return Ok(());
     }
-    let said = String::from_utf8_lossy(&output.stderr);
-    Err(failed(without_logins(said.trim())))
+    // The remote writes some of it, and a task that cannot start tells its agent.
+    let said = plain(&String::from_utf8_lossy(&output.stderr));
+    let said: Vec<&str> = said.lines().map(str::trim).collect();
+    Err(failed(without_logins(said.join(" ").trim())))
 }
 
 /// What was asked, how the gates of the run ended that the state is from, and who approved

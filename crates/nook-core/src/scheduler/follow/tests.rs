@@ -16,7 +16,7 @@ use tokio::time::{advance, pause, sleep};
 
 use super::{INTERVAL, Memory};
 use crate::environment::Environment;
-use crate::event::{SignalKind, StateChanged, Verdict};
+use crate::event::{Event, SignalKind, StateChanged, Verdict};
 use crate::paths::NookDir;
 use crate::project::ProjectName;
 use crate::pull_request::{
@@ -45,6 +45,7 @@ mod fix;
 mod issues;
 mod job_log;
 mod label;
+mod names;
 mod one_daemon;
 mod plan_issues;
 mod priority;
@@ -240,12 +241,32 @@ impl Fixture {
         self.store().events(id(1)).unwrap().len()
     }
 
-    /// Starts a conversation about task 1, and returns what the agent was told.
+    /// Starts a conversation about task 1, and returns what the agent was told. By then, all
+    /// that Nook records about its start is recorded.
     async fn talk(&self) -> String {
         let _ = fs::remove_file(self.home.path().join("told"));
+        let agents = |store: &EventStore| {
+            let events = store.events(id(1)).unwrap();
+            let started = events.iter().map(|it| &it.event);
+            started
+                .filter(|it| matches!(it, Event::AgentStarted(_)))
+                .count()
+        };
+        let store = self.store();
+        let before = agents(&store);
         let started = self.scheduler.start_conversation(project(), id(1));
         assert_eq!(started.await.unwrap().state, TaskState::Running);
-        self.told().await
+        let told = self.told().await;
+        // The agent can write before Nook has recorded that it runs.
+        let recorded = move || {
+            (agents(&store) > before)
+                .then_some(())
+                .ok_or("not recorded")
+        };
+        spawn_blocking(move || wait_until(LONG, recorded))
+            .await
+            .unwrap();
+        told
     }
 
     /// Waits until the agent talks, and returns what it was told.
@@ -526,7 +547,7 @@ async fn the_agent_gets_the_comments_and_the_same_pull_request_gets_the_fix() {
     let told = fixture.talk().await;
     assert!(told.contains("Changes were requested by mika."), "{told}");
     assert!(
-        told.contains("mika on code:1:\n\n> Say [31mours.\n> Please."),
+        told.contains("mika on code:1:\n\n> Say ours.\n> Please."),
         "{told}"
     );
     assert!(!told.contains("This is done."), "{told}");

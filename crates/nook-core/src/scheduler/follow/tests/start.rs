@@ -167,7 +167,7 @@ async fn a_change_that_was_merged_into_another_branch_comes_from_its_task() {
     fixture.merge_and_ask(1, Merge::Squash).await;
     let first = fixture.task();
     let elsewhere = PullRequestStatus {
-        base: "release".to_owned(),
+        base: "release".into(),
         ..first.pull_request_status.unwrap()
     };
     let observed = Event::PullRequestObserved(Box::new(elsewhere));

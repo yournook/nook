@@ -18,8 +18,8 @@ use crate::github::GitHub;
 use crate::project::ProjectName;
 use crate::pull_request::rerun::{is_refusal, runs_of};
 use crate::pull_request::{
-    Job, PullRequestCheckOutcome, PullRequestStatus, RerunAnswer, no_open_pull_request,
-    repository_with, take_job_ends,
+    Job, PullRequestCheck, PullRequestCheckOutcome, PullRequestStatus, RerunAnswer,
+    no_open_pull_request, repository_with, take_job_ends,
 };
 use crate::store::EventStore;
 use crate::task::{Task, TaskId};
@@ -32,8 +32,17 @@ const TRIES: u32 = 3;
 pub(super) struct Reading {
     /// The tasks whose jobs are read now.
     tasks: HashSet<(ProjectName, TaskId)>,
-    /// How often each job was asked for in vain.
-    tries: HashMap<(ProjectName, u64), u32>,
+    /// How often each job was asked for in vain, see [`asked_as`].
+    tries: HashMap<Asked, u32>,
+}
+
+/// A job of a project, and whether its check runs again. A job that still runs has not ended,
+/// and that says nothing about it once it has failed.
+type Asked = (ProjectName, u64, bool);
+
+/// What the tries to read the end of the job of `check` count for, if it is a job.
+fn asked_as(project: &ProjectName, check: &PullRequestCheck) -> Option<Asked> {
+    Some((project.clone(), check.job?, check.runs_again()))
 }
 
 impl Scheduler {
@@ -180,15 +189,15 @@ impl Scheduler {
         let mut status = status.clone();
         let mut found = Vec::new();
         let mut failed = None;
-        let mut jobs: Vec<u64> = status.checks.iter().filter_map(|check| check.job).collect();
-        let tries = |job: &u64| {
-            let key = (project.clone(), *job);
-            self.job_ends().tries.get(&key).copied()
-        };
+        let checks = status.checks.iter();
+        let mut jobs: Vec<Asked> = checks
+            .filter_map(|check| asked_as(project, check))
+            .collect();
         // One that cannot be read must not keep the others from it.
-        jobs.sort_by_cached_key(tries);
+        jobs.sort_by_cached_key(|key| self.job_ends().tries.get(key).copied());
         // Each answer has all jobs of a run, so there is one request for each run.
-        for job in jobs {
+        for key in jobs {
+            let job = key.1;
             let lacks_end = |status: &PullRequestStatus| {
                 let mut checks = status.checks.iter();
                 checks.any(|check| check.job == Some(job) && check.lacks_job_end())
@@ -204,7 +213,6 @@ impl Scheduler {
                 Err(error) => failed = Some(error),
             }
             if lacks_end(&status) {
-                let key = (project.clone(), job);
                 *self.job_ends().tries.entry(key).or_default() += 1;
             }
             // Asking for the next one would wait as long. That is for the next round.
@@ -301,9 +309,9 @@ fn lacks_an_end(reading: &Reading, project: &ProjectName, task: &Task) -> bool {
     let checks = { task.pull_request_status.iter() }.flat_map(|status| &status.checks);
     let mut jobs = checks
         .filter(|check| check.lacks_job_end())
-        .filter_map(|check| check.job);
-    jobs.any(|job| {
-        let tries = reading.tries.get(&(project.clone(), job));
+        .filter_map(|check| asked_as(project, check));
+    jobs.any(|key| {
+        let tries = reading.tries.get(&key);
         tries.is_none_or(|&tries| tries < TRIES)
     })
 }

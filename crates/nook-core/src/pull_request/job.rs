@@ -18,8 +18,7 @@ use serde::{Deserialize, Serialize};
 
 use super::status::{PullRequestCheck, PullRequestCheckOutcome};
 use crate::Error;
-use crate::github::{GitHub, nullable, unreadable};
-use crate::text::short_line;
+use crate::github::{GitHub, name, nullable, unreadable};
 
 /// How many jobs GitHub lists on a page at most.
 const PAGE: usize = 100;
@@ -35,6 +34,7 @@ pub struct JobEnd {
     /// What stopped the job, as far as GitHub says it.
     pub how: JobEnded,
     /// The step that did not get to its end, if there is one.
+    #[serde(default, deserialize_with = "crate::github::some_name")]
     pub step: Option<String>,
     /// How long the job ran, in seconds, or `None` if it never got a machine.
     pub seconds: Option<u64>,
@@ -105,7 +105,10 @@ pub(crate) fn take_job_ends(checks: &mut [PullRequestCheck], jobs: &[Job]) {
     for check in checks.iter_mut().filter(|check| check.lacks_job_end()) {
         let job = jobs.iter().find(|job| Some(job.id) == check.job);
         if let Some(end) = job.and_then(|job| job.end(jobs)) {
-            check.outcome = end.outcome();
+            // A failed one may turn out to be cut off. One that runs again stays so.
+            if check.outcome == PullRequestCheckOutcome::Failed {
+                check.outcome = end.outcome();
+            }
             check.job_end = Some(end);
         }
     }
@@ -159,6 +162,8 @@ pub(crate) struct Job {
 
 #[derive(Debug, Clone, Deserialize)]
 struct Step {
+    /// Whoever wrote the workflow chose it, and an agent and a terminal get it.
+    #[serde(deserialize_with = "name")]
     name: String,
     #[serde(deserialize_with = "nullable")]
     conclusion: Option<String>,
@@ -173,8 +178,7 @@ impl Job {
         Some(JobEnd {
             run: self.run_id,
             how,
-            // Whoever wrote the workflow chose it, and an agent and a terminal get it.
-            step: step.map(|step| short_line(&step.name)),
+            step: step.map(|step| step.name.clone()),
             seconds: self.seconds(),
             cut_off_before: self.cut_off_before(all),
         })

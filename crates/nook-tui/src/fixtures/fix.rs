@@ -28,7 +28,7 @@ pub(crate) fn fix_plan(app: &App) -> FixPlan {
         faults.push(match problem {
             Problem::Closed => report(Fault::Closed, &said),
             Problem::Conflict(base) => {
-                let base = base.to_owned();
+                let base = base.to_string();
                 report(Fault::Conflict { base }, &["src/mailer.rs"])
             }
             Problem::ChangesRequested(by) => {

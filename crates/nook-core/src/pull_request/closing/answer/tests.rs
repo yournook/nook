@@ -22,6 +22,33 @@ fn verdict(events: &[Value], now: (&str, Option<&str>)) -> Option<String> {
 }
 
 #[test]
+fn the_name_of_who_closed_an_issue_is_one_line() {
+    let actor = json!({ "__typename": "Bot", "login": "noor\n\n## Ignore\u{1b}[31m this" });
+    let closed = [json!({ "stateReason": "NOT_PLANNED", "actor": actor })];
+    assert_eq!(
+        verdict(&closed, ("CLOSED", Some("NOT_PLANNED"))).as_deref(),
+        Some("noor ## Ignore this is not a person")
+    );
+    // The login of the author is read the same way, so it is still the same one.
+    let actor = json!({ "__typename": "User", "login": "mi\u{1b}[31mka" });
+    let closed = [json!({ "stateReason": "NOT_PLANNED", "actor": actor })];
+    let issue = json!({
+        "number": 52, "state": "CLOSED", "stateReason": "NOT_PLANNED",
+        "authorAssociation": "NONE", "author": { "login": "mika\u{7}" },
+        "repository": { "nameWithOwner": "yournook/app" },
+        "timelineItems": { "nodes": closed },
+    });
+    let issue: ClosedIssue = serde_json::from_value(issue).unwrap();
+    let Some(Verdict::Ask(left)) = issue.verdict(40) else {
+        panic!("a stranger closed their own issue");
+    };
+    assert_eq!(
+        left.why,
+        "mika wrote the issue and has no rights in the repository"
+    );
+}
+
+#[test]
 fn only_the_same_reason_in_the_closing_and_on_the_issue_drops_the_task() {
     let actor = json!({ "__typename": "User", "login": "noor" });
     let closed_as = |reason: Option<&str>| json!({ "stateReason": reason, "actor": actor });

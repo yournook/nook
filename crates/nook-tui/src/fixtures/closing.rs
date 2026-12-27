@@ -2,11 +2,13 @@
 
 use std::time::Duration;
 
+use nook_core::dependency::Holder;
 use nook_core::issue::Issue;
 use nook_core::protocol::{Response, RulePutOff};
 use nook_core::pull_request::{
     AppliedRule, CloseRule, Closing, NotDropped, PullRequestState, RuleReport,
 };
+use nook_core::queue::Turn;
 use nook_core::task::{Task, TaskState};
 
 use super::*;
@@ -45,6 +47,8 @@ fn closed_task(has_issue: bool) -> Task {
 pub(crate) fn queued_and_closed() -> [Task; 2] {
     let mut retries = serde_json::to_value(failed_with_retries(1, None).retries).unwrap();
     retries["began_last"] = true.into();
+    // The retry began, so no other one is planned.
+    retries["stop"]["failure"] = serde_json::Value::Null;
     let held = Task {
         state: TaskState::Queued,
         previous_state: Some(TaskState::Failed),
@@ -65,6 +69,30 @@ pub(crate) fn queued_and_closed() -> [Task; 2] {
         ..held.clone()
     };
     [held, refused]
+}
+
+/// Like [`queued_and_closed`], but each of them has to wait for task 2, which runs, before it can
+/// wait for a slot.
+pub(crate) fn waiting_and_closed() -> [Task; 2] {
+    let mut place = Some(1);
+    queued_and_closed().map(|queued| Task {
+        state: TaskState::Waiting,
+        reason: "a task that it needs is not done".to_owned(),
+        held_back_by: vec![Holder {
+            task: id(2),
+            state: TaskState::Running,
+        }],
+        turn: Some(Box::new(Turn {
+            since: queued.state_since,
+            // The second one never starts, so it has none.
+            place: place.take(),
+            taken_over: None,
+            stuck_behind: Vec::new(),
+            conflict: None,
+            same_files: Vec::new(),
+        })),
+        ..queued
+    })
 }
 
 /// The details of `overview`, about which the rules did what `reports` say.
@@ -129,6 +157,16 @@ pub(crate) fn closing_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static
     let for_both = refused_for(&[label.clone(), not_planned()]);
     let was_refused = vec![report(label.clone(), Some(refused))];
     let [held, stuck] = queued_and_closed();
+    let [held_waiting, stuck_waiting] = waiting_and_closed();
+    let on_the_board = [&held_waiting, &stuck_waiting, &held, &stuck].into_iter();
+    let on_the_board = { (12..).zip(on_the_board) }.map(|(number, overview)| Task {
+        id: id(number),
+        ..overview.clone()
+    });
+    let on_the_board = [task(2, TaskState::Running, "ready", 60)]
+        .into_iter()
+        .chain(on_the_board)
+        .collect();
     let mut put_off = of(&closed_task(true), vec![], "");
     let mut known = results(&closed_task(true));
     let why =
@@ -151,7 +189,16 @@ pub(crate) fn closing_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static
         ("closing-number-refused", of(&for_both, vec![], "P")),
         ("closing-no-issue", of(&closed_task(false), vec![], "")),
         ("closing-queued", of(&held, vec![], "")),
-        ("closing-queued-refused", of(&stuck, was_refused, "")),
+        (
+            "closing-queued-refused",
+            of(&stuck, was_refused.clone(), ""),
+        ),
+        ("closing-waiting", of(&held_waiting, vec![], "")),
+        (
+            "closing-waiting-refused",
+            of(&stuck_waiting, was_refused, ""),
+        ),
+        ("closing-board", app(scheme, on_the_board)),
         ("closing-left", of(&closed_task(true), left(), "k")),
         ("closing-number", of(&closed_task(true), vec![], "P")),
         ("closing-number-left", of(&left_before, left(), "P")),

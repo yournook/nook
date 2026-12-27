@@ -306,6 +306,44 @@ fn what_git_put_aside_keeps_the_worktree_until_the_stash_has_it() {
     fixture.check().unwrap();
 }
 
+/// Whoever cleans, drops, or merges hears what is wrong and what to do.
+#[test]
+fn a_damaged_note_of_what_git_put_aside_keeps_the_worktree_until_a_person_deletes_it() {
+    let fixture = Fixture::new();
+    let begin = format!(
+        "the worktree {} was not removed, because ",
+        fixture.worktree.display()
+    );
+    let refused = || {
+        let git = TaskGit::open(&fixture.worktree, fixture.path("index")).unwrap();
+        let submodules = git.submodules().unwrap();
+        let checked = check(&git, &submodules, &[], Some(fixture.keeper()));
+        let error = checked.unwrap_err();
+        let says = describe(&error);
+        assert!(says.starts_with(&begin), "{says}");
+        assert!(says.ends_with(&format!("; {GIVE_UP}")), "{says}");
+        (matches!(error, Error::Refused { .. }), says)
+    };
+    for sub in [".", "sub"] {
+        let note = fixture.git_dir_of(sub).join("MERGE_AUTOSTASH");
+        fs::write(&note, "").unwrap();
+        let (is_for_a_person, says) = refused();
+        assert!(is_for_a_person, "{says}");
+        let file = canonical(&note);
+        let damaged = format!("the file {} is empty or damaged", file.display());
+        assert!(says.contains(&damaged), "{says}");
+        fs::remove_file(&note).unwrap();
+
+        // A link to itself cannot be read, and that can be over in a moment.
+        symlink("MERGE_AUTOSTASH", &note).unwrap();
+        let (is_for_a_person, says) = refused();
+        assert!(!is_for_a_person, "{says}");
+        assert!(says.contains("MERGE_AUTOSTASH"), "{says}");
+        fs::remove_file(&note).unwrap();
+        fixture.check().unwrap();
+    }
+}
+
 #[test]
 fn what_git_put_aside_is_not_lost_with_a_worktree_whose_directory_is_gone() {
     let fixture = Fixture::new();

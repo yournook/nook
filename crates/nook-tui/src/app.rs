@@ -171,7 +171,8 @@ impl<K: Copy + PartialEq> Board<K> {
         // What only waits for a decision or an answer comes first, a pull request that
         // needs the user among it, then what failed a gate, and then what went wrong.
         columns[Group::NeedsYou.column()].sort_by_key(|(project, _, overview)| {
-            let waits = matches!(overview.state, TaskState::NeedsReview | TaskState::Waiting)
+            let waits = overview.state == TaskState::NeedsReview
+                || overview.state.is_pending()
                 || overview.waits_for_user()
                 || waits_on_pull_request(overview);
             (

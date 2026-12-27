@@ -29,6 +29,7 @@ use super::entry::git_dir_of;
 use super::rest::Keeper;
 use super::submodules::{self, entries_in};
 use crate::Error;
+use crate::error::describe;
 use crate::event::WorktreePrepared;
 use crate::git::{git, listed};
 use crate::prepared::made::LeftOut;
@@ -223,14 +224,19 @@ fn check_commits(
     [git_dir, common_dir]: [&Path; 2],
     branch: &str,
 ) -> Result<(), Error> {
-    if let Some(what) = commits::unfinished(git_dir)? {
+    // What a person can do is said there, because a drop by them can find the same fault.
+    let unclear = |error: Error| {
+        let why = not_removed(worktree, &describe(&error)).to_string();
+        error.reworded(why)
+    };
+    if let Some(what) = commits::unfinished(git_dir).map_err(unclear)? {
         let why = format!(
             "a {what} is not finished in it; finish or abort it, or drop the task yourself if you \
              need nothing of it"
         );
         return Err(Error::refused(not_removed(worktree, &why).to_string()));
     }
-    let lost = commits::only_in(git_dir, common_dir, branch)?;
+    let lost = commits::only_in(git_dir, common_dir, branch).map_err(unclear)?;
     if lost.is_empty() {
         return Ok(());
     }

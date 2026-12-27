@@ -172,6 +172,23 @@ impl fmt::Display for Hold {
     }
 }
 
+/// How the reason begins that says what holds a task back now.
+const WAITS_BECAUSE: &str = "waiting because ";
+
+/// The reason of a task that waits because of `hold`, in the place of the recorded one.
+pub(crate) fn as_reason(hold: &Hold) -> String {
+    format!("{WAITS_BECAUSE}{hold}")
+}
+
+/// What its closed pull request means for the start of a task, if the `reason` that the daemon
+/// gives for it says that.
+#[must_use]
+pub fn by_closing(reason: &str) -> Option<Hold> {
+    let why = reason.strip_prefix(WAITS_BECAUSE)?;
+    let holds = [false, true].map(|is_refused| Hold::ClosedPullRequest { is_refused });
+    holds.into_iter().find(|hold| hold.to_string() == why)
+}
+
 const DISK: &str = "space on the disk";
 const MEMORY: &str = "memory";
 

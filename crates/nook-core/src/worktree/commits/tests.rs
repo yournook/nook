@@ -186,6 +186,70 @@ fn a_commit_that_another_repository_has_and_a_tree_do_not_count() {
     assert_eq!(unfinished(&git_dir).unwrap(), None);
 }
 
+/// Such as after a full disk. `git merge --quit` leaves the file there, so only a person who looks
+/// at it can say that it may go.
+#[test]
+fn a_damaged_note_of_git_is_for_a_person_who_hears_how_to_find_the_commit() {
+    for name in [
+        "MERGE_AUTOSTASH",
+        "rebase-merge/autostash",
+        "rebase-apply/autostash",
+        "ORIG_HEAD",
+    ] {
+        let fixture = with_conflict();
+        let [git_dir, common_dir] = fixture.dirs();
+        stops(&fixture, &["merge", "-q", "--autostash", "theirs"]);
+        let note = git_dir.join("MERGE_AUTOSTASH");
+        let lost = fs::read_to_string(&note).unwrap();
+        let lost = lost.trim();
+        fs::remove_file(note).unwrap();
+        fixture.git(&["reset", "-q", "--hard"]);
+        let _ = fs::remove_file(git_dir.join("ORIG_HEAD"));
+        assert_eq!(fixture.look().unwrap(), Vec::<String>::new());
+
+        let file = git_dir.join(name);
+        fs::create_dir_all(file.parent().unwrap()).unwrap();
+        let nothing = "\0".repeat(lost.len());
+        let longer = format!("{lost}0");
+        for content in [
+            "",
+            "\n",
+            &nothing,
+            &lost[..10],
+            &longer,
+            "ref: refs/heads/task\n",
+        ] {
+            fs::write(&file, content).unwrap();
+            let mut errors = vec![fixture.look().unwrap_err()];
+            // That one is no change that Git put aside.
+            if name == "ORIG_HEAD" {
+                assert_eq!(put_aside(&git_dir, &common_dir).unwrap(), None);
+            } else {
+                errors.push(put_aside(&git_dir, &common_dir).unwrap_err());
+            }
+            for error in errors {
+                assert!(matches!(error, Error::Refused { .. }), "{content:?}");
+                let error = error.to_string();
+                let path = file.display();
+                let begin = format!("the file {path} is empty or damaged, and it can be all that ");
+                assert!(error.starts_with(&begin), "{error}");
+                assert!(error.contains("look for that with git fsck"), "{error}");
+            }
+        }
+
+        // What it says helps.
+        let found = fixture.git(&["fsck"]);
+        let dangling = format!("dangling commit {lost}");
+        assert!(found.contains(&dangling), "{found}");
+        assert_eq!(fixture.git(&["show", &format!("{lost}:other")]), "mine");
+        fixture.git(&["branch", "kept", lost]);
+        fs::remove_file(&file).unwrap();
+        assert_eq!(fixture.look().unwrap(), Vec::<String>::new());
+        assert_eq!(put_aside(&git_dir, &common_dir).unwrap(), None);
+    }
+}
+
+/// The next try can read it.
 #[test]
 fn a_note_of_git_that_cannot_be_read_is_an_error() {
     let fixture = Fixture::new();
@@ -194,18 +258,15 @@ fn a_note_of_git_that_cannot_be_read_is_an_error() {
     fixture.git(&["checkout", "-q", "task"]);
     let [git_dir, common_dir] = fixture.dirs();
     let note = git_dir.join("MERGE_AUTOSTASH");
-    for content in ["", "ref: refs/heads/task\n"] {
-        fs::write(&note, content).unwrap();
-        let error = put_aside(&git_dir, &common_dir).unwrap_err().to_string();
-        assert!(error.contains("does not name a commit"), "{error}");
-    }
 
     fs::write(&note, format!("{commit}\n")).unwrap();
     let (dir, file) = commit.split_at(2);
     for file in [common_dir.join("objects").join(dir).join(file), note] {
         fs::remove_file(&file).unwrap();
         symlink(file.file_name().unwrap(), &file).unwrap();
-        let error = put_aside(&git_dir, &common_dir).unwrap_err().to_string();
+        let error = put_aside(&git_dir, &common_dir).unwrap_err();
+        assert!(!matches!(error, Error::Refused { .. }), "{error}");
+        let error = error.to_string();
         assert!(error.contains("could not use "), "{error}");
     }
 }

@@ -1,0 +1,335 @@
+ nook app  ? help                                                                     2 need you  1/4 running  2 queued
+                     │
+  Projects           │ Queued         2   Working         1   Needs you               2   Ready                      0
+                     │ ────────────────   ─────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────────────
+▌ 1 app              │╭─ · 12 ─ #47 ───╮ ╭─ ⠋ 2 ────── 1m ─╮ ┏━ ? 15 ━ #47 ━━━━━━━ 1m ━┓
+▌   ?2  ▸1  ·2       ││ Delete accoun… │ │ Task number 2   │ ┃ Delete accounts never … ┃
+                     ││ after task 2 … │ │ the agent works │ ┃ PR #40 was closed, and… ┃
+                     │╰────────────────╯ ╰ 2 wait for this ╯ ┗ ·agent ·gates ?you ·PR ━┛
+                     │
+                     │╭─ · 14 ─ #47 ───╮                     ╭─ ? 13 ─ #47 ─────── 1m ─╮
+                     ││ Delete accoun… │                     │ Delete accounts never … │
+                     ││ PR #40 was cl… │                     │ PR #40 was closed, and… │
+                     │╰────────────────╯                     ╰ ·agent ·gates ?you ·PR ─╯
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │╭─ task 15  Delete accounts never confirmed ─────────────────────────────────────────────────────╮
+                     ││ PR #40 was closed, and Nook could not drop the task                                            │
+                     ││                                                                                                │
+                     ││                                                                                                │
+                     ││ issue #47  Delete accounts never confirmed                                                     │
+                     │╰────────────────────────────────────────────────────────────────────────────────────────────────╯
+  + add a project    │
+  space keys   enter open   C change   E edit   D drop   n new   o task
+--- styles
+0:0-0 on panel
+0:1-4 mauve on panel bold
+0:5-5 on panel
+0:6-8 on panel bold
+0:9-9 on panel
+0:10-10 on surface
+0:11-11 yellow on surface bold
+0:12-17 on surface
+0:18-84 on panel
+0:85-85 on yellow
+0:86-86 ink on yellow bold
+0:87-87 on yellow
+0:88-91 ink on yellow bold
+0:92-92 on yellow
+0:93-95 ink on yellow bold
+0:96-96 on yellow
+0:97-97 on panel
+0:98-100 dim on panel
+0:101-101 on panel
+0:102-108 dim on panel
+0:109-110 on panel
+0:111-111 dim on panel
+0:112-112 on panel
+0:113-118 dim on panel
+0:119-119 on panel
+1:21-21 line
+2:2-9 mauve bold
+2:21-21 line
+2:23-28 dim bold
+2:38-38 dim bold
+2:42-48 blue bold
+2:58-58 blue bold
+2:62-66 yellow bold
+2:68-70 yellow bold
+2:86-86 yellow bold
+2:90-94 green bold
+2:117-117 green bold
+3:21-21 line
+3:23-38 dim
+3:42-58 blue
+3:62-86 yellow
+3:90-117 green
+4:0-0 dim on surface
+4:1-1 on surface
+4:2-2 dim on surface
+4:3-3 on surface
+4:4-6 on surface bold
+4:7-20 on surface
+4:21-23 line
+4:25-25 dim bold
+4:27-28 dim
+4:30-30 line
+4:32-34 dim underlined
+4:36-39 line
+4:41-42 line
+4:44-44 blue bold
+4:46-46 dim
+4:48-53 line
+4:55-56 dim
+4:58-59 line
+4:61-62 yellow on surface
+4:63-63 on surface
+4:64-64 yellow on surface bold
+4:65-65 on surface
+4:66-67 dim on surface
+4:68-68 on surface
+4:69-69 yellow on surface
+4:70-70 on surface
+4:71-73 dim on surface underlined
+4:74-74 on surface
+4:75-81 yellow on surface
+4:82-82 on surface
+4:83-84 dim on surface
+4:85-85 on surface
+4:86-87 yellow on surface
+5:0-0 dim on surface
+5:1-2 on surface
+5:3-3 on yellow
+5:4-5 ink on yellow bold
+5:6-6 on yellow
+5:7-7 on surface
+5:8-9 blue on surface
+5:10-11 on surface
+5:12-13 dim on surface
+5:14-20 on surface
+5:21-22 line
+5:39-39 line
+5:41-41 line
+5:59-59 line
+5:61-61 yellow on surface
+5:62-62 on surface
+5:63-68 on surface bold
+5:69-69 on surface
+5:70-77 on surface bold
+5:78-78 on surface
+5:79-83 on surface bold
+5:84-84 on surface
+5:85-85 on surface bold
+5:86-86 on surface
+5:87-87 yellow on surface
+6:21-22 line
+6:24-28 dim
+6:30-33 dim
+6:35-35 dim
+6:37-37 dim
+6:39-39 line
+6:41-41 line
+6:43-45 dim
+6:47-51 dim
+6:53-57 dim
+6:59-59 line
+6:61-61 yellow on surface
+6:62-62 on surface
+6:63-64 yellow on surface
+6:65-65 on surface
+6:66-68 yellow on surface
+6:69-69 on surface
+6:70-72 yellow on surface
+6:73-73 on surface
+6:74-80 yellow on surface
+6:81-81 on surface
+6:82-85 yellow on surface
+6:86-86 on surface
+6:87-87 yellow on surface
+7:21-39 line
+7:41-41 line
+7:43-43 dim
+7:45-48 dim
+7:50-52 dim
+7:54-57 dim
+7:59-59 line
+7:61-61 yellow on surface
+7:62-62 on surface
+7:63-68 dim on surface
+7:69-69 on surface
+7:70-75 dim on surface
+7:76-76 on surface
+7:77-80 yellow on surface bold
+7:81-81 on surface
+7:82-84 dim on surface
+7:85-85 on surface
+7:86-87 yellow on surface
+8:21-21 line
+9:21-23 line
+9:25-25 dim bold
+9:27-28 dim
+9:30-30 line
+9:32-34 dim underlined
+9:36-39 line
+9:61-62 line
+9:64-64 yellow bold
+9:66-67 dim
+9:69-69 line
+9:71-73 dim underlined
+9:75-81 line
+9:83-84 dim
+9:86-87 line
+10:21-22 line
+10:39-39 line
+10:61-61 line
+10:63-68 bold
+10:70-77 bold
+10:79-83 bold
+10:85-85 bold
+10:87-87 line
+11:21-22 line
+11:24-25 dim
+11:27-29 dim
+11:31-33 dim
+11:35-37 dim
+11:39-39 line
+11:61-61 line
+11:63-64 yellow
+11:66-68 yellow
+11:70-72 yellow
+11:74-80 yellow
+11:82-85 yellow
+11:87-87 line
+12:21-39 line
+12:61-61 line
+12:63-68 dim
+12:70-75 dim
+12:77-80 yellow bold
+12:82-84 dim
+12:86-87 line
+13:21-21 line
+14:21-21 line
+15:21-21 line
+16:21-21 line
+17:21-21 line
+18:21-21 line
+19:21-21 line
+20:21-21 line
+21:21-21 line
+22:21-21 line
+23:21-21 line
+24:21-21 line
+25:21-21 line
+26:21-21 line
+26:22-23 yellow on panel
+26:24-24 on panel
+26:25-28 yellow on panel bold
+26:29-29 on panel
+26:30-31 yellow on panel bold
+26:32-33 on panel
+26:34-39 yellow on panel bold
+26:40-40 on panel
+26:41-48 yellow on panel bold
+26:49-49 on panel
+26:50-54 yellow on panel bold
+26:55-55 on panel
+26:56-64 yellow on panel bold
+26:65-65 on panel
+26:66-119 yellow on panel
+27:21-21 line
+27:22-22 yellow on panel
+27:23-23 on panel
+27:24-25 yellow on panel
+27:26-26 on panel
+27:27-29 yellow on panel
+27:30-30 on panel
+27:31-33 yellow on panel
+27:34-34 on panel
+27:35-41 yellow on panel
+27:42-42 on panel
+27:43-45 yellow on panel
+27:46-46 on panel
+27:47-50 yellow on panel
+27:51-51 on panel
+27:52-56 yellow on panel
+27:57-57 on panel
+27:58-60 yellow on panel
+27:61-61 on panel
+27:62-65 yellow on panel
+27:66-66 on panel
+27:67-69 yellow on panel
+27:70-70 on panel
+27:71-74 yellow on panel
+27:75-118 on panel
+27:119-119 yellow on panel
+28:21-21 line
+28:22-22 yellow on panel
+28:23-118 on panel
+28:119-119 yellow on panel
+29:21-21 line
+29:22-22 yellow on panel
+29:23-118 on panel
+29:119-119 yellow on panel
+30:21-21 line
+30:22-22 yellow on panel
+30:23-23 on panel
+30:24-28 blue on panel underlined
+30:29-29 on panel
+30:30-32 blue on panel underlined
+30:33-34 on panel
+30:35-40 dim on panel
+30:41-41 on panel
+30:42-49 dim on panel
+30:50-50 on panel
+30:51-55 dim on panel
+30:56-56 on panel
+30:57-65 dim on panel
+30:66-118 on panel
+30:119-119 yellow on panel
+31:21-21 line
+31:22-119 yellow on panel
+32:2-2 dim
+32:4-6 dim
+32:8-8 dim
+32:10-16 dim
+32:21-21 line
+33:0-0 on panel
+33:1-1 on surface
+33:2-6 yellow on surface bold
+33:7-12 on surface
+33:13-13 on panel
+33:14-14 on surface
+33:15-19 yellow on surface bold
+33:20-25 on surface
+33:26-26 on panel
+33:27-27 on surface
+33:28-28 yellow on surface bold
+33:29-36 on surface
+33:37-37 on panel
+33:38-38 on surface
+33:39-39 yellow on surface bold
+33:40-45 on surface
+33:46-46 on panel
+33:47-47 on surface
+33:48-48 yellow on surface bold
+33:49-54 on surface
+33:55-55 on panel
+33:56-56 on surface
+33:57-57 yellow on surface bold
+33:58-62 on surface
+33:63-63 on panel
+33:64-64 on surface
+33:65-65 yellow on surface bold
+33:66-71 on surface
+33:72-119 on panel

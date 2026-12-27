@@ -1,6 +1,6 @@
 use std::num::NonZeroUsize;
 
-use super::{Hold, Limits, warning};
+use super::{Hold, Limits, by_closing, warning};
 use crate::event::TaskCreated;
 use crate::queue::{Priority, Reschedule};
 use crate::room::{Place, ShortDisk};
@@ -270,6 +270,20 @@ fn in_a_stopped_project_nothing_starts_and_afterwards_all_go_on_in_their_order()
     assert_eq!(hold, None);
     let started: Vec<_> = std::iter::from_fn(|| project.start()).collect();
     assert_eq!(started, [3, 2, 4]);
+}
+
+#[test]
+fn a_client_finds_in_the_reason_only_what_the_closed_pull_request_means() {
+    for is_refused in [false, true] {
+        let by_rule = Hold::ClosedPullRequest { is_refused };
+        let reason = super::as_reason(&by_rule);
+        assert_eq!(reason, format!("waiting because {by_rule}"));
+        assert_eq!(by_closing(&by_rule.to_string()), None);
+        assert_eq!(by_closing(&reason), Some(by_rule));
+    }
+    for other in [Hold::Memory, Hold::Stopped, Hold::Others] {
+        assert_eq!(by_closing(&super::as_reason(&other)), None);
+    }
 }
 
 #[test]

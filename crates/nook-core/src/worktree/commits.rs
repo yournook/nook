@@ -47,6 +47,9 @@ const UNFINISHED: [(&str, &str); 7] = [
     ("BISECT_LOG", "bisect"),
 ];
 
+/// How long the name of a commit is, with SHA-1 and with SHA-256.
+const HASH_LENGTHS: [usize; 2] = [40, 64];
+
 /// How many commits an error names at most.
 const MAX_NAMED: &str = "--max-count=10";
 
@@ -118,14 +121,20 @@ pub(super) fn put_aside(git_dir: &Path, common_dir: &Path) -> Result<Option<Stri
 }
 
 /// The commit that `name` in `git_dir` has, if the repository `common_dir` still has it.
+///
+/// # Errors
+///
+/// Fails if nobody can tell. That is [`Error::Refused`] if the file is damaged, because the next
+/// try would find the same.
 fn noted_as(name: &str, git_dir: &Path, common_dir: &Path) -> Result<Option<String>, Error> {
     let file = git_dir.join(name);
     let commit = match read_if_exists(&file)? {
         Some(content) => {
             let commit = String::from_utf8_lossy(content.trim_ascii()).into_owned();
-            if commit.is_empty() || !commit.bytes().all(|byte| byte.is_ascii_hexdigit()) {
-                let why = format!("{} does not name a commit", file.display());
-                return Err(Error::other(why));
+            // Git would take the start of a hash for one that is gone.
+            let is_whole = HASH_LENGTHS.contains(&commit.len());
+            if !is_whole || !commit.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+                return Err(Error::refused(damaged(&file)));
             }
             // Git takes an object that it cannot read for one that is gone.
             let (dir, rest) = commit.split_at(commit.len().min(2));
@@ -137,6 +146,18 @@ fn noted_as(name: &str, git_dir: &Path, common_dir: &Path) -> Result<Option<Stri
     };
     let commit = format!("{commit}^{{commit}}");
     git_of(git_dir, &["rev-parse", "--verify", "--quiet", &commit]).line()
+}
+
+/// Says that `file`, in which Git notes a commit, names none, as after a full disk, and what a
+/// person can do. It stays so until they do.
+fn damaged(file: &Path) -> String {
+    let file = file.display();
+    format!(
+        "the file {file} is empty or damaged, and it can be all that named a commit with changes; \
+         look for that with git fsck, which calls it a dangling commit, and with git show \
+         <commit>, keep it with git branch <name> <commit>, and then delete the file, or delete it \
+         at once if you need nothing of it"
+    )
 }
 
 /// What Git has begun in the worktree of `git_dir` and not finished, such as a merge.

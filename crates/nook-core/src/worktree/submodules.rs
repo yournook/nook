@@ -204,7 +204,9 @@ fn check_in(
     let git_dir = canonical(git_dir);
     let stays = |why: &str| Error::refused(not_removed(worktree, why).to_string());
     let unclear = |why: String| not_removed(worktree, &format!("{why}; {GIVE_UP}"));
-    if let Some(commit) = commits::put_aside(&git_dir, common_dir)? {
+    let aside = commits::put_aside(&git_dir, common_dir);
+    let aside = aside.map_err(|error| error.reworded(unclear(describe(&error)).to_string()))?;
+    if let Some(commit) = aside {
         return Err(stays(&format!(
             "git merge or git rebase put changes aside in it, and only the commit {commit} has \
              them; keep them with git branch <name> {commit}, or move them to the stash with git \

@@ -5,13 +5,15 @@ use std::num::NonZeroUsize;
 
 use super::*;
 use crate::hold::{Hold, Limits};
+use crate::queue::Reschedule;
+use crate::store::fixture::change;
 
 const HELD: &str = "its pull request was closed, and a rule may drop the task";
 const REFUSED: &str =
     "its pull request was closed, and Nook could not drop the task, so you decide";
 
-/// Runs until the test has [freed](Fixture::free_the_slot) the only slot.
-const HOLDS_THE_SLOT: &str = r#". "$home/hold""#;
+/// Runs until the test has [freed](Fixture::free_the_slot) the only slot, and passes then.
+const HOLDS_THE_SLOT: &str = r#". "$home/hold"; echo held > held"#;
 
 impl Fixture {
     /// Task 1, which Nook wants to resume and which waits for the only slot. Task 2 has that. The
@@ -78,6 +80,20 @@ impl Fixture {
         let tasks = self.scheduler.tasks(&project()).await.unwrap();
         let told = tasks.iter().find(|task| task.id == id(1)).unwrap();
         assert_eq!(told.reason, format!("waiting because {why}"));
+    }
+
+    /// Checks that task 1, whose drop was refused, is not the next one, and that its reason says
+    /// why.
+    async fn assert_never_starts(&self) {
+        let state = self.task().state;
+        self.start_what_can().await;
+        assert_eq!(self.task().state, state);
+        let tasks = self.scheduler.tasks(&project()).await.unwrap();
+        let next = self.scheduler.next_of(&project(), &tasks).await.unwrap();
+        assert_eq!(next, None);
+        let told = tasks.iter().find(|task| task.id == id(1)).unwrap();
+        assert_eq!(told.reason, format!("waiting because {REFUSED}"));
+        assert_eq!(told.turn.as_ref().unwrap().place, None);
     }
 
     /// Checks that a round lets task 1 run, and that this decides nothing about its pull request.
@@ -245,7 +261,7 @@ async fn a_queued_task_whose_drop_was_refused_never_starts_and_needs_a_person() 
             fixture.start_another_daemon();
             fixture.round().await;
         }
-        fixture.assert_held(REFUSED).await;
+        fixture.assert_never_starts().await;
         let task = fixture.task();
         let needs = format!("{:?}", task.needs_from_person());
         assert!(needs.contains("Closed"), "{needs}");
@@ -255,6 +271,161 @@ async fn a_queued_task_whose_drop_was_refused_never_starts_and_needs_a_person() 
     let scheduler = &fixture.scheduler;
     scheduler.drop_task(project(), id(1), None).await.unwrap();
     assert_eq!(fixture.task().state, TaskState::Dropped);
+}
+
+/// Who gives up a task.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum By {
+    Rule,
+    Drop,
+    Clean,
+}
+
+impl Fixture {
+    /// Lets task 1 wait for task 2.
+    async fn let_wait(&self) {
+        let change = Reschedule {
+            after: vec![id(2)],
+            ..Reschedule::default()
+        };
+        let changed = self.scheduler.change_task(project(), id(1), change);
+        changed.await.unwrap();
+    }
+
+    /// Gives task 1 up, and lets `meanwhile` move task 2 during the teardown, which moves task 1
+    /// from `from` to `to`.
+    async fn give_up(&self, by: By, [from, to]: [TaskState; 2], meanwhile: [TaskState; 2]) {
+        let other = self.store().task(id(2)).unwrap();
+        assert_eq!(self.task().state, from, "{}: {}", other.state, other.reason);
+        let (tears, torn) = (
+            self.home.path().join("tears"),
+            self.home.path().join("torn"),
+        );
+        let mut store = self.store();
+        let move_the_other = spawn_blocking(move || {
+            wait_until(LONG, || fs::metadata(&tears));
+            let [was, is] = meanwhile;
+            store.change_state(id(2), change(was, is, "test")).unwrap();
+            let state = store.task(id(1)).unwrap().state;
+            // Also if that is not what the test wants, or the teardown would never end.
+            fs::write(torn, "").unwrap();
+            state
+        });
+        match by {
+            By::Rule => self.drop_by_the_label().await,
+            By::Drop => {
+                let dropped = self.scheduler.drop_task(project(), id(1), None);
+                dropped.await.unwrap();
+            }
+            By::Clean => {
+                self.scheduler.clean(project(), id(1)).await.unwrap();
+            }
+        }
+        let ran = self.home.path().join("tears").exists();
+        assert!(ran, "{by:?} {from}: {}", self.put_off().await);
+        assert_eq!(move_the_other.await.unwrap(), to);
+    }
+
+    async fn until_the_other_is(&self, state: TaskState) {
+        let store = self.store();
+        let is_there = move || {
+            wait_until(LONG, || {
+                let task = store.task(id(2)).unwrap();
+                (task.state == state).then_some(()).ok_or(task.state)
+            });
+        };
+        spawn_blocking(is_there).await.unwrap();
+    }
+}
+
+// The states Waiting and Queued come from other tasks, which end whenever they want.
+
+#[tokio::test]
+async fn a_rule_drops_a_task_that_another_one_moves_in_the_queue_during_the_teardown() {
+    assert_given_up_although_it_moves(By::Rule).await;
+}
+
+#[tokio::test]
+async fn a_person_drops_a_task_that_another_one_moves_in_the_queue_during_the_teardown() {
+    assert_given_up_although_it_moves(By::Drop).await;
+}
+
+#[tokio::test]
+async fn a_person_cleans_a_task_that_another_one_moves_in_the_queue_during_the_teardown() {
+    assert_given_up_although_it_moves(By::Clean).await;
+}
+
+async fn assert_given_up_although_it_moves(by: By) {
+    use TaskState::{Cleaned, Dropped, Passed, Queued, Running, Waiting};
+    for [from, to] in [[Waiting, Queued], [Queued, Waiting]] {
+        let fixture = Fixture::queued().await;
+        let meanwhile = if from == Waiting {
+            fixture.until_the_other_is(Running).await;
+            [Running, Passed]
+        } else {
+            fixture.free_the_slot().await;
+            // Somebody lets the agent do it again.
+            [Passed, Running]
+        };
+        fixture.let_wait().await;
+        let torn = wait_until_exists("\"HOME/torn\"");
+        fixture.set_teardown(&format!("touch HOME/tears; {torn}"));
+        fixture.label();
+        // Only a drop keeps what was not committed.
+        if by != By::Clean {
+            fixture.leave_something();
+        }
+        fixture.give_up(by, [from, to], meanwhile).await;
+
+        let task = fixture.task();
+        let expected = if by == By::Clean { Cleaned } else { Dropped };
+        assert_eq!(task.state, expected, "{by:?} {from}: {}", task.reason);
+        assert_eq!(task.previous_state, Some(to));
+        assert!(!task.worktree.exists());
+        if by != By::Clean {
+            let left = fixture.repo.git(&["show", "nook/1:left"]);
+            assert_eq!(left, "not committed");
+        }
+        let dropped = format!("dropped by a rule: {BY_LABEL}");
+        let rules: &[String] = if by == By::Rule { &[dropped] } else { &[] };
+        assert_eq!(fixture.rules().await, rules, "{by:?} {from}");
+        assert_eq!(fixture.put_off().await, "");
+        // The slot is not needed anymore, whoever has it.
+        fs::write(fixture.home.path().join("go"), "").unwrap();
+    }
+}
+
+#[tokio::test]
+async fn a_task_that_waits_for_another_one_says_too_that_a_rule_may_drop_it() {
+    let mut fixture = Fixture::queued().await;
+    fixture.until_the_other_is(TaskState::Running).await;
+    fixture.let_wait().await;
+    assert_eq!(fixture.task().state, TaskState::Waiting);
+    let told = || async {
+        let tasks = fixture.scheduler.tasks(&project()).await.unwrap();
+        let task = tasks.into_iter().find(|task| task.id == id(1)).unwrap();
+        (task.reason, fixture.next().await)
+    };
+    let waits = "waits for task 2 (running)";
+    let (reason, next) = told().await;
+    assert_eq!(reason, format!("waiting because {HELD}"));
+    assert_eq!(next, (id(1), format!("{waits}; {HELD}")));
+
+    // GitHub answers that no rule asks for the drop.
+    fixture.round().await;
+    let tasks = fixture.scheduler.tasks(&project()).await.unwrap();
+    let task = tasks.into_iter().find(|task| task.id == id(1)).unwrap();
+    assert!(!task.reason.contains("pull request"), "{}", task.reason);
+    assert_eq!(fixture.next().await, (id(1), waits.to_owned()));
+
+    // The drop is refused, and then it is not the next one, whatever becomes of task 2.
+    git(&fixture.task().worktree, &["worktree", "lock", "."]);
+    fixture.assert_refused("it is locked").await;
+    assert_eq!(fixture.task().state, TaskState::Waiting);
+    fixture.assert_never_starts().await;
+    fixture.free_the_slot().await;
+    assert_eq!(fixture.task().state, TaskState::Queued);
+    fixture.assert_never_starts().await;
 }
 
 #[tokio::test]

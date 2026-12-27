@@ -56,6 +56,9 @@ pub(crate) fn fold_unarranged(
             | Event::BlockersChanged(_)
             | Event::PriorityChanged(_)
             | Event::StartConflicted(_)
+            // They say whether a closed pull request keeps a task from its start for good.
+            | Event::PullRequestObserved(_)
+            | Event::NotDropped(_)
     )
 }
 

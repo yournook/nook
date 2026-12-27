@@ -1,0 +1,108 @@
+ nook app  ? help                             2 need you  1/4 running  2 queued
+ Needs you 2
+ ▌? 15 ─ #47 Delete accounts never confi… PR #40 was closed, and Nook could… 1m
+  ? 13 ─ #47 Delete accounts never confi… PR #40 was closed, and Nook could… 1m
+ Working 1
+  ⠋  2  Task number 2                     the agent works · 2 wait for this  1m
+ Queued 2
+  · 12 ─ #47 Delete accounts never confi… after task 2 · PR #40 was closed,… 1m
+  · 14 ─ #47 Delete accounts never confi… PR #40 was closed, and it starts … 1m
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  space keys   enter open   C change   E edit   D drop   n new   o task
+--- styles
+0:1-4 bold
+0:6-8 bold
+0:11-11 bold
+0:45-45 reversed
+0:46-46 bold | reversed
+0:47-47 reversed
+0:48-51 bold | reversed
+0:52-52 reversed
+0:53-55 bold | reversed
+0:56-56 reversed
+0:58-60 dim
+0:62-68 dim
+0:71-71 dim
+0:73-78 dim
+1:1-5 bold
+1:7-9 bold
+1:11-11 dim
+2:2-2 bold
+2:4-5 dim
+2:7-7 dim
+2:9-11 dim | underlined
+2:13-18 bold
+2:20-27 bold
+2:29-33 bold
+2:35-40 bold
+2:77-78 dim
+3:2-2 bold
+3:4-5 dim
+3:7-7 dim
+3:9-11 dim | underlined
+3:13-18 bold
+3:20-27 bold
+3:29-33 bold
+3:35-40 bold
+3:77-78 dim
+4:1-7 bold
+4:9-9 dim
+5:2-2 bold
+5:5-5 dim
+5:42-44 dim
+5:46-50 dim
+5:52-56 dim
+5:58-58 dim
+5:60-60 dim
+5:62-65 dim
+5:67-69 dim
+5:71-74 dim
+5:77-78 dim
+6:1-6 bold | dim
+6:8-8 dim
+7:2-2 bold | dim
+7:4-5 dim
+7:7-7 dim
+7:9-11 dim | underlined
+7:42-46 dim
+7:48-51 dim
+7:53-53 dim
+7:55-55 dim
+7:57-58 dim
+7:60-62 dim
+7:64-66 dim
+7:68-75 dim
+7:77-78 dim
+8:2-2 bold | dim
+8:4-5 dim
+8:7-7 dim
+8:9-11 dim | underlined
+8:42-43 dim
+8:45-47 dim
+8:49-51 dim
+8:53-59 dim
+8:61-63 dim
+8:65-66 dim
+8:68-73 dim
+8:75-75 dim
+8:77-78 dim
+23:2-6 bold
+23:15-19 bold
+23:28-28 bold
+23:39-39 bold
+23:48-48 bold
+23:57-57 bold
+23:65-65 bold

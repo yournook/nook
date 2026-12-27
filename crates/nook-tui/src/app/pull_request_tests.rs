@@ -52,6 +52,26 @@ fn a_pull_request_that_needs_the_user_sorts_with_the_decisions_before_what_faile
 }
 
 #[test]
+fn a_task_whose_drop_was_refused_sorts_with_the_decisions_while_it_waits_or_is_queued() {
+    let [_, queued] = queued_and_closed();
+    let [_, waiting] = waiting_and_closed();
+    let tasks = vec![
+        Task {
+            id: id(3),
+            ..queued
+        },
+        Task {
+            id: id(4),
+            ..waiting
+        },
+        task(5, TaskState::Failed, "test: exit code 1", 60),
+    ];
+    let app = app(Scheme::Plain, tasks);
+    let board = app.spaces.shown().board();
+    assert_eq!(ids(&board, Group::NeedsYou), [4, 3, 5]);
+}
+
+#[test]
 fn the_head_counts_a_pull_request_that_needs_the_user_and_tab_reaches_it() {
     let mut app = app(Scheme::Plain, mixed());
     let screen = text(&render(&mut app, 120, 34));

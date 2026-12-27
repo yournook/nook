@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 use std::time::UNIX_EPOCH;
 
 use super::samples::{queued_and_closed, sample_label, sample_not_dropped};
-use super::{CloseRule, Closing, NotDropped, PullRequestState, PullRequestStatus};
+use super::{CloseRule, ClosedInQueue, Closing, NotDropped, PullRequestState, PullRequestStatus};
 use crate::event::{Event, PullRequest, RecordedEvent, Retry, StateChanged};
 use crate::hold::Hold;
 use crate::issue::Issue;
@@ -214,6 +214,37 @@ fn a_queued_task_is_held_until_no_rule_asks_for_its_drop_and_for_good_after_a_re
     };
     let stopped = after(&failed, Event::NotDropped(left));
     assert!(!stopped.is_left_in_the_queue());
+}
+
+/// Which of the two states it has comes from other tasks, and changes nothing about this.
+#[test]
+fn what_the_close_means_for_a_start_is_the_same_while_other_tasks_come_first() {
+    let [held, refused] = queued_and_closed();
+    for (queued, means) in [
+        (&held, ClosedInQueue::Held),
+        (&refused, ClosedInQueue::Refused),
+    ] {
+        let waiting = changed(queued, Trigger::DependencyOpen, None);
+        assert_eq!(waiting.state, TaskState::Waiting);
+        for task in [queued, &waiting] {
+            let state = task.state;
+            assert_eq!(task.closed_in_queue(), Some(means), "{state}");
+            let is_refused = means == ClosedInQueue::Refused;
+            assert_eq!(task.is_left_in_the_queue(), is_refused, "{state}");
+            let by_rule = Some(Hold::ClosedPullRequest { is_refused });
+            assert_eq!(task.held_by_rule(&BTreeSet::new()), by_rule, "{state}");
+            let open = told(task, PullRequestState::Open);
+            assert_eq!(open.closed_in_queue(), None, "{state}");
+        }
+    }
+    // Nothing waits here, or a person wants it.
+    let failed = closed(TaskState::Failed);
+    assert_eq!(failed.closed_in_queue(), None);
+    let by_a_person = changed(&failed, Trigger::RetryAtLimit, Some(retry(false)));
+    let open = told(&by_a_person, PullRequestState::Open);
+    let closed_later = told(&open, PullRequestState::Closed);
+    assert!(closed_later.closing.is_some());
+    assert_eq!(closed_later.closed_in_queue(), None);
 }
 
 #[test]

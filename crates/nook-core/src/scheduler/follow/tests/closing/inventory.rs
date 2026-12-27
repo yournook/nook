@@ -386,6 +386,44 @@ async fn what_a_merge_put_aside_is_left_to_a_person_who_can_get_it_back() {
     assert_eq!(fixture.repo.git(&["rev-parse", "stash"]), commit);
 }
 
+/// Such as after a full disk. The next try would find the same.
+#[tokio::test]
+async fn a_damaged_note_of_what_git_put_aside_is_left_to_a_person_who_can_delete_it() {
+    for name in ["MERGE_AUTOSTASH", "ORIG_HEAD"] {
+        let mut fixture = Fixture::closed().await;
+        let note = fixture.git_dir().join(name);
+        let _ = fs::remove_file(&note);
+        // What cannot be read now is tried again.
+        symlink(name, &note).unwrap();
+        fixture.label();
+        fixture.assert_put_off("was not removed, because ").await;
+        fs::remove_file(&note).unwrap();
+
+        fs::write(&note, "").unwrap();
+        fixture
+            .assert_refused_and_untouched("was not removed")
+            .await;
+        let rules = fixture.rules().await;
+        let damaged = format!("{name} is empty or damaged, and it can be all that named a commit");
+        assert!(rules[0].contains(&damaged), "{rules:?}");
+        assert!(
+            rules[0].contains("or delete it at once if you need nothing of it"),
+            "{rules:?}"
+        );
+
+        let scheduler = fixture.scheduler.clone();
+        if name == "MERGE_AUTOSTASH" {
+            let dropped = scheduler.drop_task(project(), id(1), None).await;
+            let error = describe(&dropped.unwrap_err());
+            assert!(error.contains("was not removed"), "{error}");
+            assert!(error.contains(&damaged), "{error}");
+            fs::remove_file(&note).unwrap();
+        }
+        scheduler.drop_task(project(), id(1), None).await.unwrap();
+        assert_eq!(fixture.task().state, TaskState::Dropped);
+    }
+}
+
 /// The commit of the drop ends the merge, and with that Git brings back what it put aside.
 #[tokio::test]
 async fn a_person_who_drops_a_task_in_a_merge_with_changes_keeps_what_was_put_aside() {

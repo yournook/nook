@@ -195,6 +195,37 @@ fn a_queued_task_whose_pull_request_was_closed_says_whether_it_still_starts() {
 }
 
 #[test]
+fn a_waiting_task_whose_pull_request_was_closed_says_whether_it_still_starts() {
+    let [held, refused] = waiting_and_closed();
+    let said = "after task 2 · PR #40 was closed, and it starts only if no rule drops the task";
+    assert_eq!(reason(&held, here()), said);
+    assert_eq!(fit_reason(&held, here(), 100, true), said);
+    assert_eq!(Standing::of(&held).group, Some(Group::Queued));
+    assert_eq!(steps(&held), "·agent ·gates ·you ·PR");
+
+    let said = "PR #40 was closed, and Nook could not drop the task";
+    assert_eq!(reason(&refused, here()), said);
+    assert_eq!(fit_reason(&refused, here(), 100, true), said);
+    assert_eq!(Standing::of(&refused).group, Some(Group::NeedsYou));
+    assert_eq!(Standing::of(&refused).mark, Mark::Still("?"));
+    assert_eq!(steps(&refused), "·agent ·gates ?you ·PR");
+
+    // What it waits for needs a person, and that comes before a rule that may drop it.
+    let behind = |closed: &Task| Task {
+        held_back_by: stuck(12, (1, TaskState::Dropped)).held_back_by,
+        turn: stuck(12, (1, TaskState::Dropped)).turn,
+        ..closed.clone()
+    };
+    let is_stuck = behind(&held);
+    assert_eq!(reason(&is_stuck, here()), "waits for task 1 (dropped)");
+    let fitted = fit_reason(&is_stuck, here(), 36, true);
+    assert_eq!(fitted, "task 1 was dropped");
+    assert_eq!(Standing::of(&is_stuck).group, Some(Group::NeedsYou));
+    // The refused drop is what a person has to end, also if they free it.
+    assert_eq!(reason(&behind(&refused), here()), said);
+}
+
+#[test]
 fn the_title_is_the_first_line_of_the_prompt_that_is_not_empty_else_the_branch() {
     let with = |prompt: Option<&str>| Task {
         prompt: prompt.map(str::to_owned),

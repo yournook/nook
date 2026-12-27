@@ -6,7 +6,7 @@
 use nook_client::text::one_line;
 use nook_core::event::Verdict;
 use nook_core::fix::{Fault, FixPlan};
-use nook_core::hold;
+use nook_core::hold::{self, Hold};
 use nook_core::limit::{self, GateLimit};
 use nook_core::note_issue::IssueDraft;
 use nook_core::pattern::PathPattern;
@@ -1652,13 +1652,17 @@ fn more_time(text: &str) -> Result<Vec<GateLimit>, String> {
         .collect()
 }
 
-/// Why the new `task` waits: for the same files as one that runs, or `for_what`.
+/// Why the `task` waits: because of its closed pull request, for the same files as one that runs, or
+/// `for_what`.
 fn why_it_waits(task: &TaskReport, for_what: &str) -> String {
-    let hold = task.turn.as_deref().and_then(Turn::same_files_hold);
-    hold.map_or_else(
-        || format!("for {for_what}"),
-        |hold| format!("because {hold}"),
-    )
+    const HELD: Hold = Hold::ClosedPullRequest { is_refused: false };
+    let same_files = || task.turn.as_deref().and_then(Turn::same_files_hold);
+    match hold::by_closing(&task.reason).or_else(same_files) {
+        None => format!("for {for_what}"),
+        // The others come first, and then a rule can still drop it.
+        Some(HELD) if task.state == TaskState::Waiting => format!("for {for_what}; {HELD}"),
+        Some(hold) => format!("because {hold}"),
+    }
 }
 
 /// What a task that does not run yet waits for.

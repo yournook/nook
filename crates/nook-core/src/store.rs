@@ -755,7 +755,9 @@ impl EventStore {
     ///
     /// The store does not judge whether the transition is allowed; it only
     /// checks that the task is still in `change.from`, so that a change made
-    /// from an outdated view of the task is rejected.
+    /// from an outdated view of the task is rejected. Only a task that is given up before it
+    /// starts can have moved between Waiting and Queued meanwhile. The change is then recorded
+    /// from the state in which it is now.
     ///
     /// # Errors
     ///
@@ -846,7 +848,12 @@ impl EventStore {
     ) -> Result<Task, Error> {
         let task = self.append(|tasks| {
             let task = tasks.task(id)?;
-            let change = init(tasks)?;
+            let mut change = init(tasks)?;
+            // Which of the two it is comes from other tasks, and they end also while the worktree
+            // of this one is removed. Whoever gives it up means both.
+            if task.state.is_pending() && change.from.is_pending() && change.to.is_closed() {
+                change.from = task.state;
+            }
             if task.state != change.from {
                 return Err(Error::other(format!(
                     "task {id} is {}, not {}",

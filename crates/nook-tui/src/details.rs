@@ -19,7 +19,7 @@ use nook_core::limit;
 use nook_core::note::NOTE_LEFT;
 use nook_core::project::ProjectName;
 use nook_core::pull_request::{
-    CiRerun, Comment, DropRule, Mergeability, NotDropped, Problem, PullRequestCheck,
+    CiRerun, ClosedInQueue, Comment, DropRule, Mergeability, NotDropped, Problem, PullRequestCheck,
     PullRequestCheckOutcome, PullRequestState, PullRequestStatus, PullRequestUnreachable,
     Readiness, ReviewVerdict, cut_off, reviews_said,
 };
@@ -29,7 +29,7 @@ use nook_core::status::{
 use nook_core::task::{Task, TaskId, TaskState};
 
 use crate::asked;
-use crate::card::{Standing, has_other_commits, reason, waits_on_pull_request};
+use crate::card::{Standing, closed_in_queue, has_other_commits, reason, waits_on_pull_request};
 use crate::dialog::silence;
 use crate::doc::{Breaks, Doc, Kind, LineKind, Pager};
 use crate::motion::Mark;
@@ -795,7 +795,13 @@ fn name_and_next(overview: &Task) -> (&'static str, String) {
     } else {
         "retry runs the agent"
     };
+    let closed = closed_in_queue(overview);
     let (name, next) = match overview.state {
+        _ if closed == Some(ClosedInQueue::Refused) => ("stuck", "D drops it"),
+        TaskState::Waiting if closed.is_some() => {
+            ("waiting", "next: the agent, or a rule drops it")
+        }
+        TaskState::Queued if closed.is_some() => ("queued", "next: the agent, or a rule drops it"),
         TaskState::Waiting if overview.waits_for_not_planned() => {
             ("stuck", "drop it, or unblock its issue on GitHub")
         }
@@ -806,10 +812,6 @@ fn name_and_next(overview: &Task) -> (&'static str, String) {
             ("stuck", "correct one of them, or free it with C")
         }
         TaskState::Waiting => ("waiting", "next: the agent, once they are done"),
-        TaskState::Queued if overview.is_left_in_the_queue() => ("stuck", "D drops it"),
-        TaskState::Queued if overview.waits_for_a_rule() => {
-            ("queued", "next: the agent, or a rule drops it")
-        }
         TaskState::Queued => ("queued", "next: the agent"),
         TaskState::Running if overview.waits_for_user() => (WAITS_FOR_YOU, "i goes on talking"),
         TaskState::Running if overview.interactive => ("talking with you", "next: the gates"),

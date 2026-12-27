@@ -3,6 +3,7 @@
 use clap::builder::{PossibleValuesParser, TypedValueParser as _};
 use clap::{ArgGroup, Args};
 use nook_core::dependency;
+use nook_core::hold::{self, Hold};
 use nook_core::protocol::Request;
 use nook_core::queue::{Priority, Reschedule};
 use nook_core::status::TaskReport;
@@ -71,18 +72,27 @@ pub fn change(here: &mut Here, args: ChangeArgs) -> anyhow::Result<()> {
     Ok(())
 }
 
+/// Nook could not drop the task by a rule, so it never starts by itself.
+const REFUSED: Hold = Hold::ClosedPullRequest { is_refused: true };
+
 /// What `task`, which waited to start, does after the change.
 pub(super) fn now(task: &TaskReport) -> String {
-    match task.state {
-        TaskState::Waiting => {
+    match (task.state, hold::by_closing(&task.reason)) {
+        (_, Some(REFUSED)) => format!("waits because {REFUSED}"),
+        (TaskState::Waiting, closed) => {
             let turn = task.turn.as_ref();
             let conflict = turn.and_then(|turn| turn.open_conflict(&task.held_back_by));
-            conflict.map_or_else(
+            let waits = conflict.map_or_else(
                 || dependency::describe(&task.held_back_by, &task.blocked_by),
                 |conflict| format!("waits because {conflict}"),
-            )
+            );
+            match closed {
+                Some(hold) => format!("{waits}; {hold}"),
+                None => waits,
+            }
         }
-        TaskState::Queued => "is queued".to_owned(),
+        (_, Some(hold)) => format!("waits because {hold}"),
+        (TaskState::Queued, None) => "is queued".to_owned(),
         _ => "started".to_owned(),
     }
 }

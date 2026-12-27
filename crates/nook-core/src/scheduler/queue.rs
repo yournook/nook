@@ -86,7 +86,11 @@ impl Scheduler {
         };
         let task = next.id;
         let reason = if next.state == TaskState::Waiting {
-            dependency::describe(&next.held_back_by, &next.blocked_by)
+            let waits = dependency::describe(&next.held_back_by, &next.blocked_by);
+            match held.get(&task) {
+                Some(by_rule) => format!("{waits}; {by_rule}"),
+                None => waits,
+            }
         } else {
             self.why_queued(project, task).await?
         };
@@ -122,13 +126,13 @@ impl Scheduler {
         Some(self.limits_of_queue(running, project, &loaded.config, &short))
     }
 
-    /// The queued tasks of `project` that a rule about their closed pull request
+    /// The tasks of `project` that a rule about their closed pull request
     /// [holds back](Task::held_by_rule), each with that. It must be called where it may block.
     fn held_by_rules(&self, project: &ProjectName) -> Result<BTreeMap<TaskId, Hold>, Error> {
         let no_rule = self.without_a_rule(project);
         let tasks = self.open_store(project)?.tasks()?;
-        let queued = { tasks.iter() }.filter(|task| task.state == TaskState::Queued);
-        let held = queued.filter_map(|task| Some((task.id, task.held_by_rule(&no_rule)?)));
+        let held =
+            { tasks.iter() }.filter_map(|task| Some((task.id, task.held_by_rule(&no_rule)?)));
         Ok(held.collect())
     }
 
@@ -141,8 +145,8 @@ impl Scheduler {
         project: &ProjectName,
         tasks: impl IntoIterator<Item = (TaskId, TaskState, &'a mut String)>,
     ) {
-        let queued = { tasks.into_iter() }.filter(|(_, state, _)| *state == TaskState::Queued);
-        let mut tasks: Vec<_> = queued.collect();
+        let pending = { tasks.into_iter() }.filter(|(_, state, _)| state.is_pending());
+        let mut tasks: Vec<_> = pending.collect();
         if tasks.is_empty() {
             return;
         }
@@ -150,7 +154,7 @@ impl Scheduler {
         let by_rules = self.held_by_rules(project).unwrap_or_default();
         tasks.retain_mut(|(id, _, reason)| {
             if let Some(hold) = by_rules.get(id) {
-                **reason = format!("waiting because {hold}");
+                **reason = hold::as_reason(hold);
                 return false;
             }
             hold::lacks(reason).is_some()

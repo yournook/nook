@@ -89,8 +89,9 @@ pub struct Turn {
     /// Its place in the order in which the tasks start, from 1, if every task passes before
     /// the next one starts. So `same_files` does not change it. `None` if it waits for a task
     /// that has ended and is not done, directly or through others, for an issue without a
-    /// task, or until a `conflict` is
-    /// solved, because nobody knows when that changes.
+    /// task, until a `conflict` is solved, or for a person because
+    /// [its drop was refused](Task::is_left_in_the_queue), and if it waits for such a task.
+    /// Nobody knows when that changes.
     pub place: Option<u32>,
     /// The priority that counts instead of its own, if a task that waits for it has a
     /// higher one.
@@ -278,7 +279,10 @@ fn stuck_behind(tasks: &BTreeMap<TaskId, Task>, task: &Task) -> Vec<Holder> {
 /// The tasks that start by themselves, in that order, see [`Turn::place`].
 fn order(tasks: &BTreeMap<TaskId, Task>) -> Vec<TaskId> {
     let pending = { tasks.values() }.filter(|task| {
-        task.state.is_pending() && task.conflict().is_none() && !task.waits_for_issue()
+        task.state.is_pending()
+            && task.conflict().is_none()
+            && !task.waits_for_issue()
+            && !task.is_left_in_the_queue()
     });
     let mut open: Vec<_> = pending.collect();
     open.sort_by_key(|task| rank(task));

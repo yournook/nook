@@ -152,6 +152,16 @@ pub struct DropRule {
     pub refused: bool,
 }
 
+/// What a closed pull request means for the start that Nook lets a task wait for, in Waiting or in
+/// Queued. It comes before all that the state says.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ClosedInQueue {
+    /// It starts only if no rule drops it before.
+    Held,
+    /// Its drop was refused, so it never starts, and a person has to decide.
+    Refused,
+}
+
 /// What a rule did about a closed pull request.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RuleReport {
@@ -212,8 +222,19 @@ impl Task {
     /// drop by a rule was refused. Only a person can go on with it.
     #[must_use]
     pub fn is_left_in_the_queue(&self) -> bool {
-        let was_refused = self.closing.as_ref().is_some_and(|it| it.was_refused());
-        was_refused && self.queued_by().is_some()
+        self.closed_in_queue() == Some(ClosedInQueue::Refused)
+    }
+
+    /// What its closed pull request means for the start that Nook lets the task wait for, or `None`
+    /// if there is no such start, if a person asked for it, or if the pull request is not closed.
+    #[must_use]
+    pub fn closed_in_queue(&self) -> Option<ClosedInQueue> {
+        self.queued_by()?;
+        Some(if self.closing.as_ref()?.was_refused() {
+            ClosedInQueue::Refused
+        } else {
+            ClosedInQueue::Held
+        })
     }
 
     /// The rules that Nook looks for as long as the task [waits for one](Self::waits_for_a_rule),

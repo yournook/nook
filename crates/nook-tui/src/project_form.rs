@@ -34,7 +34,7 @@ pub(crate) const PATH_HINT: &str = "A path begins with / or ~.";
 
 /// How many columns of a message are for the name of a folder, so that what follows
 /// it is seen in 80 columns.
-const SAID_NAME: usize = 40;
+const SAID_NAME: usize = 35;
 
 /// What a dialog about a project or a group is for, and which one it is about.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -394,7 +394,7 @@ impl App {
         let keys = if self.list_has_keys() {
             "n"
         } else {
-            "w and then n"
+            "ctrl+p and then n"
         };
         self.bottom = Bottom::Message(format!("{name} is not in nook. {keys} adds it."));
         self.started_in = Some(folder);

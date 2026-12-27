@@ -35,9 +35,11 @@ impl App {
     }
 
     /// Sets the time of the screen, and takes the message away if its time is over. What
-    /// waited is said then.
+    /// waited is said then. A group that was shown by its number is open once no digit goes on
+    /// with that number.
     pub(crate) fn set_clock(&mut self, now: SystemTime) {
         self.clock = now;
+        self.look_at_the_board();
         if self.message_goes_in() == Some(Duration::ZERO) {
             self.bottom = Bottom::Keys;
             self.say_what_waited();

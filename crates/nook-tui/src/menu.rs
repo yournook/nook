@@ -13,6 +13,7 @@ use crate::parts::control;
 use crate::prompt_form;
 use crate::rerun_ci::in_the_menu;
 use crate::talk::{END, can_start, is_open, place_among};
+use crate::terminal::Keyboard;
 use crate::text::fit;
 use crate::theme::Hue;
 use crate::ui::{Area, Does, Ui};
@@ -120,8 +121,11 @@ impl App {
                 };
                 entries.push(does("z", KeyCode::Char('z'), folds));
             }
+            entries.push(moves("1-9", "choose by its number"));
+            if self.keyboard == Keyboard::Exact {
+                entries.push(moves("ctrl+1-9", "also from the board"));
+            }
             entries.extend([
-                moves("1-9", "choose by its number"),
                 moves("j k", "choose a project"),
                 moves("ctrl+j/k", "the same, from anywhere"),
                 moves("gg G", "first, last project"),
@@ -356,12 +360,19 @@ impl App {
                 all.push(does("A", KeyCode::Char('A'), "issues waiting for you"));
                 all.push(does("S", KeyCode::Char('S'), "read the issues now"));
             }
-            all.push(does("w", KeyCode::Char('w'), "projects"));
+            all.push(Entry {
+                label: "ctrl+p",
+                name: "projects".to_owned(),
+                key: Some(control('p')),
+            });
             if self.layout == Layout::List || self.chosen().is_none() {
                 all.push(does("h", KeyCode::Char('h'), "projects too"));
             }
             all.push(does("b", KeyCode::Char('b'), "hide or show the list"));
             all.push(moves("ctrl+j/k", "next, previous project"));
+            if self.keyboard == Keyboard::Exact {
+                all.push(moves("ctrl+1-9", "a project by its number"));
+            }
             all.push(shows_usage());
         }
         if self.details.is_some() || self.closed.is_some() {

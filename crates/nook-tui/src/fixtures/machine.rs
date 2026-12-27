@@ -53,7 +53,7 @@ pub(crate) fn machine_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static
     };
     let mut lost = after("build", "");
     lose(&mut lost);
-    let mut lost_list = after(LONG_NAME, "w");
+    let mut lost_list = after(LONG_NAME, "\u{10}");
     lose(&mut lost_list);
     let (tasks, results) = like_the_design();
     let mut lost_task = on("build", app(scheme, tasks));
@@ -62,7 +62,7 @@ pub(crate) fn machine_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static
     lose(&mut lost_task);
     vec![
         ("machine-board", after("build", "")),
-        ("machine-list", after("build", "w")),
+        ("machine-list", after("build", "\u{10}")),
         ("machine-long-name", after(LONG_NAME, "")),
         ("machine-lost", lost),
         ("machine-lost-list", lost_list),
@@ -74,7 +74,7 @@ pub(crate) fn machine_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static
 fn machine_dialogs(name: &str, scheme: Scheme, size: (u16, u16)) -> Vec<(&'static str, App)> {
     let mut add = on(name, managing(scheme));
     render(&mut add, size.0, size.1);
-    press_keys(&mut add, "wn");
+    press_keys(&mut add, "\u{10}n");
     let mut failed = on(name, trying(scheme));
     tells(&mut failed, ended(gate("test"), Some("1 failed\n")));
     tells(&mut failed, over(false));
@@ -215,7 +215,7 @@ fn a_name_is_shown_as_text() {
 #[test]
 fn the_list_of_projects_begins_with_the_machine_and_has_no_new_row() {
     let list = |mut app: App| {
-        press_keys(&mut app, "w");
+        press_keys(&mut app, "\u{10}");
         let screen = text(&render(&mut app, 80, 24));
         let rows = screen.lines().map(|row| row.chars().take(20).collect());
         rows.collect::<Vec<String>>()
@@ -259,7 +259,7 @@ fn a_project_that_the_daemon_refuses_is_no_broken_connection() {
         let gone = "no project named \"app\" is registered";
         let refusal = Response::error(ErrorCode::RequestFailed, gone);
         from_daemon(&mut app, Update::Message(refusal));
-        press_keys(&mut app, "w");
+        press_keys(&mut app, "\u{10}");
         text(&render(&mut app, 118, 34))
     };
     let there = refuse(on("build", blank_app(Scheme::Plain)));
@@ -279,7 +279,7 @@ fn a_project_that_the_daemon_refuses_is_no_broken_connection() {
     let mut app = on("build", managing(Scheme::Plain));
     let refusal = Response::error(ErrorCode::RequestFailed, "the disk is full");
     from_daemon(&mut app, Update::Message(refusal));
-    press_keys(&mut app, "w");
+    press_keys(&mut app, "\u{10}");
     let screen = text(&render(&mut app, 118, 34));
     assert!(screen.contains("1 app !"), "{screen}");
     assert!(!screen.contains("not followed"), "{screen}");

@@ -216,7 +216,7 @@ fn what_nook_keeps_is_shown_with_each_place_and_what_to_do() {
 fn the_dialog_says_what_the_daemon_tells_about_its_project_and_asks_for_nothing() {
     let mut app = managing(Scheme::Plain);
     app.clock = now();
-    type_keys(&mut app, "wje");
+    type_keys(&mut app, "\u{10}je");
     let form = app.project_form.as_ref().unwrap();
     assert_eq!(form.change, Change::Rename(name("api")));
     // The dialog is not about the one that is shown.

@@ -96,7 +96,7 @@ fn the_marks_are_words_in_the_board_and_in_the_list_until_the_projects_have_the_
         let shown = text(&render(&mut app, size.0, size.1));
         assert!(shown.contains(before), "{shown}");
         assert!(shown.contains(after), "{shown}");
-        press_keys(&mut app, "w");
+        press_keys(&mut app, "\u{10}");
         let shown = text(&render(&mut app, size.0, size.1));
         assert!(!shown.contains("before"), "{shown}");
     }

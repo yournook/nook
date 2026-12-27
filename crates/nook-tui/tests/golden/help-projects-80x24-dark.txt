@@ -6,14 +6,14 @@
   │ The line on a card     │ !           No connection. The numbers are old. │h
   │ Gates                  │ ■           Stopped. Nothing starts in it.      │m
   │ Approve, reject, drop  │                                                 │h
- W│ Talking to the agent   │ w           Goes to the list, or back.          │
+ W│ Talking to the agent   │ ctrl+p      Goes to the list, or back.          │
   │ GitHub                 │ 1-9         In the list: goes to that number.   │s
   │ Issues                 │ b           Hides the list, or shows it.        │m
   │ Agents                 │ n +         In the list: adds a repository.     │m
   │ Keys                   │ e           In the list: its name, its group.   │m
  Q│                        │ s           In the list: stops or starts it.    │
-  │                        │ D           In the list: removes the project.   │m
- R│                        │             Nothing is deleted.                 │
+  │                        │ D           Removes it there. Deletes nothing.  │m
+ R│                        │                                                 │
   │                        │                                                 │h
   │                        │ https://github.com/yournook/nook/blob/main/docs │d
   │                        │ /terminal-ui/projects.md                        │
@@ -127,8 +127,8 @@
 8:3-26 on panel
 8:27-27 line on panel
 8:28-28 on panel
-8:29-29 yellow on panel bold
-8:30-76 on panel
+8:29-34 yellow on panel bold
+8:35-76 on panel
 8:77-77 blue on panel
 9:2-2 blue on panel
 9:3-26 on panel

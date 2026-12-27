@@ -26,7 +26,7 @@ fn choosing() -> App {
         ],
     );
     app.show(&name("website"));
-    type_keys(&mut app, "we");
+    type_keys(&mut app, "\u{10}e");
     press(&mut app, KeyCode::Tab);
     app
 }
@@ -308,7 +308,7 @@ fn with_many_groups_the_chosen_one_is_in_view_and_the_edge_says_how_many_are_not
         .collect();
     tell_groups(&mut app, &groups);
     app.show(&name("p13"));
-    type_keys(&mut app, "we");
+    type_keys(&mut app, "\u{10}e");
     press(&mut app, KeyCode::Tab);
 
     for size in [SIZE, (80, 24)] {
@@ -428,7 +428,7 @@ fn the_answer_says_that_a_group_without_a_project_is_gone() {
 fn about_shop(key: &str) -> App {
     let mut app = grouped(Scheme::Plain);
     app.show_entry(&group("shop"));
-    type_keys(&mut app, "w");
+    type_keys(&mut app, "\u{10}");
     type_keys(&mut app, key);
     app
 }
@@ -524,7 +524,7 @@ fn a_long_name_in_the_list_of_groups_ends_one_column_before_the_border() {
     let mut app = managing(Scheme::Plain);
     tell_groups(&mut app, &[("long", &long, &["app"])]);
     app.show(&name("website"));
-    type_keys(&mut app, "we");
+    type_keys(&mut app, "\u{10}e");
     press(&mut app, KeyCode::Tab);
     let screen = screen(&mut app, SIZE);
     assert!(screen.contains("a… │"), "{screen}");

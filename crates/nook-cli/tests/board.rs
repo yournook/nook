@@ -470,7 +470,7 @@ fn the_list_follows_every_project_while_one_board_is_shown_and_marks_the_one_tha
     assert!(!screen.contains("the task of other"), "{screen}");
 
     // `2` in the list shows its board and takes the mark away.
-    terminal.send(b"w2\r");
+    terminal.send(b"\x102\r");
     terminal.wait_for(LONG, |screen| {
         let text = screen.contents();
         let board = text.contains("the task of other") && text.contains("nook other");
@@ -685,6 +685,95 @@ fn a_key_that_begins_as_an_answer_does_not_wait_for_another_one() {
     });
 }
 
+/// The screen with the list of the keys, which is closed again.
+fn keys_of_space(terminal: &Terminal) -> String {
+    terminal.send(b" ");
+    terminal.wait_for_text(LONG, "what you can do here");
+    terminal.wait_for_text(LONG, "press a key");
+    let shown = terminal.screen_text();
+    terminal.esc_until_gone(LONG, "what you can do here");
+    shown
+}
+
+#[test]
+fn a_terminal_that_reports_ctrl_with_a_digit_goes_to_the_project_with_that_number() {
+    let fixture = Fixture::new(&FakeAgent::new());
+    let _stop = fixture.daemon();
+    fixture.add_project("other");
+    let terminal = fixture.board(&size(30, 140).exact_keys(true));
+    wait_for_board_of(&terminal, "app");
+    let keys = keys_of_space(&terminal);
+    assert!(keys.contains("ctrl+1-9"), "{keys}");
+
+    terminal.send(b"\x1b[50;5u");
+    wait_for_board_of(&terminal, "other");
+    // `ctrl+3`, which is no `esc` here.
+    terminal.send(b"\x1b[51;5u");
+    terminal.wait_for_text(LONG, "Nothing has the number 3.");
+    terminal.send(b"\x1b[112;5u");
+    terminal.wait_for_text(LONG, "enter go to the board");
+    terminal.send(b"1");
+    wait_for_board_of(&terminal, "app");
+    leave_and_wait(terminal);
+}
+
+#[test]
+fn a_terminal_that_does_not_report_ctrl_with_a_digit_keeps_esc_and_goes_with_ctrl_p() {
+    let fixture = Fixture::new(&FakeAgent::new());
+    let _stop = fixture.daemon();
+    fixture.add_project("other");
+    let terminal = fixture.board(&size(30, 140));
+    wait_for_board_of(&terminal, "app");
+    let keys = keys_of_space(&terminal);
+    assert!(keys.contains("ctrl+p"), "{keys}");
+    assert!(!keys.contains("ctrl+1-9"), "{keys}");
+
+    // What such a terminal sends for `ctrl+3`, and for `ctrl+1`.
+    terminal.send(b"\x1b");
+    terminal.wait_for_text(LONG, "Press q twice to leave nook.");
+    terminal.send(b"1");
+    terminal.wait_for_text(LONG, "There is no task 1 on this board.");
+    wait_for_board_of(&terminal, "app");
+
+    terminal.send(b"\x10");
+    terminal.wait_for_text(LONG, "enter go to the board");
+    terminal.send(b"2");
+    wait_for_board_of(&terminal, "other");
+    leave_and_wait(terminal);
+}
+
+#[test]
+fn a_terminal_that_does_not_report_ctrl_with_a_digit_goes_nowhere_with_the_keys_that_look_like_it()
+{
+    let fixture = Fixture::new(&FakeAgent::new());
+    let _stop = fixture.daemon();
+    // Each of the numbers 4 to 7 is there.
+    for project in ["b", "c", "d", "e", "f", "g"] {
+        fixture.add_project(project);
+    }
+    let terminal = fixture.board(&size(40, 140));
+    wait_for_board_of(&terminal, "app");
+    // `ctrl+\`, `ctrl+]`, `ctrl+^`, and `ctrl+/`, on the board and in the list. The digit after
+    // them says which board is there then.
+    for (byte, on_the_board, in_the_list) in [
+        (0x1c, b'4', b'0'),
+        (0x1d, b'5', b'1'),
+        (0x1e, b'6', b'2'),
+        (0x1f, b'7', b'3'),
+    ] {
+        for (keys, digit) in [
+            (vec![byte, on_the_board], on_the_board),
+            (vec![0x10, byte, b'\r', in_the_list], in_the_list),
+        ] {
+            terminal.send(&keys);
+            let said = format!("There is no task {} on this board.", char::from(digit));
+            terminal.wait_for_text(LONG, &said);
+            wait_for_board_of(&terminal, "app");
+        }
+    }
+    leave_and_wait(terminal);
+}
+
 /// A repository that no project is registered for.
 fn unregistered() -> (TempHome, TestRepo) {
     let home = TempHome::new();
@@ -723,7 +812,7 @@ fn other_was_open_last() -> (Fixture, TestRepo) {
     let other = fixture.add_project("other");
     let terminal = fixture.board(&size(30, 140));
     wait_for_board_of(&terminal, "app");
-    terminal.send(b"w2\r");
+    terminal.send(b"\x102\r");
     wait_for_board_of(&terminal, "other");
     leave_and_wait(terminal);
     (fixture, other)
@@ -776,7 +865,7 @@ fn after_a_group_is_gone_the_project_of_the_card_that_was_chosen_there_is_first(
     fixture.nook(&["group", "add", "shop", "app", "other"]);
     let terminal = fixture.board(&size(30, 140));
     terminal.wait_for_text(LONG, "the task of app");
-    terminal.send(b"w1\r");
+    terminal.send(b"\x101\r");
     terminal.wait_for_text(LONG, "shop group of 2");
     terminal.wait_for_text(LONG, "the task of other");
     // The search chooses the card of the second project.
@@ -853,7 +942,7 @@ fn the_board_opens_while_the_folder_of_the_last_project_is_missing() {
             .contains("nook other")
             .then_some(())
     });
-    terminal.send(b"w1\r");
+    terminal.send(b"\x101\r");
     wait_for_board_of(&terminal, "app");
     leave_and_wait(terminal);
 }
@@ -867,7 +956,7 @@ fn an_unregistered_repository_shows_the_last_board_and_a_message_and_stays_as_it
 
     let terminal = board_in(&fixture.home, shop.path());
     wait_for_board_of(&terminal, "other");
-    terminal.wait_for_text(LONG, "shop is not in nook. w and then n adds it.");
+    terminal.wait_for_text(LONG, "shop is not in nook. ctrl+p and then n adds it.");
     leave_and_wait(terminal);
 
     assert_eq!(registry_of(&fixture.home), before);
@@ -1010,7 +1099,7 @@ fn a_repository_is_added_renamed_removed_and_added_again_by_keys_and_its_tasks_a
     terminal.wait_for_text(LONG, "No open tasks.");
 
     // Add it: the list has the keys, `n` opens the dialog, and the text narrows it.
-    terminal.send(b"w");
+    terminal.send(b"\x10");
     terminal.send(b"n");
     terminal.wait_for_text(LONG, "Add a project");
     terminal.wait_for_text(LONG, "~/code/shop");
@@ -1030,7 +1119,7 @@ fn a_repository_is_added_renamed_removed_and_added_again_by_keys_and_its_tasks_a
     terminal.wait_for_text(LONG, "the task of shop");
 
     // Rename it.
-    terminal.send(b"w");
+    terminal.send(b"\x10");
     terminal.send(b"e");
     terminal.wait_for_text(LONG, "Project shop");
     terminal.send(b"\x7f\x7f\x7f\x7f");
@@ -1079,7 +1168,7 @@ fn a_project_with_a_running_task_is_not_removed_and_the_dialog_says_why_until_th
     let mut terminal = fixture.board(&size(40, 140));
     terminal.wait_for_text(LONG, "the agent works");
 
-    terminal.send(b"w");
+    terminal.send(b"\x10");
     terminal.send(b"D");
     terminal.wait_for_text(LONG, "Remove app from nook");
     terminal.send(b"\r");
@@ -1167,7 +1256,7 @@ fn a_project_with_a_queued_task_is_not_removed_and_the_dialog_says_which() {
     let mut terminal = fixture.board(&size(40, 140));
     terminal.wait_for_text(LONG, "third");
 
-    terminal.send(b"w");
+    terminal.send(b"\x10");
     terminal.send(b"D");
     terminal.wait_for_text(LONG, "Remove app from nook");
     terminal.send(b"\r");

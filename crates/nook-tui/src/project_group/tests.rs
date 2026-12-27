@@ -427,6 +427,16 @@ fn digits_on_the_board_choose_the_task_with_that_number_at_once() {
 }
 
 #[test]
+fn each_digit_of_a_task_that_is_there_gives_time_for_the_next_one() {
+    let mut app = app(Scheme::Plain, tasks(&[(1, NeedsReview), (300, Queued)]));
+    for digit in ["3", "0", "0"] {
+        type_keys(&mut app, digit);
+        app.clock += Duration::from_millis(1500);
+    }
+    assert_eq!(chosen_card(&app), "app 300");
+}
+
+#[test]
 fn a_number_that_no_task_has_chooses_nothing_also_with_the_digits_after_it() {
     let numbers = [(8, Running), (1, NeedsReview), (12, Dropped)];
     let mut app = app(Scheme::Plain, tasks(&numbers));

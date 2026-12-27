@@ -1295,6 +1295,21 @@ async fn a_round_without_readable_settings_does_not_shorten_the_pauses() {
     assert_eq!(tried, [1, 4, 8]);
 }
 
+#[test]
+fn without_a_problem_nothing_is_recorded_about_an_issue() {
+    let fixture = Fixture::new(WRITE);
+    let id = fixture.create(7);
+    let jobs = fixture.scheduler.issues_to_write(&mut Memory::default());
+    let mut report = IssueReport::new(id, jobs[0].place.clone());
+
+    fixture
+        .scheduler
+        .forget_problem(&(project(), id, 7), &mut report);
+
+    let store = fixture.scheduler.open_store(&project()).unwrap();
+    assert_eq!(store.issue_report(id, 7).unwrap(), None);
+}
+
 #[tokio::test]
 async fn a_project_that_is_removed_during_a_round_is_not_made_again() {
     let fixture = Fixture::new(WRITE);

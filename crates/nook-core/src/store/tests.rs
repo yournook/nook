@@ -834,6 +834,36 @@ fn a_store_without_a_database_is_empty_and_refuses_to_record() {
     }
 }
 
+#[test]
+fn a_database_that_another_connection_made_meanwhile_is_kept() {
+    let fixture = Fixture::new();
+    let task = fixture.open().create_task(|_| created("nook/1")).unwrap();
+    let stores = Stores::new(fixture.nook.clone());
+
+    stores.create_file(&fixture.project).unwrap();
+
+    let store = stores.open(&fixture.project).unwrap();
+    assert_eq!(store.task(task.id).unwrap().id, task.id);
+}
+
+#[test]
+fn a_database_that_cannot_be_made_is_named() {
+    let fixture = Fixture::new();
+    let (nook, project) = (&fixture.nook, &fixture.project);
+    let dir = nook.project_dir(project);
+    fs::create_dir_all(&dir).unwrap();
+    let mode = |mode| fs::set_permissions(&dir, fs::Permissions::from_mode(mode)).unwrap();
+    mode(0o500);
+    let made = Stores::new(nook.clone()).create(project);
+    mode(0o700);
+
+    let error = describe(&made.unwrap_err());
+    let database = nook.database(project);
+    let told = format!("could not create {}", database.display());
+    assert!(error.contains(&told), "{error}");
+    assert!(!database.exists());
+}
+
 /// A disk that is not mounted leaves its place behind, where a new database could be made.
 #[test]
 fn no_database_is_made_where_a_link_leads_to_a_disk_that_is_away() {

@@ -442,6 +442,19 @@ fn a_click_on_the_line_about_the_issues_is_for_what_is_drawn_there() {
 }
 
 #[test]
+fn a_click_below_the_row_about_stopped_retries_is_for_what_is_drawn_there() {
+    // With a row more under the first one, everything on the board is one row further down.
+    let board = |size| {
+        let mut app = synced(Scheme::Plain, size);
+        tell_retry_stop(&mut app, 1, Some(retry_stop(7)));
+        app
+    };
+    map("retries-stopped", board);
+    let list = after(board, "\u{10}");
+    map_of("retries-list", &[(80, 24), (120, 34)], state_of, list);
+}
+
+#[test]
 fn a_click_in_the_list_of_issues_that_wait_is_for_what_is_drawn_there() {
     map("sync-list", |size| sync_list(Scheme::Plain, size));
 }

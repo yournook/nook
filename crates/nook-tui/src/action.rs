@@ -15,6 +15,7 @@ use ratatui::crossterm::event::KeyCode;
 use crate::card::has_other_commits;
 use crate::parts::Button;
 use crate::prompt_form;
+use crate::retry_stop::is_held_in_the_queue;
 use crate::theme::Hue;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -114,6 +115,8 @@ impl Action {
             // go on.
             Self::Recheck | Self::Update if !self.is_allowed_in(overview.verdict_state()) => false,
             Self::Update if !overview.may_need_update() => false,
+            // It waits for a retry already, which becomes that of the user.
+            Self::Retry if is_held_in_the_queue(overview) => true,
             _ => self.is_allowed_in(overview.state),
         }
     }

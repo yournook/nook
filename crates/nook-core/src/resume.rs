@@ -33,6 +33,7 @@ use crate::prompt::parts::Parts;
 use crate::requests::asked_now;
 use crate::resume::in_the_way::{ask_about, why_not};
 use crate::resume::record::Mark;
+use crate::retry_stop;
 use crate::status::TaskDetails;
 use crate::task::history::History;
 use crate::task::{Task, TaskId, TaskState};
@@ -381,8 +382,22 @@ pub(crate) fn if_resumed(
 ) -> Result<IfResumed, String> {
     check_state(task.state)?;
     let config = config().map_err(|error| describe(&error))?;
-    let agent = agent_of(history, &config).map_err(|error| describe(&error))?;
-    let talks = history.was_created_to_talk();
+    if_it_goes_on(history, accounts, &config, history.was_created_to_talk())
+}
+
+/// What a run does now in which the agent of the task with `history` goes on in its last
+/// conversation. `talks` says whether the user talks to it.
+///
+/// # Errors
+///
+/// Fails, with the reason, if it cannot go on.
+pub(crate) fn if_it_goes_on(
+    history: &History,
+    accounts: &Accounts,
+    config: &Config,
+    talks: bool,
+) -> Result<IfResumed, String> {
+    let agent = agent_of(history, config).map_err(|error| describe(&error))?;
     // First, because the record is in the home of the account.
     let checked = accounts.check(history.conversation(), &config.env);
     checked.map_err(|obstacle| why_not(obstacle, history.conversation(), agent, talks))?;
@@ -395,7 +410,9 @@ impl TaskDetails {
     /// its state never can.
     #[must_use]
     pub fn about_resume(&self) -> Option<String> {
-        check_state(self.task.state).ok()?;
+        if !self.has_held_retry() {
+            check_state(self.task.state).ok()?;
+        }
         let why_not = self.cannot_resume.as_ref();
         Some(why_not.map_or_else(|| "yes".to_owned(), |why| format!("no, {why}")))
     }
@@ -406,7 +423,11 @@ impl TaskDetails {
     #[must_use]
     pub fn refusal_to_resume(&self) -> Option<String> {
         let why = self.cannot_resume.as_ref()?;
-        Some(refusal(self.task.id, self.task.state, why))
+        Some(if self.has_held_retry() {
+            retry_stop::resume::refusal(self.task.id, why)
+        } else {
+            refusal(self.task.id, self.task.state, why)
+        })
     }
 }
 

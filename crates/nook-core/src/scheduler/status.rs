@@ -7,11 +7,12 @@ use super::disk::Which;
 use crate::Error;
 use crate::activity::Activity;
 use crate::config::{Config, load_project};
+use crate::error::describe;
 use crate::project::{ProjectName, Registry};
-use crate::resume;
 use crate::status::{self, TaskDetails, TaskReport, UnfinishedState};
 use crate::store::EventStore;
 use crate::task::{Task, TaskId, TaskState};
+use crate::{resume, retry_stop};
 
 impl Scheduler {
     /// The current state of every task of `project`, ordered by ID, and what its agent or
@@ -84,10 +85,16 @@ impl Scheduler {
         let (nook, name) = (self.0.nook.clone(), project.clone());
         let accounts = self.0.accounts.clone();
         let read = self.with_store(project, move |store| {
+            let is_held = store.holds_retry(id)?;
             status::details_and(store, &logs, id, |task, history| {
-                let if_resumed = resume::if_resumed(task, history, &accounts, || {
-                    load_project(&nook, &name).map(|(_, loaded)| loaded.config)
-                });
+                let config = || load_project(&nook, &name).map(|(_, loaded)| loaded.config);
+                let if_resumed = if is_held {
+                    { config().map_err(|error| describe(&error)) }.and_then(|config| {
+                        retry_stop::resume::if_resumed(history, &accounts, &config)
+                    })
+                } else {
+                    resume::if_resumed(task, history, &accounts, config)
+                };
                 (if_resumed, task.closing.is_some(), Which::of(task))
             })
         });

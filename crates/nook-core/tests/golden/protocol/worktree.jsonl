@@ -110,6 +110,10 @@
     },
     "no_resume": "same_limit",
     "queued_by": "limit_over",
+    "retry_stop": {
+      "task": 7,
+      "at_ms": 1700000000123
+    },
     "from_file": {
       "path": "plans/app.toml",
       "name": "api"
@@ -215,6 +219,10 @@
     },
     "no_resume": "same_limit",
     "queued_by": "limit_over",
+    "retry_stop": {
+      "task": 7,
+      "at_ms": 1700000000123
+    },
     "from_file": {
       "path": "plans/app.toml",
       "name": "api"
@@ -320,6 +328,10 @@
     },
     "no_resume": "same_limit",
     "queued_by": "limit_over",
+    "retry_stop": {
+      "task": 7,
+      "at_ms": 1700000000123
+    },
     "from_file": {
       "path": "plans/app.toml",
       "name": "api"
@@ -431,6 +443,10 @@
     },
     "no_resume": "same_limit",
     "queued_by": "limit_over",
+    "retry_stop": {
+      "task": 7,
+      "at_ms": 1700000000123
+    },
     "from_file": {
       "path": "plans/app.toml",
       "name": "api"
@@ -538,6 +554,10 @@
     },
     "no_resume": "same_limit",
     "queued_by": "limit_over",
+    "retry_stop": {
+      "task": 7,
+      "at_ms": 1700000000123
+    },
     "from_file": {
       "path": "plans/app.toml",
       "name": "api"
@@ -643,6 +663,10 @@
     },
     "no_resume": "same_limit",
     "queued_by": "limit_over",
+    "retry_stop": {
+      "task": 7,
+      "at_ms": 1700000000123
+    },
     "from_file": {
       "path": "plans/app.toml",
       "name": "api"
@@ -749,6 +773,10 @@
     },
     "no_resume": "same_limit",
     "queued_by": "limit_over",
+    "retry_stop": {
+      "task": 7,
+      "at_ms": 1700000000123
+    },
     "from_file": {
       "path": "plans/app.toml",
       "name": "api"
@@ -859,6 +887,10 @@
     },
     "no_resume": "same_limit",
     "queued_by": "limit_over",
+    "retry_stop": {
+      "task": 7,
+      "at_ms": 1700000000123
+    },
     "from_file": {
       "path": "plans/app.toml",
       "name": "api"
@@ -969,6 +1001,10 @@
     },
     "no_resume": "same_limit",
     "queued_by": "limit_over",
+    "retry_stop": {
+      "task": 7,
+      "at_ms": 1700000000123
+    },
     "from_file": {
       "path": "plans/app.toml",
       "name": "api"

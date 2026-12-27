@@ -204,6 +204,7 @@ A row has the mark, the number, the issue, the title, the reason, and the age. T
 ![The list of projects over the board in 80 columns](images/terminal-ui/projects-80-columns.png)
 
 - Each project has two rows and one empty row after them: its number and name, and then the numbers of its tasks, each in the color of its mark. `?` and its number are bold on the background `yellow`, or reversed without color. A bold `yellow` `●` is in front of the number of a project in which a task began to need you since its board was last open.
+- After the name, a bold `yellow` `■` marks a stopped project, and a bold `yellow` `□` one whose automatic retries are stopped. A project can have both.
 - The rule is `yellow` while the list has the keys, and `line` otherwise. The chosen card then has a thin border and no background.
 
 ![The dialog that adds a project, with a field to find it and the repositories below](images/terminal-ui/add-a-project.png)
@@ -228,7 +229,7 @@ In 80 columns, with the group folded:
      ✓1              │ber 2               test: exit code 101                5m
 ```
 
-- `▾` or `▸` in `dim` follows the name of a group. The row below it has the numbers of all its projects. A group that is folded has the marks of its projects, `●`, `!`, and `■`.
+- `▾` or `▸` in `dim` follows the name of a group. The row below it has the numbers of all its projects. A group that is folded has the marks of its projects, `●`, `!`, `■`, and `□`.
 - A chosen group is lit with all its projects. On the board of one project, only its own rows are lit.
 - **The project on a card.** On the board of a group, it follows the number of the task: `18 · app`. It has 16 cells at most. It is left out where fewer than 5 cells remain and the whole name does not fit. The age keeps its place, and the rows of the list and of the closed tasks have the project in a column of its own.
 - The first row says `group of 2` in `dim` after the name of the group. The title of a dialog names the project after `·`: `Drop task 18 · app?`.

@@ -190,12 +190,14 @@ impl Engine {
             Request::ListTasks { project } => {
                 let tasks = s.tasks(&project).await?;
                 let stop = s.with_store(&project, EventStore::stop).await?;
+                let retry_stop = s.with_store(&project, EventStore::retry_stop).await?;
                 let issues = s.with_store(&project, EventStore::issue_sync).await?;
                 Response::Tasks {
                     next: s.next_of(&project, &tasks).await?,
                     tasks,
                     issues: issues.map(Box::new),
                     stop: stop.map(Box::new),
+                    retry_stop,
                     hints: s.kind_hints(&project).await,
                     disk: s.project_disk_use(&project).await.map(Box::new),
                 }
@@ -407,6 +409,10 @@ impl Engine {
             Request::StartProject { project } => {
                 s.start_project(project).await?;
                 Response::ProjectStop { stop: None }
+            }
+            Request::AllowRetries { project } => {
+                s.allow_retries(project).await?;
+                Response::RetryStop { stop: None }
             }
             Request::HearAgent { secret, message } => {
                 Response::OperationAnswered(s.hear_agent(secret, message).await?)

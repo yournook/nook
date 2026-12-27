@@ -12,7 +12,6 @@ use crate::lock::ProjectLock;
 use crate::project::ProjectName;
 use crate::pull_request::AppliedRule;
 use crate::pull_request::closing::{Verdict, done_again};
-use crate::scheduler::next_start::ensure_works_alone;
 use crate::scheduler::run_again::{Again, GoesOn, Runs};
 use crate::scheduler::{Pushing, Scheduler};
 use crate::status::{self, TaskDetails};
@@ -86,7 +85,7 @@ fn by_the_comment(
     rule: &AppliedRule,
 ) -> Result<Again, Error> {
     let agent = config.agent(history.agent())?;
-    ensure_works_alone(agent, history)?;
+    history.ensure_told_alone(agent)?;
     let (faults, prompt) = fix::by_comment(details, history.as_of, rule)?;
     let retry = Retry {
         prompt: Some(prompt),

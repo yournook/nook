@@ -71,6 +71,7 @@ use crate::limit;
 use crate::prepared::made::LeftOut;
 use crate::project::ProjectName;
 use crate::refs::{self, GitSettings};
+use crate::retry_stop::with_daemon::{lasting, settle, stopped_too};
 use crate::room;
 use crate::status::CheckReport;
 use crate::step::{self, End, StepCommand, Surroundings};
@@ -232,10 +233,12 @@ pub async fn run(
     });
     let checks = planned.collect();
     store.record_checks_planned(id, ChecksPlanned { checks })?;
-    let checks = match run_all(supervisor, store, &run, &gates, pin!(cancel)).await {
+    let mut cancel = pin!(lasting(cancel));
+    let checks = match run_all(supervisor, store, &run, &gates, cancel.as_mut()).await {
         Ok(ended) => ended,
         Err((trigger, reason)) => {
             let ends = end(trigger, reason)?;
+            settle(supervisor, store, id, &ends, cancel).await;
             // What follows can take longer than the daemon has if it stops. The next one would run
             // the checks again although somebody stopped them.
             store.keep_end(id, &ends);
@@ -259,7 +262,9 @@ pub async fn run(
             Ok(files) => files,
             Err(error) => {
                 let reason = format!("could not compare the tests: {}", describe(&error));
-                return store.change_state(id, end(Trigger::CheckNotStarted, reason)?);
+                let ends = end(Trigger::CheckNotStarted, reason)?;
+                settle(supervisor, store, id, &ends, cancel).await;
+                return store.change_state(id, ends);
             }
         };
         let history = store.history(id)?;
@@ -453,7 +458,7 @@ async fn run_one(
         run.task.id,
         command,
         check.timeout,
-        cancel,
+        cancel.as_mut(),
     )
     .await?;
     if ended.daemon_stopping {
@@ -474,6 +479,10 @@ async fn run_one(
         ),
         End::Interrupted | End::Finished => return Err(interrupted(&check.name)),
     };
+    // The result would say something about the gate that is not so.
+    if failure.is_some() && stopped_too(supervisor, store, run.task.id, cancel).await {
+        return Err(Error::daemon_stopping());
+    }
     let duration = ended.duration;
     tracing::info!(task = %run.task.id, check = check.name, ?outcome, ?duration, "a check ended");
     let result = CheckResult {

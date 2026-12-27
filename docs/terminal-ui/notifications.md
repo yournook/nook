@@ -3,6 +3,7 @@
 When a task begins to need you, in any project of the list, Nook sends a notification and a sound through your terminal. A task needs you when it becomes Needs review, Failed, or Error, when its [pull request](pull-requests.md#after-the-pull-request-is-open) does, or when the agent of a conversation begins to [wait for you](board.md#whose-turn-it-is). This also works over SSH.
 
 - The notification names the project, the task, and the reason. Nook waits 2 seconds for other tasks. If several need you by then, there is one notification with their number.
+- When Nook stops [the automatic retries of a project](stopped-retries.md) after 5 failures in a row, that is a notification too, once. If tasks need you at the same moment, it also has their number. A terminal UI that you open later shows the stop, but does not notify. A task that fails while they are stopped, and would have been retried, sends nothing of its own.
 - While the terminal has the focus, there is only the sound. A terminal that does not report its focus gets both.
 - Nothing is sent when a task starts or passes, when it failed and [Nook retries it by itself](../resume.md#automatic-retries), when it stopped at a usage limit and [Nook resumes it](usage.md#a-task-that-waits-for-its-limit) once that is over, when you stopped or rejected it yourself, for an agent that waits while its conversation is on the screen, or for tasks that already waited when you opened `nook` or when it connected to the daemon again.
 - **The terminal UI has to be open.** The daemon sends nothing by itself.

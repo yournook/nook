@@ -15,9 +15,9 @@ use crate::config::{Agent, Worktree};
 use crate::during::{self, GatesDuring};
 use crate::event::{
     AccountUsed, AgentNote, AgentUnheard, BuiltOn, CheckResult, ChecksNotRunAgain, ConfigRecorded,
-    Decision, DiffSummary, Event, PlannedCheck, ProcessGroupStarted, ProcessesLeft, RecordedEvent,
-    RefChange, RefsChanged, Replanned, Risk, SessionReported, Signal, StateChanged, TaskCreated,
-    Update, Verdict, WorktreePrepared,
+    Decision, DiffSummary, Event, IssueOpened, PlannedCheck, ProcessGroupStarted, ProcessesLeft,
+    RecordedEvent, RefChange, RefsChanged, Replanned, RetryTakenOver, Risk, SessionReported,
+    Signal, StateChanged, TakenConversation, TaskCreated, Update, Verdict, WorktreePrepared,
 };
 use crate::fix::Fault;
 use crate::issue::Issue;
@@ -149,6 +149,9 @@ pub(crate) struct Run {
     /// Whether the agent of a new one gets everything that the user asked for, because they said
     /// so if the last one is gone, before the run or by the time it starts.
     or_anew: bool,
+    /// Whether the user is asked if the conversation is gone by the time the agent starts, although
+    /// Nook had begun the run by itself.
+    asks_if_gone: bool,
     /// Whether its agent is told everything that the user asked for: in a conversation about the
     /// task, and in a run that Nook began by itself.
     tells_all: bool,
@@ -358,17 +361,13 @@ impl History {
             Event::GateWithoutResult(gate) => self.gates_during(|it| it.no_result.push(gate)),
             Event::SessionReported(reported) => self.take_session(reported),
             Event::AgentUnheard(unheard) => self.add_unheard(unheard),
-            Event::IssueOpened(opened) => {
-                let mut reports = self.agent_runs.iter_mut();
-                if let Some(report) = reports.find(|report| report.run == opened.run) {
-                    report.issue = Some(opened.issue);
-                }
-            }
+            Event::IssueOpened(opened) => self.take_opened_issue(opened),
             Event::IssueUpdated(issue) => self.ask_first(Some(issue.text()), AskedBy::Issue),
             Event::Replanned(replanned) => self.replan(*replanned),
             Event::PromptChanged(changed) => self.ask_first(changed.prompt, AskedBy::User),
             Event::PromptAdded(added) => self.ask_more(number, added.prompt),
             Event::Rescheduled(changed) => self.change_agent(changed.agent),
+            Event::RetryTakenOver(taken) => self.take_over(taken),
             Event::RefsChanged(changed) => run.ref_changes.push(changed),
             Event::CommitRecorded(recorded) => self.found.commit = Some(recorded.commit),
             Event::DiffSummaryRecorded(summary) => self.found.diff = Some(summary),
@@ -398,7 +397,15 @@ impl History {
             | Event::PriorityChanged(_)
             | Event::StartConflicted(_)
             | Event::StartFailed(_)
-            | Event::ResumeDeclined(_) => {}
+            | Event::ResumeDeclined(_)
+            | Event::RetriesAllowed(_) => {}
+        }
+    }
+
+    fn take_opened_issue(&mut self, opened: IssueOpened) {
+        let mut reports = self.agent_runs.iter_mut();
+        if let Some(report) = reports.find(|report| report.run == opened.run) {
+            report.issue = Some(opened.issue);
         }
     }
 
@@ -557,10 +564,14 @@ impl History {
     }
 
     /// The task is asked `prompt` too, by the run `number` if that has not started yet, or else by
-    /// the next one.
+    /// the next one. An agent that goes on is told it in any case. It is no other part if it is only
+    /// the last one again, so that one that begins anew is not told the same twice.
     fn ask_more(&mut self, number: u32, prompt: String) {
         self.undelivered.add(&prompt, self.as_of);
         self.last_asked = Some(prompt.clone());
+        if self.asked.last().is_some_and(|last| last.text == prompt) {
+            return;
+        }
         let has_run = self.state.is_some_and(TaskState::is_pending);
         self.asked.push(AskedPart {
             text: prompt,
@@ -886,11 +897,40 @@ impl History {
     }
 
     /// Takes in the new `agent` of the run that waits, if the user named one. That run is the
-    /// last one of an agent, because no recheck waits.
+    /// last one of an agent, because no recheck waits. Another agent than that of the conversation
+    /// does not know it, so it begins a new one.
     fn change_agent(&mut self, agent: Option<String>) {
-        if let (Some(last), Some(agent)) = (self.agent_runs.last_mut(), agent) {
+        let Some(agent) = agent else {
+            return;
+        };
+        let knows = self.goes_on_in().is_some_and(|it| it.agent == agent);
+        if let (Some(run), Some(last)) = (self.runs.last_mut(), self.agent_runs.last_mut()) {
+            run.resumes = knows;
+            last.resumed = knows;
             last.agent = agent;
         }
+    }
+
+    /// The run that waits is that of the user from now on, and not one that Nook began by itself.
+    /// Its agent is still told everything, as Nook had planned. `taken` says what the user decided
+    /// about its conversation.
+    fn take_over(&mut self, taken: RetryTakenOver) {
+        // Both are of the run that waits.
+        let (Some(run), Some(last)) = (self.runs.last_mut(), self.agent_runs.last_mut()) else {
+            return;
+        };
+        run.retried = None;
+        match taken.conversation {
+            None => {}
+            Some(TakenConversation::OrAsk) => run.asks_if_gone = true,
+            Some(TakenConversation::Gone) => (run.resumes, last.resumed) = (false, false),
+        }
+    }
+
+    /// Whether the user is asked if the conversation of the last run, which Nook had begun by
+    /// itself, is gone by the time its agent starts.
+    pub(crate) fn asks_if_gone(&self) -> bool {
+        self.runs.last().is_some_and(|run| run.asks_if_gone)
     }
 
     fn add_unheard(&mut self, unheard: AgentUnheard) {

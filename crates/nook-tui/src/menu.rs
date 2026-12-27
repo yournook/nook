@@ -12,6 +12,7 @@ use crate::no_resume;
 use crate::parts::control;
 use crate::prompt_form;
 use crate::rerun_ci::in_the_menu;
+use crate::retry_stop::is_held_in_the_queue;
 use crate::talk::{END, can_start, is_open, place_among};
 use crate::terminal::Keyboard;
 use crate::text::fit;
@@ -109,8 +110,11 @@ impl App {
                 entries.extend([
                     does("e", KeyCode::Char('e'), "its name and its group"),
                     does("s", KeyCode::Char('s'), stops),
-                    does("D", KeyCode::Char('D'), "remove it from nook"),
                 ]);
+                if self.retry_stop_to_end().is_some() {
+                    entries.push(does("r", KeyCode::Char('r'), "allow its retries again"));
+                }
+                entries.push(does("D", KeyCode::Char('D'), "remove it from nook"));
             }
             let of_project = self.spaces.group_of(&self.spaces.shown().project);
             if let Some(group) = group.or(of_project) {
@@ -190,6 +194,9 @@ impl App {
                     Action::Fix => "let the agent fix it".to_owned(),
                     Action::RerunCi | Action::Recheck => in_the_menu(action, overview).to_owned(),
                     Action::Resume => "resume the conversation".to_owned(),
+                    Action::Retry if is_held_in_the_queue(overview) => {
+                        "start the waiting retry".to_owned()
+                    }
                     Action::Retry => "retry in a new one".to_owned(),
                     Action::Prompt => prompt_form::about(overview).to_owned(),
                     Action::NoResume => no_resume::ABOUT.to_owned(),

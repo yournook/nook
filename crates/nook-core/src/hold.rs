@@ -5,7 +5,8 @@
 //! Needs review, while a disk or the memory is short (see [`crate::room`]), and while a task
 //! runs that may change the same files. A conversation waits for none of this, because the
 //! user is there. In a [stopped](crate::stop) project, nothing starts at all. And a task that Nook
-//! queued by itself waits while [a rule](crate::pull_request::closing) may drop it.
+//! queued by itself waits while [a rule](crate::pull_request::closing) may drop it, and one that it
+//! queued for an automatic retry while those are [stopped](crate::retry_stop).
 //!
 //! None of it is recorded as a state. It comes from the settings and from what the tasks are
 //! at the moment, so it is never out of date. The reason that is recorded when a task is queued
@@ -57,6 +58,8 @@ impl Limits {
 pub enum Hold {
     /// The project is stopped.
     Stopped,
+    /// It starts as an automatic retry, and those of the project are [stopped](crate::retry_stop).
+    Retries,
     /// As many tasks as `max_in_review` allows need review.
     Review {
         limit: NonZeroUsize,
@@ -124,6 +127,7 @@ impl fmt::Display for Hold {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Stopped => f.write_str("the project is stopped"),
+            Self::Retries => f.write_str("the automatic retries of the project are stopped"),
             Self::Review { limit, tasks } => {
                 let verb = if tasks.len() == 1 { "needs" } else { "need" };
                 let tasks = names(tasks);
@@ -171,6 +175,12 @@ const WAITS_BECAUSE: &str = "waiting because ";
 /// holds it back too.
 pub(crate) fn and_closed(waits: Option<&str>, closed: ClosedInQueue) -> String {
     waits.map_or_else(|| closed.to_string(), |waits| format!("{waits}; {closed}"))
+}
+
+/// The reason of a task that waits in the queue for an automatic retry while those of the project
+/// are stopped, in the place of the recorded one.
+pub(crate) fn as_held_retry() -> String {
+    format!("{WAITS_BECAUSE}{}", Hold::Retries)
 }
 
 /// The reason of a queued task whose pull request was `closed`, and that `hold` holds back too, in

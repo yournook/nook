@@ -24,6 +24,7 @@ use crate::form::sentence;
 use crate::group_form::GroupRow;
 use crate::machine::Machine;
 use crate::project_group::Entry;
+use crate::retry_stop;
 use crate::space::{Space, Spaces};
 use crate::text::{fit, fold};
 
@@ -45,6 +46,8 @@ pub(crate) enum Change {
     Remove(ProjectName),
     Stop(ProjectName),
     Start(ProjectName),
+    /// Its automatic retries, which Nook stopped.
+    AllowRetries(ProjectName),
     RenameGroup(GroupId),
     RemoveGroup(GroupId),
 }
@@ -118,7 +121,8 @@ pub(crate) struct ProjectForm {
     pub(crate) folder: String,
     /// The group of the project, in the dialog that changes it.
     pub(crate) group: Option<GroupRow>,
-    /// Who stopped it and why, if it was stopped when the dialog was opened.
+    /// Who stopped it and why, if it was stopped when the dialog was opened. In the dialog that
+    /// allows its automatic retries, that is about those.
     pub(crate) stop: String,
     /// What the user looks for, or the name or the reason that the user writes.
     pub(crate) field: Field,
@@ -169,11 +173,16 @@ impl ProjectForm {
             field.insert(&space.display_name);
             group = Some(GroupRow::new(spaces, &space.project));
         }
+        let stop = if matches!(change, Change::AllowRetries(_)) {
+            space.live.retry_stop().map(retry_stop::sentence_of)
+        } else {
+            space.live.stop().map(stop_sentence)
+        };
         Self {
             label: space.label.clone(),
             folder: shown_path(&space.folder, home),
             group,
-            stop: space.live.stop().map_or_else(String::new, stop_sentence),
+            stop: stop.unwrap_or_default(),
             ..Self::new(number, change, field)
         }
     }
@@ -288,7 +297,10 @@ impl ProjectForm {
             Change::Add | Change::Rename(_) | Change::Stop(_) | Change::RenameGroup(_) => {
                 Some(&mut self.field)
             }
-            Change::Remove(_) | Change::Start(_) | Change::RemoveGroup(_) => None,
+            Change::Remove(_)
+            | Change::Start(_)
+            | Change::AllowRetries(_)
+            | Change::RemoveGroup(_) => None,
         }
     }
 
@@ -418,7 +430,8 @@ impl App {
             Change::Rename(project)
             | Change::Remove(project)
             | Change::Stop(project)
-            | Change::Start(project) => {
+            | Change::Start(project)
+            | Change::AllowRetries(project) => {
                 let Some(space) = self.spaces.by_project(project) else {
                     return;
                 };
@@ -507,6 +520,10 @@ impl App {
                     .map(|()| Work::Stop(project, reason))
             }
             Change::Start(project) => self.ensure_same_version().map(|()| Work::Start(project)),
+            Change::AllowRetries(project) => {
+                let ready = self.ensure_same_version();
+                ready.map(|()| Work::AllowRetries(project))
+            }
         };
         match work {
             Ok(work) => {
@@ -637,7 +654,8 @@ impl App {
             Change::Rename(project)
             | Change::Remove(project)
             | Change::Stop(project)
-            | Change::Start(project) => self.label_of(project),
+            | Change::Start(project)
+            | Change::AllowRetries(project) => self.label_of(project),
             Change::RemoveGroup(id) => self.name_of_group(id),
             Change::Add | Change::RenameGroup(_) => String::new(),
         });
@@ -684,6 +702,9 @@ impl App {
             )),
             (Change::Stop(_), _) => Bottom::done(format!("Stopped {label}.")),
             (Change::Start(_), _) => Bottom::done(format!("Started {label}.")),
+            (Change::AllowRetries(_), _) => {
+                Bottom::done(format!("Allowed the automatic retries of {label}."))
+            }
             (Change::Add, None) => return,
         };
         self.tell(said);
@@ -699,6 +720,10 @@ impl App {
             Change::Remove(project) => format!("{} was not removed", self.label_of(project)),
             Change::Stop(project) => format!("{} was not stopped", self.label_of(project)),
             Change::Start(project) => format!("{} was not started", self.label_of(project)),
+            Change::AllowRetries(project) => {
+                let label = self.label_of(project);
+                format!("The automatic retries of {label} were not allowed")
+            }
         }
     }
 

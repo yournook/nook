@@ -10,11 +10,11 @@
 //! A subscription yields messages in this order: the tasks as of a sequence
 //! number, or nothing if the client resumes after an event it saw; then every
 //! event after that number, in order; and the slots after each of these steps
-//! that changed them. Whether the project is stopped, how far its issues are read, whether
-//! its queued tasks wait for room, and what keeps the rules about closed pull requests from
-//! deciding come after the first slots, in this order, and again whenever they change. The events
-//! are handed out in batches, so that a client that is far behind catches up without the daemon
-//! reading everything at once.
+//! that changed them. Whether the project is stopped, whether its automatic retries are, how far
+//! its issues are read, whether its queued tasks wait for room, and what keeps the rules about
+//! closed pull requests from deciding come after the first slots, in this order, and again whenever
+//! they change. The events are handed out in batches, so that a client that is far behind catches
+//! up without the daemon reading everything at once.
 //!
 //! What its worktrees take on the disk, as far as the daemon knows it, comes in a message of its own
 //! once all of that is handed out, and again whenever it changes. Adding it up takes longer in a
@@ -44,6 +44,7 @@ use crate::hold::Hold;
 use crate::issue::known::IssueSync;
 use crate::project::ProjectName;
 use crate::protocol::{NoRoom, Response, Snapshot, TaskActivity};
+use crate::retry_stop::RetryStop;
 use crate::scheduler::{Held, Measures, PutOffs, Scheduler, moves_worktree};
 use crate::stop::Stop;
 use crate::store::EventStore;
@@ -80,6 +81,7 @@ pub struct LiveTasks {
     tasks: BTreeMap<TaskId, Task>,
     slots: Option<Slots>,
     stop: Option<Stop>,
+    retry_stop: Option<RetryStop>,
     issues: Option<IssueSync>,
     no_room: Option<Box<NoRoom>>,
     put_off: BTreeMap<TaskId, String>,
@@ -89,8 +91,8 @@ pub struct LiveTasks {
 impl LiveTasks {
     /// Takes in the next message of a subscription. A snapshot replaces the
     /// tasks, an event or an activity changes one, and `slots`, `project_stop`,
-    /// `issue_sync`, `no_room`, `rules_put_off`, and `worktrees_disk` replace what they are about. Any other message
-    /// is ignored.
+    /// `retry_stop`, `issue_sync`, `no_room`, `rules_put_off`, and `worktrees_disk` replace what
+    /// they are about. Any other message is ignored.
     pub fn apply(&mut self, message: Response) {
         match message {
             Response::Snapshot(Snapshot { tasks, .. }) => {
@@ -99,6 +101,7 @@ impl LiveTasks {
             Response::Event(recorded) => fold(&mut self.tasks, &recorded),
             Response::Slots(slots) => self.slots = Some(slots),
             Response::ProjectStop { stop } => self.stop = stop,
+            Response::RetryStop { stop } => self.retry_stop = stop,
             Response::IssueSync { issues } => self.issues = issues,
             Response::Activity(TaskActivity { task, activity }) => {
                 if let Some(task) = self.tasks.get_mut(&task) {
@@ -115,10 +118,18 @@ impl LiveTasks {
         }
         let hold = self.hold_of_queue();
         for task in self.tasks.values_mut() {
-            // A conversation waits for no room.
-            let waits = task.state == TaskState::Queued && !task.talks;
+            // One that only a person can go on with would not start without the stop either.
+            let is_held_retry = self.retry_stop.is_some()
+                && task.awaits_auto_retry()
+                && !task.is_left_in_the_queue();
+            // A conversation waits for no room, nor does a retry that would not start in it.
+            let waits = task.state == TaskState::Queued && !task.talks && !is_held_retry;
             task.no_room = self.no_room.clone().filter(|_| waits);
-            task.queue_hold = hold.clone().filter(|_| waits);
+            task.queue_hold = if is_held_retry {
+                Some(Box::new(Hold::Retries))
+            } else {
+                hold.clone().filter(|_| waits)
+            };
             // It can be from before a person decided. A conversation decides nothing.
             let put_off = self.put_off.get(&task.id);
             task.rule_put_off = put_off.filter(|_| task.closing.is_some()).cloned();
@@ -159,6 +170,12 @@ impl LiveTasks {
         self.stop.as_ref()
     }
 
+    /// Why its automatic retries are stopped, if the daemon has said that they are.
+    #[must_use]
+    pub fn retry_stop(&self) -> Option<RetryStop> {
+        self.retry_stop
+    }
+
     /// How far the issues are read, if the daemon has said that Nook reads them.
     #[must_use]
     pub fn issues(&self) -> Option<&IssueSync> {
@@ -186,6 +203,8 @@ pub struct Subscription {
     /// The message about the stop, or that there is none, that was handed out last. It is
     /// boxed, so that a subscription stays small.
     stop: Option<Box<Response>>,
+    /// The same about the stop of the automatic retries.
+    retry_stop: Option<Box<Response>>,
     /// The same about how far the issues are read.
     issues: Option<Box<Response>>,
     /// The projects whose queued tasks wait for room.
@@ -226,6 +245,7 @@ impl Subscription {
             after,
             slots: None,
             stop: None,
+            retry_stop: None,
             issues: None,
             no_room: None,
             rules_put_off: None,
@@ -288,10 +308,10 @@ impl Subscription {
                     messages.push(Response::Slots(slots));
                 }
             }
-            let (stop, issues) = self
+            let (stop, retry_stop, issues) = self
                 .scheduler
                 .with_store(&self.project, |store| {
-                    Ok((store.stop()?, store.issue_sync()?))
+                    Ok((store.stop()?, store.retry_stop()?, store.issue_sync()?))
                 })
                 .await?;
             let no_room = { self.held.borrow_and_update() }
@@ -300,6 +320,10 @@ impl Subscription {
             let tasks = self.put_offs.borrow_and_update().of(&self.project);
             for (message, last) in [
                 (Response::ProjectStop { stop }, &mut self.stop),
+                (
+                    Response::RetryStop { stop: retry_stop },
+                    &mut self.retry_stop,
+                ),
                 (Response::IssueSync { issues }, &mut self.issues),
                 (Response::NoRoom { no_room }, &mut self.no_room),
                 (Response::RulesPutOff { tasks }, &mut self.rules_put_off),

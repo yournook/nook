@@ -18,6 +18,7 @@ use nook_core::event::{
     CheckOutcome, CheckResult, Decider, Decision, DiffSummary, FileChange, MadeEntry, PullRequest,
     Risk, Signal, Subject, Verdict,
 };
+use nook_core::hold::Hold;
 use nook_core::issue::known::IssueSync;
 use nook_core::limit;
 use nook_core::next_start::{NextStart, StartReason};
@@ -30,12 +31,13 @@ use nook_core::pull_request::{
 use nook_core::queue::Next;
 use nook_core::reach::Reach;
 use nook_core::requests::AskedPart;
+use nook_core::retry_stop::{HOW_TO_ALLOW, RetryStop};
 use nook_core::status::{
     AgentReport, LeftRunning, Operations, StartedAt, StepLog, TaskDetails, TaskReport,
     UnfinishedCheck, UnfinishedState,
 };
 use nook_core::stop::{HOW_TO_START, Stop};
-use nook_core::task::TaskId;
+use nook_core::task::{TaskId, TaskState};
 use serde::Serialize;
 
 use nook_client::clock::{Now, TimeZone};
@@ -75,7 +77,8 @@ pub const JSON_VERSION: u32 = 2;
 /// does not start yet. A task that waits for one that was dropped or cleaned needs you.
 ///
 /// If the project is stopped, the list begins with that, the reason, and how to start it
-/// again.
+/// again. The same is there if Nook stopped retrying the tasks of the project by itself, because
+/// 5 such retries failed in a row. `nook project allow-retries` allows them again.
 ///
 /// If Nook keeps reading the issues of the project, the list ends with when it read them
 /// last, why not later, and which of them have no task yet. After that, it says which agents
@@ -117,6 +120,7 @@ struct List {
     next: Option<Next>,
     issues: Option<Box<IssueSync>>,
     stop: Option<Box<Stop>>,
+    retry_stop: Option<RetryStop>,
     disk: Option<Box<ProjectDiskUse>>,
 }
 
@@ -160,16 +164,17 @@ pub fn status(
         let request = Request::ListTasks {
             project: here.name(),
         };
-        let (mut tasks, next, issues, stop, hints, disk) =
+        let (mut tasks, next, issues, stop, retry_stop, hints, disk) =
             match here.connection.request(&request)? {
                 Response::Tasks {
                     tasks,
                     next,
                     issues,
                     stop,
+                    retry_stop,
                     hints,
                     disk,
-                } => (tasks, next, issues, stop, hints, disk),
+                } => (tasks, next, issues, stop, retry_stop, hints, disk),
                 other => return Err(client::unexpected(other)),
             };
         if closed {
@@ -181,14 +186,14 @@ pub fn status(
                 next,
                 issues,
                 stop,
+                retry_stop,
                 disk,
             };
             to_json(&here.project, list)?
         } else if closed {
             closed_list(&here.label, &tasks)
         } else {
-            let mut text =
-                { stop.as_deref() }.map_or_else(String::new, |stop| stop_text(daemon, stop));
+            let mut text = stops_text(daemon, stop.as_deref(), retry_stop);
             text += &list(daemon, &here.label, &tasks, next.as_ref());
             if let Some(issues) = issues {
                 let issues = issues_text(&issues, SystemTime::now());
@@ -248,12 +253,17 @@ pub fn indented(text: &str) -> String {
         .collect()
 }
 
-/// That the project is stopped, why, and how to start it again.
-fn stop_text(daemon: &Address, stop: &Stop) -> String {
-    let ago = age(stop.at, SystemTime::now());
-    let stop = one_line(&stop.to_string());
-    let how = host::commands_in(daemon, HOW_TO_START);
-    format!("{stop}\nstopped {ago} ago, {how}\n\n")
+/// That the project is stopped or its automatic retries are, why, and how to end that.
+fn stops_text(daemon: &Address, stop: Option<&Stop>, retry_stop: Option<RetryStop>) -> String {
+    let now = SystemTime::now();
+    let stop = stop.map(|stop| (stop.to_string(), stop.at, HOW_TO_START));
+    let retry_stop = retry_stop.map(|stop| (stop.to_string(), stop.at, HOW_TO_ALLOW));
+    let stops = { stop.into_iter().chain(retry_stop) }.map(|(why, at, how)| {
+        let (why, ago) = (one_line(&why), age(at, now));
+        let how = host::commands_in(daemon, how);
+        format!("{why}\nstopped {ago} ago, {how}\n\n")
+    });
+    stops.collect()
 }
 
 /// The open tasks, the order in which they start, and how many are closed.
@@ -353,7 +363,12 @@ fn short_reason(task: &TaskReport, now: Now<'_>) -> String {
     let about = task.about_earlier.as_deref().map(one_line);
     let mut parts = vec![one_line(&task.reason)];
     parts.extend(about);
-    parts.extend(task.starts.next_start.map(|next| next_start(next, now)));
+    if task.starts.retry_stop.is_none() {
+        parts.extend(task.starts.next_start.map(|next| next_start(next, now)));
+    } else if task.state != TaskState::Queued {
+        // The reason of a queued one says it.
+        parts.push(Hold::Retries.to_string());
+    }
     let failed = task.starts.start_failed.as_ref();
     parts.extend(failed.map(|failed| one_line(&failed.to_string())));
     parts.extend(task.starts.no_resume.map(|why| why.to_string()));
@@ -362,10 +377,16 @@ fn short_reason(task: &TaskReport, now: Now<'_>) -> String {
 }
 
 /// How many automatic retries the task had, how many its settings allow, and when the next
-/// one starts or why none does.
+/// one starts or why none does, and what to do then.
 fn retries(task: &TaskReport, now: Now<'_>) -> Option<String> {
     let mut text = task.starts.auto_retries.as_ref()?.describe();
-    if let Some(next) = planned(task, StartReason::AutoRetry) {
+    if task.starts.retry_stop.is_some() {
+        let (stopped, id) = (Hold::Retries, task.id);
+        let _ = write!(
+            text,
+            ", but {stopped}, {HOW_TO_ALLOW}, `nook task retry {id}` retries only this task"
+        );
+    } else if let Some(next) = planned(task, StartReason::AutoRetry) {
         let _ = write!(text, ", {}", next_start(next, now));
     }
     Some(text)
@@ -653,7 +674,7 @@ fn facts(daemon: &Address, details: &TaskDetails, now: SystemTime) -> Vec<[Strin
             push_failed.as_ref().map(|failed| failed.detail.clone()),
         ),
         ("runs", runs),
-        ("retries", retries(task, here)),
+        ("retries", retries(task, here).map(named)),
         ("after limit", after_limit(task, here).map(named)),
         ("not started", not_started(task)),
     ];

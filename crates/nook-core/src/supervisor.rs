@@ -680,6 +680,10 @@ pub struct Supervisor {
     nook: Option<Program>,
     /// The name that the pipe of each step has until it is open, see [`spawn::spawn_leader`].
     pipe: PathBuf,
+    /// How many failures of automatic retries have
+    /// [waited](crate::retry_stop::with_daemon::stopped_too) for the shutdown.
+    #[cfg(test)]
+    pub(crate) waited_for: watch::Sender<usize>,
 }
 
 impl Default for Supervisor {
@@ -732,6 +736,8 @@ impl Supervisor {
             room: Room::default(),
             nook,
             pipe: std::env::temp_dir().join(format!("nook-{}.pipe", std::process::id())),
+            #[cfg(test)]
+            waited_for: watch::Sender::new(0),
         }
     }
 

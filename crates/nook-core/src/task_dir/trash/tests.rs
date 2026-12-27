@@ -116,8 +116,10 @@ fn what_cannot_be_moved_to_where_it_stays_is_not_deleted_either() {
     trash.clear(&cleared).unwrap();
     let stuck = || all_stuck(&own.path("7"));
     assert_eq!(stuck(), Vec::<PathBuf>::new(), "nobody has decided yet");
-    let place = trash.keep(&needed);
+    let (place, log) = crate::logging::logged(|| trash.keep(&needed));
     assert!(place.join("file").exists(), "{place:?}");
+    let says = format!("could not move {} to where it stays", place.display());
+    assert!(log.contains(&says), "{log}");
     assert_eq!(stuck(), [&*place]);
     // Nobody decided about this one either.
     own.write("7/.nook-reclaimed-z/5/file");

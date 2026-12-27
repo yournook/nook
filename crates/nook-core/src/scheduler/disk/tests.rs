@@ -930,3 +930,41 @@ async fn a_worktree_is_measured_after_a_run_and_from_time_to_time() {
     forget();
     until("no run has ended since", || is_measured(task.id)).await;
 }
+
+/// The path of a worktree can be that of an earlier one of the same task, and what was there can go
+/// by hand.
+#[test]
+fn a_number_is_only_for_the_worktree_that_was_measured_and_while_it_is_there() {
+    let key: Key = ("app".parse().unwrap(), TaskId::new(1).unwrap());
+    let which = Which {
+        made: 2,
+        is_closed: false,
+    };
+    let earlier = Which { made: 1, ..which };
+    let measure = Measure {
+        which,
+        identity: (7, None),
+        runs: 1,
+        disk: DiskUse {
+            bytes: BIG,
+            is_complete: true,
+            reclaimable_bytes: Some(0),
+            measured_at: UNIX_EPOCH,
+        },
+        is_early: false,
+        shared: Arc::default(),
+    };
+    for (seen, is_there, asked, has_one) in [
+        (which, true, which, true),
+        (which, false, which, false),
+        (earlier, true, earlier, false),
+        (earlier, true, which, true),
+        (which, false, earlier, false),
+    ] {
+        let mut measures = Measures::default();
+        measures.last.insert(key.clone(), measure.clone());
+        measures.there.insert(key.clone(), (seen, is_there));
+        let last = measures.last(&key, asked);
+        assert_eq!(last.is_some(), has_one, "{seen:?} {is_there} {asked:?}");
+    }
+}

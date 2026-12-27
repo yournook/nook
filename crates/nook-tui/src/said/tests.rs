@@ -33,8 +33,8 @@ fn screen(app: &mut App, after: Duration) -> String {
 #[derive(Debug, Clone, Copy)]
 struct Place {
     size: (u16, u16),
-    /// Opens it.
-    key: KeyCode,
+    /// Open it, as [`type_keys`] takes them.
+    keys: &'static str,
     /// The row from the top, and the columns of it that are free.
     y: u16,
     free: (u16, u16),
@@ -44,17 +44,17 @@ const PLACES: [Place; 6] = {
     let board = Place {
         size: (120, 34),
         // It hides the list of projects.
-        key: KeyCode::Char('b'),
+        keys: "b",
         y: 32,
         free: (0, 120),
     };
     let list = Place {
-        key: KeyCode::Char('w'),
+        keys: "\u{10}",
         free: (LIST_WIDTH, 120),
         ..board
     };
     let details = Place {
-        key: KeyCode::Enter,
+        keys: "\n",
         y: 29,
         free: (5, 115),
         ..board
@@ -62,17 +62,17 @@ const PLACES: [Place; 6] = {
     let small = Place {
         size: (80, 24),
         // The list is not there before it is opened.
-        key: KeyCode::Null,
+        keys: "",
         y: 22,
         free: (0, 80),
     };
     let small_list = Place {
-        key: KeyCode::Char('w'),
+        keys: "\u{10}",
         free: (LIST_WIDTH, 80),
         ..small
     };
     let small_details = Place {
-        key: KeyCode::Enter,
+        keys: "\n",
         y: 20,
         free: (2, 78),
         ..small
@@ -84,7 +84,7 @@ impl Place {
     fn open(self) -> App {
         let mut app = managing(Scheme::Plain);
         render_at(&mut app, now(), self.size);
-        press(&mut app, self.key);
+        type_keys(&mut app, self.keys);
         app
     }
 

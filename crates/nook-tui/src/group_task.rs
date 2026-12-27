@@ -152,8 +152,9 @@ impl App {
             self.turn_to(number);
             return;
         }
-        let project = self.spaces.by_number(number);
-        if let Some(project) = project.map(|space| space.project.clone()) {
+        if let Some(space) = self.spaces.by_number_mut(number) {
+            space.keep_choice();
+            let project = space.project.clone();
             self.show(&project);
         }
     }

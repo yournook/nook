@@ -474,6 +474,7 @@ fn write_pictures() {
                 waits_screens(scheme, size),
                 machine_screens(scheme, size),
                 group_screens(scheme, size),
+                project_key_screens(scheme, size),
                 rerun_ci_screens(scheme, size),
             ];
             for (name, mut app) in pictures.into_iter().chain(more.into_iter().flatten()) {
@@ -528,17 +529,17 @@ fn write_pictures_of_the_projects() {
     std::fs::create_dir_all(&target).unwrap();
     for scheme in [Scheme::Dark, Scheme::Light] {
         let screens = [
-            ("projects-list-keys", (118, 34), "wj"),
+            ("projects-list-keys", (118, 34), "\u{10}j"),
             ("projects-board-keys", (118, 34), ""),
             ("projects-80-head", (80, 24), ""),
-            ("projects-80-overlay", (80, 24), "w"),
+            ("projects-80-overlay", (80, 24), "\u{10}"),
             ("projects-none", (118, 34), ""),
-            ("add-a-project", (118, 34), "wn"),
-            ("add-a-project", (80, 24), "wn"),
-            ("rename-a-project", (118, 34), "we"),
-            ("rename-a-project", (80, 24), "we"),
-            ("remove-a-project", (118, 34), "wD"),
-            ("remove-a-project", (80, 24), "wD"),
+            ("add-a-project", (118, 34), "\u{10}n"),
+            ("add-a-project", (80, 24), "\u{10}n"),
+            ("rename-a-project", (118, 34), "\u{10}e"),
+            ("rename-a-project", (80, 24), "\u{10}e"),
+            ("remove-a-project", (118, 34), "\u{10}D"),
+            ("remove-a-project", (80, 24), "\u{10}D"),
         ];
         for (name, size, keys) in screens {
             let mut app = if name == "projects-none" {

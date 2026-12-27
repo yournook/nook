@@ -9,7 +9,7 @@
 │  t         resume the conversation   :         type a command            │
 │  T         retry in a new one        ?         what it all means         │
 │  E         add to what it is told    v         closed tasks              │
-│  s         keep it from resuming     w         projects                  │
+│  s         keep it from resuming     ctrl+p    projects                  │
 │  c         run the gates again       h         projects too              │
 │  D         drop                      b         hide or show the list     │
 │  o         what was asked            ctrl+j/k  next, previous project    │
@@ -141,8 +141,8 @@
 11:1-2 on 234
 11:3-3 223 on 234 bold
 11:4-38 on 234
-11:39-39 223 on 234 bold
-11:40-74 on 234
+11:39-44 223 on 234 bold
+11:45-74 on 234
 11:75-75 223 on 234
 12:0-0 223 on 234
 12:1-2 on 234

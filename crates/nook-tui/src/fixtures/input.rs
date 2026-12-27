@@ -8,6 +8,7 @@ use ratatui::crossterm::event::{
 
 use super::{render, text};
 use crate::app::App;
+use crate::parts::control;
 use crate::project_group::Card;
 
 pub(crate) fn id(number: u64) -> TaskId {
@@ -35,14 +36,15 @@ pub(crate) fn press(app: &mut App, key: impl Into<KeyEvent>) {
     app.event(Event::Key(key.into()));
 }
 
-/// Presses a key for each of `keys`, where `\n` is enter and `\u{1b}` is esc. Unlike
-/// [`press_keys`](super::press_keys), it leaves what they ask for where it is.
+/// Presses a key for each of `keys`, where `\n` is enter, `\u{1b}` is esc, and `\u{10}` is
+/// `ctrl+p`. Unlike [`press_keys`](super::press_keys), it leaves what they ask for where it is.
 pub(crate) fn type_keys(app: &mut App, keys: &str) {
     for key in keys.chars() {
         let key = match key {
-            '\n' => KeyCode::Enter,
-            '\u{1b}' => KeyCode::Esc,
-            key => KeyCode::Char(key),
+            '\n' => KeyCode::Enter.into(),
+            '\u{1b}' => KeyCode::Esc.into(),
+            '\u{10}' => control('p'),
+            key => KeyEvent::from(KeyCode::Char(key)),
         };
         press(app, key);
     }

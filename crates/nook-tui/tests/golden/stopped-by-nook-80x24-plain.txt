@@ -1,5 +1,5 @@
  nook api  ? help                         2 need you  +6 elsewhere  1/4 running
- ■ Nook stopped the project: while task 3 ran, …. w and then s starts it again.
+ ■ Nook stopped the project: while task 3 …. ctrl+p and then s starts it again.
  Needs you 2
  ▌? 1   Task number 1                     the task changed nothing          10m
   ✗ 2   Task number 2                     test: exit code 101                5m
@@ -45,9 +45,8 @@
 1:29-33 bold
 1:35-38 bold
 1:40-40 bold
-1:42-45 bold
-1:47-48 bold
-1:50-50 bold
+1:42-43 bold
+1:45-50 bold
 1:52-54 bold
 1:56-59 bold
 1:61-61 bold

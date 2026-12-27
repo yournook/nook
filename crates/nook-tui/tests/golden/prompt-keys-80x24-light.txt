@@ -9,7 +9,7 @@
 │  i         talk to the agent         :         type a command            │
 │  t         resume the conversation   ?         what it all means         │
 │  T         retry in a new one        v         closed tasks              │
-│  E         tell the next retry more  w         projects                  │
+│  E         tell the next retry more  ctrl+p    projects                  │
 │  c         run the gates again       h         projects too              │
 │  D         drop                      b         hide or show the list     │
 │  o         what was asked            ctrl+j/k  next, previous project    │
@@ -145,8 +145,8 @@
 11:1-2 on panel
 11:3-3 yellow on panel bold
 11:4-38 on panel
-11:39-39 yellow on panel bold
-11:40-74 on panel
+11:39-44 yellow on panel bold
+11:45-74 on panel
 11:75-75 yellow on panel
 12:0-0 yellow on panel
 12:1-2 on panel

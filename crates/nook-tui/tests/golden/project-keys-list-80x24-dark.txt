@@ -1,0 +1,320 @@
+ nook app  ? help                   6 need you  4/4 running  1 queued  3 closed
+                     │
+  Projects           │limiting to the lo… every check passed, but Specs ar… 12m
+                     │ API client from t… every check passed, but lint: pa… 50m
+  1  shop ▾          │rash when the conf… the task changed nothing           1h
+     ?8  ▸5  ·1  ✓3  │counts never confi… every check passed, but high ris…  2h
+╭─ what you can do here ───────────────────────────────────────────────────╮25m
+│ projects                            go                                   │ 1h
+│  enter     go to the board           u         usage of your plan        │
+│  esc       back to the project fro…  ?         what it all means         │ 0s
+│  n         add a project             q q       leave nook                │21m
+│  e         its name and its group                                        │ 8m
+│  s         stop it                                                       │ 1m
+│  D         remove it from nook                                           │
+│  z         fold the group                                                │ 1m
+│  1-9       choose by its number                                          │
+│  ctrl+1-9  also from the board                                           │ 5h
+│  j k       choose a project                                              │ 1d
+│  ctrl+j/k  the same, from anywhere                                       │
+│  gg G      first, last project                                           │
+│                                                                          │
+│  press a key, or ↑ ↓ and enter    esc  close                             │
+╰──────────────────────────────────────────────────────────────────────────╯
+  enter go to the board   n add   e edit   s stop   D remove   esc back
+--- styles
+0:0-0 on panel
+0:1-4 mauve on panel bold
+0:5-5 on panel
+0:6-8 on panel bold
+0:9-9 on panel
+0:10-10 on surface
+0:11-11 yellow on surface bold
+0:12-17 on surface
+0:18-34 on panel
+0:35-35 on yellow
+0:36-36 ink on yellow bold
+0:37-37 on yellow
+0:38-41 ink on yellow bold
+0:42-42 on yellow
+0:43-45 ink on yellow bold
+0:46-46 on yellow
+0:47-47 on panel
+0:48-50 dim on panel
+0:51-51 on panel
+0:52-58 dim on panel
+0:59-60 on panel
+0:61-61 dim on panel
+0:62-62 on panel
+0:63-68 dim on panel
+0:69-70 on panel
+0:71-71 dim on panel
+0:72-72 on panel
+0:73-78 dim on panel
+0:79-79 on panel
+1:0-20 on panel
+1:21-21 yellow on panel bold
+2:0-1 on panel
+2:2-9 mauve on panel bold
+2:10-20 on panel
+2:21-21 yellow on panel bold
+2:22-29 #767a91 bold
+2:31-32 #767a91 bold
+2:34-36 #767a91 bold
+2:38-40 #767a91 bold
+2:42-46 #8c806f
+2:48-52 #8c806f
+2:54-60 #8c806f
+2:62-64 #8c806f
+2:66-70 #8c806f
+2:72-74 #8c806f
+2:76-78 #56586d
+3:0-20 on panel
+3:21-21 yellow on panel bold
+3:23-25 #767a91 bold
+3:27-32 #767a91 bold
+3:34-37 #767a91 bold
+3:39-40 #767a91 bold
+3:42-46 #8c806f
+3:48-52 #8c806f
+3:54-60 #8c806f
+3:62-64 #8c806f
+3:66-70 #8c806f
+3:72-74 #8c806f
+3:76-78 #56586d
+4:0-1 on panel
+4:2-2 dim on panel
+4:3-9 on panel
+4:10-10 dim on panel
+4:11-20 on panel
+4:21-21 yellow on panel bold
+4:22-25 #767a91 bold
+4:27-30 #767a91 bold
+4:32-34 #767a91 bold
+4:36-40 #767a91 bold
+4:42-44 #8c806f
+4:46-49 #8c806f
+4:51-57 #8c806f
+4:59-65 #8c806f
+4:77-78 #56586d
+5:0-3 on panel
+5:4-4 on yellow
+5:5-6 ink on yellow bold
+5:7-7 on yellow
+5:8-8 on panel
+5:9-10 blue on panel
+5:11-12 on panel
+5:13-14 dim on panel
+5:15-16 on panel
+5:17-18 green on panel
+5:19-20 on panel
+5:21-21 yellow on panel bold
+5:22-27 #767a91 bold
+5:29-33 #767a91 bold
+5:35-40 #767a91 bold
+5:42-46 #8c806f
+5:48-52 #8c806f
+5:54-60 #8c806f
+5:62-64 #8c806f
+5:66-69 #8c806f
+5:71-74 #8c806f
+5:77-78 #56586d
+6:0-1 yellow on panel
+6:2-2 on panel
+6:3-6 yellow on panel bold
+6:7-7 on panel
+6:8-10 yellow on panel bold
+6:11-11 on panel
+6:12-14 yellow on panel bold
+6:15-15 on panel
+6:16-17 yellow on panel bold
+6:18-18 on panel
+6:19-22 yellow on panel bold
+6:23-23 on panel
+6:24-75 yellow on panel
+6:76-78 #56586d
+7:0-0 yellow on panel
+7:1-1 on panel
+7:2-9 blue on panel bold
+7:10-37 on panel
+7:38-39 blue on panel bold
+7:40-74 on panel
+7:75-75 yellow on panel
+7:77-78 #56586d
+8:0-0 yellow on panel
+8:1-1 on panel
+8:2-2 on surface
+8:3-7 yellow on surface bold
+8:8-12 on surface
+8:13-14 on surface bold
+8:15-15 on surface
+8:16-17 on surface bold
+8:18-18 on surface
+8:19-21 on surface bold
+8:22-22 on surface
+8:23-27 on surface bold
+8:28-36 on surface
+8:37-38 on panel
+8:39-39 yellow on panel bold
+8:40-74 on panel
+8:75-75 yellow on panel
+9:0-0 yellow on panel
+9:1-2 on panel
+9:3-5 yellow on panel bold
+9:6-38 on panel
+9:39-39 yellow on panel bold
+9:40-74 on panel
+9:75-75 yellow on panel
+9:77-78 #56586d
+10:0-0 yellow on panel
+10:1-2 on panel
+10:3-3 yellow on panel bold
+10:4-38 on panel
+10:39-39 yellow on panel bold
+10:40-40 on panel
+10:41-41 yellow on panel bold
+10:42-74 on panel
+10:75-75 yellow on panel
+10:76-78 #56586d
+11:0-0 yellow on panel
+11:1-2 on panel
+11:3-3 yellow on panel bold
+11:4-74 on panel
+11:75-75 yellow on panel
+11:77-78 #56586d
+12:0-0 yellow on panel
+12:1-2 on panel
+12:3-3 yellow on panel bold
+12:4-74 on panel
+12:75-75 yellow on panel
+12:77-78 #56586d
+13:0-0 yellow on panel
+13:1-2 on panel
+13:3-3 yellow on panel bold
+13:4-74 on panel
+13:75-75 yellow on panel
+14:0-0 yellow on panel
+14:1-2 on panel
+14:3-3 yellow on panel bold
+14:4-74 on panel
+14:75-75 yellow on panel
+14:77-78 #56586d
+15:0-0 yellow on panel
+15:1-2 on panel
+15:3-5 yellow on panel bold
+15:6-12 on panel
+15:13-18 dim on panel
+15:19-19 on panel
+15:20-21 dim on panel
+15:22-22 on panel
+15:23-25 dim on panel
+15:26-26 on panel
+15:27-32 dim on panel
+15:33-74 on panel
+15:75-75 yellow on panel
+16:0-0 yellow on panel
+16:1-2 on panel
+16:3-10 yellow on panel bold
+16:11-12 on panel
+16:13-16 dim on panel
+16:17-17 on panel
+16:18-21 dim on panel
+16:22-22 on panel
+16:23-25 dim on panel
+16:26-26 on panel
+16:27-31 dim on panel
+16:32-74 on panel
+16:75-75 yellow on panel
+16:77-78 #56586d
+17:0-0 yellow on panel
+17:1-2 on panel
+17:3-3 yellow on panel bold
+17:4-4 on panel
+17:5-5 yellow on panel bold
+17:6-12 on panel
+17:13-18 dim on panel
+17:19-19 on panel
+17:20-20 dim on panel
+17:21-21 on panel
+17:22-28 dim on panel
+17:29-74 on panel
+17:75-75 yellow on panel
+17:77-78 #56586d
+18:0-0 yellow on panel
+18:1-2 on panel
+18:3-10 yellow on panel bold
+18:11-12 on panel
+18:13-15 dim on panel
+18:16-16 on panel
+18:17-21 dim on panel
+18:22-22 on panel
+18:23-26 dim on panel
+18:27-27 on panel
+18:28-35 dim on panel
+18:36-74 on panel
+18:75-75 yellow on panel
+19:0-0 yellow on panel
+19:1-2 on panel
+19:3-4 yellow on panel bold
+19:5-5 on panel
+19:6-6 yellow on panel bold
+19:7-12 on panel
+19:13-18 dim on panel
+19:19-19 on panel
+19:20-23 dim on panel
+19:24-24 on panel
+19:25-31 dim on panel
+19:32-74 on panel
+19:75-75 yellow on panel
+20:0-0 yellow on panel
+20:1-74 on panel
+20:75-75 yellow on panel
+21:0-0 yellow on panel
+21:1-2 on panel
+21:3-7 dim on panel
+21:8-8 on panel
+21:9-9 dim on panel
+21:10-10 on panel
+21:11-14 dim on panel
+21:15-15 on panel
+21:16-17 dim on panel
+21:18-18 on panel
+21:19-19 dim on panel
+21:20-20 on panel
+21:21-21 dim on panel
+21:22-22 on panel
+21:23-25 dim on panel
+21:26-26 on panel
+21:27-31 dim on panel
+21:32-35 on panel
+21:36-38 dim on panel
+21:39-40 on panel
+21:41-45 dim on panel
+21:46-74 on panel
+21:75-75 yellow on panel
+22:0-75 yellow on panel
+23:0-0 on panel
+23:1-1 on surface
+23:2-6 yellow on surface bold
+23:7-23 on surface
+23:24-24 on panel
+23:25-25 on surface
+23:26-26 yellow on surface bold
+23:27-31 on surface
+23:32-32 on panel
+23:33-33 on surface
+23:34-34 yellow on surface bold
+23:35-40 on surface
+23:41-41 on panel
+23:42-42 on surface
+23:43-43 yellow on surface bold
+23:44-49 on surface
+23:50-50 on panel
+23:51-51 on surface
+23:52-52 yellow on surface bold
+23:53-60 on surface
+23:61-61 on panel
+23:62-62 on surface
+23:63-65 yellow on surface bold
+23:66-71 on surface
+23:72-79 on panel

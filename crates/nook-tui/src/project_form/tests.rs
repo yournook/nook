@@ -38,7 +38,7 @@ fn form(app: &App) -> &ProjectForm {
 /// found the repositories of the design.
 fn adding() -> App {
     let mut app = managing(Scheme::Plain);
-    type_keys(&mut app, "wn");
+    type_keys(&mut app, "\u{10}n");
     let Some((form, Asked::Repositories)) = app.asks.pop().map(answers::asked) else {
         panic!("the repositories were not asked for");
     };
@@ -49,7 +49,7 @@ fn adding() -> App {
 /// The list has the keys on the shown project, and `key` opened its dialog.
 fn about(key: char) -> App {
     let mut app = managing(Scheme::Plain);
-    type_keys(&mut app, &format!("w{key}"));
+    type_keys(&mut app, &format!("\u{10}{key}"));
     app
 }
 
@@ -238,7 +238,7 @@ fn the_name_of_a_written_path_is_the_name_of_its_folder() {
 #[test]
 fn the_repositories_that_could_not_be_found_say_why_and_a_path_can_still_be_written() {
     let mut app = managing(Scheme::Plain);
-    type_keys(&mut app, "wn");
+    type_keys(&mut app, "\u{10}n");
     let Some((number, Asked::Repositories)) = app.asks.pop().map(answers::asked) else {
         panic!("the repositories were not asked for");
     };
@@ -267,7 +267,7 @@ fn the_rename_dialog_has_the_name_and_not_the_label_and_a_path_below() {
             ("api", "api", Vec::new()),
         ],
     );
-    type_keys(&mut app, "we");
+    type_keys(&mut app, "\u{10}e");
 
     assert_eq!(written(&app), "app");
     assert_eq!(form(&app).label, "shop (/code/app)");
@@ -341,7 +341,7 @@ fn nothing_can_be_asked_twice_while_the_answer_has_not_come() {
 
 #[test]
 fn while_one_of_these_dialogs_is_open_no_key_reaches_the_list_or_the_board() {
-    for open in ["wn", "we", "wD"] {
+    for open in ["\u{10}n", "\u{10}e", "\u{10}D"] {
         let mut app = managing(Scheme::Plain);
         render(&mut app, 132, 40);
         type_keys(&mut app, open);
@@ -373,7 +373,7 @@ fn while_one_of_these_dialogs_is_open_no_key_reaches_the_list_or_the_board() {
 
 #[test]
 fn escape_cancels_each_dialog_and_the_list_keeps_the_keys() {
-    for open in ["wn", "we", "wD"] {
+    for open in ["\u{10}n", "\u{10}e", "\u{10}D"] {
         let mut app = managing(Scheme::Plain);
         type_keys(&mut app, open);
         app.asks.clear();
@@ -490,7 +490,7 @@ fn a_project_in_the_middle_that_is_removed_keeps_the_choice_of_the_others() {
         .spaces
         .by_project(&name("docs"))
         .map(|space| space.selected);
-    type_keys(&mut app, "wjjD");
+    type_keys(&mut app, "\u{10}jjD");
     assert_eq!(form(&app).label, "website");
     press(&mut app, KeyCode::Enter);
     app.asks.clear();
@@ -520,7 +520,7 @@ fn a_project_in_the_middle_that_is_removed_keeps_the_choice_of_the_others() {
 #[test]
 fn the_project_from_before_that_is_removed_makes_escape_act_like_enter() {
     let mut app = managing(Scheme::Plain);
-    type_keys(&mut app, "wj");
+    type_keys(&mut app, "\u{10}j");
     assert_eq!(app.choosing, Some(Entry::Project(name("app"))));
     // The dialog is open and the project from before is removed meanwhile.
     type_keys(&mut app, "D");
@@ -542,7 +542,7 @@ fn the_project_from_before_that_is_removed_makes_escape_act_like_enter() {
 #[test]
 fn the_last_project_that_is_removed_leaves_the_screen_without_a_project() {
     let mut app = projects_app(Scheme::Plain, &[("app", "app", Vec::new())]);
-    type_keys(&mut app, "wD");
+    type_keys(&mut app, "\u{10}D");
     press(&mut app, KeyCode::Enter);
     app.asks.clear();
 
@@ -566,7 +566,7 @@ fn the_last_project_that_is_removed_leaves_the_screen_without_a_project() {
 fn what_was_open_for_a_project_that_is_removed_is_gone() {
     let mut app = managing(Scheme::Plain);
     render(&mut app, 132, 40);
-    type_keys(&mut app, "wD");
+    type_keys(&mut app, "\u{10}D");
     press(&mut app, KeyCode::Enter);
     app.asks.clear();
     app.bottom = Bottom::Keys;
@@ -837,7 +837,7 @@ fn a_project_that_is_added_without_one_before_is_shown() {
 fn what_the_thread_of_a_removed_project_says_late_changes_nothing_even_if_the_project_comes_back() {
     let mut app = managing(Scheme::Plain);
     let old = app.spaces.by_project(&name("docs")).unwrap().number;
-    type_keys(&mut app, "wjjjD");
+    type_keys(&mut app, "\u{10}jjjD");
     assert_eq!(form(&app).label, "docs");
     press(&mut app, KeyCode::Enter);
     app.asks.clear();
@@ -857,7 +857,7 @@ fn what_the_thread_of_a_removed_project_says_late_changes_nothing_even_if_the_pr
         }),
         ..Changed::default()
     };
-    type_keys(&mut app, "wn");
+    type_keys(&mut app, "\u{10}n");
     app.asks.clear();
     answer(&mut app, Change::Add, Ok(done));
     let new = app.spaces.by_project(&name("docs")).unwrap().number;
@@ -898,7 +898,7 @@ fn the_keys_that_add_the_repository_are_seen_in_80_columns_after_a_long_name() {
     let screen = text(&render(&mut app, 80, 24));
 
     assert!(
-        screen.contains("is not in nook. w and then n adds it."),
+        screen.contains("is not in nook. ctrl+p and then n adds it."),
         "{screen}"
     );
 }

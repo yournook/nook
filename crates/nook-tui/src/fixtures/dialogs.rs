@@ -76,7 +76,7 @@ fn noted(size: Size) -> App {
 fn projects(size: Size) -> App {
     let mut app = managing(Scheme::Dark);
     render(&mut app, size.0, size.1);
-    press_keys(&mut app, "w");
+    press_keys(&mut app, "\u{10}");
     app
 }
 

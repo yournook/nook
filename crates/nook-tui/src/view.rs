@@ -409,7 +409,7 @@ fn stopped(app: &App, (project, stop): (&str, &Stop), room: u16) -> String {
     let keys = match (app.spaces.shown_group(), app.list_has_keys()) {
         (Some(_), _) => "Choose it in the list, and s starts it again.",
         (None, true) => "s starts it again.",
-        (None, false) => "w and then s starts it again.",
+        (None, false) => "ctrl+p and then s starts it again.",
     };
     let room = usize::from(room).saturating_sub(width(keys) + 4);
     let said = format!("{project}{}", stop_sentence(stop));

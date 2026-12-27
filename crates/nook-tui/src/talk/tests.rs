@@ -6,7 +6,7 @@ use nook_core::task::{Task, TaskId, TaskState};
 use nook_core::terminal::TerminalSize;
 use nook_core::transition::{Trigger, transitions};
 use ratatui::crossterm::event::{
-    Event, KeyCode, KeyEvent, KeyEventKind, MouseButton, MouseEventKind,
+    Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers, MouseButton, MouseEventKind,
 };
 
 use super::{AGAIN_AFTER, Answered, Phase, SessionOutput, control};
@@ -418,6 +418,11 @@ fn the_keys_and_the_wheel_scroll_the_part_they_belong_to() {
     sees(&mut app, "printed 99", "+line 99");
     press(&mut app, KeyCode::Char('g'));
     press(&mut app, KeyCode::Char('g'));
+    sees(&mut app, "printed 99", "A file-1  +99");
+    press(
+        &mut app,
+        KeyEvent::new(KeyCode::Char('d'), KeyModifiers::ALT),
+    );
     sees(&mut app, "printed 99", "A file-1  +99");
     press(&mut app, control('d'));
     sees(&mut app, "printed 99", "+line 30");

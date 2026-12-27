@@ -405,7 +405,7 @@ fn the_line_has_keys_only_where_they_work() {
         ("", true),
         ("\n", false),
         ("v", false),
-        ("w", false),
+        ("\u{10}", false),
         ("/", false),
     ] {
         let mut app = synced(Scheme::Plain, WIDE);

@@ -42,8 +42,7 @@ type Asked = (ProjectName, u64, bool);
 
 /// What the tries to read the end of the job of `check` count for, if it is a job.
 fn asked_as(project: &ProjectName, check: &PullRequestCheck) -> Option<Asked> {
-    let runs_again = check.outcome == PullRequestCheckOutcome::RunningAgain;
-    Some((project.clone(), check.job?, runs_again))
+    Some((project.clone(), check.job?, check.runs_again()))
 }
 
 impl Scheduler {

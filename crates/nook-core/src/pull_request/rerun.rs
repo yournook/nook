@@ -202,8 +202,7 @@ impl PullRequestStatus {
     /// this is asked in each round.
     pub(crate) fn may_follow_reruns(&self, before: &Self) -> bool {
         let mut checks = self.checks.iter();
-        before.waits_for_a_rerun()
-            || checks.any(|check| check.outcome == PullRequestCheckOutcome::RunningAgain)
+        before.waits_for_a_rerun() || checks.any(PullRequestCheck::runs_again)
     }
 
     /// Takes in what the user had run again on this commit. `self` is what GitHub says `now`,
@@ -215,8 +214,7 @@ impl PullRequestStatus {
         tell_apart(&mut self.checks);
         // So what is left of those is listed by GitHub as running.
         for check in &mut self.checks {
-            if check.outcome == PullRequestCheckOutcome::RunningAgain && reruns.has_asked_for(check)
-            {
+            if check.runs_again() && reruns.has_asked_for(check) {
                 check.outcome = PullRequestCheckOutcome::Running;
             }
         }

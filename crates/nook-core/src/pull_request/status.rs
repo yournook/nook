@@ -146,6 +146,11 @@ pub struct PullRequestCheck {
 }
 
 impl PullRequestCheck {
+    /// Whether it failed on this commit before and runs again.
+    pub(crate) fn runs_again(&self) -> bool {
+        self.outcome == PullRequestCheckOutcome::RunningAgain
+    }
+
     /// Whether it did not succeed, and its job can say more about that.
     pub(crate) fn lacks_job_end(&self) -> bool {
         self.outcome.counts_as_failed() && self.job.is_some() && self.job_end.is_none()

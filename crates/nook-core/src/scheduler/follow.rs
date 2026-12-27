@@ -673,7 +673,7 @@ impl Round<'_> {
         let dir = dir.join("pull-request");
         for check in &mut status.checks {
             let Some(job) = check.job else { continue };
-            let runs_again = check.outcome == PullRequestCheckOutcome::RunningAgain;
+            let runs_again = check.runs_again();
             if !matches!(
                 check.outcome,
                 PullRequestCheckOutcome::Failed | PullRequestCheckOutcome::CutOff

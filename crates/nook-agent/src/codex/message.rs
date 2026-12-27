@@ -29,36 +29,4 @@ fn message(line: &[u8]) -> Option<String> {
 }
 
 #[cfg(test)]
-mod tests {
-    use serde_json::json;
-
-    use crate::Adapter as _;
-    use crate::codex::Codex;
-
-    fn line(kind: &str, item: &str, text: &str) -> String {
-        json!({ "type": kind, "item": { "id": "item_1", "type": item, "text": text } }).to_string()
-    }
-
-    #[test]
-    fn the_last_message_is_the_last_complete_item_of_the_agent() {
-        let said = |text| line("item.completed", "agent_message", text);
-        let printed = [
-            said("first"),
-            said("a\n\"b\""),
-            line("item.started", "agent_message", "not yet"),
-            line("item.completed", "reasoning", "a thought"),
-            json!({ "type": "item.completed", "item": { "type": "agent_message" } }).to_string(),
-            json!({ "type": "turn.completed", "usage": {} }).to_string(),
-        ];
-        let last = |printed: &str| Codex.last_message(printed.as_bytes());
-        assert_eq!(last(&printed.join("\n")).as_deref(), Some("a\n\"b\""));
-        assert_eq!(
-            last(&(printed.join("\n") + "\n")).as_deref(),
-            Some("a\n\"b\"")
-        );
-        assert_eq!(last(&printed[2..].join("\n")), None);
-        for no_json in ["", "Done.", &said("cut")[1..]] {
-            assert_eq!(last(no_json), None, "{no_json}");
-        }
-    }
-}
+mod tests;

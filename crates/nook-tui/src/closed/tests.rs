@@ -2,7 +2,7 @@ use crate::fixtures::answers::Asked;
 use nook_core::protocol::{Request, Response};
 use nook_core::task::{Task, TaskState};
 use nook_core::worktree::{DropOutcome, Ended};
-use ratatui::crossterm::event::KeyCode;
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::layout::Rect;
 
 use crate::app::{App, Bottom};
@@ -124,6 +124,25 @@ fn more_tasks_than_rows_scroll_to_the_chosen_one() {
         render(&mut app, size.0, size.1);
         assert_eq!(app.hits.tasks()[0].1, id(1));
     }
+}
+
+#[test]
+fn only_ctrl_with_d_moves_by_half_of_the_height() {
+    let closed = (1..=60).map(|number| dropped(number, number)).collect();
+    let mut app = app(Scheme::Plain, closed);
+    press_keys(&mut app, "v");
+    screen(&mut app, SIZES[0]);
+    let first = app.chosen();
+    press(
+        &mut app,
+        KeyEvent::new(KeyCode::Char('d'), KeyModifiers::ALT),
+    );
+    assert_eq!(app.chosen(), first);
+    press(
+        &mut app,
+        KeyEvent::new(KeyCode::Char('d'), KeyModifiers::CONTROL),
+    );
+    assert_ne!(app.chosen(), first);
 }
 
 #[test]

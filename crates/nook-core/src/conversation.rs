@@ -18,6 +18,7 @@ use crate::error::describe_exit_code;
 use crate::event::{
     CheckOutcome, CheckResult, Event, PullRequest, RecordedEvent, StateChanged, Verdict,
 };
+use crate::github::line;
 use crate::prompt::parts::Parts;
 use crate::pull_request::{
     Comment, Conflict, JobEnd, Mergeability, Problem, PullRequestCheck, PullRequestStatus, cut_off,
@@ -167,7 +168,9 @@ fn describe(details: &TaskDetails, stands: &str, undelivered: &[String]) -> Stri
     }
     if !details.signals.is_empty() {
         let signals = details.signals.iter().take(MAX_SIGNALS);
-        let mut lines: Vec<String> = signals.map(|found| format!("- {}", found.detail)).collect();
+        // A detail can have the name of a file, which can have line breaks.
+        let signals = signals.map(|found| format!("- {}", line(&found.detail)));
+        let mut lines: Vec<String> = signals.collect();
         if let Some(more @ 1..) = details.signals.len().checked_sub(MAX_SIGNALS) {
             lines.push(format!("- and {more} more"));
         }

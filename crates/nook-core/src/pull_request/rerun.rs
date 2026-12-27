@@ -148,25 +148,27 @@ impl PullRequestStatus {
     /// Keeps each check of `before` that was asked for again as long as GitHub shows its old
     /// job, or nothing in its place. `self` is a newer answer about the same commit.
     ///
-    /// One that is kept stands for no new job, so it does not count as one in the place of
-    /// another. If GitHub leaves a check out for a moment, this waits longer than it has to, and
-    /// never says too early that all have passed.
+    /// Something is in its place if GitHub lists as many of its kind as there were, with those
+    /// that were kept, because a new job can be the one of any of them. If GitHub leaves a check
+    /// out for a moment, this waits longer than it has to, and never says too early that all
+    /// have passed.
     fn keep_asked(&mut self, before: &Self) {
         if self.commit != before.commit {
             return;
         }
         let kinds = Kinds::of(&before.checks, &self.checks);
-        let count = |status: &Self, known: &PullRequestCheck| {
-            let checks = status.checks.iter();
-            let listed = checks.filter(|check| !check.kept);
-            listed.filter(|check| kinds.same(check, known)).count()
-        };
         let asked =
             |check: &&PullRequestCheck| check.outcome == PullRequestCheckOutcome::AskedAgain;
         for known in before.checks.iter().filter(asked) {
+            let is_same = |check: &&PullRequestCheck| kinds.same(check, known);
+            let listed = self.checks.iter().filter(|check| !check.kept);
+            let (listed, were) = (
+                listed.filter(is_same).count(),
+                before.checks.iter().filter(is_same).count(),
+            );
             if let Some(old) = self.checks.iter_mut().find(|check| check.job == known.job) {
                 *old = known.clone();
-            } else if count(self, known) < count(before, known) {
+            } else if listed < were {
                 self.checks.push(known.clone());
             }
         }

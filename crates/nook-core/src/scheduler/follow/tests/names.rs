@@ -2,7 +2,7 @@
 //! a fix, and that of a conversation.
 
 use super::*;
-use crate::event::Event;
+use crate::event::{Event, Signal, SignalKind, SignalsFound};
 use crate::pull_request::{Conflict, JobEnd, JobEnded, Mergeability};
 
 /// A name with line breaks of each kind and with escape sequences, which would be a part of
@@ -137,6 +137,26 @@ async fn what_an_older_version_stored_is_one_line_while_github_does_not_answer()
             "{name:?}"
         );
     }
+}
+
+#[tokio::test]
+async fn a_signal_about_a_file_of_an_agent_is_one_line_for_the_next_agent() {
+    let mut fixture = Fixture::with_pull_request("echo mine > code").await;
+    let signal = Signal {
+        kind: SignalKind::ProtectedFileChanged,
+        subject: None,
+        detail: format!("migrations/{HOSTILE} was changed"),
+    };
+    let found = Event::SignalsFound(SignalsFound {
+        signals: vec![signal],
+    });
+    fixture.store().record(id(1), found).unwrap();
+
+    let prompt = fixture.prompt_of_conversation().await;
+
+    assert_no_part_of_theirs(&prompt);
+    let part = "\n## What a person has to look at\n\n- migrations/test";
+    assert_has(&prompt, &[part, "above now was changed\n"]);
 }
 
 #[tokio::test]

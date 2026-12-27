@@ -196,19 +196,23 @@ impl App {
         }
     }
 
-    /// `ctrl+j` and `ctrl+k`, or the arrows with ctrl, show the next or the previous group
-    /// or project, and the keys stay where they are. Returns whether `code` is one of these.
-    pub(crate) fn go_to_a_neighbor(&mut self, code: KeyCode) -> bool {
-        let steps = match code {
-            KeyCode::Char('j') | KeyCode::Down => 1,
-            KeyCode::Char('k') | KeyCode::Up => -1,
-            _ => return false,
-        };
-        self.show_nearby(steps);
+    /// Does what `ctrl` with `code` does on the board and in the list. `ctrl+p` goes from one
+    /// to the other. `ctrl+j` and `ctrl+k`, or the arrows with ctrl, show the next or the
+    /// previous group or project, and a digit the one with that number: there, the keys stay
+    /// where they are. `typed` are the digits that came just before, also with ctrl.
+    pub(crate) fn projects_control(&mut self, code: KeyCode, typed: Option<Digits>) {
+        match code {
+            KeyCode::Char('j') | KeyCode::Down => self.show_nearby(1),
+            KeyCode::Char('k') | KeyCode::Up => self.show_nearby(-1),
+            KeyCode::Char(digit @ '0'..='9') => self.number_in_the_list(typed, digit, true),
+            KeyCode::Char('p') if self.list_has_keys() => return self.go_back(),
+            KeyCode::Char('p') => return self.give_the_list_the_keys(),
+            _ if self.list_has_keys() => return,
+            _ => return self.half_page(code),
+        }
         if self.choosing.is_none() {
             self.give_the_board_the_keys();
         }
-        true
     }
 
     /// Goes back to what was shown before the list got the keys, and gives the keys to
@@ -261,13 +265,13 @@ impl App {
             KeyCode::Char('g') | KeyCode::Home => self.show_at(0),
             KeyCode::Char('G') | KeyCode::End => self.show_at(usize::MAX),
             // No number has a zero in it, so one says so and changes nothing.
-            KeyCode::Char(digit @ '0'..='9') => self.number_in_the_list(typed, digit),
+            KeyCode::Char(digit @ '0'..='9') => self.number_in_the_list(typed, digit, false),
             KeyCode::Char('z') => self.fold_chosen(),
             KeyCode::Enter | KeyCode::Char('l') | KeyCode::Right => self.give_the_board_the_keys(),
-            KeyCode::Esc | KeyCode::Char('w' | 'h') | KeyCode::Left => self.go_back(),
+            KeyCode::Esc | KeyCode::Char('h') | KeyCode::Left => self.go_back(),
             KeyCode::Char('b') => {
                 // The list that stands beside the board goes away. Where it is over
-                // the board, it is closed, which `w` does too.
+                // the board, it is closed, which `enter` does too.
                 self.projects.hidden |= self.projects.is_wide && !self.spaces.is_empty();
                 self.give_the_board_the_keys();
             }

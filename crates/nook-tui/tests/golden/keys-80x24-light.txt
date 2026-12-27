@@ -10,7 +10,7 @@
 │  c         run the gates again       :         type a command            │ 0s
 │  D         drop                      ?         what it all means         │21m
 │  t         resume the conversation   v         closed tasks              │ 8m
-│  o         what was asked            w         projects                  │ 1m
+│  o         what was asked            ctrl+p    projects                  │ 1m
 │  O         issue #52 on GitHub       h         projects too              │
 │  P         show issue #52            b         hide or show the list     │ 1m
 │ move                                 ctrl+j/k  next, previous project    │
@@ -178,8 +178,8 @@
 12:1-2 on panel
 12:3-3 yellow on panel bold
 12:4-38 on panel
-12:39-39 yellow on panel bold
-12:40-74 on panel
+12:39-44 yellow on panel bold
+12:45-74 on panel
 12:75-75 yellow on panel
 12:77-78 dim
 13:0-0 yellow on panel

@@ -83,7 +83,7 @@ fn the_tenth_entry_and_the_tenth_project_of_a_group_have_no_number() {
 #[test]
 fn typing_two_digits_shows_the_group_at_once_and_then_the_project_in_it() {
     let mut app = shop_of_two();
-    type_keys(&mut app, "w1");
+    type_keys(&mut app, "\u{10}1");
     assert_eq!(shown(&app), group("shop"));
     type_keys(&mut app, "2");
     assert_eq!(shown(&app), entry("b"));
@@ -102,7 +102,7 @@ fn typing_two_digits_shows_the_group_at_once_and_then_the_project_in_it() {
 fn a_digit_goes_on_with_a_number_only_for_a_while_and_not_after_another_key() {
     let after = |passed: Duration, keys: &str| {
         let mut app = shop_of_two();
-        type_keys(&mut app, "w1");
+        type_keys(&mut app, "\u{10}1");
         app.clock += passed;
         type_keys(&mut app, keys);
         shown(&app)
@@ -114,14 +114,14 @@ fn a_digit_goes_on_with_a_number_only_for_a_while_and_not_after_another_key() {
     // The clock can be set back meanwhile.
     let mut app = shop_of_two();
     app.clock = now();
-    type_keys(&mut app, "w1");
+    type_keys(&mut app, "\u{10}1");
     app.clock -= Duration::from_secs(1);
     type_keys(&mut app, "2");
     assert_eq!(shown(&app), entry("c"));
 
     // A click can come between, here on the heading of the list.
     let mut app = shop_of_two();
-    type_keys(&mut app, "w1");
+    type_keys(&mut app, "\u{10}1");
     render(&mut app, 132, 40);
     click(&mut app, (3, 2));
     type_keys(&mut app, "2");
@@ -132,13 +132,13 @@ fn a_digit_goes_on_with_a_number_only_for_a_while_and_not_after_another_key() {
 fn a_number_that_nothing_in_the_list_has_changes_nothing_also_with_the_digits_after_it() {
     let mut app = shop_of_two();
     for (keys, says) in [
-        ("w52", "Nothing has the number 52."),
+        ("\u{10}52", "Nothing has the number 52."),
         ("x13", "Nothing has the number 13."),
         ("2", "Nothing has the number 132."),
     ] {
         type_keys(&mut app, keys);
         assert_eq!(app.bottom, wrong(says));
-        let before = if keys == "w52" {
+        let before = if keys == "\u{10}52" {
             entry("a")
         } else {
             group("shop")
@@ -153,7 +153,7 @@ fn a_number_that_nothing_in_the_list_has_changes_nothing_also_with_the_digits_af
 #[test]
 fn a_folded_group_hides_its_projects_and_their_numbers_still_show_them() {
     let mut app = shop_of_two();
-    type_keys(&mut app, "w1z");
+    type_keys(&mut app, "\u{10}1z");
     let folded = ["1 shop", "2 c", "3 d"];
     assert_eq!(listed_rows(&app), folded);
 
@@ -173,7 +173,7 @@ fn a_folded_group_hides_its_projects_and_their_numbers_still_show_them() {
 #[test]
 fn z_on_a_project_folds_its_group_and_chooses_it_and_says_so_without_a_group() {
     let mut app = shop_of_two();
-    type_keys(&mut app, "w12z");
+    type_keys(&mut app, "\u{10}12z");
     assert_eq!(shown(&app), group("shop"));
     assert_eq!(listed_rows(&app), ["1 shop", "2 c", "3 d"]);
 
@@ -479,7 +479,7 @@ fn ctrl_j_and_ctrl_k_go_to_the_next_and_the_previous_entry_and_the_keys_stay() {
         for in_the_list in [false, true] {
             let mut app = letters(3, &[("shop", "Shop", &["b"])]);
             if in_the_list {
-                type_keys(&mut app, "w");
+                type_keys(&mut app, "\u{10}");
             }
             let mut seen = Vec::new();
             for key in [next, next, next, next, back] {
@@ -508,7 +508,7 @@ fn ctrl_j_and_ctrl_k_go_to_the_next_and_the_previous_entry_and_the_keys_stay() {
 fn going_to_a_project_from_the_board_opens_it_so_that_it_is_not_marked() {
     let mut app = letters(2, &[]);
     app.spaces.by_project_mut(&name("b")).unwrap().is_marked = true;
-    type_keys(&mut app, "w");
+    type_keys(&mut app, "\u{10}");
     press(&mut app, control('j'));
     assert!(app.spaces.shown().is_marked, "the list only shows it");
     type_keys(&mut app, "\u{1b}");
@@ -526,7 +526,7 @@ fn opening_the_board_of_a_group_takes_the_marks_of_its_projects_away() {
         let spaces = app.spaces.iter();
         spaces.map(|space| space.is_marked).collect()
     };
-    type_keys(&mut app, "w1");
+    type_keys(&mut app, "\u{10}1");
     assert_eq!(marks(&app), [true, true, true, false]);
     type_keys(&mut app, "\n");
     assert_eq!(marks(&app), [false, false, true, false]);
@@ -578,7 +578,7 @@ fn if_another_client_removes_the_shown_group_the_project_of_the_chosen_card_is_s
 #[test]
 fn a_group_that_is_not_shown_goes_without_a_word_and_esc_does_not_go_back_to_it() {
     let mut app = shop_of_two();
-    type_keys(&mut app, "w1\nw2");
+    type_keys(&mut app, "\u{10}1\n\u{10}2");
     tell_groups(&mut app, &[]);
     assert_eq!(app.bottom, Bottom::Keys);
     type_keys(&mut app, "\u{1b}");
@@ -672,14 +672,14 @@ fn it_begins_with_what_was_open_last_and_leaves_out_what_is_gone() {
 fn what_was_open_last_is_told_with_the_group_and_what_is_folded() {
     let mut app = letters(3, &[("shop", "Shop", &["b", "c"])]);
     app.newly_open();
-    type_keys(&mut app, "w21");
+    type_keys(&mut app, "\u{10}21");
     assert_eq!(app.newly_open(), None, "the board that was left counts");
     type_keys(&mut app, "k\n");
     let last = app.newly_open().unwrap();
     assert_eq!(last.project, name("b"));
     assert_eq!(last.group, Some("shop".parse().unwrap()));
     assert_eq!(last.folded, []);
-    type_keys(&mut app, "wz");
+    type_keys(&mut app, "\u{10}z");
     let last = app.newly_open().unwrap();
     assert_eq!(last.folded, ["shop".parse().unwrap()]);
     assert_eq!(app.newly_open(), None);
@@ -702,14 +702,14 @@ fn the_project_of_the_chosen_card_is_told_with_the_group_and_not_at_each_step() 
         assert_eq!(app.newly_open(), None, "a step to {project}");
     }
     // While the list has the keys, the board that was left counts.
-    type_keys(&mut app, "wj");
+    type_keys(&mut app, "\u{10}j");
     let (before, last) = app.open_at_the_end().unwrap();
     assert_eq!(before.project, name("web"));
     assert_eq!(last.project, name("docs"));
     assert_eq!((&last.group, &last.folded), (&before.group, &before.folded));
 
     // A project that has left the group is not the one to go on with.
-    type_keys(&mut app, "w");
+    type_keys(&mut app, "\u{10}");
     app.choose(card_in(&app, "api", 1));
     tell_groups(&mut app, &[("shop", "shop", &["api", "docs"])]);
     assert_eq!(app.newly_open().unwrap().project, name("api"));
@@ -876,7 +876,7 @@ fn the_first_row_says_how_many_projects_the_group_has_only_with_room_for_all_of_
 fn a_long_name_of_a_group_is_cut_before_its_mark_and_escapes_what_a_terminal_would_obey() {
     let long = "検索結果を新しい順に並べ替えるグループ";
     let mut app = letters(2, &[("shop", long, &["a"])]);
-    type_keys(&mut app, "w");
+    type_keys(&mut app, "\u{10}");
     for size in [(132, 40), (80, 24)] {
         let screen = screen(&mut app, size);
         let row = screen.lines().nth(4).unwrap();
@@ -914,7 +914,7 @@ fn a_stopped_project_of_the_group_is_named_on_its_board_and_a_lost_one_matters_m
     assert!(notice.contains("Connection lost"), "{notice}");
 
     // A group itself cannot be stopped.
-    type_keys(&mut app, "ws");
+    type_keys(&mut app, "\u{10}s");
     assert!(app.project_form.is_none());
     let one = "Choose one project of the group to stop or start it.";
     assert_eq!(said(&app), one);
@@ -1093,7 +1093,7 @@ fn a_message_on_the_board_of_a_group_names_the_project() {
 #[test]
 fn the_help_of_the_list_is_about_groups_if_one_is_shown() {
     let mut app = shop_of_two();
-    type_keys(&mut app, "w?");
+    type_keys(&mut app, "\u{10}?");
     assert_eq!(app.help, Some(crate::help::Topic::Projects));
     type_keys(&mut app, "\u{1b}1?");
     assert_eq!(app.help, Some(crate::help::Topic::Groups));

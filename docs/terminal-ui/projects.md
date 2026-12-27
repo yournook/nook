@@ -4,9 +4,9 @@ The list of projects shows every project that is registered on this computer, or
 
 The number of tasks that need you has a background while it is not zero. `●` is in front of a project in which a task began to need you since you last had its board open. Opening the board removes it. Moving past the project in the list does not. Tasks that already waited when you started `nook` do not get it. `■` after the name says that the project is [stopped](#stopping).
 
-From 118 columns on, the list is beside the board, and `b` hides it. In a narrower terminal `w` opens it over the board. While the list is hidden, the first row says how many tasks need you in the other projects, for example `●+2 elsewhere`.
+From 118 columns on, the list is beside the board, and `b` hides it. In a narrower terminal `ctrl+p` opens it over the board. While the list is hidden, the first row says how many tasks need you in the other projects, for example `●+2 elsewhere`.
 
-Either the board or the list has the keys. The other one steps back: the board fades, or the edge of the list is gray. While the list has the keys, they only manage projects and never do anything to a task.
+Either the board or the list has the keys. The other one steps back: the board fades, or the edge of the list is gray. While the list has the keys, they only manage projects and never do anything to a task. `ctrl+p` goes from the board to the list, and back. On the board, `h` in the first column goes to the list too.
 
 | Key | What it does |
 |---|---|
@@ -14,8 +14,9 @@ Either the board or the list has the keys. The other one steps back: the board f
 | `gg`, `G`, `home`, `end` | Shows the board of the first or the last project |
 | `enter`, `l`, `right` | Goes to the board that is shown |
 | `1` to `9` | Shows the board of the project with that number. `enter` goes to it. A project in a [group](groups.md) has two digits |
+| `ctrl+1` to `ctrl+9` | The same, also from the board, [if your terminal reports these keys](../terminal-ui.md#what-depends-on-the-terminal) |
 | `ctrl+j`, `ctrl+k` | The same as `j` and `k`, also from the board |
-| `esc`, `w`, `h`, `left` | Goes back to the project from before |
+| `esc`, `ctrl+p`, `h`, `left` | Goes back to the project from before |
 | `n` | Adds a project |
 | `e` | Changes the name and the [group](groups.md) of the project on the screen, and says what its worktrees take [on the disk](disk.md) |
 | `z` | Hides the projects of a group, or lists them again |

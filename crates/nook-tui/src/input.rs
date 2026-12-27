@@ -106,7 +106,8 @@ impl App {
 
     /// Does what `key` does on the screen that is shown.
     pub(crate) fn key(&mut self, mut key: KeyEvent) {
-        let digits = self.take_digits();
+        let control = key.modifiers == KeyModifiers::CONTROL;
+        let digits = self.take_digits(control);
         let has_field = self.has_dialog()
             || self.account_dialog.question.is_some()
             || matches!(self.bottom, Bottom::Find(_) | Bottom::Command(_));
@@ -152,7 +153,6 @@ impl App {
         // With exact keys, `ctrl+c` on a Russian keyboard is a letter of its script too.
         let other_script = matches!(key.code, KeyCode::Char(char) if !char.is_ascii());
         let modified = modified && !other_script;
-        let control = key.modifiers == KeyModifiers::CONTROL;
         match top {
             Top::Help(topic) => self.help_key(topic, key),
             Top::Usage => self.usage_key(key),
@@ -162,14 +162,13 @@ impl App {
             Top::Behind => self.behind_key(key),
             Top::ProjectForm => self.project_form_key(key),
             Top::NewProject => self.new_project_key(key),
-            Top::Projects | Top::Board
-                if modified && control && self.go_to_a_neighbor(key.code) => {}
+            Top::Projects | Top::Board if modified && control => {
+                self.projects_control(key.code, digits);
+            }
             Top::Projects => self.projects_key(key, digits),
             Top::Field => self.field_key(key),
             Top::Talk if modified && control => self.talk_control(key.code),
-            Top::Details | Top::Closed | Top::Board if modified && control => {
-                self.half_page(key.code);
-            }
+            Top::Details | Top::Closed if modified && control => self.half_page(key.code),
             _ if modified => {}
             Top::Talk => self.talk_key(key.code),
             Top::Details => self.details_key(key),
@@ -206,7 +205,6 @@ impl App {
             KeyCode::Char('u') => self.open_usage(),
             KeyCode::Char('A') => self.open_waiting_issues(),
             KeyCode::Char('S') => self.read_issues_now(),
-            KeyCode::Char('w') => self.give_the_list_the_keys(),
             KeyCode::Char('b') => self.switch_the_list(),
             KeyCode::Char(digit @ '0'..='9') => self.number_on_the_board(typed, digit),
             KeyCode::Char('n') if self.search.is_some() => self.find_again(true),
@@ -249,7 +247,7 @@ impl App {
     /// `ctrl+d` and `ctrl+u` move the text of the details, whichever part has the
     /// keys, on the board by some cards, and in the list of the closed tasks by half of
     /// its height.
-    fn half_page(&mut self, code: KeyCode) {
+    pub(crate) fn half_page(&mut self, code: KeyCode) {
         let down = match code {
             KeyCode::Char('d') => true,
             KeyCode::Char('u') => false,

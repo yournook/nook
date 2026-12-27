@@ -60,6 +60,7 @@ mod new_project;
 mod note;
 mod operations;
 mod project;
+mod project_keys;
 mod prompt;
 mod pull_request;
 mod pulled;
@@ -570,13 +571,14 @@ fn by_id(tasks: &mut [Task], id: u64) -> &mut Task {
     found.unwrap()
 }
 
-/// Presses a key for each of `keys`, where `\u{14}` is `ctrl+t`, as terminals send it,
-/// and `\u{19}` is down, and gives a dialog that asks for them the agents
+/// Presses a key for each of `keys`, where `\u{14}` is `ctrl+t` and `\u{10}` is `ctrl+p`, as
+/// terminals send them, and `\u{19}` is down, and gives a dialog that asks for them the agents
 /// of a `nook.toml`, or what a pull request would be.
 pub(crate) fn press_keys(app: &mut App, keys: &str) {
     for key in keys.chars() {
         let key = match key {
             '\t' => KeyCode::Tab.into(),
+            '\u{10}' => control('p'),
             '\u{13}' => control('s'),
             '\u{14}' => control('t'),
             '\u{15}' => control('u'),

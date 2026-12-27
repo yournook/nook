@@ -39,6 +39,13 @@ pub(crate) struct ToFollow {
     pub(crate) gone: Arc<AtomicBool>,
 }
 
+/// The task that is chosen on the board of a project, and where it was in its group.
+#[derive(Debug, Clone, Copy)]
+struct Choice {
+    selected: Option<TaskId>,
+    anchor: Option<(Group, usize)>,
+}
+
 /// What the UI knows of one project: its tasks, how it stands with the daemon,
 /// and what is chosen on its board.
 #[derive(Debug)]
@@ -68,6 +75,9 @@ pub(crate) struct Space {
     /// Where the selected task was in its group, to choose the task that takes
     /// its place if it leaves the board.
     anchor: Option<(Group, usize)>,
+    /// What was chosen on its own board, from when the board of its group is shown until that
+    /// of one project is. Meanwhile, `selected` follows the board of the group.
+    own: Option<Choice>,
     /// The first card that is shown of each column.
     pub(crate) scroll: [usize; 4],
     /// The first row that is shown of the list.
@@ -109,6 +119,7 @@ impl Space {
             is_marked: false,
             selected: None,
             anchor: None,
+            own: None,
             scroll: [0; 4],
             list_scroll: 0,
             looked: Looked::new(),
@@ -211,6 +222,19 @@ impl Space {
     pub(crate) fn select(&mut self, id: TaskId) {
         self.selected = Some(id);
         self.anchor = self.board().position(id);
+    }
+
+    /// Remembers what is chosen on its own board, while the board of its group chooses.
+    pub(crate) fn put_choice_aside(&mut self) {
+        self.own.get_or_insert(Choice {
+            selected: self.selected,
+            anchor: self.anchor,
+        });
+    }
+
+    /// The card that the board of the group chose stays chosen on its own board too.
+    pub(crate) fn keep_choice(&mut self) {
+        self.own = None;
     }
 
     /// The selected task.
@@ -363,10 +387,20 @@ impl Spaces {
     pub(crate) fn show(&mut self, project: &ProjectName) -> bool {
         let at = self.all.iter().position(|space| space.project == *project);
         if let Some(at) = at {
+            self.choose_what_was_put_aside();
             self.shown = at;
             self.shown_group = None;
         }
         at.is_some()
+    }
+
+    /// Chooses again in each project what was chosen on its own board.
+    fn choose_what_was_put_aside(&mut self) {
+        for space in &mut self.all {
+            if let Some(own) = space.own.take() {
+                (space.selected, space.anchor) = (own.selected, own.anchor);
+            }
+        }
     }
 
     pub(crate) fn is_empty(&self) -> bool {
@@ -398,11 +432,6 @@ impl Spaces {
     }
 
     /// The space with the subscription `number`, if the project is still there.
-    pub(crate) fn by_number(&self, number: u64) -> Option<&Space> {
-        self.all.iter().find(|space| space.number == number)
-    }
-
-    /// The same as [`Self::by_number`], to change it.
     pub(crate) fn by_number_mut(&mut self, number: u64) -> Option<&mut Space> {
         self.all.iter_mut().find(|space| space.number == number)
     }

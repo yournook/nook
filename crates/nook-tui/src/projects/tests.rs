@@ -12,6 +12,7 @@ use crate::action::Action;
 use crate::app::{App, Bottom, Group, Update};
 
 use crate::fixtures::*;
+use crate::parts::control;
 use crate::project_group::Entry;
 use crate::theme::Scheme;
 use crate::ui::Does;
@@ -96,7 +97,7 @@ fn a_task_that_begins_to_need_the_user_marks_its_project_and_opening_the_board_r
 
     assert!(is_marked(&app, "web"));
     assert!(row_with(&mut app, (132, 40), "web").contains('●'));
-    type_keys(&mut app, "w2\n");
+    type_keys(&mut app, "\u{10}2\n");
     assert_eq!(shown(&app), "web");
     assert!(!is_marked(&app, "web"));
     assert!(!row_with(&mut app, (132, 40), "web").contains('●'));
@@ -110,7 +111,7 @@ fn the_project_that_is_open_is_never_marked() {
     assert!(!is_marked(&app, "api"), "the board of api is open");
 
     // The list has the keys, and the user has not moved: api is open still.
-    type_keys(&mut app, "w");
+    type_keys(&mut app, "\u{10}");
     becomes(&mut app, API, 3, Failed);
     assert!(!is_marked(&app, "api"));
 
@@ -136,7 +137,7 @@ fn moving_over_a_marked_project_with_j_and_k_keeps_the_mark_and_the_ways_to_open
         let web = tasks(&[(1, Running), (2, Passed)]);
         let mut app = projects_app(Scheme::Plain, &[("api", "api", api), ("web", "web", web)]);
         render(&mut app, 132, 40);
-        type_keys(&mut app, "w");
+        type_keys(&mut app, "\u{10}");
         becomes(&mut app, WEB, 1, NeedsReview);
         assert!(is_marked(&app, "web"), "{way}");
 
@@ -271,7 +272,7 @@ fn at_80_columns_the_head_says_how_many_need_the_user_elsewhere_with_a_dot_for_a
     let (need, elsewhere) = (head.find("need you"), head.find("+2"));
     assert!(need < elsewhere, "{head}");
 
-    type_keys(&mut app, "w2\n");
+    type_keys(&mut app, "\u{10}2\n");
     let head = row_with(&mut app, (80, 24), "nook");
     assert!(head.contains("2 need you"), "{head}");
     assert!(
@@ -297,8 +298,8 @@ fn a_project_without_a_task_for_the_user_says_0_need_you_while_others_wait() {
     let head = row_with(&mut app, (80, 24), "nook");
     assert!(head.contains("0 need you  +1 elsewhere"), "{head}");
 
-    type_keys(&mut app, "w2\n");
-    type_keys(&mut app, "w1\n");
+    type_keys(&mut app, "\u{10}2\n");
+    type_keys(&mut app, "\u{10}1\n");
     becomes(&mut app, WEB, 1, Passed);
     let head = row_with(&mut app, (80, 24), "nook");
     assert!(head.contains("nothing needs you"), "{head}");
@@ -345,7 +346,7 @@ fn while_the_list_has_the_keys_no_key_acts_on_a_task_or_opens_anything_that_asks
         for key in keys_of_a_task() {
             let mut app = two(Scheme::Plain);
             render(&mut app, size.0, size.1);
-            type_keys(&mut app, "w");
+            type_keys(&mut app, "\u{10}");
             let chosen: Vec<_> = app.spaces.iter().map(|space| space.selected).collect();
 
             app.event(Input::Key(key));
@@ -382,9 +383,9 @@ fn a_board_is_newly_open_once_and_not_while_the_list_moves_past_it() {
     assert_eq!(open("").as_deref(), Some("app"));
     assert_eq!(open(""), None);
 
-    assert_eq!(open("wj"), None);
+    assert_eq!(open("\u{10}j"), None);
     assert_eq!(open("j\n").as_deref(), Some("website"));
-    assert_eq!(open("w1"), None);
+    assert_eq!(open("\u{10}1"), None);
     assert_eq!(open("\n").as_deref(), Some("app"));
 
     assert_eq!(no_project(Scheme::Plain).newly_open(), None);
@@ -421,7 +422,7 @@ fn without_a_project_the_list_has_the_keys_and_no_key_asks_or_crashes() {
 #[test]
 fn a_digit_in_the_list_shows_that_project_and_the_keys_stay_there() {
     let mut app = two(Scheme::Plain);
-    type_keys(&mut app, "w");
+    type_keys(&mut app, "\u{10}");
 
     type_keys(&mut app, "2");
     assert_eq!((shown(&app), app.list_has_keys()), ("web", true));
@@ -454,16 +455,16 @@ fn a_digit_on_the_board_never_shows_another_project() {
 fn a_switch_to_another_project_and_back_chooses_the_same_card() {
     let mut app = two(Scheme::Plain);
     app.spaces.shown_mut().select(id(3));
-    type_keys(&mut app, "w2\n");
+    type_keys(&mut app, "\u{10}2\n");
     app.spaces.shown_mut().select(id(1));
 
-    type_keys(&mut app, "w1\n");
+    type_keys(&mut app, "\u{10}1\n");
     assert_eq!(app.spaces.shown().selected, Some(id(3)));
-    type_keys(&mut app, "wjk");
+    type_keys(&mut app, "\u{10}jk");
     assert_eq!(shown(&app), "api");
     assert_eq!(app.spaces.shown().selected, Some(id(3)));
     press(&mut app, KeyCode::Enter);
-    type_keys(&mut app, "w2\n");
+    type_keys(&mut app, "\u{10}2\n");
     assert_eq!(app.spaces.shown().selected, Some(id(1)));
 }
 
@@ -471,7 +472,7 @@ fn a_switch_to_another_project_and_back_chooses_the_same_card() {
 fn in_the_list_j_and_k_show_the_next_and_the_previous_project_and_stop_at_the_ends() {
     let mut app = many_projects(Scheme::Plain, 4, 0);
     render(&mut app, 132, 40);
-    type_keys(&mut app, "w");
+    type_keys(&mut app, "\u{10}");
 
     type_keys(&mut app, "k");
     assert_eq!(shown(&app), "project-1", "no going round");
@@ -494,15 +495,15 @@ fn in_the_list_j_and_k_show_the_next_and_the_previous_project_and_stop_at_the_en
 }
 
 #[test]
-fn esc_w_h_and_left_go_back_to_the_project_from_before_and_enter_stays() {
+fn esc_ctrl_p_h_and_left_go_back_to_the_project_from_before_and_enter_stays() {
     for back in [
-        KeyCode::Esc,
-        KeyCode::Char('w'),
-        KeyCode::Char('h'),
-        KeyCode::Left,
+        KeyCode::Esc.into(),
+        control('p'),
+        KeyCode::Char('h').into(),
+        KeyCode::Left.into(),
     ] {
         let mut app = two(Scheme::Plain);
-        type_keys(&mut app, "wj");
+        type_keys(&mut app, "\u{10}j");
         assert_eq!(shown(&app), "web");
 
         press(&mut app, back);
@@ -515,7 +516,7 @@ fn esc_w_h_and_left_go_back_to_the_project_from_before_and_enter_stays() {
     }
     for stay in [KeyCode::Enter, KeyCode::Char('l'), KeyCode::Right] {
         let mut app = two(Scheme::Plain);
-        type_keys(&mut app, "wj");
+        type_keys(&mut app, "\u{10}j");
 
         press(&mut app, stay);
 
@@ -530,7 +531,7 @@ fn esc_w_h_and_left_go_back_to_the_project_from_before_and_enter_stays() {
 #[test]
 fn if_the_project_from_before_is_gone_going_back_stays_on_the_shown_one() {
     let mut app = two(Scheme::Plain);
-    type_keys(&mut app, "wj");
+    type_keys(&mut app, "\u{10}j");
     app.choosing = Some(Entry::Project(name("gone")));
 
     press(&mut app, KeyCode::Esc);
@@ -541,7 +542,7 @@ fn if_the_project_from_before_is_gone_going_back_stays_on_the_shown_one() {
 #[test]
 fn q_and_ctrl_c_in_the_list_ask_whether_to_leave_and_space_opens_what_works_there() {
     let mut app = two(Scheme::Plain);
-    type_keys(&mut app, "w");
+    type_keys(&mut app, "\u{10}");
 
     type_keys(&mut app, "q");
     assert!(!app.leave && matches!(app.bottom, Bottom::Leave(_)));
@@ -549,7 +550,7 @@ fn q_and_ctrl_c_in_the_list_ask_whether_to_leave_and_space_opens_what_works_ther
     assert!(app.leave);
 
     let mut app = two(Scheme::Plain);
-    type_keys(&mut app, "w");
+    type_keys(&mut app, "\u{10}");
     app.event(Input::Key(KeyEvent::new(
         KeyCode::Char('c'),
         KeyModifiers::CONTROL,
@@ -557,7 +558,7 @@ fn q_and_ctrl_c_in_the_list_ask_whether_to_leave_and_space_opens_what_works_ther
     assert!(!app.leave && matches!(app.bottom, Bottom::Leave(_)));
 
     let mut app = two(Scheme::Plain);
-    type_keys(&mut app, "w ");
+    type_keys(&mut app, "\u{10} ");
     let screen = text(&render(&mut app, 132, 40));
     assert!(screen.contains("go to the board"), "{screen}");
     assert!(screen.contains("choose a project"), "{screen}");
@@ -567,7 +568,7 @@ fn q_and_ctrl_c_in_the_list_ask_whether_to_leave_and_space_opens_what_works_ther
     for entry in app.sections() {
         for entry in entry.entries.iter().filter(|entry| entry.key.is_some()) {
             let mut app = two(Scheme::Plain);
-            type_keys(&mut app, "w");
+            type_keys(&mut app, "\u{10}");
             let key = entry.key.unwrap();
             app.event(Input::Key(key));
             let keys_of_the_board = !app.list_has_keys()
@@ -581,9 +582,9 @@ fn q_and_ctrl_c_in_the_list_ask_whether_to_leave_and_space_opens_what_works_ther
 }
 
 #[test]
-fn w_gives_the_keys_to_the_list_and_so_does_h_from_the_first_column_that_has_a_task() {
+fn ctrl_p_gives_the_keys_to_the_list_and_so_does_h_from_the_first_column_that_has_a_task() {
     let mut app = two(Scheme::Plain);
-    type_keys(&mut app, "w");
+    type_keys(&mut app, "\u{10}");
     assert!(app.list_has_keys());
     assert_eq!(app.choosing, Some(Entry::Project(name("api"))));
 
@@ -606,12 +607,12 @@ fn w_gives_the_keys_to_the_list_and_so_does_h_from_the_first_column_that_has_a_t
 }
 
 #[test]
-fn in_80_columns_h_and_left_give_the_keys_to_the_list_too_and_b_does_what_w_does() {
+fn in_80_columns_h_and_left_give_the_keys_to_the_list_too_and_so_do_ctrl_p_and_b() {
     for key in [
-        KeyCode::Char('h'),
-        KeyCode::Left,
-        KeyCode::Char('w'),
-        KeyCode::Char('b'),
+        KeyCode::Char('h').into(),
+        KeyCode::Left.into(),
+        control('p'),
+        KeyCode::Char('b').into(),
     ] {
         let mut app = two(Scheme::Plain);
         render(&mut app, 80, 24);
@@ -640,20 +641,20 @@ fn b_hides_the_list_beside_the_board_and_shows_it_again_and_in_the_list_it_gives
     type_keys(&mut app, "b");
     assert!(text(&render(&mut app, 132, 40)).contains("Projects"));
 
-    type_keys(&mut app, "wb");
+    type_keys(&mut app, "\u{10}b");
     assert!(!app.list_has_keys(), "hiding gives the keys back");
     assert!(!text(&render(&mut app, 132, 40)).contains("Projects"));
-    type_keys(&mut app, "w");
+    type_keys(&mut app, "\u{10}");
     assert!(app.list_has_keys());
     assert!(
         text(&render(&mut app, 132, 40)).contains("Projects"),
-        "w opens it"
+        "ctrl+p opens it"
     );
     assert!(app.is_docked());
 }
 
 #[test]
-fn w_b_and_digits_do_nothing_in_the_details_the_closed_tasks_and_a_dialog() {
+fn ctrl_p_b_and_digits_do_nothing_in_the_details_the_closed_tasks_and_a_dialog() {
     for opened in ["\n", "v", "n"] {
         let mut app = two(Scheme::Plain);
         type_keys(&mut app, if opened == "\n" { "" } else { opened });
@@ -675,7 +676,7 @@ fn w_b_and_digits_do_nothing_in_the_details_the_closed_tasks_and_a_dialog() {
             continue;
         }
 
-        type_keys(&mut app, "wb12");
+        type_keys(&mut app, "\u{10}b12");
 
         let now = (
             shown(&app).to_owned(),
@@ -715,19 +716,19 @@ fn tab_goes_to_the_next_project_that_has_a_task_for_the_user_and_shift_tab_to_th
         ("b", Some(id(2)))
     );
 
-    type_keys(&mut app, "w1\n");
+    type_keys(&mut app, "\u{10}1\n");
     press(&mut app, KeyCode::BackTab);
     assert_eq!(shown(&app), "c", "going round");
     press(&mut app, KeyCode::BackTab);
     assert_eq!(shown(&app), "c", "its own task is the only one");
 
-    type_keys(&mut app, "w1\n");
+    type_keys(&mut app, "\u{10}1\n");
     app.event(Input::Key(KeyEvent::new(KeyCode::Tab, KeyModifiers::SHIFT)));
     assert_eq!(
         (shown(&app), app.spaces.shown().selected),
         ("c", Some(id(5)))
     );
-    type_keys(&mut app, "w1\n");
+    type_keys(&mut app, "\u{10}1\n");
     press(&mut app, KeyCode::Tab);
     assert_eq!(
         shown(&app),
@@ -767,7 +768,7 @@ fn tab_says_that_no_task_needs_the_user_if_none_does_in_any_project() {
 #[test]
 fn a_click_on_a_project_shows_it_and_gives_the_keys_to_the_board() {
     let mut app = two(Scheme::Plain);
-    type_keys(&mut app, "w");
+    type_keys(&mut app, "\u{10}");
     render(&mut app, 132, 40);
     let web = app.hits.place(&shows("web")).unwrap();
 
@@ -780,7 +781,7 @@ fn a_click_on_a_project_shows_it_and_gives_the_keys_to_the_board() {
 #[test]
 fn a_click_on_the_board_gives_it_the_keys_and_does_what_it_does_now() {
     let mut app = two(Scheme::Plain);
-    type_keys(&mut app, "w");
+    type_keys(&mut app, "\u{10}");
     render(&mut app, 132, 40);
     let area = app.hits.place(&Does::Task(card_of(&app, 2))).unwrap();
 
@@ -794,7 +795,7 @@ fn a_click_on_the_board_gives_it_the_keys_and_does_what_it_does_now() {
 fn a_click_beside_the_list_over_the_board_closes_it_like_enter() {
     let mut app = two(Scheme::Plain);
     render(&mut app, 80, 24);
-    type_keys(&mut app, "w");
+    type_keys(&mut app, "\u{10}");
     type_keys(&mut app, "j");
     render(&mut app, 80, 24);
     let selected = app.spaces.shown().selected;
@@ -854,7 +855,7 @@ fn without_color_the_count_and_the_mark_stand_out_and_the_side_with_the_keys_is_
     let mut app = four_projects(Scheme::Plain);
     let board_has_them = render(&mut app, 132, 40);
     let list_has_them = {
-        type_keys(&mut app, "w");
+        type_keys(&mut app, "\u{10}");
         render(&mut app, 132, 40)
     };
     let find = |buffer: &ratatui::buffer::Buffer, symbol: &str| {

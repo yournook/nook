@@ -1,5 +1,5 @@
  nook app  ? help                                                           6 need you  4/4 running  1 queued  3 closed
-                     │ ■ The project is stopped: the disk is full. w and then s starts it again.
+                     │ ■ The project is stopped: the disk is full. ctrl+p and then s starts it again.
   Projects           │ Queued         1   Working         4   Needs you               6   Ready                      2
                      │ ────────────────   ─────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────────────
 ▌ 1 app ■            │╭─ · 23 ──── 1m ─╮ ╭─ ⠋ 22 ───── 0s ─╮ ┏━ ? 18 ━ #52 ━━━━━━ 12m ━┓ ╭─ ✓ 11 ──────────────── 5h ─╮
@@ -59,13 +59,13 @@
 1:53-56 bold
 1:58-59 bold
 1:61-65 bold
-1:67-67 bold
-1:69-71 bold
-1:73-76 bold
-1:78-78 bold
-1:80-85 bold
-1:87-88 bold
-1:90-95 bold
+1:67-72 bold
+1:74-76 bold
+1:78-81 bold
+1:83-83 bold
+1:85-90 bold
+1:92-93 bold
+1:95-100 bold
 2:2-9 bold
 2:21-21 dim
 2:23-28 bold | dim

@@ -37,7 +37,8 @@ static EXACT_KEYS: AtomicBool = AtomicBool::new(false);
 pub(crate) enum Keyboard {
     /// Every key with its modifiers, by the kitty keyboard protocol.
     Exact,
-    /// As terminals always did. `shift+enter` is the same as `enter`.
+    /// As terminals always did. `shift+enter` is the same as `enter`, and `ctrl` with some
+    /// digits is that digit alone, `esc`, or another key.
     Plain,
 }
 

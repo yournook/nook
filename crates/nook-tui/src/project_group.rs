@@ -21,6 +21,8 @@ const DIGITS_GO_ON: Duration = Duration::from_secs(2);
 #[derive(Debug)]
 pub(crate) struct Digits {
     number: String,
+    /// Whether they were typed with `ctrl`. Only a digit that is typed the same way goes on.
+    with_ctrl: bool,
     /// When the last one was typed. Of a number that nothing has, it is when the last one was
     /// typed that something had, or else the first, so that a new number is not held up.
     at: SystemTime,
@@ -238,6 +240,13 @@ impl Spaces {
         }
     }
 
+    /// Shows the board of the project of the chosen card with that card, because the board of
+    /// the group does not have it anymore.
+    fn go_on_without_the_group(&mut self) {
+        self.shown_mut().keep_choice();
+        self.shown_group = None;
+    }
+
     /// Begins with the board of `here`, or else with what `last` says, or else with that of
     /// the first project. What is gone is left out.
     pub(crate) fn begin(&mut self, here: Option<&ProjectName>, last: Option<&Last>) {
@@ -260,10 +269,14 @@ impl Spaces {
     /// is followed is chosen. Returns the task whose conversation is to be opened.
     pub(crate) fn sync_group(&mut self, stays: bool) -> Option<TaskId> {
         let shown = self.shown().number;
-        let spaces = self.on_the_board();
-        let numbers = spaces.iter().map(|space| space.number);
-        let numbers = numbers.filter(|&number| !stays || number == shown);
-        for number in numbers.collect::<Vec<u64>>() {
+        let spaces = self.on_the_board().into_iter();
+        let numbers: Vec<u64> = spaces.map(|space| space.number).collect();
+        for &number in &numbers {
+            if let Some(space) = self.by_number_mut(number) {
+                space.put_choice_aside();
+            }
+        }
+        for number in { numbers.into_iter() }.filter(|&number| !stays || number == shown) {
             let space = self.by_number_mut(number);
             let followed = space.and_then(Space::choose_followed);
             if let Some((task, talks)) = followed {
@@ -337,7 +350,7 @@ impl Spaces {
         }
         let id = self.shown_group.clone()?;
         let gone = before.into_iter().find(|group| group.id == id)?;
-        self.shown_group = None;
+        self.go_on_without_the_group();
         Some(gone.name)
     }
 
@@ -519,7 +532,8 @@ impl App {
         if !on_the_board.iter().any(|space| space.project == project) {
             // The project is not in the shown group anymore.
             if self.is_pinned() {
-                self.spaces.show(&project);
+                // What is open is about the card that was chosen on the board of the group.
+                self.spaces.go_on_without_the_group();
             } else {
                 self.spaces.show_entry(&entry);
             }
@@ -602,18 +616,27 @@ impl App {
     }
 
     /// The number that `digit` ends, after the digits `typed` that came just before.
-    fn number_typed(&self, typed: Option<Digits>, digit: char) -> Digits {
+    fn number_typed(&self, typed: Option<Digits>, digit: char, with_ctrl: bool) -> Digits {
         let at = typed.as_ref().map_or(self.clock, |typed| typed.at);
         let mut number = typed.map_or_default(|typed| typed.number);
         number.push(digit);
-        Digits { number, at }
+        Digits {
+            number,
+            with_ctrl,
+            at,
+        }
     }
 
     /// Shows what has the number that `digit` ends, after the digits `typed` that came just
     /// before. It does not wait: `1` shows the group 1, and a `1` after that its first
     /// project. A number that nothing has changes nothing, also with the digits after it.
-    pub(crate) fn number_in_the_list(&mut self, typed: Option<Digits>, digit: char) {
-        let typed = self.number_typed(typed, digit);
+    pub(crate) fn number_in_the_list(
+        &mut self,
+        typed: Option<Digits>,
+        digit: char,
+        with_ctrl: bool,
+    ) {
+        let typed = self.number_typed(typed, digit, with_ctrl);
         let number = &typed.number;
         let entry = number.parse().ok().and_then(|it| self.spaces.numbered(it));
         let Some(entry) = entry else {
@@ -632,12 +655,13 @@ impl App {
     /// before. It does not wait: `1` chooses task 1, and an `8` after that task 18. If no
     /// task has the number, the choice stays, so that `18` never ends on task 8.
     pub(crate) fn number_on_the_board(&mut self, typed: Option<Digits>, digit: char) {
-        let Digits { number, at } = self.number_typed(typed, digit);
+        let typed = self.number_typed(typed, digit, false);
+        let number = &typed.number;
         let cards = around(self.board().in_list_order(), self.spaces.selected(), true);
         let begins: Vec<Card> = { cards.into_iter() }
-            .filter(|card| card.task.to_string().starts_with(&number))
+            .filter(|card| card.task.to_string().starts_with(number))
             .collect();
-        let is_it = |card: &&Card| card.task.to_string() == number;
+        let is_it = |card: &&Card| card.task.to_string() == *number;
         let count = begins.iter().filter(is_it).count();
         if let Some(&card) = begins.iter().find(is_it) {
             self.choose(card);
@@ -650,29 +674,29 @@ impl App {
             }
         } else if begins.is_empty() {
             let mut closed = self.spaces.closed().into_iter();
-            let is_closed = closed.any(|(card, _)| card.task.to_string() == number);
+            let is_closed = closed.any(|(card, _)| card.task.to_string() == *number);
             self.bottom = Bottom::Wrong(if is_closed {
                 format!("Task {number} is closed. v lists the closed tasks.")
             } else {
                 format!("There is no task {number} on this board.")
             });
-            self.digits = Some(Digits { number, at });
+            self.digits = Some(typed);
             return;
         } else {
             let more = format!("No task {number} is here. Type on for {}.", begins[0].task);
             self.bottom = Bottom::Message(more);
         }
         let at = self.clock;
-        self.digits = Some(Digits { number, at });
+        self.digits = Some(Digits { at, ..typed });
     }
 
-    /// The digits that were typed just before, which a digit goes on with. Every key and every
-    /// click takes them.
-    pub(crate) fn take_digits(&mut self) -> Option<Digits> {
+    /// The digits that were typed just before, which a digit goes on with if it is typed
+    /// `with_ctrl` as they were. Every key and every click takes them.
+    pub(crate) fn take_digits(&mut self, with_ctrl: bool) -> Option<Digits> {
         // If the clock was set back, a digit begins a new number.
         self.digits.take().filter(|typed| {
             let ago = self.clock.duration_since(typed.at);
-            ago.is_ok_and(|ago| ago < DIGITS_GO_ON)
+            typed.with_ctrl == with_ctrl && ago.is_ok_and(|ago| ago < DIGITS_GO_ON)
         })
     }
 }

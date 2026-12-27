@@ -230,6 +230,24 @@ fn what_is_kept_stays_if_the_new_one_cannot_be_made() {
     assert!(!home.path().join("kept.new").exists());
 }
 
+/// What is there can be the file of another program. Root can remove every file, but no directory
+/// like one.
+#[test]
+fn nothing_is_copied_into_what_cannot_be_removed() {
+    let home = TempHome::new();
+    let [program, new, kept] = ["nook", "kept.new", "kept"].map(|name| home.path().join(name));
+    fs::write(&program, "own").unwrap();
+    fs::create_dir(&new).unwrap();
+
+    let put = put(&program, &kept, |_, to| {
+        panic!("copies into {}", to.display());
+    });
+
+    assert!(put.is_err());
+    assert!(new.is_dir());
+    assert!(!kept.exists());
+}
+
 #[test]
 fn a_program_that_cannot_be_copied_is_used_where_it_is() {
     let home = TempHome::new();

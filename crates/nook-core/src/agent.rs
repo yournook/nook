@@ -303,9 +303,10 @@ pub async fn run(
     // Nobody listens to the agent anymore.
     drop(asking);
     if let Some(reason) = lost {
+        // Another run in the same conversation would do no better.
         let cause = Cause {
-            has_run: ended.is_ok(),
-            ..Cause::default()
+            failure: None,
+            ..Cause::of(&ended, None)
         };
         return leave(store, &run, (reason, cause), changed_refs, cancel).await;
     }

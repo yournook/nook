@@ -5,11 +5,12 @@ use std::task::Context;
 use std::task::Poll::{Pending, Ready};
 
 use nook_test_support::{TempHome, TestRepo};
-use tokio::time::{sleep, timeout};
+use tokio::time::{Instant, sleep, timeout};
 
 use super::*;
 use crate::event::TaskCreated;
 use crate::paths::NookDir;
+use crate::retry_stop::with_daemon::MOMENT;
 use crate::stop::StoppedBy;
 use crate::store::Stores;
 use crate::store::fixture::created;
@@ -213,6 +214,52 @@ async fn no_other_setup_starts_if_the_user_stops_the_task_after_the_first_one_en
 
         assert_eq!(interrupted, Err(message.to_owned()));
         assert!(!fixture.second_started());
+    }
+}
+
+/// The daemon can be about to stop too, see [`crate::retry_stop::with_daemon`].
+#[tokio::test(start_paused = true)]
+async fn an_automatic_retry_whose_preparation_fails_waits_before_it_ends() {
+    for (start, waits) in [
+        (Trigger::Retry, Duration::ZERO),
+        (Trigger::AutoRetry, MOMENT),
+    ] {
+        let mut fixture = Fixture::new();
+        for trigger in [Trigger::PreparationFailed, start] {
+            let change = StateChanged::new(fixture.task.state, trigger, "test".to_owned());
+            let changed = fixture.store.change_state(fixture.task.id, change.unwrap());
+            fixture.task = changed.unwrap();
+        }
+        let preparation = Preparation {
+            nook: &NookDir::new(fixture.home.nook_dir()),
+            task: &fixture.task,
+            project: &fixture.project,
+            repo: &fixture.task.worktree,
+            config: &config::Worktree {
+                base: None,
+                setup: None,
+                setup_timeout: DEADLINE,
+                copy: vec!["missing".into()],
+                shared: Vec::new(),
+            },
+            earlier: None,
+            has_run: false,
+            environment: &Environment::default(),
+            logs: &fixture.logs,
+        };
+        let began = Instant::now();
+
+        let prepared = prepare(
+            &fixture.supervisor,
+            &mut fixture.store,
+            preparation,
+            pending(),
+        );
+
+        prepared.await.unwrap_err();
+        assert_eq!(began.elapsed(), waits, "{start}");
+        let state = fixture.store.task(fixture.task.id).unwrap().state;
+        assert_eq!(state, TaskState::Error, "{start}");
     }
 }
 

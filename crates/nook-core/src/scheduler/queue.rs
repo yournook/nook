@@ -79,9 +79,10 @@ impl Scheduler {
         let agent = loaded.config.agent(Some(name))?;
         task.check_reach(project, agent)?;
         if history.talks() {
-            agent.check_interactive(history.prompt().is_some())?;
+            agent.check_interactive(history.prompt().is_some())
+        } else {
+            history.ensure_told_alone(agent)
         }
-        Ok(())
     }
 
     /// The one of `tasks`, which are those of `project`, that starts [next](Next), and why it

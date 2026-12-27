@@ -9,6 +9,7 @@ use crate::prompt::NewPrompt;
 use crate::queue::Reschedule;
 use crate::scheduler::fix::{Confirmed, by_the_user as fix_by_the_user};
 use crate::scheduler::retry::retry_by_the_user;
+use crate::scheduler::retry_stop::Asked;
 use crate::scheduler::run_again::Again;
 use crate::status;
 use crate::store::EventStore;
@@ -305,7 +306,8 @@ async fn a_text_that_is_taken_while_another_run_starts_goes_with_that_run() {
                     let details = status::details(store, &logs, id)?;
                     fix_by_the_user(&details, history, config, &confirmed)
                 } else {
-                    retry_by_the_user(task, history, config, None, None, GoesOn::No)
+                    let asked = Asked::ended(task, history);
+                    retry_by_the_user(asked, config, None, None, GoesOn::No)
                 }
             },
         );
@@ -325,7 +327,8 @@ async fn a_text_that_no_longer_fits_when_the_run_starts_is_refused() {
     let mine = "y".repeat(crate::prompt::LONGEST_TEXT * 2 / 3);
 
     let started = app.run_again_while_writing(failed.id, &long, move |task, history, _, config| {
-        retry_by_the_user(task, history, config, Some(&mine), None, GoesOn::No)
+        let asked = Asked::ended(task, history);
+        retry_by_the_user(asked, config, Some(&mine), None, GoesOn::No)
     });
     let refused = started.await.unwrap_err();
 

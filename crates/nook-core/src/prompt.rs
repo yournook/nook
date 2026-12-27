@@ -14,6 +14,7 @@ pub(crate) mod event;
 use serde::{Deserialize, Serialize};
 
 use crate::Error;
+use crate::config::{Agent, PROMPT};
 use crate::event::{Event, PromptAdded, PromptChanged};
 use crate::next_start::StartReason;
 use crate::requests::Requests;
@@ -216,6 +217,19 @@ impl History {
             return Ok(());
         }
         ensure_fits(self.asked.iter().map(|part| part.text.as_str()), new)
+    }
+
+    /// Refuses `agent` for a run in which it works alone if the task was created to talk and it
+    /// would be told nothing: until now, it may have run only with its `interactive_args`.
+    pub(crate) fn ensure_told_alone(&self, agent: &Agent) -> Result<(), Error> {
+        if self.was_created_to_talk() && !agent.args.iter().any(|arg| arg.contains(PROMPT)) {
+            return Err(Error::other(format!(
+                "the agent {:?} does not get a prompt when it works alone: add \"{{prompt}}\" to \
+                 its `args` in {}",
+                agent.name, agent.file
+            )));
+        }
+        Ok(())
     }
 }
 

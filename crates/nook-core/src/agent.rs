@@ -51,6 +51,7 @@ use crate::refs;
 use crate::resume::in_the_way::stopped_by_account;
 use crate::resume::undelivered::is_in_doubt;
 use crate::resume::{self, Conversation, printed};
+use crate::retry_stop::with_daemon::{lasting, settle};
 use crate::step::{self, End, Ended, StepCommand, Surroundings};
 use crate::stop;
 use crate::store::EventStore;
@@ -262,7 +263,7 @@ pub async fn run(
     unchanged: impl Future<Output = Option<Trigger>>,
     changed_refs: impl Future<Output = Result<RefsChanged, Error>>,
 ) -> Result<Ran, Error> {
-    let mut cancel = pin!(cancel);
+    let mut cancel = pin!(lasting(cancel));
     let Ready { run, given } = ready;
     let (id, timeout) = (run.task.id, run.agent.timeout);
     let mut sent_back = SentBack::default();
@@ -308,7 +309,8 @@ pub async fn run(
             failure: None,
             ..Cause::of(&ended, None)
         };
-        return leave(store, &run, (reason, cause), changed_refs, cancel).await;
+        let gone = (reason, cause);
+        return leave(supervisor, store, &run, gone, changed_refs, cancel).await;
     }
     let note = match &ended {
         Ok(_) => read_note(&run, prompt.as_deref()),
@@ -319,7 +321,12 @@ pub async fn run(
     let is_over = ended.as_ref().is_ok_and(|ended| ended.stopped.is_ok());
     let mut cause = Cause::of(&ended, limit);
     let (mut trigger, mut reason) = outcome(ended, limit, &format!("{timeout:?}"));
-    let ends = end(trigger, reason.clone(), cause)?;
+    let mut ends = end(trigger, reason.clone(), cause)?;
+    if settle(supervisor, store, id, &ends, cancel.as_mut()).await {
+        // As if the daemon had stopped it itself.
+        cause.failure = None;
+        ends = end(trigger, reason.clone(), cause)?;
+    }
     if let Err(error) = record_said(store, id, unheard, note) {
         // Nobody records anymore whether the agent was heard.
         store.keep_end(id, &ends.out_of_sight(run.logs));
@@ -388,11 +395,12 @@ fn over(task: Task, is_compared: bool) -> Ran {
 /// treats it like any other Running task: its agent failed. Nothing is delivered until then, and
 /// what changed so far is compared here.
 async fn leave(
+    supervisor: &Supervisor,
     store: &mut EventStore,
     run: &AgentRun<'_>,
     (reason, cause): (String, Cause),
     changed_refs: impl Future<Output = Result<RefsChanged, Error>>,
-    cancel: Pin<&mut impl Future<Output = ()>>,
+    mut cancel: Pin<&mut impl Future<Output = ()>>,
 ) -> Result<Ran, Error> {
     let id = run.task.id;
     if run.if_gone.is_none() {
@@ -400,7 +408,7 @@ async fn leave(
         return Ok(over(finish(store, id, gone, reason, cause, None)?, false));
     }
     store.record_conversation_left(id, reason.clone())?;
-    let compared = note_refs(store, run.task, changed_refs, cancel).await;
+    let compared = note_refs(store, run.task, changed_refs, cancel.as_mut()).await;
     let is_compared = compared.is_ok();
     let (trigger, why) = match compared {
         Ok(None) => {
@@ -412,6 +420,14 @@ async fn leave(
         Err(error @ Error::Interrupted { .. }) => (Trigger::Interrupted, describe(&error)),
         Err(error) => (Trigger::AgentFailed, refs::why_not_compared(&error)),
     };
+    settle(
+        supervisor,
+        store,
+        id,
+        &end(trigger, why.clone(), cause)?,
+        cancel,
+    )
+    .await;
     let ended = finish(store, id, trigger, why, cause, None)?;
     Ok(over(ended, is_compared))
 }

@@ -3,23 +3,112 @@
 //! `next_start/tests/retry_stop.rs`.
 
 use super::Scheduler;
+use super::run_again::{GoesOn, Runs};
 use crate::Error;
-use crate::config::load_project;
+use crate::event::{Retry, TakenConversation};
 use crate::hold;
 use crate::next_start::StartReason;
 use crate::project::{ProjectName, Registry};
+use crate::resume::{check_state, refuse};
+use crate::retry::ensure_retryable;
 use crate::retry_stop::resume as held;
 use crate::status::TaskReport;
-use crate::task::{Task, TaskId, TaskState};
+use crate::store::EventStore;
+use crate::task::history::History;
+use crate::task::{Task, TaskState};
+use crate::transition::Trigger;
 
-/// What a person asks for about a task whose retry is held.
+/// A task for which a person asks for a run of its agent. It has ended, or it waits in the queue for
+/// an automatic retry that the stop holds back, and the person takes over that run.
+///
+/// The same functions decide about both. What differs is only here.
 #[derive(Clone, Copy)]
-pub(super) enum Asks<'a> {
-    /// The run, in `agent` if they named one.
-    Retry { agent: Option<&'a str> },
-    /// That its agent goes on in its conversation, or begins a new one if it cannot and they want
-    /// that then.
-    Resume { or_retry: bool },
+pub(super) struct Asked<'a> {
+    pub(super) task: &'a Task,
+    pub(super) history: &'a History,
+    pub(super) is_held: bool,
+}
+
+impl<'a> Asked<'a> {
+    /// `store` is that of the project.
+    pub(super) fn of(
+        store: &EventStore,
+        task: &'a Task,
+        history: &'a History,
+    ) -> Result<Self, Error> {
+        Ok(Self {
+            is_held: store.holds_retry(task.id)?,
+            ..Self::ended(task, history)
+        })
+    }
+
+    /// A task that has ended, or for which Nook itself wants the run.
+    pub(super) fn ended(task: &'a Task, history: &'a History) -> Self {
+        Self {
+            task,
+            history,
+            is_held: false,
+        }
+    }
+
+    /// Whether the person talks to the agent. Nook had planned a held run without them.
+    pub(super) fn talks(self) -> bool {
+        !self.is_held && self.history.was_created_to_talk()
+    }
+
+    /// Whether Nook had planned the run that waits in a new conversation.
+    pub(super) fn begins_anew(self) -> bool {
+        self.is_held && self.history.goes_on_in().is_none()
+    }
+
+    pub(super) fn ensure_retryable(self) -> Result<(), Error> {
+        if self.is_held {
+            return Ok(());
+        }
+        ensure_retryable(self.task)
+    }
+
+    /// Fails unless a task in this state can be resumed.
+    pub(super) fn ensure_resumable(self) -> Result<(), Error> {
+        if self.is_held {
+            return Ok(());
+        }
+        check_state(self.task.state).map_err(|why| self.refuse(&why))
+    }
+
+    /// The error for a person who wanted to resume the task, with `why` that is not possible.
+    pub(super) fn refuse(self, why: &str) -> Error {
+        if self.is_held {
+            Error::other(held::refusal(self.task.id, why))
+        } else {
+            refuse(self.task, why)
+        }
+    }
+
+    /// Refuses the text `new` if an agent in a new conversation could not get it. For a held run it
+    /// is always recorded as a text of its own, also if it repeats an earlier one.
+    pub(super) fn ensure_fits(self, new: &str) -> Result<(), Error> {
+        if self.is_held {
+            self.history.ensure_all_fits(new)
+        } else {
+            self.history.ensure_fits(new)
+        }
+    }
+
+    /// The run for which the person asked, once it was looked at whether `retry` is possible.
+    /// `triggers` and `goes_on` are as for [`Runs::Agent`].
+    pub(super) fn runs(self, retry: Retry, triggers: (Trigger, Trigger), goes_on: GoesOn) -> Runs {
+        if !self.is_held {
+            return Runs::Agent(retry, triggers, goes_on);
+        }
+        let conversation = match goes_on {
+            GoesOn::Yes => Some(TakenConversation::OrAsk),
+            GoesOn::Anew => Some(TakenConversation::Gone),
+            // As Nook had planned.
+            GoesOn::OrAnew | GoesOn::No => None,
+        };
+        Runs::HeldRetry(retry, conversation)
+    }
 }
 
 impl Scheduler {
@@ -38,56 +127,6 @@ impl Scheduler {
             Ok(())
         })
         .await
-    }
-
-    /// Gives the person who asks for a run of the task `id` the one for which it waits in the
-    /// queue, if that is an automatic retry that the stop holds back. It starts when it is its
-    /// turn. `prompt` is as for [`Scheduler::retry`]. Returns the task then, and `None` in any other
-    /// case, in which nothing is changed.
-    ///
-    /// # Errors
-    ///
-    /// Fails, and changes nothing, if the run cannot have the agent that they named, if they
-    /// [resume](held::conversation) the task and its agent cannot go on, and as
-    /// [`EventStore::take_over_retry`](crate::store::EventStore::take_over_retry) does.
-    pub(super) fn take_over_retry(
-        &self,
-        project: &ProjectName,
-        id: TaskId,
-        prompt: Option<&str>,
-        asks: Asks<'_>,
-    ) -> Result<Option<Task>, Error> {
-        Registry::load(&self.0.nook)?.find_by_name(project)?;
-        let mut store = self.open_store(project)?;
-        let taken = {
-            // One after the other, or two texts that fit only alone would both be taken. Another
-            // agent is given to the run only under this too, so what is found here holds.
-            let _running = self.running();
-            if !store.holds_retry(id)? {
-                return Ok(None);
-            }
-            let history = store.history(id)?;
-            let (agent, conversation) = match asks {
-                Asks::Retry { agent } => {
-                    if let Some(name) = agent {
-                        // Another one than before begins a new conversation, and is told all that
-                        // was asked.
-                        self.ensure_can_have(project, &store.task(id)?, &history, name)?;
-                    }
-                    (agent, None)
-                }
-                Asks::Resume { or_retry } => {
-                    let (_, loaded) = load_project(&self.0.nook, project)?;
-                    let (accounts, config) = (&self.0.accounts, &loaded.config);
-                    let taken = held::conversation(id, &history, accounts, config, or_retry)?;
-                    (None, taken)
-                }
-            };
-            store.take_over_retry(id, prompt, agent, conversation)?
-        };
-        self.start_queued_of_now(project);
-        // It is recorded, so the request did not fail.
-        Ok(taken.map(|taken| store.task(id).unwrap_or(taken)))
     }
 
     /// Says on each of `tasks` of `project` that starts next as an automatic retry that those are

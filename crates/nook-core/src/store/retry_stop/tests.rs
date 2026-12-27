@@ -7,11 +7,13 @@ use crate::Error;
 use crate::check::event::samples::sample_result;
 use crate::config::event::samples::sample_config;
 use crate::config::{Failure, OnFail, RetryRule};
-use crate::event::{CheckOutcome, CheckResult, ConfigRecorded, Event, RecordedEvent, StateChanged};
+use crate::event::{
+    CheckOutcome, CheckResult, ConfigRecorded, Event, RecordedEvent, Retry, StateChanged,
+};
 use crate::hold::{Hold, Limits};
-use crate::prompt::{LONGEST_TEXT, NewPrompt};
+use crate::prompt::NewPrompt;
 use crate::recovery::kept::StopOf;
-use crate::retry_stop::FAILURES_IN_A_ROW;
+use crate::retry_stop::{FAILURES_IN_A_ROW, RunEnd};
 use crate::stop::StoppedBy;
 use crate::store::EventStore;
 use crate::store::fixture::{Fixture, created};
@@ -178,6 +180,11 @@ fn a_person_allows_the_retries_once_and_the_count_begins_anew() {
 
 /// Whether an automatic retry that fails after `before` counts.
 fn counted(before: impl Fn(&mut EventStore, TaskId, &StateChanged)) -> bool {
+    counted_as(Trigger::AgentFailed, before)
+}
+
+/// Whether an automatic retry whose agent `ends` so after `before` counts.
+fn counted_as(ends: Trigger, before: impl Fn(&mut EventStore, TaskId, &StateChanged)) -> bool {
     let project = Project::new();
     let id = project.failed();
     for _ in 1..FAILURES_IN_A_ROW {
@@ -186,15 +193,14 @@ fn counted(before: impl Fn(&mut EventStore, TaskId, &StateChanged)) -> bool {
     project.fire(id, Trigger::AutoRetry);
     project.fire(id, Trigger::PreparationSucceeded);
     let mut store = project.store();
-    let end = StateChanged::new(TaskState::Running, Trigger::AgentFailed, "end".to_owned());
-    let end = end.unwrap();
+    let end = StateChanged::new(TaskState::Running, ends, "end".to_owned()).unwrap();
     before(&mut store, id, &end);
     store.change_state(id, end).unwrap();
     project.store().retry_stop().unwrap().is_some()
 }
 
 #[test]
-fn a_run_that_somebody_stopped_does_not_count_unless_it_had_failed_before_the_daemon_stopped() {
+fn a_run_that_somebody_stopped_does_not_count_unless_it_had_failed_before() {
     assert!(counted(|_, _, _| {}));
     for by in [StopOf::User, StopOf::Daemon] {
         let stops = |store: &mut EventStore| assert!(store.keep_stop(by, |_| true));
@@ -212,7 +218,7 @@ fn a_run_that_somebody_stopped_does_not_count_unless_it_had_failed_before_the_da
             // As the daemon does before it compares the settings once more.
             store.try_keep_end(id, end).unwrap();
         });
-        assert_eq!(failed_first, by == StopOf::Daemon, "{by:?}");
+        assert!(failed_first, "{by:?}");
     }
     let succeeded_first = counted(|store, id, _| {
         let end = StateChanged::new(
@@ -224,6 +230,103 @@ fn a_run_that_somebody_stopped_does_not_count_unless_it_had_failed_before_the_da
         store.keep_stop(StopOf::Daemon, |_| true);
     });
     assert!(!succeeded_first);
+}
+
+/// Nook waits after a failure before it keeps anything about it, see
+/// [`crate::retry_stop::with_daemon`]. What it does after that can end with the stop.
+#[test]
+fn a_failure_that_is_only_noted_counts_if_somebody_stops_the_run_after_it() {
+    let stops = |store: &mut EventStore, by| assert!(store.keep_stop(by, |_| true));
+    for ends in [Trigger::AgentFailed, Trigger::Interrupted] {
+        for by in [StopOf::User, StopOf::Daemon] {
+            let what = format!("{ends} {by:?}");
+            let noted_first = counted_as(ends, |store, id, _| {
+                store.note_failed(id);
+                stops(store, by);
+            });
+            assert!(noted_first, "{what}");
+            let kept_too = counted_as(ends, |store, id, end| {
+                store.note_failed(id);
+                stops(store, by);
+                store.keep_end(id, end);
+            });
+            assert!(kept_too, "{what}");
+            let stopped_first = counted_as(ends, |store, id, _| {
+                stops(store, by);
+                store.note_failed(id);
+            });
+            assert!(!stopped_first, "{what}");
+            let forgotten = counted_as(ends, |store, id, _| {
+                store.note_failed(id);
+                store.forget_failed(id);
+                stops(store, by);
+            });
+            assert!(!forgotten, "{what}");
+        }
+    }
+    // It is of one run and one task.
+    let of_another = counted_as(Trigger::Interrupted, |store, id, _| {
+        let other = store.create_task(|_| created("nook/other")).unwrap().id;
+        assert_ne!(other, id);
+        store.note_failed(other);
+        stops(store, StopOf::User);
+    });
+    assert!(!of_another);
+}
+
+/// Only an end that says no more than that the run was stopped leaves open whether it had failed.
+#[test]
+fn an_end_that_was_no_stop_says_itself_whether_the_run_failed() {
+    for (trigger, run_end) in [
+        (Trigger::SignalsFound, None),
+        (Trigger::Interrupted, Some(RunEnd::Failed)),
+    ] {
+        let project = Project::new();
+        let id = project.failed();
+        for trigger in [
+            Trigger::AutoRetry,
+            Trigger::PreparationSucceeded,
+            Trigger::AgentSucceeded,
+        ] {
+            project.fire(id, trigger);
+        }
+        let mut store = project.store();
+        let end = StateChanged::new(TaskState::Verifying, trigger, "test".to_owned());
+        store.note_failed(id);
+        store.keep_end(id, &end.unwrap());
+        let kept = store.kept(id).unwrap().ended.unwrap();
+        assert_eq!(kept.run_end, run_end, "{trigger}");
+    }
+}
+
+#[test]
+fn a_failure_that_was_noted_says_nothing_about_the_next_run() {
+    let project = Project::new();
+    let id = project.failed();
+    // One store, because only the daemon that noted it knows it.
+    let mut store = project.store();
+    let mut fire = |trigger| {
+        let state = store.task(id).unwrap().state;
+        let change = StateChanged::new(state, trigger, "test".to_owned()).unwrap();
+        store.note_failed(id);
+        store.change_state(id, change).unwrap();
+        store.retry_stop().unwrap()
+    };
+    for _ in 1..FAILURES_IN_A_ROW {
+        fire(Trigger::AutoRetry);
+        assert_eq!(fire(Trigger::PreparationFailed), None);
+    }
+    let state = store.task(id).unwrap().state;
+    let again = StateChanged::new(state, Trigger::AutoRetry, "test".to_owned()).unwrap();
+    store.change_state(id, again).unwrap();
+    store.keep_stop(StopOf::User, |_| true);
+    let stopped = StateChanged::new(
+        TaskState::Preparing,
+        Trigger::Interrupted,
+        "test".to_owned(),
+    );
+    store.change_state(id, stopped.unwrap()).unwrap();
+    assert_eq!(store.retry_stop().unwrap(), None);
 }
 
 #[test]
@@ -282,17 +385,8 @@ fn a_run_that_was_stopped_does_not_count_also_if_that_could_not_be_kept() {
             cannot_keep(store);
             store.keep_stop(by, |_| true);
         });
-        assert_eq!(failed_first, by == StopOf::Daemon, "{by:?}");
+        assert!(failed_first, "{by:?}");
     }
-    let by_the_user_first = counted(|store, id, end| {
-        store.keep_end(id, end);
-        cannot_keep(store);
-        store.keep_stop(StopOf::User, |_| true);
-        store.conn().execute_batch("DROP TRIGGER refusal").unwrap();
-        store.keep_stop(StopOf::Daemon, |_| true);
-        assert_eq!(store.kept(id).unwrap().stopped, Some(StopOf::Daemon));
-    });
-    assert!(!by_the_user_first);
 }
 
 /// Whether an automatic retry counts whose gate `result` was recorded before `stops`, and whose
@@ -340,7 +434,7 @@ fn ends_stopped(
 }
 
 #[test]
-fn a_required_gate_that_failed_counts_also_if_the_daemon_stops_before_the_others_ended() {
+fn a_required_gate_that_failed_counts_also_if_somebody_stops_the_run_before_the_others_ended() {
     let result = |outcome, on_fail| CheckResult {
         on_fail,
         outcome,
@@ -352,24 +446,17 @@ fn a_required_gate_that_failed_counts_also_if_the_daemon_stops_before_the_others
             assert!(store.keep_stop(by, |_| true));
         }
     };
-    assert!(counted_with(&failed, stops(StopOf::Daemon)));
-    assert!(!counted_with(&failed, stops(StopOf::User)));
-    // Nobody knows what the others would have said.
-    for (outcome, on_fail) in [
-        (CheckOutcome::Passed, OnFail::Fail),
-        (CheckOutcome::Failed, OnFail::Review),
-    ] {
-        assert!(!counted_with(
-            &result(outcome, on_fail),
-            stops(StopOf::Daemon)
-        ));
+    for by in [StopOf::User, StopOf::Daemon] {
+        assert!(counted_with(&failed, stops(by)), "{by:?}");
+        // Nobody knows what the others would have said.
+        for (outcome, on_fail) in [
+            (CheckOutcome::Passed, OnFail::Fail),
+            (CheckOutcome::Failed, OnFail::Review),
+        ] {
+            let counts = counted_with(&result(outcome, on_fail), stops(by));
+            assert!(!counts, "{by:?} {outcome:?}");
+        }
     }
-    // An earlier daemon had kept that the user stopped it.
-    let by_both = |project: &Project, store: &mut EventStore| {
-        project.store().keep_stop(StopOf::User, |_| true);
-        store.keep_stop(StopOf::Daemon, |_| true);
-    };
-    assert!(!counted_with(&failed, by_both));
 }
 
 #[test]
@@ -442,6 +529,16 @@ fn a_retry_that_waits_already_stays_in_the_queue_and_lets_the_others_go_first() 
     assert_eq!(started.id, held);
 }
 
+/// The run that a person asks for.
+fn by_a_person(prompt: Option<&str>, agent: &str) -> Retry {
+    Retry {
+        prompt: prompt.map(str::to_owned),
+        agent: agent.to_owned(),
+        interactive: false,
+        fix: Vec::new(),
+    }
+}
+
 #[test]
 fn a_person_takes_over_a_retry_that_is_held_and_only_such_a_one() {
     let project = Project::new();
@@ -453,20 +550,23 @@ fn a_person_takes_over_a_retry_that_is_held_and_only_such_a_one() {
         task.retries.report().unwrap().had
     };
     assert_eq!(had(), 1);
-    let take = |id, prompt, agent| project.store().take_over_retry(id, prompt, agent, None);
-    assert_eq!(take(held, None, None).unwrap(), None, "it is not held");
+    let last = || project.store().last_seq().unwrap();
+    let is_refused = |id| {
+        let before = last();
+        let retry = by_a_person(Some("more"), "other");
+        let refused = project.store().take_over_retry(id, retry, None);
+        let says = "is not held back anymore, so nothing was changed";
+        assert!(refused.unwrap_err().to_string().contains(says));
+        assert_eq!(last(), before);
+    };
+    is_refused(held);
     project.stop_retries(fails);
-    let last = project.store().last_seq().unwrap();
-    for id in [fails, asked] {
-        assert_eq!(take(id, Some("more"), None).unwrap(), None);
-    }
-    let refused = take(held, Some(" \n"), None).unwrap_err();
-    assert_eq!(refused.to_string(), "the prompt is empty");
-    let long = "x".repeat(LONGEST_TEXT + 1);
-    take(held, Some(&long), None).unwrap_err();
-    assert_eq!(project.store().last_seq().unwrap(), last);
+    is_refused(fails);
+    is_refused(asked);
+    let last = last();
 
-    let taken = take(held, Some("more"), Some("other")).unwrap().unwrap();
+    let retry = by_a_person(Some("more"), "other");
+    let taken = project.store().take_over_retry(held, retry, None).unwrap();
 
     assert_eq!((taken.id, taken.state), (held, TaskState::Queued));
     assert_eq!(taken.agent.as_deref(), Some("other"));
@@ -476,25 +576,19 @@ fn a_person_takes_over_a_retry_that_is_held_and_only_such_a_one() {
     assert_eq!(history.asked.last().unwrap().text, "more");
     // It is no automatic one anymore, so it is not held, and its end says nothing.
     assert_eq!(had(), 0);
-    assert_eq!(take(held, None, None).unwrap(), None);
+    is_refused(held);
     let started = project.store().start_next(&limits()).unwrap().unwrap();
     assert!([held, asked].contains(&started.id));
 }
 
 #[test]
 fn a_text_that_a_person_repeats_for_a_held_retry_is_recorded_too() {
-    let long = &*"x".repeat(LONGEST_TEXT * 2 / 3);
-    // All that fits after the first text.
-    let rest = &*"x".repeat(LONGEST_TEXT - FIRST.len());
     // One that begins anew is told all of them. The last one is there once, and an earlier one again
-    // at the end, if there is room for that.
+    // at the end.
     for (added, repeated, asked) in [
-        (vec![], FIRST, Some(vec![FIRST])),
-        (vec!["b"], "b", Some(vec![FIRST, "b"])),
-        (vec!["b"], FIRST, Some(vec![FIRST, "b", FIRST])),
-        (vec![long], long, Some(vec![FIRST, long])),
-        (vec![long, "b"], long, None),
-        (vec![rest], FIRST, None),
+        (vec![], FIRST, vec![FIRST]),
+        (vec!["b"], "b", vec![FIRST, "b"]),
+        (vec!["b"], FIRST, vec![FIRST, "b", FIRST]),
     ] {
         let project = Project::new();
         let [fails, held] = [(); 2].map(|()| project.failed());
@@ -510,15 +604,11 @@ fn a_text_that_a_person_repeats_for_a_held_retry_is_recorded_too() {
         let last = project.store().last_seq().unwrap();
 
         let mut store = project.store();
-        let taken = store.take_over_retry(held, Some(repeated), None, None);
+        // The agent stays, so nothing says that it is another one.
+        let agent = store.history(held).unwrap().agent().unwrap().to_owned();
+        let retry = by_a_person(Some(repeated), &agent);
+        store.take_over_retry(held, retry, None).unwrap();
 
-        let Some(asked) = asked else {
-            let refused = taken.unwrap_err().to_string();
-            assert!(refused.contains("too long"), "{refused}");
-            assert_eq!(store.last_seq().unwrap(), last);
-            continue;
-        };
-        assert!(taken.unwrap().is_some());
         let expected = ["prompt_added", "retry_taken_over"];
         assert_eq!(project.kinds_since(held, last), expected);
         let history = store.history(held).unwrap();
@@ -537,8 +627,8 @@ fn a_run_that_was_taken_over_does_not_count() {
     let [fails, held] = [(); 2].map(|()| project.failed());
     project.fire(held, Trigger::AutoRetryAtLimit);
     project.stop_retries(fails);
-    let taken = project.store().take_over_retry(held, None, None, None);
-    assert!(taken.unwrap().is_some());
+    let retry = by_a_person(None, "fake");
+    project.store().take_over_retry(held, retry, None).unwrap();
     project.store().allow_retries().unwrap();
     for _ in 1..FAILURES_IN_A_ROW {
         project.retry_fails(fails);

@@ -3,14 +3,12 @@
 //! task. Unlike a new one, it then already has a worktree and a branch.
 
 use super::Scheduler;
-use super::retry_stop::Asks;
-use super::run_again::{Again, GoesOn, Runs};
+use super::retry_stop::Asked;
+use super::run_again::{Again, GoesOn};
 use crate::Error;
 use crate::config::{Agent, Config};
 use crate::event::Retry;
 use crate::project::ProjectName;
-use crate::retry;
-use crate::task::history::History;
 use crate::task::{Task, TaskId};
 use crate::transition::Trigger;
 
@@ -56,66 +54,68 @@ impl Scheduler {
     ) -> Result<Task, Error> {
         self.blocking(move |this| {
             let (prompt, agent) = (prompt.as_deref(), agent.as_deref());
-            let asks = Asks::Retry { agent };
-            if let Some(taken) = this.take_over_retry(&project, id, prompt, asks)? {
-                return Ok(taken);
-            }
-            this.run_again(&project, id, |task, history, _, config| {
-                retry_by_the_user(task, history, config, prompt, agent, GoesOn::No)
+            this.run_again(&project, id, |task, history, store, config| {
+                let asked = Asked::of(store, task, history)?;
+                retry_by_the_user(asked, config, prompt, agent, GoesOn::No)
             })
         })
         .await
     }
 }
 
-/// The run that the user asks for if they retry `task` with `prompt` and `agent`. `starts` says
-/// whether that is because the conversation is gone.
+/// The run that the user asks for if they retry the task that is `asked` about with `prompt` and
+/// `agent`. `starts` says whether that is because the conversation is gone.
 pub(super) fn retry_by_the_user(
-    task: &Task,
-    history: &History,
+    asked: Asked<'_>,
     config: &Config,
     prompt: Option<&str>,
     agent: Option<&str>,
     starts: GoesOn,
 ) -> Result<Again, Error> {
-    retry::ensure_retryable(task)?;
-    let agent = config.agent(agent.or(history.agent()))?;
-    let retry = start_over(task, history, agent, prompt, starts == GoesOn::Anew)?;
+    asked.ensure_retryable()?;
+    let agent = config.agent(agent.or(asked.history.agent()))?;
+    let retry = start_over(asked, agent, prompt, starts == GoesOn::Anew)?;
     Ok(Again {
         reason: "the user asked for a retry".to_owned(),
-        runs: Runs::Agent(retry, (Trigger::Retry, Trigger::RetryAtLimit), starts),
+        runs: asked.runs(retry, (Trigger::Retry, Trigger::RetryAtLimit), starts),
     })
 }
 
-/// The run in which `agent` works on `task` in a new conversation, with `prompt`. The default for
-/// that is what the user asked for last if the agent is told everything, as `tells_all` says.
+/// The run in which `agent` works on the task that is `asked` about in a new conversation, with
+/// `prompt`. The default for that is what the user asked for last if the agent is told everything,
+/// as `tells_all` says. In a held retry, Nook tells the agent everything itself, so there is none.
 fn start_over(
-    task: &Task,
-    history: &History,
+    asked: Asked<'_>,
     agent: &Agent,
     prompt: Option<&str>,
     tells_all: bool,
 ) -> Result<Retry, Error> {
-    let talks = history.was_created_to_talk();
+    let (history, talks) = (asked.history, asked.talks());
     let is_blank = prompt.is_some_and(|prompt| prompt.trim().is_empty());
     if is_blank && !talks {
         return Err(Error::other("the prompt is empty"));
     }
-    let first = history.first_prompt();
-    prompt.map_or(Ok(()), |new| history.ensure_fits(new))?;
-    // With the first prompt alone, the agent would not get the others.
-    let mut left = history.undelivered.prompts().iter().rev();
-    let left = left.find(|left| Some(left.as_str()) != first);
-    let left = left.map(String::as_str);
-    let last = history.last_asked().filter(|_| tells_all);
-    let default = last.or(left).or(first);
-    let prompt = prompt.or(default.filter(|_| agent.takes_prompt(talks)));
-    if talks {
-        agent.check_interactive(prompt.is_some())?;
-    } else if prompt.is_none() {
-        let id = task.id;
-        return Err(Error::other(format!("task {id} has no recorded prompt")));
-    }
+    prompt.map_or(Ok(()), |new| asked.ensure_fits(new))?;
+    let prompt = if asked.is_held {
+        history.ensure_told_alone(agent)?;
+        prompt
+    } else {
+        let first = history.first_prompt();
+        // With the first prompt alone, the agent would not get the others.
+        let mut left = history.undelivered.prompts().iter().rev();
+        let left = left.find(|left| Some(left.as_str()) != first);
+        let left = left.map(String::as_str);
+        let last = history.last_asked().filter(|_| tells_all);
+        let default = last.or(left).or(first);
+        let prompt = prompt.or(default.filter(|_| agent.takes_prompt(talks)));
+        if talks {
+            agent.check_interactive(prompt.is_some())?;
+        } else if prompt.is_none() {
+            let id = asked.task.id;
+            return Err(Error::other(format!("task {id} has no recorded prompt")));
+        }
+        prompt
+    };
     Ok(Retry {
         prompt: prompt.map(str::to_owned),
         agent: agent.name.clone(),

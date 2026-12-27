@@ -95,8 +95,10 @@ impl Fixture {
 
     async fn commit(&mut self, task: &Task, git: &Arc<TaskGit>) -> Result<CommitRecorded, Error> {
         let diff = self.diff_path();
-        let (recorded, _) =
-            commit::run(&mut self.store, task, &self.base, &self.config, git, &diff).await?;
+        let supervisor = Supervisor::with_program(waiter());
+        let ends = (&supervisor, std::future::pending());
+        let (store, base, config) = (&mut self.store, &self.base, &self.config);
+        let (recorded, _) = commit::run(ends, store, task, base, config, git, &diff).await?;
         Ok(recorded)
     }
 

@@ -28,6 +28,14 @@ impl App {
     /// The automatic retries of another task, which only the store has, fail until those of the
     /// project are stopped. It has none left then.
     pub(super) fn stop_retries(&self) -> RetryStop {
+        let id = self.fail_retries(FAILURES_IN_A_ROW);
+        let stop = self.retry_stop().unwrap();
+        assert_eq!(stop.task, id);
+        stop
+    }
+
+    /// As many automatic retries of another task, which only the store has, fail. Returns it.
+    pub(super) fn fail_retries(&self, times: u32) -> TaskId {
         let mut store = self.open_store();
         let task = store.create_task(|id| created(&format!("other/{id}")));
         let id = task.unwrap().id;
@@ -47,13 +55,11 @@ impl App {
             store.change_state(id, change).unwrap();
         };
         fire(Trigger::PreparationFailed);
-        for _ in 0..FAILURES_IN_A_ROW {
+        for _ in 0..times {
             fire(Trigger::AutoRetry);
             fire(Trigger::PreparationFailed);
         }
-        let stop = store.retry_stop().unwrap().unwrap();
-        assert_eq!(stop.task, id);
-        stop
+        id
     }
 
     fn retry_stop(&self) -> Option<RetryStop> {

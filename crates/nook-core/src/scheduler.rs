@@ -113,7 +113,7 @@ use crate::task_run::{TaskRun, with_store};
 use crate::terminal::{self, Host, Terminal};
 use crate::transition::Trigger;
 
-pub(crate) use disk::Measures;
+pub(crate) use disk::{Measures, moves_worktree};
 pub(crate) use follow::INTERVAL as FOLLOW_INTERVAL;
 pub use groups::ProjectsWatcher;
 use pull_request::Pushing;
@@ -175,6 +175,10 @@ struct Inner {
     measures: watch::Sender<Measures>,
     /// Wakes the one that measures them, after Nook has changed one without a run.
     changed_by_nook: Notify,
+    /// What was added up of them last, for all who want to know.
+    added: disk::AllAdded,
+    #[cfg(test)]
+    times_added: std::sync::atomic::AtomicUsize,
 }
 
 /// The tasks that are running.
@@ -302,6 +306,9 @@ impl Scheduler {
             questions: Mutex::default(),
             measures: watch::Sender::default(),
             changed_by_nook: Notify::new(),
+            added: disk::AllAdded::default(),
+            #[cfg(test)]
+            times_added: std::sync::atomic::AtomicUsize::default(),
         }))
     }
 

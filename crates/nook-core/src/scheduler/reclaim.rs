@@ -185,6 +185,13 @@ impl Scheduler {
     /// Removes the output of task `id` that the next run makes again, unless somebody has gone
     /// on with the task meanwhile. Returns the directories that are gone.
     pub(super) fn reclaim(&self, project: &ProjectName, id: TaskId) -> Result<Vec<PathBuf>, Error> {
+        let removed = self.reclaim_now(project, id);
+        // Also if it failed: it settles first what an earlier one left.
+        self.look_at_kept(project);
+        removed
+    }
+
+    fn reclaim_now(&self, project: &ProjectName, id: TaskId) -> Result<Vec<PathBuf>, Error> {
         let nook = &self.0.nook;
         let (registered, loaded) = load_project(nook, project)?;
         let store = self.open_store(project)?;

@@ -3,6 +3,7 @@
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use super::*;
+use crate::worktree::Teardown;
 use crate::worktree::reclaim::tests::git_fails_once_out_is_gone;
 
 /// What a teardown does after which Git cannot read the worktree any more, so that Nook does not
@@ -106,10 +107,23 @@ async fn a_close_that_is_refused_before_the_teardown_keeps_the_number() {
     assert!(before.is_some());
     fs::write(task.worktree.join("mine"), "x").unwrap();
 
+    let revision = || app.scheduler.0.measures.borrow().revision(&app.project);
+    let told = revision();
     let is_refused = async |drops| {
-        assert!(!close(&app, task.id, drops).await);
+        // Somebody else changes the repository meanwhile.
+        let lock = ProjectLock::try_acquire(&app.nook.project_lock(&app.project)).unwrap();
+        let closes = || !app.scheduler.running().as_ref().unwrap().closing.is_empty();
+        let meanwhile = async {
+            until("it waits for the lock", closes).await;
+            assert_eq!(disk_of(&app, task.id).await, before);
+            drop(lock.expect("nobody has it"));
+        };
+        let (is_closed, ()) = tokio::join!(close(&app, task.id, drops), meanwhile);
+        assert!(!is_closed);
         assert!(!app.home.path().join("begun").exists());
         assert_eq!(disk_of(&app, task.id).await, before);
+        // A merged task that cannot be closed is tried again every minute.
+        assert_eq!(revision(), told, "nobody hears of it");
         assert!(!is_woken(&app).await);
         assert!(due(&app, SHORTEST).await.is_empty());
     };
@@ -154,24 +168,108 @@ async fn output_that_goes_after_each_run_is_measured_each_time_at_once() {
     }
 }
 
-/// Nobody knows how far it got.
+/// Tries to close task `id`, and gives up before or after its teardown `begins`.
+fn close_in_vain(app: &App, id: TaskId, begins: bool) {
+    let (_, loaded) = load_project(&app.nook, &app.project).unwrap();
+    let close = |teardown: Teardown<'_>| {
+        if begins {
+            (teardown.begins)();
+        }
+    };
+    app.scheduler.closing(&app.project, id, &loaded, close);
+}
+
+/// If the teardown has begun, nobody knows how far it got.
 #[tokio::test]
-async fn a_close_that_panics_leaves_no_number() {
+async fn a_close_that_panics_leaves_no_number_once_its_teardown_has_begun() {
     let app = that_builds();
     let task = app.run("build").await;
     measure_after(&app, Duration::ZERO).await;
     let (_, loaded) = load_project(&app.nook, &app.project).unwrap();
-    let teardown = app.scheduler.teardown(&app.project, task.id, &loaded);
+    for begins in [false, true] {
+        let close = |teardown: Teardown<'_>| {
+            if begins {
+                (teardown.begins)();
+            }
+            panic!("in a test")
+        };
+        let close = || {
+            app.scheduler
+                .closing::<()>(&app.project, task.id, &loaded, close);
+        };
+        catch_unwind(AssertUnwindSafe(close)).unwrap_err();
 
-    let close = || {
-        app.scheduler
-            .closing(&teardown, task.id, || panic!("in a test"))
-    };
-    catch_unwind(AssertUnwindSafe(close)).unwrap_err();
-
-    assert_eq!(disk_of(&app, task.id).await, None);
-    assert!(is_woken(&app).await);
+        assert_eq!(disk_of(&app, task.id).await.is_none(), begins);
+        assert_eq!(is_woken(&app).await, begins);
+    }
     assert_eq!(measure_after(&app, Duration::ZERO).await, [task.id]);
+}
+
+/// A large worktree takes longer than the minute until the next try to close its task.
+#[tokio::test]
+async fn a_measure_goes_on_while_a_close_is_refused_before_the_teardown() {
+    let app = that_builds();
+    let task = app.run("build").await;
+    let place = due(&app, Duration::ZERO).await.pop().unwrap();
+    let mut tries = 0;
+    app.scheduler.measure_now(&app.project, &place, &mut || {
+        tries += 1;
+        close_in_vain(&app, task.id, false);
+        true
+    });
+    assert!(tries > 0 && is_measured(&app, task.id));
+}
+
+/// Its number would not count, and the next try to close the task ends the next measure too.
+#[tokio::test]
+async fn a_measure_ends_at_once_when_a_teardown_begins_and_the_next_one_waits() {
+    let app = that_builds();
+    let task = app.run("build").await;
+    for file in 0..3000 {
+        fs::write(task.worktree.join(format!("out/{file}")), "x").unwrap();
+    }
+    measure_after(&app, Duration::ZERO).await;
+    close_in_vain(&app, task.id, true);
+    let place = due(&app, Duration::ZERO).await.pop().unwrap();
+
+    let mut asked = 0;
+    app.scheduler.measure_now(&app.project, &place, &mut || {
+        asked += 1;
+        if asked == 1 {
+            close_in_vain(&app, task.id, true);
+        }
+        true
+    });
+
+    assert_eq!(asked, 1, "it goes on");
+    assert!(!is_measured(&app, task.id));
+    assert!(is_woken(&app).await);
+    assert!(due(&app, Duration::ZERO).await.is_empty());
+    close_in_vain(&app, task.id, true);
+    assert!(due(&app, SHORTEST / 2).await.is_empty());
+    assert_eq!(measure_after(&app, SHORTEST).await, [task.id]);
+    assert!(is_measured(&app, task.id));
+}
+
+#[tokio::test]
+async fn a_worktree_is_not_due_while_nook_changes_it_and_the_end_of_that_wakes_the_look() {
+    let app = that_builds();
+    let task = app.run("build").await;
+    let ids = async |after| -> Vec<_> {
+        let due = due(&app, after).await;
+        due.iter().map(|place| place.task.id).collect()
+    };
+    for is_known in [false, true] {
+        let change = app.scheduler.begin_change(&app.project, task.id);
+        assert_eq!(ids(LONGEST).await, []);
+        assert!(!is_woken(&app).await);
+        drop(change);
+        assert!(is_woken(&app).await);
+        // Nothing has changed, so a number from before is still right.
+        let expected = if is_known { vec![] } else { vec![task.id] };
+        assert_eq!(measure_after(&app, Duration::ZERO).await, expected);
+        assert!(is_measured(&app, task.id));
+    }
 }
 
 /// Nook can only remove what is new there, which is small.
@@ -248,5 +346,5 @@ async fn output_that_got_back_to_its_place_keeps_its_number_also_if_git_failed()
 
     assert!(task.worktree.join("out/built").exists());
     assert_eq!(disk_of(&app, task.id).await, before);
-    assert!(!is_woken(&app).await);
+    assert!(due(&app, SHORTEST).await.is_empty());
 }

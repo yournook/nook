@@ -2,7 +2,7 @@
 
 [The page about the terminal UI](../terminal-ui/disk.md) says when Nook measures and what counts. A command never makes it measure: the numbers are as old as they say.
 
-`disk` of [one task](../status-json.md#one-task) is about its worktree. It is null if there is none, if there is a link in its place, and until Nook has measured it. It becomes null again when Nook removes output from the worktree or begins to close the task, until Nook has measured it anew:
+`disk` of [one task](../status-json.md#one-task) is about its worktree. It is null if there is none, if there is a link in its place, and until Nook has measured it. It becomes null again when Nook removes output from the worktree or begins with the `teardown` to close the task, until Nook has measured it anew:
 
 | Field | Type | Meaning |
 | --- | --- | --- |

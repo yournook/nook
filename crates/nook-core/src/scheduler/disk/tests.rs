@@ -330,7 +330,8 @@ async fn output_that_cannot_be_removed_keeps_its_number_and_is_not_measured_agai
 
     assert!(task.worktree.join("out/built").exists());
     assert_eq!(disk_of(&app, task.id).await, before);
-    assert!(!is_woken(&app).await, "there is nothing new to measure");
+    let due = due(&app, SHORTEST).await;
+    assert!(due.is_empty(), "there is nothing new to measure");
 }
 
 #[tokio::test]
@@ -903,33 +904,4 @@ async fn a_worktree_is_measured_after_a_run_and_from_time_to_time() {
     until("it is measured again", || is_measured(task.id)).await;
     forget();
     until("no run has ended since", || is_measured(task.id)).await;
-}
-
-/// Prints how long the sum of a project with 1,000 closed tasks takes, next to the list of them.
-#[tokio::test]
-#[ignore = "it makes 1,000 tasks and only prints"]
-async fn how_long_the_sum_with_1_000_closed_tasks_takes() {
-    let app = that_builds();
-    let task = app.run("build").await;
-    drop_task(&app, task.id).await;
-    app.run("build").await;
-    let store = app.open_store();
-    let copied = store.conn().execute(
-        "WITH RECURSIVE ids(id) AS (SELECT 3 UNION ALL SELECT id + 1 FROM ids WHERE id < 1001) \
-         INSERT INTO events (task_id, kind, data, recorded_at) \
-         SELECT ids.id, kind, data, recorded_at FROM ids, events WHERE task_id = 1 \
-         ORDER BY ids.id, seq",
-        [],
-    );
-    let copied = copied.unwrap();
-    assert_eq!(store.tasks().unwrap().len(), 1001);
-    for _ in 0..5 {
-        let since = Instant::now();
-        app.scheduler.tasks(&app.project).await.unwrap();
-        let list = since.elapsed();
-        let since = Instant::now();
-        let sum = sum_of(&app).await;
-        let took = since.elapsed();
-        println!("{copied} events: the list {list:?}, the sum {took:?}, {sum:?}");
-    }
 }

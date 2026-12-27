@@ -2,7 +2,6 @@
 //! queued tasks, against real repositories.
 
 use std::path::{Path, PathBuf};
-use std::sync::atomic::AtomicBool;
 use std::time::Duration;
 
 use nook_core::Error;
@@ -210,7 +209,7 @@ impl Fixture {
                 .into_iter()
                 .collect(),
             logs: self.nook.task_logs(&self.project, task.id),
-            has_begun: AtomicBool::default(),
+            begins: &|| {},
         };
         let (base, lock, index) = (self.base(), self.lock(), self.index(task));
         let (store, repo) = (&mut self.store, self.repo.path());

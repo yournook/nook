@@ -9,9 +9,9 @@
 //!
 //! - Agents, conversations, gates, the setup, and an update from the base branch are all part of a
 //!   run. So the number is old once the task has had [another one](Task::runs).
-//! - Removing output and closing the task are not. Both hold a [`Changing`]. There is no number
-//!   then, and a new one is measured right after that. Whatever else is to change a worktree
-//!   without a run has to hold one too.
+//! - Removing output and closing the task are not. Both hold a [`Changing`] from right before the
+//!   first file can go. There is no number then, and a new one is measured right after that.
+//!   Whatever else is to change a worktree without a run has to hold one too.
 //!
 //! Right after a run, files can still lack their blocks, see [`crate::worktree::measure`]. Then the
 //! worktree is measured a second time as soon as they have to be there.
@@ -20,7 +20,8 @@
 //! disk that is away can keep a thread for ever. Such a thread is left alone. The other worktrees on
 //! that disk wait until it answers, and the projects on others go on. For the same reason, a request
 //! never looks at a worktree: it gets what was found last, and what the events of the tasks say.
-//! Whoever follows a project is told each time that this changes, so nobody has to ask again.
+//! Whoever follows a project is told each time that this changes, so nobody has to ask again. The
+//! [revision](Measures::revision) says that it has, and only then is anything added up.
 //!
 //! The numbers are only in memory. They can be found out again at any time, and nobody knows what
 //! has changed while no daemon ran.
@@ -36,8 +37,9 @@ use std::future::pending;
 use std::os::unix::fs::MetadataExt as _;
 use std::path::{Path, PathBuf};
 use std::pin::pin;
-use std::sync::Arc;
+#[cfg(test)]
 use std::sync::atomic::Ordering;
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use std::thread::Builder;
 use std::time::{Duration, SystemTime};
 
@@ -49,9 +51,10 @@ use self::stuck::Stuck;
 use super::reclaim::settings_and_kept;
 use super::{QueuePause, Scheduler};
 use crate::Error;
-use crate::config::load_project;
+use crate::config::{LoadedConfig, load_project};
 use crate::disk_use::{DiskUse, ProjectDiskUse, TaskDisk, WorktreesDisk};
 use crate::error::describe;
+use crate::event::Event;
 use crate::prepared::normalized;
 use crate::project::{Project, ProjectName, Registry};
 use crate::store::EventStore;
@@ -122,7 +125,11 @@ pub(crate) struct Measures {
     /// The last number of each.
     last: HashMap<Key, Measure>,
     changes: HashMap<Key, Changes>,
-    /// How often something in here may have changed for each project.
+    /// What Nook [keeps](task_dir::kept_of_all) of the tasks of each project, as of the last look.
+    kept: HashMap<ProjectName, Vec<(TaskId, Vec<PathBuf>)>>,
+    /// Goes up each time that something changes in here which a client is told.
+    revision: u64,
+    /// What it was when that happened last to each project.
     revisions: HashMap<ProjectName, u64>,
 }
 
@@ -132,9 +139,34 @@ struct Changes {
     /// How often it began that, and how often it ended it.
     begun: u64,
     ended: u64,
-    /// How many runs the task had, and when, as the last number was measured that took the place of
-    /// one which went because of that.
+    /// How many runs the task had, and when, as the last measure began that was to take the place
+    /// of a number which went because of that. It counts also if nothing came of it.
     replaced: Option<(u32, SystemTime)>,
+}
+
+/// What was added up last for whoever follows a project.
+#[derive(Debug)]
+pub(super) struct Added {
+    /// [`Measures::revision`] and the last event as of then.
+    revision: u64,
+    seq: u64,
+    disk: Arc<WorktreesDisk>,
+}
+
+/// One for each project. The inner one is locked while somebody adds up.
+pub(super) type AllAdded = Mutex<HashMap<ProjectName, Arc<Mutex<Option<Added>>>>>;
+
+/// How many events since the last sum are looked at before all is added up again.
+const FEW_EVENTS: usize = 256;
+
+/// Whether `event` can add a worktree or remove one, or change which task has it. No other event
+/// changes what [`WorktreesDisk`] says: the numbers and the kept output are in [`Measures`].
+pub(crate) fn moves_worktree(event: &Event) -> bool {
+    match event {
+        Event::StateChanged(change) => change.from.is_closed() != change.to.is_closed(),
+        Event::WorktreeCreated(_) | Event::Replanned(_) => true,
+        _ => false,
+    }
 }
 
 /// Nook changes files in a worktree until this is dropped.
@@ -147,21 +179,56 @@ pub(super) struct Changing<'a> {
 
 impl Drop for Changing<'_> {
     fn drop(&mut self) {
-        self.scheduler.change_measures(&self.key.0, |measures| {
-            let changes = measures.changes.entry(self.key.clone());
-            changes.or_default().ended += 1;
-            if self.has_changed {
-                measures.last.remove(&self.key);
-            }
+        self.scheduler.change_measures(|measures| {
+            measures.change(&self.key, |measures| {
+                let changes = measures.changes.entry(self.key.clone());
+                changes.or_default().ended += 1;
+                if self.has_changed {
+                    measures.last.remove(&self.key);
+                }
+            });
         });
-        // Output that can never be moved would be measured again and again.
-        if self.has_changed {
-            self.scheduler.0.changed_by_nook.notify_one();
-        }
+        // Also if nothing has changed: a look or a measure may have left it out meanwhile. If the
+        // last number is back, it is not measured again because of that.
+        self.scheduler.0.changed_by_nook.notify_one();
     }
 }
 
 impl Measures {
+    /// Does `change`, which is about the worktree of `key`. Every such change goes through here. The
+    /// revision goes up if a client is told something else after it.
+    fn change<T>(&mut self, key: &Key, change: impl FnOnce(&mut Self) -> T) -> T {
+        let before = self.told(key);
+        let result = change(self);
+        if self.told(key) != before {
+            self.raise(&key.0);
+        }
+        result
+    }
+
+    /// Takes in what Nook keeps of the tasks of `project` now.
+    fn keep(&mut self, project: &ProjectName, kept: Vec<(TaskId, Vec<PathBuf>)>) {
+        let last = self.kept.entry(project.clone()).or_default();
+        if *last != kept {
+            *last = kept;
+            self.raise(project);
+        }
+    }
+
+    fn raise(&mut self, project: &ProjectName) {
+        self.revision += 1;
+        self.revisions.insert(project.clone(), self.revision);
+    }
+
+    /// All in here that decides what a client is told about the worktree of `key`.
+    fn told(&self, key: &Key) -> impl PartialEq + use<> {
+        // Without an entry, it is there exactly if the task is not closed.
+        let there = self.there.get(key).copied();
+        let there = there.filter(|(which, is_there)| *is_there == which.is_closed);
+        let last = self.changed(key).and_then(|_| self.last.get(key));
+        (there, last.map(|last| (last.which, last.disk.clone())))
+    }
+
     /// Whether the worktree is there. One of a closed task is only if it was seen.
     fn is_there(&self, key: &Key, which: Which) -> bool {
         let seen = self.there.get(key).filter(|(seen, _)| *seen == which);
@@ -193,8 +260,12 @@ impl Measures {
         (begun == ended).then_some(*ended)
     }
 
-    /// Whether the worktree of a task that had `runs` is to be measured `now`.
+    /// Whether the worktree of a task that had `runs` is to be measured `now`. One that Nook changes
+    /// is not. The end of that wakes the one that measures.
     fn is_due(&self, key: &Key, which: Which, runs: u32, now: SystemTime) -> bool {
+        if self.changed(key).is_none() {
+            return false;
+        }
         if let Some(last) = self.last(key, which) {
             return last.is_old(runs, now);
         }
@@ -204,7 +275,7 @@ impl Measures {
         replaced.is_none_or(|(had, at)| had != runs || has_passed(SHORTEST, at, now))
     }
 
-    /// Another number than before if what is known of the worktrees of `project` may have changed.
+    /// Another number than before if what is known of the worktrees of `project` has changed.
     pub(crate) fn revision(&self, project: &ProjectName) -> u64 {
         self.revisions.get(project).copied().unwrap_or_default()
     }
@@ -402,13 +473,12 @@ impl Scheduler {
             tracing::warn!(%project, error, "could not look for worktrees to measure");
             Vec::new()
         });
-        let mut due = Vec::new();
+        let mut seen = Vec::new();
         let mut paths = HashSet::new();
         for (task, which) in found {
             if !go_on() {
                 break;
             }
-            let key = (project.clone(), task.id);
             let is_another = !paths.insert(task.worktree.clone());
             let identity = if is_another {
                 None
@@ -422,31 +492,37 @@ impl Scheduler {
                     }
                 }
             };
-            // This counts as a change also if nothing is new here. A person can have moved away what
-            // Nook keeps of the task, and whoever follows the project is told of that then.
-            let is_due = self.change_measures(project, |measures| {
-                measures.note(&key, which, identity);
-                measures.is_due(&key, which, task.runs, now)
-            });
-            if let Some(identity) = identity
-                && is_due
-                && task.state.is_finished()
-                // Somebody has put it elsewhere. That is not measured.
-                && !task.worktree.is_symlink()
-            {
-                due.push(Place {
-                    task,
-                    which,
-                    identity,
-                });
-            }
+            seen.push((task, which, identity));
         }
+        // A person can have moved away what Nook keeps of a task.
+        self.look_at_kept(project);
+        // All at once, so that whoever follows the project is told once.
+        let mut due = self.change_measures(|measures| {
+            let mut due = Vec::new();
+            for (task, which, identity) in seen {
+                let key = (project.clone(), task.id);
+                measures.change(&key, |measures| measures.note(&key, which, identity));
+                if let Some(identity) = identity
+                    && task.state.is_finished()
+                    && measures.is_due(&key, which, task.runs, now)
+                {
+                    due.push(Place {
+                        task,
+                        which,
+                        identity,
+                    });
+                }
+            }
+            due
+        });
+        // Somebody has put such a one elsewhere. That is not measured.
+        due.retain(|place| !place.task.worktree.is_symlink());
         due
     }
 
-    /// Measures the worktree `at` a place, unless `go_on` or a run of the task ends that. A number
-    /// from while Nook [changes](Changing) it does not count. Returns whether there is a new one that
-    /// is [early](Measure::is_early).
+    /// Measures the worktree `at` a place, unless `go_on`, a run of the task, or a
+    /// [change](Changing) by Nook ends that. Returns whether there is a new number that is
+    /// [early](Measure::is_early).
     fn measure_now(
         &self,
         project: &ProjectName,
@@ -455,13 +531,24 @@ impl Scheduler {
     ) -> bool {
         let task = &at.task;
         let key = (project.clone(), task.id);
-        let changed = self.0.measures.borrow().changed(&key);
+        let measured_at = SystemTime::now();
+        let changed = self.change_measures(|measures| {
+            let changed = measures.changed(&key)?;
+            // Now and not at the end, because this may never get there.
+            if measures.last(&key, at.which).is_none()
+                && let Some(changes) = measures.changes.get_mut(&key)
+            {
+                changes.replaced = Some((task.runs, measured_at));
+            }
+            Some(changed)
+        });
         let Some(changed) = changed else {
             return false;
         };
-        let measured_at = SystemTime::now();
+        let counts = || self.0.measures.borrow().changed(&key) == Some(changed);
         // It fails once the daemon stops.
-        let mut may_go_on = || go_on() && self.is_over(project, task.id).unwrap_or(false);
+        let is_over = || self.is_over(project, task.id).unwrap_or(false);
+        let mut may_go_on = || go_on() && counts() && is_over();
         let mut pace = Pace::new(BURST, &mut may_go_on);
         let outputs = self.outputs(project, task, &mut pace).inspect_err(|error| {
             let error = describe(error);
@@ -487,20 +574,15 @@ impl Scheduler {
             is_early: measured.is_early,
             shared: Arc::new(measured.shared),
         };
-        self.change_measures(project, |measures| {
+        self.change_measures(|measures| {
             if measures.changed(&key) != Some(changed) {
                 return false;
             }
             let last = measures.last(&key, at.which);
             let is_second = last.is_some_and(|last| last.is_early && last.runs == task.runs);
             measure.is_early &= !is_second;
-            if last.is_none()
-                && let Some(changes) = measures.changes.get_mut(&key)
-            {
-                changes.replaced = Some((task.runs, measured_at));
-            }
             let is_early = measure.is_early;
-            measures.last.insert(key, measure);
+            measures.change(&key, |measures| measures.last.insert(key.clone(), measure));
             is_early
         })
     }
@@ -537,8 +619,10 @@ impl Scheduler {
     /// changed, and has its last number again if not.
     pub(super) fn begin_change(&self, project: &ProjectName, id: TaskId) -> Changing<'_> {
         let key = (project.clone(), id);
-        self.change_measures(project, |measures| {
-            measures.changes.entry(key.clone()).or_default().begun += 1;
+        self.change_measures(|measures| {
+            measures.change(&key, |measures| {
+                measures.changes.entry(key.clone()).or_default().begun += 1;
+            });
         });
         Changing {
             scheduler: self,
@@ -547,21 +631,54 @@ impl Scheduler {
         }
     }
 
-    /// Does `close`, which closes task `id` with this `teardown` or refuses to. No queued task of
-    /// the project starts meanwhile, and the worktree is not measured.
+    /// Does `close`, which closes task `id` with the teardown that it gets, for which the settings
+    /// are `loaded`, or refuses to. No queued task of the project starts meanwhile. The worktree has
+    /// no number and is not measured from the moment on at which the teardown begins, and not
+    /// before: a merged task that cannot be closed is tried again every minute.
     pub(super) fn closing<T>(
         &self,
-        teardown: &Teardown<'_>,
+        project: &ProjectName,
         id: TaskId,
-        close: impl FnOnce() -> T,
+        loaded: &LoadedConfig,
+        close: impl FnOnce(Teardown<'_>) -> T,
     ) -> T {
-        let _pause = QueuePause::new(self, teardown.project);
-        let mut changing = self.begin_change(teardown.project, id);
-        // That is so if it panics.
-        changing.has_changed = true;
-        let closed = close();
-        changing.has_changed = teardown.has_begun.load(Ordering::Relaxed);
+        let _pause = QueuePause::new(self, project);
+        let changing = OnceLock::new();
+        let begins = || {
+            changing.get_or_init(|| {
+                let mut changing = self.begin_change(project, id);
+                // Nobody knows how far it gets.
+                changing.has_changed = true;
+                changing
+            });
+        };
+        let closed = close(self.teardown(project, id, loaded, &begins));
+        self.look_at_kept(project);
         closed
+    }
+
+    /// Looks at what Nook keeps of the tasks of `project`, and tells whoever follows it if that has
+    /// changed. To be called after everything that can move something there or remove it.
+    pub(super) fn look_at_kept(&self, project: &ProjectName) {
+        // It is where the database is, and not on the disk of a worktree, which can be away.
+        let kept = task_dir::kept_of_all(&self.0.nook, project);
+        self.change_measures(|measures| measures.keep(project, kept));
+    }
+
+    /// What Nook keeps of task `id` now. If that is not what whoever follows the project was told,
+    /// this tells them, or else they would show both in turn.
+    pub(super) fn kept_output(&self, project: &ProjectName, id: TaskId) -> Vec<PathBuf> {
+        let kept = task_dir::kept(&self.0.nook, project, id.into());
+        let is_known = {
+            let measures = self.0.measures.borrow();
+            let all = measures.kept.get(project).map_or_default(|all| &**all);
+            let known = all.iter().find(|(of, _)| *of == id);
+            known.map_or_default(|(_, known)| &**known) == kept
+        };
+        if !is_known {
+            self.look_at_kept(project);
+        }
+        kept
     }
 
     /// What this worktree of task `id` took on the disk when it was measured last.
@@ -583,53 +700,79 @@ impl Scheduler {
 
     /// What is known of the worktrees of `project`, for whoever follows it.
     ///
+    /// Adding it up reads every task and every shared file, so it is done once for all who want to
+    /// know, and again only if something has changed. Must be called where it may block.
+    ///
     /// # Errors
     ///
     /// Fails if the event store cannot be read.
-    pub(crate) async fn worktrees_disk(
+    pub(crate) fn worktrees_disk(
         &self,
         project: &ProjectName,
-    ) -> Result<WorktreesDisk, Error> {
-        let name = project.clone();
-        self.blocking(move |this| {
-            let found = with_worktree(&this.open_store(&name)?)?;
-            let mut tasks = BTreeMap::new();
-            for (task, which) in &found {
-                let known = TaskDisk {
-                    disk: this.disk_use(&name, task.id, *which),
-                    ..TaskDisk::unknown(task.id)
-                };
-                if known.disk.is_some() {
-                    tasks.insert(task.id, known);
-                }
+    ) -> Result<Arc<WorktreesDisk>, Error> {
+        let added = {
+            let mut all = self.0.added.lock().unwrap_or_else(PoisonError::into_inner);
+            Arc::clone(all.entry(project.clone()).or_default())
+        };
+        // Whoever comes meanwhile waits for this one.
+        let mut added = added.lock().unwrap_or_else(PoisonError::into_inner);
+        // Before anything is read, so that what changes meanwhile makes this one old.
+        let revision = self.0.measures.borrow().revision(project);
+        let store = self.open_store(project)?;
+        if let Some(added) = &mut *added
+            && added.revision == revision
+            && let Ok(events) = store.events_after(added.seq, FEW_EVENTS)
+            && events.len() < FEW_EVENTS
+            && !events
+                .iter()
+                .any(|recorded| moves_worktree(&recorded.event))
+        {
+            added.seq = events.last().map_or(added.seq, |last| last.seq);
+            return Ok(Arc::clone(&added.disk));
+        }
+        let seq = store.last_seq()?;
+        let disk = Arc::new(self.add_up(project, with_worktree(&store)?));
+        *added = Some(Added {
+            revision,
+            seq,
+            disk: Arc::clone(&disk),
+        });
+        Ok(disk)
+    }
+
+    /// Adds up what is known of the worktrees `found`, which are all of `project`.
+    fn add_up(&self, project: &ProjectName, found: Vec<(Task, Which)>) -> WorktreesDisk {
+        let mut tasks = BTreeMap::new();
+        for (task, which) in &found {
+            let known = TaskDisk {
+                disk: self.disk_use(project, task.id, *which),
+                ..TaskDisk::unknown(task.id)
+            };
+            if known.disk.is_some() {
+                tasks.insert(task.id, known);
             }
-            // It is where the database is, and not on the disk of a worktree, which can be away.
-            for (id, kept) in task_dir::kept_of_all(&this.0.nook, &name) {
-                let task = tasks.entry(id).or_insert_with(|| TaskDisk::unknown(id));
-                task.kept_output = kept;
-            }
-            Ok(WorktreesDisk {
-                tasks: tasks.into_values().collect(),
-                all: this.sum_of(&name, found),
-            })
-        })
-        .await
+        }
+        for (id, kept) in task_dir::kept_of_all(&self.0.nook, project) {
+            let task = tasks.entry(id).or_insert_with(|| TaskDisk::unknown(id));
+            task.kept_output = kept;
+        }
+        #[cfg(test)]
+        self.0.times_added.fetch_add(1, Ordering::SeqCst);
+        WorktreesDisk {
+            tasks: tasks.into_values().collect(),
+            all: self.sum_of(project, found),
+        }
     }
 
     /// What the worktrees of `project` take together, or `None` if they could not be found.
     pub(crate) async fn project_disk_use(&self, project: &ProjectName) -> Option<ProjectDiskUse> {
         let name = project.clone();
-        self.blocking(move |this| {
-            let found = this
-                .open_store(&name)
-                .and_then(|store| with_worktree(&store));
-            let found = found.inspect_err(|error| {
-                let error = describe(error);
-                tracing::warn!(project = %name, error, "could not find the worktrees");
-            });
-            Some(this.sum_of(&name, found.ok()?))
-        })
-        .await
+        let known = self.blocking(move |this| this.worktrees_disk(&name)).await;
+        let known = known.inspect_err(|error| {
+            let error = describe(error);
+            tracing::warn!(%project, error, "could not find the worktrees");
+        });
+        Some(known.ok()?.all.clone())
     }
 
     /// The sum of what is known about the worktrees `found`. A file that several of them have
@@ -662,17 +805,13 @@ impl Scheduler {
         sum
     }
 
-    /// Does `change`, which is about worktrees of `project`. Every change goes through here, so that
-    /// whoever follows the project is told.
-    fn change_measures<T>(
-        &self,
-        project: &ProjectName,
-        change: impl FnOnce(&mut Measures) -> T,
-    ) -> T {
+    /// Does `change`. It wakes whoever follows a project only if a revision goes up because of it.
+    fn change_measures<T>(&self, change: impl FnOnce(&mut Measures) -> T) -> T {
         let mut result = None;
-        self.0.measures.send_modify(|measures| {
-            *measures.revisions.entry(project.clone()).or_default() += 1;
+        self.0.measures.send_if_modified(|measures| {
+            let before = measures.revision;
             result = Some(change(measures));
+            measures.revision != before
         });
         result.expect("the change is done at once")
     }

@@ -12,7 +12,6 @@ use crate::resume;
 use crate::status::{self, TaskDetails, TaskReport, UnfinishedState};
 use crate::store::EventStore;
 use crate::task::{Task, TaskId, TaskState};
-use crate::task_dir;
 
 impl Scheduler {
     /// The current state of every task of `project`, ordered by ID, and what its agent or
@@ -115,8 +114,7 @@ impl Scheduler {
         let told = self.blocking(move |this| {
             let task = &mut details.task;
             this.tell_why_now(&project, [(id, task.state, &mut task.reason)]);
-            // It is next to the database, and not on the disk of a worktree, which can be away.
-            details.kept_output = task_dir::kept(&this.0.nook, &project, id.into());
+            details.kept_output = this.kept_output(&project, id);
             details
         });
         Ok(told.await)

@@ -3,7 +3,6 @@
 use std::fs;
 use std::future::pending;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
 
 use tokio::process::Command;
 use tokio::runtime::Handle;
@@ -33,7 +32,6 @@ use crate::task_log::{self, Step};
 /// What happens in and around the worktree of a task before it is removed, as the counterpart
 /// of the setup in [`prepare`](super::prepare()): the command of the project runs, and what
 /// the task left outside of the worktree goes.
-#[derive(Debug)]
 pub struct Teardown<'a> {
     pub nook: &'a NookDir,
     pub supervisor: &'a Supervisor,
@@ -47,9 +45,9 @@ pub struct Teardown<'a> {
     /// The log directory of the task, from
     /// [`NookDir::task_logs`](crate::paths::NookDir::task_logs).
     pub logs: PathBuf,
-    /// Whether the worktree may have changed because of this, also if the task is not closed in the
-    /// end.
-    pub has_begun: AtomicBool,
+    /// Called right before the first file in the worktree can go, also if the task is not closed in
+    /// the end. If the close is refused before that, or no worktree is there, it is not called.
+    pub begins: &'a (dyn Fn() + Sync),
 }
 
 /// Runs `teardown` in the worktree of `task` and removes the worktree, also if the teardown
@@ -105,7 +103,7 @@ pub(super) fn tear_down(
         });
     };
     let submodules = check_removable(git, untracked_prepared, before, keeper)?;
-    teardown.has_begun.store(true, Ordering::Relaxed);
+    (teardown.begins)();
     let teardown_failure = match &teardown.config {
         Some(config) => teardown.run(config, store, task)?,
         None => None,
@@ -301,7 +299,7 @@ mod tests {
             config: None,
             environment: Environment::default(),
             logs: nook.task_logs(project, task.id),
-            has_begun: AtomicBool::default(),
+            begins: &|| {},
         };
         let log = || logged(|| teardown.empty(&store, &task)).1;
         let says = "these work in the worktree that goes";
@@ -345,7 +343,7 @@ mod tests {
                 config: None,
                 environment: [("PATH", "/usr/bin:/bin")].into_iter().collect(),
                 logs: nook.task_logs(project, task.id),
-                has_begun: AtomicBool::default(),
+                begins: &|| {},
             };
             let rename = |from, to| {
                 let sql = format!("ALTER TABLE {from} RENAME TO {to}");

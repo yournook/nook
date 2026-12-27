@@ -226,14 +226,14 @@ impl Scheduler {
         let _pushing = Pushing::new(self, project, id)?;
         let (registered, loaded) = load_project(&self.0.nook, project)?;
         let mut store = self.open_store(project)?;
-        let place = worktree::Place {
-            lock: &self.0.nook.project_lock(project),
-            repo: &registered.git_dir,
-            index: self.0.nook.task_index(project, id),
-            loaded: &loaded,
-            teardown: self.teardown(project, id, &loaded),
-        };
-        let closed = self.closing(&place.teardown, id, || {
+        let closed = self.closing(project, id, &loaded, |teardown| {
+            let place = worktree::Place {
+                lock: &self.0.nook.project_lock(project),
+                repo: &registered.git_dir,
+                index: self.0.nook.task_index(project, id),
+                loaded: &loaded,
+                teardown,
+            };
             if !store.task(id)?.state.is_finished() {
                 return Ok(None);
             }

@@ -69,7 +69,6 @@ fn short(commit: &str) -> &str {
 }
 
 /// Where the task that is dropped lives.
-#[derive(Debug)]
 pub(crate) struct Place<'a> {
     /// The lock file of the project.
     pub(crate) lock: &'a Path,

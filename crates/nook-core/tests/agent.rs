@@ -60,7 +60,7 @@ impl Fixture {
         let worktree = repo.path().to_owned();
         let project: ProjectName = "app".parse().unwrap();
         let nook = NookDir::new(home.nook_dir());
-        let mut store = EventStore::open(&nook, &project).unwrap();
+        let mut store = EventStore::create(&nook, &project).unwrap();
         let task = store
             .create_task(|id| {
                 TaskCreated::new(

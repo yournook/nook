@@ -1189,6 +1189,7 @@ fn pull_request(results: &Results, open: &PullRequest) -> Section {
         other_commits: details.about_other_commits(),
         reruns: &details.ci_reruns,
         drop_rules: details.drop_rules.clone(),
+        takes_a_comment: details.takes_a_comment,
         // These have a section of their own here.
         put_off: None,
         left: &[],
@@ -1222,6 +1223,8 @@ pub(crate) struct KnownPullRequest<'a> {
     pub(crate) reruns: &'a [CiRerun],
     /// The rules that Nook looks for because it was closed.
     pub(crate) drop_rules: Vec<DropRule>,
+    /// Whether a comment can have the task done again.
+    pub(crate) takes_a_comment: bool,
     /// What keeps them from deciding now, unless that is shown elsewhere.
     pub(crate) put_off: Option<&'a str>,
     /// What the rules left to the user, unless that is shown elsewhere.
@@ -1251,6 +1254,9 @@ pub(crate) fn pull_request_text(known: &KnownPullRequest<'_>) -> Vec<(LineKind, 
         if !known.drop_rules.is_empty() {
             let how = closing::how_to_drop(&known.drop_rules).into_iter();
             lines.extend(how.map(|line| (Plain, line)));
+            if known.takes_a_comment {
+                lines.extend(closing::how_to_do_again().map(|line| (Plain, line)));
+            }
             lines.push(blank());
             let left = known.left.iter().map(ToString::to_string);
             for said in known.put_off.map(str::to_owned).into_iter().chain(left) {

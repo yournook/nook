@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use super::canonical;
 use crate::Error;
 use crate::git::git;
+use crate::paths::is_there;
 use crate::project::{Found, look_for_repository};
 
 /// The root of the worktree around `folder`, if it is one of the repository that `dir` is in.
@@ -48,8 +49,8 @@ pub fn worktree_around(dir: &Path, folder: &Path) -> Result<Option<PathBuf>, Err
             return Ok(Some(root.to_owned()));
         }
         // Another repository can be where a worktree was.
-        let is_another = git_dir.is_some_and(|git_dir| git_dir.join("HEAD").exists());
-        if !is_another && listed.iter().any(|listed| listed == root) {
+        let is_another = || git_dir.map_or(Ok(false), |git_dir| is_there(&git_dir.join("HEAD")));
+        if listed.iter().any(|listed| listed == root) && !is_another()? {
             return Err(Error::other(format!(
                 "Git lists {} as a worktree, but the `.git` there leads to no repository; run \
                  `git worktree repair` if it is one, or `git worktree prune` if it is not anymore",
@@ -64,7 +65,8 @@ pub fn worktree_around(dir: &Path, folder: &Path) -> Result<Option<PathBuf>, Err
 /// nowhere, for example while its disk is away.
 fn without_repository(dir: &Path) -> Result<Option<PathBuf>, Error> {
     let mut links = dir.ancestors().map(|dir| dir.join(".git"));
-    match links.find(|link| link.is_symlink() && !link.exists()) {
+    // Git cannot follow one that cannot be looked up either.
+    match links.find(|link| link.is_symlink() && !link.try_exists().unwrap_or(false)) {
         Some(link) => Err(Error::other(format!(
             "{} is a link to something that is not there",
             link.display()

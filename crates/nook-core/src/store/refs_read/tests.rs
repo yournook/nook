@@ -102,7 +102,7 @@ fn who_stopped_a_run_first_is_kept_whatever_else_becomes_known() {
 fn how_a_step_ended_is_known_to_the_same_daemon_also_if_it_cannot_be_kept() {
     let fixture = Fixture::new();
     let stores = Stores::new(fixture.nook.clone());
-    let mut store = stores.open(&fixture.project).unwrap();
+    let mut store = stores.create(&fixture.project).unwrap();
     let [one, other] = two_tasks(&mut store);
     let end = change(Preparing, Error, "the end");
     let refuse = |store: &EventStore| store.conn().execute_batch(REFUSES).unwrap();
@@ -114,7 +114,7 @@ fn how_a_step_ended_is_known_to_the_same_daemon_also_if_it_cannot_be_kept() {
 
     store.keep_end(one, &end);
 
-    let of_this_daemon = stores.open(&fixture.project).unwrap();
+    let of_this_daemon = stores.create(&fixture.project).unwrap();
     let kept = of_this_daemon.kept(one).unwrap();
     assert_eq!(kept.ended, Some(end.clone()));
     assert_eq!(store.kept(other).unwrap(), Kept::default());
@@ -266,7 +266,7 @@ fn a_stop_that_cannot_be_kept_is_known_to_each_store_of_the_daemon() {
     for by in [StopOf::User, StopOf::Daemon] {
         let fixture = Fixture::new();
         let stores = Stores::new(fixture.nook.clone());
-        let [mut stops, mut runs] = [(); 2].map(|()| stores.open(&fixture.project).unwrap());
+        let [mut stops, mut runs] = [(); 2].map(|()| stores.create(&fixture.project).unwrap());
         let [one, _] = two_tasks(&mut runs);
         runs.conn().execute_batch(REFUSES).unwrap();
 

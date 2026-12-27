@@ -109,6 +109,14 @@ async fn a_task_from_an_issue_gets_a_free_name_whatever_has_the_one_from_the_tit
 }
 
 #[tokio::test]
+async fn a_request_opens_the_store_before_it_locks_what_all_projects_share() {
+    let app = App::new(DO_NOTHING);
+    app.opens_the_store_before_it_locks(|scheduler| {
+        scheduler.request_now(app.new_task(), None).unwrap();
+    });
+}
+
+#[tokio::test]
 async fn a_name_that_the_user_typed_is_taken_as_it_is_or_refused() {
     let fixture = App::new(DO_NOTHING);
     let task = fixture.start(Some("mine"), "Fix the crash").await.unwrap();

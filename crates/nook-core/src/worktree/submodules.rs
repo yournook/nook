@@ -34,7 +34,7 @@ use super::rest::Keeper;
 use crate::Error;
 use crate::error::describe;
 use crate::git::{Git, PROTOCOLS, git};
-use crate::paths::NookDir;
+use crate::paths::{NookDir, is_there};
 use crate::task_git::{TaskGit, dir_of, file_error, read_if_exists};
 
 /// Where the repositories of submodules are in the Git directory of a worktree.
@@ -413,7 +413,7 @@ fn without_a_remote(repository: &Path, going: &[PathBuf]) -> Result<Vec<String>,
     // Without an index, nothing was ever checked out or staged.
     let staged = ["diff-index", "--cached", "--quiet", "--no-ext-diff"];
     let staged = git(&staged).args(["--ignore-submodules=dirty", "HEAD"]);
-    let has_index = read_if_exists(&repository.join("index"))?.is_some();
+    let has_index = is_there(&repository.join("index"))?;
     if has_index && !staged.succeeds()? {
         return Err(Error::refused(
             "it has staged changes that are not committed",

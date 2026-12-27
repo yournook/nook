@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 use std::fs;
-use std::os::unix::fs::PermissionsExt;
+use std::os::unix::fs::{PermissionsExt, symlink};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
@@ -320,8 +320,12 @@ async fn a_home_keeps_what_it_has_and_gets_settings_that_come_later() {
     fs::write(home.join("CLAUDE.md"), "own").unwrap();
     fs::write(default.join("CLAUDE.md"), "of the user").unwrap();
     fs::write(default.join("settings.json"), "{}").unwrap();
+    // The agent says what is wrong with settings that nobody can look up.
+    symlink("skills", default.join("skills")).unwrap();
 
     fixture.begin(&fixture.environment).await;
+    let skills = fs::read_link(home.join("skills")).unwrap();
+    assert_eq!(skills, default.join("skills"));
     // The link is there already.
     fixture.begin(&fixture.environment).await;
 

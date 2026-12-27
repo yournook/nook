@@ -38,6 +38,8 @@ mod repository_config;
 mod scheduler;
 #[path = "../serialize.rs"]
 mod serialize;
+#[path = "../source.rs"]
+mod source;
 #[path = "../sparse_checkout.rs"]
 mod sparse_checkout;
 #[path = "../store_processes.rs"]

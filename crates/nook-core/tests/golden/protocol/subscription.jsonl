@@ -267,6 +267,12 @@
         "rule": "label",
         "by": "mika"
       },
+      "rule_retries": {
+        "comments": [
+          "IC_7"
+        ],
+        "began_last": true
+      },
       "issue": {
         "number": 52,
         "url": "https://github.com/yournook/app/issues/52",
@@ -623,6 +629,12 @@
         "pull_request": 40,
         "rule": "label",
         "by": "mika"
+      },
+      "rule_retries": {
+        "comments": [
+          "IC_7"
+        ],
+        "began_last": true
       },
       "issue": {
         "number": 52,

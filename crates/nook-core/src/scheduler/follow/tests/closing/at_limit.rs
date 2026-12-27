@@ -99,6 +99,7 @@ async fn a_task_at_its_limit_is_not_resumed_while_a_refusal_cannot_be_recorded()
         rule: sample_label(),
         why: "it is locked".to_owned(),
         refused: true,
+        about_close: false,
     };
     fixture.scheduler.change_put_offs(&project(), |known| {
         let error = Error::other("the disk is full");

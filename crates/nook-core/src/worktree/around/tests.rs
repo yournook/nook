@@ -138,6 +138,12 @@ fn a_folder_of_another_repository_or_of_none_is_passed_over() {
     // Git still lists the worktree that was in the place of this one.
     fs::remove_dir_all(fixture.at("tree")).unwrap();
     let tree = fixture.at("tree");
+    // Nobody can tell whether this is another repository.
+    fs::create_dir_all(tree.join(".git")).unwrap();
+    symlink("HEAD", tree.join(".git/HEAD")).unwrap();
+    let error = fixture.around("tree/sub").unwrap_err().to_string();
+    assert!(error.starts_with("could not find out whether "), "{error}");
+    fs::remove_dir_all(&tree).unwrap();
     fixture.repo.git(&["init", "-q", tree.to_str().unwrap()]);
     fixture.assert_root("tree/sub", None);
 }

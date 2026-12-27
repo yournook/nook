@@ -12,7 +12,7 @@ use crate::scheduler::fixture::{asked, listed};
 use crate::status::TaskReport;
 use crate::store::fixture::change;
 
-const HELD: &str = "its pull request was closed, and a rule may drop the task";
+pub(super) const HELD: &str = "its pull request was closed, and a rule may drop the task";
 const REFUSED: &str =
     "its pull request was closed, and Nook could not drop the task, so you decide";
 
@@ -22,7 +22,7 @@ const HOLDS_THE_SLOT: &str = r#". "$home/hold"; echo held > held"#;
 impl Fixture {
     /// Task 1, which Nook wants to resume and which waits for the only slot. Task 2 has that. The
     /// pull request of task 1 was closed meanwhile, as Nook has heard.
-    async fn queued() -> Self {
+    pub(super) async fn queued() -> Self {
         let mut fixture = Self::queued_from(None).await;
         fixture.close_on_github().await;
         fixture
@@ -49,14 +49,14 @@ impl Fixture {
         self.scheduler.request(new).await.unwrap().id
     }
 
-    async fn take_the_slot(&self) {
+    pub(super) async fn take_the_slot(&self) {
         assert_eq!(self.request_task(HOLDS_THE_SLOT).await, id(2));
         // While its worktree is made, no other one can be removed.
         self.until_the_other_is(TaskState::Running).await;
     }
 
     /// Ends task 2, and lets start what can.
-    async fn free_the_slot(&self) {
+    pub(super) async fn free_the_slot(&self) {
         fs::write(self.home.path().join("go"), "").unwrap();
         self.scheduler.wait(&project(), id(2)).await.unwrap();
         self.until_over(2).await;
@@ -84,7 +84,7 @@ impl Fixture {
 
     /// Checks that task 1 waits because of `why`, although a slot is free, and that each place that
     /// names a reason says so.
-    async fn assert_held(&self, why: &str) {
+    pub(super) async fn assert_held(&self, why: &str) {
         self.start_what_can().await;
         assert_eq!(self.task().state, TaskState::Queued);
         self.assert_says(why).await;
@@ -255,6 +255,8 @@ async fn a_task_that_does_not_wait_for_a_dropped_one_anymore_says_what_its_close
         let mut fixture = Fixture::queued().await;
         fixture.let_wait().await;
         if is_refused {
+            // Until then, its worktree is made, and the drop would only be put off.
+            fixture.until_the_other_is(TaskState::Running).await;
             git(&fixture.task().worktree, &["worktree", "lock", "."]);
             fixture.assert_refused("it is locked").await;
         }
@@ -389,7 +391,7 @@ impl Fixture {
         assert_eq!(move_the_other.await.unwrap(), to);
     }
 
-    async fn until_the_other_is(&self, state: TaskState) {
+    pub(super) async fn until_the_other_is(&self, state: TaskState) {
         let store = self.store();
         let is_there = move || {
             wait_until(LONG, || {

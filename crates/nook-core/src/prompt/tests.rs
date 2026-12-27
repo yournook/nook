@@ -4,6 +4,7 @@ use super::{Expected, LONGEST_TEXT, NewPrompt, PromptEdit, ensure_fits, fits_in}
 use crate::event::{Event, StateChanged};
 use crate::limit_wait::samples::{begins_again, waits_for_limit};
 use crate::next_start::event::samples::sample_start_failed;
+use crate::pull_request::closing::samples::closed_and_again;
 use crate::queue::{Priority, Reschedule};
 use crate::requests::{AskedBy, AskedPart, Requests};
 use crate::retry::auto::samples::will_be_retried;
@@ -149,6 +150,16 @@ fn a_report_says_why_nook_starts_the_task_by_itself() {
         let state = task.state;
         assert_eq!(TaskReport::from(task).started_by_nook(), by, "{state}");
     }
+}
+
+#[test]
+fn a_text_for_a_run_that_a_comment_asked_for_is_refused_with_that_reason() {
+    let refused = closed_and_again().take_prompt(&new("b", None)).unwrap_err();
+    assert_eq!(
+        refused.to_string(),
+        "task 1 has run before and is queued for a run that a comment on its pull request asked \
+         for, so nothing was changed"
+    );
 }
 
 #[test]

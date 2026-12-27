@@ -164,9 +164,14 @@ impl Task {
         } else if self.never_ran() {
             format!("task {id} runs only the gates, so no agent gets a text")
         } else if state.is_pending() {
+            let by = if self.is_queued_by_a_comment() {
+                "a comment on its pull request"
+            } else {
+                "you"
+            };
             format!(
-                "task {id} has run before and is {state} for a run that you asked for, so nothing \
-                 was changed"
+                "task {id} has run before and is {state} for a run that {by} asked for, so \
+                 nothing was changed"
             )
         } else if matches!(state, TaskState::Cleaned | TaskState::Merged) {
             format!("task {id} is {state}, so nothing was changed")

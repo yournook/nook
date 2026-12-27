@@ -80,7 +80,7 @@ fn low() -> Risk {
 fn judged(signals: Vec<Signal>) -> ((Trigger, String), Vec<Event>) {
     let home = TempHome::new();
     let nook = NookDir::new(home.nook_dir());
-    let mut store = EventStore::open(&nook, &"app".parse().unwrap()).unwrap();
+    let mut store = EventStore::create(&nook, &"app".parse().unwrap()).unwrap();
     let created = TaskCreated::new(
         Trigger::Run,
         "nook/1".to_owned(),

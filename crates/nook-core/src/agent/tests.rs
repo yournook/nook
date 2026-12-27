@@ -554,7 +554,7 @@ async fn waits(
     let is_overridden = matches!(meanwhile, Meanwhile::IsOverridden);
     let (fixture, home) = (Fixture::new(), TempHome::new());
     let stores = Stores::new(fixture.nook.clone());
-    let mut store = stores.open(&fixture.project).unwrap();
+    let mut store = stores.create(&fixture.project).unwrap();
     let repo = TestRepo::init(home.path().join("repo"));
     let record = repo.path().join("record");
     fs::write(&record, SAID).unwrap();
@@ -900,7 +900,7 @@ async fn a_start_can_be_stopped_while_nook_looks_at_what_the_agent_must_not_chan
     for (by_user, reason) in [(true, interrupted), (false, stopping)] {
         let (fixture, home) = (Fixture::new(), TempHome::new());
         let stores = Stores::new(fixture.nook.clone());
-        let mut store = stores.open(&fixture.project).unwrap();
+        let mut store = stores.create(&fixture.project).unwrap();
         let repo = TestRepo::init(home.path().join("repo"));
         let created = TaskCreated {
             worktree: repo.path().to_owned(),

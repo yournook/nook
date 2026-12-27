@@ -273,8 +273,9 @@ impl Daemon {
         })
     }
 
-    /// Asks GitHub about the pull requests of the tasks once per `interval`, for a test
-    /// that cannot wait for the usual one.
+    /// Asks GitHub about the pull requests of the tasks, and tries again to start the queued tasks
+    /// of projects that could not be read, once per `interval`, for a test that cannot wait for
+    /// the usual one.
     #[must_use]
     pub fn follow_every(self, interval: Duration) -> Self {
         Self {
@@ -309,9 +310,9 @@ impl Daemon {
     }
 
     /// Runs the checks again that an earlier daemon left, starts the queued tasks as far as slots
-    /// are free, retries the failed tasks whose settings say so, pushes the tasks that pass, follows
-    /// the pull requests on GitHub, writes the states of the tasks to their issues, removes what
-    /// tasks no longer need, also what an earlier daemon had no time for, makes room on a disk that
+    /// are free, also later in a project that could not be read, retries the failed tasks whose
+    /// settings say so, pushes the tasks that pass, follows the pull requests on GitHub, writes
+    /// the states of the tasks to their issues, removes what tasks no longer need, also what an earlier daemon had no time for, makes room on a disk that
     /// is too full and starts the tasks that wait for it, measures the worktrees, finds out how
     /// much of a plan is used while a client shows it, and serves clients until `SIGTERM` or `SIGINT`, or
     /// until a client of a newer protocol version meets a daemon with no active task. Then it
@@ -347,6 +348,9 @@ impl Daemon {
         starting.spawn(scheduler.start_planned_tasks(std::time::SystemTime::now));
         let scheduler = self.scheduler.clone();
         on_github.spawn(scheduler.report_to_issues(self.follow_interval));
+        // By itself, so that no other round that hangs on a disk holds up a start.
+        let scheduler = self.scheduler.clone();
+        starting.spawn(scheduler.start_passed_over(self.follow_interval));
         let scheduler = self.scheduler.clone();
         reclaiming.spawn(scheduler.reclaim_unused(RECLAIM_INTERVAL, std::time::SystemTime::now));
         reclaiming.spawn(self.scheduler.clone().remove_leftovers(LEFTOVERS_INTERVAL));

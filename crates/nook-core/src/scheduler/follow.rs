@@ -35,7 +35,7 @@ use tokio::time::sleep;
 pub(super) use self::answers::Questions;
 use self::answers::{Answer, Question};
 pub(super) use self::blockers::{ask_for, was_given_up};
-use self::closing::{ToDrop, Waiting};
+use self::closing::{ToFollow, Waiting};
 use self::issues::Reading;
 pub(crate) use self::put_off::PutOffs;
 use super::{Pushing, QueuePause, Scheduler};
@@ -98,7 +98,7 @@ struct Round<'a> {
     repo: &'a Path,
     store: EventStore,
     log_tries: &'a mut HashMap<(ProjectName, u64), u32>,
-    to_drop: Vec<ToDrop>,
+    to_follow: Vec<ToFollow>,
 }
 
 /// The tasks with a pull request in one repository.
@@ -143,7 +143,9 @@ impl Scheduler {
         for project in registry.projects() {
             // Reading the settings takes a while, and a first task that comes meanwhile is
             // for the next round.
-            let has_database = self.0.nook.database(&project.name).exists();
+            let Some(has_database) = self.look_for_database(&project.name) else {
+                continue;
+            };
             let loaded = load_project(&self.0.nook, &project.name);
             let labels = loaded.map(|(_, loaded)| {
                 let config = loaded.config;
@@ -154,17 +156,23 @@ impl Scheduler {
                 continue;
             }
             let pace = memory.paces.entry(project.name.clone()).or_default();
-            let asked = self.open_store(&project.name).and_then(|store| {
+            // One that was there and is not anymore went with its project, which gets no other one.
+            let store = if has_database {
+                self.open_store(&project.name)
+            } else {
+                self.0.stores.create(&project.name)
+            };
+            let asked = store.and_then(|store| {
                 let mut round = Round {
                     scheduler: self,
                     project: &project.name,
                     repo: &project.git_dir,
                     store,
                     log_tries: &mut memory.log_tries,
-                    to_drop: Vec::new(),
+                    to_follow: Vec::new(),
                 };
                 round.ask(pace, labels)?;
-                round.drop_one();
+                round.follow_one();
                 round.start_queued_by_nook()
             });
             if let Err(error) = asked {
@@ -226,7 +234,7 @@ impl Scheduler {
             repo: &registered.git_dir,
             store,
             log_tries: &mut HashMap::new(),
-            to_drop: Vec::new(),
+            to_follow: Vec::new(),
         };
         round.observe(&github, id, &pull_request, &Answer { to, status })
     }

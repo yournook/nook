@@ -70,7 +70,7 @@ impl Fixture {
         let nook = NookDir::new(home.nook_dir());
         let [app, api, _] = PROJECTS.map(|name| name.parse::<ProjectName>().unwrap());
         group::add(&nook, "shop".parse().unwrap(), &[app.clone(), api]).unwrap();
-        let store = EventStore::open(&nook, &app).unwrap();
+        let store = EventStore::create(&nook, &app).unwrap();
         let environment: Environment = [("PATH", "/usr/bin:/bin")].into_iter().collect();
         let supervisor = Arc::new(Supervisor::with_program(waiter()));
         let scheduler = Scheduler::new(nook.clone(), supervisor, environment);

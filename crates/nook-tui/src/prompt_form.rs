@@ -59,7 +59,12 @@ pub(crate) fn why_not(overview: &Task) -> String {
     if overview.never_ran() {
         format!("Task {id} has no agent that could be asked something.")
     } else if state.is_pending() {
-        format!("Task {id} is {state} for the run that you asked for, so its text stays.")
+        let by = if overview.is_queued_by_a_comment() {
+            "a comment on its pull request"
+        } else {
+            "you"
+        };
+        format!("Task {id} is {state} for the run that {by} asked for, so its text stays.")
     } else if state.is_active() {
         format!("Task {id} has started already, so what it is asked stays.")
     } else if Action::Resume.is_possible(overview) {

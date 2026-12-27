@@ -285,7 +285,7 @@ async fn a_text_comes_in_pieces_as_they_are_taken_and_the_connection_goes_on() {
     let nook = NookDir::new(home.nook_dir());
     let project: ProjectName = "app".parse().unwrap();
     home.register_project("app", repo.path());
-    let mut store = EventStore::open(&nook, &project).unwrap();
+    let mut store = EventStore::create(&nook, &project).unwrap();
     let task = store.create_task(|_| created("nook/1")).unwrap().id;
     let diff = nook.task_diff(&project, task);
     fs::create_dir_all(diff.parent().unwrap()).unwrap();
@@ -357,7 +357,7 @@ async fn a_subscription_that_cannot_read_an_event_ends_with_one_error() {
     let nook = NookDir::new(home.nook_dir());
     let project = "app".parse().unwrap();
     home.register_project("app", repo.path());
-    drop(EventStore::open(&nook, &project).unwrap());
+    drop(EventStore::create(&nook, &project).unwrap());
     rusqlite::Connection::open(nook.database(&project))
         .unwrap()
         .execute(

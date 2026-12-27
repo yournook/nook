@@ -76,6 +76,7 @@ pub(super) fn retry_by_the_user(
     Ok(Again {
         reason: "the user asked for a retry".to_owned(),
         runs: Runs::Agent(retry, (Trigger::Retry, Trigger::RetryAtLimit), starts),
+        rule: None,
     })
 }
 

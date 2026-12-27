@@ -91,7 +91,9 @@ fn rollback(nook: &NookDir) -> anyhow::Result<()> {
     let own = Version::own();
     let kept = nook.replaced_program();
     // After going back, the newer one is kept.
-    let earlier = if kept.exists() {
+    let is_kept = kept.try_exists();
+    let is_kept = is_kept.with_context(|| format!("could not look for {}", kept.display()))?;
+    let earlier = if is_kept {
         Some(version_of(&kept)?).filter(|&kept| kept < own)
     } else {
         None

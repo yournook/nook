@@ -9,7 +9,7 @@ You need Lean only to change the table or the proofs, not to build or test Nook.
 1. A task becomes Passed in three ways only:
    - All its gates passed and nothing speaks against the result.
    - A person approved it.
-   - A run that began from Passed ended without a change. A person started that run, as a conversation or as a fix. A [resumed](#tasks-that-run-again) task is not in this case.
+   - A run that began from Passed ended without a change. A person started that run, as a conversation or as a fix, or with [a comment on the closed pull request](terminal-ui/closed-pull-requests.md#do-the-task-again-with-a-comment). A [resumed](#tasks-that-run-again) task is not in this case.
 2. A task that is Failed or Error does not become Passed later unless its gates passed or a person approved it in between. The same goes for a new task.
 3. Nothing leaves Cleaned or Merged. A Dropped task comes back only if a person asks for it.
 4. A task in Needs review stays there until a person does something, or its pull request is merged.
@@ -30,7 +30,7 @@ The model is in [Project.lean](../formal/Nook/Project.lean) and the proofs are i
 
 The proofs hold only with these details:
 
-- **A queued task can lose its turn.** A dependency that was Passed runs again if a person starts a conversation about it or a fix. A task that depends on it and is already Queued must not start then. So the dependencies are looked at when a task starts, not only when it leaves Waiting.
+- **A queued task can lose its turn.** A dependency that was Passed runs again if a person starts a conversation about it or a fix, or writes `/nook retry` on its closed pull request. A task that depends on it and is already Queued must not start then. So the dependencies are looked at when a task starts, not only when it leaves Waiting.
 - **A conversation, a recheck, or an update does not wait for dependencies.** All are about a task that was prepared before, when its dependencies were done. A new conversation with dependencies does wait for them.
 - **A closed dependency can hold a task forever.** Cleaned does not count as Passed, and nothing leaves it. The task that depends on it waits until a person removes the dependency. So the tasks behind a Dropped or Cleaned one, also through others, are shown among those that need a person. They stay Waiting: what they need a person for comes from the other task, and it is over once a Dropped one is retried.
 - **A stop also applies to conversations.** Rule 4 is stronger than rule 5: in a stopped project, a conversation is refused.
@@ -184,7 +184,7 @@ A free slot is not always a good reason to start the next task. Five more limits
 | Free space on the disk | `min_free_disk` in `~/.nook/nook.toml`, such as `"20GB"`. `0` turns it off. | `"5GB"` |
 | Free memory | `wait_for_memory` in `~/.nook/nook.toml`. `false` turns it off. | `true` |
 
-[Space and memory](#space-and-memory) has the details of the last two. `nook status` and the card of the task say which limit it is, and which tasks are in the way. In a [stopped project](terminal-ui/projects.md#stopping), nothing starts, whatever the limits are. A task that Nook itself let wait for a slot and whose pull request was closed does not start before GitHub has answered whether [a rule asks for its drop](terminal-ui/closed-pull-requests.md), and keeps no other task from starting.
+[Space and memory](#space-and-memory) has the details of the last two. `nook status` and the card of the task say which limit it is, and which tasks are in the way. In a [stopped project](terminal-ui/projects.md#stopping), nothing starts, whatever the limits are. A task that Nook itself let wait for a slot and whose pull request was closed does not start before GitHub has answered whether [a rule asks for its drop](terminal-ui/closed-pull-requests.md). If GitHub answers but cannot say how the issue was closed, a task that waits because of [a comment](terminal-ui/closed-pull-requests.md#while-it-waits) waits on, and one that Nook resumes or retries by itself starts. Such a task keeps no other task from starting.
 
 - **A conversation starts at any time,** because you are there. An urgent task does not.
 - **The next task that can start goes first.** If a task waits for files, one behind it can start. So a task with a wide scope can wait for a long time while others with parts of it follow each other.

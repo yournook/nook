@@ -96,6 +96,7 @@ impl Scheduler {
             Ok(Again {
                 reason: reason.to_owned(),
                 runs: Runs::Update(update.clone()),
+                rule: None,
             })
         })
     }

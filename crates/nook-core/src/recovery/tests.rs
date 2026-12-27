@@ -1,3 +1,4 @@
+use std::os::unix::fs::symlink;
 use std::os::unix::process::CommandExt;
 use std::path::PathBuf;
 use std::process::Stdio;
@@ -72,7 +73,7 @@ fn running_task(home: &TempHome, started: ProcessGroupStarted) -> (NookDir, Even
     let repo = TestRepo::init(home.path().join("repo"));
     let project = "app".parse().unwrap();
     home.register_project("app", repo.path());
-    let mut store = EventStore::open(&nook, &project).unwrap();
+    let mut store = EventStore::create(&nook, &project).unwrap();
     let task = store
         .create_task(|id| {
             TaskCreated::new(
@@ -109,6 +110,32 @@ fn group_of_one() -> KillGroup {
 fn the_boot_id_is_stable_within_a_boot() {
     let id = boot_id().unwrap();
     assert_eq!(boot_id().unwrap(), id);
+}
+
+/// What a trial left is kept until the next daemon, because its names would be written there.
+#[tokio::test]
+async fn a_project_whose_disk_is_away_is_left_alone_and_the_others_are_recovered() {
+    let home = TempHome::new();
+    let (nook, store) = running_task(&home, of_another_boot());
+    let away = "web".parse().unwrap();
+    let repo = TestRepo::init(home.path().join("web"));
+    home.register_project("web", repo.path());
+    let place = home.path().join("place");
+    std::fs::create_dir(&place).unwrap();
+    symlink(&place, nook.project_dir(&away)).unwrap();
+    let trial = nook.trial(&away);
+    std::fs::create_dir_all(trial.root()).unwrap();
+
+    recover(&nook).await.unwrap();
+
+    assert_eq!(store.tasks().unwrap()[0].state, TaskState::Error);
+    assert_eq!(std::fs::read_dir(&place).unwrap().count(), 0);
+    assert!(trial.root().exists());
+
+    std::fs::remove_file(nook.project_dir(&away)).unwrap();
+    recover(&nook).await.unwrap();
+    assert!(!trial.root().exists());
+    assert!(!nook.database(&away).exists());
 }
 
 /// They are large in a large repository.

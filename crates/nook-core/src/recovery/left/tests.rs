@@ -61,7 +61,7 @@ impl Fixture {
         repo.git(&["worktree", "add", "-q", "-b", "nook/1", path]);
 
         let (nook, project) = (NookDir::new(home.nook_dir()), "app".parse().unwrap());
-        let mut store = EventStore::open(&nook, &project).unwrap();
+        let mut store = EventStore::create(&nook, &project).unwrap();
         let created = |id| {
             let (branch, why) = (format!("nook/{id}"), "started".to_owned());
             let mut task = TaskCreated::new(Trigger::Run, branch, worktree.clone(), why).unwrap();
@@ -796,9 +796,26 @@ fn checks_that_cannot_run_as_they_were_end_the_task_and_say_why() {
     assert_eq!(ended.reason, format!("{NOT_KNOWN}; something runs"));
 }
 
+/// It can be on a disk that is away for a moment.
+#[test]
+fn a_worktree_behind_a_link_to_nowhere_is_not_said_to_be_gone() {
+    let mut fixture = Fixture::verifying();
+    fixture.change(Trigger::CheckFailed);
+    fixture.change(Trigger::Recheck);
+    fs::rename(&fixture.worktree, fixture.worktree.with_extension("away")).unwrap();
+    symlink("nowhere", &fixture.worktree).unwrap();
+
+    let ended = fixture.settle();
+
+    assert_eq!(ended.to, TaskState::Error);
+    let link = fixture.worktree.display();
+    let says = format!("{NOT_KNOWN}; the link {link} cannot be followed: ");
+    assert!(ended.reason.starts_with(&says), "{}", ended.reason);
+}
+
 #[test]
 fn checks_do_not_begin_again_without_the_worktree() {
-    for (cannot_be_read, why) in [(false, "the worktree "), (true, "could not use ")] {
+    for (cannot_be_read, why) in [(false, "the worktree "), (true, "the link ")] {
         // Nothing was read that needs it, as in a recheck that was cut short.
         let mut fixture = Fixture::verifying();
         fixture.change(Trigger::CheckFailed);

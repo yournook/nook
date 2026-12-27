@@ -97,7 +97,7 @@ async fn a_locked_database_does_not_keep_the_daemon_from_the_other_projects() {
     let other = TestRepo::init(app.home.path().join("other"));
     app.home.register_project("other", other.path());
     let stores = [app.project.clone(), "other".parse().unwrap()].map(|project| {
-        let mut store = app.scheduler.open_store(&project).unwrap();
+        let mut store = app.scheduler.0.stores.create(&project).unwrap();
         let id = store.create_task(|_| created("nook/1")).unwrap().id;
         (store, id)
     });

@@ -197,7 +197,8 @@ impl Scheduler {
             Some(_) => Vec::new(),
             None => known_names(&registered.git_dir)?,
         };
-        let mut store = self.open_store(project)?;
+        // Every project waits for `running`, and this one can be on a disk that does not answer.
+        let mut store = self.0.stores.create(project)?;
         let short = self.measure(registered, &loaded.config);
         let mut running = self.running();
         let running = running.as_mut().ok_or_else(Error::daemon_stopping)?;

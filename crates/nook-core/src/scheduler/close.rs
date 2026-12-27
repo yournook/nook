@@ -58,7 +58,7 @@ impl Scheduler {
     /// The tasks are those that the store of `project` says are active, and not only those that
     /// run: one whose end could not be recorded is there too.
     fn keep_stop_of_all(&self, project: &ProjectName) -> Result<(), Error> {
-        if self.0.nook.database(project).exists() {
+        if self.0.nook.has_database(project)? {
             self.open_store(project)?
                 .keep_stop(StopOf::Daemon, |_| true);
         }

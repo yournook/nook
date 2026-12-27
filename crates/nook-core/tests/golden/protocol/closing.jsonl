@@ -30,3 +30,29 @@
     }
   }
 }
+{
+  "type": "event",
+  "seq": 7,
+  "task": 7,
+  "recorded_at_ms": 1700000000007,
+  "kind": "state_changed",
+  "data": {
+    "from": "passed",
+    "to": "preparing",
+    "reason": "done again by a rule",
+    "retry": {
+      "agent": "fake",
+      "interactive": false
+    },
+    "rule": {
+      "pull_request": 40,
+      "rule": "retry",
+      "by": "mika",
+      "comment": {
+        "id": "IC_7",
+        "url": "https://github.com/yournook/app/pull/40#issuecomment-7",
+        "reason": null
+      }
+    }
+  }
+}

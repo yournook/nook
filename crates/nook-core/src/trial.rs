@@ -43,7 +43,7 @@ use crate::git::git;
 use crate::limit;
 use crate::lock::ProjectLock;
 use crate::note;
-use crate::paths::NookDir;
+use crate::paths::{NookDir, is_there};
 use crate::private;
 use crate::project::{self, Project, ProjectName, Registry};
 use crate::protocol::{ErrorCode, Response};
@@ -433,7 +433,7 @@ fn prepare(nook: &NookDir, plan: &Plan) -> Result<(EventStore, Task, PathBuf), E
         let _lock = ProjectLock::acquire(&lock)?;
         left::create_temporary(nook, name)?
     };
-    let mut store = EventStore::open(&trial, name)?;
+    let mut store = EventStore::create(&trial, name)?;
     let created = TaskCreated::new(
         Trigger::Run,
         "HEAD".to_owned(),
@@ -468,7 +468,7 @@ fn worktree_of(nook: &NookDir, project: &ProjectName) -> PathBuf {
 pub(crate) fn discard(nook: &NookDir, project: &Project) -> Result<(), Error> {
     let name = &project.name;
     let trial = nook.trial(name);
-    if !trial.root().exists() {
+    if !is_there(trial.root())? {
         return Ok(());
     }
     let keeper = Keeper {

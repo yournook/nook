@@ -50,9 +50,10 @@ impl Scheduler {
                 scheduler: this,
                 project: &project,
                 repo: &registered.git_dir,
-                store: this.open_store(&project)?,
+                // It keeps the issues, also before the first task.
+                store: this.0.stores.create(&project)?,
                 log_tries: &mut HashMap::new(),
-                to_drop: Vec::new(),
+                to_follow: Vec::new(),
             };
             let mut touched = BTreeSet::new();
             // The texts of new issues come one round later, some at a time. The limit is for

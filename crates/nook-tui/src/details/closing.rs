@@ -1,7 +1,7 @@
 //! The rules about a pull request that was closed without a merge: how somebody lets one drop
-//! the task, what keeps them from it, and what they did.
+//! the task or have it done again, what keeps them from it, and what they did.
 
-use nook_core::pull_request::{CloseRule, DropRule, WONTFIX};
+use nook_core::pull_request::{CloseRule, DropRule, RETRY, WONTFIX};
 use nook_core::status::TaskDetails;
 
 use super::{Item, ItemId, Section, Show, Tone, section};
@@ -25,6 +25,8 @@ pub(super) fn how_to_drop(rules: &[DropRule]) -> Vec<String> {
                 "somebody with rights closes its issue as not planned".to_owned(),
                 "for its issue".to_owned(),
             ),
+            // It drops nothing.
+            CloseRule::Retry => continue,
         };
         if *was_refused {
             refused.push(what);
@@ -44,6 +46,14 @@ pub(super) fn how_to_drop(rules: &[DropRule]) -> Vec<String> {
         lines.push("  Nook does not try it again, but D drops the task".to_owned());
     }
     lines
+}
+
+/// How somebody has the task done again without the user, in lines.
+pub(super) fn how_to_do_again() -> [String; 2] {
+    [
+        "Nook does the task again by itself if".to_owned(),
+        format!("  somebody with rights writes the comment \"{RETRY}\""),
+    ]
 }
 
 /// What keeps the rules from deciding now, and then what they did, the last one first.

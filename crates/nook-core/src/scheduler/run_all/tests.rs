@@ -33,6 +33,38 @@ fn id(number: u64) -> TaskId {
     TaskId::new(number).unwrap()
 }
 
+#[tokio::test]
+async fn only_tasks_that_are_created_make_a_database() {
+    let app = App::new(DO_NOTHING);
+    let database = app.nook.database(&app.project);
+    let ask = async |text: &str, only_check| {
+        let tasks = TaskFile::parse(text).tasks;
+        let asked = app
+            .scheduler
+            .request_all(app.project.clone(), tasks, only_check, None);
+        asked.await.unwrap()
+    };
+    // Each is told with the number that it would have.
+    assert_eq!(numbers(ask(PLAN, true).await), [1, 2]);
+    assert!(!database.exists());
+    let wrong = PLAN.replace("after =", "agent = \"nobody\"\nafter =");
+    let refused = ask(&wrong, false).await;
+    assert!(!database.exists(), "{refused:?}");
+
+    assert_eq!(numbers(ask(PLAN, false).await), [1, 2]);
+    assert_eq!(app.open_store().tasks().unwrap().len(), 2);
+}
+
+#[tokio::test]
+async fn a_file_opens_the_store_before_it_locks_what_all_projects_share() {
+    let app = App::new(DO_NOTHING);
+    app.opens_the_store_before_it_locks(|scheduler| {
+        let tasks = TaskFile::parse(PLAN).tasks;
+        let created = scheduler.request_all_now(&app.project, &tasks, false, None);
+        assert_eq!(numbers(created.unwrap()), [1, 2]);
+    });
+}
+
 /// The tasks 2 and 3.
 const PLAN: &str = r#"
 [[task]]

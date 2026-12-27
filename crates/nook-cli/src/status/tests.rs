@@ -469,6 +469,13 @@ fn only_the_rules_whose_drop_was_refused_are_named_with_what_drops_the_task_inst
     assert_eq!(shown([false, true]), refused_for("issue #7"));
     let both = format!("{label} or issue #7");
     assert_eq!(shown([true, true]), refused_for(&both));
+
+    let retry = DropRule {
+        rule: CloseRule::Retry,
+        refused: true,
+    };
+    let refused = super::refused(&there, &[retry], TaskId::new(3).unwrap());
+    assert_eq!(refused, None, "it drops nothing");
 }
 
 #[test]

@@ -9,7 +9,9 @@
 
 mod common;
 
+use std::fs;
 use std::io::{BufRead, BufReader, Write};
+use std::os::unix::fs::symlink;
 use std::os::unix::net::UnixStream;
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
@@ -112,7 +114,7 @@ fn only_tasks_left_active_become_error_if_nothing_was_committed() {
     };
     let home = TempHome::new();
     let nook = register_project(&home);
-    let mut store = EventStore::open(&nook, &project()).expect("the store should open");
+    let mut store = EventStore::create(&nook, &project()).expect("the store should open");
     let before = [
         create_task(&mut store, RunAtLimit, &[]),
         create_task(&mut store, Run, &[]),
@@ -226,7 +228,7 @@ fn crashing_daemon_fixture() {
     runtime.block_on(async {
         let nook = NookDir::new(home.join(".nook"));
         let daemon = Daemon::start(&nook).await.expect("the daemon should start");
-        let mut store = EventStore::open(&nook, &project()).expect("the store should open");
+        let mut store = EventStore::create(&nook, &project()).expect("the store should open");
         let task = create_task(&mut store, Trigger::Run, &[Trigger::PreparationSucceeded]);
         let agent = std::env::var_os(AGENT_VAR).expect("the real test names the agent");
         let mut command = tokio::process::Command::new(agent);
@@ -343,7 +345,7 @@ fn queue_tasks(home: &TempHome, agent: &FakeAgent, count: usize) -> EventStore {
         script.path().display()
     ));
     repo.commit("initial commit");
-    let mut store = EventStore::open(&nook, &project()).expect("the store should open");
+    let mut store = EventStore::create(&nook, &project()).expect("the store should open");
     for _ in 0..count {
         store
             .create_task(|id| {
@@ -412,26 +414,56 @@ fn a_stopping_daemon_ends_the_running_task_and_keeps_the_queue() {
     wait_for_states(&store, &[TaskState::Running, TaskState::Queued]);
 
     // A client of another version must see that the daemon is not idle.
-    let mut client =
-        UnixStream::connect(home.nook_dir().join("daemon.sock")).expect("the daemon should accept");
-    client
-        .set_read_timeout(Some(LONG))
-        .expect("the timeout should be set");
-    writeln!(
-        client,
-        r#"{{"type":"hello","protocol":{}}}"#,
-        PROTOCOL_VERSION + 1
-    )
-    .expect("hello should be sent");
-    let mut answer = String::new();
-    BufReader::new(client)
-        .read_line(&mut answer)
-        .expect("the daemon should answer");
+    let answer = greet(&home, PROTOCOL_VERSION + 1);
     assert!(answer.contains(r#""active_tasks":1"#), "{answer}");
 
     stop_in_order(&mut daemon);
 
     wait_for_states(&store, &[TaskState::Error, TaskState::Queued]);
+}
+
+/// What the daemon answers to a client of the version `protocol`. It answers nobody before it has
+/// started the queued tasks for the first time.
+fn greet(home: &TempHome, protocol: u32) -> String {
+    let mut client =
+        UnixStream::connect(home.nook_dir().join("daemon.sock")).expect("the daemon should accept");
+    client
+        .set_read_timeout(Some(LONG))
+        .expect("the timeout should be set");
+    writeln!(client, r#"{{"type":"hello","protocol":{protocol}}}"#).expect("hello should be sent");
+    let mut answer = String::new();
+    BufReader::new(client)
+        .read_line(&mut answer)
+        .expect("the daemon should answer");
+    answer
+}
+
+#[test]
+fn queued_tasks_start_once_the_disk_is_back_that_was_away_when_the_daemon_started() {
+    let home = TempHome::new();
+    drop(queue_tasks(&home, &FakeAgent::new().write("ran", ""), 1));
+    let nook = NookDir::new(home.nook_dir());
+    let link = nook.root().join("projects/app");
+    let disk = home.path().join("disk");
+    fs::rename(&link, &disk).expect("the directory should be moved");
+    symlink(home.path().join("away"), &link).expect("the link should be made");
+    let daemon = home
+        .command(env!("CARGO_BIN_EXE_nook"))
+        .args(["daemon", "run"])
+        .env("NOOK_FOLLOW_EVERY_MS", "50")
+        .stdin(Stdio::null())
+        .spawn()
+        .expect("nook should start");
+    let _daemon = Cleanup::new(daemon);
+    wait_until(LONG, || {
+        UnixStream::connect(nook.root().join("daemon.sock")).map_err(|error| error.to_string())
+    });
+    greet(&home, PROTOCOL_VERSION);
+
+    fs::rename(&disk, home.path().join("away")).expect("the disk should come back");
+
+    let store = EventStore::create(&nook, &project()).expect("the store should open");
+    wait_for_states(&store, &[TaskState::Passed]);
 }
 
 /// Stops the daemon like `nook daemon stop`, and waits until it has ended.

@@ -16,6 +16,7 @@ use crate::pull_request::{AppliedRule, CloseRule, WONTFIX};
 mod at_limit;
 mod inventory;
 mod queued;
+mod retry;
 mod untouched;
 
 /// The issue 7 by `mika`, which `noor` closed as not planned.
@@ -173,9 +174,10 @@ impl Fixture {
             pull_request: 1,
             rule: CloseRule::Label,
             by: Some("mika".to_owned()),
+            comment: None,
         };
         let scheduler = self.scheduler.clone();
-        let dropped = spawn_blocking(move || scheduler.drop_by_rule(&project(), id(1), rule));
+        let dropped = spawn_blocking(move || scheduler.follow_rule(&project(), id(1), rule));
         dropped.await.unwrap();
     }
 
@@ -637,9 +639,11 @@ async fn a_person_who_let_the_agent_do_it_again_has_decided() {
             pull_request: 1,
             rule: CloseRule::IssueNotPlanned { issue: 7 },
             by: None,
+            comment: None,
         },
         why: "nobody knows".to_owned(),
         refused: false,
+        about_close: false,
     };
     let scheduler = &fixture.scheduler;
     scheduler.leave_it(&project(), id(1), left).unwrap();

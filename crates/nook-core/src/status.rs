@@ -197,7 +197,11 @@ pub struct TaskDetails {
     /// request, with those that Nook does not try again.
     #[serde(default)]
     pub drop_rules: Vec<DropRule>,
-    /// What keeps these rules from deciding now, if something does. Nook tries again.
+    /// Whether Nook does the task again if somebody with rights writes
+    /// [`RETRY`](crate::pull_request::RETRY) on its closed pull request now.
+    #[serde(default)]
+    pub takes_a_comment: bool,
+    /// What keeps the rules from deciding now, if something does. Nook tries again.
     #[serde(default)]
     pub rule_put_off: Option<String>,
     /// Why Nook did not push the commit on its own, if it tried and failed.
@@ -668,6 +672,7 @@ pub(crate) fn describe(task: Task, logs: &Path, history: History) -> TaskDetails
         ci_reruns: history.ci_reruns,
         closing_rules: history.closing_rules,
         drop_rules: task.drop_rules(),
+        takes_a_comment: task.takes_a_comment(),
         rule_put_off: None,
         push_failed: task.push_failed.clone(),
         issue_write_failed: None,

@@ -516,7 +516,23 @@ fn a_rerun_that_was_asked_for_one_of_two() {
     );
     follow(
         "the other one is not listed for a moment",
-        &[("2✗ 5✗", "2✗ 5✗"), ("c2", "2? 5✗"), ("7▸", "7▸ 5↻")],
+        &[
+            ("2✗ 5✗", "2✗ 5✗"),
+            ("c2", "2? 5✗"),
+            // Which of them the new one runs for is not known.
+            ("7▸", "7▸ 5↻ 2?"),
+            ("7✓", "7✓ 2?"),
+            ("7✓ 8▸", "7✓ 8▸"),
+        ],
+    );
+    follow(
+        "beside one that is kept",
+        &[
+            ("1✗ 3✗ 5▸", "1✗ 3✗ 5▸"),
+            ("c1", "1? 3✗ 5▸"),
+            ("1✗ 5▸", "1? 5▸ 3↻"),
+            ("7✓ 5✓", "7✓ 5✓"),
+        ],
     );
 }
 

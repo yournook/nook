@@ -49,7 +49,8 @@ pub struct UpdateConflict {
     pub commit: String,
     /// What the branch is built on once the agent has merged the start of it.
     pub built_on: BuiltOn,
-    /// The files in conflict.
+    /// The files in conflict, each on one line, because an agent is told them.
+    #[serde(deserialize_with = "crate::github::files")]
     pub files: Vec<String>,
 }
 

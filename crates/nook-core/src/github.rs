@@ -25,7 +25,9 @@ use crate::text::{plain, plain_line};
 
 mod text;
 
-pub(crate) use self::text::{address, exact, line, name, some_exact, some_files, some_name};
+pub(crate) use self::text::{
+    address, exact, files, line, lines, name, some_exact, some_files, some_name,
+};
 
 /// The remote that Nook pushes to.
 pub(crate) const REMOTE: &str = "origin";

@@ -259,14 +259,15 @@ async fn two_checks_of_one_name_that_run_again_at_once_leave_only_the_failed_one
 }
 
 #[tokio::test]
-async fn a_confirmed_fix_starts_if_the_same_checks_failed_in_another_order_or_beside_others() {
+async fn a_confirmed_fix_starts_if_the_same_checks_failed_in_another_order_but_not_beside_a_twin() {
     let failed = Some("FAILURE");
     let was = [(100, "build", failed), (101, "test", failed)];
-    for now in [
+    for (now, starts) in [
         // `build` runs again, and GitHub lists it after `test`.
-        &[(101, "test", failed), (102, "build", None)][..],
-        // Another workflow starts its job of a name, so the job is in the name.
-        &[was[0], was[1], (102, "test", None)],
+        (&[(101, "test", failed), (102, "build", None)][..], true),
+        // Another workflow starts its job of a name, so the job is in the name. What failed later
+        // could be that one, so the user looks again.
+        (&[was[0], was[1], (102, "test", None)], false),
     ] {
         let fixture = Fixture::with_pull_request("echo mine > code").await;
         fixture.github.set_checks_of_jobs(1, &was);
@@ -277,10 +278,16 @@ async fn a_confirmed_fix_starts_if_the_same_checks_failed_in_another_order_or_be
         let (faults, script) = (plan.faults(), "true".to_owned());
         let fix = fixture
             .scheduler
-            .fix(project(), id(1), faults, script, plan.as_of, None);
+            .fix(project(), id(1), faults, script, plan.as_of, None)
+            .await;
 
-        fix.await.unwrap();
-        fixture.scheduler.wait(&project(), id(1)).await.unwrap();
+        if starts {
+            fix.unwrap();
+            fixture.scheduler.wait(&project(), id(1)).await.unwrap();
+        } else {
+            let refused = fix.unwrap_err().to_string();
+            assert!(refused.starts_with("something else is wrong"), "{refused}");
+        }
     }
 }
 

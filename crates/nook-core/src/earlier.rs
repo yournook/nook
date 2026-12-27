@@ -25,6 +25,7 @@ use serde::{Deserialize, Serialize};
 use crate::Error;
 use crate::bases::is_ancestor;
 use crate::git::git;
+use crate::github::lines;
 use crate::pull_request::{PullRequestState, Push, fetch, lacks_commit};
 use crate::recheck;
 use crate::start::{commit_tree, merge};
@@ -266,7 +267,7 @@ pub(crate) fn update(
         return Ok(Merged::Conflict(UpdateConflict {
             commit: commit.to_owned(),
             built_on,
-            files: merged.files,
+            files: lines(&merged.files),
         }));
     }
     let parents = [commit, built_on.start.as_str()];

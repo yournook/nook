@@ -147,6 +147,10 @@ impl PullRequestStatus {
 
     /// Keeps each check of `before` that was asked for again as long as GitHub shows its old
     /// job, or nothing in its place. `self` is a newer answer about the same commit.
+    ///
+    /// One that is kept stands for no new job, so it does not count as one in the place of
+    /// another. If GitHub leaves a check out for a moment, this waits longer than it has to, and
+    /// never says too early that all have passed.
     fn keep_asked(&mut self, before: &Self) {
         if self.commit != before.commit {
             return;
@@ -154,7 +158,8 @@ impl PullRequestStatus {
         let kinds = Kinds::of(&before.checks, &self.checks);
         let count = |status: &Self, known: &PullRequestCheck| {
             let checks = status.checks.iter();
-            checks.filter(|check| kinds.same(check, known)).count()
+            let listed = checks.filter(|check| !check.kept);
+            listed.filter(|check| kinds.same(check, known)).count()
         };
         let asked =
             |check: &&PullRequestCheck| check.outcome == PullRequestCheckOutcome::AskedAgain;

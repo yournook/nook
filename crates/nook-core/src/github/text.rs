@@ -48,8 +48,17 @@ pub(crate) fn some_exact<'de, D: Deserializer<'de>>(
 pub(crate) fn some_files<'de, D: Deserializer<'de>>(
     deserializer: D,
 ) -> Result<Option<Vec<String>>, D::Error> {
-    let raw = Option::<Vec<String>>::deserialize(deserializer)?;
-    Ok(raw.map(|raw| raw.iter().map(|file| line(file)).collect()))
+    Option::<Vec<String>>::deserialize(deserializer).map(|raw| raw.map(|raw| lines(&raw)))
+}
+
+/// [`some_files`] for a field that cannot be `null`.
+pub(crate) fn files<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Vec<String>, D::Error> {
+    Vec::<String>::deserialize(deserializer).map(|raw| lines(&raw))
+}
+
+/// [`line`] for each of `names`.
+pub(crate) fn lines(names: &[String]) -> Vec<String> {
+    names.iter().map(|name| line(name)).collect()
 }
 
 /// The name of a branch or a file on one line. Git and the agent find them by it, so it keeps

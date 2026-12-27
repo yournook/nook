@@ -38,7 +38,6 @@ use crate::event::{CheckOutcome, Verdict};
 use crate::prompt::LONGEST_TEXT;
 use crate::pull_request::{
     Comment, Conflict, JobEnd, Mergeability, Problem, PullRequestCheck, PullRequestStatus, cut_off,
-    without_which,
 };
 use crate::requests::{Requests, asked_now};
 use crate::retry::opening::TEXT_LIMIT;
@@ -276,23 +275,14 @@ fn failed_gates(details: &TaskDetails) -> impl Iterator<Item = &CheckReport> {
     })
 }
 
-/// `fault` without which of the checks of a name it is about. A rerun gives a check another
-/// job, and can leave two of a name where there was one.
-fn without_job(mut fault: Fault) -> Fault {
-    if let Fault::CheckFailed { name } | Fault::CheckCutOff { name, .. } = &mut fault {
-        *name = without_which(name).to_owned();
-    }
-    fault
-}
-
 /// Whether both say that the same is wrong, in whatever order.
-fn are_the_same(found: Vec<Fault>, confirmed: &[Fault]) -> bool {
-    let found: Vec<Fault> = found.into_iter().map(without_job).collect();
-    let confirmed: Vec<Fault> = confirmed.iter().cloned().map(without_job).collect();
+///
+/// Where several checks have one name, each says its job. After a rerun that is another one, and
+/// then the user looks again: what failed can be another check of that name.
+fn are_the_same(found: &[Fault], confirmed: &[Fault]) -> bool {
     let times = |faults: &[Fault], fault| faults.iter().filter(|&it| it == fault).count();
-    // Two checks of one name that failed are two.
     found.len() == confirmed.len() && { found.iter() }
-        .all(|fault| times(&found, fault) == times(&confirmed, fault))
+        .all(|fault| times(found, fault) == times(confirmed, fault))
 }
 
 /// Fails unless `confirmed` is what is wrong with the task of `details`.
@@ -306,7 +296,7 @@ pub(crate) fn ensure_still(details: &TaskDetails, confirmed: &[Fault]) -> Result
     if found.is_empty() {
         return Err(nothing_to_fix(id));
     }
-    if !are_the_same(found, confirmed) {
+    if !are_the_same(&found, confirmed) {
         return Err(Error::other(format!(
             "something else is wrong with task {id} by now, so no agent was started; look at it \
              again"

@@ -4,33 +4,25 @@ use super::{CUT, End, Fault, FixPlan, LONGEST_FIX, Said, are_the_same, last_line
 use crate::pull_request::Comment;
 
 #[test]
-fn a_confirmed_fix_is_compared_without_the_order_and_the_jobs_in_the_names() {
+fn a_confirmed_fix_is_compared_without_the_order() {
     let failed = |name: &str| Fault::CheckFailed {
         name: name.to_owned(),
     };
-    let cut = |name: &str, times| Fault::CheckCutOff {
-        name: name.to_owned(),
+    let cut = |times| Fault::CheckCutOff {
+        name: "test".to_owned(),
         times,
     };
-    let same = |found: &[Fault], confirmed: &[Fault]| are_the_same(found.to_vec(), confirmed);
     let (build, test) = (failed("build"), failed("test"));
     let both = [build.clone(), test.clone()];
-    assert!(same(&[test.clone(), build.clone()], &both));
-    assert!(same(&[failed("test (job 7)")], &[failed("test")]));
-    assert!(same(&[cut("test (no job)", 1)], &[cut("test", 1)]));
-    // Something else in brackets is a part of the name.
-    assert!(!same(&[failed("test (linux)")], &[failed("test (mac)")]));
-    assert!(!same(&[cut("test", 2)], &[cut("test", 1)]));
-    assert!(!same(std::slice::from_ref(&test), &both));
-    assert!(!same(&both, &[test]));
-    // Two failed checks of one name are two.
-    let two = [failed("test (job 1)"), failed("test (job 2, 2)")];
-    assert!(same(
-        &[failed("test (job 8)"), failed("test (job 9)")],
-        &two
-    ));
-    assert!(!same(&two, &both));
-    assert!(!same(&two[..1], &two));
+    assert!(are_the_same(&[test.clone(), build.clone()], &both));
+    assert!(!are_the_same(&[cut(2)], &[cut(1)]));
+    assert!(!are_the_same(std::slice::from_ref(&test), &both));
+    assert!(!are_the_same(&both, std::slice::from_ref(&test)));
+    let twice = [test.clone(), test.clone(), build.clone()];
+    assert!(!are_the_same(&twice, &[test, build.clone(), build]));
+    // This can be the check of another workflow, or its name on GitHub.
+    let of = |job: u64| [failed(&format!("test (job {job})"))];
+    assert!(!are_the_same(&of(9), &of(1)));
 }
 
 #[test]

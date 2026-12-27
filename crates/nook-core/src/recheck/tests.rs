@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 use strum::VariantArray as _;
 
-use super::{ensure_more_time_fits, ensure_recheckable, to_check, verified};
+use super::{ensure_more_time_fits, ensure_recheckable, verified};
 use crate::config::{ConfigFile, Gate, OnFail, Worktree};
 use crate::event::{
     CheckOutcome, CheckResult, CommitRecorded, ConfigRecorded, Decider, Decision, DiffSummary,
@@ -316,92 +316,6 @@ fn a_conversation_in_which_nothing_happened_leaves_the_commit_of_the_run_before(
         assert_eq!(commit(&all), Err(NO_COMMIT.to_owned()));
         all.push(back());
         assert_eq!(commit(&all), Ok("c0ffee".to_owned()));
-    }
-}
-
-/// The daemon was gone during a conversation. Whoever asks for the checks finds out whether the
-/// worktree still holds the commit from before.
-#[test]
-fn the_commit_before_conversations_that_were_cut_short_can_be_checked_and_nothing_older() {
-    let can_check = |events: &[Event]| {
-        let history = history(events.to_vec());
-        let commit = to_check(TaskId::new(1).unwrap(), &history);
-        commit.map(str::to_owned).map_err(|error| error.to_string())
-    };
-    let none = || Err(NO_COMMIT.to_owned());
-    let talk =
-        |from| Event::StateChanged(StateChanged::new(from, Trigger::Talk, "i".to_owned()).unwrap());
-    let crashed = || changed(TaskState::Running, Trigger::DaemonCrashed);
-    let failed = changed(TaskState::Verifying, Trigger::CheckFailed);
-    let mut all = ended();
-    all.push(failed.clone());
-    assert_eq!(can_check(&all), Ok("c0ffee".to_owned()));
-
-    for from in [TaskState::Failed, TaskState::Error] {
-        all.push(talk(from));
-        // The next daemon does not run the checks by itself.
-        assert_eq!(commit(&all), Err(NO_COMMIT.to_owned()));
-        all.push(crashed());
-        assert_eq!(commit(&all), Err(NO_COMMIT.to_owned()));
-        assert_eq!(can_check(&all), Ok("c0ffee".to_owned()));
-    }
-
-    // The checks have it then, as any other recheck, with what the task changed.
-    let recheck = changed(TaskState::Error, Trigger::Recheck);
-    let checked = [all.clone(), vec![recheck.clone()]].concat();
-    assert_eq!(commit(&checked), Ok("c0ffee".to_owned()));
-    let changes = history(checked.clone()).found.diff.unwrap();
-    assert_eq!(changes.base_commit, "ba5e");
-    let again = [checked, vec![failed, talk(TaskState::Failed), crashed()]].concat();
-    assert_eq!(can_check(&again), Ok("c0ffee".to_owned()));
-
-    // Another agent worked alone since, and a conversation after that changes nothing about it.
-    for trigger in [Trigger::Retry, Trigger::Resume] {
-        let mut worked = all.clone();
-        worked.push(changed(TaskState::Error, trigger));
-        assert_eq!(can_check(&worked), none(), "{trigger}");
-        worked.push(changed(TaskState::Preparing, Trigger::DaemonCrashed));
-        assert_eq!(can_check(&worked), none(), "{trigger}");
-        worked.extend([talk(TaskState::Error), crashed()]);
-        assert_eq!(can_check(&worked), none(), "{trigger}");
-    }
-
-    // The last conversation recorded another one.
-    let newer = Event::CommitRecorded(CommitRecorded {
-        commit: "dec0de".to_owned(),
-        created: true,
-    });
-    let talked = changed(TaskState::Running, Trigger::AgentSucceeded);
-    all.extend([talk(TaskState::Error), talked, newer]);
-    all.extend(ended().pop());
-    assert_eq!(can_check(&all), Ok("dec0de".to_owned()));
-    let stopped = changed(TaskState::Verifying, Trigger::DaemonCrashed);
-    all.extend([stopped, talk(TaskState::Error), crashed()]);
-    assert_eq!(can_check(&all), Ok("dec0de".to_owned()));
-}
-
-/// The state after a crash does not say anymore that the user rejected the task.
-#[test]
-fn a_commit_that_the_user_rejected_cannot_be_checked_after_a_conversation_that_was_cut_short() {
-    let decision = Decision {
-        by: Decider::User,
-        commit: "c0ffee".to_owned(),
-        verdict: Verdict::Rejected {
-            reason: "no".to_owned(),
-        },
-    };
-    let rejected = StateChanged::decided(TaskState::NeedsReview, decision).unwrap();
-    let crashed = || changed(TaskState::Running, Trigger::DaemonCrashed);
-    let mut all = ended();
-    all.push(changed(TaskState::Verifying, Trigger::SignalsFound));
-    all.push(Event::StateChanged(rejected));
-    let anew = StateChanged::new(TaskState::Error, Trigger::Talk, "i".to_owned());
-    for talk in [talk(), Event::StateChanged(anew.unwrap())] {
-        all.extend([talk, crashed()]);
-        let history = history(all.clone());
-        assert!(history.rejection().is_none());
-        let refused = to_check(TaskId::new(1).unwrap(), &history).unwrap_err();
-        assert_eq!(refused.to_string(), NO_COMMIT);
     }
 }
 

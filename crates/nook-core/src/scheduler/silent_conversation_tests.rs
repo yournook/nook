@@ -383,17 +383,28 @@ impl Gone {
     }
 }
 
-/// Nothing changed in the worktree, so no agent has to run before the gates can.
+/// Nobody knows what the agent did then, and what it began can still go on. So the gates alone do not
+/// run, and they have the change after the next agent.
 #[tokio::test]
-async fn the_gates_can_run_again_if_the_daemon_was_gone_during_a_conversation() {
+async fn the_gates_do_not_run_alone_if_the_daemon_was_gone_during_a_conversation() {
     for before in BEFORE {
         for gone in [Gone::Stopped, Gone::Killed] {
             let mut fixture = talks(before).await;
             fixture.agent_waits().await;
-
             gone.happens(&mut fixture).await;
 
-            fixture.runs_its_gates_again(before).await;
+            let refused = fixture.recheck().await.unwrap_err().to_string();
+
+            assert_eq!(refused, "task 1 has no recorded commit", "{gone:?}");
+            assert_eq!(fixture.task().state, TaskState::Error, "{gone:?}");
+            fixture.go_on(STAYS);
+            // As `T` does.
+            let (scheduler, project) = (&fixture.app.scheduler, &fixture.app.project);
+            let retried = scheduler.retry(project.clone(), fixture.id, None, None);
+            retried.await.unwrap();
+            let ended = fixture.app.end(fixture.id).await;
+            assert_eq!(ended.state, TaskState::NeedsReview, "{}", ended.reason);
+            assert_eq!(fixture.signals(), 1, "{before}, {gone:?}: {}", ended.reason);
         }
     }
 }
@@ -411,21 +422,4 @@ async fn the_gates_can_run_again_after_the_start_of_a_project_that_was_stopped_a
 
         fixture.runs_its_gates_again(before).await;
     }
-}
-
-/// Nobody knows then what the agent did, and a check of the commit alone would not say it.
-#[tokio::test]
-async fn the_gates_do_not_run_after_a_crash_if_a_file_changed_during_the_conversation() {
-    let mut fixture = talks(TaskState::NeedsReview).await;
-    fixture.agent_waits().await;
-    let file = fixture.task().worktree.join("new");
-    fs::write(&file, "of the agent\n").unwrap();
-    Gone::Killed.happens(&mut fixture).await;
-
-    let refused = fixture.recheck().await.unwrap_err().to_string();
-
-    let why = "the worktree does not match the commit ";
-    assert!(refused.starts_with(why), "{refused}");
-    assert_eq!(fixture.task().state, TaskState::Error);
-    assert_eq!(fs::read_to_string(&file).unwrap(), "of the agent\n");
 }

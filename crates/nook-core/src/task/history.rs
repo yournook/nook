@@ -60,11 +60,6 @@ pub(crate) struct History {
     pub(crate) found: Found,
     /// What it was before the last run of the agent. It holds again if that changes nothing.
     pub(crate) before: Found,
-    /// The commit of the last run before the conversations since, and what the task had changed, as
-    /// long as none of them recorded another one. If the daemon was gone during one, nobody knows what
-    /// happened there. But the checks may run on this one as long as the worktree still holds exactly
-    /// it. There is none after a rejection, because the user decided about that commit.
-    pub(crate) before_talks: Option<(String, DiffSummary)>,
     /// The last run that ended, without those in which nothing happened.
     stopped_in: u32,
     /// The run that the state is from, if every later one was a conversation in which
@@ -752,15 +747,7 @@ impl History {
         let run = self.run();
         // Every run but one of the checks alone has an agent, which can change everything.
         if change.to != TaskState::Verifying {
-            let may_hold = change.starts_conversation() && self.rejection().is_none();
-            let earlier = self.before_talks.take();
-            let found = { self.found.commit.clone() }.zip(self.found.diff.clone());
-            self.before_talks = found.or(earlier).filter(|_| may_hold);
             self.before = std::mem::take(&mut self.found);
-        } else if self.found.commit.is_none() {
-            // It starts only if the worktree holds this.
-            let (commit, diff) = self.before_talks.take().unzip();
-            (self.found.commit, self.found.diff) = (commit, diff);
         }
         if let Some(retry) = change.retry.clone() {
             self.replaces_closed |= retry.fix.contains(&Fault::Closed);

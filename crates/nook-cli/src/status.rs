@@ -4,6 +4,8 @@ mod asked;
 mod queue;
 mod reach;
 
+pub(crate) use queue::by_closing;
+
 use std::fmt::Write as _;
 use std::time::{Duration, SystemTime};
 

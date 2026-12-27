@@ -23,6 +23,7 @@ use std::path::{Path, PathBuf};
 
 use super::submodules::{ensure_readable, git_in, git_of};
 use crate::Error;
+use crate::error::describe;
 use crate::git::{Git, git};
 use crate::task_git::{file_error, read_if_exists};
 
@@ -53,11 +54,9 @@ const UNFINISHED: [(&str, &str); 7] = [
 /// How long the name of a commit is, with SHA-1 and with SHA-256.
 const HASH_LENGTHS: [usize; 2] = [40, 64];
 
-/// How many commits an error names at most.
-const MAX_NAMED: &str = "--max-count=10";
-
-/// The newest commits that only `git_dir`, that of a worktree, names. Nothing else of the repository
-/// `common_dir` leads to them, and neither did its `branch` at any time.
+/// The commits that only `git_dir`, that of a worktree, names, without those to which another one of
+/// them leads. Nothing else of the repository `common_dir` leads to them, and neither did its
+/// `branch` at any time.
 ///
 /// # Errors
 ///
@@ -75,16 +74,17 @@ pub(super) fn only_in(
         common_dir,
     )?;
     let in_worktree = |args: &[&str]| git(git_dir, args).env("GIT_DIR", git_dir);
-    let stay = once_at(in_worktree, &format!("refs/heads/{branch}"))?;
-    let lost = named_only_in(git_dir, common_dir, notes.commits, stay)?;
+    let lost = once_at(in_worktree, &format!("refs/heads/{branch}"))
+        .and_then(|stay| named_only_in(git_dir, common_dir, notes.commits, stay));
     match notes.damaged {
-        Some(file) => Err(damaged(&file, common_dir, &lost)),
-        None => Ok(lost),
+        Some(file) => Err(damaged(&file, common_dir, lost)),
+        None => lost,
     }
 }
 
-/// The newest commits that `git_dir` names, with those that it `noted`, and to which no ref of the
-/// repository `common_dir` leads, nor `stay`, more arguments of `git rev-list`.
+/// The commits that `git_dir` names, with those that it `noted`, and to which no ref of the
+/// repository `common_dir` leads, nor `stay`, more arguments of `git rev-list`. Whoever keeps these
+/// keeps all: a commit to which another one of them leads is left out, however many there are.
 fn named_only_in(
     git_dir: &Path,
     common_dir: &Path,
@@ -103,11 +103,13 @@ fn named_only_in(
     named.extend(noted);
 
     // Without what is checked out in the worktrees, because this one goes.
-    let lost = ["rev-list", MAX_NAMED];
+    // Each line has the commit, and then those of its children that are lost too.
+    let lost = ["rev-list", "--children"];
     let lost = git(common_dir, lost).env("GIT_DIR", common_dir).args(named);
     let lost = lost.args(["--not", "--single-worktree", "--all"]);
     let lost = lost.args(stay).text()?;
-    Ok(lost.lines().map(str::to_owned).collect())
+    let newest = lost.lines().filter(|line| !line.contains(' '));
+    Ok(newest.map(str::to_owned).collect())
 }
 
 /// The commits that files of `repository` name besides the refs, as far as it still has them: what
@@ -121,7 +123,7 @@ pub(super) fn noted(repository: &Path) -> Result<BTreeSet<String>, Error> {
     let notes = Notes::read(&names, repository, repository)?;
     match notes.damaged {
         // The refs and the reflogs are looked at again once it is gone.
-        Some(file) => Err(damaged(&file, repository, &[])),
+        Some(file) => Err(damaged(&file, repository, Ok(Vec::new()))),
         None => Ok(notes.commits),
     }
 }
@@ -137,10 +139,12 @@ pub(super) fn put_aside(git_dir: &Path, common_dir: &Path) -> Result<Option<Stri
     let aside = Notes::read(&PUT_ASIDE, git_dir, common_dir)?;
     if let Some(file) = aside.damaged {
         let mut noted = aside.commits;
-        noted.extend(Notes::read(&[ORIG_HEAD], git_dir, common_dir)?.commits);
-        // The reflog of each branch stays.
-        let lost = named_only_in(git_dir, common_dir, noted, ["--reflog".to_owned()])?;
-        return Err(damaged(&file, common_dir, &lost));
+        let lost = Notes::read(&[ORIG_HEAD], git_dir, common_dir).and_then(|other| {
+            noted.extend(other.commits);
+            // The reflog of each branch stays.
+            named_only_in(git_dir, common_dir, noted, ["--reflog".to_owned()])
+        });
+        return Err(damaged(&file, common_dir, lost));
     }
     for commit in aside.commits {
         let newest = ["rev-list", "--max-count=1", &commit, "--not"];
@@ -202,18 +206,28 @@ impl Notes {
 
 /// The error for a person that `file`, in which Git notes a commit of `repository`, is
 /// [damaged](Notes::damaged). It says what they can do, and names the commits `lost`, which are
-/// known and would go too.
-fn damaged(file: &Path, repository: &Path, lost: &[String]) -> Error {
+/// known and would go too. What damaged the file can also have damaged what names those, and then it
+/// says that nobody knows them.
+fn damaged(file: &Path, repository: &Path, lost: Result<Vec<String>, Error>) -> Error {
     let file = file.display();
     let git = git_in(repository);
-    let (known, look_at) = if lost.is_empty() {
-        (String::new(), "")
-    } else {
-        let known = format!(
-            ", and only the Git directory around it names {}",
-            lost.join(", ")
-        );
-        (known, "at those and ")
+    let (known, look_at) = match lost {
+        Ok(lost) if lost.is_empty() => (String::new(), ""),
+        Ok(lost) => {
+            let known = format!(
+                ", and only the Git directory around it names {}",
+                lost.join(", ")
+            );
+            (known, "at those and ")
+        }
+        Err(error) => {
+            let known = format!(
+                ", and the Git directory around it can name more commits that nothing else does, \
+                 which could not be listed ({})",
+                describe(&error)
+            );
+            (known, "")
+        }
     };
     Error::refused(format!(
         "the file {file} is empty or damaged, so nobody can tell which commit Git noted in \

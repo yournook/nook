@@ -21,7 +21,7 @@ export LC_ALL=C
 # for one or two mutants is not worth it. GitHub runs at most 20 jobs of a free account
 # at the same time, and other pull requests need some of them.
 mutants_per_shard=5
-most_shards=10
+most_shards=15
 
 shards() {
     local mutants count shard list=""

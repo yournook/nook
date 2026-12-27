@@ -1,12 +1,15 @@
 use std::cell::Cell;
 use std::fs;
 use std::future::{pending, ready};
+use std::os::unix::process::CommandExt as _;
 use std::path::Path;
 use std::pin::pin;
 use std::time::Duration;
 
 use nook_agent::Kind;
-use nook_test_support::{AgentScript, FakeAgent, Step, TempHome, TestRepo};
+use nook_test_support::{
+    AgentScript, FakeAgent, Step, TempHome, TestRepo, kill_process_group, run_until_stopped,
+};
 use tokio::time::{sleep, timeout};
 
 use super::may_run;
@@ -15,12 +18,14 @@ use crate::account::Accounts;
 use crate::agent::{AgentRun, LOOK, Left, Ran, Ready, converse, get_ready, run};
 use crate::config::{Agent, ConfigFile};
 use crate::environment::Environment;
-use crate::event::{RefsChanged, StateChanged, TaskCreated};
+use crate::event::{ProcessGroupStarted, RefsChanged, StateChanged, TaskCreated};
 use crate::operation::{Hooks, RefWatch};
 use crate::paths::NookDir;
 use crate::reach::compare::{self, MAY_STILL_RUN};
 use crate::reach::event::samples::sample_repos;
 use crate::reach::{LIMIT, Reach, Reached};
+use crate::recovery::boot_id;
+use crate::recovery::event::Leader;
 use crate::resume::Conversation;
 use crate::step::{End, Ended};
 use crate::store::fixture::created;
@@ -52,6 +57,8 @@ struct Case {
     does: Does,
     /// Whether it tells Nook something.
     is_heard: bool,
+    /// Whether the user, who talks with it, sends it a message.
+    is_told: bool,
     exit: i32,
     conversation: Which,
 }
@@ -71,6 +78,7 @@ const CLAUDE: Case = Case {
     talks: false,
     does: Does::Nothing,
     is_heard: true,
+    is_told: false,
     exit: 0,
     conversation: Which::New,
 };
@@ -144,6 +152,7 @@ impl Case {
         };
         let is_lost = self.conversation == Which::Lost;
         let (host, _terminal) = channel();
+        let watch = host.watch.clone();
         let hooks = Hooks::new(&nook, Stores::new(nook.clone()));
         let mut agent_run = AgentRun {
             task: &task,
@@ -157,7 +166,7 @@ impl Case {
             logs: &nook.task_logs(&project, task.id),
             hooks: &hooks,
             refs: &RefWatch::default(),
-            watch: &host.watch.clone(),
+            watch: &watch,
             accounts: &Accounts::new(nook.clone(), Environment::default()),
             during: None,
             look: LOOK,
@@ -233,7 +242,11 @@ impl Case {
             let mut works = pin!(works);
             tokio::select! {
                 ended = &mut works => panic!("nobody heard it: {}", ended.reason),
-                () = hear(&hooks, kind, &script, own.path()) => works.await,
+                () = hear(&hooks, kind, &script, own.path(), || {
+                    if self.is_told {
+                        watch.in_session(|session, now| session.typed(b"yes\r", now));
+                    }
+                }) => works.await,
             }
         } else {
             works.await
@@ -264,8 +277,14 @@ impl Case {
     }
 }
 
-/// Takes in one message of the agent, which waits for that.
-async fn hear(hooks: &Hooks, kind: Kind, script: &AgentScript, worktree: &Path) {
+/// Takes in one message of the agent, which waits for that. `meanwhile` is called before it goes on.
+async fn hear(
+    hooks: &Hooks,
+    kind: Kind,
+    script: &AgentScript,
+    worktree: &Path,
+    meanwhile: impl FnOnce(),
+) {
     while !worktree.join("asks").exists() {
         sleep(Duration::from_millis(5)).await;
     }
@@ -277,6 +296,7 @@ async fn hear(hooks: &Hooks, kind: Kind, script: &AgentScript, worktree: &Path) 
     hooks
         .hear(&script.env()["NOOK_HOOK_SECRET"], message)
         .unwrap();
+    meanwhile();
     fs::write(worktree.join("heard"), "").unwrap();
 }
 
@@ -333,6 +353,22 @@ async fn a_conversation_without_a_word_goes_back_only_if_the_other_projects_are_
     }
 }
 
+/// Whether anything changed says nothing then: the person asked for something and got an answer.
+#[tokio::test]
+async fn a_conversation_with_a_word_does_not_go_back_although_nothing_changed() {
+    let case = Case {
+        talks: true,
+        is_told: true,
+        ..CLAUDE
+    };
+    let back = Left::Back(Box::new(Ok(passed())));
+
+    let (task, history) = case.ends(back, None).await;
+
+    assert_eq!(task.state, TaskState::Verifying, "{}", task.reason);
+    assert_eq!(history.undelivered.prompts(), Vec::<&str>::new());
+}
+
 /// A person can have saved a file in another clone while Codex could not log in, and Codex often
 /// cannot say whether it got the prompt. Only what happened in its own worktree shows that.
 #[tokio::test]
@@ -382,6 +418,7 @@ async fn a_prompt_of_which_nothing_came_stays_also_if_the_checks_run_because_of_
                 talks: true,
                 does: Does::Write,
                 is_heard,
+                is_told: false,
                 exit,
                 conversation,
             };
@@ -437,6 +474,52 @@ async fn a_repository_is_not_looked_at_while_a_process_that_nobody_could_stop_ma
         let recorded = store.history(id).unwrap().others_changed;
         assert_eq!(recorded.len(), says.len());
     }
+}
+
+/// The shutdown stops what runs beside the agent, which can still write until then.
+#[tokio::test]
+async fn a_daemon_that_stops_looks_only_once_nothing_of_the_agent_is_left() {
+    let home = TempHome::new();
+    let (nook, project) = (NookDir::new(home.nook_dir()), "app".parse().unwrap());
+    let mut store = EventStore::create(&nook, &project).unwrap();
+    let id = store.create_task(|_| created("nook/1")).unwrap().id;
+    let api = TestRepo::init(home.path().join("api"));
+    api.write("file", "old\n").commit("a commit");
+    home.register_project("api", api.path());
+    let mut given = sample_repos().given;
+    given[0].project.name = "api".parse().unwrap();
+    given[0].dir = api.path().to_owned();
+    let before = compare::read(&nook, given, LIMIT);
+    let mut left = std::process::Command::new("sh");
+    left.args(["-c", &format!("exec {}", run_until_stopped())])
+        .process_group(0);
+    let mut left = crate::spawn::spawn_blocking(&mut left).unwrap();
+    let leader = Leader {
+        pgid: left.id(),
+        started: None,
+        mark: None,
+    };
+    let group = ProcessGroupStarted::new(leader, boot_id().unwrap(), None);
+    store.record_process_group(id, group).unwrap();
+    let supervisor = Supervisor::new();
+    supervisor.shutdown().await.unwrap();
+
+    let cancel = pin!(pending());
+    let compared = super::compare(&supervisor, &mut store, (nook, id), before, false, cancel);
+    let mut compared = pin!(compared);
+    let early = timeout(Duration::from_millis(500), compared.as_mut()).await;
+    api.write("file", "new\n");
+    kill_process_group(left.id());
+    left.wait().unwrap();
+
+    early.expect_err("it still runs");
+    let changed = timeout(DEADLINE, compared).await.expect("it is gone");
+    let files: Vec<_> = changed
+        .unwrap()
+        .into_iter()
+        .map(|repo| repo.files)
+        .collect();
+    assert_eq!(files, [["file"]]);
 }
 
 /// The second agent of the run is compared with what the first one left.

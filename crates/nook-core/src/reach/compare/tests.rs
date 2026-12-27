@@ -440,7 +440,8 @@ fn what_builds_and_fetches_write_is_no_change() {
 fn a_file_is_told_from_one_with_another_kind_or_size() {
     let fixture = Fixture::new();
     let at = |name: &str| fixture.api.path().join(name);
-    let large = usize::try_from(READ_WHOLE).unwrap();
+    // As the documents say.
+    let large = 1024 * 1024;
     symlink("file", at("link")).unwrap();
     symlink("file", at("same")).unwrap();
     fixture.api.write("large", vec![b'a'; large]);

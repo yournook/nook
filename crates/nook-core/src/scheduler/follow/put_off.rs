@@ -27,7 +27,10 @@ pub(crate) struct PutOffs(HashMap<(ProjectName, TaskId), PutOff>);
 #[derive(Debug, Default)]
 pub(in crate::scheduler) struct PutOff {
     /// What GitHub could not read.
-    pub(super) unread: Option<String>,
+    unread: Option<String>,
+    /// Whether that keeps a task from its start that waits for a slot, because it may be what drops
+    /// the task.
+    is_held: bool,
     /// What asked for a drop that has not been done, also if none was tried yet.
     asked: Option<AppliedRule>,
     /// The drop that did not work.
@@ -92,10 +95,27 @@ impl PutOffs {
 }
 
 impl PutOff {
-    /// Whether a rule asked for a drop that is still to be done, or that was refused.
+    /// Whether a rule asked for a drop that is still to be done, or that was refused, or whether the
+    /// task has to wait until it is known that none does.
     fn comes_first(&self) -> bool {
         let asked = self.asked.as_ref();
-        asked.is_some_and(|asked| asked.rule != CloseRule::Retry) || self.refused.is_some()
+        asked.is_some_and(|asked| asked.rule != CloseRule::Retry)
+            || self.refused.is_some()
+            || self.is_held
+    }
+
+    /// Notes what GitHub could not read in this round, which can be nothing, and whether that keeps
+    /// the task from its start.
+    pub(super) fn set_unread(&mut self, unread: &[String], is_held: bool) {
+        self.is_held = is_held;
+        let unread = (!unread.is_empty()).then(|| unread.join("; "));
+        self.unread = unread.map(|unread| {
+            if is_held {
+                format!("the task does not start yet, because a rule may drop it. {unread}")
+            } else {
+                unread
+            }
+        });
     }
 
     /// What a person is told, if something is in the way.
@@ -227,7 +247,7 @@ impl Scheduler {
 
     /// Whether a rule about its closed pull request comes before what Nook would start by itself in
     /// the task `id`: one asked for a drop that is still to be done or that was refused, or this
-    /// daemon has not heard yet whether one does.
+    /// daemon has to hear first whether one does.
     pub(in crate::scheduler) fn is_to_be_dropped(
         &self,
         project: &ProjectName,

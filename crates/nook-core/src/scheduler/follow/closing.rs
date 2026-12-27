@@ -149,9 +149,12 @@ impl Round<'_> {
             .collect();
         let lacks_issue = unread.iter().any(|unread| unread.issue.is_some());
         let unread: Vec<String> = unread.into_iter().map(Unread::describe).collect();
+        // The comment had its retry only after the issue could be read, so this can be over again. A
+        // start that Nook planned itself says nothing about that, and could wait for ever.
+        let is_held = lacks_issue && task.is_queued_by_a_comment();
         let turn = self.scheduler.change_put_offs(self.project, |known| {
             let put_off = known.about(self.project, id);
-            put_off.unread = (!unread.is_empty()).then(|| unread.join("; "));
+            put_off.set_unread(&unread, is_held);
             match &next {
                 Some(Verdict::Drop(rule) | Verdict::Again(rule)) => put_off.is_asked_by(rule),
                 _ if lacks_issue => put_off.may_be_asked_by_issue(),
@@ -204,7 +207,8 @@ impl Scheduler {
     /// in sight.
     pub(super) fn follow_rule(&self, project: &ProjectName, id: TaskId, mut rule: AppliedRule) {
         // The agent gets the other comments too, and the last ones may be the reason for the close.
-        let comments = if rule.rule == CloseRule::Retry {
+        let has_comments = rule.rule == CloseRule::Retry;
+        let comments = if has_comments {
             self.ask_for_status(project, id)
         } else {
             Ok(())
@@ -215,6 +219,11 @@ impl Scheduler {
                 // The next round takes in what is different.
                 return Ok(Tried::Over);
             };
+            if now.rule == CloseRule::Retry && !has_comments {
+                // It was a drop until now. The next round asks for the comments first, and for the
+                // rules after that.
+                return Ok(Tried::Over);
+            }
             rule.clone_from(&now);
             match now.rule {
                 CloseRule::Retry => self.retry_if_free(project, id, &now),

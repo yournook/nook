@@ -90,15 +90,15 @@ impl Fixture {
         followed.await.unwrap();
     }
 
-    /// Task 1, which a comment has done again and which waits for the only slot. Task 2 has that.
+    /// Task 1 from issue 7, which a comment has done again and which waits for the only slot. Task
+    /// 2 has that.
     async fn queued_by_a_comment() -> Self {
         let mut fixture = Self::with_one_slot("");
-        let task = fixture.run("echo mine > code").await;
-        fixture.push(task.id).await;
+        let issue = LabeledIssue::new(7);
+        fixture.passes_from(read(&issue), 1).await;
+        fixture.github.set_labeled_issues(&[issue]);
         fixture.close_on_github().await;
         fixture.take_the_slot().await;
-        // Until then, its worktree is made, and the retry would only be put off.
-        fixture.until_the_other_is(TaskState::Running).await;
         fixture.somebody_writes(COMMENT);
         fixture.round().await;
         let task = fixture.task();
@@ -587,6 +587,77 @@ async fn a_retry_that_waits_for_a_slot_starts_once_and_after_a_restart_only_with
     fixture.start_another_daemon();
     fixture.round().await;
     assert_eq!(fixture.events(), events);
+}
+
+/// The issue may ask for a drop, which this daemon has not heard of.
+#[tokio::test]
+async fn a_retry_that_waits_for_a_slot_does_not_start_while_the_issue_cannot_be_read() {
+    for is_restarted in [false, true] {
+        let mut fixture = Fixture::queued_by_a_comment().await;
+        fixture.github.set_labeled_issues(&[NOT_PLANNED]);
+        fixture.github.break_issue_of_task(Some(7));
+        if is_restarted {
+            // The slot is freed for the daemon that has the agent in it, which forgets the rest.
+            { &fixture.scheduler }.change_put_offs(&project(), |known| known.keep(&project(), &[]));
+            fixture.free_the_slot().await;
+            fixture.start_another_daemon();
+        }
+        fixture.round().await;
+        if !is_restarted {
+            fixture.free_the_slot().await;
+        }
+        fixture.assert_held(HELD).await;
+        let put_off = fixture.put_off().await;
+        let says = "the task does not start yet, because a rule may drop it. Nook could not read \
+                    how issue #7 was closed, and asks again: ";
+        assert!(put_off.starts_with(says), "{put_off}");
+        // It is no matter of one round.
+        fixture.round().await;
+        fixture.assert_held(HELD).await;
+
+        fixture.github.break_issue_of_task(None);
+        fixture.round().await;
+        fixture.assert_dropped(1, BY_ISSUE);
+        assert_eq!(fixture.asked(), None);
+    }
+}
+
+#[tokio::test]
+async fn a_retry_that_waits_for_a_slot_starts_once_the_issue_is_read_also_without_the_comments() {
+    let mut fixture = Fixture::queued_by_a_comment().await;
+    fixture.github.break_issue_of_task(Some(7));
+    fixture.round().await;
+    fixture.free_the_slot().await;
+    fixture.assert_held(HELD).await;
+
+    // No comment drops the task.
+    fixture.github.break_issue_of_task(None);
+    fixture.github.break_said(Some(1));
+    fixture.round().await;
+    let task = fixture.task();
+    assert_ne!(task.state, TaskState::Queued, "{}", task.reason);
+    fixture.scheduler.wait(&project(), id(1)).await.unwrap();
+    fixture.until_over(1).await;
+    fixture.round().await;
+    fixture.assert_done_again(SAYS, 2).await;
+}
+
+/// The rule was a drop when the round asked, so nobody has asked for the comments since.
+#[tokio::test]
+async fn a_drop_that_becomes_a_retry_right_before_it_gives_the_agent_the_newest_comments() {
+    let mut fixture = Fixture::closed().await;
+    fixture.somebody_writes(COMMENT);
+    let comments = &[("mika", "MEMBER", "It was too slow.")];
+    fixture.github.set_comments(1, comments);
+    let events = fixture.events();
+    // The round saw the label, and somebody has taken it away by now.
+    fixture.drop_by_the_label().await;
+    assert_eq!(fixture.events(), events);
+    assert_eq!(fixture.put_off().await, "");
+
+    fixture.assert_does_it_again().await;
+    let asked = fixture.asked().unwrap();
+    assert!(asked.contains("> It was too slow."), "{asked}");
 }
 
 #[tokio::test]

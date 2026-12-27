@@ -93,6 +93,7 @@ impl Left<'_> {
                     read,
                     ended,
                     stopped,
+                    stopped_too: _,
                     others,
                 } = kept;
                 self.compare_others(store, &others)?;

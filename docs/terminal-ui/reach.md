@@ -67,7 +67,7 @@ In the dialog that approves the task, the same is one short line, such as `api: 
   - It does not matter how the conversation ended: with `f`, because the agent exited, also with an error, because nobody did anything for too long, or with `s`. The same holds if Nook could not find out whether the clone changed.
   - `s` stops only the conversation then, and the gates run. Press `s` again to stop them. If the project is [stopped](projects.md#stopping), they wait until you start it.
   - If you stop Nook itself, or the project with `--now`, no gate can start. The task is an Error then, and `c` runs its gates, which still have the change.
-  - A Passed task that you resumed with `t` does not go back by itself, whether or not a clone changed. After `f`, its gates run. After `s`, a timeout, or an agent that failed, it is an Error. `c` runs its gates then, and they have the change.
+  - A Passed task that you resumed with `t` does not go back by itself, whether or not a clone changed. After `f`, its gates run. After `s`, a timeout, or an agent that failed, it is an Error. `c` cannot run its gates then, because Nook has recorded no commit for that run. `t` goes on with the task, or `T` begins anew, and the gates after that have the change.
   - What you wrote for the agent is kept for the next one as if the task had gone back, and `t` goes on in the conversation before.
 - `nook status <id>` keeps the change of each run, also for a task that failed.
 - **It is no sign that the agent worked.** If an agent fails and did nothing in its own worktree, the next one is asked the same again, whatever changed elsewhere.

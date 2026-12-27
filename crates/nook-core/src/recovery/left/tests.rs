@@ -354,6 +354,27 @@ fn what_somebody_stopped_ends_and_says_who_it_was() {
     }
 }
 
+/// The user stopped only the conversation, and the daemon was gone before it recorded the end.
+#[test]
+fn checks_that_the_daemon_stopped_say_so_after_a_conversation_that_the_user_stopped() {
+    for stops in [
+        [StopOf::User, StopOf::Daemon],
+        [StopOf::Daemon, StopOf::User],
+    ] {
+        let mut fixture = Fixture::verifying();
+        for by in stops {
+            fixture.store.keep_stop(by, |_| true);
+        }
+        fixture.store.forget_stop_of_user(fixture.id);
+
+        let ended = fixture.settle();
+
+        let says = (ended.to, &*ended.reason);
+        assert_eq!(says, (TaskState::Error, "the daemon was stopped"));
+        assert!(!ended.interrupted, "{stops:?}");
+    }
+}
+
 #[test]
 fn an_end_that_is_known_wins_over_a_stop_but_what_the_user_stopped_is_not_retried() {
     let failed = |by| {

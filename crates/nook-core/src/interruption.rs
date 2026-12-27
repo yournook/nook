@@ -88,12 +88,13 @@ impl Interruption {
     ///
     /// One that comes at the same time is either for the conversation too, or it is told to the run
     /// after this and stops the checks. If the daemon stops meanwhile, no check starts, and the task
-    /// is an Error. If it is gone before that is recorded, the next one runs the checks.
+    /// is an Error. If it is gone before that is recorded, the next one records it, because that the
+    /// daemon stops is not forgotten. After a crash, the next one runs the checks.
     pub(crate) fn ends_with_conversation(&self, store: &mut EventStore, task: &Task) {
         let _keeping = self.keeping();
         let is_of_task = matches!(*self.stop.borrow(), Stop::Task);
         if is_of_task {
-            store.forget_stop(task.id);
+            store.forget_stop_of_user(task.id);
             let over = Stop::Conversation(Box::new(task.clone()));
             self.stop.send_replace(over);
         }

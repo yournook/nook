@@ -7,8 +7,9 @@ use std::fs;
 use tokio::time::timeout;
 
 use super::fixture::{DEADLINE, until};
-use super::restarted_checks_tests::{kill, restart};
+use super::restarted_checks_tests::{kill, restart, stop_at_once};
 use super::stopped_meanwhile_tests::{DISK, Fixture, GATE, SESSION, STAYS};
+use crate::Error;
 use crate::event::{Event, StateChanged, Verdict};
 use crate::task::{Task, TaskState};
 
@@ -117,6 +118,23 @@ impl Fixture {
 
     async fn gate_waits(&self) {
         until("the gate runs", || self.has("gate-waits")).await;
+    }
+
+    /// Asks for the gates again, as `c` does.
+    async fn recheck(&self) -> Result<Task, Error> {
+        let (scheduler, project) = (&self.app.scheduler, &self.app.project);
+        let recheck = scheduler.recheck(project.clone(), self.id, Vec::new());
+        recheck.await
+    }
+
+    /// Checks that `c` runs the gates of the task, which is an Error and was `before` the conversation,
+    /// and that they have the change in the other project.
+    async fn runs_its_gates_again(&self, before: TaskState) {
+        assert_eq!(self.task().state, TaskState::Error, "{before}");
+        self.recheck().await.unwrap();
+        let ended = self.app.end(self.id).await;
+        assert_eq!(ended.state, TaskState::NeedsReview, "{}", ended.reason);
+        assert_eq!(self.signals(), 1, "{before}: {}", ended.reason);
     }
 
     /// The last changes of the state, from the one after the agent of the last run on.
@@ -330,12 +348,84 @@ async fn a_conversation_that_the_daemon_stops_is_an_error_whose_next_gates_know_
         assert_eq!(states, [TaskState::Verifying, TaskState::Error], "{before}");
 
         restart(&mut fixture.app).await;
-        assert_eq!(fixture.task().state, TaskState::Error, "{before}");
-        let (scheduler, project) = (&fixture.app.scheduler, &fixture.app.project);
-        let recheck = scheduler.recheck(project.clone(), fixture.id, Vec::new());
-        recheck.await.unwrap();
-        let ended = fixture.app.end(fixture.id).await;
-        assert_eq!(ended.state, TaskState::NeedsReview, "{}", ended.reason);
-        assert_eq!(fixture.signals(), 1, "{before}: {}", ended.reason);
+        fixture.runs_its_gates_again(before).await;
     }
+}
+
+/// How the daemon is gone during a conversation, before it can record what came of that.
+#[derive(Debug, Clone, Copy)]
+enum Gone {
+    /// The user stopped it, and its time was over.
+    Stopped,
+    /// It crashed or was killed.
+    Killed,
+}
+
+impl Gone {
+    /// Lets the daemon of the `fixture` end so, and starts the next one.
+    async fn happens(self, fixture: &mut Fixture) {
+        match self {
+            Self::Stopped => {
+                stop_at_once(&fixture.app).await;
+                fixture.app.scheduler.supervisor().shutdown().await.unwrap();
+            }
+            Self::Killed => kill(&fixture.app).await,
+        }
+        assert_eq!(fixture.task().state, TaskState::Running, "{self:?}");
+        restart(&mut fixture.app).await;
+        let task = fixture.task();
+        assert_eq!(task.state, TaskState::Error, "{self:?}");
+        let why = match self {
+            Self::Stopped => "the daemon was stopped",
+            Self::Killed => "daemon stopped unexpectedly",
+        };
+        assert_eq!(task.reason, why);
+    }
+}
+
+/// Nothing changed in the worktree, so no agent has to run before the gates can.
+#[tokio::test]
+async fn the_gates_can_run_again_if_the_daemon_was_gone_during_a_conversation() {
+    for before in BEFORE {
+        for gone in [Gone::Stopped, Gone::Killed] {
+            let mut fixture = talks(before).await;
+            fixture.agent_waits().await;
+
+            gone.happens(&mut fixture).await;
+
+            fixture.runs_its_gates_again(before).await;
+        }
+    }
+}
+
+#[tokio::test]
+async fn the_gates_can_run_again_after_the_start_of_a_project_that_was_stopped_at_once() {
+    for before in BEFORE {
+        let fixture = talks(before).await;
+        fixture.agent_waits().await;
+        let (scheduler, project) = (&fixture.app.scheduler, &fixture.app.project);
+        let stop = scheduler.stop_project(project.clone(), None, true);
+        timeout(DEADLINE, stop).await.expect("it stops").unwrap();
+
+        scheduler.start_project(project.clone()).await.unwrap();
+
+        fixture.runs_its_gates_again(before).await;
+    }
+}
+
+/// Nobody knows then what the agent did, and a check of the commit alone would not say it.
+#[tokio::test]
+async fn the_gates_do_not_run_after_a_crash_if_a_file_changed_during_the_conversation() {
+    let mut fixture = talks(TaskState::NeedsReview).await;
+    fixture.agent_waits().await;
+    let file = fixture.task().worktree.join("new");
+    fs::write(&file, "of the agent\n").unwrap();
+    Gone::Killed.happens(&mut fixture).await;
+
+    let refused = fixture.recheck().await.unwrap_err().to_string();
+
+    let why = "the worktree does not match the commit ";
+    assert!(refused.starts_with(why), "{refused}");
+    assert_eq!(fixture.task().state, TaskState::Error);
+    assert_eq!(fs::read_to_string(&file).unwrap(), "of the agent\n");
 }

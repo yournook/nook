@@ -22,7 +22,7 @@ use rustix::process::{Pid, Signal, kill_process_group, test_kill_process_group};
 use tokio::process::{Child, Command};
 use tokio::sync::{oneshot, watch};
 use tokio::task::spawn_blocking;
-use tokio::time::{Instant, sleep, timeout, timeout_at};
+use tokio::time::{Instant, sleep, timeout};
 
 use crate::Error;
 use crate::launch::program::Program;
@@ -43,8 +43,22 @@ pub(crate) const GRACE: Duration = Duration::from_secs(5);
 /// How long to wait for a group to be gone after `SIGKILL`.
 pub(crate) const KILL_DEADLINE: Duration = Duration::from_secs(5);
 
-/// The longest that it takes to stop a group and what is left of its session, see [`terminate`].
-const LONGEST_STOP: Duration = GRACE.saturating_add(KILL_DEADLINE.saturating_mul(2));
+/// How long a list of the processes may take before it counts as one that hangs. It takes a few
+/// milliseconds, but much longer on a computer that is very busy.
+const LONGEST_LIST: Duration = Duration::from_secs(5);
+
+/// The longest that it takes to stop what is left of a session, see [`kill_sessions_within`]: the last
+/// list that begins in time, the next one, and another one that confirms it. The pauses between them are
+/// too short to count.
+const LONGEST_SESSION_STOP: Duration = KILL_DEADLINE.saturating_add(LONGEST_LIST.saturating_mul(3));
+
+/// The longest that it takes to stop a group and what is left of its session, see [`terminate`]. A
+/// daemon that stops needs up to 15 seconds more for the rest, and `nook daemon stop` waits for 60. It
+/// takes this long only if the processes ignore SIGTERM and SIGKILL and each list takes seconds. A list
+/// that hangs ends it.
+const LONGEST_STOP: Duration = GRACE
+    .saturating_add(KILL_DEADLINE)
+    .saturating_add(LONGEST_SESSION_STOP);
 
 /// How long a leader is kept that proves whose its group is, while others are in a group that is being
 /// stopped.
@@ -399,60 +413,64 @@ pub(crate) async fn kill_within(
     }
 }
 
-/// Does what [`kill_sessions_within`] says, within [`KILL_DEADLINE`].
+/// Does what [`kill_sessions_within`] says, within [`KILL_DEADLINE`], with lists that may take
+/// [`LONGEST_LIST`].
 ///
 /// # Errors
 ///
 /// The errors of [`kill_sessions_within`].
 async fn kill_sessions(sessions: Vec<Pid>) -> Result<(), Error> {
-    kill_sessions_within(sessions, KILL_DEADLINE, groups_in).await
+    kill_sessions_within(sessions, KILL_DEADLINE, LONGEST_LIST, groups_in).await
 }
 
 /// Sends `SIGKILL` to every process group of `sessions`, which the IDs of their
 /// leaders name, until no process is left in them. `list` finds these groups. That can take long, or
 /// hang, so it runs on another thread. One list without any is no proof, as for [`StillRuns`].
 ///
+/// A list that is only slow is no reason to fail. So the `limit` is for the processes, and each list may
+/// take `longest_list`. What a list finds that began before the limit has just got its signal, and the
+/// next one says what came of that. One without any always gets the other one that confirms it.
+///
 /// # Errors
 ///
-/// Fails if a process is left after `limit`, or if nobody knows by then because the processes could
-/// not be listed.
+/// Fails if a list that began after `limit` still finds a process or fails, or if a list hangs.
 async fn kill_sessions_within(
     sessions: Vec<Pid>,
     limit: Duration,
+    longest_list: Duration,
     list: impl Fn(&[Pid]) -> io::Result<Vec<ProcessGroup>> + Clone + Send + 'static,
 ) -> Result<(), Error> {
     if sessions.is_empty() {
         return Ok(());
     }
     let deadline = Instant::now() + limit;
-    let not_in_time = || Error::other("could not list the processes in time");
     let mut was_empty = false;
     loop {
+        let is_late = Instant::now() >= deadline;
         let (sessions, list) = (sessions.clone(), list.clone());
-        let listed = timeout_at(deadline, spawn_blocking(move || list(&sessions))).await;
-        let listed = listed.map_err(|_| not_in_time())?;
+        let listed = timeout(longest_list, spawn_blocking(move || list(&sessions))).await;
+        let listed = listed.map_err(|_| Error::other("could not list the processes in time"))?;
         let listed = listed.expect("listing the processes does not panic");
         let is_empty = listed.as_ref().is_ok_and(Vec::is_empty);
         let (left, pause) = match listed {
             Ok(_) if is_empty && was_empty => return Ok(()),
-            Ok(_) if is_empty => (not_in_time(), POLL_INTERVAL),
+            Ok(_) if is_empty => (None, POLL_INTERVAL),
             Ok(groups) => {
                 for group in &groups {
                     group.send(Signal::KILL);
                 }
-                (survived(&groups), POLL_INTERVAL)
+                (Some(survived(&groups)), POLL_INTERVAL)
             }
             // The next list can work, for example once fewer files are open.
             Err(error) => {
                 let failed = Error::failed("could not list the processes", error);
-                (failed, LIST_INTERVAL)
+                (Some(failed), LIST_INTERVAL)
             }
         };
-        was_empty = is_empty;
-        // There is no time for another list, so this one says how it is.
-        if Instant::now() + pause >= deadline {
+        if let Some(left) = left.filter(|_| is_late) {
             return Err(left);
         }
+        was_empty = is_empty;
         sleep(pause).await;
     }
 }

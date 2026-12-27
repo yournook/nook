@@ -49,7 +49,7 @@ use crate::paths::NookDir;
 use crate::project::ProjectName;
 use crate::prompt;
 use crate::reach::compare::CloneRead;
-use crate::reach::{self, LIMIT, Looked, RepoChanged, ReposGiven, Starting};
+use crate::reach::{self, LIMIT, Looked, ReposGiven, Starting};
 use crate::refs;
 use crate::resume::in_the_way::stopped_by_account;
 use crate::resume::undelivered::is_in_doubt;
@@ -363,7 +363,8 @@ pub async fn run(
         }
     }
     let mut unused = did_nothing(&run, trigger).filter(|_| is_over && !has_note);
-    if unused.is_some() && (others.iter().any(RepoChanged::is_known) || changed.await) {
+    // A change in another repository says nothing here: it can be of a person.
+    if unused.is_some() && changed.await {
         unused = None;
     }
     if trigger == Trigger::AgentSucceeded
@@ -469,7 +470,8 @@ async fn note_refs(
 /// trigger, if there is nothing to check. Either is what happens to the task, however the
 /// agent ended. That an agent was not heard is recorded as in [`run`], and a task that would be
 /// Passed again because of `unchanged` then goes on to Verifying. So does one if the clone of another
-/// project is not as it was, and `untouched` is not asked then.
+/// project is not as it was. `untouched` gets `false` then, because the task must not go back, but
+/// that is no sign that the agent did anything: a person can have worked in that clone.
 ///
 /// The `timeout` of the agent counts only the time without input and output. All
 /// that the terminal shows goes to `agent.stdout`. The session ends for the
@@ -482,13 +484,13 @@ async fn note_refs(
 /// # Errors
 ///
 /// Returns the errors of [`run`].
-pub(crate) async fn converse(
+pub(crate) async fn converse<L: Future<Output = Left>>(
     supervisor: &Supervisor,
     store: &mut EventStore,
     ready: Ready<'_>,
     mut host: Host,
     cancel: impl Future<Output = ()>,
-    untouched: impl Future<Output = Left>,
+    untouched: impl FnOnce(bool) -> L,
     unchanged: impl Future<Output = Option<Trigger>>,
 ) -> Result<Task, Error> {
     let mut cancel = pin!(cancel);
@@ -532,13 +534,7 @@ pub(crate) async fn converse(
     let (mut trigger, mut reason) = outcome(ended, None, &waited);
     let mut unused = None;
     if is_over && !has_message {
-        let left = if others.iter().any(RepoChanged::is_known) {
-            Left::Changes
-        } else if others.is_empty() {
-            untouched.await
-        } else {
-            Left::NothingKnown
-        };
+        let left = untouched(others.is_empty()).await;
         if !matches!(left, Left::Changes) {
             unused = did_nothing(&run, trigger);
         }

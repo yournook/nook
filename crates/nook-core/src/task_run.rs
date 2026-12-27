@@ -280,7 +280,7 @@ impl TaskRun<'_> {
             let compared = Box::pin(self.compare(task, changes, &before, history.expected()));
             let ran = if let Some(host) = host.take_if(|_| talks) {
                 let (supervisor, cancel) = (self.supervisor, self.interruption());
-                let left = self.left(task, history, compared);
+                let left = |may_go_back| self.left(task, history, compared, may_go_back);
                 let conversation =
                     agent::converse(supervisor, store, ready, host, cancel, left, unchanged);
                 let task = Box::new(Box::pin(conversation).await?);
@@ -689,17 +689,19 @@ impl TaskRun<'_> {
     }
 
     /// What a conversation about `task` left, in which the user wrote nothing. `compared` says
-    /// whether everything is as it was. A task that was Dropped is dropped again then.
+    /// whether everything is as it was. A task that was Dropped is dropped again then, unless it
+    /// must not go back at all.
     async fn left(
         &self,
         task: &Task,
         history: &History,
         compared: impl Future<Output = Compared>,
+        may_go_back: bool,
     ) -> Left {
         let compared = compared.await;
         match history.if_untouched() {
             _ if compared == Compared::Changed => Left::Changes,
-            Some(stop) if compared == Compared::Untouched => {
+            Some(stop) if may_go_back && compared == Compared::Untouched => {
                 Left::Back(Box::new(if stop.to == TaskState::Dropped {
                     self.drop_again(task, stop).await
                 } else {

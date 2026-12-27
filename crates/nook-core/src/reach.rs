@@ -3,7 +3,7 @@
 //! A [`Reach`] is the list of the projects as they were when the task was made. It stays with the
 //! task, so a project that joins the group later is not added, and what a task read can be seen
 //! after the group is gone. A task without one reads only its own project, as nearly all do: only
-//! the agent of a group gives a task its own reach.
+//! the lead of a group, the agent that makes tasks for all of it, gives a task its own reach.
 //!
 //! The agent reads the clones of the other projects as they are, on whatever branch, with changes
 //! that are not committed. Nook switches and cleans nothing there. It looks at each of them right
@@ -37,6 +37,7 @@ use crate::project::group::GroupName;
 use crate::project::{Project, ProjectName, Registry};
 use crate::task::Task;
 use crate::task_git::dir_of;
+use crate::text::one_line;
 use crate::worktree::main_worktree;
 
 pub use event::{RepoChanged, RepoGiven, RepoMissing, ReposCompared, ReposGiven};
@@ -128,7 +129,7 @@ impl Reach {
         reader(agent).map(drop)
     }
 
-    /// Its projects and whose agent gave them to the task, in one line for people, after "reads".
+    /// Its projects and whose lead gave them to the task, in one line for people, after "reads".
     #[must_use]
     pub fn describe(&self) -> String {
         let labels: Vec<_> = { self.projects.iter() }
@@ -138,7 +139,7 @@ impl Reach {
             Some(group) => group.to_string(),
             None => "all projects".to_owned(),
         };
-        format!("{} · from the agent of {from}", labels.join(", "))
+        format!("{} · from the lead of {from}", labels.join(", "))
     }
 }
 
@@ -254,6 +255,8 @@ pub(crate) async fn look(
                 looked.repos.given.push(given);
             }
             Err(reason) => {
+                // It can have what Git said about that repository.
+                let reason = one_line(&reason);
                 tracing::warn!(project = %project.name, reason, "an agent starts without it");
                 looked.repos.missing.push(RepoMissing { project, reason });
             }
@@ -307,7 +310,8 @@ fn open(
     let given = RepoGiven {
         project: project.clone(),
         commit: seen.commit,
-        branch: seen.branch,
+        // The agent is told of it. What somebody wrote there must not change what that says.
+        branch: seen.branch.map(|branch| one_line(&branch)),
         is_changed: seen.is_changed,
         dir,
     };

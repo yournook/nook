@@ -1,6 +1,6 @@
 # What an agent can read
 
-A task reads [only its own project](../terminal-ui/reach.md), unless the agent of a group made it. These fields say which projects such a task reads, and what its agents found there.
+A task reads [only its own project](../terminal-ui/reach.md), unless the lead of a group made it. These fields say which projects such a task reads, and what its agents found there.
 
 `reach` is a field of [one task](../status-json.md#one-task), and null for a task that reads only its own project. It stays as it was when the task was made, also if the group changes or is gone:
 
@@ -42,4 +42,6 @@ An item of `missing` has a `reason` instead: why the agent did not get it, for p
 | `refs` | array | Each branch, tag, setting, and hook that changed, ordered by name. Each has `name`, `old`, and `new`, as [the subject of the type `ref`](judgment.md) has them. A stash that is gone has the name `refs/stash` and its commit in `old`, and there can be several. The name is `the checked out branch` if another one is checked out now. |
 | `files` | array | The paths of the changed files, relative to the root of the clone, ordered, at most 20. A file also counts if something else is staged. |
 | `more_files` | number | How many other files changed. |
-| `not_compared` | string or null | Why Nook does not know what changed, for people, or null if it does. The wording can change. If it is not null, `refs` and `files` are empty. |
+| `not_compared` | string or null | Why Nook does not know what else changed, for people, or null if it does. The wording can change. If it is not null, `files` is empty. So is `refs`, unless a setting or a hook changed: Nook [does not look at the files](../terminal-ui/reach.md#if-another-repository-changed) then, and `refs` has the settings, hooks, branches, and tags. |
+
+The names in `refs` and `files` are on one line. A line break is a space, and a control character is written as `\u{1b}`.

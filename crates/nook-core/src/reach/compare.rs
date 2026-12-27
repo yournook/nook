@@ -5,9 +5,15 @@
 //! that is checked out, the index, and every file that Git does not ignore. A file that is as it is
 //! committed is known by its commit. Of any other one, Nook reads the content.
 //!
+//! Git starts programs that the settings of a clone name, such as a filter, when it looks at the
+//! files. The agent may have set one, and it would run with the rights of Nook. So the settings are
+//! compared first, without starting anything. If one changed, Nook looks at the refs and at nothing
+//! else, and the rest is not known.
+//!
 //! What Nook did there itself is no difference: the branches of its tasks, by the same rule as in
-//! the repository of a task, and its fetches, which bring no tag and change no branch of the clone.
-//! A task that agents work on there has a worktree of its own, so no file of it is in the clone.
+//! the repository of a task, with the settings of these branches, and its fetches, which bring no
+//! tag and change no branch of the clone. A task that agents work on there has a worktree of its
+//! own, so no file of it is in the clone.
 //!
 //! All worktrees of a repository share its stashes, so a new one can be of a task there. It takes
 //! nothing away, and what it took out of the files of the clone is seen in the files. So only a
@@ -48,12 +54,19 @@ use crate::project::{ProjectName, Registry};
 use crate::refs::{self, Snapshot, differences, hash};
 use crate::store::EventStore;
 use crate::task::Task;
+use crate::task_git::dir_of;
 
 /// What a change of the branch that is checked out is called.
 const CHECKED_OUT: &str = "the checked out branch";
 
 /// What a stash that is gone is called.
 const STASH: &str = "refs/stash";
+
+/// What a change of the Git directory is called that Git takes for the clone.
+const GIT_DIR: &str = "the Git directory of the clone";
+
+/// Why only the settings and the refs are compared.
+const CAN_START: &str = "Git could start a program that a changed setting names";
 
 /// Up to this size, the content of a file is compared, and otherwise its size and its time.
 const READ_WHOLE: u64 = 1024 * 1024;
@@ -79,12 +92,32 @@ struct CloneState {
     /// The last event of its project before the rest was read, which tells the states that its
     /// tasks had.
     as_of: u64,
-    /// What each ref and each setting held, as in [`RefChange`].
+    /// What each setting held, as in [`RefChange`].
+    settings: BTreeMap<String, String>,
+    /// What each ref held, as in [`RefChange`].
     refs: BTreeMap<String, String>,
+    contents: Contents,
+}
+
+/// What Git says about a clone only while it can start what the settings there name.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+struct Contents {
+    /// The branch that is checked out, or the commit if there is none.
+    checked_out: String,
     /// The commit of each stash.
     stashes: BTreeSet<String>,
     /// Each file that is not as it is committed, with what tells its content from another one.
     files: BTreeMap<String, String>,
+}
+
+/// What is not as it was in a clone.
+#[derive(Debug, Default)]
+struct Changes {
+    /// The refs and settings.
+    refs: Vec<RefChange>,
+    files: Vec<String>,
+    /// Why nobody knows what else changed, if so.
+    not_compared: Option<String>,
 }
 
 /// Reads the clones that an agent is about to get. This blocks, at most for `limit`.
@@ -109,7 +142,11 @@ pub(crate) fn compare(nook: &NookDir, before: Vec<CloneRead>, limit: Duration) -
     });
     { compared.into_iter() }
         .filter_map(|(before, changes)| match changes {
-            Ok((refs, files)) => RepoChanged::new(before.repo, refs, files),
+            Ok(Changes {
+                refs,
+                files,
+                not_compared,
+            }) => RepoChanged::new(before.repo, refs, files, not_compared),
             Err(why) => Some(RepoChanged::unknown(before.repo, why)),
         })
         .collect()
@@ -163,13 +200,63 @@ impl CloneState {
         let as_of = EventStore::open(nook, name)?.last_seq()?;
         Ok(Self {
             as_of,
-            ..Self::look(&git_dir, &repo.dir)?
+            settings: read_settings(&git_dir, &repo.dir)?,
+            refs: refs::of_clone(&git_dir)?,
+            contents: Contents::read(&git_dir, &repo.dir)?,
         })
     }
 
-    /// The clone in `dir` as it is now, without the last event of its project.
-    fn look(git_dir: &Path, dir: &Path) -> Result<Self, Error> {
-        let mut refs = refs::read_clone(git_dir)?;
+    /// What is not as it was in this state of `repo`. A step that Nook takes there has as long as
+    /// `patience` to end.
+    ///
+    /// The settings come first. If one changed that is not only about a branch, the contents are
+    /// not read: Git would start what it names, such as a filter that the agent set.
+    fn changes(
+        &self,
+        nook: &NookDir,
+        repo: &RepoGiven,
+        patience: Duration,
+    ) -> Result<Changes, Error> {
+        let name = &repo.project.name;
+        let git_dir = git_dir(nook, name)?;
+        let mut refs = differences(&self.settings, &read_settings(&git_dir, &repo.dir)?);
+        let can_start = |change: &RefChange| refs::branch_of_setting(&change.name).is_none();
+        let not_compared = refs.iter().any(can_start);
+        refs.extend(differences(&self.refs, &refs::of_clone(&git_dir)?));
+        let mut files = Vec::new();
+        if !not_compared {
+            let now = Contents::read(&git_dir, &repo.dir)?;
+            refs.extend(self.contents.changed_refs(&now));
+            let changed = differences(&self.contents.files, &now.files).into_iter();
+            files.extend(changed.map(|file| file.name));
+            files.sort();
+        }
+        refs.sort();
+        if !refs.is_empty() {
+            let store = EventStore::open(nook, name)?;
+            let known = store.tasks_after(self.as_of)?;
+            let is_expected = |change: &RefChange, tasks: &[Task]| {
+                match refs::branch_of_setting(&change.name) {
+                    // Git sets these when the branch of a task is pushed or deleted.
+                    Some(branch) => tasks.iter().any(|task| task.branch == branch),
+                    None => Snapshot::is_expected(&known, change, tasks),
+                }
+            };
+            let lock = nook.project_lock(name);
+            let try_lock = || ProjectLock::try_acquire(&lock);
+            refs = unexplained(refs, is_expected, || store.tasks(), try_lock, patience)?;
+        }
+        Ok(Changes {
+            refs,
+            files,
+            not_compared: not_compared.then(|| CAN_START.to_owned()),
+        })
+    }
+}
+
+impl Contents {
+    /// Those of the clone in `dir` as they are now.
+    fn read(git_dir: &Path, dir: &Path) -> Result<Self, Error> {
         let stashes = read_stashes(git_dir)?;
         let options = [
             "--porcelain=v2",
@@ -183,49 +270,46 @@ impl CloneState {
         ];
         // Nothing is written there.
         let status = { git(dir, ["status"]).args(options) }.env("GIT_OPTIONAL_LOCKS", "0");
-        let (head, files) = read_status(&status.bytes()?, dir)?;
-        refs.insert(CHECKED_OUT.to_owned(), head);
+        let (checked_out, files) = read_status(&status.bytes()?, dir)?;
         Ok(Self {
-            as_of: 0,
-            refs,
+            checked_out,
             stashes,
             files,
         })
     }
 
-    /// The refs and settings, and the files, that are not as they were in this state of `repo`. A
-    /// step that Nook takes there has as long as `patience` to end.
-    fn changes(
-        &self,
-        nook: &NookDir,
-        repo: &RepoGiven,
-        patience: Duration,
-    ) -> Result<(Vec<RefChange>, Vec<String>), Error> {
-        let name = &repo.project.name;
-        let now = Self::look(&git_dir(nook, name)?, &repo.dir)?;
-        let files = differences(&self.files, &now.files).into_iter();
-        let mut files: Vec<_> = files.map(|file| file.name).collect();
-        files.sort();
-        let mut refs = differences(&self.refs, &now.refs);
+    /// The branch that is checked out, if that is another one `now`, and the stashes that are gone.
+    fn changed_refs(&self, now: &Self) -> Vec<RefChange> {
         // With its commit, `git stash apply` brings it back.
         let gone = self.stashes.difference(&now.stashes);
-        refs.extend(gone.map(|commit| RefChange {
+        let gone = gone.map(|commit| RefChange {
             name: STASH.to_owned(),
             old: Some(commit.clone()),
             new: None,
-        }));
-        refs.sort();
-        if !refs.is_empty() {
-            let store = EventStore::open(nook, name)?;
-            let known = store.tasks_after(self.as_of)?;
-            let is_expected =
-                |change: &RefChange, tasks: &[Task]| Snapshot::is_expected(&known, change, tasks);
-            let lock = nook.project_lock(name);
-            let try_lock = || ProjectLock::try_acquire(&lock);
-            refs = unexplained(refs, is_expected, || store.tasks(), try_lock, patience)?;
+        });
+        let mut changed: Vec<_> = gone.collect();
+        if self.checked_out != now.checked_out {
+            changed.push(RefChange {
+                name: CHECKED_OUT.to_owned(),
+                old: Some(self.checked_out.clone()),
+                new: Some(now.checked_out.clone()),
+            });
         }
-        Ok((refs, files))
+        changed
     }
+}
+
+/// The settings of the clone in `dir`, whose Git directory is `git_dir`, and which one Git takes
+/// there. Nothing that they name is started.
+fn read_settings(git_dir: &Path, dir: &Path) -> Result<BTreeMap<String, String>, Error> {
+    let mut settings = refs::settings_of_clone(git_dir)?;
+    // It can be named by a file in `dir`, and another one has other settings.
+    let taken = dir_of(dir, "--git-dir")?;
+    let taken = taken
+        .canonicalize()
+        .map_err(|error| Error::failed(format!("cannot look at {}", taken.display()), error))?;
+    settings.insert(GIT_DIR.to_owned(), taken.display().to_string());
+    Ok(settings)
 }
 
 /// The Git directory of the project `name`.

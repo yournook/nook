@@ -117,8 +117,8 @@ pub(crate) struct History {
     /// the task since. A later run keeps what such an agent did.
     pub(crate) unheard: Vec<(u32, AgentUnheard)>,
     /// The clones of other projects that changed while an agent could read them, or of which that
-    /// is not known, each with its run. A task that needs a review shows them, so whatever a person
-    /// does then settles them. Until it does, a retry or a recheck keeps them.
+    /// is not known, each with its run, as long as no person has decided about the task since. A
+    /// recheck, an update, or a conversation is no decision.
     pub(crate) others_changed: Vec<(u32, RepoChanged)>,
     /// Those that the last agent could read and that were not compared since.
     pub(crate) uncompared: Vec<RepoGiven>,
@@ -569,11 +569,8 @@ impl History {
     }
 
     fn change_state(&mut self, mut change: StateChanged) {
-        match change.from {
-            TaskState::Running => self.miss_compared(),
-            // Only a person takes it further from there.
-            TaskState::NeedsReview => self.others_changed.clear(),
-            _ => {}
+        if change.from == TaskState::Running {
+            self.miss_compared();
         }
         if change.starts_run() {
             self.start_run(&change);
@@ -620,6 +617,7 @@ impl History {
             self.found.decision.clone_from(&change.decision);
             self.unread_notes.clear();
             self.unheard.clear();
+            self.others_changed.clear();
         }
         for limit in &change.more_time {
             self.limits.retain(|earlier| earlier.name != limit.name);

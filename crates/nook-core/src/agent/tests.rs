@@ -72,7 +72,7 @@ async fn work(
                 ready(unchanged),
             );
             if let Some(host) = host.take() {
-                let (cancel, left) = (cancel.as_mut(), ready(left));
+                let (cancel, left) = (cancel.as_mut(), |_| ready(left));
                 let ended = converse(supervisor, store, to_start, host, cancel, left, unchanged);
                 return ended.await;
             }

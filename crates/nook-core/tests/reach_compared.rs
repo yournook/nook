@@ -16,7 +16,9 @@ use nook_core::store::EventStore;
 use nook_core::supervisor::Supervisor;
 use nook_core::task::{Task, TaskState};
 use nook_core::transition::Trigger;
-use nook_test_support::{AgentScript, FakeAgent, SilentFile, Step, TempHome, TestRepo, waiter};
+use nook_test_support::{
+    AgentScript, FakeAgent, SilentFile, Step, TempHome, TestRepo, run_until_stopped, waiter,
+};
 use tokio::task::LocalSet;
 use tokio::time::{sleep, timeout};
 
@@ -204,11 +206,11 @@ async fn whatever_an_agent_changes_in_another_repository_holds_its_task_for_a_pe
         ),
         (
             |api| vec![git(api, &["config", "a.b", "c"])],
-            "(config a.b changed)",
+            "(config a.b changed; the rest is not known, because ",
         ),
         (
             |api| vec![write(api, ".git/hooks/pre-commit", "#!/bin/sh\n")],
-            "(hooks/pre-commit changed)",
+            "(hooks/pre-commit changed; the rest is not known, because ",
         ),
     ];
     let local = LocalSet::new();
@@ -245,20 +247,22 @@ async fn an_ignored_file_in_another_repository_holds_no_task() {
     assert_eq!(fixture.signals(), [""; 0]);
 }
 
-/// The second agent writes the same again, so nothing is different after it.
+/// Checks alone decide nothing. After the decision, the second agent writes the same again, so
+/// nothing is different after it.
 #[tokio::test]
 async fn a_person_decides_only_once_about_a_change_in_another_repository() {
     let fixture = Fixture::new(|api, _| vec![write(api, "file", "new\n")]);
     fixture.run().await;
-    assert_eq!(fixture.signals().len(), 1);
+    let signals = fixture.signals();
+    assert_eq!(signals.len(), 1);
     // Nook has put nothing back.
     let file = std::fs::read_to_string(fixture.api.path().join("file"));
     assert_eq!(file.unwrap(), "new\n");
 
-    // The task still needs a review, because this agent never told Nook anything.
     let rechecked = fixture.recheck().await;
     assert_eq!(rechecked.state, TaskState::NeedsReview);
-    assert_eq!(fixture.signals(), [""; 0], "{}", rechecked.reason);
+    assert_eq!(fixture.signals(), signals, "{}", rechecked.reason);
+    // The task still needs a review, because this agent never told Nook anything.
     let reason = "do it again".to_owned();
     fixture.decide(Verdict::Rejected { reason }).await;
     let again = fixture.run().await;
@@ -307,8 +311,10 @@ async fn a_repository_that_cannot_be_compared_holds_the_task_and_hides_no_other(
 async fn what_a_stopped_agent_changed_is_found_and_holds_the_task_after_a_retry() {
     let fixture = Fixture::new(|api, _| {
         // The second agent finds the file and ends.
-        let stays = "if [ ! -e file.was ]; then touch file.was; touch waits; \
-                     while :; do sleep 0.05; done; fi";
+        let stays = format!(
+            "if [ ! -e file.was ]; then touch file.was; touch waits; {}; fi",
+            run_until_stopped()
+        );
         vec![
             write(api, "file", "new\n"),
             Step::git(&["-c", &format!("alias.stays=!{stays}"), "stays"]),
@@ -335,27 +341,20 @@ async fn what_a_stopped_agent_changed_is_found_and_holds_the_task_after_a_retry(
     );
 }
 
-/// As on a network disk that is gone: Git waits in a filter of the clone, after it has made
-/// `asked`.
+/// As on a network disk that is gone: Git waits in a filter that the clone always had.
 #[tokio::test]
 async fn a_stop_ends_a_comparison_that_does_not_end_and_a_person_knows_that() {
     let silent_home = TempHome::new();
     let silent = SilentFile::new(silent_home.path().join("silent"));
-    let asked = silent_home.path().join("asked");
-    let filter = format!(
-        "touch '{}'; cat '{}'",
-        asked.display(),
-        silent.path().display()
-    );
     let fixture = Fixture::new(|api, _| {
         vec![
-            git(api, &["config", "filter.wait.clean", &filter]),
-            write(api, ".git/info/attributes", "file filter=wait\n"),
+            write(silent_home.path(), "silent.slow", ""),
             write(api, "file", "new\n"),
         ]
     });
+    silent.hold_up(&fixture.api);
     fixture.start().await;
-    wait_for(&asked).await;
+    wait_for(&silent.asked()).await;
 
     let stopped = fixture.scheduler.stop(&fixture.app, fixture.task.id);
     // Much shorter than the limit of a look.

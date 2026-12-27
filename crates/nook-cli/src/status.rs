@@ -527,6 +527,8 @@ fn signal_rows(details: &TaskDetails, signals: &[Signal]) -> Vec<[String; 2]> {
                 _ => Vec::new(),
             };
             let detail = match &signal.subject {
+                // It names all of that itself.
+                Some(Subject::Repository(_)) => signal.detail.clone(),
                 Some(subject) if below.is_empty() => format!("{subject}: {}", signal.detail),
                 _ => signal.detail.clone(),
             };

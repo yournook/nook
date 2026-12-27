@@ -5,13 +5,13 @@
 //! them to say whose change it is.
 
 use super::Facts;
-use crate::event::{Signal, SignalKind};
+use crate::event::{Signal, SignalKind, Subject};
 
 pub(super) fn detect(facts: &Facts<'_>) -> Vec<Signal> {
     { facts.others_changed.iter() }
         .map(|(run, repo)| Signal {
             kind: SignalKind::OtherRepositoryChanged,
-            subject: None,
+            subject: Some(Subject::Repository(repo.in_short(*run))),
             detail: repo.describe(*run),
         })
         .collect()

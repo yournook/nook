@@ -1,5 +1,6 @@
 //! The clones of other projects that an agent could read when its daemon was gone.
 
+use std::fs;
 use std::time::Duration;
 
 use nook_test_support::{SilentFile, TestRepo};
@@ -31,11 +32,23 @@ impl Fixture {
 
     /// The same before the agent has started.
     fn about_to_read() -> (Self, TestRepo) {
+        let (mut fixture, api) = Self::new_reader();
+        fixture.read(&api);
+        (fixture, api)
+    }
+
+    /// The same before Nook has looked at `api`.
+    fn new_reader() -> (Self, TestRepo) {
         let mut fixture = Self::new(false);
         let api = TestRepo::init(fixture.home.path().join("api"));
         api.write("file", "old\n").commit("a commit");
         fixture.home.register_project("api", api.path());
         fixture.start_agent();
+        (fixture, api)
+    }
+
+    /// Looks at `api` for the agent, and keeps and records that.
+    fn read(&mut self, api: &TestRepo) {
         let given = RepoGiven {
             project: Reached {
                 name: "api".parse().unwrap(),
@@ -46,14 +59,13 @@ impl Fixture {
             branch: Some("main".to_owned()),
             is_changed: false,
         };
-        let read = compare::read(&fixture.nook, vec![given.clone()], LIMIT);
-        fixture.store.keep_others(fixture.id, &read).unwrap();
+        let read = compare::read(&self.nook, vec![given.clone()], LIMIT);
+        self.store.keep_others(self.id, &read).unwrap();
         let repos = ReposGiven {
             given: vec![given],
             missing: Vec::new(),
         };
-        fixture.store.record_repos(fixture.id, repos).unwrap();
-        (fixture, api)
+        self.store.record_repos(self.id, repos).unwrap();
     }
 
     /// The files that changed for each clone that a person has to look at, or why that is not
@@ -97,11 +109,12 @@ fn what_an_agent_changed_in_another_repository_is_found_by_the_next_daemon() {
 /// Somebody waits for the start of Nook, so a disk that does not answer holds it up only once.
 #[test]
 fn the_tasks_of_one_start_share_the_time_for_the_other_repositories() {
-    let (mut fixture, api) = Fixture::reading();
+    let (mut fixture, api) = Fixture::new_reader();
     let silent = SilentFile::new(fixture.home.path().join("silent"));
-    let waits = format!("cat '{}'", silent.path().display());
-    api.git(&["config", "filter.wait.clean", &waits]);
-    api.write(".git/info/attributes", "file filter=wait\n");
+    silent.hold_up(&api);
+    fixture.read(&api);
+    fixture.record_process();
+    fs::write(silent.slow(), "").unwrap();
     api.write("file", "new\n");
     fixture.patience.set(Duration::from_millis(200));
     fixture.settle();

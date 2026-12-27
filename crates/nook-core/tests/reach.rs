@@ -257,7 +257,7 @@ async fn a_retry_reads_the_same_projects_as_they_are_then_also_without_the_group
 
     assert_eq!(task.reach, Some(reach.clone()));
     // Nobody knows in which order a test added them.
-    assert_eq!(reach.describe(), "api, app · from the agent of shop");
+    assert_eq!(reach.describe(), "api, app · from the lead of shop");
     let seen = |repos: &ReposGiven| repos.given[0].seen();
     let seen: Vec<_> = fixture.repos_given(&task).iter().map(seen).collect();
     let at = |branch| format!("at commit {} on the branch {branch}", api.head());

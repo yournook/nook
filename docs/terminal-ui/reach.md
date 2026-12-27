@@ -2,14 +2,14 @@
 
 A task reads only its own project. Nook gives its agent no other repository, and you cannot choose one, neither in the dialog for a new task nor with `nook run`.
 
-One kind of task is to read more: one that the agent of a [group](groups.md) makes reads the other projects of the group too. **There is no agent of a group yet,** so no task of yours reads another project so far. This page says how it works once there is one.
+One kind of task is to read more: one that the lead of a [group](groups.md) makes reads the other projects of the group too. A **lead** is the agent of a whole project or of a whole group. It answers questions about all of it and makes tasks for other agents. **There is no lead yet,** so no task of yours reads another project so far. This page says how it works once there is one.
 
 ## In the details of such a task
 
-The first row says which projects it reads, and whose agent made it:
+The first row says which projects it reads, and whose lead made it:
 
 ```text
-reads app, api · from the agent of shop
+reads app, api · from the lead of shop
 ```
 
 - **The list is from when the task was made.** A project that joins the group later is not added, and the row stays when the group is gone.
@@ -56,12 +56,15 @@ Nook reads each clone right before the agent starts and compares it right after 
 the clone of api in /src/api is not as it was before the agent of run 1 (src/main.rs); Nook does not know whether that was the agent or somebody else, and undid nothing
 ```
 
+In the dialog that approves the task, the same is one short line, such as `api: src/main.rs` or `api: branch main, tag v2 and 3 more`.
+
 **You may have done that yourself,** because you can work in your clone at any time. Nook cannot tell who did it, and it changes nothing there.
 
 - **If it was you, or if it is fine,** approve the task. That is all you have to do.
 - **If it was the agent,** undo it in that clone, and then decide about the task as always.
-- **You are asked once.** After you have approved, rejected, or checked again a task that shows the change, or let its agent go on, the same change does not hold it again. Only a new one does. If the task failed before it could show you the change, it shows it once it gets to Needs review.
+- **You are asked until you decide, and then not again.** Only an approval or a rejection ends it. Checking the task again, updating it, or talking to its agent does not, so the task does not pass by itself after that. Once you have decided, the same change does not hold the task again. Only a new one does.
 - `nook status <id>` keeps the change of each run, also for a task that failed.
+- **It is no sign that the agent worked.** If an agent fails and did nothing in its own worktree, the next one is asked the same again, whatever changed elsewhere.
 
 These count:
 
@@ -69,19 +72,25 @@ These count:
 - what is staged, and which branch or commit is checked out,
 - a branch, a tag, or a note, so also a commit of yours and a `git pull` that moves your branch,
 - a stash that is gone. The signal has its commit, and `git stash apply <commit>` brings it back,
-- a setting of the repository, a hook, or a pattern in `.git/info`.
+- a setting of the repository, a hook, or a pattern in `.git/info`, and
+- what a branch follows (`branch.*` in `.git/config`), because `git pull` goes by that.
 
-These do not count:
+These do not count, so Nook does not see them, whoever did it:
 
-- what Nook does there itself: the branches of the tasks of that project, and what it fetches. Only if one step takes very long, such as the teardown of a large worktree for more than 30 seconds, can the branch of that task count,
+- the branch of a task of that project, if the task ran or was closed meanwhile. Only if one step of Nook takes very long, such as the teardown of a large worktree for more than 30 seconds, can that branch count,
+- what the branch of any task of that project follows, also long after the task,
+- the files in the worktrees of those tasks, and in any other worktree of that repository than your clone,
+- what a fetch brings, such as `origin/main`, unless it is a new tag,
 - a new stash, because the tasks of that project have the same stashes as your clone. What it took out of your files counts,
-- a `git fetch` by anybody, unless it brings a new tag,
 - ignored files, because builds, editors, and servers write them all the time,
 - files inside a submodule or inside another repository there, but another commit of a submodule counts,
-- a file that you told Git to take for unchanged, with `--assume-unchanged` or `--skip-worktree`, and
+- a file that Git was told to take for unchanged, with `--assume-unchanged` or `--skip-worktree`,
+- your own Git settings, such as `~/.gitconfig`, and
 - what somebody changed and changed back before the agent ended.
 
 A file of more than 1 MiB that is not committed as it is counts as changed if its size or its time is another one. Nook does not read all of it.
+
+**If a setting or a hook changed, Nook does not look at the files,** the stashes, and which branch is checked out. Git runs the programs that a setting names when it reads the files, and nobody knows who named them. The signal then has the settings, branches, and tags that changed, and says that the rest is not known. Look with `git status` once you know that the settings are fine. What a branch follows names no program, so Nook goes on after that.
 
 **If Nook cannot find out whether a clone changed, that holds the task too,** and the signal says why. That is so if
 

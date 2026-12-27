@@ -13,9 +13,9 @@ use crate::config::event::samples::sample_config;
 use crate::earlier::event::samples::{sample_built_on, sample_conflict};
 use crate::earlier::event::{BuiltOn, Update, UpdateConflict};
 use crate::event::{
-    AgentPrompted, AgentUnheard, CheckOutcome, CheckResult, CommitRecorded, CopiedFile, Event,
-    OperationRefused, ProcessGroupStarted, PullRequest, Retry, SessionReported, StateChanged,
-    TaskCreated, WorktreeCreated, WorktreePrepared,
+    AgentPrompted, AgentUnheard, CheckOutcome, CheckResult, CommitRecorded, CopiedFile, Decider,
+    Decision, Event, OperationRefused, ProcessGroupStarted, PullRequest, Retry, SessionReported,
+    StateChanged, TaskCreated, Verdict, WorktreeCreated, WorktreePrepared,
 };
 use crate::fix::Fault;
 use crate::operation::{Operation, Refusal};
@@ -818,8 +818,8 @@ fn compared(changed: Vec<RepoChanged>) -> Event {
 }
 
 #[test]
-fn what_changed_in_another_repository_is_kept_until_a_task_that_shows_it_goes_on() {
-    use TaskState::{Error, Failed, NeedsReview, Running, Verifying};
+fn what_changed_in_another_repository_is_kept_until_a_person_decides() {
+    use TaskState::{Error, Failed, NeedsReview, Preparing, Running, Verifying};
     let runs = |events: &[Event]| -> Vec<u32> {
         let found = history(events.to_vec()).others_changed;
         found.into_iter().map(|(run, _)| run).collect()
@@ -831,7 +831,7 @@ fn what_changed_in_another_repository_is_kept_until_a_task_that_shows_it_goes_on
     events.extend([
         step(Running, Trigger::AgentFailed),
         again(Error, Trigger::Retry, None),
-        step(TaskState::Preparing, Trigger::PreparationSucceeded),
+        step(Preparing, Trigger::PreparationSucceeded),
         Event::ReposGiven(sample_repos()),
         started(8),
         compared(sample_changed()[..1].to_vec()),
@@ -842,15 +842,57 @@ fn what_changed_in_another_repository_is_kept_until_a_task_that_shows_it_goes_on
     ]);
     assert_eq!(runs(&events), [1, 1, 2]);
 
-    for trigger in [
-        Trigger::Approve,
-        Trigger::Reject,
-        Trigger::Recheck,
-        Trigger::Fix,
-        Trigger::Talk,
+    // Nor does a person decide with any of these, after which the checks look at it again.
+    let runs_again = |trigger, compared: Event, ends: StateChanged| {
+        vec![
+            again(NeedsReview, trigger, None),
+            step(Preparing, Trigger::PreparationSucceeded),
+            Event::ReposGiven(sample_repos()),
+            started(9),
+            compared,
+            Event::StateChanged(ends),
+        ]
+    };
+    let found = || changed(Verifying, Trigger::SignalsFound);
+    let nothing_happened = StateChanged::back_to(found());
+    let worked = || changed(Running, Trigger::AgentSucceeded);
+    let recheck = || vec![step(NeedsReview, Trigger::Recheck)];
+    let nothing = || compared(Vec::new());
+    for (ways, more) in [
+        (recheck(), vec![]),
+        (runs_again(Trigger::Update, nothing(), worked()), vec![]),
+        (runs_again(Trigger::Fix, nothing(), worked()), vec![]),
+        (
+            runs_again(Trigger::Talk, nothing(), nothing_happened),
+            recheck(),
+        ),
     ] {
         let mut then = events.clone();
-        then.push(step(NeedsReview, trigger));
+        then.extend(ways.clone());
+        then.extend(more);
+        assert_eq!(runs(&then), [1, 1, 2], "{ways:?}");
+        then.push(Event::StateChanged(found()));
+        assert_eq!(runs(&then), [1, 1, 2], "{ways:?}");
+    }
+
+    for (trigger, verdict) in [
+        (Trigger::Approve, Verdict::Approved { reason: None }),
+        (
+            Trigger::Reject,
+            Verdict::Rejected {
+                reason: "no".to_owned(),
+            },
+        ),
+    ] {
+        let mut then = events.clone();
+        then.push(Event::StateChanged(StateChanged {
+            decision: Some(Decision {
+                by: Decider::User,
+                commit: "c0ffee".to_owned(),
+                verdict,
+            }),
+            ..changed(NeedsReview, trigger)
+        }));
         assert_eq!(runs(&then), Vec::<u32>::new(), "{trigger}");
         // What the runs found stays to be read.
         let kept: Vec<_> = { history(then).agent_runs.into_iter() }

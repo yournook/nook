@@ -176,7 +176,13 @@ impl Case {
                 };
                 let unchanged = ready(unchanged);
                 if let Some(host) = host.take() {
-                    let left = ready(left.take().unwrap());
+                    let left = left.take().unwrap();
+                    let left = |may_go_back: bool| {
+                        ready(match left {
+                            Left::Back(_) if !may_go_back => Left::NothingKnown,
+                            left => left,
+                        })
+                    };
                     let ended = converse(
                         &supervisor,
                         &mut store,
@@ -301,16 +307,12 @@ async fn a_conversation_without_a_word_goes_back_only_if_the_other_projects_are_
     }
 }
 
-/// Only a change that is known shows that the agent did something. If it did nothing, the next one
-/// gets the prompt again, and Codex often cannot say whether it did.
+/// A person can have saved a file in another clone while Codex could not log in, and Codex often
+/// cannot say whether it got the prompt. Only what happened in its own worktree shows that.
 #[tokio::test]
-async fn an_agent_that_failed_got_its_prompt_if_it_changed_another_repository() {
+async fn an_agent_that_failed_gets_its_prompt_again_although_another_repository_changed() {
     for talks in [false, true] {
-        for (does, undelivered) in [
-            (Does::Nothing, &["a"][..]),
-            (Does::Write, &[]),
-            (Does::Break, &["a"]),
-        ] {
+        for does in [Does::Nothing, Does::Write, Does::Break] {
             let case = Case {
                 kind: "codex",
                 talks,
@@ -319,9 +321,11 @@ async fn an_agent_that_failed_got_its_prompt_if_it_changed_another_repository() 
                 exit: 1,
                 ..CLAUDE
             };
-            let (task, history) = case.ends(Left::NothingKnown, None).await;
-            assert_eq!(task.state, TaskState::Error, "{}", task.reason);
-            assert_eq!(history.undelivered.prompts(), undelivered, "{case:?}");
+            for (left, undelivered) in [(Left::NothingKnown, &["a"][..]), (Left::Changes, &[])] {
+                let (task, history) = case.ends(left, None).await;
+                assert_eq!(task.state, TaskState::Error, "{}", task.reason);
+                assert_eq!(history.undelivered.prompts(), undelivered, "{case:?}");
+            }
         }
     }
 }

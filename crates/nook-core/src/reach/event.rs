@@ -6,9 +6,10 @@ use serde::{Deserialize, Serialize};
 
 use super::Reached;
 use crate::Error;
-use crate::event::{Event, RefChange};
+use crate::event::{ChangedRepository, Event, RefChange};
 use crate::store::EventStore;
 use crate::task::TaskId;
+use crate::text::one_line;
 
 /// The data of [`Event::ReposGiven`]: the repositories of the other projects of a
 /// [`Reach`](super::Reach), as Nook found them right before an agent got its text. Recorded in
@@ -57,6 +58,9 @@ pub struct ReposCompared {
 
 /// A repository that is not as it was before an agent started that could read it, or of which Nook
 /// does not know that. It is not known who changed it.
+///
+/// The names in it are from another repository, and are given to people and to agents. So each is on
+/// one line and without control characters.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RepoChanged {
     #[serde(flatten)]
@@ -69,7 +73,8 @@ pub struct RepoChanged {
     pub files: Vec<String>,
     /// How many others there are.
     pub more_files: usize,
-    /// Why it is not known what changed, for a person, without a full stop. The rest is empty then.
+    /// Why it is not known what else changed, for a person, without a full stop. If there are
+    /// `refs` all the same, one of them is a setting because of which Nook did not look further.
     pub not_compared: Option<String>,
 }
 
@@ -77,52 +82,42 @@ pub struct RepoChanged {
 const MOST_NAMED: usize = 20;
 
 impl RepoChanged {
-    /// The change of `repo` to these `refs` and `files`, or `None` if there is none.
+    /// The change of `repo` to these `refs` and `files`, and `not_compared` says why nobody knows
+    /// the rest, if so. `None` if there is nothing of that.
     pub(super) fn new(
         repo: RepoGiven,
         refs: Vec<RefChange>,
-        mut files: Vec<String>,
+        files: Vec<String>,
+        not_compared: Option<String>,
     ) -> Option<Self> {
-        let more_files = files.len().saturating_sub(MOST_NAMED);
-        files.truncate(MOST_NAMED);
-        let is_changed = !refs.is_empty() || !files.is_empty();
-        is_changed.then_some(Self {
+        if refs.is_empty() && files.is_empty() && not_compared.is_none() {
+            return None;
+        }
+        let clean = |text: String| one_line(&text);
+        let refs = refs.into_iter().map(|change| RefChange {
+            name: clean(change.name),
+            old: change.old.map(clean),
+            new: change.new.map(clean),
+        });
+        Some(Self {
             project: repo.project,
             dir: repo.dir,
-            refs,
-            files,
-            more_files,
-            not_compared: None,
+            refs: refs.collect(),
+            more_files: files.len().saturating_sub(MOST_NAMED),
+            files: files.into_iter().take(MOST_NAMED).map(clean).collect(),
+            not_compared: not_compared.map(clean),
         })
     }
 
     /// `repo`, of which nobody knows what changed, because of `why`.
     pub(crate) fn unknown(repo: RepoGiven, why: String) -> Self {
-        Self {
-            project: repo.project,
-            dir: repo.dir,
-            refs: Vec::new(),
-            files: Vec::new(),
-            more_files: 0,
-            not_compared: Some(why),
-        }
+        Self::new(repo, Vec::new(), Vec::new(), Some(why)).expect("this is something")
     }
 
-    /// Whether it is known that something changed.
-    pub(crate) fn is_known(&self) -> bool {
-        self.not_compared.is_none()
-    }
-
-    /// What a person has to know about it, for the agent of the run `run`.
+    /// What a person has to know about it, for the agent of the run `run`, on one line.
     #[must_use]
     pub fn describe(&self, run: u32) -> String {
         let (label, dir) = (&self.project.label, self.dir.display());
-        if let Some(why) = &self.not_compared {
-            return format!(
-                "Nook could not find out whether the clone of {label} in {dir} is as it was before \
-                 the agent of run {run}: {why}"
-            );
-        }
         let refs = self.refs.iter().map(ToString::to_string);
         let mut listed: Vec<_> = refs.take(MOST_NAMED).collect();
         listed.extend(self.files.iter().cloned());
@@ -130,11 +125,48 @@ impl RepoChanged {
         if more > 0 {
             listed.push(format!("and {more} more"));
         }
-        format!(
-            "the clone of {label} in {dir} is not as it was before the agent of run {run} ({}); \
-             Nook does not know whether that was the agent or somebody else, and undid nothing",
-            listed.join(", ")
-        )
+        let changed = listed.join(", ");
+        let rest = match &self.not_compared {
+            Some(why) if listed.is_empty() => {
+                return one_line(&format!(
+                    "Nook could not find out whether the clone of {label} in {dir} is as it was \
+                     before the agent of run {run}: {why}"
+                ));
+            }
+            Some(why) => format!("; the rest is not known, because {why}"),
+            None => String::new(),
+        };
+        one_line(&format!(
+            "the clone of {label} in {dir} is not as it was before the agent of run {run} \
+             ({changed}{rest}); Nook does not know whether that was the agent or somebody else, \
+             and undid nothing"
+        ))
+    }
+
+    /// The same as [`describe`](Self::describe) in the fewest words.
+    #[must_use]
+    pub fn in_short(&self, run: u32) -> ChangedRepository {
+        let refs = self.refs.iter().map(|change| {
+            let name = &change.name;
+            if let Some(branch) = name.strip_prefix("refs/heads/") {
+                format!("branch {branch}")
+            } else if let Some(tag) = name.strip_prefix("refs/tags/") {
+                format!("tag {tag}")
+            } else {
+                name.clone()
+            }
+        });
+        let mut changed: Vec<_> = refs.chain(self.files.iter().cloned()).collect();
+        let more = changed.len().saturating_sub(MOST_NAMED) + self.more_files;
+        changed.truncate(MOST_NAMED);
+        ChangedRepository {
+            run,
+            project: self.project.name.clone(),
+            label: one_line(&self.project.label),
+            changed,
+            more,
+            is_complete: self.not_compared.is_none(),
+        }
     }
 }
 
@@ -221,7 +253,7 @@ pub(crate) mod samples {
         let files = vec!["notes.txt".to_owned()];
         let changed = RepoChanged {
             more_files: 2,
-            ..RepoChanged::new(given.clone(), vec![moved], files).unwrap()
+            ..RepoChanged::new(given.clone(), vec![moved], files, None).unwrap()
         };
         let why = "it took longer than 60s to look at it".to_owned();
         vec![changed, RepoChanged::unknown(given.clone(), why)]

@@ -1701,6 +1701,21 @@ $ nook status 9 --json
           ]
         },
         "detail": "about two refs"
+      },
+      {
+        "kind": "nothing_changed",
+        "subject": {
+          "type": "repository",
+          "run": 1,
+          "project": "api",
+          "label": "api",
+          "changed": [
+            "branch main"
+          ],
+          "more": 2,
+          "is_complete": true
+        },
+        "detail": "about another repository"
       }
     ],
     "decision": null,
@@ -1913,6 +1928,21 @@ $ nook status 10 --json
           ]
         },
         "detail": "about two refs"
+      },
+      {
+        "kind": "nothing_changed",
+        "subject": {
+          "type": "repository",
+          "run": 1,
+          "project": "api",
+          "label": "api",
+          "changed": [
+            "branch main"
+          ],
+          "more": 2,
+          "is_complete": true
+        },
+        "detail": "about another repository"
       }
     ],
     "decision": {
@@ -2130,6 +2160,21 @@ $ nook status 11 --json
           ]
         },
         "detail": "about two refs"
+      },
+      {
+        "kind": "nothing_changed",
+        "subject": {
+          "type": "repository",
+          "run": 1,
+          "project": "api",
+          "label": "api",
+          "changed": [
+            "branch main"
+          ],
+          "more": 2,
+          "is_complete": true
+        },
+        "detail": "about another repository"
       }
     ],
     "decision": {

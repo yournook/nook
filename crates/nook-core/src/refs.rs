@@ -74,6 +74,13 @@ const DEFAULT_BRANCH: &str = "the default branch";
 const WORKTREE_CONFIG: &str = "worktree config";
 const COMMONDIR: &str = "commondir";
 
+/// The files with the configuration that a clone has. The names of the settings in them begin with
+/// that.
+const CONFIGS: [&str; 2] = ["config", "config.worktree"];
+
+/// How the keys of the settings begin that are about branches.
+const BRANCHES: &str = "branch.";
+
 /// The setting that names the commits whose parents Git leaves out.
 const SHALLOW: &str = "shallow";
 
@@ -94,7 +101,10 @@ impl GitSettings {
     ///
     /// Fails if git cannot read the configuration or a file cannot be read.
     pub fn read(git: &TaskGit) -> Result<Self, Error> {
-        read_settings(git.common_dir(), git.git_dir()).map(Self)
+        // Git writes this section itself when it creates, pushes, or deletes a branch, and nothing
+        // in it changes what is committed or run.
+        let counts = |key: &str| !key.starts_with(BRANCHES);
+        read_settings(git.common_dir(), git.git_dir(), counts).map(Self)
     }
 
     /// Fails if the worktree of `git` has other settings now.
@@ -416,18 +426,31 @@ fn read_refs(repo: &Path) -> Result<BTreeMap<String, String>, Error> {
     Ok(refs)
 }
 
-/// The refs that hold work in the clone of another project, and the settings in its Git directory
-/// `common`, as [`RefChange`] has them.
+/// The refs that hold work in the clone of another project, whose Git directory is `common`, as
+/// [`RefChange`] has them.
+pub(crate) fn of_clone(common: &Path) -> Result<BTreeMap<String, String>, Error> {
+    list_refs(common, &OF_CLONE)
+}
+
+/// The settings of the clone of another project, whose Git directory is `common`, as [`RefChange`]
+/// has them, with those [of its branches](branch_of_setting). Nothing that they name is started.
 ///
 /// Which commits a shallow clone has is left out, because a fetch of Nook can change it.
-pub(crate) fn read_clone(common: &Path) -> Result<BTreeMap<String, String>, Error> {
-    let mut all = list_refs(common, &OF_CLONE)?;
+pub(crate) fn settings_of_clone(common: &Path) -> Result<BTreeMap<String, String>, Error> {
+    let mut settings = read_settings(common, common, |_| true)?;
     // The settings of the clone alone would be there twice, because its files are in its first
     // worktree.
-    let counts = |name: &str| name != SHALLOW && !name.starts_with(WORKTREE_CONFIG);
-    let settings = read_settings(common, common)?.into_iter();
-    all.extend(settings.filter(|(name, _)| counts(name)));
-    Ok(all)
+    settings.retain(|name, _| name != SHALLOW && !name.starts_with(WORKTREE_CONFIG));
+    Ok(settings)
+}
+
+/// The branch that the setting `name` of a clone is about, if it is about one, such as what `git pull`
+/// follows. Git starts no program because of such a setting when it looks at the files.
+pub(crate) fn branch_of_setting(name: &str) -> Option<&str> {
+    let in_file = |file: &str| name.strip_prefix(file)?.strip_prefix(' ');
+    let key = CONFIGS.into_iter().find_map(in_file)?;
+    let (branch, _) = key.strip_prefix(BRANCHES)?.rsplit_once('.')?;
+    Some(branch)
 }
 
 /// The refs of `repo` that match one of `patterns` with what they hold, as in [`RefChange`].
@@ -456,8 +479,12 @@ fn list_refs(repo: &Path, patterns: &[&str]) -> Result<BTreeMap<String, String>,
 
 /// The settings in `common`, the Git directory that the worktrees of a repository share,
 /// and in `own`, that of one of them. Each has a hash of its value, and a name without
-/// logins.
-fn read_settings(common: &Path, own: &Path) -> Result<BTreeMap<String, String>, Error> {
+/// logins. Those of the configuration are only the keys that `counts` holds for.
+fn read_settings(
+    common: &Path,
+    own: &Path,
+    counts: impl Fn(&str) -> bool,
+) -> Result<BTreeMap<String, String>, Error> {
     let mut settings = BTreeMap::new();
     for (file, path) in [
         ("config", common.join("config")),
@@ -472,9 +499,7 @@ fn read_settings(common: &Path, own: &Path) -> Result<BTreeMap<String, String>, 
         let mut values: BTreeMap<String, String> = BTreeMap::new();
         for entry in git(common, args).entries()? {
             let key = entry.lines().next().unwrap_or_default();
-            // Git writes this section itself when it creates, pushes, or deletes
-            // a branch, and nothing in it changes what is committed or run.
-            if !key.starts_with("branch.") {
+            if counts(key) {
                 // As in `url.https://<token>@github.com/.insteadOf`. Keys that differ only
                 // in the login share a hash, which still holds each of them.
                 let name = format!("{file} {}", without_logins(key));

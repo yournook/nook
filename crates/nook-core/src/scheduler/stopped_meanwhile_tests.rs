@@ -57,6 +57,11 @@ struct Fixture {
 impl Fixture {
     /// Its task has no worktree yet, and starts with a retry.
     fn new() -> Self {
+        Self::with_task(false)
+    }
+
+    /// The same with a task that is a conversation if it is `interactive`.
+    fn with_task(interactive: bool) -> Self {
         let home = TempHome::new();
         let at = |name: &str| format!("'{}'", home.path().join(name).display());
         let waits = |name| format!("echo > {}; cat {}", at(&format!("{name}-waits")), at(name));
@@ -64,9 +69,11 @@ impl Fixture {
         let text = format!(
             "#!/bin/sh\ncase \"$*\" in *--resume*)\n{}\n\
              echo 'No conversation found with session ID: {SESSION}' >&2\nexit 1;; esac\n\
-             echo x >> {}\n[ ! -e {} ]\n",
+             echo x >> {}\n[ ! -e {} ] || echo new >> {}\n[ ! -e {} ]\n",
             waits(AGENT),
             at("started"),
+            at("writes"),
+            at("api/file"),
             at("fails"),
         );
         write_executable(&script, &text);
@@ -98,6 +105,7 @@ impl Fixture {
         let task = store.create_task(|_| TaskCreated {
             worktree: app.nook.worktrees(&app.project).join("nook-1"),
             prompt: Some("Do it.".to_owned()),
+            interactive,
             reach: Some(Reach {
                 group: None,
                 projects: ["app", "api"].map(reached).to_vec(),
@@ -384,6 +392,31 @@ async fn a_conversation_that_waits_for_the_start_of_its_project_goes_back_if_it_
     assert_eq!(ended.state, TaskState::NeedsReview, "{}", ended.reason);
     assert!(fixture.went_back(), "{}", ended.reason);
     assert!(!fixture.has("started"));
+}
+
+/// Nobody wrote anything in the conversation, so a task that was dropped is dropped again, and its
+/// worktree is removed. But not if a person has to look at another project first.
+#[tokio::test]
+async fn a_dropped_task_stays_after_a_conversation_in_which_another_project_changed() {
+    for writes in [false, true] {
+        let fixture = Fixture::with_task(true);
+        let (scheduler, project) = (&fixture.app.scheduler, &fixture.app.project);
+        fixture.run_once(false).await;
+        let dropped = scheduler.drop_task(project.clone(), fixture.id, None).await;
+        dropped.unwrap();
+        fixture.go_on(DISK);
+        if writes {
+            fs::write(fixture.at("writes"), "").unwrap();
+        }
+        fixture.retry().await;
+        let ended = fixture.app.end(fixture.id).await;
+
+        assert!(fixture.has("started"), "{}", ended.reason);
+        let is_dropped = ended.state == TaskState::Dropped;
+        assert_eq!(is_dropped, !writes, "{}", ended.reason);
+        assert_eq!(ended.worktree.exists(), writes, "{}", ended.reason);
+        assert_eq!(fixture.blamed_for().len(), usize::from(writes));
+    }
 }
 
 #[tokio::test]

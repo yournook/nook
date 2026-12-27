@@ -134,6 +134,9 @@ pub fn signals(facts: &Facts<'_>) -> Vec<Signal> {
 fn run(detectors: &[Detector], facts: &Facts<'_>) -> Vec<Signal> {
     let mut signals: Vec<Signal> = detectors.iter().flat_map(|detect| detect(facts)).collect();
     signals.sort();
+    // A client finds a signal by its content. Two agents of one run can leave the same clone in the
+    // same way.
+    signals.dedup();
     signals
 }
 

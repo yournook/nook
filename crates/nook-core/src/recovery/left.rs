@@ -29,7 +29,7 @@ use crate::error::describe;
 use crate::event::{HeardOfRefs, RefsChanged, RefsRead, StateChanged};
 use crate::paths::NookDir;
 use crate::project::ProjectName;
-use crate::reach::compare::{self, CloneRead};
+use crate::reach::compare::{self, CloneRead, MAY_STILL_RUN};
 use crate::recheck;
 use crate::refs::{self, Snapshot, why_not_compared};
 use crate::store::EventStore;
@@ -56,6 +56,8 @@ pub(super) struct Left<'a> {
     pub(super) task: &'a Task,
     /// That a process of it may still run, if so. No other run may start then.
     pub(super) still_runs: Option<String>,
+    /// Whether that may be so of its agent. It can still change the clones of other projects then.
+    pub(super) agent_may_run: bool,
     /// Whether the caller settles it again after an error of the store, which can be over soon.
     /// Otherwise such an error counts as one of the comparison, so that the task ends.
     pub(super) is_repeated: bool,
@@ -156,8 +158,10 @@ impl Left<'_> {
     }
 
     /// Records which clones of other projects are not as they were when the agent started that could
-    /// read them, unless that was done after it had ended. Those that are not compared here count as
-    /// not known once the task ends, see [`uncompared`](crate::task::history::History::uncompared).
+    /// read them, unless that was done after it had ended. While the agent [may
+    /// run](Self::agent_may_run), nobody looks at them, and they count as not known. So do those that
+    /// are not compared here, once the task ends, see
+    /// [`uncompared`](crate::task::history::History::uncompared).
     ///
     /// # Errors
     ///
@@ -166,7 +170,9 @@ impl Left<'_> {
         let mut compare = || {
             if !others.is_empty() && !store.history(self.task.id)?.uncompared.is_empty() {
                 let (left, start) = (self.patience.get(), Instant::now());
-                let changed = if left.is_zero() {
+                let changed = if self.agent_may_run {
+                    compare::not_compared(others.to_vec(), MAY_STILL_RUN)
+                } else if left.is_zero() {
                     compare::not_compared(others.to_vec(), NO_TIME)
                 } else {
                     compare::compare(self.nook, others.to_vec(), left)

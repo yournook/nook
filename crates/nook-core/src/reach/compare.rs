@@ -68,6 +68,10 @@ const GIT_DIR: &str = "the Git directory of the clone";
 /// Why only the settings and the refs are compared.
 const CAN_START: &str = "Git could start a program that a changed setting names";
 
+/// Why nothing is compared while something of the agent may still run.
+pub(crate) const MAY_STILL_RUN: &str =
+    "a process of that agent may still run, which could change it at any time";
+
 /// Up to this size, the content of a file is compared, and otherwise its size and its time.
 const READ_WHOLE: u64 = 1024 * 1024;
 

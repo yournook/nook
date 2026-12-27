@@ -315,10 +315,11 @@ pub async fn run(
     let lost = lost(&run, asking.as_ref(), &ended, false).await;
     let unheard = unheard(&run, asking.as_ref(), &ended);
     let limit = left_at.or(reached_limit(&run, asking.as_ref(), &ended).await);
+    let (of_task, may_run) = ((NookDir::new(run.hooks.dir()), id), others::may_run(&ended));
     // Nobody listens to the agent anymore.
     drop(asking);
     if let Some(reason) = lost {
-        others::compare(supervisor, store, &run, others, cancel.as_mut()).await?;
+        others::compare(supervisor, store, of_task, others, may_run, cancel.as_mut()).await?;
         // Another run in the same conversation would do no better.
         let cause = Cause {
             failure: None,
@@ -343,7 +344,8 @@ pub async fn run(
     }
     // What follows can take a while, and the next daemon has to know it if this one stops then.
     store.keep_end(id, &ends);
-    let others = others::compare(supervisor, store, &run, others, cancel.as_mut()).await?;
+    let others = others::compare(supervisor, store, of_task, others, may_run, cancel.as_mut());
+    let others = others.await?;
     let needs_a_look = has_note || is_unheard || !others.is_empty();
     let mut is_compared = false;
     if cause.failure.is_some() || cause.waits {
@@ -470,8 +472,9 @@ async fn note_refs(
 /// trigger, if there is nothing to check. Either is what happens to the task, however the
 /// agent ended. That an agent was not heard is recorded as in [`run`], and a task that would be
 /// Passed again because of `unchanged` then goes on to Verifying. So does one if the clone of another
-/// project is not as it was. `untouched` gets `false` then, because the task must not go back, but
-/// that is no sign that the agent did anything: a person can have worked in that clone.
+/// project is not as it was. `untouched` gets `false` then, because the task must not go back to where
+/// nobody would see that. It is no sign that the agent did anything: a person can have worked in that
+/// clone.
 ///
 /// The `timeout` of the agent counts only the time without input and output. All
 /// that the terminal shows goes to `agent.stdout`. The session ends for the
@@ -519,7 +522,8 @@ pub(crate) async fn converse<L: Future<Output = Left>>(
     // Nobody listens to the agent anymore.
     drop(asking);
     let has_message = host.watch.end_session();
-    let others = others::compare(supervisor, store, &run, others, cancel).await?;
+    let (of_task, may_run) = ((NookDir::new(run.hooks.dir()), id), others::may_run(&ended));
+    let others = others::compare(supervisor, store, of_task, others, may_run, cancel).await?;
     if let Some(reason) = lost {
         let (gone, cause) = (Trigger::ConversationGone, Cause::default());
         return finish(store, id, gone, reason, cause, None);

@@ -5,6 +5,7 @@ use std::time::{Duration, Instant};
 
 use nook_test_support::{
     TempHome, kill_process_group, live_processes_in_group, run_until_stopped, wait_until,
+    wait_until_exists,
 };
 use tokio::process::Command;
 
@@ -151,6 +152,41 @@ async fn a_process_that_nobody_reaps_does_not_hold_up_what_is_left_to_the_shutdo
     assert!(!ProcessGroup::orphan(exited.id()).unwrap().is_gone());
     exited.wait().unwrap();
     waited.expect("it does nothing anymore");
+}
+
+/// An interactive agent leads a session, and its shell can put a job in a group of its own.
+#[tokio::test]
+async fn a_job_of_a_session_whose_leader_has_ended_is_waited_for_in_a_shutdown() {
+    let home = TempHome::new();
+    let (ready, over) = (home.path().join("ready"), home.path().join("over"));
+    let job = format!(
+        "echo $$ > new; mv new ready; {}",
+        wait_until_exists(&format!("'{}'", over.display()))
+    );
+    let script = "use POSIX; setsid() > 0 or die; if (!fork) { setpgid(0, 0); exec 'sh', '-c', \
+                  $ARGV[0] }";
+    let mut leader = std::process::Command::new("perl");
+    leader.args(["-e", script, &job]).current_dir(home.path());
+    let mut leader = crate::spawn::spawn_blocking(&mut leader).unwrap();
+    let id = leader.id();
+    assert!(leader.wait().unwrap().success());
+    let started = wait_until(LONG, || {
+        std::fs::read_to_string(&ready).map_err(|error| error.to_string())
+    });
+    let _cleanup = KillGroup(started.trim().parse().unwrap());
+    assert!(ProcessGroup::orphan(id).unwrap().is_gone());
+
+    let supervisor = Supervisor::new();
+    // Without a shutdown, there is nothing to wait for.
+    supervisor.left_to_shutdown(id).await;
+    supervisor.shutdown().await.unwrap();
+    let mut wait = std::pin::pin!(supervisor.left_to_shutdown(id));
+    // It looks at the processes before it waits, so one that finds none ends by then.
+    let early = tokio::time::timeout(Duration::from_millis(300), wait.as_mut()).await;
+    early.expect_err("the job still runs");
+    std::fs::write(&over, "").unwrap();
+    let late = tokio::time::timeout(LONG, wait).await;
+    late.expect("the job has ended");
 }
 
 /// The time only passes while the wait sleeps.

@@ -185,6 +185,7 @@ impl Fixture {
             git_dir: &self.repo.path().join(".git"),
             task: &task,
             still_runs: still_runs.map(str::to_owned),
+            agent_may_run: still_runs.is_some(),
             is_repeated: false,
             patience: &self.patience,
         };

@@ -9,6 +9,8 @@ use nook_agent::Kind;
 use nook_test_support::{AgentScript, FakeAgent, Step, TempHome, TestRepo};
 use tokio::time::{sleep, timeout};
 
+use super::may_run;
+use crate::Error;
 use crate::account::Accounts;
 use crate::agent::{AgentRun, LOOK, Left, Ran, Ready, converse, get_ready, run};
 use crate::config::{Agent, ConfigFile};
@@ -16,8 +18,11 @@ use crate::environment::Environment;
 use crate::event::{RefsChanged, StateChanged, TaskCreated};
 use crate::operation::{Hooks, RefWatch};
 use crate::paths::NookDir;
-use crate::reach::{Reach, Reached};
+use crate::reach::compare::{self, MAY_STILL_RUN};
+use crate::reach::event::samples::sample_repos;
+use crate::reach::{LIMIT, Reach, Reached};
 use crate::resume::Conversation;
+use crate::step::{End, Ended};
 use crate::store::fixture::created;
 use crate::store::{EventStore, Stores};
 use crate::supervisor::Supervisor;
@@ -327,6 +332,46 @@ async fn an_agent_that_failed_gets_its_prompt_again_although_another_repository_
                 assert_eq!(history.undelivered.prompts(), undelivered, "{case:?}");
             }
         }
+    }
+}
+
+/// It could change the clone right after the look.
+#[tokio::test]
+async fn a_repository_is_not_looked_at_while_a_process_that_nobody_could_stop_may_change_it() {
+    let ended = |stopped| Ended {
+        end: Ok(End::TimedOut),
+        duration: Duration::ZERO,
+        daemon_stopping: false,
+        stopped,
+    };
+    let is_left = Err(Error::other("a process is left"));
+    for (ended, says) in [
+        (Ok(ended(is_left)), &[MAY_STILL_RUN][..]),
+        (Ok(ended(Ok(()))), &[]),
+        // The command never ran.
+        (Err(Error::other("no program")), &[]),
+    ] {
+        let home = TempHome::new();
+        let (nook, project) = (NookDir::new(home.nook_dir()), "app".parse().unwrap());
+        let mut store = EventStore::open(&nook, &project).unwrap();
+        let id = store.create_task(|_| created("nook/1")).unwrap().id;
+        let api = TestRepo::init(home.path().join("api"));
+        api.write("file", "old\n").commit("a commit");
+        home.register_project("api", api.path());
+        let mut given = sample_repos().given;
+        given[0].project.name = "api".parse().unwrap();
+        given[0].dir = api.path().to_owned();
+        let before = compare::read(&nook, given, LIMIT);
+
+        let (supervisor, cancel) = (Supervisor::new(), pin!(pending()));
+        let left = may_run(&ended);
+        let changed = super::compare(&supervisor, &mut store, (nook, id), before, left, cancel);
+        let changed = changed.await.unwrap();
+
+        let why = changed.iter().map(|repo| repo.not_compared.as_deref());
+        assert_eq!(why.map(Option::unwrap).collect::<Vec<_>>(), says);
+        let recorded = store.history(id).unwrap().others_changed;
+        assert_eq!(recorded.len(), says.len());
     }
 }
 

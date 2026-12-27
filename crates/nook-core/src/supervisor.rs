@@ -213,13 +213,11 @@ impl ProcessGroup {
         test_kill_process_group(self.pgid) == Err(Errno::SRCH)
     }
 
-    /// Whether a process of the group may still do something. One that has exited stays in the
-    /// group until its parent reaps it, which may never happen, for example in a container.
+    /// Whether a process of the group may still do something, or one of the session that its leader
+    /// led, such as a job of an interactive agent. One that has exited stays in the group until its
+    /// parent reaps it, which may never happen, for example in a container.
     fn may_run(&self) -> bool {
-        if self.is_gone() {
-            return false;
-        }
-        process_ids().map_or(true, |ids| ids.into_iter().any(|id| self.has(id)))
+        process_ids().map_or(true, |ids| ids.into_iter().any(|id| self.reaches(id)))
     }
 
     /// Waits until the leader is alone in the group. If the group `is_stopped`, this does not take
@@ -771,8 +769,9 @@ impl Supervisor {
         Ok(())
     }
 
-    /// Waits until no process of the group `pgid` can do anything anymore, which a shutdown has
-    /// taken over from [`Supervisor::stop`]. If the shutdown cannot stop it, this never completes.
+    /// Waits until no process of the group `pgid`, or of the session that its leader led, can do
+    /// anything anymore, which a shutdown has taken over from [`Supervisor::stop`]. If the shutdown
+    /// cannot stop it, this never completes. Without a shutdown, it does at once.
     pub(crate) async fn left_to_shutdown(&self, pgid: u32) {
         let Some(group) = ProcessGroup::orphan(pgid) else {
             return;

@@ -1,16 +1,22 @@
 //! The clones of other projects that an agent could read when its daemon was gone.
 
 use std::fs;
+use std::os::unix::process::CommandExt as _;
+use std::process::{Child, Command};
 use std::time::Duration;
 
-use nook_test_support::{SilentFile, TestRepo};
+use nook_test_support::{SilentFile, TestRepo, run_until_stopped};
+use tokio::task::spawn_blocking;
 
 use super::super::NO_TIME;
 use super::Fixture;
 use crate::Error;
-use crate::event::Event;
-use crate::reach::compare;
+use crate::event::{Event, ProcessGroupStarted};
+use crate::left::group;
+use crate::reach::compare::{self, MAY_STILL_RUN};
 use crate::reach::{LIMIT, Reached, RepoGiven, ReposGiven};
+use crate::recovery::{boot_id, recover};
+use crate::spawn;
 use crate::task::TaskState;
 use crate::transition::Trigger;
 
@@ -83,6 +89,34 @@ impl Fixture {
         let events = self.store.events(self.id).unwrap();
         let compared = |event: &Event| matches!(event, Event::ReposCompared(_));
         { events.iter() }.filter(|it| compared(&it.event)).count()
+    }
+
+    /// Starts a process as the agent, and records that, with what proves it if it `is_proven`.
+    async fn record_running_agent(&mut self, is_proven: bool) -> Child {
+        let mut agent = Command::new("sh");
+        agent.args(["-c", &format!("exec {}", run_until_stopped())]);
+        let agent = spawn::spawn_blocking(agent.process_group(0)).unwrap();
+        let since = group::started(agent.id()).await;
+        let started = ProcessGroupStarted {
+            pgid: agent.id(),
+            boot_id: boot_id().unwrap(),
+            beside: None,
+            leader_started: since.filter(|_| is_proven),
+            beside_started: None,
+            mark: None,
+            beside_mark: None,
+        };
+        self.store.record_process_group(self.id, started).unwrap();
+        agent
+    }
+
+    /// Does what [`record_kept`](Self::record_kept) does where it may block, as the scheduler does.
+    async fn record_kept_later(mut self) -> (Self, Result<bool, Error>) {
+        let recorded = spawn_blocking(move || {
+            let recorded = self.record_kept();
+            (self, recorded)
+        });
+        recorded.await.unwrap()
     }
 
     /// Records that the clones are as they were.
@@ -167,19 +201,70 @@ fn a_repository_is_unknown_if_nothing_was_kept_or_recorded_about_it() {
     assert_eq!(full.held_for(), [NOT_COMPARED]);
 }
 
+/// It could change them right after the look.
 #[test]
-fn a_daemon_whose_store_failed_compares_the_other_repositories_once_it_works() {
+fn a_repository_is_unknown_while_a_process_of_the_agent_may_still_run() {
+    let (mut fixture, api) = Fixture::reading();
+    api.write("file", "new\n");
+    fixture.settle_while(Some("its process group 7 may still run"));
+    assert_eq!(fixture.held_for(), [MAY_STILL_RUN]);
+    assert_eq!(fixture.comparisons(), 1);
+}
+
+/// Nothing proves that the group is that of the agent, so the next daemon does not stop it.
+#[tokio::test]
+async fn a_repository_is_unknown_if_the_next_daemon_cannot_stop_what_may_be_the_agent() {
+    let (mut fixture, api) = Fixture::about_to_read();
+    let mut agent = fixture.record_running_agent(false).await;
+    api.write("file", "new\n");
+    let recovered = recover(&fixture.nook).await;
+    // Before anything can fail, so that nothing is left of the test.
+    agent.kill().unwrap();
+    agent.wait().unwrap();
+
+    recovered.unwrap();
+    assert_eq!(fixture.task().state, TaskState::Error);
+    assert_eq!(fixture.held_for(), [MAY_STILL_RUN]);
+}
+
+/// The process is still there when this daemon can write to its store again.
+#[tokio::test]
+async fn a_daemon_whose_store_failed_looks_whether_the_agent_still_runs() {
+    for still_runs in [false, true] {
+        let (mut fixture, _api) = Fixture::about_to_read();
+        let mut agent = fixture.record_running_agent(true).await;
+        fixture.keep_end(Trigger::AgentFailed, None);
+        if !still_runs {
+            agent.kill().unwrap();
+            agent.wait().unwrap();
+        }
+        let (fixture, is_recorded) = fixture.record_kept_later().await;
+        // Before anything can fail, so that nothing is left of the test.
+        let _ = agent.kill();
+        agent.wait().unwrap();
+
+        assert!(is_recorded.unwrap());
+        let held: &[&str] = if still_runs { &[MAY_STILL_RUN] } else { &[] };
+        assert_eq!(fixture.held_for(), held);
+        assert_eq!(fixture.task().reason, "the end");
+    }
+}
+
+#[tokio::test]
+async fn a_daemon_whose_store_failed_compares_the_other_repositories_once_it_works() {
     let (mut fixture, api) = Fixture::reading();
     fixture.keep_end(Trigger::AgentFailed, None);
     api.write("file", "new\n");
     fixture.store.conn().execute_batch(REFUSES).unwrap();
-    let fails = fixture.record_kept().unwrap_err();
+    let (fixture, fails) = fixture.record_kept_later().await;
+    let fails = fails.unwrap_err();
     assert!(matches!(fails, Error::EventStore { .. }), "{fails}");
     assert_eq!(fixture.task().state, TaskState::Running);
 
     let accepts = "DROP TRIGGER refusal";
     fixture.store.conn().execute_batch(accepts).unwrap();
-    assert!(fixture.record_kept().unwrap());
+    let (fixture, is_recorded) = fixture.record_kept_later().await;
+    assert!(is_recorded.unwrap());
     assert_eq!(fixture.task().state, TaskState::Error);
     assert_eq!(fixture.held_for(), ["file"]);
 }

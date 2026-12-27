@@ -118,7 +118,8 @@ pub(crate) struct History {
     pub(crate) unheard: Vec<(u32, AgentUnheard)>,
     /// The clones of other projects that changed while an agent could read them, or of which that
     /// is not known, each with its run, as long as no person has decided about the task since. A
-    /// recheck, an update, or a conversation is no decision.
+    /// recheck, an update, or a conversation is no decision, and neither is the earlier one that a
+    /// task has again when it goes back.
     pub(crate) others_changed: Vec<(u32, RepoChanged)>,
     /// Those that the last agent could read and that were not compared since.
     pub(crate) uncompared: Vec<RepoGiven>,
@@ -615,9 +616,13 @@ impl History {
         }
         if change.decision.is_some() {
             self.found.decision.clone_from(&change.decision);
-            self.unread_notes.clear();
-            self.unheard.clear();
-            self.others_changed.clear();
+            // A task that goes back has an earlier decision again. Whoever made that did not know what
+            // came after it.
+            if change.back_from.is_none() {
+                self.unread_notes.clear();
+                self.unheard.clear();
+                self.others_changed.clear();
+            }
         }
         for limit in &change.more_time {
             self.limits.retain(|earlier| earlier.name != limit.name);

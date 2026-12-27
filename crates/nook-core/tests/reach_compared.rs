@@ -33,6 +33,7 @@ struct Fixture {
     web: TestRepo,
     app: ProjectName,
     store: EventStore,
+    supervisor: Arc<Supervisor>,
     scheduler: Scheduler,
     task: Task,
 }
@@ -75,17 +76,15 @@ impl Fixture {
         let crashed = StateChanged::new(task.state, Trigger::DaemonCrashed, "test".to_owned());
         let task = store.change_state(task.id, crashed.unwrap()).unwrap();
         let environment: Environment = [("PATH", "/usr/bin:/bin")].into_iter().collect();
-        let scheduler = Scheduler::new(
-            nook,
-            Arc::new(Supervisor::with_program(waiter())),
-            environment,
-        );
+        let supervisor = Arc::new(Supervisor::with_program(waiter()));
+        let scheduler = Scheduler::new(nook, Arc::clone(&supervisor), environment);
         Self {
             _home: home,
             api,
             web,
             app,
             store,
+            supervisor,
             scheduler,
             task,
         }
@@ -339,6 +338,50 @@ async fn what_a_stopped_agent_changed_is_found_and_holds_the_task_after_a_retry(
         signals[0].contains(&format!("the agent of run {run} (")),
         "{signals:?}"
     );
+}
+
+/// The agent ends at once, and what it started in the background ignores the signal and writes a
+/// moment later.
+#[tokio::test]
+async fn what_the_agent_leaves_running_in_a_shutdown_is_waited_for_before_the_comparison() {
+    let gates = TempHome::new();
+    let (ignores, go) = (gates.path().join("ignores"), gates.path().join("go"));
+    let fixture = Fixture::new(|api, _| {
+        vec![
+            Step::Background(vec![
+                Step::IgnoreSigterm,
+                write(gates.path(), "ignores", ""),
+                Step::WaitForFile(go.clone()),
+                write(api, "file", "new\n"),
+            ]),
+            Step::RunUntilStopped,
+        ]
+    });
+    fixture.start().await;
+    wait_for(&ignores).await;
+
+    let lets_write = async {
+        // Whoever does not wait for it compares in this time. If the machine is so slow that it is
+        // killed before it writes, there is nothing to find.
+        let compared = async {
+            while fixture.compared().is_empty() {
+                sleep(Duration::from_millis(10)).await;
+            }
+        };
+        let _ = timeout(Duration::from_secs(1), compared).await;
+        std::fs::write(&go, "").unwrap();
+    };
+    let (stopped, ()) = tokio::join!(fixture.supervisor.shutdown(), lets_write);
+    stopped.unwrap();
+    let task = fixture.end().await;
+
+    assert_eq!(task.state, TaskState::Error, "{}", task.reason);
+    let compared = fixture.compared();
+    assert_eq!(compared.len(), 1);
+    let found = compared[0].iter().flat_map(|repo| &repo.files);
+    let found: Vec<_> = found.map(String::as_str).collect();
+    let file = std::fs::read_to_string(fixture.api.path().join("file")).unwrap();
+    assert_eq!(found.contains(&"file"), file == "new\n", "{compared:?}");
 }
 
 /// As on a network disk that is gone: Git waits in a filter that the clone always had.

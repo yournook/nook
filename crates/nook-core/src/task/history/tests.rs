@@ -18,6 +18,7 @@ use crate::event::{
     StateChanged, TaskCreated, Verdict, WorktreeCreated, WorktreePrepared,
 };
 use crate::fix::Fault;
+use crate::note::event::samples::sample_note;
 use crate::operation::{Operation, Refusal};
 use crate::reach::event::samples::{sample_changed, sample_repos};
 use crate::reach::{RepoChanged, ReposCompared};
@@ -901,6 +902,71 @@ fn what_changed_in_another_repository_is_kept_until_a_person_decides() {
         let expected = [sample_changed(), sample_changed()[..1].to_vec()];
         assert_eq!(kept, expected, "{trigger}");
     }
+}
+
+/// Whoever rejected the task did not know what came after that. A conversation without a word brings
+/// the rejection back, and is none.
+#[test]
+fn an_earlier_decision_that_comes_back_ends_nothing_that_came_after_it() {
+    use TaskState::{Failed, NeedsReview, Preparing, Running, Verifying};
+    let note = || Event::NoteLeft(sample_note());
+    let unheard = || {
+        Event::AgentUnheard(AgentUnheard {
+            advice: None,
+            agent: "Claude Code".to_owned(),
+        })
+    };
+    let reason = "no".to_owned();
+    let rejected = Decision {
+        by: Decider::User,
+        commit: "c0ffee".to_owned(),
+        verdict: Verdict::Rejected { reason },
+    };
+    let mut events = reads_others();
+    events.extend([
+        note(),
+        unheard(),
+        compared(sample_changed()),
+        step(Running, Trigger::AgentSucceeded),
+        step(Verifying, Trigger::SignalsFound),
+        Event::StateChanged(StateChanged::decided(NeedsReview, rejected.clone()).unwrap()),
+        // The user resumes the task.
+        again(Failed, Trigger::Resume, None),
+        step(Preparing, Trigger::PreparationSucceeded),
+        Event::ReposGiven(sample_repos()),
+        started(8),
+        note(),
+        unheard(),
+        compared(sample_changed()[..1].to_vec()),
+        step(Running, Trigger::ConversationGone),
+        again(Failed, Trigger::Talk, None),
+    ]);
+    let kept = |events: &[Event]| {
+        let history = history(events.to_vec());
+        let changed: Vec<_> = history.others_changed.iter().map(|it| it.0).collect();
+        let notes: Vec<_> = history.unread_notes.iter().map(|it| it.0).collect();
+        let unheard: Vec<_> = history.unheard.iter().map(|it| it.0).collect();
+        [changed, notes, unheard]
+    };
+    let of_run_2 = || [vec![2], vec![2], vec![2]];
+    assert_eq!(kept(&events), of_run_2());
+
+    let stop = history(events.clone()).if_untouched().unwrap();
+    let back = StateChanged::back_to(stop);
+    assert_eq!(back.decision, Some(rejected));
+    events.push(Event::StateChanged(back));
+    assert_eq!(kept(&events), of_run_2());
+    events.push(step(Failed, Trigger::Recheck));
+    assert_eq!(kept(&events), of_run_2());
+    events.push(step(Verifying, Trigger::SignalsFound));
+    let approved = Decision {
+        by: Decider::User,
+        commit: "c0ffee".to_owned(),
+        verdict: Verdict::Approved { reason: None },
+    };
+    let approved = StateChanged::decided(NeedsReview, approved).unwrap();
+    events.push(Event::StateChanged(approved));
+    assert_eq!(kept(&events), [const { Vec::<u32>::new() }; 3]);
 }
 
 #[test]

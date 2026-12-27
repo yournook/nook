@@ -40,6 +40,7 @@ use crate::task_log::{self, Step};
 use crate::trial;
 
 use groups::Group;
+use kept::Kept;
 use left::Left;
 
 /// How the reason begins that is recorded for each task that an earlier daemon left active.
@@ -169,13 +170,7 @@ async fn recover_in_boot(
     }
     for project in projects {
         during::remove_left(&nook.project_dir(&project.name));
-        if let Err(error) = trial::discard(nook, &project) {
-            tracing::error!(
-                project = project.name.as_str(),
-                error = describe(&error),
-                "could not remove the trial of an earlier daemon"
-            );
-        }
+        discard_trial(nook, &project);
     }
     let mut to_check = Vec::new();
     let patience = Cell::new(LIMIT_IF_STOPPED);
@@ -200,6 +195,7 @@ async fn recover_in_boot(
                 project: &project,
                 git_dir: &git_dir,
                 task: &task,
+                agent_may_run: still_runs.is_some(),
                 still_runs,
                 is_repeated: false,
                 patience: &patience,
@@ -232,6 +228,17 @@ async fn recover_in_boot(
     Ok(to_check)
 }
 
+/// Removes the trial of `project` that an earlier daemon left, if there is one.
+fn discard_trial(nook: &NookDir, project: &Project) {
+    if let Err(error) = trial::discard(nook, project) {
+        tracing::error!(
+            project = project.name.as_str(),
+            error = describe(&error),
+            "could not remove the trial of an earlier daemon"
+        );
+    }
+}
+
 /// Removes the files that Git needed only while the task `id` was active.
 fn remove_git_files(nook: &NookDir, project: &ProjectName, id: TaskId) {
     // Usually gone already. A task that had none is no failure either.
@@ -246,6 +253,8 @@ fn remove_git_files(nook: &NookDir, project: &ProjectName, id: TaskId) {
 ///
 /// A step that succeeded is left to the caller, because nothing went on after it.
 ///
+/// This has to be called where [`ensure_over`] can be.
+///
 /// # Errors
 ///
 /// Fails if the store still does.
@@ -256,13 +265,15 @@ pub(crate) fn record_kept_end(
     store: &mut EventStore,
     task: &Task,
 ) -> Result<bool, Error> {
-    let ended = store.kept(task.id)?.ended;
+    let Kept { ended, others, .. } = store.kept(task.id)?;
     let Some(ended) = ended.filter(|ended| ended.to != TaskState::Verifying) else {
         return Ok(false);
     };
     // The comparison can take a while, and the next daemon has to know it if this one stops then.
     // While nothing can be written, it would be made for nothing.
     store.try_keep_end(task.id, &ended)?;
+    let agent_may_run =
+        !others.is_empty() && ensure_over(task, store.history(task.id)?.process_group).is_err();
     let left = Left {
         nook,
         project,
@@ -270,6 +281,7 @@ pub(crate) fn record_kept_end(
         task,
         // The end says so itself.
         still_runs: None,
+        agent_may_run,
         is_repeated: true,
         patience: &Cell::new(LIMIT_IF_STOPPED),
     };

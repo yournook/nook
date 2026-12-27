@@ -280,7 +280,7 @@ impl TaskRun<'_> {
             let compared = Box::pin(self.compare(task, changes, &before, history.expected()));
             let ran = if let Some(host) = host.take_if(|_| talks) {
                 let (supervisor, cancel) = (self.supervisor, self.interruption());
-                let left = |may_go_back| self.left(task, history, compared, may_go_back);
+                let left = |others_same| self.left(task, history, compared, others_same);
                 let conversation =
                     agent::converse(supervisor, store, ready, host, cancel, left, unchanged);
                 let task = Box::new(Box::pin(conversation).await?);
@@ -689,19 +689,26 @@ impl TaskRun<'_> {
     }
 
     /// What a conversation about `task` left, in which the user wrote nothing. `compared` says
-    /// whether everything is as it was. A task that was Dropped is dropped again then, unless it
-    /// must not go back at all.
+    /// whether everything is as it was. A task that was Dropped is dropped again then.
+    ///
+    /// `are_others_same` says whether the clones of other projects are too. If not, that can be the
+    /// work of a person, who wants the task to stay where it was. The change is recorded, and the
+    /// next checks have it. But a task that is Passed, or that a person can approve as it is, gets
+    /// there without other checks, and nobody would see it.
     async fn left(
         &self,
         task: &Task,
         history: &History,
         compared: impl Future<Output = Compared>,
-        may_go_back: bool,
+        are_others_same: bool,
     ) -> Left {
         let compared = compared.await;
+        let shows_it = |state| !matches!(state, TaskState::Passed | TaskState::NeedsReview);
         match history.if_untouched() {
             _ if compared == Compared::Changed => Left::Changes,
-            Some(stop) if may_go_back && compared == Compared::Untouched => {
+            Some(stop)
+                if compared == Compared::Untouched && (are_others_same || shows_it(stop.to)) =>
+            {
                 Left::Back(Box::new(if stop.to == TaskState::Dropped {
                     self.drop_again(task, stop).await
                 } else {

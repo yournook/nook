@@ -63,6 +63,7 @@ In the dialog that approves the task, the same is one short line, such as `api: 
 - **If it was you, or if it is fine,** approve the task. That is all you have to do.
 - **If it was the agent,** undo it in that clone, and then decide about the task as always.
 - **You are asked until you decide, and then not again.** Only an approval or a rejection ends it. Checking the task again, updating it, or talking to its agent does not, so the task does not pass by itself after that. Once you have decided, the same change does not hold the task again. Only a new one does.
+- **A conversation in which you write nothing leaves the task where it was,** also if you saved a file in the other clone meanwhile. A task that failed or was dropped stays so, and the change holds it after its next checks. Only a task that is Passed or needs a review is checked again at once, because it could pass without other checks, and nobody would see the change.
 - `nook status <id>` keeps the change of each run, also for a task that failed.
 - **It is no sign that the agent worked.** If an agent fails and did nothing in its own worktree, the next one is asked the same again, whatever changed elsewhere.
 
@@ -96,10 +97,13 @@ A file of more than 1 MiB that is not committed as it is counts as changed if it
 
 - the clone cannot be read, before the agent or after it,
 - the look takes longer than a minute, for example because a network disk does not answer,
-- you stop the task or Nook while it compares. If you stopped the agent itself, Nook still compares, but only for 3 seconds, or
+- you stop the task or Nook while it compares. If you stopped the agent itself, Nook still compares, but only for 3 seconds,
+- a process of the agent may still run, because Nook could not stop it. It could change the clone right after the look, so Nook does not look, or
 - Nook was killed, and the next one could not compare the clone. All tasks that were left share 3 seconds for that, so that Nook starts soon.
 
 A clone that cannot be compared does not keep Nook from comparing the others.
+
+**If you stop Nook while an agent runs,** what the agent started gets a few seconds to end, as always. Nook compares only after that. If Nook is gone before, the next one compares.
 
 **What runs after the agent is not compared,** such as the gates, because that can take hours in which you work there yourself. A gate that runs [before the agent ends](gates.md#gates-before-the-agent-ends) counts like the agent.
 

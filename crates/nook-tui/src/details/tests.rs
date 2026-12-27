@@ -1490,12 +1490,13 @@ fn the_pull_request_is_the_first_choice_and_says_its_problem_in_the_heading() {
 
         let screen = screen(&mut app);
 
-        let line = screen.lines().find(|line| line.contains(heading));
-        assert!(
-            line.is_some_and(|line| !line.contains("pull request  ") || heading.contains("  ")),
-            "{screen}"
-        );
-        assert!(screen.contains("▸ #40 Task number 1"), "{screen}");
+        let rows: Vec<&str> = screen.lines().collect();
+        let is_chosen = |row: &&str| row.contains("▸ #40 Task number 1");
+        let chosen = rows.iter().position(is_chosen).expect(&screen);
+        // The window has a frame, and the list in it has one too.
+        let in_the_window = rows[chosen - 1].split('┃').nth(1).expect(&screen);
+        let above = in_the_window.split('│').nth(1).expect(&screen);
+        assert_eq!(above.trim(), heading, "{screen}");
         assert!(screen.contains("╭─ pull request #40 ─"), "{screen}");
     }
 }

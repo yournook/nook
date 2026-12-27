@@ -1,10 +1,11 @@
 //! The environment that agents and checks run with (#17).
 //!
-//! No check runner exists yet (#21), so these tests start a check the way that
-//! runner must, with [`Environment::apply`]. They start an agent the same way;
-//! the agent runner has its own tests in `agent.rs`. The first test runs this
-//! very test binary again as the daemon, so that the daemon starts with a
-//! `PATH` and a `SHELL` of the test's choosing, as `daemon_shutdown.rs` does.
+//! These tests need no task, so they start a check without the check runner
+//! (`nook_core::check`), but give it its environment as that runner does, with
+//! [`Environment::apply`]. They start an agent the same way. Both runners have
+//! tests of their own, in `check.rs` and `agent.rs`. The first two tests run
+//! this very test binary again as the daemon, as `daemon_shutdown.rs` does, so
+//! that the daemon starts with a `PATH` and a `SHELL` of the test's choosing.
 
 use std::collections::BTreeMap;
 use std::ffi::OsString;

@@ -4,7 +4,6 @@
 //! 0.3 s each. With one binary per file, `cargo mutants` waited for about 40 of
 //! these checks for every mutant.
 
-#![allow(clippy::duplicate_mod, reason = "the files share the module `common`")]
 #![allow(
     clippy::disallowed_methods,
     reason = "only the daemon has to start processes with `spawn`"

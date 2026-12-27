@@ -41,7 +41,9 @@
 //! │   │                                # no process that the task started needs it
 //! │   ├── <task-id>.gitconfig       # keeps the Git of its agent from pushing, as long
 //! │   │                                # as the directory is there
-//! │   └── trial/<number>/           # the same for each trial of the gates; all go together
+//! │   ├── <task-id>.kept/<number>   # what Nook moved out of the worktree of the task and
+//! │   │                                # never deletes, because somebody may need it
+//! │   └── trial/<number>/          # the same for each trial of the gates; all go together
 //! ├── trials/<project>/             # while its gates are tried: what a task has
 //! │                                    # in projects/ and worktrees/
 //! └── worktrees/<project>/<dir-name>/
@@ -238,6 +240,13 @@ impl NookDir {
     #[must_use]
     pub(crate) fn changes_index(&self, project: &ProjectName, id: TaskId) -> PathBuf {
         self.project_dir(project).join(format!("changes-{id}"))
+    }
+
+    /// Where the git that measures the worktree of task `id` would keep an index. It makes none, but
+    /// it must not take that of a run away.
+    #[must_use]
+    pub(crate) fn disk_index(&self, project: &ProjectName, id: TaskId) -> PathBuf {
+        self.project_dir(project).join(format!("disk-{id}"))
     }
 
     /// The git objects with the files of task `id` from the start of a conversation.

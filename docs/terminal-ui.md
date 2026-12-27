@@ -45,6 +45,7 @@ Each feature has a page of its own:
 - [Gates](terminal-ui/gates.md): the commands that judge a change
 - [What a step leaves running](terminal-ui/left-running.md): processes that go on after the setup, the agent, or a gate has ended
 - [What the setup made](terminal-ui/made-by-setup.md): files that are left out of the change, and what to add to the `.gitignore`
+- [What is on the disk](terminal-ui/disk.md): what a worktree and all those of a project take, and how much of that can go
 - [Agents](terminal-ui/agents.md): the programs that write the code
 - [What an agent can read](terminal-ui/reach.md): its own project, and when it is more than that
 - [Notifications](terminal-ui/notifications.md): how you hear that a task needs you

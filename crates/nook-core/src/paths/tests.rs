@@ -21,6 +21,15 @@ fn paths_follow_the_layout() {
         nook.database(&project),
         Path::new("/n/projects/app/nook.db")
     );
+    let id = TaskId::new(7).unwrap();
+    let disk_index = nook.disk_index(&project, id);
+    assert_eq!(disk_index, Path::new("/n/projects/app/disk-7"));
+    // Measuring must not take the index of a run away.
+    let of_runs = [
+        nook.task_index(&project, id),
+        nook.changes_index(&project, id),
+    ];
+    assert!(!of_runs.contains(&disk_index));
     assert_eq!(
         nook.task_logs(&project, TaskId::new(7).unwrap()),
         Path::new("/n/projects/app/logs/7")

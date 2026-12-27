@@ -15,6 +15,10 @@
 //! they change. The events are handed out in batches, so that a client that is far behind
 //! catches up without the daemon reading everything at once.
 //!
+//! What its worktrees take on the disk, as far as the daemon knows it, comes in a message of its own
+//! once all of that is handed out, and again whenever it changes. Adding it up takes longer in a
+//! project with many tasks, so nothing else waits for it.
+//!
 //! What the agents and the gates do is not in the store ([`crate::activity`]). While a
 //! task of the project is active, the subscription looks at it every [`INTERVAL`], and
 //! hands out what is new after everything else.
@@ -22,19 +26,24 @@
 pub(crate) mod protocol;
 
 use std::collections::BTreeMap;
+use std::future::pending;
 use std::num::NonZeroUsize;
+use std::panic::resume_unwind;
+use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 use tokio::sync::watch;
+use tokio::task::{JoinHandle, spawn_blocking};
 use tokio::time::timeout;
 
 use crate::Error;
 use crate::activity::{Activity, INTERVAL};
+use crate::disk_use::WorktreesDisk;
 use crate::hold::Hold;
 use crate::issue::known::IssueSync;
 use crate::project::ProjectName;
 use crate::protocol::{NoRoom, Response, Snapshot, TaskActivity};
-use crate::scheduler::{Held, Scheduler};
+use crate::scheduler::{Held, Measures, Scheduler, moves_worktree};
 use crate::stop::Stop;
 use crate::store::EventStore;
 use crate::task::fold::fold;
@@ -60,7 +69,8 @@ pub struct Slots {
 }
 
 /// What a client that follows a project knows: its tasks, its slots, whether it is stopped,
-/// and how far its issues are read, kept up to date from the messages of a [`Subscription`].
+/// how far its issues are read, and what its worktrees take on the disk, kept up to date from the
+/// messages of a [`Subscription`].
 ///
 /// It takes in an event as the event store does, so that after a snapshot and the events
 /// that follow, both know the same tasks.
@@ -71,12 +81,14 @@ pub struct LiveTasks {
     stop: Option<Stop>,
     issues: Option<IssueSync>,
     no_room: Option<Box<NoRoom>>,
+    disk: Option<WorktreesDisk>,
 }
 
 impl LiveTasks {
     /// Takes in the next message of a subscription. A snapshot replaces the
     /// tasks, an event or an activity changes one, and `slots`, `project_stop`,
-    /// `issue_sync`, and `no_room` replace what they are about. Any other message is ignored.
+    /// `issue_sync`, `no_room`, and `worktrees_disk` replace what they are about. Any other message
+    /// is ignored.
     pub fn apply(&mut self, message: Response) {
         match message {
             Response::Snapshot(Snapshot { tasks, .. }) => {
@@ -92,6 +104,7 @@ impl LiveTasks {
                 }
             }
             Response::NoRoom { no_room } => self.no_room = no_room.map(Box::new),
+            Response::WorktreesDisk(disk) => self.disk = Some(disk),
             _ => {}
         }
         // A conversation waits for no room.
@@ -129,6 +142,12 @@ impl LiveTasks {
     pub fn issues(&self) -> Option<&IssueSync> {
         self.issues.as_ref()
     }
+
+    /// What the worktrees take on the disk, once the daemon has said it.
+    #[must_use]
+    pub fn disk(&self) -> Option<&WorktreesDisk> {
+        self.disk.as_ref()
+    }
 }
 
 /// The events of one project, from a point on. See the module documentation.
@@ -151,6 +170,15 @@ pub struct Subscription {
     held: watch::Receiver<Held>,
     /// The same as `stop` about whether this one is among them.
     no_room: Option<Box<Response>>,
+    /// What is known about the worktrees of all projects.
+    measures: watch::Receiver<Measures>,
+    /// Its revision for this project when the sum was asked for last, or `None` if an event since
+    /// then has made that one old.
+    revision: Option<u64>,
+    /// The sum that was asked for. It goes on while other messages are handed out.
+    adding: Option<JoinHandle<Result<Arc<WorktreesDisk>, Error>>>,
+    /// The one that was handed out last.
+    disk: Option<Arc<WorktreesDisk>>,
     /// The activities that the client knows.
     activities: BTreeMap<TaskId, Activity>,
 }
@@ -164,6 +192,7 @@ impl Subscription {
     ) -> Self {
         Self {
             held: scheduler.held(),
+            measures: scheduler.measures(),
             scheduler,
             project,
             recorded,
@@ -172,6 +201,9 @@ impl Subscription {
             stop: None,
             issues: None,
             no_room: None,
+            revision: None,
+            adding: None,
+            disk: None,
             activities: BTreeMap::new(),
         }
     }
@@ -211,6 +243,9 @@ impl Subscription {
                     // The client may have dropped what it knew.
                     for recorded in &events {
                         self.activities.remove(&recorded.task);
+                        if moves_worktree(&recorded.event) {
+                            self.revision = None;
+                        }
                     }
                     events
                         .into_iter()
@@ -254,19 +289,54 @@ impl Subscription {
             if !messages.is_empty() {
                 return Ok(messages);
             }
-            let changed = async {
-                tokio::select! {
-                    recorded = self.recorded.changed() => recorded,
-                    held = self.held.changed() => held,
-                }
-            };
-            if self.scheduler.runs_a_task(&self.project) {
-                // Looks again then, also if nothing was recorded.
-                let _ = timeout(INTERVAL, changed).await;
-            } else {
-                changed.await.expect("the scheduler keeps the senders");
+            if let Some(disk) = self.wait().await? {
+                return Ok(vec![disk]);
             }
         }
+    }
+
+    /// Waits until something may be new, and adds up meanwhile what the worktrees take if that is
+    /// old. Returns the message about that once it is done, if it is another one than before.
+    async fn wait(&mut self) -> Result<Option<Response>, Error> {
+        let revision = self.measures.borrow().revision(&self.project);
+        if self.adding.is_none() && self.revision != Some(revision) {
+            self.revision = Some(revision);
+            let (scheduler, project) = (self.scheduler.clone(), self.project.clone());
+            self.adding = Some(spawn_blocking(move || scheduler.worktrees_disk(&project)));
+        }
+        let news = async {
+            let is_new = |measures: &Measures| measures.revision(&self.project) != revision;
+            let added = async {
+                match &mut self.adding {
+                    Some(adding) => adding.await,
+                    None => pending().await,
+                }
+            };
+            let changed = tokio::select! {
+                recorded = self.recorded.changed() => recorded,
+                held = self.held.changed() => held,
+                measured = self.measures.wait_for(is_new) => measured.map(drop),
+                added = added => return Some(added),
+            };
+            changed.expect("the scheduler keeps the senders");
+            None
+        };
+        let added = if self.scheduler.runs_a_task(&self.project) {
+            // Looks again then, also if nothing was recorded.
+            timeout(INTERVAL, news).await.ok().flatten()
+        } else {
+            news.await
+        };
+        let Some(added) = added else {
+            return Ok(None);
+        };
+        self.adding = None;
+        let disk = added.unwrap_or_else(|error| resume_unwind(error.into_panic()))?;
+        if self.disk.as_ref() == Some(&disk) {
+            return Ok(None);
+        }
+        self.disk = Some(Arc::clone(&disk));
+        Ok(Some(Response::WorktreesDisk((*disk).clone())))
     }
 
     async fn current_slots(&self) -> Result<Slots, Error> {

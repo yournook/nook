@@ -55,7 +55,15 @@ If the command fails, for example because the task does not exist, it prints not
   ],
   "next": null,
   "issues": null,
-  "stop": null
+  "stop": null,
+  "disk": {
+    "worktrees": 1,
+    "incomplete": 1,
+    "bytes": 0,
+    "reclaimable_bytes": 0,
+    "reclaimable_unknown": 0,
+    "oldest_measured_at_ms": null
+  }
 }
 ```
 
@@ -85,6 +93,7 @@ If the command fails, for example because the task does not exist, it prints not
 | [`next`](status-json/turn.md) | object or null | Next to `tasks`, the task that starts next and why it has not started yet, or null if none is to start. |
 | [`issues`](status-json/issues.md) | object or null | Next to `tasks`, how far Nook has read the issues of the project, or null if it does not read them, or has not tried yet. |
 | `stop` | object or null | Next to `tasks`, that the project is [stopped](terminal-ui/projects.md#stopping), or null if it is not. |
+| [`disk`](status-json/disk.md) | object or null | Next to `tasks`, what the worktrees of all tasks of the project take on the disk. Also with `--closed`, it is about all of them. Null if Nook could not find the worktrees. |
 
 `stop`:
 
@@ -338,6 +347,8 @@ If the command fails, for example because the task does not exist, it prints not
     ],
     "pulled": [],
     "made_by_setup": [],
+    "disk": null,
+    "kept_output": [],
     "logs": [
       {
         "step": "agent",
@@ -405,6 +416,8 @@ If the command fails, for example because the task does not exist, it prints not
 | [`left_running`](status-json/left-running.md) | array | The steps of every run that left something running when they ended, in the order in which they ended. Empty if Nook noticed nothing. |
 | `pulled` | array | The branches that moved forward to what the remote has while the agent or the checks of a run went on, so that they are [no signal](security-model.md#what-nook-protects). Ordered by run and then by name. If a run had a second agent, because the conversation of the first one was gone, the branches that were pulled during the first one come first. Each item has the `name` of the ref, such as `refs/heads/main`, and the commits `old` and `new`. Empty if there are none. |
 | [`made_by_setup`](status-json/made-by-setup.md) | array | What the setup made and Git does not ignore, sorted by path. Empty if there is nothing. |
+| [`disk`](status-json/disk.md) | object or null | What the worktree of the task took on the disk when Nook measured it last, or null if it has none or was not measured yet, also not since Nook removed output from it. |
+| `kept_output` | array | The paths of what Nook [took out of the worktree and does not delete](terminal-ui/disk.md#what-nook-took-out-and-keeps), because it cannot tell whether you need it. It stays after the task is closed. Empty if there is nothing, also once you have moved it away or deleted it. |
 | `logs` | array | The logs that exist in every run, in the order the steps ran. Empty after `nook task delete-logs`. |
 
 `start`:

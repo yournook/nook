@@ -15,6 +15,7 @@ use crate::account::DEFAULT;
 use crate::activity::Activity;
 use crate::config::OnFail;
 use crate::dependency::{Blocker, Holder};
+use crate::disk_use::DiskUse;
 use crate::during::GatesDuring;
 use crate::event::{
     AccountUsed, AgentExtended, AgentNote, CheckOutcome, CheckResult, CheckWaiting, Decision,
@@ -210,6 +211,16 @@ pub struct TaskDetails {
     pub pulled: Vec<RefChange>,
     /// What the setup made and Git does not ignore, which is left out of the commit.
     pub made_by_setup: Vec<MadeEntry>,
+    /// What the worktree took on the disk when it was measured last. `None` if it was not yet, or if
+    /// it is gone. Only the [scheduler](crate::scheduler::Scheduler::task_details) knows it.
+    #[serde(default)]
+    pub disk: Option<DiskUse>,
+    /// Where the things are that Nook has moved out of the worktree to delete them, and then did
+    /// not delete, because it could not tell whether somebody needs them. Nook never deletes them.
+    /// They are in here until a person has moved them away or deleted them. Only the
+    /// [scheduler](crate::scheduler::Scheduler::task_details) knows them.
+    #[serde(default)]
+    pub kept_output: Vec<PathBuf>,
     /// The logs that exist in every run, in the order the steps ran.
     pub logs: Vec<StepLog>,
     /// When the last gate of `logs` began, if it has not ended. Some file systems do not know
@@ -675,6 +686,8 @@ pub(crate) fn describe(task: Task, logs: &Path, history: History) -> TaskDetails
         pulled,
         made_by_setup: { history.placed.and_then(|placed| placed.made) }
             .map_or_default(|made| made.entries),
+        disk: None,
+        kept_output: Vec::new(),
         gate_runs_since: gate_runs_since(&logs),
         logs,
     }

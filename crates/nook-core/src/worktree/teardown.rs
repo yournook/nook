@@ -11,7 +11,7 @@ use super::away;
 use super::clean::{cannot_be_read, check_no_changes, not_removed, remove_worktree};
 use super::gone::is_gone;
 use super::protocol::Problems;
-use super::rest::Keeper;
+use super::rest::{self, Keeper};
 use super::submodules;
 use crate::Error;
 use crate::config;
@@ -32,7 +32,6 @@ use crate::task_log::{self, Step};
 /// What happens in and around the worktree of a task before it is removed, as the counterpart
 /// of the setup in [`prepare`](super::prepare()): the command of the project runs, and what
 /// the task left outside of the worktree goes.
-#[derive(Debug)]
 pub struct Teardown<'a> {
     pub nook: &'a NookDir,
     pub supervisor: &'a Supervisor,
@@ -46,6 +45,9 @@ pub struct Teardown<'a> {
     /// The log directory of the task, from
     /// [`NookDir::task_logs`](crate::paths::NookDir::task_logs).
     pub logs: PathBuf,
+    /// Called right before the first file in the worktree can go, also if the task is not closed in
+    /// the end. If the close is refused before that, or no worktree is there, it is not called.
+    pub begins: &'a (dyn Fn() + Sync),
 }
 
 /// Runs `teardown` in the worktree of `task` and removes the worktree, also if the teardown
@@ -101,6 +103,7 @@ pub(super) fn tear_down(
         });
     };
     let submodules = check_removable(git, untracked_prepared, before, keeper)?;
+    (teardown.begins)();
     let teardown_failure = match &teardown.config {
         Some(config) => teardown.run(config, store, task)?,
         None => None,
@@ -249,12 +252,15 @@ impl Teardown<'_> {
 
     /// Removes what is left of `task`, whose worktree is gone: its processes, its temporary
     /// files, unless something [can still need them](left::remove::NeededBy), and the note that
-    /// its setup has to run again. Does nothing if it is gone too.
-    pub(super) fn remove_rest(&self, store: &EventStore, task: &Task) {
+    /// its setup has to run again. Does nothing if it is gone too. Returns what Nook has moved out
+    /// of the worktree and does not delete, for the user, also if the temporary files stay.
+    pub(super) fn remove_rest(&self, store: &EventStore, task: &Task) -> Option<String> {
         // Usually there is none.
         let _ = fs::remove_file(self.nook.setup_again(self.project, task.id));
         let needed_by = left::remove::stop_left(self.nook, self.project, store, task);
+        let kept = task_dir::settle(self.nook, self.project, task.id.into());
         left::remove::remove_temporary(self.nook, self.project, task.id.into(), needed_by);
+        rest::kept(&kept)
     }
 }
 

@@ -95,6 +95,40 @@ async fn what_a_task_left_goes_after_a_person_removed_its_worktree() {
     }
 }
 
+/// The server keeps the temporary files, so they go some time after the task was closed.
+#[tokio::test]
+async fn output_that_nook_does_not_delete_is_named_at_the_closing_and_stays_later_too() {
+    let (app, task, server) = that_leaves("chdir q(/)").await;
+    let temporary = app.nook.task_tmp(&app.project, task.id);
+    let make = |trash: &str| {
+        let repository = temporary.join(trash).join("0/tool/.git");
+        fs::create_dir_all(repository).unwrap();
+    };
+    make(".nook-reclaimed-0");
+    let cleaned = app.scheduler.clean(app.project.clone(), task.id);
+    let cleaned = cleaned.await.unwrap();
+    let kept = || task_dir::kept(&app.nook, &app.project, task.id.into());
+    let [place] = &kept()[..] else {
+        panic!("it was kept");
+    };
+    let left = cleaned.left.expect("it says what is left");
+    let says = format!("Nook could not delete {}: it moved", place.display());
+    assert!(left.starts_with(&says), "{left}");
+    assert!(cleaned.task.reason.contains(&left), "{:?}", cleaned.task);
+    assert!(temporary.join("pid").exists());
+
+    // As if that had not been possible when the task was closed.
+    make(".nook-reclaimed-1");
+    kill_process(server, Signal::KILL).unwrap();
+    until_ended(server).await;
+    look(&app).await;
+
+    assert!(!temporary.exists());
+    let kept = kept();
+    assert_eq!(kept.len(), 2);
+    assert!(kept.iter().all(|place| place.join("tool/.git").exists()));
+}
+
 /// The directory can be gone while the process goes on, as when something else emptied it.
 #[tokio::test]
 async fn a_process_is_found_without_the_directory_for_temporary_files() {

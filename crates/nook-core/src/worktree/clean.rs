@@ -142,12 +142,12 @@ pub fn clean(
         // waited, and the new state must not be recorded from an old one.
         (task, trigger) = cleanable(store, id)?;
         let history = unrecorded::complete(store, repo, &task)?;
-        let removed =
+        let (outcome, mut problems) =
             remove_worktree_and_branch(store, repo, index, &task, base, &history, teardown)?;
         if let Some(teardown) = teardown {
-            teardown.remove_rest(store, &task);
+            problems.add_left(teardown.remove_rest(store, &task));
         }
-        removed
+        (outcome, problems)
     };
     let reason = with_details(outcome.to_string(), problems.details());
     let change = StateChanged::new(task.state, trigger, reason)?;

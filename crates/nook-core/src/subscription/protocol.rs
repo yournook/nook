@@ -43,6 +43,7 @@ pub(crate) mod samples {
     use crate::activity::Activity;
     use crate::check::event::samples::sample_waiting;
     use crate::dependency::Holder;
+    use crate::disk_use::samples::sample_worktrees_disk;
     use crate::earlier::Earlier;
     use crate::earlier::event::samples::sample_conflict;
     use crate::event::CheckStarted;
@@ -60,7 +61,7 @@ pub(crate) mod samples {
     use crate::retry::auto::samples::sample_retries;
     use crate::subscription::Slots;
     use crate::task::event::samples::sample_limit;
-    use crate::task::{BeforeResume, LimitStop, Task, TaskId, TaskState};
+    use crate::task::{BeforeResume, LimitStop, Task, TaskId, TaskState, Worktrees};
 
     fn sample_activity() -> Activity {
         Activity {
@@ -136,6 +137,7 @@ pub(crate) mod samples {
             start_failed: Some(sample_start_failed()),
             activity: None,
             no_room: None,
+            worktrees: Worktrees::default(),
         }
     }
 
@@ -185,6 +187,7 @@ pub(crate) mod samples {
                 }),
             },
             Response::NoRoom { no_room: None },
+            Response::WorktreesDisk(sample_worktrees_disk()),
         ]
     }
 

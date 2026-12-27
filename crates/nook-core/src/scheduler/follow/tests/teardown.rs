@@ -2,6 +2,7 @@
 
 use nook_test_support::wait_until_written;
 use rustix::process::{Pid, Signal, kill_process};
+use tokio::time::timeout;
 
 use super::*;
 use crate::scheduler::fixture::{until, was_woken};
@@ -60,6 +61,35 @@ async fn the_teardown_runs_when_a_task_is_merged_dropped_or_cleaned() {
     let cleaned = fixture.scheduler.clean(project(), id(3)).await.unwrap();
     assert_eq!(cleaned.teardown_failure, None);
     assert_eq!(fixture.torn_down(), "db-1-app\ndb-2-app\ndb-3-app\n");
+}
+
+/// The teardown removed the output, so the number from before is wrong.
+#[tokio::test]
+async fn a_merged_task_that_cannot_close_after_its_teardown_is_measured_again() {
+    let mut fixture = Fixture::with_pull_request("echo mine > code").await;
+    fixture.set_teardown("echo x > \"$(git rev-parse --absolute-git-dir)/HEAD\"");
+    let (scheduler, project) = (fixture.scheduler.clone(), project());
+    let measure = async || {
+        let mut measuring = JoinSet::new();
+        measuring.spawn(scheduler.clone().measure_worktrees(LONG));
+        let measured = async {
+            loop {
+                let details = scheduler.task_details(&project, id(1)).await;
+                if let Some(disk) = details.unwrap().disk {
+                    return disk;
+                }
+                sleep(Duration::from_millis(10)).await;
+            }
+        };
+        timeout(LONG, measured).await.expect("it is measured")
+    };
+    let before = measure().await;
+
+    let task = fixture.merge_first().await;
+
+    assert_eq!(task.state, TaskState::Passed, "{}", task.reason);
+    assert_eq!(fixture.details().await.disk, None);
+    assert!(measure().await.measured_at > before.measured_at);
 }
 
 #[tokio::test]

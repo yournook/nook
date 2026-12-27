@@ -27,6 +27,8 @@ use crate::project_group::Entry;
 use crate::space::{Space, Spaces};
 use crate::text::{fit, fold};
 
+pub(crate) mod disk;
+
 /// What a path begins with, which is said where nothing fits.
 pub(crate) const PATH_HINT: &str = "A path begins with / or ~.";
 
@@ -419,7 +421,7 @@ impl App {
                     return;
                 };
                 let space = (&self.spaces, space);
-                ProjectForm::about(number, change.clone(), space, self.home.as_deref())
+                ProjectForm::about(number, change, space, self.home.as_deref())
             }
             Change::RenameGroup(id) | Change::RemoveGroup(id) => {
                 let form = ProjectForm::about_group(number, change.clone(), id, &self.spaces);

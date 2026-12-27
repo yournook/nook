@@ -43,6 +43,7 @@ mod clean;
 mod close;
 mod conversation;
 mod decision;
+mod disk;
 mod end;
 mod fix;
 mod follow;
@@ -112,6 +113,7 @@ use crate::task_run::{TaskRun, with_store};
 use crate::terminal::{self, Host, Terminal};
 use crate::transition::Trigger;
 
+pub(crate) use disk::{Measures, moves_worktree};
 pub(crate) use follow::INTERVAL as FOLLOW_INTERVAL;
 pub use groups::ProjectsWatcher;
 use pull_request::Pushing;
@@ -169,6 +171,16 @@ struct Inner {
     job_ends: Mutex<rerun::Reading>,
     /// Which answers of GitHub about pull requests were taken in.
     questions: Mutex<follow::Questions>,
+    /// What the worktrees took on the disk last.
+    measures: watch::Sender<Measures>,
+    /// Wakes the one that measures them, after Nook has changed one without a run.
+    changed_by_nook: Notify,
+    /// What was added up of them last, for all who want to know.
+    added: disk::AllAdded,
+    /// Locked while somebody looks at [what Nook keeps](Scheduler::look_at_kept) of tasks.
+    kept_look: Mutex<()>,
+    #[cfg(test)]
+    times_added: std::sync::atomic::AtomicUsize,
 }
 
 /// The tasks that are running.
@@ -294,6 +306,12 @@ impl Scheduler {
             issues: Mutex::new(()),
             job_ends: Mutex::default(),
             questions: Mutex::default(),
+            measures: watch::Sender::default(),
+            changed_by_nook: Notify::new(),
+            added: disk::AllAdded::default(),
+            kept_look: Mutex::default(),
+            #[cfg(test)]
+            times_added: std::sync::atomic::AtomicUsize::default(),
         }))
     }
 

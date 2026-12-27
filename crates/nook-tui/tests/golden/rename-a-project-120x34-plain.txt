@@ -9,10 +9,11 @@
     ?2  ▸1  ✓1       │
                      │                   ╭─ ⠋ 21 ──── 21m ─╮ ╭─ ? 16 ──────────── 50m ─╮ ╭─ ✓ 10 ──────────────── 1d ─╮
   3 website          │                   │ Rework the set… │ │ Regenerate the API cli… │ │ Remove the unused feature… │
-    ✓1               │                   │ the agent works │ │ every check passed, bu… │ │ every check passed         │
-                     │      ╭─ Project app ──────────────────────────────────────────── ✕ ─╮agent ✓gates -you ·PR ────╯
-  4 docs             │      │ name     app                                                 │
-    no open tasks    │      │ folder   /code/app                                           │
+    ✓1               │      ╭─ Project app ──────────────────────────────────────────── ✕ ─╮very check passed         │
+                     │      │ name     app                                                 │agent ✓gates -you ·PR ────╯
+  4 docs             │      │ folder   /code/app                                           │
+    no open tasks    │      │ disk     41.3 GB in 8 worktrees, up to 38 GB can go, 1 not   │
+                     │      │          fully measured, the oldest 3h ago                   │
                      │      │                                                              │
                      │      │ group    no group                                            │
                      │      │ A project is in one group at most. Its board shows the tasks │
@@ -20,7 +21,6 @@
                      │      │                                                              │
                      │      │  enter save   esc cancel   tab  group                        │
                      │      ╰──────────────────────────────────────────────────────────────╯
-                     │                   ╰─────────────────╯ ╰ ✓agent ✓gates ?you ·PR ─╯
                      │                                         ↓ 2 more
                      │
                      │
@@ -208,29 +208,19 @@
 10:109-116 dim
 10:118-118 dim
 11:21-21 bold
-11:41-41 dim
-11:43-45 dim
-11:47-51 dim
-11:53-57 dim
-11:59-59 dim
-11:61-61 dim
-11:63-67 dim
-11:69-73 dim
-11:75-81 dim
-11:83-85 dim
-11:87-87 dim
-11:89-89 dim
-11:91-95 dim
+11:28-29 bold
+11:31-37 bold
+11:39-41 bold
+11:43-86 bold
+11:88-88 bold
+11:90-91 bold
+11:92-95 dim
 11:97-101 dim
 11:103-108 dim
 11:118-118 dim
 12:21-21 bold
-12:28-29 bold
-12:31-37 bold
-12:39-41 bold
-12:43-86 bold
-12:88-88 bold
-12:90-91 bold
+12:28-28 bold
+12:91-91 bold
 12:92-96 dim
 12:98-103 dim
 12:105-108 dim
@@ -239,13 +229,14 @@
 13:2-2 dim
 13:21-21 bold
 13:28-28 bold
+13:30-35 dim
 13:91-91 bold
 14:4-5 dim
 14:7-10 dim
 14:12-16 dim
 14:21-21 bold
 14:28-28 bold
-14:30-35 dim
+14:30-33 dim
 14:91-91 bold
 15:21-21 bold
 15:28-28 bold
@@ -264,25 +255,20 @@
 19:91-91 bold
 20:21-21 bold
 20:28-28 bold
-20:30-30 reversed
-20:31-35 bold | reversed
-20:36-36 reversed
-20:37-40 bold | reversed
-20:41-41 reversed
-20:44-46 bold
-20:57-59 dim
-20:62-66 dim
 20:91-91 bold
 21:21-21 bold
-21:28-91 bold
+21:28-28 bold
+21:30-30 reversed
+21:31-35 bold | reversed
+21:36-36 reversed
+21:37-40 bold | reversed
+21:41-41 reversed
+21:44-46 bold
+21:57-59 dim
+21:62-66 dim
+21:91-91 bold
 22:21-21 bold
-22:41-59 dim
-22:61-61 dim
-22:63-68 dim
-22:70-75 dim
-22:77-80 dim
-22:82-84 dim
-22:86-87 dim
+22:28-91 bold
 23:21-21 bold
 23:63-63 dim
 23:65-65 dim

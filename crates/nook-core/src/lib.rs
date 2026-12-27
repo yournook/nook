@@ -17,6 +17,8 @@ pub mod daemon;
 mod decision;
 mod delete;
 pub mod dependency;
+mod descent;
+pub mod disk_use;
 pub mod during;
 pub mod earlier;
 mod engine;

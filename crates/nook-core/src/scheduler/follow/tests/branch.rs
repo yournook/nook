@@ -120,6 +120,28 @@ async fn changes_that_were_not_committed_are_kept_on_the_branch() {
     assert_eq!(left, "by a person");
 }
 
+/// Nobody looks when this task closes, so it has to say what Nook does not delete.
+#[tokio::test]
+async fn a_merged_task_names_the_output_that_nook_keeps_and_closes_all_the_same() {
+    let mut fixture = Fixture::with_pull_request("echo mine > code").await;
+    let nook = NookDir::new(fixture.home.nook_dir());
+    let temporary = nook.task_tmp(&project(), id(1));
+    let repository = temporary.join(".nook-reclaimed-0/0/tool/.git");
+    fs::create_dir_all(repository).unwrap();
+
+    let reason = fixture.merge().await;
+
+    let project = project();
+    let details = fixture.scheduler.task_details(&project, id(1));
+    let [place] = &details.await.unwrap().kept_output[..] else {
+        panic!("it was kept");
+    };
+    assert!(place.join("tool/.git").exists() && !temporary.exists());
+    let says = format!("Nook could not delete {}: it moved", place.display());
+    assert!(reason.contains(&says), "{reason}");
+    assert_eq!(fixture.local_branch(), None, "the branch goes as always");
+}
+
 /// GitHub merged something else than Nook pushed, so the branch may have what was lost.
 #[tokio::test]
 async fn the_branch_is_kept_if_the_pull_request_was_merged_with_another_commit() {

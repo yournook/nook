@@ -663,7 +663,7 @@ fn hostile() -> Vec<Task> {
     let said = with_check(github(), escapes, PullRequestCheckOutcome::Failed);
     let said = with_review(said, escapes, ReviewVerdict::ChangesRequested, false);
     let mut said = conflicting(said, Some(&[escapes]));
-    said.base = escapes.to_owned();
+    said.base = escapes.into();
     let mut hostile = with_status(20, said, 4000);
     hostile.prompt = Some(escapes.to_owned());
     all.push(hostile);

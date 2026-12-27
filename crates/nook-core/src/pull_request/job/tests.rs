@@ -155,6 +155,7 @@ fn only_a_check_that_did_not_succeed_gets_the_end_of_its_own_job() {
     let check = |job, outcome| PullRequestCheck {
         name: "test".to_owned(),
         alike: None,
+        source: None,
         outcome,
         url: None,
         job,

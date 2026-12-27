@@ -314,7 +314,7 @@ impl Push<'_> {
         let task = store.task(self.id)?;
         for earlier in task.earlier.iter().filter(|earlier| earlier.is_merged()) {
             let status = store.task(earlier.task)?.pull_request_status;
-            let status = status.filter(|status| status.base == self.base);
+            let status = status.filter(|status| status.base.as_git() == self.base);
             let Some(named) = status.and_then(|status| status.base_commit) else {
                 continue;
             };

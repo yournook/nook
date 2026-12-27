@@ -90,7 +90,10 @@ fn pull_request() -> Value {
     let run = json!({
         "__typename": "CheckRun", "name": "test", "status": "COMPLETED", "conclusion": "FAILURE",
         "databaseId": 70, "detailsUrl": "https://github.com/yournook/app/actions/runs/1/job/70",
-        "checkSuite": { "app": { "slug": "github-actions" } },
+        "checkSuite": {
+            "app": { "slug": "github-actions" },
+            "workflowRun": { "event": "push", "workflow": { "name": "CI" } },
+        },
     });
     let context = json!({
         "__typename": "StatusContext", "context": "ci/lint", "state": "SUCCESS",
@@ -185,12 +188,60 @@ fn the_status_of_a_pull_request_is_refused_if_it_cannot_be_read() {
             "`app` is null for a check that no app made",
         ),
         Allow::null(
+            "data.repository.p7.commits.nodes[].commit.statusCheckRollup.contexts.nodes[].checkSuite.workflowRun",
+            "`workflowRun` is null for a check that no workflow made. Nook then takes it to be of \
+             any workflow",
+        ),
+        Allow::null(
             "data.repository.p7.commits.nodes[].commit.statusCheckRollup.contexts.nodes[].targetUrl",
             "`targetUrl` is nullable",
         ),
     ];
     let valid = json!({ "data": { "repository": { "p7": pull_request() } } });
     check_github(&valid, ALLOWED, |github| github.status_of(&[7]).map(drop));
+}
+
+#[test]
+fn a_workflow_that_the_login_must_not_read_leaves_the_rest_of_the_status() {
+    // What `status_of` gets if GitHub refuses the field at the end of `refused`.
+    let ask = |refused: [&'static str; 2]| {
+        let mut pull = pull_request();
+        let rollup = &mut pull["commits"]["nodes"][0]["commit"]["statusCheckRollup"];
+        rollup["contexts"]["nodes"][0]["checkSuite"]["workflowRun"] = Value::Null;
+        let mut path = json!([
+            "repository",
+            "p7",
+            "commits",
+            "nodes",
+            0,
+            "commit",
+            "statusCheckRollup",
+            "contexts",
+            "nodes",
+            0,
+        ]);
+        path.as_array_mut()
+            .unwrap()
+            .extend(refused.map(Value::from));
+        let errors = json!([{ "path": path, "message": "Resource not accessible" }]);
+        let answer = json!({ "data": { "repository": { "p7": pull } }, "errors": errors });
+        blocking(move || {
+            let home = TempHome::new();
+            // `gh` ends with 1 if the answer has errors. `printf` is a part of the shell.
+            let script = format!("#!/bin/sh\nprintf '%s' '{answer}'\nexit 1\n");
+            write_executable(&home.path().join("gh"), &script);
+            let environment = Environment::from_iter([("PATH", home.path())]);
+            let github = GitHub {
+                environment: &environment,
+                repository: "yournook/app",
+            };
+            github.status_of(&[7]).map(|mut found| found.remove(&7))
+        })
+    };
+
+    let status = ask(["checkSuite", "workflowRun"]).unwrap().unwrap();
+    assert_eq!(status.checks[0].source, None);
+    assert!(ask(["checkSuite", "app"]).is_err());
 }
 
 #[test]

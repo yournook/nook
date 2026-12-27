@@ -18,6 +18,7 @@
 
 mod alike;
 mod answer;
+mod base;
 pub(crate) mod closing;
 mod end;
 pub(crate) mod event;
@@ -27,6 +28,7 @@ mod malformed;
 mod readiness;
 pub(crate) mod rerun;
 mod status;
+mod succession;
 
 use std::fmt::Write as _;
 use std::path::Path;
@@ -52,6 +54,7 @@ use crate::task::{Task, TaskId, TaskState};
 use crate::text::plain;
 
 pub(crate) use answer::{BATCH, kept_of_comment, read_statuses, statuses};
+pub use base::BaseBranch;
 pub use closing::{
     AppliedRule, CloseRule, ClosedInQueue, Closing, DropRule, NotDropped, RETRY, RetryComment,
     RuleReport, RuleRetries, WONTFIX,
@@ -69,6 +72,7 @@ pub use status::{
     PullRequestState, PullRequestStatus, PullRequestUnreachable, Review, ReviewVerdict, Rules,
     cut_off, reviews_said,
 };
+pub use succession::CheckSource;
 
 /// How long a push may take. A hook of the repository can run meanwhile.
 const PUSH_TIMEOUT: Duration = Duration::from_mins(10);

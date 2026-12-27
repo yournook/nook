@@ -10,8 +10,9 @@ use super::status::{
     Comment, Conflict, Mergeability, PullRequestCheck, PullRequestCheckOutcome, PullRequestState,
     PullRequestStatus, Review, ReviewVerdict, Rules,
 };
+use super::succession::CheckSource;
 use crate::Error;
-use crate::github::{Answers, Failure, GitHub, Part, address, exact, is_member, name, nullable};
+use crate::github::{Answers, GitHub, Part, address, exact, is_member, name, nullable};
 use crate::text::plain;
 
 /// How many pull requests one request asks for. GitHub limits how much one may ask for.
@@ -46,7 +47,8 @@ const FRAGMENTS: &str = "fragment fields on PullRequest {
       nodes {
         __typename
         ... on CheckRun {
-          name status conclusion databaseId detailsUrl checkSuite { app { slug } }
+          name status conclusion databaseId detailsUrl
+          checkSuite { app { slug } workflowRun { event workflow { name } } }
         }
         ... on StatusContext { context state targetUrl }
       }
@@ -87,7 +89,8 @@ pub(crate) fn statuses(numbers: &[u64]) -> Part<'static> {
         name: PULLS,
         fields,
         fragments: FRAGMENTS,
-        may_lack: Failure::is_about_a_whole_entry,
+        // A login that must not read workflows gets all of the rest.
+        may_lack: |failure| failure.is_about_a_whole_entry() || failure.is_about("workflowRun"),
     }
 }
 
@@ -117,7 +120,7 @@ struct Pull {
     #[serde(deserialize_with = "nullable")]
     review_decision: Option<String>,
     head_ref_oid: String,
-    #[serde(deserialize_with = "exact")]
+    /// As it is, because Git finds the branch by it.
     base_ref_name: String,
     #[serde(deserialize_with = "nullable")]
     base_ref: Option<Ref>,
@@ -257,9 +260,24 @@ enum Context {
 }
 
 #[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct Suite {
     #[serde(deserialize_with = "nullable")]
     app: Option<App>,
+    #[serde(deserialize_with = "nullable")]
+    workflow_run: Option<WorkflowRun>,
+}
+
+#[derive(Debug, Deserialize)]
+struct WorkflowRun {
+    event: String,
+    workflow: Workflow,
+}
+
+#[derive(Debug, Deserialize)]
+struct Workflow {
+    #[serde(deserialize_with = "name")]
+    name: String,
 }
 
 #[derive(Debug, Deserialize)]
@@ -314,7 +332,7 @@ impl From<Pull> for PullRequestStatus {
                 PullState::Merged => PullRequestState::Merged,
             },
             commit: pull.head_ref_oid,
-            base: pull.base_ref_name,
+            base: pull.base_ref_name.into(),
             base_commit,
             mergeability,
             reviews: reviews.into_iter().filter_map(Opinion::review).collect(),
@@ -370,6 +388,7 @@ impl Rollup {
             checks.push(PullRequestCheck {
                 name: "a check that only GitHub lists".to_owned(),
                 alike: None,
+                source: None,
                 outcome,
                 url: None,
                 job: None,
@@ -400,11 +419,22 @@ impl Context {
                 details_url,
                 check_suite,
             } => {
-                let app = check_suite.app;
-                let is_action = app.is_some_and(|app| app.slug == "github-actions");
+                let app = check_suite.app.map(|app| app.slug);
+                let is_action = app.as_deref() == Some("github-actions");
+                let run = check_suite.workflow_run;
+                // Without the workflow of a job, it is not known what else is one of it.
+                let source = (!is_action || run.is_some()).then(|| {
+                    let (workflow, event) = run.map(|run| (run.workflow.name, run.event)).unzip();
+                    CheckSource::CheckRun {
+                        app,
+                        workflow,
+                        event,
+                    }
+                });
                 PullRequestCheck {
                     name,
                     alike: None,
+                    source,
                     outcome: match conclusion.as_deref() {
                         _ if status != "COMPLETED" => Running,
                         Some("SUCCESS" | "NEUTRAL" | "SKIPPED") => Passed,
@@ -425,6 +455,7 @@ impl Context {
             } => PullRequestCheck {
                 name: context,
                 alike: None,
+                source: Some(CheckSource::CommitStatus),
                 outcome: match state.as_str() {
                     "SUCCESS" => Passed,
                     "PENDING" | "EXPECTED" => Running,

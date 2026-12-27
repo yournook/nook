@@ -166,7 +166,7 @@ pub(crate) fn merge_target(task: &Task) -> Result<MergeTarget, Error> {
     let id = task.id;
     // One that can be merged has a status.
     let status = task.pull_request_status.as_ref();
-    let base = status.map(|status| status.base.clone());
+    let base = status.map(|status| status.base.to_string());
     let (Some(repository), Some(base)) = (repository_with(pull_request), base) else {
         return Err(no_open_pull_request(id));
     };

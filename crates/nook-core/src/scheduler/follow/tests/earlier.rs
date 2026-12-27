@@ -284,6 +284,32 @@ async fn a_user_who_opens_it_after_a_squash_is_told_to_update_first() {
     assert_eq!(fixture.early().await, None);
 }
 
+/// Git finds the branch by the name that GitHub has, which is not the one that is written
+/// out.
+#[tokio::test]
+async fn a_merged_change_is_found_in_a_base_branch_whose_name_is_written_otherwise() {
+    const BASE: &str = "main\u{2028}x";
+    let mut fixture = Fixture::new();
+    fixture.repo.git(&["branch", "-m", BASE]);
+    fixture.repo.git(&["config", "init.defaultBranch", BASE]);
+    let remote = fixture.github.repository();
+    nook_test_support::git(&remote, &["branch", BASE, "main"]);
+    fixture.github.set_base(1, BASE);
+    fixture.pass_after(&[], "echo mine > code").await;
+    fixture.push(id(1)).await;
+    fixture.pass_after(&[1], MORE).await;
+    let on_github = fixture.merge_and_ask(1, Merge::Squash).await;
+    let base = fixture.status().base;
+    assert_eq!((base.as_git(), &*base.to_string()), (BASE, "main x"));
+
+    // The pull request of the second would show the change of the first.
+    let early = fixture.early().await.unwrap();
+    assert!(early.contains("`nook task update 2`"), "{early}");
+    // One that starts now starts where that change was merged.
+    let third = fixture.pass_after(&[1], "echo x > other").await;
+    assert_eq!(start(&third), (&*on_github, vec![1]));
+}
+
 /// Its changes are not on the base branch then, so the pull request has to show them.
 #[tokio::test]
 async fn a_merge_into_another_branch_asks_for_no_update() {
@@ -291,7 +317,7 @@ async fn a_merge_into_another_branch_asks_for_no_update() {
     fixture.pass_after(&[1], MORE).await;
     fixture.merge_and_ask(1, Merge::Squash).await;
     let elsewhere = PullRequestStatus {
-        base: "release".to_owned(),
+        base: "release".into(),
         ..fixture.status()
     };
     let observed = Event::PullRequestObserved(Box::new(elsewhere));

@@ -242,7 +242,7 @@ fn faults(details: &TaskDetails) -> Vec<Fault> {
             }
             Problem::Closed => found.push(Fault::Closed),
             Problem::Conflict(base) => found.push(Fault::Conflict {
-                base: base.to_owned(),
+                base: base.to_string(),
             }),
             Problem::ChangesRequested(by) => found.push(Fault::ChangesRequested {
                 by: by.into_iter().map(str::to_owned).collect(),

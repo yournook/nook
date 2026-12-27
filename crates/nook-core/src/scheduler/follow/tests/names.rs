@@ -186,6 +186,61 @@ async fn checks_of_the_same_name_are_told_apart_by_their_jobs() {
     );
 }
 
+/// Lets GitHub list these jobs of the name `test`, and asks it.
+async fn listed(fixture: &mut Fixture, jobs: &[(u64, Option<&str>)]) {
+    let checks: Vec<_> = { jobs.iter() }
+        .map(|&(job, conclusion)| (job, "test", conclusion))
+        .collect();
+    fixture.github.set_checks_of_jobs(1, &checks);
+    fixture.round().await;
+}
+
+#[tokio::test]
+async fn a_failed_check_stays_while_another_of_its_name_runs_that_may_be_its_rerun() {
+    let mut fixture = Fixture::with_pull_request("echo mine > code").await;
+    fixture.github.set_job_log(100, "the first log\n");
+    let failed = (100, Some("FAILURE"));
+    let runs = (101, None);
+    listed(&mut fixture, &[failed]).await;
+    assert_eq!(fixture.problems(), ["CI failed: test"]);
+    listed(&mut fixture, &[failed, runs]).await;
+    assert_eq!(fixture.problems(), ["CI failed: test (job 100)"]);
+
+    listed(&mut fixture, &[runs]).await;
+
+    assert_eq!(fixture.problems(), ["CI failed: test (job 100)"]);
+    let prompt = fixture.prompt_of_fix().await;
+    let heading = "## Fix the check that failed on GitHub: ";
+    assert_has(&prompt, &[&format!("{heading}test (job 100)\n")]);
+    assert_has(&prompt, &["    the first log"]);
+    assert_eq!(prompt.matches(heading).count(), 1, "{prompt}");
+
+    listed(&mut fixture, &[(101, Some("SUCCESS"))]).await;
+    assert_eq!(fixture.problems(), Vec::<String>::new());
+}
+
+#[tokio::test]
+async fn two_checks_of_one_name_that_run_again_at_once_leave_only_the_failed_one() {
+    let mut fixture = Fixture::with_pull_request("echo mine > code").await;
+    listed(
+        &mut fixture,
+        &[(100, Some("FAILURE")), (101, Some("SUCCESS"))],
+    )
+    .await;
+
+    listed(&mut fixture, &[(102, None), (103, None)]).await;
+
+    // Which of the two runs for the failed one is not known, so neither is named.
+    assert_eq!(fixture.problems(), ["CI failed: test (job 100)"]);
+    let prompt = fixture.prompt_of_fix().await;
+    assert!(!prompt.contains("test (job 102)"), "{prompt}");
+    assert!(!prompt.contains("test (job 103)"), "{prompt}");
+
+    let passed = [(102, Some("SUCCESS")), (103, Some("SUCCESS"))];
+    listed(&mut fixture, &passed).await;
+    assert_eq!(fixture.problems(), Vec::<String>::new());
+}
+
 #[tokio::test]
 async fn a_fix_is_not_started_if_another_check_took_the_name_since_the_user_saw_it() {
     let fixture = Fixture::with_pull_request("echo mine > code").await;

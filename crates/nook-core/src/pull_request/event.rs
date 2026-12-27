@@ -150,6 +150,7 @@ pub(crate) mod samples {
         let check = |name: &str, outcome, job: Option<u64>| PullRequestCheck {
             name: name.to_owned(),
             alike: None,
+            source: None,
             outcome,
             url: Some("https://github.com/yournook/app/actions/runs/1/job/2".to_owned()),
             job,
@@ -159,7 +160,7 @@ pub(crate) mod samples {
         PullRequestStatus {
             state: PullRequestState::Open,
             commit: "c0ffee".to_owned(),
-            base: "main".to_owned(),
+            base: "main".into(),
             base_commit: Some("ba5e2".to_owned()),
             mergeability: Mergeability::Conflict(Conflict {
                 base_commit: "ba5e2".to_owned(),

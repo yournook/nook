@@ -288,6 +288,11 @@ impl Failure {
         self.path.len() <= 2
     }
 
+    /// Whether it is about a `field` of this name, or something inside of one.
+    pub(crate) fn is_about(&self, field: &str) -> bool {
+        self.path.iter().any(|key| key == field)
+    }
+
     /// Whether it is one entry of the part or something inside of one, and not the part. Who goes
     /// on with the others has to ask [`Answers::ensure_whole`] about each.
     pub(crate) fn is_about_one_entry(&self) -> bool {

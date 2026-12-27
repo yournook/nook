@@ -12,7 +12,10 @@ use serde::{Deserialize, Serialize};
 #[cfg(doc)]
 use crate::event::Event;
 use crate::event::{PullRequest, unix_millis};
+use crate::pull_request::alike::tell_apart;
+use crate::pull_request::base::BaseBranch;
 use crate::pull_request::job::JobEnd;
+use crate::pull_request::succession::{CheckSource, succession};
 use crate::task::TaskState;
 
 /// A pull request as GitHub told it last.
@@ -28,7 +31,7 @@ pub struct PullRequestStatus {
     /// The last commit on its branch on GitHub.
     pub commit: String,
     /// The branch that it is to be merged into.
-    pub base: String,
+    pub base: BaseBranch,
     /// The last commit of that branch on GitHub, or `None` if the branch is gone. Nook
     /// compares a task that merged the branch with the part of it that is in here.
     pub base_commit: Option<String>,
@@ -121,6 +124,9 @@ pub struct PullRequestCheck {
     /// has it too. `name` then also says which of them this is.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub alike: Option<String>,
+    /// Who reports it, or `None` if that is not known.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source: Option<CheckSource>,
     /// How it ended, if it did.
     pub outcome: PullRequestCheckOutcome,
     /// Its page, if it has one.
@@ -294,13 +300,9 @@ impl PullRequestStatus {
             self.rules = before.rules;
         }
         self.checks_registered |= before.checks_registered;
-        let stayed = self.stayed(before);
-        for check in &mut self.checks {
-            let failed_before = before
-                .checks
-                .iter()
-                .any(|known| known.outcome.counts_as_failed() && check.follows(known, &stayed));
-            if check.outcome == PullRequestCheckOutcome::Running && failed_before {
+        let taken_over = succession(&before.checks, &self.checks);
+        for (check, failed) in self.checks.iter_mut().zip(taken_over.failed) {
+            if check.outcome == PullRequestCheckOutcome::Running && failed {
                 check.outcome = PullRequestCheckOutcome::RunningAgain;
             }
             // The end of a job does not change, so it is asked for once.
@@ -313,6 +315,12 @@ impl PullRequestStatus {
                 check.job_end = Some(end);
             }
         }
+        let open = taken_over.open.into_iter().cloned();
+        self.checks.extend(open.map(|known| PullRequestCheck {
+            outcome: PullRequestCheckOutcome::RunningAgain,
+            ..known
+        }));
+        tell_apart(&mut self.checks);
         self
     }
 
@@ -356,7 +364,7 @@ pub enum Problem<'a> {
     /// It was merged, but the task is still open.
     Merged,
     /// It conflicts with this base branch.
-    Conflict(&'a str),
+    Conflict(&'a BaseBranch),
     /// These people request changes.
     ChangesRequested(Vec<&'a str>),
     /// These checks failed.

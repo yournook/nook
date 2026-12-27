@@ -24,6 +24,7 @@ use super::end::no_open_pull_request;
 use super::status::{
     Problem, PullRequestCheck, PullRequestCheckOutcome, PullRequestState, PullRequestStatus,
 };
+use super::succession::{Kinds, succession};
 use crate::Error;
 use crate::event::{Event, RecordedEvent, unix_millis};
 use crate::github::GitHub;
@@ -150,16 +151,17 @@ impl PullRequestStatus {
         if self.commit != before.commit {
             return;
         }
-        let count = |status: &Self, name: &str| {
+        let kinds = Kinds::of(&before.checks, &self.checks);
+        let count = |status: &Self, known: &PullRequestCheck| {
             let checks = status.checks.iter();
-            checks.filter(|check| check.on_github() == name).count()
+            checks.filter(|check| kinds.same(check, known)).count()
         };
         let asked =
             |check: &&PullRequestCheck| check.outcome == PullRequestCheckOutcome::AskedAgain;
         for known in before.checks.iter().filter(asked) {
             if let Some(old) = self.checks.iter_mut().find(|check| check.job == known.job) {
                 *old = known.clone();
-            } else if count(self, known.on_github()) < count(before, known.on_github()) {
+            } else if count(self, known) < count(before, known) {
                 self.checks.push(known.clone());
             }
         }
@@ -200,10 +202,10 @@ impl PullRequestStatus {
     /// Takes in what the user had run again on this commit. `self` is what GitHub says `now`,
     /// after `before`.
     pub(crate) fn follow_reruns(&mut self, before: &Self, reruns: &Reruns, now: SystemTime) {
-        let stayed = self.stayed(before);
-        for check in &mut self.checks {
+        let taken_over = succession(&before.checks, &self.checks);
+        for (check, can_be) in self.checks.iter_mut().zip(taken_over.can_be) {
             if check.outcome == PullRequestCheckOutcome::RunningAgain
-                && reruns.has_asked_for(check, &stayed, before)
+                && reruns.has_asked_for(&can_be)
             {
                 check.outcome = PullRequestCheckOutcome::Running;
             }
@@ -252,19 +254,11 @@ impl Reruns {
         reruns
     }
 
-    /// Whether the user had each check run again that counts as failed in `before` and that
-    /// `check` can be, where the jobs that `stayed` are listed before and now. One that failed
-    /// after that and runs once more is not what the user asked for.
-    fn has_asked_for(
-        &self,
-        check: &PullRequestCheck,
-        stayed: &[Option<u64>],
-        before: &PullRequestStatus,
-    ) -> bool {
-        let checks = before.checks.iter();
-        let mut failed =
-            checks.filter(|known| known.outcome.counts_as_failed() && check.follows(known, stayed));
-        failed.all(|known| known.job.is_some_and(|job| self.asked.contains_key(&job)))
+    /// Whether the user had each of the checks run again that one which runs again `can_be`.
+    /// One that failed after that and runs once more is not what the user asked for.
+    fn has_asked_for(&self, can_be: &[&PullRequestCheck]) -> bool {
+        let mut known = can_be.iter();
+        known.all(|known| known.job.is_some_and(|job| self.asked.contains_key(&job)))
     }
 
     /// Whether a check that was to run again may still start. `status` is what GitHub says

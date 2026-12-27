@@ -233,7 +233,7 @@ fn pull_request(
                     Mergeability::Unknown | Mergeability::Clean => None,
                 });
                 text.push_str(&conflict_with(
-                    base,
+                    &base.to_string(),
                     conflict,
                     "If the user asks you to solve it",
                 ));

@@ -21,6 +21,7 @@ use crate::motion::Mark;
 use crate::number::Numbered;
 use crate::parts::{Look, columns};
 use crate::relations::{Relations, why_it_waits};
+use crate::retry_stop::{HELD, is_held};
 use crate::text::{fit, width};
 use crate::theme::{Hue, Theme};
 use crate::ui::{Area, Ui};
@@ -220,7 +221,11 @@ fn reason_and_end(overview: &Task, now: Now<'_>, names_pull_request: bool) -> (S
             let said: Vec<_> = { [note, not_started, no_resume, reason].into_iter() }
                 .flatten()
                 .collect();
-            let next = overview.next_start().map(|next| next_start(next, now));
+            let next = if is_held(overview) {
+                Some(HELD.to_owned())
+            } else {
+                overview.next_start().map(|next| next_start(next, now))
+            };
             let end = next.map_or_else(String::new, |next| format!(" · {next}"));
             return (said.join(" · "), end);
         }
@@ -232,6 +237,7 @@ fn reason_and_end(overview: &Task, now: Now<'_>, names_pull_request: bool) -> (S
                 overview.stuck_behind(),
             ),
         },
+        TaskState::Queued if is_held(overview) => HELD.to_owned(),
         // Known now, while the reason is from when it was queued.
         TaskState::Queued => same_files(overview)
             .or_else(|| Some(overview.no_room.as_ref()?.reason.clone()))
@@ -272,10 +278,12 @@ pub(crate) fn fit_reason(
     let before = room.saturating_sub(width(&end));
     let is_cut = width(&text) > before;
     match end.strip_prefix(" · ") {
-        Some(end) if is_cut && before < SHORTEST_BEFORE_QUIET => match overview.next_start() {
-            Some(next) => fit(&next_start_within(next, now, room), room),
-            None => fit(end, room),
-        },
+        Some(end) if is_cut && before < SHORTEST_BEFORE_QUIET => {
+            match overview.next_start().filter(|_| !is_held(overview)) {
+                Some(next) => fit(&next_start_within(next, now, room), room),
+                None => fit(end, room),
+            }
+        }
         _ if before == 0 => fit(end.trim_start(), room),
         _ => fit(&text, before) + &end,
     }

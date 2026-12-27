@@ -71,6 +71,7 @@ mod relations;
 mod rerun_ci;
 mod resume;
 mod retry;
+mod retry_stop;
 mod review;
 mod room;
 mod schedule;

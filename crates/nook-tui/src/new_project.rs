@@ -22,6 +22,7 @@ use crate::trial::Command;
 const PAGE_ROWS: isize = 10;
 
 #[derive(Debug)]
+#[cfg_attr(test, derive(Clone))]
 pub(crate) struct NewProject {
     /// Which dialog an answer belongs to, and the trial.
     pub(crate) number: u64,
@@ -40,6 +41,7 @@ pub(crate) struct NewProject {
 }
 
 #[derive(Debug)]
+#[cfg_attr(test, derive(Clone))]
 pub(crate) enum Step {
     /// The user chooses the file. Nothing is registered or written yet.
     File(Choice),
@@ -58,6 +60,7 @@ pub(crate) enum Step {
 }
 
 #[derive(Debug)]
+#[cfg_attr(test, derive(Clone))]
 pub(crate) struct Choice {
     /// The kinds of project that Nook found. Empty if it knows none of them.
     pub(crate) found: Vec<&'static Preset>,
@@ -73,6 +76,7 @@ pub(crate) struct Choice {
 }
 
 #[derive(Debug)]
+#[cfg_attr(test, derive(Clone))]
 pub(crate) struct Trial {
     /// The last message about each step.
     pub(crate) steps: Vec<TrialProgress>,
@@ -80,6 +84,7 @@ pub(crate) struct Trial {
 }
 
 #[derive(Debug)]
+#[cfg_attr(test, derive(Clone))]
 pub(crate) enum Phase {
     Running,
     /// The user has stopped it, and its processes are still there.

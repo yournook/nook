@@ -23,6 +23,7 @@ mod recheck;
 mod restart;
 mod resume;
 mod retry;
+pub(crate) mod retry_stop;
 mod run_all;
 pub(crate) mod status;
 mod task;
@@ -97,6 +98,7 @@ pub(super) fn features() -> Vec<(&'static str, Samples)> {
         ("restart", restart::all()),
         ("resume", resume::all()),
         ("retry", retry::all()),
+        ("retry_stop", retry_stop::all()),
         ("risk", Samples::of_events(crate::judgment::risk::event::samples::all())),
         ("run_all", run_all::all()),
         ("shared", shared()),

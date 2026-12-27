@@ -35,7 +35,9 @@ use crate::error::describe;
 use crate::event::{BuiltOn, CommitRecorded, DiffSummary, FileChange, StateChanged};
 use crate::prepared::made::LeftOut;
 use crate::private;
+use crate::retry_stop::with_daemon::settle;
 use crate::store::EventStore;
+use crate::supervisor::Supervisor;
 use crate::task::history::History;
 use crate::task::{Task, TaskId, TaskState};
 use crate::task_git::TaskGit;
@@ -58,7 +60,8 @@ const ALL_SUBMODULES: &str = "--ignore-submodules=none";
 /// opened before the agent started.
 ///
 /// If a step fails, the task, which must be Verifying, moves to Error with the
-/// failure as the reason, and the failure is returned. On success the state
+/// failure as the reason, and the failure is returned. After an automatic retry, that waits until it
+/// is known whether `supervisor` shuts down too, or until `cancel` completes. On success the state
 /// does not change.
 ///
 /// # Errors
@@ -67,6 +70,7 @@ const ALL_SUBMODULES: &str = "--ignore-submodules=none";
 /// the worktree, if git cannot be run or a git command fails, if the diff cannot be
 /// written, and if the store cannot record it.
 pub async fn run(
+    (supervisor, cancel): (&Supervisor, impl Future<Output = ()>),
     store: &mut EventStore,
     task: &Task,
     base_commit: &str,
@@ -81,6 +85,7 @@ pub async fn run(
             Trigger::CommitFailed,
             format!("could not commit the changes: {}", describe(error)),
         )?;
+        settle(supervisor, store, task.id, &change, cancel).await;
         store.change_state(task.id, change)?;
     }
     result

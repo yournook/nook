@@ -116,6 +116,8 @@ mod resume;
 mod resume_codex;
 #[path = "../retry.rs"]
 mod retry;
+#[path = "../retry_stop.rs"]
+mod retry_stop;
 #[path = "../risk.rs"]
 mod risk;
 #[path = "../room.rs"]

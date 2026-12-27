@@ -617,12 +617,16 @@ fn an_empty_queue_folds_to_its_heading_and_the_others_get_its_room() {
     assert!(rule(&folded[3]) > rule(&wide[3]));
 }
 
-/// Text that tries to change the screen, and text that is hard to measure.
-fn hostile() -> Vec<Task> {
+/// The length of a text that is slow to go through more than once.
+const MEGABYTE: usize = 1 << 20;
+
+/// Text that tries to change the screen, and text that is hard to measure, of which one has
+/// `length` characters.
+fn hostile(length: usize) -> Vec<Task> {
     let escapes =
         "evil\u{1b}[2J\u{1b}]0;title\u{7}\u{202e}reversed\u{2066}\r\n\u{0}\u{7f}\u{85}\u{9b}31m";
     let wide = "検索結果を新しい順に並べ替える 👨\u{200d}👩\u{200d}👧 ที่นี่ हिन्दी e\u{301}";
-    let huge = "x".repeat(1 << 20);
+    let huge = "x".repeat(length);
     let states = [
         TaskState::Queued,
         TaskState::Preparing,
@@ -674,8 +678,11 @@ fn hostile() -> Vec<Task> {
 fn escape_sequences_direction_overrides_and_wide_characters_cannot_break_the_screen() {
     let mut cards_checked = 0;
     for width in 1..=140 {
+        // On the others it is so long that a `u16` counts no column of it, like a megabyte.
+        let length = if width == 140 { MEGABYTE } else { 1 << 16 };
+        let tasks = hostile(length);
         for height in [1, 2, 3, 6, 12, 24, 40] {
-            let mut app = app(Scheme::Dark, hostile());
+            let mut app = app(Scheme::Dark, tasks.clone());
             let buffer = render(&mut app, width, height);
 
             for y in 0..height {
@@ -764,7 +771,7 @@ fn a_row_drawn_over_wide_characters_leaves_nothing_of_them_on_the_terminal() {
 
 #[test]
 fn the_list_cuts_what_does_not_fit_on_its_row() {
-    let mut app = app(Scheme::Plain, hostile());
+    let mut app = app(Scheme::Plain, hostile(MEGABYTE));
 
     for line in lines(&mut app, 60, 30) {
         assert!(crate::text::width(&line) <= 60, "{line:?}");

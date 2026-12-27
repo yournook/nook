@@ -10,6 +10,7 @@ use crate::earlier::event::samples::sample_conflict;
 use crate::event::{PullRequest, PushFailed, SignalKind, StartConflict};
 use crate::issue::Issue;
 use crate::issue::known::IssueRef;
+use crate::limit_wait::samples::waits_for_limit;
 use crate::pull_request::closing::samples::{queued_and_closed, sample_label, sample_retry};
 use crate::pull_request::event::samples::{sample_pull_request, sample_push_failed, sample_status};
 use crate::pull_request::{
@@ -107,8 +108,12 @@ fn a_queued_task_whose_drop_was_refused_waits_for_a_person_and_not_for_its_turn(
 
 #[test]
 fn a_task_that_nook_retries_waits_for_nobody() {
-    let expected = "failed, and Nook starts it again by itself";
-    assert_eq!(said(&will_be_retried(), &[]), (expected.to_owned(), None));
+    let goes_on = |state| format!("{state}, and Nook starts it again by itself");
+    let retried = goes_on("failed") + " unless the automatic retries of the project are stopped";
+    assert_eq!(said(&will_be_retried(), &[]), (retried, None));
+    // The stop holds back no resume.
+    let resumed = said(&waits_for_limit(UNIX_EPOCH), &[]);
+    assert_eq!(resumed, (goes_on("stopped before its end"), None));
 }
 
 #[test]

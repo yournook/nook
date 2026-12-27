@@ -41,6 +41,18 @@ pub(crate) struct SignIn {
     failure: Option<String>,
 }
 
+#[cfg(test)]
+impl Clone for SignIn {
+    fn clone(&self) -> Self {
+        Self {
+            name: self.name.clone(),
+            parser: crate::fixtures::copy_of(&self.parser),
+            failure: self.failure.clone(),
+            ..*self
+        }
+    }
+}
+
 impl std::fmt::Debug for SignIn {
     /// Without the screen, which can have a part of the login.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {

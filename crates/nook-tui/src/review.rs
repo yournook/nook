@@ -22,6 +22,7 @@ use crate::schedule::turned;
 
 /// What the dialog for a new task knows about the issues that are marked.
 #[derive(Debug, Default)]
+#[cfg_attr(test, derive(Clone))]
 pub(crate) struct Review {
     /// The numbers of the marked issues. A search does not change them.
     pub(crate) marked: BTreeSet<u64>,

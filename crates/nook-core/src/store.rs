@@ -15,6 +15,7 @@
 //! feature.
 
 mod change_all;
+mod connection;
 mod create_all;
 #[cfg(test)]
 pub(crate) mod fixture;
@@ -22,6 +23,7 @@ mod issue_reports;
 mod issues;
 mod readable;
 mod refs_read;
+mod retry_stop;
 mod stop;
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -39,6 +41,7 @@ use rusqlite::{
 use serde_json::Value;
 use tokio::sync::watch;
 
+use self::connection::{SharedConnection, alone};
 pub use self::readable::ensure_readable;
 use crate::Error;
 use crate::dependency::{self, Blocker};
@@ -47,12 +50,15 @@ use crate::event::{
     BlockersChanged, Event, RecordedEvent, StateChanged, TaskCreated, from_millis, to_millis,
 };
 use crate::hold::{self, Hold, Limits};
+use crate::next_start::StartReason;
 use crate::paths::NookDir;
 use crate::pattern::PathPattern;
 use crate::project::ProjectName;
 use crate::protocol::Snapshot;
 use crate::pull_request::PullRequestStatus;
 use crate::queue::{self, PrioritySource, Reschedule};
+use crate::recovery::kept::Kept;
+use crate::retry_stop::Streak;
 use crate::stop::{Stop, lets_start};
 use crate::task::fold::{fold, fold_unarranged};
 use crate::task::{Task, TaskId, TaskState};
@@ -150,8 +156,9 @@ impl Stores {
     /// A store in memory, for a project without a database.
     fn empty(&self, project: &ProjectName) -> Result<EventStore, Error> {
         let path = self.nook.database(project);
+        let conn = Connection::open_in_memory().in_db(&path)?;
         let mut store = EventStore {
-            conn: Connection::open_in_memory().in_db(&path)?,
+            conn: SharedConnection::open(&path, || Ok::<_, Error>(conn))?,
             path,
             recorded: self.recorded.clone(),
             // What is known of the tasks is about the database.
@@ -193,13 +200,14 @@ impl Stores {
         // permissions of the umask. Never open an existing one: closing any
         // descriptor of a file drops all POSIX locks that this process holds on
         // it, so SQLite would lose the locks of the other open stores, and
-        // another process could then corrupt the database.
-        match OpenOptions::new()
-            .create_new(true)
-            .write(true)
-            .mode(0o600)
-            .open(&path)
-        {
+        // another process could then corrupt the database. The new one is closed before
+        // another thread can open it.
+        let created = alone(&path, || {
+            let mut options = OpenOptions::new();
+            options.create_new(true).write(true).mode(0o600);
+            options.open(&path).map(drop)
+        });
+        match created {
             // Another connection may have created it meanwhile.
             Err(source) if source.kind() != io::ErrorKind::AlreadyExists => {
                 Err(Error::EventStore {
@@ -216,7 +224,11 @@ impl Stores {
         let path = self.nook.database(project);
         // Its disk can go away right now. Otherwise SQLite would make another one in its place.
         let flags = OpenFlags::default() - OpenFlags::SQLITE_OPEN_CREATE;
-        let conn = Connection::open_with_flags(&path, flags).in_db(&path)?;
+        let conn = SharedConnection::open(&path, || {
+            let conn = Connection::open_with_flags(&path, flags).in_db(&path)?;
+            configure(&conn, &path)?;
+            Ok::<_, Error>(conn)
+        })?;
         let folded = lock(&self.tasks)
             .entry(project.clone())
             .or_default()
@@ -227,7 +239,6 @@ impl Stores {
             recorded: self.recorded.clone(),
             folded,
         };
-        store.configure()?;
         store.create_schema()?;
         Ok(store)
     }
@@ -236,7 +247,7 @@ impl Stores {
 /// The event store of one project.
 #[derive(Debug)]
 pub struct EventStore {
-    conn: Connection,
+    conn: SharedConnection,
     path: PathBuf,
     recorded: watch::Sender<()>,
     folded: Arc<Mutex<Folded>>,
@@ -253,9 +264,15 @@ struct Folded {
     tasks: BTreeMap<TaskId, Task>,
     /// Why the project is stopped, if it is.
     stop: Option<Stop>,
-    /// The tasks that the user stopped while the database could not
-    /// [keep](EventStore::keep_stop) that, until their runs have ended.
-    stopped: BTreeSet<TaskId>,
+    /// Its automatic retries that failed in a row.
+    streak: Streak,
+    /// Who stopped these tasks since this daemon runs, also if the database could not
+    /// [keep](EventStore::keep_stop) that, until their runs have ended. Nothing
+    /// else of what is kept is in here.
+    stopped: BTreeMap<TaskId, Kept>,
+    /// The tasks whose current runs [failed](EventStore::note_failed) before somebody stopped them,
+    /// until that is recorded.
+    failed: BTreeSet<TaskId>,
     /// How the last step of these tasks ended, if the database could not
     /// [keep](EventStore::keep_end) that, until it is recorded.
     ended: BTreeMap<TaskId, StateChanged>,
@@ -287,14 +304,26 @@ impl Folded {
     }
 
     /// Fails if the project is stopped and an agent or a gate would run because of one of the
-    /// `events`.
+    /// `events`, or if its automatic retries are and one of them begins one.
     fn ensure_may_start(&self, events: &[Event]) -> Result<(), Error> {
         match &self.stop {
             Some(stop) if events.iter().any(lets_start) => {
-                Err(Error::ProjectStopped { stop: stop.clone() })
+                return Err(Error::ProjectStopped { stop: stop.clone() });
             }
+            _ => {}
+        }
+        let begins_retry =
+            |event: &Event| matches!(event, Event::StateChanged(change) if change.auto_retry);
+        match self.streak.stop() {
+            Some(stop) if events.iter().any(begins_retry) => Err(Error::RetriesStopped { stop }),
             _ => Ok(()),
         }
+    }
+
+    /// Whether `task` waits in the queue for an automatic retry that does not start, because those
+    /// of the project are stopped.
+    pub(crate) fn is_held_retry(&self, task: &Task) -> bool {
+        self.streak.stop().is_some() && task.queued_by() == Some(StartReason::AutoRetry)
     }
 
     /// Takes in the events that the query `sql` selects with `params`, which come after the
@@ -328,7 +357,11 @@ impl Folded {
         self.last = Some((stored.seq, stored.recorded_at));
         self.last_task = self.last_task.max(Some(stored.task));
         match stored.read(path) {
-            Ok(recorded) => fold_unarranged(&mut self.tasks, &recorded),
+            Ok(recorded) => {
+                let before = self.tasks.get(&recorded.task);
+                self.streak.take(before, &recorded);
+                fold_unarranged(&mut self.tasks, &recorded)
+            }
             Err(error) => {
                 tracing::error!(task = %stored.task, error = describe(&error), "left out an event");
                 let task = self.tasks.get_mut(&stored.task);
@@ -391,6 +424,7 @@ impl Folded {
             .filter(|task| task.talks || (is_free && task.same_files().is_empty()))
             .filter(|task| self.is_met(&task.after, &task.blocked_by))
             .filter(|task| !task.held_by_rule(&limits.no_rule))
+            .filter(|task| !self.is_held_retry(task))
             .min_by_key(|task| queue::rank(task))
     }
 
@@ -533,42 +567,6 @@ impl EventStore {
         Stores::new(nook.clone()).create(project)
     }
 
-    /// Sets up the connection. Fails before that changes the database if this nook does not
-    /// read it.
-    fn configure(&self) -> Result<(), Error> {
-        let path = &self.path;
-        self.conn.busy_timeout(BUSY_TIMEOUT).in_db(path)?;
-        has_schema(&self.conn, path)?;
-        // SQLite does not call the busy handler when another connection is
-        // setting up the WAL, which it does whenever the last connection of a
-        // database has closed and a new one opens. Opens at the same moment,
-        // such as a subscription's and the scheduler's, would then fail.
-        let deadline = Instant::now() + BUSY_TIMEOUT;
-        let mode: String = loop {
-            let switched = self
-                .conn
-                .pragma_update_and_check(None, "journal_mode", "wal", |row| row.get(0));
-            match switched {
-                Err(rusqlite::Error::SqliteFailure(error, _))
-                    if error.code == ErrorCode::DatabaseBusy && Instant::now() < deadline =>
-                {
-                    thread::sleep(WAL_RETRY);
-                }
-                other => break other.in_db(path)?,
-            }
-        };
-        if mode != "wal" {
-            tracing::warn!(
-                database = %path.display(),
-                mode,
-                "could not switch the database to WAL mode"
-            );
-        }
-        self.conn
-            .pragma_update(None, "synchronous", "full")
-            .in_db(path)
-    }
-
     /// Creates the schema in a database that is empty.
     fn create_schema(&mut self) -> Result<(), Error> {
         let path = &self.path;
@@ -651,6 +649,7 @@ impl EventStore {
         if is_over {
             let mut folded = lock(&self.folded);
             folded.stopped.remove(&id);
+            folded.failed.remove(&id);
             folded.ended.remove(&id);
         }
         self.recorded.send_replace(());
@@ -994,7 +993,9 @@ impl EventStore {
     /// Returns [`Error::EventStore`] if SQLite fails.
     pub(crate) fn no_room(&self, limits: &Limits) -> Result<Option<Hold>, Error> {
         let folded = self.folded()?;
-        let needs_none = |task: &Task| task.talks || task.held_by_rule(&limits.no_rule);
+        let needs_none = |task: &Task| {
+            task.talks || task.held_by_rule(&limits.no_rule) || folded.is_held_retry(task)
+        };
         if folded.stop.is_some() || folded.queued().all(needs_none) {
             return Ok(None);
         }
@@ -1115,6 +1116,10 @@ impl EventStore {
     pub(crate) fn hold(&self, limits: &Limits, id: TaskId) -> Result<Option<Hold>, Error> {
         let folded = self.folded()?;
         let task = folded.task(id)?;
+        if folded.is_held_retry(task) {
+            // It stays also once the project is started and a slot is free.
+            return Ok(Some(Hold::Retries));
+        }
         let hold = folded.hold(limits, Some(id), &task.scope);
         // A stop is all that holds back a conversation.
         Ok(hold.filter(|hold| !task.talks || *hold == Hold::Stopped))
@@ -1156,6 +1161,41 @@ fn has_schema(conn: &Connection, path: &Path) -> Result<bool, Error> {
              {VERSION}; upgrade nook"
         ))),
     }
+}
+
+/// Sets up the connection, which has its lock then. Fails before that changes the database if
+/// this nook does not read it.
+fn configure(conn: &Connection, path: &Path) -> Result<(), Error> {
+    conn.busy_timeout(BUSY_TIMEOUT).in_db(path)?;
+    has_schema(conn, path)?;
+    // SQLite does not call the busy handler when another connection is
+    // setting up the WAL, which it does whenever the last connection of a
+    // database has closed and a new one opens. Opens at the same moment,
+    // such as a subscription's and the scheduler's, would then fail.
+    let deadline = Instant::now() + BUSY_TIMEOUT;
+    let is_early = || deadline.checked_duration_since(Instant::now()).is_some();
+    let mode: String = loop {
+        let switched = conn.pragma_update_and_check(None, "journal_mode", "wal", |row| row.get(0));
+        match switched {
+            Err(rusqlite::Error::SqliteFailure(error, _))
+                if error.code == ErrorCode::DatabaseBusy && is_early() =>
+            {
+                thread::sleep(WAL_RETRY);
+            }
+            other => break other.in_db(path)?,
+        }
+    };
+    if mode != "wal" {
+        tracing::warn!(
+            database = %path.display(),
+            mode,
+            "could not switch the database to WAL mode"
+        );
+    }
+    conn.pragma_update(None, "synchronous", "full")
+        .in_db(path)?;
+    // The switch to WAL of a new database ends without a lock, and only the next read takes it.
+    has_schema(conn, path).map(drop)
 }
 
 /// Starts a transaction that no other connection writes during.

@@ -192,17 +192,13 @@ fn map_of(
     make: impl Fn((u16, u16)) -> App,
 ) {
     for &size in sizes {
-        let fresh = || {
-            let mut app = make(size);
-            app.clipboard.copies = true;
-            render(&mut app, size.0, size.1);
-            app.to_session.clear();
-            app
-        };
-        let mut app = fresh();
-        let before = state(&mut app, size);
-        let has_dialog = app.has_dialog();
-        let areas = areas(&app);
+        // Every click gets a copy of this one: to make it takes a hundred times as long.
+        let mut shown = make(size);
+        shown.clipboard.copies = true;
+        render(&mut shown, size.0, size.1);
+        shown.to_session.clear();
+        let before = state(&mut shown.clone(), size);
+        let areas = areas(&shown);
         // What happens at a cell depends only on the areas that it is in, so one cell for
         // each set of areas is enough.
         let mut known: BTreeMap<Vec<bool>, char> = BTreeMap::new();
@@ -213,13 +209,9 @@ fn map_of(
                 let symbol = known.entry(places(&areas, x, y)).or_insert_with(|| {
                     let click = MouseEventKind::Down(MouseButton::Left);
                     let done = [click, MouseEventKind::ScrollDown].map(|kind| {
+                        let mut app = shown.clone();
                         mouse(&mut app, kind, (x, y));
-                        let done = change(&before, state(&mut app, size));
-                        // Something may have changed that `state` does not have.
-                        if !done.is_empty() || has_dialog {
-                            app = fresh();
-                        }
-                        done
+                        change(&before, state(&mut app, size))
                     });
                     if done.iter().all(String::is_empty) {
                         return '.';
@@ -447,6 +439,19 @@ fn a_click_is_never_for_what_is_behind_a_question_or_a_number() {
 #[test]
 fn a_click_on_the_line_about_the_issues_is_for_what_is_drawn_there() {
     map("sync-board", |size| synced(Scheme::Plain, size));
+}
+
+#[test]
+fn a_click_below_the_row_about_stopped_retries_is_for_what_is_drawn_there() {
+    // With a row more under the first one, everything on the board is one row further down.
+    let board = |size| {
+        let mut app = synced(Scheme::Plain, size);
+        tell_retry_stop(&mut app, 1, Some(retry_stop(7)));
+        app
+    };
+    map("retries-stopped", board);
+    let list = after(board, "\u{10}");
+    map_of("retries-list", &[(80, 24), (120, 34)], state_of, list);
 }
 
 #[test]

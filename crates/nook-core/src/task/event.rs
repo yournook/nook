@@ -16,6 +16,7 @@ use crate::pattern::PathPattern;
 use crate::pull_request::AppliedRule;
 use crate::queue::Priority;
 use crate::reach::Reach;
+use crate::retry_stop::RunEnd;
 use crate::task::{TaskId, TaskState, TaskTitle};
 
 /// The data of [`Event::TaskCreated`]. The task was created. Always the first event of a
@@ -148,6 +149,11 @@ pub struct StateChanged {
     /// run by itself because a limit was over, or that run ended before its agent started.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub limit_step: Option<LimitStep>,
+    /// How the run ended with this change, if that can say something about what is outside of its
+    /// task. After an automatic retry it counts for the [stop](crate::retry_stop) of those of the
+    /// project.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub run_end: Option<RunEnd>,
 }
 
 /// Why nothing came of what an agent was told.
@@ -293,6 +299,7 @@ pub(crate) mod samples {
                     auto_retry: false,
                     rule: None,
                     limit_step: None,
+                    run_end: None,
                 }),
             ),
             sample_recorded(
@@ -337,6 +344,7 @@ pub(crate) mod samples {
                     auto_retry: false,
                     rule: None,
                     limit_step: None,
+                    run_end: None,
                 }),
             ),
             sample_recorded(
@@ -363,6 +371,7 @@ pub(crate) mod samples {
                     auto_retry: false,
                     rule: None,
                     limit_step: None,
+                    run_end: None,
                 }),
             ),
             sample_recorded(
@@ -392,6 +401,7 @@ pub(crate) mod samples {
                     auto_retry: false,
                     rule: None,
                     limit_step: None,
+                    run_end: None,
                 }),
             ),
             sample_recorded(
@@ -420,6 +430,7 @@ pub(crate) mod samples {
                     auto_retry: false,
                     rule: None,
                     limit_step: None,
+                    run_end: None,
                 }),
             ),
             sample_recorded(
@@ -448,6 +459,7 @@ pub(crate) mod samples {
                     auto_retry: false,
                     rule: None,
                     limit_step: None,
+                    run_end: None,
                 }),
             ),
             sample_recorded(
@@ -471,6 +483,7 @@ pub(crate) mod samples {
                     auto_retry: false,
                     rule: None,
                     limit_step: None,
+                    run_end: None,
                 }),
             ),
             sample_recorded(
@@ -494,6 +507,7 @@ pub(crate) mod samples {
                     auto_retry: false,
                     rule: None,
                     limit_step: None,
+                    run_end: None,
                 }),
             ),
             sample_recorded(
@@ -517,6 +531,7 @@ pub(crate) mod samples {
                     auto_retry: false,
                     rule: None,
                     limit_step: None,
+                    run_end: None,
                 }),
             ),
             sample_recorded(
@@ -545,6 +560,7 @@ pub(crate) mod samples {
                     auto_retry: false,
                     rule: None,
                     limit_step: None,
+                    run_end: None,
                 }),
             ),
             sample_recorded(
@@ -568,6 +584,7 @@ pub(crate) mod samples {
                     auto_retry: false,
                     rule: None,
                     limit_step: None,
+                    run_end: None,
                 }),
             ),
             sample_recorded(
@@ -591,6 +608,7 @@ pub(crate) mod samples {
                     auto_retry: false,
                     rule: None,
                     limit_step: None,
+                    run_end: None,
                 }),
             ),
             sample_recorded(

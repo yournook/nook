@@ -5,7 +5,7 @@ mod common;
 
 use std::fs;
 
-use common::{LONG, StopDaemon, bash, pid_in_lock, task_id};
+use common::{LONG, StopDaemon, bash, pid_in_lock, task_id, wait_for_details};
 use nook_core::event::Event;
 use nook_core::paths::NookDir;
 use nook_core::store::EventStore;
@@ -74,14 +74,7 @@ impl Fixture {
     /// Task 1, once `is_so` holds for it.
     #[track_caller]
     fn wait_for(&self, is_so: impl Fn(&Value) -> bool) -> Value {
-        wait_until(LONG, || {
-            let details = self.details();
-            if is_so(&details) {
-                Ok(details)
-            } else {
-                Err(details)
-            }
-        })
+        wait_for_details(LONG, &self.home, 1, || self.details(), is_so)
     }
 }
 

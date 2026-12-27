@@ -6,6 +6,7 @@ use crate::config::load_project;
 use crate::event::{Event, Retry, SessionReported, StateChanged};
 use crate::resume::{IfResumed, if_resumed};
 use crate::scheduler::fixture::App;
+use crate::scheduler::retry_stop::Asked;
 use crate::store::fixture::{created, recorded};
 use crate::task::history::History;
 use crate::task::{Task, TaskState};
@@ -61,8 +62,7 @@ fn resume_to_talk(
     let accounts = &app.scheduler.0.accounts;
     prompts.map(|prompt| {
         let run = go_on(
-            &task,
-            &history,
+            Asked::ended(&task, &history),
             accounts,
             &loaded.config,
             prompt.map(str::to_owned),

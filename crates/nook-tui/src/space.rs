@@ -28,8 +28,18 @@ impl Drop for Gone {
     }
 }
 
+/// The copy of a space in a test is a space of its own: the end of one is not that of the
+/// other.
+#[cfg(test)]
+impl Clone for Gone {
+    fn clone(&self) -> Self {
+        Self(Arc::new(AtomicBool::new(self.0.load(Ordering::Acquire))))
+    }
+}
+
 /// What a thread needs to follow the project of a space.
 #[derive(Debug)]
+#[cfg_attr(test, derive(Clone))]
 pub(crate) struct ToFollow {
     /// The number of the space, which marks everything that the thread tells.
     pub(crate) number: u64,
@@ -49,6 +59,7 @@ struct Choice {
 /// What the UI knows of one project: its tasks, how it stands with the daemon,
 /// and what is chosen on its board.
 #[derive(Debug)]
+#[cfg_attr(test, derive(Clone))]
 pub(crate) struct Space {
     /// The number of its subscription. It is unique in the life of the UI, so that
     /// a project that was removed and added again never gets what the thread of
@@ -68,6 +79,9 @@ pub(crate) struct Space {
     /// Whether a snapshot has come, so that what comes later can be compared with
     /// what was known.
     known: bool,
+    /// Whether the daemon has said whether the automatic retries are stopped, so that what it says
+    /// later can be news.
+    pub(crate) has_heard_of_retries: bool,
     /// Whether a task began to need the user since the board was last open. The
     /// list of projects shows it with `●`.
     pub(crate) is_marked: bool,
@@ -116,6 +130,7 @@ impl Space {
             link: Link::Connecting,
             live: LiveTasks::default(),
             known: false,
+            has_heard_of_retries: false,
             is_marked: false,
             selected: None,
             anchor: None,
@@ -287,6 +302,7 @@ pub(crate) struct Fitted {
 
 /// The projects in their order, and which one is shown.
 #[derive(Debug)]
+#[cfg_attr(test, derive(Clone))]
 pub(crate) struct Spaces {
     all: Vec<Space>,
     /// The place of the shown one in `all`. While the board of a group is shown, it is the

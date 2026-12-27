@@ -86,7 +86,8 @@ impl Patience {
             | Request::AddProject { .. }
             | Request::RemoveProject { .. }
             | Request::StopProject { now: false, .. }
-            | Request::StartProject { .. } => Some(LONG),
+            | Request::StartProject { .. }
+            | Request::AllowRetries { .. } => Some(LONG),
             Request::Hello { .. }
             | Request::Ping
             | Request::ShowChanges { .. }

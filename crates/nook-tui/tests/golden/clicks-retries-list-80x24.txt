@@ -1,0 +1,35 @@
+aaaaaaaaaabbbbbbbbaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa........a
+......................aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+......................aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+......................cccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+aaaaaaaaaaaaaaaaaaaaa.cccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+aaaaaaaaaaaaaaaaaaaaa.cccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+......................cccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+......................cccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+......................cccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+......................cccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+......................cccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+......................cccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+......................cccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+......................cccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+......................cccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+......................cccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+......................cccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+......................cccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+......................cccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+......................cccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+......................cccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+......................cccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+ddddddddddddddddddddd.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaadddddddaeeeeeeeeaeeeeeeeeaeeeeeeeeeeeeeeeeeaeeeeeeeeeea
+
+a click: projects have keys: false
+  wheel: 
+b click: help Some(Projects)
+  wheel: 
+c click: projects have keys: false
+  wheel: chosen Some(TaskId(16))
+d click: project form true; asks for ["Repositories"]
+  wheel: 
+e click: project form true
+  wheel: 

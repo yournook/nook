@@ -56,6 +56,7 @@ If the command fails, for example because the task does not exist, it prints not
   "next": null,
   "issues": null,
   "stop": null,
+  "retry_stop": null,
   "disk": {
     "worktrees": 1,
     "incomplete": 1,
@@ -93,6 +94,7 @@ If the command fails, for example because the task does not exist, it prints not
 | [`next`](status-json/turn.md) | object or null | Next to `tasks`, the task that starts next and why it has not started yet, or null if none is to start. |
 | [`issues`](status-json/issues.md) | object or null | Next to `tasks`, how far Nook has read the issues of the project, or null if it does not read them, or has not tried yet. |
 | `stop` | object or null | Next to `tasks`, that the project is [stopped](terminal-ui/projects.md#stopping), or null if it is not. |
+| [`retry_stop`](status-json/next-start.md) | object or null | Next to `tasks`, that the [automatic retries of the project are stopped](terminal-ui/stopped-retries.md), or null if they are not. A task has a field of this name only if this holds back its next start. |
 | [`disk`](status-json/disk.md) | object or null | Next to `tasks`, what the worktrees of all tasks of the project take on the disk. Also with `--closed`, it is about all of them. Null if Nook could not find the worktrees. |
 
 `stop`:
@@ -404,7 +406,7 @@ If the command fails, for example because the task does not exist, it prints not
 | `runs` | number | How many times the task has run, counting the one that runs or is queued now. 1 at first, and one more for each `nook task recheck`, each `nook task update`, each `nook task retry`, each `nook task resume`, each automatic retry, each resume after a usage limit, each fix, and each conversation about a task that has stopped, also if nothing happened in it. The card on the board shows the same number. |
 | `back_in_run` | number or null | The run that `state`, `reason`, and the results of the task are from, if the last run was a conversation in which the user wrote nothing and nothing changed. Null if they are from the last run. |
 | `began_again` | array | Why Nook began the last run by itself, and then why it began the checks of that run again [after the daemon stopped unexpectedly](resume.md#after-the-daemon-stopped-unexpectedly). Each is a string for people, whose wording can change. Empty if neither happened. |
-| `cannot_resume` | string or null | Why [`nook task resume`](resume.md) cannot let the agent go on in its last conversation now, for people. Null if it can. Nook looks for the record of the conversation and reads the present `nook.toml` each time, so this can change without a change of the task. |
+| `cannot_resume` | string or null | Why [`nook task resume`](resume.md) cannot let the agent go on in its last conversation now, for people. Null if it can, also for a task in the queue whose [automatic retry is held back](terminal-ui/stopped-retries.md#retrying-one-task). Nook looks for the record of the conversation and reads the present `nook.toml` each time, so this can change without a change of the task. |
 | [`checks`](status-json/checks.md) | array | The checks that have ended in every run, ordered by run and then in the order they ran. Those with `on_fail` `review` run after the others, and only if the others passed. |
 | [`unfinished_checks`](status-json/checks.md) | array | The checks that have no result in every run, ordered by run and then in the order they run, which is after the `checks` of the same run. A run has all of its checks from the moment when the first one is about to start, as they are in the configuration of that run. |
 | `limits` | array | The limits that the user gave gates of this task that did not finish, with `nook task recheck --more-time` or in the terminal UI. Each item has the `name` of the gate and its `timeout_ms`, the last one that the user gave it. They apply to the later runs of this task in place of `timeout` in `nook.toml`. Empty if the user gave none. |

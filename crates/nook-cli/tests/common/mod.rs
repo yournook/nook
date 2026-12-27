@@ -120,6 +120,13 @@ pub struct StopDaemon<'a>(pub &'a TempHome);
 impl Drop for StopDaemon<'_> {
     fn drop(&mut self) {
         let nook = self.0.nook_dir();
+        if thread::panicking() {
+            // It goes with the directory, and often only this says why the test failed.
+            let log = std::fs::read_to_string(NookDir::new(&nook).daemon_log()).unwrap_or_default();
+            let lines: Vec<_> = log.lines().rev().take(60).collect();
+            eprintln!("the end of the log of the daemon:");
+            lines.iter().rev().for_each(|line| eprintln!("{line}"));
+        }
         let Some(pid) = running_daemon(&nook) else {
             return;
         };

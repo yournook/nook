@@ -111,7 +111,8 @@ async fn only_what_nobody_could_say_is_asked_again() {
     for failures in 0..=ASK_LIMIT {
         let unproven = Unproven::new();
         let asked = std::cell::RefCell::new(Vec::new());
-        let patience = Patience::until(Instant::now() + LONG);
+        let begin = Instant::now();
+        let patience = Patience::until(begin + LONG);
 
         let proven = unproven.proven(&patience, |all| {
             asked.borrow_mut().push(all.len());
@@ -128,7 +129,11 @@ async fn only_what_nobody_could_say_is_asked_again() {
         }
         assert_eq!(proven.await, expected);
         let expected = [2, 1, 1];
-        assert_eq!(*asked.borrow(), expected[..ASK_LIMIT.min(failures + 1)]);
+        let times = ASK_LIMIT.min(failures + 1);
+        assert_eq!(*asked.borrow(), expected[..times]);
+        // What made it fail gets a moment to pass, but the first question comes at once.
+        let pauses = u32::try_from(times).unwrap() - 1;
+        assert_eq!(begin.elapsed(), pauses * PAUSE);
     }
 }
 

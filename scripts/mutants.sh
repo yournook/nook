@@ -147,6 +147,14 @@ END
         "$@"
 fi
 
+# These mutants take every process of the user for one of the group that a test stops. So they
+# end this run, and on your own machine everything that you have open. They were tried by hand in
+# a container (#580). Name only mutants that do this, and never one that is just hard to catch.
+set -- \
+    --exclude-re 'replace ProcessGroup::(has|reaches) -> bool with true' \
+    --exclude-re 'replace == with != in ProcessGroup::(has|reaches)' \
+    "$@"
+
 # Nothing reads debug info here, and linking is faster without it.
 export CARGO_PROFILE_DEV_DEBUG=0
 # The actions that set up Rust in CI turn this off, which suits a single build. Here,

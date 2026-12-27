@@ -56,6 +56,33 @@ async fn only_tasks_that_are_created_make_a_database() {
 }
 
 #[tokio::test]
+async fn a_task_of_a_list_gets_no_branch_below_one_that_the_list_names() {
+    let app = App::new(DO_NOTHING);
+    // The first one comes before those that name a branch, and is not in the way of them either.
+    let list = r#"
+[[task]]
+prompt = "A"
+[[task]]
+prompt = "B"
+branch = "nook"
+[[task]]
+prompt = "C"
+branch = "nook-1"
+[[task]]
+prompt = "D"
+"#;
+    let tasks = TaskFile::parse(list).tasks;
+    let asked = app
+        .scheduler
+        .request_all(app.project.clone(), tasks, true, None);
+    let Response::TasksRequested { tasks } = asked.await.unwrap() else {
+        panic!("the list is refused");
+    };
+    let branches: Vec<_> = tasks.iter().map(|it| it.task.branch.as_str()).collect();
+    assert_eq!(branches, ["nook-1-2", "nook", "nook-1", "nook-4"]);
+}
+
+#[tokio::test]
 async fn a_file_opens_the_store_before_it_locks_what_all_projects_share() {
     let app = App::new(DO_NOTHING);
     app.opens_the_store_before_it_locks(|scheduler| {

@@ -182,6 +182,30 @@ fn the_first_free_name_is_not_used_in_any_case_or_as_a_directory() {
 }
 
 #[test]
+fn the_first_free_name_leaves_its_directory_if_a_used_name_is_above_it() {
+    let first_free = |name: &str, used: &[&str], in_the_way: &str| {
+        let used: Vec<String> = used.iter().map(|&name| name.to_owned()).collect();
+        let name = BranchName(name.to_owned());
+        name.first_free(&used, |name| name.0 == in_the_way).0
+    };
+    // Each candidate `nook/7`, `nook/7-2`, and so on is below `nook`.
+    assert_eq!(first_free("nook/7", &["nook"], ""), "nook-7");
+    assert_eq!(first_free("nook/7", &["main", "NOOK"], ""), "nook-7");
+    let used = ["nook", "Nook-7", "nook-7-2/x"];
+    assert_eq!(first_free("nook/7", &used, "nook-7-3"), "nook-7-4");
+    // No directory of the name is left, so nothing can be above it.
+    assert_eq!(first_free("a/b/c", &["a"], ""), "a-b-c");
+    assert_eq!(first_free("a/b/c", &["a/b"], ""), "a-b-c");
+    assert_eq!(first_free("a/b/c", &["a", "a-b", "a-b-c"], ""), "a-b-c-2");
+
+    // Git can have each of these next to a branch in `nook/`.
+    let beside = ["nook/6", "nook-7", "nook2", "noo", "x/nook", "nook/7x"];
+    assert_eq!(first_free("nook/7", &beside, ""), "nook/7");
+    assert_eq!(first_free("nook/7", &["nook/7"], ""), "nook/7-2");
+    assert_eq!(first_free("nook/7", &["nook/7/x"], "nook/7-2"), "nook/7-3");
+}
+
+#[test]
 fn a_name_excludes_itself_in_any_case_and_what_is_above_or_below_it() {
     let name = BranchName("fix/Login".to_owned());
     for other in ["fix/login", "fix", "FIX/login/form"] {

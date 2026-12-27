@@ -168,6 +168,7 @@ impl Scheduler {
 
     /// Starts the queued tasks of `project` alone until something holds back all that are
     /// left. `loaded` is as for [`Running::start`], and `short` as for [`Running::limits`].
+    /// If this fails, the project is noted, and what is left is tried again later.
     pub(super) fn fill(
         &self,
         running: &mut Running,
@@ -175,8 +176,16 @@ impl Scheduler {
         project: &ProjectName,
         (loaded, short): (&(Project, LoadedConfig), &Short),
     ) -> Result<(), Error> {
-        while self.start_one(running, store, project, (loaded, short))? {}
-        Ok(())
+        loop {
+            match self.start_one(running, store, project, (loaded, short)) {
+                Ok(true) => {}
+                Ok(false) => return Ok(()),
+                Err(error) => {
+                    self.0.passed_over.add(project, &describe(&error));
+                    return Err(error);
+                }
+            }
+        }
     }
 
     /// What holds back the queued tasks of `project`, for which the rest is as for

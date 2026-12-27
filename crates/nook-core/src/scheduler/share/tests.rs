@@ -308,6 +308,23 @@ async fn the_queued_tasks_of_a_project_start_once_its_database_takes_their_start
     passed_over.starts().await;
 }
 
+/// Such a request also starts tasks that have waited longer. The request itself does not fail.
+#[tokio::test]
+async fn a_queued_task_that_could_not_start_with_a_request_starts_later() {
+    let passed_over = PassedOver::new();
+    let database = passed_over.nook.database(&passed_over.project);
+    let database = rusqlite::Connection::open(database).unwrap();
+    let refuses = "CREATE TRIGGER refusal BEFORE INSERT ON events WHEN NEW.task_id = 1
+                   BEGIN SELECT RAISE(ABORT, 'refused by the test'); END";
+    database.execute_batch(refuses).unwrap();
+    let new = NewTask::new(passed_over.project.clone(), Work::Prompt("b2".to_owned()));
+    let requested = passed_over.fixture.scheduler.request_now(new, None);
+    assert_eq!(requested.unwrap().id, TaskId::new(2).unwrap());
+
+    database.execute_batch("DROP TRIGGER refusal").unwrap();
+    passed_over.starts().await;
+}
+
 #[tokio::test]
 async fn at_the_limit_of_tasks_in_review_the_next_one_starts_after_a_decision() {
     let fixture = Fixture::new("max_in_review = 1\n");

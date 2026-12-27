@@ -328,6 +328,12 @@ async fn starts_after_a_stop(at: At, talks: bool) {
     let texts = fixture.texts();
     let last = texts.last().unwrap();
     assert!(last.contains("on the branch feature"), "{last}");
+    // Also if the project was stopped since the last conversation was found to be gone.
+    let history = fixture.app.open_store().history(fixture.id).unwrap();
+    let began = history.began_again();
+    let says = "its conversation could not go on, so the agent started a new one: ";
+    let is_said = began.iter().any(|why| why.starts_with(says));
+    assert_eq!(is_said, at == At::Anew, "{at:?} {talks}: {began:?}");
 }
 
 #[tokio::test]

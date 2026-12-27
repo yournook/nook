@@ -175,6 +175,7 @@ async fn recover_in(
                 git_dir: &git_dir,
                 task: &task,
                 still_runs,
+                is_repeated: false,
             };
             let settled = left.settle(&mut store);
             remove_git_files(nook, &project, task.id);
@@ -210,6 +211,59 @@ fn remove_git_files(nook: &NookDir, project: &ProjectName, id: TaskId) {
     let _ = std::fs::remove_file(nook.task_index(project, id));
     let _ = std::fs::remove_file(nook.changes_index(project, id));
     let _ = std::fs::remove_dir_all(nook.changes_objects(project, id));
+}
+
+/// Records how the last step of `task` ended, which this daemon could not do before because its
+/// event store failed. It is what the next daemon would do: the settings are compared first, and a
+/// stop by the user counts. Returns whether there was such an end.
+///
+/// A step that succeeded is left to the caller, because nothing went on after it.
+///
+/// # Errors
+///
+/// Fails if the store still does.
+pub(crate) fn record_kept_end(
+    nook: &NookDir,
+    project: &ProjectName,
+    git_dir: &Path,
+    store: &mut EventStore,
+    task: &Task,
+) -> Result<bool, Error> {
+    let ended = store.kept(task.id)?.ended;
+    let Some(ended) = ended.filter(|ended| ended.to != TaskState::Verifying) else {
+        return Ok(false);
+    };
+    // The comparison can take a while, and the next daemon has to know it if this one stops then.
+    // While nothing can be written, it would be made for nothing.
+    store.try_keep_end(task.id, &ended)?;
+    let left = Left {
+        nook,
+        project,
+        git_dir,
+        task,
+        // The end says so itself.
+        still_runs: None,
+        is_repeated: true,
+    };
+    left.settle(store)?;
+    Ok(true)
+}
+
+/// That a process of the group `started`, or of the one beside it, may still run, if so. They are of
+/// the last run of `task`, which has ended. Stops nothing. Every [proof](groups) counts, so what only
+/// got the ID of a group that is gone does not.
+pub(crate) async fn still_runs(task: &Task, started: ProcessGroupStarted) -> Option<String> {
+    let boot = boot_id().ok();
+    let step = Step::Agent;
+    let mut groups = groups_of(
+        task,
+        step,
+        Some(started),
+        Whose::Task(task.id),
+        boot.as_deref(),
+    );
+    groups::look_at(groups.iter_mut().collect()).await;
+    groups.iter().find_map(|group| group.still_runs(task.id))
 }
 
 /// Trims the logs of the last run of `task` in `logs`, its log directory, also those of its
@@ -255,11 +309,7 @@ fn find_orphans(
             });
             (Step::Teardown, started)
         };
-        let started = started.filter(|it| boot.is_none_or(|boot| boot == it.boot_id));
-        for leader in started.iter().flat_map(ProcessGroupStarted::leaders) {
-            let of = (task.id, step);
-            groups.extend(Group::new(of, leader, whose(task.id), &task.worktree));
-        }
+        groups.extend(groups_of(&task, step, started, whose(task.id), boot));
         if task.state.is_active() {
             tasks.push(task);
         }
@@ -271,6 +321,22 @@ fn find_orphans(
         tasks,
         groups,
     })
+}
+
+/// The group `started` by the `step` of `task` and the one beside it, unless that was in another
+/// `boot`. Their processes work for `whose`.
+fn groups_of(
+    task: &Task,
+    step: Step,
+    started: Option<ProcessGroupStarted>,
+    whose: Whose,
+    boot: Option<&str>,
+) -> Vec<Group> {
+    let started = started.filter(|it| boot.is_none_or(|boot| boot == it.boot_id));
+    let leaders = started.iter().flat_map(ProcessGroupStarted::leaders);
+    leaders
+        .filter_map(|leader| Group::new((task.id, step), leader, whose, &task.worktree))
+        .collect()
 }
 
 /// The step that the active `task` was at. What runs beside its agent counts as the agent.

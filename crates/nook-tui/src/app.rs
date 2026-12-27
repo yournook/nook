@@ -3,9 +3,9 @@
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
-use std::time::{Duration, SystemTime};
+use std::time::{Duration, Instant, SystemTime};
 
-use jiff::tz::TimeZone;
+use nook_client::clock::{Now, TimeZone};
 use nook_core::account::AccountList;
 use nook_core::config::Kind;
 use nook_core::event::Event;
@@ -496,6 +496,23 @@ impl App {
         }
     }
 
+    /// When and where the user reads the screen.
+    pub(crate) fn now(&self) -> Now<'_> {
+        Now {
+            at: self.clock,
+            zone: &self.zone,
+        }
+    }
+
+    /// What to send to the terminal now, see [`Notifier::due`].
+    pub(crate) fn due(&mut self, now: Instant) -> Option<Vec<u8>> {
+        let clock = Now {
+            at: self.clock,
+            zone: &self.zone,
+        };
+        self.notifier.due(&self.spaces, now, clock)
+    }
+
     /// What moves in a drawing of now.
     pub(crate) fn motion(&self) -> Motion {
         Motion {
@@ -718,7 +735,11 @@ impl App {
         let number = self.next_number();
         if let Some(details) = &mut self.details {
             details.name_accounts(Kind::all().any(|kind| self.accounts.has_several(kind)));
-            details.relate(&self.spaces.shown().live, self.clock);
+            let now = Now {
+                at: self.clock,
+                zone: &self.zone,
+            };
+            details.relate(&self.spaces.shown().live, now);
             details.settle(number);
             details.note_looked(&mut self.spaces.shown_mut().looked);
         }
@@ -876,7 +897,7 @@ impl App {
         };
         let found = around(order, from, forward).into_iter().find(|&card| {
             let found = self.spaces.find(card);
-            found.is_some_and(|(_, overview)| contains(overview, &needle, self.clock))
+            found.is_some_and(|(_, overview)| contains(overview, &needle, self.now()))
         });
         match found {
             Some(card) if self.closed.is_some() => self.select_closed(card),
@@ -907,7 +928,7 @@ pub(crate) fn waits_for_you(task: TaskId) -> String {
 /// Whether the number, the prompt, the reason (as it is shown on the card and below the
 /// board, and as it was recorded), or the branch of the task has `needle`, which is folded,
 /// in it.
-fn contains(overview: &Task, needle: &str, now: SystemTime) -> bool {
+fn contains(overview: &Task, needle: &str, now: Now<'_>) -> bool {
     let has = |text: &str| fold(text).contains(needle);
     has(&overview.id.to_string())
         || has(&fit_reason(overview, now, usize::MAX, true))
@@ -987,6 +1008,7 @@ mod tests {
                 unused: None,
                 failure: None,
                 auto_retry: false,
+                limit_step: None,
             }),
         })))
     }

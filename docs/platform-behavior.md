@@ -1103,6 +1103,12 @@ starts again. This happens if the leader has ended, and what is left hides its e
 pipe. It also happens if the system did not say when the leader started. If the processes cannot be listed, Nook
 tries it three times, and then says that something may still run.
 
+**A resume after a usage limit asks the same questions,** if the last try ended before its agent ran. Nook could
+have failed to stop the setup of that try, so it looks before it starts another one, but stops nothing. A group that
+is proven to be gone does not count, whatever has its ID now. If nobody knows, something may still run, and the
+resume waits. A recorded group alone does not count as a try whose agent ran, because the command can still have
+been waiting.
+
 **Right before each signal, the group is proven again,** with one new list of the processes. To ask `lsof` who has the
 pipe open can take seconds, and so does the wait between SIGTERM and SIGKILL. The group can end meanwhile, and a
 shell of yours can get its ID. It is enough that one process that was in the group when it was proven is still in it,

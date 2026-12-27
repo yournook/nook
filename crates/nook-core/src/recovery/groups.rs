@@ -125,6 +125,11 @@ pub(super) async fn stop(groups: Vec<&mut Group>, knows_boot: bool) {
     stop_after(members_of, groups, knows_boot, GRACE).await;
 }
 
+/// Finds out what may still run of each of `groups`, and stops nothing.
+pub(super) async fn look_at(mut groups: Vec<&mut Group>) {
+    look(members_of, &mut groups, &mut Patience::new()).await;
+}
+
 /// Does what [`stop`] says, for groups that get `grace` between the two signals.
 ///
 /// To `ask` can take seconds, in which a group can end and its ID be given out again. So what it proved

@@ -11,6 +11,18 @@
 }
 {
   "type": "event",
+  "seq": 42,
+  "task": 7,
+  "recorded_at_ms": 1700000000042,
+  "kind": "agent_prompted",
+  "data": {
+    "agent": "plain",
+    "prompt": "go on",
+    "anew_because": "its conversation is gone"
+  }
+}
+{
+  "type": "event",
   "seq": 25,
   "task": 7,
   "recorded_at_ms": 1700000000025,

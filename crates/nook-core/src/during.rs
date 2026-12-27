@@ -804,6 +804,7 @@ mod tests {
                 prompt: None,
                 conversation: None,
                 if_gone: None,
+                anew_because: None,
                 environment: &environment,
                 logs: &self.logs(),
                 hooks: &Hooks::new(&self.fixture.nook, stores.clone()),
@@ -811,6 +812,7 @@ mod tests {
                 watch: &self.watch,
                 accounts: &self.fixture.accounts(),
                 during: Some(&during),
+                look: crate::agent::LOOK,
             };
             let (over, watched) = watch::channel(());
             self.over.replace((!is_over).then_some(over));

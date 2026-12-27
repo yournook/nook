@@ -40,6 +40,7 @@ pub use crate::judgment::NOTHING_CHECKED;
 pub use crate::judgment::event::*;
 pub use crate::judgment::risk::event::*;
 pub use crate::left::event::*;
+pub use crate::limit_wait::event::*;
 pub use crate::next_start::event::*;
 pub use crate::note::event::*;
 pub use crate::note_issue::event::*;
@@ -114,6 +115,7 @@ pub enum Event {
     PromptChanged(PromptChanged),
     PromptAdded(PromptAdded),
     AgentStarted(AgentStarted),
+    ResumeDeclined(ResumeDeclined),
 }
 
 /// An event as stored.

@@ -336,6 +336,9 @@ fn said(task: &TaskReport, name: Option<&str>) -> String {
 
 /// Creates the task and returns it once it has ended. The first Ctrl-C
 /// interrupts the task, and the second one gives up waiting.
+///
+/// A task that has ended can go on by itself later. If it ended just before the daemon heard of the
+/// first Ctrl-C, this returns only once the daemon has answered that too.
 async fn create_and_wait(mut here: Here, request: &Request) -> anyhow::Result<TaskReport> {
     // Installed before the task exists, so that no Ctrl-C leaves it running.
     let mut interrupts =
@@ -348,16 +351,20 @@ async fn create_and_wait(mut here: Here, request: &Request) -> anyhow::Result<Ta
     };
     let (daemon, connection) = (here.daemon.clone(), here.connection);
     let mut ended = spawn_blocking(move || host::wait(&daemon, connection, &wait));
+    let mut end = None;
     let mut interrupted = false;
     let mut has_failed = false;
     // Until the daemon knows of the interrupt.
     let mut interrupting: Option<JoinHandle<anyhow::Result<()>>> = None;
     loop {
+        let is_answered = interrupting.is_none();
+        let is_over = |task: &mut TaskReport| is_answered || task.starts.next_start.is_none();
+        if let Some(task) = end.take_if(is_over) {
+            return Ok(task);
+        }
         tokio::select! {
+            // A Ctrl-C that is there already comes before the end.
             biased;
-            result = &mut ended => {
-                return result?.with_context(|| format!("lost track of task {id}"));
-            }
             told = async {
                 match &mut interrupting {
                     Some(interrupting) => interrupting.await,
@@ -398,6 +405,9 @@ async fn create_and_wait(mut here: Here, request: &Request) -> anyhow::Result<Ta
                 let daemon = here.daemon.clone();
                 let ask = move || host::interrupt(&daemon, &interrupt);
                 interrupting = Some(spawn_blocking(ask));
+            }
+            result = &mut ended, if end.is_none() => {
+                end = Some(result?.with_context(|| format!("lost track of task {id}"))?);
             }
         }
     }

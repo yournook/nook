@@ -6,14 +6,16 @@ mod common;
 
 use std::env::consts::ARCH;
 use std::fs::{self, File, Permissions};
-use std::io::{BufRead as _, BufReader, ErrorKind, Read as _, Write as _};
-use std::os::unix::fs::{MetadataExt as _, PermissionsExt as _, symlink};
+use std::io::{BufRead as _, BufReader, Read as _, Write as _};
+use std::os::unix::fs::{PermissionsExt as _, symlink};
 use std::os::unix::net::{UnixListener, UnixStream};
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Output, Stdio};
 use std::thread;
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use common::own_nook::OwnNook;
 use common::{LONG, StopDaemon, is_alive, pid_in_lock};
 use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
@@ -26,6 +28,7 @@ use nook_test_support::{
 use rusqlite::Connection;
 use rustix::process::Pid;
 use serde_json::{Value, json};
+use sha2::{Digest as _, Sha256};
 
 const RELEASE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../scripts/release.sh");
 const VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -37,6 +40,15 @@ const TARGETS: [&str; 4] = [
     "x86_64-apple-darwin",
     "x86_64-unknown-linux-musl",
 ];
+/// The script of [`RELEASE`] and what it reads.
+const READ: [&str; 5] = [
+    "Cargo.toml",
+    "LICENSE",
+    "scripts/install.sh",
+    "scripts/nook.rb",
+    "scripts/release.sh",
+];
+const LICENSES: &str = "The licenses\n";
 
 fn succeeded(output: &Output) -> String {
     let said = stdout_of(output);
@@ -62,80 +74,105 @@ fn archive() -> String {
     format!("nook-{ARCH}-{system}.tar.gz")
 }
 
-/// The nook of this build, for hard links, and what lets no other test have it meanwhile.
-///
-/// On macOS it is a copy, which all these tests share. macOS checks each new file for some seconds
-/// when it first runs, one after the other, so a copy for each test can take longer than a test
-/// waits. But no hard link may be to the build itself: each one changes when that was changed, and
-/// then the daemons of all other tests start their steps from copies of their own. And whenever a
-/// name of a file goes, macOS can kill a program that starts from another name of it, see
-/// `docs/platform-behavior.md`, section 22. So these tests run one after the other there.
-fn program() -> (PathBuf, Option<File>) {
-    let build = PathBuf::from(env!("CARGO_BIN_EXE_nook"));
-    if !cfg!(target_os = "macos") {
-        return (build, None);
-    }
-    let shared = Path::new(env!("CARGO_TARGET_TMPDIR")).join("nook-to-update");
+/// The directory with the files of a release that `fill` made for these `parts`, which are all that
+/// it depends on, besides the code of this file. Only the first test with them runs `fill`, on an empty directory, also in a later run
+/// of the tests. The files are only for copies, so no test sees what another one does to its own.
+fn release_of(parts: &[&[u8]], fill: impl FnOnce(&Path)) -> PathBuf {
+    let shared = Path::new(env!("CARGO_TARGET_TMPDIR")).join("releases");
     fs::create_dir_all(&shared).expect("the directory should be created");
-    let alone = File::create(shared.join("lock")).expect("the lock should be opened");
-    alone.lock().expect("the lock should be free at some time");
-
-    let file = fs::metadata(&build).expect("nook is built");
-    let id = format!("{}.{}-{}", file.mtime(), file.mtime_nsec(), file.size());
-    let program = shared.join(&id);
-    if !program.exists() {
-        for name in names_in(&shared) {
-            if name != "lock" {
-                fs::remove_file(shared.join(name)).expect("an older one should be removed");
-            }
-        }
-        let new = shared.join("new");
-        fs::copy(&build, &new).expect("nook should be copied");
-        fs::rename(&new, &program).expect("the copy should get its name");
-        // The check, before a test measures time.
-        let mut nook = Command::new(&program);
-        succeeded(&nook.arg("--version").output().expect("nook should run"));
+    let mut hasher = Sha256::new();
+    for part in [&[include_bytes!("update.rs").as_slice()], parts].concat() {
+        hasher.update(part.len().to_le_bytes());
+        hasher.update(part);
     }
-    (program, Some(alone))
+    let made = shared.join(format!("{:x}", hasher.finalize()));
+    let lock = File::create(made.with_extension("lock")).expect("the lock should be opened");
+    lock.lock().expect("the lock should be free at some time");
+    if !made.exists() {
+        // With a name that no other has, because the script of a killed test can still write.
+        let new = tempfile::tempdir_in(&shared).expect("the directory should be created");
+        fill(new.path());
+        fs::rename(new.keep(), &made).expect("the release should get its name");
+    }
+    made
+}
+
+#[test]
+fn a_shared_release_has_nothing_of_a_test_that_was_killed_while_it_made_it() {
+    let home = TempHome::new();
+    // No other test has this release.
+    let parts = [home.path().as_os_str().as_encoded_bytes()];
+    let mut of_killed = PathBuf::new();
+    let killed = catch_unwind(AssertUnwindSafe(|| {
+        release_of(&parts, |new| {
+            new.clone_into(&mut of_killed);
+            panic!("the test ends here");
+        })
+    }));
+    assert!(killed.is_err());
+
+    let made = release_of(&parts, |new| {
+        fs::write(new.join("whole"), "").expect("the file should be written");
+        // What the script of the killed test still does.
+        fs::create_dir_all(&of_killed).expect("the directory should be created");
+        fs::write(of_killed.join("late"), "").expect("the file should be written");
+    });
+    let again = release_of(&parts, |_| panic!("it is there"));
+
+    assert_eq!(names_in(&made), ["whole"]);
+    assert_eq!(again, made);
+    for left in [&made, &of_killed] {
+        fs::remove_dir_all(left).expect("the directory should be removed");
+    }
+    fs::remove_file(made.with_extension("lock")).expect("the lock should be removed");
 }
 
 /// A home with the nook of this build in `~/.local/bin`, a directory `files` for a release,
 /// and a directory `bin` for programs that come first in `PATH`.
 struct Machine {
     home: TempHome,
-    program: PathBuf,
-    /// Fields go in their order, so the names of `program` in the home are gone by then.
-    _alone: Option<File>,
+    /// `None` if the nook in `~/.local/bin` is a link to the build, which nothing may replace. Fields
+    /// go in their order, so the names of the file in the home are gone before it.
+    own: Option<OwnNook>,
 }
 
 impl Machine {
     fn new() -> Self {
-        let (program, alone) = program();
+        let own = OwnNook::new();
+        let machine = Self::without_nook(Some(own));
+        machine.place_nook(&machine.installed());
+        // What the fake nook starts. Another name of the file would let macOS check it again.
+        symlink(machine.own().path(), machine.path("real")).expect("the link should be made");
+        machine
+    }
+
+    /// For tests that neither update nor go back, so that they need not wait for a nook of their own.
+    fn with_the_build() -> Self {
+        let machine = Self::without_nook(None);
+        let build = env!("CARGO_BIN_EXE_nook");
+        symlink(build, machine.installed()).expect("the link should be made");
+        machine
+    }
+
+    fn without_nook(own: Option<OwnNook>) -> Self {
         let machine = Self {
             home: TempHome::new(),
-            program,
-            _alone: alone,
+            own,
         };
         for name in ["files", "bin", "tmp", ".local/bin"] {
             fs::create_dir_all(machine.path(name)).expect("the directory should be created");
         }
-        for place in [machine.installed(), machine.path("real")] {
-            machine.place_nook(&place);
-        }
         machine
     }
 
-    /// Puts the nook of this build at `place`, as a hard link. An update replaces files and writes
-    /// into none, so what [`program`] gives stays as it is.
+    fn own(&self) -> &OwnNook {
+        self.own.as_ref().expect("it has a nook of its own")
+    }
+
+    /// Puts the nook of this build at `place`. An update replaces files and writes into none, so the
+    /// file of [`OwnNook`] stays as it is.
     fn place_nook(&self, place: &Path) {
-        let nook = &self.program;
-        if place.exists() {
-            fs::remove_file(place).expect("the program before should be removed");
-        }
-        match fs::hard_link(nook, place) {
-            Err(error) if error.kind() == ErrorKind::CrossesDevices => self.place(nook, place),
-            linked => linked.expect("nook should be linked"),
-        }
+        self.own().place(place);
     }
 
     /// Copies `program` to `place`. Another process writes the file, because Linux runs none
@@ -195,13 +232,11 @@ impl Machine {
     }
 
     /// The text of a nook of `version`, which writes down how it is started and otherwise is
-    /// that of this build.
-    fn fake_nook(&self, version: &str) -> String {
+    /// that of this build. It names no home, so all tests can have the same release of it.
+    fn fake_nook(version: &str) -> String {
         format!(
             "#!/bin/sh\nif [ \"$1\" = --version ]; then echo nook {version}; exit; fi\n\
-             echo \"$*\" >> '{}'\nexec '{}' \"$@\"\n",
-            self.runs(version).display(),
-            self.path("real").display()
+             echo \"$*\" >> \"$HOME/runs-{version}\"\nexec \"$HOME/real\" \"$@\"\n"
         )
     }
 
@@ -217,17 +252,33 @@ impl Machine {
 
     /// Makes a release of `version` whose program for every system is `program`.
     fn publish(&self, version: &str, program: &str) {
-        fs::write(self.path("program"), program).expect("the program should be written");
-        fs::write(self.path("licenses"), "The licenses\n").expect("the licenses should be written");
-        for target in TARGETS {
-            self.release(&["package", "program", target, "files", "licenses"]);
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let read = READ.map(|name| fs::read(root.join(name)).expect("the file should be read"));
+        let mut parts: Vec<&[u8]> = read.iter().map(Vec::as_slice).collect();
+        parts.extend([version, program, LICENSES].map(str::as_bytes));
+
+        let made = release_of(&parts, |new| {
+            fs::write(self.path("program"), program).expect("the program should be written");
+            fs::write(self.path("licenses"), LICENSES).expect("the licenses should be written");
+            let files = new.to_str().expect("the path is UTF-8");
+            for target in TARGETS {
+                self.release(&["package", "program", target, files, "licenses"]);
+            }
+            self.assemble_in(new, version);
+        });
+        for name in names_in(&made) {
+            let place = self.path("files").join(&name);
+            fs::copy(made.join(name), place).expect("the file should be copied");
         }
-        self.assemble(version);
     }
 
     fn assemble(&self, version: &str) {
-        self.release(&["assemble", "files"]);
-        let formula = self.path("files/nook.rb");
+        self.assemble_in(&self.path("files"), version);
+    }
+
+    fn assemble_in(&self, files: &Path, version: &str) {
+        self.release(&["assemble", files.to_str().expect("the path is UTF-8")]);
+        let formula = files.join("nook.rb");
         let text = fs::read_to_string(&formula).expect("the formula should be read");
         let own = format!("version \"{VERSION}\"");
         assert!(text.contains(&own), "{text}");
@@ -236,7 +287,7 @@ impl Machine {
     }
 
     fn publish_new(&self) {
-        self.publish(NEW, &self.fake_nook(NEW));
+        self.publish(NEW, &Self::fake_nook(NEW));
     }
 
     /// Lets `script` run before the real `curl`. It has the address in `$url` and the file to
@@ -269,7 +320,7 @@ impl Machine {
     /// Puts a nook of an older version where that of the last update is kept.
     fn keep_an_old_one(&self) {
         fs::create_dir_all(self.home.nook_dir()).expect("the directory should be created");
-        self.place_text(&self.fake_nook(OLD), &self.kept());
+        self.place_text(&Self::fake_nook(OLD), &self.kept());
     }
 
     /// Waits until the nook of `version` runs the daemon, and the process `before` has ended.
@@ -300,7 +351,7 @@ fn an_update_puts_the_new_program_in_place_and_keeps_the_one_before() {
     let staging = machine.path("staging");
     fs::create_dir_all(staging.join("licenses")).expect("the directory should be created");
     fs::write(staging.join("licenses/clap"), "text").expect("the file should be written");
-    machine.place_text(&machine.fake_nook(NEW), &staging.join("nook"));
+    machine.place_text(&Machine::fake_nook(NEW), &staging.join("nook"));
     let mut tar = machine.command("tar");
     tar.arg("-czf").arg(files.join(archive()));
     let tar = tar.arg("-C").arg(&staging).args(["licenses", "nook"]);
@@ -332,7 +383,7 @@ fn an_update_puts_the_new_program_in_place_and_keeps_the_one_before() {
 fn without_a_newer_release_an_update_changes_nothing() {
     let machine = Machine::new();
     for newest in [VERSION, OLD] {
-        machine.publish(newest, &machine.fake_nook(newest));
+        machine.publish(newest, &Machine::fake_nook(newest));
 
         let said = succeeded(&machine.nook(&["self", "update"]));
 
@@ -382,7 +433,7 @@ fn after_a_failed_update_the_old_version_still_runs() {
     fs::write(files.join("nook.rb"), "class Nook").expect("the formula should be written");
     machine.assert_refused("update", "nook.rb names no version");
 
-    machine.publish(NEW, &machine.fake_nook("98.0.0"));
+    machine.publish(NEW, &Machine::fake_nook("98.0.0"));
     machine.assert_refused("update", "has the program of nook 98.0.0");
     machine.publish(NEW, "#!/bin/sh\necho 'for another system' >&2\nexit 1\n");
     machine.assert_refused("update", "for another system");
@@ -549,7 +600,7 @@ fn start_task_with(machine: &Machine, go: &Path, mut run: Command) -> Child {
 fn the_steps_of_an_active_task_still_start_after_going_back_to_an_older_version() {
     let machine = Machine::new();
     let _stop = StopDaemon(&machine.home);
-    let older = machine.fake_nook(OLD).replace(
+    let older = Machine::fake_nook(OLD).replace(
         "#!/bin/sh\n",
         "#!/bin/sh\nif [ \"$1\" = __launch ]; then exit 2; fi\n",
     );
@@ -793,7 +844,10 @@ struct Person(Machine);
 impl Person {
     /// `before_answer` runs before each answer.
     fn new(before_answer: &str) -> Self {
-        let machine = Machine::new();
+        Self::at(Machine::with_the_build(), before_answer)
+    }
+
+    fn at(machine: Machine, before_answer: &str) -> Self {
         fs::create_dir_all(machine.home.nook_dir()).expect("the directory should be created");
         fs::write(
             machine.path("files/nook.rb"),
@@ -960,7 +1014,8 @@ fn no_setting_no_variable_and_no_script_sees_the_line_or_asks() {
 
 #[test]
 fn the_line_names_the_command_of_homebrew_for_its_nook() {
-    let person = Person::new("");
+    // Where the file itself is decides.
+    let person = Person::at(Machine::new(), "");
     person.knows_since(0);
     let cellar = person.0.path("Cellar");
     fs::create_dir(&cellar).expect("the directory should be created");

@@ -427,8 +427,9 @@ fn steps_start_also_once_the_program_of_the_daemon_was_replaced_or_deleted() {
         let fixture = Fixture::new();
         let _stop = StopDaemon(&fixture.home);
         let place = fixture.home.path().join("nook");
-        // Another process writes the file, because Linux runs none that a child of another test may
-        // still hold open.
+        // A file of its own and no link of `OwnNook`, so that nothing is left of it once it is deleted.
+        // Another process writes it, because Linux runs none that a child of another test may still
+        // hold open.
         let mut install = fixture.home.command("install");
         install.args(["-m", "755", env!("CARGO_BIN_EXE_nook")]);
         let placed = install.arg(&place).status();

@@ -6,7 +6,7 @@ mod common;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use common::{LONG, StopDaemon, bash, is_alive, pid_in_lock, project, task_id};
+use common::{LONG, StopDaemon, bash, is_alive, pid_in_lock, project, task_id, wait_for_details};
 use nook_client::Attempt;
 use nook_core::event::Event;
 use nook_core::paths::NookDir;
@@ -73,11 +73,10 @@ impl Fixture {
     /// Waits until the run `number` of task 1 has ended in `state`.
     #[track_caller]
     fn wait_for(&self, number: usize, state: &str) -> Value {
-        wait_until(LONG, || {
-            let details = self.details();
+        let status = || self.details();
+        wait_for_details(LONG, &self.home, 1, status, |details| {
             let runs = details["agent_runs"].as_array().map(Vec::len);
-            let is_there = details["state"] == state && runs == Some(number);
-            if is_there { Ok(details) } else { Err(details) }
+            details["state"] == state && runs == Some(number)
         })
     }
 
@@ -188,13 +187,12 @@ fn a_conversation_that_codex_lost_is_not_replaced_by_another_one() {
     fixture.agent.will_forget();
     fixture.nook(&["task", "resume", "1"], 0);
 
-    let lost = wait_until(LONG, || {
-        let reason = fixture.details()["reason"].take();
-        let reason = reason.as_str().unwrap_or_default().to_owned();
-        let is_lost = reason.starts_with("Codex does not know its last conversation anymore");
-        if is_lost { Ok(reason) } else { Err(reason) }
+    let reason = |details: &Value| details["reason"].as_str().unwrap_or_default().to_owned();
+    let status = || fixture.details();
+    let lost = wait_for_details(LONG, &fixture.home, 1, status, |details| {
+        reason(details).starts_with("Codex does not know its last conversation anymore")
     });
-    assert!(lost.ends_with("; retry the task in a new conversation?"));
+    assert!(reason(&lost).ends_with("; retry the task in a new conversation?"));
 
     fixture.agent.will_remember();
     let record = { fixture.records().pop().flatten() }.expect("the file is known");

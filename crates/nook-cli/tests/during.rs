@@ -8,7 +8,7 @@ use std::path::PathBuf;
 use std::process::{ExitStatus, Stdio};
 use std::time::Duration;
 
-use common::{LONG, StopDaemon, bash, is_alive, pid_in_lock, project, task_id};
+use common::{LONG, StopDaemon, bash, is_alive, pid_in_lock, project, task_id, wait_for_details};
 use nook_client::Attempt;
 use nook_core::paths::NookDir;
 use nook_core::protocol::Request;
@@ -209,10 +209,9 @@ fn an_agent_is_sent_back_at_most_three_times_in_a_run_and_the_checks_decide() {
 
     // Another run has all of its times again.
     fixture.nook(&["task", "retry", "1"], 0);
-    wait_until(LONG, || {
-        let details = fixture.details();
-        let is_over = details["runs"] == 2 && details["state"] == "failed";
-        is_over.then_some(()).ok_or(details)
+    let status = || fixture.details();
+    wait_for_details(LONG, &fixture.home, 1, status, |details| {
+        details["runs"] == 2 && details["state"] == "failed"
     });
     assert_eq!(fixture.agent.sent_back().len(), 3);
     assert_eq!(fixture.ran().len(), 2 * expected.len());
@@ -311,10 +310,9 @@ fn an_agent_with_which_the_user_talks_is_not_sent_back_after_each_answer() {
         task: task_id(1),
     });
     started.expect("the conversation should start");
-    let details = wait_until(LONG, || {
-        let details = fixture.details();
-        let is_over = details["runs"] == 2 && details["state"] == "passed";
-        is_over.then_some(details.clone()).ok_or(details)
+    let status = || fixture.details();
+    let details = wait_for_details(LONG, &fixture.home, 1, status, |details| {
+        details["runs"] == 2 && details["state"] == "passed"
     });
 
     assert!(!fixture.has_hook("run-2/agent.files"));
@@ -370,11 +368,7 @@ fn a_stop_of_the_task_also_stops_the_gate_that_runs_before_its_agent_ends() {
     fixture.nook(&["task", "stop", "1"], 0);
 
     // Nothing of the task is left once it has stopped.
-    wait_until(LONG, || {
-        let details = fixture.details();
-        let is_over = details["state"] == "error";
-        is_over.then_some(()).ok_or(details)
-    });
+    wait_for_error(&fixture, LONG);
     assert!(!pids.into_iter().any(is_alive));
     assert_eq!(fixture.ran(), ["fmt during"]);
 }
@@ -445,10 +439,9 @@ fn diff_dir(fixture: &Fixture) -> PathBuf {
 /// Waits for `limit` until the only task has ended with an error, and returns its details.
 #[track_caller]
 fn wait_for_error(fixture: &Fixture, limit: Duration) -> Value {
-    wait_until(limit, || {
-        let details = fixture.details();
-        let is_over = details["state"] == "error";
-        is_over.then_some(details.clone()).ok_or(details)
+    let status = || fixture.details();
+    wait_for_details(limit, &fixture.home, 1, status, |details| {
+        details["state"] == "error"
     })
 }
 
@@ -657,11 +650,10 @@ fn a_note_from_before_the_agent_was_sent_back_survives_a_crash_of_the_daemon() {
     fixture.agent.will_call(&[bash("rm bad; echo x > work")]);
     fixture.agent.will_say_each(&[Some("Done.")]);
     fixture.nook(&["task", "retry", "1"], 0);
-    let details = wait_until(LONG, || {
-        let details = fixture.details();
-        let states = ["passed", "needs_review", "failed"].map(Value::from);
-        let is_over = details["runs"] == 2 && states.contains(&details["state"]);
-        is_over.then_some(details.clone()).ok_or(details)
+    let status = || fixture.details();
+    let details = wait_for_details(LONG, &fixture.home, 1, status, |details| {
+        let ends = ["passed", "needs_review", "failed"].map(Value::from);
+        details["runs"] == 2 && ends.contains(&details["state"])
     });
     assert_eq!(details["state"], "needs_review", "{details}");
     assert_eq!(left(&details), "Choose A or B.");
@@ -682,10 +674,9 @@ fn a_note_from_before_the_agent_was_sent_back_holds_a_fix_that_changed_nothing()
     let _stop = StopDaemon(&fixture.home);
     fixture.agent.will_call(&[bash("echo x > work")]);
     fixture.nook(&["run", "do it", "--wait"], 0);
-    wait_until(LONG, || {
-        let details = fixture.details();
-        let is_open = !details["pull_request"].is_null();
-        is_open.then_some(()).ok_or(details)
+    let status = || fixture.details();
+    wait_for_details(LONG, &fixture.home, 1, status, |details| {
+        !details["pull_request"].is_null()
     });
     github.set_job_log(100, "it failed\n");
     github.set_checks(1, &[("test", Some("FAILURE"))]);
@@ -701,11 +692,9 @@ fn a_note_from_before_the_agent_was_sent_back_holds_a_fix_that_changed_nothing()
     fixture.agent.will_say_each(&[Some(&note), Some("Done.")]);
     fixture.nook(&["task", "fix", "1"], 0);
 
-    let details = wait_until(LONG, || {
-        let details = fixture.details();
-        let states = ["passed", "needs_review"].map(Value::from);
-        let is_over = details["runs"] == 2 && states.contains(&details["state"]);
-        is_over.then_some(details.clone()).ok_or(details)
+    let details = wait_for_details(LONG, &fixture.home, 1, status, |details| {
+        let ends = ["passed", "needs_review"].map(Value::from);
+        details["runs"] == 2 && ends.contains(&details["state"])
     });
     assert_eq!(details["state"], "needs_review", "{details}");
 }

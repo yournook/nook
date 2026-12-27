@@ -8,7 +8,7 @@ use std::os::unix::fs::{PermissionsExt as _, symlink};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use common::{LONG, StopDaemon, bash, pid_in_lock};
+use common::{LONG, StopDaemon, bash, pid_in_lock, wait_for_details};
 use nook_test_support::{
     Cli, FakeCli, TempHome, Terminal, TerminalOptions, TestRepo, stderr_of, stdout_of, wait_until,
     wait_until_exists,
@@ -143,10 +143,9 @@ impl Fixture {
 
     #[track_caller]
     fn wait_for_state(&self, id: u64, state: &str) -> Value {
-        wait_until(LONG, || {
-            let details = self.details(id);
-            let is_there = details["state"] == state;
-            if is_there { Ok(details) } else { Err(details) }
+        let status = || self.details(id);
+        wait_for_details(LONG, &self.home, id, status, |details| {
+            details["state"] == state
         })
     }
 
@@ -196,10 +195,9 @@ impl Fixture {
     /// Waits until the second run of task 1 has failed.
     #[track_caller]
     fn wait_for_second_run(&self) -> Value {
-        wait_until(LONG, || {
-            let details = self.details(1);
-            let is_over = details["state"] == "failed" && details["runs"] == 2;
-            if is_over { Ok(details) } else { Err(details) }
+        let status = || self.details(1);
+        wait_for_details(LONG, &self.home, 1, status, |details| {
+            details["state"] == "failed" && details["runs"] == 2
         })
     }
 }
@@ -386,11 +384,9 @@ fn a_choice_counts_for_new_agents_a_resume_keeps_its_account_and_a_retry_takes_t
         ),
     ] {
         fixture.nook(&["task", command, "1"], 0);
-        let details = wait_until(LONG, || {
-            let details = fixture.details(1);
-            let runs = accounts_of_runs(&details).len();
-            let is_over = details["state"] == "failed" && runs == accounts.len();
-            if is_over { Ok(details) } else { Err(details) }
+        let status = || fixture.details(1);
+        let details = wait_for_details(LONG, &fixture.home, 1, status, |details| {
+            details["state"] == "failed" && accounts_of_runs(details).len() == accounts.len()
         });
         assert_eq!(accounts_of_runs(&details), accounts);
         let homes = fixture.agent.homes();
@@ -608,10 +604,9 @@ fn removing_signs_out_and_deletes_the_home_but_not_while_an_agent_works_with_it(
     let offer = "`nook task retry 1` runs its agent in a new conversation";
     assert!(error.contains(offer), "{error}");
     fixture.nook(&["task", "retry", "1"], 0);
-    let retried = wait_until(LONG, || {
-        let details = fixture.details(1);
-        let is_over = details["state"] == "failed" && accounts_of_runs(&details).len() == 2;
-        if is_over { Ok(details) } else { Err(details) }
+    let status = || fixture.details(1);
+    let retried = wait_for_details(LONG, &fixture.home, 1, status, |details| {
+        details["state"] == "failed" && accounts_of_runs(details).len() == 2
     });
     assert_eq!(accounts_of_runs(&retried), [Some("work"), None]);
     assert_eq!(fixture.agent.homes()[1], "default");
@@ -840,10 +835,9 @@ fn a_queued_resume_waits_for_a_removal_that_the_next_daemon_finishes() {
 
     fixture.nook(&["account", "list"], 0);
 
-    let resumed = wait_until(LONG, || {
-        let details = fixture.details(1);
-        let is_over = details["state"] == "failed" || details["state"] == "error";
-        if is_over { Ok(details) } else { Err(details) }
+    let status = || fixture.details(1);
+    let resumed = wait_for_details(LONG, &fixture.home, 1, status, |details| {
+        details["state"] == "failed" || details["state"] == "error"
     });
     let why = "its last conversation began in the account \"work\", which was removed; retry the \
                task in a new conversation?";

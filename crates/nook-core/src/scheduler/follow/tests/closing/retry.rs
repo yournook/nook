@@ -362,6 +362,7 @@ async fn a_retry_acts_only_on_what_github_says_right_before_it() {
         fixture.follow_the_comment().await;
         assert_eq!(fixture.events(), events, "{comment:?}");
     }
+    fixture.somebody_writes(COMMENT);
     fixture.github.unsay(1, "IC_1");
     fixture.follow_the_comment().await;
     assert_eq!(fixture.events(), events);

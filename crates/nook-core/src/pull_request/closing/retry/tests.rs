@@ -1,6 +1,6 @@
 use serde_json::{Value, json};
 
-use super::{MAY_BE_DROPPED, ONLY_ONCE, Said, command};
+use super::{MAY_BE_DROPPED, ONLY_ONCE, Said, command, fields};
 use crate::Error;
 use crate::event::{Event, StateChanged};
 use crate::pull_request::closing::samples::{
@@ -48,6 +48,23 @@ fn the_command_counts_only_at_the_beginning_and_the_rest_is_the_reason() {
     ] {
         assert_eq!(command(body).as_deref(), reason, "{body:?}");
     }
+}
+
+/// The fake GitHub answers in full, whatever it is asked.
+#[test]
+fn the_question_asks_for_everything_that_is_read_from_the_answer() {
+    let asked = fields(40);
+    for part in [
+        " said40: pullRequest(number: 40) { authorAssociation author { login } ",
+        "itemTypes: [CLOSED_EVENT, ISSUE_COMMENT]",
+        "pageInfo { hasPreviousPage }",
+        "nodes { __typename ",
+        "... on ClosedEvent { actor { __typename login } }",
+        "id url body authorAssociation author { __typename login } lastEditedAt editor { login }",
+    ] {
+        assert!(asked.contains(part), "{part:?} is not in {asked:?}");
+    }
+    assert_eq!(asked.matches('{').count(), asked.matches('}').count());
 }
 
 fn close(kind: &str, login: &str) -> Value {

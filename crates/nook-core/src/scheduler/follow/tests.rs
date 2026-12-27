@@ -60,8 +60,14 @@ const NAMED: &str = "pull_request_observed";
 
 /// What the agent runs. Alone, it runs its prompt as a shell script, without what Nook
 /// adds to it and without what was asked before. In a conversation, it records what it was
-/// told and runs the line that the user types.
+/// told and runs the line that the user types. For a comment on GitHub, which nobody writes as
+/// a script, it records what it was told and makes a change.
 const AGENT: &str = r#"
+case "$2" in *'What a person asks for on GitHub now'*)
+    printf '%s' "$2" > "$home/asked"
+    echo ours > code
+    exit
+esac
 if [ "$1" = work ]; then
     now="${2##*What the user asks for now}"
     eval "${now%Nook, which started you*}"

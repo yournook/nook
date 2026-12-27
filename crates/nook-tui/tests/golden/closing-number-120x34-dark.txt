@@ -6,15 +6,16 @@
 ▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ pull request #40 ──────────────────────────────────────────╮┃
     ┃│ asked  from GitHub                         │ │ Task number 12                                              │┃
     ┃│   #47 Delete accounts that were n…  claude │ │ closed, nook/12 into main                                   │┃
-    ┃│ pull request  closed                       │ │ closes issue #47                                            │┃
-    ┃│ ▸ #40 Task numb╭─ pull request #40 ─────────────────────────────────────────────────── ✕ ─╮                │┃
-    ┃│ logs           │ Task number 12                                                           │                │┃
-    ┃│   setup        │ closed, nook/12 into main                                                │tfix"           │┃
-    ┃│   agent        │ closes issue #47                                                         │s not planned   │┃
-    ┃│                │                                                                          │                │┃
+    ┃│ pull request  c╭─ pull request #40 ─────────────────────────────────────────────────── ✕ ─╮                │┃
+    ┃│ ▸ #40 Task numb│ Task number 12                                                           │                │┃
+    ┃│ logs           │ closed, nook/12 into main                                                │                │┃
+    ┃│   setup        │ closes issue #47                                                         │tfix"           │┃
+    ┃│   agent        │                                                                          │s not planned   │┃
     ┃│                │ Nook drops the task by itself if                                         │                │┃
-    ┃│                │   the pull request gets the label "nook: wontfix"                        │                │┃
+    ┃│                │   the pull request gets the label "nook: wontfix"                        │nook retry"     │┃
     ┃│                │   or somebody with rights closes its issue as not planned                │                │┃
+    ┃│                │ Nook does the task again by itself if                                    │                │┃
+    ┃│                │   somebody with rights writes the comment "/nook retry"                  │                │┃
     ┃│                │                                                                          │                │┃
     ┃│                │ checks on GitHub  none                                                   │                │┃
     ┃│                │ review            none yet                                               │                │┃
@@ -23,7 +24,6 @@
     ┃│                │                                                                          │                │┃
     ┃│                │  enter open on GitHub   esc close                                        │                │┃
     ┃│                ╰──────────────────────────────────────────────────────────────────────────╯                │┃
-    ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃───╮
     ┃╰────────────────────────────────────────────╯ ╰─────────────────────────────────────────────────────────────╯┃   │
     ┃  f Fix   p Open a pull request   i Talk to the agent   O Open on GitHub                                      ┃   │
@@ -152,11 +152,20 @@
 8:4-5 yellow
 8:7-10 blue bold
 8:12-18 blue bold
-8:21-26 blue bold
-8:50-50 yellow
-8:52-52 line
-8:61-65 underlined
-8:67-69 underlined
+8:21-21 blue bold
+8:22-23 blue on panel
+8:24-24 on panel
+8:25-28 blue on panel bold
+8:29-29 on panel
+8:30-36 blue on panel bold
+8:37-37 on panel
+8:38-40 blue on panel bold
+8:41-41 on panel
+8:42-92 blue on panel
+8:93-93 on surface
+8:94-94 on surface bold
+8:95-95 on surface
+8:96-97 blue on panel
 8:114-114 line
 8:115-115 yellow
 9:4-5 yellow
@@ -168,49 +177,39 @@
 9:13-16 on surface bold
 9:17-17 on surface
 9:18-21 on surface bold
-9:22-23 blue on panel
-9:24-24 on panel
-9:25-28 blue on panel bold
-9:29-29 on panel
-9:30-36 blue on panel bold
-9:37-37 on panel
-9:38-40 blue on panel bold
-9:41-41 on panel
-9:42-92 blue on panel
-9:93-93 on surface
-9:94-94 on surface bold
-9:95-95 on surface
-9:96-97 blue on panel
+9:22-22 blue on panel
+9:23-96 on panel
+9:97-97 blue on panel
 9:114-114 line
 9:115-115 yellow
 10:4-5 yellow
 10:7-10 blue bold
 10:22-22 blue on panel
-10:23-96 on panel
+10:23-23 on panel
+10:24-30 yellow on panel
+10:31-31 on panel
+10:32-38 yellow on panel
+10:39-39 on panel
+10:40-43 yellow on panel
+10:44-44 on panel
+10:45-48 yellow on panel
+10:49-96 on panel
 10:97-97 blue on panel
 10:114-114 line
 10:115-115 yellow
 11:4-5 yellow
 11:22-22 blue on panel
-11:23-23 on panel
-11:24-30 yellow on panel
-11:31-31 on panel
-11:32-38 yellow on panel
-11:39-39 on panel
-11:40-43 yellow on panel
-11:44-44 on panel
-11:45-48 yellow on panel
-11:49-96 on panel
+11:23-30 on panel
+11:31-35 on panel underlined
+11:36-36 on panel
+11:37-39 on panel underlined
+11:40-96 on panel
 11:97-97 blue on panel
 11:114-114 line
 11:115-115 yellow
 12:4-5 yellow
 12:22-22 blue on panel
-12:23-30 on panel
-12:31-35 on panel underlined
-12:36-36 on panel
-12:37-39 on panel underlined
-12:40-96 on panel
+12:23-96 on panel
 12:97-97 blue on panel
 12:114-114 line
 12:115-115 yellow
@@ -264,45 +263,46 @@
 20:115-115 yellow
 21:4-5 yellow
 21:22-22 blue on panel
-21:23-23 on panel
-21:24-62 blue on panel underlined
-21:63-96 on panel
+21:23-96 on panel
 21:97-97 blue on panel
 21:114-114 line
 21:115-115 yellow
 22:4-5 yellow
 22:22-22 blue on panel
-22:23-96 on panel
+22:23-23 on panel
+22:24-62 blue on panel underlined
+22:63-96 on panel
 22:97-97 blue on panel
 22:114-114 line
 22:115-115 yellow
 23:4-5 yellow
 23:22-22 blue on panel
-23:23-23 on panel
-23:24-24 on blue
-23:25-29 ink on blue bold
-23:30-30 on blue
-23:31-34 ink on blue bold
-23:35-35 on blue
-23:36-37 ink on blue bold
-23:38-38 on blue
-23:39-44 ink on blue bold
-23:45-45 on blue
-23:46-46 on panel
-23:47-47 on surface
-23:48-50 yellow on surface bold
-23:51-57 on surface
-23:58-96 on panel
+23:23-96 on panel
 23:97-97 blue on panel
 23:114-114 line
 23:115-115 yellow
 24:4-5 yellow
-24:22-97 blue on panel
+24:22-22 blue on panel
+24:23-23 on panel
+24:24-24 on blue
+24:25-29 ink on blue bold
+24:30-30 on blue
+24:31-34 ink on blue bold
+24:35-35 on blue
+24:36-37 ink on blue bold
+24:38-38 on blue
+24:39-44 ink on blue bold
+24:45-45 on blue
+24:46-46 on panel
+24:47-47 on surface
+24:48-50 yellow on surface bold
+24:51-57 on surface
+24:58-96 on panel
+24:97-97 blue on panel
 24:114-114 line
 24:115-115 yellow
 25:4-5 yellow
-25:50-50 yellow
-25:52-52 line
+25:22-97 blue on panel
 25:114-114 line
 25:115-115 yellow
 26:4-5 yellow

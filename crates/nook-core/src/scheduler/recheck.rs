@@ -57,8 +57,8 @@ impl Scheduler {
                     let gates: Vec<String> = gates.collect();
                     format!("the user gave more time: {}", gates.join(", "))
                 };
-                let runs = Runs::Checks(more_time.clone());
-                Ok(Again { reason, runs })
+                let (runs, rule) = (Runs::Checks(more_time.clone()), None);
+                Ok(Again { reason, runs, rule })
             })
         })
         .await

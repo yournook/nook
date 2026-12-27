@@ -11,14 +11,14 @@
     ┃│ logs                                       │ │ Nook drops the task by itself if                            │┃
     ┃│   setup                                    │ │   the pull request gets the label "nook: wontfix"           │┃
     ┃│   agent                                    │ │   or somebody with rights closes its issue as not planned   │┃
+    ┃│                                            │ │ Nook does the task again by itself if                       │┃
+    ┃│                                            │ │   somebody with rights writes the comment "/nook retry"     │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │ checks on GitHub  none                                      │┃
     ┃│                                            │ │ review            none yet                                  │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │ https://github.com/yournook/app/pull/40                     │┃
     ┃│                                            │ │ pushed  c0de                                                │┃
-    ┃│                                            │ │                                                             │┃
-    ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
@@ -214,24 +214,24 @@
 17:4-5 yellow
 17:50-50 yellow
 17:52-52 line
-17:54-92 dim
 17:114-114 line
 17:115-115 yellow
 18:4-5 yellow
 18:50-50 yellow
 18:52-52 line
-18:54-59 dim
-18:62-65 dim
 18:114-114 line
 18:115-115 yellow
 19:4-5 yellow
 19:50-50 yellow
 19:52-52 line
+19:54-92 dim
 19:114-114 line
 19:115-115 yellow
 20:4-5 yellow
 20:50-50 yellow
 20:52-52 line
+20:54-59 dim
+20:62-65 dim
 20:114-114 line
 20:115-115 yellow
 21:4-5 yellow

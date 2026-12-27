@@ -1,5 +1,5 @@
 use super::PutOff;
-use crate::pull_request::closing::samples::{sample_label, sample_not_dropped};
+use crate::pull_request::closing::samples::{sample_label, sample_not_dropped, sample_retry};
 use crate::pull_request::{AppliedRule, CloseRule};
 
 /// The rounds of 30 in which a drop that never works is tried.
@@ -46,6 +46,25 @@ fn a_drop_for_the_issue_stays_put_off_while_the_issue_cannot_be_read() {
         put_off.may_be_asked_by_issue();
         assert_eq!(put_off.why().is_some(), stays, "{rule}");
         assert_eq!(put_off.asked.is_some(), stays, "{rule}");
+    }
+}
+
+/// A planned start goes on, because the comment does not take the task away.
+#[test]
+fn only_a_drop_comes_before_what_nook_starts_by_itself() {
+    for (rule, comes_first, what) in [
+        (sample_label(), true, "drop the task"),
+        (sample_retry(None), false, "do the task again"),
+    ] {
+        let mut put_off = PutOff::default();
+        assert!(!put_off.comes_first());
+        put_off.is_asked_by(&rule);
+        assert_eq!(put_off.comes_first(), comes_first, "{rule}");
+        put_off.wait(rule.clone(), "a push goes on");
+        assert_eq!(put_off.comes_first(), comes_first, "{rule}");
+        let says =
+            format!("{rule}, but Nook could not {what} yet, and tries again: a push goes on");
+        assert_eq!(put_off.why(), Some(says.as_str()));
     }
 }
 

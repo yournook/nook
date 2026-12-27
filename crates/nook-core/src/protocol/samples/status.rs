@@ -199,6 +199,7 @@ fn sample_details() -> TaskDetails {
                 refused: true,
             },
         ],
+        takes_a_comment: true,
         rule_put_off: Some("Nook could not drop the task yet, and tries again".to_owned()),
         push_failed: Some(sample_push_failed()),
         issue_write_failed: Some("the issue is locked (HTTP 403)".to_owned()),

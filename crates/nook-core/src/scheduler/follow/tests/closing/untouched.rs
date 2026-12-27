@@ -59,6 +59,27 @@ impl Fixture {
         let args = ["rev-parse", "--absolute-git-dir"];
         git(&self.task().worktree, &args).into()
     }
+
+    /// Lets the last run of task 1 look as if it still had to let go of something.
+    pub(super) fn keep_the_last_run(&self) {
+        let controls = Controls {
+            interrupt: watch::channel(false).0,
+            terminal: terminal::channel().1,
+            changes: changes::Shared::default(),
+            takes_slot: true,
+            _work: self.scheduler.supervisor().room().work(),
+        };
+        let mut running = self.scheduler.running();
+        let known = &mut running.as_mut().unwrap().controls;
+        assert!(known.insert((project(), id(1)), controls).is_none());
+    }
+
+    /// Ends what [`Self::keep_the_last_run`] began.
+    pub(super) fn end_the_last_run(&self) {
+        let mut running = self.scheduler.running();
+        let known = &mut running.as_mut().unwrap().controls;
+        assert!(known.remove(&(project(), id(1))).is_some());
+    }
 }
 
 /// Each of these stays as it is until a person does something about it.
@@ -308,9 +329,11 @@ async fn a_refusal_is_recorded_also_if_somebody_talks_to_the_agent_by_now() {
             pull_request: 1,
             rule: CloseRule::Label,
             by: None,
+            comment: None,
         },
         why: "it is locked".to_owned(),
         refused: true,
+        about_close: false,
     };
     let scheduler = &fixture.scheduler;
     scheduler.leave_it(&project(), id(1), left).unwrap();
@@ -541,23 +564,7 @@ async fn a_run_that_is_not_quite_over_only_puts_the_drop_off() {
     let mut fixture = Fixture::closed().await;
     fixture.leave_something();
     fixture.label();
-    let scheduler = fixture.scheduler.clone();
-    let key = (project(), id(1));
-    let controls = Controls {
-        interrupt: watch::channel(false).0,
-        terminal: terminal::channel().1,
-        changes: changes::Shared::default(),
-        takes_slot: true,
-        _work: scheduler.supervisor().room().work(),
-    };
-    let running = |change: &mut dyn FnMut(&mut crate::scheduler::Running)| {
-        change(scheduler.running().as_mut().unwrap());
-    };
-    let mut controls = Some(controls);
-    running(&mut |running| {
-        let controls = controls.take().unwrap();
-        assert!(running.controls.insert(key.clone(), controls).is_none());
-    });
+    fixture.keep_the_last_run();
     // Each round tries it again. A drop that failed twice would leave out the third one.
     for _ in 0..2 {
         fixture
@@ -565,7 +572,7 @@ async fn a_run_that_is_not_quite_over_only_puts_the_drop_off() {
             .await;
     }
 
-    running(&mut |running| drop(running.controls.remove(&key)));
+    fixture.end_the_last_run();
     fixture.round().await;
     fixture.assert_dropped(1, BY_LABEL);
 }

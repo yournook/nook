@@ -123,13 +123,16 @@ named() {
         fi
     done
 }
-# The labels of closed pull requests, and the issues that their tasks are from.
+# The labels of closed pull requests, what was said on them, and the issues that their tasks are
+# from.
 closed() {
     for number in $(printf '%s' "$request" | grep -o 'pull[0-9]*: pullRequest(' | tr -dc '0-9\n'); do
         pull="$dir/pulls/$number"
         printf ',"pull%s":{"state":"%s","labels":%s,"timelineItems":%s}' "$number" \
             "$(part state OPEN)" "$(part labels '{"nodes":[]}')" "$(part labeled '{"nodes":[]}')"
         hole pull "$number" "[\"closed\",\"pull$number\",\"labels\"]"
+        printf ',"said%s":%s' "$number" "$(part said null)"
+        hole said "$number" "[\"closed\",\"said$number\",\"timelineItems\",\"nodes\",1]"
     done
     for number in $(printf '%s' "$request" | grep -o 'task[0-9]*: issue(' | tr -dc '0-9\n' | sort -u); do
         issue="$dir/labeled/$number.json"
@@ -663,6 +666,50 @@ impl LabeledIssue {
             "labels": whole(labels.collect()),
             "blockedBy": whole(blockers.collect()),
             "body": self.body,
+        })
+    }
+}
+
+/// A comment on a pull request for [`FakeGitHub::say`].
+#[derive(Debug, Clone, Copy)]
+pub struct SaidLater<'a> {
+    /// Its ID, which it keeps when it is changed.
+    pub id: &'a str,
+    /// Who wrote it: `User` or `Bot`, and the login. `None` is somebody whose account was deleted.
+    pub by: Option<(&'a str, &'a str)>,
+    /// What they are to the repository.
+    pub role: &'a str,
+    /// Its text.
+    pub body: &'a str,
+    /// Who changed it last, if somebody did. GitHub does not say who if that is empty.
+    pub edited_by: Option<&'a str>,
+}
+
+impl<'a> SaidLater<'a> {
+    /// The first comment, which the member `noor` wrote and nobody changed.
+    #[must_use]
+    pub const fn new(body: &'a str) -> Self {
+        Self {
+            id: "IC_1",
+            by: Some(("User", "noor")),
+            role: "MEMBER",
+            body,
+            edited_by: None,
+        }
+    }
+
+    fn json(&self, number: u64) -> Value {
+        let page = format!("https://github.com/yournook/app/pull/{number}");
+        let editor = self.edited_by.filter(|login| !login.is_empty());
+        json!({
+            "__typename": "IssueComment",
+            "id": self.id,
+            "url": format!("{page}#issuecomment-{}", self.id),
+            "body": self.body,
+            "authorAssociation": self.role,
+            "author": self.by.map(actor),
+            "lastEditedAt": self.edited_by.map(|_| "2026-01-01T00:00:00Z"),
+            "editor": editor.map(|login| json!({ "login": login })),
         })
     }
 }
@@ -1365,13 +1412,106 @@ impl FakeGitHub {
         self.write_whole(&self.part(number, "state"), "MERGED");
     }
 
-    /// Closes pull request `number` without a merge.
+    /// Lets `noor`, who has rights, close pull request `number` without a merge.
     ///
     /// # Panics
     ///
-    /// Panics if the file cannot be written.
+    /// Panics if the files cannot be written.
     pub fn close(&self, number: u64) {
+        self.close_as(number, Some(("User", "noor")));
+    }
+
+    /// Lets somebody close pull request `number` without a merge: `User` or `Bot`, and the login.
+    /// `None` is somebody whose account was deleted.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the files cannot be written.
+    pub fn close_as(&self, number: u64, by: Option<(&str, &str)>) {
+        let closed = json!({ "__typename": "ClosedEvent", "actor": by.map(actor) });
+        self.change_said(number, |said| {
+            let nodes = said["timelineItems"]["nodes"].as_array_mut();
+            nodes.expect("it is a list").push(closed);
+        });
         self.write_whole(&self.part(number, "state"), "CLOSED");
+    }
+
+    /// Lets somebody write `comment` on pull request `number`, or change the one with the same ID.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the files cannot be written.
+    pub fn say(&self, number: u64, comment: &SaidLater<'_>) {
+        let new = comment.json(number);
+        self.change_said(number, |said| {
+            let nodes = said["timelineItems"]["nodes"].as_array_mut();
+            let nodes = nodes.expect("it is a list");
+            match nodes.iter_mut().find(|node| node["id"] == new["id"]) {
+                Some(known) => *known = new,
+                None => nodes.push(new),
+            }
+        });
+    }
+
+    /// Deletes the comment `id` on pull request `number`.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the files cannot be written.
+    pub fn unsay(&self, number: u64, id: &str) {
+        self.change_said(number, |said| {
+            let nodes = said["timelineItems"]["nodes"].as_array_mut();
+            let nodes = nodes.expect("it is a list");
+            nodes.retain(|node| node["id"] != id);
+        });
+    }
+
+    /// Says what `mika`, who opened pull request `number`, is to the repository. Otherwise they are
+    /// a `MEMBER`.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the files cannot be written.
+    pub fn set_opener(&self, number: u64, association: &str) {
+        self.change_said(number, |said| {
+            said["authorAssociation"] = json!(association);
+        });
+    }
+
+    /// Lets the answer about pull request `number` have only what was said after so many comments
+    /// that who closed it is not in it.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the files cannot be written.
+    pub fn say_much(&self, number: u64) {
+        self.change_said(number, |said| {
+            let items = &mut said["timelineItems"];
+            items["pageInfo"]["hasPreviousPage"] = json!(true);
+            let nodes = items["nodes"].as_array_mut().expect("it is a list");
+            nodes.retain(|node| node["__typename"] != "ClosedEvent");
+        });
+    }
+
+    fn change_said(&self, number: u64, change: impl FnOnce(&mut Value)) {
+        let known = fs::read_to_string(self.part(number, "said")).ok();
+        let known = known.map(|text| serde_json::from_str(&text).expect("it should be JSON"));
+        let mut said = known.unwrap_or_else(|| {
+            json!({
+                "authorAssociation": "MEMBER",
+                "author": { "login": "mika" },
+                "timelineItems": list(&[]),
+            })
+        });
+        change(&mut said);
+        self.set_part(number, "said", &said);
+    }
+
+    /// Lets GitHub not read a comment on the closed pull request `number`, until it is `None`. What
+    /// it sends of them still looks whole.
+    pub fn break_said(&self, number: Option<u64>) {
+        let number = number.map(|number| number.to_string());
+        self.set("broken-said", number.as_deref());
     }
 
     /// Opens pull request `number` again, which was closed.

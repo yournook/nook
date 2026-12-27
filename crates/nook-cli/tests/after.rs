@@ -370,8 +370,16 @@ fn tasks_start_by_priority_and_then_by_age_and_a_change_moves_them() {
         fixture.touch(&format!("go-{id}"));
     }
 
-    fixture.wait_for(&[Passed; 7]);
     let started = [1].into_iter().chain(order);
+    // They run one after another, so the time limit is for each and not for all seven.
+    for id in started.clone() {
+        wait_until(LONG, || {
+            let states = fixture.states();
+            let has_passed = states[usize::try_from(id).expect("it is small") - 1] == Passed;
+            has_passed.then_some(()).ok_or(states)
+        });
+    }
+    assert_eq!(fixture.states(), [Passed; 7]);
     let expected: Vec<_> = started
         .flat_map(|id| [(id, Preparing), (id, Passed)])
         .collect();

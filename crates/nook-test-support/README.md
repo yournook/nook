@@ -7,6 +7,7 @@ Helpers that make nook's tests deterministic. The crate is used as a dev-depende
 - Never touch the real `~/.nook` or the real home directory. Use a `TempHome`. CI runs the tests with an unwritable `HOME` (`scripts/test-with-unwritable-home.sh`), so a test that breaks this rule fails there.
 - No network.
 - No real agent. Use a `FakeAgent`, a shell script with known behavior.
+- Never rely on another test in the same process, such as through a `static`. The script runs the tests with [nextest](https://nexte.st), which gives each test a process of its own, and `cargo test` runs those of a binary in one process. A test has to pass with both. nextest also runs the tests of several binaries at the same time.
 - No fixed sleeps to wait for a state. Use `wait_until`.
 - Never let a result depend on how long a fake agent sleeps. To act while an agent or its child is running, make it wait on a `Step::WaitForFile` gate, check that it is waiting, act, then create the file.
 - If a test reads a file while the script that writes it still runs, the script writes it under another name and renames it. Otherwise the test can read it empty or half written. `FakeAgent`, `FakeCli` and `FakeGitHub` do this for their files. The same holds for a file that a test writes while a script may read it. If a script adds lines to a file, the test leaves out a last line that has no newline yet.

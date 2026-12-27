@@ -30,7 +30,8 @@ impl App {
         let task = task.unwrap();
         assert_eq!(task.state, TaskState::NeedsReview, "{task:?}");
         let worktrees = self.nook.worktrees(&self.project);
-        assert_eq!(task.worktree, worktrees.join(&task.branch));
+        let directory = task.branch.replace('/', "-");
+        assert_eq!(task.worktree, worktrees.join(directory));
         assert!(task.worktree.join("nook.toml").exists(), "{task:?}");
         self.repo.git(&[
             "rev-parse",
@@ -106,6 +107,44 @@ async fn a_task_from_an_issue_gets_a_free_name_whatever_has_the_one_from_the_tit
     fixture.repo.git(&["branch", "-D", "fix-it"]);
     let task = fixture.start(None, "Fix it").await;
     assert_eq!(fixture.branch_of(task), "fix-it-2");
+}
+
+impl App {
+    /// The branch of a new task without an issue. It has started.
+    async fn branch_without_issue(&self) -> String {
+        let task = self.scheduler.request(self.new_task()).await.unwrap();
+        self.branch_of(self.scheduler.wait(&self.project, task.id).await)
+    }
+}
+
+#[tokio::test]
+async fn a_task_without_an_issue_gets_a_branch_also_next_to_a_branch_nook() {
+    for (there, branches) in [
+        ("refs/heads/nook", ["nook-1", "nook-2-2"]),
+        ("refs/heads/Nook", ["nook-1", "nook-2-2"]),
+        ("refs/remotes/origin/nook", ["nook-1", "nook-2-2"]),
+        // This one is in the way of nothing.
+        ("refs/heads/nook-x", ["nook/1", "nook/2"]),
+    ] {
+        let app = App::new(DO_NOTHING);
+        app.repo.git(&["update-ref", there, "HEAD"]);
+        app.repo.git(&["branch", "nook-2"]);
+        for branch in branches {
+            assert_eq!(app.branch_without_issue().await, branch, "{there}");
+        }
+    }
+}
+
+#[tokio::test]
+async fn a_task_without_an_issue_gets_no_branch_below_one_that_another_task_had() {
+    let app = App::new(DO_NOTHING);
+    let task = app.start(Some("nook"), "Fix it").await.unwrap();
+    // Only the record of it is left, but its branch may be on GitHub.
+    let worktree = task.worktree.to_str().unwrap();
+    app.repo.git(&["worktree", "remove", "--force", worktree]);
+    app.repo.git(&["branch", "-D", "nook"]);
+
+    assert_eq!(app.branch_without_issue().await, "nook-2");
 }
 
 #[tokio::test]

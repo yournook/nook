@@ -493,3 +493,19 @@ async fn the_settings_for_a_held_retry_are_read_before_the_running_tasks_are_loc
         asked.join().unwrap().unwrap();
     }
 }
+
+/// Such a task starts by itself, and only the stop lets a person take over its run.
+#[tokio::test]
+async fn a_retry_that_nothing_holds_back_is_refused_until_its_agent_has_started() {
+    let Both { app, held, .. } = Both::new(false);
+    app.open_store().allow_retries().unwrap();
+
+    for asks in [Asks::Resume, Asks::ResumeOrRetry] {
+        let refused = app.ask(held, asks, None, None).await.unwrap_err();
+        let says = format!("task {held} cannot be resumed: its agent has not started yet");
+        assert!(
+            refused.to_string().starts_with(&says),
+            "{asks:?}: {refused}"
+        );
+    }
+}

@@ -154,11 +154,15 @@ pub struct StateChanged {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Unused {
-    /// The agent did not start, and the task went back to where it was. The reason of the
-    /// change says why.
+    /// The agent did not start, and the task went back to where it was, or its checks ran at once.
+    /// The reason of the change says why.
     NotStarted,
     /// The agent failed, told Nook of no operation, and changed nothing. Its kind often cannot
     /// tell Nook of what it does, so nobody knows whether it began.
+    ///
+    /// If the task goes on to its checks, they run only because of something else: nothing happened
+    /// in the new conversation, or the agent was never heard and probably did not begin. As in a task
+    /// that goes back, the conversation before that one is the last one again.
     DidNothing,
 }
 

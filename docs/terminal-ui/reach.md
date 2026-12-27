@@ -64,6 +64,11 @@ In the dialog that approves the task, the same is one short line, such as `api: 
 - **If it was the agent,** undo it in that clone, and then decide about the task as always.
 - **You are asked until you decide, and then not again.** Only an approval or a rejection ends it. Checking the task again, updating it, or talking to its agent does not, so the task does not pass by itself after that. Once you have decided, the same change does not hold the task again. Only a new one does.
 - **A conversation in which you write nothing leaves the task where it was,** also if you saved a file in the other clone meanwhile. A task that failed or was dropped stays so, and the change holds it after its next checks. Only a task that is Passed or needs a review is checked again at once, because it could pass without other checks, and nobody would see the change.
+  - It does not matter how the conversation ended: with `f`, because the agent exited, also with an error, because nobody did anything for too long, or with `s`. The same holds if Nook could not find out whether the clone changed.
+  - `s` stops only the conversation then, and the gates run. Press `s` again to stop them. If the project is [stopped](projects.md#stopping), they wait until you start it.
+  - If you stop Nook itself, or the project with `--now`, no gate can start. The task is an Error then, and `c` runs its gates, which still have the change.
+  - A Passed task that you resumed with `t` does not go back by itself, whether or not a clone changed. After `f`, its gates run. After `s`, a timeout, or an agent that failed, it is an Error. `c` runs its gates then, and they have the change.
+  - What you wrote for the agent is kept for the next one as if the task had gone back, and `t` goes on in the conversation before.
 - `nook status <id>` keeps the change of each run, also for a task that failed.
 - **It is no sign that the agent worked.** If an agent fails and did nothing in its own worktree, the next one is asked the same again, whatever changed elsewhere.
 
@@ -103,7 +108,7 @@ A file of more than 1 MiB that is not committed as it is counts as changed if it
 
 A clone that cannot be compared does not keep Nook from comparing the others.
 
-**If you stop Nook while an agent runs,** what the agent started gets a few seconds to end, as always. Nook compares only after that. If Nook is gone before, the next one compares.
+**If you stop Nook while an agent runs,** what the agent started gets a few seconds to end, as always, and is then killed. Nook compares only after that. If Nook is gone before, or cannot find out what still runs, it records nothing, and the next one compares.
 
 **What runs after the agent is not compared,** such as the gates, because that can take hours in which you work there yourself. A gate that runs [before the agent ends](gates.md#gates-before-the-agent-ends) counts like the agent.
 

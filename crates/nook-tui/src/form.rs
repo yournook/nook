@@ -1705,6 +1705,20 @@ fn said_of_drop(ended: &Ended<DropOutcome>) -> String {
     })
 }
 
+/// What is said after `task` was to stop.
+fn said_of_stop(task: &TaskReport) -> Bottom {
+    let id = task.id;
+    match task.state {
+        TaskState::Error => Bottom::done(format!("Stopped task {id}.")),
+        // Something else needs a look, so only the conversation ended. Another stop ends the gates.
+        TaskState::Verifying => Bottom::Message(format!(
+            "Stopped the conversation about task {id}. Its gates come next."
+        )),
+        // It ended by itself, or it is as before a conversation in which nothing happened.
+        state => Bottom::Message(format!("Task {id} has ended, and is {state}.")),
+    }
+}
+
 /// What is said about an answer that does not belong to what was asked.
 fn unexpected(response: &Response) -> Bottom {
     let error = nook_client::unexpected(response.clone());
@@ -1765,11 +1779,7 @@ fn said(purpose: Purpose, response: &Response, goes_on: bool) -> Bottom {
         Purpose::Act(Action::Reject, _) => {
             format!("Rejected task {id}. t resumes it, T retries it.")
         }
-        // It ended by itself, or it is as before a conversation in which nothing happened.
-        Purpose::Act(Action::Stop, _) if task.state != TaskState::Error => {
-            return Bottom::Message(format!("Task {id} has ended, and is {}.", task.state));
-        }
-        Purpose::Act(Action::Stop, _) => format!("Stopped task {id}."),
+        Purpose::Act(Action::Stop, _) => return said_of_stop(task),
         Purpose::Act(Action::Change, _) if waits => {
             format!("Changed task {id}. It waits {why}.")
         }

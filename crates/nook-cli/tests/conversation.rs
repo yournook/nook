@@ -412,6 +412,18 @@ fn needs_a_look_unless_nothing_happened(kind: &str, title: &str) {
         assert_eq!(signals(), [(SignalKind::AgentUnheard, unheard(run))]);
         fixture.nook(&["task", "approve", "1"], 0);
     }
+
+    // The stop is for the conversation, and not for the gates that have to run then.
+    fixture.talk(1);
+    fixture.send(1, "echo > \"$records/heard\"; read -r line");
+    wait_until(LONG, || fs::read_to_string(fixture.record("heard")));
+    let stopped = fixture.nook(&["task", "stop", "1"], 0);
+    let says = "stopped the conversation about task 1. It is verifying now: \
+                nothing changed in the conversation: ";
+    assert!(stopped.starts_with(says), "{stopped}");
+    let task = fixture.wait_until_stopped(1);
+    assert_eq!(task.state, TaskState::NeedsReview, "{}", task.reason);
+    assert_eq!(signals(), [(SignalKind::AgentUnheard, unheard(5))]);
 }
 
 /// Starts the tasks 1 to 4, each of which has stopped in another way that needs the

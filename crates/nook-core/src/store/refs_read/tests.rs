@@ -239,6 +239,28 @@ fn a_stop_counts_only_for_its_task_and_only_until_the_run_has_ended() {
     }
 }
 
+/// The stop was only for the conversation of the run, whose checks go on.
+#[test]
+fn a_stop_that_is_forgotten_changes_nothing_about_the_end_of_its_run() {
+    for is_refused in [false, true] {
+        let mut store = Fixture::new().open();
+        let [one, other] = two_tasks(&mut store);
+        if is_refused {
+            store.conn().execute_batch(REFUSES).unwrap();
+        }
+        assert!(store.keep_stop(StopOf::User, |_| true));
+
+        store.forget_stop(one);
+
+        assert_eq!(store.kept(one).unwrap().stopped, None);
+        for (id, is_stopped) in [(one, false), (other, true)] {
+            store.change_state(id, fails(Preparing)).unwrap();
+            let end = last(&store, id);
+            assert_eq!(end.interrupted, is_stopped, "{is_refused}: {end:?}");
+        }
+    }
+}
+
 #[test]
 fn a_stop_that_cannot_be_kept_is_known_to_each_store_of_the_daemon() {
     for by in [StopOf::User, StopOf::Daemon] {

@@ -100,6 +100,7 @@ use crate::environment::Environment;
 use crate::error::describe;
 use crate::event::StateChanged;
 use crate::exclusive::Line;
+use crate::interruption::Interruption;
 use crate::lock::ProjectLock;
 use crate::operation::{Answer, Hooks, Message, Said};
 use crate::paths::NookDir;
@@ -205,8 +206,8 @@ struct Running {
 /// What reaches a task that is running.
 #[derive(Debug)]
 struct Controls {
-    /// Set to true to interrupt the task.
-    interrupt: watch::Sender<bool>,
+    /// Stops the task.
+    interruption: Interruption,
     /// The terminal of the agent, which is never used if the task is not
     /// interactive.
     terminal: Terminal,
@@ -255,11 +256,11 @@ impl Running {
         task: Task,
         loaded: &(Project, LoadedConfig),
     ) {
-        let (interrupt, interrupted) = watch::channel(false);
+        let interruption = Interruption::default();
         let (host, terminal) = terminal::channel();
         let changes = changes::Shared::default();
         let controls = Controls {
-            interrupt,
+            interruption: interruption.clone(),
             terminal,
             changes: changes.clone(),
             takes_slot: task.takes_slot(),
@@ -273,7 +274,7 @@ impl Running {
             project.clone(),
             task,
             loaded.clone(),
-            interrupted,
+            interruption,
             (host, changes),
         );
         // A run that is over is kept until it is taken out.
@@ -499,12 +500,12 @@ impl Scheduler {
         project: ProjectName,
         task: Task,
         loaded: (Project, LoadedConfig),
-        interrupted: watch::Receiver<bool>,
+        interruption: Interruption,
         session: (Host, changes::Shared),
     ) {
         tracing::info!(project = project.as_str(), task = %task.id, "started the task");
         // The future of a whole run is large.
-        let runs = Box::pin(self.run_to_end(&project, &task, loaded, &interrupted, session));
+        let runs = Box::pin(self.run_to_end(&project, &task, loaded, &interruption, session));
         if let Err(error) = runs.await {
             tracing::error!(
                 project = project.as_str(),
@@ -522,8 +523,7 @@ impl Scheduler {
             let key = (project.clone(), task.id);
             // A task that waits again because of a conflict can run again before this, with
             // controls of its own.
-            let is_of_this_run =
-                |it: &Controls| it.interrupt.subscribe().same_channel(&interrupted);
+            let is_of_this_run = |it: &Controls| it.interruption.is_of_same_run(&interruption);
             if running.controls.get(&key).is_some_and(is_of_this_run) {
                 running.controls.remove(&key);
             }
@@ -558,7 +558,7 @@ impl Scheduler {
         project: &ProjectName,
         task: &Task,
         config: (Project, LoadedConfig),
-        interrupted: &watch::Receiver<bool>,
+        interruption: &Interruption,
         (host, changes): (Host, changes::Shared),
     ) -> Result<(), Error> {
         // Left here if the agent is never started, so that the session ends for the
@@ -567,7 +567,7 @@ impl Scheduler {
         let session = (&mut host, &changes);
         let git_dir = config.0.git_dir.clone();
         let Err(error) = self
-            .run_steps(project, task, config, interrupted, session)
+            .run_steps(project, task, config, interruption, session)
             .await
         else {
             return Ok(());
@@ -593,7 +593,7 @@ impl Scheduler {
         project: &ProjectName,
         task: &Task,
         (registered, loaded): (Project, LoadedConfig),
-        interrupted: &watch::Receiver<bool>,
+        interruption: &Interruption,
         (host, changes): (&mut Option<Host>, &changes::Shared),
     ) -> Result<(), Error> {
         let mut store = self.open_store(project)?;
@@ -615,7 +615,7 @@ impl Scheduler {
             line,
             hooks,
             accounts,
-            interrupted,
+            interruption,
             project,
             git_dir: registered.git_dir,
             environment: { environment.with_overrides(&loaded.config.env) }
@@ -760,6 +760,9 @@ mod lost_conversation_tests;
 
 #[cfg(test)]
 mod restarted_checks_tests;
+
+#[cfg(test)]
+mod silent_conversation_tests;
 
 #[cfg(test)]
 mod stopped_meanwhile_tests;

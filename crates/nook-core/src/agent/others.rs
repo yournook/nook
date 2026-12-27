@@ -67,10 +67,12 @@ pub(super) async fn compare(
     if before.is_empty() {
         return Ok(Vec::new());
     }
-    // With what runs beside the agent, such as a gate.
-    let groups = store.history(id)?.process_group;
-    for leader in groups.iter().flat_map(ProcessGroupStarted::leaders) {
-        supervisor.left_to_shutdown(leader.pgid).await;
+    if !may_run {
+        // With what runs beside the agent, such as a gate.
+        let groups = store.history(id)?.process_group;
+        let leaders = groups.iter().flat_map(ProcessGroupStarted::leaders);
+        let leaders: Vec<_> = leaders.map(|leader| leader.pgid).collect();
+        supervisor.left_to_shutdown(&leaders).await;
     }
     let is_stopped = unless_stopped(supervisor, cancel.as_mut(), ready(Ok(()))).await;
     let is_stopped = is_stopped.is_err();

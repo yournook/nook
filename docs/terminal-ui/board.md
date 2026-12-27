@@ -140,8 +140,9 @@ The mark is then `▸`. The setting belongs to you, so the `nook.toml` of a repo
 | `gg`, `G`, `home`, `end` | Goes to the first or the last card of the column, or of the list |
 | `ctrl+d`, `ctrl+u` | Moves down or up by three cards |
 | `tab`, `shift+tab` | Goes to the next or the previous task that needs you. If none on this board does, it goes on to the next project that has one |
-| `w` | Goes to [the projects](projects.md) |
-| `0` to `9` | Chooses the task with that number at once. A second digit within 2 seconds goes on: `1` `8` is task 18. For a project, press `w` and then its number |
+| `0` to `9` | Chooses the task with that number at once. A second digit within 2 seconds goes on: `1` `8` is task 18 |
+| `ctrl+p` | Goes to [the list of projects](projects.md). There, a digit chooses a project |
+| `ctrl+1` to `ctrl+9` | Goes to the project or [group](groups.md) with that number, [if your terminal reports these keys](../terminal-ui.md#what-depends-on-the-terminal). For project `12`, press `ctrl+1` and then `ctrl+2` within 2 seconds. `ctrl+p` and then the number works in every terminal |
 | `ctrl+j`, `ctrl+k`, `ctrl+down`, `ctrl+up` | Goes to the next or the previous project or [group](groups.md). On macOS, [only the first two work](groups.md#in-the-list) unless you change a setting |
 | `b` | Hides the list of projects, or shows it again |
 | `enter` | Opens the details of the chosen task |

@@ -51,13 +51,13 @@ fn after_keys(scheme: Scheme, size: (u16, u16), keys: &str) -> App {
 pub(crate) fn stop_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static str, App)> {
     let after = |keys| after_keys(scheme, size, keys);
     let mut stops = managing(scheme);
-    press_keys(&mut stops, "ws");
+    press_keys(&mut stops, "\u{10}s");
     vec![
         ("stopped-board", after("")),
-        ("stopped-list", after("w")),
-        ("stopped-by-nook", after("w2\n")),
+        ("stopped-list", after("\u{10}")),
+        ("stopped-by-nook", after("\u{10}2\n")),
         ("stop-project", stops),
-        ("start-project", after("wjs")),
+        ("start-project", after("\u{10}js")),
     ]
 }
 
@@ -78,10 +78,11 @@ fn row_with(app: &mut App, needle: &str) -> String {
 #[test]
 fn a_long_reason_leaves_room_for_the_keys_and_a_lost_connection_matters_more() {
     let mut app = stopped(Scheme::Plain, (80, 24));
-    press_keys(&mut app, "w2\n");
-    let row = row_with(&mut app, "Nook stopped the project: while task 3 ran");
-    assert!(row.ends_with("w and then s starts it again."), "{row}");
-    press_keys(&mut app, "w");
+    press_keys(&mut app, "\u{10}2\n");
+    let row = row_with(&mut app, "Nook stopped the project: while task 3");
+    let keys = " ctrl+p and then s starts it again.";
+    assert!(row.ends_with(keys), "{row}");
+    press_keys(&mut app, "\u{10}");
     render(&mut app, 120, 34);
     let screen = text(&render(&mut app, 120, 34));
     assert!(screen.contains(". s starts it again."), "{screen}");
@@ -110,7 +111,7 @@ fn s_in_the_list_stops_the_project_with_a_reason_and_starts_a_stopped_one() {
     let mut app = managing(Scheme::Plain);
     render(&mut app, 80, 24);
     let project = app.spaces.shown().project.clone();
-    press_keys(&mut app, "wsThe disk is full");
+    press_keys(&mut app, "\u{10}sThe disk is full");
     let (form, work) = confirmed(&mut app);
     let reason = "The disk is full".to_owned();
     assert_eq!(work, Work::Stop(project.clone(), reason));

@@ -23,7 +23,7 @@
 │  X         close PR #41              0-9       a task by its number      :         type a command              │
 │  D         drop                                                          ?         what it all means           │
 │  t         resume the conversation                                       v         closed tasks                │
-│  o         what was asked                                                w         projects                    │
+│  o         what was asked                                                ctrl+p    projects                    │
 │  O         PR #41 on GitHub                                              b         hide or show the list       │─────╮
 │  P         show PR #41                                                   ctrl+j/k  next, previous project      │     │
 │                                                                          u         usage of your plan          │     │
@@ -200,7 +200,7 @@
 24:113-113 bold
 25:0-0 bold
 25:3-3 bold
-25:75-75 bold
+25:75-80 bold
 25:113-113 bold
 26:0-0 bold
 26:3-3 bold

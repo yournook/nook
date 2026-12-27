@@ -45,6 +45,7 @@ mod fix;
 mod issues;
 mod job_log;
 mod label;
+mod one_daemon;
 mod plan_issues;
 mod priority;
 mod rerun;
@@ -165,14 +166,18 @@ impl Fixture {
     /// Task 1, which passed and is in pull request 1.
     async fn with_pull_request(script: &str) -> Self {
         let runs = script.to_owned();
-        let begin = async move || {
-            let fixture = Self::new();
-            let task = fixture.run(&runs).await;
-            assert_eq!(task.state, TaskState::Passed, "{}", task.reason);
-            fixture.push(task.id).await;
-            fixture
-        };
+        let begin = async move || Self::pushed_here(&runs).await;
         Self::copied(&["with_pull_request", script], begin).await
+    }
+
+    /// The same without a copy: the scheduler of the test ran the task and pushed it. See
+    /// [`one_daemon`] for the tests that need this.
+    async fn pushed_here(script: &str) -> Self {
+        let fixture = Self::new();
+        let task = fixture.run(script).await;
+        assert_eq!(task.state, TaskState::Passed, "{}", task.reason);
+        fixture.push(task.id).await;
+        fixture
     }
 
     /// Asks GitHub once, and waits until it was also asked how the jobs ended.
@@ -503,7 +508,7 @@ async fn a_commit_from_elsewhere_without_checks_has_none_two_minutes_after_githu
 
 #[tokio::test]
 async fn the_agent_gets_the_comments_and_the_same_pull_request_gets_the_fix() {
-    let mut fixture = Fixture::with_pull_request("echo mine > code").await;
+    let mut fixture = Fixture::pushed_here("echo mine > code").await;
     let github = &fixture.github;
     github.set_reviews(1, &[("R1", "mika", "CHANGES_REQUESTED")]);
     github.set_line_comments(

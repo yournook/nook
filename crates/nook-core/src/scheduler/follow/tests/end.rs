@@ -48,7 +48,8 @@ impl Fixture {
 /// Merges the pull request of a task with `method`, which GitHub has to know as `name`, and
 /// checks that the merge has so many `parents`.
 async fn merges(method: MergeMethod, name: &str, parents: usize) {
-    let fixture = Fixture::ready_to_merge().await;
+    let fixture = Fixture::pushed_here("echo mine > code").await;
+    fixture.github.set_checks(1, &[("test", Some("SUCCESS"))]);
     let worktree = fixture.details().await.worktree;
     let commit = fixture.github.branch("nook/1").unwrap();
 
@@ -335,7 +336,7 @@ async fn a_task_without_a_pull_request_has_nothing_to_merge_or_to_close() {
 
 #[tokio::test]
 async fn a_closed_pull_request_leaves_the_task_and_its_branches() {
-    let fixture = Fixture::with_pull_request("echo mine > code").await;
+    let fixture = Fixture::pushed_here("echo mine > code").await;
     let commit = fixture.github.branch("nook/1");
 
     // The user has seen another number.

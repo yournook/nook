@@ -26,7 +26,15 @@ impl WithSubmodule {
     /// One whose teardown also does `more`, for which `~` is the directory of the test.
     async fn with(more: &'static str) -> Self {
         let begin = async move || Self::begin(more).await;
-        let fixture = Fixture::copied(&["with_submodule", more], begin).await;
+        Self::in_fixture(Fixture::copied(&["with_submodule", more], begin).await)
+    }
+
+    /// The same without a copy, see [`one_daemon`](super::one_daemon).
+    async fn pushed_here() -> Self {
+        Self::in_fixture(Self::begin("").await)
+    }
+
+    fn in_fixture(fixture: Fixture) -> Self {
         let worktree = fixture.task().worktree;
         let sub = worktree.join("sub");
         let program = fixture.home.path().join("filter");
@@ -304,29 +312,32 @@ async fn a_commit_in_a_submodule_of_a_deleted_worktree_leaves_a_drop_by_a_rule_t
     assert!(git_dir.exists());
 }
 
+/// Lets a task `end` that has a submodule in which nothing would be lost.
+async fn goes_with_its_submodule(end: TaskState) {
+    let mut task = WithSubmodule::pushed_here().await;
+    let git_dir = task.git_dir();
+    // Git needs the filter to see that it is the same.
+    fs::write(task.sub.join("file"), "x\n").unwrap();
+    task.has_run();
+
+    task.close(end).await.unwrap();
+
+    assert_eq!(task.fixture.task().state, end);
+    assert!(!task.has_run());
+    assert!(task.was_torn_down());
+    assert!(!task.worktree.exists() && !git_dir.exists());
+    let list = task.fixture.repo.git(&["worktree", "list", "--porcelain"]);
+    assert_eq!(list.matches("worktree ").count(), 1, "{list}");
+}
+
 #[tokio::test]
-async fn a_task_goes_with_a_submodule_in_which_nothing_would_be_lost() {
-    for is_dropped in [true, false] {
-        let task = WithSubmodule::new().await;
-        let git_dir = task.git_dir();
-        // Git needs the filter to see that it is the same.
-        fs::write(task.sub.join("file"), "x\n").unwrap();
-        task.has_run();
+async fn a_dropped_task_goes_with_a_submodule_in_which_nothing_would_be_lost() {
+    goes_with_its_submodule(TaskState::Dropped).await;
+}
 
-        let scheduler = &task.fixture.scheduler;
-        if is_dropped {
-            let dropped = scheduler.drop_task(project(), id(1), None);
-            dropped.await.unwrap();
-        } else {
-            scheduler.clean(project(), id(1)).await.unwrap();
-        }
-
-        assert!(!task.has_run());
-        assert!(task.was_torn_down());
-        assert!(!task.worktree.exists() && !git_dir.exists());
-        let list = task.fixture.repo.git(&["worktree", "list", "--porcelain"]);
-        assert_eq!(list.matches("worktree ").count(), 1, "{list}");
-    }
+#[tokio::test]
+async fn a_cleaned_task_goes_with_a_submodule_in_which_nothing_would_be_lost() {
+    goes_with_its_submodule(TaskState::Cleaned).await;
 }
 
 /// The commit that the repository names is not the tip of the branch of the library, so no
@@ -343,7 +354,9 @@ async fn a_task_goes_with_a_shallow_submodule_that_its_setup_filled_in() {
     let shallow = [&["config", "--file", ".gitmodules"][..], &shallow].concat();
     fixture.repo.git(&shallow);
     let settings = fixture.repo.git(&["show", "main:nook.toml"]);
-    let fill_in = "git -c protocol.file.allow=always submodule --quiet update --init";
+    // Git also fetches the commit, and would start a process that packs the submodule.
+    let fill_in = "git -c protocol.file.allow=always -c maintenance.auto=false \
+                   submodule --quiet update --init";
     let setup = format!("[worktree]\nsetup = \"{fill_in}\"\n");
     let settings = format!("{settings}\n{setup}");
     fixture.repo.write_nook_toml(&settings);

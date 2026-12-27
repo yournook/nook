@@ -179,7 +179,7 @@ async fn a_change_while_the_later_one_runs_is_a_signal_until_it_is_brought_in() 
 
 #[tokio::test]
 async fn a_change_after_the_later_one_passed_keeps_it_from_a_pull_request() {
-    let mut fixture = Fixture::with_pull_request("echo mine > code").await;
+    let mut fixture = Fixture::pushed_here("echo mine > code").await;
     fixture.pass_after(&[1], MORE).await;
 
     let commits = fixture.change_the_first("echo better > code").await;

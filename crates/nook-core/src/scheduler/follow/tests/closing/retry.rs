@@ -684,7 +684,10 @@ async fn a_retry_that_waits_for_a_slot_is_dropped_by_a_label_and_not_by_another_
 
 #[tokio::test]
 async fn a_retry_in_a_stopped_project_waits_until_somebody_starts_it() {
-    let mut fixture = Fixture::closed().await;
+    let mut fixture = Fixture::pushed_here("echo mine > code").await;
+    // A round does not wait for the end of the run, but puts the retry off.
+    fixture.until_over(1).await;
+    fixture.close_on_github().await;
     let scheduler = fixture.scheduler.clone();
     let stopped = scheduler.stop_project(project(), None, false);
     stopped.await.unwrap();

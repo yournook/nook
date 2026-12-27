@@ -41,16 +41,22 @@ impl TempHome {
     /// - A database of `SQLite` is copied as it is, because a page can end within the path.
     ///   Nothing may have it open when `fill` returns.
     /// - Git compresses its objects, so the path must not be in a commit.
+    /// - Nothing may run in the home when `fill` returns. Git itself starts a process there after a
+    ///   commit, a fetch, or a push, but not in the repositories that this crate makes, nor if
+    ///   [`git`] runs the command. Turn it off in a clone or a submodule where others do that.
     ///
     /// # Panics
     ///
-    /// Panics if a file cannot be copied, or is neither a file, a directory, nor a link.
+    /// Panics if a file cannot be copied, or is neither a file, a directory, nor a link, and if an
+    /// index in the home is out of date. If that is right for a home, `fill` has to refresh the
+    /// index, and to say there why that is no fault of Nook.
     #[track_caller]
     pub fn copy_of(begins: &[&str], fill: impl FnOnce() -> Self) -> (Self, Original) {
         let mut hasher = DefaultHasher::new();
         begins.hash(&mut hasher);
         let kept = once(&format!("home-{:016x}", hasher.finish()), |new| {
             let home = fill();
+            for_each_checkout(home.path(), &assert_index_is_new);
             let keep = |name: &OsStr| {
                 if name == GIT.0 {
                     GIT.1.into()
@@ -80,7 +86,7 @@ impl TempHome {
         copy(&kept.join("files"), home.path(), &name, &|text| {
             replace(&text, &path, to)
         });
-        refresh(home.path());
+        for_each_checkout(home.path(), &refresh);
         let original = Original {
             path: OsString::from_vec(path).into(),
             // None if the clock was set back.
@@ -132,10 +138,9 @@ fn copy(
     }
 }
 
-/// Lets Git look again at the files of each repository, worktree, and submodule in `dir`, because
-/// their indexes have the inodes of the original. What differs from an index stays a change.
+/// Calls `act` with the directory of each repository, worktree, and submodule in `dir`.
 #[track_caller]
-fn refresh(dir: &Path) {
+fn for_each_checkout(dir: &Path, act: &dyn Fn(&Path)) {
     for entry in fs::read_dir(dir).expect("the directory should be read") {
         let entry = entry.expect("the directory should be read");
         if entry.file_name() == GIT.0 {
@@ -144,12 +149,35 @@ fn refresh(dir: &Path) {
             let file = fs::read_to_string(entry.path()).unwrap_or_default();
             let elsewhere = file.strip_prefix("gitdir: ").map(str::trim_end);
             if elsewhere.is_none_or(|place| dir.join(place).exists()) {
-                git(dir, &["update-index", "-q", "--refresh"]);
+                act(dir);
             }
         } else if entry.file_type().expect("it should have a type").is_dir() {
-            refresh(&entry.path());
+            for_each_checkout(&entry.path(), act);
         }
     }
+}
+
+/// Lets Git look again at the files of the checkout `dir`, because its index has the inodes of the
+/// original. What differs from the index stays a change.
+fn refresh(dir: &Path) {
+    git(dir, &["update-index", "-q", "--refresh"]);
+}
+
+/// Checks that Git takes no file of the checkout `dir` for changed that is not. Every copy is
+/// [refreshed](refresh), so no test that begins with one could notice that Nook left an index out
+/// of date. A submodule is a checkout of its own.
+#[track_caller]
+fn assert_index_is_new(dir: &Path) {
+    let args = ["diff-files", "--name-only", "--ignore-submodules=all"];
+    let changed = || git(dir, &args);
+    let before = changed();
+    refresh(dir);
+    assert_eq!(
+        before,
+        changed(),
+        "the index of {} is out of date, so Git takes files for changed that are not",
+        dir.display()
+    );
 }
 
 /// `text` with `to` in every place of `from`.

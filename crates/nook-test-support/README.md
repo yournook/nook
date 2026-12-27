@@ -65,6 +65,9 @@ let (home, original) = TempHome::copy_of(&["a task in a pull request", script], 
 - The first argument names everything that the files depend on: each script, each setting, and each variable of the environment that ends up in them. Otherwise a test gets the home of another one.
 - The path of the home must not be in a commit, because Git compresses its objects. Write `$HOME` or `~` in `nook.toml`, and give submodules a relative address.
 - Nothing may run in the home or have its database open when `fill` returns. A database is copied as it is, so the caller changes the paths in there. `original` says where the home was, and how long ago.
+- Git starts a process that packs a repository after a commit, a fetch, or a push, and does not wait for it. The settings of `TestRepo::init` and of the repository of `FakeGitHub` turn that off, and the function `git` does for its command. A clone or a submodule does not have these settings. Set `maintenance.auto`, `gc.auto`, and `receive.autogc` there if an agent, a setup, or Nook commits or fetches in it.
+- The index of each repository, worktree, and submodule must be up to date when `fill` returns, or `copy_of` fails. Git looks at the files again in every copy, so no test that begins with one could notice that Nook left an index out of date.
+- A copy has only files. A new `Scheduler` begins with it, so a test of what an earlier step left in the memory of the daemon cannot begin with a copy.
 - A script that waits belongs to the test that wrote it, see [How a script waits](#how-a-script-waits). Write it again in the copy. `FakeGitHub::at` does that for its programs.
 
 `Fixture::copied` in `nook-core/src/scheduler/follow/tests/copied.rs` does this for a project with tasks, except for the names and for other scripts that wait. `Fixture::write_hold` writes such a script again.

@@ -65,7 +65,7 @@ impl Fixture {
 /// The start of the update is in the history of the start of the conflict, so the branch has both.
 #[tokio::test]
 async fn an_update_that_never_reached_the_branch_does_not_hide_a_conflict_that_was_solved() {
-    let mut fixture = Fixture::with_pull_request("echo mine > code").await;
+    let mut fixture = Fixture::pushed_here("echo mine > code").await;
     let before = fixture.pass_after(&[1], MORE).await;
     fixture.merge_and_ask(1, Merge::Commit).await;
     fixture.cut_off(2, "config_recorded");

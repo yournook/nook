@@ -3,7 +3,7 @@ use std::hash::{DefaultHasher, Hash as _, Hasher as _};
 use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
 
-use crate::git::git;
+use crate::git::{git, without_maintenance};
 use crate::home::names_a_home;
 use crate::shared::{copy, once};
 
@@ -36,6 +36,7 @@ impl TestRepo {
             // Whoever commits without `set_user` fails, as in CI. Else Git takes the name of the
             // developer, or makes one up on a Mac.
             git(new, &["config", "user.name", ""]);
+            without_maintenance(new);
             fs::rename(new.join(".git"), new.join("git")).expect("it should be renamed");
         });
         copy(&empty.join("git"), &path.join(".git"));

@@ -6,7 +6,7 @@ use std::process::Command;
 use serde_json::{Value, json};
 
 use crate::agent::write_executable;
-use crate::git::git;
+use crate::git::{git, without_maintenance};
 use crate::process::output;
 use crate::repo::TestRepo;
 use crate::shared::{copy, once};
@@ -848,6 +848,7 @@ impl FakeGitHub {
         }
         let empty = once("init-bare", |new| {
             git(new, &["init", "-q", "--bare", "-b", "main"]);
+            without_maintenance(new);
         });
         copy(&empty, &dir.join("app.git"));
         let path = dir.to_str().expect("the path should be UTF-8");

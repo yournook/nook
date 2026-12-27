@@ -57,6 +57,19 @@ pub fn git(dir: &Path, args: &[&str]) -> String {
     String::from_utf8_lossy(&output.stdout).trim().to_owned()
 }
 
+/// Keeps Git from packing the repository `dir` by itself after a commit, a fetch, or a push to it.
+/// It does that in a process of its own, which can go on in the home once the command is over.
+#[track_caller]
+pub(crate) fn without_maintenance(dir: &Path) {
+    for (name, value) in [
+        ("maintenance.auto", "false"),
+        ("gc.auto", "0"),
+        ("receive.autogc", "false"),
+    ] {
+        git(dir, &["config", name, value]);
+    }
+}
+
 /// The directories of the worktrees of `repo`, the main one first.
 ///
 /// # Panics

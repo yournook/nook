@@ -1,5 +1,7 @@
 //! What many tests begin with. Nook does it once for a test binary, and each test gets a copy of
-//! the files, as if its own daemon had done it just now and was then started again.
+//! the files, as if its own daemon had done it just now and was then started again. So nothing of it
+//! is in the memory of that daemon. The tests that [`one_daemon`] names are about that memory, and
+//! must not begin with a copy.
 
 use std::panic::resume_unwind;
 

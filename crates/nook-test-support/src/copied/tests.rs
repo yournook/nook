@@ -101,6 +101,40 @@ fn git_sees_in_each_copied_repository_what_it_saw_in_the_original() {
     assert!(!list.contains(original.path.to_str().unwrap()), "{list}");
 }
 
+/// As if Nook had written the index without the times of the files.
+#[test]
+fn a_home_with_an_index_that_is_out_of_date_is_refused() {
+    for place in ["repo", "repo/sub", "below/worktree"] {
+        let new = anew();
+        let failed = catch_unwind(AssertUnwindSafe(|| {
+            TempHome::copy_of(&[&*new], || {
+                let home = TempHome::new();
+                let library = TestRepo::init(home.path().join("library"));
+                library.write("same", "x\n").commit("a library");
+                let repo = TestRepo::init(home.path().join("repo"));
+                repo.write("same", "x\n").write("changed", "x\n");
+                let allow = ["-c", "protocol.file.allow=always"];
+                let add = ["submodule", "--quiet", "add", "../library", "sub"];
+                repo.git(&[&allow[..], &add].concat());
+                repo.commit("two files and a submodule");
+                let worktree = home.path().join("below/worktree");
+                repo.git(&["worktree", "add", "-q", worktree.to_str().unwrap()]);
+                // A change alone would be no reason.
+                fs::write(worktree.join("changed"), "y\n").unwrap();
+                git(&home.path().join(place), &["read-tree", "HEAD"]);
+                home
+            })
+        }));
+        let said = failed.unwrap_err();
+        let said = said.downcast_ref::<String>().unwrap();
+        assert!(
+            said.contains(&format!("/{place} is out of date")),
+            "{place}: {said}"
+        );
+        assert!(said.contains("same"), "{place}: {said}");
+    }
+}
+
 #[test]
 fn a_home_is_filled_once_for_all_that_begin_the_same_and_no_copy_changes_another() {
     let new = anew();

@@ -11,7 +11,13 @@ For a project of your own, read [The first task in your own project](first-task.
    cargo install --path crates/nook-cli --locked
    ```
 
-3. In your clone, run `nook init`. It keeps the `nook.toml` that is there.
+3. Install [cargo-nextest](https://nexte.st), which runs the tests of the gate `test`, in the version that `CARGO_NEXTEST_VERSION` names in [ci.yml](../.github/workflows/ci.yml). Without it, the gate fails and prints this command.
+
+   ```sh
+   cargo install cargo-nextest@<version> --locked
+   ```
+
+4. In your clone, run `nook init`. It keeps the `nook.toml` that is there.
 
 The daemon reads your login shell when it starts. If you change your `PATH` or your Rust toolchain, run `nook daemon stop`. The next command starts the daemon again. Do the same before you install another build from `main`: between two releases, the database and the protocol can change [without a new version](releases.md#raise-the-versions-of-the-formats), so an old daemon would not notice that it is out of date.
 

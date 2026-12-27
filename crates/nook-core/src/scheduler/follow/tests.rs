@@ -109,11 +109,12 @@ impl Fixture {
         let repo = TestRepo::init(home.path().join("repo"));
         repo.set_user();
         let agent = agent.display();
+        // Not `cp`: on Linux it fails if the gate of another task makes the file at that moment.
         repo.write_nook_toml(&format!(
             "max_parallel = 10\n\
              [[agent]]\nname = \"fake\"\ncommand = \"{agent}\"\nargs = [\"work\", \"{{prompt}}\"]\n\
              interactive_args = [\"talk\", \"{{prompt}}\"]\n\
-             [[gate]]\nname = \"test\"\ncommand = '''cp \"$NOOK_DIFF\" '{dir}/diff' && {gate}'''\n\
+             [[gate]]\nname = \"test\"\ncommand = '''cat \"$NOOK_DIFF\" > '{dir}/diff' && {gate}'''\n\
              [[protect]]\npaths = [\"guarded\"]\nreason = \"It is guarded\"\n"
         ));
         repo.write("code", "base\n");

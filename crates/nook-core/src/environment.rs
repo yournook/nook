@@ -25,7 +25,8 @@ use tokio::process::Command;
 use crate::Error;
 use crate::project::ProjectName;
 use crate::spawn::spawn;
-use crate::supervisor::{ProcessGroup, kill};
+use crate::start_time::StartTime;
+use crate::supervisor::{KILL_DEADLINE, ProcessGroup, kill_within};
 use crate::task::TaskId;
 
 /// The variables that differ between tasks by design, so they are left out
@@ -41,8 +42,8 @@ pub const TASK_VARIABLES: [&str; 7] = [
 ];
 
 /// How long the login shell may take. Profiles took 10 to 47 ms in the
-/// experiments; the client waits 10 seconds for a new daemon, so a timeout
-/// below that is reported by the daemon and not only as a client timeout.
+/// experiments. It is a part of the [time](StartTime) of the start, so the daemon can
+/// say that the shell hangs before the client gives up.
 pub(crate) const LOGIN_SHELL_TIMEOUT: Duration = Duration::from_secs(5);
 
 /// The shell used when `SHELL` is not set.
@@ -136,16 +137,17 @@ impl<K: Into<OsString>, V: Into<OsString>> FromIterator<(K, V)> for Environment 
 impl Environment {
     /// Loads the environment of the user's login shell: `$SHELL`, or
     /// `/bin/sh` when `SHELL` is not set, as read from the daemon's own
-    /// environment.
+    /// environment. To kill a shell that hangs takes only what is left of `time`.
     ///
     /// # Errors
     ///
     /// The errors of [`Environment::from_shell`].
-    pub(crate) async fn from_login_shell() -> Result<Self, Error> {
+    pub(crate) async fn from_login_shell(time: StartTime) -> Result<Self, Error> {
         let shell = std::env::var_os("SHELL")
             .filter(|shell| !shell.is_empty())
             .map_or_else(|| PathBuf::from(FALLBACK_SHELL), PathBuf::from);
-        Self::from_shell(&shell, LOGIN_SHELL_TIMEOUT).await
+        let to_kill = time.left_after(LOGIN_SHELL_TIMEOUT);
+        Self::load(&shell, LOGIN_SHELL_TIMEOUT, to_kill).await
     }
 
     /// Runs `shell -l -c` with stdin closed, no terminal, and a fixed
@@ -159,6 +161,12 @@ impl Environment {
     /// Fails if the shell cannot be started, exits with a failure, prints no environment,
     /// or does not finish in time.
     pub async fn from_shell(shell: &Path, timeout: Duration) -> Result<Self, Error> {
+        Self::load(shell, timeout, KILL_DEADLINE).await
+    }
+
+    /// Does what [`from_shell`](Self::from_shell) says. The processes of a shell that takes longer
+    /// have the time `to_kill` to be gone after SIGKILL.
+    async fn load(shell: &Path, timeout: Duration, to_kill: Duration) -> Result<Self, Error> {
         let failed = |reason: String, stderr: &[u8]| {
             let shell = shell.display();
             let stderr = String::from_utf8_lossy(stderr);
@@ -189,7 +197,7 @@ impl Environment {
         let group = child.id().and_then(ProcessGroup::orphan);
         let Ok(output) = tokio::time::timeout(timeout, child.wait_with_output()).await else {
             if let Some(group) = group
-                && let Err(error) = kill(vec![group]).await
+                && let Err(error) = kill_within(vec![group], to_kill).await
             {
                 tracing::warn!(%error, "could not stop the login shell");
             }

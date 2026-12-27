@@ -5,12 +5,12 @@
 mod common;
 
 use std::env::consts::ARCH;
-use std::fs::{self, Permissions};
+use std::fs::{self, File, Permissions};
 use std::io::{BufRead as _, BufReader, ErrorKind, Read as _, Write as _};
-use std::os::unix::fs::{PermissionsExt as _, symlink};
+use std::os::unix::fs::{MetadataExt as _, PermissionsExt as _, symlink};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output, Stdio};
+use std::process::{Child, Command, Output, Stdio};
 use std::thread;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -62,16 +62,59 @@ fn archive() -> String {
     format!("nook-{ARCH}-{system}.tar.gz")
 }
 
+/// The nook of this build, for hard links, and what lets no other test have it meanwhile.
+///
+/// On macOS it is a copy, which all these tests share. macOS checks each new file for some seconds
+/// when it first runs, one after the other, so a copy for each test can take longer than a test
+/// waits. But no hard link may be to the build itself: each one changes when that was changed, and
+/// then the daemons of all other tests start their steps from copies of their own. And whenever a
+/// name of a file goes, macOS can kill a program that starts from another name of it, see
+/// `docs/platform-behavior.md`, section 22. So these tests run one after the other there.
+fn program() -> (PathBuf, Option<File>) {
+    let build = PathBuf::from(env!("CARGO_BIN_EXE_nook"));
+    if !cfg!(target_os = "macos") {
+        return (build, None);
+    }
+    let shared = Path::new(env!("CARGO_TARGET_TMPDIR")).join("nook-to-update");
+    fs::create_dir_all(&shared).expect("the directory should be created");
+    let alone = File::create(shared.join("lock")).expect("the lock should be opened");
+    alone.lock().expect("the lock should be free at some time");
+
+    let file = fs::metadata(&build).expect("nook is built");
+    let id = format!("{}.{}-{}", file.mtime(), file.mtime_nsec(), file.size());
+    let program = shared.join(&id);
+    if !program.exists() {
+        for name in names_in(&shared) {
+            if name != "lock" {
+                fs::remove_file(shared.join(name)).expect("an older one should be removed");
+            }
+        }
+        let new = shared.join("new");
+        fs::copy(&build, &new).expect("nook should be copied");
+        fs::rename(&new, &program).expect("the copy should get its name");
+        // The check, before a test measures time.
+        let mut nook = Command::new(&program);
+        succeeded(&nook.arg("--version").output().expect("nook should run"));
+    }
+    (program, Some(alone))
+}
+
 /// A home with the nook of this build in `~/.local/bin`, a directory `files` for a release,
 /// and a directory `bin` for programs that come first in `PATH`.
 struct Machine {
     home: TempHome,
+    program: PathBuf,
+    /// Fields go in their order, so the names of `program` in the home are gone by then.
+    _alone: Option<File>,
 }
 
 impl Machine {
     fn new() -> Self {
+        let (program, alone) = program();
         let machine = Self {
             home: TempHome::new(),
+            program,
+            _alone: alone,
         };
         for name in ["files", "bin", "tmp", ".local/bin"] {
             fs::create_dir_all(machine.path(name)).expect("the directory should be created");
@@ -82,11 +125,10 @@ impl Machine {
         machine
     }
 
-    /// Puts the nook of this build at `place`, as a hard link. macOS checks each new file when
-    /// it first runs, and copies wait for each other there: under load, one took over 10
-    /// seconds. An update replaces files and writes into none, so the build stays as it is.
+    /// Puts the nook of this build at `place`, as a hard link. An update replaces files and writes
+    /// into none, so what [`program`] gives stays as it is.
     fn place_nook(&self, place: &Path) {
-        let nook = Path::new(env!("CARGO_BIN_EXE_nook"));
+        let nook = &self.program;
         if place.exists() {
             fs::remove_file(place).expect("the program before should be removed");
         }
@@ -468,15 +510,17 @@ fn without_another_address_the_files_are_those_of_one_release_on_github() {
     assert_eq!(machine.version(), format!("nook {NEW}\n"));
 }
 
-#[test]
-fn an_update_leaves_an_active_task_alone_and_the_new_version_runs_afterwards() {
-    let machine = Machine::new();
-    let _stop = StopDaemon(&machine.home);
-    machine.publish_new();
-    let go = machine.path("go");
+/// Starts a task whose agent waits for the file `go`, and then has a gate. Returns `nook`, which
+/// waits for the result, once the agent runs.
+fn start_task(machine: &Machine, go: &Path) -> Child {
+    start_task_with(machine, go, machine.command(machine.installed()))
+}
+
+/// Like [`start_task`], with `run` as the `nook` that starts the daemon.
+fn start_task_with(machine: &Machine, go: &Path, mut run: Command) -> Child {
     let agent = FakeAgent::new()
         .step(Step::RecordArgs)
-        .step(Step::WaitForFile(go.clone()))
+        .step(Step::WaitForFile(go.to_owned()))
         .write("new.txt", "text")
         .write_to(machine.home.path());
     let repo = TestRepo::init(machine.path("repo"));
@@ -488,7 +532,6 @@ fn an_update_leaves_an_active_task_alone_and_the_new_version_runs_afterwards() {
     ));
     repo.commit("initial commit");
     machine.home.register_project("app", repo.path());
-    let mut run = machine.command(machine.installed());
     let run = run
         .args(["run", "a prompt", "--wait"])
         .current_dir(repo.path())
@@ -498,6 +541,68 @@ fn an_update_leaves_an_active_task_alone_and_the_new_version_runs_afterwards() {
         .expect("nook should run");
     let started = machine.path("agent-records/args");
     wait_until(LONG, || started.exists().then_some(()).ok_or(&started));
+    run
+}
+
+/// The older version does not know how a step of the newer one starts.
+#[test]
+fn the_steps_of_an_active_task_still_start_after_going_back_to_an_older_version() {
+    let machine = Machine::new();
+    let _stop = StopDaemon(&machine.home);
+    let older = machine.fake_nook(OLD).replace(
+        "#!/bin/sh\n",
+        "#!/bin/sh\nif [ \"$1\" = __launch ]; then exit 2; fi\n",
+    );
+    fs::create_dir_all(machine.home.nook_dir()).expect("the directory should be created");
+    machine.place_text(&older, &machine.kept());
+    let go = machine.path("go");
+    let run = start_task(&machine, &go);
+    let before = pid_in_lock(&machine.home).expect("the daemon should run");
+
+    let said = succeeded(&machine.nook(&["self", "rollback"]));
+
+    assert!(said.contains("1 task(s) are active."), "{said}");
+    assert_eq!(machine.version(), format!("nook {OLD}\n"));
+    fs::write(go, "").expect("the file should be written");
+    // The gate starts only now.
+    let result = succeeded(&run.wait_with_output().expect("nook should end"));
+    assert!(result.contains("task 1 passed"), "{result}");
+    machine.wait_for_daemon_of(OLD, before);
+}
+
+/// The login shell and the recovery can take many seconds, in which an update can end.
+#[test]
+fn the_steps_start_also_if_another_version_took_the_place_while_the_daemon_started() {
+    let machine = Machine::new();
+    let _stop = StopDaemon(&machine.home);
+    let older = machine.path("older");
+    machine.place_text("#!/bin/sh\nexit 2\n", &older);
+    let shell = machine.path("shell");
+    let replaces = format!(
+        "#!/bin/sh\nmv -f '{}' '{}'\nexec /bin/sh \"$@\"\n",
+        older.display(),
+        machine.installed().display()
+    );
+    machine.place_text(&replaces, &shell);
+    let go = machine.path("go");
+    fs::write(&go, "").expect("the file should be written");
+    let mut run = machine.command(machine.installed());
+    run.env("SHELL", &shell);
+
+    let run = start_task_with(&machine, &go, run);
+
+    let result = succeeded(&run.wait_with_output().expect("nook should end"));
+    assert!(result.contains("task 1 passed"), "{result}");
+    assert!(!older.exists(), "the shell did not run");
+}
+
+#[test]
+fn an_update_leaves_an_active_task_alone_and_the_new_version_runs_afterwards() {
+    let machine = Machine::new();
+    let _stop = StopDaemon(&machine.home);
+    machine.publish_new();
+    let go = machine.path("go");
+    let run = start_task(&machine, &go);
     let before = pid_in_lock(&machine.home).expect("the daemon should run");
 
     let said = succeeded(&machine.nook(&["self", "update"]));

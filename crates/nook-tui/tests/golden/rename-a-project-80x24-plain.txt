@@ -4,18 +4,18 @@
                      │ API client from t… every check passed, but lint: pa… 50m
 ▌ 1 app              │rash when the conf… the task changed nothing           1h
 ▌   ?6  ▸4  ·1  ✓2   │counts never confi… every check passed, but high ris…  2h
-                     │e customer list as… test: exit code 101               25m
- ●2 api ╭─ Project app ──────────────────────────────────────────── ✕ ─╮     1h
-    ?2  │ name     app                                                 │
-        │ folder   /code/app                                           │     0s
-  3 webs│                                                              │    21m
-    ✓1  │ group    no group                                            │     8m
-        │ A project is in one group at most. Its board shows the tasks │     1m
-  4 docs│ of its projects together.                                    │
-    no o│                                                              │     1m
-        │  enter save   esc cancel   tab  group                        │
-        ╰──────────────────────────────────────────────────────────────╯     5h
-                     │sed feature flags   every check passed                 1d
+        ╭─ Project app ──────────────────────────────────────────── ✕ ─╮    25m
+ ●2 api │ name     app                                                 │     1h
+    ?2  │ folder   /code/app                                           │
+        │ disk     41.3 GB in 8 worktrees, up to 38 GB can go, 1 not   │     0s
+  3 webs│          fully measured, the oldest 3h ago                   │    21m
+    ✓1  │                                                              │     8m
+        │ group    no group                                            │     1m
+  4 docs│ A project is in one group at most. Its board shows the tasks │
+    no o│ of its projects together.                                    │     1m
+        │                                                              │
+        │  enter save   esc cancel   tab  group                        │     5h
+        ╰──────────────────────────────────────────────────────────────╯     1d
                      │
                      │
                      │
@@ -94,32 +94,26 @@
 5:66-69 dim
 5:71-74 dim
 5:77-78 dim
-6:21-21 bold
-6:22-22 dim
-6:24-31 dim
-6:33-36 dim
-6:38-40 dim
-6:42-46 dim
-6:48-51 dim
-6:53-56 dim
-6:58-60 dim
+6:8-9 bold
+6:11-17 bold
+6:19-21 bold
+6:23-66 bold
+6:68-68 bold
+6:70-71 bold
 6:76-78 dim
 7:1-1 bold
 7:2-2 dim
-7:8-9 bold
-7:11-17 bold
-7:19-21 bold
-7:23-66 bold
-7:68-68 bold
-7:70-71 bold
+7:8-8 bold
+7:71-71 bold
 7:77-78 dim
 8:3-3 reversed
 8:4-5 bold | reversed
 8:6-6 reversed
 8:8-8 bold
+8:10-15 dim
 8:71-71 bold
 9:8-8 bold
-9:10-15 dim
+9:10-13 dim
 9:71-71 bold
 9:77-78 dim
 10:2-2 dim
@@ -141,24 +135,19 @@
 14:71-71 bold
 14:77-78 dim
 15:8-8 bold
-15:10-10 reversed
-15:11-15 bold | reversed
-15:16-16 reversed
-15:17-20 bold | reversed
-15:21-21 reversed
-15:24-26 bold
-15:37-39 dim
-15:42-46 dim
 15:71-71 bold
-16:8-71 bold
+16:8-8 bold
+16:10-10 reversed
+16:11-15 bold | reversed
+16:16-16 reversed
+16:17-20 bold | reversed
+16:21-21 reversed
+16:24-26 bold
+16:37-39 dim
+16:42-46 dim
+16:71-71 bold
 16:77-78 dim
-17:21-21 bold
-17:22-24 dim
-17:26-32 dim
-17:34-38 dim
-17:42-46 dim
-17:48-52 dim
-17:54-59 dim
+17:8-71 bold
 17:77-78 dim
 18:21-21 bold
 19:21-21 bold

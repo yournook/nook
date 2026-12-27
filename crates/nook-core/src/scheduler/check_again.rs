@@ -1,7 +1,7 @@
 //! Running the checks of a task again that an earlier daemon left Verifying.
 //!
-//! [`recover`](crate::recovery::recover) decides that, and has recorded it. The task has had its
-//! slot all along, so nothing holds it back now.
+//! [`recover_within`](crate::recovery::recover_within) decides that, and has recorded it. The task
+//! has had its slot all along, so nothing holds it back now.
 
 use super::Scheduler;
 use crate::Error;

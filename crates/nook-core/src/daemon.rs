@@ -41,9 +41,11 @@ use crate::lock::{ProjectLock, lock_error};
 use crate::paths::NookDir;
 use crate::peer::Peer;
 use crate::project::ProjectName;
-use crate::recovery::recover;
+use crate::recovery::recover_within;
 use crate::room::{LOOK_AGAIN, Machine, Told};
 use crate::scheduler::{FOLLOW_INTERVAL, Scheduler};
+pub use crate::start_time::START_TIMEOUT;
+use crate::start_time::StartTime;
 use crate::supervisor::{GRACE, Supervisor};
 use crate::task::TaskId;
 use crate::usage::Asker;
@@ -67,6 +69,9 @@ const RECLAIM_INTERVAL: Duration = Duration::from_mins(10);
 /// How often is looked for what tasks left behind if none is closed. It is only some megabytes for
 /// each task, and most of it goes when a task is closed.
 const LEFTOVERS_INTERVAL: Duration = Duration::from_hours(24);
+
+/// How often is looked for worktrees to measure if no run ends.
+const MEASURE_INTERVAL: Duration = Duration::from_mins(10);
 
 /// The longest socket path that binds, in bytes without the terminating NUL:
 /// `sizeof(sockaddr_un.sun_path)` minus one, which is 104 - 1 on macOS and
@@ -212,23 +217,28 @@ impl Daemon {
     /// the lock is held cannot hit the default action and kill the process
     /// without a graceful shutdown.
     ///
-    /// With the lock held, the daemon loads the environment of the user's
+    /// With the lock held, the daemon first keeps its program, in which the steps
+    /// of the tasks start (see [`crate::launch`]), and refuses to start if that is
+    /// gone or is replaced right then. If it is there and cannot be kept, as on a full disk, the log says so,
+    /// and the daemon goes on with the path. Then it loads the environment of the user's
     /// login shell (see [`crate::environment`]) and refuses to start if that
     /// fails. Then it recovers the tasks that an earlier daemon left active
     /// (see [`crate::recovery`]) before it binds the socket, so no
     /// client sees them in a state that no daemon is driving. Then the data
     /// directory gets mode `0700`, a stale socket file is removed, and the new
     /// socket is bound with mode `0600`. Clients can connect once this
-    /// returns.
+    /// returns. Everything that this waits for shares one limit, which is
+    /// below the [`START_TIMEOUT`] of the clients.
     ///
     /// # Errors
     ///
     /// Returns [`Error::DaemonAlreadyRunning`] if another daemon runs. Also fails
     /// if a signal handler cannot be installed, if the lock file cannot be locked, if the
-    /// login shell gives no environment, if the project registry cannot be read, if the
+    /// program of the daemon is not there anymore, if the login shell gives no environment, if the project registry cannot be read, if the
     /// socket path is too long to bind, and if the directory or the socket cannot be set
     /// up.
     pub async fn start(nook: &NookDir) -> Result<Self, Error> {
+        let time = StartTime::begin();
         let install = |kind| {
             signal(kind).map_err(|error| Error::failed("could not install a signal handler", error))
         };
@@ -237,15 +247,16 @@ impl Daemon {
             install(SignalKind::interrupt())?,
         );
         let lock = take_lock(nook)?;
-        let environment = Environment::from_login_shell().await?;
-        let to_check = recover(nook).await?;
+        // What follows can take many seconds, in which an update can replace the program.
+        let supervisor = Arc::new(Supervisor::of_daemon(nook)?);
+        let environment = Environment::from_login_shell(time).await?;
+        let to_check = recover_within(nook, time).await?;
         let listener = bind_socket(nook)?;
         tracing::info!(
             dir = %nook.root().display(),
             pid = std::process::id(),
             "daemon started"
         );
-        let supervisor = Arc::new(Supervisor::new());
         let scheduler = Scheduler::new(nook.clone(), Arc::clone(&supervisor), environment.clone());
         Ok(Self {
             _lock: lock,
@@ -301,8 +312,8 @@ impl Daemon {
     /// are free, retries the failed tasks whose settings say so, pushes the tasks that pass, follows
     /// the pull requests on GitHub, writes the states of the tasks to their issues, removes what
     /// tasks no longer need, also what an earlier daemon had no time for, makes room on a disk that
-    /// is too full and starts the tasks that wait for it, finds out how much of a
-    /// plan is used while a client shows it, and serves clients until `SIGTERM` or `SIGINT`, or
+    /// is too full and starts the tasks that wait for it, measures the worktrees, finds out how
+    /// much of a plan is used while a client shows it, and serves clients until `SIGTERM` or `SIGINT`, or
     /// until a client of a newer protocol version meets a daemon with no active task. Then it
     /// removes the socket, starts no more queued tasks, shuts the supervisor down, lets the tasks
     /// it stopped record how they ended, and returns. Open connections end when it returns. The
@@ -340,6 +351,7 @@ impl Daemon {
         reclaiming.spawn(scheduler.reclaim_unused(RECLAIM_INTERVAL, std::time::SystemTime::now));
         reclaiming.spawn(self.scheduler.clone().remove_leftovers(LEFTOVERS_INTERVAL));
         reclaiming.spawn(self.scheduler.clone().wait_for_room(LOOK_AGAIN));
+        reclaiming.spawn(self.scheduler.clone().measure_worktrees(MEASURE_INTERVAL));
         // Dropping it kills an agent that is being asked.
         let mut metering = JoinSet::new();
         let asker = Asker {

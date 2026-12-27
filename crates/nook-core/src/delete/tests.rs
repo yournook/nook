@@ -2,12 +2,14 @@ use std::fs;
 use std::os::unix::fs::{MetadataExt, PermissionsExt, symlink};
 
 use nook_test_support::TempHome;
+use rustix::fs::mkdirat;
 
 use super::*;
+use crate::descent::tests::{LEVELS, make_deep};
 
 fn delete_others(dir: &Path, kept: &CStr) -> Deletion {
     let mut deletion = Deletion::default();
-    deletion.delete_others(dir, kept);
+    deletion.delete_others(dir, &[kept]);
     deletion
 }
 
@@ -41,6 +43,29 @@ fn directories_without_permissions_go_but_a_link_changes_nothing_where_it_leads(
     assert!(mine.join("file").exists());
     set_mode(&mine, 0o700);
     remove_all(&dir).expect("there is nothing");
+}
+
+/// More levels than the daemon can have files open, and than a path of the system can have.
+#[test]
+fn directories_go_however_deep_they_are() {
+    let home = TempHome::new();
+    let dir = home.path().join("dir");
+    fs::create_dir(&dir).unwrap();
+    let deepest = make_deep(&dir);
+    // The first one is needed again after everything below it.
+    let first = openat(CWD, &dir, NO_LINK, Mode::empty()).unwrap();
+    for parent in [deepest, first] {
+        for name in ["a", "z"] {
+            mkdirat(&parent, name, Mode::RWXU).unwrap();
+        }
+    }
+
+    let mut deletion = Deletion::default();
+    deletion.delete(&dir);
+
+    assert_eq!(deletion.left(), None);
+    assert_eq!(deletion.removed, 1 + LEVELS as u64 + 4);
+    assert!(!dir.exists());
 }
 
 #[test]
@@ -86,7 +111,7 @@ fn a_directory_is_not_empty_if_something_in_it_cannot_be_deleted() {
     let opened = openat(CWD, dir, NO_LINK, Mode::empty()).unwrap();
     let mut deletion = Deletion::default();
 
-    assert!(!deletion.empty(&opened, dir, None).unwrap());
+    assert!(!deletion.empty(&opened, dir, &[]).unwrap());
 
     assert_eq!(deletion.removed, 0);
     assert!(deletion.left().unwrap().starts_with("/proc/self/ns/"));

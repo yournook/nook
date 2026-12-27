@@ -8,9 +8,9 @@
  ┃│ gates                                                                    │┃
  ┃│   ✓ test                                                            2.3s │┃
  ┃│ still ran afterwards                                                     │┃
+ ┃│   teardown                                                     1 process │┃
  ┃│ ▸ test                                                       2 processes │┃
- ┃│   setup                                                                  │┃
- ┃╰─────────────────────────────────────────────────────────────── ↓ 7 more ─╯┃
+ ┃╰─────────────────────────────────────────────────────────────── ↓ 8 more ─╯┃
  ┃╭─ what test left running ─────────────────────────────────────────────────╮┃
  ┃│ 4242  /usr/bin/java -Xmx512m org.gradle.launcher.Daemon                  │┃
  ┃│ 4250  node server.js --title=\u{1b}[31mred                               │┃
@@ -95,11 +95,13 @@
 9:14-23 bold
 9:77-78 bold
 10:1-2 bold
-10:6-9 bold
-10:65-65 dim
-10:67-75 dim
+10:67-67 dim
+10:69-75 dim
 10:77-78 bold
 11:1-2 bold
+11:6-9 bold
+11:65-65 dim
+11:67-75 dim
 11:77-78 bold
 12:1-65 bold
 12:67-67 dim

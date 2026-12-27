@@ -110,6 +110,11 @@ fn a_task_whose_pull_request_was_closed_says_so_wherever_it_says_when_it_starts(
         assert!(rows[row].ends_with(&format!(" · {why}")), "{rows:?}");
     }
     assert_eq!(rows.len(), 4, "{rows:?}");
+    // The path of a disk cannot change what the terminal shows.
+    let mut on_a_disk = queued.clone();
+    on_a_disk.reason = format!("waiting because a\u{1b}[2J is almost full; {held}");
+    let rows = order(&[on_a_disk], None, UNIX_EPOCH);
+    assert!(rows.contains(r" · a\u{1b}[2J is almost full; "), "{rows:?}");
     assert_eq!(
         queue(&queued),
         format!("number 1 to start, waited 0s, {held}")

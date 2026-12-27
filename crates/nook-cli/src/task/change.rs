@@ -3,7 +3,6 @@
 use clap::builder::{PossibleValuesParser, TypedValueParser as _};
 use clap::{ArgGroup, Args};
 use nook_core::dependency;
-use nook_core::hold;
 use nook_core::protocol::Request;
 use nook_core::pull_request::ClosedInQueue;
 use nook_core::queue::{Priority, Reschedule};
@@ -11,6 +10,7 @@ use nook_core::status::TaskReport;
 use nook_core::task::{TaskId, TaskState};
 
 use crate::Here;
+use crate::status::by_closing;
 
 /// Change when a task starts that is waiting or queued, and with which agent.
 ///
@@ -75,7 +75,7 @@ pub fn change(here: &mut Here, args: ChangeArgs) -> anyhow::Result<()> {
 
 /// What `task`, which waited to start, does after the change.
 pub(super) fn now(task: &TaskReport) -> String {
-    match (task.state, hold::by_closing(&task.reason)) {
+    match (task.state, by_closing(task)) {
         (_, Some((ClosedInQueue::Refused, why))) => format!("waits because {why}"),
         (TaskState::Waiting, closed) => {
             let turn = task.turn.as_ref();

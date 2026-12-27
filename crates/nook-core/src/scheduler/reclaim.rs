@@ -14,7 +14,7 @@ use tokio::time::sleep;
 
 use super::Scheduler;
 use crate::Error;
-use crate::config::load_project;
+use crate::config::{Config, Worktree, load_project};
 use crate::error::describe;
 use crate::event::Event;
 use crate::lock::ProjectLock;
@@ -22,10 +22,11 @@ use crate::prepared;
 use crate::private;
 use crate::project::{ProjectName, Registry};
 use crate::store::EventStore;
+use crate::task::history::History;
 use crate::task::{Task, TaskId, TaskState};
-use crate::task_dir;
+use crate::task_dir::{self, trash::Trash};
 use crate::task_git::TaskGit;
-use crate::worktree::reclaim::{Output, Trash};
+use crate::worktree::reclaim::{Moved, Output};
 
 /// How long a person who retries a task that passed still finds its output.
 const AFTER_PASSED: Duration = Duration::from_hours(1);
@@ -183,7 +184,14 @@ impl Scheduler {
 
     /// Removes the output of task `id` that the next run makes again, unless somebody has gone
     /// on with the task meanwhile. Returns the directories that are gone.
-    fn reclaim(&self, project: &ProjectName, id: TaskId) -> Result<Vec<PathBuf>, Error> {
+    pub(super) fn reclaim(&self, project: &ProjectName, id: TaskId) -> Result<Vec<PathBuf>, Error> {
+        let removed = self.reclaim_now(project, id);
+        // Also if it failed: it settles first what an earlier one left.
+        self.look_at_kept(project);
+        removed
+    }
+
+    fn reclaim_now(&self, project: &ProjectName, id: TaskId) -> Result<Vec<PathBuf>, Error> {
         let nook = &self.0.nook;
         let (registered, loaded) = load_project(nook, project)?;
         let store = self.open_store(project)?;
@@ -194,13 +202,7 @@ impl Scheduler {
             return Ok(Vec::new());
         }
         let history = store.history(id)?;
-        // The worktree was prepared with the settings of the first run.
-        let settings = history.worktree().unwrap_or(&loaded.config.worktree);
-        let mut kept: Vec<PathBuf> = prepared::paths(settings).collect();
-        if let Some(placed) = &history.placed {
-            kept.extend(placed.copied.iter().map(|file| file.path.clone()));
-            kept.extend(placed.shared.iter().map(|link| link.path.clone()));
-        }
+        let (settings, kept) = settings_and_kept(&history, &loaded.config);
         // Until the worktree is made, somebody else can have a directory with its path. Then the
         // task ends before it has one. A person can also have removed it.
         let has_worktree = history.has_recorded_worktree() && task.worktree.is_dir();
@@ -217,6 +219,7 @@ impl Scheduler {
             }
         };
         let mut removed = Vec::new();
+        let mut changing = None;
         let dirs = loaded.config.reclaim.iter();
         for (git, dir) in dirs.filter_map(|dir| Some((git.as_ref()?, dir))) {
             let Some(output) = Output::find(git, dir, &kept)? else {
@@ -226,10 +229,33 @@ impl Scheduler {
                 // Before it is gone, so that Nook can be killed at any time.
                 note_setup(&nook.setup_again(project, id), dir)?;
             }
-            if output.move_to(&mut trash)? {
-                removed.push(dir.clone());
+            let changing = changing.get_or_insert_with(|| self.begin_change(project, id));
+            let (moved, compared) = output.move_to(&mut trash)?;
+            changing.has_changed |= moved != Moved::Back;
+            match moved {
+                Moved::Out => removed.push(dir.clone()),
+                Moved::Back => {}
+                Moved::Beside(name) => tracing::warn!(
+                    %project,
+                    task = %id,
+                    "{} is needed, but something new is in its place, so it is in {} now",
+                    dir.display(),
+                    dir.with_file_name(name).display()
+                ),
+                Moved::Kept { at, why } => {
+                    tracing::warn!(
+                        %project,
+                        task = %id,
+                        error = %why,
+                        "{} is needed but could not get back into the worktree, so it is in {} now",
+                        dir.display(),
+                        at.display()
+                    );
+                }
             }
+            compared?;
         }
+        drop(changing);
         // The task can go on while the output is deleted. The index of the next run has the same
         // path as that of `git`, so that one goes first.
         drop(git);
@@ -237,6 +263,21 @@ impl Scheduler {
         trash.delete()?;
         Ok(removed)
     }
+}
+
+/// The settings with which the worktree was prepared, which are those of the first run, and the
+/// paths that Nook put there and that nothing makes again.
+pub(super) fn settings_and_kept<'a>(
+    history: &'a History,
+    config: &'a Config,
+) -> (&'a Worktree, Vec<PathBuf>) {
+    let settings = history.worktree().unwrap_or(&config.worktree);
+    let mut kept: Vec<PathBuf> = prepared::paths(settings).collect();
+    if let Some(placed) = &history.placed {
+        kept.extend(placed.copied.iter().map(|file| file.path.clone()));
+        kept.extend(placed.shared.iter().map(|link| link.path.clone()));
+    }
+    (settings, kept)
 }
 
 /// Writes to the file `note` that the setup has to run again, because `dir` goes. Nook cannot

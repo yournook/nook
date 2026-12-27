@@ -4,18 +4,18 @@
                      │ API cli… every check passed, bu… 50m
 ▌ 1 app              │rash whe… the task changed nothi…  1h
 ▌   ?6  ▸4  ·1  ✓2   │counts n… every check passed, bu…  2h
-                     │e custom… test: exit code 101     25m
- ●╭─ Project app ──────────────────────────────────── ✕ ─╮h
-  │ name     app                                         │
-  │ folder   /code/app                                   │s
+  ╭─ Project app ──────────────────────────────────── ✕ ─╮m
+ ●│ name     app                                         │h
+  │ folder   /code/app                                   │
+  │ disk     41.3 GB in 8 worktrees, up to 38 GB can go, │s
+  │          1 not fully measured, the oldest 3h ago     │m
   │                                                      │m
   │ group    no group                                    │m
-  │ A project is in one group at most. Its board shows   │m
-  │ the tasks of its projects together.                  │
-  │                                                      │m
-  │  enter save   esc cancel   tab  group                │
-  ╰──────────────────────────────────────────────────────╯h
-                     │sed feat… every check passed       1d
+  │ A project is in one group at most. Its board shows   │
+  │ the tasks of its projects together.                  │m
+  │                                                      │
+  │  enter save   esc cancel   tab  group                │h
+  ╰──────────────────────────────────────────────────────╯d
                      │
                      │
                      │
@@ -103,40 +103,38 @@
 5:44-50 #8c806f
 5:52-54 #8c806f
 5:57-58 #56586d
-6:0-20 on panel
-6:21-21 yellow on panel bold
-6:22-22 #767a91 bold
-6:24-30 #767a91 bold
-6:32-36 #89556b
-6:38-41 #89556b
-6:43-46 #89556b
-6:48-50 #89556b
-6:56-58 #56586d
+6:0-1 on panel
+6:2-3 blue on panel
+6:4-4 on panel
+6:5-11 blue on panel bold
+6:12-12 on panel
+6:13-15 blue on panel bold
+6:16-16 on panel
+6:17-52 blue on panel
+6:53-53 on surface
+6:54-54 on surface bold
+6:55-55 on surface
+6:56-57 blue on panel
+6:58-58 #56586d
 7:0-0 on panel
 7:1-1 yellow on panel bold
-7:2-3 blue on panel
-7:4-4 on panel
-7:5-11 blue on panel bold
-7:12-12 on panel
-7:13-15 blue on panel bold
-7:16-16 on panel
-7:17-52 blue on panel
-7:53-53 on surface
-7:54-54 on surface bold
-7:55-55 on surface
-7:56-57 blue on panel
+7:2-2 blue on panel
+7:3-11 on panel
+7:12-55 on surface
+7:56-56 on panel
+7:57-57 blue on panel
 7:58-58 #56586d
 8:0-1 on panel
 8:2-2 blue on panel
-8:3-11 on panel
-8:12-55 on surface
-8:56-56 on panel
+8:3-3 on panel
+8:4-9 dim on panel
+8:10-56 on panel
 8:57-57 blue on panel
 9:0-1 on panel
 9:2-2 blue on panel
 9:3-3 on panel
-9:4-9 dim on panel
-9:10-56 on panel
+9:4-7 dim on panel
+9:8-56 on panel
 9:57-57 blue on panel
 9:58-58 #56586d
 10:0-1 on panel
@@ -146,14 +144,14 @@
 10:58-58 #56586d
 11:0-1 on panel
 11:2-2 blue on panel
-11:3-11 on panel
-11:12-55 on surface
-11:56-56 on panel
+11:3-56 on panel
 11:57-57 blue on panel
 11:58-58 #56586d
 12:0-1 on panel
 12:2-2 blue on panel
-12:3-56 on panel
+12:3-11 on panel
+12:12-55 on surface
+12:56-56 on panel
 12:57-57 blue on panel
 12:58-58 #56586d
 13:0-1 on panel
@@ -167,33 +165,30 @@
 14:58-58 #56586d
 15:0-1 on panel
 15:2-2 blue on panel
-15:3-3 on panel
-15:4-4 on blue
-15:5-9 ink on blue bold
-15:10-10 on blue
-15:11-14 ink on blue bold
-15:15-15 on blue
-15:16-16 on panel
-15:17-17 on surface
-15:18-20 yellow on surface bold
-15:21-28 on surface
-15:29-30 on panel
-15:31-33 dim on panel
-15:34-35 on panel
-15:36-40 dim on panel
-15:41-56 on panel
+15:3-56 on panel
 15:57-57 blue on panel
 16:0-1 on panel
-16:2-57 blue on panel
+16:2-2 blue on panel
+16:3-3 on panel
+16:4-4 on blue
+16:5-9 ink on blue bold
+16:10-10 on blue
+16:11-14 ink on blue bold
+16:15-15 on blue
+16:16-16 on panel
+16:17-17 on surface
+16:18-20 yellow on surface bold
+16:21-28 on surface
+16:29-30 on panel
+16:31-33 dim on panel
+16:34-35 on panel
+16:36-40 dim on panel
+16:41-56 on panel
+16:57-57 blue on panel
 16:58-58 #56586d
-17:0-20 on panel
-17:21-21 yellow on panel bold
-17:22-24 #767a91
-17:26-30 #767a91
-17:32-36 #56586d
-17:38-42 #56586d
-17:44-49 #56586d
-17:57-58 #56586d
+17:0-1 on panel
+17:2-57 blue on panel
+17:58-58 #56586d
 18:0-20 on panel
 18:21-21 yellow on panel bold
 19:0-20 on panel

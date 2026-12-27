@@ -1,5 +1,6 @@
 use std::io;
 use std::os::unix::process::parent_id;
+use std::path::PathBuf;
 use std::process::{Command, Output, Stdio, exit};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::thread;
@@ -15,6 +16,12 @@ static STARTING: Mutex<()> = Mutex::new(());
 /// what the step has left. A `git` of another test would then look like one of the step.
 pub fn starting() -> MutexGuard<'static, ()> {
     STARTING.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// The program in which a step waits until its process group is recorded, for the `Supervisor` of a
+/// test that is not the program `nook`. It has the same code as `nook`.
+pub fn waiter() -> PathBuf {
+    env!("NOOK_TEST_WAITER").into()
 }
 
 /// Runs `command`, whose input is set, until it ends, and returns what it printed. Like
@@ -73,7 +80,9 @@ pub fn is_live_process(pid: u32) -> bool {
     !live_processes("pid=", pid).is_empty()
 }
 
-/// The pids of the processes that are still alive and have `wanted` in `column` of `ps`.
+/// The pids of the processes that are still alive and have `wanted` in `column` of `ps`. One that
+/// macOS lists with an `E` is exiting. It runs nothing anymore, and the system already denies it a
+/// session, so Nook does not wait for the rest.
 fn live_processes(column: &str, wanted: u32) -> Vec<u32> {
     let mut ps = Command::new("ps");
     ps.args(["-A", "-o", "pid=", "-o", column, "-o", "stat="]);
@@ -90,7 +99,7 @@ fn live_processes(column: &str, wanted: u32) -> Vec<u32> {
             let process: u32 = columns.next()?.parse().ok()?;
             let found: u32 = columns.next()?.parse().ok()?;
             let state = columns.next()?;
-            (found == wanted && !state.starts_with('Z')).then_some(process)
+            (found == wanted && !state.contains(['Z', 'E'])).then_some(process)
         })
         .collect()
 }

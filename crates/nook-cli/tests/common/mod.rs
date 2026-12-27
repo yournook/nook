@@ -47,6 +47,16 @@ pub fn succeed(output: &Output) -> String {
     String::from_utf8_lossy(&output.stdout).into_owned()
 }
 
+/// What `nook status <id> --json` printed, but for what the worktree takes on the disk. The daemon
+/// measures that when it likes, so it can be another number, or none, a moment later.
+#[track_caller]
+pub fn all_but_the_disk(printed: &str) -> Value {
+    let mut status: Value = serde_json::from_str(printed).expect("the output is JSON");
+    let task = status["task"].as_object_mut().expect("it is about a task");
+    task.remove("disk").expect("it has the field, also if null");
+    status
+}
+
 /// The standard error of a nook that failed.
 #[track_caller]
 pub fn fail(output: &Output) -> String {
@@ -110,6 +120,13 @@ pub struct StopDaemon<'a>(pub &'a TempHome);
 impl Drop for StopDaemon<'_> {
     fn drop(&mut self) {
         let nook = self.0.nook_dir();
+        if thread::panicking() {
+            // It goes with the directory, and often only this says why the test failed.
+            let log = std::fs::read_to_string(NookDir::new(&nook).daemon_log()).unwrap_or_default();
+            let lines: Vec<_> = log.lines().rev().take(60).collect();
+            eprintln!("the end of the log of the daemon:");
+            lines.iter().rev().for_each(|line| eprintln!("{line}"));
+        }
         let Some(pid) = running_daemon(&nook) else {
             return;
         };

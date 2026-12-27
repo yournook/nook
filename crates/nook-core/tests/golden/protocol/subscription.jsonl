@@ -783,3 +783,33 @@
     }
   ]
 }
+{
+  "type": "worktrees_disk",
+  "tasks": [
+    {
+      "task": 7,
+      "disk": {
+        "bytes": 6100000000,
+        "is_complete": true,
+        "reclaimable_bytes": 5800000000,
+        "measured_at_ms": 1700000000123
+      },
+      "kept_output": [
+        "/n/tmp/app/7.kept/1"
+      ]
+    },
+    {
+      "task": 8,
+      "disk": null,
+      "kept_output": []
+    }
+  ],
+  "all": {
+    "worktrees": 2,
+    "incomplete": 1,
+    "bytes": 6100000000,
+    "reclaimable_bytes": 5800000000,
+    "reclaimable_unknown": 0,
+    "oldest_measured_at_ms": 1700000000123
+  }
+}

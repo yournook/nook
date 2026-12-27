@@ -601,8 +601,11 @@ async fn who_follows_the_project_hears_when_a_drop_is_put_off_and_when_that_is_o
     let lock = fixture.lock();
 
     // The second round finds the same, and that is not told again.
-    for _ in 0..2 {
+    let mut put_offs = fixture.scheduler.put_offs();
+    for is_told in [true, false] {
         fixture.assert_nothing_happens().await;
+        assert_eq!(put_offs.has_changed().unwrap(), is_told);
+        put_offs.mark_unchanged();
     }
     let why = fixture.put_off().await;
     let told = |tasks| [Response::RulesPutOff { tasks }];
@@ -631,8 +634,6 @@ async fn who_follows_the_project_hears_when_a_drop_is_put_off_and_when_that_is_o
     fixture.github.set_pull_request_labels(1, &[]);
     fixture.assert_nothing_happens().await;
     // This alone wakes a client that waits.
-    let woken = timeout(LONG, follows.changed()).await;
-    woken.expect("nobody is woken");
     let heard = next(&mut follows).await;
     assert_eq!(heard, told(Vec::new()));
     apply(&mut live, heard);

@@ -9,6 +9,7 @@ pub(crate) use super::closing::*;
 pub(crate) use super::daemon::*;
 pub(crate) use super::design::*;
 pub(crate) use super::dialogs::*;
+pub(crate) use super::disk::*;
 pub(crate) use super::earlier::*;
 pub(crate) use super::fix::*;
 pub(crate) use super::gate::*;

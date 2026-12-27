@@ -62,6 +62,7 @@ mod entry;
 pub(crate) mod event;
 mod gone;
 mod inventory;
+pub(crate) mod measure;
 mod prepare;
 pub(crate) mod protocol;
 pub(crate) mod reclaim;
@@ -69,6 +70,7 @@ pub(crate) mod rest;
 mod submodules;
 mod teardown;
 mod tracked;
+mod walk;
 
 pub use around::worktree_around;
 pub(crate) use by_rule::drop_by_rule;

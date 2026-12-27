@@ -12,6 +12,7 @@ use crate::prepared::made::LeftOut;
 use crate::project::{Project, ProjectName, Registry};
 use crate::pull_request::AppliedRule;
 use crate::recheck;
+use crate::recovery::ensure_over;
 use crate::store::EventStore;
 use crate::task::history::History;
 use crate::task::{Task, TaskId};
@@ -86,8 +87,10 @@ impl Scheduler {
         self.run_again_as_read(&read, (project, id), true, ask)
     }
 
-    /// Like [`run_again_by_itself`](Self::run_again_by_itself), but fails with
-    /// [`Error::RunNotOver`] instead of waiting for the earlier run, because others wait for this.
+    /// Like [`run_again_by_itself`](Self::run_again_by_itself), for an agent that nobody asked for.
+    /// It fails with [`Error::RunNotOver`] instead of waiting for the earlier run, because others wait
+    /// for this, and also if a process of that run [may still run](ensure_over): nobody is there who
+    /// would see two agents in one worktree.
     pub(super) fn run_again_if_over(
         &self,
         project: &ProjectName,
@@ -99,7 +102,10 @@ impl Scheduler {
     }
 
     /// `read` is the project and its configuration, as they were just read. `waits` is whether this
-    /// waits for the earlier run.
+    /// waits for the earlier run. If not, it looks at what that left.
+    ///
+    /// `ask` is called while `running` is locked, so it must not wait for the runtime: the only thread
+    /// of that can wait for the lock.
     fn run_again_as_read(
         &self,
         read: &(Project, LoadedConfig),
@@ -123,6 +129,9 @@ impl Scheduler {
         // other way round.
         let (_lock, (mut task, history, mut again)) =
             self.lock_when_over(project, id, waits, || ask_now(&store))?;
+        if !waits {
+            ensure_over(&task, history.process_group.clone())?;
+        }
         let repo = &registered.git_dir;
         let index = self.0.nook.task_index(project, id);
         // Found again when the run starts.
@@ -154,7 +163,12 @@ impl Scheduler {
         Registry::load(&self.0.nook)?.find_by_name(project)?;
         // Texts are taken only under `running` too, so none can come between this and the run.
         if store.history(id)?.as_of != history.as_of {
-            (task, _, again) = ask_now(&store)?;
+            let now;
+            (task, now, again) = ask_now(&store)?;
+            // The system cannot be asked here, see above. What it said holds for the same group.
+            if !waits && now.process_group != history.process_group {
+                return Err(Error::other("another process was started for it meanwhile"));
+            }
         }
         let Again { reason, runs, rule } = again;
         let change = |trigger, reason| StateChanged::new(task.state, trigger, reason);

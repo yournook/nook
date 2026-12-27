@@ -1,3 +1,4 @@
+use std::collections::HashSet;
 use std::fs;
 use std::os::unix::fs::PermissionsExt as _;
 use std::path::PathBuf;
@@ -5,8 +6,8 @@ use std::path::PathBuf;
 use nook_test_support::{TempHome, TestRepo};
 
 use super::{
-    branch_commit, can_be_read, canonical, check_nothing_remains, delete_branch, is_listed,
-    is_locked, remove_worktree,
+    branch_commit, can_be_read, canonical, check_no_changes, check_nothing_remains, delete_branch,
+    is_listed, is_locked, remove_worktree,
 };
 use crate::Error;
 use crate::event::{CopiedFile, WorktreePrepared};
@@ -48,6 +49,18 @@ fn a_copy_in_an_empty_submodule_needs_a_person_only_if_it_was_edited() {
     fs::write(&copy, "TOKEN=2\n").unwrap();
     let error = look().unwrap_err();
     assert!(matches!(error, Error::Refused { .. }), "{error:?}");
+}
+
+/// Somebody can change a file right after the commit of Nook. The next commit has it.
+#[test]
+fn a_change_that_nook_can_commit_is_not_for_a_person() {
+    let fixture = Fixture::new();
+    fs::write(fixture.repo.path().join("new"), "x\n").unwrap();
+
+    let error = check_no_changes(&fixture.git(), &HashSet::new()).unwrap_err();
+
+    assert!(error.to_string().contains("?? new"), "{error}");
+    assert!(!matches!(error, Error::Refused { .. }), "{error:?}");
 }
 
 #[test]

@@ -5,10 +5,10 @@ mod common;
 use std::fs;
 use std::process::{Command, id};
 
-use common::{LONG, StopDaemon, is_alive};
+use common::{LONG, StopDaemon, is_alive, running_daemon};
 use nook_test_support::{
     TempHome, Terminal, TerminalOptions, TestRepo, run_until_stopped, stderr_of, stdout_of,
-    wait_until_written, write_executable,
+    wait_until, wait_until_written, write_executable,
 };
 use rustix::process::Pid;
 use serde_json::{Value, json};
@@ -142,6 +142,34 @@ fn what_each_step_leaves_running_is_named_and_goes_on_and_the_task_passes() {
         assert!(line.contains(&format!(" {pid} ")), "{line}");
         assert!(is_alive(left.0), "{by}");
     }
+}
+
+/// As when an agent starts the daemon by hand, with the `TMPDIR` of its task, which goes with the task.
+#[test]
+fn what_a_step_leaves_is_named_also_once_the_temporary_files_of_who_started_the_daemon_are_gone() {
+    let gate = "[[gate]]\nname = \"test\"\ncommand = \"LEAVE gate\"\n";
+    let fixture = Fixture::new("", gate);
+    let temporary = fixture.home.path().join("of-another-task");
+    fs::create_dir(&temporary).expect("the directory should be created");
+    let mut daemon = fixture.command(&["daemon", "run"]);
+    let daemon = daemon.env("TMPDIR", &temporary).spawn();
+    let mut daemon = daemon.expect("nook should start");
+    let started = daemon.id();
+    let _stop = StopDaemon(&fixture.home);
+    // So that it does not count as alive once it has ended.
+    std::thread::spawn(move || daemon.wait());
+    wait_until(LONG, || {
+        let pid = running_daemon(&fixture.home.nook_dir());
+        let is_it = pid.is_some_and(|pid| pid.as_raw_nonzero().get().cast_unsigned() == started);
+        is_it.then_some(()).ok_or("it does not hold the lock yet")
+    });
+    fs::remove_dir_all(&temporary).expect("it is there");
+
+    fixture.stdout(&["run", "a prompt", "--wait"]);
+
+    let left = fixture.left_by("gate").0.as_raw_nonzero().get();
+    let json = fixture.left_running();
+    assert_eq!(json[0]["processes"][0]["pid"], json!(left), "{json}");
 }
 
 #[test]

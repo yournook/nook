@@ -29,16 +29,60 @@ fn a_line_of_ps_has_the_start_and_the_command_with_its_spaces() {
 }
 
 #[test]
-fn the_holders_of_a_pipe_are_told_from_those_of_other_pipes() {
-    // Process 7 is Nook with the read ends of two pipes. 8 has the write end of the
-    // first one twice, 9 that of the second one, and 10 a file.
-    let files = "p7\nf3\nd0xa\nn->0xb\nf4\nd0xc\nn->0xd\n\
-                 p8\nf10\nd0xb\nn->0xa\nf11\nd0xb\nn->0xa\n\
-                 p9\nf10\nd0xd\nn->0xc\n\
-                 p10\nf3\nd1,2\nn/a/file\n";
+fn each_open_file_has_the_process_and_the_mark() {
+    // Process 8 has a named pipe twice, and a socket, which has no number. 9 has another one, a
+    // file with the number of the first one, and something of which the type is not known.
+    let files = "p8\nf3\ntFIFO\ni7\nf4\ntFIFO\ni7\nf5\ntunix\n\
+                 p9\nf3\ntFIFO\ni8\nf4\ntREG\ni7\nf5\ntFIFO\ni9\nf6\ni7\n";
 
-    assert_eq!(ids_of_holders(files, 7, 3), Some(vec![8]));
-    assert_eq!(ids_of_holders(files, 7, 4), Some(vec![9]));
-    assert_eq!(ids_of_holders(files, 7, 5), None);
-    assert_eq!(ids_of_holders(files, 6, 3), None);
+    let found: Vec<_> = marks(files).collect();
+
+    let found: Vec<_> = found.iter().map(|(id, mark)| (*id, &**mark)).collect();
+    let expected = [
+        (8, "fifo:[7]"),
+        (8, "fifo:[7]"),
+        (9, "fifo:[8]"),
+        (9, "fifo:[9]"),
+    ];
+    assert_eq!(found, expected);
+}
+
+/// A step must not fail because the directory is gone.
+#[test]
+fn a_pipe_has_a_mark_of_its_own_and_none_if_there_can_be_no_file() {
+    let home = nook_test_support::TempHome::new();
+    let name = home.path().join("pipe");
+    // Left by a daemon that was killed before it could delete it.
+    std::fs::write(&name, "").unwrap();
+    let [(one, _first), (two, _second)] = [(); 2].map(|()| trace_pipe(&name).unwrap());
+    assert_ne!(mark_of(&one).unwrap(), mark_of(&two).unwrap());
+    assert!(!name.exists());
+
+    let (reader, _writer) = trace_pipe(&home.path().join("gone/pipe")).unwrap();
+    mark_of(&reader).unwrap_err();
+}
+
+#[tokio::test]
+async fn a_pipe_is_held_by_whoever_has_it_open() {
+    let home = nook_test_support::TempHome::new();
+    let (reader, writer) = trace_pipe(&home.path().join("pipe")).unwrap();
+    let mark = mark_of(&reader).unwrap();
+    let own = std::process::id();
+    let are_held = async || {
+        let of = |ids: &[u32], mark| {
+            let ids = ids.to_vec();
+            Asked { ids, mark }
+        };
+        // One call answers for each by itself.
+        let asked = vec![
+            of(&[1, own], &*mark),
+            of(&[1], &mark),
+            of(&[own], "fifo:[0]"),
+        ];
+        let answers = are_held(asked).await.into_iter();
+        answers.map(Result::unwrap).collect::<Vec<_>>()
+    };
+    assert_eq!(are_held().await, [true, false, false]);
+    drop((reader, writer));
+    assert_eq!(are_held().await, [false; 3]);
 }

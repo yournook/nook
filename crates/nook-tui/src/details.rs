@@ -5,7 +5,9 @@ use std::collections::BTreeSet;
 use std::time::SystemTime;
 
 use nook_client::clock::Now;
-use nook_client::text::{MADE_ADVICE, NOT_FOUND, WAITS_FOR_YOU, made_rule, one_line, quiet};
+use nook_client::text::{
+    MADE_ADVICE, NOT_FOUND, WAITS_FOR_YOU, left_command, made_rule, one_line, quiet,
+};
 use nook_core::commits::TaskCommit;
 use nook_core::config::OnFail;
 use nook_core::event::{
@@ -42,6 +44,7 @@ use crate::text::{fit, fit_end, fold};
 use crate::theme::Hue;
 
 mod closing;
+pub(crate) mod disk;
 pub(crate) mod operations;
 mod relations;
 
@@ -122,6 +125,10 @@ enum ItemId {
     Rule(usize),
     /// Where the branch of the task started.
     Start,
+    /// What the worktree takes on the disk.
+    Disk,
+    /// What Nook has moved out of the worktree and does not delete.
+    KeptOutput,
 }
 
 /// What is shown of a chosen item.
@@ -146,6 +153,8 @@ pub(crate) struct Item {
     /// When it began, if it is a gate that runs. Then it shows there how long that is
     /// ago.
     pub(crate) runs_since: Option<SystemTime>,
+    /// When it was found out, if it can be old. Then it shows there how long that is ago.
+    pub(crate) found_at: Option<SystemTime>,
     /// What it is about, on a line of its own, such as a path.
     pub(crate) about: Option<String>,
     /// What is said above the text.
@@ -225,6 +234,7 @@ impl Item {
             is_dim: false,
             right: String::new(),
             runs_since: None,
+            found_at: None,
             about: None,
             note: None,
             unreachable: None,
@@ -874,6 +884,25 @@ fn next_for_pull_request(overview: &Task) -> String {
     }
 }
 
+/// Why Nook could not push the task or open its pull request, if that happened.
+fn not_pushed(details: &TaskDetails) -> Option<Section> {
+    let failed = details.push_failed.as_ref()?;
+    let title = if details.pull_request.is_some() {
+        "not pushed"
+    } else {
+        "no pull request"
+    };
+    let item = Item {
+        title: title.to_owned(),
+        ..Item::new(
+            ItemId::Reason,
+            &failed.detail,
+            Show::Text(failed.detail.clone()),
+        )
+    };
+    Some(section(title, Tone::Waits, vec![item]))
+}
+
 /// Everything there is to look at, in the order in which a person needs it.
 fn sections(results: &Results, names_accounts: bool) -> Vec<Section> {
     let details = &results.details;
@@ -921,23 +950,9 @@ fn sections(results: &Results, names_accounts: bool) -> Vec<Section> {
     if !notes.is_empty() {
         all.push(section("the agent left a note", Tone::Waits, notes));
     }
-    all.extend(details.push_failed.as_ref().map(|failed| {
-        let title = if details.pull_request.is_some() {
-            "not pushed"
-        } else {
-            "no pull request"
-        };
-        let item = Item {
-            title: title.to_owned(),
-            ..Item::new(
-                ItemId::Reason,
-                &failed.detail,
-                Show::Text(failed.detail.clone()),
-            )
-        };
-        section(title, Tone::Waits, vec![item])
-    }));
+    all.extend(not_pushed(details));
     all.extend(closing::rules(details));
+    all.extend(disk::kept(&details.kept_output));
     let fixed = fixed(results);
     if !fixed.is_empty() {
         let run = details.agent_runs.last();
@@ -971,6 +986,7 @@ fn sections(results: &Results, names_accounts: bool) -> Vec<Section> {
         all.push(changes(details, diff));
     }
     all.extend(relations::start(details));
+    all.extend(disk::disk(details.disk.as_ref()));
     let before = details.logs.iter().filter(|log| !log.is_gate());
     let before: Vec<Item> = before.map(step).collect();
     if !before.is_empty() {
@@ -1677,14 +1693,20 @@ fn left_running(left: &LeftRunning) -> Item {
         count => {
             let lines = left.processes.iter().map(|process| {
                 // A command can have several lines.
-                format!("{}  {}\n", process.pid, one_line(&process.command))
+                format!("{}  {}\n", process.pid, left_command(process))
             });
             let plural = if count == 1 { "" } else { "es" };
             (format!("{count} process{plural}"), lines.collect())
         }
     };
-    let why = "Nook did not stop this, because build tools leave some processes on purpose. It \
-               can have ended since. If you do not need it, stop it yourself.";
+    let is_known = left.processes.iter().all(|it| it.started.is_some());
+    let why = if is_known {
+        "Nook did not stop this, because build tools leave some processes on purpose. It can have \
+         ended since. If you do not need it, stop it yourself."
+    } else {
+        "Nook cannot tell whether what may be another program is still of this step, so it does \
+         not stop it. It can have ended since. Look what it is before you stop it yourself."
+    };
     Item {
         right,
         title: format!("what {name} left running"),

@@ -87,7 +87,7 @@ The task then needs you, and its card and `nook status` give the reason, such as
 
 **A resume that fails before the agent starts.** The daemon can be stopped or killed during the setup, the setup can fail, or the disk can be full. The task is then an Error with that reason, and Nook tries again. How long it waits depends on the starts in a row that got no further, of whatever kind: 5 minutes after the first one, an hour after the second, and after the third the task needs you. The card says when, such as `resumes at 14:05`.
 
-Nook does not try again if you stopped the task. If a process of the last try may still run, Nook waits for its end: the card says `no resume yet` and names the process group, and Nook looks again about once a minute. If the daemon was killed and the next one cannot stop such a process, the task needs you, and its reason says so.
+Nook does not try again if you stopped the task. If a process of the last run may still run, Nook waits for its end: the card says `no resume yet` and names the process group, and Nook looks again about once a minute. An automatic retry waits in the same way. If the daemon was killed and the next one cannot stop such a process, the task needs you, and its reason says so.
 
 **A last run that does not end.** A run can hang after the task has ended, for example on a disk that does not answer. Nook then starts the other tasks that are due. A minute after the end, the card says `no resume yet` and that the last run still works in its worktree. The task goes on as soon as that is over. An automatic retry waits in the same way.
 

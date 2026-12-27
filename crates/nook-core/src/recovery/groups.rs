@@ -1,0 +1,358 @@
+//! The process groups that the steps of an earlier daemon had, of which one may still run.
+//!
+//! A record says only which ID a group had. The group can have ended since, also long ago if it was
+//! that of a teardown, and its ID can be that of another one by then, such as a shell of a person
+//! that works in the worktree. So there are three answers, see [`Proof`].
+//!
+//! **Proven.** The group is stopped. No other group gets the ID while a process of the first one is
+//! left in it or in the session of its leader, so one process proves the others:
+//!
+//! - The process that leads it is the one that Nook started, which its ID and the time of its start
+//!   tell ([`ProcessGroupStarted::leader_started`](crate::event::ProcessGroupStarted)).
+//! - Or a process of it has the environment of the task.
+//! - Or a process of it has the file open that everything inherits from the step
+//!   ([`ProcessGroupStarted::mark`](crate::event::ProcessGroupStarted)). An agent on a terminal
+//!   gets a hangup when the daemon dies, so it has often ended, and only its jobs are left.
+//!
+//! Each signal comes right after a list of the processes that proves the group again. One of them
+//! that was in it when it was proven, and still is, is enough. If the processes cannot be listed, the
+//! proof is kept for the record, but nothing gets a signal until a list proves the group again.
+//!
+//! **Gone.** Another process has the ID of the leader, for the same reason, or no process is left.
+//! Nothing of the step runs, and what has the ID now is nobody's business.
+//!
+//! **Not known.** The leader has ended, or nobody knows when it started, and nothing else tells. What
+//! runs goes on, and is recorded as left running, for a person to see. Its processes are
+//! recorded without the time of their start, as an older version of Nook did it. So nothing takes them
+//! for those of the task, no later daemon either, and the temporary files stay until the computer
+//! starts again, see [`RecordedLeft`](crate::left::recorded).
+
+#[cfg(test)]
+mod tests;
+
+use std::io;
+use std::path::Path;
+use std::time::Duration;
+
+use rustix::process::Signal;
+use tokio::time::{Instant, sleep};
+
+use super::event::Leader;
+use crate::event::{LeftProcess, ProcessesLeft};
+use crate::left::group::{Members, Patience, Proof, Recorded, members_now, members_of};
+use crate::left::stop::Owner;
+use crate::start_time::ToStop;
+use crate::store::EventStore;
+use crate::supervisor::{ProcessGroup, wait_until_gone};
+use crate::task::TaskId;
+use crate::task_dir::Whose;
+use crate::task_log::Step;
+
+/// How long is waited before the next look, after SIGKILL or after one that failed. On macOS, SIGKILL
+/// can miss a process that is being forked at that moment.
+const PAUSE: Duration = Duration::from_millis(10);
+
+/// How long [`look_at`] tries to find out what runs. Only a task waits for that, and no client.
+const TO_LOOK: Duration = Duration::from_secs(5);
+
+/// A process group that may be that of `step`.
+pub(super) struct Group {
+    task: TaskId,
+    step: Step,
+    orphan: ProcessGroup,
+    /// Whose environment proves it, and the leader that does.
+    owner: Owner,
+    /// The other thing that proves it, see [`Leader::mark`].
+    mark: Option<String>,
+    /// What the last look that worked has proved.
+    proof: Proof,
+    /// Whether the last list has none of its processes, although the system says that there is one.
+    is_missed: bool,
+    /// Whether it got SIGTERM. Nothing gets SIGKILL before.
+    is_told: bool,
+    /// What may still run of it, once somebody has looked. Empty if nobody can say what. `None` if
+    /// it is gone.
+    left: Option<Vec<LeftProcess>>,
+}
+
+impl Group {
+    /// The group of `leader`, which was recorded for the `step` of `task`. Its processes work for
+    /// `whose` in `worktree`. `None` if no group can have the ID.
+    pub(super) fn new(
+        (task, step): (TaskId, Step),
+        leader: Leader,
+        whose: Whose,
+        worktree: &Path,
+    ) -> Option<Self> {
+        let mark = leader.mark;
+        let leader = LeftProcess {
+            pid: leader.pgid,
+            command: String::new(),
+            started: leader.started,
+        };
+        Some(Self {
+            task,
+            step,
+            orphan: ProcessGroup::orphan(leader.pid)?,
+            owner: Owner::new(whose, worktree, worktree, vec![leader]),
+            mark,
+            proof: Proof::Unknown,
+            is_missed: false,
+            is_told: false,
+            left: None,
+        })
+    }
+
+    /// That a process of `task` may still run, if this is a group of it and one may.
+    pub(super) fn still_runs(&self, task: TaskId) -> Option<String> {
+        let may_run = self.task == task && self.left.is_some();
+        may_run.then(|| format!("its process group {} may still run", self.orphan.id()))
+    }
+
+    /// Drops what has ended for certain, without a list of the processes. The proof stays, and so do
+    /// the processes that are still where they were.
+    fn forget_what_ended(&mut self) {
+        if self.proof == Proof::Gone {
+            return;
+        }
+        let mut known = self.left.take().unwrap_or_default();
+        known.retain(|process| self.orphan.reaches(process.pid.cast_signed()));
+        // Only a list shows the other groups of the session that an agent on a terminal had.
+        let may_run =
+            !known.is_empty() || !self.orphan.is_gone() || matches!(self.step, Step::Agent);
+        self.left = may_run.then_some(known);
+    }
+
+    /// Records in `store` what may still run of the group, if something may.
+    pub(super) fn record(self, store: &mut EventStore) {
+        let (task, pgid) = (self.task, self.orphan.id());
+        let Some(mut processes) = self.left else {
+            return;
+        };
+        let is_proven = self.proof == Proof::Proven;
+        if !is_proven {
+            for process in &mut processes {
+                process.started = None;
+            }
+        }
+        let step = self.step.id();
+        tracing::warn!(%task, step, pgid, is_proven, ?processes, "a step of an earlier daemon may still run");
+        if let Err(error) = store.record_processes_left(task, ProcessesLeft { step, processes }) {
+            tracing::error!(%task, %error, "could not record that a step may still run");
+        }
+    }
+}
+
+/// Stops those of `groups` that are proven, all at once, and finds out what may still run of each. If
+/// `knows_boot` is false, nothing is stopped. Each part of it ends in its share of the `time`.
+pub(super) async fn stop(groups: Vec<&mut Group>, knows_boot: bool, time: ToStop) {
+    stop_with(members_of, members_now, groups, knows_boot, time).await;
+}
+
+/// Finds out what may still run of each of `groups`, and stops nothing. What the system does not say in
+/// [`TO_LOOK`] may still run.
+pub(super) async fn look_at(mut groups: Vec<&mut Group>) {
+    look_until(Instant::now() + TO_LOOK, members_of, &mut groups).await;
+}
+
+/// Does what [`stop`] says, with these two ways to find out what runs.
+///
+/// To `ask` can take seconds, in which a group can end and its ID be given out again. So what it proved
+/// only counts for a signal if a `list` that is made right before that proves it again. If there is no
+/// list, there is no signal, and it is tried again as long as there is time.
+///
+/// Nobody needs to `ask` for a group that a list proves, so that never delays its SIGKILL.
+async fn stop_with(
+    ask: impl AsyncFn(&[Recorded<'_>], &Patience) -> io::Result<Vec<Members>>,
+    list: impl AsyncFn(&[Recorded<'_>], &Patience) -> io::Result<Vec<Members>>,
+    mut groups: Vec<&mut Group>,
+    knows_boot: bool,
+    time: ToStop,
+) {
+    prove_until(time.ask, &ask, &mut groups).await;
+    if !knows_boot {
+        return;
+    }
+    // It is better to stop them with less time to end than not at all, or with none. What is left
+    // after that is for SIGKILL.
+    let latest = time.kill + time.end.saturating_duration_since(time.kill) / 2;
+    loop {
+        let proven: Vec<_> = groups.iter().map(|it| it.proof == Proof::Proven).collect();
+        if !proven.contains(&true) {
+            return;
+        }
+        if !look_until(time.kill, &list, &mut groups).await
+            && !look_until(latest, &list, &mut groups).await
+        {
+            return;
+        }
+        // What proved it can have ended since, and left others of the step, which a list may not show.
+        let is_lost = { groups.iter().zip(proven) }
+            .any(|(it, was_proven)| was_proven && it.proof == Proof::Unknown);
+        // As in `prove_until`, a proven one does not wait for the others for long.
+        let is_one_proven = groups.iter().any(|it| it.proof == Proof::Proven);
+        let end = if is_one_proven { time.ask } else { latest };
+        if !is_lost || Instant::now() >= end {
+            break;
+        }
+        sleep(PAUSE).await;
+        look_until(end, &ask, &mut groups).await;
+    }
+    let mut told = Vec::new();
+    for it in &mut groups {
+        if it.proof == Proof::Proven {
+            it.orphan.send(Signal::TERM);
+            it.is_told = true;
+            told.push(it.orphan.clone());
+        }
+    }
+    let pgids: Vec<_> = told.iter().map(ProcessGroup::id).collect();
+    tracing::info!(?pgids, "stopping the process groups of an earlier daemon");
+    let grace = time.kill.saturating_duration_since(Instant::now());
+    wait_until_gone(&mut told, grace).await;
+    let patience = Patience::until(time.end);
+    let mut is_listed = look(&list, &mut groups, &patience).await;
+    loop {
+        if is_listed {
+            kill_proven(&groups);
+        }
+        if told_of(&groups).next().is_none() {
+            break;
+        }
+        if Instant::now() >= time.end {
+            tracing::error!("could not stop all process groups of an earlier daemon");
+            break;
+        }
+        sleep(PAUSE).await;
+        // What was known of a group can have ended, and what it started since is still of the step.
+        let is_unproven = told_of(&groups).any(|it| it.proof != Proof::Proven);
+        let is_said = is_unproven && look(&ask, &mut groups, &patience).await;
+        // Only this knows every proof. What a list does not prove can be proven by the next question.
+        if is_said && told_of(&groups).all(|it| it.proof != Proof::Proven) {
+            break;
+        }
+        is_listed = look(&list, &mut groups, &patience).await;
+    }
+}
+
+/// Those of `groups` that got SIGTERM and may still run.
+fn told_of<'a>(groups: &'a [&mut Group]) -> impl Iterator<Item = &'a Group> {
+    let groups = groups.iter().map(|it| &**it);
+    groups.filter(|it| it.is_told && it.left.is_some())
+}
+
+/// Sends SIGKILL to those of `groups` that got SIGTERM and are proven, right after the list that says
+/// so. Writing to the log can take long, so that comes after it.
+fn kill_proven(groups: &[&mut Group]) {
+    let mut pgids = Vec::new();
+    for it in told_of(groups).filter(|it| it.proof == Proof::Proven) {
+        let ids = it.left.iter().flatten().map(|process| process.pid);
+        it.orphan.kill_groups_of(ids);
+        pgids.push(it.orphan.id());
+    }
+    if !pgids.is_empty() {
+        tracing::warn!(?pgids, "process groups ignored SIGTERM; sent SIGKILL");
+    }
+}
+
+/// Lets `ask` find out which of `groups` are proven, again and again until that is known of all, but
+/// not after `end`.
+///
+/// Those that are proven wait for their SIGTERM meanwhile, and what they wait is missing when they
+/// end. So once there is one, nothing is asked again after half of the time.
+async fn prove_until(
+    end: Instant,
+    ask: impl AsyncFn(&[Recorded<'_>], &Patience) -> io::Result<Vec<Members>>,
+    groups: &mut [&mut Group],
+) {
+    let patience = Patience::until(end);
+    let now = Instant::now();
+    let half = now + end.saturating_duration_since(now) / 2;
+    while !look(&ask, groups, &patience).await {
+        let is_one_proven = groups.iter().any(|it| it.proof == Proof::Proven);
+        if Instant::now() >= if is_one_proven { half } else { end } {
+            return;
+        }
+        sleep(PAUSE).await;
+    }
+}
+
+/// Does what [`look`] says until that works, but not after `end`. Returns whether it did.
+async fn look_until(
+    end: Instant,
+    ask: impl AsyncFn(&[Recorded<'_>], &Patience) -> io::Result<Vec<Members>>,
+    groups: &mut [&mut Group],
+) -> bool {
+    let patience = Patience::until(end);
+    while !look(&ask, groups, &patience).await {
+        if Instant::now() >= end {
+            return false;
+        }
+        sleep(PAUSE).await;
+    }
+    true
+}
+
+/// Lets `ask` find out what runs of `groups` now, and which of them are proven. Returns whether it
+/// could. Only then a proof holds for a signal.
+async fn look(
+    ask: impl AsyncFn(&[Recorded<'_>], &Patience) -> io::Result<Vec<Members>>,
+    groups: &mut [&mut Group],
+    patience: &Patience,
+) -> bool {
+    if groups.is_empty() {
+        return true;
+    }
+    let recorded = groups.iter().map(|it| Recorded {
+        group: &it.orphan,
+        owner: &it.owner,
+        mark: it.mark.as_deref(),
+        proven: match &it.left {
+            Some(left) if it.proof == Proof::Proven => left,
+            _ => &[],
+        },
+    });
+    let recorded: Vec<_> = recorded.collect();
+    let found = ask(&recorded, patience).await;
+    take(groups, found)
+}
+
+/// Takes in what was `found` of `groups`, in their order. Returns whether that is known of all.
+///
+/// Of one of which it is not, everything that was known before stays, except what has ended for certain.
+///
+/// A group of which nothing runs is gone. One that is gone never comes back, whatever is found of what
+/// has its ID.
+fn take(groups: &mut [&mut Group], found: io::Result<Vec<Members>>) -> bool {
+    let found = match found {
+        Ok(found) => found,
+        Err(error) => {
+            tracing::warn!(%error, "could not list the processes of an earlier daemon");
+            for it in groups {
+                it.forget_what_ended();
+            }
+            return false;
+        }
+    };
+    let mut is_known = true;
+    for (it, found) in groups.iter_mut().zip(found) {
+        if [it.proof, found.proof].contains(&Proof::Gone) {
+            (it.proof, it.left) = (Proof::Gone, None);
+        } else if !found.processes.is_empty() {
+            (it.proof, it.left) = (found.proof, Some(found.processes));
+            it.is_missed = false;
+            if found.is_unsaid {
+                is_known = false;
+            }
+        } else if it.is_missed || it.orphan.is_gone() {
+            (it.proof, it.left) = (Proof::Gone, None);
+        } else {
+            // Either what is there has exited and nobody has asked for its end, or it started after the
+            // list was made, and what started it has ended. Only the latter is in the next list.
+            it.is_missed = true;
+            it.forget_what_ended();
+            is_known = false;
+        }
+    }
+    is_known
+}

@@ -471,7 +471,7 @@ fn an_agent_starts_anew_only_if_the_user_said_so_and_does_not_talk_to_it() {
 
 #[test]
 fn a_new_conversation_instead_of_one_that_is_gone_has_everything_that_was_asked() {
-    use crate::event::{AgentPrompted, ProcessGroupStarted, Retry};
+    use crate::event::{AgentPrompted, AgentStarted, Retry};
     use crate::task::history::History;
     let step = |from, trigger| StateChanged::new(from, trigger, "test".to_owned()).unwrap();
     let again = |trigger, prompt: Option<&str>| {
@@ -504,11 +504,7 @@ fn a_new_conversation_instead_of_one_that_is_gone_has_everything_that_was_asked(
                     prompt: "a text".to_owned(),
                     anew_because: None,
                 }),
-                Event::ProcessGroupStarted(ProcessGroupStarted {
-                    pgid: 7,
-                    boot_id: "b007".to_owned(),
-                    beside: None,
-                }),
+                Event::AgentStarted(AgentStarted { pgid: 7 }),
                 Event::StateChanged(step(TaskState::Running, Trigger::AgentFailed)),
             ]);
         }
@@ -541,7 +537,7 @@ fn a_new_conversation_instead_of_one_that_is_gone_has_everything_that_was_asked(
 /// Whether the text came with the resume, or was added for an automatic retry.
 #[test]
 fn a_text_for_a_lost_conversation_is_asked_once_and_is_for_the_next_agent_of_the_run() {
-    use crate::event::{AgentPrompted, ConversationLeft, ProcessGroupStarted, Retry};
+    use crate::event::{AgentPrompted, AgentStarted, ConversationLeft, ProcessGroupStarted, Retry};
     use crate::task::history::History;
     let step = |from, trigger| StateChanged::new(from, trigger, "test".to_owned()).unwrap();
     let begin = |trigger, prompt: Option<&str>| {
@@ -564,8 +560,13 @@ fn a_text_for_a_lost_conversation_is_asked_once_and_is_for_the_next_agent_of_the
             pgid: 7,
             boot_id: "b007".to_owned(),
             beside: None,
+            leader_started: None,
+            beside_started: None,
+            mark: None,
+            beside_mark: None,
         })
     };
+    let runs = || Event::AgentStarted(AgentStarted { pgid: 7 });
     let ready = || Event::StateChanged(step(TaskState::Preparing, Trigger::PreparationSucceeded));
     let fails = || Event::StateChanged(step(TaskState::Running, Trigger::AgentFailed));
     let added = Event::PromptAdded(crate::event::PromptAdded {
@@ -585,15 +586,22 @@ fn a_text_for_a_lost_conversation_is_asked_once_and_is_for_the_next_agent_of_the
         for (next, left) in [
             (vec![], vec!["b"]),
             (vec![prompted()], vec!["b"]),
-            (vec![prompted(), group()], vec![]),
+            (vec![prompted(), group()], vec!["b"]),
+            (vec![prompted(), group(), runs()], vec![]),
         ] {
             let mut first = created("nook/1");
             (first.prompt, first.agent) = (Some("a".to_owned()), Some("fake".to_owned()));
             let gone = Event::ConversationLeft(ConversationLeft {
                 reason: "it is gone".to_owned(),
             });
-            let ran = vec![Event::TaskCreated(first), ready(), prompted(), group()];
-            let lost = vec![ready(), prompted(), group(), gone];
+            let ran = vec![
+                Event::TaskCreated(first),
+                ready(),
+                prompted(),
+                group(),
+                runs(),
+            ];
+            let lost = vec![ready(), prompted(), group(), runs(), gone];
             let mut events = [ran, vec![fails()], starts.clone(), lost, next].concat();
             events.push(fails());
             let history = History::read(recorded(events.clone()));
@@ -607,6 +615,7 @@ fn a_text_for_a_lost_conversation_is_asked_once_and_is_for_the_next_agent_of_the
                 ready(),
                 prompted(),
                 group(),
+                runs(),
                 fails(),
             ]);
             let history = History::read(recorded(events));

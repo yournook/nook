@@ -51,6 +51,8 @@ impl Fixture {
 
     pub(super) async fn take_the_slot(&self) {
         assert_eq!(self.request_task(HOLDS_THE_SLOT).await, id(2));
+        // While its worktree is made, no other one can be removed.
+        self.until_the_other_is(TaskState::Running).await;
     }
 
     /// Ends task 2, and lets start what can.

@@ -747,7 +747,11 @@ impl App {
                 at: self.clock,
                 zone: &self.zone,
             };
-            details.relate(&self.spaces.shown().live, now);
+            let live = &self.spaces.shown().live;
+            if let Some(told) = live.disk() {
+                details.take_disk(told.of(details.task));
+            }
+            details.relate(live, now);
             details.settle(number);
             details.note_looked(&mut self.spaces.shown_mut().looked);
         }

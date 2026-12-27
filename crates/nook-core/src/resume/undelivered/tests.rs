@@ -6,7 +6,7 @@ use nook_test_support::TempHome;
 use super::is_in_doubt;
 use crate::config::event::samples::sample_config;
 use crate::event::{
-    AgentPrompted, AgentUnheard, ConversationLeft, Event, ProcessGroupStarted, Retry,
+    AgentPrompted, AgentStarted, AgentUnheard, ConversationLeft, Event, ProcessGroupStarted, Retry,
     SessionReported, StateChanged, Unused,
 };
 use crate::fix::Fault;
@@ -59,12 +59,16 @@ fn talk() -> Vec<Event> {
     begins(Failed, Trigger::Talk, Some("a"))
 }
 
-/// A process of the run starts.
+/// A process of the run waits for its command.
 fn group() -> Event {
     Event::ProcessGroupStarted(ProcessGroupStarted {
         pgid: 7,
         boot_id: "b007".to_owned(),
         beside: None,
+        leader_started: None,
+        beside_started: None,
+        mark: None,
+        beside_mark: None,
     })
 }
 
@@ -77,6 +81,16 @@ fn prompted() -> Event {
     })
 }
 
+/// The command of the agent runs.
+fn started() -> Event {
+    Event::AgentStarted(AgentStarted { pgid: 7 })
+}
+
+/// The text for the agent is ready, and its command runs.
+fn told() -> Vec<Event> {
+    vec![prompted(), group(), started()]
+}
+
 /// A run that is Preparing goes on to Running, and these `events` happen there.
 fn runs(events: Vec<Event>) -> Vec<Event> {
     let ready = step(Preparing, Trigger::PreparationSucceeded);
@@ -85,7 +99,7 @@ fn runs(events: Vec<Event>) -> Vec<Event> {
 
 /// The agent of a run that is Preparing starts, and `trigger` ends it.
 fn ends(trigger: Trigger) -> Vec<Event> {
-    runs(vec![prompted(), group(), step(Running, trigger)])
+    runs([told(), vec![step(Running, trigger)]].concat())
 }
 
 fn fails() -> Vec<Event> {
@@ -126,12 +140,22 @@ fn an_agent_gets_the_prompt_only_when_it_starts() {
     // What started was setup.
     let not_prepared = vec![group(), step(Preparing, Trigger::PreparationFailed)];
     assert_left(&[new(), not_prepared.clone()], &["Fix it"]);
-    let not_started = runs(vec![prompted(), step(Running, Trigger::AgentFailed)]);
-    assert_left(&[new(), not_started.clone()], &["Fix it"]);
-    // Setup or an agent started in an earlier run.
-    let after_setup = [new(), not_prepared, retry("Fix it"), not_started.clone()];
-    assert_left(&after_setup, &["Fix it"]);
-    assert_left(&[ran(), retry("b"), not_started], &["b"]);
+    // Its command is missing, or the process was killed while it waited. Or it did not even
+    // come so far.
+    for waited in [vec![group()], Vec::new()] {
+        let failed = vec![step(Running, Trigger::AgentFailed)];
+        let not_started = runs([vec![prompted()], waited, failed].concat());
+        assert_left(&[new(), not_started.clone()], &["Fix it"]);
+        // Setup or an agent started in an earlier run.
+        let setup = not_prepared.clone();
+        let after_setup = [new(), setup, retry("Fix it"), not_started.clone()];
+        assert_left(&after_setup, &["Fix it"]);
+        assert_left(&[ran(), retry("b"), not_started.clone()], &["b"]);
+        assert_left(&[ran(), resume(Some("b")), not_started.clone()], &["b"]);
+        // The next one gets it.
+        let next = [ran(), resume(Some("b")), not_started, resume(None), fails()];
+        assert_left(&next, &[]);
+    }
     let changed = vec![Event::IssueUpdated(sample_issue())];
     assert_left(&[new(), changed], &["Fix it\n\nNow."]);
 }
@@ -161,26 +185,43 @@ fn what_an_agent_was_told_in_a_lost_conversation_is_for_the_next_one_of_the_run(
     let left = Event::ConversationLeft(ConversationLeft {
         reason: "it is gone".to_owned(),
     });
-    let first = [prompted(), group(), left];
-    for (next, trigger, is_left) in [
-        (vec![], Trigger::AgentFailed, true),
-        (vec![], Trigger::Interrupted, true),
-        (vec![], Trigger::DaemonCrashed, true),
-        (vec![prompted()], Trigger::AgentFailed, true),
-        (vec![prompted(), group()], Trigger::AgentFailed, false),
-    ] {
-        let run = runs([&first[..], &next, &[step(Running, trigger)]].concat());
-        let expected: &[&str] = if is_left { &["a"] } else { &[] };
-        assert_left(&[ran(), resume(Some("a")), run], expected);
+    // Its command can also be missing, or the process was killed while it waited.
+    let firsts = [
+        vec![prompted(), group(), started()],
+        vec![prompted(), group()],
+        vec![prompted()],
+    ];
+    for first in firsts {
+        for (next, is_left) in [
+            (vec![], true),
+            (vec![prompted()], true),
+            (vec![prompted(), group()], true),
+            (vec![prompted(), group(), started()], false),
+            // The next conversation can be gone as well.
+            (vec![prompted(), group(), started(), left.clone()], true),
+        ] {
+            for trigger in [
+                Trigger::AgentFailed,
+                Trigger::Interrupted,
+                Trigger::DaemonCrashed,
+            ] {
+                let (left, end) = ([left.clone()], [step(Running, trigger)]);
+                let run = runs([&first[..], &left, &next, &end].concat());
+                let expected: &[&str] = if is_left { &["a"] } else { &[] };
+                assert_left(&[ran(), resume(Some("a")), run], expected);
+            }
+        }
     }
 }
 
 #[test]
 fn a_new_agent_in_place_of_one_whose_conversation_was_gone_gets_it_only_when_it_starts() {
     let failed = || step(Running, Trigger::AgentFailed);
-    let anew = |then| runs([vec![prompted(), group(), prompted()], then].concat());
-    assert_left(&[ran(), resume(Some("a")), anew(vec![failed()])], &["a"]);
-    let started = anew(vec![group(), failed()]);
+    let anew = |then| runs([told(), vec![prompted()], then].concat());
+    for not_started in [vec![failed()], vec![group(), failed()]] {
+        assert_left(&[ran(), resume(Some("a")), anew(not_started)], &["a"]);
+    }
+    let started = anew(vec![group(), started(), failed()]);
     assert_left(&[ran(), resume(Some("a")), started], &[]);
 }
 
@@ -205,7 +246,7 @@ fn unheard(advice: Option<&str>) -> Event {
 #[track_caller]
 fn assert_resumed(events: Vec<Event>, end: StateChanged, is_left: bool) {
     let end = vec![Event::StateChanged(end)];
-    let resumed = runs([vec![prompted(), group()], events, end].concat());
+    let resumed = runs([told(), events, end].concat());
     let expected: &[&str] = if is_left { &["a"] } else { &[] };
     assert_left(&[ran(), resume(Some("a")), resumed], expected);
 }
@@ -227,12 +268,8 @@ fn an_agent_that_was_not_heard_and_failed_did_not_get_it() {
     let succeeded = changed(Running, Trigger::AgentSucceeded);
     assert_resumed(vec![unheard(None)], succeeded, false);
     // Only the agent of this run counts.
-    let deaf = runs(vec![
-        prompted(),
-        group(),
-        unheard(None),
-        step(Running, Trigger::AgentFailed),
-    ]);
+    let silent = vec![unheard(None), step(Running, Trigger::AgentFailed)];
+    let deaf = runs([told(), silent].concat());
     assert_left(&[new(), deaf.clone()], &["Fix it"]);
     assert_left(&[new(), deaf, retry("b"), fails()], &[]);
 }
@@ -257,8 +294,13 @@ fn an_agent_got_it_also_if_it_named_its_conversation_before_its_start_was_record
         transcript: Some("/a".into()),
     });
     let failed = step(Running, Trigger::AgentFailed);
-    let resumed = runs(vec![prompted(), session, group(), failed]);
-    assert_left(&[ran(), resume(Some("a")), resumed], &[]);
+    for events in [
+        vec![prompted(), session.clone(), group(), started()],
+        vec![prompted(), group(), session, started()],
+    ] {
+        let resumed = runs([events, vec![failed.clone()]].concat());
+        assert_left(&[ran(), resume(Some("a")), resumed], &[]);
+    }
 }
 
 #[test]
@@ -302,7 +344,8 @@ fn an_agent_got_only_what_it_was_told() {
     let not_started = runs(vec![prompted(), step(Running, Trigger::AgentFailed)]);
     assert_left(&[lost_a(), fix, not_started], &["a"]);
     // An agent on a terminal can start without a text, also after one that had one.
-    let silent = runs(vec![group(), step(Running, Trigger::AgentFailed)]);
+    let failed = step(Running, Trigger::AgentFailed);
+    let silent = runs(vec![group(), started(), failed]);
     assert_left(&[lost_a(), resume(None), silent.clone()], &["a"]);
     let lost_later = ends(Trigger::ConversationGone);
     let then = [resume(Some("a")), lost_later, resume(None), silent].concat();
@@ -313,10 +356,13 @@ fn an_agent_got_only_what_it_was_told() {
 fn a_conversation_delivers_it_unless_nothing_happened_there() {
     let before = changed(Preparing, Trigger::ConversationGone);
     let back = Event::StateChanged(StateChanged::back_to(before));
-    assert_left(&[lost_a(), talk(), vec![prompted(), group(), back]], &["a"]);
+    assert_left(&[lost_a(), talk(), told(), vec![back]], &["a"]);
     let failed = step(Running, Trigger::AgentFailed);
-    let talked = vec![prompted(), group(), failed.clone()];
+    let talked = [told(), vec![failed.clone()]].concat();
     assert_left(&[lost_a(), talk(), talked.clone()], &[]);
+    // Its command never ran.
+    let waited = vec![prompted(), group(), failed.clone()];
+    assert_left(&[lost_a(), talk(), waited], &["a"]);
     // It is told everything, also if the last prompt is the first one.
     let first = begins(Failed, Trigger::Talk, Some("Fix it"));
     assert_left(&[lost_a(), first, talked], &[]);

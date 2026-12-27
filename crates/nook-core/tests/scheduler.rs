@@ -24,7 +24,7 @@ use nook_core::task::{Task, TaskId, TaskState};
 use nook_core::terminal::TerminalSize;
 use nook_core::transition::Trigger;
 use nook_core::worktree::{self, Outcome};
-use nook_test_support::{FakeAgent, Step, TempHome, TestRepo, write_executable};
+use nook_test_support::{FakeAgent, Step, TempHome, TestRepo, waiter, write_executable};
 
 const LONG: Duration = Duration::from_secs(60);
 
@@ -58,7 +58,11 @@ impl Fixture {
         home.register_project("app", repo.path());
         let store = EventStore::open(&nook, &project).unwrap();
         let environment: Environment = [("PATH", "/usr/bin:/bin")].into_iter().collect();
-        let scheduler = Scheduler::new(nook, Arc::new(Supervisor::new()), environment);
+        let scheduler = Scheduler::new(
+            nook,
+            Arc::new(Supervisor::with_program(waiter())),
+            environment,
+        );
         Self {
             home,
             repo,

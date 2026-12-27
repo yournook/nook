@@ -118,9 +118,7 @@ impl EventStore {
     /// Returns whether one of the tasks was still active. If not, their ends were recorded before
     /// this, and do not know of it.
     pub(crate) fn keep_stop(&mut self, by: StopOf, is_it: impl Fn(TaskId) -> bool) -> bool {
-        let kept = self.keep(&is_it, |kept| {
-            kept.stopped.get_or_insert(by);
-        });
+        let kept = self.keep(&is_it, |kept| kept.stop(by));
         let error = match kept {
             Ok(was_active) => return was_active,
             Err(error) => error,
@@ -138,11 +136,11 @@ impl EventStore {
         !active.is_empty()
     }
 
-    /// Forgets who stops the run of the task `id`, which goes on. An error is only logged: a daemon
-    /// that starts before the run has ended then takes the task for stopped, and a person can check
-    /// it again.
-    pub(crate) fn forget_stop(&mut self, id: TaskId) {
-        if let Err(error) = self.keep(|of| of == id, |kept| kept.stopped = None) {
+    /// Forgets that the user stops the run of the task `id`, which goes on. That the daemon stops it
+    /// stays. An error is only logged: a daemon that starts before the run has ended then takes the
+    /// task for stopped by the user, and a person can check it again.
+    pub(crate) fn forget_stop_of_user(&mut self, id: TaskId) {
+        if let Err(error) = self.keep(|of| of == id, Kept::forget_stop_of_user) {
             let error = describe(&error);
             tracing::warn!(task = %id, error, "could not forget that a task was stopped");
         }

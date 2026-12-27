@@ -141,7 +141,7 @@ impl Scheduler {
             Runs::Agent(..) | Runs::Conversation(_) => None,
         };
         if let Some(done) = checks {
-            let (commit, _) = recheck::verified(id, &history)?;
+            let commit = recheck::to_check(id, &history)?;
             ensure_at(repo, id, &task.branch, commit, done)?;
             if !has_worktree(repo, &task)? {
                 return Err(worktree_gone(id, &task.worktree));

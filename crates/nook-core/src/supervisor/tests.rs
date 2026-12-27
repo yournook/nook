@@ -13,9 +13,9 @@ use rustix::process::Pid;
 use tokio::process::Command;
 
 use super::{
-    GRACE, KILL_DEADLINE, Known, LIST_INTERVAL, LONGEST_STOP, Output, POLL_INTERVAL, ProcessGroup,
-    State, Supervisor, kill_sessions_within, kill_within, parent_in, parents, process_ids,
-    terminate, unless_ended,
+    GRACE, KILL_DEADLINE, Known, LIST_INTERVAL, LONGEST_LIST, LONGEST_SESSION_STOP, LONGEST_STOP,
+    Output, POLL_INTERVAL, ProcessGroup, State, Supervisor, kill_sessions_within, kill_within,
+    parent_in, parents, process_ids, terminate, unless_ended,
 };
 
 const LONG: Duration = Duration::from_secs(30);
@@ -350,9 +350,10 @@ async fn a_list_that_hangs_holds_up_the_end_of_a_session_only_until_the_limit() 
         };
         let start = Instant::now();
 
-        let limit = Duration::from_millis(500);
+        let longest_list = Duration::from_millis(500);
         let sessions = vec![Pid::from_raw(i32::MAX).unwrap()];
-        let killed = kill_sessions_within(sessions, limit, hangs).await;
+        // Only the limit of a list ends this in time.
+        let killed = kill_sessions_within(sessions, LONG, longest_list, hangs).await;
 
         let error = killed.unwrap_err().to_string();
         assert_eq!(error, "could not list the processes in time");
@@ -371,9 +372,10 @@ async fn a_list_that_fails_is_made_again_until_the_limit() {
     let (short, long) = (POLL_INTERVAL, LIST_INTERVAL);
     let failed = "could not list the processes: too many open files";
     let survived = "processes are still alive in the process groups 2147483647";
-    // The last list for which there is time.
-    let at_the_end = (3 * long).checked_sub(short).unwrap();
-    let lists_before_that = usize::try_from(at_the_end.as_millis() / short.as_millis()).unwrap();
+    let limit = 3 * long;
+    let until_then = usize::try_from(limit.as_millis() / short.as_millis()).unwrap();
+    // One that is made by then finds something, and then come these.
+    let at_the_limit = |last: Vec<_>| [vec![runs(); until_then], last].concat();
     // The lists, of which the last one stays, how long that takes, and the error.
     for (lists, time, says) in [
         (vec![gone()], short, None),
@@ -381,13 +383,19 @@ async fn a_list_that_fails_is_made_again_until_the_limit() {
         // One that was started while the first list was made is only in the next.
         (vec![gone(), runs(), gone()], 3 * short, None),
         (vec![gone(), fails(), gone()], long + 2 * short, None),
-        (vec![fails()], 2 * long, Some(failed)),
-        (vec![runs()], at_the_end, Some(survived)),
-        // There is no time for the second one without any.
+        (vec![fails()], limit, Some(failed)),
+        (vec![runs()], limit, Some(survived)),
+        // The second one without any is made after the limit too.
+        (at_the_limit(vec![gone()]), limit + short, None),
         (
-            [vec![runs(); lists_before_that], vec![gone()]].concat(),
-            at_the_end,
-            Some("could not list the processes in time"),
+            at_the_limit(vec![gone(), runs()]),
+            limit + short,
+            Some(survived),
+        ),
+        (
+            at_the_limit(vec![gone(), fails()]),
+            limit + short,
+            Some(failed),
         ),
     ] {
         let lists = Arc::new(Mutex::new(VecDeque::from(lists)));
@@ -403,12 +411,121 @@ async fn a_list_that_fails_is_made_again_until_the_limit() {
         let start = tokio::time::Instant::now();
 
         let sessions = vec![Pid::from_raw(i32::MAX).unwrap()];
-        let killed = kill_sessions_within(sessions, 3 * LIST_INTERVAL, list).await;
+        let killed = kill_sessions_within(sessions, limit, LONG, list).await;
 
         let error = killed.err().map(|error| crate::error::describe(&error));
         assert_eq!(error.as_deref(), says);
         assert_eq!(start.elapsed(), time, "{says:?}");
     }
+}
+
+/// How the end of a session goes with the limits of the daemon if each of its `lists` takes the time
+/// that it is given with, and the last one stays. Returns how long that takes too.
+///
+/// The time stands still while another thread is waited for, so whoever calls this lets it pass.
+async fn end_with_slow_lists(
+    lists: Vec<(Duration, Result<Vec<ProcessGroup>, &'static str>)>,
+) -> (Option<String>, Duration) {
+    let (begins, mut begun) = tokio::sync::mpsc::unbounded_channel();
+    let lists = Arc::new(Mutex::new(VecDeque::from(lists)));
+    let list = move |_: &[Pid]| {
+        let (takes, found) = {
+            let mut lists = lists.lock().unwrap();
+            let next = lists.front().unwrap().clone();
+            if lists.len() > 1 {
+                lists.pop_front();
+            }
+            next
+        };
+        let (ends, waits) = std::sync::mpsc::channel::<()>();
+        // Nobody waits for it anymore if the test is over.
+        let _ = begins.send((takes, ends));
+        let _ = waits.recv_timeout(LONG);
+        found.map_err(io::Error::other)
+    };
+    let start = tokio::time::Instant::now();
+    let sessions = vec![Pid::from_raw(i32::MAX).unwrap()];
+    let mut kill = std::pin::pin!(kill_sessions_within(
+        sessions,
+        KILL_DEADLINE,
+        LONGEST_LIST,
+        list
+    ));
+    let killed = loop {
+        let (takes, ends) = tokio::select! {
+            biased;
+            killed = kill.as_mut() => break killed,
+            list = begun.recv() => list.unwrap(),
+        };
+        // It is over if that is longer than a list may take.
+        tokio::select! {
+            biased;
+            killed = kill.as_mut() => break killed,
+            () = tokio::time::advance(takes) => {}
+        }
+        let _ = ends.send(());
+    };
+    let error = killed.err().map(|error| crate::error::describe(&error));
+    (error, start.elapsed())
+}
+
+/// As on a computer that is very busy: everything is dead, and only the lists take long.
+#[tokio::test(start_paused = true)]
+async fn a_list_that_is_only_slow_is_no_reason_for_a_failure() {
+    let slow = Duration::from_secs(3);
+    let gone = || (slow, Ok(Vec::new()));
+    let fails = || (slow, Err("too many open files"));
+    // A signal reaches nothing there, because no process has an ID as high as this.
+    let group = ProcessGroup::orphan(i32::MAX.unsigned_abs()).unwrap();
+    let runs = || (slow, Ok(vec![group.clone()]));
+    let failed = "could not list the processes: too many open files";
+    let survived = "processes are still alive in the process groups 2147483647";
+    // The lists, of which the last one stays, how many are made, and the error.
+    for (lists, made, says) in [
+        (vec![gone()], 2, None),
+        (vec![runs(), gone()], 3, None),
+        (vec![runs(), runs(), gone()], 4, None),
+        (vec![fails(), fails(), gone()], 4, None),
+        (vec![gone(), runs(), gone()], 4, None),
+        // These begin after 0 s, 3 s, and 6 s, and the last one says how it is.
+        (vec![runs()], 3, Some(survived)),
+        (vec![fails()], 3, Some(failed)),
+        (vec![runs(), runs(), gone(), runs()], 4, Some(survived)),
+    ] {
+        let (error, time) = end_with_slow_lists(lists).await;
+
+        assert_eq!(error.as_deref(), says, "{made}");
+        assert!(time >= made * slow, "{made}: {time:?}");
+        assert!(
+            time < made * slow + Duration::from_secs(1),
+            "{made}: {time:?}"
+        );
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn the_end_of_a_session_takes_no_longer_than_whoever_waits_for_it_expects() {
+    let second = Duration::from_secs(1);
+    let group = ProcessGroup::orphan(i32::MAX.unsigned_abs()).unwrap();
+    let runs = |takes| (takes, Ok(vec![group.clone()]));
+    let gone = |takes| (takes, Ok(Vec::new()));
+    let almost = LONGEST_LIST.checked_sub(Duration::from_millis(1)).unwrap();
+
+    // The second list begins right before the limit of the processes.
+    let begins_late = KILL_DEADLINE.checked_sub(2 * POLL_INTERVAL).unwrap();
+    let lists = vec![runs(begins_late), runs(almost), gone(almost), gone(almost)];
+    let (error, time) = end_with_slow_lists(lists).await;
+    assert_eq!(error, None);
+    // Only the pauses between the lists can be added.
+    assert!(time < LONGEST_SESSION_STOP + second, "{time:?}");
+    assert!(time + second > LONGEST_SESSION_STOP, "{time:?}");
+
+    // One that hangs ends it.
+    let lists = vec![gone(2 * LONGEST_LIST)];
+    let (error, time) = end_with_slow_lists(lists).await;
+    let not_in_time = "could not list the processes in time";
+    assert_eq!(error.as_deref(), Some(not_in_time));
+    assert!(time < 2 * LONGEST_LIST + second, "{time:?}");
 }
 
 /// The time only passes while the wait sleeps.
@@ -435,13 +552,13 @@ async fn a_leader_is_waited_for_while_another_process_is_in_its_group() {
     assert!(without_a_stop >= GRACE, "{without_a_stop:?}");
     assert!(without_a_stop < 2 * GRACE, "{without_a_stop:?}");
     let limit = waited(true).await;
-    // To stop a group that does not go takes this long. Its session can take as long as SIGKILL again.
+    // To stop a group that does not go takes this long. Then its session can take this much longer.
     let mut command = std::process::Command::new("true");
     std::os::unix::process::CommandExt::process_group(&mut command, 0);
     let mut stays = crate::spawn::spawn_blocking(&mut command).unwrap();
     let begin = tokio::time::Instant::now();
     let stopped = terminate(vec![ProcessGroup::orphan(stays.id()).unwrap()], GRACE).await;
-    let longest = begin.elapsed() + KILL_DEADLINE;
+    let longest = begin.elapsed() + LONGEST_SESSION_STOP;
     stays.wait().unwrap();
     stopped.unwrap_err();
     assert!(longest >= LONGEST_STOP, "{longest:?}");

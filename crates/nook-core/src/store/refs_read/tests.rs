@@ -77,6 +77,7 @@ fn who_stopped_a_run_first_is_kept_whatever_else_becomes_known() {
         read: Some(read("a")),
         ended: Some(end),
         stopped: Some(StopOf::User),
+        stopped_too: Some(StopOf::Daemon),
         others,
     };
     assert_eq!(expected.others.len(), 1);
@@ -250,7 +251,7 @@ fn a_stop_that_is_forgotten_changes_nothing_about_the_end_of_its_run() {
         }
         assert!(store.keep_stop(StopOf::User, |_| true));
 
-        store.forget_stop(one);
+        store.forget_stop_of_user(one);
 
         assert_eq!(store.kept(one).unwrap().stopped, None);
         for (id, is_stopped) in [(one, false), (other, true)] {
@@ -259,6 +260,60 @@ fn a_stop_that_is_forgotten_changes_nothing_about_the_end_of_its_run() {
             assert_eq!(end.interrupted, is_stopped, "{is_refused}: {end:?}");
         }
     }
+}
+
+/// The user can stop a conversation again and again, and the daemon at any time between.
+#[test]
+fn that_the_daemon_stops_a_run_is_there_once_the_stop_of_the_user_is_forgotten() {
+    use StopOf::{Daemon, User};
+    for (stops, first, is_left) in [
+        (&[User][..], User, None),
+        (&[User, User], User, None),
+        (&[Daemon], Daemon, Some(Daemon)),
+        (&[User, Daemon], User, Some(Daemon)),
+        (&[Daemon, User], Daemon, Some(Daemon)),
+        (&[User, Daemon, User], User, Some(Daemon)),
+        (&[Daemon, User, Daemon], Daemon, Some(Daemon)),
+    ] {
+        let fixture = Fixture::new();
+        let mut store = fixture.open();
+        let [one, other] = two_tasks(&mut store);
+        for &by in stops {
+            assert!(store.keep_stop(by, |_| true));
+        }
+        assert_eq!(store.kept(one).unwrap().stopped, Some(first), "{stops:?}");
+
+        // Another time changes nothing.
+        for _ in 0..2 {
+            store.forget_stop_of_user(one);
+            // The daemon that starts next opens the database again.
+            let kept = fixture.open().kept(one).unwrap();
+            assert_eq!(kept.stopped, is_left, "{stops:?}");
+            assert_eq!(kept.stopped_too, None, "{stops:?}");
+        }
+        let of_other = store.kept(other).unwrap().stopped;
+        assert_eq!(of_other, Some(first), "{stops:?}");
+
+        // Nor does the user stop what goes on by itself.
+        store.change_state(one, fails(Preparing)).unwrap();
+        assert_eq!(last(&store, one), fails(Preparing), "{stops:?}");
+    }
+}
+
+/// A daemon of an earlier version can have kept it, and Nook was updated since.
+#[test]
+fn who_stopped_a_run_is_read_also_if_only_one_could_be_kept() {
+    let mut store = Fixture::new().open();
+    let [one, _] = two_tasks(&mut store);
+    let kept = r#"{"read":null,"ended":null,"stopped":"user","others":[]}"#;
+    let insert = "INSERT INTO refs_read (task_id, data) VALUES (?1, ?2)";
+    let params = rusqlite::params![one, kept];
+    store.conn().execute(insert, params).unwrap();
+
+    assert_eq!(store.kept(one).unwrap().stopped, Some(StopOf::User));
+    assert!(store.keep_stop(StopOf::Daemon, |id| id == one));
+    store.forget_stop_of_user(one);
+    assert_eq!(store.kept(one).unwrap().stopped, Some(StopOf::Daemon));
 }
 
 #[test]

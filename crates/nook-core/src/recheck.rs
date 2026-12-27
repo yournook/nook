@@ -22,12 +22,29 @@ use crate::task::{Task, TaskId, TaskState};
 ///
 /// Fails if no commit or no summary of the changes was recorded since the agent last
 /// started, which is so if it did not end. The commit of an earlier run does not
-/// count then, because the agent may have changed the worktree since.
+/// count then, because the agent may have changed the worktree since. Only [`to_check`]
+/// knows one from before a conversation, for a caller that looks at the worktree.
 pub(crate) fn verified(id: TaskId, history: &History) -> Result<(&str, &DiffSummary), Error> {
     let found = &history.found;
     { found.commit.as_deref() }
         .zip(found.diff.as_ref())
         .ok_or_else(|| Error::other(format!("task {id} has no recorded commit")))
+}
+
+/// The commit that the checks of the task `id` with this `history` can run on again if its worktree
+/// still holds exactly that: the [verified](verified) one, or the one from before the conversations
+/// since, if the daemon was gone before it recorded what came of them.
+///
+/// # Errors
+///
+/// Fails if there is neither.
+pub(crate) fn to_check(id: TaskId, history: &History) -> Result<&str, Error> {
+    verified(id, history)
+        .map(|(commit, _)| commit)
+        .or_else(|error| {
+            let before_talks = history.before_talks.as_ref();
+            before_talks.map(|(commit, _)| commit.as_str()).ok_or(error)
+        })
 }
 
 /// Fails unless each of `more_time` is a gate that did not finish in the last run of the

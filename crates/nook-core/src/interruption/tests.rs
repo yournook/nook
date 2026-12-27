@@ -47,6 +47,34 @@ async fn a_stop_that_was_for_the_conversation_does_not_reach_the_checks_and_the_
     assert!(!is_complete(interruption.conversation_stopped()).await);
 }
 
+/// If the daemon is gone before it recorded the end, the next one would say that it ended unexpectedly.
+#[test]
+fn a_daemon_that_stops_is_remembered_whatever_the_user_stopped_before_or_after() {
+    for (first, then) in [
+        (StopOf::User, StopOf::Daemon),
+        (StopOf::Daemon, StopOf::User),
+    ] {
+        let mut store = Fixture::new().open();
+        let task = store.create_task(|_| created("nook/1")).unwrap();
+        let interruption = Interruption::default();
+        for by in [first, then] {
+            // The daemon tells the runs itself that it stops.
+            let mut keep = || store.keep_stop(by, |_| true);
+            let is_kept = match by {
+                StopOf::User => interruption.stop_task(keep),
+                StopOf::Daemon => keep(),
+            };
+            assert!(is_kept, "{first:?}");
+        }
+
+        interruption.ends_with_conversation(&mut store, &task);
+
+        assert!(!interruption.is_requested(), "{first:?}");
+        let kept = store.kept(task.id).unwrap().stopped;
+        assert_eq!(kept, Some(StopOf::Daemon), "{first:?}");
+    }
+}
+
 /// Whoever stops a project with what runs waits until nothing does, and no check starts there.
 #[tokio::test]
 async fn a_stop_of_the_whole_project_is_for_the_checks_too() {

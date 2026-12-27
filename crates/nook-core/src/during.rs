@@ -280,10 +280,9 @@ impl Beside<'_> {
         // The last group is that of the agent, also if a gate was the last one that could be
         // recorded.
         let group = store.history(task)?.process_group;
-        let agent = group.map(|group| ProcessGroupStarted {
-            pgid: group.beside.unwrap_or(group.pgid),
-            beside: None,
-            ..group
+        let agent = group.map(|group| {
+            let leader = group.leader_beside().unwrap_or_else(|| group.leader());
+            ProcessGroupStarted::new(leader, group.boot_id, None)
         });
         let deadline = Instant::now() + during.limit;
         let mut diff = None;
@@ -343,6 +342,24 @@ impl Beside<'_> {
         }
     }
 
+    /// Returns what became of a step beside the agent. If it did not start, `agent` is the recorded
+    /// group again, because that of the step can have been recorded, and another process can get
+    /// its ID.
+    fn started<T>(
+        &self,
+        store: &mut EventStore,
+        agent: Option<&ProcessGroupStarted>,
+        ran: Result<T, Error>,
+    ) -> Result<T, Error> {
+        if ran.is_err()
+            && let Err(error) = self.record_agent(store, agent)
+        {
+            // Why the step did not start matters more.
+            tracing::error!(error = describe(&error), "could not record the agent again");
+        }
+        ran
+    }
+
     /// Fails if a Git setting changed since the agent started, as before a check. Makes `diff` if
     /// there is none yet. This ends at the `deadline` and with the agent, like a gate, and `agent`
     /// is the recorded group again after it. Returns why it is not ready if the time was over
@@ -360,13 +377,14 @@ impl Beside<'_> {
         let worked = git_step::run(
             self.supervisor,
             store,
-            (id, agent.map(|agent| agent.pgid)),
+            (id, agent.map(ProcessGroupStarted::leader)),
             left,
             self.over(),
             source.dir.clone(),
             move || preparation.run(),
         );
-        let late = match worked.await? {
+        let worked = worked.await;
+        let late = match self.started(store, agent, worked)? {
             Worked::GoesOn(error) => {
                 let what = "could not stop Git, which made the diff for the gates before the \
                             agent ended";
@@ -442,10 +460,11 @@ impl Beside<'_> {
         // If the diff took all of it, the gate is stopped at once.
         let left = deadline.saturating_duration_since(Instant::now());
         let mut command = self.command(gate, step, &diff)?;
-        command.beside = agent.map(|agent| agent.pgid);
+        command.beside = agent.map(ProcessGroupStarted::leader);
         let timeout = gate.timeout.min(left);
         let (supervisor, over) = (self.supervisor, self.over());
-        let ended = step::run(supervisor, store, task.id, command, timeout, over).await?;
+        let ended = step::run(supervisor, store, task.id, command, timeout, over).await;
+        let ended = self.started(store, agent, ended)?;
         // Also in a shutdown, which may have begun only after that.
         if let Err(error) = ended.stopped {
             let gate = &gate.name;

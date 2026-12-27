@@ -17,4 +17,4 @@ Each item of `processes`:
 | --- | --- | --- |
 | `pid` | number | The ID of the process. After it has ended, another process can get the same ID, so compare `command` and `started` before you stop it. |
 | `command` | string | Its program and its arguments. After 500 characters it is cut off and ends with `…`. It can have control characters in it. |
-| `started` | string | When it started, in the words of the system: on macOS the date and time in UTC, as `TZ=UTC0 ps -o lstart` prints it, on Linux the ID of the last start of the system and the ticks since then. The field is missing if an older version of Nook recorded the process. |
+| `started` | string | When it started, in the words of the system: on macOS the date and time in UTC, as `TZ=UTC0 ps -o lstart` prints it, on Linux the ID of the last start of the system and the ticks since then. The field is missing if Nook could not tell after a crash of the daemon whether the process is of the step, or if an older version of Nook recorded it. It may be another program then, and Nook stops it with the worktree only if its environment names the task. |

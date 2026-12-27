@@ -99,13 +99,19 @@ fn open_log_file(path: &Path) -> Result<fs::File, Error> {
         .map_err(open_error)
 }
 
-/// What `work` returns, and what the log of the daemon gets from it.
+/// Lets a test have a log of its own thread, whatever the other tests do.
 #[cfg(test)]
-pub(crate) fn logged<T>(work: impl FnOnce() -> T) -> (T, String) {
+pub(crate) fn let_each_thread_log() {
     // With only one subscriber, `tracing` lets the thread that comes to a line first decide for all
     // threads whether it is logged. That can be one of another test, which has none.
     static SECOND: LazyLock<Dispatch> = LazyLock::new(|| Dispatch::new(NoSubscriber::new()));
     LazyLock::force(&SECOND);
+}
+
+/// What `work` returns, and what the log of the daemon gets from it.
+#[cfg(test)]
+pub(crate) fn logged<T>(work: impl FnOnce() -> T) -> (T, String) {
+    let_each_thread_log();
     let home = nook_test_support::TempHome::new();
     let path = home.path().join("nook.log");
     let subscriber = build_subscriber(LogSink::File(path.clone()), "").unwrap();

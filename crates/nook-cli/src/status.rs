@@ -36,8 +36,8 @@ use serde::Serialize;
 
 use nook_client::clock::{Now, TimeZone};
 use nook_client::text::{
-    KEPT_ADVICE, MADE_ADVICE, NOT_FOUND, WAITS_FOR_YOU, age, disk_use, made_rule, next_start,
-    one_line, project_disk_use, quiet,
+    KEPT_ADVICE, MADE_ADVICE, NOT_FOUND, WAITS_FOR_YOU, age, disk_use, left_command, made_rule,
+    next_start, one_line, project_disk_use, quiet,
 };
 use nook_client::{self as client, Address};
 
@@ -877,13 +877,7 @@ fn left_rows(left: &LeftRunning) -> Vec<[String; 3]> {
     }
     let processes = left.processes.iter();
     processes
-        .map(|process| {
-            [
-                name.clone(),
-                process.pid.to_string(),
-                one_line(&process.command),
-            ]
-        })
+        .map(|process| [name.clone(), process.pid.to_string(), left_command(process)])
         .collect()
 }
 

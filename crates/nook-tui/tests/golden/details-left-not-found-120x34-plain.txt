@@ -9,8 +9,9 @@
     ┃│ gates                                      │ │ Nook did not stop this, because build tools leave some      │┃
     ┃│   ✓ test                              2.3s │ │ processes on purpose. It can have ended since. If you do    │┃ ─╮
     ┃│ still ran afterwards                       │ │ not need it, stop it yourself.                              │┃… │
-    ┃│   test                         2 processes │ │                                                             │┃  │
-    ┃│ ▸ setup                                    │ │                                                             │┃──╯
+    ┃│   teardown                       1 process │ │                                                             │┃  │
+    ┃│   test                         2 processes │ │                                                             │┃──╯
+    ┃│ ▸ setup                                    │ │                                                             │┃
     ┃│ commits  1                                 │ │                                                             │┃
     ┃│   ccccccc Use the new logger               │ │                                                             │┃
     ┃│ changes  1 file                            │ │                                                             │┃
@@ -18,7 +19,6 @@
     ┃│ logs                                       │ │                                                             │┃
     ┃│   setup                                    │ │                                                             │┃
     ┃│   agent                                    │ │                                                             │┃
-    ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
@@ -142,54 +142,56 @@
 10:116-116 dim
 10:118-118 dim
 11:4-5 bold
-11:38-38 dim
-11:40-48 dim
+11:40-40 dim
+11:42-48 dim
 11:50-50 bold
 11:52-52 dim
 11:114-114 dim
 11:115-115 bold
 11:118-118 dim
 12:4-5 bold
-12:9-13 bold
+12:38-38 dim
+12:40-48 dim
 12:50-50 bold
 12:52-52 dim
 12:114-114 dim
 12:115-115 bold
 12:116-118 dim
 13:4-5 bold
-13:7-13 bold
-13:16-16 bold
+13:9-13 bold
 13:50-50 bold
 13:52-52 dim
 13:114-114 dim
 13:115-115 bold
 14:4-5 bold
+14:7-13 bold
+14:16-16 bold
 14:50-50 bold
 14:52-52 dim
 14:114-114 dim
 14:115-115 bold
 15:4-5 bold
-15:7-13 bold
-15:16-16 bold
-15:18-21 bold
 15:50-50 bold
 15:52-52 dim
 15:114-114 dim
 15:115-115 bold
 16:4-5 bold
-16:43-45 dim
-16:47-48 dim
+16:7-13 bold
+16:16-16 bold
+16:18-21 bold
 16:50-50 bold
 16:52-52 dim
 16:114-114 dim
 16:115-115 bold
 17:4-5 bold
-17:7-10 bold
+17:43-45 dim
+17:47-48 dim
 17:50-50 bold
 17:52-52 dim
 17:114-114 dim
 17:115-115 bold
 18:4-5 bold
+18:7-10 bold
 18:50-50 bold
 18:52-52 dim
 18:114-114 dim

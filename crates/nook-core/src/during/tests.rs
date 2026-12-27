@@ -1,5 +1,6 @@
 use std::cell::RefCell;
 use std::fs::File;
+use std::future::ready;
 use std::os::unix::process::CommandExt as _;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -7,7 +8,8 @@ use std::time::{Duration, SystemTime};
 
 use nook_agent::Kind;
 use nook_test_support::{
-    OTHER_AGENT, TempHome, TestRepo, is_live_process, run_until_stopped, wait_until_exists,
+    OTHER_AGENT, TempHome, TestRepo, is_live_process, run_until_stopped, wait_until_exists, waiter,
+    write_executable,
 };
 use rustix::process::{Pid, Signal, kill_process};
 use tokio::sync::{mpsc, oneshot, watch};
@@ -15,7 +17,7 @@ use tokio::time::sleep;
 
 use super::{
     ANSWER_LIMIT, Beside, During, GatesDuring, HearsGates, LIMIT, MOST, Preparation, SentBack,
-    Source, gate_name, with_gate,
+    Source, Worked, gate_name, git_step, with_gate,
 };
 use crate::Error;
 use crate::activity::Watch;
@@ -28,6 +30,7 @@ use crate::event::{
 };
 use crate::exclusive::Line;
 use crate::operation::{AboutToEnd, Answer, Hooks, RefWatch};
+use crate::recovery::event::Leader;
 use crate::refs::GitSettings;
 use crate::step::{End, Ended};
 use crate::stop::StoppedBy;
@@ -66,6 +69,7 @@ struct Ending {
     task: Task,
     line: Line,
     watch: Watch,
+    supervisor: Supervisor,
     /// The agent is over once this is gone.
     over: RefCell<Option<watch::Sender<()>>>,
 }
@@ -91,6 +95,7 @@ impl Ending {
             task,
             line: Line::default(),
             watch: Watch::default(),
+            supervisor: Supervisor::new(),
             over: RefCell::default(),
         }
     }
@@ -175,7 +180,7 @@ impl Ending {
         let (over, watched) = watch::channel(());
         self.over.replace((!is_over).then_some(over));
         let mut beside = Beside {
-            supervisor: &Supervisor::new(),
+            supervisor: &self.supervisor,
             run: &run,
             during: &during,
             sent_back: &mut SentBack {
@@ -275,13 +280,15 @@ impl Ending {
         groups.collect()
     }
 
-    /// Records the group `pgid`, which nothing here sends a signal to.
+    /// Records the group `pgid`, which nothing here sends a signal to. Each has its own start.
     fn record_group(&self, pgid: u32, beside: Option<u32>) -> ProcessGroupStarted {
-        let group = ProcessGroupStarted {
+        let leader = |pgid: u32| Leader {
             pgid,
-            boot_id: crate::recovery::boot_id().unwrap(),
-            beside,
+            started: Some(format!("start of {pgid}")),
+            mark: Some(format!("mark of {pgid}")),
         };
+        let boot = crate::recovery::boot_id().unwrap();
+        let group = ProcessGroupStarted::new(leader(pgid), boot, beside.map(leader));
         let mut store = self.fixture.open();
         let recorded = store.record_process_group(self.task.id, group.clone());
         recorded.unwrap();
@@ -982,8 +989,150 @@ async fn after_a_gate_the_group_of_the_agent_is_the_recorded_one_again() {
         assert_eq!(groups[at], agent);
     }
     for at in [1, 3, 5, 7] {
-        assert_eq!(groups[at].beside, Some(agent.pgid));
+        assert_eq!(groups[at].leader_beside(), Some(agent.leader()));
     }
+}
+
+/// Another process can get the ID of the step, and the next daemon must not take it for that.
+#[tokio::test]
+async fn after_a_step_that_did_not_start_the_group_of_the_agent_is_the_recorded_one_again() {
+    // The first step is Git, and the second one is the gate.
+    for (starts, groups) in [(0, 3), (1, 5)] {
+        let mut ending = Ending::new();
+        let nook = ending.home.path().join("nook");
+        let script = format!(
+            "#!/bin/sh\necho >> '{0}'\n[ $(wc -l < '{0}') -le {starts} ] && exec '{1}' \"$@\"\n",
+            ending.home.path().join("starts").display(),
+            waiter().display()
+        );
+        write_executable(&nook, &script);
+        ending.supervisor = Supervisor::with_program(nook);
+        let agent = ending.record_group(1_000_000, None);
+
+        let gates = [gate("fmt", "touch ran; exit 1")];
+        let answer = ending.answer(&gates, LIMIT, 0, false).await;
+
+        assert_eq!(answer, Some(Answer::Allow));
+        assert!(!ending.has("ran"));
+        let [(gate, reason)] = &ending.no_result()[..] else {
+            panic!("{:?}", ending.no_result());
+        };
+        assert_eq!(gate, "fmt");
+        assert!(reason.contains("could not start"), "{reason}");
+        let recorded = ending.groups();
+        assert_eq!(recorded.len(), groups, "{recorded:?}");
+        assert_eq!(recorded.last(), Some(&agent));
+    }
+}
+
+#[tokio::test]
+async fn work_with_git_that_is_over_before_it_starts_is_not_done() {
+    let ending = Ending::new();
+    let begins = ending.home.path().join("begins");
+    let (marker, mut store) = (begins.clone(), ending.fixture.open());
+    let worked = git_step::run(
+        &ending.supervisor,
+        &mut store,
+        (ending.task.id, None),
+        LIMIT,
+        ready(()),
+        ending.diff_dir(),
+        move || std::fs::write(marker, "").map_err(|error| Error::failed("x", error)),
+    );
+    let Worked::Done(Err(error)) = worked.await.unwrap() else {
+        panic!("it should have failed");
+    };
+    assert_eq!(error.to_string(), "git was stopped before it started");
+    assert!(!begins.exists());
+}
+
+/// The leader of the group outlives the signal, so a git that joined it afterwards would run until
+/// the group is killed, or until it has made a long diff.
+#[tokio::test]
+async fn no_git_starts_once_the_work_is_over() {
+    for is_shutdown in [false, true] {
+        let ending = Ending::new();
+        let dir = ending.home.path().to_owned();
+        let printed = dir.join("printed");
+        std::fs::create_dir(&printed).unwrap();
+        let runs = run_until_stopped();
+        let run_git = {
+            let (repo, dir) = (ending.repo.path().to_owned(), dir.clone());
+            move |name: &str| {
+                let file = dir.join(name);
+                let alias = format!("alias.hang=!touch '{}'; exec {runs}", file.display());
+                crate::git::git(&repo, ["-c", &alias, "hang"]).run()
+            }
+        };
+        let (over, is_over) = tokio::sync::oneshot::channel::<()>();
+        let mut store = ending.fixture.open();
+        let worked = git_step::run(
+            &ending.supervisor,
+            &mut store,
+            (ending.task.id, None),
+            LIMIT,
+            async {
+                is_over.await.unwrap_or_else(|_| panic!("it is told"));
+            },
+            printed,
+            move || {
+                // Only the signal ends the first one, so the second one comes after that.
+                run_git("first").unwrap_err();
+                run_git("second")
+            },
+        );
+        let end = async {
+            while !dir.join("first").exists() {
+                sleep(Duration::from_millis(10)).await;
+            }
+            if is_shutdown {
+                ending.supervisor.shutdown().await.unwrap();
+            }
+            let _ = over.send(());
+        };
+        let (worked, ()) = tokio::join!(worked, end);
+
+        let Worked::Done(Err(error)) = worked.unwrap() else {
+            panic!("it should have failed");
+        };
+        let why = "the step that it belongs to is over";
+        assert!(crate::error::describe(&error).contains(why), "{error}");
+        assert!(!dir.join("second").exists(), "{is_shutdown}");
+    }
+}
+
+/// Such as a filter of git that starts a helper. Nook makes a diff before each gate.
+#[tokio::test]
+async fn what_git_leaves_does_not_hold_up_the_gates_for_as_long_as_a_stop() {
+    let ending = Ending::new();
+    let printed = ending.home.path().join("printed");
+    std::fs::create_dir(&printed).unwrap();
+    let helper = ending.home.path().join("helper");
+    let repo = ending.repo.path().to_owned();
+    let runs = run_until_stopped();
+    let alias = format!(
+        "alias.leaves=!sh -c 'exec {runs}' > /dev/null 2>&1 & echo $! > '{}'",
+        helper.display()
+    );
+    let mut store = ending.fixture.open();
+    let begin = tokio::time::Instant::now();
+
+    let worked = git_step::run(
+        &ending.supervisor,
+        &mut store,
+        (ending.task.id, None),
+        LIMIT,
+        std::future::pending(),
+        printed,
+        move || crate::git::git(&repo, ["-c", &alias, "leaves"]).run(),
+    );
+    let worked = worked.await.unwrap();
+
+    assert!(matches!(worked, Worked::Done(Ok(()))));
+    // To stop it takes no time, and a stop would be waited for 20 s.
+    assert!(begin.elapsed() < Duration::from_secs(15));
+    let helper = std::fs::read_to_string(helper).unwrap();
+    assert!(!is_live_process(helper.trim().parse().unwrap()));
 }
 
 #[tokio::test]

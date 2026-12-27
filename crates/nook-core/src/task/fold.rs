@@ -151,11 +151,7 @@ impl Task {
                 self.checks_passed = Some(self.checks_passed != Some(false) && passed);
                 self.retries.note_result(result);
             }
-            Event::CommitRecorded(recorded) => {
-                self.update_conflict
-                    .take_if(|conflict| conflict.commit != recorded.commit);
-                self.commit = Some(recorded.commit.clone());
-            }
+            Event::CommitRecorded(recorded) => self.record_commit(&recorded.commit),
             Event::ChangesTaken(built_on) => {
                 self.earlier = { built_on.of.iter().cloned() }.map(Earlier::from).collect();
                 self.update_conflict = None;
@@ -215,6 +211,7 @@ impl Task {
             | Event::WorktreePrepared(_)
             | Event::AgentPrompted(_)
             | Event::AgentExtended(_)
+            | Event::AgentStarted(_)
             | Event::ChecksPlanned(_)
             | Event::SignalsFound(_)
             | Event::RiskJudged(_)
@@ -228,6 +225,12 @@ impl Task {
             | Event::UpdatePrepared(_)
             | Event::PromptAdded(_) => {}
         }
+    }
+
+    fn record_commit(&mut self, commit: &str) {
+        self.update_conflict
+            .take_if(|conflict| conflict.commit != commit);
+        self.commit = Some(commit.to_owned());
     }
 
     fn record_pull_request(&mut self, pull_request: &PullRequest) {

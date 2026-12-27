@@ -41,9 +41,11 @@ use crate::lock::{ProjectLock, lock_error};
 use crate::paths::NookDir;
 use crate::peer::Peer;
 use crate::project::ProjectName;
-use crate::recovery::recover;
+use crate::recovery::recover_within;
 use crate::room::{LOOK_AGAIN, Machine, Told};
 use crate::scheduler::{FOLLOW_INTERVAL, Scheduler};
+pub use crate::start_time::START_TIMEOUT;
+use crate::start_time::StartTime;
 use crate::supervisor::{GRACE, Supervisor};
 use crate::task::TaskId;
 use crate::usage::Asker;
@@ -215,23 +217,28 @@ impl Daemon {
     /// the lock is held cannot hit the default action and kill the process
     /// without a graceful shutdown.
     ///
-    /// With the lock held, the daemon loads the environment of the user's
+    /// With the lock held, the daemon first keeps its program, in which the steps
+    /// of the tasks start (see [`crate::launch`]), and refuses to start if that is
+    /// gone or is replaced right then. If it is there and cannot be kept, as on a full disk, the log says so,
+    /// and the daemon goes on with the path. Then it loads the environment of the user's
     /// login shell (see [`crate::environment`]) and refuses to start if that
     /// fails. Then it recovers the tasks that an earlier daemon left active
     /// (see [`crate::recovery`]) before it binds the socket, so no
     /// client sees them in a state that no daemon is driving. Then the data
     /// directory gets mode `0700`, a stale socket file is removed, and the new
     /// socket is bound with mode `0600`. Clients can connect once this
-    /// returns.
+    /// returns. Everything that this waits for shares one limit, which is
+    /// below the [`START_TIMEOUT`] of the clients.
     ///
     /// # Errors
     ///
     /// Returns [`Error::DaemonAlreadyRunning`] if another daemon runs. Also fails
     /// if a signal handler cannot be installed, if the lock file cannot be locked, if the
-    /// login shell gives no environment, if the project registry cannot be read, if the
+    /// program of the daemon is not there anymore, if the login shell gives no environment, if the project registry cannot be read, if the
     /// socket path is too long to bind, and if the directory or the socket cannot be set
     /// up.
     pub async fn start(nook: &NookDir) -> Result<Self, Error> {
+        let time = StartTime::begin();
         let install = |kind| {
             signal(kind).map_err(|error| Error::failed("could not install a signal handler", error))
         };
@@ -240,15 +247,16 @@ impl Daemon {
             install(SignalKind::interrupt())?,
         );
         let lock = take_lock(nook)?;
-        let environment = Environment::from_login_shell().await?;
-        let to_check = recover(nook).await?;
+        // What follows can take many seconds, in which an update can replace the program.
+        let supervisor = Arc::new(Supervisor::of_daemon(nook)?);
+        let environment = Environment::from_login_shell(time).await?;
+        let to_check = recover_within(nook, time).await?;
         let listener = bind_socket(nook)?;
         tracing::info!(
             dir = %nook.root().display(),
             pid = std::process::id(),
             "daemon started"
         );
-        let supervisor = Arc::new(Supervisor::new());
         let scheduler = Scheduler::new(nook.clone(), Arc::clone(&supervisor), environment.clone());
         Ok(Self {
             _lock: lock,

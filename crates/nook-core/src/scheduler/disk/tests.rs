@@ -232,6 +232,31 @@ async fn a_worktree_is_left_alone_while_its_task_runs_and_its_old_number_stays()
     assert!(due(&app, SHORTEST).await.is_empty());
 }
 
+/// The end of a run is recorded a moment before the run is over.
+#[tokio::test]
+async fn a_look_before_a_run_is_over_does_not_count_as_a_measure() {
+    let app = that_builds();
+    fs::write(app.home.path().join("go"), "").unwrap();
+    let task = app.run("wait").await;
+    let mut place = due(&app, Duration::ZERO).await.pop().unwrap();
+    // After such a one, the next measure would wait.
+    app.scheduler
+        .begin_change(&app.project, task.id)
+        .has_changed = true;
+    fs::remove_file(app.home.path().join("go")).unwrap();
+    let retry = app
+        .scheduler
+        .retry(app.project.clone(), task.id, None, None);
+    place.task.runs = retry.await.unwrap().runs;
+
+    measure_at(&app, &place);
+    fs::write(app.home.path().join("go"), "").unwrap();
+    let ended = app.end(task.id).await;
+
+    assert_eq!(ended.runs, place.task.runs);
+    assert_eq!(measure_after(&app, Duration::ZERO).await, [task.id]);
+}
+
 /// As if the disk were full, so that all output that nobody uses goes.
 async fn reclaim(app: &App) {
     let reclaim = |this: &Scheduler| this.reclaim_until(|| false);

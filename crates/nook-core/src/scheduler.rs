@@ -177,6 +177,8 @@ struct Inner {
     changed_by_nook: Notify,
     /// What was added up of them last, for all who want to know.
     added: disk::AllAdded,
+    /// Locked while somebody looks at [what Nook keeps](Scheduler::look_at_kept) of tasks.
+    kept_look: Mutex<()>,
     #[cfg(test)]
     times_added: std::sync::atomic::AtomicUsize,
 }
@@ -307,6 +309,7 @@ impl Scheduler {
             measures: watch::Sender::default(),
             changed_by_nook: Notify::new(),
             added: disk::AllAdded::default(),
+            kept_look: Mutex::default(),
             #[cfg(test)]
             times_added: std::sync::atomic::AtomicUsize::default(),
         }))

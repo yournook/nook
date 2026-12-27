@@ -251,6 +251,26 @@ async fn a_measure_ends_at_once_when_a_teardown_begins_and_the_next_one_waits() 
     assert!(is_measured(&app, task.id));
 }
 
+/// Such as when Nook cannot move output away and puts it back.
+#[tokio::test]
+async fn a_measure_that_a_change_of_nothing_ended_is_made_again_at_once() {
+    let app = that_builds();
+    let task = app.run("build").await;
+    // Only after such a one does the next measure wait.
+    app.scheduler
+        .begin_change(&app.project, task.id)
+        .has_changed = true;
+    let place = due(&app, Duration::ZERO).await.pop().unwrap();
+    app.scheduler.measure_now(&app.project, &place, &mut || {
+        drop(app.scheduler.begin_change(&app.project, task.id));
+        true
+    });
+    assert!(!is_measured(&app, task.id));
+
+    assert_eq!(measure_after(&app, Duration::ZERO).await, [task.id]);
+    assert!(is_measured(&app, task.id));
+}
+
 #[tokio::test]
 async fn a_worktree_is_not_due_while_nook_changes_it_and_the_end_of_that_wakes_the_look() {
     let app = that_builds();

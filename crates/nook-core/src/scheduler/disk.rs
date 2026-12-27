@@ -54,7 +54,7 @@ use crate::Error;
 use crate::config::{LoadedConfig, load_project};
 use crate::disk_use::{DiskUse, ProjectDiskUse, TaskDisk, WorktreesDisk};
 use crate::error::describe;
-use crate::event::Event;
+use crate::event::{Event, RecordedEvent};
 use crate::prepared::normalized;
 use crate::project::{Project, ProjectName, Registry};
 use crate::store::EventStore;
@@ -149,7 +149,7 @@ struct Changes {
 pub(super) struct Added {
     /// [`Measures::revision`] and the last event as of then.
     revision: u64,
-    seq: u64,
+    last: Option<RecordedEvent>,
     disk: Arc<WorktreesDisk>,
 }
 
@@ -169,6 +169,21 @@ pub(crate) fn moves_worktree(event: &Event) -> bool {
     }
 }
 
+/// The events in `store` since the `last` one that was looked at, at most [`FEW_EVENTS`]. `None` if
+/// they cannot be read or that one is not there, as in a new database that has taken the place of
+/// another one.
+fn events_since(store: &EventStore, last: Option<&RecordedEvent>) -> Option<Vec<RecordedEvent>> {
+    let Some(last) = last else {
+        return store.events_after(0, FEW_EVENTS).ok();
+    };
+    let mut events = store.events_after(last.seq - 1, FEW_EVENTS + 1).ok()?;
+    if events.first() != Some(last) {
+        return None;
+    }
+    events.remove(0);
+    Some(events)
+}
+
 /// Nook changes files in a worktree until this is dropped.
 pub(super) struct Changing<'a> {
     scheduler: &'a Scheduler,
@@ -181,10 +196,14 @@ impl Drop for Changing<'_> {
     fn drop(&mut self) {
         self.scheduler.change_measures(|measures| {
             measures.change(&self.key, |measures| {
-                let changes = measures.changes.entry(self.key.clone());
-                changes.or_default().ended += 1;
+                let has_number = measures.last.contains_key(&self.key);
+                let changes = measures.changes.entry(self.key.clone()).or_default();
+                changes.ended += 1;
                 if self.has_changed {
                     measures.last.remove(&self.key);
+                } else if !has_number {
+                    // This can have ended a measure, and the next one need not wait because of that.
+                    changes.replaced = None;
                 }
             });
         });
@@ -530,6 +549,13 @@ impl Scheduler {
         go_on: &mut dyn FnMut() -> bool,
     ) -> bool {
         let task = &at.task;
+        // It fails once the daemon stops.
+        let is_over = || self.is_over(project, task.id).unwrap_or(false);
+        // The end of a run is recorded a moment before the run is over, which wakes the look again.
+        // Nothing may count as a measure until then.
+        if !is_over() {
+            return false;
+        }
         let key = (project.clone(), task.id);
         let measured_at = SystemTime::now();
         let changed = self.change_measures(|measures| {
@@ -546,8 +572,6 @@ impl Scheduler {
             return false;
         };
         let counts = || self.0.measures.borrow().changed(&key) == Some(changed);
-        // It fails once the daemon stops.
-        let is_over = || self.is_over(project, task.id).unwrap_or(false);
         let mut may_go_on = || go_on() && counts() && is_over();
         let mut pace = Pace::new(BURST, &mut may_go_on);
         let outputs = self.outputs(project, task, &mut pace).inspect_err(|error| {
@@ -660,6 +684,12 @@ impl Scheduler {
     /// Looks at what Nook keeps of the tasks of `project`, and tells whoever follows it if that has
     /// changed. To be called after everything that can move something there or remove it.
     pub(super) fn look_at_kept(&self, project: &ProjectName) {
+        // Or what somebody else has read before this could be stored after it.
+        let _alone = self
+            .0
+            .kept_look
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
         // It is where the database is, and not on the disk of a worktree, which can be away.
         let kept = task_dir::kept_of_all(&self.0.nook, project);
         self.change_measures(|measures| measures.keep(project, kept));
@@ -717,24 +747,29 @@ impl Scheduler {
         // Whoever comes meanwhile waits for this one.
         let mut added = added.lock().unwrap_or_else(PoisonError::into_inner);
         // Before anything is read, so that what changes meanwhile makes this one old.
-        let revision = self.0.measures.borrow().revision(project);
+        let revision = || self.0.measures.borrow().revision(project);
         let store = self.open_store(project)?;
         if let Some(added) = &mut *added
-            && added.revision == revision
-            && let Ok(events) = store.events_after(added.seq, FEW_EVENTS)
+            && added.revision == revision()
+            && let Some(mut events) = events_since(&store, added.last.as_ref())
             && events.len() < FEW_EVENTS
             && !events
                 .iter()
                 .any(|recorded| moves_worktree(&recorded.event))
         {
-            added.seq = events.last().map_or(added.seq, |last| last.seq);
+            added.last = events.pop().or(added.last.take());
             return Ok(Arc::clone(&added.disk));
         }
-        let seq = store.last_seq()?;
+        // What is added up has to be what the revision is about.
+        self.look_at_kept(project);
+        let revision = revision();
+        // Without the last event, because it cannot be read, all is added up again the next time.
+        let before = store.last_seq()?.checked_sub(1);
+        let last = before.and_then(|before| store.events_after(before, 1).ok()?.pop());
         let disk = Arc::new(self.add_up(project, with_worktree(&store)?));
         *added = Some(Added {
             revision,
-            seq,
+            last,
             disk: Arc::clone(&disk),
         });
         Ok(disk)
@@ -752,7 +787,8 @@ impl Scheduler {
                 tasks.insert(task.id, known);
             }
         }
-        for (id, kept) in task_dir::kept_of_all(&self.0.nook, project) {
+        let kept = self.0.measures.borrow().kept.get(project).cloned();
+        for (id, kept) in kept.unwrap_or_default() {
             let task = tasks.entry(id).or_insert_with(|| TaskDisk::unknown(id));
             task.kept_output = kept;
         }

@@ -1,5 +1,7 @@
 //! Tests of what a client that follows a project is told about its worktrees.
 
+use std::slice;
+
 use tokio::time::{pause, resume};
 
 use super::*;
@@ -327,6 +329,71 @@ async fn output_that_nook_moves_away_later_is_told_whoever_does_it() {
         due(&app, Duration::ZERO).await;
         assert!(!measures.has_changed().unwrap(), "{way}");
     }
+}
+
+/// Such as when the daemon starts and the first look has not come to this project yet.
+#[tokio::test]
+async fn output_that_is_told_before_the_first_look_is_told_to_be_gone_too() {
+    let app = that_builds();
+    let task = app.run("build").await;
+    let own = task_dir::create(&app.nook, &app.project, task.id).unwrap();
+    let place = own.with_added_extension("kept").join("1");
+    fs::create_dir_all(&place).unwrap();
+    let (mut client, disk) = follow(&app, None).await;
+    assert_eq!(disk.of(task.id).kept_output, slice::from_ref(&place));
+    assert!(is_silent(&mut client).await);
+
+    fs::remove_dir_all(&place).unwrap();
+    let details = app.scheduler.task_details(&app.project, task.id);
+    assert_eq!(details.await.unwrap().kept_output, Vec::<PathBuf>::new());
+
+    assert_eq!(next_disk(&mut client).await.tasks, []);
+}
+
+/// Or one that has read the disk before another one could store what it saw after that.
+#[tokio::test]
+async fn one_look_at_what_nook_keeps_waits_for_the_other() {
+    let app = that_builds();
+    let id = TaskId::new(1).unwrap();
+    let own = task_dir::create(&app.nook, &app.project, id).unwrap();
+    let first = app.scheduler.0.kept_look.lock().unwrap();
+    let (scheduler, project) = (app.scheduler.clone(), app.project.clone());
+    let second = std::thread::spawn(move || scheduler.look_at_kept(&project));
+    // Long enough for one that does not wait. One that does passes on every machine.
+    std::thread::sleep(Duration::from_millis(100));
+    let place = own.with_added_extension("kept").join("1");
+    fs::create_dir_all(&place).unwrap();
+    drop(first);
+    second.join().unwrap();
+
+    let measures = app.scheduler.0.measures.borrow();
+    assert_eq!(measures.kept[&app.project], [(id, vec![place])]);
+}
+
+#[tokio::test]
+async fn the_events_of_another_database_are_not_those_since_the_last_sum() {
+    let apps = [that_builds(), that_builds()];
+    let stores = apps.each_ref().map(|app| {
+        app.scheduler
+            .open_store(&app.project)
+            .expect("there is a database")
+    });
+    for app in &apps {
+        app.run("build").await;
+    }
+    let [events, others] = stores.each_ref().map(|it| it.events_after(0, 100).unwrap());
+    let seqs = |events: &[RecordedEvent]| -> Vec<u64> { events.iter().map(|it| it.seq).collect() };
+    let since = |last| events_since(&stores[0], last).map(|events| seqs(&events));
+
+    assert_eq!(since(None), Some(seqs(&events)));
+    assert_eq!(since(Some(&events[1])), Some(seqs(&events[2..])));
+    assert_eq!(since(events.last()), Some(vec![]));
+    assert_eq!(since(Some(&others[1])), None);
+    let beyond = RecordedEvent {
+        seq: 1_000,
+        ..others[1].clone()
+    };
+    assert_eq!(since(Some(&beyond)), None, "the new one is shorter");
 }
 
 /// Nobody has looked at the disk since, but the events say it.

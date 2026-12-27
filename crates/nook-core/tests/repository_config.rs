@@ -148,7 +148,7 @@ fn every_crate_that_starts_git_is_tested_with_the_oldest_one() {
 
 /// Otherwise nobody would find out that no test notices wrong code in there.
 #[test]
-fn the_mutation_tests_leave_out_only_files_that_linux_does_not_compile() {
+fn the_mutation_tests_leave_out_only_what_cannot_be_tried() {
     let read = |path: &Path| fs::read_to_string(root().join(path)).expect("the file exists");
     let script = read(Path::new("scripts/mutants.sh"));
     let words: Vec<_> = script.split_whitespace().collect();
@@ -156,7 +156,18 @@ fn the_mutation_tests_leave_out_only_files_that_linux_does_not_compile() {
     let left_out: Vec<_> = left_out.map(|pair| Path::new(pair[1])).collect();
     assert_ne!(left_out.len(), 0, "the script leaves out nothing");
     assert!(!script.contains("--exclude="), "{script}");
-    assert!(!script.contains("--exclude-re"), "{script}");
+    // A test notices each of these. But it then kills every process of the user, and the run too.
+    let patterns = script.lines().map(str::trim);
+    let patterns: Vec<_> = patterns
+        .filter(|line| line.contains("--exclude-re"))
+        .collect();
+    assert_eq!(
+        patterns,
+        [
+            r"--exclude-re 'replace ProcessGroup::(has|reaches) -> bool with true' \",
+            r"--exclude-re 'replace == with != in ProcessGroup::(has|reaches)' \",
+        ]
+    );
     for file in left_out {
         assert!(root().join(file).is_file(), "{}", file.display());
         // `left/macos.rs` is a module of `left.rs`, and `src/locked.rs` one of `src/lib.rs`.

@@ -323,3 +323,16 @@ async fn terminate_kills_a_group_that_ignores_sigterm() {
     assert!(start.elapsed() >= Duration::from_millis(200));
     assert_eq!(live_processes_in_group(pgid), Vec::<u32>::new());
 }
+
+/// The directory for temporary files of whoever started the daemon can go long before it does.
+#[test]
+fn the_steps_of_a_daemon_have_their_pipe_in_the_directory_of_nook() {
+    let home = nook_test_support::TempHome::new();
+    let nook = crate::paths::NookDir::new(home.nook_dir());
+    std::fs::create_dir_all(nook.root()).unwrap();
+    assert_eq!(
+        Supervisor::of_daemon(&nook).unwrap().pipe,
+        nook.trace_pipe()
+    );
+    assert_ne!(Supervisor::new().pipe, nook.trace_pipe());
+}

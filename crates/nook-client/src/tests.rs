@@ -109,6 +109,24 @@ fn a_daemon_that_is_not_ready_in_time_is_told_from_none() {
     assert_eq!(error.to_string(), starts);
 }
 
+/// To try again would not help.
+#[test]
+fn a_daemon_that_answers_with_nonsense_is_not_one_that_still_starts() {
+    let home = nook_test_support::TempHome::new();
+    let nook = NookDir::new(home.nook_dir());
+    nook.create().unwrap();
+    let socket = std::os::unix::net::UnixListener::bind(nook.socket()).unwrap();
+    let daemon = std::thread::spawn(move || {
+        let (mut client, _) = socket.accept().unwrap();
+        std::io::Write::write_all(&mut client, b"nonsense\n").unwrap();
+        // Until the client has read it and goes.
+        let _ = std::io::Read::read_to_end(&mut client, &mut Vec::new());
+    });
+    let error = connect_within(&nook, START_TIMEOUT).err().unwrap();
+    assert_eq!(error.to_string(), "the handshake with the daemon failed");
+    daemon.join().unwrap();
+}
+
 #[test]
 fn a_daemon_that_closed_before_the_timeout_is_set_is_stopping() {
     let (client, daemon) = UnixStream::pair().expect("a pair of sockets should open");

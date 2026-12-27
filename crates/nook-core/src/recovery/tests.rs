@@ -111,6 +111,29 @@ fn the_boot_id_is_stable_within_a_boot() {
     assert_eq!(boot_id().unwrap(), id);
 }
 
+/// They are large in a large repository.
+#[tokio::test]
+async fn what_git_needed_only_while_a_task_was_active_is_deleted() {
+    let home = TempHome::new();
+    let (nook, store) = running_task(&home, of_another_boot());
+    let project = "app".parse().unwrap();
+    let id = store.tasks().unwrap()[0].id;
+    let index = nook.task_index(&project, id);
+    let changes = nook.changes_index(&project, id);
+    let objects = nook.changes_objects(&project, id);
+    std::fs::create_dir_all(objects.join("ab")).unwrap();
+    for file in [&index, &changes] {
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(file, "x").unwrap();
+    }
+
+    recover(&nook).await.unwrap();
+
+    for path in [index, changes, objects] {
+        assert!(!path.exists(), "{}", path.display());
+    }
+}
+
 #[tokio::test]
 async fn a_group_of_this_boot_is_stopped() {
     let home = TempHome::new();

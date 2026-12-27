@@ -280,9 +280,12 @@ fn failed_gates(details: &TaskDetails) -> impl Iterator<Item = &CheckReport> {
 /// Where several checks have one name, each says its job. After a rerun that is another one, and
 /// then the user looks again: what failed can be another check of that name.
 fn are_the_same(found: &[Fault], confirmed: &[Fault]) -> bool {
-    let times = |faults: &[Fault], fault| faults.iter().filter(|&it| it == fault).count();
-    found.len() == confirmed.len() && { found.iter() }
-        .all(|fault| times(found, fault) == times(confirmed, fault))
+    let mut left = confirmed.to_vec();
+    let all_confirmed = found.iter().all(|fault| {
+        let at = left.iter().position(|it| it == fault);
+        at.map(|at| left.swap_remove(at)).is_some()
+    });
+    all_confirmed && left.is_empty()
 }
 
 /// Fails unless `confirmed` is what is wrong with the task of `details`.

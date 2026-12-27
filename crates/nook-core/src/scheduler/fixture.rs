@@ -1,16 +1,20 @@
 //! What the tests of the scheduler with one project share.
 
 use std::fs;
+use std::os::unix::fs::symlink;
 use std::sync::Arc;
 use std::time::Duration;
 
-use nook_test_support::{TempHome, TestRepo, wait_until_written};
+use nook_test_support::{TempHome, TestRepo, wait_until, wait_until_written};
 use rustix::process::{Pid, test_kill_process};
 use tokio::sync::watch;
 use tokio::time::{sleep, timeout};
 
+use crate::branch::BranchName;
 use crate::changes;
 use crate::engine::Engine;
+use crate::event::TaskCreated;
+use crate::logging::logged;
 use crate::paths::NookDir;
 use crate::peer::Peer;
 use crate::project::ProjectName;
@@ -22,6 +26,7 @@ use crate::store::EventStore;
 use crate::supervisor::Supervisor;
 use crate::task::{Task, TaskId, TaskState};
 use crate::terminal;
+use crate::transition::Trigger;
 
 /// How long something may take on a slow computer.
 pub(super) const DEADLINE: Duration = Duration::from_secs(60);
@@ -65,7 +70,27 @@ impl App {
     }
 
     pub(super) fn open_store(&self) -> EventStore {
-        EventStore::open(&self.nook, &self.project).unwrap()
+        EventStore::create(&self.nook, &self.project).unwrap()
+    }
+
+    /// Checks that `ask`, which creates the first task, has opened the store before it waits for
+    /// `running`. All projects share that, so a disk that does not answer would hold up the others.
+    pub(super) fn opens_the_store_before_it_locks(&self, ask: impl FnOnce(&Scheduler) + Send) {
+        let runtime = tokio::runtime::Handle::current();
+        std::thread::scope(|threads| {
+            let locked = self.scheduler.running();
+            let asks = threads.spawn(move || {
+                let _runtime = runtime.enter();
+                ask(&self.scheduler);
+            });
+            let database = self.nook.database(&self.project);
+            wait_until(DEADLINE, || {
+                database.exists().then_some(()).ok_or("nothing is opened")
+            });
+            assert!(!asks.is_finished(), "a task needs the lock");
+            drop(locked);
+            asks.join().unwrap();
+        });
     }
 
     /// A task for the agent, which nobody has asked for yet.
@@ -168,6 +193,51 @@ pub(super) async fn that_leaves(place: &str) -> (App, Task, Pid) {
     let pid = Pid::from_raw(pid.parse().unwrap()).unwrap();
     test_kill_process(pid).expect("it runs");
     (app, task, pid)
+}
+
+/// Records that the first task of `project` is queued for the agent `fake`, and starts nothing.
+pub(super) fn queue_task(nook: &NookDir, project: &ProjectName) -> TaskId {
+    let mut store = EventStore::create(nook, project).unwrap();
+    let queued = store.create_task(|id| {
+        let branch = BranchName::for_task(id);
+        let worktree = nook.task_worktree(project, &branch);
+        let branch = branch.as_str().to_owned();
+        TaskCreated::new(Trigger::RunAtLimit, branch, worktree, "queued".to_owned())
+            .unwrap()
+            .with_agent("fake".to_owned())
+            .with_prompt("b1".to_owned())
+    });
+    queued.unwrap().id
+}
+
+/// Does `rounds` while the disk is away to which a link leads that is the directory of `project`:
+/// first its place is left as an empty directory, then that is gone too. Fails if one of them made
+/// something there. The disk is back afterwards.
+pub(super) fn while_disk_is_away(nook: &NookDir, project: &ProjectName, mut rounds: impl FnMut()) {
+    let link = nook.project_dir(project);
+    let [aside, place] = ["aside", "place"].map(|name| nook.root().join(name));
+    fs::rename(&link, &aside).unwrap();
+    fs::create_dir(&place).unwrap();
+    symlink(&place, &link).unwrap();
+    rounds();
+    fs::remove_dir(&place).expect("nothing was made there");
+    rounds();
+    assert!(!place.exists());
+    fs::remove_file(&link).unwrap();
+    fs::rename(&aside, &link).unwrap();
+}
+
+/// Checks that a `round` in the background leaves `project` alone while its disk is away, and that
+/// the log says why once for all rounds.
+pub(super) fn leaves_alone(nook: &NookDir, project: &ProjectName, round: impl Fn()) {
+    while_disk_is_away(nook, project, || {
+        let ((), log) = logged(|| (0..3).for_each(|_| round()));
+        assert_eq!(log.lines().count(), 1, "{log}");
+        assert!(log.contains("nothing is done for the project"), "{log}");
+        assert!(log.contains("or delete the link"), "{log}");
+    });
+    let ((), log) = logged(round);
+    assert!(!log.contains("WARN"), "the disk is back: {log}");
 }
 
 /// Whether the one that looks for what was left behind was woken since this was asked last.

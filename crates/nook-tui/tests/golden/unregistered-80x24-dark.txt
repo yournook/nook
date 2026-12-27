@@ -20,7 +20,7 @@
 
 
 
- shop is not in nook. w and then n adds it.
+ shop is not in nook. ctrl+p and then n adds it.
   space keys   enter open   a approve   r reject   i talk   c recheck   D drop
 --- styles
 0:0-0 on panel
@@ -221,12 +221,12 @@
 22:9-11 green bold
 22:13-14 green bold
 22:16-20 green bold
-22:22-22 green bold
-22:24-26 green bold
-22:28-31 green bold
-22:33-33 green bold
-22:35-38 green bold
-22:40-42 green bold
+22:22-27 green bold
+22:29-31 green bold
+22:33-36 green bold
+22:38-38 green bold
+22:40-43 green bold
+22:45-47 green bold
 23:0-0 on panel
 23:1-1 on surface
 23:2-6 yellow on surface bold

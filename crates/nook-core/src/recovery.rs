@@ -133,25 +133,23 @@ async fn recover_in_boot(
     let mut projects = Vec::new();
     for project in Registry::load(nook)?.projects() {
         let trial = nook.trial(&project.name);
-        if trial.database(&project.name).exists() {
-            match find_orphans(&trial, &project, |_| Whose::Trial, boot) {
-                Ok(found) => trials.push(found),
-                Err(error) => tracing::error!(
-                    project = project.name.as_str(),
-                    %error,
-                    "could not find the processes of a trial"
-                ),
-            }
+        match find_orphans(&trial, &project, |_| Whose::Trial, boot) {
+            Ok(found) => trials.push(found),
+            Err(error) => tracing::error!(
+                project = project.name.as_str(),
+                error = describe(&error),
+                "could not find the processes of a trial"
+            ),
         }
-        projects.push(project.clone());
-        if !nook.database(&project.name).exists() {
-            continue;
+        // What a trial left is noted beside the database, so not while nobody can tell where that is.
+        if nook.has_database(&project.name).is_ok() {
+            projects.push(project.clone());
         }
         match find_orphans(nook, &project, Whose::Task, boot) {
             Ok(found) => orphans.push(found),
             Err(error) => tracing::error!(
                 project = project.name.as_str(),
-                %error,
+                error = describe(&error),
                 "could not recover the project"
             ),
         }

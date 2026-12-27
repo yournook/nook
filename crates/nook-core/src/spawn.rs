@@ -9,11 +9,6 @@
 //! Clippy refuses every other way to start a process in this crate, see
 //! `clippy.toml`. One that starts outside the lock could inherit any pipe.
 
-#![allow(
-    clippy::disallowed_methods,
-    reason = "the functions here hold the lock"
-)]
-
 use std::io::{self, PipeReader, PipeWriter};
 use std::os::fd::OwnedFd;
 use std::os::unix::net::UnixStream;
@@ -43,12 +38,14 @@ fn starting() -> MutexGuard<'static, ()> {
 use nook_test_support::starting;
 
 /// Starts `command`.
+#[expect(clippy::disallowed_methods, reason = "it holds the lock")]
 pub(crate) fn spawn(command: &mut tokio::process::Command) -> io::Result<tokio::process::Child> {
     let _starting = starting();
     command.spawn()
 }
 
 /// Starts `command` where the caller may block.
+#[expect(clippy::disallowed_methods, reason = "it holds the lock")]
 pub(crate) fn spawn_blocking(
     command: &mut std::process::Command,
 ) -> io::Result<std::process::Child> {
@@ -131,6 +128,7 @@ fn start_leader(
     let writer = fcntl_dupfd_cloexec(&writer, 10)?;
     // Under the lock, only this process can inherit it.
     fcntl_setfd(&writer, FdFlags::empty())?;
+    #[expect(clippy::disallowed_methods, reason = "the caller holds the lock")]
     let child = if let Some(terminal) = terminal {
         // The new session is a new process group already. Asking for both fails.
         let mut command = pty_process::Command::from(command);

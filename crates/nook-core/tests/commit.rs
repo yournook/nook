@@ -53,7 +53,7 @@ impl Fixture {
         repo.commit("initial commit");
         let nook = NookDir::new(home.nook_dir());
         let project: ProjectName = "app".parse().unwrap();
-        let mut store = EventStore::open(&nook, &project).unwrap();
+        let mut store = EventStore::create(&nook, &project).unwrap();
         let task = store
             .create_task(|id| {
                 let branch = BranchName::for_task(id);

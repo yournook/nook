@@ -33,7 +33,7 @@ async fn a_client_hears_how_far_the_issues_are_read_whenever_that_changes() {
     let mut client = scheduler.subscribe(project.clone(), None).await.unwrap();
     assert!(next(&mut client).await.contains(&told(None)));
 
-    let mut store = scheduler.open_store(&project).unwrap();
+    let mut store = scheduler.0.stores.create(&project).unwrap();
     store.save_issues(&sample_sync(), []).unwrap();
     assert_eq!(next(&mut client).await, [told(Some(sample_sync()))]);
     let mut resumed = scheduler.subscribe(project, Some(0)).await.unwrap();

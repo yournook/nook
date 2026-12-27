@@ -39,7 +39,7 @@ impl Fixture {
         let repo = TestRepo::init(home.path().join("repo"));
         repo.git(&["remote", "add", "origin", FakeGitHub::URL]);
         let nook = NookDir::new(home.nook_dir());
-        let mut store = EventStore::open(&nook, &"app".parse().unwrap()).unwrap();
+        let mut store = EventStore::create(&nook, &"app".parse().unwrap()).unwrap();
         let id = store
             .create_task(|_| TaskCreated {
                 branch: "nook/1".to_owned(),

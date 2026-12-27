@@ -107,7 +107,7 @@ impl Fixture {
     /// one that starts ends the active tasks and starts the queued ones.
     fn record(&self, task: Recorded) -> TaskId {
         let nook = NookDir::new(self.home.nook_dir());
-        let mut store = EventStore::open(&nook, &project()).expect("the store should open");
+        let mut store = EventStore::create(&nook, &project()).expect("the store should open");
         let after = task.after.iter().copied().filter_map(TaskId::new).collect();
         let id = store
             .create_task(|id| {

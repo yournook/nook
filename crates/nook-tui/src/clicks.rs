@@ -336,7 +336,10 @@ fn a_click_on_a_long_board_is_not_for_what_is_scrolled_away() {
 
 #[test]
 fn a_click_beside_the_list_of_projects_gives_the_board_the_keys() {
-    map("projects", after(|_| four_projects(Scheme::Plain), "w"));
+    map(
+        "projects",
+        after(|_| four_projects(Scheme::Plain), "\u{10}"),
+    );
 }
 
 #[test]
@@ -344,7 +347,7 @@ fn a_click_on_a_group_is_for_its_board_its_mark_or_the_card_that_is_drawn_there(
     map_of("group-board", &[(80, 24)], state_of, |size| {
         shop_board(Scheme::Plain, size)
     });
-    let list = |size| after(|size| shop_board(Scheme::Plain, size), "w")(size);
+    let list = |size| after(|size| shop_board(Scheme::Plain, size), "\u{10}")(size);
     map_of("group-list", &[(80, 24), (120, 34)], state_of, list);
 }
 

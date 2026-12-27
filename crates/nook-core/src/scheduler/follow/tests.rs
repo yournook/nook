@@ -196,7 +196,7 @@ impl Fixture {
     }
 
     fn store(&self) -> EventStore {
-        EventStore::open(&NookDir::new(self.home.nook_dir()), &project()).unwrap()
+        EventStore::create(&NookDir::new(self.home.nook_dir()), &project()).unwrap()
     }
 
     fn task(&self) -> Task {

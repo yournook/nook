@@ -453,7 +453,7 @@ fn a_project_is_added_tried_and_renamed_on_another_machine() {
     let terminal = fixture.terminal();
     terminal.wait_for_text(LONG, "No open tasks.");
 
-    terminal.send(b"w");
+    terminal.send(b"\x10");
     terminal.send(b"n");
     // The home is that of the daemon.
     terminal.wait_for_text(LONG, "~/code/shop");
@@ -470,7 +470,7 @@ fn a_project_is_added_tried_and_renamed_on_another_machine() {
     terminal.wait_for_text(LONG, "What does not pass now fails in every task");
     terminal.esc_until_gone(LONG, "a warning");
 
-    terminal.send(b"w");
+    terminal.send(b"\x10");
     terminal.send(b"e");
     terminal.wait_for_text(LONG, "Project shop");
     terminal.send(b"s\r");

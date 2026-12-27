@@ -5,6 +5,7 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use crate::app::{App, Bottom};
 use crate::asker::{Ask, Then, Want};
 use crate::input::LETTER_HINT;
+use crate::terminal::Keyboard;
 use crate::theme::Hue;
 
 /// Where the documentation is. It is on GitHub until the website has pages of its own.
@@ -30,6 +31,15 @@ pub(crate) struct Meaning {
     pub(crate) term: &'static str,
     pub(crate) text: &'static str,
     pub(crate) hue: Hue,
+    /// Whether it is a key that only a terminal with exact keys reports.
+    needs_exact_keys: bool,
+}
+
+impl Meaning {
+    /// Whether it is so in a terminal with `keyboard`.
+    pub(crate) fn holds_for(&self, keyboard: Keyboard) -> bool {
+        !self.needs_exact_keys || keyboard == Keyboard::Exact
+    }
 }
 
 /// What the help has about a topic. All of it has to fit into a terminal of 80 columns
@@ -48,7 +58,19 @@ const fn says(term: &'static str, text: &'static str) -> Meaning {
 }
 
 const fn colored(term: &'static str, text: &'static str, hue: Hue) -> Meaning {
-    Meaning { term, text, hue }
+    Meaning {
+        term,
+        text,
+        hue,
+        needs_exact_keys: false,
+    }
+}
+
+const fn says_with_exact_keys(term: &'static str, text: &'static str) -> Meaning {
+    Meaning {
+        needs_exact_keys: true,
+        ..says(term, text)
+    }
 }
 
 const COLUMNS: Page = Page {
@@ -87,13 +109,14 @@ const PROJECTS: Page = Page {
             colored("■", "Stopped. Nothing starts in it.", Hue::Yellow),
         ],
         &[
-            says("w", "Goes to the list, or back."),
+            says("ctrl+p", "Goes to the list, or back."),
             says("1-9", "In the list: goes to that number."),
+            says_with_exact_keys("ctrl+1-9", "The same, also from the board."),
             says("b", "Hides the list, or shows it."),
             says("n +", "In the list: adds a repository."),
             says("e", "In the list: its name, its group."),
             says("s", "In the list: stops or starts it."),
-            says("D", "In the list: removes the project. Nothing is deleted."),
+            says("D", "Removes it there. Deletes nothing."),
         ],
     ],
 };

@@ -56,6 +56,7 @@ use crate::error::describe;
 use crate::event::{HeardOfRefs, RefChange, RefsChanged, RefsRead, StateChanged};
 use crate::git::{git, without_logins};
 use crate::lock::ProjectLock;
+use crate::paths::is_there;
 use crate::stop::StoppedBy;
 use crate::store::EventStore;
 use crate::task::{Task, TaskId, TaskState};
@@ -437,7 +438,7 @@ fn read_settings(common: &Path, own: &Path) -> Result<BTreeMap<String, String>, 
         ("config.worktree", common.join("config.worktree")),
         (WORKTREE_CONFIG, own.join("config.worktree")),
     ] {
-        if !path.exists() {
+        if !is_there(&path)? {
             continue;
         }
         let name = path.to_str().ok_or_else(|| Error::non_utf8_path(&path))?;

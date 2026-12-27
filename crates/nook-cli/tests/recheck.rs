@@ -165,7 +165,7 @@ impl Fixture {
     }
 
     fn store(&self) -> EventStore {
-        EventStore::open(&NookDir::new(self.home.nook_dir()), &project())
+        EventStore::create(&NookDir::new(self.home.nook_dir()), &project())
             .expect("the store should open")
     }
 

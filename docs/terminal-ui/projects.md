@@ -2,11 +2,11 @@
 
 The list of projects shows every project that is registered on this computer, or on [the machine that you named with `--host`](another-machine.md), in the order in which you added them, and how many of its tasks need you (`?`), work (`▸`), wait for a slot or for other tasks (`·`), and are ready (`✓`). Nook follows all of them, whichever board you look at.
 
-The number of tasks that need you has a background while it is not zero. `●` is in front of a project in which a task began to need you since you last had its board open. Opening the board removes it. Moving past the project in the list does not. Tasks that already waited when you started `nook` do not get it. `■` after the name says that the project is [stopped](#stopping).
+The number of tasks that need you has a background while it is not zero. `●` is in front of a project in which a task began to need you since you last had its board open. Opening the board removes it. Moving past the project in the list does not, and neither does the board of its [group](groups.md) while you type the second digit of a number with `ctrl`. Tasks that already waited when you started `nook` do not get it. `■` after the name says that the project is [stopped](#stopping).
 
-From 118 columns on, the list is beside the board, and `b` hides it. In a narrower terminal `w` opens it over the board. While the list is hidden, the first row says how many tasks need you in the other projects, for example `●+2 elsewhere`.
+From 118 columns on, the list is beside the board, and `b` hides it. In a narrower terminal `ctrl+p` opens it over the board. While the list is hidden, the first row says how many tasks need you in the other projects, for example `●+2 elsewhere`.
 
-Either the board or the list has the keys. The other one steps back: the board fades, or the edge of the list is gray. While the list has the keys, they only manage projects and never do anything to a task.
+Either the board or the list has the keys. The other one steps back: the board fades, or the edge of the list is gray. While the list has the keys, they only manage projects and never do anything to a task. `ctrl+p` goes from the board to the list, and back. On the board, `h` in the first column goes to the list too.
 
 | Key | What it does |
 |---|---|
@@ -14,8 +14,9 @@ Either the board or the list has the keys. The other one steps back: the board f
 | `gg`, `G`, `home`, `end` | Shows the board of the first or the last project |
 | `enter`, `l`, `right` | Goes to the board that is shown |
 | `1` to `9` | Shows the board of the project with that number. `enter` goes to it. A project in a [group](groups.md) has two digits |
+| `ctrl+1` to `ctrl+9` | The same, also from the board, [if your terminal reports these keys](../terminal-ui.md#what-depends-on-the-terminal) |
 | `ctrl+j`, `ctrl+k` | The same as `j` and `k`, also from the board |
-| `esc`, `w`, `h`, `left` | Goes back to the project from before |
+| `esc`, `ctrl+p`, `h`, `left` | Goes back to the project from before |
 | `n` | Adds a project |
 | `e` | Changes the name and the [group](groups.md) of the project on the screen, and says what its worktrees take [on the disk](disk.md) |
 | `z` | Hides the projects of a group, or lists them again |
@@ -39,6 +40,8 @@ Nook reads `nook.toml` only from the default branch and does not commit it, beca
 **Removing.** Nook no longer shows the project and runs no tasks in it. Nothing is deleted, and when you add the repository again, its tasks are back. A project with a task that waits, is queued, runs, or is being pushed is not removed, and the dialog says which task it is.
 
 **A database that cannot be read.** Nook refuses a `nook.db` that is damaged, from another program, or from an older version of Nook, and never changes or deletes it. It cannot convert one from an older version. The error names the directory of the project in `~/.nook/projects` to move away or delete, after `nook daemon stop`. The directory also holds the logs of the tasks. Nook then starts again with task 1: it knows none of the old tasks and does not follow their pull requests, but their branches, worktrees, and pull requests stay. A new task ends in an error while an old branch such as `nook/1` has its name, so rename or delete the old ones, or name another one with `nook run --branch`. Other projects are not affected.
+
+**A database on a disk that is away.** You can move the directory of a project in `~/.nook/projects` to another disk and leave a link in its place. Run `nook daemon stop` first, and no other command of Nook until the link is there. Otherwise Nook can make a new database at the old place, and the link ends up inside of it. While that disk is away, Nook cannot tell which tasks the project has. It then does nothing in the project by itself, refuses what you ask for there, and names the link. This holds only for a link in the place of the directory of one project, or of its `nook.db`, and not for one further up, such as `~/.nook/projects` itself. When the disk is back, the project goes on within about a minute, and its queued tasks start. If the daemon started while the disk was away, a task that was active before that stays active, until you run `nook daemon stop` and the next command starts the daemon again. If the disk is gone for good, delete the link: the project then has no tasks, and you can remove it or go on with task 1.
 
 If you add, rename, relocate, or remove a project on the command line or in another terminal UI, the list changes at once. You can put projects that belong together into [a group](groups.md), and see their tasks on one board.
 

@@ -143,7 +143,9 @@ impl Scheduler {
         for project in registry.projects() {
             // Reading the settings takes a while, and a first task that comes meanwhile is
             // for the next round.
-            let has_database = self.0.nook.database(&project.name).exists();
+            let Some(has_database) = self.look_for_database(&project.name) else {
+                continue;
+            };
             let loaded = load_project(&self.0.nook, &project.name);
             let labels = loaded.map(|(_, loaded)| {
                 let config = loaded.config;
@@ -154,7 +156,13 @@ impl Scheduler {
                 continue;
             }
             let pace = memory.paces.entry(project.name.clone()).or_default();
-            let asked = self.open_store(&project.name).and_then(|store| {
+            // One that was there and is not anymore went with its project, which gets no other one.
+            let store = if has_database {
+                self.open_store(&project.name)
+            } else {
+                self.0.stores.create(&project.name)
+            };
+            let asked = store.and_then(|store| {
                 let mut round = Round {
                     scheduler: self,
                     project: &project.name,

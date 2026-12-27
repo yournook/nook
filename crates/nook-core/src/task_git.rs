@@ -37,6 +37,7 @@ use crate::git::{
 use crate::prepared::made::{LeftOut, is_below};
 use crate::task::TaskId;
 use crate::task_git::sparse::staged::Expected;
+use crate::worktree::is_gone;
 
 /// How many changed files an error names.
 const MAX_LISTED: usize = 10;
@@ -197,6 +198,8 @@ impl TaskGit {
         worktree: &Path,
         index: PathBuf,
     ) -> Result<Self, Error> {
+        // One on a disk that is away is not gone.
+        is_gone(worktree).map_err(Error::other)?;
         // Every other error can be over in a moment.
         let failed = |path: &Path, error: &io::Error| {
             if error.kind() == ErrorKind::NotFound {

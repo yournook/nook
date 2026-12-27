@@ -184,7 +184,7 @@ fn esc_adds_nothing_and_what_comes_late_opens_nothing() {
 #[test]
 fn an_offer_for_a_dialog_that_was_closed_does_not_take_the_place_of_another_one() {
     let mut app = managing(Scheme::Plain);
-    press_keys(&mut app, "wn");
+    press_keys(&mut app, "\u{10}n");
     let number = app.project_form.as_ref().unwrap().number;
 
     app.answered(answers::offered(number + 1, offer(&["rust"])));

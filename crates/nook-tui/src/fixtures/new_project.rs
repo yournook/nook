@@ -49,7 +49,7 @@ pub(crate) fn offer(names: &[&str]) -> Offer {
 /// The user adds the first of [`repositories`], and sees its file for the kinds `found`.
 pub(crate) fn choosing(scheme: Scheme, found: &[&str]) -> App {
     let mut app = managing(scheme);
-    press_keys(&mut app, "wn");
+    press_keys(&mut app, "\u{10}n");
     app.event(Event::Key(KeyCode::Enter.into()));
     let (form, _) = answers::asked(app.asks.pop().unwrap());
     app.answered(answers::offered(form, offer(found)));

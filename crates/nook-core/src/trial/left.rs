@@ -126,13 +126,8 @@ fn recorded(
     nook: &NookDir,
     project: &ProjectName,
 ) -> Result<(Vec<LeftProcess>, Option<String>), Error> {
-    let trial = nook.trial(project);
-    let found = fs::symlink_metadata(trial.database(project));
-    // Records that only cannot be looked up can name some.
-    if found.is_err_and(|error| error.kind() == io::ErrorKind::NotFound) {
-        return Ok((Vec::new(), None));
-    }
-    let store = EventStore::open(&trial, project)?;
+    // Records that only cannot be looked up can name some, so that is an error.
+    let store = EventStore::open(&nook.trial(project), project)?;
     let (mut processes, mut unknown_in) = (Vec::new(), None);
     // Only one task stands for a trial, and there is none if the trial got no further.
     for task in store.tasks()? {

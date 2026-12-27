@@ -4,7 +4,8 @@ use nook_core::activity::Activity;
 use nook_core::config::OnFail;
 use nook_core::dependency::{Blocker, BlockerStatus};
 use nook_core::event::{
-    AgentNote, Decider, Decision, IssueChange, PushFailed, SignalKind, Subject, Verdict,
+    AgentNote, ChangedRepository, Decider, Decision, IssueChange, PushFailed, SignalKind, Subject,
+    Verdict,
 };
 use nook_core::issue::Issue;
 use nook_core::issue::known::IssueRef;
@@ -123,6 +124,63 @@ fn a_long_note_keeps_its_beginning_and_a_long_path_its_end() {
         line: None,
     };
     assert_eq!(about(path, ""), "…fghijkl");
+}
+
+/// The project and what changed there can be read in every width.
+#[test]
+fn what_changed_in_another_repository_is_named_as_far_as_there_is_room() {
+    let about = |label: &str, changed: &[&str], more, room| {
+        let repo = ChangedRepository {
+            run: 1,
+            project: "api".parse().unwrap(),
+            label: label.to_owned(),
+            changed: changed.iter().map(|&name| name.to_owned()).collect(),
+            more,
+            is_complete: !changed.is_empty(),
+        };
+        let signal = nook_core::event::Signal {
+            kind: SignalKind::OtherRepositoryChanged,
+            subject: Some(Subject::Repository(repo)),
+            detail: "not this".to_owned(),
+        };
+        let text = super::fit_about(&signal, room).expect("a subject");
+        assert!(crate::text::width(&text) <= room, "{text}");
+        text
+    };
+    let all = ["branch main", "src/a.rs", "b"];
+    assert_eq!(about("api", &all, 0, 29), "api: branch main, src/a.rs, b");
+    assert_eq!(about("api", &all, 0, 28), "api: branch main and 2 more");
+    assert_eq!(about("api", &all, 3, 27), "api: branch main and 5 more");
+    let two = "api: branch main, src/a.rs and 4 more";
+    assert_eq!(about("api", &all, 3, 37), two);
+    // The end of a path matters most, and how many others there are is not lost.
+    let path = ["src/authentication/session.rs", "b"];
+    let cut = "api: …session.rs and 1 more";
+    assert_eq!(about("api", &path, 0, 27), cut);
+    let long = "a-project-with-a-long-name";
+    let cut = "a-project-with-a-lo…: …ion.rs and 1 more";
+    assert_eq!(about(long, &path, 0, 40), cut);
+    assert_eq!(about("api", &[], 0, 40), "api: not known what changed");
+    assert_eq!(about("api", &[], 0, 12), "api: not kn…");
+    for room in 0..30 {
+        about(long, &path, 0, room);
+    }
+}
+
+#[test]
+fn another_repository_that_changed_is_a_reason_of_its_own_that_shows_all_of_it() {
+    let (overview, results) = with_changed_repositories();
+    let mut app = opened(overview, results, &named);
+
+    let shown = screen(&mut app);
+    assert!(shown.contains("▸ other repository changed"), "{shown}");
+    assert!(shown.contains("   api: branch main"), "{shown}");
+    assert!(shown.contains("   web: …"), "{shown}");
+    assert!(shown.contains(", rest unknown"), "{shown}");
+    let row = { shown.lines() }.find(|line| line.contains("▸ other repository"));
+    // The row of the kind does not repeat the line below it.
+    assert!(!row.unwrap().contains("changed  the clone"), "{shown}");
+    assert!(shown.contains("undid nothing"), "{shown}");
 }
 
 #[test]

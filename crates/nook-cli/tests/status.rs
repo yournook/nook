@@ -13,8 +13,8 @@ use std::time::{Duration, UNIX_EPOCH};
 use common::StopDaemon;
 use nook_core::config::{OnFail, RiskLevel};
 use nook_core::event::{
-    AgentPrompted, CheckOutcome, CheckResult, CheckStarted, CheckWaiting, ChecksPlanned,
-    CommitRecorded, Decider, Decision, DiffSummary, Event, FileChange, LeftProcess,
+    AgentPrompted, ChangedRepository, CheckOutcome, CheckResult, CheckStarted, CheckWaiting,
+    ChecksPlanned, CommitRecorded, Decider, Decision, DiffSummary, Event, FileChange, LeftProcess,
     MatchedRiskRule, MovedTest, OtherTask, Place, PlannedCheck, ProcessesLeft, PullRequest,
     RefChange, Risk, Signal, SignalKind, SignalsFound, StateChanged, Subject, TaskCreated, Verdict,
     WaitsFor, WorktreeCreated,
@@ -430,7 +430,7 @@ impl Recorded {
     }
 }
 
-/// A task from the agent of a group, whose agent could read one other project and not a second.
+/// A task from the lead of a group, whose agent could read one other project and not a second.
 fn reads_others() -> Recorded {
     let reached = |label: &str| Reached {
         name: label.parse().expect("the name is valid"),
@@ -816,6 +816,17 @@ fn signals() -> Vec<Signal> {
                 ],
             }),
             "about two refs",
+        ),
+        signal(
+            Some(Subject::Repository(ChangedRepository {
+                run: 1,
+                project: "api".parse().expect("the name is valid"),
+                label: "api".to_owned(),
+                changed: vec!["branch main".to_owned()],
+                more: 2,
+                is_complete: true,
+            })),
+            "about another repository",
         ),
     ]
 }

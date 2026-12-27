@@ -311,6 +311,29 @@ async fn a_task_that_has_not_started_gets_the_new_text_of_a_member() {
 }
 
 #[tokio::test]
+async fn a_new_text_that_is_too_long_for_an_agent_drops_the_task_until_it_is_shorter() {
+    let mut fixture = Fixture::with_a_full_queue(SYNC).await;
+    fixture.follow(&[OLD]).await;
+    let long = LabeledIssue {
+        body: String::leak("x".repeat(crate::prompt::LONGEST_TEXT)),
+        ..NEW
+    };
+    fixture.follow(&[long]).await;
+
+    let why = "the text is too long: it has 121 KiB, and an agent can get 120 KiB; put it in a \
+               file of the repository and name that";
+    let dropped = format!("2 dropped: the text of issue #7 changed: {why}");
+    assert_eq!(fixture.tasks().join("\n"), dropped);
+    let left_out = format!("#7 its task could not be created: {why}");
+    assert_eq!(fixture.left_out(), [left_out]);
+    assert!(!fixture.sync().left_out[0].needs_agreement);
+
+    fixture.follow(&[LabeledIssue { changed: 2, ..NEW }]).await;
+    assert_eq!(fixture.tasks(), [dropped, "3 queued".to_owned()]);
+    assert_eq!(fixture.left_out(), Vec::<String>::new());
+}
+
+#[tokio::test]
 async fn the_new_text_of_an_author_who_is_no_member_any_more_reaches_no_agent() {
     let mut fixture = Fixture::with_a_full_queue(SYNC).await;
     fixture.follow(&[OLD]).await;

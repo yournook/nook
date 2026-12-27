@@ -1,11 +1,11 @@
 //! Tests of what a drop by a rule changes if it does not happen, and that it makes nobody wait.
 
-use tokio::sync::watch;
 use tokio::time::timeout;
 
 use super::*;
 use crate::Error;
 use crate::changes;
+use crate::interruption::Interruption;
 use crate::protocol::{Response, RulePutOff};
 use crate::pull_request::closing::samples::sample_not_dropped;
 use crate::scheduler::Controls;
@@ -63,7 +63,7 @@ impl Fixture {
     /// Lets the last run of task 1 look as if it still had to let go of something.
     pub(super) fn keep_the_last_run(&self) {
         let controls = Controls {
-            interrupt: watch::channel(false).0,
+            interruption: Interruption::default(),
             terminal: terminal::channel().1,
             changes: changes::Shared::default(),
             takes_slot: true,

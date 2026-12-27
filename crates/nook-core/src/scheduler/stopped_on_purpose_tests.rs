@@ -149,7 +149,8 @@ async fn each_way_to_stop_a_task_is_kept_before_the_task_has_ended() {
             let key = (app.project.clone(), id);
             let is_told = || {
                 let running = app.scheduler.running();
-                *running.as_ref().unwrap().controls[&key].interrupt.borrow()
+                let controls = &running.as_ref().unwrap().controls[&key];
+                controls.interruption.is_requested()
             };
             until("the task is told", is_told).await;
             let kept = app.open_store().kept(id).unwrap().stopped;

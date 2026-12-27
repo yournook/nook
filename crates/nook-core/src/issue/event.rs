@@ -29,7 +29,8 @@ pub struct IssueChange {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub lost_blockers: Vec<IssueRef>,
     /// Whether the task was dropped before it started because nobody has agreed to the new
-    /// text. The issue gets another task once a person has.
+    /// text, or because that is too long for an agent. The issue gets another task once a
+    /// person has, or once it is short enough.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub needs_agreement: bool,
 }

@@ -389,7 +389,6 @@ impl Rollup {
                 name: "a check that only GitHub lists".to_owned(),
                 alike: None,
                 source: None,
-                runs_for: None,
                 outcome,
                 url: None,
                 job: None,
@@ -436,7 +435,6 @@ impl Context {
                     name,
                     alike: None,
                     source,
-                    runs_for: None,
                     outcome: match conclusion.as_deref() {
                         _ if status != "COMPLETED" => Running,
                         Some("SUCCESS" | "NEUTRAL" | "SKIPPED") => Passed,
@@ -458,7 +456,6 @@ impl Context {
                 name: context,
                 alike: None,
                 source: Some(CheckSource::CommitStatus),
-                runs_for: None,
                 outcome: match state.as_str() {
                     "SUCCESS" => Passed,
                     "PENDING" | "EXPECTED" => Running,

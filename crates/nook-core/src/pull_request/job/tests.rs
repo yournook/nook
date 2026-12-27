@@ -149,20 +149,37 @@ fn earlier_attempts_count_once_each_and_only_if_the_same_check_was_cut_off() {
     assert_eq!(last.cut_off_before(&two), [Some(90), None]);
 }
 
-#[test]
-fn only_a_check_that_did_not_succeed_gets_the_end_of_its_own_job() {
-    use PullRequestCheckOutcome::{CutOff, Failed, Passed};
-    let check = |job, outcome| PullRequestCheck {
+fn check(job: Option<u64>, outcome: PullRequestCheckOutcome) -> PullRequestCheck {
+    PullRequestCheck {
         name: "test".to_owned(),
         alike: None,
         source: None,
-        runs_for: None,
         outcome,
         url: None,
         job,
         log: None,
         job_end: None,
-    };
+    }
+}
+
+#[test]
+fn a_check_that_runs_again_stays_so_unless_its_job_did_not_fail() {
+    use PullRequestCheckOutcome::{CutOff, RunningAgain};
+    for (step, outcome) in [("failure", RunningAgain), ("cancelled", CutOff)] {
+        let mut checks = [check(Some(1), RunningAgain)];
+        assert!(checks[0].lacks_job_end());
+        take_job_ends(
+            &mut checks,
+            &[job(1, 1, &json!("failure"), &[json!(step)], 0)],
+        );
+        assert_eq!(checks[0].outcome, outcome, "{step}");
+        assert!(checks[0].job_end.is_some(), "{step}");
+    }
+}
+
+#[test]
+fn only_a_check_that_did_not_succeed_gets_the_end_of_its_own_job() {
+    use PullRequestCheckOutcome::{CutOff, Failed, Passed};
     let mut checks = [
         check(Some(1), Failed),
         check(Some(2), Failed),

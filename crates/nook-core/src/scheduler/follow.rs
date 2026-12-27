@@ -76,8 +76,9 @@ const LOG_LIMIT: usize = 4 * 1024 * 1024;
 #[derive(Debug, Default)]
 struct Memory {
     paces: HashMap<ProjectName, Pace>,
-    /// How often the log of each job was asked for.
-    log_tries: HashMap<(ProjectName, u64), u32>,
+    /// How often the log of each job was asked for, apart while its check runs again. A job
+    /// that still runs has none, and that says nothing about it once it has failed.
+    log_tries: HashMap<(ProjectName, u64, bool), u32>,
 }
 
 /// How well GitHub answers about a project.
@@ -97,7 +98,7 @@ struct Round<'a> {
     /// Any path inside the repository.
     repo: &'a Path,
     store: EventStore,
-    log_tries: &'a mut HashMap<(ProjectName, u64), u32>,
+    log_tries: &'a mut HashMap<(ProjectName, u64, bool), u32>,
     to_follow: Vec<ToFollow>,
 }
 
@@ -651,7 +652,8 @@ impl Round<'_> {
         }
     }
 
-    /// Keeps the log of every job that failed, next to the logs of the task.
+    /// Keeps the log of every job that did not succeed, next to the logs of the task, also of
+    /// one that is listed as running again.
     fn keep_logs(
         &mut self,
         github: &GitHub<'_>,
@@ -663,10 +665,12 @@ impl Round<'_> {
         let dir = dir.join("pull-request");
         for check in &mut status.checks {
             let Some(job) = check.job else { continue };
+            let runs_again = check.outcome == PullRequestCheckOutcome::RunningAgain;
             if !matches!(
                 check.outcome,
                 PullRequestCheckOutcome::Failed | PullRequestCheckOutcome::CutOff
-            ) {
+            ) && !runs_again
+            {
                 continue;
             }
             let mut before = known.into_iter().flat_map(|known| &known.checks);
@@ -675,7 +679,7 @@ impl Round<'_> {
                 .and_then(|before| before.log.clone());
             let tries = self
                 .log_tries
-                .entry((self.project.clone(), job))
+                .entry((self.project.clone(), job, runs_again))
                 .or_default();
             if let Some(log) = &check.log {
                 // An older Nook kept what the job wrote.

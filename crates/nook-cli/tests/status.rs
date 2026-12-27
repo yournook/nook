@@ -610,7 +610,6 @@ fn on_github(state: PullRequestState) -> PullRequestStatus {
         name: name.to_owned(),
         alike: None,
         source: None,
-        runs_for: None,
         outcome,
         url: Some("https://github.com/yournook/app/actions/runs/1".to_owned()),
         job,

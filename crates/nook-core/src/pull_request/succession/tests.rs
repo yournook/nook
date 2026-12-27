@@ -21,10 +21,13 @@ mod every;
 use super::CheckSource;
 use crate::event::{Event, RecordedEvent};
 use crate::pull_request::alike::tell_apart;
-use crate::pull_request::event::samples::sample_status;
+use crate::pull_request::event::samples::{sample_pull_request, sample_status};
 use crate::pull_request::rerun::{AskedBy, CheckAgain, ChecksRunAgain, Reruns};
-use crate::pull_request::{PullRequestCheck, PullRequestCheckOutcome, PullRequestStatus};
-use crate::task::TaskId;
+use crate::pull_request::status::problems;
+use crate::pull_request::{
+    Mergeability, PullRequestCheck, PullRequestCheckOutcome, PullRequestStatus,
+};
+use crate::task::{TaskId, TaskState};
 
 const MARKS: [(char, PullRequestCheckOutcome); 5] = [
     ('✗', PullRequestCheckOutcome::Failed),
@@ -66,7 +69,6 @@ fn check(written: &str) -> PullRequestCheck {
         name: "test".to_owned(),
         alike: None,
         source,
-        runs_for: None,
         outcome,
         url: address,
         job: who.parse().ok(),
@@ -80,7 +82,10 @@ fn answered(written: &str) -> PullRequestStatus {
     let mut checks: Vec<_> = written.split_whitespace().map(check).collect();
     tell_apart(&mut checks);
     PullRequestStatus {
+        reviews: Vec::new(),
+        comments: Vec::new(),
         checks,
+        mergeability: Mergeability::Clean,
         ..sample_status()
     }
 }
@@ -99,7 +104,9 @@ fn shown(status: &PullRequestStatus) -> String {
             .into_iter()
             .find(|(_, it)| *it == check.outcome)
             .unwrap();
-        format!("{}{mark}", check.log.as_ref().unwrap().display())
+        let address = check.url.iter().map(|url| format!("@{url}"));
+        let log = check.log.as_ref().unwrap().display();
+        format!("{log}{mark}{}", address.collect::<String>())
     });
     shown.collect::<Vec<_>>().join(" ")
 }
@@ -108,9 +115,18 @@ fn at(second: u64) -> SystemTime {
     SystemTime::UNIX_EPOCH + Duration::from_secs(second)
 }
 
+/// The names of the checks that the user is told have failed.
+fn told(status: &PullRequestStatus) -> String {
+    let pull_request = sample_pull_request();
+    let found = problems(TaskState::Passed, None, Some(&pull_request), Some(status));
+    let told: Vec<String> = found.iter().map(ToString::to_string).collect();
+    told.join("; ")
+}
+
 /// Takes in each answer as a round of the daemon does, and compares what is shown then.
+/// Returns what is known at the end.
 #[track_caller]
-fn follow(row: &str, steps: &[(&str, &str)]) {
+fn follow(row: &str, steps: &[(&str, &str)]) -> PullRequestStatus {
     let mut status: Option<PullRequestStatus> = None;
     let mut events = Vec::new();
     for (number, (answer, expected)) in steps.iter().enumerate() {
@@ -148,6 +164,7 @@ fn follow(row: &str, steps: &[(&str, &str)]) {
         assert_eq!(shown(&now), *expected, "{row}, step {number}: {answer}");
         status = Some(now);
     }
+    status.unwrap()
 }
 
 #[test]
@@ -172,12 +189,17 @@ fn a_check_that_never_failed_is_not_reported_as_failed() {
         "replaced after it passed",
         &[("2✓", "2✓"), ("2✓ 7▸", "2✓ 7▸"), ("7▸", "7▸")],
     );
+    follow("a job that had passed runs", &[("2✓", "2✓"), ("2▸", "2▸")]);
+    follow(
+        "one without a job that had passed runs",
+        &[("x✓@1", "x✓@1"), ("x▸@1", "x▸@1")],
+    );
 }
 
 #[test]
 fn a_check_that_runs_again_stays_so() {
-    let beside = [("2✗", "2✗"), ("2✗ 7▸", "2✗ 7▸"), ("7▸", "7▸ 2↻")];
-    let ends = |last| [&beside[..], &[("7▸", "7▸ 2↻"), (last, last)]].concat();
+    let beside = [("2✗", "2✗"), ("2✗ 7▸", "2✗ 7▸"), ("7▸", "2↻")];
+    let ends = |last| [&beside[..], &[("7▸", "2↻"), (last, last)]].concat();
     follow("listed beside the failed one, then passes", &ends("7✓"));
     follow("listed beside the failed one, then fails", &ends("7✗"));
     follow(
@@ -185,34 +207,41 @@ fn a_check_that_runs_again_stays_so() {
         &[&beside[..], &[("2✗ 7▸", "2✗ 7▸")]].concat(),
     );
     follow(
+        "the job of the failed one runs",
+        &[("2✗", "2✗"), ("2▸", "2↻"), ("2▸", "2↻")],
+    );
+    follow(
         "a commit status gets a new address",
-        &[("s✗@1", "s✗"), ("s▸@2", "s↻"), ("s▸@3", "s↻")],
+        &[("s✗@1", "s✗@1"), ("s▸@2", "s↻@1"), ("s▸@3", "s↻@1")],
     );
     follow(
         "the check of another app gets a new address",
-        &[("x✗@1", "x✗"), ("x▸@2", "x↻")],
+        &[("x✗@1", "x✗@1"), ("x▸@2", "x↻@1")],
     );
-    // The one that did fail is then in the list once, however GitHub comes to list it.
-    let taken_over = [("2✗", "2✗"), ("7▸", "7↻")];
-    let back = [&taken_over[..], &[("2✗ 7▸", "2✗ 7↻")]].concat();
+    follow(
+        "both had failed, and the job of one runs",
+        &[("2✗ 7✗", "2✗ 7✗"), ("7▸", "7↻ 2↻")],
+    );
+}
+
+#[test]
+fn a_failure_never_moves_to_another_job() {
+    // The one that did fail is in the list, once, and no other one is named for it.
+    let taken_over = [("2✗", "2✗"), ("7▸", "2↻")];
+    let back = [&taken_over[..], &[("2✗ 7▸", "2✗ 7▸")]].concat();
     follow(
         "listed again, and gone again",
-        &[&back[..], &[("8▸", "8▸ 2↻")]].concat(),
+        &[&back[..], &[("8▸", "2↻")]].concat(),
     );
     follow(
         "listed again beside another one",
         &[&taken_over[..], &[("2✗ 8▸", "2✗ 8▸")]].concat(),
     );
-}
-
-#[test]
-fn what_nobody_can_know_is_not_guessed() {
-    // The first that runs is no more the rerun of the failed one than the second.
     follow(
         "one is listed after the other",
         &[
             ("2✗ 3✓", "2✗ 3✓"),
-            ("7▸", "7▸ 2↻"),
+            ("7▸", "2↻"),
             ("7▸ 8▸", "7▸ 8▸ 2↻"),
             ("7✓ 8✓", "7✓ 8✓"),
         ],
@@ -226,26 +255,6 @@ fn what_nobody_can_know_is_not_guessed() {
         ],
     );
     follow(
-        "without a job, at one address",
-        &[
-            ("x✗@1 x✓@1", "x✗ x✓"),
-            ("x▸@1 x✓@1", "x▸ x✓ x↻"),
-            ("x▸@1 x▸@1", "x▸ x▸ x↻"),
-            ("x✓@1 x▸@1", "x✓ x▸ x↻"),
-            ("x✓@1 x✓@1", "x✓ x✓"),
-        ],
-    );
-    follow(
-        "the same, listed in the other order",
-        &[
-            ("x✓@1 x✗@1", "x✓ x✗"),
-            ("x✓@1 x▸@1", "x✓ x▸ x↻"),
-            ("x▸@1 x▸@1", "x▸ x▸ x↻"),
-            ("x▸@1 x✓@1", "x▸ x✓ x↻"),
-            ("x✓@1 x✓@1", "x✓ x✓"),
-        ],
-    );
-    follow(
         "one that was there all along runs",
         &[
             ("2✗ 3✓ 4▸", "2✗ 3✓ 4▸"),
@@ -256,14 +265,93 @@ fn what_nobody_can_know_is_not_guessed() {
 }
 
 #[test]
-fn checks_without_a_job_of_one_kind_are_counted_and_not_matched() {
+fn what_an_older_version_stored_as_running_again_stays_until_nothing_runs() {
     follow(
-        "also at different addresses",
-        &[("s✓@1 s✗@2", "s✓ s✗"), ("s▸@2", "s▸ s↻")],
+        "its job runs on, and is replaced",
+        &[
+            ("7↻.?", "7↻"),
+            ("7▸", "7↻"),
+            ("7▸ 8▸", "7↻ 8▸"),
+            ("8▸", "7↻"),
+            ("8✓", "8✓"),
+        ],
+    );
+    follow(
+        "it failed, and two take its place",
+        &[
+            ("7✗", "7✗"),
+            ("7▸", "7↻"),
+            ("8▸ 9▸", "8▸ 9▸ 7↻"),
+            ("8✓ 9✓", "8✓ 9✓"),
+        ],
+    );
+}
+
+#[test]
+fn checks_without_a_job_are_paired_by_address_and_then_counted() {
+    follow(
+        "without a job, at one address",
+        &[
+            ("x✗@1 x✓@1", "x✗@1 x✓@1"),
+            ("x▸@1 x✓@1", "x▸@1 x✓@1 x↻@1"),
+            ("x▸@1 x▸@1", "x▸@1 x▸@1 x↻@1"),
+            ("x✓@1 x▸@1", "x✓@1 x▸@1 x↻@1"),
+            ("x✓@1 x✓@1", "x✓@1 x✓@1"),
+        ],
+    );
+    follow(
+        "the same, listed in the other order",
+        &[
+            ("x✓@1 x✗@1", "x✓@1 x✗@1"),
+            ("x✓@1 x▸@1", "x✓@1 x▸@1 x↻@1"),
+            ("x▸@1 x▸@1", "x▸@1 x▸@1 x↻@1"),
+            ("x▸@1 x✓@1", "x▸@1 x✓@1 x↻@1"),
+            ("x✓@1 x✓@1", "x✓@1 x✓@1"),
+        ],
+    );
+    let both = ("s✗@1 s✗@2", "s✗@1 s✗@2");
+    follow(
+        "the first of two runs",
+        &[both, ("s▸@1 s✗@2", "s↻@1 s✗@2"), ("s▸@1 s✗@2", "s↻@1 s✗@2")],
+    );
+    follow(
+        "the second of two runs",
+        &[both, ("s✗@1 s▸@2", "s✗@1 s↻@2")],
+    );
+    follow(
+        "the first is listed somewhere else",
+        &[both, ("s▸@3 s✗@2", "s▸@3 s✗@2 s↻@1")],
+    );
+    follow(
+        "a failed one at the address of two is that of the address",
+        &[both, ("s▸@2 s✗@2", "s▸@2 s✗@2 s↻@1")],
+    );
+    follow(
+        "each failed one takes one",
+        &[both, ("s✗@1 s✗@1 s▸@3", "s✗@1 s✗@1 s▸@3")],
+    );
+    follow(
+        "a failed one that is listed somewhere else stands for one",
+        &[("s✗@1", "s✗@1"), ("s✗@2 s▸@3", "s✗@2 s▸@3")],
+    );
+    follow(
+        "the one that passed at an address has passed",
+        &[("x✗@1 x✗@2", "x✗@1 x✗@2"), ("x✓@1 x▸@2", "x✓@1 x↻@2")],
+    );
+    follow(
+        "another kind at the address tells nothing",
+        &[
+            ("x✗@1 x✗@2", "x✗@1 x✗@2"),
+            ("x▸@1 x▸@3 s▸@1", "x↻@1 x▸@3 s▸@1 x↻@2"),
+        ],
+    );
+    follow(
+        "no address is not the same address",
+        &[("s✗", "s✗"), ("s▸ s▸@2", "s▸ s▸@2 s↻")],
     );
     follow(
         "also if the newer answer lists only one of two",
-        &[("s✗ s▸", "s✗ s▸"), ("s▸", "s▸ s↻")],
+        &[("s✗ s▸", "s✗ s▸"), ("s▸", "s↻")],
     );
     follow(
         "as many failed ones as before stand for them",
@@ -323,8 +411,8 @@ fn checks_of_one_name_that_are_replaced_at_once() {
         ],
     );
     follow(
-        "what started them tells",
-        &[("2✗ 3✓.pr", "2✗ 3✓"), ("7▸ 8▸.pr", "7↻ 8▸")],
+        "only one of the kind of the failed one is listed",
+        &[("2✗ 3✓.pr", "2✗ 3✓"), ("7▸ 8▸.pr", "8▸ 2↻")],
     );
     follow(
         "but not if an older version stored the first",
@@ -421,6 +509,33 @@ fn a_rerun_that_was_asked_for_one_of_two() {
     );
     follow(
         "the other one is not listed for a moment",
-        &[("2✗ 5✗", "2✗ 5✗"), ("c2", "2? 5✗"), ("7▸", "7▸ 5↻")],
+        &[("2✗ 5✗", "2✗ 5✗"), ("c2", "2? 5✗"), ("7▸", "5↻ 2?")],
     );
+}
+
+/// As `docs/terminal-ui/rerun-ci.md` says of it, the task then waits for the checks.
+#[test]
+fn a_task_waits_for_a_rerun_beside_a_check_that_had_taken_no_failure_over() {
+    let status = follow(
+        "listed beside the failed one, which is asked for",
+        &[
+            ("2✗", "2✗"),
+            ("7▸", "2↻"),
+            ("2✗ 7▸", "2✗ 7▸"),
+            ("c2", "2? 7▸"),
+            ("7▸", "7▸ 2?"),
+        ],
+    );
+
+    assert_eq!(told(&status), "");
+}
+
+#[test]
+fn only_the_checks_that_did_fail_are_named() {
+    let status = follow(
+        "listed again beside the one that ran in its place",
+        &[("2✗", "2✗"), ("7▸", "2↻"), ("2✗ 7▸", "2✗ 7▸")],
+    );
+
+    assert_eq!(told(&status), "CI failed: test (job 2)");
 }

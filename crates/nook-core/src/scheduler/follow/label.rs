@@ -51,7 +51,7 @@ impl Scheduler {
                 repo: &registered.git_dir,
                 store: this.open_store(&project)?,
                 log_tries: &mut HashMap::new(),
-                to_drop: Vec::new(),
+                to_follow: Vec::new(),
             };
             let mut touched = BTreeSet::new();
             // The texts of new issues come one round later, some at a time. The limit is for

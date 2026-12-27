@@ -6,6 +6,9 @@
 //! user sees them with the [`FixPlan`] and confirms them, and the fix starts only if they
 //! are still the same.
 //!
+//! A closed pull request can also be fixed because of a [comment](by_comment) on GitHub, which no
+//! person confirms in Nook.
+//!
 //! The fix is another run of the task, like a retry, but its agent always works alone.
 //! The agent gets a fixed text for each fault, and what belongs to it: the end of a log,
 //! the files in conflict, or comments. No AI writes that text or decides to offer it.
@@ -15,6 +18,7 @@
 //! people who belong to the repository. Anyone can comment in a public one, and nobody
 //! watches this agent.
 
+mod by_comment;
 mod room;
 
 use std::fmt::{self, Write as _};
@@ -24,6 +28,9 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
+#[cfg(test)]
+pub(crate) use self::by_comment::said;
+pub(crate) use self::by_comment::{by_comment, comment_cut_at};
 use crate::Error;
 use crate::config::OnFail;
 use crate::conversation::{comments, conflict_with, how_it_ended};

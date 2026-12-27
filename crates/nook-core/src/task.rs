@@ -32,6 +32,7 @@ use crate::pattern::PathPattern;
 use crate::protocol::NoRoom;
 use crate::pull_request::{
     self, AppliedRule, Closing, Problem, PullRequestStatus, PullRequestUnreachable, Readiness,
+    RuleRetries,
 };
 use crate::queue::{Priority, PrioritySource, Turn};
 use crate::reach::Reach;
@@ -389,6 +390,9 @@ pub struct Task {
     /// The rule about its closed pull request that dropped the task, while it is dropped.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dropped_by: Option<Box<AppliedRule>>,
+    /// Which comments on a closed pull request had the task done again.
+    #[serde(default, skip_serializing_if = "RuleRetries::is_empty")]
+    pub rule_retries: Box<RuleRetries>,
     /// The issue that the task was made from, as the agent gets it.
     pub issue: Option<Issue>,
     /// Whether the label of the issue made the task.
@@ -618,6 +622,7 @@ pub(crate) mod samples {
             push_failed: None,
             closing: None,
             dropped_by: None,
+            rule_retries: Box::default(),
             interactive: false,
             talks: false,
             scope: Vec::new(),

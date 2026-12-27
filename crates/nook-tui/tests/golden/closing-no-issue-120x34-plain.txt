@@ -9,14 +9,14 @@
     ┃│ pull request  closed                       │ │                                                             │┃
     ┃│ ▸ #40 Task number 12                       │ │ Nook drops the task by itself if                            │┃
     ┃│ logs                                       │ │   the pull request gets the label "nook: wontfix"           │┃
-    ┃│   setup                                    │ │                                                             │┃
-    ┃│   agent                                    │ │ checks on GitHub  none                                      │┃
+    ┃│   setup                                    │ │ Nook does the task again by itself if                       │┃
+    ┃│   agent                                    │ │   somebody with rights writes the comment "/nook retry"     │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │ checks on GitHub  none                                      │┃
     ┃│                                            │ │ review            none yet                                  │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │ https://github.com/yournook/app/pull/40                     │┃
     ┃│                                            │ │ pushed  c0de                                                │┃
-    ┃│                                            │ │                                                             │┃
-    ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
@@ -157,24 +157,24 @@
 15:4-5 bold
 15:50-50 bold
 15:52-52 dim
-15:54-92 dim
 15:114-114 dim
 15:115-115 bold
 16:4-5 bold
 16:50-50 bold
 16:52-52 dim
-16:54-59 dim
-16:62-65 dim
 16:114-114 dim
 16:115-115 bold
 17:4-5 bold
 17:50-50 bold
 17:52-52 dim
+17:54-92 dim
 17:114-114 dim
 17:115-115 bold
 18:4-5 bold
 18:50-50 bold
 18:52-52 dim
+18:54-59 dim
+18:62-65 dim
 18:114-114 dim
 18:115-115 bold
 19:4-5 bold

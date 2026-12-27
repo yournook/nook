@@ -66,11 +66,12 @@ An item of `closing_rules`:
 | Field | Type | Meaning |
 | --- | --- | --- |
 | `pull_request` | number | The pull request that was closed. |
-| `rule` | string | `label` if it has the label `nook: wontfix`, or `issue_not_planned` if the issue of the task was closed as not planned. There can be more rules later. |
+| `rule` | string | `label` if it has the label `nook: wontfix`, `issue_not_planned` if the issue of the task was closed as not planned, or `retry` if somebody wrote `/nook retry` after the close. There can be more rules later. |
 | `issue` | number | The issue. Only there for `issue_not_planned`. |
-| `by` | string or null | The login of who set the label or closed the issue. Null if GitHub does not say it. |
-| `at_ms` | number | When Nook did what the rule says, in milliseconds since 1970 in UTC. |
-| `not_dropped` | string or null | Why Nook left the task to a person, for people. Null if it dropped the task. |
+| `by` | string or null | The login of who set the label, closed the issue, or wrote the comment. Null if GitHub does not say it. |
+| `comment` | object | The comment: its `id` and `url` on GitHub, and `reason`, what it says after the command, or null if it says nothing. Only there for `retry`, and not if Nook could not read all comments since the close. |
+| `at_ms` | number | When Nook did what the rule says, or left it to a person, in milliseconds since 1970 in UTC. |
+| `not_dropped` | string or null | Why Nook did not do what the rule says and left the task to a person, for people. That is so for `retry` too, although nothing would have been dropped. Null if Nook dropped the task, or had it done again for `retry`. |
 
 An item of `drop_rules`:
 

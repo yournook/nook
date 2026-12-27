@@ -1,27 +1,83 @@
 # Closed pull requests
 
-When the pull request of a task is closed without a merge, the task moves to Needs you and you decide: `f` lets the agent [do the task again](fix.md), `p` opens another pull request, and `D` drops the task. Two things on GitHub decide it without you:
+When the pull request of a task is closed without a merge, the task moves to Needs you and you decide: `f` lets the agent [do the task again](fix.md), `p` opens another pull request, and `D` drops the task. Three things on GitHub decide it without you:
 
 | On GitHub | What Nook does |
 |---|---|
 | The pull request has the label `nook: wontfix` | Drops the task |
 | Somebody with rights in the repository closed [the issue of the task](issues.md) as not planned | Drops the task |
+| Somebody with rights in the repository [wrote the comment `/nook retry`](#do-the-task-again-with-a-comment) after the pull request was closed | Does the task again, once |
 | Anything else | Leaves it to you |
+
+A drop comes first: if two of these are true, the task is dropped.
 
 The details of the task say so as long as you have not decided, and so does the dialog of `P`. Nook does not make the label, so add it to the repository first.
 
-- **Only the label and the state of the issue count.** Nook reads no comment for this and decides nothing with an AI.
+- **Only the label, the state of the issue, and the command count.** Nook decides nothing from the other words of a comment, and nothing with an AI.
 - **It can happen days later.** Nook asks about once a minute, for as long as the task waits for you. It asks for all such pull requests in the same request as for the open ones, but in a part of its own, so what GitHub cannot say about a closed one holds up no open one.
-- **What counts is what GitHub says right before the drop.** Nook asks once more for this pull request alone. If it was opened again or the label was taken away meanwhile, nothing happens. Nook drops one task of a project at a time, about one a minute, after it has followed all pull requests.
+- **What counts is what GitHub says right before the act.** Nook asks once more for this pull request alone. If it was opened again, or if the label or the comment is gone meanwhile, nothing happens. Nook drops one task of a project at a time or does it again, about one a minute, after it has followed all pull requests.
 - **You never wait for GitHub because of it.** While Nook asks, you can drop, clean, retry, and push as always. If you do one of these at the moment of the drop, Nook puts the drop off and asks GitHub again in the next minute. Only while Nook looks through the worktree and removes it do other tasks of the project wait, as when you drop a task yourself.
-- **It is the usual drop.** What is not committed is committed to the branch first, the teardown runs, the worktree is removed, and the branch and the logs stay. `t` and `T` in [the list of closed tasks](closed-tasks.md) bring the task back.
+- **A drop is the usual one.** What is not committed is committed to the branch first, the teardown runs, the worktree is removed, and the branch and the logs stay. `t` and `T` in [the list of closed tasks](closed-tasks.md) bring the task back.
 - **Ignored files are deleted, and nobody asks you.** What Git ignores is not committed, such as build output or an `.env` that you or the agent wrote in the worktree. It is gone with the worktree, as after your own drop and after a merge. Nook cannot tell build output from a file that you still need, so keep such a file somewhere else. Three things keep the task although Git ignores them: an edited file that Nook had copied there, a file that is staged, and a Git repository.
-- **The teardown runs without you.** It is the command of your project, but it runs on files that the agent wrote, [outside of the sandbox](../security-model.md). No agent and no gate starts.
+- **The teardown runs without you.** It is the command of your project, but it runs on files that the agent wrote, [outside of the sandbox](../security-model.md). No agent and no gate starts for a drop.
 - **Whatever refuses a drop refuses this one too.** See [when Nook does not drop the task](#when-nook-does-not-drop-the-task).
 - **If you were first, Nook does nothing.** That is so after `f`, after `p`, and after you retried, cleaned, or dropped the task. A conversation and a recheck decide nothing, so a rule can still drop the task after them, but never while something runs in it.
 - **What Nook starts by itself decides nothing either.** A task can wait for [the end of its usage limit](usage.md#a-task-that-waits-for-its-limit) or for [an automatic retry](../resume.md#automatic-retries) when its pull request is closed. It stays in the group Queued then, and its details say that the pull request is closed. It does not start before GitHub has answered, also after a restart of the daemon, so it waits longer if GitHub does not answer. If the answer says that a rule asks for its drop, it does not start, also while Nook puts the drop off. If no rule asks for it, the task goes on when it is due, and a rule can still drop it after that run. It also goes on if GitHub answers but cannot say how the issue was closed, for example because the login of `gh` must not read issues. Only if this daemon has heard before that the issue asks for the drop does the task wait on. After a restart, the daemon does not know that anymore. If Nook [leaves the task to you](#what-only-you-can-solve) after a rule asked for its drop, it moves to Needs you and does not start by itself.
 - **The same is true for a task that Nook has already let wait for a slot,** also if it has to wait for [another task](board.md#a-task-that-waits-for-others) first. Other tasks start before it as long as it may not start. Until it starts, its card and `nook status` say that the pull request was closed and that a rule can drop the task. They say so also after GitHub has answered that no rule asks for that, because somebody can still set the label. If the task waits for something else too, such as a slot, they name that as well, but only `nook status` names `max_in_review` and `max_parallel_total` here. The task keeps its [place in the order](../task-model.md#which-task-is-next). If its drop was refused, it moves to Needs you, has no place in the order anymore, and never starts by itself. The tasks that need it have no place either until you decide. Drop it with `D`, and then retry it from [the list of closed tasks](closed-tasks.md) if you still want it, or open the pull request again. A task that you let wait for a slot yourself starts as always, because you decided first.
 - **If the pull request is opened again,** Nook follows it as before, and the label does nothing. If the label is still there at the next close, it counts.
+
+## Do the task again with a comment
+
+Write a comment on the closed pull request that begins with `/nook retry`. What follows is the reason, and the agent gets it:
+
+```
+/nook retry Keep the accounts that have an order.
+```
+
+It is the [fix](fix.md) that `f` starts after a close, with the comment at the end of its prompt: the same worktree and branch, all gates again, and a new pull request if the task passes. The reason can have several lines, or be left out.
+
+**Nook reads the command only at the beginning of a comment,** alone on its line or with the reason after it. In a quote, in a code block, or in the middle of a text, it says nothing.
+
+**The comment has to be written after the pull request was closed.** `Close with comment` on GitHub writes the comment first, and so does `X` in Nook, so the command does not count there. If the pull request is opened and closed again, only what comes after the last close counts.
+
+**It works once for each task.** After that, the task is yours, also if its next pull request is closed and somebody writes the command there. A run that you start yourself does not count for this limit, and does not give the comment another turn.
+
+### Whose comment counts
+
+Only the comment of an owner, a member, or a collaborator of the repository counts, as for [the text of an issue](issues.md#an-issue-of-somebody-else). One of anybody else changes nothing, and Nook does not mention it. If several count, Nook takes the last one.
+
+Nook leaves the task to you, and the details say why, if
+
+- somebody else than its author changed the comment last, or GitHub does not say who did. A comment that its author changed counts with its new text. GitHub names only who changed it last.
+- GitHub says that the author has such rights, but not who it is, or that it is an app.
+- an app closed the pull request, or GitHub does not say who did.
+- somebody opened the pull request and closed it, and is no owner, member, or collaborator.
+- there were more than about 100 comments since the close, because Nook reads only the last ones.
+
+In the last three cases, another comment does not help, and the details no longer say that one can have the task done again. Nook sees them only once somebody has written, so the details can say it before that.
+
+### When Nook does not do it again
+
+| Why | What Nook does |
+|---|---|
+| A comment had the task done again before | Leaves the task to you |
+| The drop by a rule was [refused or is not clear](#when-nook-does-not-drop-the-task) | Leaves the task to you |
+| Only a person can go on with the task: it is in Needs review or Error, or you rejected it | Leaves the task to you |
+| The agent would not get all of the reason, because it is too long | Leaves the task to you, and does not cut the reason. A shorter one counts, in the same comment or in another |
+| Nook starts the task by itself first, after [a usage limit](usage.md#a-task-that-waits-for-its-limit) or for [an automatic retry](../resume.md#automatic-retries) | Tries again after that run |
+| The task is being pushed, its last run is not quite over, or Nook makes or removes another worktree of the project | Tries again in the next minute |
+| GitHub cannot say how the issue was closed, or what was said since the close | Waits, because a rule to drop the task may apply. `f` still works |
+| Anything else, for example a mistake in `nook.toml` | Tries again, at first in the next minute and later about every ten |
+
+If you were first, with `f`, `p`, or `D`, the comment does nothing.
+
+### While it waits
+
+If no slot is free or the project is stopped, the task waits in the queue like any other, with its [priority](../task-model.md#which-task-is-next). The comment has done its work by then. If somebody edits or deletes it now, or opens the pull request again, the task still starts. To prevent that, set the label `nook: wontfix`, close the issue as not planned, or drop the task in Nook. A task that has run before cannot be stopped while it waits. After a restart of the daemon, it starts only once GitHub has answered that no rule drops it.
+
+### What the agent gets
+
+The agent gets the comment as a quote, with who wrote it and its address, and everything that a fix has: what you asked for, and [the comments of people who belong to the repository](fix.md). If that run stops and Nook starts another agent by itself, that one gets the quote again. If there is no room for all of it, it gets only who wrote it and the address. Nobody looks at this prompt before the agent starts, so think of [what a comment can make an agent do](../security-model.md) before you give somebody rights.
 
 ## Who may close the issue
 
@@ -34,10 +90,10 @@ The author of an issue can close it as not planned without any rights in the rep
 
 Everybody else who can close an issue has rights in the repository. The same is true for everybody who can set a label, so the label always counts. An issue that was closed as completed or as a duplicate does not count.
 
-Only the label counts, and you decide about the rest, if
+The issue does not count, and you decide about it, if
 
 - the issue is in another repository than the pull request. If the repository was renamed after the task was made and before its pull request was opened, Nook takes them for two.
-- the login of `gh` must not read the issues of the repository. The details then say that Nook could not read how the issue was closed, and that it asks again.
+- the login of `gh` must not read the issues of the repository. The details then say that Nook could not read how the issue was closed, and that it asks again. A comment does not count either then, because the issue may ask for the drop.
 
 ## When Nook does not drop the task
 
@@ -78,4 +134,4 @@ Nobody looks at the worktree before such a drop. So apart from ignored files, ev
 
 ## What Nook says about it
 
-The details have a section `rules about the closed pull request`. It names the rule, the pull request, and who set the label or closed the issue, and it stays after the task is closed and after a retry. What Nook tries again is there only as long as that is so, and an open screen changes by itself when it begins or ends. `nook status <task-id>` has the same, and `--json` has [`closing_rules`, `drop_rules`, and `rule_put_off`](../status-json/pull-request.md). If Nook [writes to the issue](issues.md#the-state-of-a-task-on-its-issue), its comment says that the task was given up and because of which rule.
+The details have a section `rules about the closed pull request`. It names the rule, the pull request, and who set the label, closed the issue, or wrote the comment, with the beginning of the reason. It stays after the task is closed and after a retry. As long as a comment can have the task done again, the details and the dialog of `P` say how. What Nook tries again is there only as long as that is so, and an open screen changes by itself when it begins or ends. `nook status <task-id>` has the same, and `--json` has [`closing_rules`, `drop_rules`, `takes_a_comment`, and `rule_put_off`](../status-json/pull-request.md). If Nook [writes to the issue](issues.md#the-state-of-a-task-on-its-issue), its comment says that the task was given up and because of which rule.

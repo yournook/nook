@@ -94,7 +94,8 @@ impl PutOffs {
 impl PutOff {
     /// Whether a rule asked for a drop that is still to be done, or that was refused.
     fn comes_first(&self) -> bool {
-        self.asked.is_some() || self.refused.is_some()
+        let asked = self.asked.as_ref();
+        asked.is_some_and(|asked| asked.rule != CloseRule::Retry) || self.refused.is_some()
     }
 
     /// What a person is told, if something is in the way.
@@ -150,7 +151,12 @@ impl PutOff {
 
     fn put_off(&mut self, rule: AppliedRule, why: &str) -> &mut DropPutOff {
         self.is_asked_by(&rule);
-        let why = format!("{rule}, but Nook could not drop the task yet, and tries again: {why}");
+        let what = if rule.rule == CloseRule::Retry {
+            "do the task again"
+        } else {
+            "drop the task"
+        };
+        let why = format!("{rule}, but Nook could not {what} yet, and tries again: {why}");
         let drop = self.drop.get_or_insert(DropPutOff {
             rule,
             why: String::new(),

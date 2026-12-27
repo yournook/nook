@@ -116,6 +116,7 @@ impl Task {
             push_failed: None,
             closing: None,
             dropped_by: None,
+            rule_retries: Box::default(),
             issue: created.issue,
             by_label: created.by_label,
             issue_change: IssueChange::default(),
@@ -295,7 +296,8 @@ impl Task {
         self.leave_check();
         self.keep_before_resume(change);
         self.end_closing(change);
-        self.dropped_by.clone_from(&change.rule);
+        self.rule_retries.change_state(change);
+        self.dropped_by = { change.rule.clone() }.filter(|_| change.to == TaskState::Dropped);
         self.held_back_by.clear();
         self.runs += u32::from(change.starts_run());
         self.interactive = change.interactive().unwrap_or(self.interactive);

@@ -20,7 +20,7 @@ use serde_json::{Value, json};
 use tokio::runtime::Builder;
 use tokio::task::spawn_blocking;
 
-use super::closing::{self, Asked, CloseRule, Heard, Verdict};
+use super::closing::{self, Asked, CloseRule, Heard, Unread, Verdict};
 use super::{GitHub, MergeMethod, MergeTarget};
 use crate::Error;
 use crate::environment::Environment;
@@ -393,7 +393,7 @@ fn a_labeled_issue_is_refused_if_it_cannot_be_read() {
 }
 
 /// What the rules about the closed pull request 40 of a task from the issue 52 read, where
-/// both rules apply.
+/// all of them apply.
 fn closed() -> Value {
     let by = json!({ "__typename": "User", "login": "noor" });
     let set = json!({ "label": { "name": "nook: wontfix" }, "actor": by });
@@ -408,7 +408,22 @@ fn closed() -> Value {
         "repository": { "nameWithOwner": "yournook/app" },
         "timelineItems": { "nodes": [{ "stateReason": "NOT_PLANNED", "actor": by }] },
     });
-    let closed = json!({ "nameWithOwner": "yournook/app", "pull40": pull, "task52": issue });
+    let comment = json!({
+        "__typename": "IssueComment", "id": "IC_7",
+        "url": "https://github.com/yournook/app/pull/40#issuecomment-7",
+        "body": "/nook retry Use a table", "authorAssociation": "MEMBER", "author": by,
+        "lastEditedAt": "2026-01-01T00:00:00Z", "editor": { "login": "noor" },
+    });
+    let items = json!({
+        "pageInfo": { "hasPreviousPage": false },
+        "nodes": [{ "__typename": "ClosedEvent", "actor": by }, comment],
+    });
+    let said = json!({
+        "authorAssociation": "MEMBER", "author": { "login": "mika" }, "timelineItems": items,
+    });
+    let closed = json!({
+        "nameWithOwner": "yournook/app", "pull40": pull, "task52": issue, "said40": said,
+    });
     json!({ "data": { "closed": closed } })
 }
 
@@ -428,6 +443,7 @@ type Said = Option<Vec<Option<CloseRule>>>;
 
 const LABEL: Option<CloseRule> = Some(CloseRule::Label);
 const NOT_PLANNED: Option<CloseRule> = Some(CloseRule::IssueNotPlanned { issue: 52 });
+const RETRY: Option<CloseRule> = Some(CloseRule::Retry);
 
 /// What the rules say about each of `asked` if GitHub gives this `answer`, which can have
 /// `errors`. That a pull request is not closed anymore is as if no rule applied.
@@ -445,7 +461,7 @@ fn verdicts(answer: &Value, asked: &'static [Asked]) -> Vec<Said> {
             environment: &environment,
             repository: "yournook/app",
         };
-        let rule = |verdict: Result<Verdict, Error>| Some(verdict.ok()?.rule().rule);
+        let rule = |verdict: Result<Verdict, Unread>| Some(verdict.ok()?.rule().rule);
         let said = |heard: Result<Heard, Error>| match heard {
             Ok(Heard::Closed(verdicts)) => Some(verdicts.into_iter().map(rule).collect()),
             Ok(Heard::Changed) => Some(Vec::new()),
@@ -476,12 +492,29 @@ fn what_the_rules_read_about_a_closed_pull_request_is_refused_if_it_cannot_be_re
             "data.closed.task52.timelineItems.nodes[].stateReason",
             "a person decides if `stateReason` is null",
         ),
+        Allow::null("data.closed.said40.author", "the account was deleted"),
+        Allow::null(
+            "data.closed.said40.timelineItems.nodes[].actor",
+            "a person decides if nobody says who closed it",
+        ),
+        Allow::null(
+            "data.closed.said40.timelineItems.nodes[].author",
+            "a person decides if the account was deleted",
+        ),
+        Allow::null(
+            "data.closed.said40.timelineItems.nodes[].lastEditedAt",
+            "`lastEditedAt` is null if nobody changed the comment",
+        ),
+        Allow::null(
+            "data.closed.said40.timelineItems.nodes[].editor",
+            "a person decides if nobody says who changed it",
+        ),
     ];
     check_github(&closed(), ALLOWED, |github| {
         for heard in read_closed(github, &[CLOSED])? {
             if let Heard::Closed(verdicts) = heard? {
                 let mut verdicts = verdicts.into_iter();
-                verdicts.try_for_each(|verdict| verdict.map(drop))?;
+                verdicts.try_for_each(|it| it.map(drop).map_err(|unread| unread.error))?;
             }
         }
         Ok(())
@@ -499,12 +532,17 @@ fn what_cannot_be_read_for_one_rule_or_pull_request_says_nothing_about_the_other
     ];
     let mut whole = closed();
     whole["data"]["closed"]["pull41"] = whole["data"]["closed"]["pull40"].clone();
-    let other = Some(vec![LABEL]);
-    let all = [Some(vec![LABEL, NOT_PLANNED]), other.clone()];
+    whole["data"]["closed"]["said41"] = whole["data"]["closed"]["said40"].clone();
+    let other = Some(vec![LABEL, RETRY]);
+    let all = [Some(vec![LABEL, NOT_PLANNED, RETRY]), other.clone()];
     assert_eq!(verdicts(&whole, BOTH), all);
     let mut answer = whole.clone();
+    answer["data"]["closed"]["said40"]["author"] = json!(1);
+    let no_comment = [Some(vec![LABEL, NOT_PLANNED, None]), other.clone()];
+    assert_eq!(verdicts(&answer, BOTH), no_comment);
+    let mut answer = whole.clone();
     answer["data"]["closed"]["task52"]["state"] = json!(1);
-    let no_issue = [Some(vec![LABEL, None]), other.clone()];
+    let no_issue = [Some(vec![LABEL, None, RETRY]), other.clone()];
     assert_eq!(verdicts(&answer, BOTH), no_issue);
     answer["data"]["closed"]["pull40"]["state"] = json!(1);
     assert_eq!(verdicts(&answer, BOTH), [None, other.clone()]);
@@ -531,6 +569,12 @@ fn what_cannot_be_read_for_one_rule_or_pull_request_says_nothing_about_the_other
         assert_eq!(failed(path.clone()), no_issue, "{path}");
     }
     for path in [
+        json!(["closed", "said40"]),
+        json!(["closed", "said40", "timelineItems", "nodes", 1, "editor"]),
+    ] {
+        assert_eq!(failed(path.clone()), no_comment, "{path}");
+    }
+    for path in [
         json!(["closed", "pull40"]),
         json!(["closed", "pull40", "labels", "nodes", 0]),
     ] {
@@ -541,8 +585,8 @@ fn what_cannot_be_read_for_one_rule_or_pull_request_says_nothing_about_the_other
 #[test]
 fn no_rule_applies_to_a_pull_request_that_the_same_answer_does_not_call_closed() {
     let mut answer = closed();
-    let both = Some(vec![LABEL, NOT_PLANNED]);
-    assert_eq!(verdicts(&answer, &[CLOSED]), [both]);
+    let all = Some(vec![LABEL, NOT_PLANNED, RETRY]);
+    assert_eq!(verdicts(&answer, &[CLOSED]), [all]);
     for state in ["OPEN", "MERGED"] {
         answer["data"]["closed"]["pull40"]["state"] = json!(state);
         assert_eq!(verdicts(&answer, &[CLOSED]), [Some(vec![])], "{state}");

@@ -759,6 +759,18 @@
       "by": "mika",
       "at_ms": 1700000060000,
       "not_dropped": null
+    },
+    {
+      "pull_request": 40,
+      "rule": "retry",
+      "by": "mika",
+      "comment": {
+        "id": "IC_7",
+        "url": "https://github.com/yournook/app/pull/40#issuecomment-7",
+        "reason": "Use a table"
+      },
+      "at_ms": 1700000120000,
+      "not_dropped": null
     }
   ],
   "drop_rules": [
@@ -772,6 +784,7 @@
       "refused": true
     }
   ],
+  "takes_a_comment": true,
   "rule_put_off": "Nook could not drop the task yet, and tries again",
   "push_failed": {
     "commit": "c0ffee",

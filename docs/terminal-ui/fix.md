@@ -1,6 +1,6 @@
 # Fix what is wrong
 
-If it is clear what is wrong with a task, `f` says what it is and what the agent will get. `enter` starts the agent without a conversation, in the same worktree and on the same branch. Nook never starts a fix on its own.
+If it is clear what is wrong with a task, `f` says what it is and what the agent will get. `enter` starts the agent without a conversation, in the same worktree and on the same branch. Nook starts a fix without you in one case only: somebody with rights in the repository [wrote `/nook retry`](closed-pull-requests.md#do-the-task-again-with-a-comment) on the closed pull request of the task.
 
 | What is wrong | What the agent gets |
 |---|---|

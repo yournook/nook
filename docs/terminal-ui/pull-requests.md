@@ -69,7 +69,7 @@ The task stays Passed whatever GitHub says, but it moves to Needs you if somethi
 | `PR #40 CI failed: test` | `f`: the agent gets the log of the failed check and fixes it. Or `c`: GitHub [runs the check again](rerun-ci.md) |
 | `PR #40 CI cut off, no result: test` | The machine of the check was stopped or never came, which does not say why. `c`: GitHub [runs the check again](rerun-ci.md). Or `f`: the agent looks for a reason in the code |
 | `PR #40 CI cut off 2 times, maybe by the code: test` | The same, but `f` is offered first |
-| `PR #40 was closed without a merge` | `f`: the agent does the task again in another way. `p` opens another pull request, and `D` drops the task. [A label or its issue](closed-pull-requests.md) can drop it too |
+| `PR #40 was closed without a merge` | `f`: the agent does the task again in another way. `p` opens another pull request, and `D` drops the task. [A label or its issue](closed-pull-requests.md) can drop it too, and a comment can have it done again |
 | `PR #40 was merged, but the task is open` | The task has commits that the pull request lacked. `p` opens another one for them, and `D` drops the task |
 
 - **`f` is [a fix](fix.md)** that the agent does alone. With `i`, you talk with the agent about the same things.

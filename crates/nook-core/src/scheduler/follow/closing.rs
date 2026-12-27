@@ -1,10 +1,12 @@
 //! Doing what a rule says about a pull request that was closed without a merge, see
 //! [`crate::pull_request::closing`].
 //!
-//! A round drops at most one task of a project, and only after it has followed everything else,
-//! because a teardown can take long. Right before that, GitHub is asked once more about this pull
-//! request alone: since the round asked, somebody can have opened it again or taken the label
-//! away.
+//! A round drops at most one task of a project or has it done again, and only after it has followed
+//! everything else, because a teardown can take long. Right before that, GitHub is asked once more
+//! about this pull request alone: since the round asked, somebody can have opened it again, taken
+//! the label away, or changed the comment.
+
+mod retry;
 
 use std::time::SystemTime;
 
@@ -17,8 +19,8 @@ use crate::event::{Event, NotDropped, PullRequest};
 use crate::github::GitHub;
 use crate::lock::ProjectLock;
 use crate::project::ProjectName;
-use crate::pull_request::closing::{self as rules, Asked, Heard, Verdict};
-use crate::pull_request::{self, AppliedRule};
+use crate::pull_request::closing::{self as rules, Asked, Heard, Unread, Verdict};
+use crate::pull_request::{self, AppliedRule, CloseRule};
 use crate::scheduler::{Pushing, QueuePause, Scheduler};
 use crate::task::{Task, TaskId};
 use crate::worktree;
@@ -30,21 +32,25 @@ pub(super) struct Waiting {
     pub(super) asked: Asked,
 }
 
-/// A task that a rule drops at the end of the round.
-pub(super) struct ToDrop {
+/// A task that a rule drops or has done again at the end of the round.
+pub(super) struct ToFollow {
     id: TaskId,
     rule: AppliedRule,
     /// How often in a row that was put off.
     tries: u32,
 }
 
-/// What came of a drop that a rule asked for.
-enum Tried {
-    /// The task was dropped, or no rule asks for it anymore.
+/// What came of what a rule asked for.
+pub(super) enum Tried {
+    /// It was done, or no rule asks for it anymore.
     Over,
-    /// The drop would have had to wait for this.
+    /// It would have had to wait for this.
     Busy(&'static str),
 }
+
+const BEING_PUSHED: &str = "the task is being pushed";
+const LOCKED: &str = "Nook is making or removing another worktree of the project";
+const NOT_OVER: &str = "the last run of the task is not over yet";
 
 impl Round<'_> {
     /// Records the refusals that could not be recorded before. That needs no answer of GitHub, and
@@ -113,13 +119,13 @@ impl Round<'_> {
         Ok(())
     }
 
-    /// Does what the `verdicts` about a pull request say that is still closed. A drop waits for
-    /// [`Self::drop_one`].
+    /// Does what the `verdicts` about a pull request say that is still closed. What changes more than
+    /// a line in the details waits for [`Self::follow_one`].
     fn follow_rules(
         &mut self,
         known: &Waiting,
         question: Question,
-        verdicts: &[Result<Verdict, Error>],
+        verdicts: &[Result<Verdict, Unread>],
     ) -> Result<(), Error> {
         let id = known.task.id;
         // The task does not know yet that the drop was refused.
@@ -128,47 +134,47 @@ impl Round<'_> {
             return Ok(());
         }
         let task = self.store.task(id)?;
-        let Some(closing) = &task.closing else {
+        if task.closing.is_none() {
             return Ok(());
-        };
+        }
         if task.pull_request_unreachable.is_some()
             && let Some(status) = task.pull_request_status.clone()
         {
             // What it said last is true again.
             self.record_status(&task, status, false, question)?;
         }
-        let next = closing.next(verdicts).cloned();
-        let unread = verdicts.iter().find_map(|verdict| verdict.as_ref().err());
-        let unread = unread.zip(known.asked.issue).map(|(error, issue)| {
-            let why = describe(error);
-            format!("Nook could not read how issue #{issue} was closed, and asks again: {why}")
-        });
+        let next = task.next_rule(verdicts);
+        let unread: Vec<&Unread> = { verdicts.iter() }
+            .filter_map(|verdict| verdict.as_ref().err())
+            .collect();
+        let lacks_issue = unread.iter().any(|unread| unread.issue.is_some());
+        let unread: Vec<String> = unread.into_iter().map(Unread::describe).collect();
         let turn = self.scheduler.change_put_offs(self.project, |known| {
             let put_off = known.about(self.project, id);
-            put_off.unread = unread;
+            put_off.unread = (!unread.is_empty()).then(|| unread.join("; "));
             match &next {
-                Some(Verdict::Drop(rule)) => put_off.is_asked_by(rule),
-                None if put_off.unread.is_some() => put_off.may_be_asked_by_issue(),
+                Some(Verdict::Drop(rule) | Verdict::Again(rule)) => put_off.is_asked_by(rule),
+                _ if lacks_issue => put_off.may_be_asked_by_issue(),
                 _ => put_off.forget_drop(),
             }
             put_off.turn()
         });
         match (next, turn) {
             (Some(Verdict::Ask(left)), _) => self.scheduler.leave_it(self.project, id, left)?,
-            (Some(Verdict::Drop(rule)), Some(tries)) => {
-                self.to_drop.push(ToDrop { id, rule, tries });
+            (Some(Verdict::Drop(rule) | Verdict::Again(rule)), Some(tries)) => {
+                self.to_follow.push(ToFollow { id, rule, tries });
             }
             _ => {}
         }
         Ok(())
     }
 
-    /// Drops one of the tasks for which a rule said so in this round. One that was put off before
-    /// comes after the others, so that it keeps none from its turn.
-    pub(super) fn drop_one(&mut self) {
-        let next = { self.to_drop.drain(..) }.min_by_key(|to_drop| to_drop.tries);
-        if let Some(ToDrop { id, rule, .. }) = next {
-            self.scheduler.drop_by_rule(self.project, id, rule);
+    /// Drops one of the tasks for which a rule said so in this round, or has it done again. One that
+    /// was put off before comes after the others, so that it keeps none from its turn.
+    pub(super) fn follow_one(&mut self) {
+        let next = { self.to_follow.drain(..) }.min_by_key(|to_follow| to_follow.tries);
+        if let Some(ToFollow { id, rule, .. }) = next {
+            self.scheduler.follow_rule(self.project, id, rule);
         }
     }
 
@@ -177,7 +183,7 @@ impl Round<'_> {
     /// its drop, or because its pull request is open again.
     pub(super) fn start_queued_by_nook(&self) -> Result<(), Error> {
         let tasks = self.store.tasks()?;
-        if tasks.iter().any(|task| task.queued_by().is_some()) {
+        if tasks.iter().any(Task::is_queued_by_nook) {
             self.scheduler.start_queued_of_now(self.project);
         }
         Ok(())
@@ -185,34 +191,46 @@ impl Round<'_> {
 }
 
 impl Scheduler {
-    /// Drops the task `id` if a rule still says so. In the last answer of GitHub, that was `rule`.
+    /// Drops the task `id` or has it done again if a rule still says so. In the last answer of
+    /// GitHub, that was `rule`.
     ///
     /// GitHub can take a minute to answer, so it is asked while nothing is held that a person could
-    /// wait for. What the drop needs is then taken only if all of it is free at once. If not, the
+    /// wait for. What this needs is then taken only if all of it is free at once. If not, the
     /// answer would be old by the time it is, so the next round asks again.
     ///
     /// Only what a person has to solve is left to one. Every other error counts as one that can
-    /// be over the next time, also if Nook does not know it: a drop that is given up for a typo
+    /// be over the next time, also if Nook does not know it: a rule that is given up for a typo
     /// in a file would never be tried again, and one that is tried in vain costs little and stays
     /// in sight.
-    pub(super) fn drop_by_rule(&self, project: &ProjectName, id: TaskId, mut rule: AppliedRule) {
-        let tried = self.rule_now(project, id).and_then(|now| {
+    pub(super) fn follow_rule(&self, project: &ProjectName, id: TaskId, mut rule: AppliedRule) {
+        // The agent gets the other comments too, and the last ones may be the reason for the close.
+        let comments = if rule.rule == CloseRule::Retry {
+            self.ask_for_status(project, id)
+        } else {
+            Ok(())
+        };
+        let now = comments.and_then(|()| self.rule_now(project, id));
+        let tried = now.and_then(|now| {
             let Some(now) = now else {
                 // The next round takes in what is different.
                 return Ok(Tried::Over);
             };
             rule.clone_from(&now);
-            self.drop_if_free(project, id, now)
+            match now.rule {
+                CloseRule::Retry => self.retry_if_free(project, id, &now),
+                _ => self.drop_if_free(project, id, now),
+            }
         });
         let failed = tried.as_ref().err().map(describe);
         if let Some(why) = &failed {
-            tracing::warn!(task = %id, %rule, error = why, "could not drop the task");
+            tracing::warn!(task = %id, %rule, error = why, "could not do what the rule says");
         }
         let why = failed.unwrap_or_default();
         let refused = matches!(tried, Err(Error::Refused { .. })).then(|| NotDropped {
             rule: rule.clone(),
             why: why.clone(),
             refused: true,
+            about_close: false,
         });
         // It can name a commit that nobody else knows of.
         let unrecorded = refused.and_then(|left| {
@@ -242,9 +260,7 @@ impl Scheduler {
         let (registered, loaded) = load_project(&self.0.nook, project)?;
         let mut store = self.open_store(project)?;
         let _pushing = match Pushing::new(self, project, id) {
-            Err(Error::PushInProgress { .. }) => {
-                return Ok(Tried::Busy("the task is being pushed"));
-            }
+            Err(Error::PushInProgress { .. }) => return Ok(Tried::Busy(BEING_PUSHED)),
             pushing => pushing?,
         };
         let place = worktree::Place {
@@ -257,12 +273,11 @@ impl Scheduler {
         let dropped = {
             // Held until the new state is recorded, as when a person drops it.
             let Some(_lock) = ProjectLock::try_acquire(place.lock)? else {
-                let with = "Nook is making or removing another worktree of the project";
-                return Ok(Tried::Busy(with));
+                return Ok(Tried::Busy(LOCKED));
             };
             // Only a holder of the lock starts another run.
             if !self.is_over(project, id)? {
-                return Ok(Tried::Busy("the last run of the task is not over yet"));
+                return Ok(Tried::Busy(NOT_OVER));
             }
             let _pause = QueuePause::new(self, project);
             worktree::drop_by_rule(&mut store, &place, id, rule)
@@ -274,13 +289,11 @@ impl Scheduler {
         Ok(Tried::Over)
     }
 
-    /// Asks GitHub which rule drops the task `id` now, if one does.
+    /// Asks GitHub which rule drops the task `id` now or has it done again, if one does.
     fn rule_now(&self, project: &ProjectName, id: TaskId) -> Result<Option<AppliedRule>, Error> {
         let task = self.open_store(project)?.task(id)?;
         let repository = { task.pull_request.as_ref() }.and_then(pull_request::repository_with);
-        let (Some(asked), Some(closing), Some(repository)) =
-            (Asked::of(&task), &task.closing, repository)
-        else {
+        let (Some(asked), Some(repository)) = (Asked::of(&task), repository) else {
             return Ok(None);
         };
         let github = GitHub {
@@ -295,15 +308,14 @@ impl Scheduler {
                 verdicts = said;
             }
         }
-        if let Some(verdict) = closing.next(&verdicts) {
-            return Ok(match verdict {
-                Verdict::Drop(rule) => Some(rule.clone()),
-                Verdict::Ask(_) => None,
-            });
+        match task.next_rule(&verdicts) {
+            Some(Verdict::Drop(rule) | Verdict::Again(rule)) => return Ok(Some(rule)),
+            Some(Verdict::Ask(_)) => return Ok(None),
+            None => {}
         }
-        // What could not be read may be what drops it.
-        let unread: Result<Vec<Verdict>, Error> = verdicts.into_iter().collect();
-        unread.map(|_| None)
+        // What could not be read may be what decides.
+        let unread = verdicts.into_iter().find_map(Result::err);
+        unread.map_or(Ok(None), |unread| Err(unread.error))
     }
 
     /// Leaves the task `id` to a person, unless one has decided already. Somebody can talk to its

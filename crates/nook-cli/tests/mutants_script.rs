@@ -186,8 +186,10 @@ fn the_script_leaves_nothing_behind_and_exits_like_cargo_mutants() {
         arguments.contains(" --cargo-arg=--config-file="),
         "{arguments}"
     );
-    // The tests of all packages decide about each mutant. Only Linux leaves out the code that it
-    // does not compile.
+    // The tests of all packages decide about each mutant. What kills the run is left out, and on
+    // Linux also the code that it does not compile.
+    let kills = "--exclude-re replace ProcessGroup::(has|reaches) -> bool with true \
+         --exclude-re replace == with != in ProcessGroup::(has|reaches) ";
     let left_out = if cfg!(target_os = "linux") {
         "--exclude crates/nook-core/src/delete/macos.rs \
          --exclude crates/nook-core/src/left/macos.rs \
@@ -198,7 +200,7 @@ fn the_script_leaves_nothing_behind_and_exits_like_cargo_mutants() {
     };
     let expected = format!(
         " --test-package nook-agent,nook-cli,nook-client,nook-core,nook-presets,nook-shell,nook-test-reader,nook-test-support,nook-tui \
-         {left_out}--shard 0/2"
+         {kills}{left_out}--shard 0/2"
     );
     assert!(arguments.ends_with(&expected), "{arguments}");
     // SIGINT still stops what the tests start.

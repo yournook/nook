@@ -98,7 +98,7 @@ async fn a_resume_waits_for_what_the_last_try_left_also_after_a_conversation_tha
     let failed = app.ended(id).await;
     app.until_over(id).await;
     // As if nobody could stop the setup.
-    let left = Unstoppable::of(&app, id);
+    let left = Unstoppable::of(&app, id, None).await;
     app.set_up_with(id, "");
     let planned = failed.next_start().unwrap();
     let talks = app.scheduler.start_conversation(app.project.clone(), id);

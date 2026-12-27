@@ -421,6 +421,8 @@ fn what_a_step_left_running_is_one_entry_also_if_it_was_recorded_twice() {
     };
     left(&mut fixture, 41);
     left(&mut fixture, 42);
+    // As two daemons after a crash can do it.
+    left(&mut fixture, 41);
     fixture.change(Trigger::PreparationFailed);
     fixture.retry(Trigger::Retry, TaskState::Preparing, false);
     left(&mut fixture, 43);

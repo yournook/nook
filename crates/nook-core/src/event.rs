@@ -114,6 +114,7 @@ pub enum Event {
     ConversationLeft(ConversationLeft),
     PromptChanged(PromptChanged),
     PromptAdded(PromptAdded),
+    AgentStarted(AgentStarted),
     ResumeDeclined(ResumeDeclined),
 }
 

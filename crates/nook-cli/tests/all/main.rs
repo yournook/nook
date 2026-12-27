@@ -62,6 +62,8 @@ mod interactive;
 mod issues;
 #[path = "../judgment.rs"]
 mod judgment;
+#[path = "../launch.rs"]
+mod launch;
 #[path = "../left.rs"]
 mod left;
 #[path = "../leftovers.rs"]

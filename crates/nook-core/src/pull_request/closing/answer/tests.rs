@@ -17,6 +17,7 @@ fn verdict(events: &[Value], now: (&str, Option<&str>)) -> Option<String> {
     Some(match issue.verdict(40)? {
         Verdict::Drop(_) => String::new(),
         Verdict::Ask(left) => left.why,
+        Verdict::Again(_) => panic!("an issue asks for nothing to be done again"),
     })
 }
 

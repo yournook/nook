@@ -65,7 +65,9 @@ pub(crate) mod samples {
     use crate::protocol::samples::queue::sample_turn;
     use crate::protocol::{Request, Response};
     use crate::pull_request::Closing;
-    use crate::pull_request::closing::samples::{sample_label, sample_not_dropped};
+    use crate::pull_request::closing::samples::{
+        closed_and_again, sample_label, sample_not_dropped,
+    };
     use crate::pull_request::event::samples::{
         sample_pull_request, sample_push_failed, sample_status, sample_unreachable,
     };
@@ -134,6 +136,7 @@ pub(crate) mod samples {
                 left: vec![sample_not_dropped()],
             })),
             dropped_by: Some(Box::new(sample_label())),
+            rule_retries: closed_and_again().rule_retries,
             issue: Some(sample_issue()),
             by_label: true,
             issue_change: sample_change(),

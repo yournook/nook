@@ -492,6 +492,7 @@ fn details(daemon: &Address, details: &TaskDetails, now: SystemTime) -> String {
         ci_reruns: _,
         closing_rules: _,
         drop_rules: _,
+        takes_a_comment: _,
         rule_put_off: _,
         push_failed: _,
         issue_write_failed: _,
@@ -665,7 +666,7 @@ fn facts(daemon: &Address, details: &TaskDetails, now: SystemTime) -> Vec<[Strin
                 .as_ref()
                 .map(|unreachable| unreachable.detail.clone()),
         ),
-        ("not dropped", not_dropped(daemon, details)),
+        ("rules", kept_from_deciding(daemon, details)),
         (
             not_pushed,
             push_failed.as_ref().map(|failed| failed.detail.clone()),
@@ -688,8 +689,9 @@ fn runs_so_far(runs: u32, back_in_run: Option<u32>) -> Option<String> {
     }
 }
 
-/// What keeps the rules about the closed pull request from dropping the task.
-fn not_dropped(daemon: &Address, details: &TaskDetails) -> Option<String> {
+/// What keeps the rules about the closed pull request from dropping the task or having it done
+/// again.
+fn kept_from_deciding(daemon: &Address, details: &TaskDetails) -> Option<String> {
     let refused = refused(daemon, &details.drop_rules, details.task.id);
     let why: Vec<_> = { details.rule_put_off.clone().into_iter() }
         .chain(refused)
@@ -700,9 +702,11 @@ fn not_dropped(daemon: &Address, details: &TaskDetails) -> Option<String> {
 /// Which rules about the closed pull request Nook follows no more, because the drop was refused.
 fn refused(daemon: &Address, rules: &[DropRule], id: TaskId) -> Option<String> {
     let refused = rules.iter().filter(|known| known.refused);
-    let refused = refused.map(|known| match known.rule {
-        CloseRule::Label => format!("the label \"{WONTFIX}\""),
-        CloseRule::IssueNotPlanned { issue } => format!("issue #{issue}"),
+    let refused = refused.filter_map(|known| match known.rule {
+        CloseRule::Label => Some(format!("the label \"{WONTFIX}\"")),
+        CloseRule::IssueNotPlanned { issue } => Some(format!("issue #{issue}")),
+        // It drops nothing.
+        CloseRule::Retry => None,
     });
     let refused: Vec<String> = refused.collect();
     (!refused.is_empty()).then(|| {

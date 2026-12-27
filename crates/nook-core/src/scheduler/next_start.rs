@@ -30,7 +30,7 @@ use super::run_again::{Again, GoesOn, Runs};
 use super::{FOLLOW_INTERVAL, Scheduler};
 use crate::Error;
 use crate::account::Accounts;
-use crate::config::{Config, PROMPT};
+use crate::config::{Agent, Config, PROMPT};
 use crate::error::describe;
 use crate::event::Retry;
 use crate::next_start::{NextStart, StartReason};
@@ -97,7 +97,7 @@ impl Scheduler {
         };
         let mut found = Vec::new();
         for project in registry.projects() {
-            if !self.0.nook.database(&project.name).exists() {
+            if self.look_for_database(&project.name) != Some(true) {
                 continue;
             }
             match self.planned_starts_of(&project.name) {
@@ -282,6 +282,7 @@ fn auto_retry(
     Ok(Again {
         reason: "nook retried the task by itself".to_owned(),
         runs: Runs::Agent(retry, triggers, goes_on),
+        rule: None,
     })
 }
 
@@ -309,8 +310,8 @@ fn after_limit(
             format!("nook retried the task by itself in a new conversation {over}, because {why}"),
         ),
     };
-    let runs = Runs::Agent(retry, triggers, goes_on);
-    Ok(Again { reason, runs })
+    let (runs, rule) = (Runs::Agent(retry, triggers, goes_on), None);
+    Ok(Again { reason, runs, rule })
 }
 
 /// The run of `task` that Nook starts by itself: in its last conversation if that can go on, and
@@ -343,8 +344,18 @@ fn by_itself(
             (anew, Some(why))
         }
     };
-    // Until now, the agent may have run only with its `interactive_args`.
-    let agent = config.agent(Some(&retry.agent))?;
+    ensure_works_alone(config.agent(Some(&retry.agent))?, history)?;
+    // What the user wrote before is no prompt of this run. The agent gets it with the rest.
+    let retry = Retry {
+        prompt: None,
+        ..retry
+    };
+    Ok((retry, lost))
+}
+
+/// Fails if `agent` would not get a prompt in a run that nobody in front of Nook asked for. Until
+/// now, it may have run only with its `interactive_args`.
+pub(super) fn ensure_works_alone(agent: &Agent, history: &History) -> Result<(), Error> {
     if history.was_created_to_talk() && !agent.args.iter().any(|arg| arg.contains(PROMPT)) {
         return Err(Error::other(format!(
             "the agent {:?} does not get a prompt when it works alone: add \"{{prompt}}\" to its \
@@ -352,12 +363,7 @@ fn by_itself(
             agent.name, agent.file
         )));
     }
-    // What the user wrote before is no prompt of this run. The agent gets it with the rest.
-    let retry = Retry {
-        prompt: None,
-        ..retry
-    };
-    Ok((retry, lost))
+    Ok(())
 }
 
 #[cfg(test)]

@@ -1,5 +1,5 @@
 use std::cell::RefCell;
-use std::os::unix::fs::PermissionsExt;
+use std::os::unix::fs::{PermissionsExt, symlink};
 use std::path::Path;
 
 use nook_test_support::{TempHome, TestRepo, git};
@@ -9,6 +9,7 @@ use super::{
     register, register_with, relocate, rename, unregister,
 };
 use crate::Error;
+use crate::error::describe;
 use crate::lock::ProjectLock;
 use crate::paths::NookDir;
 
@@ -644,6 +645,52 @@ fn relocate_repairs_the_worktrees_of_a_moved_repository_and_reports_the_others()
     );
     let registry = Registry::load(&nook).unwrap();
     assert_eq!(registry.resolve(&good).unwrap(), relocation.project);
+}
+
+/// Relocating is the way out for whoever has it somewhere else now.
+#[test]
+fn relocate_works_also_if_the_old_place_cannot_be_looked_up() {
+    let temp = TempHome::new();
+    let nook = NookDir::new(temp.nook_dir());
+    let repo = temp.path().join("repo");
+    init_repo(&repo);
+    let worktree = temp.path().join("wt");
+    add_worktree(&repo, &worktree);
+    let project = added(&nook, &repo, None);
+    let moved = temp.path().join("moved");
+    std::fs::rename(&repo, &moved).unwrap();
+    // Also root cannot follow a link to itself.
+    symlink(&repo, &repo).unwrap();
+
+    let relocation = relocate(&nook, &project.name, &moved).unwrap();
+
+    assert_eq!(relocation.unrepaired, None);
+    let registry = Registry::load(&nook).unwrap();
+    assert_eq!(registry.resolve(&worktree).unwrap(), relocation.project);
+}
+
+#[test]
+fn relocate_makes_nothing_where_the_disk_of_the_project_is_away() {
+    let temp = TempHome::new();
+    let nook = NookDir::new(temp.nook_dir());
+    let repo = temp.path().join("repo");
+    init_repo(&repo);
+    let project = added(&nook, &repo, None);
+    let moved = temp.path().join("moved");
+    std::fs::rename(&repo, &moved).unwrap();
+    let (place, link) = (temp.path().join("place"), nook.project_dir(&project.name));
+    std::fs::create_dir(&place).unwrap();
+    std::fs::create_dir_all(link.parent().unwrap()).unwrap();
+    symlink(&place, &link).unwrap();
+    let before = std::fs::read(nook.projects_file()).unwrap();
+
+    let error = describe(&relocate(&nook, &project.name, &moved).unwrap_err());
+
+    assert!(error.contains("or delete the link"), "{error}");
+    assert_eq!(std::fs::read_dir(&place).unwrap().count(), 0);
+    assert_eq!(std::fs::read(nook.projects_file()).unwrap(), before);
+    std::fs::remove_file(&link).unwrap();
+    relocate(&nook, &project.name, &moved).unwrap();
 }
 
 #[test]

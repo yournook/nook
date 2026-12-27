@@ -19,7 +19,7 @@ use crate::environment::Environment;
 use crate::error::{describe, describe_exit};
 use crate::left;
 use crate::limit;
-use crate::paths::NookDir;
+use crate::paths::{NookDir, is_there};
 use crate::project::ProjectName;
 use crate::step::{self, End, Surroundings};
 use crate::store::EventStore;
@@ -184,7 +184,7 @@ pub(super) fn check_not_kept(
     before: &[String],
     keeper: Option<Keeper<'_>>,
 ) -> Result<(), Error> {
-    if git.git_dir().join("locked").exists() {
+    if is_there(&git.git_dir().join("locked"))? {
         let why = not_removed(git.worktree(), IS_LOCKED);
         return Err(Error::refused(why.to_string()));
     }

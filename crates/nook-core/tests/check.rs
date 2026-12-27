@@ -60,7 +60,7 @@ impl Fixture {
         let commit = repo.git(&["rev-parse", "HEAD"]);
         let git = Arc::new(TaskGit::open(&worktree, home.path().join("index")).unwrap());
         let project: ProjectName = "app".parse().unwrap();
-        let mut store = EventStore::open(&NookDir::new(home.nook_dir()), &project).unwrap();
+        let mut store = EventStore::create(&NookDir::new(home.nook_dir()), &project).unwrap();
         let mut task = store
             .create_task(|id| {
                 let branch = format!("nook/{id}");

@@ -6,15 +6,16 @@
 ▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ pull request #40 ──────────────────────────────────────────╮┃
     ┃│ asked  from GitHub                         │ │ Task number 12                                              │┃
     ┃│   #47 Delete accounts that were n…  claude │ │ closed, nook/12 into main                                   │┃
-    ┃│ pull request  closed                       │ │ closes issue #47                                            │┃
-    ┃│ ▸ #40 Task numb╭─ pull request #40 ─────────────────────────────────────────────────── ✕ ─╮                │┃
-    ┃│ logs           │ Task number 12                                                           │                │┃
-    ┃│   setup        │ closed, nook/12 into main                                                │tfix"           │┃
-    ┃│   agent        │ closes issue #47                                                         │s not planned   │┃
-    ┃│                │                                                                          │                │┃
+    ┃│ pull request  c╭─ pull request #40 ─────────────────────────────────────────────────── ✕ ─╮                │┃
+    ┃│ ▸ #40 Task numb│ Task number 12                                                           │                │┃
+    ┃│ logs           │ closed, nook/12 into main                                                │                │┃
+    ┃│   setup        │ closes issue #47                                                         │tfix"           │┃
+    ┃│   agent        │                                                                          │s not planned   │┃
     ┃│                │ Nook drops the task by itself if                                         │                │┃
-    ┃│                │   the pull request gets the label "nook: wontfix"                        │                │┃
+    ┃│                │   the pull request gets the label "nook: wontfix"                        │nook retry"     │┃
     ┃│                │   or somebody with rights closes its issue as not planned                │                │┃
+    ┃│                │ Nook does the task again by itself if                                    │                │┃
+    ┃│                │   somebody with rights writes the comment "/nook retry"                  │                │┃
     ┃│                │                                                                          │                │┃
     ┃│                │ checks on GitHub  none                                                   │                │┃
     ┃│                │ review            none yet                                               │                │┃
@@ -23,7 +24,6 @@
     ┃│                │                                                                          │                │┃
     ┃│                │  enter open on GitHub   esc close                                        │                │┃
     ┃│                ╰──────────────────────────────────────────────────────────────────────────╯                │┃
-    ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃───╮
     ┃╰────────────────────────────────────────────╯ ╰─────────────────────────────────────────────────────────────╯┃   │
     ┃  f Fix   p Open a pull request   i Talk to the agent   O Open on GitHub                                      ┃   │
@@ -117,23 +117,20 @@
 8:4-5 bold
 8:7-10 bold
 8:12-18 bold
-8:21-26 bold
-8:50-50 bold
-8:52-52 dim
-8:61-65 underlined
-8:67-69 underlined
+8:21-23 bold
+8:25-28 bold
+8:30-36 bold
+8:38-40 bold
+8:42-92 bold
+8:94-94 bold
+8:96-97 bold
 8:114-114 dim
 8:115-115 bold
 9:4-5 bold
 9:9-11 bold | underlined
 9:13-16 bold
-9:18-23 bold
-9:25-28 bold
-9:30-36 bold
-9:38-40 bold
-9:42-92 bold
-9:94-94 bold
-9:96-97 bold
+9:18-22 bold
+9:97-97 bold
 9:114-114 dim
 9:115-115 bold
 10:4-5 bold
@@ -144,13 +141,13 @@
 10:115-115 bold
 11:4-5 bold
 11:22-22 bold
+11:31-35 underlined
+11:37-39 underlined
 11:97-97 bold
 11:114-114 dim
 11:115-115 bold
 12:4-5 bold
 12:22-22 bold
-12:31-35 underlined
-12:37-39 underlined
 12:97-97 bold
 12:114-114 dim
 12:115-115 bold
@@ -196,37 +193,37 @@
 20:115-115 bold
 21:4-5 bold
 21:22-22 bold
-21:24-62 underlined
 21:97-97 bold
 21:114-114 dim
 21:115-115 bold
 22:4-5 bold
 22:22-22 bold
+22:24-62 underlined
 22:97-97 bold
 22:114-114 dim
 22:115-115 bold
 23:4-5 bold
 23:22-22 bold
-23:24-24 reversed
-23:25-29 bold | reversed
-23:30-30 reversed
-23:31-34 bold | reversed
-23:35-35 reversed
-23:36-37 bold | reversed
-23:38-38 reversed
-23:39-44 bold | reversed
-23:45-45 reversed
-23:48-50 bold
 23:97-97 bold
 23:114-114 dim
 23:115-115 bold
 24:4-5 bold
-24:22-97 bold
+24:22-22 bold
+24:24-24 reversed
+24:25-29 bold | reversed
+24:30-30 reversed
+24:31-34 bold | reversed
+24:35-35 reversed
+24:36-37 bold | reversed
+24:38-38 reversed
+24:39-44 bold | reversed
+24:45-45 reversed
+24:48-50 bold
+24:97-97 bold
 24:114-114 dim
 24:115-115 bold
 25:4-5 bold
-25:50-50 bold
-25:52-52 dim
+25:22-97 bold
 25:114-114 dim
 25:115-115 bold
 26:4-5 bold

@@ -319,10 +319,20 @@ fn the_key_says_why_it_does_nothing_and_what_to_do_instead() {
         runs: 2,
         ..unstarted(TaskState::Queued)
     };
+    let retries = serde_json::json!({ "comments": ["IC_7"], "began_last": true });
+    let by_a_comment = Task {
+        rule_retries: serde_json::from_value(retries).unwrap(),
+        ..again.clone()
+    };
     for (overview, why) in [
         (
             gates_alone,
             "Task 1 has no agent that could be asked something.",
+        ),
+        (
+            by_a_comment,
+            "Task 1 is queued for the run that a comment on its pull request asked for, so its \
+             text stays.",
         ),
         (
             again,

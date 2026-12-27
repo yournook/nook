@@ -6,4 +6,5 @@ disallowed-methods = [
     { path = "tokio::process::Command::output", reason = "the process can inherit a pipe of another one; use `crate::spawn`" },
     { path = "tokio::process::Command::status", reason = "the process can inherit a pipe of another one; use `crate::spawn`" },
     { path = "pty_process::Command::spawn", reason = "the process can inherit a pipe of another one; use `crate::spawn`" },
+    { path = "std::env::temp_dir", reason = "a daemon can outlive the `TMPDIR` of whoever started it, such as that of a task; use a path of `NookDir`" },
 ]

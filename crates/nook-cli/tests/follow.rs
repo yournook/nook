@@ -11,8 +11,8 @@ use nook_core::paths::NookDir;
 use nook_core::store::EventStore;
 use nook_core::task::{Task, TaskId, TaskState};
 use nook_test_support::{
-    FakeGitHub, LabeledIssue, Merge, TempHome, Terminal, TerminalOptions, TestRepo, stdout_of,
-    wait_until, write_executable,
+    FakeGitHub, LabeledIssue, Merge, SaidLater, TempHome, Terminal, TerminalOptions, TestRepo,
+    stdout_of, wait_until, write_executable,
 };
 use serde_json::{Value, json};
 
@@ -251,6 +251,47 @@ fn a_label_on_a_closed_pull_request_drops_the_task_and_nook_says_who_set_it() {
     assert!(rule["at_ms"].take().is_u64(), "{task}");
     let expected = json!({
         "pull_request": 1, "rule": "label", "by": "mika", "at_ms": null, "not_dropped": null,
+    });
+    assert_eq!(rule, expected);
+}
+
+#[test]
+fn a_comment_on_a_closed_pull_request_has_the_task_done_again_and_nook_says_why() {
+    let fixture = Fixture::new();
+    let (_stop, terminal) = fixture.open();
+    fixture.github.close(1);
+    terminal.wait_for_text(LONG, "PR #1 was closed without a merge");
+    terminal.send(b"P");
+    let way = "somebody with rights writes the comment \"/nook retry\"";
+    terminal.wait_for_text(LONG, way);
+    let status = |args: &[&str]| {
+        let output = fixture.command(&[&["status", "1"], args].concat()).output();
+        stdout_of(&output.expect("nook should run"))
+    };
+    let json = || -> Value { serde_json::from_str(&status(&["--json"])).expect("it is JSON") };
+    assert_eq!(json()["task"]["takes_a_comment"], true);
+
+    let comment = SaidLater::new("/nook retry Use a table");
+    fixture.github.say(1, &comment);
+    wait_until(LONG, || {
+        let task = fixture.task();
+        (task.runs == 2 && task.state == TaskState::Passed)
+            .then_some(())
+            .ok_or(task.reason)
+    });
+
+    let why = "PR #1 was closed, and noor wrote \"/nook retry Use a table\"";
+    let text = status(&[]);
+    let line = format!(" ago  done again by a rule: {why}\n");
+    assert!(text.contains(&line), "{text}");
+    let task = &json()["task"];
+    assert_eq!(task["takes_a_comment"], false);
+    let mut rule = task["closing_rules"][0].clone();
+    assert!(rule["at_ms"].take().is_u64(), "{task}");
+    let url = "https://github.com/yournook/app/pull/1#issuecomment-IC_1";
+    let expected = json!({
+        "pull_request": 1, "rule": "retry", "by": "noor", "at_ms": null, "not_dropped": null,
+        "comment": { "id": "IC_1", "url": url, "reason": "Use a table" },
     });
     assert_eq!(rule, expected);
 }

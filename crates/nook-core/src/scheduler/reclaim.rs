@@ -145,8 +145,7 @@ impl Scheduler {
         });
         let mut idle = Vec::new();
         for project in registry.projects().map(|project| project.name) {
-            // Opening it would make one.
-            if !self.0.nook.database(&project).exists() {
+            if self.look_for_database(&project) != Some(true) {
                 continue;
             }
             match self.idle_tasks_of(&project) {

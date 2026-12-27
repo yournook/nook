@@ -378,7 +378,7 @@ fn a_decision_needs_a_task_that_needs_review_and_a_reason_that_says_something() 
 fn the_store_records_the_reason_of_every_transition() {
     let temp = TempHome::new();
     let nook = NookDir::new(temp.nook_dir());
-    let mut store = EventStore::open(&nook, &"app".parse().unwrap()).unwrap();
+    let mut store = EventStore::create(&nook, &"app".parse().unwrap()).unwrap();
     let task = store
         .create_task(|id| {
             TaskCreated::new(

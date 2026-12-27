@@ -31,7 +31,7 @@ const ROUNDS: usize = 500;
 
 fn open(nook: &NookDir) -> Result<EventStore, Error> {
     let project: ProjectName = "app".parse().expect("the name is valid");
-    EventStore::open(nook, &project)
+    EventStore::create(nook, &project)
 }
 
 fn open_and_close(nook: &NookDir) {

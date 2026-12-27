@@ -5,8 +5,10 @@ use std::fmt::Write as _;
 
 use serde::Deserialize;
 
+use super::retry::{self, Said};
 use super::{AppliedRule, CloseRule, NotDropped, WONTFIX};
 use crate::Error;
+use crate::error::describe;
 use crate::event::PullRequest;
 use crate::github::{Answers, Failure, Part, is_member, nullable, unreadable};
 use crate::issue::Issue;
@@ -49,7 +51,9 @@ fn is_issue_read(issue: &Issue, pull_request: &PullRequest) -> bool {
 pub(crate) enum Verdict {
     /// The task is dropped.
     Drop(AppliedRule),
-    /// The rule would drop it, but a person has to decide.
+    /// The agent does the task again.
+    Again(AppliedRule),
+    /// The rule would do one of these, but a person has to decide.
     Ask(NotDropped),
 }
 
@@ -57,14 +61,34 @@ impl Verdict {
     /// The rule that applies.
     pub(crate) fn rule(&self) -> &AppliedRule {
         match self {
-            Self::Drop(rule) => rule,
+            Self::Drop(rule) | Self::Again(rule) => rule,
             Self::Ask(left) => &left.rule,
         }
     }
 }
 
-/// Asks for the state, the labels, and the issues of `closed`. A pull request has at most 100
-/// labels.
+/// What GitHub could not say that one rule needs. The other rules can still decide.
+#[derive(Debug)]
+pub(crate) struct Unread {
+    /// The issue that it is about, or `None` for what was said on the pull request.
+    pub(crate) issue: Option<u64>,
+    pub(crate) error: Error,
+}
+
+impl Unread {
+    /// What a person is told as long as that is so.
+    pub(crate) fn describe(&self) -> String {
+        let what = self.issue.map_or_else(
+            || "what was said since the pull request was closed".to_owned(),
+            |issue| format!("how issue #{issue} was closed"),
+        );
+        let why = describe(&self.error);
+        format!("Nook could not read {what}, and asks again: {why}")
+    }
+}
+
+/// Asks for the state, the labels, the comments, and the issues of `closed`. A pull request has at
+/// most 100 labels.
 pub(crate) fn ask(closed: &[Asked]) -> Part<'static> {
     let mut fields = "nameWithOwner".to_owned();
     for asked in closed {
@@ -76,6 +100,7 @@ pub(crate) fn ask(closed: &[Asked]) -> Part<'static> {
              timelineItems(last: 100, itemTypes: LABELED_EVENT) {{ nodes {{ \
              ... on LabeledEvent {{ label {{ name }} actor {{ __typename login }} }} }} }} }}"
         );
+        fields += &retry::fields(number);
         // Two tasks can be from the same issue, and GraphQL takes the same field twice.
         if let Some(number) = asked.issue {
             let _ = write!(
@@ -101,9 +126,9 @@ pub(crate) fn ask(closed: &[Asked]) -> Part<'static> {
 #[derive(Debug)]
 pub(crate) enum Heard {
     /// It is still closed. The rules say this about it, the label first, because it is about this
-    /// pull request alone. A rule that does not apply is missing, and an error is about what one
-    /// rule needs.
-    Closed(Vec<Result<Verdict, Error>>),
+    /// pull request alone, and the comment last, because a drop comes before it. A rule that does
+    /// not apply is missing.
+    Closed(Vec<Result<Verdict, Unread>>),
     /// It is open again or was merged.
     Changed,
 }
@@ -140,7 +165,17 @@ impl Closed {
             let issue = self.issue(answers, issue).transpose()?;
             issue.map(|issue| issue.verdict(number)).transpose()
         });
-        Ok(Heard::Closed(label.into_iter().chain(issue).collect()))
+        let issue = issue.map(|verdict| {
+            verdict.map_err(|error| Unread {
+                issue: asked.issue,
+                error,
+            })
+        });
+        let said = self.entry(answers, &format!("said{number}"));
+        let comment = said.and_then(|said: Said| said.verdict(number));
+        let comment = comment.map_err(|error| Unread { issue: None, error });
+        let all = label.into_iter().chain(issue).chain(comment.transpose());
+        Ok(Heard::Closed(all.collect()))
     }
 
     /// The issue `number`, unless it was moved: GitHub answers with the one in the other
@@ -185,15 +220,15 @@ impl Label {
 
 /// Who did something. The account can be deleted.
 #[derive(Debug, Deserialize)]
-struct Actor {
+pub(super) struct Actor {
     #[serde(rename = "__typename")]
-    kind: String,
-    login: String,
+    pub(super) kind: String,
+    pub(super) login: String,
 }
 
 #[derive(Debug, Deserialize)]
-struct Author {
-    login: String,
+pub(super) struct Author {
+    pub(super) login: String,
 }
 
 #[derive(Debug, PartialEq, Eq, Deserialize)]
@@ -230,6 +265,7 @@ impl ClosedPull {
             pull_request,
             rule: CloseRule::Label,
             by: set.and_then(|set| set.actor).map(|actor| actor.login),
+            comment: None,
         }))
     }
 }
@@ -325,12 +361,14 @@ impl ClosedIssue {
             pull_request,
             rule: CloseRule::IssueNotPlanned { issue: self.number },
             by: closed_by.map(|actor| actor.login),
+            comment: None,
         };
         Some(match why {
             Some(why) => Verdict::Ask(NotDropped {
                 rule,
                 why,
                 refused: false,
+                about_close: false,
             }),
             None => Verdict::Drop(rule),
         })

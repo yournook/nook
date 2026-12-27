@@ -220,6 +220,7 @@ fn described(runs: u32, agent_runs: Vec<AgentReport>, issue: Option<Issue>) -> T
         ci_reruns: Vec::new(),
         closing_rules: Vec::new(),
         drop_rules: Vec::new(),
+        takes_a_comment: false,
         rule_put_off: None,
         push_failed: None,
         issue_write_failed: None,

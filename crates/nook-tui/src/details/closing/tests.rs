@@ -17,6 +17,11 @@ fn shown(refused: [bool; 2]) -> Vec<String> {
 #[test]
 fn only_the_ways_that_still_work_are_named_and_for_the_others_what_works_instead() {
     assert_eq!(how_to_drop(&[]), [""; 0]);
+    let retry = [false, true].map(|refused| DropRule {
+        rule: CloseRule::Retry,
+        refused,
+    });
+    assert_eq!(how_to_drop(&retry), [""; 0], "it drops nothing");
     assert_eq!(
         shown([false, false]),
         [

@@ -95,6 +95,8 @@ impl Change {
                 CloseRule::IssueNotPlanned { .. } => {
                     ", because the pull request and this issue were closed, the issue as not planned"
                 }
+                // It drops nothing.
+                CloseRule::Retry => "",
             };
         }
         if task.next_start().is_some() {

@@ -61,7 +61,7 @@ impl Fixture {
         let nook = NookDir::new(home.nook_dir());
         let project: ProjectName = "app".parse().unwrap();
         home.register_project("app", repo.path());
-        let store = EventStore::open(&nook, &project).unwrap();
+        let store = EventStore::create(&nook, &project).unwrap();
         let path = std::env::var("PATH").unwrap();
         let environment: Environment = [("PATH", path)].into_iter().collect();
         let scheduler = Scheduler::new(

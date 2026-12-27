@@ -60,7 +60,8 @@ impl Running {
 
 impl Scheduler {
     /// Starts the queued tasks of every project, as far as nothing holds them back. A
-    /// project that cannot be read is logged and its tasks stay queued.
+    /// project that cannot be read is logged and its tasks stay queued until
+    /// [`start_passed_over`](Self::start_passed_over) can start them.
     pub(crate) async fn start_queued(&self) {
         let this = self.clone();
         // A panic is already reported by the panic hook.
@@ -87,26 +88,38 @@ impl Scheduler {
 
     /// Starts the queued tasks of every project in turn until something holds back all that
     /// are left. Returns what went wrong with those of `own`. What goes wrong with another
-    /// project is logged, and the others go on.
+    /// project is logged once until that changes, and the others go on. Each project with which
+    /// something went wrong is noted in [`PassedOver`](super::passed_over::PassedOver).
     fn share_slots(&self, own: Option<&ProjectName>) -> Result<(), Error> {
         // Checked first, so that a broken store does not delay the shutdown.
         if self.running().is_none() {
             return Ok(());
         }
+        let passed_over = &self.0.passed_over;
+        let before = passed_over.count();
         let mut failure = Ok(());
         let mut failed = |project: &ProjectName, error| {
+            let is_new = passed_over.add(project, &describe(&error));
             if Some(project) == own {
                 failure = Err(error);
-            } else {
+            } else if is_new {
                 log_failure(project, &error);
             }
         };
         // Read before `running` is locked, because git may take long.
         let mut queues = Vec::new();
         for Project { name, .. } in Registry::load(&self.0.nook)?.projects() {
-            // That of `own` is there, or it is an error that it is not.
-            if Some(&name) != own && !self.0.nook.database(&name).exists() {
-                continue;
+            // For `own`, it is an error if nobody can tell, and opening its store says so.
+            if Some(&name) != own {
+                match self.look_for_database(&name) {
+                    Some(true) => {}
+                    Some(false) => continue,
+                    None => {
+                        // The look has logged why.
+                        passed_over.add(&name, "nobody can tell whether it has tasks");
+                        continue;
+                    }
+                }
             }
             match self.queue_of(&name) {
                 Ok(queue) => queues.extend(queue),
@@ -133,6 +146,7 @@ impl Scheduler {
                 queues.remove(next);
             }
         }
+        passed_over.forget_until(before);
         failure
     }
 
@@ -154,6 +168,7 @@ impl Scheduler {
 
     /// Starts the queued tasks of `project` alone until something holds back all that are
     /// left. `loaded` is as for [`Running::start`], and `short` as for [`Running::limits`].
+    /// If this fails, the project is noted, and what is left is tried again later.
     pub(super) fn fill(
         &self,
         running: &mut Running,
@@ -161,8 +176,16 @@ impl Scheduler {
         project: &ProjectName,
         (loaded, short): (&(Project, LoadedConfig), &Short),
     ) -> Result<(), Error> {
-        while self.start_one(running, store, project, (loaded, short))? {}
-        Ok(())
+        loop {
+            match self.start_one(running, store, project, (loaded, short)) {
+                Ok(true) => {}
+                Ok(false) => return Ok(()),
+                Err(error) => {
+                    self.0.passed_over.add(project, &describe(&error));
+                    return Err(error);
+                }
+            }
+        }
     }
 
     /// What holds back the queued tasks of `project`, for which the rest is as for

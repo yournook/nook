@@ -4,15 +4,16 @@
     ┃ ✓ agent ─ ✓ gates ─ - you ─ ? PR                                         fix does it another way, D drops it ┃──
 ▌ 1 ┃ ? undecided  PR #40 was closed without a merge                                                               ┃
 ▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ pull request #40 ──────────────────────────────────────────╮┃
-    ┃│ asked  from GitHub                         │ │ Task number 12                                              │┃
-    ┃│   #47 Delete ac╭─ pull request #40 ─────────────────────────────────────────────────── ✕ ─╮                │┃
-    ┃│ pull request  c│ Task number 12                                                           │                │┃
-    ┃│ ▸ #40 Task numb│ closed, nook/12 into main                                                │                │┃
-    ┃│ logs           │ closes issue #47                                                         │                │┃
-    ┃│   setup        │                                                                          │tfix"           │┃
-    ┃│   agent        │ Nook drops the task by itself if                                         │s not planned   │┃
-    ┃│                │   the pull request gets the label "nook: wontfix"                        │                │┃
+    ┃│ asked  from Git╭─ pull request #40 ─────────────────────────────────────────────────── ✕ ─╮                │┃
+    ┃│   #47 Delete ac│ Task number 12                                                           │                │┃
+    ┃│ pull request  c│ closed, nook/12 into main                                                │                │┃
+    ┃│ ▸ #40 Task numb│ closes issue #47                                                         │                │┃
+    ┃│ logs           │                                                                          │                │┃
+    ┃│   setup        │ Nook drops the task by itself if                                         │tfix"           │┃
+    ┃│   agent        │   the pull request gets the label "nook: wontfix"                        │s not planned   │┃
     ┃│                │   or somebody with rights closes its issue as not planned                │                │┃
+    ┃│                │ Nook does the task again by itself if                                    │nook retry"     │┃
+    ┃│                │   somebody with rights writes the comment "/nook retry"                  │                │┃
     ┃│                │                                                                          │                │┃
     ┃│                │ PR #40 was closed, and it has the label "nook: wontfix" from noor, but   │                │┃
     ┃│                │ Nook could not drop the task yet, and tries again: the disk is full      │                │┃
@@ -23,8 +24,7 @@
     ┃│                │ https://github.com/yournook/app/pull/40                                  │                │┃
     ┃│                │                                                                          │                │┃
     ┃│                │  enter open on GitHub   esc close                                        │                │┃
-    ┃│                ╰──────────────────────────────────────────────────────────────────────────╯                │┃
-    ┃│                                            │ │                                                             │┃───╮
+    ┃│                ╰──────────────────────────────────────────────────────────────────────────╯                │┃───╮
     ┃╰────────────────────────────────────────────╯ ╰─────────────────────────────────────────────────────────────╯┃   │
     ┃  f Fix   p Open a pull request   i Talk to the agent   O Open on GitHub                                      ┃   │
     ┃                                                                                                              ┃t  │
@@ -133,26 +133,27 @@
 6:4-5 yellow
 6:7-11 blue bold
 6:14-17 blue bold
-6:19-24 blue bold
-6:50-50 yellow
-6:52-52 line
+6:19-21 blue bold
+6:22-23 blue on panel
+6:24-24 on panel
+6:25-28 blue on panel bold
+6:29-29 on panel
+6:30-36 blue on panel bold
+6:37-37 on panel
+6:38-40 blue on panel bold
+6:41-41 on panel
+6:42-92 blue on panel
+6:93-93 on surface
+6:94-94 on surface bold
+6:95-95 on surface
+6:96-97 blue on panel
 6:114-114 line
 6:115-115 yellow
 7:4-5 yellow
 7:9-11 underlined
-7:22-23 blue on panel
-7:24-24 on panel
-7:25-28 blue on panel bold
-7:29-29 on panel
-7:30-36 blue on panel bold
-7:37-37 on panel
-7:38-40 blue on panel bold
-7:41-41 on panel
-7:42-92 blue on panel
-7:93-93 on surface
-7:94-94 on surface bold
-7:95-95 on surface
-7:96-97 blue on panel
+7:22-22 blue on panel
+7:23-96 on panel
+7:97-97 blue on panel
 7:114-114 line
 7:115-115 yellow
 8:4-5 yellow
@@ -160,7 +161,15 @@
 8:12-18 blue bold
 8:21-21 blue bold
 8:22-22 blue on panel
-8:23-96 on panel
+8:23-23 on panel
+8:24-30 yellow on panel
+8:31-31 on panel
+8:32-38 yellow on panel
+8:39-39 on panel
+8:40-43 yellow on panel
+8:44-44 on panel
+8:45-48 yellow on panel
+8:49-96 on panel
 8:97-97 blue on panel
 8:114-114 line
 8:115-115 yellow
@@ -174,26 +183,18 @@
 9:17-17 on surface
 9:18-21 on surface bold
 9:22-22 blue on panel
-9:23-23 on panel
-9:24-30 yellow on panel
-9:31-31 on panel
-9:32-38 yellow on panel
-9:39-39 on panel
-9:40-43 yellow on panel
-9:44-44 on panel
-9:45-48 yellow on panel
-9:49-96 on panel
+9:23-30 on panel
+9:31-35 on panel underlined
+9:36-36 on panel
+9:37-39 on panel underlined
+9:40-96 on panel
 9:97-97 blue on panel
 9:114-114 line
 9:115-115 yellow
 10:4-5 yellow
 10:7-10 blue bold
 10:22-22 blue on panel
-10:23-30 on panel
-10:31-35 on panel underlined
-10:36-36 on panel
-10:37-39 on panel underlined
-10:40-96 on panel
+10:23-96 on panel
 10:97-97 blue on panel
 10:114-114 line
 10:115-115 yellow
@@ -229,75 +230,75 @@
 15:115-115 yellow
 16:4-5 yellow
 16:22-22 blue on panel
-16:23-23 on panel
-16:24-25 yellow on panel
-16:26-26 on panel
-16:27-29 yellow on panel
-16:30-30 on panel
-16:31-33 yellow on panel
-16:34-34 on panel
-16:35-41 yellow on panel
-16:42-42 on panel
-16:43-45 yellow on panel
-16:46-46 on panel
-16:47-48 yellow on panel
-16:49-49 on panel
-16:50-52 yellow on panel
-16:53-53 on panel
-16:54-56 yellow on panel
-16:57-57 on panel
-16:58-62 yellow on panel
-16:63-63 on panel
-16:64-69 yellow on panel
-16:70-70 on panel
-16:71-78 yellow on panel
-16:79-79 on panel
-16:80-83 yellow on panel
-16:84-84 on panel
-16:85-89 yellow on panel
-16:90-90 on panel
-16:91-93 yellow on panel
-16:94-96 on panel
+16:23-96 on panel
 16:97-97 blue on panel
 16:114-114 line
 16:115-115 yellow
 17:4-5 yellow
 17:22-22 blue on panel
 17:23-23 on panel
-17:24-27 yellow on panel
-17:28-28 on panel
-17:29-33 yellow on panel
+17:24-25 yellow on panel
+17:26-26 on panel
+17:27-29 yellow on panel
+17:30-30 on panel
+17:31-33 yellow on panel
 17:34-34 on panel
-17:35-37 yellow on panel
-17:38-38 on panel
-17:39-42 yellow on panel
-17:43-43 on panel
-17:44-46 yellow on panel
-17:47-47 on panel
-17:48-51 yellow on panel
-17:52-52 on panel
-17:53-56 yellow on panel
+17:35-41 yellow on panel
+17:42-42 on panel
+17:43-45 yellow on panel
+17:46-46 on panel
+17:47-48 yellow on panel
+17:49-49 on panel
+17:50-52 yellow on panel
+17:53-53 on panel
+17:54-56 yellow on panel
 17:57-57 on panel
-17:58-60 yellow on panel
-17:61-61 on panel
-17:62-66 yellow on panel
-17:67-67 on panel
-17:68-73 yellow on panel
-17:74-74 on panel
-17:75-77 yellow on panel
-17:78-78 on panel
-17:79-82 yellow on panel
-17:83-83 on panel
-17:84-85 yellow on panel
-17:86-86 on panel
-17:87-90 yellow on panel
-17:91-96 on panel
+17:58-62 yellow on panel
+17:63-63 on panel
+17:64-69 yellow on panel
+17:70-70 on panel
+17:71-78 yellow on panel
+17:79-79 on panel
+17:80-83 yellow on panel
+17:84-84 on panel
+17:85-89 yellow on panel
+17:90-90 on panel
+17:91-93 yellow on panel
+17:94-96 on panel
 17:97-97 blue on panel
 17:114-114 line
 17:115-115 yellow
 18:4-5 yellow
 18:22-22 blue on panel
-18:23-96 on panel
+18:23-23 on panel
+18:24-27 yellow on panel
+18:28-28 on panel
+18:29-33 yellow on panel
+18:34-34 on panel
+18:35-37 yellow on panel
+18:38-38 on panel
+18:39-42 yellow on panel
+18:43-43 on panel
+18:44-46 yellow on panel
+18:47-47 on panel
+18:48-51 yellow on panel
+18:52-52 on panel
+18:53-56 yellow on panel
+18:57-57 on panel
+18:58-60 yellow on panel
+18:61-61 on panel
+18:62-66 yellow on panel
+18:67-67 on panel
+18:68-73 yellow on panel
+18:74-74 on panel
+18:75-77 yellow on panel
+18:78-78 on panel
+18:79-82 yellow on panel
+18:83-83 on panel
+18:84-85 yellow on panel
+18:86-86 on panel
+18:87-90 yellow on panel
+18:91-96 on panel
 18:97-97 blue on panel
 18:114-114 line
 18:115-115 yellow
@@ -321,45 +322,46 @@
 21:115-115 yellow
 22:4-5 yellow
 22:22-22 blue on panel
-22:23-23 on panel
-22:24-62 blue on panel underlined
-22:63-96 on panel
+22:23-96 on panel
 22:97-97 blue on panel
 22:114-114 line
 22:115-115 yellow
 23:4-5 yellow
 23:22-22 blue on panel
-23:23-96 on panel
+23:23-23 on panel
+23:24-62 blue on panel underlined
+23:63-96 on panel
 23:97-97 blue on panel
 23:114-114 line
 23:115-115 yellow
 24:4-5 yellow
 24:22-22 blue on panel
-24:23-23 on panel
-24:24-24 on blue
-24:25-29 ink on blue bold
-24:30-30 on blue
-24:31-34 ink on blue bold
-24:35-35 on blue
-24:36-37 ink on blue bold
-24:38-38 on blue
-24:39-44 ink on blue bold
-24:45-45 on blue
-24:46-46 on panel
-24:47-47 on surface
-24:48-50 yellow on surface bold
-24:51-57 on surface
-24:58-96 on panel
+24:23-96 on panel
 24:97-97 blue on panel
 24:114-114 line
 24:115-115 yellow
 25:4-5 yellow
-25:22-97 blue on panel
+25:22-22 blue on panel
+25:23-23 on panel
+25:24-24 on blue
+25:25-29 ink on blue bold
+25:30-30 on blue
+25:31-34 ink on blue bold
+25:35-35 on blue
+25:36-37 ink on blue bold
+25:38-38 on blue
+25:39-44 ink on blue bold
+25:45-45 on blue
+25:46-46 on panel
+25:47-47 on surface
+25:48-50 yellow on surface bold
+25:51-57 on surface
+25:58-96 on panel
+25:97-97 blue on panel
 25:114-114 line
 25:115-115 yellow
 26:4-5 yellow
-26:50-50 yellow
-26:52-52 line
+26:22-97 blue on panel
 26:114-114 line
 26:115-115 yellow
 26:116-119 #6b635b on #1c1c2b

@@ -1,7 +1,17 @@
 use crate::config::event::samples::sample_config;
 use crate::event::{ConfigRecorded, Event};
+use crate::scheduler::fixture::{App, DO_NOTHING, leaves_alone};
 use crate::store::fixture::recorded;
 use crate::task::history::History;
+
+#[test]
+fn nothing_is_pushed_for_a_project_whose_disk_is_away() {
+    let app = App::new(DO_NOTHING);
+    drop(app.open_store());
+    leaves_alone(&app.nook, &app.project, || {
+        assert_eq!(app.scheduler.tasks_to_push(), Vec::new());
+    });
+}
 
 #[test]
 fn a_task_is_pushed_if_the_settings_of_its_last_run_say_so() {

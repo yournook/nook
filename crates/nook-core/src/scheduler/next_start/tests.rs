@@ -27,7 +27,7 @@ use crate::event::{
 };
 use crate::lock::ProjectLock;
 use crate::recovery::recover;
-use crate::scheduler::fixture::{App, DEADLINE, until};
+use crate::scheduler::fixture::{App, DEADLINE, leaves_alone, until};
 use crate::scheduler::old_git::tests::{TOO_OLD, put_old_git};
 use crate::scheduler::{FOLLOW_INTERVAL, NewTask, Scheduler, Work};
 use crate::store::fixture::{created, recorded};
@@ -48,6 +48,15 @@ const PASSING: &str = "[[gate]]\nname = \"test\"\ncommand = \"true\"\n";
 
 /// Passes once the agent has written the file `fixed`.
 const NEEDS_FIXED: &str = "[[gate]]\nname = \"test\"\ncommand = \"test -e fixed\"\n";
+
+#[test]
+fn a_project_whose_disk_is_away_is_not_asked_for_what_is_to_start() {
+    let app = app("true", PASSING);
+    drop(app.open_store());
+    leaves_alone(&app.nook, &app.project, || {
+        assert_eq!(app.scheduler.planned_starts(), Vec::new());
+    });
+}
 
 /// A project whose agent runs `script`, with `rest` as the end of its settings.
 fn app(script: &str, rest: &str) -> App {

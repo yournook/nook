@@ -373,11 +373,7 @@ async fn one_look_at_what_nook_keeps_waits_for_the_other() {
 #[tokio::test]
 async fn the_events_of_another_database_are_not_those_since_the_last_sum() {
     let apps = [that_builds(), that_builds()];
-    let stores = apps.each_ref().map(|app| {
-        app.scheduler
-            .open_store(&app.project)
-            .expect("there is a database")
-    });
+    let stores = apps.each_ref().map(App::open_store);
     for app in &apps {
         app.run("build").await;
     }

@@ -1500,7 +1500,7 @@ impl Refusal {
     fn of_transitions_from(fixture: &Fixture, state: TaskState) -> Self {
         let nook = NookDir::new(fixture.home.nook_dir());
         // Creates the database if no daemon has done so yet.
-        drop(EventStore::open(&nook, &project()).expect("the store should open"));
+        drop(EventStore::create(&nook, &project()).expect("the store should open"));
         let connection = rusqlite::Connection::open(nook.database(&project()))
             .expect("the database should open");
         connection

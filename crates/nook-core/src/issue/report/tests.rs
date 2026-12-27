@@ -11,7 +11,7 @@ use crate::event::{PullRequest, PushFailed, SignalKind, StartConflict};
 use crate::issue::Issue;
 use crate::issue::known::IssueRef;
 use crate::limit_wait::samples::waits_for_limit;
-use crate::pull_request::closing::samples::{queued_and_closed, sample_label};
+use crate::pull_request::closing::samples::{queued_and_closed, sample_label, sample_retry};
 use crate::pull_request::event::samples::{sample_pull_request, sample_push_failed, sample_status};
 use crate::pull_request::{
     AppliedRule, CloseRule, Mergeability, PullRequestCheckOutcome, PullRequestState,
@@ -85,6 +85,12 @@ fn a_task_that_a_rule_dropped_names_the_rule_but_nobody() {
         let expected = format!("given up, because {why}");
         assert_eq!(said(&dropped, &[]), (expected, None));
     }
+    // A comment that has the task done again is no reason to give it up.
+    let again = Task {
+        dropped_by: Some(Box::new(sample_retry(None))),
+        ..task(TaskState::Dropped)
+    };
+    assert_eq!(said(&again, &[]), ("given up".to_owned(), None));
 }
 
 #[test]

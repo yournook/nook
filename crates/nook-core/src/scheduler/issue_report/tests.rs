@@ -6,7 +6,6 @@ use std::sync::Arc;
 use std::time::{Duration, UNIX_EPOCH};
 
 use nook_test_support::{FakeGitHub, TempHome, TestRepo, wait_until};
-use tokio::sync::watch;
 use tokio::task::{JoinSet, spawn_blocking};
 
 use super::{Memory, Names, without_reasons};
@@ -16,6 +15,7 @@ use crate::event::{
     PullRequest, PushFailed, Signal, SignalKind, SignalsFound, StateChanged, Subject, TaskCreated,
 };
 use crate::github::GitHub;
+use crate::interruption::Interruption;
 use crate::issue::Issue;
 use crate::issue::report::IssueReport;
 use crate::paths::NookDir;
@@ -1198,7 +1198,7 @@ async fn a_conversation_in_which_the_agent_waits_is_said_on_the_issue() {
     let long_ago = |session: &mut Session, _| *session = Session::new(UNIX_EPOCH, false);
     terminal.watch.in_session(long_ago);
     let controls = Controls {
-        interrupt: watch::channel(false).0,
+        interruption: Interruption::default(),
         terminal,
         changes: changes::Shared::default(),
         takes_slot: false,

@@ -1,10 +1,9 @@
 //! Tests of where a task starts that needs the changes of others.
 
-use tokio::sync::watch;
-
 use super::*;
 use crate::event::{Event, Verdict};
 use crate::fix::Fault;
+use crate::interruption::Interruption;
 use crate::scheduler::Controls;
 use crate::{changes, terminal};
 
@@ -347,7 +346,7 @@ async fn a_run_that_is_over_leaves_the_controls_of_a_later_one_alone() {
     let wait = wait_until_exists(&format!("'{}'", go.display()));
     let task = fixture.request_after(&[], &wait).await;
     let later = Controls {
-        interrupt: watch::channel(false).0,
+        interruption: Interruption::default(),
         terminal: terminal::channel().1,
         changes: changes::Shared::default(),
         takes_slot: true,

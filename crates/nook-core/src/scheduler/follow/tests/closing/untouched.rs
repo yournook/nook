@@ -1,11 +1,11 @@
 //! Tests of what a drop by a rule changes if it does not happen, and that it makes nobody wait.
 
-use tokio::sync::watch;
 use tokio::time::timeout;
 
 use super::*;
 use crate::Error;
 use crate::changes;
+use crate::interruption::Interruption;
 use crate::protocol::{Response, RulePutOff};
 use crate::pull_request::closing::samples::sample_not_dropped;
 use crate::scheduler::Controls;
@@ -544,7 +544,7 @@ async fn a_run_that_is_not_quite_over_only_puts_the_drop_off() {
     let scheduler = fixture.scheduler.clone();
     let key = (project(), id(1));
     let controls = Controls {
-        interrupt: watch::channel(false).0,
+        interruption: Interruption::default(),
         terminal: terminal::channel().1,
         changes: changes::Shared::default(),
         takes_slot: true,

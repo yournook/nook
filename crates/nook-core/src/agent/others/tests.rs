@@ -53,9 +53,17 @@ struct Case {
     /// Whether it tells Nook something.
     is_heard: bool,
     exit: i32,
-    /// Whether it is to go on in a conversation that it does not know anymore, and then starts in
-    /// a new one if the user does not talk to it.
-    is_lost: bool,
+    conversation: Which,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Which {
+    New,
+    /// It goes on in the one from before.
+    Before,
+    /// It is to go on in one that it does not know anymore, and then starts in a new one if the user
+    /// does not talk to it.
+    Lost,
 }
 
 const CLAUDE: Case = Case {
@@ -64,7 +72,7 @@ const CLAUDE: Case = Case {
     does: Does::Nothing,
     is_heard: true,
     exit: 0,
-    is_lost: false,
+    conversation: Which::New,
 };
 
 const SESSION: &str = "0a218508-f669-482b-ad25-ea58910aeb76";
@@ -123,7 +131,10 @@ impl Case {
             file: ConfigFile::Project,
         };
         let record = own.path().join("record");
-        fs::write(&record, "{\"type\":\"user\"}\n").unwrap();
+        // Codex needs the first line, and Claude Code the second one.
+        let said =
+            format!("{{\"type\":\"session_meta\",\"id\":\"{SESSION}\"}}\n{{\"type\":\"user\"}}\n");
+        fs::write(&record, said).unwrap();
         let conversation = Conversation {
             agent: agent.name.clone(),
             kind: Some(kind),
@@ -131,6 +142,7 @@ impl Case {
             transcript: Some(record),
             account: None,
         };
+        let is_lost = self.conversation == Which::Lost;
         let (host, _terminal) = channel();
         let hooks = Hooks::new(&nook, Stores::new(nook.clone()));
         let mut agent_run = AgentRun {
@@ -138,8 +150,8 @@ impl Case {
             project: &project,
             agent: &agent,
             prompt: Some("a"),
-            conversation: self.is_lost.then_some(&conversation),
-            if_gone: (self.is_lost && !self.talks).then_some("anew"),
+            conversation: (self.conversation != Which::New).then_some(&conversation),
+            if_gone: (is_lost && !self.talks).then_some("anew"),
             anew_because: None,
             environment: &Environment::from_iter([("PATH", "/usr/bin:/bin")]),
             logs: &nook.task_logs(&project, task.id),
@@ -184,7 +196,9 @@ impl Case {
                     let left = left.take().unwrap();
                     let left = |may_go_back: bool| {
                         ready(match left {
-                            Left::Back(_) if !may_go_back => Left::NothingKnown,
+                            Left::Back(_) if !may_go_back => Left::ToCheck {
+                                nothing_happened: true,
+                            },
                             left => left,
                         })
                     };
@@ -197,7 +211,7 @@ impl Case {
                         left,
                         unchanged,
                     );
-                    return ended.await.unwrap();
+                    return ended.await.unwrap().task;
                 }
                 let ran = run(
                     &supervisor,
@@ -242,7 +256,7 @@ impl Case {
             Does::Write => agent.write(&at("file"), "new\n"),
             Does::Break => agent.step(Step::delete(&at(".git/HEAD"))),
         };
-        if self.is_lost {
+        if self.conversation == Which::Lost {
             let unknown = format!("No conversation found with session ID: {SESSION}\n");
             agent = agent.step(Step::Stderr(unknown));
         }
@@ -301,14 +315,21 @@ async fn a_conversation_without_a_word_goes_back_only_if_the_other_projects_are_
         (Does::Write, TaskState::Verifying),
         (Does::Break, TaskState::Verifying),
     ] {
-        let case = Case {
-            talks: true,
-            does,
-            ..CLAUDE
-        };
-        let back = Left::Back(Box::new(Ok(passed())));
-        let (task, _) = case.ends(back, None).await;
-        assert_eq!(task.state, state, "{case:?}: {}", task.reason);
+        for exit in [0, 1] {
+            let case = Case {
+                talks: true,
+                does,
+                exit,
+                ..CLAUDE
+            };
+            let back = Left::Back(Box::new(Ok(passed())));
+            let (task, _) = case.ends(back, None).await;
+            assert_eq!(task.state, state, "{case:?}: {}", task.reason);
+            let says = task
+                .reason
+                .starts_with("another repository may have changed");
+            assert_eq!(says, does != Does::Nothing, "{case:?}: {}", task.reason);
+        }
     }
 }
 
@@ -331,6 +352,49 @@ async fn an_agent_that_failed_gets_its_prompt_again_although_another_repository_
                 assert_eq!(task.state, TaskState::Error, "{}", task.reason);
                 assert_eq!(history.undelivered.prompts(), undelivered, "{case:?}");
             }
+        }
+    }
+}
+
+/// The checks run only because of the other project, so the state of the task does not say that
+/// nothing came of the prompt.
+#[tokio::test]
+async fn a_prompt_of_which_nothing_came_stays_also_if_the_checks_run_because_of_another_project() {
+    let (claude, codex) = ("claude-code", "codex");
+    for (kind, is_heard, conversation, nothing_happened, stays_after) in [
+        // Nobody goes on in a new conversation in which nothing happened.
+        (claude, true, Which::New, true, &[0, 1][..]),
+        (claude, true, Which::New, false, &[]),
+        (claude, true, Which::Before, true, &[]),
+        // It probably did not begin.
+        (claude, false, Which::New, true, &[0, 1]),
+        (claude, false, Which::New, false, &[0, 1]),
+        (claude, false, Which::Before, true, &[0, 1]),
+        (claude, false, Which::Before, false, &[0, 1]),
+        // It often cannot say whether it began.
+        (codex, false, Which::New, true, &[0, 1]),
+        (codex, false, Which::Before, true, &[1]),
+        (codex, false, Which::New, false, &[1]),
+    ] {
+        for exit in [0, 1] {
+            let case = Case {
+                kind,
+                talks: true,
+                does: Does::Write,
+                is_heard,
+                exit,
+                conversation,
+            };
+            let left = Left::ToCheck { nothing_happened };
+            let (task, history) = case.ends(left, None).await;
+            assert_eq!(task.state, TaskState::Verifying, "{}", task.reason);
+            let expected: &[&str] = if stays_after.contains(&exit) {
+                &["a"]
+            } else {
+                &[]
+            };
+            let left = history.undelivered.prompts();
+            assert_eq!(left, expected, "{case:?} {nothing_happened}");
         }
     }
 }
@@ -384,7 +448,7 @@ async fn an_agent_whose_conversation_is_gone_is_compared_before_the_next_one_sta
             does: Does::Write,
             is_heard: false,
             exit: 1,
-            is_lost: true,
+            conversation: Which::Lost,
             ..CLAUDE
         };
         let (task, history) = case.ends(Left::Changes, None).await;

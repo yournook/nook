@@ -15,7 +15,7 @@ use crate::earlier::event::{BuiltOn, Update, UpdateConflict};
 use crate::event::{
     AgentPrompted, AgentUnheard, CheckOutcome, CheckResult, CommitRecorded, CopiedFile, Decider,
     Decision, Event, OperationRefused, ProcessGroupStarted, PullRequest, Retry, SessionReported,
-    StateChanged, TaskCreated, Verdict, WorktreeCreated, WorktreePrepared,
+    StateChanged, TaskCreated, Unused, Verdict, WorktreeCreated, WorktreePrepared,
 };
 use crate::fix::Fault;
 use crate::note::event::samples::sample_note;
@@ -403,6 +403,11 @@ fn a_task_goes_on_in_its_last_conversation_in_which_something_happened() {
     let gone = |from| step(from, Trigger::ConversationGone);
     let failed = changed(TaskState::Running, Trigger::AgentFailed);
     let nothing_happened = Event::StateChanged(StateChanged::back_to(failed));
+    let ends = |trigger, unused| {
+        Event::StateChanged(changed(TaskState::Running, trigger).with_unused(unused))
+    };
+    let succeeded = Trigger::AgentSucceeded;
+    let (did_nothing, not_started) = (Some(Unused::DidNothing), Some(Unused::NotStarted));
     let first = vec![
         Event::TaskCreated(created("nook/1")),
         Event::ConfigRecorded(sample_config()),
@@ -433,6 +438,24 @@ fn a_task_goes_on_in_its_last_conversation_in_which_something_happened() {
         (vec![talk()], None, false),
         (vec![talk(), said("c"), fails()], Some("c"), false),
         (vec![talk(), said("c"), nothing_happened], Some("b"), false),
+        // The checks run after it, because of something else or because something happened.
+        (
+            vec![talk(), said("c"), ends(succeeded, did_nothing)],
+            Some("b"),
+            false,
+        ),
+        (vec![talk(), ends(succeeded, not_started)], Some("b"), false),
+        (
+            vec![talk(), said("c"), ends(succeeded, None)],
+            Some("c"),
+            false,
+        ),
+        // Nobody knows whether it began.
+        (
+            vec![talk(), said("c"), ends(Trigger::AgentFailed, did_nothing)],
+            Some("c"),
+            false,
+        ),
         (vec![step(error, Trigger::Recheck)], Some("b"), false),
         (vec![step(error, Trigger::Drop)], Some("b"), false),
     ] {

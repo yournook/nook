@@ -471,10 +471,12 @@ async fn note_refs(
 /// agent did not start, the reason says why. Otherwise `unchanged` gives a
 /// trigger, if there is nothing to check. Either is what happens to the task, however the
 /// agent ended. That an agent was not heard is recorded as in [`run`], and a task that would be
-/// Passed again because of `unchanged` then goes on to Verifying. So does one if the clone of another
-/// project is not as it was. `untouched` gets `false` then, because the task must not go back to where
-/// nobody would see that. It is no sign that the agent did anything: a person can have worked in that
-/// clone.
+/// Passed again because of `unchanged` then goes on to Verifying, however the agent ended.
+///
+/// `untouched` gets whether the clones of other projects are as they were, because the task must not
+/// go back to where nobody would see that they are not. If it says so, the task goes on to Verifying
+/// too, also after an agent that failed or was stopped. A changed clone is no sign that the agent did
+/// anything: a person can have worked there.
 ///
 /// The `timeout` of the agent counts only the time without input and output. All
 /// that the terminal shows goes to `agent.stdout`. The session ends for the
@@ -495,7 +497,7 @@ pub(crate) async fn converse<L: Future<Output = Left>>(
     cancel: impl Future<Output = ()>,
     untouched: impl FnOnce(bool) -> L,
     unchanged: impl Future<Output = Option<Trigger>>,
-) -> Result<Task, Error> {
+) -> Result<Talked, Error> {
     let mut cancel = pin!(cancel);
     let mut cancel = pin!(again(cancel.as_mut()));
     let Ready { run, given } = ready;
@@ -526,9 +528,11 @@ pub(crate) async fn converse<L: Future<Output = Left>>(
     let others = others::compare(supervisor, store, of_task, others, may_run, cancel).await?;
     if let Some(reason) = lost {
         let (gone, cause) = (Trigger::ConversationGone, Cause::default());
-        return finish(store, id, gone, reason, cause, None);
+        return finish(store, id, gone, reason, cause, None).map(Talked::over);
     }
     let is_unheard = unheard.is_some();
+    // Without a usual reason for that, it probably never began.
+    let is_deaf = { unheard.as_ref() }.is_some_and(|unheard| unheard.advice.is_none());
     if let Some(unheard) = unheard {
         store.record_agent_unheard(id, unheard)?;
     }
@@ -537,14 +541,25 @@ pub(crate) async fn converse<L: Future<Output = Left>>(
     let waited = format!("{timeout:?} without input or output");
     let (mut trigger, mut reason) = outcome(ended, None, &waited);
     let mut unused = None;
+    let mut is_checked_anyway = false;
     if is_over && !has_message {
         let left = untouched(others.is_empty()).await;
         if !matches!(left, Left::Changes) {
             unused = did_nothing(&run, trigger);
         }
+        if let Left::ToCheck { nothing_happened } = left {
+            is_checked_anyway = true;
+            // A task that is an Error or goes back says it by that. This one does not, and the next
+            // agent has to get the text all the same.
+            if not_started {
+                unused = Some(Unused::NotStarted);
+            } else if is_deaf || (nothing_happened && run.conversation.is_none()) {
+                unused = Some(Unused::DidNothing);
+            }
+        }
         if let Left::Back(stop) = left {
             tracing::info!(task = %id, reason, "nothing happened in the conversation");
-            return match { *stop }.map(StateChanged::back_to) {
+            let task = match { *stop }.map(StateChanged::back_to) {
                 Ok(back) if not_started => store.change_state(id, back.without_agent(&reason)),
                 Ok(back) => store.change_state(id, back.with_unused(unused)),
                 Err(error) => {
@@ -556,17 +571,54 @@ pub(crate) async fn converse<L: Future<Output = Left>>(
                     finish(store, id, failed, says, cause, unused)
                 }
             };
+            return task.map(Talked::over);
         }
     }
-    if is_over && let Some(instead) = unchanged.await {
+    if is_over
+        && !is_checked_anyway
+        && let Some(instead) = unchanged.await
+    {
+        // A task that is Passed again would hide it.
+        is_checked_anyway =
+            instead == Trigger::NothingChanged && (is_unheard || !others.is_empty());
         reason = format!("nothing changed in the conversation: {reason}");
-        trigger = match instead {
-            // A task that is Passed again would hide it.
-            Trigger::NothingChanged if is_unheard || !others.is_empty() => Trigger::AgentSucceeded,
-            _ => instead,
-        };
+        trigger = instead;
     }
-    finish(store, id, trigger, reason, Cause::default(), unused)
+    if is_checked_anyway {
+        trigger = Trigger::AgentSucceeded;
+        if !others.is_empty() {
+            reason = format!(
+                "another repository may have changed during the conversation, so the gates run: \
+                 {reason}"
+            );
+        }
+    }
+    let task = finish(store, id, trigger, reason, Cause::default(), unused)?;
+    Ok(Talked {
+        task,
+        is_checked_anyway,
+    })
+}
+
+/// What came of a conversation.
+#[derive(Debug)]
+pub(crate) struct Talked {
+    /// The task then.
+    pub(crate) task: Task,
+    /// Whether the checks run however the conversation ended, because nothing changed in it, and a
+    /// person has to look at something all the same. A stop of the user was for the conversation
+    /// then, and not for these checks.
+    pub(crate) is_checked_anyway: bool,
+}
+
+impl Talked {
+    /// A conversation after which no check has to run.
+    fn over(task: Task) -> Self {
+        Self {
+            task,
+            is_checked_anyway: false,
+        }
+    }
 }
 
 /// What a conversation in which the user wrote nothing left behind.
@@ -576,6 +628,12 @@ pub(crate) enum Left {
     Changes,
     /// Nothing that Nook knows of, but the task does not go back to where it was.
     NothingKnown,
+    /// The same, and the checks have to run at once, because another repository may not be as it was
+    /// and nobody would see that where the task was.
+    ToCheck {
+        /// Whether it is certain that nothing happened, so that the task would go back otherwise.
+        nothing_happened: bool,
+    },
     /// Nothing, and this change had ended the task before, to which it goes back. An error if
     /// that failed.
     Back(Box<Result<StateChanged, Error>>),

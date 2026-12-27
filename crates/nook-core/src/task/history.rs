@@ -604,6 +604,10 @@ impl History {
             // Its agent did nothing that a person has to look at.
             self.unheard.retain(|(unheard, _)| *unheard != run);
             self.back_in_run = Some(self.stopped_in);
+        }
+        // Its checks can run all the same, because something else needs a look.
+        let is_checked_anyway = change.unused.is_some() && change.to == TaskState::Verifying;
+        if change.back_from.is_some() || is_checked_anyway {
             self.conversations.go_back();
         }
         if change.goes_back() {

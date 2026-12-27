@@ -12,13 +12,12 @@ use std::pin::pin;
 use std::sync::Arc;
 use std::time::Duration;
 
-use tokio::sync::watch;
 use tokio::task::spawn_blocking;
 use tokio::time::sleep;
 
 use crate::Error;
 use crate::account::Accounts;
-use crate::agent::{self, AgentRun, Left, Ran, Ready};
+use crate::agent::{self, AgentRun, Left, Ran, Ready, Talked};
 use crate::changes::{self, Changes, Compared};
 use crate::check::{self, CheckRun, EarlierChecks};
 use crate::commit;
@@ -31,6 +30,7 @@ use crate::event::{
     CommitRecorded, DiffSummary, RecordedEvent, RefsChanged, StateChanged, WorktreeCreated,
 };
 use crate::exclusive::Line;
+use crate::interruption::Interruption;
 use crate::limit::GateLimit;
 use crate::lock::ProjectLock;
 use crate::no_push::without_push;
@@ -71,8 +71,8 @@ pub(crate) struct TaskRun<'a> {
     pub(crate) line: &'a Line,
     pub(crate) hooks: &'a Hooks,
     pub(crate) accounts: &'a Accounts,
-    /// Holds `true` once the user has interrupted the task.
-    pub(crate) interrupted: &'a watch::Receiver<bool>,
+    /// Tells once the user has interrupted the task.
+    pub(crate) interruption: &'a Interruption,
     pub(crate) project: &'a ProjectName,
     pub(crate) git_dir: PathBuf,
     /// The configuration from the default branch and from `~/.nook/nook.toml`.
@@ -283,7 +283,14 @@ impl TaskRun<'_> {
                 let left = |others_same| self.left(task, history, compared, others_same);
                 let conversation =
                     agent::converse(supervisor, store, ready, host, cancel, left, unchanged);
-                let task = Box::new(Box::pin(conversation).await?);
+                let Talked {
+                    task,
+                    is_checked_anyway,
+                } = Box::pin(conversation).await?;
+                if is_checked_anyway {
+                    self.interruption.ends_with_conversation(store, &task);
+                }
+                let task = Box::new(task);
                 // The worktree is gone, and with it the settings to compare. It was done before.
                 let is_compared = task.state == TaskState::Dropped;
                 Ran::Over { task, is_compared }
@@ -691,10 +698,11 @@ impl TaskRun<'_> {
     /// What a conversation about `task` left, in which the user wrote nothing. `compared` says
     /// whether everything is as it was. A task that was Dropped is dropped again then.
     ///
-    /// `are_others_same` says whether the clones of other projects are too. If not, that can be the
-    /// work of a person, who wants the task to stay where it was. The change is recorded, and the
-    /// next checks have it. But a task that is Passed, or that a person can approve as it is, gets
-    /// there without other checks, and nobody would see it.
+    /// `are_others_same` says whether the clones of other projects are too. If not, or if that is not
+    /// known, that can be the work of a person, who wants the task to stay where it was. The change is
+    /// recorded, and the next checks have it. But a task that is Passed, or that a person can approve
+    /// as it is, gets there without other checks, and nobody would see it. So it is checked again at
+    /// once, however the conversation ended, and whether or not its own files could be compared.
     async fn left(
         &self,
         task: &Task,
@@ -706,9 +714,10 @@ impl TaskRun<'_> {
         let shows_it = |state| !matches!(state, TaskState::Passed | TaskState::NeedsReview);
         match history.if_untouched() {
             _ if compared == Compared::Changed => Left::Changes,
-            Some(stop)
-                if compared == Compared::Untouched && (are_others_same || shows_it(stop.to)) =>
-            {
+            Some(stop) if !are_others_same && !shows_it(stop.to) => Left::ToCheck {
+                nothing_happened: compared == Compared::Untouched,
+            },
+            Some(stop) if compared == Compared::Untouched => {
                 Left::Back(Box::new(if stop.to == TaskState::Dropped {
                     self.drop_again(task, stop).await
                 } else {
@@ -930,7 +939,7 @@ impl TaskRun<'_> {
     }
 
     fn interruption(&self) -> impl Future<Output = ()> + use<> {
-        interruption(self.interrupted.clone())
+        self.interruption.requested()
     }
 }
 
@@ -954,12 +963,4 @@ pub(crate) async fn with_store<T: Send + 'static>(
     spawn_blocking(move || work(&mut stores.open(&project)?))
         .await
         .expect("reading the store and the refs does not panic")
-}
-
-/// Completes when the task is interrupted, also if it already was.
-async fn interruption(mut interrupted: watch::Receiver<bool>) {
-    if interrupted.wait_for(|&yes| yes).await.is_err() {
-        // The scheduler closed, so no interruption can come anymore.
-        std::future::pending::<()>().await;
-    }
 }

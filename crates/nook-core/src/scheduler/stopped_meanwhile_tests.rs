@@ -20,15 +20,18 @@ use crate::store::fixture::created;
 use crate::task::{Task, TaskId, TaskState};
 use crate::transition::Trigger;
 
-const SESSION: &str = "0a218508-f669-482b-ad25-ea58910aeb76";
+pub(super) const SESSION: &str = "0a218508-f669-482b-ad25-ea58910aeb76";
 
 /// The account of the agent, as in the file with all of them.
 const ACCOUNT: &str = "[chosen]\nclaude-code = \"0000000a\"\n\
                        [[account]]\nid = \"0000000a\"\nkind = \"claude-code\"\nname = \"work\"\n";
 
 /// The files for which Git waits in the other project, and the agent in its last conversation.
-const DISK: &str = "disk";
+pub(super) const DISK: &str = "disk";
 const AGENT: &str = "agent";
+/// The same for the end of any other agent and for the gate, which go on if it is not there.
+pub(super) const STAYS: &str = "stays";
+pub(super) const GATE: &str = "gate";
 
 /// What the start of the agent waits for when the project is stopped.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -45,18 +48,18 @@ enum At {
 
 /// The project `app`, whose agent reads the project `api` and is a script that notes in `started`
 /// that it has begun.
-struct Fixture {
+pub(super) struct Fixture {
     /// What the script and Git in `api` wait for, by the name of the file. They are dropped first,
     /// so nothing waits for them longer than the test.
     silent: RefCell<BTreeMap<&'static str, SilentFile>>,
-    app: App,
-    api: TestRepo,
-    id: TaskId,
+    pub(super) app: App,
+    pub(super) api: TestRepo,
+    pub(super) id: TaskId,
 }
 
 impl Fixture {
     /// Its task has no worktree yet, and starts with a retry.
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         Self::with_task(false)
     }
 
@@ -65,15 +68,17 @@ impl Fixture {
         let home = TempHome::new();
         let at = |name: &str| format!("'{}'", home.path().join(name).display());
         let waits = |name| format!("echo > {}; cat {}", at(&format!("{name}-waits")), at(name));
+        let waits_if_there = |name| format!("if [ -e {} ]; then {}; fi", at(name), waits(name));
         let script = home.path().join("agent.sh");
         let text = format!(
             "#!/bin/sh\ncase \"$*\" in *--resume*)\n{}\n\
              echo 'No conversation found with session ID: {SESSION}' >&2\nexit 1;; esac\n\
-             echo x >> {}\n[ ! -e {} ] || echo new >> {}\n[ ! -e {} ]\n",
+             echo x >> {}\n[ ! -e {} ] || echo new >> {}\n{}\n[ ! -e {} ]\n",
             waits(AGENT),
             at("started"),
             at("writes"),
             at("api/file"),
+            waits_if_there(STAYS),
             at("fails"),
         );
         write_executable(&script, &text);
@@ -81,8 +86,9 @@ impl Fixture {
             "[retry]\nmax = 1\nwait = \"1h\"\n\
              [[agent]]\nname = \"fake\"\nkind = \"claude-code\"\ncommand = \"{}\"\n\
              args = [\"--\", \"{{prompt}}\"]\ninteractive_args = [\"--\", \"{{prompt}}\"]\n\
-             [[gate]]\nname = \"test\"\ncommand = \"true\"\n",
-            script.display()
+             [[gate]]\nname = \"test\"\ncommand = \"{}\"\n",
+            script.display(),
+            waits_if_there(GATE),
         );
         // Git compares its files only once it may go on.
         let api = TestRepo::init(home.path().join("api"));
@@ -129,25 +135,25 @@ impl Fixture {
     }
 
     /// Lets whoever reads the file `name` wait, until this [lets it go on](Self::go_on).
-    fn silence(&self, name: &'static str) {
+    pub(super) fn silence(&self, name: &'static str) {
         let file = SilentFile::new(self.at(name));
         self.silent.borrow_mut().insert(name, file);
     }
 
-    fn go_on(&self, name: &str) {
+    pub(super) fn go_on(&self, name: &str) {
         self.silent.borrow_mut().remove(name);
     }
 
-    fn at(&self, name: &str) -> PathBuf {
+    pub(super) fn at(&self, name: &str) -> PathBuf {
         self.app.home.path().join(name)
     }
 
-    fn has(&self, name: &str) -> bool {
+    pub(super) fn has(&self, name: &str) -> bool {
         self.at(name).exists()
     }
 
     /// Lets the task run once to its end. The agent changes nothing, and fails if it `fails`.
-    async fn run_once(&self, fails: bool) -> Task {
+    pub(super) async fn run_once(&self, fails: bool) -> Task {
         self.go_on(DISK);
         if fails {
             fs::write(self.at("fails"), "").unwrap();
@@ -175,14 +181,14 @@ impl Fixture {
         self.app.end(self.id).await
     }
 
-    async fn decide(&self, verdict: &Verdict) -> Task {
+    pub(super) async fn decide(&self, verdict: &Verdict) -> Task {
         let (scheduler, project) = (&self.app.scheduler, self.app.project.clone());
         let decided = scheduler.decide(project, self.id, None, verdict.clone());
         decided.await.unwrap().0
     }
 
     /// How many clones of other projects hold the task, as its last checks say.
-    fn signals(&self) -> usize {
+    pub(super) fn signals(&self) -> usize {
         let history = self.app.open_store().history(self.id).unwrap();
         let signals = history.found.signals.iter();
         signals
@@ -191,7 +197,7 @@ impl Fixture {
     }
 
     /// Lets the last agent have a conversation that it does not know anymore when it is to go on.
-    fn had_a_conversation(&self) {
+    pub(super) fn had_a_conversation(&self) {
         let record = self.at("record");
         fs::write(&record, "{\"type\":\"user\"}\n").unwrap();
         let session = SessionReported {
@@ -305,12 +311,12 @@ impl Fixture {
         self.api.git(&["switch", "-q", "-c", "feature"]);
     }
 
-    fn task(&self) -> Task {
+    pub(super) fn task(&self) -> Task {
         self.app.open_store().task(self.id).unwrap()
     }
 
     /// The texts that were for an agent.
-    fn texts(&self) -> Vec<String> {
+    pub(super) fn texts(&self) -> Vec<String> {
         let events = self.app.open_store().events(self.id).unwrap().into_iter();
         let texts = events.filter_map(|recorded| match recorded.event {
             Event::AgentPrompted(prompted) => Some(prompted.prompt),
@@ -331,7 +337,7 @@ impl Fixture {
 
     /// The names of the refs and settings that changed in the last run, as Nook recorded it, and
     /// what changed in the other project in any run.
-    fn blamed_for(&self) -> Vec<String> {
+    pub(super) fn blamed_for(&self) -> Vec<String> {
         let history = self.app.open_store().history(self.id).unwrap();
         let changes = { history.runs.last().unwrap().ref_changes.iter() }
             .flat_map(|found| found.changes.iter().map(|change| change.name.clone()));

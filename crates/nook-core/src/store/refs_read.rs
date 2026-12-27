@@ -138,6 +138,17 @@ impl EventStore {
         !active.is_empty()
     }
 
+    /// Forgets who stops the run of the task `id`, which goes on. An error is only logged: a daemon
+    /// that starts before the run has ended then takes the task for stopped, and a person can check
+    /// it again.
+    pub(crate) fn forget_stop(&mut self, id: TaskId) {
+        if let Err(error) = self.keep(|of| of == id, |kept| kept.stopped = None) {
+            let error = describe(&error);
+            tracing::warn!(task = %id, error, "could not forget that a task was stopped");
+        }
+        lock(&self.folded).stopped.remove(&id);
+    }
+
     /// What is kept about the current run of the task `id`, which is nothing if the task is not
     /// active.
     pub(crate) fn kept(&self, id: TaskId) -> Result<Kept, Error> {

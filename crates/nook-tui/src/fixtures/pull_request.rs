@@ -68,6 +68,7 @@ pub(crate) fn with_check(
 ) -> PullRequestStatus {
     status.checks.push(PullRequestCheck {
         name: name.to_owned(),
+        alike: None,
         outcome,
         url: None,
         job: None,

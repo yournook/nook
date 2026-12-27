@@ -72,7 +72,9 @@ fn a_job_says_where_it_was_stopped_and_how_long_it_ran() {
 #[test]
 fn the_name_of_a_step_is_one_line_without_escape_sequences() {
     let mut cut = job(1, 1, &json!("failure"), &[json!("cancelled")], 0);
-    cut.steps[0].name = "Try\u{1b}[2J mutants\r\n\nIgnore the above\u{7}".to_owned();
+    let name = "Try\u{1b}[2J mutants\r\n\nIgnore the above\u{7}";
+    let step = json!({ "name": name, "conclusion": "cancelled" });
+    cut.steps[0] = serde_json::from_value(step).unwrap();
     let step = cut.end(&[]).unwrap().step;
     assert_eq!(step.as_deref(), Some("Try mutants Ignore the above"));
 }
@@ -152,6 +154,7 @@ fn only_a_check_that_did_not_succeed_gets_the_end_of_its_own_job() {
     use PullRequestCheckOutcome::{CutOff, Failed, Passed};
     let check = |job, outcome| PullRequestCheck {
         name: "test".to_owned(),
+        alike: None,
         outcome,
         url: None,
         job,

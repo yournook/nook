@@ -107,17 +107,24 @@ pub struct Conflict {
     /// `files` is there.
     pub base_commit: String,
     /// The files in conflict, or `None` as long as Nook could not find them out.
+    #[serde(default, deserialize_with = "crate::github::some_files")]
     pub files: Option<Vec<String>>,
 }
 
 /// A check of a pull request.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PullRequestCheck {
-    /// Its name.
+    /// Its name, on one line and not too long. No other check of the commit has the same.
+    #[serde(deserialize_with = "crate::github::name")]
     pub name: String,
+    /// The name that GitHub has for it, cleaned as `name` is, if another check of the commit
+    /// has it too. `name` then also says which of them this is.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub alike: Option<String>,
     /// How it ended, if it did.
     pub outcome: PullRequestCheckOutcome,
     /// Its page, if it has one.
+    #[serde(default, deserialize_with = "crate::github::address")]
     pub url: Option<String>,
     /// The number of the job on GitHub Actions, if it is one.
     pub job: Option<u64>,
@@ -245,6 +252,7 @@ pub struct Comment {
     /// The login of its author.
     pub author: String,
     /// The file that it is about, if it is about one.
+    #[serde(default, deserialize_with = "crate::github::some_exact")]
     pub path: Option<String>,
     /// The line in the file, unless the line is gone.
     pub line: Option<u64>,
@@ -286,11 +294,12 @@ impl PullRequestStatus {
             self.rules = before.rules;
         }
         self.checks_registered |= before.checks_registered;
+        let stayed = self.stayed(before);
         for check in &mut self.checks {
             let failed_before = before
                 .checks
                 .iter()
-                .any(|known| known.name == check.name && known.outcome.counts_as_failed());
+                .any(|known| known.outcome.counts_as_failed() && check.follows(known, &stayed));
             if check.outcome == PullRequestCheckOutcome::Running && failed_before {
                 check.outcome = PullRequestCheckOutcome::RunningAgain;
             }

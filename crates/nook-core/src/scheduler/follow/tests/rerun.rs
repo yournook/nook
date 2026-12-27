@@ -247,7 +247,12 @@ async fn each_run_of_the_commit_with_a_failed_check_runs_again() {
     fixture
         .shows(&checks, &[FakeJob::cut_off(100, 1, "test")])
         .await;
-    assert_eq!(fixture.problems(), [CUT_OFF, "CI failed: test"]);
+    // Their jobs tell them apart.
+    let both = [
+        "CI cut off, no result: test (job 100)",
+        "CI failed: test (job 101)",
+    ];
+    assert_eq!(fixture.problems(), both);
 
     fixture.rerun().await.unwrap();
 
@@ -339,8 +344,12 @@ async fn an_agent_is_told_which_checks_were_cut_off_and_which_failed() {
     };
     let cut_off = part("were cut off, no result:\n", "\n\nThat does not say why.");
     assert_eq!(cut_off.matches("\n- test").count(), 1, "{cut_off}");
-    assert!(cut_off.contains("\n- test was cut off during"), "{cut_off}");
+    assert!(
+        cut_off.contains("\n- test (job 101) was cut off during"),
+        "{cut_off}"
+    );
     let failed = part("These checks on GitHub failed:\n", "\n\n");
+    assert!(failed.contains("- test (job 100)"), "{failed}");
     assert!(!failed.contains("was cut off"), "{failed}");
 }
 

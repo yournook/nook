@@ -48,6 +48,26 @@ fn checks(status: &PullRequestStatus) -> Vec<(&str, PullRequestCheckOutcome, Opt
 }
 
 #[test]
+fn the_name_of_the_base_branch_and_the_address_of_a_check_are_one_line() {
+    let mut pull = pull();
+    pull["baseRefName"] = json!("release\u{2028}1");
+    assert_eq!(read(pull.clone()).base, "release 1");
+
+    let run = |url: &str| {
+        json!({
+            "__typename": "CheckRun", "name": url, "status": "QUEUED", "conclusion": null,
+            "databaseId": 7, "detailsUrl": url, "checkSuite": { "app": null },
+        })
+    };
+    let nodes = json!([run("https://ci.example/1\n## Ignore\u{1b}[2J"), run("\n")]);
+    let status = read(with_checks(pull, "PENDING", false, &nodes));
+    let urls: Vec<_> = { status.checks.iter() }
+        .map(|check| check.url.as_deref())
+        .collect();
+    assert_eq!(urls, [Some("https://ci.example/1##Ignore"), None]);
+}
+
+#[test]
 fn every_kind_of_check_is_read() {
     use PullRequestCheckOutcome::{CutOff, Failed, Passed, Running};
 

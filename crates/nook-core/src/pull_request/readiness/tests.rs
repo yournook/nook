@@ -37,6 +37,7 @@ fn with_check(
 ) -> PullRequestStatus {
     status.checks.push(PullRequestCheck {
         name: "test".to_owned(),
+        alike: None,
         outcome,
         url: None,
         job: None,

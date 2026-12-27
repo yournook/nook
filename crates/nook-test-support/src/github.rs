@@ -1263,6 +1263,26 @@ impl FakeGitHub {
         self.set_part(number, &format!("checks-{head}"), &rollup);
     }
 
+    /// Lets the last commit of the pull request `number` have these commit statuses, each with
+    /// its context, its state, and the address of its page, and no other check.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the pull request does not exist.
+    pub fn set_statuses(&self, number: u64, statuses: &[(&str, &str, &str)]) {
+        let status = |(context, state, url): &(&str, &str, &str)| {
+            json!({
+                "__typename": "StatusContext", "context": context, "state": state,
+                "targetUrl": url,
+            })
+        };
+        let nodes: Vec<Value> = statuses.iter().map(status).collect();
+        let rollup = json!({ "state": "PENDING", "contexts": list(&nodes) });
+        let head = self.branch(&self.head(number));
+        let head = head.expect("the branch of the pull request should exist");
+        self.set_part(number, &format!("checks-{head}"), &rollup);
+    }
+
     /// Lets the run `run` on GitHub Actions have these `jobs`, those of every attempt. As on
     /// GitHub, there are 100 on a page. It has ended if `is_over`.
     ///

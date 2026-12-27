@@ -149,6 +149,7 @@ pub(crate) mod samples {
     pub(crate) fn sample_status() -> PullRequestStatus {
         let check = |name: &str, outcome, job: Option<u64>| PullRequestCheck {
             name: name.to_owned(),
+            alike: None,
             outcome,
             url: Some("https://github.com/yournook/app/actions/runs/1/job/2".to_owned()),
             job,

@@ -44,7 +44,7 @@ use crate::bases::{has_commit, is_ancestor};
 use crate::config::{IssueLabels, load_project};
 use crate::error::describe;
 use crate::event::{Event, PullRequest};
-use crate::github::GitHub;
+use crate::github::{GitHub, line};
 use crate::private;
 use crate::project::{ProjectName, Registry};
 use crate::pull_request::closing::{self as rules, Asked};
@@ -639,7 +639,10 @@ impl Round<'_> {
         let files = pull_request::fetch(self.repo, environment, &conflict.base_commit)
             .and_then(|()| merge(self.repo, &head, &conflict.base_commit));
         match files {
-            Ok(merged) => conflict.files = Some(merged.files),
+            // They can be of the base branch on GitHub, so of anyone who can write to it.
+            Ok(merged) => {
+                conflict.files = Some(merged.files.iter().map(|file| line(file)).collect());
+            }
             Err(error) => tracing::warn!(
                 project = self.project.as_str(),
                 error = describe(&error),

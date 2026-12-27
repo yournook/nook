@@ -10,7 +10,7 @@ use super::{AppliedRule, CloseRule, NotDropped, WONTFIX};
 use crate::Error;
 use crate::error::describe;
 use crate::event::PullRequest;
-use crate::github::{Answers, Failure, Part, is_member, nullable, unreadable};
+use crate::github::{Answers, Failure, Part, is_member, name, nullable, unreadable};
 use crate::issue::Issue;
 use crate::issue::report::repository_of_issue;
 use crate::pull_request::repository_with;
@@ -223,11 +223,13 @@ impl Label {
 pub(super) struct Actor {
     #[serde(rename = "__typename")]
     pub(super) kind: String,
+    #[serde(deserialize_with = "name")]
     pub(super) login: String,
 }
 
 #[derive(Debug, Deserialize)]
 pub(super) struct Author {
+    #[serde(deserialize_with = "name")]
     pub(super) login: String,
 }
 

@@ -16,6 +16,7 @@
 //! missing, and a pull request that is open for the branch is used and not opened
 //! twice.
 
+mod alike;
 mod answer;
 pub(crate) mod closing;
 mod end;
@@ -48,6 +49,7 @@ use crate::status::TaskDetails;
 use crate::store::EventStore;
 use crate::task::history::History;
 use crate::task::{Task, TaskId, TaskState};
+use crate::text::plain;
 
 pub(crate) use answer::{BATCH, kept_of_comment, read_statuses, statuses};
 pub use closing::{
@@ -417,8 +419,10 @@ pub(crate) fn fetch(repo: &Path, environment: &Environment, commit: &str) -> Res
     if output.status.success() {
         return Ok(());
     }
-    let said = String::from_utf8_lossy(&output.stderr);
-    Err(failed(without_logins(said.trim())))
+    // The remote writes some of it, and a task that cannot start tells its agent.
+    let said = plain(&String::from_utf8_lossy(&output.stderr));
+    let said: Vec<&str> = said.lines().map(str::trim).collect();
+    Err(failed(without_logins(said.join(" ").trim())))
 }
 
 /// What was asked, how the gates of the run ended that the state is from, and who approved

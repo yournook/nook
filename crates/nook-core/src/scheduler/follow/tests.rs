@@ -43,6 +43,7 @@ mod fix;
 mod issues;
 mod job_log;
 mod label;
+mod names;
 mod plan_issues;
 mod priority;
 mod rerun;
@@ -495,7 +496,7 @@ async fn the_agent_gets_the_comments_and_the_same_pull_request_gets_the_fix() {
     let told = fixture.talk().await;
     assert!(told.contains("Changes were requested by mika."), "{told}");
     assert!(
-        told.contains("mika on code:1:\n\n> Say [31mours.\n> Please."),
+        told.contains("mika on code:1:\n\n> Say ours.\n> Please."),
         "{told}"
     );
     assert!(!told.contains("This is done."), "{told}");

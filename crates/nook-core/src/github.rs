@@ -21,6 +21,11 @@ use crate::Error;
 use crate::environment::Environment;
 use crate::git::{git, without_logins};
 use crate::spawn::spawn;
+use crate::text::{plain, plain_line};
+
+mod text;
+
+pub(crate) use self::text::{address, exact, line, name, some_exact, some_files, some_name};
 
 /// The remote that Nook pushes to.
 pub(crate) const REMOTE: &str = "origin";
@@ -187,7 +192,8 @@ impl GitHub<'_> {
         if output.status.success() {
             return None;
         }
-        let said = String::from_utf8_lossy(&output.stderr);
+        // It quotes GitHub, and what it says is recorded and can reach an agent.
+        let said = plain(&String::from_utf8_lossy(&output.stderr));
         // `gh` ends with 4 if it has no login.
         if output.status.code() == Some(4) {
             return Some(Error::other(
@@ -293,7 +299,7 @@ impl Failure {
         let name = |at: usize| Some(self.path.get(at)?.as_str()?.to_owned());
         let why = "GitHub could not read it and does not say why";
         let why = self.message.clone().unwrap_or_else(|| why.to_owned());
-        Some(((name(0)?, name(1)?), why))
+        Some(((name(0)?, name(1)?), plain_line(&why)))
     }
 
     /// Whether it is a whole entry that GitHub does not have, or hides from the login.
@@ -326,6 +332,8 @@ fn parsed<T: DeserializeOwned>(answer: &[u8]) -> Result<T, Error> {
 
 /// The error for an answer that Nook cannot use because of `why`.
 pub(crate) fn unreadable(why: impl Display) -> Error {
+    // It can quote a value of the answer.
+    let why = plain_line(&why.to_string());
     Error::GitHub {
         detail: format!("the answer cannot be read: {why}"),
     }

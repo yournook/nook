@@ -608,6 +608,7 @@ fn merged() -> Recorded {
 fn on_github(state: PullRequestState) -> PullRequestStatus {
     let check = |name: &str, outcome, job: Option<u64>| PullRequestCheck {
         name: name.to_owned(),
+        alike: None,
         outcome,
         url: Some("https://github.com/yournook/app/actions/runs/1".to_owned()),
         job,

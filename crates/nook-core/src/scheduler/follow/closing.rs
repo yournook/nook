@@ -171,6 +171,17 @@ impl Round<'_> {
             self.scheduler.drop_by_rule(self.project, id, rule);
         }
     }
+
+    /// Lets the tasks start that Nook queued by itself, if they can. Nothing else says that no rule
+    /// [holds one back](Task::held_by_rule) anymore, because this round has heard that none asks for
+    /// its drop, or because its pull request is open again.
+    pub(super) fn start_queued_by_nook(&self) -> Result<(), Error> {
+        let tasks = self.store.tasks()?;
+        if tasks.iter().any(|task| task.queued_by().is_some()) {
+            self.scheduler.start_queued_of_now(self.project);
+        }
+        Ok(())
+    }
 }
 
 impl Scheduler {

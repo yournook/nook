@@ -6,6 +6,7 @@
 //! | What is there | It may go if |
 //! |---|---|
 //! | Something staged | `HEAD` or the commit of the drop has it as it is staged, whether Git ignores it or not |
+//! | A merge, a rebase, or the like | it is finished, because the drop would end it, see [`commits`] |
 //! | A commit that was checked out | something that stays leads to it, see [`commits`] |
 //! | A file that Git does not ignore | the commit has it, or Nook or the setup made it and it is as recorded |
 //! | A copy of Nook | it is as recorded, also if Git ignores it, see [`untouched_copies`](super::drop_task::untouched_copies) |
@@ -35,6 +36,11 @@ use crate::task_git::{TaskGit, dir_of, file_error, read_if_exists};
 
 /// What a repository has directly in it, also one without files of its own.
 const PARTS: [&str; 3] = ["HEAD", "objects", "refs"];
+
+/// Why a worktree stays that has other repositories in it.
+const ARE_REPOSITORIES: &str = "these are Git repositories of their own, and nobody can tell what \
+                                is only in them; move them out of the worktree, or delete them if \
+                                you need nothing in them";
 
 /// The worktree of a task whose changes are in the index of `git`, but not committed yet.
 #[derive(Debug)]
@@ -69,6 +75,25 @@ impl Inventory<'_> {
         // Again, because the caller cannot say that one could not be read.
         let submodules = self.git.with_submodules(submodules)?;
         self.check_repositories(submodules.into_iter().chain(made))
+    }
+
+    /// Fails if there is a repository without a commit, for which `git add` fails. Those that the
+    /// setup made are not added, and are looked at later.
+    pub(super) fn check_can_add(git: &TaskGit, left_out: &LeftOut) -> Result<(), Error> {
+        let worktree = git.worktree();
+        let mut empty = BTreeSet::new();
+        for dir in repositories_below(worktree)? {
+            let path = relative(&dir, worktree);
+            // What cannot be read now is looked at again when the files are added, and after it.
+            let has_none = || git.has_no_commit(&path).unwrap_or_default();
+            if !left_out.directories().contains(&path) && has_none() {
+                empty.insert(path);
+            }
+        }
+        if empty.is_empty() {
+            return Ok(());
+        }
+        Err(refused(worktree, ARE_REPOSITORIES, empty))
     }
 
     fn refused(&self, why: &str, paths: impl IntoIterator<Item = impl AsRef<Path>>) -> Error {
@@ -177,9 +202,7 @@ impl Inventory<'_> {
         if unknown.is_empty() {
             return Ok(());
         }
-        let why = "these are Git repositories of their own, and nobody can tell what is only in \
-                   them; move them out of the worktree, or delete them if you need nothing in them";
-        Err(self.refused(why, unknown))
+        Err(self.refused(ARE_REPOSITORIES, unknown))
     }
 }
 
@@ -193,18 +216,26 @@ fn refused(worktree: &Path, why: &str, paths: impl IntoIterator<Item = impl AsRe
     Error::refused(not_removed(worktree, &why).to_string())
 }
 
-/// Fails if only `git_dir`, that of the `worktree`, names a commit.
+/// Fails if something is not finished in `git_dir`, that of the `worktree`, or if only that names a
+/// commit.
 fn check_commits(
     worktree: &Path,
     [git_dir, common_dir]: [&Path; 2],
     branch: &str,
 ) -> Result<(), Error> {
+    if let Some(what) = commits::unfinished(git_dir)? {
+        let why = format!(
+            "a {what} is not finished in it; finish or abort it, or drop the task yourself if you \
+             need nothing of it"
+        );
+        return Err(Error::refused(not_removed(worktree, &why).to_string()));
+    }
     let lost = commits::only_in(git_dir, common_dir, branch)?;
     if lost.is_empty() {
         return Ok(());
     }
-    let why = "these commits were checked out in it and are on no branch; keep one with git \
-               branch <name> <commit>, or drop the task yourself if you need none of them";
+    let why = "only its Git directory names these commits, and they are on no branch; keep one \
+               with git branch <name> <commit>, or drop the task yourself if you need none of them";
     Err(refused(worktree, why, lost))
 }
 

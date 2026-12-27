@@ -40,6 +40,33 @@ fn closed_task(has_issue: bool) -> Task {
     }
 }
 
+/// Like [`closed_task`], but Nook wants to retry the task, which waits for a slot. The drop of the
+/// second one was refused.
+pub(crate) fn queued_and_closed() -> [Task; 2] {
+    let mut retries = serde_json::to_value(failed_with_retries(1, None).retries).unwrap();
+    retries["began_last"] = true.into();
+    let held = Task {
+        state: TaskState::Queued,
+        previous_state: Some(TaskState::Failed),
+        reason: "waits for a slot".to_owned(),
+        retries: serde_json::from_value(retries).unwrap(),
+        ..closed_task(true)
+    };
+    let refused = NotDropped {
+        rule: applies(CloseRule::Label, "noor"),
+        why: "the worktree was not removed, because it is locked".to_owned(),
+        refused: true,
+    };
+    let closing = Closing {
+        left: vec![refused],
+    };
+    let refused = Task {
+        closing: Some(Box::new(closing)),
+        ..held.clone()
+    };
+    [held, refused]
+}
+
 /// The details of `overview`, about which the rules did what `reports` say.
 fn details(
     scheme: Scheme,
@@ -101,6 +128,7 @@ pub(crate) fn closing_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static
     let for_the_label = refused_for(std::slice::from_ref(&label));
     let for_both = refused_for(&[label.clone(), not_planned()]);
     let was_refused = vec![report(label.clone(), Some(refused))];
+    let [held, stuck] = queued_and_closed();
     let mut put_off = of(&closed_task(true), vec![], "");
     let mut known = results(&closed_task(true));
     let why =
@@ -116,9 +144,14 @@ pub(crate) fn closing_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static
         // The details begin with the pull request, and what the rules did is above it.
         ("closing-details", of(&closed_task(true), vec![], "")),
         ("closing-put-off", put_off),
-        ("closing-refused", of(&for_the_label, was_refused, "")),
+        (
+            "closing-refused",
+            of(&for_the_label, was_refused.clone(), ""),
+        ),
         ("closing-number-refused", of(&for_both, vec![], "P")),
         ("closing-no-issue", of(&closed_task(false), vec![], "")),
+        ("closing-queued", of(&held, vec![], "")),
+        ("closing-queued-refused", of(&stuck, was_refused, "")),
         ("closing-left", of(&closed_task(true), left(), "k")),
         ("closing-number", of(&closed_task(true), vec![], "P")),
         ("closing-number-left", of(&left_before, left(), "P")),

@@ -81,7 +81,12 @@ impl Change {
         } else {
             (!needs.is_empty()).then_some(Label::NeedsReview)
         };
-        let mut text = format!("**Nook, task {}:** {}", task.id, says(task.state));
+        let says = if task.is_left_in_the_queue() {
+            "does not go on by itself"
+        } else {
+            says(task.state)
+        };
+        let mut text = format!("**Nook, task {}:** {says}", task.id);
         if let Some(dropped) = &task.dropped_by {
             text += match dropped.rule {
                 CloseRule::Label => {
@@ -685,7 +690,7 @@ mod tests {
     use crate::event::{PullRequest, PushFailed, SignalKind, StartConflict};
     use crate::issue::Issue;
     use crate::issue::known::IssueRef;
-    use crate::pull_request::closing::samples::sample_label;
+    use crate::pull_request::closing::samples::{queued_and_closed, sample_label};
     use crate::pull_request::event::samples::{
         sample_pull_request, sample_push_failed, sample_status,
     };
@@ -761,6 +766,19 @@ mod tests {
             let expected = format!("given up, because {why}");
             assert_eq!(said(&dropped, &[]), (expected, None));
         }
+    }
+
+    #[test]
+    fn a_queued_task_whose_drop_was_refused_waits_for_a_person_and_not_for_its_turn() {
+        let [held, refused] = queued_and_closed();
+        let turn = "waits for its turn";
+        assert!(said(&held, &[]).0.starts_with(turn));
+        assert_eq!(said(&held, &[]).1, None);
+        let (text, label) = said(&refused, &[]);
+        let expected = "does not go on by itself\n\nIt waits for a person:\n- the pull request was \
+                        closed without a merge";
+        assert!(text.starts_with(expected), "{text}");
+        assert_eq!(label, Some(Label::NeedsReview));
     }
 
     #[test]

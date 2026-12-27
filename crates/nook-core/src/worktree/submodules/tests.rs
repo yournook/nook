@@ -271,6 +271,51 @@ fn each_name_of_a_commit_that_is_only_in_a_submodule_keeps_the_worktree() {
     }
 }
 
+impl Fixture {
+    /// Leaves the directory `dir` of the worktree as `git merge --autostash` does until the merge
+    /// is committed. Returns the commit with the changes.
+    fn put_aside(&self, dir: &str) -> String {
+        let new = self.worktree.join(dir).join("new");
+        fs::write(&new, "mine\n").unwrap();
+        self.git(dir, &["add", "new"]);
+        let commit = self.git(dir, &["stash", "create"]);
+        self.git(dir, &["rm", "--quiet", "--force", "new"]);
+        let note = self.git_dir_of(dir).join("MERGE_AUTOSTASH");
+        fs::write(note, format!("{commit}\n")).unwrap();
+        commit
+    }
+}
+
+#[test]
+fn what_git_put_aside_keeps_the_worktree_until_the_stash_has_it() {
+    let fixture = Fixture::new();
+    for sub in SUBMODULES {
+        let commit = fixture.put_aside(sub);
+        fixture.keeps(&format!("the submodule {sub}"), &commit);
+        fs::remove_file(fixture.git_dir_of(sub).join("MERGE_AUTOSTASH")).unwrap();
+        fixture.check().unwrap();
+    }
+
+    let commit = fixture.put_aside(".");
+    let only = format!("only the commit {commit} has them");
+    let error = fixture.refused();
+    assert!(error.contains(&only), "{error}");
+    // What it says helps, and the stash stays with the repository.
+    fixture.git(".", &["merge", "--quit"]);
+    assert_eq!(fixture.repo.git(&["rev-parse", "stash"]), commit);
+    fixture.check().unwrap();
+}
+
+#[test]
+fn what_git_put_aside_is_not_lost_with_a_worktree_whose_directory_is_gone() {
+    let fixture = Fixture::new();
+    let commit = fixture.put_aside(".");
+    let error = describe(&fixture.remove_gone().unwrap_err());
+    let only = format!("only the commit {commit} has them");
+    assert!(error.contains(&only), "{error}");
+    assert!(fixture.is_listed());
+}
+
 #[test]
 fn the_refusal_names_the_newest_commit_says_how_many_there_are_and_what_to_do() {
     let fixture = Fixture::new();

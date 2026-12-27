@@ -15,6 +15,7 @@
 //! The due tasks of a project start one after the other, so nothing here waits for a single one of
 //! them. The last run of one can hang, for example on a disk that does not answer.
 
+use std::cell::Cell;
 use std::cmp::Reverse;
 use std::collections::HashMap;
 use std::future::pending;
@@ -152,7 +153,13 @@ impl Scheduler {
                 return;
             }
         }
+        let rule_comes_first = Cell::new(false);
         let started = self.run_again_if_over(project, id, |task, history, _, config| {
+            // Again, because this can have waited for the project lock for minutes.
+            rule_comes_first.set(self.is_to_be_dropped(project, id)?);
+            if rule_comes_first.get() {
+                return Err(Error::other("a rule may drop the task"));
+            }
             if task.planned_start() != Some(planned) {
                 return Err(Error::other(
                     "something else happened to the task meanwhile",
@@ -167,6 +174,10 @@ impl Scheduler {
         let Err(error) = started else {
             return;
         };
+        if rule_comes_first.get() {
+            // As above, it is nothing that a person has to solve.
+            return;
+        }
         let detail = describe(&error);
         tracing::warn!(
             project = project.as_str(),

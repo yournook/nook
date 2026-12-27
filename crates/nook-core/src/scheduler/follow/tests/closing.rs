@@ -15,6 +15,7 @@ use crate::pull_request::{AppliedRule, CloseRule, WONTFIX};
 
 mod at_limit;
 mod inventory;
+mod queued;
 mod untouched;
 
 /// The issue 7 by `mika`, which `noor` closed as not planned.

@@ -184,7 +184,7 @@ A free slot is not always a good reason to start the next task. Five more limits
 | Free space on the disk | `min_free_disk` in `~/.nook/nook.toml`, such as `"20GB"`. `0` turns it off. | `"5GB"` |
 | Free memory | `wait_for_memory` in `~/.nook/nook.toml`. `false` turns it off. | `true` |
 
-[Space and memory](#space-and-memory) has the details of the last two. `nook status` and the card of the task say which limit it is, and which tasks are in the way. In a [stopped project](terminal-ui/projects.md#stopping), nothing starts, whatever the limits are.
+[Space and memory](#space-and-memory) has the details of the last two. `nook status` and the card of the task say which limit it is, and which tasks are in the way. In a [stopped project](terminal-ui/projects.md#stopping), nothing starts, whatever the limits are. A task that Nook itself let wait for a slot does not start while [a rule may still drop it](terminal-ui/closed-pull-requests.md) because its pull request was closed, and keeps no other task from starting.
 
 - **A conversation starts at any time,** because you are there. An urgent task does not.
 - **The next task that can start goes first.** If a task waits for files, one behind it can start. So a task with a wide scope can wait for a long time while others with parts of it follow each other.

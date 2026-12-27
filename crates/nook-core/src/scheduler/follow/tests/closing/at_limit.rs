@@ -1,6 +1,11 @@
 //! Tests of a closed pull request whose task waits for the end of a usage limit. A rule comes before
 //! the resume, and the resume decides nothing about the pull request.
 
+use std::os::unix::fs::OpenOptionsExt as _;
+use std::process::Command;
+
+use rustix::fs::OFlags;
+
 use super::*;
 use crate::Error;
 use crate::next_start::{NextStart, StartReason};
@@ -10,7 +15,7 @@ use crate::task::event::samples::sample_limit;
 impl Fixture {
     /// The agent of task `number`, which has passed, ran again and stopped at a limit that is over
     /// by now.
-    async fn stops_at_limit(&self, number: u64) {
+    pub(super) async fn stops_at_limit(&self, number: u64) {
         self.until_over(number).await;
         let stop = change(TaskState::Running, TaskState::Error, "usage limit");
         let stop = stop.with_usage_limit(Some(sample_limit()));
@@ -23,13 +28,13 @@ impl Fixture {
         assert_eq!(self.planned(number).why, StartReason::LimitOver);
     }
 
-    fn planned(&self, number: u64) -> NextStart {
+    pub(super) fn planned(&self, number: u64) -> NextStart {
         let task = self.store().task(id(number)).unwrap();
         task.next_start().unwrap()
     }
 
     /// Starts task `number` as `planned`, as the daemon does once that is due.
-    async fn start_as(&self, number: u64, planned: NextStart) {
+    pub(super) async fn start_as(&self, number: u64, planned: NextStart) {
         let scheduler = self.scheduler.clone();
         let now = SystemTime::now();
         let start = move || scheduler.start_planned(&project(), id(number), planned, now);
@@ -201,6 +206,41 @@ async fn a_task_at_its_limit_is_not_resumed_while_its_drop_is_put_off_nor_after_
     let events = fixture.events();
     fixture.start_as(1, planned).await;
     assert_eq!(fixture.events(), events);
+}
+
+/// The settings are a pipe, so that the start waits between its first look and the start, as it does
+/// for the lock of the project during a long teardown.
+#[tokio::test]
+async fn a_task_at_its_limit_is_not_resumed_if_a_rule_asks_for_its_drop_while_the_start_waits() {
+    let mut fixture = Fixture::with_pull_request("echo mine > code").await;
+    fixture.stops_at_limit(1).await;
+    fixture.close_on_github().await;
+    // No rule asks for it yet.
+    fixture.round().await;
+    let settings = NookDir::new(fixture.home.nook_dir()).config_file();
+    let made = crate::spawn::output(Command::new("mkfifo").arg(&settings)).unwrap();
+    assert!(made.status.success());
+
+    let scheduler = fixture.scheduler.clone();
+    let asks = spawn_blocking(move || {
+        let pipe = wait_until(LONG, || {
+            // Without a reader, this fails instead of waiting for one.
+            let nonblocking = OFlags::NONBLOCK.bits().cast_signed();
+            let mut options = fs::OpenOptions::new();
+            options
+                .write(true)
+                .custom_flags(nonblocking)
+                .open(&settings)
+        });
+        scheduler.change_put_offs(&project(), |known| {
+            known.about(&project(), id(1)).is_asked_by(&sample_label());
+        });
+        fs::remove_file(&settings).unwrap();
+        drop(pipe);
+    });
+    fixture.assert_does_not_start(fixture.planned(1)).await;
+    asks.await.unwrap();
+    assert!(fixture.task().start_failed.is_none());
 }
 
 /// A round drops only one task of a project.

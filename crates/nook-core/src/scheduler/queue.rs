@@ -1,10 +1,12 @@
 //! Changing a task that waits to start, and saying why the next one does not start yet.
 
+use std::collections::BTreeMap;
+
 use super::{Running, Scheduler};
 use crate::Error;
 use crate::config::load_project;
 use crate::dependency;
-use crate::hold::{self, Limits};
+use crate::hold::{self, Hold, Limits};
 use crate::project::{ProjectName, Registry};
 use crate::queue::{Next, Reschedule};
 use crate::status::TaskReport;
@@ -71,9 +73,12 @@ impl Scheduler {
         project: &ProjectName,
         tasks: &[TaskReport],
     ) -> Result<Option<Next>, Error> {
+        let name = project.clone();
+        let held = self.blocking(move |this| this.held_by_rules(&name)).await?;
         let in_order = |task: &TaskReport| {
             let turn = task.turn.as_ref()?;
-            Some((!turn.same_files.is_empty(), turn.place?))
+            let lets_others_go_first = !turn.same_files.is_empty() || held.contains_key(&task.id);
+            Some((lets_others_go_first, turn.place?))
         };
         let next = { tasks.iter() }.filter_map(|task| Some((in_order(task)?, task)));
         let Some((_, next)) = next.min_by_key(|(order, _)| *order) else {
@@ -114,24 +119,43 @@ impl Scheduler {
         let short = self.measure(&registered, &loaded.config);
         let (running, closed) = (self.running(), Running::default());
         let running = running.as_ref().unwrap_or(&closed);
-        Some(running.limits(&loaded.config, &short))
+        Some(self.limits_of_queue(running, project, &loaded.config, &short))
     }
 
-    /// Corrects the recorded reason of each of `tasks` of `project` that names something that the
-    /// machine lacked when the task was queued: it says what holds the task back now. So whoever
-    /// is told of the task never hears of a lack that is over. It must be called where it may
-    /// block, and measures nothing if there is no such reason.
+    /// The queued tasks of `project` that a rule about their closed pull request
+    /// [holds back](Task::held_by_rule), each with that. It must be called where it may block.
+    fn held_by_rules(&self, project: &ProjectName) -> Result<BTreeMap<TaskId, Hold>, Error> {
+        let no_rule = self.without_a_rule(project);
+        let tasks = self.open_store(project)?.tasks()?;
+        let queued = { tasks.iter() }.filter(|task| task.state == TaskState::Queued);
+        let held = queued.filter_map(|task| Some((task.id, task.held_by_rule(&no_rule)?)));
+        Ok(held.collect())
+    }
+
+    /// Corrects the recorded reason of each of `tasks` of `project` that a rule holds back now, or
+    /// that names something that the machine lacked when the task was queued: it says what holds the
+    /// task back now. So whoever is told of the task never hears of a lack that is over. It must be
+    /// called where it may block, and measures nothing if there is no such reason.
     pub(super) fn tell_why_now<'a>(
         &self,
         project: &ProjectName,
         tasks: impl IntoIterator<Item = (TaskId, TaskState, &'a mut String)>,
     ) {
-        let mut tasks = { tasks.into_iter() }
-            .filter(|(_, state, reason)| {
-                *state == TaskState::Queued && hold::lacks(reason).is_some()
-            })
-            .peekable();
-        if tasks.peek().is_none() {
+        let queued = { tasks.into_iter() }.filter(|(_, state, _)| *state == TaskState::Queued);
+        let mut tasks: Vec<_> = queued.collect();
+        if tasks.is_empty() {
+            return;
+        }
+        // Without the store, the recorded reason is all that is known.
+        let by_rules = self.held_by_rules(project).unwrap_or_default();
+        tasks.retain_mut(|(id, _, reason)| {
+            if let Some(hold) = by_rules.get(id) {
+                **reason = format!("waiting because {hold}");
+                return false;
+            }
+            hold::lacks(reason).is_some()
+        });
+        if tasks.is_empty() {
             return;
         }
         let now = self.open_store(project).ok().zip(self.limits_now(project));

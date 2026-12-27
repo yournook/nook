@@ -8,13 +8,16 @@
 //! [`Closing`] says that nobody has decided yet. It begins with the answer of GitHub that names
 //! the pull request as closed, and ends when it is open again, when another one takes its place,
 //! when the task is closed, and when a person lets the agent do the task again. A conversation or
-//! a recheck decides nothing.
+//! a recheck decides nothing, nor does what Nook starts by itself. Such a start can wait for a slot
+//! when the pull request is closed, so [`Task::held_by_rule`] keeps it back until it is clear that no
+//! rule drops the task.
 //!
 //! That a rule dropped a task is in the same event as the new state. So a daemon that is killed
 //! has either recorded both or none of it, and then the next one finds the label again.
 
 mod answer;
 
+use std::collections::BTreeSet;
 use std::fmt::{self, Display, Formatter};
 use std::time::SystemTime;
 
@@ -24,7 +27,8 @@ pub(crate) use self::answer::{Asked, Heard, Verdict, ask, read};
 use super::{PullRequestState, PullRequestStatus};
 use crate::Error;
 use crate::event::{Event, RecordedEvent, StateChanged, unix_millis};
-use crate::task::Task;
+use crate::hold::Hold;
+use crate::task::{Task, TaskId};
 
 /// The label on a closed pull request that drops its task.
 pub const WONTFIX: &str = "nook: wontfix";
@@ -188,10 +192,28 @@ impl Display for RuleReport {
 
 impl Task {
     /// Whether its pull request was closed, nobody has decided yet what becomes of the task, and
-    /// nothing runs in it. As long as that is so, Nook looks for a rule that decides.
+    /// nothing runs in it. As long as that is so, Nook looks for a rule that decides. A task that
+    /// waits for its start counts only if [Nook](Self::queued_by) wants that, and no person.
     #[must_use]
     pub fn waits_for_a_rule(&self) -> bool {
-        self.closing.is_some() && self.state.is_finished()
+        self.closing.is_some() && (self.state.is_finished() || self.queued_by().is_some())
+    }
+
+    /// What keeps the task from the start that Nook lets it wait for: a rule may still drop it, or
+    /// that was refused. `no_rule` is as in [`Limits`](crate::hold::Limits::no_rule).
+    pub(crate) fn held_by_rule(&self, no_rule: &BTreeSet<TaskId>) -> Option<Hold> {
+        let closing = self.closing.as_ref().filter(|_| self.waits_for_a_rule())?;
+        let is_refused = closing.was_refused();
+        (is_refused || !no_rule.contains(&self.id))
+            .then_some(Hold::ClosedPullRequest { is_refused })
+    }
+
+    /// Whether Nook let the task wait for its start, and does not start it anymore, because its
+    /// drop by a rule was refused. Only a person can go on with it.
+    #[must_use]
+    pub fn is_left_in_the_queue(&self) -> bool {
+        let was_refused = self.closing.as_ref().is_some_and(|it| it.was_refused());
+        was_refused && self.queued_by().is_some()
     }
 
     /// The rules that Nook looks for as long as the task [waits for one](Self::waits_for_a_rule),
@@ -260,11 +282,12 @@ impl Task {
 pub(crate) mod samples {
     use std::time::{Duration, UNIX_EPOCH};
 
+    use super::tests::{after, changed, closed, retry};
     use super::{AppliedRule, CloseRule, NotDropped, RuleReport};
     use crate::event::{Event, StateChanged};
     use crate::protocol::Response;
     use crate::protocol::samples::sample_recorded;
-    use crate::task::TaskState;
+    use crate::task::{Task, TaskState};
     use crate::transition::Trigger;
 
     pub(crate) fn sample_label() -> AppliedRule {
@@ -285,6 +308,20 @@ pub(crate) mod samples {
             why: "GitHub does not say who closed it".to_owned(),
             refused: false,
         }
+    }
+
+    /// A task that Nook retries and that waits for a slot, and whose pull request was closed. The
+    /// drop of the second one was refused.
+    pub(crate) fn queued_and_closed() -> [Task; 2] {
+        let failed = closed(TaskState::Failed);
+        let held = changed(&failed, Trigger::AutoRetryAtLimit, Some(retry(false)));
+        let refused = NotDropped {
+            rule: sample_label(),
+            why: "it is locked".to_owned(),
+            refused: true,
+        };
+        let refused = after(&held, Event::NotDropped(refused));
+        [held, refused]
     }
 
     pub(crate) fn sample_reports() -> Vec<RuleReport> {
@@ -317,11 +354,13 @@ pub(crate) mod samples {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeSet;
     use std::time::UNIX_EPOCH;
 
-    use super::samples::{sample_label, sample_not_dropped};
+    use super::samples::{queued_and_closed, sample_label, sample_not_dropped};
     use super::{CloseRule, Closing, NotDropped, PullRequestState, PullRequestStatus};
     use crate::event::{Event, PullRequest, RecordedEvent, Retry, StateChanged};
+    use crate::hold::Hold;
     use crate::issue::Issue;
     use crate::protocol::samples::issue::sample_issue;
     use crate::pull_request::event::samples::{sample_pull_request, sample_status};
@@ -330,7 +369,7 @@ mod tests {
     use crate::task::{Task, TaskState};
     use crate::transition::Trigger;
 
-    fn after(task: &Task, event: Event) -> Task {
+    pub(super) fn after(task: &Task, event: Event) -> Task {
         let recorded = RecordedEvent {
             seq: 9,
             task: task.id,
@@ -349,12 +388,12 @@ mod tests {
     }
 
     /// A task in `state` whose pull request was closed.
-    fn closed(state: TaskState) -> Task {
+    pub(super) fn closed(state: TaskState) -> Task {
         let open = Event::PullRequestRecorded(sample_pull_request());
         told(&after(&task(state), open), PullRequestState::Closed)
     }
 
-    fn retry(interactive: bool) -> Retry {
+    pub(super) fn retry(interactive: bool) -> Retry {
         Retry {
             prompt: None,
             agent: "fake".to_owned(),
@@ -363,7 +402,7 @@ mod tests {
         }
     }
 
-    fn changed(task: &Task, trigger: Trigger, retry: Option<Retry>) -> Task {
+    pub(super) fn changed(task: &Task, trigger: Trigger, retry: Option<Retry>) -> Task {
         let mut change = StateChanged::new(task.state, trigger, "why".to_owned()).unwrap();
         change.retry = retry;
         after(task, Event::StateChanged(change))
@@ -480,15 +519,57 @@ mod tests {
         // Nothing decides about a task in which something runs.
         assert!(!by_nook.waits_for_a_rule());
 
-        // Nobody decided anything when a limit is over either.
+        // Nobody decided anything when a limit is over either. A task that waits for a slot then can
+        // still be dropped.
         let stopped = closed(TaskState::Error);
-        for trigger in [Trigger::ConditionMet, Trigger::ConditionMetAtLimit] {
+        for (trigger, waits) in [
+            (Trigger::ConditionMet, false),
+            (Trigger::ConditionMetAtLimit, true),
+        ] {
             let resumed = changed(&stopped, trigger, Some(retry(false)));
             assert!(resumed.closing.is_some(), "{trigger:?}");
-            assert!(!resumed.waits_for_a_rule(), "{trigger:?}");
+            assert_eq!(resumed.waits_for_a_rule(), waits, "{trigger:?}");
         }
+        let queued = changed(&failed, Trigger::AutoRetryAtLimit, Some(retry(false)));
+        assert!(queued.waits_for_a_rule());
+        assert!(!told(&queued, PullRequestState::Open).waits_for_a_rule());
+        let by_a_person = changed(&failed, Trigger::RetryAtLimit, Some(retry(false)));
+        assert!(!by_a_person.waits_for_a_rule());
         let resumed = changed(&stopped, Trigger::Resume, Some(retry(false)));
         assert_eq!(resumed.closing, None, "a person resumed it");
+    }
+
+    #[test]
+    fn a_queued_task_is_held_until_no_rule_asks_for_its_drop_and_for_good_after_a_refusal() {
+        let [held, refused] = queued_and_closed();
+        let why = |is_refused| Some(Hold::ClosedPullRequest { is_refused });
+        let (unknown, cleared) = (BTreeSet::new(), BTreeSet::from([held.id]));
+        assert_eq!(held.held_by_rule(&unknown), why(false));
+        assert_eq!(held.held_by_rule(&cleared), None);
+        assert_eq!(refused.held_by_rule(&unknown), why(true));
+        assert_eq!(refused.held_by_rule(&cleared), why(true));
+        assert!(!held.is_left_in_the_queue() && refused.is_left_in_the_queue());
+        assert!(!held.needs_person() && refused.needs_person());
+
+        // Neither a person who queued it nor an open pull request leaves anything to a rule.
+        let failed = closed(TaskState::Failed);
+        let by_a_person = changed(&failed, Trigger::RetryAtLimit, Some(retry(false)));
+        assert_eq!(by_a_person.held_by_rule(&unknown), None);
+        // Also if it was closed only after they had decided.
+        let open = told(&by_a_person, PullRequestState::Open);
+        let closed_later = told(&open, PullRequestState::Closed);
+        assert!(closed_later.closing.is_some() && !closed_later.waits_for_a_rule());
+        assert_eq!(closed_later.held_by_rule(&unknown), None);
+        let open = told(&refused, PullRequestState::Open);
+        assert_eq!(open.held_by_rule(&unknown), None);
+        assert!(!open.is_left_in_the_queue());
+        // A stopped task can be refused too, and nothing of it is in the queue.
+        let left = NotDropped {
+            refused: true,
+            ..sample_not_dropped()
+        };
+        let stopped = after(&failed, Event::NotDropped(left));
+        assert!(!stopped.is_left_in_the_queue());
     }
 
     #[test]

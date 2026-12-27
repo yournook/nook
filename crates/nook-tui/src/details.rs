@@ -806,6 +806,10 @@ fn name_and_next(overview: &Task) -> (&'static str, String) {
             ("stuck", "correct one of them, or free it with C")
         }
         TaskState::Waiting => ("waiting", "next: the agent, once they are done"),
+        TaskState::Queued if overview.is_left_in_the_queue() => ("stuck", "D drops it"),
+        TaskState::Queued if overview.waits_for_a_rule() => {
+            ("queued", "next: the agent, or a rule drops it")
+        }
         TaskState::Queued => ("queued", "next: the agent"),
         TaskState::Running if overview.waits_for_user() => (WAITS_FOR_YOU, "i goes on talking"),
         TaskState::Running if overview.interactive => ("talking with you", "next: the gates"),

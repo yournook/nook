@@ -65,15 +65,30 @@ impl TaskGit {
         };
         let commit = self.checked_out_in(repository);
         let Some(commit) = commit.map_err(|error| failed(&error))? else {
-            // Unlike what was asked before, this fails if the branch is there and cannot be read.
-            let branch = ["--git-dir=.git", "symbolic-ref", "HEAD"];
-            let branch = git(&self.worktree.join(repository), branch).env(PROTOCOLS, "");
-            return branch.run().map(|()| None).map_err(|error| failed(&error));
+            let has_none = self.ensure_no_commit(repository);
+            return has_none.map(|()| None).map_err(|error| failed(&error));
         };
         let mut changes = Vec::new();
         let compared = self.compare_submodule(repository, &commit, Compared::All, &mut changes);
         compared.map_err(|error| failed(&error))?;
         Ok(Some(changes))
+    }
+
+    /// Whether it is certain that no commit was made on the branch that is checked out in the
+    /// `repository` at that path in the worktree.
+    pub(crate) fn has_no_commit(&self, repository: &Path) -> Result<bool, Error> {
+        if self.checked_out_in(repository)?.is_some() {
+            return Ok(false);
+        }
+        self.ensure_no_commit(repository).map(|()| true)
+    }
+
+    /// Fails if the branch that is checked out in the `repository` is there and cannot be read,
+    /// although [`checked_out_in`](Self::checked_out_in) finds no commit then either.
+    fn ensure_no_commit(&self, repository: &Path) -> Result<(), Error> {
+        let branch = ["--git-dir=.git", "symbolic-ref", "HEAD"];
+        let branch = git(&self.worktree.join(repository), branch).env(PROTOCOLS, "");
+        branch.run()
     }
 
     /// Whether all `files` are in what is committed around them: in `tree` if `repository` is

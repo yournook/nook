@@ -328,7 +328,7 @@ async fn a_commit_that_is_on_no_branch_is_left_to_a_person() {
         fixture.git_in(".", &["commit", "-q", "--allow-empty", "-m", "mine"]);
         let commit = fixture.git_in(".", &["rev-parse", "HEAD"]);
         fixture.git_in(".", &["checkout", "-q", "nook/1"]);
-        let why = "these commits were checked out in it and are on no branch";
+        let why = "only its Git directory names these commits, and they are on no branch";
         if is_gone {
             fs::remove_dir_all(&fixture.task().worktree).unwrap();
             fixture.assert_refused(why).await;
@@ -347,6 +347,108 @@ async fn a_commit_that_is_on_no_branch_is_left_to_a_person() {
     fixture.assert_goes().await;
     let once = fixture.repo.git(&["rev-list", "-g", "nook/1"]);
     assert!(once.contains(&commit), "{once}");
+}
+
+/// Only `MERGE_AUTOSTASH` names it, and neither `git status` nor the index shows it.
+#[tokio::test]
+async fn what_a_merge_put_aside_is_left_to_a_person_who_can_get_it_back() {
+    let mut fixture = Fixture::closed().await;
+    let theirs = ["commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", "theirs"];
+    let theirs = fixture.git_in(".", &theirs);
+    fixture.write("guarded", "only here\n");
+    let merge = "merge -q --autostash --no-ff --no-commit";
+    let merge: Vec<_> = { merge.split(' ') }.chain([&*theirs]).collect();
+    fixture.git_in(".", &merge);
+    let aside = fixture.git_dir().join("MERGE_AUTOSTASH");
+    let commit = fs::read_to_string(aside).unwrap();
+    let commit = commit.trim().to_owned();
+    let content = fixture.git_in(".", &["show", &format!("{commit}:guarded")]);
+    assert_eq!(content, "only here");
+    assert!(
+        !fixture
+            .git_in(".", &["status", "--porcelain"])
+            .contains("guarded")
+    );
+
+    let why = format!("only the commit {commit} has them");
+    fixture
+        .assert_refused_and_untouched("was not removed")
+        .await;
+
+    // A person who drops it does not lose it either, and can do what the refusal says.
+    let scheduler = fixture.scheduler.clone();
+    let dropped = scheduler.drop_task(project(), id(1), None).await;
+    let error = describe(&dropped.unwrap_err());
+    assert!(error.contains(&why), "{error}");
+    fixture.git_in(".", &["merge", "--quit"]);
+    assert_eq!(fixture.git_in(".", &["rev-parse", "stash"]), commit);
+    scheduler.drop_task(project(), id(1), None).await.unwrap();
+    assert_eq!(fixture.repo.git(&["rev-parse", "stash"]), commit);
+}
+
+/// The commit of the drop ends the merge, and with that Git brings back what it put aside.
+#[tokio::test]
+async fn a_person_who_drops_a_task_in_a_merge_with_changes_keeps_what_was_put_aside() {
+    let fixture = Fixture::closed().await;
+    let theirs = ["commit-tree", "main^{tree}", "-p", "HEAD", "-m", "theirs"];
+    let theirs = fixture.git_in(".", &theirs);
+    fixture.write("guarded", "only here\n");
+    let merge = "merge -q --autostash --no-ff --no-commit";
+    let merge: Vec<_> = { merge.split(' ') }.chain([&*theirs]).collect();
+    fixture.git_in(".", &merge);
+
+    let scheduler = &fixture.scheduler;
+    let dropped = scheduler.drop_task(project(), id(1), None).await;
+    let error = describe(&dropped.unwrap_err());
+    assert!(error.contains(" M guarded"), "{error}");
+    scheduler.drop_task(project(), id(1), None).await.unwrap();
+    assert_eq!(fixture.on_the_branch("guarded"), "only here");
+}
+
+/// Only a person knows what is to become of it.
+#[tokio::test]
+async fn what_git_has_not_finished_in_the_worktree_is_left_to_a_person() {
+    for (command, why) in [
+        (
+            "merge -q --no-ff --no-commit",
+            "a merge is not finished in it",
+        ),
+        ("bisect start", "a bisect is not finished in it"),
+    ] {
+        let mut fixture = Fixture::closed().await;
+        let theirs = ["commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", "theirs"];
+        let theirs = fixture.git_in(".", &theirs);
+        fixture.repo.git(&["branch", "theirs", &theirs]);
+        let command: Vec<_> = { command.split(' ') }.chain(["theirs"]).collect();
+        fixture.git_in(".", &command);
+        fixture.leave_something();
+        fixture.assert_refused_and_untouched(why).await;
+        let scheduler = &fixture.scheduler;
+        scheduler.drop_task(project(), id(1), None).await.unwrap();
+    }
+}
+
+/// `git add` fails for it, whatever else there is.
+#[tokio::test]
+async fn a_repository_without_a_commit_is_left_to_a_person() {
+    let mut fixture = Fixture::closed().await;
+    fixture.git_in(".", &["init", "-q", "nested"]);
+    fixture.write("nested/file", "mine\n");
+    fixture.assert_stays(REPOSITORIES, "nested").await;
+    assert!(fixture.path("nested/file").exists());
+}
+
+/// It is not certain that nothing was committed in it.
+#[tokio::test]
+async fn a_repository_whose_branch_cannot_be_read_only_puts_the_drop_off() {
+    let mut fixture = Fixture::closed().await;
+    fixture.git_in(".", &["init", "-q", "--initial-branch=main", "nested"]);
+    let branch = fixture.path("nested/.git/refs/heads/main");
+    symlink("main", &branch).unwrap();
+    fixture.label();
+    fixture.assert_put_off("nested").await;
+    fs::remove_file(branch).unwrap();
+    fixture.assert_refused(REPOSITORIES).await;
 }
 
 #[tokio::test]

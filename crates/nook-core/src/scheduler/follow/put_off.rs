@@ -5,7 +5,7 @@
 //! the task show it as long as it lasts, and after a restart the next round finds it again. A
 //! client that follows the project hears each time that it begins, changes, or ends.
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 
 use tokio::sync::watch;
 
@@ -92,6 +92,11 @@ impl PutOffs {
 }
 
 impl PutOff {
+    /// Whether a rule asked for a drop that is still to be done, or that was refused.
+    fn comes_first(&self) -> bool {
+        self.asked.is_some() || self.refused.is_some()
+    }
+
     /// What a person is told, if something is in the way.
     fn why(&self) -> Option<&str> {
         let refused = self.refused.as_ref().map(|refused| &refused.why);
@@ -225,11 +230,20 @@ impl Scheduler {
         {
             let put_offs = self.0.put_offs.borrow();
             if let Some(put_off) = put_offs.0.get(&(project.clone(), id)) {
-                return Ok(put_off.asked.is_some() || put_off.refused.is_some());
+                return Ok(put_off.comes_first());
             }
         }
         // The first answer about it makes an entry. Nobody asks about any other task.
         Ok(self.open_store(project)?.task(id)?.waits_for_a_rule())
+    }
+
+    /// The tasks of `project` that were asked about, and for which that is not so. A task that waits
+    /// for a slot starts only then, see [`Limits::no_rule`](crate::hold::Limits::no_rule).
+    pub(in crate::scheduler) fn without_a_rule(&self, project: &ProjectName) -> BTreeSet<TaskId> {
+        let put_offs = self.0.put_offs.borrow();
+        let of_project = put_offs.0.iter().filter(|((name, _), _)| name == project);
+        let without = of_project.filter(|(_, put_off)| !put_off.comes_first());
+        without.map(|((_, id), _)| *id).collect()
     }
 
     /// Why no rule has decided about the task `id` yet, if something is in the way that Nook

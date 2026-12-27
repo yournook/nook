@@ -52,6 +52,7 @@ impl Task {
             return Vec::new();
         }
         let mut needs = match self.state {
+            _ if self.is_left_in_the_queue() => Vec::new(),
             TaskState::Waiting => return self.needs_to_start(),
             TaskState::Running if self.waits_for_user() => return vec![Need::Answer],
             TaskState::Queued

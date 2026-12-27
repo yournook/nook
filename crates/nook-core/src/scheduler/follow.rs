@@ -165,7 +165,7 @@ impl Scheduler {
                 };
                 round.ask(pace, labels)?;
                 round.drop_one();
-                Ok(())
+                round.start_queued_by_nook()
             });
             if let Err(error) = asked {
                 tracing::error!(

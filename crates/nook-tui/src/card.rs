@@ -77,7 +77,9 @@ impl Standing {
         // `▸` is what Nook runs now.
         let (mark, hue, steps) = match overview.state {
             // It would wait forever.
-            TaskState::Waiting if needs_person => ("?", Yellow, ["·", "·", "?"]),
+            TaskState::Waiting | TaskState::Queued if needs_person => {
+                ("?", Yellow, ["·", "·", "?"])
+            }
             TaskState::Waiting | TaskState::Queued => ("·", Dim, ["·", "·", "·"]),
             TaskState::Running if needs_person => ("?", Yellow, ["?", "·", "·"]),
             TaskState::Running if overview.interactive => ("▸", Mauve, ["▸", "·", "·"]),
@@ -227,6 +229,8 @@ fn reason_and_end(overview: &Task, now: Now<'_>, names_pull_request: bool) -> (S
                 overview.stuck_behind(),
             ),
         },
+        // Whether a rule may still drop it is in the details.
+        TaskState::Queued if overview.waits_for_a_rule() => closed_in_the_queue(overview),
         // Known now, while the reason is from when it was queued.
         TaskState::Queued => { overview.turn.as_deref() }
             .and_then(Turn::same_files_hold)
@@ -287,6 +291,18 @@ fn note_first(note: &str, reason: &str) -> String {
     } else {
         format!("note: {note} · {other}")
     }
+}
+
+/// What a task says that Nook queued by itself, and whose pull request was closed since.
+fn closed_in_the_queue(overview: &Task) -> String {
+    let number = { overview.pull_request.as_ref() }
+        .map_or_else(String::new, |known| format!(" #{}", known.number));
+    let then = if overview.is_left_in_the_queue() {
+        "Nook could not drop the task"
+    } else {
+        "it starts only if no rule drops the task"
+    };
+    format!("PR{number} was closed, and {then}")
 }
 
 /// What a Passed task says about its pull request, or why it has none.
@@ -704,6 +720,30 @@ mod tests {
             reason(&not_started, here()),
             "no retry yet: no agent · test: exit code 1"
         );
+    }
+
+    #[test]
+    fn a_queued_task_whose_pull_request_was_closed_says_whether_it_still_starts() {
+        let [held, refused] = queued_and_closed();
+        assert_eq!(
+            reason(&held, here()),
+            "PR #40 was closed, and it starts only if no rule drops the task"
+        );
+        assert_eq!(Standing::of(&held).group, Some(Group::Queued));
+        assert_eq!(steps(&held), "·agent ·gates ·you ·PR");
+        assert_eq!(
+            reason(&refused, here()),
+            "PR #40 was closed, and Nook could not drop the task"
+        );
+        assert_eq!(Standing::of(&refused).group, Some(Group::NeedsYou));
+        assert_eq!(Standing::of(&refused).mark, Mark::Still("?"));
+        assert_eq!(steps(&refused), "·agent ·gates ?you ·PR");
+        // A person queued this one.
+        let queued = Task {
+            retries: failed_with_retries(0, None).retries,
+            ..held
+        };
+        assert_eq!(reason(&queued, here()), "waits for a slot");
     }
 
     #[test]

@@ -4,13 +4,14 @@
 //! many tasks run over all projects as the user allows, while too many wait for a person in
 //! Needs review, while a disk or the memory is short (see [`crate::room`]), and while a task
 //! runs that may change the same files. A conversation waits for none of this, because the
-//! user is there. In a [stopped](crate::stop) project, nothing starts at all.
+//! user is there. In a [stopped](crate::stop) project, nothing starts at all. And a task that Nook
+//! queued by itself waits while [a rule](crate::pull_request::closing) may drop it.
 //!
 //! None of it is recorded as a state. It comes from the settings and from what the tasks are
 //! at the moment, so it is never out of date. The reason that is recorded when a task is queued
 //! can be, so nobody is told from it that the machine lacks something, see [`without_lack`].
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::num::NonZeroUsize;
 
@@ -31,6 +32,9 @@ pub struct Limits {
     pub total_reached: Option<NonZeroUsize>,
     /// What the machine lacks for one more task. It is measured before the store is asked.
     pub no_room: Option<Hold>,
+    /// The tasks whose pull request was closed and which no rule drops, as far as GitHub has said
+    /// so. Any other task that [waits for a rule](Task::waits_for_a_rule) does not start.
+    pub no_rule: BTreeSet<TaskId>,
 }
 
 impl Limits {
@@ -42,6 +46,7 @@ impl Limits {
             max_in_review: None,
             total_reached: None,
             no_room: None,
+            no_rule: BTreeSet::new(),
         }
     }
 }
@@ -72,6 +77,9 @@ pub enum Hold {
     Memory,
     /// These tasks run and may change the same files.
     SameFiles(Vec<TaskId>),
+    /// Its pull request was closed while Nook let it wait for a slot by itself. A rule may drop it,
+    /// or that was refused, and then a person has to decide.
+    ClosedPullRequest { is_refused: bool },
     /// Others that wait come first, or have to be done first.
     Others,
 }
@@ -153,6 +161,12 @@ impl fmt::Display for Hold {
                 let verb = if tasks.len() == 1 { "runs" } else { "run" };
                 write!(f, "{} {verb} and may change the same files", names(tasks))
             }
+            Self::ClosedPullRequest { is_refused: false } => {
+                f.write_str("its pull request was closed, and a rule may drop the task")
+            }
+            Self::ClosedPullRequest { is_refused: true } => f.write_str(
+                "its pull request was closed, and Nook could not drop the task, so you decide",
+            ),
             Self::Others => f.write_str("other tasks come first"),
         }
     }
@@ -561,6 +575,14 @@ mod tests {
                 "the disk of /app has 2 MB free, and min_free_disk is 5 GB",
             ),
             (Hold::Memory, "memory is short, and wait_for_memory is true"),
+            (
+                Hold::ClosedPullRequest { is_refused: false },
+                "its pull request was closed, and a rule may drop the task",
+            ),
+            (
+                Hold::ClosedPullRequest { is_refused: true },
+                "its pull request was closed, and Nook could not drop the task, so you decide",
+            ),
             (Hold::Stopped, "the project is stopped"),
             (review(&[4]), "task 4 needs review, and max_in_review is 1"),
             (

@@ -193,6 +193,7 @@ fn try_commit(
     let copies = untouched_copies(git, task, history, left_out.placed())?;
     let merged = history.bases.merged(git, base_commit)?;
     let objects = place.index.with_extension("objects");
+    Inventory::check_can_add(git, &left_out)?;
     let tree = git.keep_files(objects, &left_out, Some(&history.expected()))?;
     git.refuse_new_repositories(&merged)?;
     let mut unchanged = left_out.made_in(&task.worktree);

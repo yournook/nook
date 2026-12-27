@@ -7,9 +7,13 @@
 //! agent, or one that leads to it. In a shallow clone, often no remote-tracking branch does. What
 //! the repository names for a submodule proves nothing, also not at the start of the task, because
 //! that can be the work of another agent. A name is a branch, a tag, a stash or any other ref, what
-//! is checked out, and each entry of a reflog. If nobody can tell, the worktree stays. So does one
-//! with a repository that needs the objects of another one that goes, because the teardown could
-//! delete those: a commit that somebody makes meanwhile could then not be pushed anymore.
+//! is checked out, each entry of a reflog, and what Git [notes](super::commits) besides. If nobody
+//! can tell, the worktree stays. So does one with a repository that needs the objects of another one
+//! that goes, because the teardown could delete those: a commit that somebody makes meanwhile could
+//! then not be pushed anymore.
+//!
+//! What Git [put aside](commits::put_aside) in the worktree itself is nowhere else either, so the
+//! same check looks at that.
 //!
 //! An agent can write the settings of a submodule, and they can name programs. The commands here
 //! only read refs, commits, and the index, for which Git runs none, and they fetch nothing.
@@ -23,6 +27,7 @@ use std::os::unix::ffi::OsStrExt as _;
 use std::path::{Path, PathBuf};
 
 use super::clean::{canonical, not_removed};
+use super::commits;
 use super::entry::git_dir_of;
 use super::remove_listed;
 use super::rest::Keeper;
@@ -70,9 +75,9 @@ fn quoted(path: &Path) -> String {
     format!(r#""$(printf '{format}')""#)
 }
 
-/// Fails if removing the worktree of `git` could lose a commit in a submodule, or something that
-/// is staged in one that is no longer in its place. Also fails if one needs the objects of another
-/// repository that goes. `submodules` are the paths of those that are filled in, also in other
+/// Fails if removing the worktree of `git` could lose what Git put aside in it, a commit in a
+/// submodule, or something that is staged in one that is no longer in its place. Also fails if one
+/// needs the objects of another repository that goes. `submodules` are the paths of those that are filled in, also in other
 /// submodules. `before` are the commits that the setup
 /// [brought in](crate::event::WorktreePrepared::in_submodules). Nothing in the directory of Nook,
 /// that of `keeper`, counts as somewhere else, because Nook deletes the temporary files and the
@@ -199,6 +204,13 @@ fn check_in(
     let git_dir = canonical(git_dir);
     let stays = |why: &str| Error::refused(not_removed(worktree, why).to_string());
     let unclear = |why: String| not_removed(worktree, &format!("{why}; {GIVE_UP}"));
+    if let Some(commit) = commits::put_aside(&git_dir, common_dir)? {
+        return Err(stays(&format!(
+            "git merge or git rebase put changes aside in it, and only the commit {commit} has \
+             them; keep them with git branch <name> {commit}, or move them to the stash with git \
+             merge --quit or git rebase --quit in the worktree"
+        )));
+    }
     let repositories = repositories_of(worktree, &git_dir, filled_in).map_err(unclear)?;
     let mut going = vec![canonical(worktree), git_dir];
     let with_worktree = going.clone();
@@ -408,7 +420,9 @@ fn without_a_remote(repository: &Path, going: &[PathBuf]) -> Result<Vec<String>,
         // A push can go to another address, and also moves the remote-tracking branch.
         are_elsewhere(&[]) && are_elsewhere(&["--push"])
     });
-    let mut commits = git(&["rev-list", "--all", "--reflog", "--not"]);
+    let commits = git(&["rev-list", "--all", "--reflog"]);
+    let commits = commits.args(commits::noted(repository, repository)?);
+    let mut commits = commits.args(["--not"]);
     for remote in stay {
         // A name can have slashes, so a ref of `a/b` looks like one of `a`. Git forgets what is
         // excluded after each `--glob`.
@@ -542,8 +556,9 @@ fn commits_in(repository: &Path, args: &[&str]) -> Result<HashSet<String>, Error
     Ok(lines_of(&commits))
 }
 
-/// Git with `args` in the repository of a submodule, whose files may be gone. It fetches nothing.
-fn git_of(repository: &Path, args: &[&str]) -> Git {
+/// Git with `args` in `repository`, that of a submodule or of a worktree, whose files may be gone.
+/// It fetches nothing.
+pub(super) fn git_of(repository: &Path, args: &[&str]) -> Git {
     git(repository, args)
         .env("GIT_DIR", repository)
         .env("GIT_WORK_TREE", repository)

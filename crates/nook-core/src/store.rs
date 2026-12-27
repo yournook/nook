@@ -1139,11 +1139,12 @@ fn configure(conn: &Connection, path: &Path) -> Result<(), Error> {
     // database has closed and a new one opens. Opens at the same moment,
     // such as a subscription's and the scheduler's, would then fail.
     let deadline = Instant::now() + BUSY_TIMEOUT;
+    let is_early = || deadline.checked_duration_since(Instant::now()).is_some();
     let mode: String = loop {
         let switched = conn.pragma_update_and_check(None, "journal_mode", "wal", |row| row.get(0));
         match switched {
             Err(rusqlite::Error::SqliteFailure(error, _))
-                if error.code == ErrorCode::DatabaseBusy && Instant::now() < deadline =>
+                if error.code == ErrorCode::DatabaseBusy && is_early() =>
             {
                 thread::sleep(WAL_RETRY);
             }

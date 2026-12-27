@@ -54,7 +54,7 @@ impl Fixture {
         repo.git(&["worktree", "add", "-q", "-b", "nook/1", path]);
 
         let (nook, project) = (NookDir::new(home.nook_dir()), "app".parse().unwrap());
-        let mut store = EventStore::open(&nook, &project).unwrap();
+        let mut store = EventStore::create(&nook, &project).unwrap();
         let created = |id| {
             let (branch, why) = (format!("nook/{id}"), "started".to_owned());
             let task = TaskCreated::new(Trigger::Run, branch, worktree.clone(), why).unwrap();

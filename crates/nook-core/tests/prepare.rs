@@ -54,7 +54,7 @@ impl Fixture {
         repo.commit("add nook.toml");
         let nook = NookDir::new(home.nook_dir());
         let project: ProjectName = "app".parse().unwrap();
-        let mut store = EventStore::open(&nook, &project).unwrap();
+        let mut store = EventStore::create(&nook, &project).unwrap();
         let loaded =
             config::load(&nook, repo.path(), &default_branch(repo.path()).unwrap()).unwrap();
         // The first task of a new store has ID 1.

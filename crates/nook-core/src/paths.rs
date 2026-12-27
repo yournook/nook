@@ -53,8 +53,8 @@
 //! It never changes, so these paths stay where they are when the name that
 //! people see is changed.
 
-use std::io;
 use std::path::{Path, PathBuf};
+use std::{fs, io};
 
 use crate::Error;
 use crate::account::AccountId;
@@ -223,11 +223,31 @@ impl NookDir {
         self.project_dir(project).join("nook.db")
     }
 
-    /// Whether `project` may have its database, which it gets with its first task. Opening it would
-    /// make one. If nobody can tell, for example because a link leads to a disk that is away, it may
-    /// have one, and opening it says what is wrong.
-    pub(crate) fn may_have_database(&self, project: &ProjectName) -> bool {
-        is_gone(&self.database(project)) != Ok(true)
+    /// Whether `project` has its database. It has none before its first task.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::EventStore`] if nobody can tell, and says why and what to do. That is so
+    /// while the disk is away that a link leads to, also if the link leads to an empty directory:
+    /// that is what is left where a disk was mounted.
+    pub(crate) fn has_database(&self, project: &ProjectName) -> Result<bool, Error> {
+        let unclear = |why: String| Error::EventStore {
+            what: format!("nobody can tell whether the project {project} has tasks"),
+            source: why.into(),
+        };
+        if !is_gone(&self.database(project)).map_err(unclear)? {
+            return Ok(true);
+        }
+        let dir = self.project_dir(project);
+        let Ok(target) = fs::read_link(&dir) else {
+            return Ok(false);
+        };
+        Err(unclear(format!(
+            "the link {} leads to {}, which has no nook.db; bring back the disk that has it, or \
+             delete the link if that is gone for good",
+            dir.display(),
+            target.display()
+        )))
     }
 
     /// The lock file held while the worktrees or branches of `project` change.
@@ -347,9 +367,9 @@ impl NookDir {
 
 /// Whether something is at `path`, or at the place that a link there leads to.
 ///
-/// [`Path::exists`] also says no if nobody can tell, so a test refuses it. Work can be in a worktree
-/// that is not there, because a link leads to a disk that is away. So
-/// [`is_gone`](crate::worktree::is_gone) is for those.
+/// [`Path::exists`] also says no if nobody can tell, so a test refuses it. A link that leads nowhere
+/// counts as missing here. Where it can lead to work on a disk that is away, as in a worktree, ask
+/// with [`is_gone`].
 ///
 /// # Errors
 ///

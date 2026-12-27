@@ -64,7 +64,7 @@ async fn run_task(files: &[(&str, &[u8])], setup: &str, agent: &str, checks: [&s
         Arc::new(Supervisor::with_program(waiter())),
         environment,
     );
-    let store = EventStore::open(&nook, &project).unwrap();
+    let store = EventStore::create(&nook, &project).unwrap();
 
     let id = scheduler
         .request(NewTask::new(

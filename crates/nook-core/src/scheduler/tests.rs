@@ -64,7 +64,7 @@ async fn a_task_whose_store_cannot_be_opened_ends_once_it_can() {
 
     let first = scheduler.wait(project, id).await.unwrap();
     assert_eq!(first.state, TaskState::Error);
-    assert!(first.reason.contains("could not create"), "{first:?}");
+    assert!(first.reason.contains("nobody can tell"), "{first:?}");
     let second = scheduler.wait(project, second.id).await.unwrap();
     assert_eq!(second.state, TaskState::NeedsReview, "{second:?}");
 }

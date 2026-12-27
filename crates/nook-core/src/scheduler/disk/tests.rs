@@ -11,7 +11,7 @@ use nook_test_support::{TempHome, TestRepo, wait_until_exists};
 use tokio::sync::oneshot;
 use tokio::time::timeout;
 
-use super::super::fixture::{App, DEADLINE, until};
+use super::super::fixture::{App, DEADLINE, leaves_alone, until};
 use super::*;
 use crate::delete::remove_all;
 use crate::descent::tests::make_deep;
@@ -41,6 +41,17 @@ fn that_builds() -> App {
     app.repo.write("src/file", "x\n");
     app.repo.commit("build something");
     app
+}
+
+#[test]
+fn nothing_is_measured_for_a_project_whose_disk_is_away() {
+    let app = that_builds();
+    drop(app.open_store());
+    leaves_alone(&app.nook, &app.project, || {
+        let now = SystemTime::now();
+        let due = app.scheduler.to_measure(&app.project, now, &mut || true);
+        assert!(due.is_empty());
+    });
 }
 
 fn blocks(paths: &[PathBuf]) -> u64 {

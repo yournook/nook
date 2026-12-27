@@ -26,14 +26,85 @@ fn is_only_for_tests(attribute: &TokenStream) -> bool {
     text == "cfg(test)" || text.starts_with("cfg(all(test,")
 }
 
-/// Adds what is in `code`, which is in the module `inside` of its file.
-fn look(code: TokenStream, inside: &Path, found: &mut Found) {
-    let trees: Vec<_> = code.into_iter().collect();
-    let is = |index: usize, text: &str| match trees.get(index) {
+fn is(tree: Option<&TokenTree>, text: &str) -> bool {
+    match tree {
         Some(TokenTree::Ident(ident)) => ident == text,
         Some(TokenTree::Punct(punct)) => text == punct.as_char().to_string(),
         _ => false,
+    }
+}
+
+/// The place after the item, the statement, the field, or the arm of a `match` that begins at
+/// `start`.
+fn end_of(trees: &[TokenTree], start: usize) -> usize {
+    let is = |index: usize, texts: &[&str]| texts.iter().any(|text| is(trees.get(index), text));
+    let is_group = |index: usize, delimiter| match trees.get(index) {
+        Some(TokenTree::Group(group)) => group.delimiter() == delimiter,
+        _ => false,
     };
+    let is_block = |index: usize| is_group(index, Delimiter::Brace);
+    // Such as `pub(crate) unsafe extern "C" fn`.
+    let is_word = |index: &usize| {
+        let tree = trees.get(*index);
+        matches!(tree, Some(TokenTree::Ident(_) | TokenTree::Literal(_)))
+            || is_group(*index, Delimiter::Parenthesis)
+    };
+    let mut words = (start..trees.len()).take_while(is_word);
+    let has_body = words.any(|word| {
+        is(word, &["fn", "struct", "enum", "impl", "trait", "mod"])
+            || is(word, &["extern", "macro_rules"])
+    });
+    let mut first = start + usize::from(is(start, &["pub"]));
+    first += usize::from(first > start && is_group(first, Delimiter::Parenthesis));
+    let has_value = !has_body && is(first, &["use", "static", "const", "type", "let"]);
+    let blocks = ["if", "for", "while", "loop", "match", "unsafe"];
+    let is_blocks = is_block(start) || is(start, &blocks);
+
+    // How many `<` are open, whose commas are between the arguments of a type.
+    let mut open = 0_usize;
+    let mut was_opened = false;
+    for index in start..trees.len() {
+        if is(index, &[";"]) {
+            return index + 1;
+        }
+        if has_value {
+            continue;
+        }
+        if has_body {
+            // Not one between the arguments of a type, as in `A<{ 1 }>`.
+            if is_block(index) && !is(index + 1, &[">", ","]) {
+                return index + 1;
+            }
+            continue;
+        }
+        let touches = index > start && trees[index - 1].span().end() == trees[index].span().start();
+        if is(index, &["<"]) {
+            // The format has spaces around one that compares, as in `a < b`.
+            was_opened = if index > start && is(index - 1, &["<"]) {
+                was_opened
+            } else {
+                touches || index == start || matches!(trees[index - 1], TokenTree::Punct(_))
+            };
+            open += usize::from(was_opened);
+        } else if is(index, &[">"]) {
+            let is_arrow = touches && is(index - 1, &["-", "="]);
+            open = open.saturating_sub(usize::from(!is_arrow));
+        } else if is(index, &[","]) && open == 0 {
+            return index + 1;
+        } else if is_block(index) && !is(index + 1, &["else", ","]) {
+            // After `=>` or the `!` of a macro.
+            if is_blocks || (index > start && is(index - 1, &[">", "!"])) {
+                return index + 1;
+            }
+        }
+    }
+    trees.len()
+}
+
+/// Adds what is in `code`, which is in the module `inside` of its file.
+fn look(code: TokenStream, inside: &Path, found: &mut Found) {
+    let trees: Vec<_> = code.into_iter().collect();
+    let is = |index: usize, text: &str| is(trees.get(index), text);
     let group = |index: usize, delimiter| match trees.get(index) {
         Some(TokenTree::Group(group)) if group.delimiter() == delimiter => Some(group.stream()),
         _ => None,
@@ -49,9 +120,8 @@ fn look(code: TokenStream, inside: &Path, found: &mut Found) {
             continue;
         }
         if is_skipped {
-            let is_end = is(index, ";") || is(index, ",");
-            is_skipped = !is_end && group(index, Delimiter::Brace).is_none();
-            index += 1;
+            is_skipped = false;
+            index = end_of(&trees, index);
             continue;
         }
         if is(index, "mod")
@@ -141,8 +211,14 @@ fn nothing_that_nobody_can_look_up_is_taken_for_missing() {
     assert!(
         uses.is_empty(),
         "`Path::exists` also says no if nobody can tell, for example because a directory cannot be \
-         read. Ask with `is_gone` for a worktree, with `may_have_database` for a database, and else \
-         with `is_there` or `Path::try_exists`, and decide what holds after an error:\n{}",
+         read or a disk is away. Use instead:\n\
+         - `worktree::is_gone` for what can be work or lead to it, above all a worktree. A link that \
+         leads nowhere is an error, because its disk can be away.\n\
+         - `NookDir::has_database`, or just `Stores::open`, for the database of a project.\n\
+         - `paths::is_there` for everything else in nook-core, such as a file of Nook or of Git. A \
+         link that leads nowhere counts as missing.\n\
+         - `Path::try_exists` in the other crates.\n\
+         Do not take the error for a no: pass it on, or do nothing and say why. Found in:\n{}",
         uses.join("\n")
     );
 }
@@ -160,6 +236,49 @@ fn a_use_is_found_wherever_the_program_has_it() {
         ("#[cfg(test)]\nmod tests;\nfn f() { path.exists() }", 3),
         (
             "struct A { #[cfg(test)] a: B,\n b: [u8; path.exists()] }",
+            2,
+        ),
+        (
+            "struct A { #[cfg(test)] a: HashMap<K, Vec<V>>,\n b: [u8; path.exists()] }",
+            2,
+        ),
+        (
+            "#[cfg(test)]\nfn a() -> Result<A, B> {}\nfn f() { path.exists() }",
+            3,
+        ),
+        (
+            "#[cfg(test)]\nfn a() -> A<{ B }> {}\nfn f() { path.exists() }",
+            3,
+        ),
+        (
+            "#[cfg(test)]\nstruct A(B<C, D>);\nfn f() { path.exists() }",
+            3,
+        ),
+        (
+            "#[cfg(test)]\npub(crate) const A: B<C, D> = B { c };\nfn f() { path.exists() }",
+            3,
+        ),
+        (
+            "match a { #[cfg(test)] A { b, .. } if b < 1 => c(),\n _ => path.exists() }",
+            2,
+        ),
+        (
+            "match a { #[cfg(test)] A if b << 1 > 2 => { c() }\n _ => path.exists() }",
+            2,
+        ),
+        (
+            "match a { #[cfg(test)] A => b::<C, D>(),\n _ => path.exists() }",
+            2,
+        ),
+        ("fn f() { #[cfg(test)] a(b, c);\n path.exists() }", 2),
+        ("fn f() { #[cfg(test)] a! { b }\n path.exists() }", 2),
+        ("fn f() { #[cfg(test)] { a() }\n path.exists() }", 2),
+        (
+            "fn f() { #[cfg(test)] for a in [b, c] {}\n path.exists() }",
+            2,
+        ),
+        (
+            "fn f() { #[cfg(test)] if let A = b {} else {}\n path.exists() }",
             2,
         ),
         // A Mac does not compile it, but it is read there too.
@@ -183,6 +302,18 @@ fn what_is_for_tests_or_asks_something_else_is_accepted() {
         "exists",
         "#[cfg(test)]\nfn f() { path.exists() }",
         "#[cfg(test)]\n#[allow(dead_code)]\nfn f() { path.exists() }",
+        "#[cfg(test)]\nfn f() -> Result<bool, Error> { path.exists() }",
+        "#[cfg(test)]\npub(crate) async fn f<A, B>(a: A) { path.exists() }",
+        "#[cfg(test)]\nfn f<A>() where A: B<C, D>, C: E { path.exists() }",
+        "#[cfg(test)]\nfn f() -> A<{ B }, C> { path.exists() }",
+        "#[cfg(test)]\nimpl<A, B> C<A, B> for D { fn f() { path.exists() } }",
+        "#[cfg(test)]\nconst A: B<C, D> = { path.exists() };",
+        "struct A { #[cfg(test)] a: <B as C<D, E>>::F<[u8; path.exists()]>, b: G }",
+        "struct A { #[cfg(test)] a: fn(B) -> C<D, [u8; path.exists()]>, b: G }",
+        "match a { #[cfg(test)] A if b < c => path.exists(), _ => d }",
+        "fn f() { #[cfg(test)] if a { b } else { path.exists() } }",
+        "fn f() { #[cfg(test)] let a = A { b }.c(path.exists()); }",
+        "fn f() { #[cfg(test)] let a = b! { c }.d(path.exists()); }",
         "#[cfg(all(test, unix))]\nmod tests { fn f() { path.exists() } }",
         "mod a { #[cfg(test)] mod tests { fn f() { path.exists() } } }",
     ] {

@@ -133,7 +133,7 @@ impl Fixture {
     fn record(&self, state: TaskState, reason: &str) {
         let nook = NookDir::new(self.home.nook_dir());
         let project: ProjectName = "app".parse().expect("the name is valid");
-        let mut store = EventStore::open(&nook, &project).expect("the store should open");
+        let mut store = EventStore::create(&nook, &project).expect("the store should open");
         store
             .create_task(|id| {
                 let branch = format!("nook/{id}");

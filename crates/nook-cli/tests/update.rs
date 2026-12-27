@@ -653,7 +653,7 @@ fn going_back_is_refused_if_the_older_version_cannot_read_the_database() {
     machine.home.register_project("app", repo.path());
     let nook = NookDir::new(machine.home.nook_dir());
     let app: ProjectName = "app".parse().expect("the name is valid");
-    drop(EventStore::open(&nook, &app).expect("the store should open"));
+    drop(EventStore::create(&nook, &app).expect("the store should open"));
     let database = machine.home.nook_dir().join("projects/app/nook.db");
     let database = Connection::open(database).expect("the database should open");
     let version = |step: i64| {

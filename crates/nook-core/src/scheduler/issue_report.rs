@@ -203,6 +203,12 @@ impl Scheduler {
         // not compared.
         let mut unsure = HashSet::new();
         for project in registry.projects() {
+            if self.look_for_database(&project.name).is_none() {
+                // One of its tasks can need a label.
+                knows_all = false;
+                memory.keep(&before, &project.name);
+                continue;
+            }
             let earlier = all.tasks.len();
             let jobs = { self.tasks_with_issue(&project.name, &mut all) }
                 .inspect_err(|_| knows_all = false)
@@ -274,10 +280,6 @@ impl Scheduler {
         project: &ProjectName,
         sharers: &mut Sharers,
     ) -> Result<Option<(EventStore, Vec<Told>)>, Error> {
-        // Opening the store would make one.
-        if !self.0.nook.may_have_database(project) {
-            return Ok(None);
-        }
         let store = self.open_store(project)?;
         let mut reports = store.issue_reports()?;
         let mut all = Vec::new();
@@ -376,8 +378,7 @@ impl Scheduler {
 
     /// Takes the problem of an earlier try out of `report`, because nothing is to be written.
     fn forget_problem(&self, (project, id, _): &Key, report: &mut IssueReport) {
-        // Opening the store of a project that was removed would make one.
-        if report.problem.take().is_none() || !self.0.nook.may_have_database(project) {
+        if report.problem.take().is_none() || self.look_for_database(project) != Some(true) {
             return;
         }
         let store = self.open_store(project);
@@ -401,9 +402,12 @@ impl Scheduler {
             sharers,
             ..
         } = job;
-        // The project may have been removed since the round began.
-        if !self.0.nook.may_have_database(&project) {
-            return true;
+        match self.look_for_database(&project) {
+            Some(true) => {}
+            // The project may have been removed since the round began.
+            Some(false) => return true,
+            // What was written could not be recorded.
+            None => return false,
         }
         // Until this try has ended, the report keeps the problem of the one before.
         let written = self.open_store(&project).and_then(|mut store| {
@@ -438,10 +442,7 @@ impl Scheduler {
     /// from their issue. So one that needs it later sets it again.
     fn doubt_label(&self, tasks: &[Key], label: Label) -> Result<(), Error> {
         for (project, id, number) in tasks {
-            // Opening the store of a project that was removed would make one.
-            if !self.0.nook.may_have_database(project) {
-                continue;
-            }
+            // That of a project that was removed is empty. If nobody can tell, the label stays.
             let mut store = self.open_store(project)?;
             if let Some(mut report) = store.issue_report(*id, *number)?
                 && report.doubt(label)

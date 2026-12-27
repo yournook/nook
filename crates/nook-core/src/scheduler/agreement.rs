@@ -65,7 +65,8 @@ impl Scheduler {
     pub async fn agree_to_issue(&self, project: ProjectName, issue: Issue) -> Result<(), Error> {
         self.blocking(move |this| {
             Registry::load(&this.0.nook)?.find_by_name(&project)?;
-            this.open_store(&project)?.agree_to_issue(&issue)?;
+            // The issue comes before the task that is made from it.
+            { this.0.stores.create(&project)? }.agree_to_issue(&issue)?;
             this.0.pushed.notify_one();
             Ok(())
         })

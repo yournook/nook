@@ -56,7 +56,7 @@ impl Fixture {
         let nook = NookDir::new(home.nook_dir());
         let project: ProjectName = "app".parse().unwrap();
         home.register_project("app", repo.path());
-        let store = EventStore::open(&nook, &project).unwrap();
+        let store = EventStore::create(&nook, &project).unwrap();
         let environment: Environment = [("PATH", "/usr/bin:/bin")].into_iter().collect();
         let scheduler = Scheduler::new(
             nook,
@@ -497,7 +497,7 @@ fn a_slot_is_taken_until_the_task_has_ended() {
     for (triggers, end) in cases {
         let home = TempHome::new();
         let nook = NookDir::new(home.nook_dir());
-        let mut store = EventStore::open(&nook, &"app".parse().unwrap()).unwrap();
+        let mut store = EventStore::create(&nook, &"app".parse().unwrap()).unwrap();
         let mut request = || {
             store
                 .request_task(&limits, false, &[], &[], |id, trigger, _| {
@@ -539,7 +539,7 @@ fn a_slot_is_taken_until_the_task_has_ended() {
 fn a_new_task_does_not_overtake_a_queued_one() {
     let home = TempHome::new();
     let nook = NookDir::new(home.nook_dir());
-    let mut store = EventStore::open(&nook, &"app".parse().unwrap()).unwrap();
+    let mut store = EventStore::create(&nook, &"app".parse().unwrap()).unwrap();
     let created = |id: TaskId, trigger, _| {
         TaskCreated::new(
             trigger,
@@ -649,8 +649,10 @@ async fn a_project_whose_tasks_cannot_be_looked_up_is_not_removed() {
     std::os::unix::fs::symlink(&database, &database).unwrap();
     let remove = || fixture.scheduler.remove_project(fixture.project.clone());
 
-    let error = remove().await.unwrap_err().to_string();
+    let error = remove().await.unwrap_err();
 
+    let error = std::error::Error::source(&error).expect("it says why");
+    let error = error.to_string();
     assert!(error.contains(database.to_str().unwrap()), "{error}");
     // It is still there, and goes once it is certain that no task of it is active.
     std::fs::rename(&aside, &database).unwrap();

@@ -75,7 +75,7 @@ impl Fixture {
 
     fn store(&self) -> EventStore {
         let nook = NookDir::new(self.home.nook_dir());
-        EventStore::open(&nook, &project()).expect("the store should open")
+        EventStore::create(&nook, &project()).expect("the store should open")
     }
 
     fn database(&self) -> PathBuf {

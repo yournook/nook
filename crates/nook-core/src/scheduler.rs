@@ -81,6 +81,7 @@ mod subscription;
 mod task_log;
 mod task_text;
 mod trial;
+mod unclear;
 mod update;
 
 use std::collections::{HashMap, HashSet};
@@ -179,6 +180,8 @@ struct Inner {
     added: disk::AllAdded,
     /// Locked while somebody looks at [what Nook keeps](Scheduler::look_at_kept) of tasks.
     kept_look: Mutex<()>,
+    /// Why nobody can tell whether these projects have tasks, as the log says it, see `unclear.rs`.
+    unclear: Mutex<HashMap<ProjectName, String>>,
     #[cfg(test)]
     times_added: std::sync::atomic::AtomicUsize,
 }
@@ -310,6 +313,7 @@ impl Scheduler {
             changed_by_nook: Notify::new(),
             added: disk::AllAdded::default(),
             kept_look: Mutex::default(),
+            unclear: Mutex::default(),
             #[cfg(test)]
             times_added: std::sync::atomic::AtomicUsize::default(),
         }))
@@ -647,6 +651,8 @@ impl Scheduler {
         self.0.issues.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
+    /// The store of `project`, which is empty and only to be read if there is no database. What can
+    /// come before the first task asks [`Stores::create`].
     fn open_store(&self, project: &ProjectName) -> Result<EventStore, Error> {
         self.0.stores.open(project)
     }

@@ -33,7 +33,7 @@ impl Fixture {
     }
 
     pub(crate) fn open(&self) -> EventStore {
-        EventStore::open(&self.nook, &self.project).unwrap()
+        EventStore::create(&self.nook, &self.project).unwrap()
     }
 
     pub(crate) fn accounts(&self) -> Accounts {

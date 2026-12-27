@@ -185,8 +185,7 @@ impl Scheduler {
         }
         let (registered, loaded) = &load_project(&self.0.nook, project)?;
         self.ensure_git(&loaded.config)?;
-        let mut store = self.open_store(project)?;
-        let plan = FilePlan::of(file, tasks, &store.tasks()?);
+        let plan = FilePlan::of(file, tasks, &self.open_store(project)?.tasks()?);
         let mut mistakes = Mistakes::default();
         let needs = needs(tasks, &mut mistakes);
         let checked = self.check_all(registered, &loaded.config, (tasks, &plan), &mut mistakes);
@@ -196,6 +195,11 @@ impl Scheduler {
         let running = guard.as_mut().ok_or_else(Error::daemon_stopping)?;
         // As for a single task, neither the project nor a name can be taken away from here on.
         Registry::load(&self.0.nook)?.find_by_name(project)?;
+        let mut store = if only_check || !mistakes.0.is_empty() {
+            self.0.stores.open_to_check(project)?
+        } else {
+            self.0.stores.create(project)?
+        };
         let names = names_of_tasks(&store)?;
         let limits = running.limits(&loaded.config, &short);
         let issues = checked.iter().filter_map(|task| task.issue.as_ref());

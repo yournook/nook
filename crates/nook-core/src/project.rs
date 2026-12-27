@@ -662,8 +662,8 @@ pub(crate) fn unregister(
 ///
 /// Returns [`Error::ProjectNotFound`] if no project has that name. Also fails as
 /// [`find_repository`] does, if another project has the repository, if the Git directory
-/// path is not UTF-8, if the project lock cannot be taken, and if the registry cannot be
-/// read or written. The registry is unchanged then.
+/// path is not UTF-8, if the project lock cannot be taken, if nobody can tell whether the project
+/// has tasks, and if the registry cannot be read or written. The registry is unchanged then.
 pub fn relocate(nook: &NookDir, name: &ProjectName, dir: &Path) -> Result<Relocation, Error> {
     let git_dir = find_repository(dir)?;
 
@@ -694,6 +694,8 @@ pub fn relocate(nook: &NookDir, name: &ProjectName, dir: &Path) -> Result<Reloca
         // Before the registry is written, so that a run that stops in between can be
         // repeated. An old place that cannot be looked up is no reason to stay there.
         if !project.git_dir.try_exists().unwrap_or(false) {
+            // The lock would be made at a place that is not the one of the project.
+            nook.has_database(name)?;
             let _lock = ProjectLock::acquire(&nook.project_lock(name))?;
             let output = git(&git_dir, ["worktree", "repair"]).output()?;
             if !output.status.success() {

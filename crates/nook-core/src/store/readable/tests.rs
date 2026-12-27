@@ -5,6 +5,7 @@ use nook_test_support::{TempHome, TestRepo};
 use rusqlite::Connection;
 
 use super::ensure_readable;
+use crate::error::describe;
 use crate::paths::NookDir;
 use crate::project::ProjectName;
 use crate::store::{EventStore, VERSION};
@@ -22,7 +23,7 @@ fn only_a_database_of_the_own_version_is_readable_and_none_is_changed() {
     let web: ProjectName = "web".parse().unwrap();
     assert!(!nook.database(&web).exists(), "none was created");
 
-    drop(EventStore::open(&nook, &web).unwrap());
+    drop(EventStore::create(&nook, &web).unwrap());
     for (version, is_readable) in [(VERSION, true), (VERSION - 1, false), (VERSION + 1, false)] {
         let conn = Connection::open(nook.database(&web)).unwrap();
         conn.pragma_update(None, "user_version", version).unwrap();
@@ -47,7 +48,7 @@ fn a_database_that_cannot_be_looked_up_is_not_taken_for_none() {
     fs::create_dir_all(database.parent().unwrap()).unwrap();
     symlink(&database, &database).unwrap();
 
-    let error = ensure_readable(&nook).unwrap_err().to_string();
+    let error = describe(&ensure_readable(&nook).unwrap_err());
 
     assert!(error.contains(database.to_str().unwrap()), "{error}");
 }

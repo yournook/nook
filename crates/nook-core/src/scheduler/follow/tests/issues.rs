@@ -8,6 +8,7 @@ use rustix::fs::OFlags;
 
 use super::*;
 use crate::issue::known::{IssueRef, IssueSync, KnownIssue, KnownIssueState};
+use crate::scheduler::fixture::leaves_alone;
 
 pub(super) const SYNC: &str = "[github.issues]\nsync = true\n";
 
@@ -180,6 +181,23 @@ async fn without_the_setting_nothing_is_asked_and_what_was_read_is_forgotten() {
     assert_eq!(fixture.github.requests(), requests);
     assert_eq!(fixture.issues(), Vec::<String>::new());
     assert_eq!(fixture.store().issue_sync().unwrap(), None);
+}
+
+/// The issues are a reason to make a database, but only if there is none for certain.
+#[tokio::test]
+async fn no_issue_is_read_for_a_project_whose_disk_is_away() {
+    let fixture = Fixture::with_settings(SYNC);
+    fixture.github.set_labeled_issues(&[LOGIN]);
+    drop(fixture.store());
+    let nook = NookDir::new(fixture.home.nook_dir());
+    let look = move |scheduler: &Scheduler| {
+        leaves_alone(&nook, &project(), || {
+            scheduler.ask_about_every_project(&mut Memory::default());
+        });
+    };
+    fixture.scheduler.blocking(look).await;
+    // Only the round after the disk was back has asked.
+    assert_eq!(fixture.issues().len(), 1);
 }
 
 /// The settings are a pipe, so that the round waits in the middle of reading them.

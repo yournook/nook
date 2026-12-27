@@ -31,16 +31,10 @@ impl Scheduler {
                  that is over",
             ));
         }
-        let tasks: Vec<_> = if self.0.nook.may_have_database(project) {
-            self.open_store(project)?
-                .tasks()?
-                .into_iter()
-                .filter(|task| !task.state.is_finished())
-                .map(|task| (task.id, task.state))
-                .collect()
-        } else {
-            Vec::new()
-        };
+        let tasks: Vec<_> = { self.open_store(project)?.tasks()?.into_iter() }
+            .filter(|task| !task.state.is_finished())
+            .map(|task| (task.id, task.state))
+            .collect();
         // A push goes on in a task that has ended, and after the project is gone
         // it would have nothing to record its pull request in.
         let mut pushing: Vec<_> = running

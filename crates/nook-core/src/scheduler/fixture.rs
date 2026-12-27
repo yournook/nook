@@ -1,6 +1,7 @@
 //! What the tests of the scheduler with one project share.
 
 use std::fs;
+use std::os::unix::fs::symlink;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -10,6 +11,7 @@ use tokio::sync::watch;
 use tokio::time::{sleep, timeout};
 
 use crate::changes;
+use crate::logging::logged;
 use crate::paths::NookDir;
 use crate::project::ProjectName;
 use crate::scheduler::{Controls, NewTask, Scheduler, Work};
@@ -60,7 +62,7 @@ impl App {
     }
 
     pub(super) fn open_store(&self) -> EventStore {
-        EventStore::open(&self.nook, &self.project).unwrap()
+        EventStore::create(&self.nook, &self.project).unwrap()
     }
 
     /// A task for the agent, which nobody has asked for yet.
@@ -163,6 +165,36 @@ pub(super) async fn that_leaves(place: &str) -> (App, Task, Pid) {
     let pid = Pid::from_raw(pid.parse().unwrap()).unwrap();
     test_kill_process(pid).expect("it runs");
     (app, task, pid)
+}
+
+/// Does `rounds` while the disk is away to which a link leads that is the directory of `project`:
+/// first its place is left as an empty directory, then that is gone too. Fails if one of them made
+/// something there. The disk is back afterwards.
+pub(super) fn while_disk_is_away(nook: &NookDir, project: &ProjectName, mut rounds: impl FnMut()) {
+    let link = nook.project_dir(project);
+    let [aside, place] = ["aside", "place"].map(|name| nook.root().join(name));
+    fs::rename(&link, &aside).unwrap();
+    fs::create_dir(&place).unwrap();
+    symlink(&place, &link).unwrap();
+    rounds();
+    fs::remove_dir(&place).expect("nothing was made there");
+    rounds();
+    assert!(!place.exists());
+    fs::remove_file(&link).unwrap();
+    fs::rename(&aside, &link).unwrap();
+}
+
+/// Checks that a `round` in the background leaves `project` alone while its disk is away, and that
+/// the log says why once for all rounds.
+pub(super) fn leaves_alone(nook: &NookDir, project: &ProjectName, round: impl Fn()) {
+    while_disk_is_away(nook, project, || {
+        let ((), log) = logged(|| (0..3).for_each(|_| round()));
+        assert_eq!(log.lines().count(), 1, "{log}");
+        assert!(log.contains("nothing is done for the project"), "{log}");
+        assert!(log.contains("or delete the link"), "{log}");
+    });
+    let ((), log) = logged(round);
+    assert!(!log.contains("WARN"), "the disk is back: {log}");
 }
 
 /// Whether the one that looks for what was left behind was woken since this was asked last.

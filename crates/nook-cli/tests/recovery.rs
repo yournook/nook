@@ -112,7 +112,7 @@ fn only_tasks_left_active_become_error_if_nothing_was_committed() {
     };
     let home = TempHome::new();
     let nook = register_project(&home);
-    let mut store = EventStore::open(&nook, &project()).expect("the store should open");
+    let mut store = EventStore::create(&nook, &project()).expect("the store should open");
     let before = [
         create_task(&mut store, RunAtLimit, &[]),
         create_task(&mut store, Run, &[]),
@@ -226,7 +226,7 @@ fn crashing_daemon_fixture() {
     runtime.block_on(async {
         let nook = NookDir::new(home.join(".nook"));
         let daemon = Daemon::start(&nook).await.expect("the daemon should start");
-        let mut store = EventStore::open(&nook, &project()).expect("the store should open");
+        let mut store = EventStore::create(&nook, &project()).expect("the store should open");
         let task = create_task(&mut store, Trigger::Run, &[Trigger::PreparationSucceeded]);
         let agent = std::env::var_os(AGENT_VAR).expect("the real test names the agent");
         let mut command = tokio::process::Command::new(agent);
@@ -343,7 +343,7 @@ fn queue_tasks(home: &TempHome, agent: &FakeAgent, count: usize) -> EventStore {
         script.path().display()
     ));
     repo.commit("initial commit");
-    let mut store = EventStore::open(&nook, &project()).expect("the store should open");
+    let mut store = EventStore::create(&nook, &project()).expect("the store should open");
     for _ in 0..count {
         store
             .create_task(|id| {

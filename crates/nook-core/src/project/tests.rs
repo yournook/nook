@@ -9,6 +9,7 @@ use super::{
     register, register_with, relocate, rename, unregister,
 };
 use crate::Error;
+use crate::error::describe;
 use crate::lock::ProjectLock;
 use crate::paths::NookDir;
 
@@ -666,6 +667,30 @@ fn relocate_works_also_if_the_old_place_cannot_be_looked_up() {
     assert_eq!(relocation.unrepaired, None);
     let registry = Registry::load(&nook).unwrap();
     assert_eq!(registry.resolve(&worktree).unwrap(), relocation.project);
+}
+
+#[test]
+fn relocate_makes_nothing_where_the_disk_of_the_project_is_away() {
+    let temp = TempHome::new();
+    let nook = NookDir::new(temp.nook_dir());
+    let repo = temp.path().join("repo");
+    init_repo(&repo);
+    let project = added(&nook, &repo, None);
+    let moved = temp.path().join("moved");
+    std::fs::rename(&repo, &moved).unwrap();
+    let (place, link) = (temp.path().join("place"), nook.project_dir(&project.name));
+    std::fs::create_dir(&place).unwrap();
+    std::fs::create_dir_all(link.parent().unwrap()).unwrap();
+    symlink(&place, &link).unwrap();
+    let before = std::fs::read(nook.projects_file()).unwrap();
+
+    let error = describe(&relocate(&nook, &project.name, &moved).unwrap_err());
+
+    assert!(error.contains("or delete the link"), "{error}");
+    assert_eq!(std::fs::read_dir(&place).unwrap().count(), 0);
+    assert_eq!(std::fs::read(nook.projects_file()).unwrap(), before);
+    std::fs::remove_file(&link).unwrap();
+    relocate(&nook, &project.name, &moved).unwrap();
 }
 
 #[test]

@@ -480,7 +480,7 @@ impl Scheduler {
         now: SystemTime,
         go_on: &mut dyn FnMut() -> bool,
     ) -> Vec<Place> {
-        if !self.0.nook.may_have_database(project) {
+        if self.look_for_database(project) != Some(true) {
             return Vec::new();
         }
         let found = self

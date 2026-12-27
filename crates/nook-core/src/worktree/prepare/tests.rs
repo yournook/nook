@@ -84,7 +84,7 @@ impl Fixture {
         let nook = NookDir::new(home.nook_dir());
         let project: ProjectName = "app".parse().unwrap();
         let stores = Stores::new(nook.clone());
-        let mut store = stores.open(&project).unwrap();
+        let mut store = stores.create(&project).unwrap();
         let task = store.create_task(|_| TaskCreated {
             worktree: repo.path().to_path_buf(),
             ..created("nook/1")

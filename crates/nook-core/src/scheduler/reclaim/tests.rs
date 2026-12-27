@@ -4,12 +4,21 @@ use nook_test_support::run_until_stopped;
 use rustix::process::{Signal, kill_process, test_kill_process};
 use tokio::time::timeout;
 
-use super::super::fixture::{App, DEADLINE, that_leaves, until_ended};
+use super::super::fixture::{App, DEADLINE, leaves_alone, that_leaves, until_ended};
 use super::*;
 use crate::event::{StateChanged, Verdict};
 use crate::logging::logged;
 use crate::task_log;
 use crate::transition::Trigger;
+
+#[test]
+fn nothing_is_removed_for_a_project_whose_disk_is_away() {
+    let app = App::that_builds();
+    drop(app.open_store());
+    leaves_alone(&app.nook, &app.project, || {
+        assert!(app.scheduler.idle_tasks().is_empty());
+    });
+}
 
 /// The setup makes `deps/`, without which the gate fails, and the gate makes `out/`. The agent
 /// changes a file, and what it is asked for says how the task ends.

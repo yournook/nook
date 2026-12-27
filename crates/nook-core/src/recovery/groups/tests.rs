@@ -204,7 +204,7 @@ impl App {
         let nook = NookDir::new(home.nook_dir());
         let repo = TestRepo::init(home.path().join("repo"));
         home.register_project("app", repo.path());
-        let mut store = EventStore::open(&nook, &"app".parse().unwrap()).unwrap();
+        let mut store = EventStore::create(&nook, &"app".parse().unwrap()).unwrap();
         let mut created = created("nook/1");
         created.worktree = home.path().join("worktree");
         std::fs::create_dir(&created.worktree).unwrap();
@@ -1470,7 +1470,7 @@ async fn a_group_of_a_trial_is_stopped_if_it_is_proven_and_else_its_files_stay()
         let worktree = app.home.path().join("trial");
         std::fs::create_dir(&worktree).unwrap();
         task_dir::create(&app.nook, &project, Whose::Trial).unwrap();
-        let mut store = EventStore::open(&trial, &project).unwrap();
+        let mut store = EventStore::create(&trial, &project).unwrap();
         let mut created = created("HEAD");
         created.worktree.clone_from(&worktree);
         let of_trial = store.create_task(|_| created).unwrap();

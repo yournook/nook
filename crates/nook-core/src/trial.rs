@@ -433,7 +433,7 @@ fn prepare(nook: &NookDir, plan: &Plan) -> Result<(EventStore, Task, PathBuf), E
         let _lock = ProjectLock::acquire(&lock)?;
         left::create_temporary(nook, name)?
     };
-    let mut store = EventStore::open(&trial, name)?;
+    let mut store = EventStore::create(&trial, name)?;
     let created = TaskCreated::new(
         Trigger::Run,
         "HEAD".to_owned(),

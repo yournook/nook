@@ -1,0 +1,44 @@
+//! Projects of which nobody can tell whether they have tasks, for example while the disk is away
+//! that a link in `~/.nook` leads to.
+//!
+//! What works in the background leaves such a project alone. What a person asks for is refused with
+//! the reason, because [`Stores::open`](crate::store::Stores::open) fails.
+
+use std::sync::PoisonError;
+
+use super::Scheduler;
+use crate::error::describe;
+use crate::project::ProjectName;
+
+impl Scheduler {
+    /// Whether `project` has a database, for a round over the projects in the background. `None` if
+    /// nobody can tell. The log says why, once for all rounds until that changes.
+    pub(super) fn look_for_database(&self, project: &ProjectName) -> Option<bool> {
+        let found = self.0.nook.has_database(project);
+        let mut unclear = self
+            .0
+            .unclear
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        match found {
+            Ok(has_database) => {
+                unclear.remove(project);
+                Some(has_database)
+            }
+            Err(error) => {
+                let why = describe(&error);
+                if unclear.insert(project.clone(), why.clone()).as_ref() != Some(&why) {
+                    tracing::warn!(
+                        %project,
+                        error = why,
+                        "nothing is done for the project in the background"
+                    );
+                }
+                None
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;

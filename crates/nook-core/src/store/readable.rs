@@ -15,7 +15,7 @@ use crate::project::Registry;
 /// Fails if another version of nook made a database, and if one or the registry cannot be read.
 pub fn ensure_readable(nook: &NookDir) -> Result<(), Error> {
     for project in Registry::load(nook)?.projects() {
-        if !nook.may_have_database(&project.name) {
+        if !nook.has_database(&project.name)? {
             continue;
         }
         let path = nook.database(&project.name);

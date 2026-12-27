@@ -19,7 +19,7 @@ async fn what_goes_on_in_the_worktree_that_goes_is_named_in_the_log() {
 fn empty_with_and_without_a_process() {
     let Fixture { nook, project, .. } = &Fixture::new();
     let home = TempHome::new();
-    let mut store = EventStore::open(nook, project).unwrap();
+    let mut store = EventStore::create(nook, project).unwrap();
     let mut created = created("nook/1");
     created.worktree = home.path().join("worktree");
     fs::create_dir(&created.worktree).unwrap();
@@ -61,7 +61,7 @@ fn empty_with_and_without_a_process() {
 async fn the_temporary_files_stay_if_nobody_can_say_whether_the_task_left_a_process() {
     let remove_twice = || {
         let Fixture { nook, project, .. } = &Fixture::new();
-        let mut store = EventStore::open(nook, project).unwrap();
+        let mut store = EventStore::create(nook, project).unwrap();
         let task = store.create_task(|_| created("nook/1")).unwrap();
         let temporary = task_dir::create(nook, project, task.id).unwrap();
         // Git reads it for a process that the agent left, and ignores without a word that it

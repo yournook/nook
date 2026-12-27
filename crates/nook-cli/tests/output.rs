@@ -345,7 +345,7 @@ fn following_a_log_over_the_limit_prints_what_the_file_holds_in_the_end() {
     // The test stands in for the daemon, to choose when the file is cut.
     let nook = NookDir::new(fixture.home.nook_dir());
     let project = "app".parse().expect("the name is valid");
-    let mut store = EventStore::open(&nook, &project).expect("the store should open");
+    let mut store = EventStore::create(&nook, &project).expect("the store should open");
     let task = store
         .create_task(|id| TaskCreated {
             branch: "nook/1".to_owned(),

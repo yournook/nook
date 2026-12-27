@@ -1,7 +1,8 @@
 use std::num::NonZeroUsize;
-use std::os::unix::fs::PermissionsExt;
+use std::os::unix::fs::{PermissionsExt, symlink};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
+use std::{fs, slice};
 
 use tokio::sync::watch;
 
@@ -10,6 +11,7 @@ use super::{EVENTS_OF_TASK, EventStore, SCHEMA, Stores, VERSION};
 use crate::Error;
 use crate::config::OnFail;
 use crate::dependency::Holder;
+use crate::error::describe;
 use crate::event::{
     AgentPrompted, CheckOutcome, CheckResult, CheckStarted, CommitRecorded, CopiedFile,
     DiffSummary, Event, FileChange, HeardOfRefs, RefChange, RefsChanged, SharedLink, TaskCreated,
@@ -18,6 +20,7 @@ use crate::event::{
 use crate::hold::Limits;
 use crate::issue::event::samples::sample_blockers;
 use crate::queue::{Priority, Reschedule};
+use crate::stop::StoppedBy;
 use crate::task::{TaskId, TaskState};
 
 const ONE_SLOT: &Limits = &Limits::new(NonZeroUsize::MIN);
@@ -279,7 +282,7 @@ fn an_event_that_cannot_be_read_refuses_only_its_own_task() {
 fn stores_that_are_opened_together_know_what_the_others_recorded() {
     let fixture = Fixture::new();
     let stores = Stores::new(fixture.nook.clone());
-    let open = || stores.open(&fixture.project).unwrap();
+    let open = || stores.create(&fixture.project).unwrap();
     let (mut one, other) = (open(), open());
     assert_eq!(other.tasks().unwrap(), []);
     let id = one.create_task(|_| created("nook/1")).unwrap().id;
@@ -719,7 +722,7 @@ fn every_committed_event_signals_and_a_failed_change_does_not() {
     let fixture = Fixture::new();
     let stores = Stores::new(fixture.nook.clone());
     let mut recorded = stores.subscribe();
-    let mut store = stores.open(&fixture.project).unwrap();
+    let mut store = stores.create(&fixture.project).unwrap();
     assert!(!recorded.has_changed().unwrap(), "opening records nothing");
     let signalled = |recorded: &mut watch::Receiver<()>| {
         let changed = recorded.has_changed().unwrap();
@@ -752,7 +755,85 @@ fn every_committed_event_signals_and_a_failed_change_does_not() {
 }
 
 #[test]
-fn open_creates_a_private_database() {
+fn a_store_without_a_database_is_empty_and_refuses_to_record() {
+    let fixture = Fixture::new();
+    let (stores, project) = (Stores::new(fixture.nook.clone()), &fixture.project);
+
+    let mut store = stores.open(project).unwrap();
+    assert_eq!(store.tasks().unwrap(), []);
+    assert_eq!(store.stop().unwrap(), None);
+    let first = TaskId::new(1).unwrap();
+    let ready = change(TaskState::Preparing, TaskState::Running, "ready");
+    // Whoever asks for a task hears that there is none, and nothing about the database.
+    for unknown in [store.task(first), store.change_state(first, ready)] {
+        let unknown = unknown.unwrap_err();
+        assert!(matches!(unknown, Error::TaskNotFound { .. }), "{unknown:?}");
+    }
+    store.start_project().unwrap();
+    store.stop_project(StoppedBy::User, None).unwrap_err();
+    store.create_task(|_| created("nook/1")).unwrap_err();
+
+    // What is only tried is gone with the store, also for the others of the same daemon.
+    let mut tried = stores.open_to_check(project).unwrap();
+    tried.create_task(|_| created("nook/1")).unwrap();
+    assert_eq!(tried.tasks().unwrap().len(), 1);
+    assert!(!fixture.nook.project_dir(project).exists());
+    let mut store = stores.create(project).unwrap();
+    assert_eq!(store.tasks().unwrap(), []);
+
+    // From the first task on, all of them have the same one.
+    let task = store.create_task(|_| created("nook/1")).unwrap();
+    for store in [stores.open(project), stores.open_to_check(project)] {
+        assert_eq!(store.unwrap().tasks().unwrap(), slice::from_ref(&task));
+    }
+}
+
+/// A disk that is not mounted leaves its place behind, where a new database could be made.
+#[test]
+fn no_database_is_made_where_a_link_leads_to_a_disk_that_is_away() {
+    for (is_directory, leads_to_place) in [(true, true), (true, false), (false, false)] {
+        let fixture = Fixture::new();
+        let (nook, project) = (&fixture.nook, &fixture.project);
+        let task = fixture.open().create_task(|_| created("nook/1")).unwrap();
+        let link = if is_directory {
+            nook.project_dir(project)
+        } else {
+            nook.database(project)
+        };
+        let [aside, disk] = ["aside", "disk"].map(|name| nook.root().join(name));
+        fs::rename(&link, &aside).unwrap();
+        fs::create_dir(&disk).unwrap();
+        let place = if leads_to_place {
+            disk.clone()
+        } else {
+            disk.join("away")
+        };
+        symlink(&place, &link).unwrap();
+        let stores = Stores::new(nook.clone());
+
+        for opened in [
+            stores.open(project),
+            stores.open_to_check(project),
+            stores.create(project),
+        ] {
+            let error = opened.map(|_| ()).unwrap_err();
+            assert!(matches!(error, Error::EventStore { .. }), "{error:?}");
+            let error = describe(&error);
+            assert!(error.contains(link.to_str().unwrap()), "{error}");
+            assert!(error.contains("or delete the link"), "{error}");
+        }
+        // As if the disk went away right after the look.
+        stores.open_file(project).map(|_| ()).unwrap_err();
+        assert_eq!(fs::read_dir(&disk).unwrap().count(), 0);
+
+        fs::remove_file(&link).unwrap();
+        fs::rename(&aside, &link).unwrap();
+        assert_eq!(fixture.open().tasks().unwrap(), [task]);
+    }
+}
+
+#[test]
+fn create_makes_a_private_database() {
     let fixture = Fixture::new();
     drop(fixture.open());
 

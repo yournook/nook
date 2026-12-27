@@ -1,15 +1,16 @@
 //! Tests of what the issues of the tasks say after a round, with a GitHub that is a directory.
 //! No agent runs: the tests record what became of the tasks.
 
-use std::fs;
+use std::os::unix::fs::symlink;
 use std::sync::Arc;
 use std::time::{Duration, UNIX_EPOCH};
+use std::{fs, slice};
 
 use nook_test_support::{FakeGitHub, TempHome, TestRepo, wait_until};
 use tokio::sync::watch;
 use tokio::task::{JoinSet, spawn_blocking};
 
-use super::{Memory, Names, without_reasons};
+use super::{Memory, Names, Pace, without_reasons};
 use crate::activity::Session;
 use crate::changes;
 use crate::event::{
@@ -17,9 +18,10 @@ use crate::event::{
 };
 use crate::github::GitHub;
 use crate::issue::Issue;
-use crate::issue::report::IssueReport;
+use crate::issue::report::{IssueReport, Label};
 use crate::paths::NookDir;
 use crate::project::ProjectName;
+use crate::scheduler::fixture::{leaves_alone, while_disk_is_away};
 use crate::scheduler::{Controls, Scheduler};
 use crate::store::EventStore;
 use crate::store::fixture::{change, created, note};
@@ -78,7 +80,7 @@ impl Fixture {
     }
 
     fn store(&self) -> EventStore {
-        EventStore::open(&NookDir::new(self.home.nook_dir()), &project()).unwrap()
+        EventStore::create(&NookDir::new(self.home.nook_dir()), &project()).unwrap()
     }
 
     /// The next task, which is Preparing and was made from the issue `number`.
@@ -93,7 +95,7 @@ impl Fixture {
         clone.commit("initial commit");
         self.home.register_project("clone", clone.path());
         let nook = NookDir::new(self.home.nook_dir());
-        let store = EventStore::open(&nook, &"clone".parse().unwrap()).unwrap();
+        let store = EventStore::create(&nook, &"clone".parse().unwrap()).unwrap();
         (clone, store)
     }
 
@@ -1309,6 +1311,61 @@ async fn a_project_that_is_removed_during_a_round_is_not_made_again() {
 
     assert!(!database.exists());
     assert_eq!(fixture.requests(), 0);
+}
+
+#[test]
+fn nothing_is_written_for_a_project_whose_disk_is_away() {
+    let fixture = Fixture::new(WRITE);
+    let id = fixture.create(7);
+    let nook = NookDir::new(fixture.home.nook_dir());
+    let scheduler = &fixture.scheduler;
+    leaves_alone(&nook, &project(), || {
+        let jobs = scheduler.issues_to_write(&mut Memory::default());
+        assert_eq!(jobs.is_empty(), nook.has_database(&project()).is_err());
+    });
+
+    let key = (project(), id, 7);
+    let mut jobs = scheduler.issues_to_write(&mut Memory::default());
+    jobs.extend(scheduler.issues_to_write(&mut Memory::default()));
+    while_disk_is_away(&nook, &project(), || {
+        let mut memory = Memory::default();
+        memory.paces.insert(key.clone(), Pace::default());
+        assert!(scheduler.issues_to_write(&mut memory).is_empty());
+        assert!(memory.paces.contains_key(&key), "its pauses begin again");
+        // It went away after the round began. The next round has to try it again.
+        assert!(!scheduler.write_issue(jobs.remove(0)));
+        let doubted = scheduler.doubt_label(slice::from_ref(&key), Label::Running);
+        assert!(doubted.is_err(), "the label would be lost");
+    });
+    assert_eq!(fixture.requests(), 0);
+}
+
+#[tokio::test]
+async fn no_label_is_removed_while_the_disk_of_a_project_is_away_that_may_need_it() {
+    let mut fixture = Fixture::new(LABELS);
+    let id = fixture.create(7);
+    let (_clone, mut store) = fixture.clone_project();
+    let other = create_in(&mut store, 7);
+    fixture.round().await;
+    let nook = NookDir::new(fixture.home.nook_dir());
+    let directory = nook.project_dir(&"clone".parse().unwrap());
+    let [aside, place] = ["aside", "place"].map(|name| nook.root().join(name));
+    fs::rename(&directory, &aside).unwrap();
+    fs::create_dir(&place).unwrap();
+    symlink(&place, &directory).unwrap();
+
+    fixture.go(id, &[Running, Verifying, Passed]);
+    fixture.round().await;
+    assert!(fixture.comments(7).contains(&says(1, "passed")));
+    assert_eq!(fixture.github.issue_labels(7), RUNNING);
+    assert_eq!(fs::read_dir(&place).unwrap().count(), 0);
+
+    fs::remove_file(&directory).unwrap();
+    fs::rename(&aside, &directory).unwrap();
+    let dropped = change(Preparing, Dropped, "it is over");
+    store.change_state(other, dropped).unwrap();
+    fixture.round().await;
+    assert_eq!(fixture.github.issue_labels(7), none());
 }
 
 #[tokio::test]

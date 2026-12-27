@@ -8,12 +8,15 @@ use std::time::Duration;
 use nook_test_support::{TempHome, TestRepo, wait_until_exists};
 use tokio::time::timeout;
 
+use crate::Error;
 use crate::event::Verdict;
 use crate::hold::Hold;
 use crate::logging::logged;
 use crate::paths::NookDir;
 use crate::project::ProjectName;
+use crate::scheduler::fixture::{leaves_alone, while_disk_is_away};
 use crate::scheduler::{NewTask, Scheduler, Work};
+use crate::store::EventStore;
 use crate::supervisor::Supervisor;
 use crate::task::TaskState::{NeedsReview, Preparing, Queued, Running};
 use crate::task::{Task, TaskId};
@@ -191,6 +194,23 @@ async fn a_project_that_cannot_be_read_does_not_keep_the_others_from_starting() 
     fixture.go();
     assert_eq!(fixture.end_of("c", 1).await.state, NeedsReview);
     assert_eq!(fixture.order(), ["a1", "c1"]);
+}
+
+#[test]
+fn a_project_whose_disk_is_away_gets_no_turn_and_the_others_do() {
+    let fixture = Fixture::new("");
+    let nook = NookDir::new(fixture.home.nook_dir());
+    drop(EventStore::create(&nook, &project_of("b")).unwrap());
+    leaves_alone(&nook, &project_of("b"), || {
+        fixture.scheduler.share_slots(None).unwrap();
+        let of_another = fixture.scheduler.share_slots(Some(&project_of("a")));
+        of_another.unwrap();
+    });
+    // Whoever asks for its tasks to start is told.
+    while_disk_is_away(&nook, &project_of("b"), || {
+        let shared = fixture.scheduler.share_slots(Some(&project_of("b")));
+        assert!(matches!(shared, Err(Error::EventStore { .. })));
+    });
 }
 
 #[tokio::test]

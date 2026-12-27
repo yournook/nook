@@ -4,7 +4,9 @@ use std::path::Path;
 use nook_test_support::{TempHome, TestRepo};
 
 use super::{NookDir, is_there};
+use crate::Error;
 use crate::branch::BranchName;
+use crate::error::describe;
 use crate::project::ProjectName;
 use crate::task::TaskId;
 
@@ -123,22 +125,42 @@ fn a_project_has_no_database_only_if_that_is_certain() {
     let home = TempHome::new();
     let nook = NookDir::new(home.nook_dir());
     let project: ProjectName = "app".parse().unwrap();
-    let database = nook.database(&project);
-    assert!(!nook.may_have_database(&project));
+    let (directory, database) = (nook.project_dir(&project), nook.database(&project));
+    assert!(!nook.has_database(&project).unwrap());
 
-    std::fs::create_dir_all(database.parent().unwrap()).unwrap();
-    assert!(!nook.may_have_database(&project));
+    std::fs::create_dir_all(&directory).unwrap();
+    assert!(!nook.has_database(&project).unwrap());
     std::fs::write(&database, "").unwrap();
-    assert!(nook.may_have_database(&project));
+    assert!(nook.has_database(&project).unwrap());
 
-    // A link to itself, and one to a disk that is away.
-    for target in [database.as_path(), Path::new("/nowhere/nook.db")] {
+    // The link has to be named with what to do, as nobody else knows of it.
+    let is_unclear = |link: &Path| {
+        let error = nook.has_database(&project).unwrap_err();
+        assert!(matches!(error, Error::EventStore { .. }), "{error:?}");
+        let error = describe(&error);
+        let says = "nobody can tell whether the project app has tasks: the link ";
+        assert!(error.starts_with(says), "{error}");
+        assert!(error.contains(link.to_str().unwrap()), "{error}");
+        assert!(error.contains("or delete the link"), "{error}");
+    };
+    // To itself, to a disk whose place is gone, and to one of which only the place is left.
+    let disk = home.path().join("disk");
+    std::fs::create_dir(&disk).unwrap();
+    for target in [&database, Path::new("/nowhere/nook.db"), &disk.join("db")] {
         std::fs::remove_file(&database).unwrap();
         symlink(target, &database).unwrap();
-        assert!(nook.may_have_database(&project), "{}", target.display());
+        is_unclear(&database);
     }
-    let directory = nook.project_dir(&project);
+    std::fs::write(disk.join("db"), "").unwrap();
+    assert!(nook.has_database(&project).unwrap());
+
     std::fs::remove_dir_all(&directory).unwrap();
-    symlink("/nowhere/app", &directory).unwrap();
-    assert!(nook.may_have_database(&project));
+    for target in [Path::new("/nowhere/app"), &disk.join("app"), &disk] {
+        symlink(target, &directory).unwrap();
+        is_unclear(&directory);
+        std::fs::remove_file(&directory).unwrap();
+    }
+    symlink(&disk, &directory).unwrap();
+    std::fs::write(&database, "").unwrap();
+    assert!(nook.has_database(&project).unwrap());
 }

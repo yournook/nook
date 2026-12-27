@@ -2,6 +2,7 @@
 //! they start and end once there is a file `go`.
 
 use std::fs;
+use std::num::NonZeroUsize;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -9,8 +10,9 @@ use nook_test_support::{TempHome, TestRepo, wait_until_exists};
 use tokio::time::timeout;
 
 use crate::Error;
-use crate::event::Verdict;
-use crate::hold::Hold;
+use crate::branch::BranchName;
+use crate::event::{TaskCreated, Verdict};
+use crate::hold::{Hold, Limits};
 use crate::logging::logged;
 use crate::paths::NookDir;
 use crate::project::ProjectName;
@@ -211,6 +213,44 @@ fn a_project_whose_disk_is_away_gets_no_turn_and_the_others_do() {
         let shared = fixture.scheduler.share_slots(Some(&project_of("b")));
         assert!(matches!(shared, Err(Error::EventStore { .. })));
     });
+}
+
+/// Nothing else would start them: their project was left out when a slot was free.
+#[tokio::test]
+async fn the_queued_tasks_of_a_project_start_once_its_disk_is_back() {
+    let project = project_of("b");
+    // Either one that starts tasks of all projects or one that is about this project finds out
+    // that the disk is away.
+    for own in [None, Some(&project)] {
+        // The end of a task would start the next one of its project.
+        let fixture = Fixture::new("");
+        fixture.go();
+        let nook = NookDir::new(fixture.home.nook_dir());
+        let mut store = EventStore::create(&nook, &project).unwrap();
+        let limits = Limits {
+            total_reached: Some(NonZeroUsize::MIN),
+            ..Limits::new(NonZeroUsize::MIN)
+        };
+        let queued = store.request_task(&limits, false, &[], &[], |id, trigger, _| {
+            let branch = BranchName::for_task(id);
+            let worktree = nook.task_worktree(&project, &branch);
+            let branch = branch.as_str().to_owned();
+            let created = TaskCreated::new(trigger, branch, worktree, "requested".to_owned())?;
+            let created = created.with_agent("fake".to_owned());
+            Ok(created.with_prompt("b1".to_owned()))
+        });
+        assert_eq!(queued.unwrap().state, Queued);
+        drop(store);
+        while_disk_is_away(&nook, &project, || {
+            let shared = fixture.scheduler.share_slots(own);
+            assert_eq!(shared.is_err(), own.is_some());
+        });
+
+        let of_a_round = project.clone();
+        let look = move |this: &Scheduler| this.look_for_database(&of_a_round);
+        assert_eq!(fixture.scheduler.blocking(look).await, Some(true));
+        assert_eq!(fixture.end_of("b", 1).await.state, NeedsReview);
+    }
 }
 
 #[tokio::test]

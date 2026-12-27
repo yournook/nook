@@ -666,6 +666,8 @@ pub(crate) fn unregister(
 /// has tasks, and if the registry cannot be read or written. The registry is unchanged then.
 pub fn relocate(nook: &NookDir, name: &ProjectName, dir: &Path) -> Result<Relocation, Error> {
     let git_dir = find_repository(dir)?;
+    // Not while the registry is locked, because the disk may not answer.
+    let has_database = nook.has_database(name);
 
     let (from, relocation) = Registry::change(nook, |registry| {
         let project = registry.find_by_name(name)?;
@@ -695,7 +697,7 @@ pub fn relocate(nook: &NookDir, name: &ProjectName, dir: &Path) -> Result<Reloca
         // repeated. An old place that cannot be looked up is no reason to stay there.
         if !project.git_dir.try_exists().unwrap_or(false) {
             // The lock would be made at a place that is not the one of the project.
-            nook.has_database(name)?;
+            has_database?;
             let _lock = ProjectLock::acquire(&nook.project_lock(name))?;
             let output = git(&git_dir, ["worktree", "repair"]).output()?;
             if !output.status.success() {

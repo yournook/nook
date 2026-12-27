@@ -193,13 +193,14 @@ impl Scheduler {
             Some(_) => Vec::new(),
             None => known_names(&registered.git_dir)?,
         };
+        // Every project waits for `running`, and this one can be on a disk that does not answer.
+        let mut store = self.0.stores.create(project)?;
         let short = self.measure(registered, &loaded.config);
         let mut running = self.running();
         let running = running.as_mut().ok_or_else(Error::daemon_stopping)?;
         // The project may have been removed while the configuration was read. From
         // here on it cannot be.
         Registry::load(&self.0.nook)?.find_by_name(project)?;
-        let mut store = self.0.stores.create(project)?;
         // No other task is created while `running` is locked, so none takes the name, and
         // the issue gets no second task.
         if let (Some(ByLabel { last_task, .. }), Some(issue)) = (by_label, &issue) {

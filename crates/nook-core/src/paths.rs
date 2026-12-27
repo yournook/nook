@@ -227,9 +227,11 @@ impl NookDir {
     ///
     /// # Errors
     ///
-    /// Returns [`Error::EventStore`] if nobody can tell, and says why and what to do. That is so
-    /// while the disk is away that a link leads to, also if the link leads to an empty directory:
-    /// that is what is left where a disk was mounted.
+    /// Returns [`Error::EventStore`] if nobody can tell, and says why and what to do. That is so if
+    /// the look fails, if the `nook.db` of the project is a link that leads nowhere, and if its
+    /// directory is a link to a place without a `nook.db`: an empty directory is left where a disk
+    /// was mounted. A link further up, such as `~/.nook/projects`, is not looked at. Otherwise no
+    /// new project could get its first task there.
     pub(crate) fn has_database(&self, project: &ProjectName) -> Result<bool, Error> {
         let unclear = |why: String| Error::EventStore {
             what: format!("nobody can tell whether the project {project} has tasks"),

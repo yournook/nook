@@ -5,7 +5,7 @@ use std::os::unix::fs::symlink;
 use std::sync::Arc;
 use std::time::Duration;
 
-use nook_test_support::{TempHome, TestRepo, wait_until_written};
+use nook_test_support::{TempHome, TestRepo, wait_until, wait_until_written};
 use rustix::process::{Pid, test_kill_process};
 use tokio::sync::watch;
 use tokio::time::{sleep, timeout};
@@ -63,6 +63,26 @@ impl App {
 
     pub(super) fn open_store(&self) -> EventStore {
         EventStore::create(&self.nook, &self.project).unwrap()
+    }
+
+    /// Checks that `ask`, which creates the first task, has opened the store before it waits for
+    /// `running`. All projects share that, so a disk that does not answer would hold up the others.
+    pub(super) fn opens_the_store_before_it_locks(&self, ask: impl FnOnce(&Scheduler) + Send) {
+        let runtime = tokio::runtime::Handle::current();
+        std::thread::scope(|threads| {
+            let locked = self.scheduler.running();
+            let asks = threads.spawn(move || {
+                let _runtime = runtime.enter();
+                ask(&self.scheduler);
+            });
+            let database = self.nook.database(&self.project);
+            wait_until(DEADLINE, || {
+                database.exists().then_some(()).ok_or("nothing is opened")
+            });
+            assert!(!asks.is_finished(), "a task needs the lock");
+            drop(locked);
+            asks.join().unwrap();
+        });
     }
 
     /// A task for the agent, which nobody has asked for yet.

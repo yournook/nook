@@ -190,16 +190,17 @@ impl Scheduler {
         let needs = needs(tasks, &mut mistakes);
         let checked = self.check_all(registered, &loaded.config, (tasks, &plan), &mut mistakes);
         let mut used = known_names(&registered.git_dir)?;
-        let short = self.measure(registered, &loaded.config);
-        let mut guard = self.running();
-        let running = guard.as_mut().ok_or_else(Error::daemon_stopping)?;
-        // As for a single task, neither the project nor a name can be taken away from here on.
-        Registry::load(&self.0.nook)?.find_by_name(project)?;
+        // As for a single task, this is before `running` is locked.
         let mut store = if only_check || !mistakes.0.is_empty() {
             self.0.stores.open_to_check(project)?
         } else {
             self.0.stores.create(project)?
         };
+        let short = self.measure(registered, &loaded.config);
+        let mut guard = self.running();
+        let running = guard.as_mut().ok_or_else(Error::daemon_stopping)?;
+        // As for a single task, neither the project nor a name can be taken away from here on.
+        Registry::load(&self.0.nook)?.find_by_name(project)?;
         let names = names_of_tasks(&store)?;
         let limits = running.limits(&loaded.config, &short);
         let issues = checked.iter().filter_map(|task| task.issue.as_ref());

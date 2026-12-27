@@ -100,8 +100,10 @@ impl Scheduler {
         // Read before `running` is locked, because git may take long.
         let mut queues = Vec::new();
         for Project { name, .. } in Registry::load(&self.0.nook)?.projects() {
-            // For `own`, it is an error if nobody can tell.
-            if Some(&name) != own && self.look_for_database(&name) != Some(true) {
+            // That of `own` is noted too, so that its tasks start once its disk is back. But for
+            // `own`, it is an error if nobody can tell.
+            let (has_database, _) = self.note_database(&name);
+            if Some(&name) != own && has_database != Some(true) {
                 continue;
             }
             match self.queue_of(&name) {

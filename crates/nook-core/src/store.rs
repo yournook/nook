@@ -125,8 +125,8 @@ impl Stores {
     /// # Errors
     ///
     /// Returns [`Error::EventStore`] if nobody can tell whether there is a database, for example
-    /// because its disk is away, and if SQLite fails. Also fails if another version of nook or
-    /// another program made the database.
+    /// because the project is a link to a disk that is away, and if SQLite fails. Also fails if
+    /// another version of nook or another program made the database.
     pub fn open(&self, project: &ProjectName) -> Result<EventStore, Error> {
         if self.nook.has_database(project)? {
             return self.open_file(project);

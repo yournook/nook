@@ -1,19 +1,11 @@
-use std::os::unix::process::CommandExt;
-use std::process::Command;
-
-use nook_test_support::{kill_process_group, run_until_stopped};
-use tokio::task::spawn_blocking;
-
-use super::ensure_over;
-use crate::event::{AgentStarted, Event, ProcessGroupStarted, StateChanged};
+use crate::config::Failure;
+use crate::event::{AgentStarted, ProcessGroupStarted, StateChanged};
 use crate::limit_wait::LimitStep;
-use crate::limit_wait::samples::{begins_again, sample_limit_wait};
 use crate::recovery::boot_id;
 use crate::recovery::event::Leader;
-use crate::store::fixture::{Fixture, change, created, recorded};
+use crate::store::fixture::{Fixture, change, created};
+use crate::task::TaskState;
 use crate::task::event::samples::sample_limit;
-use crate::task::history::History;
-use crate::task::{Task, TaskState};
 use crate::transition::Trigger;
 
 fn group(pgid: u32, started: Option<String>) -> ProcessGroupStarted {
@@ -23,13 +15,6 @@ fn group(pgid: u32, started: Option<String>) -> ProcessGroupStarted {
         mark: None,
     };
     ProcessGroupStarted::new(leader, boot_id().unwrap(), None)
-}
-
-/// Asks as the scheduler does, where it may block.
-async fn why_not_over(task: &Task, history: History) -> Option<String> {
-    let task = task.clone();
-    let asked = spawn_blocking(move || ensure_over(&task, &history));
-    asked.await.unwrap().err().map(|error| error.to_string())
 }
 
 /// How far a step got.
@@ -135,7 +120,7 @@ fn only_the_error_of_a_resume_without_an_agent_says_that_the_task_still_waits() 
             }
         }
 
-        let found = store.end_of_start(id, end.clone()).unwrap();
+        let found = store.end_of_start(id, end.clone(), false).unwrap();
 
         let expected = StateChanged {
             limit_step: waits.then_some(LimitStep::StillWaits),
@@ -150,45 +135,35 @@ fn end_at_limit() -> StateChanged {
     { stop.with_usage_limit(Some(sample_limit())) }.waiting_for_limit(true)
 }
 
-/// The ID of a process that ended long ago can be that of another one by now, so only a start
-/// that was cut short is looked at.
-#[tokio::test]
-async fn only_a_start_that_is_tried_again_waits_for_what_the_last_one_left() {
-    let mut command = Command::new("sh");
-    // One process, so that the group is gone once that has been waited for.
-    command.args(["-c", &format!("exec {}", run_until_stopped())]);
-    command.process_group(0);
-    let mut child = crate::spawn::spawn_blocking(&mut command).unwrap();
-    let end = change(TaskState::Preparing, TaskState::Error, "it failed");
-    let end = Event::StateChanged(end.still_waiting());
-    let id = child.id();
-    let left = |started| {
-        let started = Event::ProcessGroupStarted(group(id, started));
-        let events = [Event::TaskCreated(created("nook/1")), started, end.clone()];
-        History::read(recorded(events))
-    };
-    let as_it_is = crate::left::group::started(child.id()).await;
-    assert!(as_it_is.is_some());
-    // The last start of the sample got to its agent, and the one before did not.
-    let agent_ran = Task {
-        limit_wait: sample_limit_wait(),
-        ..begins_again(Trigger::ConditionMet)
-    };
-    let event = recorded([end.clone()]).remove(0);
-    let failed = Task::after(Some(begins_again(Trigger::ConditionMet)), &event).unwrap();
+/// That the agent started may not have been recorded, but it can have changed a Git setting.
+#[test]
+fn an_agent_counts_as_started_if_its_kept_end_or_whoever_ends_the_run_says_so() {
+    use TaskState::{Error, Preparing, Running, Verifying};
+    let failed = || change(Running, Error, "it failed");
+    let of_itself = failed().with_failure(Some(Failure::Agent));
+    for (kept, has_run, waits) in [
+        (None, false, true),
+        (None, true, false),
+        (Some(failed()), false, true),
+        (Some(of_itself), false, false),
+        (Some(end_at_limit()), false, false),
+        (Some(change(Running, Verifying, "it is done")), false, false),
+    ] {
+        let mut store = Fixture::new().open();
+        let id = store.create_task(|_| created("nook/1")).unwrap().id;
+        let ready = change(Preparing, Running, "ready");
+        store.change_state(id, ready.clone()).unwrap();
+        store.change_state(id, end_at_limit()).unwrap();
+        let begins = StateChanged::new(Error, Trigger::ConditionMet, "it is over".to_owned());
+        store.change_state(id, begins.unwrap()).unwrap();
+        store.change_state(id, ready).unwrap();
+        if let Some(kept) = &kept {
+            store.keep_end(id, kept);
+        }
 
-    let ran = why_not_over(&agent_ran, left(as_it_is.clone())).await;
-    let proven = why_not_over(&failed, left(as_it_is.clone())).await;
-    let unknown = why_not_over(&failed, left(None)).await;
-    let another = why_not_over(&failed, left(Some("long ago".to_owned()))).await;
-    let nothing = why_not_over(&failed, History::default()).await;
+        let found = store.end_of_start(id, failed(), has_run).unwrap();
 
-    kill_process_group(child.id());
-    child.wait().unwrap();
-    let says = Some(format!("its process group {} may still run", child.id()));
-    assert_eq!((ran, nothing), (None, None));
-    assert_eq!((&proven, &unknown), (&says, &says));
-    assert_eq!(another, None, "the ID was given out again");
-    let now = why_not_over(&failed, left(as_it_is)).await;
-    assert_eq!(now, None, "it is over by now");
+        let still_waits = found.limit_step == Some(LimitStep::StillWaits);
+        assert_eq!(still_waits, waits, "{kept:?} {has_run}");
+    }
 }

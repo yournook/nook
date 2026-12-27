@@ -21,6 +21,8 @@ mod teardown;
 use std::io;
 use std::path::{Path, PathBuf};
 
+use tokio::runtime::Handle;
+
 use crate::Error;
 use crate::during;
 use crate::error::describe;
@@ -270,21 +272,24 @@ pub(crate) fn record_kept_end(
     Ok(true)
 }
 
-/// That a process of the group `started`, or of the one beside it, may still run, if so. They are of
-/// the last run of `task`, which has ended. Stops nothing. Every [proof](groups) counts, so what only
+/// Makes sure that nothing runs anymore of the group `started`, or of the one beside it, which is what
+/// is known of the last run of `task`. That has ended, but it may be that nobody could stop them, or
+/// that the daemon was gone before it had. Stops nothing. Every [proof](groups) counts, so what only
 /// got the ID of a group that is gone does not.
-pub(crate) async fn still_runs(task: &Task, started: ProcessGroupStarted) -> Option<String> {
+///
+/// This waits for the runtime, so it has to be called where it may block, and while nothing is locked
+/// that the runtime can wait for.
+///
+/// # Errors
+///
+/// Fails if a process of it may still run. That can be over later.
+pub(crate) fn ensure_over(task: &Task, started: Option<ProcessGroupStarted>) -> Result<(), Error> {
     let boot = boot_id().ok();
-    let step = Step::Agent;
-    let mut groups = groups_of(
-        task,
-        step,
-        Some(started),
-        Whose::Task(task.id),
-        boot.as_deref(),
-    );
-    groups::look_at(groups.iter_mut().collect()).await;
-    groups.iter().find_map(|group| group.still_runs(task.id))
+    let whose = Whose::Task(task.id);
+    let mut groups = groups_of(task, Step::Agent, started, whose, boot.as_deref());
+    Handle::current().block_on(groups::look_at(groups.iter_mut().collect()));
+    let left = groups.iter().find_map(|group| group.still_runs(task.id));
+    left.map_or(Ok(()), |why| Err(Error::other(why)))
 }
 
 /// Trims the logs of the last run of `task` in `logs`, its log directory, also those of its

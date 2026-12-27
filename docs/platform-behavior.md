@@ -1103,17 +1103,20 @@ starts again. This happens if the leader has ended, and what is left hides its e
 pipe. It also happens if the system did not say when the leader started. If the processes cannot be listed, Nook
 tries it again as long as there is time, and then says that something may still run.
 
-**A resume after a usage limit asks the same questions,** if the last try ended before its agent ran. Nook could
-have failed to stop the setup of that try, so it looks before it starts another one, but stops nothing. A group that
-is proven to be gone does not count, whatever has its ID now. If nobody knows, something may still run, and the
-resume waits. A recorded group alone does not count as a try whose agent ran, because the command can still have
-been waiting.
+**Nook asks the same questions before it starts an agent by itself,** for an automatic retry and for each resume after
+a usage limit. It could have failed to stop the last run, or the daemon was killed while it stopped everything. So it
+looks for the last recorded group of the task, but stops nothing. A group that is proven to be gone does not count,
+whatever has its ID now. If nobody knows, something may still run. The start then waits, and `nook status` says why.
+After a resume whose agent never ran, Nook tries again. A recorded group alone does not say that the agent ran, because
+its command can still have been waiting.
 
 **Right before each signal, the group is proven again,** with one new list of the processes. To ask `lsof` who has the
 pipe open can take seconds, and so does the wait between SIGTERM and SIGKILL. The group can end meanwhile, and a
 shell of yours can get its ID. It is enough that one process that was in the group when it was proven is still in it,
 with the same ID and start. If none is, the group gets no signal, and what runs there is only listed. If the list fails,
-there is no signal either, but Nook keeps what it knew and tries again. A group that is still there when the time is over is
+there is no signal either, but Nook keeps what it knew and tries again. If a list does not prove a group that was proven
+before, all questions are asked again as long as there is time: the processes can have been replaced by others of the
+step, which a list on macOS does not show. A group that is still there when the time is over is
 listed as one of the task, and is stopped before the worktree goes.
 
 **The daemon does this before it opens its socket,** and a command waits 10 seconds for a new daemon. So everything that

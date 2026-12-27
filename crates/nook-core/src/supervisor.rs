@@ -39,6 +39,17 @@ pub(crate) const GRACE: Duration = Duration::from_secs(5);
 /// How long to wait for a group to be gone after `SIGKILL`.
 pub(crate) const KILL_DEADLINE: Duration = Duration::from_secs(5);
 
+/// The longest that it takes to stop a group and what is left of its session, see [`terminate`].
+const LONGEST_STOP: Duration = GRACE.saturating_add(KILL_DEADLINE.saturating_mul(2));
+
+/// How long a leader is kept that proves whose its group is, while others are in that.
+///
+/// Whoever stops the group usually sends SIGTERM at the same moment as this begins. The leader must not
+/// end before the others get SIGKILL: if the daemon died right then, the next one could not prove the
+/// group anymore. So this is longer than [`LONGEST_STOP`], with room for the lists of the processes on
+/// a slow machine, which can come on top of that.
+const LEADER_STAYS: Duration = LONGEST_STOP.saturating_add(Duration::from_secs(5));
+
 /// How often the groups are checked while waiting for them to leave.
 const POLL_INTERVAL: Duration = Duration::from_millis(10);
 
@@ -210,10 +221,10 @@ impl ProcessGroup {
         process_ids().map_or(true, |ids| ids.into_iter().any(|id| self.has(id)))
     }
 
-    /// Waits until the leader is alone in the group, but not longer than a group gets to end. A group
-    /// that is being stopped is killed by then. Sends no signal.
+    /// Waits until the leader is alone in the group, but not longer than [`LEADER_STAYS`]. A group that
+    /// began to be stopped when this began is killed by then. Sends no signal.
     pub(crate) async fn until_leader_is_alone(&self) {
-        self.until_alone_within(GRACE, process_ids).await;
+        self.until_alone_within(LEADER_STAYS, process_ids).await;
     }
 
     /// Does what [`until_leader_is_alone`](Self::until_leader_is_alone) says, but not for longer than

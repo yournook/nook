@@ -170,16 +170,33 @@ async fn stop_with(
     time: ToStop,
 ) {
     prove_until(time.ask, &ask, &mut groups).await;
-    if !knows_boot || groups.iter().all(|it| it.proof != Proof::Proven) {
+    if !knows_boot {
         return;
     }
     // It is better to stop them with less time to end than not at all, or with none. What is left
     // after that is for SIGKILL.
     let latest = time.kill + time.end.saturating_duration_since(time.kill) / 2;
-    if !look_until(time.kill, &list, &mut groups).await
-        && !look_until(latest, &list, &mut groups).await
-    {
-        return;
+    loop {
+        let proven: Vec<_> = groups.iter().map(|it| it.proof == Proof::Proven).collect();
+        if !proven.contains(&true) {
+            return;
+        }
+        if !look_until(time.kill, &list, &mut groups).await
+            && !look_until(latest, &list, &mut groups).await
+        {
+            return;
+        }
+        // What proved it can have ended since, and left others of the step, which a list may not show.
+        let is_lost = { groups.iter().zip(proven) }
+            .any(|(it, was_proven)| was_proven && it.proof == Proof::Unknown);
+        // As in `prove_until`, a proven one does not wait for the others for long.
+        let is_one_proven = groups.iter().any(|it| it.proof == Proof::Proven);
+        let end = if is_one_proven { time.ask } else { latest };
+        if !is_lost || Instant::now() >= end {
+            break;
+        }
+        sleep(PAUSE).await;
+        look_until(end, &ask, &mut groups).await;
     }
     let mut told = Vec::new();
     for it in &mut groups {
@@ -210,10 +227,11 @@ async fn stop_with(
         // What was known of a group can have ended, and what it started since is still of the step.
         let is_unproven = told_of(&groups).any(|it| it.proof != Proof::Proven);
         let is_said = is_unproven && look(&ask, &mut groups, &patience).await;
-        is_listed = look(&list, &mut groups, &patience).await;
+        // Only this knows every proof. What a list does not prove can be proven by the next question.
         if is_said && told_of(&groups).all(|it| it.proof != Proof::Proven) {
             break;
         }
+        is_listed = look(&list, &mut groups, &patience).await;
     }
 }
 

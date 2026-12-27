@@ -787,6 +787,70 @@ async fn what_nobody_could_say_is_asked_again_and_for_longer_if_nothing_is_prove
     }
 }
 
+/// What proved it was replaced, again and again. On macOS, no list knows the others of the step.
+#[tokio::test(start_paused = true)]
+async fn a_group_is_asked_for_again_each_time_that_a_list_has_lost_its_proof() {
+    // Whether another group is proven all the time, which lists lose the proof, and whether the group
+    // is stopped then.
+    for (is_beside_another, loses, is_stopped) in [
+        (false, vec![1, 2], true),
+        (true, vec![1, 2], true),
+        (false, vec![2, 3, 4], true),
+        (false, (1..=10_000).collect(), false),
+        (true, (1..=10_000).collect(), false),
+    ] {
+        let app = App::new();
+        let [running, another] = [(); 2].map(|()| Group::of(IGNORES, &app.worktree()));
+        let mut groups = [&running, &another].map(|running| made_up(&app, running));
+        let (start, time) = (Instant::now(), four_five_eight());
+        let (asked, listed) = (Cell::new(0), Cell::new(0));
+        let asked_at = Cell::new(Duration::ZERO);
+        let found = |proof| {
+            let mut found = vec![there(&running, proof)];
+            if is_beside_another {
+                found.push(there(&another, Proof::Proven));
+            }
+            Ok(found)
+        };
+        let ask = async |_: &[Recorded<'_>], _: &Patience| {
+            asked.set(asked.get() + 1);
+            asked_at.set(start.elapsed());
+            found(Proof::Proven)
+        };
+        let list = async |_: &[Recorded<'_>], _: &Patience| {
+            listed.set(listed.get() + 1);
+            // Each takes some time, so that they are not without number.
+            tokio::time::sleep(Duration::from_millis(20)).await;
+            found(if loses.contains(&listed.get()) {
+                Proof::Unknown
+            } else {
+                Proof::Proven
+            })
+        };
+
+        let known = if is_beside_another { 2 } else { 1 };
+        let groups = groups.iter_mut().take(known).collect();
+        stop_with(ask, list, groups, true, time).await;
+
+        if is_stopped {
+            wait_until_ended(&running);
+            assert_eq!(asked.get(), 1 + loses.len());
+        } else {
+            assert!(running.runs());
+        }
+        if is_beside_another {
+            wait_until_ended(&another);
+            // It got its SIGTERM in time.
+            assert!(start + asked_at.get() <= time.ask, "{asked_at:?}");
+        } else if !is_stopped {
+            // The time that SIGKILL needs is left, though nothing got SIGTERM.
+            let waited = start.elapsed();
+            assert!(waited >= Duration::from_millis(6_500), "{waited:?}");
+            assert!(waited < Duration::from_secs(7), "{waited:?}");
+        }
+    }
+}
+
 /// Nothing else would stop it then.
 #[tokio::test(start_paused = true)]
 async fn a_group_that_got_sigterm_is_asked_for_until_somebody_can_say_what_it_is() {
@@ -1104,8 +1168,9 @@ async fn a_group_that_became_another_one_since_it_was_proven_gets_no_signal() {
         let (asked, other) = (Cell::new(0), Cell::new(0));
         let ask = async |groups: &[Recorded<'_>], patience: &Patience| {
             let found = members_of(groups, patience).await;
-            assert_eq!(found.as_ref().unwrap()[0].proof, Proof::Proven);
             asked.set(asked.get() + 1);
+            let is_proven = found.as_ref().unwrap()[0].proof == Proof::Proven;
+            assert_eq!(is_proven, asked.get() <= changes_after);
             if asked.get() == changes_after {
                 other.set(hand_over(&running, &dir));
             }
@@ -1116,7 +1181,8 @@ async fn a_group_that_became_another_one_since_it_was_proven_gets_no_signal() {
         let time = with_grace(Duration::ZERO);
         stop_with(ask, list, vec![&mut group], true, time).await;
 
-        assert_eq!(asked.get(), changes_after);
+        // Once more, because a list alone does not say that nothing proves it.
+        assert_eq!(asked.get(), changes_after + 1);
         assert_eq!(live_processes_in_group(running.ids[0]), [other.get()]);
         // It is told, and no later daemon takes it for one of the task.
         group.record(&mut app.store);

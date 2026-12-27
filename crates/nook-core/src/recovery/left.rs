@@ -100,11 +100,8 @@ impl Left<'_> {
         }
         let mut change = match (self.task.state, compared) {
             (TaskState::Running, compared) => {
-                let has_run = ended.as_ref().is_some_and(StateChanged::says_agent_ran);
-                let mut end = self.end_agent(ended, stopped)?;
-                if !has_run {
-                    end = store.end_of_start(self.task.id, end)?;
-                }
+                let end = self.end_agent(ended, stopped)?;
+                let end = store.end_of_start(self.task.id, end, false)?;
                 self.end_run(end, compared.err())
             }
             (TaskState::Verifying, Ok(task)) if task.state != TaskState::Verifying => {
@@ -123,7 +120,7 @@ impl Left<'_> {
                     Some(by) => self.stop(by, "")?,
                     None => self.crash(REASON.to_owned())?,
                 };
-                let end = store.end_of_start(self.task.id, end)?;
+                let end = store.end_of_start(self.task.id, end, false)?;
                 self.end_run(end, compared.err())
             }
         };

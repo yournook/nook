@@ -662,7 +662,7 @@ impl Scheduler {
         };
         let logs = crate::task_log::run_dir(&self.0.nook.task_logs(project, id), runs);
         let change = StateChanged::new(state, trigger, reason)?.out_of_sight(&logs);
-        store.change_state(id, store.end_of_start(id, change)?)?;
+        store.change_state(id, store.end_of_start(id, change, false)?)?;
         Ok(())
     }
 

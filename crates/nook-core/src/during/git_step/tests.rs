@@ -24,7 +24,8 @@ impl Leader {
         let mut ps = std::process::Command::new("ps");
         ps.args(["-o", "args=", "-p", &self.0.id().to_string()]);
         let shown = spawn::output(&mut ps).unwrap().stdout;
-        String::from_utf8(shown).unwrap().trim() == "sleep 86400"
+        let shown = String::from_utf8(shown).unwrap();
+        LEADER.contains(&format!("exec {};", shown.trim()))
     }
 }
 

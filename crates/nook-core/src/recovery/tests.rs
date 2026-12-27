@@ -7,9 +7,10 @@ use nook_test_support::{
 };
 use rusqlite::Connection;
 use rustix::process::{Pid, WaitId, WaitIdOptions, waitid};
+use tokio::task::spawn_blocking;
 
 use super::event::Leader;
-use super::{REASON, boot_id, recover, recover_in};
+use super::{REASON, boot_id, ensure_over, recover, recover_in};
 use crate::config::Failure;
 use crate::event::{Event, ProcessGroupStarted, RefChange, RefsRead, StateChanged, TaskCreated};
 use crate::left::group::started;
@@ -17,6 +18,7 @@ use crate::operation::log;
 use crate::paths::NookDir;
 use crate::store::EventStore;
 use crate::store::fixture::created;
+use crate::task::samples::task;
 use crate::task::{TaskId, TaskState};
 use crate::task_log;
 use crate::transition::Trigger;
@@ -434,4 +436,38 @@ async fn a_group_of_another_boot_is_not_signalled() {
         (TaskState::Error, REASON)
     );
     assert_ne!(live_processes_in_group(group.0), Vec::<u32>::new());
+}
+
+/// Whatever the task waited for: the daemon can have been killed while it stopped the last agent.
+#[tokio::test]
+async fn a_run_is_not_over_while_a_process_of_its_last_group_may_run() {
+    // As the scheduler asks, where it may block.
+    let why_not = async |started: Option<ProcessGroupStarted>| {
+        let asked = spawn_blocking(move || ensure_over(&task(TaskState::Error), started));
+        asked.await.unwrap().err().map(|error| error.to_string())
+    };
+    let group = group_of_one();
+    let recorded = group.recorded(&boot_id().unwrap()).await;
+    let with_start = |leader_started| ProcessGroupStarted {
+        leader_started,
+        ..recorded.clone()
+    };
+    let beside = of_another_boot();
+    let beside = ProcessGroupStarted {
+        boot_id: boot_id().unwrap(),
+        beside: Some(group.0),
+        beside_started: recorded.leader_started.clone(),
+        ..beside
+    };
+    let says = Some(format!("its process group {} may still run", group.0));
+
+    assert_eq!(why_not(Some(recorded.clone())).await, says);
+    assert_eq!(why_not(Some(with_start(None))).await, says, "nobody knows");
+    assert_eq!(why_not(Some(beside)).await, says);
+    let another = with_start(Some("long ago".to_owned()));
+    assert_eq!(why_not(Some(another)).await, None, "its ID was given again");
+    let earlier = group.recorded("another boot").await;
+    assert_eq!(why_not(Some(earlier)).await, None);
+    assert_eq!(why_not(None).await, None);
+    assert!(group.runs(), "nothing is stopped");
 }

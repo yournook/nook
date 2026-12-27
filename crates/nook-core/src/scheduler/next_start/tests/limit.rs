@@ -520,6 +520,11 @@ const DISK_FULL: &str = "
     CREATE TRIGGER no_event BEFORE INSERT ON events WHEN NEW.kind <> 'session_reported'
     BEGIN SELECT RAISE(ABORT, 'refused by the test'); END";
 
+/// It cannot be recorded that an agent started.
+const NO_START: &str = "
+    CREATE TRIGGER no_agent BEFORE INSERT ON events WHEN NEW.kind = 'agent_started'
+    BEGIN SELECT RAISE(ABORT, 'refused by the test'); END";
+
 impl App {
     /// The disk is full from now on.
     fn fill_disk(&self) {
@@ -731,10 +736,7 @@ async fn a_resume_whose_agent_ran_is_not_tried_again_if_its_start_could_not_be_r
     let app = limited(PASSING);
     let stopped = app.stopped_at(1, Some(this_second() - hours(1))).await;
     let id = stopped.id;
-    let refuses = "CREATE TRIGGER no_agent BEFORE INSERT ON events
-                   WHEN NEW.kind = 'agent_started'
-                   BEGIN SELECT RAISE(ABORT, 'refused by the test'); END";
-    app.open_store().conn().execute_batch(refuses).unwrap();
+    app.open_store().conn().execute_batch(NO_START).unwrap();
     app.start_as(id, stopped.next_start().unwrap()).await;
     app.until_begun(2).await;
     let breaks = "printf '[broken' > \"$(git rev-parse --git-dir)/config.worktree\"; exit 1";
@@ -837,27 +839,143 @@ async fn a_resume_is_tried_again_if_the_id_of_the_last_try_is_that_of_another_pr
     assert_eq!(app.ended(id).await.state, TaskState::Passed);
 }
 
-/// The ID of the group of an earlier run can be that of another program by now.
+/// As after a daemon that was killed while it stopped everything: it had recorded the end already.
 #[tokio::test]
-async fn a_resume_is_tried_again_whatever_has_the_process_group_of_an_earlier_run() {
+async fn no_agent_starts_by_itself_while_a_process_of_the_last_one_may_run() {
+    for is_at_limit in [true, false] {
+        let app = limited(&format!("{RETRY}{PASSING}"));
+        let (stopped, no_start) = if is_at_limit {
+            let end = Some(this_second() - hours(1));
+            (app.stopped_at(1, end).await, "no resume yet")
+        } else {
+            let id = app.request().await;
+            app.until_begun(1).await;
+            app.talk_in(1, &app.record_of(1));
+            app.go(1, "exit 3");
+            (app.end(id).await, "no retry yet")
+        };
+        let (id, planned) = (stopped.id, stopped.next_start().unwrap());
+        let is_resume = planned.why == StartReason::LimitOver;
+        assert_eq!(is_resume, is_at_limit);
+        let left = Unstoppable::of(&app, id, None).await;
+
+        let waits = app.start_as(id, planned).await;
+
+        assert_eq!((waits.state, waits.runs), (TaskState::Error, 1));
+        let why = waits.start_failed.as_ref().unwrap().to_string();
+        let group = left.group;
+        let says = format!("{no_start}: its process group {group} may still run");
+        assert_eq!(why, says);
+        assert_eq!(waits.planned_start(), Some(planned), "it is tried again");
+        drop(left);
+        app.start_as(id, planned).await;
+        app.work(2, 1).await;
+        assert_eq!(app.ended(id).await.state, TaskState::Passed);
+    }
+}
+
+/// The runtime of the daemon has one thread, which waits for `running` at any moment. What asks the
+/// system needs that thread, so if it is asked under the lock, nothing goes on ever again.
+#[test]
+fn a_text_that_comes_during_a_start_by_itself_does_not_stop_the_daemon() {
+    let goes_on = async |starts_process: bool| {
+        let app = limited(PASSING);
+        let stopped = app.stopped_at(1, Some(this_second() - hours(1))).await;
+        let id = stopped.id;
+        let other = Unstoppable::of(&app, id, Some("long ago")).await;
+        let scheduler = app.scheduler.clone();
+        let locks = tokio::spawn(async move {
+            loop {
+                drop(scheduler.running());
+                sleep(Duration::from_millis(1)).await;
+            }
+        });
+        let (scheduler, project) = (app.scheduler.clone(), app.project.clone());
+        let mut store = app.open_store();
+        let started = spawn_blocking(move || {
+            let comes = move || {
+                if starts_process {
+                    let leader = Leader {
+                        // No process has an ID as high as this.
+                        pgid: i32::MAX.unsigned_abs(),
+                        started: None,
+                        mark: None,
+                    };
+                    let started = ProcessGroupStarted::new(leader, "now".to_owned(), None);
+                    store.record_process_group(id, started).unwrap();
+                } else {
+                    let new = NewPrompt {
+                        text: "keep the name".to_owned(),
+                        expects: None,
+                    };
+                    store.edit_prompt(id, &new).unwrap();
+                }
+            };
+            let comes = Cell::new(Some(comes));
+            scheduler.run_again_if_over(&project, id, |task, history, _, config| {
+                if let Some(mut comes) = comes.take() {
+                    comes();
+                }
+                after_limit(task, history, scheduler.accounts(), config)
+            })
+        });
+
+        let started = started.await.unwrap();
+
+        locks.abort();
+        drop(other);
+        if starts_process {
+            let error = started.unwrap_err().to_string();
+            assert_eq!(error, "another process was started for it meanwhile");
+            assert_eq!(app.task(id).runs, 1);
+        } else {
+            assert_eq!(started.unwrap().runs, 2);
+            app.work(2, 1).await;
+            assert_eq!(app.ended(id).await.state, TaskState::Passed);
+            assert!(app.last_prompt(id).contains("keep the name"));
+        }
+    };
+    let (done, is_done) = std::sync::mpsc::channel();
+    // On a thread of its own, because a runtime that stands still cannot end the test.
+    std::thread::spawn(move || {
+        let runtime = tokio::runtime::Builder::new_current_thread();
+        let runtime = { runtime }.enable_all().build().unwrap();
+        runtime.block_on(async {
+            for starts_process in [false, true] {
+                goes_on(starts_process).await;
+            }
+        });
+        done.send(()).unwrap();
+    });
+    let ended = is_done.recv_timeout(DEADLINE);
+    ended.expect("the daemon goes on, and the test in it does not fail");
+}
+
+/// Its end could only be kept too, and the caller has to record one for it.
+#[tokio::test]
+async fn an_agent_that_did_its_work_while_the_disk_was_full_counts_as_started() {
     let app = limited(PASSING);
     let stopped = app.stopped_at(1, Some(this_second() - hours(1))).await;
     let id = stopped.id;
-    let other = Unstoppable::of(&app, id, None).await;
-    // The next run starts no process.
-    let (agent, moved) = (app.home.path().join("agent"), app.home.path().join("moved"));
-    fs::rename(&agent, &moved).unwrap();
+    // There is room again just after the run gave up.
+    let no_success = "
+        CREATE TRIGGER no_success BEFORE INSERT ON events
+        WHEN NEW.kind = 'state_changed' AND NEW.data LIKE '%\"to\":\"verifying\"%'
+        BEGIN SELECT RAISE(ABORT, 'refused by the test'); END";
+    let store = app.open_store();
+    { store.conn() }
+        .execute_batch(&format!("{NO_START};{no_success}"))
+        .unwrap();
     app.start_as(id, stopped.next_start().unwrap()).await;
-    let failed = app.ended(id).await;
-    app.until_over(id).await;
-    fs::rename(&moved, &agent).unwrap();
+    app.until_begun(2).await;
+    app.go(2, WORKS);
 
-    let started = app.start_as(id, failed.next_start().unwrap()).await;
+    let ended = app.end(id).await;
 
-    drop(other);
-    assert_eq!((started.runs, started.start_failed), (3, None));
-    app.work(2, 1).await;
-    assert_eq!(app.ended(id).await.state, TaskState::Passed);
+    assert!(!app.open_store().history(id).unwrap().agent_started());
+    assert_eq!((ended.state, ended.runs), (TaskState::Error, 2));
+    assert!(ended.reason.contains("refused"), "{}", ended.reason);
+    assert_eq!(ended.next_start(), None);
 }
 
 #[tokio::test]

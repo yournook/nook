@@ -1295,6 +1295,12 @@ fn only_what_the_agent_did_itself_is_a_failure_of_it() {
         ..ended(exits())
     };
     assert!(!waits(is_left, Some(sample_limit())));
+    // Nobody knows yet whether a process is left. That is looked for before the next start.
+    let stopping = Ended {
+        daemon_stopping: true,
+        ..ended(exits())
+    };
+    assert!(waits(stopping, Some(sample_limit())));
 }
 
 #[tokio::test]

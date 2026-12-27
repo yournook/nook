@@ -9,8 +9,8 @@ use nook_test_support::{
 use tokio::process::Command;
 
 use super::{
-    GRACE, Output, ProcessGroup, Supervisor, kill_within, parent_in, parents, process_ids,
-    terminate,
+    GRACE, KILL_DEADLINE, LONGEST_STOP, Output, ProcessGroup, Supervisor, kill_within, parent_in,
+    parents, process_ids, terminate,
 };
 
 const LONG: Duration = Duration::from_secs(30);
@@ -174,7 +174,19 @@ async fn a_leader_is_waited_for_while_another_process_is_in_its_group() {
     assert_eq!(waited().await, Duration::ZERO, "nobody else is there");
     let mut other = start(leader.id());
     let limit = waited().await;
-    assert!(limit >= GRACE && limit < 2 * GRACE, "{limit:?}");
+    // To stop a group that does not go takes this long. Its session can take as long as SIGKILL again.
+    let mut command = std::process::Command::new("true");
+    std::os::unix::process::CommandExt::process_group(&mut command, 0);
+    let mut stays = crate::spawn::spawn_blocking(&mut command).unwrap();
+    let begin = tokio::time::Instant::now();
+    let stopped = terminate(vec![ProcessGroup::orphan(stays.id()).unwrap()], GRACE).await;
+    let longest = begin.elapsed() + KILL_DEADLINE;
+    stays.wait().unwrap();
+    stopped.unwrap_err();
+    assert!(longest >= LONGEST_STOP, "{longest:?}");
+    let room = Duration::from_secs(3);
+    assert!(limit > longest + room, "{limit:?} {longest:?}");
+    assert!(limit < 2 * LONGEST_STOP, "{limit:?}");
     other.kill().unwrap();
     other.wait().unwrap();
     assert_eq!(waited().await, Duration::ZERO, "the other one has ended");

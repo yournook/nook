@@ -8,18 +8,14 @@
 //!
 //! That an agent started follows from [`AgentStarted`](crate::event::AgentStarted), and not from its
 //! process group, which is recorded while its command still waits. That event can be missing, because
-//! an agent goes on if it cannot be recorded. So an end that itself says that the agent ran does not
-//! ask.
-
-use tokio::runtime::Handle;
+//! an agent goes on if it cannot be recorded. So the end that was kept of the agent counts too, and
+//! what the caller knows itself.
 
 use crate::Error;
 use crate::event::StateChanged;
 use crate::limit_wait::LimitStep;
-use crate::recovery::still_runs;
 use crate::store::EventStore;
-use crate::task::history::History;
-use crate::task::{Task, TaskId, TaskState};
+use crate::task::{TaskId, TaskState};
 
 impl StateChanged {
     /// This end of a run that Nook had begun after a limit, whose agent never started.
@@ -34,7 +30,7 @@ impl StateChanged {
 
     /// Whether this end, which was kept of an agent, tells that its command ran: nothing else
     /// succeeds, fails by itself, or stops at a limit.
-    pub(crate) fn says_agent_ran(&self) -> bool {
+    fn says_agent_ran(&self) -> bool {
         self.to == TaskState::Verifying || self.failure.is_some() || self.usage_limit.is_some()
     }
 }
@@ -42,7 +38,10 @@ impl StateChanged {
 impl EventStore {
     /// `end` of the current run of the task `id`, after which the task waits as before if Nook had
     /// begun the run after a limit and its agent never started. Any other `end` stays as it is, also
-    /// one that a person caused.
+    /// one that a person caused. `has_run` is whether the caller saw that the command of the agent ran.
+    ///
+    /// Another run would hide what the agent did to the Git settings. If it cannot be read how the
+    /// agent ended, the settings cannot be compared either, and whoever does that lets nothing go on.
     ///
     /// # Errors
     ///
@@ -51,33 +50,23 @@ impl EventStore {
         &self,
         id: TaskId,
         end: StateChanged,
+        has_run: bool,
     ) -> Result<StateChanged, Error> {
         let is_resume = self.task(id)?.limit_wait.began_last();
-        if !is_resume || end.to != TaskState::Error || end.interrupted {
+        if has_run || !is_resume || end.to != TaskState::Error || end.interrupted {
             return Ok(end);
         }
         // There is something to check only after an agent.
         if end.from == TaskState::Verifying {
             return Ok(end);
         }
-        if self.history(id)?.agent_started() {
+        let kept = self.kept(id).map(|kept| kept.ended);
+        let says_so = |ended: Option<StateChanged>| ended.is_some_and(|it| it.says_agent_ran());
+        if kept.is_ok_and(says_so) || self.history(id)?.agent_started() {
             return Ok(end);
         }
         Ok(end.still_waiting())
     }
-}
-
-/// Makes sure that nothing of the last start of `task` still runs, if Nook tries that again. Its
-/// setup can be on a disk that does not answer, so that nobody could stop it. This asks the system what
-/// runs, so it has to be called where it may block.
-///
-/// # Errors
-///
-/// Fails if a process of it may still run. That can be over later.
-pub(crate) fn ensure_over(task: &Task, history: &History) -> Result<(), Error> {
-    let group = { history.process_group.clone() }.filter(|_| task.limit_wait.tries_again());
-    let left = group.and_then(|group| Handle::current().block_on(still_runs(task, group)));
-    left.map_or(Ok(()), |why| Err(Error::other(why)))
 }
 
 #[cfg(test)]

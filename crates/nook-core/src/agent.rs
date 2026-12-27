@@ -936,6 +936,9 @@ struct Cause {
 impl Cause {
     /// Why the agent stopped that `ended` like this, at `limit` if there is one. While a process of
     /// it is left, no other run may start.
+    ///
+    /// If the daemon stops, nobody knows yet whether one is left. The task waits for the limit all the
+    /// same, because Nook [looks for them](crate::recovery::ensure_over) before it starts an agent.
     fn of(ended: &Result<Ended, Error>, limit: Option<ReachedLimit>) -> Self {
         let is_over = ended.as_ref().is_ok_and(|ended| ended.stopped.is_ok());
         Self {
@@ -958,10 +961,8 @@ fn finish(
     unused: Option<Unused>,
 ) -> Result<Task, Error> {
     tracing::info!(task = %id, %trigger, reason, "the agent ended");
-    let mut change = end(trigger, reason, cause)?.with_unused(unused);
-    if !cause.has_run {
-        change = store.end_of_start(id, change)?;
-    }
+    let change = end(trigger, reason, cause)?.with_unused(unused);
+    let change = store.end_of_start(id, change, cause.has_run)?;
     store.change_state(id, change)
 }
 

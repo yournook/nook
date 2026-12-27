@@ -24,33 +24,43 @@ struct Fixture {
 
 impl Fixture {
     fn new() -> Self {
+        let (home, _) = TempHome::copy_of(&["worktree with submodules"], || Self::fill().home);
+        Self::in_home(home)
+    }
+
+    /// With the files that are in `home` already.
+    fn in_home(home: TempHome) -> Self {
+        Self {
+            nook: NookDir::new(home.nook_dir()),
+            project: "app".parse().unwrap(),
+            repo: TestRepo::at(home.path().join("repo")),
+            worktree: home.path().join("worktree"),
+            home,
+        }
+    }
+
+    fn fill() -> Self {
         let home = TempHome::new();
         let library = |name: &str| {
             let library = TestRepo::init(home.path().join(name));
             library.write("file", "x\n");
             library
         };
-        let add = |repo: &TestRepo, library: &TestRepo, path: &str| {
-            let library = library.path().to_str().unwrap();
+        // The path of the home must not be in a commit, see `TempHome::copy_of`.
+        let add = |repo: &TestRepo, library: &str, path: &str| {
             let add = ["submodule", "--quiet", "add", library, path];
             repo.git(&[&ALLOW_FILES[..], &add].concat());
         };
         let (inner, outer) = (library("inner"), library("outer"));
         inner.commit("a library");
-        add(&outer, &inner, "inner");
+        add(&outer, "../inner", "inner");
         outer.commit("a library with another one");
         let repo = TestRepo::init(home.path().join("repo"));
-        add(&repo, &outer, "sub");
+        add(&repo, "../outer", "sub");
         repo.commit("initial commit");
         let worktree = home.path().join("worktree");
         repo.git(&["worktree", "add", "--quiet", worktree.to_str().unwrap()]);
-        let fixture = Self {
-            nook: NookDir::new(home.nook_dir()),
-            project: "app".parse().unwrap(),
-            home,
-            repo,
-            worktree,
-        };
+        let fixture = Self::in_home(home);
         fixture.fill_in(&fixture.worktree);
         fixture
     }
@@ -58,20 +68,23 @@ impl Fixture {
     /// One whose submodules are shallow and are filled in again, at commits that are not the tip
     /// of a branch of their remotes. The repository itself has none of them filled in.
     fn shallow() -> Self {
+        let begins = ["worktree with shallow submodules"];
+        let (home, _) = TempHome::copy_of(&begins, || Self::fill_shallow().home);
+        Self::in_home(home)
+    }
+
+    fn fill_shallow() -> Self {
         let fixture = Self::new();
-        let make_shallow = |repo: &TestRepo, name: &str, library: &str| {
-            let url = format!("file://{}", fixture.path(library).display());
-            for (setting, value) in [("url", &*url), ("shallow", "true")] {
-                let setting = format!("submodule.{name}.{setting}");
-                repo.git(&["config", "--file", ".gitmodules", &setting, value]);
-            }
+        let make_shallow = |repo: &TestRepo, name: &str| {
+            let setting = format!("submodule.{name}.shallow");
+            repo.git(&["config", "--file", ".gitmodules", &setting, "true"]);
             repo.commit("make it shallow")
         };
-        let library = |name: &str| TestRepo::init(fixture.path(name));
-        let outer = make_shallow(&library("outer"), "inner", "inner");
+        let library = |name: &str| TestRepo::at(fixture.path(name));
+        let outer = make_shallow(&library("outer"), "inner");
         fixture.repo.git(&["-C", "sub", "pull", "--quiet"]);
         assert_eq!(fixture.repo.git(&["-C", "sub", "rev-parse", "HEAD"]), outer);
-        let base = make_shallow(&fixture.repo, "sub", "outer");
+        let base = make_shallow(&fixture.repo, "sub");
         for name in ["inner", "outer"] {
             library(name).write("later", "x\n").commit("a later one");
         }
@@ -80,7 +93,11 @@ impl Fixture {
         fixture.git(".", &["submodule", "--quiet", "deinit", "--force", "--all"]);
         fs::remove_dir_all(fixture.git_dir_of(".").join(MODULES)).unwrap();
         fixture.git(".", &["reset", "--quiet", "--hard", &base]);
+        // Git makes no shallow clone of a path, and the submodules are relative to this.
+        let origin = format!("file://{}", fixture.repo.path().display());
+        fixture.repo.git(&["remote", "add", "origin", &origin]);
         fixture.fill_in(&fixture.worktree);
+        fixture.repo.git(&["remote", "remove", "origin"]);
         for sub in SUBMODULES {
             let is_shallow = fixture.git(sub, &["rev-parse", "--is-shallow-repository"]);
             assert_eq!(is_shallow, "true");

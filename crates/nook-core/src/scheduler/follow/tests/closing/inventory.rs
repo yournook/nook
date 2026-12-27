@@ -7,18 +7,24 @@ use crate::error::describe;
 
 /// Lets the setup clone the repository `library`, which has the submodule `inner`.
 const CLONES: &str =
-    "setup = \"git -c protocol.file.allow=always clone -q --recurse-submodules HOME/library lib\"";
+    "setup = \"git -c protocol.file.allow=always clone -q --recurse-submodules ~/library lib\"";
 
 /// Lets Nook copy the file `.env`.
 const COPIES: &str = "copy = [\".env\"]";
 
 impl Fixture {
-    /// Like [`Self::closed`], with `settings` for the worktree, in which `HOME` is the directory
-    /// of the test. Git ignores `out` and `.env`.
-    async fn closed_with_worktree(settings: &str) -> Self {
-        let mut fixture = Self::new();
-        let home = fixture.home.path().to_str().unwrap().to_owned();
-        let settings = settings.replace("HOME", &home);
+    /// Like [`Self::closed`], with `settings` for the worktree. Git ignores `out` and `.env`.
+    async fn closed_with_worktree(settings: &'static str) -> Self {
+        let begin = async move || Self::passed_with_worktree(settings).await;
+        let mut fixture = Self::copied(&["passed_with_worktree", settings], begin).await;
+        fixture.github.set_labeled_issues(&[LabeledIssue::new(7)]);
+        fixture.close_on_github().await;
+        fixture
+    }
+
+    /// The same, before the pull request is closed.
+    async fn passed_with_worktree(settings: &str) -> Self {
+        let fixture = Self::new();
         let before = fixture.repo.git(&["show", "main:nook.toml"]);
         let settings = format!("{before}\n[worktree]\n{settings}\n");
         fixture.repo.write_nook_toml(&settings);
@@ -35,13 +41,11 @@ impl Fixture {
             library.write(format!("data.git/{part}"), "x\n");
         }
         let add = ["-c", "protocol.file.allow=always", "submodule", "-q", "add"];
-        let from = [inner.path().to_str().unwrap(), "inner"];
-        library.git(&[&add[..], &from].concat());
+        // A path of the test must not be in the commit, see `TempHome::copy_of`.
+        library.git(&[&add[..], &["../inner", "inner"]].concat());
         library.commit("a library");
 
         fixture.passes_from(read(&LabeledIssue::new(7)), 1).await;
-        fixture.github.set_labeled_issues(&[LabeledIssue::new(7)]);
-        fixture.close_on_github().await;
         fixture
     }
 

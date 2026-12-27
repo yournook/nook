@@ -83,6 +83,41 @@ fn only_a_repository_with_a_user_lets_others_commit_whatever_the_developer_has()
     }
 }
 
+/// It would go on in the home after the command, also while a copy of that is made.
+#[test]
+fn no_commit_fetch_or_push_of_an_agent_starts_a_process_that_packs_the_repository() {
+    let home = TempHome::new();
+    let github = FakeGitHub::new(home.path());
+    let repo = TestRepo::init(home.path().join("repo"));
+    repo.write("README", "hi\n").commit("init");
+    let trace = home.path().join("trace");
+    // Without the settings that `git` gives to its command.
+    let run = |args: &[&str]| {
+        let mut git = Command::new("git");
+        let git = isolate_git(&mut git).env("GIT_TRACE", &trace);
+        let output = git.arg("-C").arg(repo.path()).args(args).output().unwrap();
+        assert!(output.status.success(), "{args:?}: {output:?}");
+    };
+    let app = github.repository();
+    let app = app.to_str().unwrap();
+    let names = ["-c", "user.name=mika", "commit", "-q", "--allow-empty"];
+    run(&[&names[..], &["-m", "more"]].concat());
+    run(&["push", "-q", app, "HEAD:main"]);
+    run(&["fetch", "-q", app, "main"]);
+
+    let traced = std::fs::read_to_string(&trace).unwrap();
+    assert!(traced.contains("receive-pack"), "{traced}");
+    for starts in ["maintenance", "gc"] {
+        let starts = format!("git {starts}");
+        assert!(!traced.contains(&starts), "{traced}");
+    }
+    for dir in [repo.path(), &github.repository()] {
+        let setting = |name: &str| git(dir, &["config", "--local", name]);
+        let settings = ["maintenance.auto", "gc.auto", "receive.autogc"].map(setting);
+        assert_eq!(settings, ["false", "0", "false"], "{}", dir.display());
+    }
+}
+
 #[test]
 fn branch_points_at_the_current_commit() {
     let home = TempHome::new();

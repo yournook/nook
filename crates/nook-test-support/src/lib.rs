@@ -14,6 +14,7 @@
 mod agent;
 mod answers;
 mod cli;
+mod copied;
 mod git;
 mod github;
 mod golden;
@@ -32,6 +33,7 @@ mod wait;
 pub use agent::{AgentScript, FakeAgent, Step, write_executable};
 pub use answers::{Allow, Change, FixedGh, assert_malformed_answers_refused};
 pub use cli::{Cli, FakeCli};
+pub use copied::Original;
 pub use git::{git, isolate_git, worktree_paths};
 pub use github::{FakeGitHub, FakeJob, LabeledIssue, Merge, SaidLater};
 pub use golden::assert_golden;

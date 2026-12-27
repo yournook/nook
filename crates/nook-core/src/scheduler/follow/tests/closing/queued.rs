@@ -30,17 +30,30 @@ impl Fixture {
 
     /// The same, made from `issue` if there is one, and before the pull request is closed.
     async fn queued_from(issue: Option<Issue>) -> Self {
-        let fixture = Self::with_one_slot("");
-        if let Some(issue) = issue {
-            fixture.passes_from(issue, 1).await;
-        } else {
-            let task = fixture.run("echo mine > code").await;
-            fixture.push(task.id).await;
-        }
+        let fixture = Self::one_slot_with_pull_request(issue).await;
         fixture.stops_at_limit(1).await;
         fixture.take_the_slot().await;
         fixture.start_as(1, fixture.planned(1)).await;
         assert_eq!(fixture.task().state, TaskState::Queued);
+        fixture
+    }
+
+    /// With one slot, which nobody has, and task 1, made from `issue` if there is one, in pull
+    /// request 1.
+    pub(super) async fn one_slot_with_pull_request(issue: Option<Issue>) -> Self {
+        let begins = ["one_slot_with_pull_request", &format!("{issue:?}")];
+        let begin = async move || {
+            let fixture = Self::with_one_slot("");
+            if let Some(issue) = issue {
+                fixture.passes_from(issue, 1).await;
+            } else {
+                let task = fixture.run("echo mine > code").await;
+                fixture.push(task.id).await;
+            }
+            fixture
+        };
+        let fixture = Self::copied(&begins, begin).await;
+        fixture.write_hold();
         fixture
     }
 

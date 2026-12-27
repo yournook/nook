@@ -43,8 +43,7 @@ fn block(heading: &str, text: &str) -> String {
 
 #[tokio::test]
 async fn a_task_that_ran_once_has_its_prompt() {
-    let fixture = Fixture::new();
-    fixture.run("echo mine > code").await;
+    let fixture = Fixture::with_first().await;
 
     let prompt = block("Prompt", "echo mine > code");
     assert_eq!(fixture.opened().await, with(&prompt));
@@ -52,8 +51,7 @@ async fn a_task_that_ran_once_has_its_prompt() {
 
 #[tokio::test]
 async fn a_conversation_that_changed_nothing_leaves_the_gates_of_the_run_before() {
-    let fixture = Fixture::new();
-    fixture.run("echo mine > code").await;
+    let fixture = Fixture::with_first().await;
     fixture.talk().await;
     let task = fixture.say("true").await;
     assert_eq!(task.state, TaskState::Passed, "{}", task.reason);

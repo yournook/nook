@@ -65,7 +65,7 @@ impl Fixture {
 /// The start of the update is in the history of the start of the conflict, so the branch has both.
 #[tokio::test]
 async fn an_update_that_never_reached_the_branch_does_not_hide_a_conflict_that_was_solved() {
-    let mut fixture = Fixture::with_pull_request("echo mine > code").await;
+    let mut fixture = Fixture::pushed_here("echo mine > code").await;
     let before = fixture.pass_after(&[1], MORE).await;
     fixture.merge_and_ask(1, Merge::Commit).await;
     fixture.cut_off(2, "config_recorded");
@@ -101,8 +101,7 @@ async fn an_update_that_never_reached_the_branch_does_not_hide_a_conflict_that_w
 
 #[tokio::test]
 async fn a_task_counts_as_started_from_the_newer_commit_that_its_agent_merged() {
-    let fixture = Fixture::new();
-    fixture.pass_after(&[], "echo mine > code").await;
+    let fixture = Fixture::with_first().await;
     let script = format!("git merge -q -m Merge nook/1; {MORE}");
     let script = fixture.after_the_change(&script);
     fixture.request_after(&[1], &script).await;
@@ -123,8 +122,7 @@ async fn a_task_counts_as_started_from_the_newer_commit_that_its_agent_merged() 
 /// The first task is still running when the second one ends, so its commit is not known yet.
 #[tokio::test]
 async fn an_update_corrects_the_start_if_the_agent_merged_a_commit_before_nook_knew_it() {
-    let fixture = Fixture::new();
-    fixture.pass_after(&[], "echo mine > code").await;
+    let fixture = Fixture::with_first().await;
     let script = format!("git merge -q -m Merge nook/1; {MORE}");
     let script = fixture.after_the_change(&script);
     fixture.request_after(&[1], &script).await;
@@ -161,9 +159,7 @@ async fn an_update_corrects_the_start_if_the_agent_merged_a_commit_before_nook_k
 /// The start is a merge that Nook made, and no commit has that and the newer changes too.
 #[tokio::test]
 async fn a_task_is_behind_until_its_start_has_the_newer_commit_that_its_agent_merged() {
-    let fixture = Fixture::new();
-    fixture.pass_after(&[], "echo mine > code").await;
-    fixture.pass_after(&[], "echo two > two").await;
+    let fixture = Fixture::with_two().await;
     let script = format!("git merge -q -m Merge nook/1; {MORE}");
     let script = fixture.after_the_change(&script);
     fixture.request_after(&[1, 2], &script).await;
@@ -187,9 +183,7 @@ async fn a_task_is_behind_until_its_start_has_the_newer_commit_that_its_agent_me
 /// Task 3 needs task 2 too since it started, and only the update brings that in.
 #[tokio::test]
 async fn a_task_that_an_update_brought_in_stays_if_the_agent_merges_more_of_another_one() {
-    let fixture = Fixture::new();
-    fixture.pass_after(&[], "echo mine > code").await;
-    fixture.pass_after(&[], "echo two > two").await;
+    let fixture = Fixture::with_two().await;
     fixture.pass_after(&[1], "echo ours > two").await;
     fixture.change_needs(3, &[1, 2]);
     let refused = fixture.scheduler.update(project(), id(3)).await;
@@ -226,9 +220,7 @@ async fn a_task_that_an_update_brought_in_stays_if_the_agent_merges_more_of_anot
 /// Task 1 has the changes of task 2, so its commit is the start of both, and so is the next one.
 #[tokio::test]
 async fn a_newer_commit_of_a_task_that_only_the_update_brought_in_counts() {
-    let fixture = Fixture::new();
-    fixture.pass_after(&[], "echo mine > code").await;
-    fixture.pass_after(&[], "echo two > two").await;
+    let fixture = Fixture::with_two().await;
     fixture.pass_after(&[2], "echo ours > code").await;
     fixture.talk().await;
     let first = fixture.say("git merge -q -m Merge nook/2").await;
@@ -262,8 +254,7 @@ async fn a_newer_commit_of_a_task_that_only_the_update_brought_in_counts() {
 /// second run had found another start.
 #[tokio::test]
 async fn a_task_is_built_on_the_start_that_its_branch_was_made_at_and_not_on_a_later_one() {
-    let fixture = Fixture::new();
-    fixture.pass_after(&[], "echo mine > code").await;
+    let fixture = Fixture::with_first().await;
     let first = fixture.cut_short_after(&[1]).await;
     let worktree = fixture.store().task(id(2)).unwrap().worktree;
     let path = worktree.to_str().unwrap();

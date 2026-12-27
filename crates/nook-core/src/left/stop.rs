@@ -117,7 +117,7 @@ async fn working_in(dir: &Path) -> io::Result<Vec<u32>> {
 
 /// Whether both are the same process, and not another one that got its ID later. The command
 /// does not count, because a process can change it.
-fn is_same(one: &LeftProcess, other: &LeftProcess) -> bool {
+pub(super) fn is_same(one: &LeftProcess, other: &LeftProcess) -> bool {
     one.pid == other.pid && one.started.is_some() && one.started == other.started
 }
 
@@ -362,6 +362,15 @@ impl Owner {
         dirs.map(|(id, dir)| (id, is_here(&dir))).collect()
     }
 
+    /// Whether the process has the ID of a named one, but provably started at another time. So the named
+    /// one has ended, and its ID was given out again.
+    pub(super) fn is_after_a_named_one(&self, running: &LeftProcess) -> bool {
+        self.named.iter().any(|named| {
+            let starts = named.started.as_ref().zip(running.started.as_ref());
+            named.pid == running.pid && starts.is_some_and(|(named, now)| named != now)
+        })
+    }
+
     /// Whether the process provably belongs to this owner.
     pub(super) fn owns(&self, running: &Running) -> bool {
         let Running {
@@ -384,19 +393,24 @@ impl Owner {
 /// Every process, without those that have exited.
 #[cfg(target_os = "linux")]
 pub(super) async fn running() -> io::Result<Vec<Running>> {
-    let ids = crate::supervisor::process_ids()?.into_iter();
-    let running = ids.filter_map(|id| {
-        // First, so that a process that gets the ID now is not taken for the one with this
-        // environment.
-        let process = super::process(id)?;
-        // A process is listed also if this cannot be read, or it would count as ended.
-        let environment = std::fs::read(format!("/proc/{id}/environ")).unwrap_or_default();
-        Some(Running {
-            process,
-            environment: String::from_utf8_lossy(&environment).into_owned(),
-        })
-    });
-    Ok(running.collect())
+    let list = || -> io::Result<Vec<Running>> {
+        let ids = crate::supervisor::process_ids()?.into_iter();
+        let running = ids.filter_map(|id| {
+            // First, so that a process that gets the ID now is not taken for the one with this
+            // environment.
+            let process = super::process(id)?;
+            // A process is listed also if this cannot be read, or it would count as ended.
+            let environment = std::fs::read(format!("/proc/{id}/environ")).unwrap_or_default();
+            Some(Running {
+                process,
+                environment: String::from_utf8_lossy(&environment).into_owned(),
+            })
+        });
+        Ok(running.collect())
+    };
+    // On a thread of its own, because a read can hang, and whoever waits has to be able to give up.
+    let listed = tokio::task::spawn_blocking(list).await;
+    listed.expect("listing the processes does not panic")
 }
 
 /// The working directory of each process in `ids` that can be read, by its ID.

@@ -1,11 +1,12 @@
 //! What the user wrote for a run of a task that no agent got yet.
 //!
-//! An agent got what it was told once its process has started, unless the events say otherwise:
-//! that it was never heard, that its conversation is gone, or that Nook lost sight of it before
-//! it did anything. That it was silent says nothing about a kind that often is, unless it failed
-//! and also changed nothing ([`Unused::DidNothing`](crate::event::Unused)). A text that is
-//! sent once more does little harm, and one that is lost without a word does more, so what is in
-//! doubt stays.
+//! An agent got what it was told once its command runs
+//! ([`AgentStarted`](crate::event::AgentStarted)), unless the events say otherwise: that it was
+//! never heard, that its conversation is gone, or that Nook lost sight of it before it did
+//! anything. A process group alone says nothing, because it is recorded before the command runs.
+//! That it was silent says nothing about a kind that often is, unless it failed and also changed
+//! nothing ([`Unused::DidNothing`](crate::event::Unused)). A text that is sent once more does
+//! little harm, and one that is lost without a word does more, so what is in doubt stays.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -22,7 +23,7 @@ pub(crate) struct Undelivered {
     written: BTreeMap<String, u64>,
     /// Those that are in the text for the agent of the last run that got to Running.
     told: Vec<String>,
-    /// Whether a process was started since that text was ready.
+    /// Whether the command of an agent ran since that text was ready.
     has_started: bool,
 }
 
@@ -58,7 +59,7 @@ impl Undelivered {
         self.told = told.cloned().collect();
     }
 
-    /// A process of the run was started.
+    /// The command of an agent of the run runs.
     pub(crate) fn start(&mut self) {
         self.has_started = true;
     }

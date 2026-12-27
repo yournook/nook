@@ -754,15 +754,15 @@ fn the_slots_follow_the_tasks_and_a_new_limit_shows_with_the_next_event() {
     }
     // Both agents run, which is when the last event of the two tasks is in.
     let agents_run = |received: &Received| {
-        let groups = received
+        let agents = received
             .events
             .iter()
-            .filter(|recorded| matches!(recorded.event, Event::ProcessGroupStarted(_)))
+            .filter(|recorded| matches!(recorded.event, Event::AgentStarted(_)))
             .count();
         let third_queued = received.has_event(|recorded| {
             recorded.task == task_id(3) && matches!(recorded.event, Event::TaskCreated(_))
         });
-        groups == 2 && third_queued && received.slots.iter().any(|slots| slots.used == 2)
+        agents == 2 && third_queued && received.slots.iter().any(|slots| slots.used == 2)
     };
     received.read_until(
         &mut subscriber,

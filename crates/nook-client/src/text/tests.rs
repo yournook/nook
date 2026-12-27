@@ -3,8 +3,26 @@ use std::time::{Duration, UNIX_EPOCH};
 use nook_core::activity::Activity;
 use nook_core::next_start::{NextStart, StartReason};
 
-use super::{age, everything, next_start, next_start_within, quiet};
+use nook_core::event::LeftProcess;
+
+use super::{age, everything, left_command, next_start, next_start_within, one_line, quiet};
 use crate::clock::tests::friday;
+
+#[test]
+fn a_process_that_nobody_can_tell_from_another_one_says_so() {
+    let mut process = LeftProcess {
+        pid: 97,
+        command: "node\n\u{1b}[31mred".to_owned(),
+        started: Some("Fri Dec 25 09:01:02 2026".to_owned()),
+    };
+    let command = one_line(&process.command);
+    assert_eq!(left_command(&process), command);
+
+    process.started = None;
+    let said = format!("{command} (may be another program)");
+    assert_eq!(left_command(&process), said);
+    assert!(!said.contains(['\n', '\u{1b}']));
+}
 
 #[test]
 fn a_retry_says_in_how_long_it_starts_or_that_it_is_due() {

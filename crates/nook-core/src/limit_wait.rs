@@ -244,11 +244,6 @@ impl LimitWait {
     pub(crate) fn began_last(&self) -> bool {
         self.began_last
     }
-
-    /// Whether Nook tries again to resume the task, after a start that did not come to its agent.
-    pub(crate) fn tries_again(&self) -> bool {
-        matches!(self.plan, Some(Plan::Again { .. }))
-    }
 }
 
 impl Plan {

@@ -114,7 +114,7 @@ For each pull request, CI changes the code in small ways, such as `<` to `>`, in
 
 The check "Mutants" has the result. Its summary counts the mutants and lists each one that no test noticed, with its file and line. The check fails if a mutant was missed, ran out of time, or was not tried. It passes if the change has no mutants, as one of the documentation alone.
 
-If it failed, let the agent write the missing tests, as for any other check. Nothing in the workflow leaves out a mutant whose test is not worth it. The owner of the repository decides about that. Only code that Linux does not compile is left out, because CI tries the mutants there. Such code is in a file of its own, such as `left/macos.rs`, which `scripts/mutants.sh` names.
+If it failed, let the agent write the missing tests, as for any other check. Nothing in the workflow leaves out a mutant whose test is not worth it. The owner of the repository decides about that. Two kinds are left out because they cannot be tried. The first is code that Linux does not compile, because CI tries the mutants there. Such code is in a file of its own, such as `left/macos.rs`, which `scripts/mutants.sh` names. The second is four mutants in `supervisor.rs` that make a test kill every process of the user, and so the run itself. The tests notice them, which was tried by hand in a container. A test compares the script with this list, so that nothing is added unseen.
 
 Up to ten jobs, "Try mutants", share the mutants. The log of each one has the output of [`cargo-mutants`](https://mutants.rs). If such a job fails before it tries a mutant, look there for a test that fails on the unchanged code. A single test fails after 5 minutes, so a mutant that makes a test run forever counts as noticed.
 

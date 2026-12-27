@@ -303,7 +303,12 @@ pub async fn run(
     // Nobody listens to the agent anymore.
     drop(asking);
     if let Some(reason) = lost {
-        return leave(store, &run, reason, changed_refs, cancel).await;
+        // Another run in the same conversation would do no better.
+        let cause = Cause {
+            failure: None,
+            ..Cause::of(&ended, None)
+        };
+        return leave(store, &run, (reason, cause), changed_refs, cancel).await;
     }
     let note = match &ended {
         Ok(_) => read_note(&run, prompt.as_deref()),
@@ -376,7 +381,8 @@ fn over(task: Task, is_compared: bool) -> Ran {
 }
 
 /// Leaves the conversation of `run`, which is gone, as `reason` says: for a new one, if there is a
-/// text for that. `changed_refs` and `cancel` are as for [`run`].
+/// text for that. If it ends the task, that is because of `cause`. `changed_refs` and `cancel` are as
+/// for [`run`].
 ///
 /// The task stays Running until the next one starts, which can be days later, and the recovery
 /// treats it like any other Running task: its agent failed. Nothing is delivered until then, and
@@ -384,13 +390,13 @@ fn over(task: Task, is_compared: bool) -> Ran {
 async fn leave(
     store: &mut EventStore,
     run: &AgentRun<'_>,
-    reason: String,
+    (reason, cause): (String, Cause),
     changed_refs: impl Future<Output = Result<RefsChanged, Error>>,
     cancel: Pin<&mut impl Future<Output = ()>>,
 ) -> Result<Ran, Error> {
     let id = run.task.id;
     if run.if_gone.is_none() {
-        let (gone, cause) = (Trigger::ConversationGone, Cause::default());
+        let gone = Trigger::ConversationGone;
         return Ok(over(finish(store, id, gone, reason, cause, None)?, false));
     }
     store.record_conversation_left(id, reason.clone())?;
@@ -406,7 +412,7 @@ async fn leave(
         Err(error @ Error::Interrupted { .. }) => (Trigger::Interrupted, describe(&error)),
         Err(error) => (Trigger::AgentFailed, refs::why_not_compared(&error)),
     };
-    let ended = finish(store, id, trigger, why, Cause::default(), None)?;
+    let ended = finish(store, id, trigger, why, cause, None)?;
     Ok(over(ended, is_compared))
 }
 
@@ -924,17 +930,23 @@ struct Cause {
     limit: Option<ReachedLimit>,
     /// Whether Nook may resume the task once the `limit` is over.
     waits: bool,
+    /// Whether its command ran, also if that could not be recorded.
+    has_run: bool,
 }
 
 impl Cause {
     /// Why the agent stopped that `ended` like this, at `limit` if there is one. While a process of
     /// it is left, no other run may start.
+    ///
+    /// If the daemon stops, nobody knows yet whether one is left. The task waits for the limit all the
+    /// same, because Nook [looks for them](crate::recovery::ensure_over) before it starts an agent.
     fn of(ended: &Result<Ended, Error>, limit: Option<ReachedLimit>) -> Self {
         let is_over = ended.as_ref().is_ok_and(|ended| ended.stopped.is_ok());
         Self {
             failure: failure(ended, limit),
             limit,
             waits: limit.is_some() && is_over,
+            has_run: ended.is_ok(),
         }
     }
 }
@@ -951,7 +963,8 @@ fn finish(
 ) -> Result<Task, Error> {
     tracing::info!(task = %id, %trigger, reason, "the agent ended");
     let change = end(trigger, reason, cause)?.with_unused(unused);
-    store.change_state(id, store.end_of_start(id, change)?)
+    let change = store.end_of_start(id, change, cause.has_run)?;
+    store.change_state(id, change)
 }
 
 /// The change of a Running task whose agent ended as for [`finish`].

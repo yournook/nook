@@ -9,7 +9,7 @@ use super::{LONGEST_TEXT, TEXT_LIMIT, opening};
 use crate::check::event::samples::sample_result;
 use crate::config::{Failure, OnFail};
 use crate::event::{
-    AgentPrompted, CheckOutcome, CheckResult, Event, ProcessGroupStarted, Retry, StateChanged,
+    AgentPrompted, AgentStarted, CheckOutcome, CheckResult, Event, Retry, StateChanged,
 };
 use crate::fix::Fault;
 use crate::spawn;
@@ -41,11 +41,7 @@ fn started() -> [Event; 3] {
     [
         Event::StateChanged(step(TaskState::Preparing, Trigger::PreparationSucceeded)),
         Event::AgentPrompted(prompted),
-        Event::ProcessGroupStarted(ProcessGroupStarted {
-            pgid: 7,
-            boot_id: "b007".to_owned(),
-            beside: None,
-        }),
+        Event::AgentStarted(AgentStarted { pgid: 7 }),
     ]
 }
 

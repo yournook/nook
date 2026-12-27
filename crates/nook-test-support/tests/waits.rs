@@ -243,8 +243,13 @@ fn no_script_of_a_test_waits_in_a_way_of_its_own() {
 
     let mut found = Vec::new();
     for path in paths {
-        // Both have loops as examples, and run none of them.
-        let examples = ["nook-test-support/tests/waits.rs", "nook-shell"];
+        // The first two have loops as examples, and run none of them. The last one has a script of
+        // Nook itself, which has to go on when the daemon is gone.
+        let examples = [
+            "nook-test-support/tests/waits.rs",
+            "nook-shell",
+            "nook-core/src/during/git_step.rs",
+        ];
         if { examples.iter() }.any(|part| path.starts_with(crates.join(part))) {
             continue;
         }

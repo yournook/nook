@@ -452,14 +452,12 @@ fn a_start_that_never_came_to_its_agent_is_tried_again_after_a_while_but_not_for
             let fails = due + gone;
             told.fail_start(due, fails, from);
             assert_eq!(told.next(), Some(fails + wait), "{from} {gone}");
-            assert!(told.task().limit_wait.tries_again());
             assert!(told.task().can_decline_resume());
             assert_eq!(told.task().no_resume(), None);
         }
         let due = told.next().unwrap();
         told.fail_start(due, due + gone, from);
         assert_eq!(told.never(), Some(NoResume::NoProgress), "{from} {gone}");
-        assert!(!told.task().limit_wait.tries_again());
     }
 
     // Both kinds of starts got no further.
@@ -475,7 +473,6 @@ fn a_start_that_never_came_to_its_agent_is_tried_again_after_a_while_but_not_for
 fn a_start_that_never_came_to_its_agent_changes_nothing_else_about_the_limit() {
     let failed = || {
         let mut told = Told::stopped(100, Some(5_000));
-        assert!(!told.task().limit_wait.tries_again());
         told.fail_start(5_060, 5_060, TaskState::Preparing);
         told
     };

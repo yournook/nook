@@ -5,9 +5,9 @@
 mod common;
 
 use std::env::consts::ARCH;
-use std::fs::{self, Permissions};
+use std::fs::{self, File, Permissions};
 use std::io::{BufRead as _, BufReader, ErrorKind, Read as _, Write as _};
-use std::os::unix::fs::{PermissionsExt as _, symlink};
+use std::os::unix::fs::{MetadataExt as _, PermissionsExt as _, symlink};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Output, Stdio};
@@ -62,16 +62,59 @@ fn archive() -> String {
     format!("nook-{ARCH}-{system}.tar.gz")
 }
 
+/// The nook of this build, for hard links, and what lets no other test have it meanwhile.
+///
+/// On macOS it is a copy, which all these tests share. macOS checks each new file for some seconds
+/// when it first runs, one after the other, so a copy for each test can take longer than a test
+/// waits. But no hard link may be to the build itself: each one changes when that was changed, and
+/// then the daemons of all other tests start their steps from copies of their own. And whenever a
+/// name of a file goes, macOS can kill a program that starts from another name of it, see
+/// `docs/platform-behavior.md`, section 22. So these tests run one after the other there.
+fn program() -> (PathBuf, Option<File>) {
+    let build = PathBuf::from(env!("CARGO_BIN_EXE_nook"));
+    if !cfg!(target_os = "macos") {
+        return (build, None);
+    }
+    let shared = Path::new(env!("CARGO_TARGET_TMPDIR")).join("nook-to-update");
+    fs::create_dir_all(&shared).expect("the directory should be created");
+    let alone = File::create(shared.join("lock")).expect("the lock should be opened");
+    alone.lock().expect("the lock should be free at some time");
+
+    let file = fs::metadata(&build).expect("nook is built");
+    let id = format!("{}.{}-{}", file.mtime(), file.mtime_nsec(), file.size());
+    let program = shared.join(&id);
+    if !program.exists() {
+        for name in names_in(&shared) {
+            if name != "lock" {
+                fs::remove_file(shared.join(name)).expect("an older one should be removed");
+            }
+        }
+        let new = shared.join("new");
+        fs::copy(&build, &new).expect("nook should be copied");
+        fs::rename(&new, &program).expect("the copy should get its name");
+        // The check, before a test measures time.
+        let mut nook = Command::new(&program);
+        succeeded(&nook.arg("--version").output().expect("nook should run"));
+    }
+    (program, Some(alone))
+}
+
 /// A home with the nook of this build in `~/.local/bin`, a directory `files` for a release,
 /// and a directory `bin` for programs that come first in `PATH`.
 struct Machine {
     home: TempHome,
+    program: PathBuf,
+    /// Fields go in their order, so the names of `program` in the home are gone by then.
+    _alone: Option<File>,
 }
 
 impl Machine {
     fn new() -> Self {
+        let (program, alone) = program();
         let machine = Self {
             home: TempHome::new(),
+            program,
+            _alone: alone,
         };
         for name in ["files", "bin", "tmp", ".local/bin"] {
             fs::create_dir_all(machine.path(name)).expect("the directory should be created");
@@ -82,11 +125,10 @@ impl Machine {
         machine
     }
 
-    /// Puts the nook of this build at `place`, as a hard link. macOS checks each new file when
-    /// it first runs, and copies wait for each other there: under load, one took over 10
-    /// seconds. An update replaces files and writes into none, so the build stays as it is.
+    /// Puts the nook of this build at `place`, as a hard link. An update replaces files and writes
+    /// into none, so what [`program`] gives stays as it is.
     fn place_nook(&self, place: &Path) {
-        let nook = Path::new(env!("CARGO_BIN_EXE_nook"));
+        let nook = &self.program;
         if place.exists() {
             fs::remove_file(place).expect("the program before should be removed");
         }

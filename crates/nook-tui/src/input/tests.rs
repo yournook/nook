@@ -750,14 +750,15 @@ fn a_click_on_a_button_does_the_same_as_its_key() {
         } else {
             (132, 40)
         };
-        let mut first = make();
+        let made = make();
+        let mut first = made.clone();
         render(&mut first, size.0, size.1);
         let buttons = first.hits.buttons();
         assert!(!buttons.is_empty(), "{name}");
         for (area, key) in buttons {
             for at in [area.x, area.right() - 1] {
-                let mut by_key = make();
-                let mut by_mouse = make();
+                let mut by_key = made.clone();
+                let mut by_mouse = made.clone();
                 let before = render(&mut by_key, size.0, size.1);
                 render(&mut by_mouse, size.0, size.1);
 
@@ -805,8 +806,9 @@ fn a_click_anywhere_does_the_same_as_without_copying_and_copies_nothing() {
     screens.push(("a conversation", Box::new(talking)));
     screens.push(("the projects", Box::new(|| managing(Scheme::Dark))));
     for (name, make) in screens {
+        let made = make();
         let clicked = |copies: bool, (x, y): (u16, u16)| {
-            let mut app = make();
+            let mut app = made.clone();
             app.clipboard.copies = copies;
             render(&mut app, 132, 40);
             mouse(&mut app, MouseEventKind::Down(MouseButton::Left), (x, y));
@@ -816,7 +818,7 @@ fn a_click_anywhere_does_the_same_as_without_copying_and_copies_nothing() {
             let sent = format!("{:?} {:?}", app.to_session, app.asks);
             (render(&mut app, 132, 40), sent, app.leave)
         };
-        let mut app = make();
+        let mut app = made.clone();
         render(&mut app, 132, 40);
         let buttons = app.hits.buttons().into_iter();
         let buttons = buttons.map(|(area, _)| (area.x, area.y));

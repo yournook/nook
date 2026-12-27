@@ -18,6 +18,7 @@ use crate::view::{project_width, widths};
 
 /// The list, while it is open. The details of a task can be open over it.
 #[derive(Debug, Default)]
+#[cfg_attr(test, derive(Clone))]
 pub(crate) struct Closed {
     pub(crate) selected: Option<Card>,
     /// Where the selected task was, to choose the one that takes its place if it

@@ -142,6 +142,7 @@ enum Show {
 
 /// One thing to look at.
 #[derive(Debug)]
+#[cfg_attr(test, derive(Clone))]
 pub(crate) struct Item {
     id: ItemId,
     pub(crate) mark: Option<(Mark, Tone)>,
@@ -314,6 +315,7 @@ impl Item {
 
 /// Items with a heading.
 #[derive(Debug)]
+#[cfg_attr(test, derive(Clone))]
 pub(crate) struct Section {
     pub(crate) title: String,
     pub(crate) tone: Tone,
@@ -329,6 +331,7 @@ pub(crate) enum Pane {
 
 /// How far the text of the chosen item is.
 #[derive(Debug)]
+#[cfg_attr(test, derive(Clone))]
 pub(crate) enum TextState {
     Reading,
     Failed(String),
@@ -338,6 +341,7 @@ pub(crate) enum TextState {
 
 /// The text of the chosen item.
 #[derive(Debug)]
+#[cfg_attr(test, derive(Clone))]
 struct Text {
     /// The number that the reader answers with.
     id: u64,
@@ -351,6 +355,7 @@ struct Text {
 }
 
 #[derive(Debug)]
+#[cfg_attr(test, derive(Clone))]
 pub(crate) struct Details {
     pub(crate) task: TaskId,
     pub(crate) reading: Reading,

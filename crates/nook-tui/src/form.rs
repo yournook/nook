@@ -99,6 +99,7 @@ pub(crate) enum Row {
 }
 
 #[derive(Debug)]
+#[cfg_attr(test, derive(Clone))]
 pub(crate) struct Form {
     /// Which dialog an answer belongs to.
     pub(crate) number: u64,
@@ -158,6 +159,7 @@ pub(crate) struct Form {
 
 /// What only the dialog for a pull request has.
 #[derive(Debug, Default)]
+#[cfg_attr(test, derive(Clone))]
 pub(crate) struct ForPullRequest {
     /// What would be done, or what is missing for it, once GitHub has answered.
     pub(crate) plan: Preview<Plan>,
@@ -166,6 +168,7 @@ pub(crate) struct ForPullRequest {
 
 /// What only the dialog for a merge has.
 #[derive(Debug, Default)]
+#[cfg_attr(test, derive(Clone))]
 pub(crate) struct ForMerge {
     /// What would be merged, or why nothing can be, once GitHub has answered.
     pub(crate) plan: Preview<MergePlan>,
@@ -196,6 +199,7 @@ impl ForMerge {
 
 /// What only the dialog for a fix has.
 #[derive(Debug, Default)]
+#[cfg_attr(test, derive(Clone))]
 pub(crate) struct ForFix {
     /// What is wrong, or why nothing can be fixed, once the daemon has answered.
     pub(crate) plan: Preview<FixPlan>,
@@ -209,6 +213,7 @@ pub(crate) struct ForFix {
 
 /// What only the dialog for an issue has. Its text is in [`Form::text`].
 #[derive(Debug)]
+#[cfg_attr(test, derive(Clone))]
 pub(crate) struct ForIssue {
     /// The run whose note it is from, or `None` for the last note without an issue.
     pub(crate) run: Option<u32>,

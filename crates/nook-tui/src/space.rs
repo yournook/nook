@@ -28,8 +28,18 @@ impl Drop for Gone {
     }
 }
 
+/// The copy of a space in a test is a space of its own: the end of one is not that of the
+/// other.
+#[cfg(test)]
+impl Clone for Gone {
+    fn clone(&self) -> Self {
+        Self(Arc::new(AtomicBool::new(self.0.load(Ordering::Acquire))))
+    }
+}
+
 /// What a thread needs to follow the project of a space.
 #[derive(Debug)]
+#[cfg_attr(test, derive(Clone))]
 pub(crate) struct ToFollow {
     /// The number of the space, which marks everything that the thread tells.
     pub(crate) number: u64,
@@ -49,6 +59,7 @@ struct Choice {
 /// What the UI knows of one project: its tasks, how it stands with the daemon,
 /// and what is chosen on its board.
 #[derive(Debug)]
+#[cfg_attr(test, derive(Clone))]
 pub(crate) struct Space {
     /// The number of its subscription. It is unique in the life of the UI, so that
     /// a project that was removed and added again never gets what the thread of
@@ -287,6 +298,7 @@ pub(crate) struct Fitted {
 
 /// The projects in their order, and which one is shown.
 #[derive(Debug)]
+#[cfg_attr(test, derive(Clone))]
 pub(crate) struct Spaces {
     all: Vec<Space>,
     /// The place of the shown one in `all`. While the board of a group is shown, it is the

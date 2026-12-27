@@ -18,6 +18,7 @@ pub(crate) enum Choice {
 }
 
 #[derive(Debug)]
+#[cfg_attr(test, derive(Clone))]
 pub(crate) struct GroupRow {
     /// What the user looks for, which can be the name of a new group.
     pub(crate) find: Field,

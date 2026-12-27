@@ -246,6 +246,7 @@ fn a_thread_shares_the_timeout_of_one_that_had_all_its_time() {
                 waiting.push(sender);
                 break 'waits found;
             }
+            thread::yield_now();
         }
     };
 
@@ -275,6 +276,7 @@ fn has_all_its_time_after(other: impl Fn(&Access, &UnixListener)) -> bool {
                 waiting.push(sender);
                 break 'waits (found, (home, listener));
             }
+            thread::yield_now();
         }
     };
     match found.recv_timeout(LONG) {
@@ -511,29 +513,33 @@ fn a_project_of_another_machine_says_once_that_no_daemon_runs_there() {
 
 #[test]
 fn a_thread_whose_space_is_gone_ends_by_itself_and_says_nothing_more() {
-    let home = TempHome::new();
-    let access = Access::new(NookDir::new(home.nook_dir()));
-    let gone = Arc::new(AtomicBool::new(false));
-    let space = ToFollow {
-        number: 7,
-        project: "app".parse().unwrap(),
-        gone: Arc::clone(&gone),
-    };
-    let (sender, receiver) = mpsc::channel();
-    let thread = thread::spawn(move || follow(&access, &space, None, &sender));
+    // With an answer to its last try that it would tell, and without one.
+    for answer in [Some(Response::Pong), None] {
+        let (_home, listener, access) = silent_daemon();
+        let gone = Arc::new(AtomicBool::new(false));
+        let space = ToFollow {
+            number: 7,
+            project: name("app"),
+            gone: Arc::clone(&gone),
+        };
+        let (sender, receiver) = mpsc::channel();
+        let thread = thread::spawn(move || follow(&access, &space, None, &sender));
 
-    // It tries the daemon, which is not there, and goes on trying.
-    thread::sleep(Duration::from_millis(100));
-    assert!(!thread.is_finished(), "it follows while its space is there");
-    gone.store(true, Ordering::Release);
+        // It tries the daemon, which is not there, and goes on trying.
+        drop(listener.accept().unwrap());
+        let (stream, _) = listener.accept().unwrap();
+        gone.store(true, Ordering::Release);
+        match answer {
+            Some(answer) => greet(stream, &answer),
+            None => drop(stream),
+        }
 
-    let waited = Instant::now();
-    while !thread.is_finished() {
-        assert!(waited.elapsed() < Duration::from_secs(5), "it did not end");
-        thread::sleep(Duration::from_millis(10));
+        // The thread has the only sender, so this is its end.
+        let end = receiver.recv_timeout(LONG).unwrap_err();
+        assert_eq!(end, RecvTimeoutError::Disconnected, "it did not end");
+        thread.join().unwrap();
+        assert_nobody_else_connected(&listener);
     }
-    thread.join().unwrap();
-    assert!(receiver.try_recv().is_err(), "it said nothing after that");
 }
 
 #[test]

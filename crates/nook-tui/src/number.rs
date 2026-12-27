@@ -62,6 +62,7 @@ pub(crate) struct About {
 
 /// The dialog, while it is open.
 #[derive(Debug)]
+#[cfg_attr(test, derive(Clone))]
 pub(crate) struct NumberDialog {
     pub(crate) about: Numbered,
     lines: Vec<(LineKind, String)>,

@@ -68,6 +68,7 @@ pub(crate) struct Changed {
 
 /// A Git repository that the dialog offers.
 #[derive(Debug)]
+#[cfg_attr(test, derive(Clone))]
 pub(crate) struct Repository {
     pub(crate) path: PathBuf,
     /// The name of its folder.
@@ -106,6 +107,7 @@ pub(crate) enum Row {
 
 /// A dialog about a project.
 #[derive(Debug)]
+#[cfg_attr(test, derive(Clone))]
 pub(crate) struct ProjectForm {
     /// Which dialog an answer belongs to.
     pub(crate) number: u64,

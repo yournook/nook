@@ -6,6 +6,8 @@
 //! `nook-core` is asked whether there is something to push, to merge, to close, or to change. The
 //! same is true for the text of a task that no agent works on yet.
 
+use std::sync::LazyLock;
+
 use nook_core::task::{Task, TaskState};
 use nook_core::transition::{Trigger, transitions};
 use ratatui::crossterm::event::KeyCode;
@@ -284,7 +286,14 @@ impl Action {
 
 /// Whether the transition table has a row for `state` and one of `triggers`.
 pub(crate) fn allows(state: TaskState, triggers: &[Trigger]) -> bool {
-    transitions().any(|(from, trigger, _)| from == Some(state) && triggers.contains(&trigger))
+    /// Read once: it never changes, and every drawing asks it for each action.
+    static ROWS: LazyLock<Vec<(Option<TaskState>, Trigger)>> = LazyLock::new(|| {
+        transitions()
+            .map(|(from, trigger, _)| (from, trigger))
+            .collect()
+    });
+    let mut rows = ROWS.iter();
+    rows.any(|(from, trigger)| *from == Some(state) && triggers.contains(trigger))
 }
 
 #[cfg(test)]

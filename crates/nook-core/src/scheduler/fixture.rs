@@ -10,9 +10,14 @@ use tokio::sync::watch;
 use tokio::time::{sleep, timeout};
 
 use crate::changes;
+use crate::engine::Engine;
 use crate::paths::NookDir;
+use crate::peer::Peer;
 use crate::project::ProjectName;
+use crate::protocol::{Reply, Request, Response};
+use crate::queue::Next;
 use crate::scheduler::{Controls, NewTask, Scheduler, Work};
+use crate::status::TaskReport;
 use crate::store::EventStore;
 use crate::supervisor::Supervisor;
 use crate::task::{Task, TaskId, TaskState};
@@ -187,4 +192,26 @@ pub(super) async fn until(what: &str, is_so: impl Fn() -> bool) {
         }
     };
     timeout(DEADLINE, waited).await.expect(what);
+}
+
+/// What a client hears that sends `request`.
+pub(super) async fn asked(scheduler: &Scheduler, request: Request) -> Response {
+    let engine = Engine::new(scheduler.clone());
+    match engine.handle(request, Peer::own()).await {
+        Reply::One(Response::Error { message, .. }) => panic!("{message}"),
+        Reply::One(response) => response,
+        other => panic!("expected one answer, got {other:?}"),
+    }
+}
+
+/// The tasks of `project` and the next one, as a client hears of them.
+pub(super) async fn listed(
+    scheduler: &Scheduler,
+    project: &ProjectName,
+) -> (Vec<TaskReport>, Option<Next>) {
+    let project = project.clone();
+    match asked(scheduler, Request::ListTasks { project }).await {
+        Response::Tasks { tasks, next, .. } => (tasks, next),
+        other => panic!("expected the tasks, got {other:?}"),
+    }
 }

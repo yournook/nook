@@ -1,11 +1,87 @@
+use std::collections::HashSet;
 use std::fs;
 use std::os::unix::fs::PermissionsExt as _;
 use std::path::PathBuf;
 
 use nook_test_support::{TempHome, TestRepo};
 
-use super::{branch_commit, canonical, delete_branch, is_listed, is_locked, remove_worktree};
+use super::{
+    branch_commit, can_be_read, canonical, check_no_changes, check_nothing_remains, delete_branch,
+    is_listed, is_locked, remove_worktree,
+};
+use crate::Error;
+use crate::event::{CopiedFile, WorktreePrepared};
+use crate::prepared::{file_hash, unchanged};
 use crate::task_git::TaskGit;
+use crate::task_git::fixture::Fixture;
+
+/// Nook does not commit in a submodule. So a change in there is for a person, but only if it is
+/// certain that it is one.
+#[test]
+fn a_copy_in_an_empty_submodule_needs_a_person_only_if_it_was_edited() {
+    let fixture = Fixture::new();
+    let sub = fixture.repo.path().join("sub");
+    fs::remove_dir_all(&sub).unwrap();
+    fs::create_dir(&sub).unwrap();
+    let copy = sub.join("local");
+    fs::write(&copy, "TOKEN=1\n").unwrap();
+    let placed = WorktreePrepared {
+        copied: vec![CopiedFile {
+            path: "sub/local".into(),
+            sha256: file_hash(&copy).unwrap(),
+        }],
+        ..WorktreePrepared::default()
+    };
+    let look = || {
+        let git = fixture.git();
+        git.read("HEAD").unwrap();
+        let same = unchanged(&placed, fixture.repo.path());
+        check_nothing_remains(&git, &same, Some(&placed))
+    };
+    assert_eq!(look().unwrap(), [PathBuf::from("sub/local")]);
+
+    fs::set_permissions(&copy, fs::Permissions::from_mode(0o000)).unwrap();
+    let error = look().unwrap_err();
+    assert!(error.to_string().contains("sub/local"), "{error}");
+    assert!(!matches!(error, Error::Refused { .. }), "{error:?}");
+
+    fs::set_permissions(&copy, fs::Permissions::from_mode(0o600)).unwrap();
+    fs::write(&copy, "TOKEN=2\n").unwrap();
+    let error = look().unwrap_err();
+    assert!(matches!(error, Error::Refused { .. }), "{error:?}");
+}
+
+/// Somebody can change a file right after the commit of Nook. The next commit has it.
+#[test]
+fn a_change_that_nook_can_commit_is_not_for_a_person() {
+    let fixture = Fixture::new();
+    fs::write(fixture.repo.path().join("new"), "x\n").unwrap();
+
+    let error = check_no_changes(&fixture.git(), &HashSet::new()).unwrap_err();
+
+    assert!(error.to_string().contains("?? new"), "{error}");
+    assert!(!matches!(error, Error::Refused { .. }), "{error:?}");
+}
+
+#[test]
+fn a_change_is_not_certain_if_its_file_cannot_be_read_now() {
+    let home = TempHome::new();
+    let dir = home.path().join("dir");
+    fs::create_dir(&dir).unwrap();
+    fs::write(dir.join("file"), "x\n").unwrap();
+    for certain in [" M dir/file", " D dir/gone", " D dir/file/gone", "?? dir"] {
+        assert!(can_be_read(home.path(), certain), "{certain}");
+    }
+
+    let allow = |path: &PathBuf, mode| {
+        fs::set_permissions(path, fs::Permissions::from_mode(mode)).unwrap();
+    };
+    allow(&dir.join("file"), 0o000);
+    assert!(!can_be_read(home.path(), " M dir/file"));
+    allow(&dir, 0o000);
+    assert!(!can_be_read(home.path(), " D dir/gone"));
+    allow(&dir, 0o700);
+}
 
 /// The system says without links where a process works, also after the directories are gone.
 #[test]

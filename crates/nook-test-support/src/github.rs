@@ -65,6 +65,13 @@ status() {
     printf '"commits":{"nodes":[{"commit":{"oid":"%s","statusCheckRollup":%s}}]}' \
         "$head" "$(part "checks-$head" null)"
 }
+# Adds an error at the path $3 if GitHub cannot read something in the pull request or the issue
+# $2, as $1 says. What was sent of it looks whole.
+hole() {
+    if [ -e "$dir/broken-$1" ] && [ "$(cat "$dir/broken-$1")" = "$2" ]; then
+        errors="$errors${errors:+,}{\"type\":\"INTERNAL\",\"message\":\"A part is missing\",\"path\":$3}"
+    fi
+}
 pulls() {
     none='{"pageInfo":{"hasNextPage":false,"hasPreviousPage":false},"nodes":[]}'
     separator=''
@@ -76,6 +83,7 @@ pulls() {
         *"p$number: pullRequest(number: $number)"*)
             printf '%s"p%s":{%s}' "$separator" "$number" "$(status)"
             separator=','
+            hole pull "$number" "[\"repository\",\"p$number\",\"reviews\"]"
             ;;
         esac
     done
@@ -114,6 +122,32 @@ named() {
             errors="$errors${errors:+,}$missing"
         fi
     done
+}
+# The labels of closed pull requests, and the issues that their tasks are from.
+closed() {
+    for number in $(printf '%s' "$request" | grep -o 'pull[0-9]*: pullRequest(' | tr -dc '0-9\n'); do
+        pull="$dir/pulls/$number"
+        printf ',"pull%s":{"state":"%s","labels":%s,"timelineItems":%s}' "$number" \
+            "$(part state OPEN)" "$(part labels '{"nodes":[]}')" "$(part labeled '{"nodes":[]}')"
+        hole pull "$number" "[\"closed\",\"pull$number\",\"labels\"]"
+    done
+    for number in $(printf '%s' "$request" | grep -o 'task[0-9]*: issue(' | tr -dc '0-9\n' | sort -u); do
+        issue="$dir/labeled/$number.json"
+        why=NOT_FOUND
+        if [ -e "$dir/forbidden-issues" ]; then why=FORBIDDEN; fi
+        if [ -e "$issue" ] && [ $why = NOT_FOUND ]; then
+            printf ',"task%s":%s' "$number" "$(cat "$issue")"
+            hole task "$number" "[\"closed\",\"task$number\",\"timelineItems\",\"nodes\",0]"
+        else
+            printf ',"task%s":null' "$number"
+            missing=$(printf '{"type":"%s","path":["closed","task%s"]}' "$why" "$number")
+            errors="$errors${errors:+,}$missing"
+        fi
+    done
+    if [ -e "$dir/broken-closed" ]; then
+        broken='{"type":"FORBIDDEN","path":["closed"]}'
+        errors="$errors${errors:+,}$broken"
+    fi
 }
 # The comments of an issue that has a page of its own, two at once. A cursor is the ID that
 # they come after.
@@ -278,8 +312,16 @@ graphql)
         printf '%s"repository":{' "$before"
         pulls
         printf '}'
+        before=','
         ;;
     *'report: repository('*) commented ;;
+    esac
+    case "$request" in
+    *'closed: repository('*)
+        printf '%s"closed":{"nameWithOwner":"%s"' "$before" "$repository"
+        closed
+        printf '}'
+        ;;
     esac
     if [ -z "$errors" ]; then
         printf '}}'
@@ -565,6 +607,12 @@ pub struct LabeledIssue {
     pub is_open: bool,
     /// Why it was closed, in the words of GitHub, if it is not open.
     pub closed_as: &'static str,
+    /// The same as the event of the closing has it, which can differ if somebody changed it
+    /// afterwards. `None` is that GitHub does not say it.
+    pub event_as: Option<&'static str>,
+    /// Who closed it, if it is not open: `User` or `Bot`, and the login. `None` is somebody
+    /// whose account was deleted.
+    pub closed_by: Option<(&'static str, &'static str)>,
     /// Whether the list has it, if it is open.
     pub is_listed: bool,
     /// The second of its last change.
@@ -585,6 +633,8 @@ impl LabeledIssue {
             blocked_by: &[],
             is_open: true,
             closed_as: "COMPLETED",
+            event_as: Some("COMPLETED"),
+            closed_by: Some(("User", "noor")),
             is_listed: true,
             changed: 0,
         }
@@ -597,7 +647,10 @@ impl LabeledIssue {
         let blockers = self.blocked_by.iter().map(|(repository, number)| {
             json!({ "number": number, "repository": { "nameWithOwner": repository } })
         });
+        let closed = json!({ "stateReason": self.event_as, "actor": self.closed_by.map(actor) });
+        let closed = if self.is_open { vec![] } else { vec![closed] };
         json!({
+            "timelineItems": { "nodes": closed },
             "number": self.number,
             "url": format!("https://github.com/{}/issues/{}", self.repository, self.number),
             "title": self.title,
@@ -1321,6 +1374,56 @@ impl FakeGitHub {
         self.write_whole(&self.part(number, "state"), "CLOSED");
     }
 
+    /// Opens pull request `number` again, which was closed.
+    ///
+    /// # Panics
+    ///
+    /// Panics if it is not closed.
+    pub fn reopen(&self, number: u64) {
+        fs::remove_file(self.part(number, "state")).expect("the pull request should be closed");
+    }
+
+    /// Replaces the labels of pull request `number`, each as its name and the login of who set
+    /// it. GitHub does not say who set one if that is `None`.
+    pub fn set_pull_request_labels(&self, number: u64, labels: &[(&str, Option<&str>)]) {
+        let names: Vec<Value> = { labels.iter() }
+            .map(|(name, _)| json!({ "name": name }))
+            .collect();
+        let set: Vec<Value> = { labels.iter() }
+            .map(|(name, by)| {
+                json!({ "label": { "name": name }, "actor": by.map(|by| actor(("User", by))) })
+            })
+            .collect();
+        self.set_part(number, "labels", &json!({ "nodes": names }));
+        self.set_part(number, "labeled", &json!({ "nodes": set }));
+    }
+
+    /// Lets GitHub not read the labels of closed pull requests and the issues of their tasks,
+    /// until it is called with `false`. It still answers everything else in the request.
+    pub fn break_closed(&self, breaks: bool) {
+        self.set("broken-closed", breaks.then_some(""));
+    }
+
+    /// Lets GitHub not read something inside of pull request `number`, until it is `None`. What it
+    /// sends of the pull request still looks whole.
+    pub fn break_pull_request(&self, number: Option<u64>) {
+        let number = number.map(|number| number.to_string());
+        self.set("broken-pull", number.as_deref());
+    }
+
+    /// Does the same as [`Self::break_pull_request`] for the issue `number` of a task whose pull
+    /// request was closed.
+    pub fn break_issue_of_task(&self, number: Option<u64>) {
+        let number = number.map(|number| number.to_string());
+        self.set("broken-task", number.as_deref());
+    }
+
+    /// Lets GitHub refuse to show the issues of the tasks with a closed pull request, as for a
+    /// login that must not read issues.
+    pub fn forbid_issues(&self) {
+        self.set("forbidden-issues", Some(""));
+    }
+
     /// Sets whether the repository allows a merge commit, a squash, and a rebase, and which
     /// of them is the default: `MERGE`, `SQUASH`, or `REBASE`.
     pub fn allow_merges(&self, [merge, squash, rebase]: [bool; 3], default: &str) {
@@ -1496,6 +1599,11 @@ impl Drop for FakeGitHub {
             }
         }
     }
+}
+
+/// Who did something, as `User` or `Bot` and the login.
+fn actor((kind, login): (&str, &str)) -> Value {
+    json!({ "__typename": kind, "login": login })
 }
 
 fn said(author: &str, association: &str, body: &str) -> Value {

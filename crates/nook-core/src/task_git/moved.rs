@@ -63,6 +63,15 @@ impl TaskGit {
         remove(&note)
     }
 
+    /// Whether [`finish_move`](Self::finish_move) would change the index of the worktree itself.
+    pub(crate) fn has_old_index(&self) -> Result<bool, Error> {
+        let content = read_if_exists(&self.note())?;
+        content
+            .as_deref()
+            .and_then(noted)
+            .map_or(Ok(false), |(_, new)| self.head_contains(new))
+    }
+
     fn note(&self) -> PathBuf {
         self.git_dir.join(NOTE)
     }

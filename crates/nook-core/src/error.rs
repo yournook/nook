@@ -65,6 +65,14 @@ pub enum Error {
     /// The user interrupted a step of a task. `step` names it.
     #[error("{step} was interrupted by the user")]
     Interrupted { step: String },
+    /// The worktree of a task was not removed, because something in it would be lost or is in the
+    /// way that only a person can deal with. `text` says what. Trying again changes nothing. Also
+    /// that removing it has begun and failed, so that only a person can say what it is worth now.
+    ///
+    /// Only what Nook has seen for certain is this. A Git that fails or a file that cannot be read
+    /// is not, because that can be over in a moment.
+    #[error("{text}")]
+    Refused { text: String },
     /// What only people read: `text` says what did not work, or why a request was refused
     /// and what to do about it.
     #[error("{text}")]
@@ -79,6 +87,18 @@ impl Error {
         Self::Other {
             text: text.into(),
             source: None,
+        }
+    }
+
+    pub(crate) fn refused(text: impl Into<String>) -> Self {
+        Self::Refused { text: text.into() }
+    }
+
+    /// This error with another `text`. It is still for a person if this one is.
+    pub(crate) fn reworded(&self, text: impl Into<String>) -> Self {
+        match self {
+            Self::Refused { .. } => Self::refused(text),
+            _ => Self::other(text),
         }
     }
 

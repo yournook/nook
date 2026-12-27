@@ -1,7 +1,8 @@
 use std::num::NonZeroUsize;
 
-use super::{Hold, Limits, warning};
+use super::{Hold, Limits, by_closing, warning};
 use crate::event::TaskCreated;
+use crate::pull_request::ClosedInQueue;
 use crate::queue::{Priority, Reschedule};
 use crate::room::{Place, ShortDisk};
 use crate::stop::StoppedBy;
@@ -270,6 +271,36 @@ fn in_a_stopped_project_nothing_starts_and_afterwards_all_go_on_in_their_order()
     assert_eq!(hold, None);
     let started: Vec<_> = std::iter::from_fn(|| project.start()).collect();
     assert_eq!(started, [3, 2, 4]);
+}
+
+#[test]
+fn a_client_finds_in_the_reason_only_what_the_closed_pull_request_means() {
+    for (closed, says) in [
+        (
+            ClosedInQueue::Held,
+            "its pull request was closed, and a rule may drop the task",
+        ),
+        (
+            ClosedInQueue::Refused,
+            "its pull request was closed, and Nook could not drop the task, so you decide",
+        ),
+    ] {
+        let reason = super::as_reason(None, closed);
+        assert_eq!(reason, format!("waiting because {says}"));
+        assert_eq!(by_closing(&reason), Some((closed, says)));
+        // Something else holds it back too.
+        let both = format!("the project is stopped; {says}");
+        let reason = super::as_reason(Some(&Hold::Stopped), closed);
+        assert_eq!(reason, format!("waiting because {both}"));
+        assert_eq!(by_closing(&reason), Some((closed, &*both)));
+
+        // Nook writes neither of these.
+        assert_eq!(by_closing(says), None);
+        assert_eq!(by_closing(&format!("waiting because not {says}")), None);
+    }
+    for other in [Hold::Memory, Hold::Stopped, Hold::Others] {
+        assert_eq!(by_closing(&format!("waiting because {other}")), None);
+    }
 }
 
 #[test]

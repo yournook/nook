@@ -163,6 +163,12 @@ impl Fixture {
         self.git(dir, &["rev-parse", "--absolute-git-dir"]).into()
     }
 
+    /// What a refusal ends with that names the last way out.
+    fn give_up(&self) -> String {
+        let git = TaskGit::open(&self.worktree, self.path("index")).unwrap();
+        give_up(git.common_dir(), &self.worktree)
+    }
+
     /// A commit in the submodule `sub` that has no name there.
     fn commit(&self, sub: &str, message: &str) -> String {
         self.git(
@@ -222,14 +228,20 @@ impl Fixture {
         list.contains("refs/heads/worktree")
     }
 
-    /// Runs `command`, which a message names, somewhere else than in the worktree.
-    fn follow(&self, command: &str, branch: &str) {
+    /// Runs `command`, which a message names, somewhere else than in the worktree. Returns what it
+    /// prints.
+    fn follow(&self, command: &str, branch: &str) -> String {
         let command = command.replace("<remote>", "origin");
         let command = command.replace("<branch>", branch);
-        let mut shell = Command::new("/bin/sh");
-        shell.args(["-c", &command]).current_dir(self.home.path());
-        let output = crate::spawn::output(isolate_git(&mut shell)).unwrap();
+        let output = self.run(&command);
         assert!(output.status.success(), "{command}: {output:?}");
+        String::from_utf8(output.stdout).unwrap()
+    }
+
+    fn run(&self, command: &str) -> std::process::Output {
+        let mut shell = Command::new("/bin/sh");
+        shell.args(["-c", command]).current_dir(self.home.path());
+        crate::spawn::output(isolate_git(&mut shell)).unwrap()
     }
 }
 
@@ -271,6 +283,120 @@ fn each_name_of_a_commit_that_is_only_in_a_submodule_keeps_the_worktree() {
     }
 }
 
+impl Fixture {
+    /// Leaves the directory `dir` of the worktree as `git merge --autostash` does until the merge
+    /// is committed. Returns the commit with the changes.
+    fn put_aside(&self, dir: &str) -> String {
+        let new = self.worktree.join(dir).join("new");
+        fs::write(&new, "mine\n").unwrap();
+        self.git(dir, &["add", "new"]);
+        let commit = self.git(dir, &["stash", "create"]);
+        self.git(dir, &["rm", "--quiet", "--force", "new"]);
+        let note = self.git_dir_of(dir).join("MERGE_AUTOSTASH");
+        fs::write(note, format!("{commit}\n")).unwrap();
+        commit
+    }
+}
+
+#[test]
+fn what_git_put_aside_keeps_the_worktree_until_the_stash_has_it() {
+    let fixture = Fixture::new();
+    for sub in SUBMODULES {
+        let commit = fixture.put_aside(sub);
+        fixture.keeps(&format!("the submodule {sub}"), &commit);
+        fs::remove_file(fixture.git_dir_of(sub).join("MERGE_AUTOSTASH")).unwrap();
+        fixture.check().unwrap();
+    }
+
+    let commit = fixture.put_aside(".");
+    let only = format!("only the commit {commit} has them");
+    let error = fixture.refused();
+    assert!(error.contains(&only), "{error}");
+    // What it says helps, and the stash stays with the repository.
+    fixture.git(".", &["merge", "--quit"]);
+    assert_eq!(fixture.repo.git(&["rev-parse", "stash"]), commit);
+    fixture.check().unwrap();
+}
+
+/// Whoever cleans, drops, or merges hears what is wrong and what to do.
+#[test]
+fn a_damaged_note_of_what_git_put_aside_keeps_the_worktree_until_a_person_deletes_it() {
+    let fixture = Fixture::new();
+    let begin = format!(
+        "the worktree {} was not removed, because ",
+        fixture.worktree.display()
+    );
+    let refused = || {
+        let git = TaskGit::open(&fixture.worktree, fixture.path("index")).unwrap();
+        let submodules = git.submodules().unwrap();
+        let checked = check(&git, &submodules, &[], Some(fixture.keeper()));
+        let error = checked.unwrap_err();
+        let says = describe(&error);
+        assert!(says.starts_with(&begin), "{says}");
+        let give_up = fixture.give_up();
+        assert!(says.ends_with(&format!("; {give_up}")), "{says}");
+        (matches!(error, Error::Refused { .. }), says)
+    };
+    for sub in [".", "sub"] {
+        let commit = fixture.put_aside(sub);
+        let note = fixture.git_dir_of(sub).join("MERGE_AUTOSTASH");
+        fs::write(&note, "").unwrap();
+        let (is_for_a_person, says) = refused();
+        assert!(is_for_a_person, "{says}");
+        let file = canonical(&note);
+        let damaged = format!("the file {} is empty or damaged", file.display());
+        assert!(says.contains(&damaged), "{says}");
+
+        // What it says helps, wherever the person is.
+        let between = |from: &str, to: &str| {
+            let (_, rest) = says.split_once(from).unwrap();
+            rest.split_once(to).unwrap().0.to_owned()
+        };
+        // A newer Git finds the damaged file too, and so ends with an error.
+        let found = fixture.run(&between("each dangling commit that ", " lists"));
+        let listed = String::from_utf8_lossy(&found.stdout);
+        let dangling = format!("dangling commit {commit}");
+        assert!(listed.contains(&dangling), "{found:?}");
+        let show = between("lists, with ", ", keep").replace("<commit>", &commit);
+        assert!(fixture.follow(&show, "").contains(&commit), "{show}");
+        let keep = between("what you need with ", ", and then delete the file");
+        let keep = keep.replace("<name>", "kept").replace("<commit>", &commit);
+        fixture.follow(&keep, "");
+        assert_eq!(fixture.git(sub, &["rev-parse", "kept"]), commit);
+        fs::remove_file(&note).unwrap();
+        if sub != "." {
+            fixture.keeps("the submodule sub", &commit);
+            fixture.git(sub, &["branch", "--quiet", "-D", "kept"]);
+        }
+
+        // A link to itself cannot be read, and that can be over in a moment.
+        symlink("MERGE_AUTOSTASH", &note).unwrap();
+        let (is_for_a_person, says) = refused();
+        assert!(!is_for_a_person, "{says}");
+        assert!(says.contains("MERGE_AUTOSTASH"), "{says}");
+        if sub == "sub" {
+            let (_, remove) = says.split_once("remove it with ").unwrap();
+            let (remove, _) = remove.split_once(", without the teardown").unwrap();
+            fixture.follow(remove, "");
+            assert!(!fixture.worktree.exists());
+            assert!(!fixture.is_listed());
+            return;
+        }
+        fs::remove_file(&note).unwrap();
+        fixture.check().unwrap();
+    }
+}
+
+#[test]
+fn what_git_put_aside_is_not_lost_with_a_worktree_whose_directory_is_gone() {
+    let fixture = Fixture::new();
+    let commit = fixture.put_aside(".");
+    let error = describe(&fixture.remove_gone().unwrap_err());
+    let only = format!("only the commit {commit} has them");
+    assert!(error.contains(&only), "{error}");
+    assert!(fixture.is_listed());
+}
+
 #[test]
 fn the_refusal_names_the_newest_commit_says_how_many_there_are_and_what_to_do() {
     let fixture = Fixture::new();
@@ -300,8 +426,8 @@ fn the_refusal_names_the_newest_commit_says_how_many_there_are_and_what_to_do() 
              that has it too; if no branch of a remote has it, push it to one with {git} push \
              <remote> {newest}:refs/heads/<branch>, and in a shallow clone, which does not note \
              that, run {git} fetch --unshallow <remote> <branch>:refs/remotes/<remote>/<branch> \
-             after it; or if you do not need it, remove the worktree with git worktree remove \
-             --force, without the teardown"
+             after it; or {}",
+            fixture.give_up()
         )
     );
 }
@@ -657,8 +783,9 @@ fn a_repository_that_is_with_the_temporary_files_is_refused() {
         };
         let says = format!(
             "it needs {}, which goes with the temporary files of the task; move its repository \
-             to the submodule, in place of the file .git; {GIVE_UP}",
-            missing.display()
+             to the submodule, in place of the file .git; {}",
+            missing.display(),
+            fixture.give_up()
         );
         assert!(error.ends_with(&says), "{error}\n{says}");
         if part.is_empty() {
@@ -1108,8 +1235,9 @@ fn a_repository_that_is_left_of_a_submodule_is_looked_at() {
     let error = fixture.refused();
     let says = format!(
         "nobody can tell whether everything in {} is somewhere else too: it has staged changes \
-         that are not committed; {GIVE_UP}",
-        whose(&place)
+         that are not committed; {}",
+        whose(&place),
+        fixture.give_up()
     );
     assert!(error.ends_with(&says), "{error}");
     // As in a clone in which nothing was ever checked out.
@@ -1157,7 +1285,8 @@ fn the_worktree_stays_if_nobody_can_tell_and_the_reason_says_why() {
                  else too: {why}"
             );
             assert!(error.contains(&says), "{error}\n{says}");
-            assert!(error.ends_with(&format!("; {GIVE_UP}")), "{error}");
+            let give_up = fixture.give_up();
+            assert!(error.ends_with(&format!("; {give_up}")), "{error}");
         };
 
         let (log, aside) = (git_dir.join("logs/HEAD"), fixture.path("aside"));
@@ -1197,6 +1326,125 @@ fn the_worktree_stays_if_nobody_can_tell_and_the_reason_says_why() {
         check(&git, &[sub.into()], &[], None).expect("it is gone, and its repository has nothing");
         fs::rename(&aside, &pointer).unwrap();
     }
+}
+
+/// A rule about a closed pull request is given up for good then.
+#[test]
+fn only_what_is_certain_is_for_a_person() {
+    let fixture = Fixture::new();
+    let git_dir = fixture.git_dir_of("sub");
+    let is_for_a_person = |why: &str| {
+        let git = TaskGit::open(&fixture.worktree, fixture.path("index")).unwrap();
+        let submodules = git.submodules().unwrap();
+        let checked = check(&git, &submodules, &[], Some(fixture.keeper()));
+        let error = checked.unwrap_err();
+        assert!(describe(&error).contains(why), "{error}");
+        matches!(error, Error::Refused { .. })
+    };
+
+    let commit = fixture.on_a_branch("sub");
+    assert!(is_for_a_person("has the commit "));
+    fixture.git("sub", &["update-ref", "-d", "refs/heads/mine", &commit]);
+
+    let (log, aside) = (git_dir.join("logs/HEAD"), fixture.path("aside"));
+    fs::rename(&log, &aside).unwrap();
+    assert!(is_for_a_person("it has no reflog, "));
+    fs::rename(&aside, &log).unwrap();
+
+    let linked = fixture.path("linked");
+    let linked = linked.to_str().unwrap();
+    fixture.git("sub", &["worktree", "add", "--quiet", "--detach", linked]);
+    assert!(is_for_a_person("it has worktrees of its own; "));
+    fixture.git("sub", &["worktree", "remove", linked]);
+
+    let file = fixture.worktree.join("sub/file");
+    fs::write(&file, "staged\n").unwrap();
+    fixture.git("sub", &["add", "file"]);
+    assert!(is_for_a_person("it has staged changes "));
+    fixture.git("sub", &["reset", "--quiet", "--hard"]);
+
+    let lent = fixture.git_dir_of(".").join("lent");
+    fs::create_dir(&lent).unwrap();
+    let borrowed = fixture.borrow(&git_dir, &format!("{}\n", lent.display()));
+    assert!(is_for_a_person(" needs the objects in "));
+    fixture.borrow(&git_dir, "\"quoted\"\n");
+    assert!(is_for_a_person(" has a path in quotes"));
+    fs::remove_file(borrowed).unwrap();
+
+    let keeper = fixture.keeper();
+    let temporary = task_dir::create(keeper.nook, keeper.project, keeper.whose).unwrap();
+    let (objects, elsewhere) = (git_dir.join("objects"), temporary.join("objects"));
+    fs::rename(&objects, &elsewhere).unwrap();
+    symlink(&elsewhere, &objects).unwrap();
+    assert!(is_for_a_person("goes with the temporary files of the task"));
+    fs::remove_file(&objects).unwrap();
+    fs::rename(&elsewhere, &objects).unwrap();
+    fixture.check().unwrap();
+
+    // Git fails, and that can be over in a moment.
+    let broken = git_dir.join("refs/heads/broken");
+    fs::write(&broken, format!("{}\n", "c0de".repeat(10))).unwrap();
+    assert!(!is_for_a_person("git rev-list "));
+    fs::remove_file(&broken).unwrap();
+    // A link to itself cannot be read, also by root. Git is silent about the first two.
+    fixture.git("sub", &["update-ref", "refs/heads/other", "HEAD"]);
+    // In the other format, everything is in there.
+    fs::create_dir(git_dir.join("reftable")).unwrap();
+    fs::write(git_dir.join("reftable/tables.list"), "").unwrap();
+    for name in [
+        "refs/heads/other",
+        "logs/refs/heads/other",
+        "reftable/tables.list",
+        "index",
+    ] {
+        let file = git_dir.join(name);
+        fs::rename(&file, &aside).unwrap();
+        symlink(file.file_name().unwrap(), &file).unwrap();
+        assert!(!is_for_a_person(name));
+        fs::remove_file(&file).unwrap();
+        fs::rename(&aside, &file).unwrap();
+        fixture.check().unwrap();
+    }
+    let index = git_dir.join("index");
+    fs::copy(&index, &aside).unwrap();
+    fs::write(&index, "broken").unwrap();
+    assert!(!is_for_a_person("git diff-index "));
+    fs::rename(&aside, &index).unwrap();
+
+    // Others can have the commit, but not every one of them can be asked.
+    fixture.on_a_branch("sub");
+    assert!(is_for_a_person("has the commit "));
+    let other = fixture.repo.path().join(".git/modules/sub");
+    let broken = other.join("refs/heads/broken");
+    fs::write(&broken, format!("{}\n", "c0de".repeat(10))).unwrap();
+    assert!(!is_for_a_person("; not every one was read: git rev-list "));
+    fs::remove_file(&broken).unwrap();
+    let modules = fixture.repo.path().join(".git/modules");
+    fs::rename(&modules, &aside).unwrap();
+    symlink("modules", &modules).unwrap();
+    assert!(!is_for_a_person("; not every one was read: "));
+    fs::remove_file(&modules).unwrap();
+    fs::rename(&aside, &modules).unwrap();
+    assert!(is_for_a_person("has the commit "));
+}
+
+/// The start of a task notes them, and a commit that they lead to is not lost.
+#[test]
+fn what_leads_to_no_commit_is_told_from_what_cannot_be_read() {
+    let fixture = Fixture::new();
+    let repository = fixture.git_dir_of("sub");
+    let head = fixture.git("sub", &["rev-parse", "HEAD"]);
+    let missing = "c0de".repeat(10);
+    let found = |before: &[&String]| {
+        let before: Vec<_> = before.iter().map(|&commit| commit.clone()).collect();
+        led_to(&before, &repository)
+    };
+    assert_eq!(found(&[]).unwrap(), HashSet::new());
+    assert_eq!(found(&[&missing]).unwrap(), HashSet::new());
+    let only_head = HashSet::from([head.clone()]);
+    assert_eq!(found(&[&missing, &head]).unwrap(), only_head);
+    fs::remove_file(repository.join("HEAD")).unwrap();
+    found(&[&head]).unwrap_err();
 }
 
 /// Git looks for `.git` in it first, and what is there can be another repository.

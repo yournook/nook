@@ -4,11 +4,13 @@ use std::collections::HashSet;
 use std::ffi::OsStr;
 use std::fmt;
 use std::fs;
+use std::io::ErrorKind;
 use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
+use super::entry::git_dir_of;
 use super::gone::is_gone;
 use super::protocol::{Ended, Problems};
 use super::remove_listed;
@@ -19,16 +21,20 @@ use crate::Error;
 use crate::bases::is_ancestor;
 use crate::branch::resolve_branch;
 use crate::error::describe;
-use crate::event::StateChanged;
+use crate::event::{StateChanged, WorktreePrepared};
 use crate::git::{git, listed, untracked_path};
 use crate::lock::ProjectLock;
-use crate::prepared::{self, made::is_below};
+use crate::prepared::{self, Comparison, made::is_below};
 use crate::start::unrecorded;
 use crate::store::EventStore;
 use crate::task::history::History;
 use crate::task::{Task, TaskId};
-use crate::task_git::TaskGit;
+use crate::task_git::{TaskGit, Uncommitted, read_if_exists};
 use crate::transition::Trigger;
+
+/// Why a worktree stays that Git does not take for one of the repository.
+pub(super) const NOT_ITS_WORKTREE: &str = "it is no longer a worktree of this repository, so nobody can tell what is not committed in \
+     it; delete the directory yourself if you need nothing in it";
 
 /// What [`clean`] did to the worktree and branch of a task.
 ///
@@ -210,9 +216,7 @@ fn remove_worktree_and_branch(
     let mut untracked_prepared = Vec::new();
     if !is_gone(&task.worktree).map_err(|why| cannot_be_read(&task.worktree, &why))? {
         // An agent can have put another repository in the place of its `.git`.
-        let why = "it is no longer a worktree of this repository, so nobody can tell what is not \
-                   committed in it; delete the directory yourself if you need nothing in it";
-        let gone = || not_removed(&task.worktree, why);
+        let gone = || not_removed(&task.worktree, NOT_ITS_WORKTREE);
         let git = git.insert(TaskGit::reopen_or(gone, repo, &task.worktree, index)?);
         let prepared = history.placed.as_ref();
         let unchanged =
@@ -300,17 +304,38 @@ pub(super) fn remove_worktree(
 /// Fails if the worktree of `git` or a submodule in it has uncommitted changes other than
 /// untracked files at or below `prepared`, the paths of what nook and the setup put there. Also
 /// fails if nobody can tell, as with a damaged submodule. Returns those untracked files.
+///
+/// The error is [`Error::Refused`] if a commit of Nook does not have one of the changes either,
+/// because it is in a submodule or outside the patterns of a sparse checkout. Any other change is
+/// in the next commit, also if somebody made it after the last one.
 pub(super) fn check_no_changes(
     git: &TaskGit,
     prepared: &HashSet<PathBuf>,
 ) -> Result<Vec<PathBuf>, Error> {
+    refuse_changes(git, git.uncommitted(), prepared, None)
+}
+
+/// Like [`check_no_changes`], but for what would still be there after a commit of what the index
+/// of `git` has. What was `placed` and cannot be read now is not certain to be a change.
+pub(super) fn check_nothing_remains(
+    git: &TaskGit,
+    prepared: &HashSet<PathBuf>,
+    placed: Option<&WorktreePrepared>,
+) -> Result<Vec<PathBuf>, Error> {
+    refuse_changes(git, git.uncommitted_after_commit(), prepared, placed)
+}
+
+fn refuse_changes(
+    git: &TaskGit,
+    found: Result<Uncommitted, Error>,
+    prepared: &HashSet<PathBuf>,
+    placed: Option<&WorktreePrepared>,
+) -> Result<Vec<PathBuf>, Error> {
     let worktree = git.worktree();
-    let found = git
-        .uncommitted()
-        .map_err(|error| not_removed(worktree, &describe(&error)))?;
+    let found = found.map_err(|error| not_removed(worktree, &describe(&error)))?;
     let mut ours = Vec::new();
     let mut changes = Vec::new();
-    for entry in found {
+    for entry in found.changes {
         match untracked_path(&entry) {
             Some(path) if is_below(prepared, path) => ours.push(path.to_path_buf()),
             _ => changes.push(entry),
@@ -319,12 +344,36 @@ pub(super) fn check_no_changes(
     if changes.is_empty() {
         return Ok(ours);
     }
-    Err(Error::other(format!(
-        "the worktree {} has uncommitted changes and was not removed:\n{}{}",
+    let why = git.why_not_committed(&changes);
+    let is_certain_in_submodule = |change: &String| {
+        // After two letters and a space.
+        let path = Path::new(change.get(3..).unwrap_or_default());
+        { found.submodules.iter() }.any(|submodule| path.starts_with(submodule))
+            && prepared::compare(placed, worktree, path) == Comparison::Edited
+            && can_be_read(worktree, change)
+    };
+    let needs_a_person = !why.is_empty() || changes.iter().any(is_certain_in_submodule);
+    let text = format!(
+        "the worktree {} has uncommitted changes and was not removed:\n{}{why}",
         worktree.display(),
-        listed(&changes),
-        git.why_not_committed(&changes)
-    )))
+        listed(&changes)
+    );
+    Err(if needs_a_person {
+        Error::refused(text)
+    } else {
+        Error::other(text)
+    })
+}
+
+/// Whether the file of `change`, an entry of [`STATUS`](crate::git::STATUS), can be read now or is
+/// gone. Git takes one that it cannot read for a changed one.
+pub(super) fn can_be_read(worktree: &Path, change: &str) -> bool {
+    // After two letters and a space.
+    let path = worktree.join(change.get(3..).unwrap_or_default());
+    match fs::symlink_metadata(&path) {
+        Ok(found) => !found.is_file() || read_if_exists(&path).is_ok(),
+        Err(error) => matches!(error.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory),
+    }
 }
 
 pub(super) fn not_removed(worktree: &Path, why: &str) -> Error {
@@ -355,7 +404,11 @@ pub(crate) fn branch_commit(repo: &Path, branch: &str) -> Result<Option<String>,
 /// Whether `git worktree list` has an entry with the task's branch and the
 /// task's stored worktree path.
 pub(crate) fn has_worktree(repo: &Path, task: &Task) -> Result<bool, Error> {
-    Ok(worktrees_on(repo, &task.branch)?.contains(&canonical(&task.worktree)))
+    if worktrees_on(repo, &task.branch)?.contains(&canonical(&task.worktree)) {
+        return Ok(true);
+    }
+    // It can have another branch. This fails if Git only could not read the entry.
+    is_listed(repo, &task.worktree).map(|_| false)
 }
 
 /// The worktrees in `git worktree list` that have the local branch `branch` checked out.
@@ -376,13 +429,29 @@ pub(crate) fn worktrees_on(repo: &Path, branch: &str) -> Result<Vec<PathBuf>, Er
 }
 
 /// Whether `git worktree list` has `worktree`, also if its directory is gone.
+///
+/// # Errors
+///
+/// Fails if git fails, or if it left out the worktree or could have, because it cannot read an
+/// entry.
 pub(super) fn is_listed(repo: &Path, worktree: &Path) -> Result<bool, Error> {
     let list = git(repo, ["worktree", "list", "--porcelain", "-z"]).bytes()?;
-    let worktree = canonical(worktree);
-    Ok(list
+    let path = canonical(worktree);
+    let is_listed = list
         .split(|&byte| byte == 0)
         .filter_map(|field| field.strip_prefix(b"worktree "))
-        .any(|path| canonical(Path::new(OsStr::from_bytes(path))) == worktree))
+        .any(|listed| canonical(Path::new(OsStr::from_bytes(listed))) == path);
+    if is_listed {
+        return Ok(true);
+    }
+    match git_dir_of(repo, worktree)? {
+        None => Ok(false),
+        Some(git_dir) => Err(Error::other(format!(
+            "Git could not read what {} says about the worktree {} just now",
+            git_dir.display(),
+            worktree.display()
+        ))),
+    }
 }
 
 /// Whether `git worktree list` has `worktree` as locked, also if its directory is gone. Git locks

@@ -250,6 +250,23 @@
         "detail": "the repository has no remote",
         "in_update": false
       },
+      "closing": {
+        "left": [
+          {
+            "pull_request": 40,
+            "rule": "issue_not_planned",
+            "issue": 52,
+            "by": null,
+            "why": "GitHub does not say who closed it",
+            "refused": false
+          }
+        ]
+      },
+      "dropped_by": {
+        "pull_request": 40,
+        "rule": "label",
+        "by": "mika"
+      },
       "issue": {
         "number": 52,
         "url": "https://github.com/yournook/app/issues/52",
@@ -590,6 +607,23 @@
         "detail": "the repository has no remote",
         "in_update": false
       },
+      "closing": {
+        "left": [
+          {
+            "pull_request": 40,
+            "rule": "issue_not_planned",
+            "issue": 52,
+            "by": null,
+            "why": "GitHub does not say who closed it",
+            "refused": false
+          }
+        ]
+      },
+      "dropped_by": {
+        "pull_request": 40,
+        "rule": "label",
+        "by": "mika"
+      },
       "issue": {
         "number": 52,
         "url": "https://github.com/yournook/app/issues/52",
@@ -727,6 +761,15 @@
 {
   "type": "no_room",
   "no_room": null
+}
+{
+  "type": "rules_put_off",
+  "tasks": [
+    {
+      "task": 7,
+      "why": "Nook could not drop the task yet, and tries again"
+    }
+  ]
 }
 {
   "type": "worktrees_disk",

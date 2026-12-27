@@ -10,9 +10,11 @@ use crate::earlier::event::samples::sample_conflict;
 use crate::event::{PullRequest, PushFailed, SignalKind, StartConflict};
 use crate::issue::Issue;
 use crate::issue::known::IssueRef;
+use crate::pull_request::closing::samples::{queued_and_closed, sample_label};
 use crate::pull_request::event::samples::{sample_pull_request, sample_push_failed, sample_status};
 use crate::pull_request::{
-    Mergeability, PullRequestCheckOutcome, PullRequestState, PullRequestStatus,
+    AppliedRule, CloseRule, Mergeability, PullRequestCheckOutcome, PullRequestState,
+    PullRequestStatus,
 };
 use crate::queue::Turn;
 use crate::retry::auto::samples::will_be_retried;
@@ -56,6 +58,45 @@ fn only_a_task_that_runs_or_needs_a_person_has_a_label() {
         let signals = [SignalKind::NoteLeft];
         assert_eq!(said(&task(state), &signals), (text.to_owned(), label));
     }
+}
+
+#[test]
+fn a_task_that_a_rule_dropped_names_the_rule_but_nobody() {
+    let label = sample_label();
+    let issue = AppliedRule {
+        rule: CloseRule::IssueNotPlanned { issue: 52 },
+        ..label.clone()
+    };
+    for (rule, why) in [
+        (
+            label,
+            "the pull request was closed and has the label `nook: wontfix`",
+        ),
+        (
+            issue,
+            "the pull request and this issue were closed, the issue as not planned",
+        ),
+    ] {
+        let dropped = Task {
+            dropped_by: Some(Box::new(rule)),
+            ..task(TaskState::Dropped)
+        };
+        let expected = format!("given up, because {why}");
+        assert_eq!(said(&dropped, &[]), (expected, None));
+    }
+}
+
+#[test]
+fn a_queued_task_whose_drop_was_refused_waits_for_a_person_and_not_for_its_turn() {
+    let [held, refused] = queued_and_closed();
+    let turn = "waits for its turn";
+    assert!(said(&held, &[]).0.starts_with(turn));
+    assert_eq!(said(&held, &[]).1, None);
+    let (text, label) = said(&refused, &[]);
+    let expected = "does not go on by itself\n\nIt waits for a person:\n- the pull request was \
+                    closed without a merge";
+    assert!(text.starts_with(expected), "{text}");
+    assert_eq!(label, Some(Label::NeedsReview));
 }
 
 #[test]

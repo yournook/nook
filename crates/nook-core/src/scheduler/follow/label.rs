@@ -51,6 +51,7 @@ impl Scheduler {
                 repo: &registered.git_dir,
                 store: this.open_store(&project)?,
                 log_tries: &mut HashMap::new(),
+                to_drop: Vec::new(),
             };
             let mut touched = BTreeSet::new();
             // The texts of new issues come one round later, some at a time. The limit is for
@@ -67,10 +68,7 @@ impl Scheduler {
             }
             let sync = round.store.issue_sync()?;
             let tasks = touched.into_iter().map(|id| round.store.task(id));
-            let mut tasks: Vec<Task> = tasks.collect::<Result<_, _>>()?;
-            let reasons = tasks.iter_mut();
-            let reasons = reasons.map(|task| (task.id, task.state, &mut task.reason));
-            this.tell_why_now(&project, reasons);
+            let tasks: Vec<Task> = tasks.collect::<Result<_, _>>()?;
             Ok((sync.unwrap_or_else(|| IssueSync::new(labels.task)), tasks))
         })
         .await

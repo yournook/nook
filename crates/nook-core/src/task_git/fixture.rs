@@ -103,7 +103,7 @@ impl Fixture {
     }
 
     pub(crate) fn changes(&self) -> Vec<String> {
-        let mut changes = self.git().uncommitted().unwrap();
+        let mut changes = self.git().uncommitted().unwrap().changes;
         changes.sort();
         changes
     }

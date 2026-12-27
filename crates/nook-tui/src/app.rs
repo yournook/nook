@@ -171,7 +171,8 @@ impl<K: Copy + PartialEq> Board<K> {
         // What only waits for a decision or an answer comes first, a pull request that
         // needs the user among it, then what failed a gate, and then what went wrong.
         columns[Group::NeedsYou.column()].sort_by_key(|(project, _, overview)| {
-            let waits = matches!(overview.state, TaskState::NeedsReview | TaskState::Waiting)
+            let waits = overview.state == TaskState::NeedsReview
+                || overview.state.is_pending()
                 || overview.waits_for_user()
                 || waits_on_pull_request(overview);
             (
@@ -532,12 +533,19 @@ impl App {
             && is_shown
             && !matches!(message, Response::Error { .. })
         {
+            let number = self.next_number();
+            let live = &self.spaces.shown().live;
             let is_about = |task| match message {
                 Response::Snapshot { .. } => true,
                 Response::Event(recorded) => recorded.task == task,
+                // The details say it too, and no event does.
+                Response::RulesPutOff { tasks } => {
+                    let now = tasks.iter().find(|put_off| put_off.task == task);
+                    let known = live.task(task).and_then(|task| task.rule_put_off.as_ref());
+                    now.map(|put_off| &put_off.why) != known
+                }
                 _ => false,
             };
-            let number = self.next_number();
             if let Some(details) = &mut self.details
                 && is_about(details.task)
             {

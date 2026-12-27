@@ -13,6 +13,7 @@ use crate::issue::Issue;
 use crate::limit::GateLimit;
 use crate::limit_wait::LimitStep;
 use crate::pattern::PathPattern;
+use crate::pull_request::AppliedRule;
 use crate::queue::Priority;
 use crate::reach::Reach;
 use crate::task::{TaskId, TaskState, TaskTitle};
@@ -140,6 +141,9 @@ pub struct StateChanged {
     /// that is finished says how the run ended.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub auto_retry: bool,
+    /// The rule about its closed pull request that dropped the task, if one did.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rule: Option<Box<AppliedRule>>,
     /// Whether the task waits for the end of `usage_limit` from this change on, Nook started this
     /// run by itself because a limit was over, or that run ended before its agent started.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -283,6 +287,7 @@ pub(crate) mod samples {
                     unused: None,
                     failure: None,
                     auto_retry: false,
+                    rule: None,
                     limit_step: None,
                 }),
             ),
@@ -326,6 +331,7 @@ pub(crate) mod samples {
                     unused: None,
                     failure: None,
                     auto_retry: false,
+                    rule: None,
                     limit_step: None,
                 }),
             ),
@@ -351,6 +357,7 @@ pub(crate) mod samples {
                     unused: None,
                     failure: None,
                     auto_retry: false,
+                    rule: None,
                     limit_step: None,
                 }),
             ),
@@ -379,6 +386,7 @@ pub(crate) mod samples {
                     unused: None,
                     failure: None,
                     auto_retry: false,
+                    rule: None,
                     limit_step: None,
                 }),
             ),
@@ -406,6 +414,7 @@ pub(crate) mod samples {
                     unused: None,
                     failure: None,
                     auto_retry: false,
+                    rule: None,
                     limit_step: None,
                 }),
             ),
@@ -433,6 +442,7 @@ pub(crate) mod samples {
                     unused: None,
                     failure: None,
                     auto_retry: false,
+                    rule: None,
                     limit_step: None,
                 }),
             ),
@@ -455,6 +465,7 @@ pub(crate) mod samples {
                     unused: None,
                     failure: None,
                     auto_retry: false,
+                    rule: None,
                     limit_step: None,
                 }),
             ),
@@ -477,6 +488,7 @@ pub(crate) mod samples {
                     unused: None,
                     failure: None,
                     auto_retry: false,
+                    rule: None,
                     limit_step: None,
                 }),
             ),
@@ -499,6 +511,7 @@ pub(crate) mod samples {
                     unused: None,
                     failure: None,
                     auto_retry: false,
+                    rule: None,
                     limit_step: None,
                 }),
             ),
@@ -526,6 +539,7 @@ pub(crate) mod samples {
                     unused: None,
                     failure: None,
                     auto_retry: false,
+                    rule: None,
                     limit_step: None,
                 }),
             ),
@@ -548,6 +562,7 @@ pub(crate) mod samples {
                     unused: None,
                     failure: None,
                     auto_retry: false,
+                    rule: None,
                     limit_step: None,
                 }),
             ),
@@ -570,6 +585,7 @@ pub(crate) mod samples {
                     unused: None,
                     failure: None,
                     auto_retry: false,
+                    rule: None,
                     limit_step: None,
                 }),
             ),

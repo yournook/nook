@@ -31,7 +31,8 @@ use crate::note::{self, LastMessage};
 use crate::operation;
 use crate::pattern::PathPattern;
 use crate::pull_request::{
-    self, CiRerun, Problem, PullRequestStatus, PullRequestUnreachable, Readiness,
+    self, CiRerun, DropRule, Problem, PullRequestStatus, PullRequestUnreachable, Readiness,
+    RuleReport,
 };
 use crate::queue::{Priority, Turn};
 use crate::reach::{Reach, ReposGiven};
@@ -189,6 +190,16 @@ pub struct TaskDetails {
     /// Each time that somebody had the checks of the pull request run again, oldest first.
     #[serde(default)]
     pub ci_reruns: Vec<CiRerun>,
+    /// What the rules did about a closed pull request, oldest first.
+    #[serde(default)]
+    pub closing_rules: Vec<RuleReport>,
+    /// The rules that can drop the task as long as nobody has decided about its closed pull
+    /// request, with those that Nook does not try again.
+    #[serde(default)]
+    pub drop_rules: Vec<DropRule>,
+    /// What keeps these rules from deciding now, if something does. Nook tries again.
+    #[serde(default)]
+    pub rule_put_off: Option<String>,
     /// Why Nook did not push the commit on its own, if it tried and failed.
     pub push_failed: Option<PushFailed>,
     /// Why the issue does not have the current state of the task, if Nook tried to write it
@@ -620,7 +631,8 @@ pub(crate) fn details_and<T>(
 
 /// Describes `task`, whose log directory is `logs`. `history` ends with its state. Only
 /// [`details`] says whether its issue could be written to, and only the
-/// [scheduler](crate::scheduler::Scheduler::task_details) whether it can be resumed.
+/// [scheduler](crate::scheduler::Scheduler::task_details) whether it can be resumed, and what keeps
+/// a rule from dropping it.
 pub(crate) fn describe(task: Task, logs: &Path, history: History) -> TaskDetails {
     let (runs, interactive) = (history.run(), history.talks());
     let began_again = history.began_again();
@@ -650,6 +662,9 @@ pub(crate) fn describe(task: Task, logs: &Path, history: History) -> TaskDetails
         pull_request_status: task.pull_request_status.clone(),
         pull_request_unreachable: task.pull_request_unreachable.clone(),
         ci_reruns: history.ci_reruns,
+        closing_rules: history.closing_rules,
+        drop_rules: task.drop_rules(),
+        rule_put_off: None,
         push_failed: task.push_failed.clone(),
         issue_write_failed: None,
         update_conflict: task.update_conflict.clone(),

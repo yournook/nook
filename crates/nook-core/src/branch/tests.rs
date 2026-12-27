@@ -1,8 +1,10 @@
+use std::fs;
+use std::os::unix::fs::symlink;
 use std::path::Path;
 
 use nook_test_support::{TempHome, TestRepo, git};
 
-use super::{BranchName, default_branch};
+use super::{BranchName, default_branch, resolve_branch};
 use crate::Error;
 use crate::issue::Issue;
 use crate::task::TaskId;
@@ -11,6 +13,40 @@ fn init_repo(dir: &Path) {
     let repo = TestRepo::init(dir);
     repo.write("README.md", "hello\n");
     repo.commit("initial commit");
+}
+
+#[test]
+fn a_branch_is_not_found_only_if_there_is_none() {
+    let home = TempHome::new();
+    let repo = TestRepo::init(home.path().join("repo"));
+    let commit = repo.write("file", "x\n").commit("one");
+    let is_missing = || {
+        let error = resolve_branch(repo.path(), "a/b").unwrap_err();
+        let is_missing = matches!(error, Error::BranchNotFound { .. });
+        (is_missing, error.to_string())
+    };
+    assert!(is_missing().0);
+    // Nobody can have a branch of such a name, and that is as certain.
+    for name in ["main/x", "a..b", "no such", "main^"] {
+        let error = resolve_branch(repo.path(), name).unwrap_err();
+        let is_missing = matches!(error, Error::BranchNotFound { .. });
+        assert!(is_missing, "{name}: {error}");
+    }
+    repo.git(&["branch", "a/b"]);
+    let found = resolve_branch(repo.path(), "a/b").unwrap();
+    assert_eq!(found, commit);
+
+    // A link to itself cannot be read, also by root.
+    let name = repo.path().join(".git/refs/heads/a/b");
+    fs::remove_file(&name).unwrap();
+    symlink("b", &name).unwrap();
+    let (is_gone, why) = is_missing();
+    assert!(!is_gone && why.contains("show-ref"), "{why}");
+
+    fs::remove_file(&name).unwrap();
+    fs::write(&name, repo.git(&["rev-parse", "HEAD^{tree}"]) + "\n").unwrap();
+    let (is_gone, why) = is_missing();
+    assert!(!is_gone && why.contains("cannot read its commit"), "{why}");
 }
 
 #[test]

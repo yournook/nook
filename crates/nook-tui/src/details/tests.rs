@@ -1224,11 +1224,12 @@ fn the_details_of_a_failed_task_say_what_became_of_its_retries() {
         ..failed_with_retries(2, None)
     });
     assert_eq!(more, format!("{failed} · retries: 2 of 2"));
-    let (more, _) = status(Task {
+    let (more, next) = status(Task {
         state: TaskState::Queued,
         ..failed_with_retries(2, None)
     });
     assert_eq!(more, failed);
+    assert_eq!(next, "next: the agent");
 }
 
 #[test]

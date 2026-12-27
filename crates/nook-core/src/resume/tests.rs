@@ -11,7 +11,7 @@ use crate::account::Accounts;
 use crate::config::Agent;
 use crate::config::event::samples::sample_config;
 use crate::environment::Environment;
-use crate::event::{AccountUsed, AgentPrompted, Event, ProcessGroupStarted, Retry, StateChanged};
+use crate::event::{AccountUsed, AgentPrompted, AgentStarted, Event, Retry, StateChanged};
 use crate::paths::NookDir;
 use crate::prompt::LONGEST_TEXT;
 use crate::pull_request::event::samples::{sample_pull_request, sample_status};
@@ -220,11 +220,7 @@ fn told(lost: &[&str], trigger: Trigger, prompt: Option<&str>) -> String {
             prompt: "First".to_owned(),
             anew_because: None,
         }),
-        Event::ProcessGroupStarted(ProcessGroupStarted {
-            pgid: 7,
-            boot_id: "b007".to_owned(),
-            beside: None,
-        }),
+        Event::AgentStarted(AgentStarted { pgid: 7 }),
         Event::StateChanged(step(TaskState::Running, Trigger::AgentFailed)),
     ];
     for prompt in lost {

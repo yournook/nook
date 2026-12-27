@@ -19,8 +19,6 @@
 
 use std::collections::{BTreeSet, HashSet};
 use std::ffi::OsStr;
-use std::fs;
-use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
 use super::clean::{can_be_read, check_nothing_remains, not_removed};
@@ -137,13 +135,10 @@ impl Inventory<'_> {
     fn check_made_repositories(&self) -> Result<Vec<PathBuf>, Error> {
         let mut made = Vec::new();
         for dir in self.left_out.directories() {
-            let pointer = self.git.worktree().join(dir).join(".git");
-            match fs::symlink_metadata(&pointer) {
-                Ok(_) => made.push(dir.clone()),
-                // It is no repository, or something else is in its place, which counts by itself.
-                Err(error)
-                    if matches!(error.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory) => {}
-                Err(error) => return Err(file_error(&pointer, &error)),
+            // Without it, it is no repository, or something else is in its place, which counts by
+            // itself.
+            if !self.git.is_gone(&dir.join(".git"))? {
+                made.push(dir.clone());
             }
         }
         for repository in &made {

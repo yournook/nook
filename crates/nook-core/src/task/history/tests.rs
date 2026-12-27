@@ -21,6 +21,7 @@ use crate::fix::Fault;
 use crate::operation::{Operation, Refusal};
 use crate::reach::event::samples::{sample_changed, sample_repos};
 use crate::reach::{RepoChanged, ReposCompared};
+use crate::recovery::event::Leader;
 use crate::status::LAST_REFUSED;
 use crate::store::fixture::{created, recorded};
 use crate::task::{TaskId, TaskState};
@@ -45,37 +46,46 @@ fn ended(name: &str, outcome: CheckOutcome, exit_code: Option<i32>) -> Event {
     })
 }
 
-/// After a while, the ID of the group of an earlier run can be that of another program, which
-/// nobody may stop or wait for.
-#[test]
-fn a_process_group_is_known_until_the_next_run_begins() {
-    let started = ProcessGroupStarted {
-        pgid: 7,
-        boot_id: "a boot".to_owned(),
-        beside: None,
+fn group(pgid: u32) -> ProcessGroupStarted {
+    let leader = Leader {
+        pgid,
+        started: None,
+        mark: None,
     };
+    ProcessGroupStarted::new(leader, "a boot".to_owned(), None)
+}
+
+/// After a while, the ID of the group of an earlier run can be that of another program, which
+/// nobody may stop or wait for. A task whose step could not be stopped is an Error.
+#[test]
+fn a_process_group_is_known_until_its_step_has_ended_or_after_an_error_until_the_next_run() {
+    let find = |events: &[Event]| history(events.to_vec()).process_group;
     let mut events = vec![Event::TaskCreated(created("nook/1"))];
-    events.push(Event::ProcessGroupStarted(started.clone()));
-    for (from, trigger, is_known) in [
-        (TaskState::Preparing, Trigger::PreparationSucceeded, true),
-        (TaskState::Running, Trigger::AgentFailed, true),
-        (TaskState::Error, Trigger::Retry, false),
+    for (pgid, from, trigger, is_known) in [
+        (
+            7,
+            TaskState::Preparing,
+            Trigger::PreparationSucceeded,
+            false,
+        ),
+        (8, TaskState::Running, Trigger::AgentSucceeded, false),
+        (9, TaskState::Verifying, Trigger::CheckNotStarted, true),
     ] {
+        events.push(Event::ProcessGroupStarted(group(pgid)));
+        assert_eq!(find(&events), Some(group(pgid)));
         events.push(Event::StateChanged(changed(from, trigger)));
-        let found = history(events.clone()).process_group;
-        assert_eq!(found, is_known.then(|| started.clone()), "{trigger}");
+        let expected = is_known.then(|| group(pgid));
+        assert_eq!(find(&events), expected, "{trigger}");
     }
+    let retry = changed(TaskState::Error, Trigger::Retry);
+    events.push(Event::StateChanged(retry));
+    assert_eq!(find(&events), None);
 }
 
 /// Whatever the run before a conversation left can still run after that, if nothing happened in
 /// it.
 #[test]
 fn a_process_group_is_known_again_after_a_conversation_in_which_nothing_happened() {
-    let group = |pgid| ProcessGroupStarted {
-        pgid,
-        boot_id: "a boot".to_owned(),
-        beside: None,
-    };
     let failed = changed(TaskState::Preparing, Trigger::PreparationFailed);
     let mut events = vec![
         Event::TaskCreated(created("nook/1")),
@@ -800,11 +810,7 @@ fn reads_others() -> Vec<Event> {
 }
 
 fn started(pgid: u32) -> Event {
-    Event::ProcessGroupStarted(ProcessGroupStarted {
-        pgid,
-        boot_id: "a boot".to_owned(),
-        beside: None,
-    })
+    Event::ProcessGroupStarted(group(pgid))
 }
 
 fn compared(changed: Vec<RepoChanged>) -> Event {

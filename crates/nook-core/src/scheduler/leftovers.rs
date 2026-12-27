@@ -104,6 +104,7 @@ impl Scheduler {
         let snapshot = snapshot
             .inspect_err(|error| tracing::warn!(%error, "could not list the processes"))
             .ok();
+        let mut looked_at = BTreeSet::new();
         for Done {
             project,
             task,
@@ -138,6 +139,10 @@ impl Scheduler {
                 let error = describe(&error);
                 tracing::warn!(%project, task = %id, error, "could not remove what a task left");
             }
+            looked_at.insert(project);
+        }
+        for project in looked_at {
+            self.look_at_kept(project);
         }
     }
 

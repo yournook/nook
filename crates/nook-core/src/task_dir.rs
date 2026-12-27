@@ -8,10 +8,14 @@
 //! The [trials](crate::trial) of a project share such a directory, in which each has one of its
 //! own. It is not in that of the trial, because it can have to stay longer.
 
-use std::ffi::CStr;
+pub(crate) mod trash;
+
+use std::collections::BTreeSet;
+use std::ffi::{CStr, OsStr};
 use std::fmt;
 use std::fs;
 use std::io::{self, Write};
+use std::os::unix::ffi::OsStrExt as _;
 use std::path::{Path, PathBuf};
 
 use rustix::fs::CWD;
@@ -128,6 +132,10 @@ fn write_new(path: &Path, contents: &[u8]) -> io::Result<()> {
 ///
 /// If something cannot be deleted, the rest goes all the same. The mark goes last, so it is still
 /// there then, also if Nook is killed meanwhile, and the next call goes on.
+///
+/// What Nook has moved there out of the worktree goes only if it is [cleared](trash). The rest
+/// moves to where nothing deletes it, or stays with the mark if it cannot be moved. The caller holds
+/// the [`ProjectLock`](crate::lock::ProjectLock) of the project, so nobody decides about it now.
 pub(crate) fn remove(nook: &NookDir, project: &ProjectName, whose: Whose) -> Option<Deletion> {
     let dir = whose.dir(nook, project);
     let mut deletion = Deletion::default();
@@ -143,11 +151,65 @@ pub(crate) fn remove(nook: &NookDir, project: &ProjectName, whose: Whose) -> Opt
     if !names(&dir, project, whose) {
         return None;
     }
-    deletion.delete_others(&dir, MARK_ENTRY);
+    match trash::settle_all(&dir, &mut deletion) {
+        Ok(stuck) => {
+            for (name, error) in &stuck {
+                deletion.keep(&dir.join(OsStr::from_bytes(name.to_bytes())), *error);
+            }
+            let stuck = stuck.iter().map(|(name, _)| &**name);
+            let stay: Vec<&CStr> = stuck.chain([MARK_ENTRY]).collect();
+            deletion.delete_others(&dir, &stay);
+        }
+        Err(error) => deletion.keep(&dir, error),
+    }
     if deletion.left().is_none() {
         deletion.delete(&dir);
     }
     Some(deletion)
+}
+
+/// What Nook has moved out of a worktree of `whose` and never deletes, as far as a person has not
+/// moved it away or deleted it. What Nook still decides about is not in it.
+pub(crate) fn kept(nook: &NookDir, project: &ProjectName, whose: Whose) -> Vec<PathBuf> {
+    let dir = whose.dir(nook, project);
+    let mut all = trash::all_kept(&dir);
+    all.extend(trash::all_stuck(&dir));
+    all
+}
+
+/// What is [`kept`] of each task of `project`, if it is any, ordered by ID.
+pub(crate) fn kept_of_all(nook: &NookDir, project: &ProjectName) -> Vec<(TaskId, Vec<PathBuf>)> {
+    // Without this directory, no task has ever had one. If it cannot be read, no task can run.
+    let entries = fs::read_dir(nook.tmp().join(project.as_str()));
+    let names = entries.into_iter().flatten().flatten();
+    let ids = names.filter_map(|entry| {
+        let name = entry.file_name().into_string().ok()?;
+        name.strip_suffix(".kept").unwrap_or(&name).parse().ok()
+    });
+    let ids: BTreeSet<TaskId> = ids.collect();
+    let all = { ids.into_iter() }.map(|id| (id, kept(nook, project, id.into())));
+    all.filter(|(_, kept)| !kept.is_empty()).collect()
+}
+
+/// Does with what Nook has moved out of a worktree of `whose` what [`remove`] does, also if the
+/// directory has to stay longer. Returns everything that a person has to look at: what is kept, and
+/// each directory with something that could not be moved there. Under the same lock as [`remove`].
+pub(crate) fn settle(nook: &NookDir, project: &ProjectName, whose: Whose) -> Vec<PathBuf> {
+    let dir = whose.dir(nook, project);
+    let mut stuck = Vec::new();
+    let _ = make_writable(CWD, &dir);
+    // `remove` says what cannot be deleted or listed, and deletes nothing then.
+    if names(&dir, project, whose)
+        && let Ok(found) = trash::settle_all(&dir, &mut Deletion::default())
+    {
+        let paths = found
+            .iter()
+            .map(|(name, _)| OsStr::from_bytes(name.to_bytes()));
+        stuck.extend(paths.map(|name| dir.join(name)));
+    }
+    let mut all = trash::all_kept(&dir);
+    all.append(&mut stuck);
+    all
 }
 
 /// Moves `dir`, which could not be deleted, into the directory of a task, so that its path is free

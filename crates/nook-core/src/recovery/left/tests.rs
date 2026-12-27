@@ -12,10 +12,10 @@ use super::{Left, MAX_RESTARTS};
 use crate::Error;
 use crate::config::Failure;
 use crate::event::{
-    BuiltOn, CommitRecorded, DiffSummary, Event, HeardOfRefs, ProcessGroupStarted, RefChange,
-    RefsChanged, StateChanged, TaskCreated, Update,
+    AgentStarted, BuiltOn, CommitRecorded, DiffSummary, Event, HeardOfRefs, ProcessGroupStarted,
+    RefChange, RefsChanged, StateChanged, TaskCreated, Update,
 };
-use crate::limit_wait::NoResume;
+use crate::limit_wait::{LimitStep, NoResume};
 use crate::paths::NookDir;
 use crate::project::ProjectName;
 use crate::reach::LIMIT;
@@ -152,6 +152,10 @@ impl Fixture {
             pgid: 1,
             boot_id: "another boot".to_owned(),
             beside: None,
+            leader_started: None,
+            beside_started: None,
+            mark: None,
+            beside_mark: None,
         };
         self.store.record_process_group(self.id, started).unwrap();
     }
@@ -553,11 +557,48 @@ fn a_resume_waits_for_a_person_if_nook_cannot_know_that_another_one_is_safe() {
     }
 }
 
+/// Its group is recorded while the command still waits, and the end of the daemon ends that.
+#[test]
+fn a_resume_whose_daemon_died_before_the_command_of_the_agent_ran_is_tried_again() {
+    let mut left = resuming(TaskState::Running);
+    left.record_process();
+    let ended = left.settle();
+    assert_eq!((ended.failure, &*ended.reason), (None, NOT_KNOWN));
+    assert!(left.task().next_start().is_some());
+}
+
+/// The store can have failed just when the agent began.
+#[test]
+fn an_agent_whose_end_says_that_it_ran_counts_as_started_also_if_that_was_not_recorded() {
+    let mut failed = resuming(TaskState::Running);
+    failed.keep_end(Trigger::AgentFailed, Some(Failure::Agent));
+    let ended = failed.settle();
+    assert_eq!(
+        (ended.failure, ended.limit_step),
+        (Some(Failure::Agent), None)
+    );
+
+    let mut succeeded = resuming(TaskState::Running);
+    succeeded.keep_end(Trigger::AgentSucceeded, None);
+    let ended = succeeded.settle();
+    assert_eq!(
+        (ended.failure, ended.limit_step),
+        (Some(Failure::Agent), None)
+    );
+
+    // It waits because of what this agent said, and not because of the limit before.
+    let mut limited = resuming(TaskState::Running);
+    limited.keep_limit();
+    assert_eq!(limited.settle().limit_step, Some(LimitStep::Waits));
+}
+
 #[test]
 fn only_a_resume_after_a_limit_whose_agent_never_started_is_tried_again() {
     // The agent started, so it failed like any other.
     let mut ran = resuming(TaskState::Running);
     ran.record_process();
+    let started = AgentStarted { pgid: 1 };
+    ran.store.record_agent_started(ran.id, started).unwrap();
     let ended = ran.settle();
     assert_eq!(ended.failure, Some(Failure::Agent));
     assert_eq!(ran.task().next_start(), None);

@@ -258,6 +258,20 @@ async fn an_ignored_copy_that_cannot_be_read_only_puts_the_drop_off() {
     fixture.assert_goes().await;
 }
 
+/// A later try would only find out the same.
+#[tokio::test]
+async fn what_keeps_the_worktree_for_certain_counts_also_if_a_copy_cannot_be_read() {
+    let mut fixture = Fixture::closed_with_worktree(COPIES).await;
+    let copy = fixture.path(".env");
+    let allow = |mode| fs::set_permissions(&copy, fs::Permissions::from_mode(mode)).unwrap();
+    allow(0o000);
+    fixture.git_in(".", &["worktree", "lock", "."]);
+
+    fixture.assert_refused("it is locked").await;
+
+    allow(0o600);
+}
+
 /// Changes something in the worktree, and returns what the reason has to name.
 type Changes = fn(&Fixture) -> String;
 
@@ -528,6 +542,19 @@ async fn a_file_in_a_clone_of_the_setup_that_cannot_be_read_only_puts_the_drop_o
     fixture.label();
     fixture.assert_put_off(" M lib/file").await;
     allow(0o644);
+    fixture.assert_goes().await;
+}
+
+/// Nobody can tell whether it is still a repository.
+#[tokio::test]
+async fn a_clone_of_the_setup_that_cannot_be_entered_only_puts_the_drop_off() {
+    let mut fixture = Fixture::closed_with_worktree(CLONES).await;
+    let clone = fixture.path("lib");
+    let allow = |mode| fs::set_permissions(&clone, fs::Permissions::from_mode(mode)).unwrap();
+    allow(0o000);
+    fixture.label();
+    fixture.assert_put_off("lib: Permission denied").await;
+    allow(0o755);
     fixture.assert_goes().await;
 }
 

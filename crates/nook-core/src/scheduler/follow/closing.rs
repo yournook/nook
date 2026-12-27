@@ -19,7 +19,7 @@ use crate::lock::ProjectLock;
 use crate::project::ProjectName;
 use crate::pull_request::closing::{self as rules, Asked, Heard, Verdict};
 use crate::pull_request::{self, AppliedRule};
-use crate::scheduler::{Pushing, QueuePause, Scheduler};
+use crate::scheduler::{Pushing, Scheduler};
 use crate::task::{Task, TaskId};
 use crate::worktree;
 
@@ -247,16 +247,10 @@ impl Scheduler {
             }
             pushing => pushing?,
         };
-        let place = worktree::Place {
-            lock: &self.0.nook.project_lock(project),
-            repo: &registered.git_dir,
-            index: self.0.nook.task_index(project, id),
-            loaded: &loaded,
-            teardown: self.teardown(project, id, &loaded),
-        };
+        let lock = self.0.nook.project_lock(project);
         let dropped = {
             // Held until the new state is recorded, as when a person drops it.
-            let Some(_lock) = ProjectLock::try_acquire(place.lock)? else {
+            let Some(_lock) = ProjectLock::try_acquire(&lock)? else {
                 let with = "Nook is making or removing another worktree of the project";
                 return Ok(Tried::Busy(with));
             };
@@ -264,8 +258,16 @@ impl Scheduler {
             if !self.is_over(project, id)? {
                 return Ok(Tried::Busy("the last run of the task is not over yet"));
             }
-            let _pause = QueuePause::new(self, project);
-            worktree::drop_by_rule(&mut store, &place, id, rule)
+            self.closing(project, id, &loaded, |teardown| {
+                let place = worktree::Place {
+                    lock: &lock,
+                    repo: &registered.git_dir,
+                    index: self.0.nook.task_index(project, id),
+                    loaded: &loaded,
+                    teardown,
+                };
+                worktree::drop_by_rule(&mut store, &place, id, rule)
+            })
         };
         self.after_closing(project, matches!(dropped, Ok(Some(_))));
         if let Some(ended) = dropped? {

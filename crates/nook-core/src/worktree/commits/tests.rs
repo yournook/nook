@@ -63,7 +63,8 @@ fn a_commit_is_lost_if_only_a_detached_head_ever_had_it() {
     let first = fixture.commit("first");
     let second = fixture.commit("second");
     for _ in 0..2 {
-        assert_eq!(fixture.look().unwrap(), [&*second, &*first]);
+        // Whoever keeps this one keeps the first one too.
+        assert_eq!(fixture.look().unwrap(), [&*second]);
         fixture.git(&["checkout", "-q", "task"]);
     }
     fixture.git(&["branch", "kept", &first]);
@@ -312,6 +313,63 @@ fn a_damaged_note_does_not_hide_the_commits_that_only_the_git_directory_names() 
     names(put_aside(&git_dir, &common_dir).unwrap_err(), &all[1..]);
 }
 
+/// The rest can be as many as somebody made.
+#[test]
+fn a_commit_that_is_lost_is_named_however_many_others_are() {
+    let fixture = Fixture::new();
+    let made = ["commit-tree", "HEAD^{tree}", "-m", "older"];
+    let older = fixture.git(&made);
+    fixture.git(&["update-ref", "refs/worktree/own", &older]);
+    fixture.git(&["checkout", "-q", "--detach"]);
+    let mut newest = String::new();
+    for number in 0..12 {
+        newest = fixture.commit(&number.to_string());
+    }
+    fixture.git(&["checkout", "-q", "task"]);
+    let expected = BTreeSet::from([older.clone(), newest.clone()]);
+    let lost: BTreeSet<_> = fixture.look().unwrap().into_iter().collect();
+    assert_eq!(lost, expected);
+
+    let [git_dir, common_dir] = fixture.dirs();
+    fs::write(git_dir.join("MERGE_AUTOSTASH"), "").unwrap();
+    let damaged = [
+        fixture.look().unwrap_err(),
+        put_aside(&git_dir, &common_dir).unwrap_err(),
+    ];
+    for error in damaged.map(|error| error.to_string()) {
+        assert!(error.contains(&older) && error.contains(&newest), "{error}");
+    }
+}
+
+/// What damaged the note can have damaged a ref too.
+#[test]
+fn a_damaged_note_is_named_also_if_nobody_can_tell_what_else_would_be_lost() {
+    let fixture = Fixture::new();
+    let [git_dir, common_dir] = fixture.dirs();
+    let note = git_dir.join("MERGE_AUTOSTASH");
+    fs::write(&note, "").unwrap();
+    // Instead of a directory.
+    let refs = git_dir.join("refs");
+    let _ = fs::remove_dir_all(&refs);
+    symlink("refs", &refs).unwrap();
+    for error in [
+        fixture.look().unwrap_err(),
+        put_aside(&git_dir, &common_dir).unwrap_err(),
+    ] {
+        assert!(matches!(error, Error::Refused { .. }), "{error}");
+        let error = error.to_string();
+        let file = format!("the file {} is empty or damaged", note.display());
+        assert!(error.starts_with(&file), "{error}");
+        assert!(error.contains("which could not be listed ("), "{error}");
+        assert!(error.contains(&refs.display().to_string()), "{error}");
+        assert!(error.ends_with("and then delete the file"), "{error}");
+    }
+    // Without a damaged one, it is the error itself.
+    fs::remove_file(&note).unwrap();
+    let error = fixture.look().unwrap_err();
+    assert!(!matches!(error, Error::Refused { .. }), "{error}");
+}
+
 /// The next try can read it.
 #[test]
 fn a_note_of_git_that_cannot_be_read_is_an_error() {
@@ -391,7 +449,10 @@ fn what_is_not_finished_is_named_until_it_ends() {
     fs::remove_dir(git_dir.join("sequencer")).unwrap();
     assert_eq!(unfinished(&git_dir).unwrap(), Some("bisect"));
     symlink("loop", git_dir.join("loop")).unwrap();
-    assert!(unfinished(&git_dir.join("loop")).is_err());
+    // Git could not say which file it is.
+    let unread = unfinished(&git_dir.join("loop")).unwrap_err().to_string();
+    let first = git_dir.join("loop").join(UNFINISHED[0].0);
+    assert!(unread.contains(&first.display().to_string()), "{unread}");
 }
 
 /// In this format, no ref is a file. Git has it since 2.45, so an older one has nothing to test.

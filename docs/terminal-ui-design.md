@@ -234,6 +234,8 @@ In 80 columns, with the group folded:
 - The first row says `group of 2` in `dim` after the name of the group. The title of a dialog names the project after `·`: `Drop task 18 · app?`.
 - Without a group, the list looks as it does without this feature.
 
+The dialog of a project says [what its worktrees take on the disk](terminal-ui/disk.md) below the folder. The row and an empty one below it are there before the daemon answers, so that nothing moves. A narrow dialog can need a third row for the age. The list of projects and the board do not say it, because it is no reason to act on a task.
+
 ## An open task
 
 ![The details of a task in dark colors: the list at the left, a diff at the right, and the actions below](images/terminal-ui/task-details-dark.png)

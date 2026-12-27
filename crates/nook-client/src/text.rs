@@ -9,7 +9,8 @@ use std::iter;
 use std::time::SystemTime;
 
 use nook_core::activity::Activity;
-use nook_core::event::MadeEntry;
+use nook_core::disk_use::{DiskUse, ProjectDiskUse};
+use nook_core::event::{LeftProcess, MadeEntry};
 use nook_core::next_start::{NextStart, StartReason};
 use nook_core::text::is_invisible;
 pub use nook_core::text::{lines, one_line};
@@ -22,9 +23,26 @@ pub const WAITS_FOR_YOU: &str = "waits for you";
 /// What is said of a step that left something running, if its processes are not known.
 pub const NOT_FOUND: &str = "something that Nook could not find";
 
+/// The command of a process that a step left running. Without its start, nobody can tell it from a
+/// later one with its ID, and it was maybe never of the step, so it says that.
+#[must_use]
+pub fn left_command(process: &LeftProcess) -> String {
+    let command = one_line(&process.command);
+    if process.started.is_some() {
+        command
+    } else {
+        format!("{command} (may be another program)")
+    }
+}
+
 /// What can be done about what the setup of a task made.
 pub const MADE_ADVICE: &str = "Git does not ignore this. To make it, add these lines to the \
                                .gitignore in the root of the repository.";
+
+/// What can be done about the output that Nook moved out of a worktree and kept.
+pub const KEPT_ADVICE: &str = "Nook moved this out of the worktree and cannot tell whether you \
+                               need it, for example because a Git repository was made in it. Move \
+                               what you need to another place, and delete the rest. Nook never does.";
 
 /// Until when `made` is no part of the change.
 #[must_use]
@@ -47,6 +65,29 @@ pub fn age(since: SystemTime, now: SystemTime) -> String {
         3600..86400 => format!("{}h", seconds / 3600),
         _ => format!("{}d", seconds / 86400),
     }
+}
+
+/// What a worktree takes on the disk and how old that number is, such as
+/// `6.1 GB, up to 5.8 GB can go, 3m ago`.
+#[must_use]
+pub fn disk_use(disk: &DiskUse, now: SystemTime) -> String {
+    format!("{}, {} ago", disk.describe(), age(disk.measured_at, now))
+}
+
+/// The same for all worktrees of a project, such as
+/// `41 GB in 8 worktrees, up to 38 GB can go, the oldest 3h ago`.
+#[must_use]
+pub fn project_disk_use(disk: &ProjectDiskUse, now: SystemTime) -> String {
+    let said = disk.describe();
+    let Some(oldest) = disk.oldest_measured_at else {
+        return said;
+    };
+    let which = if disk.worktrees > 1 {
+        "the oldest "
+    } else {
+        ""
+    };
+    format!("{said}, {which}{} ago", age(oldest, now))
 }
 
 /// How long what does `activity` has given no sign, such as `quiet 4m`, once that is long

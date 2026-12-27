@@ -7,7 +7,8 @@ use crate::prompt::NewPrompt;
 use crate::requests::AskedBy;
 use crate::scheduler::follow::Round;
 
-const MINE: &str = "echo mine | tee \"$home/said\" > code";
+const MINE: &str = r#"echo mine > code
+cp code "$home/said.$$" && mv "$home/said.$$" "$home/said""#;
 
 /// [`OLD`] after a stranger changed the text, to which nobody has agreed.
 const THEIRS: LabeledIssue = of_a_stranger(NEW);

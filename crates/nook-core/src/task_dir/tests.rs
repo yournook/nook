@@ -89,6 +89,65 @@ fn what_does_not_have_the_mark_of_the_task_stays() {
     assert!(fixture.remove(), "the next run marks it again");
 }
 
+#[test]
+fn what_nook_moved_out_of_the_worktree_goes_only_if_nobody_needs_it() {
+    let fixture = Fixture::new();
+    let whose = Whose::Task(fixture.id);
+    let settle = || settle(&fixture.nook, &fixture.project, whose);
+    let kept = || kept(&fixture.nook, &fixture.project, whose);
+    let make = |path: &Path| fs::create_dir_all(path.join("tool")).unwrap();
+    let dir = fixture.create();
+    make(&dir.join(".nook-reclaimed-0/0.cleared"));
+    make(&dir.join(".nook-reclaimed-0/1"));
+
+    assert!(fixture.remove());
+
+    assert!(!dir.exists());
+    let of_the_project = dir.parent().unwrap();
+    let place = of_the_project.join("7.kept/1");
+    assert!(place.join("tool").exists());
+    assert_eq!(kept(), [&*place]);
+    assert_eq!(settle(), [&*place]);
+    let of_all = || kept_of_all(&fixture.nook, &fixture.project);
+    assert_eq!(of_all(), [(fixture.id, vec![place.clone()])]);
+
+    // It cannot be moved there, so it stays where it is, with the mark.
+    fs::remove_dir_all(of_the_project.join("7.kept")).unwrap();
+    fs::write(of_the_project.join("7.kept"), "x").unwrap();
+    fixture.create();
+    let stuck = dir.join(".nook-reclaimed-1");
+    make(&stuck.join("0"));
+    fs::write(dir.join("other"), "x").unwrap();
+    assert_eq!(settle(), [of_the_project.join("7.kept"), stuck.clone()]);
+    assert!(!fixture.remove());
+    let named = stuck.join("0.stuck");
+    assert!(named.join("tool").exists() && !dir.join("other").exists());
+    assert_eq!(kept(), [of_the_project.join("7.kept"), named.clone()]);
+    assert!(names(&dir, &fixture.project, whose));
+    // The other task has only what nobody keeps, and the last name is of none.
+    let first = TaskId::new(3).unwrap();
+    make(&of_the_project.join("3.kept/2"));
+    make(&of_the_project.join("9"));
+    make(&of_the_project.join("trial.kept/1"));
+    let of_first = vec![of_the_project.join("3.kept/2")];
+    assert_eq!(of_all(), [(first, of_first), (fixture.id, kept())]);
+    let none = "none".parse().unwrap();
+    assert_eq!(kept_of_all(&fixture.nook, &none), []);
+
+    // Nobody can say whose it is without the mark.
+    fs::remove_file(of_the_project.join("7.kept")).unwrap();
+    let mark = fs::read(dir.join(MARK)).unwrap();
+    fs::remove_file(dir.join(MARK)).unwrap();
+    assert_eq!(settle(), Vec::<PathBuf>::new());
+    assert!(named.join("tool").exists());
+
+    fs::write(dir.join(MARK), mark).unwrap();
+    // The directory itself stays if something else needs it.
+    assert_eq!(settle(), [place]);
+    assert!(!stuck.exists() && dir.exists());
+    assert!(fixture.remove());
+}
+
 /// The agent can have deleted the directory, and nobody can say whose one without a mark is.
 #[test]
 fn the_configuration_for_git_goes_whatever_became_of_the_directory_and_only_for_this_task() {

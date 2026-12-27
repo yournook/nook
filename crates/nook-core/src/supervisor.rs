@@ -10,21 +10,25 @@
 //! killed.
 
 use std::collections::HashMap;
-use std::io;
+use std::io::{self, PipeReader};
+use std::path::{Path, PathBuf};
 use std::process::ExitStatus;
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use pty_process::Pts;
 use rustix::io::Errno;
 use rustix::process::{Pid, Signal, kill_process_group, test_kill_process_group};
-use tokio::process::Command;
+use tokio::process::{Child, Command};
 use tokio::sync::{oneshot, watch};
 use tokio::task::spawn_blocking;
-use tokio::time::{Instant, sleep};
+use tokio::time::{Instant, sleep, timeout};
 
 use crate::Error;
+use crate::launch::program::Program;
+use crate::launch::{self, Launch, Output, not_started};
 use crate::left::Trace;
+use crate::paths::NookDir;
 use crate::room::Room;
 use crate::spawn;
 
@@ -34,6 +38,18 @@ pub(crate) const GRACE: Duration = Duration::from_secs(5);
 
 /// How long to wait for a group to be gone after `SIGKILL`.
 pub(crate) const KILL_DEADLINE: Duration = Duration::from_secs(5);
+
+/// The longest that it takes to stop a group and what is left of its session, see [`terminate`].
+const LONGEST_STOP: Duration = GRACE.saturating_add(KILL_DEADLINE.saturating_mul(2));
+
+/// How long a leader is kept that proves whose its group is, while others are in a group that is being
+/// stopped.
+///
+/// Whoever stops the group usually sends SIGTERM at the same moment as this begins. The leader must not
+/// end before the others get SIGKILL: if the daemon died right then, the next one could not prove the
+/// group anymore. So this is longer than [`LONGEST_STOP`], with room for the lists of the processes on
+/// a slow machine, which can come on top of that.
+const LEADER_STAYS: Duration = LONGEST_STOP.saturating_add(Duration::from_secs(5));
 
 /// How often the groups are checked while waiting for them to leave.
 const POLL_INTERVAL: Duration = Duration::from_millis(10);
@@ -92,23 +108,59 @@ impl ProcessGroup {
     /// terminal is its standard input, output, and error.
     ///
     /// A task reaps the leader as soon as it exits, whether or not anyone
-    /// waits on the returned [`Spawned`].
-    fn spawn(mut command: Command, terminal: Option<Pts>) -> Result<(Self, Spawned), Error> {
+    /// waits on the returned [`Spawned`]. For `pipe`, see [`spawn::spawn_leader`].
+    fn spawn(
+        mut command: Command,
+        terminal: Option<Pts>,
+        pipe: &Path,
+    ) -> Result<(Self, Spawned), Error> {
         command.kill_on_drop(false);
         let program = command.as_std().get_program().to_owned();
-        let spawn_error = |source: io::Error| {
-            Error::failed(
-                format!("could not start {:?}", program.to_string_lossy()),
-                source,
-            )
-        };
         let may_lead_session = terminal.is_some();
-        let (mut child, pipe) = spawn::spawn_leader(command, terminal).map_err(spawn_error)?;
+        spawn::spawn_leader(command, terminal, pipe)
+            .and_then(|(child, pipe)| Self::lead(child, pipe, may_lead_session))
+            .map_err(|error| not_started(&program, error))
+    }
+
+    /// Like [`spawn`](Self::spawn), but the process first waits in the program `nook`, and becomes
+    /// `command` only once the returned [`Launch`] lets it go.
+    fn launch(
+        nook: Option<&Path>,
+        command: &Command,
+        output: Output,
+        pipe: &Path,
+    ) -> Result<(Self, (Spawned, Launch)), Error> {
+        let program = command.as_std().get_program();
+        // It can be gone although it was there when the daemon started.
+        let nook = nook.filter(|nook| nook.exists()).ok_or_else(|| {
+            let why = "could not find the nook executable, which starts it";
+            not_started(program, io::Error::other(why))
+        })?;
+        let (mut waiting, terminal) = launch::waiting(nook, command, output);
+        waiting.kill_on_drop(false);
+        let may_lead_session = terminal.is_some();
+        let start = || {
+            let started = spawn::spawn_leader_with_socket(waiting, terminal, pipe)?;
+            let (child, pipe, socket) = started;
+            let (group, spawned) = Self::lead(child, pipe, may_lead_session)?;
+            // If this fails, the socket is closed, which ends the process.
+            let launch = Launch::new(command, socket)?;
+            Ok((group, (spawned, launch)))
+        };
+        start().map_err(|error| not_started(program, error))
+    }
+
+    /// The group that `child` leads, which has the write end of `pipe`.
+    fn lead(
+        mut child: Child,
+        pipe: PipeReader,
+        may_lead_session: bool,
+    ) -> io::Result<(Self, Spawned)> {
         let pgid = child
             .id()
             .and_then(|id| i32::try_from(id).ok())
             .and_then(Pid::from_raw)
-            .ok_or_else(|| spawn_error(io::Error::other("the process has no valid process ID")))?;
+            .ok_or_else(|| io::Error::other("the process has no valid process ID"))?;
         // Without it, the process runs as well.
         let trace = Trace::new(pipe)
             .inspect_err(|error| tracing::warn!(%error, "what a process leaves is not noticed"))
@@ -147,7 +199,7 @@ impl ProcessGroup {
     }
 
     /// Sends `signal` to the group. A group that is already gone is fine.
-    fn send(&self, signal: Signal) {
+    pub(crate) fn send(&self, signal: Signal) {
         match kill_process_group(self.pgid, signal) {
             Ok(()) | Err(Errno::SRCH) => {}
             Err(error) => {
@@ -157,21 +209,92 @@ impl ProcessGroup {
     }
 
     /// Whether no process is left in the group.
-    fn is_gone(&self) -> bool {
+    pub(crate) fn is_gone(&self) -> bool {
         test_kill_process_group(self.pgid) == Err(Errno::SRCH)
     }
 
     /// Whether a process of the group may still do something. One that has exited stays in the
     /// group until its parent reaps it, which may never happen, for example in a container.
-    pub(crate) fn may_run(&self) -> bool {
+    fn may_run(&self) -> bool {
         if self.is_gone() {
             return false;
         }
-        let is_member = |id| {
+        process_ids().map_or(true, |ids| ids.into_iter().any(|id| self.has(id)))
+    }
+
+    /// Waits until the leader is alone in the group. If the group `is_stopped`, this does not take
+    /// longer than [`LEADER_STAYS`], and the group is killed by then. If not, nobody ends a process that
+    /// what ran in the group has left there, so this takes at most [`GRACE`]. Sends no signal.
+    pub(crate) async fn until_leader_is_alone(&self, is_stopped: bool) {
+        let limit = if is_stopped { LEADER_STAYS } else { GRACE };
+        self.until_alone_within(limit, process_ids).await;
+    }
+
+    /// Does what [`until_leader_is_alone`](Self::until_leader_is_alone) says, but not for longer than
+    /// `limit`, also if a `list` hangs.
+    async fn until_alone_within(
+        &self,
+        limit: Duration,
+        list: impl Fn() -> io::Result<Vec<i32>> + Clone + Send + 'static,
+    ) {
+        if timeout(limit, self.until_alone_in(list)).await.is_err() {
+            tracing::warn!(pgid = self.id(), "the leader may not be alone in its group");
+        }
+    }
+
+    /// Waits until the leader is alone among the processes that `list` returns. That can take long,
+    /// or hang, so it runs on another thread.
+    async fn until_alone_in(
+        &self,
+        list: impl Fn() -> io::Result<Vec<i32>> + Clone + Send + 'static,
+    ) {
+        loop {
+            let (group, list) = (self.clone(), list.clone());
+            let is_alone = move || {
+                // If nobody knows, others can be there.
+                list().is_ok_and(|ids| {
+                    let mut others =
+                        { ids.into_iter() }.filter(|&id| id != group.pgid.as_raw_pid());
+                    !others.any(|id| group.has(id))
+                })
+            };
+            let is_alone = spawn_blocking(is_alone).await;
+            if is_alone.expect("listing the processes does not panic") {
+                return;
+            }
+            // Longer than for the other waits, because this lists all processes.
+            sleep(10 * POLL_INTERVAL).await;
+        }
+    }
+
+    /// Whether the process `id` is in the group.
+    fn has(&self, id: i32) -> bool {
+        let group = nix::unistd::getpgid(Some(nix::unistd::Pid::from_raw(id)));
+        group.is_ok_and(|group| group.as_raw() == self.pgid.as_raw_pid())
+    }
+
+    /// Whether the process `id` is stopped with this [`orphan`](Self::orphan): it is in the
+    /// group, or in the session that the leader of the group led.
+    pub(crate) fn reaches(&self, id: i32) -> bool {
+        let session = nix::unistd::getsid(Some(nix::unistd::Pid::from_raw(id)));
+        self.has(id) || session.is_ok_and(|session| session.as_raw() == self.pgid.as_raw_pid())
+    }
+
+    /// Sends `SIGKILL` to the group of each of the processes `ids` that this
+    /// [`orphan`](Self::orphan) still [reaches](Self::reaches).
+    pub(crate) fn kill_groups_of(&self, ids: impl Iterator<Item = u32>) {
+        let mut killed = Vec::new();
+        for id in ids.map(u32::cast_signed) {
             let group = nix::unistd::getpgid(Some(nix::unistd::Pid::from_raw(id)));
-            group.is_ok_and(|group| group.as_raw() == self.pgid.as_raw_pid())
-        };
-        process_ids().map_or(true, |ids| ids.into_iter().any(is_member))
+            let group = group.map_or(0, |group| group.as_raw().cast_unsigned());
+            if self.reaches(id)
+                && !killed.contains(&group)
+                && let Some(group) = Self::orphan(group)
+            {
+                group.send(Signal::KILL);
+                killed.push(group.id());
+            }
+        }
     }
 }
 
@@ -246,14 +369,26 @@ async fn terminate_groups(mut groups: Vec<ProcessGroup>, grace: Duration) -> Res
     kill(groups).await
 }
 
+/// Does what [`kill_within`] says, within [`KILL_DEADLINE`].
+///
+/// # Errors
+///
+/// The errors of [`kill_within`].
+pub(crate) async fn kill(groups: Vec<ProcessGroup>) -> Result<(), Error> {
+    kill_within(groups, KILL_DEADLINE).await
+}
+
 /// Sends `SIGKILL` to `groups` until none has a process left. One signal is not
 /// enough: on macOS it can miss a process that is being forked at that moment.
 ///
 /// # Errors
 ///
-/// Fails if a group still has a process after [`KILL_DEADLINE`].
-pub(crate) async fn kill(mut groups: Vec<ProcessGroup>) -> Result<(), Error> {
-    let deadline = Instant::now() + KILL_DEADLINE;
+/// Fails if a group still has a process after `limit`.
+pub(crate) async fn kill_within(
+    mut groups: Vec<ProcessGroup>,
+    limit: Duration,
+) -> Result<(), Error> {
+    let deadline = Instant::now() + limit;
     loop {
         for group in &groups {
             group.send(Signal::KILL);
@@ -388,7 +523,7 @@ fn parent_in(stat: &[u8]) -> Option<i32> {
 
 /// Removes the groups that are gone from `groups`, polling until none is left
 /// or `timeout` has passed.
-async fn wait_until_gone(groups: &mut Vec<ProcessGroup>, timeout: Duration) {
+pub(crate) async fn wait_until_gone(groups: &mut Vec<ProcessGroup>, timeout: Duration) {
     let deadline = Instant::now() + timeout;
     loop {
         groups.retain(|group| !group.is_gone());
@@ -403,22 +538,80 @@ async fn wait_until_gone(groups: &mut Vec<ProcessGroup>, timeout: Duration) {
 #[derive(Debug)]
 enum State {
     /// Running; holds the groups started so far.
-    Accepting(Vec<ProcessGroup>),
+    Accepting(Vec<Known>),
     /// Shutting down or shut down; starts nothing.
     Stopping,
+}
+
+/// A group that a [`Supervisor`] started.
+#[derive(Debug)]
+struct Known {
+    group: ProcessGroup,
+    /// Whether it is being stopped, so that nothing can join it anymore.
+    is_over: bool,
+}
+
+/// Holds the lock on what a [`Supervisor`] knows. That stays valid when a holder panics: it is a
+/// plain list.
+fn locked(state: &Mutex<State>) -> MutexGuard<'_, State> {
+    state.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Starts processes in groups that a [`Supervisor`] has started already.
+#[derive(Debug, Clone)]
+pub(crate) struct Joining(Arc<Mutex<State>>);
+
+impl Joining {
+    /// Starts `command` in the group `pgid`, where the caller may block. A group that is being
+    /// stopped takes no process anymore, because that would miss the signal that the others got.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the group is being stopped or is gone, or if the process cannot be started.
+    pub(crate) fn start(
+        &self,
+        pgid: u32,
+        command: &mut std::process::Command,
+    ) -> io::Result<std::process::Child> {
+        use std::os::unix::process::CommandExt as _;
+
+        // Until it has started, so that the signal comes either after that or not at all.
+        let state = locked(&self.0);
+        let takes_it = |known: &Known| known.group.id() == pgid && !known.is_over;
+        match &*state {
+            State::Accepting(groups) if groups.iter().any(takes_it) => {}
+            _ => return Err(io::Error::other("the step that it belongs to is over")),
+        }
+        command.process_group(pgid.cast_signed());
+        spawn::spawn_blocking(command)
+    }
+
+    /// For the group `pgid`, which no supervisor started.
+    #[cfg(test)]
+    pub(crate) fn of(pgid: u32) -> Self {
+        let known = Known {
+            group: ProcessGroup::orphan(pgid).unwrap(),
+            is_over: false,
+        };
+        Self(Arc::new(Mutex::new(State::Accepting(vec![known]))))
+    }
 }
 
 /// Starts processes as leaders of their own process groups and stops them all
 /// on shutdown.
 #[derive(Debug)]
 pub struct Supervisor {
-    state: Mutex<State>,
+    state: Arc<Mutex<State>>,
     /// The process groups of the agents that run, also while they are being stopped.
     agents: Mutex<Vec<u32>>,
     /// Holds `true` once the shutdown has begun.
     stopping: watch::Sender<bool>,
     /// Whether there is room for what is to start.
     room: Room,
+    /// The program in which a step [waits](launch), or `None` if its path is not known.
+    nook: Option<Program>,
+    /// The name that the pipe of each step has until it is open, see [`spawn::spawn_leader`].
+    pipe: PathBuf,
 }
 
 impl Default for Supervisor {
@@ -432,11 +625,40 @@ impl Supervisor {
     /// callers that run without a daemon can make their own.
     #[must_use]
     pub fn new() -> Self {
+        Self::with(launch::program::running().ok().map(Program::at))
+    }
+
+    /// Like [`new`](Self::new), for the daemon of `nook`. Its steps also start after another version
+    /// of `nook` was put in the place of its own.
+    ///
+    /// # Errors
+    ///
+    /// Fails as [`launch::program::of_daemon`] does.
+    pub(crate) fn of_daemon(nook: &NookDir) -> Result<Self, Error> {
+        let program = launch::program::of_daemon(nook)?;
+        Ok(Self {
+            // The `TMPDIR` of whoever started the daemon can go long before the daemon does. Its lock
+            // is in this directory, so no other one uses the name.
+            pipe: nook.trace_pipe(),
+            ..Self::with(Some(program))
+        })
+    }
+
+    /// Like [`new`](Self::new), for a caller that is not the program `nook`. Its steps wait in
+    /// `nook`, which can be any program that does what [`launch::wait`] says.
+    #[must_use]
+    pub fn with_program(nook: PathBuf) -> Self {
+        Self::with(Some(Program::at(nook)))
+    }
+
+    fn with(nook: Option<Program>) -> Self {
         Self {
-            state: Mutex::new(State::Accepting(Vec::new())),
+            state: Arc::new(Mutex::new(State::Accepting(Vec::new()))),
             agents: Mutex::default(),
             stopping: watch::Sender::new(false),
             room: Room::default(),
+            nook,
+            pipe: std::env::temp_dir().join(format!("nook-{}.pipe", std::process::id())),
         }
     }
 
@@ -444,9 +666,13 @@ impl Supervisor {
         &self.room
     }
 
+    /// What lets others start processes in the groups of this supervisor.
+    pub(crate) fn joining(&self) -> Joining {
+        Joining(Arc::clone(&self.state))
+    }
+
     fn lock(&self) -> MutexGuard<'_, State> {
-        // The state stays valid when a holder panics: it is a plain list.
-        self.state.lock().unwrap_or_else(PoisonError::into_inner)
+        locked(&self.state)
     }
 
     fn lock_agents(&self) -> MutexGuard<'_, Vec<u32>> {
@@ -459,18 +685,28 @@ impl Supervisor {
         agents.iter().map(|id| id.cast_signed()).collect()
     }
 
-    /// Like [`Supervisor::spawn`], for the agent of a task, which is one of
-    /// [`Supervisor::agents`] until it is stopped.
-    pub(crate) fn spawn_agent(
+    /// Like [`Supervisor::spawn`], for a step of a task. The process [waits](launch) until the
+    /// returned [`Launch`] lets it go. Only then it becomes `command`, with the environment that is
+    /// set for it and nothing else.
+    ///
+    /// If it `is_agent`, it is one of [`Supervisor::agents`] until it is stopped.
+    pub(crate) fn launch(
         &self,
-        command: Command,
-        terminal: Option<Pts>,
-    ) -> Result<Spawned, Error> {
-        // Locked before it starts, so that it cannot ask for something before it is known.
-        let mut agents = self.lock_agents();
-        let spawned = self.spawn(command, terminal)?;
-        agents.push(spawned.pgid);
-        Ok(spawned)
+        command: &Command,
+        output: Output,
+        is_agent: bool,
+    ) -> Result<(Spawned, Launch), Error> {
+        let start = || {
+            // Right before it is started, because another file can be there at any time.
+            let nook = self.nook.as_ref().map(Program::path);
+            ProcessGroup::launch(nook, command, output, &self.pipe)
+        };
+        let (spawned, launch) = self.start(start)?;
+        if is_agent {
+            // It cannot ask for something before it is known, because it still waits.
+            self.lock_agents().push(spawned.pgid);
+        }
+        Ok((spawned, launch))
     }
 
     /// Starts `command` as the leader of a new process group, on the `terminal` if
@@ -484,13 +720,24 @@ impl Supervisor {
     ///
     /// Fails once shutdown has begun, or if the process cannot be started.
     pub fn spawn(&self, command: Command, terminal: Option<Pts>) -> Result<Spawned, Error> {
+        self.start(|| ProcessGroup::spawn(command, terminal, &self.pipe))
+    }
+
+    /// Lets `start` start a group, which is known to the shutdown from then on.
+    fn start<T>(
+        &self,
+        start: impl FnOnce() -> Result<(ProcessGroup, T), Error>,
+    ) -> Result<T, Error> {
         let mut state = self.lock();
         let State::Accepting(groups) = &mut *state else {
             return Err(Error::daemon_stopping());
         };
-        let (group, spawned) = ProcessGroup::spawn(command, terminal)?;
-        groups.push(group);
-        Ok(spawned)
+        let (group, started) = start()?;
+        groups.push(Known {
+            group,
+            is_over: false,
+        });
+        Ok(started)
     }
 
     /// Terminates the process group `pgid`, which this supervisor started, and
@@ -503,8 +750,14 @@ impl Supervisor {
     /// Fails if the group still has a process after `SIGKILL`, or the processes of a
     /// session cannot be found. Shutdown then tries again.
     pub async fn stop(&self, pgid: u32) -> Result<(), Error> {
-        let group = match &*self.lock() {
-            State::Accepting(groups) => groups.iter().find(|group| group.id() == pgid).cloned(),
+        let group = match &mut *self.lock() {
+            State::Accepting(groups) => {
+                let known = groups.iter_mut().find(|known| known.group.id() == pgid);
+                known.map(|known| {
+                    known.is_over = true;
+                    known.group.clone()
+                })
+            }
             State::Stopping => None,
         };
         let Some(group) = group else {
@@ -512,7 +765,7 @@ impl Supervisor {
         };
         terminate(vec![group], GRACE).await?;
         if let State::Accepting(groups) = &mut *self.lock() {
-            groups.retain(|group| group.id() != pgid);
+            groups.retain(|known| known.group.id() != pgid);
         }
         self.lock_agents().retain(|&id| id != pgid);
         Ok(())
@@ -565,10 +818,11 @@ impl Supervisor {
         &self,
         first: impl Future<Output = ()>,
     ) -> Result<(), Error> {
-        let mut groups = match std::mem::replace(&mut *self.lock(), State::Stopping) {
+        let known = match std::mem::replace(&mut *self.lock(), State::Stopping) {
             State::Accepting(groups) => groups,
             State::Stopping => Vec::new(),
         };
+        let mut groups: Vec<_> = known.into_iter().map(|known| known.group).collect();
         self.stopping.send_replace(true);
         first.await;
         groups.retain(|group| !group.is_gone());

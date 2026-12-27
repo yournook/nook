@@ -102,8 +102,9 @@ pub(crate) struct History {
     pub(crate) placed: Option<WorktreePrepared>,
     /// Whether an agent has started in the worktree, so that its work can be there.
     pub(crate) has_run_here: bool,
-    /// The process group that the last run started last. The ID of one of an earlier run can be that
-    /// of another program by now.
+    /// The process group that the last run started last, unless it is known to have ended. A step that
+    /// nobody could stop ends its task with an Error, so it is still known then. The ID of one of an
+    /// earlier run can be that of another program by now.
     pub(crate) process_group: Option<ProcessGroupStarted>,
     /// That of the run before. It holds again if the last one goes back to where the task was.
     group_before: Option<ProcessGroupStarted>,
@@ -160,7 +161,7 @@ pub(crate) struct Run {
     restarted: Option<String>,
     /// Whether its checks have begun, also if they were interrupted since. Its setup is over then.
     pub(crate) is_set_up: bool,
-    /// Whether a process was started while the task was Running. The first one is the agent.
+    /// Whether the command of an agent ran in it.
     agent_started: bool,
     /// Every check that the run is to have. Empty until the first one is about to start.
     pub(crate) planned: Vec<PlannedCheck>,
@@ -324,6 +325,7 @@ impl History {
             Event::UpdateConflicted(conflict) => self.offered.push(conflict.built_on),
             Event::WorktreePrepared(placed) => self.placed = Some(placed),
             Event::ProcessGroupStarted(started) => self.start_process(started),
+            Event::AgentStarted(_) => self.start_agent(),
             Event::AgentPrompted(prompted) => {
                 run.anew_because = prompted.anew_because;
                 if let Some(last) = self.agent_runs.last_mut() {
@@ -331,7 +333,11 @@ impl History {
                 }
                 self.tell();
             }
-            Event::ConversationLeft(_) => self.undelivered.begin(),
+            Event::ConversationLeft(_) => {
+                self.undelivered.begin();
+                // The agent has ended, and the next one can wait for days, such as for its project.
+                self.process_group = None;
+            }
             Event::AgentExtended(added) => self.in_last_run(|last| last.added = added),
             Event::AccountTaken(taken) => self.in_last_run(|last| last.account = taken.account),
             Event::ReposGiven(repos) => self.in_last_run(|last| last.repositories = Some(repos)),
@@ -402,9 +408,15 @@ impl History {
         }
     }
 
+    fn start_agent(&mut self) {
+        self.runs.last_mut().expect("there is a run").agent_started = true;
+        self.undelivered.start();
+    }
+
+    /// Its command may never run. But if it is an agent, that it runs may not be recorded either, so
+    /// the clones that it could read count as not compared from here on.
     fn start_process(&mut self, started: ProcessGroupStarted) {
         if self.state == Some(TaskState::Running) {
-            self.runs.last_mut().expect("there is a run").agent_started = true;
             let given = self
                 .agent_runs
                 .last()
@@ -412,7 +424,6 @@ impl History {
             self.uncompared = given.map_or_else(Vec::new, |it| it.given.clone());
         }
         self.process_group = Some(started);
-        self.undelivered.start();
     }
 
     /// Takes in which clones of other projects `changed` while the last agent could read them.
@@ -571,6 +582,10 @@ impl History {
             self.restart_checks(change.reason.clone());
         }
         self.state = Some(change.to);
+        if change.to != TaskState::Error {
+            // What ran before this has ended. The steps from here on record their own groups.
+            self.process_group = None;
+        }
         if change.to == TaskState::Running {
             self.find_source();
             self.conversations.begin(self.resumes());

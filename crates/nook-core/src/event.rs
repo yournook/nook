@@ -117,6 +117,7 @@ pub enum Event {
     PromptChanged(PromptChanged),
     PromptAdded(PromptAdded),
     NotDropped(NotDropped),
+    AgentStarted(AgentStarted),
     ResumeDeclined(ResumeDeclined),
 }
 

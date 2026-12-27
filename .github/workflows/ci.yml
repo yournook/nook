@@ -39,13 +39,15 @@ jobs:
         run: cargo fmt --all --check
       - name: Clippy
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - name: Install cargo-mutants and cargo-nextest
+        run: cargo install "cargo-mutants@$CARGO_MUTANTS_VERSION" "cargo-nextest@$CARGO_NEXTEST_VERSION" --locked
       # The experiments have their own workflow, platform-experiments.yml.
       - name: Test with an unwritable HOME
         run: scripts/test-with-unwritable-home.sh --exclude nook-platform-experiments
+      - name: Doctests with an unwritable HOME
+        run: scripts/test-with-unwritable-home.sh --doc --exclude nook-platform-experiments
       - name: Check the features from end to end
         run: cargo test -p nook-cli --test all --locked e2e_script -- --ignored --nocapture
-      - name: Install cargo-mutants and cargo-nextest
-        run: cargo install "cargo-mutants@$CARGO_MUTANTS_VERSION" "cargo-nextest@$CARGO_NEXTEST_VERSION" --locked
       - name: Test with the real cargo-mutants
         run: cargo test -p nook-cli --test mutants --locked -- --ignored
 
@@ -68,17 +70,19 @@ jobs:
       # Also lints the code that is compiled only for macOS.
       - name: Clippy
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
-      - name: Test with an unwritable HOME
-        run: scripts/test-with-unwritable-home.sh --exclude nook-platform-experiments
-      - name: Check the features from end to end
-        run: cargo test -p nook-cli --test all --locked e2e_script -- --ignored --nocapture
       - name: Install cargo-mutants and cargo-nextest
         run: cargo install "cargo-mutants@$CARGO_MUTANTS_VERSION" "cargo-nextest@$CARGO_NEXTEST_VERSION" --locked
+      - name: Test with an unwritable HOME
+        run: scripts/test-with-unwritable-home.sh --exclude nook-platform-experiments
+      - name: Doctests with an unwritable HOME
+        run: scripts/test-with-unwritable-home.sh --doc --exclude nook-platform-experiments
+      - name: Check the features from end to end
+        run: cargo test -p nook-cli --test all --locked e2e_script -- --ignored --nocapture
       - name: Test with the real cargo-mutants
         run: cargo test -p nook-cli --test mutants --locked -- --ignored
 
   # The mutation tests of a pull request. One job lists the mutants in the lines that it
-  # changes, up to ten jobs share them, and the job "Mutants" judges the result. All of
+  # changes, up to 15 jobs share them, and the job "Mutants" judges the result. All of
   # them run the code of the pull request, so they get no secrets.
   list-mutants:
     name: List mutants
@@ -118,7 +122,8 @@ jobs:
     needs: list-mutants
     if: github.event_name == 'pull_request' && needs.list-mutants.outputs.shards != '[]'
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    # A pull request with 700 mutants takes about 45 minutes, and some runners are slower.
+    timeout-minutes: 90
     strategy:
       # The summary names the missed mutants of all shards.
       fail-fast: false

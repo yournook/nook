@@ -82,6 +82,12 @@ fn a_changed_task_says_that_a_rule_may_drop_it_or_that_this_was_refused() {
         says(TaskState::Queued, &both),
         format!("waits because {both}")
     );
+    // The path of a disk.
+    let path = format!("a\u{1b}[2J is almost full; {held}");
+    assert_eq!(
+        says(TaskState::Queued, &path),
+        format!(r"waits because a\u{{1b}}[2J is almost full; {held}")
+    );
     let waits = "waits for task 2 (running)";
     assert_eq!(says(TaskState::Waiting, "x"), waits);
     assert_eq!(says(TaskState::Waiting, &held), format!("{waits}; {held}"));

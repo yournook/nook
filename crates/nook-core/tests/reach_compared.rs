@@ -16,7 +16,7 @@ use nook_core::store::EventStore;
 use nook_core::supervisor::Supervisor;
 use nook_core::task::{Task, TaskState};
 use nook_core::transition::Trigger;
-use nook_test_support::{AgentScript, FakeAgent, SilentFile, Step, TempHome, TestRepo};
+use nook_test_support::{AgentScript, FakeAgent, SilentFile, Step, TempHome, TestRepo, waiter};
 use tokio::task::LocalSet;
 use tokio::time::{sleep, timeout};
 
@@ -73,7 +73,11 @@ impl Fixture {
         let crashed = StateChanged::new(task.state, Trigger::DaemonCrashed, "test".to_owned());
         let task = store.change_state(task.id, crashed.unwrap()).unwrap();
         let environment: Environment = [("PATH", "/usr/bin:/bin")].into_iter().collect();
-        let scheduler = Scheduler::new(nook, Arc::new(Supervisor::new()), environment);
+        let scheduler = Scheduler::new(
+            nook,
+            Arc::new(Supervisor::with_program(waiter())),
+            environment,
+        );
         Self {
             _home: home,
             api,

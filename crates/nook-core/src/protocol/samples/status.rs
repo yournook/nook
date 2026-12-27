@@ -31,6 +31,7 @@ use crate::protocol::samples::fix::sample_faults;
 use crate::protocol::samples::issue::sample_issue;
 use crate::protocol::samples::project::sample_stop;
 use crate::protocol::samples::queue::sample_turn;
+use crate::protocol::samples::retry_stop::sample_retry_stop;
 use crate::protocol::{Request, Response};
 use crate::pull_request::closing::samples::sample_reports;
 use crate::pull_request::event::samples::{
@@ -39,7 +40,7 @@ use crate::pull_request::event::samples::{
 use crate::pull_request::rerun::samples::sample_rerun;
 use crate::pull_request::{CloseRule, DropRule};
 use crate::queue::{Next, Priority};
-use crate::reach::event::samples::{sample_reach, sample_repos};
+use crate::reach::event::samples::{sample_changed, sample_reach, sample_repos};
 use crate::requests::{AskedBy, AskedPart};
 use crate::retry::auto::AutoRetryReport;
 use crate::status::{
@@ -77,6 +78,7 @@ pub(crate) fn sample_task() -> TaskReport {
             start_failed: Some(sample_start_failed()),
             no_resume: Some(NoResume::SameLimit),
             queued_by: Some(StartReason::LimitOver),
+            retry_stop: Some(sample_retry_stop()),
         }),
         from_file: Some(Box::new((*sample_from_file()).into())),
     }
@@ -98,6 +100,7 @@ fn sample_details() -> TaskDetails {
             account: Some(sample_account()),
             has_account: true,
             repositories: Some(sample_repos()),
+            repositories_changed: Some(sample_changed()),
             resumed: true,
             prompt: Some("fix it".to_owned()),
             agent_prompt: Some("/skill fix it".to_owned()),
@@ -300,6 +303,7 @@ pub(crate) fn all() -> Samples {
                 }),
                 issues: Some(Box::new(sample_sync())),
                 stop: Some(Box::new(sample_stop())),
+                retry_stop: Some(sample_retry_stop()),
                 hints: vec!["the agent \"main\" has no `kind`".to_owned()],
                 disk: Some(Box::new(sample_project_disk_use())),
             },

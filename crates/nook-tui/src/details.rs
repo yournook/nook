@@ -11,8 +11,8 @@ use nook_client::text::{
 use nook_core::commits::TaskCommit;
 use nook_core::config::OnFail;
 use nook_core::event::{
-    AgentNote, CheckOutcome, DiffSummary, MadeEntry, PullRequest, RefChange, Risk, Signal, Subject,
-    Verdict,
+    AgentNote, ChangedRepository, CheckOutcome, DiffSummary, MadeEntry, PullRequest, RefChange,
+    Risk, Signal, Subject, Verdict,
 };
 use nook_core::event::{NoteIssue, WaitsFor};
 use nook_core::issue::Issue;
@@ -39,8 +39,9 @@ use crate::number::Numbered;
 use crate::patch::counts_of;
 use crate::reader::{Piece, Reading, Results, Source, Wanted};
 use crate::rerun_ci;
+use crate::retry_stop::{HELD, WHAT_TO_DO, is_held};
 use crate::talk::can_start;
-use crate::text::{fit, fit_end, fold};
+use crate::text::{fit, fit_end, fold, width};
 use crate::theme::Hue;
 
 mod closing;
@@ -142,6 +143,7 @@ enum Show {
 
 /// One thing to look at.
 #[derive(Debug)]
+#[cfg_attr(test, derive(Clone))]
 pub(crate) struct Item {
     id: ItemId,
     pub(crate) mark: Option<(Mark, Tone)>,
@@ -199,7 +201,7 @@ fn looked_key(details: &TaskDetails, signal: &Signal) -> LookedAt {
 fn about_of(signal: &Signal) -> Option<String> {
     signal.subject.as_ref().map(|subject| match subject {
         Subject::Check { name } => name.clone(),
-        Subject::File { .. } | Subject::Ref { .. } => subject.to_string(),
+        Subject::File { .. } | Subject::Ref { .. } | Subject::Repository(_) => subject.to_string(),
         Subject::MovedTests { .. } | Subject::Refs { .. } => signal.detail.clone(),
         Subject::Note { .. } => {
             let line = signal.detail.strip_prefix(NOTE_LEFT);
@@ -212,12 +214,38 @@ fn about_of(signal: &Signal) -> Option<String> {
 /// the beginning of a sentence.
 pub(crate) fn fit_about(signal: &Signal, room: usize) -> Option<String> {
     let about = about_of(signal)?;
-    Some(match signal.subject {
+    Some(match &signal.subject {
         Some(Subject::Note { .. } | Subject::MovedTests { .. } | Subject::Refs { .. }) => {
             fit(&about, room)
         }
+        Some(Subject::Repository(repo)) => fit_repository(repo, room),
         _ => fit_end(&about, room),
     })
+}
+
+/// What changed in another repository, in at most `room` columns: the project, then as many names
+/// as there is room for, and how many others there are. Only if there is none for the first name,
+/// that is cut.
+fn fit_repository(repo: &ChangedRepository, room: usize) -> String {
+    // Beside a long name of the project, there is still room for what changed.
+    let repo = ChangedRepository {
+        label: fit(&repo.label, room / 2),
+        ..repo.clone()
+    };
+    let fits = |text: &String| width(text) <= room;
+    let named = (1..=repo.changed.len()).rev();
+    if let Some(text) = named
+        .map(|count| repo.naming(&repo.changed[..count]))
+        .find(fits)
+    {
+        return text;
+    }
+    let Some(first) = repo.changed.first() else {
+        return fit(&repo.naming(&[]), room);
+    };
+    let around = width(&repo.naming(&[String::new()]));
+    let first = fit_end(first, room.saturating_sub(around));
+    fit(&repo.naming(&[first]), room)
 }
 
 /// The name of the kind of a signal.
@@ -288,6 +316,7 @@ impl Item {
 
 /// Items with a heading.
 #[derive(Debug)]
+#[cfg_attr(test, derive(Clone))]
 pub(crate) struct Section {
     pub(crate) title: String,
     pub(crate) tone: Tone,
@@ -303,6 +332,7 @@ pub(crate) enum Pane {
 
 /// How far the text of the chosen item is.
 #[derive(Debug)]
+#[cfg_attr(test, derive(Clone))]
 pub(crate) enum TextState {
     Reading,
     Failed(String),
@@ -312,6 +342,7 @@ pub(crate) enum TextState {
 
 /// The text of the chosen item.
 #[derive(Debug)]
+#[cfg_attr(test, derive(Clone))]
 struct Text {
     /// The number that the reader answers with.
     id: u64,
@@ -325,6 +356,7 @@ struct Text {
 }
 
 #[derive(Debug)]
+#[cfg_attr(test, derive(Clone))]
 pub(crate) struct Details {
     pub(crate) task: TaskId,
     pub(crate) reading: Reading,
@@ -774,8 +806,8 @@ impl Status {
         let more = Some(more).filter(|more| !more.is_empty());
         let results = details.reading.results.iter();
         let by_itself = results.flat_map(|results| results.details.began_again.clone());
-        let said = { more.into_iter().chain(about) }.chain(retries(overview));
-        let said: Vec<String> = said.chain(by_itself).collect();
+        let said = { more.into_iter().chain(about) }.chain(held_as_well(overview));
+        let said: Vec<String> = said.chain(retries(overview)).chain(by_itself).collect();
         let (name, next) = name_and_next(overview);
         Self {
             mark: Standing::of(overview).mark,
@@ -786,19 +818,27 @@ impl Status {
     }
 }
 
-/// How many automatic retries a task that has stopped had, and why no more come, once there is
-/// something to say about them.
+/// How many automatic retries a task had that has stopped or whose next one is held back, and why
+/// no more come, once there is something to say about them.
 fn retries(overview: &Task) -> Option<String> {
     let has_stopped = matches!(overview.state, TaskState::Failed | TaskState::Error);
-    let report = overview.retries.report().filter(|_| has_stopped)?;
+    let report = { overview.retries.report() }.filter(|_| has_stopped || is_held(overview))?;
     let is_new = report.had == 0 && report.same_gate.is_none();
     (!is_new).then(|| format!("retries: {}", report.describe()))
+}
+
+/// That the retry of a task is held back, where its reason is about the tasks that it waits for.
+fn held_as_well(overview: &Task) -> Option<String> {
+    let is_so = overview.state == TaskState::Waiting && is_held(overview);
+    is_so.then(|| HELD.to_owned())
 }
 
 /// How it is called where a task stands, and what comes next, in a few words.
 fn name_and_next(overview: &Task) -> (&'static str, String) {
     let is_planned = overview.next_start().is_some();
-    let again = if is_planned {
+    let again = if is_held(overview) {
+        WHAT_TO_DO
+    } else if is_planned {
         "next: the agent, by itself"
     } else if can_start(overview) {
         "resume, retry, and talk go back"
@@ -821,6 +861,8 @@ fn name_and_next(overview: &Task) -> (&'static str, String) {
         TaskState::Waiting if overview.open_conflict().is_some() => {
             ("stuck", "correct one of them, or free it with C")
         }
+        TaskState::Waiting if is_held(overview) => ("waiting", WHAT_TO_DO),
+        TaskState::Queued if is_held(overview) => ("queued", WHAT_TO_DO),
         TaskState::Waiting => ("waiting", "next: the agent, once they are done"),
         TaskState::Queued => ("queued", "next: the agent"),
         TaskState::Running if overview.waits_for_user() => (WAITS_FOR_YOU, "i goes on talking"),
@@ -1566,7 +1608,13 @@ fn signal(details: &TaskDetails, signal: &Signal) -> Item {
             let lines: Vec<_> = [why.to_owned()].into_iter().chain(tests).collect();
             ("moved tests".to_owned(), Show::Text(lines.join("\n\n")))
         }
-        Some(Subject::File { .. } | Subject::Check { .. } | Subject::Note { .. }) | None => {
+        Some(
+            Subject::File { .. }
+            | Subject::Check { .. }
+            | Subject::Note { .. }
+            | Subject::Repository(_),
+        )
+        | None => {
             let text = Show::Text(signal.detail.clone());
             (kind_of(signal), text)
         }

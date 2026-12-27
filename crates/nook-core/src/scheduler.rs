@@ -71,6 +71,7 @@ mod rerun;
 mod restart;
 mod resume;
 mod retry;
+mod retry_stop;
 mod room;
 mod run_again;
 mod run_all;
@@ -102,11 +103,13 @@ use crate::environment::Environment;
 use crate::error::describe;
 use crate::event::StateChanged;
 use crate::exclusive::Line;
+use crate::interruption::Interruption;
 use crate::lock::ProjectLock;
 use crate::operation::{Answer, Hooks, Message, Said};
 use crate::paths::NookDir;
 use crate::project::{Project, ProjectName, Registry};
 use crate::recovery::record_kept_end;
+use crate::retry_stop::with_daemon;
 use crate::store::{EventStore, Stores};
 use crate::supervisor::Supervisor;
 use crate::task::{Task, TaskId, TaskState};
@@ -211,8 +214,8 @@ struct Running {
 /// What reaches a task that is running.
 #[derive(Debug)]
 struct Controls {
-    /// Set to true to interrupt the task.
-    interrupt: watch::Sender<bool>,
+    /// Stops the task.
+    interruption: Interruption,
     /// The terminal of the agent, which is never used if the task is not
     /// interactive.
     terminal: Terminal,
@@ -261,11 +264,11 @@ impl Running {
         task: Task,
         loaded: &(Project, LoadedConfig),
     ) {
-        let (interrupt, interrupted) = watch::channel(false);
+        let interruption = Interruption::default();
         let (host, terminal) = terminal::channel();
         let changes = changes::Shared::default();
         let controls = Controls {
-            interrupt,
+            interruption: interruption.clone(),
             terminal,
             changes: changes.clone(),
             takes_slot: task.takes_slot(),
@@ -279,7 +282,7 @@ impl Running {
             project.clone(),
             task,
             loaded.clone(),
-            interrupted,
+            interruption,
             (host, changes),
         );
         // A run that is over is kept until it is taken out.
@@ -507,12 +510,12 @@ impl Scheduler {
         project: ProjectName,
         task: Task,
         loaded: (Project, LoadedConfig),
-        interrupted: watch::Receiver<bool>,
+        interruption: Interruption,
         session: (Host, changes::Shared),
     ) {
         tracing::info!(project = project.as_str(), task = %task.id, "started the task");
         // The future of a whole run is large.
-        let runs = Box::pin(self.run_to_end(&project, &task, loaded, &interrupted, session));
+        let runs = Box::pin(self.run_to_end(&project, &task, loaded, &interruption, session));
         if let Err(error) = runs.await {
             tracing::error!(
                 project = project.as_str(),
@@ -530,8 +533,7 @@ impl Scheduler {
             let key = (project.clone(), task.id);
             // A task that waits again because of a conflict can run again before this, with
             // controls of its own.
-            let is_of_this_run =
-                |it: &Controls| it.interrupt.subscribe().same_channel(&interrupted);
+            let is_of_this_run = |it: &Controls| it.interruption.is_of_same_run(&interruption);
             if running.controls.get(&key).is_some_and(is_of_this_run) {
                 running.controls.remove(&key);
             }
@@ -566,7 +568,7 @@ impl Scheduler {
         project: &ProjectName,
         task: &Task,
         config: (Project, LoadedConfig),
-        interrupted: &watch::Receiver<bool>,
+        interruption: &Interruption,
         (host, changes): (Host, changes::Shared),
     ) -> Result<(), Error> {
         // Left here if the agent is never started, so that the session ends for the
@@ -575,21 +577,56 @@ impl Scheduler {
         let session = (&mut host, &changes);
         let git_dir = config.0.git_dir.clone();
         let Err(error) = self
-            .run_steps(project, task, config, interrupted, session)
+            .run_steps(project, task, config, interruption, session)
             .await
         else {
             return Ok(());
         };
-        let (project, id, reason) = (project.clone(), task.id, describe(&error));
+        let id = task.id;
+        let failure = "could not record how the task ended";
+        let recorded = self.until_store_works(id, failure, {
+            let project = project.clone();
+            move |this| {
+                let mut store = this.open_store(&project)?;
+                let task = store.task(id)?;
+                // The reason of the store says nothing about an agent that had ended before.
+                record_kept_end(&this.0.nook, &project, &git_dir, &mut store, &task)
+            }
+        });
+        if recorded.await? {
+            return Ok(());
+        }
+        let cancel = interruption.requested();
+        self.end_with_error((project, id), &error, failure, cancel)
+            .await
+    }
+
+    /// Moves the task to Error because of `error`, unless it is not active, once it is known whether
+    /// it was [stopped with the daemon](with_daemon) or `cancel` completes. The log says `failure` if
+    /// that cannot be recorded, which is tried until the store works.
+    async fn end_with_error(
+        &self,
+        (project, id): (&ProjectName, TaskId),
+        error: &Error,
+        failure: &str,
+        cancel: impl Future<Output = ()>,
+    ) -> Result<(), Error> {
+        let (project, reason) = (project.clone(), describe(error));
         // Only a step that waited for the start of its project leaves this to be recorded here.
         let by_user = matches!(error, Error::Interrupted { .. });
-        self.until_store_works(id, "could not record how the task ended", move |this| {
-            let mut store = this.open_store(&project)?;
-            let task = store.task(id)?;
-            // The reason of the store says nothing about an agent that had ended before.
-            if record_kept_end(&this.0.nook, &project, &git_dir, &mut store, &task)? {
-                return Ok(());
+        let ends = {
+            let (project, reason) = (project.clone(), reason.clone());
+            move |this: &Self| {
+                let store = this.open_store(&project)?;
+                let ends = this.error_of(&project, &store, id, reason.clone(), by_user)?;
+                Ok((store, ends))
             }
+        };
+        let (mut store, ends) = self.until_store_works(id, failure, ends).await?;
+        if let Some(ends) = ends {
+            with_daemon::settle(&self.0.supervisor, &mut store, id, &ends, cancel).await;
+        }
+        self.until_store_works(id, failure, move |this| {
             this.record_error(&project, id, reason.clone(), by_user)
         })
         .await
@@ -601,7 +638,7 @@ impl Scheduler {
         project: &ProjectName,
         task: &Task,
         (registered, loaded): (Project, LoadedConfig),
-        interrupted: &watch::Receiver<bool>,
+        interruption: &Interruption,
         (host, changes): (&mut Option<Host>, &changes::Shared),
     ) -> Result<(), Error> {
         let mut store = self.open_store(project)?;
@@ -623,7 +660,7 @@ impl Scheduler {
             line,
             hooks,
             accounts,
-            interrupted,
+            interruption,
             project,
             git_dir: registered.git_dir,
             environment: { environment.with_overrides(&loaded.config.env) }
@@ -674,6 +711,22 @@ impl Scheduler {
         by_user: bool,
     ) -> Result<(), Error> {
         let mut store = self.open_store(project)?;
+        if let Some(ends) = self.error_of(project, &store, id, reason, by_user)? {
+            store.change_state(id, ends)?;
+        }
+        Ok(())
+    }
+
+    /// The change that [`record_error`](Self::record_error) records, or `None` if the task is not
+    /// active. `store` is that of the project.
+    fn error_of(
+        &self,
+        project: &ProjectName,
+        store: &EventStore,
+        id: TaskId,
+        reason: String,
+        by_user: bool,
+    ) -> Result<Option<StateChanged>, Error> {
         let Task { state, runs, .. } = store.task(id)?;
         let trigger = match state {
             _ if by_user && state.is_active() => Trigger::Interrupted,
@@ -689,12 +742,11 @@ impl Scheduler {
             | TaskState::Error
             | TaskState::Cleaned
             | TaskState::Dropped
-            | TaskState::Merged => return Ok(()),
+            | TaskState::Merged => return Ok(None),
         };
         let logs = crate::task_log::run_dir(&self.0.nook.task_logs(project, id), runs);
         let change = StateChanged::new(state, trigger, reason)?.out_of_sight(&logs);
-        store.change_state(id, store.end_of_start(id, change, false)?)?;
-        Ok(())
+        store.end_of_start(id, change, false).map(Some)
     }
 
     /// Repeats `work` where it may block until it ends in anything but a failure
@@ -770,6 +822,9 @@ mod lost_conversation_tests;
 
 #[cfg(test)]
 mod restarted_checks_tests;
+
+#[cfg(test)]
+mod silent_conversation_tests;
 
 #[cfg(test)]
 mod stopped_meanwhile_tests;

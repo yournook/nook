@@ -25,7 +25,7 @@ fn the_row_is_left_out_if_the_window_has_only_its_own_rows() {
     let without = Some("without web");
     assert_eq!(drawn(&[], without, (60, 5)), (String::new(), 5));
     let two = ["app", "api"];
-    let reads = "reads app, api · from the agent of shop · without web";
+    let reads = "reads app, api · from the lead of shop · without web";
     assert_eq!(drawn(&two, without, (60, 5)), (reads.to_owned(), 4));
     assert_eq!(drawn(&two, without, (60, 4)), (String::new(), 4));
 }

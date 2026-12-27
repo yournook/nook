@@ -286,6 +286,7 @@ impl Layout {
 }
 
 #[derive(Debug)]
+#[cfg_attr(test, derive(Clone))]
 pub(crate) struct App {
     /// The projects, and which one has its board shown. What is below belongs to the
     /// shown one, or is not about a project.
@@ -584,6 +585,9 @@ impl App {
             Update::Message(message) => {
                 if matches!(message, Response::Snapshot { .. }) {
                     space.link = Link::Live;
+                }
+                if space.hears_of_a_retry_stop(&message) {
+                    self.notifier.add_retry_stop(number);
                 }
                 let tasks = space.apply(message);
                 begins_to_need_you = !tasks.is_empty();

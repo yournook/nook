@@ -7,7 +7,7 @@ use std::fs;
 use std::os::unix::fs::symlink;
 use std::path::PathBuf;
 
-use common::{LONG, StopDaemon, bash, project, task_id};
+use common::{LONG, StopDaemon, bash, project, task_id, wait_for_details};
 use nook_core::event::Event;
 use nook_core::paths::NookDir;
 use nook_core::store::EventStore;
@@ -65,10 +65,9 @@ impl Fixture {
     }
 
     fn wait_for_state(&self, id: u64, state: &str) -> Value {
-        wait_until(LONG, || {
-            let details = self.details(id);
-            let is_there = details["state"] == state;
-            if is_there { Ok(details) } else { Err(details) }
+        let status = || self.details(id);
+        wait_for_details(LONG, &self.home, id, status, |details| {
+            details["state"] == state
         })
     }
 
@@ -272,10 +271,9 @@ fn a_new_conversation_gets_what_was_asked_later_also_without_a_new_text() {
         fixture.run_one_that_fails();
         fixture.agent.will_call(&[bash("echo x >> bad")]);
         fixture.nook(&["task", "resume", "1", "Keep the name."], 0);
-        wait_until(LONG, || {
-            let task = fixture.details(1);
-            let has_ended = task["runs"] == 2 && task["state"] == "failed";
-            if has_ended { Ok(()) } else { Err(task) }
+        let status = || fixture.details(1);
+        wait_for_details(LONG, &fixture.home, 1, status, |task| {
+            task["runs"] == 2 && task["state"] == "failed"
         });
 
         let resume = ["task", "resume", "1", "--or-retry"];

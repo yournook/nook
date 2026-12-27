@@ -37,6 +37,7 @@ pub(crate) enum Way {
 
 /// How far the list of the open issues is.
 #[derive(Debug)]
+#[cfg_attr(test, derive(Clone))]
 pub(crate) enum Listing {
     Reading,
     Failed(String),
@@ -49,6 +50,7 @@ pub(crate) enum Listing {
 
 /// The open issues to choose from, and the texts that are not on the screen.
 #[derive(Debug)]
+#[cfg_attr(test, derive(Clone))]
 pub(crate) struct Picker {
     pub(crate) find: Field,
     /// `None` until the user has looked at the issues.

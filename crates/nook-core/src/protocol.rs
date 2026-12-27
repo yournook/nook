@@ -38,7 +38,9 @@
 //!    first. The `used` of a `slots` message can be ahead of the events that
 //!    came before it, and a new `max_parallel` shows with the next event.
 //! 4. A `project_stop` message after the first `slots`, and whenever the project is stopped
-//!    or started again. It has the stop, or `null` if the project is not stopped.
+//!    or started again. It has the stop, or `null` if the project is not stopped. A `retry_stop`
+//!    message comes after it, and whenever the automatic retries of the project are stopped or
+//!    allowed again.
 //! 5. An `activity` message after these for each task whose agent or check does
 //!    something else than the client knows, at most once a second. The snapshot has
 //!    the activity too. An event that changes the state of a task or its check ends
@@ -142,6 +144,7 @@ use crate::project::{DisplayName, ProjectName};
 use crate::prompt::NewPrompt;
 use crate::pull_request::{MergeMethod, MergePlan, MergeTarget, Plan, RerunAnswer, Target};
 use crate::queue::{Next, Reschedule};
+use crate::retry_stop::RetryStop;
 use crate::scheduler::{Mistake, NewTask, PlannedTask, ProjectsWatcher, RequestedTask};
 use crate::status::{TaskDetails, TaskReport};
 use crate::stop::Stop;
@@ -744,6 +747,12 @@ pub enum Request {
     StartProject {
         project: ProjectName,
     },
+    /// Lets Nook retry the tasks of a project by itself again, after it has
+    /// [stopped](crate::retry_stop) that. It answers [`Response::RetryStop`] without a stop, also
+    /// if the retries were not stopped.
+    AllowRetries {
+        project: ProjectName,
+    },
     /// Tells what an agent says about itself or its operations. It answers
     /// [`Response::OperationAnswered`], or an error if no agent that runs has this secret.
     /// An operation that the agent asks about must not happen then, nor after any other
@@ -921,6 +930,9 @@ pub enum Response {
         issues: Option<Box<IssueSync>>,
         /// Why the project is stopped, or `None` if it is not.
         stop: Option<Box<Stop>>,
+        /// Why its automatic retries are stopped, or `None` if they are not.
+        #[serde(default)]
+        retry_stop: Option<RetryStop>,
         /// What to add to the settings, see
         /// [`Config::kind_hints`](crate::config::Config::kind_hints). It is empty if they
         /// cannot be read.
@@ -1038,6 +1050,11 @@ pub enum Response {
     ProjectStop {
         /// Why the project is stopped, or `None` if it is not.
         stop: Option<Stop>,
+    },
+    /// The answer to [`Request::AllowRetries`], and a message of a subscription.
+    RetryStop {
+        /// Why the automatic retries of the project are stopped, or `None` if they are not.
+        stop: Option<RetryStop>,
     },
     OperationAnswered(Answer),
     /// The answer to [`Request::RestartDaemon`].

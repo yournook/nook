@@ -4,7 +4,7 @@
   │ The projects           │ ●           Needs you, and you have not looked. │m
   │ Groups of projects     │ +2          Tasks that need you elsewhere.      │h
   │ The line on a card     │ !           No connection. The numbers are old. │h
-  │ Gates                  │ ■           Stopped. Nothing starts in it.      │m
+  │ Gates                  │ ■ □         Stopped (s), only its retries (r).  │m
   │ Approve, reject, drop  │                                                 │h
  W│ Talking to the agent   │ ctrl+p      Goes to the list, or back.          │
   │ GitHub                 │ 1-9         In the list: goes to that number.   │s
@@ -117,7 +117,9 @@
 6:27-27 line on panel
 6:28-28 on panel
 6:29-29 yellow on panel bold
-6:30-76 on panel
+6:30-30 on panel
+6:31-31 yellow on panel bold
+6:32-76 on panel
 6:77-77 blue on panel
 6:78-78 dim
 7:2-2 blue on panel

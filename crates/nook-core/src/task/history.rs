@@ -15,15 +15,16 @@ use crate::config::{Agent, Worktree};
 use crate::during::{self, GatesDuring};
 use crate::event::{
     AccountUsed, AgentNote, AgentUnheard, BuiltOn, CheckResult, ChecksNotRunAgain, ConfigRecorded,
-    Decision, DiffSummary, Event, PlannedCheck, ProcessGroupStarted, ProcessesLeft, RecordedEvent,
-    RefChange, RefsChanged, Replanned, Risk, SessionReported, Signal, StateChanged, TaskCreated,
-    Update, Verdict, WorktreePrepared,
+    Decision, DiffSummary, Event, IssueOpened, PlannedCheck, ProcessGroupStarted, ProcessesLeft,
+    RecordedEvent, RefChange, RefsChanged, Replanned, RetryTakenOver, Risk, SessionReported,
+    Signal, StateChanged, TakenConversation, TaskCreated, Update, Verdict, WorktreePrepared,
 };
 use crate::fix::Fault;
 use crate::issue::Issue;
 use crate::limit::GateLimit;
 use crate::pattern::PathPattern;
 use crate::pull_request::{CiRerun, RuleReport};
+use crate::reach::{RepoChanged, RepoGiven};
 use crate::requests::{AskedBy, AskedPart, Requests};
 use crate::resume::undelivered::Undelivered;
 use crate::resume::{Conversation, Conversations};
@@ -115,6 +116,13 @@ pub(crate) struct History {
     /// The runs whose agent never told Nook anything, as long as no person has decided about
     /// the task since. A later run keeps what such an agent did.
     pub(crate) unheard: Vec<(u32, AgentUnheard)>,
+    /// The clones of other projects that changed while an agent could read them, or of which that
+    /// is not known, each with its run, as long as no person has decided about the task since. A
+    /// recheck, an update, or a conversation is no decision, and neither is the earlier one that a
+    /// task has again when it goes back.
+    pub(crate) others_changed: Vec<(u32, RepoChanged)>,
+    /// Those that the last agent could read and that were not compared since.
+    pub(crate) uncompared: Vec<RepoGiven>,
     /// Whether the user let the agent do the task again after its last pull request, which
     /// was closed. The result may then go to another one without asking again.
     pub(crate) replaces_closed: bool,
@@ -141,6 +149,9 @@ pub(crate) struct Run {
     /// Whether the agent of a new one gets everything that the user asked for, because they said
     /// so if the last one is gone, before the run or by the time it starts.
     or_anew: bool,
+    /// Whether the user is asked if the conversation is gone by the time the agent starts, although
+    /// Nook had begun the run by itself.
+    asks_if_gone: bool,
     /// Whether its agent is told everything that the user asked for: in a conversation about the
     /// task, and in a run that Nook began by itself.
     tells_all: bool,
@@ -317,12 +328,8 @@ impl History {
             }
             Event::UpdateConflicted(conflict) => self.offered.push(conflict.built_on),
             Event::WorktreePrepared(placed) => self.placed = Some(placed),
-            // Its command may never run.
-            Event::ProcessGroupStarted(started) => self.process_group = Some(started),
-            Event::AgentStarted(_) => {
-                run.agent_started = true;
-                self.undelivered.start();
-            }
+            Event::ProcessGroupStarted(started) => self.start_process(started),
+            Event::AgentStarted(_) => self.start_agent(),
             Event::AgentPrompted(prompted) => {
                 run.anew_because = prompted.anew_because;
                 if let Some(last) = self.agent_runs.last_mut() {
@@ -338,6 +345,7 @@ impl History {
             Event::AgentExtended(added) => self.in_last_run(|last| last.added = added),
             Event::AccountTaken(taken) => self.in_last_run(|last| last.account = taken.account),
             Event::ReposGiven(repos) => self.in_last_run(|last| last.repositories = Some(repos)),
+            Event::ReposCompared(compared) => self.take_compared(compared.changed),
             Event::NoteLeft(note) => self.take_note(number, note),
             Event::OperationRefused(refused) => {
                 if let Some(last) = self.agent_runs.last_mut() {
@@ -353,17 +361,13 @@ impl History {
             Event::GateWithoutResult(gate) => self.gates_during(|it| it.no_result.push(gate)),
             Event::SessionReported(reported) => self.take_session(reported),
             Event::AgentUnheard(unheard) => self.add_unheard(unheard),
-            Event::IssueOpened(opened) => {
-                let mut reports = self.agent_runs.iter_mut();
-                if let Some(report) = reports.find(|report| report.run == opened.run) {
-                    report.issue = Some(opened.issue);
-                }
-            }
+            Event::IssueOpened(opened) => self.take_opened_issue(opened),
             Event::IssueUpdated(issue) => self.ask_first(Some(issue.text()), AskedBy::Issue),
             Event::Replanned(replanned) => self.replan(*replanned),
             Event::PromptChanged(changed) => self.ask_first(changed.prompt, AskedBy::User),
             Event::PromptAdded(added) => self.ask_more(number, added.prompt),
             Event::Rescheduled(changed) => self.change_agent(changed.agent),
+            Event::RetryTakenOver(taken) => self.take_over(taken),
             Event::RefsChanged(changed) => run.ref_changes.push(changed),
             Event::CommitRecorded(recorded) => self.found.commit = Some(recorded.commit),
             Event::DiffSummaryRecorded(summary) => self.found.diff = Some(summary),
@@ -393,7 +397,15 @@ impl History {
             | Event::PriorityChanged(_)
             | Event::StartConflicted(_)
             | Event::StartFailed(_)
-            | Event::ResumeDeclined(_) => {}
+            | Event::ResumeDeclined(_)
+            | Event::RetriesAllowed(_) => {}
+        }
+    }
+
+    fn take_opened_issue(&mut self, opened: IssueOpened) {
+        let mut reports = self.agent_runs.iter_mut();
+        if let Some(report) = reports.find(|report| report.run == opened.run) {
+            report.issue = Some(opened.issue);
         }
     }
 
@@ -402,6 +414,52 @@ impl History {
         if let Some(last) = self.agent_runs.last_mut() {
             change(last);
         }
+    }
+
+    fn start_agent(&mut self) {
+        self.runs.last_mut().expect("there is a run").agent_started = true;
+        self.undelivered.start();
+    }
+
+    /// Its command may never run. But if it is an agent, that it runs may not be recorded either, so
+    /// the clones that it could read count as not compared from here on.
+    fn start_process(&mut self, started: ProcessGroupStarted) {
+        if self.state == Some(TaskState::Running) {
+            let given = self
+                .agent_runs
+                .last()
+                .and_then(|it| it.repositories.as_ref());
+            self.uncompared = given.map_or_else(Vec::new, |it| it.given.clone());
+        }
+        self.process_group = Some(started);
+    }
+
+    /// Takes in which clones of other projects `changed` while the last agent could read them.
+    fn take_compared(&mut self, changed: Vec<RepoChanged>) {
+        let run = self.run();
+        self.uncompared.clear();
+        self.others_changed
+            .extend(changed.iter().map(|repo| (run, repo.clone())));
+        self.in_last_run(|last| {
+            // One more if its conversation was gone and another agent started.
+            let all = last.repositories_changed.get_or_insert_default();
+            all.extend(changed);
+        });
+    }
+
+    /// The agent has ended, and nobody compared what it could read: the daemon was killed, or could
+    /// not record what it found.
+    fn miss_compared(&mut self) {
+        if self.uncompared.is_empty() {
+            return;
+        }
+        let missed = std::mem::take(&mut self.uncompared).into_iter();
+        let why = "it was not compared after the agent had ended";
+        self.take_compared(
+            missed
+                .map(|repo| RepoChanged::unknown(repo, why.to_owned()))
+                .collect(),
+        );
     }
 
     /// What the index of the worktree can have without a commit because of Nook.
@@ -506,10 +564,14 @@ impl History {
     }
 
     /// The task is asked `prompt` too, by the run `number` if that has not started yet, or else by
-    /// the next one.
+    /// the next one. An agent that goes on is told it in any case. It is no other part if it is only
+    /// the last one again, so that one that begins anew is not told the same twice.
     fn ask_more(&mut self, number: u32, prompt: String) {
         self.undelivered.add(&prompt, self.as_of);
         self.last_asked = Some(prompt.clone());
+        if self.asked.last().is_some_and(|last| last.text == prompt) {
+            return;
+        }
         let has_run = self.state.is_some_and(TaskState::is_pending);
         self.asked.push(AskedPart {
             text: prompt,
@@ -519,6 +581,9 @@ impl History {
     }
 
     fn change_state(&mut self, mut change: StateChanged) {
+        if change.from == TaskState::Running {
+            self.miss_compared();
+        }
         if change.starts_run() {
             self.start_run(&change);
         }
@@ -550,6 +615,10 @@ impl History {
             // Its agent did nothing that a person has to look at.
             self.unheard.retain(|(unheard, _)| *unheard != run);
             self.back_in_run = Some(self.stopped_in);
+        }
+        // Its checks can run all the same, because something else needs a look.
+        let is_checked_anyway = change.unused.is_some() && change.to == TaskState::Verifying;
+        if change.back_from.is_some() || is_checked_anyway {
             self.conversations.go_back();
         }
         if change.goes_back() {
@@ -562,8 +631,13 @@ impl History {
         }
         if change.decision.is_some() {
             self.found.decision.clone_from(&change.decision);
-            self.unread_notes.clear();
-            self.unheard.clear();
+            // A task that goes back has an earlier decision again. Whoever made that did not know what
+            // came after it.
+            if change.back_from.is_none() {
+                self.unread_notes.clear();
+                self.unheard.clear();
+                self.others_changed.clear();
+            }
         }
         for limit in &change.more_time {
             self.limits.retain(|earlier| earlier.name != limit.name);
@@ -823,11 +897,40 @@ impl History {
     }
 
     /// Takes in the new `agent` of the run that waits, if the user named one. That run is the
-    /// last one of an agent, because no recheck waits.
+    /// last one of an agent, because no recheck waits. Another agent than that of the conversation
+    /// does not know it, so it begins a new one.
     fn change_agent(&mut self, agent: Option<String>) {
-        if let (Some(last), Some(agent)) = (self.agent_runs.last_mut(), agent) {
+        let Some(agent) = agent else {
+            return;
+        };
+        let knows = self.goes_on_in().is_some_and(|it| it.agent == agent);
+        if let (Some(run), Some(last)) = (self.runs.last_mut(), self.agent_runs.last_mut()) {
+            run.resumes = knows;
+            last.resumed = knows;
             last.agent = agent;
         }
+    }
+
+    /// The run that waits is that of the user from now on, and not one that Nook began by itself.
+    /// Its agent is still told everything, as Nook had planned. `taken` says what the user decided
+    /// about its conversation.
+    fn take_over(&mut self, taken: RetryTakenOver) {
+        // Both are of the run that waits.
+        let (Some(run), Some(last)) = (self.runs.last_mut(), self.agent_runs.last_mut()) else {
+            return;
+        };
+        run.retried = None;
+        match taken.conversation {
+            None => {}
+            Some(TakenConversation::OrAsk) => run.asks_if_gone = true,
+            Some(TakenConversation::Gone) => (run.resumes, last.resumed) = (false, false),
+        }
+    }
+
+    /// Whether the user is asked if the conversation of the last run, which Nook had begun by
+    /// itself, is gone by the time its agent starts.
+    pub(crate) fn asks_if_gone(&self) -> bool {
+        self.runs.last().is_some_and(|run| run.asks_if_gone)
     }
 
     fn add_unheard(&mut self, unheard: AgentUnheard) {

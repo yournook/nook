@@ -6,7 +6,6 @@ use std::time::{Duration, SystemTime};
 use nook_client::clock::Now;
 use nook_core::event::CheckOutcome;
 use nook_core::status::UnfinishedState;
-use nook_core::stop::Stop;
 use nook_core::task::Task;
 use ratatui::Frame;
 use ratatui::crossterm::event::KeyCode;
@@ -22,7 +21,6 @@ use crate::form_view::centered;
 use crate::motion::{Mark, Motion};
 use crate::number::Numbered;
 use crate::parts::{Button, Look, columns, message, scrolled};
-use crate::project_form::stop_sentence;
 use crate::project_group::Card;
 use crate::projects::{DOCK_WIDTH, LIST_WIDTH};
 use crate::reader::Results;
@@ -32,8 +30,8 @@ use crate::text::{fit, width, wrap};
 use crate::theme::{BEHIND_A_TASK, BESIDE_THE_LIST, Hue};
 use crate::ui::{Area, Does, Hits, Ui};
 use crate::{
-    agree_view, behind_view, closed, dialog, form_view, help_view, menu, new_project_view, number,
-    project_form_view, projects_view, talk, talk_view, usage,
+    agree_view, behind_view, closed, dialog, form_view, help_view, menu, new_project_view, notice,
+    number, project_form_view, projects_view, talk, talk_view, usage,
 };
 
 /// How tall the box under the board is, with its border.
@@ -117,6 +115,19 @@ pub(crate) fn draw(app: &mut App, now: SystemTime, frame: &mut Frame<'_>) {
         ui.canvas.within(behind).fade(theme, BESIDE_THE_LIST);
     }
     let shows_list = app.shows_the_list();
+    // What is said about the board does not cover the list that stands beside it.
+    let said = if shows_list && !is_covered {
+        LIST_WIDTH
+    } else {
+        0
+    };
+    let [second, third] = [1, 2].map(|y| {
+        let mut row = area.row(y);
+        row.take_left(said);
+        row
+    });
+    // An open task covers it. The second row is seen above that too.
+    notice::draw(app, &mut ui, third, 1);
     if shows_list {
         projects_view::draw(app, &mut ui, area);
     }
@@ -139,15 +150,7 @@ pub(crate) fn draw(app: &mut App, now: SystemTime, frame: &mut Frame<'_>) {
             last = dialog::draw(app, &mut ui, area).unwrap_or(last);
         }
     }
-    // What is said about the board does not cover the list that stands beside it.
-    let said = if shows_list && !is_covered {
-        LIST_WIDTH
-    } else {
-        0
-    };
-    let mut second = area.row(1);
-    second.take_left(said);
-    notice(app, &mut ui, second);
+    notice::draw(app, &mut ui, second, 0);
     if app.is_covered() {
         in_the_terminal = None;
     }
@@ -350,72 +353,6 @@ fn head(app: &App, board: &Board<Card>, ui: &mut Ui<'_>, row: Rect) {
     }
 }
 
-/// Whether the second row says something.
-fn has_notice(app: &App) -> bool {
-    let space = noticed(app);
-    has_no_link(space)
-        || app.waits.is_some()
-        || space.live.stop().is_some()
-        || app.space_with_issues().live.issues().is_some()
-}
-
-fn has_no_link(space: &Space) -> bool {
-    !matches!(space.link, Link::Connecting | Link::Live)
-}
-
-/// The project of the board that the second row is about: the first whose tasks may be out of
-/// date, or else the first that is stopped.
-fn noticed(app: &App) -> &Space {
-    let spaces = app.spaces.on_the_board();
-    let lost = spaces.iter().find(|space| has_no_link(space));
-    let noticed = lost.or(spaces.iter().find(|space| space.live.stop().is_some()));
-    noticed.copied().unwrap_or(app.spaces.shown())
-}
-
-/// Says in the second `row` that the tasks may be out of date, or else that the daemon has not
-/// answered yet, or else that the project is stopped, or else how far its issues are read, also
-/// behind an open task.
-fn notice(app: &App, ui: &mut Ui<'_>, mut row: Rect) {
-    let space = noticed(app);
-    // The daemon is the same for all projects of a group. What is about one names it.
-    let project = app.names(space).map(|label| format!("{label}: "));
-    let project = project.unwrap_or_default();
-    let (notice, hue) = match &space.link {
-        Link::Connecting | Link::Live => match (app.waits, space.live.stop()) {
-            (Some(waits), _) => {
-                let waits = waits.as_secs();
-                let waits = format!("Waiting for the daemon to answer, for {waits} s now.");
-                (waits, Hue::Yellow)
-            }
-            (None, Some(stop)) => {
-                let said = stopped(app, (&project, stop), row.width.saturating_sub(2));
-                (said, Hue::Yellow)
-            }
-            (None, None) => return agree_view::line(app, ui, row),
-        },
-        Link::Lost(reason) => (app.machine.lost(reason, row.width.into()), Hue::Red),
-        Link::Refused(reason) => (project + &app.machine.refused(reason), Hue::Red),
-        Link::OtherVersion => (app.machine.other_version_notice(), Hue::Red),
-    };
-    ui.fill(row, Hue::Ground);
-    row.take_left(1);
-    ui.put(row, &notice, ui.theme().bold(hue));
-}
-
-/// That the project is stopped and why, cut so that the keys that start it again are seen in
-/// `room` columns. On the board of a group, it begins with the name of the `project`, which
-/// has to be chosen first.
-fn stopped(app: &App, (project, stop): (&str, &Stop), room: u16) -> String {
-    let keys = match (app.spaces.shown_group(), app.list_has_keys()) {
-        (Some(_), _) => "Choose it in the list, and s starts it again.",
-        (None, true) => "s starts it again.",
-        (None, false) => "ctrl+p and then s starts it again.",
-    };
-    let room = usize::from(room).saturating_sub(width(keys) + 4);
-    let said = format!("{project}{}", stop_sentence(stop));
-    format!("■ {}. {keys}", fit(&said, room))
-}
-
 /// One line in the middle of a board without a task.
 fn empty(app: &App, ui: &mut Ui<'_>, area: Rect) {
     let has_projects = !app.spaces.is_empty();
@@ -468,6 +405,8 @@ fn column_widths(total: u16, folded: bool) -> [u16; 4] {
 fn board_of(app: &mut App, board: &Board<Card>, ui: &mut Ui<'_>, mut area: Rect) {
     let folded = board.column(Group::Queued).is_empty();
     let widths = column_widths(area.width, folded);
+    // One row below the first one is there also while nothing is said in it.
+    area.take_top(notice::rows(app).saturating_sub(1));
     let has_box = area.height >= ABOVE_CARDS + CARD_HEIGHT + BOX_HEIGHT + BELOW_BODY;
     area.take_top(2);
     area.take_bottom(BELOW_BODY);
@@ -796,7 +735,7 @@ fn list(app: &mut App, board: &Board<Card>, ui: &mut Ui<'_>, mut area: Rect) {
     let theme = ui.theme();
     let dim = theme.fg(Hue::Dim);
     let has_keys = app.list_has_keys();
-    area.take_top(1 + u16::from(has_notice(app)));
+    area.take_top(1 + notice::rows(app));
     area.take_bottom(BELOW_BODY);
     ui.hits.push((area, Does::List));
     let mut rows = Vec::new();

@@ -16,7 +16,7 @@ use std::num::NonZeroU16;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Output, Stdio};
 
-use common::{LONG, StopDaemon, bash, is_alive, pid_in_lock, project};
+use common::{LONG, StopDaemon, bash, is_alive, pid_in_lock, project, wait_for_details};
 use nook_client::Attempt;
 use nook_core::event::{Event, PullRequest};
 use nook_core::paths::NookDir;
@@ -232,13 +232,9 @@ impl Fixture {
     }
 
     fn wait_for_state(&self, id: u64, state: TaskState) {
-        wait_until(LONG, || {
-            let status = self.status(id);
-            if status.0 == state.as_str() {
-                Ok(())
-            } else {
-                Err(status)
-            }
+        let status = || self.details(id);
+        wait_for_details(LONG, &self.home, id, status, |details| {
+            details["state"] == state.as_str()
         });
     }
 

@@ -5,18 +5,21 @@
     reason = "each file of tests has this module for itself, and none uses all of it"
 )]
 
+pub mod own_nook;
+
 use std::fs::{File, TryLockError};
 use std::path::Path;
 use std::process::Output;
 use std::thread;
 use std::time::{Duration, Instant};
 
+use nook_client::Attempt;
 use nook_core::daemon::LockHolder;
 use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
 use nook_core::protocol::{ErrorCode, Response};
 use nook_core::task::TaskId;
-use nook_test_support::{TempHome, TestRepo};
+use nook_test_support::{TempHome, TestRepo, wait_until};
 use rustix::process::{Pid, Signal, kill_process, test_kill_process};
 use serde_json::{Value, json};
 
@@ -55,6 +58,43 @@ pub fn all_but_the_disk(printed: &str) -> Value {
     let task = status["task"].as_object_mut().expect("it is about a task");
     task.remove("disk").expect("it has the field, also if null");
     status
+}
+
+/// Waits for `limit` until `is_so` holds for the `task` of `nook status <id> --json`, which `status`
+/// runs, and returns that.
+///
+/// Until then, only the daemon is asked, from this process. A command every 10 ms would keep a
+/// processor busy, and slow down the task that is waited for. If the daemon does not say it, such as
+/// after a crash, the command is run, which starts one.
+#[track_caller]
+pub fn wait_for_details(
+    limit: Duration,
+    home: &TempHome,
+    id: u64,
+    status: impl Fn() -> Value,
+    is_so: impl Fn(&Value) -> bool,
+) -> Value {
+    wait_until(limit, || {
+        if let Some(details) = details_from_daemon(home, id).filter(|details| !is_so(details)) {
+            return Err(details);
+        }
+        let details = status();
+        if is_so(&details) {
+            Ok(details)
+        } else {
+            Err(details)
+        }
+    })
+}
+
+/// What the daemon that runs says about task `id`, or `None` if it does not say it.
+fn details_from_daemon(home: &TempHome, id: u64) -> Option<Value> {
+    let Ok(Attempt::Ready(mut connection)) = nook_client::attempt(NookDir::new(home.nook_dir()))
+    else {
+        return None;
+    };
+    let details = connection.task_details(project(), task_id(id)).ok()?;
+    Some(serde_json::to_value(details).expect("the details are JSON"))
 }
 
 /// The standard error of a nook that failed.

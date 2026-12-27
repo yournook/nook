@@ -104,6 +104,10 @@
       },
       "no_resume": "same_limit",
       "queued_by": "limit_over",
+      "retry_stop": {
+        "task": 7,
+        "at_ms": 1700000000123
+      },
       "from_file": {
         "path": "plans/app.toml",
         "name": "api"
@@ -135,6 +139,10 @@
   "stop": {
     "by": "nook",
     "reason": "while task 7 ran, hooks/pre-commit changed",
+    "at_ms": 1700000000123
+  },
+  "retry_stop": {
+    "task": 7,
     "at_ms": 1700000000123
   },
   "hints": [
@@ -244,6 +252,10 @@
   },
   "no_resume": "same_limit",
   "queued_by": "limit_over",
+  "retry_stop": {
+    "task": 7,
+    "at_ms": 1700000000123
+  },
   "from_file": {
     "path": "plans/app.toml",
     "name": "api"
@@ -329,6 +341,34 @@
           }
         ]
       },
+      "repositories_changed": [
+        {
+          "name": "api-k3x9",
+          "label": "api",
+          "dir": "/src/api",
+          "refs": [
+            {
+              "name": "refs/heads/main",
+              "old": "c0ffee",
+              "new": "ba5e"
+            }
+          ],
+          "files": [
+            "notes.txt"
+          ],
+          "more_files": 2,
+          "not_compared": null
+        },
+        {
+          "name": "api-k3x9",
+          "label": "api",
+          "dir": "/src/api",
+          "refs": [],
+          "files": [],
+          "more_files": 0,
+          "not_compared": "it took longer than 60s to look at it"
+        }
+      ],
       "resumed": true,
       "prompt": "fix it",
       "agent_prompt": "/skill fix it",
@@ -628,6 +668,22 @@
       "subject": {
         "type": "note",
         "run": 2
+      },
+      "detail": "nothing changed compared to the base commit ba5e"
+    },
+    {
+      "kind": "nothing_changed",
+      "subject": {
+        "type": "repository",
+        "run": 2,
+        "project": "api-k3x9",
+        "label": "api",
+        "changed": [
+          "branch main",
+          "notes.txt"
+        ],
+        "more": 2,
+        "is_complete": true
       },
       "detail": "nothing changed compared to the base commit ba5e"
     }

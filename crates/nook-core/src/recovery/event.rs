@@ -89,7 +89,7 @@ impl ProcessGroupStarted {
     }
 
     /// The leader of this group and that of the one beside it.
-    pub(super) fn leaders(&self) -> impl Iterator<Item = Leader> {
+    pub(crate) fn leaders(&self) -> impl Iterator<Item = Leader> {
         [self.leader()].into_iter().chain(self.leader_beside())
     }
 }

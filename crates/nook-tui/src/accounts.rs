@@ -40,6 +40,7 @@ const RECENT: Duration = Duration::from_mins(5);
 
 /// What the dialog keeps while it is open.
 #[derive(Debug, Default)]
+#[cfg_attr(test, derive(Clone))]
 pub(crate) struct AccountsDialog {
     /// The row with the keys, once the user has moved to one.
     at: Option<Choice>,
@@ -64,6 +65,7 @@ impl Choice {
 
 /// What the user is asked before something is done.
 #[derive(Debug)]
+#[cfg_attr(test, derive(Clone))]
 pub(crate) enum Question {
     /// The name of a new account.
     Add(Kind, Field),

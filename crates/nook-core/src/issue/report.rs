@@ -101,6 +101,10 @@ impl Change {
         }
         if task.next_start().is_some() {
             text += ", and Nook starts it again by itself";
+            if task.awaits_auto_retry() {
+                // The issue is not told when they are stopped or allowed.
+                text += " unless the automatic retries of the project are stopped";
+            }
         }
         if !needs.is_empty() {
             text += "\n\nIt waits for a person:";
@@ -208,6 +212,10 @@ fn needs_look(signal: SignalKind) -> &'static str {
         SignalKind::NoteLeft => "the agent left a note",
         SignalKind::AgentUnheard => "the agent did not tell what it did",
         SignalKind::EarlierTaskChanged => "an earlier task that it is built on changed",
+        SignalKind::OtherRepositoryChanged => {
+            "the repository of another project changed meanwhile, or Nook does not know whether it \
+             did"
+        }
     }
 }
 

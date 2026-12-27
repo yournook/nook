@@ -3,6 +3,7 @@
 /// What the daemon says would be done, and whether the user has it on the screen. Only
 /// what they could see can be confirmed.
 #[derive(Debug)]
+#[cfg_attr(test, derive(Clone))]
 pub(crate) struct Preview<T> {
     /// What would be done, or why nothing can be. `None` until the daemon has answered.
     pub(crate) said: Option<Result<Box<T>, String>>,

@@ -10,10 +10,12 @@
 //! late.
 
 pub(crate) mod event;
+pub(crate) mod parts;
 
 use serde::{Deserialize, Serialize};
 
 use crate::Error;
+use crate::config::{Agent, PROMPT};
 use crate::event::{Event, PromptAdded, PromptChanged};
 use crate::next_start::StartReason;
 use crate::requests::Requests;
@@ -23,9 +25,12 @@ use crate::task::history::History;
 use crate::task::{Task, TaskId, TaskState};
 
 /// How long everything that the user asked for can be, in bytes. The agent gets it as one argument
-/// of its program, and Linux allows 128 KiB for one. The rest is for what Nook and the settings of
-/// the agent put around it.
+/// of its program, and [`ARGUMENT`] is what Linux allows for one. The rest is for what Nook and the
+/// settings of the agent put around it.
 pub const LONGEST_TEXT: usize = 120 * 1024;
+
+/// How many bytes one argument of a program can have on Linux, with the zero at its end.
+const ARGUMENT: usize = 128 * 1024;
 
 /// How many texts the user can write before the headings that they get count too. So many
 /// headings are in the rest.
@@ -194,12 +199,7 @@ impl EventStore {
         self.record_checked(id, |task| {
             let event = task.take_prompt(new)?;
             match &event {
-                Some(Event::PromptAdded(_)) => {
-                    ensure_fits(
-                        history.asked.iter().map(|part| part.text.as_str()),
-                        &new.text,
-                    )?;
-                }
+                Some(Event::PromptAdded(_)) => history.ensure_all_fits(&new.text)?,
                 Some(_) => ensure_fits([], &new.text)?,
                 None => {}
             }
@@ -227,6 +227,24 @@ impl History {
         }
         ensure_fits(self.asked.iter().map(|part| part.text.as_str()), new)
     }
+
+    /// Refuses `agent` for a run in which it works alone if the task was created to talk and it
+    /// would be told nothing: until now, it may have run only with its `interactive_args`.
+    pub(crate) fn ensure_told_alone(&self, agent: &Agent) -> Result<(), Error> {
+        if self.was_created_to_talk() && !agent.args.iter().any(|arg| arg.contains(PROMPT)) {
+            return Err(Error::other(format!(
+                "the agent {:?} does not get a prompt when it works alone: add \"{{prompt}}\" to \
+                 its `args` in {}",
+                agent.name, agent.file
+            )));
+        }
+        Ok(())
+    }
+}
+
+/// Whether a program can start with `args` once `text` is in each place of the prompt.
+pub(crate) fn fits_in(args: &[String], text: &str) -> bool {
+    { args.iter() }.all(|arg| arg.replace(PROMPT, text).len() < ARGUMENT)
 }
 
 /// Refuses `new` if an agent cannot get it after the `earlier` texts.

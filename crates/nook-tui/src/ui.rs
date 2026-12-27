@@ -107,6 +107,7 @@ impl Does {
 
 /// Where things were drawn the last time, for the mouse.
 #[derive(Debug, Default)]
+#[cfg_attr(test, derive(Clone))]
 pub(crate) struct Hits {
     /// The places in the order in which they were drawn: one covers those before it.
     pub(crate) places: Vec<(Rect, Does)>,

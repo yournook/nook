@@ -19,6 +19,7 @@ const DIGITS_GO_ON: Duration = Duration::from_secs(2);
 
 /// The digits that were typed so far, which the next one goes on with.
 #[derive(Debug)]
+#[cfg_attr(test, derive(Clone))]
 pub(crate) struct Digits {
     number: String,
     /// Whether they were typed with `ctrl`. Only a digit that is typed the same way goes on.
@@ -48,6 +49,7 @@ pub(crate) struct Card {
 
 /// What the UI knows of a group, and what is chosen on its board.
 #[derive(Debug)]
+#[cfg_attr(test, derive(Clone))]
 pub(crate) struct GroupSpace {
     /// It stays the same if the group is renamed.
     pub(crate) id: GroupId,

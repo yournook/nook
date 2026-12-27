@@ -6,6 +6,7 @@ use nook_core::config::Notify;
 use nook_core::event::{Event, RecordedEvent, StateChanged};
 use nook_core::protocol::{Response, Snapshot, TaskActivity};
 use nook_core::pull_request::PullRequestState;
+use nook_core::retry_stop::RetryStop;
 use nook_core::task::{TaskId, TaskState};
 use ratatui::crossterm::event::Event as Input;
 
@@ -69,6 +70,7 @@ fn to(state: TaskState) -> StateChanged {
         auto_retry: false,
         rule: None,
         limit_step: None,
+        run_end: None,
     }
 }
 
@@ -252,6 +254,93 @@ fn a_fix_that_changed_nothing_is_told_and_the_end_of_a_conversation_is_not() {
         change(&mut app, WEB, 1, back);
         assert_eq!(sent(&mut app).is_empty(), interactive);
     }
+}
+
+/// What is sent when the retries of `web` were stopped, with `rest` after it.
+fn no_retries(rest: &str) -> String {
+    let why = "Nook stopped the automatic retries: 5 failed in a row, the last one in task 2";
+    format!("\x1b]9;nook: web · {why}{rest}\x1b\\\x07")
+}
+
+#[test]
+fn retries_that_are_stopped_are_told_once_and_not_to_a_ui_that_opens_later() {
+    // It hears first that they run, or that they were stopped before.
+    let mut app = app();
+    tell_retry_stop(&mut app, WEB, None);
+    assert_eq!(sent(&mut app), "");
+    tell_retry_stop(&mut app, WEB, Some(retry_stop(2)));
+    assert_eq!(sent(&mut app), no_retries(""));
+    assert_eq!(sent(&mut app), "");
+
+    let mut later = self::app();
+    tell_retry_stop(&mut later, WEB, Some(retry_stop(2)));
+    assert_eq!(sent(&mut later), "");
+
+    // A daemon that was started again says the same once more, to both.
+    for app in [&mut app, &mut later] {
+        app.daemon(WEB, Update::Lost("gone".to_owned()));
+        snapshot(app, WEB, TaskState::Running);
+        tell_retry_stop(app, WEB, Some(retry_stop(2)));
+        assert_eq!(sent(app), "");
+        // The next stop is another one, also if it came while the daemon was gone.
+        let next = RetryStop {
+            at: now(),
+            ..retry_stop(2)
+        };
+        tell_retry_stop(app, WEB, Some(next));
+        assert_eq!(sent(app), no_retries(""));
+    }
+}
+
+#[test]
+fn retries_that_somebody_allowed_meanwhile_are_not_told() {
+    let mut app = app();
+    // Nor are those of another project that were stopped before.
+    tell_retry_stop(&mut app, API, Some(retry_stop(1)));
+    tell_retry_stop(&mut app, WEB, None);
+    tell_retry_stop(&mut app, WEB, Some(retry_stop(2)));
+    tell_retry_stop(&mut app, WEB, None);
+    assert_eq!(sent(&mut app), "");
+    // The next ones are told again.
+    tell_retry_stop(&mut app, WEB, Some(retry_stop(2)));
+    assert_eq!(sent(&mut app), no_retries(""));
+}
+
+#[test]
+fn stopped_retries_and_the_tasks_of_the_same_moment_are_one_notification() {
+    let mut app = app();
+    for number in [API, WEB] {
+        tell_retry_stop(&mut app, number, None);
+    }
+    tell_retry_stop(&mut app, WEB, Some(retry_stop(2)));
+    change(&mut app, WEB, 2, to(TaskState::Failed));
+    assert_eq!(sent(&mut app), no_retries(" · 1 task needs you"));
+
+    tell_retry_stop(&mut app, WEB, None);
+    tell_retry_stop(&mut app, WEB, Some(retry_stop(2)));
+    change(&mut app, WEB, 1, to(TaskState::Failed));
+    change(&mut app, API, 1, to(TaskState::Failed));
+    assert_eq!(sent(&mut app), no_retries(" · 2 tasks need you"));
+
+    for number in [API, WEB] {
+        tell_retry_stop(&mut app, number, None);
+        tell_retry_stop(&mut app, number, Some(retry_stop(2)));
+    }
+    let two = "\x1b]9;nook: the automatic retries of 2 projects are stopped\x1b\\\x07";
+    assert_eq!(sent(&mut app), two);
+}
+
+#[test]
+fn a_task_that_the_user_looks_at_does_not_keep_the_stop_of_the_retries_from_being_told() {
+    let mut app = app();
+    tell_retry_stop(&mut app, API, None);
+    waits(&mut app, API, true);
+    tell_retry_stop(&mut app, API, Some(retry_stop(2)));
+    let start = Instant::now();
+    assert_eq!(app.notifier.due(&app.spaces, start, here()), None);
+    app.open_talk(TaskId::new(1).unwrap());
+    assert_eq!(app.notifier.time_left(start), Some(GATHER));
+    assert_eq!(sent(&mut app), no_retries("").replace("web", "api"));
 }
 
 #[test]

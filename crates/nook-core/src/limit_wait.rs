@@ -178,10 +178,16 @@ impl LimitWait {
             self.began_after = plan.and_then(Plan::end);
             self.far_from = None;
         } else if !change.is_by_nook() && change.to != TaskState::Verifying {
-            // A person began it, so they looked at the task. A run of the checks alone does not say
-            // that: Nook also updates a task by itself, and no agent goes on in either.
-            (self.starts, self.began_after, self.far_from) = (0, None, None);
+            // A run of the checks alone does not say that a person looked at the task: Nook also
+            // updates one by itself, and no agent goes on in either.
+            self.begin_by_person();
         }
+    }
+
+    /// The run that begins, or that still waits to start, is one of a person. So they looked at the
+    /// task, and what Nook did after earlier limits does not count anymore.
+    pub(crate) fn begin_by_person(&mut self) {
+        (self.starts, self.began_after, self.far_from) = (0, None, None);
     }
 
     /// What comes after a limit that is over at `end`, which was recorded at `at`. The agent can have

@@ -12,6 +12,7 @@ use std::process::{Command, Output, Stdio};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime};
 
+use common::own_nook::OwnNook;
 use common::{LONG, StopDaemon, bash, is_alive, pid_in_lock, project};
 use nook_client::Attempt;
 use nook_client::text::one_line;
@@ -929,14 +930,12 @@ fn a_run_changes_no_file_of_the_user(cli: Cli) {
 }
 
 fn nothing_happens_once_nook_is_gone(cli: Cli) {
+    let own = OwnNook::new();
     let fixture = Fixture::new(cli);
     let _stop = StopDaemon(&fixture.home);
     let nook = fixture.home.path().join("nook");
     fixture.configure(&nook, true);
-    // Another process writes it, because on Linux nobody can run a file that a child of
-    // this process still holds open.
-    let copied = Command::new("cp").arg(NOOK).arg(&nook).status();
-    assert!(copied.expect("cp should run").success());
+    own.place(&nook);
     let made = fixture.home.path().join("made");
 
     let results = fixture.run_with(
@@ -961,12 +960,12 @@ fn nothing_happens_once_nook_is_gone(cli: Cli) {
 /// `OpenCode` itself would wait for ever.
 #[test]
 fn opencode_blocks_an_operation_if_nook_never_answers() {
+    let own = OwnNook::new();
     let fixture = Fixture::new(Cli::OpenCode);
     let _stop = StopDaemon(&fixture.home);
     let path = |name: &str| fixture.home.path().join(name);
     let nook = path("nook");
-    let copied = Command::new("cp").arg(NOOK).arg(&nook).status();
-    assert!(copied.expect("cp should run").success());
+    own.place(&nook);
     let silent = format!("#!/bin/sh\nexec {}\n", run_until_stopped());
     write_executable(&path("silent"), &silent);
     let replace = format!(

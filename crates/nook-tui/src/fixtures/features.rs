@@ -34,6 +34,7 @@ pub(crate) use super::relations::*;
 pub(crate) use super::rerun_ci::*;
 pub(crate) use super::resume::*;
 pub(crate) use super::retry::*;
+pub(crate) use super::retry_stop::*;
 pub(crate) use super::review::*;
 pub(crate) use super::room::*;
 pub(crate) use super::schedule::*;

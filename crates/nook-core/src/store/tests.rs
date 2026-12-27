@@ -854,10 +854,10 @@ fn a_database_that_cannot_be_made_is_named() {
     fs::create_dir_all(&dir).unwrap();
     let mode = |mode| fs::set_permissions(&dir, fs::Permissions::from_mode(mode)).unwrap();
     mode(0o500);
-    let made = Stores::new(nook.clone()).create(project);
+    let created = Stores::new(nook.clone()).create(project);
     mode(0o700);
 
-    let error = describe(&made.unwrap_err());
+    let error = describe(&created.unwrap_err());
     let database = nook.database(project);
     let told = format!("could not create {}", database.display());
     assert!(error.contains(&told), "{error}");

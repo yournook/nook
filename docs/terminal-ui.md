@@ -41,6 +41,7 @@ Each feature has a page of its own:
 - [Tasks from an issue](terminal-ui/issues.md): start a task from an issue on GitHub
 - [Talking with the agent](terminal-ui/talking.md): conversations, their keys, and the changes beside them
 - [Pull requests](terminal-ui/pull-requests.md): how they are opened, followed, merged, and closed
+- [Closed pull requests](terminal-ui/closed-pull-requests.md): what drops the task of one that was closed without a merge
 - [Run the checks on GitHub again](terminal-ui/rerun-ci.md): checks that failed or were cut off, without the agent
 - [Gates](terminal-ui/gates.md): the commands that judge a change
 - [What a step leaves running](terminal-ui/left-running.md): processes that go on after the setup, the agent, or a gate has ended

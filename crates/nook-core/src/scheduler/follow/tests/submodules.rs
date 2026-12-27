@@ -1,10 +1,12 @@
 //! Tests of what happens to a submodule in each way in which a task can end.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
-use nook_test_support::git;
+use nook_test_support::{git, isolate_git};
 
+use super::closing::BY_LABEL;
 use super::*;
+use crate::Error;
 
 const ALLOW_FILES: [&str; 2] = ["-c", "protocol.file.allow=always"];
 
@@ -101,6 +103,10 @@ async fn what_is_in_a_submodule_keeps_the_worktree_and_no_program_of_it_runs() {
         let says = format!("because the submodule sub has the commit {commit}, ");
         assert!(error.contains(&says), "{error}");
     }
+    let scheduler = &task.fixture.scheduler;
+    let dropped = scheduler.drop_task(project(), id(1), None).await;
+    let error = dropped.unwrap_err();
+    assert!(matches!(error, Error::Refused { .. }), "{error:?}");
     git(&task.sub, &["branch", "--quiet", "-D", "mine"]);
 
     fs::write(&file, "y\n").unwrap();
@@ -140,6 +146,149 @@ async fn what_is_in_a_submodule_keeps_the_worktree_and_no_program_of_it_runs() {
     fs::write(&file, "y\n").unwrap();
     git(&task.worktree, &["status"]);
     assert!(task.has_run(), "git alone runs it");
+}
+
+/// Makes a commit in the submodule at `sub` that only a branch there has, and returns it.
+fn commit_on_a_branch(sub: &Path) -> String {
+    let commit = ["commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", "mine"];
+    let commit = git(sub, &commit);
+    git(sub, &["branch", "mine", &commit]);
+    commit
+}
+
+/// Nook does not commit in a submodule, so no later try would do it.
+#[tokio::test]
+async fn what_is_in_a_submodule_leaves_a_drop_by_a_rule_to_a_person_and_nothing_changes() {
+    type Changes = fn(&WithSubmodule);
+    let cases: [(&str, Changes); 6] = [
+        ("because the submodule sub has the commit ", |task| {
+            commit_on_a_branch(&task.sub);
+        }),
+        (" M sub/file", |task| {
+            fs::write(task.sub.join("file"), "y\n").unwrap();
+        }),
+        // It cannot be compared, but it keeps the worktree for certain.
+        ("it has no reflog", |task| {
+            fs::write(task.git_dir().join("index"), "broken").unwrap();
+            fs::remove_file(task.git_dir().join("logs/HEAD")).unwrap();
+        }),
+        // Nothing else keeps the worktree.
+        ("?? sub/new", |task| {
+            fs::remove_dir_all(task.git_dir().parent().unwrap()).unwrap();
+            fs::remove_dir_all(&task.sub).unwrap();
+            fs::create_dir(&task.sub).unwrap();
+            fs::write(task.sub.join("new"), "z\n").unwrap();
+        }),
+        // The teardown could delete them.
+        ("because the submodule sub needs the objects in ", |task| {
+            let lent = task.git_dir().with_file_name("lent");
+            fs::create_dir(&lent).unwrap();
+            let borrowed = task.git_dir().join("objects/info/alternates");
+            fs::write(borrowed, format!("{}\n", lent.display())).unwrap();
+        }),
+        // Only the commit of the drop would have the submodule, which is a repository of its own.
+        ("because the submodule sub has the commit ", |task| {
+            let modules = task.git_dir().parent().unwrap().to_owned();
+            git(&task.worktree, &["rm", "--quiet", "--force", "sub"]);
+            git(&task.worktree, &["commit", "--quiet", "-m", "without it"]);
+            fs::remove_dir_all(modules).unwrap();
+            let library = task.fixture.home.path().join("library");
+            let clone = ["clone", "--quiet", library.to_str().unwrap(), "sub"];
+            git(&task.worktree, &clone);
+            commit_on_a_branch(&task.sub);
+        }),
+    ];
+    for (why, change) in cases {
+        let mut task = WithSubmodule::new().await;
+        task.fixture.close_on_github().await;
+        task.fixture.leave_something();
+        change(&task);
+        task.fixture.assert_refused_and_untouched(why).await;
+        assert!(!task.was_torn_down(), "{why}");
+    }
+}
+
+/// A Git that fails can work in a moment.
+#[tokio::test]
+async fn a_submodule_that_cannot_be_read_only_puts_a_drop_by_a_rule_off() {
+    let mut task = WithSubmodule::new().await;
+    task.fixture.close_on_github().await;
+    task.fixture.leave_something();
+    let index = task.git_dir().join("index");
+    let own = fs::read(&index).unwrap();
+    fs::write(&index, "broken").unwrap();
+    task.fixture.label();
+    let why = "everything in the submodule sub is somewhere else too: git diff-index ";
+    task.fixture.assert_put_off(why).await;
+    assert!(!task.was_torn_down());
+
+    fs::write(&index, own).unwrap();
+    task.fixture.round().await;
+    task.fixture.assert_dropped(1, BY_LABEL);
+}
+
+#[tokio::test]
+async fn a_rule_drops_a_task_with_a_submodule_in_which_nothing_would_be_lost() {
+    let mut task = WithSubmodule::new().await;
+    let git_dir = task.git_dir();
+    task.fixture.close_on_github().await;
+    task.fixture.leave_something();
+    // Git needs the filter to see that it is the same.
+    fs::write(task.sub.join("file"), "x\n").unwrap();
+    task.has_run();
+    task.fixture.label();
+
+    task.fixture.round().await;
+
+    task.fixture.assert_dropped(1, BY_LABEL);
+    assert!(!task.has_run());
+    assert!(task.was_torn_down());
+    assert!(!git_dir.exists());
+    let left = task.fixture.repo.git(&["show", "nook/1:left"]);
+    assert_eq!(left, "not committed");
+}
+
+/// The rule does not try it again, because that would run the teardown again.
+#[tokio::test]
+async fn a_late_commit_in_a_submodule_leaves_a_drop_by_a_rule_to_a_person_who_hears_of_both() {
+    let mut task = WithSubmodule::with(WORKS_LATE).await;
+    task.fixture.close_on_github().await;
+    task.fixture.leave_something();
+    let commit = ["commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", "late"];
+    let commit = git(&task.sub, &commit);
+    fs::write(task.fixture.home.path().join("late"), &commit).unwrap();
+
+    let why = format!("because the submodule sub has the commit {commit}, ");
+    task.fixture.assert_refused(&why).await;
+
+    let rules = task.fixture.rules().await;
+    assert!(rules[0].contains("; the teardown has run already, "));
+    let saved = task.fixture.repo.git(&["rev-parse", "nook/1"]);
+    let says = format!("what was not committed is in commit {} on", &saved[..12]);
+    assert!(rules[0].contains(&says), "{rules:?}");
+    let runs = fs::read_to_string(task.fixture.home.path().join("runs")).unwrap();
+    assert_eq!(runs, "ran\n");
+    assert_eq!(git(&task.sub, &["rev-parse", "late"]), commit);
+
+    // The person can still do it.
+    let push = ["push", "--quiet", "origin", "late:refs/heads/theirs"];
+    git(&task.sub, &push);
+    task.close(TaskState::Dropped).await.unwrap();
+}
+
+/// Git itself would delete the repository of the submodule without a look.
+#[tokio::test]
+async fn a_commit_in_a_submodule_of_a_deleted_worktree_leaves_a_drop_by_a_rule_to_a_person() {
+    let mut task = WithSubmodule::new().await;
+    task.fixture.close_on_github().await;
+    let commit = commit_on_a_branch(&task.sub);
+    let git_dir = task.git_dir();
+    fs::remove_dir_all(&task.worktree).unwrap();
+
+    let why = format!(" of a submodule has the commit {commit}, ");
+    task.fixture.assert_refused(&why).await;
+
+    assert!(git_dir.exists());
 }
 
 #[tokio::test]
@@ -343,17 +492,24 @@ async fn a_task_can_be_closed_after_nook_was_killed_while_git_removed_its_worktr
         fs::remove_dir_all(task.git_dir().join("refs")).unwrap();
         fs::remove_dir_all(&task.worktree).unwrap();
 
+        let mut remove = String::new();
         for error in task.refused().await {
             let says = "because nobody can tell whether everything in the repository ";
             assert!(error.contains(says), "{error}");
-            let way_out = "; if you do not need it, remove the worktree with git worktree remove \
-                           --force, without the teardown";
-            assert!(error.ends_with(way_out), "{error}");
+            let way_out = "; if you need nothing that only the worktree has, such as changes that \
+                           are not committed, remove it with ";
+            let (_, command) = error.split_once(way_out).expect(&error);
+            command
+                .strip_suffix(", without the teardown")
+                .expect(&error)
+                .clone_into(&mut remove);
         }
 
-        let worktree = task.worktree.to_str().unwrap();
-        let remove = ["worktree", "remove", "--force", worktree];
-        task.fixture.repo.git(&remove);
+        // It works wherever the person is.
+        let mut shell = std::process::Command::new("/bin/sh");
+        shell.args(["-c", &remove]).current_dir("/");
+        let output = crate::spawn::output(isolate_git(&mut shell)).unwrap();
+        assert!(output.status.success(), "{remove}: {output:?}");
         task.close(end).await.unwrap();
         assert_eq!(task.fixture.task().state, end);
     }

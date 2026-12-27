@@ -162,6 +162,11 @@ pub(crate) fn known_names(repo: &Path) -> Result<Vec<String>, Error> {
 }
 
 /// Resolves the local branch `branch` to the full hash of its commit.
+///
+/// # Errors
+///
+/// Returns [`Error::BranchNotFound`] only if it is certain that there is no such branch, and
+/// another error if it cannot be read now.
 pub(crate) fn resolve_branch(repo: &Path, branch: &str) -> Result<String, Error> {
     let not_found = || Error::BranchNotFound {
         branch: branch.to_owned(),
@@ -169,10 +174,39 @@ pub(crate) fn resolve_branch(repo: &Path, branch: &str) -> Result<String, Error>
     if branch.is_empty() || branch.starts_with('-') {
         return Err(not_found());
     }
-    let spec = format!("refs/heads/{branch}^{{commit}}");
-    git(repo, ["rev-parse", "--verify", "--quiet", &spec])
-        .line()?
-        .ok_or_else(not_found)
+    let name = format!("refs/heads/{branch}");
+    let spec = format!("{name}^{{commit}}");
+    let commit = git(repo, ["rev-parse", "--verify", "--quiet", &spec]).line()?;
+    if let Some(commit) = commit {
+        return Ok(commit);
+    }
+    // Git says the same of a ref that it cannot read. This tells them apart.
+    Err(if exists(repo, &name)? {
+        Error::other(format!(
+            "the branch {branch:?} is there, but Git cannot read its commit"
+        ))
+    } else {
+        not_found()
+    })
+}
+
+/// Whether there is a ref `name`, also one that names no commit. Fails if it cannot be read.
+fn exists(repo: &Path, name: &str) -> Result<bool, Error> {
+    let look = |name: &str| {
+        let mut look = git(repo, ["show-ref", "--exists", name]);
+        let output = look.output()?;
+        match output.status.code() {
+            Some(0) => Ok(true),
+            Some(2) => Ok(false),
+            _ => Err(look.failure(&output)),
+        }
+    };
+    look(name).or_else(|error| {
+        // Git fails also for `main/x` if there is `main`, and then there can be none.
+        let mut above = Path::new(name).ancestors().skip(1).filter_map(Path::to_str);
+        let is_impossible = above.any(|name| look(name).is_ok_and(|exists| exists));
+        if is_impossible { Ok(false) } else { Err(error) }
+    })
 }
 
 /// Fails unless the local branch `branch` of task `id` still points to the

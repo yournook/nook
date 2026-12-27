@@ -296,7 +296,7 @@ fn ci_script(arguments: &[&str]) -> Output {
 }
 
 #[test]
-fn up_to_ten_shards_share_the_mutants() {
+fn up_to_15_shards_share_the_mutants() {
     let home = TempHome::new();
     let list = home.path().join("mutants.txt");
     for (mutants, shards) in [
@@ -305,7 +305,8 @@ fn up_to_ten_shards_share_the_mutants() {
         (5, "[0]"),
         (6, "[0,1]"),
         (50, "[0,1,2,3,4,5,6,7,8,9]"),
-        (135, "[0,1,2,3,4,5,6,7,8,9]"),
+        (75, "[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14]"),
+        (700, "[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14]"),
     ] {
         fs::write(&list, "a mutant\n".repeat(mutants)).expect("the file should be written");
 

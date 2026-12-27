@@ -390,6 +390,7 @@ impl Folded {
         self.queued()
             .filter(|task| task.talks || (is_free && task.same_files().is_empty()))
             .filter(|task| self.is_met(&task.after, &task.blocked_by))
+            .filter(|task| !task.held_by_rule(&limits.no_rule))
             .min_by_key(|task| queue::rank(task))
     }
 
@@ -821,7 +822,9 @@ impl EventStore {
     ///
     /// The store does not judge whether the transition is allowed; it only
     /// checks that the task is still in `change.from`, so that a change made
-    /// from an outdated view of the task is rejected.
+    /// from an outdated view of the task is rejected. Only a task that is given up before it
+    /// starts can have moved between Waiting and Queued meanwhile. The change is then recorded
+    /// from the state in which it is now.
     ///
     /// # Errors
     ///
@@ -912,7 +915,12 @@ impl EventStore {
     ) -> Result<Task, Error> {
         let task = self.append(|tasks| {
             let task = tasks.task(id)?;
-            let change = init(tasks)?;
+            let mut change = init(tasks)?;
+            // Which of the two it is comes from other tasks, and they end also while the worktree
+            // of this one is removed. Whoever gives it up means both.
+            if task.state.is_pending() && change.from.is_pending() && change.to.is_closed() {
+                change.from = task.state;
+            }
             if task.state != change.from {
                 return Err(Error::other(format!(
                     "task {id} is {}, not {}",
@@ -986,7 +994,8 @@ impl EventStore {
     /// Returns [`Error::EventStore`] if SQLite fails.
     pub(crate) fn no_room(&self, limits: &Limits) -> Result<Option<Hold>, Error> {
         let folded = self.folded()?;
-        if folded.stop.is_some() || folded.queued().all(|task| task.talks) {
+        let needs_none = |task: &Task| task.talks || task.held_by_rule(&limits.no_rule);
+        if folded.stop.is_some() || folded.queued().all(needs_none) {
             return Ok(None);
         }
         let hold = hold::by_limits(limits, &folded.tasks, None);
@@ -1096,8 +1105,8 @@ impl EventStore {
         }
     }
 
-    /// What keeps the queued task `id` from starting besides the tasks that it needs, if
-    /// anything does.
+    /// What keeps the queued task `id` from starting besides the tasks that it needs and its
+    /// [closed pull request](Task::held_by_rule), if anything does.
     ///
     /// # Errors
     ///

@@ -21,9 +21,9 @@ use nook_core::limit;
 use nook_core::note::NOTE_LEFT;
 use nook_core::project::ProjectName;
 use nook_core::pull_request::{
-    CiRerun, Comment, Mergeability, Problem, PullRequestCheck, PullRequestCheckOutcome,
-    PullRequestState, PullRequestStatus, PullRequestUnreachable, Readiness, ReviewVerdict, cut_off,
-    reviews_said,
+    CiRerun, ClosedInQueue, Comment, DropRule, Mergeability, NotDropped, Problem, PullRequestCheck,
+    PullRequestCheckOutcome, PullRequestState, PullRequestStatus, PullRequestUnreachable,
+    Readiness, ReviewVerdict, cut_off, reviews_said,
 };
 use nook_core::status::{
     CheckReport, LeftRunning, StepLog, TaskDetails, UnfinishedCheck, UnfinishedState,
@@ -31,7 +31,7 @@ use nook_core::status::{
 use nook_core::task::{Task, TaskId, TaskState};
 
 use crate::asked;
-use crate::card::{Standing, has_other_commits, reason, waits_on_pull_request};
+use crate::card::{Standing, closed_in_queue, has_other_commits, reason, waits_on_pull_request};
 use crate::dialog::silence;
 use crate::doc::{Breaks, Doc, Kind, LineKind, Pager};
 use crate::motion::Mark;
@@ -43,6 +43,7 @@ use crate::talk::can_start;
 use crate::text::{fit, fit_end, fold};
 use crate::theme::Hue;
 
+mod closing;
 pub(crate) mod disk;
 pub(crate) mod operations;
 mod relations;
@@ -118,6 +119,10 @@ enum ItemId {
     Related(TaskId),
     /// An issue without a task that blocks that of the task.
     Blocker(IssueRef),
+    /// What keeps the rules about a closed pull request from deciding now.
+    RulePutOff,
+    /// What a rule did about a closed pull request, by its place among them.
+    Rule(usize),
     /// Where the branch of the task started.
     Start,
     /// What the worktree takes on the disk.
@@ -800,7 +805,13 @@ fn name_and_next(overview: &Task) -> (&'static str, String) {
     } else {
         "retry runs the agent"
     };
+    let closed = closed_in_queue(overview);
     let (name, next) = match overview.state {
+        _ if closed == Some(ClosedInQueue::Refused) => ("stuck", "D drops it"),
+        TaskState::Waiting if closed.is_some() => {
+            ("waiting", "next: the agent, or a rule drops it")
+        }
+        TaskState::Queued if closed.is_some() => ("queued", "next: the agent, or a rule drops it"),
         TaskState::Waiting if overview.waits_for_not_planned() => {
             ("stuck", "drop it, or unblock its issue on GitHub")
         }
@@ -940,6 +951,7 @@ fn sections(results: &Results, names_accounts: bool) -> Vec<Section> {
         all.push(section("the agent left a note", Tone::Waits, notes));
     }
     all.extend(not_pushed(details));
+    all.extend(closing::rules(details));
     all.extend(disk::kept(&details.kept_output));
     let fixed = fixed(results);
     if !fixed.is_empty() {
@@ -1150,6 +1162,10 @@ fn pull_request(results: &Results, open: &PullRequest) -> Section {
         readiness: details.pull_request_readiness(),
         other_commits: details.about_other_commits(),
         reruns: &details.ci_reruns,
+        drop_rules: details.drop_rules.clone(),
+        // These have a section of their own here.
+        put_off: None,
+        left: &[],
         issue: details.issue.as_ref(),
         branch: &details.task.branch,
         commits: results.commits.as_ref().map_or(0, Vec::len),
@@ -1178,6 +1194,12 @@ pub(crate) struct KnownPullRequest<'a> {
     pub(crate) other_commits: Option<&'static str>,
     /// Each time that the user had its checks run again, if that was read.
     pub(crate) reruns: &'a [CiRerun],
+    /// The rules that Nook looks for because it was closed.
+    pub(crate) drop_rules: Vec<DropRule>,
+    /// What keeps them from deciding now, unless that is shown elsewhere.
+    pub(crate) put_off: Option<&'a str>,
+    /// What the rules left to the user, unless that is shown elsewhere.
+    pub(crate) left: &'a [NotDropped],
     /// The issue that it closes.
     pub(crate) issue: Option<&'a Issue>,
     pub(crate) branch: &'a str,
@@ -1200,6 +1222,16 @@ pub(crate) fn pull_request_text(known: &KnownPullRequest<'_>) -> Vec<(LineKind, 
         lines.push(state_line(known, status));
         lines.extend(closes);
         lines.push(blank());
+        if !known.drop_rules.is_empty() {
+            let how = closing::how_to_drop(&known.drop_rules).into_iter();
+            lines.extend(how.map(|line| (Plain, line)));
+            lines.push(blank());
+            let left = known.left.iter().map(ToString::to_string);
+            for said in known.put_off.map(str::to_owned).into_iter().chain(left) {
+                lines.push((LineKind::Waits, one_line(&said)));
+                lines.push(blank());
+            }
+        }
         lines.extend(review_lines(status, known.other_commits, known.reruns));
         for comment in &status.comments {
             lines.push(blank());

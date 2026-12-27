@@ -3,11 +3,11 @@ use std::time::UNIX_EPOCH;
 use nook_core::dependency::{Blocker, BlockerStatus, Holder};
 use nook_core::issue::known::IssueRef;
 use nook_core::queue::Priority::{self, Low, Normal, Urgent};
-use nook_core::queue::{TakenOver, Turn};
+use nook_core::queue::{Next, TakenOver, Turn};
 use nook_core::status::TaskReport;
 use nook_core::task::{TaskId, TaskState};
 
-use super::{facts, waits_for_tasks, ways_out};
+use super::{facts, order, waits_for_tasks, ways_out};
 
 #[test]
 fn the_details_name_a_priority_that_is_not_normal_or_was_taken_over() {
@@ -46,6 +46,97 @@ fn the_details_name_a_priority_that_is_not_normal_or_was_taken_over() {
     assert_eq!(said(Low, None).as_deref(), Some("low"));
     let taken_over = said(Normal, Some(Urgent));
     assert_eq!(taken_over.as_deref(), Some("normal, urgent for task 5"));
+}
+
+/// The reason is the one that the daemon gives, which looks at the rules.
+#[test]
+fn a_task_whose_pull_request_was_closed_says_so_wherever_it_says_when_it_starts() {
+    let id = |id| TaskId::new(id).expect("the ID is valid");
+    let report = |number, state, reason: &str, place| TaskReport {
+        id: id(number),
+        branch: format!("nook/{number}"),
+        state,
+        reason: format!("waiting because its pull request was closed, and {reason}"),
+        waiting_check: None,
+        held_back_by: if state == TaskState::Waiting {
+            vec![Holder {
+                task: id(2),
+                state: TaskState::Running,
+            }]
+        } else {
+            Vec::new()
+        },
+        blocked_by: Vec::new(),
+        about_earlier: None,
+        priority: Normal,
+        turn: Some(Box::new(Turn {
+            since: UNIX_EPOCH,
+            place,
+            taken_over: None,
+            stuck_behind: Vec::new(),
+            conflict: None,
+            same_files: Vec::new(),
+        })),
+        activity: None,
+        starts: Box::default(),
+        from_file: None,
+    };
+    let (rule, person) = (
+        "a rule may drop the task",
+        "Nook could not drop the task, so you decide",
+    );
+    let queue = |task: &TaskReport| facts(task, UNIX_EPOCH)[1].1.clone().unwrap_or_default();
+
+    // It keeps its place, and is not the next one, because others go first.
+    let queued = report(3, TaskState::Queued, rule, Some(1));
+    let next = report(4, TaskState::Queued, "x", Some(2));
+    let next_reason = Next {
+        task: next.id,
+        reason: "the only slot is in use".to_owned(),
+    };
+    let waiting = report(5, TaskState::Waiting, rule, Some(3));
+    let refused = report(6, TaskState::Queued, person, None);
+    let tasks = [refused.clone(), waiting.clone(), next, queued.clone()];
+    let rows = order(&tasks, Some(&next_reason), UNIX_EPOCH);
+    let rows: Vec<_> = rows.trim().lines().map(str::trim).collect();
+    let held = "its pull request was closed, and a rule may drop the task";
+    assert!(rows[0].contains("start in this order"), "{rows:?}");
+    for (row, number, why) in [
+        (1, 3, held),
+        (2, 4, "the only slot is in use"),
+        (3, 5, held),
+    ] {
+        assert!(rows[row].contains(&format!("task {number}")), "{rows:?}");
+        assert!(rows[row].ends_with(&format!(" · {why}")), "{rows:?}");
+    }
+    assert_eq!(rows.len(), 4, "{rows:?}");
+    // The path of a disk cannot change what the terminal shows.
+    let mut on_a_disk = queued.clone();
+    on_a_disk.reason = format!("waiting because a\u{1b}[2J is almost full; {held}");
+    let rows = order(&[on_a_disk], None, UNIX_EPOCH);
+    assert!(rows.contains(r" · a\u{1b}[2J is almost full; "), "{rows:?}");
+    assert_eq!(
+        queue(&queued),
+        format!("number 1 to start, waited 0s, {held}")
+    );
+    assert_eq!(waits_for_tasks(&queued), None);
+    let waits = format!("waits for task 2 (running); {held}");
+    assert_eq!(waits_for_tasks(&waiting), Some(waits));
+    for task in [&queued, &waiting] {
+        assert_eq!(ways_out(task), None);
+    }
+
+    for state in [TaskState::Queued, TaskState::Waiting] {
+        let refused = report(6, state, person, None);
+        assert_eq!(waits_for_tasks(&refused), None);
+        assert_eq!(
+            ways_out(&refused).as_deref(),
+            Some("give it up with `nook task drop 6`, or reopen its pull request on GitHub")
+        );
+        let says = queue(&refused);
+        assert!(says.starts_with("no place in the order"), "{says}");
+        assert!(says.ends_with(person), "{says}");
+    }
 }
 
 #[test]

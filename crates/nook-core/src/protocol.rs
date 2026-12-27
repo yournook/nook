@@ -159,6 +159,7 @@ use crate::worktree::{DropOutcome, Outcome};
 
 #[cfg(test)]
 pub(crate) mod samples;
+mod told;
 
 /// The version of this protocol. The handshake fails if the two sides differ. Only a release
 /// raises it, once for everything that changed since the last one, see `docs/releases.md`.
@@ -1052,6 +1053,11 @@ pub enum Response {
     NoRoom {
         /// `None` if they do not.
         no_room: Option<NoRoom>,
+    },
+    /// What keeps the rules about closed pull requests from deciding, in a subscription.
+    RulesPutOff {
+        /// One for each task about which they cannot decide now, ordered by ID.
+        tasks: Vec<RulePutOff>,
     },
     /// What the worktrees of a project take on the disk, in a subscription.
     WorktreesDisk(WorktreesDisk),

@@ -10,10 +10,11 @@
 //! A subscription yields messages in this order: the tasks as of a sequence
 //! number, or nothing if the client resumes after an event it saw; then every
 //! event after that number, in order; and the slots after each of these steps
-//! that changed them. Whether the project is stopped, how far its issues are read, and whether
-//! its queued tasks wait for room come after the first slots, in this order, and again whenever
-//! they change. The events are handed out in batches, so that a client that is far behind
-//! catches up without the daemon reading everything at once.
+//! that changed them. Whether the project is stopped, how far its issues are read, whether
+//! its queued tasks wait for room, and what keeps the rules about closed pull requests from
+//! deciding come after the first slots, in this order, and again whenever they change. The events
+//! are handed out in batches, so that a client that is far behind catches up without the daemon
+//! reading everything at once.
 //!
 //! What its worktrees take on the disk, as far as the daemon knows it, comes in a message of its own
 //! once all of that is handed out, and again whenever it changes. Adding it up takes longer in a
@@ -43,7 +44,7 @@ use crate::hold::Hold;
 use crate::issue::known::IssueSync;
 use crate::project::ProjectName;
 use crate::protocol::{NoRoom, Response, Snapshot, TaskActivity};
-use crate::scheduler::{Held, Measures, Scheduler, moves_worktree};
+use crate::scheduler::{Held, Measures, PutOffs, Scheduler, moves_worktree};
 use crate::stop::Stop;
 use crate::store::EventStore;
 use crate::task::fold::fold;
@@ -81,13 +82,14 @@ pub struct LiveTasks {
     stop: Option<Stop>,
     issues: Option<IssueSync>,
     no_room: Option<Box<NoRoom>>,
+    put_off: BTreeMap<TaskId, String>,
     disk: Option<WorktreesDisk>,
 }
 
 impl LiveTasks {
     /// Takes in the next message of a subscription. A snapshot replaces the
     /// tasks, an event or an activity changes one, and `slots`, `project_stop`,
-    /// `issue_sync`, `no_room`, and `worktrees_disk` replace what they are about. Any other message
+    /// `issue_sync`, `no_room`, `rules_put_off`, and `worktrees_disk` replace what they are about. Any other message
     /// is ignored.
     pub fn apply(&mut self, message: Response) {
         match message {
@@ -104,14 +106,34 @@ impl LiveTasks {
                 }
             }
             Response::NoRoom { no_room } => self.no_room = no_room.map(Box::new),
+            Response::RulesPutOff { tasks } => {
+                let tasks = tasks.into_iter();
+                self.put_off = tasks.map(|put_off| (put_off.task, put_off.why)).collect();
+            }
             Response::WorktreesDisk(disk) => self.disk = Some(disk),
             _ => {}
         }
-        // A conversation waits for no room.
+        let hold = self.hold_of_queue();
         for task in self.tasks.values_mut() {
+            // A conversation waits for no room.
             let waits = task.state == TaskState::Queued && !task.talks;
             task.no_room = self.no_room.clone().filter(|_| waits);
+            task.queue_hold = hold.clone().filter(|_| waits);
+            // It can be from before a person decided. A conversation decides nothing.
+            let put_off = self.put_off.get(&task.id);
+            task.rule_put_off = put_off.filter(|_| task.closing.is_some()).cloned();
         }
+    }
+
+    /// What holds back every queued task, as far as the daemon has said so.
+    fn hold_of_queue(&self) -> Option<Box<Hold>> {
+        if self.stop.is_some() {
+            return Some(Box::new(Hold::Stopped));
+        }
+        let Slots { max_parallel, used } = self.slots?;
+        let limit = max_parallel?;
+        let is_full = usize::try_from(used).is_ok_and(|used| used >= limit.get());
+        is_full.then(|| Box::new(Hold::Slots { limit }))
     }
 
     /// Every task, ordered by ID.
@@ -170,6 +192,10 @@ pub struct Subscription {
     held: watch::Receiver<Held>,
     /// The same as `stop` about whether this one is among them.
     no_room: Option<Box<Response>>,
+    /// What keeps the rules about closed pull requests from deciding, in every project.
+    put_offs: watch::Receiver<PutOffs>,
+    /// The same as `stop` about the tasks of this one that are put off.
+    rules_put_off: Option<Box<Response>>,
     /// What is known about the worktrees of all projects.
     measures: watch::Receiver<Measures>,
     /// Its revision for this project when the sum was asked for last, or `None` if an event since
@@ -192,6 +218,7 @@ impl Subscription {
     ) -> Self {
         Self {
             held: scheduler.held(),
+            put_offs: scheduler.put_offs(),
             measures: scheduler.measures(),
             scheduler,
             project,
@@ -201,6 +228,7 @@ impl Subscription {
             stop: None,
             issues: None,
             no_room: None,
+            rules_put_off: None,
             revision: None,
             adding: None,
             disk: None,
@@ -269,10 +297,12 @@ impl Subscription {
             let no_room = { self.held.borrow_and_update() }
                 .of_queued(&self.project)
                 .map(Hold::no_room);
+            let tasks = self.put_offs.borrow_and_update().of(&self.project);
             for (message, last) in [
                 (Response::ProjectStop { stop }, &mut self.stop),
                 (Response::IssueSync { issues }, &mut self.issues),
                 (Response::NoRoom { no_room }, &mut self.no_room),
+                (Response::RulesPutOff { tasks }, &mut self.rules_put_off),
             ] {
                 if last.as_deref() != Some(&message) {
                     *last = Some(Box::new(message.clone()));
@@ -315,6 +345,7 @@ impl Subscription {
             let changed = tokio::select! {
                 recorded = self.recorded.changed() => recorded,
                 held = self.held.changed() => held,
+                put_off = self.put_offs.changed() => put_off,
                 measured = self.measures.wait_for(is_new) => measured.map(drop),
                 added = added => return Some(added),
             };

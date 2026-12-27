@@ -8,6 +8,8 @@
 //! The total counts the runs of this daemon, because the event store of a project knows only
 //! its own tasks. Nothing else starts tasks, and those of an earlier daemon have ended.
 
+use std::collections::BTreeSet;
+
 use tokio::task::spawn_blocking;
 
 use super::{Running, Scheduler, Short};
@@ -28,7 +30,8 @@ struct Queue {
 
 impl Running {
     /// The limits of a project with `config`, as they are at the moment. `short` is what the
-    /// machine lacks for its tasks.
+    /// machine lacks for its tasks. Which tasks no rule drops is only for the queue, see
+    /// [`Scheduler::limits_of_queue`].
     pub(super) fn limits(&self, config: &Config, short: &Short) -> Limits {
         let used = { self.controls.values() }
             .filter(|it| it.takes_slot)
@@ -38,6 +41,7 @@ impl Running {
             max_in_review: config.max_in_review,
             total_reached: config.max_parallel_total.filter(|max| used >= max.get()),
             no_room: short.hold(),
+            no_rule: BTreeSet::new(),
         }
     }
 
@@ -163,6 +167,21 @@ impl Scheduler {
         Ok(())
     }
 
+    /// What holds back the queued tasks of `project`, for which the rest is as for
+    /// [`Running::limits`].
+    pub(super) fn limits_of_queue(
+        &self,
+        running: &Running,
+        project: &ProjectName,
+        config: &Config,
+        short: &Short,
+    ) -> Limits {
+        Limits {
+            no_rule: self.without_a_rule(project),
+            ..running.limits(config, short)
+        }
+    }
+
     /// Starts the next queued task of `project`, and returns whether one could start.
     fn start_one(
         &self,
@@ -174,7 +193,7 @@ impl Scheduler {
         if running.closing.contains(project) {
             return Ok(false);
         }
-        let limits = running.limits(&loaded.1.config, short);
+        let limits = self.limits_of_queue(running, project, &loaded.1.config, short);
         let next = store.start_next(&limits)?;
         let starts = next.is_some();
         match next {

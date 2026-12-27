@@ -29,6 +29,9 @@ use crate::task_dir;
 use crate::task_git::TaskGit;
 use crate::task_log::{self, Step};
 
+/// Why a worktree stays that the user locked.
+pub(super) const IS_LOCKED: &str = "it is locked; unlock it with git worktree unlock";
+
 /// What happens in and around the worktree of a task before it is removed, as the counterpart
 /// of the setup in [`prepare`](super::prepare()): the command of the project runs, and what
 /// the task left outside of the worktree goes.
@@ -104,35 +107,46 @@ pub(super) fn tear_down(
     };
     let submodules = check_removable(git, untracked_prepared, before, keeper)?;
     (teardown.begins)();
-    let teardown_failure = match &teardown.config {
-        Some(config) => teardown.run(config, store, task)?,
-        None => None,
-    };
-    teardown.empty(store, task);
-    // Somebody can have worked in it meanwhile. After a teardown, everything of the task is
-    // committed, so only files that it left are lost. But a commit in a submodule is on no branch
-    // of the repository.
-    if teardown.config.is_none() {
+    let Some(config) = &teardown.config else {
+        teardown.empty(store, task);
+        // Somebody can have worked in it meanwhile.
         check_removable(git, untracked_prepared, before, keeper)?;
-    } else {
+        let left = away::remove(repo, worktree, teardown.keeper(task))?;
+        return Ok(Problems {
+            teardown_failure: None,
+            left,
+        });
+    };
+    // From here on, nobody but a person can say whether the worktree is still worth something.
+    let has_begun = |error| {
+        Error::refused(format!(
+            "{}; the teardown has begun already, so the worktree may not be as it was",
+            describe(&error)
+        ))
+    };
+    let teardown_failure = teardown.run(config, store, task).map_err(has_begun)?;
+    teardown.empty(store, task);
+    // Everything of the task is committed, so only files that the teardown left are lost. But
+    // somebody can have made a commit in a submodule meanwhile, which is on no branch of the
+    // repository.
+    let check_again = || {
         // Those from before count too, because the teardown can have checked out another commit.
-        let check_again = || {
-            let mut submodules = submodules;
-            // The teardown can also have deleted the whole worktree.
-            if !is_gone(worktree).map_err(|why| cannot_be_read(worktree, &why))? {
-                submodules.extend(git.submodules()?);
-            }
-            submodules::check(git, &submodules, before, keeper)
-        };
-        check_again().map_err(|error| {
-            Error::other(format!(
-                "{error}; the teardown has run already, and runs again when you clean or drop the \
-                 task after that; if it changed files that Git does not ignore, a drop commits \
-                 them to the branch, and a clean refuses"
-            ))
-        })?;
-    }
-    let left = away::remove(repo, worktree, teardown.keeper(task))?;
+        let mut submodules = submodules;
+        // The teardown can also have deleted the whole worktree.
+        if !is_gone(worktree).map_err(|why| cannot_be_read(worktree, &why))? {
+            submodules.extend(git.submodules()?);
+        }
+        submodules::check(git, &submodules, before, keeper)
+    };
+    check_again().map_err(|error| {
+        Error::refused(format!(
+            "{}; the teardown has run already, and runs again when you clean or drop the task \
+             after that; if it changed files that Git does not ignore, a drop commits them to the \
+             branch, and a clean refuses",
+            describe(&error)
+        ))
+    })?;
+    let left = away::remove(repo, worktree, teardown.keeper(task)).map_err(has_begun)?;
     Ok(Problems {
         teardown_failure,
         left,
@@ -156,13 +170,25 @@ pub(super) fn check_removable(
 ) -> Result<Vec<PathBuf>, Error> {
     let prepared = untracked_prepared.iter().cloned().collect();
     check_no_changes(git, &prepared)?;
-    if is_there(&git.git_dir().join("locked"))? {
-        let why = "it is locked; unlock it with git worktree unlock";
-        return Err(not_removed(git.worktree(), why));
-    }
     let submodules = git.submodules()?;
-    submodules::check(git, &submodules, before, keeper)?;
+    check_not_kept(git, &submodules, before, keeper)?;
     Ok(submodules)
+}
+
+/// Fails if the worktree of `git` has to stay whatever is not committed in it: the user locked it,
+/// or a commit in one of its `submodules` [may be nowhere else](submodules). The parameters are as
+/// for [`submodules::check`].
+pub(super) fn check_not_kept(
+    git: &TaskGit,
+    submodules: &[PathBuf],
+    before: &[String],
+    keeper: Option<Keeper<'_>>,
+) -> Result<(), Error> {
+    if is_there(&git.git_dir().join("locked"))? {
+        let why = not_removed(git.worktree(), IS_LOCKED);
+        return Err(Error::refused(why.to_string()));
+    }
+    submodules::check(git, submodules, before, keeper)
 }
 
 impl Teardown<'_> {
@@ -235,7 +261,7 @@ impl Teardown<'_> {
     }
 
     /// What takes the files of the worktree of `task` that cannot be deleted.
-    fn keeper(&self, task: &Task) -> Keeper<'_> {
+    pub(super) fn keeper(&self, task: &Task) -> Keeper<'_> {
         Keeper {
             nook: self.nook,
             project: self.project,

@@ -1,3 +1,4 @@
+use std::num::NonZeroUsize;
 use std::path::PathBuf;
 use std::time::{Duration, UNIX_EPOCH};
 use strum::VariantArray as _;
@@ -13,14 +14,16 @@ use crate::event::{
     Decision, DiffSummary, Event, FileChange, OtherTask, PullRequest, PushFailed, Retry,
     StateChanged, TaskCreated, Verdict, WaitsFor,
 };
+use crate::hold::Hold;
 use crate::paths::NookDir;
-use crate::protocol::{Response, TaskActivity};
+use crate::protocol::{Response, Snapshot, TaskActivity};
 use crate::pull_request::{
     Mergeability, PullRequestState, PullRequestStatus, PullRequestUnreachable, Rules,
 };
 use crate::queue::{Priority, Reschedule};
+use crate::stop::{Stop, StoppedBy};
 use crate::store::EventStore;
-use crate::task::{Task, TaskId, TaskState};
+use crate::task::{Task, TaskId, TaskState, samples};
 
 /// What the store is asked to do. A task is named by its position among
 /// the tasks, so that every operation makes sense after the ones before.
@@ -180,6 +183,7 @@ fn move_to(store: &mut EventStore, id: TaskId, to: TaskState, interactive: Optio
         unused: None,
         failure: None,
         auto_retry: false,
+        rule: None,
         limit_step: None,
     };
     // Moving a closed task back may find its branch taken.
@@ -205,6 +209,7 @@ fn go_back(store: &mut EventStore, id: TaskId) {
         unused: None,
         failure: None,
         auto_retry: false,
+        rule: None,
         limit_step: None,
     };
     // As for any other move.
@@ -243,6 +248,7 @@ fn decide(store: &mut EventStore, id: TaskId) {
         unused: None,
         failure: None,
         auto_retry: false,
+        rule: None,
         limit_step: None,
     };
     // As for any other move.
@@ -713,4 +719,55 @@ fn slots_are_replaced_and_other_messages_are_ignored() {
 
     assert_eq!(live.slots(), Some(slots(2)));
     assert_eq!(live.tasks().count(), 0);
+}
+
+#[test]
+fn a_queued_task_has_what_holds_back_all_of_them_as_the_daemon_said_last() {
+    let pending = |id, state, talks| Task {
+        id: TaskId::new(id).unwrap(),
+        talks,
+        ..samples::task(state)
+    };
+    let mut live = LiveTasks::default();
+    live.apply(Response::Snapshot(Snapshot {
+        seq: 1,
+        tasks: vec![
+            pending(1, TaskState::Queued, false),
+            pending(2, TaskState::Waiting, false),
+            // A conversation needs no slot.
+            pending(3, TaskState::Queued, true),
+        ],
+    }));
+    let mut holds = |message| {
+        live.apply(message);
+        let holds = live.tasks().map(|task| task.queue_hold.as_deref().cloned());
+        let [first, waits, talks] = holds.collect::<Vec<_>>().try_into().unwrap();
+        assert_eq!((waits, talks), (None, None));
+        first
+    };
+    let slots = |max_parallel, used| {
+        Response::Slots(Slots {
+            max_parallel: NonZeroUsize::new(max_parallel),
+            used,
+        })
+    };
+    let full = Hold::Slots {
+        limit: NonZeroUsize::new(2).unwrap(),
+    };
+    let stop = Stop {
+        by: StoppedBy::User,
+        reason: None,
+        at: UNIX_EPOCH,
+    };
+
+    assert_eq!(holds(Response::Pong), None);
+    assert_eq!(holds(slots(2, 1)), None);
+    assert_eq!(holds(slots(2, 2)), Some(full.clone()));
+    // The limit can be lowered while they run.
+    assert_eq!(holds(slots(2, 3)), Some(full.clone()));
+    let stopped = Response::ProjectStop { stop: Some(stop) };
+    assert_eq!(holds(stopped), Some(Hold::Stopped));
+    assert_eq!(holds(Response::ProjectStop { stop: None }), Some(full));
+    // The settings cannot be read, so nobody knows how many there are.
+    assert_eq!(holds(slots(0, 3)), None);
 }

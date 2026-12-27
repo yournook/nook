@@ -10,38 +10,67 @@ use super::{Compared, TaskGit, gitlinks, known_path, paths, remove};
 use crate::Error;
 use crate::git::STATUS;
 
+/// What [`TaskGit::uncommitted`] found.
+#[derive(Debug)]
+pub(crate) struct Uncommitted {
+    /// The changes as [`STATUS`] prints them, also those in submodules.
+    pub(crate) changes: Vec<String>,
+    /// The paths of the submodules, also of those that are not filled in, but without those in
+    /// other submodules.
+    pub(crate) submodules: Vec<PathBuf>,
+}
+
 impl TaskGit {
-    /// What is not committed in the worktree, as [`STATUS`] prints it. What somebody has staged
-    /// there or in a submodule counts too. Ignored files do not, but those in a submodule without
-    /// a repository do, because nothing says which files it had. A file that a sparse checkout
-    /// leaves out is no change, whatever the index of the worktree says.
+    /// What is not committed in the worktree. What somebody has staged there or in a submodule
+    /// counts too. Ignored files do not, but those in a submodule without a repository do,
+    /// because nothing says which files it had. A file that a sparse checkout leaves out is no
+    /// change, whatever the index of the worktree says.
     ///
     /// # Errors
     ///
     /// Fails if git fails, or if a submodule cannot be compared.
-    pub(crate) fn uncommitted(&self) -> Result<Vec<String>, Error> {
+    pub(crate) fn uncommitted(&self) -> Result<Uncommitted, Error> {
         let copy = self.index.with_extension("own");
         let found = self
             .copy_marked(&copy)
-            .and_then(|copied| self.uncommitted_in(copied.map(|_| &*copy)));
+            .and_then(|copied| self.uncommitted_in(copied.map(|_| &*copy), |_| true));
         remove(&copy)?;
         found
     }
 
+    /// What [`uncommitted`](Self::uncommitted) would find after a commit of what this index has.
+    pub(crate) fn uncommitted_after_commit(&self) -> Result<Uncommitted, Error> {
+        // The second letter is about the worktree. The first one is about what the commit has.
+        self.uncommitted_in(Some(&self.index), |change| {
+            change.as_bytes().get(1) != Some(&b' ')
+        })
+    }
+
     /// What differs from `copy`, that of the index of the worktree itself, or else from that index.
-    fn uncommitted_in(&self, copy: Option<&Path>) -> Result<Vec<String>, Error> {
+    /// Outside of the submodules, only what `counts`.
+    fn uncommitted_in(
+        &self,
+        copy: Option<&Path>,
+        counts: impl Fn(&str) -> bool,
+    ) -> Result<Uncommitted, Error> {
         let git = |args: &[&str]| match copy {
             Some(copy) => self.git_in(&self.worktree, copy, args),
             None => self.git_with_its_index(args),
         };
         let status = git(&STATUS);
         let mut changes = status.args(["--ignore-submodules=dirty"]).entries()?;
+        changes.retain(|change| counts(change));
         let entries = git(&["ls-files", "--stage", "-z"]).text()?;
+        let mut submodules = Vec::new();
         for (path, commit) in gitlinks(&entries) {
             let path = known_path(path)?;
             self.compare_submodule(path, commit, Compared::All, &mut changes)?;
+            submodules.push(path.to_path_buf());
         }
-        Ok(changes)
+        Ok(Uncommitted {
+            changes,
+            submodules,
+        })
     }
 
     /// The files in the directory of the submodule at `path`, which has no `.git`, also ignored

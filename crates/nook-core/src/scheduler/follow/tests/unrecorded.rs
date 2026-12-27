@@ -34,7 +34,7 @@ impl Fixture {
         self.record_everything_again();
     }
 
-    fn record_everything_again(&self) {
+    pub(super) fn record_everything_again(&self) {
         let trigger = "DROP TRIGGER cut_off";
         self.store().conn().execute_batch(trigger).unwrap();
     }

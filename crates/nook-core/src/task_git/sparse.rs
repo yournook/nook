@@ -154,7 +154,7 @@ impl TaskGit {
     }
 
     /// Whether nothing is at `path`, relative to the worktree.
-    fn is_gone(&self, path: &Path) -> Result<bool, Error> {
+    pub(crate) fn is_gone(&self, path: &Path) -> Result<bool, Error> {
         let path = self.worktree.join(path);
         let Err(error) = fs::symlink_metadata(&path) else {
             return Ok(false);

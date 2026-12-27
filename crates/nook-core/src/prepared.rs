@@ -128,6 +128,63 @@ fn still_the_same(files: &[CopiedFile], links: &[SharedLink], worktree: &Path) -
     copied.chain(shared).collect()
 }
 
+/// What [`compare`] says about a path.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Comparison {
+    /// It is as recorded.
+    Same,
+    /// It is something else, for certain.
+    Edited,
+    /// It cannot be read now, for example because too many files are open, or is gone meanwhile.
+    Unclear,
+}
+
+/// Compares what is at `path` in `worktree` with what was `placed`, which has also what the setup
+/// made. Unlike [`unchanged`], it tells what was edited from what could not be read.
+pub(crate) fn compare(
+    placed: Option<&WorktreePrepared>,
+    worktree: &Path,
+    path: &Path,
+) -> Comparison {
+    let is_same = |same| {
+        if same {
+            Comparison::Same
+        } else {
+            Comparison::Edited
+        }
+    };
+    let made = placed.and_then(|placed| placed.made.as_ref());
+    // With files below it, it is a directory now.
+    let copied = placed.iter().flat_map(|placed| &placed.copied);
+    let mut copied = copied.chain(made.iter().flat_map(|made| &made.files));
+    if let Some(file) = copied.find(|file| path.starts_with(&file.path)) {
+        let full = worktree.join(&file.path);
+        return match fs::symlink_metadata(&full) {
+            Ok(found) if !found.is_file() => Comparison::Edited,
+            _ => file_hash(&full)
+                .map_or(Comparison::Unclear, |sha256| is_same(sha256 == file.sha256)),
+        };
+    }
+    let shared = placed.iter().flat_map(|placed| &placed.shared);
+    let mut shared = shared.chain(made.iter().flat_map(|made| &made.links));
+    if let Some(link) = shared.find(|link| path.starts_with(&link.path)) {
+        return match fs::read_link(worktree.join(&link.path)) {
+            Ok(target) => is_same(target == link.target),
+            // It is no link.
+            Err(error) if error.kind() == io::ErrorKind::InvalidInput => Comparison::Edited,
+            Err(_) => Comparison::Unclear,
+        };
+    }
+    // Nothing says which files these had, so one below them is not known.
+    let mut directories = made.iter().flat_map(|made| &made.directories);
+    if directories.any(|directory| directory == path) {
+        return fs::symlink_metadata(worktree.join(path))
+            .map_or(Comparison::Unclear, |found| is_same(found.is_dir()));
+    }
+    // Nook put nothing there, so it is of somebody else, whatever is in it.
+    Comparison::Edited
+}
+
 /// The paths of the copies and links of `config`, the way git prints them.
 pub(crate) fn paths(config: &config::Worktree) -> impl Iterator<Item = PathBuf> {
     config

@@ -22,15 +22,7 @@ impl Scheduler {
     /// Fails if there is no such project or the event store cannot be read.
     pub async fn tasks(&self, project: &ProjectName) -> Result<Vec<TaskReport>, Error> {
         Registry::load(&self.0.nook)?.find_by_name(project)?;
-        let mut tasks = self.with_store(project, EventStore::tasks).await?;
-        let name = project.clone();
-        let tasks = self.blocking(move |this| {
-            let reasons = tasks.iter_mut();
-            let reasons = reasons.map(|task| (task.id, task.state, &mut task.reason));
-            this.tell_why_now(&name, reasons);
-            tasks
-        });
-        let tasks = tasks.await;
+        let tasks = self.with_store(project, EventStore::tasks).await?;
         let activities = self.activities(project).await;
         let report = |mut task: Task| {
             task.tell(activities.get(&task.id).copied());
@@ -96,10 +88,10 @@ impl Scheduler {
                 let if_resumed = resume::if_resumed(task, history, &accounts, || {
                     load_project(&nook, &name).map(|(_, loaded)| loaded.config)
                 });
-                (if_resumed, Which::of(task))
+                (if_resumed, task.closing.is_some(), Which::of(task))
             })
         });
-        let (mut details, (if_resumed, worktree)) = read.await?;
+        let (mut details, (if_resumed, is_undecided, worktree)) = read.await?;
         details.disk = worktree.and_then(|which| self.disk_use(project, id, which));
         match if_resumed {
             Ok(does) => details.if_resumed = Some(does),
@@ -110,10 +102,12 @@ impl Scheduler {
         let check_runs = checks.any(|check| check.state == UnfinishedState::Running);
         let runs = details.task.state == TaskState::Running || check_runs;
         details.task.activity = activity.filter(|_| runs);
+        // It can be from before a person decided. A conversation decides nothing.
+        if is_undecided {
+            details.rule_put_off = self.why_put_off(project, id);
+        }
         let project = project.clone();
         let told = self.blocking(move |this| {
-            let task = &mut details.task;
-            this.tell_why_now(&project, [(id, task.state, &mut task.reason)]);
             details.kept_output = this.kept_output(&project, id);
             details
         });

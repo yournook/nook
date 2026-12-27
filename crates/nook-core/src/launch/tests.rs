@@ -184,7 +184,8 @@ async fn the_variables_of_the_command_reach_the_command_and_not_nook() {
     );
     write_executable(&nook, &script);
     let variables = [
-        ("DYLD_INSERT_LIBRARIES", "/no/such/library"),
+        // One that lets no program start would do so also with `env` on a Mac that protects nothing.
+        ("DYLD_LIBRARY_PATH", "/no/such/directory"),
         ("LD_PRELOAD", "/no/such/library"),
         ("EMPTY", ""),
         ("LINES", "one\ntwo=2"),

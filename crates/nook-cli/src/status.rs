@@ -4,6 +4,8 @@ mod asked;
 mod queue;
 mod reach;
 
+pub(crate) use queue::by_closing;
+
 use std::fmt::Write as _;
 use std::path::PathBuf;
 use std::time::{Duration, SystemTime};
@@ -22,7 +24,9 @@ use nook_core::next_start::{NextStart, StartReason};
 use nook_core::pattern::PathPattern;
 use nook_core::project::{DisplayName, Project, ProjectName};
 use nook_core::protocol::{Request, Response};
-use nook_core::pull_request::{Problem, PullRequestState, PullRequestStatus, Readiness};
+use nook_core::pull_request::{
+    CloseRule, DropRule, Problem, PullRequestState, PullRequestStatus, Readiness, WONTFIX,
+};
 use nook_core::queue::Next;
 use nook_core::reach::Reach;
 use nook_core::requests::AskedPart;
@@ -465,6 +469,9 @@ fn details(daemon: &Address, details: &TaskDetails, now: SystemTime) -> String {
         pull_request_status: _,
         pull_request_unreachable: _,
         ci_reruns: _,
+        closing_rules: _,
+        drop_rules: _,
+        rule_put_off: _,
         push_failed: _,
         issue_write_failed: _,
         update_conflict: _,
@@ -582,11 +589,7 @@ fn facts(daemon: &Address, details: &TaskDetails, now: SystemTime) -> Vec<[Strin
     } else {
         "no pull request"
     };
-    // Which run the state is from, if that is not the last.
-    let runs = match back_in_run {
-        Some(run) => Some(format!("{runs}, nothing happened after run {run}")),
-        None => (*runs > 1).then(|| runs.to_string()),
-    };
+    let runs = runs_so_far(*runs, *back_in_run);
     let zone = &TimeZone::system();
     let here = Now { at: now, zone };
     let [priority, queue, (needs_you, ways_out)] = queue::facts(task, now);
@@ -641,6 +644,7 @@ fn facts(daemon: &Address, details: &TaskDetails, now: SystemTime) -> Vec<[Strin
                 .as_ref()
                 .map(|unreachable| unreachable.detail.clone()),
         ),
+        ("not dropped", not_dropped(daemon, details)),
         (
             not_pushed,
             push_failed.as_ref().map(|failed| failed.detail.clone()),
@@ -655,13 +659,45 @@ fn facts(daemon: &Address, details: &TaskDetails, now: SystemTime) -> Vec<[Strin
         .collect()
 }
 
+/// How often the task ran, and which run its state is from, if that is not the last.
+fn runs_so_far(runs: u32, back_in_run: Option<u32>) -> Option<String> {
+    match back_in_run {
+        Some(run) => Some(format!("{runs}, nothing happened after run {run}")),
+        None => (runs > 1).then(|| runs.to_string()),
+    }
+}
+
+/// What keeps the rules about the closed pull request from dropping the task.
+fn not_dropped(daemon: &Address, details: &TaskDetails) -> Option<String> {
+    let refused = refused(daemon, &details.drop_rules, details.task.id);
+    let why: Vec<_> = { details.rule_put_off.clone().into_iter() }
+        .chain(refused)
+        .collect();
+    (!why.is_empty()).then(|| why.join("; "))
+}
+
+/// Which rules about the closed pull request Nook follows no more, because the drop was refused.
+fn refused(daemon: &Address, rules: &[DropRule], id: TaskId) -> Option<String> {
+    let refused = rules.iter().filter(|known| known.refused);
+    let refused = refused.map(|known| match known.rule {
+        CloseRule::Label => format!("the label \"{WONTFIX}\""),
+        CloseRule::IssueNotPlanned { issue } => format!("issue #{issue}"),
+    });
+    let refused: Vec<String> = refused.collect();
+    (!refused.is_empty()).then(|| {
+        let refused = refused.join(" or ");
+        let drop = host::command_for(daemon, &format!("task drop {id}"));
+        format!("Nook does not try again to drop the task for {refused}, but `{drop}` drops it")
+    })
+}
+
 /// A part of the details: a blank line, the title, and the rows, indented.
 fn section<const N: usize>(title: &str, rows: &[[String; N]]) -> String {
     format!("\n{title}\n{}", table("  ", rows))
 }
 
-/// How the checks on GitHub ended that did not simply fail, and each time that they were run
-/// again, or nothing if there is none.
+/// What the rules did about a closed pull request, how the checks on GitHub ended that did not
+/// simply fail, and each time that they were run again, or nothing if there is none.
 fn ci_sections(details: &TaskDetails, now: SystemTime) -> String {
     let status = details.pull_request_status.as_ref();
     let checks = status.into_iter().flat_map(|status| &status.checks);
@@ -674,7 +710,16 @@ fn ci_sections(details: &TaskDetails, now: SystemTime) -> String {
             [ago, one_line(&rerun.describe(status))]
         })
         .collect();
+    let rules: Vec<_> = { details.closing_rules.iter() }
+        .map(|report| {
+            let ago = format!("{} ago", age(report.at, now));
+            [ago, one_line(&report.to_string())]
+        })
+        .collect();
     let mut text = String::new();
+    if !rules.is_empty() {
+        text += &section("rules about the closed pull request", &rules);
+    }
     if !ended.is_empty() {
         text += &section("checks on GitHub", &ended);
     }

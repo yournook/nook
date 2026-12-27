@@ -1,0 +1,187 @@
+ nook app  ? help                                       1 need you  0/4 running
+ ┏━ 1 of 1  Delete accounts never confirmed ━━━━━━━━━━━ task 12 · 1m ━ ? ━ ✕ ━┓
+ ┃ ✓ agent ─ ✓ gates ─ - you ─ ? PR       fix does it another way, D drops it ┃
+ ┃ ? undecided  PR #40 was closed without a merge                             ┃
+ ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
+ ┃│ asked  from GitHub                                                       │┃
+ ┃│   #47 Delete accounts that were never confirmed                   claude │┃
+ ┃│ rules about the closed pull request                                      │┃
+ ┃│ ▸ PR #40 was closed, and it has the label "nook: wontfix" from noor, bu… │┃
+ ┃│ pull request  closed                                                     │┃
+ ┃│   #40 Task number 12                                                     │┃
+ ┃│ logs                                                                     │┃
+ ┃╰─────────────────────────────────────────────────────────────── ↓ 2 more ─╯┃
+ ┃╭─ rule about the closed pull request ─────────────────────────────────────╮┃
+ ┃│ PR #40 was closed, and it has the label "nook: wontfix" from noor, but   │┃
+ ┃│ Nook could not drop the task yet, and tries again: the disk is full      │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃╰──────────────────────────────────────────────────────────────────────────╯┃
+ ┃                                                                            ┃
+ ┃  space keys   q close   f fix   p pull request   i talk   D drop  j k move ┃
+ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  space keys   enter open   f fix   p pull request   i talk   D drop
+--- styles
+0:1-4 dim
+0:6-8 dim
+0:11-11 dim
+0:13-16 dim
+0:56-56 dim
+0:58-61 dim
+0:63-65 dim
+0:68-70 dim
+0:72-78 dim
+1:1-2 bold
+1:4-4 bold
+1:6-7 bold
+1:9-9 bold
+1:12-17 bold
+1:19-26 bold
+1:28-32 bold
+1:34-42 bold
+1:44-54 bold
+1:56-59 dim
+1:61-62 dim
+1:64-64 dim
+1:66-67 dim
+1:69-69 bold
+1:71-71 bold
+1:73-73 bold
+1:75-75 bold
+1:77-78 bold
+2:1-1 bold
+2:11-11 dim
+2:21-21 dim
+2:23-23 dim
+2:25-27 dim
+2:29-29 dim
+2:31-31 bold
+2:33-34 bold
+2:42-44 dim
+2:46-49 dim
+2:51-52 dim
+2:54-60 dim
+2:62-65 dim
+2:67-67 dim
+2:69-73 dim
+2:75-76 dim
+2:78-78 bold
+3:1-1 bold
+3:3-3 bold
+3:5-13 bold
+3:16-17 underlined
+3:19-21 underlined
+3:78-78 bold
+4:1-3 bold
+4:5-8 bold
+4:10-78 bold
+5:1-2 bold
+5:4-8 bold
+5:11-14 bold
+5:16-21 bold
+5:77-78 bold
+6:1-2 bold
+6:6-8 underlined
+6:70-75 dim
+6:77-78 bold
+7:1-2 bold
+7:4-8 bold
+7:10-14 bold
+7:16-18 bold
+7:20-25 bold
+7:27-30 bold
+7:32-38 bold
+7:77-78 bold
+8:1-2 bold
+8:6-7 bold
+8:9-11 bold
+8:13-15 bold
+8:17-23 bold
+8:25-27 bold
+8:29-30 bold
+8:32-34 bold
+8:36-38 bold
+8:40-44 bold
+8:46-51 bold
+8:53-60 bold
+8:62-65 bold
+8:67-71 bold
+8:73-75 bold
+8:77-78 bold
+9:1-2 bold
+9:4-7 bold
+9:9-15 bold
+9:18-23 bold
+9:77-78 bold
+10:1-2 bold
+10:6-8 underlined
+10:77-78 bold
+11:1-2 bold
+11:4-7 bold
+11:77-78 bold
+12:1-65 bold
+12:67-67 dim
+12:69-69 dim
+12:71-74 dim
+12:76-78 bold
+13:1-1 bold
+13:2-3 dim
+13:5-8 bold
+13:10-14 bold
+13:16-18 bold
+13:20-25 bold
+13:27-30 bold
+13:32-38 bold
+13:40-77 dim
+13:78-78 bold
+14:1-1 bold
+14:2-2 dim
+14:77-77 dim
+14:78-78 bold
+15:1-1 bold
+15:2-2 dim
+15:77-77 dim
+15:78-78 bold
+16:1-1 bold
+16:2-2 dim
+16:77-77 dim
+16:78-78 bold
+17:1-1 bold
+17:2-2 dim
+17:77-77 dim
+17:78-78 bold
+18:1-1 bold
+18:2-2 dim
+18:77-77 dim
+18:78-78 bold
+19:1-1 bold
+19:2-77 dim
+19:78-78 bold
+20:1-1 bold
+20:78-78 bold
+21:1-1 bold
+21:4-8 bold
+21:17-17 bold
+21:27-27 bold
+21:35-35 bold
+21:52-52 bold
+21:61-61 bold
+21:69-69 dim
+21:71-71 dim
+21:73-76 dim
+21:78-78 bold
+22:1-78 bold
+23:2-6 dim
+23:8-11 dim
+23:15-19 dim
+23:21-24 dim
+23:28-28 dim
+23:30-32 dim
+23:36-36 dim
+23:38-41 dim
+23:43-49 dim
+23:53-53 dim
+23:55-58 dim
+23:62-62 dim
+23:64-67 dim

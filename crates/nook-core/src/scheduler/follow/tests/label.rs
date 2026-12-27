@@ -18,17 +18,20 @@ mod own_prompt;
 /// [`Fixture::holding`] writes.
 const HOLD: &str = r#". "$home/hold""#;
 
-/// Its agent says which text it got, once it may go on.
+/// Its agent says which text it got, once it may go on. Others can say theirs at the same time, so
+/// nobody may read a half of it.
 pub(super) const OLD: LabeledIssue = LabeledIssue {
     title: "true Fix it",
     body: r#". "$home/hold"
-echo old | tee "$home/said" > code"#,
+echo old > code
+cp code "$home/said.$$" && mv "$home/said.$$" "$home/said""#,
     ..LabeledIssue::new(7)
 };
 
 /// [`OLD`] after somebody changed its text.
 const NEW: LabeledIssue = LabeledIssue {
-    body: r#"echo new | tee "$home/said" > code"#,
+    body: r#"echo new > code
+cp code "$home/said.$$" && mv "$home/said.$$" "$home/said""#,
     changed: 1,
     ..OLD
 };

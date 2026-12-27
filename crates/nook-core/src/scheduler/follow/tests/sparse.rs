@@ -4,6 +4,7 @@ use nook_test_support::git;
 
 use super::start::{changed, start};
 use super::*;
+use crate::Error;
 use crate::earlier::event::{BuiltOn, Taken, Update};
 use crate::event::Event;
 use crate::recovery::kept::StopOf;
@@ -186,8 +187,9 @@ async fn something_else_that_is_staged_in_the_merge_needs_a_person_in_a_sparse_c
         let says = "a change of other/same is staged but not committed";
         assert!(task.reason.contains(says), "{}", task.reason);
         let dropped = fixture.scheduler.drop_task(project(), id(1), None).await;
-        let error = dropped.unwrap_err().to_string();
-        assert!(error.contains(says), "{error}");
+        let error = dropped.unwrap_err();
+        assert!(matches!(error, Error::Refused { .. }), "{error:?}");
+        assert!(error.to_string().contains(says), "{error}");
 
         // As the error says.
         git(&task.worktree, &["commit", "-qm", "all of it"]);
@@ -199,6 +201,31 @@ async fn something_else_that_is_staged_in_the_merge_needs_a_person_in_a_sparse_c
         assert_eq!(fixture.file_at("nook/1", "other/same"), "mine");
         assert_eq!(fixture.file_at("nook/1", "other/changed"), "theirs");
         assert_eq!(fixture.file_at("nook/1", "code"), "both");
+    }
+}
+
+/// Nook commits none of it, so no later try would do it.
+#[tokio::test]
+async fn a_change_outside_the_patterns_leaves_a_drop_by_a_rule_to_a_person_and_nothing_changes() {
+    for mode in MODES {
+        for (is_staged, why) in [
+            (true, "a change of other/same is staged but not committed"),
+            (false, "other/same is outside the patterns"),
+        ] {
+            let mut fixture = Fixture::sparse(mode);
+            let task = fixture.run("echo mine > code").await;
+            fixture.push(task.id).await;
+            fixture.close_on_github().await;
+            fixture.leave_something();
+            let other = task.worktree.join("other");
+            fs::create_dir(&other).unwrap();
+            fs::write(other.join("same"), "mine\n").unwrap();
+            if is_staged {
+                git(&task.worktree, &["add", "--sparse", "other/same"]);
+                fs::remove_dir_all(&other).unwrap();
+            }
+            fixture.assert_refused_and_untouched(why).await;
+        }
     }
 }
 

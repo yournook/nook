@@ -13,6 +13,7 @@ args = [
     "--permission-mode", "acceptEdits",
     "--allowedTools",
     "Bash(cargo fmt *)", "Bash(cargo clippy *)", "Bash(cargo test *)",
+    "Bash(cargo nextest list *)", "Bash(cargo nextest run *)",
     "Bash(UPDATE_GOLDEN=1 cargo test *)",
     "Bash(scripts/test-with-unwritable-home.sh *)",
     "--", "{prompt}",
@@ -38,6 +39,11 @@ name = "test"
 command = "scripts/test-with-unwritable-home.sh --exclude nook-platform-experiments"
 timeout = "30m"
 exclusive = true
+
+[[gate]]
+name = "doctest"
+command = "scripts/test-with-unwritable-home.sh --doc --exclude nook-platform-experiments"
+timeout = "10m"
 
 [[protect]]
 paths = [".github/**", "scripts/**", "rustfmt.toml", "crates/*/clippy.toml"]

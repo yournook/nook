@@ -449,7 +449,10 @@ fn what_is_not_finished_is_named_until_it_ends() {
     fs::remove_dir(git_dir.join("sequencer")).unwrap();
     assert_eq!(unfinished(&git_dir).unwrap(), Some("bisect"));
     symlink("loop", git_dir.join("loop")).unwrap();
-    assert!(unfinished(&git_dir.join("loop")).is_err());
+    // Git could not say which file it is.
+    let unread = unfinished(&git_dir.join("loop")).unwrap_err().to_string();
+    let first = git_dir.join("loop").join(UNFINISHED[0].0);
+    assert!(unread.contains(&first.display().to_string()), "{unread}");
 }
 
 /// In this format, no ref is a file. Git has it since 2.45, so an older one has nothing to test.

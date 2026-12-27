@@ -165,15 +165,18 @@ async fn a_leader_is_waited_for_while_another_process_is_in_its_group() {
     let mut leader = start(0);
     let _cleanup = KillGroup(leader.id());
     let group = ProcessGroup::orphan(leader.id()).unwrap();
-    let waited = async || {
+    let waited = async |is_stopped| {
         let start = tokio::time::Instant::now();
-        group.until_leader_is_alone().await;
+        group.until_leader_is_alone(is_stopped).await;
         start.elapsed()
     };
 
-    assert_eq!(waited().await, Duration::ZERO, "nobody else is there");
+    assert_eq!(waited(true).await, Duration::ZERO, "nobody else is there");
     let mut other = start(leader.id());
-    let limit = waited().await;
+    let without_a_stop = waited(false).await;
+    assert!(without_a_stop >= GRACE, "{without_a_stop:?}");
+    assert!(without_a_stop < 2 * GRACE, "{without_a_stop:?}");
+    let limit = waited(true).await;
     // To stop a group that does not go takes this long. Its session can take as long as SIGKILL again.
     let mut command = std::process::Command::new("true");
     std::os::unix::process::CommandExt::process_group(&mut command, 0);
@@ -189,7 +192,11 @@ async fn a_leader_is_waited_for_while_another_process_is_in_its_group() {
     assert!(limit < 2 * LONGEST_STOP, "{limit:?}");
     other.kill().unwrap();
     other.wait().unwrap();
-    assert_eq!(waited().await, Duration::ZERO, "the other one has ended");
+    assert_eq!(
+        waited(true).await,
+        Duration::ZERO,
+        "the other one has ended"
+    );
     leader.kill().unwrap();
     leader.wait().unwrap();
 }

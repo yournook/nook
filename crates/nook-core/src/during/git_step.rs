@@ -80,7 +80,10 @@ pub(super) async fn run<T: Send + 'static>(
         let worked = spawn_blocking(move || in_group((joining, group), &printed, work)).await;
         // A filter can outlive git, and then only the leader still proves the group.
         if let Some(group) = ProcessGroup::orphan(group) {
-            group.until_leader_is_alone().await;
+            // A git that is stopped fails. What one leaves that has done its work would hold up each
+            // gate, and is stopped once the leader has ended.
+            let is_done = matches!(worked, Ok(Ok(_)));
+            group.until_leader_is_alone(!is_done).await;
         }
         // The leader is gone already if the step was stopped.
         let _ = open.write_all(b"\n");

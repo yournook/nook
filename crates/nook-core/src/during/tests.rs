@@ -1101,6 +1101,40 @@ async fn no_git_starts_once_the_work_is_over() {
     }
 }
 
+/// Such as a filter of git that starts a helper. Nook makes a diff before each gate.
+#[tokio::test]
+async fn what_git_leaves_does_not_hold_up_the_gates_for_as_long_as_a_stop() {
+    let ending = Ending::new();
+    let printed = ending.home.path().join("printed");
+    std::fs::create_dir(&printed).unwrap();
+    let helper = ending.home.path().join("helper");
+    let repo = ending.repo.path().to_owned();
+    let runs = run_until_stopped();
+    let alias = format!(
+        "alias.leaves=!sh -c 'exec {runs}' > /dev/null 2>&1 & echo $! > '{}'",
+        helper.display()
+    );
+    let mut store = ending.fixture.open();
+    let begin = tokio::time::Instant::now();
+
+    let worked = git_step::run(
+        &ending.supervisor,
+        &mut store,
+        (ending.task.id, None),
+        LIMIT,
+        std::future::pending(),
+        printed,
+        move || crate::git::git(&repo, ["-c", &alias, "leaves"]).run(),
+    );
+    let worked = worked.await.unwrap();
+
+    assert!(matches!(worked, Worked::Done(Ok(()))));
+    // To stop it takes no time, and a stop would be waited for 20 s.
+    assert!(begin.elapsed() < Duration::from_secs(15));
+    let helper = std::fs::read_to_string(helper).unwrap();
+    assert!(!is_live_process(helper.trim().parse().unwrap()));
+}
+
 #[tokio::test]
 async fn the_group_of_the_agent_is_known_also_if_that_of_a_gate_is_the_last_one() {
     let ending = Ending::new();

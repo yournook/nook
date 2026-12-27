@@ -17,7 +17,7 @@ use crate::task::history::History;
 use crate::task::{Task, TaskId};
 use crate::task_git::{TaskGit, worktree_gone};
 use crate::transition::Trigger;
-use crate::worktree::has_worktree;
+use crate::worktree::{has_worktree, is_gone};
 
 /// Another run of a task that has ended.
 pub(super) struct Again {
@@ -139,7 +139,7 @@ impl Scheduler {
         if let Some(done) = checks {
             let (commit, _) = recheck::verified(id, &history)?;
             ensure_at(repo, id, &task.branch, commit, done)?;
-            if !has_worktree(repo, &task)? || !task.worktree.exists() {
+            if !has_worktree(repo, &task)? || is_gone(&task.worktree).map_err(Error::other)? {
                 return Err(worktree_gone(id, &task.worktree));
             }
             // What the agent may have changed in the worktree is compared here, and

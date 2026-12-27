@@ -33,6 +33,9 @@ impl TestRepo {
         // with a repository in it.
         let empty = once("init", |new| {
             git(new, &["init", "-q", "-b", "main"]);
+            // Whoever commits without `set_user` fails, as in CI. Else Git takes the name of the
+            // developer, or makes one up on a Mac.
+            git(new, &["config", "user.name", ""]);
             fs::rename(new.join(".git"), new.join("git")).expect("it should be renamed");
         });
         copy(&empty.join("git"), &path.join(".git"));

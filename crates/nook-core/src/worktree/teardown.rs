@@ -19,7 +19,7 @@ use crate::environment::Environment;
 use crate::error::{describe, describe_exit};
 use crate::left;
 use crate::limit;
-use crate::paths::NookDir;
+use crate::paths::{NookDir, is_there};
 use crate::project::ProjectName;
 use crate::step::{self, End, Surroundings};
 use crate::store::EventStore;
@@ -156,7 +156,7 @@ pub(super) fn check_removable(
 ) -> Result<Vec<PathBuf>, Error> {
     let prepared = untracked_prepared.iter().cloned().collect();
     check_no_changes(git, &prepared)?;
-    if git.git_dir().join("locked").exists() {
+    if is_there(&git.git_dir().join("locked"))? {
         let why = "it is locked; unlock it with git worktree unlock";
         return Err(not_removed(git.worktree(), why));
     }

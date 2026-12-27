@@ -31,7 +31,7 @@ impl Scheduler {
                  that is over",
             ));
         }
-        let tasks: Vec<_> = if self.0.nook.database(project).exists() {
+        let tasks: Vec<_> = if self.0.nook.may_have_database(project) {
             self.open_store(project)?
                 .tasks()?
                 .into_iter()

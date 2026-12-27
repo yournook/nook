@@ -637,6 +637,26 @@ async fn a_project_is_only_removed_once_every_task_has_ended() {
     assert_eq!(fixture.states(), [Failed; 2]);
 }
 
+/// It can have a task that is active.
+#[tokio::test]
+async fn a_project_whose_tasks_cannot_be_looked_up_is_not_removed() {
+    let fixture = Fixture::new(1);
+    let nook = NookDir::new(fixture.home.nook_dir());
+    let database = nook.database(&fixture.project);
+    let aside = database.with_extension("aside");
+    std::fs::rename(&database, &aside).unwrap();
+    // Also root cannot follow a link to itself.
+    std::os::unix::fs::symlink(&database, &database).unwrap();
+    let remove = || fixture.scheduler.remove_project(fixture.project.clone());
+
+    let error = remove().await.unwrap_err().to_string();
+
+    assert!(error.contains(database.to_str().unwrap()), "{error}");
+    // It is still there, and goes once it is certain that no task of it is active.
+    std::fs::rename(&aside, &database).unwrap();
+    remove().await.unwrap();
+}
+
 /// The agents never end by themselves here, so a request and a removal that
 /// both succeed would leave a task running in a project that is gone.
 #[tokio::test]
@@ -850,6 +870,16 @@ async fn a_retry_is_refused_if_a_worktree_that_was_never_ready_is_gone() {
         )
     );
     assert_eq!(fixture.store.events(id).unwrap(), events);
+
+    // It is not gone if it is on a disk that is away.
+    std::os::unix::fs::symlink("nowhere", &task.worktree).unwrap();
+    let retried = fixture
+        .scheduler
+        .retry(fixture.project.clone(), id, None, None);
+    let error = retried.await.unwrap_err().to_string();
+    let says = format!("the link {worktree} cannot be followed: ");
+    assert!(error.starts_with(&says), "{error}");
+    assert_eq!(fixture.store.events(id).unwrap(), events);
 }
 
 /// Nothing else ends meanwhile, so only the end of this task can wake up who waits.
@@ -917,6 +947,19 @@ async fn a_recheck_is_refused_if_the_worktree_is_only_partly_there() {
             ),
             "listed: {is_listed}"
         );
+        assert_eq!(fixture.states(), [TaskState::Failed]);
+        if !is_listed {
+            continue;
+        }
+
+        // It is not gone if it is on a disk that is away.
+        std::os::unix::fs::symlink("nowhere", &task.worktree).unwrap();
+        let project = fixture.project.clone();
+        let rechecked = fixture.scheduler.recheck(project, id, Vec::new()).await;
+        let error = rechecked.unwrap_err().to_string();
+        let link = task.worktree.display();
+        let says = format!("the link {link} cannot be followed: ");
+        assert!(error.starts_with(&says), "{error}");
         assert_eq!(fixture.states(), [TaskState::Failed]);
     }
 }

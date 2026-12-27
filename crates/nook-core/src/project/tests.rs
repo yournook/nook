@@ -1,5 +1,5 @@
 use std::cell::RefCell;
-use std::os::unix::fs::PermissionsExt;
+use std::os::unix::fs::{PermissionsExt, symlink};
 use std::path::Path;
 
 use nook_test_support::{TempHome, TestRepo, git};
@@ -644,6 +644,28 @@ fn relocate_repairs_the_worktrees_of_a_moved_repository_and_reports_the_others()
     );
     let registry = Registry::load(&nook).unwrap();
     assert_eq!(registry.resolve(&good).unwrap(), relocation.project);
+}
+
+/// Relocating is the way out for whoever has it somewhere else now.
+#[test]
+fn relocate_works_also_if_the_old_place_cannot_be_looked_up() {
+    let temp = TempHome::new();
+    let nook = NookDir::new(temp.nook_dir());
+    let repo = temp.path().join("repo");
+    init_repo(&repo);
+    let worktree = temp.path().join("wt");
+    add_worktree(&repo, &worktree);
+    let project = added(&nook, &repo, None);
+    let moved = temp.path().join("moved");
+    std::fs::rename(&repo, &moved).unwrap();
+    // Also root cannot follow a link to itself.
+    symlink(&repo, &repo).unwrap();
+
+    let relocation = relocate(&nook, &project.name, &moved).unwrap();
+
+    assert_eq!(relocation.unrepaired, None);
+    let registry = Registry::load(&nook).unwrap();
+    assert_eq!(registry.resolve(&worktree).unwrap(), relocation.project);
 }
 
 #[test]

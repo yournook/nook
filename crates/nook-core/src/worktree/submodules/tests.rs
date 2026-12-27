@@ -1112,8 +1112,15 @@ fn a_repository_that_is_left_of_a_submodule_is_looked_at() {
         whose(&place)
     );
     assert!(error.ends_with(&says), "{error}");
+    // One that cannot be looked up can have staged changes too.
+    let index = place.join("index");
+    fs::remove_file(&index).unwrap();
+    symlink("index", &index).unwrap();
+    let error = fixture.refused();
+    let says = format!("could not find out whether {} is there", index.display());
+    assert!(error.contains(&says), "{error}");
     // As in a clone in which nothing was ever checked out.
-    fs::remove_file(place.join("index")).unwrap();
+    fs::remove_file(&index).unwrap();
     fixture.check().unwrap();
 
     // Only the link goes with the worktree.

@@ -62,7 +62,7 @@ use toml::Table;
 use crate::Error;
 use crate::git::git;
 use crate::lock::ProjectLock;
-use crate::paths::NookDir;
+use crate::paths::{NookDir, is_there};
 use crate::private;
 use crate::project::group::{GroupEntry, GroupId, GroupName};
 
@@ -550,8 +550,8 @@ fn register_with(
                 .parse()
                 .expect("the base and the suffix make a valid name");
             let taken = registry.projects.contains_key(&candidate)
-                || nook.project_dir(&candidate).exists()
-                || nook.worktrees(&candidate).exists();
+                || is_there(&nook.project_dir(&candidate))?
+                || is_there(&nook.worktrees(&candidate))?;
             if !taken {
                 break candidate;
             }
@@ -692,8 +692,8 @@ pub fn relocate(nook: &NookDir, name: &ProjectName, dir: &Path) -> Result<Reloca
         utf8(&git_dir)?;
         registry.update(name, |entry| entry.git_dir.clone_from(&git_dir))?;
         // Before the registry is written, so that a run that stops in between can be
-        // repeated.
-        if !project.git_dir.exists() {
+        // repeated. An old place that cannot be looked up is no reason to stay there.
+        if !project.git_dir.try_exists().unwrap_or(false) {
             let _lock = ProjectLock::acquire(&nook.project_lock(name))?;
             let output = git(&git_dir, ["worktree", "repair"]).output()?;
             if !output.status.success() {

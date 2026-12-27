@@ -269,7 +269,9 @@ impl Room {
     /// The disk that `path` is on, or will be once it is made.
     fn disk(&self, path: &Path) -> Option<Disk> {
         let measure = self.0.measure.get()?;
-        let nearest = path.ancestors().find(|path| path.exists())?;
+        // One that cannot be looked up cannot be measured either, and what is above it can.
+        let is_found = |path: &&Path| path.try_exists().unwrap_or(false);
+        let nearest = path.ancestors().find(is_found)?;
         let disk = measure.disk(nearest).map_err(|error| {
             let what = format!("the disk of {}", path.display());
             let error = Error::failed(format!("could not read {}", nearest.display()), error);

@@ -161,8 +161,7 @@ impl Scheduler {
     }
 
     fn done_tasks(&self, project: &ProjectName) -> Result<Vec<Done>, Error> {
-        // Opening it would make one.
-        if !self.0.nook.database(project).exists() {
+        if !self.0.nook.may_have_database(project) {
             return Ok(Vec::new());
         }
         let store = self.open_store(project)?;

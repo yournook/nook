@@ -973,7 +973,8 @@ fn share(login: &Login, default: &Path, home: &Path) -> Result<(), Error> {
     }
     for name in login.shared {
         let (from, to) = (default.join(name), home.join(name));
-        if from.exists() && to.symlink_metadata().is_err() {
+        // The agent finds out itself what is wrong with one that cannot be looked up.
+        if from.try_exists().unwrap_or(true) && to.symlink_metadata().is_err() {
             let what = || format!("could not make the link {}", to.display());
             symlink(&from, &to).map_err(|error| Error::failed(what(), error))?;
         }

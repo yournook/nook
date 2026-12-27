@@ -80,6 +80,11 @@ struct Nowhere {
 }
 
 impl Nowhere {
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "it goes right after the merge, and only a daemon that was started by hand keeps \
+                  the `TMPDIR` of somebody else"
+    )]
     fn new() -> Result<Self, Error> {
         let name = format!("nook-merge-{}-{:016x}", process::id(), fastrand::u64(..));
         let dir = env::temp_dir().join(name);

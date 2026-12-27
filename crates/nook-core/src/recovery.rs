@@ -133,7 +133,7 @@ async fn recover_in_boot(
     let mut projects = Vec::new();
     for project in Registry::load(nook)?.projects() {
         let trial = nook.trial(&project.name);
-        if trial.database(&project.name).exists() {
+        if trial.may_have_database(&project.name) {
             match find_orphans(&trial, &project, |_| Whose::Trial, boot) {
                 Ok(found) => trials.push(found),
                 Err(error) => tracing::error!(
@@ -144,7 +144,7 @@ async fn recover_in_boot(
             }
         }
         projects.push(project.clone());
-        if !nook.database(&project.name).exists() {
+        if !nook.may_have_database(&project.name) {
             continue;
         }
         match find_orphans(nook, &project, Whose::Task, boot) {

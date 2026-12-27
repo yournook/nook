@@ -62,6 +62,7 @@ use crate::branch::BranchName;
 use crate::private;
 use crate::project::ProjectName;
 use crate::task::TaskId;
+use crate::worktree::is_gone;
 
 /// How the name of each directory begins that [`NookDir::during`] returns.
 pub(crate) const DURING: &str = "during-";
@@ -222,6 +223,13 @@ impl NookDir {
         self.project_dir(project).join("nook.db")
     }
 
+    /// Whether `project` may have its database, which it gets with its first task. Opening it would
+    /// make one. If nobody can tell, for example because a link leads to a disk that is away, it may
+    /// have one, and opening it says what is wrong.
+    pub(crate) fn may_have_database(&self, project: &ProjectName) -> bool {
+        is_gone(&self.database(project)) != Ok(true)
+    }
+
     /// The lock file held while the worktrees or branches of `project` change.
     #[must_use]
     pub fn project_lock(&self, project: &ProjectName) -> PathBuf {
@@ -334,6 +342,26 @@ impl NookDir {
     #[must_use]
     pub fn task_worktree(&self, project: &ProjectName, branch: &BranchName) -> PathBuf {
         self.worktrees(project).join(branch.dir_name())
+    }
+}
+
+/// Whether something is at `path`, or at the place that a link there leads to.
+///
+/// [`Path::exists`] also says no if nobody can tell, so a test refuses it. Work can be in a worktree
+/// that is not there, because a link leads to a disk that is away. So
+/// [`is_gone`](crate::worktree::is_gone) is for those.
+///
+/// # Errors
+///
+/// Fails if `path` cannot be looked up, for example because a directory above it cannot be read.
+pub(crate) fn is_there(path: &Path) -> Result<bool, Error> {
+    match path.try_exists() {
+        // A file is above it.
+        Err(error) if error.kind() == io::ErrorKind::NotADirectory => Ok(false),
+        found => found.map_err(|error| {
+            let what = format!("could not find out whether {} is there", path.display());
+            Error::failed(what, error)
+        }),
     }
 }
 

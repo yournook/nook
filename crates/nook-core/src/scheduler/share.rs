@@ -101,7 +101,7 @@ impl Scheduler {
         let mut queues = Vec::new();
         for Project { name, .. } in Registry::load(&self.0.nook)?.projects() {
             // That of `own` is there, or it is an error that it is not.
-            if Some(&name) != own && !self.0.nook.database(&name).exists() {
+            if Some(&name) != own && !self.0.nook.may_have_database(&name) {
                 continue;
             }
             match self.queue_of(&name) {

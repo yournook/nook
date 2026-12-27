@@ -34,7 +34,7 @@ use crate::task::{Task, TaskState};
 use crate::task_git::{TaskGit, worktree_gone};
 use crate::task_log;
 use crate::transition::Trigger;
-use crate::worktree::has_worktree;
+use crate::worktree::{has_worktree, is_gone};
 
 /// How often the checks of one run begin again by themselves. The checks can be what stops the
 /// daemon, for example because they need all of the memory.
@@ -279,7 +279,7 @@ impl Left<'_> {
                 other => other,
             }
         })?;
-        if !has_worktree(repo, task)? || !task.worktree.exists() {
+        if !has_worktree(repo, task)? || is_gone(&task.worktree).map_err(Error::other)? {
             return Err(worktree_gone(task.id, &task.worktree));
         }
         Ok(restarts + 1)

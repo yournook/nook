@@ -15,11 +15,10 @@ use crate::project::Registry;
 /// Fails if another version of nook made a database, and if one or the registry cannot be read.
 pub fn ensure_readable(nook: &NookDir) -> Result<(), Error> {
     for project in Registry::load(nook)?.projects() {
-        let path = nook.database(&project.name);
-        // A project without a task may have none yet.
-        if !path.exists() {
+        if !nook.may_have_database(&project.name) {
             continue;
         }
+        let path = nook.database(&project.name);
         let conn = Connection::open_with_flags(&path, OpenFlags::SQLITE_OPEN_READ_ONLY);
         has_schema(&conn.in_db(&path)?, &path)?;
     }

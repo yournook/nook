@@ -275,7 +275,7 @@ impl Scheduler {
         sharers: &mut Sharers,
     ) -> Result<Option<(EventStore, Vec<Told>)>, Error> {
         // Opening the store would make one.
-        if !self.0.nook.database(project).exists() {
+        if !self.0.nook.may_have_database(project) {
             return Ok(None);
         }
         let store = self.open_store(project)?;
@@ -377,7 +377,7 @@ impl Scheduler {
     /// Takes the problem of an earlier try out of `report`, because nothing is to be written.
     fn forget_problem(&self, (project, id, _): &Key, report: &mut IssueReport) {
         // Opening the store of a project that was removed would make one.
-        if report.problem.take().is_none() || !self.0.nook.database(project).exists() {
+        if report.problem.take().is_none() || !self.0.nook.may_have_database(project) {
             return;
         }
         let store = self.open_store(project);
@@ -402,7 +402,7 @@ impl Scheduler {
             ..
         } = job;
         // The project may have been removed since the round began.
-        if !self.0.nook.database(&project).exists() {
+        if !self.0.nook.may_have_database(&project) {
             return true;
         }
         // Until this try has ended, the report keeps the problem of the one before.
@@ -439,7 +439,7 @@ impl Scheduler {
     fn doubt_label(&self, tasks: &[Key], label: Label) -> Result<(), Error> {
         for (project, id, number) in tasks {
             // Opening the store of a project that was removed would make one.
-            if !self.0.nook.database(project).exists() {
+            if !self.0.nook.may_have_database(project) {
                 continue;
             }
             let mut store = self.open_store(project)?;

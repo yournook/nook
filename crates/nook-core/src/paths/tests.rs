@@ -1,9 +1,9 @@
-use std::os::unix::fs::PermissionsExt;
+use std::os::unix::fs::{PermissionsExt, symlink};
 use std::path::Path;
 
 use nook_test_support::{TempHome, TestRepo};
 
-use super::NookDir;
+use super::{NookDir, is_there};
 use crate::branch::BranchName;
 use crate::project::ProjectName;
 use crate::task::TaskId;
@@ -89,4 +89,56 @@ fn create_makes_a_private_directory() {
     nook.create().unwrap();
     let mode = std::fs::metadata(nook.root()).unwrap().permissions().mode();
     assert_eq!(mode & 0o777, 0o700);
+}
+
+#[test]
+fn only_what_is_proved_to_be_missing_is_not_there() {
+    let home = TempHome::new();
+    let at = |name: &str| home.path().join(name);
+    std::fs::write(at("file"), "x").unwrap();
+    symlink("file", at("link")).unwrap();
+    symlink("nowhere", at("dangling")).unwrap();
+    // Also root cannot follow it.
+    symlink("loop", at("loop")).unwrap();
+
+    for (name, expected) in [
+        ("file", true),
+        ("link", true),
+        ("none", false),
+        ("none/below", false),
+        ("file/below", false),
+        ("dangling", false),
+    ] {
+        assert_eq!(is_there(&at(name)).unwrap(), expected, "{name}");
+    }
+    for name in ["loop", "loop/below"] {
+        let error = is_there(&at(name)).unwrap_err().to_string();
+        let says = format!("could not find out whether {} is there", at(name).display());
+        assert!(error.starts_with(&says), "{error}");
+    }
+}
+
+#[test]
+fn a_project_has_no_database_only_if_that_is_certain() {
+    let home = TempHome::new();
+    let nook = NookDir::new(home.nook_dir());
+    let project: ProjectName = "app".parse().unwrap();
+    let database = nook.database(&project);
+    assert!(!nook.may_have_database(&project));
+
+    std::fs::create_dir_all(database.parent().unwrap()).unwrap();
+    assert!(!nook.may_have_database(&project));
+    std::fs::write(&database, "").unwrap();
+    assert!(nook.may_have_database(&project));
+
+    // A link to itself, and one to a disk that is away.
+    for target in [database.as_path(), Path::new("/nowhere/nook.db")] {
+        std::fs::remove_file(&database).unwrap();
+        symlink(target, &database).unwrap();
+        assert!(nook.may_have_database(&project), "{}", target.display());
+    }
+    let directory = nook.project_dir(&project);
+    std::fs::remove_dir_all(&directory).unwrap();
+    symlink("/nowhere/app", &directory).unwrap();
+    assert!(nook.may_have_database(&project));
 }

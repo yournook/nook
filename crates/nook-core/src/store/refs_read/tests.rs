@@ -1,0 +1,267 @@
+use std::time::Duration;
+
+use crate::config::Failure;
+use crate::event::{Event, RefsRead, StateChanged};
+use crate::limit_wait::LimitStep;
+use crate::recovery::kept::{Kept, StopOf};
+use crate::store::fixture::{Fixture, change, created, note};
+use crate::store::{EventStore, Stores};
+use crate::task::TaskId;
+use crate::task::TaskState::{self, Error, Failed, Passed, Preparing, Running, Verifying};
+use crate::task::event::samples::sample_limit;
+use crate::transition::Trigger;
+
+/// Refuses all that is kept.
+const REFUSES: &str = "CREATE TRIGGER refusal BEFORE INSERT ON refs_read
+                           BEGIN SELECT RAISE(ABORT, 'refused by the test'); END";
+
+fn read(commit: &str) -> RefsRead {
+    RefsRead {
+        as_of: 1,
+        refs: [("refs/heads/main".to_owned(), commit.to_owned())].into(),
+        settings: [("config core.bare".to_owned(), "sha256:0ff".to_owned())].into(),
+    }
+}
+
+fn two_tasks(store: &mut EventStore) -> [TaskId; 2] {
+    ["nook/1", "nook/2"].map(|branch| store.create_task(|_| created(branch)).unwrap().id)
+}
+
+#[test]
+fn the_last_refs_that_a_run_read_are_kept_until_it_ends_and_are_no_event() {
+    let fixture = Fixture::new();
+    let mut store = fixture.open();
+    let [one, other] = two_tasks(&mut store);
+    assert_eq!(store.kept(one).unwrap(), Kept::default());
+    let last = store.last_seq().unwrap();
+
+    store.keep_refs_read(one, &read("a")).unwrap();
+    store.keep_refs_read(one, &read("b")).unwrap();
+    store.keep_refs_read(other, &read("c")).unwrap();
+
+    assert_eq!(store.last_seq().unwrap(), last);
+    for (from, to) in [(Preparing, Running), (Running, Verifying)] {
+        store.change_state(one, change(from, to, "moved")).unwrap();
+        store.record_note(one, note("it goes on")).unwrap();
+        // The daemon that starts after a crash opens the database again.
+        assert_eq!(fixture.open().kept(one).unwrap().read, Some(read("b")));
+    }
+
+    let ends = change(Verifying, Error, "it crashed");
+    store.change_state(one, ends).unwrap();
+
+    assert_eq!(store.kept(one).unwrap(), Kept::default());
+    assert_eq!(store.kept(other).unwrap().read, Some(read("c")));
+}
+
+#[test]
+fn who_stopped_a_run_first_is_kept_whatever_else_becomes_known() {
+    let mut store = Fixture::new().open();
+    let [one, other] = two_tasks(&mut store);
+
+    store.keep_stop(StopOf::User, |id| id == one);
+    assert_eq!(store.kept(other).unwrap(), Kept::default());
+    store.keep_stop(StopOf::Daemon, |_| true);
+    store.keep_refs_read(one, &read("a")).unwrap();
+    let end = change(Preparing, Error, "the end");
+    store.keep_end(one, &end);
+
+    let expected = Kept {
+        read: Some(read("a")),
+        ended: Some(end),
+        stopped: Some(StopOf::User),
+    };
+    assert_eq!(store.kept(one).unwrap(), expected);
+    assert_eq!(store.kept(other).unwrap().stopped, Some(StopOf::Daemon));
+
+    store.forget_refs_read(one).unwrap();
+    let expected = Kept {
+        read: None,
+        ..expected
+    };
+    assert_eq!(store.kept(one).unwrap(), expected);
+    // The end of an earlier step says nothing about what starts now.
+    store.keep_refs_read(one, &read("b")).unwrap();
+    assert_eq!(store.kept(one).unwrap().ended, None);
+}
+
+/// As on a full disk. The daemon still has to record it once there is room.
+#[test]
+fn how_a_step_ended_is_known_to_the_same_daemon_also_if_it_cannot_be_kept() {
+    let fixture = Fixture::new();
+    let stores = Stores::new(fixture.nook.clone());
+    let mut store = stores.open(&fixture.project).unwrap();
+    let [one, other] = two_tasks(&mut store);
+    let end = change(Preparing, Error, "the end");
+    let refuse = |store: &EventStore| store.conn().execute_batch(REFUSES).unwrap();
+    let allow = |store: &EventStore| {
+        let drops = "DROP TRIGGER refusal";
+        store.conn().execute_batch(drops).unwrap();
+    };
+    refuse(&store);
+
+    store.keep_end(one, &end);
+
+    let of_this_daemon = stores.open(&fixture.project).unwrap();
+    let kept = of_this_daemon.kept(one).unwrap();
+    assert_eq!(kept.ended, Some(end.clone()));
+    assert_eq!(store.kept(other).unwrap(), Kept::default());
+    assert_eq!(fixture.open().kept(one).unwrap(), Kept::default());
+
+    // The next step of the run has another end.
+    allow(&store);
+    store.keep_refs_read(one, &read("a")).unwrap();
+    assert_eq!(store.kept(one).unwrap().ended, None);
+
+    refuse(&store);
+    store.keep_end(one, &end);
+    allow(&store);
+    store.change_state(one, end).unwrap();
+    assert_eq!(store.kept(one).unwrap(), Kept::default());
+}
+
+#[test]
+fn nothing_is_kept_about_a_task_that_has_ended() {
+    let mut store = Fixture::new().open();
+    let [one, _] = two_tasks(&mut store);
+    let end = change(Preparing, Error, "it failed");
+    store.change_state(one, end.clone()).unwrap();
+
+    store.keep_stop(StopOf::Daemon, |_| true);
+    store.keep_end(one, &end);
+
+    assert_eq!(store.kept(one).unwrap(), Kept::default());
+    // Whoever stops it is told that it had ended before.
+    assert!(!store.keep_stop(StopOf::User, |id| id == one));
+    assert!(store.keep_stop(StopOf::User, |id| id != one));
+}
+
+/// The end of a run that failed in the state `from`, whose agent had reached a limit.
+fn fails(from: TaskState) -> StateChanged {
+    let end = change(from, Error, "it failed").with_usage_limit(Some(sample_limit()));
+    end.with_failure(Some(Failure::Agent))
+}
+
+/// The last change of the state of the task `id`, as it was recorded.
+fn last(store: &EventStore, id: TaskId) -> StateChanged {
+    let events = store.events(id).unwrap().into_iter().rev();
+    let mut changes = events.filter_map(|recorded| match recorded.event {
+        Event::StateChanged(change) => Some(change),
+        _ => None,
+    });
+    changes.next().unwrap()
+}
+
+/// What is recorded as the `end` of a task that `by` stopped before.
+fn ends_after_stop(by: StopOf, end: &StateChanged) -> StateChanged {
+    let fixture = Fixture::new();
+    let mut store = fixture.open();
+    let [one, _] = two_tasks(&mut store);
+    let begins = change(Preparing, end.from, "moved");
+    store.change_state(one, begins).unwrap();
+    assert!(store.keep_stop(by, |id| id == one));
+    store.change_state(one, end.clone()).unwrap();
+    last(&store, one)
+}
+
+#[test]
+fn nothing_follows_by_itself_after_an_end_that_is_recorded_after_a_stop_by_the_user() {
+    let retried = fails(Running);
+    let resumed = fails(Running).with_failure(None).waiting_for_limit(true);
+    let resumed_again = StateChanged {
+        limit_step: Some(LimitStep::StillWaits),
+        ..resumed.clone()
+    };
+    let checks = StateChanged {
+        to: Failed,
+        ..fails(Verifying)
+    };
+    for end in [retried, resumed, resumed_again, checks] {
+        assert_eq!(ends_after_stop(StopOf::Daemon, &end), end);
+        // What came of the run is still there.
+        let expected = StateChanged {
+            reason: "it failed; the user stopped the task".to_owned(),
+            interrupted: true,
+            failure: None,
+            limit_step: None,
+            ..end.clone()
+        };
+        assert_eq!(ends_after_stop(StopOf::User, &end), expected);
+    }
+
+    // Nothing would follow these, so the stop changes nothing about them.
+    let passed = change(Verifying, Passed, "all is well");
+    assert_eq!(ends_after_stop(StopOf::User, &passed), passed);
+    let failed = fails(Running).with_failure(None);
+    assert_eq!(ends_after_stop(StopOf::User, &failed), failed);
+    // The task is where it was before the conversation that the user stopped.
+    let back = StateChanged::back_to(fails(Running));
+    assert!(back.failure.is_some());
+    assert_eq!(ends_after_stop(StopOf::User, &back), back);
+}
+
+#[test]
+fn a_stop_counts_only_for_its_task_and_only_until_the_run_has_ended() {
+    for is_refused in [false, true] {
+        let fixture = Fixture::new();
+        let mut store = fixture.open();
+        let [one, other] = two_tasks(&mut store);
+        if is_refused {
+            store.conn().execute_batch(REFUSES).unwrap();
+        }
+        assert!(store.keep_stop(StopOf::User, |id| id == one));
+
+        store.change_state(other, fails(Preparing)).unwrap();
+        assert_eq!(last(&store, other), fails(Preparing), "{is_refused}");
+        // Another state is not the end.
+        let runs = change(Preparing, Running, "moved");
+        store.change_state(one, runs).unwrap();
+        store.change_state(one, fails(Running)).unwrap();
+        assert_eq!(last(&store, one).failure, None, "{is_refused}");
+
+        let again = StateChanged::new(Error, Trigger::Resume, "again".to_owned());
+        store.change_state(one, again.unwrap()).unwrap();
+        assert_eq!(store.task(one).unwrap().state, Preparing);
+        store.change_state(one, fails(Preparing)).unwrap();
+        assert_eq!(last(&store, one), fails(Preparing), "{is_refused}");
+    }
+}
+
+#[test]
+fn a_stop_that_cannot_be_kept_is_known_to_each_store_of_the_daemon() {
+    for by in [StopOf::User, StopOf::Daemon] {
+        let fixture = Fixture::new();
+        let stores = Stores::new(fixture.nook.clone());
+        let [mut stops, mut runs] = [(); 2].map(|()| stores.open(&fixture.project).unwrap());
+        let [one, _] = two_tasks(&mut runs);
+        runs.conn().execute_batch(REFUSES).unwrap();
+
+        assert!(stops.keep_stop(by, |id| id == one));
+        assert_eq!(runs.kept(one).unwrap(), Kept::default());
+        runs.change_state(one, fails(Preparing)).unwrap();
+
+        let is_retried = last(&runs, one).failure.is_some();
+        assert_eq!(is_retried, by == StopOf::Daemon, "{by:?}");
+        assert!(!stops.keep_stop(by, |id| id == one), "{by:?}");
+    }
+}
+
+/// As while another program makes a backup of it.
+#[test]
+fn a_stop_while_the_database_is_locked_says_whether_the_task_had_ended() {
+    let fixture = Fixture::new();
+    let mut store = fixture.open();
+    let [ended, runs] = two_tasks(&mut store);
+    store.change_state(ended, fails(Preparing)).unwrap();
+    let other = fixture.open();
+    other.conn().execute_batch("BEGIN IMMEDIATE").unwrap();
+    // The lock stays, so there is nothing to wait for.
+    store.conn().busy_timeout(Duration::ZERO).unwrap();
+
+    assert!(!store.keep_stop(StopOf::User, |id| id == ended));
+    assert!(store.keep_stop(StopOf::User, |id| id == runs));
+
+    other.conn().execute_batch("ROLLBACK").unwrap();
+    store.change_state(runs, fails(Preparing)).unwrap();
+    assert_eq!(last(&store, runs).failure, None);
+}

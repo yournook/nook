@@ -111,7 +111,7 @@ fn ensure_droppable(store: &mut EventStore, place: &Place<'_>, task: &Task) -> R
     };
     let mut git = open(place, task)?;
     match try_commit(&mut git, place, task, &history, base_commit) {
-        Err(error) if !matches!(error, Error::Refused { .. }) => {
+        Err(error) => {
             // This can be certain, also if something else cannot be told now.
             let submodules = git.submodules().unwrap_or_default();
             match check_kept(&git, place, task, &history, &submodules) {
@@ -119,7 +119,7 @@ fn ensure_droppable(store: &mut EventStore, place: &Place<'_>, task: &Task) -> R
                 _ => Err(error),
             }
         }
-        tried => tried,
+        Ok(()) => Ok(()),
     }
 }
 

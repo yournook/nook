@@ -258,6 +258,20 @@ async fn an_ignored_copy_that_cannot_be_read_only_puts_the_drop_off() {
     fixture.assert_goes().await;
 }
 
+/// A later try would only find out the same.
+#[tokio::test]
+async fn what_keeps_the_worktree_for_certain_counts_also_if_a_copy_cannot_be_read() {
+    let mut fixture = Fixture::closed_with_worktree(COPIES).await;
+    let copy = fixture.path(".env");
+    let allow = |mode| fs::set_permissions(&copy, fs::Permissions::from_mode(mode)).unwrap();
+    allow(0o000);
+    fixture.git_in(".", &["worktree", "lock", "."]);
+
+    fixture.assert_refused("it is locked").await;
+
+    allow(0o600);
+}
+
 /// Changes something in the worktree, and returns what the reason has to name.
 type Changes = fn(&Fixture) -> String;
 

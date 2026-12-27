@@ -528,16 +528,22 @@ impl TaskRun<'_> {
         .await
     }
 
+    /// The working tree of the user, which the files for the worktree of a task come from.
+    async fn main_worktree(&self) -> Result<PathBuf, Error> {
+        let lock = self.nook.project_lock(self.project);
+        let git_dir = self.git_dir.clone();
+        spawn_blocking(move || worktree::main_worktree(&lock, &git_dir))
+            .await
+            .expect("finding the main worktree does not panic")
+    }
+
     async fn prepare(
         &self,
         store: &mut EventStore,
         task: &Task,
         history: &History,
     ) -> Result<(), Error> {
-        let git_dir = self.git_dir.clone();
-        let repo = spawn_blocking(move || worktree::main_worktree(&git_dir))
-            .await
-            .expect("finding the main worktree does not panic")?;
+        let repo = self.main_worktree().await?;
         let preparation = Preparation {
             nook: self.nook,
             task,
@@ -606,10 +612,7 @@ impl TaskRun<'_> {
         loaded: &LoadedConfig,
         git: &Arc<TaskGit>,
     ) -> Result<(), Error> {
-        let git_dir = self.git_dir.clone();
-        let repo = spawn_blocking(move || worktree::main_worktree(&git_dir))
-            .await
-            .expect("finding the main worktree does not panic")?;
+        let repo = self.main_worktree().await?;
         let history = store.history(task.id)?;
         let preparation = Preparation {
             nook: self.nook,

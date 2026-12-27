@@ -447,7 +447,7 @@ fn prepare(nook: &NookDir, plan: &Plan) -> Result<(EventStore, Task, PathBuf), E
         .map_err(|source| Error::failed(format!("could not write {}", diff.display()), source))?;
     worktree::create_detached(&lock, &project.git_dir, &task.worktree, commit)?;
     let kept = WorktreePrepared::default();
-    let repo = worktree::main_worktree(&project.git_dir)?;
+    let repo = worktree::main_worktree(&lock, &project.git_dir)?;
     worktree::place_files(&repo, &task.worktree, &config.worktree, &kept)?;
     Ok((store, task, temporary))
 }

@@ -15,6 +15,7 @@
 //! feature.
 
 mod change_all;
+mod connection;
 mod create_all;
 #[cfg(test)]
 pub(crate) mod fixture;
@@ -40,6 +41,7 @@ use rusqlite::{
 use serde_json::Value;
 use tokio::sync::watch;
 
+use self::connection::{SharedConnection, alone};
 pub use self::readable::ensure_readable;
 use crate::Error;
 use crate::dependency::{self, Blocker};
@@ -154,8 +156,9 @@ impl Stores {
     /// A store in memory, for a project without a database.
     fn empty(&self, project: &ProjectName) -> Result<EventStore, Error> {
         let path = self.nook.database(project);
+        let conn = Connection::open_in_memory().in_db(&path)?;
         let mut store = EventStore {
-            conn: Connection::open_in_memory().in_db(&path)?,
+            conn: SharedConnection::open(&path, || Ok::<_, Error>(conn))?,
             path,
             recorded: self.recorded.clone(),
             // What is known of the tasks is about the database.
@@ -197,13 +200,14 @@ impl Stores {
         // permissions of the umask. Never open an existing one: closing any
         // descriptor of a file drops all POSIX locks that this process holds on
         // it, so SQLite would lose the locks of the other open stores, and
-        // another process could then corrupt the database.
-        match OpenOptions::new()
-            .create_new(true)
-            .write(true)
-            .mode(0o600)
-            .open(&path)
-        {
+        // another process could then corrupt the database. The new one is closed before
+        // another thread can open it.
+        let created = alone(&path, || {
+            let mut options = OpenOptions::new();
+            options.create_new(true).write(true).mode(0o600);
+            options.open(&path).map(drop)
+        });
+        match created {
             // Another connection may have created it meanwhile.
             Err(source) if source.kind() != io::ErrorKind::AlreadyExists => {
                 Err(Error::EventStore {
@@ -220,7 +224,11 @@ impl Stores {
         let path = self.nook.database(project);
         // Its disk can go away right now. Otherwise SQLite would make another one in its place.
         let flags = OpenFlags::default() - OpenFlags::SQLITE_OPEN_CREATE;
-        let conn = Connection::open_with_flags(&path, flags).in_db(&path)?;
+        let conn = SharedConnection::open(&path, || {
+            let conn = Connection::open_with_flags(&path, flags).in_db(&path)?;
+            configure(&conn, &path)?;
+            Ok::<_, Error>(conn)
+        })?;
         let folded = lock(&self.tasks)
             .entry(project.clone())
             .or_default()
@@ -231,7 +239,6 @@ impl Stores {
             recorded: self.recorded.clone(),
             folded,
         };
-        store.configure()?;
         store.create_schema()?;
         Ok(store)
     }
@@ -240,7 +247,7 @@ impl Stores {
 /// The event store of one project.
 #[derive(Debug)]
 pub struct EventStore {
-    conn: Connection,
+    conn: SharedConnection,
     path: PathBuf,
     recorded: watch::Sender<()>,
     folded: Arc<Mutex<Folded>>,
@@ -558,42 +565,6 @@ impl EventStore {
     /// Returns the errors of [`Stores::create`].
     pub fn create(nook: &NookDir, project: &ProjectName) -> Result<Self, Error> {
         Stores::new(nook.clone()).create(project)
-    }
-
-    /// Sets up the connection. Fails before that changes the database if this nook does not
-    /// read it.
-    fn configure(&self) -> Result<(), Error> {
-        let path = &self.path;
-        self.conn.busy_timeout(BUSY_TIMEOUT).in_db(path)?;
-        has_schema(&self.conn, path)?;
-        // SQLite does not call the busy handler when another connection is
-        // setting up the WAL, which it does whenever the last connection of a
-        // database has closed and a new one opens. Opens at the same moment,
-        // such as a subscription's and the scheduler's, would then fail.
-        let deadline = Instant::now() + BUSY_TIMEOUT;
-        let mode: String = loop {
-            let switched = self
-                .conn
-                .pragma_update_and_check(None, "journal_mode", "wal", |row| row.get(0));
-            match switched {
-                Err(rusqlite::Error::SqliteFailure(error, _))
-                    if error.code == ErrorCode::DatabaseBusy && Instant::now() < deadline =>
-                {
-                    thread::sleep(WAL_RETRY);
-                }
-                other => break other.in_db(path)?,
-            }
-        };
-        if mode != "wal" {
-            tracing::warn!(
-                database = %path.display(),
-                mode,
-                "could not switch the database to WAL mode"
-            );
-        }
-        self.conn
-            .pragma_update(None, "synchronous", "full")
-            .in_db(path)
     }
 
     /// Creates the schema in a database that is empty.
@@ -1190,6 +1161,41 @@ fn has_schema(conn: &Connection, path: &Path) -> Result<bool, Error> {
              {VERSION}; upgrade nook"
         ))),
     }
+}
+
+/// Sets up the connection, which has its lock then. Fails before that changes the database if
+/// this nook does not read it.
+fn configure(conn: &Connection, path: &Path) -> Result<(), Error> {
+    conn.busy_timeout(BUSY_TIMEOUT).in_db(path)?;
+    has_schema(conn, path)?;
+    // SQLite does not call the busy handler when another connection is
+    // setting up the WAL, which it does whenever the last connection of a
+    // database has closed and a new one opens. Opens at the same moment,
+    // such as a subscription's and the scheduler's, would then fail.
+    let deadline = Instant::now() + BUSY_TIMEOUT;
+    let is_early = || deadline.checked_duration_since(Instant::now()).is_some();
+    let mode: String = loop {
+        let switched = conn.pragma_update_and_check(None, "journal_mode", "wal", |row| row.get(0));
+        match switched {
+            Err(rusqlite::Error::SqliteFailure(error, _))
+                if error.code == ErrorCode::DatabaseBusy && is_early() =>
+            {
+                thread::sleep(WAL_RETRY);
+            }
+            other => break other.in_db(path)?,
+        }
+    };
+    if mode != "wal" {
+        tracing::warn!(
+            database = %path.display(),
+            mode,
+            "could not switch the database to WAL mode"
+        );
+    }
+    conn.pragma_update(None, "synchronous", "full")
+        .in_db(path)?;
+    // The switch to WAL of a new database ends without a lock, and only the next read takes it.
+    has_schema(conn, path).map(drop)
 }
 
 /// Starts a transaction that no other connection writes during.

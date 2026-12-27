@@ -34,7 +34,7 @@ struct Fixture {
 }
 
 impl Fixture {
-    /// `nook.toml` is committed as it is given.
+    /// `nook.toml` is committed, with the agent and one gate, which passes.
     fn new() -> Self {
         let home = TempHome::new();
         let agent = FakeAgent::new().write_to(home.path());

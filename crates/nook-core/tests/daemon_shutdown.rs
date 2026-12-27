@@ -1,11 +1,11 @@
 //! A daemon that supervises a process group stops it on `SIGTERM` and exits 0.
 //!
-//! The `nook` binary cannot supervise a process group until the agent runner
-//! (#18) and the socket (#10) exist, because nothing can hand it a process to
-//! supervise. So the test runs this very test binary again as the daemon: the
-//! `supervising_daemon_fixture` test below starts a daemon, supervises a
-//! process, and runs until it is told to stop. The real test sends that
-//! process `SIGTERM` and checks what is left.
+//! The daemon needs a process of its own, because the signal must not end the
+//! test. Cargo gives the `nook` binary only to the tests of `nook-cli`, so the
+//! test runs this very test binary again as the daemon, which can also supervise
+//! a process without a project and a task: the `supervising_daemon_fixture` test
+//! below starts a daemon, supervises a process, and runs until it is told to
+//! stop. The real test sends the daemon `SIGTERM` and checks what is left.
 
 use std::io::{BufRead, BufReader, Write};
 use std::process::{Child, Command, Stdio};

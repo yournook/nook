@@ -1,11 +1,14 @@
 use std::collections::BTreeMap;
+use std::ffi::OsStr;
 use std::fs;
+use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::symlink;
+use std::path::Path;
 
 use serde_json::{Map, Value, json};
 
 use super::super::hook::start;
-use super::turn_on;
+use super::{open_temporary, turn_on};
 use crate::{Conversation, Sandbox, StartContext, Temporary};
 
 /// The settings `own` with `sandbox`, for an agent whose home does not exist.
@@ -144,6 +147,24 @@ fn git_can_read_the_file_of_nook_also_if_the_user_closed_the_directory_around_it
     assert_eq!(own, Ok(expected));
     let why = "`sandbox.filesystem.allowRead` in its settings is not a list";
     assert_eq!(wrong, Err(why.to_owned()));
+}
+
+#[test]
+fn a_path_that_is_not_utf_8_is_named_whether_it_is_of_git_or_of_the_temporary_files() {
+    let file = OsStr::from_bytes(b"/no-git\xff/7.gitconfig");
+    let environment = BTreeMap::from([("GIT_CONFIG_SYSTEM".into(), file.into())]);
+    let of_git = turn_on(&mut Map::new(), &Sandbox::default(), &environment);
+
+    let temporary = Temporary {
+        dir: Path::new(OsStr::from_bytes(b"/no-tmp\xff/7")),
+        mark: ".mark",
+    };
+    let of_temporary = open_temporary(&mut Map::new(), &temporary);
+
+    let why = "the path /no-git\u{fffd}/7.gitconfig is not UTF-8";
+    assert_eq!(of_git, Err(why.to_owned()));
+    let why = "the path /no-tmp\u{fffd}/7/.mark is not UTF-8";
+    assert_eq!(of_temporary, Err(why.to_owned()));
 }
 
 #[test]

@@ -92,7 +92,7 @@ impl Case {
     async fn works(self, left: Left, unchanged: Option<Trigger>) -> (Task, History) {
         let home = TempHome::new();
         let (nook, project) = (NookDir::new(home.nook_dir()), "app".parse().unwrap());
-        let mut store = EventStore::open(&nook, &project).unwrap();
+        let mut store = EventStore::create(&nook, &project).unwrap();
         let own = TestRepo::init(home.path().join("own"));
         let api = TestRepo::init(home.path().join("api"));
         api.write("file", "old\n").commit("a commit");
@@ -417,7 +417,7 @@ async fn a_repository_is_not_looked_at_while_a_process_that_nobody_could_stop_ma
     ] {
         let home = TempHome::new();
         let (nook, project) = (NookDir::new(home.nook_dir()), "app".parse().unwrap());
-        let mut store = EventStore::open(&nook, &project).unwrap();
+        let mut store = EventStore::create(&nook, &project).unwrap();
         let id = store.create_task(|_| created("nook/1")).unwrap().id;
         let api = TestRepo::init(home.path().join("api"));
         api.write("file", "old\n").commit("a commit");

@@ -60,7 +60,7 @@ impl Fixture {
         let names = ["app", "api", "web"].map(|name| name.parse::<ProjectName>().unwrap());
         group::add(&nook, "shop".parse().unwrap(), &names).unwrap();
         let app = names[0].clone();
-        let mut store = EventStore::open(&nook, &app).unwrap();
+        let mut store = EventStore::create(&nook, &app).unwrap();
         let reach = Reach::find(&nook, &app, Reaches::Group).unwrap();
         let worktree = nook.worktrees(&app).join("nook-1");
         let created = |id| {

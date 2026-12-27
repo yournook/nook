@@ -50,7 +50,7 @@ impl Fixture {
     }
 
     fn store(&self) -> EventStore {
-        EventStore::open(&self.nook, &"api".parse().unwrap()).unwrap()
+        EventStore::create(&self.nook, &"api".parse().unwrap()).unwrap()
     }
 
     /// A task of `api` with the branch `branch`, which is Preparing.

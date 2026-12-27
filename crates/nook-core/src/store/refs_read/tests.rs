@@ -335,6 +335,32 @@ fn a_stop_that_cannot_be_kept_is_known_to_each_store_of_the_daemon() {
     }
 }
 
+#[test]
+fn a_stop_of_the_daemon_that_cannot_be_kept_stays_once_that_of_the_user_is_forgotten() {
+    use StopOf::{Daemon, User};
+    for (stops, is_left) in [
+        (&[User][..], None),
+        (&[Daemon], Some(Daemon)),
+        (&[User, Daemon], Some(Daemon)),
+        (&[Daemon, User], Some(Daemon)),
+    ] {
+        let mut store = Fixture::new().open();
+        let [one, _] = two_tasks(&mut store);
+        store.conn().execute_batch(REFUSES).unwrap();
+        for &by in stops {
+            assert!(store.keep_stop(by, |id| id == one));
+        }
+        let known =
+            |store: &EventStore| crate::store::lock(&store.folded).stopped.get(&one).cloned();
+        assert_eq!(known(&store).unwrap().stopped, Some(stops[0]), "{stops:?}");
+
+        store.forget_stop_of_user(one);
+
+        let is_known = known(&store).map(|stops| stops.stopped);
+        assert_eq!(is_known, is_left.map(Some), "{stops:?}");
+    }
+}
+
 /// As while another program makes a backup of it.
 #[test]
 fn a_stop_while_the_database_is_locked_says_whether_the_task_had_ended() {

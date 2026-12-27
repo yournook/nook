@@ -1126,11 +1126,13 @@ the daemon waits for has one end, 8 seconds after its start. The rest is for wha
 | Letting them end after SIGTERM | five eighths of what was left | as long as they need |
 | SIGKILL, with the lists before and after it | the end | the same |
 
-So a step has almost 5 seconds to end if the login shell is quick, and between 1 and 2 if it takes all of its time. `lsof` gets only
-the first half of the time for questions, because it can hang on a network drive that does not answer. It is asked once for all
-groups, and only about those that nothing else proves and that have a process. No single question gets more than half of the
-time that its part has left, so after one that hangs there is time to ask again. What cannot be proved in this time is not
-stopped, and is listed. If the daemon was so slow that less than 2 seconds are left for all this, it takes 2 seconds, because a
+So a step has almost 5 seconds to end if the login shell is quick, and between 1 and 2 if it takes all of its time. If the
+processes cannot be listed until then, SIGTERM can come later, up to the middle of the time for SIGKILL, and what ignores it is
+killed at once. `lsof` is asked once for all groups, and only about those that nothing else proves and that have a process. No
+single question gets more than half of the time that its part has left, so after one that hangs there is time to ask again.
+`lsof` can hang every time, on a network drive that does not answer. So if it does not answer and another group is proven
+already, it is not asked again after half of the time for questions, because the proven one waits for its SIGTERM meanwhile.
+What cannot be proved in this time is not stopped, and is listed. If the daemon was so slow that less than 2 seconds are left for all this, it takes 2 seconds, because a
 slow disk must not be why a process goes on.
 
 What the daemon does itself has no limit, such as removing a trial with much build output, or waiting for a database that another

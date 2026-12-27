@@ -22,7 +22,7 @@ use rustix::process::{Pid, Signal, kill_process_group, test_kill_process_group};
 use tokio::process::{Child, Command};
 use tokio::sync::{oneshot, watch};
 use tokio::task::spawn_blocking;
-use tokio::time::{Instant, sleep};
+use tokio::time::{Instant, sleep, timeout};
 
 use crate::Error;
 use crate::launch::program::Program;
@@ -213,15 +213,41 @@ impl ProcessGroup {
     /// Waits until the leader is alone in the group, but not longer than a group gets to end. A group
     /// that is being stopped is killed by then. Sends no signal.
     pub(crate) async fn until_leader_is_alone(&self) {
-        let deadline = Instant::now() + GRACE;
-        let is_alone = || {
-            // If nobody knows, others can be there.
-            process_ids().is_ok_and(|ids| {
-                let mut others = ids.into_iter().filter(|&id| id != self.pgid.as_raw_pid());
-                !others.any(|id| self.has(id))
-            })
-        };
-        while !is_alone() && Instant::now() < deadline {
+        self.until_alone_within(GRACE, process_ids).await;
+    }
+
+    /// Does what [`until_leader_is_alone`](Self::until_leader_is_alone) says, but not for longer than
+    /// `limit`, also if a `list` hangs.
+    async fn until_alone_within(
+        &self,
+        limit: Duration,
+        list: impl Fn() -> io::Result<Vec<i32>> + Clone + Send + 'static,
+    ) {
+        if timeout(limit, self.until_alone_in(list)).await.is_err() {
+            tracing::warn!(pgid = self.id(), "the leader may not be alone in its group");
+        }
+    }
+
+    /// Waits until the leader is alone among the processes that `list` returns. That can take long,
+    /// or hang, so it runs on another thread.
+    async fn until_alone_in(
+        &self,
+        list: impl Fn() -> io::Result<Vec<i32>> + Clone + Send + 'static,
+    ) {
+        loop {
+            let (group, list) = (self.clone(), list.clone());
+            let is_alone = move || {
+                // If nobody knows, others can be there.
+                list().is_ok_and(|ids| {
+                    let mut others =
+                        { ids.into_iter() }.filter(|&id| id != group.pgid.as_raw_pid());
+                    !others.any(|id| group.has(id))
+                })
+            };
+            let is_alone = spawn_blocking(is_alone).await;
+            if is_alone.expect("listing the processes does not panic") {
+                return;
+            }
             // Longer than for the other waits, because this lists all processes.
             sleep(10 * POLL_INTERVAL).await;
         }
@@ -795,7 +821,9 @@ impl Supervisor {
 
 #[cfg(test)]
 mod tests {
+    use std::io;
     use std::process::Stdio;
+    use std::sync::{Arc, Mutex};
     use std::time::{Duration, Instant};
 
     use nook_test_support::{
@@ -975,6 +1003,45 @@ mod tests {
         assert_eq!(waited().await, Duration::ZERO, "the other one has ended");
         leader.kill().unwrap();
         leader.wait().unwrap();
+    }
+
+    /// The runtime of the daemon has one thread, as that of this test.
+    #[tokio::test]
+    async fn what_runs_is_listed_without_holding_up_the_daemon() {
+        let group = ProcessGroup::orphan(i32::MAX.unsigned_abs()).unwrap();
+        let (goes_on, waits) = std::sync::mpsc::channel();
+        let waits = Arc::new(Mutex::new(waits));
+        let list = move || {
+            let waited = waits.lock().unwrap().recv_timeout(Duration::from_secs(10));
+            waited.map(|()| Vec::new()).map_err(io::Error::other)
+        };
+
+        let wait = group.until_alone_in(list);
+        let (alone, ()) = tokio::join!(tokio::time::timeout(Duration::from_secs(5), wait), async {
+            goes_on.send(()).unwrap();
+        });
+
+        alone.expect("the list only waits for what else the daemon does");
+    }
+
+    /// The time passes here, because it stands still while another thread is waited for.
+    #[tokio::test]
+    async fn a_list_that_hangs_is_waited_for_only_until_the_limit() {
+        let group = ProcessGroup::orphan(i32::MAX.unsigned_abs()).unwrap();
+        let (ends, waits) = std::sync::mpsc::channel::<()>();
+        let waits = Arc::new(Mutex::new(waits));
+        let hangs = move || {
+            let _ = waits.lock().unwrap().recv_timeout(LONG);
+            Ok(Vec::new())
+        };
+        let start = Instant::now();
+
+        group
+            .until_alone_within(Duration::from_millis(50), hangs)
+            .await;
+
+        assert!(start.elapsed() < LONG / 2);
+        drop(ends);
     }
 
     /// A process can have left the group since somebody listed it.

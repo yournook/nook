@@ -3,6 +3,7 @@ use std::io::{BufRead as _, BufReader};
 use std::os::unix::process::CommandExt as _;
 use std::path::{Path, PathBuf};
 use std::process::{ChildStdin, Command, Stdio};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use nook_test_support::{
@@ -366,7 +367,11 @@ async fn a_group_that_is_gone_stays_so() {
     };
     let found = |proof| {
         let processes = vec![process.clone()];
-        Ok(vec![Members { processes, proof }])
+        Ok(vec![Members {
+            processes,
+            proof,
+            is_unsaid: false,
+        }])
     };
     let nothing = || Ok(vec![Members::default()]);
     // It can have been proven before, and its ID was given out again while it was stopped.
@@ -429,6 +434,7 @@ async fn without_a_list_only_what_has_ended_for_certain_is_forgotten() {
     let members = |ids: &[u32]| Members {
         processes: ids.iter().copied().map(started).collect(),
         proof: Proof::Proven,
+        is_unsaid: false,
     };
     let found = members(&[running.stays, ended]);
     assert!(take(&mut [&mut group], Ok(vec![found])));
@@ -616,6 +622,247 @@ async fn ask(groups: &[Recorded<'_>], _: &Patience) -> std::io::Result<Vec<Membe
     members_of(groups, &Patience::until(Instant::now() + LONG)).await
 }
 
+/// Does what `list` does, but the first list after SIGTERM proves nothing.
+fn unproven_after_sigterm(
+    list: impl AsyncFn(&[Recorded<'_>], &Patience) -> std::io::Result<Vec<Members>>,
+) -> impl AsyncFn(&[Recorded<'_>], &Patience) -> std::io::Result<Vec<Members>> {
+    let listed = Cell::new(0);
+    async move |groups: &[Recorded<'_>], patience: &Patience| {
+        listed.set(listed.get() + 1);
+        let mut found = list(groups, patience).await?;
+        if listed.get() == 2 {
+            for it in &mut found {
+                it.proof = Proof::Unknown;
+            }
+        }
+        Ok(found)
+    }
+}
+
+/// The group of the teardown that `running` is. Nothing is looked up, for a clock that does not run.
+fn made_up(app: &App, running: &Group) -> super::Group {
+    let leader = Leader {
+        pgid: running.ids[0],
+        started: Some(long_ago()),
+        mark: None,
+    };
+    let of = (app.id, Step::Teardown);
+    super::Group::new(of, leader, Whose::Task(app.id), &app.worktree()).unwrap()
+}
+
+/// The answer that `running` is there, with this `proof`.
+fn there(running: &Group, proof: Proof) -> Members {
+    let process = LeftProcess {
+        pid: running.stays,
+        command: "perl".to_owned(),
+        started: Some(long_ago()),
+    };
+    Members {
+        processes: vec![process],
+        proof,
+        is_unsaid: false,
+    }
+}
+
+/// The answer that `running` is there, and that nobody can say whether it has the file of the step.
+fn unsaid(running: &Group) -> Members {
+    Members {
+        is_unsaid: true,
+        ..there(running, Proof::Unknown)
+    }
+}
+
+/// Fails if `running` does not end, which it does a moment after the signal.
+fn wait_until_ended(running: &Group) {
+    wait_until(LONG, || (!running.runs()).then_some(()).ok_or("it runs"));
+}
+
+const IGNORES: &str = "$SIG{TERM} = 'IGNORE';";
+
+/// The time to stop groups of a daemon whose login shell was quick.
+fn four_five_eight() -> ToStop {
+    let start = Instant::now();
+    let [ask, kill, end] = [4, 5, 8].map(|it| start + Duration::from_secs(it));
+    ToStop { ask, kill, end }
+}
+
+/// To ask for the open files is slow, and no time may be left after that.
+#[tokio::test(start_paused = true)]
+async fn a_group_that_a_list_proves_is_killed_right_after_it_and_nothing_is_asked() {
+    for is_last_moment in [true, false] {
+        let app = App::new();
+        let running = Group::of(IGNORES, &app.worktree());
+        let mut group = made_up(&app, &running);
+        let time = four_five_eight();
+        let (asked, listed) = (Cell::new(0), Cell::new(0));
+        let ask = async |_: &[Recorded<'_>], _: &Patience| {
+            asked.set(asked.get() + 1);
+            Ok(vec![there(&running, Proof::Proven)])
+        };
+        let list = async |_: &[Recorded<'_>], _: &Patience| {
+            listed.set(listed.get() + 1);
+            if listed.get() == 2 && is_last_moment {
+                tokio::time::sleep_until(time.end).await;
+            }
+            Ok(vec![there(&running, Proof::Proven)])
+        };
+
+        stop_with(ask, list, vec![&mut group], true, time).await;
+
+        wait_until_ended(&running);
+        assert_eq!(asked.get(), 1);
+        assert_eq!(listed.get() == 2, is_last_moment, "else it is tried again");
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn sigterm_can_come_late_but_not_in_the_time_that_sigkill_needs() {
+    // The time for SIGTERM is over after 5 seconds, and half of the rest after 6.5.
+    for (works_after, is_stopped) in [(5_100, true), (6_400, true), (6_600, false)] {
+        let app = App::new();
+        let running = Group::of(IGNORES, &app.worktree());
+        let mut group = made_up(&app, &running);
+        let (start, time) = (Instant::now(), four_five_eight());
+        let listed_at = Cell::new(start);
+        let ask = async |_: &[Recorded<'_>], _: &Patience| Ok(vec![there(&running, Proof::Proven)]);
+        let list = async |_: &[Recorded<'_>], _: &Patience| {
+            listed_at.set(Instant::now());
+            if start.elapsed() < Duration::from_millis(works_after) {
+                return Err(failed());
+            }
+            Ok(vec![there(&running, Proof::Proven)])
+        };
+
+        stop_with(ask, list, vec![&mut group], true, time).await;
+
+        if is_stopped {
+            wait_until_ended(&running);
+        } else {
+            assert!(running.runs());
+            assert!(listed_at.get() < start + Duration::from_millis(works_after));
+        }
+    }
+}
+
+/// What is proven waits for its SIGTERM meanwhile, but not for longer than half of the time.
+#[tokio::test(start_paused = true)]
+async fn what_nobody_could_say_is_asked_again_and_for_longer_if_nothing_is_proven() {
+    let app = App::new();
+    let [first, second] = [(); 2].map(|()| Group::in_dir(&app.worktree()));
+    // What is known of the first one, when the second one is proven, and when the signals can begin.
+    for (proof, proven_after, begins) in [
+        (Proof::Proven, 1_500, Some(1_500..1_600)),
+        (Proof::Proven, 3_500, Some(2_000..2_100)),
+        (Proof::Unknown, 3_500, Some(3_500..3_600)),
+        (Proof::Unknown, 4_500, None),
+    ] {
+        let mut groups = [&first, &second].map(|running| made_up(&app, running));
+        let (start, time) = (Instant::now(), four_five_eight());
+        let asked_at = Cell::new(start);
+        let listed_at = Cell::new(None);
+        let ask = async |_: &[Recorded<'_>], _: &Patience| {
+            asked_at.set(Instant::now());
+            let is_said = start.elapsed() >= Duration::from_millis(proven_after);
+            let second = if is_said {
+                there(&second, Proof::Proven)
+            } else {
+                unsaid(&second)
+            };
+            Ok(vec![there(&first, proof), second])
+        };
+        let list = async |_: &[Recorded<'_>], _: &Patience| {
+            listed_at.set(listed_at.get().or(Some(start.elapsed().as_millis())));
+            Err(failed())
+        };
+
+        stop_with(ask, list, groups.each_mut().into(), true, time).await;
+
+        if let Some(begins) = begins {
+            assert!(begins.contains(&listed_at.get().unwrap()));
+        } else {
+            assert_eq!(listed_at.get(), None);
+            assert!(asked_at.get() >= time.ask - Duration::from_millis(100));
+        }
+        assert!(groups[1].still_runs(app.id).is_some());
+    }
+}
+
+/// Nothing else would stop it then.
+#[tokio::test(start_paused = true)]
+async fn a_group_that_got_sigterm_is_asked_for_until_somebody_can_say_what_it_is() {
+    for fails in [|_: &Group| Err(failed()), |it: &Group| Ok(vec![unsaid(it)])] {
+        let app = App::new();
+        let running = Group::of(IGNORES, &app.worktree());
+        let mut group = made_up(&app, &running);
+        let (asked, listed) = (Cell::new(0), Cell::new(0));
+        let ask = async |_: &[Recorded<'_>], _: &Patience| {
+            asked.set(asked.get() + 1);
+            if [2, 3].contains(&asked.get()) {
+                return fails(&running);
+            }
+            Ok(vec![there(&running, Proof::Proven)])
+        };
+        let list = async |_: &[Recorded<'_>], _: &Patience| {
+            listed.set(listed.get() + 1);
+            let is_proven = listed.get() == 1 || asked.get() >= 4;
+            let proof = if is_proven {
+                Proof::Proven
+            } else {
+                Proof::Unknown
+            };
+            Ok(vec![there(&running, proof)])
+        };
+
+        stop_with(ask, list, vec![&mut group], true, four_five_eight()).await;
+
+        wait_until_ended(&running);
+        assert_eq!(asked.get(), 4);
+    }
+}
+
+/// What is written to the log can wait for a slow disk, and the group can become another one then.
+#[tokio::test(start_paused = true)]
+async fn sigkill_is_sent_before_the_log_says_so() {
+    struct Log(u32, Arc<Mutex<Vec<bool>>>);
+    impl std::io::Write for Log {
+        fn write(&mut self, line: &[u8]) -> std::io::Result<usize> {
+            if String::from_utf8_lossy(line).contains("SIGKILL") {
+                let killed = || live_processes_in_group(self.0).is_empty();
+                let until = std::time::Instant::now() + Duration::from_secs(10);
+                while !killed() && std::time::Instant::now() < until {
+                    std::thread::sleep(Duration::from_millis(5));
+                }
+                self.1.lock().unwrap().push(killed());
+            }
+            Ok(line.len())
+        }
+
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+    let app = App::new();
+    let running = Group::of(IGNORES, &app.worktree());
+    let mut group = made_up(&app, &running);
+    let was_killed = Arc::new(Mutex::new(Vec::new()));
+    let (id, killed) = (running.ids[0], was_killed.clone());
+    crate::logging::let_each_thread_log();
+    let log = tracing_subscriber::fmt().with_writer(move || Log(id, killed.clone()));
+    let _log = tracing::subscriber::set_default(log.finish());
+    let time = four_five_eight();
+    let answer = async |_: &[Recorded<'_>], _: &Patience| {
+        // The only list after SIGTERM, so it is written once.
+        if Instant::now() >= time.kill {
+            tokio::time::sleep_until(time.end).await;
+        }
+        Ok(vec![there(&running, Proof::Proven)])
+    };
+
+    stop_with(answer, answer, vec![&mut group], true, time).await;
+
+    assert_eq!(*was_killed.lock().unwrap(), [true]);
+}
+
 /// It would go on for good if one look that failed were taken for an answer.
 #[tokio::test]
 async fn a_proven_group_is_stopped_although_some_looks_fail() {
@@ -627,8 +874,7 @@ async fn a_proven_group_is_stopped_although_some_looks_fail() {
         (ends, 2, 1),
         (ends, 1, 7),
         (ignores, 3, 1),
-        (ignores, 4, 1),
-        (ignores, 5, 1),
+        (ignores, 3, 2),
         (ignores, 3, 7),
     ] {
         let running = Group::of(first, &app.worktree());
@@ -831,6 +1077,7 @@ async fn a_daemon_answers_before_the_client_gives_up_whatever_hangs() {
         Ok(vec![Members {
             processes: vec![process],
             proof: Proof::Proven,
+            is_unsaid: false,
         }])
     };
     stop_with(&slow, &slow, vec![&mut group], true, time).await;
@@ -864,6 +1111,7 @@ async fn a_group_that_became_another_one_since_it_was_proven_gets_no_signal() {
             }
             found
         };
+        let list = unproven_after_sigterm(&list);
 
         let time = with_grace(Duration::ZERO);
         stop_with(ask, list, vec![&mut group], true, time).await;
@@ -888,18 +1136,23 @@ async fn what_a_group_started_while_it_was_stopped_is_killed_if_it_is_proven() {
     let asked = Cell::new(0);
     let ask = async |groups: &[Recorded<'_>], patience: &Patience| {
         asked.set(asked.get() + 1);
-        if asked.get() == 2 {
-            hand_over(&running, &dir);
-        }
         let mut found = members_of(groups, patience).await?;
         found[0].proof = Proof::Proven;
         Ok(found)
+    };
+    let listed = Cell::new(0);
+    let list = async |groups: &[Recorded<'_>], patience: &Patience| {
+        listed.set(listed.get() + 1);
+        if listed.get() == 2 {
+            hand_over(&running, &dir);
+        }
+        list(groups, patience).await
     };
 
     let time = with_grace(Duration::ZERO);
     stop_with(ask, list, vec![&mut group], true, time).await;
 
-    assert!(asked.get() > 1, "the group was handed over");
+    assert_eq!(asked.get(), 2, "no list proves what took over");
     assert!(!running.runs());
     assert_eq!(group.still_runs(app.id), None);
 }
@@ -922,6 +1175,7 @@ async fn a_group_that_got_no_sigterm_is_not_killed_with_another_one() {
         }
         Ok(found)
     };
+    let list = unproven_after_sigterm(&list);
 
     let time = with_grace(Duration::ZERO);
     stop_with(ask, list, vec![&mut first, &mut second], true, time).await;

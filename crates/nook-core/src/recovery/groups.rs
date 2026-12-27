@@ -160,6 +160,8 @@ pub(super) async fn look_at(mut groups: Vec<&mut Group>) {
 /// To `ask` can take seconds, in which a group can end and its ID be given out again. So what it proved
 /// only counts for a signal if a `list` that is made right before that proves it again. If there is no
 /// list, there is no signal, and it is tried again as long as there is time.
+///
+/// Nobody needs to `ask` for a group that a list proves, so that never delays its SIGKILL.
 async fn stop_with(
     ask: impl AsyncFn(&[Recorded<'_>], &Patience) -> io::Result<Vec<Members>>,
     list: impl AsyncFn(&[Recorded<'_>], &Patience) -> io::Result<Vec<Members>>,
@@ -167,12 +169,16 @@ async fn stop_with(
     knows_boot: bool,
     time: ToStop,
 ) {
-    look_until(time.ask, &ask, &mut groups).await;
+    prove_until(time.ask, &ask, &mut groups).await;
     if !knows_boot || groups.iter().all(|it| it.proof != Proof::Proven) {
         return;
     }
-    // It is better to stop them with less time to end than not at all.
-    if !look_until(time.kill, &list, &mut groups).await {
+    // It is better to stop them with less time to end than not at all, or with none. What is left
+    // after that is for SIGKILL.
+    let latest = time.kill + time.end.saturating_duration_since(time.kill) / 2;
+    if !look_until(time.kill, &list, &mut groups).await
+        && !look_until(latest, &list, &mut groups).await
+    {
         return;
     }
     let mut told = Vec::new();
@@ -188,29 +194,68 @@ async fn stop_with(
     let grace = time.kill.saturating_duration_since(Instant::now());
     wait_until_gone(&mut told, grace).await;
     let patience = Patience::until(time.end);
-    look(&list, &mut groups, &patience).await;
-    while groups.iter().any(|it| it.is_told && it.left.is_some()) {
+    let mut is_listed = look(&list, &mut groups, &patience).await;
+    loop {
+        if is_listed {
+            kill_proven(&groups);
+        }
+        if told_of(&groups).next().is_none() {
+            break;
+        }
         if Instant::now() >= time.end {
             tracing::error!("could not stop all process groups of an earlier daemon");
             break;
         }
+        sleep(PAUSE).await;
         // What was known of a group can have ended, and what it started since is still of the step.
-        look(&ask, &mut groups, &patience).await;
-        if look(&list, &mut groups, &patience).await {
-            let to_kill = { groups.iter() }.filter(|it| it.is_told && it.proof == Proof::Proven);
-            let to_kill: Vec<_> = to_kill.collect();
-            if to_kill.is_empty() {
-                break;
-            }
-            let pgids: Vec<_> = to_kill.iter().map(|it| it.orphan.id()).collect();
-            tracing::warn!(?pgids, "process groups ignored SIGTERM; sending SIGKILL");
-            for it in to_kill {
-                let ids = it.left.iter().flatten().map(|process| process.pid);
-                it.orphan.kill_groups_of(ids);
-            }
+        let is_unproven = told_of(&groups).any(|it| it.proof != Proof::Proven);
+        let is_said = is_unproven && look(&ask, &mut groups, &patience).await;
+        is_listed = look(&list, &mut groups, &patience).await;
+        if is_said && told_of(&groups).all(|it| it.proof != Proof::Proven) {
+            break;
+        }
+    }
+}
+
+/// Those of `groups` that got SIGTERM and may still run.
+fn told_of<'a>(groups: &'a [&mut Group]) -> impl Iterator<Item = &'a Group> {
+    let groups = groups.iter().map(|it| &**it);
+    groups.filter(|it| it.is_told && it.left.is_some())
+}
+
+/// Sends SIGKILL to those of `groups` that got SIGTERM and are proven, right after the list that says
+/// so. Writing to the log can take long, so that comes after it.
+fn kill_proven(groups: &[&mut Group]) {
+    let mut pgids = Vec::new();
+    for it in told_of(groups).filter(|it| it.proof == Proof::Proven) {
+        let ids = it.left.iter().flatten().map(|process| process.pid);
+        it.orphan.kill_groups_of(ids);
+        pgids.push(it.orphan.id());
+    }
+    if !pgids.is_empty() {
+        tracing::warn!(?pgids, "process groups ignored SIGTERM; sent SIGKILL");
+    }
+}
+
+/// Lets `ask` find out which of `groups` are proven, again and again until that is known of all, but
+/// not after `end`.
+///
+/// Those that are proven wait for their SIGTERM meanwhile, and what they wait is missing when they
+/// end. So once there is one, nothing is asked again after half of the time.
+async fn prove_until(
+    end: Instant,
+    ask: impl AsyncFn(&[Recorded<'_>], &Patience) -> io::Result<Vec<Members>>,
+    groups: &mut [&mut Group],
+) {
+    let patience = Patience::until(end);
+    let now = Instant::now();
+    let half = now + end.saturating_duration_since(now) / 2;
+    while !look(&ask, groups, &patience).await {
+        let is_one_proven = groups.iter().any(|it| it.proof == Proof::Proven);
+        if Instant::now() >= if is_one_proven { half } else { end } {
+            return;
         }
         sleep(PAUSE).await;
-        look(&list, &mut groups, &patience).await;
     }
 }
 
@@ -278,6 +323,9 @@ fn take(groups: &mut [&mut Group], found: io::Result<Vec<Members>>) -> bool {
         } else if !found.processes.is_empty() {
             (it.proof, it.left) = (found.proof, Some(found.processes));
             it.is_missed = false;
+            if found.is_unsaid {
+                is_known = false;
+            }
         } else if it.is_missed || it.orphan.is_gone() {
             (it.proof, it.left) = (Proof::Gone, None);
         } else {

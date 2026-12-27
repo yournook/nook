@@ -25,46 +25,36 @@ const PAUSE: Duration = Duration::from_millis(200);
 
 /// Until when a starting daemon waits for what the system says, whatever it is asked. Nothing is asked
 /// after that, so nothing more is proven.
+///
+/// Each question gets half of what is left, so that one that hangs leaves time to ask again. `lsof`
+/// can hang every time, on a network drive that does not answer. The lists of the processes, which do
+/// not depend on one, still get their time then.
 pub(crate) struct Patience {
     end: Instant,
-    /// The same for questions about open files.
-    with_files: Instant,
 }
 
 impl Patience {
-    /// Until `end`. The questions about open files only get the first half of the time. `lsof` can
-    /// hang on a network drive that does not answer, and the lists of the processes, which do not
-    /// depend on one, keep the rest.
     pub(crate) fn until(end: Instant) -> Self {
-        let now = Instant::now();
-        let with_files = now + end.saturating_duration_since(now) / 2;
-        Self { end, with_files }
+        Self { end }
     }
 
-    /// The answer of `ask` about the processes, if it comes in time. It gets half of what is left, so
-    /// that one that hangs leaves time to ask again.
+    /// The answer of `ask` about the processes, if it comes in time.
     pub(crate) async fn wait<T>(&self, ask: impl Future<Output = io::Result<T>>) -> io::Result<T> {
-        let now = Instant::now();
-        let end = now + self.end.saturating_duration_since(now) / 2;
-        by(end, ask).await.unwrap_or_else(|| {
+        self.in_time(ask).await.unwrap_or_else(|| {
             Err(io::Error::other(
                 "the system took too long to say what runs",
             ))
         })
     }
 
-    /// Lets `ask` find out something about open files. Returns whether it has ended in time.
-    async fn wait_for_files(&self, ask: impl Future<Output = ()>) -> bool {
-        by(self.with_files, ask).await.is_some()
+    /// What `ask` returns, or `None` if it takes too long. It is not even begun after the end.
+    async fn in_time<T>(&self, ask: impl Future<Output = T>) -> Option<T> {
+        let now = Instant::now();
+        if now >= self.end {
+            return None;
+        }
+        timeout_at(now + (self.end - now) / 2, ask).await.ok()
     }
-}
-
-/// What `ask` returns, or `None` if it does not by `end`. It is not even begun after that.
-async fn by<T>(end: Instant, ask: impl Future<Output = T>) -> Option<T> {
-    if Instant::now() >= end {
-        return None;
-    }
-    timeout_at(end, ask).await.ok()
 }
 
 /// A process group that was recorded, and what can prove that the one with its ID is still that one.
@@ -104,6 +94,9 @@ pub(crate) enum Proof {
 pub(crate) struct Members {
     pub(crate) processes: Vec<LeftProcess>,
     pub(crate) proof: Proof,
+    /// Whether only the open files can still prove it, and nobody could say who has them open. The
+    /// next answer can be another one.
+    pub(crate) is_unsaid: bool,
 }
 
 /// What runs now in each of `groups`, or in the session that its leader led, in this order. It
@@ -157,7 +150,7 @@ impl Recorded<'_> {
 
 /// Proves those of `groups` that are not yet proven in `all` and have a process with the file of
 /// their step open. `ask` is asked for all of them at once, and only if there is something to ask. If
-/// it cannot say it, or not in time, they are not proven.
+/// it cannot say it, or not in time, that is [unsaid](Members::is_unsaid).
 async fn prove_by_files<'a, F: Future<Output = Vec<io::Result<bool>>>>(
     groups: &[Recorded<'a>],
     all: &mut [Members],
@@ -201,8 +194,11 @@ async fn prove_by_files<'a, F: Future<Output = Vec<io::Result<bool>>>>(
             });
         }
     };
-    if !patience.wait_for_files(ask_for_all).await {
+    if patience.in_time(ask_for_all).await.is_none() {
         tracing::warn!("it took too long to find out whether processes are of a step");
+    }
+    for (_, members) in open {
+        members.is_unsaid = true;
     }
 }
 
@@ -214,12 +210,16 @@ async fn are_held(asked: Vec<Asked<'_>>) -> Vec<io::Result<bool>> {
 }
 
 /// What `ask` returns. It can fail for a moment, such as while too many files are open, and what is
-/// decided by it is decided for good, so it is asked again.
-async fn asked_again<T, F: Future<Output = io::Result<T>>>(ask: impl Fn() -> F) -> io::Result<T> {
+/// decided by it is decided for good, so it is asked again, but not after `end`.
+async fn asked_again<T, F: Future<Output = io::Result<T>>>(
+    end: Option<Instant>,
+    ask: impl Fn() -> F,
+) -> io::Result<T> {
     let mut asked = 1;
     loop {
         let answer = ask().await;
-        if answer.is_ok() || asked == ASK_LIMIT {
+        let is_over = end.is_some_and(|end| Instant::now() + PAUSE >= end);
+        if answer.is_ok() || asked == ASK_LIMIT || is_over {
             return answer;
         }
         asked += 1;
@@ -243,7 +243,7 @@ where
             Err(io::Error::other("the list of the processes is not whole"))
         }
     };
-    asked_again(whole).await
+    asked_again(Some(patience.end), whole).await
 }
 
 /// When the process `id` started, as [`LeftProcess::started`], or `None` if it has exited or the
@@ -262,7 +262,7 @@ async fn started_of<F: Future<Output = Option<LeftProcess>>>(
         let started = look().await.and_then(|process| process.started);
         started.ok_or_else(|| io::Error::other("the process is not listed"))
     };
-    asked_again(started).await.ok()
+    asked_again(None, started).await.ok()
 }
 
 /// The process `id`, unless it has exited.
@@ -335,12 +335,12 @@ mod tests {
             }
         }
 
-        /// Which of them are proven once `ask` was asked for the open files.
+        /// Which of them are proven once `ask` was asked for the open files. `None` if that is unsaid.
         async fn proven<'a, F: Future<Output = Vec<io::Result<bool>>>>(
             &'a self,
             patience: &Patience,
             ask: impl Fn(Vec<Asked<'a>>) -> F,
-        ) -> [bool; 5] {
+        ) -> [Option<bool>; 5] {
             let groups = self.groups.iter().zip(FOUND);
             let groups: Vec<_> = groups
                 .map(|(group, (mark, ..))| Recorded {
@@ -356,9 +356,10 @@ mod tests {
                     .map(|id| only(id).remove(0).process)
                     .collect(),
                 proof,
+                is_unsaid: false,
             });
             prove_by_files(&groups, &mut all, patience, ask).await;
-            all.map(|it| it.proof == Proof::Proven)
+            all.map(|it| (!it.is_unsaid).then_some(it.proof == Proof::Proven))
         }
     }
 
@@ -373,7 +374,7 @@ mod tests {
             std::future::ready(vec![Ok(false), Ok(true)])
         });
 
-        assert_eq!(proven.await, [false, false, true, false, true]);
+        assert_eq!(proven.await, [false, false, true, false, true].map(Some));
         let expected = "[Asked { ids: [11], mark: \"one\" }, Asked { ids: [14], mark: \"two\" }]";
         assert_eq!(*asked.borrow(), [expected]);
     }
@@ -396,8 +397,11 @@ mod tests {
                 std::future::ready(answers.collect())
             });
 
-            let is_known = failures < ASK_LIMIT;
-            assert_eq!(proven.await, [false, is_known, true, false, true]);
+            let mut expected = [false, true, true, false, true].map(Some);
+            if failures == ASK_LIMIT {
+                expected[1] = None;
+            }
+            assert_eq!(proven.await, expected);
             let expected = [2, 1, 1];
             assert_eq!(*asked.borrow(), expected[..ASK_LIMIT.min(failures + 1)]);
         }
@@ -415,14 +419,17 @@ mod tests {
             std::future::pending()
         };
 
-        for _ in 0..2 {
-            let proven = unproven.proven(&patience, hangs).await;
-            assert_eq!(proven, [false, false, true, false, false]);
-            assert_eq!(start.elapsed(), LONG / 2);
-            assert_eq!(asked.get(), 1, "it is not asked again");
+        let unsaid = [Some(false), None, Some(true), Some(false), None];
+        for (times, waited) in [(1, LONG / 2), (2, LONG / 4 * 3)] {
+            assert_eq!(unproven.proven(&patience, hangs).await, unsaid);
+            assert_eq!(start.elapsed(), waited);
+            assert_eq!(asked.get(), times);
+            assert_eq!(patience.wait(async { Ok(7) }).await.unwrap(), 7);
         }
 
-        assert_eq!(patience.wait(async { Ok(7) }).await.unwrap(), 7);
+        sleep(LONG).await;
+        assert_eq!(unproven.proven(&patience, hangs).await, unsaid);
+        assert_eq!(asked.get(), 2, "nothing is asked after the end");
     }
 
     #[tokio::test(start_paused = true)]
@@ -442,8 +449,29 @@ mod tests {
 
         assert_eq!(start.elapsed(), LONG / 2 + PAUSE);
         sleep(LONG).await;
+        let start = Instant::now();
         assert!(whole_list(&patience, list).await.is_err());
         assert_eq!(asked.get(), 2, "nothing is asked after the end");
+        assert_eq!(start.elapsed(), Duration::ZERO, "nor waited for");
+    }
+
+    /// The end comes during the pause, so there would be no other try after it.
+    #[tokio::test(start_paused = true)]
+    async fn nobody_waits_for_a_try_that_would_come_after_the_end() {
+        for (left, tries) in [(PAUSE / 2, 1), (PAUSE / 2 * 3, 2)] {
+            let start = Instant::now();
+            let patience = Patience::until(start + left);
+            let asked = std::cell::Cell::new(0);
+            let fails = || {
+                asked.set(asked.get() + 1);
+                std::future::ready(Err(io::Error::other("too many open files")))
+            };
+
+            assert!(whole_list(&patience, fails).await.is_err());
+
+            assert_eq!(asked.get(), tries);
+            assert!(start.elapsed() < left);
+        }
     }
 
     #[tokio::test(start_paused = true)]

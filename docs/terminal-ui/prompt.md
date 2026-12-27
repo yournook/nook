@@ -40,7 +40,7 @@ A task that [waits for the end of its usage limit](usage.md#a-task-that-waits-fo
 
 ## How long a text can be
 
-An agent gets everything that you asked for as one argument of its program, and Linux allows 128 KiB for that. So Nook refuses a text if it has more than 120 KiB together with the earlier ones. If a task has more than 16 texts, the headings that the agent sees above them count too. That holds for a resume too: its agent remembers the earlier ones, but a later run can need a new conversation. What Nook adds to it, such as the end of a log, gets only the room that your texts leave. Put a long text in a file of the repository, and name that file.
+An agent gets everything that you asked for as one argument of its program, and Linux allows 128 KiB for that. So Nook refuses a text if it has more than 120 KiB together with the earlier ones. That holds from the first one on, however you create the task. The text of an issue counts as yours: an issue with the label whose text is longer gets no task, and `nook issue sync` says so. If a task has more than 16 texts, the headings that the agent sees above them count too. That holds for a resume too: its agent remembers the earlier ones, but a later run can need a new conversation. What Nook adds to it, such as the end of a log, gets only the room that your texts leave. Put a long text in a file of the repository, and name that file.
 
 ## What was asked so far
 

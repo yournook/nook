@@ -167,6 +167,7 @@ If the command fails, for example because the task does not exist, it prints not
         "account": null,
         "has_account": false,
         "repositories": null,
+        "repositories_changed": null,
         "resumed": false,
         "prompt": "Fix the login",
         "agent_prompt": "/pstack:poteto-mode Fix the login",

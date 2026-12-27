@@ -11,6 +11,7 @@ use super::{EventStore, Folded, InDatabase as _, begin, lock};
 use crate::Error;
 use crate::error::describe;
 use crate::event::{Event, RefsRead, StateChanged};
+use crate::reach::compare::CloneRead;
 use crate::recovery::kept::{Kept, StopOf};
 use crate::task::TaskId;
 
@@ -73,10 +74,24 @@ impl EventStore {
         Ok(())
     }
 
-    /// Forgets what the current run of the task `id` read, because what changed since is recorded.
-    /// What changes from now on is not from the task, until it reads them again.
+    /// Keeps how the clones of other projects are that the agent of the task `id` is about to get.
+    pub(crate) fn keep_others(&mut self, id: TaskId, read: &[CloneRead]) -> Result<(), Error> {
+        self.keep(|of| of == id, |kept| kept.others = read.to_vec())
+            .map(drop)
+    }
+
+    /// Forgets what the current run of the task `id` read, also of other projects, because what
+    /// changed since is recorded. What changes from now on is not from the task, until it reads
+    /// them again.
     pub(crate) fn forget_refs_read(&mut self, id: TaskId) -> Result<(), Error> {
-        self.keep(|of| of == id, |kept| kept.read = None).map(drop)
+        self.keep(
+            |of| of == id,
+            |kept| {
+                kept.read = None;
+                kept.others.clear();
+            },
+        )
+        .map(drop)
     }
 
     /// Keeps that the agent or the checks of the task `id` `ended` so, until that is recorded for
@@ -103,9 +118,7 @@ impl EventStore {
     /// Returns whether one of the tasks was still active. If not, their ends were recorded before
     /// this, and do not know of it.
     pub(crate) fn keep_stop(&mut self, by: StopOf, is_it: impl Fn(TaskId) -> bool) -> bool {
-        let kept = self.keep(&is_it, |kept| {
-            kept.stopped.get_or_insert(by);
-        });
+        let kept = self.keep(&is_it, |kept| kept.stop(by));
         let error = match kept {
             Ok(was_active) => return was_active,
             Err(error) => error,
@@ -121,6 +134,17 @@ impl EventStore {
             folded.stopped.extend(&active);
         }
         !active.is_empty()
+    }
+
+    /// Forgets that the user stops the run of the task `id`, which goes on. That the daemon stops it
+    /// stays. An error is only logged: a daemon that starts before the run has ended then takes the
+    /// task for stopped by the user, and a person can check it again.
+    pub(crate) fn forget_stop_of_user(&mut self, id: TaskId) {
+        if let Err(error) = self.keep(|of| of == id, Kept::forget_stop_of_user) {
+            let error = describe(&error);
+            tracing::warn!(task = %id, error, "could not forget that a task was stopped");
+        }
+        lock(&self.folded).stopped.remove(&id);
     }
 
     /// What is kept about the current run of the task `id`, which is nothing if the task is not

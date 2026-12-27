@@ -1129,7 +1129,7 @@ async fn what_git_leaves_does_not_hold_up_the_gates_for_as_long_as_a_stop() {
     let worked = worked.await.unwrap();
 
     assert!(matches!(worked, Worked::Done(Ok(()))));
-    // To stop it takes no time, and a stop would be waited for 20 s.
+    // To stop it takes no time, and a stop would be waited for 35 s.
     assert!(begin.elapsed() < Duration::from_secs(15));
     let helper = std::fs::read_to_string(helper).unwrap();
     assert!(!is_live_process(helper.trim().parse().unwrap()));

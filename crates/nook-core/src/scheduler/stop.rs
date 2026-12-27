@@ -2,6 +2,7 @@
 
 use super::Scheduler;
 use crate::Error;
+use crate::interruption::Interruption;
 use crate::project::{ProjectName, Registry};
 use crate::recovery::kept::StopOf;
 use crate::stop::{Stop, StoppedBy};
@@ -59,23 +60,23 @@ impl Scheduler {
     /// Interrupts the tasks of the stopped `project` that run, and waits until all are over. `store`
     /// is that of the project.
     fn interrupt_all_of(&self, project: &ProjectName, store: &mut EventStore) -> Result<(), Error> {
-        let mut interrupted = Vec::new();
-        {
+        let interrupted: Vec<_> = {
             // A task that started before the stop has its controls once this is locked.
             let running = self.running();
             let running = running.as_ref().ok_or_else(Error::daemon_stopping)?;
-            // Before the first one is told, because the steps can take a while to end, and the
-            // daemon can be killed then.
-            store.keep_stop(StopOf::User, |id| {
-                running.controls.contains_key(&(project.clone(), id))
+            let of_project = running
+                .controls
+                .iter()
+                .filter(|((name, _), _)| name == project);
+            let (ids, runs): (Vec<_>, Vec<_>) = of_project
+                .map(|((_, id), controls)| (*id, &controls.interruption))
+                .unzip();
+            // Before the first one is told.
+            Interruption::stop_with_project(&runs, || {
+                store.keep_stop(StopOf::User, |id| ids.contains(&id));
             });
-            for ((name, id), controls) in &running.controls {
-                if name == project {
-                    controls.interrupt.send_replace(true);
-                    interrupted.push(*id);
-                }
-            }
-        }
+            ids
+        };
         // Not until they have ended, because one whose start is a conflict waits again.
         interrupted
             .into_iter()

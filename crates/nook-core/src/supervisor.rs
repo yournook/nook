@@ -9,7 +9,7 @@
 //! groups of their own, so after the group, every other group of the session is
 //! killed.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::io::{self, PipeReader};
 use std::path::{Path, PathBuf};
 use std::process::ExitStatus;
@@ -32,6 +32,10 @@ use crate::paths::NookDir;
 use crate::room::Room;
 use crate::spawn;
 
+use still_runs::{LIST_INTERVAL, StillRuns, groups_and_sessions};
+
+mod still_runs;
+
 /// How long a process group gets to leave after `SIGTERM` before it is sent
 /// `SIGKILL`.
 pub(crate) const GRACE: Duration = Duration::from_secs(5);
@@ -39,16 +43,29 @@ pub(crate) const GRACE: Duration = Duration::from_secs(5);
 /// How long to wait for a group to be gone after `SIGKILL`.
 pub(crate) const KILL_DEADLINE: Duration = Duration::from_secs(5);
 
-/// The longest that it takes to stop a group and what is left of its session, see [`terminate`].
-const LONGEST_STOP: Duration = GRACE.saturating_add(KILL_DEADLINE.saturating_mul(2));
+/// How long a list of the processes may take before it counts as one that hangs. It takes a few
+/// milliseconds, but much longer on a computer that is very busy.
+const LONGEST_LIST: Duration = Duration::from_secs(5);
+
+/// The longest that it takes to stop what is left of a session, see [`kill_sessions_within`]: the last
+/// list that begins in time, the next one, and another one that confirms it. The pauses between them are
+/// too short to count.
+const LONGEST_SESSION_STOP: Duration = KILL_DEADLINE.saturating_add(LONGEST_LIST.saturating_mul(3));
+
+/// The longest that it takes to stop a group and what is left of its session, see [`terminate`]. A
+/// daemon that stops needs up to 15 seconds more for the rest, and `nook daemon stop` waits for 60. It
+/// takes this long only if the processes ignore SIGTERM and SIGKILL and each list takes seconds. A list
+/// that hangs ends it.
+const LONGEST_STOP: Duration = GRACE
+    .saturating_add(KILL_DEADLINE)
+    .saturating_add(LONGEST_SESSION_STOP);
 
 /// How long a leader is kept that proves whose its group is, while others are in a group that is being
 /// stopped.
 ///
 /// Whoever stops the group usually sends SIGTERM at the same moment as this begins. The leader must not
 /// end before the others get SIGKILL: if the daemon died right then, the next one could not prove the
-/// group anymore. So this is longer than [`LONGEST_STOP`], with room for the lists of the processes on
-/// a slow machine, which can come on top of that.
+/// group anymore. So this is longer than [`LONGEST_STOP`], with room for a slow machine.
 const LEADER_STAYS: Duration = LONGEST_STOP.saturating_add(Duration::from_secs(5));
 
 /// How often the groups are checked while waiting for them to leave.
@@ -214,15 +231,6 @@ impl ProcessGroup {
         test_kill_process_group(self.pgid) == Err(Errno::SRCH)
     }
 
-    /// Whether a process of the group may still do something. One that has exited stays in the
-    /// group until its parent reaps it, which may never happen, for example in a container.
-    fn may_run(&self) -> bool {
-        if self.is_gone() {
-            return false;
-        }
-        process_ids().map_or(true, |ids| ids.into_iter().any(|id| self.has(id)))
-    }
-
     /// Waits until the leader is alone in the group. If the group `is_stopped`, this does not take
     /// longer than [`LEADER_STAYS`], and the group is killed by then. If not, nobody ends a process that
     /// what ran in the group has left there, so this takes at most [`GRACE`]. Sends no signal.
@@ -263,8 +271,7 @@ impl ProcessGroup {
             if is_alone.expect("listing the processes does not panic") {
                 return;
             }
-            // Longer than for the other waits, because this lists all processes.
-            sleep(10 * POLL_INTERVAL).await;
+            sleep(LIST_INTERVAL).await;
         }
     }
 
@@ -345,14 +352,16 @@ impl Drop for KillOnDrop {
 ///
 /// The errors of [`kill`] and [`kill_sessions`].
 pub(crate) async fn terminate(groups: Vec<ProcessGroup>, grace: Duration) -> Result<(), Error> {
-    let sessions = groups
-        .iter()
-        .filter(|group| group.may_lead_session)
-        .map(|group| group.pgid)
-        .collect();
+    let sessions = led_by(&groups);
     let groups = terminate_groups(groups, grace).await;
     let sessions = kill_sessions(sessions).await;
     groups.and(sessions)
+}
+
+/// The sessions that the leaders of `groups` may lead.
+fn led_by<'a>(groups: impl IntoIterator<Item = &'a ProcessGroup>) -> Vec<Pid> {
+    let leaders = { groups.into_iter() }.filter(|group| group.may_lead_session);
+    leaders.map(|group| group.pgid).collect()
 }
 
 async fn terminate_groups(mut groups: Vec<ProcessGroup>, grace: Duration) -> Result<(), Error> {
@@ -405,33 +414,65 @@ pub(crate) async fn kill_within(
     }
 }
 
-/// Sends `SIGKILL` to every process group of `sessions`, which the IDs of their
-/// leaders name, until no process is left in them.
+/// Does what [`kill_sessions_within`] says, within [`KILL_DEADLINE`], with lists that may take
+/// [`LONGEST_LIST`].
 ///
 /// # Errors
 ///
-/// Fails if the processes cannot be listed, or a process is left after [`KILL_DEADLINE`].
+/// The errors of [`kill_sessions_within`].
 async fn kill_sessions(sessions: Vec<Pid>) -> Result<(), Error> {
+    kill_sessions_within(sessions, KILL_DEADLINE, LONGEST_LIST, groups_in).await
+}
+
+/// Sends `SIGKILL` to every process group of `sessions`, which the IDs of their
+/// leaders name, until no process is left in them. `list` finds these groups. That can take long, or
+/// hang, so it runs on another thread. One list without any is no proof, as for [`StillRuns`].
+///
+/// A list that is only slow is no reason to fail. So the `limit` is for the processes, and each list may
+/// take `longest_list`. What a list finds that began before the limit has just got its signal, and the
+/// next one says what came of that. One without any always gets the other one that confirms it.
+///
+/// # Errors
+///
+/// Fails if a list that began after `limit` still finds a process or fails, or if a list hangs.
+async fn kill_sessions_within(
+    sessions: Vec<Pid>,
+    limit: Duration,
+    longest_list: Duration,
+    list: impl Fn(&[Pid]) -> io::Result<Vec<ProcessGroup>> + Clone + Send + 'static,
+) -> Result<(), Error> {
     if sessions.is_empty() {
         return Ok(());
     }
-    let deadline = Instant::now() + KILL_DEADLINE;
+    let deadline = Instant::now() + limit;
+    let mut was_empty = false;
     loop {
-        let sessions = sessions.clone();
-        let groups = spawn_blocking(move || groups_in(&sessions))
-            .await
-            .expect("listing the processes does not panic")
-            .map_err(|error| Error::failed("could not list the processes", error))?;
-        if groups.is_empty() {
-            return Ok(());
+        let is_late = Instant::now() >= deadline;
+        let (sessions, list) = (sessions.clone(), list.clone());
+        let listed = timeout(longest_list, spawn_blocking(move || list(&sessions))).await;
+        let listed = listed.map_err(|_| Error::other("could not list the processes in time"))?;
+        let listed = listed.expect("listing the processes does not panic");
+        let is_empty = listed.as_ref().is_ok_and(Vec::is_empty);
+        let (left, pause) = match listed {
+            Ok(_) if is_empty && was_empty => return Ok(()),
+            Ok(_) if is_empty => (None, POLL_INTERVAL),
+            Ok(groups) => {
+                for group in &groups {
+                    group.send(Signal::KILL);
+                }
+                (Some(survived(&groups)), POLL_INTERVAL)
+            }
+            // The next list can work, for example once fewer files are open.
+            Err(error) => {
+                let failed = Error::failed("could not list the processes", error);
+                (Some(failed), LIST_INTERVAL)
+            }
+        };
+        if let Some(left) = left.filter(|_| is_late) {
+            return Err(left);
         }
-        if Instant::now() >= deadline {
-            return Err(survived(&groups));
-        }
-        for group in &groups {
-            group.send(Signal::KILL);
-        }
-        sleep(POLL_INTERVAL).await;
+        was_empty = is_empty;
+        sleep(pause).await;
     }
 }
 
@@ -483,14 +524,20 @@ pub(crate) fn process_ids() -> io::Result<Vec<i32>> {
 /// happen. On macOS, `getsid` does not find it.
 pub(crate) fn parents() -> io::Result<HashMap<i32, i32>> {
     #[cfg(target_os = "linux")]
-    let parents = std::fs::read_dir("/proc")?
-        .filter_map(|entry| {
-            let entry = entry.ok()?;
-            let id = entry.file_name().to_str()?.parse().ok()?;
-            let stat = std::fs::read(entry.path().join("stat")).ok()?;
-            Some((id, parent_in(&stat)?))
-        })
-        .collect();
+    let parents = {
+        let mut parents = HashMap::new();
+        for entry in std::fs::read_dir("/proc")? {
+            let entry = entry?;
+            let Some(id) = entry.file_name().to_str().and_then(|id| id.parse().ok()) else {
+                continue;
+            };
+            let stat = unless_ended(std::fs::read(entry.path().join("stat")))?;
+            if let Some(parent) = stat.and_then(|stat| parent_in(&stat)) {
+                parents.insert(id, parent);
+            }
+        }
+        parents
+    };
     #[cfg(not(target_os = "linux"))]
     let parents = {
         let mut ps = std::process::Command::new("/bin/ps");
@@ -507,6 +554,24 @@ pub(crate) fn parents() -> io::Result<HashMap<i32, i32>> {
             .collect()
     };
     Ok(parents)
+}
+
+/// What was `read` from the file of a process in `/proc` on Linux, or `None` if the process has ended,
+/// or if this user may not read it.
+///
+/// # Errors
+///
+/// Fails if it could not be read for any other reason, such as too many open files. The process can
+/// run then, so a list without it would be wrong.
+#[cfg(any(target_os = "linux", test))]
+fn unless_ended(read: io::Result<Vec<u8>>) -> io::Result<Option<Vec<u8>>> {
+    match read {
+        Ok(stat) => Ok(Some(stat)),
+        Err(error) => match Errno::from_io_error(&error) {
+            Some(Errno::NOENT | Errno::SRCH | Errno::ACCESS | Errno::PERM) => Ok(None),
+            _ => Err(error),
+        },
+    }
 }
 
 /// The parent of the process whose `/proc/<id>/stat` on Linux is `stat`, or `None` if the
@@ -607,6 +672,8 @@ pub struct Supervisor {
     agents: Mutex<Vec<u32>>,
     /// Holds `true` once the shutdown has begun.
     stopping: watch::Sender<bool>,
+    /// What tells whether the shutdown still has something to stop.
+    still_runs: StillRuns,
     /// Whether there is room for what is to start.
     room: Room,
     /// The program in which a step [waits](launch), or `None` if its path is not known.
@@ -661,6 +728,7 @@ impl Supervisor {
             state: Arc::new(Mutex::new(State::Accepting(Vec::new()))),
             agents: Mutex::default(),
             stopping: watch::Sender::new(false),
+            still_runs: StillRuns::default(),
             room: Room::default(),
             nook,
             pipe: std::env::temp_dir().join(format!("nook-{}.pipe", std::process::id())),
@@ -753,7 +821,7 @@ impl Supervisor {
     /// # Errors
     ///
     /// Fails if the group still has a process after `SIGKILL`, or the processes of a
-    /// session cannot be found. Shutdown then tries again.
+    /// session cannot be found. Shutdown then tries again if the group still has one.
     pub async fn stop(&self, pgid: u32) -> Result<(), Error> {
         let group = match &mut *self.lock() {
             State::Accepting(groups) => {
@@ -776,15 +844,24 @@ impl Supervisor {
         Ok(())
     }
 
-    /// Waits until no process of the group `pgid` can do anything anymore, which a shutdown has
-    /// taken over from [`Supervisor::stop`]. If the shutdown cannot stop it, this never completes.
-    pub(crate) async fn left_to_shutdown(&self, pgid: u32) {
-        let Some(group) = ProcessGroup::orphan(pgid) else {
-            return;
-        };
-        while self.is_stopping() && group.may_run() {
-            // Longer than for the other waits, because this lists all processes.
-            sleep(10 * POLL_INTERVAL).await;
+    /// Waits until no process of the groups `pgids`, or of the sessions that their leaders led, can do
+    /// anything anymore. A shutdown has taken them over from [`Supervisor::stop`]. If it cannot stop
+    /// them, or nobody can find out whether it did, this never completes. Without a shutdown, it does
+    /// at once.
+    pub(crate) async fn left_to_shutdown(&self, pgids: &[u32]) {
+        self.left_to_shutdown_in(pgids, groups_and_sessions).await;
+    }
+
+    /// Does what [`left_to_shutdown`](Self::left_to_shutdown) says, with what `list` returns.
+    async fn left_to_shutdown_in(
+        &self,
+        pgids: &[u32],
+        list: impl Fn() -> io::Result<HashSet<i32>> + Clone + Send + 'static,
+    ) {
+        let groups = pgids.iter().filter_map(|&pgid| ProcessGroup::orphan(pgid));
+        let ids: Vec<_> = groups.map(|group| group.pgid.as_raw_pid()).collect();
+        if self.is_stopping() {
+            self.still_runs.until_none_of(&ids, list).await;
         }
     }
 
@@ -807,7 +884,8 @@ impl Supervisor {
     ///
     /// # Errors
     ///
-    /// Fails if a group still has a process after `SIGKILL`.
+    /// Fails if a group still has a process after `SIGKILL`, or the processes of a session cannot be
+    /// found.
     pub async fn shutdown(&self) -> Result<(), Error> {
         self.shutdown_after(async {}).await
     }
@@ -827,12 +905,28 @@ impl Supervisor {
             State::Accepting(groups) => groups,
             State::Stopping => Vec::new(),
         };
-        let mut groups: Vec<_> = known.into_iter().map(|known| known.group).collect();
         self.stopping.send_replace(true);
         first.await;
-        groups.retain(|group| !group.is_gone());
-        tracing::info!(groups = groups.len(), "shutting down");
-        terminate(groups, GRACE).await?;
+        let (gone, left): (Vec<_>, Vec<_>) =
+            { known.into_iter() }.partition(|known| known.group.is_gone());
+        // An agent that has ended by itself since the shutdown began can have left jobs in groups of
+        // their own, which nobody else stops. Its own group gets no signal, because its ID can be that
+        // of another group by now. The session is safe: as long as a job is left in it, the system
+        // gives its ID to nobody else, and without one there is nothing to kill. For the session to be
+        // of another program, that one would have to get the ID, lead a session, and end, all in the
+        // moment since the agent ended, and the system goes through the other IDs first. If the group
+        // `is_over`, the agent can have ended long ago, and whoever stops it deals with its session.
+        let sessions = { gone.iter() }.filter(|known| !known.is_over);
+        let sessions = led_by(sessions.map(|known| &known.group));
+        let groups: Vec<_> = left.into_iter().map(|known| known.group).collect();
+        tracing::info!(
+            groups = groups.len(),
+            sessions = sessions.len(),
+            "shutting down"
+        );
+        // At the same time, so that this takes no longer, and the IDs are used at once.
+        let (groups, sessions) = tokio::join!(terminate(groups, GRACE), kill_sessions(sessions));
+        groups.and(sessions)?;
         tracing::info!("shutdown complete");
         Ok(())
     }

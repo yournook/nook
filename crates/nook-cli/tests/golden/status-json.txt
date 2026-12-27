@@ -504,6 +504,7 @@ $ nook status 1 --json
         "account": null,
         "has_account": false,
         "repositories": null,
+        "repositories_changed": null,
         "resumed": false,
         "prompt": "fix the login",
         "agent_prompt": null,
@@ -606,6 +607,7 @@ $ nook status 2 --json
         "account": null,
         "has_account": false,
         "repositories": null,
+        "repositories_changed": null,
         "resumed": false,
         "prompt": null,
         "agent_prompt": null,
@@ -711,6 +713,7 @@ $ nook status 3 --json
         "account": null,
         "has_account": false,
         "repositories": null,
+        "repositories_changed": null,
         "resumed": false,
         "prompt": "fix the login\n\n  - keep \"remember me\"\n  - \u001b[31mred\n",
         "agent_prompt": "/skill fix the login\n\n  - keep \"remember me\"\n  - \u001b[31mred\n",
@@ -830,6 +833,7 @@ $ nook status 4 --json
         "account": null,
         "has_account": false,
         "repositories": null,
+        "repositories_changed": null,
         "resumed": false,
         "prompt": null,
         "agent_prompt": null,
@@ -984,6 +988,7 @@ $ nook status 5 --json
         "account": null,
         "has_account": false,
         "repositories": null,
+        "repositories_changed": null,
         "resumed": false,
         "prompt": "explain the login",
         "agent_prompt": "explain the login",
@@ -1126,6 +1131,7 @@ $ nook status 6 --json
         "account": null,
         "has_account": false,
         "repositories": null,
+        "repositories_changed": null,
         "resumed": false,
         "prompt": null,
         "agent_prompt": null,
@@ -1343,6 +1349,7 @@ $ nook status 7 --json
         "account": null,
         "has_account": false,
         "repositories": null,
+        "repositories_changed": null,
         "resumed": false,
         "prompt": null,
         "agent_prompt": null,
@@ -1448,6 +1455,7 @@ $ nook status 8 --json
         "account": null,
         "has_account": false,
         "repositories": null,
+        "repositories_changed": null,
         "resumed": false,
         "prompt": null,
         "agent_prompt": null,
@@ -1572,6 +1580,7 @@ $ nook status 9 --json
         "account": null,
         "has_account": false,
         "repositories": null,
+        "repositories_changed": null,
         "resumed": false,
         "prompt": null,
         "agent_prompt": null,
@@ -1700,6 +1709,21 @@ $ nook status 9 --json
           ]
         },
         "detail": "about two refs"
+      },
+      {
+        "kind": "nothing_changed",
+        "subject": {
+          "type": "repository",
+          "run": 1,
+          "project": "api",
+          "label": "api",
+          "changed": [
+            "branch main"
+          ],
+          "more": 2,
+          "is_complete": true
+        },
+        "detail": "about another repository"
       }
     ],
     "decision": null,
@@ -1784,6 +1808,7 @@ $ nook status 10 --json
         "account": null,
         "has_account": false,
         "repositories": null,
+        "repositories_changed": null,
         "resumed": false,
         "prompt": null,
         "agent_prompt": null,
@@ -1912,6 +1937,21 @@ $ nook status 10 --json
           ]
         },
         "detail": "about two refs"
+      },
+      {
+        "kind": "nothing_changed",
+        "subject": {
+          "type": "repository",
+          "run": 1,
+          "project": "api",
+          "label": "api",
+          "changed": [
+            "branch main"
+          ],
+          "more": 2,
+          "is_complete": true
+        },
+        "detail": "about another repository"
       }
     ],
     "decision": {
@@ -2001,6 +2041,7 @@ $ nook status 11 --json
         "account": null,
         "has_account": false,
         "repositories": null,
+        "repositories_changed": null,
         "resumed": false,
         "prompt": null,
         "agent_prompt": null,
@@ -2129,6 +2170,21 @@ $ nook status 11 --json
           ]
         },
         "detail": "about two refs"
+      },
+      {
+        "kind": "nothing_changed",
+        "subject": {
+          "type": "repository",
+          "run": 1,
+          "project": "api",
+          "label": "api",
+          "changed": [
+            "branch main"
+          ],
+          "more": 2,
+          "is_complete": true
+        },
+        "detail": "about another repository"
       }
     ],
     "decision": {
@@ -2218,6 +2274,7 @@ $ nook status 12 --json
         "account": null,
         "has_account": false,
         "repositories": null,
+        "repositories_changed": null,
         "resumed": false,
         "prompt": null,
         "agent_prompt": null,
@@ -2394,6 +2451,7 @@ $ nook status 13 --json
         "account": null,
         "has_account": false,
         "repositories": null,
+        "repositories_changed": null,
         "resumed": false,
         "prompt": null,
         "agent_prompt": null,
@@ -2568,6 +2626,7 @@ $ nook status 14 --json
         "account": null,
         "has_account": false,
         "repositories": null,
+        "repositories_changed": null,
         "resumed": false,
         "prompt": null,
         "agent_prompt": null,
@@ -2749,6 +2808,7 @@ $ nook status 15 --json
         "account": null,
         "has_account": false,
         "repositories": null,
+        "repositories_changed": null,
         "resumed": false,
         "prompt": null,
         "agent_prompt": null,
@@ -2935,6 +2995,7 @@ $ nook status 16 --json
         "account": null,
         "has_account": false,
         "repositories": null,
+        "repositories_changed": null,
         "resumed": false,
         "prompt": null,
         "agent_prompt": null,
@@ -3102,6 +3163,7 @@ $ nook status 17 --json
         "account": null,
         "has_account": false,
         "repositories": null,
+        "repositories_changed": null,
         "resumed": false,
         "prompt": null,
         "agent_prompt": null,
@@ -3261,6 +3323,7 @@ $ nook status 18 --json
         "account": null,
         "has_account": false,
         "repositories": null,
+        "repositories_changed": null,
         "resumed": false,
         "prompt": null,
         "agent_prompt": null,
@@ -3449,6 +3512,7 @@ $ nook status 19 --json
         "account": null,
         "has_account": false,
         "repositories": null,
+        "repositories_changed": null,
         "resumed": false,
         "prompt": null,
         "agent_prompt": null,
@@ -3637,6 +3701,7 @@ $ nook status 20 --json
         "account": null,
         "has_account": false,
         "repositories": null,
+        "repositories_changed": null,
         "resumed": false,
         "prompt": null,
         "agent_prompt": null,
@@ -3832,6 +3897,7 @@ $ nook status 21 --json
         "account": null,
         "has_account": false,
         "repositories": null,
+        "repositories_changed": null,
         "resumed": false,
         "prompt": null,
         "agent_prompt": null,
@@ -4048,6 +4114,7 @@ $ nook status 22 --json
         "account": null,
         "has_account": false,
         "repositories": null,
+        "repositories_changed": null,
         "resumed": false,
         "prompt": null,
         "agent_prompt": null,
@@ -4178,6 +4245,7 @@ $ nook status 23 --json
             }
           ]
         },
+        "repositories_changed": null,
         "resumed": false,
         "prompt": null,
         "agent_prompt": null,

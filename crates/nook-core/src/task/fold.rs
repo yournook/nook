@@ -228,6 +228,7 @@ impl Task {
             | Event::AgentUnheard(_)
             | Event::GateWithoutResult(_)
             | Event::ReposGiven(_)
+            | Event::ReposCompared(_)
             | Event::ConversationLeft(_)
             | Event::UpdatePrepared(_)
             | Event::PromptAdded(_) => {}

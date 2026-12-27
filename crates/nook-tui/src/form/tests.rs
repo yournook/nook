@@ -2274,6 +2274,9 @@ fn what_the_user_can_do_next_stays_and_what_is_only_confirmed_goes_away() {
     // Such as after a conversation in which nothing happened.
     let as_before = Bottom::Message("Task 1 has ended, and is failed.".to_owned());
     assert_eq!(answer(act(Action::Stop), TaskState::Failed), as_before);
+    let says = "Stopped the conversation about task 1. Its gates come next.";
+    let checked = Bottom::Message(says.to_owned());
+    assert_eq!(answer(act(Action::Stop), TaskState::Verifying), checked);
 }
 
 #[test]

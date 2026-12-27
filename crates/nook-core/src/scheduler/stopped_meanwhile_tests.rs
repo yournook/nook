@@ -13,22 +13,25 @@ use nook_test_support::{SilentFile, TempHome, TestRepo, write_executable};
 use super::fixture::{App, until};
 use super::restarted_checks_tests::{kill, restart};
 use crate::config::Failure;
-use crate::event::{Event, Retry, SessionReported, StateChanged, TaskCreated};
+use crate::event::{Event, Retry, SessionReported, SignalKind, StateChanged, TaskCreated, Verdict};
 use crate::lock::ProjectLock;
 use crate::reach::{Reach, Reached};
 use crate::store::fixture::created;
 use crate::task::{Task, TaskId, TaskState};
 use crate::transition::Trigger;
 
-const SESSION: &str = "0a218508-f669-482b-ad25-ea58910aeb76";
+pub(super) const SESSION: &str = "0a218508-f669-482b-ad25-ea58910aeb76";
 
 /// The account of the agent, as in the file with all of them.
 const ACCOUNT: &str = "[chosen]\nclaude-code = \"0000000a\"\n\
                        [[account]]\nid = \"0000000a\"\nkind = \"claude-code\"\nname = \"work\"\n";
 
 /// The files for which Git waits in the other project, and the agent in its last conversation.
-const DISK: &str = "disk";
+pub(super) const DISK: &str = "disk";
 const AGENT: &str = "agent";
+/// The same for the end of any other agent and for the gate, which go on if it is not there.
+pub(super) const STAYS: &str = "stays";
+pub(super) const GATE: &str = "gate";
 
 /// What the start of the agent waits for when the project is stopped.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -45,28 +48,37 @@ enum At {
 
 /// The project `app`, whose agent reads the project `api` and is a script that notes in `started`
 /// that it has begun.
-struct Fixture {
+pub(super) struct Fixture {
     /// What the script and Git in `api` wait for, by the name of the file. They are dropped first,
     /// so nothing waits for them longer than the test.
     silent: RefCell<BTreeMap<&'static str, SilentFile>>,
-    app: App,
-    api: TestRepo,
-    id: TaskId,
+    pub(super) app: App,
+    pub(super) api: TestRepo,
+    pub(super) id: TaskId,
 }
 
 impl Fixture {
     /// Its task has no worktree yet, and starts with a retry.
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
+        Self::with_task(false)
+    }
+
+    /// The same with a task that is a conversation if it is `interactive`.
+    fn with_task(interactive: bool) -> Self {
         let home = TempHome::new();
         let at = |name: &str| format!("'{}'", home.path().join(name).display());
         let waits = |name| format!("echo > {}; cat {}", at(&format!("{name}-waits")), at(name));
+        let waits_if_there = |name| format!("if [ -e {} ]; then {}; fi", at(name), waits(name));
         let script = home.path().join("agent.sh");
         let text = format!(
             "#!/bin/sh\ncase \"$*\" in *--resume*)\n{}\n\
              echo 'No conversation found with session ID: {SESSION}' >&2\nexit 1;; esac\n\
-             echo x >> {}\n[ ! -e {} ]\n",
+             echo x >> {}\n[ ! -e {} ] || echo new >> {}\n{}\n[ ! -e {} ]\n",
             waits(AGENT),
             at("started"),
+            at("writes"),
+            at("api/file"),
+            waits_if_there(STAYS),
             at("fails"),
         );
         write_executable(&script, &text);
@@ -74,8 +86,9 @@ impl Fixture {
             "[retry]\nmax = 1\nwait = \"1h\"\n\
              [[agent]]\nname = \"fake\"\nkind = \"claude-code\"\ncommand = \"{}\"\n\
              args = [\"--\", \"{{prompt}}\"]\ninteractive_args = [\"--\", \"{{prompt}}\"]\n\
-             [[gate]]\nname = \"test\"\ncommand = \"true\"\n",
-            script.display()
+             [[gate]]\nname = \"test\"\ncommand = \"{}\"\n",
+            script.display(),
+            waits_if_there(GATE),
         );
         // Git compares its files only once it may go on.
         let api = TestRepo::init(home.path().join("api"));
@@ -98,6 +111,7 @@ impl Fixture {
         let task = store.create_task(|_| TaskCreated {
             worktree: app.nook.worktrees(&app.project).join("nook-1"),
             prompt: Some("Do it.".to_owned()),
+            interactive,
             reach: Some(Reach {
                 group: None,
                 projects: ["app", "api"].map(reached).to_vec(),
@@ -121,25 +135,25 @@ impl Fixture {
     }
 
     /// Lets whoever reads the file `name` wait, until this [lets it go on](Self::go_on).
-    fn silence(&self, name: &'static str) {
+    pub(super) fn silence(&self, name: &'static str) {
         let file = SilentFile::new(self.at(name));
         self.silent.borrow_mut().insert(name, file);
     }
 
-    fn go_on(&self, name: &str) {
+    pub(super) fn go_on(&self, name: &str) {
         self.silent.borrow_mut().remove(name);
     }
 
-    fn at(&self, name: &str) -> PathBuf {
+    pub(super) fn at(&self, name: &str) -> PathBuf {
         self.app.home.path().join(name)
     }
 
-    fn has(&self, name: &str) -> bool {
+    pub(super) fn has(&self, name: &str) -> bool {
         self.at(name).exists()
     }
 
     /// Lets the task run once to its end. The agent changes nothing, and fails if it `fails`.
-    async fn run_once(&self, fails: bool) -> Task {
+    pub(super) async fn run_once(&self, fails: bool) -> Task {
         self.go_on(DISK);
         if fails {
             fs::write(self.at("fails"), "").unwrap();
@@ -159,8 +173,31 @@ impl Fixture {
         retry.await.unwrap();
     }
 
+    /// Lets the agent have a conversation in which nobody says a word.
+    async fn talk(&self) -> Task {
+        let scheduler = &self.app.scheduler;
+        let talk = scheduler.start_conversation(self.app.project.clone(), self.id);
+        talk.await.unwrap();
+        self.app.end(self.id).await
+    }
+
+    pub(super) async fn decide(&self, verdict: &Verdict) -> Task {
+        let (scheduler, project) = (&self.app.scheduler, self.app.project.clone());
+        let decided = scheduler.decide(project, self.id, None, verdict.clone());
+        decided.await.unwrap().0
+    }
+
+    /// How many clones of other projects hold the task, as its last checks say.
+    pub(super) fn signals(&self) -> usize {
+        let history = self.app.open_store().history(self.id).unwrap();
+        let signals = history.found.signals.iter();
+        signals
+            .filter(|signal| signal.kind == SignalKind::OtherRepositoryChanged)
+            .count()
+    }
+
     /// Lets the last agent have a conversation that it does not know anymore when it is to go on.
-    fn had_a_conversation(&self) {
+    pub(super) fn had_a_conversation(&self) {
         let record = self.at("record");
         fs::write(&record, "{\"type\":\"user\"}\n").unwrap();
         let session = SessionReported {
@@ -274,12 +311,12 @@ impl Fixture {
         self.api.git(&["switch", "-q", "-c", "feature"]);
     }
 
-    fn task(&self) -> Task {
+    pub(super) fn task(&self) -> Task {
         self.app.open_store().task(self.id).unwrap()
     }
 
     /// The texts that were for an agent.
-    fn texts(&self) -> Vec<String> {
+    pub(super) fn texts(&self) -> Vec<String> {
         let events = self.app.open_store().events(self.id).unwrap().into_iter();
         let texts = events.filter_map(|recorded| match recorded.event {
             Event::AgentPrompted(prompted) => Some(prompted.prompt),
@@ -298,13 +335,21 @@ impl Fixture {
         changes.next().unwrap().back_from.is_some()
     }
 
-    /// The names of the refs and settings that changed in the last run, as Nook recorded it.
-    fn blamed_for(&self) -> Vec<String> {
+    /// The names of the refs and settings that changed in the last run, as Nook recorded it, and
+    /// what changed in the other project in any run.
+    pub(super) fn blamed_for(&self) -> Vec<String> {
         let history = self.app.open_store().history(self.id).unwrap();
         let changes = { history.runs.last().unwrap().ref_changes.iter() }
             .flat_map(|found| found.changes.iter().map(|change| change.name.clone()));
-        changes.collect()
+        let others = history.others_changed.iter();
+        let others = others.map(|(run, repo)| repo.describe(*run));
+        changes.chain(others).collect()
     }
+}
+
+fn rejected() -> Verdict {
+    let reason = "the change is wrong".to_owned();
+    Verdict::Rejected { reason }
 }
 
 /// Lets the project be stopped at `at` and a person change what they want, and checks that the
@@ -330,6 +375,8 @@ async fn starts_after_a_stop(at: At, talks: bool) {
     assert!(last.contains("on the branch feature"), "{last}");
     // Also if the project was stopped since the last conversation was found to be gone.
     let history = fixture.app.open_store().history(fixture.id).unwrap();
+    let compared = &history.agent_runs.last().unwrap().repositories_changed;
+    assert_eq!(*compared, Some(Vec::new()), "{at:?} {talks}");
     let began = history.began_again();
     let says = "its conversation could not go on, so the agent started a new one: ";
     let is_said = began.iter().any(|why| why.starts_with(says));
@@ -379,6 +426,100 @@ async fn a_conversation_that_waits_for_the_start_of_its_project_goes_back_if_it_
     assert_eq!(ended.state, TaskState::NeedsReview, "{}", ended.reason);
     assert!(fixture.went_back(), "{}", ended.reason);
     assert!(!fixture.has("started"));
+}
+
+/// Nobody wrote anything in the conversation, so a task that was dropped is dropped again, and its
+/// worktree is removed. A person can have worked in the other project, which is kept for later.
+#[tokio::test]
+async fn a_dropped_task_is_dropped_again_also_if_another_project_changed_meanwhile() {
+    for writes in [false, true] {
+        let fixture = Fixture::with_task(true);
+        let (scheduler, project) = (&fixture.app.scheduler, &fixture.app.project);
+        fixture.run_once(false).await;
+        let dropped = scheduler.drop_task(project.clone(), fixture.id, None).await;
+        dropped.unwrap();
+        fixture.go_on(DISK);
+        if writes {
+            fs::write(fixture.at("writes"), "").unwrap();
+        }
+        fixture.retry().await;
+        let ended = fixture.app.end(fixture.id).await;
+
+        assert!(fixture.has("started"), "{}", ended.reason);
+        assert_eq!(ended.state, TaskState::Dropped, "{}", ended.reason);
+        assert!(!ended.worktree.exists(), "{}", ended.reason);
+        assert_eq!(fixture.blamed_for().len(), usize::from(writes));
+    }
+}
+
+/// A person saves a file in the other project while a conversation is open in which nobody says a
+/// word. The task stays where it was, and its next checks have the change. But if it was Passed, or
+/// a person could let it pass without other checks, the checks run at once.
+#[tokio::test]
+async fn a_change_in_another_project_during_a_silent_conversation_is_seen_before_the_task_passes() {
+    for before in [
+        TaskState::Error,
+        TaskState::Failed,
+        TaskState::NeedsReview,
+        TaskState::Passed,
+    ] {
+        let fixture = Fixture::new();
+        let ended = fixture.run_once(before == TaskState::Error).await;
+        let was = match before {
+            TaskState::Failed => fixture.decide(&rejected()).await,
+            TaskState::Passed => fixture.decide(&Verdict::Approved { reason: None }).await,
+            _ => ended,
+        };
+        assert_eq!(was.state, before, "{}", was.reason);
+        fixture.go_on(DISK);
+
+        fs::write(fixture.at("writes"), "").unwrap();
+        let talked = fixture.talk().await;
+        fs::remove_file(fixture.at("writes")).unwrap();
+        assert_eq!(fixture.blamed_for().len(), 1, "{before}");
+        let goes_back = matches!(before, TaskState::Error | TaskState::Failed);
+        assert_eq!(fixture.went_back(), goes_back, "{before}");
+        if goes_back {
+            assert_eq!((talked.state, &talked.reason), (before, &was.reason));
+            assert_eq!(fixture.signals(), 0, "{before}");
+            fixture.retry().await;
+            fixture.app.end(fixture.id).await;
+        }
+        let task = fixture.task();
+        assert_eq!(task.state, TaskState::NeedsReview, "{}", task.reason);
+        assert_eq!(fixture.signals(), 1, "{before}: {}", task.reason);
+    }
+}
+
+/// A person rejects the task and resumes it. Its conversation is gone, but the other project changed
+/// before that was known. Going back to the rejection is no decision about that change.
+#[tokio::test]
+async fn a_change_after_a_rejection_is_not_forgotten_when_the_task_goes_back_to_that() {
+    let fixture = Fixture::new();
+    let (scheduler, project) = (&fixture.app.scheduler, &fixture.app.project);
+    fixture.run_once(false).await;
+    fixture.decide(&rejected()).await;
+    fixture.had_a_conversation();
+    fixture.go_on(DISK);
+    let resume = scheduler.resume(project.clone(), fixture.id, None, false);
+    resume.await.unwrap();
+    until("the agent works", || fixture.has("agent-waits")).await;
+    fixture.api.write("file", "new\n");
+    fixture.go_on(AGENT);
+    let gone = fixture.app.end(fixture.id).await;
+    assert_eq!(gone.state, TaskState::Failed, "{}", gone.reason);
+    assert_eq!(fixture.blamed_for().len(), 1);
+
+    let talked = fixture.talk().await;
+    assert!(fixture.went_back(), "{}", talked.reason);
+    assert_eq!(talked.state, TaskState::Failed, "{}", talked.reason);
+    assert_eq!(fixture.blamed_for().len(), 1);
+
+    // A task that was rejected gets other checks only with another agent.
+    fixture.retry().await;
+    let ended = fixture.app.end(fixture.id).await;
+    assert_eq!(ended.state, TaskState::NeedsReview, "{}", ended.reason);
+    assert_eq!(fixture.signals(), 1, "{}", ended.reason);
 }
 
 #[tokio::test]

@@ -83,7 +83,7 @@ impl Sparse {
     /// be the same.
     pub(super) fn changes(&self) -> Vec<String> {
         let git = self.open();
-        let mut changes = git.uncommitted().unwrap();
+        let mut changes = git.uncommitted().unwrap().changes;
         changes.sort();
         let matches = git.ensure_matches(&git.head().unwrap(), &LeftOut::default());
         let error = matches.map_or_else(|error| error.to_string(), |()| String::new());
@@ -163,7 +163,7 @@ fn what_is_staged_outside_the_patterns_or_in_conflict_is_a_change() {
         sparse.write("other/file", "staged\n");
         sparse.git(&["add", "--sparse", "other/file"]);
         sparse.delete("other/file");
-        let uncommitted = || sparse.open().uncommitted().unwrap();
+        let uncommitted = || sparse.open().uncommitted().unwrap().changes;
         assert_eq!(uncommitted(), ["M  other/file"]);
         sparse.git(&["reset", "--quiet", "--hard"]);
         assert_eq!(uncommitted(), NONE);
@@ -338,7 +338,7 @@ fn a_file_with_an_unusual_name_outside_the_patterns_is_no_change() {
         assert_eq!(sparse.changes(), NONE);
 
         sparse.delete("app/line\nbreak");
-        let changes = sparse.open().uncommitted().unwrap();
+        let changes = sparse.open().uncommitted().unwrap().changes;
         assert_eq!(changes, [" D app/line\nbreak"]);
     }
 }
@@ -397,7 +397,7 @@ fn a_change_within_the_second_of_the_index_is_seen() {
         sleep(Duration::from_millis(10));
     }
 
-    assert_eq!(sparse.open().uncommitted().unwrap(), [" M code"]);
+    assert_eq!(sparse.open().uncommitted().unwrap().changes, [" M code"]);
 }
 
 #[test]

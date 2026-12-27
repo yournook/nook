@@ -151,6 +151,52 @@ fn state_change_from_a_stale_state_is_rejected() {
     assert_eq!(store.events(id).unwrap().len(), 1);
 }
 
+/// The change is made before the worktree is removed, and meanwhile another task can end.
+#[test]
+fn a_pending_task_is_given_up_from_the_state_that_it_has_by_then() {
+    use TaskState::{Cleaned, Dropped, Passed, Preparing, Queued, Waiting};
+    let fixture = Fixture::new();
+    let mut store = fixture.open();
+    let needed = store.create_task(|_| created("nook/1")).unwrap().id;
+    let mut pending = |state| {
+        let queued = |id| TaskCreated {
+            state: Queued,
+            ..created(&format!("nook/{id}"))
+        };
+        let id = store.create_task(queued).unwrap().id;
+        if state == Waiting {
+            let after = Reschedule {
+                after: [needed].into(),
+                ..Reschedule::default()
+            };
+            store.reschedule(id, &after).unwrap();
+        }
+        assert_eq!(store.task(id).unwrap().state, state);
+        id
+    };
+    let given_up = |id, from, to| fixture.open().change_state(id, change(from, to, "why"));
+    for (was, is, to) in [
+        (Queued, Waiting, Dropped),
+        (Waiting, Queued, Dropped),
+        (Queued, Waiting, Cleaned),
+        (Waiting, Queued, Cleaned),
+        (Queued, Queued, Dropped),
+    ] {
+        let task = given_up(pending(is), was, to).unwrap();
+        assert_eq!((task.state, task.reason.as_str()), (to, "why"));
+        assert_eq!(task.previous_state, Some(is), "{was} to {to}");
+    }
+
+    // Only that. Everything else was decided for the state that was read.
+    let id = pending(Waiting);
+    for (from, to) in [(Queued, Preparing), (Passed, Dropped)] {
+        let error = given_up(id, from, to).unwrap_err().to_string();
+        assert_eq!(error, format!("task {id} is waiting, not {from}"));
+    }
+    let error = given_up(needed, Queued, Dropped).unwrap_err().to_string();
+    assert_eq!(error, "task 1 is preparing, not queued");
+}
+
 #[test]
 fn events_for_a_missing_task_are_rejected() {
     let fixture = Fixture::new();

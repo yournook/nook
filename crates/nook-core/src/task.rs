@@ -26,11 +26,14 @@ use crate::event::{
     UpdateConflict, unix_millis,
 };
 use crate::file_plan::FromFile;
+use crate::hold::Hold;
 use crate::issue::Issue;
 use crate::limit_wait::LimitWait;
 use crate::pattern::PathPattern;
 use crate::protocol::NoRoom;
-use crate::pull_request::{self, Problem, PullRequestStatus, PullRequestUnreachable, Readiness};
+use crate::pull_request::{
+    self, AppliedRule, Closing, Problem, PullRequestStatus, PullRequestUnreachable, Readiness,
+};
 use crate::queue::{Priority, PrioritySource, Turn};
 use crate::reach::Reach;
 use crate::retry::auto::AutoRetries;
@@ -381,6 +384,13 @@ pub struct Task {
     /// Why Nook did not push the commit on its own, if it tried and failed.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub push_failed: Option<PushFailed>,
+    /// That its pull request was closed without a merge, until somebody decides what becomes of
+    /// the task.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub closing: Option<Box<Closing>>,
+    /// The rule about its closed pull request that dropped the task, while it is dropped.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dropped_by: Option<Box<AppliedRule>>,
     /// The issue that the task was made from, as the agent gets it.
     pub issue: Option<Issue>,
     /// Whether the label of the issue made the task.
@@ -427,6 +437,14 @@ pub struct Task {
     /// follows the project knows it, see [`LiveTasks`](crate::subscription::LiveTasks).
     #[serde(skip)]
     pub no_room: Option<Box<NoRoom>>,
+    /// What holds back every queued task now, if this is one: that the project is stopped, or that
+    /// each slot is in use. Only such a client knows it too.
+    #[serde(skip)]
+    pub queue_hold: Option<Box<Hold>>,
+    /// What keeps the rules about its closed pull request from deciding now, if something does.
+    /// Nook tries again. Only such a client knows it too.
+    #[serde(skip)]
+    pub rule_put_off: Option<String>,
     /// The worktrees that it has had. Only the daemon looks for them on the disk, so a
     /// [`Snapshot`](crate::protocol::Snapshot) does not have them.
     #[serde(skip)]
@@ -604,6 +622,8 @@ pub(crate) mod samples {
             pull_request_status: None,
             pull_request_unreachable: None,
             push_failed: None,
+            closing: None,
+            dropped_by: None,
             interactive: false,
             talks: false,
             scope: Vec::new(),
@@ -630,6 +650,8 @@ pub(crate) mod samples {
             start_failed: None,
             activity: None,
             no_room: None,
+            queue_hold: None,
+            rule_put_off: None,
             worktrees: Worktrees::default(),
         }
     }

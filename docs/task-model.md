@@ -144,7 +144,7 @@ A pull request that is open already gets the new commits of its task without wai
 | It is in the `.gitignore` later | Git ignores it, and nothing else changes |
 | The setup changes a file that Git tracks | It is a part of the change, as before |
 
-**A large directory is recorded as a whole.** Nook compares the files before each gate, so it records at most 500 files with 16 MiB in all in directories where Git tracks nothing. A directory that does not fit into what is left of this counts as one, and so does a repository of its own inside the worktree. Then nothing in it is a part of the change, also not what the agent changes or adds there, as if Git ignored it. A file in it that the agent committed counts from then on. Of more than 1,000 such directories and single files, the rest is a part of the change.
+**A large directory is recorded as a whole.** Nook compares the files before each gate, so it records at most 500 files with 16 MiB in all in directories where Git tracks nothing. A directory that does not fit into what is left of this counts as one, and so does a repository of its own inside the worktree. Then nothing in it is a part of the change, also not what the agent changes or adds there, as if Git ignored it. A file in it that the agent committed counts from then on. Such a directory goes with the worktree when you drop the task. [A rule about a closed pull request](terminal-ui/closed-pull-requests.md#what-only-you-can-solve) leaves the task to you, because nobody can tell what was changed in it, unless Git ignores the directory or it is a repository in which nothing would be lost. Of more than 1,000 such directories and single files, the rest is a part of the change.
 
 **The record belongs to the worktree:**
 
@@ -184,7 +184,7 @@ A free slot is not always a good reason to start the next task. Five more limits
 | Free space on the disk | `min_free_disk` in `~/.nook/nook.toml`, such as `"20GB"`. `0` turns it off. | `"5GB"` |
 | Free memory | `wait_for_memory` in `~/.nook/nook.toml`. `false` turns it off. | `true` |
 
-[Space and memory](#space-and-memory) has the details of the last two. `nook status` and the card of the task say which limit it is, and which tasks are in the way. In a [stopped project](terminal-ui/projects.md#stopping), nothing starts, whatever the limits are.
+[Space and memory](#space-and-memory) has the details of the last two. `nook status` and the card of the task say which limit it is, and which tasks are in the way. In a [stopped project](terminal-ui/projects.md#stopping), nothing starts, whatever the limits are. A task that Nook itself let wait for a slot and whose pull request was closed does not start before GitHub has answered whether [a rule asks for its drop](terminal-ui/closed-pull-requests.md), and keeps no other task from starting.
 
 - **A conversation starts at any time,** because you are there. An urgent task does not.
 - **The next task that can start goes first.** If a task waits for files, one behind it can start. So a task with a wide scope can wait for a long time while others with parts of it follow each other.

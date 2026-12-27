@@ -279,9 +279,10 @@ impl Left<'_> {
                 other => other,
             }
         })?;
-        if !has_worktree(repo, task)? || !task.worktree.exists() {
+        if !has_worktree(repo, task)? {
             return Err(worktree_gone(task.id, &task.worktree));
         }
+        self.reopen()?;
         Ok(restarts + 1)
     }
 

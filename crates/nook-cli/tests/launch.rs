@@ -376,8 +376,10 @@ fn a_gate_of_a_trial_that_is_not_recorded_does_not_run_after_a_crash() {
 }
 
 /// The system loads such a library into each program that it does not protect, so `nook` could not
-/// start before the setup has built it. Git could not either, and nook leaves that to the user, so
-/// this needs one that the system protects on macOS and not that of Homebrew.
+/// start before the setup has built it.
+///
+/// Git and the shells that nook starts need the protection of macOS for that. On a computer without
+/// it, such as those of GitHub, not even they start, so there is nothing to test.
 #[test]
 fn a_library_that_the_setup_has_yet_to_build_is_not_loaded_into_nook() {
     let home = TempHome::new();
@@ -385,10 +387,17 @@ fn a_library_that_the_setup_has_yet_to_build_is_not_loaded_into_nook() {
     let repo = TestRepo::init(home.path().join("repo"));
     repo.set_user();
     let library = home.path().join("library");
+    let protected = Command::new("/usr/bin/true")
+        .env("DYLD_INSERT_LIBRARIES", &library)
+        .status();
+    if !protected.expect("`true` should be there").success() {
+        println!("nothing is protected here");
+        return;
+    }
     let ran = home.path().join("ran");
     let says = |name: &str| format!("echo $NAMED {name} >> '{}'", ran.display());
     repo.write_nook_toml(&format!(
-        "[env]\nPATH = \"/usr/bin:/bin\"\nDYLD_INSERT_LIBRARIES = \"{0}\"\nLD_PRELOAD = \"{0}\"\nNAMED = \"the\"\n\
+        "[env]\nDYLD_INSERT_LIBRARIES = \"{0}\"\nLD_PRELOAD = \"{0}\"\nNAMED = \"the\"\n\
          [[agent]]\nname = \"sh\"\ncommand = \"/bin/sh\"\n\
          args = [\"-c\", \"{1}; echo x > work\", \"{{prompt}}\"]\n\
          [worktree]\nsetup = \"{2}\"\n\

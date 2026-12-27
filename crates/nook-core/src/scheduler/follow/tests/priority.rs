@@ -5,9 +5,11 @@ use nook_test_support::LabeledIssue;
 use super::issues::SYNC;
 use super::label::{OLD, read};
 use super::*;
+use crate::protocol::{Request, Response};
 use crate::queue::Priority::{self, Low, Normal, Urgent};
 use crate::queue::Reschedule;
 use crate::room::tests::Fake;
+use crate::scheduler::fixture::asked;
 
 const PLAIN: &[&str] = &["nook"];
 const HIGH: &[&str] = &["nook", "priority: high"];
@@ -203,7 +205,11 @@ async fn the_command_does_not_repeat_that_the_disk_was_short() {
     stop.await.unwrap();
     fake.says().free = 5_000_000_000;
     fixture.github.set_labeled_issues(&[issue(7, HIGH)]);
-    let (_, tasks) = fixture.scheduler.sync_issues(project()).await.unwrap();
+    let sync = Request::SyncIssues { project: project() };
+    let synced = asked(&fixture.scheduler, sync).await;
+    let Response::IssuesSynced { tasks, .. } = synced else {
+        panic!("nothing was synced: {synced:?}");
+    };
     let told: Vec<_> = { tasks.iter() }
         .map(|task| (task.priority, &*task.reason))
         .collect();

@@ -202,6 +202,7 @@ impl Received {
             Response::IssueSync { .. }
             | Response::Activity { .. }
             | Response::NoRoom { .. }
+            | Response::RulesPutOff { .. }
             | Response::WorktreesDisk { .. } => {}
             other => panic!("unexpected message {other:?}"),
         }

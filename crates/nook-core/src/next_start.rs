@@ -88,7 +88,13 @@ impl Task {
 
     /// Like [`next_start`](Self::next_start), but also if the start was due and failed. Nook
     /// keeps trying, because the reason can go away, such as a mistake in a `nook.toml`.
+    ///
+    /// There is none after a rule about the closed pull request asked for a drop that was refused: a
+    /// person has to decide then, and the worktree may be half gone.
     pub(crate) fn planned_start(&self) -> Option<NextStart> {
+        if { self.closing.as_ref() }.is_some_and(|closing| closing.was_refused()) {
+            return None;
+        }
         // A task stops because of a limit or because of something that its agent could fix, so there
         // is never more than one of them.
         let resume = { self.limit_wait.next() }.filter(|_| !self.retries.changed_settings());

@@ -7,7 +7,8 @@ use crate::prompt::NewPrompt;
 use crate::requests::AskedBy;
 use crate::scheduler::follow::Round;
 
-const MINE: &str = "echo mine | tee \"$home/said\" > code";
+const MINE: &str = r#"echo mine > code
+cp code "$home/said.$$" && mv "$home/said.$$" "$home/said""#;
 
 /// [`OLD`] after a stranger changed the text, to which nobody has agreed.
 const THEIRS: LabeledIssue = of_a_stranger(NEW);
@@ -87,6 +88,7 @@ async fn what_a_person_writes_while_nook_looks_at_the_issue_stays() {
         repo: fixture.repo.path(),
         store,
         log_tries: &mut HashMap::new(),
+        to_drop: Vec::new(),
     };
     let drop = |round: &mut Round<'_>, seen: &Task| {
         let dropped = round.drop_unstarted(seen, IssueChange::default(), "changed".to_owned());

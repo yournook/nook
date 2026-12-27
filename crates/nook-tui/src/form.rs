@@ -13,7 +13,7 @@ use nook_core::pattern::PathPattern;
 use nook_core::project::ProjectName;
 use nook_core::prompt::Expected;
 use nook_core::protocol::{Request, Response};
-use nook_core::pull_request::{MergeMethod, MergePlan, Plan};
+use nook_core::pull_request::{ClosedInQueue, MergeMethod, MergePlan, Plan};
 use nook_core::queue::Turn;
 use nook_core::scheduler::{NewTask, Work};
 use nook_core::status::TaskReport;
@@ -1652,13 +1652,20 @@ fn more_time(text: &str) -> Result<Vec<GateLimit>, String> {
         .collect()
 }
 
-/// Why the new `task` waits: for the same files as one that runs, or `for_what`.
+/// Why the `task` waits: because of its closed pull request, for the same files as one that runs, or
+/// `for_what`.
 fn why_it_waits(task: &TaskReport, for_what: &str) -> String {
-    let hold = task.turn.as_deref().and_then(Turn::same_files_hold);
-    hold.map_or_else(
-        || format!("for {for_what}"),
-        |hold| format!("because {hold}"),
-    )
+    let same_files = task.turn.as_deref().and_then(Turn::same_files_hold);
+    match (hold::by_closing(&task.reason), same_files) {
+        // The others come first, and then a rule can still drop it.
+        (Some((ClosedInQueue::Held, why)), _) if task.state == TaskState::Waiting => {
+            format!("for {for_what}; {why}")
+        }
+        // It also says what else holds the task back.
+        (Some((_, why)), _) => format!("because {why}"),
+        (None, Some(hold)) => format!("because {hold}"),
+        (None, None) => format!("for {for_what}"),
+    }
 }
 
 /// What a task that does not run yet waits for.

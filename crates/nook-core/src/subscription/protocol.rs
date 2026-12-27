@@ -33,12 +33,22 @@ pub struct NoRoom {
     pub short: String,
 }
 
+/// That something keeps the rules about a closed pull request from deciding about a task, and Nook
+/// tries again, see [`TaskDetails::rule_put_off`](crate::status::TaskDetails::rule_put_off).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RulePutOff {
+    /// The task.
+    pub task: TaskId,
+    /// What it is.
+    pub why: String,
+}
+
 #[cfg(test)]
 pub(crate) mod samples {
     use std::num::NonZeroUsize;
     use std::time::{Duration, UNIX_EPOCH};
 
-    use super::{NoRoom, Snapshot, TaskActivity};
+    use super::{NoRoom, RulePutOff, Snapshot, TaskActivity};
     use crate::account::event::samples::sample_account;
     use crate::activity::Activity;
     use crate::check::event::samples::sample_waiting;
@@ -54,6 +64,8 @@ pub(crate) mod samples {
     use crate::protocol::samples::issue::sample_issue;
     use crate::protocol::samples::queue::sample_turn;
     use crate::protocol::{Request, Response};
+    use crate::pull_request::Closing;
+    use crate::pull_request::closing::samples::{sample_label, sample_not_dropped};
     use crate::pull_request::event::samples::{
         sample_pull_request, sample_push_failed, sample_status, sample_unreachable,
     };
@@ -118,6 +130,10 @@ pub(crate) mod samples {
             pull_request_status: Some(sample_status()),
             pull_request_unreachable: Some(sample_unreachable()),
             push_failed: Some(sample_push_failed()),
+            closing: Some(Box::new(Closing {
+                left: vec![sample_not_dropped()],
+            })),
+            dropped_by: Some(Box::new(sample_label())),
             issue: Some(sample_issue()),
             by_label: true,
             issue_change: sample_change(),
@@ -137,6 +153,8 @@ pub(crate) mod samples {
             start_failed: Some(sample_start_failed()),
             activity: None,
             no_room: None,
+            queue_hold: None,
+            rule_put_off: None,
             worktrees: Worktrees::default(),
         }
     }
@@ -187,6 +205,12 @@ pub(crate) mod samples {
                 }),
             },
             Response::NoRoom { no_room: None },
+            Response::RulesPutOff {
+                tasks: vec![RulePutOff {
+                    task: TaskId::new(7).unwrap(),
+                    why: "Nook could not drop the task yet, and tries again".to_owned(),
+                }],
+            },
             Response::WorktreesDisk(sample_worktrees_disk()),
         ]
     }

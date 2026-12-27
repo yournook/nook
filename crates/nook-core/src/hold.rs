@@ -4,18 +4,20 @@
 //! many tasks run over all projects as the user allows, while too many wait for a person in
 //! Needs review, while a disk or the memory is short (see [`crate::room`]), and while a task
 //! runs that may change the same files. A conversation waits for none of this, because the
-//! user is there. In a [stopped](crate::stop) project, nothing starts at all.
+//! user is there. In a [stopped](crate::stop) project, nothing starts at all. And a task that Nook
+//! queued by itself waits while [a rule](crate::pull_request::closing) may drop it.
 //!
 //! None of it is recorded as a state. It comes from the settings and from what the tasks are
 //! at the moment, so it is never out of date. The reason that is recorded when a task is queued
 //! can be, so nobody is told from it that the machine lacks something, see [`without_lack`].
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::num::NonZeroUsize;
 
 use crate::pattern::PathPattern;
 use crate::protocol::NoRoom;
+use crate::pull_request::ClosedInQueue;
 use crate::room::{Place, ShortDisk, size};
 use crate::task::{Task, TaskId, TaskState};
 
@@ -31,6 +33,9 @@ pub struct Limits {
     pub total_reached: Option<NonZeroUsize>,
     /// What the machine lacks for one more task. It is measured before the store is asked.
     pub no_room: Option<Hold>,
+    /// The tasks whose pull request was closed and which no rule drops, as far as GitHub has said
+    /// so. Any other task that [waits for a rule](Task::waits_for_a_rule) does not start.
+    pub no_rule: BTreeSet<TaskId>,
 }
 
 impl Limits {
@@ -42,6 +47,7 @@ impl Limits {
             max_in_review: None,
             total_reached: None,
             no_room: None,
+            no_rule: BTreeSet::new(),
         }
     }
 }
@@ -156,6 +162,36 @@ impl fmt::Display for Hold {
             Self::Others => f.write_str("other tasks come first"),
         }
     }
+}
+
+/// How the reason begins that says what holds a task back now.
+const WAITS_BECAUSE: &str = "waiting because ";
+
+/// Why a task waits whose pull request was `closed`: also for what `waits` says, if something else
+/// holds it back too.
+pub(crate) fn and_closed(waits: Option<&str>, closed: ClosedInQueue) -> String {
+    waits.map_or_else(|| closed.to_string(), |waits| format!("{waits}; {closed}"))
+}
+
+/// The reason of a queued task whose pull request was `closed`, and that `hold` holds back too, in
+/// the place of the recorded one.
+pub(crate) fn as_reason(hold: Option<&Hold>, closed: ClosedInQueue) -> String {
+    let hold = hold.map(ToString::to_string);
+    format!("{WAITS_BECAUSE}{}", and_closed(hold.as_deref(), closed))
+}
+
+/// What its closed pull request means for the start of a task, if the `reason` that the daemon
+/// gives for it says that, and all that comes after `waiting because` there: that, and before it
+/// what else a queued task waits for.
+#[must_use]
+pub fn by_closing(reason: &str) -> Option<(ClosedInQueue, &str)> {
+    let why = reason.strip_prefix(WAITS_BECAUSE)?;
+    let says = |closed: &ClosedInQueue| {
+        let before = why.strip_suffix(&closed.to_string());
+        before.is_some_and(|before| before.is_empty() || before.ends_with("; "))
+    };
+    let closed = [ClosedInQueue::Held, ClosedInQueue::Refused];
+    Some((closed.into_iter().find(says)?, why))
 }
 
 const DISK: &str = "space on the disk";

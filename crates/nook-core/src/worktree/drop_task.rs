@@ -2,14 +2,16 @@
 //! everything that was not committed yet. A task whose pull request was merged is closed in
 //! the same way, but its branch is deleted if the pull request had all of it.
 
-use std::collections::HashSet;
+use std::collections::{BTreeSet, HashSet};
+use std::fs;
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
 use super::clean::{
     branch_commit, cannot_be_read, check_no_changes, delete_branch, forgotten, has_worktree,
-    with_details, worktrees_on,
+    not_removed, with_details, worktrees_on,
 };
 use super::gone::is_gone;
 use super::protocol::{Ended, Problems};
@@ -21,8 +23,8 @@ use crate::config::LoadedConfig;
 use crate::event::{PullRequest, StateChanged};
 use crate::git::{STATUS, listed, untracked_path};
 use crate::lock::ProjectLock;
-use crate::prepared::{self, made::LeftOut};
-use crate::pull_request::PullRequestStatus;
+use crate::prepared::{self, Comparison, made::LeftOut};
+use crate::pull_request::{AppliedRule, PullRequestStatus};
 use crate::retry::Found;
 use crate::start::unrecorded;
 use crate::store::EventStore;
@@ -64,7 +66,7 @@ impl DropOutcome {
     }
 }
 
-fn short(commit: &str) -> &str {
+pub(super) fn short(commit: &str) -> &str {
     commit.get(..12).unwrap_or(commit)
 }
 
@@ -83,8 +85,7 @@ pub(crate) struct Place<'a> {
 }
 
 /// Drops the task `id`: commits what is left in its worktree to its branch, runs the
-/// teardown, removes the worktree, and records `note`, or else that the user dropped it. The
-/// branch and the logs stay.
+/// teardown, removes the worktree, and records the `note` of the user. The branch and the logs stay.
 ///
 /// Ignored files are not committed and go with the worktree. The copies and links
 /// that nook put there are not committed either. If one of them holds something
@@ -95,10 +96,10 @@ pub(crate) struct Place<'a> {
 ///
 /// # Errors
 ///
-/// Fails if the state of the task does not allow it, if a file that nook copied into the
-/// worktree was edited, as [`History::find_worktree`] does, if nobody can tell whether the
-/// worktree is still there, if the changes cannot be committed, if the daemon stops during the
-/// teardown, and if git cannot remove the worktree.
+/// Fails if the state of the task does not allow it, if a file that nook copied into the worktree
+/// was edited, as [`History::find_worktree`] does, if nobody can tell whether the worktree is still
+/// there, if the changes cannot be committed, if the daemon stops during the teardown, and if
+/// git cannot remove the worktree.
 pub(crate) fn drop_task(
     store: &mut EventStore,
     place: &Place<'_>,
@@ -116,15 +117,28 @@ pub(crate) fn drop_task(
             task.state
         ))
     })?;
+    let note = note.unwrap_or_else(|| "dropped by the user".to_owned());
+    give_up(store, place, &task, note, None)
+}
+
+/// Removes the worktree of `task`, and records that it was dropped, with the reason `note` and
+/// the `rule` that did it. The caller holds the [`ProjectLock`].
+pub(super) fn give_up(
+    store: &mut EventStore,
+    place: &Place<'_>,
+    task: &Task,
+    note: String,
+    rule: Option<AppliedRule>,
+) -> Result<Ended<DropOutcome>, Error> {
     let (outcome, problems) = if task.never_ran() {
         (DropOutcome::Cancelled, Problems::default())
     } else {
-        close_worktree(store, place, &task)?
+        close_worktree(store, place, task)?
     };
-    let note = note.unwrap_or_else(|| "dropped by the user".to_owned());
     let details = outcome.saved().into_iter().chain(problems.details());
-    let change = StateChanged::new(task.state, Trigger::Drop, with_details(note, details))?;
-    let task = store.change_state(id, change)?;
+    let mut change = StateChanged::new(task.state, Trigger::Drop, with_details(note, details))?;
+    change.rule = rule.map(Box::new);
+    let task = store.change_state(task.id, change)?;
     Ok(Ended::new(task, outcome, problems))
 }
 
@@ -292,6 +306,36 @@ fn close_worktree(
     Ok((outcome, problems))
 }
 
+/// What a drop finds of the worktree of a task.
+pub(super) enum There {
+    /// None, or one that is not of this task.
+    Nothing,
+    /// Git knows it, and its directory is gone.
+    OnlyInGit,
+    /// Git has [`forgotten`] it. This is what a person is told.
+    Forgotten(String),
+    /// The directory is there, and Git knows it.
+    Worktree,
+}
+
+/// Finds out what there is of the worktree of `task`, without looking into it. The caller holds
+/// the [`ProjectLock`].
+pub(super) fn what_is_there(repo: &Path, task: &Task, history: &History) -> Result<There, Error> {
+    let is_listed = has_worktree(repo, task)?;
+    if !is_listed && !history.has_recorded_worktree() {
+        // What is there now is not of this task.
+        return Ok(There::Nothing);
+    }
+    if is_gone(&task.worktree).map_err(|why| cannot_be_read(&task.worktree, &why))? {
+        return Ok(if is_listed {
+            There::OnlyInGit
+        } else {
+            There::Nothing
+        });
+    }
+    Ok(forgotten(repo, task, history)?.map_or(There::Worktree, There::Forgotten))
+}
+
 fn save_and_remove(
     store: &mut EventStore,
     place: &Place<'_>,
@@ -300,25 +344,21 @@ fn save_and_remove(
     // Before anything is removed, because a later run needs what this may record.
     let history = &unrecorded::complete(store, place.repo, task)?;
     let teardown = Some(&place.teardown);
-    let is_listed = has_worktree(place.repo, task)?;
     let no_worktree = (DropOutcome::NoWorktree, Problems::default());
-    if !is_listed && !history.has_recorded_worktree() {
-        // What is there now is not of this task.
-        return Ok(no_worktree);
-    }
-    if is_gone(&task.worktree).map_err(|why| cannot_be_read(&task.worktree, &why))? {
-        if !is_listed {
-            return Ok(no_worktree);
+    match what_is_there(place.repo, task, history)? {
+        There::Nothing => return Ok(no_worktree),
+        There::OnlyInGit => {
+            let problems = tear_down(store, place.repo, task, None, &[], teardown)?;
+            return Ok((DropOutcome::WorktreeRemoved { saved: None }, problems));
         }
-        let problems = tear_down(store, place.repo, task, None, &[], teardown)?;
-        return Ok((DropOutcome::WorktreeRemoved { saved: None }, problems));
-    }
-    if let Some(left) = forgotten(place.repo, task, history)? {
-        let problems = Problems {
-            left: Some(left),
-            ..Problems::default()
-        };
-        return Ok((DropOutcome::NoWorktree, problems));
+        There::Forgotten(left) => {
+            let problems = Problems {
+                left: Some(left),
+                ..Problems::default()
+            };
+            return Ok((DropOutcome::NoWorktree, problems));
+        }
+        There::Worktree => {}
     }
     let Found::Worktree { base_commit } =
         history.find_worktree(place.repo, task, place.index.clone())?
@@ -339,37 +379,64 @@ fn save_and_remove(
     Ok((DropOutcome::WorktreeRemoved { saved }, problems))
 }
 
-/// The paths that still are as nook left them. What is untracked at the `prepared` ones is not
-/// committed, so this fails if something there is not what nook put there.
-fn untouched_copies(
+/// The paths that still are as nook left them, also those in submodules. What is untracked at the
+/// `prepared` ones is not committed, so this fails if something there is not what nook put there,
+/// or cannot be read. Git says nothing of what it ignores, as it often does with a `.env`, so each
+/// copy that `HEAD` does not have is compared, whatever Git says. A link that is replaced by
+/// something ignored is not, because that is build output like any other.
+pub(super) fn untouched_copies(
     git: &TaskGit,
     task: &Task,
     history: &History,
     prepared: &[PathBuf],
 ) -> Result<HashSet<PathBuf>, Error> {
-    let unchanged = history
-        .placed
-        .as_ref()
-        .map_or_default(|placed| prepared::unchanged(placed, &task.worktree));
+    let placed = history.placed.as_ref();
+    let untouched = placed.map_or_default(|placed| prepared::unchanged(placed, &task.worktree));
     // Compared with the commit, not with what the agent left in the index.
     git.read("HEAD")?;
     // What is in the submodules is compared once the rest is committed.
     let status = git.git(STATUS).args(["--ignore-submodules=dirty"]);
     let status = status.entries()?;
-    let edited: Vec<_> = status
+    let changed = status
         .iter()
         .filter_map(|entry| untracked_path(entry))
         .filter(|path| prepared.iter().any(|entry| path.starts_with(entry)))
-        .filter(|path| !unchanged.contains(*path))
-        .map(Path::to_string_lossy)
-        .collect();
-    if edited.is_empty() {
-        return Ok(unchanged);
+        .filter(|path| !untouched.contains(*path));
+    let copied = placed.iter().flat_map(|placed| &placed.copied);
+    let mut copied: Vec<&Path> = copied.map(|file| &*file.path).collect();
+    copied.retain(|path| !untouched.contains(*path));
+    if !copied.is_empty() {
+        let tracked = git.git(["--literal-pathspecs", "ls-files", "-z", "--"]);
+        let tracked = tracked.args(&copied).entries()?;
+        // A deleted one is no loss.
+        copied.retain(|path| {
+            let file = fs::symlink_metadata(task.worktree.join(path));
+            let is_gone = file.is_err_and(|error| error.kind() == ErrorKind::NotFound);
+            !is_gone && !tracked.iter().any(|tracked| Path::new(tracked) == *path)
+        });
     }
-    Err(Error::other(format!(
-        "the worktree {} was not removed, because files that Nook copied into it were edited, and \
-         Nook does not commit those; copy what you need and delete them:\n{}",
-        task.worktree.display(),
-        listed(&edited)
-    )))
+    let changed: BTreeSet<&Path> = changed.chain(copied).collect();
+    let (mut edited, mut unclear) = (Vec::new(), Vec::new());
+    for path in changed {
+        // It is not among the unchanged ones also if it could not be read just now.
+        match prepared::compare(placed, &task.worktree, path) {
+            Comparison::Edited => edited.push(path.to_string_lossy()),
+            Comparison::Same | Comparison::Unclear => unclear.push(path.to_string_lossy()),
+        }
+    }
+    if !edited.is_empty() {
+        return Err(Error::refused(format!(
+            "the worktree {} was not removed, because files that Nook copied into it were edited, \
+             and Nook does not commit those; copy what you need and delete them:\n{}",
+            task.worktree.display(),
+            listed(&edited)
+        )));
+    }
+    if !unclear.is_empty() {
+        let why = "files that Nook copied into it cannot be read, so nobody can tell whether they \
+                   were edited";
+        let why = format!("{why}:\n{}", listed(&unclear));
+        return Err(not_removed(&task.worktree, &why));
+    }
+    Ok(untouched)
 }

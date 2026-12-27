@@ -7,7 +7,7 @@ use crate::config::event::samples::sample_config;
 use crate::config::{Failure, RetryRule};
 use crate::event::{
     ConfigRecorded, Event, HeardOfRefs, RecordedEvent, RefChange, RefsChanged, ResumeDeclined,
-    StartFailed, StateChanged,
+    RetryTakenOver, StartFailed, StateChanged,
 };
 use crate::next_start::{NextStart, StartReason, StartReport};
 use crate::store::EventStore;
@@ -309,6 +309,36 @@ fn an_automatic_retry_between_two_limits_does_not_let_an_agent_go_around_in_circ
         retried(&mut works, 1_270, [stops, end]);
         assert_eq!(works.next(), next, "{stops} {end}");
     }
+}
+
+/// While the automatic retries of the project are stopped, see [`crate::retry_stop`].
+#[test]
+fn a_retry_that_a_person_takes_over_in_the_queue_begins_the_count_of_resumes_anew() {
+    // Nook resumes the task at 5,060, that fails, and its retry waits for a slot. Its agent stops at
+    // 5,200 at the limit of before again.
+    let stopped_again = |is_taken_over: bool| {
+        let mut told = Told::stopped(100, Some(5_000));
+        told.fire(5_060, Trigger::ConditionMet);
+        told.fire(5_060, Trigger::PreparationSucceeded);
+        told.fire(5_060, Trigger::AgentFailed);
+        told.fire(5_100, Trigger::AutoRetryAtLimit);
+        if is_taken_over {
+            told.record(5_150, Event::RetryTakenOver(RetryTakenOver::default()));
+        }
+        told.fire(5_200, Trigger::SlotFreed);
+        told.fire(5_200, Trigger::PreparationSucceeded);
+        told.record(5_200, Event::StateChanged(limited(Some(5_000))));
+        told
+    };
+    assert_eq!(stopped_again(false).never(), Some(NoResume::SameLimit));
+    let mut taken_over = stopped_again(true);
+    assert_eq!(taken_over.next(), Some(5_060));
+
+    // As after any other start by a person, it is started three times without getting further.
+    let mut by_hand = Told::stopped(100, Some(5_000));
+    by_hand.stop_again(5_200, Trigger::Retry, Some(5_000));
+    let starts = [&mut taken_over, &mut by_hand].map(Told::starts_until_a_person_is_needed);
+    assert_eq!(starts, [3, 3]);
 }
 
 /// Nook does that by itself too, and the event does not say who it was.

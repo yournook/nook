@@ -189,12 +189,7 @@ impl EventStore {
         self.record_checked(id, |task| {
             let event = task.take_prompt(new)?;
             match &event {
-                Some(Event::PromptAdded(_)) => {
-                    ensure_fits(
-                        history.asked.iter().map(|part| part.text.as_str()),
-                        &new.text,
-                    )?;
-                }
+                Some(Event::PromptAdded(_)) => history.ensure_all_fits(&new.text)?,
                 Some(_) => ensure_fits([], &new.text)?,
                 None => {}
             }

@@ -28,6 +28,7 @@ use crate::left::{Trace, group};
 use crate::project::ProjectName;
 use crate::recovery::boot_id;
 use crate::recovery::event::Leader;
+use crate::retry_stop::with_daemon::stopped_too;
 use crate::store::EventStore;
 use crate::supervisor::{Spawned, Supervisor};
 use crate::task::{Task, TaskId};
@@ -178,7 +179,8 @@ pub(crate) struct Ended {
     /// The error is that of waiting for the process or of recording its session.
     pub(crate) end: Result<End, Error>,
     pub(crate) duration: Duration,
-    /// Whether the daemon was shutting down by then. The shutdown signals the
+    /// Whether the daemon was shutting down by then, or right after the same
+    /// [signal](crate::retry_stop::with_daemon). The shutdown signals the
     /// step, so `end` may say nothing about the step itself.
     pub(crate) daemon_stopping: bool,
     /// Whether the rest of the process group could be stopped.
@@ -282,6 +284,7 @@ pub(crate) async fn run(
         // The step cannot finish its exit while nobody reads its output.
         never = keep_reading(screen.as_mut()) => match never {},
     };
+    let daemon_stopping = stopped_too(supervisor, store, id, &end, daemon_stopping).await;
     // What it runs beside is stopped at the same time, and usually ends the task at once. The next
     // daemon looks only for the processes of a task that has not ended.
     if is_beside {

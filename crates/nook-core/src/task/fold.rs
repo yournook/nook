@@ -185,8 +185,10 @@ impl Task {
             Event::StartFailed(failed) => self.start_failed = Some(failed.clone()),
             Event::ResumeDeclined(_) => self.keep_from_resuming(),
             Event::RetryTakenOver(_) => {
+                // The same as any other run that a person begins.
                 self.retries.take_over();
-                // As with any other retry of a person, no rule decides about the task anymore.
+                self.limit_wait.begin_by_person();
+                // No rule decides about the task anymore.
                 self.closing = None;
             }
             Event::RefsChanged(changed) => {

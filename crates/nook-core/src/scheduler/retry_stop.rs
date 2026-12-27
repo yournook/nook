@@ -4,11 +4,23 @@
 
 use super::Scheduler;
 use crate::Error;
+use crate::config::load_project;
 use crate::hold;
 use crate::next_start::StartReason;
 use crate::project::{ProjectName, Registry};
+use crate::retry_stop::resume as held;
 use crate::status::TaskReport;
 use crate::task::{Task, TaskId, TaskState};
+
+/// What a person asks for about a task whose retry is held.
+#[derive(Clone, Copy)]
+pub(super) enum Asks<'a> {
+    /// The run, in `agent` if they named one.
+    Retry { agent: Option<&'a str> },
+    /// That its agent goes on in its conversation, or begins a new one if it cannot and they want
+    /// that then.
+    Resume { or_retry: bool },
+}
 
 impl Scheduler {
     /// Lets Nook retry the tasks of `project` by itself again, those that wait in the queue in the
@@ -30,33 +42,48 @@ impl Scheduler {
 
     /// Gives the person who asks for a run of the task `id` the one for which it waits in the
     /// queue, if that is an automatic retry that the stop holds back. It starts when it is its
-    /// turn. `prompt` and `agent` are as for [`Scheduler::retry`]. Returns the task then, and
-    /// `None` in any other case, in which nothing is changed.
+    /// turn. `prompt` is as for [`Scheduler::retry`]. Returns the task then, and `None` in any other
+    /// case, in which nothing is changed.
     ///
     /// # Errors
     ///
-    /// Fails if the run cannot have the `agent`, and as
+    /// Fails, and changes nothing, if the run cannot have the agent that they named, if they
+    /// [resume](held::conversation) the task and its agent cannot go on, and as
     /// [`EventStore::take_over_retry`](crate::store::EventStore::take_over_retry) does.
     pub(super) fn take_over_retry(
         &self,
         project: &ProjectName,
         id: TaskId,
         prompt: Option<&str>,
-        agent: Option<&str>,
+        asks: Asks<'_>,
     ) -> Result<Option<Task>, Error> {
         Registry::load(&self.0.nook)?.find_by_name(project)?;
         let mut store = self.open_store(project)?;
-        if !store.holds_retry(id)? {
-            return Ok(None);
-        }
-        if let Some(name) = agent {
-            // Another one than before begins a new conversation, and is told all that was asked.
-            self.ensure_can_have(project, &store.task(id)?, &store.history(id)?, name)?;
-        }
         let taken = {
-            // One after the other, or two texts that fit only alone would both be taken.
+            // One after the other, or two texts that fit only alone would both be taken. Another
+            // agent is given to the run only under this too, so what is found here holds.
             let _running = self.running();
-            store.take_over_retry(id, prompt, agent)?
+            if !store.holds_retry(id)? {
+                return Ok(None);
+            }
+            let history = store.history(id)?;
+            let (agent, conversation) = match asks {
+                Asks::Retry { agent } => {
+                    if let Some(name) = agent {
+                        // Another one than before begins a new conversation, and is told all that
+                        // was asked.
+                        self.ensure_can_have(project, &store.task(id)?, &history, name)?;
+                    }
+                    (agent, None)
+                }
+                Asks::Resume { or_retry } => {
+                    let (_, loaded) = load_project(&self.0.nook, project)?;
+                    let (accounts, config) = (&self.0.accounts, &loaded.config);
+                    let taken = held::conversation(id, &history, accounts, config, or_retry)?;
+                    (None, taken)
+                }
+            };
+            store.take_over_retry(id, prompt, agent, conversation)?
         };
         self.start_queued_of_now(project);
         // It is recorded, so the request did not fail.

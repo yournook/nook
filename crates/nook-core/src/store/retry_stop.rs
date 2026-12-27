@@ -3,9 +3,9 @@
 
 use super::EventStore;
 use crate::Error;
-use crate::event::{Event, PromptAdded, Rescheduled, RetriesAllowed, RetryTakenOver};
-use crate::prompt::ensure_fits;
-use crate::requests::Requests;
+use crate::event::{
+    Event, PromptAdded, Rescheduled, RetriesAllowed, RetryTakenOver, TakenConversation,
+};
 use crate::retry_stop::RetryStop;
 use crate::task::history::History;
 use crate::task::{Task, TaskId};
@@ -40,8 +40,9 @@ impl EventStore {
     }
 
     /// Makes the automatic retry for which the task `id` waits in the queue a run that a person
-    /// asked for, with `prompt` as another text for its agent and in `agent` if they gave them.
-    /// Does nothing and returns `None` unless the stop of the automatic retries holds it back.
+    /// asked for, with `prompt` as another text for its agent and in `agent` if they gave them, and
+    /// with what they decided about its `conversation`. Does nothing and returns `None` unless the
+    /// stop of the automatic retries holds it back.
     ///
     /// # Errors
     ///
@@ -51,6 +52,7 @@ impl EventStore {
         id: TaskId,
         prompt: Option<&str>,
         agent: Option<&str>,
+        conversation: Option<TakenConversation>,
     ) -> Result<Option<Task>, Error> {
         let history = self.history(id)?;
         self.append(|tasks| {
@@ -68,14 +70,14 @@ impl EventStore {
                     agent: Some(agent.to_owned()),
                 })
             }));
-            events.push(Event::RetryTakenOver(RetryTakenOver {}));
+            events.push(Event::RetryTakenOver(RetryTakenOver { conversation }));
             Ok(Some((id, events)))
         })
     }
 }
 
-/// What is recorded if the person wrote `prompt` for the run, unless they only repeat what the
-/// agent is told anyway.
+/// What is recorded if the person wrote `prompt` for the run. Also if they repeat an earlier text:
+/// an agent that goes on in its conversation is told only what was written since.
 fn added(history: &History, prompt: Option<&str>) -> Result<Option<Event>, Error> {
     let Some(prompt) = prompt else {
         return Ok(None);
@@ -83,11 +85,7 @@ fn added(history: &History, prompt: Option<&str>) -> Result<Option<Event>, Error
     if prompt.trim().is_empty() {
         return Err(Error::other("the prompt is empty"));
     }
-    if !Requests::of(&history.asked).is_new(prompt) {
-        return Ok(None);
-    }
-    let earlier = history.asked.iter().map(|part| part.text.as_str());
-    ensure_fits(earlier, prompt)?;
+    history.ensure_all_fits(prompt)?;
     Ok(Some(Event::PromptAdded(PromptAdded {
         prompt: prompt.to_owned(),
     })))

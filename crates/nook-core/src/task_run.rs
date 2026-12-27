@@ -384,7 +384,8 @@ impl TaskRun<'_> {
         let goes_on = history.goes_on_in().is_some();
         if let Some(opening) = retry::opening::opening(task, &logs, events) {
             return Ok(if goes_on {
-                (Some(opening.goes_on), Some(opening.starts_anew))
+                let if_gone = (!history.asks_if_gone()).then_some(opening.starts_anew);
+                (Some(opening.goes_on), if_gone)
             } else {
                 (Some(opening.starts_anew), None)
             });

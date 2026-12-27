@@ -176,7 +176,7 @@ fn only_a_person_who_has_it_done_again_or_closes_it_ends_the_wait() {
     let queued = changed(&failed, Trigger::AutoRetryAtLimit, Some(retry(false)));
     assert!(queued.waits_for_a_rule());
     assert!(!told(&queued, PullRequestState::Open).waits_for_a_rule());
-    let taken_over = after(&queued, Event::RetryTakenOver(RetryTakenOver {}));
+    let taken_over = after(&queued, Event::RetryTakenOver(RetryTakenOver::default()));
     assert_eq!(taken_over.closing, None, "a person made it theirs");
     let by_a_person = changed(&failed, Trigger::RetryAtLimit, Some(retry(false)));
     assert!(!by_a_person.waits_for_a_rule());

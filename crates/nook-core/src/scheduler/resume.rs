@@ -3,6 +3,7 @@
 
 use super::Scheduler;
 use super::retry::retry_by_the_user;
+use super::retry_stop::Asks;
 use super::run_again::{Again, GoesOn, Runs};
 use crate::Error;
 use crate::account::{Accounts, Obstacle};
@@ -33,6 +34,10 @@ impl Scheduler {
     /// new conversation. Otherwise it is as for [`Scheduler::retry`]. With `or_retry`, a new
     /// conversation begins with everything that the user asked for, also without a `prompt`.
     ///
+    /// A task that waits in the queue for an automatic retry while those are
+    /// [stopped](crate::retry_stop) goes on with that run, which is the user's then. It works alone.
+    /// If Nook had planned a new conversation for it, it cannot be resumed.
+    ///
     /// A refusal changes nothing.
     ///
     /// # Errors
@@ -49,8 +54,8 @@ impl Scheduler {
         or_retry: bool,
     ) -> Result<Task, Error> {
         self.blocking(move |this| {
-            // It goes on in its conversation, or in a new one if that is gone.
-            if let Some(taken) = this.take_over_retry(&project, id, prompt.as_deref(), None)? {
+            let asks = Asks::Resume { or_retry };
+            if let Some(taken) = this.take_over_retry(&project, id, prompt.as_deref(), asks)? {
                 return Ok(taken);
             }
             this.run_again(&project, id, |task, history, _, config| {

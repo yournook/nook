@@ -42,14 +42,23 @@ impl Scheduler {
                 if let Some(conversation) = history.goes_on_in()
                     && conversation.agent != *name
                 {
+                    let instead = if store.holds_retry(id)? {
+                        format!("`nook task retry {id} --agent {name}` begins a new one")
+                    } else {
+                        "drop it, and then retry it with another agent".to_owned()
+                    };
                     return Err(Error::other(format!(
                         "task {id} was resumed in a conversation of the agent {}, which no other \
-                         agent knows; drop it, and then retry it with another agent",
+                         agent knows; {instead}",
                         conversation.agent
                     )));
                 }
             }
-            let task = store.reschedule(id, &change)?;
+            let task = {
+                // Not while somebody takes the run over, who was told which agent it has.
+                let _running = this.running();
+                store.reschedule(id, &change)?
+            };
             this.start_queued_of_now(&project);
             // The change is recorded, so the request did not fail.
             Ok(store.task(id).unwrap_or(task))

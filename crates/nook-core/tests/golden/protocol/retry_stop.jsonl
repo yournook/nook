@@ -55,3 +55,23 @@
   "kind": "retry_taken_over",
   "data": {}
 }
+{
+  "type": "event",
+  "seq": 47,
+  "task": 7,
+  "recorded_at_ms": 1700000000047,
+  "kind": "retry_taken_over",
+  "data": {
+    "conversation": "or_ask"
+  }
+}
+{
+  "type": "event",
+  "seq": 48,
+  "task": 7,
+  "recorded_at_ms": 1700000000048,
+  "kind": "retry_taken_over",
+  "data": {
+    "conversation": "gone"
+  }
+}

@@ -3,6 +3,7 @@
 //! task. Unlike a new one, it then already has a worktree and a branch.
 
 use super::Scheduler;
+use super::retry_stop::Asks;
 use super::run_again::{Again, GoesOn, Runs};
 use crate::Error;
 use crate::config::{Agent, Config};
@@ -55,7 +56,8 @@ impl Scheduler {
     ) -> Result<Task, Error> {
         self.blocking(move |this| {
             let (prompt, agent) = (prompt.as_deref(), agent.as_deref());
-            if let Some(taken) = this.take_over_retry(&project, id, prompt, agent)? {
+            let asks = Asks::Retry { agent };
+            if let Some(taken) = this.take_over_retry(&project, id, prompt, asks)? {
                 return Ok(taken);
             }
             this.run_again(&project, id, |task, history, _, config| {

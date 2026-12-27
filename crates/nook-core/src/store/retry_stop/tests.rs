@@ -9,7 +9,7 @@ use crate::config::event::samples::sample_config;
 use crate::config::{Failure, OnFail, RetryRule};
 use crate::event::{CheckOutcome, CheckResult, ConfigRecorded, Event, RecordedEvent, StateChanged};
 use crate::hold::{Hold, Limits};
-use crate::prompt::LONGEST_TEXT;
+use crate::prompt::{LONGEST_TEXT, NewPrompt};
 use crate::recovery::kept::StopOf;
 use crate::retry_stop::FAILURES_IN_A_ROW;
 use crate::stop::StoppedBy;
@@ -453,7 +453,7 @@ fn a_person_takes_over_a_retry_that_is_held_and_only_such_a_one() {
         task.retries.report().unwrap().had
     };
     assert_eq!(had(), 1);
-    let take = |id, prompt, agent| project.store().take_over_retry(id, prompt, agent);
+    let take = |id, prompt, agent| project.store().take_over_retry(id, prompt, agent, None);
     assert_eq!(take(held, None, None).unwrap(), None, "it is not held");
     project.stop_retries(fails);
     let last = project.store().last_seq().unwrap();
@@ -482,15 +482,63 @@ fn a_person_takes_over_a_retry_that_is_held_and_only_such_a_one() {
 }
 
 #[test]
-fn a_run_that_was_taken_over_does_not_count_and_a_repeated_text_is_not_recorded() {
+fn a_text_that_a_person_repeats_for_a_held_retry_is_recorded_too() {
+    let long = &*"x".repeat(LONGEST_TEXT * 2 / 3);
+    // All that fits after the first text.
+    let rest = &*"x".repeat(LONGEST_TEXT - FIRST.len());
+    // One that begins anew is told all of them. The last one is there once, and an earlier one again
+    // at the end, if there is room for that.
+    for (added, repeated, asked) in [
+        (vec![], FIRST, Some(vec![FIRST])),
+        (vec!["b"], "b", Some(vec![FIRST, "b"])),
+        (vec!["b"], FIRST, Some(vec![FIRST, "b", FIRST])),
+        (vec![long], long, Some(vec![FIRST, long])),
+        (vec![long, "b"], long, None),
+        (vec![rest], FIRST, None),
+    ] {
+        let project = Project::new();
+        let [fails, held] = [(); 2].map(|()| project.failed());
+        project.fire(held, Trigger::AutoRetryAtLimit);
+        for text in added {
+            let new = NewPrompt {
+                text: text.to_owned(),
+                expects: None,
+            };
+            project.store().edit_prompt(held, &new).unwrap();
+        }
+        project.stop_retries(fails);
+        let last = project.store().last_seq().unwrap();
+
+        let mut store = project.store();
+        let taken = store.take_over_retry(held, Some(repeated), None, None);
+
+        let Some(asked) = asked else {
+            let refused = taken.unwrap_err().to_string();
+            assert!(refused.contains("too long"), "{refused}");
+            assert_eq!(store.last_seq().unwrap(), last);
+            continue;
+        };
+        assert!(taken.unwrap().is_some());
+        let expected = ["prompt_added", "retry_taken_over"];
+        assert_eq!(project.kinds_since(held, last), expected);
+        let history = store.history(held).unwrap();
+        let texts: Vec<_> = { history.asked.iter() }.map(|part| &*part.text).collect();
+        assert_eq!(texts, asked);
+        // One that goes on is told only what no agent got.
+        let waits = history.undelivered.prompts().last().unwrap();
+        assert_eq!(waits, repeated);
+        assert_eq!(history.last_asked(), Some(repeated));
+    }
+}
+
+#[test]
+fn a_run_that_was_taken_over_does_not_count() {
     let project = Project::new();
     let [fails, held] = [(); 2].map(|()| project.failed());
     project.fire(held, Trigger::AutoRetryAtLimit);
     project.stop_retries(fails);
-    let last = project.store().last_seq().unwrap();
-    let taken = project.store().take_over_retry(held, Some(FIRST), None);
+    let taken = project.store().take_over_retry(held, None, None, None);
     assert!(taken.unwrap().is_some());
-    assert_eq!(project.kinds_since(held, last), ["retry_taken_over"]);
     project.store().allow_retries().unwrap();
     for _ in 1..FAILURES_IN_A_ROW {
         project.retry_fails(fails);

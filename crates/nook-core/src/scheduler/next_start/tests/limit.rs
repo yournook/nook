@@ -23,6 +23,7 @@ use crate::recovery::event::Leader;
 use crate::scheduler::fixture::DEADLINE;
 use crate::store::EventStore;
 
+mod held;
 mod let_go;
 
 /// One slot, and an agent that Nook can ask about its conversation.

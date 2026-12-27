@@ -3,6 +3,7 @@
 
 use rusqlite::{Connection, OpenFlags};
 
+use super::connection::alone;
 use super::{InDatabase as _, has_schema};
 use crate::Error;
 use crate::paths::NookDir;
@@ -19,8 +20,10 @@ pub fn ensure_readable(nook: &NookDir) -> Result<(), Error> {
             continue;
         }
         let path = nook.database(&project.name);
-        let conn = Connection::open_with_flags(&path, OpenFlags::SQLITE_OPEN_READ_ONLY);
-        has_schema(&conn.in_db(&path)?, &path)?;
+        alone(&path, || {
+            let conn = Connection::open_with_flags(&path, OpenFlags::SQLITE_OPEN_READ_ONLY);
+            has_schema(&conn.in_db(&path)?, &path)
+        })?;
     }
     Ok(())
 }

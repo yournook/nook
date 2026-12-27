@@ -7,11 +7,13 @@ mod reach;
 pub(crate) use queue::by_closing;
 
 use std::fmt::Write as _;
+use std::path::PathBuf;
 use std::time::{Duration, SystemTime};
 
 use anyhow::Context;
 use clap::Args;
 use nook_core::config::OnFail;
+use nook_core::disk_use::ProjectDiskUse;
 use nook_core::event::{
     CheckOutcome, CheckResult, Decider, Decision, DiffSummary, FileChange, MadeEntry, PullRequest,
     Risk, Signal, Subject, Verdict,
@@ -38,7 +40,8 @@ use serde::Serialize;
 
 use nook_client::clock::{Now, TimeZone};
 use nook_client::text::{
-    MADE_ADVICE, NOT_FOUND, WAITS_FOR_YOU, age, made_rule, next_start, one_line, quiet,
+    KEPT_ADVICE, MADE_ADVICE, NOT_FOUND, WAITS_FOR_YOU, age, disk_use, left_command, made_rule,
+    next_start, one_line, project_disk_use, quiet,
 };
 use nook_client::{self as client, Address};
 
@@ -78,6 +81,10 @@ pub const JSON_VERSION: u32 = 2;
 /// last, why not later, and which of them have no task yet. After that, it says which agents
 /// of the project lack a `kind` that Nook knows.
 ///
+/// Once Nook has measured a worktree, the list and the task say what is on the disk, how much
+/// of that Nook can remove at most before the worktrees go, and how old the numbers are. Files
+/// that are clones of others free less.
+///
 /// The exit code does not depend on the state of a task.
 #[derive(Debug, Args)]
 pub struct StatusArgs {
@@ -110,6 +117,7 @@ struct List {
     next: Option<Next>,
     issues: Option<Box<IssueSync>>,
     stop: Option<Box<Stop>>,
+    disk: Option<Box<ProjectDiskUse>>,
 }
 
 #[derive(Debug, Serialize)]
@@ -152,16 +160,18 @@ pub fn status(
         let request = Request::ListTasks {
             project: here.name(),
         };
-        let (mut tasks, next, issues, stop, hints) = match here.connection.request(&request)? {
-            Response::Tasks {
-                tasks,
-                next,
-                issues,
-                stop,
-                hints,
-            } => (tasks, next, issues, stop, hints),
-            other => return Err(client::unexpected(other)),
-        };
+        let (mut tasks, next, issues, stop, hints, disk) =
+            match here.connection.request(&request)? {
+                Response::Tasks {
+                    tasks,
+                    next,
+                    issues,
+                    stop,
+                    hints,
+                    disk,
+                } => (tasks, next, issues, stop, hints, disk),
+                other => return Err(client::unexpected(other)),
+            };
         if closed {
             tasks.retain(|task| task.state.is_closed());
         }
@@ -171,6 +181,7 @@ pub fn status(
                 next,
                 issues,
                 stop,
+                disk,
             };
             to_json(&here.project, list)?
         } else if closed {
@@ -182,6 +193,10 @@ pub fn status(
             if let Some(issues) = issues {
                 let issues = issues_text(&issues, SystemTime::now());
                 let _ = write!(text, "\n{issues}");
+            }
+            if let Some(disk) = disk.filter(|disk| disk.oldest_measured_at.is_some()) {
+                let disk = project_disk_use(&disk, SystemTime::now());
+                let _ = write!(text, "\ndisk: {disk}\n");
             }
             // A nook.toml that is not valid is reported where it matters, by `nook run`.
             for hint in hints {
@@ -464,6 +479,8 @@ fn details(daemon: &Address, details: &TaskDetails, now: SystemTime) -> String {
         left_running,
         pulled,
         made_by_setup,
+        disk: _,
+        kept_output,
         logs,
     } = details;
     let facts = facts(daemon, details, now);
@@ -474,6 +491,7 @@ fn details(daemon: &Address, details: &TaskDetails, now: SystemTime) -> String {
     text += &ci_sections(details, now);
     text += &left_section(left_running);
     text += &made_section(made_by_setup);
+    text += &kept_section(kept_output);
     if let Some(risk) = risk {
         text += &section(&format!("risk {}", risk.level), &risk_rules(risk));
     }
@@ -557,11 +575,13 @@ fn facts(daemon: &Address, details: &TaskDetails, now: SystemTime) -> Vec<[Strin
         pull_request_status,
         pull_request_unreachable,
         push_failed,
+        disk,
         ..
     } = details;
     let problems = details.pull_request_problems();
     let readiness = details.pull_request_readiness();
     let has_worktree = !task.state.is_pending() && !task.state.is_closed();
+    let worktree = has_worktree.then(|| worktree.to_string_lossy().into_owned());
     let how = if *interactive { " (interactive)" } else { "" };
     let patterns: Vec<_> = scope.iter().map(PathPattern::to_string).collect();
     let not_pushed = if pull_request.is_some() {
@@ -588,10 +608,8 @@ fn facts(daemon: &Address, details: &TaskDetails, now: SystemTime) -> Vec<[Strin
         ("branch", Some(task.branch.clone())),
         ("start", start.as_ref().and_then(StartedAt::describe)),
         ("earlier tasks", task.about_earlier.clone()),
-        (
-            "worktree",
-            has_worktree.then(|| worktree.to_string_lossy().into_owned()),
-        ),
+        ("worktree", worktree),
+        ("disk", disk.as_ref().map(|disk| disk_use(disk, now))),
         ("agent", agent.as_ref().map(|agent| format!("{agent}{how}"))),
         ("resume", details.about_resume()),
         (
@@ -721,6 +739,17 @@ fn made_section(made_by_setup: &[MadeEntry]) -> String {
         .collect();
     let title = "made by the setup and left out of the change";
     section(title, &rows) + &format!("  {MADE_ADVICE}\n")
+}
+
+/// What Nook moved out of the worktree and does not delete, or nothing if there is none.
+fn kept_section(kept_output: &[PathBuf]) -> String {
+    if kept_output.is_empty() {
+        return String::new();
+    }
+    let rows: Vec<_> = { kept_output.iter() }
+        .map(|place| [one_line(&place.to_string_lossy())])
+        .collect();
+    section("taken out of the worktree and kept", &rows) + &format!("  {KEPT_ADVICE}\n")
 }
 
 /// What the agent was asked to do, with the agent and the prompt of each run if it
@@ -893,13 +922,7 @@ fn left_rows(left: &LeftRunning) -> Vec<[String; 3]> {
     }
     let processes = left.processes.iter();
     processes
-        .map(|process| {
-            [
-                name.clone(),
-                process.pid.to_string(),
-                one_line(&process.command),
-            ]
-        })
+        .map(|process| [name.clone(), process.pid.to_string(), left_command(process)])
         .collect()
 }
 

@@ -3,7 +3,7 @@
 use std::thread::sleep;
 use std::time::{Duration, Instant};
 
-use super::{Pushing, QueuePause, Scheduler};
+use super::{Pushing, Scheduler};
 use crate::Error;
 use crate::config::{LoadedConfig, load_project};
 use crate::project::ProjectName;
@@ -40,24 +40,24 @@ impl Scheduler {
         let mut store = self.open_store(project)?;
         let _pushing = self.keep_from_pushing(&store, project, &store.task(id)?)?;
         let lock = self.0.nook.project_lock(project);
-        let teardown = self.teardown(project, id, &loaded);
-        let cleaned = {
-            // `running` is not locked meanwhile, because git and the teardown may take long.
-            let _pause = QueuePause::new(self, project);
+        // `running` is not locked meanwhile, because git and the teardown may take long.
+        let cleaned = self.closing(project, id, &loaded, |teardown| {
             let repo = &registered.git_dir;
             let index = self.0.nook.task_index(project, id);
             worktree::clean(&mut store, &lock, repo, index, id, base, Some(&teardown))
-        };
+        });
         self.after_closing(project, cleaned.is_ok());
         cleaned
     }
 
-    /// What happens before the worktree of task `id` goes, with the settings `loaded`.
+    /// What happens before the worktree of task `id` goes, with the settings `loaded`. `begins` is
+    /// as in [`Teardown`].
     pub(super) fn teardown<'a>(
         &'a self,
         project: &'a ProjectName,
         id: TaskId,
         loaded: &LoadedConfig,
+        begins: &'a (dyn Fn() + Sync),
     ) -> Teardown<'a> {
         Teardown {
             nook: &self.0.nook,
@@ -66,6 +66,7 @@ impl Scheduler {
             config: loaded.config.teardown.clone(),
             environment: self.0.environment.with_overrides(&loaded.config.env),
             logs: self.0.nook.task_logs(project, id),
+            begins,
         }
     }
 
@@ -100,21 +101,20 @@ impl Scheduler {
         let (registered, loaded) = load_project(&self.0.nook, project)?;
         let mut store = self.open_store(project)?;
         let _pushing = self.keep_from_pushing(&store, project, &store.task(id)?)?;
-        let place = worktree::Place {
-            lock: &self.0.nook.project_lock(project),
-            repo: &registered.git_dir,
-            index: self.0.nook.task_index(project, id),
-            loaded: &loaded,
-            teardown: self.teardown(project, id, &loaded),
-        };
         let note = note.filter(|note| !note.trim().is_empty());
-        let dropped = {
-            let _pause = QueuePause::new(self, project);
+        let dropped = self.closing(project, id, &loaded, |teardown| {
+            let place = worktree::Place {
+                lock: &self.0.nook.project_lock(project),
+                repo: &registered.git_dir,
+                index: self.0.nook.task_index(project, id),
+                loaded: &loaded,
+                teardown,
+            };
             if store.task(id)?.state.is_finished() {
                 self.wait_until_over(project, id)?;
             }
             worktree::drop_task(&mut store, &place, id, note)
-        };
+        });
         self.after_closing(project, dropped.is_ok());
         dropped
     }

@@ -34,6 +34,8 @@ mod daemon;
 mod decide;
 #[path = "../details.rs"]
 mod details;
+#[path = "../disk.rs"]
+mod disk;
 #[path = "../drop.rs"]
 mod drop;
 #[path = "../during.rs"]
@@ -62,6 +64,8 @@ mod interactive;
 mod issues;
 #[path = "../judgment.rs"]
 mod judgment;
+#[path = "../launch.rs"]
+mod launch;
 #[path = "../left.rs"]
 mod left;
 #[path = "../leftovers.rs"]

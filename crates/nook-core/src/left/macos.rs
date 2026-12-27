@@ -3,26 +3,73 @@
 //! The mutation tests of CI run on Linux, which does not compile this file, so
 //! `scripts/mutants.sh` leaves it out there. Its tests run on macOS.
 
-use std::collections::HashMap;
-use std::io::{self, PipeReader};
-use std::os::fd::AsRawFd;
-use std::path::PathBuf;
+use std::collections::{BTreeSet, HashMap};
+use std::fs::{self, File};
+use std::io::{self, PipeReader, PipeWriter};
+use std::os::fd::{AsFd as _, OwnedFd};
+use std::os::unix::fs::{MetadataExt as _, OpenOptionsExt as _};
+use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::time::Duration;
 
+use super::group::Asked;
 use super::stop::Running;
 use crate::event::LeftProcess;
 
 /// The columns of `ps` that [`process`] reads.
 const COLUMNS: &str = "pid=,stat=,lstart=,command=";
 
-/// The processes that have the other end of `pipe`.
-pub(super) async fn holders(pipe: &PipeReader) -> io::Result<Vec<LeftProcess>> {
-    // Without names of hosts and ports, which take long to look up.
-    let args = ["-w", "-n", "-P", "-d", "0-1048576", "-F", "pfdn"];
-    let files = output_of("/usr/sbin/lsof", &args).await?;
-    let ids = ids_of_holders(&files, std::process::id(), pipe.as_raw_fd())
-        .ok_or_else(|| io::Error::other("lsof does not list the pipe"))?;
+/// Opens a pipe for the trace of a step, whose two ends are a file on the disk that has no name anymore.
+///
+/// macOS tells the pipes of [`io::pipe`] apart only by an address in its memory, which another one can
+/// get later. The number of a file is never used again. If there can be no such file, as on a full
+/// disk, it is a pipe without a [mark](mark_of), and the step runs all the same.
+///
+/// It is made as `name`, which only one caller at a time may use.
+pub(crate) fn trace_pipe(name: &Path) -> io::Result<(PipeReader, PipeWriter)> {
+    named_pipe(name).or_else(|error| {
+        tracing::warn!(%error, "could not create a pipe with a mark");
+        io::pipe()
+    })
+}
+
+fn named_pipe(name: &Path) -> io::Result<(PipeReader, PipeWriter)> {
+    // Left by a daemon that was killed right here.
+    let _ = fs::remove_file(name);
+    nix::unistd::mkfifo(name, nix::sys::stat::Mode::S_IRWXU)?;
+    let open = || {
+        // It would wait for the other end.
+        let flag = rustix::fs::OFlags::NONBLOCK.bits().cast_signed();
+        let reader = File::options().read(true).custom_flags(flag).open(name)?;
+        let writer = File::options().write(true).open(name)?;
+        Ok((OwnedFd::from(reader).into(), OwnedFd::from(writer).into()))
+    };
+    let opened = open();
+    fs::remove_file(name)?;
+    opened
+}
+
+/// The mark of a pipe of [`trace_pipe`], as [`marks`] says it.
+pub(super) fn mark_of(pipe: &PipeReader) -> io::Result<String> {
+    let file = File::from(pipe.as_fd().try_clone_to_owned()?).metadata()?;
+    // Only a file is on a device.
+    if file.dev() == 0 {
+        return Err(io::Error::other("the pipe is no file on the disk"));
+    }
+    Ok(mark(file.ino()))
+}
+
+/// The mark of the named pipe whose file has this `number`.
+fn mark(number: impl std::fmt::Display) -> String {
+    format!("fifo:[{number}]")
+}
+
+/// The other processes that have the pipe with this `mark`.
+pub(super) async fn holders(mark: String) -> io::Result<Vec<LeftProcess>> {
+    let files = open_files(&[]).await?;
+    let own = std::process::id();
+    let holders = marks(&files).filter(|(id, it)| *id != own && *it == mark);
+    let ids: BTreeSet<u32> = holders.map(|(id, _)| id).collect();
     if ids.is_empty() {
         return Ok(Vec::new());
     }
@@ -32,9 +79,57 @@ pub(super) async fn holders(pipe: &PipeReader) -> io::Result<Vec<LeftProcess>> {
     Ok(processes.lines().filter_map(process).collect())
 }
 
+/// The answer to each of `asked`, for which `lsof` runs once. If it fails, nobody knows any of them.
+pub(super) async fn are_held(asked: Vec<Asked<'_>>) -> Vec<io::Result<bool>> {
+    let own = std::process::id();
+    let ids = asked.iter().flat_map(|asked| &asked.ids).chain([&own]);
+    let ids: Vec<String> = ids.map(u32::to_string).collect();
+    let files = open_files(&["-a", "-p", &ids.join(",")]).await;
+    let files = files.map_err(|error| error.to_string()).and_then(|files| {
+        // `lsof` can fail without a word. It lists this process if it works.
+        let is_whole = files.lines().any(|line| line == format!("p{own}"));
+        let failed = || "lsof does not list this process".to_owned();
+        is_whole.then_some(files).ok_or_else(failed)
+    });
+    let answer = |Asked { ids, mark }: &Asked<'_>| match &files {
+        Ok(files) => Ok(marks(files).any(|(id, it)| ids.contains(&id) && it == *mark)),
+        Err(error) => Err(io::Error::other(error.clone())),
+    };
+    asked.iter().map(answer).collect()
+}
+
+/// What `lsof` says about the open files of the processes that `which` selects, for [`marks`].
+async fn open_files(which: &[&str]) -> io::Result<String> {
+    // Without names of hosts and ports, which take long to look up. `-b` as in `working_dirs`: the
+    // number of a pipe is known also without the calls that can hang.
+    let args = ["-w", "-b", "-n", "-P", "-d", "0-1048576", "-F", "pfti"];
+    output_of("/usr/sbin/lsof", &[&args, which].concat()).await
+}
+
+/// The process `id`, unless it has exited or `ps` does not say.
+pub(super) async fn process_with(id: u32) -> Option<LeftProcess> {
+    let args = ["-ww", "-o", COLUMNS, "-p", &id.to_string()];
+    let listed = output_of("/bin/ps", &args).await;
+    let listed = listed.inspect_err(|error| tracing::warn!(%error, "could not look at a process"));
+    listed.ok()?.lines().find_map(process)
+}
+
+/// Like [`running`], but without any environment, which takes `ps` a second call.
+pub(super) async fn listed() -> io::Result<Vec<Running>> {
+    let processes = output_of("/bin/ps", &["-Aww", "-o", COLUMNS]).await?;
+    let listed = processes
+        .lines()
+        .filter_map(process)
+        .map(|process| Running {
+            process,
+            environment: String::new(),
+        });
+    Ok(listed.collect())
+}
+
 /// Every process, without those that have exited.
 pub(super) async fn running() -> io::Result<Vec<Running>> {
-    let processes = output_of("/bin/ps", &["-Aww", "-o", COLUMNS]).await?;
+    let processes = listed().await?;
     // It prints the environment right after the arguments. Without them, an argument that
     // names the worktree would count.
     let args = ["-AEww", "-o", "pid=,command="];
@@ -43,7 +138,7 @@ pub(super) async fn running() -> io::Result<Vec<Running>> {
         .lines()
         .filter_map(|line| line.trim_start().split_once(' '))
         .collect();
-    let running = processes.lines().filter_map(process).map(|process| {
+    let running = processes.into_iter().map(|Running { process, .. }| {
         // It has no line, or one with another command, if it has ended or started another program
         // since the first call. It is listed all the same, or it would count as ended.
         let whole = with_environment.get(&*process.pid.to_string());
@@ -119,39 +214,22 @@ async fn output_of(program: &str, args: &[&str]) -> io::Result<String> {
     Ok(String::from_utf8_lossy(&output.stdout).into_owned())
 }
 
-/// The processes in `files`, the output of `lsof -F pfdn`, that have the other end of the
-/// pipe that is the descriptor `fd` of the process `own`. `None` if that is not in there.
-///
-/// Each end of a pipe has a device of its own, and is named `->` and the device of the other.
-fn ids_of_holders(files: &str, own: u32, fd: i32) -> Option<Vec<u32>> {
-    let (mut pid, mut number, mut device) = (0, "", "");
-    let mut own_device = None;
-    let mut ends = Vec::new();
-    for line in files.lines() {
-        let Some((field, value)) = line.split_at_checked(1) else {
-            continue;
-        };
+/// The mark of each named pipe in `files`, the output of `lsof -F pfti`, with the process that has it
+/// open. `lsof` does not say on which disk one is.
+fn marks(files: &str) -> impl Iterator<Item = (u32, String)> {
+    let (mut pid, mut kind) = (0, "");
+    files.lines().filter_map(move |line| {
+        let (field, value) = line.split_at_checked(1)?;
         match field {
             "p" => pid = value.parse().unwrap_or(0),
-            "f" => (number, device) = (value, ""),
-            "d" => device = value,
-            "n" => {
-                if let Some(other) = value.strip_prefix("->") {
-                    ends.push((pid, other));
-                    if pid == own && number == fd.to_string() {
-                        own_device = Some(device);
-                    }
-                }
-            }
+            // Another file, whose type can be missing.
+            "f" => kind = "",
+            "t" => kind = value,
+            "i" if kind == "FIFO" => return Some((pid, mark(value))),
             _ => {}
         }
-    }
-    let own_device = own_device?;
-    let mut ids: Vec<u32> = { ends.into_iter() }
-        .filter_map(|(pid, other)| (other == own_device).then_some(pid))
-        .collect();
-    ids.dedup();
-    Some(ids)
+        None
+    })
 }
 
 #[cfg(test)]

@@ -1,5 +1,7 @@
 //! Drawing the dialogs about a project.
 
+use std::iter;
+
 use ratatui::crossterm::event::KeyCode;
 use ratatui::layout::Rect;
 use ratatui::style::Style;
@@ -10,7 +12,7 @@ use crate::form_view::{VALUE_AT, WIDTH, centered, field};
 use crate::parts::{
     Button, Look, buttons, edge_hint, error_below_list, out_of_view, row_ground, scrolled,
 };
-use crate::project_form::{Change, PATH_HINT, ProjectForm};
+use crate::project_form::{Change, PATH_HINT, ProjectForm, disk};
 use crate::text::{fit, fit_end, wrap_words};
 use crate::theme::{Hue, Theme};
 use crate::ui::{Does, Ui};
@@ -37,7 +39,7 @@ const PROJECT_WIDTH: u16 = 64;
 /// How many rows of its list of groups are in view at most, and how many rows of the screen
 /// are for the rest of it, with an error.
 const GROUP_ROWS: usize = 8;
-const ROWS_BESIDE_GROUPS: u16 = 13;
+const ROWS_BESIDE_GROUPS: u16 = 15;
 
 /// Draws the open dialog about a project in the middle of `screen`. Returns where
 /// the cursor belongs, if it has a field.
@@ -204,7 +206,7 @@ struct About {
 
 /// What the dialog about one project or group says. It lists the groups in at most `most`
 /// rows.
-fn about(form: &ProjectForm, theme: Theme, room: usize, most: usize) -> About {
+fn about(app: &App, form: &ProjectForm, theme: Theme, room: usize, most: usize) -> About {
     let (text, dim) = (theme.fg(Hue::Text), theme.fg(Hue::Dim));
     let name = fit(&form.label, TITLE_NAME);
     let wrapped = |said: &str, style: Style| {
@@ -281,12 +283,16 @@ fn about(form: &ProjectForm, theme: Theme, room: usize, most: usize) -> About {
             lines,
         }
     } else {
-        let mut lines = vec![
-            (Line::Field("name", ""), text),
-            (Line::Folder, dim),
-            (Line::Text(String::new()), text),
-            (Line::Group, text),
-        ];
+        let mut lines = vec![(Line::Field("name", ""), text), (Line::Folder, dim)];
+        let space = match &form.change {
+            Change::Rename(project) => app.spaces.by_project(project),
+            _ => None,
+        };
+        let told = space.and_then(|space| space.live.disk());
+        let rows = disk::rows(told.map(|told| &told.all), value_room(room), app.clock);
+        let rows = iter::once("disk").chain(iter::repeat("")).zip(rows);
+        lines.extend(rows.map(|(name, row)| (Line::Disk(name, row), dim)));
+        lines.extend([(Line::Text(String::new()), text), (Line::Group, text)]);
         let group = form.group.as_ref().filter(|group| group.has_keys);
         let listed = group.map_or(0, |group| group.rows().len().min(most));
         lines.extend((0..listed).map(|at| (Line::Choice(at), text)));
@@ -332,7 +338,7 @@ fn draw_about(
         hue,
         verb,
         lines,
-    } = about(form, theme, room, groups);
+    } = about(app, form, theme, room, groups);
     let len = |lines: usize| u16::try_from(lines).unwrap_or(u16::MAX);
     // The error has the rows that the text does not need.
     let rows = usize::from(screen.height.saturating_sub(len(lines.len()) + 3));
@@ -390,9 +396,12 @@ fn draw_about(
                 }
                 Line::Folder => {
                     canvas.put(frame.x + 2, y, "folder", *style);
-                    let path =
-                        fit_end(&form.folder, room.saturating_sub(usize::from(VALUE_AT) + 1));
+                    let path = fit_end(&form.folder, value_room(room));
                     canvas.put(frame.x + 3 + VALUE_AT, y, &path, theme.fg(Hue::Text));
+                }
+                Line::Disk(name, row) => {
+                    canvas.put(frame.x + 2, y, name, *style);
+                    canvas.put(frame.x + 3 + VALUE_AT, y, row, theme.fg(Hue::Text));
                 }
             }
         }
@@ -421,6 +430,11 @@ fn draw_about(
         cursor = None;
     }
     cursor
+}
+
+/// How many columns the text of a row with a name has, in a dialog with `room`.
+fn value_room(room: usize) -> usize {
+    room.saturating_sub(usize::from(VALUE_AT) + 1)
 }
 
 /// Where the value of a row with a name is, in the dialog `frame`.
@@ -503,6 +517,8 @@ enum Line {
     Field(&'static str, &'static str),
     /// Where the repository is.
     Folder,
+    /// One of the rows about the disk, with its name.
+    Disk(&'static str, String),
     /// The group of the project.
     Group,
     /// One of the rows that are in view of the list of groups.
@@ -543,3 +559,6 @@ fn last_row(
         );
     }
 }
+
+#[cfg(test)]
+mod tests;

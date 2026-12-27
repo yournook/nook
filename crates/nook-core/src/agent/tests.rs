@@ -228,6 +228,17 @@ async fn left_after(
     untouched: bool,
     talks: bool,
 ) -> Vec<String> {
+    left_after_start(kind, steps, untouched, talks, true).await
+}
+
+/// Like [`left_after`], but the command of the agent is missing unless it `is_there`.
+async fn left_after_start(
+    kind: Option<Kind>,
+    steps: &[Step],
+    untouched: bool,
+    talks: bool,
+    is_there: bool,
+) -> Vec<String> {
     let (fixture, home) = (Fixture::new(), TempHome::new());
     let mut store = fixture.open();
     let repo = TestRepo::init(home.path().join("repo"));
@@ -248,6 +259,9 @@ async fn left_after(
     };
     let script = { steps.iter().map(tells) }.fold(FakeAgent::new(), FakeAgent::step);
     let script = script.write_to(home.path());
+    if !is_there {
+        fs::remove_file(script.path()).unwrap();
+    }
     let agent = Agent {
         name: "fake".to_owned(),
         kind,
@@ -308,6 +322,16 @@ async fn an_agent_that_failed_without_a_sign_of_work_did_not_get_the_prompt() {
             let left = left_after(kind, &steps, untouched, talks).await;
             let expected: &[&str] = if is_left { &["a"] } else { &[] };
             assert_eq!(left, expected, "{kind:?} {steps:?} {untouched} {talks}");
+        }
+    }
+}
+
+#[tokio::test]
+async fn an_agent_whose_command_is_missing_did_not_get_the_prompt() {
+    for kind in [None, Some(Kind::new(&OTHER_AGENT))] {
+        for (talks, untouched) in [(false, false), (true, false), (true, true)] {
+            let left = left_after_start(kind, &[], untouched, talks, false).await;
+            assert_eq!(left, ["a"], "{kind:?} {talks} {untouched}");
         }
     }
 }
@@ -996,13 +1020,21 @@ impl Told {
             pgid: 7,
             boot_id: "b007".to_owned(),
             beside: None,
+            leader_started: None,
+            beside_started: None,
+            mark: None,
+            beside_mark: None,
         };
         self.store.record_process_group(id, started).unwrap();
 
         let (store, run) = self.parts();
         let reason = "it is gone".to_owned();
         let cancel = pin!(cancel);
-        let left = leave(store, &run, reason, changed_refs, cancel);
+        let cause = Cause {
+            has_run: true,
+            ..Cause::default()
+        };
+        let left = leave(store, &run, (reason, cause), changed_refs, cancel);
         let left = timeout(DEADLINE, left).await.expect("it ends");
 
         let state = self.store.task(id).unwrap().state;
@@ -1263,6 +1295,12 @@ fn only_what_the_agent_did_itself_is_a_failure_of_it() {
         ..ended(exits())
     };
     assert!(!waits(is_left, Some(sample_limit())));
+    // Nobody knows yet whether a process is left. That is looked for before the next start.
+    let stopping = Ended {
+        daemon_stopping: true,
+        ..ended(exits())
+    };
+    assert!(waits(stopping, Some(sample_limit())));
 }
 
 #[tokio::test]

@@ -17,7 +17,7 @@ Either the board or the list has the keys. The other one steps back: the board f
 | `ctrl+j`, `ctrl+k` | The same as `j` and `k`, also from the board |
 | `esc`, `w`, `h`, `left` | Goes back to the project from before |
 | `n` | Adds a project |
-| `e` | Changes the name and the [group](groups.md) of the project on the screen |
+| `e` | Changes the name and the [group](groups.md) of the project on the screen, and says what its worktrees take [on the disk](disk.md) |
 | `z` | Hides the projects of a group, or lists them again |
 | `s` | [Stops](#stopping) the project on the screen, or starts it again |
 | `D` | Removes the project from Nook |

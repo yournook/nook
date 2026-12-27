@@ -43,6 +43,7 @@ mod clean;
 mod close;
 mod conversation;
 mod decision;
+mod disk;
 mod end;
 mod fix;
 mod follow;
@@ -112,6 +113,7 @@ use crate::task_run::{TaskRun, with_store};
 use crate::terminal::{self, Host, Terminal};
 use crate::transition::Trigger;
 
+pub(crate) use disk::{Measures, moves_worktree};
 pub(crate) use follow::{INTERVAL as FOLLOW_INTERVAL, PutOffs};
 pub use groups::ProjectsWatcher;
 use pull_request::Pushing;
@@ -171,6 +173,16 @@ struct Inner {
     questions: Mutex<follow::Questions>,
     /// What keeps the rules about closed pull requests from deciding now.
     put_offs: watch::Sender<PutOffs>,
+    /// What the worktrees took on the disk last.
+    measures: watch::Sender<Measures>,
+    /// Wakes the one that measures them, after Nook has changed one without a run.
+    changed_by_nook: Notify,
+    /// What was added up of them last, for all who want to know.
+    added: disk::AllAdded,
+    /// Locked while somebody looks at [what Nook keeps](Scheduler::look_at_kept) of tasks.
+    kept_look: Mutex<()>,
+    #[cfg(test)]
+    times_added: std::sync::atomic::AtomicUsize,
 }
 
 /// The tasks that are running.
@@ -297,6 +309,12 @@ impl Scheduler {
             job_ends: Mutex::default(),
             questions: Mutex::default(),
             put_offs: watch::Sender::default(),
+            measures: watch::Sender::default(),
+            changed_by_nook: Notify::new(),
+            added: disk::AllAdded::default(),
+            kept_look: Mutex::default(),
+            #[cfg(test)]
+            times_added: std::sync::atomic::AtomicUsize::default(),
         }))
     }
 
@@ -485,10 +503,9 @@ impl Scheduler {
         session: (Host, changes::Shared),
     ) {
         tracing::info!(project = project.as_str(), task = %task.id, "started the task");
-        if let Err(error) = self
-            .run_to_end(&project, &task, loaded, &interrupted, session)
-            .await
-        {
+        // The future of a whole run is large.
+        let runs = Box::pin(self.run_to_end(&project, &task, loaded, &interrupted, session));
+        if let Err(error) = runs.await {
             tracing::error!(
                 project = project.as_str(),
                 task = %task.id,
@@ -666,7 +683,7 @@ impl Scheduler {
         };
         let logs = crate::task_log::run_dir(&self.0.nook.task_logs(project, id), runs);
         let change = StateChanged::new(state, trigger, reason)?.out_of_sight(&logs);
-        store.change_state(id, store.end_of_start(id, change)?)?;
+        store.change_state(id, store.end_of_start(id, change, false)?)?;
         Ok(())
     }
 

@@ -81,6 +81,52 @@ fn a_message_of_a_subscription_names_the_commands_for_the_other_machine() {
     }
 }
 
+/// The socket opens only once what an earlier daemon left is tidied up.
+#[test]
+fn a_daemon_that_is_not_ready_in_time_is_told_from_none() {
+    let home = nook_test_support::TempHome::new();
+    let nook = NookDir::new(home.nook_dir());
+    nook.create().unwrap();
+    let socket = nook.socket().display().to_string();
+    let none = format!("the daemon did not answer on {socket} within 10 seconds: it failed");
+    assert_eq!(no_daemon_yet(&nook, ": it failed"), none);
+
+    let lock = nook_core::lock::ProjectLock::try_acquire(&nook.root().join("daemon.lock"));
+    let _held = lock.unwrap().expect("nobody else has it");
+
+    let log = nook.daemon_log().display().to_string();
+    let starts = format!(
+        "the daemon runs, but it did not answer within 10 seconds. It can still be starting or \
+         stopping. Try again in a moment. If that does not help, see {log}"
+    );
+    assert_eq!(no_daemon_yet(&nook, ""), starts);
+
+    // It opens its socket before it answers.
+    let _socket = std::os::unix::net::UnixListener::bind(nook.socket()).unwrap();
+    let error = connect_within(&nook, Duration::from_millis(1))
+        .err()
+        .unwrap();
+    assert_eq!(error.to_string(), starts);
+}
+
+/// To try again would not help.
+#[test]
+fn a_daemon_that_answers_with_nonsense_is_not_one_that_still_starts() {
+    let home = nook_test_support::TempHome::new();
+    let nook = NookDir::new(home.nook_dir());
+    nook.create().unwrap();
+    let socket = std::os::unix::net::UnixListener::bind(nook.socket()).unwrap();
+    let daemon = std::thread::spawn(move || {
+        let (mut client, _) = socket.accept().unwrap();
+        std::io::Write::write_all(&mut client, b"nonsense\n").unwrap();
+        // Until the client has read it and goes.
+        let _ = std::io::Read::read_to_end(&mut client, &mut Vec::new());
+    });
+    let error = connect_within(&nook, START_TIMEOUT).err().unwrap();
+    assert_eq!(error.to_string(), "the handshake with the daemon failed");
+    daemon.join().unwrap();
+}
+
 #[test]
 fn a_daemon_that_closed_before_the_timeout_is_set_is_stopping() {
     let (client, daemon) = UnixStream::pair().expect("a pair of sockets should open");

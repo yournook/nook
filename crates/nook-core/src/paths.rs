@@ -18,6 +18,8 @@
 //! ├── ssh-<hash>                        # the socket of a login to another machine
 //! ├── update-check.json                 # whether there is a newer version of nook
 //! ├── replaced-nook                     # the program before the last update
+//! ├── daemon-nook                       # a copy of that of the daemon, on macOS
+//! ├── trace.pipe                        # there for a moment when a step starts, on macOS
 //! ├── projects/<project>/
 //! │   ├── nook.db
 //! │   ├── git.lock                  # held while worktrees or branches change
@@ -39,7 +41,9 @@
 //! │   │                                # no process that the task started needs it
 //! │   ├── <task-id>.gitconfig       # keeps the Git of its agent from pushing, as long
 //! │   │                                # as the directory is there
-//! │   └── trial/<number>/           # the same for each trial of the gates; all go together
+//! │   ├── <task-id>.kept/<number>   # what Nook moved out of the worktree of the task and
+//! │   │                                # never deletes, because somebody may need it
+//! │   └── trial/<number>/          # the same for each trial of the gates; all go together
 //! ├── trials/<project>/             # while its gates are tried: what a task has
 //! │                                    # in projects/ and worktrees/
 //! └── worktrees/<project>/<dir-name>/
@@ -196,6 +200,16 @@ impl NookDir {
         self.root.join("replaced-nook")
     }
 
+    /// The copy of its program that the daemon [keeps](crate::launch::program) on macOS.
+    pub(crate) fn daemon_program(&self) -> PathBuf {
+        self.root.join("daemon-nook")
+    }
+
+    /// The name that the [trace](crate::left) of a step has on macOS until it is open.
+    pub(crate) fn trace_pipe(&self) -> PathBuf {
+        self.root.join("trace.pipe")
+    }
+
     /// The directory holding the data of `project`.
     #[must_use]
     pub(crate) fn project_dir(&self, project: &ProjectName) -> PathBuf {
@@ -226,6 +240,13 @@ impl NookDir {
     #[must_use]
     pub(crate) fn changes_index(&self, project: &ProjectName, id: TaskId) -> PathBuf {
         self.project_dir(project).join(format!("changes-{id}"))
+    }
+
+    /// Where the git that measures the worktree of task `id` would keep an index. It makes none, but
+    /// it must not take that of a run away.
+    #[must_use]
+    pub(crate) fn disk_index(&self, project: &ProjectName, id: TaskId) -> PathBuf {
+        self.project_dir(project).join(format!("disk-{id}"))
     }
 
     /// The git objects with the files of task `id` from the start of a conversation.

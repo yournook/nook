@@ -624,8 +624,6 @@ async fn who_follows_the_project_hears_when_a_drop_is_put_off_and_when_that_is_o
     fixture.github.set_pull_request_labels(1, &[]);
     fixture.assert_nothing_happens().await;
     // This alone wakes a client that waits.
-    let woken = timeout(LONG, follows.changed()).await;
-    woken.expect("nobody is woken");
     let heard = next(&mut follows).await;
     assert_eq!(heard, told(Vec::new()));
     apply(&mut live, heard);

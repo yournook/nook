@@ -5,6 +5,7 @@ mod common;
 use std::collections::BTreeSet;
 use std::fmt::Write as _;
 use std::fs;
+use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 use std::time::{Duration, UNIX_EPOCH};
@@ -92,6 +93,14 @@ impl Fixture {
             text = fixed;
         }
         text
+    }
+
+    /// Makes the directory of the worktrees a link to a disk that is not there. So the daemon cannot
+    /// tell whether there are any, and says the same before and after it has looked for them.
+    fn take_the_worktrees_away(&self) {
+        let worktrees = NookDir::new(self.home.nook_dir()).worktrees(&project());
+        fs::create_dir_all(worktrees.parent().unwrap()).unwrap();
+        symlink(self.home.path().join("none"), worktrees).unwrap();
     }
 
     /// Records a task as the daemon would have. Call it while the daemon runs:
@@ -559,7 +568,7 @@ fn left(pid: u32, command: &str) -> LeftProcess {
 }
 
 /// A task whose first check left something that Nook could not find, and whose second one
-/// left two processes, one of which tries to control the terminal.
+/// left two processes, one of which tries to control the terminal, and maybe a third one.
 fn left_processes() -> Recorded {
     Recorded {
         files: Some(changed_files()),
@@ -574,6 +583,11 @@ fn left_processes() -> Recorded {
                 vec![
                     left(4242, "java GradleDaemon"),
                     left(97, "node\n\u{1b}[31mred"),
+                    // Nook could not tell after a crash that it is of the step.
+                    LeftProcess {
+                        started: None,
+                        ..left(98, "-zsh")
+                    },
                 ],
             ),
         ],
@@ -877,6 +891,7 @@ fn a_database_that_cannot_be_read_stays_as_it_is_and_the_error_says_how_to_go_on
 fn tasks_in_each_state_are_printed_as_text_and_json() {
     let fixture = Fixture::new();
     fixture.configure_agents();
+    fixture.take_the_worktrees_away();
     let _stop = StopDaemon(&fixture.home);
     let ids = fixture.record_every_state();
 
@@ -912,6 +927,7 @@ const JSON_DOCUMENT: &str = concat!(
     include_str!("../../../docs/status-json/agent-runs.md"),
     include_str!("../../../docs/status-json/asked.md"),
     include_str!("../../../docs/status-json/checks.md"),
+    include_str!("../../../docs/status-json/disk.md"),
     include_str!("../../../docs/status-json/issues.md"),
     include_str!("../../../docs/status-json/judgment.md"),
     include_str!("../../../docs/status-json/left-running.md"),
@@ -926,6 +942,7 @@ const JSON_DOCUMENT: &str = concat!(
 fn the_documented_json_examples_are_the_real_output() {
     let fixture = Fixture::new();
     fixture.configure_agents();
+    fixture.take_the_worktrees_away();
     let _stop = StopDaemon(&fixture.home);
     fixture.stdout(&["daemon", "start"]);
     // The documented project is shown under a name other than its internal one.

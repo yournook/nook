@@ -3,20 +3,20 @@
   Projects           │limiting to the lo… every check passed, but Specs ar… 12m
                      │ API client from t… every check passed, but lint: pa… 50m
   1  shop ▾          │rash when the conf… the task changed nothing           1h
-     ?8  ▸5  ·1  ✓3  │counts never confi… every check passed, but high ris…  2h
-        ╭─ Project app ──────────────────────────────────────────── ✕ ─╮    25m
-▌   11 a│ name     app                                                 │     1h
-▌      ?│ folder   /code/app                                           │
-        │                                                              │     0s
-   ●12 a│ group    find one or name a new one                          │    21m
-       ?│          ✓ shop                                              │     8m
-        │            no group                                          │     1m
-  2  web│ A project is in one group at most. Its board shows the tasks │
-     ✓1 │ of its projects together.                                    │     1m
-        │                                                              │
-  3  doc│  enter save   esc cancel   ↑ ↓  choose    tab  name          │     5h
-     no ╰──────────────────────────────────────────────────────────────╯     1d
-                     │
+     ?8 ╭─ Project app ──────────────────────────────────────────── ✕ ─╮is…  2h
+        │ name     app                                                 │    25m
+▌   11 a│ folder   /code/app                                           │     1h
+▌      ?│ disk     41.3 GB in 8 worktrees, up to 38 GB can go, 1 not   │
+        │          fully measured, the oldest 3h ago                   │     0s
+   ●12 a│                                                              │    21m
+       ?│ group    find one or name a new one                          │     8m
+        │          ✓ shop                                              │     1m
+  2  web│            no group                                          │
+     ✓1 │ A project is in one group at most. Its board shows the tasks │     1m
+        │ of its projects together.                                    │
+  3  doc│                                                              │     5h
+     no │  enter save   esc cancel   ↑ ↓  choose    tab  name          │     1d
+        ╰──────────────────────────────────────────────────────────────╯
                      │
                      │
                      │
@@ -80,34 +80,27 @@
 5:4-4 reversed
 5:5-6 bold | reversed
 5:7-7 reversed
-5:13-14 dim
-5:21-21 bold
-5:22-27 dim
-5:29-33 dim
-5:35-40 dim
-5:42-46 dim
-5:48-52 dim
-5:54-60 dim
-5:62-64 dim
-5:66-69 dim
-5:71-74 dim
+5:8-9 bold
+5:11-17 bold
+5:19-21 bold
+5:23-66 bold
+5:68-68 bold
+5:70-71 bold
+5:72-74 dim
 5:77-78 dim
-6:8-9 bold
-6:11-17 bold
-6:19-21 bold
-6:23-66 bold
-6:68-68 bold
-6:70-71 bold
+6:8-8 bold
+6:71-71 bold
 6:76-78 dim
 7:0-0 bold
 7:4-5 dim
 7:7-8 bold
+7:10-15 dim
 7:71-71 bold
 7:77-78 dim
 8:0-0 bold
 8:7-7 bold | reversed
 8:8-8 bold
-8:10-15 dim
+8:10-13 dim
 8:71-71 bold
 9:8-8 bold
 9:71-71 bold
@@ -115,23 +108,23 @@
 10:3-3 bold
 10:4-5 dim
 10:8-8 bold
-10:19-22 dim
-10:24-26 dim
-10:28-29 dim
-10:31-34 dim
-10:36-36 dim
-10:38-40 dim
-10:42-44 dim
 10:71-71 bold
 10:76-78 dim
 11:6-6 reversed
 11:7-7 bold | reversed
 11:8-8 bold
-11:19-19 bold
-11:21-24 bold
+11:19-22 dim
+11:24-26 dim
+11:28-29 dim
+11:31-34 dim
+11:36-36 dim
+11:38-40 dim
+11:42-44 dim
 11:71-71 bold
 11:77-78 dim
 12:8-8 bold
+12:19-19 bold
+12:21-24 bold
 12:71-71 bold
 12:77-78 dim
 13:2-2 dim
@@ -144,23 +137,24 @@
 15:71-71 bold
 16:2-2 dim
 16:8-8 bold
-16:10-10 reversed
-16:11-15 bold | reversed
-16:16-16 reversed
-16:17-20 bold | reversed
-16:21-21 reversed
-16:24-26 bold
-16:37-37 dim
-16:39-39 dim
-16:42-47 dim
-16:52-54 dim
-16:57-60 dim
 16:71-71 bold
 16:77-78 dim
 17:5-6 dim
-17:8-71 bold
+17:8-8 bold
+17:10-10 reversed
+17:11-15 bold | reversed
+17:16-16 reversed
+17:17-20 bold | reversed
+17:21-21 reversed
+17:24-26 bold
+17:37-37 dim
+17:39-39 dim
+17:42-47 dim
+17:52-54 dim
+17:57-60 dim
+17:71-71 bold
 17:77-78 dim
-18:21-21 bold
+18:8-71 bold
 19:21-21 bold
 20:21-21 bold
 21:21-21 bold

@@ -7,8 +7,13 @@
 //! the pipe is open, something of the step still runs. A program that closes the
 //! descriptors that it does not know is not noticed. The details are in
 //! `docs/platform-behavior.md`, section 16.
+//!
+//! The pipe has a [mark](Trace::mark) that no other file has. It is recorded with the process group of
+//! the step. So a process is known as one of the step also once the daemon is gone, and with it the
+//! read end.
 
 pub(crate) mod event;
+pub(crate) mod group;
 #[cfg(not(target_os = "linux"))]
 mod macos;
 pub(crate) mod recorded;
@@ -22,7 +27,9 @@ use nook_agent::text::cut;
 use rustix::io::ioctl_fionbio;
 
 #[cfg(not(target_os = "linux"))]
-use self::macos::holders;
+pub(crate) use self::macos::trace_pipe;
+#[cfg(not(target_os = "linux"))]
+use self::macos::{holders, mark_of};
 use crate::event::LeftProcess;
 
 /// How many characters of a command are kept. An agent can have a whole prompt in it.
@@ -38,6 +45,14 @@ impl Trace {
         Ok(Self(reader))
     }
 
+    /// What tells the pipe from every other file of this boot, in the words of the system. Both ends
+    /// have it. `None` if the system does not say it.
+    pub(crate) fn mark(&self) -> Option<String> {
+        mark_of(&self.0)
+            .inspect_err(|error| tracing::warn!(%error, "what a step starts has no mark"))
+            .ok()
+    }
+
     /// Whether a process still has the write end.
     fn is_open(&self) -> bool {
         // Nobody should write to the pipe. If something did, the first read empties it.
@@ -51,7 +66,8 @@ impl Trace {
         if !self.is_open() {
             return None;
         }
-        let mut processes = holders(&self.0).await.unwrap_or_else(|error| {
+        let processes = async { holders(mark_of(&self.0)?).await };
+        let mut processes = processes.await.unwrap_or_else(|error| {
             tracing::warn!(%error, "could not find the processes that a step left");
             Vec::new()
         });
@@ -63,30 +79,60 @@ impl Trace {
     }
 }
 
-/// The processes that have the other end of `pipe`.
+/// The mark of `pipe`: the name to which both ends lead, which has the inode.
 #[cfg(target_os = "linux")]
-async fn holders(pipe: &PipeReader) -> io::Result<Vec<LeftProcess>> {
-    use std::fs;
+fn mark_of(pipe: &PipeReader) -> io::Result<String> {
     use std::os::fd::AsRawFd as _;
 
-    // Both ends lead to the same name, which has the inode.
-    let name = fs::read_link(format!("/proc/self/fd/{}", pipe.as_raw_fd()))?;
+    let name = std::fs::read_link(format!("/proc/self/fd/{}", pipe.as_raw_fd()))?;
+    let name = name.into_os_string().into_string();
+    name.map_err(|name| io::Error::other(format!("a pipe has the name {}", name.display())))
+}
+
+/// The other processes that have the pipe with this `mark`.
+#[cfg(target_os = "linux")]
+async fn holders(mark: String) -> io::Result<Vec<LeftProcess>> {
     let find = move || -> io::Result<Vec<LeftProcess>> {
-        let has_pipe = |id: i32| {
-            // The files of a process of another user cannot be read.
-            fs::read_dir(format!("/proc/{id}/fd")).is_ok_and(|files| {
-                let mut files = files.flatten();
-                files.any(|file| fs::read_link(file.path()).is_ok_and(|to| to == name))
-            })
-        };
         let ids = crate::supervisor::process_ids()?.into_iter();
         let others = ids.filter(|id| id.cast_unsigned() != std::process::id());
-        let left = others.filter(|&id| has_pipe(id)).filter_map(process);
-        Ok(left.collect())
+        // The files of a process of another user cannot be read.
+        let left = others.filter(|&id| has_mark(id, &mark).unwrap_or(false));
+        Ok(left.filter_map(process).collect())
     };
     tokio::task::spawn_blocking(find)
         .await
         .expect("looking for processes does not panic")
+}
+
+/// Whether one of the processes `ids` has the pipe with this `mark`.
+///
+/// Fails if none is known to have it and the files of one cannot be read.
+#[cfg(target_os = "linux")]
+fn is_held(ids: &[u32], mark: &str) -> io::Result<bool> {
+    let mut failed = None;
+    for id in ids {
+        match has_mark(id.cast_signed(), mark) {
+            Ok(true) => return Ok(true),
+            Ok(false) => {}
+            Err(error) => failed = Some(error),
+        }
+    }
+    failed.map_or(Ok(false), Err)
+}
+
+/// Whether the process `id` has the pipe with this `mark`. One that has exited has none.
+#[cfg(target_os = "linux")]
+fn has_mark(id: i32, mark: &str) -> io::Result<bool> {
+    use std::fs;
+
+    let files = match fs::read_dir(format!("/proc/{id}/fd")) {
+        Ok(files) => files,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(false),
+        Err(error) => return Err(error),
+    };
+    // One that is closed meanwhile was not the pipe, which nothing closes that is left.
+    let mut names = files.flatten().map(|file| fs::read_link(file.path()));
+    Ok(names.any(|name| name.is_ok_and(|name| name.as_os_str() == mark)))
 }
 
 /// The process with this ID, unless it has exited.

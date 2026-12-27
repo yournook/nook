@@ -16,7 +16,7 @@ use nook_core::queue::{Priority, PrioritySource};
 use nook_core::retry::auto::AutoRetries;
 use nook_core::status::{AgentReport, CheckReport, Operations, StepLog, TaskDetails};
 use nook_core::subscription::Slots;
-use nook_core::task::{Task, TaskId, TaskState};
+use nook_core::task::{Task, TaskId, TaskState, Worktrees};
 use nook_core::transition::transitions;
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
@@ -46,6 +46,7 @@ mod closing;
 mod daemon;
 mod design;
 mod dialogs;
+mod disk;
 mod earlier;
 mod fix;
 mod gate;
@@ -189,6 +190,7 @@ pub(crate) fn task(id: u64, state: TaskState, reason: &str, seconds: u64) -> Tas
         no_room: None,
         queue_hold: None,
         rule_put_off: None,
+        worktrees: Worktrees::default(),
     }
 }
 
@@ -436,6 +438,8 @@ pub(crate) fn results(overview: &Task) -> Results {
         left_running: Vec::new(),
         pulled: Vec::new(),
         made_by_setup: Vec::new(),
+        disk: None,
+        kept_output: Vec::new(),
         logs: vec![log("setup", "setup", true), log("agent", "agent", true)],
     };
     Results {

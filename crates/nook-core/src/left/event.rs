@@ -27,7 +27,9 @@ pub struct LeftProcess {
     /// Its program and arguments, cut off if they are long.
     pub command: String,
     /// When it started, in the words of the system. Together with the ID, it tells the process
-    /// from a later one. An older version of Nook did not record it.
+    /// from a later one, so without it nothing takes the process for one of the task. `None` if it may
+    /// be another program, which happens [after a crash](crate::recovery), or if an older version of
+    /// Nook recorded it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub started: Option<String>,
 }

@@ -1,0 +1,273 @@
+ nook app  ? help                   6 need you  4/4 running  1 queued  3 closed
+ ┏━ ✓  Use the new logger in the mailer ━━━━━━━━━━━━━━━ task 11 · 5h ━ ? ━ ✕ ━┓
+ ┃ ✓ agent ─ ✓ gates ─ - you ─ · PR                      next: a pull request ┃
+ ┃ ✓ ready  every check passed                                 tab next task  ┃
+ ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
+ ┃│   ✓ test                                                            2.3s │┃
+ ┃│ commits  1                                                               │┃
+ ┃│   ccccccc Use the new logger                                             │┃
+ ┃│ changes  1 file                                                          │┃
+ ┃│   src/mailer.rs                                                   +12 -5 │┃
+ ┃│ disk                                                                     │┃
+ ┃│ ▸ 6.1 GB, up to 5.8 GB can go                                     3m ago │┃
+ ┃╰────────────────────────────────────────────────────────── ↑ 3  ↓ 3 more ─╯┃
+ ┃╭─ what the worktree takes on the disk ────────────────────────────────────╮┃
+ ┃│ 6.1 GB, up to 5.8 GB can go                                              │┃
+ ┃│                                                                          │┃
+ ┃│ This is what the files take on the disk. What can go is what [worktree]  │┃
+ ┃│ reclaim names, and Nook removes it by itself when nobody has used the    │┃
+ ┃│ task for a while. The files can be clones of others, such as those of a  │┃
+ ┃╰─────────────────────────────────────────────────────────────── 1-3 of 5 ─╯┃
+ ┃                                                                            ┃
+ ┃  space keys   q close   p pull request   i talk   D drop   t resume        ┃
+ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  space keys   enter open   p pull request   i talk   D drop   t resume
+--- styles
+0:0-0 on #1c1c2b
+0:1-4 #5b4e74 on #1c1c2b bold
+0:5-5 on #1c1c2b
+0:6-8 #5b5e73 on #1c1c2b bold
+0:9-9 on #1c1c2b
+0:10-10 on #252536
+0:11-11 #6b635b on #252536 bold
+0:12-12 on #252536
+0:13-16 #5b5e73 on #252536
+0:17-17 on #252536
+0:18-34 on #1c1c2b
+0:35-35 on #6b635b
+0:36-36 #191927 on #6b635b bold
+0:37-37 on #6b635b
+0:38-41 #191927 on #6b635b bold
+0:42-42 on #6b635b
+0:43-45 #191927 on #6b635b bold
+0:46-46 on #6b635b
+0:47-47 on #1c1c2b
+0:48-50 hover on #1c1c2b
+0:51-51 on #1c1c2b
+0:52-58 hover on #1c1c2b
+0:59-60 on #1c1c2b
+0:61-61 hover on #1c1c2b
+0:62-62 on #1c1c2b
+0:63-68 hover on #1c1c2b
+0:69-70 on #1c1c2b
+0:71-71 hover on #1c1c2b
+0:72-72 on #1c1c2b
+0:73-78 hover on #1c1c2b
+0:79-79 on #1c1c2b
+1:1-2 green
+1:4-4 green bold
+1:7-9 green bold
+1:11-13 green bold
+1:15-17 green bold
+1:19-24 green bold
+1:26-27 green bold
+1:29-31 green bold
+1:33-38 green bold
+1:40-54 green
+1:56-59 dim
+1:61-62 dim
+1:64-64 dim
+1:66-67 dim
+1:69-69 green
+1:70-70 on surface
+1:71-71 yellow on surface bold
+1:72-72 on surface
+1:73-73 green
+1:74-74 on surface
+1:75-75 on surface bold
+1:76-76 on surface
+1:77-78 green
+2:1-1 green
+2:3-3 green
+2:5-9 green
+2:11-11 line
+2:13-13 green
+2:15-19 green
+2:21-21 line
+2:23-23 dim
+2:25-27 dim
+2:29-29 line
+2:31-31 dim
+2:33-34 dim
+2:57-61 dim
+2:63-63 dim
+2:65-68 dim
+2:70-76 dim
+2:78-78 green
+3:1-1 green
+3:2-2 on panel
+3:3-3 green on panel bold
+3:4-4 on panel
+3:5-9 green on panel bold
+3:10-61 on panel
+3:62-62 on surface
+3:63-65 yellow on surface bold
+3:66-76 on surface
+3:77-77 on panel
+3:78-78 green
+4:1-3 green
+4:5-8 green bold
+4:10-78 green
+5:1-2 green
+5:6-6 green bold
+5:72-75 dim
+5:77-78 green
+6:1-2 green
+6:4-10 blue bold
+6:13-13 blue bold
+6:77-78 green
+7:1-2 green
+7:77-78 green
+8:1-2 green
+8:4-10 blue bold
+8:13-13 blue bold
+8:15-18 blue bold
+8:77-78 green
+9:1-2 green
+9:70-72 dim
+9:74-75 dim
+9:77-78 green
+10:1-2 green
+10:4-7 blue bold
+10:77-78 green
+11:1-2 green
+11:3-3 on surface
+11:4-4 blue on surface
+11:5-5 on surface
+11:6-8 on surface bold
+11:9-9 on surface
+11:10-12 on surface bold
+11:13-13 on surface
+11:14-15 on surface bold
+11:16-16 on surface
+11:17-18 on surface bold
+11:19-19 on surface
+11:20-22 on surface bold
+11:23-23 on surface
+11:24-25 on surface bold
+11:26-26 on surface
+11:27-29 on surface bold
+11:30-30 on surface
+11:31-32 on surface bold
+11:33-69 on surface
+11:70-71 dim on surface
+11:72-72 on surface
+11:73-75 dim on surface
+11:76-76 on surface
+11:77-78 green
+12:1-60 green
+12:62-62 dim
+12:64-64 dim
+12:67-67 dim
+12:69-69 dim
+12:71-74 dim
+12:76-78 green
+13:1-1 green
+13:2-3 line
+13:5-8 blue bold
+13:10-12 blue bold
+13:14-21 blue bold
+13:23-27 blue bold
+13:29-30 blue bold
+13:32-34 blue bold
+13:36-39 blue bold
+13:41-77 line
+13:78-78 green
+14:1-1 green
+14:2-2 line
+14:77-77 line
+14:78-78 green
+15:1-1 green
+15:2-2 line
+15:77-77 line
+15:78-78 green
+16:0-0 on #252536
+16:1-1 green
+16:2-2 line
+16:77-77 line
+16:78-78 green
+16:79-79 on #252536
+17:1-1 green
+17:2-2 line
+17:77-77 line
+17:78-78 green
+18:1-1 green
+18:2-2 line
+18:77-77 line
+18:78-78 green
+19:1-1 green
+19:2-65 line
+19:67-69 dim
+19:71-72 dim
+19:74-74 dim
+19:76-77 line
+19:78-78 green
+20:1-1 green
+20:78-78 green
+21:1-1 green
+21:2-2 on panel
+21:3-3 on surface
+21:4-8 yellow on surface bold
+21:9-14 on surface
+21:15-15 on panel
+21:16-16 on surface
+21:17-17 yellow on surface bold
+21:18-24 on surface
+21:25-25 on panel
+21:26-26 on surface
+21:27-27 yellow on surface bold
+21:28-41 on surface
+21:42-42 on panel
+21:43-43 on surface
+21:44-44 yellow on surface bold
+21:45-50 on surface
+21:51-51 on panel
+21:52-52 on surface
+21:53-53 yellow on surface bold
+21:54-59 on surface
+21:60-60 on panel
+21:61-61 on surface
+21:62-62 yellow on surface bold
+21:63-70 on surface
+21:71-77 on panel
+21:78-78 green
+22:1-78 green
+23:0-0 on #1c1c2b
+23:1-1 on #252536
+23:2-6 #6b635b on #252536 bold
+23:7-7 on #252536
+23:8-11 #5b5e73 on #252536
+23:12-12 on #252536
+23:13-13 on #1c1c2b
+23:14-14 on #252536
+23:15-19 #6b635b on #252536 bold
+23:20-20 on #252536
+23:21-24 #5b5e73 on #252536
+23:25-25 on #252536
+23:26-26 on #1c1c2b
+23:27-27 on #252536
+23:28-28 #6b635b on #252536 bold
+23:29-29 on #252536
+23:30-33 #5b5e73 on #252536
+23:34-34 on #252536
+23:35-41 #5b5e73 on #252536
+23:42-42 on #252536
+23:43-43 on #1c1c2b
+23:44-44 on #252536
+23:45-45 #6b635b on #252536 bold
+23:46-46 on #252536
+23:47-50 #5b5e73 on #252536
+23:51-51 on #252536
+23:52-52 on #1c1c2b
+23:53-53 on #252536
+23:54-54 #6b635b on #252536 bold
+23:55-55 on #252536
+23:56-59 #5b5e73 on #252536
+23:60-60 on #252536
+23:61-61 on #1c1c2b
+23:62-62 on #252536
+23:63-63 #6b635b on #252536 bold
+23:64-64 on #252536
+23:65-70 #5b5e73 on #252536
+23:71-71 on #252536
+23:72-79 on #1c1c2b

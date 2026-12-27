@@ -363,7 +363,7 @@ async fn output_that_was_moved_out_but_not_deleted_goes_the_next_time() {
     }
     // As a daemon leaves it that was killed right after it had moved the output.
     let temporary = app.nook.task_tmp(&app.project, task.id);
-    let moved = temporary.join(".nook-reclaimed/0");
+    let moved = temporary.join(".nook-reclaimed-0/0.cleared");
     fs::create_dir_all(&moved).unwrap();
     fs::write(moved.join("built"), "x").unwrap();
     fs::write(temporary.join("other"), "x").unwrap();
@@ -379,6 +379,31 @@ async fn output_that_was_moved_out_but_not_deleted_goes_the_next_time() {
     app.reclaim_at(task.state_since + AFTER_PASSED).await;
     assert!(!moved.exists());
     assert!(!Trash::is_left(&temporary));
+}
+
+/// The daemon was killed before it knew whether somebody needs what it had moved out.
+#[tokio::test]
+async fn output_that_nobody_decided_about_stays_and_the_task_says_where() {
+    let app = App::that_builds();
+    let task = app.run("pass").await;
+    let temporary = app.nook.task_tmp(&app.project, task.id);
+    let repository = "0/tool/.git/objects";
+    fs::create_dir_all(temporary.join(".nook-reclaimed-0").join(repository)).unwrap();
+
+    app.reclaim_at(task.state_since + AFTER_PASSED).await;
+
+    assert!(!task.worktree.join("out").exists(), "the rest goes");
+    let details = app.scheduler.task_details(&app.project, task.id);
+    let [place] = &details.await.unwrap().kept_output[..] else {
+        panic!("one was kept");
+    };
+    assert!(place.join("tool/.git/objects").exists());
+    app.scheduler
+        .clean(app.project.clone(), task.id)
+        .await
+        .unwrap();
+    assert!(!temporary.exists());
+    assert!(place.join("tool/.git/objects").exists());
 }
 
 /// The daemon makes a worktree and then records that, so it can be killed in between.
@@ -417,7 +442,7 @@ async fn nothing_goes_from_a_worktree_that_became_one_of_another_repository() {
     let app = App::that_builds();
     let task = app.run("pass").await;
     let moved = app.nook.task_tmp(&app.project, task.id);
-    let moved = moved.join(".nook-reclaimed/0");
+    let moved = moved.join(".nook-reclaimed-0/0.cleared");
     fs::create_dir_all(&moved).unwrap();
     let pointer = task.worktree.join(".git");
     fs::remove_file(&pointer).unwrap();

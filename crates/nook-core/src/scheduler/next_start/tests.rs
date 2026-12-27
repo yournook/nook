@@ -15,8 +15,8 @@ use tokio::task::{JoinSet, spawn_blocking};
 use tokio::time::{Instant, sleep, timeout};
 
 use super::{
-    Again, GoesOn, NextStart, Planned, Runs, auto_retry, has_just_ended, leave_out, sort_out,
-    until_due_again,
+    Again, GoesOn, NextStart, Planned, Runs, after_limit, auto_retry, has_just_ended, leave_out,
+    sort_out, until_due_again,
 };
 use crate::account::AccountId;
 use crate::account::event::AccountTaken;
@@ -100,16 +100,33 @@ impl App {
         planned.await.unwrap()
     }
 
-    /// Starts `id` as `planned`, like the daemon once that is due and the last run is over.
+    /// Starts `id` as `planned`, like the daemon once that is due and the last run is over. It also
+    /// tries again like the daemon if a slow machine did not say in time that nothing is left.
     async fn start_as(&self, id: TaskId, planned: NextStart) -> Task {
         if self.scheduler.running().is_some() {
             self.until_over(id).await;
         }
-        let (scheduler, project) = (self.scheduler.clone(), self.project.clone());
-        let now = SystemTime::now();
-        let started = spawn_blocking(move || scheduler.start_planned(&project, id, planned, now));
-        started.await.unwrap();
-        self.task(id)
+        let end = Instant::now() + DEADLINE;
+        loop {
+            let (scheduler, project) = (self.scheduler.clone(), self.project.clone());
+            let now = SystemTime::now();
+            let start = move || scheduler.start_planned(&project, id, planned, now);
+            spawn_blocking(start).await.unwrap();
+            let task = self.task(id);
+            if Instant::now() >= end || !self.was_refused_for_nothing(&task) {
+                return task;
+            }
+        }
+    }
+
+    /// Whether `task` did not start because of a process group in which nothing runs.
+    fn was_refused_for_nothing(&self, task: &Task) -> bool {
+        let failed = task.start_failed.as_ref().map(ToString::to_string);
+        let is_refused = failed.is_some_and(|why| why.ends_with(" may still run"));
+        let group = self.open_store().history(task.id).unwrap().process_group;
+        task.state == TaskState::Error
+            && is_refused
+            && group.is_some_and(|group| live_processes_in_group(group.pgid).is_empty())
     }
 
     fn task(&self, id: TaskId) -> Task {

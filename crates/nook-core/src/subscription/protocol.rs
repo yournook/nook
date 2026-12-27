@@ -53,6 +53,7 @@ pub(crate) mod samples {
     use crate::activity::Activity;
     use crate::check::event::samples::sample_waiting;
     use crate::dependency::Holder;
+    use crate::disk_use::samples::sample_worktrees_disk;
     use crate::earlier::Earlier;
     use crate::earlier::event::samples::sample_conflict;
     use crate::event::CheckStarted;
@@ -72,7 +73,7 @@ pub(crate) mod samples {
     use crate::retry::auto::samples::sample_retries;
     use crate::subscription::Slots;
     use crate::task::event::samples::sample_limit;
-    use crate::task::{BeforeResume, LimitStop, Task, TaskId, TaskState};
+    use crate::task::{BeforeResume, LimitStop, Task, TaskId, TaskState, Worktrees};
 
     fn sample_activity() -> Activity {
         Activity {
@@ -154,6 +155,7 @@ pub(crate) mod samples {
             no_room: None,
             queue_hold: None,
             rule_put_off: None,
+            worktrees: Worktrees::default(),
         }
     }
 
@@ -209,6 +211,7 @@ pub(crate) mod samples {
                     why: "Nook could not drop the task yet, and tries again".to_owned(),
                 }],
             },
+            Response::WorktreesDisk(sample_worktrees_disk()),
         ]
     }
 

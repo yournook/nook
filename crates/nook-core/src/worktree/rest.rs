@@ -4,7 +4,7 @@
 //! Nook can, but nobody can delete a file with the flag `uchg` of macOS. The worktree is gone for
 //! Git all the same, so nothing would come of failing: the next try would not find it.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use crate::Error;
 use crate::delete::Deletion;
@@ -49,6 +49,18 @@ pub(crate) fn delete(dir: &Path, keeper: Option<Keeper<'_>>) -> Option<String> {
     }
 }
 
+/// Names the `places` from [`task_dir::settle`] for the user, if there are any.
+pub(super) fn kept(places: &[PathBuf]) -> Option<String> {
+    let places: Vec<_> = places.iter().map(|place| place.to_string_lossy()).collect();
+    (!places.is_empty()).then(|| {
+        format!(
+            "{LEFT}{}: it moved this out of the worktree and cannot tell whether you need it, so \
+             move what you need to another place, and delete the rest",
+            places.join(", ")
+        )
+    })
+}
+
 /// Deletes `moved`, to which [`task_dir::take_in`] moved a directory, as [`delete`] does.
 pub(super) fn delete_moved(moved: &Path) -> Option<String> {
     delete_here(moved).map(|left| format!("{left}; it tries again later"))
@@ -59,3 +71,6 @@ fn delete_here(dir: &Path) -> Option<String> {
     deletion.delete(dir);
     deletion.left().map(|left| format!("{LEFT}{left}"))
 }
+
+#[cfg(test)]
+mod tests;

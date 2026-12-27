@@ -15,6 +15,7 @@ use crate::account::DEFAULT;
 use crate::activity::Activity;
 use crate::config::OnFail;
 use crate::dependency::{Blocker, Holder};
+use crate::disk_use::DiskUse;
 use crate::during::GatesDuring;
 use crate::event::{
     AccountUsed, AgentExtended, AgentNote, CheckOutcome, CheckResult, CheckWaiting, Decision,
@@ -221,6 +222,16 @@ pub struct TaskDetails {
     pub pulled: Vec<RefChange>,
     /// What the setup made and Git does not ignore, which is left out of the commit.
     pub made_by_setup: Vec<MadeEntry>,
+    /// What the worktree took on the disk when it was measured last. `None` if it was not yet, or if
+    /// it is gone. Only the [scheduler](crate::scheduler::Scheduler::task_details) knows it.
+    #[serde(default)]
+    pub disk: Option<DiskUse>,
+    /// Where the things are that Nook has moved out of the worktree to delete them, and then did
+    /// not delete, because it could not tell whether somebody needs them. Nook never deletes them.
+    /// They are in here until a person has moved them away or deleted them. Only the
+    /// [scheduler](crate::scheduler::Scheduler::task_details) knows them.
+    #[serde(default)]
+    pub kept_output: Vec<PathBuf>,
     /// The logs that exist in every run, in the order the steps ran.
     pub logs: Vec<StepLog>,
     /// When the last gate of `logs` began, if it has not ended. Some file systems do not know
@@ -535,10 +546,17 @@ pub struct LeftRunning {
 
 impl LeftRunning {
     /// Adds this to `steps`, which has one entry for each step. Two setups of one run are one
-    /// step, and so are two teardowns.
+    /// step, and so are two teardowns. A daemon that was killed while it started can have recorded
+    /// the same processes as the next one.
     pub(crate) fn add_to(self, steps: &mut Vec<Self>) {
         match steps.iter_mut().find(|earlier| earlier.step == self.step) {
-            Some(earlier) => earlier.processes.extend(self.processes),
+            Some(earlier) => {
+                for process in self.processes {
+                    if !earlier.processes.contains(&process) {
+                        earlier.processes.push(process);
+                    }
+                }
+            }
             None => steps.push(self),
         }
     }
@@ -683,6 +701,8 @@ pub(crate) fn describe(task: Task, logs: &Path, history: History) -> TaskDetails
         pulled,
         made_by_setup: { history.placed.and_then(|placed| placed.made) }
             .map_or_default(|made| made.entries),
+        disk: None,
+        kept_output: Vec::new(),
         gate_runs_since: gate_runs_since(&logs),
         logs,
     }

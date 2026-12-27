@@ -207,6 +207,28 @@ fn a_command_with_no_daemon_starts_exactly_one() {
     assert_handshake_welcomes(&home);
 }
 
+/// An agent that runs `nook` has the `TMPDIR` of its task, which goes with the task.
+#[test]
+fn a_daemon_does_not_keep_the_directory_for_temporary_files_of_who_started_it() {
+    let home = TempHome::new();
+    let _stop = StopDaemon(&home);
+    let temporary = home.path().join("of-a-task");
+
+    let started = nook_start(&home).env("TMPDIR", &temporary).output();
+
+    let started = started.expect("nook should run");
+    assert!(started.status.success(), "{}", stderr_of(&started));
+    let pid = pid_in_lock(&home).expect("the lock file should hold a pid");
+    let mut ps = home.command("ps");
+    ps.args(["eww", "-p", &pid.as_raw_nonzero().to_string()]);
+    let shown = ps.output().expect("ps should run").stdout;
+    let shown = String::from_utf8_lossy(&shown);
+    let of_the_home = format!("HOME={}", home.path().display());
+    // What is shown can have secrets of whoever runs the tests.
+    assert!(shown.contains(&of_the_home), "ps shows the environment");
+    assert!(!shown.contains("TMPDIR="));
+}
+
 #[test]
 fn a_socket_file_with_no_listener_is_replaced() {
     let home = TempHome::new();

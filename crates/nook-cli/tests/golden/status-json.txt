@@ -445,7 +445,15 @@ $ nook status --json
     "reason": "all 3 slots are in use"
   },
   "issues": null,
-  "stop": null
+  "stop": null,
+  "disk": {
+    "worktrees": 15,
+    "incomplete": 15,
+    "bytes": 0,
+    "reclaimable_bytes": 0,
+    "reclaimable_unknown": 0,
+    "oldest_measured_at_ms": null
+  }
 }
 
 $ nook status 1 --json
@@ -550,6 +558,8 @@ $ nook status 1 --json
     "left_running": [],
     "pulled": [],
     "made_by_setup": [],
+    "disk": null,
+    "kept_output": [],
     "logs": []
   }
 }
@@ -643,6 +653,8 @@ $ nook status 2 --json
     "left_running": [],
     "pulled": [],
     "made_by_setup": [],
+    "disk": null,
+    "kept_output": [],
     "logs": [
       {
         "step": "setup",
@@ -751,6 +763,8 @@ $ nook status 3 --json
     "left_running": [],
     "pulled": [],
     "made_by_setup": [],
+    "disk": null,
+    "kept_output": [],
     "logs": [
       {
         "step": "setup",
@@ -894,6 +908,8 @@ $ nook status 4 --json
     "left_running": [],
     "pulled": [],
     "made_by_setup": [],
+    "disk": null,
+    "kept_output": [],
     "logs": [
       {
         "step": "agent",
@@ -1041,6 +1057,8 @@ $ nook status 5 --json
     "left_running": [],
     "pulled": [],
     "made_by_setup": [],
+    "disk": null,
+    "kept_output": [],
     "logs": [
       {
         "step": "agent",
@@ -1223,6 +1241,8 @@ $ nook status 6 --json
     "left_running": [],
     "pulled": [],
     "made_by_setup": [],
+    "disk": null,
+    "kept_output": [],
     "logs": [
       {
         "step": "setup",
@@ -1365,6 +1385,8 @@ $ nook status 7 --json
     "left_running": [],
     "pulled": [],
     "made_by_setup": [],
+    "disk": null,
+    "kept_output": [],
     "logs": [
       {
         "step": "setup",
@@ -1486,6 +1508,8 @@ $ nook status 8 --json
     "left_running": [],
     "pulled": [],
     "made_by_setup": [],
+    "disk": null,
+    "kept_output": [],
     "logs": [
       {
         "step": "agent",
@@ -1687,6 +1711,8 @@ $ nook status 9 --json
     "left_running": [],
     "pulled": [],
     "made_by_setup": [],
+    "disk": null,
+    "kept_output": [],
     "logs": [
       {
         "step": "agent",
@@ -1901,6 +1927,8 @@ $ nook status 10 --json
     "left_running": [],
     "pulled": [],
     "made_by_setup": [],
+    "disk": null,
+    "kept_output": [],
     "logs": [
       {
         "step": "agent",
@@ -2115,6 +2143,8 @@ $ nook status 11 --json
     "left_running": [],
     "pulled": [],
     "made_by_setup": [],
+    "disk": null,
+    "kept_output": [],
     "logs": [
       {
         "step": "agent",
@@ -2280,6 +2310,8 @@ $ nook status 12 --json
     "left_running": [],
     "pulled": [],
     "made_by_setup": [],
+    "disk": null,
+    "kept_output": [],
     "logs": [
       {
         "step": "agent",
@@ -2459,6 +2491,8 @@ $ nook status 13 --json
     "left_running": [],
     "pulled": [],
     "made_by_setup": [],
+    "disk": null,
+    "kept_output": [],
     "logs": [
       {
         "step": "agent",
@@ -2654,6 +2688,8 @@ $ nook status 14 --json
     "left_running": [],
     "pulled": [],
     "made_by_setup": [],
+    "disk": null,
+    "kept_output": [],
     "logs": []
   }
 }
@@ -2829,6 +2865,8 @@ $ nook status 15 --json
     "left_running": [],
     "pulled": [],
     "made_by_setup": [],
+    "disk": null,
+    "kept_output": [],
     "logs": []
   }
 }
@@ -2976,6 +3014,8 @@ $ nook status 16 --json
     "left_running": [],
     "pulled": [],
     "made_by_setup": [],
+    "disk": null,
+    "kept_output": [],
     "logs": [
       {
         "step": "agent",
@@ -3140,6 +3180,8 @@ $ nook status 17 --json
     "left_running": [],
     "pulled": [],
     "made_by_setup": [],
+    "disk": null,
+    "kept_output": [],
     "logs": [
       {
         "step": "agent",
@@ -3309,6 +3351,8 @@ $ nook status 18 --json
     "left_running": [],
     "pulled": [],
     "made_by_setup": [],
+    "disk": null,
+    "kept_output": [],
     "logs": [
       {
         "step": "agent",
@@ -3494,6 +3538,8 @@ $ nook status 19 --json
     "left_running": [],
     "pulled": [],
     "made_by_setup": [],
+    "disk": null,
+    "kept_output": [],
     "logs": [
       {
         "step": "agent",
@@ -3686,6 +3732,8 @@ $ nook status 20 --json
     "left_running": [],
     "pulled": [],
     "made_by_setup": [],
+    "disk": null,
+    "kept_output": [],
     "logs": [
       {
         "step": "agent",
@@ -3876,12 +3924,18 @@ $ nook status 21 --json
             "pid": 97,
             "command": "node\n\u001b[31mred",
             "started": "Fri Dec 25 09:01:02 2026"
+          },
+          {
+            "pid": 98,
+            "command": "-zsh"
           }
         ]
       }
     ],
     "pulled": [],
     "made_by_setup": [],
+    "disk": null,
+    "kept_output": [],
     "logs": [
       {
         "step": "agent",
@@ -4021,6 +4075,8 @@ $ nook status 22 --json
     "left_running": [],
     "pulled": [],
     "made_by_setup": [],
+    "disk": null,
+    "kept_output": [],
     "logs": []
   }
 }
@@ -4148,6 +4204,8 @@ $ nook status 23 --json
     "left_running": [],
     "pulled": [],
     "made_by_setup": [],
+    "disk": null,
+    "kept_output": [],
     "logs": []
   }
 }

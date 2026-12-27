@@ -139,7 +139,15 @@
   },
   "hints": [
     "the agent \"main\" has no `kind`"
-  ]
+  ],
+  "disk": {
+    "worktrees": 2,
+    "incomplete": 1,
+    "bytes": 6100000000,
+    "reclaimable_bytes": 5800000000,
+    "reclaimable_unknown": 0,
+    "oldest_measured_at_ms": 1700000000123
+  }
 }
 {
   "type": "task_details",
@@ -808,6 +816,15 @@
       "ignore": "/shelf.egg-info/",
       "as_a_whole": false
     }
+  ],
+  "disk": {
+    "bytes": 6100000000,
+    "is_complete": true,
+    "reclaimable_bytes": 5800000000,
+    "measured_at_ms": 1700000000123
+  },
+  "kept_output": [
+    "/n/tmp/app/7.kept/1"
   ],
   "logs": [
     {

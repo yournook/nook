@@ -221,6 +221,15 @@ fn files_with(dir: &Path, text: &str) -> Vec<PathBuf> {
     found
 }
 
+/// Every file of Nook in `home` that has the secret of the sign-in in it. The program that the daemon
+/// keeps there on macOS is no data, and has each word of its own texts in it.
+fn files_with_secret(home: &TempHome) -> Vec<PathBuf> {
+    let nook = home.nook_dir();
+    let mut found = files_with(&nook, "secret");
+    found.retain(|path| *path != nook.join("daemon-nook"));
+    found
+}
+
 /// The names of the accounts of the runs of a task, or `None` for `default`.
 fn accounts_of_runs(details: &Value) -> Vec<Option<&str>> {
     let runs = details["agent_runs"].as_array().expect("it is an array");
@@ -266,7 +275,7 @@ fn an_account_is_added_by_a_sign_in_in_a_home_of_its_own_and_nook_keeps_nothing_
     fixture.nook(&["daemon", "stop"], 0);
     // Only the agent has written it, into its own home.
     let login = home.join(".credentials.json");
-    assert_eq!(files_with(&fixture.home.nook_dir(), "secret"), [login]);
+    assert_eq!(files_with_secret(&fixture.home), [login]);
 }
 
 #[test]
@@ -307,7 +316,7 @@ fn a_sign_in_that_is_cancelled_or_fails_leaves_no_account() {
     }
     fixture.nook(&["daemon", "stop"], 0);
     let none: [PathBuf; 0] = [];
-    assert_eq!(files_with(&fixture.home.nook_dir(), "secret"), none);
+    assert_eq!(files_with_secret(&fixture.home), none);
 }
 
 #[test]

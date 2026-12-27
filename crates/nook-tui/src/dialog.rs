@@ -513,11 +513,17 @@ fn item_line(ui: &mut Ui<'_>, mut row: Rect, item: &Item, chosen: bool) {
         fit(&item.text, room)
     };
     ui.put_linked(&mut row, &text, style, in_text);
-    // What a note says is on the next line, and so is how many tests moved or refs changed.
+    // What a note says is on the next line, and so is how many tests moved or refs changed, or what
+    // did in another repository.
     let is_below = |signal: &&Signal| {
         matches!(
             signal.subject,
-            Some(Subject::Note { .. } | Subject::MovedTests { .. } | Subject::Refs { .. })
+            Some(
+                Subject::Note { .. }
+                    | Subject::MovedTests { .. }
+                    | Subject::Refs { .. }
+                    | Subject::Repository(_)
+            )
         )
     };
     if let Some(signal) = item.signal().filter(|signal| !is_below(signal)) {

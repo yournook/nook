@@ -91,7 +91,7 @@ async fn a_task_that_has_just_ended_is_not_stopped_while_its_controls_are_there(
     let store = app.open_store();
     let id = app.request().await;
     app.end(id).await;
-    let interrupted = app.hang(id);
+    let interruption = app.hang(id);
     let events = store.events(id).unwrap();
 
     let stopped = scheduler.stop(project, id).await;
@@ -100,7 +100,7 @@ async fn a_task_that_has_just_ended_is_not_stopped_while_its_controls_are_there(
         stopped.unwrap_err().to_string(),
         format!("task {id} is error; only a preparing, running, or verifying task can be stopped")
     );
-    assert!(!*interrupted.borrow());
+    assert!(!interruption.is_requested());
     assert_eq!(store.events(id).unwrap(), events);
 }
 
@@ -112,11 +112,11 @@ async fn a_waiting_task_is_cancelled_also_while_its_last_run_lets_go() {
     let stop = app.scheduler.stop_project(name(), None, false);
     stop.await.unwrap();
     let id = app.request().await;
-    let interrupted = app.hang(id);
+    let interruption = app.hang(id);
 
     app.scheduler.interrupt(name(), id).await.unwrap();
 
     let cancelled = app.open_store().task(id).unwrap();
     assert_eq!(cancelled.state, TaskState::Cleaned, "{}", cancelled.reason);
-    assert!(!*interrupted.borrow());
+    assert!(!interruption.is_requested());
 }

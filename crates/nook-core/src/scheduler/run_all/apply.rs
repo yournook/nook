@@ -11,6 +11,7 @@ use crate::event::{Event, Replanned, Rescheduled, StateChanged, TaskCreated};
 use crate::file_plan::{FilePlan, FromFile, GivenFile, Key, Step, What};
 use crate::issue::{Issue, NamedIssue};
 use crate::project::ProjectName;
+use crate::prompt::ensure_fits;
 use crate::protocol::Response;
 use crate::scheduler::Scheduler;
 use crate::task::{Task, TaskId, TaskState};
@@ -222,6 +223,22 @@ impl Apply<'_> {
                 let place = tasks.position(|task| task.name.as_ref() == Some(name))?;
                 Some(self.ids[place])
             }
+        }
+    }
+
+    /// Notes each task that is asked more `then` than an agent can get.
+    pub(super) fn check_prompts(&self, then: &BTreeMap<TaskId, Task>, mistakes: &mut Mistakes) {
+        for (place, id) in self.ids.iter().enumerate() {
+            let step = self.plan.entries[place].1.as_ref();
+            if !step.is_some_and(|step| step.sets(&[Key::Prompt, Key::Issue])) {
+                continue;
+            }
+            let asked = then.get(id).and_then(|task| task.prompt.as_deref());
+            let field = match self.tasks[place].prompt {
+                Some(_) => Field::Prompt,
+                None => Field::Issue,
+            };
+            mistakes.take(place, field, ensure_fits([], asked.unwrap_or_default()));
         }
     }
 

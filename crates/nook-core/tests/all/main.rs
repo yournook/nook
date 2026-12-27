@@ -28,6 +28,8 @@ mod logs;
 mod prepare;
 #[path = "../reach.rs"]
 mod reach;
+#[path = "../reach_compared.rs"]
+mod reach_compared;
 #[path = "../refs.rs"]
 mod refs;
 #[path = "../repository_config.rs"]

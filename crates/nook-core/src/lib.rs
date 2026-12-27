@@ -32,6 +32,7 @@ mod git;
 mod github;
 pub mod hold;
 pub mod init;
+mod interruption;
 pub mod issue;
 mod judgment;
 pub mod launch;

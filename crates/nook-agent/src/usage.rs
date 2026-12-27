@@ -66,9 +66,9 @@ pub struct ReachedLimit {
     pub agent: Kind,
     /// Which one it is.
     pub kind: LimitKind,
-    /// From when on an agent can work again.
-    #[serde(rename = "ends_at_ms", with = "unix_millis")]
-    pub ends_at: SystemTime,
+    /// From when on an agent can work again, or `None` if the agent did not say it.
+    #[serde(rename = "ends_at_ms", with = "maybe_unix_millis")]
+    pub ends_at: Option<SystemTime>,
 }
 
 /// The limits that Nook tells apart.
@@ -81,29 +81,6 @@ pub enum LimitKind {
     Week,
     /// Any other, also one that Nook does not know.
     Other,
-}
-
-/// Stores a time as a whole number of milliseconds since the epoch.
-mod unix_millis {
-    use std::time::SystemTime;
-
-    use jiff::Timestamp;
-    use serde::{Deserialize, Deserializer, Serialize, Serializer, de, ser};
-
-    pub(super) fn serialize<S: Serializer>(
-        time: &SystemTime,
-        serializer: S,
-    ) -> Result<S::Ok, S::Error> {
-        let time = Timestamp::try_from(*time).map_err(ser::Error::custom)?;
-        time.as_millisecond().serialize(serializer)
-    }
-
-    pub(super) fn deserialize<'de, D: Deserializer<'de>>(
-        deserializer: D,
-    ) -> Result<SystemTime, D::Error> {
-        let time = Timestamp::from_millisecond(i64::deserialize(deserializer)?);
-        time.map(Into::into).map_err(de::Error::custom)
-    }
 }
 
 /// Stores a time that may be missing as a whole number of milliseconds since the epoch.
@@ -134,36 +111,4 @@ mod maybe_unix_millis {
 }
 
 #[cfg(test)]
-mod tests {
-    use std::time::{Duration, UNIX_EPOCH};
-
-    use serde_json::json;
-
-    use super::{Limit, LimitKind};
-
-    #[test]
-    fn a_limit_is_over_from_its_time_on_and_reads_back_as_it_was_written() {
-        let at = UNIX_EPOCH + Duration::from_millis(1_700_000_000_123);
-        let limit = |resets_at| Limit {
-            kind: LimitKind::Week,
-            name: "week".to_owned(),
-            percent: 5,
-            resets_at,
-            is_active: true,
-            is_near: false,
-        };
-        assert!(limit(Some(at)).is_over(at));
-        assert!(!limit(Some(at)).is_over(at.checked_sub(Duration::from_millis(1)).unwrap()));
-        assert!(!limit(None).is_over(at));
-
-        for (time, millis) in [
-            (Some(at), json!(1_700_000_000_123_u64)),
-            (None, json!(null)),
-        ] {
-            let written = serde_json::to_value(limit(time)).unwrap();
-            assert_eq!(written["resets_at_ms"], millis);
-            let read: Limit = serde_json::from_value(written).unwrap();
-            assert_eq!(read, limit(time));
-        }
-    }
-}
+mod tests;

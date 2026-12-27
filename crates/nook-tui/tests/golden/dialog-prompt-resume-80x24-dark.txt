@@ -1,0 +1,233 @@
+ nook app  ? help                      nothing needs you  0/4 running  1 queued
+ Queued 1
+ ▌╭─ Add to what task 1 is told when it resumes ───────────────────────── ✕ ─╮m
+  │ Sort the search results                                                  │
+  │                                                                          │
+  │ Nook resumes the task by itself at 11:01, once the usage limit is over.  │
+  │ Its agent then gets your text.                                           │
+  │ The task does not resume earlier. t does that.                           │
+  │ If you resume, retry, or fix the task before that, your text goes with   │
+  │ that run.                                                                │
+  │                                                                          │
+  │  Keep it                                                                 │
+  │                                                                          │
+  │                                                                          │
+  │                                                                          │
+  │                                                                          │
+  │                                                                          │
+  │                                                                          │
+  │                                                                          │
+  │                                                                          │
+  │  enter add   esc cancel   ctrl+j new line                                │
+  ╰──────────────────────────────────────────────────────────────────────────╯
+
+  space keys   enter open   i talk   t resume       claude  ! limit until 11:00
+--- styles
+0:0-0 on panel
+0:1-4 mauve on panel bold
+0:5-5 on panel
+0:6-8 on panel bold
+0:9-9 on panel
+0:10-10 on surface
+0:11-11 yellow on surface bold
+0:12-17 on surface
+0:18-38 on panel
+0:39-45 dim on panel
+0:46-46 on panel
+0:47-51 dim on panel
+0:52-52 on panel
+0:53-55 dim on panel
+0:56-57 on panel
+0:58-60 dim on panel
+0:61-61 on panel
+0:62-68 dim on panel
+0:69-70 on panel
+0:71-71 dim on panel
+0:72-72 on panel
+0:73-78 dim on panel
+0:79-79 on panel
+1:1-6 dim bold
+1:8-8 dim
+2:0-0 on surface
+2:1-1 red on surface
+2:2-3 blue on panel
+2:4-4 on panel
+2:5-7 blue on panel bold
+2:8-8 on panel
+2:9-10 blue on panel bold
+2:11-11 on panel
+2:12-15 blue on panel bold
+2:16-16 on panel
+2:17-20 blue on panel bold
+2:21-21 on panel
+2:22-22 blue on panel bold
+2:23-23 on panel
+2:24-25 blue on panel bold
+2:26-26 on panel
+2:27-30 blue on panel bold
+2:31-31 on panel
+2:32-35 blue on panel bold
+2:36-36 on panel
+2:37-38 blue on panel bold
+2:39-39 on panel
+2:40-46 blue on panel bold
+2:47-47 on panel
+2:48-72 blue on panel
+2:73-73 on surface
+2:74-74 on surface bold
+2:75-75 on surface
+2:76-77 blue on panel
+2:78-78 dim on surface
+2:79-79 on surface
+3:2-2 blue on panel
+3:3-3 on panel
+3:4-7 on panel bold
+3:8-8 on panel
+3:9-11 on panel bold
+3:12-12 on panel
+3:13-18 on panel bold
+3:19-19 on panel
+3:20-26 on panel bold
+3:27-76 on panel
+3:77-77 blue on panel
+4:2-2 blue on panel
+4:3-76 on panel
+4:77-77 blue on panel
+5:2-2 blue on panel
+5:3-76 on panel
+5:77-77 blue on panel
+6:2-2 blue on panel
+6:3-76 on panel
+6:77-77 blue on panel
+7:2-2 blue on panel
+7:3-76 on panel
+7:77-77 blue on panel
+8:2-2 blue on panel
+8:3-3 on panel
+8:4-5 dim on panel
+8:6-6 on panel
+8:7-9 dim on panel
+8:10-10 on panel
+8:11-17 dim on panel
+8:18-18 on panel
+8:19-24 dim on panel
+8:25-25 on panel
+8:26-27 dim on panel
+8:28-28 on panel
+8:29-31 dim on panel
+8:32-32 on panel
+8:33-35 dim on panel
+8:36-36 on panel
+8:37-40 dim on panel
+8:41-41 on panel
+8:42-47 dim on panel
+8:48-48 on panel
+8:49-53 dim on panel
+8:54-54 on panel
+8:55-58 dim on panel
+8:59-59 on panel
+8:60-63 dim on panel
+8:64-64 on panel
+8:65-68 dim on panel
+8:69-69 on panel
+8:70-73 dim on panel
+8:74-76 on panel
+8:77-77 blue on panel
+9:2-2 blue on panel
+9:3-3 on panel
+9:4-7 dim on panel
+9:8-8 on panel
+9:9-12 dim on panel
+9:13-76 on panel
+9:77-77 blue on panel
+10:2-2 blue on panel
+10:3-76 on panel
+10:77-77 blue on panel
+11:2-2 blue on panel
+11:3-3 on panel
+11:4-75 on surface
+11:76-76 on panel
+11:77-77 blue on panel
+12:2-2 blue on panel
+12:3-3 on panel
+12:4-75 on surface
+12:76-76 on panel
+12:77-77 blue on panel
+13:2-2 blue on panel
+13:3-3 on panel
+13:4-75 on surface
+13:76-76 on panel
+13:77-77 blue on panel
+14:2-2 blue on panel
+14:3-3 on panel
+14:4-75 on surface
+14:76-76 on panel
+14:77-77 blue on panel
+15:2-2 blue on panel
+15:3-3 on panel
+15:4-75 on surface
+15:76-76 on panel
+15:77-77 blue on panel
+16:2-2 blue on panel
+16:3-3 on panel
+16:4-75 on surface
+16:76-76 on panel
+16:77-77 blue on panel
+17:2-2 blue on panel
+17:3-3 on panel
+17:4-75 on surface
+17:76-76 on panel
+17:77-77 blue on panel
+18:2-2 blue on panel
+18:3-76 on panel
+18:77-77 blue on panel
+19:2-2 blue on panel
+19:3-76 on panel
+19:77-77 blue on panel
+20:2-2 blue on panel
+20:3-3 on panel
+20:4-4 on blue
+20:5-9 ink on blue bold
+20:10-10 on blue
+20:11-13 ink on blue bold
+20:14-14 on blue
+20:15-15 on panel
+20:16-16 on surface
+20:17-19 yellow on surface bold
+20:20-27 on surface
+20:28-29 on panel
+20:30-35 dim on panel
+20:36-36 on panel
+20:37-39 dim on panel
+20:40-40 on panel
+20:41-44 dim on panel
+20:45-76 on panel
+20:77-77 blue on panel
+21:2-77 blue on panel
+23:0-0 on panel
+23:1-1 on surface
+23:2-6 yellow on surface bold
+23:7-12 on surface
+23:13-13 on panel
+23:14-14 on surface
+23:15-19 yellow on surface bold
+23:20-25 on surface
+23:26-26 on panel
+23:27-27 on surface
+23:28-28 yellow on surface bold
+23:29-34 on surface
+23:35-35 on panel
+23:36-36 on surface
+23:37-37 yellow on surface bold
+23:38-45 on surface
+23:46-51 on panel
+23:52-57 dim on panel
+23:58-59 on panel
+23:60-60 yellow on panel bold
+23:61-61 on panel
+23:62-66 yellow on panel bold
+23:67-67 on panel
+23:68-72 yellow on panel bold
+23:73-73 on panel
+23:74-78 yellow on panel bold
+23:79-79 on panel

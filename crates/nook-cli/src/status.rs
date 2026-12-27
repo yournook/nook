@@ -16,6 +16,7 @@ use nook_core::event::{
 };
 use nook_core::issue::known::IssueSync;
 use nook_core::limit;
+use nook_core::next_start::{NextStart, StartReason};
 use nook_core::pattern::PathPattern;
 use nook_core::project::{DisplayName, Project, ProjectName};
 use nook_core::protocol::{Request, Response};
@@ -31,6 +32,7 @@ use nook_core::stop::{HOW_TO_START, Stop};
 use nook_core::task::TaskId;
 use serde::Serialize;
 
+use nook_client::clock::{Now, TimeZone};
 use nook_client::text::{
     MADE_ADVICE, NOT_FOUND, WAITS_FOR_YOU, age, made_rule, next_start, one_line, quiet,
 };
@@ -56,6 +58,10 @@ pub const JSON_VERSION: u32 = 2;
 ///
 /// The reason of a failed task that Nook retries by itself ends with when that is. With its ID,
 /// you also see how many of these retries it had, and how many `[retry]` allows.
+///
+/// If the agent stopped at a limit of its plan, the reason ends with when Nook resumes the
+/// task by itself, or with why it does not. `nook task resume` resumes it now, and
+/// `nook task no-resume` keeps Nook from doing it.
 ///
 /// Below the list are the tasks that have not started, in the order in which they start if
 /// each one passes, with their priority, how long they have waited, and why the first one
@@ -301,6 +307,8 @@ fn closed_list(project: &str, tasks: &[TaskReport]) -> String {
 /// `tasks` as a table with a header.
 pub fn rows(tasks: &[&TaskReport], now: SystemTime) -> String {
     let header = ["ID", "STATE", "BRANCH", "REASON"].map(str::to_owned);
+    let zone = &TimeZone::system();
+    let now = Now { at: now, zone };
     let rows = tasks.iter().map(|task| {
         [
             task.id.to_string(),
@@ -313,7 +321,7 @@ pub fn rows(tasks: &[&TaskReport], now: SystemTime) -> String {
 }
 
 /// What the task waits for, or why it is in its state and how long it has been quiet.
-fn short_reason(task: &TaskReport, now: SystemTime) -> String {
+fn short_reason(task: &TaskReport, now: Now<'_>) -> String {
     if let Some(waits) = waits_for(task) {
         return one_line(&waits);
     }
@@ -329,18 +337,43 @@ fn short_reason(task: &TaskReport, now: SystemTime) -> String {
     parts.extend(task.starts.next_start.map(|next| next_start(next, now)));
     let failed = task.starts.start_failed.as_ref();
     parts.extend(failed.map(|failed| one_line(&failed.to_string())));
-    parts.extend(quiet(task.activity, now));
+    parts.extend(task.starts.no_resume.map(|why| why.to_string()));
+    parts.extend(quiet(task.activity, now.at));
     parts.join(" · ")
 }
 
 /// How many automatic retries the task had, how many its settings allow, and when the next
 /// one starts or why none does.
-fn retries(task: &TaskReport, now: SystemTime) -> Option<String> {
+fn retries(task: &TaskReport, now: Now<'_>) -> Option<String> {
     let mut text = task.starts.auto_retries.as_ref()?.describe();
-    if let Some(next) = task.starts.next_start {
+    if let Some(next) = planned(task, StartReason::AutoRetry) {
         let _ = write!(text, ", {}", next_start(next, now));
     }
     Some(text)
+}
+
+/// When Nook resumes a task whose agent stopped at a limit of its plan, and how to prevent
+/// that, or why it does not.
+fn after_limit(task: &TaskReport, now: Now<'_>) -> Option<String> {
+    let next = planned(task, StartReason::LimitOver).map(|next| next_start(next, now));
+    // If the start failed, the row below this one says why.
+    let failed = { task.starts.start_failed.as_ref() }
+        .filter(|failed| failed.why == StartReason::LimitOver)
+        .map(|_| "nook tries again to resume it".to_owned());
+    let resumes = next.or(failed);
+    let resumes =
+        resumes.map(|it| format!("{it}, `nook task no-resume {}` prevents that", task.id));
+    resumes.or_else(|| Some(task.starts.no_resume?.to_string()))
+}
+
+/// Why the last start by Nook itself did not work.
+fn not_started(task: &TaskReport) -> Option<String> {
+    Some(task.starts.start_failed.as_ref()?.to_string())
+}
+
+/// The next start of the task, if that is why Nook starts it.
+fn planned(task: &TaskReport, why: StartReason) -> Option<NextStart> {
+    task.starts.next_start.filter(|next| next.why == why)
 }
 
 /// The other tasks or the gate of another task that the task waits for.
@@ -534,6 +567,8 @@ fn facts(daemon: &Address, details: &TaskDetails, now: SystemTime) -> Vec<[Strin
         Some(run) => Some(format!("{runs}, nothing happened after run {run}")),
         None => (*runs > 1).then(|| runs.to_string()),
     };
+    let zone = &TimeZone::system();
+    let here = Now { at: now, zone };
     let [priority, queue, (needs_you, ways_out)] = queue::facts(task, now);
     let named = |text: String| host::commands_in(daemon, &text);
     let facts = [
@@ -593,11 +628,9 @@ fn facts(daemon: &Address, details: &TaskDetails, now: SystemTime) -> Vec<[Strin
             push_failed.as_ref().map(|failed| failed.detail.clone()),
         ),
         ("runs", runs),
-        ("retries", retries(task, now)),
-        (
-            "not started",
-            task.starts.start_failed.as_ref().map(ToString::to_string),
-        ),
+        ("retries", retries(task, here)),
+        ("after limit", after_limit(task, here).map(named)),
+        ("not started", not_started(task)),
     ];
     { facts.into_iter() }
         .filter_map(|(name, fact)| Some([name.to_owned(), one_line(&fact?)]))
@@ -927,421 +960,4 @@ fn log_files(log: &StepLog) -> String {
 }
 
 #[cfg(test)]
-mod tests {
-    use nook_core::event::{AgentExtended, AgentNote, NoteIssue};
-    use nook_core::pull_request::{
-        Checks, Mergeability, Open, Problem, PullRequestState, PullRequestStatus, Readiness, Rules,
-    };
-    use std::slice;
-    use std::time::{Duration, UNIX_EPOCH};
-
-    use nook_core::activity::Activity;
-    use nook_core::during::{GatesDuring, HearsGates};
-    use nook_core::queue::Priority;
-    use nook_core::requests::{AskedBy, AskedPart};
-    use nook_core::status::{AgentReport, Operations, OperationsLog, TaskReport};
-    use nook_core::task::{TaskId, TaskState};
-
-    use nook_core::issue::known::{IssueSync, LeftOut};
-
-    use serde_json::{Value, json};
-
-    use nook_core::event::StartFailed;
-    use nook_core::next_start::{NextStart, StartReason, StartReport};
-    use nook_core::retry::auto::AutoRetryReport;
-
-    use super::{
-        activity, agent_sections, issues_text, operations, pull_request_line, retries, rows,
-        short_reason,
-    };
-
-    #[test]
-    fn a_task_says_that_it_waits_or_how_long_it_is_quiet() {
-        let printed = UNIX_EPOCH + Duration::from_hours(1);
-        let now = printed + Duration::from_mins(4);
-        let task = |last_output, waits_for_user| TaskReport {
-            id: TaskId::new(1).expect("the ID is valid"),
-            branch: "nook/1".to_owned(),
-            state: TaskState::Running,
-            reason: "ready".to_owned(),
-            waiting_check: None,
-            held_back_by: Vec::new(),
-            blocked_by: Vec::new(),
-            about_earlier: None,
-            priority: Priority::Normal,
-            turn: None,
-            activity: Some(Activity {
-                last_output: Some(last_output),
-                last_operation: None,
-                waits_for_user,
-            }),
-            starts: Box::default(),
-            from_file: None,
-        };
-        let lines = |task: &TaskReport| {
-            let rows = rows(&[task], now);
-            let row = rows.lines().nth(1).expect("the task has a row").to_owned();
-            (row, activity(task, now))
-        };
-        let expected = |reason: &str, activity: Option<&str>| {
-            let row = format!("1   running  nook/1  {reason}");
-            (row, activity.map(str::to_owned))
-        };
-
-        assert_eq!(lines(&task(now, false)), expected("ready", None));
-        assert_eq!(
-            lines(&task(printed, false)),
-            expected("ready · quiet 4m", Some("quiet 4m"))
-        );
-        assert_eq!(
-            lines(&task(now, true)),
-            expected("waits for you", Some("waits for you"))
-        );
-        assert_eq!(
-            lines(&task(printed, true)),
-            expected("waits for you", Some("waits for you · quiet 4m"))
-        );
-    }
-
-    #[test]
-    fn a_failed_task_says_when_it_is_retried_or_why_it_is_not() {
-        let now = UNIX_EPOCH + Duration::from_hours(1);
-        let task = |starts| TaskReport {
-            id: TaskId::new(1).expect("the ID is valid"),
-            branch: "nook/1".to_owned(),
-            state: TaskState::Failed,
-            reason: "lint failed".to_owned(),
-            waiting_check: None,
-            held_back_by: Vec::new(),
-            blocked_by: Vec::new(),
-            about_earlier: None,
-            priority: Priority::Normal,
-            turn: None,
-            activity: None,
-            starts: Box::new(starts),
-            from_file: None,
-        };
-        let report = |same_gate: Option<&str>| AutoRetryReport {
-            had: 1,
-            left: 1,
-            same_gate: same_gate.map(str::to_owned),
-        };
-        let planned = task(StartReport {
-            auto_retries: Some(report(None)),
-            next_start: Some(NextStart {
-                at: now + Duration::from_secs(40),
-                why: StartReason::AutoRetry,
-            }),
-            start_failed: None,
-        });
-        assert_eq!(short_reason(&planned, now), "lint failed · retry in 40s");
-        assert_eq!(
-            retries(&planned, now).as_deref(),
-            Some("1 of 2, retry in 40s")
-        );
-
-        let failed = task(StartReport {
-            auto_retries: Some(report(Some("lint"))),
-            next_start: None,
-            start_failed: Some(StartFailed {
-                why: StartReason::AutoRetry,
-                detail: "no\nagent".to_owned(),
-            }),
-        });
-        assert_eq!(
-            short_reason(&failed, now),
-            "lint failed · no retry yet: no agent"
-        );
-        assert_eq!(
-            retries(&failed, now).as_deref(),
-            Some("1 of 2, no more because \"lint\" failed twice in a row")
-        );
-        assert_eq!(retries(&task(StartReport::default()), now), None);
-    }
-
-    #[test]
-    fn the_text_about_the_issues_says_when_they_were_read_and_which_have_no_task() {
-        let read = UNIX_EPOCH + Duration::from_hours(1);
-        let with = |last_read, problem: Option<&str>, no_tasks: Option<&str>, left_out: Vec<_>| {
-            let issues = IssueSync {
-                no_tasks: no_tasks.map(str::to_owned),
-                circles: { left_out.iter() }
-                    .take(1)
-                    .map(|_| "#7 needs #12 needs #7".to_owned())
-                    .collect(),
-                repository: None,
-                label: "nook".to_owned(),
-                last_read,
-                problem: problem.map(str::to_owned),
-                left_out,
-            };
-            issues_text(&issues, read + Duration::from_mins(4))
-        };
-        let text = |last_read, problem, left_out| with(last_read, problem, None, left_out);
-        assert_eq!(
-            with(Some(read), None, Some("Git is\ntoo old"), Vec::new()),
-            "issues labeled \"nook\": read 4m ago\n  no issue gets a task: Git is too old\n"
-        );
-        assert_eq!(
-            text(Some(read), Some("no\nanswer"), Vec::new()),
-            "issues labeled \"nook\": read 4m ago, no answer\n"
-        );
-        assert_eq!(
-            text(None, Some("no answer"), Vec::new()),
-            "issues labeled \"nook\": not read yet, no answer\n"
-        );
-        let left_out = |number, title: &str| LeftOut {
-            number,
-            title: title.to_owned(),
-            reason: "it is blocked by #4".to_owned(),
-            needs_agreement: false,
-        };
-        assert_eq!(
-            text(
-                Some(read),
-                None,
-                vec![left_out(7, "Fix it"), left_out(12, "Go")]
-            ),
-            "issues labeled \"nook\": read 4m ago\n  \
-             in a circle: #7 needs #12 needs #7; what their tasks wait for stays as it was\n  \
-             #7   Fix it  no task: it is blocked by #4\n  \
-             #12  Go      no task: it is blocked by #4\n"
-        );
-    }
-
-    #[test]
-    fn a_note_says_which_run_left_it_if_there_are_several() {
-        let left = |run, is_cut| AgentReport {
-            run,
-            agent: "claude".to_owned(),
-            account: None,
-            has_account: false,
-            repositories: None,
-            resumed: false,
-            prompt: None,
-            agent_prompt: None,
-            added: AgentExtended::default(),
-            fix: Vec::new(),
-            last_message: None,
-            note: Some(AgentNote {
-                text: "look".to_owned(),
-                is_cut,
-                is_complete: true,
-                before_sent_back: false,
-            }),
-            issue: None,
-            session: None,
-            operations: Operations::default(),
-            gates_during: None,
-        };
-
-        let only = agent_sections(&[left(1, false)], &[]);
-        assert_eq!(only, "\nnote of the agent\n  look\n");
-
-        let both = agent_sections(&[left(1, false), left(2, true)], &[]);
-        let notes = "\nnote of the agent of run 1\n  look\n\
-             \nnote of the agent of run 2\n  look\n  (cut here, the last message has more)\n";
-        assert!(both.ends_with(notes), "{both}");
-
-        let opened = AgentReport {
-            issue: Some(NoteIssue {
-                number: 61,
-                url: "https://github.com/yournook/app/issues/61".to_owned(),
-            }),
-            ..left(1, false)
-        };
-        assert_eq!(
-            agent_sections(&[opened], &[]),
-            "\nnote of the agent  issue #61 https://github.com/yournook/app/issues/61\n  look\n"
-        );
-    }
-
-    #[test]
-    fn the_account_of_each_run_that_has_started_is_named_if_one_is_not_the_default() {
-        let work = json!({ "id": "0000000a", "name": "work" });
-        let run = |number: u32, account: Value, has_account: bool| -> AgentReport {
-            serde_json::from_value(json!({
-                "run": number,
-                "agent": "claude",
-                "account": account,
-                "has_account": has_account,
-                "resumed": false,
-                "prompt": null,
-                "agent_prompt": null,
-                "added": AgentExtended::default(),
-                "fix": [],
-                "last_message": null,
-                "note": null,
-                "issue": null,
-                "session": null,
-                "operations": Operations::default(),
-                "gates_during": null,
-            }))
-            .unwrap()
-        };
-        let default = run(1, Value::Null, true);
-        let of_work = run(2, work, true);
-        let queued = run(3, Value::Null, false);
-
-        let several = agent_sections(&[default.clone(), of_work.clone(), queued], &[]);
-        assert!(several.contains("claude  account default\n"), "{several}");
-        assert!(several.contains("claude  account work\n"), "{several}");
-        assert_eq!(several.matches("account").count(), 2, "{several}");
-        let only = agent_sections(&[of_work], &[]);
-        assert!(only.contains("claude  account work\n"), "{only}");
-        let unnamed = agent_sections(&[default.clone(), default], &[]);
-        assert!(!unnamed.contains("account"), "{unnamed}");
-    }
-
-    #[test]
-    fn what_nook_added_to_the_start_of_an_agent_is_shown_without_control_characters() {
-        let run = AgentReport {
-            run: 1,
-            agent: "claude".to_owned(),
-            account: None,
-            has_account: false,
-            repositories: None,
-            resumed: false,
-            prompt: Some("Fix it".to_owned()),
-            agent_prompt: None,
-            added: AgentExtended {
-                args: vec!["--settings".to_owned(), "a\u{1b}[2J".to_owned()],
-                variables: vec!["AGENT_CONFIG".to_owned()],
-                sandbox: None,
-            },
-            fix: Vec::new(),
-            last_message: None,
-            note: None,
-            issue: None,
-            session: None,
-            operations: Operations::default(),
-            gates_during: None,
-        };
-        let part = |by| AskedPart {
-            text: "Fix it".to_owned(),
-            by,
-            run: Some(1),
-        };
-        let rest = "\nadded by Nook for the agent\n  no sandbox\n  --settings\n  a\\u{1b}[2J\n  \
-                    the variable AGENT_CONFIG\n";
-        // The prompt is there once, with its run or as a part.
-        assert_eq!(
-            agent_sections(slice::from_ref(&run), &[part(AskedBy::User)]),
-            format!("\nprompt\n  Fix it\n{rest}")
-        );
-        assert_eq!(
-            agent_sections(slice::from_ref(&run), &[part(AskedBy::Issue)]),
-            format!("\nasked by the issue, for run 1\n  Fix it\n{rest}")
-        );
-        let later = AskedPart {
-            run: Some(2),
-            ..part(AskedBy::Issue)
-        };
-        assert_eq!(
-            agent_sections(&[run], &[later]),
-            format!("\nasked by the issue, for run 2\n  Fix it\n\nprompt\n  Fix it\n{rest}")
-        );
-    }
-
-    #[test]
-    fn the_gates_that_sent_an_agent_back_are_shown_without_control_characters() {
-        let gates = GatesDuring {
-            hears: HearsGates::Yes,
-            sent_back: vec![vec!["a\u{1b}[2J".to_owned()], vec!["fmt".to_owned()]],
-            no_result: Vec::new(),
-        };
-        let run = AgentReport {
-            run: 1,
-            agent: "claude".to_owned(),
-            account: None,
-            has_account: false,
-            repositories: None,
-            prompt: None,
-            agent_prompt: None,
-            resumed: false,
-            added: AgentExtended::default(),
-            fix: Vec::new(),
-            last_message: None,
-            note: None,
-            issue: None,
-            session: None,
-            operations: Operations::default(),
-            gates_during: Some(gates),
-        };
-        assert_eq!(
-            agent_sections(&[run], &[]),
-            "\ngates before the agent ended\n  sent back 2 times by a\\u{1b}[2J; fmt\n"
-        );
-    }
-
-    #[test]
-    fn the_number_of_operations_says_what_is_not_known() {
-        let counted = |total: Option<(usize, bool)>, refused| {
-            let log = total.map(|(total, is_cut)| OperationsLog {
-                total,
-                is_cut,
-                file: "agent.operations".into(),
-            });
-            operations(&Operations {
-                refused,
-                log,
-                ..Operations::default()
-            })
-        };
-        assert_eq!(counted(None, 0), None);
-        assert_eq!(counted(None, 2).as_deref(), Some("2 refused"));
-        assert_eq!(counted(Some((0, false)), 0).as_deref(), Some("0"));
-        assert_eq!(
-            counted(Some((12, true)), 1).as_deref(),
-            Some("at least 12, 1 refused")
-        );
-    }
-
-    #[test]
-    fn the_line_about_github_says_what_the_card_says() {
-        let status = PullRequestStatus {
-            state: PullRequestState::Open,
-            commit: "c0de".to_owned(),
-            base: "main".to_owned(),
-            base_commit: None,
-            mergeability: Mergeability::Clean,
-            checks: Vec::new(),
-            reviews: Vec::new(),
-            comments: Vec::new(),
-            has_more: false,
-            is_draft: true,
-            rules: Rules::Met,
-            checks_registered: true,
-        };
-        let open = Readiness::Open(Open {
-            has_other_commits: false,
-            checks: Checks::Passed,
-            stops: vec!["draft".to_owned()],
-        });
-        assert_eq!(
-            pull_request_line(&status, &[], &open),
-            "✓ checks passed, draft"
-        );
-        let problems = [
-            Problem::Conflict("main"),
-            Problem::ChecksFailed(vec!["test"]),
-        ];
-        assert_eq!(
-            pull_request_line(&status, &problems, &Readiness::NeedsYou(problems.to_vec())),
-            "conflicts with main, CI failed: test"
-        );
-        // A task that works again has the pull request of an earlier run.
-        assert_eq!(
-            pull_request_line(&status, &[], &Readiness::NotPushed),
-            "open"
-        );
-        let merged = PullRequestStatus {
-            state: PullRequestState::Merged,
-            ..status
-        };
-        assert_eq!(
-            pull_request_line(&merged, &[], &Readiness::Merged),
-            "merged"
-        );
-    }
-}
+mod tests;

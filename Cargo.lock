@@ -795,6 +795,7 @@ name = "nook-client"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "jiff",
  "nook-core",
  "rustix",
  "serde_json",
@@ -891,7 +892,6 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "base64",
- "jiff",
  "nook-client",
  "nook-core",
  "nook-test-support",

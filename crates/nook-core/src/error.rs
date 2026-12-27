@@ -27,6 +27,10 @@ pub enum Error {
     /// A task is pushed for one request at a time.
     #[error("task {id} is being pushed; try again when that is over")]
     PushInProgress { id: crate::task::TaskId },
+    /// The end of its last run is recorded, but that has not let go of the worktree. Usually it
+    /// does in a moment.
+    #[error("the last run of task {id} still works in its worktree")]
+    RunNotOver { id: crate::task::TaskId },
     /// The checks of a task that has ended were to run again.
     #[error("{hold}, so the task was not rechecked; try again when that has changed")]
     HeldBack { hold: crate::hold::Hold },
@@ -132,31 +136,4 @@ pub(crate) fn describe_exit_code(code: Option<i32>) -> String {
 }
 
 #[cfg(test)]
-mod tests {
-    use std::error::Error as _;
-    use std::io;
-
-    use super::{Error, describe};
-
-    #[test]
-    fn a_source_is_not_in_the_message_but_in_the_chain() {
-        let error = Error::failed(
-            "could not lock /n/daemon.lock",
-            io::Error::other("the disk is full"),
-        );
-        assert_eq!(error.to_string(), "could not lock /n/daemon.lock");
-        let source = error.source().unwrap();
-        assert!(source.is::<io::Error>(), "{source:?}");
-        assert!(source.source().is_none());
-
-        let nested = Error::failed(
-            "nook/1 was pushed, but no pull request was opened; try again to open it",
-            error,
-        );
-        assert_eq!(
-            describe(&nested),
-            "nook/1 was pushed, but no pull request was opened; try again to open it: \
-             could not lock /n/daemon.lock: the disk is full"
-        );
-    }
-}
+mod tests;

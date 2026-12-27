@@ -34,6 +34,7 @@ pub mod issue;
 mod judgment;
 mod left;
 pub mod limit;
+pub mod limit_wait;
 pub mod lock;
 pub mod logging;
 pub mod next_start;
@@ -93,16 +94,4 @@ pub use error::Error;
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 #[cfg(test)]
-mod tests {
-    use super::VERSION;
-
-    #[test]
-    fn version_has_three_numeric_parts() {
-        let parts: Vec<&str> = VERSION.split('.').collect();
-        assert_eq!(parts.len(), 3, "unexpected version: {VERSION}");
-        assert!(
-            parts.iter().all(|part| part.parse::<u64>().is_ok()),
-            "unexpected version: {VERSION}"
-        );
-    }
-}
+mod tests;

@@ -26,6 +26,7 @@ use crate::event::{
 };
 use crate::file_plan::FromFile;
 use crate::issue::Issue;
+use crate::limit_wait::LimitWait;
 use crate::pattern::PathPattern;
 use crate::protocol::NoRoom;
 use crate::pull_request::{self, Problem, PullRequestStatus, PullRequestUnreachable, Readiness};
@@ -409,6 +410,10 @@ pub struct Task {
     /// What decides whether Nook retries it by itself. [`Task::next_start`] says when.
     #[serde(default, skip_serializing_if = "AutoRetries::is_empty")]
     pub retries: AutoRetries,
+    /// What decides whether Nook resumes it by itself after a limit of the plan.
+    /// [`Task::next_start`] says when.
+    #[serde(default, skip_serializing_if = "LimitWait::is_empty")]
+    pub limit_wait: LimitWait,
     /// Why Nook did not start it by itself when that was due, if it tried and failed.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub start_failed: Option<StartFailed>,
@@ -565,6 +570,7 @@ pub(crate) mod samples {
 
     use super::{Task, TaskId, TaskState};
     use crate::event::IssueChange;
+    use crate::limit_wait::LimitWait;
     use crate::queue::{Priority, PrioritySource};
     use crate::retry::auto::AutoRetries;
 
@@ -614,6 +620,7 @@ pub(crate) mod samples {
             account: None,
             stopped_at_limit: None,
             retries: AutoRetries::default(),
+            limit_wait: LimitWait::default(),
             start_failed: None,
             activity: None,
             no_room: None,
@@ -622,40 +629,4 @@ pub(crate) mod samples {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{LONGEST_TITLE, TaskId, TaskState, TaskTitle};
-    use strum::VariantArray as _;
-
-    #[test]
-    fn a_task_id_is_read_as_a_number_other_than_0() {
-        assert_eq!("12".parse(), Ok(TaskId(12)));
-        for (text, error) in [
-            ("0", "0 is not a task ID"),
-            ("x", "invalid digit found in string"),
-            ("", "cannot parse integer from empty string"),
-        ] {
-            assert_eq!(text.parse::<TaskId>(), Err(error.to_owned()), "{text:?}");
-        }
-    }
-
-    #[test]
-    fn state_names_round_trip() {
-        for &state in TaskState::VARIANTS {
-            let name = serde_json::Value::from(state.as_str());
-            assert_eq!(serde_json::to_value(state).unwrap(), name);
-            assert_eq!(serde_json::from_value::<TaskState>(name).unwrap(), state);
-        }
-        assert!(serde_json::from_str::<TaskState>("\"Running\"").is_err());
-    }
-
-    #[test]
-    fn a_title_is_one_line_that_github_takes() {
-        let title = |text: &str| text.parse::<TaskTitle>().map(String::from);
-        assert_eq!(title(" Add \"it\" ").unwrap(), "Add \"it\"");
-        let longest = "é".repeat(LONGEST_TITLE);
-        assert_eq!(title(&longest).unwrap(), longest);
-        for invalid in ["", " \n", "Two\nlines", "\u{1b}[31mRed", &(longest + "é")] {
-            assert!(title(invalid).is_err(), "{invalid:?}");
-        }
-    }
-}
+mod tests;

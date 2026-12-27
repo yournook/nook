@@ -1,0 +1,97 @@
+ nook app  ? help                      nothing needs you  0/4 running  1 queued
+ Queued 1
+ ▌! 1   Sort the search results           usage limit · resumes at 11:01     1m
+
+
+
+
+  ╭─ Keep task 1 from resuming? ───────────────────────────────────────── ✕ ─╮
+  │ Sort the search results                                                  │
+  │                                                                          │
+  │ Nook would resume it by itself at 11:01.                                 │
+  │ It waits for you then. t resumes it at any time.                         │
+  │                                                                          │
+  │                                                                          │
+  │  enter do not resume   esc cancel                                        │
+  ╰──────────────────────────────────────────────────────────────────────────╯
+
+
+
+
+
+
+
+  space keys   enter open   i talk   t resume       claude  ! limit until 11:00
+--- styles
+0:1-4 bold
+0:6-8 bold
+0:11-11 bold
+0:39-45 dim
+0:47-51 dim
+0:53-55 dim
+0:58-60 dim
+0:62-68 dim
+0:71-71 dim
+0:73-78 dim
+1:1-6 bold | dim
+1:8-8 dim
+2:2-2 bold
+2:4-4 dim
+2:8-11 bold
+2:13-15 bold
+2:17-22 bold
+2:24-30 bold
+2:42-46 dim
+2:48-52 dim
+2:54-54 dim
+2:56-62 dim
+2:64-65 dim
+2:67-71 dim
+2:77-78 dim
+7:2-3 bold
+7:5-8 bold
+7:10-13 bold
+7:15-15 bold
+7:17-20 bold
+7:22-30 bold
+7:32-72 bold
+7:74-74 bold
+7:76-77 bold
+8:2-2 bold
+8:4-7 bold
+8:9-11 bold
+8:13-18 bold
+8:20-26 bold
+8:77-77 bold
+9:2-2 bold
+9:77-77 bold
+10:2-2 bold
+10:77-77 bold
+11:2-2 bold
+11:77-77 bold
+12:2-2 bold
+12:77-77 bold
+13:2-2 bold
+13:77-77 bold
+14:2-2 bold
+14:4-4 reversed
+14:5-9 bold | reversed
+14:10-10 reversed
+14:11-12 bold | reversed
+14:13-13 reversed
+14:14-16 bold | reversed
+14:17-17 reversed
+14:18-23 bold | reversed
+14:24-24 reversed
+14:27-29 bold
+14:77-77 bold
+15:2-77 bold
+23:2-6 bold
+23:15-19 bold
+23:28-28 bold
+23:37-37 bold
+23:52-57 dim
+23:60-60 bold
+23:62-66 bold
+23:68-72 bold
+23:74-78 bold

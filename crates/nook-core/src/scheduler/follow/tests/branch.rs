@@ -3,8 +3,12 @@
 
 use std::path::PathBuf;
 
+use nook_test_support::wait_until_exists;
+
 use super::*;
 use crate::event::Subject;
+use crate::recovery::kept::StopOf;
+use crate::scheduler::fixture::until;
 use crate::scheduler::{NewTask, Work};
 
 impl Fixture {
@@ -254,6 +258,47 @@ async fn a_branch_that_was_gone_before_the_merge_is_still_a_signal() {
     let ended = fixture.go_on(other).await;
     let deleted = (BRANCH.to_owned(), old, None);
     assert_eq!(ended, (TaskState::NeedsReview, vec![deleted]));
+}
+
+/// The stop comes after the settings were compared and before the end of the agent is recorded. It
+/// changes that end, but not that they were compared.
+#[tokio::test]
+async fn what_a_person_changes_after_they_stopped_a_failed_agent_is_not_from_the_agent() {
+    let fixture = Fixture::new();
+    fixture.repo.git(&["branch", "other"]);
+    let [asked, answer, program] =
+        ["asked", "answer", "upload-pack"].map(|name| fixture.home.path().join(name));
+    let waits = wait_until_exists(&format!("'{}'", answer.display()));
+    let holds = format!(
+        "#!/bin/sh\necho > '{}'\n{waits}\nexec git-upload-pack \"$@\"\n",
+        asked.display()
+    );
+    write_executable(&program, &holds);
+    let program = program.to_str().unwrap();
+    fixture
+        .repo
+        .git(&["config", "remote.origin.uploadpack", program]);
+    let script = "git commit -q --allow-empty -m more; git branch -f other HEAD; exit 1";
+    let person = async {
+        // Only the branch is still to be asked about then.
+        until("the remote is asked", || asked.exists()).await;
+        fixture.repo.git(&["config", "core.hooksPath", "hooks"]);
+        assert!(fixture.store().keep_stop(StopOf::User, |of| of == id(1)));
+        fs::write(&answer, "").unwrap();
+    };
+
+    let (task, ()) = tokio::join!(fixture.run(script), person);
+
+    assert_eq!(task.state, TaskState::Error);
+    let says = "the agent exited with code 1; the user stopped the task";
+    assert_eq!(task.reason, says);
+    // Nothing comes after the end of the task that could still compare.
+    fixture.scheduler.close().join_all().await;
+    let run = { fixture.store().history(id(1)).unwrap().runs.pop() }.unwrap();
+    let changes = { run.ref_changes.iter() }.flat_map(|found| &found.changes);
+    let names: Vec<_> = changes.map(|change| change.name.as_str()).collect();
+    assert_eq!(names, ["refs/heads/other"]);
+    assert_eq!(fixture.store().stop().unwrap(), None);
 }
 
 /// The remote can take long to answer, and the run of a failed agent asks it before it ends.

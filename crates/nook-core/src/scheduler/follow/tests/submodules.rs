@@ -2,7 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
-use nook_test_support::git;
+use nook_test_support::{git, isolate_git};
 
 use super::closing::BY_LABEL;
 use super::*;
@@ -492,17 +492,24 @@ async fn a_task_can_be_closed_after_nook_was_killed_while_git_removed_its_worktr
         fs::remove_dir_all(task.git_dir().join("refs")).unwrap();
         fs::remove_dir_all(&task.worktree).unwrap();
 
+        let mut remove = String::new();
         for error in task.refused().await {
             let says = "because nobody can tell whether everything in the repository ";
             assert!(error.contains(says), "{error}");
-            let way_out = "; if you do not need it, remove the worktree with git worktree remove \
-                           --force, without the teardown";
-            assert!(error.ends_with(way_out), "{error}");
+            let way_out = "; if you need nothing that only the worktree has, such as changes that \
+                           are not committed, remove it with ";
+            let (_, command) = error.split_once(way_out).expect(&error);
+            command
+                .strip_suffix(", without the teardown")
+                .expect(&error)
+                .clone_into(&mut remove);
         }
 
-        let worktree = task.worktree.to_str().unwrap();
-        let remove = ["worktree", "remove", "--force", worktree];
-        task.fixture.repo.git(&remove);
+        // It works wherever the person is.
+        let mut shell = std::process::Command::new("/bin/sh");
+        shell.args(["-c", &remove]).current_dir("/");
+        let output = crate::spawn::output(isolate_git(&mut shell)).unwrap();
+        assert!(output.status.success(), "{remove}: {output:?}");
         task.close(end).await.unwrap();
         assert_eq!(task.fixture.task().state, end);
     }

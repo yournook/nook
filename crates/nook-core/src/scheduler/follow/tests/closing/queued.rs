@@ -4,8 +4,12 @@
 use std::num::NonZeroUsize;
 
 use super::*;
+use crate::behind::Way;
 use crate::hold::{Hold, Limits};
+use crate::protocol::{Request, Response};
 use crate::queue::Reschedule;
+use crate::scheduler::fixture::{asked, listed};
+use crate::status::TaskReport;
 use crate::store::fixture::change;
 
 const HELD: &str = "its pull request was closed, and a rule may drop the task";
@@ -65,10 +69,15 @@ impl Fixture {
 
     /// The task that starts next, and why it has not started yet.
     async fn next(&self) -> (TaskId, String) {
-        let tasks = self.scheduler.tasks(&project()).await.unwrap();
-        let next = self.scheduler.next_of(&project(), &tasks).await.unwrap();
+        let next = listed(&self.scheduler, &project()).await.1;
         let next = next.expect("a task waits");
         (next.task, next.reason)
+    }
+
+    /// Task 1 as a client hears of it that asks for all tasks.
+    async fn in_the_list(&self) -> TaskReport {
+        let mut tasks = listed(&self.scheduler, &project()).await.0.into_iter();
+        tasks.find(|task| task.id == id(1)).unwrap()
     }
 
     /// Checks that task 1 waits because of `why`, although a slot is free, and that each place that
@@ -76,9 +85,12 @@ impl Fixture {
     async fn assert_held(&self, why: &str) {
         self.start_what_can().await;
         assert_eq!(self.task().state, TaskState::Queued);
+        self.assert_says(why).await;
+    }
+
+    async fn assert_says(&self, why: &str) {
         assert_eq!(self.next().await, (id(1), why.to_owned()));
-        let tasks = self.scheduler.tasks(&project()).await.unwrap();
-        let told = tasks.iter().find(|task| task.id == id(1)).unwrap();
+        let told = self.in_the_list().await;
         assert_eq!(told.reason, format!("waiting because {why}"));
     }
 
@@ -88,10 +100,8 @@ impl Fixture {
         let state = self.task().state;
         self.start_what_can().await;
         assert_eq!(self.task().state, state);
-        let tasks = self.scheduler.tasks(&project()).await.unwrap();
-        let next = self.scheduler.next_of(&project(), &tasks).await.unwrap();
-        assert_eq!(next, None);
-        let told = tasks.iter().find(|task| task.id == id(1)).unwrap();
+        assert_eq!(listed(&self.scheduler, &project()).await.1, None);
+        let told = self.in_the_list().await;
         assert_eq!(told.reason, format!("waiting because {REFUSED}"));
         assert_eq!(told.turn.as_ref().unwrap().place, None);
     }
@@ -143,14 +153,24 @@ async fn a_task_that_nook_queued_starts_once_no_rule_asks_for_its_drop_also_afte
     fixture.assert_dropped(1, BY_LABEL);
 }
 
-/// The answer came while the slot was in use, so only the free slot is missing.
+/// Somebody can add the label at any time until it starts, so the answer changes nothing about what
+/// is said.
 #[tokio::test]
 async fn an_answer_that_no_rule_asks_for_the_drop_lets_the_task_wait_for_its_slot_only() {
     let mut fixture = Fixture::queued().await;
-    assert_eq!(fixture.next().await, (id(1), HELD.to_owned()));
+    let both = format!("the only slot is in use; {HELD}");
+    fixture.assert_says(&both).await;
     fixture.round().await;
-    let slot = "the only slot is in use".to_owned();
-    assert_eq!(fixture.next().await, (id(1), slot));
+    fixture.assert_says(&both).await;
+    // Without the settings, nobody knows about the slots.
+    let settings = NookDir::new(fixture.home.nook_dir()).config_file();
+    fs::write(&settings, "nonsense").unwrap();
+    let told = fixture.in_the_list().await;
+    assert_eq!(told.reason, format!("waiting because {HELD}"));
+    let unread = format!("the settings of the project cannot be read; {HELD}");
+    assert_eq!(fixture.next().await, (id(1), unread));
+    fs::write(&settings, "").unwrap();
+
     fixture.free_the_slot().await;
     assert_ne!(fixture.task().state, TaskState::Queued);
     fixture.scheduler.wait(&project(), id(1)).await.unwrap();
@@ -207,7 +227,7 @@ async fn a_task_that_a_rule_may_drop_keeps_no_other_one_from_starting() {
 
 /// Room on the machine would not let it start, so nothing has to look for that.
 #[tokio::test]
-async fn what_the_machine_lacks_and_a_stopped_project_are_told_only_if_that_is_the_reason() {
+async fn what_the_machine_lacks_is_told_only_if_that_is_the_reason_and_a_stopped_project_always() {
     let fixture = Fixture::queued().await;
     fixture.free_the_slot().await;
     let mut limits = Limits {
@@ -221,7 +241,48 @@ async fn what_the_machine_lacks_and_a_stopped_project_are_told_only_if_that_is_t
 
     let stopped = fixture.scheduler.stop_project(project(), None, false);
     stopped.await.unwrap();
-    assert_eq!(fixture.next().await, (id(1), Hold::Stopped.to_string()));
+    let both = format!("the project is stopped; {HELD}");
+    fixture.assert_says(&both).await;
+}
+
+/// `nook task behind` says from the answer what becomes of each task that it changed.
+#[tokio::test]
+async fn a_task_that_does_not_wait_for_a_dropped_one_anymore_says_what_its_closed_pull_request_means()
+ {
+    for (is_refused, why) in [(false, HELD), (true, REFUSED)] {
+        let mut fixture = Fixture::queued().await;
+        fixture.let_wait().await;
+        if is_refused {
+            git(&fixture.task().worktree, &["worktree", "lock", "."]);
+            fixture.assert_refused("it is locked").await;
+        }
+        fixture.scheduler.stop(&project(), id(2)).await.unwrap();
+        let dropped = fixture.scheduler.drop_task(project(), id(2), None);
+        dropped.await.unwrap();
+        let plan = async |way, seen| {
+            let (project, task) = (project(), id(2));
+            let plan = Request::PlanBehind {
+                project,
+                task,
+                way,
+                seen,
+            };
+            asked(&fixture.scheduler, plan).await
+        };
+        let Response::Behind { behind, .. } = plan(None, None).await else {
+            panic!("nothing waits");
+        };
+        let changed = plan(Some(Way::DoNotWait), Some(behind)).await;
+        let Response::BehindChanged { tasks } = changed else {
+            panic!("the way was not taken: {changed:?}");
+        };
+        let said: Vec<_> = tasks
+            .iter()
+            .map(|it| (it.id, it.state, &*it.reason))
+            .collect();
+        let reason = format!("waiting because {why}");
+        assert_eq!(said, [(id(1), TaskState::Queued, &*reason)]);
+    }
 }
 
 /// They decided before the label was there.
@@ -401,22 +462,17 @@ async fn a_task_that_waits_for_another_one_says_too_that_a_rule_may_drop_it() {
     fixture.until_the_other_is(TaskState::Running).await;
     fixture.let_wait().await;
     assert_eq!(fixture.task().state, TaskState::Waiting);
-    let told = || async {
-        let tasks = fixture.scheduler.tasks(&project()).await.unwrap();
-        let task = tasks.into_iter().find(|task| task.id == id(1)).unwrap();
-        (task.reason, fixture.next().await)
-    };
-    let waits = "waits for task 2 (running)";
-    let (reason, next) = told().await;
-    assert_eq!(reason, format!("waiting because {HELD}"));
-    assert_eq!(next, (id(1), format!("{waits}; {HELD}")));
-
-    // GitHub answers that no rule asks for the drop.
-    fixture.round().await;
-    let tasks = fixture.scheduler.tasks(&project()).await.unwrap();
-    let task = tasks.into_iter().find(|task| task.id == id(1)).unwrap();
-    assert!(!task.reason.contains("pull request"), "{}", task.reason);
-    assert_eq!(fixture.next().await, (id(1), waits.to_owned()));
+    let both = format!("waits for task 2 (running); {HELD}");
+    for has_answered in [false, true] {
+        if has_answered {
+            // GitHub answers that no rule asks for the drop.
+            fixture.round().await;
+        }
+        // What it waits for is in fields of its own there.
+        let told = fixture.in_the_list().await;
+        assert_eq!(told.reason, format!("waiting because {HELD}"));
+        assert_eq!(fixture.next().await, (id(1), both.clone()));
+    }
 
     // The drop is refused, and then it is not the next one, whatever becomes of task 2.
     git(&fixture.task().worktree, &["worktree", "lock", "."]);

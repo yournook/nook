@@ -52,7 +52,7 @@ pub(crate) fn queued_and_closed() -> [Task; 2] {
     let held = Task {
         state: TaskState::Queued,
         previous_state: Some(TaskState::Failed),
-        reason: "waits for a slot".to_owned(),
+        reason: "nook retried the task by itself, which waits for one of 1 slots".to_owned(),
         retries: serde_json::from_value(retries).unwrap(),
         ..closed_task(true)
     };
@@ -93,6 +93,15 @@ pub(crate) fn waiting_and_closed() -> [Task; 2] {
         })),
         ..queued
     })
+}
+
+/// Tells the app that the project has one slot, and that it is in use.
+fn use_the_only_slot(app: &mut App) {
+    let slots = Slots {
+        max_parallel: std::num::NonZeroUsize::new(1),
+        used: 1,
+    };
+    from_daemon(app, Update::Message(Response::Slots(slots)));
 }
 
 /// The details of `overview`, about which the rules did what `reports` say.
@@ -167,6 +176,11 @@ pub(crate) fn closing_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static
         .into_iter()
         .chain(on_the_board)
         .collect();
+    let mut queued = of(&held, vec![], "");
+    let mut board = app(scheme, on_the_board);
+    for app in [&mut queued, &mut board] {
+        use_the_only_slot(app);
+    }
     let mut put_off = of(&closed_task(true), vec![], "");
     let mut known = results(&closed_task(true));
     let why =
@@ -188,7 +202,7 @@ pub(crate) fn closing_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static
         ),
         ("closing-number-refused", of(&for_both, vec![], "P")),
         ("closing-no-issue", of(&closed_task(false), vec![], "")),
-        ("closing-queued", of(&held, vec![], "")),
+        ("closing-queued", queued),
         (
             "closing-queued-refused",
             of(&stuck, was_refused.clone(), ""),
@@ -198,7 +212,7 @@ pub(crate) fn closing_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static
             "closing-waiting-refused",
             of(&stuck_waiting, was_refused, ""),
         ),
-        ("closing-board", app(scheme, on_the_board)),
+        ("closing-board", board),
         ("closing-left", of(&closed_task(true), left(), "k")),
         ("closing-number", of(&closed_task(true), vec![], "P")),
         ("closing-number-left", of(&left_before, left(), "P")),

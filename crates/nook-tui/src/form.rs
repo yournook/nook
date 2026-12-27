@@ -6,14 +6,14 @@
 use nook_client::text::one_line;
 use nook_core::event::Verdict;
 use nook_core::fix::{Fault, FixPlan};
-use nook_core::hold::{self, Hold};
+use nook_core::hold;
 use nook_core::limit::{self, GateLimit};
 use nook_core::note_issue::IssueDraft;
 use nook_core::pattern::PathPattern;
 use nook_core::project::ProjectName;
 use nook_core::prompt::Expected;
 use nook_core::protocol::{Request, Response};
-use nook_core::pull_request::{MergeMethod, MergePlan, Plan};
+use nook_core::pull_request::{ClosedInQueue, MergeMethod, MergePlan, Plan};
 use nook_core::queue::Turn;
 use nook_core::scheduler::{NewTask, Work};
 use nook_core::status::TaskReport;
@@ -1655,13 +1655,16 @@ fn more_time(text: &str) -> Result<Vec<GateLimit>, String> {
 /// Why the `task` waits: because of its closed pull request, for the same files as one that runs, or
 /// `for_what`.
 fn why_it_waits(task: &TaskReport, for_what: &str) -> String {
-    const HELD: Hold = Hold::ClosedPullRequest { is_refused: false };
-    let same_files = || task.turn.as_deref().and_then(Turn::same_files_hold);
-    match hold::by_closing(&task.reason).or_else(same_files) {
-        None => format!("for {for_what}"),
+    let same_files = task.turn.as_deref().and_then(Turn::same_files_hold);
+    match (hold::by_closing(&task.reason), same_files) {
         // The others come first, and then a rule can still drop it.
-        Some(HELD) if task.state == TaskState::Waiting => format!("for {for_what}; {HELD}"),
-        Some(hold) => format!("because {hold}"),
+        (Some((ClosedInQueue::Held, why)), _) if task.state == TaskState::Waiting => {
+            format!("for {for_what}; {why}")
+        }
+        // It also says what else holds the task back.
+        (Some((_, why)), _) => format!("because {why}"),
+        (None, Some(hold)) => format!("because {hold}"),
+        (None, None) => format!("for {for_what}"),
     }
 }
 

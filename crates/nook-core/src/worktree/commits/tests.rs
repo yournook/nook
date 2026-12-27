@@ -231,22 +231,85 @@ fn a_damaged_note_of_git_is_for_a_person_who_hears_how_to_find_the_commit() {
                 assert!(matches!(error, Error::Refused { .. }), "{content:?}");
                 let error = error.to_string();
                 let path = file.display();
-                let begin = format!("the file {path} is empty or damaged, and it can be all that ");
-                assert!(error.starts_with(&begin), "{error}");
-                assert!(error.contains("look for that with git fsck"), "{error}");
+                let git = format!("git --git-dir='{}' --work-tree=.", common_dir.display());
+                let says = format!(
+                    "the file {path} is empty or damaged, so nobody can tell which commit Git \
+                     noted in it; look at each dangling commit that {git} fsck --no-reflogs \
+                     lists, with {git} show <commit>, keep what you need with {git} branch <name> \
+                     <commit>, and then delete the file"
+                );
+                assert_eq!(error, says);
             }
         }
 
         // What it says helps.
-        let found = fixture.git(&["fsck"]);
+        let git_in = |args: &str| {
+            let command = format!("{} {args}", git_in(&common_dir));
+            let mut shell = Command::new("/bin/sh");
+            let shell = isolate_git(shell.args(["-c", &command]).current_dir("/"));
+            let output = crate::spawn::output(shell).unwrap();
+            assert!(output.status.success(), "{command}: {output:?}");
+            String::from_utf8(output.stdout).unwrap()
+        };
+        let found = git_in("fsck --no-reflogs");
         let dangling = format!("dangling commit {lost}");
         assert!(found.contains(&dangling), "{found}");
-        assert_eq!(fixture.git(&["show", &format!("{lost}:other")]), "mine");
-        fixture.git(&["branch", "kept", lost]);
+        assert_eq!(git_in(&format!("show {lost}:other")), "mine\n");
+        git_in(&format!("branch kept {lost}"));
         fs::remove_file(&file).unwrap();
         assert_eq!(fixture.look().unwrap(), Vec::<String>::new());
         assert_eq!(put_aside(&git_dir, &common_dir).unwrap(), None);
     }
+}
+
+/// After the file is deleted, a drop by a person does not look for the others.
+#[test]
+fn a_damaged_note_does_not_hide_the_commits_that_only_the_git_directory_names() {
+    let fixture = Fixture::new();
+    // The reflog of the branch keeps this one.
+    let of_the_branch = fixture.commit("once on the branch");
+    fixture.git(&["reset", "-q", "--hard", "HEAD~"]);
+    let made = ["commit-tree", "HEAD^{tree}", "-m"];
+    let [before, aside, own] =
+        ["before", "aside", "own"].map(|it| fixture.git(&[&made[..], &[it]].concat()));
+    fixture.git(&["update-ref", "refs/worktree/own", &own]);
+    fixture.git(&["checkout", "-q", "--detach", &of_the_branch]);
+    let left = fixture.commit("left");
+    fixture.git(&["checkout", "-q", "task"]);
+    // A reset does this, and then the reflog still names the commit.
+    let [git_dir, common_dir] = fixture.dirs();
+    let orig_head = git_dir.join("ORIG_HEAD");
+    fs::write(git_dir.join("MERGE_AUTOSTASH"), format!("{aside}\n")).unwrap();
+
+    let names = |error: Error, commits: &[&String]| {
+        assert!(matches!(error, Error::Refused { .. }), "{error}");
+        let error = error.to_string();
+        let (_, rest) = error
+            .split_once(" noted in it, and only the Git directory around it names ")
+            .unwrap_or_else(|| panic!("{error}"));
+        let (named, rest) = rest.split_once("; look at those and at each ").unwrap();
+        let named: BTreeSet<_> = named.split(", ").collect();
+        let commits = commits.iter().map(|commit| commit.as_str()).collect();
+        assert_eq!(named, commits, "{error}");
+        assert!(rest.ends_with("and then delete the file"), "{error}");
+    };
+    fs::write(&orig_head, "").unwrap();
+    names(fixture.look().unwrap_err(), &[&aside, &own, &left]);
+    assert_eq!(
+        put_aside(&git_dir, &common_dir).unwrap(),
+        Some(aside.clone())
+    );
+
+    fs::write(&orig_head, format!("{before}\n")).unwrap();
+    let damaged = git_dir.join("rebase-apply/autostash");
+    fs::create_dir(damaged.parent().unwrap()).unwrap();
+    fs::write(damaged, "").unwrap();
+    let all = [&before, &aside, &own, &left];
+    names(fixture.look().unwrap_err(), &all);
+    names(put_aside(&git_dir, &common_dir).unwrap_err(), &all);
+    // It names them also if the other one is damaged as well.
+    fs::write(&orig_head, "").unwrap();
+    names(put_aside(&git_dir, &common_dir).unwrap_err(), &all[1..]);
 }
 
 /// The next try can read it.
@@ -348,14 +411,14 @@ fn what_a_repository_with_reftable_notes_counts_too() {
     }
     git(&place, &["commit", "-q", "--allow-empty", "-m", "one"]);
     assert_eq!(unfinished(&git_dir).unwrap(), None);
-    assert!(noted(&git_dir, &git_dir).unwrap().is_empty());
+    assert!(noted(&git_dir).unwrap().is_empty());
 
     let made = ["commit-tree", "HEAD^{tree}", "-m", "mine"];
     let commit = git(&place, &made);
     for name in ["MERGE_AUTOSTASH", "ORIG_HEAD"] {
         git(&place, &["update-ref", name, &commit]);
         assert!(!git_dir.join(name).exists());
-        let noted = noted(&git_dir, &git_dir).unwrap();
+        let noted = noted(&git_dir).unwrap();
         assert_eq!(noted.into_iter().collect::<Vec<_>>(), [&*commit], "{name}");
         git(&place, &["update-ref", "-d", name]);
     }

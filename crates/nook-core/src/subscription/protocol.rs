@@ -152,6 +152,7 @@ pub(crate) mod samples {
             start_failed: Some(sample_start_failed()),
             activity: None,
             no_room: None,
+            queue_hold: None,
             rule_put_off: None,
         }
     }

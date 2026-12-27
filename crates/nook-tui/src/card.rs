@@ -233,9 +233,7 @@ fn reason_and_end(overview: &Task, now: Now<'_>, names_pull_request: bool) -> (S
             ),
         },
         // Known now, while the reason is from when it was queued.
-        TaskState::Queued => { overview.turn.as_deref() }
-            .and_then(Turn::same_files_hold)
-            .map(|hold| hold.to_string())
+        TaskState::Queued => same_files(overview)
             .or_else(|| Some(overview.no_room.as_ref()?.reason.clone()))
             .unwrap_or_else(|| hold::without_lack(&overview.reason)),
         TaskState::Cleaned | TaskState::Dropped | TaskState::Merged => overview.reason.clone(),
@@ -266,10 +264,10 @@ pub(crate) fn fit_reason(
         _ => reason_and_end(overview, now, names_pull_request),
     };
     if let Some(no_room) = &overview.no_room
-        && text == no_room.reason
         && width(&text) > room
     {
-        text.clone_from(&no_room.short);
+        // More can follow, such as what a closed pull request means.
+        text = text.replacen(&no_room.reason, &no_room.short, 1);
     }
     let before = room.saturating_sub(width(&end));
     let is_cut = width(&text) > before;
@@ -312,10 +310,26 @@ fn why_closed(overview: &Task, closed: ClosedInQueue) -> String {
         ClosedInQueue::Refused => "Nook could not drop the task",
     };
     let why = format!("PR{number} was closed, and {then}");
-    if closed == ClosedInQueue::Held && overview.state == TaskState::Waiting {
-        return format!("{} · {why}", why_it_waits(overview));
-    }
-    why
+    let waits_too = match (closed, overview.state) {
+        (ClosedInQueue::Refused, _) => None,
+        (ClosedInQueue::Held, TaskState::Waiting) => Some(why_it_waits(overview)),
+        (ClosedInQueue::Held, _) => what_holds_it_too(overview),
+    };
+    waits_too.map_or_else(|| why.clone(), |waits| format!("{waits} · {why}"))
+}
+
+/// What holds back a queued task now, as far as the app knows. The recorded reason can be over: it
+/// is from when the task was queued, and one that a rule may drop does not start as soon as it can.
+fn what_holds_it_too(overview: &Task) -> Option<String> {
+    let queue = overview.queue_hold.as_ref().map(ToString::to_string);
+    let no_room = || Some(overview.no_room.as_ref()?.reason.clone());
+    queue.or_else(no_room).or_else(|| same_files(overview))
+}
+
+/// Which tasks that run may change the same files, if some do.
+fn same_files(overview: &Task) -> Option<String> {
+    let hold = overview.turn.as_deref().and_then(Turn::same_files_hold);
+    hold.map(|hold| hold.to_string())
 }
 
 /// What a Passed task says about its pull request, or why it has none.

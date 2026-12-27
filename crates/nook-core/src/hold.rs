@@ -17,6 +17,7 @@ use std::num::NonZeroUsize;
 
 use crate::pattern::PathPattern;
 use crate::protocol::NoRoom;
+use crate::pull_request::ClosedInQueue;
 use crate::room::{Place, ShortDisk, size};
 use crate::task::{Task, TaskId, TaskState};
 
@@ -77,9 +78,6 @@ pub enum Hold {
     Memory,
     /// These tasks run and may change the same files.
     SameFiles(Vec<TaskId>),
-    /// Its pull request was closed while Nook let it wait for a slot by itself. A rule may drop it,
-    /// or that was refused, and then a person has to decide.
-    ClosedPullRequest { is_refused: bool },
     /// Others that wait come first, or have to be done first.
     Others,
 }
@@ -161,12 +159,6 @@ impl fmt::Display for Hold {
                 let verb = if tasks.len() == 1 { "runs" } else { "run" };
                 write!(f, "{} {verb} and may change the same files", names(tasks))
             }
-            Self::ClosedPullRequest { is_refused: false } => {
-                f.write_str("its pull request was closed, and a rule may drop the task")
-            }
-            Self::ClosedPullRequest { is_refused: true } => f.write_str(
-                "its pull request was closed, and Nook could not drop the task, so you decide",
-            ),
             Self::Others => f.write_str("other tasks come first"),
         }
     }
@@ -175,18 +167,31 @@ impl fmt::Display for Hold {
 /// How the reason begins that says what holds a task back now.
 const WAITS_BECAUSE: &str = "waiting because ";
 
-/// The reason of a task that waits because of `hold`, in the place of the recorded one.
-pub(crate) fn as_reason(hold: &Hold) -> String {
-    format!("{WAITS_BECAUSE}{hold}")
+/// Why a task waits whose pull request was `closed`: also for what `waits` says, if something else
+/// holds it back too.
+pub(crate) fn and_closed(waits: Option<&str>, closed: ClosedInQueue) -> String {
+    waits.map_or_else(|| closed.to_string(), |waits| format!("{waits}; {closed}"))
+}
+
+/// The reason of a queued task whose pull request was `closed`, and that `hold` holds back too, in
+/// the place of the recorded one.
+pub(crate) fn as_reason(hold: Option<&Hold>, closed: ClosedInQueue) -> String {
+    let hold = hold.map(ToString::to_string);
+    format!("{WAITS_BECAUSE}{}", and_closed(hold.as_deref(), closed))
 }
 
 /// What its closed pull request means for the start of a task, if the `reason` that the daemon
-/// gives for it says that.
+/// gives for it says that, and all that comes after `waiting because` there: that, and before it
+/// what else a queued task waits for.
 #[must_use]
-pub fn by_closing(reason: &str) -> Option<Hold> {
+pub fn by_closing(reason: &str) -> Option<(ClosedInQueue, &str)> {
     let why = reason.strip_prefix(WAITS_BECAUSE)?;
-    let holds = [false, true].map(|is_refused| Hold::ClosedPullRequest { is_refused });
-    holds.into_iter().find(|hold| hold.to_string() == why)
+    let says = |closed: &ClosedInQueue| {
+        let before = why.strip_suffix(&closed.to_string());
+        before.is_some_and(|before| before.is_empty() || before.ends_with("; "))
+    };
+    let closed = [ClosedInQueue::Held, ClosedInQueue::Refused];
+    Some((closed.into_iter().find(says)?, why))
 }
 
 const DISK: &str = "space on the disk";

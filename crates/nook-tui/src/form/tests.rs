@@ -1859,6 +1859,14 @@ fn a_changed_task_says_what_holds_it_back_now() {
             "because its pull request was closed, and a rule may drop the task",
         ),
         (
+            Task {
+                reason: closed(may_drop).replace("because", "because the only slot is in use;"),
+                ..crate::fixtures::same_files(4, 2)
+            },
+            "because the only slot is in use; its pull request was closed, and a rule may drop \
+             the task",
+        ),
+        (
             lacked(TaskState::Waiting, &closed(may_drop)),
             "for other tasks; its pull request was closed, and a rule may drop the task",
         ),

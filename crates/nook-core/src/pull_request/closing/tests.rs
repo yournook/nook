@@ -4,7 +4,6 @@ use std::time::UNIX_EPOCH;
 use super::samples::{queued_and_closed, sample_label, sample_not_dropped};
 use super::{CloseRule, ClosedInQueue, Closing, NotDropped, PullRequestState, PullRequestStatus};
 use crate::event::{Event, PullRequest, RecordedEvent, Retry, StateChanged};
-use crate::hold::Hold;
 use crate::issue::Issue;
 use crate::protocol::samples::issue::sample_issue;
 use crate::pull_request::event::samples::{sample_pull_request, sample_status};
@@ -186,26 +185,23 @@ fn only_a_person_who_has_it_done_again_or_closes_it_ends_the_wait() {
 #[test]
 fn a_queued_task_is_held_until_no_rule_asks_for_its_drop_and_for_good_after_a_refusal() {
     let [held, refused] = queued_and_closed();
-    let why = |is_refused| Some(Hold::ClosedPullRequest { is_refused });
     let (unknown, cleared) = (BTreeSet::new(), BTreeSet::from([held.id]));
-    assert_eq!(held.held_by_rule(&unknown), why(false));
-    assert_eq!(held.held_by_rule(&cleared), None);
-    assert_eq!(refused.held_by_rule(&unknown), why(true));
-    assert_eq!(refused.held_by_rule(&cleared), why(true));
+    assert!(held.held_by_rule(&unknown) && !held.held_by_rule(&cleared));
+    assert!(refused.held_by_rule(&unknown) && refused.held_by_rule(&cleared));
     assert!(!held.is_left_in_the_queue() && refused.is_left_in_the_queue());
     assert!(!held.needs_person() && refused.needs_person());
 
     // Neither a person who queued it nor an open pull request leaves anything to a rule.
     let failed = closed(TaskState::Failed);
     let by_a_person = changed(&failed, Trigger::RetryAtLimit, Some(retry(false)));
-    assert_eq!(by_a_person.held_by_rule(&unknown), None);
+    assert!(!by_a_person.held_by_rule(&unknown));
     // Also if it was closed only after they had decided.
     let open = told(&by_a_person, PullRequestState::Open);
     let closed_later = told(&open, PullRequestState::Closed);
     assert!(closed_later.closing.is_some() && !closed_later.waits_for_a_rule());
-    assert_eq!(closed_later.held_by_rule(&unknown), None);
+    assert!(!closed_later.held_by_rule(&unknown));
     let open = told(&refused, PullRequestState::Open);
-    assert_eq!(open.held_by_rule(&unknown), None);
+    assert!(!open.held_by_rule(&unknown));
     assert!(!open.is_left_in_the_queue());
     // A stopped task can be refused too, and nothing of it is in the queue.
     let left = NotDropped {
@@ -231,8 +227,7 @@ fn what_the_close_means_for_a_start_is_the_same_while_other_tasks_come_first() {
             assert_eq!(task.closed_in_queue(), Some(means), "{state}");
             let is_refused = means == ClosedInQueue::Refused;
             assert_eq!(task.is_left_in_the_queue(), is_refused, "{state}");
-            let by_rule = Some(Hold::ClosedPullRequest { is_refused });
-            assert_eq!(task.held_by_rule(&BTreeSet::new()), by_rule, "{state}");
+            assert!(task.held_by_rule(&BTreeSet::new()), "{state}");
             let open = told(task, PullRequestState::Open);
             assert_eq!(open.closed_in_queue(), None, "{state}");
         }

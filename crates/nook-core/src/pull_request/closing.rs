@@ -27,7 +27,6 @@ pub(crate) use self::answer::{Asked, Heard, Verdict, ask, read};
 use super::{PullRequestState, PullRequestStatus};
 use crate::Error;
 use crate::event::{Event, RecordedEvent, StateChanged, unix_millis};
-use crate::hold::Hold;
 use crate::task::{Task, TaskId};
 
 /// The label on a closed pull request that drops its task.
@@ -162,6 +161,17 @@ pub enum ClosedInQueue {
     Refused,
 }
 
+impl Display for ClosedInQueue {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::Held => "its pull request was closed, and a rule may drop the task",
+            Self::Refused => {
+                "its pull request was closed, and Nook could not drop the task, so you decide"
+            }
+        })
+    }
+}
+
 /// What a rule did about a closed pull request.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RuleReport {
@@ -209,13 +219,16 @@ impl Task {
         self.closing.is_some() && (self.state.is_finished() || self.queued_by().is_some())
     }
 
-    /// What keeps the task from the start that Nook lets it wait for: a rule may still drop it, or
-    /// that was refused. `no_rule` is as in [`Limits`](crate::hold::Limits::no_rule).
-    pub(crate) fn held_by_rule(&self, no_rule: &BTreeSet<TaskId>) -> Option<Hold> {
-        let closing = self.closing.as_ref().filter(|_| self.waits_for_a_rule())?;
-        let is_refused = closing.was_refused();
-        (is_refused || !no_rule.contains(&self.id))
-            .then_some(Hold::ClosedPullRequest { is_refused })
+    /// Whether the closed pull request keeps the task now from the start that Nook lets it wait
+    /// for: nobody knows yet that no rule drops it, or that was refused. `no_rule` is as in
+    /// [`Limits`](crate::hold::Limits::no_rule). It decides only this, and what is
+    /// [said](Self::closed_in_queue) about the close is the same with it.
+    pub(crate) fn held_by_rule(&self, no_rule: &BTreeSet<TaskId>) -> bool {
+        match self.closed_in_queue() {
+            Some(ClosedInQueue::Held) => !no_rule.contains(&self.id),
+            Some(ClosedInQueue::Refused) => true,
+            None => false,
+        }
     }
 
     /// Whether Nook let the task wait for its start, and does not start it anymore, because its

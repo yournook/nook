@@ -14,6 +14,7 @@ use crate::Error;
 use crate::behind::Planned;
 use crate::error::describe;
 use crate::peer::Peer;
+use crate::project::ProjectName;
 use crate::protocol::{ErrorCode, Reply, Request, Response, hello};
 use crate::scheduler::Scheduler;
 use crate::status::TaskReport;
@@ -92,11 +93,27 @@ impl Engine {
         let answered = async {
             let supervisor = self.scheduler.supervisor();
             peer.ensure_may_ask(&request, supervisor).await?;
-            self.answer(request).await
+            let project = request.project().cloned();
+            Ok(match (self.answer(request).await?, project) {
+                (Reply::One(response), Some(project)) => {
+                    Reply::One(self.as_of_now(project, response).await)
+                }
+                (reply, _) => reply,
+            })
         };
-        answered.await.unwrap_or_else(|error| {
+        answered.await.unwrap_or_else(|error: Error| {
             Reply::One(Response::error(ErrorCode::RequestFailed, describe(&error)))
         })
+    }
+
+    /// The `response` about `project` in which each task says why it waits now. Every answer goes
+    /// through here, so no request has to think of it.
+    async fn as_of_now(&self, project: ProjectName, mut response: Response) -> Response {
+        let told = self.scheduler.blocking(move |scheduler| {
+            scheduler.tell_why_now(&project, response.tasks_mut());
+            response
+        });
+        told.await
     }
 
     #[expect(clippy::too_many_lines, reason = "it has one arm for each request")]

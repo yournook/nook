@@ -130,6 +130,7 @@ impl Task {
             start_failed: None,
             activity: None,
             no_room: None,
+            queue_hold: None,
             rule_put_off: None,
         }
     }

@@ -7,15 +7,13 @@ use std::time::SystemTime;
 use nook_client::text::{age, one_line};
 use nook_core::dependency::{self, Blocker, Holder};
 use nook_core::event::StartConflict;
-use nook_core::hold::{self, Hold};
+use nook_core::hold;
+use nook_core::pull_request::ClosedInQueue;
 use nook_core::queue::{Next, Priority};
 use nook_core::status::TaskReport;
 use nook_core::task::{TaskId, TaskState};
 
 use super::section;
-
-/// Nook could not drop the task by a rule, so it never starts by itself.
-const REFUSED: Hold = Hold::ClosedPullRequest { is_refused: true };
 
 /// The tasks in the order in which they start, each with its priority and how long it has
 /// waited, and why the next one has not started yet. So does each one that its closed pull request
@@ -28,7 +26,7 @@ pub(super) fn order(tasks: &[TaskReport], next: Option<&Next>, now: SystemTime) 
             let mut waited = format!("waited {}", age(turn.since, now));
             let next = next.filter(|next| next.task == task.id);
             let why = next.map(|next| one_line(&next.reason));
-            if let Some(why) = why.or_else(|| Some(held_by(task)?.to_string())) {
+            if let Some(why) = why.or_else(|| held_by(task)) {
                 let _ = write!(waited, " · {why}");
             }
             Some((place, [format!("task {}", task.id), priority(task), waited]))
@@ -43,8 +41,17 @@ pub(super) fn order(tasks: &[TaskReport], next: Option<&Next>, now: SystemTime) 
 }
 
 /// What keeps this one from starting when it is its turn, so that others start before it.
-fn held_by(task: &TaskReport) -> Option<Hold> {
-    hold::by_closing(&task.reason).or_else(|| task.turn.as_ref()?.same_files_hold())
+fn held_by(task: &TaskReport) -> Option<String> {
+    let closed = hold::by_closing(&task.reason).map(|(_, why)| why.to_owned());
+    closed.or_else(|| Some(task.turn.as_ref()?.same_files_hold()?.to_string()))
+}
+
+/// Whether Nook could not drop the task by a rule, so that it never starts by itself.
+fn is_refused(task: &TaskReport) -> bool {
+    matches!(
+        hold::by_closing(&task.reason),
+        Some((ClosedInQueue::Refused, _))
+    )
 }
 
 /// The priority of the task, and the one that it took over: `low, urgent for task 5`.
@@ -64,8 +71,7 @@ fn priority(task: &TaskReport) -> String {
 /// The tasks that this one waits for, or that conflict, and whether it needs the user because
 /// of them. If its drop by a rule was refused, its reason says all.
 pub(super) fn waits_for_tasks(task: &TaskReport) -> Option<String> {
-    let closed = hold::by_closing(&task.reason);
-    if closed == Some(REFUSED) {
+    if is_refused(task) {
         return None;
     }
     if let Some(conflict) = open_conflict(task) {
@@ -82,7 +88,8 @@ pub(super) fn waits_for_tasks(task: &TaskReport) -> Option<String> {
         " · needs you"
     };
     let waits = dependency::describe_stuck(&task.held_back_by, &task.blocked_by, stuck_behind);
-    let closed = closed.map_or_else(String::new, |hold| format!("; {hold}"));
+    let closed = hold::by_closing(&task.reason);
+    let closed = closed.map_or_else(String::new, |(_, why)| format!("; {why}"));
     Some(waits + needs_you + &closed)
 }
 
@@ -118,7 +125,7 @@ pub(super) fn facts(task: &TaskReport, now: SystemTime) -> [(&'static str, Optio
 /// issue that is not planned, or for changes that conflict, or whose drop by a rule was refused.
 fn ways_out(task: &TaskReport) -> Option<String> {
     let id = task.id;
-    if hold::by_closing(&task.reason) == Some(REFUSED) {
+    if is_refused(task) {
         return Some(format!(
             "give it up with `nook task drop {id}`, or reopen its pull request on GitHub"
         ));

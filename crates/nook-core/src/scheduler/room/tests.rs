@@ -7,16 +7,17 @@ use nook_test_support::wait_until_exists;
 use tokio::task::{AbortHandle, JoinSet, yield_now};
 use tokio::time::{advance, pause, resume, timeout};
 
-use super::super::fixture::{App, DEADLINE, until};
+use super::super::fixture::{App, DEADLINE, asked, listed, until};
 use super::*;
 use crate::event::WaitsFor;
 use crate::exclusive;
 use crate::prompt::NewPrompt;
-use crate::protocol::{NoRoom, Response, Snapshot};
+use crate::protocol::{NoRoom, Request, Response, Snapshot};
 use crate::queue::{Priority, Reschedule};
 use crate::room::LOOK_AGAIN;
 use crate::room::tests::Fake;
 use crate::scheduler::{NewTask, PlannedTask, Work, as_requested};
+use crate::status::TaskReport;
 use crate::store::fixture::change;
 use crate::subscription::LiveTasks;
 use crate::supervisor::Supervisor;
@@ -346,12 +347,19 @@ async fn a_refused_update_is_forgotten_if_nothing_is_left_to_push() {
 async fn a_reason_from_when_the_task_was_queued_never_says_that_the_machine_lacks_what_it_has() {
     let fixture = Fixture::new("");
     let (scheduler, project) = (&fixture.app.scheduler, &fixture.app.project);
+    let of = |id| (project.clone(), id_of(id));
+    let ask = async |request| {
+        let mut answer = asked(scheduler, request).await;
+        let mut tasks = answer.tasks_mut().into_iter();
+        tasks.next().expect("a task is told").clone()
+    };
     let told = async |id: u64| {
-        let listed = scheduler.tasks(project).await.unwrap();
+        let listed = listed(scheduler, project).await.0;
         let listed = listed.into_iter().find(|task| task.id == id_of(id));
-        let details = scheduler.task_details(project, id_of(id)).await.unwrap();
-        assert_eq!(details.task.reason, listed.unwrap().reason);
-        details.task.reason
+        let (project, task) = of(id);
+        let details = ask(Request::ShowTask { project, task }).await;
+        assert_eq!(details.reason, listed.unwrap().reason);
+        details.reason
     };
     fixture.fake.says().is_memory_short = true;
     for _ in 0..3 {
@@ -373,20 +381,27 @@ async fn a_reason_from_when_the_task_was_queued_never_says_that_the_machine_lack
     let total = "waiting because as many tasks run over all projects as max_parallel_total \
                  allows, which is 1";
     assert_eq!(told(2).await, total);
-    let urgent = Reschedule {
-        priority: Some(Priority::Urgent),
-        ..Reschedule::default()
+    let (project_of, task) = of(2);
+    let urgent = Request::ChangeTask {
+        project: project_of.clone(),
+        task,
+        change: Reschedule {
+            priority: Some(Priority::Urgent),
+            ..Reschedule::default()
+        },
     };
-    let changed = scheduler.change_task(project.clone(), id_of(2), urgent);
-    let changed = changed.await.unwrap();
-    assert_eq!((changed.state, &*changed.reason), (Queued, total));
-    let new = NewPrompt {
-        text: "another prompt".to_owned(),
-        expects: None,
+    let edit = Request::EditPrompt {
+        project: project_of,
+        task,
+        new: NewPrompt {
+            text: "another prompt".to_owned(),
+            expects: None,
+        },
     };
-    let edited = scheduler.edit_prompt(project.clone(), id_of(2), new);
-    let edited = edited.await.unwrap();
-    assert_eq!((edited.state, &*edited.reason), (Queued, total));
+    for request in [urgent, edit] {
+        let changed = ask(request).await;
+        assert_eq!((changed.state, &*changed.reason), (Queued, total));
+    }
     assert_eq!(fixture.task(2).reason, "waiting for memory", "as recorded");
 
     // Nothing is known without the settings.
@@ -399,9 +414,10 @@ async fn a_reason_from_when_the_task_was_queued_never_says_that_the_machine_lack
 
     // What is over is not corrected, whatever it says.
     let stop = scheduler.stop(project, id_of(1)).await.unwrap();
-    let mut said = "it asked for memory".to_owned();
-    scheduler.tell_why_now(project, [(id_of(1), stop.state, &mut said)]);
-    assert_eq!(said, "it asked for memory");
+    let mut over = TaskReport::from(stop);
+    over.reason = "it asked for memory".to_owned();
+    scheduler.tell_why_now(project, [&mut over]);
+    assert_eq!(over.reason, "it asked for memory");
 }
 
 #[tokio::test]

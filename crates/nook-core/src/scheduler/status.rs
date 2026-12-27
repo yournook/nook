@@ -21,15 +21,7 @@ impl Scheduler {
     /// Fails if there is no such project or the event store cannot be read.
     pub async fn tasks(&self, project: &ProjectName) -> Result<Vec<TaskReport>, Error> {
         Registry::load(&self.0.nook)?.find_by_name(project)?;
-        let mut tasks = self.with_store(project, EventStore::tasks).await?;
-        let name = project.clone();
-        let tasks = self.blocking(move |this| {
-            let reasons = tasks.iter_mut();
-            let reasons = reasons.map(|task| (task.id, task.state, &mut task.reason));
-            this.tell_why_now(&name, reasons);
-            tasks
-        });
-        let tasks = tasks.await;
+        let tasks = self.with_store(project, EventStore::tasks).await?;
         let activities = self.activities(project).await;
         let report = |mut task: Task| {
             task.tell(activities.get(&task.id).copied());
@@ -112,12 +104,6 @@ impl Scheduler {
         if is_undecided {
             details.rule_put_off = self.why_put_off(project, id);
         }
-        let project = project.clone();
-        let told = self.blocking(move |this| {
-            let task = &mut details.task;
-            this.tell_why_now(&project, [(id, task.state, &mut task.reason)]);
-            details
-        });
-        Ok(told.await)
+        Ok(details)
     }
 }

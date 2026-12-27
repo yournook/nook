@@ -404,12 +404,9 @@ async fn a_damaged_note_of_what_git_put_aside_is_left_to_a_person_who_can_delete
             .assert_refused_and_untouched("was not removed")
             .await;
         let rules = fixture.rules().await;
-        let damaged = format!("{name} is empty or damaged, and it can be all that named a commit");
+        let damaged = format!("{name} is empty or damaged, so nobody can tell which commit");
         assert!(rules[0].contains(&damaged), "{rules:?}");
-        assert!(
-            rules[0].contains("or delete it at once if you need nothing of it"),
-            "{rules:?}"
-        );
+        assert!(rules[0].contains("and then delete the file"), "{rules:?}");
 
         let scheduler = fixture.scheduler.clone();
         if name == "MERGE_AUTOSTASH" {

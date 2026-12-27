@@ -163,6 +163,12 @@ impl Fixture {
         self.git(dir, &["rev-parse", "--absolute-git-dir"]).into()
     }
 
+    /// What a refusal ends with that names the last way out.
+    fn give_up(&self) -> String {
+        let git = TaskGit::open(&self.worktree, self.path("index")).unwrap();
+        give_up(git.common_dir(), &self.worktree)
+    }
+
     /// A commit in the submodule `sub` that has no name there.
     fn commit(&self, sub: &str, message: &str) -> String {
         self.git(
@@ -222,14 +228,20 @@ impl Fixture {
         list.contains("refs/heads/worktree")
     }
 
-    /// Runs `command`, which a message names, somewhere else than in the worktree.
-    fn follow(&self, command: &str, branch: &str) {
+    /// Runs `command`, which a message names, somewhere else than in the worktree. Returns what it
+    /// prints.
+    fn follow(&self, command: &str, branch: &str) -> String {
         let command = command.replace("<remote>", "origin");
         let command = command.replace("<branch>", branch);
-        let mut shell = Command::new("/bin/sh");
-        shell.args(["-c", &command]).current_dir(self.home.path());
-        let output = crate::spawn::output(isolate_git(&mut shell)).unwrap();
+        let output = self.run(&command);
         assert!(output.status.success(), "{command}: {output:?}");
+        String::from_utf8(output.stdout).unwrap()
+    }
+
+    fn run(&self, command: &str) -> std::process::Output {
+        let mut shell = Command::new("/bin/sh");
+        shell.args(["-c", command]).current_dir(self.home.path());
+        crate::spawn::output(isolate_git(&mut shell)).unwrap()
     }
 }
 
@@ -321,10 +333,12 @@ fn a_damaged_note_of_what_git_put_aside_keeps_the_worktree_until_a_person_delete
         let error = checked.unwrap_err();
         let says = describe(&error);
         assert!(says.starts_with(&begin), "{says}");
-        assert!(says.ends_with(&format!("; {GIVE_UP}")), "{says}");
+        let give_up = fixture.give_up();
+        assert!(says.ends_with(&format!("; {give_up}")), "{says}");
         (matches!(error, Error::Refused { .. }), says)
     };
     for sub in [".", "sub"] {
+        let commit = fixture.put_aside(sub);
         let note = fixture.git_dir_of(sub).join("MERGE_AUTOSTASH");
         fs::write(&note, "").unwrap();
         let (is_for_a_person, says) = refused();
@@ -332,13 +346,42 @@ fn a_damaged_note_of_what_git_put_aside_keeps_the_worktree_until_a_person_delete
         let file = canonical(&note);
         let damaged = format!("the file {} is empty or damaged", file.display());
         assert!(says.contains(&damaged), "{says}");
+
+        // What it says helps, wherever the person is.
+        let between = |from: &str, to: &str| {
+            let (_, rest) = says.split_once(from).unwrap();
+            rest.split_once(to).unwrap().0.to_owned()
+        };
+        // A newer Git finds the damaged file too, and so ends with an error.
+        let found = fixture.run(&between("each dangling commit that ", " lists"));
+        let listed = String::from_utf8_lossy(&found.stdout);
+        let dangling = format!("dangling commit {commit}");
+        assert!(listed.contains(&dangling), "{found:?}");
+        let show = between("lists, with ", ", keep").replace("<commit>", &commit);
+        assert!(fixture.follow(&show, "").contains(&commit), "{show}");
+        let keep = between("what you need with ", ", and then delete the file");
+        let keep = keep.replace("<name>", "kept").replace("<commit>", &commit);
+        fixture.follow(&keep, "");
+        assert_eq!(fixture.git(sub, &["rev-parse", "kept"]), commit);
         fs::remove_file(&note).unwrap();
+        if sub != "." {
+            fixture.keeps("the submodule sub", &commit);
+            fixture.git(sub, &["branch", "--quiet", "-D", "kept"]);
+        }
 
         // A link to itself cannot be read, and that can be over in a moment.
         symlink("MERGE_AUTOSTASH", &note).unwrap();
         let (is_for_a_person, says) = refused();
         assert!(!is_for_a_person, "{says}");
         assert!(says.contains("MERGE_AUTOSTASH"), "{says}");
+        if sub == "sub" {
+            let (_, remove) = says.split_once("remove it with ").unwrap();
+            let (remove, _) = remove.split_once(", without the teardown").unwrap();
+            fixture.follow(remove, "");
+            assert!(!fixture.worktree.exists());
+            assert!(!fixture.is_listed());
+            return;
+        }
         fs::remove_file(&note).unwrap();
         fixture.check().unwrap();
     }
@@ -383,8 +426,8 @@ fn the_refusal_names_the_newest_commit_says_how_many_there_are_and_what_to_do() 
              that has it too; if no branch of a remote has it, push it to one with {git} push \
              <remote> {newest}:refs/heads/<branch>, and in a shallow clone, which does not note \
              that, run {git} fetch --unshallow <remote> <branch>:refs/remotes/<remote>/<branch> \
-             after it; or if you do not need it, remove the worktree with git worktree remove \
-             --force, without the teardown"
+             after it; or {}",
+            fixture.give_up()
         )
     );
 }
@@ -740,8 +783,9 @@ fn a_repository_that_is_with_the_temporary_files_is_refused() {
         };
         let says = format!(
             "it needs {}, which goes with the temporary files of the task; move its repository \
-             to the submodule, in place of the file .git; {GIVE_UP}",
-            missing.display()
+             to the submodule, in place of the file .git; {}",
+            missing.display(),
+            fixture.give_up()
         );
         assert!(error.ends_with(&says), "{error}\n{says}");
         if part.is_empty() {
@@ -1191,8 +1235,9 @@ fn a_repository_that_is_left_of_a_submodule_is_looked_at() {
     let error = fixture.refused();
     let says = format!(
         "nobody can tell whether everything in {} is somewhere else too: it has staged changes \
-         that are not committed; {GIVE_UP}",
-        whose(&place)
+         that are not committed; {}",
+        whose(&place),
+        fixture.give_up()
     );
     assert!(error.ends_with(&says), "{error}");
     // As in a clone in which nothing was ever checked out.
@@ -1240,7 +1285,8 @@ fn the_worktree_stays_if_nobody_can_tell_and_the_reason_says_why() {
                  else too: {why}"
             );
             assert!(error.contains(&says), "{error}\n{says}");
-            assert!(error.ends_with(&format!("; {GIVE_UP}")), "{error}");
+            let give_up = fixture.give_up();
+            assert!(error.ends_with(&format!("; {give_up}")), "{error}");
         };
 
         let (log, aside) = (git_dir.join("logs/HEAD"), fixture.path("aside"));

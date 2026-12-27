@@ -25,6 +25,7 @@ use crate::event::{
     UpdateConflict, unix_millis,
 };
 use crate::file_plan::FromFile;
+use crate::hold::Hold;
 use crate::issue::Issue;
 use crate::limit_wait::LimitWait;
 use crate::pattern::PathPattern;
@@ -434,6 +435,10 @@ pub struct Task {
     /// follows the project knows it, see [`LiveTasks`](crate::subscription::LiveTasks).
     #[serde(skip)]
     pub no_room: Option<Box<NoRoom>>,
+    /// What holds back every queued task now, if this is one: that the project is stopped, or that
+    /// each slot is in use. Only such a client knows it too.
+    #[serde(skip)]
+    pub queue_hold: Option<Box<Hold>>,
     /// What keeps the rules about its closed pull request from deciding now, if something does.
     /// Nook tries again. Only such a client knows it too.
     #[serde(skip)]
@@ -639,6 +644,7 @@ pub(crate) mod samples {
             start_failed: None,
             activity: None,
             no_room: None,
+            queue_hold: None,
             rule_put_off: None,
         }
     }

@@ -6,8 +6,9 @@ use super::{Running, Scheduler};
 use crate::Error;
 use crate::config::load_project;
 use crate::dependency;
-use crate::hold::{self, Hold, Limits};
+use crate::hold::{self, Limits};
 use crate::project::{ProjectName, Registry};
+use crate::pull_request::ClosedInQueue;
 use crate::queue::{Next, Reschedule};
 use crate::status::TaskReport;
 #[cfg(doc)]
@@ -55,9 +56,7 @@ impl Scheduler {
             let task = store.reschedule(id, &change)?;
             this.start_queued_of_now(&project);
             // The change is recorded, so the request did not fail.
-            let mut task = store.task(id).unwrap_or(task);
-            this.tell_why_now(&project, [(id, task.state, &mut task.reason)]);
-            Ok(task)
+            Ok(store.task(id).unwrap_or(task))
         })
         .await
     }
@@ -74,10 +73,12 @@ impl Scheduler {
         tasks: &[TaskReport],
     ) -> Result<Option<Next>, Error> {
         let name = project.clone();
-        let held = self.blocking(move |this| this.held_by_rules(&name)).await?;
+        let closed = self.blocking(move |this| this.closed_in_queue(&name));
+        let closed = closed.await?;
         let in_order = |task: &TaskReport| {
             let turn = task.turn.as_ref()?;
-            let lets_others_go_first = !turn.same_files.is_empty() || held.contains_key(&task.id);
+            let is_held = closed.get(&task.id).is_some_and(|(_, is_held)| *is_held);
+            let lets_others_go_first = !turn.same_files.is_empty() || is_held;
             Some((lets_others_go_first, turn.place?))
         };
         let next = { tasks.iter() }.filter_map(|task| Some((in_order(task)?, task)));
@@ -85,24 +86,27 @@ impl Scheduler {
             return Ok(None);
         };
         let task = next.id;
-        let reason = if next.state == TaskState::Waiting {
-            let waits = dependency::describe(&next.held_back_by, &next.blocked_by);
-            match held.get(&task) {
-                Some(by_rule) => format!("{waits}; {by_rule}"),
-                None => waits,
-            }
+        let waits = if next.state == TaskState::Waiting {
+            Some(dependency::describe(&next.held_back_by, &next.blocked_by))
         } else {
             self.why_queued(project, task).await?
+        };
+        let reason = match closed.get(&task) {
+            Some((closed, _)) => hold::and_closed(waits.as_deref(), *closed),
+            None => waits.unwrap_or_else(|| "a slot is free, so it starts in a moment".to_owned()),
         };
         Ok(Some(Next { task, reason }))
     }
 
-    /// Why the queued task `id` of `project` does not start.
-    async fn why_queued(&self, project: &ProjectName, id: TaskId) -> Result<String, Error> {
+    /// Why the queued task `id` of `project` does not start, besides its closed pull request, or
+    /// `None` if nothing keeps it.
+    async fn why_queued(&self, project: &ProjectName, id: TaskId) -> Result<Option<String>, Error> {
         let name = project.clone();
         let read = self.blocking(move |this| this.limits_now(&name));
         let Some(limits) = read.await else {
-            return Ok("the settings of the project cannot be read".to_owned());
+            return Ok(Some(
+                "the settings of the project cannot be read".to_owned(),
+            ));
         };
         let is_paused = {
             let running = self.running();
@@ -110,9 +114,8 @@ impl Scheduler {
         };
         let hold = self.with_store(project, move |store| store.hold(&limits, id));
         Ok(match hold.await? {
-            Some(hold) => hold.to_string(),
-            None if is_paused => "a task is being cleaned or dropped".to_owned(),
-            None => "a slot is free, so it starts in a moment".to_owned(),
+            Some(hold) => Some(hold.to_string()),
+            None => is_paused.then(|| "a task is being cleaned or dropped".to_owned()),
         })
     }
 
@@ -126,52 +129,68 @@ impl Scheduler {
         Some(self.limits_of_queue(running, project, &loaded.config, &short))
     }
 
-    /// The tasks of `project` that a rule about their closed pull request
-    /// [holds back](Task::held_by_rule), each with that. It must be called where it may block.
-    fn held_by_rules(&self, project: &ProjectName) -> Result<BTreeMap<TaskId, Hold>, Error> {
-        let no_rule = self.without_a_rule(project);
-        let tasks = self.open_store(project)?.tasks()?;
-        let held =
-            { tasks.iter() }.filter_map(|task| Some((task.id, task.held_by_rule(&no_rule)?)));
-        Ok(held.collect())
-    }
-
-    /// Corrects the recorded reason of each of `tasks` of `project` that a rule holds back now, or
-    /// that names something that the machine lacked when the task was queued: it says what holds the
-    /// task back now. So whoever is told of the task never hears of a lack that is over. It must be
-    /// called where it may block, and measures nothing if there is no such reason.
-    pub(super) fn tell_why_now<'a>(
+    /// What its closed pull request means for the start of each task of `project` that Nook lets
+    /// wait, and whether that [holds it back](Task::held_by_rule) now. It must be called where it
+    /// may block.
+    fn closed_in_queue(
         &self,
         project: &ProjectName,
-        tasks: impl IntoIterator<Item = (TaskId, TaskState, &'a mut String)>,
+    ) -> Result<BTreeMap<TaskId, (ClosedInQueue, bool)>, Error> {
+        let no_rule = self.without_a_rule(project);
+        let tasks = self.open_store(project)?.tasks()?;
+        let closed = { tasks.iter() }.filter_map(|task| {
+            let closed = task.closed_in_queue()?;
+            Some((task.id, (closed, task.held_by_rule(&no_rule))))
+        });
+        Ok(closed.collect())
+    }
+
+    /// Corrects the recorded reason of each of `tasks` of `project` whose pull request was closed
+    /// while Nook lets it wait, or that names something that the machine lacked when the task was
+    /// queued: it says why the task waits now. So whoever is told of the task never hears of a lack
+    /// that is over. A rule can drop the task until it starts, so its reason says that also after
+    /// GitHub has answered that none does. It must be called where it may block, and measures
+    /// nothing if there is no such reason.
+    pub(crate) fn tell_why_now<'a>(
+        &self,
+        project: &ProjectName,
+        tasks: impl IntoIterator<Item = &'a mut TaskReport>,
     ) {
-        let pending = { tasks.into_iter() }.filter(|(_, state, _)| state.is_pending());
+        let pending = { tasks.into_iter() }.filter(|task| task.state.is_pending());
         let mut tasks: Vec<_> = pending.collect();
         if tasks.is_empty() {
             return;
         }
         // Without the store, the recorded reason is all that is known.
-        let by_rules = self.held_by_rules(project).unwrap_or_default();
-        tasks.retain_mut(|(id, _, reason)| {
-            if let Some(hold) = by_rules.get(id) {
-                **reason = hold::as_reason(hold);
-                return false;
+        let closed = self.closed_in_queue(project).unwrap_or_default();
+        let closed = |task: &TaskReport| closed.get(&task.id).map(|(closed, _)| *closed);
+        tasks.retain_mut(|task| match closed(task) {
+            Some(closed) => {
+                task.reason = hold::as_reason(None, closed);
+                // What a waiting task waits for is in fields of its own.
+                closed == ClosedInQueue::Held && task.state == TaskState::Queued
             }
-            hold::lacks(reason).is_some()
+            None => hold::lacks(&task.reason).is_some(),
         });
         if tasks.is_empty() {
             return;
         }
         let now = self.open_store(project).ok().zip(self.limits_now(project));
-        for (id, _, reason) in tasks {
+        for task in tasks {
             let hold = now.as_ref().and_then(|(store, limits)| {
-                let hold = store.hold(limits, id).ok()??;
-                Some(hold.why(limits))
+                let hold = store.hold(limits, task.id).ok()??;
+                Some((hold, limits))
             });
-            *reason = match hold {
-                Some(why) => hold::now(reason, &why),
-                None => hold::without_lack(reason),
-            };
+            match (closed(task), hold) {
+                (Some(closed), Some((hold, _))) => {
+                    task.reason = hold::as_reason(Some(&hold), closed);
+                }
+                (Some(_), None) => {}
+                (None, Some((hold, limits))) => {
+                    task.reason = hold::now(&task.reason, &hold.why(limits));
+                }
+                (None, None) => task.reason = hold::without_lack(&task.reason),
+            }
         }
     }
 }

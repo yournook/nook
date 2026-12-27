@@ -333,7 +333,7 @@ impl Folded {
         self.queued()
             .filter(|task| task.talks || (is_free && task.same_files().is_empty()))
             .filter(|task| self.is_met(&task.after, &task.blocked_by))
-            .filter(|task| task.held_by_rule(&limits.no_rule).is_none())
+            .filter(|task| !task.held_by_rule(&limits.no_rule))
             .min_by_key(|task| queue::rank(task))
     }
 
@@ -927,7 +927,7 @@ impl EventStore {
     /// Returns [`Error::EventStore`] if SQLite fails.
     pub(crate) fn no_room(&self, limits: &Limits) -> Result<Option<Hold>, Error> {
         let folded = self.folded()?;
-        let needs_none = |task: &Task| task.talks || task.held_by_rule(&limits.no_rule).is_some();
+        let needs_none = |task: &Task| task.talks || task.held_by_rule(&limits.no_rule);
         if folded.stop.is_some() || folded.queued().all(needs_none) {
             return Ok(None);
         }
@@ -1038,8 +1038,8 @@ impl EventStore {
         }
     }
 
-    /// What keeps the queued task `id` from starting besides the tasks that it needs, if
-    /// anything does.
+    /// What keeps the queued task `id` from starting besides the tasks that it needs and its
+    /// [closed pull request](Task::held_by_rule), if anything does.
     ///
     /// # Errors
     ///
@@ -1049,11 +1049,6 @@ impl EventStore {
         let folded = self.folded()?;
         let task = folded.task(id)?;
         let hold = folded.hold(limits, Some(id), &task.scope);
-        if hold != Some(Hold::Stopped)
-            && let Some(by_rule) = task.held_by_rule(&limits.no_rule)
-        {
-            return Ok(Some(by_rule));
-        }
         // A stop is all that holds back a conversation.
         Ok(hold.filter(|hold| !task.talks || *hold == Hold::Stopped))
     }

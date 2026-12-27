@@ -158,6 +158,7 @@ use crate::worktree::{DropOutcome, Outcome};
 
 #[cfg(test)]
 pub(crate) mod samples;
+mod told;
 
 /// The version of this protocol. The handshake fails if the two sides differ. Only a release
 /// raises it, once for everything that changed since the last one, see `docs/releases.md`.

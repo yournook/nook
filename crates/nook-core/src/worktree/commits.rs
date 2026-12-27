@@ -19,9 +19,9 @@
 use std::collections::BTreeSet;
 use std::fs;
 use std::io::ErrorKind;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
-use super::submodules::{ensure_readable, git_of};
+use super::submodules::{ensure_readable, git_in, git_of};
 use crate::Error;
 use crate::git::{Git, git};
 use crate::task_git::{file_error, read_if_exists};
@@ -35,6 +35,9 @@ const PUT_ASIDE: [&str; 3] = [
     "rebase-merge/autostash",
     "rebase-apply/autostash",
 ];
+
+/// Where `HEAD` was before Git last moved it far.
+const ORIG_HEAD: &str = "ORIG_HEAD";
 
 /// What is there only while something is not finished, with what that is.
 const UNFINISHED: [(&str, &str); 7] = [
@@ -58,24 +61,46 @@ const MAX_NAMED: &str = "--max-count=10";
 ///
 /// # Errors
 ///
-/// Fails if git fails, and if a ref or a reflog cannot be read, which Git leaves out silently.
+/// Fails if git fails, and if a ref or a reflog cannot be read, which Git leaves out silently. A
+/// [damaged](Notes::damaged) note is [`Error::Refused`], which names those commits too.
 pub(super) fn only_in(
     git_dir: &Path,
     common_dir: &Path,
     branch: &str,
 ) -> Result<Vec<String>, Error> {
+    read_if_exists(&common_dir.join("logs/refs/heads").join(branch))?;
+    let notes = Notes::read(
+        &[&PUT_ASIDE[..], &[ORIG_HEAD]].concat(),
+        git_dir,
+        common_dir,
+    )?;
+    let in_worktree = |args: &[&str]| git(git_dir, args).env("GIT_DIR", git_dir);
+    let stay = once_at(in_worktree, &format!("refs/heads/{branch}"))?;
+    let lost = named_only_in(git_dir, common_dir, notes.commits, stay)?;
+    match notes.damaged {
+        Some(file) => Err(damaged(&file, common_dir, &lost)),
+        None => Ok(lost),
+    }
+}
+
+/// The newest commits that `git_dir` names, with those that it `noted`, and to which no ref of the
+/// repository `common_dir` leads, nor `stay`, more arguments of `git rev-list`.
+fn named_only_in(
+    git_dir: &Path,
+    common_dir: &Path,
+    noted: BTreeSet<String>,
+    stay: impl IntoIterator<Item = String>,
+) -> Result<Vec<String>, Error> {
     // Where the refs and the reflogs are, in the one format or in the other.
     for names in ["logs", "refs", "reftable"] {
         ensure_readable(&git_dir.join(names))?;
     }
-    read_if_exists(&common_dir.join("logs/refs/heads").join(branch))?;
     let in_worktree = |args: &[&str]| git(git_dir, args).env("GIT_DIR", git_dir);
     let mut named = lines(in_worktree(&["for-each-ref", "--format=%(objectname)"]).args(OWN_REFS))?;
     // It can be detached, and the repository can be set to keep no reflogs.
     named.extend(in_worktree(&["rev-parse", "--verify", "--quiet", "HEAD"]).line()?);
     named.extend(once_at(in_worktree, "HEAD")?);
-    named.extend(noted(git_dir, common_dir)?);
-    let stay = once_at(in_worktree, &format!("refs/heads/{branch}"))?;
+    named.extend(noted);
 
     // Without what is checked out in the worktrees, because this one goes.
     let lost = ["rev-list", MAX_NAMED];
@@ -85,18 +110,20 @@ pub(super) fn only_in(
     Ok(lost.lines().map(str::to_owned).collect())
 }
 
-/// The commits that files of `git_dir` name besides the refs, as far as the repository `common_dir`
-/// still has them: what was [put aside](put_aside), and `ORIG_HEAD`.
+/// The commits that files of `repository` name besides the refs, as far as it still has them: what
+/// was [put aside](put_aside), and `ORIG_HEAD`.
 ///
 /// # Errors
 ///
-/// Fails if nobody can tell.
-pub(super) fn noted(git_dir: &Path, common_dir: &Path) -> Result<BTreeSet<String>, Error> {
-    let mut noted = BTreeSet::new();
-    for name in PUT_ASIDE.iter().chain(&["ORIG_HEAD"]) {
-        noted.extend(noted_as(name, git_dir, common_dir)?);
+/// Fails if nobody can tell. A [damaged](Notes::damaged) note is [`Error::Refused`].
+pub(super) fn noted(repository: &Path) -> Result<BTreeSet<String>, Error> {
+    let names = [&PUT_ASIDE[..], &[ORIG_HEAD]].concat();
+    let notes = Notes::read(&names, repository, repository)?;
+    match notes.damaged {
+        // The refs and the reflogs are looked at again once it is gone.
+        Some(file) => Err(damaged(&file, repository, &[])),
+        None => Ok(notes.commits),
     }
-    Ok(noted)
 }
 
 /// The commit with the changes that Git put aside in the worktree of `git_dir`, if no ref of the
@@ -104,12 +131,18 @@ pub(super) fn noted(git_dir: &Path, common_dir: &Path) -> Result<BTreeSet<String
 ///
 /// # Errors
 ///
-/// Fails if nobody can tell.
+/// Fails if nobody can tell. A [damaged](Notes::damaged) note is [`Error::Refused`], which names
+/// the commits that would be lost too.
 pub(super) fn put_aside(git_dir: &Path, common_dir: &Path) -> Result<Option<String>, Error> {
-    for name in PUT_ASIDE {
-        let Some(commit) = noted_as(name, git_dir, common_dir)? else {
-            continue;
-        };
+    let aside = Notes::read(&PUT_ASIDE, git_dir, common_dir)?;
+    if let Some(file) = aside.damaged {
+        let mut noted = aside.commits;
+        noted.extend(Notes::read(&[ORIG_HEAD], git_dir, common_dir)?.commits);
+        // The reflog of each branch stays.
+        let lost = named_only_in(git_dir, common_dir, noted, ["--reflog".to_owned()])?;
+        return Err(damaged(&file, common_dir, &lost));
+    }
+    for commit in aside.commits {
         let newest = ["rev-list", "--max-count=1", &commit, "--not"];
         let newest = git(common_dir, newest).env("GIT_DIR", common_dir);
         let lost = newest.args(["--single-worktree", "--all"]).line()?;
@@ -120,44 +153,74 @@ pub(super) fn put_aside(git_dir: &Path, common_dir: &Path) -> Result<Option<Stri
     Ok(None)
 }
 
-/// The commit that `name` in `git_dir` has, if the repository `common_dir` still has it.
-///
-/// # Errors
-///
-/// Fails if nobody can tell. That is [`Error::Refused`] if the file is damaged, because the next
-/// try would find the same.
-fn noted_as(name: &str, git_dir: &Path, common_dir: &Path) -> Result<Option<String>, Error> {
-    let file = git_dir.join(name);
-    let commit = match read_if_exists(&file)? {
-        Some(content) => {
-            let commit = String::from_utf8_lossy(content.trim_ascii()).into_owned();
-            // Git would take the start of a hash for one that is gone.
-            let is_whole = HASH_LENGTHS.contains(&commit.len());
-            if !is_whole || !commit.bytes().all(|byte| byte.is_ascii_hexdigit()) {
-                return Err(Error::refused(damaged(&file)));
-            }
-            // Git takes an object that it cannot read for one that is gone.
-            let (dir, rest) = commit.split_at(commit.len().min(2));
-            read_if_exists(&common_dir.join("objects").join(dir).join(rest))?;
-            commit
-        }
-        // In the other format, no ref is a file.
-        None => name.to_owned(),
-    };
-    let commit = format!("{commit}^{{commit}}");
-    git_of(git_dir, &["rev-parse", "--verify", "--quiet", &commit]).line()
+/// What files of a Git directory say about commits.
+struct Notes {
+    /// The commits that they name and that the repository still has.
+    commits: BTreeSet<String>,
+    /// The first of them that names none, as after a full disk. It stays so until a person deletes
+    /// it.
+    damaged: Option<PathBuf>,
 }
 
-/// Says that `file`, in which Git notes a commit, names none, as after a full disk, and what a
-/// person can do. It stays so until they do.
-fn damaged(file: &Path) -> String {
+impl Notes {
+    /// Those in the files `names` of `git_dir`, whose objects are in the repository `common_dir`.
+    ///
+    /// # Errors
+    ///
+    /// Fails if one cannot be read now.
+    fn read(names: &[&str], git_dir: &Path, common_dir: &Path) -> Result<Self, Error> {
+        let mut notes = Self {
+            commits: BTreeSet::new(),
+            damaged: None,
+        };
+        for &name in names {
+            let file = git_dir.join(name);
+            let commit = match read_if_exists(&file)? {
+                Some(content) => {
+                    let commit = String::from_utf8_lossy(content.trim_ascii()).into_owned();
+                    // Git would take the start of a hash for one that is gone.
+                    let is_whole = HASH_LENGTHS.contains(&commit.len());
+                    if !is_whole || !commit.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+                        notes.damaged.get_or_insert(file);
+                        continue;
+                    }
+                    // Git takes an object that it cannot read for one that is gone.
+                    let (dir, rest) = commit.split_at(2);
+                    read_if_exists(&common_dir.join("objects").join(dir).join(rest))?;
+                    commit
+                }
+                // In the other format, no ref is a file.
+                None => name.to_owned(),
+            };
+            let commit = format!("{commit}^{{commit}}");
+            let find = ["rev-parse", "--verify", "--quiet", &commit];
+            notes.commits.extend(git_of(git_dir, &find).line()?);
+        }
+        Ok(notes)
+    }
+}
+
+/// The error for a person that `file`, in which Git notes a commit of `repository`, is
+/// [damaged](Notes::damaged). It says what they can do, and names the commits `lost`, which are
+/// known and would go too.
+fn damaged(file: &Path, repository: &Path, lost: &[String]) -> Error {
     let file = file.display();
-    format!(
-        "the file {file} is empty or damaged, and it can be all that named a commit with changes; \
-         look for that with git fsck, which calls it a dangling commit, and with git show \
-         <commit>, keep it with git branch <name> <commit>, and then delete the file, or delete it \
-         at once if you need nothing of it"
-    )
+    let git = git_in(repository);
+    let (known, look_at) = if lost.is_empty() {
+        (String::new(), "")
+    } else {
+        let known = format!(
+            ", and only the Git directory around it names {}",
+            lost.join(", ")
+        );
+        (known, "at those and ")
+    };
+    Error::refused(format!(
+        "the file {file} is empty or damaged, so nobody can tell which commit Git noted in \
+         it{known}; look {look_at}at each dangling commit that {git} fsck --no-reflogs lists, with \
+         {git} show <commit>, keep what you need with {git} branch <name> <commit>, and then \
+         delete the file"
+    ))
 }
 
 /// What Git has begun in the worktree of `git_dir` and not finished, such as a merge.

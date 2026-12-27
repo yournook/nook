@@ -49,13 +49,20 @@ const ALTERNATES: &str = "info/alternates";
 /// The status with which Git ends if it only says how a command is used.
 const WRONG_USAGE: i32 = 129;
 
-/// What a person can always do, also if nobody can tell what would be lost.
-const GIVE_UP: &str = "if you do not need it, remove the worktree with git worktree remove \
-                       --force, without the teardown";
+/// What a person can always do with `worktree` of the repository `common_dir`, also if nobody can
+/// tell what would be lost.
+fn give_up(common_dir: &Path, worktree: &Path) -> String {
+    format!(
+        "if you need nothing that only the worktree has, such as changes that are not committed, \
+         remove it with {} worktree remove --force {}, without the teardown",
+        git_in(common_dir),
+        quoted(worktree)
+    )
+}
 
-/// How a command begins that a person can run in any directory to use `repository`, that of a
-/// submodule. Its settings name the files of the submodule, which may be gone.
-fn git_in(repository: &Path) -> String {
+/// How a command begins that a person can run in any directory to use `repository`. The settings of
+/// that of a submodule name the files of the submodule, which may be gone.
+pub(super) fn git_in(repository: &Path) -> String {
     format!("git --git-dir={} --work-tree=.", quoted(repository))
 }
 
@@ -203,7 +210,8 @@ fn check_in(
 ) -> Result<(), Error> {
     let git_dir = canonical(git_dir);
     let stays = |why: &str| Error::refused(not_removed(worktree, why).to_string());
-    let unclear = |why: String| not_removed(worktree, &format!("{why}; {GIVE_UP}"));
+    let give_up = give_up(common_dir, worktree);
+    let unclear = |why: String| not_removed(worktree, &format!("{why}; {give_up}"));
     let aside = commits::put_aside(&git_dir, common_dir);
     let aside = aside.map_err(|error| error.reworded(unclear(describe(&error)).to_string()))?;
     if let Some(commit) = aside {
@@ -249,6 +257,7 @@ fn check_in(
         };
         let Some(has) = not_lost.next() else {
             let why = only_there(repository, name, commits);
+            let why = format!("{why}; or {give_up}");
             return Err(match unread {
                 None => stays(&why),
                 Some(error) => {
@@ -322,7 +331,7 @@ fn only_there(repository: &Path, name: &str, commits: &[String]) -> String {
          repository that has it too; if no branch of a remote has it, push it to one with {git} \
          push <remote> {newest}:refs/heads/<branch>, and in a shallow clone, which does not note \
          that, run {git} fetch --unshallow <remote> <branch>:refs/remotes/<remote>/<branch> after \
-         it; or {GIVE_UP}"
+         it"
     )
 }
 
@@ -423,7 +432,7 @@ fn without_a_remote(repository: &Path, going: &[PathBuf]) -> Result<Vec<String>,
         are_elsewhere(&[]) && are_elsewhere(&["--push"])
     });
     let commits = git(&["rev-list", "--all", "--reflog"]);
-    let commits = commits.args(commits::noted(repository, repository)?);
+    let commits = commits.args(commits::noted(repository)?);
     let mut commits = commits.args(["--not"]);
     for remote in stay {
         // A name can have slashes, so a ref of `a/b` looks like one of `a`. Git forgets what is

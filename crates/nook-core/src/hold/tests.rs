@@ -2,6 +2,7 @@ use std::num::NonZeroUsize;
 
 use super::{Hold, Limits, by_closing, warning};
 use crate::event::TaskCreated;
+use crate::pull_request::ClosedInQueue;
 use crate::queue::{Priority, Reschedule};
 use crate::room::{Place, ShortDisk};
 use crate::stop::StoppedBy;
@@ -274,15 +275,31 @@ fn in_a_stopped_project_nothing_starts_and_afterwards_all_go_on_in_their_order()
 
 #[test]
 fn a_client_finds_in_the_reason_only_what_the_closed_pull_request_means() {
-    for is_refused in [false, true] {
-        let by_rule = Hold::ClosedPullRequest { is_refused };
-        let reason = super::as_reason(&by_rule);
-        assert_eq!(reason, format!("waiting because {by_rule}"));
-        assert_eq!(by_closing(&by_rule.to_string()), None);
-        assert_eq!(by_closing(&reason), Some(by_rule));
+    for (closed, says) in [
+        (
+            ClosedInQueue::Held,
+            "its pull request was closed, and a rule may drop the task",
+        ),
+        (
+            ClosedInQueue::Refused,
+            "its pull request was closed, and Nook could not drop the task, so you decide",
+        ),
+    ] {
+        let reason = super::as_reason(None, closed);
+        assert_eq!(reason, format!("waiting because {says}"));
+        assert_eq!(by_closing(&reason), Some((closed, says)));
+        // Something else holds it back too.
+        let both = format!("the project is stopped; {says}");
+        let reason = super::as_reason(Some(&Hold::Stopped), closed);
+        assert_eq!(reason, format!("waiting because {both}"));
+        assert_eq!(by_closing(&reason), Some((closed, &*both)));
+
+        // Nook writes neither of these.
+        assert_eq!(by_closing(says), None);
+        assert_eq!(by_closing(&format!("waiting because not {says}")), None);
     }
     for other in [Hold::Memory, Hold::Stopped, Hold::Others] {
-        assert_eq!(by_closing(&super::as_reason(&other)), None);
+        assert_eq!(by_closing(&format!("waiting because {other}")), None);
     }
 }
 
@@ -323,14 +340,6 @@ fn a_hold_says_which_limit_it_is_and_which_tasks_are_in_the_way() {
             "the disk of /app has 2 MB free, and min_free_disk is 5 GB",
         ),
         (Hold::Memory, "memory is short, and wait_for_memory is true"),
-        (
-            Hold::ClosedPullRequest { is_refused: false },
-            "its pull request was closed, and a rule may drop the task",
-        ),
-        (
-            Hold::ClosedPullRequest { is_refused: true },
-            "its pull request was closed, and Nook could not drop the task, so you decide",
-        ),
         (Hold::Stopped, "the project is stopped"),
         (review(&[4]), "task 4 needs review, and max_in_review is 1"),
         (

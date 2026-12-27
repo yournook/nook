@@ -24,5 +24,5 @@ These fields say in which order the tasks of a project start. [The rules of a ta
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `task` | number | The ID of the task with the lowest `place` among those without `same_files` that [no rule about a closed pull request](../terminal-ui/closed-pull-requests.md) may still drop, or among all if there is none. |
-| `reason` | string | Why it has not started yet: which [limit](../task-model.md#what-else-holds-a-task-back) is reached, or what it waits for, such as `the disk of ~/.nook has 3.1 GB free, and min_free_disk is 5 GB`. It is about this moment. The wording can change. |
+| `task` | number | The ID of the task with the lowest `place` among those without `same_files` that [no rule about a closed pull request](../terminal-ui/closed-pull-requests.md) keeps from starting now, or among all if there is none. |
+| `reason` | string | Why it has not started yet: which [limit](../task-model.md#what-else-holds-a-task-back) is reached, or what it waits for, such as `the disk of ~/.nook has 3.1 GB free, and min_free_disk is 5 GB`. If its pull request was closed and a rule may drop the task, that follows after a semicolon, or is all of it. It is about this moment. The wording can change. |

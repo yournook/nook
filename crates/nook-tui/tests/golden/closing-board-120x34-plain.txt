@@ -1,4 +1,4 @@
- nook app  ? help                                                                     2 need you  1/4 running  2 queued
+ nook app  ? help                                                                     2 need you  1/1 running  2 queued
                      │
   Projects           │ Queued         2   Working         1   Needs you               2   Ready                      0
                      │ ────────────────   ─────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────────────
@@ -9,7 +9,7 @@
                      │
                      │╭─ · 14 ─ #47 ───╮                     ╭─ ? 13 ─ #47 ─────── 1m ─╮
                      ││ Delete accoun… │                     │ Delete accounts never … │
-                     ││ PR #40 was cl… │                     │ PR #40 was closed, and… │
+                     ││ the only slot… │                     │ PR #40 was closed, and… │
                      │╰────────────────╯                     ╰ ·agent ·gates ?you ·PR ─╯
                      │
                      │
@@ -149,10 +149,9 @@
 10:85-85 bold
 10:87-87 dim
 11:21-22 dim
-11:24-25 dim
-11:27-29 dim
-11:31-33 dim
-11:35-37 dim
+11:24-26 dim
+11:28-31 dim
+11:33-37 dim
 11:39-39 dim
 11:61-61 dim
 11:87-87 dim

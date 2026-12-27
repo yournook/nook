@@ -1,8 +1,8 @@
- nook app  ? help                                                              nothing needs you  0/4 running  1 queued
+ nook app  ? help                                                              nothing needs you  0/1 running  1 queued
                      │
   Pr┏━ ·  Delete accounts never confirmed ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 12 · 1m ━ ? ━ ✕ ━┓ 0
     ┃ · agent ─ · gates ─ · you ─ · PR                                         next: the agent, or a rule drops it ┃──
-▌ 1 ┃ · queued  PR #40 was closed, and it starts only if no rule drops the task                                    ┃
+▌ 1 ┃ · queued  the only slot is in use · PR #40 was closed, and it starts only if no rule drops the task          ┃
 ▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ issue #47 ─────────────────────────────────────────────────╮┃
     ┃│ asked  from GitHub                         │ │ #47 Delete accounts that were never confirmed               │┃
     ┃│ ▸ #47 Delete accounts that were n…  claude │ │ https://github.com/yournook/app/issues/47                   │┃

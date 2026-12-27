@@ -101,14 +101,27 @@ impl LiveTasks {
             }
             _ => {}
         }
+        let hold = self.hold_of_queue();
         for task in self.tasks.values_mut() {
             // A conversation waits for no room.
             let waits = task.state == TaskState::Queued && !task.talks;
             task.no_room = self.no_room.clone().filter(|_| waits);
+            task.queue_hold = hold.clone().filter(|_| waits);
             // It can be from before a person decided. A conversation decides nothing.
             let put_off = self.put_off.get(&task.id);
             task.rule_put_off = put_off.filter(|_| task.closing.is_some()).cloned();
         }
+    }
+
+    /// What holds back every queued task, as far as the daemon has said so.
+    fn hold_of_queue(&self) -> Option<Box<Hold>> {
+        if self.stop.is_some() {
+            return Some(Box::new(Hold::Stopped));
+        }
+        let Slots { max_parallel, used } = self.slots?;
+        let limit = max_parallel?;
+        let is_full = usize::try_from(used).is_ok_and(|used| used >= limit.get());
+        is_full.then(|| Box::new(Hold::Slots { limit }))
     }
 
     /// Every task, ordered by ID.

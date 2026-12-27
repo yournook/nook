@@ -1,8 +1,10 @@
 use nook_core::dependency::{Blocker, BlockerStatus, Holder};
 use nook_core::event::{PullRequest, PushFailed, StartFailed};
+use nook_core::hold::Hold;
 use nook_core::issue::Issue;
 use nook_core::issue::known::IssueRef;
 use nook_core::next_start::StartReason;
+use nook_core::protocol::NoRoom;
 use nook_core::task::{BeforeResume, Task, TaskId, TaskState};
 use nook_core::transition::{Trigger, transitions};
 
@@ -173,10 +175,9 @@ fn a_failed_task_does_not_need_the_user_as_long_as_nook_retries_it() {
 #[test]
 fn a_queued_task_whose_pull_request_was_closed_says_whether_it_still_starts() {
     let [held, refused] = queued_and_closed();
-    assert_eq!(
-        reason(&held, here()),
-        "PR #40 was closed, and it starts only if no rule drops the task"
-    );
+    // A slot is free, although it was queued for one.
+    let closed = "PR #40 was closed, and it starts only if no rule drops the task";
+    assert_eq!(reason(&held, here()), closed);
     assert_eq!(Standing::of(&held).group, Some(Group::Queued));
     assert_eq!(steps(&held), "·agent ·gates ·you ·PR");
     assert_eq!(
@@ -191,7 +192,56 @@ fn a_queued_task_whose_pull_request_was_closed_says_whether_it_still_starts() {
         retries: failed_with_retries(0, None).retries,
         ..held
     };
-    assert_eq!(reason(&queued, here()), "waits for a slot");
+    let said = "nook retried the task by itself, which waits for one of 1 slots";
+    assert_eq!(reason(&queued, here()), said);
+}
+
+#[test]
+fn a_queued_task_whose_pull_request_was_closed_says_what_else_it_waits_for() {
+    let closed = "PR #40 was closed, and it starts only if no rule drops the task";
+    let [held, refused] = queued_and_closed();
+    let in_use = |of: &Task| Task {
+        queue_hold: Some(Box::new(Hold::Stopped)),
+        ..of.clone()
+    };
+    let no_room = |of: Task| Task {
+        no_room: Some(Box::new(NoRoom {
+            reason: "the disk of the worktrees has 1 GB free".to_owned(),
+            short: "disk is full".to_owned(),
+        })),
+        ..of
+    };
+    let same_files = |of: Task| Task {
+        turn: crate::fixtures::same_files(12, 2).turn,
+        ..of
+    };
+    // In the order in which the daemon asks.
+    for (task, waits) in [
+        (
+            in_use(&no_room(same_files(held.clone()))),
+            "the project is stopped",
+        ),
+        (
+            no_room(same_files(held.clone())),
+            "the disk of the worktrees has 1 GB free",
+        ),
+        (
+            same_files(held.clone()),
+            "task 2 runs and may change the same files",
+        ),
+    ] {
+        assert_eq!(reason(&task, here()), format!("{waits} · {closed}"));
+    }
+    // With less room, the lack is short, so that the close is still there.
+    assert_eq!(
+        fit_reason(&no_room(held), here(), 40, true),
+        "disk is full · PR #40 was closed, and i…"
+    );
+    // None of it matters for one that never starts.
+    assert_eq!(
+        reason(&in_use(&refused), here()),
+        "PR #40 was closed, and Nook could not drop the task"
+    );
 }
 
 #[test]

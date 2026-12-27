@@ -11,8 +11,8 @@ use nook_client::text::{
 use nook_core::commits::TaskCommit;
 use nook_core::config::OnFail;
 use nook_core::event::{
-    AgentNote, CheckOutcome, DiffSummary, MadeEntry, PullRequest, RefChange, Risk, Signal, Subject,
-    Verdict,
+    AgentNote, ChangedRepository, CheckOutcome, DiffSummary, MadeEntry, PullRequest, RefChange,
+    Risk, Signal, Subject, Verdict,
 };
 use nook_core::event::{NoteIssue, WaitsFor};
 use nook_core::issue::Issue;
@@ -40,7 +40,7 @@ use crate::patch::counts_of;
 use crate::reader::{Piece, Reading, Results, Source, Wanted};
 use crate::rerun_ci;
 use crate::talk::can_start;
-use crate::text::{fit, fit_end, fold};
+use crate::text::{fit, fit_end, fold, width};
 use crate::theme::Hue;
 
 mod closing;
@@ -199,7 +199,7 @@ fn looked_key(details: &TaskDetails, signal: &Signal) -> LookedAt {
 fn about_of(signal: &Signal) -> Option<String> {
     signal.subject.as_ref().map(|subject| match subject {
         Subject::Check { name } => name.clone(),
-        Subject::File { .. } | Subject::Ref { .. } => subject.to_string(),
+        Subject::File { .. } | Subject::Ref { .. } | Subject::Repository(_) => subject.to_string(),
         Subject::MovedTests { .. } | Subject::Refs { .. } => signal.detail.clone(),
         Subject::Note { .. } => {
             let line = signal.detail.strip_prefix(NOTE_LEFT);
@@ -212,12 +212,38 @@ fn about_of(signal: &Signal) -> Option<String> {
 /// the beginning of a sentence.
 pub(crate) fn fit_about(signal: &Signal, room: usize) -> Option<String> {
     let about = about_of(signal)?;
-    Some(match signal.subject {
+    Some(match &signal.subject {
         Some(Subject::Note { .. } | Subject::MovedTests { .. } | Subject::Refs { .. }) => {
             fit(&about, room)
         }
+        Some(Subject::Repository(repo)) => fit_repository(repo, room),
         _ => fit_end(&about, room),
     })
+}
+
+/// What changed in another repository, in at most `room` columns: the project, then as many names
+/// as there is room for, and how many others there are. Only if there is none for the first name,
+/// that is cut.
+fn fit_repository(repo: &ChangedRepository, room: usize) -> String {
+    // Beside a long name of the project, there is still room for what changed.
+    let repo = ChangedRepository {
+        label: fit(&repo.label, room / 2),
+        ..repo.clone()
+    };
+    let fits = |text: &String| width(text) <= room;
+    let named = (1..=repo.changed.len()).rev();
+    if let Some(text) = named
+        .map(|count| repo.naming(&repo.changed[..count]))
+        .find(fits)
+    {
+        return text;
+    }
+    let Some(first) = repo.changed.first() else {
+        return fit(&repo.naming(&[]), room);
+    };
+    let around = width(&repo.naming(&[String::new()]));
+    let first = fit_end(first, room.saturating_sub(around));
+    fit(&repo.naming(&[first]), room)
 }
 
 /// The name of the kind of a signal.
@@ -1566,7 +1592,13 @@ fn signal(details: &TaskDetails, signal: &Signal) -> Item {
             let lines: Vec<_> = [why.to_owned()].into_iter().chain(tests).collect();
             ("moved tests".to_owned(), Show::Text(lines.join("\n\n")))
         }
-        Some(Subject::File { .. } | Subject::Check { .. } | Subject::Note { .. }) | None => {
+        Some(
+            Subject::File { .. }
+            | Subject::Check { .. }
+            | Subject::Note { .. }
+            | Subject::Repository(_),
+        )
+        | None => {
             let text = Show::Text(signal.detail.clone());
             (kind_of(signal), text)
         }

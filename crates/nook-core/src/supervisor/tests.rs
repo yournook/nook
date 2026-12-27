@@ -1,3 +1,4 @@
+use std::collections::{HashSet, VecDeque};
 use std::io;
 use std::process::Stdio;
 use std::sync::{Arc, Mutex};
@@ -5,12 +6,16 @@ use std::time::{Duration, Instant};
 
 use nook_test_support::{
     TempHome, kill_process_group, live_processes_in_group, run_until_stopped, wait_until,
+    wait_until_exists,
 };
+use rustix::io::Errno;
+use rustix::process::Pid;
 use tokio::process::Command;
 
 use super::{
-    GRACE, KILL_DEADLINE, LONGEST_STOP, Output, ProcessGroup, Supervisor, kill_within, parent_in,
-    parents, process_ids, terminate,
+    GRACE, KILL_DEADLINE, Known, LIST_INTERVAL, LONGEST_LIST, LONGEST_SESSION_STOP, LONGEST_STOP,
+    Output, POLL_INTERVAL, ProcessGroup, State, Supervisor, kill_sessions_within, kill_within,
+    parent_in, parents, process_ids, terminate, unless_ended,
 };
 
 const LONG: Duration = Duration::from_secs(30);
@@ -66,6 +71,25 @@ fn the_parent_is_read_from_the_file_of_linux_whatever_the_name_of_the_process() 
         let text = String::from_utf8_lossy(stat);
         assert_eq!(parent_in(stat), parent, "{text}");
     }
+}
+
+/// A list of the processes without one that runs would be taken for its end.
+#[test]
+fn a_process_of_linux_that_cannot_be_read_for_a_moment_does_not_count_as_ended() {
+    let failed = |error: Errno| unless_ended(Err(error.into()));
+    for error in [Errno::NOENT, Errno::SRCH, Errno::ACCESS, Errno::PERM] {
+        assert_eq!(failed(error).unwrap(), None, "{error}");
+    }
+    for error in [Errno::MFILE, Errno::NOMEM, Errno::IO] {
+        assert_eq!(
+            failed(error).unwrap_err().raw_os_error(),
+            Some(error.raw_os_error())
+        );
+    }
+    assert_eq!(
+        unless_ended(Ok(b"12".to_vec())).unwrap(),
+        Some(b"12".to_vec())
+    );
 }
 
 #[tokio::test]
@@ -145,12 +169,363 @@ async fn a_process_that_nobody_reaps_does_not_hold_up_what_is_left_to_the_shutdo
     std::os::unix::process::CommandExt::process_group(&mut command, 0);
     let mut exited = crate::spawn::spawn_blocking(&mut command).unwrap();
 
-    let wait = supervisor.left_to_shutdown(exited.id());
+    let own = [exited.id()];
+    let wait = supervisor.left_to_shutdown(&own);
     let waited = tokio::time::timeout(Duration::from_secs(30), wait).await;
 
     assert!(!ProcessGroup::orphan(exited.id()).unwrap().is_gone());
     exited.wait().unwrap();
     waited.expect("it does nothing anymore");
+}
+
+/// The group of the job that wrote its ID to `ready` in `home`.
+fn job_in(home: &TempHome) -> KillGroup {
+    let started = wait_until(LONG, || {
+        std::fs::read_to_string(home.path().join("ready")).map_err(|error| error.to_string())
+    });
+    KillGroup(started.trim().parse().unwrap())
+}
+
+/// Starts what runs the shell script `job` in a group of its own, in a session whose leader has
+/// ended. Returns the ID of that session, and the group once the script has written it to `ready`.
+fn job_of_a_session(home: &TempHome, job: &str) -> (u32, KillGroup) {
+    let script = "use POSIX; setsid() > 0 or die; if (!fork) { setpgid(0, 0); exec 'sh', '-c', \
+                  $ARGV[0] }";
+    let mut leader = std::process::Command::new("perl");
+    leader.args(["-e", script, job]).current_dir(home.path());
+    let mut leader = crate::spawn::spawn_blocking(&mut leader).unwrap();
+    let id = leader.id();
+    assert!(leader.wait().unwrap().success());
+    let job = job_in(home);
+    assert!(ProcessGroup::orphan(id).unwrap().is_gone());
+    (id, job)
+}
+
+/// An interactive agent leads a session, and its shell can put a job in a group of its own.
+#[tokio::test]
+async fn a_job_of_a_session_whose_leader_has_ended_is_waited_for_in_a_shutdown() {
+    let home = TempHome::new();
+    let over = home.path().join("over");
+    let job = format!(
+        "echo $$ > new; mv new ready; {}",
+        wait_until_exists(&format!("'{}'", over.display()))
+    );
+    let (id, _job) = job_of_a_session(&home, &job);
+
+    let supervisor = Supervisor::new();
+    // Without a shutdown, there is nothing to wait for.
+    supervisor.left_to_shutdown(&[id]).await;
+    supervisor.shutdown().await.unwrap();
+    // No process has an ID as high as this.
+    let ids = [i32::MAX.unsigned_abs(), id];
+    let mut wait = std::pin::pin!(supervisor.left_to_shutdown(&ids));
+    // It looks at the processes before it waits, so one that finds none ends by then.
+    let early = tokio::time::timeout(Duration::from_millis(300), wait.as_mut()).await;
+    early.expect_err("the job still runs");
+    std::fs::write(&over, "").unwrap();
+    let late = tokio::time::timeout(LONG, wait).await;
+    late.expect("the job has ended");
+}
+
+/// Everything of the user can get SIGTERM at once, for example at a logout. The agent then ends
+/// before the shutdown looks at its group, and nobody but the shutdown can end what it leaves.
+#[tokio::test]
+async fn a_job_of_an_agent_that_ends_while_the_shutdown_begins_is_killed() {
+    let home = TempHome::new();
+    let leave = home.path().join("leave");
+    let job = format!(
+        "trap '' TERM HUP; echo $$ > new; mv new ready; exec {}",
+        run_until_stopped()
+    );
+    let script = "use POSIX; if (!fork) { setpgid(0, 0); exec 'sh', '-c', $ARGV[0] } \
+                  exec 'sh', '-c', $ARGV[1]";
+    let mut agent = Command::new("perl");
+    let until_told = wait_until_exists(&format!("'{}'", leave.display()));
+    agent
+        .args(["-e", script, &job, &until_told])
+        .current_dir(home.path());
+    let (_terminal, pts) = pty_process::open().unwrap();
+    let supervisor = Supervisor::new();
+    let pgid = supervisor.spawn(agent, Some(pts)).unwrap().pgid;
+    let _agent = KillGroup(pgid);
+    let job = job_in(&home);
+    let agent = ProcessGroup::orphan(pgid).unwrap();
+
+    let first = async {
+        std::fs::write(&leave, "").unwrap();
+        // Whoever reaps it runs on this thread too.
+        while !agent.is_gone() {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        assert_eq!(live_processes_in_group(job.0), [job.0]);
+    };
+    supervisor.shutdown_after(first).await.unwrap();
+
+    assert_eq!(live_processes_in_group(job.0), Vec::<u32>::new());
+    let own = [pgid];
+    let wait = tokio::time::timeout(LONG, supervisor.left_to_shutdown(&own)).await;
+    wait.expect("nothing of the agent is left");
+}
+
+/// Its ID can be that of a session of the user by now, which has nothing to do with Nook.
+#[tokio::test]
+async fn a_shutdown_kills_no_session_for_a_group_that_was_stopped_before_or_led_none() {
+    for (is_over, may_lead_session) in [(true, true), (false, false)] {
+        let home = TempHome::new();
+        let job = format!("echo $$ > new; mv new ready; exec {}", run_until_stopped());
+        let (id, job) = job_of_a_session(&home, &job);
+        let supervisor = Supervisor::new();
+        let group = ProcessGroup {
+            may_lead_session,
+            ..ProcessGroup::orphan(id).unwrap()
+        };
+        *supervisor.lock() = State::Accepting(vec![Known { group, is_over }]);
+
+        supervisor.shutdown().await.unwrap();
+
+        assert_eq!(live_processes_in_group(job.0), [job.0], "{is_over}");
+    }
+}
+
+/// The runtime of the daemon has one thread, as that of this test.
+#[tokio::test]
+async fn a_shutdown_goes_on_while_the_list_of_the_processes_hangs() {
+    let supervisor = Supervisor::new();
+    let pgid = supervisor.spawn(endless_command(), None).unwrap().pgid;
+    let _cleanup = KillGroup(pgid);
+    let (hangs, hung) = tokio::sync::oneshot::channel();
+    let (goes_on, waits) = std::sync::mpsc::channel();
+    let once = Arc::new(Mutex::new(Some((hangs, waits))));
+    let list = move || {
+        // Only the first one hangs.
+        let Some((hangs, waits)) = once.lock().unwrap().take() else {
+            return Ok(HashSet::new());
+        };
+        hangs.send(()).unwrap();
+        let waited = waits.recv_timeout(LONG);
+        waited.map(|()| HashSet::new()).map_err(io::Error::other)
+    };
+    let own = [pgid];
+    let begun = async {
+        while !supervisor.is_stopping() {
+            tokio::task::yield_now().await;
+        }
+    };
+    let wait = async {
+        begun.await;
+        let waits = || supervisor.left_to_shutdown_in(&own, list.clone());
+        tokio::join!(waits(), waits());
+    };
+    let mut wait = std::pin::pin!(wait);
+    let first = async { hung.await.expect("somebody lists the processes") };
+    let shutdown = supervisor.shutdown_after(first);
+
+    tokio::select! {
+        biased;
+        () = wait.as_mut() => panic!("nobody knows yet whether something still runs"),
+        stopped = shutdown => stopped.unwrap(),
+    }
+
+    assert_eq!(live_processes_in_group(pgid), Vec::<u32>::new());
+    goes_on.send(()).expect("the list still hangs");
+    let waited = tokio::time::timeout(LONG, wait).await;
+    waited.expect("nothing runs by the list");
+}
+
+/// The time passes here, because it stands still while another thread is waited for.
+#[tokio::test]
+async fn a_list_that_hangs_holds_up_the_end_of_a_session_only_until_the_limit() {
+    // Nobody knows whether what an earlier list had is still there.
+    for finds_first in [false, true] {
+        let (ends, waits) = std::sync::mpsc::channel::<()>();
+        let found = finds_first.then(|| ProcessGroup::orphan(i32::MAX.unsigned_abs()).unwrap());
+        let state = Arc::new(Mutex::new((found, waits)));
+        let hangs = move |_: &[Pid]| {
+            let (found, waits) = &mut *state.lock().unwrap();
+            if let Some(found) = found.take() {
+                return Ok(vec![found]);
+            }
+            let _ = waits.recv_timeout(LONG);
+            Ok(Vec::new())
+        };
+        let start = Instant::now();
+
+        let longest_list = Duration::from_millis(500);
+        let sessions = vec![Pid::from_raw(i32::MAX).unwrap()];
+        // Only the limit of a list ends this in time.
+        let killed = kill_sessions_within(sessions, LONG, longest_list, hangs).await;
+
+        let error = killed.unwrap_err().to_string();
+        assert_eq!(error, "could not list the processes in time");
+        assert!(start.elapsed() < LONG / 2);
+        drop(ends);
+    }
+}
+
+/// The time only passes while the wait sleeps.
+#[tokio::test(start_paused = true)]
+async fn a_list_that_fails_is_made_again_until_the_limit() {
+    let fails = || Err("too many open files");
+    let gone = || Ok(Vec::new());
+    // A signal reaches nothing there, because no process has an ID as high as this.
+    let runs = || Ok(vec![ProcessGroup::orphan(i32::MAX.unsigned_abs()).unwrap()]);
+    let (short, long) = (POLL_INTERVAL, LIST_INTERVAL);
+    let failed = "could not list the processes: too many open files";
+    let survived = "processes are still alive in the process groups 2147483647";
+    let limit = 3 * long;
+    let until_then = usize::try_from(limit.as_millis() / short.as_millis()).unwrap();
+    // One that is made by then finds something, and then come these.
+    let at_the_limit = |last: Vec<_>| [vec![runs(); until_then], last].concat();
+    // The lists, of which the last one stays, how long that takes, and the error.
+    for (lists, time, says) in [
+        (vec![gone()], short, None),
+        (vec![fails(), gone()], long + short, None),
+        // One that was started while the first list was made is only in the next.
+        (vec![gone(), runs(), gone()], 3 * short, None),
+        (vec![gone(), fails(), gone()], long + 2 * short, None),
+        (vec![fails()], limit, Some(failed)),
+        (vec![runs()], limit, Some(survived)),
+        // The second one without any is made after the limit too.
+        (at_the_limit(vec![gone()]), limit + short, None),
+        (
+            at_the_limit(vec![gone(), runs()]),
+            limit + short,
+            Some(survived),
+        ),
+        (
+            at_the_limit(vec![gone(), fails()]),
+            limit + short,
+            Some(failed),
+        ),
+    ] {
+        let lists = Arc::new(Mutex::new(VecDeque::from(lists)));
+        let list = move |asked: &[Pid]| {
+            assert_eq!(asked, [Pid::from_raw(i32::MAX).unwrap()]);
+            let mut lists = lists.lock().unwrap();
+            let next = lists.front().unwrap().clone();
+            if lists.len() > 1 {
+                lists.pop_front();
+            }
+            next.map_err(io::Error::other)
+        };
+        let start = tokio::time::Instant::now();
+
+        let sessions = vec![Pid::from_raw(i32::MAX).unwrap()];
+        let killed = kill_sessions_within(sessions, limit, LONG, list).await;
+
+        let error = killed.err().map(|error| crate::error::describe(&error));
+        assert_eq!(error.as_deref(), says);
+        assert_eq!(start.elapsed(), time, "{says:?}");
+    }
+}
+
+/// How the end of a session goes with the limits of the daemon if each of its `lists` takes the time
+/// that it is given with, and the last one stays. Returns how long that takes too.
+///
+/// The time stands still while another thread is waited for, so whoever calls this lets it pass.
+async fn end_with_slow_lists(
+    lists: Vec<(Duration, Result<Vec<ProcessGroup>, &'static str>)>,
+) -> (Option<String>, Duration) {
+    let (begins, mut begun) = tokio::sync::mpsc::unbounded_channel();
+    let lists = Arc::new(Mutex::new(VecDeque::from(lists)));
+    let list = move |_: &[Pid]| {
+        let (takes, found) = {
+            let mut lists = lists.lock().unwrap();
+            let next = lists.front().unwrap().clone();
+            if lists.len() > 1 {
+                lists.pop_front();
+            }
+            next
+        };
+        let (ends, waits) = std::sync::mpsc::channel::<()>();
+        // Nobody waits for it anymore if the test is over.
+        let _ = begins.send((takes, ends));
+        let _ = waits.recv_timeout(LONG);
+        found.map_err(io::Error::other)
+    };
+    let start = tokio::time::Instant::now();
+    let sessions = vec![Pid::from_raw(i32::MAX).unwrap()];
+    let mut kill = std::pin::pin!(kill_sessions_within(
+        sessions,
+        KILL_DEADLINE,
+        LONGEST_LIST,
+        list
+    ));
+    let killed = loop {
+        let (takes, ends) = tokio::select! {
+            biased;
+            killed = kill.as_mut() => break killed,
+            list = begun.recv() => list.unwrap(),
+        };
+        // It is over if that is longer than a list may take.
+        tokio::select! {
+            biased;
+            killed = kill.as_mut() => break killed,
+            () = tokio::time::advance(takes) => {}
+        }
+        let _ = ends.send(());
+    };
+    let error = killed.err().map(|error| crate::error::describe(&error));
+    (error, start.elapsed())
+}
+
+/// As on a computer that is very busy: everything is dead, and only the lists take long.
+#[tokio::test(start_paused = true)]
+async fn a_list_that_is_only_slow_is_no_reason_for_a_failure() {
+    let slow = Duration::from_secs(3);
+    let gone = || (slow, Ok(Vec::new()));
+    let fails = || (slow, Err("too many open files"));
+    // A signal reaches nothing there, because no process has an ID as high as this.
+    let group = ProcessGroup::orphan(i32::MAX.unsigned_abs()).unwrap();
+    let runs = || (slow, Ok(vec![group.clone()]));
+    let failed = "could not list the processes: too many open files";
+    let survived = "processes are still alive in the process groups 2147483647";
+    // The lists, of which the last one stays, how many are made, and the error.
+    for (lists, made, says) in [
+        (vec![gone()], 2, None),
+        (vec![runs(), gone()], 3, None),
+        (vec![runs(), runs(), gone()], 4, None),
+        (vec![fails(), fails(), gone()], 4, None),
+        (vec![gone(), runs(), gone()], 4, None),
+        // These begin after 0 s, 3 s, and 6 s, and the last one says how it is.
+        (vec![runs()], 3, Some(survived)),
+        (vec![fails()], 3, Some(failed)),
+        (vec![runs(), runs(), gone(), runs()], 4, Some(survived)),
+    ] {
+        let (error, time) = end_with_slow_lists(lists).await;
+
+        assert_eq!(error.as_deref(), says, "{made}");
+        assert!(time >= made * slow, "{made}: {time:?}");
+        assert!(
+            time < made * slow + Duration::from_secs(1),
+            "{made}: {time:?}"
+        );
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn the_end_of_a_session_takes_no_longer_than_whoever_waits_for_it_expects() {
+    let second = Duration::from_secs(1);
+    let group = ProcessGroup::orphan(i32::MAX.unsigned_abs()).unwrap();
+    let runs = |takes| (takes, Ok(vec![group.clone()]));
+    let gone = |takes| (takes, Ok(Vec::new()));
+    let almost = LONGEST_LIST.checked_sub(Duration::from_millis(1)).unwrap();
+
+    // The second list begins right before the limit of the processes.
+    let begins_late = KILL_DEADLINE.checked_sub(2 * POLL_INTERVAL).unwrap();
+    let lists = vec![runs(begins_late), runs(almost), gone(almost), gone(almost)];
+    let (error, time) = end_with_slow_lists(lists).await;
+    assert_eq!(error, None);
+    // Only the pauses between the lists can be added.
+    assert!(time < LONGEST_SESSION_STOP + second, "{time:?}");
+    assert!(time + second > LONGEST_SESSION_STOP, "{time:?}");
+
+    // One that hangs ends it.
+    let lists = vec![gone(2 * LONGEST_LIST)];
+    let (error, time) = end_with_slow_lists(lists).await;
+    let not_in_time = "could not list the processes in time";
+    assert_eq!(error.as_deref(), Some(not_in_time));
+    assert!(time < 2 * LONGEST_LIST + second, "{time:?}");
 }
 
 /// The time only passes while the wait sleeps.
@@ -177,13 +552,13 @@ async fn a_leader_is_waited_for_while_another_process_is_in_its_group() {
     assert!(without_a_stop >= GRACE, "{without_a_stop:?}");
     assert!(without_a_stop < 2 * GRACE, "{without_a_stop:?}");
     let limit = waited(true).await;
-    // To stop a group that does not go takes this long. Its session can take as long as SIGKILL again.
+    // To stop a group that does not go takes this long. Then its session can take this much longer.
     let mut command = std::process::Command::new("true");
     std::os::unix::process::CommandExt::process_group(&mut command, 0);
     let mut stays = crate::spawn::spawn_blocking(&mut command).unwrap();
     let begin = tokio::time::Instant::now();
     let stopped = terminate(vec![ProcessGroup::orphan(stays.id()).unwrap()], GRACE).await;
-    let longest = begin.elapsed() + KILL_DEADLINE;
+    let longest = begin.elapsed() + LONGEST_SESSION_STOP;
     stays.wait().unwrap();
     stopped.unwrap_err();
     assert!(longest >= LONGEST_STOP, "{longest:?}");

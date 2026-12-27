@@ -10,6 +10,7 @@ use std::time::Duration;
 
 use rustix::fs::OFlags;
 
+use crate::TestRepo;
 use crate::process::output;
 
 /// How often the readers are let go on. With the pauses, that takes about 20 seconds.
@@ -36,6 +37,30 @@ impl SilentFile {
     #[must_use]
     pub fn path(&self) -> &Path {
         &self.0
+    }
+
+    /// Gives the clone of `repo` a filter with which Git reads its file `file` through this one, once
+    /// there is something at [`slow`](Self::slow). Until then, the filter changes nothing. Git has
+    /// begun to wait when there is something at [`asked`](Self::asked).
+    pub fn hold_up(&self, repo: &TestRepo) {
+        let filter = format!(
+            "if [ -e '{}' ]; then touch '{}'; cat '{}'; else cat; fi",
+            self.slow().display(),
+            self.asked().display(),
+            self.0.display(),
+        );
+        repo.git(&["config", "filter.wait.clean", &filter]);
+        repo.write(".git/info/attributes", "file filter=wait\n");
+    }
+
+    #[must_use]
+    pub fn slow(&self) -> PathBuf {
+        self.0.with_extension("slow")
+    }
+
+    #[must_use]
+    pub fn asked(&self) -> PathBuf {
+        self.0.with_extension("asked")
     }
 
     /// Puts an empty file in its place, and lets those go on that wait for this one.

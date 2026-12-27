@@ -4,7 +4,6 @@ use std::process::{Child, ChildStdout, Command, Stdio};
 use std::sync::Arc;
 
 use rustix::process::{Pid, Signal, kill_process, test_kill_process};
-use tokio::sync::watch;
 
 use super::super::Controls;
 use super::super::fixture::{
@@ -15,6 +14,7 @@ use crate::changes;
 use crate::config::load_project;
 use crate::environment::Environment;
 use crate::event::{LeftProcess, ProcessGroupStarted, ProcessesLeft, Retry, StateChanged};
+use crate::interruption::Interruption;
 use crate::logging::logged;
 use crate::paths::NookDir;
 use crate::recovery::boot_id;
@@ -463,7 +463,7 @@ async fn a_run_that_is_not_over_keeps_the_temporary_files() {
     let task = task_after(&app, &[]);
     let key = (app.project.clone(), task.id);
     let controls = Controls {
-        interrupt: watch::channel(false).0,
+        interruption: Interruption::default(),
         terminal: terminal::channel().1,
         changes: changes::Shared::default(),
         takes_slot: true,

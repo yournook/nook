@@ -528,6 +528,8 @@ fn signal_rows(details: &TaskDetails, signals: &[Signal]) -> Vec<[String; 2]> {
                 _ => Vec::new(),
             };
             let detail = match &signal.subject {
+                // It names all of that itself.
+                Some(Subject::Repository(_)) => signal.detail.clone(),
                 Some(subject) if below.is_empty() => format!("{subject}: {}", signal.detail),
                 _ => signal.detail.clone(),
             };
@@ -803,7 +805,7 @@ fn agent_sections(runs: &[AgentReport], asked: &[AskedPart]) -> String {
             let rows: Vec<_> = rows.iter().map(|added| [one_line(added)]).collect();
             text += &section(&format!("added by Nook for the agent{of_run}"), &rows);
         }
-        text += &reach::repositories(run.repositories.as_ref(), &of_run);
+        text += &reach::repositories(run, &of_run);
         let session = run.session.as_deref().map(one_line);
         let told = [
             ("operations", operations(&run.operations)),

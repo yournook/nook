@@ -10,7 +10,7 @@ async fn a_person_who_interrupts_a_task_just_after_its_limit_keeps_it_from_being
         let stopped = app.stopped_at(1, Some(this_second() + hours(2))).await;
         let id = stopped.id;
         assert!(stopped.next_start().is_some(), "{}", stopped.reason);
-        let interrupted = app.hang(id);
+        let interruption = app.hang(id);
         if lets_go {
             app.end_hang(id);
         }
@@ -25,7 +25,10 @@ async fn a_person_who_interrupts_a_task_just_after_its_limit_keeps_it_from_being
             (stopped.state, None)
         );
         assert_eq!(app.planned().await, []);
-        assert!(!*interrupted.borrow(), "nothing runs that could be told");
+        assert!(
+            !interruption.is_requested(),
+            "nothing runs that could be told"
+        );
         // There is nothing left to do for another one.
         let events = app.open_store().events(id).unwrap();
         interrupt().await.unwrap();

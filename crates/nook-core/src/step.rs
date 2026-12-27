@@ -285,7 +285,7 @@ pub(crate) async fn run(
     // What it runs beside is stopped at the same time, and usually ends the task at once. The next
     // daemon looks only for the processes of a task that has not ended.
     if is_beside {
-        supervisor.left_to_shutdown(pgid).await;
+        supervisor.left_to_shutdown(&[pgid]).await;
     }
     let recorded = screen.map_or(Ok(()), Screen::finish);
     if let Some(trimmer) = trimmer {

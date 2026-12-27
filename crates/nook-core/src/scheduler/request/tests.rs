@@ -3,6 +3,7 @@ use std::fs;
 use super::{NewTask, Work};
 use crate::Error;
 use crate::issue::Issue;
+use crate::prompt::LONGEST_TEXT;
 use crate::scheduler::fixture::{App, DO_NOTHING};
 use crate::task::{Task, TaskState};
 
@@ -38,6 +39,30 @@ impl App {
         ]);
         task.branch
     }
+}
+
+#[tokio::test]
+async fn a_text_that_no_agent_can_get_makes_no_task() {
+    let fixture = App::new(DO_NOTHING);
+    let request = |work| {
+        let new = NewTask::new(fixture.project.clone(), work);
+        fixture.scheduler.request(new)
+    };
+    let long = "x".repeat(LONGEST_TEXT + 1);
+    for work in [
+        Work::Prompt(long.clone()),
+        Work::Conversation(Some(long.clone())),
+    ] {
+        let refused = request(work).await.unwrap_err().to_string();
+        let why = "the text is too long: it has 121 KiB, and an agent can get 120 KiB";
+        assert!(refused.starts_with(why), "{refused}");
+    }
+    assert_eq!(fixture.open_store().tasks().unwrap(), []);
+
+    let longest = Work::Prompt(long[1..].to_owned());
+    let task = request(longest).await.unwrap();
+    let task = fixture.scheduler.wait(&fixture.project, task.id).await;
+    assert_eq!(task.unwrap().state, TaskState::NeedsReview);
 }
 
 #[tokio::test]

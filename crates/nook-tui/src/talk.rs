@@ -95,6 +95,7 @@ pub(crate) struct Talk {
 
 /// A way to the agent that is lost.
 #[derive(Debug)]
+#[cfg_attr(test, derive(Clone))]
 pub(crate) struct Lost {
     /// When it was lost, or `None` while it is tried again.
     since: Option<SystemTime>,
@@ -106,6 +107,19 @@ pub(crate) enum Part {
     /// The terminal of the agent.
     Terminal,
     Changes,
+}
+
+#[cfg(test)]
+impl Clone for Talk {
+    fn clone(&self) -> Self {
+        Self {
+            lost: self.lost.clone(),
+            parser: crate::fixtures::copy_of(&self.parser),
+            turn: self.turn.clone(),
+            changes: self.changes.clone(),
+            ..*self
+        }
+    }
 }
 
 impl std::fmt::Debug for Talk {

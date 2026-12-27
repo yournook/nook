@@ -702,18 +702,19 @@ pub(crate) mod tests {
                         all.get(next.fetch_add(1, Ordering::Relaxed))
                     {
                         let name = format!("{name} {size:?}");
-                        every_entry_works(&name, *size, make);
-                        no_key_is_missing(&name, *size, make);
+                        let app = make();
+                        every_entry_works(&name, *size, &app);
+                        no_key_is_missing(&name, *size, &app);
                     }
                 });
             }
         });
     }
 
-    fn every_entry_works(name: &str, size: (u16, u16), make: &dyn Fn() -> App) {
-        let before = seen(&mut make(), size);
-        for (at, key) in make().choices().into_iter().enumerate() {
-            let mut app = make();
+    fn every_entry_works(name: &str, size: (u16, u16), shown: &App) {
+        let before = seen(&mut shown.clone(), size);
+        for (at, key) in shown.choices().into_iter().enumerate() {
+            let mut app = shown.clone();
             type_keys(&mut app, " ");
             for _ in 0..at {
                 press(&mut app, KeyCode::Down);
@@ -724,7 +725,7 @@ pub(crate) mod tests {
         }
     }
 
-    fn no_key_is_missing(name: &str, size: (u16, u16), make: &dyn Fn() -> App) {
+    fn no_key_is_missing(name: &str, size: (u16, u16), fresh: &App) {
         let mut keys: Vec<KeyEvent> = (' '..='~').map(|char| KeyCode::Char(char).into()).collect();
         keys.extend(('a'..='z').map(control));
         let others = [
@@ -739,7 +740,7 @@ pub(crate) mod tests {
         ];
         keys.extend(others.map(KeyEvent::from));
         keys.extend(SAME.map(|(code, _)| KeyEvent::from(code)));
-        let sections = make().sections();
+        let sections = fresh.sections();
         let entries = sections.iter().flat_map(|section| &section.entries);
         let shown: Vec<&str> = entries
             .flat_map(|entry| match entry.label {
@@ -771,8 +772,9 @@ pub(crate) mod tests {
 
         // Pressed one after the other, because a key that is not shown changes
         // nothing. Some say why.
+        let before = seen(&mut fresh.clone(), size);
         let works = |keys: &[KeyEvent]| {
-            let mut app = make();
+            let mut app = fresh.clone();
             for &key in keys {
                 press(&mut app, key);
             }
@@ -782,7 +784,7 @@ pub(crate) mod tests {
             ) {
                 app.bottom = Bottom::Keys;
             }
-            seen(&mut app, size) != seen(&mut make(), size)
+            seen(&mut app, size) != before
         };
         // A later key can undo what a movement did, so each is also pressed alone.
         let moves = |key: &KeyEvent| SAME.iter().any(|(code, _)| *code == key.code);

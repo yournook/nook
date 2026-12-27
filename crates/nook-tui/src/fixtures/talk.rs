@@ -1,11 +1,14 @@
 //! Conversations with an agent, and what it has changed so far.
 
+use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 use nook_core::changes::{Change, ChangesSoFar, Content, FileSoFar};
 use nook_core::protocol::{Response, SessionOutput};
 use nook_core::task::{TaskId, TaskState};
 use nook_core::terminal::TerminalSize;
+use ratatui::crossterm::event::MouseEventKind;
+use vt100::{Callbacks, Parser};
 
 use super::*;
 use crate::app::App;
@@ -40,6 +43,42 @@ pub(crate) fn print(app: &mut App, output: &(impl AsRef<[u8]> + ?Sized)) {
 pub(crate) fn tell(app: &mut App, what: What) {
     let number = app.talk.as_ref().expect("a conversation is open").number;
     app.session(crate::session::Update { number, what });
+}
+
+/// A terminal of its own with all that `parser` has: its screen, the rows above it, how far it
+/// is scrolled, and its modes. Only the begin of a sequence whose end has not come is not in it.
+pub(crate) fn copy_of<C: Callbacks + Clone>(parser: &Parser<C>) -> Parser<C> {
+    let (rows, cols) = parser.screen().size();
+    let mut copy = Parser::new_with_callbacks(rows, cols, 0, parser.callbacks().clone());
+    // The screen also knows how many rows above it are kept.
+    *copy.screen_mut() = parser.screen().clone();
+    copy
+}
+
+#[test]
+fn a_copy_of_the_app_goes_its_own_way() {
+    let (size, at) = ((80, 24), (10, 10));
+    let mut app = talking_like_the_design(Scheme::Plain, size);
+    print(&mut app, &"line\r\n".repeat(200));
+    mouse(&mut app, MouseEventKind::ScrollUp, at);
+    let screen = |app: &mut App| text(&render(app, size.0, size.1));
+    let before = screen(&mut app);
+    assert!(before.contains("↓ 3 more"), "{before}");
+    let gone = app.spaces.shown().to_follow().gone;
+
+    // It has the rows above the screen too, and how far they were scrolled.
+    let mut copy = app.clone();
+    assert_eq!(screen(&mut copy), before);
+    mouse(&mut copy, MouseEventKind::ScrollUp, at);
+    let above = screen(&mut copy);
+    assert!(above.contains("↓ 6 more"), "{above}");
+    print(&mut copy, "\x1b[2Jonly in the copy");
+    drop(copy);
+
+    assert_eq!(screen(&mut app), before);
+    assert!(!gone.load(Ordering::Acquire), "its space is still there");
+    mouse(&mut app, MouseEventKind::ScrollUp, at);
+    assert_eq!(screen(&mut app), above);
 }
 
 /// The board of [`like_the_design`] with task 18 in a conversation.

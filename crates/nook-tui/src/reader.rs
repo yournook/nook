@@ -21,8 +21,8 @@ use crate::daemon::Access;
 use crate::details::operations;
 use crate::patch;
 
-/// How often a log is looked at while its step runs.
-const FOLLOW_INTERVAL: Duration = Duration::from_millis(200);
+/// How often a log is looked at while its step runs. No test looks at how often that is.
+const FOLLOW_INTERVAL: Duration = Duration::from_millis(if cfg!(test) { 10 } else { 200 });
 
 /// How long to wait after a failure. A busy daemon goes on soon, but one that refuses the same
 /// request every time, for as long as the details are open, must hardly notice it. When a

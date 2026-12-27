@@ -24,6 +24,7 @@ const LABEL_WIDTH: usize = 24;
 
 /// What the dialog for a new task has for the projects of a group.
 #[derive(Debug, Default)]
+#[cfg_attr(test, derive(Clone))]
 pub(crate) struct ForGroup {
     /// Whether the user chooses the project of the task.
     pub(crate) has_projects: bool,
@@ -39,6 +40,7 @@ pub(crate) struct ForGroup {
 
 /// What the user did in the dialog for a project that is not chosen now.
 #[derive(Debug)]
+#[cfg_attr(test, derive(Clone))]
 struct Aside {
     picker: Picker,
     review: Review,

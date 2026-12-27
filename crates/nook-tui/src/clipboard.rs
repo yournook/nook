@@ -11,6 +11,7 @@ use vt100::{Callbacks, Screen};
 
 /// What goes to the clipboard, until it is sent to the terminal.
 #[derive(Debug, Default)]
+#[cfg_attr(test, derive(Clone))]
 pub(crate) struct Clipboard {
     /// Whether the user wants text to be copied.
     pub(crate) copies: bool,
@@ -59,6 +60,7 @@ pub(crate) fn osc(body: &str, in_tmux: bool) -> String {
 /// The text that an agent wrote to the clipboard of its terminal, until it is looked at.
 /// A request to read the clipboard gets no answer.
 #[derive(Debug, Default)]
+#[cfg_attr(test, derive(Clone))]
 pub(crate) struct FromAgent(Option<String>);
 
 impl FromAgent {

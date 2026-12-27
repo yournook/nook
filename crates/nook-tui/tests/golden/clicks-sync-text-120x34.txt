@@ -36,7 +36,7 @@ aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 a click: issues that wait closed
   wheel: issues that wait #53 from Some(6)
 b click: 
-  wheel: issues that wait #53 from Some(1)
+  wheel: issues that wait #53 from Some(6)
 c click: bottom Done { text: "Opening issue #53 in the browser.", since: None }; asks for ["Open"]
   wheel: issues that wait #53 from Some(6)
 d click: asks for ["Sync"]

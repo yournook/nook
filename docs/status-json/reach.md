@@ -33,3 +33,13 @@ Each item of `given` and of `missing` has the `name` and the `label` of the proj
 | `is_changed` | boolean | Whether there were changes that were not committed, or new files. The agent sees them. Changes in the files of a submodule do not count. |
 
 An item of `missing` has a `reason` instead: why the agent did not get it, for people. Its wording can change.
+
+`repositories_changed` is a field of each run of the agent, too. It has those of the `given` ones that [were not as before](../terminal-ui/reach.md#if-another-repository-changed) when the agent had ended, and those of which Nook does not know that. Empty if all of them were as before. Null if the agent could read none, and until Nook has compared them. It stays when the task goes on. Nook does not know who made a change. Each item has the `name` and the `label` of the project, and these fields:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `dir` | string | The directory of the clone, as above. |
+| `refs` | array | Each branch, tag, setting, and hook that changed, ordered by name. Each has `name`, `old`, and `new`, as [the subject of the type `ref`](judgment.md) has them. A stash that is gone has the name `refs/stash` and its commit in `old`, and there can be several. The name is `the checked out branch` if another one is checked out now. |
+| `files` | array | The paths of the changed files, relative to the root of the clone, ordered, at most 20. A file also counts if something else is staged. |
+| `more_files` | number | How many other files changed. |
+| `not_compared` | string or null | Why Nook does not know what changed, for people, or null if it does. The wording can change. If it is not null, `refs` and `files` are empty. |

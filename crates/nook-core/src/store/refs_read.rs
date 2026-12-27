@@ -11,6 +11,7 @@ use super::{EventStore, Folded, InDatabase as _, begin, lock};
 use crate::Error;
 use crate::error::describe;
 use crate::event::{Event, RefsRead, StateChanged};
+use crate::reach::compare::CloneRead;
 use crate::recovery::kept::{Kept, StopOf};
 use crate::task::TaskId;
 
@@ -73,10 +74,24 @@ impl EventStore {
         Ok(())
     }
 
-    /// Forgets what the current run of the task `id` read, because what changed since is recorded.
-    /// What changes from now on is not from the task, until it reads them again.
+    /// Keeps how the clones of other projects are that the agent of the task `id` is about to get.
+    pub(crate) fn keep_others(&mut self, id: TaskId, read: &[CloneRead]) -> Result<(), Error> {
+        self.keep(|of| of == id, |kept| kept.others = read.to_vec())
+            .map(drop)
+    }
+
+    /// Forgets what the current run of the task `id` read, also of other projects, because what
+    /// changed since is recorded. What changes from now on is not from the task, until it reads
+    /// them again.
     pub(crate) fn forget_refs_read(&mut self, id: TaskId) -> Result<(), Error> {
-        self.keep(|of| of == id, |kept| kept.read = None).map(drop)
+        self.keep(
+            |of| of == id,
+            |kept| {
+                kept.read = None;
+                kept.others.clear();
+            },
+        )
+        .map(drop)
     }
 
     /// Keeps that the agent or the checks of the task `id` `ended` so, until that is recorded for

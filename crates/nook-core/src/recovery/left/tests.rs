@@ -1,6 +1,10 @@
+mod others;
+
+use std::cell::Cell;
 use std::fs;
 use std::os::unix::fs::symlink;
 use std::path::PathBuf;
+use std::time::Duration;
 
 use nook_test_support::{TempHome, TestRepo, git};
 
@@ -14,6 +18,7 @@ use crate::event::{
 use crate::limit_wait::NoResume;
 use crate::paths::NookDir;
 use crate::project::ProjectName;
+use crate::reach::LIMIT;
 use crate::recovery::kept::StopOf;
 use crate::recovery::{record_kept_end, recover};
 use crate::refs::{Snapshot, note};
@@ -35,8 +40,10 @@ struct Fixture {
     /// The commit at which its branch is.
     head: String,
     repo: TestRepo,
+    /// How long this start may still look at the clones of other projects.
+    patience: Cell<Duration>,
     // The last one, because it removes the files of all others.
-    _home: TempHome,
+    home: TempHome,
 }
 
 impl Fixture {
@@ -57,7 +64,8 @@ impl Fixture {
         let mut store = EventStore::open(&nook, &project).unwrap();
         let created = |id| {
             let (branch, why) = (format!("nook/{id}"), "started".to_owned());
-            let task = TaskCreated::new(Trigger::Run, branch, worktree.clone(), why).unwrap();
+            let mut task = TaskCreated::new(Trigger::Run, branch, worktree.clone(), why).unwrap();
+            task.agent = Some("fake".to_owned());
             if interactive {
                 task.interactive()
             } else {
@@ -73,7 +81,8 @@ impl Fixture {
             worktree,
             head,
             repo,
-            _home: home,
+            patience: Cell::new(LIMIT),
+            home,
         }
     }
 
@@ -173,6 +182,7 @@ impl Fixture {
             task: &task,
             still_runs: still_runs.map(str::to_owned),
             is_repeated: false,
+            patience: &self.patience,
         };
         let settled = left.settle(&mut self.store).unwrap();
         assert_eq!(settled, self.task());

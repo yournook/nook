@@ -14,6 +14,7 @@ pub(crate) mod event;
 pub(crate) mod kept;
 mod left;
 
+use std::cell::Cell;
 use std::io;
 use std::path::{Path, PathBuf};
 
@@ -23,6 +24,7 @@ use crate::error::describe;
 use crate::event::ProcessGroupStarted;
 use crate::paths::NookDir;
 use crate::project::{Project, ProjectName, Registry};
+use crate::reach::compare::LIMIT_IF_STOPPED;
 use crate::store::EventStore;
 use crate::supervisor::{GRACE, ProcessGroup, terminate};
 use crate::task::{Task, TaskId, TaskState};
@@ -150,6 +152,7 @@ async fn recover_in(
         }
     }
     let mut to_check = Vec::new();
+    let patience = Cell::new(LIMIT_IF_STOPPED);
     for Orphans {
         project,
         git_dir,
@@ -166,12 +169,10 @@ async fn recover_in(
                 task: &task,
                 still_runs: group.and_then(|group| still_runs(&group, boot)),
                 is_repeated: false,
+                patience: &patience,
             };
             let settled = left.settle(&mut store);
-            // Usually gone already. A task that had none is no failure either.
-            let _ = std::fs::remove_file(nook.task_index(&project, task.id));
-            let _ = std::fs::remove_file(nook.changes_index(&project, task.id));
-            let _ = std::fs::remove_dir_all(nook.changes_objects(&project, task.id));
+            remove_indexes(nook, &project, task.id);
             match settled {
                 Ok(now) => {
                     tracing::warn!(
@@ -196,6 +197,14 @@ async fn recover_in(
         }
     }
     Ok(to_check)
+}
+
+/// Removes what an earlier daemon used to look at the worktree of the task `id`.
+fn remove_indexes(nook: &NookDir, project: &ProjectName, id: TaskId) {
+    // Usually gone already. A task that had none is no failure either.
+    let _ = std::fs::remove_file(nook.task_index(project, id));
+    let _ = std::fs::remove_file(nook.changes_index(project, id));
+    let _ = std::fs::remove_dir_all(nook.changes_objects(project, id));
 }
 
 /// Records how the last step of `task` ended, which this daemon could not do before because its
@@ -229,6 +238,7 @@ pub(crate) fn record_kept_end(
         // The end says so itself.
         still_runs: None,
         is_repeated: true,
+        patience: &Cell::new(LIMIT_IF_STOPPED),
     };
     left.settle(store)?;
     Ok(true)

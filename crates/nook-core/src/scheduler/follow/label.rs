@@ -25,6 +25,7 @@ use crate::issue::Issue;
 use crate::issue::agreement::Agreement;
 use crate::issue::known::{IssueRef, IssueSync, KnownIssue, KnownIssueState, LeftOut, NAMED};
 use crate::project::ProjectName;
+use crate::prompt::ensure_fits;
 use crate::queue::Priority;
 use crate::scheduler::request::{ByLabel, last_task_of};
 use crate::scheduler::{NewTask, Scheduler, Work};
@@ -273,13 +274,18 @@ impl Round<'_> {
         // What a person wrote for the task stays, and they are told that the issue changed.
         let keeps_text = task.has_own_prompt && change == only_text;
         let is_ours = task.by_label && task.never_ran() && !keeps_text;
+        let mut too_long = None;
         if is_ours && change == only_text {
             if agreement.is_some_and(Agreement::is_enough)
                 && let Some(current) = current
             {
-                self.store.update_issue(task.id, current)?;
-                return self.store.task(task.id);
+                too_long = ensure_fits([], &current.text()).err();
+                if too_long.is_none() {
+                    self.store.update_issue(task.id, current)?;
+                    return self.store.task(task.id);
+                }
             }
+            // The issue gets another task once an agent can have its text.
             change.needs_agreement = true;
         }
         if is_ours && change != IssueChange::default() {
@@ -293,8 +299,14 @@ impl Round<'_> {
                     format!("issue #{number} lost the label {label:?}")
                 }
                 // A text that may reach an agent was taken over above.
-                KnownIssueState::Open => format!(
-                    "the text of issue #{number} changed, and nobody has agreed to the new one"
+                KnownIssueState::Open => too_long.map_or_else(
+                    || {
+                        format!(
+                            "the text of issue #{number} changed, and nobody has agreed to the \
+                             new one"
+                        )
+                    },
+                    |error| format!("the text of issue #{number} changed: {}", describe(&error)),
                 ),
             };
             self.drop_unstarted(task, change, reason)?;

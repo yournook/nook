@@ -44,6 +44,56 @@ The agent starts without a project, and is told so, if
 
 An agent that cannot read other projects does not start with such a task. A retry, a fix, a conversation, or a change of the agent is refused with the reason, and the task stays as it was. If `nook.toml` changes while the task waits to start, the task is an Error that says so, before a worktree is made.
 
-Every agent that starts with a text is also told only to read there. That is all that holds back a command outside of a sandbox. **Nook does not compare the other repositories yet** after the agent has ended, so it does not notice if one changed. [The security model](../security-model.md#what-nook-does-not-protect-against) says more, also about text in another repository that can steer the agent.
+Every agent that starts with a text is also told only to read there. That is all that holds back a command outside of a sandbox, so Nook also [compares the clones](#if-another-repository-changed) after the agent has ended. [The security model](../security-model.md#what-nook-does-not-protect-against) says more, also about text in another repository that can steer the agent.
+
+**If your prompt is very long,** the agent is told about fewer projects, because a program can get only [so much text](prompt.md#how-long-a-text-can-be). The text then says how many more there are. If there is not even room for that, the agent is told nothing about them. It can still read them, and Nook compares them all the same. What you asked for is never cut. `nook status <id>` has the whole text that the agent got.
+
+## If another repository changed
+
+Nook reads each clone right before the agent starts and compares it right after the agent has ended. If something is different, the task ends as Needs review instead of Passed. The signal names the project, its directory, and what changed, at most 20 branches or settings and 20 files:
+
+```text
+the clone of api in /src/api is not as it was before the agent of run 1 (src/main.rs); Nook does not know whether that was the agent or somebody else, and undid nothing
+```
+
+**You may have done that yourself,** because you can work in your clone at any time. Nook cannot tell who did it, and it changes nothing there.
+
+- **If it was you, or if it is fine,** approve the task. That is all you have to do.
+- **If it was the agent,** undo it in that clone, and then decide about the task as always.
+- **You are asked once.** After you have approved, rejected, or checked again a task that shows the change, or let its agent go on, the same change does not hold it again. Only a new one does. If the task failed before it could show you the change, it shows it once it gets to Needs review.
+- `nook status <id>` keeps the change of each run, also for a task that failed.
+
+These count:
+
+- a file that Git does not ignore: changed, new, or deleted, also if you had not committed it before,
+- what is staged, and which branch or commit is checked out,
+- a branch, a tag, or a note, so also a commit of yours and a `git pull` that moves your branch,
+- a stash that is gone. The signal has its commit, and `git stash apply <commit>` brings it back,
+- a setting of the repository, a hook, or a pattern in `.git/info`.
+
+These do not count:
+
+- what Nook does there itself: the branches of the tasks of that project, and what it fetches. Only if one step takes very long, such as the teardown of a large worktree for more than 30 seconds, can the branch of that task count,
+- a new stash, because the tasks of that project have the same stashes as your clone. What it took out of your files counts,
+- a `git fetch` by anybody, unless it brings a new tag,
+- ignored files, because builds, editors, and servers write them all the time,
+- files inside a submodule or inside another repository there, but another commit of a submodule counts,
+- a file that you told Git to take for unchanged, with `--assume-unchanged` or `--skip-worktree`, and
+- what somebody changed and changed back before the agent ended.
+
+A file of more than 1 MiB that is not committed as it is counts as changed if its size or its time is another one. Nook does not read all of it.
+
+**If Nook cannot find out whether a clone changed, that holds the task too,** and the signal says why. That is so if
+
+- the clone cannot be read, before the agent or after it,
+- the look takes longer than a minute, for example because a network disk does not answer,
+- you stop the task or Nook while it compares. If you stopped the agent itself, Nook still compares, but only for 3 seconds, or
+- Nook was killed, and the next one could not compare the clone. All tasks that were left share 3 seconds for that, so that Nook starts soon.
+
+A clone that cannot be compared does not keep Nook from comparing the others.
+
+**What runs after the agent is not compared,** such as the gates, because that can take hours in which you work there yourself. A gate that runs [before the agent ends](gates.md#gates-before-the-agent-ends) counts like the agent.
+
+**How long it takes:** for a clone with 50,000 files, 0.1 to 0.2 seconds before the agent, and as long after it. If all 50,000 of them are not committed, it is about 3 seconds each time, because Nook reads their content. This was measured on a busy Mac. Nook looks at several clones at the same time.
 
 **What was tried:** Nook itself was tested with a program that shows what it is given. The rules for Claude Code were tried with the real one on macOS, and those for Codex were not. [How the agents behave](../agent-behavior.md#112-reading-other-repositories) says what is open and how to try it.

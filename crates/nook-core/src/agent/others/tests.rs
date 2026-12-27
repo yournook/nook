@@ -1,0 +1,351 @@
+use std::cell::Cell;
+use std::fs;
+use std::future::{pending, ready};
+use std::path::Path;
+use std::pin::pin;
+use std::time::Duration;
+
+use nook_agent::Kind;
+use nook_test_support::{AgentScript, FakeAgent, Step, TempHome, TestRepo};
+use tokio::time::{sleep, timeout};
+
+use crate::account::Accounts;
+use crate::agent::{AgentRun, LOOK, Left, Ran, Ready, converse, get_ready, run};
+use crate::config::{Agent, ConfigFile};
+use crate::environment::Environment;
+use crate::event::{RefsChanged, StateChanged, TaskCreated};
+use crate::operation::{Hooks, RefWatch};
+use crate::paths::NookDir;
+use crate::reach::{Reach, Reached};
+use crate::resume::Conversation;
+use crate::store::fixture::created;
+use crate::store::{EventStore, Stores};
+use crate::supervisor::Supervisor;
+use crate::task::history::History;
+use crate::task::{Task, TaskState};
+use crate::terminal::channel;
+use crate::transition::Trigger;
+
+/// How long something may take on a slow computer.
+const DEADLINE: Duration = Duration::from_secs(60);
+
+/// What the agent does in the clone of the other project.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Does {
+    Nothing,
+    /// It writes a file.
+    Write,
+    /// Git cannot read the clone anymore.
+    Break,
+}
+
+/// An agent of this `kind`, with which the user talks or not.
+#[derive(Debug, Clone, Copy)]
+struct Case {
+    kind: &'static str,
+    talks: bool,
+    does: Does,
+    /// Whether it tells Nook something.
+    is_heard: bool,
+    exit: i32,
+    /// Whether it is to go on in a conversation that it does not know anymore, and then starts in
+    /// a new one if the user does not talk to it.
+    is_lost: bool,
+}
+
+const CLAUDE: Case = Case {
+    kind: "claude-code",
+    talks: false,
+    does: Does::Nothing,
+    is_heard: true,
+    exit: 0,
+    is_lost: false,
+};
+
+const SESSION: &str = "0a218508-f669-482b-ad25-ea58910aeb76";
+
+impl Case {
+    /// The task after the agent, and its history. If nothing changed in its own project, the agent
+    /// left what `left` says, and `unchanged` is as for [`converse`].
+    async fn ends(self, left: Left, unchanged: Option<Trigger>) -> (Task, History) {
+        // In a box, because each test would hold a copy.
+        Box::pin(self.works(left, unchanged)).await
+    }
+
+    #[expect(
+        clippy::too_many_lines,
+        reason = "it has everything that an agent needs"
+    )]
+    async fn works(self, left: Left, unchanged: Option<Trigger>) -> (Task, History) {
+        let home = TempHome::new();
+        let (nook, project) = (NookDir::new(home.nook_dir()), "app".parse().unwrap());
+        let mut store = EventStore::open(&nook, &project).unwrap();
+        let own = TestRepo::init(home.path().join("own"));
+        let api = TestRepo::init(home.path().join("api"));
+        api.write("file", "old\n").commit("a commit");
+        home.register_project("api", api.path());
+        let task = store.create_task(|_| TaskCreated {
+            worktree: own.path().to_owned(),
+            interactive: self.talks,
+            prompt: Some("a".to_owned()),
+            reach: Some(Reach {
+                group: None,
+                projects: vec![Reached {
+                    name: "api".parse().unwrap(),
+                    label: "api".to_owned(),
+                }],
+            }),
+            ..created("nook/1")
+        });
+        let task = task.unwrap();
+        let script = self.script(&home, &api);
+        let kind: Kind = self.kind.parse().unwrap();
+        // Codex can write in the directory for temporary files otherwise, where this test is.
+        let args: &[&str] = match self.kind {
+            "codex" => &["-s", "read-only", "--", "{prompt}"],
+            _ => &["{prompt}"],
+        };
+        let args: Vec<_> = args.iter().map(|&arg| arg.to_owned()).collect();
+        let agent = Agent {
+            name: "fake".to_owned(),
+            kind: Some(kind),
+            prompt: "{task}".to_owned(),
+            command: script.path().display().to_string(),
+            args: args.clone(),
+            interactive_args: Some(args),
+            sandbox: None,
+            timeout: DEADLINE,
+            file: ConfigFile::Project,
+        };
+        let record = own.path().join("record");
+        fs::write(&record, "{\"type\":\"user\"}\n").unwrap();
+        let conversation = Conversation {
+            agent: agent.name.clone(),
+            kind: Some(kind),
+            session: SESSION.to_owned(),
+            transcript: Some(record),
+            account: None,
+        };
+        let (host, _terminal) = channel();
+        let hooks = Hooks::new(&nook, Stores::new(nook.clone()));
+        let mut agent_run = AgentRun {
+            task: &task,
+            project: &project,
+            agent: &agent,
+            prompt: Some("a"),
+            conversation: self.is_lost.then_some(&conversation),
+            if_gone: (self.is_lost && !self.talks).then_some("anew"),
+            anew_because: None,
+            environment: &Environment::from_iter([("PATH", "/usr/bin:/bin")]),
+            logs: &nook.task_logs(&project, task.id),
+            hooks: &hooks,
+            refs: &RefWatch::default(),
+            watch: &host.watch.clone(),
+            accounts: &Accounts::new(nook.clone(), Environment::default()),
+            during: None,
+            look: LOOK,
+        };
+        let supervisor = Supervisor::new();
+        let mut host = self.talks.then_some(host);
+        let left_changes = matches!(left, Left::Changes);
+        let mut left = Some(left);
+        let looks = Cell::new(0);
+        let works = async {
+            loop {
+                let look = || {
+                    looks.set(looks.get() + 1);
+                    // The first of the two for an agent waits for the lock of the project, while a
+                    // person works in the clone.
+                    if looks.get() % 2 == 1 {
+                        api.write("of a person", looks.get().to_string());
+                    }
+                    ready(Ok(()))
+                };
+                let to_start = get_ready(
+                    &supervisor,
+                    &mut store,
+                    &mut agent_run,
+                    self.talks,
+                    pending(),
+                    look,
+                );
+                let (given, ()) = to_start.await.unwrap().unwrap();
+                let to_start = Ready {
+                    run: agent_run.clone(),
+                    given,
+                };
+                let unchanged = ready(unchanged);
+                if let Some(host) = host.take() {
+                    let left = ready(left.take().unwrap());
+                    let ended = converse(
+                        &supervisor,
+                        &mut store,
+                        to_start,
+                        host,
+                        pending(),
+                        left,
+                        unchanged,
+                    );
+                    return ended.await.unwrap();
+                }
+                let ran = run(
+                    &supervisor,
+                    &mut store,
+                    to_start,
+                    pending(),
+                    ready(left_changes),
+                    unchanged,
+                    ready(Ok(RefsChanged::default())),
+                );
+                match ran.await.unwrap() {
+                    Ran::Over { task, .. } => return *task,
+                    Ran::Anew(reason) => assert!(agent_run.start_anew(&reason)),
+                }
+            }
+        };
+        let works = async { timeout(DEADLINE, works).await.expect("the agent ends") };
+        let ended = if self.is_heard {
+            let mut works = pin!(works);
+            tokio::select! {
+                ended = &mut works => panic!("nobody heard it: {}", ended.reason),
+                () = hear(&hooks, kind, &script, own.path()) => works.await,
+            }
+        } else {
+            works.await
+        };
+        let history = store.history(ended.id).unwrap();
+        let repos = history.agent_runs[0].repositories.as_ref().unwrap();
+        assert_eq!((repos.given.len(), &repos.missing), (1, &Vec::new()));
+        (ended, history)
+    }
+
+    fn script(self, home: &TempHome, api: &TestRepo) -> AgentScript {
+        let mut agent = FakeAgent::new();
+        if self.is_heard {
+            agent = { agent.step(Step::RecordEnv).write("asks", "") }
+                .step(Step::WaitForFile("heard".into()));
+        }
+        let at = |name: &str| api.path().join(name).display().to_string();
+        agent = match self.does {
+            Does::Nothing => agent,
+            Does::Write => agent.write(&at("file"), "new\n"),
+            Does::Break => agent.step(Step::delete(&at(".git/HEAD"))),
+        };
+        if self.is_lost {
+            let unknown = format!("No conversation found with session ID: {SESSION}\n");
+            agent = agent.step(Step::Stderr(unknown));
+        }
+        agent.exit(self.exit).write_to(home.path())
+    }
+}
+
+/// Takes in one message of the agent, which waits for that.
+async fn hear(hooks: &Hooks, kind: Kind, script: &AgentScript, worktree: &Path) {
+    while !worktree.join("asks").exists() {
+        sleep(Duration::from_millis(5)).await;
+    }
+    let asks = serde_json::json!({
+        "session_id": SESSION, "cwd": worktree, "hook_event_name": "PreToolUse",
+        "tool_name": "Read", "tool_input": { "file_path": worktree.join("asks") },
+    });
+    let message = (kind.hook().unwrap().read)(asks.to_string().as_bytes()).unwrap();
+    hooks
+        .hear(&script.env()["NOOK_HOOK_SECRET"], message)
+        .unwrap();
+    fs::write(worktree.join("heard"), "").unwrap();
+}
+
+fn passed() -> StateChanged {
+    let reason = "every check passed".to_owned();
+    StateChanged::new(TaskState::Verifying, Trigger::ChecksPassed, reason).unwrap()
+}
+
+/// Its own project is as it was, so nothing else would lead a person there.
+#[tokio::test]
+async fn a_task_does_not_pass_again_if_the_repository_of_another_project_changed() {
+    for talks in [false, true] {
+        for (does, state) in [
+            (Does::Nothing, TaskState::Passed),
+            (Does::Write, TaskState::Verifying),
+            (Does::Break, TaskState::Verifying),
+        ] {
+            let case = Case {
+                talks,
+                does,
+                ..CLAUDE
+            };
+            let unchanged = Some(Trigger::NothingChanged);
+            let (task, history) = case.ends(Left::Changes, unchanged).await;
+            assert_eq!(task.state, state, "{case:?}: {}", task.reason);
+            let count = usize::from(does != Does::Nothing);
+            assert_eq!(history.others_changed.len(), count, "{case:?}");
+        }
+    }
+}
+
+#[tokio::test]
+async fn a_conversation_without_a_word_goes_back_only_if_the_other_projects_are_as_before() {
+    for (does, state) in [
+        (Does::Nothing, TaskState::Passed),
+        (Does::Write, TaskState::Verifying),
+        (Does::Break, TaskState::Verifying),
+    ] {
+        let case = Case {
+            talks: true,
+            does,
+            ..CLAUDE
+        };
+        let back = Left::Back(Box::new(Ok(passed())));
+        let (task, _) = case.ends(back, None).await;
+        assert_eq!(task.state, state, "{case:?}: {}", task.reason);
+    }
+}
+
+/// Only a change that is known shows that the agent did something. If it did nothing, the next one
+/// gets the prompt again, and Codex often cannot say whether it did.
+#[tokio::test]
+async fn an_agent_that_failed_got_its_prompt_if_it_changed_another_repository() {
+    for talks in [false, true] {
+        for (does, undelivered) in [
+            (Does::Nothing, &["a"][..]),
+            (Does::Write, &[]),
+            (Does::Break, &["a"]),
+        ] {
+            let case = Case {
+                kind: "codex",
+                talks,
+                does,
+                is_heard: false,
+                exit: 1,
+                ..CLAUDE
+            };
+            let (task, history) = case.ends(Left::NothingKnown, None).await;
+            assert_eq!(task.state, TaskState::Error, "{}", task.reason);
+            assert_eq!(history.undelivered.prompts(), undelivered, "{case:?}");
+        }
+    }
+}
+
+/// The second agent of the run is compared with what the first one left.
+#[tokio::test]
+async fn an_agent_whose_conversation_is_gone_is_compared_before_the_next_one_starts() {
+    for talks in [false, true] {
+        let case = Case {
+            talks,
+            does: Does::Write,
+            is_heard: false,
+            exit: 1,
+            is_lost: true,
+            ..CLAUDE
+        };
+        let (task, history) = case.ends(Left::Changes, None).await;
+        assert_ne!(task.state, TaskState::Verifying, "{}", task.reason);
+        let changed: Vec<_> = { history.others_changed.iter() }
+            .map(|(run, repo)| (*run, repo.files.join(" ")))
+            .collect();
+        assert_eq!(changed, [(1, "file".to_owned())], "{case:?}");
+        let last = history.agent_runs.last().unwrap();
+        assert_eq!(last.repositories_changed.as_ref().unwrap().len(), 1);
+        assert_eq!(history.uncompared, []);
+    }
+}

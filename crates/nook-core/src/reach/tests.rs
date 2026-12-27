@@ -8,7 +8,7 @@ use nook_test_support::{OTHER_AGENT, SilentFile, TempHome, TestRepo};
 use tokio::runtime::Builder;
 use tokio::time::timeout;
 
-use super::{LIMIT, Reach, Reached, Reaches, ReposGiven, Starting, look};
+use super::{LIMIT, Reach, Reached, Reaches, RepoGiven, RepoMissing, ReposGiven, Starting, look};
 use crate::Error;
 use crate::config::{Agent, ConfigFile};
 use crate::environment::Environment;
@@ -230,7 +230,7 @@ fn an_agent_is_told_which_commit_and_branch_it_sees_and_what_is_not_committed() 
     assert_eq!(api.git(&["status", "--porcelain"]), before);
     assert_eq!(api.git(&["branch", "--show-current"]), "feature");
 
-    let text = other.add_to("Do it.");
+    let text = other.add_to("Do it.", |_| true);
     assert!(text.starts_with("Do it.\n\n"), "{text}");
     for given in &other.given {
         let line = format!(
@@ -244,6 +244,56 @@ fn an_agent_is_told_which_commit_and_branch_it_sees_and_what_is_not_committed() 
     assert!(text.contains("Only read them."), "{text}");
     assert!(!text.contains("could not be opened"), "{text}");
     assert_eq!(other.describe_missing(), None);
+}
+
+#[test]
+fn an_agent_is_told_of_as_many_projects_as_there_is_room_for_after_its_prompt() {
+    let project = |label: &str| Reached {
+        name: "it".parse().unwrap(),
+        label: label.to_owned(),
+    };
+    let given = |label: &str| RepoGiven {
+        project: project(label),
+        dir: Path::new("/src").join(label),
+        commit: None,
+        branch: None,
+        is_changed: false,
+    };
+    let missing = |label: &str| RepoMissing {
+        project: project(label),
+        // Longer than the line that says how many more there are.
+        reason: "it was removed from Nook, and nobody knows when".to_owned(),
+    };
+    let repos = ReposGiven {
+        given: vec![given("a"), given("b")],
+        missing: vec![missing("c"), missing("d")],
+    };
+    // The names in it, and how many more there are.
+    let lines = |text: &str| -> Vec<String> {
+        let lines = text.lines().filter_map(|line| line.strip_prefix("- "));
+        let first = |line: &str| line.split([' ', ':']).next().unwrap().to_owned();
+        lines.map(first).collect()
+    };
+    let full = repos.add_to("Do it.", |_| true);
+    assert_eq!(lines(&full), ["a", "b", "c", "d"]);
+    assert!(!full.contains("no room"), "{full}");
+
+    let mut room = full.len();
+    for expected in [
+        vec!["a", "b", "c", "1"],
+        vec!["a", "b", "2"],
+        vec!["a", "1", "2"],
+        vec!["2", "2"],
+    ] {
+        let told = repos.add_to("Do it.", |text| text.len() < room);
+        assert_eq!(lines(&told), expected, "{told}");
+        assert!(told.starts_with("Do it.\n\n"), "{told}");
+        assert!(told.contains("Only read them."), "{told}");
+        assert!(told.contains("more, whose names have no room here"));
+        room = told.len();
+    }
+    // What the user asked for comes first.
+    assert_eq!(repos.add_to("Do it.", |text| text.len() < room), "Do it.");
 }
 
 /// Gives `file` of `repo` another time, so that Git reads it again to compare it.
@@ -342,7 +392,7 @@ fn an_agent_starts_without_a_clone_that_is_not_there_and_is_told_why() {
     );
     let missing = vec![("api", "it was removed from Nook"), ("web", &*gone)];
     assert_eq!(found(&repos), (vec![], missing));
-    let text = repos.add_to("Do it.");
+    let text = repos.add_to("Do it.", |_| true);
     assert!(
         text.contains("\n- api: it was removed from Nook\n"),
         "{text}"
@@ -511,5 +561,5 @@ fn an_agent_that_cannot_be_given_a_repository_does_not_start_with_one() {
     alone.check(own, &agent(None)).unwrap();
     let repos = fixture.look_at(&alone, &agent(None)).unwrap();
     assert_eq!(repos, ReposGiven::default());
-    assert_eq!(repos.add_to("Do it."), "Do it.");
+    assert_eq!(repos.add_to("Do it.", |_| true), "Do it.");
 }

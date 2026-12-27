@@ -1,4 +1,5 @@
 use std::path::PathBuf;
+use std::slice;
 
 use nook_agent::{Adapter, Kind, Sandbox};
 use nook_shell::{Rule, Rules};
@@ -18,7 +19,8 @@ use crate::event::{
 };
 use crate::fix::Fault;
 use crate::operation::{Operation, Refusal};
-use crate::reach::event::samples::sample_repos;
+use crate::reach::event::samples::{sample_changed, sample_repos};
+use crate::reach::{RepoChanged, ReposCompared};
 use crate::status::LAST_REFUSED;
 use crate::store::fixture::{created, recorded};
 use crate::task::{TaskId, TaskState};
@@ -777,6 +779,131 @@ fn each_run_has_the_repositories_and_arguments_that_its_agent_got_last() {
             (None, AgentExtended::default()),
         ]
     );
+}
+
+fn step(from: TaskState, trigger: Trigger) -> Event {
+    Event::StateChanged(changed(from, trigger))
+}
+
+/// A task whose agent runs and can read other repositories.
+fn reads_others() -> Vec<Event> {
+    let created = TaskCreated {
+        agent: Some("claude".to_owned()),
+        ..created("nook/1")
+    };
+    vec![
+        Event::TaskCreated(created),
+        step(TaskState::Preparing, Trigger::PreparationSucceeded),
+        Event::ReposGiven(sample_repos()),
+        started(7),
+    ]
+}
+
+fn started(pgid: u32) -> Event {
+    Event::ProcessGroupStarted(ProcessGroupStarted {
+        pgid,
+        boot_id: "a boot".to_owned(),
+        beside: None,
+    })
+}
+
+fn compared(changed: Vec<RepoChanged>) -> Event {
+    Event::ReposCompared(ReposCompared { changed })
+}
+
+#[test]
+fn what_changed_in_another_repository_is_kept_until_a_task_that_shows_it_goes_on() {
+    use TaskState::{Error, Failed, NeedsReview, Running, Verifying};
+    let runs = |events: &[Event]| -> Vec<u32> {
+        let found = history(events.to_vec()).others_changed;
+        found.into_iter().map(|(run, _)| run).collect()
+    };
+    let mut events = reads_others();
+    events.push(compared(sample_changed()));
+    assert_eq!(runs(&events), [1, 1]);
+    // Nobody has seen it yet, whatever happens to the task by itself.
+    events.extend([
+        step(Running, Trigger::AgentFailed),
+        again(Error, Trigger::Retry, None),
+        step(TaskState::Preparing, Trigger::PreparationSucceeded),
+        Event::ReposGiven(sample_repos()),
+        started(8),
+        compared(sample_changed()[..1].to_vec()),
+        step(Running, Trigger::AgentSucceeded),
+        step(Verifying, Trigger::CheckFailed),
+        step(Failed, Trigger::Recheck),
+        step(Verifying, Trigger::SignalsFound),
+    ]);
+    assert_eq!(runs(&events), [1, 1, 2]);
+
+    for trigger in [
+        Trigger::Approve,
+        Trigger::Reject,
+        Trigger::Recheck,
+        Trigger::Fix,
+        Trigger::Talk,
+    ] {
+        let mut then = events.clone();
+        then.push(step(NeedsReview, trigger));
+        assert_eq!(runs(&then), Vec::<u32>::new(), "{trigger}");
+        // What the runs found stays to be read.
+        let kept: Vec<_> = { history(then).agent_runs.into_iter() }
+            .filter_map(|run| run.repositories_changed)
+            .collect();
+        let expected = [sample_changed(), sample_changed()[..1].to_vec()];
+        assert_eq!(kept, expected, "{trigger}");
+    }
+}
+
+#[test]
+fn a_repository_that_nobody_compared_after_the_agent_is_not_known_to_be_as_it_was() {
+    let unknown = RepoChanged::unknown(
+        sample_repos().given.remove(0),
+        "it was not compared after the agent had ended".to_owned(),
+    );
+    let after = |more: &[Event]| {
+        let mut events = reads_others();
+        events.extend_from_slice(more);
+        let history = history(events);
+        let reported = history.agent_runs[0].repositories_changed.clone();
+        let changed = history.others_changed.into_iter();
+        let changed: Vec<_> = changed.map(|(_, repo)| repo).collect();
+        assert_eq!(reported.clone().unwrap_or_default(), changed);
+        (history.uncompared, reported)
+    };
+    let given = sample_repos().given;
+    assert_eq!(after(&[]), (given.clone(), None));
+    let crashed = step(TaskState::Running, Trigger::DaemonCrashed);
+    assert_eq!(
+        after(slice::from_ref(&crashed)),
+        (vec![], Some(vec![unknown.clone()]))
+    );
+    assert_eq!(
+        after(&[compared(vec![]), crashed.clone()]),
+        (vec![], Some(vec![]))
+    );
+
+    // One of an agent that started anew in the same run was not compared either.
+    let anew = [compared(vec![]), started(8), crashed.clone()];
+    assert_eq!(after(&anew), (vec![], Some(vec![unknown])));
+    // A check cannot change them for the agent.
+    let checks = [
+        compared(vec![]),
+        step(TaskState::Running, Trigger::AgentSucceeded),
+        started(8),
+        step(TaskState::Verifying, Trigger::DaemonCrashed),
+    ];
+    assert_eq!(after(&checks), (vec![], Some(vec![])));
+}
+
+#[test]
+fn an_agent_that_never_started_has_nothing_to_compare() {
+    let mut events = reads_others();
+    events.truncate(3);
+    events.push(step(TaskState::Running, Trigger::DaemonCrashed));
+    let history = history(events);
+    assert_eq!(history.others_changed, []);
+    assert_eq!(history.agent_runs[0].repositories_changed, None);
 }
 
 #[test]

@@ -12,6 +12,7 @@ use crate::hold::{self, Hold};
 use crate::issue::Issue;
 use crate::pattern::PathPattern;
 use crate::project::{ProjectName, Registry};
+use crate::prompt::ensure_fits;
 #[cfg(doc)]
 use crate::protocol::Request;
 use crate::queue::Priority;
@@ -138,9 +139,9 @@ impl Scheduler {
     ///
     /// # Errors
     ///
-    /// Fails if the prompt is blank and the agent works alone, if Git is too old, once the
-    /// scheduler is closed, if there is no such project, if the agent of a conversation cannot run
-    /// interactively or would not get the prompt, and as
+    /// Fails if the prompt is blank and the agent works alone, if it is too long for an agent, if
+    /// Git is too old, once the scheduler is closed, if there is no such project, if the agent of a
+    /// conversation cannot run interactively or would not get the prompt, and as
     /// [`config::load`](crate::config::load),
     /// [`Config::agent`](crate::config::Config::agent), [`BranchName::parse`], and
     /// [`EventStore::request_task`] do.
@@ -171,6 +172,9 @@ impl Scheduler {
         let project = &project;
         if matches!(&work, Work::Prompt(prompt) if prompt.trim().is_empty()) {
             return Err(Error::other("the prompt is empty"));
+        }
+        if let Work::Prompt(prompt) | Work::Conversation(Some(prompt)) = &work {
+            ensure_fits([], prompt)?;
         }
         let read = load_project(&self.0.nook, project)?;
         let (registered, loaded) = &read;

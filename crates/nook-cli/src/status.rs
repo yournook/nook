@@ -768,7 +768,7 @@ fn agent_sections(runs: &[AgentReport], asked: &[AskedPart]) -> String {
             let rows: Vec<_> = rows.iter().map(|added| [one_line(added)]).collect();
             text += &section(&format!("added by Nook for the agent{of_run}"), &rows);
         }
-        text += &reach::repositories(run.repositories.as_ref(), &of_run);
+        text += &reach::repositories(run, &of_run);
         let session = run.session.as_deref().map(one_line);
         let told = [
             ("operations", operations(&run.operations)),

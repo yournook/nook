@@ -298,12 +298,15 @@ impl Fixture {
         changes.next().unwrap().back_from.is_some()
     }
 
-    /// The names of the refs and settings that changed in the last run, as Nook recorded it.
+    /// The names of the refs and settings that changed in the last run, as Nook recorded it, and
+    /// what changed in the other project in any run.
     fn blamed_for(&self) -> Vec<String> {
         let history = self.app.open_store().history(self.id).unwrap();
         let changes = { history.runs.last().unwrap().ref_changes.iter() }
             .flat_map(|found| found.changes.iter().map(|change| change.name.clone()));
-        changes.collect()
+        let others = history.others_changed.iter();
+        let others = others.map(|(run, repo)| repo.describe(*run));
+        changes.chain(others).collect()
     }
 }
 
@@ -330,6 +333,8 @@ async fn starts_after_a_stop(at: At, talks: bool) {
     assert!(last.contains("on the branch feature"), "{last}");
     // Also if the project was stopped since the last conversation was found to be gone.
     let history = fixture.app.open_store().history(fixture.id).unwrap();
+    let compared = &history.agent_runs.last().unwrap().repositories_changed;
+    assert_eq!(*compared, Some(Vec::new()), "{at:?} {talks}");
     let began = history.began_again();
     let says = "its conversation could not go on, so the agent started a new one: ";
     let is_said = began.iter().any(|why| why.starts_with(says));

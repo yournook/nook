@@ -74,6 +74,14 @@ const DEFAULT_BRANCH: &str = "the default branch";
 const WORKTREE_CONFIG: &str = "worktree config";
 const COMMONDIR: &str = "commondir";
 
+/// The setting that names the commits whose parents Git leaves out.
+const SHALLOW: &str = "shallow";
+
+/// The refs that hold work in the clone of another project, apart from its stashes. What a fetch of
+/// Nook changes is not among them. A fetch by a person can bring a tag, which looks the same as one
+/// that somebody made there.
+const OF_CLONE: [&str; 4] = ["refs/heads", "refs/notes", "refs/replace", "refs/tags"];
+
 /// The Git settings that apply in the worktree of a task, apart from those of the user,
 /// each with a hash of its value.
 #[derive(Debug)]
@@ -191,7 +199,7 @@ impl Snapshot {
         let tasks = store.tasks()?;
         let mut unexpected = Vec::new();
         for change in changes {
-            if !self.is_expected(&change, &tasks) && !self.moved_elsewhere(&change) {
+            if !Self::is_expected(&self.tasks, &change, &tasks) && !self.moved_elsewhere(&change) {
                 unexpected.push(change);
             }
         }
@@ -252,15 +260,19 @@ impl Snapshot {
     }
 
     /// Whether `change` is to the branch of one of `tasks` that is active, or that ran
-    /// or was closed since this snapshot. After a merge, the branch has to be gone if
+    /// or was closed since the tasks were as `known`. After a merge, the branch has to be gone if
     /// Nook deleted it, and to be there if not.
-    fn is_expected(&self, change: &RefChange, tasks: &[Task]) -> bool {
+    pub(crate) fn is_expected(
+        known: &BTreeMap<TaskId, Task>,
+        change: &RefChange,
+        tasks: &[Task],
+    ) -> bool {
         let Some(branch) = change.name.strip_prefix("refs/heads/") else {
             return false;
         };
         let mut owners = tasks.iter().filter(|task| task.branch == branch);
         owners.any(|task| {
-            let before = self.tasks.get(&task.id);
+            let before = known.get(&task.id);
             let changed = before.is_none_or(|before| {
                 (before.state, before.state_event) != (task.state, task.state_event)
             });
@@ -371,7 +383,7 @@ pub(crate) fn stops(change: &RefChange, task: &Task) -> bool {
 }
 
 /// What became of each entry of `before` that is not in `now`, and what is new there.
-fn differences(
+pub(crate) fn differences(
     before: &BTreeMap<String, String>,
     now: &BTreeMap<String, String>,
 ) -> Vec<RefChange> {
@@ -391,13 +403,38 @@ fn differences(
 /// Every branch and tag of `repo` and its default branch with what they hold, as in
 /// [`RefChange`].
 fn read_refs(repo: &Path) -> Result<BTreeMap<String, String>, Error> {
-    let args = [
-        "for-each-ref",
-        "--format=%(refname) %(objectname) %(symref)",
-        "refs/heads",
-        "refs/tags",
-    ];
-    let mut refs: BTreeMap<String, String> = git(repo, args)
+    let mut refs = list_refs(repo, &["refs/heads", "refs/tags"])?;
+    // Depends on more than the settings of the repository, and decides which `nook.toml`
+    // later tasks use.
+    match default_branch(repo) {
+        Ok(branch) => {
+            refs.insert(DEFAULT_BRANCH.to_owned(), branch);
+        }
+        Err(Error::DefaultBranchNotFound) => {}
+        Err(error) => return Err(error),
+    }
+    Ok(refs)
+}
+
+/// The refs that hold work in the clone of another project, and the settings in its Git directory
+/// `common`, as [`RefChange`] has them.
+///
+/// Which commits a shallow clone has is left out, because a fetch of Nook can change it.
+pub(crate) fn read_clone(common: &Path) -> Result<BTreeMap<String, String>, Error> {
+    let mut all = list_refs(common, &OF_CLONE)?;
+    // The settings of the clone alone would be there twice, because its files are in its first
+    // worktree.
+    let counts = |name: &str| name != SHALLOW && !name.starts_with(WORKTREE_CONFIG);
+    let settings = read_settings(common, common)?.into_iter();
+    all.extend(settings.filter(|(name, _)| counts(name)));
+    Ok(all)
+}
+
+/// The refs of `repo` that match one of `patterns` with what they hold, as in [`RefChange`].
+fn list_refs(repo: &Path, patterns: &[&str]) -> Result<BTreeMap<String, String>, Error> {
+    let format = "--format=%(refname) %(objectname) %(symref)";
+    let args = [&["for-each-ref", format], patterns].concat();
+    git(repo, &args)
         .text()?
         .lines()
         .map(|line| {
@@ -414,17 +451,7 @@ fn read_refs(repo: &Path) -> Result<BTreeMap<String, String>, Error> {
             Some((name.to_owned(), value))
         })
         .collect::<Option<_>>()
-        .ok_or_else(|| Error::git(&args.join(" "), "unexpected output"))?;
-    // Depends on more than the settings of the repository, and decides which `nook.toml`
-    // later tasks use.
-    match default_branch(repo) {
-        Ok(branch) => {
-            refs.insert(DEFAULT_BRANCH.to_owned(), branch);
-        }
-        Err(Error::DefaultBranchNotFound) => {}
-        Err(error) => return Err(error),
-    }
-    Ok(refs)
+        .ok_or_else(|| Error::git(&args.join(" "), "unexpected output"))
 }
 
 /// The settings in `common`, the Git directory that the worktrees of a repository share,
@@ -465,8 +492,7 @@ fn read_settings(common: &Path, own: &Path) -> Result<BTreeMap<String, String>, 
     for (dir, file) in [
         (common, "info/attributes"),
         (common, "info/exclude"),
-        // Names the commits whose parents Git leaves out.
-        (common, "shallow"),
+        (common, SHALLOW),
         // Where the repository is. Git looks for branches through it even if
         // `GIT_COMMON_DIR` is set.
         (own, COMMONDIR),
@@ -517,6 +543,6 @@ fn value_of(path: &Path) -> Result<Option<String>, Error> {
     }))
 }
 
-fn hash(content: &[u8]) -> String {
+pub(crate) fn hash(content: &[u8]) -> String {
     format!("sha256:{:x}", Sha256::digest(content))
 }

@@ -12,6 +12,7 @@ use nook_core::event::{Event, StateChanged, TaskCreated};
 use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
 use nook_core::project::group::{self, GroupKey};
+use nook_core::prompt::LONGEST_TEXT;
 use nook_core::queue::Reschedule;
 use nook_core::reach::{Reach, Reaches, ReposGiven};
 use nook_core::scheduler::Scheduler;
@@ -91,13 +92,17 @@ impl Fixture {
 
     /// Such a task, which has no worktree yet and starts with a retry.
     fn create(&mut self, reaches: Reaches) -> Task {
+        self.create_asked(reaches, "Do it.")
+    }
+
+    fn create_asked(&mut self, reaches: Reaches, prompt: &str) -> Task {
         let reach = Reach::find(&self.nook, &self.app, reaches).unwrap();
         let worktree = self.nook.worktrees(&self.app).join("nook-1");
         let created = |id| {
             let (branch, reason) = (format!("nook/{id}"), "requested".to_owned());
             let mut created = TaskCreated::new(Trigger::Run, branch, worktree, reason).unwrap();
             created.agent = Some("fake".to_owned());
-            created.prompt = Some("Do it.".to_owned());
+            created.prompt = Some(prompt.to_owned());
             created.reach = reach;
             created
         };
@@ -200,6 +205,38 @@ async fn an_agent_gets_the_directories_of_its_reach_and_is_told_about_them() {
             let found = parts.map(|part| text.find(part).unwrap_or_else(|| panic!("{part}")));
             assert!(found.is_sorted(), "{found:?} in {text}");
         }
+    }
+}
+
+/// Linux starts no program with a longer argument, so this is how a task that was accepted could
+/// fail because of what Nook says about the projects.
+#[tokio::test]
+async fn an_agent_with_the_longest_prompt_starts_and_hears_of_the_projects_that_have_room() {
+    let mut fixture = Fixture::new(CLAUDE);
+    let task = fixture.create_asked(Reaches::All, &"x".repeat(LONGEST_TEXT));
+    fixture.retry(&task).await;
+    let (_, _, told) = fixture.got();
+    let named = |text: &str| PROJECTS.map(|name| text.contains(&format!("\n- {name} is in ")));
+    assert_eq!(named(&told), [false, true, true]);
+
+    // As much as fits before it, and then one byte more.
+    let most = 128 * 1024 - 1 - told.len();
+    for (before, expected) in [(most, [true, true]), (most + 1, [true, false])] {
+        let settings = settings(CLAUDE, &fixture.script);
+        let longer = format!("\"--\", \"{}{{prompt}}\"", "y".repeat(before));
+        let settings = settings.replace("\"--\", \"{prompt}\"", &longer);
+        fixture.repos[0].write_nook_toml(&settings);
+        fixture.repos[0].commit("more before the prompt");
+
+        let task = fixture.retry(&task).await;
+
+        assert_eq!(task.reason, "the agent exited with code 1");
+        let (_, _, told) = fixture.got();
+        assert!(told.contains(&"x".repeat(LONGEST_TEXT)));
+        assert!(told.contains("Only read them."));
+        assert_eq!(named(&told)[1..], expected);
+        assert_eq!(told.contains("- 1 more, whose names"), !expected[1]);
+        assert!(told.len() < 128 * 1024, "{}", told.len());
     }
 }
 

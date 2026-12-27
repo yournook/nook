@@ -22,6 +22,7 @@ mod high_risk;
 mod no_gate;
 mod note_left;
 mod nothing_changed;
+mod other_repository_changed;
 mod protected_file_changed;
 mod ref_changed;
 mod result_changed;
@@ -44,6 +45,7 @@ use crate::event::{
     AgentNote, AgentUnheard, CheckResult, DiffSummary, RefsChanged, Risk, Signal, SignalKind,
     SignalsFound,
 };
+use crate::reach::RepoChanged;
 use crate::rust_tests::RustFile;
 use crate::store::EventStore;
 use crate::task::TaskId;
@@ -77,6 +79,9 @@ pub struct Facts<'a> {
     /// The runs whose agent never told Nook anything although its kind does, and that no
     /// person has decided about yet, oldest first.
     pub unheard: &'a [(u32, AgentUnheard)],
+    /// The clones of other projects that changed while an agent could read them, or of which that
+    /// is not known, and that no person has decided about yet, each with its run, oldest first.
+    pub others_changed: &'a [(u32, RepoChanged)],
     /// The earlier tasks whose changes the task has, as they are now.
     pub started_from: &'a [Earlier],
 }
@@ -117,6 +122,7 @@ const DETECTORS: &[Detector] = &[
     note_left::detect,
     agent_unheard::detect,
     earlier_changed::detect,
+    other_repository_changed::detect,
 ];
 
 /// Every signal in `facts`, in the order of [`Signal`].
@@ -160,7 +166,8 @@ pub(crate) fn judge(
         | SignalKind::RefChanged
         | SignalKind::NoteLeft
         | SignalKind::AgentUnheard
-        | SignalKind::EarlierTaskChanged => true,
+        | SignalKind::EarlierTaskChanged
+        | SignalKind::OtherRepositoryChanged => true,
         SignalKind::NoGate | SignalKind::GateNotPassed => false,
     });
     let reason = if every_check_passed {

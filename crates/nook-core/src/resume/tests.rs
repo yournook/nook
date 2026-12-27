@@ -13,6 +13,7 @@ use crate::config::event::samples::sample_config;
 use crate::environment::Environment;
 use crate::event::{AccountUsed, AgentPrompted, Event, ProcessGroupStarted, Retry, StateChanged};
 use crate::paths::NookDir;
+use crate::prompt::LONGEST_TEXT;
 use crate::pull_request::event::samples::{sample_pull_request, sample_status};
 use crate::resume::in_the_way::stopped_by_account;
 use crate::status::describe;
@@ -279,12 +280,22 @@ fn the_next_agent_gets_everything_that_the_user_wrote_and_no_agent_got() {
 /// What the agent is told in a run that starts with `trigger`, after the task stopped with
 /// `stops`, each with its reason, and then its conversation could not go on `times` times.
 fn stands(stops: &[(TaskState, Trigger, &str)], times: usize, trigger: Trigger) -> Option<String> {
+    stands_and_asks(stops, times, trigger, "go on")
+}
+
+/// The same if the user asks for `prompt` in each of these runs.
+fn stands_and_asks(
+    stops: &[(TaskState, Trigger, &str)],
+    times: usize,
+    trigger: Trigger,
+    prompt: &str,
+) -> Option<String> {
     let step =
         |from, trigger, reason: &str| StateChanged::new(from, trigger, reason.to_owned()).unwrap();
     let begin = |from, trigger| {
         let mut change = step(from, trigger, "the user wants it");
         change.retry = Some(Retry {
-            prompt: Some("go on".to_owned()),
+            prompt: Some(prompt.to_owned()),
             agent: "plain".to_owned(),
             interactive: trigger == Trigger::Talk,
             fix: Vec::new(),
@@ -317,6 +328,32 @@ fn stands(stops: &[(TaskState, Trigger, &str)], times: usize, trigger: Trigger) 
         _ => opening,
     };
     opening(&task, logs.path(), &events)
+}
+
+/// Linux gives a program at most 128 KiB in one argument.
+#[test]
+fn a_long_reason_leaves_room_for_the_longest_text_of_the_user() {
+    let long = "/a/file/in/the/clone/of/another/project, ".repeat(4096);
+    let stops = [
+        (TaskState::Preparing, Trigger::PreparationSucceeded, "ready"),
+        (TaskState::Running, Trigger::AgentFailed, &long),
+    ];
+    let asked = "a".repeat(LONGEST_TEXT);
+    for trigger in [Trigger::Talk, Trigger::Resume] {
+        // A resume that could not go on had the text, so either gets it now.
+        let text = stands_and_asks(&stops, 1, trigger, &asked).unwrap();
+        assert!(text.len() < 127 * 1024, "{trigger:?}: {}", text.len());
+        assert!(text.contains(&asked), "{trigger:?}");
+        assert!(text.contains("error: /a/file/in/the/clone"), "{trigger:?}");
+        assert!(text.contains("no room here for the rest"), "{trigger:?}");
+        // It is whole if it can be.
+        let short = [
+            stops[0],
+            (TaskState::Running, Trigger::AgentFailed, &long[..100_000]),
+        ];
+        let text = stands_and_asks(&short, 1, trigger, "go on").unwrap();
+        assert!(text.contains(&long[..100_000]), "{trigger:?}");
+    }
 }
 
 /// The task is not closed anymore, so its pull request matters again.

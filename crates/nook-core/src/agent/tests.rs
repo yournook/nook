@@ -1085,9 +1085,15 @@ async fn the_settings_are_compared_again_later_if_only_the_store_failed_meanwhil
         let id = told.task.id;
         let supervisor = Supervisor::new();
         let (store, mut run) = told.parts();
-        let look = || ready(Ok(()));
+        let looks = Cell::new(0);
+        let look = || {
+            looks.set(looks.get() + 1);
+            ready(Ok(()))
+        };
         let given = get_ready(&supervisor, store, &mut run, false, pending(), look);
         let (given, ()) = given.await.unwrap().unwrap();
+        // The look can take a while, and it reads no other project.
+        assert_eq!(looks.get(), 1);
         let ran = super::run(
             &supervisor,
             store,

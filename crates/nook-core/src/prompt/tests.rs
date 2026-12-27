@@ -1,6 +1,6 @@
 use std::time::UNIX_EPOCH;
 
-use super::{Expected, LONGEST_TEXT, NewPrompt, PromptEdit, ensure_fits};
+use super::{Expected, LONGEST_TEXT, NewPrompt, PromptEdit, ensure_fits, fits_in};
 use crate::event::{Event, StateChanged};
 use crate::limit_wait::samples::{begins_again, waits_for_limit};
 use crate::next_start::event::samples::sample_start_failed;
@@ -261,6 +261,20 @@ fn a_text_fits_only_with_what_was_asked_before() {
         "the text is too long: it has 1 KiB, and what you asked for before has 121 KiB, and an \
          agent can get 120 KiB; put it in a file of the repository and name that"
     );
+}
+
+#[test]
+fn each_argument_with_the_prompt_has_to_be_short_enough_for_linux() {
+    let args = |args: &[&str]| args.iter().map(|&arg| arg.to_owned()).collect::<Vec<_>>();
+    let most = "x".repeat(128 * 1024 - 1);
+    assert!(fits_in(&args(&["--", "{prompt}"]), &most));
+    assert!(!fits_in(&args(&["{prompt}", "--"]), &format!("{most}x")));
+    assert!(!fits_in(&args(&["{prompt}", "Do: {prompt}"]), &most));
+    // Another place that has it twice needs the room twice.
+    assert!(!fits_in(
+        &args(&["{prompt}{prompt}"]),
+        &most[most.len() / 2..]
+    ));
 }
 
 #[test]

@@ -24,3 +24,40 @@
     ]
   }
 }
+{
+  "type": "event",
+  "seq": 71,
+  "task": 7,
+  "recorded_at_ms": 1700000000071,
+  "kind": "repos_compared",
+  "data": {
+    "changed": [
+      {
+        "name": "api-k3x9",
+        "label": "api",
+        "dir": "/src/api",
+        "refs": [
+          {
+            "name": "refs/heads/main",
+            "old": "c0ffee",
+            "new": "ba5e"
+          }
+        ],
+        "files": [
+          "notes.txt"
+        ],
+        "more_files": 2,
+        "not_compared": null
+      },
+      {
+        "name": "api-k3x9",
+        "label": "api",
+        "dir": "/src/api",
+        "refs": [],
+        "files": [],
+        "more_files": 0,
+        "not_compared": "it took longer than 60s to look at it"
+      }
+    ]
+  }
+}

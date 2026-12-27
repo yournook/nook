@@ -9,8 +9,10 @@
 //! that are not committed. Nook switches and cleans nothing there. It looks at each of them right
 //! before the agent gets its text ([`look`]), and tells it and the person which commit that is.
 //! How an agent is kept from changing them is for its [adapter](nook_agent::Adapter::reads_others)
-//! and the guard of its operations to say.
+//! and the guard of its operations to say. Neither sees everything, so Nook also [compares](compare)
+//! them with how they were.
 
+pub(crate) mod compare;
 pub(crate) mod event;
 
 use std::fmt::Write as _;
@@ -37,7 +39,7 @@ use crate::task::Task;
 use crate::task_git::dir_of;
 use crate::worktree::main_worktree;
 
-pub use event::{RepoGiven, RepoMissing, ReposGiven};
+pub use event::{RepoChanged, RepoGiven, RepoMissing, ReposCompared, ReposGiven};
 
 /// How long an agent waits for the look at the repositories, which takes less than a second for one
 /// with 50,000 files. A network disk that is gone may never answer.
@@ -364,8 +366,29 @@ impl ReposGiven {
         (!missing.is_empty()).then(|| format!("without {}", missing.join("; ")))
     }
 
-    /// What the agent is told about them after its `prompt`.
-    pub(crate) fn add_to(&self, prompt: &str) -> String {
+    /// What the agent is told about them after its `prompt`: as much as `fits`, because what the
+    /// user asked for was accepted without that, and the agent has to get all of it.
+    pub(crate) fn add_to(&self, prompt: &str, fits: impl Fn(&str) -> bool) -> String {
+        let all = self.given.len() + self.missing.len();
+        { (0..=all).rev() }
+            .map(|most| self.add_most_to(prompt, most))
+            .find(|text| fits(text))
+            .unwrap_or_else(|| {
+                tracing::warn!(all, "no room to tell an agent about other projects");
+                prompt.to_owned()
+            })
+    }
+
+    /// Like [`add_to`](Self::add_to), with the names of at most as many projects as `most`.
+    fn add_most_to(&self, prompt: &str, most: usize) -> String {
+        let named = self.given.len().min(most);
+        let (given, more) = self.given.split_at(named);
+        let (missing, more_missing) = self.missing.split_at(self.missing.len().min(most - named));
+        let count_rest = |text: &mut String, rest: usize| {
+            if rest > 0 {
+                let _ = write!(text, "\n- {rest} more, whose names have no room here");
+            }
+        };
         let mut text = prompt.to_owned();
         if !self.given.is_empty() {
             text.push_str(
@@ -373,10 +396,11 @@ impl ReposGiven {
                  other agents may work there at the same time.\n",
             );
         }
-        for repo in &self.given {
+        for repo in given {
             let (label, dir) = (&repo.project.label, repo.dir.display());
             let _ = write!(text, "\n- {label} is in {dir}, {}", repo.seen());
         }
+        count_rest(&mut text, more.len());
         if !self.given.is_empty() {
             text.push_str(
                 "\n\nOnly read them. Change no file there and run no command that does, also none \
@@ -391,9 +415,10 @@ impl ReposGiven {
                  at the end.\n",
             );
         }
-        for RepoMissing { project, reason } in &self.missing {
+        for RepoMissing { project, reason } in missing {
             let _ = write!(text, "\n- {}: {reason}", project.label);
         }
+        count_rest(&mut text, more_missing.len());
         text
     }
 }

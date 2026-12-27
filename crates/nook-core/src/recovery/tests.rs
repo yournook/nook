@@ -145,6 +145,28 @@ async fn the_diffs_of_all_runs_are_deleted_and_nothing_else() {
 }
 
 #[tokio::test]
+async fn what_an_earlier_daemon_used_to_look_at_a_worktree_is_deleted() {
+    let home = TempHome::new();
+    let (nook, store) = running_task(&home, 1, "another boot".to_owned());
+    let (id, project) = (store.tasks().unwrap()[0].id, "app".parse().unwrap());
+    let objects = nook.changes_objects(&project, id);
+    std::fs::create_dir(&objects).unwrap();
+    let left = [
+        nook.task_index(&project, id),
+        nook.changes_index(&project, id),
+        objects.join("file"),
+    ];
+    for file in &left {
+        std::fs::write(file, "").unwrap();
+    }
+
+    recover(&nook).await.unwrap();
+
+    assert_eq!(left.map(|file| file.exists()), [false; 3]);
+    assert!(!objects.exists());
+}
+
+#[tokio::test]
 async fn a_group_that_may_still_run_keeps_the_task_from_being_retried() {
     let home = TempHome::new();
     let group = group_of_one();

@@ -194,6 +194,9 @@ pub enum SignalKind {
     /// An earlier task whose changes the task started from has another commit now, which the
     /// task does not have.
     EarlierTaskChanged,
+    /// The clone of another project that an agent could read is not as it was before, or Nook does
+    /// not know that, and nobody has decided about the task since.
+    OtherRepositoryChanged,
 }
 
 impl SignalKind {

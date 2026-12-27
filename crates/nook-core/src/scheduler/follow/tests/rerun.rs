@@ -165,6 +165,47 @@ async fn running_again_starts_no_agent_and_pushes_nothing_and_waits_for_the_resu
 }
 
 #[tokio::test]
+async fn an_end_that_is_read_late_does_not_make_a_kept_check_cut_off() {
+    let mut fixture = Fixture::with_pull_request("echo mine > code").await;
+    // GitHub does not say yet how the job ended.
+    fixture.shows(&[(100, "test", FAILURE)], &[]).await;
+    assert_eq!(fixture.problems(), ["CI failed: test"]);
+
+    let jobs = [FakeJob::cut_off(100, 1, "test")];
+    fixture.shows(&[(101, "test", None)], &jobs).await;
+
+    let kept = fixture.status().checks.pop().unwrap();
+    assert_eq!(kept.job, Some(100));
+    assert!(kept.job_end.is_some(), "{kept:?}");
+    assert_eq!(kept.outcome, PullRequestCheckOutcome::RunningAgain);
+    assert_eq!(fixture.problems(), ["CI failed: test"]);
+    let nothing = "no check of pull request #1 has failed or was cut off";
+    assert_eq!(fixture.refusal().await, nothing);
+}
+
+#[tokio::test]
+async fn a_rerun_that_starts_after_two_minutes_leaves_nothing_of_the_old_job() {
+    let mut fixture = Fixture::with_pull_request("echo mine > code").await;
+    let jobs = [FakeJob::failed(100, 1, "test")];
+    fixture.shows(&[(100, "test", FAILURE)], &jobs).await;
+    fixture.rerun().await.unwrap();
+    fixture.make_earlier(ASKED, Duration::from_secs(121));
+    fixture.round().await;
+    assert_eq!(fixture.problems(), ["CI failed: test"]);
+
+    fixture.shows(&[(200, "test", None)], &[]).await;
+
+    let checks = fixture.status().checks;
+    let found: Vec<_> = { checks.iter() }
+        .map(|check| (check.name.as_str(), check.job, check.outcome))
+        .collect();
+    let runs = PullRequestCheckOutcome::Running;
+    assert_eq!(found, [("test", Some(200), runs)]);
+    assert_eq!(fixture.problems(), NONE);
+    assert_eq!(fixture.readiness(), "▸ checks run");
+}
+
+#[tokio::test]
 async fn a_check_that_is_cut_off_again_is_for_the_agent_until_there_is_a_new_commit() {
     let mut fixture = Fixture::with_check_cut_off().await;
     assert!(fixture.task().runs_ci_again_first());
@@ -351,6 +392,29 @@ async fn an_agent_is_told_which_checks_were_cut_off_and_which_failed() {
     let failed = part("These checks on GitHub failed:\n", "\n\n");
     assert!(failed.contains("- test (job 100)"), "{failed}");
     assert!(!failed.contains("was cut off"), "{failed}");
+}
+
+#[tokio::test]
+async fn an_agent_gets_one_entry_for_a_failed_check_and_the_one_that_runs_for_it() {
+    let mut fixture = Fixture::with_pull_request("echo mine > code").await;
+    fixture.github.set_job_log(100, "it broke\n");
+    let jobs = [FakeJob::failed(100, 1, "test")];
+    fixture.shows(&[(100, "test", FAILURE)], &jobs).await;
+    fixture.shows(&[(101, "test", None)], &jobs).await;
+    assert_eq!(fixture.status().checks.len(), 2);
+
+    let plan = fixture
+        .scheduler
+        .plan_fix(project(), id(1), 0)
+        .await
+        .unwrap();
+    let told = fixture.talk().await;
+
+    assert!(plan.prompt.contains("    it broke\n"), "{}", plan.prompt);
+    assert!(!plan.prompt.contains("(job "), "{}", plan.prompt);
+    let failed = "These checks on GitHub failed:\n\n- test";
+    assert!(told.contains(failed), "{told}");
+    assert!(!told.contains("(job "), "{told}");
 }
 
 #[tokio::test]

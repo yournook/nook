@@ -259,33 +259,29 @@ async fn two_checks_of_one_name_that_run_again_at_once_leave_only_the_failed_one
 }
 
 #[tokio::test]
-async fn a_fix_is_not_started_if_another_check_took_the_name_since_the_user_saw_it() {
-    let fixture = Fixture::with_pull_request("echo mine > code").await;
-    let github = &fixture.github;
-    github.set_checks_of_jobs(1, &[(100, "test", Some("FAILURE"))]);
-    github.set_job_log(100, "the log\n");
-    let plan = fixture
-        .scheduler
-        .plan_fix(project(), id(1), 0)
-        .await
-        .unwrap();
-    // Another workflow starts its job of that name.
-    let both = [(100, "test", Some("FAILURE")), (101, "test", None)];
-    github.set_checks_of_jobs(1, &both);
+async fn a_confirmed_fix_starts_if_the_same_checks_failed_in_another_order_or_beside_others() {
+    let failed = Some("FAILURE");
+    let was = [(100, "build", failed), (101, "test", failed)];
+    for now in [
+        // `build` runs again, and GitHub lists it after `test`.
+        &[(101, "test", failed), (102, "build", None)][..],
+        // Another workflow starts its job of a name, so the job is in the name.
+        &[was[0], was[1], (102, "test", None)],
+    ] {
+        let fixture = Fixture::with_pull_request("echo mine > code").await;
+        fixture.github.set_checks_of_jobs(1, &was);
+        let plan = fixture.scheduler.plan_fix(project(), id(1), 0).await;
+        let plan = plan.unwrap();
+        fixture.github.set_checks_of_jobs(1, now);
 
-    let (faults, prompt) = (plan.faults(), plan.prompt.clone());
-    let fix = fixture
-        .scheduler
-        .fix(project(), id(1), faults, prompt, plan.as_of, None);
-    let refused = fix.await.unwrap_err().to_string();
+        let (faults, script) = (plan.faults(), "true".to_owned());
+        let fix = fixture
+            .scheduler
+            .fix(project(), id(1), faults, script, plan.as_of, None);
 
-    assert!(refused.contains("something else is wrong"), "{refused}");
-    let plan = fixture
-        .scheduler
-        .plan_fix(project(), id(1), 0)
-        .await
-        .unwrap();
-    assert_eq!(plan.faults()[0].to_string(), "CI failed: test (job 100)");
+        fix.await.unwrap();
+        fixture.scheduler.wait(&project(), id(1)).await.unwrap();
+    }
 }
 
 #[tokio::test]

@@ -1,4 +1,4 @@
-//! Answers of GitHub in a row, all with checks of the name `test`, and what Nook shows after
+//! Answers of GitHub in a row, all with checks of the name `test`, and what Nook lists after
 //! each.
 //!
 //! A check is written as what tells it, its result, and more:
@@ -70,6 +70,7 @@ fn check(written: &str) -> PullRequestCheck {
         alike: None,
         source,
         outcome,
+        kept: false,
         url: address,
         job: who.parse().ok(),
         // Nothing compares it, so it keeps the letter of one that has no job.
@@ -90,7 +91,17 @@ fn answered(written: &str) -> PullRequestStatus {
     }
 }
 
-fn shown(status: &PullRequestStatus) -> String {
+fn written(check: &PullRequestCheck) -> String {
+    let (mark, _) = MARKS
+        .into_iter()
+        .find(|(_, it)| *it == check.outcome)
+        .unwrap();
+    let address = check.url.iter().map(|url| format!("@{url}"));
+    let log = check.log.as_ref().unwrap().display();
+    format!("{log}{mark}{}", address.collect::<String>())
+}
+
+fn listed(status: &PullRequestStatus) -> String {
     let names: HashSet<&str> = status.checks.iter().map(|it| it.name.as_str()).collect();
     assert_eq!(names.len(), status.checks.len(), "{:?}", status.checks);
     // Also one that is kept, and those beside it, say which of the `test` each is.
@@ -99,16 +110,8 @@ fn shown(status: &PullRequestStatus) -> String {
         assert_eq!(check.on_github(), "test");
         assert_eq!(check.alike.is_some(), are_twins, "{:?}", status.checks);
     }
-    let shown = status.checks.iter().map(|check| {
-        let (mark, _) = MARKS
-            .into_iter()
-            .find(|(_, it)| *it == check.outcome)
-            .unwrap();
-        let address = check.url.iter().map(|url| format!("@{url}"));
-        let log = check.log.as_ref().unwrap().display();
-        format!("{log}{mark}{}", address.collect::<String>())
-    });
-    shown.collect::<Vec<_>>().join(" ")
+    let all = status.checks.iter().map(written);
+    all.collect::<Vec<_>>().join(" ")
 }
 
 fn at(second: u64) -> SystemTime {
@@ -123,7 +126,7 @@ fn told(status: &PullRequestStatus) -> String {
     told.join("; ")
 }
 
-/// Takes in each answer as a round of the daemon does, and compares what is shown then.
+/// Takes in each answer as a round of the daemon does, and compares what is listed then.
 /// Returns what is known at the end.
 #[track_caller]
 fn follow(row: &str, steps: &[(&str, &str)]) -> PullRequestStatus {
@@ -161,7 +164,7 @@ fn follow(row: &str, steps: &[(&str, &str)]) -> PullRequestStatus {
             }
             now
         };
-        assert_eq!(shown(&now), *expected, "{row}, step {number}: {answer}");
+        assert_eq!(listed(&now), *expected, "{row}, step {number}: {answer}");
         status = Some(now);
     }
     status.unwrap()
@@ -198,8 +201,8 @@ fn a_check_that_never_failed_is_not_reported_as_failed() {
 
 #[test]
 fn a_check_that_runs_again_stays_so() {
-    let beside = [("2✗", "2✗"), ("2✗ 7▸", "2✗ 7▸"), ("7▸", "2↻")];
-    let ends = |last| [&beside[..], &[("7▸", "2↻"), (last, last)]].concat();
+    let beside = [("2✗", "2✗"), ("2✗ 7▸", "2✗ 7▸"), ("7▸", "7▸ 2↻")];
+    let ends = |last| [&beside[..], &[("7▸", "7▸ 2↻"), (last, last)]].concat();
     follow("listed beside the failed one, then passes", &ends("7✓"));
     follow("listed beside the failed one, then fails", &ends("7✗"));
     follow(
@@ -212,11 +215,15 @@ fn a_check_that_runs_again_stays_so() {
     );
     follow(
         "a commit status gets a new address",
-        &[("s✗@1", "s✗@1"), ("s▸@2", "s↻@1"), ("s▸@3", "s↻@1")],
+        &[
+            ("s✗@1", "s✗@1"),
+            ("s▸@2", "s▸@2 s↻@1"),
+            ("s▸@3", "s▸@3 s↻@1"),
+        ],
     );
     follow(
         "the check of another app gets a new address",
-        &[("x✗@1", "x✗@1"), ("x▸@2", "x↻@1")],
+        &[("x✗@1", "x✗@1"), ("x▸@2", "x▸@2 x↻@1")],
     );
     follow(
         "both had failed, and the job of one runs",
@@ -227,11 +234,11 @@ fn a_check_that_runs_again_stays_so() {
 #[test]
 fn a_failure_never_moves_to_another_job() {
     // The one that did fail is in the list, once, and no other one is named for it.
-    let taken_over = [("2✗", "2✗"), ("7▸", "2↻")];
+    let taken_over = [("2✗", "2✗"), ("7▸", "7▸ 2↻")];
     let back = [&taken_over[..], &[("2✗ 7▸", "2✗ 7▸")]].concat();
     follow(
         "listed again, and gone again",
-        &[&back[..], &[("8▸", "2↻")]].concat(),
+        &[&back[..], &[("8▸", "8▸ 2↻")]].concat(),
     );
     follow(
         "listed again beside another one",
@@ -241,7 +248,7 @@ fn a_failure_never_moves_to_another_job() {
         "one is listed after the other",
         &[
             ("2✗ 3✓", "2✗ 3✓"),
-            ("7▸", "2↻"),
+            ("7▸", "7▸ 2↻"),
             ("7▸ 8▸", "7▸ 8▸ 2↻"),
             ("7✓ 8✓", "7✓ 8✓"),
         ],
@@ -272,7 +279,7 @@ fn what_an_older_version_stored_as_running_again_stays_until_nothing_runs() {
             ("7↻.?", "7↻"),
             ("7▸", "7↻"),
             ("7▸ 8▸", "7↻ 8▸"),
-            ("8▸", "7↻"),
+            ("8▸", "8▸ 7↻"),
             ("8✓", "8✓"),
         ],
     );
@@ -351,7 +358,7 @@ fn checks_without_a_job_are_paired_by_address_and_then_counted() {
     );
     follow(
         "also if the newer answer lists only one of two",
-        &[("s✗ s▸", "s✗ s▸"), ("s▸", "s↻")],
+        &[("s✗ s▸", "s✗ s▸"), ("s▸", "s▸ s↻")],
     );
     follow(
         "as many failed ones as before stand for them",
@@ -412,7 +419,7 @@ fn checks_of_one_name_that_are_replaced_at_once() {
     );
     follow(
         "only one of the kind of the failed one is listed",
-        &[("2✗ 3✓.pr", "2✗ 3✓"), ("7▸ 8▸.pr", "8▸ 2↻")],
+        &[("2✗ 3✓.pr", "2✗ 3✓"), ("7▸ 8▸.pr", "7▸ 8▸ 2↻")],
     );
     follow(
         "but not if an older version stored the first",
@@ -509,7 +516,7 @@ fn a_rerun_that_was_asked_for_one_of_two() {
     );
     follow(
         "the other one is not listed for a moment",
-        &[("2✗ 5✗", "2✗ 5✗"), ("c2", "2? 5✗"), ("7▸", "5↻ 2?")],
+        &[("2✗ 5✗", "2✗ 5✗"), ("c2", "2? 5✗"), ("7▸", "7▸ 5↻")],
     );
 }
 
@@ -520,7 +527,7 @@ fn a_task_waits_for_a_rerun_beside_a_check_that_had_taken_no_failure_over() {
         "listed beside the failed one, which is asked for",
         &[
             ("2✗", "2✗"),
-            ("7▸", "2↻"),
+            ("7▸", "7▸ 2↻"),
             ("2✗ 7▸", "2✗ 7▸"),
             ("c2", "2? 7▸"),
             ("7▸", "7▸ 2?"),
@@ -534,8 +541,42 @@ fn a_task_waits_for_a_rerun_beside_a_check_that_had_taken_no_failure_over() {
 fn only_the_checks_that_did_fail_are_named() {
     let status = follow(
         "listed again beside the one that ran in its place",
-        &[("2✗", "2✗"), ("7▸", "2↻"), ("2✗ 7▸", "2✗ 7▸")],
+        &[("2✗", "2✗"), ("7▸", "7▸ 2↻"), ("2✗ 7▸", "2✗ 7▸")],
     );
 
     assert_eq!(told(&status), "CI failed: test (job 2)");
+}
+
+/// What a person is shown after the `steps`, each check with the name that it has there.
+fn read(row: &str, steps: &[(&str, &str)]) -> Vec<String> {
+    let status = follow(row, steps);
+    let shown = status.shown_checks().into_iter();
+    shown
+        .map(|(name, check)| format!("{name}: {}", written(check)))
+        .collect()
+}
+
+#[test]
+fn one_kept_and_one_running_check_of_a_kind_are_shown_as_one() {
+    let both = read("one and one", &[("2✗", "2✗"), ("7▸", "7▸ 2↻")]);
+    assert_eq!(both, ["test: 2↻"]);
+    // It is where the running one is, and beside one of another kind it says which it is.
+    let steps = [("2✗ x✓", "2✗ x✓"), ("7▸ x✓", "7▸ x✓ 2↻")];
+    let beside = read("beside another kind", &steps);
+    assert_eq!(beside, ["test (job 2): 2↻", "test (no job): x✓"]);
+
+    for (row, before, now, all) in [
+        ("one kept and two running", "2✗", "7▸ 8▸", "7▸ 8▸ 2↻"),
+        ("two kept and one running", "2✗ 3✗", "7▸", "7▸ 2↻ 3↻"),
+        ("one that passed too", "2✗", "7▸ 8✓", "7▸ 8✓ 2↻"),
+    ] {
+        let shown = read(row, &[(before, before), (now, all)]);
+        assert_eq!(shown.len(), 3, "{row}: {shown:?}");
+    }
+    // Nor are two that GitHub lists one, also if one of them runs again.
+    let none_kept = read("none kept", &[("2✓ 7▸", "2✓ 7▸")]);
+    assert_eq!(none_kept, ["test (job 2): 2✓", "test (job 7): 7▸"]);
+    let steps = [("2✗ 7✗", "2✗ 7✗"), ("7▸", "7↻ 2↻")];
+    let listed_again = read("one listed as running again", &steps);
+    assert_eq!(listed_again, ["test (job 7): 7↻", "test (job 2): 2↻"]);
 }

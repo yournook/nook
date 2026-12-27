@@ -242,16 +242,20 @@ fn pull_request(
             }
             Problem::ChecksFailed(_) => {
                 text.push_str("These checks on GitHub failed:\n");
-                let checks = status.into_iter().flat_map(|status| &status.checks);
-                for check in checks.filter(|check| check.outcome.counts_as_failed()) {
-                    text.push_str(&check_on_github(check));
+                let checks = status.map_or_default(PullRequestStatus::shown_checks);
+                for (name, check) in checks {
+                    if check.outcome.counts_as_failed() {
+                        text.push_str(&check_on_github(name, check));
+                    }
                 }
             }
             Problem::ChecksCutOff(_, times) => {
                 let _ = writeln!(text, "These checks on GitHub were {}:", cut_off(times));
-                let checks = status.into_iter().flat_map(|status| &status.checks);
-                for check in checks.filter(|check| check.times_cut_off() == times) {
-                    text.push_str(&check_on_github(check));
+                let checks = status.map_or_default(PullRequestStatus::shown_checks);
+                for (name, check) in checks {
+                    if check.times_cut_off() == times {
+                        text.push_str(&check_on_github(name, check));
+                    }
                 }
                 text.push_str("\n\nThat does not say why. The user can run them again.");
             }
@@ -260,9 +264,10 @@ fn pull_request(
     text
 }
 
-/// A line about a check that did not succeed, with what stopped it and where its log is.
-fn check_on_github(check: &PullRequestCheck) -> String {
-    let mut text = format!("\n- {}", check.name);
+/// A line about the check `name` that did not succeed, with what stopped it and where its
+/// log is.
+fn check_on_github(name: &str, check: &PullRequestCheck) -> String {
+    let mut text = format!("\n- {name}");
     if let Some(told) = check.job_end.as_ref().and_then(JobEnd::told) {
         let _ = write!(text, " was {told}");
     }

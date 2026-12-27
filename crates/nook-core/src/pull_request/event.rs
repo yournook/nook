@@ -152,6 +152,7 @@ pub(crate) mod samples {
             alike: None,
             source: None,
             outcome,
+            kept: false,
             url: Some("https://github.com/yournook/app/actions/runs/1/job/2".to_owned()),
             job,
             log: job.map(|job| format!("/n/projects/app/logs/7/pull-request/{job}.log").into()),

@@ -155,6 +155,7 @@ fn check(job: Option<u64>, outcome: PullRequestCheckOutcome) -> PullRequestCheck
         alike: None,
         source: None,
         outcome,
+        kept: false,
         url: None,
         job,
         log: None,
@@ -163,15 +164,15 @@ fn check(job: Option<u64>, outcome: PullRequestCheckOutcome) -> PullRequestCheck
 }
 
 #[test]
-fn a_check_that_runs_again_stays_so_unless_its_job_did_not_fail() {
-    use PullRequestCheckOutcome::{CutOff, RunningAgain};
-    for (step, outcome) in [("failure", RunningAgain), ("cancelled", CutOff)] {
-        let mut checks = [check(Some(1), RunningAgain)];
+fn a_check_that_runs_again_stays_so_whatever_is_read_about_its_job() {
+    for step in ["failure", "cancelled"] {
+        let mut checks = [check(Some(1), PullRequestCheckOutcome::RunningAgain)];
         assert!(checks[0].lacks_job_end());
         take_job_ends(
             &mut checks,
             &[job(1, 1, &json!("failure"), &[json!(step)], 0)],
         );
+        let outcome = PullRequestCheckOutcome::RunningAgain;
         assert_eq!(checks[0].outcome, outcome, "{step}");
         assert!(checks[0].job_end.is_some(), "{step}");
     }

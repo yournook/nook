@@ -14,7 +14,7 @@ use crate::event::Event;
 use crate::event::{PullRequest, unix_millis};
 use crate::pull_request::alike::tell_apart;
 use crate::pull_request::base::BaseBranch;
-use crate::pull_request::job::{JobEnd, JobEnded};
+use crate::pull_request::job::JobEnd;
 use crate::pull_request::succession::{CheckSource, followed};
 use crate::task::TaskState;
 
@@ -129,6 +129,10 @@ pub struct PullRequestCheck {
     pub source: Option<CheckSource>,
     /// How it ended, if it did.
     pub outcome: PullRequestCheckOutcome,
+    /// Whether GitHub does not list it anymore, and it stays because it failed, see
+    /// [`succession`](super::succession).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub kept: bool,
     /// Its page, if it has one.
     #[serde(default, deserialize_with = "crate::github::address")]
     pub url: Option<String>,
@@ -308,7 +312,7 @@ impl PullRequestStatus {
                     .and_then(|known| known.job_end.clone())
             {
                 // As in `take_job_ends`.
-                if end.how == JobEnded::CutOff {
+                if check.outcome == PullRequestCheckOutcome::Failed {
                     check.outcome = end.outcome();
                 }
                 check.job_end = Some(end);
@@ -427,11 +431,12 @@ pub(crate) fn problems<'a>(
     if !by.is_empty() {
         found.push(Problem::ChangesRequested(by));
     }
+    let shown = status.shown_checks();
     let names = |is: &dyn Fn(&PullRequestCheck) -> bool| {
         let mut names: Vec<&str> = Vec::new();
-        for check in status.checks.iter().filter(|check| is(check)) {
-            if !names.contains(&check.name.as_str()) {
-                names.push(&check.name);
+        for &(name, _) in shown.iter().filter(|(_, check)| is(check)) {
+            if !names.contains(&name) {
+                names.push(name);
             }
         }
         names

@@ -1,9 +1,11 @@
-//! Every sequence of three answers of GitHub with up to three checks of one kind, each with
-//! each result, and what has to hold after each answer:
+//! Every sequence of three answers of GitHub with checks of one kind, each with each result,
+//! up to three in the first answer and two in each later one, and what has to hold after each
+//! answer:
 //!
 //! - Only a check that did fail is named as failed.
 //! - The task is not ready while a check runs that can be the rerun of a failed one.
 //! - No failure is there twice.
+//! - Every check that GitHub lists is in the list.
 //!
 //! The first answer can also be what an older version stored, with checks that run again. A job
 //! that failed can run again, and checks without a job can have one of two addresses.
@@ -57,6 +59,7 @@ fn answered(listed: &[Listed], has_jobs: bool) -> PullRequestStatus {
         alike: None,
         source: (!is_old).then(|| source.clone()),
         outcome: listed.outcome,
+        kept: false,
         url: listed.address.map(|address| address.to_string()),
         job: has_jobs.then_some(listed.tag),
         // Nothing compares it, so it keeps the tag also of one that has no job.
@@ -114,8 +117,7 @@ impl Seen {
                     tag_of(tag(check)),
                     check.outcome,
                     address,
-                    has_source,
-                    failed,
+                    (has_source, check.kept, failed),
                 )
             })
             .collect();
@@ -249,19 +251,25 @@ fn take(seen: &Seen, listed: Vec<Listed>, has_jobs: bool, so_far: &dyn Fn() -> S
             so_far()
         );
     }
-    if failed_before.len() == 1 && listed.len() == 1 && listed[0].outcome == Running {
-        assert_eq!(tags.len(), 1, "two entries: {}", so_far());
-    }
 
-    // What GitHub lists is shown, except the only check of a kind that a kept one stands for.
-    // Once none of them runs, nothing else is shown.
-    if !listed.iter().all(|check| tags.contains(&check.tag)) {
-        let is_stood_for = listed.len() == 1 && listed[0].outcome == Running;
-        let is_alone = shown.checks.len() == 1 && as_failed.len() == 1;
-        assert!(is_stood_for && is_alone, "not shown: {}", so_far());
-    }
+    // Every check that GitHub lists is in the list. Once none of them runs, nothing else is.
+    let all_listed = listed.iter().all(|check| tags.contains(&check.tag));
+    assert!(all_listed, "not listed: {}", so_far());
     if !is_running(&listed) {
         assert_eq!(tags.len(), listed.len(), "{}", so_far());
+    }
+
+    // A person reads one entry for one that GitHub does not list and the only one it lists,
+    // which runs and is not itself one that failed.
+    let is_one = tags.len() == 2
+        && listed.len() == 1
+        && listed[0].outcome == Running
+        && !failed.contains(&listed[0].tag);
+    let entries = shown.shown_checks().len();
+    let expected = if is_one { 1 } else { tags.len() };
+    assert_eq!(entries, expected, "entries: {}", so_far());
+    if failed_before.len() == 1 && listed.len() == 1 && listed[0].outcome == Running {
+        assert_eq!(entries, 1, "two entries: {}", so_far());
     }
 
     // What a person is told and what a fix gets are these.
@@ -271,7 +279,10 @@ fn take(seen: &Seen, listed: Vec<Listed>, has_jobs: bool, so_far: &dyn Fn() -> S
         Problem::ChecksFailed(told) => Some(told),
         _ => None,
     });
-    let expected: Vec<&str> = as_failed.iter().map(|check| check.name.as_str()).collect();
+    let mut expected: Vec<&str> = as_failed.iter().map(|check| check.name.as_str()).collect();
+    if is_one && !expected.is_empty() {
+        expected = vec!["test"];
+    }
     assert_eq!(of_problems.unwrap_or_default(), expected, "{}", so_far());
 
     Seen {
@@ -307,6 +318,12 @@ fn results(step: u64) -> Vec<PullRequestCheckOutcome> {
     RESULTS.into_iter().chain(old).collect()
 }
 
+/// The most checks in the answer `step`. After a list of three, two are already enough for one
+/// that stays and a new one, and three in every answer would take a minute.
+fn most(step: u64) -> usize {
+    if step == 1 { 3 } else { 2 }
+}
+
 /// Checks that are listed for the first time in the answer `step`.
 fn new(listed: &[(PullRequestCheckOutcome, Option<u8>)], step: u64) -> Vec<Listed> {
     let tags = 10 * step..;
@@ -339,8 +356,9 @@ fn next_with_jobs(before: &[Listed], step: u64) -> Vec<Vec<Listed>> {
         staying.extend(with);
     }
     let items: Vec<_> = results(step).into_iter().map(|it| (it, None)).collect();
+    staying.retain(|list| list.len() <= most(step));
     let with_new = staying.iter().flat_map(|list| {
-        let added = lists(&items, 3 - list.len());
+        let added = lists(&items, most(step) - list.len());
         added
             .into_iter()
             .map(|added| [&list[..], &new(&added, step)].concat())
@@ -381,20 +399,21 @@ fn every_three_answers_of_checks_with_jobs() {
 fn every_three_answers_of_checks_without_a_job() {
     every_three(false, &|_, step| {
         let items: Vec<_> = results(step).into_iter().map(|it| (it, None)).collect();
-        let all = lists(&items, 3);
+        let all = lists(&items, most(step));
         all.iter().map(|list| new(list, step)).collect()
     });
 }
 
 #[test]
 fn every_three_answers_of_checks_without_a_job_at_two_addresses() {
-    // A check that was cut off is to these rules as one that passed.
+    // A check that was cut off is to these rules as one that passed. Two checks in each answer
+    // are enough for two at one address and one at each.
     every_three(false, &|_, step| {
         let results = results(step).into_iter().filter(|&it| it != CutOff);
         let items: Vec<_> = results
             .flat_map(|it| [(it, Some(1)), (it, Some(2))])
             .collect();
-        let all = lists(&items, 3);
+        let all = lists(&items, 2);
         all.iter().map(|list| new(list, step)).collect()
     });
 }

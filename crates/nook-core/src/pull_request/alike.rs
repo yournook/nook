@@ -35,6 +35,17 @@ pub(super) fn tell_apart(checks: &mut [PullRequestCheck]) {
     }
 }
 
+/// `name` without which of the checks of that name it is, if [`tell_apart`] said that.
+pub(crate) fn without_which(name: &str) -> &str {
+    let parts = name
+        .strip_suffix(')')
+        .and_then(|name| name.rsplit_once(" ("));
+    match parts {
+        Some((name, which)) if which.starts_with("job ") || which.starts_with("no job") => name,
+        _ => name,
+    }
+}
+
 /// `name` with `which` of its checks it is, cut so that both are not longer than a name is.
 fn with_which(name: &str, which: &str) -> String {
     let which = format!(" ({which})");

@@ -27,6 +27,7 @@ use crate::error::describe;
 use crate::event::ProcessGroupStarted;
 use crate::paths::NookDir;
 use crate::project::{Project, ProjectName, Registry};
+use crate::start_time::StartTime;
 use crate::store::EventStore;
 use crate::task::history::History;
 use crate::task::{Task, TaskId, TaskState};
@@ -86,24 +87,44 @@ struct Orphans {
 /// A group is stopped only if it was started in the current boot and is [proven](groups) to be that
 /// of the step. Another one that may still run is recorded. A project
 /// whose database cannot be read is logged and skipped, so that one broken
-/// project does not keep the daemon from starting.
+/// project does not keep the daemon from starting. To stop the groups takes no longer than there
+/// is `time`.
 ///
 /// # Errors
 ///
 /// Returns the errors of [`Registry::load`].
-pub(crate) async fn recover(nook: &NookDir) -> Result<Vec<(ProjectName, TaskId)>, Error> {
+pub(crate) async fn recover_within(
+    nook: &NookDir,
+    time: StartTime,
+) -> Result<Vec<(ProjectName, TaskId)>, Error> {
     let boot = boot_id()
         .inspect_err(|error| {
             tracing::warn!(%error, "could not read the boot ID; no process group will be stopped");
         })
         .ok();
-    recover_in(nook, boot.as_deref()).await
+    recover_in_boot(nook, boot.as_deref(), time).await
+}
+
+/// Like [`recover_within`], for a daemon that starts now.
+#[cfg(test)]
+pub(crate) async fn recover(nook: &NookDir) -> Result<Vec<(ProjectName, TaskId)>, Error> {
+    recover_within(nook, StartTime::begin()).await
 }
 
 /// Like [`recover`], in this `boot` of the machine if it is known.
+#[cfg(test)]
 async fn recover_in(
     nook: &NookDir,
     boot: Option<&str>,
+) -> Result<Vec<(ProjectName, TaskId)>, Error> {
+    recover_in_boot(nook, boot, StartTime::begin()).await
+}
+
+/// Like [`recover_within`], in this `boot` of the machine if it is known.
+async fn recover_in_boot(
+    nook: &NookDir,
+    boot: Option<&str>,
+    time: StartTime,
 ) -> Result<Vec<(ProjectName, TaskId)>, Error> {
     let mut orphans = Vec::new();
     let mut trials = Vec::new();
@@ -135,7 +156,7 @@ async fn recover_in(
     }
     let found = trials.iter_mut().chain(&mut orphans);
     let found = found.flat_map(|found| &mut found.groups).collect();
-    groups::stop(found, boot.is_some()).await;
+    groups::stop(found, boot.is_some(), time.to_stop()).await;
     // Before the trial is removed, which looks there for what still needs its temporary files.
     for mut trial in trials {
         for group in trial.groups {

@@ -1101,7 +1101,7 @@ afterwards`. They are recorded without their start, so the record never makes a 
 the task, also not when the worktree goes. They may need the temporary files, so those stay until the computer
 starts again. This happens if the leader has ended, and what is left hides its environment and has closed the
 pipe. It also happens if the system did not say when the leader started. If the processes cannot be listed, Nook
-tries it three times, and then says that something may still run.
+tries it again as long as there is time, and then says that something may still run.
 
 **A resume after a usage limit asks the same questions,** if the last try ended before its agent ran. Nook could
 have failed to stop the setup of that try, so it looks before it starts another one, but stops nothing. A group that
@@ -1112,14 +1112,32 @@ been waiting.
 **Right before each signal, the group is proven again,** with one new list of the processes. To ask `lsof` who has the
 pipe open can take seconds, and so does the wait between SIGTERM and SIGKILL. The group can end meanwhile, and a
 shell of yours can get its ID. It is enough that one process that was in the group when it was proven is still in it,
-with the same ID and start. If none is, the group gets no signal, and what runs there is only listed.
+with the same ID and start. If none is, the group gets no signal, and what runs there is only listed. If the list fails,
+there is no signal either, but Nook keeps what it knew and tries again. A group that is still there when the time is over is
+listed as one of the task, and is stopped before the worktree goes.
 
-**The daemon does this before it opens its socket,** and a command waits 10 seconds for a new daemon. So all these
-questions together get 5 seconds, and `lsof` gets at most 2 of them, because it can hang on a network drive that does
-not answer. It is asked once for all groups, and only about those that nothing else proves and that have a process.
-What cannot be proved in this time is not stopped, and is listed. What gets SIGTERM has 5 seconds, as always. The socket does not open
-earlier: a command would only wait for its answer instead, for the same 10 seconds, or see tasks as running that no
-daemon runs.
+**The daemon does this before it opens its socket,** and a command waits 10 seconds for a new daemon. So everything that
+the daemon waits for has one end, 8 seconds after its start. The rest is for what it does itself.
+
+| | Until | If nothing hangs |
+| --- | --- | --- |
+| The login shell | 5 s, then the daemon says so and ends | 10 to 47 ms ([section 4](#4-login-shell-environment-17)) |
+| Finding out which groups are still those of the steps | half of what is left | less than 0.3 s, measured while the computer was very busy |
+| Letting them end after SIGTERM | five eighths of what was left | as long as they need |
+| SIGKILL, with the lists before and after it | the end | the same |
+
+So a step has almost 5 seconds to end if the login shell is quick, and between 1 and 2 if it takes all of its time. `lsof` gets only
+the first half of the time for questions, because it can hang on a network drive that does not answer. It is asked once for all
+groups, and only about those that nothing else proves and that have a process. No single question gets more than half of the
+time that its part has left, so after one that hangs there is time to ask again. What cannot be proved in this time is not
+stopped, and is listed. If the daemon was so slow that less than 2 seconds are left for all this, it takes 2 seconds, because a
+slow disk must not be why a process goes on.
+
+What the daemon does itself has no limit, such as removing a trial with much build output, or waiting for a database that another
+program has locked. It must not stay half done. If that takes longer than the command waits, the command says that a daemon
+runs and can still be starting, and where its log is. The socket does not open earlier: a command would only wait for its answer
+instead, for the same 10 seconds, or see tasks as running that no daemon runs. The command does not wait longer either, because
+a person would look at nothing for that time.
 
 **Git, while it makes the diff for a gate,** has neither the environment nor a leader that is Git. The
 leader is a shell that only waits. It ignores the signal that asks the group to end, as a filter can. Once

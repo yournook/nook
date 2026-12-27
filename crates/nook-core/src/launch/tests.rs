@@ -22,14 +22,17 @@ print $out "args ", join(" ", map("<$_>", @ARGV)), "\n";
 print $out "$_=$ENV{$_}\n" for sort keys %ENV;
 print $out "in ", getcwd(), "\n";
 print $out "leads ", (getpgrp() == $$ ? 1 : 0), "\n";
+my @files;
 for my $fd (0 .. 255) {
     next if $fd == fileno($out);
     my @stat = POSIX::fstat($fd) or next;
-    # The number of the pipe that tells what a step left depends on the files of the daemon.
+    # The number of the pipe that tells what a step left depends on the files of the daemon, and so
+    # does its place among those that the tests themselves got from who started them.
     # Each terminal has another device.
     my $device = isatty($fd) ? "terminal" : $stat[6];
-    print $out "file ", ($fd > 9 ? "pipe" : $fd), " mode $stat[2] device $device\n";
+    push @files, "file " . ($fd > 9 ? "pipe" : $fd) . " mode $stat[2] device $device\n";
 }
+print $out sort @files;
 my $blocked = POSIX::SigSet->new;
 sigprocmask(SIG_BLOCK, POSIX::SigSet->new, $blocked);
 for my $signal (1 .. 31) {

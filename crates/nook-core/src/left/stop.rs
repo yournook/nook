@@ -393,19 +393,24 @@ impl Owner {
 /// Every process, without those that have exited.
 #[cfg(target_os = "linux")]
 pub(super) async fn running() -> io::Result<Vec<Running>> {
-    let ids = crate::supervisor::process_ids()?.into_iter();
-    let running = ids.filter_map(|id| {
-        // First, so that a process that gets the ID now is not taken for the one with this
-        // environment.
-        let process = super::process(id)?;
-        // A process is listed also if this cannot be read, or it would count as ended.
-        let environment = std::fs::read(format!("/proc/{id}/environ")).unwrap_or_default();
-        Some(Running {
-            process,
-            environment: String::from_utf8_lossy(&environment).into_owned(),
-        })
-    });
-    Ok(running.collect())
+    let list = || -> io::Result<Vec<Running>> {
+        let ids = crate::supervisor::process_ids()?.into_iter();
+        let running = ids.filter_map(|id| {
+            // First, so that a process that gets the ID now is not taken for the one with this
+            // environment.
+            let process = super::process(id)?;
+            // A process is listed also if this cannot be read, or it would count as ended.
+            let environment = std::fs::read(format!("/proc/{id}/environ")).unwrap_or_default();
+            Some(Running {
+                process,
+                environment: String::from_utf8_lossy(&environment).into_owned(),
+            })
+        });
+        Ok(running.collect())
+    };
+    // On a thread of its own, because a read can hang, and whoever waits has to be able to give up.
+    let listed = tokio::task::spawn_blocking(list).await;
+    listed.expect("listing the processes does not panic")
 }
 
 /// The working directory of each process in `ids` that can be read, by its ID.

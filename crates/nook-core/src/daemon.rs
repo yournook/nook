@@ -41,9 +41,11 @@ use crate::lock::{ProjectLock, lock_error};
 use crate::paths::NookDir;
 use crate::peer::Peer;
 use crate::project::ProjectName;
-use crate::recovery::recover;
+use crate::recovery::recover_within;
 use crate::room::{LOOK_AGAIN, Machine, Told};
 use crate::scheduler::{FOLLOW_INTERVAL, Scheduler};
+pub use crate::start_time::START_TIMEOUT;
+use crate::start_time::StartTime;
 use crate::supervisor::{GRACE, Supervisor};
 use crate::task::TaskId;
 use crate::usage::Asker;
@@ -222,7 +224,8 @@ impl Daemon {
     /// client sees them in a state that no daemon is driving. Then the data
     /// directory gets mode `0700`, a stale socket file is removed, and the new
     /// socket is bound with mode `0600`. Clients can connect once this
-    /// returns.
+    /// returns. Everything that this waits for shares one limit, which is
+    /// below the [`START_TIMEOUT`] of the clients.
     ///
     /// # Errors
     ///
@@ -232,6 +235,7 @@ impl Daemon {
     /// socket path is too long to bind, and if the directory or the socket cannot be set
     /// up.
     pub async fn start(nook: &NookDir) -> Result<Self, Error> {
+        let time = StartTime::begin();
         let install = |kind| {
             signal(kind).map_err(|error| Error::failed("could not install a signal handler", error))
         };
@@ -242,8 +246,8 @@ impl Daemon {
         let lock = take_lock(nook)?;
         // What follows can take many seconds, in which an update can replace the program.
         let supervisor = Arc::new(Supervisor::of_daemon(nook)?);
-        let environment = Environment::from_login_shell().await?;
-        let to_check = recover(nook).await?;
+        let environment = Environment::from_login_shell(time).await?;
+        let to_check = recover_within(nook, time).await?;
         let listener = bind_socket(nook)?;
         tracing::info!(
             dir = %nook.root().display(),

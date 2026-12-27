@@ -7,7 +7,7 @@ use std::path::Path;
 
 use crate::config::Failure;
 use crate::conversation::{self, BeforeRun};
-use crate::event::{RecordedEvent, StateChanged};
+use crate::event::{Event, RecordedEvent, StateChanged};
 use crate::fix::comment_cut_at;
 use crate::prompt::LONGEST_TEXT;
 use crate::requests::Requests;
@@ -63,27 +63,38 @@ pub(crate) fn opening(task: &Task, logs: &Path, events: &[RecordedEvent]) -> Opt
     let at_limit = start.limit_step.is_some();
     let (resumed, retried, to_do) = if at_limit {
         (
-            "had stopped at a usage limit. That is over now, so Nook resumes it by itself",
-            "it had stopped at a usage limit, which is over now",
+            "had stopped at a usage limit. That is over now, so Nook resumes it by itself, and \
+             nobody has looked at it",
+            format!(
+                "Nook retries task {id} by itself, because it had stopped at a usage limit, which \
+                 is over now, and nobody has looked at it"
+            ),
             // The last run can be a resume that never came to its agent.
             "A usage limit stopped the work before it was done. Look at what is there and finish \
              it.",
         )
+    } else if was_taken_over(events) {
+        (
+            "had stopped. The user wants you to go on now",
+            format!("The user runs task {id} again, because it stopped"),
+            what_to_do(failure),
+        )
     } else {
         (
-            "had stopped. Nook retries it by itself",
-            "it stopped",
+            "had stopped. Nook retries it by itself, and nobody has looked at it",
+            format!(
+                "Nook retries task {id} by itself, because it stopped, and nobody has looked at it"
+            ),
             what_to_do(failure),
         )
     };
     let goes_on = format!(
-        "You go on with task {id}, which {resumed}, and nobody has looked at it. What you changed \
-         is still here, in this worktree and on the branch {branch}.\n"
+        "You go on with task {id}, which {resumed}. What you changed is still here, in this \
+         worktree and on the branch {branch}.\n"
     );
     let starts_anew = format!(
-        "Nook retries task {id} by itself, because {retried}, and nobody has looked at it. An \
-         agent worked on it before you, in this worktree and on the branch {branch}. What it \
-         changed is still here.\n"
+        "{retried}. An agent worked on it before you, in this worktree and on the branch {branch}. \
+         What it changed is still here.\n"
     );
     let now = format!("\n## What to do now\n\n{to_do}");
     let whole = |before: String, after: String| {
@@ -101,6 +112,17 @@ pub(crate) fn opening(task: &Task, logs: &Path, events: &[RecordedEvent]) -> Opt
         goes_on: whole(goes_on + &parts_of([stands]), parts_of(since)),
         starts_anew: whole(starts_anew + &parts_of(asked), String::new()),
     })
+}
+
+/// Whether a person made the run that `events` end in theirs while it waited in the queue.
+fn was_taken_over(events: &[RecordedEvent]) -> bool {
+    let mut newest = events.iter().rev().map(|recorded| &recorded.event);
+    let last = newest.find(|event| match event {
+        Event::RetryTakenOver(_) => true,
+        Event::StateChanged(change) => change.starts_run(),
+        _ => false,
+    });
+    matches!(last, Some(Event::RetryTakenOver(_)))
 }
 
 /// `text`, or only its end if it has more than `room` bytes. A comment from GitHub at the end is

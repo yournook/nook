@@ -3,6 +3,7 @@ use std::fs;
 use super::{NewTask, Work};
 use crate::Error;
 use crate::issue::Issue;
+use crate::prompt::LONGEST_TEXT;
 use crate::scheduler::fixture::{App, DO_NOTHING};
 use crate::task::{Task, TaskState};
 
@@ -39,6 +40,30 @@ impl App {
         ]);
         task.branch
     }
+}
+
+#[tokio::test]
+async fn a_text_that_no_agent_can_get_makes_no_task() {
+    let fixture = App::new(DO_NOTHING);
+    let request = |work| {
+        let new = NewTask::new(fixture.project.clone(), work);
+        fixture.scheduler.request(new)
+    };
+    let long = "x".repeat(LONGEST_TEXT + 1);
+    for work in [
+        Work::Prompt(long.clone()),
+        Work::Conversation(Some(long.clone())),
+    ] {
+        let refused = request(work).await.unwrap_err().to_string();
+        let why = "the text is too long: it has 121 KiB, and an agent can get 120 KiB";
+        assert!(refused.starts_with(why), "{refused}");
+    }
+    assert_eq!(fixture.open_store().tasks().unwrap(), []);
+
+    let longest = Work::Prompt(long[1..].to_owned());
+    let task = request(longest).await.unwrap();
+    let task = fixture.scheduler.wait(&fixture.project, task.id).await;
+    assert_eq!(task.unwrap().state, TaskState::NeedsReview);
 }
 
 #[tokio::test]
@@ -120,71 +145,6 @@ async fn a_task_without_an_issue_gets_no_branch_below_one_that_another_task_had(
     app.repo.git(&["branch", "-D", "nook"]);
 
     assert_eq!(app.branch_without_issue().await, "nook-2");
-}
-
-#[tokio::test]
-async fn a_name_that_the_user_typed_is_refused_if_it_cannot_be_next_to_another() {
-    let app = App::new(DO_NOTHING);
-    app.repo.git(&["branch", "fix"]);
-    app.repo.git(&["branch", "add/menu"]);
-    app.repo
-        .git(&["update-ref", "refs/remotes/origin/far", "HEAD"]);
-    // This one ends and stays open, and Git does not have its branch anymore.
-    let open = app.start(Some("open/x"), "Open").await.unwrap();
-    app.repo.git(&[
-        "worktree",
-        "remove",
-        "--force",
-        open.worktree.to_str().unwrap(),
-    ]);
-    app.repo.git(&["branch", "-D", "open/x"]);
-
-    for (name, other, taken) in [
-        ("fix/login", "fix", "in the repository"),
-        ("Fix/login", "fix", "in the repository"),
-        ("add", "add/menu", "in the repository"),
-        ("far/away", "far", "in the repository"),
-        ("open", "open/x", "used by task 1"),
-        ("open/x/y", "open/x", "used by task 1"),
-        ("Open-X", "open/x", "used by task 1"),
-    ] {
-        let refused = app.start(Some(name), "Fix it").await.unwrap_err();
-        let says =
-            format!("the branch {name:?} cannot be next to {other:?}, which is already {taken}");
-        assert_eq!(refused.to_string(), says);
-    }
-
-    // None of them has made a task.
-    let task = app.start(Some("fixes/login"), "Fix it").await;
-    assert_eq!(task.as_ref().unwrap().id.get(), 2);
-    assert_eq!(app.branch_of(task), "fixes/login");
-}
-
-#[tokio::test]
-async fn a_name_that_the_user_typed_makes_a_task_also_if_the_repository_has_that_branch() {
-    let app = App::new(DO_NOTHING);
-    app.repo.git(&["branch", "mine"]);
-    let task = app.start(Some("mine"), "Fix it").await.unwrap();
-    assert_eq!(task.state, TaskState::Error);
-    assert_eq!(
-        task.reason,
-        "the branch \"mine\" already exists, so the task was not started"
-    );
-}
-
-#[tokio::test]
-async fn a_name_that_the_user_typed_can_be_below_that_of_a_closed_task() {
-    let app = App::new(DO_NOTHING);
-    let task = app.start(Some("fix"), "Fix it").await.unwrap();
-    let dropped = app
-        .scheduler
-        .drop_task(app.project.clone(), task.id, None)
-        .await;
-    dropped.unwrap();
-    app.repo.git(&["branch", "-D", "fix"]);
-
-    let task = app.start(Some("fix/login"), "Fix it").await;
-    assert_eq!(app.branch_of(task), "fix/login");
 }
 
 #[tokio::test]

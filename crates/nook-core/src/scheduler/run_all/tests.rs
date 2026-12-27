@@ -2,9 +2,10 @@
 
 use super::*;
 use crate::dependency::{Blocker, BlockerStatus};
-use crate::event::Retry;
-use crate::file_plan::{FieldChange, What};
+use crate::event::{Event, Replanned, Retry};
+use crate::file_plan::{FieldChange, FromFile, What};
 use crate::issue::known::IssueRef;
+use crate::prompt::LONGEST_TEXT;
 use crate::queue::Reschedule;
 use crate::scheduler::fixture::{App, DO_NOTHING, was_woken};
 use crate::start::event::samples::sample_conflict;
@@ -571,6 +572,59 @@ branch = "nook/1"
     fixture.move_to(2, Dropped);
     let response = fixture.give(&seen, Some(Vec::new())).await;
     assert!(matches!(response, Response::FileRefused { .. }));
+}
+
+#[tokio::test]
+async fn a_prompt_that_no_agent_can_get_is_a_mistake_of_its_entry_only() {
+    let fixture = Fixture::new();
+    let plan = "[[task]]\nname = \"a\"\nprompt = \"A\"\n[[task]]\nname = \"b\"\nprompt = \"B\"\n";
+    let long = "x".repeat(LONGEST_TEXT + 1);
+    let too_long = plan.replace("\"B\"", &format!("{long:?}"));
+    let why = "the text is too long: it has 121 KiB, and an agent can get 120 KiB; put it in a \
+               file of the repository and name that";
+    let mistakes = [format!("6: {why}")];
+    let mistake = Mistake {
+        task: 1,
+        field: Field::Prompt,
+        message: why.to_owned(),
+    };
+    let refused = fixture.give(&too_long, None).await;
+    let expected = vec![mistake];
+    assert!(matches!(refused, Response::TasksRefused { mistakes } if mistakes == expected));
+
+    // Also once the tasks are there.
+    let longest = plan.replace("\"B\"", &format!("{:?}", &long[1..]));
+    fixture.create(&longest).await;
+    assert_eq!(fixture.refused(&too_long).await, mistakes);
+    assert_eq!(fixture.task(3).prompt.as_deref(), Some(&long[1..]));
+}
+
+#[tokio::test]
+async fn a_prompt_that_stays_as_it_is_does_not_keep_another_change_away() {
+    let fixture = Fixture::new();
+    let long = "x".repeat(LONGEST_TEXT + 1);
+    let plan = "[[task]]\nname = \"a\"\nprompt = \"A\"\n";
+    fixture.create(plan).await;
+    // As a Nook made it that did not look at the length.
+    let plan = plan.replace("\"A\"", &format!("{long:?}"));
+    let entry = TaskFile::parse(&plan).tasks.remove(0);
+    let mut store = fixture.app.open_store();
+    let task = store.task(id(2)).unwrap();
+    let from_file = task
+        .from_file
+        .clone()
+        .map(|from| Box::new(FromFile { entry, ..*from }));
+    let replanned = Replanned {
+        from_file,
+        prompt: Some(long.clone()),
+        ..Replanned::without_file(&task)
+    };
+    let event = Event::Replanned(Box::new(replanned));
+    store.record_if(id(2), vec![event], |_| true).unwrap();
+
+    let changed = plan.replace("name", "priority = \"urgent\"\nname");
+    assert_eq!(fixture.apply(&changed).await, (vec![], vec![2]));
+    assert_eq!(fixture.task(2).prompt, Some(long));
 }
 
 #[tokio::test]

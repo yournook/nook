@@ -6,9 +6,9 @@ mod common;
 
 use std::process::{Output, Stdio};
 
-use common::{LONG, StopDaemon};
+use common::{LONG, StopDaemon, wait_for_details};
 use nook_core::note::FORM;
-use nook_test_support::{FakeAgent, Step, TempHome, TestRepo, stderr_of, stdout_of, wait_until};
+use nook_test_support::{FakeAgent, Step, TempHome, TestRepo, stderr_of, stdout_of};
 use serde_json::{Value, json};
 
 /// The exit code of `--wait` for a task that passed.
@@ -73,9 +73,9 @@ impl Fixture {
     fn retry(&self) {
         self.nook(&["task", "drop", "1"], 0);
         self.nook(&["task", "retry", "1"], 0);
-        wait_until(LONG, || {
-            let state = self.details()["state"].take();
-            (state == "passed").then_some(()).ok_or(state)
+        let status = || self.details();
+        wait_for_details(LONG, &self.home, 1, status, |details| {
+            details["state"] == "passed"
         });
     }
 

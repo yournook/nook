@@ -3,6 +3,9 @@ use std::time::Duration;
 use crate::config::Failure;
 use crate::event::{Event, RefsRead, StateChanged};
 use crate::limit_wait::LimitStep;
+use crate::paths::NookDir;
+use crate::reach::compare;
+use crate::reach::event::samples::sample_repos;
 use crate::recovery::kept::{Kept, StopOf};
 use crate::store::fixture::{Fixture, change, created, note};
 use crate::store::{EventStore, Stores};
@@ -62,6 +65,10 @@ fn who_stopped_a_run_first_is_kept_whatever_else_becomes_known() {
     store.keep_stop(StopOf::User, |id| id == one);
     assert_eq!(store.kept(other).unwrap(), Kept::default());
     store.keep_stop(StopOf::Daemon, |_| true);
+    // The project is not there, so this cannot be read, which is as good.
+    let given = sample_repos().given;
+    let others = compare::read(&NookDir::new("/nowhere"), given, Duration::from_secs(60));
+    store.keep_others(one, &others).unwrap();
     store.keep_refs_read(one, &read("a")).unwrap();
     let end = change(Preparing, Error, "the end");
     store.keep_end(one, &end);
@@ -70,13 +77,19 @@ fn who_stopped_a_run_first_is_kept_whatever_else_becomes_known() {
         read: Some(read("a")),
         ended: Some(end),
         stopped: Some(StopOf::User),
+        stopped_too: Some(StopOf::Daemon),
+        others,
     };
+    assert_eq!(expected.others.len(), 1);
     assert_eq!(store.kept(one).unwrap(), expected);
-    assert_eq!(store.kept(other).unwrap().stopped, Some(StopOf::Daemon));
+    let of_other = store.kept(other).unwrap();
+    assert_eq!(of_other.stopped, Some(StopOf::Daemon));
+    assert_eq!(of_other.others, []);
 
     store.forget_refs_read(one).unwrap();
     let expected = Kept {
         read: None,
+        others: Vec::new(),
         ..expected
     };
     assert_eq!(store.kept(one).unwrap(), expected);
@@ -227,6 +240,82 @@ fn a_stop_counts_only_for_its_task_and_only_until_the_run_has_ended() {
     }
 }
 
+/// The stop was only for the conversation of the run, whose checks go on.
+#[test]
+fn a_stop_that_is_forgotten_changes_nothing_about_the_end_of_its_run() {
+    for is_refused in [false, true] {
+        let mut store = Fixture::new().open();
+        let [one, other] = two_tasks(&mut store);
+        if is_refused {
+            store.conn().execute_batch(REFUSES).unwrap();
+        }
+        assert!(store.keep_stop(StopOf::User, |_| true));
+
+        store.forget_stop_of_user(one);
+
+        assert_eq!(store.kept(one).unwrap().stopped, None);
+        for (id, is_stopped) in [(one, false), (other, true)] {
+            store.change_state(id, fails(Preparing)).unwrap();
+            let end = last(&store, id);
+            assert_eq!(end.interrupted, is_stopped, "{is_refused}: {end:?}");
+        }
+    }
+}
+
+/// The user can stop a conversation again and again, and the daemon at any time between.
+#[test]
+fn that_the_daemon_stops_a_run_is_there_once_the_stop_of_the_user_is_forgotten() {
+    use StopOf::{Daemon, User};
+    for (stops, first, is_left) in [
+        (&[User][..], User, None),
+        (&[User, User], User, None),
+        (&[Daemon], Daemon, Some(Daemon)),
+        (&[User, Daemon], User, Some(Daemon)),
+        (&[Daemon, User], Daemon, Some(Daemon)),
+        (&[User, Daemon, User], User, Some(Daemon)),
+        (&[Daemon, User, Daemon], Daemon, Some(Daemon)),
+    ] {
+        let fixture = Fixture::new();
+        let mut store = fixture.open();
+        let [one, other] = two_tasks(&mut store);
+        for &by in stops {
+            assert!(store.keep_stop(by, |_| true));
+        }
+        assert_eq!(store.kept(one).unwrap().stopped, Some(first), "{stops:?}");
+
+        // Another time changes nothing.
+        for _ in 0..2 {
+            store.forget_stop_of_user(one);
+            // The daemon that starts next opens the database again.
+            let kept = fixture.open().kept(one).unwrap();
+            assert_eq!(kept.stopped, is_left, "{stops:?}");
+            assert_eq!(kept.stopped_too, None, "{stops:?}");
+        }
+        let of_other = store.kept(other).unwrap().stopped;
+        assert_eq!(of_other, Some(first), "{stops:?}");
+
+        // Nor does the user stop what goes on by itself.
+        store.change_state(one, fails(Preparing)).unwrap();
+        assert_eq!(last(&store, one), fails(Preparing), "{stops:?}");
+    }
+}
+
+/// A daemon of an earlier version can have kept it, and Nook was updated since.
+#[test]
+fn who_stopped_a_run_is_read_also_if_only_one_could_be_kept() {
+    let mut store = Fixture::new().open();
+    let [one, _] = two_tasks(&mut store);
+    let kept = r#"{"read":null,"ended":null,"stopped":"user","others":[]}"#;
+    let insert = "INSERT INTO refs_read (task_id, data) VALUES (?1, ?2)";
+    let params = rusqlite::params![one, kept];
+    store.conn().execute(insert, params).unwrap();
+
+    assert_eq!(store.kept(one).unwrap().stopped, Some(StopOf::User));
+    assert!(store.keep_stop(StopOf::Daemon, |id| id == one));
+    store.forget_stop_of_user(one);
+    assert_eq!(store.kept(one).unwrap().stopped, Some(StopOf::Daemon));
+}
+
 #[test]
 fn a_stop_that_cannot_be_kept_is_known_to_each_store_of_the_daemon() {
     for by in [StopOf::User, StopOf::Daemon] {
@@ -243,6 +332,32 @@ fn a_stop_that_cannot_be_kept_is_known_to_each_store_of_the_daemon() {
         let is_retried = last(&runs, one).failure.is_some();
         assert_eq!(is_retried, by == StopOf::Daemon, "{by:?}");
         assert!(!stops.keep_stop(by, |id| id == one), "{by:?}");
+    }
+}
+
+#[test]
+fn a_stop_of_the_daemon_that_cannot_be_kept_stays_once_that_of_the_user_is_forgotten() {
+    use StopOf::{Daemon, User};
+    for (stops, is_left) in [
+        (&[User][..], None),
+        (&[Daemon], Some(Daemon)),
+        (&[User, Daemon], Some(Daemon)),
+        (&[Daemon, User], Some(Daemon)),
+    ] {
+        let mut store = Fixture::new().open();
+        let [one, _] = two_tasks(&mut store);
+        store.conn().execute_batch(REFUSES).unwrap();
+        for &by in stops {
+            assert!(store.keep_stop(by, |id| id == one));
+        }
+        let known =
+            |store: &EventStore| crate::store::lock(&store.folded).stopped.get(&one).cloned();
+        assert_eq!(known(&store).unwrap().stopped, Some(stops[0]), "{stops:?}");
+
+        store.forget_stop_of_user(one);
+
+        let is_known = known(&store).map(|stops| stops.stopped);
+        assert_eq!(is_known, is_left.map(Some), "{stops:?}");
     }
 }
 

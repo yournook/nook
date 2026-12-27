@@ -1,6 +1,10 @@
+mod others;
+
+use std::cell::Cell;
 use std::fs;
 use std::os::unix::fs::symlink;
 use std::path::PathBuf;
+use std::time::Duration;
 
 use nook_test_support::{TempHome, TestRepo, git};
 
@@ -14,6 +18,7 @@ use crate::event::{
 use crate::limit_wait::{LimitStep, NoResume};
 use crate::paths::NookDir;
 use crate::project::ProjectName;
+use crate::reach::LIMIT;
 use crate::recovery::kept::StopOf;
 use crate::recovery::{record_kept_end, recover};
 use crate::refs::{Snapshot, note};
@@ -35,8 +40,10 @@ struct Fixture {
     /// The commit at which its branch is.
     head: String,
     repo: TestRepo,
+    /// How long this start may still look at the clones of other projects.
+    patience: Cell<Duration>,
     // The last one, because it removes the files of all others.
-    _home: TempHome,
+    home: TempHome,
 }
 
 impl Fixture {
@@ -57,7 +64,8 @@ impl Fixture {
         let mut store = EventStore::create(&nook, &project).unwrap();
         let created = |id| {
             let (branch, why) = (format!("nook/{id}"), "started".to_owned());
-            let task = TaskCreated::new(Trigger::Run, branch, worktree.clone(), why).unwrap();
+            let mut task = TaskCreated::new(Trigger::Run, branch, worktree.clone(), why).unwrap();
+            task.agent = Some("fake".to_owned());
             if interactive {
                 task.interactive()
             } else {
@@ -73,7 +81,8 @@ impl Fixture {
             worktree,
             head,
             repo,
-            _home: home,
+            patience: Cell::new(LIMIT),
+            home,
         }
     }
 
@@ -176,7 +185,9 @@ impl Fixture {
             git_dir: &self.repo.path().join(".git"),
             task: &task,
             still_runs: still_runs.map(str::to_owned),
+            agent_may_run: still_runs.is_some(),
             is_repeated: false,
+            patience: &self.patience,
         };
         let settled = left.settle(&mut self.store).unwrap();
         assert_eq!(settled, self.task());
@@ -249,6 +260,29 @@ fn how_an_agent_ended_outlives_the_daemon_that_did_not_record_it() {
     let after = format!("{NOT_KNOWN} after the agent had finished");
     assert_eq!((ended.to, ended.reason), (TaskState::Error, after));
     assert_eq!(ended.failure, Some(Failure::Agent));
+}
+
+#[test]
+fn an_automatic_retry_that_only_the_next_daemon_ends_counts_once_if_it_had_failed() {
+    for (before, had_failed, stops) in [(4, true, true), (3, true, false), (4, false, false)] {
+        let mut left = Fixture::new(false);
+        left.change(Trigger::PreparationFailed);
+        for _ in 0..before {
+            left.change(Trigger::AutoRetry);
+            left.change(Trigger::PreparationFailed);
+        }
+        left.change(Trigger::AutoRetry);
+        left.start_agent();
+        if had_failed {
+            left.keep_end(Trigger::AgentFailed, Some(Failure::Agent));
+        }
+
+        let ended = left.settle();
+
+        assert_eq!(ended.failure, Some(Failure::Agent));
+        let stop = left.store.retry_stop().unwrap();
+        assert_eq!(stop.is_some(), stops, "{before} {had_failed}");
+    }
 }
 
 #[test]
@@ -340,6 +374,27 @@ fn what_somebody_stopped_ends_and_says_who_it_was() {
             assert_eq!(ended.failure, None);
             assert_eq!(ended.interrupted, by == StopOf::User);
         }
+    }
+}
+
+/// The user stopped only the conversation, and the daemon was gone before it recorded the end.
+#[test]
+fn checks_that_the_daemon_stopped_say_so_after_a_conversation_that_the_user_stopped() {
+    for stops in [
+        [StopOf::User, StopOf::Daemon],
+        [StopOf::Daemon, StopOf::User],
+    ] {
+        let mut fixture = Fixture::verifying();
+        for by in stops {
+            fixture.store.keep_stop(by, |_| true);
+        }
+        fixture.store.forget_stop_of_user(fixture.id);
+
+        let ended = fixture.settle();
+
+        let says = (ended.to, &*ended.reason);
+        assert_eq!(says, (TaskState::Error, "the daemon was stopped"));
+        assert!(!ended.interrupted, "{stops:?}");
     }
 }
 

@@ -14,7 +14,7 @@ use serde::{Deserialize, Serialize};
 
 use self::apply::Apply;
 use super::Scheduler;
-use super::request::{clash, names_of_tasks, open_branches};
+use super::request::names_of_tasks;
 use crate::Error;
 use crate::branch::{BranchName, known_names};
 use crate::config::{Config, load_project};
@@ -251,6 +251,7 @@ impl Scheduler {
         };
         // Also if there is a mistake already, because this finds more of them.
         attempt.add(apply.events(&order, &waits)?)?;
+        apply.check_prompts(attempt.tasks(), &mut mistakes);
         apply.check_waits(attempt.tasks(), &mut mistakes);
         let mistakes = mistakes.0;
         if !mistakes.is_empty() {
@@ -427,16 +428,34 @@ fn check_branches<'a>(
     known: &[String],
     mistakes: &mut Mistakes,
 ) {
-    let mut of_tasks = open_branches(there);
+    let mut of_tasks: Vec<_> = there
+        .filter(|task| !task.state.is_closed())
+        .map(|task| (task.branch.clone(), format!("used by task {}", task.id)))
+        .collect();
     for (place, task) in checked.iter().enumerate() {
         let Some(branch) = &task.branch else {
             continue;
         };
-        if let Some(message) = clash(branch, &of_tasks, known) {
+        let name = branch.as_str();
+        let directory = branch.dir_name();
+        // The worktrees of `fix/login` and `fix-login` would be the same directory.
+        let of_task = of_tasks.iter().find(|(other, _)| {
+            branch.excludes(other) || directory.eq_ignore_ascii_case(&other.replace('/', "-"))
+        });
+        let taken = of_task.map(|(other, by)| (other, by.as_str())).or_else(|| {
+            let other = known.iter().find(|other| branch.excludes(other));
+            other.map(|other| (other, "in the repository"))
+        });
+        if let Some((other, taken)) = taken {
+            let message = if name == other {
+                format!("the branch {name:?} is already {taken}")
+            } else {
+                format!("the branch {name:?} cannot be next to {other:?}, which is already {taken}")
+            };
             mistakes.add(place, Field::Branch, message);
         }
         of_tasks.push((
-            branch.as_str().to_owned(),
+            name.to_owned(),
             "used by another task of the list".to_owned(),
         ));
     }

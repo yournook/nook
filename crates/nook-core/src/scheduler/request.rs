@@ -12,6 +12,7 @@ use crate::hold::{self, Hold};
 use crate::issue::Issue;
 use crate::pattern::PathPattern;
 use crate::project::{ProjectName, Registry};
+use crate::prompt::ensure_fits;
 #[cfg(doc)]
 use crate::protocol::Request;
 use crate::queue::Priority;
@@ -70,8 +71,7 @@ pub struct NewTask {
     /// The name of the branch to create. If it is missing, the branch is named after
     /// the title of the issue, or after the ID of the task if there is no issue, with a
     /// number after it if that name is taken. After the ID it is `nook/<id>`, or `nook-<id>`
-    /// if a branch `nook` is in the way. A given name is refused if it cannot be next to a
-    /// branch that is there, as `fix/login` next to `fix`.
+    /// if a branch `nook` is in the way.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub branch: Option<String>,
     /// The name of a configured agent, or the first one if missing.
@@ -140,10 +140,9 @@ impl Scheduler {
     ///
     /// # Errors
     ///
-    /// Fails if the prompt is blank and the agent works alone, if Git is too old, once the
-    /// scheduler is closed, if there is no such project, if the agent of a conversation cannot run
-    /// interactively or would not get the prompt, if the given branch cannot be next to another
-    /// one of the repository, of `origin`, or of an open task, and as
+    /// Fails if the prompt is blank and the agent works alone, if it is too long for an agent, if
+    /// Git is too old, once the scheduler is closed, if there is no such project, if the agent of a
+    /// conversation cannot run interactively or would not get the prompt, and as
     /// [`config::load`](crate::config::load),
     /// [`Config::agent`](crate::config::Config::agent), [`BranchName::parse`], and
     /// [`EventStore::request_task`] do.
@@ -175,6 +174,9 @@ impl Scheduler {
         if matches!(&work, Work::Prompt(prompt) if prompt.trim().is_empty()) {
             return Err(Error::other("the prompt is empty"));
         }
+        if let Work::Prompt(prompt) | Work::Conversation(Some(prompt)) = &work {
+            ensure_fits([], prompt)?;
+        }
         let read = load_project(&self.0.nook, project)?;
         let (registered, loaded) = &read;
         // For the label, Git was looked at once for all issues.
@@ -192,7 +194,10 @@ impl Scheduler {
         let branch = branch
             .map(|name| BranchName::parse(&registered.git_dir, &name))
             .transpose()?;
-        let mut used = known_names(&registered.git_dir)?;
+        let mut used = match branch {
+            Some(_) => Vec::new(),
+            None => known_names(&registered.git_dir)?,
+        };
         // Every project waits for `running`, and this one can be on a disk that does not answer.
         let mut store = self.0.stores.create(project)?;
         let short = self.measure(registered, &loaded.config);
@@ -212,13 +217,7 @@ impl Scheduler {
                 )));
             }
         }
-        if let Some(branch) = &branch {
-            // A branch of just this name can be gone when the task starts, or runs again.
-            used.retain(|name| name != branch.as_str());
-            if let Some(message) = clash(branch, &open_branches(&store.tasks()?), &used) {
-                return Err(Error::other(message));
-            }
-        } else {
+        if branch.is_none() {
             used.extend(names_of_tasks(&store)?);
         }
         let (talks, prompt) = match work {
@@ -281,41 +280,6 @@ impl Scheduler {
             worktree.symlink_metadata().is_ok()
         })
     }
-}
-
-/// The branches of those of `tasks` that are not closed, each with who uses it.
-pub(super) fn open_branches<'a>(
-    tasks: impl IntoIterator<Item = &'a Task>,
-) -> Vec<(String, String)> {
-    let open = tasks.into_iter().filter(|task| !task.state.is_closed());
-    open.map(|task| (task.branch.clone(), format!("used by task {}", task.id)))
-        .collect()
-}
-
-/// Why `branch`, which the user named, cannot be created next to the others, if it cannot: those
-/// `of_tasks`, each with who uses it, and the `known` ones of the repository.
-pub(super) fn clash(
-    branch: &BranchName,
-    of_tasks: &[(String, String)],
-    known: &[String],
-) -> Option<String> {
-    let name = branch.as_str();
-    let directory = branch.dir_name();
-    // The worktrees of `fix/login` and `fix-login` would be the same directory.
-    let of_task = of_tasks.iter().find(|(other, _)| {
-        branch.excludes(other) || directory.eq_ignore_ascii_case(&other.replace('/', "-"))
-    });
-    let (other, taken) = of_task
-        .map(|(other, by)| (other, by.as_str()))
-        .or_else(|| {
-            let other = known.iter().find(|other| branch.excludes(other));
-            other.map(|other| (other, "in the repository"))
-        })?;
-    Some(if name == other {
-        format!("the branch {name:?} is already {taken}")
-    } else {
-        format!("the branch {name:?} cannot be next to {other:?}, which is already {taken}")
-    })
 }
 
 /// The names that the tasks of a project have taken: their branches and the directories of

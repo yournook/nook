@@ -47,6 +47,7 @@ impl Possible {
 
 /// What only the dialog for a resume has, also once it is one for a retry.
 #[derive(Debug, Default)]
+#[cfg_attr(test, derive(Clone))]
 pub(crate) struct ForResume {
     /// What is possible, or why that is not known, once the daemon has answered.
     pub(crate) possible: Preview<Possible>,

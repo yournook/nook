@@ -11,7 +11,7 @@ use nook_agent::Kind;
 use nook_shell::Rules;
 use nook_test_support::{FakeAgent, OTHER_AGENT, SilentFile, Step, TempHome, TestRepo};
 use tokio::sync::Notify;
-use tokio::time::timeout;
+use tokio::time::{Instant, timeout};
 
 use super::{
     AgentRun, Cause, LOOK, Left, Ran, Ready, converse, failure, get_ready, guard, leave,
@@ -32,6 +32,7 @@ use crate::reach::Reach;
 use crate::reach::event::samples::sample_reach;
 use crate::recovery::kept::StopOf;
 use crate::resume::Conversation;
+use crate::retry_stop::with_daemon::MOMENT;
 use crate::step::{End, Ended};
 use crate::stop::StoppedBy;
 use crate::store::fixture::{Fixture, created};
@@ -72,9 +73,9 @@ async fn work(
                 ready(unchanged),
             );
             if let Some(host) = host.take() {
-                let (cancel, left) = (cancel.as_mut(), ready(left));
+                let (cancel, left) = (cancel.as_mut(), |_| ready(left));
                 let ended = converse(supervisor, store, to_start, host, cancel, left, unchanged);
-                return ended.await;
+                return ended.await.map(|talked| talked.task);
             }
             let ran = super::run(
                 supervisor,
@@ -189,6 +190,21 @@ async fn an_agent_that_would_not_get_its_prompt_does_not_start_and_the_prompt_st
         "{}",
         task.reason
     );
+}
+
+/// The checks run for another reason, so no Error says that nobody got the prompt.
+#[tokio::test]
+async fn the_prompt_of_an_agent_that_did_not_start_stays_also_if_the_checks_run() {
+    for (args, undelivered) in [(["{prompt}"], &[][..]), (["chat"], &["a"])] {
+        let to_check = Left::ToCheck {
+            nothing_happened: false,
+        };
+        let (task, left) = talks(None, &args, Some("a"), to_check, None).await;
+        assert_eq!(task.state, TaskState::Verifying, "{}", task.reason);
+        assert_eq!(left, undelivered, "{}", task.reason);
+        let says = task.reason.contains("does not get a prompt");
+        assert_eq!(says, !undelivered.is_empty(), "{}", task.reason);
+    }
 }
 
 #[tokio::test]
@@ -1042,7 +1058,9 @@ impl Told {
             has_run: true,
             ..Cause::default()
         };
-        let left = leave(store, &run, (reason, cause), changed_refs, cancel);
+        let supervisor = Supervisor::new();
+        let gone = (reason, cause);
+        let left = leave(&supervisor, store, &run, gone, changed_refs, cancel);
         let left = timeout(DEADLINE, left).await.expect("it ends");
 
         let state = self.store.task(id).unwrap().state;
@@ -1110,6 +1128,26 @@ async fn an_agent_whose_conversation_is_gone_can_be_stopped_while_nook_looks_wha
     assert_eq!(unknown.undelivered(), ["Do it."]);
 }
 
+/// The daemon can be about to stop too, see [`crate::retry_stop::with_daemon`].
+#[tokio::test(start_paused = true)]
+async fn an_automatic_retry_that_fails_after_its_conversation_was_gone_waits_before_it_ends() {
+    for (start, waits) in [
+        (Trigger::Retry, Duration::ZERO),
+        (Trigger::AutoRetry, MOMENT),
+    ] {
+        let mut told = Told::new();
+        for trigger in [Trigger::PreparationFailed, start] {
+            let change = StateChanged::new(told.task.state, trigger, "test".to_owned());
+            let changed = told.store.change_state(told.task.id, change.unwrap());
+            told.task = changed.unwrap();
+        }
+        let began = Instant::now();
+        let fails = ready(Err(Error::other("Git does not work")));
+        assert!(told.leaves(fails, pending()).await.is_some());
+        assert_eq!(began.elapsed(), waits, "{start}");
+    }
+}
+
 /// The disk can be full for a moment.
 #[tokio::test]
 async fn the_settings_are_compared_again_later_if_only_the_store_failed_meanwhile() {
@@ -1125,9 +1163,15 @@ async fn the_settings_are_compared_again_later_if_only_the_store_failed_meanwhil
         let id = told.task.id;
         let supervisor = Supervisor::new();
         let (store, mut run) = told.parts();
-        let look = || ready(Ok(()));
+        let looks = Cell::new(0);
+        let look = || {
+            looks.set(looks.get() + 1);
+            ready(Ok(()))
+        };
         let given = get_ready(&supervisor, store, &mut run, false, pending(), look);
         let (given, ()) = given.await.unwrap().unwrap();
+        // The look can take a while, and it reads no other project.
+        assert_eq!(looks.get(), 1);
         let ran = super::run(
             &supervisor,
             store,

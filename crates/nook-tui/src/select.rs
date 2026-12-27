@@ -72,6 +72,7 @@ pub(crate) enum Unit {
 }
 
 /// The copy that stands still.
+#[cfg_attr(test, derive(Clone))]
 enum Still {
     Text(Pager),
     Agent {
@@ -367,6 +368,7 @@ fn cells_of(screen: &Screen, row: u16) -> Vec<String> {
 }
 
 /// What was selected since the button was pressed, until it is released.
+#[cfg_attr(test, derive(Clone))]
 pub(crate) struct Selection {
     pub(crate) place: Place,
     area: Rect,

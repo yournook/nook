@@ -6,8 +6,10 @@ use super::*;
 use crate::config::Config;
 use crate::fix::FixPlan;
 use crate::prompt::NewPrompt;
+use crate::queue::Reschedule;
 use crate::scheduler::fix::{Confirmed, by_the_user as fix_by_the_user};
 use crate::scheduler::retry::retry_by_the_user;
+use crate::scheduler::retry_stop::Asked;
 use crate::scheduler::run_again::Again;
 use crate::status;
 use crate::store::EventStore;
@@ -304,7 +306,8 @@ async fn a_text_that_is_taken_while_another_run_starts_goes_with_that_run() {
                     let details = status::details(store, &logs, id)?;
                     fix_by_the_user(&details, history, config, &confirmed)
                 } else {
-                    retry_by_the_user(task, history, config, None, None, GoesOn::No)
+                    let asked = Asked::ended(task, history);
+                    retry_by_the_user(asked, config, None, None, GoesOn::No)
                 }
             },
         );
@@ -324,7 +327,8 @@ async fn a_text_that_no_longer_fits_when_the_run_starts_is_refused() {
     let mine = "y".repeat(crate::prompt::LONGEST_TEXT * 2 / 3);
 
     let started = app.run_again_while_writing(failed.id, &long, move |task, history, _, config| {
-        retry_by_the_user(task, history, config, Some(&mine), None, GoesOn::No)
+        let asked = Asked::ended(task, history);
+        retry_by_the_user(asked, config, Some(&mine), None, GoesOn::No)
     });
     let refused = started.await.unwrap_err();
 
@@ -503,6 +507,42 @@ async fn a_conversation_gets_a_text_only_if_its_agent_can() {
     let says = "does not get a prompt when it runs interactively";
     assert!(refused.to_string().contains(says), "{refused}");
     assert_eq!(app.write_for(id, " ").await.unwrap().prompt, None);
+    app.let_go();
+    app.ended(holds).await;
+}
+
+#[tokio::test]
+async fn a_conversation_that_waits_can_have_only_an_agent_that_gets_its_text() {
+    let script = listens();
+    let agent = |name: &str, interactive: &str| {
+        format!(
+            "[[agent]]\nname = \"{name}\"\ncommand = \"/bin/sh\"\n\
+             args = [\"-c\", '''{script}''', \"{{prompt}}\"]\ninteractive_args = {interactive}\n"
+        )
+    };
+    let agents = [agent("fake", "[\"{prompt}\"]"), agent("silent", "[]")].concat();
+    let app = App::new(&format!("max_parallel = 1\n{agents}"));
+    let holds = app.request_with("hold").await;
+    let silent = async |work: Work| {
+        let mut new = app.new_task();
+        (new.work, new.after) = (work, vec![holds]);
+        let id = app.scheduler.request(new).await.unwrap().id;
+        let change = Reschedule {
+            agent: Some("silent".to_owned()),
+            ..Reschedule::default()
+        };
+        app.scheduler
+            .change_task(app.project.clone(), id, change)
+            .await
+    };
+
+    let refused = silent(Work::Conversation(Some("a".to_owned()))).await;
+    let refused = refused.unwrap_err().to_string();
+    let says = "does not get a prompt when it runs interactively";
+    assert!(refused.contains(says), "{refused}");
+    // There is no text for it here, and there nobody talks to it.
+    silent(Work::Conversation(None)).await.unwrap();
+    silent(Work::Prompt("a".to_owned())).await.unwrap();
     app.let_go();
     app.ended(holds).await;
 }

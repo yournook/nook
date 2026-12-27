@@ -59,6 +59,7 @@ pub(crate) fn waiting(sync: &IssueSync) -> Vec<Waiting> {
 
 /// The dialog, while it is open.
 #[derive(Debug, Default)]
+#[cfg_attr(test, derive(Clone))]
 pub(crate) struct AgreeDialog {
     /// The place of the chosen row in the list.
     pub(crate) at: usize,
@@ -70,6 +71,7 @@ pub(crate) struct AgreeDialog {
 
 /// An issue that the user reads.
 #[derive(Debug)]
+#[cfg_attr(test, derive(Clone))]
 pub(crate) struct Opened {
     /// The number of the last request for it, so that an answer to another one is not taken
     /// for its text.
@@ -80,6 +82,7 @@ pub(crate) struct Opened {
 }
 
 #[derive(Debug)]
+#[cfg_attr(test, derive(Clone))]
 pub(crate) enum State {
     /// GitHub was asked for it.
     Asked,
@@ -90,6 +93,7 @@ pub(crate) enum State {
 
 /// An issue whose text is in the dialog.
 #[derive(Debug)]
+#[cfg_attr(test, derive(Clone))]
 pub(crate) struct Shown {
     pub(crate) plan: AgreementPlan,
     /// Whether the end of the text was on the screen.

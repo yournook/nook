@@ -1,11 +1,12 @@
 //! Another run of a task that has ended: a retry, a fix, a conversation, a recheck, or an update.
-//! Each says in [`Again`] what it asks for, and [`Scheduler::run_again`] does the rest.
+//! Each says in [`Again`] what it asks for, and [`Scheduler::run_again`] does the rest. A retry and a
+//! resume can also take over [a run that waits already](super::retry_stop).
 
 use super::Scheduler;
 use crate::Error;
 use crate::branch::ensure_at;
 use crate::config::{Config, LoadedConfig, load_project};
-use crate::event::{Event, Retry, StateChanged, Update};
+use crate::event::{Event, Retry, StateChanged, TakenConversation, Update};
 use crate::hold::although;
 use crate::limit::GateLimit;
 use crate::prepared::made::LeftOut;
@@ -49,6 +50,9 @@ pub(super) enum Runs {
     /// waits in Queued with the second if it is held back, and from there in Waiting
     /// if a task that it needs is not done.
     Agent(Retry, (Trigger, Trigger), GoesOn),
+    /// The agent, in the automatic retry that the stop of those holds in the queue. It becomes the
+    /// run of the person, who decided this about its conversation, and starts when it is its turn.
+    HeldRetry(Retry, Option<TakenConversation>),
     /// The agent of a conversation, which nothing holds back, because the user is waiting.
     Conversation(Retry),
     /// The checks, on the commit that was checked, with these limits of the gates that
@@ -120,7 +124,9 @@ impl Scheduler {
             let history = store.history(id)?;
             let task = store.task(id)?;
             let again = ask(&task, &history, store, &loaded.config)?;
-            if let Runs::Agent(retry, ..) | Runs::Conversation(retry) = &again.runs {
+            if let Runs::Agent(retry, ..) | Runs::HeldRetry(retry, _) | Runs::Conversation(retry) =
+                &again.runs
+            {
                 task.check_reach(project, loaded.config.agent(Some(&retry.agent))?)?;
             }
             Ok((task, history, again))
@@ -138,7 +144,7 @@ impl Scheduler {
         let checks = match again.runs {
             Runs::Checks(_) => Some("rechecked"),
             Runs::Update(_) => Some("updated"),
-            Runs::Agent(..) | Runs::Conversation(_) => None,
+            Runs::Agent(..) | Runs::HeldRetry(..) | Runs::Conversation(_) => None,
         };
         if let Some(done) = checks {
             let (commit, _) = recheck::verified(id, &history)?;
@@ -190,6 +196,9 @@ impl Scheduler {
                     change.rule = rule;
                     Ok(change)
                 })?
+            }
+            Runs::HeldRetry(retry, conversation) => {
+                store.take_over_retry(id, retry, conversation)?
             }
             Runs::Conversation(retry) => {
                 let reason = although(&reason, short.disk());

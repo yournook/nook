@@ -61,6 +61,7 @@ pub(crate) enum Step {
 }
 
 #[derive(Debug)]
+#[cfg_attr(test, derive(Clone))]
 pub(crate) struct BehindForm {
     number: u64,
     pub(crate) project: ProjectName,

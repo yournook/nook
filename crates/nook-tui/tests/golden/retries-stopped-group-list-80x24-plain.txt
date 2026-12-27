@@ -1,0 +1,254 @@
+ nook shop group of 2  ? help       8 need you  5/8 running  1 queued  3 closed
+                     │ ■ api: T…. Choose it in the list, and s starts it again.
+  Projects           │ □ app: Nook stopped …. In the list, r allows them again.
+                     │
+▌ 1  shop ▾          │ rate limiting to … every check passed, but Specs ar… 12m
+▌    ?8  ▸5  ·1  ✓3  │te the API client … every check passed, but lint: pa… 50m
+▌                    │ the crash when th… the task changed nothing           1h
+▌   11 app □         │ete accounts never… every check passed, but high ris…  2h
+▌      ?6 ▸4 ·1 ✓2   │ber 1               the task changed nothing          10m
+▌                    │ort the customer l… test: exit code 101               25m
+▌   12 api ■         │ber 2               test: exit code 101                5m
+▌      ?2  ▸1  ✓1    │ge uploads to a ba… agent: exit code 1                 1h
+                     │
+  2  website         │ead messages in th… setup                              0s
+     ✓1              │he settings page    the agent works                   21m
+                     │ search results by… the agent works                    8m
+  3  docs ■ □        │the hand-written d… gate 2 of 4: lint                  1m
+     no open tasks   │ber 3               the agent works                   20s
+                     │
+                     │he changelog for 0… waits for a slot                   1m
+                     │
+                     │
+  + add a project    │
+  enter go to the board   n add   e edit   z fold   D remove   esc back
+--- styles
+0:1-4 bold
+0:6-9 bold
+0:11-15 dim
+0:17-18 dim
+0:20-20 dim
+0:23-23 bold
+0:35-35 reversed
+0:36-36 bold | reversed
+0:37-37 reversed
+0:38-41 bold | reversed
+0:42-42 reversed
+0:43-45 bold | reversed
+0:46-46 reversed
+0:48-50 dim
+0:52-58 dim
+0:61-61 dim
+0:63-68 dim
+0:71-71 dim
+0:73-78 dim
+1:21-21 bold
+1:23-23 bold
+1:25-28 bold
+1:30-32 bold
+1:34-39 bold
+1:41-42 bold
+1:44-45 bold
+1:47-49 bold
+1:51-55 bold
+1:57-59 bold
+1:61-61 bold
+1:63-68 bold
+1:70-71 bold
+1:73-78 bold
+2:2-9 bold
+2:21-21 bold
+2:23-23 bold
+2:25-28 bold
+2:30-33 bold
+2:35-41 bold
+2:43-44 bold
+2:46-47 bold
+2:49-51 bold
+2:53-57 bold
+2:59-59 bold
+2:61-66 bold
+2:68-71 bold
+2:73-78 bold
+3:21-21 bold
+4:0-0 bold
+4:2-2 dim
+4:5-8 bold
+4:10-10 dim
+4:21-21 bold
+4:23-26 dim
+4:28-35 dim
+4:37-38 dim
+4:40-40 dim
+4:42-46 dim
+4:48-52 dim
+4:54-60 dim
+4:62-64 dim
+4:66-70 dim
+4:72-74 dim
+4:76-78 dim
+5:0-0 bold
+5:4-4 reversed
+5:5-6 bold | reversed
+5:7-7 reversed
+5:13-14 dim
+5:21-21 bold
+5:22-23 dim
+5:25-27 dim
+5:29-31 dim
+5:33-38 dim
+5:40-40 dim
+5:42-46 dim
+5:48-52 dim
+5:54-60 dim
+5:62-64 dim
+5:66-70 dim
+5:72-74 dim
+5:76-78 dim
+6:0-0 bold
+6:21-21 bold
+6:23-25 dim
+6:27-31 dim
+6:33-36 dim
+6:38-40 dim
+6:42-44 dim
+6:46-49 dim
+6:51-57 dim
+6:59-65 dim
+6:77-78 dim
+7:0-0 bold
+7:4-5 dim
+7:7-9 bold
+7:11-11 bold
+7:21-21 bold
+7:22-24 dim
+7:26-33 dim
+7:35-40 dim
+7:42-46 dim
+7:48-52 dim
+7:54-60 dim
+7:62-64 dim
+7:66-69 dim
+7:71-74 dim
+7:77-78 dim
+8:0-0 bold
+8:7-8 bold | reversed
+8:13-14 dim
+8:21-21 bold
+8:22-24 dim
+8:26-26 dim
+8:42-44 dim
+8:46-49 dim
+8:51-57 dim
+8:59-65 dim
+8:76-78 dim
+9:0-0 bold
+9:21-21 bold
+9:22-24 dim
+9:26-28 dim
+9:30-37 dim
+9:39-40 dim
+9:42-46 dim
+9:48-51 dim
+9:53-56 dim
+9:58-60 dim
+9:76-78 dim
+10:0-0 bold
+10:4-5 dim
+10:7-9 bold
+10:11-11 bold
+10:21-21 bold
+10:22-24 dim
+10:26-26 dim
+10:42-46 dim
+10:48-51 dim
+10:53-56 dim
+10:58-60 dim
+10:77-78 dim
+11:0-0 bold
+11:6-6 reversed
+11:7-8 bold | reversed
+11:9-9 reversed
+11:21-21 bold
+11:22-23 dim
+11:25-31 dim
+11:33-34 dim
+11:36-36 dim
+11:38-40 dim
+11:42-47 dim
+11:49-52 dim
+11:54-57 dim
+11:59-59 dim
+11:77-78 dim
+12:21-21 bold
+13:2-2 dim
+13:21-21 bold
+13:22-24 dim
+13:26-33 dim
+13:35-36 dim
+13:38-40 dim
+13:42-46 dim
+13:77-78 dim
+14:21-21 bold
+14:22-23 dim
+14:25-32 dim
+14:34-37 dim
+14:42-44 dim
+14:46-50 dim
+14:52-56 dim
+14:76-78 dim
+15:21-21 bold
+15:23-28 dim
+15:30-36 dim
+15:38-40 dim
+15:42-44 dim
+15:46-50 dim
+15:52-56 dim
+15:77-78 dim
+16:2-2 dim
+16:10-10 bold
+16:12-12 bold
+16:21-21 bold
+16:22-24 dim
+16:26-37 dim
+16:39-40 dim
+16:42-45 dim
+16:47-47 dim
+16:49-50 dim
+16:52-53 dim
+16:55-58 dim
+16:77-78 dim
+17:5-6 dim
+17:8-11 dim
+17:13-17 dim
+17:21-21 bold
+17:22-24 dim
+17:26-26 dim
+17:42-44 dim
+17:46-50 dim
+17:52-56 dim
+17:76-78 dim
+18:21-21 bold
+19:21-21 bold
+19:22-23 dim
+19:25-33 dim
+19:35-37 dim
+19:39-40 dim
+19:42-46 dim
+19:48-50 dim
+19:52-52 dim
+19:54-57 dim
+19:77-78 dim
+20:21-21 bold
+21:21-21 bold
+22:2-2 dim
+22:4-6 dim
+22:8-8 dim
+22:10-16 dim
+22:21-21 bold
+23:2-6 bold
+23:26-26 bold
+23:34-34 bold
+23:43-43 bold
+23:52-52 bold
+23:63-65 bold

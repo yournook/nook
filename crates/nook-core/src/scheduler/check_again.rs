@@ -3,6 +3,8 @@
 //! [`recover_within`](crate::recovery::recover_within) decides that, and has recorded it. The task
 //! has had its slot all along, so nothing holds it back now.
 
+use std::future::pending;
+
 use super::Scheduler;
 use crate::Error;
 use crate::config::load_project;
@@ -25,7 +27,7 @@ impl Scheduler {
                         error = describe(&error),
                         "could not start the checks again"
                     );
-                    this.end_unchecked(project, id, describe(&error));
+                    this.end_unchecked(project, id, error);
                 }
             }
         })
@@ -41,17 +43,14 @@ impl Scheduler {
         Ok(())
     }
 
-    /// Records that the checks of the task did not start because of `reason`. That can take until
+    /// Records that the checks of the task did not start because of `why`. That can take until
     /// the store works again, and the daemon serves its clients meanwhile.
-    fn end_unchecked(&self, project: ProjectName, id: TaskId, reason: String) {
+    fn end_unchecked(&self, project: ProjectName, id: TaskId, why: Error) {
         let this = self.clone();
         let end = async move {
-            let of = project.clone();
-            let recorded = this.until_store_works(
-                id,
-                "could not record that the checks did not start",
-                move |this| this.record_error(&of, id, reason.clone(), false),
-            );
+            let failure = "could not record that the checks did not start";
+            // Nothing runs that somebody could stop.
+            let recorded = this.end_with_error((&project, id), &why, failure, pending());
             if let Err(error) = recorded.await {
                 tracing::error!(
                     project = project.as_str(),

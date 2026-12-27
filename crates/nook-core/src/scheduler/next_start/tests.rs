@@ -39,6 +39,9 @@ use crate::transition::Trigger;
 
 mod limit;
 mod prompt;
+mod refused;
+mod retry_stop;
+mod with_daemon;
 
 /// Two retries of everything that is retried at all.
 const RETRY: &str = "[retry]\nmax = 2\nwait = \"1h\"\n";

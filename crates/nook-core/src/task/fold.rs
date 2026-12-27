@@ -185,6 +185,7 @@ impl Task {
             Event::ConfigRecorded(config) => self.retries.keep_rule(&config.retry),
             Event::StartFailed(failed) => self.start_failed = Some(failed.clone()),
             Event::ResumeDeclined(_) => self.keep_from_resuming(),
+            Event::RetryTakenOver(_) => self.take_over_retry(),
             Event::RefsChanged(changed) => {
                 if changed.changes.iter().any(|it| refs::stops(it, self)) {
                     self.retries.note_changed_settings();
@@ -228,10 +229,20 @@ impl Task {
             | Event::AgentUnheard(_)
             | Event::GateWithoutResult(_)
             | Event::ReposGiven(_)
+            | Event::ReposCompared(_)
             | Event::ConversationLeft(_)
             | Event::UpdatePrepared(_)
-            | Event::PromptAdded(_) => {}
+            | Event::PromptAdded(_)
+            | Event::RetriesAllowed(_) => {}
         }
+    }
+
+    /// The run is the same as any other that a person begins.
+    fn take_over_retry(&mut self) {
+        self.retries.take_over();
+        self.limit_wait.begin_by_person();
+        // No rule decides about the task anymore.
+        self.closing = None;
     }
 
     fn record_commit(&mut self, commit: &str) {

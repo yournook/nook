@@ -1,7 +1,7 @@
  nook app  ? help                                                                        nothing needs you  0/4 running
                      │
   Pr┏━ ✓  Use the new logger in the mailer ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 11 · 1m ━ ? ━ ✕ ━┓ 1
-    ┃ reads app, api · from the agent of shop                                                                      ┃──
+    ┃ reads app, api · from the lead of shop                                                                       ┃──
 ▌ 1 ┃ ✓ agent ─ ✓ gates ─ - you ─ · PR                                                        next: a pull request ┃ ━┓
 ▌   ┃ ✓ ready  every check passed                                                                                  ┃… ┃
     ┃╭─ task ─────────────────────────────────────╮ ╭─ what was asked ────────────────────────────────────────────╮┃  ┃

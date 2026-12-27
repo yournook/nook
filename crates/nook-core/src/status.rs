@@ -35,7 +35,7 @@ use crate::pull_request::{
     RuleReport,
 };
 use crate::queue::{Priority, Turn};
-use crate::reach::{Reach, ReposGiven};
+use crate::reach::{Reach, RepoChanged, ReposGiven};
 use crate::requests::AskedPart;
 pub use crate::resume::IfResumed;
 use crate::store::EventStore;
@@ -361,6 +361,9 @@ pub struct AgentReport {
     /// The repositories of the other projects of the [reach](TaskDetails::reach) as Nook found
     /// them for the agent. `None` for a task that reads only its own project, and until then.
     pub repositories: Option<ReposGiven>,
+    /// Those of the `repositories` that were not as before when the agent had ended, or of which
+    /// Nook does not know that. `None` until it has compared them.
+    pub repositories_changed: Option<Vec<RepoChanged>>,
     /// Whether the task was resumed with this run, by the user, by an automatic retry, or by Nook
     /// after a usage limit, so that the agent was to go on in the conversation that it had.
     pub resumed: bool,
@@ -466,6 +469,7 @@ impl AgentReport {
             account: None,
             has_account: false,
             repositories: None,
+            repositories_changed: None,
             resumed: false,
             prompt,
             agent_prompt: None,

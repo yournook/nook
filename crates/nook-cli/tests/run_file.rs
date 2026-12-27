@@ -8,6 +8,7 @@ use std::process::{Command, Output, Stdio};
 use common::{LONG, StopDaemon, is_alive, pid_in_lock};
 use nook_core::event::{Event, RecordedEvent};
 use nook_core::paths::NookDir;
+use nook_core::prompt::LONGEST_TEXT;
 use nook_core::store::EventStore;
 use nook_core::task::TaskState::{self, Passed, Preparing, Queued, Waiting};
 use nook_test_support::{
@@ -317,6 +318,31 @@ fn an_issue_gives_the_prompt_and_the_branch_and_one_that_cannot_be_read_is_a_mis
     assert!(prompt.contains("Three tries."), "{prompt}");
     assert!(prompt.ends_with("Keep it short."), "{prompt}");
     assert_eq!(task.issue.map(|issue| issue.number), Some(52));
+}
+
+#[test]
+fn an_issue_that_is_too_long_for_an_agent_is_a_mistake_also_together_with_the_prompt() {
+    let fixture = Fixture::new();
+    let github = FakeGitHub::new(fixture.home.path());
+    fixture
+        .repo
+        .git(&["remote", "add", "origin", FakeGitHub::URL]);
+    let _stop = StopDaemon(&fixture.home);
+    let longest = LONGEST_TEXT - "Fix it\n\n".len();
+    let bodies = [longest, longest + 1].map(|len| "x".repeat(len));
+    github.set_issues(&[
+        (52, "Fix it", &bodies[0], &[]),
+        (53, "Fix it", &bodies[1], &[]),
+    ]);
+    let why = "the text is too long: it has 121 KiB, and an agent can get 120 KiB; put it in a \
+               file of the repository and name that";
+    fixture.refuses(
+        "[[task]]\nprompt = \"a\"\n[[task]]\nissue = 53\n[[task]]\nprompt = \"b\"\nissue = 52\n",
+        &format!("../plan.toml:4: {why}\n../plan.toml:6: {why}\n"),
+    );
+
+    let output = fixture.run("[[task]]\nissue = 52\n", &[]);
+    assert!(output.status.success(), "{}", stderr_of(&output));
 }
 
 #[test]

@@ -5,7 +5,7 @@ mod common;
 use std::fs;
 use std::path::PathBuf;
 
-use common::{LONG, StopDaemon, bash, project, task_id};
+use common::{LONG, StopDaemon, bash, project, task_id, wait_for_details};
 use nook_client::Attempt;
 use nook_core::event::Event;
 use nook_core::paths::NookDir;
@@ -82,10 +82,9 @@ impl Fixture {
     }
 
     fn wait_for_state(&self, id: u64, state: &str) -> Value {
-        wait_until(LONG, || {
-            let details = self.details(id);
-            let is_there = details["state"] == state;
-            if is_there { Ok(details) } else { Err(details) }
+        let status = || self.details(id);
+        wait_for_details(LONG, &self.home, id, status, |details| {
+            details["state"] == state
         })
     }
 
@@ -319,11 +318,10 @@ fn a_task_whose_conversation_is_lost_asks_and_the_retry_gets_what_no_agent_heard
     fixture.agent.will_forget();
     fixture.nook(&["task", "resume", "1", "Keep the old name."], 0);
 
-    let lost = wait_until(LONG, || {
-        let details = fixture.details(1);
-        let reason = details["reason"].as_str().unwrap_or_default().to_owned();
-        let asks = reason.ends_with("; retry the task in a new conversation?");
-        if asks { Ok(details) } else { Err(reason) }
+    let status = || fixture.details(1);
+    let lost = wait_for_details(LONG, &fixture.home, 1, status, |details| {
+        let reason = details["reason"].as_str().unwrap_or_default();
+        reason.ends_with("; retry the task in a new conversation?")
     });
     assert_eq!(lost["state"], "failed");
     // The first prompt again does not hide what was written before it.
@@ -495,6 +493,10 @@ fn the_daemon_says_who_goes_on_and_with_what_after_a_retry_that_never_began() {
     let resumed = fixture.wait_for_state(1, "failed");
     assert_eq!(resumed["agent"], "fake");
     assert_eq!(resumed["prompt"], "Keep the old name.");
+
+    // A retry does not go on in the conversation, so it can have any agent.
+    fixture.nook(&["task", "retry", "1", "--agent", "plain"], 0);
+    assert_eq!(fixture.details(1)["agent"], "plain");
 }
 
 #[test]

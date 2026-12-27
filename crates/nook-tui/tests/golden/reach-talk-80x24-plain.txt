@@ -1,6 +1,6 @@
  nook app  ? help                   5 need you  5/4 running  1 queued  3 closed
  ┏━ ⠋  Add rate limiting to the login endpoint ━━━━━━━━ task 18 · 4s ━ ? ━ ✕ ━┓
- ┃ reads app, api, web · from the agent… · without web: it was removed from … ┃
+ ┃ reads app, api, web · from the lead … · without web: it was removed from … ┃
  ┃ ⠋ agent ─ · gates ─ · you ─ · PR                           next: the gates ┃
  ┃ ? undecided  your turn, 3 files changed            ctrl+g a it is decided  ┃
  ┃┏━ the terminal of the agent ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓┃

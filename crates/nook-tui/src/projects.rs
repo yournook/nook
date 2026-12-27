@@ -20,6 +20,7 @@ pub(crate) const DOCK_WIDTH: u16 = 118;
 
 /// What the list of projects remembers apart from the projects.
 #[derive(Debug)]
+#[cfg_attr(test, derive(Clone))]
 pub(crate) struct ProjectList {
     /// Whether the user hid the list that stands beside the board.
     hidden: bool,
@@ -317,6 +318,7 @@ impl App {
                     None => Change::Stop(project),
                 });
             }
+            KeyCode::Char('r') => self.allow_retries_of_chosen(),
             KeyCode::Char('D') => {
                 let change = match self.spaces.shown_entry() {
                     Entry::Project(project) => Change::Remove(project),

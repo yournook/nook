@@ -5,9 +5,11 @@ use std::os::unix::fs::symlink;
 use std::sync::Arc;
 use std::time::Duration;
 
-use nook_test_support::{TempHome, TestRepo, wait_until, wait_until_written};
+use nook_test_support::{
+    TempHome, TestRepo, system_path, wait_until, wait_until_exists, wait_until_written,
+};
 use rustix::process::{Pid, test_kill_process};
-use tokio::time::{sleep, timeout};
+use tokio::time::{advance, pause, resume, sleep, timeout};
 
 use crate::branch::BranchName;
 use crate::changes;
@@ -20,6 +22,7 @@ use crate::peer::Peer;
 use crate::project::ProjectName;
 use crate::protocol::{Reply, Request, Response};
 use crate::queue::Next;
+use crate::retry_stop::with_daemon::MOMENT;
 use crate::scheduler::{Controls, NewTask, Scheduler, Work};
 use crate::status::TaskReport;
 use crate::store::EventStore;
@@ -28,6 +31,8 @@ use crate::task::{Task, TaskId, TaskState};
 use crate::terminal;
 use crate::transition::Trigger;
 
+mod copied;
+
 /// How long something may take on a slow computer.
 pub(super) const DEADLINE: Duration = Duration::from_secs(60);
 
@@ -35,6 +40,10 @@ pub(super) const DEADLINE: Duration = Duration::from_secs(60);
 pub(super) const DO_NOTHING: &str = "[[agent]]\nname = \"fake\"\ncommand = \"true\"\n\
                                      args = [\"{prompt}\"]\n\
                                      [[gate]]\nname = \"test\"\ncommand = \"true\"\n";
+
+/// What an agent runs in its worktree to wait until [`App::let_go`], with the script that
+/// [`App::write_hold`] writes. It names neither the home nor the test.
+pub(super) const HOLD: &str = ". ../../../../hold";
 
 /// The project `app` and a scheduler that runs its tasks.
 pub(super) struct App {
@@ -58,8 +67,14 @@ impl App {
         repo.write_nook_toml(nook_toml);
         repo.commit("initial commit");
         home.register_project("app", repo.path());
+        Self::at(home)
+    }
+
+    /// The project that is in `home` already.
+    pub(super) fn at(home: TempHome) -> Self {
+        let repo = TestRepo::at(home.path().join("repo"));
         let nook = NookDir::new(home.nook_dir());
-        let environment = [("PATH", "/usr/bin:/bin")].into_iter().collect();
+        let environment = [("PATH", system_path())].into_iter().collect();
         Self {
             scheduler: Scheduler::new(nook.clone(), Arc::new(Supervisor::new()), environment),
             project: "app".parse().unwrap(),
@@ -67,6 +82,18 @@ impl App {
             repo,
             home,
         }
+    }
+
+    /// Writes the script for [`HOLD`]. It has the process of this test in it, so a copy needs a new
+    /// one.
+    pub(super) fn write_hold(&self) {
+        let go = format!("'{}'", self.home.path().join("go").display());
+        fs::write(self.home.path().join("hold"), wait_until_exists(&go)).unwrap();
+    }
+
+    /// Lets everything go on that waits with [`HOLD`].
+    pub(super) fn let_go(&self) {
+        fs::write(self.home.path().join("go"), "").unwrap();
     }
 
     pub(super) fn open_store(&self) -> EventStore {
@@ -262,6 +289,18 @@ pub(super) async fn until(what: &str, is_so: impl Fn() -> bool) {
         }
     };
     timeout(DEADLINE, waited).await.expect(what);
+}
+
+/// Does `start`, after which an automatic retry fails. Nook waits a [`MOMENT`] before it records
+/// that failure, and the clock goes on by so much at once.
+pub(super) async fn until_retry_fails(scheduler: &Scheduler, start: impl Future) {
+    let mut waits = scheduler.supervisor().waited_for.subscribe();
+    start.await;
+    let fails = timeout(DEADLINE, waits.changed()).await;
+    fails.expect("the retry fails").unwrap();
+    pause();
+    advance(MOMENT).await;
+    resume();
 }
 
 /// What a client hears that sends `request`.

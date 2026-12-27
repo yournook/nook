@@ -18,7 +18,8 @@ use nook_core::task::{Task, TaskId, TaskState};
 use nook_core::transition::Trigger;
 use nook_core::worktree::{self, Preparation};
 use nook_test_support::{
-    TempHome, TestRepo, git, kill_process_group, live_processes_in_group, run_until_stopped, waiter,
+    TempHome, TestRepo, git, kill_process_group, live_processes_in_group, run_until_stopped,
+    system_path, waiter,
 };
 
 const MINIMAL: &str = r#"
@@ -80,7 +81,7 @@ impl Fixture {
             project,
             store,
             config: loaded.config.worktree,
-            environment: [("PATH", "/usr/bin:/bin")].into_iter().collect(),
+            environment: [("PATH", system_path())].into_iter().collect(),
             task,
             has_run: false,
         }

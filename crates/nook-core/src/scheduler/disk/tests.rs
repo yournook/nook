@@ -11,7 +11,9 @@ use nook_test_support::{TempHome, TestRepo, wait_until_exists};
 use tokio::sync::oneshot;
 use tokio::time::timeout;
 
-use super::super::fixture::{App, DEADLINE, leaves_alone, queue_task, until, while_disk_is_away};
+use super::super::fixture::{
+    App, DEADLINE, HOLD, leaves_alone, queue_task, until, while_disk_is_away,
+};
 use super::*;
 use crate::delete::remove_all;
 use crate::descent::tests::make_deep;
@@ -27,20 +29,38 @@ const BIG: u64 = 300_000;
 /// the file `go` in the home directory, and fails. One task runs at a time.
 fn that_builds() -> App {
     let app = App::new("");
-    let go = format!("\"{}/go\"", app.home.path().display());
+    app.write_hold();
     app.repo.write_nook_toml(&format!(
         "max_parallel = 1\n[[agent]]\nname = \"fake\"\ncommand = \"/bin/sh\"\n\
          args = [\"-c\", '''\n\
-         case \"$0\" in *wait*) {}\nexit 1 ;; esac\necho x >> code\n''', \"{{prompt}}\"]\n\
+         case \"$0\" in *wait*) {HOLD}\nexit 1 ;; esac\necho x >> code\n''', \"{{prompt}}\"]\n\
          [[gate]]\nname = \"test\"\n\
          command = \"mkdir -p out && head -c {BIG} /dev/urandom > out/built\"\n\
-         [worktree]\nreclaim = [\"./out\", \"src\"]\n",
-        wait_until_exists(&go)
+         [worktree]\nreclaim = [\"./out\", \"src\"]\n"
     ));
     app.repo.write(".gitignore", "out/\n");
     app.repo.write("src/file", "x\n");
     app.repo.commit("build something");
     app
+}
+
+/// [`that_builds`] after `N` tasks have built there and passed, one after the other. This is a copy,
+/// so another daemon ran them. What a run changes in the memory of the daemon that measures is
+/// tested without it, as in [`each_run_has_a_second_look`].
+async fn that_built<const N: usize>() -> (App, [Task; N]) {
+    let begin = async || {
+        let app = that_builds();
+        for _ in 0..N {
+            // Every test would get what a full disk left.
+            let task = app.run("build").await;
+            assert_eq!(task.state, TaskState::Passed, "{}", task.reason);
+        }
+        app
+    };
+    let app = App::copied(&["that_built", &N.to_string()], begin).await;
+    app.write_hold();
+    let tasks = app.open_store().tasks().unwrap();
+    (app, tasks.try_into().unwrap())
 }
 
 #[test]
@@ -154,8 +174,7 @@ async fn a_task_has_the_size_of_its_worktree_with_and_without_output() {
 
 #[tokio::test]
 async fn settings_that_cannot_be_read_leave_only_the_output_unknown() {
-    let app = that_builds();
-    let task = app.run("build").await;
+    let (app, [task]) = that_built().await;
     app.repo.write_nook_toml("[worktree]\nreclaim = 7\n");
     app.repo.commit("a mistake");
     measure_after(&app, Duration::ZERO).await;
@@ -171,8 +190,7 @@ async fn settings_that_cannot_be_read_leave_only_the_output_unknown() {
 
 #[tokio::test]
 async fn output_that_is_not_measured_to_its_end_has_no_number() {
-    let app = that_builds();
-    let task = app.run("build").await;
+    let (app, [task]) = that_built().await;
     // Nook can remove what is so deep, but does not measure it.
     make_deep(&task.worktree.join("out"));
     let place = due(&app, Duration::ZERO).await.pop().unwrap();
@@ -300,8 +318,7 @@ async fn reclaim(app: &App) {
 
 #[tokio::test]
 async fn output_that_nook_has_removed_is_not_offered_any_longer() {
-    let app = that_builds();
-    let task = app.run("build").await;
+    let (app, [task]) = that_built().await;
     measure_after(&app, Duration::ZERO).await;
     assert!(sum_of(&app).await.reclaimable_bytes >= BIG);
 
@@ -322,9 +339,7 @@ async fn output_that_nook_has_removed_is_not_offered_any_longer() {
 
 #[tokio::test]
 async fn a_number_from_while_nook_removes_output_does_not_count() {
-    let app = that_builds();
-    let task = app.run("build").await;
-    let other = app.run("build").await;
+    let (app, [task, other]) = that_built().await;
     let places = due(&app, Duration::ZERO).await;
     let [of_other, of_task] = &places[..] else {
         panic!("both are due");
@@ -366,8 +381,7 @@ async fn a_number_from_while_nook_removes_output_does_not_count() {
 
 #[tokio::test]
 async fn output_that_cannot_be_removed_keeps_its_number_and_is_not_measured_again_and_again() {
-    let app = that_builds();
-    let task = app.run("build").await;
+    let (app, [task]) = that_built().await;
     measure_after(&app, Duration::ZERO).await;
     let before = disk_of(&app, task.id).await;
     assert!(before.is_some());
@@ -396,8 +410,7 @@ async fn output_that_cannot_be_removed_keeps_its_number_and_is_not_measured_agai
 
 #[tokio::test]
 async fn output_that_cannot_be_searched_is_not_said_to_stay() {
-    let app = that_builds();
-    let task = app.run("build").await;
+    let (app, [task]) = that_built().await;
     let closed = task.worktree.join("out/closed");
     fs::create_dir(&closed).unwrap();
     let set = |mode| fs::set_permissions(&closed, fs::Permissions::from_mode(mode)).unwrap();
@@ -419,8 +432,7 @@ async fn output_that_cannot_be_searched_is_not_said_to_stay() {
 /// The output has left the worktree, although nobody may delete it.
 #[tokio::test]
 async fn output_that_cannot_get_back_is_not_counted_and_the_task_says_where_it_is() {
-    let app = that_builds();
-    let task = app.run("build").await;
+    let (app, [task]) = that_built().await;
     measure_after(&app, Duration::ZERO).await;
     let before = disk_of(&app, task.id).await.unwrap();
     once_out_is_gone(&task.worktree, "src/file", IN_THE_WAY);
@@ -444,8 +456,7 @@ async fn output_that_cannot_get_back_is_not_counted_and_the_task_says_where_it_i
 /// What the link leads to can be on a disk that is away.
 #[tokio::test]
 async fn a_worktree_that_somebody_puts_elsewhere_counts_but_is_not_measured() {
-    let app = that_builds();
-    let task = app.run("build").await;
+    let (app, [task]) = that_built().await;
     measure_after(&app, Duration::ZERO).await;
     let elsewhere = app.home.path().join("elsewhere");
     fs::rename(&task.worktree, &elsewhere).unwrap();
@@ -464,8 +475,7 @@ async fn a_worktree_that_somebody_puts_elsewhere_counts_but_is_not_measured() {
 
 #[tokio::test]
 async fn a_new_number_comes_as_soon_as_nook_has_removed_output() {
-    let app = that_builds();
-    let task = app.run("build").await;
+    let (app, [task]) = that_built().await;
     let measuring = tokio::spawn(app.scheduler.clone().measure_worktrees(DEADLINE * 60));
     until("it is measured", || is_measured(&app, task.id)).await;
     reclaim(&app).await;
@@ -477,8 +487,7 @@ async fn a_new_number_comes_as_soon_as_nook_has_removed_output() {
 
 #[tokio::test]
 async fn after_one_hang_the_rest_of_that_disk_waits_and_another_one_goes_on() {
-    let app = that_builds();
-    let task = app.run("build").await;
+    let (app, [task]) = that_built().await;
     let (answer, answered) = mpsc::channel::<()>();
     let mut stuck = Stuck::new(Duration::from_millis(1));
     let away = [Some(1), Some(1)];
@@ -502,8 +511,7 @@ async fn after_one_hang_the_rest_of_that_disk_waits_and_another_one_goes_on() {
 
 #[tokio::test]
 async fn nobody_waits_for_a_disk_that_does_not_even_say_what_it_is() {
-    let app = that_builds();
-    let task = app.run("build").await;
+    let (app, [task]) = that_built().await;
     let repo = TestRepo::init(app.home.path().join("aaa"));
     app.home.register_project("aaa", repo.path());
     let away = app.nook.worktrees(&app.project);
@@ -582,8 +590,7 @@ fn what_is_not_there_yet_is_on_the_disk_of_what_is() {
 
 #[tokio::test]
 async fn one_task_that_cannot_be_read_does_not_keep_the_sum() {
-    let app = that_builds();
-    let first = app.run("build").await;
+    let (app, [first]) = that_built().await;
     drop_task(&app, first.id).await;
     let second = app.run("build").await;
     let add = "INSERT INTO events (task_id, kind, data, recorded_at) VALUES (?1, 'new', '{}', 0)";
@@ -596,8 +603,7 @@ async fn one_task_that_cannot_be_read_does_not_keep_the_sum() {
 
 #[tokio::test]
 async fn a_closed_task_counts_only_while_its_worktree_is_there() {
-    let app = that_builds();
-    let task = app.run("build").await;
+    let (app, [task]) = that_built().await;
     measure_after(&app, Duration::ZERO).await;
     drop_task(&app, task.id).await;
     assert_eq!(sum_of(&app).await, ProjectDiskUse::default());
@@ -625,8 +631,7 @@ async fn a_closed_task_counts_only_while_its_worktree_is_there() {
 
 #[tokio::test]
 async fn a_worktree_that_nook_makes_anew_has_no_number_of_the_one_before() {
-    let app = that_builds();
-    let task = app.run("build").await;
+    let (app, [task]) = that_built().await;
     measure_after(&app, Duration::ZERO).await;
     drop_task(&app, task.id).await;
     let retry = app
@@ -643,8 +648,7 @@ async fn a_worktree_that_nook_makes_anew_has_no_number_of_the_one_before() {
 
 #[tokio::test]
 async fn a_worktree_that_somebody_else_replaces_or_removes_loses_its_number() {
-    let app = that_builds();
-    let task = app.run("build").await;
+    let (app, [task]) = that_built().await;
     measure_after(&app, Duration::ZERO).await;
     let away = app.home.path().join("away");
     fs::rename(&task.worktree, &away).unwrap();
@@ -660,9 +664,7 @@ async fn a_worktree_that_somebody_else_replaces_or_removes_loses_its_number() {
 
 #[tokio::test]
 async fn a_disk_that_is_away_changes_nothing_of_what_is_known() {
-    let app = that_builds();
-    let closed = app.run("build").await;
-    let open = app.run("build").await;
+    let (app, [closed, open]) = that_built().await;
     drop_task(&app, closed.id).await;
     assert_eq!(measure_after(&app, Duration::ZERO).await, [open.id]);
     let before = sum_of(&app).await;
@@ -684,9 +686,7 @@ async fn a_disk_that_is_away_changes_nothing_of_what_is_known() {
 
 #[tokio::test]
 async fn a_file_that_two_worktrees_have_counts_once_in_the_sum() {
-    let app = that_builds();
-    let one = app.run("build").await;
-    let other = app.run("build").await;
+    let (app, [one, other]) = that_built().await;
     let shared = one.worktree.join("shared");
     fs::write(&shared, vec![7; 500_000]).unwrap();
     fs::hard_link(&shared, other.worktree.join("shared")).unwrap();
@@ -701,9 +701,7 @@ async fn a_file_that_two_worktrees_have_counts_once_in_the_sum() {
 
 #[tokio::test]
 async fn a_look_ends_when_it_may_not_go_on() {
-    let app = that_builds();
-    app.run("build").await;
-    app.run("build").await;
+    let (app, [_, _]) = that_built().await;
     for may_look in 0..=2 {
         let mut looked = 0;
         let due = app
@@ -718,8 +716,7 @@ async fn a_look_ends_when_it_may_not_go_on() {
 
 #[tokio::test]
 async fn a_worktree_counts_for_the_task_that_has_it_now() {
-    let app = that_builds();
-    let first = app.run("build").await;
+    let (app, [first]) = that_built().await;
     drop_task(&app, first.id).await;
     app.repo.git(&["branch", "-D", &first.branch]);
     // As if it could not be removed at first. Nobody looks between that and the next task.
@@ -765,8 +762,7 @@ async fn the_directory_of_somebody_else_does_not_count() {
 
 #[tokio::test]
 async fn one_project_that_cannot_be_read_does_not_keep_the_others() {
-    let app = that_builds();
-    let task = app.run("build").await;
+    let (app, [task]) = that_built().await;
     for (name, database) in [("aaa", Some("no database")), ("bbb", None)] {
         let repo = TestRepo::init(app.home.path().join(name));
         app.home.register_project(name, repo.path());
@@ -788,8 +784,7 @@ async fn one_project_that_cannot_be_read_does_not_keep_the_others() {
 
 #[tokio::test]
 async fn a_number_belongs_to_one_project() {
-    let app = that_builds();
-    let task = app.run("build").await;
+    let (app, [task]) = that_built().await;
     let place = due(&app, Duration::ZERO).await.pop().unwrap();
     measure_at(&app, &place);
     let other = "other".parse().unwrap();
@@ -800,8 +795,7 @@ async fn a_number_belongs_to_one_project() {
 
 #[tokio::test]
 async fn nobody_waits_while_a_worktree_is_measured() {
-    let app = that_builds();
-    let task = app.run("build").await;
+    let (app, [task]) = that_built().await;
     let place = due(&app, Duration::ZERO).await.pop().unwrap();
     let (measures, begun) = oneshot::channel();
     let (go, may_go) = mpsc::channel::<()>();
@@ -835,8 +829,7 @@ async fn nobody_waits_while_a_worktree_is_measured() {
 
 #[tokio::test]
 async fn a_measure_ends_with_the_daemon() {
-    let app = that_builds();
-    let task = app.run("build").await;
+    let (app, [task]) = that_built().await;
     let place = due(&app, Duration::ZERO).await.pop().unwrap();
     drop(app.scheduler.close());
     measure_at(&app, &place);
@@ -852,9 +845,7 @@ fn write_hole(worktree: &Path) {
 #[tokio::test]
 async fn a_number_from_before_the_files_have_their_blocks_is_not_complete_and_soon_measured_again()
 {
-    let app = that_builds();
-    let other = app.run("build").await;
-    let another = app.run("build").await;
+    let (app, [other, another]) = that_built().await;
     let task = app.run("build").await;
     write_hole(&another.worktree);
     write_hole(&task.worktree);
@@ -913,8 +904,7 @@ async fn each_run_has_a_second_look() {
 
 #[tokio::test]
 async fn nook_looks_again_by_itself_once_the_files_have_their_blocks() {
-    let app = that_builds();
-    let task = app.run("build").await;
+    let (app, [task]) = that_built().await;
     write_hole(&task.worktree);
     let looks = Arc::new(AtomicUsize::new(0));
     let looked = looks.clone();

@@ -1,7 +1,7 @@
 use std::io::{BufRead, BufReader, Write};
 use std::process::Stdio;
 
-use nook_test_support::{TempHome, TestRepo};
+use nook_test_support::{TempHome, TestRepo, system_path};
 use tokio::task::spawn_blocking;
 
 use super::*;
@@ -73,7 +73,7 @@ async fn the_temporary_files_stay_if_nobody_can_say_whether_the_task_left_a_proc
             supervisor: &Supervisor::new(),
             project,
             config: None,
-            environment: [("PATH", "/usr/bin:/bin")].into_iter().collect(),
+            environment: [("PATH", system_path())].into_iter().collect(),
             logs: nook.task_logs(project, task.id),
             begins: &|| {},
         };

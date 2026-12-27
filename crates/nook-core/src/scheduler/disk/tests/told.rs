@@ -79,8 +79,7 @@ async fn who_follows_a_project_is_told_at_first_also_that_nothing_is_known() {
 /// No event comes with a number, and nobody has to ask for it.
 #[tokio::test]
 async fn who_waits_is_told_as_soon_as_a_worktree_is_measured() {
-    let app = that_builds();
-    let task = app.run("build").await;
+    let (app, [task]) = that_built().await;
     let (mut client, _) = follow(&app, None).await;
     let mut told = pin!(client.next());
     pause();
@@ -101,8 +100,7 @@ async fn who_waits_is_told_as_soon_as_a_worktree_is_measured() {
 
 #[tokio::test]
 async fn a_number_that_comes_and_goes_is_told_with_the_same_values_as_to_who_asks() {
-    let app = that_builds();
-    let task = app.run("build").await;
+    let (app, [task]) = that_built().await;
     let (mut client, _) = follow(&app, None).await;
 
     measure_after(&app, Duration::ZERO).await;
@@ -173,8 +171,7 @@ async fn who_follows_a_project_is_told_only_what_is_new_in_that_one() {
 /// Most looks find nothing, and a project can have a thousand closed tasks.
 #[tokio::test]
 async fn a_look_wakes_nobody_if_nothing_is_new() {
-    let app = that_builds();
-    let closed = app.run("build").await;
+    let (app, [closed]) = that_built().await;
     drop_task(&app, closed.id).await;
     let open = app.run("build").await;
     // Each of the changes that ended just now has woken them.
@@ -202,8 +199,7 @@ async fn a_look_wakes_nobody_if_nothing_is_new() {
 
 #[tokio::test]
 async fn the_worktrees_are_added_up_once_for_all_and_not_again_for_other_events() {
-    let app = that_builds();
-    let task = app.run("build").await;
+    let (app, [task]) = that_built().await;
     measure_after(&app, Duration::ZERO).await;
     let (mut client, disk) = follow(&app, None).await;
     let before = times_added(&app);
@@ -241,8 +237,7 @@ async fn the_worktrees_are_added_up_once_for_all_and_not_again_for_other_events(
     reason = "it stands for a sum that takes long"
 )]
 async fn events_do_not_wait_until_the_worktrees_are_added_up() {
-    let app = that_builds();
-    let task = app.run("build").await;
+    let (app, [task]) = that_built().await;
     let (mut client, _) = follow(&app, None).await;
     let added = Arc::clone(&app.scheduler.0.added.lock().unwrap()[&app.project]);
     let adding = added.lock().unwrap();
@@ -281,8 +276,7 @@ async fn events_do_not_wait_until_the_worktrees_are_added_up() {
 #[tokio::test]
 async fn output_that_nook_moves_away_later_is_told_whoever_does_it() {
     for way in ["output", "leftovers", "close", "details"] {
-        let app = that_builds();
-        let task = app.run("build").await;
+        let (app, [task]) = that_built().await;
         fs::remove_dir_all(task.worktree.join("out")).unwrap();
         if way == "leftovers" {
             fs::remove_dir_all(&task.worktree).unwrap();
@@ -334,8 +328,7 @@ async fn output_that_nook_moves_away_later_is_told_whoever_does_it() {
 /// Such as when the daemon starts and the first look has not come to this project yet.
 #[tokio::test]
 async fn output_that_is_told_before_the_first_look_is_told_to_be_gone_too() {
-    let app = that_builds();
-    let task = app.run("build").await;
+    let (app, [task]) = that_built().await;
     let own = task_dir::create(&app.nook, &app.project, task.id).unwrap();
     let place = own.with_added_extension("kept").join("1");
     fs::create_dir_all(&place).unwrap();

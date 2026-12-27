@@ -73,7 +73,7 @@ impl App {
     }
 
     /// A task that failed and waits in the queue for its automatic retry, because the task that is
-    /// returned too has the only slot until its file `go` is there.
+    /// returned too has the only slot until [`Self::let_go`].
     async fn queued_retry() -> (Self, Task, Task) {
         let (app, failed, slow) = Self::failed_without_a_slot().await;
         let queued = app.start_as(failed.id, failed.next_start().unwrap()).await;
@@ -83,17 +83,23 @@ impl App {
 
     /// The same before its retry is due. Its agent is `first`, and `fake` does the same.
     async fn failed_without_a_slot() -> (Self, Task, Task) {
-        let go = wait_until_exists("go");
-        let script = format!(
-            "case \"$0\" in *slow*) touch started; {go};; *\"keep the name\"*) echo x > fixed;; \
-             *) exit 1;; esac"
-        );
-        let first = format!(
-            "[[agent]]\nname = \"first\"\ncommand = \"/bin/sh\"\n\
-             args = [\"-c\", '''{script}''', \"{{prompt}}\"]\n"
-        );
-        let app = app(&script, &format!("{RETRY}{NEEDS_FIXED}{first}"));
-        let failed = app.run_one().await;
+        // A copy, so another daemon ran the task that failed.
+        let app = Self::copied(&["failed_without_a_slot"], async || {
+            let script = format!(
+                "case \"$0\" in *slow*) touch started; {HOLD};; \
+                 *\"keep the name\"*) echo x > fixed;; *) exit 1;; esac"
+            );
+            let first = format!(
+                "[[agent]]\nname = \"first\"\ncommand = \"/bin/sh\"\n\
+                 args = [\"-c\", '''{script}''', \"{{prompt}}\"]\n"
+            );
+            let app = app(&script, &format!("{RETRY}{NEEDS_FIXED}{first}"));
+            app.run_to_a_retry().await;
+            app
+        });
+        let app = app.await;
+        app.write_hold();
+        let failed = app.task(TaskId::new(1).unwrap());
         let slow = NewTask::new(app.project.clone(), Work::Prompt("slow".to_owned()));
         let slow = app.scheduler.request(slow).await.unwrap();
         until_there(slow.worktree.join("started")).await;
@@ -124,7 +130,7 @@ async fn no_automatic_retry_starts_until_a_person_allows_it_also_after_a_restart
         assert_eq!((task.state, task.runs), (TaskState::Error, 1));
         assert_eq!(app.failed_starts(id), 0, "nothing is wrong with the task");
         assert_eq!(app.retry_stop(), Some(stop));
-        let environment = [("PATH", "/usr/bin:/bin")].into_iter().collect();
+        let environment = [("PATH", system_path())].into_iter().collect();
         app.scheduler.close().shutdown().await;
         recover(&app.nook).await.unwrap();
         app.scheduler = Scheduler::new(app.nook.clone(), Arc::new(Supervisor::new()), environment);
@@ -141,7 +147,7 @@ async fn no_automatic_retry_starts_until_a_person_allows_it_also_after_a_restart
     let mut planned_now = app.planned().await;
     planned_now.sort_by_key(|(_, id, _)| *id);
     assert_eq!(planned_now, [plan, other]);
-    app.start_as(id, planned).await;
+    until_retry_fails(&app.scheduler, app.start_as(id, planned)).await;
     let retried = app.ended(id).await;
     assert_eq!((retried.state, retried.runs), (TaskState::Error, 2));
 }
@@ -251,7 +257,7 @@ async fn each_task_that_would_be_retried_says_that_the_retries_are_stopped() {
     assert_eq!(next.unwrap().task, queued.id);
     let stop = app.stop_retries();
 
-    fs::write(slow.worktree.join("go"), "").unwrap();
+    app.let_go();
     let after = app.ended(after).await;
     let planned = after.next_start().unwrap();
     let report = app.report(after.id).await;
@@ -273,12 +279,12 @@ async fn each_task_that_would_be_retried_says_that_the_retries_are_stopped() {
 async fn a_retry_that_waits_in_the_queue_starts_once_the_retries_are_allowed() {
     let (app, queued, slow) = App::queued_retry().await;
     app.stop_retries();
-    fs::write(slow.worktree.join("go"), "").unwrap();
+    app.let_go();
     app.ended(slow.id).await;
     app.until_over(slow.id).await;
     assert_eq!(app.task(queued.id).state, TaskState::Queued);
 
-    app.allow_retries().await;
+    until_retry_fails(&app.scheduler, app.allow_retries()).await;
 
     let retried = app.ended(queued.id).await;
     assert_eq!((retried.state, retried.runs), (TaskState::Error, 2));
@@ -303,7 +309,7 @@ async fn a_person_retries_one_task_and_the_others_stay_held() {
 #[tokio::test]
 async fn a_person_takes_the_retry_that_is_held_in_the_queue() {
     for resumes in [false, true] {
-        let (app, queued, slow) = App::queued_retry().await;
+        let (app, queued, _) = App::queued_retry().await;
         let stop = app.stop_retries();
         let (scheduler, project) = (&app.scheduler, || app.project.clone());
         let last = app.open_store().last_seq().unwrap();
@@ -323,7 +329,7 @@ async fn a_person_takes_the_retry_that_is_held_in_the_queue() {
         let report = app.report(queued.id).await;
         assert_eq!(report.starts.retry_stop, None);
         assert_ne!(report.reason, HELD);
-        fs::write(slow.worktree.join("go"), "").unwrap();
+        app.let_go();
         let ended = app.ended(queued.id).await;
         assert_eq!((ended.state, ended.runs), (TaskState::Passed, 2));
         assert_eq!(ended.retries.report().unwrap().had, 0);
@@ -334,7 +340,7 @@ async fn a_person_takes_the_retry_that_is_held_in_the_queue() {
 
 #[tokio::test]
 async fn another_agent_that_a_person_gives_a_held_retry_is_told_everything() {
-    let (app, failed, slow) = App::failed_without_a_slot().await;
+    let (app, failed, _) = App::failed_without_a_slot().await;
     // Nook wants to go on in the conversation that the first agent had.
     let mut store = app.open_store();
     let session = SessionReported {
@@ -377,7 +383,7 @@ async fn another_agent_that_a_person_gives_a_held_retry_is_told_everything() {
     let (project, scheduler) = (app.project.clone(), &app.scheduler);
     let taken = scheduler.retry(project, failed.id, Some(prompt), Some(agent));
     assert_eq!(taken.await.unwrap().state, TaskState::Queued);
-    fs::write(slow.worktree.join("go"), "").unwrap();
+    app.let_go();
 
     let ended = app.ended(failed.id).await;
     assert_eq!(ended.state, TaskState::Passed, "{}", ended.reason);
@@ -426,7 +432,7 @@ async fn a_retry_that_waits_after_a_refused_drop_is_not_held_by_the_stop() {
 async fn a_held_retry_starts_at_once_for_a_person_if_a_slot_is_free() {
     let (app, queued, slow) = App::queued_retry().await;
     app.stop_retries();
-    fs::write(slow.worktree.join("go"), "").unwrap();
+    app.let_go();
     app.ended(slow.id).await;
     app.until_over(slow.id).await;
     assert_eq!(app.task(queued.id).state, TaskState::Queued);

@@ -10,6 +10,7 @@ use tokio::runtime::Builder;
 
 use super::*;
 use crate::event::Event;
+use crate::store::fixture::{EARLIER_BOOT, assert_closed, move_events};
 
 impl Fixture {
     /// A copy of the fixture that `begin` makes. `begins` names it, with everything that
@@ -61,15 +62,9 @@ impl Fixture {
 
     /// Lets the events be about this home, and as old as they were when the original was filled.
     fn move_events(&self, original: &Original) {
-        let [was, is] = [original.path.as_path(), self.home.path()];
-        let [old, new] = [was, is].map(|home| environment(home).hash().to_string());
-        self.update_events(&format!(
-            "data = replace(replace(data, '{}', '{}'), '{old}', '{new}'), \
-             recorded_at = recorded_at + {}",
-            was.display(),
-            is.display(),
-            original.age.as_millis()
-        ));
+        let home = self.home.path();
+        let [was, is] = [&*original.path, home].map(|home| environment(home).hash().to_string());
+        move_events(&self.database(), original, home, &[(&was, &is)]);
     }
 }
 
@@ -100,10 +95,7 @@ fn files_of(begin: impl AsyncFnOnce() -> Fixture) -> TempHome {
     drop(scheduler);
     // Waits for what still runs on a thread.
     drop(runtime);
-    let database = NookDir::new(home.nook_dir()).database(&project());
-    // SQLite removes it with the last connection.
-    let log = database.with_extension("db-wal");
-    assert!(database.exists() && !log.exists(), "the database is open");
+    assert_closed(&NookDir::new(home.nook_dir()).database(&project()));
     home
 }
 
@@ -186,6 +178,23 @@ async fn the_events_of_a_copy_are_as_old_as_when_the_original_was_filled() {
 
     let expected: Vec<_> = before.into_iter().map(|time| time + day).collect();
     assert_eq!(times(), expected);
+}
+
+/// Another program can have the ID of such a group by now, and Nook would wait for that.
+#[tokio::test]
+async fn nook_does_not_look_for_the_processes_of_the_original_in_a_copy() {
+    let fixture = Fixture::with_pull_request("echo mine > code").await;
+
+    let events = fixture.store().events(id(1)).unwrap().into_iter();
+    let boots: Vec<_> = events
+        .filter_map(|event| match event.event {
+            Event::ProcessGroupStarted(group) => Some(group.boot_id),
+            _ => None,
+        })
+        .collect();
+
+    assert_ne!(boots, Vec::<String>::new());
+    assert!(boots.iter().all(|boot| boot == EARLIER_BOOT), "{boots:?}");
 }
 
 /// What one test does is in no other copy.

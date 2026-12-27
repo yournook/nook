@@ -18,6 +18,15 @@ impl Sparse {
     /// directory. The branch of the worktree has another change of `other/both`. Returns also that
     /// commit.
     fn with_theirs(mode: &[&str]) -> (Self, String) {
+        let begins = ["sparse with theirs", &mode.join(" ")];
+        let (home, _) = TempHome::copy_of(&begins, || Self::fill_with_theirs(mode).home);
+        let sparse = Self::in_home(home);
+        // It has the branch `theirs`.
+        let theirs = sparse.repo.head();
+        (sparse, theirs)
+    }
+
+    fn fill_with_theirs(mode: &[&str]) -> Self {
         let sparse = Self::with(mode, |repo| {
             repo.write("other/both", LINES).write("other/gone", "x\n");
             repo.write("other/dir/file", "x\n");
@@ -30,9 +39,9 @@ impl Sparse {
         repo.write("other/new", "theirs\n");
         repo.delete("other/gone").delete("other/dir/file");
         let _ = fs::remove_dir(repo.path().join("other/dir"));
-        let theirs = repo.write("other/dir", "theirs\n").commit("theirs");
+        repo.write("other/dir", "theirs\n").commit("theirs");
         sparse.commit_outside("other/both", &LINES.replace('9', "ours"));
-        (sparse, theirs)
+        sparse
     }
 
     /// Stages `content` for the file at `path`, which is not in the worktree then.

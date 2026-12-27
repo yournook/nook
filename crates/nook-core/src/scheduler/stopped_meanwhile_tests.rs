@@ -69,8 +69,7 @@ impl Fixture {
         let at = |name: &str| format!("'{}'", home.path().join(name).display());
         let waits = |name| format!("echo > {}; cat {}", at(&format!("{name}-waits")), at(name));
         let waits_if_there = |name| format!("if [ -e {} ]; then {}; fi", at(name), waits(name));
-        let script = home.path().join("agent.sh");
-        let text = format!(
+        let agent = format!(
             "#!/bin/sh\ncase \"$*\" in *--resume*)\n{}\n\
              echo 'No conversation found with session ID: {SESSION}' >&2\nexit 1;; esac\n\
              echo x >> {}\n[ ! -e {} ] || echo new >> {}\n{}\n[ ! -e {} ]\n",
@@ -81,27 +80,26 @@ impl Fixture {
             waits_if_there(STAYS),
             at("fails"),
         );
-        write_executable(&script, &text);
-        let toml = format!(
-            "[retry]\nmax = 1\nwait = \"1h\"\n\
-             [[agent]]\nname = \"fake\"\nkind = \"claude-code\"\ncommand = \"{}\"\n\
-             args = [\"--\", \"{{prompt}}\"]\ninteractive_args = [\"--\", \"{{prompt}}\"]\n\
-             [[gate]]\nname = \"test\"\ncommand = \"{}\"\n",
-            script.display(),
-            waits_if_there(GATE),
-        );
+        for (name, text) in [
+            ("agent.sh", agent),
+            ("gate.sh", format!("#!/bin/sh\n{}\n", waits_if_there(GATE))),
+        ] {
+            write_executable(&home.path().join(name), &text);
+        }
+        // The scripts are named as the worktree sees them, because the path of the home must not be
+        // in a commit, see `TempHome::copy_of`.
+        let toml = "[retry]\nmax = 1\nwait = \"1h\"\n\
+             [[agent]]\nname = \"fake\"\nkind = \"claude-code\"\ncommand = \"../../../../agent.sh\"\n\
+             args = [\"--\", \"{prompt}\"]\ninteractive_args = [\"--\", \"{prompt}\"]\n\
+             [[gate]]\nname = \"test\"\ncommand = \"../../../../gate.sh\"\n";
         // Git compares its files only once it may go on.
         let api = TestRepo::init(home.path().join("api"));
         api.write("file", "api\n").commit("a commit");
-        let filter = format!("{}; cat", waits(DISK));
+        let filter = format!("{}; cat", waits_if_there(DISK));
         api.git(&["config", "filter.waits.clean", &filter]);
         fs::write(api.path().join(".git/info/attributes"), "* filter=waits\n").unwrap();
-        // Git reads a file again to compare it if it has another time.
-        let file = fs::File::open(api.path().join("file")).unwrap();
-        let long_ago = SystemTime::UNIX_EPOCH + Duration::from_secs(1_000_000_000);
-        file.set_modified(long_ago).unwrap();
 
-        let app = App::in_home(home, &toml);
+        let app = App::in_home(home, toml);
         app.home.register_project("api", api.path());
         let reached = |name: &str| Reached {
             name: name.parse().unwrap(),
@@ -122,9 +120,18 @@ impl Fixture {
         let crashed = Trigger::DaemonCrashed;
         let crashed = StateChanged::new(TaskState::Preparing, crashed, "test".to_owned());
         store.change_state(id, crashed.unwrap()).unwrap();
-        let silent = RefCell::default();
+        Self::with_app(app, id)
+    }
+
+    /// With the task `id` and the files that are in the home of `app` already.
+    fn with_app(app: App, id: TaskId) -> Self {
+        let api = TestRepo::at(app.home.path().join("api"));
+        // Git reads a file again to compare it if it has another time.
+        let file = fs::File::open(api.path().join("file")).unwrap();
+        let long_ago = SystemTime::UNIX_EPOCH + Duration::from_secs(1_000_000_000);
+        file.set_modified(long_ago).unwrap();
         let fixture = Self {
-            silent,
+            silent: RefCell::default(),
             app,
             api,
             id,
@@ -132,6 +139,37 @@ impl Fixture {
         fixture.silence(AGENT);
         fixture.silence(DISK);
         fixture
+    }
+
+    /// Its task ran once to its end and [had a conversation](Self::had_a_conversation), and a person
+    /// has approved it if `is_approved`. This is a copy, so another daemon did that. The tests of
+    /// this file do both in one daemon.
+    pub(super) async fn after_a_run(is_approved: bool) -> Self {
+        let begin = async move || {
+            let fixture = Self::new();
+            fixture.run_once(false).await;
+            fixture.had_a_conversation();
+            if is_approved {
+                fixture.decide(&Verdict::Approved { reason: None }).await;
+            }
+            let task = fixture.task();
+            let state = if is_approved {
+                TaskState::Passed
+            } else {
+                TaskState::NeedsReview
+            };
+            assert_eq!(task.state, state, "{}", task.reason);
+            for name in [AGENT, DISK] {
+                fixture.go_on(name);
+                fs::remove_file(fixture.at(name)).unwrap();
+            }
+            // The time of the file is from this fixture, and not from Nook.
+            fixture.api.git(&["update-index", "--refresh"]);
+            fixture.app
+        };
+        let begins = ["after_a_run", &is_approved.to_string()];
+        let app = App::copied(&begins, begin).await;
+        Self::with_app(app, TaskId::new(1).unwrap())
     }
 
     /// Lets whoever reads the file `name` wait, until this [lets it go on](Self::go_on).

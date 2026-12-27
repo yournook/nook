@@ -24,32 +24,39 @@ pub(crate) struct Fixture {
 
 impl Fixture {
     pub(crate) fn new() -> Self {
+        let (home, _) = TempHome::copy_of(&["repository with submodules"], Self::fill);
+        let repo = TestRepo::at(home.path().join("repo"));
+        let fixture = Self { home, repo };
+        // Not before the copy, whose files Git looks at with the filter.
+        for submodule in SUBMODULES {
+            fixture.use_filter(submodule);
+        }
+        fixture
+    }
+
+    fn fill() -> TempHome {
         let home = TempHome::new();
         let library = |name: &str| {
             let library = TestRepo::init(home.path().join(name));
             library.write("file", "x\n").write(".gitignore", "out/\n");
             library
         };
-        let add = |repo: &TestRepo, library: &TestRepo, path: &str| {
-            let library = library.path().to_str().unwrap();
+        // The path of the home must not be in a commit, see `TempHome::copy_of`.
+        let add = |repo: &TestRepo, library: &str, path: &str| {
             let add = ["submodule", "--quiet", "add", library, path];
             repo.git(&[&ALLOW_FILES[..], &add].concat());
         };
         let (inner, outer) = (library("inner"), library("outer"));
         inner.commit("a library");
-        add(&outer, &inner, "inner");
+        add(&outer, "../inner", "inner");
         outer.commit("a library with another one");
         let repo = TestRepo::init(home.path().join("repo"));
         repo.set_user().write("code", "x\n");
-        add(&repo, &outer, "sub");
+        add(&repo, "../outer", "sub");
         let fill_in = ["submodule", "--quiet", "update", "--init", "--recursive"];
         repo.git(&[&ALLOW_FILES[..], &fill_in].concat());
         repo.commit("initial commit");
-        let fixture = Self { home, repo };
-        for submodule in SUBMODULES {
-            fixture.use_filter(submodule);
-        }
-        fixture
+        home
     }
 
     pub(crate) fn in_dir(&self, dir: &str, args: &[&str]) -> String {

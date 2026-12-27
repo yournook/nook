@@ -34,10 +34,21 @@ pub(super) struct Sparse {
 
 impl Sparse {
     pub(super) fn new(mode: &[&str]) -> Self {
-        Self::with(mode, |_| {})
+        let begins = ["sparse", &mode.join(" ")];
+        let (home, _) = TempHome::copy_of(&begins, || Self::with(mode, |_| {}).home);
+        Self::in_home(home)
     }
 
-    /// With what `add` adds to the first commit.
+    /// With the files that are in `home` already.
+    pub(super) fn in_home(home: TempHome) -> Self {
+        Self {
+            repo: TestRepo::at(home.path().join("repo")),
+            worktree: home.path().join("worktree"),
+            home,
+        }
+    }
+
+    /// With what `add` adds to the first commit. It is no copy, so `add` can be anything.
     pub(super) fn with(mode: &[&str], add: impl FnOnce(&TestRepo)) -> Self {
         let home = TempHome::new();
         let repo = TestRepo::init(home.path().join("repo"));
@@ -48,14 +59,9 @@ impl Sparse {
         repo.git(&["add", "--all"]);
         add(&repo);
         repo.git(&["commit", "--quiet", "--message", "initial commit"]);
-        let worktree = home.path().join("worktree");
+        let sparse = Self::in_home(home);
         let add = ["worktree", "add", "--quiet", "--no-checkout", "-b", "task"];
-        repo.git(&[&add[..], &[worktree.to_str().unwrap()]].concat());
-        let sparse = Self {
-            home,
-            repo,
-            worktree,
-        };
+        repo.git(&[&add[..], &[sparse.worktree.to_str().unwrap()]].concat());
         sparse.git(mode);
         sparse.git(&["reset", "--quiet", "--hard"]);
         sparse

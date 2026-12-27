@@ -24,7 +24,8 @@ use nook_core::task::{Task, TaskState};
 use nook_core::task_git::TaskGit;
 use nook_core::transition::Trigger;
 use nook_test_support::{
-    TempHome, TestRepo, git, kill_process_group, live_processes_in_group, run_until_stopped, waiter,
+    TempHome, TestRepo, git, kill_process_group, live_processes_in_group, run_until_stopped,
+    system_path, waiter,
 };
 
 /// Longer than any test should take, so a check that hangs ends with a timeout
@@ -79,7 +80,7 @@ impl Fixture {
             project,
             store,
             task,
-            environment: [("PATH", "/usr/bin:/bin")].into_iter().collect(),
+            environment: [("PATH", system_path())].into_iter().collect(),
             logs,
             diff,
             changes: DiffSummary {

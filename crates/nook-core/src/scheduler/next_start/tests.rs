@@ -9,7 +9,7 @@ use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
 use nook_test_support::{
-    live_processes_in_group, run_until_stopped, wait_until, wait_until_exists,
+    live_processes_in_group, run_until_stopped, system_path, wait_until, wait_until_exists,
 };
 use tokio::task::{JoinSet, spawn_blocking};
 use tokio::time::{Instant, sleep, timeout};
@@ -27,7 +27,7 @@ use crate::event::{
 };
 use crate::lock::ProjectLock;
 use crate::recovery::recover;
-use crate::scheduler::fixture::{App, DEADLINE, leaves_alone, until};
+use crate::scheduler::fixture::{App, DEADLINE, HOLD, leaves_alone, until, until_retry_fails};
 use crate::scheduler::old_git::tests::{TOO_OLD, put_old_git};
 use crate::scheduler::{FOLLOW_INTERVAL, NewTask, Scheduler, Work};
 use crate::store::fixture::{created, recorded};
@@ -74,6 +74,20 @@ fn app(script: &str, rest: &str) -> App {
     app
 }
 
+/// A project whose agent always fails, and its task 1, which waits for an automatic retry. This is a
+/// copy, so another daemon ran the task. [`retries_end_at_the_limit_and_when_the_same_gate_fails_again`]
+/// does the run and the retries in one.
+async fn that_failed() -> (App, Task) {
+    let app = App::copied(&["that_failed"], async || {
+        let app = app("exit 1", &format!("{RETRY}{PASSING}"));
+        app.run_to_a_retry().await;
+        app
+    });
+    let app = app.await;
+    let failed = app.task(TaskId::new(1).unwrap());
+    (app, failed)
+}
+
 /// Waits for the file `path` on another thread, because the task runs on that of the test.
 async fn until_there(path: PathBuf) {
     let waits = spawn_blocking(move || {
@@ -89,6 +103,12 @@ impl App {
     async fn run_one(&self) -> Task {
         let id = self.request().await;
         self.ended(id).await
+    }
+
+    /// The same for a home that is copied, where every test would get another end of the run.
+    async fn run_to_a_retry(&self) {
+        let failed = self.run_one().await;
+        assert!(failed.next_start().is_some(), "{}", failed.reason);
     }
 
     async fn ended(&self, id: TaskId) -> Task {
@@ -297,7 +317,8 @@ async fn retries_end_at_the_limit_and_when_the_same_gate_fails_again() {
     let app = app("echo x >> a; exit 1", &format!("{RETRY}{PASSING}"));
     let mut task = app.run_one().await;
     for had in 1..=2 {
-        app.start_as(task.id, task.next_start().unwrap()).await;
+        let start = app.start_as(task.id, task.next_start().unwrap());
+        until_retry_fails(&app.scheduler, start).await;
         task = app.ended(task.id).await;
         assert_eq!(task.retries.report().unwrap().had, had);
     }
@@ -308,7 +329,8 @@ async fn retries_end_at_the_limit_and_when_the_same_gate_fails_again() {
     let failing = "[[gate]]\nname = \"lint\"\ncommand = \"date; false\"\n";
     let app = self::app("echo x >> a", &format!("{RETRY}{failing}"));
     let failed = app.run_one().await;
-    app.start_as(failed.id, failed.next_start().unwrap()).await;
+    let start = app.start_as(failed.id, failed.next_start().unwrap());
+    until_retry_fails(&app.scheduler, start).await;
     let again = app.ended(failed.id).await;
     let report = again.retries.report().unwrap();
     assert_eq!((report.had, report.left), (1, 1));
@@ -342,16 +364,18 @@ async fn a_retry_waits_for_a_slot() {
     assert!(change.auto_retry, "{change:?}");
     let says = "nook retried the task by itself, which waits ";
     assert!(change.reason.starts_with(says), "{change:?}");
-    fs::write(slow.worktree.join("go"), "").unwrap();
-    app.ended(slow.id).await;
+    let slot_is_free = async {
+        fs::write(slow.worktree.join("go"), "").unwrap();
+        app.ended(slow.id).await;
+    };
+    until_retry_fails(&app.scheduler, slot_is_free).await;
     let retried = app.ended(failed.id).await;
     assert_eq!((retried.state, retried.runs), (TaskState::Error, 2));
 }
 
 #[tokio::test]
 async fn no_retry_starts_in_a_stopped_project_and_it_comes_after_the_stop() {
-    let app = app("exit 1", &format!("{RETRY}{PASSING}"));
-    let failed = app.run_one().await;
+    let (app, failed) = that_failed().await;
     let planned = failed.next_start().unwrap();
     let name = || app.project.clone();
     let stop = app.scheduler.stop_project(name(), None, false);
@@ -368,7 +392,8 @@ async fn no_retry_starts_in_a_stopped_project_and_it_comes_after_the_stop() {
     assert_eq!(task.state, TaskState::Queued);
     let says = "which waits because the project is stopped";
     assert!(task.reason.ends_with(says), "{}", task.reason);
-    app.scheduler.start_project(name()).await.unwrap();
+    let start = async { app.scheduler.start_project(name()).await.unwrap() };
+    until_retry_fails(&app.scheduler, start).await;
     let retried = app.ended(failed.id).await;
     assert_eq!((retried.state, retried.runs), (TaskState::Error, 2));
 }
@@ -470,7 +495,7 @@ async fn how_an_agent_failed_is_known_after_the_daemon_stopped_before_it_recorde
     assert_eq!(failed.reason, "the agent exited with code 7");
     let planned = failed.next_start().expect("a retry is planned");
 
-    let environment = [("PATH", "/usr/bin:/bin")].into_iter().collect();
+    let environment = [("PATH", system_path())].into_iter().collect();
     app.scheduler = Scheduler::new(app.nook.clone(), Arc::new(Supervisor::new()), environment);
     app.start_as(id, planned).await;
     let retried = app.ended(id).await;
@@ -636,8 +661,7 @@ async fn a_retry_keeps_the_conversation_until_the_accounts_and_the_record_can_be
 
 #[tokio::test]
 async fn a_problem_of_nook_is_no_reason_of_the_task() {
-    let app = app("exit 1", &format!("{RETRY}{PASSING}"));
-    let failed = app.run_one().await;
+    let (app, failed) = that_failed().await;
     let scheduler = &app.scheduler;
     let unknown = scheduler.retry("other".parse().unwrap(), failed.id, None, None);
     let unknown = unknown.await.unwrap_err();
@@ -654,8 +678,7 @@ async fn a_problem_of_nook_is_no_reason_of_the_task() {
 
 #[tokio::test]
 async fn a_retry_that_cannot_start_says_why_and_starts_once_it_can() {
-    let app = app("exit 1", &format!("{RETRY}{PASSING}"));
-    let failed = app.run_one().await;
+    let (app, failed) = that_failed().await;
     let (id, planned) = (failed.id, failed.next_start().unwrap());
     app.until_over(id).await;
     let settings = app.home.nook_dir().join("nook.toml");
@@ -685,15 +708,14 @@ async fn a_retry_that_cannot_start_says_why_and_starts_once_it_can() {
     assert_eq!(app.planned().await, [(app.project.clone(), id, planned)]);
 
     fs::rename(&moved, &failed.worktree).unwrap();
-    app.start_as(id, planned).await;
+    until_retry_fails(&app.scheduler, app.start_as(id, planned)).await;
     let retried = app.ended(id).await;
     assert_eq!((retried.runs, retried.start_failed), (2, None));
 }
 
 #[tokio::test]
 async fn a_plan_that_is_not_the_one_of_the_task_anymore_does_nothing() {
-    let app = app("exit 1", &format!("{RETRY}{PASSING}"));
-    let failed = app.run_one().await;
+    let (app, failed) = that_failed().await;
     let planned = failed.next_start().unwrap();
     let retry = app
         .scheduler
@@ -707,8 +729,7 @@ async fn a_plan_that_is_not_the_one_of_the_task_anymore_does_nothing() {
 
 #[tokio::test]
 async fn a_daemon_that_stops_records_nothing_about_the_retry() {
-    let app = app("exit 1", &format!("{RETRY}{PASSING}"));
-    let failed = app.run_one().await;
+    let (app, failed) = that_failed().await;
     app.until_over(failed.id).await;
     drop(app.scheduler.close());
 

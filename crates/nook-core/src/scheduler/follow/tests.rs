@@ -26,6 +26,7 @@ use crate::pull_request::{
 use crate::scheduler::{NewTask, Pushing, Scheduler, Work};
 use crate::status::TaskDetails;
 use crate::store::EventStore;
+use crate::store::fixture::update_events;
 use crate::supervisor::Supervisor;
 use crate::task::{Task, TaskId, TaskState};
 use crate::terminal::TerminalSize;
@@ -326,27 +327,13 @@ impl Fixture {
     /// Makes the events of `kind` of task 1 look `ago` older, as if that time had passed.
     fn make_earlier(&self, kind: &str, ago: Duration) {
         let ago = ago.as_millis();
-        self.update_events(&format!(
-            "recorded_at = recorded_at - {ago} WHERE task_id = 1 AND kind = '{kind}'"
-        ));
+        let earlier =
+            format!("recorded_at = recorded_at - {ago} WHERE task_id = 1 AND kind = '{kind}'");
+        update_events(&self.database(), &earlier);
     }
 
-    fn update_events(&self, set: &str) {
-        let database = NookDir::new(self.home.nook_dir()).database(&project());
-        let database = rusqlite::Connection::open(database).unwrap();
-        // The events are append-only, so the trigger that says so steps aside meanwhile.
-        database
-            .execute_batch(&format!(
-                "BEGIN;
-                 DROP TRIGGER events_are_not_updated;
-                 UPDATE events SET {set};
-                 CREATE TRIGGER events_are_not_updated BEFORE UPDATE ON events
-                 BEGIN
-                     SELECT RAISE(ABORT, 'events are append-only');
-                 END;
-                 COMMIT;"
-            ))
-            .unwrap();
+    fn database(&self) -> PathBuf {
+        NookDir::new(self.home.nook_dir()).database(&project())
     }
 
     /// The diff that the gate got last.

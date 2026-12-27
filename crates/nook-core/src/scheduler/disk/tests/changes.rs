@@ -182,8 +182,7 @@ fn close_in_vain(app: &App, id: TaskId, begins: bool) {
 /// If the teardown has begun, nobody knows how far it got.
 #[tokio::test]
 async fn a_close_that_panics_leaves_no_number_once_its_teardown_has_begun() {
-    let app = that_builds();
-    let task = app.run("build").await;
+    let (app, [task]) = that_built().await;
     measure_after(&app, Duration::ZERO).await;
     let (_, loaded) = load_project(&app.nook, &app.project).unwrap();
     for begins in [false, true] {
@@ -208,8 +207,7 @@ async fn a_close_that_panics_leaves_no_number_once_its_teardown_has_begun() {
 /// A large worktree takes longer than the minute until the next try to close its task.
 #[tokio::test]
 async fn a_measure_goes_on_while_a_close_is_refused_before_the_teardown() {
-    let app = that_builds();
-    let task = app.run("build").await;
+    let (app, [task]) = that_built().await;
     let place = due(&app, Duration::ZERO).await.pop().unwrap();
     let mut tries = 0;
     app.scheduler.measure_now(&app.project, &place, &mut || {
@@ -223,8 +221,7 @@ async fn a_measure_goes_on_while_a_close_is_refused_before_the_teardown() {
 /// Its number would not count, and the next try to close the task ends the next measure too.
 #[tokio::test]
 async fn a_measure_ends_at_once_when_a_teardown_begins_and_the_next_one_waits() {
-    let app = that_builds();
-    let task = app.run("build").await;
+    let (app, [task]) = that_built().await;
     for file in 0..3000 {
         fs::write(task.worktree.join(format!("out/{file}")), "x").unwrap();
     }
@@ -254,8 +251,7 @@ async fn a_measure_ends_at_once_when_a_teardown_begins_and_the_next_one_waits() 
 /// Such as when Nook cannot move output away and puts it back.
 #[tokio::test]
 async fn a_measure_that_a_change_of_nothing_ended_is_made_again_at_once() {
-    let app = that_builds();
-    let task = app.run("build").await;
+    let (app, [task]) = that_built().await;
     // Only after such a one does the next measure wait.
     app.scheduler
         .begin_change(&app.project, task.id)
@@ -273,8 +269,7 @@ async fn a_measure_that_a_change_of_nothing_ended_is_made_again_at_once() {
 
 #[tokio::test]
 async fn a_worktree_is_not_due_while_nook_changes_it_and_the_end_of_that_wakes_the_look() {
-    let app = that_builds();
-    let task = app.run("build").await;
+    let (app, [task]) = that_built().await;
     let ids = async |after| -> Vec<_> {
         let due = due(&app, after).await;
         due.iter().map(|place| place.task.id).collect()
@@ -297,8 +292,7 @@ async fn a_worktree_is_not_due_while_nook_changes_it_and_the_end_of_that_wakes_t
 async fn output_that_got_back_under_another_name_is_measured_again_also_if_git_failed() {
     let in_its_place = "mkdir -p out/new";
     for git_fails in [false, true] {
-        let app = that_builds();
-        let task = app.run("build").await;
+        let (app, [task]) = that_built().await;
         measure_after(&app, Duration::ZERO).await;
         if git_fails {
             git_fails_once_out_is_gone(&task.worktree, "src/file", in_its_place);
@@ -354,8 +348,7 @@ async fn one_output_that_is_gone_is_enough_to_measure_again() {
 
 #[tokio::test]
 async fn output_that_got_back_to_its_place_keeps_its_number_also_if_git_failed() {
-    let app = that_builds();
-    let task = app.run("build").await;
+    let (app, [task]) = that_built().await;
     measure_after(&app, Duration::ZERO).await;
     let before = disk_of(&app, task.id).await;
     git_fails_once_out_is_gone(&task.worktree, "src/file", "true");

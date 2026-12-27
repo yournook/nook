@@ -85,6 +85,9 @@ impl Scheduler {
     pub fn remove_left_behind(&self) {
         let mut done = Vec::new();
         for project in self.projects_with_files() {
+            if self.look_for_database(&project).is_none() {
+                continue;
+            }
             let log = |error: &Error| {
                 let error = describe(error);
                 tracing::warn!(%project, error, "could not look for what was left behind");
@@ -161,10 +164,6 @@ impl Scheduler {
     }
 
     fn done_tasks(&self, project: &ProjectName) -> Result<Vec<Done>, Error> {
-        // Opening it would make one.
-        if !self.0.nook.database(project).exists() {
-            return Ok(Vec::new());
-        }
         let store = self.open_store(project)?;
         let mut named = store.processes_left()?;
         let done = store.tasks()?.into_iter().filter(no_longer_needs);

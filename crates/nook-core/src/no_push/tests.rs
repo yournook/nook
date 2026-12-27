@@ -1010,6 +1010,8 @@ fn the_configuration_of_the_system_stays_unless_the_user_leaves_it_out() {
     let home = TempHome::new();
     let repo = repository(&home);
     repo.git(&["config", r#"remote.a"b\c.pushurl"#, "git@example.com:app"]);
+    // The name comes from the system here.
+    repo.git(&["config", "--unset", "user.name"]);
     let dir = home.path().join(r#"a "b\c"#);
     fs::create_dir(&dir).unwrap();
     fs::write(

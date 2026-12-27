@@ -53,8 +53,8 @@
 //! It never changes, so these paths stay where they are when the name that
 //! people see is changed.
 
-use std::io;
 use std::path::{Path, PathBuf};
+use std::{fs, io};
 
 use crate::Error;
 use crate::account::AccountId;
@@ -62,6 +62,7 @@ use crate::branch::BranchName;
 use crate::private;
 use crate::project::ProjectName;
 use crate::task::TaskId;
+use crate::worktree::is_gone;
 
 /// How the name of each directory begins that [`NookDir::during`] returns.
 pub(crate) const DURING: &str = "during-";
@@ -222,6 +223,35 @@ impl NookDir {
         self.project_dir(project).join("nook.db")
     }
 
+    /// Whether `project` has its database. It has none before its first task.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::EventStore`] if nobody can tell, and says why and what to do. That is so if
+    /// the look fails, if the `nook.db` of the project is a link that leads nowhere, and if its
+    /// directory is a link to a place without a `nook.db`: an empty directory is left where a disk
+    /// was mounted. A link further up, such as `~/.nook/projects`, is not looked at. Otherwise no
+    /// new project could get its first task there.
+    pub(crate) fn has_database(&self, project: &ProjectName) -> Result<bool, Error> {
+        let unclear = |why: String| Error::EventStore {
+            what: format!("nobody can tell whether the project {project} has tasks"),
+            source: why.into(),
+        };
+        if !is_gone(&self.database(project)).map_err(unclear)? {
+            return Ok(true);
+        }
+        let dir = self.project_dir(project);
+        let Ok(target) = fs::read_link(&dir) else {
+            return Ok(false);
+        };
+        Err(unclear(format!(
+            "the link {} leads to {}, which has no nook.db; bring back the disk that has it, or \
+             delete the link if that is gone for good",
+            dir.display(),
+            target.display()
+        )))
+    }
+
     /// The lock file held while the worktrees or branches of `project` change.
     #[must_use]
     pub fn project_lock(&self, project: &ProjectName) -> PathBuf {
@@ -334,6 +364,26 @@ impl NookDir {
     #[must_use]
     pub fn task_worktree(&self, project: &ProjectName, branch: &BranchName) -> PathBuf {
         self.worktrees(project).join(branch.dir_name())
+    }
+}
+
+/// Whether something is at `path`, or at the place that a link there leads to.
+///
+/// [`Path::exists`] also says no if nobody can tell, so a test refuses it. A link that leads nowhere
+/// counts as missing here. Where it can lead to work on a disk that is away, as in a worktree, ask
+/// with [`is_gone`].
+///
+/// # Errors
+///
+/// Fails if `path` cannot be looked up, for example because a directory above it cannot be read.
+pub(crate) fn is_there(path: &Path) -> Result<bool, Error> {
+    match path.try_exists() {
+        // A file is above it.
+        Err(error) if error.kind() == io::ErrorKind::NotADirectory => Ok(false),
+        found => found.map_err(|error| {
+            let what = format!("could not find out whether {} is there", path.display());
+            Error::failed(what, error)
+        }),
     }
 }
 

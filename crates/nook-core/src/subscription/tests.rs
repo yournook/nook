@@ -493,7 +493,7 @@ proptest! {
         let home = TempHome::new();
         let nook = NookDir::new(home.nook_dir());
         let project = "app".parse().unwrap();
-        let mut store = EventStore::open(&nook, &project).unwrap();
+        let mut store = EventStore::create(&nook,&project).unwrap();
         let lost = lost.index(operations.len() + 1);
         let late = late.index(operations.len() + 1);
         let mut always = Client::connect(&store);
@@ -526,7 +526,7 @@ proptest! {
 fn a_task_has_the_first_line_of_its_note_until_a_person_decides() {
     let home = TempHome::new();
     let nook = NookDir::new(home.nook_dir());
-    let mut store = EventStore::open(&nook, &"app".parse().unwrap()).unwrap();
+    let mut store = EventStore::create(&nook, &"app".parse().unwrap()).unwrap();
     let mut live = LiveTasks::default();
     let mut seq = 0;
     let mut note_after = |operation| {
@@ -554,7 +554,7 @@ fn a_task_has_the_first_line_of_its_note_until_a_person_decides() {
 fn an_event_that_starts_a_run_counts_also_if_nothing_happens_in_it() {
     let home = TempHome::new();
     let nook = NookDir::new(home.nook_dir());
-    let mut store = EventStore::open(&nook, &"app".parse().unwrap()).unwrap();
+    let mut store = EventStore::create(&nook, &"app".parse().unwrap()).unwrap();
     let mut live = LiveTasks::default();
     let mut seq = 0;
     let mut runs_after = |operation| {
@@ -588,7 +588,7 @@ fn an_event_that_starts_a_run_counts_also_if_nothing_happens_in_it() {
 fn a_check_that_did_not_pass_counts_until_the_checks_begin_again() {
     let home = TempHome::new();
     let nook = NookDir::new(home.nook_dir());
-    let mut store = EventStore::open(&nook, &"app".parse().unwrap()).unwrap();
+    let mut store = EventStore::create(&nook, &"app".parse().unwrap()).unwrap();
     let mut passed_after = |operation| {
         run(&mut store, &operation);
         store.snapshot().unwrap().tasks[0].checks_passed
@@ -618,7 +618,7 @@ fn a_check_that_did_not_pass_counts_until_the_checks_begin_again() {
 fn a_check_waits_until_it_starts_or_the_task_is_in_another_state() {
     let home = TempHome::new();
     let nook = NookDir::new(home.nook_dir());
-    let mut store = EventStore::open(&nook, &"app".parse().unwrap()).unwrap();
+    let mut store = EventStore::create(&nook, &"app".parse().unwrap()).unwrap();
     run(&mut store, &Operation::Create(None));
     let mut checks_after = |operation| {
         run(&mut store, &operation);
@@ -655,7 +655,7 @@ fn a_check_waits_until_it_starts_or_the_task_is_in_another_state() {
 fn an_activity_holds_until_the_task_or_its_check_goes_on() {
     let home = TempHome::new();
     let nook = NookDir::new(home.nook_dir());
-    let mut store = EventStore::open(&nook, &"app".parse().unwrap()).unwrap();
+    let mut store = EventStore::create(&nook, &"app".parse().unwrap()).unwrap();
     let mut live = LiveTasks::default();
     let id = TaskId::new(1).unwrap();
     let mut seq = 0;

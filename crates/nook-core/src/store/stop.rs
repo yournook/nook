@@ -70,6 +70,10 @@ impl EventStore {
 
     /// Starts the project again, if it is stopped. Only for a person who asks for it.
     pub(crate) fn start_project(&mut self) -> Result<(), Error> {
+        // Without a database there is nothing to change. A stop that cannot be read goes too.
+        if matches!(self.stop(), Ok(None)) {
+            return Ok(());
+        }
         self.conn
             .execute("DELETE FROM project_stop", [])
             .in_db(&self.path)?;

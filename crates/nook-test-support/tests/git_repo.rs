@@ -1,8 +1,9 @@
 mod common;
 
 use std::path::Path;
+use std::process::Command;
 
-use nook_test_support::{FakeGitHub, TempHome, TestRepo, git, write_executable};
+use nook_test_support::{FakeGitHub, TempHome, TestRepo, git, isolate_git, write_executable};
 
 /// Builds a repository with several commits and a branch, and returns the
 /// hash of its last commit.
@@ -42,6 +43,44 @@ fn repository_uses_main_and_the_fixed_identity() {
         "Nook Test <test@example.com> Nook Test <test@example.com> \
          2026-01-01T00:00:00Z 2026-01-01T00:00:00Z"
     );
+}
+
+/// Otherwise a test without `set_user` passes for a developer and fails in CI, which has no
+/// identity.
+#[test]
+fn only_a_repository_with_a_user_lets_others_commit_whatever_the_developer_has() {
+    let home = TempHome::new();
+    let repo = TestRepo::init(home.path().join("repo"));
+    repo.write("README", "hi\n").commit("init");
+    let global = home.path().join("gitconfig");
+    let commit = |settings: &str| {
+        std::fs::write(&global, settings).unwrap();
+        let mut git = Command::new("git");
+        isolate_git(&mut git).env("GIT_CONFIG_GLOBAL", &global);
+        for variable in ["NAME", "EMAIL"] {
+            git.env_remove(format!("GIT_AUTHOR_{variable}"));
+            git.env_remove(format!("GIT_COMMITTER_{variable}"));
+        }
+        git.arg("-C").arg(repo.path());
+        git.args(["commit", "-q", "--allow-empty", "-m", "more"]);
+        git.output().unwrap()
+    };
+    let of_developer = "[user]\n\tname = Someone\n\temail = someone@example.com\n";
+    // Without an address, a machine whose name has no domain says that first.
+    for settings in ["[user]\n\temail = someone@example.com\n", of_developer] {
+        let refused = commit(settings);
+        let error = String::from_utf8_lossy(&refused.stderr);
+        assert!(!refused.status.success(), "{settings}");
+        assert!(error.contains("empty ident name"), "{error}");
+    }
+
+    repo.set_user();
+
+    for settings in ["", of_developer] {
+        assert!(commit(settings).status.success());
+        let author = repo.git(&["log", "-1", "--format=%an <%ae>"]);
+        assert_eq!(author, "Dev <dev@example.com>");
+    }
 }
 
 #[test]

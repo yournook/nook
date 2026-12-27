@@ -49,7 +49,8 @@ impl Scheduler {
                 scheduler: this,
                 project: &project,
                 repo: &registered.git_dir,
-                store: this.open_store(&project)?,
+                // It keeps the issues, also before the first task.
+                store: this.0.stores.create(&project)?,
                 log_tries: &mut HashMap::new(),
                 to_follow: Vec::new(),
             };

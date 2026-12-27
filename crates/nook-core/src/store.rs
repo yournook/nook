@@ -33,7 +33,9 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime};
 
-use rusqlite::{Connection, ErrorCode, Params, Transaction, TransactionBehavior, params};
+use rusqlite::{
+    Connection, ErrorCode, OpenFlags, Params, Transaction, TransactionBehavior, params,
+};
 use serde_json::Value;
 use tokio::sync::watch;
 
@@ -116,15 +118,67 @@ impl Stores {
         self.recorded.subscribe()
     }
 
-    /// Opens the database of `project`, creating it and its directory if they do not exist.
+    /// Opens the database of `project` and never makes one. If it has none yet, the store is
+    /// empty and refuses to record anything. Only what [`create`](Self::create) opens can record
+    /// something about a project that has no task.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::EventStore`] if nobody can tell whether there is a database, for example
+    /// because the project is a link to a disk that is away, and if SQLite fails. Also fails if
+    /// another version of nook or another program made the database.
+    pub fn open(&self, project: &ProjectName) -> Result<EventStore, Error> {
+        if self.nook.has_database(project)? {
+            return self.open_file(project);
+        }
+        let store = self.empty(project)?;
+        let read_only = store.conn.pragma_update(None, "query_only", true);
+        read_only.in_db(&store.path)?;
+        Ok(store)
+    }
+
+    /// Like [`open`](Self::open), for an [attempt](EventStore::attempt) that is not recorded. If
+    /// there is no database, everything that is written goes with the store.
+    pub(crate) fn open_to_check(&self, project: &ProjectName) -> Result<EventStore, Error> {
+        if self.nook.has_database(project)? {
+            self.open_file(project)
+        } else {
+            self.empty(project)
+        }
+    }
+
+    /// A store in memory, for a project without a database.
+    fn empty(&self, project: &ProjectName) -> Result<EventStore, Error> {
+        let path = self.nook.database(project);
+        let mut store = EventStore {
+            conn: Connection::open_in_memory().in_db(&path)?,
+            path,
+            recorded: self.recorded.clone(),
+            // What is known of the tasks is about the database.
+            folded: Arc::default(),
+        };
+        store.create_schema()?;
+        Ok(store)
+    }
+
+    /// Opens the database of `project`, and makes it and its directory if it is certain that
+    /// there is none. It is for the first task of a project, and for what a project can have
+    /// before that: a stop, and the issues on GitHub.
+    ///
     /// A directory or file that this creates is readable by its owner only; the mode of an
     /// existing one is left as it is.
     ///
     /// # Errors
     ///
-    /// Returns [`Error::EventStore`] if the directory or file cannot be created or SQLite
-    /// fails. Also fails if another version of nook or another program made the database.
-    pub fn open(&self, project: &ProjectName) -> Result<EventStore, Error> {
+    /// Fails as [`open`](Self::open) does, and if the directory or file cannot be created.
+    pub fn create(&self, project: &ProjectName) -> Result<EventStore, Error> {
+        if !self.nook.has_database(project)? {
+            self.create_file(project)?;
+        }
+        self.open_file(project)
+    }
+
+    fn create_file(&self, project: &ProjectName) -> Result<(), Error> {
         let dir = self.nook.project_dir(project);
         DirBuilder::new()
             .recursive(true)
@@ -146,15 +200,23 @@ impl Stores {
             .mode(0o600)
             .open(&path)
         {
+            // Another connection may have created it meanwhile.
             Err(source) if source.kind() != io::ErrorKind::AlreadyExists => {
-                return Err(Error::EventStore {
+                Err(Error::EventStore {
                     what: format!("could not create {}", path.display()),
                     source: source.into(),
-                });
+                })
             }
-            _ => {}
+            _ => Ok(()),
         }
-        let conn = Connection::open(&path).in_db(&path)?;
+    }
+
+    /// Opens the database that is there.
+    fn open_file(&self, project: &ProjectName) -> Result<EventStore, Error> {
+        let path = self.nook.database(project);
+        // Its disk can go away right now. Otherwise SQLite would make another one in its place.
+        let flags = OpenFlags::default() - OpenFlags::SQLITE_OPEN_CREATE;
+        let conn = Connection::open_with_flags(&path, flags).in_db(&path)?;
         let folded = lock(&self.tasks)
             .entry(project.clone())
             .or_default()
@@ -461,6 +523,16 @@ impl EventStore {
         Stores::new(nook.clone()).open(project)
     }
 
+    /// Opens the database of `project` on its own and makes it if there is none, as
+    /// [`Stores::create`] does.
+    ///
+    /// # Errors
+    ///
+    /// Returns the errors of [`Stores::create`].
+    pub fn create(nook: &NookDir, project: &ProjectName) -> Result<Self, Error> {
+        Stores::new(nook.clone()).create(project)
+    }
+
     /// Sets up the connection. Fails before that changes the database if this nook does not
     /// read it.
     fn configure(&self) -> Result<(), Error> {
@@ -598,7 +670,7 @@ impl EventStore {
     /// is not UTF-8, or a task that has not been closed already uses the branch or the
     /// worktree.
     pub fn create_task(&mut self, init: impl FnOnce(TaskId) -> TaskCreated) -> Result<Task, Error> {
-        self.create(|_, id| Ok(init(id)))
+        self.add_task(|_, id| Ok(init(id)))
     }
 
     /// Creates a task that needs the tasks in `after` and is expected to change the files in
@@ -635,7 +707,7 @@ impl EventStore {
         scope: &[PathPattern],
         init: impl FnOnce(TaskId, Trigger, Option<Hold>) -> Result<TaskCreated, Error>,
     ) -> Result<Task, Error> {
-        self.create(|tasks, id| {
+        self.add_task(|tasks, id| {
             tasks.ensure_can_need(id, after)?;
             let hold = tasks.hold_of_request(limits, None, talks, after, blocked_by, scope);
             let trigger = if !tasks.is_met(after, blocked_by) {
@@ -655,7 +727,7 @@ impl EventStore {
         })
     }
 
-    fn create(
+    fn add_task(
         &mut self,
         init: impl FnOnce(&Folded, TaskId) -> Result<TaskCreated, Error>,
     ) -> Result<Task, Error> {
@@ -1088,7 +1160,14 @@ fn has_schema(conn: &Connection, path: &Path) -> Result<bool, Error> {
 
 /// Starts a transaction that no other connection writes during.
 fn begin(conn: &mut Connection) -> rusqlite::Result<Transaction<'_>> {
-    conn.transaction_with_behavior(TransactionBehavior::Immediate)
+    // The one in memory of a project without a database has no other connection, and refuses a
+    // transaction that is to write, although most look first whether there is the task.
+    let is_in_memory = conn.path().is_none_or(str::is_empty);
+    conn.transaction_with_behavior(if is_in_memory {
+        TransactionBehavior::Deferred
+    } else {
+        TransactionBehavior::Immediate
+    })
 }
 
 /// Appends `event` to the events of task `id`.

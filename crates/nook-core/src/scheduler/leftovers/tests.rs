@@ -7,7 +7,9 @@ use rustix::process::{Pid, Signal, kill_process, test_kill_process};
 use tokio::sync::watch;
 
 use super::super::Controls;
-use super::super::fixture::{App, DO_NOTHING, that_leaves, until, until_ended, was_woken};
+use super::super::fixture::{
+    App, DO_NOTHING, leaves_alone, that_leaves, until, until_ended, was_woken,
+};
 use super::*;
 use crate::changes;
 use crate::config::load_project;
@@ -31,6 +33,20 @@ async fn look(app: &App) -> String {
 
 fn runs(pid: Pid) -> bool {
     test_kill_process(pid).is_ok()
+}
+
+/// A look at what a trial left takes the lock, which is beside the database.
+#[tokio::test]
+async fn nothing_is_looked_for_in_a_project_whose_disk_is_away() {
+    let app = App::new(DO_NOTHING);
+    drop(app.open_store());
+    let (nook, project) = (app.nook.clone(), app.project.clone());
+    let of_trial = task_dir::create(&nook, &project, Whose::Trial).unwrap();
+    let look = move |this: &Scheduler| {
+        leaves_alone(&nook, &project, || this.remove_left_behind());
+    };
+    app.scheduler.blocking(look).await;
+    assert!(!of_trial.exists(), "it goes once the disk is back");
 }
 
 /// Such as the server of sccache, which ends by itself after a time without work.
@@ -516,7 +532,7 @@ async fn the_files_of_a_trial_that_could_not_be_removed_stay_while_its_server_go
     };
     let tmp = task_dir::create(nook, project, Whose::Trial).unwrap();
     let trial = nook.trial(project);
-    let mut store = EventStore::open(&trial, project).unwrap();
+    let mut store = EventStore::create(&trial, project).unwrap();
     let of_trial = store.create_task(|_| created("HEAD")).unwrap();
     store.record_processes_left(of_trial.id, left).unwrap();
     drop(store);
@@ -554,7 +570,7 @@ async fn the_files_of_a_trial_stay_if_nobody_knows_what_it_left() {
     fs::remove_dir(&names).unwrap();
 
     let trial = nook.trial(project);
-    drop(EventStore::open(&trial, project).unwrap());
+    drop(EventStore::create(&trial, project).unwrap());
     fs::write(trial.database(project), "x".repeat(8192)).unwrap();
     let log = look(&app).await;
     assert!(tmp.exists());
@@ -681,7 +697,7 @@ async fn the_files_of_a_trial_stay_until_the_next_start_if_a_step_could_not_name
     let (trial, names) = (nook.trial(project), nook.trial_left(project));
     let boot = boot_id().unwrap();
     let one_that_left = |boot: &str, processes| {
-        let mut store = EventStore::open(&trial, project).unwrap();
+        let mut store = EventStore::create(&trial, project).unwrap();
         let of_trial = store.create_task(|_| created("HEAD")).unwrap();
         record_left(&mut store, of_trial.id, boot, processes);
     };

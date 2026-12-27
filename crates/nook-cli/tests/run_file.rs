@@ -436,7 +436,9 @@ fn a_daemon_that_is_killed_while_it_creates_the_tasks_leaves_none_and_one_after_
     daemon(&["status"]);
     assert_eq!(fixture.states(), []);
     let nook = NookDir::new(fixture.home.nook_dir());
-    let database = Connection::open(nook.database(&"app".parse().unwrap())).unwrap();
+    let project = "app".parse().unwrap();
+    drop(EventStore::create(&nook, &project).unwrap());
+    let database = Connection::open(nook.database(&project)).unwrap();
     // The daemon never gets past the fourth task.
     database
         .execute_batch(

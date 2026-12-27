@@ -35,7 +35,7 @@ use crate::limit::GateLimit;
 use crate::lock::ProjectLock;
 use crate::no_push::without_push;
 use crate::operation::{Hooks, RefWatch};
-use crate::paths::NookDir;
+use crate::paths::{NookDir, is_there};
 use crate::prepared::made::LeftOut;
 use crate::project::ProjectName;
 use crate::recheck;
@@ -550,7 +550,7 @@ impl TaskRun<'_> {
     /// Whether the setup of `task` has to run again, because Nook has removed output since that it
     /// may have made. Waits then until the project is not stopped.
     async fn has_to_set_up(&self, store: &mut EventStore, task: &Task) -> Result<bool, Error> {
-        if !self.nook.setup_again(self.project, task.id).exists() {
+        if !is_there(&self.nook.setup_again(self.project, task.id))? {
             return Ok(false);
         }
         let cancel = pin!(self.interruption());

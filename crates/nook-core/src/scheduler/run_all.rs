@@ -185,12 +185,17 @@ impl Scheduler {
         }
         let (registered, loaded) = &load_project(&self.0.nook, project)?;
         self.ensure_git(&loaded.config)?;
-        let mut store = self.open_store(project)?;
-        let plan = FilePlan::of(file, tasks, &store.tasks()?);
+        let plan = FilePlan::of(file, tasks, &self.open_store(project)?.tasks()?);
         let mut mistakes = Mistakes::default();
         let needs = needs(tasks, &mut mistakes);
         let checked = self.check_all(registered, &loaded.config, (tasks, &plan), &mut mistakes);
         let mut used = known_names(&registered.git_dir)?;
+        // As for a single task, this is before `running` is locked.
+        let mut store = if only_check || !mistakes.0.is_empty() {
+            self.0.stores.open_to_check(project)?
+        } else {
+            self.0.stores.create(project)?
+        };
         let short = self.measure(registered, &loaded.config);
         let mut guard = self.running();
         let running = guard.as_mut().ok_or_else(Error::daemon_stopping)?;

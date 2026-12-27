@@ -44,7 +44,7 @@ impl Fixture {
         repo.commit("add nook.toml");
         let nook = NookDir::new(home.nook_dir());
         let project: ProjectName = "app".parse().unwrap();
-        let store = EventStore::open(&nook, &project).unwrap();
+        let store = EventStore::create(&nook, &project).unwrap();
         Self {
             home,
             repo,

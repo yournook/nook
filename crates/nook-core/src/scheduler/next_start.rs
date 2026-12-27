@@ -96,7 +96,7 @@ impl Scheduler {
         };
         let mut found = Vec::new();
         for project in registry.projects() {
-            if !self.0.nook.database(&project.name).exists() {
+            if self.look_for_database(&project.name) != Some(true) {
                 continue;
             }
             match self.planned_starts_of(&project.name) {

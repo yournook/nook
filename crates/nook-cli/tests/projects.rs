@@ -122,6 +122,35 @@ fn a_project_is_removed_by_name_from_anywhere() {
     assert!(stderr.contains("\"app\""), "{stderr}");
 }
 
+/// The place of the disk is still there, as on Linux.
+#[test]
+fn a_project_whose_disk_is_gone_for_good_is_removed_once_its_link_is_deleted() {
+    let fixture = Fixture::new(&FakeAgent::new());
+    let _stop = StopDaemon(&fixture.home);
+    let place = fixture.home.path().join("place");
+    std::fs::create_dir(&place).expect("the directory should be made");
+    let projects = fixture.home.nook_dir().join("projects");
+    std::fs::create_dir_all(&projects).expect("the directory should be made");
+    let link = projects.join("app");
+    std::os::unix::fs::symlink(&place, &link).expect("the link should be made");
+    let before = fixture.registry();
+
+    for args in [&["project", "remove"][..], &["run", "a prompt"]] {
+        let stderr = fixture.fail(&fixture.repo, args);
+        let says = format!("the link {} leads to {}", link.display(), place.display());
+        assert!(stderr.contains(&says), "{stderr}");
+        assert!(stderr.contains("or delete the link"), "{stderr}");
+    }
+    assert_eq!(fixture.registry(), before);
+    let made = std::fs::read_dir(&place).expect("the directory should be read");
+    assert_eq!(made.count(), 0);
+
+    std::fs::remove_file(&link).expect("the link should be deleted");
+    fixture.succeed(&fixture.repo, &["project", "remove"]);
+    let stderr = fixture.fail(&fixture.repo, &["project", "remove"]);
+    assert!(stderr.contains("is not registered with nook"), "{stderr}");
+}
+
 #[test]
 fn a_project_with_a_running_and_a_queued_task_is_not_removed() {
     let agent = FakeAgent::new()

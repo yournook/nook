@@ -26,7 +26,8 @@ impl Scheduler {
     ) -> Result<Stop, Error> {
         self.blocking(move |this| {
             Registry::load(&this.0.nook)?.find_by_name(&project)?;
-            let mut store = this.open_store(&project)?;
+            // A project can be stopped before its first task.
+            let mut store = this.0.stores.create(&project)?;
             let stop = store.stop_project(StoppedBy::User, reason.as_deref().and_then(one_line))?;
             if now {
                 this.interrupt_all_of(&project, &mut store)?;

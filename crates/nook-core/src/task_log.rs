@@ -197,14 +197,16 @@ pub(crate) fn with_id(logs: &Path, id: &str) -> Option<LogFiles> {
 /// steps run.
 pub(crate) fn existing(logs: &Path) -> Vec<LogFiles> {
     let log_of = |step| log_of(logs, step);
+    // One that cannot be looked up cannot be read either.
+    let is_there = |log: &LogFiles| log.stdout.try_exists().unwrap_or(false);
     let before_checks = [Step::Setup, Step::Agent]
         .map(log_of)
         .into_iter()
-        .filter(|log| log.stdout.exists());
+        .filter(is_there);
     let checks = (1..)
         .map(|number| log_of(Step::Check(number)))
-        .take_while(|log| log.stdout.exists());
-    let teardown = Some(log_of(Step::Teardown)).filter(|log| log.stdout.exists());
+        .take_while(is_there);
+    let teardown = Some(log_of(Step::Teardown)).filter(is_there);
     before_checks.chain(checks).chain(teardown).collect()
 }
 

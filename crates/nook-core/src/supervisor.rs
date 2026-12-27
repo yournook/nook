@@ -132,7 +132,8 @@ impl ProcessGroup {
     ) -> Result<(Self, (Spawned, Launch)), Error> {
         let program = command.as_std().get_program();
         // It can be gone although it was there when the daemon started.
-        let nook = nook.filter(|nook| nook.exists()).ok_or_else(|| {
+        let is_found = |nook: &&Path| nook.try_exists().unwrap_or(false);
+        let nook = nook.filter(is_found).ok_or_else(|| {
             let why = "could not find the nook executable, which starts it";
             not_started(program, io::Error::other(why))
         })?;
@@ -651,6 +652,10 @@ impl Supervisor {
         Self::with(Some(Program::at(nook)))
     }
 
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "a caller without a daemon ends before its directory for temporary files goes"
+    )]
     fn with(nook: Option<Program>) -> Self {
         Self {
             state: Arc::new(Mutex::new(State::Accepting(Vec::new()))),

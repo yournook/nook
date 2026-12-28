@@ -1,8 +1,18 @@
 // Stands in for OpenCode 2, see `Cli::OpenCode` in src/cli.rs. What it does with plugins and
 // processes is what docs/agent-behavior.md describes in 4.1 to 4.5.
 import { spawn } from "node:child_process";
-import { existsSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
+import {
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
+import { createInterface } from "node:readline";
 import { pathToFileURL } from "node:url";
 
 const [dir, ...args] = process.argv.slice(2);
@@ -21,8 +31,55 @@ if (args[0] === "pty") {
     process.exit();
   });
   process.stdin.resume();
+} else if (args[0] === "--version") {
+  const version = join(dir, "version");
+  console.log(existsSync(version) ? readFileSync(version, "utf8") : "2.6.7");
+} else if (args[0] === "auth") {
+  signIn();
+} else if (args[0] === "service") {
+  note("services", `${args[1]} ${process.env.XDG_STATE_HOME ?? "default"}`);
+  rmSync(server());
 } else {
   await run();
+}
+
+function note(name, line) {
+  appendFileSync(join(dir, name), `${line}\n`);
+}
+
+// A client finds the server in the background through this file.
+function server() {
+  return join(process.env.XDG_STATE_HOME, "opencode/service.json");
+}
+
+function signIn() {
+  const { OPENCODE_DB: database, XDG_STATE_HOME: state } = process.env;
+  // Without the state, it would ask the server in the background, which has that of the user.
+  if (!database || !state) throw new Error("it would change the login of the user");
+  mkdirSync(join(state, "opencode"), { recursive: true });
+  writeFileSync(server(), "{}\n");
+  process.stdout.write("Visit https://example.com/login?code=secret-code\nPaste code here > ");
+  createInterface({ input: process.stdin }).once("line", (code) => {
+    console.log("secret-answer");
+    // It can have stored something before it fails.
+    writeFileSync(database, "secret-login\n");
+    process.exit(code.startsWith("yes") ? 0 : 1);
+  });
+}
+
+// The settings are for a server of its own. The one in the background is that of the user.
+function isStandalone() {
+  const options = args.includes("--") ? args.slice(0, args.indexOf("--")) : args;
+  return options.includes("--standalone");
+}
+
+// The conversations are in the database with the logins. Without one, it keeps none.
+function converse() {
+  const own = isStandalone() && process.env.OPENCODE_DB;
+  note("homes", own || "default");
+  const data = process.env.XDG_DATA_HOME || join(process.env.HOME, ".local/share");
+  const database = own || join(data, "opencode/opencode.db");
+  if (existsSync(database)) appendFileSync(database, `said ${args.at(-1)}\n`);
 }
 
 async function shell(command) {
@@ -47,12 +104,12 @@ function plugins() {
   const user = join(process.env.XDG_CONFIG_HOME || join(process.env.HOME, ".config"), "opencode");
   const file = join(user, "opencode.json");
   const settings = [existsSync(file) ? readFileSync(file, "utf8") : "{}"];
-  const options = args.includes("--") ? args.slice(0, args.indexOf("--")) : args;
-  if (options.includes("--standalone")) settings.push(process.env.OPENCODE_CONFIG_CONTENT || "{}");
+  if (isStandalone()) settings.push(process.env.OPENCODE_CONFIG_CONTENT || "{}");
   return settings.flatMap((text) => JSON.parse(text).plugins ?? []);
 }
 
 async function run() {
+  converse();
   const hooks = [];
   const ctx = {
     tool: {

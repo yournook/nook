@@ -38,6 +38,8 @@ fn homes_share_no_login_no_conversation_and_nothing_about_the_account() {
         // Codex
         "auth.json",
         "archived_sessions",
+        // OpenCode
+        "opencode.db",
     ];
     let mut names = Vec::new();
     for kind in Kind::all() {
@@ -51,7 +53,22 @@ fn homes_share_no_login_no_conversation_and_nothing_about_the_account() {
         assert_eq!(login.variables().next(), Some(login.home));
         assert_eq!(login.variables().count(), login.deciding.len() + 1);
     }
-    assert_eq!(names, ["claude-code", "codex"]);
+    assert_eq!(names, ["claude-code", "codex", "opencode"]);
+}
+
+#[test]
+fn the_agents_that_sign_out_themselves_work_with_every_argument_and_version() {
+    for (name, args) in [
+        ("claude-code", &["auth", "logout"][..]),
+        ("codex", &["logout"]),
+    ] {
+        let login = name.parse::<Kind>().unwrap().login().unwrap();
+        assert!(login.signs_out(), "{name}");
+        assert_eq!(login.sign_out.args(), args);
+        assert_eq!(login.sign_out.server(), None);
+        assert_eq!((login.check_args)(&[]), Ok(()));
+        assert!(login.check_version.is_none() && login.file.is_none());
+    }
 }
 
 #[test]

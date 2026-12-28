@@ -1,5 +1,7 @@
 //! The accounts without a daemon, with a fake agent that signs in and out.
 
+mod opencode;
+
 use std::collections::BTreeMap;
 use std::fs;
 use std::os::unix::fs::{PermissionsExt, symlink};
@@ -16,7 +18,7 @@ use tokio::time::{advance, pause, resume, timeout};
 
 use super::event::AccountUsed;
 use super::file::Unfinished;
-use super::sign_in::SigningIn;
+use super::sign_in::{SignIn, SigningIn};
 use super::{
     AccountId, AccountKey, AccountName, AccountReport, Accounts, DEFAULT, Home, Obstacle, Override,
     Purpose, QUESTION_POLL, Script, Wanted,
@@ -446,18 +448,6 @@ async fn a_daemon_that_stops_leaves_the_sign_in_to_the_next_one() {
     assert_eq!(next.names(), ["default*"]);
 }
 
-#[tokio::test]
-async fn a_kind_whose_login_nobody_knows_gets_no_account() {
-    let fixture = Fixture::new();
-    let kind = "opencode".parse().unwrap();
-    let begun = fixture
-        .accounts
-        .sign_in(kind, name("work"), TerminalSize::DEFAULT);
-    let error = text(&begun.unwrap_err());
-    assert!(error.contains("more than one login"), "{error}");
-    assert!(!fixture.nook.accounts_file().exists());
-}
-
 /// Writes the fake agent also to `command` in a directory `dir` of its own, where it writes down
 /// how it was started, and returns its path.
 fn another_agent(fixture: &Fixture, dir: &str, command: &str) -> String {
@@ -851,10 +841,6 @@ async fn a_file_that_cannot_be_read_stops_new_agents_and_the_clients_know_why() 
     assert_eq!(fs::read_to_string(&file).unwrap(), "account = 7");
     let fixture = fixture.again();
     assert_eq!(fixture.names(), [""; 0]);
-    assert!(
-        fixture.accounts.may_have_news(),
-        "somebody may have repaired it"
-    );
 
     fs::write(&file, good).unwrap();
     assert_eq!(fixture.accounts.look_again().unwrap().problem, None);
@@ -1240,7 +1226,6 @@ async fn what_is_left_over_can_only_be_removed_and_goes_although_nobody_can_sign
         fixture.mark("stays");
         let fixture = fixture.again();
         assert_eq!(fixture.names(), ["default*", "work?"]);
-        assert!(!fixture.accounts.may_have_news(), "there is no choice");
         let why = "adding or removing the account \"work\" did not come to its end; it can only \
                    be removed";
         for refused in [

@@ -368,6 +368,7 @@ impl Daemon {
             accounts: self.scheduler.accounts().clone(),
         };
         metering.spawn(Arc::clone(self.engine.meter()).run_all(asker));
+        metering.spawn(self.scheduler.clone().look_again_when_projects_change());
         let (terminate, interrupt) = &mut self.signals;
         // Dropping the set aborts the connections that are still open.
         let mut connections = JoinSet::new();

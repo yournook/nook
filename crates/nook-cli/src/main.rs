@@ -76,7 +76,7 @@ enum Command {
         #[command(subcommand)]
         action: issue::IssueCommand,
     },
-    /// Manage the accounts with which Claude Code and Codex work.
+    /// Manage the accounts with which the agents work.
     Account {
         #[command(subcommand)]
         action: account::AccountCommand,

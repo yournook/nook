@@ -59,7 +59,7 @@ q click: bottom Done { text: "Opening issue #52 in the browser.", since: None };
   wheel: 
 r click: menu None; number Some(Asked(TaskId(18), 52))
   wheel: 
-s click: menu None; usage true
+s click: menu None; usage true; asks for ["RefreshUsage"]
   wheel: 
 t click: bottom Leave(Q); menu None
   wheel: 

@@ -52,6 +52,7 @@ pub(super) fn sample_accounts() -> AccountList {
         accounts: vec![default, sample_report()],
         overrides: vec![of(None), of(Some(projects()))],
         scripts: vec![script],
+        without_usage: vec![kind],
         problem: Some("the file is not there".to_owned()),
     }
 }

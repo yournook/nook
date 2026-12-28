@@ -835,6 +835,11 @@ async fn find<'a, T, L: Future<Output = Result<T, Error>>>(
     let (taken, account) = take_account(supervisor, run, cancel.as_mut()).await;
     let opened = async {
         let account = account?;
+        if let Some(account) = &account {
+            let dir = &task.worktree;
+            let checked = account.check(&agent.command, args, run.environment, dir);
+            unless_stopped(supervisor, cancel.as_mut(), checked).await?;
+        }
         if agent.kind.is_none_or(|kind| kind.hook().is_none()) {
             return Ok((account, None));
         }

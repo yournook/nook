@@ -75,5 +75,5 @@ y click: form Some(Act(Reject, TaskId(18)))
   wheel: 
 z click: bottom Message("Starting a conversation about task 18."); asks for ["Talk"]
   wheel: 
-A click: usage true
+A click: usage true; asks for ["RefreshUsage"]
   wheel: 

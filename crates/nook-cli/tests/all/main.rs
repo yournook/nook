@@ -8,6 +8,8 @@
 
 #[path = "../account.rs"]
 mod account;
+#[path = "../account_opencode.rs"]
+mod account_opencode;
 #[path = "../act.rs"]
 mod act;
 #[path = "../after.rs"]

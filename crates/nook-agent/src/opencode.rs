@@ -2,6 +2,7 @@
 //! has tried with it.
 
 mod hook;
+mod login;
 
 use std::collections::BTreeMap;
 use std::ffi::OsStr;
@@ -9,7 +10,7 @@ use std::path::Path;
 
 use serde_json::{Map, Value};
 
-use crate::{Adapter, Hook, Sandbox, Start, StartContext};
+use crate::{Adapter, Hook, Login, Sandbox, Start, StartContext};
 
 const TEMPLATE: &str = include_str!("opencode/template.toml");
 
@@ -17,9 +18,6 @@ const PLUGIN: &str = include_str!("opencode/plugin.js");
 
 /// `OpenCode` loads a plugin only from a directory, in which it looks for this name.
 const PLUGIN_FILE: &str = "index.js";
-
-/// Runs the tools in a server that belongs to the process group of the agent.
-const STANDALONE: &str = "--standalone";
 
 /// Settings as JSON, which `OpenCode` adds to those in the files of the user and the project.
 const SETTINGS: &str = "OPENCODE_CONFIG_CONTENT";
@@ -57,14 +55,7 @@ impl Adapter for OpenCode {
     }
 
     fn start(&self, context: &StartContext<'_>) -> Result<Start, String> {
-        let mut options = context.args.iter().take_while(|&arg| arg != "--");
-        if !options.any(|arg| arg == STANDALONE) {
-            return Err(format!(
-                "`{STANDALONE}` is missing in its args: without it, a server in the background \
-                 can run its tools, where Nook can neither refuse nor stop them. Add \
-                 \"{STANDALONE}\" to its args and its interactive_args"
-            ));
-        }
+        login::check_args(context.args)?;
         let plugin = PLUGIN
             .replace("{nook}", &quoted(context.nook)?)
             .replace("{worktree}", &quoted(context.worktree)?);
@@ -78,6 +69,10 @@ impl Adapter for OpenCode {
             if_unheard: Some(IF_UNHEARD.to_owned()),
             ..Start::unchanged(context.args)
         })
+    }
+
+    fn login(&self) -> Option<&'static Login> {
+        Some(&login::LOGIN)
     }
 
     fn hook(&self) -> Option<Hook> {

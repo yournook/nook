@@ -1664,6 +1664,51 @@ commands, a hook that does nothing, and a hook that makes one HTTP request to a
 local server, gave no difference above the noise: about 20 ms per tool in each
 case. **tried**, one machine, a rough figure.
 
+### 4.10 More than one login
+
+Found on 2026-12-28. **Nobody had real logins of OpenCode for this.** What is marked
+**tried** used `opencode` 2.6.7 on macOS with an empty home, made-up keys, and a fake
+model server.
+
+- `opencode auth login [provider] [--method <id>]` adds a saved login, and the newest one
+  of a provider becomes active. `auth switch <provider> <label or ID>` chooses another
+  one, and `auth logout <provider> <label or ID>` removes one. **docs**
+  (https://opencode.ai/docs/cli/providers), source
+  (`cli/src/commands/handlers/auth/`). So there is no way to sign out of everything
+  without a question.
+- The choice is made for each provider and holds for the whole database: it is the column
+  `active` of the table `credential`. **source** (`core/src/credential.ts`). A switch
+  also changes what OpenCode uses in the terminal of the user. An option that chooses a
+  login for one run was **not found**.
+- The logins and the sessions are in one SQLite database,
+  `$XDG_DATA_HOME/opencode/opencode.db`. "`XDG_DATA_HOME`, the release channel, and
+  `OPENCODE_DB` can change it." **docs**.
+- **`OPENCODE_DB=<file>` moves only the database.** The configuration, the cache, the
+  state, and the log stay where they are. **tried**. Every command of the agent inherits
+  the variable, as it would inherit `XDG_DATA_HOME`, which other tools read too.
+- With `--standalone`, the same session ID in two databases was two conversations, and a
+  second run with the first database went on with its conversation. **tried**.
+- A saved login comes before a key in the environment, such as `ANTHROPIC_API_KEY`.
+  **docs**, source (`core/src/integration.ts`, `resolveConnections`).
+- `auth login --method key` asks for the key on a terminal, and refuses `--answer key=…`.
+  **tried**.
+- OpenCode 1 has one login for each provider, in `$XDG_DATA_HOME/opencode/auth.json`.
+  `OPENCODE_AUTH_CONTENT` replaces that file for one run, but then the login itself is in
+  the environment. **source**.
+
+What Nook does with this: an account is a database of its own, named with `OPENCODE_DB`. A
+run has `--standalone`, so that no server with another database takes it. A sign-in also gets
+an `XDG_STATE_HOME` of its own, because a client finds the server in the background through
+`service.json` there (section 4.5), and `opencode service stop` with the same variables
+follows it, if that file is there.
+
+**Not tried:** a sign-in with `OPENCODE_DB` and another `XDG_STATE_HOME`, so whether it
+keeps to both; what `opencode --version` prints exactly; `service stop` with a `service.json`
+whose server is gone; how long a new server takes to write that file, before which Nook does
+not know of the server; whether a new database takes over the `auth.json` of OpenCode 1; a server with a fixed port
+in the `service.json` of the user; whether the hook `shell.create.before` of a plugin could
+take `OPENCODE_DB` away from the commands of the agent; and everything with a real login.
+
 ## 5. How herdr and Orca do it
 
 Both were read, not run.
@@ -1842,4 +1887,5 @@ These follow from the results above. They are not decisions of those issues.
   sandbox.
 - OpenCode: real answers of Anthropic and OpenAI at a limit, MCP tools, an answer
   to `permission.asked` from a plugin or the server, the interactive program of
-  2.6.7 (but see section 4.6 for resuming), and the shell commands of the user in 2.6.7.
+  2.6.7 (but see section 4.6 for resuming), the shell commands of the user in 2.6.7, and
+  several logins: what the end of section 4.10 names.

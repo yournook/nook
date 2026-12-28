@@ -843,7 +843,7 @@ fn a_run_has_an_account_once_its_agent_has_started_if_its_kind_has_any() {
         (kind("codex"), "codex", true),
         // It is known by its command.
         (None, "claude", true),
-        (kind("opencode"), "opencode", false),
+        (kind("opencode"), "opencode", true),
         (None, "wrapper", false),
     ] {
         let expected = has_one.then(|| "default".to_owned());

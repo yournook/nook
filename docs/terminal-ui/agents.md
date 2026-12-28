@@ -128,6 +128,7 @@ interactive_args = ["--standalone"]
 - **A conversation starts only without a prompt.** Nobody has tried how the interactive program takes the first one, and Nook does not guess. So `nook run --interactive` works, and you type the prompt yourself. With a text it is refused, and so is a conversation about a task that has run already, because Nook tells the agent there why the task stopped. If you know the argument, add it with `{prompt}` to `interactive_args`, and both work.
 - **Without a provider, OpenCode does not use its free hosted models.** They would get your prompt and the output of commands. Nook sets `OPENCODE_DISABLE_FREE_MODELS=1` for this, unless you have set that variable yourself.
 - **Nook does not show how much of your plan is used.**
+- **It can have [several accounts](accounts.md#opencode).** Nobody has tried that with real logins.
 - **Its tasks cannot be resumed, only [retried](../resume.md).** If the record of a conversation is gone, OpenCode starts a new one and says nothing, so the agent would not know what your text is about. Nook does not do that. A retry gives the agent what you asked for before, and your new text.
 
 **Not tried with a real model.** Nook was tested with a program that behaves as [these findings](../agent-behavior.md#4-opencode-267) say. They come from the source of OpenCode 2.6.7 (commit `e78283a2`), and from runs of it with a fake model. So these are open:

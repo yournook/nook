@@ -1,16 +1,28 @@
+use std::fs::{self, OpenOptions};
+use std::os::unix::fs::OpenOptionsExt;
 use std::pin::pin;
 use std::process::Stdio;
+use std::sync::Arc;
 use std::task::{Context, Waker};
+use std::time::Duration;
 
-use nook_test_support::run_until_stopped;
+use nook_test_support::{TempHome, TestRepo, run_until_stopped, wait_until};
+use rustix::fs::OFlags;
 use tokio::process::Command;
+use tokio::spawn;
+use tokio::task::spawn_blocking;
+use tokio::time::{advance, pause, resume, timeout};
 
 use super::Engine;
 use crate::launch::Output;
+use crate::paths::NookDir;
 use crate::peer::Peer;
 use crate::project::ProjectName;
 use crate::protocol::{Reply, Request, Response};
+use crate::scheduler::Scheduler;
 use crate::task::TaskId;
+
+const LONG: Duration = Duration::from_secs(30);
 
 #[test]
 fn everything_is_answered_once_no_request_is_left() {
@@ -30,6 +42,107 @@ fn everything_is_answered_once_no_request_is_left() {
 async fn ping_returns_pong_without_a_socket() {
     let reply = Engine::idle().handle(Request::Ping, Peer::own()).await;
     assert!(matches!(reply, Reply::One(Response::Pong)), "{reply:?}");
+}
+
+/// Who has only one account of each kind reads "no agent can work" otherwise, although nobody knows
+/// that of `OpenCode`.
+#[tokio::test]
+async fn who_watches_the_usage_learns_which_agents_cannot_tell_theirs() {
+    let home = TempHome::new();
+    add_project_with_opencode(&home);
+    let engine = engine_of(&home);
+
+    let reply = engine.handle(Request::WatchUsage, Peer::own()).await;
+
+    let Reply::Usage(mut watcher) = reply else {
+        panic!("{reply:?}");
+    };
+    // On a busy machine, the look can take longer than the client waits.
+    let hears = async {
+        loop {
+            let (_, accounts) = watcher.next().await;
+            if !accounts.without_usage.is_empty() {
+                return accounts.without_usage;
+            }
+        }
+    };
+    let without_usage = timeout(LONG, hears).await.unwrap();
+    assert_eq!(without_usage, ["opencode".parse().unwrap()]);
+}
+
+/// The project `app`, whose agent cannot tell its usage.
+fn add_project_with_opencode(home: &TempHome) {
+    let repo = TestRepo::init(home.path().join("repo"));
+    repo.write_nook_toml(
+        "[[agent]]\nname = \"a\"\nkind = \"opencode\"\ncommand = \"opencode\"\n\
+         args = [\"{prompt}\"]\n[[gate]]\nname = \"test\"\ncommand = \"true\"\n",
+    );
+    repo.commit("initial commit");
+    home.register_project("app", repo.path());
+}
+
+fn engine_of(home: &TempHome) -> Engine {
+    let environment = std::iter::empty::<(&str, &str)>().collect();
+    let nook = NookDir::new(home.nook_dir());
+    Engine::new(Scheduler::new(nook, Arc::default(), environment))
+}
+
+/// The settings are a pipe, so that reading them waits as on a disk that does not answer.
+#[tokio::test]
+async fn settings_that_cannot_be_read_for_long_keep_the_usage_from_nobody() {
+    let home = TempHome::new();
+    add_project_with_opencode(&home);
+    let engine = Arc::new(engine_of(&home));
+    let settings = NookDir::new(home.nook_dir()).config_file();
+    let mut mkfifo = std::process::Command::new("mkfifo");
+    let made = crate::spawn::output(mkfifo.arg(&settings)).unwrap();
+    assert!(made.status.success());
+    let asks = Arc::clone(&engine);
+    let asked = spawn(async move { asks.handle(Request::WatchUsage, Peer::own()).await });
+    let pipe = settings.clone();
+    let hangs = spawn_blocking(move || {
+        wait_until(LONG, || {
+            // Without a reader, this fails instead of waiting for one.
+            let nonblocking = OFlags::NONBLOCK.bits().cast_signed();
+            let mut options = OpenOptions::new();
+            options.write(true).custom_flags(nonblocking).open(&pipe)
+        })
+    });
+    let pipe = hangs.await.unwrap();
+
+    pause();
+    advance(Duration::from_secs(2)).await;
+    resume();
+    let reply = timeout(LONG, asked).await;
+
+    // The look goes on, and the client hears of it.
+    fs::remove_file(&settings).unwrap();
+    drop(pipe);
+    let Reply::Usage(mut watcher) = reply.unwrap().unwrap() else {
+        panic!("it is no answer to that");
+    };
+    let hears = async { while watcher.next().await.1.without_usage.is_empty() {} };
+    timeout(LONG, hears).await.unwrap();
+}
+
+#[tokio::test]
+async fn a_project_that_comes_later_counts_without_anybody_asking() {
+    let home = TempHome::new();
+    let engine = engine_of(&home);
+    let scheduler = engine.scheduler.clone();
+    let mut accounts = scheduler.accounts().watch();
+    let comes = async {
+        add_project_with_opencode(&home);
+        engine.handle(Request::RefreshProjects, Peer::own()).await;
+        let counts = accounts.wait_for(|list| !list.without_usage.is_empty());
+        timeout(LONG, counts).await.unwrap().unwrap();
+    };
+    tokio::select! {
+        // It is to follow the projects before one comes.
+        biased;
+        () = scheduler.clone().look_again_when_projects_change() => panic!("it ended"),
+        () = comes => {}
+    }
 }
 
 /// Whether `engine` refuses `request` from `peer` because an agent asks.

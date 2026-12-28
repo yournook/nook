@@ -69,5 +69,5 @@ v click: details of 18; pane List; item None; text from None
   wheel: 
 w click: form Some(Act(Approve, TaskId(18)))
   wheel: 
-x click: usage true
+x click: usage true; asks for ["RefreshUsage"]
   wheel: 

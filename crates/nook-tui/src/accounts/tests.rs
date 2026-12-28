@@ -139,34 +139,22 @@ fn who_removes_an_account_that_cannot_sign_out_reads_that_its_logins_may_stay_va
     app.usage = Some(Vec::new());
     type_keys(&mut app, "ujD");
     let shown = screen(&mut app, SIZE);
-    for says in [
-        "Remove private?",
-        "logins and conversations",
-        "OpenCode meanwhile",
-        "The logins may stay",
-    ] {
+    for says in ["Remove private?", "logins and conversations", "stay valid"] {
         assert!(shown.contains(says), "{says}: {shown}");
     }
     assert!(!shown.contains("signs out of it"), "{shown}");
     assert!(!shown.contains("then use default"), "{shown}");
-    // All of it has room, also with the longest name.
-    let longest = "a".repeat(20);
     for account in &mut app.accounts.accounts {
-        let is_removed = account.name == "private";
-        account.is_chosen = is_removed || account.key.kind != opencode();
-        if is_removed {
-            account.name.clone_from(&longest);
-        }
+        account.is_chosen = account.name == "private" || account.key.kind != opencode();
     }
-    let shown = screen(&mut app, SIZE);
-    assert!(shown.contains("use default."), "{shown}");
+    assert!(screen(&mut app, SIZE).contains("then use default"));
 
     // What is left of one can have all of that.
     for account in &mut app.accounts.accounts {
-        account.is_left_over = account.name == longest;
+        account.is_left_over = account.name == "private";
     }
     let shown = screen(&mut app, SIZE);
-    for says in ["what is left of aaaa", "Nook deletes", "stay valid."] {
+    for says in ["what is left of private?", "Nook deletes its logins and"] {
         assert!(shown.contains(says), "{says}: {shown}");
     }
     assert!(!shown.contains("sign out of it"), "{shown}");

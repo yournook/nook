@@ -963,7 +963,9 @@ async fn a_change_that_was_made_is_no_failure_if_the_projects_cannot_be_read() {
 
     fixture.accounts.choose(key).unwrap();
 
-    assert_eq!(fixture.accounts.after_change().chosen(claude()), key);
+    fixture.accounts.look_again_in_time().await.unwrap_err();
+    let list = fixture.accounts.after_change().await;
+    assert_eq!(list.chosen(claude()), key);
 }
 
 #[tokio::test]

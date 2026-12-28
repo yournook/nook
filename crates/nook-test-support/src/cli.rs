@@ -229,6 +229,16 @@ impl FakeCli {
         fs::write(self.dir.join("refuses"), command).expect("the file should be written");
     }
 
+    /// Makes it refuse every hook of a plugin for the environment of commands. Only
+    /// [`Cli::OpenCode`] has one.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the file cannot be written.
+    pub fn will_take_no_shell_hook(&self) {
+        fs::write(self.dir.join("has-no-shell-hook"), "").expect("the file should be written");
+    }
+
     /// Makes it print `version` when it is asked for that. Only [`Cli::OpenCode`] does so.
     ///
     /// # Panics
@@ -344,6 +354,7 @@ impl FakeCli {
                 args: &[],
                 sandbox: None,
                 environment: &BTreeMap::new(),
+                of_user: None,
                 temporary: None,
                 worktree: home,
                 reads: &[],

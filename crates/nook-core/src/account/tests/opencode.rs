@@ -593,22 +593,43 @@ fn the_list_names_a_kind_that_a_project_uses_and_that_cannot_tell_its_usage() {
 
 /// The settings are a pipe, so that the first look waits in the middle of reading them.
 #[tokio::test]
-async fn a_look_that_a_disk_has_held_up_does_not_replace_what_a_later_one_saw() {
+async fn who_asks_while_a_disk_does_not_answer_blocks_no_thread_and_hears_of_it_later() {
     let fixture = Fixture::new();
-    fixture.register("web", "opencode", "opencode", "");
+    fixture.register("app", "claude-code", "claude", "");
     let settings = fixture.nook.config_file();
     let made = crate::spawn::output(Command::new("mkfifo").arg(&settings)).unwrap();
     assert!(made.status.success());
-    let accounts = fixture.accounts.clone();
-    let first = spawn_blocking(move || accounts.look_again());
-    let pipe = while_read(&fixture).await;
+    // Each thread that looks has them too.
+    let holders = || Arc::strong_count(&fixture.accounts.0);
+    let before = holders();
+    let ask = || fixture.accounts.look_again_in_time();
+    let meanwhile = async {
+        let pipe = while_read(&fixture).await;
+        // The look that hangs does not know this project.
+        fixture.register("web", "opencode", "opencode", "");
+        let time_passes = async {
+            pause();
+            advance(LOOK_LIMIT).await;
+            resume();
+        };
+        let (second, third, ()) = tokio::join!(ask(), ask(), time_passes);
+        (pipe, [second, third])
+    };
 
-    // The project goes, and then the disk answers.
+    let both = async { tokio::join!(ask(), meanwhile) };
+    let (first, (pipe, later)) = timeout(LONG, both).await.unwrap();
+
+    for list in later.into_iter().chain([first]) {
+        assert_eq!(list.unwrap().without_usage, []);
+    }
+    wait_until(LONG, || match holders() - before {
+        1 => Ok(()),
+        looking => Err(looking),
+    });
+    // The disk answers. Nobody asks again.
+    let mut list = fixture.accounts.watch();
     fs::remove_file(&settings).unwrap();
-    fs::remove_file(fixture.nook.root().join("projects.toml")).unwrap();
-    assert_eq!(fixture.accounts.look_again().unwrap().without_usage, []);
     drop(pipe);
-
-    assert_eq!(first.await.unwrap().unwrap().without_usage, []);
-    assert_eq!(fixture.accounts.watch().borrow().without_usage, []);
+    let seen = list.wait_for(|list| list.without_usage == [opencode()]);
+    timeout(LONG, seen).await.unwrap().unwrap();
 }

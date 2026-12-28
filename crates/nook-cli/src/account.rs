@@ -176,8 +176,7 @@ fn removal(account: &AccountReport, without_sign_out: bool) -> String {
     let kind = account.key.kind;
     let signs_out = if kind.login().is_some_and(|login| login.sign_out.is_none()) {
         "Nook deletes its logins and conversations, but cannot sign out, so the logins may stay \
-         valid at the providers. What you did in OpenCode meanwhile can be in this account and \
-         goes with it."
+         valid at the providers."
     } else if without_sign_out {
         "Its login may stay valid, because nobody signs out."
     } else if account.is_left_over {

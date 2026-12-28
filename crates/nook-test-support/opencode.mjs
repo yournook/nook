@@ -81,11 +81,14 @@ function converse() {
   if (existsSync(database)) appendFileSync(database, `said ${args.at(-1)}\n`);
 }
 
-async function shell(command) {
+async function shell(command, hooks) {
+  const call = { command, cwd: process.cwd(), shell: "/bin/sh", env: { ...process.env } };
+  for (const hook of hooks) await hook(call);
   let helper;
   try {
-    helper = spawn(process.execPath, [process.argv[1], dir, "pty", command], {
+    helper = spawn(process.execPath, [process.argv[1], dir, "pty", call.command], {
       detached: true,
+      env: call.env,
       stdio: ["pipe", "ignore", "ignore"],
     });
   } catch (error) {
@@ -110,10 +113,17 @@ function plugins() {
 async function run() {
   converse();
   const hooks = [];
+  const shellHooks = [];
   const ctx = {
     tool: {
       hook: async (name, hook) => {
         if (name === "execute.before") hooks.push(hook);
+      },
+    },
+    shell: {
+      hook: async (name, hook) => {
+        if (existsSync(join(dir, "has-no-shell-hook"))) throw new Error("it is not there");
+        if (name === "create.before") shellHooks.push(hook);
       },
     },
   };
@@ -137,7 +147,7 @@ async function run() {
       refusal = error.message;
     }
     results.push([name, refusal]);
-    if (refusal === null && tool === "shell") await shell(input.command);
+    if (refusal === null && tool === "shell") await shell(input.command, shellHooks);
   }
   // The file gets its name once it is whole, because a test may read it at any moment.
   const file = join(dir, "results.json");

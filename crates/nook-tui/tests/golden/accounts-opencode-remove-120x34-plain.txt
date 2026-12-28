@@ -1,16 +1,17 @@
  nook app  ? help                                                           6 need you  4/4 running  1 queued  3 closed
                      │
   Projects           │ Queued         1   Working         4   Needs you               6   Ready                      2
-                     │ ───╭─ Usage and accounts ──────────────────────────────────────── ✕ ─╮─────────────────────────
-▌ 1 app              │╭─ ·│ Claude Code                                      updated 0s ago │ 11 ──────────────── 5h ─╮
-▌   ?6  ▸4  ·1  ✓2   ││ Up│   ● default  ! limit until 11:41  week   61% 1d8h               │e the new logger in the… │
-                     ││ wa│       5 hours          ▓▓▓▓▓▓▓▓▓▓▓▓▓▓ ! 100%  11:41             │ery check passed         │
-                     │╰───│       week             ▓▓▓▓▓▓▓▓▓░░░░░    61%  Sat 16:00         │gent ✓gates -you ·PR ────╯
-                     │    │       week (Fable)     ░░░░░░░░░░░░░░     0%  Sat 16:00         │
-                     │    │       credits          off                                      │ 10 ──────────────── 1d ─╮
-                     │    │     + add an account                                            │move the unused feature… │
-                     │    │                                                                 │ery check passed         │
-                     │    │ Codex                                            updated 0s ago │gent ✓gates -you ·PR ────╯
+                     │ ────────────────   ─────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────────────
+▌ 1 app              │╭─ ·╭─ Usage and accounts ──────────────────────────────────────── ✕ ─╮ 11 ──────────────── 5h ─╮
+▌   ?6  ▸4  ·1  ✓2   ││ Up│ Claude Code                                      updated 0s ago │e the new logger in the… │
+                     ││ wa│   ● default  ! limit until 11:41  week   61% 1d8h               │ery check passed         │
+                     │╰───│       5 hours          ▓▓▓▓▓▓▓▓▓▓▓▓▓▓ ! 100%  11:41             │gent ✓gates -you ·PR ────╯
+                     │    │       week             ▓▓▓▓▓▓▓▓▓░░░░░    61%  Sat 16:00         │
+                     │    │       week (Fable)     ░░░░░░░░░░░░░░     0%  Sat 16:00         │ 10 ──────────────── 1d ─╮
+                     │    │       credits          off                                      │move the unused feature… │
+                     │    │     + add an account                                            │ery check passed         │
+                     │    │                                                                 │gent ✓gates -you ·PR ────╯
+                     │    │ Codex                                            updated 0s ago │
                      │    │   ● default  5h   30% 2h10m     week   12% 4d3h                 │
                      │    │       5 hours          ▓▓▓▓▓░░░░░░░░░    30%  10:10             │
                      │    │       week             ▓▓░░░░░░░░░░░░    12%  Tue 11:00         │
@@ -22,9 +23,8 @@
                      │    │     + add an account                                            │
                      │    │ No agent of Claude Code can work until 11:41.                   │
                      │    │                                                                 │
-                     │    │ Remove private? Nook deletes its logins and conversations, and  │
-                     │    │ maybe what you did in OpenCode meanwhile. The logins may stay   │
-                     │╭─ t│ valid.                                                          │──────────────────────────╮
+                     │    │ Remove private? Nook deletes its logins and conversations, but  │
+                     │╭─ t│ cannot sign out, so the logins may stay valid at the providers. │──────────────────────────╮
                      ││ ● │                                                                 │                          │
                      ││ ● │  enter remove   esc back                                        │ck                     …  │
                      ││ ga╰─────────────────────────────────────────────────────────────────╯      3 commits, 6 files  │
@@ -62,26 +62,19 @@
 2:90-94 bold
 2:117-117 bold
 3:21-21 dim
-3:23-25 dim
-3:26-27 bold
-3:29-33 bold
-3:35-37 bold
-3:39-46 bold
-3:48-87 bold
-3:89-89 bold
-3:91-92 bold
+3:23-38 dim
 4:0-0 dim
 4:2-2 dim
 4:4-6 bold
 4:21-23 dim
 4:25-25 bold | dim
-4:26-26 bold
-4:28-33 bold
-4:35-38 bold
-4:77-83 dim
-4:85-86 dim
-4:88-90 dim
-4:92-92 bold
+4:26-27 bold
+4:29-33 bold
+4:35-37 bold
+4:39-46 bold
+4:48-87 bold
+4:89-89 bold
+4:91-92 bold
 4:94-95 dim
 4:97-112 dim
 4:114-115 dim
@@ -93,21 +86,23 @@
 5:12-13 dim
 5:21-22 dim
 5:26-26 bold
-5:41-41 bold
-5:43-47 bold
-5:49-53 bold
-5:55-59 bold
-5:62-65 dim
-5:69-71 dim
-5:73-76 dim
+5:28-33 bold
+5:35-38 bold
+5:77-83 dim
+5:85-86 dim
+5:88-90 dim
 5:92-92 bold
 5:118-118 dim
 6:21-22 dim
 6:24-25 dim
 6:26-26 bold
-6:66-66 bold
-6:68-71 bold
-6:74-78 dim
+6:41-41 bold
+6:43-47 bold
+6:49-53 bold
+6:55-59 bold
+6:62-65 dim
+6:69-71 dim
+6:73-76 dim
 6:92-92 bold
 6:93-95 dim
 6:97-101 dim
@@ -115,22 +110,24 @@
 6:118-118 dim
 7:21-25 dim
 7:26-26 bold
-7:60-64 dim
-7:74-76 dim
-7:78-82 dim
+7:66-66 bold
+7:68-71 bold
+7:74-78 dim
 7:92-92 bold
 7:105-108 dim
 7:110-112 dim
 7:114-118 dim
 8:21-21 dim
 8:26-26 bold
-8:51-64 dim
+8:60-64 dim
 8:74-76 dim
 8:78-82 dim
 8:92-92 bold
 9:21-21 dim
 9:26-26 bold
-9:51-53 dim
+9:51-64 dim
+9:74-76 dim
+9:78-82 dim
 9:92-92 bold
 9:94-95 dim
 9:97-112 dim
@@ -138,14 +135,15 @@
 9:117-118 dim
 10:21-21 dim
 10:26-26 bold
-10:32-32 dim
-10:34-36 dim
-10:38-39 dim
-10:41-47 dim
+10:51-53 dim
 10:92-92 bold
 10:118-118 dim
 11:21-21 dim
 11:26-26 bold
+11:32-32 dim
+11:34-36 dim
+11:38-39 dim
+11:41-47 dim
 11:92-92 bold
 11:93-95 dim
 11:97-101 dim
@@ -153,112 +151,112 @@
 11:118-118 dim
 12:21-21 dim
 12:26-26 bold
-12:28-32 bold
-12:77-83 dim
-12:85-86 dim
-12:88-90 dim
 12:92-92 bold
 12:105-108 dim
 12:110-112 dim
 12:114-118 dim
 13:21-21 dim
 13:26-26 bold
-13:41-42 dim
-13:46-48 dim
-13:50-54 dim
-13:60-63 dim
-13:67-69 dim
-13:71-74 dim
+13:28-32 bold
+13:77-83 dim
+13:85-86 dim
+13:88-90 dim
 13:92-92 bold
 14:21-21 dim
 14:26-26 bold
-14:56-64 dim
-14:74-78 dim
+14:41-42 dim
+14:46-48 dim
+14:50-54 dim
+14:60-63 dim
+14:67-69 dim
+14:71-74 dim
 14:92-92 bold
 15:21-21 dim
 15:26-26 bold
-15:53-64 dim
-15:74-76 dim
-15:78-82 dim
+15:56-64 dim
+15:74-78 dim
 15:92-92 bold
 16:21-21 dim
 16:26-26 bold
-16:32-32 dim
-16:34-36 dim
-16:38-39 dim
-16:41-47 dim
+16:53-64 dim
+16:74-76 dim
+16:78-82 dim
 16:92-92 bold
 17:21-21 dim
 17:26-26 bold
+17:32-32 dim
+17:34-36 dim
+17:38-39 dim
+17:41-47 dim
 17:92-92 bold
 18:21-21 dim
 18:26-26 bold
-18:28-35 bold
-18:63-66 dim
-18:68-71 dim
-18:73-75 dim
-18:77-80 dim
-18:82-84 dim
-18:86-90 dim
 18:92-92 bold
 19:21-21 dim
 19:26-26 bold
+19:28-35 bold
+19:63-66 dim
+19:68-71 dim
+19:73-75 dim
+19:77-80 dim
+19:82-84 dim
+19:86-90 dim
 19:92-92 bold
 20:21-21 dim
 20:26-26 bold
-20:28-28 bold
 20:92-92 bold
 21:21-21 dim
 21:26-26 bold
-21:32-32 dim
-21:34-36 dim
-21:38-39 dim
-21:41-47 dim
+21:28-28 bold
 21:92-92 bold
 22:21-21 dim
 22:26-26 bold
-22:28-29 bold
-22:31-35 bold
-22:37-38 bold
-22:40-45 bold
-22:47-50 bold
-22:52-54 bold
-22:56-59 bold
-22:61-65 bold
-22:67-72 bold
+22:32-32 dim
+22:34-36 dim
+22:38-39 dim
+22:41-47 dim
 22:92-92 bold
 23:21-21 dim
 23:26-26 bold
+23:28-29 bold
+23:31-35 bold
+23:37-38 bold
+23:40-45 bold
+23:47-50 bold
+23:52-54 bold
+23:56-59 bold
+23:61-65 bold
+23:67-72 bold
 23:92-92 bold
 24:21-21 dim
 24:26-26 bold
-24:28-33 bold
-24:35-42 bold
-24:44-47 bold
-24:49-55 bold
-24:57-59 bold
-24:61-66 bold
-24:68-70 bold
-24:72-85 bold
-24:87-89 bold
 24:92-92 bold
 25:21-21 dim
 25:26-26 bold
-25:28-32 bold
-25:34-37 bold
-25:39-41 bold
-25:43-45 bold
-25:47-48 bold
-25:50-57 bold
-25:59-68 bold
-25:70-72 bold
-25:74-79 bold
-25:81-83 bold
-25:85-88 bold
+25:28-33 bold
+25:35-42 bold
+25:44-47 bold
+25:49-55 bold
+25:57-59 bold
+25:61-66 bold
+25:68-70 bold
+25:72-85 bold
+25:87-89 bold
 25:92-92 bold
 26:21-21 dim
 26:25-26 bold
 26:28-33 bold
+26:35-38 bold
+26:40-43 bold
+26:45-46 bold
+26:48-50 bold
+26:52-57 bold
+26:59-61 bold
+26:63-66 bold
+26:68-72 bold
+26:74-75 bold
+26:77-79 bold
+26:81-90 bold
 26:92-92 bold
 27:21-21 dim
 27:26-26 bold

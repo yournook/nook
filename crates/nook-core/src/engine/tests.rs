@@ -98,7 +98,12 @@ async fn settings_that_cannot_be_read_for_long_keep_the_usage_from_nobody() {
     let made = crate::spawn::output(mkfifo.arg(&settings)).unwrap();
     assert!(made.status.success());
     let asks = Arc::clone(&engine);
-    let asked = spawn(async move { asks.handle(Request::WatchUsage, Peer::own()).await });
+    let asked = spawn(async move {
+        tokio::join!(
+            asks.handle(Request::WatchUsage, Peer::own()),
+            asks.handle(Request::ListAccounts, Peer::own()),
+        )
+    });
     let pipe = settings.clone();
     let hangs = spawn_blocking(move || {
         wait_until(LONG, || {
@@ -118,9 +123,12 @@ async fn settings_that_cannot_be_read_for_long_keep_the_usage_from_nobody() {
     // The look goes on, and the client hears of it.
     fs::remove_file(&settings).unwrap();
     drop(pipe);
-    let Reply::Usage(mut watcher) = reply.unwrap().unwrap() else {
+    let (Reply::Usage(mut watcher), Reply::One(Response::Accounts(known))) =
+        reply.unwrap().unwrap()
+    else {
         panic!("it is no answer to that");
     };
+    assert_eq!(known.without_usage, []);
     let hears = async { while watcher.next().await.1.without_usage.is_empty() {} };
     timeout(LONG, hears).await.unwrap();
 }

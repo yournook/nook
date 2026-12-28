@@ -24,7 +24,7 @@ mod program;
 pub(crate) mod sign_in;
 
 use std::collections::BTreeMap;
-use std::ffi::OsStr;
+use std::ffi::{OsStr, OsString};
 use std::fmt;
 use std::fs;
 use std::io;
@@ -32,13 +32,14 @@ use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 use std::str::FromStr;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError, TryLockError};
 use std::time::Duration;
 
 use nook_agent::{Kind, Login};
 use serde::{Deserialize, Serialize};
 use tokio::sync::watch;
-use tokio::time::sleep;
+use tokio::task::spawn_blocking;
+use tokio::time::{sleep, timeout};
 
 use crate::Error;
 use crate::account::event::AccountUsed;
@@ -60,7 +61,7 @@ pub const DEFAULT: &str = "default";
 const NAME_LIMIT: usize = 20;
 
 /// How long a client waits while Nook reads the settings of every project.
-pub(crate) const LOOK_LIMIT: Duration = Duration::from_secs(2);
+const LOOK_LIMIT: Duration = Duration::from_secs(2);
 
 /// How often is looked whether a question that was given up is over.
 const QUESTION_POLL: Duration = Duration::from_millis(10);
@@ -172,10 +173,12 @@ struct Inner {
     uses: Mutex<Uses>,
     /// What clients see.
     list: watch::Sender<AccountList>,
-    /// How often somebody has begun to [look again](Accounts::look_again).
-    looks: AtomicU64,
-    /// The last of these looks whose result is in the list.
-    shown: AtomicU64,
+    /// How often somebody wanted Nook to [look again](Accounts::look_again_in_time).
+    wanted: AtomicU64,
+    /// Held by the only thread that looks.
+    looking: Mutex<()>,
+    /// Up to which of `wanted` the last look counts, and why it failed, if it did.
+    looked: watch::Sender<(u64, Option<String>)>,
 }
 
 type Uses = Vec<(AccountKey, Purpose)>;
@@ -213,6 +216,15 @@ pub(crate) struct Home {
     pub(crate) default: PathBuf,
     /// The names of what both homes have.
     pub(crate) shared: &'static [&'static str],
+}
+
+impl InUse {
+    /// The variables of the user, before the `[env]` of a project, unless this is [`DEFAULT`],
+    /// which is their own account.
+    pub(crate) fn of_user(&self) -> Option<&BTreeMap<OsString, OsString>> {
+        let added = self.used.as_ref();
+        added.map(|_| self.accounts.0.environment.variables())
+    }
 }
 
 impl Drop for InUse {
@@ -309,8 +321,9 @@ impl Accounts {
             environment,
             uses: Mutex::default(),
             list: watch::Sender::default(),
-            looks: AtomicU64::default(),
-            shown: AtomicU64::default(),
+            wanted: AtomicU64::default(),
+            looking: Mutex::default(),
+            looked: watch::Sender::default(),
         }));
         accounts.show(&accounts.uses());
         accounts
@@ -372,13 +385,12 @@ impl Accounts {
 
     /// The accounts now, after looking again for the variables that decide in place of the
     /// choice, and for the kinds that cannot tell their usage. This reads the settings of every
-    /// project, so it blocks.
+    /// project, so it blocks, for ever if one is on a disk that does not answer.
     ///
     /// # Errors
     ///
     /// Fails if the file of the accounts or the list of the projects cannot be read.
-    pub(crate) fn look_again(&self) -> Result<AccountList, Error> {
-        let look = self.0.looks.fetch_add(1, Ordering::Relaxed) + 1;
+    fn look_again(&self) -> Result<AccountList, Error> {
         let all: Vec<_> = self.settings()?.collect();
         let (mut overrides, mut scripts, mut without_usage) = (Vec::new(), Vec::new(), Vec::new());
         for kind in Kind::all().filter(|kind| kind.login().is_some()) {
@@ -392,20 +404,63 @@ impl Accounts {
             }
         }
         self.show(&self.uses());
-        self.0.list.send_if_modified(|list| {
-            // A disk can hold up this look until a later one has seen what is right now. The list
-            // is locked here, so no other look comes in between.
-            let is_last = self.0.shown.fetch_max(look, Ordering::Relaxed).max(look) == look;
-            if is_last {
-                (list.overrides, list.scripts) = (overrides, scripts);
-                list.without_usage = without_usage;
-            }
-            is_last
+        self.0.list.send_modify(|list| {
+            (list.overrides, list.scripts) = (overrides, scripts);
+            list.without_usage = without_usage;
         });
         let list = self.0.list.borrow().clone();
         match list.problem {
             Some(problem) => Err(Error::other(problem)),
             None => Ok(list),
+        }
+    }
+
+    /// The accounts after another look at the settings of the projects, or as they are known if that
+    /// takes too long. Clients that watch the accounts see later what comes of it then.
+    ///
+    /// # Errors
+    ///
+    /// Fails as the look does.
+    pub(crate) async fn look_again_in_time(&self) -> Result<AccountList, Error> {
+        let mut looked = self.0.looked.subscribe();
+        let wanted = self.0.wanted.fetch_add(1, Ordering::SeqCst) + 1;
+        let this = self.clone();
+        spawn_blocking(move || this.look_while_wanted());
+        let look = looked.wait_for(|(last, _)| *last >= wanted);
+        let failed = if let Ok(looked) = timeout(LOOK_LIMIT, look).await {
+            // It fails only if the sender is gone, which `self` has.
+            looked.ok().and_then(|looked| looked.1.clone())
+        } else {
+            tracing::warn!(
+                "the settings of the projects could not be read within {LOOK_LIMIT:?}, so what is \
+                 said about the accounts can be old"
+            );
+            None
+        };
+        let list = self.0.list.borrow().clone();
+        match failed.or_else(|| list.problem.clone()) {
+            Some(why) => Err(Error::other(why)),
+            None => Ok(list),
+        }
+    }
+
+    /// Looks until nobody has wanted another look since the last one began. While a thread does
+    /// that, others return at once, so a disk that does not answer blocks only one.
+    fn look_while_wanted(&self) {
+        loop {
+            let looking = match self.0.looking.try_lock() {
+                Ok(looking) => looking,
+                Err(TryLockError::Poisoned(left)) => left.into_inner(),
+                // That one asks for `wanted` again after it has let go of the lock.
+                Err(TryLockError::WouldBlock) => return,
+            };
+            let wanted = self.0.wanted.load(Ordering::SeqCst);
+            let failed = self.look_again().err().map(|error| describe(&error));
+            self.0.looked.send_replace((wanted, failed));
+            drop(looking);
+            if self.0.wanted.load(Ordering::SeqCst) == wanted {
+                return;
+            }
         }
     }
 
@@ -440,10 +495,10 @@ impl Accounts {
         overrides
     }
 
-    /// The accounts after one was changed. That was done, so it is no failure if nobody can say
-    /// now what decides in place of the choice.
-    pub(crate) fn after_change(&self) -> AccountList {
-        self.look_again().unwrap_or_else(|error| {
+    /// The accounts after something has changed. That was done, so it is no failure if nobody can
+    /// say now what decides in place of the choice.
+    pub(crate) async fn after_change(&self) -> AccountList {
+        self.look_again_in_time().await.unwrap_or_else(|error| {
             let error = describe(&error);
             tracing::warn!(
                 error,

@@ -116,6 +116,10 @@ pub struct StartContext<'a> {
     /// The variables that the agent gets, with the `[env]` of the project and the values of its
     /// task, but without the `TMPDIR` in [`temporary`](Self::temporary).
     pub environment: &'a BTreeMap<OsString, OsString>,
+    /// Only for an agent with an account that the user has added: the variables of the user, in
+    /// which [`Login::home`] does not name that account. An adapter that can do so gives the
+    /// commands of the agent that one, so that they do not work in the account.
+    pub of_user: Option<&'a BTreeMap<OsString, OsString>>,
     /// The directory that Nook made for the temporary files of the task, if the agent gets it
     /// as its `TMPDIR`.
     pub temporary: Option<Temporary<'a>>,

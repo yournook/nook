@@ -114,18 +114,9 @@ fn only_a_program_that_was_never_heard_is_in_a_turn_because_of_its_screen() {
             },
             InTurn::No,
         ),
-        // Another turn can have begun.
         (
             Facts {
                 is_broken_off: true,
-                ..WORKS
-            },
-            InTurn::Yes,
-        ),
-        (
-            Facts {
-                is_broken_off: true,
-                rests: true,
                 ..WORKS
             },
             InTurn::No,

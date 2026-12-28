@@ -86,7 +86,7 @@ pub(crate) struct Heard {
     /// Whether it said something new about its conversation, which has to be recorded.
     pub(crate) is_news: bool,
     /// Whether the program was [in a turn](InTurn::Yes) right before it said that. One that was broken
-    /// off does not count.
+    /// off counts only if the screen has shown since that the lead goes on.
     pub(crate) worked: bool,
 }
 
@@ -131,8 +131,11 @@ impl Program {
         }
         let is_news = state.take_conversation(message);
         // Before the first word of its hook, nobody has told of a turn.
-        let worked =
-            state.is_heard && !state.is_broken_off && in_turn(self.look(&state).0) == InTurn::Yes;
+        let mut goes_on = !state.is_broken_off;
+        self.terminal.watch.in_session(|session, _| {
+            goes_on |= session.works_again();
+        });
+        let worked = state.is_heard && goes_on && in_turn(self.look(&state).0) == InTurn::Yes;
         let turn = match &message.said {
             // A turn can begin without a message, such as when a job of the program ends. So whatever
             // comes only in a turn begins one.
@@ -165,7 +168,7 @@ impl Program {
                     needs_answer: false,
                 } => {}
                 Said::Prompted => session.got_message(now),
-                Said::Interrupted => session.broken_off(now),
+                Said::Interrupted => session.interrupted(now),
                 _ => session.goes_on(),
             }
         });
@@ -212,12 +215,13 @@ impl Program {
         let mut facts = Facts {
             is_heard: state.is_heard,
             began: state.began,
-            is_broken_off: state.is_broken_off,
+            is_broken_off: false,
             quiet: Duration::ZERO,
             rests: false,
         };
         let mut asks = false;
         self.terminal.watch.in_session(|session, now| {
+            facts.is_broken_off = state.is_broken_off && session.has_rested();
             facts.quiet = session.quiet();
             let activity = session.activity(now);
             // A turn can fail before the screen has shown how it looks while the lead works, and its

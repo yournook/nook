@@ -149,7 +149,8 @@ async fn a_change_that_cannot_be_kept_stays_and_ends_the_program() {
 #[tokio::test]
 async fn a_program_ends_if_its_record_is_gone_and_what_it_changed_is_kept() {
     let it = Talks::new();
-    let (_, run) = it.start_heard().await;
+    // Without a hook before the message, of which the record would be written in the background.
+    let (_, run) = it.start().await;
     it.prompts(&run).await;
     run.does("echo x > new").await;
     let file = it.app.nook.lead_record(&app());

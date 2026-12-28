@@ -96,8 +96,9 @@ pub(crate) struct Facts {
     pub(crate) is_heard: bool,
     /// Whether its hook said that a turn began and not that it ended.
     pub(crate) began: bool,
-    /// Whether its hook said that this turn was broken off, and nothing of a turn since. A message
-    /// that was waiting can have begun another one, of which no hook tells.
+    /// Whether its hook said that this turn was broken off, and nothing of a turn since, and the screen
+    /// [has rested](crate::activity::Session::has_rested). A message that was waiting can have begun
+    /// another turn, of which no hook tells.
     pub(crate) is_broken_off: bool,
     /// For how long its hook has said nothing, its screen has shown no work, and nobody pressed a key.
     pub(crate) quiet: Duration,
@@ -127,7 +128,7 @@ pub(crate) fn in_turn(facts: Facts) -> InTurn {
         rests,
     } = facts;
     let is_over = if is_heard {
-        !began || is_broken_off && rests
+        !began || is_broken_off
     } else {
         rests
     };

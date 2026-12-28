@@ -78,8 +78,13 @@ async fn a_program_in_a_turn_goes_on_until_its_hook_says_the_end_or_nothing_happ
         (vec![prompted(), Hears(ENDS), Hears(asks(runs("ls")))], Yes),
         // Once it was broken off, a message that was waiting can begin another turn without a word.
         (vec![prompted(), broken_off()], Yes),
-        (vec![prompted(), broken_off(), Rests], No),
-        (vec![prompted(), broken_off(), Works, Passes(3599)], Yes),
+        (vec![prompted(), broken_off(), Passes(9)], Yes),
+        (vec![prompted(), broken_off(), Passes(10)], No),
+        (vec![prompted(), broken_off(), Works, Passes(9)], Yes),
+        (vec![prompted(), broken_off(), Works, Passes(10)], No),
+        // The ten seconds begin with that, and end while the machine is awake.
+        (vec![prompted(), Rests, broken_off()], Yes),
+        (vec![prompted(), broken_off(), Wakes], Yes),
         (vec![prompted(), broken_off(), Hears(NOTICE), Rests], No),
         (vec![prompted(), broken_off(), prompted(), Rests], Yes),
         (vec![prompted(), broken_off(), Hears(ended()), Rests], Yes),
@@ -166,6 +171,25 @@ fn a_message_that_comes_in_a_turn_is_known_as_that() {
     // If it was broken off, that turn is over at once.
     assert!(worked(Said::Interrupted));
     assert!(!worked(Said::Prompted));
+    // A message that was waiting has begun another one, as the screen shows.
+    let draws = |typed: Option<&str>| {
+        it.terminal.watch.in_session(|session, now| {
+            for time in (0..=3_000).rev().step_by(100) {
+                let now = now + Duration::from_secs(60) - Duration::from_millis(time);
+                if let Some(keys) = typed {
+                    session.typed(keys.as_bytes(), now);
+                }
+                session.printed(now);
+            }
+        });
+    };
+    // It can also only draw what the person types.
+    assert!(worked(Said::Interrupted));
+    draws(Some("a"));
+    assert!(!worked(Said::Prompted));
+    assert!(worked(Said::Interrupted));
+    draws(None);
+    assert!(worked(Said::Prompted));
     // Otherwise a screen that rests says nothing.
     it.rests();
     assert!(worked(Said::Prompted));

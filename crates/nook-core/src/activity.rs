@@ -20,7 +20,7 @@ use tokio::time::Instant;
 
 use crate::event::unix_millis;
 use crate::task_log::{self, LogFiles, Step};
-use crate::turn::Waiting;
+use crate::turn::{WAITS_AFTER, Waiting};
 
 /// How often a subscription looks for what is new.
 pub(crate) const INTERVAL: Duration = Duration::from_secs(1);
@@ -178,6 +178,11 @@ pub(crate) struct Session {
     /// Linux and `CLOCK_UPTIME_RAW` on macOS. A `SystemTime` goes on, so that everything would have
     /// rested for long right after the machine wakes.
     stirred_at: Instant,
+    /// When the agent last said that somebody broke off what it did, or its screen last showed that it
+    /// works. The first one of the session is its start.
+    rests_since: Instant,
+    /// Whether the screen has shown since the last time that it was broken off that the agent works.
+    works_again: bool,
 }
 
 impl Session {
@@ -189,6 +194,8 @@ impl Session {
             typed: Typed::default(),
             asks: false,
             stirred_at: Instant::now(),
+            rests_since: Instant::now(),
+            works_again: false,
         }
     }
 
@@ -222,9 +229,28 @@ impl Session {
     }
 
     /// Takes in that what the agent did was broken off. It waits as soon as it is quiet.
-    pub(crate) fn broken_off(&mut self, now: SystemTime) {
+    fn broken_off(&mut self, now: SystemTime) {
         self.goes_on();
         self.waiting.broken_off(now);
+    }
+
+    /// The same, as the agent itself says it. It can go on at once with a message that was waiting.
+    pub(crate) fn interrupted(&mut self, now: SystemTime) {
+        self.broken_off(now);
+        self.rests_since = Instant::now();
+        self.works_again = false;
+    }
+
+    /// Whether the screen has shown no work for [`WAITS_AFTER`], also since the agent was last
+    /// [`interrupted`](Self::interrupted). The time in which the machine slept does not count.
+    pub(crate) fn has_rested(&self) -> bool {
+        self.rests_since.elapsed() >= WAITS_AFTER
+    }
+
+    /// Whether the agent has gone on since it was last [`interrupted`](Self::interrupted), as far as
+    /// its screen shows.
+    pub(crate) fn works_again(&self) -> bool {
+        self.works_again
     }
 
     /// Takes in that the agent has said that it just got a message. Some terminals send Enter as
@@ -253,6 +279,8 @@ impl Session {
         if self.waiting.printed(now) {
             self.asks = false;
             self.stirred_at = Instant::now();
+            self.rests_since = self.stirred_at;
+            self.works_again = true;
         }
     }
 
@@ -282,6 +310,7 @@ impl Session {
     #[cfg(test)]
     pub(crate) fn passes(&mut self, time: Duration) {
         self.stirred_at -= time;
+        self.rests_since -= time;
     }
 
     /// Goes on as if the agent had printed something last right before the machine slept for `time`

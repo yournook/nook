@@ -787,24 +787,56 @@ Then the same without `--add-dir /src/api` and `--restricted`.
 
 ### 1.13 The lead of a project
 
-A lead only reads a copy of the repository and talks with a person. **Nothing in this section
-was tried.** What Nook writes for it, besides the hooks, the sandbox, and the rules for the
-copy as in section 1.12:
+A lead only reads a copy of the repository and talks with a person. Tried with `nook lead` and
+Claude Code 2.1.358 on macOS, except for what says that it was not. What Nook writes for it,
+besides the hooks, the sandbox, and the rules for the copy as in section 1.12:
 
-- `"permissions": {"deny": ["Edit", "Write", "NotebookEdit"]}`. Nook assumes that a rule with
-  only the name of a tool holds for every path. The hook refuses such an operation too.
+- `"permissions": {"deny": ["Edit", "Write", "NotebookEdit"]}`. This also refuses a command that
+  writes: `echo hi > probe.txt` in Bash was refused before the sandbox was asked. **tried**. Nook
+  assumes that a rule with only the name of a tool holds for every path. **Not tried** with the
+  three tools themselves. The hook refuses such an operation too.
+- `"sandbox": {"filesystem": {"disabled": false, "denyWrite": ["/"]}}`. Every write of a command is
+  refused, also into the temporary directory, while reading, `git status`, `2>/dev/null`, and a
+  here-document work. **tried**, also against a settings file with `disabled: true` and an
+  `allowWrite`. With `denyWrite` for the copy alone, a command could write into another directory
+  because of `permissions.allow: ["Edit(//path/**)"]`, of `permissions.additionalDirectories`, or
+  of `--add-dir`, and with `sandbox.filesystem.disabled: true` also into the copy. **tried**. On
+  Linux, this is only read in the source of the sandbox: it knows a refused `/` too, and starts
+  with a read-only root.
+- `"allowAppleEvents": false` and `"allowNestedUserNamespaces": false` in the sandbox. What they
+  open was **not tried**.
 - `"autoMemoryEnabled": false` in the settings and `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1` in the
   environment, so that it keeps no notes outside of the conversation. If a version knows
-  neither, it keeps them.
-- A `UserPromptSubmit` hook with a `timeout` of 65 seconds. Nook assumes that Claude Code waits
-  for the hook before the agent reads the message, that the agent gets the `additionalContext`
-  of `{"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": "..."}}`,
-  and that it also gets what a hook with exit code 0 prints that is no JSON. Nook uses the last
-  one if there is no answer: the command ends with `|| echo '...'`.
+  neither, it keeps them. **Not tried** is whether it still writes one.
+- A `UserPromptSubmit` hook with a `timeout` of 65 seconds. Claude Code waits for the hook before
+  the agent reads the message, and the agent gets the `additionalContext` of
+  `{"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": "..."}}`:
+  after a new commit on `main`, it named that commit and said that its copy was updated.
+  **tried**. Nook assumes that it also gets what a hook with exit code 0 prints that is no JSON,
+  and uses that if there is no answer: the command ends with `|| echo '...'`. **Not tried**.
 - Nook also assumes that exit code 2 of this hook refuses the message. So the command never ends
-  with it, whatever happens to `nook`.
+  with it, whatever happens to `nook`. **Not tried**.
 
-That a person pressed Esc is in no `Stop` hook. Nook assumes that, and looks at the screen then.
+What else was seen. **tried**:
+
+- Claude Code asks once whether to trust the folder, and the lead goes on after it. It does not
+  ask again when the copy moves to a new commit.
+- **It makes empty directories in the copy when it starts a command in the sandbox:**
+  `.git/worktrees`, `.git/branches`, `.git/remotes`, `.git/glab-cli`,
+  `.git/objects/info/commit-graphs`, and `.claude/.cc-writes`. The set differs from start to start.
+  So a directory without a file in it is no change for Nook, and stays where it is.
+- After `ctrl+g q` and `nook lead`, the same screen is there again.
+- After Esc in a turn, `nook lead status` says `working`, and `waiting` 11 seconds later. No `Stop`
+  hook tells of that, so Nook looks at the key and at the screen.
+- After `kill -9` of the daemon, the next one ends the program and says so. The lead goes on in the
+  same conversation and remembers it. `nook lead clear`, `log`, and `list`, and the removal of the
+  project leave no process and no copy.
+
+A question in the middle of a turn, such as for a permission, is in none of the hooks that Nook
+uses. Nook takes a turn for one that needs the person if its screen rests and nobody has pressed Esc
+or ctrl+c. So a turn that ends without a `Stop` hook and without these keys, such as at a usage limit
+or perhaps after the answer "No", seems to need the person until the next message. **Not tried** with
+the real program.
 
 ## 2. Codex
 
@@ -1852,7 +1884,9 @@ These follow from the results above. They are not decisions of those issues.
   `StopFailure`, and MCP tools in hooks; `updatedInput` and `defer`; the time of
   a round trip to the daemon from inside of it. Section 1.8 has the time outside.
 - Claude Code and other repositories: what the end of section 1.12 names.
-- Claude Code as the lead of a project: everything in section 1.13.
+- Claude Code as the lead of a project: Linux; Edit, Write, and NotebookEdit by themselves; a
+  question in the middle of a turn; a hook that fails, and its exit code 2; and whether a memory
+  is written. See section 1.13.
 - Codex and other repositories: only that a command in the sandbox reads and cannot
   write outside of the working directory (section 2.8), not a patch there that the hook
   refuses.

@@ -3,11 +3,13 @@ use std::os::unix::process::ExitStatusExt as _;
 
 use nook_test_support::{TestRepo, wait_until_written, write_executable};
 use rustix::process::{Pid, Signal, kill_process, test_kill_process};
+use tokio::time::timeout;
 
 use super::super::fixture::{TOML, Talks, app, script};
 use super::*;
+use crate::lead::protocol::LeadState;
 use crate::operation::Said;
-use crate::scheduler::fixture::until;
+use crate::scheduler::fixture::{DEADLINE, until};
 
 #[tokio::test]
 async fn the_first_talk_starts_the_agent_where_a_new_task_would_start() {
@@ -228,6 +230,9 @@ async fn how_a_program_failed_is_told_with_the_next_talk_and_not_after_that() {
 
     let (lead, run) = it.start().await;
     assert_eq!(lead.said, [failed]);
+    drop(it.attach().await);
+    // The next daemon does not say it either.
+    until("that is recorded", || it.record().said.is_empty()).await;
     // Another client can come later.
     assert_eq!(it.show().await.said, [failed]);
     assert_eq!(it.start().await.0.said, [failed]);
@@ -236,13 +241,66 @@ async fn how_a_program_failed_is_told_with_the_next_talk_and_not_after_that() {
     assert_eq!(it.show().await.said, [""; 0]);
 }
 
+/// Its client was gone before the lead ran, so nobody has read it.
+#[tokio::test]
+async fn what_there_is_to_say_waits_for_somebody_who_gets_it() {
+    let it = Talks::new();
+    let (_, run) = it.start().await;
+    run.begins("exit 3");
+    it.until_over().await;
+    let failed = "The program of the lead exited with code 3.";
+    for _ in 0..2 {
+        let (lead, run) = it.start().await;
+        assert_eq!(lead.said, [failed]);
+        run.begins("exit");
+        it.until_over().await;
+    }
+    assert_eq!(it.show().await.said, [failed]);
+
+    let (_, run) = it.start().await;
+    // The end comes right after, so perhaps only that records it.
+    drop(it.attach().await);
+    run.begins("exit");
+    it.until_over().await;
+    assert_eq!(it.show().await.said, [""; 0]);
+}
+
+/// Such as while it waits for a permission and nobody is there.
+#[tokio::test]
+async fn a_lead_that_asks_the_person_is_not_ended_like_one_that_is_done() {
+    let it = Talks::new();
+    let leads = &it.app.scheduler.0.leads;
+    leads.set_idle_limit(Duration::from_millis(1));
+    let (_, run) = it.start().await;
+    it.prompts(&run).await;
+    it.asks();
+    let listed = it.app.scheduler.leads().await.unwrap();
+    assert_eq!(listed[0].state, Some(LeadState::Asking));
+    assert_eq!(leads.working(), 1);
+    assert!(!leads.close_unless_busy("Why."));
+    let error = it.app.scheduler.remove_project(app()).await.unwrap_err();
+    assert!(
+        describe(&error).contains("or asks you something"),
+        "{error}"
+    );
+    sleep(Duration::from_millis(50)).await;
+    assert!(!it.program().is_ending());
+
+    it.program().stop("Why.");
+    it.until_over().await;
+    let said = it.record().said;
+    assert_eq!(said, ["Why. Its last answer is not complete."]);
+}
+
 #[tokio::test]
 async fn a_program_that_cannot_start_leaves_a_lead_that_can() {
     let it = Talks::with(&TOML.replace("agent.sh", "later.sh"));
     let error = it.try_start().await.unwrap_err();
     assert!(error.contains("later.sh"), "{error}");
     assert!(it.seat().program().is_none());
-    assert_eq!(it.record().talk.unwrap().process, None);
+    let talk = it.record().talk.unwrap();
+    // Whoever wanted to talk got the error, so the next daemon has nothing to say of it.
+    assert_eq!((talk.process, talk.is_over), (None, true));
     assert_eq!(it.runs(), 0);
     // The next start finds the copy as it has to be.
     fs::remove_dir_all(it.copy()).unwrap();
@@ -254,6 +312,19 @@ async fn a_program_that_cannot_start_leaves_a_lead_that_can() {
     assert_eq!(lead.conversation, 1);
     let gone = "The copy that the lead reads was gone, so Nook made it again.";
     assert_eq!(lead.said, [gone]);
+}
+
+/// On macOS, a process does not finish its exit while nobody reads what it has printed.
+#[tokio::test]
+async fn a_process_that_prints_and_ends_before_the_command_runs_holds_up_nothing() {
+    let mut it = Talks::new();
+    it.replaces_nook("echo Usage; exit 2");
+    let error = it.try_start().await.unwrap_err();
+    assert!(error.contains("exited with code 2"), "{error}");
+    assert!(it.seat().program().is_none());
+    assert_eq!(it.record().talk.unwrap().process, None);
+    let clears = timeout(DEADLINE, it.app.scheduler.clear_lead(app()));
+    clears.await.expect("nobody holds the lead").unwrap();
 }
 
 /// The copy keeps the commit of the branch that it had, also for the next conversation.
@@ -319,6 +390,7 @@ async fn a_lead_is_in_a_sandbox_that_opens_nothing_for_writing() {
     let open = settings_of(opens).await;
     for settings in [plain, open.clone()] {
         assert_eq!(settings["filesystem"]["allowWrite"], serde_json::json!([]));
+        assert_eq!(settings["filesystem"]["denyWrite"][0], "/");
     }
     assert_eq!(open["network"]["allowedDomains"][0], "example.com");
     assert_eq!(open["network"]["allowLocalBinding"], true);
@@ -417,7 +489,7 @@ async fn a_daemon_that_stops_ends_the_lead_and_keeps_what_it_changed() {
     it.stop_daemon().await;
 
     let record = it.record();
-    let why = "The daemon of Nook stopped while the lead worked, so its last answer is not \
+    let why = "The daemon of Nook stopped before the lead was done, so its last answer is not \
                complete.";
     assert_eq!(record.said, [why]);
     assert_eq!(record.talk.unwrap().process, None);
@@ -485,6 +557,7 @@ async fn everything_about_an_end_is_recorded() {
     };
     let ended = Talk {
         process: None,
+        is_over: true,
         ..before.clone()
     };
     assert_eq!(ends(itself()).await, (ended.clone(), vec![]));
@@ -510,18 +583,27 @@ async fn everything_about_an_end_is_recorded() {
     };
     assert_eq!(told.await, (told_talk, vec![SILENT.to_owned()]));
 
-    let (talk, said) = ends(Ended {
-        stopped: Err(Error::other("why")),
+    let left = ends(Ended {
         left: Some("process 7 (sleep)".to_owned()),
         ..itself()
-    })
-    .await;
-    assert_eq!(talk.process, before.process, "the next daemon looks for it");
-    let says = [
-        "What the lead started still runs, and Nook does not stop it: process 7 (sleep).",
-        "The program of the lead may still run: why.",
-    ];
-    assert_eq!(said, says);
+    });
+    let says = "What the lead started still runs, and Nook does not stop it: process 7 (sleep).";
+    assert_eq!(left.await.1, [says]);
+
+    // It can still write there, so the copy stays as it is. The next step stops it or is refused.
+    let new = it.copy().join("new");
+    fs::create_dir_all(it.copy()).unwrap();
+    fs::write(&new, "x\n").unwrap();
+    let not_stopped = ends(Ended {
+        stopped: Err(Error::other("why")),
+        ..itself()
+    });
+    let still_runs = Talk {
+        is_over: true,
+        ..before.clone()
+    };
+    assert_eq!(not_stopped.await, (still_runs, vec![]));
+    assert!(new.exists());
 }
 
 #[test]
@@ -532,7 +614,10 @@ fn who_ended_a_program_is_known() {
     let failure = |how: &str| Ending::Itself {
         failure: Some(how.to_owned()),
     };
-    let stopped = |why: &str| Ending::Stopped(why.to_owned());
+    let stopped = |why: &str, worked| Ending::Stopped {
+        why: why.to_owned(),
+        worked,
+    };
     let not_recorded = "Nook ended the program of the lead, because the disk is full.";
     let daemon = |worked| Ending::WithDaemon { worked };
     let wanted = Some("Wanted.");
@@ -560,10 +645,23 @@ fn who_ended_a_program_is_known() {
         ),
         (by_itself(0), None, true, true, daemon(true)),
         (by_itself(0), None, true, false, daemon(false)),
-        (by_itself(0x100), wanted, true, true, stopped("Wanted.")),
-        (Exit::Nook(None), wanted, false, false, stopped("Wanted.")),
-        (full(), wanted, false, true, stopped("Wanted.")),
-        (full(), None, true, true, stopped(not_recorded)),
+        (
+            by_itself(0x100),
+            wanted,
+            true,
+            true,
+            stopped("Wanted.", true),
+        ),
+        (
+            Exit::Nook(None),
+            wanted,
+            false,
+            false,
+            stopped("Wanted.", false),
+        ),
+        (full(), wanted, false, true, stopped("Wanted.", true)),
+        (full(), None, true, true, stopped(not_recorded, true)),
+        (full(), None, false, false, stopped(not_recorded, false)),
         (Exit::Nook(None), None, true, false, daemon(false)),
         (
             Exit::Nook(None),

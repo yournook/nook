@@ -1,19 +1,28 @@
 use std::fs;
 use std::future::ready;
 use std::os::unix::fs::symlink;
+use std::os::unix::process::CommandExt;
 use std::pin::pin;
+use std::process::Command;
+use std::thread::{self, JoinHandle};
 
 use nook_test_support::{TestRepo, run_until_stopped};
-use rustix::process::{Pid, test_kill_process};
+use rustix::process::{Pid, Signal, kill_process_group, test_kill_process};
 use serde_json::{Value, json};
 use tokio::join;
 use tokio::time::timeout;
 
 use super::super::fixture::{TOML, Talks, app};
 use super::*;
+use crate::event::ProcessGroupStarted;
+use crate::lead::decide::Does;
+use crate::left::group;
 use crate::operation::Said;
 use crate::project::{Registration, register, unregister};
+use crate::recovery::boot_id;
+use crate::recovery::event::Leader;
 use crate::scheduler::fixture::{DEADLINE, until};
+use crate::spawn::spawn_blocking;
 
 /// What a person is told after a crash.
 const CRASHED: &str = "The daemon of Nook ended unexpectedly, and the program of the lead with it.";
@@ -121,7 +130,7 @@ async fn a_job_whose_program_has_ended_with_the_daemon_is_stopped() {
 async fn nothing_is_said_of_an_answer_if_there_was_no_message() {
     let it = Talks::new();
     it.start().await;
-    assert!(it.program().works());
+    assert_eq!(it.program().does(), Does::Works);
     it.stop_daemon().await;
     let ended = "The program of the lead ended with the daemon of Nook.";
     assert_eq!(it.record().said, [ended]);
@@ -185,7 +194,8 @@ async fn a_record_that_cannot_be_read_holds_up_nothing_but_its_lead() {
     let scheduler = &it.app.scheduler;
     let named = format!("could not read {}", broken.display());
     let error = scheduler.start_lead(project.clone()).await.unwrap_err();
-    assert!(describe(&error).starts_with(&named), "{error}");
+    let not_started = format!("the lead cannot start: {named}");
+    assert!(describe(&error).starts_with(&not_started), "{error}");
     // Nobody could keep a later project from going on in its conversation.
     let error = scheduler.remove_project(project.clone()).await.unwrap_err();
     let error = describe(&error);
@@ -204,7 +214,7 @@ async fn a_project_whose_lead_works_is_not_removed() {
     let (_, run) = it.start_heard().await;
     it.prompts(&run).await;
     let error = it.remove().await.unwrap_err();
-    let begins = "the project was not removed, because its lead works; ";
+    let begins = "the project was not removed, because its lead works or asks you something; ";
     assert!(error.starts_with(begins), "{error}");
     assert!(it.is_registered() && !it.program().is_ending());
 
@@ -260,6 +270,121 @@ async fn a_project_without_a_talk_leaves_nothing_of_a_lead() {
     assert_eq!(it.remove().await, Ok(()));
     assert!(!it.is_registered());
     assert!(!it.app.nook.leads().exists());
+}
+
+/// A process group that the record of a lead without a program names, as if Nook had not been able to
+/// stop that.
+struct Forgotten {
+    pgid: Pid,
+    /// Ends with it.
+    reaps: JoinHandle<()>,
+}
+
+impl Forgotten {
+    async fn of(it: &Talks, is_proven: bool) -> Self {
+        let mut command = Command::new("sh");
+        command.args(["-c", &run_until_stopped()]).process_group(0);
+        let mut child = spawn_blocking(&mut command).unwrap();
+        let pgid = child.id();
+        let started = if is_proven {
+            group::started(pgid).await
+        } else {
+            None
+        };
+        assert_eq!(started.is_some(), is_proven);
+        let leader = Leader {
+            pgid,
+            started,
+            mark: None,
+        };
+        let ran = ProcessGroupStarted::new(leader, boot_id().unwrap(), None);
+        it.rewrite_record(|record| {
+            record["talk"]["process"] = serde_json::to_value(ran).unwrap();
+        });
+        Self {
+            pgid: Pid::from_raw(pgid.cast_signed()).unwrap(),
+            reaps: thread::spawn(move || drop(child.wait())),
+        }
+    }
+
+    fn runs(&self) -> bool {
+        !self.reaps.is_finished()
+    }
+
+    async fn until_it_ends(&self) {
+        until("the earlier program ends", || !self.runs()).await;
+    }
+}
+
+impl Drop for Forgotten {
+    fn drop(&mut self) {
+        if self.runs() {
+            let _ = kill_process_group(self.pgid, Signal::KILL);
+        }
+    }
+}
+
+/// It would go on in a copy that is another one, or gone.
+#[tokio::test]
+async fn nothing_goes_on_while_an_earlier_program_can_still_run() {
+    let mut it = Talks::new();
+    let (_, run) = it.start_heard().await;
+    it.has_a_turn(&run).await;
+    run.begins("exit");
+    it.until_over().await;
+    let left = Forgotten::of(&it, false).await;
+    let named = format!("its process group {} may still run", left.pgid);
+
+    let refused = |error: String, begins: &str| {
+        assert!(error.starts_with(begins), "{error}");
+        assert!(error.contains(&named), "{error}");
+    };
+    refused(it.try_start().await.unwrap_err(), "the lead cannot start: ");
+    let error = it.app.scheduler.clear_lead(app()).await.unwrap_err();
+    refused(describe(&error), "the conversation was not cleared: ");
+    let error = it.remove().await.unwrap_err();
+    refused(error, "the project was not removed: ");
+    assert!(it.is_registered() && it.copy().join("nook.toml").exists());
+    assert!(it.record().talk.unwrap().process.is_some());
+
+    // The next daemon knows of it too, also if the project is gone by then.
+    it.stop_daemon().await;
+    unregister(&it.app.nook, &app()).unwrap();
+    it.start_daemon().await;
+    it.is_looked_after().await;
+    assert!(left.runs());
+    let said = it.record().said;
+    assert_eq!(said, Vec::<String>::new(), "that daemon ended in order");
+    assert!(it.copy().join("nook.toml").exists());
+    assert!(it.record().talk.unwrap().process.is_some());
+
+    kill_process_group(left.pgid, Signal::KILL).unwrap();
+    left.until_it_ends().await;
+    it.app.scheduler.look_after_leads().await;
+    it.is_looked_after().await;
+    assert!(it.is_cleared());
+}
+
+#[tokio::test]
+async fn an_earlier_program_that_nook_can_prove_is_stopped_before_the_next_step() {
+    let it = Talks::new();
+    for step in ["start", "clear", "remove"] {
+        let (_, run) = it.start_heard().await;
+        it.has_a_turn(&run).await;
+        run.begins("exit");
+        it.until_over().await;
+        let left = Forgotten::of(&it, true).await;
+        match step {
+            "start" => {
+                let (_, next) = it.start().await;
+                next.begins("exit");
+                it.until_over().await;
+            }
+            "clear" => drop(it.app.scheduler.clear_lead(app()).await.unwrap()),
+            _ => assert_eq!(it.remove().await, Ok(())),
+        }
+        left.until_it_ends().await;
+    }
 }
 
 /// Between the steps of a removal, the daemon can be killed.
@@ -351,7 +476,7 @@ async fn nothing_goes_if_nobody_can_tell_which_projects_there_are() {
     let looks = it
         .app
         .scheduler
-        .blocking(move |this| this.look_after(&name));
+        .blocking(move |this| this.look_after_lead(&name));
     assert!(looks.await.is_err());
     assert!(it.copy().join("nook.toml").exists());
     assert_eq!(fs::read(it.app.nook.lead_record(&app())).unwrap(), before);

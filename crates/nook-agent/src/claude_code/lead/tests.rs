@@ -66,8 +66,11 @@ fn a_lead_has_no_tool_that_edits_and_its_commands_cannot_write_in_the_copy() {
     assert_eq!(settings["sandbox"]["enabled"], true);
     assert_eq!(
         settings["sandbox"]["filesystem"],
-        json!({ "allowWrite": [], "denyWrite": ["/copy"] })
+        json!({ "disabled": false, "allowWrite": [], "denyWrite": ["/", "/copy"] })
     );
+    for way_out in ["allowAppleEvents", "allowNestedUserNamespaces"] {
+        assert_eq!(settings["sandbox"][way_out], false, "{way_out}");
+    }
     assert_eq!(settings["autoMemoryEnabled"], false);
     let off = ("CLAUDE_CODE_DISABLE_AUTO_MEMORY".into(), "1".into());
     assert_eq!(start.env, BTreeMap::from([off]));
@@ -77,8 +80,20 @@ fn a_lead_has_no_tool_that_edits_and_its_commands_cannot_write_in_the_copy() {
 fn the_sandbox_of_a_lead_opens_nothing_that_the_settings_open_for_tasks() {
     let own = json!({ "sandbox": {
         "excludedCommands": ["docker"],
-        "filesystem": { "allowWrite": ["/mine"], "denyRead": ["/secret"] },
-        "network": { "allowedDomains": ["example.com"], "allowLocalBinding": true },
+        "allowAppleEvents": true,
+        "allowNestedUserNamespaces": true,
+        "filesystem": {
+            "disabled": true,
+            "allowWrite": ["/mine"],
+            "denyRead": ["/secret"],
+            "denyWrite": ["/closed"],
+        },
+        "network": {
+            "allowedDomains": ["example.com"],
+            "allowLocalBinding": true,
+            "allowUnixSockets": ["/a.sock"],
+            "allowAllUnixSockets": true,
+        },
     } });
     let (_, settings) = Programs::new("opens").started(&own, true).unwrap();
     assert_eq!(
@@ -88,7 +103,14 @@ fn the_sandbox_of_a_lead_opens_nothing_that_the_settings_open_for_tasks() {
             "failIfUnavailable": true,
             "allowUnsandboxedCommands": false,
             "autoAllowBashIfSandboxed": false,
-            "filesystem": { "allowWrite": [], "denyRead": ["/secret"], "denyWrite": ["/copy"] },
+            "allowAppleEvents": false,
+            "allowNestedUserNamespaces": false,
+            "filesystem": {
+                "disabled": false,
+                "allowWrite": [],
+                "denyRead": ["/secret"],
+                "denyWrite": ["/closed", "/", "/copy"],
+            },
             "network": { "allowedDomains": ["crates.io"], "allowLocalBinding": false },
         })
     );

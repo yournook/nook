@@ -185,8 +185,11 @@ pub(super) fn changed(
     };
     let mut changed: BTreeSet<_> = { different.iter().filter(is_new) }.map(shown).collect();
     let (of_lead, own) = (copy.join(GIT_OF_LEAD), &git.dir);
-    let differs = |lead: &Path, own: &Path| has_more(lead, own, &[commit]);
-    if kind_of(&of_lead)?.is_none() || differs(&of_lead, own)? || differs(own, &of_lead)? {
+    if kind_of(&of_lead)?.is_none()
+        || has_more(&of_lead, own, &[commit], Empty::IsNothing)?
+        // Without some of its directories, Git takes it for no repository, also if they are empty.
+        || has_more(own, &of_lead, &[commit], Empty::Counts)?
+    {
         changed.insert(GIT_OF_LEAD.to_owned());
     }
     Ok(changed.into_iter().collect())
@@ -259,7 +262,7 @@ pub(super) fn foreign(
     }
     let of_lead = files.join(GIT_OF_LEAD);
     let commits: Vec<_> = commits.iter().map(String::as_str).collect();
-    if kind_of(&of_lead)?.is_some() && has_more(&of_lead, &git.dir, &commits)? {
+    if kind_of(&of_lead)?.is_some() && has_more(&of_lead, &git.dir, &commits, Empty::IsNothing)? {
         foreign.insert(GIT_OF_LEAD.to_owned());
     }
     Ok(foreign.into_iter().collect())
@@ -283,10 +286,18 @@ fn is_missing(error: &io::Error) -> bool {
     matches!(error.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory)
 }
 
+/// What a directory is worth that only one of two has, if no file is anywhere in it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Empty {
+    /// Nothing, as for Git. Claude Code makes such directories whenever it starts a command.
+    IsNothing,
+    Counts,
+}
+
 /// Whether the Git directory `this` has something that `other` does not have in the same way. The
 /// index and its lock do not count, because Git writes them also when somebody only looks, perhaps
 /// right now. `HEAD` can name any of `commits`.
-fn has_more(this: &Path, other: &Path, commits: &[&str]) -> Result<bool, Error> {
+fn has_more(this: &Path, other: &Path, commits: &[&str], empty: Empty) -> Result<bool, Error> {
     let is_head = |contents: &[u8]| {
         let head = contents.strip_suffix(b"\n").unwrap_or(contents);
         commits.iter().any(|commit| commit.as_bytes() == head)
@@ -309,7 +320,14 @@ fn has_more(this: &Path, other: &Path, commits: &[&str]) -> Result<bool, Error> 
             let (here, there) = (entry.path(), other.join(&path));
             let known = match fs::symlink_metadata(&there) {
                 Ok(known) => known,
-                Err(error) if is_missing(&error) => return Ok(true),
+                Err(error) if is_missing(&error) => {
+                    if kind.is_dir() && empty == Empty::IsNothing {
+                        // A file further down is missing there too.
+                        dirs.push(path);
+                        continue;
+                    }
+                    return Ok(true);
+                }
                 Err(error) => return Err(file_error(&there, &error)),
             };
             if kind.is_dir() && known.is_dir() {

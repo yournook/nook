@@ -79,7 +79,7 @@ pub(super) fn move_all(from: &OwnedFd, to: &OwnedFd) -> Result<(), (CString, Err
 }
 
 /// `name`, or `name` with the first number from 2 on with which it is free in `dir`.
-fn free_name(dir: &OwnedFd, name: &CStr) -> Result<CString, Errno> {
+pub(super) fn free_name(dir: &OwnedFd, name: &CStr) -> Result<CString, Errno> {
     let mut free = name.to_owned();
     for number in 2_u32.. {
         match statat(dir, &*free, AtFlags::SYMLINK_NOFOLLOW) {

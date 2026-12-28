@@ -151,6 +151,7 @@ impl Scheduler {
         seat: &Seat,
         (host, terminal): (&'h mut Host, &Terminal),
     ) -> Result<(Lead, Running<'h>), Error> {
+        { self.stop_left(project).await }.map_err(|error| not_started(&describe(&error)))?;
         let name = project.clone();
         let plan = self.blocking(move |this| this.plan_lead(&name)).await?;
         let environment = self.0.environment.with_overrides(&plan.config.env);
@@ -192,7 +193,7 @@ impl Scheduler {
             started: group::started(pgid).await,
             mark: trace.as_ref().and_then(Trace::mark),
         };
-        talk_of(&mut record).process = Some(ProcessGroupStarted::new(leader, boot_id, None));
+        talk_of(&mut record).begin(ProcessGroupStarted::new(leader, boot_id, None));
         let (mut record, written) = self.write_lead(project, record).await;
         let launched = match written {
             Ok(()) => {
@@ -208,25 +209,33 @@ impl Scheduler {
             }
         };
         let runs = match launched {
-            Ok(Launched::Runs) => Ok(process),
-            Ok(Launched::Ended { program }) => Err(match process.wait().await {
-                // The shutdown signals what waits too.
-                _ if supervisor.is_stopping() => Error::daemon_stopping(),
-                Ok(status) => never_ran(&program, status),
-                Err(error) => error,
-            }),
-            Err(error) => Err(error),
+            Ok(Launched::Runs) => Ok((process, screen)),
+            Ok(Launched::Ended { program }) => {
+                // Nobody reads the output, so the process could not finish its exit.
+                drop(screen);
+                Err(match process.wait().await {
+                    // The shutdown signals what waits too.
+                    _ if supervisor.is_stopping() => Error::daemon_stopping(),
+                    Ok(status) => never_ran(&program, status),
+                    Err(error) => error,
+                })
+            }
+            Err(error) => {
+                drop(screen);
+                Err(error)
+            }
         };
-        let process = match runs {
-            Ok(process) => process,
+        let (process, screen) = match runs {
+            Ok(runs) => runs,
             Err(error) => {
                 seat.set_program(None);
                 program.close();
                 program.set_over();
-                // Nobody reads the output, so the process could not finish its exit.
-                drop(screen);
+                let talk = talk_of(&mut record);
+                // Whoever wanted to talk gets the error.
+                talk.is_over = true;
                 match supervisor.stop(pgid).await {
-                    Ok(()) => talk_of(&mut record).process = None,
+                    Ok(()) => talk.process = None,
                     Err(error) => {
                         tracing::error!(%error, "could not stop a process whose command did not run");
                     }
@@ -237,9 +246,8 @@ impl Scheduler {
             }
         };
         tracing::info!(project = project.as_str(), pgid, "started a lead");
-        // The client gets it now, and the program keeps it for the next ones.
-        record.said.clear();
-        let _ = self.write_lead(project, record).await;
+        // What there is to say stays in the record until a client is attached, because this one can be
+        // gone by now.
         let running = Running {
             program,
             process,
@@ -489,11 +497,11 @@ impl Scheduler {
             end = screen.until_over(Duration::MAX) => Exit::Nook(end.err()),
             never = end_once_idle(&program, limit) => match never {},
         };
-        let works = program.works();
+        let is_busy = program.is_busy();
         let ends = program.close();
         let was_told = terminal.watch.end_session();
         // Before its hook says anything, it counts as working, but without a message it does not.
-        let worked = works && (was_told || program.is_heard());
+        let worked = is_busy && (was_told || program.is_heard());
         let ending = exit.ending(ends, supervisor.is_stopping(), worked);
         // The program cannot finish its exit while nobody reads its output.
         let stopped = tokio::select! {
@@ -575,6 +583,7 @@ impl Scheduler {
         tracing::info!(project = name.as_str(), ?ending, "a lead has ended");
         let file = self.0.nook.lead_record(name);
         let mut record = Record::read(&file)?;
+        program.take_told(&mut record.said);
         if let Some(sentence) = ending.sentence() {
             record.say(sentence);
         }
@@ -587,10 +596,9 @@ impl Scheduler {
             record.say(SILENT);
         }
         if let Err(error) = &stopped {
-            record.say(format!(
-                "The program of the lead may still run: {}.",
-                describe(error)
-            ));
+            // The next step stops it or is refused, and only that knows whether it is over by then.
+            let error = describe(error);
+            tracing::error!(project = %name, error, "the program of a lead may still run");
         }
         let Some(talk) = &mut record.talk else {
             // Somebody has moved the record away. What is in the copy is kept with the next talk.
@@ -600,12 +608,15 @@ impl Scheduler {
         // Its hook can have missed one.
         talk.has_message |= was_told;
         talk.lost = lost;
+        talk.is_over = true;
         let number = talk.number;
         record.write(&file)?;
-        self.look_once_more(name, &mut record, number);
-        if stopped.is_ok() {
-            talk_of(&mut record).process = None;
+        if stopped.is_err() {
+            // While it can still run, the copy stays as it is.
+            return Ok(());
         }
+        self.look_once_more(name, &mut record, number);
+        talk_of(&mut record).process = None;
         record.write(&file)
     }
 
@@ -668,7 +679,7 @@ fn ceiling(environment: &Environment, copy: &Path) -> Result<BTreeMap<String, St
     Ok([(CEILING.to_owned(), ceiling)].into())
 }
 
-/// Ends `program` once nobody has been there for `limit` and it does not work.
+/// Ends `program` once nobody has been there for `limit` and it is not in the middle of an answer.
 async fn end_once_idle(program: &Program, limit: Duration) -> Infallible {
     loop {
         sleep(limit / 20).await;
@@ -684,14 +695,18 @@ enum Exit {
 }
 
 impl Exit {
-    /// How the program ended. `wanted` is why Nook wants to end it, if it does.
+    /// How the program ended. `wanted` is why Nook wants to end it, if it does. `worked` is whether it
+    /// was in the middle of an answer.
     fn ending(self, wanted: Option<String>, with_daemon: bool, worked: bool) -> Ending {
         match (wanted, self) {
-            (Some(why), _) => Ending::Stopped(why),
-            (None, Self::Nook(Some(error))) => Ending::Stopped(format!(
-                "Nook ended the program of the lead, because {}.",
-                describe(&error)
-            )),
+            (Some(why), _) => Ending::Stopped { why, worked },
+            (None, Self::Nook(Some(error))) => Ending::Stopped {
+                why: format!(
+                    "Nook ended the program of the lead, because {}.",
+                    describe(&error)
+                ),
+                worked,
+            },
             _ if with_daemon => Ending::WithDaemon { worked },
             (None, Self::Itself(Ok(status))) => Ending::Itself {
                 failure: (!status.success()).then(|| describe_exit(status)),

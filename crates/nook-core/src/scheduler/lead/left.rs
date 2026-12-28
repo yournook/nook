@@ -3,6 +3,7 @@
 
 use std::path::PathBuf;
 
+use tokio::runtime::Handle;
 use tokio::sync::oneshot;
 
 use super::{Scheduler, settled};
@@ -10,7 +11,9 @@ use crate::Error;
 use crate::error::describe;
 use crate::lead::program::Program;
 use crate::lead::record::Record;
+use crate::lead::seat::Alone;
 use crate::project::{ProjectName, Registry};
+use crate::recovery;
 use crate::worktree::is_gone;
 
 impl Scheduler {
@@ -22,9 +25,11 @@ impl Scheduler {
             let alone = self.0.leads.seat(&name).alone().await;
             let this = self.clone();
             let looks = async move {
+                // While the program can still run, all of it stays as it is.
+                let stopped = this.stop_left(&name).await;
                 this.blocking(move |this| {
                     let _alone = alone;
-                    if let Err(error) = this.look_after(&name) {
+                    if let Err(error) = stopped.and_then(|()| this.look_after_lead(&name)) {
                         // The next talk finds the same and says so.
                         let error = describe(&error);
                         tracing::error!(project = %name, error, "could not look after a lead");
@@ -63,10 +68,34 @@ impl Scheduler {
         !record.is_empty() || dirs.iter().any(is_there)
     }
 
-    /// Goes on where the daemon was that ran the lead of `name`. [`recovery`](crate::recovery) has
-    /// stopped the program, or has recorded for the next talk why it can still run. A later daemon
-    /// could not do more about it.
-    fn look_after(&self, name: &ProjectName) -> Result<(), Error> {
+    /// Stops what an earlier program of the lead of `name` has left as far as Nook knows, if there is
+    /// something. The caller holds the [`Seat::alone`](crate::lead::seat::Seat::alone), and no
+    /// program runs that this daemon has started for it and not given up.
+    ///
+    /// # Errors
+    ///
+    /// Fails if it can still run, because it would go on in a copy that is another one or gone.
+    pub(super) async fn stop_left(&self, name: &ProjectName) -> Result<(), Error> {
+        let name = name.clone();
+        let stops = self.blocking(move |this| {
+            let nook = &this.0.nook;
+            let record = Record::read(&nook.lead_record(&name))?;
+            let ran = record.talk.and_then(|talk| talk.process);
+            Ok::<_, Error>(ran.and_then(|ran| {
+                Handle::current().block_on(recovery::lead::stop_left(nook, &name, &ran))
+            }))
+        });
+        match stops.await? {
+            None => Ok(()),
+            Some(why) => Err(Error::other(format!(
+                "its program of an earlier talk is not over, because {why}; Nook could not prove \
+                 that this is the program, or could not stop it; end it yourself and try again"
+            ))),
+        }
+    }
+
+    /// Goes on where the daemon was that ran the lead of `name`, whose program is over.
+    fn look_after_lead(&self, name: &ProjectName) -> Result<(), Error> {
         let file = self.0.nook.lead_record(name);
         let mut record = Record::read(&file)?;
         let registered = Registry::load(&self.0.nook)?.find_by_name(name);
@@ -127,15 +156,19 @@ impl Scheduler {
         self.find_registered(&project).await?;
         let seat = self.0.leads.seat(&project);
         let (alone, program) = settled(&seat).await;
+        let not_removed = |error: Error| {
+            let error = describe(&error);
+            Error::other(format!("the project was not removed: {error}"))
+        };
+        if program.is_none() {
+            self.stop_left(&project).await.map_err(not_removed)?;
+        }
         let (name, runs) = (project.clone(), program.clone());
         let removed = self.blocking(move |this| {
             let _alone = alone;
             let file = this.0.nook.lead_record(&name);
             // Before the project goes, because nobody could end a conversation that cannot be read.
-            let mut record = Record::read(&file).map_err(|error| {
-                let error = describe(&error);
-                Error::other(format!("the project was not removed: {error}"))
-            })?;
+            let mut record = Record::read(&file).map_err(not_removed)?;
             let removed = remove(this, runs.as_deref())?;
             // From here on, no later project of the same name gets the conversation.
             let noted = if this.is_to_clear(&name, &record) {
@@ -152,20 +185,7 @@ impl Scheduler {
             program.until_over().await;
         }
         let cleared = match noted {
-            Ok(true) => {
-                let alone = seat.alone().await;
-                let name = project.clone();
-                let clears = self.blocking(move |this| {
-                    let _alone = alone;
-                    let record = Record::read(&this.0.nook.lead_record(&name))?;
-                    // Somebody can have added a project of the same name and talked with its lead.
-                    if record.is_removed {
-                        this.finish_removal(&name)?;
-                    }
-                    Ok(())
-                });
-                clears.await
-            }
+            Ok(true) => self.clear_up(&project, seat.alone().await).await,
             Ok(false) => Ok(()),
             Err(error) => Err(error),
         };
@@ -178,6 +198,24 @@ impl Scheduler {
             ))
         })?;
         Ok(removed)
+    }
+
+    /// Finishes the removal of the project of `name` once its program is over.
+    async fn clear_up(&self, name: &ProjectName, alone: Alone) -> Result<(), Error> {
+        let file = self.0.nook.lead_record(name);
+        let record = self.blocking(move |_| Record::read(&file)).await?;
+        // Somebody can have added a project of the same name and talked with its lead.
+        if !record.is_removed {
+            return Ok(());
+        }
+        // Its end can have failed.
+        self.stop_left(name).await?;
+        let name = name.clone();
+        self.blocking(move |this| {
+            let _alone = alone;
+            this.finish_removal(&name)
+        })
+        .await
     }
 }
 

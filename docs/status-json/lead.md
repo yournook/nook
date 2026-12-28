@@ -28,6 +28,9 @@
           ],
           "more_paths": 0,
           "not_compared": null,
+          "repositories": [
+            ".git.kept"
+          ],
           "files": "/home/me/.nook/leads/app/conversations/2/changes/1/files"
         }
       ],
@@ -47,7 +50,7 @@ There is one item for each project, sorted by `lead`, also if nobody has talked 
 | `lead` | string | The internal name of the project. |
 | `label` | string | The name that is shown for the project. |
 | `kind` | string | `project`. Other kinds can come later. |
-| `state` | string or null | `working`, `answered` if it has ended a turn and nobody has looked at it since, or `waiting`, also if there is no conversation. Null if `error` is not. |
+| `state` | string or null | `working`, `asking` if it needs a person in the middle of an answer, such as for a permission, `answered` if it has ended a turn and nobody has looked at it since, or `waiting`, also if there is no conversation. Null if `error` is not. |
 | `reads` | array | The internal names of the projects that it is given to read. It [can read more](../lead.md#what-it-reads) than that. |
 | `conversation` | number or null | The number of the conversation, from 1. Null if there is none, and then `agent`, `branch`, and `commit` are null too. |
 | `agent` | string or null | The name of the agent in `nook.toml`. |
@@ -67,4 +70,5 @@ Each item of `changes`:
 | `paths` | array | What is different, at most 50 paths. A new directory ends with `/`, and `.git` is the Git directory of the copy. A path can have control characters in it. |
 | `more_paths` | number | How many paths there are besides those. |
 | `not_compared` | string or null | Why nobody can tell what is different. Then `paths` is empty, and everything that was in the copy is in `files`. |
+| `repositories` | array | The repositories in `files`, at most 50, by the names under which [Git does not find them](../lead.md#it-changes-nothing). A path can have control characters in it. |
 | `files` | string | The directory on the machine of the daemon with everything that was in the copy then, also the files that did not change. |

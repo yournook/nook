@@ -13,6 +13,7 @@ pub(crate) fn all() -> Samples {
         more_paths: 7,
         not_compared: None,
         files: "/n/leads/app/conversations/2/changes/1/files".into(),
+        repositories: Vec::new(),
     };
     let unknown = LeadChange {
         number: 2,
@@ -20,6 +21,7 @@ pub(crate) fn all() -> Samples {
         more_paths: 0,
         not_compared: Some("git/ was gone".to_owned()),
         files: "/n/leads/app/conversations/2/changes/2/files".into(),
+        repositories: vec![".git.kept".to_owned()],
     };
     let lead = Lead {
         conversation: 2,
@@ -45,6 +47,7 @@ pub(crate) fn all() -> Samples {
     };
     let leads = vec![
         status(Some(LeadState::Working), Some(lead.clone()), None),
+        status(Some(LeadState::Asking), Some(lead.clone()), None),
         status(Some(LeadState::Answered), Some(lead.clone()), None),
         status(Some(LeadState::Waiting), None, None),
         status(None, None, Some("could not read /n/leads/app/lead.json")),

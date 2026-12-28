@@ -164,7 +164,8 @@ async fn a_program_ends_if_its_record_is_gone_and_what_it_changed_is_kept() {
     it.until_over().await;
     let (lead, _) = it.start().await;
     assert_eq!(lead.conversation, 2);
-    assert_eq!(lead.said[0], why);
+    // It was about to answer.
+    assert_eq!(lead.said[0], why + " Its last answer is not complete.");
     let change = &lead.changes[0];
     assert!(change.not_compared.is_some(), "{change:?}");
     assert_eq!(fs::read(change.files.join("new")).unwrap(), b"x\n");
@@ -196,7 +197,10 @@ async fn a_lead_goes_on_in_its_commit_if_nobody_can_tell_the_last_one() {
 /// The program would go on in a directory that is not there any more.
 #[tokio::test]
 async fn a_program_ends_if_somebody_deleted_its_copy() {
-    for said in [ENDS, Said::Prompted] {
+    for (said, answer) in [
+        (ENDS, ""),
+        (Said::Prompted, " Its last answer is not complete."),
+    ] {
         let it = Talks::new();
         let (_, run) = it.start_heard().await;
         it.remembers(&run.session());
@@ -214,7 +218,8 @@ async fn a_program_ends_if_somebody_deleted_its_copy() {
         let gone = "The copy that the lead reads was gone, so Nook made it again.";
         let why = "Nook ended the program of the lead, because somebody deleted the copy in which \
                    it worked.";
-        assert_eq!(it.show().await.said, [gone, why]);
+        let why = format!("{why}{answer}");
+        assert_eq!(it.show().await.said, [gone, &why]);
         let (_, next) = it.start().await;
         assert_eq!(next.option("--resume"), Some(run.session()));
         assert!(it.copy().join("nook.toml").exists());
@@ -287,9 +292,13 @@ async fn only_the_program_that_runs_is_heard() {
 /// Whoever ends the program needs the lead for itself, so nothing may wait for the end then.
 #[tokio::test]
 async fn a_hook_that_waits_for_its_turn_while_the_program_is_ended_is_answered() {
-    for (said, expected) in [
-        (Said::Prompted, Err(UNKNOWN.to_owned())),
-        (ENDS, Ok(Response::OperationAnswered(Answer::Allow))),
+    for (said, expected, why) in [
+        (
+            Said::Prompted,
+            Err(UNKNOWN.to_owned()),
+            "Why. Its last answer is not complete.",
+        ),
+        (ENDS, Ok(Response::OperationAnswered(Answer::Allow)), "Why."),
     ] {
         let it = Talks::new();
         it.app.repo.write("readme", "one\n").commit("one");
@@ -306,7 +315,7 @@ async fn a_hook_that_waits_for_its_turn_while_the_program_is_ended_is_answered()
         drop(alone);
         assert_eq!(hears.await, expected);
         it.until_over().await;
-        assert_eq!(it.show().await.said, ["Why."]);
+        assert_eq!(it.show().await.said, [why]);
         assert_eq!(fs::read(it.copy().join("readme")).unwrap(), b"one\n");
     }
 }

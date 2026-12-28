@@ -8,7 +8,9 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
-use nook_test_support::{TempHome, system_path, wait_until_exists, write_executable};
+use nook_test_support::{
+    TempHome, system_path, test_is_there, wait_until_exists, write_executable,
+};
 use rustix::process::Pid;
 use tokio::time::timeout;
 
@@ -26,6 +28,7 @@ use crate::recovery::recover;
 use crate::scheduler::Scheduler;
 use crate::scheduler::fixture::{App, DEADLINE, until};
 use crate::supervisor::Supervisor;
+use crate::terminal::{Attachment, TerminalSize};
 
 /// What the script says when it is about to wait for the person.
 pub(super) const ENDS: Said = Said::Ends { last_message: None };
@@ -39,16 +42,18 @@ pub(super) const TOML: &str = "[[agent]]\nname = \"claude\"\nkind = \"claude-cod
 /// files `do-<n>` there, one after the other.
 pub(super) fn script(home: &Path) -> String {
     let next = "\"$at/do-$number\"";
+    let (waits, test_is_there) = (wait_until_exists(next), test_is_there());
     format!(
         "#!/bin/sh\nhome='{}'\nnumber=1\n\
-         while ! mkdir \"$home/run-$number\" 2>/dev/null; do number=$((number + 1)); done\n\
+         while ! mkdir \"$home/run-$number\" 2>/dev/null; do {test_is_there} || exit 1; \
+         number=$((number + 1)); done\n\
          at=\"$home/run-$number\"\nnumber=1\n\
          cp \"$home/.nook/leads/app/lead.json\" \"$at/record\"\n\
          printf '%s\\n' \"$@\" > \"$at/args\"\npwd > \"$at/dir\"\nenv > \"$at/env\"\n\
          echo $$ > \"$at/pid\"\nmkdir \"$at/started\"\n\
-         while :; do\n{}\n. {next}\nmv {next} \"$at/did-$number\"\nnumber=$((number + 1))\ndone\n",
+         while :; do {test_is_there} || exit 1\n{waits}\n. {next}\n\
+         mv {next} \"$at/did-$number\"\nnumber=$((number + 1))\ndone\n",
         home.display(),
-        wait_until_exists(next),
     )
 }
 
@@ -129,6 +134,12 @@ impl Talks {
         timeout(DEADLINE, shows).await.expect("it answers").unwrap()
     }
 
+    /// Attaches a client to the terminal.
+    pub(super) async fn attach(&self) -> Attachment {
+        let attaches = self.app.scheduler.attach_lead(app(), TerminalSize::DEFAULT);
+        attaches.await.unwrap()
+    }
+
     /// Waits until everything about the end of the program is recorded.
     pub(super) async fn until_over(&self) {
         until("the program is over", || self.seat().program().is_none()).await;
@@ -192,6 +203,16 @@ impl Talks {
     /// The screen of the program rests, as after the person has pressed Esc.
     pub(super) fn rests(&self) {
         self.program().terminal.watch.in_session(|session, now| {
+            let before = now - Duration::from_mins(1);
+            *session = Session::new(before, false);
+            session.typed(b"\x1b", before);
+        });
+    }
+
+    /// The screen of the program rests although nobody has broken its turn off, as while it asks for
+    /// a permission.
+    pub(super) fn asks(&self) {
+        self.program().terminal.watch.in_session(|session, now| {
             *session = Session::new(now - Duration::from_mins(1), false);
         });
     }
@@ -215,6 +236,16 @@ impl Talks {
         self.app.scheduler.look_after_leads().await;
     }
 
+    /// Lets a daemon go on whose own program, which starts all others, is another one by now that
+    /// does what is in the shell `script`.
+    pub(super) fn replaces_nook(&mut self, script: &str) {
+        let home = self.app.home.path();
+        let nook = home.join("other-nook");
+        write_executable(&nook, &format!("#!/bin/sh\n{script}\n"));
+        let supervisor = Supervisor::with_program(nook);
+        self.app.scheduler = daemon_with(&self.app.nook, home, supervisor);
+    }
+
     /// Ends the daemon in order, as on a SIGTERM.
     pub(super) async fn stop_daemon(&self) {
         let mut running = self.app.scheduler.close();
@@ -233,9 +264,13 @@ impl Talks {
 }
 
 fn daemon(nook: &NookDir, home: &Path) -> Scheduler {
+    daemon_with(nook, home, Supervisor::new())
+}
+
+fn daemon_with(nook: &NookDir, home: &Path, supervisor: Supervisor) -> Scheduler {
     let path = format!("{}:{}", system_path(), home.join("bin").display());
     let environment: Environment = [("PATH", path)].into_iter().collect();
-    Scheduler::new(nook.clone(), Arc::new(Supervisor::new()), environment)
+    Scheduler::new(nook.clone(), Arc::new(supervisor), environment)
 }
 
 /// The name of the project.

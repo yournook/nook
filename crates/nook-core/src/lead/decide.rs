@@ -79,45 +79,75 @@ pub(crate) fn next_number(last: u32, free: u32) -> u32 {
     free.max(last + 1)
 }
 
-/// What tells whether the program of a lead works.
+/// What tells what the program of a lead does.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is a sign of its own, and all of them together tell"
+)]
 pub(crate) struct Signs {
     /// Whether it has said anything through its hook.
     pub(crate) is_heard: bool,
     /// Whether its hook said that a turn began and not that it ended.
     pub(crate) in_turn: bool,
-    /// Whether its screen says that it waits for the user.
-    pub(crate) waits: bool,
+    /// Whether its screen rests, as that of one that waits for the user.
+    pub(crate) rests: bool,
+    /// Whether the person has broken off the turn.
+    pub(crate) is_broken_off: bool,
 }
 
-/// Whether the program of a lead works, as far as the `signs` tell. Its hook says nothing of a turn
-/// that the person breaks off, but its screen rests then. Of a program that was never heard, only
-/// the screen tells.
-pub(crate) fn works(signs: Signs) -> bool {
-    !signs.waits && (signs.in_turn || !signs.is_heard)
+/// What the program of a lead does.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Does {
+    /// It is done, and waits for the next message.
+    Waits,
+    /// It is in the middle of an answer and needs the person for that, such as for a permission.
+    Asks,
+    Works,
 }
 
-/// What a person sees of a lead that `works`, or that has answered while nobody was there.
-pub(crate) fn state(works: bool, is_answered: bool) -> LeadState {
-    match (works, is_answered) {
-        (true, _) => LeadState::Working,
-        (false, true) => LeadState::Answered,
-        (false, false) => LeadState::Waiting,
+/// What the program of a lead does, as far as the `signs` tell. Its hook says nothing of a turn that
+/// the person breaks off, nor of a question in one, and the screen rests after both. But Nook sees
+/// the key that breaks it off. Of a program that was never heard, only the screen tells.
+pub(crate) fn does(signs: Signs) -> Does {
+    let Signs {
+        is_heard,
+        in_turn,
+        rests,
+        is_broken_off,
+    } = signs;
+    if !rests && (in_turn || !is_heard) {
+        Does::Works
+    } else if rests && in_turn && !is_broken_off {
+        Does::Asks
+    } else {
+        Does::Waits
+    }
+}
+
+/// What a person sees of a lead whose program `does` this, or that has answered while nobody was
+/// there.
+pub(crate) fn state(does: Does, is_answered: bool) -> LeadState {
+    match (does, is_answered) {
+        (Does::Works, _) => LeadState::Working,
+        (Does::Asks, _) => LeadState::Asking,
+        (Does::Waits, true) => LeadState::Answered,
+        (Does::Waits, false) => LeadState::Waiting,
     }
 }
 
 /// Whether a program with this number of `clients` ends now because nobody is there. The last one
 /// left it `since`, and it goes on for `limit` without one.
-pub(crate) fn is_idle(clients: usize, works: bool, since: Duration, limit: Duration) -> bool {
-    clients == 0 && !works && since >= limit
+pub(crate) fn is_idle(clients: usize, does: Does, since: Duration, limit: Duration) -> bool {
+    clients == 0 && does == Does::Waits && since >= limit
 }
 
 /// How the program of a lead ended.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Ending {
-    /// Nook ended it. This sentence says why.
-    Stopped(String),
-    /// It ended with the daemon, perhaps while it worked.
+    /// Nook ended it, perhaps in the middle of an answer. The sentence `why` says for what.
+    Stopped { why: String, worked: bool },
+    /// It ended with the daemon, perhaps in the middle of an answer.
     WithDaemon { worked: bool },
     /// It ended by itself. If it failed, this says how, such as `exited with code 1`.
     Itself { failure: Option<String> },
@@ -132,9 +162,12 @@ impl Ending {
     /// What a person has to know about it, unless they ended it themselves.
     pub(crate) fn sentence(&self) -> Option<String> {
         match self {
-            Self::Stopped(why) => Some(why.clone()),
+            Self::Stopped { why, worked: true } => {
+                Some(format!("{why} Its last answer is not complete."))
+            }
+            Self::Stopped { why, worked: false } => Some(why.clone()),
             Self::WithDaemon { worked: true } => Some(
-                "The daemon of Nook stopped while the lead worked, so its last answer is not \
+                "The daemon of Nook stopped before the lead was done, so its last answer is not \
                  complete."
                     .to_owned(),
             ),

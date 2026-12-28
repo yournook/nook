@@ -116,7 +116,7 @@ const KINDS: &[Kind] = &[
         &["nested/"],
         &[
             ("nested/work", "of the lead\n"),
-            ("nested/.git/HEAD", "ref: refs/heads/master\n"),
+            ("nested/.git.kept/HEAD.kept", "ref: refs/heads/master\n"),
         ],
     ),
     (
@@ -126,7 +126,7 @@ const KINDS: &[Kind] = &[
             run_git(&lead.at("src"), &["init", "--quiet"]);
         },
         &["src/.git/"],
-        &[("src/.git/HEAD", "ref: refs/heads/master\n")],
+        &[("src/.git.kept/HEAD.kept", "ref: refs/heads/master\n")],
     ),
     (
         "a name differs only in case",
@@ -149,6 +149,13 @@ fn every_kind_of_change_is_kept_and_the_copy_is_as_before() {
         paths.retain(|path| *what != "a name differs only in case" || path != "src/main");
         assert_eq!(paths, *shown, "{what}");
         assert_eq!(change.not_compared, None, "{what}");
+        let nested = match *what {
+            "a repository is new" => Some("nested/.git.kept"),
+            "a repository is new in a directory of the commit" => Some("src/.git.kept"),
+            _ => None,
+        };
+        let repositories: Vec<_> = [".git.kept"].into_iter().chain(nested).collect();
+        assert_eq!(change.repositories, repositories, "{what}");
         for (path, text) in *kept {
             assert_eq!(read(change.files.join(path)), *text, "{what}: {path}");
         }
@@ -204,10 +211,53 @@ fn whoever_only_looks_changes_nothing() {
     assert_eq!(fixture.changes(), []);
 }
 
+/// Claude Code makes these whenever it starts a command, and another set of them each time.
+#[test]
+fn directories_without_a_file_are_no_change_and_hold_up_no_update() {
+    const MADE: [&str; 6] = [
+        ".git/worktrees",
+        ".git/branches",
+        ".git/remotes",
+        ".git/glab-cli",
+        ".git/objects/info/commit-graphs",
+        ".claude/.cc-writes",
+    ];
+    let fixture = Fixture::at_one();
+    let make = || {
+        for dir in MADE {
+            fs::create_dir_all(fixture.at(dir)).unwrap();
+        }
+    };
+    make();
+    // They stay, because a program can be about to use them.
+    for commit in [&fixture.one, &fixture.two] {
+        let settled = fixture.settle(Some(commit)).unwrap();
+        assert_eq!(settled, fixture.quiet(commit));
+        fixture.assert_at(commit);
+        for dir in MADE {
+            assert!(fixture.at(dir).is_dir(), "{dir}");
+        }
+    }
+    // Also not if a daemon was killed in the middle of an update.
+    fixture.killed_at(State::Making {
+        to: fixture.one.clone(),
+        from: Some(fixture.two.clone()),
+    });
+    let settled = fixture.settle(None).unwrap();
+    assert_eq!(settled, fixture.quiet(&fixture.one));
+    // A commit can have a file in the place of one.
+    make();
+    let three = { fixture.repo.write(".claude/.cc-writes", "a file\n") }.commit("three");
+    let settled = fixture.settle(Some(&three)).unwrap();
+    assert_eq!(settled, fixture.quiet(&three));
+    fixture.assert_at(&three);
+    assert_eq!(fixture.changes(), []);
+}
+
 #[test]
 fn what_the_lead_changes_in_its_repository_is_kept() {
     let fixture = Fixture::at_one();
-    let changes: [(&str, Step, &str); 9] = [
+    let changes: [(&str, Step, &str); 10] = [
         (
             "a commit",
             |lead| {
@@ -230,7 +280,7 @@ fn what_the_lead_changes_in_its_repository_is_kept() {
         (
             "another commit is checked out",
             |lead| lead.write(".git/HEAD", &format!("{}\n", lead.two)),
-            "HEAD",
+            "HEAD.kept",
         ),
         (
             "a branch",
@@ -266,14 +316,19 @@ fn what_the_lead_changes_in_its_repository_is_kept() {
         (
             "something is deleted",
             |lead| fs::remove_dir_all(lead.at(".git/refs")).unwrap(),
-            "HEAD",
+            "HEAD.kept",
+        ),
+        (
+            "an empty file in a new directory",
+            |lead| lead.write(".git/worktrees/a/locked", ""),
+            "worktrees/a/locked",
         ),
     ];
     for (what, make, kept) in changes {
         make(&fixture);
         let change = fixture.catch(&fixture.one);
         assert_eq!(change.paths, [".git"], "{what}");
-        let kept = change.files.join(".git").join(kept);
+        let kept = change.files.join(".git.kept").join(kept);
         assert!(kept.symlink_metadata().is_ok(), "{what}");
     }
     fs::remove_dir_all(fixture.at(".git")).unwrap();
@@ -354,7 +409,15 @@ fn nothing_that_the_lead_writes_for_git_runs() {
         assert_eq!(settled.caught.len(), 1, "{what}");
         assert!(!ran.exists(), "{what}");
 
+        // Also not for whoever only goes into what is kept.
         put_back(&change.files.join("src/main"));
+        for dir in ["", ".git.kept"] {
+            let printed = fixture.trusting_git(&change.files.join(dir), &["status"]);
+            assert_eq!(printed, None, "{what}");
+        }
+        assert!(!ran.exists(), "{what}");
+
+        unhide(&change.files);
         let printed = fixture.trusting_git(&change.files, &["log", "--patch"]);
         fixture.trusting_git(&change.files, &["status"]);
         if what == "objects elsewhere" {

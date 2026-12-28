@@ -71,35 +71,40 @@ fn a_new_conversation_gets_a_number_that_nothing_has() {
 }
 
 #[test]
-fn a_lead_works_in_a_turn_until_its_screen_says_that_it_waits() {
-    for (is_heard, in_turn, waits, expected) in [
-        (true, true, false, true),
-        (true, false, false, false),
-        // The person has broken the turn off, of which the hook says nothing.
-        (true, true, true, false),
-        (true, false, true, false),
+fn a_lead_whose_screen_rests_in_a_turn_asks_unless_the_person_broke_that_off() {
+    for (is_heard, in_turn, rests, is_broken_off, expected) in [
+        (true, true, false, false, Does::Works),
+        // It takes a moment until it has stopped.
+        (true, true, false, true, Does::Works),
+        (true, true, true, false, Does::Asks),
+        (true, true, true, true, Does::Waits),
+        (true, false, false, false, Does::Waits),
+        (true, false, true, false, Does::Waits),
         // Its hooks are off, or it has just started.
-        (false, false, false, true),
-        (false, false, true, false),
+        (false, false, false, false, Does::Works),
+        (false, false, true, false, Does::Waits),
     ] {
         let signs = Signs {
             is_heard,
             in_turn,
-            waits,
+            rests,
+            is_broken_off,
         };
-        assert_eq!(works(signs), expected, "{signs:?}");
+        assert_eq!(does(signs), expected, "{signs:?}");
     }
 }
 
 #[test]
-fn an_answer_counts_once_the_lead_works_no_more() {
-    for (works, is_answered, expected) in [
-        (true, true, LeadState::Working),
-        (true, false, LeadState::Working),
-        (false, true, LeadState::Answered),
-        (false, false, LeadState::Waiting),
+fn an_answer_counts_once_the_lead_is_done() {
+    for (does, is_answered, expected) in [
+        (Does::Works, true, LeadState::Working),
+        (Does::Works, false, LeadState::Working),
+        (Does::Asks, true, LeadState::Asking),
+        (Does::Asks, false, LeadState::Asking),
+        (Does::Waits, true, LeadState::Answered),
+        (Does::Waits, false, LeadState::Waiting),
     ] {
-        assert_eq!(state(works, is_answered), expected, "{works} {is_answered}");
+        assert_eq!(state(does, is_answered), expected, "{does:?} {is_answered}");
     }
 }
 
@@ -107,26 +112,36 @@ fn an_answer_counts_once_the_lead_works_no_more() {
 fn a_program_ends_only_if_nobody_was_there_for_long_and_it_waits() {
     let limit = Duration::from_mins(10);
     let before = Duration::from_millis(599_999);
-    for (clients, works, since, expected) in [
-        (0, false, limit, true),
-        (0, false, before, false),
-        (1, false, limit, false),
-        (0, true, limit, false),
+    for (clients, does, since, expected) in [
+        (0, Does::Waits, limit, true),
+        (0, Does::Waits, before, false),
+        (1, Does::Waits, limit, false),
+        (0, Does::Asks, limit, false),
+        (0, Does::Works, limit, false),
     ] {
-        assert_eq!(is_idle(clients, works, since, limit), expected);
+        assert_eq!(is_idle(clients, does, since, limit), expected);
     }
 }
 
 #[test]
 fn a_person_is_told_of_each_end_that_they_did_not_ask_for() {
     let failure = Some("exited with code 1".to_owned());
+    let stopped = |worked| Ending::Stopped {
+        why: "Why.".to_owned(),
+        worked,
+    };
     for (ending, has_failed, says) in [
-        (Ending::Stopped("Why.".to_owned()), false, Some("Why.")),
+        (stopped(false), false, Some("Why.")),
+        (
+            stopped(true),
+            false,
+            Some("Why. Its last answer is not complete."),
+        ),
         (
             Ending::WithDaemon { worked: true },
             false,
             Some(
-                "The daemon of Nook stopped while the lead worked, so its last answer is not \
+                "The daemon of Nook stopped before the lead was done, so its last answer is not \
                  complete.",
             ),
         ),

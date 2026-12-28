@@ -106,6 +106,7 @@ impl Scheduler {
     fn read_lead(&self, project: &ProjectName, program: &Program) -> Result<(Record, u32), Error> {
         let file = self.0.nook.lead_record(project);
         let mut record = Record::read(&file)?;
+        program.take_told(&mut record.said);
         let talk = record.talk.as_mut().ok_or_else(|| {
             Error::other(format!("the conversation is gone from {}", file.display()))
         })?;

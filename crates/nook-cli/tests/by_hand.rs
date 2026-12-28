@@ -137,7 +137,8 @@ fn a_recheck_names_the_commits_of_a_person_and_takes_them_over() {
         "hash": commit, "author": "Nook Test", "subject": "Correct\\u{1b}[31m it", "by": "person",
     });
     let found = json!({
-        "commit": commit, "commits": [line], "count": 1, "lost": [], "after_run": true,
+        "commit": commit, "commits": [line], "count": 1, "from_base": false, "lost": [],
+        "after_run": true,
     });
     assert_eq!(details["by_hand"], found);
     assert_eq!(details["commit"], recorded);

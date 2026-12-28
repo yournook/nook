@@ -149,6 +149,10 @@ pub struct TaskDetails {
     /// commit that is not from the agent.
     #[serde(default)]
     pub commits_by_hand: Vec<NewCommit>,
+    /// Whether the commits of the task can also have some of the base branch: a run went on with
+    /// those that came without a merge commit, for example with a rebase. Nothing says which ones.
+    #[serde(default)]
+    pub has_base_commits: bool,
     /// What is not committed in the worktree now, and what else keeps commits from being taken
     /// over. `None` if there is nothing to say. Only the
     /// [scheduler](crate::scheduler::Scheduler::task_details) looks.
@@ -715,6 +719,7 @@ pub(crate) fn describe(task: Task, logs: &Path, history: History) -> TaskDetails
         }),
         commit: found.commit,
         commits_by_hand: history.commits_by_hand,
+        has_base_commits: history.has_base_commits,
         worktree_now: None,
         checks: history.checks,
         unfinished_checks,

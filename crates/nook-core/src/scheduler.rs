@@ -544,7 +544,7 @@ impl Scheduler {
                 "could not record how the task ended"
             );
         }
-        self.note_where_it_left(&project, git_dir, task.id).await;
+        self.note_where_it_left(&project, &git_dir, task.id).await;
         // A dropped task that was retried can have been dropped again. Nobody can go on with it
         // before the controls are gone.
         let id = task.id;

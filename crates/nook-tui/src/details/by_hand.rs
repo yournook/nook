@@ -53,6 +53,8 @@ pub(super) fn made_by(details: &TaskDetails, hash: &str) -> &'static str {
     let by_hand = &details.commits_by_hand;
     let is_it = |commit: &&NewCommit| commit.line.hash == hash;
     match by_hand.iter().find(is_it).map(|commit| commit.by) {
+        // Those of the base branch are among them, and nothing says which ones.
+        None if details.has_base_commits => "not by hand",
         _ if by_hand.is_empty() => "",
         Some(CommitBy::Person) => "by you",
         Some(CommitBy::Unknown) => "by whom?",

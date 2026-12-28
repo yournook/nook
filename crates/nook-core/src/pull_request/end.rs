@@ -96,8 +96,9 @@ impl Task {
     ///
     /// # Errors
     ///
-    /// Fails if there is none, if it has commits that Nook did not push, and if it cannot
-    /// be merged now, and says why.
+    /// Fails if there is none, if it has commits that Nook did not push, if it lacks
+    /// [commits of the branch](crate::by_hand) that were not taken over, and if it cannot be merged
+    /// now, and says why.
     pub fn pull_request_to_merge(&self) -> Result<&PullRequest, Error> {
         self.to_merge(&self.pull_request_readiness())
     }
@@ -109,7 +110,11 @@ impl Task {
             .filter(|_| !self.state.is_closed())
             .ok_or_else(|| no_open_pull_request(self.id))?;
         let why = match readiness {
-            Readiness::Open(open) if open.can_be_merged() => return Ok(pull_request),
+            Readiness::Open(open) if open.can_be_merged() => {
+                let left_out = { self.by_hand.as_ref() }
+                    .and_then(|found| found.why_not_merged(pull_request.number));
+                return left_out.map_or(Ok(pull_request), |why| Err(Error::other(why)));
+            }
             Readiness::Open(open) if open.has_other_commits => {
                 return Err(Error::other(format!(
                     "pull request #{} has commits that no gate checked, so merge it at {}",

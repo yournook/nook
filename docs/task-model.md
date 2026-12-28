@@ -56,7 +56,7 @@ The table has these triggers for a task that runs again without a person who ret
 
 These rules hold for them:
 
-1. Nook retries a task by itself no more often than the limit of that task allows. Without a limit, it never does.
+1. Nook retries a task by itself no more often than the limit of that task allows, besides the retries that gave way before their agent started. Without a limit, it never does.
 2. A task in Needs review or Passed never moves by itself. Something that a person did to this task moves it, or the merge of its pull request. The one exception is the update of a Passed task [before its pull request opens](#the-pull-request-of-a-later-task), which starts no agent.
 3. While a project is stopped, no automatic retry starts in it.
 4. While the automatic retries of a project are stopped, none starts until a person allows them again.
@@ -67,7 +67,7 @@ The proofs are in [RunAgain.lean](../formal/Nook/RunAgain.lean) and, for rule 5,
 
 The proofs hold only with these details:
 
-- **Nothing sets the count back.** It counts the automatic retries of a task over its whole life. A retry that a person asks for gives Nook no new ones.
+- **Only a retry that gave way does not count.** That is one whose agent never started, because [a person committed](terminal-ui/by-hand.md#what-starts-by-itself) meanwhile. Nothing else sets the count back, which is over the whole life of a task. A retry that a person asks for gives Nook no new ones.
 - **A task that goes on after the limit of the plan is not retried.** This does not count, and it needs no rule that allows retries. If the run that the limit interrupted was an automatic retry, the next one still is one.
 - **An automatic retry in the queue can lose its turn.** If the automatic retries are stopped while it waits, it does not start, and another task can be the next. So Nook looks at this when a task starts, not only when it decides on the retry. If the retry is already Preparing, it goes on.
 - **Two stops are two decisions.** Starting a stopped project again does not allow its automatic retries, if those were stopped too.
@@ -235,7 +235,7 @@ The model is proved, and tests show that the code follows the same table. Nook i
 
 - **What a trigger means.** The model takes it for granted that `checks_passed` is given only if every gate passed and there is no signal, and that only a person causes an approval. Other tests check the first. For the second, see what [an agent that runs as your user](security-model.md#what-nook-does-not-protect-against) can do.
 - **Where a run began.** The table lets every Running task become Passed with `nothing_changed`. The code gives that trigger only to a run that began from Passed and was not resumed. The model has this as a condition of its own, and a test in [history.rs](../crates/nook-core/src/task/history.rs) checks it for every way to start a run.
-- **The way back without the table.** If nothing happened in a conversation, the task goes back to the state it had before. `StateChanged::back_to` records this and does not ask the table. If that state is Dropped, Nook first removes the worktree that the retry made, as a drop does. A task that was Passed or in Needs review does not go back if [another repository changed](terminal-ui/reach.md#if-another-repository-changed) meanwhile, or if Nook cannot find that out: its gates run, however the conversation ended, so that a person sees it. If Nook itself or the whole project is being stopped, no gate can start, and the task is an Error. The model has it as an event of its own, `nothingHappened`.
+- **The way back without the table.** If nothing happened in a conversation, the task goes back to the state it had before. So does one that Nook began to run again by itself, if [a person commits](terminal-ui/by-hand.md#what-starts-by-itself) before its agent starts. `StateChanged::back_to` records this and does not ask the table. If that state is Dropped, Nook first removes the worktree that the retry made, as a drop does. A task that was Passed or in Needs review does not go back if [another repository changed](terminal-ui/reach.md#if-another-repository-changed) meanwhile, or if Nook cannot find that out: its gates run, however the conversation ended, so that a person sees it. If Nook itself or the whole project is being stopped, no gate can start, and the task is an Error. The model has it as an event of its own, `nothingHappened`.
 - **What a recheck is about.** The table lets a recheck start from Needs review, Failed, Error, and Passed. It does not know the commits. The code rechecks a Passed task only if its branch has [other commits than the recorded one](terminal-ui/by-hand.md), and only on those. Tests check this, and that nothing decided before counts for them.
 - **The limits over all projects, of tasks in Needs review, and of the machine.** The model has one project and only `max_parallel`. Tests check [the others](#what-else-holds-a-task-back).
 - **Which rule allows a retry, and when a condition is met.** The model lets a rule set the limit of a task at any time, and lets a condition be met at any time. It does not know why a task failed, nor how much space there is.

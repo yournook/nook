@@ -145,6 +145,7 @@ async fn talks_with(
     let run = AgentRun {
         task: &task,
         project: &fixture.project,
+        repo: &task.worktree,
         agent: &agent,
         prompt,
         conversation: None,
@@ -293,6 +294,7 @@ async fn left_after_start(
     let run = AgentRun {
         task: &task,
         project: &fixture.project,
+        repo: &task.worktree,
         agent: &agent,
         prompt: Some("a"),
         if_gone: None,
@@ -399,6 +401,7 @@ async fn an_agent_whose_command_is_known_gets_the_chosen_account_also_without_a_
         let run = AgentRun {
             task: &task,
             project: &fixture.project,
+            repo: &task.worktree,
             agent: &agent,
             prompt: None,
             conversation: None,
@@ -477,6 +480,7 @@ async fn a_run_whose_agent_cannot_start_names_the_account_that_it_needed() {
         let run = AgentRun {
             task: &task,
             project: &fixture.project,
+            repo: &task.worktree,
             agent: &agent,
             prompt: None,
             conversation,
@@ -592,6 +596,7 @@ async fn waits(
     let run = AgentRun {
         task: &task,
         project: &fixture.project,
+        repo: &task.worktree,
         agent: &agent,
         prompt: Some("go on"),
         conversation: Some(&conversation),
@@ -805,6 +810,7 @@ async fn goes_on_or(
     let run = AgentRun {
         task: &task,
         project: &fixture.project,
+        repo: &task.worktree,
         agent: &agent,
         prompt: if_gone.map(|_| "go on"),
         conversation: Some(&conversation),
@@ -917,6 +923,7 @@ async fn a_start_can_be_stopped_while_nook_looks_at_what_the_agent_must_not_chan
         let run = AgentRun {
             task: &task,
             project: &fixture.project,
+            repo: &task.worktree,
             agent: &agent,
             prompt: Some("a"),
             conversation: None,
@@ -1004,6 +1011,7 @@ impl Told {
         let run = AgentRun {
             task: &self.task,
             project: &self.fixture.project,
+            repo: &self.task.worktree,
             agent: &self.agent,
             prompt: Some("Do it."),
             conversation: None,
@@ -1145,6 +1153,60 @@ async fn an_automatic_retry_that_fails_after_its_conversation_was_gone_waits_bef
         let fails = ready(Err(Error::other("Git does not work")));
         assert!(told.leaves(fails, pending()).await.is_some());
         assert_eq!(began.elapsed(), waits, "{start}");
+    }
+}
+
+/// What follows can take a while, and the next daemon would retry an agent that only failed.
+#[tokio::test]
+async fn that_a_conversation_is_gone_is_kept_if_that_ends_the_task() {
+    for if_gone in [None, Some("anew")] {
+        let (mut told, home) = (Told::new(), TempHome::new());
+        let repo = TestRepo::init(home.path().join("repo"));
+        repo.path().clone_into(&mut told.task.worktree);
+        told.environment = Environment::from_iter([("PATH", "/usr/bin:/bin")]);
+        let unknown = format!("No conversation found with session ID: {SESSION}\n");
+        let script = FakeAgent::new()
+            .step(Step::Stderr(unknown))
+            .step(Step::Exit(1))
+            .write_to(home.path());
+        let kind = Some("claude-code".parse().unwrap());
+        told.agent = that_is_told(kind, script.path().display().to_string());
+        let record = home.path().join("record");
+        fs::write(&record, SAID).unwrap();
+        let conversation = Conversation {
+            agent: told.agent.name.clone(),
+            kind,
+            session: SESSION.to_owned(),
+            transcript: Some(record),
+            account: None,
+        };
+        let id = told.task.id;
+        let supervisor = Supervisor::new();
+        let (store, mut run) = told.parts();
+        (run.conversation, run.if_gone) = (Some(&conversation), if_gone);
+        let look = || ready(Ok(()));
+        let given = get_ready(&supervisor, store, &mut run, false, pending(), look);
+        let (given, ()) = given.await.unwrap().unwrap();
+        // The daemon is gone before it records what comes of it.
+        let refuses = "CREATE TRIGGER refusal BEFORE INSERT ON events
+                           WHEN NEW.kind IN ('state_changed', 'conversation_left')
+                           BEGIN SELECT RAISE(ABORT, 'refused by the test'); END";
+        store.conn().execute_batch(refuses).unwrap();
+        let ran = super::run(
+            &supervisor,
+            store,
+            Ready { run, given },
+            pending(),
+            ready(false),
+            ready(None),
+            ready(Ok(RefsChanged::default())),
+        );
+        let ran = timeout(DEADLINE, ran).await.expect("it ends");
+        assert!(matches!(ran, Err(Error::EventStore { .. })), "{ran:?}");
+        let kept = store.kept(id).unwrap().ended;
+        // Otherwise, another agent was to start.
+        let is_gone = kept.map(|ended| ended.conversation_gone);
+        assert_eq!(is_gone, if_gone.is_none().then_some(true));
     }
 }
 

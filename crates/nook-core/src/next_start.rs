@@ -116,6 +116,11 @@ impl Task {
         self.retries.next(self.state_since).or(resume)
     }
 
+    /// Whether Nook began the last run of the task by itself, and no person has taken that over.
+    pub(crate) fn is_begun_by_nook(&self) -> bool {
+        self.retries.began_last() || self.limit_wait.began_by_itself()
+    }
+
     /// Why Nook let the task wait for its start, if it did so by itself and the task still waits.
     pub(crate) fn queued_by(&self) -> Option<StartReason> {
         if !self.state.is_pending() {

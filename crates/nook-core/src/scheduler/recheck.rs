@@ -68,7 +68,7 @@ impl Scheduler {
     ) -> Result<Task, Error> {
         self.blocking(move |this| {
             let started = this.run_again(&project, id, |task, history, _, _| {
-                let found = this.new_commits(&project, task, history)?;
+                let found = task.by_hand.as_deref().cloned();
                 if found.is_none() {
                     // Otherwise, what the task is was said about other changes.
                     recheck::ensure_recheckable(task, history)?;

@@ -18,7 +18,7 @@ This goes for a task in Needs review, Failed, Error, or Passed, with and without
 
 - **What you decided before does not count for them.** An approval or a rejection was about other content. The risk, the protected files, and all other signals are judged again on the whole change.
 - **Every gate runs.** Gates that did not finish cannot get more time in the same step.
-- **If the task passes,** it is in Ready with the new commit. If it has a pull request, the commits get there [as those of an agent do](pull-requests.md). If it does not pass, it needs you, with the reason.
+- **If the task passes,** it is in Ready with the new commit. If it has a pull request, the commits get there [as those of an agent do](pull-requests.md), unless the branch was rewritten. If it does not pass, it needs you, with the reason.
 
 `nook task recheck` names the same commits. It asks where the dialog wants another `enter`, and if Nook cannot tell whose the commits are. `--yes` answers that, also in a script.
 
@@ -28,13 +28,19 @@ This goes for a task in Needs review, Failed, Error, or Passed, with and without
 |---|---|
 | `2 commits by you` | Somebody committed after the run of the task was over |
 | `2 newer commits` | Not all of the new commits are by you, or Nook cannot tell. The details say who made each one |
+| `newer commits of the base branch` | The branch only caught up with the base branch, for example with `git merge --ff-only main` |
 | `the branch was rewritten` | It does not have the commit anymore that the gates checked, for example after `git commit --amend` or a rebase |
 | `the branch was moved back` | The same, and there is nothing new, for example after `git reset` |
 
-- **Git does not say who made a commit,** because an agent works with your name. So Nook notes where the branch is when a run is over. What comes later is yours, unless something that the run started may still have run then, or the daemon was stopped at that moment. Commits that Nook made itself, and those that somebody made while the gates ran or a recheck was preparing, count as unknown too. What Nook said first about a commit stays. The dialog says `Nook cannot tell by whom`, and you decide.
+- **Git does not say who made a commit,** because an agent works with your name. So Nook notes where the branch is as soon as the agent or a gate is over, before the task is shown as ended. What comes later is yours, unless something that the run started may still have run then, or the daemon was stopped at that moment.
+- **Nook does not guess.** It cannot tell who made a commit that came while the setup, the gates, or a recheck ran, nor a commit that Nook made itself. The dialog says `Nook cannot tell by whom`, and you decide. What Nook said first about a commit stays. A commit that came while the agent worked counts as one of the agent.
+- **Commits of the base branch are nobody's.** If you rebase the branch on `main`, what `main` has is not listed and not counted. The dialog only says `Newer commits of the base branch`. If you merge `main` instead, the merge is one commit, by you.
+- **While Nook cannot read the settings,** for example after a typo in `nook.toml`, it does not know which branch is the base. It still finds new commits, but it does not say that they are yours, and it can list those of the base branch too. Once it can read the settings again, it corrects that.
+- **After a rebase or an amend, Nook cannot tell** who made the commits that have a new hash, because those of the agent get one too.
 - **A commit by the agent of a run that failed** is in the details, `by the agent`, and not on the card. `c` runs the gates on it.
-- **A branch that was rewritten loses commits.** The dialog names them, and `enter` has to be pressed twice.
-- **If somebody commits while the gates run,** the result belongs to the older commit. The task does not pass with it. It is in Error, and the card says that there is a newer commit.
+- **A branch that was rewritten loses commits.** The dialog names them, and `enter` has to be pressed twice. If the task has a pull request, the gates run and the task can pass, but its new commits do not get to GitHub: GitHub refuses them, and Nook never forces a push. The task says so, and you have to push the branch yourself.
+- **If somebody commits while the gates run,** the result belongs to the older commit, whatever it is. The task does not pass, fail, or wait for your review with it. It is in Error, the reason says what the gates found, and the card says that there is a newer commit.
+- **`m` and `nook task merge` refuse** while the branch has commits that the card names, because a merge closes the task, and `c` could not take them over anymore. They say `the branch has 1 commit by you that is not in pull request #12; let the gates run on it with c, or undo it`. If Nook cannot read the branch, they refuse too. If the pull request is merged on GitHub, your commits stay in the local branch, and `nook status <task-id>` says that Nook kept it.
 
 ## What is in the way
 
@@ -50,7 +56,7 @@ The gates start only if the worktree holds exactly the commits that you saw. Oth
 
 ## What starts by itself
 
-A planned retry, or a task that would be resumed at the end of its usage limit, does not start while the branch has commits from after the run. You work on the task, and an agent would change the same files. A [comment on the closed pull request](closed-pull-requests.md#do-the-task-again-with-a-comment) and what you start yourself, such as `T`, `t`, `f`, or `i`, do start. The agent goes on with your commits, and the details still say that they are yours.
+A planned retry, or a task that would be resumed at the end of its usage limit, does not start while the branch has commits from after the run. You work on the task, and an agent would change the same files. If Nook has already begun such a start, the task goes back to where it was: within 10 seconds while it waits, and otherwise right before its agent would start. That start does not count as a retry, and it is planned again. If Nook cannot read the branch right before the agent would start, the task goes back too. A [comment on the closed pull request](closed-pull-requests.md#do-the-task-again-with-a-comment) and what you start yourself, such as `T`, `t`, `f`, or `i`, do start. The agent goes on with your commits, and the details still say that they are yours.
 
 Once `c` has taken commits over, Nook retries the task by itself only after you have started its agent again. So if a gate fails on your commit, the task waits for you, whatever `[retry]` allows.
 
@@ -60,4 +66,4 @@ If the daemon was stopped while an agent worked, Nook does not know who made the
 
 ## Who made what
 
-Once a commit was added by hand, the details mark each commit of the task: `by you`, `by the agent`, or that Nook cannot tell. `nook status <task-id>` lists those that are not from the agent, and [its JSON output](../status-json/by-hand.md) has them too.
+Once a commit was added by hand, the details mark each commit of the task: `by you`, `by the agent`, or that Nook cannot tell. If you rebased the task and let the gates run on that, the commits of the base branch can be among them, and each one that nobody added by hand is marked `not by hand`. A commit of yours that the agent dropped or rewrote is not one of the task anymore, and is not marked. `nook status <task-id>` lists those that are not from the agent, and [its JSON output](../status-json/by-hand.md) has them too.

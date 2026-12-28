@@ -27,6 +27,7 @@
         }
       ],
       "count": 1,
+      "from_base": true,
       "lost": [
         {
           "hash": "c0ffee",
@@ -35,7 +36,16 @@
         }
       ],
       "after_run": true
-    }
+    },
+    "kept": [
+      {
+        "hash": "ba5eba11",
+        "author": "Ada",
+        "subject": "Correct the name",
+        "by": "person"
+      }
+    ],
+    "without_base": false
   }
 }
 {
@@ -45,7 +55,9 @@
   "recorded_at_ms": 1700000000074,
   "kind": "commits_found",
   "data": {
-    "by_hand": null
+    "by_hand": null,
+    "kept": [],
+    "without_base": false
   }
 }
 {
@@ -65,6 +77,7 @@
       }
     ],
     "count": 1,
+    "from_base": true,
     "lost": [
       {
         "hash": "c0ffee",

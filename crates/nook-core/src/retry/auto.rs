@@ -112,6 +112,10 @@ impl AutoRetries {
                 // The user is asked whether to retry the task.
                 self.stop.failure = None;
             }
+            if change.back_from.is_some() && self.began_last {
+                // Its agent never started.
+                self.had = self.had.saturating_sub(1);
+            }
             return;
         }
         if change.starts_run() {

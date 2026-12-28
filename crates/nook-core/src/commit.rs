@@ -33,7 +33,7 @@ use crate::by_hand;
 use crate::config;
 use crate::earlier::taken::taken_since;
 use crate::error::describe;
-use crate::event::{BuiltOn, CommitRecorded, DiffSummary, FileChange, StateChanged};
+use crate::event::{BuiltOn, CommitRecorded, CommitsFound, DiffSummary, FileChange, StateChanged};
 use crate::prepared::made::LeftOut;
 use crate::private;
 use crate::retry_stop::with_daemon::settle;
@@ -107,7 +107,7 @@ async fn commit_and_record(
     diff: &Path,
 ) -> Result<(CommitRecorded, DiffSummary), Error> {
     let comparison = Comparison::read(store, task.id, base_commit, config)?;
-    let (recorded, summary, taken) = {
+    let (recorded, summary, taken, found) = {
         let (git, task, diff) = (git.clone(), task.clone(), diff.to_path_buf());
         spawn_blocking(move || {
             // Before anything else, because another branch can be one without a commit.
@@ -126,7 +126,14 @@ async fn commit_and_record(
             };
             write_diff(&git, &base_commit, &recorded.commit, &diff)?;
             let summary = diff_summary(&git, base_commit, &recorded.commit)?;
-            Ok::<_, Error>((recorded, summary, taken))
+            let history = &comparison.history;
+            let found = CommitsFound {
+                by_hand: None,
+                kept: by_hand::kept(git.common_dir(), history, &[&recorded.commit])?,
+                without_base: false,
+            };
+            let found = Some(found).filter(|found| !found.is_known(history));
+            Ok::<_, Error>((recorded, summary, taken, found))
         })
         .await
         .expect("committing does not panic")?
@@ -138,7 +145,7 @@ async fn commit_and_record(
         files = summary.files.len(),
         "recorded the commit to verify"
     );
-    store.record_result(task.id, taken, &recorded, &summary)?;
+    store.record_result(task.id, taken, (&recorded, found), &summary)?;
     Ok((recorded, summary))
 }
 

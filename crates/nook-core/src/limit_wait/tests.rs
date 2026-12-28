@@ -342,6 +342,68 @@ fn a_retry_that_a_person_takes_over_in_the_queue_begins_the_count_of_resumes_ane
     assert_eq!(starts, [3, 3]);
 }
 
+/// A person has committed before its agent started, see [`crate::by_hand::start`].
+#[test]
+fn a_resume_that_gives_its_place_back_is_planned_again_and_does_not_count() {
+    let mut told = Told::stopped(100, Some(5_000));
+    let Event::StateChanged(stop) = told.0.last().unwrap().event.clone() else {
+        panic!("the task has stopped");
+    };
+    for _ in 0..5 {
+        told.fire(5_060, Trigger::ConditionMetAtLimit);
+        assert!(told.task().is_begun_by_nook());
+        let back = StateChanged {
+            from: TaskState::Queued,
+            ..StateChanged::back_to(stop.clone())
+        };
+        told.record(5_060, Event::StateChanged(back));
+        assert_eq!(told.next(), Some(5_060));
+    }
+    assert_eq!(told.starts_until_a_person_is_needed(), 3);
+
+    // A person takes it over, and it goes on whatever they commit.
+    let mut told = Told::stopped(100, Some(5_000));
+    told.fire(5_060, Trigger::ConditionMetAtLimit);
+    told.record(5_070, Event::RetryTakenOver(RetryTakenOver::default()));
+    assert!(!told.task().is_begun_by_nook());
+
+    // One whose agent has run counts, also if an automatic retry after it gives its place back.
+    let mut told = Told::stopped(100, Some(5_000));
+    told.fire(5_060, Trigger::ConditionMet);
+    told.fire(5_060, Trigger::PreparationSucceeded);
+    told.fire(5_060, Trigger::AgentFailed);
+    let Event::StateChanged(stop) = told.0.last().unwrap().event.clone() else {
+        panic!("the task has stopped");
+    };
+    told.fire(5_070, Trigger::AutoRetryAtLimit);
+    let back = StateChanged {
+        from: TaskState::Queued,
+        ..StateChanged::back_to(stop)
+    };
+    told.record(5_080, Event::StateChanged(back));
+    told.stop_again(5_090, Trigger::AutoRetry, Some(5_120));
+    assert_eq!(told.starts_until_a_person_is_needed(), 2);
+}
+
+/// The person works on their commits for longer than an hour, and undoes them then.
+#[test]
+fn a_resume_that_gives_its_place_back_does_not_hide_that_the_task_got_further() {
+    let mut told = Told::stopped(100, Some(5_000));
+    told.work_again(5_060, [5_060, 5_061, 5_091]);
+    let Event::StateChanged(stop) = told.0.last().unwrap().event.clone() else {
+        panic!("the task has stopped");
+    };
+    told.fire(5_151, Trigger::ConditionMetAtLimit);
+    let back = StateChanged {
+        from: TaskState::Queued,
+        ..StateChanged::back_to(stop)
+    };
+    told.record(5_160, Event::StateChanged(back));
+    let later = 5_060 + HOUR;
+    told.stop_again(later, Trigger::ConditionMet, Some(later + 30));
+    assert_eq!(told.starts_until_a_person_is_needed(), 2);
+}
+
 /// Nook does that by itself too, and the event does not say who it was.
 #[test]
 fn a_run_of_the_checks_alone_says_nothing_about_who_looked_at_the_task() {
@@ -751,7 +813,13 @@ fn each_step_is_only_of_the_change_that_it_is_about() {
 #[test]
 fn a_person_can_decline_a_resume_that_new_commits_put_off() {
     let mut told = Told::stopped(100, Some(5_000));
-    let found = |by_hand| Event::CommitsFound(CommitsFound { by_hand });
+    let found = |by_hand| {
+        Event::CommitsFound(CommitsFound {
+            by_hand,
+            kept: Vec::new(),
+            without_base: false,
+        })
+    };
     told.record(200, found(Some(Box::new(sample_by_hand()))));
     assert_eq!(told.next(), None);
     assert!(told.task().can_decline_resume());

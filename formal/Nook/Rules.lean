@@ -15,6 +15,11 @@ def State.ended : State → Bool
   | .waiting | .queued | .preparing | .running | .verifying => false
   | .needsReview | .passed | .failed | .error | .cleaned | .dropped | .merged => true
 
+/-- Whether a run goes on, or waits for its start, whose gates have not begun. -/
+def State.beforeGates : State → Bool
+  | .waiting | .queued | .preparing | .running => true
+  | .verifying | .needsReview | .passed | .failed | .error | .cleaned | .dropped | .merged => false
+
 structure Task where
   state : State
   /-- The state from which the run that goes on began: that of a task that had ended, and that a
@@ -27,6 +32,7 @@ inductive Event where
   /-- A change that goes through the table. -/
   | trigger (trigger : Trigger)
   /-- A run with an agent on a terminal ended, and the user sent no message and nothing changed.
+  Or Nook began a run by itself, and a person committed to the branch before its agent started.
   The task goes back to where the run began. This is `StateChanged::back_to` in the code, which
   does not go through the table. -/
   | nothingHappened
@@ -61,7 +67,7 @@ def step (task : Task) : Event → Option Task
   | .trigger .resume => (next (some task.state) .resume).map task.resume
   | .trigger .resumeAtLimit => (next (some task.state) .resumeAtLimit).map task.resume
   | .trigger trigger => (next (some task.state) trigger).map task.move
-  | .nothingHappened => if task.state = .running then task.began.map task.move else none
+  | .nothingHappened => if task.state.beforeGates then task.began.map task.move else none
 
 /-- The task after all the events, one after the other. -/
 def steps (task : Task) : List Event → Option Task
@@ -89,13 +95,14 @@ theorem passed_in_three_ways {task after : Task} {event : Event}
     (happens : step task event = some after) (passed : after.state = .passed) :
     (task.state = .verifying ∧ event = .trigger .checksPassed)
     ∨ (task.state = .needsReview ∧ event = .trigger .approve)
-    ∨ (task.state = .running ∧ task.began = some .passed
+    ∨ (task.state.beforeGates = true ∧ task.began = some .passed
       ∧ (event = .trigger .nothingChanged ∨ event = .nothingHappened)) := by
   obtain ⟨state, began⟩ := task
   cases event with
-  | nothingHappened => cases state <;> simp_all [step, Task.move] <;> grind
+  | nothingHappened => cases state <;> simp_all [step, Task.move, State.beforeGates] <;> grind
   | trigger trigger =>
-    cases state <;> cases trigger <;> simp_all [step, next, Task.move, Task.resume] <;> grind
+    cases state <;> cases trigger <;>
+      simp_all [step, next, Task.move, Task.resume, State.beforeGates] <;> grind
 
 /-- No task is Passed when it is created. -/
 theorem not_created_passed {trigger : Trigger} {task : Task}
@@ -114,7 +121,8 @@ theorem began_passed_by_talk_fix_update_or_recheck {task after : Task} {event : 
         ∨ event = .trigger .update ∨ event = .trigger .recheck)) := by
   obtain ⟨state, origin⟩ := task
   cases event with
-  | nothingHappened => cases state <;> simp_all [step, Task.move] <;> grind [State.ended]
+  | nothingHappened =>
+    cases state <;> simp_all [step, Task.move, State.beforeGates] <;> grind [State.ended]
   | trigger trigger =>
     cases state <;> cases trigger <;> simp_all [step, next, Task.move, Task.resume, State.ended] <;>
       grind
@@ -140,7 +148,8 @@ theorem needsVerdict_step {task after : Task} {event : Event}
   obtain ⟨notPassed, notBegan⟩ := needs
   cases event with
   | nothingHappened =>
-    cases state <;> simp_all [step, Task.move, Task.needsVerdict, State.ended] <;> grind
+    cases state <;>
+      simp_all [step, Task.move, Task.needsVerdict, State.ended, State.beforeGates] <;> grind
   | trigger trigger =>
     cases state <;> cases trigger <;>
       simp_all [step, next, Task.move, Task.resume, Task.needsVerdict, State.ended,
@@ -188,7 +197,7 @@ theorem cleaned_and_merged_stay {task : Task} (event : Event)
     (closed : task.state = .cleaned ∨ task.state = .merged) : step task event = none := by
   obtain ⟨state, began⟩ := task
   cases event with
-  | nothingHappened => rcases closed with closed | closed <;> simp_all [step]
+  | nothingHappened => rcases closed with closed | closed <;> simp_all [step, State.beforeGates]
   | trigger trigger =>
     rcases closed with closed | closed <;> cases trigger <;> simp_all [step, next]
 
@@ -198,7 +207,7 @@ theorem dropped_stays_until_person {task after : Task} {event : Event}
     ∃ trigger, event = .trigger trigger ∧ trigger.isByPerson = true := by
   obtain ⟨state, began⟩ := task
   cases event with
-  | nothingHappened => simp_all [step]
+  | nothingHappened => simp_all [step, State.beforeGates]
   | trigger trigger => cases trigger <;> simp_all [step, next, Trigger.isByPerson]
 
 /-! ## Rule 4: Needs review waits for a person -/
@@ -210,7 +219,7 @@ theorem needsReview_stays_until_person_or_merge {task after : Task} {event : Eve
     ∃ trigger, event = .trigger trigger ∧ (trigger.isByPerson = true ∨ trigger = .merge) := by
   obtain ⟨state, began⟩ := task
   cases event with
-  | nothingHappened => simp_all [step]
+  | nothingHappened => simp_all [step, State.beforeGates]
   | trigger trigger => cases trigger <;> simp_all [step, next, Trigger.isByPerson]
 
 end Nook

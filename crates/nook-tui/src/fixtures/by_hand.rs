@@ -47,6 +47,7 @@ fn found(by: &[CommitBy], lost: usize) -> ByHand {
             })
             .collect(),
         count: by.len(),
+        from_base: false,
         lost: (6..6 + lost).map(line).collect(),
         after_run: true,
     }
@@ -289,6 +290,29 @@ fn what_the_agent_committed_in_a_run_that_failed_is_not_on_the_card() {
     let details = screen(&mut app);
     assert!(details.contains("1 commit by the agent"), "{details}");
     assert!(!details.contains(crate::by_hand::NEXT), "{details}");
+}
+
+#[test]
+fn a_commit_of_the_base_branch_is_not_said_to_be_by_the_agent() {
+    let overview = stopped();
+    let details = |has_base_commits: bool, by_hand: bool| {
+        let mut results = known(&overview, false);
+        results.details.has_base_commits = has_base_commits;
+        if !by_hand {
+            results.details.commits_by_hand.clear();
+        }
+        let mut app = app(Scheme::Plain, vec![overview.clone()]);
+        press_keys(&mut app, "\n");
+        give_results(&mut app, results);
+        screen(&mut app)
+    };
+    let others = "not by hand";
+    let [marked, of_all] = [details(true, true), details(true, false)];
+    assert!(marked.contains(others) && marked.contains("by you"));
+    assert_eq!(of_all.matches(others).count(), 2, "{of_all}");
+    let [own, nothing] = [details(false, true), details(false, false)];
+    assert!(own.contains("by the agent") && !own.contains(others));
+    assert!(!nothing.contains("by the agent"), "{nothing}");
 }
 
 #[test]

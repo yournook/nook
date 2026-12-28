@@ -22,6 +22,9 @@ pub fn new_commits(found: &ByHand, most: usize) -> Vec<String> {
     if older > 0 {
         lines.push(format!("  and {older} older"));
     }
+    if found.from_base {
+        lines.push("Newer commits of the base branch".to_owned());
+    }
     lines
 }
 
@@ -82,6 +85,7 @@ mod tests {
             commit: "c9".to_owned(),
             commits: commits.collect(),
             count,
+            from_base: false,
             lost: lost.iter().map(|hash| line(hash)).collect(),
             after_run: true,
         }
@@ -108,6 +112,18 @@ mod tests {
         // Not all of them came from the daemon.
         let many = found(&[Person], 300, &[]);
         assert_eq!(new_commits(&many, 4)[2..], ["  and 296 older"]);
+    }
+
+    #[test]
+    fn commits_of_the_base_branch_are_said_and_not_named() {
+        let mut by_you = found(&[CommitBy::Person], 1, &[]);
+        by_you.from_base = true;
+        let base = "Newer commits of the base branch";
+        let expected = ["By you:", "  c1 Correct it (Ada)", base];
+        assert_eq!(new_commits(&by_you, 4), expected);
+        by_you.commits.clear();
+        by_you.count = 0;
+        assert_eq!(new_commits(&by_you, 4), [base]);
     }
 
     #[test]

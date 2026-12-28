@@ -123,6 +123,7 @@
           }
         ],
         "count": 1,
+        "from_base": true,
         "lost": [
           {
             "hash": "c0ffee",
@@ -291,6 +292,7 @@
       }
     ],
     "count": 1,
+    "from_base": true,
     "lost": [
       {
         "hash": "c0ffee",
@@ -538,6 +540,7 @@
       "by": "person"
     }
   ],
+  "has_base_commits": true,
   "worktree_now": {
     "uncommitted": [
       "src/lib.rs"

@@ -1,7 +1,5 @@
 //! What a person does with the accounts of the agents, see [`crate::account`].
 
-use std::time::Duration;
-
 use nook_agent::Kind;
 use tokio::sync::oneshot;
 use tokio::time::timeout;
@@ -9,12 +7,9 @@ use tokio::time::timeout;
 use super::Scheduler;
 use crate::Error;
 use crate::account::sign_in::SigningIn;
-use crate::account::{AccountKey, AccountList, AccountName, Accounts};
+use crate::account::{AccountKey, AccountList, AccountName, Accounts, LOOK_LIMIT};
 use crate::error::describe;
 use crate::terminal::TerminalSize;
-
-/// How long a client waits while Nook reads the settings of every project.
-const LOOK_LIMIT: Duration = Duration::from_secs(2);
 
 impl Scheduler {
     pub(crate) fn accounts(&self) -> &Accounts {

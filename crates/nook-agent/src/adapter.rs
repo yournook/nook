@@ -253,7 +253,8 @@ pub struct Resume {
 pub struct Login {
     /// The variable that names the home. Without it, the agent uses the login of the user.
     pub home: &'static str,
-    /// The file in the home that the variable names, or `None` if it names the home itself.
+    /// The file in the home that the variable names, or `None` if it names the home itself. Only a
+    /// sign-in may make it.
     pub file: Option<&'static str>,
     /// Where the login is that the agent finds by itself, or `None` if that is with its
     /// [settings](Adapter::settings).
@@ -261,8 +262,9 @@ pub struct Login {
     /// The arguments with which the agent signs in on a terminal. It exits with code 0 if that
     /// worked.
     pub sign_in: &'static [&'static str],
-    /// How it signs out.
-    pub sign_out: SignOut,
+    /// The arguments with which it signs out, without a question. `None` if it cannot do that, so
+    /// that the login is only deleted with the home.
+    pub sign_out: Option<&'static [&'static str]>,
     /// Variables with the directory in the home that each names, only for signing in and out. An
     /// agent at work does not get them, because its commands would have them too.
     pub signing: &'static [(&'static str, &'static str)],
@@ -301,50 +303,10 @@ impl DataDir {
     }
 }
 
-/// How the login in a home ends.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum SignOut {
-    /// The agent signs out with these arguments, without a question.
-    Agent(&'static [&'static str]),
-    /// The agent cannot sign out of all that is in the home without a question, so the login ends
-    /// only with the home.
-    WithHome {
-        /// With these arguments, it ends the server that a sign-in can have left running.
-        args: &'static [&'static str],
-        /// The file in the home through which the agent finds that server. Without it, there is
-        /// none to end.
-        server: &'static str,
-    },
-}
-
-impl SignOut {
-    #[must_use]
-    pub fn args(self) -> &'static [&'static str] {
-        match self {
-            Self::Agent(args) | Self::WithHome { args, .. } => args,
-        }
-    }
-
-    /// See [`SignOut::WithHome`].
-    #[must_use]
-    pub fn server(self) -> Option<&'static str> {
-        match self {
-            Self::Agent(_) => None,
-            Self::WithHome { server, .. } => Some(server),
-        }
-    }
-}
-
 impl Login {
     /// Every variable that says with which login the agent works.
     pub fn variables(&self) -> impl Iterator<Item = &'static str> {
         std::iter::once(self.home).chain(self.deciding.iter().copied())
-    }
-
-    /// Whether the agent itself signs out before its home is deleted.
-    #[must_use]
-    pub fn signs_out(&self) -> bool {
-        matches!(self.sign_out, SignOut::Agent(_))
     }
 }
 

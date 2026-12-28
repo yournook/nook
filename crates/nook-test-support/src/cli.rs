@@ -238,13 +238,6 @@ impl FakeCli {
         fs::write(self.dir.join("version"), version).expect("the file should be written");
     }
 
-    /// What the server in the background was told to do, and the directory with its state, in
-    /// order. Only [`Cli::OpenCode`] has one.
-    #[must_use]
-    pub fn services(&self) -> Vec<String> {
-        self.noted("services")
-    }
-
     /// Makes every later sign-out fail. Only [`Cli::ClaudeCode`] can sign out.
     ///
     /// # Panics

@@ -9,8 +9,8 @@ mod sandbox;
 mod usage;
 
 use crate::{
-    Adapter, Arg, CheckRead, Hook, Login, ReachedLimit, Resume, Sandbox, SignOut, Start,
-    StartContext, UsageQuery,
+    Adapter, Arg, CheckRead, Hook, Login, ReachedLimit, Resume, Sandbox, Start, StartContext,
+    UsageQuery,
 };
 
 const TEMPLATE: &str = include_str!("codex/template.toml");
@@ -21,7 +21,7 @@ const LOGIN: Login = Login {
     file: None,
     default: None,
     sign_in: &["login"],
-    sign_out: SignOut::Agent(&["logout"]),
+    sign_out: Some(&["logout"]),
     signing: &[],
     shared: &[
         "config.toml",

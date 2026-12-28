@@ -14,8 +14,8 @@ use tokio::io::AsyncReadExt;
 use tokio::process::Command;
 use tokio::time::timeout;
 
-use super::sign_in::{Args, not_started};
-use super::{AccountKey, Accounts, InUse, is_program_of};
+use super::sign_in::not_started;
+use super::{AccountKey, InUse, is_program_of};
 use crate::Error;
 use crate::environment::Environment;
 use crate::error::{describe, describe_exit};
@@ -31,7 +31,8 @@ const READ_LIMIT: Duration = Duration::from_secs(5);
 /// The most bytes that are read of what it prints.
 const PRINTED_LIMIT: u64 = 1024;
 
-const VERSION: &[&str] = &["--version"];
+/// The arguments with which a program is asked for its version.
+pub(super) const VERSION: &[&str] = &["--version"];
 
 impl InUse {
     /// Fails, with why for the user, if an agent that runs `command` with `args` in `dir` and
@@ -45,7 +46,7 @@ impl InUse {
         dir: &Path,
     ) -> Result<(), Error> {
         let (AccountKey { kind, .. }, _) = self.own;
-        let (Some(used), Some(login)) = (&self.used, kind.login()) else {
+        let (Some(used), Some(home), Some(login)) = (&self.used, &self.home, kind.login()) else {
             return Ok(());
         };
         let refused = |why: String| {
@@ -53,6 +54,7 @@ impl InUse {
             Error::other(format!("the agent cannot use the account {name:?}: {why}"))
         };
         (login.check_args)(args).map_err(refused)?;
+        check_file(login, &home.own).map_err(refused)?;
         // Nobody knows what a script does, and the clients are told so.
         let Some(check) = login.check_version.filter(|_| is_program_of(kind, command)) else {
             return Ok(());
@@ -70,44 +72,17 @@ impl InUse {
     }
 }
 
-impl Accounts {
-    /// Whether a sign-in to the account `key` can have left a server running, which has the login.
-    pub(super) fn has_server(&self, key: AccountKey) -> bool {
-        let server = key.kind.login().and_then(|login| login.sign_out.server());
-        let (Some(server), Some(id)) = (server, key.id) else {
-            return false;
-        };
-        let server = self.0.nook.account_home(id).join(server);
-        // One that cannot be looked for can be there.
-        server.try_exists().unwrap_or(true)
+/// Fails, with why for the user, if the [file](Login::file) of the account with this `home` is not
+/// there. An agent would make a new one, and could put an old login of the user in it.
+pub(super) fn check_file(login: &Login, home: &Path) -> Result<(), String> {
+    let Some(file) = login.file.map(|file| home.join(file)) else {
+        return Ok(());
+    };
+    match file.try_exists() {
+        Ok(true) => Ok(()),
+        Ok(false) => Err(format!("{} with its logins is not there", file.display())),
+        Err(error) => Err(format!("could not look for {}: {error}", file.display())),
     }
-
-    /// Ends the server that a sign-in to the account `key` has left running, if there is one.
-    /// Nobody finds it without the home.
-    pub(super) async fn end_server(&self, key: AccountKey) -> Result<(), Error> {
-        if !self.has_server(key) {
-            return Ok(());
-        }
-        let ended = timeout(LIMIT, async {
-            let args: [Args; 2] = [version, |login| login.sign_out.args()];
-            let [asked, (command, title)] = self.signing(key, args).await?;
-            // Another version could take the arguments for something else.
-            check_program(key.kind, asked).await?;
-            let why = not_started(key.kind, &title);
-            run(command, &title, why, Stdio::null()).await.map(drop)
-        });
-        ended.await.unwrap_or_else(|_| {
-            let title = key.kind.title();
-            Err(Error::other(format!(
-                "{title} was not done with it within {LIMIT:?}"
-            )))
-        })
-    }
-}
-
-/// The arguments with which a program is asked for its version.
-pub(super) fn version(_: &Login) -> &'static [&'static str] {
-    VERSION
 }
 
 /// Fails, with why for the user, if the program of `kind` that `asked` asks for its version, and

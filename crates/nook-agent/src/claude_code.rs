@@ -16,7 +16,7 @@ use crate::text::short_line;
 use crate::usage::{NEAR, whole_percent};
 use crate::{
     Adapter, CheckRead, Hook, Limit, LimitKind, Login, ReachedLimit, Report, Resume, Sandbox,
-    SignOut, Start, StartContext, UsageQuery,
+    Start, StartContext, UsageQuery,
 };
 
 const TEMPLATE: &str = include_str!("claude_code/template.toml");
@@ -47,7 +47,7 @@ const LOGIN: Login = Login {
     file: None,
     default: None,
     sign_in: &["auth", "login"],
-    sign_out: SignOut::Agent(&["auth", "logout"]),
+    sign_out: Some(&["auth", "logout"]),
     signing: &[],
     shared: &[
         "settings.json",

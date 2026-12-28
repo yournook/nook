@@ -29,12 +29,12 @@ In a window of 80 columns, [the dialog](../images/terminal-ui/accounts-80-column
 
 1. Choose `+ add an account` below the agent, and press `enter`.
 2. Type a name with at most 20 characters. You can change it later.
-3. Sign in. The agent does this itself, with `claude auth login`, `codex login`, or `opencode auth login`, in a terminal inside the dialog. If no browser opens, for example over SSH, open the address that the agent prints on any machine. A drag over it copies it.
+3. Sign in. The agent does this itself, with `claude auth login`, `codex login`, or `opencode auth login --standalone`, in a terminal inside the dialog. If no browser opens, for example over SSH, open the address that the agent prints on any machine. A drag over it copies it.
 4. Press `enter` to let new agents use the account, or `esc` to leave the choice as it is.
 
 Only the program `claude`, `codex`, or `opencode` itself signs in and out. Nook takes the command of your first agent that has this name, also as an absolute path, with the `[env]` of its project. Otherwise it takes the one in the `PATH` of your login shell. If there is none, the sign-in fails. Nook never signs in or out through a command with another name, because a script can use another login than that of the account.
 
-`ctrl+g` or a click on `✕` cancels the sign-in. If it is cancelled, fails, or if nothing happens for 15 minutes, no account is left behind, unless a [server of OpenCode](#opencode) does not end. The daemon keeps the terminal, but leaving `nook` cancels the sign-in too.
+`ctrl+g` or a click on `✕` cancels the sign-in. If it is cancelled, fails, or if nothing happens for 15 minutes, no account is left behind. The daemon keeps the terminal, but leaving `nook` cancels the sign-in too.
 
 ## What a choice changes
 
@@ -75,7 +75,7 @@ A conversation that began in another account than `default` cannot be resumed wh
 - If the agent cannot sign out, the account stays, and the dialog says why. `nook account remove --without-sign-out` deletes it all the same. The login may stay valid then, so end it on the website of the account.
 - A task whose conversation began in the account cannot be resumed anymore. The dialog of `t` says so and offers a new conversation. No other account takes over the old one.
 - An agent that needs the account while it is being removed waits until that is over, at most about 30 seconds. If the account stays, the agent starts with it.
-- If the daemon is stopped while it adds or removes an account, the next one finishes that. If it cannot, for example because the agent does not sign out, the account stays in the list as `left over`. No agent uses it, and `D` deletes it, also if the agent cannot sign out. Only a [server of OpenCode](#opencode) that does not end keeps it there. A resume that needs it fails until then and says why.
+- If the daemon is stopped while it adds or removes an account, the next one finishes that. If it cannot, for example because the agent does not sign out, the account stays in the list as `left over`. No agent uses it, and `D` deletes it, also if the agent cannot sign out. A resume that needs it fails until then and says why.
 
 ## What the accounts share
 
@@ -96,16 +96,16 @@ Do not move a home. On macOS, Claude Code finds the login by the path.
 
 ## OpenCode
 
-**Not tried with real logins.** Nook was tested with a program that behaves as [these findings](../agent-behavior.md#410-more-than-one-login) say, and with made-up logins. Whether the sign-in of the real OpenCode keeps to the account was not tried either. So look at `opencode auth list` in your own terminal after you added the first account: nothing new may be there.
+**Not tried with real logins.** Nook was tested with a program that behaves as [these findings](../agent-behavior.md#410-more-than-one-login) say. The sign-in of the real OpenCode 2.6.7 was tried only with a made-up key, on macOS, and kept to the database of the account.
 
-- **An account is a set of logins.** OpenCode can have a login for each of several providers, and an account of Nook has all of those that you add in it. One sign-in adds one login. For another provider in the same account, run `OPENCODE_DB=<home>/opencode.db XDG_STATE_HOME=<home>/state opencode auth login`, where `<home>` is the directory of the account in `~/.nook/accounts/`.
+- **An account is a set of logins.** OpenCode can have a login for each of several providers, and an account of Nook has all of those that you add in it. One sign-in adds one login. For another provider in the same account, run `OPENCODE_DB=<home>/opencode.db XDG_DATA_HOME=<home>/data XDG_STATE_HOME=<home>/state opencode auth login --standalone`, where `<home>` is the directory of the account in `~/.nook/accounts/`. An account does not get the logins that you have from OpenCode 1.
 - **Your own `opencode` stays as it is.** Nook does not use `opencode auth switch`, because that also changes which login OpenCode uses in your terminal.
 - **It has to be OpenCode 2.** OpenCode 1 does not know the variable, so a sign-in would replace your own login. Nook asks the program `opencode` for its version before each sign-in, and before each run with an account that you added. If that is not version 2, or if there is no answer within 30 seconds, nothing is started, and Nook says why. With `default`, nothing is asked. A command with another name, such as a script or `opencode2`, is not asked either, so make sure yourself that it starts OpenCode 2. The dialog names it, like every script.
 - **An agent needs `--standalone` in its `args`,** also without a `kind`, if it is to work with an account that you added. Without it, a server in the background could run the agent with your own login.
 - **Nook does not know its usage.** The dialog lists the accounts without numbers and says so. The last row of the board does not name OpenCode at all.
 - **Its conversations stay in the account in which they began.** Nook [cannot resume them](agents.md#opencode) yet. A run from before you had several accounts belongs to `default`.
-- **Removing an account deletes its logins and conversations.** OpenCode signs out only of one login at a time, which it has to be told. So the logins may stay valid. End them on the websites of the providers. A sign-in can leave a server of OpenCode running that has the login. Nook ends it after the sign-in, and tries again before it removes the account, with `opencode service stop`. If that fails, the account stays, and the dialog says why. After a sign-in that you cancelled or that failed, it stays as `left over`. `nook account remove --without-sign-out` deletes it all the same, and then the server can run until you restart the machine. If you cancel a sign-in in its first moments, its server may still be starting, and Nook does not know of it.
-- **A command of the agent that starts `opencode` itself** gets `OPENCODE_DB` too, so it uses the account of the agent. If it starts the server in the background, for example with `opencode service start`, your own `opencode` finds that server as well, and works with the logins of the account until you run `opencode service stop`.
+- **Removing an account deletes its logins and conversations.** OpenCode signs out only of one login at a time, which it has to be told. So the logins may stay valid. End them on the websites of the providers.
+- **A command of the agent that starts `opencode` itself** gets `OPENCODE_DB` too, so it uses the account of the agent. Without `--standalone`, it can start the server in the background. Your own `opencode` finds that server as well, and works with the logins of the account until you run `opencode service stop`. What you did in OpenCode meanwhile can be in this account and goes with it when you remove it.
 
 ## With commands
 

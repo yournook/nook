@@ -29,7 +29,7 @@ pub enum AccountCommand {
     ///
     /// The account shares your settings, instructions, skills, and plugins, but not the
     /// login and the conversations. New agents use it only after `nook account use`.
-    /// ctrl+g q cancels the sign-in, and then no agent can use the account.
+    /// ctrl+g q cancels the sign-in, and then there is no account.
     Add {
         /// claude-code, codex, or opencode.
         #[arg(value_parser = kind)]
@@ -174,9 +174,10 @@ fn agrees(account: &AccountReport, without_sign_out: bool) -> anyhow::Result<boo
 /// What removing `account` does, and the question whether to do it.
 fn removal(account: &AccountReport, without_sign_out: bool) -> String {
     let kind = account.key.kind;
-    let signs_out = if kind.login().is_some_and(|login| !login.signs_out()) {
+    let signs_out = if kind.login().is_some_and(|login| login.sign_out.is_none()) {
         "Nook deletes its logins and conversations, but cannot sign out, so the logins may stay \
-         valid at the providers."
+         valid at the providers. What you did in OpenCode meanwhile can be in this account and \
+         goes with it."
     } else if without_sign_out {
         "Its login may stay valid, because nobody signs out."
     } else if account.is_left_over {

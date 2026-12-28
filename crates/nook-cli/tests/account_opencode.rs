@@ -10,7 +10,7 @@ use std::process::Command;
 
 use common::{LONG, StopDaemon, bash, wait_for_details};
 use nook_test_support::{
-    Cli, FakeCli, TempHome, Terminal, TerminalOptions, TestRepo, stderr_of, stdout_of, wait_until,
+    Cli, FakeCli, TempHome, Terminal, TerminalOptions, TestRepo, stderr_of, stdout_of,
 };
 use serde_json::Value;
 
@@ -53,7 +53,10 @@ impl Fixture {
         let data = home.path().join(".local/share/opencode");
         fs::create_dir_all(&data).expect("the directory can be made");
         let of_user = data.join("opencode.db");
-        fs::write(&of_user, "of the user\n").expect("the database can be written");
+        // The user had OpenCode 1 before, whose logins are in the other file.
+        for file in [&of_user, &data.join("auth.json")] {
+            fs::write(file, "of the user\n").expect("the file can be written");
+        }
         Self {
             home,
             repo,
@@ -96,17 +99,7 @@ impl Fixture {
         let mut databases = self.databases();
         databases.retain(|database| !before.contains(database));
         assert_eq!(databases.len(), 1, "{databases:?}");
-        let database = databases.remove(0);
-        // Nook ends the server of the sign-in only after it has told the user of the account.
-        let server = database.with_file_name("state/opencode/service.json");
-        wait_until(LONG, || {
-            if server.exists() {
-                Err(&server)
-            } else {
-                Ok(())
-            }
-        });
-        database
+        databases.remove(0)
     }
 
     /// The databases of the accounts that Nook has made and not deleted.
@@ -161,10 +154,6 @@ fn each_task_works_in_the_database_of_its_account_and_that_of_the_user_stays_as_
     let fixture = Fixture::new("kind = \"opencode\"\n", STANDALONE);
     let _stop = StopDaemon(&fixture.home);
     let databases = ["work", "private"].map(|name| fixture.add(name));
-    // The server that a sign-in may have started was never that of the user.
-    let states = databases.each_ref().map(|it| it.with_file_name("state"));
-    let stops = states.map(|state| format!("stop {}", state.display()));
-    assert_eq!(fixture.agent.services(), stops);
 
     for (id, name) in [(1, "work"), (2, "private")] {
         fixture.nook(&["account", "use", "opencode", name], 0);
@@ -178,7 +167,9 @@ fn each_task_works_in_the_database_of_its_account_and_that_of_the_user_stays_as_
         );
         assert!(environment.contains(&named), "{environment}");
         // Other tools that the agent runs keep their state there too.
-        assert!(!environment.contains("XDG_STATE_HOME"), "{environment}");
+        for of_sign_in in ["XDG_DATA_HOME", "XDG_STATE_HOME"] {
+            assert!(!environment.contains(of_sign_in), "{environment}");
+        }
         assert!(!environment.contains("secret"), "{environment}");
     }
 
@@ -188,6 +179,7 @@ fn each_task_works_in_the_database_of_its_account_and_that_of_the_user_stays_as_
         let text = read(database);
         assert!(text.contains(&format!("task {own}")), "{text}");
         assert!(!text.contains(&format!("task {other}")), "{text}");
+        assert!(!text.contains("of the user"), "{text}");
     }
     assert_eq!(read(&fixture.of_user), "of the user\n");
     assert!(!fixture.home.path().join(".local/state/opencode").exists());

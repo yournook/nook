@@ -6,9 +6,10 @@ use super::{LOGIN, check_version};
 #[test]
 fn only_version_2_keeps_accounts_apart() {
     for printed in [
+        // What the real one prints.
+        "opencode v2.6.7\n",
         "2.6.7\n",
         "v2.0.0",
-        "opencode v2.6.7\n",
         "opencode 2.7.0-beta.1",
     ] {
         assert_eq!(check_version(printed.as_bytes()), Ok(()), "{printed}");
@@ -31,20 +32,20 @@ fn only_version_2_keeps_accounts_apart() {
 }
 
 #[test]
-fn a_home_has_the_database_and_only_a_sign_in_gets_another_state() {
+fn a_home_has_the_database_and_only_a_sign_in_gets_other_directories() {
     assert_eq!(
         (LOGIN.home, LOGIN.file),
         ("OPENCODE_DB", Some("opencode.db"))
     );
-    assert_eq!(LOGIN.signing, [("XDG_STATE_HOME", "state")]);
+    let own = [("XDG_DATA_HOME", "data"), ("XDG_STATE_HOME", "state")];
+    assert_eq!(LOGIN.signing, own);
+    // Without the option, it would start a server and leave it.
+    assert_eq!(LOGIN.sign_in, ["auth", "login", "--standalone"]);
     // An agent at work would pass it on to its commands.
     let mut variables = LOGIN.variables();
     assert!(variables.all(|name| !name.starts_with("XDG_")));
     // Nobody signs out, so nobody may say so.
-    assert!(!LOGIN.signs_out());
-    assert_eq!(LOGIN.sign_out.args(), ["service", "stop"]);
-    // It is in the state of the sign-in.
-    assert_eq!(LOGIN.sign_out.server(), Some("state/opencode/service.json"));
+    assert_eq!(LOGIN.sign_out, None);
 }
 
 #[test]

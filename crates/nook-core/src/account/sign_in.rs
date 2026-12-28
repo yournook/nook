@@ -11,14 +11,17 @@ use std::fs::OpenOptions;
 use std::process::Stdio;
 use std::time::Duration;
 
-use nook_agent::{Kind, Login};
+use nook_agent::Kind;
 use tokio::process::Command;
 use tokio::sync::oneshot;
 use tokio::task::spawn_blocking;
+use tokio::time::timeout;
 
 use super::file::Unfinished;
-use super::program::{check_program, run, version};
-use super::{AccountKey, AccountName, AccountReport, Accounts, Changing, Purpose, gone};
+use super::program::{VERSION, check_file, check_program, run};
+use super::{
+    AccountKey, AccountName, AccountReport, Accounts, Changing, LOOK_LIMIT, Purpose, gone,
+};
 use crate::Error;
 use crate::environment::Environment;
 use crate::error::{describe, describe_exit};
@@ -78,9 +81,6 @@ pub(crate) struct SignIn {
     says_why: bool,
 }
 
-/// The arguments with which an agent signs in or out.
-pub(super) type Args = fn(&Login) -> &'static [&'static str];
-
 impl Accounts {
     /// Makes a new account, and the two sides of the sign-in in it. A client with a screen of
     /// `size` gets the first one.
@@ -120,10 +120,10 @@ impl Accounts {
     /// The program of the account `key` with each of `args`, in an environment in which it finds
     /// the home of the account and no other login, and what people read about it. The settings are
     /// read once, so it is the same program each time.
-    pub(super) async fn signing<const N: usize>(
+    async fn signing<const N: usize>(
         &self,
         key: AccountKey,
-        args: [Args; N],
+        args: [&'static [&'static str]; N],
     ) -> Result<[(Command, String); N], Error> {
         let this = self.clone();
         let made = spawn_blocking(move || {
@@ -141,24 +141,21 @@ impl Accounts {
                     .apply_alone(&mut command)
                     .envs([(&variable.0, &variable.1)])
                     .envs(dirs.clone())
-                    .args(args(login))
+                    .args(args)
                     .current_dir(&home.own);
-                let title = format!("`{program} {}`", args(login).join(" "));
+                let title = format!("`{program} {}`", args.join(" "));
                 (command.into(), title)
             }))
         });
         made.await.expect("reading the settings does not panic")
     }
 
-    /// Lets the agent of the account `key` sign out. No process of it is left then. If it cannot
-    /// do that, only its server ends here, and the login when the home is deleted.
+    /// Lets the agent of the account `key` sign out, if it can. No process of it is left then.
     async fn sign_out(&self, key: AccountKey) -> Result<(), Error> {
-        if !key.kind.login().is_some_and(Login::signs_out) {
-            let ended = self.end_server(key).await;
-            return ended.map_err(|error| Error::failed("its server did not end", error));
-        }
-        let args: [Args; 1] = [|login| login.sign_out.args()];
-        let [(command, title)] = self.signing(key, args).await?;
+        let Some(args) = key.kind.login().and_then(|login| login.sign_out) else {
+            return Ok(());
+        };
+        let [(command, title)] = self.signing(key, [args]).await?;
         let why = not_started(key.kind, &title);
         let done = run(command, &title, why, Stdio::null()).await;
         done.map(drop)
@@ -242,19 +239,10 @@ impl Accounts {
     }
 
     /// Leaves nothing of the account `key`, in which perhaps nobody is signed in. The agent can
-    /// have stored something all the same, so it signs out, which fails if there is nothing. Only
-    /// a server that does not end keeps the account: nobody would find it without the home, and
-    /// it can have a login.
+    /// have stored something all the same, so it signs out, which fails if there is nothing.
     async fn give_up(&self, key: AccountKey) -> Result<(), Error> {
         if let Err(error) = self.sign_out(key).await {
             let error = describe(&error);
-            // Then only ending the server can have failed.
-            if !key.kind.login().is_some_and(Login::signs_out) {
-                return Err(Error::other(format!(
-                    "{error}; `nook account remove --without-sign-out` deletes the account all \
-                     the same"
-                )));
-            }
             tracing::info!(error, "could not sign out of an account that is left over");
         }
         self.delete(key)
@@ -286,15 +274,14 @@ impl SignIn {
                 }
             }),
         };
-        // Nobody removes the account while its server ends. If there is none to end, or no account,
-        // clients see from now on what there is.
-        let has_server = signed_in.is_ok() && accounts.has_server(key);
-        let changing = has_server.then_some(self.changing);
+        // From now on, clients see what is left of it.
+        drop(self.changing);
         if signed_in.is_ok() {
             // Now there is a choice, so what decides in its place matters. The clients are told
-            // if that is not known.
+            // if that is not known. A disk that does not answer holds up only the look.
             let accounts = accounts.clone();
-            let _ = spawn_blocking(move || accounts.look_again()).await;
+            let look = spawn_blocking(move || accounts.look_again());
+            let _ = timeout(LOOK_LIMIT, look).await;
         }
         let added = signed_in.and_then(|()| {
             let list = accounts.watch();
@@ -304,23 +291,12 @@ impl SignIn {
         let says_why = self.says_why;
         // It fails if the client is gone.
         let _ = { self.added }.send(added.map_err(|error| NotAdded { error, says_why }));
-        // The account is there by now, so neither a client that leaves nor a daemon that is killed
-        // loses it. If the server stays, removing the account ends it, or says why it cannot.
-        if let Some(_changing) = changing {
-            let ended = tokio::select! {
-                ended = accounts.end_server(key) => ended,
-                () = supervisor.stopping() => Err(Error::daemon_stopping()),
-            };
-            if let Err(error) = ended {
-                let error = describe(&error);
-                tracing::info!(error, "could not end the server of a sign-in");
-            }
-        }
     }
 
     async fn sign_in(&mut self, supervisor: &Supervisor) -> Result<(), Error> {
         let Changing { accounts, key } = &self.changing;
-        let args: [Args; 2] = [version, |login| login.sign_in];
+        let login = key.kind.login().ok_or_else(gone)?;
+        let args = [VERSION, login.sign_in];
         let [asked, (mut command, title)] = accounts.signing(*key, args).await?;
         let checked = tokio::select! {
             checked = check_program(key.kind, asked) => checked,
@@ -333,10 +309,11 @@ impl SignIn {
         })?;
         command.env("TERM", TERM);
         let home = command.as_std().get_current_dir().map(ToOwned::to_owned);
+        let home = home.unwrap_or_default();
         let nowhere = OpenOptions::new().write(true).open("/dev/null");
         let nowhere = nowhere.map_err(|error| Error::failed("could not open /dev/null", error))?;
         // The recording is in the home for a moment, so that no two sign-ins share it.
-        let (pts, mut screen) = self.host.open(&home.unwrap_or_default(), nowhere)?;
+        let (pts, mut screen) = self.host.open(&home, nowhere)?;
         let spawned = supervisor.spawn(command, Some(pts)).map_err(|error| {
             let why = not_started(key.kind, &title);
             Error::failed(format!("no account was added: {why}"), error)
@@ -362,7 +339,9 @@ impl SignIn {
                     let error = describe(&error);
                     tracing::warn!(error, "could not tidy up after a sign-in");
                 }
-                return Ok(());
+                let checked = check_file(login, &home);
+                return checked
+                    .map_err(|why| Error::other(format!("no account was added: {title}: {why}")));
             }
             End::Exited(status) => {
                 // A daemon that stops ends it, too.

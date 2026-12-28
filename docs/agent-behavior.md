@@ -1692,22 +1692,38 @@ model server.
   **docs**, source (`core/src/integration.ts`, `resolveConnections`).
 - `auth login --method key` asks for the key on a terminal, and refuses `--answer key=…`.
   **tried**.
+- `opencode auth login openai --method key --standalone`, with an `OPENCODE_DB`, an
+  `XDG_STATE_HOME`, and an `XDG_DATA_HOME` of its own, asked for the key, said "Connected to
+  OpenAI", and ended with 0. The login was in the database of `OPENCODE_DB`. No server was
+  left, and no `service.json`. `opencode auth list --standalone` leaves none either.
+  **tried**.
+- Without `--standalone`, `auth list` starts `opencode serve --service`, which writes
+  `$XDG_STATE_HOME/opencode/service.json`. **tried**.
+- `opencode service stop` ends with 0 also without a server, and with a `service.json` whose
+  server is gone. **It ends the process with the `pid` in that file, also if that is another
+  program by now.** **tried**.
+- `opencode --version` prints `opencode v2.6.7`. **tried**.
 - OpenCode 1 has one login for each provider, in `$XDG_DATA_HOME/opencode/auth.json`.
   `OPENCODE_AUTH_CONTENT` replaces that file for one run, but then the login itself is in
   the environment. **source**.
+- **A new database takes over the logins in that `auth.json`,** but only when it is made. One
+  that was made with an empty `XDG_DATA_HOME` had no login later either, when the file was in
+  sight again. **tried**.
 
 What Nook does with this: an account is a database of its own, named with `OPENCODE_DB`. A
-run has `--standalone`, so that no server with another database takes it. A sign-in also gets
-an `XDG_STATE_HOME` of its own, because a client finds the server in the background through
-`service.json` there (section 4.5), and `opencode service stop` with the same variables
-follows it, if that file is there.
+run has `--standalone`, so that no server with another database takes it. A sign-in has it
+too, so that no server is left. It also gets an `XDG_DATA_HOME` of its own, which is empty, so
+that the account does not get the old logins of the user, and an `XDG_STATE_HOME` of its own.
+No agent starts with an account whose database is not there, because it would make one.
 
-**Not tried:** a sign-in with `OPENCODE_DB` and another `XDG_STATE_HOME`, so whether it
-keeps to both; what `opencode --version` prints exactly; `service stop` with a `service.json`
-whose server is gone; how long a new server takes to write that file, before which Nook does
-not know of the server; whether a new database takes over the `auth.json` of OpenCode 1; a server with a fixed port
-in the `service.json` of the user; whether the hook `shell.create.before` of a plugin could
-take `OPENCODE_DB` away from the commands of the agent; and everything with a real login.
+The commands of the agent keep `OPENCODE_DB`. A plugin could put `unset OPENCODE_DB;` in front
+of a command in `execute.before`, but the permission check comes after that (section 4.2), so a
+rule of the user such as `git *` would not match anymore.
+
+**Not tried:** a server with a fixed port in the `service.json` of the user; whether a change of
+`e.env` in the hook `shell.create.before` of a plugin takes `OPENCODE_DB` away from the
+commands of the agent; with which code `auth login` ends if the user leaves its question, so
+whether Nook then adds an account without a login; and everything with a real login.
 
 ## 5. How herdr and Orca do it
 

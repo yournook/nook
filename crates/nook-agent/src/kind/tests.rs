@@ -63,9 +63,7 @@ fn the_agents_that_sign_out_themselves_work_with_every_argument_and_version() {
         ("codex", &["logout"]),
     ] {
         let login = name.parse::<Kind>().unwrap().login().unwrap();
-        assert!(login.signs_out(), "{name}");
-        assert_eq!(login.sign_out.args(), args);
-        assert_eq!(login.sign_out.server(), None);
+        assert_eq!(login.sign_out, Some(args));
         assert_eq!((login.check_args)(&[]), Ok(()));
         assert!(login.check_version.is_none() && login.file.is_none());
     }

@@ -1,7 +1,7 @@
 //! How `OpenCode` 2 keeps several logins apart. Section 4.10 of `docs/agent-behavior.md` says what
 //! is known about that, and what nobody has tried.
 
-use crate::{DataDir, Login, SignOut};
+use crate::{DataDir, Login};
 
 /// Runs the tools in a server that belongs to the process group of the agent.
 const STANDALONE: &str = "--standalone";
@@ -9,8 +9,9 @@ const STANDALONE: &str = "--standalone";
 /// The logins and the conversations are in one database, and `OPENCODE_DB` moves only that. The
 /// settings, the cache, and the log stay where they are, so a home has nothing to share.
 ///
-/// A client finds the server in the background through a file in `XDG_STATE_HOME`. With a directory
-/// of its own there, a sign-in finds no server of the user, and leaves none for them to find.
+/// A new database takes over the logins that version 1 has in `XDG_DATA_HOME`, so the sign-in that
+/// makes it gets an empty one. With [`STANDALONE`], it neither finds a server of the user nor
+/// leaves one.
 pub(super) const LOGIN: Login = Login {
     home: "OPENCODE_DB",
     file: Some("opencode.db"),
@@ -19,13 +20,10 @@ pub(super) const LOGIN: Login = Login {
         below_home: ".local/share",
         name: "opencode",
     }),
-    sign_in: &["auth", "login"],
+    sign_in: &["auth", "login", STANDALONE],
     // `auth logout` takes one provider and one login, and a home can have several of both.
-    sign_out: SignOut::WithHome {
-        args: &["service", "stop"],
-        server: "state/opencode/service.json",
-    },
-    signing: &[("XDG_STATE_HOME", "state")],
+    sign_out: None,
+    signing: &[("XDG_DATA_HOME", "data"), ("XDG_STATE_HOME", "state")],
     shared: &[],
     // A saved login comes before a key in the environment.
     deciding: &[],

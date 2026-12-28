@@ -59,6 +59,9 @@ pub const DEFAULT: &str = "default";
 /// The most characters of a name, which is in the last row of the board.
 const NAME_LIMIT: usize = 20;
 
+/// How long a client waits while Nook reads the settings of every project.
+pub(crate) const LOOK_LIMIT: Duration = Duration::from_secs(2);
+
 /// How often is looked whether a question that was given up is over.
 const QUESTION_POLL: Duration = Duration::from_millis(10);
 

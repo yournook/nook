@@ -7,20 +7,20 @@ use nook_test_support::{kill_process_group, wait_until_written};
 use rustix::fs::OFlags;
 
 use super::*;
+use crate::account::LOOK_LIMIT;
 
-/// Signs in as [`AGENT`] does, which leaves a server running, and tells the version in the file
-/// `version`. These files change what it does:
+/// Signs in as [`AGENT`] does, and tells the version in the file `version`. A new database takes
+/// over the logins of version 1, as that of the real one does. These files change what it does:
 ///
 /// - `hangs`: it never tells the version.
 /// - `leaves`: something that has its output goes on after it has told the version.
 /// - `escapes`: the same in a session of its own, where nobody ends it.
 /// - `moves`: no project is registered anymore once it has told the version.
-/// - `keeps`: it cannot end its server.
-/// - `stumbles`: the same, but it does not know the server anymore.
-/// - `stalls`: ending its server never ends.
+/// - `forgets`: it says that the sign-in worked, but makes no database.
+/// - `blocks`: the settings of Nook are a pipe after the sign-in, so that reading them waits.
 const OPENCODE: &str = r#"#!/bin/sh
 dir=$(dirname "$0")
-echo "$*|$OPENCODE_DB|$XDG_STATE_HOME" >> "$dir/calls"
+echo "$*|$OPENCODE_DB|$XDG_DATA_HOME|$XDG_STATE_HOME" >> "$dir/calls"
 hang() {
     echo $$ > "$dir/pid"
     {hang}
@@ -35,22 +35,17 @@ case "$*" in
     fi
     if [ -e "$dir/moves" ]; then rm "$dir/../.nook/projects.toml"; fi
     cat "$dir/version" ;;
-"auth login")
-    mkdir -p "$XDG_STATE_HOME/opencode"
-    echo s3cret > "$XDG_STATE_HOME/opencode/service.json"
+"auth login --standalone")
+    if [ -e "$dir/forgets" ]; then exit 0; fi
+    old="${XDG_DATA_HOME:-$HOME/.local/share}/opencode/auth.json"
+    if [ -e "$old" ]; then cat "$old" > "$OPENCODE_DB"; else : > "$OPENCODE_DB"; fi
     printf 's3cret, yes? '
     read -r answer
     [ "$answer" = yes ] || exit 3
-    echo s3cret > "$OPENCODE_DB" ;;
+    if [ -e "$dir/blocks" ]; then mkfifo "$dir/.nook/nook.toml"; fi
+    echo s3cret >> "$OPENCODE_DB" ;;
 escaped)
     hang ;;
-"service stop")
-    cat "$dir/.nook/accounts.toml" > "$dir/seen"
-    echo s3cret
-    if [ -e "$dir/stalls" ]; then hang; fi
-    [ ! -e "$dir/keeps" ] || exit 1
-    rm "$XDG_STATE_HOME/opencode/service.json"
-    [ ! -e "$dir/stumbles" ] || exit 1 ;;
 *) exit 5 ;;
 esac
 "#;
@@ -98,9 +93,19 @@ async fn add(fixture: &Fixture, account: &str) -> AccountKey {
     sign_in(fixture, account, "yes").await.unwrap()
 }
 
-/// The file through which the server of the account `key` is found.
-fn server_of(fixture: &Fixture, key: AccountKey) -> PathBuf {
-    fixture.home_of(key).join("state/opencode/service.json")
+/// The writing end of the pipe that the settings of Nook are, once somebody waits while reading
+/// them. That goes on when the end is dropped.
+async fn while_read(fixture: &Fixture) -> fs::File {
+    let settings = fixture.nook.config_file();
+    let opened = spawn_blocking(move || {
+        wait_until(LONG, || {
+            // Without a reader, this fails instead of waiting for one.
+            let nonblocking = OFlags::NONBLOCK.bits().cast_signed();
+            let mut options = fs::OpenOptions::new();
+            { options.write(true).custom_flags(nonblocking) }.open(&settings)
+        })
+    });
+    opened.await.unwrap()
 }
 
 /// The process group of the program that hangs, once it does.
@@ -144,11 +149,11 @@ fn names(fixture: &Fixture) -> Vec<String> {
 }
 
 #[tokio::test]
-async fn a_sign_in_gets_a_database_and_a_state_of_its_own_and_an_agent_only_the_database() {
-    // What a sign-in needs is never where the server of the user is found.
+async fn a_sign_in_gets_directories_of_its_own_and_an_agent_only_the_database() {
     let fixture = with_version("2.6.7");
-    let own = BTreeMap::from([("XDG_STATE_HOME".to_owned(), "/of/the/user".to_owned())]);
-    let environment = fixture.environment.with_overrides(&own);
+    let of_user = ["XDG_DATA_HOME", "XDG_STATE_HOME"];
+    let of_user = of_user.map(|name| (name.to_owned(), "/of/the/user".to_owned()));
+    let environment = fixture.environment.with_overrides(&of_user.into());
     let fixture = Fixture {
         environment,
         ..fixture
@@ -158,15 +163,16 @@ async fn a_sign_in_gets_a_database_and_a_state_of_its_own_and_an_agent_only_the_
     let key = add(&fixture, "work").await;
 
     let home = fixture.home_of(key);
-    let (database, state) = (home.join("opencode.db"), home.join("state"));
-    let own = format!("|{}|{}", database.display(), state.display());
-    let expected = ["--version", "auth login", "--version", "service stop"];
-    assert_eq!(fixture.calls(), expected.map(|args| format!("{args}{own}")));
+    let database = home.join("opencode.db");
+    let (data, state) = (home.join("data"), home.join("state"));
+    let own = [&database, &data, &state].map(|path| path.display().to_string());
+    let own = own.join("|");
+    let expected = ["--version", "auth login --standalone"];
+    assert_eq!(
+        fixture.calls(),
+        expected.map(|args| format!("{args}|{own}"))
+    );
     assert_eq!(fs::read_to_string(&database).unwrap(), "s3cret\n");
-    // A daemon that is killed while the server ends must not lose the account.
-    let seen = fs::read_to_string(fixture.home.path().join("seen")).unwrap();
-    assert!(seen.contains("work"), "{seen}");
-    assert!(!seen.contains("unfinished"), "{seen}");
 
     fixture.accounts.choose(key).unwrap();
     let begun = { &fixture.accounts }.begin(opencode(), Wanted::Chosen, &fixture.environment);
@@ -176,14 +182,55 @@ async fn a_sign_in_gets_a_database_and_a_state_of_its_own_and_an_agent_only_the_
     assert_eq!(in_use.variables, expected);
     let expected = Home {
         own: home,
-        default: fixture.home.path().join(".local/share/opencode"),
+        default: PathBuf::from("/of/the/user/opencode"),
         shared: &[],
     };
     assert_eq!(in_use.home, Some(expected));
 }
 
 #[tokio::test]
-async fn only_a_program_that_says_it_is_version_2_signs_in_or_is_told_to_end_its_server() {
+async fn an_account_does_not_get_the_logins_that_the_user_has_from_version_1() {
+    for moved in [None, Some("moved")] {
+        let fixture = with_version("2.6.7");
+        let user = fixture.home.path();
+        let data = user.join(moved.unwrap_or(".local/share"));
+        let old = data.join("opencode/auth.json");
+        fs::create_dir_all(data.join("opencode")).unwrap();
+        fs::write(&old, "of the user\n").unwrap();
+        let moved = moved.map(|_| ("XDG_DATA_HOME".to_owned(), data.display().to_string()));
+        let environment = fixture
+            .environment
+            .with_overrides(&moved.into_iter().collect());
+        let fixture = Fixture {
+            environment,
+            ..fixture
+        };
+        let fixture = fixture.again();
+
+        let key = add(&fixture, "work").await;
+
+        let database = fs::read_to_string(fixture.home_of(key).join("opencode.db"));
+        assert_eq!(database.unwrap(), "s3cret\n");
+        assert_eq!(fs::read_to_string(&old).unwrap(), "of the user\n");
+    }
+}
+
+#[tokio::test]
+async fn a_sign_in_without_a_database_adds_no_account() {
+    // An agent would make the database, with the old logins of the user in it.
+    let fixture = with_version("2.6.7");
+    fixture.mark("forgets");
+    let error = text(&sign_in(&fixture, "work", "yes").await.unwrap_err());
+    let start = "no account was added: `opencode auth login --standalone`: ";
+    assert!(error.starts_with(start), "{error}");
+    let end = "/opencode.db with its logins is not there";
+    assert!(error.ends_with(end), "{error}");
+    assert_eq!(names(&fixture), ["default"]);
+    assert_eq!(fixture.homes(), 0);
+}
+
+#[tokio::test]
+async fn only_a_program_that_says_it_is_version_2_signs_in() {
     let long = format!("{} 2.6.7", "s3cret ".repeat(300));
     for (version, why) in [
         (
@@ -235,7 +282,6 @@ async fn nobody_waits_for_a_program_that_does_not_say_its_version() {
         // The next daemon tidies up if this one stops.
         assert_eq!(fixture.homes(), usize::from(stops));
         assert_eq!(names(&fixture).len(), 1 + usize::from(stops));
-        // Nobody has signed in, so there is no server, and it is not asked again to end one.
         assert_eq!(args(&fixture), ["--version"]);
     }
 }
@@ -264,42 +310,52 @@ async fn something_that_keeps_the_output_open_elsewhere_holds_nobody_up() {
 }
 
 #[tokio::test]
-async fn a_sign_in_that_fails_stays_in_the_list_only_if_its_server_does_not_end() {
-    for problem in [None, Some("keeps"), Some("stumbles")] {
-        let fixture = with_version("2.6.7");
-        if let Some(problem) = problem {
-            fixture.mark(problem);
-        }
-        let keeps = problem.is_some();
-
-        let error = text(&sign_in(&fixture, "work", "no").await.unwrap_err());
-
-        let expected = ["--version", "auth login", "--version", "service stop"];
-        assert_eq!(args(&fixture), expected);
-        assert!(!error.contains("s3cret"), "{error}");
-        let left = "something of it is left: its server did not end: `opencode service stop` \
-                    exited with code 1; `nook account remove --without-sign-out`";
-        assert_eq!(error.contains(left), keeps, "{error}");
-        if keeps {
-            assert_eq!(names(&fixture), ["default", "work?"]);
-            assert_eq!(fixture.homes(), 1);
-        } else {
-            assert_eq!(names(&fixture), ["default"]);
-            assert_eq!(fixture.homes(), 0);
-        }
-    }
+async fn a_sign_in_that_fails_leaves_no_database() {
+    let fixture = with_version("2.6.7");
+    let error = text(&sign_in(&fixture, "work", "no").await.unwrap_err());
+    let why = "no account was added: `opencode auth login --standalone` exited with code 3";
+    assert_eq!(error, why);
+    // It cannot sign out, so nothing more is asked of it.
+    assert_eq!(args(&fixture), ["--version", "auth login --standalone"]);
+    assert_eq!(names(&fixture), ["default"]);
+    assert_eq!(fixture.homes(), 0);
 }
 
 #[tokio::test]
-async fn a_server_that_cannot_be_looked_for_can_be_there() {
-    let fixture = with_version("2.6.7");
-    let key = add(&fixture, "work").await;
-    let server = server_of(&fixture, key);
-    // It leads to itself, so that following it fails.
-    symlink(&server, &server).unwrap();
-    let before = fixture.calls().len();
-    fixture.accounts.remove(key, false).await.unwrap();
-    assert_eq!(args(&fixture)[before..], ["--version", "service stop"]);
+async fn a_project_that_cannot_be_read_keeps_nobody_from_a_new_account() {
+    for is_removed in [false, true] {
+        let fixture = with_version("2.6.7");
+        fixture.register("web", "opencode", "opencode", "");
+        fixture.mark("blocks");
+        let (signing_in, sign_in) = begin(&fixture);
+        let SigningIn {
+            attachment,
+            outcome,
+        } = signing_in;
+        attachment.keyboard.send("yes\n".into()).await;
+        let supervisor = Supervisor::new();
+        let meanwhile = async {
+            let pipe = while_read(&fixture).await;
+            assert_eq!(names(&fixture), ["default", "work"]);
+            if is_removed {
+                let list = fixture.accounts.watch().borrow().clone();
+                let key = list.of(opencode()).last().unwrap().key;
+                fixture.accounts.remove(key, false).await.unwrap();
+            }
+            pause();
+            advance(LOOK_LIMIT).await;
+            resume();
+            let added = outcome.added().await;
+            fs::remove_file(fixture.nook.config_file()).unwrap();
+            drop(pipe);
+            added
+        };
+
+        let both = async { tokio::join!(sign_in.run(&supervisor), meanwhile) };
+        let ((), added) = timeout(LONG, both).await.unwrap();
+
+        assert_eq!(added.is_err(), is_removed);
+    }
 }
 
 #[tokio::test]
@@ -320,47 +376,8 @@ async fn the_program_that_said_its_version_signs_in_although_the_settings_change
     let calls: Vec<_> = calls
         .map(|call| call.split('|').next().unwrap().to_owned())
         .collect();
-    assert_eq!(calls, ["--version", "auth login"]);
-    // The project is gone by now, so the one in the `PATH` ends the server.
-    assert_eq!(args(&fixture), ["--version", "service stop"]);
-}
-
-#[tokio::test]
-async fn who_adds_an_account_does_not_wait_for_the_end_of_the_server() {
-    let fixture = with_version("2.6.7");
-    fixture.mark("stalls");
-    let (signing_in, sign_in) = begin(&fixture);
-    let SigningIn {
-        attachment,
-        outcome,
-    } = signing_in;
-    attachment.keyboard.send("yes\n".into()).await;
-    let supervisor = Supervisor::new();
-    let seen = async {
-        let key = outcome.added().await.unwrap().key;
-        let group = hanging(&fixture).await;
-        assert_eq!(names(&fixture), ["default", "work"]);
-        // Its home is still needed.
-        let refused = fixture.accounts.remove(key, true).await.unwrap_err();
-        assert_eq!(text(&refused), "the account is being added or removed");
-        supervisor.shutdown_after(async {}).await.unwrap();
-        (key, group)
-    };
-
-    let both = async { tokio::join!(sign_in.run(&supervisor), seen) };
-    let ((), (key, group)) = timeout(LONG, both).await.unwrap();
-
-    until_gone(group).await;
-    fs::remove_file(fixture.home.path().join("stalls")).unwrap();
-    // The daemon has stopped. The account is there all the same, and its server ends with it.
-    let next = fixture.again();
-    assert_eq!(next.accounts.unfinished().len(), 0);
-    assert_eq!(names(&next), ["default", "work"]);
-    assert!(server_of(&next, key).exists());
-    let before = next.calls().len();
-    next.accounts.remove(key, false).await.unwrap();
-    assert_eq!(args(&next)[before..], ["--version", "service stop"]);
-    assert_eq!(next.homes(), 0);
+    assert_eq!(calls, ["--version", "auth login --standalone"]);
+    assert_eq!(fixture.calls(), [""; 0]);
 }
 
 #[tokio::test]
@@ -412,15 +429,45 @@ async fn an_agent_works_with_an_added_account_only_if_it_keeps_to_its_home() {
                 assert!(error.contains(why), "{case}: {error}");
             }
         }
-        // It is asked with the home that the agent gets, and without the state of a sign-in.
+        // It is asked with the home that the agent gets, and without what a sign-in gets.
         let database = fixture.home_of(key).join("opencode.db");
         let asks = is_added && command == "opencode" && why != Some(missing);
-        let expected = asks.then(|| format!("--version|{}|", database.display()));
+        let expected = asks.then(|| format!("--version|{}||", database.display()));
         assert_eq!(
             fixture.calls()[before..],
             Vec::from_iter(expected),
             "{case}"
         );
+    }
+}
+
+#[tokio::test]
+async fn an_agent_never_makes_the_database_of_an_account() {
+    // The real one would put the old logins of the user in it.
+    let fixture = with_version("2.6.7");
+    let key = add(&fixture, "work").await;
+    let database = fixture.home_of(key).join("opencode.db");
+    fs::remove_file(&database).unwrap();
+    let args = ["--standalone".to_owned()];
+    for (is_loop, why) in [
+        (false, "with its logins is not there"),
+        (true, "could not look for "),
+    ] {
+        if is_loop {
+            symlink(&database, &database).unwrap();
+        }
+        // A script is no exception.
+        for command in ["opencode", "/of/the/user/opencode-2"] {
+            fixture.accounts.choose(key).unwrap();
+            let environment = &fixture.environment;
+            let begun = { &fixture.accounts }.begin(opencode(), Wanted::Chosen, environment);
+            let in_use = begun.await.unwrap();
+            let checked = in_use.check(command, &args, environment, fixture.home.path());
+            let error = text(&checked.await.unwrap_err());
+            let start = "the agent cannot use the account \"work\": ";
+            assert!(error.starts_with(start), "{error}");
+            assert!(error.contains(why), "{error}");
+        }
     }
 }
 
@@ -477,134 +524,60 @@ async fn a_conversation_stays_in_its_database_after_a_switch() {
 }
 
 #[tokio::test]
-async fn removing_deletes_the_database_unless_a_server_stays_that_nobody_would_find_then() {
-    let version = "--version".to_owned();
-    let both = vec![version.clone(), "service stop".to_owned()];
-    let fails = "`opencode service stop` exited with code 1";
-    for (has_server, keeps, installed, without_sign_out, calls, stays) in [
-        (true, false, "2.6.7", false, both.clone(), None),
-        (true, true, "2.6.7", false, both, Some(fails)),
-        // It would take the arguments for something else.
-        (
-            true,
-            false,
-            "1.19.6",
-            false,
-            vec![version],
-            Some("this is version 1"),
-        ),
-        (true, true, "2.6.7", true, vec![], None),
-        // There is nothing to end, so it does not matter what is installed.
-        (false, true, "1.19.6", false, vec![], None),
-    ] {
+async fn removing_deletes_the_database_and_asks_nothing_of_the_program() {
+    for without_sign_out in [false, true] {
         let fixture = with_version("2.6.7");
         let key = add(&fixture, "work").await;
-        assert!(!server_of(&fixture, key).exists());
-        if has_server {
-            fs::write(server_of(&fixture, key), "").unwrap();
-        }
-        install(&fixture, installed);
-        if keeps {
-            fixture.mark("keeps");
-        }
-        let before = fixture.calls().len();
-
-        let removed = fixture.accounts.remove(key, without_sign_out).await;
-
-        assert_eq!(args(&fixture)[before..], calls);
-        if let Some(why) = stays {
-            let error = text(&removed.unwrap_err());
-            let start = "the account stays, because signing out failed: its server did not end: ";
-            assert!(error.starts_with(start), "{error}");
-            assert!(error.contains(why), "{error}");
-            assert!(error.contains("--without-sign-out"), "{error}");
-            assert!(!error.contains("s3cret"), "{error}");
-            assert_eq!(names(&fixture), ["default", "work"]);
-            assert!(fixture.home_of(key).join("opencode.db").exists());
-        } else {
-            removed.unwrap();
-            assert_eq!(names(&fixture), ["default"]);
-            assert_eq!(fixture.homes(), 0);
-        }
+        let before = fixture.calls();
+        fixture
+            .accounts
+            .remove(key, without_sign_out)
+            .await
+            .unwrap();
+        assert_eq!(fixture.calls(), before);
+        assert_eq!(names(&fixture), ["default"]);
+        assert_eq!(fixture.homes(), 0);
     }
 }
 
 #[tokio::test]
-async fn a_server_that_never_ends_keeps_the_account_after_a_limit() {
-    let fixture = with_version("2.6.7");
-    let key = add(&fixture, "work").await;
-    fs::write(server_of(&fixture, key), "").unwrap();
-    fixture.mark("stalls");
-    let time_passes = async {
-        let group = hanging(&fixture).await;
-        pause();
-        advance(Duration::from_secs(30)).await;
-        resume();
-        group
-    };
-
-    let (removed, group) = tokio::join!(fixture.accounts.remove(key, false), time_passes);
-
-    let error = text(&removed.unwrap_err());
-    assert!(error.contains("within 30s"), "{error}");
-    until_gone(group).await;
-    assert_eq!(names(&fixture), ["default", "work"]);
-}
-
-#[tokio::test]
-async fn the_next_daemon_deletes_what_is_not_complete_unless_its_server_does_not_end() {
-    for (unfinished, has_server, keeps, calls) in [
-        (Unfinished::Adding, true, false, 2),
-        // A person decides.
-        (Unfinished::Adding, true, true, 2),
-        (Unfinished::Adding, false, false, 0),
-        (Unfinished::Removing, true, false, 2),
-        (Unfinished::Removing, true, true, 2),
-        (Unfinished::Deleting, true, false, 0),
+async fn the_next_daemon_deletes_what_is_not_complete() {
+    for unfinished in [
+        Unfinished::Adding,
+        Unfinished::Removing,
+        Unfinished::Deleting,
     ] {
         let fixture = with_version("2.6.7");
         let key = add(&fixture, "work").await;
-        if has_server {
-            fs::write(server_of(&fixture, key), "").unwrap();
-        }
-        if keeps {
-            fixture.mark("keeps");
-        }
         fixture.accounts.mark(key, Some(unfinished)).unwrap();
-        let before = fixture.calls().len();
+        let before = fixture.calls();
 
         let next = fixture.again();
         let left = next.accounts.unfinished();
         next.accounts.clone().finish(left).await;
 
-        assert_eq!(next.calls().len() - before, calls, "{unfinished:?}");
-        if keeps {
-            // Nobody would find the server without the home.
-            for _ in 0..2 {
-                assert_eq!(names(&next), ["default", "work?"], "{unfinished:?}");
-                assert!(server_of(&next, key).exists());
-                let error = text(&next.accounts.remove(key, false).await.unwrap_err());
-                let why = "its server did not end: `opencode service stop` exited with code 1";
-                assert!(error.starts_with(why), "{error}");
-                assert!(error.contains("--without-sign-out"), "{error}");
-            }
-            next.accounts.remove(key, true).await.unwrap();
-        }
+        assert_eq!(next.calls(), before, "{unfinished:?}");
         assert_eq!(names(&next), ["default"], "{unfinished:?}");
         assert_eq!(next.homes(), 0);
     }
 }
 
 #[tokio::test]
-async fn the_logins_of_the_user_are_closed_to_an_agent_also_where_a_variable_has_moved_them() {
+async fn the_logins_of_the_user_are_closed_to_an_agent_where_they_are() {
     let fixture = with_version("2.6.7");
     let key = add(&fixture, "work").await;
     fixture.accounts.choose(key).unwrap();
     let moved = BTreeMap::from([("XDG_DATA_HOME".to_owned(), "/of/the/user".to_owned())]);
-    let environment = fixture.environment.with_overrides(&moved);
-    let begun = { &fixture.accounts }.begin(opencode(), Wanted::Chosen, &environment);
-    let home = begun.await.unwrap().home.clone().unwrap();
-    assert_eq!(home.default, Path::new("/of/the/user/opencode"));
+    let usual = fixture.home.path().join(".local/share/opencode");
+    for (variables, expected) in [
+        (BTreeMap::new(), usual),
+        (moved, PathBuf::from("/of/the/user/opencode")),
+    ] {
+        let environment = fixture.environment.with_overrides(&variables);
+        let begun = { &fixture.accounts }.begin(opencode(), Wanted::Chosen, &environment);
+        let home = begun.await.unwrap().home.clone().unwrap();
+        assert_eq!(home.default, expected);
+    }
 }
 
 #[test]
@@ -628,16 +601,7 @@ async fn a_look_that_a_disk_has_held_up_does_not_replace_what_a_later_one_saw() 
     assert!(made.status.success());
     let accounts = fixture.accounts.clone();
     let first = spawn_blocking(move || accounts.look_again());
-    let of_writer = settings.clone();
-    let hangs = spawn_blocking(move || {
-        wait_until(LONG, || {
-            // Without a reader, this fails instead of waiting for one.
-            let nonblocking = OFlags::NONBLOCK.bits().cast_signed();
-            let mut options = fs::OpenOptions::new();
-            { options.write(true).custom_flags(nonblocking) }.open(&of_writer)
-        })
-    });
-    let pipe = hangs.await.unwrap();
+    let pipe = while_read(&fixture).await;
 
     // The project goes, and then the disk answers.
     fs::remove_file(&settings).unwrap();

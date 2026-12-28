@@ -4,10 +4,8 @@ import { spawn } from "node:child_process";
 import {
   appendFileSync,
   existsSync,
-  mkdirSync,
   readFileSync,
   renameSync,
-  rmSync,
   statSync,
   writeFileSync,
 } from "node:fs";
@@ -33,12 +31,9 @@ if (args[0] === "pty") {
   process.stdin.resume();
 } else if (args[0] === "--version") {
   const version = join(dir, "version");
-  console.log(existsSync(version) ? readFileSync(version, "utf8") : "2.6.7");
+  console.log(existsSync(version) ? readFileSync(version, "utf8") : "opencode v2.6.7");
 } else if (args[0] === "auth") {
   signIn();
-} else if (args[0] === "service") {
-  note("services", `${args[1]} ${process.env.XDG_STATE_HOME ?? "default"}`);
-  rmSync(server());
 } else {
   await run();
 }
@@ -47,22 +42,26 @@ function note(name, line) {
   appendFileSync(join(dir, name), `${line}\n`);
 }
 
-// A client finds the server in the background through this file.
-function server() {
-  return join(process.env.XDG_STATE_HOME, "opencode/service.json");
+function data() {
+  return join(process.env.XDG_DATA_HOME || join(process.env.HOME, ".local/share"), "opencode");
+}
+
+// A new database takes over the logins of version 1.
+function open(database) {
+  const old = join(data(), "auth.json");
+  if (!existsSync(database)) writeFileSync(database, existsSync(old) ? readFileSync(old) : "");
 }
 
 function signIn() {
-  const { OPENCODE_DB: database, XDG_STATE_HOME: state } = process.env;
-  // Without the state, it would ask the server in the background, which has that of the user.
-  if (!database || !state) throw new Error("it would change the login of the user");
-  mkdirSync(join(state, "opencode"), { recursive: true });
-  writeFileSync(server(), "{}\n");
+  const { OPENCODE_DB: database } = process.env;
+  // The server in the background has the database of the user.
+  if (!database || !isStandalone()) throw new Error("it would change the login of the user");
+  open(database);
   process.stdout.write("Visit https://example.com/login?code=secret-code\nPaste code here > ");
   createInterface({ input: process.stdin }).once("line", (code) => {
     console.log("secret-answer");
     // It can have stored something before it fails.
-    writeFileSync(database, "secret-login\n");
+    appendFileSync(database, "secret-login\n");
     process.exit(code.startsWith("yes") ? 0 : 1);
   });
 }
@@ -73,12 +72,12 @@ function isStandalone() {
   return options.includes("--standalone");
 }
 
-// The conversations are in the database with the logins. Without one, it keeps none.
+// The conversations are in the database with the logins. Without one of the user, it keeps none.
 function converse() {
   const own = isStandalone() && process.env.OPENCODE_DB;
   note("homes", own || "default");
-  const data = process.env.XDG_DATA_HOME || join(process.env.HOME, ".local/share");
-  const database = own || join(data, "opencode/opencode.db");
+  if (own) open(own);
+  const database = own || join(data(), "opencode.db");
   if (existsSync(database)) appendFileSync(database, `said ${args.at(-1)}\n`);
 }
 

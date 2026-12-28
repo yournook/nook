@@ -24,7 +24,7 @@ mod usage;
 
 pub use adapter::{
     Adapter, Arg, CheckRead, CheckResume, CheckVersion, Conversation, DataDir, Dialog, Login,
-    Printed, Reader, Resume, SignOut, Start, StartContext, Step, Temporary, UsageQuery,
+    Printed, Reader, Resume, Start, StartContext, Step, Temporary, UsageQuery,
 };
 pub use kind::{Kind, UnknownKind};
 pub use operation::{Answer, Hook, MCP, Message, Operation, OperationEnd, Refusal, Said, Told};

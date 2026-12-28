@@ -88,7 +88,7 @@ impl TaskGit {
     /// cannot be opened then until [that is over](Self::finish_move). If Git refuses the move,
     /// everything is as before.
     pub(crate) fn move_to(&self, commit: &str) -> Result<(), Error> {
-        self.move_with(|merge| merge, commit)
+        self.move_with(|merge| merge, true, commit)
     }
 
     /// The same, but fails if an ignored file is where `commit` has one. Git overwrites it
@@ -99,10 +99,16 @@ impl TaskGit {
                 .args(["--no-overwrite-ignore"])
                 .attributes_from(commit)
         };
-        self.move_with(with, commit)
+        self.move_with(with, false, commit)
     }
 
-    fn move_with(&self, with: impl FnOnce(Git) -> Git, commit: &str) -> Result<(), Error> {
+    /// `overwrites` is whether Git writes over an ignored file.
+    fn move_with(
+        &self,
+        with: impl FnOnce(Git) -> Git,
+        overwrites: bool,
+        commit: &str,
+    ) -> Result<(), Error> {
         let old = self.head()?;
         let added = ["diff-tree", "-r", "-z", "--name-only", "--no-renames"];
         let added = self.git(added).args(["--diff-filter=A", &old, commit]);
@@ -124,10 +130,16 @@ impl TaskGit {
         let now = |added: &Added| Ok::<_, Error>((self.head()?, self.differing(added)?));
         // Reads the files. Otherwise git takes every one for changed, because it does not know their
         // times.
-        let before = now(&note.added)?;
+        let mut before = now(&note.added)?;
         let there = before.1.iter().filter(|it| it.is_new);
-        let there = there.map(|it| (it.path.clone(), it.written));
-        note.added.extend(there);
+        let there: Added = there.map(|it| (it.path.clone(), it.written)).collect();
+        if overwrites {
+            note.added.extend(there);
+        } else if !there.is_empty() {
+            // Git leaves them as they are, so they are never from the move, whatever becomes of them.
+            note.added.retain(|path, _| !there.contains_key(path));
+            before = now(&note.added)?;
+        }
         // If this fails, the branch must not move.
         self.write_beside(NOTE, &note.content())?;
         // Without what Git would do after it, which can take minutes.

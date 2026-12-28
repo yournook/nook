@@ -78,7 +78,9 @@ impl Fixture {
             noted = fs::read(self.in_git_dir(NOTE)).unwrap();
             merge.args(args)
         };
-        let moved = self.open().unwrap().move_with(with, &self.newer);
+        let overwrites = !args.contains(&"--no-overwrite-ignore");
+        let git = self.open().unwrap();
+        let moved = git.move_with(with, overwrites, &self.newer);
         (noted, moved)
     }
 
@@ -482,31 +484,44 @@ fn a_commit_of_only_some_of_the_files_does_not_end_it() {
 /// The daemon can be killed after the note and before Git refuses the move because of an ignored
 /// file. That can have a password, so nobody may be told to delete or to commit it.
 #[test]
-fn a_file_that_was_there_before_the_move_does_not_count_until_it_changes() {
-    let fixture = Fixture::new();
-    fixture.repo.write(".git/info/exclude", "new\n");
-    fixture.repo.write("new", "secret\n");
-    let (noted, moved) = fixture.noted(&["--no-overwrite-ignore"]);
-    moved.unwrap_err();
-    let begun = || fs::write(fixture.in_git_dir(NOTE), &noted).unwrap();
+fn a_file_that_was_there_before_the_move_does_not_count_unless_git_may_have_written_it() {
+    for overwrites in [false, true] {
+        let fixture = Fixture::new();
+        fixture.repo.write(".git/info/exclude", "new\n");
+        fixture.repo.write("new", "secret\n");
+        let args: &[_] = if overwrites {
+            // Git has not begun then either.
+            &["--no-such-option"]
+        } else {
+            &["--no-overwrite-ignore"]
+        };
+        let (noted, moved) = fixture.noted(args);
+        moved.unwrap_err();
+        let begun = || fs::write(fixture.in_git_dir(NOTE), &noted).unwrap();
 
-    begun();
-    fixture.goes_on();
-    begun();
-    fixture.repo.write("code", "newer\n");
-    let error = fixture.refused();
-    assert!(error.contains("among these:\n M code\nLook"), "{error}");
-    assert!(!error.contains("new'"), "{error}");
-    fixture.repo.write("code", "x\n");
-    fixture.goes_on();
-    let new = fs::read_to_string(fixture.repo.path().join("new"));
-    assert_eq!(new.unwrap(), "secret\n");
+        begun();
+        fixture.goes_on();
+        begun();
+        fixture.repo.write("code", "newer\n");
+        let error = fixture.refused();
+        assert!(error.contains("among these:\n M code\nLook"), "{error}");
+        assert!(!error.contains("new'"), "{error}");
+        fixture.repo.write("code", "x\n");
+        fixture.goes_on();
+        let new = || fs::read_to_string(fixture.repo.path().join("new")).unwrap();
+        assert_eq!(new(), "secret\n");
 
-    // Somebody has changed it since, or Git has.
-    begun();
-    fixture.repo.write("new", "newer\n");
-    let error = fixture.refused();
-    assert!(error.contains("among these:\n?? new\nLook"), "{error}");
+        // It has changed since. That can be Git, if it may do that.
+        begun();
+        fixture.repo.write("new", "another\n");
+        if overwrites {
+            let error = fixture.refused();
+            assert!(error.contains("among these:\n?? new\nLook"), "{error}");
+        } else {
+            fixture.goes_on();
+        }
+        assert_eq!(new(), "another\n");
+    }
 }
 
 #[test]

@@ -6,9 +6,8 @@
 //! commit of the task alone then, and a person has to look at it.
 //!
 //! An agent can move every ref of the repository, and its changes would not count as those of the task
-//! if they were taken for the base branch. So Nook asks GitHub, where an agent cannot push. The branch
-//! in the repository counts only if the repository is from elsewhere, and only if no run of the task
-//! saw it move.
+//! if they were taken for the base branch. So Nook asks GitHub, where an agent cannot push. Nothing is
+//! taken in if the repository is from elsewhere.
 //!
 //! This holds no run up. Until the branch of the task has moved, whatever fails is only logged, and the
 //! gates run on its commit. If the daemon ends in between, the next one goes on from where the branch
@@ -20,14 +19,15 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use tokio::task::spawn_blocking;
-use tokio::time::sleep;
+use tokio::time::{Instant, sleep_until};
 
+use super::move_branch::{Moved, goes_on, is_at};
 use super::{Before, TaskRun};
 use crate::Error;
 use crate::bases::{has_changes_of, is_ancestor};
-use crate::branch::resolve_branch;
 use crate::commit::ALL_SUBMODULES;
 use crate::config::LoadedConfig;
+use crate::during::git_step::Worked;
 use crate::earlier::event::{BuiltOn, Update};
 use crate::earlier::{self, Merged};
 use crate::environment::Environment;
@@ -37,13 +37,14 @@ use crate::git::git;
 use crate::prepared::made::LeftOut;
 use crate::refs::pulled;
 use crate::store::EventStore;
-use crate::task::history::{History, Run};
+use crate::task::history::History;
 use crate::task::{Task, TaskId};
 use crate::task_git::{GITLINK, TaskGit};
 
-/// How long a run waits for the merge, once. GitHub has 60 s of it to answer, see
-/// [`pulled::newest`]. The rest is for Git, which can also need the network: in a partial clone, it
-/// fetches the files that it merges, and has no limit of its own.
+/// How long a run waits until its branch has the merge, once. GitHub has 60 s of it to answer, see
+/// [`pulled::newest`]. The rest is for Git, which can also need the network and has no limit of its
+/// own: in a partial clone, it fetches the files that it merges, and a filter can download those that
+/// it writes.
 pub(crate) const LIMIT: Duration = Duration::from_secs(90);
 
 /// Where the last commit of the base branch is looked for, and what it is merged with.
@@ -53,8 +54,6 @@ struct Look {
     environment: Environment,
     id: TaskId,
     base: String,
-    /// Where the base branch was here before the agent, if no run of the task saw it move.
-    here: Option<String>,
     /// The commits of the base branch that GitHub named before.
     named: BTreeSet<String>,
     /// The commit of the task.
@@ -78,17 +77,11 @@ impl TaskRun<'_> {
         before: &Before,
         (recorded, changes): (&CommitRecorded, &DiffSummary),
     ) -> Result<Option<(CommitRecorded, DiffSummary)>, Error> {
+        let end = Instant::now() + LIMIT;
         let history = store.history(task.id)?;
-        let look = self.look(
-            store,
-            task.id,
-            loaded,
-            &history,
-            before,
-            (recorded, changes),
-        );
+        let look = self.look(store, task.id, loaded, &history, (recorded, changes));
         let prepared = match look {
-            Ok(Some(look)) => self.prepare_update(store, look).await,
+            Ok(Some(look)) => self.prepare_update(store, task, look, end).await,
             Ok(None) => Ok(None),
             Err(error) => Err(error),
         };
@@ -102,25 +95,12 @@ impl TaskRun<'_> {
         };
         let config = &loaded.config.worktree;
         let left_out = LeftOut::new(config, history.placed.as_ref());
-        let (id, branch, git) = (task.id, task.branch.clone(), before.git.clone());
-        let is_moved = spawn_blocking(move || {
-            // A person can have changed something meanwhile, which is not from the agent.
-            let is_same = git.ensure_on_branch(&branch);
-            let is_same = is_same.and_then(|()| git.ensure_matches(&update.commit, &left_out));
-            if let Err(error) = is_same {
-                not_taken_in(id, &error);
-                return Ok(false);
-            }
-            let Err(error) = git.move_beside_ignored(&update.merged) else {
-                return Ok(true);
-            };
-            if has_moved(&git, &update, &left_out)? {
-                return Err(error);
-            }
-            not_taken_in(id, &error);
-            Ok(false)
-        });
-        if !is_moved.await.expect("moving the branch does not panic")? {
+        let left = end.saturating_duration_since(Instant::now());
+        let to = (&update, &left_out);
+        let moved = self.move_branch(store, task, &before.git, to, left).await?;
+        if let Moved::No(why) = moved {
+            // If the task was stopped, the checks see that.
+            not_taken_in(task.id, &why);
             return Ok(None);
         }
         let start = history.base_commit.as_deref().unwrap_or_default();
@@ -128,21 +108,29 @@ impl TaskRun<'_> {
         Ok(Some(merged))
     }
 
-    /// Whether the checks of a run that begin again bring this `update` in. One with the base branch
-    /// is forgotten if the daemon ended before the branch of the task had it.
-    pub(super) async fn still_brings_in(
+    /// Brings the recorded `update` in when the checks of `task` begin. Returns whether the branch
+    /// has it then. One with the base branch is forgotten if the daemon ended before the branch got
+    /// it.
+    pub(super) async fn bring_in(
         &self,
-        update: &Update,
-        left_out: LeftOut,
+        store: &mut EventStore,
+        task: &Task,
         git: &Arc<TaskGit>,
+        (update, left_out): (&Update, &LeftOut),
     ) -> Result<bool, Error> {
-        if update.base.is_none() {
-            return Ok(true);
+        if update.base.is_some() {
+            // If not, the files were put back when the run began.
+            return is_at(git, update.merged.clone()).await;
         }
-        let (git, update) = (git.clone(), update.clone());
-        spawn_blocking(move || has_moved(&git, &update, &left_out))
-            .await
-            .expect("looking at the branch does not panic")
+        // Somebody asked for it, and can stop it.
+        let moved = self.move_branch(store, task, git, (update, left_out), Duration::MAX);
+        match moved.await? {
+            Moved::ToMerge => Ok(true),
+            Moved::No(_) if self.interruption.is_requested() => Err(Error::Interrupted {
+                step: "the update".to_owned(),
+            }),
+            Moved::No(why) => Err(why),
+        }
     }
 
     /// What to look for after a run with these `changes`, if the base branch is to be taken in.
@@ -152,12 +140,15 @@ impl TaskRun<'_> {
         id: TaskId,
         loaded: &LoadedConfig,
         history: &History,
-        before: &Before,
         (recorded, changes): (&CommitRecorded, &DiffSummary),
     ) -> Result<Option<Look>, Error> {
         let (task, base) = (store.task(id)?, loaded.base_branch());
         let status = task.pull_request_status.as_ref();
-        let goes_into = status.map(|status| status.base.as_git());
+        let goes_into = match (&task.pull_request, status) {
+            (_, Some(status)) => Target::Branch(status.base.as_git()),
+            (Some(_), None) => Target::Unknown,
+            (None, None) => Target::NotYet,
+        };
         if !is_wanted(loaded.config.take_in_base, changes, goes_into, base) {
             return Ok(None);
         }
@@ -168,36 +159,47 @@ impl TaskRun<'_> {
             .filter_map(|status| status.base_commit);
         let in_conflict = { task.base_conflict() }.and_then(|it| it.built_on.from_github.clone());
         let named = of_others.chain(in_conflict);
-        let here = before.refs.branch(base).map(str::to_owned);
         Ok(Some(Look {
             repo: self.git_dir.clone(),
             environment: self.daemon_environment.clone(),
             id,
             base: base.to_owned(),
-            here: here.filter(|_| !has_seen_move(&history.runs, base)),
             named: named.chain(history.bases.named().to_vec()).collect(),
             commit: recorded.commit.clone(),
             recorded: task.built_on(&changes.base_commit),
         }))
     }
 
-    /// Merges what `look` finds and records what came of it. Returns the update that the branch
-    /// moves to, if there is one. No branch moves yet.
+    /// Merges what `look` finds, until `end`, and records what came of it. Returns the update that
+    /// the branch moves to, if there is one. No branch moves yet.
     async fn prepare_update(
         &self,
         store: &mut EventStore,
+        task: &Task,
         look: Look,
+        end: Instant,
     ) -> Result<Option<Update>, Error> {
         let (id, recorded) = (look.id, look.recorded.clone());
-        let merged = spawn_blocking(move || look.merge());
-        // It makes objects only, so it can end by itself. The checks see that they have to end.
-        let merged = tokio::select! {
-            merged = merged => merged.expect("merging the base branch does not panic")?,
-            () = self.interruption() => None,
-            () = self.supervisor.stopping() => None,
-            () = sleep(LIMIT) => {
-                return Err(Error::other(format!("it took longer than {} s", LIMIT.as_secs())));
-            }
+        let too_long = || Error::other(format!("it took longer than {} s", LIMIT.as_secs()));
+        let asked = spawn_blocking(move || look.newest().map(|newest| (look, newest)));
+        // What asks GitHub has limits of its own. The checks see that they have to end.
+        let asked = tokio::select! {
+            asked = asked => asked.expect("asking GitHub does not panic")?,
+            () = self.interruption() => return Ok(None),
+            () = self.supervisor.stopping() => return Ok(None),
+            () = sleep_until(end) => return Err(too_long()),
+        };
+        let (look, Some(newest)) = asked else {
+            return Ok(None);
+        };
+        let left = end.saturating_duration_since(Instant::now());
+        let work = move || look.merge(newest);
+        let merged = { self.git_steps() }.run(store, task, left, self.interruption(), work);
+        let merged = match merged.await? {
+            Worked::Done(merged) => merged?,
+            Worked::TimedOut => return Err(too_long()),
+            // It makes objects only, so the gates can run beside it.
+            Worked::GoesOn(error) => return Err(goes_on(error)),
         };
         match merged {
             Some(Merged::To(update)) => {
@@ -220,20 +222,19 @@ impl TaskRun<'_> {
 }
 
 impl Look {
-    /// Merges the last commit of the base branch into that of the task. `None` if that commit is not
-    /// known, or if the merge would do harm.
-    fn merge(&self) -> Result<Option<Merged>, Error> {
-        let (repo, commit, start) = (&*self.repo, &*self.commit, &*self.recorded.start);
-        let is_from_github = pulled::is_from_github(repo, &self.environment);
-        let newest = if is_from_github {
-            self.on_github()?
+    /// The last commit of the base branch, which the repository has then. `None` if it is not known.
+    fn newest(&self) -> Result<Option<String>, Error> {
+        if pulled::is_from_github(&self.repo, &self.environment)? {
+            self.on_github()
         } else {
-            let now = resolve_branch(repo, &self.base)?;
-            self.here.clone().filter(|before| *before == now)
-        };
-        let Some(newest) = newest else {
-            return Ok(None);
-        };
+            Ok(None)
+        }
+    }
+
+    /// Merges `newest`, the last commit of the base branch, into that of the task. `None` if the
+    /// merge would do harm.
+    fn merge(&self, newest: String) -> Result<Option<Merged>, Error> {
+        let (repo, commit, start) = (&*self.repo, &*self.commit, &*self.recorded.start);
         if is_ancestor(repo, &newest, commit)? {
             return Ok(Some(Merged::Nothing));
         }
@@ -247,7 +248,7 @@ impl Look {
         let built_on = BuiltOn {
             start: newest.clone(),
             of: self.recorded.of.clone(),
-            from_github: is_from_github.then_some(newest),
+            from_github: Some(newest),
         };
         let base = Some(self.base.as_str().into());
         let merged = earlier::update(repo, self.id, base, built_on, commit, &self.recorded)?;
@@ -284,18 +285,25 @@ impl Look {
     }
 }
 
-/// Whether a run with these `changes` takes the branch `base` in, if the settings have that
-/// `is_on`. A pull request that `goes_into` another branch would show what is new there.
-fn is_wanted(is_on: bool, changes: &DiffSummary, goes_into: Option<&str>, base: &str) -> bool {
-    is_on && !changes.files.is_empty() && goes_into.is_none_or(|into| into == base)
+/// Where the pull request of a task goes.
+#[derive(Debug, Clone, Copy)]
+enum Target<'a> {
+    /// There is none, and Nook opens it for the base branch.
+    NotYet,
+    /// GitHub has not said it since the pull request was opened.
+    Unknown,
+    Branch(&'a str),
 }
 
-/// Whether the branch `base` of the repository moved during one of the `runs` of a task.
-fn has_seen_move(runs: &[Run], base: &str) -> bool {
-    let name = format!("refs/heads/{base}");
-    let seen = runs.iter().flat_map(|run| &run.ref_changes);
-    let mut changes = seen.flat_map(|seen| seen.changes.iter().chain(&seen.pulled));
-    changes.any(|change| change.name == name)
+/// Whether a run with these `changes` takes the branch `base` in, if the settings have that
+/// `is_on`. A pull request that `goes_into` another branch would show what is new there.
+fn is_wanted(is_on: bool, changes: &DiffSummary, goes_into: Target<'_>, base: &str) -> bool {
+    let goes_there = match goes_into {
+        Target::NotYet => true,
+        Target::Unknown => false,
+        Target::Branch(into) => into == base,
+    };
+    is_on && !changes.files.is_empty() && goes_there
 }
 
 /// The one of the `named` commits that has all the others which the repository `repo` has. `None`
@@ -342,26 +350,11 @@ fn shows_ignored(repo: &Path, commit: &str, merged: &str) -> Result<bool, Error>
 }
 
 /// Reads the files that differ between `commit` and `merged`. A partial clone fetches those that it
-/// lacks. The move would fetch them otherwise, which nobody can cut off without harm.
+/// lacks. Otherwise the move would fetch them, and end in the middle if the network does.
 fn get_files(repo: &Path, commit: &str, merged: &str) -> Result<(), Error> {
     let read = ["diff-tree", "-r", "--numstat", "--no-ext-diff"];
     let read = git(repo, read).args(["--no-textconv", "--no-renames"]);
     read.args([commit, merged]).run()
-}
-
-/// Whether the worktree of `git` is at the merge of the `update`, after a move to it that did not
-/// come to its end. If it is still at the commit of the task, what Git wrote for the merge is put
-/// back.
-pub(crate) fn has_moved(git: &TaskGit, update: &Update, left_out: &LeftOut) -> Result<bool, Error> {
-    let head = git.head()?;
-    if head == update.commit
-        && let Err(error) = git.put_back(&update.commit, &update.merged, left_out)
-    {
-        // The checks say what is there then.
-        let error = describe(&error);
-        tracing::warn!(error, "could not put the files of a merge back");
-    }
-    Ok(head == update.merged)
 }
 
 fn not_taken_in(id: TaskId, why: &Error) {

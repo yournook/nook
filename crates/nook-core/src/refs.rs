@@ -191,12 +191,6 @@ impl Snapshot {
         &self.settings
     }
 
-    /// The commit that the branch `name` had then.
-    pub(crate) fn branch(&self, name: &str) -> Option<&str> {
-        let commit = self.refs.get(&format!("refs/heads/{name}"));
-        commit.map(String::as_str)
-    }
-
     /// The refs that differ from this snapshot, ordered by name, without the
     /// branches that tasks were expected to change and those that moved in another
     /// worktree. The parameters are those of [`take`](Self::take). Without `git`, only
@@ -263,7 +257,11 @@ impl Snapshot {
             let others = { self.others.as_ref() }.filter(|_| heard == HeardOfRefs::NoChange);
             let is_not_from_agent = |change: &&RefChange| {
                 others.is_some_and(|others| others.moved(change))
-                    || pulled::is_from_github(repo, environment)
+                    || pulled::is_from_github(repo, environment).unwrap_or_else(|error| {
+                        let error = describe(&error);
+                        tracing::warn!(error, "could not find out where the remote is");
+                        false
+                    })
             };
             let asked: Vec<&RefChange> = changes.iter().filter(is_not_from_agent).collect();
             names = pulled::among(repo, environment, &asked);

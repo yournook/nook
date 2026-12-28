@@ -1034,7 +1034,7 @@ async fn work_with_git_that_is_over_before_it_starts_is_not_done() {
     let worked = git_step::run(
         &ending.supervisor,
         &mut store,
-        (ending.task.id, None),
+        (ending.task.id, "during-diff", None),
         LIMIT,
         ready(()),
         ending.diff_dir(),
@@ -1070,7 +1070,7 @@ async fn no_git_starts_once_the_work_is_over() {
         let worked = git_step::run(
             &ending.supervisor,
             &mut store,
-            (ending.task.id, None),
+            (ending.task.id, "during-diff", None),
             LIMIT,
             async {
                 is_over.await.unwrap_or_else(|_| panic!("it is told"));
@@ -1121,7 +1121,7 @@ async fn what_git_leaves_does_not_hold_up_the_gates_for_as_long_as_a_stop() {
     let worked = git_step::run(
         &ending.supervisor,
         &mut store,
-        (ending.task.id, None),
+        (ending.task.id, "during-diff", None),
         LIMIT,
         std::future::pending(),
         printed,

@@ -7,7 +7,7 @@ use nook_test_support::{FakeGitHub, TempHome, TestRepo, write_executable};
 
 use super::*;
 use crate::earlier::event::{Taken, UpdateConflict};
-use crate::event::{FileChange, HeardOfRefs, RefChange, RefsChanged};
+use crate::event::FileChange;
 use crate::logging::logged;
 
 fn changes(files: &[&str]) -> DiffSummary {
@@ -27,49 +27,20 @@ fn changes(files: &[&str]) -> DiffSummary {
 fn a_run_takes_the_base_branch_in_if_it_changed_something_that_goes_there() {
     let (some, none) = (changes(&["code"]), changes(&[]));
     for (is_on, changes, goes_into, expected) in [
-        (true, &some, None, true),
-        (true, &some, Some("main"), true),
-        (true, &some, Some("release"), false),
-        (true, &none, None, false),
-        (false, &some, None, false),
+        (true, &some, Target::NotYet, true),
+        (true, &some, Target::Branch("main"), true),
+        (true, &some, Target::Branch("release"), false),
+        (true, &some, Target::Unknown, false),
+        (true, &none, Target::NotYet, false),
+        (false, &some, Target::NotYet, false),
     ] {
         let is_wanted = is_wanted(is_on, changes, goes_into, "main");
         assert_eq!(is_wanted, expected, "{is_on} {changes:?} {goes_into:?}");
     }
 }
 
-#[test]
-fn a_branch_that_moved_in_any_run_of_the_task_is_not_known_to_be_the_base_branch() {
-    let moved = |name: &str| RefChange {
-        name: name.to_owned(),
-        old: Some("c0de".to_owned()),
-        new: Some("c0ffee".to_owned()),
-    };
-    let run = |changes: &[&str], pulled: &[&str]| {
-        let mut run = Run::default();
-        run.ref_changes.push(RefsChanged {
-            changes: changes.iter().map(|name| moved(name)).collect(),
-            pulled: pulled.iter().map(|name| moved(name)).collect(),
-            heard: HeardOfRefs::NoChange,
-        });
-        run
-    };
-    let main = "refs/heads/main";
-    let others = ["refs/heads/main2", "refs/tags/main", "refs/heads/x/main"];
-    for (runs, expected) in [
-        (vec![], false),
-        (vec![Run::default()], false),
-        (vec![run(&others, &others)], false),
-        (vec![run(&[main], &[])], true),
-        (vec![run(&[], &[main])], true),
-        (vec![run(&[others[0], main], &[]), run(&[], &[])], true),
-    ] {
-        assert_eq!(has_seen_move(&runs, "main"), expected, "{runs:?}");
-    }
-}
-
-/// A repository whose `main` has the file `code`, and the commit of task 1, which adds `added` on
-/// top of that.
+/// A repository from GitHub whose `main` has the file `code`, and the commit of task 1, which adds
+/// `added` on top of that.
 struct Fixture {
     home: TempHome,
     repo: TestRepo,
@@ -83,6 +54,7 @@ impl Fixture {
         let repo = TestRepo::init(home.path().join("repo"));
         repo.set_user();
         let start = repo.write("code", "base\n").commit("initial commit");
+        FakeGitHub::new(home.path()).be_origin_of(&repo);
         let mut fixture = Self {
             home,
             repo,
@@ -93,12 +65,19 @@ impl Fixture {
         fixture
     }
 
-    /// The same, whose `origin` is on GitHub.
+    /// The same with what stands for GitHub.
     fn on_github() -> (Self, FakeGitHub) {
         let fixture = Self::new();
-        let github = FakeGitHub::new(fixture.home.path());
-        github.be_origin_of(&fixture.repo);
+        let github = FakeGitHub::at(fixture.home.path());
         (fixture, github)
+    }
+
+    /// What to look for once GitHub has the `main` that is here.
+    fn pushed(&self) -> Look {
+        let remote = self.home.path().join("github/app.git");
+        let push = ["push", "-q", "--force", remote.to_str().unwrap(), "main"];
+        self.git(&push);
+        self.look()
     }
 
     /// Writes `file` on top of `from`, and returns the commit, to which `branch` points then.
@@ -134,7 +113,6 @@ impl Fixture {
             environment: environment.into_iter().collect(),
             id: TaskId::new(1).unwrap(),
             base: "main".to_owned(),
-            here: Some(self.repo.git(&["rev-parse", "main"])),
             named: BTreeSet::new(),
             commit: self.commit.clone(),
             recorded: BuiltOn {
@@ -150,10 +128,25 @@ impl Fixture {
     }
 }
 
+/// What `look` finds. It waits for GitHub in a runtime that another thread drives.
+fn found(look: &Look) -> Result<Option<Merged>, Error> {
+    let mut runtime = tokio::runtime::Builder::new_current_thread();
+    let runtime = runtime.enable_all().build().unwrap();
+    let (over, is_over) = tokio::sync::oneshot::channel::<()>();
+    std::thread::scope(|scope| {
+        scope.spawn(|| runtime.block_on(is_over));
+        // Dropping it ends the thread, also after a panic.
+        let _over = over;
+        let _runtime = runtime.enter();
+        let newest = look.newest()?;
+        newest.map_or(Ok(None), |newest| look.merge(newest))
+    })
+}
+
 /// The update that `look` makes. `None` if it takes nothing in.
 #[track_caller]
 fn merged(look: &Look) -> Option<Update> {
-    match look.merge().unwrap() {
+    match found(look).unwrap() {
         Some(Merged::To(update)) => Some(update),
         Some(Merged::Nothing) | None => None,
         other => panic!("{other:?}"),
@@ -179,43 +172,41 @@ fn cut_off(fixture: &Fixture) {
 }
 
 #[test]
-fn a_branch_that_is_not_from_github_is_merged_only_if_it_did_not_move_during_the_run() {
+fn the_merge_is_on_top_of_the_commit_of_the_task_and_nothing_has_it_yet() {
     let fixture = Fixture::new();
-    let in_there_already = fixture.look().merge().unwrap();
-    assert_eq!(in_there_already, Some(Merged::Nothing));
-    let old = fixture.look().here;
+    assert_eq!(found(&fixture.look()).unwrap(), Some(Merged::Nothing));
     let main = fixture.on("main", "main", "new", "theirs\n");
 
-    let mut look = fixture.look();
-    let update = merged(&look).unwrap();
-    let from = (&*update.built_on.start, update.built_on.from_github);
-    assert_eq!(from, (&*main, None));
+    let update = merged(&fixture.pushed()).unwrap();
+
     assert_eq!(update.commit, fixture.commit);
     let show = ["show", "-s", "--format=%P %s", &update.merged];
     let parents = format!("{} {main}", fixture.commit);
     let expected = format!("{parents} Merge main for task 1");
     assert_eq!(fixture.git(&show), expected);
-    let files = fixture.git(&["ls-tree", "--name-only", &update.merged]);
-    assert_eq!(files, "added\ncode\nnew");
-    // Nothing has it yet.
     assert_eq!(fixture.git(&["rev-parse", "nook/1"]), fixture.commit);
-
-    for here in [None, old] {
-        look.here = here;
-        // That is no answer, so it also ends no conflict.
-        assert_eq!(look.merge().unwrap(), None, "{:?}", look.here);
-    }
 }
 
+/// Nobody knows there which commits are from the agent.
 #[test]
-fn a_branch_that_is_gone_is_an_error() {
+fn nothing_is_taken_in_if_the_repository_is_not_from_github() {
     let fixture = Fixture::new();
-    let look = Look {
-        base: "gone".to_owned(),
-        ..fixture.look()
-    };
-    let error = look.merge().unwrap_err().to_string();
-    assert!(error.contains("\"gone\""), "{error}");
+    fixture.on("main", "main", "new", "theirs\n");
+    let look = fixture.pushed();
+    let remote = fixture.home.path().join("github/app.git");
+    let elsewhere = ["remote", "set-url", "origin", remote.to_str().unwrap()];
+    for change in [&elsewhere[..], &["remote", "remove", "origin"]] {
+        assert!(merged(&look).is_some());
+        fixture.git(change);
+        // That is no answer, so it also ends no conflict.
+        assert_eq!(found(&look).unwrap(), None, "{change:?}");
+        let _ = fixture.git(&["config", "remote.origin.url", FakeGitHub::URL]);
+    }
+
+    // It is said that Git could not tell.
+    fixture.repo.write(".git/config", "[broken\n");
+    let error = found(&look).unwrap_err().to_string();
+    assert!(error.contains("remote get-url origin failed"), "{error}");
 }
 
 /// An agent can move everything here.
@@ -273,7 +264,7 @@ async fn if_github_does_not_answer_the_newest_commit_that_it_named_counts() {
     // One that the task has says nothing about newer ones, so it ends no conflict.
     let mut look = fixture.look();
     look.named = BTreeSet::from([fixture.start.clone()]);
-    let found = spawn_blocking(move || look.merge()).await.unwrap();
+    let found = spawn_blocking(move || found(&look)).await.unwrap();
     assert_eq!(found.unwrap(), None);
 }
 
@@ -313,22 +304,22 @@ async fn commits_that_nobody_has_pushed_stay_in_the_task() {
 fn a_conflict_names_the_base_branch_and_the_files() {
     let fixture = Fixture::new();
     let main = fixture.on("main", "main", "added", "theirs\n");
-    let mut look = fixture.look();
+    let mut look = fixture.pushed();
     let of = vec![Taken {
         task: TaskId::new(5).unwrap(),
         commit: None,
     }];
     look.recorded.of.clone_from(&of);
 
-    let found = look.merge().unwrap();
+    let found = found(&look).unwrap();
 
     let conflict = UpdateConflict {
         commit: fixture.commit.clone(),
         built_on: BuiltOn {
-            start: main,
+            start: main.clone(),
             // What the task has of earlier ones stays recorded.
             of,
-            from_github: None,
+            from_github: Some(main),
         },
         files: vec!["added".to_owned()],
         base: Some("main".into()),
@@ -356,20 +347,21 @@ fn a_merge_that_moves_a_submodule_is_left_out() {
     fixture.start = submodule(&fixture, "main", "c0de");
     fixture.commit = fixture.on("nook/1", "main", "added", "mine\n");
     let main = fixture.on("main", "main", "new", "theirs\n");
-    assert_eq!(taken(&fixture.look()), Some(main), "it is the same in both");
+    let is_same = taken(&fixture.pushed());
+    assert_eq!(is_same, Some(main), "it is the same in both");
 
     submodule(&fixture, "main", "beef");
-    assert_eq!(taken(&fixture.look()), None, "it is at another commit");
+    assert_eq!(taken(&fixture.pushed()), None, "it is at another commit");
 
     let mut without = Fixture::new();
     fs::create_dir(without.repo.path().join("sub")).unwrap();
     submodule(&without, "main", "beef");
-    assert_eq!(taken(&without.look()), None, "it is new");
+    assert_eq!(taken(&without.pushed()), None, "it is new");
     without.start = without.repo.head();
     without.commit = without.on("nook/1", "main", "added", "mine\n");
     without.git(&["rm", "-q", "--cached", "sub"]);
     without.git(&["commit", "-q", "-m", "no submodule"]);
-    assert_eq!(taken(&without.look()), None, "it is gone");
+    assert_eq!(taken(&without.pushed()), None, "it is gone");
 }
 
 /// Nook commits every file that Git shows, also one with a password that was ignored before.
@@ -407,26 +399,37 @@ fn a_merge_that_may_show_ignored_files_is_left_out() {
         let main = fixture.repo.write("new", "theirs\n").commit("after");
 
         let expected = is_taken.then_some(main);
-        assert_eq!(taken(&fixture.look()), expected, "{before:?} {after:?}");
+        assert_eq!(taken(&fixture.pushed()), expected, "{before:?} {after:?}");
     }
 }
 
-/// The move has no limit, so it must not wait for the network.
+/// The move would end in the middle if the network does.
 #[test]
 fn a_partial_clone_has_the_files_of_the_merge_before_the_branch_moves() {
     let mut fixture = Fixture::new();
     let main = fixture.on("main", "main", "new", "theirs\n");
-    for allowed in ["uploadpack.allowFilter", "uploadpack.allowAnySHA1InWant"] {
-        fixture.git(&["config", allowed, "true"]);
-    }
     let new = fixture.git(&["rev-parse", "main:new"]);
+    let github = fixture.home.path().join("github");
+    let remote = TestRepo::at(github.join("app.git"));
+    for allowed in ["uploadpack.allowFilter", "uploadpack.allowAnySHA1InWant"] {
+        remote.git(&["config", allowed, "true"]);
+    }
+    let push = ["push", "-q", remote.path().to_str().unwrap()];
+    fixture.git(&[&push[..], &["main", "nook/1"]].concat());
     let clone = fixture.home.path().join("clone");
-    let from = format!("file://{}", fixture.repo.path().display());
+    let from = format!("file://{}", remote.path().display());
     let to = clone.to_str().unwrap();
     let args = ["clone", "-q", "--no-checkout", "--filter=blob:none"];
     fixture.git(&[&args[..], &[&from, to]].concat());
     fixture.repo = TestRepo::at(clone);
     fixture.repo.set_user();
+    for (name, value) in [
+        ("remote.origin.url", FakeGitHub::URL),
+        ("core.sshCommand", github.join("bin/ssh").to_str().unwrap()),
+        ("ssh.variant", "simple"),
+    ] {
+        fixture.git(&["config", name, value]);
+    }
     let is_missing = |commit: &str| {
         let list = ["rev-list", "--objects", "--missing=print", "--no-walk"];
         let list = fixture.git(&[&list[..], &[commit]].concat());
@@ -458,7 +461,7 @@ fn only_the_base_branch_can_say_how_to_merge() {
         }
         fixture.on("main", "main", "added", "theirs\n");
 
-        let found = fixture.look().merge().unwrap();
+        let found = found(&fixture.pushed()).unwrap();
 
         assert_eq!(ran.exists(), is_selected);
         // The start is in no way in the base branch, or the driver has said so.

@@ -29,7 +29,6 @@ use crate::earlier::event::Update;
 use crate::error::describe;
 use crate::event::{HeardOfRefs, RefsChanged, RefsRead, StateChanged};
 use crate::paths::NookDir;
-use crate::prepared::made::LeftOut;
 use crate::project::ProjectName;
 use crate::pull_request::BaseBranch;
 use crate::reach::compare::{self, CloneRead, MAY_STILL_RUN};
@@ -39,7 +38,6 @@ use crate::store::EventStore;
 use crate::task::{Task, TaskState};
 use crate::task_git::{TaskGit, worktree_gone};
 use crate::task_log;
-use crate::task_run::take_in::has_moved;
 use crate::transition::Trigger;
 use crate::worktree::has_worktree;
 
@@ -89,15 +87,6 @@ impl Left<'_> {
                 task = %self.task.id,
                 error = describe(error),
                 "could not bring the index of a worktree up to date"
-            );
-        }
-        // Whatever becomes of the task, and before anybody works in the worktree again.
-        if let Err(error) = self.put_merge_back(store) {
-            tracing::warn!(
-                project = self.project.as_str(),
-                task = %self.task.id,
-                error = describe(&error),
-                "could not look for the files of a merge with the base branch"
             );
         }
         let (read, ended, stopped) = match store.kept(self.task.id) {
@@ -163,18 +152,6 @@ impl Left<'_> {
             change.reason = format!("{}; {}", change.reason, describe(&error));
         }
         store.change_state(self.task.id, change)
-    }
-
-    /// Puts the files back that Git had written for the merge with the base branch, if the daemon
-    /// ended before the branch of the task moved to that.
-    fn put_merge_back(&self, store: &EventStore) -> Result<(), Error> {
-        let history = store.history(self.task.id)?;
-        let Some(update) = history.update.as_ref().filter(|it| it.base.is_some()) else {
-            return Ok(());
-        };
-        let placed = history.placed.as_ref();
-        let left_out = { history.worktree() }.map_or_default(|config| LeftOut::new(config, placed));
-        has_moved(&self.reopen()?, update, &left_out).map(drop)
     }
 
     /// The worktree, also if its index cannot be brought up to date.

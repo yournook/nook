@@ -67,6 +67,15 @@ pub(super) async fn kill(app: &App) {
     app.scheduler.supervisor().shutdown().await.unwrap();
 }
 
+/// The same, and waits until nothing of the daemon can write to the store, so that the test may
+/// accept again what it refused. What the daemon does on a thread where it may block goes on after
+/// its tasks have ended, and holds the scheduler until it is done. The test must hold no other one.
+pub(super) async fn kill_for_good(app: &App) {
+    kill(app).await;
+    let is_alone = || Arc::strong_count(&app.scheduler.0) == 1;
+    until("nothing of the killed daemon goes on", is_alone).await;
+}
+
 /// Closes the daemon in order. Its tasks get no time at all, so none of them records how it ended.
 pub(super) async fn stop_at_once(app: &App) {
     let mut running = app.scheduler.close();
@@ -303,7 +312,7 @@ async fn a_commit_that_the_daemon_had_no_time_to_record_is_not_checked_and_stays
     let commit = |app: &App| app.repo.git(&["rev-parse", "nook/1"]);
     until("it is committed", || commit(&app) != base).await;
     let committed = commit(&app);
-    kill(&app).await;
+    kill_for_good(&app).await;
     let accepts = store.conn().execute_batch("DROP TRIGGER refusal");
     accepts.unwrap();
 

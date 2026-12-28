@@ -25,6 +25,7 @@ use crate::action::Action;
 use crate::app::{App, Bottom, Group, Link};
 use crate::asker::{Answer, Ask, Got, Then, Want};
 use crate::behind::Wants;
+use crate::by_hand::ForTakeOver;
 use crate::card::needs_you;
 use crate::field::Field;
 use crate::group_task::ForGroup;
@@ -146,6 +147,7 @@ pub(crate) struct Form {
     /// Whether the dialog of a recheck asks how much more time the gates get that did
     /// not finish. Its field then has one gate in each line.
     pub(crate) more_time: bool,
+    pub(crate) take_over: ForTakeOver,
     /// The first reason that is shown.
     pub(crate) scroll: usize,
     /// Which results were known when the dialog was drawn last.
@@ -283,6 +285,7 @@ impl Form {
             group: ForGroup::default(),
             talks: false,
             more_time: false,
+            take_over: ForTakeOver::default(),
             scroll: 0,
             shown: None,
             error: None,
@@ -680,8 +683,11 @@ impl App {
         let Known::Results(results) = self.known(task) else {
             return;
         };
+        // Every gate has to run on new commits.
+        let is_same = results.details.task.by_hand.is_none();
         let gates = results.details.did_not_finish().into_iter();
         let lines: Vec<String> = gates
+            .filter(|_| is_same)
             .map(|gate| format!("{} {}", gate.name, limit::show(gate.timeout)))
             .collect();
         if let Some(form) = &mut self.form {
@@ -696,6 +702,10 @@ impl App {
         self.ask_for_plan(&mut form);
         form.run = self.last_run(&form);
         self.form = Some(form);
+        if let Purpose::Act(Action::Recheck, task) = purpose {
+            // Files that are not committed are in the way of it.
+            self.read_again(task);
+        }
         self.offer_more_time();
         self.bottom = Bottom::Keys;
     }
@@ -973,6 +983,10 @@ impl App {
             self.read_agents_again(form);
             return;
         }
+        if let Some(question) = self.asks_once_more(form) {
+            form.error = Some(question);
+            return;
+        }
         match self.request(form) {
             Ok(request) => {
                 let (board, space) = (self.board(), self.spaces.shown().number);
@@ -1088,6 +1102,7 @@ impl App {
                     project,
                     task,
                     more_time,
+                    seen: form.take_over.drawn.clone(),
                 }
             }
             Action::Resume => {
@@ -1413,7 +1428,7 @@ impl App {
     pub(crate) fn say_what_waited(&mut self) {
         if self.bottom == Bottom::Keys
             && !self.has_dialog()
-            && let Some(later) = self.later.take()
+            && let Some(later) = { self.later.take() }.or_else(|| self.take_about_settings())
         {
             self.bottom = later;
         }

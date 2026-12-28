@@ -58,6 +58,8 @@ Nothing else is retried: the setup or the commit failed, a protected Git setting
 
 A task whose agent stopped at [a usage limit](terminal-ui/usage.md#a-task-that-waits-for-its-limit) is not retried either. Nook resumes it once the limit is over, also without `[retry]`, and that does not count as a retry.
 
+Neither starts while the branch of the task has [commits that you added](terminal-ui/by-hand.md#what-starts-by-itself) after the run. Once you had them checked, no automatic retry starts until you start the agent again.
+
 - **The agent goes on in its conversation** if the task can be resumed. Otherwise, it starts a new one and gets what you asked for before. If the conversation turns out to be gone, Nook does not ask, and starts a new one in the same run. Only if a Git setting, a hook, or the default branch changed by then does the task end in an Error. Whatever ends the task before the new conversation starts, such as you or a crash of the daemon, what you wrote stays for the next agent. It never waits for you, also in a task that you started with `--interactive`.
 - **The same gate twice in a row ends the retries,** even if some are left. Nook compares the names of the gates and not their output. A run in which no gate came to a result, such as one in which the agent failed, does not count in between. Neither does the result of a gate that a recheck did not run again.
 - **Nothing sets the count back.** A retry of your own gives the task no new automatic ones.

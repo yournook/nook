@@ -150,6 +150,11 @@ impl Owner {
         }
     }
 
+    /// Whether a process that runs now provably belongs to this owner, wherever it works.
+    pub(super) async fn has_any(&self) -> io::Result<bool> {
+        Ok(running().await?.iter().any(|running| self.owns(running)))
+    }
+
     /// Does what [`stop`] says for this owner.
     pub(crate) async fn stop_all(&self) -> Result<Vec<LeftProcess>, Error> {
         let failed =

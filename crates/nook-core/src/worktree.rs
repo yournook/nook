@@ -78,6 +78,7 @@ pub use clean::{KeptBecause, Outcome, clean};
 pub(crate) use clean::{
     branch_commit, canonical, delete_branch, has_worktree, is_locked, worktrees_on,
 };
+pub(crate) use commits::unfinished;
 pub use drop_task::DropOutcome;
 pub(crate) use drop_task::{
     HAS_WORKTREE, Place, close_merged, drop_again, drop_task, was_branch_deleted,

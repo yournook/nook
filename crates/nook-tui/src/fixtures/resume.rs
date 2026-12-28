@@ -23,7 +23,7 @@ pub(crate) fn about_resume(overview: &Task, why: Option<&str>) -> TaskDetails {
     TaskDetails {
         cannot_resume: why.map(str::to_owned),
         if_resumed: why.is_none().then_some(does),
-        ..results(overview).details
+        ..*results(overview).details
     }
 }
 

@@ -328,7 +328,7 @@ passed clean cleaned
 passed drop dropped
 passed merge merged
 passed daemon_crashed -
-passed recheck -
+passed recheck verifying
 passed retry -
 passed retry_at_limit -
 passed talk running

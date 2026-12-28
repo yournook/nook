@@ -11,7 +11,9 @@ use std::path::PathBuf;
 use std::process::{Output, Stdio};
 use std::thread;
 
-use common::{LONG, StopDaemon, is_alive, pid_in_lock, project, task_id};
+use common::{
+    LONG, StopDaemon, is_about_the_branch, is_alive, pid_in_lock, project, task_id, wait_until_over,
+};
 use nook_client::Attempt;
 use nook_core::config::OnFail;
 use nook_core::event::{CheckOutcome, Event, SignalKind, Verdict};
@@ -196,7 +198,8 @@ impl Fixture {
     fn events(&self, id: u64) -> Vec<Event> {
         let events = self.store().events(task_id(id));
         let events = events.expect("the events should be read").into_iter();
-        events.map(|recorded| recorded.event).collect()
+        let events = events.map(|recorded| recorded.event);
+        events.filter(|event| !is_about_the_branch(event)).collect()
     }
 
     fn worktree(&self, id: u64) -> PathBuf {
@@ -1016,6 +1019,8 @@ struct Model {
     head: u32,
     /// The commit that the last agent left.
     verified: Option<u32>,
+    /// The commit that nook recorded last, also if a later run came to none.
+    recorded: u32,
     changed: bool,
     rejected: bool,
     /// The commit, the gate, and whether it passed.
@@ -1029,6 +1034,7 @@ impl Model {
             signals: Vec::new(),
             head: 0,
             verified: None,
+            recorded: 0,
             changed: false,
             rejected: false,
             results: Vec::new(),
@@ -1055,14 +1061,16 @@ impl Model {
                     self.head += 1;
                     self.changed = true;
                 }
-                self.verified = Some(self.head);
                 self.judge(failing);
             }
             Action::Recheck(failing) => {
                 let ended = matches!(self.state, Some(NeedsReview | Failed | Error));
-                if !ended || self.rejected || !current {
+                // It takes over what a person added, whatever was said about the earlier commit.
+                let is_new = self.head != self.recorded;
+                if !is_new && (!ended || self.rejected || !current) {
                     return false;
                 }
+                self.rejected = false;
                 self.judge(failing);
             }
             Action::Approve => {
@@ -1084,6 +1092,8 @@ impl Model {
     }
 
     fn judge(&mut self, failing: &[&'static str]) {
+        self.verified = Some(self.head);
+        self.recorded = self.head;
         let must = !failing.contains(&"must");
         let may = !failing.contains(&"may");
         let mut results = vec![(self.head, "must", must)];
@@ -1146,6 +1156,7 @@ fn follow(fixture: &Fixture, actions: &[Action]) -> TaskState {
             Action::Approve => &["task", "approve", &id_text],
             Action::Reject => &["task", "reject", &id_text, "--reason", "no"],
             Action::Commit => {
+                wait_until_over(&fixture.home, id);
                 let args = ["commit", "--allow-empty", "-q", "-m", "by hand"];
                 git(&fixture.worktree(id), &args);
                 continue;
@@ -1214,6 +1225,18 @@ fn a_task_passes_without_a_signal_or_once_its_commit_is_approved() {
             TaskState::NeedsReview,
         ),
         (vec![change(&["must"]), Approve], TaskState::Failed),
+        (
+            vec![change(&["may"]), Reject, Commit, Recheck(vec![])],
+            TaskState::Passed,
+        ),
+        (
+            vec![change(&[]), Commit, Recheck(vec!["must"]), Approve],
+            TaskState::Failed,
+        ),
+        (
+            vec![Run(Does::Fail, vec![]), Commit, Recheck(vec![])],
+            TaskState::NeedsReview,
+        ),
     ] {
         assert_eq!(follow(&fixture, &actions), end, "{actions:?}");
     }

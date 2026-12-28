@@ -18,6 +18,7 @@ use tokio::time::sleep;
 use crate::Error;
 use crate::account::Accounts;
 use crate::agent::{self, AgentRun, Left, Ran, Ready, Talked};
+use crate::by_hand;
 use crate::changes::{self, Changes, Compared};
 use crate::check::{self, CheckRun, EarlierChecks};
 use crate::commit;
@@ -173,10 +174,16 @@ impl TaskRun<'_> {
         let Some(base_commit) = self.open_worktree(task).await? else {
             return Ok(());
         };
-        self.make_ready(store, task, &history, &loaded).await?;
+        // Not only right before the agent starts, because the setup works in the same worktree.
+        self.ensure_may_start(store, task).await?;
+        let ready = self.make_ready(store, task, &history, &loaded).await;
+        // The setup can commit too. Who commits from now on is not from it, also if it failed.
+        by_hand::left::note(store, &self.git_dir, task.id).await;
+        ready?;
         let run = AgentRun {
             task,
             project: self.project,
+            repo: &self.git_dir,
             agent,
             prompt: prompt.as_deref(),
             conversation: history.goes_on_in(),
@@ -250,7 +257,11 @@ impl TaskRun<'_> {
                         kept => kept?,
                     }
                 }
-                Ok((before, self.environment_of_agent(own, task).await?))
+                let environment = self.environment_of_agent(own, task).await?;
+                // Last, because everything before takes its time, and the agent starts next.
+                self.ensure_may_start(&mut self.stores.open(self.project)?, task)
+                    .await?;
+                Ok((before, environment))
             };
             let cancel = self.interruption();
             let ready = agent::get_ready(self.supervisor, store, &mut run, talks, cancel, look);
@@ -314,6 +325,13 @@ impl TaskRun<'_> {
                 }
             }
         }
+    }
+
+    /// Fails if the agent of `task` may not start, see [`by_hand::start::ensure_may_start`].
+    async fn ensure_may_start(&self, store: &mut EventStore, task: &Task) -> Result<(), Error> {
+        // If it fails, the task can be back where it was. Its run ends then without another state.
+        let base = self.loaded.base_branch();
+        by_hand::start::ensure_may_start(store, &self.git_dir, base, task.id).await
     }
 
     /// Commits what the agent of the Verifying `task` changed since `base_commit`, and runs the
@@ -436,6 +454,11 @@ impl TaskRun<'_> {
             let config = &loaded.config.worktree;
             self.bring_in(store, task, &history, config, &before, merged)
                 .await?;
+            history = store.history(task.id)?;
+        } else if history.taken.is_some() {
+            let config = &loaded.config.worktree;
+            let start = history.base_commit.as_deref().unwrap_or_default();
+            self.commit(store, task, start, config, &before).await?;
             history = store.history(task.id)?;
         }
         let (commit, changes) = recheck::verified(task.id, &history)?;
@@ -586,6 +609,7 @@ impl TaskRun<'_> {
     ) -> Result<Task, Error> {
         let before = self.look_before(task).await?;
         let set_up = self.set_up_again(store, task, loaded, &before.git).await;
+        by_hand::left::note(store, &self.git_dir, task.id).await;
         let changed = self.changed_refs(task, &before).await;
         if let Err(error) = set_up {
             // Why it failed is the reason of the task, and whatever changed is next to that.

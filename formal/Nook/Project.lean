@@ -39,7 +39,8 @@ structure Entry where
   talks : Bool
   /-- Whether the task has ever been Preparing. Only the proofs need it. -/
   started : Bool
-  /-- How often Nook has retried the task by itself. Nothing sets it back. -/
+  /-- How often Nook has retried the task by itself. Only a retry that gave way to the commits of a
+  person does not count. Nothing else sets it back. -/
   autoRetries : Nat := 0
   /-- How often Nook may do so. It is 0 until a rule says something else. -/
   retryLimit : Nat := 0
@@ -147,13 +148,18 @@ def Entry.automaticAfter (entry : Entry) (event : Event) : Bool :=
     && (!entry.task.state.ended || event = .trigger .conditionMet
       || event = .trigger .conditionMetAtLimit))
 
+/-- Whether an automatic retry ends with this event as if it had never begun, because a person
+committed before its agent started. -/
+def Entry.givesWay (entry : Entry) (event : Event) : Bool :=
+  entry.automatic && event = .nothingHappened
+
 /-- The entry after `event` made `after` of its task. -/
 def Entry.move (entry : Entry) (event : Event) (after : Task) : Entry :=
   { entry with
     task := after
     talks := entry.talksAfter event
     started := entry.started || after.state = .preparing
-    autoRetries := entry.autoRetries + event.isAutoRetry.toNat
+    autoRetries := entry.autoRetries + event.isAutoRetry.toNat - (entry.givesWay event).toNat
     automatic := entry.automaticAfter event
     asks := event = .trigger .conversationGone }
 

@@ -48,6 +48,10 @@ struct Stop {
     /// Whether a protected Git setting changed in this run. The user has to look at that,
     /// whatever else went wrong.
     changed_settings: bool,
+    /// Whether commits of a person were taken over since an agent began last. The person works on
+    /// the task then, so no agent starts by itself.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    by_hand: bool,
 }
 
 /// The automatic retries of a task, for a person.
@@ -55,7 +59,8 @@ struct Stop {
 pub struct AutoRetryReport {
     /// How many the task had.
     pub had: u32,
-    /// How many its settings still allow. None of them starts after `same_gate`.
+    /// How many its settings still allow. None of them starts after `same_gate`, nor after commits
+    /// of a person were taken over, until somebody starts the agent.
     pub left: u32,
     /// The gate that failed twice in a row, if that is why no other retry starts.
     pub same_gate: Option<String>,
@@ -92,6 +97,10 @@ impl AutoRetries {
         self.stop.changed_settings = true;
     }
 
+    pub(crate) fn note_commits_taken(&mut self) {
+        self.stop.by_hand = true;
+    }
+
     pub(crate) fn change_state(&mut self, change: &StateChanged) {
         self.had += u32::from(change.auto_retry);
         if change.starts_run() {
@@ -103,11 +112,17 @@ impl AutoRetries {
                 // The user is asked whether to retry the task.
                 self.stop.failure = None;
             }
+            if change.back_from.is_some() && self.began_last {
+                // Its agent never started.
+                self.had = self.had.saturating_sub(1);
+            }
             return;
         }
         if change.starts_run() {
             self.before = self.stop.clone();
             self.stop.changed_settings = false;
+            // No agent goes on in a run of the checks alone.
+            self.stop.by_hand &= change.to == TaskState::Verifying;
         }
         self.stop.failure = change.failure;
         if change.to == TaskState::Verifying {
@@ -157,7 +172,8 @@ impl AutoRetries {
     /// The next retry of a task that stopped at `stopped`, if one comes.
     pub(crate) fn next(&self, stopped: SystemTime) -> Option<NextStart> {
         let rule = self.rule.as_ref()?;
-        let failure = { self.failure() }.filter(|_| !self.stop.changed_settings)?;
+        let needs_person = self.stop.changed_settings || self.stop.by_hand;
+        let failure = self.failure().filter(|_| !needs_person)?;
         if self.had >= rule.max || !rule.on.contains(&failure) || self.same_gate().is_some() {
             return None;
         }
@@ -243,6 +259,7 @@ pub(crate) mod samples {
                 failed_last: vec!["test".to_owned()],
                 failed_twice: vec!["test".to_owned()],
                 changed_settings: true,
+                by_hand: true,
             },
             before: Stop {
                 failure: Some(Failure::Agent),

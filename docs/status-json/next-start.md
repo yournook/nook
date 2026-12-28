@@ -7,10 +7,10 @@ These fields say what Nook does by itself about a task that failed or stopped at
 | Field | Type | Meaning |
 | --- | --- | --- |
 | `had` | number | How many times Nook has retried the task by itself, counting one that is queued. Nothing sets it back, but a queued one [that you make your own](../terminal-ui/stopped-retries.md#retrying-one-task) does not count anymore. |
-| `left` | number | How many more the settings of the task allow. None of them starts if `same_gate` is not null. |
+| `left` | number | How many more the settings of the task allow. None of them starts if `same_gate` is not null, nor after you had [commits of your own](../terminal-ui/by-hand.md#what-starts-by-itself) checked, until you start the agent again. |
 | `same_gate` | string or null | The name of the gate that failed twice in a row, if that is why the task is not retried anymore. |
 
-`next_start` is a field of every task, and null if Nook does not start it by itself. That is so too after Nook had to leave [the drop by a rule](../terminal-ui/closed-pull-requests.md#what-only-you-can-solve) to you. While a task has it, it waits for nobody:
+`next_start` is a field of every task, and null if Nook does not start it by itself. That is so too after Nook had to leave [the drop by a rule](../terminal-ui/closed-pull-requests.md#what-only-you-can-solve) to you, and while the branch has [commits from after the run](by-hand.md). While a task has it, it waits for nobody:
 
 | Field | Type | Meaning |
 | --- | --- | --- |

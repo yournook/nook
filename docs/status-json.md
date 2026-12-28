@@ -33,7 +33,8 @@ If the command fails, for example because the task does not exist, it prints not
       "auto_retries": null,
       "next_start": null,
       "start_failed": null,
-      "from_file": null
+      "from_file": null,
+      "by_hand": null
     },
     {
       "id": 2,
@@ -50,7 +51,8 @@ If the command fails, for example because the task does not exist, it prints not
       "auto_retries": null,
       "next_start": null,
       "start_failed": null,
-      "from_file": null
+      "from_file": null,
+      "by_hand": null
     }
   ],
   "next": null,
@@ -91,6 +93,7 @@ If the command fails, for example because the task does not exist, it prints not
 | [`no_resume`](status-json/next-start.md) | string | Only if the task waited for the end of a usage limit and Nook does not resume it by itself: why. |
 | [`queued_by`](status-json/next-start.md) | string | Only if the task is `queued` or `waiting` and Nook began that run by itself: why. |
 | `from_file` | object or null | The [file](task-files.md#giving-a-file-again) that the task was created from: its `path` from the root of the repository, and the `name` of the task in it, or null if it has none. Null if there is no such file, if it is outside of the repository, if the task is from before Nook recorded this, and if the file dropped the task. |
+| [`by_hand`](status-json/by-hand.md) | object or null | The commits that the branch of a task that has stopped has besides `commit`, because somebody committed after the checks. Null if there are none, or if Nook has not looked yet. |
 | [`next`](status-json/turn.md) | object or null | Next to `tasks`, the task that starts next and why it has not started yet, or null if none is to start. |
 | [`issues`](status-json/issues.md) | object or null | Next to `tasks`, how far Nook has read the issues of the project, or null if it does not read them, or has not tried yet. |
 | `stop` | object or null | Next to `tasks`, that the project is [stopped](terminal-ui/projects.md#stopping), or null if it is not. |
@@ -144,6 +147,7 @@ If the command fails, for example because the task does not exist, it prints not
     "next_start": null,
     "start_failed": null,
     "from_file": null,
+    "by_hand": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-1",
     "agent": "pstack",
     "interactive": false,
@@ -204,6 +208,14 @@ If the command fails, for example because the task does not exist, it prints not
       "contains": []
     },
     "commit": "c0ffee",
+    "commits_by_hand": [],
+    "has_base_commits": false,
+    "worktree_now": {
+      "uncommitted": [],
+      "more": 0,
+      "in_the_way": null,
+      "not_known": "the link /home/dev/.nook/worktrees/app cannot be followed: No such file or directory (os error 2); bring back what it leads to, or delete the link if that is gone for good"
+    },
     "runs": 1,
     "back_in_run": null,
     "began_again": [],
@@ -386,7 +398,7 @@ If the command fails, for example because the task does not exist, it prints not
 }
 ```
 
-`task` has the fields `id`, `branch`, `state`, `reason`, `waiting_check`, `held_back_by`, `blocked_by`, `about_earlier`, `priority`, `turn`, `activity`, `auto_retries`, `next_start`, `start_failed`, `no_resume`, `queued_by`, and `from_file` from the list, and these fields:
+`task` has the fields `id`, `branch`, `state`, `reason`, `waiting_check`, `held_back_by`, `blocked_by`, `about_earlier`, `priority`, `turn`, `activity`, `auto_retries`, `next_start`, `start_failed`, `no_resume`, `queued_by`, `from_file`, and `by_hand` from the list, and these fields:
 
 | Field | Type | Meaning |
 | --- | --- | --- |
@@ -403,6 +415,9 @@ If the command fails, for example because the task does not exist, it prints not
 | [`asked`](status-json/asked.md) | array | Each part of what a person asked for, in the order in which it was added, with who wrote it and for which run. |
 | `start` | object or null | Where the branch of the task started, or null before Nook has created it. |
 | `commit` | string or null | The commit that the checks verify, or null before it is recorded. Null again when `nook task retry`, `nook task resume`, or a fix starts or queues a new run, or a conversation starts. If a conversation about a passed task or a fix of it ends and nothing changed, it is the one from before again, and so are `risk`, `signals`, `decision`, and `diff`. The same holds for every task if `back_in_run` is not null. |
+| [`commits_by_hand`](status-json/by-hand.md) | array | The commits of the task that are not from the agent, or of which Nook cannot tell. Empty if there are none. |
+| [`has_base_commits`](status-json/by-hand.md) | boolean | Whether the task can also have commits of the base branch, because a run went on with a branch that was rebased or that caught up with it. |
+| [`worktree_now`](status-json/by-hand.md) | object or null | What is not committed in the worktree of a task that has stopped, and what else keeps the checks from running on new commits, as of now. Null if there is nothing to say. |
 | `runs` | number | How many times the task has run, counting the one that runs or is queued now. 1 at first, and one more for each `nook task recheck`, each `nook task update`, each `nook task retry`, each `nook task resume`, each automatic retry, each resume after a usage limit, each fix, and each conversation about a task that has stopped, also if nothing happened in it. The card on the board shows the same number. |
 | `back_in_run` | number or null | The run that `state`, `reason`, and the results of the task are from, if the last run was a conversation in which the user wrote nothing and nothing changed. Null if they are from the last run. |
 | `began_again` | array | Why Nook began the last run by itself, and then why it began the checks of that run again [after the daemon stopped unexpectedly](resume.md#after-the-daemon-stopped-unexpectedly). Each is a string for people, whose wording can change. Empty if neither happened. |
@@ -499,7 +514,8 @@ Each item of `logs`:
     "auto_retries": null,
     "next_start": null,
     "start_failed": null,
-    "from_file": null
+    "from_file": null,
+    "by_hand": null
   },
   "pull_request": {
     "number": 1,

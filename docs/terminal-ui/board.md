@@ -45,6 +45,8 @@ For a task [from an issue](issues.md), the issue follows the number of the task:
 
 If Nook made the task because of [the label of the issue](issues.md#tasks-from-a-label), the word is `sync`, as in `4 ─ sync #176`. The list shows it too, and so does the box below the board, also if the card has no room for it. If the issue has changed since the task started, the card says what is different: `issue: closed`, `not planned`, `gone`, `new text`, `other blockers`, or `no label`. The details say more about it.
 
+If somebody added commits to the branch of a task that has stopped, its card says so before the reason: `2 commits by you · the check "test" was interrupted by the user`. The reason is about the older commit, so it is what a narrow card cuts off. `c` [runs the gates on them](by-hand.md).
+
 If a task ran more than once, `run 2` follows, or the number of its last run: `4 ─ issue #176 ─ run 2`. Each retry, each fix, each recheck, and each [conversation about a task that has stopped](talking.md#a-conversation-about-a-task-that-has-stopped) is a run, also a conversation in which nothing happened, and a run that is still queued. It is the number that `nook status <task-id>` shows as `runs`. A narrow card leaves it out before the age and the number of the issue, and the list does not show it. The details show it too.
 
 | Mark | Of a task | Of a step in `✓agent ✓gates ?you ·PR` |
@@ -123,7 +125,7 @@ The mark of what Nook runs now goes through `⠋ ⠙ ⠹ ⠸ ⠼ ⠴ ⠦ ⠧ ⠇
 - **It costs little.** The screen is drawn 10 times a second only while such a mark is on it, and otherwise once. The terminal gets only the cells that changed.
 - It also turns with `NO_COLOR` and over SSH.
 
-Turn the motion off in `~/.nook/nook.toml`, and open `nook` again:
+Turn the motion off in [`~/.nook/ui.toml`](settings.md), which applies at once:
 
 ```toml
 [screen]
@@ -162,11 +164,11 @@ The mark is then `▸`. The setting belongs to you, so the `nook.toml` of a repo
 | `?` | Opens [the help](../terminal-ui.md#help) |
 | `:` | Takes [a command](../terminal-ui.md#commands) |
 
-A click chooses a card, and a click on the chosen card opens its details. A click on an underlined number, such as `PR #40`, [shows that pull request or issue](pull-requests.md#look-at-a-pull-request-or-an-issue) and chooses nothing. The wheel moves through the column under the pointer. The buttons in the last row, also those of the details, do the same as their keys when you click them.
+A click chooses a card, and a click on the chosen card opens its details. A click on an underlined number, such as `PR #40`, [shows that pull request or issue](pull-requests.md#look-at-a-pull-request-or-an-issue) and chooses nothing. The wheel moves through the column under the pointer. The buttons in the last row, also those of the details, do the same as their keys when you click them. You can [hide the keys in that row](settings.md#without-the-row-of-keys).
 
 ## Messages
 
-The row above the last one says what came of your last action.
+The row above the last one says what came of your last action. If you hide the keys in the last row, it is said there.
 
 - **A message that only confirms something**, such as `The project is now called api.`, is at the right, and goes away after 4 seconds, or at the next key. The 4 seconds begin when the message is on the screen. A message that comes while a dialog or a field is open waits until you close it.
 - **Everything else** is at the left, and stays until the next key: what went wrong, what you can do next, such as `Rejected task 4. t resumes it, T retries it.`, the commit that has the changes of a dropped task, and the question whether to leave.

@@ -31,6 +31,7 @@ use nook_core::status::{
 use nook_core::task::{Task, TaskId, TaskState};
 
 use crate::asked;
+use crate::by_hand::{NEXT, note};
 use crate::card::{Standing, closed_in_queue, has_other_commits, reason, waits_on_pull_request};
 use crate::dialog::silence;
 use crate::doc::{Breaks, Doc, Kind, LineKind, Pager};
@@ -44,6 +45,7 @@ use crate::talk::can_start;
 use crate::text::{fit, fit_end, fold, width};
 use crate::theme::Hue;
 
+mod by_hand;
 mod closing;
 pub(crate) mod disk;
 pub(crate) mod operations;
@@ -94,6 +96,10 @@ enum ItemId {
     PullRequest,
     Decision,
     Commit(String),
+    /// A commit that no gate has seen, or one that the branch does not have anymore.
+    NewCommit(String),
+    /// What the worktree has besides its commits, by its place among that.
+    WorktreeNow(usize),
     File(String),
     /// A step of a run, or a gate that has not started, which keeps its place when it
     /// does. A gate that kept its result has the step of an earlier run.
@@ -803,12 +809,16 @@ impl Status {
         };
         // It can have changed after the results were read, and is said here for every state.
         let about = { overview.about_earlier() }.filter(|about| !more.contains(about));
+        let found = note(overview);
+        let new = found.clone().filter(|new| !more.contains(new));
         let more = Some(more).filter(|more| !more.is_empty());
         let results = details.reading.results.iter();
         let by_itself = results.flat_map(|results| results.details.began_again.clone());
-        let said = { more.into_iter().chain(about) }.chain(held_as_well(overview));
+        let said = { new.into_iter().chain(more).chain(about) }.chain(held_as_well(overview));
         let said: Vec<String> = said.chain(retries(overview)).chain(by_itself).collect();
         let (name, next) = name_and_next(overview);
+        let is_put_off = found.filter(|_| overview.next_start().is_none());
+        let next = is_put_off.map_or(next, |_| NEXT.to_owned());
         Self {
             mark: Standing::of(overview).mark,
             name,
@@ -960,6 +970,8 @@ fn sections(results: &Results, names_accounts: bool) -> Vec<Section> {
     )];
     all.extend(details.about_issue().as_deref().map(issue_now));
     all.extend({ details.issue_write_failed.as_deref() }.map(issue_not_written));
+    // Everything below is about the commit from before.
+    all.extend(by_hand::sections(details));
 
     if !details.signals.is_empty() {
         let title = if state == TaskState::NeedsReview {
@@ -1496,6 +1508,7 @@ fn commit_items(commits: &[TaskCommit], details: &TaskDetails) -> Vec<Item> {
             commit: commit.clone(),
         };
         Item {
+            right: by_hand::made_by(details, &commit.hash).to_owned(),
             title: format!("commit {short}"),
             ..Item::new(
                 ItemId::Commit(commit.hash.clone()),

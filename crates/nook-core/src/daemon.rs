@@ -70,6 +70,9 @@ const RECLAIM_INTERVAL: Duration = Duration::from_mins(10);
 /// each task, and most of it goes when a task is closed.
 const LEFTOVERS_INTERVAL: Duration = Duration::from_hours(24);
 
+/// How often is looked for commits that a person added to the branch of a task.
+const COMMITS_INTERVAL: Duration = Duration::from_secs(10);
+
 /// How often is looked for worktrees to measure if no run ends.
 const MEASURE_INTERVAL: Duration = Duration::from_mins(10);
 
@@ -315,7 +318,8 @@ impl Daemon {
     /// are free, also later in a project that could not be read, retries the failed tasks whose
     /// settings say so, pushes the tasks that pass, follows the pull requests on GitHub, writes
     /// the states of the tasks to their issues, removes what tasks no longer need, also what an earlier daemon had no time for, makes room on a disk that
-    /// is too full and starts the tasks that wait for it, measures the worktrees, finds out how
+    /// is too full and starts the tasks that wait for it, measures the worktrees, looks for commits
+    /// that a person added to the branches of tasks, finds out how
     /// much of a plan is used while a client shows it, and serves clients until `SIGTERM` or `SIGINT`, or
     /// until a client of a newer protocol version meets a daemon with no active task. Then it
     /// removes the socket, starts no more queued tasks, shuts the supervisor down, lets the tasks
@@ -359,6 +363,7 @@ impl Daemon {
         reclaiming.spawn(self.scheduler.clone().remove_leftovers(LEFTOVERS_INTERVAL));
         reclaiming.spawn(self.scheduler.clone().wait_for_room(LOOK_AGAIN));
         reclaiming.spawn(self.scheduler.clone().measure_worktrees(MEASURE_INTERVAL));
+        reclaiming.spawn(self.scheduler.clone().look_for_commits(COMMITS_INTERVAL));
         // Dropping it kills an agent that is being asked.
         let mut metering = JoinSet::new();
         let asker = Asker {

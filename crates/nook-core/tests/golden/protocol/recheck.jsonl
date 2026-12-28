@@ -7,6 +7,12 @@
   "type": "recheck_task",
   "project": "app",
   "task": 7,
+  "seen": "ba5eba11"
+}
+{
+  "type": "recheck_task",
+  "project": "app",
+  "task": 7,
   "more_time": [
     {
       "name": "mutants",

@@ -9,6 +9,7 @@
 //! ├── daemon.lock                       # held by the running daemon
 //! ├── daemon.log
 //! ├── nook.toml                        # the user's settings for every project
+//! ├── ui.toml                          # what the user chose for the screen
 //! ├── projects.toml                     # internal project name → repository
 //! ├── projects.toml.lock                # held while projects.toml is rewritten
 //! ├── accounts.toml                     # the accounts of the agents, without a login
@@ -156,6 +157,11 @@ impl NookDir {
     #[must_use]
     pub(crate) fn config_file(&self) -> PathBuf {
         self.root.join("nook.toml")
+    }
+
+    /// What the user chose for the screen. Only the program in front of them reads it.
+    pub(crate) fn ui_file(&self) -> PathBuf {
+        self.root.join("ui.toml")
     }
 
     /// The project registry.

@@ -9,8 +9,8 @@ use std::time::SystemTime;
 
 use crate::earlier::{Earlier, look};
 use crate::event::{
-    CheckOutcome, Event, IssueChange, PullRequest, RecordedEvent, Replanned, Rescheduled,
-    StateChanged, TaskCreated, Verdict,
+    CheckOutcome, CommitsFound, Event, IssueChange, PullRequest, RecordedEvent, Replanned,
+    Rescheduled, StateChanged, TaskCreated, Verdict,
 };
 use crate::limit_wait::LimitWait;
 use crate::pull_request::PullRequestStatus;
@@ -110,6 +110,7 @@ impl Task {
             waiting_check: None,
             checks_passed: None,
             commit: None,
+            by_hand: None,
             pull_request: None,
             pull_request_status: None,
             pull_request_unreachable: None,
@@ -211,6 +212,10 @@ impl Task {
             }
             Event::AccountTaken(taken) => self.account = taken.account.as_ref().map(|it| it.id),
             Event::WorktreeCreated(_) => self.worktrees.note_made(),
+            // Whose they are has to be found out anew.
+            Event::BranchLeft(_) => self.by_hand = None,
+            Event::CommitsFound(found) => self.find_commits(found),
+            Event::CommitsTaken(_) => self.retries.note_commits_taken(),
             Event::TaskCreated(_)
             | Event::DiffSummaryRecorded(_)
             | Event::ProcessGroupStarted(_)
@@ -243,6 +248,11 @@ impl Task {
         self.limit_wait.begin_by_person();
         // No rule decides about the task anymore.
         self.closing = None;
+    }
+
+    fn find_commits(&mut self, found: &CommitsFound) {
+        // A run that prepares goes on with them, so there is nothing to take over.
+        self.by_hand = found.by_hand.clone().filter(|_| self.takes_commits());
     }
 
     fn record_commit(&mut self, commit: &str) {
@@ -358,6 +368,7 @@ impl Task {
         }
         self.push_failed = None;
         self.start_failed = None;
+        self.by_hand = None;
         self.retries.change_state(change);
         self.limit_wait.change_state(change, at);
         // Only the end of an agent says something about the limit, unless nothing happened.

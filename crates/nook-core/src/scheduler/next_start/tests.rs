@@ -412,9 +412,11 @@ async fn a_changed_git_setting_keeps_a_failed_agent_from_being_retried() {
     app.until_over(failed.id).await;
     // There was no moment in which a retry was planned.
     let events = app.open_store().events(failed.id).unwrap();
-    let [.., changed, stop] = &events[..] else {
+    // Where the agent left the branch is known before anybody can see that the task has ended.
+    let [.., left, changed, stop] = &events[..] else {
         panic!("{events:?}");
     };
+    assert!(matches!(left.event, Event::BranchLeft(_)), "{events:?}");
     assert!(matches!(changed.event, Event::RefsChanged(_)), "{events:?}");
     let Event::StateChanged(stop) = &stop.event else {
         panic!("{events:?}");

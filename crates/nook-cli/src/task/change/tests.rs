@@ -26,6 +26,7 @@ fn report(state: TaskState, reason: String) -> TaskReport {
         activity: None,
         starts: Box::default(),
         from_file: None,
+        by_hand: None,
     }
 }
 

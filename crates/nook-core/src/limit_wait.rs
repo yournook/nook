@@ -93,6 +93,18 @@ pub struct LimitWait {
     before: Option<Plan>,
     /// Whether Nook began the last run because a limit was over.
     began_last: bool,
+    #[serde(flatten)]
+    count: Count,
+    /// What it was before the last run, if Nook began that because a limit was over and no person
+    /// has taken it over. It holds again if the run brings the task back to where it was: the run
+    /// did not get as far as its agent then, and that is not because of the limit.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    count_before: Option<Count>,
+}
+
+/// What Nook did after earlier limits.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+struct Count {
     /// The end of the last limit after which Nook began a run, unless a person has begun one since.
     /// An automatic retry is not one of a person.
     #[serde(with = "unix_millis::optional")]
@@ -145,6 +157,7 @@ impl LimitWait {
         if change.goes_back() {
             // If its conversation is gone, the user is asked whether to retry the task.
             self.plan = self.before.take().filter(|_| !change.conversation_gone);
+            self.count = self.count_before.take().unwrap_or(self.count);
             return;
         }
         let plan = self.plan.take();
@@ -153,7 +166,7 @@ impl LimitWait {
         }
         // The task can have waited for its slot since it was started.
         if change.to == TaskState::Running && self.began_last {
-            self.far_from = at.checked_add(FAR);
+            self.count.far_from = at.checked_add(FAR);
         }
         match change.limit_step {
             Some(LimitStep::Waits) => {
@@ -161,8 +174,8 @@ impl LimitWait {
                 self.plan = Some(self.plan_after(end, at));
             }
             Some(LimitStep::StillWaits) => {
-                self.far_from = None;
-                self.plan = self.began_after.map(|end| self.plan_again(end, at));
+                self.count.far_from = None;
+                self.plan = self.count.began_after.map(|end| self.plan_again(end, at));
             }
             Some(LimitStep::Over) | None => {}
         }
@@ -172,11 +185,18 @@ impl LimitWait {
     fn begin_run(&mut self, change: &StateChanged, at: SystemTime, plan: Option<Plan>) {
         self.before = plan;
         self.began_last = change.limit_step == Some(LimitStep::Over);
+        self.count_before = self.began_last.then_some(self.count);
         if self.began_last {
-            let got_further = self.far_from.is_some_and(|far| at >= far);
-            self.starts = if got_further { 1 } else { self.starts + 1 };
-            self.began_after = plan.and_then(Plan::end);
-            self.far_from = None;
+            let got_further = self.count.far_from.is_some_and(|far| at >= far);
+            self.count = Count {
+                starts: if got_further {
+                    1
+                } else {
+                    self.count.starts + 1
+                },
+                began_after: plan.and_then(Plan::end),
+                far_from: None,
+            };
         } else if !change.is_by_nook() && change.to != TaskState::Verifying {
             // A run of the checks alone does not say that a person looked at the task: Nook also
             // updates one by itself, and no agent goes on in either.
@@ -187,7 +207,7 @@ impl LimitWait {
     /// The run that begins, or that still waits to start, is one of a person. So they looked at the
     /// task, and what Nook did after earlier limits does not count anymore.
     pub(crate) fn begin_by_person(&mut self) {
-        (self.starts, self.began_after, self.far_from) = (0, None, None);
+        (self.count, self.count_before) = (Count::default(), None);
     }
 
     /// What comes after a limit that is over at `end`, which was recorded at `at`. The agent can have
@@ -197,11 +217,11 @@ impl LimitWait {
         let Some((end, due)) = known else {
             return Plan::Never(NoResume::TimeUnknown);
         };
-        if self.began_after.is_some_and(|last| end <= last) {
+        if { self.count.began_after }.is_some_and(|last| end <= last) {
             return Plan::Never(NoResume::SameLimit);
         }
-        let gets_further = self.far_from.is_some_and(|far| due.max(at) >= far);
-        if self.starts >= MAX_STARTS && !gets_further {
+        let gets_further = { self.count.far_from }.is_some_and(|far| due.max(at) >= far);
+        if self.count.starts >= MAX_STARTS && !gets_further {
             return Plan::Never(NoResume::NoProgress);
         }
         Plan::After(end)
@@ -210,10 +230,10 @@ impl LimitWait {
     /// What comes after a start that did not come to its agent, which was recorded at `at`. Nook had
     /// begun it after the `end` of a limit.
     fn plan_again(&self, end: SystemTime, at: SystemTime) -> Plan {
-        if self.starts >= MAX_STARTS {
+        if self.count.starts >= MAX_STARTS {
             return Plan::Never(NoResume::NoProgress);
         }
-        let wait = if self.starts == 1 { SOON } else { LATER };
+        let wait = if self.count.starts == 1 { SOON } else { LATER };
         Plan::Again { end, at: at + wait }
     }
 
@@ -250,6 +270,11 @@ impl LimitWait {
     pub(crate) fn began_last(&self) -> bool {
         self.began_last
     }
+
+    /// Like [`began_last`](Self::began_last), but not once a person has taken that run over.
+    pub(crate) fn began_by_itself(&self) -> bool {
+        self.began_last && self.count.began_after.is_some()
+    }
 }
 
 impl Plan {
@@ -266,7 +291,7 @@ impl Plan {
 pub(crate) mod samples {
     use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-    use super::{LimitWait, Plan};
+    use super::{Count, LimitWait, Plan};
     use crate::event::{Event, StateChanged};
     use crate::store::fixture::{change, created, recorded};
     use crate::task::event::samples::sample_limit;
@@ -285,9 +310,12 @@ pub(crate) mod samples {
                 at: last + Duration::from_mins(6),
             }),
             began_last: true,
-            began_after: Some(last),
-            starts: 2,
-            far_from: Some(last + Duration::from_mins(66)),
+            count: Count {
+                began_after: Some(last),
+                starts: 2,
+                far_from: Some(last + Duration::from_mins(66)),
+            },
+            count_before: None,
         }
     }
 

@@ -98,7 +98,7 @@ pub(crate) struct Counted {
 /// Everything about the result of a task except for long texts.
 #[derive(Debug, Clone)]
 pub(crate) struct Results {
-    pub(crate) details: TaskDetails,
+    pub(crate) details: Box<TaskDetails>,
     /// The commits, the oldest first, or why they cannot be read.
     pub(crate) commits: Result<Vec<TaskCommit>, String>,
     pub(crate) running_gate: Option<RunningGate>,
@@ -135,6 +135,12 @@ impl Reading {
     pub(crate) fn outdated(&mut self, number: u64) {
         self.revision = number;
         self.is_current = false;
+    }
+
+    /// Has the results read again, although nothing happened to the task. The ones from before hold
+    /// meanwhile.
+    pub(crate) fn read_again(&mut self, number: u64) {
+        self.revision = number;
     }
 
     /// Takes in what was read for `revision`.
@@ -433,7 +439,7 @@ impl<'a> Reader<'a> {
         };
         Ok(Results {
             running_gate: RunningGate::find(&details),
-            details,
+            details: Box::new(details),
             commits,
         })
     }

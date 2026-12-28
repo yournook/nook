@@ -12,6 +12,7 @@ use ratatui::style::{Modifier, Style};
 
 use crate::action::Action;
 use crate::app::App;
+use crate::by_hand;
 use crate::canvas::Canvas;
 use crate::card::title;
 use crate::details::{fit_about, kind_of, was_looked_at};
@@ -105,6 +106,8 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<(u16,
         .filter(|&task| matches!(app.known(task), Known::Results(_)))
         .and_then(|task| app.reading_of(task))
         .map(|reading| reading.revision);
+    let named = app.takes_over(&form).filter(|_| task.is_some());
+    form.take_over.drawn = named.map(|found| found.commit.clone());
     app.form = Some(form);
     cursor
 }
@@ -834,6 +837,12 @@ fn says(app: &App, form: &Form, theme: Theme, room: usize) -> Says {
                 line(said, text);
             }
             line("An empty field runs every gate again instead.", dim);
+        }
+        Action::Recheck if let Some(found) = app.takes_over(form) => {
+            says.title = overview.map_or_default(by_hand::title);
+            for (said, hue) in by_hand::says(found, app.worktree_now(form)) {
+                line(&said, theme.fg(hue));
+            }
         }
         Action::Recheck => {
             says.title = format!("Check task {task} again?");

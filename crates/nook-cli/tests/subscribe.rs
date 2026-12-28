@@ -481,6 +481,8 @@ fn a_client_that_subscribes_while_tasks_are_created_gets_every_event_once() {
         for number in 1..=8 {
             control.wait(&project.name, task_id(number));
         }
+        // Something is recorded after the end of a task too.
+        received.read_to(&mut subscriber, project.last_seq());
 
         let snapshot_seq = received.snapshot_seq();
         assert_eq!(received.events, project.events_after(snapshot_seq));
@@ -806,6 +808,10 @@ fn the_slots_follow_the_tasks_and_a_new_limit_shows_with_the_next_event() {
                 && received.slots.last().is_some_and(|slots| slots.used == 0)
         },
     );
+    for number in 1..=4 {
+        control.wait(&project.name, task_id(number));
+    }
+    received.read_to(&mut subscriber, project.last_seq());
     assert_eq!(
         received.events,
         project.events_after(received.snapshot_seq())
@@ -882,6 +888,7 @@ fn a_nook_toml_that_cannot_be_read_gives_no_limit_and_the_stream_goes_on() {
         received.slots.last().map(|slots| slots.max_parallel),
         Some(None)
     );
+    received.read_to(&mut subscriber, project.last_seq());
     assert_eq!(
         received.events,
         project.events_after(received.snapshot_seq())

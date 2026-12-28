@@ -39,6 +39,7 @@ Each feature has a page of its own:
 - [Add to what a task is asked](terminal-ui/prompt.md): change the text of a task before it starts, or tell its agent more before Nook starts it again by itself
 - [The tasks behind a dropped one](terminal-ui/stuck-tasks.md): three ways for all the tasks that would wait forever
 - [Fix what is wrong](terminal-ui/fix.md): what the agent gets when a gate or a pull request needs a fix
+- [Correct a task yourself](terminal-ui/by-hand.md): commit in the worktree of a stopped task, and let the gates run on that
 - [Tasks from an issue](terminal-ui/issues.md): start a task from an issue on GitHub
 - [Talking with the agent](terminal-ui/talking.md): conversations, their keys, and the changes beside them
 - [Pull requests](terminal-ui/pull-requests.md): how they are opened, followed, merged, and closed
@@ -52,6 +53,7 @@ Each feature has a page of its own:
 - [What an agent can read](terminal-ui/reach.md): its own project, and when it is more than that
 - [Notifications](terminal-ui/notifications.md): how you hear that a task needs you
 - [Copying text](terminal-ui/copying.md): how to select text with the mouse
+- [The settings of the screen](terminal-ui/settings.md): `~/.nook/ui.toml`, which turns off the notifications, the copying, the motion, or the row of keys
 - [The daemon on another machine](terminal-ui/another-machine.md): what comes from the daemon, what stays on your machine, and what is not offered
 
 ## Help

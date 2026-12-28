@@ -12,6 +12,7 @@ use ratatui::crossterm::event::KeyCode;
 use super::*;
 use crate::app::{App, Bottom};
 use crate::fixtures::answers::Asked;
+use crate::fixtures::by_hand::with_new_commits;
 use crate::theme::Scheme;
 
 /// The task 1, whose agent stopped a minute ago at a limit that ends in this long, if it said so.
@@ -197,6 +198,9 @@ fn the_question_says_what_nook_would_do_as_the_task_is_now() {
     assert_shows(&mut app, "Nook would resume it by itself at 08:01.");
     let failed = "Nook could not resume it yet, and keeps trying.";
     assert_shows(&mut start(could_not_start(), "s"), failed);
+    let put_off = with_new_commits(resumes_after(Duration::from_hours(3)));
+    let commits = "The new commits in its branch put that off for now.";
+    assert_shows(&mut start(put_off, "s"), commits);
 
     let mut app = waiting("s");
     let runs = Task {

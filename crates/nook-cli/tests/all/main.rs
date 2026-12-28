@@ -22,6 +22,8 @@ mod autostart;
 mod behind;
 #[path = "../board.rs"]
 mod board;
+#[path = "../by_hand.rs"]
+mod by_hand;
 #[path = "../clean.rs"]
 mod clean;
 #[path = "../cli.rs"]
@@ -154,6 +156,8 @@ mod tell;
 mod transitions;
 #[path = "../trial.rs"]
 mod trial;
+#[path = "../ui.rs"]
+mod ui;
 #[path = "../update.rs"]
 mod update;
 #[path = "../usage.rs"]

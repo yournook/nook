@@ -135,6 +135,27 @@
         "path": "plans/app.toml",
         "name": "api"
       },
+      "by_hand": {
+        "commit": "ba5eba11",
+        "commits": [
+          {
+            "hash": "ba5eba11",
+            "author": "Ada",
+            "subject": "Correct the name",
+            "by": "person"
+          }
+        ],
+        "count": 1,
+        "from_base": true,
+        "lost": [
+          {
+            "hash": "c0ffee",
+            "author": "Ada",
+            "subject": "Add the name"
+          }
+        ],
+        "after_run": true
+      },
       "title": "Fix \"it\"",
       "is_issue_closed": true
     }

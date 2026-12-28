@@ -324,7 +324,7 @@ impl Left<'_> {
                 "the new changes of the earlier tasks were not brought in yet",
             ));
         }
-        let (commit, _) = recheck::verified(task.id, &history)?;
+        let commit = recheck::to_check(task.id, &history)?;
         ensure_at(repo, task.id, &task.branch, commit, "checked again").map_err(|error| {
             match error {
                 // Its text is about a wrong name in the settings.

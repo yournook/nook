@@ -267,7 +267,8 @@ impl Engine {
                 project,
                 task,
                 more_time,
-            } => s.recheck(project, task, more_time).await?.into(),
+                seen,
+            } => { s.recheck_seen(project, task, more_time, seen).await? }.into(),
             Request::UpdateTask { project, task } => s.update(project, task).await?.into(),
             Request::RetryTask {
                 project,

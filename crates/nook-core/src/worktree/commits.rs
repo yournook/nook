@@ -242,7 +242,7 @@ fn damaged(file: &Path, repository: &Path, lost: Result<Vec<String>, Error>) -> 
 /// # Errors
 ///
 /// Fails if nobody can tell.
-pub(super) fn unfinished(git_dir: &Path) -> Result<Option<&'static str>, Error> {
+pub(crate) fn unfinished(git_dir: &Path) -> Result<Option<&'static str>, Error> {
     for (name, what) in UNFINISHED {
         let path = git_dir.join(name);
         let is_there = match fs::symlink_metadata(&path) {

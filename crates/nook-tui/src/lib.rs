@@ -18,6 +18,7 @@ mod asked;
 mod asker;
 mod behind;
 mod behind_view;
+mod by_hand;
 mod canvas;
 mod card;
 #[cfg(test)]
@@ -84,6 +85,7 @@ mod text;
 mod theme;
 mod trial;
 mod ui;
+mod ui_file;
 mod usage;
 mod view;
 mod waits;
@@ -97,15 +99,16 @@ use anyhow::{Context, bail};
 use nook_client::clock::TimeZone;
 use nook_client::{Address, Connection, TrialStopper};
 use nook_core::account::AccountList;
-use nook_core::config::{Settings, home_settings};
+use nook_core::config::Notify;
 use nook_core::paths::NookDir;
 use nook_core::protocol::{ListedProject, Place, ProjectList, TrialProgress};
+use nook_core::ui_settings::{self, Look, OldPlace};
 use nook_core::usage::Usage;
 use ratatui::crossterm::event::Event;
 use signal_hook::consts::{SIGHUP, SIGINT, SIGTERM};
 use signal_hook::iterator::Signals;
 
-use crate::app::{App, Bottom, Update};
+use crate::app::{App, Update};
 use crate::asker::{Answer, Ask};
 use crate::clipboard::Clipboard;
 use crate::daemon::Access;
@@ -150,6 +153,8 @@ enum Message {
     TrialStarted(u64, TrialStopper),
     /// How it goes, or why nothing more comes from it.
     Trial(u64, Result<TrialProgress, String>),
+    /// The file with the settings of the screen has changed to this, and what the old place has.
+    Settings(Look, OldPlace),
     /// The process was asked to end.
     Leave,
     /// A thread has ended.
@@ -237,6 +242,13 @@ pub fn run(
         let access = access.clone();
         move |sender| daemon::watch_projects(&access, &sender)
     });
+    // The settings belong to the person in front of the screen, so they are from this machine, also
+    // if the daemon is on another one.
+    let look = ui_settings::look(nook);
+    spawn("settings", &sender, {
+        let (nook, look) = (nook.clone(), look.clone());
+        move |sender| ui_file::watch(&nook, look, &sender)
+    });
     with_terminal(|terminal, keyboard| {
         spawn("input", &sender, |sender| {
             let mut events = Events::new(next_event);
@@ -265,13 +277,9 @@ pub fn run(
             std::env::var_os("TMUX").as_deref(),
             std::env::var_os("TERM").as_deref(),
         );
-        let settings = home_settings(nook).unwrap_or_else(|error| {
-            app.bottom = Bottom::Wrong(error.to_string());
-            Settings::default()
-        });
-        app.notifier = Notifier::new(settings.notify, in_tmux);
-        app.clipboard = Clipboard::new(settings.clipboard, in_tmux);
-        app.has_motion = settings.screen.motion;
+        app.notifier = Notifier::new(Notify::default(), in_tmux);
+        app.clipboard = Clipboard::new(in_tmux);
+        app.begin_with_settings(&look, ui_settings::old_place(nook));
         event_loop(terminal, app, long, &receiver, (&asks, &todo), &followers)
     })
 }
@@ -438,6 +446,7 @@ fn event_loop(
                 }
                 Message::TrialStarted(number, stopper) => long.trials.started(number, stopper),
                 Message::Trial(number, got) => app.trial(number, got),
+                Message::Settings(look, old) => app.settings_changed(&look, old),
                 Message::Leave => app.leave = true,
                 Message::Ended(what) => bail!(what),
             }

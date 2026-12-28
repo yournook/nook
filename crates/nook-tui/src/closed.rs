@@ -119,8 +119,8 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<Rect>
     let heading = format!("closed  {} task{plural}", tasks.len());
     let mut inner = ui.window(screen, frame, (&heading, Hue::Blue));
     // Above the last row is an empty one for a message, and one is below the note.
-    let last = inner.take_bottom(1);
-    inner.take_bottom(1);
+    let last = inner.row(inner.height.saturating_sub(1));
+    inner.take_bottom(ui.last_rows());
     let note = inner.take_top(2).row(0).inset();
     let (said, moves) = if tasks.is_empty() {
         ("No task is closed yet.", "")
@@ -163,7 +163,7 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<Rect>
         if app.search.is_some() {
             all.push(Button::new(KeyCode::Char('n'), "n", "next match"));
         }
-        ui.foot(last, &all, moves);
+        ui.hints(last, &all, moves);
     }
     Some(last)
 }

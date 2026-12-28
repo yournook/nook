@@ -127,6 +127,7 @@ impl Fixture {
         let mut run = AgentRun {
             task: &self.task,
             project: &self.project,
+            repo: &self.task.worktree,
             agent: &self.agent,
             prompt: Some(prompt),
             conversation: None,

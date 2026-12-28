@@ -24,6 +24,12 @@ def ProjectEvent.retries (id : Nat) : ProjectEvent → Bool
   | .task other event => other = id && event.isAutoRetry
   | _ => false
 
+/-- Whether a run of the task `id` ends with this event as if it had never begun. Of the automatic
+retries, that is one that gave way to the commits of a person before its agent started. -/
+def ProjectEvent.goesBack (id : Nat) : ProjectEvent → Bool
+  | .task other event => other = id && event = .nothingHappened
+  | _ => false
+
 /-- What the project counted for the task `id`, and 0 if there is no such task yet. -/
 def Project.retriesOf (project : Project) (id : Nat) : Nat :=
   (project.tasks[id]?).elim 0 (·.autoRetries)
@@ -33,47 +39,61 @@ def Project.retryLimitOf (project : Project) (id : Nat) : Nat :=
 
 theorem retriesOf_step {before after : Project} {event : ProjectEvent}
     (happens : Step before event after) (id : Nat) :
-    after.retriesOf id = before.retriesOf id + (event.retries id).toNat := by
+    after.retriesOf id ≤ before.retriesOf id + (event.retries id).toNat
+    ∧ before.retriesOf id + (event.retries id).toNat
+      ≤ after.retriesOf id + (event.goesBack id).toNat := by
   cases event with
   | create _ _ _ =>
     obtain ⟨_, _, _, _, rfl⟩ := happens
-    simp only [Project.retriesOf, ProjectEvent.retries, List.getElem?_append]
+    simp only [Project.retriesOf, ProjectEvent.retries, ProjectEvent.goesBack,
+      List.getElem?_append]
     split
     · simp
     · rename_i outside
       rw [List.getElem?_eq_none (Nat.le_of_not_lt outside)]
       cases id - before.tasks.length <;> simp
-  | task changed _ =>
-    obtain ⟨_, _, there, _, _, _, rfl⟩ := happens
-    simp only [Project.retriesOf, ProjectEvent.retries, Project.get_put there]
+  | task changed change =>
+    obtain ⟨old, _, there, _, _, _, rfl⟩ := happens
+    simp only [Project.retriesOf, ProjectEvent.retries, ProjectEvent.goesBack,
+      Project.get_put there]
     split
     · rename_i same
       subst same
-      simp [there, Entry.move]
+      simp only [there, Entry.move, Entry.givesWay, Option.elim_some, decide_true, Bool.true_and]
+      cases old.automatic <;> cases decide (change = .nothingHappened) <;> simp <;> omega
     · rename_i differs
       simp [differs]
   | addDependency changed _ =>
     obtain ⟨_, there, _, _, _, rfl⟩ := happens
-    simp only [Project.retriesOf, ProjectEvent.retries, Project.get_put there]
+    simp only [Project.retriesOf, ProjectEvent.retries, ProjectEvent.goesBack,
+      Project.get_put there]
     split <;> simp_all
   | removeDependency changed _ =>
     obtain ⟨_, there, rfl⟩ := happens
-    simp only [Project.retriesOf, ProjectEvent.retries, Project.get_put there]
+    simp only [Project.retriesOf, ProjectEvent.retries, ProjectEvent.goesBack,
+      Project.get_put there]
     split <;> simp_all
   | setRetryLimit changed _ =>
     obtain ⟨_, there, rfl⟩ := happens
-    simp only [Project.retriesOf, ProjectEvent.retries, Project.get_put there]
+    simp only [Project.retriesOf, ProjectEvent.retries, ProjectEvent.goesBack,
+      Project.get_put there]
     split <;> simp_all
-  | gateStarts _ => obtain ⟨_, _, _, _, rfl⟩ := happens; rfl
-  | remove _ => obtain ⟨_, _, _, rfl⟩ := happens; rfl
-  | stop | resume | setLimit _ | stopRetries | allowRetries => obtain rfl := happens; rfl
+  | gateStarts _ => obtain ⟨_, _, _, _, rfl⟩ := happens; exact ⟨Nat.le_refl _, Nat.le_refl _⟩
+  | remove _ => obtain ⟨_, _, _, rfl⟩ := happens; exact ⟨Nat.le_refl _, Nat.le_refl _⟩
+  | stop | resume | setLimit _ | stopRetries | allowRetries =>
+    obtain rfl := happens; exact ⟨Nat.le_refl _, Nat.le_refl _⟩
 
-/-- The project counts every automatic retry, and nothing else. -/
+/-- The project counts nothing but automatic retries, and leaves out only those that gave way to
+the commits of a person before their agent started. -/
 theorem retries_are_counted {limit : Nat} {events : List ProjectEvent} {project : Project}
     (happen : Steps (.empty limit) events project) (id : Nat) :
-    project.retriesOf id = events.countP (·.retries id) := by
+    project.retriesOf id ≤ events.countP (·.retries id)
+    ∧ events.countP (·.retries id)
+      ≤ project.retriesOf id + events.countP (·.goesBack id) := by
   suffices ∀ {start : Project}, Steps start events project →
-      project.retriesOf id = start.retriesOf id + events.countP (·.retries id) by
+      project.retriesOf id ≤ start.retriesOf id + events.countP (·.retries id)
+      ∧ start.retriesOf id + events.countP (·.retries id)
+        ≤ project.retriesOf id + events.countP (·.goesBack id) by
     simpa [Project.retriesOf, Project.empty] using this happen
   clear happen
   intro start happen
@@ -81,16 +101,22 @@ theorem retries_are_counted {limit : Nat} {events : List ProjectEvent} {project 
   | nil => obtain rfl := happen; simp
   | cons event events rest =>
     obtain ⟨between, first, others⟩ := happen
-    rw [rest others, retriesOf_step first, List.countP_cons]
-    cases event.retries id <;> simp <;> omega
+    have later := rest others
+    have now := retriesOf_step (id := id) first
+    simp only [List.countP_cons]
+    cases retries : event.retries id <;> cases back : event.goesBack id <;>
+      simp [retries, back] at now ⊢ <;> omega
 
 /-- When Nook retries a task by itself, it has done so less often than the limit of that task
-allows. -/
+allows. The retries that gave way to the commits of a person are not among them: their agent never
+started. -/
 theorem retry_is_below_limit {limit : Nat} {events : List ProjectEvent} {before after : Project}
     {event : ProjectEvent} {id : Nat} (happen : Steps (.empty limit) events before)
     (happens : Step before event after) (retries : event.retries id = true) :
-    events.countP (·.retries id) < before.retryLimitOf id := by
-  rw [← retries_are_counted happen id]
+    events.countP (·.retries id)
+      < before.retryLimitOf id + events.countP (·.goesBack id) := by
+  have counted := (retries_are_counted happen id).2
+  suffices before.retriesOf id < before.retryLimitOf id by omega
   cases event with
   | task changed change =>
     simp only [ProjectEvent.retries, Bool.and_eq_true, decide_eq_true_eq] at retries
@@ -127,15 +153,19 @@ theorem retryLimitOf_step {before after : Project} {event : ProjectEvent} {id : 
     · exact .inl (by simp [Project.retryLimitOf, is, there, zero])
 
 /-- Whatever happens in a project, Nook retries a task by itself no more often than the highest
-limit that a rule ever set for it. What a person does gives it no further retries. -/
+limit that a rule ever set for it, besides those that gave way to the commits of a person before
+their agent started. Nothing else that a person does gives it further retries. -/
 theorem retries_within_limit {limit most : Nat} {events : List ProjectEvent} {project : Project}
     {id : Nat} (happen : Steps (.empty limit) events project)
     (limits : ∀ allowed, .setRetryLimit id allowed ∈ events → allowed ≤ most) :
-    events.countP (·.retries id) ≤ most := by
+    events.countP (·.retries id) ≤ most + events.countP (·.goesBack id) := by
   suffices ∀ {start : Project}, Steps start events project →
-      start.retriesOf id ≤ most → start.retryLimitOf id ≤ most → project.retriesOf id ≤ most from
-    retries_are_counted happen id ▸ this happen (by simp [Project.retriesOf, Project.empty])
+      start.retriesOf id ≤ most → start.retryLimitOf id ≤ most →
+      project.retriesOf id ≤ most by
+    have counted := (retries_are_counted happen id).2
+    have := this happen (by simp [Project.retriesOf, Project.empty])
       (by simp [Project.retryLimitOf, Project.empty])
+    omega
   clear happen
   intro start happen counted allowed
   induction events generalizing start with
@@ -143,7 +173,7 @@ theorem retries_within_limit {limit most : Nat} {events : List ProjectEvent} {pr
   | cons event events rest =>
     obtain ⟨between, first, others⟩ := happen
     refine rest (fun allowed among => limits allowed (List.mem_cons_of_mem _ among)) others ?_ ?_
-    · rw [retriesOf_step first]
+    · refine Nat.le_trans (retriesOf_step first id).1 ?_
       cases retries : event.retries id with
       | false => simpa using counted
       | true =>
@@ -191,14 +221,30 @@ theorem failed_task_is_retried : ∃ failed again once,
     exact absurd (may.1 rfl).2.2.2 (by decide)
   all_goals decide
 
+/-- An automatic retry that waits in the queue gives way to the commits of a person: the task is
+Failed again, and the retry does not count, so Nook can begin it again. -/
+theorem queued_retry_gives_way : ∃ queued back,
+    Steps (.empty 1) (failedOnce ++ [.task 0 (.trigger .autoRetryAtLimit)]) queued
+    ∧ queued.retriesOf 0 = 1
+    ∧ Step queued (.task 0 .nothingHappened) back
+    ∧ (back.tasks[0]?).map (·.task.state) = some .failed
+    ∧ back.retriesOf 0 = 0
+    ∧ ∃ again, Step back (.task 0 (.trigger .autoRetry)) again := by
+  refine ⟨_, _, ⟨_, ⟨_, rfl, by simp, ?_, rfl⟩, _, ⟨_, rfl, rfl⟩,
+      _, ⟨_, _, rfl, rfl, ?_, ?_, rfl⟩, _, ⟨_, _, rfl, rfl, ?_, ?_, rfl⟩,
+      _, ⟨_, _, rfl, rfl, ?_, ?_, rfl⟩, _, ⟨_, _, rfl, rfl, ?_, ?_, rfl⟩, rfl⟩,
+    rfl, ⟨_, _, rfl, rfl, ?_, ?_, rfl⟩, rfl, rfl,
+    ⟨_, ⟨_, _, rfl, rfl, ?_, ?_, rfl⟩⟩⟩ <;> decide
+
 /-- A task that goes on when the limit of the plan is over uses up no retry, and needs none: it
 does so without a rule that allows any. -/
 theorem going_on_is_no_retry {before after : Project} {id : Nat} {trigger : Trigger}
     (happens : Step before (.task id (.trigger trigger)) after)
     (condition : trigger = .conditionMet ∨ trigger = .conditionMetAtLimit) :
     after.retriesOf id = before.retriesOf id := by
-  rw [retriesOf_step happens]
-  rcases condition with rfl | rfl <;> simp [ProjectEvent.retries, Event.isAutoRetry]
+  have counted := retriesOf_step (id := id) happens
+  rcases condition with rfl | rfl <;>
+    simp [ProjectEvent.retries, ProjectEvent.goesBack, Event.isAutoRetry] at counted <;> omega
 
 theorem interrupted_task_goes_on : ∃ project after,
     Steps (.empty 1) [.create .run false [], .task 0 (.trigger .preparationSucceeded),
@@ -233,7 +279,7 @@ theorem reviewed_and_passed_wait_for_person {before after : Project} {event : Pr
   · obtain rfl := Option.some.inj (was.symm.trans there)
     obtain ⟨⟨state, began⟩, _, _, _, _, _, _, _, _⟩ := old
     cases change with
-    | nothingHappened => rcases waits with waits | waits <;> simp_all [step]
+    | nothingHappened => rcases waits with waits | waits <;> simp_all [step, State.beforeGates]
     | trigger trigger =>
       refine ⟨trigger, rfl, ?_⟩
       rcases waits with waits | waits <;> cases trigger <;>

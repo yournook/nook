@@ -163,6 +163,7 @@ impl Ending {
         let run = AgentRun {
             task: &self.task,
             project: &self.fixture.project,
+            repo: &self.task.worktree,
             agent: &agent,
             prompt: None,
             conversation: None,

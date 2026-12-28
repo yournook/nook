@@ -1,0 +1,90 @@
+{
+  "type": "event",
+  "seq": 72,
+  "task": 7,
+  "recorded_at_ms": 1700000000072,
+  "kind": "branch_left",
+  "data": {
+    "commit": "c0ffee",
+    "is_quiet": true
+  }
+}
+{
+  "type": "event",
+  "seq": 73,
+  "task": 7,
+  "recorded_at_ms": 1700000000073,
+  "kind": "commits_found",
+  "data": {
+    "by_hand": {
+      "commit": "ba5eba11",
+      "commits": [
+        {
+          "hash": "ba5eba11",
+          "author": "Ada",
+          "subject": "Correct the name",
+          "by": "person"
+        }
+      ],
+      "count": 1,
+      "from_base": true,
+      "lost": [
+        {
+          "hash": "c0ffee",
+          "author": "Ada",
+          "subject": "Add the name"
+        }
+      ],
+      "after_run": true
+    },
+    "kept": [
+      {
+        "hash": "ba5eba11",
+        "author": "Ada",
+        "subject": "Correct the name",
+        "by": "person"
+      }
+    ],
+    "without_base": false
+  }
+}
+{
+  "type": "event",
+  "seq": 74,
+  "task": 7,
+  "recorded_at_ms": 1700000000074,
+  "kind": "commits_found",
+  "data": {
+    "by_hand": null,
+    "kept": [],
+    "without_base": false
+  }
+}
+{
+  "type": "event",
+  "seq": 75,
+  "task": 7,
+  "recorded_at_ms": 1700000000075,
+  "kind": "commits_taken",
+  "data": {
+    "commit": "ba5eba11",
+    "commits": [
+      {
+        "hash": "ba5eba11",
+        "author": "Ada",
+        "subject": "Correct the name",
+        "by": "person"
+      }
+    ],
+    "count": 1,
+    "from_base": true,
+    "lost": [
+      {
+        "hash": "c0ffee",
+        "author": "Ada",
+        "subject": "Add the name"
+      }
+    ],
+    "after_run": true
+  }
+}

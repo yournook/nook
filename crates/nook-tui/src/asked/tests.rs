@@ -17,7 +17,7 @@ const POTETO: &str = "/pstack:poteto-mode";
 /// The details of a task whose agent had these `runs`.
 fn details(runs: Vec<AgentReport>) -> TaskDetails {
     let overview = task(1, TaskState::Passed, "all checks passed", 60);
-    asked_in(results(&overview), runs).details
+    *asked_in(results(&overview), runs).details
 }
 
 /// The lines of the text, without their kinds.

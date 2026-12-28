@@ -225,6 +225,21 @@ fn a_new_agent_in_place_of_one_whose_conversation_was_gone_gets_it_only_when_it_
     assert_left(&[ran(), resume(Some("a")), started], &[]);
 }
 
+/// Nook takes the run back, because somebody has committed before its agent started.
+#[test]
+fn a_run_that_nook_takes_back_did_not_give_the_agent_what_was_written() {
+    let mut begins = changed(Failed, Trigger::AutoRetry);
+    begins.resumes = true;
+    let mut back = StateChanged::back_to(changed(Preparing, Trigger::PreparationFailed));
+    back.from = Running;
+    for waited in [vec![prompted()], vec![prompted(), group()], told()] {
+        let end = vec![Event::StateChanged(back.clone())];
+        let run = runs([waited, end].concat());
+        let begins = vec![Event::StateChanged(begins.clone())];
+        assert_left(&[lost_a(), begins, run], &["a"]);
+    }
+}
+
 #[test]
 fn only_what_the_user_wrote_for_a_run_is_new() {
     assert_left(&[ran(), retry("b"), drops(Waiting)], &["b"]);

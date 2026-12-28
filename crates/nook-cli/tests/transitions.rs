@@ -30,8 +30,8 @@ use nook_core::task::TaskState::{
 use nook_core::terminal::TerminalSize;
 use nook_core::transition::{Trigger, transitions};
 use nook_test_support::{
-    Cli, FakeAgent, FakeCli, FakeGitHub, Merge, Step, TempHome, TestRepo, live_processes_in_group,
-    run_until_stopped, wait_until, wait_until_exists, write_executable,
+    Cli, FakeAgent, FakeCli, FakeGitHub, Merge, Step, TempHome, TestRepo, git,
+    live_processes_in_group, run_until_stopped, wait_until, wait_until_exists, write_executable,
 };
 use rustix::process::{Pid, Signal, kill_process};
 use serde_json::Value;
@@ -41,7 +41,7 @@ use serde_json::Value;
 type Row = (Option<TaskState>, Trigger, &'static str, &'static str);
 
 #[rustfmt::skip]
-const CAUSED_BY: [Row; 78] = [
+const CAUSED_BY: [Row; 79] = [
     (None, Trigger::Run, "a slot was free", "a_task_passes"),
     (None, Trigger::RunAtLimit, "waiting for one of 1 slots", "queued_tasks_start_or_are_cancelled"),
     (None, Trigger::RunWaiting, "a task that it needs is not done", "tasks_wait_for_others"),
@@ -79,6 +79,7 @@ const CAUSED_BY: [Row; 78] = [
     (Some(NeedsReview), Trigger::Recheck, "the user asked for a recheck", "a_task_that_needs_review_is_rechecked"),
     (Some(Failed), Trigger::Recheck, "the user asked for a recheck", "a_failed_task_is_rechecked"),
     (Some(Error), Trigger::Recheck, "the user asked for a recheck", "a_task_that_ended_in_an_error_is_rechecked"),
+    (Some(Passed), Trigger::Recheck, "the user let the gates run on what the branch has now: 1 commit by you", "a_task_that_passed_is_rechecked_on_a_new_commit"),
     (Some(Failed), Trigger::Retry, "the user asked for a retry", "a_failed_task_is_retried"),
     (Some(Error), Trigger::Retry, "the user asked for a retry", "a_task_that_ended_in_an_error_is_retried"),
     (Some(Failed), Trigger::RetryAtLimit, "the user asked for a retry, which waits for one of 1 slots", "retries_wait_for_a_slot"),
@@ -681,6 +682,30 @@ fn a_failed_task_is_rechecked() {
     fixture.wait_for_state(1, Failed);
     fixture.assert_status(1, Failed, "checks failed: \"test\" exited with code 9");
     fixture.assert_caused("a_failed_task_is_rechecked");
+}
+
+#[test]
+fn a_task_that_passed_is_rechecked_on_a_new_commit() {
+    let fixture = Fixture::new(&FakeAgent::new().write("added", "x\n"), PASSING);
+    let _stop = StopDaemon(&fixture.home);
+    fixture.nook(&["run", "a prompt", "--wait"], 0);
+    let worktree = fixture.home.nook_dir().join("worktrees/app/nook-1");
+    git(
+        &worktree,
+        &["commit", "-q", "--allow-empty", "-m", "by hand"],
+    );
+    let commit = git(&worktree, &["rev-parse", "HEAD"]);
+
+    fixture.nook(&["task", "recheck", "1"], 0);
+
+    wait_for_details(
+        LONG,
+        &fixture.home,
+        1,
+        || fixture.details(1),
+        |details| details["state"] == "passed" && details["commit"] == *commit,
+    );
+    fixture.assert_caused("a_task_that_passed_is_rechecked_on_a_new_commit");
 }
 
 #[test]

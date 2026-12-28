@@ -1,5 +1,6 @@
 //! Tests of `/nook retry`, a comment on a closed pull request that has the task done again.
 //! They protect `docs/terminal-ui/closed-pull-requests.md#do-the-task-again-with-a-comment`.
+//! What the rules decide from each comment is in `pull_request/closing/tests/next_rule.rs`.
 
 use nook_test_support::SaidLater;
 
@@ -155,62 +156,6 @@ async fn a_comment_of_somebody_with_rights_has_the_task_done_again_with_its_reas
 }
 
 #[tokio::test]
-async fn a_task_that_was_done_again_for_a_comment_is_left_to_a_person_the_next_time() {
-    let mut fixture = Fixture::closed().await;
-    fixture.somebody_writes(COMMENT);
-    fixture.assert_does_it_again().await;
-    fs::remove_file(fixture.home.path().join("asked")).unwrap();
-
-    // The result is in a new pull request, which is closed too.
-    fixture.push(id(1)).await;
-    let number = fixture.task().pull_request.unwrap().number;
-    assert_eq!(number, 2);
-    fixture.github.close(2);
-    fixture.round().await;
-    assert!(!fixture.details().await.takes_a_comment);
-    let other = SaidLater {
-        id: "IC_2",
-        ..SaidLater::new("/nook retry")
-    };
-    fixture.github.say(2, &other);
-    let says = "PR #2 was closed, and noor wrote \"/nook retry\"";
-    let why = "a comment had the task done again before, and that works only once";
-    fixture.assert_comment_left(says, why).await;
-    assert_eq!(fixture.task().runs, 2);
-}
-
-#[tokio::test]
-async fn a_comment_without_rights_or_without_the_command_or_before_the_close_changes_nothing() {
-    let mut fixture = Fixture::with_pull_request("echo mine > code").await;
-    // Then it was about an open pull request.
-    fixture.somebody_writes(COMMENT);
-    fixture.close_on_github().await;
-    fixture.assert_nothing_happens().await;
-    let with_role = |id, role| SaidLater {
-        id,
-        role,
-        ..COMMENT
-    };
-    let texts = ["Please write /nook retry", "> /nook retry", "Thanks"];
-    let texts = texts.map(|body| SaidLater {
-        id: "IC_2",
-        ..SaidLater::new(body)
-    });
-    let strangers = [with_role("IC_3", "CONTRIBUTOR"), with_role("IC_4", "NONE")];
-    for comment in texts.into_iter().chain(strangers) {
-        fixture.somebody_writes(comment);
-        fixture.assert_nothing_happens().await;
-    }
-    assert_eq!(fixture.rules().await, Vec::<String>::new());
-    assert_eq!(fixture.put_off().await, "");
-    assert!(fixture.details().await.takes_a_comment);
-
-    // They have rights by now.
-    fixture.somebody_writes(with_role("IC_4", "COLLABORATOR"));
-    fixture.assert_does_it_again().await;
-}
-
-#[tokio::test]
 async fn a_comment_that_somebody_else_changed_is_left_to_a_person_and_another_one_counts() {
     let mut fixture = Fixture::closed().await;
     fixture.somebody_writes(SaidLater {
@@ -228,58 +173,6 @@ async fn a_comment_that_somebody_else_changed_is_left_to_a_person_and_another_on
         ..COMMENT
     });
     fixture.assert_does_it_again().await;
-}
-
-#[tokio::test]
-async fn a_close_by_somebody_without_rights_is_left_to_a_person() {
-    let mut fixture = Fixture::with_pull_request("echo mine > code").await;
-    fixture.until_over(1).await;
-    fixture.github.set_opener(1, "CONTRIBUTOR");
-    fixture.github.close_as(1, Some(("User", "mika")));
-    fixture.round().await;
-    fixture.somebody_writes(COMMENT);
-    let why = "mika closed the pull request and has no rights in the repository";
-    fixture.assert_comment_left(SAYS, why).await;
-    // No comment helps until somebody else closes it.
-    assert!(!fixture.details().await.takes_a_comment);
-}
-
-#[tokio::test]
-async fn if_not_all_comments_since_the_close_were_read_a_person_decides() {
-    let mut fixture = Fixture::closed().await;
-    fixture.somebody_writes(COMMENT);
-    fixture.github.say_much(1);
-    let says = "PR #1 was closed, and somebody may have written \"/nook retry\"";
-    let why = "there are more than 100 comments since then, and Nook reads only the last";
-    fixture.assert_comment_left(says, why).await;
-    assert!(!fixture.details().await.takes_a_comment);
-}
-
-#[tokio::test]
-async fn a_rule_that_drops_the_task_comes_before_the_comment() {
-    let mut fixture = Fixture::closed_with(LabeledIssue::new(7)).await;
-    fixture.somebody_writes(COMMENT);
-    fixture.label();
-    fixture.round().await;
-    fixture.assert_dropped(1, BY_LABEL);
-
-    let mut fixture = Fixture::closed_with(NOT_PLANNED).await;
-    fixture.somebody_writes(COMMENT);
-    fixture.round().await;
-    fixture.assert_dropped(1, BY_ISSUE);
-    assert_eq!(fixture.asked(), None);
-}
-
-#[tokio::test]
-async fn after_a_refused_drop_a_person_also_decides_about_the_comment() {
-    let mut fixture = Fixture::closed().await;
-    git(&fixture.task().worktree, &["worktree", "lock", "."]);
-    fixture.assert_refused("it is locked").await;
-    assert!(!fixture.details().await.takes_a_comment);
-    fixture.github.set_pull_request_labels(1, &[]);
-    fixture.somebody_writes(COMMENT);
-    let why = "a rule that drops the task applies too";
-    fixture.assert_comment_left(SAYS, why).await;
 }
 
 /// The issue may ask for a drop, which comes first.
@@ -308,15 +201,6 @@ async fn the_task_is_done_again_only_once_the_issue_and_the_comments_could_be_re
 
     fixture.github.break_said(None);
     fixture.assert_does_it_again().await;
-}
-
-#[tokio::test]
-async fn comments_that_cannot_be_read_keep_no_label_from_counting() {
-    let mut fixture = Fixture::closed().await;
-    fixture.github.break_said(Some(1));
-    fixture.label();
-    fixture.round().await;
-    fixture.assert_dropped(1, BY_LABEL);
 }
 
 #[tokio::test]

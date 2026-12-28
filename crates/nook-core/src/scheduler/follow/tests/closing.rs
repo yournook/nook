@@ -1,6 +1,8 @@
 //! Tests of what becomes of a task by a rule when its pull request was closed without a merge.
 //! They protect `docs/terminal-ui/closed-pull-requests.md#who-may-close-the-issue` and
 //! `docs/terminal-ui/closed-pull-requests.md#when-nook-does-not-drop-the-task`.
+//! They have one case for each way from an answer of GitHub to what is done. What the rules decide
+//! from each answer is in `pull_request/closing/tests/next_rule.rs`.
 
 use std::path::PathBuf;
 
@@ -249,164 +251,6 @@ async fn the_label_drops_the_task_and_keeps_what_was_not_committed() {
     assert_eq!(fixture.rules().await, dropped);
 }
 
-#[tokio::test]
-async fn only_that_label_counts_in_any_case_and_also_if_nobody_is_named() {
-    let mut fixture = Fixture::closed().await;
-    let labels = &[("wontfix", Some("mika")), ("nook: running", Some("mika"))];
-    fixture.github.set_pull_request_labels(1, labels);
-    fixture.assert_nothing_happens().await;
-
-    // Who set another label later is not named.
-    let labels = &[("Nook: WontFix", None), ("bug", Some("noor"))];
-    fixture.github.set_pull_request_labels(1, labels);
-    fixture.round().await;
-
-    let why = "PR #1 was closed, and it has the label \"nook: wontfix\"";
-    assert_eq!(fixture.task().reason, format!("dropped by a rule: {why}"));
-}
-
-#[tokio::test]
-async fn an_issue_that_somebody_with_rights_closed_as_not_planned_drops_the_task() {
-    let of_a_member = LabeledIssue {
-        closed_by: Some(("User", "mika")),
-        ..NOT_PLANNED
-    };
-    // The second one is closed by its author, who has rights.
-    for (issue, by) in [
-        (NOT_PLANNED, "noor"),
-        (OF_A_STRANGER, "noor"),
-        (of_a_member, "mika"),
-    ] {
-        let mut fixture = Fixture::closed_with(issue).await;
-        fixture.round().await;
-        fixture.assert_dropped(1, &format!("dropped by a rule: {BY_ISSUE} by {by}"));
-        let rule = fixture.task().dropped_by.unwrap().rule;
-        assert_eq!(rule, CloseRule::IssueNotPlanned { issue: 7 });
-    }
-}
-
-#[tokio::test]
-async fn an_issue_that_was_closed_in_another_way_or_is_another_one_changes_nothing() {
-    let completed = LabeledIssue {
-        closed_as: "COMPLETED",
-        event_as: Some("COMPLETED"),
-        ..NOT_PLANNED
-    };
-    let duplicate = LabeledIssue {
-        closed_as: "DUPLICATE",
-        event_as: Some("DUPLICATE"),
-        ..NOT_PLANNED
-    };
-    // It says nothing about not planned, whatever it was before.
-    let changed = LabeledIssue {
-        closed_as: "DUPLICATE",
-        event_as: None,
-        ..NOT_PLANNED
-    };
-    let moved = LabeledIssue {
-        repository: "yournook/other",
-        ..NOT_PLANNED
-    };
-    let mut fixture = Fixture::closed_with(LabeledIssue::new(7)).await;
-    fixture.assert_nothing_happens().await;
-    for issue in [completed, duplicate, changed, moved] {
-        fixture.github.set_labeled_issues(&[issue]);
-        fixture.assert_nothing_happens().await;
-    }
-    assert_eq!(fixture.put_off().await, "");
-    // It was deleted, and the label still counts.
-    fixture.github.set_labeled_issues(&[]);
-    fixture.assert_nothing_happens().await;
-    let says = "Nook could not read how issue #7 was closed, and asks again: ";
-    let put_off = fixture.put_off().await;
-    assert!(put_off.starts_with(says), "{put_off}");
-    fixture.label();
-    fixture.round().await;
-    fixture.assert_dropped(1, BY_LABEL);
-}
-
-#[tokio::test]
-async fn an_issue_of_another_repository_is_not_taken_for_one_with_the_same_number() {
-    let mut fixture = Fixture::new();
-    let elsewhere = Issue {
-        url: "https://github.com/yournook/other/issues/7".to_owned(),
-        ..read(&LabeledIssue::new(7))
-    };
-    fixture.passes_from(elsewhere, 1).await;
-    fixture.github.set_labeled_issues(&[NOT_PLANNED]);
-    fixture.close_on_github().await;
-    fixture.assert_nothing_happens().await;
-}
-
-#[tokio::test]
-async fn the_author_without_rights_an_app_and_nobody_leave_the_task_to_a_person() {
-    for (closed_by, why) in [
-        (
-            Some(("User", "mika")),
-            " by mika, but mika wrote the issue and has no rights in the repository",
-        ),
-        (
-            Some(("Bot", "stale")),
-            " by stale, but stale is not a person",
-        ),
-        (None, ", but GitHub does not say who closed it"),
-    ] {
-        let issue = LabeledIssue {
-            closed_by,
-            ..OF_A_STRANGER
-        };
-        let mut fixture = Fixture::closed_with(issue).await;
-        fixture
-            .assert_left_to_a_person(&format!("{BY_ISSUE}{why}"))
-            .await;
-        // Another daemon does not say it again.
-        fixture.start_another_daemon();
-        fixture.assert_nothing_happens().await;
-
-        // Then somebody with rights closes it.
-        fixture.github.set_labeled_issues(&[OF_A_STRANGER]);
-        fixture.round().await;
-        fixture.assert_dropped(1, &format!("{BY_ISSUE} by noor"));
-        assert_eq!(fixture.rules().await.len(), 2);
-    }
-}
-
-/// Anybody could have changed it, and GitHub names only who closed the issue.
-#[tokio::test]
-async fn a_reason_that_the_closing_of_the_issue_does_not_have_leaves_the_task_to_a_person() {
-    for (event_as, closed_as, why) in [
-        (
-            Some("COMPLETED"),
-            "NOT_PLANNED",
-            ", but it was closed as completed at first, and GitHub does not say who changed that",
-        ),
-        (
-            None,
-            "NOT_PLANNED",
-            ", but GitHub does not say whether that was the reason at first",
-        ),
-        (
-            Some("NOT_PLANNED"),
-            "DUPLICATE",
-            " by noor, but GitHub says now that it was closed as duplicate",
-        ),
-    ] {
-        let issue = LabeledIssue {
-            event_as,
-            closed_as,
-            ..NOT_PLANNED
-        };
-        let mut fixture = Fixture::closed_with(issue).await;
-        fixture
-            .assert_left_to_a_person(&format!("{BY_ISSUE}{why}"))
-            .await;
-
-        fixture.github.set_labeled_issues(&[NOT_PLANNED]);
-        fixture.round().await;
-        fixture.assert_dropped(1, &format!("{BY_ISSUE} by noor"));
-    }
-}
-
 /// GitHub names the same person for the same rule then.
 #[tokio::test]
 async fn an_author_who_has_rights_by_now_can_close_the_issue_again() {
@@ -419,6 +263,9 @@ async fn an_author_who_has_rights_by_now_can_close_the_issue_again() {
     fixture
         .assert_left_to_a_person(&format!("{BY_ISSUE} by mika, {why}"))
         .await;
+    // Another daemon does not say it again.
+    fixture.start_another_daemon();
+    fixture.assert_nothing_happens().await;
 
     let with_rights = LabeledIssue {
         closed_by: Some(("User", "mika")),
@@ -427,18 +274,9 @@ async fn an_author_who_has_rights_by_now_can_close_the_issue_again() {
     fixture.github.set_labeled_issues(&[with_rights]);
     fixture.round().await;
     fixture.assert_dropped(1, &format!("dropped by a rule: {BY_ISSUE} by mika"));
-}
-
-#[tokio::test]
-async fn the_label_wins_over_an_issue_that_nobody_with_rights_closed() {
-    let issue = LabeledIssue {
-        closed_by: None,
-        ..NOT_PLANNED
-    };
-    let mut fixture = Fixture::closed_with(issue).await;
-    fixture.label();
-    fixture.round().await;
-    fixture.assert_dropped(1, BY_LABEL);
+    let rule = fixture.task().dropped_by.unwrap().rule;
+    assert_eq!(rule, CloseRule::IssueNotPlanned { issue: 7 });
+    assert_eq!(fixture.rules().await.len(), 2);
 }
 
 #[tokio::test]
@@ -465,21 +303,6 @@ async fn two_tasks_from_one_issue_need_one_request_and_are_dropped_one_after_the
 
     fixture.round().await;
     fixture.assert_dropped(2, "PR #2 was closed, and issue #7");
-}
-
-#[tokio::test]
-async fn a_label_drops_only_the_task_of_its_pull_request() {
-    let mut fixture = Fixture::with_pull_request("echo mine > code").await;
-    fixture.run("echo other > code").await;
-    fixture.push(id(2)).await;
-    fixture.github.close(2);
-    fixture.close_on_github().await;
-    fixture.label();
-    fixture.round().await;
-    fixture.assert_dropped(1, BY_LABEL);
-    let other = fixture.store().task(id(2)).unwrap();
-    assert_eq!(other.state, TaskState::Passed);
-    assert!(other.waits_for_a_rule());
 }
 
 #[tokio::test]

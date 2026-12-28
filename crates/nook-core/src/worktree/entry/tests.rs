@@ -12,7 +12,7 @@ fn a_worktree_is_unknown_only_if_every_entry_can_be_read() {
     let repo = TestRepo::init(home.path().join("repo"));
     repo.write("file", "x\n").commit("one");
     let [first, second, none] = ["a", "b", "none"].map(|name| home.path().join(name));
-    let find = |worktree: &Path| git_dir_of(repo.path(), worktree);
+    let find = |worktree: &Path| git_dir_of(&repo.path().join(".git"), worktree);
     assert_eq!(find(&first).unwrap(), None);
     for worktree in [&first, &second] {
         let worktree = worktree.to_str().unwrap();

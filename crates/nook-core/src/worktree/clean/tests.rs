@@ -1,17 +1,19 @@
 use std::collections::HashSet;
 use std::fs;
-use std::os::unix::fs::PermissionsExt as _;
+use std::os::unix::fs::{PermissionsExt as _, symlink};
 use std::path::PathBuf;
 
 use nook_test_support::{TempHome, TestRepo};
 
 use super::{
     branch_commit, can_be_read, canonical, check_no_changes, check_nothing_remains, delete_branch,
-    is_listed, is_locked, remove_worktree,
+    has_worktree, is_listed, is_locked, remove_worktree,
 };
 use crate::Error;
 use crate::event::{CopiedFile, WorktreePrepared};
 use crate::prepared::{file_hash, unchanged};
+use crate::task::samples::task;
+use crate::task::{Task, TaskState};
 use crate::task_git::TaskGit;
 use crate::task_git::fixture::Fixture;
 
@@ -173,6 +175,31 @@ fn the_branch_that_an_alias_points_to_is_not_deleted() {
 
     let branches = repo.git(&["for-each-ref", "--format=%(refname)"]);
     assert_eq!(branches, "refs/heads/main");
+}
+
+#[test]
+fn a_task_has_its_worktree_only_on_its_branch_and_nobody_can_tell_if_git_cannot_read_it() {
+    let home = TempHome::new();
+    let repo = TestRepo::init(home.path().join("repo"));
+    repo.write("file", "one").commit("one");
+    let mut task = task(TaskState::Failed);
+    task.worktree = home.path().join("worktree");
+    let has_worktree = |task: &Task| has_worktree(repo.path(), task);
+    assert!(!has_worktree(&task).unwrap());
+    let worktree = task.worktree.to_str().unwrap();
+    repo.git(&["worktree", "add", "-q", "-b", &task.branch, worktree]);
+    assert!(has_worktree(&task).unwrap());
+
+    let mut other = task.clone();
+    other.branch = "main".to_owned();
+    assert!(!has_worktree(&other).unwrap());
+
+    // A link to itself cannot be read, also by root. Git leaves the entry out.
+    let pointer = repo.path().join(".git/worktrees/worktree/gitdir");
+    fs::remove_file(&pointer).unwrap();
+    symlink("gitdir", &pointer).unwrap();
+    let error = has_worktree(&task).unwrap_err();
+    assert!(error.to_string().contains("gitdir"), "{error}");
 }
 
 #[test]

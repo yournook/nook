@@ -8,16 +8,15 @@ use std::path::{Path, PathBuf};
 use super::clean::canonical;
 use super::submodules::dirs_in;
 use crate::Error;
-use crate::task_git::{dir_of, read_if_exists};
+use crate::task_git::read_if_exists;
 
-/// The Git directory of `worktree`, whose directory can be gone. `None` if the repository has none
-/// for certain.
+/// The Git directory of `worktree`, whose directory can be gone. `None` if the repository with the
+/// Git directory `common_dir` has none for certain.
 ///
 /// # Errors
 ///
-/// Fails if git fails, or if an entry cannot be read, because it could be that of `worktree`.
-pub(super) fn git_dir_of(repo: &Path, worktree: &Path) -> Result<Option<PathBuf>, Error> {
-    let common_dir = dir_of(repo, "--git-common-dir")?;
+/// Fails if an entry cannot be read, because it could be that of `worktree`.
+pub(super) fn git_dir_of(common_dir: &Path, worktree: &Path) -> Result<Option<PathBuf>, Error> {
     let pointer = canonical(worktree).join(".git");
     for git_dir in dirs_in(&common_dir.join("worktrees"))? {
         // Git does not know a worktree without this file either.

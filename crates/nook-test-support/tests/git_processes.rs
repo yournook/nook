@@ -57,7 +57,9 @@ fn count(package: &str) {
     assert!(cargo(&["--no-run"]).status().unwrap().success());
 
     let start = Instant::now();
-    let output = cargo(&["--no-fail-fast"])
+    // That test reads the trace of its own `git`, and the program that is written here keeps it.
+    let skip = "a_small_task_does_not_ask_git_over_and_over_again";
+    let output = cargo(&["--no-fail-fast", "--", "--skip", skip])
         .env("PATH", format!("{}:{path}", home.path().display()))
         .output()
         .unwrap();

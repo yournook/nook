@@ -4,6 +4,7 @@
 //! needs more than that is left out. Then the move takes moments and needs no network, no filter can
 //! hang in it, and the worktree matches the commit after it.
 
+use std::collections::{HashMap, HashSet};
 use std::fs::{self, File};
 use std::path::Path;
 
@@ -39,6 +40,13 @@ pub(super) fn ensure_plain(
     if !attributes.bytes()?.is_empty() {
         // Files that it does not change could look changed after it.
         return left_out("changes a .gitattributes");
+    }
+    let added = changed().args(["--diff-filter=A"]).entries()?;
+    if let Some(path) = differs_in_case(repo, merged, &added)? {
+        return left_out(&format!(
+            "adds {path:?} beside a path that differs from it only in upper and lower case, which the \
+             disk does not tell apart"
+        ));
     }
     let written = changed().args(["--diff-filter=d"]).bytes()?;
     if written.is_empty() {
@@ -97,6 +105,33 @@ fn first_filter(printed: &[String]) -> Option<(&str, &str)> {
         // Nothing that Git prints, so nobody knows.
         _ => Some(("?", "?")),
     })
+}
+
+/// The first of the `added` paths for which `merged` has another one that differs from it, or from a
+/// directory of it, only in upper and lower case, if the disk of `repo` takes both for the same. The
+/// worktree can only have one of them then, and never matches the commit.
+fn differs_in_case<'a>(
+    repo: &Path,
+    merged: &str,
+    added: &'a [String],
+) -> Result<Option<&'a String>, Error> {
+    let setting = ["config", "--type=bool", "--get", "core.ignoreCase"];
+    if git(repo, setting).line()?.as_deref() != Some("true") {
+        return Ok(None);
+    }
+    let all = git(repo, ["ls-tree", "-r", "-z", "--name-only", merged]).entries()?;
+    // How each path and each directory of one is written, by what the disk takes it for.
+    let mut written: HashMap<String, HashSet<&Path>> = HashMap::new();
+    for path in all.iter().flat_map(|path| Path::new(path).ancestors()) {
+        written.entry(folded(path)).or_default().insert(path);
+    }
+    let is_twice = |path: &Path| written.get(&folded(path)).is_some_and(|all| all.len() > 1);
+    let mut added = added.iter();
+    Ok(added.find(|path| Path::new(path).ancestors().any(is_twice)))
+}
+
+fn folded(path: &Path) -> String {
+    path.to_string_lossy().to_lowercase()
 }
 
 /// Whether `commit` and `merged` have a submodule at different commits.

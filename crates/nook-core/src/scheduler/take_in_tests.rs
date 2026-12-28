@@ -14,7 +14,7 @@ use tokio::time::{advance, pause, resume};
 
 use super::fixture::{App, until};
 use super::restarted_checks_tests::{app_in, kill_for_good, restart};
-use crate::event::SignalKind;
+use crate::event::{Event, SignalKind};
 use crate::status::TaskDetails;
 use crate::task::{Task, TaskId, TaskState};
 use crate::task_run::move_branch;
@@ -248,8 +248,8 @@ async fn a_stop_and_the_end_of_the_daemon_wait_until_the_branch_has_the_merge() 
 
 /// Git reads every file before that, also those that need a filter and that the merge does not change.
 #[tokio::test]
-async fn a_stop_and_a_limit_end_what_comes_before_the_move() {
-    for is_stopped in [true, false] {
+async fn a_stop_a_limit_and_the_end_of_the_daemon_end_what_comes_before_the_move() {
+    for ends in ["stop", "limit", "daemon"] {
         let (app, first) = failed("echo mine > added").await;
         app.move_main();
         let step = app.nook.during(&app.project, one(), 2);
@@ -263,24 +263,28 @@ async fn a_stop_and_a_limit_end_what_comes_before_the_move() {
         app.retry_it().await;
         let filter = app.hanging().await;
 
-        if is_stopped {
-            app.scheduler.stop(&app.project, one()).await.unwrap();
-        } else {
-            pause();
-            advance(move_branch::LIMIT).await;
-            resume();
-        }
+        let (state, says) = match ends {
+            "stop" => {
+                app.scheduler.stop(&app.project, one()).await.unwrap();
+                (TaskState::Error, "by the user")
+            }
+            "limit" => {
+                pause();
+                advance(move_branch::LIMIT).await;
+                resume();
+                // The gate needs what only the merge has.
+                (TaskState::Failed, "test")
+            }
+            _ => {
+                app.scheduler.supervisor().shutdown().await.unwrap();
+                (TaskState::Error, "the daemon")
+            }
+        };
 
         let task = app.end(one()).await;
-        assert!(!is_live_process(filter), "{is_stopped}");
+        assert!(!is_live_process(filter), "{ends}");
         has(&task, OWN);
         assert_eq!(Some(app.head()), first.commit);
-        // The gate needs what only the merge has.
-        let (state, says) = if is_stopped {
-            (TaskState::Error, "by the user")
-        } else {
-            (TaskState::Failed, "test")
-        };
         assert_eq!(task.state, state, "{}", task.reason);
         assert!(task.reason.contains(says), "{}", task.reason);
     }
@@ -300,10 +304,125 @@ async fn a_move_that_hangs_ends_at_a_limit_and_a_person_decides_about_the_files(
     let task = app.end(one()).await;
     assert!(!is_live_process(filter));
     is_interrupted(&task);
+    let why = "because of this: Git did not write the files of the merge in time";
+    assert!(task.reason.contains(why), "{}", task.reason);
     has(&task, [Some("mine\n"), Some("theirs\n"), None, None]);
     assert_eq!(Some(app.head()), first.commit);
     assert_eq!(task.commit, first.commit);
     app.passes_after_a_reset(&task).await;
+}
+
+/// Nothing has moved then, and nobody asked for the merge.
+#[tokio::test]
+async fn a_step_of_the_move_that_does_not_begin_costs_only_the_merge() {
+    // The one that reads the files comes right after the update is recorded, and the move after it.
+    let last = "(SELECT group_concat(kind) FROM
+                 (SELECT kind FROM events ORDER BY seq DESC LIMIT";
+    for (events, limit) in [
+        ("update_prepared", 1),
+        ("process_group_started,update_prepared", 2),
+    ] {
+        let (app, first) = failed("echo mine > added").await;
+        app.move_main();
+        let refuses = format!(
+            "CREATE TRIGGER refusal BEFORE INSERT ON events
+             WHEN NEW.kind = 'process_group_started' AND {last} {limit})) = '{events}'
+             BEGIN SELECT RAISE(ABORT, 'refused by the test'); END"
+        );
+        app.open_store().conn().execute_batch(&refuses).unwrap();
+
+        app.retry_it().await;
+
+        // The gate needs what only the merge has.
+        let task = app.end(one()).await;
+        assert_eq!(task.state, TaskState::Failed, "{events}: {}", task.reason);
+        assert!(task.reason.contains("test"), "{}", task.reason);
+        has(&task, OWN);
+        assert_eq!(Some(app.head()), first.commit);
+        let log = app.open_store().events(one()).unwrap();
+        let prepared = { log.iter() }.filter(|it| matches!(it.event, Event::UpdatePrepared(_)));
+        assert_eq!(prepared.count(), 1);
+    }
+}
+
+/// What failed can be the disk or the network, which a person has to know before they try again.
+#[tokio::test]
+async fn who_reads_that_a_merge_was_interrupted_reads_why() {
+    let (app, first) = failed("echo mine > added").await;
+    app.move_main();
+    app.repo.git(&["config", "filter.slow.required", "true"]);
+    app.when_written("new", "echo 'no space left' >&2; exit 1");
+
+    app.retry_it().await;
+
+    let task = app.end(one()).await;
+    is_interrupted(&task);
+    let (_, why) = {
+        task.reason
+            .split_once("\nThe merge was interrupted because of this: ")
+    }
+    .unwrap_or_else(|| panic!("{}", task.reason));
+    assert!(why.contains("no space left"), "{why}");
+    assert_eq!(Some(app.head()), first.commit);
+    app.passes_after_a_reset(&task).await;
+}
+
+/// To say what a failed move left, Git reads the files, which runs filters too.
+#[tokio::test]
+async fn the_look_at_what_a_failed_move_left_ends_at_a_limit_and_with_the_daemon() {
+    for by_limit in [true, false] {
+        let (mut app, first) = failed("echo mine > added").await;
+        app.move_main();
+        app.repo.git(&["config", "filter.slow.required", "true"]);
+        // The process group of the move, which reads files too.
+        let moved_in = app.home.path().join("moved-in");
+        let moved_in = moved_in.display();
+        let group = "ps -o pgid= -p $$";
+        app.when_written("new", &format!("{group} > '{moved_in}'; exit 1"));
+        let clean = app.home.path().join("clean");
+        let before = fs::read_to_string(&clean).unwrap();
+        let hangs = format!(
+            "test ! -e '{moved_in}' || test \"$({group})\" = \"$(cat '{moved_in}')\" || {{ {}; }}\n\
+             {before}",
+            app.hangs()
+        );
+        fs::write(&clean, hangs).unwrap();
+        app.retry_it().await;
+        let filter = app.hanging().await;
+
+        if by_limit {
+            pause();
+            advance(move_branch::LOOK_LIMIT).await;
+            resume();
+        } else {
+            app.scheduler.supervisor().shutdown().await.unwrap();
+        }
+
+        let task = app.end(one()).await;
+        assert!(!is_live_process(filter), "{by_limit}");
+        assert_eq!(task.state, TaskState::Error, "{}", task.reason);
+        let says = if by_limit {
+            "Git could not read the files of the worktree in time"
+        } else {
+            "the daemon"
+        };
+        assert!(task.reason.contains(says), "{}", task.reason);
+        let has_cause = task
+            .reason
+            .contains("\nThe merge was interrupted because of this: ");
+        assert_eq!(has_cause, by_limit, "{}", task.reason);
+        assert_eq!(Some(app.head()), first.commit);
+
+        // Nothing is forgotten.
+        app.filters_nothing();
+        if !by_limit {
+            restart(&mut app).await;
+        }
+        let retried = app.scheduler.retry(app.project.clone(), one(), None, None);
+        let refused = retried.await.unwrap_err().to_string();
+        assert!(refused.contains("was interrupted while"), "{refused}");
+        app.passes_after_a_reset(&task).await;
+    }
 }
 
 /// Checks that `task` ended because of files that Git has written for a merge.
@@ -497,7 +616,7 @@ impl Killed {
     fn before_the_move(&self) {
         self.git(&["reset", "-q", "--hard", &self.own]);
         self.has(OWN);
-        let note = format!("{} {}\0\0new\n", self.own, self.merged);
+        let note = format!("{} {}\0\0\0new\n", self.own, self.merged);
         let git_dir = self.git(&["rev-parse", "--absolute-git-dir"]);
         fs::write(format!("{git_dir}/nook-index-is-from"), note).unwrap();
     }

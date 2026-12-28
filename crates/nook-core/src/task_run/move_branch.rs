@@ -33,6 +33,10 @@ use crate::task_git::{TaskGit, remove_dir};
 /// the worktree before it. The move takes moments. This is for a disk that hangs.
 pub(crate) const LIMIT: Duration = Duration::from_mins(10);
 
+/// How long Git may read the files of the worktree after a move that did not come to its end. Somebody
+/// who stopped the task can wait for that, and whoever opens the worktree next looks again.
+pub(crate) const LOOK_LIMIT: Duration = Duration::from_mins(1);
+
 /// Where the branch is after an attempt to move it.
 #[derive(Debug)]
 pub(super) enum Moved {
@@ -102,14 +106,15 @@ impl TaskRun<'_> {
                 }
             };
             let is_same = self.run_git(store, task, LIMIT, self.interruption(), is_same);
-            match is_same.await? {
-                Worked::Done(Ok(())) => {}
-                Worked::Done(Err(why)) => return Ok(Moved::No(why)),
-                Worked::TimedOut => {
+            match is_same.await {
+                Ok(Worked::Done(Ok(()))) => {}
+                Ok(Worked::GoesOn(error)) => return Err(goes_on(error)),
+                // Also if the daemon is stopping. The checks do not start then and say so.
+                Ok(Worked::Done(Err(why))) | Err(why) => return Ok(Moved::No(why)),
+                Ok(Worked::TimedOut) => {
                     let why = "Git did not read the files of the worktree in time";
                     return Ok(Moved::No(Error::other(why)));
                 }
-                Worked::GoesOn(error) => return Err(goes_on(error)),
             }
             let _until_it_is_over = self.supervisor.not_cut_off().await;
             self.run_git(store, task, LIMIT, pending(), work).await
@@ -129,24 +134,57 @@ impl TaskRun<'_> {
             // The next run looks at what is there.
             return Err(Error::daemon_stopping());
         }
-        let look = {
-            let (git, merged) = (git.clone(), update.merged.clone());
-            move || {
-                git.finish_move()?;
-                Ok(git.head()? == merged)
-            }
+        match self.has_moved(store, task, git, &update.merged).await {
+            Ok(true) => Ok(Moved::ToMerge),
+            Ok(false) => Ok(Moved::No(why)),
+            Err(_) if self.supervisor.is_stopping() => Err(Error::daemon_stopping()),
+            // What a person can do comes first.
+            Err(error) => Err(error.reworded(format!(
+                "{}\nThe merge was interrupted because of this: {}",
+                describe(&error),
+                describe(&why)
+            ))),
+        }
+    }
+
+    /// Whether the branch of `task` has the commit `merged` after a move that failed.
+    ///
+    /// # Errors
+    ///
+    /// Fails as [`TaskGit::finish_move`] does, and if Git cannot read the files in time. Whoever opens
+    /// the worktree next looks again then.
+    async fn has_moved(
+        &self,
+        store: &mut EventStore,
+        task: &Task,
+        git: &Arc<TaskGit>,
+        merged: &str,
+    ) -> Result<bool, Error> {
+        let is_moving = {
+            let git = git.clone();
+            spawn_blocking(move || git.is_moving())
         };
-        let has_moved = spawn_blocking(look).await;
-        let has_moved = has_moved.expect("looking at the worktree does not panic");
-        let has_moved = has_moved.inspect_err(|_| {
-            // The error is about what a person can do now.
-            tracing::warn!(task = %task.id, error = describe(&why), "a merge was cut off");
-        });
-        Ok(if has_moved? {
-            Moved::ToMerge
-        } else {
-            Moved::No(why)
-        })
+        // If not, Git has not begun, or has refused the move, and no file has to be read.
+        if is_moving.await.expect("reading a note does not panic")? {
+            let look = {
+                let git = git.clone();
+                move |_: &Path| git.finish_move()
+            };
+            // It can run filters. A stop of the task does not end it, because that can be why the move
+            // failed.
+            let looked = self.run_git(store, task, LOOK_LIMIT, pending(), look);
+            match looked.await? {
+                Worked::Done(looked) => looked?,
+                Worked::TimedOut => {
+                    return Err(Error::other(
+                        "a merge was interrupted, and Git could not read the files of the worktree in \
+                         time to say whether files of the merge are left; the next run looks again",
+                    ));
+                }
+                Worked::GoesOn(error) => return Err(goes_on(error)),
+            }
+        }
+        is_at(git, merged.to_owned()).await
     }
 }
 

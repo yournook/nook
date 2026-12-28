@@ -90,7 +90,8 @@ fn window(heights: &[u16], room: u16, shown: usize, scroll: usize) -> Range<usiz
     }
     // Otherwise that row says how many are not shown.
     let fits = |of: Range<usize>| rows(of) <= room;
-    let first_before = |end: usize| (0..end).find(|&first| fits(first..end)).unwrap_or(end - 1);
+    // If not even the last of them fits, this is `end`, and the shown one is the first below.
+    let first_before = |end: usize| (0..end).find(|&first| fits(first..end)).unwrap_or(end);
     let first = scroll
         .min(first_before(heights.len()))
         .max(first_before(shown + 1))

@@ -242,6 +242,13 @@ fn a_line_goes_on_below_its_indent_and_is_found_as_it_was_given() {
     assert!(pager.find(&needle, true));
     assert!(pager.points_at(0));
 
+    // The space that hangs after a full row is not drawn below the indent either.
+    let mut doc = Doc::new(Kind::Styled).broken(Breaks::BetweenWords);
+    doc.add_hanging(LineKind::Plain, 6, "09:31 alpha gammas delta");
+    let rows = Pager::new(doc, false).view(12, 9, None);
+    let shown: Vec<_> = rows.iter().map(|row| row.text.as_str()).collect();
+    assert_eq!(shown, ["09:31 alpha ", "gammas", "delta"]);
+
     // Half of a very narrow place stays for the text.
     for (columns, indent) in [(4, 2), (1, 0)] {
         let rows = pager.view(columns, 99, None);

@@ -1,4 +1,5 @@
 //! Checks that a daemon runs again because the one before was killed while they ran.
+//! They protect `docs/resume.md#after-the-daemon-stopped-unexpectedly`.
 
 use std::fs;
 use std::path::{Path, PathBuf};

@@ -399,6 +399,7 @@ Create 5 tasks? [Y/n]"
     assert!(!terminal.screen_text().contains("Create"));
 }
 
+/// Protects `docs/task-files.md#json`.
 #[test]
 fn as_json_each_task_has_its_name_and_number_and_can_need_one_that_exists() {
     let fixture = Fixture::new();

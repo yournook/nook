@@ -1,3 +1,6 @@
+//! What in a submodule keeps the worktree, see `docs/security-model.md#what-nook-protects`,
+//! "A commit that is only in a submodule keeps the worktree, too."
+
 use std::env;
 use std::os::unix::fs::symlink;
 use std::process::Command;

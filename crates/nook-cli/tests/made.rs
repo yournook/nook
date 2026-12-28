@@ -1,5 +1,5 @@
 //! Tests of what `worktree.setup` makes and Git does not ignore, through the binary and the
-//! daemon.
+//! daemon. They protect `docs/task-model.md#what-the-setup-made`.
 
 mod common;
 

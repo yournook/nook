@@ -440,6 +440,8 @@ fn after_a_failed_update_the_old_version_still_runs() {
     assert!(!machine.kept().exists());
 }
 
+/// Protects `docs/security-model.md#what-nook-protects`,
+/// "No repository decides where an update comes from."
 #[test]
 fn neither_a_task_nor_an_address_without_encryption_updates_nook() {
     let machine = Machine::new();

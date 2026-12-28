@@ -1,4 +1,5 @@
 //! Tests of what a drop by a rule changes if it does not happen, and that it makes nobody wait.
+//! They protect `docs/terminal-ui/closed-pull-requests.md#when-nook-does-not-drop-the-task`.
 
 use tokio::time::timeout;
 

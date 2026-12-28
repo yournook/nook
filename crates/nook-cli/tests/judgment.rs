@@ -1,6 +1,8 @@
 //! Tests of how the signals, the decision of a person, a recheck, and a retry
 //! work together, through the binary and the daemon. The tests of each signal
-//! and of each command alone are in other files.
+//! and of each command alone are in other files. They protect
+//! `docs/task-model.md#the-rules-of-a-single-task` and
+//! `docs/security-model.md#what-nook-protects`, "The verdict belongs to the commit."
 
 mod common;
 

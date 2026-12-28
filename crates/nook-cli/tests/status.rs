@@ -901,6 +901,7 @@ fn a_database_that_cannot_be_read_stays_as_it_is_and_the_error_says_how_to_go_on
     assert!(fixture.stdout(&["status"]).contains("has no tasks"));
 }
 
+/// `docs/status-json.md#version` says which change of the JSON needs a new `version`.
 #[test]
 fn tasks_in_each_state_are_printed_as_text_and_json() {
     let fixture = Fixture::new();
@@ -1013,7 +1014,8 @@ fn the_documented_json_examples_are_the_real_output() {
             fixture.stdout(&["status", "--json"]),
             fixture.stdout(&["status", "1", "--json"]),
         ],
-        "update docs/status-json.md"
+        "update docs/status-json.md#all-tasks and docs/status-json.md#one-task, and see \
+         docs/status-json.md#version"
     );
 }
 
@@ -1040,7 +1042,10 @@ fn every_json_field_is_documented() {
 
     assert!(keys.contains("exit_code"), "{keys:?}");
     for key in keys {
-        assert!(JSON_DOCUMENT.contains(&format!("`{key}`")), "{key}");
+        assert!(
+            JSON_DOCUMENT.contains(&format!("`{key}`")),
+            "{key} is in an example of docs/status-json.md, and nothing says what it means"
+        );
     }
 }
 
@@ -1092,6 +1097,7 @@ fn a_failed_task_names_each_failed_check_and_its_logs() {
     assert_eq!(fs::read_to_string(log).expect("the log exists"), "broken\n");
 }
 
+/// Protects `docs/status-json.md#errors`.
 #[test]
 fn a_task_that_does_not_exist_is_an_error() {
     let fixture = Fixture::new();

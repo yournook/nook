@@ -1,5 +1,8 @@
 //! Detecting refs that change while an agent runs (#34), with shell scripts as
 //! fake agents that the scheduler runs in real repositories.
+//! They protect `docs/security-model.md#what-nook-protects`,
+//! "A changed branch or tag needs a person." and
+//! "Commits in another worktree do not need a person."
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;

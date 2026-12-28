@@ -1,5 +1,6 @@
 //! Tests of what `nook daemon run` does on startup with the tasks that an
 //! earlier daemon left active or queued, and what it leaves when it stops.
+//! Those of the active tasks protect `docs/resume.md#after-the-daemon-stopped-unexpectedly`.
 //!
 //! The tests write the tasks into the event store themselves, so that each is in
 //! exactly the state the test needs. The crash test runs
@@ -376,6 +377,7 @@ fn wait_for_states(store: &EventStore, expected: &[TaskState]) {
     });
 }
 
+/// Protects `docs/task-model.md#which-task-is-next`.
 #[test]
 fn queued_tasks_start_in_request_order_when_the_daemon_starts() {
     let home = TempHome::new();

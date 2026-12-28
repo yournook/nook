@@ -1,5 +1,6 @@
 //! Tests of trying the setup and the gates once with `nook init`, through the binary and the
-//! daemon that it starts.
+//! daemon that it starts. They protect `docs/security-model.md#what-nook-protects`,
+//! "The gates are tried only after you agreed."
 
 mod common;
 

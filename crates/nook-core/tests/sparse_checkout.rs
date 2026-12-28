@@ -1,4 +1,6 @@
 //! Tasks in a repository with a sparse checkout, from the agent until the worktree goes.
+//! The tests protect `docs/security-model.md#what-nook-protects`,
+//! "The verdict belongs to the commit."
 
 use std::fmt::Write as _;
 use std::fs;

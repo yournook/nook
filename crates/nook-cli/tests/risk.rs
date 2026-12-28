@@ -1,4 +1,6 @@
 //! Tests of `[[risk.rule]]`, through the binary and the daemon that it starts.
+//! They protect `docs/security-model.md#what-nook-protects`,
+//! "A change with high risk needs a person."
 
 mod common;
 

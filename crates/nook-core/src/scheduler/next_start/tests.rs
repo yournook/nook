@@ -1,4 +1,6 @@
 //! Nothing here waits until a start is due: each test starts what is planned itself.
+//! Those of the automatic retries protect `docs/resume.md#automatic-retries` and
+//! `docs/task-model.md#tasks-that-run-again`.
 
 use std::collections::HashMap;
 use std::fs;

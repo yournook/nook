@@ -88,6 +88,8 @@ impl Fixture {
     }
 }
 
+/// Protects `docs/security-model.md#what-nook-protects`,
+/// "What a task made goes with its worktree."
 #[test]
 fn a_dropped_task_keeps_its_branch_its_logs_and_the_note_in_each_state() {
     let changes = || FakeAgent::new().step(Step::Stdout("from the agent\n".to_owned()));

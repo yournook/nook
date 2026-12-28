@@ -284,6 +284,7 @@ fn the_logs_of_every_run_can_be_printed_after_a_retry() {
     assert_eq!(output.status.code(), Some(2), "a run needs a step");
 }
 
+/// Protects `docs/security-model.md#what-nook-protects`, "Output cannot control your terminal."
 #[test]
 fn a_terminal_shows_control_characters_escaped() {
     let agent = FakeAgent::new().write("added", "\tx\u{1b}[2J\n");

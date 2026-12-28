@@ -1,5 +1,6 @@
 //! What becomes of a task whose agent could read other projects, if a clone of them is not as it was
 //! (#566), with a shell script as a fake agent and whole runs of the scheduler.
+//! The tests protect `docs/terminal-ui/reach.md#if-another-repository-changed`.
 
 use std::path::Path;
 use std::sync::Arc;

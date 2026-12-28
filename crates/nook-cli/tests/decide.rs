@@ -191,6 +191,7 @@ fn a_rejection_needs_a_reason_that_says_something() {
     assert_eq!(fixture.state(1), "needs_review");
 }
 
+/// Protects `docs/security-model.md#what-nook-protects`, "The verdict belongs to the commit."
 #[test]
 fn a_commit_added_after_the_checks_stops_the_approval_but_not_the_rejection() {
     let fixture = Fixture::new();

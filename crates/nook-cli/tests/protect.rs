@@ -1,5 +1,7 @@
 //! Tests of `[[protect]]` and of changes to `nook.toml`, through the binary and
 //! the daemon that it starts.
+//!
+//! They protect `docs/security-model.md#what-nook-protects`, "Protected files need a person."
 
 mod common;
 
@@ -13,7 +15,7 @@ use serde_json::{Value, json};
 const SPECS: &str = "[[protect]]\npaths = [\"docs/spec/**\"]\nreason = \"people approve specs\"\n";
 
 /// The state and the signals of a task whose agent is `agent`, in a repository
-/// with `docs/spec/a.md` and `src/a.rs`. `project` and `home` are added to the
+/// with a spec in `docs/spec` and `src/a.rs`. `project` and `home` are added to the
 /// `nook.toml` of the repository and to `~/.nook/nook.toml`.
 fn run(agent: &FakeAgent, project: &str, home: &str) -> (Value, Value) {
     let dir = TempHome::new();

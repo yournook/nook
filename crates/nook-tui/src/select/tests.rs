@@ -554,6 +554,7 @@ fn an_agent_that_asked_for_the_mouse_gets_the_drag() {
     assert_eq!(typed, "\x1b[<0;1;1M\x1b[<32;9;1M\x1b[<0;9;1m");
 }
 
+/// Protects `docs/security-model.md#what-nook-protects`, "Output cannot control your terminal."
 #[test]
 fn an_agent_writes_the_clipboard_only_once_after_the_mouse_was_released_in_it() {
     let write = |text: &str| format!("\x1b]52;c;{}\x07", STANDARD.encode(text));

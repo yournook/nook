@@ -1,5 +1,6 @@
-//! Tests of the signals for Rust tests that were removed, ignored, or weakened,
-//! through the binary and the daemon.
+//! Tests of the signals for tests that were removed, ignored, or weakened,
+//! through the binary and the daemon. They protect
+//! `docs/security-model.md#what-nook-protects`, "A weakened test needs a person."
 
 mod common;
 

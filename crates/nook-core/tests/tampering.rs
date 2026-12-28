@@ -1,5 +1,7 @@
 //! An agent, or a test it wrote, that changes what Git reports must not get a
 //! verdict for a commit that holds something else than what the checks ran on.
+//! This protects `docs/security-model.md#what-nook-protects`,
+//! "The verdict belongs to the commit." and "Later tasks keep their Git settings."
 
 use std::fmt::Write as _;
 use std::fs;

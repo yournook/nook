@@ -60,6 +60,19 @@ The first sample of a request or a response of a feature needs its file in `crat
 
 The JSON of all samples of a feature is in `crates/nook-core/tests/golden/protocol/<feature>.jsonl`, with each field on a line of its own, so that Git can merge two features that add one to the same message. On the wire, a message is one line. `UPDATE_GOLDEN=1 cargo test -p nook-core --lib protocol::` writes it. A test fails if a request, a response, or an event has no sample.
 
+## Tests and the decisions that they protect
+
+**A test that protects a written rule names it,** in a comment or in the message of its failure. Whoever sees the test fail can then read what was decided, and tell whether the test or the code is wrong.
+
+- A rule in a document has the name `docs/task-model.md#change-the-table`: the path of a document in `docs/` from the root of the repository, and the heading as GitHub links to it. If the section is long, add the first words of the paragraph, such as `docs/security-model.md#what-nook-protects`, "Protected files need a person."
+- A rule that was decided only in an issue or a pull request has its number, such as `#123`. If a document has the rule too, name the document.
+- If most tests of a file protect the same rule, name it once, at the top of the file or at the helper that they share. If only some do, say there which ones, or name the rule at each of them.
+- Read the section first, and name it only if the test fails when the code breaks that rule. A wrong name is worse than none, because people and agents trust it. A test of a detail needs no name.
+
+`crates/nook-core/tests/decisions.rs` reads the files in `crates/`, except for itself and the golden ones, and fails if a name leads to no document in `docs/` or to no heading in it, so whoever renames a heading also changes the names. In a comment, a path such as `docs/a.md` is always one of this repository. No test checks the number of an issue.
+
+**A new check is shown to fail on a broken example** before anybody trusts it. A check is a lint, a test that reads the code, a step in CI, or a signal that makes a task need review. If the example can stay as a test, it stays, as in `decisions.rs`. If it cannot, such as for a setting of clippy, the pull request shows the example and the failure.
+
 ## Measuring size and speed
 
 `scripts/measure.py` counts the lines of code and tests, and measures the builds, the tests, the commands, and the memory of the daemon and the terminal UI. Run it on the commit before a change and on the commit after it, on the same machine and with nothing else running, and compare the two. `scripts/measure.py --help` lists what it can measure, so that you can run only the part that the change is about. For example, `scripts/measure.py phase3` measures the hook that an agent runs before and after each operation, the daemon while agents ask it and while it reads issues, how soon a task starts after the one that it waits for, and the proofs in Lean.

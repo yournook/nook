@@ -1,4 +1,6 @@
 //! Tests of the stop of the automatic retries, see [`crate::retry_stop`].
+//! They protect `docs/task-model.md#tasks-that-run-again` and
+//! `docs/terminal-ui/stopped-retries.md#retrying-one-task`.
 
 use super::*;
 use crate::config::RetryRule;

@@ -1,4 +1,5 @@
 //! Tests of `/nook retry`, a comment on a closed pull request that has the task done again.
+//! They protect `docs/terminal-ui/closed-pull-requests.md#do-the-task-again-with-a-comment`.
 
 use nook_test_support::SaidLater;
 

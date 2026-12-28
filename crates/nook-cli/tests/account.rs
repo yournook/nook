@@ -237,6 +237,7 @@ fn accounts_of_runs(details: &Value) -> Vec<Option<&str>> {
         .collect()
 }
 
+/// Protects `docs/security-model.md#what-nook-protects`, "Nook never reads a login."
 #[test]
 fn an_account_is_added_by_a_sign_in_in_a_home_of_its_own_and_nook_keeps_nothing_of_it() {
     let fixture = Fixture::new("");
@@ -688,6 +689,7 @@ fn a_project_whose_agent_is_a_script_of_the_user_is_named() {
     assert_eq!(fixture.json()["scripts"], scripts);
 }
 
+/// Protects `docs/security-model.md#what-nook-protects`, "Nook never reads a login."
 #[test]
 fn an_agent_cannot_change_the_accounts_nor_the_home_of_another_one() {
     let fixture = Fixture::new("");

@@ -1,4 +1,5 @@
 //! Tests of `nook project stop` and `nook project start`, through the binary and the daemon.
+//! They protect `docs/terminal-ui/projects.md#stopping`.
 
 mod common;
 

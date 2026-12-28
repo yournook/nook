@@ -72,7 +72,7 @@ Nook does not know a file again if it is outside of the repository, as a file in
 
 If there is a `.git` in or above the current directory, but Git fails there, Nook cannot tell whether the file was given before. The same is true if the file is in a worktree of the repository whose `.git` is broken. Nook then creates nothing, also with `--host`, and says why. Repair it, or use `--again` if you want all tasks as new ones. Nook then warns you that it will not know the file again.
 
-Git also fails for a moment while a worktree of the repository is made or removed, for example because a task starts. So Nook asks it again for about a second. If that does not help, but a worktree can still be half made or half removed because Nook is changing those of the project, it creates nothing, also with `--again`, and tells you to try again in a moment.
+Git also fails for a moment while a worktree of the repository is made or removed, for example because a task starts. So Nook looks again for about a second before it gives up, and it can help to try again in a moment.
 
 ## JSON
 

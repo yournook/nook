@@ -31,10 +31,6 @@ pub enum Error {
     /// does in a moment.
     #[error("the last run of task {id} still works in its worktree")]
     RunNotOver { id: crate::task::TaskId },
-    /// Something about the worktrees of a repository could not be found out, and trying again can
-    /// help, because somebody had the lock of its project, or one was removed meanwhile.
-    #[error("a worktree of the repository may be half made or half removed just now")]
-    WorktreesChange { source: Box<Self> },
     /// The checks of a task that has ended were to run again.
     #[error("{hold}, so the task was not rechecked; try again when that has changed")]
     HeldBack { hold: crate::hold::Hold },

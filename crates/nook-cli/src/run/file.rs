@@ -6,13 +6,13 @@ use std::collections::HashMap;
 use std::fs;
 use std::io::{self, IsTerminal, Write};
 use std::path::Path;
+use std::thread::sleep;
+use std::time::Duration;
 
 use anyhow::{Context, anyhow, bail};
 use nook_client::text::one_line;
 use nook_client::{self as client, Address};
-use nook_core::Error;
 use nook_core::file_plan::{GivenFile, Step};
-use nook_core::paths::NookDir;
 use nook_core::protocol::{Request, Response};
 use nook_core::scheduler::{Mistake, PlannedTask, RequestedTask};
 use nook_core::task::TaskId;
@@ -24,6 +24,10 @@ use super::said;
 use crate::status::{table, to_json};
 use crate::terminal::print;
 use crate::{Here, current_dir};
+
+/// How often Nook looks again where a file is, and the pause before each time.
+const TRIES: usize = 20;
+const POLL: Duration = Duration::from_millis(50);
 
 /// How the user wants the tasks of a file to be created.
 #[derive(Debug, Clone, Copy)]
@@ -66,20 +70,16 @@ pub(super) fn run(daemon: &Address, path: &Path, options: Options) -> anyhow::Re
         return Err(refusal("created no task", shown, file, Vec::new()));
     }
     let here = Here::open(daemon)?;
-    let path = match in_repository(path) {
+    let path = match look_again(|| in_repository(path), || sleep(POLL)) {
         Ok(path) => path,
-        // Also with `--again`, or Nook would never know the file again because of a short problem.
-        Err(why) if matches!(why.downcast_ref(), Some(Error::WorktreesChange { .. })) => bail!(
-            "created no task, because Nook cannot tell yet where {shown} is in the repository; try \
-             again in a moment: {why:#}"
-        ),
         Err(why) if options.again => {
             eprintln!("warning: Nook will not know {shown} again: {why:#}");
             None
         }
         Err(why) => bail!(
-            "created no task, because Nook cannot tell whether {shown} was given before; if you \
-             want all of its tasks as new ones, use `--again`: {why:#}"
+            "created no task, because Nook cannot tell whether {shown} was given before; if a \
+             task is just starting or being removed, try again in a moment, and if not, use \
+             `--again` to create all of its tasks as new ones: {why:#}"
         ),
     };
     let mut given = Given {
@@ -125,6 +125,21 @@ pub(super) fn run(daemon: &Address, path: &Path, options: Options) -> anyhow::Re
     print(&lines.collect::<String>())
 }
 
+/// What `look` finds, or its last error if it still fails after [`TRIES`] more times, with a `pause`
+/// before each. Git fails for a moment while a worktree of the repository is made or removed.
+fn look_again<T>(
+    look: impl Fn() -> anyhow::Result<T>,
+    mut pause: impl FnMut(),
+) -> anyhow::Result<T> {
+    for _ in 0..TRIES {
+        if let Ok(found) = look() {
+            return Ok(found);
+        }
+        pause();
+    }
+    look()
+}
+
 /// The path of the file at `path` from the root of its worktree, by which Nook finds its tasks
 /// again. `None` if that is no worktree of the repository of the current directory. It is the same
 /// in every worktree, and however the user wrote it.
@@ -149,8 +164,7 @@ fn in_repository(path: &Path) -> anyhow::Result<Option<String>> {
     } else {
         file.canonicalize().unwrap_or(file)
     };
-    // The repository here can be a project of this machine also if the daemon is on another one.
-    let root = worktree_around(&NookDir::from_home()?, &dir, &parent)?;
+    let root = worktree_around(&dir, &parent)?;
     let within = root.and_then(|root| Some(file.strip_prefix(root).ok()?.to_str()?.to_owned()));
     Ok(within)
 }
@@ -253,3 +267,6 @@ fn confirm(count: usize) -> anyhow::Result<bool> {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

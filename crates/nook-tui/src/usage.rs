@@ -297,7 +297,9 @@ fn width_of(all: &[(String, Vec<Part>)]) -> u16 {
 /// limit, then one that is near a limit, then the first.
 fn on_a_row(app: &App, width: u16) -> Vec<(String, Vec<Part>)> {
     let used = used(app);
-    let is_only_one = matches!(&used[..], [it] if !app.accounts.has_several(it.kind));
+    // Nobody knows whether agents that cannot tell their usage can work.
+    let is_only_one = app.accounts.without_usage.is_empty()
+        && matches!(&used[..], [it] if !app.accounts.has_several(it.kind));
     let says_something = |it: &&Used<'_>| !it.parts(app.clock, Detail::Both).is_empty();
     let shown: Vec<_> = used.iter().filter(says_something).collect();
     if shown.len() > 1 {
@@ -379,6 +381,9 @@ fn failure<'a>(title: &str, reason: &str, look: Look, room: usize) -> Vec<Line<'
 
 const UNAVAILABLE: &str = "usage unavailable";
 
+/// What the head of a kind says that cannot tell its usage.
+const NOT_KNOWN: &str = "Nook does not know its usage";
+
 impl Line<'_> {
     /// What the row is as a choice, if the keys can be on it.
     fn choice(&self) -> Option<Choice> {
@@ -453,10 +458,12 @@ fn lines(
             }
             let chosen = app.accounts.chosen(kind);
             let usage = usage_of(app, chosen);
-            all.push((
-                0,
-                Line::Head(kind, usage.map_or_default(|it| hint(it, app))),
-            ));
+            let hint = if kind.usage().is_none() {
+                NOT_KNOWN.to_owned()
+            } else {
+                usage.map_or_default(|it| hint(it, app))
+            };
+            all.push((0, Line::Head(kind, hint)));
             let details = usage.filter(|_| is_detailed(kind));
             let mut details =
                 details.map_or_default(|it| details_of(it, app.clock, look, room - own));
@@ -494,7 +501,7 @@ fn lines(
     let used = used(app);
     for it in used.iter().filter(|it| !app.accounts.has_several(it.kind)) {
         if let Some((_, until)) = &it.until {
-            let who = if used.len() == 1 {
+            let who = if used.len() == 1 && app.accounts.without_usage.is_empty() {
                 "No agent".to_owned()
             } else {
                 format!("No agent of {}", it.kind.title())

@@ -14,6 +14,7 @@ fn started(args: &[&str], home: Option<&str>) -> Result<Start, String> {
         args: &args,
         sandbox: None,
         environment: &BTreeMap::from_iter(home),
+        of_user: None,
         temporary: None,
         worktree: Path::new("/w"),
         // It can read them already, and `--add-dir` would let it write there.

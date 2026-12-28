@@ -12,7 +12,7 @@ Each item of `accounts`:
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `kind` | string | `claude-code` or `codex`. |
+| `kind` | string | `claude-code`, `codex`, or `opencode`. |
 | `name` | string | The name that the user gave the account, or `default`. It is unique within the kind and can change. |
 | `is_chosen` | boolean | Whether new agents use the account. One of each kind is chosen. |
 | `running` | number | How many agents work with the account now. |

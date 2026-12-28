@@ -28,6 +28,7 @@ fn started_and_asked(
         args: &args,
         sandbox: None,
         environment: &BTreeMap::new(),
+        of_user: None,
         temporary: None,
         worktree,
         reads: &[],

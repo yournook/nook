@@ -1582,7 +1582,8 @@ export default {
   (`core/src/plugin/hooks.ts:94-107`).
 - The user's shell commands (`POST /api/shell`, `session.shell`) get no tool hook
   and no permission check, only `shell.create.before`. **source**
-  (`server/src/handlers/shell.ts:18-36`). Not tried.
+  (`server/src/handlers/shell.ts:18-36`). That `shell.create.before` runs for
+  `POST /api/shell` was **tried** (section 4.10), the rest was not.
 
 ### 4.3 When a plugin fails
 
@@ -1732,6 +1733,76 @@ The hooks run in the server, the private one with `--standalone`. With 20
 commands, a hook that does nothing, and a hook that makes one HTTP request to a
 local server, gave no difference above the noise: about 20 ms per tool in each
 case. **tried**, one machine, a rough figure.
+
+### 4.10 More than one login
+
+Found on 2026-12-28. **Nobody had real logins of OpenCode for this.** What is marked
+**tried** used `opencode` 2.6.7 on macOS with an empty home, made-up keys, and a fake
+model server.
+
+- `opencode auth login [provider] [--method <id>]` adds a saved login, and the newest one
+  of a provider becomes active. `auth switch <provider> <label or ID>` chooses another
+  one, and `auth logout <provider> <label or ID>` removes one. **docs**
+  (https://opencode.ai/docs/cli/providers), source
+  (`cli/src/commands/handlers/auth/`). So there is no way to sign out of everything
+  without a question.
+- The choice is made for each provider and holds for the whole database: it is the column
+  `active` of the table `credential`. **source** (`core/src/credential.ts`). A switch
+  also changes what OpenCode uses in the terminal of the user. An option that chooses a
+  login for one run was **not found**.
+- The logins and the sessions are in one SQLite database,
+  `$XDG_DATA_HOME/opencode/opencode.db`. "`XDG_DATA_HOME`, the release channel, and
+  `OPENCODE_DB` can change it." **docs**.
+- **`OPENCODE_DB=<file>` moves only the database.** The configuration, the cache, the
+  state, and the log stay where they are. **tried**. Every command of the agent inherits
+  the variable, as it would inherit `XDG_DATA_HOME`, which other tools read too.
+- **A plugin can take it away from the commands,** with
+  `ctx.shell.hook("create.before", async (e) => { ... })`. `e` has `command`, `cwd`, `timeout`,
+  `shell`, and `env`, which is the whole environment of the command. After
+  `delete e.env.OPENCODE_DB`, or with `undefined`, the command had no such variable. With `""`,
+  it had an empty one, with which `opencode` did not start. The command stays as it is, so the
+  permissions of the user match as before. **tried**, with `opencode serve` and
+  `POST /api/shell`.
+- With `--standalone`, the same session ID in two databases was two conversations, and a
+  second run with the first database went on with its conversation. **tried**.
+- A saved login comes before a key in the environment, such as `ANTHROPIC_API_KEY`.
+  **docs**, source (`core/src/integration.ts`, `resolveConnections`).
+- `auth login --method key` asks for the key on a terminal, and refuses `--answer key=…`.
+  **tried**.
+- `opencode auth login openai --method key --standalone`, with an `OPENCODE_DB`, an
+  `XDG_STATE_HOME`, and an `XDG_DATA_HOME` of its own, asked for the key, said "Connected to
+  OpenAI", and ended with 0. The login was in the database of `OPENCODE_DB`. No server was
+  left, and no `service.json`. `opencode auth list --standalone` leaves none either.
+  **tried**.
+- Only ctrl+c leaves the question of `auth login`, and it ends with 130 then. Esc and an empty
+  Enter leave the question open. The database is there by then, without a login. So one that
+  ends with 0 has added a login. **tried**.
+- Without `--standalone`, `auth list` starts `opencode serve --service`, which writes
+  `$XDG_STATE_HOME/opencode/service.json`. **tried**.
+- `opencode service stop` ends with 0 also without a server, and with a `service.json` whose
+  server is gone. **It ends the process with the `pid` in that file, also if that is another
+  program by now.** **tried**.
+- `opencode --version` prints `opencode v2.6.7`. **tried**.
+- OpenCode 1 has one login for each provider, in `$XDG_DATA_HOME/opencode/auth.json`.
+  `OPENCODE_AUTH_CONTENT` replaces that file for one run, but then the login itself is in
+  the environment. **source**.
+- **A new database takes over the logins in that `auth.json`,** but only when it is made. One
+  that was made with an empty `XDG_DATA_HOME` had no login later either, when the file was in
+  sight again. **tried**.
+
+What Nook does with this: an account is a database of its own, named with `OPENCODE_DB`. A
+run has `--standalone`, so that no server with another database takes it. A sign-in has it
+too, so that no server is left. It also gets an `XDG_DATA_HOME` of its own, which is empty, so
+that the account does not get the old logins of the user, and an `XDG_STATE_HOME` of its own.
+No agent starts with an account whose database is not there, because it would make one.
+
+The commands of the agent do not get the `OPENCODE_DB` of the account, so a server in the
+background that one starts has the database of the user. The plugin of Nook does this in
+`shell.create.before`. If the user has set the variable, the commands get that value.
+
+**Not tried:** that a change of `e.env` also counts for a command of the model, for which the same
+hook runs (section 4.2); a server with a fixed port in the `service.json` of the user; and
+everything with a real login.
 
 ## 5. How herdr and Orca do it
 
@@ -1914,4 +1985,5 @@ These follow from the results above. They are not decisions of those issues.
   sandbox.
 - OpenCode: real answers of Anthropic and OpenAI at a limit, MCP tools, an answer
   to `permission.asked` from a plugin or the server, the interactive program of
-  2.6.7 (but see section 4.6 for resuming), and the shell commands of the user in 2.6.7.
+  2.6.7 (but see section 4.6 for resuming), the shell commands of the user in 2.6.7, and
+  several logins: what the end of section 4.10 names.

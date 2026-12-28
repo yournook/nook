@@ -83,6 +83,7 @@ fn the_temporary_files_of_the_task_are_open_but_not_their_mark() {
             conversation: Conversation::New("new"),
             before_end: None,
             is_lead: false,
+            of_user: None,
             temporary: Some(Temporary {
                 dir: &root.join("link/app/7"),
                 mark: ".mark",

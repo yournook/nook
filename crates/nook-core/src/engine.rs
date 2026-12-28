@@ -136,7 +136,7 @@ impl Engine {
             }
             Request::WatchUsage => {
                 // The client says also elsewhere than in the dialog which login new agents use.
-                s.look_again_at_accounts().await?;
+                s.look_again_at_accounts().await;
                 return Ok(Reply::Usage(self.meter.watch(s.accounts())));
             }
             Request::WatchProjects => return Ok(Reply::Projects(s.watch_projects())),
@@ -147,7 +147,7 @@ impl Engine {
             }
             Request::RefreshUsage => {
                 self.meter.refresh();
-                s.look_again_at_accounts().await?;
+                s.look_again_at_accounts().await;
                 Response::RefreshRequested
             }
             Request::ListAccounts => Response::Accounts(s.list_accounts().await?),

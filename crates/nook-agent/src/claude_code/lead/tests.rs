@@ -32,6 +32,7 @@ impl Programs {
             args: &["--settings".to_owned(), own.to_string()],
             sandbox: Some(&sandbox),
             environment: &BTreeMap::from([("PATH".into(), self.0.clone().into())]),
+            of_user: None,
             temporary: None,
             worktree: "/copy".as_ref(),
             reads: &["/copy"],

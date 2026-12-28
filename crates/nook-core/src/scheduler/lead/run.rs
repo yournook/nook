@@ -5,7 +5,7 @@
 
 use std::collections::BTreeMap;
 use std::convert::Infallible;
-use std::ffi::OsStr;
+use std::ffi::{OsStr, OsString};
 use std::fs::{self, File};
 use std::path::{Path, PathBuf};
 use std::process::ExitStatus;
@@ -113,6 +113,24 @@ struct Ended {
     left: Option<String>,
 }
 
+/// What the environment of a lead is made of.
+struct Variables {
+    project: Environment,
+    account: BTreeMap<String, String>,
+    /// See [`StartContext::of_user`].
+    of_user: Option<BTreeMap<OsString, OsString>>,
+}
+
+impl Variables {
+    fn new(project: Environment, account: &InUse) -> Self {
+        Self {
+            project,
+            account: account.variables.clone(),
+            of_user: account.of_user().cloned(),
+        }
+    }
+}
+
 impl Scheduler {
     /// Runs the program of the lead of `project` from its start until everything about its end is
     /// recorded. `tell` gets the lead once it runs, or why it does not.
@@ -174,11 +192,11 @@ impl Scheduler {
         };
         let logs = self.logs_of(project, &plan.record);
         let (name, shown) = (project.clone(), terminal.clone());
-        let (used, variables) = (account.used.clone(), account.variables.clone());
+        let (used, variables) = (account.used.clone(), Variables::new(environment, &account));
         let prepared = self.blocking(move |this| {
             let mut plan = plan;
             talk_of(&mut plan.record).account = used;
-            this.prepare_lead(&name, plan, (environment, &variables), shown)
+            this.prepare_lead(&name, plan, variables, shown)
         });
         let Prepared {
             command,
@@ -353,13 +371,13 @@ impl Scheduler {
         })
     }
 
-    /// Makes everything ready that the program needs. It gets the environment of its project with the
-    /// `variables` of its account.
+    /// Makes everything ready that the program needs. It gets the environment of its project with
+    /// that of its account.
     fn prepare_lead(
         &self,
         name: &ProjectName,
         plan: Plan,
-        (of_project, variables): (Environment, &BTreeMap<String, String>),
+        variables: Variables,
         terminal: Terminal,
     ) -> Result<Prepared, Error> {
         let Plan {
@@ -373,13 +391,12 @@ impl Scheduler {
         // Before the program starts, so that a failure leaves none.
         let boot_id =
             boot_id().map_err(|source| Error::failed("could not read the boot ID", source))?;
-        let logs = self.logs_of(name, &record);
-        let hooks = self.hooks();
+        let (logs, hooks) = (self.logs_of(name, &record), self.hooks());
         // The rules of the agent need its path without links.
         let copy = self.0.nook.lead_copy(name);
         let copy = fs::canonicalize(&copy).map_err(|error| file_error(&copy, &error))?;
         let path = copy.to_str().ok_or_else(|| Error::non_utf8_path(&copy))?;
-        let environment = of_project.with_overrides(variables);
+        let environment = variables.project.with_overrides(&variables.account);
         let environment = environment.with_overrides(&ceiling(&environment, &copy)?);
         let talk = talk_of(&mut record);
         let config_of_git = self.0.nook.lead_git_config(name, talk.number);
@@ -411,6 +428,7 @@ impl Scheduler {
             args: agent.interactive_args()?,
             sandbox: Some(&sandbox),
             environment: environment.variables(),
+            of_user: variables.of_user.as_ref(),
             temporary: None,
             worktree: &copy,
             reads: &[path],
@@ -458,7 +476,7 @@ impl Scheduler {
             resumed: conversation.map(|conversation| Resumed {
                 conversation,
                 agent,
-                environment: of_project,
+                environment: variables.project,
                 logs,
                 earlier: length_of(&log),
             }),

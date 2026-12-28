@@ -95,5 +95,5 @@ D click: form Some(Act(Recheck, TaskId(18)))
   wheel: 
 E click: form Some(Act(Drop, TaskId(18)))
   wheel: 
-F click: usage true
+F click: usage true; asks for ["RefreshUsage"]
   wheel: 

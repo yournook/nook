@@ -18,6 +18,7 @@ fn start(args: &[&str], conversation: Conversation<'_>) -> Result<Start, String>
         args: &owned(args),
         sandbox: None,
         environment: &BTreeMap::from([("HOME".into(), "/home/me".into())]),
+        of_user: None,
         temporary: None,
         worktree: "/w".as_ref(),
         reads: &[],

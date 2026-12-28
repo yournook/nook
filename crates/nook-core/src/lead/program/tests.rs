@@ -43,8 +43,10 @@ enum Then {
     Hears(Said),
     /// A client sends this in one go.
     Types(&'static str),
-    /// Its screen moves.
+    /// Its screen moves once.
     Prints,
+    /// Its screen moves as it does while the lead works.
+    Works,
     /// So many seconds pass while the machine does not sleep.
     Passes(u64),
     /// The machine has slept for a day.
@@ -56,7 +58,7 @@ enum Then {
 #[tokio::test(start_paused = true)]
 async fn a_program_in_a_turn_goes_on_until_its_hook_says_the_end_or_nothing_happens_for_an_hour() {
     use InTurn::{No, Unclear, Yes};
-    use Then::{Hears, Passes, Prints, Types, Wakes};
+    use Then::{Hears, Passes, Prints, Types, Wakes, Works};
     let prompted = || Hears(Said::Prompted);
     let table = [
         // Whatever comes only in a turn begins one, also without a message.
@@ -78,64 +80,27 @@ async fn a_program_in_a_turn_goes_on_until_its_hook_says_the_end_or_nothing_happ
         (vec![prompted(), Hears(QUESTION), Passes(3600)], Unclear),
         (vec![prompted(), Hears(choice()), Passes(3599)], Yes),
         (vec![prompted(), Hears(ENDS), Passes(3600)], No),
-        // A hook, the screen, and a key each begin the hour anew.
+        // A hook, a screen that works, and a key each begin the hour anew.
         (
             vec![prompted(), Passes(3599), Hears(NOTICE), Passes(3599)],
             Yes,
         ),
-        (vec![prompted(), Passes(3599), Prints, Passes(3599)], Yes),
+        (vec![prompted(), Passes(3599), Works, Passes(3599)], Yes),
         (
             vec![prompted(), Passes(3599), Types("a"), Passes(3599)],
             Yes,
         ),
+        // A clock on the screen and what a terminal sends on its own do not.
+        (vec![prompted(), Passes(3599), Prints, Passes(1)], Unclear),
+        (
+            vec![prompted(), Passes(3599), Types("\x1b[O"), Passes(1)],
+            Unclear,
+        ),
         // The time in which the machine sleeps does not count.
         (vec![prompted(), Wakes], Yes),
-        (vec![prompted(), Types("\x1b"), Wakes], Yes),
-        // A single key that breaks it off, and then a screen that rests for ten seconds.
-        (vec![prompted(), Types("\x1b"), Passes(9)], Yes),
-        (vec![prompted(), Types("\x1b"), Passes(10)], No),
-        (vec![prompted(), Types("\x03"), Passes(10)], No),
-        (vec![prompted(), Types("\x1b[27u"), Passes(10)], No),
-        (vec![prompted(), Types("\x1b[99;5u"), Passes(10)], No),
-        (
-            vec![prompted(), Types("\x1b"), Passes(9), Prints, Passes(9)],
-            Yes,
-        ),
-        (
-            vec![prompted(), Types("\x1b"), Passes(9), Prints, Passes(10)],
-            No,
-        ),
-        // It stays over while the person writes the next message.
-        (vec![prompted(), Types("\x1b"), Passes(10), Prints], No),
-        (vec![prompted(), Types("\x1b"), Passes(10), Types("a")], No),
-        // What is not such a key costs an hour of waiting.
-        (vec![prompted(), Types("\x1b\x1b"), Passes(10)], Yes),
-        (vec![prompted(), Types("\x1b[A"), Passes(10)], Yes),
-        (vec![prompted(), Types("3"), Passes(3599)], Yes),
-        (vec![prompted(), Types("\r"), Passes(3599)], Yes),
-        // An arrow key whose bytes come in two parts, and what a terminal sends on its own.
-        (
-            vec![prompted(), Types("\x1b"), Types("[A"), Passes(3599)],
-            Yes,
-        ),
-        (
-            vec![prompted(), Types("\x1b"), Types("\x1b[O"), Passes(10)],
-            No,
-        ),
-        // A hook can be on its way when the person presses the key, and opens the turn again.
-        (
-            vec![prompted(), Types("\x1b"), Hears(ended()), Passes(3599)],
-            Yes,
-        ),
-        (
-            vec![prompted(), Types("\x1b"), Passes(10), Hears(QUESTION)],
-            Yes,
-        ),
-        (vec![prompted(), Types("\x1b"), Passes(10), prompted()], Yes),
-        (
-            vec![prompted(), Types("\x1b"), Passes(10), Hears(NOTICE)],
-            No,
-        ),
+        // No key ends it. With the keys of vim, Esc does not break anything off.
+        (vec![prompted(), Types("\x1b"), Passes(3599)], Yes),
+        (vec![prompted(), Types("\x03"), Passes(3599)], Yes),
         // Its hook was never heard, so only the screen tells.
         (vec![Types("go\r")], Yes),
         (vec![Prints, Wakes], No),
@@ -148,6 +113,11 @@ async fn a_program_in_a_turn_goes_on_until_its_hook_says_the_end_or_nothing_happ
                 Hears(said) => drop(it.hears(said.clone()).unwrap()),
                 Types(keys) => watch.in_session(|session, now| session.typed(keys.as_bytes(), now)),
                 Prints => watch.in_session(Session::printed),
+                Works => watch.in_session(|session, now| {
+                    for time in (0..=2_500).step_by(100) {
+                        session.printed(now + Duration::from_millis(time));
+                    }
+                }),
                 Passes(seconds) => advance(Duration::from_secs(*seconds)).await,
                 Wakes => watch.in_session(|session, now| {
                     session.sleeps_until(now, Duration::from_hours(24));
@@ -171,8 +141,9 @@ fn a_message_that_comes_in_a_turn_is_known_as_that() {
     assert!(worked(Said::Prompted));
     assert!(worked(ENDS));
     assert!(!worked(Said::Prompted));
-    // Its hook says nothing of that.
+    // Its hook can say nothing of the end. The screen is enough here, and not to end the program.
     it.rests();
+    assert_eq!(it.program.in_turn(), InTurn::Yes);
     assert!(!worked(Said::Prompted));
     assert!(worked(Said::Prompted));
 }

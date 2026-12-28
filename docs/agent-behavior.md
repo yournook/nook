@@ -826,15 +826,13 @@ What else was seen. **tried**:
   `.git/objects/info/commit-graphs`, and `.claude/.cc-writes`. The set differs from start to start.
   So a directory without a file in it is no change for Nook, and stays where it is.
 - After `ctrl+g q` and `nook lead`, the same screen is there again.
-- After Esc in a turn, `nook lead status` says `working`, and `waiting` 11 seconds later. No `Stop`
-  hook tells of that, so Nook looks at the key and at the screen.
 - After `kill -9` of the daemon, the next one ends the program and says so. The lead goes on in the
   same conversation and remembers it. `nook lead clear`, `log`, and `list`, and the removal of the
   project leave no process and no copy.
 
 - With a question for a permission, the hook `PermissionRequest` comes at once, and `Notification` 6
   to 7 seconds later, with `"notification_type": "permission_prompt"` and the message "Claude needs
-  your permission". After Esc on the question, no further hook came. So Nook registers
+  your permission". Nook registers
   `Notification`, whose answer decides nothing, and takes only this type for a question.
 - `AskUserQuestion`, a question with several answers to choose from, sends no such notification. Nook
   sees its `PreToolUse`.
@@ -844,15 +842,29 @@ What else was seen. **tried**:
 
 **The hooks decide whether the lead is in a turn,** and so whether Nook may end its program. A turn
 begins with every hook that comes only in one: `UserPromptSubmit`, `PreToolUse`, `PostToolUse`,
-`PostToolUseFailure`, and the notification for a permission. It ends with `Stop` or `StopFailure`. No
-hook came after Esc or "No". So a single Esc or ctrl+c, after which the screen rests for 10 seconds,
-ends it too, and after one hour without a hook, a movement, or a key, Nook may end the program all the
-same. What the screen looks like decides only what `nook lead status` shows.
+`PostToolUseFailure`, and the notification for a permission. It ends with `Stop`, `StopFailure`, or
+`Interrupt`. After one hour without a hook, a screen that shows work, or a key, Nook may end the program
+all the same. What the screen looks like decides only what `nook lead status` shows, and together with
+the hooks whether the copy is brought up to date before a message.
+
+**`Interrupt` comes at once when a person has ended a turn.** **tried** with 2.1.358 on
+macOS, each time without a `Stop` and without another hook after it:
+
+| What the person did | `source` | `reason` |
+|---|---|---|
+| Esc while Claude wrote an answer | `user` | `stop` |
+| Esc while a command ran | `user` | `stop` |
+| "No" to a question for a permission, with its number | `user` | `permission_denied` |
+| Esc on that question | `user` | `permission_denied` |
+
+It exists from 2.1.335 on, and does not come while Claude Code exits (**docs**). The keys tell less: with
+the keys of vim (`editorMode`), the first Esc only leaves the insert mode, and the answer goes on
+(**tried**). `/clear` sends `SessionStart` with the `source` `clear` and a new session ID.
 
 **Not tried** is `StopFailure`. The docs say that it comes in place of `Stop` if a turn ends with an
 error. Without it, such a turn holds up an update for one hour. One with an `agent_id` is of a
 subagent and does not end the turn of the lead. Not tried either are other types of
-`Notification`, and the hook `Interrupt` that the docs list.
+`Notification`.
 
 ## 2. Codex
 
@@ -1972,7 +1984,7 @@ These follow from the results above. They are not decisions of those issues.
   a round trip to the daemon from inside of it. Section 1.8 has the time outside.
 - Claude Code and other repositories: what the end of section 1.12 names.
 - Claude Code as the lead of a project: Linux; Edit, Write, and NotebookEdit by themselves;
-  other notifications than for a permission; the hooks `StopFailure` and `Interrupt`; a hook that
+  other notifications than for a permission; the hook `StopFailure`; a hook that
   fails, and its exit code 2; and whether a memory is written. See section 1.13.
 - Codex and other repositories: only that a command in the sandbox reads and cannot
   write outside of the working directory (section 2.8), not a patch there that the hook

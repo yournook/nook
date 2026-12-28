@@ -109,39 +109,6 @@ fn an_agent_that_says_that_it_got_a_message_does_not_wait() {
     session.got_message(at(20_000));
     assert!(!session.seems_to_ask());
     assert!(!waits(&session, 29_900));
-
-    // The user can have broken it off before it says so.
-    session.typed(b"go\r", at(30_000));
-    session.typed(b"\x1b", at(30_100));
-    session.got_message(at(30_200));
-    assert!(!waits(&session, 40_100));
-    assert!(waits(&session, 40_200));
-}
-
-/// It can be broken off before its screen has shown how it looks while it works.
-#[test]
-fn an_agent_that_was_broken_off_waits_once_it_is_quiet() {
-    for (key, waits) in [
-        ("\x1b", true),
-        ("\x03", true),
-        ("\x1b[27u", true),
-        ("\x1b[99;5u", true),
-        ("\x1b[A", false),
-        ("a", false),
-    ] {
-        let mut session = Session::new(at(0), false);
-        session.typed(b"go\r", at(20_000));
-        session.printed(at(20_100));
-        session.typed(key.as_bytes(), at(21_000));
-        assert!(!session.activity(at(30_000)).waits_for_user, "{key:?}");
-        assert_eq!(
-            session.activity(at(30_100)).waits_for_user,
-            waits,
-            "{key:?}"
-        );
-        session.typed(b"and\r", at(40_000));
-        assert!(!session.activity(at(90_000)).waits_for_user, "{key:?}");
-    }
 }
 
 #[test]
@@ -162,10 +129,10 @@ fn a_question_is_open_until_a_key_or_the_agent_or_its_screen_shows_that_it_is_ov
     assert!(!session.seems_to_ask());
 
     for (key, is_over) in [
-        ("\x1b", true),
-        ("\x03", true),
         ("\r", true),
         ("go on\r", true),
+        // Its hook says so if this ends the question.
+        ("\x1b", false),
         ("\x1b[B", false),
         ("a", false),
     ] {
@@ -183,24 +150,6 @@ fn a_question_is_open_until_a_key_or_the_agent_or_its_screen_shows_that_it_is_ov
             }
             assert_eq!(session.seems_to_ask(), !is_over, "{start} {time}");
         }
-    }
-}
-
-/// Such as if Esc has closed only a menu, or a part of a question that is still open.
-#[test]
-fn a_turn_that_seemed_to_be_broken_off_goes_on_if_the_screen_works_again() {
-    for (until, is_broken_off) in [(21_900, true), (22_000, false)] {
-        let mut session = Session::new(at(0), false);
-        session.typed(b"\x1b", at(1_000));
-        assert!(!session.is_broken_off());
-        session.passes(Duration::from_secs(10));
-        assert!(session.is_broken_off());
-        for now in (20_000..=until).step_by(100) {
-            session.printed(at(now));
-        }
-        // Not only because it has moved just now.
-        session.passes(Duration::from_secs(10));
-        assert_eq!(session.is_broken_off(), is_broken_off, "{until}");
     }
 }
 

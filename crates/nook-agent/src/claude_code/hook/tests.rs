@@ -208,6 +208,7 @@ fn every_event_says_which_conversation_and_which_operation_it_is_about() {
         ("PostToolUseFailure", ended(OperationEnd::Failed)),
         ("Stop", Said::Ends { last_message: None }),
         ("StopFailure", Said::Ends { last_message: None }),
+        ("Interrupt", Said::Ends { last_message: None }),
     ] {
         let input = json!({
             "session_id": "s", "transcript_path": "/t/s.jsonl", "cwd": "/w",

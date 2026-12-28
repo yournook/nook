@@ -55,12 +55,11 @@ impl Played {
         }
     }
 
-    /// The person has pressed Esc, and its screen has rested since.
+    /// Its screen rests, and has done so for a while.
     pub(super) fn rests(&self) {
         self.terminal.watch.in_session(|session, now| {
             let time = Duration::from_mins(1);
             *session = Session::new(now - time, false);
-            session.typed(b"\x1b", now - time);
             session.passes(time);
         });
     }

@@ -83,7 +83,9 @@ impl State {
 pub(crate) struct Heard {
     /// Whether it said something new about its conversation, which has to be recorded.
     pub(crate) is_news: bool,
-    /// Whether the program was [in a turn](InTurn::Yes) right before it said that.
+    /// Whether the program seemed to work right before it said that: its hook told of a turn that has
+    /// not ended, and its screen did not rest. This may be wrong, so it must not decide whether the
+    /// program ends.
     pub(crate) worked: bool,
 }
 
@@ -127,7 +129,8 @@ impl Program {
         }
         let is_news = state.take_conversation(message);
         // Before the first word of its hook, nobody has told of a turn.
-        let worked = state.is_heard && in_turn(self.look(&state).0) == InTurn::Yes;
+        let facts = self.look(&state).0;
+        let worked = state.is_heard && in_turn(facts) == InTurn::Yes && !facts.rests;
         let turn = match &message.said {
             // A turn can begin without a message, such as when a job of the program ends. So whatever
             // comes only in a turn begins one.
@@ -147,7 +150,7 @@ impl Program {
         state.has_message |= message.said == Said::Prompted;
         state.is_answered |= turn == Some(false) && state.clients == 0;
         self.terminal.watch.in_session(|session, now| {
-            session.heard(turn == Some(true));
+            session.heard();
             match &message.said {
                 Said::Notifies { needs_answer: true } => session.asks(),
                 Said::Asks { operation, .. } if operation.asks_user() => session.asks(),
@@ -202,13 +205,11 @@ impl Program {
         let mut facts = Facts {
             is_heard: state.is_heard,
             began: state.began,
-            is_broken_off: false,
             quiet: Duration::ZERO,
             rests: false,
         };
         let mut asks = false;
         self.terminal.watch.in_session(|session, now| {
-            facts.is_broken_off = session.is_broken_off();
             facts.quiet = session.quiet();
             let activity = session.activity(now);
             // A turn can fail before the screen has shown how it looks while the lead works, and its

@@ -20,7 +20,7 @@ use tokio::time::Instant;
 
 use crate::event::unix_millis;
 use crate::task_log::{self, LogFiles, Step};
-use crate::turn::{WAITS_AFTER, Waiting};
+use crate::turn::Waiting;
 
 /// How often a subscription looks for what is new.
 pub(crate) const INTERVAL: Duration = Duration::from_secs(1);
@@ -34,10 +34,6 @@ const FAREWELLS: [&[u8]; 4] = [b"/exit", b"/quit", b"exit", b"quit"];
 
 const ENTER: u8 = b'\r';
 const ESCAPE: u8 = 0x1b;
-
-/// What Esc and ctrl+c send, each alone. In the second way, a terminal sends them that tells an agent
-/// of every key. There are more ways, and nothing is lost if one of them is not known here.
-const BREAKS: [&[u8]; 4] = [b"\x1b", b"\x03", b"\x1b[27u", b"\x1b[99;5u"];
 
 /// What the agent or the gate that runs is doing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -170,15 +166,13 @@ pub(crate) struct Session {
     /// Whether the agent has said that it needs the answer to a question, and nothing has shown since
     /// that this is over.
     asks: bool,
-    /// When the agent last said or printed something, or a client sent something.
+    /// When the agent last said something, its screen last showed that it works, or the user last
+    /// pressed a key.
     ///
     /// The clock of an [`Instant`] stands still while the machine sleeps: it is `CLOCK_MONOTONIC` on
     /// Linux and `CLOCK_UPTIME_RAW` on macOS. A `SystemTime` goes on, so that everything would have
     /// rested for long right after the machine wakes.
     stirred_at: Instant,
-    /// Since when the screen has rested after the user has broken off what the agent did. Before
-    /// [`WAITS_AFTER`] is over, each output moves it.
-    broken_off_at: Option<Instant>,
 }
 
 impl Session {
@@ -190,30 +184,19 @@ impl Session {
             typed: Typed::default(),
             asks: false,
             stirred_at: Instant::now(),
-            broken_off_at: None,
         }
     }
 
-    /// Takes in that the agent has said something, whatever it is. If that shows that it is
-    /// `in_turn`, the user has not broken that turn off.
-    pub(crate) fn heard(&mut self, in_turn: bool) {
+    /// Takes in that the agent has said something, whatever it is.
+    pub(crate) fn heard(&mut self) {
         self.stirred_at = Instant::now();
-        if in_turn {
-            self.broken_off_at = None;
-        }
     }
 
-    /// For how long the agent has said and printed nothing, and no client has sent anything. The time
-    /// in which the machine slept does not count.
+    /// For how long the agent has said nothing, its screen has shown no work, and the user has pressed
+    /// no key. A clock on the screen that moves once in a while is no work. The time in which the
+    /// machine slept does not count.
     pub(crate) fn quiet(&self) -> Duration {
         self.stirred_at.elapsed()
-    }
-
-    /// Whether the user has broken off what the agent did: with a single Esc or ctrl+c, after which
-    /// the screen rested for [`WAITS_AFTER`]. This does not find every way to do that.
-    pub(crate) fn is_broken_off(&self) -> bool {
-        let since = self.broken_off_at;
-        since.is_some_and(|since| since.elapsed() >= WAITS_AFTER)
     }
 
     /// Takes in that the agent has said that it needs the answer to a question.
@@ -234,8 +217,7 @@ impl Session {
     }
 
     /// Takes in that the agent has said that it just got a message. Some terminals send Enter as
-    /// something else, so this can be the first sign that it works. If the user has broken that off
-    /// by now, it waits as soon as it is quiet.
+    /// something else, so this can be the first sign that it works.
     pub(crate) fn got_message(&mut self, now: SystemTime) {
         self.goes_on();
         self.waiting.told(now, false);
@@ -256,17 +238,9 @@ impl Session {
 
     pub(crate) fn printed(&mut self, now: SystemTime) {
         self.last_output = Some(now);
-        let works = self.waiting.printed(now);
-        if works {
+        if self.waiting.printed(now) {
             self.asks = false;
-        }
-        self.stirred_at = Instant::now();
-        if !self.is_broken_off() {
-            // It has not rested for long enough yet.
-            self.broken_off_at = self.broken_off_at.map(|_| self.stirred_at);
-        } else if works {
-            // The key has broken off something else, such as a dialog.
-            self.broken_off_at = None;
+            self.stirred_at = Instant::now();
         }
     }
 
@@ -277,21 +251,13 @@ impl Session {
     /// Takes in `bytes` that a client sent for the agent.
     pub(crate) fn typed(&mut self, bytes: &[u8], now: SystemTime) {
         let is_message = self.typed.take(bytes);
-        let breaks_off = BREAKS.contains(&bytes);
-        self.stirred_at = Instant::now();
-        if breaks_off {
-            self.broken_off_at = Some(self.stirred_at);
-        } else if !self.is_broken_off() && !is_from_terminal(bytes) {
-            // What looked like Esc can be the first byte of another key.
-            self.broken_off_at = None;
+        if !is_from_terminal(bytes) {
+            self.stirred_at = Instant::now();
         }
         // An escape sequence can have the byte of Enter in it, but does not send.
         if bytes.contains(&ENTER) && !bytes.starts_with(&[ESCAPE]) {
             self.waiting.told(now, is_message);
-            // It answers a question too. An agent says nothing after a no.
-            self.asks = false;
-        } else if breaks_off {
-            self.waiting.broken_off(now);
+            // It answers a question too.
             self.asks = false;
         } else {
             self.waiting.stirred(now);
@@ -302,9 +268,6 @@ impl Session {
     #[cfg(test)]
     pub(crate) fn passes(&mut self, time: Duration) {
         self.stirred_at -= time;
-        if let Some(at) = &mut self.broken_off_at {
-            *at -= time;
-        }
     }
 
     /// Goes on as if the agent had printed something last right before the machine slept for `time`

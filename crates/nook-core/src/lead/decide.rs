@@ -80,24 +80,19 @@ pub(crate) fn next_number(last: u32, free: u32) -> u32 {
 }
 
 /// How long nothing happens before the program of a lead may be ended although its hook has not said
-/// that the turn is over. Claude Code says nothing of a turn that a person breaks off or that ends at
-/// a limit, and an update must not wait for that for ever.
+/// that the turn is over. That can be missed: Claude Code before 2.1.335 says nothing of a turn that a
+/// person breaks off, and no version says that a hook of the person has refused a message. An update
+/// must not wait for that for ever.
 const TURN_LIMIT: Duration = Duration::from_hours(1);
 
 /// What tells whether the program of a lead is in the middle of a turn, and what a person sees of it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[expect(
-    clippy::struct_excessive_bools,
-    reason = "each is a fact of its own that the hook, a key, or the screen tells"
-)]
 pub(crate) struct Facts {
     /// Whether it has said anything through its hook.
     pub(crate) is_heard: bool,
     /// Whether its hook said that a turn began and not that it ended.
     pub(crate) began: bool,
-    /// Whether the person has [broken that turn off](crate::activity::Session::is_broken_off).
-    pub(crate) is_broken_off: bool,
-    /// For how long its hook has said nothing, its screen has not moved, and nobody pressed a key.
+    /// For how long its hook has said nothing, its screen has shown no work, and nobody pressed a key.
     pub(crate) quiet: Duration,
     /// Whether its screen looks like that of one that waits for the user. That can be wrong.
     pub(crate) rests: bool,
@@ -119,15 +114,10 @@ pub(crate) fn in_turn(facts: Facts) -> InTurn {
     let Facts {
         is_heard,
         began,
-        is_broken_off,
         quiet,
         rests,
     } = facts;
-    let is_over = if is_heard {
-        !began || is_broken_off
-    } else {
-        rests
-    };
+    let is_over = if is_heard { !began } else { rests };
     if is_over {
         InTurn::No
     } else if is_heard && quiet >= TURN_LIMIT {

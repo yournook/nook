@@ -58,9 +58,9 @@ const MESSAGE_LIMIT: usize = 128 * 1024;
 /// The events that only tell Nook something. The agent goes on if their hook fails.
 const REPORTS: [&str; 3] = ["SessionStart", "PostToolUse", "PostToolUseFailure"];
 
-/// Others, which only a lead has. `StopFailure` comes in place of `Stop`, and a version that does not
-/// know it goes on without it.
-const REPORTS_OF_LEAD: [&str; 2] = ["Notification", "StopFailure"];
+/// Others, which only a lead has. The last two come in place of `Stop`. A version that does not know
+/// one of them goes on without it.
+const REPORTS_OF_LEAD: [&str; 3] = ["Notification", "StopFailure", "Interrupt"];
 
 /// The type of the notification that Claude Code waits for a permission in the middle of a turn. It
 /// comes some seconds after the question. Of no other type it is proven that it means that.
@@ -212,6 +212,9 @@ enum HookEvent {
         #[serde(default)]
         agent_id: Value,
     },
+    /// The turn is over because somebody broke it off, or said no to a question for a permission. It
+    /// comes only for the agent itself.
+    Interrupt,
 }
 
 #[derive(Debug, Deserialize)]
@@ -244,6 +247,7 @@ fn read(input: &[u8]) -> Result<Message, String> {
             last_message: { message.as_str() }
                 .map(|message| last_bytes(message, MESSAGE_LIMIT).0.to_owned()),
         },
+        HookEvent::Interrupt => Said::Ends { last_message: None },
         HookEvent::StopFailure { agent_id } if agent_id.is_null() => {
             Said::Ends { last_message: None }
         }

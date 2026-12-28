@@ -149,12 +149,14 @@ fn only_a_lead_tells_of_its_notifications_and_of_a_turn_that_failed() {
     let hook = json!({ "type": "command", "command": command, "timeout": 10 });
     assert_eq!(hooks(true), json!([1, { "hooks": [hook] }]));
 
-    let failure = |is_lead| {
-        let settings = programs.started(&json!({}), is_lead).unwrap().1;
-        settings["hooks"]["StopFailure"].clone()
-    };
-    assert_eq!(failure(false), Value::Null);
-    assert_eq!(failure(true), json!([{ "hooks": [hook] }]));
+    for event in ["StopFailure", "Interrupt"] {
+        let added = |is_lead| {
+            let settings = programs.started(&json!({}), is_lead).unwrap().1;
+            settings["hooks"][event].clone()
+        };
+        assert_eq!(added(false), Value::Null, "{event}");
+        assert_eq!(added(true), json!([{ "hooks": [hook] }]), "{event}");
+    }
 }
 
 #[test]

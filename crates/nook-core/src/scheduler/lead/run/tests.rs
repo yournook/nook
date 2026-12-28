@@ -237,6 +237,13 @@ async fn a_program_that_was_heard_has_not_lost_its_conversation_whatever_it_prin
     it.until_over().await;
     let (lead, run) = it.start().await;
     assert_eq!(lead.conversation, 1);
+    assert_eq!(run.option("--resume"), Some(session.clone()));
+
+    // Nor one that was not, if it fails for another reason.
+    run.begins("echo 'The disk is full'; exit 1");
+    it.until_over().await;
+    let (lead, run) = it.start().await;
+    assert_eq!(lead.conversation, 1);
     assert_eq!(run.option("--resume"), Some(session));
 }
 

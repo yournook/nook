@@ -968,6 +968,7 @@ async fn lost(
         environment,
         talks,
         run.logs,
+        0,
     )
     .await
 }

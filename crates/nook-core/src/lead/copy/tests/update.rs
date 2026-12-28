@@ -200,6 +200,19 @@ fn what_an_attempt_has_left_does_not_come_into_the_next_one() {
 }
 
 #[test]
+fn whether_the_copy_borrows_from_a_repository_as_it_is_now_is_known() {
+    let fixture = Fixture::at_one();
+    let copy = fixture.copy();
+    let git = copy.git().unwrap();
+    let source = || Source::of(fixture.repo.path()).unwrap();
+    assert!(git.is_for(&source()).unwrap());
+    fs::write(fixture.repo.path().join(".git/shallow"), "").unwrap();
+    assert!(!git.is_for(&source()).unwrap());
+    let other = TestRepo::init(fixture.home.path().join("other"));
+    assert!(!git.is_for(&Source::of(other.path()).unwrap()).unwrap());
+}
+
+#[test]
 fn a_repository_that_was_moved_lends_its_objects_again() {
     let mut fixture = Fixture::new();
     // Git takes this name for a pattern that means `link`.

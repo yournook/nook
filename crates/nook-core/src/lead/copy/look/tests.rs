@@ -69,3 +69,36 @@ fn what_nobody_can_look_at_is_not_taken_for_missing() {
     let error = looked.unwrap_err().to_string();
     assert!(error.contains(closed.to_str().unwrap()), "{error}");
 }
+
+#[test]
+fn a_path_that_nobody_can_look_at_is_not_taken_for_free() {
+    let home = TempHome::new();
+    let closed = home.path().join("closed");
+    fs::create_dir(&closed).unwrap();
+    let set_mode = |mode| fs::set_permissions(&closed, fs::Permissions::from_mode(mode)).unwrap();
+    set_mode(0o600);
+    let kind = kind_of(&closed.join("file"));
+    set_mode(0o700);
+    kind.unwrap_err();
+    assert!(kind_of(&closed.join("file")).unwrap().is_none());
+}
+
+/// Two links to one file stand for two names that the disk takes for one, which not every disk does.
+#[test]
+fn another_name_of_a_file_that_is_as_in_the_commit_is_the_same_file() {
+    let home = TempHome::new();
+    let at = |name: &str| home.path().join(name);
+    fs::write(at("file"), "file\n").unwrap();
+    fs::hard_link(at("file"), at("same")).unwrap();
+    fs::write(at("other"), "file\n").unwrap();
+    let files = Files {
+        tracked: ["file", "same", "other", "gone"].map(PathBuf::from).into(),
+        clean: ["file"].map(PathBuf::from).into(),
+    };
+    let different = ["same", "other", "gone"].map(|name| Different {
+        path: name.into(),
+        shown: name.into(),
+    });
+    let same = files.same_files(home.path(), &different);
+    assert_eq!(same, HashSet::from([PathBuf::from("same")]));
+}

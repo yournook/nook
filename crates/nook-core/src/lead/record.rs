@@ -174,12 +174,11 @@ impl Record {
         };
         match fs::read(file) {
             Ok(text) => serde_json::from_slice(&text).map_err(|error| failed(error.into())),
-            Err(error) if error.kind() == ErrorKind::NotFound => match is_gone(file) {
+            Err(error) => match is_gone(file) {
                 Ok(true) => Ok(Self::default()),
                 Ok(false) => Err(failed(error.into())),
                 Err(why) => Err(failed(why.into())),
             },
-            Err(error) => Err(failed(error.into())),
         }
     }
 

@@ -293,3 +293,6 @@ impl CopyGit<'_> {
         Ok(paths(&list.bytes()?))
     }
 }
+
+#[cfg(test)]
+mod tests;

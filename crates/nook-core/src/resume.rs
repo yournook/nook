@@ -15,6 +15,7 @@ pub(crate) mod printed;
 pub(crate) mod record;
 pub(crate) mod undelivered;
 
+use std::fs;
 use std::io::{self, BufReader, ErrorKind, Read as _};
 use std::path::{Path, PathBuf};
 
@@ -261,7 +262,7 @@ pub(crate) async fn is_gone(
 
 /// Like [`is_gone`] for an agent that has failed without a word to Nook, and whose log is in
 /// `logs`, the directory of the run. It can also have printed that it does not know the
-/// conversation.
+/// conversation, after the first `earlier` bytes there, which are not from this agent.
 pub(crate) async fn was_lost(
     conversation: &Conversation,
     agent: &config::Agent,
@@ -269,6 +270,7 @@ pub(crate) async fn was_lost(
     environment: &Environment,
     talks: bool,
     logs: &Path,
+    earlier: u64,
 ) -> Option<String> {
     let is_gone = is_gone(conversation, agent, accounts, environment, talks);
     if let Some(reason) = is_gone.await {
@@ -280,7 +282,10 @@ pub(crate) async fn was_lost(
     let logs = [task_log::agent_stdout(logs), task_log::agent_stderr(logs)];
     let says_so = spawn_blocking(move || {
         logs.iter().any(|log| {
-            read_end(log, PRINTED_LIMIT).is_ok_and(|(printed, _)| is_lost(&session, &printed))
+            let length = fs::metadata(log).map_or(0, |log| log.len());
+            let printed = usize::try_from(length.saturating_sub(earlier)).unwrap_or(usize::MAX);
+            let printed = read_end(log, printed.min(PRINTED_LIMIT));
+            printed.is_ok_and(|(printed, _)| is_lost(&session, &printed))
         })
     });
     let says_so = says_so.await.expect("reading a log does not panic");

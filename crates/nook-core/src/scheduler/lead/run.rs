@@ -84,6 +84,9 @@ struct Resumed {
     agent: config::Agent,
     environment: Environment,
     logs: PathBuf,
+    /// How long the log was before the program started. The earlier ones of the conversation are in
+    /// it too, and one of them can have failed in another way.
+    earlier: u64,
 }
 
 /// A program that runs, and what belongs to it.
@@ -452,18 +455,19 @@ impl Scheduler {
         let program = Program::new(secret, terminal, guard, project, talk, said);
         Ok(Prepared {
             command,
+            resumed: conversation.map(|conversation| Resumed {
+                conversation,
+                agent,
+                environment: of_project,
+                logs,
+                earlier: length_of(&log),
+            }),
             log,
             trimmer,
             lead: self.lead_of(name, &record, Some(&program))?,
             program,
             record,
             boot_id,
-            resumed: conversation.map(|conversation| Resumed {
-                conversation,
-                agent,
-                environment: of_project,
-                logs,
-            }),
         })
     }
 
@@ -568,9 +572,18 @@ impl Scheduler {
             agent,
             environment,
             logs,
+            earlier,
         } = resumed;
         let accounts = &self.0.accounts;
-        let lost = resume::was_lost(conversation, agent, accounts, environment, true, logs);
+        let lost = resume::was_lost(
+            conversation,
+            agent,
+            accounts,
+            environment,
+            true,
+            logs,
+            *earlier,
+        );
         let asks = lost.await?;
         Some(resume::without_question(&asks).to_owned())
     }
@@ -698,6 +711,11 @@ fn ceiling(environment: &Environment, copy: &Path) -> Result<BTreeMap<String, St
         ceiling = format!("{ceiling}:{own}");
     }
     Ok([(CEILING.to_owned(), ceiling)].into())
+}
+
+/// How long `log` is by now. If nobody can tell, all of it counts as there already.
+fn length_of(log: &File) -> u64 {
+    log.metadata().map_or(u64::MAX, |log| log.len())
 }
 
 /// Ends `program` once nobody has been there for `limit` and it is not in the middle of an answer.

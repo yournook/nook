@@ -34,6 +34,10 @@ const FAREWELLS: [&[u8]; 4] = [b"/exit", b"/quit", b"exit", b"quit"];
 const ENTER: u8 = b'\r';
 const ESCAPE: u8 = 0x1b;
 
+/// The keys that break off what an agent does, Esc and ctrl+c, also as a terminal sends them that
+/// tells an agent of every key.
+const BREAKS: [&[u8]; 4] = [b"\x1b", b"\x03", b"\x1b[27u", b"\x1b[99;5u"];
+
 /// What the agent or the gate that runs is doing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Activity {
@@ -162,6 +166,9 @@ pub(crate) struct Session {
     waiting: Waiting,
     last_output: Option<SystemTime>,
     typed: Typed,
+    /// Whether the agent waited when the user pressed Enter last, which wakes it, and sent a message
+    /// with that.
+    waited: bool,
 }
 
 impl Session {
@@ -171,6 +178,7 @@ impl Session {
             waiting: Waiting::new(now, has_work),
             last_output: None,
             typed: Typed::default(),
+            waited: false,
         }
     }
 
@@ -187,6 +195,13 @@ impl Session {
         self.typed.has_message
     }
 
+    /// Whether the agent, which says that it just got a message, waited for that. True for no more
+    /// than one message for each time that the user pressed Enter.
+    pub(crate) fn take_waited(&mut self, now: SystemTime) -> bool {
+        // Some terminals send Enter as something else, which does not wake it.
+        std::mem::take(&mut self.waited) || self.waiting.waits(now)
+    }
+
     pub(crate) fn printed(&mut self, now: SystemTime) {
         self.last_output = Some(now);
         self.waiting.printed(now);
@@ -201,7 +216,11 @@ impl Session {
         let is_message = self.typed.take(bytes);
         // An escape sequence can have the byte of Enter in it, but does not send.
         if bytes.contains(&ENTER) && !bytes.starts_with(&[ESCAPE]) {
+            // The answer to a dialog wakes it too, but it goes on with the message before then.
+            self.waited = is_message && self.waiting.waits(now);
             self.waiting.told(now, is_message);
+        } else if BREAKS.contains(&bytes) {
+            self.waiting.broken_off(now);
         } else {
             self.waiting.stirred(now);
         }

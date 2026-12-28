@@ -49,6 +49,7 @@ impl Fixture {
             nook: "/nook".as_ref(),
             conversation: Conversation::New("new"),
             before_end: None,
+            is_lead: false,
         })?;
         let args = start.args.into_iter().map(|arg| match arg {
             Arg::Nook(arg) | Arg::User(arg) => arg,

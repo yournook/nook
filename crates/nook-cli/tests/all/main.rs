@@ -68,6 +68,8 @@ mod issues;
 mod judgment;
 #[path = "../launch.rs"]
 mod launch;
+#[path = "../lead.rs"]
+mod lead;
 #[path = "../left.rs"]
 mod left;
 #[path = "../leftovers.rs"]

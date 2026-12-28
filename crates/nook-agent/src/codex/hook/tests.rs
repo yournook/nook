@@ -22,6 +22,7 @@ fn started(args: &[&str], home: Option<&str>) -> Result<Start, String> {
         nook: Path::new("/it's/nook"),
         conversation: Conversation::New("new"),
         before_end: None,
+        is_lead: false,
     })
 }
 

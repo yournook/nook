@@ -1,0 +1,70 @@
+# The leads
+
+`nook lead status --json` prints how [the leads](../lead.md) of all projects stand, as one JSON object. Its `version` is [that of the other output](../status-json.md#version). A test in `crates/nook-cli/tests/lead.rs` compares the example with the real output.
+
+```json
+{
+  "version": 2,
+  "leads": [
+    {
+      "lead": "app",
+      "label": "app",
+      "kind": "project",
+      "state": "answered",
+      "reads": [
+        "app"
+      ],
+      "conversation": 2,
+      "agent": "claude",
+      "branch": "main",
+      "commit": "9fceb02d0ae598e95dc970b74767f19372d61af8",
+      "is_running": true,
+      "said": [],
+      "changes": [
+        {
+          "number": 1,
+          "paths": [
+            "stray"
+          ],
+          "more_paths": 0,
+          "not_compared": null,
+          "files": "/home/me/.nook/leads/app/conversations/2/changes/1/files"
+        }
+      ],
+      "cleared": [
+        1
+      ],
+      "error": null
+    }
+  ]
+}
+```
+
+There is one item for each project, sorted by `lead`, also if nobody has talked with its lead.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `lead` | string | The internal name of the project. |
+| `label` | string | The name that is shown for the project. |
+| `kind` | string | `project`. Other kinds can come later. |
+| `state` | string or null | `working`, `answered` if it has ended a turn and nobody has looked at it since, or `waiting`, also if there is no conversation. Null if `error` is not. |
+| `reads` | array | The internal names of the projects that it is given to read. It [can read more](../lead.md#what-it-reads) than that. |
+| `conversation` | number or null | The number of the conversation, from 1. Null if there is none, and then `agent`, `branch`, and `commit` are null too. |
+| `agent` | string or null | The name of the agent in `nook.toml`. |
+| `branch` | string or null | The branch whose files it is given. |
+| `commit` | string or null | The commit of that branch that its copy has. Also null while the copy is not complete, which the next talk repairs. |
+| `is_running` | boolean | Whether its program runs. The next talk starts it if not. |
+| `said` | array | Sentences for a person, such as why the copy is not up to date or how the program ended. Their wording can change. |
+| `changes` | array | What it changed in its copy in this conversation, and what Nook took away, the oldest first. |
+| `cleared` | array | The numbers of the earlier conversations, which `nook lead log <number>` prints. |
+| `error` | string or null | Why nobody can tell how this lead stands. The other leads are not affected. |
+
+Each item of `changes`:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `number` | number | The number of the change in this conversation, from 1. |
+| `paths` | array | What is different, at most 50 paths. A new directory ends with `/`, and `.git` is the Git directory of the copy. A path can have control characters in it. |
+| `more_paths` | number | How many paths there are besides those. |
+| `not_compared` | string or null | Why nobody can tell what is different. Then `paths` is empty, and everything that was in the copy is in `files`. |
+| `files` | string | The directory on the machine of the daemon with everything that was in the copy then, also the files that did not change. |

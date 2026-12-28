@@ -119,6 +119,13 @@ impl Waiting {
         self.has_work |= is_message;
     }
 
+    /// Takes in that the user broke off what the agent did. If it is quiet from now on, it waits,
+    /// also if it has not shown yet how it looks while it works.
+    pub(crate) fn broken_off(&mut self, now: SystemTime) {
+        self.turn.stirred(now);
+        self.has_work = false;
+    }
+
     /// Takes in that the agent printed something.
     pub(crate) fn printed(&mut self, now: SystemTime) {
         let waited = self.waits(now);

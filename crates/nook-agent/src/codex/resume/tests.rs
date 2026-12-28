@@ -25,6 +25,7 @@ fn start(args: &[&str], conversation: Conversation<'_>) -> Result<Start, String>
         nook: "/nook".as_ref(),
         conversation,
         before_end: None,
+        is_lead: false,
     })
 }
 

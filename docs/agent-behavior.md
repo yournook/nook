@@ -785,6 +785,27 @@ git -C /src/api status --short   # has to print nothing
 
 Then the same without `--add-dir /src/api` and `--restricted`.
 
+### 1.13 The lead of a project
+
+A lead only reads a copy of the repository and talks with a person. **Nothing in this section
+was tried.** What Nook writes for it, besides the hooks, the sandbox, and the rules for the
+copy as in section 1.12:
+
+- `"permissions": {"deny": ["Edit", "Write", "NotebookEdit"]}`. Nook assumes that a rule with
+  only the name of a tool holds for every path. The hook refuses such an operation too.
+- `"autoMemoryEnabled": false` in the settings and `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1` in the
+  environment, so that it keeps no notes outside of the conversation. If a version knows
+  neither, it keeps them.
+- A `UserPromptSubmit` hook with a `timeout` of 65 seconds. Nook assumes that Claude Code waits
+  for the hook before the agent reads the message, that the agent gets the `additionalContext`
+  of `{"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": "..."}}`,
+  and that it also gets what a hook with exit code 0 prints that is no JSON. Nook uses the last
+  one if there is no answer: the command ends with `|| echo '...'`.
+- Nook also assumes that exit code 2 of this hook refuses the message. So the command never ends
+  with it, whatever happens to `nook`.
+
+That a person pressed Esc is in no `Stop` hook. Nook assumes that, and looks at the screen then.
+
 ## 2. Codex
 
 ### 2.1 Giving hooks and settings to one run
@@ -1831,6 +1852,7 @@ These follow from the results above. They are not decisions of those issues.
   `StopFailure`, and MCP tools in hooks; `updatedInput` and `defer`; the time of
   a round trip to the daemon from inside of it. Section 1.8 has the time outside.
 - Claude Code and other repositories: what the end of section 1.12 names.
+- Claude Code as the lead of a project: everything in section 1.13.
 - Codex and other repositories: only that a command in the sandbox reads and cannot
   write outside of the working directory (section 2.8), not a patch there that the hook
   refuses.

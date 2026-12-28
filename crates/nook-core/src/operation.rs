@@ -201,8 +201,7 @@ impl Hooks {
     /// Fails if no agent that runs now has this secret, also if it has none anymore once the answer
     /// is known.
     pub fn hear(&self, secret: &str, message: Message) -> Result<Answer, Error> {
-        let ended = || Error::other("no agent that runs now has this secret");
-        let asked = { lock(&self.runs).get(secret).cloned() }.ok_or_else(ended)?;
+        let asked = { lock(&self.runs).get(secret).cloned() }.ok_or_else(unknown_secret)?;
         let mut run = lock(&asked);
         run.refs.hear(false);
         let (task, number, at) = (run.task, run.number, SystemTime::now());
@@ -219,10 +218,11 @@ impl Hooks {
         // the run does not end before that.
         let mut run = lock(&asked);
         if !lock(&self.runs).contains_key(secret) {
-            return Err(ended());
+            return Err(unknown_secret());
         }
         let (line, answer) = match message.said {
-            Said::Started | Said::Ends { .. } => return Ok(Answer::Allow),
+            // Only a lead says that a person has sent it a message, and it has no run here.
+            Said::Started | Said::Prompted | Said::Ends { .. } => return Ok(Answer::Allow),
             Said::Ended { call, end } => {
                 let ended = Line::Ended {
                     run: number,
@@ -412,7 +412,7 @@ impl Drop for Asking<'_> {
 
 /// Whether `session` looks like the ID of a conversation. It is what an agent says, and Nook
 /// records and shows it. Each adapter is stricter before it makes an argument of one.
-fn is_id(session: &str) -> bool {
+pub(crate) fn is_id(session: &str) -> bool {
     let is_part = |byte: u8| byte.is_ascii_alphanumeric() || b"-_".contains(&byte);
     (1..=ID_LIMIT).contains(&session.len())
         && !session.starts_with('-')
@@ -425,8 +425,13 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 /// 32 random bytes of the system as text.
-fn new_secret() -> io::Result<String> {
+pub(crate) fn new_secret() -> io::Result<String> {
     Ok(STANDARD.encode(random::<32>()?))
+}
+
+/// The error for a `secret` that belongs to no run, or not anymore.
+pub(crate) fn unknown_secret() -> Error {
+    Error::other("no agent that runs now has this secret")
 }
 
 /// A random UUID, of version 4.

@@ -4,6 +4,7 @@
 //! adds with those that the user has in `args`.
 
 mod hook;
+mod lead;
 mod reads;
 mod resume;
 mod sandbox;

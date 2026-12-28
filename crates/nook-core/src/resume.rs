@@ -10,6 +10,7 @@
 //! on without that ([`in_the_way`]).
 
 pub(crate) mod in_the_way;
+pub(crate) mod lead;
 pub(crate) mod printed;
 pub(crate) mod record;
 pub(crate) mod undelivered;

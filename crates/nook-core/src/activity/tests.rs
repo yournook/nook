@@ -100,6 +100,51 @@ fn a_session_tells_when_the_agent_printed_and_that_it_waits() {
 }
 
 #[test]
+fn an_agent_waited_for_a_message_if_it_did_when_the_user_sent_that() {
+    let mut session = Session::new(at(0), false);
+    assert!(!session.take_waited(at(5_000)), "it has just started");
+    // Not every terminal sends Enter in the same way, so this can come without one.
+    assert!(session.take_waited(at(10_000)));
+    session.typed(b"go\r", at(20_000));
+    assert!(!session.activity(at(20_000)).waits_for_user);
+    assert!(session.take_waited(at(20_100)));
+    assert!(!session.take_waited(at(20_200)), "that was one message");
+    session.typed(b"and\r", at(20_300));
+    assert!(!session.take_waited(at(20_400)));
+
+    // A message that the user sent before the dialog can come right after its answer.
+    let mut session = Session::new(at(0), false);
+    session.typed(b"\r", at(20_000));
+    assert!(!session.take_waited(at(20_100)));
+}
+
+/// It can be broken off before its screen has shown how it looks while it works.
+#[test]
+fn an_agent_that_was_broken_off_waits_once_it_is_quiet() {
+    for (key, waits) in [
+        ("\x1b", true),
+        ("\x03", true),
+        ("\x1b[27u", true),
+        ("\x1b[99;5u", true),
+        ("\x1b[A", false),
+        ("a", false),
+    ] {
+        let mut session = Session::new(at(0), false);
+        session.typed(b"go\r", at(20_000));
+        session.printed(at(20_100));
+        session.typed(key.as_bytes(), at(21_000));
+        assert!(!session.activity(at(30_000)).waits_for_user, "{key:?}");
+        assert_eq!(
+            session.activity(at(30_100)).waits_for_user,
+            waits,
+            "{key:?}"
+        );
+        session.typed(b"and\r", at(40_000));
+        assert!(!session.activity(at(90_000)).waits_for_user, "{key:?}");
+    }
+}
+
+#[test]
 fn what_an_agent_draws_for_another_size_is_no_work() {
     for (is_resized, waits) in [(true, true), (false, false)] {
         let mut session = Session::new(at(0), false);

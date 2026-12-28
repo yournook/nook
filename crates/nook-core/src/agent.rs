@@ -1176,6 +1176,7 @@ async fn to_start<'h, 'a>(
                 // In a conversation, the agent ends its turn after each answer.
                 before_end: (run.during.is_some() && host.is_none())
                     .then_some(during::ANSWER_LIMIT),
+                is_lead: false,
             })
         }
         .map_err(|reason| Error::other(format!("the agent cannot start: {reason}")))?,

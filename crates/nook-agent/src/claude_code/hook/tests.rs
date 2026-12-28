@@ -35,6 +35,7 @@ fn started_and_asked(
         nook: Path::new("/it's/nook"),
         conversation: Conversation::New(NEW),
         before_end,
+        is_lead: false,
     })
 }
 
@@ -200,6 +201,7 @@ fn every_event_says_which_conversation_and_which_operation_it_is_about() {
     };
     for (event, said) in [
         ("SessionStart", Said::Started),
+        ("UserPromptSubmit", Said::Prompted),
         ("PreToolUse", asks),
         ("PostToolUse", ended(OperationEnd::Succeeded)),
         ("PostToolUseFailure", ended(OperationEnd::Failed)),

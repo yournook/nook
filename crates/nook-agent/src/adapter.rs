@@ -133,6 +133,9 @@ pub struct StartContext<'a> {
     /// How long Nook takes at most to answer the agent when it is about to end, if Nook wants to
     /// be asked then. Only for an agent with a [`Hook::send_back`].
     pub before_end: Option<Duration>,
+    /// Whether it is the lead of a project, which only reads and talks with a person. Only for
+    /// an agent with a [`Hook::tell_more`].
+    pub is_lead: bool,
 }
 
 /// The conversation of an agent that starts.

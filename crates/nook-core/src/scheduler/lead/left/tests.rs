@@ -1,0 +1,392 @@
+use std::fs;
+use std::future::ready;
+use std::os::unix::fs::symlink;
+use std::pin::pin;
+
+use nook_test_support::{TestRepo, run_until_stopped};
+use rustix::process::{Pid, test_kill_process};
+use serde_json::{Value, json};
+use tokio::join;
+use tokio::time::timeout;
+
+use super::super::fixture::{TOML, Talks, app};
+use super::*;
+use crate::operation::Said;
+use crate::project::{Registration, register, unregister};
+use crate::scheduler::fixture::{DEADLINE, until};
+
+/// What a person is told after a crash.
+const CRASHED: &str = "The daemon of Nook ended unexpectedly, and the program of the lead with it.";
+
+impl Talks {
+    async fn remove(&self) -> Result<(), String> {
+        let removes = self.app.scheduler.remove_project(app());
+        let answer = timeout(DEADLINE, removes).await.expect("it answers");
+        answer.map(drop).map_err(|error| describe(&error))
+    }
+
+    fn is_registered(&self) -> bool {
+        let registry = Registry::load(&self.app.nook).unwrap();
+        registry.find_by_name(&app()).is_ok()
+    }
+
+    /// Adds the project again, which gets its earlier name.
+    fn add_again(&self) {
+        let added = register(&self.app.nook, self.app.repo.path(), None).unwrap();
+        assert!(matches!(added, Registration::Restored(_)), "{added:?}");
+        assert!(self.is_registered());
+    }
+
+    /// Nothing is left of the lead but what Nook keeps of its conversations.
+    fn is_cleared(&self) -> bool {
+        let dirs = [self.copy(), self.app.nook.lead_git(&app())];
+        let record = self.record();
+        dirs.iter().all(|dir| !dir.exists()) && record.is_empty() && !record.is_unfinished()
+    }
+
+    /// Changes the record, as if a daemon was killed after it had written that.
+    fn rewrite_record(&self, change: impl FnOnce(&mut Value)) {
+        let file = self.app.nook.lead_record(&app());
+        let mut record = serde_json::from_slice(&fs::read(&file).unwrap()).unwrap();
+        change(&mut record);
+        fs::write(&file, record.to_string()).unwrap();
+    }
+
+    /// Waits until the daemon that has just started is done with the lead.
+    async fn is_looked_after(&self) {
+        drop(self.seat().alone().await);
+    }
+}
+
+fn is_gone(pid: Pid) -> bool {
+    test_kill_process(pid).is_err()
+}
+
+#[tokio::test]
+async fn a_daemon_that_is_killed_leaves_the_program_and_its_changes_to_the_next_one() {
+    let mut it = Talks::new();
+    let (_, run) = it.start_heard().await;
+    it.remembers(&run.session());
+    it.prompts(&run).await;
+    // It gets a hangup when the daemon is gone, and goes on.
+    run.does("trap '' HUP; echo x > new").await;
+    it.kill_daemon().await;
+    run.does("echo it goes on").await;
+
+    it.start_daemon().await;
+    // A talk that comes right then waits until that is done.
+    let lead = it.show().await;
+    assert!(is_gone(run.pid()));
+    assert_eq!(
+        (lead.is_running, &lead.said[..]),
+        (false, &[CRASHED.to_owned()][..])
+    );
+    assert_eq!(lead.changes[0].paths, ["new"]);
+    assert_eq!(fs::read(it.change(1, 1).join("new")).unwrap(), b"x\n");
+    assert!(!it.copy().join("new").exists());
+    assert_eq!(it.record().talk.unwrap().process, None);
+    assert_eq!(it.runs(), 1, "nobody has asked for it yet");
+
+    let (lead, next) = it.start().await;
+    assert_eq!(
+        (lead.conversation, &lead.said[..]),
+        (1, &[CRASHED.to_owned()][..])
+    );
+    assert_eq!(next.option("--resume"), Some(run.session()));
+}
+
+/// The terminal hangs up when the daemon is gone, which ends the program but not all of its jobs.
+#[tokio::test]
+async fn a_job_whose_program_has_ended_with_the_daemon_is_stopped() {
+    let mut it = Talks::new();
+    let (_, run) = it.start().await;
+    let job = run_until_stopped();
+    run.does(&format!(
+        "trap '' HUP; {job} & echo $! > \"$at/job\"; trap - HUP"
+    ))
+    .await;
+    let job = fs::read_to_string(run.0.join("job")).unwrap();
+    let job = Pid::from_raw(job.trim().parse().unwrap()).unwrap();
+    it.kill_daemon().await;
+    until("the program ends", || is_gone(run.pid())).await;
+    assert!(!is_gone(job));
+
+    it.start_daemon().await;
+    until("the job ends", || is_gone(job)).await;
+    assert_eq!(it.show().await.said, [CRASHED]);
+}
+
+/// Nobody can tell yet whether it works, but there is no answer that could be missing.
+#[tokio::test]
+async fn nothing_is_said_of_an_answer_if_there_was_no_message() {
+    let it = Talks::new();
+    it.start().await;
+    assert!(it.program().works());
+    it.stop_daemon().await;
+    let ended = "The program of the lead ended with the daemon of Nook.";
+    assert_eq!(it.record().said, [ended]);
+
+    // It got one, of which its hook has said nothing.
+    let it = Talks::new();
+    it.start().await;
+    it.types_message();
+    it.stop_daemon().await;
+    let said = &it.record().said[0];
+    assert!(said.contains("its last answer is not complete"), "{said}");
+}
+
+#[tokio::test]
+async fn a_copy_that_was_being_changed_is_made_again_with_the_next_talk() {
+    let mut it = Talks::new();
+    let (lead, run) = it.start().await;
+    run.begins("exit");
+    it.until_over().await;
+    let commit = lead.commit.clone().unwrap();
+    it.rewrite_record(|record| {
+        record["copy"] = json!({ "making": { "to": commit, "from": null } });
+    });
+    fs::remove_file(it.copy().join("nook.toml")).unwrap();
+    fs::write(it.copy().join("new"), "x\n").unwrap();
+
+    it.start_daemon().await;
+    it.is_looked_after().await;
+    let shown = it.show().await;
+    assert_eq!((shown.commit, shown.is_running), (None, false));
+    assert_eq!(shown.changes[0].paths, ["new"]);
+    assert_eq!(fs::read(it.change(1, 1).join("new")).unwrap(), b"x\n");
+    let (next, _run) = it.start().await;
+    assert_eq!(next.commit, lead.commit);
+    assert_eq!(
+        (next.said, next.changes),
+        (Vec::<String>::new(), shown.changes)
+    );
+    assert_eq!(
+        fs::read_to_string(it.copy().join("nook.toml")).unwrap(),
+        TOML
+    );
+}
+
+#[tokio::test]
+async fn a_record_that_cannot_be_read_holds_up_nothing_but_its_lead() {
+    let mut it = Talks::new();
+    let (_, run) = it.start().await;
+    run.does("echo x > new").await;
+    it.kill_daemon().await;
+    let broken = it.app.nook.lead_record(&"a-first".parse().unwrap());
+    fs::create_dir_all(broken.parent().unwrap()).unwrap();
+    fs::write(&broken, "{").unwrap();
+    it.start_daemon().await;
+    assert_eq!(it.show().await.changes[0].paths, ["new"]);
+
+    let other = TestRepo::init(it.app.home.path().join("other"));
+    other.write_nook_toml(TOML).commit("a commit");
+    it.app.home.register_project("a-first", other.path());
+    let project: ProjectName = "a-first".parse().unwrap();
+    let scheduler = &it.app.scheduler;
+    let named = format!("could not read {}", broken.display());
+    let error = scheduler.start_lead(project.clone()).await.unwrap_err();
+    assert!(describe(&error).starts_with(&named), "{error}");
+    // Nobody could keep a later project from going on in its conversation.
+    let error = scheduler.remove_project(project.clone()).await.unwrap_err();
+    let error = describe(&error);
+    assert!(
+        error.starts_with(&format!("the project was not removed: {named}")),
+        "{error}"
+    );
+    let registry = Registry::load(&it.app.nook).unwrap();
+    assert!(registry.find_by_name(&project).is_ok());
+    assert_eq!(fs::read_to_string(&broken).unwrap(), "{");
+}
+
+#[tokio::test]
+async fn a_project_whose_lead_works_is_not_removed() {
+    let it = Talks::new();
+    let (_, run) = it.start_heard().await;
+    it.prompts(&run).await;
+    let error = it.remove().await.unwrap_err();
+    let begins = "the project was not removed, because its lead works; ";
+    assert!(error.starts_with(begins), "{error}");
+    assert!(it.is_registered() && !it.program().is_ending());
+
+    // Its end is only the last step, so another reason leaves the program alone.
+    it.ends_turn(&run).await;
+    let trying = |tries: bool| {
+        let mut running = it.app.scheduler.running();
+        let trying = &mut running.as_mut().unwrap().trying;
+        assert!(if tries {
+            trying.insert(app())
+        } else {
+            trying.remove(&app())
+        });
+    };
+    trying(true);
+    let error = it.remove().await.unwrap_err();
+    assert!(error.contains("its gates are being tried"), "{error}");
+    assert!(!it.program().is_ending());
+    trying(false);
+    assert_eq!(it.remove().await, Ok(()));
+}
+
+#[tokio::test]
+async fn the_lead_goes_with_its_project_and_what_it_said_and_changed_stays() {
+    let it = Talks::new();
+    let (_, run) = it.start_heard().await;
+    it.has_a_turn(&run).await;
+    run.does("echo x > new").await;
+    assert_eq!(it.remove().await, Ok(()));
+    assert!(is_gone(run.pid()));
+    assert!(!it.is_registered() && it.is_cleared());
+    assert_eq!(fs::read(it.change(1, 1).join("new")).unwrap(), b"x\n");
+    let conversation = it.app.nook.lead_conversation(&app(), 1);
+    assert!(conversation.join("agent.stdout").exists());
+
+    // The next one does not go on where the last one was.
+    it.add_again();
+    let error = it.app.scheduler.show_lead(app()).await.unwrap_err();
+    assert!(
+        error
+            .to_string()
+            .contains("was cleared; `nook lead` begins a new"),
+        "{error}"
+    );
+    let (lead, next) = it.start().await;
+    assert_eq!((lead.conversation, lead.said.len()), (2, 0));
+    assert_eq!(next.option("--resume"), None);
+}
+
+#[tokio::test]
+async fn a_project_without_a_talk_leaves_nothing_of_a_lead() {
+    let it = Talks::new();
+    assert_eq!(it.remove().await, Ok(()));
+    assert!(!it.is_registered());
+    assert!(!it.app.nook.leads().exists());
+}
+
+/// Between the steps of a removal, the daemon can be killed.
+#[tokio::test]
+async fn the_next_daemon_finishes_the_removal_of_a_project() {
+    let begins: [fn(&Talks); 3] = [
+        |it| drop(unregister(&it.app.nook, &app()).unwrap()),
+        // The project is here again before the next daemon is.
+        |it| it.rewrite_record(|record| record["is_removed"] = true.into()),
+        |it| {
+            unregister(&it.app.nook, &app()).unwrap();
+            fs::remove_file(it.app.nook.lead_record(&app())).unwrap();
+        },
+    ];
+    for (number, begin) in begins.into_iter().enumerate() {
+        let mut it = Talks::new();
+        let (_, run) = it.start_heard().await;
+        it.has_a_turn(&run).await;
+        run.does("echo x > new").await;
+        it.kill_daemon().await;
+        until("the program ends", || is_gone(run.pid())).await;
+        begin(&it);
+        it.start_daemon().await;
+        it.is_looked_after().await;
+        assert!(it.is_cleared(), "{number}");
+        let changes = it.app.nook.lead_conversation(&app(), 1).join("changes/1");
+        assert_eq!(
+            fs::read(changes.join("files/new")).unwrap(),
+            b"x\n",
+            "{number}"
+        );
+        if !it.is_registered() {
+            it.add_again();
+        }
+        let (lead, next) = it.start().await;
+        assert_eq!((lead.conversation, lead.changes.len()), (2, 0), "{number}");
+        assert_eq!(next.option("--resume"), None, "{number}");
+    }
+}
+
+/// Somebody adds a project of the same name while the removal goes on, or after it has failed.
+#[tokio::test]
+async fn a_talk_finishes_a_removal_that_is_not_done() {
+    let it = Talks::new();
+    let (_, run) = it.start_heard().await;
+    it.has_a_turn(&run).await;
+    run.does("echo x > new").await;
+    // The change cannot be kept, so the copy must not go.
+    let changes = it.app.nook.lead_changes(&app(), 1);
+    let elsewhere = it.app.home.path().join("elsewhere");
+    fs::create_dir(&elsewhere).unwrap();
+    symlink(&elsewhere, &changes).unwrap();
+    let error = it.remove().await.unwrap_err();
+    let begins = "the project was removed, but not all that its lead has left in ";
+    assert!(error.starts_with(begins), "{error}");
+    assert!(!it.is_registered());
+    assert_eq!(fs::read(it.copy().join("new")).unwrap(), b"x\n");
+
+    it.add_again();
+    let error = it.app.scheduler.show_lead(app()).await.unwrap_err();
+    assert!(
+        error
+            .to_string()
+            .contains("was cleared; `nook lead` begins a new"),
+        "{error}"
+    );
+    let error = it.try_start().await.unwrap_err();
+    assert!(error.contains("must be a directory of Nook"), "{error}");
+    fs::remove_file(&changes).unwrap();
+    let (lead, next) = it.start().await;
+    assert_eq!((lead.conversation, lead.changes.len()), (2, 0));
+    assert_eq!(next.option("--resume"), None);
+    assert_eq!(fs::read(it.change(1, 1).join("new")).unwrap(), b"x\n");
+}
+
+/// Without the registry, every project looks like one that is removed.
+#[tokio::test]
+async fn nothing_goes_if_nobody_can_tell_which_projects_there_are() {
+    let it = Talks::new();
+    let (_, run) = it.start_heard().await;
+    it.has_a_turn(&run).await;
+    run.begins("exit");
+    it.until_over().await;
+    let before = fs::read(it.app.nook.lead_record(&app())).unwrap();
+    fs::write(it.app.nook.root().join("projects.toml"), "no registry").unwrap();
+    it.app.scheduler.look_after_leads().await;
+    it.is_looked_after().await;
+    let name = app();
+    let looks = it
+        .app
+        .scheduler
+        .blocking(move |this| this.look_after(&name));
+    assert!(looks.await.is_err());
+    assert!(it.copy().join("nook.toml").exists());
+    assert_eq!(fs::read(it.app.nook.lead_record(&app())).unwrap(), before);
+}
+
+#[tokio::test]
+async fn a_removal_that_meets_the_start_of_the_lead_comes_after_it() {
+    let it = Talks::new();
+    let removes = async {
+        let record = it.app.nook.lead_record(&app());
+        until("the start has begun", || record.exists()).await;
+        it.remove().await
+    };
+    let (started, answer) = join!(it.start(), removes);
+    assert!(started.0.is_running);
+    // It can have begun to work, as far as anybody can tell.
+    let error = answer.unwrap_err();
+    assert!(error.contains("because its lead works"), "{error}");
+}
+
+#[tokio::test]
+async fn a_removal_goes_on_without_the_client_that_asked_for_it() {
+    let it = Talks::new();
+    let (_, run) = it.start_heard().await;
+    it.hears(&run, Said::Started).await.unwrap();
+    {
+        let mut removes = pin!(it.remove());
+        tokio::select! {
+            biased;
+            answer = &mut removes => panic!("it waits for the program: {answer:?}"),
+            () = ready(()) => {}
+        }
+    }
+    until("the lead is gone", || {
+        !it.is_registered() && it.is_cleared()
+    })
+    .await;
+}

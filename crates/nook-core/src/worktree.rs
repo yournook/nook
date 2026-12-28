@@ -70,7 +70,7 @@ pub(crate) mod rest;
 mod submodules;
 mod teardown;
 mod tracked;
-mod walk;
+pub(crate) mod walk;
 
 pub use around::worktree_around;
 pub(crate) use by_rule::drop_by_rule;

@@ -12,6 +12,7 @@ mod file_plan;
 pub(crate) mod fix;
 pub(crate) mod group;
 pub(crate) mod issue;
+mod lead;
 mod limit_wait;
 mod note_issue;
 mod operation;
@@ -80,6 +81,7 @@ pub(super) fn features() -> Vec<(&'static str, Samples)> {
         ("group", group::all()),
         ("issue", issue::all()),
         ("judgment", Samples::of_events(crate::judgment::event::samples::all())),
+        ("lead", lead::all()),
         ("left", Samples::of_events(crate::left::event::samples::all())),
         ("limit_wait", limit_wait::all()),
         ("next_start", Samples::of_events(crate::next_start::event::samples::all())),

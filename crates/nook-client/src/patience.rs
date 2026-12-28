@@ -44,6 +44,7 @@ impl Patience {
             | Request::StopProject { now: true, .. }
             | Request::FinishSession { .. }
             | Request::Attach { .. }
+            | Request::AttachLead { .. }
             | Request::Subscribe { .. }
             | Request::WatchUsage
             | Request::AddAccount { .. }
@@ -87,7 +88,12 @@ impl Patience {
             | Request::RemoveProject { .. }
             | Request::StopProject { now: false, .. }
             | Request::StartProject { .. }
-            | Request::AllowRetries { .. } => Some(LONG),
+            | Request::AllowRetries { .. }
+            // These wait until nobody else looks at the copy of the repository, which can be large.
+            | Request::StartLead { .. }
+            | Request::ShowLead { .. }
+            | Request::ListLeads
+            | Request::ClearLead { .. } => Some(LONG),
             Request::Hello { .. }
             | Request::Ping
             | Request::ShowChanges { .. }
@@ -95,6 +101,7 @@ impl Patience {
             | Request::ListTasks { .. }
             | Request::ShowTask { .. }
             | Request::ReadText { .. }
+            | Request::ReadLeadLog { .. }
             | Request::CountOperations { .. }
             | Request::ListCommits { .. }
             | Request::ShowHistory { .. }

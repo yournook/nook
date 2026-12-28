@@ -131,6 +131,9 @@ impl Engine {
                 task,
                 size,
             } => return Ok(Reply::Session(s.attach(project, task, size).await?)),
+            Request::AttachLead { project, size } => {
+                return Ok(Reply::Session(s.attach_lead(project, size).await?));
+            }
             Request::WatchUsage => {
                 // The client says also elsewhere than in the dialog which login new agents use.
                 s.look_again_at_accounts().await?;
@@ -417,9 +420,17 @@ impl Engine {
                 s.allow_retries(project).await?;
                 Response::RetryStop { stop: None }
             }
-            Request::HearAgent { secret, message } => {
-                Response::OperationAnswered(s.hear_agent(secret, message).await?)
-            }
+            Request::StartLead { project } => Response::Lead(s.start_lead(project).await?),
+            Request::ShowLead { project } => Response::Lead(s.show_lead(project).await?),
+            Request::ListLeads => Response::Leads {
+                leads: s.leads().await?,
+            },
+            Request::ClearLead { project } => Response::LeadCleared(s.clear_lead(project).await?),
+            Request::ReadLeadLog {
+                project,
+                conversation,
+            } => return Ok(Reply::Text(s.read_lead_log(project, conversation).await?)),
+            Request::HearAgent { secret, message } => s.hear(secret, message).await?,
             Request::RestartDaemon => Response::RestartPlanned {
                 active_tasks: s.plan_restart(),
             },

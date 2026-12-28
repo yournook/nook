@@ -342,6 +342,7 @@ impl FakeCli {
                 nook,
                 conversation: Conversation::New("new"),
                 before_end: None,
+                is_lead: false,
             });
             let [(_, lines)] = &start.expect("the agent can start").files[..] else {
                 panic!("not one file");

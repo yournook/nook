@@ -16,25 +16,32 @@ fn on_linux_the_missing_packages_are_named_with_how_to_install_them() {
     }
     // A directory of that name is no program.
     fs::create_dir_all(bwrap.join("socat")).unwrap();
-    let check = |os, dirs: &[&PathBuf]| {
+    let with_path = |os, dirs: &[&PathBuf], is_lead| {
         let path = std::env::join_paths(dirs).unwrap();
-        check_programs(os, &BTreeMap::from([("PATH".into(), path)]), &programs)
+        let environment = BTreeMap::from([("PATH".into(), path)]);
+        check_programs(os, &environment, &programs, is_lead)
     };
-    let error = |named: &str, packages: &str| {
+    let check = |os, dirs: &[&PathBuf]| with_path(os, dirs, false);
+    let missing = |named: &str, packages: &str, without: &str| {
         Err(format!(
             "its sandbox needs packages that are missing: {named}. Run `sudo apt-get install \
-             {packages}` on Debian and Ubuntu, or `sudo dnf install {packages}` on Fedora, \
-             or set sandbox = false in its [[agent]]"
+             {packages}` on Debian and Ubuntu, or `sudo dnf install {packages}` on Fedora{without}"
         ))
     };
+    let without = ", or set sandbox = false in its [[agent]]";
+    let error = |named: &str, packages: &str| missing(named, packages, without);
     let both = error("bubblewrap, socat", "bubblewrap socat");
+    let none = BTreeMap::new();
 
     assert_eq!(check("linux", &[&bwrap, &socat]), Ok(()));
     assert_eq!(check("linux", &[&bwrap]), error("socat", "socat"));
     assert_eq!(check("linux", &[&socat]), error("bubblewrap", "bubblewrap"));
     assert_eq!(check("linux", &[&root]), both);
-    assert_eq!(check_programs("linux", &BTreeMap::new(), &programs), both);
+    assert_eq!(check_programs("linux", &none, &programs, false), both);
     assert_eq!(check("macos", &[&root]), Ok(()));
+    // The sandbox of a lead is on whatever its `[[agent]]` says.
+    let of_lead = with_path("linux", &[&bwrap], true);
+    assert_eq!(of_lead, missing("socat", "socat", ""));
     fs::remove_dir_all(&root).unwrap();
 }
 

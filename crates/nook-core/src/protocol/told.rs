@@ -64,7 +64,12 @@ impl Request {
             | Self::RemoveProject { project, .. }
             | Self::StopProject { project, .. }
             | Self::StartProject { project, .. }
-            | Self::AllowRetries { project, .. } => Some(project),
+            | Self::AllowRetries { project, .. }
+            | Self::StartLead { project, .. }
+            | Self::ShowLead { project, .. }
+            | Self::AttachLead { project, .. }
+            | Self::ClearLead { project, .. }
+            | Self::ReadLeadLog { project, .. } => Some(project),
             _ => None,
         }
     }

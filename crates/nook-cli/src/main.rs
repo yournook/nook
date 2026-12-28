@@ -8,6 +8,7 @@ mod hook;
 mod host;
 mod init;
 mod issue;
+mod lead;
 mod project;
 mod run;
 mod session;
@@ -65,6 +66,7 @@ enum Command {
         #[command(subcommand)]
         action: group::GroupCommand,
     },
+    Lead(lead::LeadArgs),
     /// Manage the tasks of the current project.
     Task {
         #[command(subcommand)]
@@ -173,6 +175,7 @@ fn run(host: Option<&str>, command: Option<Command>) -> anyhow::Result<ExitCode>
         Some(Command::Status(args)) => status::status(daemon, args)?,
         Some(Command::Project { action }) => project::run(daemon, action)?,
         Some(Command::Group { action }) => group::run(daemon, action)?,
+        Some(Command::Lead(args)) => lead::run(daemon, &args)?,
         Some(Command::Task { action }) => task::run(daemon, action)?,
         Some(Command::Issue { action }) => issue::run(daemon, action)?,
         Some(Command::Account { action }) => account::run(daemon, action)?,

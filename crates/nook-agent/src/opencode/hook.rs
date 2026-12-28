@@ -15,6 +15,7 @@ pub(super) const HOOK: Hook = Hook {
     tell: tell_by_code,
     is_often_silent: true,
     send_back: None,
+    tell_more: None,
 };
 
 #[derive(Debug, Deserialize)]

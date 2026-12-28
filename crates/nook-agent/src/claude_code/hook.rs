@@ -1,14 +1,17 @@
 //! How Claude Code asks Nook before each operation, and how it says that it has started and
 //! how an operation ended, see sections 1.1 to 1.4 of `docs/agent-behavior.md`.
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
-use super::{ClaudeCode, reads, resume, sandbox};
-use crate::operation::{end_hook_command, hook_command, path_in, tell_by_code, text_of, unknown};
+use super::{ClaudeCode, lead, reads, resume, sandbox};
+use crate::operation::{
+    end_hook_command, hook_command, path_in, prompt_hook_command, tell_by_code, text_of, unknown,
+};
 use crate::options::{WithValue, take};
 use crate::sandbox::check_programs;
 use crate::text::last_bytes;
@@ -23,6 +26,7 @@ pub(super) const HOOK: Hook = Hook {
     tell: tell_by_code,
     is_often_silent: false,
     send_back: Some(send_back),
+    tell_more: Some(tell_more),
 };
 
 const SETTINGS: WithValue = WithValue {
@@ -36,8 +40,16 @@ const FILE: &str = "settings.json";
 /// How many seconds Claude Code waits for `nook hook`, which gives up earlier by itself.
 const TIMEOUT: u32 = 10;
 
-/// How many seconds longer it waits than `nook hook` does when it is about to end.
-const END_MARGIN: u64 = 5;
+/// How many seconds longer it waits than a `nook hook` that has a limit of its own.
+const MARGIN: u64 = 5;
+
+/// How long Nook takes at most to answer a lead that got a message. It can bring the copy up to
+/// date meanwhile.
+const PROMPT_LIMIT: Duration = Duration::from_secs(60);
+
+/// What a lead gets with a message if there was no answer.
+const NOT_TOLD: &str = "Nook did not answer, so the copy of the repository that you read may be \
+                        old. Tell the person.";
 
 /// How many bytes of its last message Nook gets. That is far more than Nook looks at, and still
 /// fits into one request if each of them has to be escaped.
@@ -56,12 +68,18 @@ pub(super) fn start(context: &StartContext<'_>) -> Result<Start, String> {
         Some(own) => read_settings(&own, context.worktree)?,
         None => Map::new(),
     };
-    add_hooks(&mut settings, context.nook, context.before_end)?;
+    add_hooks(&mut settings, context)?;
+    let env = if context.is_lead {
+        lead::restrict(&mut settings)?
+    } else {
+        BTreeMap::new()
+    };
     if let Some(wanted) = context.sandbox {
         check_programs(
             std::env::consts::OS,
             context.environment,
             &sandbox::PROGRAMS,
+            context.is_lead,
         )?;
         sandbox::turn_on(&mut settings, wanted, context.environment)?;
         if let Some(temporary) = &context.temporary {
@@ -80,6 +98,7 @@ pub(super) fn start(context: &StartContext<'_>) -> Result<Start, String> {
         args: { added.into_iter().chain(conversation).map(Arg::Nook) }
             .chain(user.into_iter().map(Arg::User))
             .collect(),
+        env,
         files: vec![(FILE.to_owned(), Value::Object(settings).to_string())],
         session,
         ..Start::default()
@@ -103,12 +122,13 @@ fn read_settings(own: &str, worktree: &Path) -> Result<Map<String, Value>, Strin
 }
 
 /// Adds the hooks to those that `settings` has already. There is one for the end only if Nook
-/// wants to be asked then, and answers within `before_end`.
-fn add_hooks(
-    settings: &mut Map<String, Value>,
-    nook: &Path,
-    before_end: Option<Duration>,
-) -> Result<(), String> {
+/// wants to be asked then, and one for the messages of a person only for a lead.
+fn add_hooks(settings: &mut Map<String, Value>, context: &StartContext<'_>) -> Result<(), String> {
+    let nook = context.nook;
+    let limited = |command: String, limit: Duration| {
+        let timeout = limit.as_secs() + MARGIN;
+        json!({ "hooks": [{ "type": "command", "command": command, "timeout": timeout }] })
+    };
     let report = json!({
         "type": "command",
         "command": hook_command(nook, &ClaudeCode)?,
@@ -119,21 +139,20 @@ fn add_hooks(
     ask["onFailure"] = "block".into();
     let ask = json!({ "matcher": "*", "hooks": [ask] });
     let reports = REPORTS.map(|event| (event, json!({ "hooks": [report] })));
-    let mut end = None;
-    if let Some(limit) = before_end {
-        let hook = json!({
-            "type": "command",
-            "command": end_hook_command(nook, &ClaudeCode, limit)?,
-            "timeout": limit.as_secs() + END_MARGIN,
-        });
-        end = Some(("Stop", json!({ "hooks": [hook] })));
+    let mut asks = vec![("PreToolUse", ask)];
+    if let Some(limit) = context.before_end {
+        let command = end_hook_command(nook, &ClaudeCode, limit)?;
+        asks.push(("Stop", limited(command, limit)));
+    }
+    if context.is_lead {
+        let command = prompt_hook_command(nook, &ClaudeCode, PROMPT_LIMIT, NOT_TOLD)?;
+        asks.push(("UserPromptSubmit", limited(command, PROMPT_LIMIT)));
     }
     let hooks = settings.entry("hooks").or_insert_with(|| json!({}));
     let hooks = hooks
         .as_object_mut()
         .ok_or("`hooks` in its settings is not an object")?;
-    let asks = [("PreToolUse", ask)].into_iter().chain(end);
-    for (event, hook) in asks.chain(reports) {
+    for (event, hook) in asks.into_iter().chain(reports) {
         hooks
             .entry(event)
             .or_insert_with(|| json!([]))
@@ -157,6 +176,8 @@ struct Input {
 #[serde(tag = "hook_event_name")]
 enum HookEvent {
     SessionStart,
+    /// The agent gets the message once the hook has ended.
+    UserPromptSubmit,
     PreToolUse(Call),
     PostToolUse {
         tool_use_id: String,
@@ -186,6 +207,7 @@ fn read(input: &[u8]) -> Result<Message, String> {
     let ended = |call, end| Said::Ended { call, end };
     let said = match input.event {
         HookEvent::SessionStart => Said::Started,
+        HookEvent::UserPromptSubmit => Said::Prompted,
         HookEvent::PreToolUse(call) => Said::Asks {
             call: call.tool_use_id.clone(),
             operation: operation(call)?,
@@ -212,6 +234,15 @@ fn send_back(refusal: &Refusal) -> Told {
     let reason = format!("{}\n\n{}", refusal.reason.trim_end(), refusal.instead);
     Told {
         stdout: json!({ "decision": "block", "reason": reason }).to_string(),
+        ..Told::default()
+    }
+}
+
+/// Claude Code reads `text` together with the message.
+fn tell_more(text: &str) -> Told {
+    let more = json!({ "hookEventName": "UserPromptSubmit", "additionalContext": text });
+    Told {
+        stdout: json!({ "hookSpecificOutput": more }).to_string(),
         ..Told::default()
     }
 }

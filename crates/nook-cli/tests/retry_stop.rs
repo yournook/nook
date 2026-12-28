@@ -187,6 +187,18 @@ fn five_failed_retries_stop_those_of_the_project_until_a_person_allows_them() {
     assert_eq!(status["retry_stop"], json!(null));
     assert_eq!((retries(&status), held(&status)), (6, vec![]));
     assert!(!fixture.nook("app", &["status"], 0).contains("stopped"));
+    // Both stay in the history of the project, see `docs/project-history.md`.
+    let history = fixture.nook("other", &["project", "history", "app", "--json"], 0);
+    let history: Value = serde_json::from_str(&history).expect("the output is JSON");
+    let entries = history["entries"].as_array().expect("there is a list");
+    let of_retries = |entry: &Value| (entry["what"].clone(), entry["task"].clone());
+    assert_eq!(
+        entries.iter().map(of_retries).collect::<Vec<_>>(),
+        [
+            (json!("retries_stopped"), json!(last)),
+            (json!("retries_allowed"), json!(null)),
+        ]
+    );
 }
 
 #[test]

@@ -1,5 +1,6 @@
 //! Whether the project is [stopped](crate::stop). It is no event, because it is about no task,
-//! and only the last stop matters.
+//! and only the last stop matters. Those that are over are in the
+//! [history](super::project_history) of the project.
 
 use std::path::Path;
 use std::time::SystemTime;
@@ -7,6 +8,7 @@ use std::time::SystemTime;
 use rusqlite::{Connection, OptionalExtension as _};
 use tokio::sync::watch;
 
+use super::project_history::{keep_start, keep_stop};
 use super::{EventStore, InDatabase as _, begin};
 use crate::Error;
 use crate::event::{from_millis, to_millis};
@@ -43,7 +45,7 @@ impl EventStore {
     }
 
     /// Stops the project, and returns the stop that it has then. A stop by Nook stays as it
-    /// is, because a person has to see its reason.
+    /// is, because a person has to see its reason, and so does one that says the same.
     pub(crate) fn stop_project(
         &mut self,
         by: StoppedBy,
@@ -51,8 +53,11 @@ impl EventStore {
     ) -> Result<Stop, Error> {
         let path = &self.path;
         let tx = begin(&mut self.conn).in_db(path)?;
-        if let Some(stop) = read(&tx, path)?.filter(|stop| stop.by == StoppedBy::Nook) {
-            return Ok(stop);
+        if let Some(stop) = read(&tx, path)? {
+            if stop.by == StoppedBy::Nook || (stop.by, &stop.reason) == (by, &reason) {
+                return Ok(stop);
+            }
+            keep_stop(&tx, path)?;
         }
         // As it is when it is read again.
         let at = from_millis(to_millis(SystemTime::now()));
@@ -70,13 +75,15 @@ impl EventStore {
 
     /// Starts the project again, if it is stopped. Only for a person who asks for it.
     pub(crate) fn start_project(&mut self) -> Result<(), Error> {
-        // Without a database there is nothing to change. A stop that cannot be read goes too.
-        if matches!(self.stop(), Ok(None)) {
+        let path = &self.path;
+        let tx = begin(&mut self.conn).in_db(path)?;
+        // A stop that cannot be read goes too.
+        if !keep_stop(&tx, path)? {
             return Ok(());
         }
-        self.conn
-            .execute("DELETE FROM project_stop", [])
-            .in_db(&self.path)?;
+        keep_start(&tx, path)?;
+        tx.execute("DELETE FROM project_stop", []).in_db(path)?;
+        tx.commit().in_db(path)?;
         self.recorded.send_replace(());
         Ok(())
     }

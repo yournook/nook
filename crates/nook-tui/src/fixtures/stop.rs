@@ -1,8 +1,6 @@
 //! A project that is stopped: at the top of its board, in the list of projects, and in the
 //! dialogs that stop and start it.
 
-use std::time::UNIX_EPOCH;
-
 use nook_core::protocol::Response;
 use nook_core::stop::{Stop, StoppedBy};
 use ratatui::crossterm::event::{Event, KeyCode};
@@ -19,11 +17,16 @@ fn tell_stop(app: &mut App, number: u64, stop: Option<Stop>) {
     app.daemon(number, Update::Message(Response::ProjectStop { stop }));
 }
 
+/// The user stopped it at 07:12, and Nook the day before.
 fn stop(by: StoppedBy, reason: Option<&str>) -> Stop {
+    let ago = match by {
+        StoppedBy::User => Duration::from_mins(48),
+        StoppedBy::Nook => Duration::from_hours(20),
+    };
     Stop {
         by,
         reason: reason.map(str::to_owned),
-        at: UNIX_EPOCH,
+        at: now() - ago,
     }
 }
 

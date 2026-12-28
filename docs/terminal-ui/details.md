@@ -35,6 +35,7 @@ A drag over the text or over the reason above it [copies it](copying.md).
 - `pulled while it ran` lists the branches that moved forward to what GitHub has, such as a `main` that you pulled, each with its old and new commit. They are [no reason to look at the task](../security-model.md#what-nook-protects).
 - `2 commits by you` lists [the commits that you added](by-hand.md) and that the gates have not seen. `in the worktree` says what is not committed, and what else is in the way.
 - `disk` says what the worktree takes and how much of that Nook can remove, [as it was when Nook measured](disk.md).
+- `history  stopped 2 times` has [every stop and start](history.md) of the task. It is missing if the task has never stopped.
 - If the first row begins with `reads`, the lead of a group made the task, and its agents [read other projects too](reach.md).
 
 ## What a task depends on

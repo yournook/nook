@@ -3,19 +3,19 @@
   Projects           │
                      │                    the task changed nothing          10m
   1 app ■            │                    test: exit code 101                5m
-    ?6  ▸4  ·1  ✓2   │
-                     │                    the agent works                   20s
-▌●2 api ■            │
-▌ ╭─ Start api ────────────────────────────────────────────────────────── ✕ ─╮h
-  │ Nook stopped the project: while task 3 ran, hooks/pre-commit changed,    │
-  │ which every later task would run with                                    │
+    stopped 07:12    │
+    ?6  ▸4  ·1  ✓2   │                    the agent works                   20s
+                     │
+▌●╭─ Start api ────────────────────────────────────────────────────────── ✕ ─╮h
+▌ │ Nook stopped the project: while task 3 ran, hooks/pre-commit changed,    │
+▌ │ which every later task would run with                                    │
   │                                                                          │
   │ Its tasks go on in the order of the queue.                               │
   │                                                                          │
   │  enter start   esc cancel                                                │
   ╰──────────────────────────────────────────────────────────────────────────╯
-                     │
-                     │
+    stopped Jan 14   │
+    no open tasks    │
                      │
                      │
                      │
@@ -63,29 +63,25 @@
 4:53-56 dim
 4:58-60 dim
 4:77-78 dim
-5:3-3 reversed
-5:4-5 bold | reversed
-5:6-6 reversed
-5:12-13 dim
 5:21-21 bold
+6:3-3 reversed
+6:4-5 bold | reversed
+6:6-6 reversed
+6:12-13 dim
 6:21-21 bold
 6:42-44 dim
 6:46-50 dim
 6:52-56 dim
 6:76-78 dim
-7:0-1 bold
-7:2-2 dim
-7:4-6 bold
-7:8-8 bold
 7:21-21 bold
-8:0-0 bold
-8:2-3 bold
+8:0-3 bold
 8:5-9 bold
 8:11-13 bold
 8:15-72 bold
 8:74-74 bold
 8:76-77 bold
 8:78-78 dim
+9:0-0 bold
 9:2-2 bold
 9:4-7 bold
 9:9-15 bold
@@ -98,6 +94,7 @@
 9:48-63 bold
 9:65-72 bold
 9:77-77 bold
+10:0-0 bold
 10:2-2 bold
 10:4-8 bold
 10:10-14 bold
@@ -123,6 +120,9 @@
 14:77-77 bold
 15:2-77 bold
 16:21-21 bold
+17:4-5 dim
+17:7-10 dim
+17:12-16 dim
 17:21-21 bold
 18:21-21 bold
 19:21-21 bold

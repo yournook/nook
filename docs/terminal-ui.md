@@ -33,6 +33,7 @@ Each feature has a page of its own:
 - [Groups of projects](terminal-ui/groups.md): the tasks of several projects on one board
 - [Stopped retries](terminal-ui/stopped-retries.md): why Nook does not retry the tasks of a project anymore after 5 failures in a row, and how to allow it again
 - [The details of a task](terminal-ui/details.md): everything there is to look at, and what was asked
+- [Every stop and start of a task](terminal-ui/history.md): when and why it stopped and went on
 - [What the agent tells you](terminal-ui/notes.md): its last message, its notes, and an issue from a note
 - [The closed tasks](terminal-ui/closed-tasks.md): those that were merged, cleaned, or dropped
 - [What you can do with a task](terminal-ui/actions.md): the keys and the dialogs, from a new task to a dropped one

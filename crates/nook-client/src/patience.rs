@@ -98,6 +98,7 @@ impl Patience {
             | Request::CountOperations { .. }
             | Request::ListCommits { .. }
             | Request::ShowHistory { .. }
+            | Request::ShowProjectHistory { .. }
             | Request::ChangeTask { .. }
             | Request::EditPrompt { .. }
             | Request::DeclineResume { .. }

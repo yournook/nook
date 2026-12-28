@@ -6,15 +6,15 @@
 ▌   ?6  ▸4  ·1  ✓2   ││ Update the ch… │ │ Show unread me… │ │ Add rate limiting to t… │ │ Use the new logger in the… │
                      ││ waits for a s… │ │ setup           │ │ every check passed, bu… │ │ every check passed         │
  ●2 api ■            │╰────────────────╯ ╰─────────────────╯ ╰ ✓agent ✗gates ?you ·PR ─╯ ╰ ✓agent ✓gates -you ·PR ────╯
-    ?2  ▸1  ✓1       │
-                     │                   ╭─ ⠋ 21 ──── 21m ─╮ ╭─ ? 16 ──────────── 50m ─╮ ╭─ ✓ 10 ──────────────── 1d ─╮
-  3 website          │                   │ Rework the set… │ │ Regenerate the API cli… │ │ Remove the unused feature… │
-    ✓1               │                   │ the agent works │ │ every check passed, bu… │ │ every check passed         │
-                     │                   ╰─────────────────╯ ╰ ✓agent ✗gates ?you ·PR ─╯ ╰ ✓agent ✓gates -you ·PR ────╯
-  4 docs ■ □         │
-    no open tasks    │                   ╭─ ⠋ 20 ───── 8m ─╮ ╭─ ? 14 ─ #55 ─────── 1h ─╮
-                     │                   │ Sort the searc… │ │ Fix the crash when the… │
-                     │                   │ the agent works │ │ the task changed nothi… │
+    stopped 08:00    │
+    ?2  ▸1  ✓1       │                   ╭─ ⠋ 21 ──── 21m ─╮ ╭─ ? 16 ──────────── 50m ─╮ ╭─ ✓ 10 ──────────────── 1d ─╮
+                     │                   │ Rework the set… │ │ Regenerate the API cli… │ │ Remove the unused feature… │
+  3 website          │                   │ the agent works │ │ every check passed, bu… │ │ every check passed         │
+    ✓1               │                   ╰─────────────────╯ ╰ ✓agent ✗gates ?you ·PR ─╯ ╰ ✓agent ✓gates -you ·PR ────╯
+                     │
+  4 docs ■ □         │                   ╭─ ⠋ 20 ───── 8m ─╮ ╭─ ? 14 ─ #55 ─────── 1h ─╮
+    stopped 08:00    │                   │ Sort the searc… │ │ Fix the crash when the… │
+    no open tasks    │                   │ the agent works │ │ the task changed nothi… │
                      │                   ╰─────────────────╯ ╰ ✓agent ✓gates ?you ·PR ─╯
                      │
                      │                   ╭─ ⠋ 19 ───── 1m ─╮ ╭─ ? 12 ─ #47 ─────── 2h ─╮
@@ -187,10 +187,10 @@
 7:105-108 dim
 7:110-112 dim
 7:114-118 dim
-8:3-3 reversed
-8:4-5 bold | reversed
-8:6-6 reversed
 8:21-21 bold
+9:3-3 reversed
+9:4-5 bold | reversed
+9:6-6 reversed
 9:21-21 bold
 9:41-42 dim
 9:44-44 dim
@@ -210,7 +210,6 @@
 9:97-112 dim
 9:114-115 dim
 9:117-118 dim
-10:2-2 dim
 10:21-21 bold
 10:41-41 dim
 10:43-48 dim
@@ -229,6 +228,7 @@
 10:102-107 dim
 10:109-116 dim
 10:118-118 dim
+11:2-2 dim
 11:21-21 bold
 11:41-41 dim
 11:43-45 dim
@@ -260,13 +260,10 @@
 12:105-108 dim
 12:110-112 dim
 12:114-118 dim
-13:2-2 dim
-13:9-9 bold
-13:11-11 bold
 13:21-21 bold
-14:4-5 dim
-14:7-10 dim
-14:12-16 dim
+14:2-2 dim
+14:9-9 bold
+14:11-11 bold
 14:21-21 bold
 14:41-42 dim
 14:44-44 dim
@@ -295,6 +292,9 @@
 15:77-80 dim
 15:82-85 dim
 15:87-87 dim
+16:4-5 dim
+16:7-10 dim
+16:12-16 dim
 16:21-21 bold
 16:41-41 dim
 16:43-45 dim

@@ -6,15 +6,15 @@
 ▌   ?6  ▸4  ·1  ✓2   ││ Update the ch… │ │ Show unread me… │ │ Add rate limiting to t… │ │ Use the new logger in the… │
                      ││ waits for a s… │ │ setup           │ │ every check passed, bu… │ │ every check passed         │
  ●2 api ■            │╰────────────────╯ ╰─────────────────╯ ╰ ✓agent ✗gates ?you ·PR ─╯ ╰ ✓agent ✓gates -you ·PR ────╯
-    ?2  ▸1  ✓1       │
-                     │                   ╭─ ⠋ 21 ──── 21m ─╮ ╭─ ? 16 ──────────── 50m ─╮ ╭─ ✓ 10 ──────────────── 1d ─╮
-  3 website          │                   │ Rework the set… │ │ Regenerate the API cli… │ │ Remove the unused feature… │
-    ✓1               │                   │ the agent works │ │ every check passed, bu… │ │ every check passed         │
-                     │                   ╰─────────────────╯ ╰ ✓agent ✗gates ?you ·PR ─╯ ╰ ✓agent ✓gates -you ·PR ────╯
-  4 docs ■ □         │╭─ Allow the automatic retries of app ───────────────────────────────── ✕ ─╮
-    no open tasks    ││ Nook stopped the automatic retries: 5 failed in a row, the last one in   │
-                     ││ task 23                                                                  │
-                     ││                                                                          │
+    stopped 08:00    │
+    ?2  ▸1  ✓1       │                   ╭─ ⠋ 21 ──── 21m ─╮ ╭─ ? 16 ──────────── 50m ─╮ ╭─ ✓ 10 ──────────────── 1d ─╮
+                     │                   │ Rework the set… │ │ Regenerate the API cli… │ │ Remove the unused feature… │
+  3 website          │                   │ the agent works │ │ every check passed, bu… │ │ every check passed         │
+    ✓1               │                   ╰─────────────────╯ ╰ ✓agent ✗gates ?you ·PR ─╯ ╰ ✓agent ✓gates -you ·PR ────╯
+                     │╭─ Allow the automatic retries of app ───────────────────────────────── ✕ ─╮
+  4 docs ■ □         ││ Nook stopped the automatic retries: 5 failed in a row, the last one in   │
+    stopped 08:00    ││ task 23                                                                  │
+    no open tasks    ││                                                                          │
                      ││ The count begins anew, and each task that has retries left is retried.   │
                      ││                                                                          │
                      ││  enter allow   esc cancel                                                │
@@ -187,10 +187,10 @@
 7:105-108 dim
 7:110-112 dim
 7:114-118 dim
-8:3-3 reversed
-8:4-5 bold | reversed
-8:6-6 reversed
 8:21-21 bold
+9:3-3 reversed
+9:4-5 bold | reversed
+9:6-6 reversed
 9:21-21 bold
 9:41-42 dim
 9:44-44 dim
@@ -210,7 +210,6 @@
 9:97-112 dim
 9:114-115 dim
 9:117-118 dim
-10:2-2 dim
 10:21-21 bold
 10:41-41 dim
 10:43-48 dim
@@ -229,6 +228,7 @@
 10:102-107 dim
 10:109-116 dim
 10:118-118 dim
+11:2-2 dim
 11:21-21 bold
 11:41-41 dim
 11:43-45 dim
@@ -260,9 +260,6 @@
 12:105-108 dim
 12:110-112 dim
 12:114-118 dim
-13:2-2 dim
-13:9-9 bold
-13:11-11 bold
 13:21-23 bold
 13:25-29 bold
 13:31-33 bold
@@ -273,9 +270,9 @@
 13:60-92 bold
 13:94-94 bold
 13:96-97 bold
-14:4-5 dim
-14:7-10 dim
-14:12-16 dim
+14:2-2 dim
+14:9-9 bold
+14:11-11 bold
 14:21-22 bold
 14:24-27 bold
 14:29-35 bold
@@ -296,6 +293,9 @@
 15:24-27 bold
 15:29-30 bold
 15:97-97 bold
+16:4-5 dim
+16:7-10 dim
+16:12-16 dim
 16:21-22 bold
 16:97-97 bold
 17:21-22 bold

@@ -52,6 +52,7 @@ mod earlier;
 mod fix;
 mod gate;
 mod groups;
+mod history;
 mod input;
 mod issue;
 mod left;
@@ -418,6 +419,7 @@ pub(crate) fn results(overview: &Task) -> Results {
         back_in_run: None,
         settled_in_run: None,
         began_again: Vec::new(),
+        stops: 0,
         cannot_resume: None,
         if_resumed: None,
         gate_runs_since: None,
@@ -580,6 +582,7 @@ pub(crate) fn named(source: &Source) -> [String; 2] {
             format!("  command   operations in /logs/run-{run}/agent.operations\n"),
             String::new(),
         ],
+        Source::History => panic!("the history is no text"),
     }
 }
 

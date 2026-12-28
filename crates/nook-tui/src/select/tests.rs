@@ -289,6 +289,35 @@ fn a_selection_over_a_break_between_words_copies_the_text_as_it_was_written() {
 }
 
 #[test]
+fn a_reason_in_the_history_is_copied_without_the_indent_of_its_rows() {
+    let mut app = history_chosen(Scheme::Plain, SIZE, 1);
+    app.clipboard.copies = true;
+    let history = many_stops(1);
+    let reason = history.entries[0].reason.clone().unwrap();
+    give_history(&mut app, Ok(history));
+
+    let (from, to) = (place(&mut app, "test: exit"), end_of(&mut app, "45m"));
+    let below = (from.0, from.1 + 1);
+    assert_eq!(to.1, below.1, "it is wrapped once");
+    assert_eq!(drag(&mut app, from, to), Some(reason.clone()));
+
+    // The rows below begin where the reason does.
+    let screen = draw(&mut app);
+    let row = screen.lines().nth(below.1.into()).unwrap();
+    let row: String = row.chars().skip(below.0.into()).collect();
+    let row = &row[..row.find("45m").unwrap() + 3];
+    assert!(reason.ends_with(&format!(" {row}")), "{row:?}");
+    let left = app.hits.text(Place::Text).unwrap().x;
+    // What is left of them is no text, up to the last empty column.
+    for x in [left, below.0 - 1, below.0] {
+        let over = drag(&mut app, (x, below.1), to);
+        assert_eq!(over.as_deref(), Some(row), "from {x}");
+    }
+    let second = (below.0 + 1, below.1);
+    assert_eq!(drag(&mut app, second, to).as_deref(), Some(&row[1..]));
+}
+
+#[test]
 fn a_double_click_takes_a_word_also_over_the_end_of_a_row() {
     let columns = {
         let app = talking("");

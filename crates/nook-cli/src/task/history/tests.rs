@@ -4,12 +4,18 @@
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use nook_client::clock::{Now, TimeZone};
+use nook_client::history::of_task;
 use nook_core::task::TaskId;
 use nook_core::timeline::{Entry, Timeline, What};
 
-use super::text;
+use crate::history::{joined, room};
 
 static UTC: TimeZone = TimeZone::UTC;
+
+/// What the command prints in a terminal of `width`.
+fn text(id: TaskId, history: &Timeline, now: Now<'_>, width: Option<usize>) -> String {
+    joined(&of_task(id, history, now, room(width)))
+}
 
 /// 2027-01-15 in UTC, at this time of day.
 fn at(hour: u64, minute: u64) -> SystemTime {

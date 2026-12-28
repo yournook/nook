@@ -15,6 +15,7 @@ pub(crate) use super::earlier::*;
 pub(crate) use super::fix::*;
 pub(crate) use super::gate::*;
 pub(crate) use super::groups::*;
+pub(crate) use super::history::*;
 pub(crate) use super::input::*;
 pub(crate) use super::issue::*;
 pub(crate) use super::left::*;

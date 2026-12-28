@@ -9,15 +9,15 @@
 ▌      ?6 ▸4 ·1 ✓2   │╰────────────────╯ ╰─────────────────╯ ╰ ✓agent ✗gates ?you ·PR ─╯ ╰ ✓agent ✓gates -you ·PR ────╯
 ▌                    │
 ▌   12 api ■         │                   ╭─ ⠋ 21 ──── 21m ─╮ ╭─ ? 16 · app ────── 50m ─╮ ╭─ ✓ 10 · app ────────── 1d ─╮
-▌      ?2  ▸1  ✓1    │                   │ Rework the set… │ │ Regenerate the API cli… │ │ Remove the unused feature… │
-                     │                   │ the agent works │ │ every check passed, bu… │ │ every check passed         │
-  2  website         │                   ╰─────────────────╯ ╰ ✓agent ✗gates ?you ·PR ─╯ ╰ ✓agent ✓gates -you ·PR ────╯
-     ✓1              │
-                     │                   ╭─ ⠋ 20 ───── 8m ─╮ ╭─ ? 14 · app ─ #55 ──────╮ ╭─ ✓ 4 · api ─────────── 1h ─╮
-  3  docs ■ □        │                   │ Sort the searc… │ │ Fix the crash when the… │ │ Task number 4              │
-     no open tasks   │                   │ the agent works │ │ the task changed nothi… │ │ all checks passed          │
-                     │                   ╰─────────────────╯ ╰ ✓agent ✓gates ?you ·PR ─╯ ╰ ✓agent ✓gates -you ·PR ────╯
-                     │
+▌      stopped 08:00 │                   │ Rework the set… │ │ Regenerate the API cli… │ │ Remove the unused feature… │
+▌      ?2  ▸1  ✓1    │                   │ the agent works │ │ every check passed, bu… │ │ every check passed         │
+                     │                   ╰─────────────────╯ ╰ ✓agent ✗gates ?you ·PR ─╯ ╰ ✓agent ✓gates -you ·PR ────╯
+  2  website         │
+     ✓1              │                   ╭─ ⠋ 20 ───── 8m ─╮ ╭─ ? 14 · app ─ #55 ──────╮ ╭─ ✓ 4 · api ─────────── 1h ─╮
+                     │                   │ Sort the searc… │ │ Fix the crash when the… │ │ Task number 4              │
+  3  docs ■ □        │                   │ the agent works │ │ the task changed nothi… │ │ all checks passed          │
+     stopped 08:00   │                   ╰─────────────────╯ ╰ ✓agent ✓gates ?you ·PR ─╯ ╰ ✓agent ✓gates -you ·PR ────╯
+     no open tasks   │
                      │                   ╭─ ⠋ 19 ───── 1m ─╮ ╭─ ? 12 · app ─ #47 ──────╮
                      │                   │ Replace the ha… │ │ Delete accounts never … │
                      │                   │ gate 2 of 4: l… │ │ every check passed, bu… │
@@ -247,9 +247,6 @@
 10:114-115 dim
 10:117-118 dim
 11:0-0 bold
-11:6-6 reversed
-11:7-8 bold | reversed
-11:9-9 reversed
 11:21-21 bold
 11:41-41 dim
 11:43-48 dim
@@ -268,6 +265,10 @@
 11:102-107 dim
 11:109-116 dim
 11:118-118 dim
+12:0-0 bold
+12:6-6 reversed
+12:7-8 bold | reversed
+12:9-9 reversed
 12:21-21 bold
 12:41-41 dim
 12:43-45 dim
@@ -285,7 +286,6 @@
 12:97-101 dim
 12:103-108 dim
 12:118-118 dim
-13:2-2 dim
 13:21-21 bold
 13:41-59 dim
 13:61-61 dim
@@ -300,6 +300,7 @@
 13:105-108 dim
 13:110-112 dim
 13:114-118 dim
+14:2-2 dim
 14:21-21 bold
 15:21-21 bold
 15:41-42 dim
@@ -324,9 +325,6 @@
 15:102-112 dim
 15:114-115 dim
 15:117-118 dim
-16:2-2 dim
-16:10-10 bold
-16:12-12 bold
 16:21-21 bold
 16:41-41 dim
 16:43-46 dim
@@ -345,9 +343,9 @@
 16:96-101 dim
 16:103-103 dim
 16:118-118 dim
-17:5-6 dim
-17:8-11 dim
-17:13-17 dim
+17:2-2 dim
+17:10-10 bold
+17:12-12 bold
 17:21-21 bold
 17:41-41 dim
 17:43-45 dim
@@ -379,6 +377,9 @@
 18:105-108 dim
 18:110-112 dim
 18:114-118 dim
+19:5-6 dim
+19:8-11 dim
+19:13-17 dim
 19:21-21 bold
 20:21-21 bold
 20:41-42 dim

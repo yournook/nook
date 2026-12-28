@@ -5,8 +5,9 @@
 //! events are taken in one after the other, which [`crate::task::fold`] does. The stores
 //! that are opened from the same [`Stores`] keep the result together, so that each event is
 //! read once. The database holds nothing else but a copy of [the issues](issues) on GitHub,
-//! whether the project is [stopped](stop), [the refs](refs_read) that each run that is still
-//! on read before it, and [what Nook wrote](issue_reports) to the issues of the tasks.
+//! whether the project is [stopped](stop) and [was before](project_history), [the refs](refs_read)
+//! that each run that is still on read before it, and [what Nook wrote](issue_reports) to the
+//! issues of the tasks.
 //!
 //! The version of the schema and of what the events mean is in `PRAGMA user_version`. A
 //! store refuses a database with another one.
@@ -22,6 +23,7 @@ mod first_end;
 pub(crate) mod fixture;
 mod issue_reports;
 mod issues;
+mod project_history;
 mod readable;
 mod refs_read;
 mod retry_stop;
@@ -56,6 +58,7 @@ use crate::next_start::StartReason;
 use crate::paths::NookDir;
 use crate::pattern::PathPattern;
 use crate::project::ProjectName;
+use crate::project_history::RetryStops;
 use crate::protocol::Snapshot;
 use crate::pull_request::PullRequestStatus;
 use crate::queue::{self, PrioritySource, Reschedule};
@@ -268,6 +271,8 @@ struct Folded {
     stop: Option<Stop>,
     /// Its automatic retries that failed in a row.
     streak: Streak,
+    /// When those were stopped and allowed again.
+    retry_stops: RetryStops,
     /// Who stopped these tasks since this daemon runs, also if the database could not
     /// [keep](EventStore::keep_stop) that, until their runs have ended. Nothing
     /// else of what is kept is in here.
@@ -361,7 +366,10 @@ impl Folded {
         match stored.read(path) {
             Ok(recorded) => {
                 let before = self.tasks.get(&recorded.task);
+                let stop = self.streak.stop();
                 self.streak.take(before, &recorded);
+                let at = recorded.recorded_at;
+                self.retry_stops.take(stop, self.streak.stop(), at);
                 fold_unarranged(&mut self.tasks, &recorded)
             }
             Err(error) => {

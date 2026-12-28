@@ -559,6 +559,7 @@
   "began_again": [
     "nook resumed the task by itself after: daemon stopped unexpectedly"
   ],
+  "stops": 1,
   "cannot_resume": "the ID of its last conversation is not known",
   "if_resumed": {
     "agent": "plain",

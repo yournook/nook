@@ -131,8 +131,9 @@ impl Still {
     /// the one after it. The same goes for what is above and below all rows.
     fn under(&mut self, (x, y): (i32, i32), (columns, rows): (u16, u16)) -> Span {
         let rows = usize::from(rows);
-        // The first and the last cell of the row, and its characters with their widths.
-        let (line, from, widths) = match self {
+        // The first cell of the row, the empty columns before it, and its characters with
+        // their widths.
+        let (line, from, indent, widths) = match self {
             Self::Text(pager) => {
                 let mut shown = pager.view(usize::from(columns), rows, None);
                 let below = usize::try_from(y).is_ok_and(|y| y >= shown.len());
@@ -147,7 +148,7 @@ impl Still {
                 if below {
                     return empty(row.line, row.from + widths.len());
                 }
-                (row.line, row.from, widths)
+                (row.line, row.from, row.indent, widths)
             }
             Self::Agent { screen, above, .. } => {
                 let rows = rows.min(usize::from(screen.size().0.get()));
@@ -159,13 +160,14 @@ impl Still {
                 if below {
                     return empty(line, len);
                 }
-                (line, 0, vec![1; len])
+                (line, 0, 0, vec![1; len])
             }
         };
-        if x < 0 || y < 0 {
+        let is_right_of_it = usize::try_from(x).is_ok_and(|x| x >= indent);
+        if !is_right_of_it || y < 0 {
             return empty(line, from);
         }
-        let mut end = 0;
+        let mut end = indent;
         let at = widths.iter().position(|width| {
             end += width;
             usize::try_from(x).is_ok_and(|x| x < end)

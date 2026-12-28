@@ -3,19 +3,19 @@
   Projects           │
                      │                    the task changed nothing          10m
   1 app ■            │                    test: exit code 101                5m
-    ?6  ▸4  ·1  ✓2   │
-                     │                    the agent works                   20s
-▌●2 api ■            │
-▌ ╭─ Start api ────────────────────────────────────────────────────────── ✕ ─╮h
-  │ Nook stopped the project: while task 3 ran, hooks/pre-commit changed,    │
-  │ which every later task would run with                                    │
+    stopped 07:12    │
+    ?6  ▸4  ·1  ✓2   │                    the agent works                   20s
+                     │
+▌●╭─ Start api ────────────────────────────────────────────────────────── ✕ ─╮h
+▌ │ Nook stopped the project: while task 3 ran, hooks/pre-commit changed,    │
+▌ │ which every later task would run with                                    │
   │                                                                          │
   │ Its tasks go on in the order of the queue.                               │
   │                                                                          │
   │  enter start   esc cancel                                                │
   ╰──────────────────────────────────────────────────────────────────────────╯
-                     │
-                     │
+    stopped Jan 14   │
+    no open tasks    │
                      │
                      │
                      │
@@ -79,34 +79,31 @@
 4:53-56 #d97f95
 4:58-60 #d97f95
 4:77-78 #aeb0bd
-5:0-2 on panel
-5:3-3 on yellow
-5:4-5 ink on yellow bold
-5:6-6 on yellow
-5:7-7 on panel
-5:8-9 blue on panel
-5:10-11 on panel
-5:12-13 dim on panel
-5:14-15 on panel
-5:16-17 green on panel
-5:18-20 on panel
+5:0-3 on panel
+5:4-10 yellow on panel
+5:11-11 on panel
+5:12-16 yellow on panel
+5:17-20 on panel
 5:21-21 yellow on panel bold
-6:0-20 on panel
+6:0-2 on panel
+6:3-3 on yellow
+6:4-5 ink on yellow bold
+6:6-6 on yellow
+6:7-7 on panel
+6:8-9 blue on panel
+6:10-11 on panel
+6:12-13 dim on panel
+6:14-15 on panel
+6:16-17 green on panel
+6:18-20 on panel
 6:21-21 yellow on panel bold
 6:42-44 #aeb0bd
 6:46-50 #aeb0bd
 6:52-56 #aeb0bd
 6:76-78 #aeb0bd
-7:0-1 yellow on surface bold
-7:2-2 dim on surface
-7:3-3 on surface
-7:4-6 on surface bold
-7:7-7 on surface
-7:8-8 yellow on surface bold
-7:9-20 on surface
+7:0-20 on panel
 7:21-21 yellow on panel bold
-8:0-0 yellow on surface bold
-8:1-1 on surface
+8:0-1 yellow on surface bold
 8:2-3 green on panel
 8:4-4 on panel
 8:5-9 green on panel bold
@@ -119,7 +116,8 @@
 8:75-75 on surface
 8:76-77 green on panel
 8:78-78 #aeb0bd
-9:0-1 on panel
+9:0-0 yellow on surface bold
+9:1-1 on surface
 9:2-2 green on panel
 9:3-3 on panel
 9:4-7 on panel bold
@@ -143,7 +141,8 @@
 9:65-72 on panel bold
 9:73-76 on panel
 9:77-77 green on panel
-10:0-1 on panel
+10:0-0 yellow on surface bold
+10:1-1 on surface
 10:2-2 green on panel
 10:3-3 on panel
 10:4-8 on panel bold
@@ -189,9 +188,21 @@
 14:77-77 green on panel
 15:0-1 on panel
 15:2-77 green on panel
-16:0-20 on panel
+16:0-3 on panel
+16:4-10 yellow on panel
+16:11-11 on panel
+16:12-14 yellow on panel
+16:15-15 on panel
+16:16-17 yellow on panel
+16:18-20 on panel
 16:21-21 yellow on panel bold
-17:0-20 on panel
+17:0-3 on panel
+17:4-5 dim on panel
+17:6-6 on panel
+17:7-10 dim on panel
+17:11-11 on panel
+17:12-16 dim on panel
+17:17-20 on panel
 17:21-21 yellow on panel bold
 18:0-20 on panel
 18:21-21 yellow on panel bold

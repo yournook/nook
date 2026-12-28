@@ -3,19 +3,19 @@
   Projects           │
                      │limiting to the lo… every check passed, but Specs ar… 12m
 ▌ 1 app ■            │ API client from t… every check passed, but lint: pa… 50m
-▌   ?6  ▸4  ·1  ✓2   │rash when the conf… the task changed nothing           1h
-                     │counts never confi… every check passed, but high ris…  2h
- ●2 api ■            │e customer list as… test: exit code 101               25m
-    ?2  ▸1  ✓1       │oads to a backgrou… agent: exit code 1                 1h
+▌   stopped 07:12    │rash when the conf… the task changed nothing           1h
+▌   ?6  ▸4  ·1  ✓2   │counts never confi… every check passed, but high ris…  2h
+                     │e customer list as… test: exit code 101               25m
+ ●2 api ■            │oads to a backgrou… agent: exit code 1                 1h
+    stopped Jan 14   │
+    ?2  ▸1  ✓1       │ssages in the side… setup                              0s
+                     │tings page          the agent works                   21m
+  3 website          │h results by newes… the agent works                    8m
+    ✓1               │nd-written date pa… gate 2 of 4: lint                  1m
                      │
-  3 website          │ssages in the side… setup                              0s
-    ✓1               │tings page          the agent works                   21m
-                     │h results by newes… the agent works                    8m
-  4 docs ■           │nd-written date pa… gate 2 of 4: lint                  1m
-    no open tasks    │
-                     │ngelog for 0.4.0    waits for a slot                   1m
-                     │
-                     │gger in the mailer  every check passed                 5h
+  4 docs ■           │ngelog for 0.4.0    waits for a slot                   1m
+    stopped Jan 14   │
+    no open tasks    │gger in the mailer  every check passed                 5h
                      │sed feature flags   every check passed                 1d
                      │
                      │
@@ -83,10 +83,6 @@
 4:72-74 dim
 4:76-78 dim
 5:0-0 bold
-5:3-3 reversed
-5:4-5 bold | reversed
-5:6-6 reversed
-5:12-13 dim
 5:21-21 bold
 5:22-25 dim
 5:27-30 dim
@@ -97,6 +93,11 @@
 5:51-57 dim
 5:59-65 dim
 5:77-78 dim
+6:0-0 bold
+6:3-3 reversed
+6:4-5 bold | reversed
+6:6-6 reversed
+6:12-13 dim
 6:21-21 bold
 6:22-27 dim
 6:29-33 dim
@@ -108,9 +109,6 @@
 6:66-69 dim
 6:71-74 dim
 6:77-78 dim
-7:1-1 bold
-7:2-2 dim
-7:8-8 bold
 7:21-21 bold
 7:22-22 dim
 7:24-31 dim
@@ -121,9 +119,9 @@
 7:53-56 dim
 7:58-60 dim
 7:76-78 dim
-8:3-3 reversed
-8:4-5 bold | reversed
-8:6-6 reversed
+8:1-1 bold
+8:2-2 dim
+8:8-8 bold
 8:21-21 bold
 8:22-25 dim
 8:27-28 dim
@@ -135,7 +133,9 @@
 8:59-59 dim
 8:77-78 dim
 9:21-21 bold
-10:2-2 dim
+10:3-3 reversed
+10:4-5 bold | reversed
+10:6-6 reversed
 10:21-21 bold
 10:22-27 dim
 10:29-30 dim
@@ -150,6 +150,7 @@
 11:46-50 dim
 11:52-56 dim
 11:76-78 dim
+12:2-2 dim
 12:21-21 bold
 12:22-22 dim
 12:24-30 dim
@@ -159,8 +160,6 @@
 12:46-50 dim
 12:52-56 dim
 12:77-78 dim
-13:2-2 dim
-13:9-9 bold
 13:21-21 bold
 13:22-31 dim
 13:33-36 dim
@@ -171,10 +170,9 @@
 13:52-53 dim
 13:55-58 dim
 13:77-78 dim
-14:4-5 dim
-14:7-10 dim
-14:12-16 dim
 14:21-21 bold
+15:2-2 dim
+15:9-9 bold
 15:21-21 bold
 15:22-27 dim
 15:29-31 dim
@@ -185,6 +183,9 @@
 15:54-57 dim
 15:77-78 dim
 16:21-21 bold
+17:4-5 dim
+17:7-10 dim
+17:12-16 dim
 17:21-21 bold
 17:22-25 dim
 17:27-28 dim

@@ -13,7 +13,7 @@ impl Scheduler {
     /// [starts](Self::start_project) it again. What runs goes on to its end, unless `now` is
     /// set: then every task that runs is interrupted as [`stop`](Self::stop) does, and this
     /// waits until all of them have ended. Returns the stop that the project has then, which is
-    /// the earlier one if that was by Nook.
+    /// the earlier one if that was by Nook, or by the user for the same reason.
     ///
     /// # Errors
     ///

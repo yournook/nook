@@ -698,6 +698,7 @@ fn the_gates_of_an_earlier_run_do_not_speak_for_a_run_without_one() {
 
     let details = fixture.details();
     assert_eq!((details.runs, details.checked_run()), (2, 2));
+    assert_eq!(details.stops, 1);
 
     // A fix that changed nothing leaves the task as that run did.
     fixture.retry(Trigger::Fix, TaskState::Preparing, false);

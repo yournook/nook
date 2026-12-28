@@ -11,6 +11,7 @@ Only the automatic retries stop. Other tasks start, gates run, a task still [res
 | Each task that would be retried | `retries stopped` on its card, and what you can do in its details |
 | [A notification](notifications.md) | Once, when it happens |
 | `nook status` and `nook status 1` | The same in words, also with [`--host`](another-machine.md). With `--json`, it is [`retry_stop`](../status-json/next-start.md) |
+| `nook project history` | Each time that they were stopped and allowed again, [with the stops of the project](../project-history.md) |
 
 ## Allowing them again
 

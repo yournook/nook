@@ -53,6 +53,7 @@ mod peer;
 mod prepared;
 mod private;
 pub mod project;
+pub mod project_history;
 pub mod prompt;
 pub mod protocol;
 pub mod pull_request;

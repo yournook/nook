@@ -6,15 +6,15 @@
     ?6  ▸4  ·1  ✓2   │
                      │
  ●2 api ■            │
+    stopped 08:00    │
     ?2  ▸1  ✓1       │
                      │
   3 website          │
-    ✓1               │
-                     │╭─ Allow the automatic retries of docs ──────────────────────────────── ✕ ─╮
-▌ 4 docs ■ □         ││ Nook stopped the automatic retries: 5 failed in a row, the last one in   │
-▌   no open tasks    ││ task 7                                                                   │
-                     ││                                                                          │
-                     ││ The count begins anew, and each task that has retries left is retried    │
+    ✓1               │╭─ Allow the automatic retries of docs ──────────────────────────────── ✕ ─╮
+                     ││ Nook stopped the automatic retries: 5 failed in a row, the last one in   │
+▌ 4 docs ■ □         ││ task 7                                                                   │
+▌   stopped 08:00    ││                                                                          │
+▌   no open tasks    ││ The count begins anew, and each task that has retries left is retried    │
                      ││ once you also start the project.                                         │
                      ││                                                                          │
                      ││  enter allow   esc cancel                                                │
@@ -91,13 +91,13 @@
 7:2-2 dim
 7:8-8 bold
 7:21-21 bold
-8:3-3 reversed
-8:4-5 bold | reversed
-8:6-6 reversed
 8:21-21 bold
+9:3-3 reversed
+9:4-5 bold | reversed
+9:6-6 reversed
 9:21-21 bold
-10:2-2 dim
 10:21-21 bold
+11:2-2 dim
 11:21-21 bold
 12:21-23 bold
 12:25-29 bold
@@ -109,11 +109,6 @@
 12:61-92 bold
 12:94-94 bold
 12:96-97 bold
-13:0-0 bold
-13:2-2 dim
-13:4-7 bold
-13:9-9 bold
-13:11-11 bold
 13:21-22 bold
 13:24-27 bold
 13:29-35 bold
@@ -131,15 +126,21 @@
 13:92-93 bold
 13:97-97 bold
 14:0-0 bold
-14:4-5 dim
-14:7-10 dim
-14:12-16 dim
+14:2-2 dim
+14:4-7 bold
+14:9-9 bold
+14:11-11 bold
 14:21-22 bold
 14:24-27 bold
 14:29-29 bold
 14:97-97 bold
+15:0-0 bold
 15:21-22 bold
 15:97-97 bold
+16:0-0 bold
+16:4-5 dim
+16:7-10 dim
+16:12-16 dim
 16:21-22 bold
 16:97-97 bold
 17:21-22 bold

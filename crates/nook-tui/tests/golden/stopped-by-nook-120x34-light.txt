@@ -3,19 +3,19 @@
   Projects           │ Queued 0   Working              1   Needs you                2   Ready                        1
                      │ ────────   ──────────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━━   ──────────────────────────────
   1 app ■            │           ╭─ ⠋ 3 ────────── 20s ─╮ ┏━ ? 1 ━━━━━━━━━━━━━━ 10m ━┓ ╭─ ✓ 4 ─────────────────── 1h ─╮
-    ?6  ▸4  ·1  ✓2   │           │ Task number 3        │ ┃ Task number 1            ┃ │ Task number 4                │
-                     │           │ the agent works      │ ┃ the task changed nothing ┃ │ all checks passed            │
-▌ 2 api ■            │           ╰──────────────────────╯ ┗ ✓agent ✓gates ?you ·PR ━━┛ ╰ ✓agent ✓gates -you ·PR ──────╯
-▌   ?2  ▸1  ✓1       │
-                     │                                    ╭─ ✗ 2 ─────────────── 5m ─╮
-  3 website          │                                    │ Task number 2            │
-    ✓1               │                                    │ test: exit code 101      │
-                     │                                    ╰ ✓agent ✗gates ?you ·PR ──╯
+    stopped 07:12    │           │ Task number 3        │ ┃ Task number 1            ┃ │ Task number 4                │
+    ?6  ▸4  ·1  ✓2   │           │ the agent works      │ ┃ the task changed nothing ┃ │ all checks passed            │
+                     │           ╰──────────────────────╯ ┗ ✓agent ✓gates ?you ·PR ━━┛ ╰ ✓agent ✓gates -you ·PR ──────╯
+▌ 2 api ■            │
+▌   stopped Jan 14   │                                    ╭─ ✗ 2 ─────────────── 5m ─╮
+▌   ?2  ▸1  ✓1       │                                    │ Task number 2            │
+                     │                                    │ test: exit code 101      │
+  3 website          │                                    ╰ ✓agent ✗gates ?you ·PR ──╯
+    ✓1               │
+                     │
   4 docs ■           │
+    stopped Jan 14   │
     no open tasks    │
-                     │
-                     │
-                     │
                      │
                      │
                      │
@@ -114,12 +114,8 @@
 4:94-112 line
 4:114-115 dim
 4:117-118 line
-5:3-3 on yellow
-5:4-5 ink on yellow bold
-5:6-6 on yellow
-5:8-9 blue
-5:12-13 dim
-5:16-17 green
+5:4-10 yellow
+5:12-16 yellow
 5:21-21 line
 5:33-33 line
 5:56-56 line
@@ -134,6 +130,12 @@
 5:85-85 yellow on surface
 5:87-87 line
 5:118-118 line
+6:3-3 on yellow
+6:4-5 ink on yellow bold
+6:6-6 on yellow
+6:8-9 blue
+6:12-13 dim
+6:16-17 green
 6:21-21 line
 6:33-33 line
 6:35-37 dim
@@ -156,14 +158,6 @@
 6:93-98 dim
 6:100-105 dim
 6:118-118 line
-7:0-0 dim on surface
-7:1-1 on surface
-7:2-2 dim on surface
-7:3-3 on surface
-7:4-6 on surface bold
-7:7-7 on surface
-7:8-8 yellow on surface bold
-7:9-20 on surface
 7:21-21 line
 7:33-56 line
 7:58-58 yellow on surface
@@ -184,16 +178,22 @@
 7:108-110 dim
 7:112-118 line
 8:0-0 dim on surface
-8:1-2 on surface
-8:3-3 on yellow
-8:4-5 ink on yellow bold
-8:6-6 on yellow
+8:1-1 on surface
+8:2-2 dim on surface
+8:3-3 on surface
+8:4-6 on surface bold
 8:7-7 on surface
-8:8-9 blue on surface
-8:10-11 on surface
-8:12-13 green on surface
-8:14-20 on surface
+8:8-8 yellow on surface bold
+8:9-20 on surface
 8:21-21 line
+9:0-0 dim on surface
+9:1-3 on surface
+9:4-10 yellow on surface
+9:11-11 on surface
+9:12-14 yellow on surface
+9:15-15 on surface
+9:16-17 yellow on surface
+9:18-20 on surface
 9:21-21 line
 9:58-59 red
 9:61-61 red bold
@@ -201,14 +201,22 @@
 9:65-79 red
 9:81-82 dim
 9:84-85 red
-10:2-2 dim
+10:0-0 dim on surface
+10:1-2 on surface
+10:3-3 on yellow
+10:4-5 ink on yellow bold
+10:6-6 on yellow
+10:7-7 on surface
+10:8-9 blue on surface
+10:10-11 on surface
+10:12-13 green on surface
+10:14-20 on surface
 10:21-21 line
 10:58-58 red
 10:60-63 bold
 10:65-70 bold
 10:72-72 bold
 10:85-85 red
-11:4-5 green
 11:21-21 line
 11:58-58 red
 11:60-64 red
@@ -216,6 +224,7 @@
 11:71-74 red
 11:76-78 red
 11:85-85 red
+12:2-2 dim
 12:21-21 line
 12:58-58 red
 12:60-65 green
@@ -223,15 +232,19 @@
 12:74-77 yellow bold
 12:79-81 dim
 12:83-85 red
-13:2-2 dim
-13:9-9 yellow bold
+13:4-5 green
 13:21-21 line
-14:4-5 dim
-14:7-10 dim
-14:12-16 dim
 14:21-21 line
+15:2-2 dim
+15:9-9 yellow bold
 15:21-21 line
+16:4-10 yellow
+16:12-14 yellow
+16:16-17 yellow
 16:21-21 line
+17:4-5 dim
+17:7-10 dim
+17:12-16 dim
 17:21-21 line
 18:21-21 line
 19:21-21 line

@@ -787,7 +787,6 @@ dependencies = [
  "signal-hook",
  "tempfile",
  "tokio",
- "unicode-width",
  "vt100",
 ]
 
@@ -801,6 +800,7 @@ dependencies = [
  "nook-test-support",
  "rustix",
  "serde_json",
+ "unicode-width",
 ]
 
 [[package]]

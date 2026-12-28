@@ -9,8 +9,8 @@
      ✓1              │ber 1               the task changed nothing          10m
                      │ort the customer l… test: exit code 101               25m
   3  docs ■ □        │ber 2               test: exit code 101                5m
-     no open tasks   │ge uploads to a ba… agent: exit code 1                 1h
-                     │
+     stopped 08:00   │ge uploads to a ba… agent: exit code 1                 1h
+     no open tasks   │
                      │ead messages in th… setup                              0s
                      │he settings page    the agent works                   21m
                      │ search results by… the agent works                    8m
@@ -203,11 +203,9 @@
 10:58-60 95
 10:77-78 59
 11:0-4 on 234
-11:5-6 103 on 234
-11:7-7 on 234
-11:8-11 103 on 234
+11:5-11 223 on 234
 11:12-12 on 234
-11:13-17 103 on 234
+11:13-17 223 on 234
 11:18-20 on 234
 11:21-21 223 on 234 bold
 11:22-23 244 bold
@@ -220,7 +218,13 @@
 11:54-57 95
 11:59-59 95
 11:77-78 59
-12:0-20 on 234
+12:0-4 on 234
+12:5-6 103 on 234
+12:7-7 on 234
+12:8-11 103 on 234
+12:12-12 on 234
+12:13-17 103 on 234
+12:18-20 on 234
 12:21-21 223 on 234 bold
 13:0-20 on 234
 13:21-21 223 on 234 bold

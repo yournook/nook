@@ -9,8 +9,8 @@
      ✓1              │╰────────────────╯ ╰─────────────────╯ ╰ ✓agent ✗gates ?you ·PR ─╯ ╰ ✓agent ✓gates -you ·PR ────╯
                      │
   3  docs ■ □        │                   ╭─ ⠋ 21 ──── 21m ─╮ ╭─ ? 16 · app ────── 50m ─╮ ╭─ ✓ 10 · app ────────── 1d ─╮
-     no open tasks   │                   │ Rework the set… │ │ Regenerate the API cli… │ │ Remove the unused feature… │
-                     │                   │ the agent works │ │ every check passed, bu… │ │ every check passed         │
+     stopped 08:00   │                   │ Rework the set… │ │ Regenerate the API cli… │ │ Remove the unused feature… │
+     no open tasks   │                   │ the agent works │ │ every check passed, bu… │ │ every check passed         │
                      │                   ╰─────────────────╯ ╰ ✓agent ✗gates ?you ·PR ─╯ ╰ ✓agent ✓gates -you ·PR ────╯
                      │
                      │                   ╭─ ⠋ 20 ───── 8m ─╮ ╭─ ? 14 · app ─ #55 ──────╮ ╭─ ✓ 4 · api ─────────── 1h ─╮
@@ -239,9 +239,6 @@
 10:103-112 dim
 10:114-115 dim
 10:117-118 dim
-11:5-6 dim
-11:8-11 dim
-11:13-17 dim
 11:21-21 bold
 11:41-41 dim
 11:43-48 dim
@@ -260,6 +257,9 @@
 11:102-107 dim
 11:109-116 dim
 11:118-118 dim
+12:5-6 dim
+12:8-11 dim
+12:13-17 dim
 12:21-21 bold
 12:41-41 dim
 12:43-45 dim

@@ -237,7 +237,9 @@ pub(crate) fn text_like_the_design(source: &Source) -> [String; 2] {
              test login_works ... ok\n\n\
              error: test failed, to rerun pass `--lib`\n"
         }
-        Source::Commit { .. } | Source::Operations { .. } => return named(source),
+        Source::Commit { .. } | Source::Operations { .. } | Source::History => {
+            return named(source);
+        }
     };
     [text.to_owned(), String::new()]
 }

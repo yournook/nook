@@ -1,6 +1,6 @@
 # JSON output of `nook status` and `nook task pr`
 
-`nook status --json` prints the tasks of the current project as one JSON object. `nook status <task-id> --json` prints one task with its results. `nook task pr <task-id> --json` prints [the pull request](#the-pull-request-of-nook-task-pr) that has the commits of the task. `nook run --file <path> --json` prints [the tasks that it created](task-files.md#json), `nook task history <task-id> --json` [when and why a task stopped](status-json/history.md), and `nook account list --json` [the accounts of the agents](status-json/accounts.md). The tests in `status.rs` and `pull_request.rs` in `crates/nook-cli/tests` compare the examples on this page with the real output.
+`nook status --json` prints the tasks of the current project as one JSON object. `nook status <task-id> --json` prints one task with its results. `nook task pr <task-id> --json` prints [the pull request](#the-pull-request-of-nook-task-pr) that has the commits of the task. `nook run --file <path> --json` prints [the tasks that it created](task-files.md#json), `nook task history <task-id> --json` [when and why a task stopped](status-json/history.md), `nook project history --json` [when and why a project was stopped](status-json/project-history.md), and `nook account list --json` [the accounts of the agents](status-json/accounts.md). The tests in `status.rs` and `pull_request.rs` in `crates/nook-cli/tests` compare the examples on this page with the real output.
 
 ## Version
 
@@ -219,6 +219,7 @@ If the command fails, for example because the task does not exist, it prints not
     "runs": 1,
     "back_in_run": null,
     "began_again": [],
+    "stops": 1,
     "cannot_resume": "the ID of its last conversation is not known",
     "checks": [
       {
@@ -421,6 +422,7 @@ If the command fails, for example because the task does not exist, it prints not
 | `runs` | number | How many times the task has run, counting the one that runs or is queued now. 1 at first, and one more for each `nook task recheck`, each `nook task update`, each `nook task retry`, each `nook task resume`, each automatic retry, each resume after a usage limit, each fix, and each conversation about a task that has stopped, also if nothing happened in it. The card on the board shows the same number. |
 | `back_in_run` | number or null | The run that `state`, `reason`, and the results of the task are from, if the last run was a conversation in which the user wrote nothing and nothing changed. Null if they are from the last run. |
 | `began_again` | array | Why Nook began the last run by itself, and then why it began the checks of that run again [after the daemon stopped unexpectedly](resume.md#after-the-daemon-stopped-unexpectedly). Each is a string for people, whose wording can change. Empty if neither happened. |
+| `stops` | number | How many times the task stopped in all its runs, as in [its history](status-json/history.md), which has when and why. |
 | `cannot_resume` | string or null | Why [`nook task resume`](resume.md) cannot let the agent go on in its last conversation now, for people. Null if it can, also for a task in the queue whose [automatic retry is held back](terminal-ui/stopped-retries.md#retrying-one-task). Nook looks for the record of the conversation and reads the present `nook.toml` each time, so this can change without a change of the task. |
 | [`checks`](status-json/checks.md) | array | The checks that have ended in every run, ordered by run and then in the order they ran. Those with `on_fail` `review` run after the others, and only if the others passed. |
 | [`unfinished_checks`](status-json/checks.md) | array | The checks that have no result in every run, ordered by run and then in the order they run, which is after the `checks` of the same run. A run has all of its checks from the moment when the first one is about to start, as they are in the configuration of that run. |

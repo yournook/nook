@@ -46,6 +46,8 @@ pub(crate) struct History {
     pub(crate) as_of: u64,
     /// Every run, in order.
     pub(crate) runs: Vec<Run>,
+    /// How many times the task stopped, as its [timeline](crate::timeline) counts it.
+    pub(crate) stops: u32,
     /// Every run of the agent, in order, without its last message. A recheck has none.
     pub(crate) agent_runs: Vec<AgentReport>,
     /// Everything that the task was asked, in order.
@@ -726,6 +728,7 @@ impl History {
     }
 
     fn change_state(&mut self, mut change: StateChanged) {
+        self.stops += u32::from(change.is_stop());
         if change.from == TaskState::Running {
             self.miss_compared();
         }

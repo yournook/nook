@@ -47,6 +47,19 @@ impl Now<'_> {
         let show = |format| there.strftime(format).to_string();
         Some((show(day), show("%H:%M")))
     }
+
+    /// When `time` was, for the person, in at most six columns: `09:31` today, `Dec 28` on another
+    /// day of this year, and otherwise `2026`. `None` for a year that no calendar has.
+    #[must_use]
+    pub fn roughly(self, time: SystemTime) -> Option<String> {
+        let (day, clock) = self.day_and_time(time)?;
+        let (today, _) = self.day_and_time(self.at)?;
+        Some(match day.rsplit_once(", ") {
+            Some((_, year)) => year.to_owned(),
+            None if day == today => clock,
+            None => day,
+        })
+    }
 }
 
 #[cfg(test)]
@@ -101,5 +114,16 @@ pub(crate) mod tests {
         assert_eq!(shown(DAY * 14), both("Jan 1", "08:00"));
         assert_eq!(shown(DAY * 15), both("Dec 31, 2026", "08:00"));
         assert_eq!(friday.day_and_time(friday.at + DAY * 4_000_000), None);
+    }
+
+    #[test]
+    fn a_narrow_place_has_the_time_or_the_day_or_the_year() {
+        let friday = friday();
+        let shown = |ago| friday.roughly(friday.at - ago).unwrap();
+        assert_eq!(shown(HOUR * 8), "00:00");
+        assert_eq!(shown(HOUR * 9), "Jan 14");
+        assert_eq!(shown(DAY * 14), "Jan 1");
+        assert_eq!(shown(DAY * 15), "2026");
+        assert_eq!(friday.roughly(friday.at + DAY * 4_000_000), None);
     }
 }

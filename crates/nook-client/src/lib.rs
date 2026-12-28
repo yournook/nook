@@ -6,6 +6,7 @@
 pub mod by_hand;
 pub mod clock;
 mod hint;
+pub mod history;
 mod patience;
 mod refusal;
 pub mod ssh;
@@ -36,6 +37,7 @@ use nook_core::protocol::{
 use nook_core::status::{TaskDetails, TaskReport};
 use nook_core::task::TaskId;
 use nook_core::terminal::TerminalSize;
+use nook_core::timeline::Timeline;
 use rustix::io::Errno;
 use rustix::process::{Pid, Signal, kill_process};
 
@@ -126,6 +128,26 @@ impl Connection {
     ) -> anyhow::Result<TaskDetails> {
         match self.request(&Request::ShowTask { project, task: id })? {
             Response::TaskDetails(details) => Ok(*details),
+            other => Err(unexpected(other)),
+        }
+    }
+
+    /// Returns when and why the task `id` of `project` stopped and started again. It gives up as
+    /// soon as `goes_on` says no, and the connection is of no use after that.
+    ///
+    /// # Errors
+    ///
+    /// Returns the errors of [`Connection::request`], the error that the daemon answers with,
+    /// and [`NotWanted`].
+    pub fn task_history(
+        &mut self,
+        project: ProjectName,
+        id: TaskId,
+        goes_on: impl FnMut() -> bool,
+    ) -> anyhow::Result<Timeline> {
+        let request = Request::ShowHistory { project, task: id };
+        match self.request_while(&request, goes_on)? {
+            Response::TaskHistory(history) => Ok(history),
             other => Err(unexpected(other)),
         }
     }

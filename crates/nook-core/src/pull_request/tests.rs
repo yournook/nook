@@ -272,6 +272,7 @@ fn described(runs: u32, agent_runs: Vec<AgentReport>, issue: Option<Issue>) -> T
         back_in_run: None,
         settled_in_run: None,
         began_again: Vec::new(),
+        stops: 0,
         cannot_resume: None,
         if_resumed: None,
         checks: Vec::new(),

@@ -481,6 +481,7 @@ fn details(daemon: &Address, details: &TaskDetails, now: SystemTime) -> String {
         back_in_run: _,
         settled_in_run: _,
         began_again: _,
+        stops: _,
         cannot_resume: _,
         if_resumed: _,
         gate_runs_since: _,

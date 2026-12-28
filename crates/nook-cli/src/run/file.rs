@@ -10,7 +10,9 @@ use std::path::Path;
 use anyhow::{Context, anyhow, bail};
 use nook_client::text::one_line;
 use nook_client::{self as client, Address};
+use nook_core::Error;
 use nook_core::file_plan::{GivenFile, Step};
+use nook_core::paths::NookDir;
 use nook_core::protocol::{Request, Response};
 use nook_core::scheduler::{Mistake, PlannedTask, RequestedTask};
 use nook_core::task::TaskId;
@@ -66,6 +68,11 @@ pub(super) fn run(daemon: &Address, path: &Path, options: Options) -> anyhow::Re
     let here = Here::open(daemon)?;
     let path = match in_repository(path) {
         Ok(path) => path,
+        // Also with `--again`, or Nook would never know the file again because of a short problem.
+        Err(why) if matches!(why.downcast_ref(), Some(Error::WorktreesChange { .. })) => bail!(
+            "created no task, because Nook cannot tell yet where {shown} is in the repository; try \
+             again in a moment: {why:#}"
+        ),
         Err(why) if options.again => {
             eprintln!("warning: Nook will not know {shown} again: {why:#}");
             None
@@ -142,7 +149,8 @@ fn in_repository(path: &Path) -> anyhow::Result<Option<String>> {
     } else {
         file.canonicalize().unwrap_or(file)
     };
-    let root = worktree_around(&dir, &parent)?;
+    // The repository here can be a project of this machine also if the daemon is on another one.
+    let root = worktree_around(&NookDir::from_home()?, &dir, &parent)?;
     let within = root.and_then(|root| Some(file.strip_prefix(root).ok()?.to_str()?.to_owned()));
     Ok(within)
 }

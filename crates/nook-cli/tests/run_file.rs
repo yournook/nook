@@ -4,6 +4,7 @@ mod common;
 
 use std::fs;
 use std::process::{Command, Output, Stdio};
+use std::time::{Duration, Instant};
 
 use common::{LONG, StopDaemon, is_alive, pid_in_lock};
 use nook_core::event::{Event, RecordedEvent};
@@ -871,6 +872,68 @@ fn nothing_is_created_twice_because_git_could_not_say_where_the_file_is() {
     let warning = "warning: Nook will not know ../tree/plan.toml again: Git lists ";
     assert!(stderr.starts_with(warning), "{stderr}");
     assert_eq!(fixture.states().len(), 6);
+}
+
+#[test]
+fn a_file_is_known_also_while_a_worktree_is_half_made() {
+    let fixture = Fixture::new();
+    let _stop = StopDaemon(&fixture.home);
+    // So nothing but this test changes the worktrees.
+    let (code, _, stderr) = ends(fixture.nook(&["project", "stop"]));
+    assert_eq!(code, 0, "{stderr}");
+    let (code, _, stderr) = ends(fixture.given(PLAN, &[]));
+    assert_eq!(code, 0, "{stderr}");
+    let tree = fixture.home.path().join("tree");
+    fixture
+        .repo
+        .git(&["worktree", "add", "--detach", tree.to_str().unwrap()]);
+    let half_made = fixture.repo.path().join(".git/worktrees/tree/commondir");
+    let whole = fs::read(&half_made).unwrap();
+
+    // This Git counts how often it lists the worktrees. After the first time, what is half made
+    // becomes whole if `next` is there.
+    let bin = fixture.home.path().join("bin");
+    fs::create_dir(&bin).unwrap();
+    let [lists, next] = ["lists", "next"].map(|name| bin.join(name));
+    let git = format!(
+        "#!/bin/sh\nPATH=/usr/bin:/bin\nexport PATH\ngit \"$@\"\ncode=$?\n\
+         case \" $* \" in *\" worktree list \"*)\n\
+         echo x >> '{}'\n[ ! -e '{next}' ] || mv '{next}' '{}' ;;\nesac\nexit $code\n",
+        lists.display(),
+        half_made.display(),
+        next = next.display(),
+    );
+    write_executable(&bin.join("git"), &git);
+    let given = || {
+        let mut command = fixture.nook(&["run", "--file", "plan.toml"]);
+        command.env("PATH", format!("{}:/usr/bin:/bin", bin.display()));
+        let ended = ends(command);
+        assert_eq!(fixture.states().len(), 3);
+        let count = fs::read_to_string(&lists).unwrap().lines().count();
+        fs::remove_file(&lists).unwrap();
+        (ended, count)
+    };
+
+    fs::write(&half_made, "").unwrap();
+    fs::write(&next, whole).unwrap();
+    let ((code, stdout, stderr), count) = given();
+    assert_eq!((code, stderr.as_str()), (0, ""));
+    let says = "was given before and has not changed";
+    assert!(stdout.contains(says), "{stdout}");
+    assert_eq!(count, 2);
+
+    // If it stays half made, Nook gives up and names both ways to go on.
+    fs::write(&half_made, "").unwrap();
+    let start = Instant::now();
+    let ((code, stdout, stderr), count) = given();
+    // The pauses alone take a second, however fast Git is.
+    assert!(start.elapsed() >= Duration::from_secs(1));
+    assert_eq!((code, stdout.as_str()), (1, ""));
+    let says = "Error: created no task, because Nook cannot tell whether plan.toml was given \
+                before; if a task is just starting or being removed, try again in a moment, and if \
+                not, use `--again` to create all of its tasks as new ones: git ";
+    assert!(stderr.starts_with(says), "{stderr}");
+    assert_eq!(count, 21);
 }
 
 #[test]

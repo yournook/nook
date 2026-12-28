@@ -281,6 +281,9 @@ pub enum TaskCommand {
     /// for it need you. In a terminal, the command shows them and asks what to do with them,
     /// as `nook task behind` does later.
     ///
+    /// A task whose pull request was merged is closed as merged, as Nook does by itself, unless
+    /// it has work that the pull request does not have.
+    ///
     /// The branch is deleted only if it is merged into the base branch. A
     /// worktree with uncommitted changes is not removed, and a task that is
     /// active or being pushed cannot be cleaned. The logs of the task are kept until
@@ -681,5 +684,16 @@ fn clean_summary(task: &TaskReport, worktree: &Path, outcome: &Outcome) -> Strin
         Outcome::NothingFound => {
             format!("cleaned task {id}\nfound no worktree or branch to remove\n")
         }
+        Outcome::Merged { branch_deleted } => {
+            let deleted = format!("deleted the branch {branch}, which was merged\n");
+            let deleted = if *branch_deleted { &*deleted } else { "" };
+            format!(
+                "closed task {id} as merged: {}\nthe worktree {worktree} is gone\n{deleted}",
+                one_line(&task.reason)
+            )
+        }
     }
 }
+
+#[cfg(test)]
+mod tests;

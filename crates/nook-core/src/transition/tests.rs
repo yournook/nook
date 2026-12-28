@@ -11,6 +11,7 @@ use crate::Error;
 use crate::event::{Decider, Decision, Event, StateChanged, TaskCreated, Verdict};
 use crate::paths::NookDir;
 use crate::store::EventStore;
+use crate::task::StoppedBy;
 use crate::task::TaskState::{
     self, Cleaned, Dropped, Error as Errored, Failed, Merged, NeedsReview, Passed, Preparing,
     Queued, Running, Verifying, Waiting,
@@ -292,6 +293,23 @@ fn a_change_says_whether_the_user_resumed_the_task_with_it() {
         assert_eq!(change.resumes, resumes, "{from} on {trigger}");
         assert!(!StateChanged::back_to(change).resumes, "{from} {trigger}");
     }
+}
+
+#[test]
+fn a_task_that_is_brought_back_was_stopped_by_the_same_and_an_older_nook_did_not_say_by_what() {
+    let failed = Trigger::CommitFailed;
+    let change = StateChanged::new(Verifying, failed, "r".to_owned()).unwrap();
+    assert_eq!(change.stopped_by, Some(StoppedBy::Commit));
+    let mut stored = serde_json::to_value(&change).unwrap();
+    let back = StateChanged::back_to(change);
+    assert_eq!(back.stopped_by, Some(StoppedBy::Commit));
+    stored
+        .as_object_mut()
+        .unwrap()
+        .remove("stopped_by")
+        .unwrap();
+    let older: StateChanged = serde_json::from_value(stored).unwrap();
+    assert_eq!(older.stopped_by, None);
 }
 
 #[test]

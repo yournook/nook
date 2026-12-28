@@ -274,6 +274,79 @@ fn a_failure_that_is_only_noted_counts_if_somebody_stops_the_run_after_it() {
     assert!(!of_another);
 }
 
+/// What a run stopped that ends with `trigger` after `before`. What is kept is all that another
+/// daemon knows of it.
+fn stopped_by(
+    trigger: Trigger,
+    before: impl Fn(&mut EventStore, TaskId),
+) -> Option<crate::task::StoppedBy> {
+    let project = Project::new();
+    let id = project.failed();
+    project.fire(id, Trigger::Retry);
+    let mut store = project.store();
+    before(&mut store, id);
+    let end = StateChanged::new(TaskState::Preparing, trigger, "end".to_owned());
+    store.change_state(id, end.unwrap()).unwrap().stopped_by
+}
+
+#[test]
+fn a_run_that_fails_because_the_daemon_stops_was_stopped_by_that() {
+    use crate::task::StoppedBy::{Daemon, Person, Preparation};
+    use Trigger::{Interrupted, PreparationFailed};
+
+    let stops = |store: &mut EventStore, by| assert!(store.keep_stop(by, |_| true));
+    let nothing = |_: &mut EventStore, _| {};
+    assert_eq!(stopped_by(PreparationFailed, nothing), Some(Preparation));
+    let with_daemon = |store: &mut EventStore, _| stops(store, StopOf::Daemon);
+    assert_eq!(stopped_by(PreparationFailed, with_daemon), Some(Daemon));
+    // The database cannot keep it, and this daemon knows it all the same.
+    let not_kept = |store: &mut EventStore, _| {
+        let refuses = "CREATE TRIGGER refusal BEFORE INSERT ON refs_read
+                       BEGIN SELECT RAISE(ABORT, 'refused by the test'); END";
+        store.conn().execute_batch(refuses).unwrap();
+        store.keep_stop(StopOf::Daemon, |_| true);
+    };
+    assert_eq!(stopped_by(PreparationFailed, not_kept), Some(Daemon));
+    let failed_before = |store: &mut EventStore, id| {
+        store.note_failed(id);
+        stops(store, StopOf::Daemon);
+    };
+    let found = stopped_by(PreparationFailed, failed_before);
+    assert_eq!(found, Some(Preparation));
+    let by_user = |store: &mut EventStore, _| stops(store, StopOf::User);
+    assert_eq!(stopped_by(PreparationFailed, by_user), Some(Preparation));
+    // A person stopped it before the daemon did.
+    let by_both = |store: &mut EventStore, _| {
+        stops(store, StopOf::User);
+        stops(store, StopOf::Daemon);
+    };
+    assert_eq!(stopped_by(Interrupted, by_both), Some(Person));
+    assert_eq!(stopped_by(Interrupted, with_daemon), Some(Person));
+
+    // The daemon is killed after it kept how the step ended, and the next one records that.
+    let project = Project::new();
+    let id = project.failed();
+    project.fire(id, Trigger::Retry);
+    let mut store = project.store();
+    stops(&mut store, StopOf::Daemon);
+    let end = StateChanged::new(TaskState::Preparing, PreparationFailed, "end".to_owned());
+    store.keep_end(id, &end.unwrap());
+    drop(store);
+    let mut next = project.store();
+    let kept = next.kept(id).unwrap().ended.unwrap();
+    assert_eq!(kept.stopped_by, Some(Daemon));
+    let recorded = next.change_state(id, kept).unwrap();
+    assert_eq!(recorded.stopped_by, Some(Daemon));
+
+    // Only the database is left of the daemon that stopped it.
+    let project = Project::new();
+    let id = project.failed();
+    project.fire(id, Trigger::Retry);
+    stops(&mut project.store(), StopOf::Daemon);
+    project.fire(id, PreparationFailed);
+    assert_eq!(project.store().task(id).unwrap().stopped_by, Some(Daemon));
+}
+
 /// Only an end that says no more than that the run was stopped leaves open whether it had failed.
 #[test]
 fn an_end_that_was_no_stop_says_itself_whether_the_run_failed() {

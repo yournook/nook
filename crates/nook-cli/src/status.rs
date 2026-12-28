@@ -2,13 +2,14 @@
 
 mod asked;
 mod by_hand;
+mod needs_you;
 mod queue;
 mod reach;
 
 pub(crate) use queue::by_closing;
 
 use std::fmt::Write as _;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
 use anyhow::Context;
@@ -88,6 +89,9 @@ pub const JSON_VERSION: u32 = 2;
 /// Once Nook has measured a worktree, the list and the task say what is on the disk, how much
 /// of that Nook can remove at most before the worktrees go, and how old the numbers are. Files
 /// that are clones of others free less.
+///
+/// If the task needs you, its details say why, where you can see that, and what you can do, with
+/// what helps best first. Nook names no command there that it would refuse for what it knows.
 ///
 /// The exit code does not depend on the state of a task.
 #[derive(Debug, Args)]
@@ -373,6 +377,7 @@ fn short_reason(task: &TaskReport, now: Now<'_>) -> String {
     }
     let failed = task.starts.start_failed.as_ref();
     parts.extend(failed.map(|failed| one_line(&failed.to_string())));
+    parts.extend(needs_you::in_the_list(task));
     parts.extend(task.starts.no_resume.map(|why| why.to_string()));
     parts.extend(quiet(task.activity, now.at));
     parts.join(" · ")
@@ -514,6 +519,8 @@ fn details(daemon: &Address, details: &TaskDetails, now: SystemTime) -> String {
     let facts = facts(daemon, details, now);
     let mut text = format!("task {} {}\n{}", task.id, task.state, table("  ", &facts));
 
+    let zone = &TimeZone::system();
+    text += &needs_you::sections(daemon, task, Now { at: now, zone });
     text += &agent_sections(agent_runs, asked);
     text += &by_hand::sections(details);
     text += &check_sections(details);
@@ -623,12 +630,11 @@ fn facts(daemon: &Address, details: &TaskDetails, now: SystemTime) -> Vec<[Strin
     let runs = runs_so_far(*runs, *back_in_run);
     let zone = &TimeZone::system();
     let here = Now { at: now, zone };
-    let [priority, queue, (needs_you, ways_out)] = queue::facts(task, now);
+    let [priority, queue] = queue::facts(task, now);
     let named = |text: String| host::commands_in(daemon, &text);
     let facts = [
         ("activity", activity(task, now)),
         ("waiting", waits_for(task)),
-        (needs_you, ways_out.map(named)),
         priority,
         queue,
         ("reason", Some(task.reason.clone())),
@@ -1058,9 +1064,14 @@ fn line_counts(file: &FileChange) -> String {
 
 /// Both files of `log`, as a pattern that a shell expands.
 fn log_files(log: &StepLog) -> String {
-    let stem = log.stdout.with_extension("");
+    output_files(&log.stdout)
+}
+
+/// The file `stdout` and the one for the standard error beside it.
+fn output_files(stdout: &Path) -> String {
+    let stem = stdout.with_extension("");
     one_line(&stem.to_string_lossy()) + ".{stdout,stderr}"
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

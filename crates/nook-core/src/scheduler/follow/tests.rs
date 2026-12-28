@@ -47,6 +47,7 @@ mod issues;
 mod job_log;
 mod label;
 mod names;
+mod not_closed;
 mod one_daemon;
 mod plan_issues;
 mod priority;

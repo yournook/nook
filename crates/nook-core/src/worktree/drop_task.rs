@@ -10,8 +10,8 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use super::clean::{
-    branch_commit, cannot_be_read, check_no_changes, delete_branch, forgotten, has_worktree,
-    not_removed, with_details, worktrees_on,
+    Outcome, branch_commit, cannot_be_read, check_no_changes, delete_branch, forgotten,
+    has_worktree, not_removed, with_details, worktrees_on,
 };
 use super::gone::is_gone;
 use super::protocol::{Ended, Problems};
@@ -221,7 +221,7 @@ pub(crate) fn close_merged(
     pull_request: &PullRequest,
     merged: &str,
     status: Option<PullRequestStatus>,
-) -> Result<Option<Task>, Error> {
+) -> Result<Option<Ended<Outcome>>, Error> {
     // Held until the new state is recorded, so that whoever compares the refs never sees the
     // branch gone and the task still open.
     let _lock = ProjectLock::acquire(place.lock)?;
@@ -240,11 +240,14 @@ pub(crate) fn close_merged(
     }
     let (outcome, problems) = close_worktree(store, place, &task)?;
     let kept = delete_merged_branch(place.repo, &task.branch, merged)?;
+    let branch_deleted = kept.is_none();
     // `was_branch_deleted` needs the problems to be the last.
     let details = outcome.saved().into_iter().chain(kept);
     let reason = with_details(reason, details.chain(problems.details()));
     let change = StateChanged::new(task.state, Trigger::Merge, reason)?;
-    store.record_merged(id, status, change).map(Some)
+    let task = store.record_merged(id, status, change)?;
+    let outcome = Outcome::Merged { branch_deleted };
+    Ok(Some(Ended::new(task, outcome, problems)))
 }
 
 /// The reason of a task that was closed because `pull_request` was merged, without details.

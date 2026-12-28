@@ -204,6 +204,7 @@ impl Received {
             | Response::Activity { .. }
             | Response::NoRoom { .. }
             | Response::RulesPutOff { .. }
+            | Response::TasksNotClosed { .. }
             | Response::WorktreesDisk { .. } => {}
             other => panic!("unexpected message {other:?}"),
         }

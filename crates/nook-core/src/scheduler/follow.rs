@@ -21,6 +21,7 @@ mod blockers;
 mod closing;
 mod issues;
 mod label;
+mod not_closed;
 mod priority;
 mod put_off;
 
@@ -37,6 +38,7 @@ use self::answers::{Answer, Question};
 pub(super) use self::blockers::{ask_for, was_given_up};
 use self::closing::{ToFollow, Waiting};
 use self::issues::Reading;
+pub(crate) use self::not_closed::Unclosed;
 pub(crate) use self::put_off::PutOffs;
 use super::{Pushing, QueuePause, Scheduler};
 use crate::Error;
@@ -57,7 +59,7 @@ use crate::start::merge;
 use crate::store::EventStore;
 use crate::task::{Task, TaskId};
 use crate::text::plain;
-use crate::worktree;
+use crate::worktree::{self, Ended, Outcome};
 
 /// How often GitHub is asked about the pull requests and the issues of a project.
 pub(crate) const INTERVAL: Duration = Duration::from_secs(60);
@@ -241,16 +243,17 @@ impl Scheduler {
     }
 
     /// Closes the task `id` if its `pull_request`, which was merged with the commit
-    /// `merged`, has everything of it. The new `status` is recorded with that.
-    fn close_merged(
+    /// `merged`, has everything of it. The new `status` is recorded with that. `_pushing` keeps the
+    /// task from being pushed until this is over.
+    pub(super) fn close_merged(
         &self,
+        _pushing: &Pushing<'_>,
         project: &ProjectName,
         id: TaskId,
         pull_request: &PullRequest,
         merged: &str,
         status: Option<PullRequestStatus>,
-    ) -> Result<Option<Task>, Error> {
-        let _pushing = Pushing::new(self, project, id)?;
+    ) -> Result<Option<Ended<Outcome>>, Error> {
         let (registered, loaded) = load_project(&self.0.nook, project)?;
         let mut store = self.open_store(project)?;
         let closed = self.closing(project, id, &loaded, |teardown| {
@@ -276,6 +279,8 @@ impl Round<'_> {
     /// The tasks to ask about, by the repository of their pull requests. Closes the merged ones.
     fn followed(&self) -> Result<BTreeMap<String, Followed>, Error> {
         let mut followed: BTreeMap<String, Followed> = BTreeMap::new();
+        // Before the tasks are read, because a task can become known as merged at any moment.
+        let mut closed = self.scheduler.tried_to_close(self.project);
         for task in self.store.tasks()? {
             let Some(pull_request) = task.pull_request.clone() else {
                 continue;
@@ -283,6 +288,7 @@ impl Round<'_> {
             if task.state.is_closed() {
                 continue;
             }
+            closed.retain(|id| *id != task.id);
             let known = task.pull_request_status.as_ref();
             match known.map(|known| (known.state, &known.commit)) {
                 Some((PullRequestState::Closed, _)) => {
@@ -303,12 +309,15 @@ impl Round<'_> {
                         tasks.open.push((task, pull_request));
                     }
                 }
-                // The task ran when it was merged.
+                // The task ran when it was merged, or it could not be closed.
                 Some((PullRequestState::Merged, merged)) => {
-                    self.close(task.id, &pull_request, merged, None);
+                    if self.scheduler.is_due_to_close(self.project, &task) {
+                        self.close(&task, &pull_request, merged, None);
+                    }
                 }
             }
         }
+        self.scheduler.forget_unclosed(self.project, &closed);
         Ok(followed)
     }
 
@@ -562,7 +571,9 @@ impl Round<'_> {
             // Together, so that no client shows a merged task that is open, and so that the
             // status is not lost if Nook is killed. Only a task that stays open gets it alone.
             let new = (!is_known).then(|| status.clone());
-            if self.close(task.id, pull_request, &status.commit, new) {
+            // If the merge could not be recorded either, every round hears of it anew.
+            let is_due = self.scheduler.is_due_to_close(self.project, task);
+            if is_due && self.close(task, pull_request, &status.commit, new) {
                 Ok(true)
             } else {
                 self.record_status(task, status, is_known, question)
@@ -731,27 +742,37 @@ impl Round<'_> {
     }
 
     /// Closes a task whose pull request was merged with the commit `merged`, and records the new
-    /// `status` with that. Returns whether it did. If that fails, the next round tries again.
+    /// `status` with that. Returns whether it did. If that fails, a later round tries again, see
+    /// [`not_closed`].
     fn close(
         &self,
-        id: TaskId,
+        task: &Task,
         pull_request: &PullRequest,
         merged: &str,
         status: Option<PullRequestStatus>,
     ) -> bool {
-        let scheduler = self.scheduler;
-        let closed = scheduler.close_merged(self.project, id, pull_request, merged, status);
+        let (scheduler, project, id) = (self.scheduler, self.project, task.id);
+        let is_new = status.is_some();
+        let closed = match Pushing::new(scheduler, project, id) {
+            // A person cleans or pushes it just now, which is nothing that they have to correct.
+            Err(Error::PushInProgress { .. }) => {
+                scheduler.note_not_tried(project, task, is_new);
+                return false;
+            }
+            pushing => pushing.and_then(|pushing| {
+                scheduler.close_merged(&pushing, project, id, pull_request, merged, status)
+            }),
+        };
         match closed {
-            Ok(Some(task)) => {
-                tracing::info!(task = %id, reason = task.reason, "closed the merged task");
+            // The next round forgets the earlier tries. A client that did so before it hears that
+            // the task is closed would show for a moment that it is merged and open.
+            Ok(Some(closed)) => {
+                tracing::info!(task = %id, reason = closed.task.reason, "closed the merged task");
                 return true;
             }
-            Ok(None) => {}
-            Err(error) => tracing::warn!(
-                task = %id,
-                error = describe(&error),
-                "could not close the merged task"
-            ),
+            // Nook leaves it to a person to close it.
+            Ok(None) => scheduler.forget_unclosed(project, &[id]),
+            Err(error) => scheduler.note_not_closed(project, task, is_new, &describe(&error)),
         }
         false
     }

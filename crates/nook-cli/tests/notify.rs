@@ -138,7 +138,7 @@ fn about(id: u64, state: &str, reason: &str) -> String {
     format!("\x1b]9;nook: other · task {id} {state} · fix it · {reason}\x1b\\\x07")
 }
 
-const GATE_FAILED: &str = "checks failed: \"test\" exited with code 1";
+const GATE_FAILED: &str = "a gate did not pass: checks failed: \"test\" exited with code 1";
 
 #[test]
 fn a_task_of_a_project_that_is_not_shown_is_told_once_when_it_needs_the_user() {
@@ -165,7 +165,7 @@ fn a_task_of_a_project_that_is_not_shown_is_told_once_when_it_needs_the_user() {
             4,
             "crashes",
             "stopped with an error",
-            "the agent exited with code 3",
+            "the run failed before its gates: the agent exited with code 3",
         ),
     ] {
         fixture.run(&fixture.other, agent);

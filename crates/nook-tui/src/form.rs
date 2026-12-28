@@ -1332,7 +1332,8 @@ impl App {
     fn go_on(&mut self, open: Form, response: &Response, goes_on: bool) {
         let (purpose, place) = (open.purpose, open.place);
         let task = match response {
-            Response::Task(task) | Response::TaskDecided { task, .. } => task,
+            Response::Task(task) => task,
+            Response::TaskDecided { task, .. } => task.as_ref(),
             Response::TaskDropped(dropped) => dropped.task.as_ref(),
             Response::TasksRequested { tasks } => match tasks.first() {
                 Some(first) => &first.task,
@@ -1750,7 +1751,8 @@ fn unexpected(response: &Response) -> Bottom {
 fn said(purpose: Purpose, response: &Response, goes_on: bool) -> Bottom {
     let (task, dropped) = match response {
         Response::ChecksRunAgain(answer) => return rerun_ci::said(purpose, answer),
-        Response::Task(task) | Response::TaskDecided { task, .. } => (task, None),
+        Response::Task(task) => (task, None),
+        Response::TaskDecided { task, .. } => (task.as_ref(), None),
         Response::PullRequest { task, pull_request } => {
             return Bottom::Message(format!(
                 "Task {} is in pull request #{}. m merges it once GitHub allows it.",

@@ -17,7 +17,7 @@ use crate::pull_request::AppliedRule;
 use crate::queue::Priority;
 use crate::reach::Reach;
 use crate::retry_stop::RunEnd;
-use crate::task::{TaskId, TaskState, TaskTitle};
+use crate::task::{StoppedBy, TaskId, TaskState, TaskTitle};
 
 /// The data of [`Event::TaskCreated`]. The task was created. Always the first event of a
 /// task.
@@ -154,6 +154,9 @@ pub struct StateChanged {
     /// project.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub run_end: Option<RunEnd>,
+    /// What stopped the task, if it is in Error since this change. An older Nook did not record it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stopped_by: Option<StoppedBy>,
 }
 
 /// Follows the reason of a run that ended before the user could stop it.
@@ -317,6 +320,7 @@ pub(crate) mod samples {
                     rule: None,
                     limit_step: None,
                     run_end: None,
+                    stopped_by: None,
                 }),
             ),
             sample_recorded(
@@ -362,6 +366,7 @@ pub(crate) mod samples {
                     rule: None,
                     limit_step: None,
                     run_end: None,
+                    stopped_by: None,
                 }),
             ),
             sample_recorded(
@@ -389,6 +394,7 @@ pub(crate) mod samples {
                     rule: None,
                     limit_step: None,
                     run_end: None,
+                    stopped_by: None,
                 }),
             ),
             sample_recorded(
@@ -419,6 +425,7 @@ pub(crate) mod samples {
                     rule: None,
                     limit_step: None,
                     run_end: None,
+                    stopped_by: None,
                 }),
             ),
             sample_recorded(
@@ -448,6 +455,7 @@ pub(crate) mod samples {
                     rule: None,
                     limit_step: None,
                     run_end: None,
+                    stopped_by: None,
                 }),
             ),
             sample_recorded(
@@ -477,6 +485,7 @@ pub(crate) mod samples {
                     rule: None,
                     limit_step: None,
                     run_end: None,
+                    stopped_by: None,
                 }),
             ),
             sample_recorded(
@@ -501,6 +510,7 @@ pub(crate) mod samples {
                     rule: None,
                     limit_step: None,
                     run_end: None,
+                    stopped_by: None,
                 }),
             ),
             sample_recorded(
@@ -525,6 +535,7 @@ pub(crate) mod samples {
                     rule: None,
                     limit_step: None,
                     run_end: None,
+                    stopped_by: None,
                 }),
             ),
             sample_recorded(
@@ -549,6 +560,7 @@ pub(crate) mod samples {
                     rule: None,
                     limit_step: None,
                     run_end: None,
+                    stopped_by: None,
                 }),
             ),
             sample_recorded(
@@ -578,6 +590,7 @@ pub(crate) mod samples {
                     rule: None,
                     limit_step: None,
                     run_end: None,
+                    stopped_by: None,
                 }),
             ),
             sample_recorded(
@@ -602,6 +615,7 @@ pub(crate) mod samples {
                     rule: None,
                     limit_step: None,
                     run_end: None,
+                    stopped_by: None,
                 }),
             ),
             sample_recorded(
@@ -626,6 +640,7 @@ pub(crate) mod samples {
                     rule: None,
                     limit_step: None,
                     run_end: None,
+                    stopped_by: None,
                 }),
             ),
             sample_recorded(

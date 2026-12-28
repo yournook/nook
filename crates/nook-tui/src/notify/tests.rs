@@ -10,7 +10,7 @@ use nook_core::retry_stop::RetryStop;
 use nook_core::task::{TaskId, TaskState};
 use ratatui::crossterm::event::Event as Input;
 
-use super::{GATHER, Notifier, is_tmux};
+use super::{GATHER, Notifier, is_tmux, why};
 use crate::app::{App, Update};
 use crate::fixtures::{self, *};
 use crate::theme::{Depth, Scheme, Theme};
@@ -19,7 +19,8 @@ use crate::theme::{Depth, Scheme, Theme};
 const API: u64 = 1;
 const WEB: u64 = 2;
 
-const ONE: &str = "\x1b]9;nook: web · task 1 failed · Task number 1 · changed\x1b\\\x07";
+const ONE: &str = "\x1b]9;nook: web · task 1 failed · Task number 1 · a gate did not pass: \
+                   changed\x1b\\\x07";
 
 /// `api` and `web`, each with the running tasks 1 to 3.
 fn app() -> App {
@@ -71,6 +72,7 @@ fn to(state: TaskState) -> StateChanged {
         rule: None,
         limit_step: None,
         run_end: None,
+        stopped_by: None,
     }
 }
 
@@ -161,14 +163,16 @@ fn sent(app: &mut App) -> String {
 
 #[test]
 fn a_task_that_begins_to_need_the_user_is_told_once_with_its_project_and_reason() {
-    for (state, words) in [
-        (TaskState::NeedsReview, "needs review"),
-        (TaskState::Failed, "failed"),
-        (TaskState::Error, "stopped with an error"),
+    let unknown = "Nook does not know for sure what stopped it: changed";
+    for (state, words, why) in [
+        (TaskState::NeedsReview, "needs review", "changed"),
+        (TaskState::Failed, "failed", "a gate did not pass: changed"),
+        (TaskState::Error, "stopped with an error", unknown),
     ] {
         let mut app = app();
         change(&mut app, WEB, 1, to(state));
-        assert_eq!(sent(&mut app), ONE.replace("failed", words));
+        let text = format!("\x1b]9;nook: web · task 1 {words} · Task number 1 · {why}\x1b\\\x07");
+        assert_eq!(sent(&mut app), text);
         assert_eq!(sent(&mut app), "");
     }
     let mut app = app();
@@ -185,7 +189,43 @@ fn a_pull_request_that_begins_to_need_the_user_is_told() {
     observe(&mut app, 1, mika_asks_for_changes());
     let sent = sent(&mut app);
     assert!(sent.contains(" · task 1 needs you · "), "{sent}");
-    assert!(sent.ends_with(" changes requested\x1b\\\x07"), "{sent}");
+    let why = " · changes were requested on the pull request: by mika\x1b\\\x07";
+    assert!(sent.ends_with(why), "{sent}");
+}
+
+/// The first try to close it can fail because of something that passes by itself.
+#[test]
+fn a_merged_task_that_cannot_be_closed_is_told_once_the_second_try_failed() {
+    let mut running = with_status(1, github(), 5);
+    running.state = TaskState::Running;
+    let mut app = fixtures::app(Scheme::Plain, vec![running]);
+    // The daemon says it before the event with which the task passed, see `change`.
+    tell_not_closed(&mut app, 2, &[(1, None)]);
+    observe(&mut app, 1, in_state(github(), PullRequestState::Merged));
+    let passed = StateChanged {
+        from: TaskState::Running,
+        ..to(TaskState::Passed)
+    };
+    change(&mut app, API, 1, passed);
+    assert_eq!(sent(&mut app), "");
+    for (why, is_told) in [("it is locked", true), ("it is busy", false)] {
+        tell_not_closed(&mut app, 2, &[(1, Some(why))]);
+        let sent = sent(&mut app);
+        assert_eq!(!sent.is_empty(), is_told, "{sent}");
+        let why = "the pull request was merged, but Nook cannot close the task and tries again: \
+                   it is locked\x1b\\\x07";
+        assert!(sent.is_empty() || sent.ends_with(why), "{sent}");
+    }
+}
+
+#[test]
+fn a_limit_after_which_nook_does_not_go_on_says_why() {
+    let stopped = never_resumes("time_unknown");
+    assert_eq!(
+        why(&stopped, here()),
+        "the agent reached a limit of its plan: usage limit · no resume by itself: the end of the \
+         limit is not known"
+    );
 }
 
 #[test]
@@ -399,7 +439,9 @@ fn no_text_can_end_the_sequence_or_begin_another_one() {
     let clean = "a \\b c d ]9;e f g 検索";
     assert_eq!(
         sent(&mut app),
-        format!("\x1b]9;nook: {clean} · task 1 failed · {clean} · {clean}\x1b\\\x07")
+        format!(
+            "\x1b]9;nook: {clean} · task 1 failed · {clean} · a gate did not pass: {clean}\x1b\\\x07"
+        )
     );
 }
 
@@ -423,8 +465,8 @@ fn in_tmux_the_notification_is_wrapped_and_the_bell_is_not() {
     change(&mut app, WEB, 1, to(TaskState::Failed));
     assert_eq!(
         sent(&mut app),
-        "\x1bPtmux;\x1b\x1b]9;nook: web · task 1 failed · Task number 1 · changed\
-         \x1b\x1b\\\x1b\\\x07"
+        "\x1bPtmux;\x1b\x1b]9;nook: web · task 1 failed · Task number 1 · a gate did not pass: \
+         changed\x1b\x1b\\\x1b\\\x07"
     );
 
     let is_tmux =

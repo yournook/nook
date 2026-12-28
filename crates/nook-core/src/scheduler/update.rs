@@ -102,7 +102,7 @@ impl Scheduler {
     }
 }
 
-pub(super) fn ensure_updatable(task: &Task, history: &History) -> Result<(), Error> {
+pub(crate) fn ensure_updatable(task: &Task, history: &History) -> Result<(), Error> {
     let id = task.id;
     if task.earlier.is_empty() {
         return Err(Error::other(format!(

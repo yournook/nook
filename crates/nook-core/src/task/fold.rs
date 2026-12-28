@@ -134,6 +134,8 @@ impl Task {
             no_room: None,
             queue_hold: None,
             rule_put_off: None,
+            stopped_by: None,
+            not_closed: None,
             worktrees: Worktrees::default(),
         }
     }
@@ -329,6 +331,7 @@ impl Task {
         self.previous_state = Some(self.state);
         self.state = TaskState::Error;
         self.reason = reason;
+        self.stopped_by = None;
         self.retries.lose_state();
         self.limit_wait.lose_state();
     }
@@ -361,6 +364,7 @@ impl Task {
         }
         self.state = change.to;
         self.reason.clone_from(&change.reason);
+        self.stopped_by = change.stopped_by;
         // A task that still waits, or whose checks run again, has not entered its state anew.
         if change.from != change.to {
             self.state_since = at;

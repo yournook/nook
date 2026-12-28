@@ -89,7 +89,7 @@ fn give_agents(app: &mut App, names: &[&str]) {
 fn done(app: &mut App, (form, purpose, request): (u64, super::Purpose, Request), task: TaskReport) {
     let response = match request {
         Request::DecideTask { .. } => Response::TaskDecided {
-            task,
+            task: Box::new(task),
             is_pushed: false,
         },
         _ => Response::Task(task),
@@ -1098,7 +1098,7 @@ fn after_an_approval_the_message_asks_for_no_key_if_nook_pushes_the_task() {
     ] {
         let task = task.clone();
         let decided = Response::TaskDecided {
-            task: task.into(),
+            task: Box::new(task.into()),
             is_pushed,
         };
         let said = format!("Approved task 1. {says} Nothing is merged.");

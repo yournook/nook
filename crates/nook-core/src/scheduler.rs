@@ -122,13 +122,14 @@ use crate::terminal::{self, Host, Terminal};
 use crate::transition::Trigger;
 
 pub(crate) use disk::{Measures, moves_worktree};
-pub(crate) use follow::{INTERVAL as FOLLOW_INTERVAL, PutOffs};
+pub(crate) use follow::{INTERVAL as FOLLOW_INTERVAL, PutOffs, Unclosed};
 pub use groups::ProjectsWatcher;
 use pull_request::Pushing;
 pub use request::{NewTask, Work};
 pub(crate) use room::Held;
 use room::Short;
 pub use run_all::{Field, Mistake, Needed, PlannedTask, RequestedTask};
+pub(crate) use update::ensure_updatable;
 
 /// How long to wait before the event store is tried again after it failed.
 const STORE_RETRY: Duration = Duration::from_secs(1);
@@ -183,6 +184,8 @@ struct Inner {
     questions: Mutex<follow::Questions>,
     /// What keeps the rules about closed pull requests from deciding now.
     put_offs: watch::Sender<PutOffs>,
+    /// The merged tasks that could not be closed.
+    unclosed: watch::Sender<Unclosed>,
     /// What the worktrees took on the disk last.
     measures: watch::Sender<Measures>,
     /// Wakes the one that measures them, after Nook has changed one without a run.
@@ -324,6 +327,7 @@ impl Scheduler {
             job_ends: Mutex::default(),
             questions: Mutex::default(),
             put_offs: watch::Sender::default(),
+            unclosed: watch::Sender::default(),
             measures: watch::Sender::default(),
             changed_by_nook: Notify::new(),
             added: disk::AllAdded::default(),

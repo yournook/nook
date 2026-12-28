@@ -286,7 +286,7 @@ async fn the_teardown_runs_again_if_a_dropped_task_is_retried_and_nothing_is_sai
     assert_eq!(teardowns, [("teardown", true), ("run-2/teardown", true)]);
 }
 
-/// Each round tries such a task again, and the look for what was left lists every process.
+/// Nook tries such a task again and again, and the look for what was left lists every process.
 #[tokio::test]
 async fn a_merged_task_wakes_the_look_for_what_was_left_only_once_it_is_closed() {
     let mut fixture = Fixture::with_pull_request("echo mine > code").await;
@@ -295,13 +295,13 @@ async fn a_merged_task_wakes_the_look_for_what_was_left_only_once_it_is_closed()
     fixture.repo.git(&["worktree", "lock", worktree]);
     fixture.github.merge(1, Merge::Squash);
     for _ in 0..2 {
-        fixture.round().await;
+        fixture.next_try().await;
         assert_eq!(fixture.task().state, TaskState::Passed);
         assert!(!was_woken(&fixture.scheduler).await, "closing it fails");
     }
 
     fixture.repo.git(&["worktree", "unlock", worktree]);
-    fixture.round().await;
+    fixture.next_try().await;
     assert_eq!(fixture.task().state, TaskState::Merged);
     assert!(was_woken(&fixture.scheduler).await);
 

@@ -21,7 +21,7 @@ use std::path::Path;
 use crate::Error;
 use crate::bases::{has_commit, is_ancestor};
 use crate::branch::resolve_branch;
-use crate::dependency::BlockerStatus;
+use crate::dependency::{BlockerStatus, Holder};
 use crate::earlier::event::{BuiltOn, Taken};
 use crate::environment::Environment;
 use crate::git::{Git, git, merge_tree};
@@ -68,6 +68,21 @@ pub(crate) struct Starts<'a> {
     pub(crate) environment: &'a Environment,
 }
 
+/// The tasks that `task` needs and that are not done, by their number. Its start cannot be found
+/// before they are.
+pub(crate) fn not_done(store: &EventStore, task: &Task) -> Result<Vec<Holder>, Error> {
+    let mut ids = task.needs();
+    ids.sort_unstable();
+    let mut not_done = Vec::new();
+    for id in ids {
+        let state = store.task(id)?.state;
+        if !state.is_done() {
+            not_done.push(Holder { task: id, state });
+        }
+    }
+    Ok(not_done)
+}
+
 impl Starts<'_> {
     /// Finds where `task` starts, from the tasks that it needs as they are in `store`.
     ///
@@ -76,6 +91,11 @@ impl Starts<'_> {
     /// Fails if one of them is not done, if a commit is neither here nor on GitHub, and if
     /// git fails.
     pub(crate) fn find(&self, store: &EventStore, task: &Task) -> Result<Start, Error> {
+        if let Some(Holder { task, state }) = not_done(store, task)?.first() {
+            return Err(Error::other(format!(
+                "task {task} is {state} by now, and its changes are needed"
+            )));
+        }
         let mut ids = task.needs();
         ids.sort_unstable();
         let earlier = ids.into_iter().map(|id| self.read(store, id));
@@ -87,12 +107,6 @@ impl Starts<'_> {
 
     fn read(&self, store: &EventStore, id: TaskId) -> Result<Earlier, Error> {
         let task = store.task(id)?;
-        if !task.state.is_done() {
-            return Err(Error::other(format!(
-                "task {id} is {} by now, and its changes are needed",
-                task.state
-            )));
-        }
         let status = task.pull_request_status.as_ref();
         let merged = status
             .filter(|status| {

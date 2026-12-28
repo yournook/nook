@@ -14,7 +14,7 @@ use crate::event::{Event, RefsRead, StateChanged};
 use crate::reach::compare::CloneRead;
 use crate::recovery::kept::{Kept, StopOf};
 use crate::retry_stop::RunEnd;
-use crate::task::{Task, TaskId, TaskState};
+use crate::task::{StoppedBy, Task, TaskId, TaskState};
 
 /// Removes what is kept about the run of the task `id`, if there is something.
 pub(super) fn forget(conn: &Connection, path: &Path, id: TaskId) -> Result<(), Error> {
@@ -61,7 +61,7 @@ pub(super) fn heed_stop(
             && (end.run_end == Some(RunEnd::Failed) || end.interrupted)
         {
             let kept = read(conn, path, id).ok();
-            end.run_end = kept.and_then(|kept| Known::of(folded, id).run_end(&kept, end));
+            Known::of(folded, id).say_how_it_ended(end, kept.as_ref());
         }
     }
     Ok(())
@@ -71,6 +71,8 @@ pub(super) fn heed_stop(
 #[derive(Clone, Copy)]
 struct Known {
     is_stopped: bool,
+    /// Who stopped it.
+    by: Option<StopOf>,
     /// Whether it [failed](EventStore::note_failed) before that.
     failed: bool,
     gate_failed: bool,
@@ -81,9 +83,21 @@ impl Known {
         let fails = |task: &Task| task.state == TaskState::Verifying && task.retries.gate_failed();
         Self {
             is_stopped: folded.stopped.contains_key(&id),
+            by: folded.stopped.get(&id).and_then(|stops| stops.stopped),
             failed: folded.failed.contains(&id),
             gate_failed: folded.tasks.get(&id).is_some_and(fails),
         }
+    }
+
+    /// Says in `end` how the run ended, of which that is `kept`, if it could be read. If it does not
+    /// count as failed only because the daemon stopped, that is also what stopped the task.
+    fn say_how_it_ended(self, end: &mut StateChanged, kept: Option<&Kept>) {
+        let run_end = kept.and_then(|kept| self.run_end(kept, end));
+        let by = self.by.or(kept.and_then(|kept| kept.stopped));
+        if by == Some(StopOf::Daemon) && end.run_end.is_some() && run_end.is_none() {
+            end.stopped_by = end.stopped_by.map(|_| StoppedBy::Daemon);
+        }
+        end.run_end = run_end;
     }
 
     /// How the run, of which that is `kept`, ended with `end`. If somebody stopped it, it failed only
@@ -156,10 +170,9 @@ impl EventStore {
         self.keep(
             |of| of == id,
             |kept| {
-                kept.ended = Some(StateChanged {
-                    run_end: known.run_end(kept, ended),
-                    ..ended.clone()
-                });
+                let mut ended = ended.clone();
+                known.say_how_it_ended(&mut ended, Some(kept));
+                kept.ended = Some(ended);
             },
         )
         .map(drop)

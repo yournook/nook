@@ -5,6 +5,7 @@ pub(crate) mod fold;
 pub(crate) mod history;
 mod lost_conversation;
 mod needs;
+mod stopped_by;
 mod worktrees;
 
 use std::fmt;
@@ -41,7 +42,8 @@ use crate::reach::Reach;
 use crate::retry::auto::AutoRetries;
 
 pub use lost_conversation::BeforeResume;
-pub use needs::Need;
+pub use needs::{Need, NotClosed};
+pub use stopped_by::StoppedBy;
 pub use worktrees::Worktrees;
 
 /// The ID of a task, a sequential number per project starting at 1.
@@ -298,6 +300,9 @@ pub struct Task {
     pub state: TaskState,
     /// Why the task entered its current state.
     pub reason: String,
+    /// What stopped it, if it is in Error and that is known.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stopped_by: Option<StoppedBy>,
     /// What the agent is asked to do. `None` if the user started a conversation
     /// without a prompt.
     pub prompt: Option<String>,
@@ -455,6 +460,10 @@ pub struct Task {
     /// Nook tries again. Only such a client knows it too.
     #[serde(skip)]
     pub rule_put_off: Option<String>,
+    /// That its pull request was merged and Nook could not close it, but tries again. Only such a
+    /// client knows it too.
+    #[serde(skip)]
+    pub not_closed: Option<NotClosed>,
     /// The worktrees that it has had. Only the daemon looks for them on the disk, so a
     /// [`Snapshot`](crate::protocol::Snapshot) does not have them.
     #[serde(skip)]
@@ -574,15 +583,20 @@ impl Task {
     }
 
     /// Why the pull request of the task needs the user, with the most important reason
-    /// first. The verdict of the task is not one of them, and stays what it is.
+    /// first. The verdict of the task is not one of them, and stays what it is. Neither is a merge
+    /// as long as only the first try to close the task failed, see [`NotClosed::MayPass`].
     #[must_use]
     pub fn pull_request_problems(&self) -> Vec<Problem<'_>> {
-        pull_request::problems(
+        let mut problems = pull_request::problems(
             self.state,
             self.commit.as_deref(),
             self.pull_request.as_ref(),
             self.pull_request_status.as_ref(),
-        )
+        );
+        if self.not_closed == Some(NotClosed::MayPass) {
+            problems.retain(|problem| *problem != Problem::Merged);
+        }
+        problems
     }
 
     /// Whether the pull request of the task can be merged now, and if not, why.
@@ -664,6 +678,8 @@ pub(crate) mod samples {
             no_room: None,
             queue_hold: None,
             rule_put_off: None,
+            stopped_by: None,
+            not_closed: None,
             worktrees: Worktrees::default(),
         }
     }

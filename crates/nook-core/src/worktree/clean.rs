@@ -51,6 +51,9 @@ pub enum Outcome {
     BranchKept(KeptBecause),
     /// The task has no worktree and no branch to remove.
     NothingFound,
+    /// Its pull request was merged with all that it has, so it was closed as Merged and not as
+    /// Cleaned. If its branch was not deleted, the reason of the task says why.
+    Merged { branch_deleted: bool },
 }
 
 /// Why [`clean`] kept a branch.
@@ -80,6 +83,7 @@ impl fmt::Display for Outcome {
                 f.write_str("kept the branch because the task's worktree was not found")
             }
             Self::NothingFound => f.write_str("found no worktree or branch to remove"),
+            Self::Merged { .. } => f.write_str("closed as merged"),
         }
     }
 }

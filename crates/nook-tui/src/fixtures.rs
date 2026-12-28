@@ -196,6 +196,8 @@ pub(crate) fn task(id: u64, state: TaskState, reason: &str, seconds: u64) -> Tas
         no_room: None,
         queue_hold: None,
         rule_put_off: None,
+        stopped_by: None,
+        not_closed: None,
         worktrees: Worktrees::default(),
     }
 }

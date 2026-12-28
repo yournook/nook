@@ -23,7 +23,7 @@ use crate::limit_wait::LimitStep;
 use crate::queue::Priority;
 use crate::resume::undelivered::is_in_doubt;
 use crate::retry_stop::RunEnd;
-use crate::task::{TaskState, TaskTitle};
+use crate::task::{StoppedBy, TaskState, TaskTitle};
 
 /// Something that happened to a task and may move it to another state.
 #[derive(
@@ -308,6 +308,11 @@ fn next(from: Option<TaskState>, trigger: Trigger) -> Result<TaskState, Error> {
     })
 }
 
+/// Whether the table has a row for `from` and `trigger`.
+pub(crate) fn allows(from: TaskState, trigger: Trigger) -> bool {
+    next(Some(from), trigger).is_ok()
+}
+
 /// Every row of the transition table: the state a task is in, where `None` is a
 /// task not yet created, the trigger, and the state it moves the task to.
 pub fn transitions() -> impl Iterator<Item = (Option<TaskState>, Trigger, TaskState)> {
@@ -449,6 +454,7 @@ impl StateChanged {
                 _ => None,
             },
             run_end: RunEnd::of(trigger),
+            stopped_by: StoppedBy::of(trigger),
         })
     }
 
@@ -459,6 +465,7 @@ impl StateChanged {
     pub(crate) fn back_to(stop: Self) -> Self {
         Self {
             failure: stop.failure,
+            stopped_by: stop.stopped_by,
             auto_retry: false,
             rule: None,
             limit_step: None,

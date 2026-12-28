@@ -16,6 +16,8 @@ You need Lean only to change the table or the proofs, not to build or test Nook.
 
 The proofs are in [Rules.lean](../formal/Nook/Rules.lean), under one heading for each rule.
 
+A task that does not go on without a person says why, and what helps. `nook status <task-id>` prints that, and [its JSON output](status-json/needs-you.md) lists every cause and every action. [cause.rs](../crates/nook-core/src/cause.rs) decides it for each state and reason, and asks the same rules that accept or refuse a command. So Nook does not name a command that these rules would refuse.
+
 ## The rules of the tasks of a project
 
 `nook run --after 12 --after 13 "Write the guide"` starts a task once the tasks 12 and 13 are Passed or Merged. Until then it is Waiting. [A file](task-files.md) can describe several tasks that need each other. `nook project stop` [stops a project](terminal-ui/projects.md#stopping).

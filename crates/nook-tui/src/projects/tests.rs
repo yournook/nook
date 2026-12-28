@@ -74,6 +74,7 @@ fn becomes(app: &mut App, number: u64, task: u64, to: TaskState) {
         rule: None,
         limit_step: None,
         run_end: None,
+        stopped_by: None,
     });
     let recorded = RecordedEvent {
         seq: 2,

@@ -7,9 +7,10 @@ use super::{Pushing, Scheduler};
 use crate::Error;
 use crate::config::{LoadedConfig, load_project};
 use crate::project::ProjectName;
+use crate::pull_request::PullRequestState;
 use crate::store::EventStore;
 use crate::task::{Task, TaskId};
-use crate::worktree::{self, DropOutcome, Ended, Outcome, Teardown};
+use crate::worktree::{self, DropOutcome, Ended, Outcome, Teardown, has_worktree};
 
 /// How long the user waits for the end of a push before the answer is that it goes on. A
 /// push that fails at once, for example because there is no remote, does not refuse anything.
@@ -19,7 +20,9 @@ const PUSH_PATIENCE: Duration = Duration::from_secs(3);
 const PUSH_POLL: Duration = Duration::from_millis(20);
 
 impl Scheduler {
-    /// Cleans a task as [`worktree::clean`] does: removes the worktree of a
+    /// Closes a task as Merged if its pull request was merged with all that it has, as Nook does by
+    /// itself. If that fails, Nook tries it again soon. Otherwise it
+    /// cleans the task as [`worktree::clean`] does: removes the worktree of a
     /// finished one, and its branch if that is merged into the base branch of
     /// the project, and cancels a queued one. One that is queued for a retry is
     /// cancelled and loses its worktree too. No queued task of the project starts
@@ -30,15 +33,40 @@ impl Scheduler {
     /// Fails if there is no such project, if the task is being pushed, and as
     /// [`config::load`](crate::config::load) and [`worktree::clean`] do.
     pub async fn clean(&self, project: ProjectName, id: TaskId) -> Result<Ended<Outcome>, Error> {
-        self.blocking(move |this| this.clean_now(&project, id))
-            .await
+        self.blocking(move |this| {
+            let cleaned = this.clean_now(&project, id);
+            if cleaned.is_err() {
+                this.close_soon(&project, id);
+            }
+            cleaned
+        })
+        .await
     }
 
     fn clean_now(&self, project: &ProjectName, id: TaskId) -> Result<Ended<Outcome>, Error> {
         let (registered, loaded) = load_project(&self.0.nook, project)?;
         let base = loaded.base_branch();
         let mut store = self.open_store(project)?;
-        let _pushing = self.keep_from_pushing(&store, project, &store.task(id)?)?;
+        // Nook may be closing it just now.
+        let pushing = self.keep_from_pushing(&store, project, &store.task(id)?)?;
+        let task = store.task(id)?;
+        let status = task.pull_request_status.as_ref();
+        // Otherwise the tasks that need this one would wait for ever for its merge.
+        if let Some(status) = status.filter(|status| status.state == PullRequestState::Merged)
+            && let Some(pull_request) = &task.pull_request
+        {
+            // Before the try, because that can remove it and fail all the same.
+            let has_worktree = has_worktree(&registered.git_dir, &task);
+            match self.close_merged(&pushing, project, id, pull_request, &status.commit, None) {
+                Ok(Some(closed)) => return Ok(closed),
+                Ok(None) => {}
+                // What is there is not on the branch of the task, for example because somebody
+                // switched it. Then a clean closes the task and leaves it alone. After another
+                // error, the task would be Cleaned for good because of something that may pass.
+                Err(_) if matches!(has_worktree, Ok(false)) => {}
+                Err(error) => return Err(error),
+            }
+        }
         let lock = self.0.nook.project_lock(project);
         // `running` is not locked meanwhile, because git and the teardown may take long.
         let cleaned = self.closing(project, id, &loaded, |teardown| {

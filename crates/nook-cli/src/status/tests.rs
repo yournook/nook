@@ -56,6 +56,7 @@ fn a_task_says_that_it_waits_or_how_long_it_is_quiet() {
         starts: Box::default(),
         from_file: None,
         by_hand: None,
+        needs_you: None,
     };
     let lines = |task: &TaskReport| {
         let rows = rows(&[task], now);
@@ -253,7 +254,7 @@ fn an_hour() -> Now<'static> {
 }
 
 /// The task 1, which has stopped.
-fn ended(state: TaskState, reason: &str, starts: StartReport) -> TaskReport {
+pub(crate) fn ended(state: TaskState, reason: &str, starts: StartReport) -> TaskReport {
     TaskReport {
         id: TaskId::new(1).expect("the ID is valid"),
         branch: "nook/1".to_owned(),
@@ -269,6 +270,7 @@ fn ended(state: TaskState, reason: &str, starts: StartReport) -> TaskReport {
         starts: Box::new(starts),
         from_file: None,
         by_hand: None,
+        needs_you: None,
     }
 }
 

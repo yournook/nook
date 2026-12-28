@@ -39,9 +39,8 @@ const MORE_DOUBTS: &str = "`nook account list` tells the rest.";
 const RECENT: Duration = Duration::from_mins(5);
 
 /// What the question about removing an account says if its agent [cannot sign out](signs_out).
-/// The dialog has only three rows for the whole question.
-const ONLY_DELETES: &str = "Nook deletes its logins and conversations, and maybe what you did in \
-                            OpenCode meanwhile. The logins may stay valid.";
+const ONLY_DELETES: &str = "Nook deletes its logins and conversations, but cannot sign out, so the \
+                            logins may stay valid at the providers.";
 
 /// Whether the agent of `kind` signs out before the home of an account is deleted.
 fn signs_out(kind: Kind) -> bool {

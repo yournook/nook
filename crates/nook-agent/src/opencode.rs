@@ -58,7 +58,8 @@ impl Adapter for OpenCode {
         login::check_args(context.args)?;
         let plugin = PLUGIN
             .replace("{nook}", &quoted(context.nook)?)
-            .replace("{worktree}", &quoted(context.worktree)?);
+            .replace("{worktree}", &quoted(context.worktree)?)
+            .replace("{database}", &database(context)?);
         let mut env = BTreeMap::from([(SETTINGS.to_owned(), settings(context)?)]);
         if !context.environment.contains_key(OsStr::new(NO_FREE_MODELS)) {
             env.insert(NO_FREE_MODELS.to_owned(), "1".to_owned());
@@ -88,6 +89,19 @@ fn text(path: &Path) -> Result<&str, String> {
 /// `path` as a string in JavaScript.
 fn quoted(path: &Path) -> Result<String, String> {
     Ok(Value::from(text(path)?).to_string())
+}
+
+/// What the plugin does with the variable of the database for commands, in JavaScript.
+fn database(context: &StartContext<'_>) -> Result<String, String> {
+    let Some(of_user) = context.of_user else {
+        return Ok("undefined".to_owned());
+    };
+    let own = of_user.get(OsStr::new(login::LOGIN.home));
+    // An empty one is none, as where it decides about the account.
+    match own.filter(|own| !own.is_empty()) {
+        Some(own) => quoted(Path::new(own)),
+        None => Ok("null".to_owned()),
+    }
 }
 
 /// The settings that the user has in [`SETTINGS`], with the plugin of Nook after theirs. Those

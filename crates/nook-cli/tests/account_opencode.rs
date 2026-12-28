@@ -161,14 +161,10 @@ fn each_task_works_in_the_database_of_its_account_and_that_of_the_user_stays_as_
         let details = fixture.wait_for_state(id, "passed");
         assert_eq!(details["agent_runs"][0]["account"]["name"], name);
         let environment = read(&fixture.home.path().join("environment"));
-        let named = format!(
-            "OPENCODE_DB={}\n",
-            databases[usize::from(id == 2)].display()
-        );
-        assert!(environment.contains(&named), "{environment}");
-        // Other tools that the agent runs keep their state there too.
-        for of_sign_in in ["XDG_DATA_HOME", "XDG_STATE_HOME"] {
-            assert!(!environment.contains(of_sign_in), "{environment}");
+        // A server that a command starts is that of the user, and other tools keep their state in
+        // the directories.
+        for of_account in ["OPENCODE_DB", "XDG_DATA_HOME", "XDG_STATE_HOME"] {
+            assert!(!environment.contains(of_account), "{environment}");
         }
         assert!(!environment.contains("secret"), "{environment}");
     }
@@ -197,6 +193,37 @@ fn each_task_works_in_the_database_of_its_account_and_that_of_the_user_stays_as_
         files_with_secret(&fixture.home.nook_dir()),
         [databases[0].clone()]
     );
+}
+
+#[test]
+fn a_command_gets_the_database_that_the_user_has_set() {
+    let fixture = Fixture::new("kind = \"opencode\"\n", STANDALONE);
+    let _stop = StopDaemon(&fixture.home);
+    let profile = fixture.home.path().join(".profile");
+    fs::write(profile, "export OPENCODE_DB=/of/the/user.db\n").expect("it can be written");
+    // Without this, the variable would decide in place of the choice.
+    let settings = read(&fixture.repo.path().join("nook.toml"));
+    let settings = settings + "[env]\nOPENCODE_DB = \"\"\n";
+    fixture.repo.write_nook_toml(&settings);
+    fixture.repo.commit("let Nook choose the account");
+    let database = fixture.add("work").display().to_string();
+    fixture.nook(&["account", "use", "opencode", "work"], 0);
+    let seen_by_task = |id: u64| {
+        fixture.nook(&["run", &format!("task {id}")], 0);
+        let details = fixture.wait_for_state(id, "passed");
+        assert_eq!(details["agent_runs"][0]["account"]["name"], "work");
+        let environment = read(&fixture.home.path().join("environment"));
+        let mut lines = environment.lines();
+        let seen = lines.find_map(|line| line.strip_prefix("OPENCODE_DB="));
+        seen.map(str::to_owned)
+    };
+
+    assert_eq!(seen_by_task(1).as_deref(), Some("/of/the/user.db"));
+
+    // The rest of the plugin works also in an OpenCode that has no such hook.
+    fixture.agent.will_take_no_shell_hook();
+    assert_eq!(seen_by_task(2), Some(database.clone()));
+    assert_eq!(fixture.agent.homes(), [database.as_str(); 2]);
 }
 
 #[test]

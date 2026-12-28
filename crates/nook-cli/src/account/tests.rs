@@ -59,8 +59,6 @@ fn who_removes_an_account_reads_whether_its_login_ends() {
         let text = removal(&work, without_sign_out);
         assert!(text.starts_with(says), "{text}");
         assert!(text.contains("New agents use \"default\" then."), "{text}");
-        let names_the_rest = text.contains("What you did in OpenCode meanwhile can be in this");
-        assert_eq!(names_the_rest, name == "opencode", "{text}");
     }
     assert!(!removal(&default, false).contains("New agents"));
 }

@@ -135,7 +135,7 @@ interactive_args = ["--standalone"]
 
 - A whole task, and a conversation.
 - `--` in front of the prompt, and a plugin that starts a program.
-- The tools of MCP servers, code mode, and what you run yourself with `!` in a conversation. The latter does not reach the plugin, as its source says.
+- The tools of MCP servers, code mode, and what you run yourself with `!` in a conversation. Nook is not asked about the latter, as the source of OpenCode says.
 - Linux.
 
 ## What an agent did

@@ -59,7 +59,7 @@ A key such as `ANTHROPIC_API_KEY` is not among those of OpenCode, because it tak
 
 The last row of the board then names `default`, because Nook gives the agents of the shown project no account of its own.
 
-A project that sets such a variable of your login shell to an empty text in its `[env]` has the choice again. The dialog and the list name the login shell only for the projects where it counts.
+A project that sets such a variable of your login shell to an empty text in its `[env]` has the choice again. With an empty `OPENCODE_DB`, choose an account that you added: OpenCode does not start with it, and for `default` Nook leaves the variable as it is. The dialog and the list name the login shell only for the projects where it counts.
 
 If the command of an agent is a script of your own, that script can choose the login itself, for example by setting `CLAUDE_CONFIG_DIR`. The choice in Nook has no effect then. Nook does not look into a script, so the dialog and `nook account list` say only that such a command may choose the login itself, and in which projects. Every agent of a project counts for that. To let Nook choose, use `claude`, `codex`, or `opencode` as the `command`.
 
@@ -105,7 +105,7 @@ Do not move a home. On macOS, Claude Code finds the login by the path.
 - **Nook does not know its usage.** The dialog lists the accounts without numbers and says so. The last row of the board does not name OpenCode at all.
 - **Its conversations stay in the account in which they began.** Nook [cannot resume them](agents.md#opencode) yet. A run from before you had several accounts belongs to `default`.
 - **Removing an account deletes its logins and conversations.** OpenCode signs out only of one login at a time, which it has to be told. So the logins may stay valid. End them on the websites of the providers.
-- **A command of the agent that starts `opencode` itself** gets `OPENCODE_DB` too, so it uses the account of the agent. Without `--standalone`, it can start the server in the background. Your own `opencode` finds that server as well, and works with the logins of the account until you run `opencode service stop`. What you did in OpenCode meanwhile can be in this account and goes with it when you remove it.
+- **A command of the agent that starts `opencode` itself** uses your own logins, not those of the account. The plugin of Nook takes `OPENCODE_DB` away from the commands, or gives them the value that your login shell sets. An agent without `kind = "opencode"` has no plugin, so its commands work in the account. If one starts the server in the background there, your own `opencode` uses it too, until you run `opencode service stop`. So give the agent the kind.
 
 ## With commands
 

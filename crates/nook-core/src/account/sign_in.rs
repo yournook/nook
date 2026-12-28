@@ -15,13 +15,10 @@ use nook_agent::Kind;
 use tokio::process::Command;
 use tokio::sync::oneshot;
 use tokio::task::spawn_blocking;
-use tokio::time::timeout;
 
 use super::file::Unfinished;
 use super::program::{VERSION, check_file, check_program, run};
-use super::{
-    AccountKey, AccountName, AccountReport, Accounts, Changing, LOOK_LIMIT, Purpose, gone,
-};
+use super::{AccountKey, AccountName, AccountReport, Accounts, Changing, Purpose, gone};
 use crate::Error;
 use crate::environment::Environment;
 use crate::error::{describe, describe_exit};
@@ -276,18 +273,11 @@ impl SignIn {
         };
         // From now on, clients see what is left of it.
         drop(self.changing);
-        if signed_in.is_ok() {
-            // Now there is a choice, so what decides in its place matters. The clients are told
-            // if that is not known. A disk that does not answer holds up only the look.
-            let accounts = accounts.clone();
-            let look = spawn_blocking(move || accounts.look_again());
-            let _ = timeout(LOOK_LIMIT, look).await;
-        }
-        let added = signed_in.and_then(|()| {
-            let list = accounts.watch();
-            let report = list.borrow().find(key).cloned();
-            report.ok_or_else(gone)
-        });
+        let added = match signed_in {
+            // Now there is a choice, so what decides in its place matters.
+            Ok(()) => { accounts.after_change().await.find(key).cloned() }.ok_or_else(gone),
+            Err(error) => Err(error),
+        };
         let says_why = self.says_why;
         // It fails if the client is gone.
         let _ = { self.added }.send(added.map_err(|error| NotAdded { error, says_why }));

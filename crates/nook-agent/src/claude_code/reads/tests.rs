@@ -25,6 +25,7 @@ fn started_with(args: &[&str], reads: &[&str], bin: Option<&Path>) -> Result<Sta
         args: &args,
         sandbox: bin.map(|_| &sandbox),
         environment: &environment,
+        of_user: None,
         temporary: None,
         worktree: "/w".as_ref(),
         reads,

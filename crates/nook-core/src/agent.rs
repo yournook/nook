@@ -1192,6 +1192,7 @@ async fn to_start<'h, 'a>(
                 args,
                 sandbox: run.agent.sandbox.as_ref(),
                 environment: environment.variables(),
+                of_user: account.as_ref().and_then(InUse::of_user),
                 temporary: environment.temporary().map(|dir| Temporary {
                     dir,
                     mark: task_dir::MARK,

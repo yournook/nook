@@ -116,7 +116,8 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, area: Rect) {
     let has_keys = app.list_has_keys();
     let mut below_head = area;
     below_head.take_top(1);
-    below_head.take_bottom(1);
+    // Without hints, no row is below both the list and the board.
+    below_head.take_bottom(ui.last_rows() - 1);
     let mut list = below_head.take_left(LIST_WIDTH);
     if list.width < 2 || list.height == 0 {
         return;

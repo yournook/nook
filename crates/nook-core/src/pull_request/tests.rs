@@ -6,7 +6,7 @@ use nook_test_support::{TempHome, TestRepo};
 use tokio::runtime::Builder;
 use tokio::task::spawn_blocking;
 
-use super::{added_to, body_for, fetch, push_failure};
+use super::{FETCH_PAUSES, added_to, body_for, fetch, fetch_with, push_failure};
 use crate::config::OnFail;
 use crate::environment::Environment;
 use crate::event::{CheckOutcome, CheckResult, PullRequest};
@@ -121,6 +121,58 @@ fn the_reason_of_a_failed_fetch_is_one_line_and_has_no_login() {
         "{error}"
     );
     assert!(!error.contains(['\n', '\r', '\u{1b}']), "{error:?}");
+}
+
+/// Git writes zeros into the `HEAD` of a worktree before it writes the branch.
+#[test]
+fn a_fetch_tries_again_while_another_worktree_is_made() {
+    let dir = TempHome::new();
+    let remote = TestRepo::init(dir.path().join("remote"));
+    remote.write("a", "1").commit("one");
+    let repo = TestRepo::init(dir.path().join("repo"));
+    repo.write("b", "1").commit("mine");
+    let url = remote.path().to_str().unwrap();
+    repo.git(&["remote", "add", "origin", url]);
+    let made = dir.path().join("made");
+    repo.git(&[
+        "worktree",
+        "add",
+        "-q",
+        "-b",
+        "side",
+        made.to_str().unwrap(),
+    ]);
+    let head = repo.path().join(".git/worktrees/made/HEAD");
+    let whole = std::fs::read(&head).unwrap();
+    let environment = Environment::from_iter([("PATH", std::env::var_os("PATH").unwrap())]);
+    let runtime = Builder::new_current_thread().enable_all().build().unwrap();
+    // The number of the pause after which the worktree is whole, if it ever is.
+    for (whole_after, expected) in [(None, 4), (Some(2), 2)] {
+        std::fs::write(&head, format!("{}\n", "0".repeat(40))).unwrap();
+        // The failed fetch leaves the commit in the repository, so each case has one of its own.
+        remote.write("a", expected.to_string()).commit("next");
+        let commit = remote.git(&["rev-parse", "HEAD"]).trim().to_owned();
+        let (repo, environment) = (repo.path().to_owned(), environment.clone());
+        let (head, whole) = (head.clone(), whole.clone());
+        let work = move || {
+            let mut pauses = Vec::new();
+            let fetched = fetch_with(&repo, &environment, &commit, |wait| {
+                pauses.push(wait);
+                if Some(pauses.len()) == whole_after {
+                    std::fs::write(&head, &whole).unwrap();
+                }
+            });
+            (fetched, pauses)
+        };
+        let (fetched, pauses) = runtime.block_on(async { spawn_blocking(work).await.unwrap() });
+        assert_eq!(pauses, FETCH_PAUSES[..expected]);
+        if whole_after.is_some() {
+            fetched.unwrap();
+        } else {
+            let error = fetched.unwrap_err().to_string();
+            assert!(error.contains("bad object worktrees/made/HEAD"), "{error}");
+        }
+    }
 }
 
 #[test]

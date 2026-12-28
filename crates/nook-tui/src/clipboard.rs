@@ -20,11 +20,11 @@ pub(crate) struct Clipboard {
 }
 
 impl Clipboard {
-    pub(crate) fn new(settings: nook_core::config::Clipboard, in_tmux: bool) -> Self {
+    /// One that copies nothing until the settings are known.
+    pub(crate) fn new(in_tmux: bool) -> Self {
         Self {
-            copies: settings.copy,
             in_tmux,
-            waiting: Vec::new(),
+            ..Self::default()
         }
     }
 

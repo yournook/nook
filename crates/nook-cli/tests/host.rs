@@ -530,6 +530,36 @@ fn a_connection_that_breaks_keeps_the_task_and_the_screen() {
     assert!(!status.contains("task 2"), "{status}");
 }
 
+/// `docs/terminal-ui/settings.md#the-file`
+#[test]
+fn the_settings_of_the_screen_are_those_of_this_machine() {
+    let fixture = Fixture::with_a_project();
+    let _stop = StopDaemon(&fixture.there);
+    let write = |home: &TempHome, name: &str, text: &str| {
+        fs::create_dir_all(home.nook_dir()).expect("the directory should be created");
+        fs::write(home.nook_dir().join(name), text).expect("it should be written");
+    };
+    write(&fixture.here, "ui.toml", "[screen]\nhints = false\n");
+    write(&fixture.here, "nook.toml", "[notify]\nsound = false\n");
+    write(&fixture.there, "ui.toml", "[screen]\nhints = 1\n");
+    let size = TerminalOptions::default().size(40, 140);
+    let terminal = Terminal::spawn(fixture.command(&[]), &size);
+
+    let old_place = "still has [notify]";
+    terminal.wait_for(LONG, |screen| {
+        let text = screen.contents();
+        (text.contains("nook on there · ") && text.contains(old_place)).then_some(())
+    });
+    // Once this is gone, everything before it has been drawn.
+    terminal.send(b"j");
+    let screen = terminal.wait_for(LONG, |screen| {
+        let text = screen.contents();
+        (!text.contains(old_place)).then_some(text)
+    });
+
+    assert!(!screen.contains("space keys"), "{screen}");
+}
+
 #[test]
 fn an_interrupt_without_a_network_arrives_once_there_is_one() {
     let fixture = Fixture::with_a_project();

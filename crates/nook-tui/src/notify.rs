@@ -34,7 +34,7 @@ const REASON: usize = 160;
 #[derive(Debug, Default)]
 #[cfg_attr(test, derive(Clone))]
 pub(crate) struct Notifier {
-    settings: Notify,
+    pub(crate) settings: Notify,
     in_tmux: bool,
     /// Whether the terminal has the focus, or `None` as long as it has not said so.
     pub(crate) has_focus: Option<bool>,

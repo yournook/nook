@@ -22,6 +22,8 @@ pub(crate) struct Look {
     pub(crate) pointer: Option<Position>,
     /// One for the whole drawing, so that all marks turn together.
     pub(crate) motion: Motion,
+    /// Whether the last row lists keys. Without it, a message is there and not above it.
+    pub(crate) has_hints: bool,
 }
 
 impl Look {

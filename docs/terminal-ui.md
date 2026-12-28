@@ -54,6 +54,7 @@ Each feature has a page of its own:
 - [What an agent can read](terminal-ui/reach.md): its own project, and when it is more than that
 - [Notifications](terminal-ui/notifications.md): how you hear that a task needs you
 - [Copying text](terminal-ui/copying.md): how to select text with the mouse
+- [The settings of the screen](terminal-ui/settings.md): `~/.nook/ui.toml`, which turns off the notifications, the copying, the motion, or the row of keys
 - [The daemon on another machine](terminal-ui/another-machine.md): what comes from the daemon, what stays on your machine, and what is not offered
 
 ## Help

@@ -29,7 +29,7 @@ The daemon has your repositories, the worktrees, the logs, the diffs, and the se
 
 The program that you run reads these itself, from your own machine:
 
-- `[screen]`, `[notify]`, and `[clipboard]` in `~/.nook/nook.toml`, as far as they are about the terminal in front of you
+- [The settings of the screen](settings.md) in `~/.nook/ui.toml`, and those that are still in `~/.nook/nook.toml`
 - Which board was open last, for each machine
 - Whether there is a newer version of the program
 - The file that you name with [`nook run --file`](../task-files.md)

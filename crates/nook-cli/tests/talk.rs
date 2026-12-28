@@ -437,7 +437,7 @@ fn an_agent_reaches_the_clipboard_after_the_mouse_unless_copying_is_turned_off()
         );
         let fixture = Fixture::new(&script);
         if !copies {
-            let settings = fixture.home.nook_dir().join("nook.toml");
+            let settings = fixture.home.nook_dir().join("ui.toml");
             fs::write(settings, "[clipboard]\ncopy = false\n").expect("the file is written");
         }
         let _stop = fixture.daemon();

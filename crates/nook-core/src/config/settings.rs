@@ -10,10 +10,11 @@ use toml::Table;
 
 use super::reader::{Reader, RetrySettings};
 use super::{
-    Agent, Clipboard, Config, ConfigFile, Gate, IssueLabels, IssueWriting, Notify, Protect,
-    RiskRule, Screen, Teardown, Worktree, file_issue, invalid,
+    Agent, Config, ConfigFile, Gate, IssueLabels, IssueWriting, Protect, RiskRule, Teardown,
+    Worktree, file_issue, invalid,
 };
 use crate::Error;
+use crate::ui_settings::Setting;
 use crate::update::Update;
 
 const DEFAULT_MAX_PARALLEL: NonZeroUsize = NonZeroUsize::new(3).unwrap();
@@ -43,15 +44,11 @@ pub struct Settings {
     pub(super) retry: RetrySettings,
     pub(super) worktree: WorktreeSettings,
     pub(super) env: BTreeMap<String, String>,
-    /// How the terminal UI notifies the user. It is about the person and not about a
-    /// project, so it is not part of a [`Config`].
-    pub notify: Notify,
-    /// What the terminal UI does with the clipboard. Like [`Self::notify`], it is about
-    /// the person.
-    pub clipboard: Clipboard,
-    /// How the terminal UI draws. Like [`Self::notify`], it is about the person.
-    pub screen: Screen,
-    /// Whether nook asks for a newer version. Like [`Self::notify`], it is about the person.
+    /// The settings of the screen that are still in this file, which is their
+    /// [old place](crate::ui_settings). They are about the person and not about a project, so
+    /// they are not part of a [`Config`].
+    pub(crate) ui: BTreeMap<Setting, bool>,
+    /// Whether nook asks for a newer version. It is about the person, too.
     pub update: Update,
 }
 

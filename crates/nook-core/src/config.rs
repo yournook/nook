@@ -367,8 +367,7 @@ pub struct Teardown {
     pub timeout: Duration,
 }
 
-/// The `[notify]` section, which only `~/.nook/nook.toml` can have: how the terminal UI
-/// tells the user that a task needs them.
+/// How the terminal UI tells the user that a task needs them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Notify {
     /// Whether it sends a desktop notification.
@@ -383,35 +382,6 @@ impl Default for Notify {
             desktop: true,
             sound: true,
         }
-    }
-}
-
-/// The `[clipboard]` section, which only `~/.nook/nook.toml` can have: what the terminal
-/// UI does with the clipboard of the user.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Clipboard {
-    /// Whether text that is selected with the mouse is copied. Without it, nothing is
-    /// selected, and the clipboard is never written, also not for an agent.
-    pub copy: bool,
-}
-
-impl Default for Clipboard {
-    fn default() -> Self {
-        Self { copy: true }
-    }
-}
-
-/// The `[screen]` section, which only `~/.nook/nook.toml` can have: how the terminal UI
-/// draws.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Screen {
-    /// Whether the mark of what nook runs turns. Without it, the mark stands still.
-    pub motion: bool,
-}
-
-impl Default for Screen {
-    fn default() -> Self {
-        Self { motion: true }
     }
 }
 

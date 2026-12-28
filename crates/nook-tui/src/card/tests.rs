@@ -652,6 +652,7 @@ fn still(scheme: Scheme) -> Look {
             now: now(),
             is_on: false,
         },
+        has_hints: true,
     }
 }
 

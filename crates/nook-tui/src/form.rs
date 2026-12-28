@@ -1437,7 +1437,7 @@ impl App {
     pub(crate) fn say_what_waited(&mut self) {
         if self.bottom == Bottom::Keys
             && !self.has_dialog()
-            && let Some(later) = self.later.take()
+            && let Some(later) = { self.later.take() }.or_else(|| self.take_about_settings())
         {
             self.bottom = later;
         }

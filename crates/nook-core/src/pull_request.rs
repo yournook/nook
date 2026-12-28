@@ -32,7 +32,7 @@ mod succession;
 
 use std::fmt::Write as _;
 use std::path::Path;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -79,6 +79,14 @@ const PUSH_TIMEOUT: Duration = Duration::from_mins(10);
 
 /// How long getting the base branch from GitHub may take.
 const FETCH_TIMEOUT: Duration = Duration::from_mins(2);
+
+/// How long a fetch waits before each new try while another worktree is being made.
+const FETCH_PAUSES: [Duration; 4] = [
+    Duration::from_millis(50),
+    Duration::from_millis(200),
+    Duration::from_millis(800),
+    Duration::from_millis(3200),
+];
 
 /// How many characters the text of a pull request can have. GitHub refuses a longer one.
 const LONGEST_BODY: usize = 65_536;
@@ -414,6 +422,21 @@ pub(crate) fn fetch_within(
     environment: &Environment,
     commit: &str,
 ) -> Result<(), Error> {
+    fetch_with(limit, repo, environment, commit, std::thread::sleep)
+}
+
+/// Like [`fetch_within`], but calls `pause` before each new try. The `limit` is for all of them.
+///
+/// While `git worktree add` makes a worktree, its `HEAD` names no commit for a moment. Git looks
+/// at every worktree at the end of a fetch, and fails then. So a task that starts would let the
+/// fetch of another one fail.
+fn fetch_with(
+    limit: Duration,
+    repo: &Path,
+    environment: &Environment,
+    commit: &str,
+    mut pause: impl FnMut(Duration),
+) -> Result<(), Error> {
     if has_commit(repo, commit)? {
         return Ok(());
     }
@@ -427,12 +450,25 @@ pub(crate) fn fetch_within(
         REMOTE,
         commit,
     ];
-    let git = git_with_remote(Hooks::Off, environment, repo, args);
     let failed = |detail: String| Error::git("fetch", detail);
-    let output = run(git, &[], limit).map_err(|error| failed(error.to_string()))?;
-    if output.status.success() {
-        return Ok(());
-    }
+    let started = Instant::now();
+    let left = || limit.saturating_sub(started.elapsed());
+    let mut pauses = FETCH_PAUSES.into_iter();
+    let output = loop {
+        let git = git_with_remote(Hooks::Off, environment, repo, args);
+        let output = run(git, &[], left()).map_err(|error| failed(error.to_string()))?;
+        if output.status.success() {
+            return Ok(());
+        }
+        let said = String::from_utf8_lossy(&output.stderr);
+        if !said.contains("bad object worktrees/") {
+            break output;
+        }
+        match pauses.next() {
+            Some(wait) if wait < left() => pause(wait),
+            _ => break output,
+        }
+    };
     // The remote writes some of it, and a task that cannot start tells its agent.
     let said = plain(&String::from_utf8_lossy(&output.stderr));
     let said: Vec<&str> = said.lines().map(str::trim).collect();

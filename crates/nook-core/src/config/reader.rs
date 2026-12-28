@@ -15,11 +15,11 @@ use toml::{Table, Value};
 
 use super::settings::{IssueSettings, Settings, WorktreeSettings};
 use super::{
-    Agent, Clipboard, ConfigFile, Gate, Kind, Notify, OnFail, PROMPT, Protect, RiskLevel, RiskRule,
-    Sandbox, Screen, TASK,
+    Agent, ConfigFile, Gate, Kind, OnFail, PROMPT, Protect, RiskLevel, RiskRule, Sandbox, TASK,
 };
 use crate::limit;
 use crate::room::size;
+use crate::ui_settings::{Setting, TABLES};
 use crate::update::Update;
 
 pub(super) use retry::RetrySettings;
@@ -43,6 +43,9 @@ const GATE_IS_A_LIST: &str = "the gates are a list: write [[gate]] for each one,
 /// Said of a setting that a project cannot have, because it is for the program in front of the
 /// user. That reads it on their own machine, also if the daemon is on another one.
 pub const IS_PERSONAL: &str = "belongs to each person, so it can only be set in ~/.nook/nook.toml";
+
+/// The same for a setting whose place is `ui.toml`.
+const IS_FOR_THE_SCREEN: &str = "belongs to each person, so it can only be set in ~/.nook/ui.toml";
 
 const IS_FOR_ALL_AGENTS: &str =
     "is for the agents of every project, so it can only be set in ~/.nook/nook.toml";
@@ -148,9 +151,7 @@ impl Reader {
             retry: self.retry(root),
             worktree: self.worktree(root),
             env: self.env(root),
-            notify: self.notify(root),
-            clipboard: self.clipboard(root),
-            screen: self.screen(root),
+            ui: self.ui(root),
             update: self.update(root),
         }
     }
@@ -515,30 +516,21 @@ impl Reader {
         }
     }
 
-    fn notify(&mut self, root: &Table) -> Notify {
-        let default = Notify::default();
-        let table = self.personal(root, "notify", &["desktop", "sound"]);
-        let mut read = |key| self.get(table, "notify", key, "a boolean", Value::as_bool);
-        Notify {
-            desktop: read("desktop").unwrap_or(default.desktop),
-            sound: read("sound").unwrap_or(default.sound),
+    /// The settings of the screen, whose old place this is.
+    fn ui(&mut self, root: &Table) -> BTreeMap<Setting, bool> {
+        let mut chosen = BTreeMap::new();
+        for name in TABLES {
+            let settings = Setting::IN_THE_OLD_PLACE.into_iter();
+            let settings = settings.filter(|setting| setting.name().0 == name);
+            let known: Vec<_> = settings.clone().map(|setting| setting.name().1).collect();
+            let table = self.only_home(root, name, &known, IS_FOR_THE_SCREEN);
+            for setting in settings {
+                let key = setting.name().1;
+                let is_on = self.get(table, name, key, "a boolean", Value::as_bool);
+                chosen.extend(is_on.map(|is_on| (setting, is_on)));
+            }
         }
-    }
-
-    fn clipboard(&mut self, root: &Table) -> Clipboard {
-        let table = self.personal(root, "clipboard", &["copy"]);
-        let copy = self.get(table, "clipboard", "copy", "a boolean", Value::as_bool);
-        Clipboard {
-            copy: copy.unwrap_or(Clipboard::default().copy),
-        }
-    }
-
-    fn screen(&mut self, root: &Table) -> Screen {
-        let table = self.personal(root, "screen", &["motion"]);
-        let motion = self.get(table, "screen", "motion", "a boolean", Value::as_bool);
-        Screen {
-            motion: motion.unwrap_or(Screen::default().motion),
-        }
+        chosen
     }
 
     fn update(&mut self, root: &Table) -> Update {

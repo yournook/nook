@@ -8,8 +8,7 @@ use nook_shell::Decision;
 use nook_test_support::{OTHER_AGENT, TempHome, TestRepo, git};
 
 use super::{
-    Config, ConfigFile, IssueLabels, Kind, LoadedConfig, Notify, OnFail, RiskLevel, Sandbox,
-    Settings,
+    Config, ConfigFile, IssueLabels, Kind, LoadedConfig, OnFail, RiskLevel, Sandbox, Settings,
 };
 use crate::Error;
 use crate::paths::NookDir;
@@ -1524,23 +1523,38 @@ fn an_agent_is_chosen_by_name_and_the_first_is_the_default() {
     );
 }
 
+/// `docs/terminal-ui/settings.md#the-old-place`: they are still read here.
 #[test]
-fn only_the_home_file_sets_how_the_user_is_notified() {
-    let home = |text: &str| Settings::parse(ConfigFile::Home, text).unwrap().notify;
-    let notify = |desktop, sound| Notify { desktop, sound };
-    assert_eq!(home(""), notify(true, true));
-    assert_eq!(home("[notify]\ndesktop = false"), notify(false, true));
-    assert_eq!(home("[notify]\nsound = false"), notify(true, false));
+fn the_home_file_can_still_have_the_settings_of_the_screen() {
+    use crate::ui_settings::Setting::{Copy, Desktop, Motion, Sound};
+    let home = |text: &str| {
+        let settings = Settings::parse(ConfigFile::Home, text).unwrap();
+        settings.ui.into_iter().collect::<Vec<_>>()
+    };
+    assert_eq!(home(""), []);
+    assert_eq!(home("[notify]\n[clipboard]\n[screen]"), []);
+    assert_eq!(home("[notify]\ndesktop = false"), [(Desktop, false)]);
+    assert_eq!(home("[notify]\nsound = true"), [(Sound, true)]);
+    assert_eq!(home("[clipboard]\ncopy = false"), [(Copy, false)]);
+    assert_eq!(home("[screen]\nmotion = false"), [(Motion, false)]);
 
-    let wrong = "[notify]\nsound = \"loud\"\nvolume = 3";
+    let wrong = "[notify]\nsound = \"loud\"\nvolume = 3\n[clipboard]\ncopy = 1\n\
+                 [screen]\nmotion = \"slow\"\nhints = false";
     let error = Settings::parse(ConfigFile::Home, wrong).unwrap_err();
     let message = error.to_string();
-    assert!(
-        message.contains("notify.sound: expected a boolean"),
-        "{message}"
-    );
-    assert!(message.contains("notify.volume: unknown key"), "{message}");
+    for part in [
+        "notify.volume: unknown key, expected one of: desktop, sound",
+        "notify.sound: expected a boolean, found string",
+        "clipboard.copy: expected a boolean, found integer",
+        "screen.hints: unknown key, expected one of: motion",
+        "screen.motion: expected a boolean, found string",
+    ] {
+        assert!(message.contains(part), "{message}");
+    }
+}
 
+#[test]
+fn a_repository_cannot_have_the_settings_of_the_screen() {
     for (text, paths) in [
         (
             "[notify]\ndesktop = true\nsound = false",
@@ -1548,38 +1562,16 @@ fn only_the_home_file_sets_how_the_user_is_notified() {
         ),
         ("[notify]", &["notify"]),
         ("notify = true", &["notify"]),
+        ("[clipboard]\ncopy = false", &["clipboard.copy"]),
+        ("[screen]\nmotion = false", &["screen.motion"]),
+        ("[screen]\nhints = false", &["screen.hints"]),
     ] {
         assert_eq!(issue_paths(text), paths, "{text}");
-        let message = &issues(text)[0].message;
-        assert!(message.contains("~/.nook/nook.toml"), "{message}");
+        for issue in issues(text) {
+            let expected = "belongs to each person, so it can only be set in ~/.nook/ui.toml";
+            assert_eq!(issue.message, expected, "{text}");
+        }
     }
-}
-
-#[test]
-fn only_the_home_file_turns_copying_off() {
-    let copy = |text: &str| {
-        let settings = Settings::parse(ConfigFile::Home, text).unwrap();
-        settings.clipboard.copy
-    };
-    assert!(copy(""));
-    assert!(copy("[clipboard]\ncopy = true"));
-    assert!(!copy("[clipboard]\ncopy = false"));
-
-    let wrong = "[clipboard]\ncopy = \"no\"\npaste = true";
-    let message = Settings::parse(ConfigFile::Home, wrong)
-        .unwrap_err()
-        .to_string();
-    for part in [
-        "clipboard.copy: expected a boolean",
-        "clipboard.paste: unknown key",
-    ] {
-        assert!(message.contains(part), "{message}");
-    }
-
-    let in_a_repository = "[clipboard]\ncopy = false";
-    assert_eq!(issue_paths(in_a_repository), ["clipboard.copy"]);
-    let message = &issues(in_a_repository)[0].message;
-    assert!(message.contains("~/.nook/nook.toml"), "{message}");
 }
 
 #[test]
@@ -1605,34 +1597,6 @@ fn only_the_home_file_turns_the_question_for_a_newer_version_off() {
     }
     assert_eq!(issue_paths(text), ["update.check", "update.url"]);
     let message = &issues(text)[0].message;
-    assert!(message.contains("~/.nook/nook.toml"), "{message}");
-}
-
-#[test]
-fn only_the_home_file_turns_the_motion_off() {
-    let motion = |text: &str| {
-        let settings = Settings::parse(ConfigFile::Home, text).unwrap();
-        settings.screen.motion
-    };
-    assert!(motion(""));
-    assert!(motion("[screen]"));
-    assert!(motion("[screen]\nmotion = true"));
-    assert!(!motion("[screen]\nmotion = false"));
-
-    let wrong = "[screen]\nmotion = \"slow\"\nspeed = 3";
-    let message = Settings::parse(ConfigFile::Home, wrong)
-        .unwrap_err()
-        .to_string();
-    for part in [
-        "screen.motion: expected a boolean",
-        "screen.speed: unknown key",
-    ] {
-        assert!(message.contains(part), "{message}");
-    }
-
-    let in_a_repository = "[screen]\nmotion = false";
-    assert_eq!(issue_paths(in_a_repository), ["screen.motion"]);
-    let message = &issues(in_a_repository)[0].message;
     assert!(message.contains("~/.nook/nook.toml"), "{message}");
 }
 

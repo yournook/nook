@@ -95,7 +95,7 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<Drawn
     // A frame without a body has its status in the last row.
     if frame.height > 4 && !matches!(app.bottom, Bottom::Command(_)) {
         let (all, moves) = keys_of(app, overview, part);
-        ui.foot(last, &all, moves);
+        ui.hints(last, &all, moves);
     }
     if let (Some(area), Some(talk)) = (changes, &mut app.talk) {
         let is_chosen = part == Part::Changes;

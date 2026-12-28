@@ -410,7 +410,8 @@ impl Queue {
             let change = StateChanged::new(state, trigger, "again".to_owned())?;
             Ok(change.with_retry(again(talks)))
         };
-        let asked = { &mut self.store }.request_retry(id_of(task), &self.limits, talks, change);
+        let (id, store) = (id_of(task), &mut self.store);
+        let asked = store.request_retry(id, Vec::new(), &self.limits, talks, change);
         // Another task is queued in a stopped project, unless it waits for others.
         let is_refused = asked.is_err() && talks && self.is_stopped();
         let can_retry = matches!(state, Failed | Error | Dropped) && !is_refused;
@@ -445,7 +446,8 @@ impl Queue {
             let change = StateChanged::new(state, trigger, "again".to_owned())?;
             Ok(change.with_retry(again(false)))
         };
-        let asked = { &mut self.store }.request_retry(id_of(task), &self.limits, false, change);
+        let (id, store) = (id_of(task), &mut self.store);
+        let asked = store.request_retry(id, Vec::new(), &self.limits, false, change);
         assert_eq!(asked.is_ok(), matches!(state, Passed | Failed), "{asked:?}");
         if asked.is_ok() {
             self.talks[task].1 = false;

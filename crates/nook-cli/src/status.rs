@@ -475,6 +475,7 @@ fn details(daemon: &Address, details: &TaskDetails, now: SystemTime) -> String {
         start: _,
         commit: _,
         commits_by_hand: _,
+        has_base_commits: _,
         worktree_now: _,
         runs: _,
         back_in_run: _,

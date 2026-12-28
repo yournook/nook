@@ -157,6 +157,7 @@ impl Case {
         let mut agent_run = AgentRun {
             task: &task,
             project: &project,
+            repo: &task.worktree,
             agent: &agent,
             prompt: Some("a"),
             conversation: (self.conversation != Which::New).then_some(&conversation),
@@ -238,8 +239,8 @@ impl Case {
             }
         };
         let works = async { timeout(DEADLINE, works).await.expect("the agent ends") };
+        let mut works = Box::pin(works);
         let ended = if self.is_heard {
-            let mut works = pin!(works);
             tokio::select! {
                 ended = &mut works => panic!("nobody heard it: {}", ended.reason),
                 () = hear(&hooks, kind, &script, own.path(), || {

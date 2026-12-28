@@ -11,8 +11,8 @@ use crate::error::describe;
 use crate::github::GitHub;
 use crate::project::ProjectName;
 use crate::pull_request::{
-    MergeMethod, MergePlan, MergeTarget, PullRequestState, kept_of_comment, merge_target,
-    no_open_pull_request, repository_with,
+    MergeMethod, MergePlan, MergeTarget, PullRequestState, kept_of_comment, no_open_pull_request,
+    repository_with,
 };
 use crate::task::{Task, TaskId};
 
@@ -27,8 +27,8 @@ impl Scheduler {
     pub async fn plan_merge(&self, project: ProjectName, id: TaskId) -> Result<MergePlan, Error> {
         self.blocking(move |this| {
             this.ask_about(&project, id)?;
+            let target = this.merge_target_now(&project, id)?;
             let task = this.open_store(&project)?.task(id)?;
-            let target = merge_target(&task)?;
             let methods = this.github(&target.repository).merge_methods()?;
             let title = task.pull_request.map(|pull_request| pull_request.title);
             let status = task.pull_request_status;
@@ -65,7 +65,7 @@ impl Scheduler {
             this.ask_about(&project, id)?;
             if !this.has_ended_as(&project, id, target.number, PullRequestState::Merged)? {
                 let _pushing = Pushing::new(this, &project, id)?;
-                if merge_target(&this.open_store(&project)?.task(id)?)? != target {
+                if this.merge_target_now(&project, id)? != target {
                     return Err(Error::other(format!(
                         "the pull request of task {id} is not as you confirmed it, so nothing was \
                          merged; look at it again"

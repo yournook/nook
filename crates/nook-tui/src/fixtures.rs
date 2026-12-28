@@ -446,6 +446,7 @@ pub(crate) fn results(overview: &Task) -> Results {
         pulled: Vec::new(),
         made_by_setup: Vec::new(),
         commits_by_hand: Vec::new(),
+        has_base_commits: false,
         worktree_now: None,
         disk: None,
         kept_output: Vec::new(),

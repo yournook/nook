@@ -5,26 +5,28 @@
 //! recheck takes it over: it becomes the commit of the task, and the gates run on it.
 //!
 //! Git does not say who made a commit: the agent works with the name of the user. So Nook records
-//! where the branch is when a run is [over](BranchLeft). What comes later is by a person, unless
-//! something of the run [may still have run](BranchLeft::is_quiet).
+//! where the branch is as soon as a step of a run is [over](BranchLeft), before anybody can see that
+//! the task has ended. What comes later is by a person, unless something of the run [may still have
+//! run](BranchLeft::is_quiet), or the commits were rewritten: a rebase gives those of the agent new
+//! hashes too. What the base branch has is by neither, and is not listed.
 
 pub(crate) mod event;
+pub(crate) mod left;
+pub(crate) mod start;
 
 use std::collections::HashSet;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use serde::{Deserialize, Serialize};
-use tokio::task::spawn_blocking;
 
 use crate::Error;
 use crate::branch::resolve_branch;
 #[cfg(doc)]
 use crate::event::BranchLeft;
-use crate::event::{CommitsFound, Event};
+use crate::event::CommitsFound;
 use crate::git::git;
 use crate::prepared::made::{LeftOut, is_below};
-use crate::store::EventStore;
-use crate::task::history::History;
+use crate::task::history::{AgentLeft, History};
 use crate::task::{Task, TaskState};
 use crate::task_git::TaskGit;
 use crate::text::one_line;
@@ -44,11 +46,14 @@ const MAX_TEXT: usize = 200;
 pub struct ByHand {
     /// The commit of the branch.
     pub commit: String,
-    /// The commits that Nook did not record, the oldest first. A merge is one commit. Only the
-    /// newest are named if there are very many.
+    /// The commits that Nook did not record and that the base branch does not have, the oldest
+    /// first. A merge is one commit. Only the newest are named if there are very many.
     pub commits: Vec<NewCommit>,
     /// How many there are.
     pub count: usize,
+    /// Whether the branch also has commits of the base branch that came without a merge commit, for
+    /// example with a rebase.
+    pub from_base: bool,
     /// The commits that Nook recorded and that the branch does not have anymore, the oldest first.
     pub lost: Vec<CommitLine>,
     /// Whether the branch may have moved after the agent had ended. If not, the last run began with
@@ -128,12 +133,14 @@ impl ByHand {
         let plural = if self.count == 1 { "" } else { "s" };
         let count = self.count;
         if self.is_rewritten() {
-            let how = if self.count == 0 {
+            let how = if self.count == 0 && !self.from_base {
                 "moved back"
             } else {
                 "rewritten"
             };
             format!("the branch was {how}")
+        } else if self.count == 0 {
+            "newer commits of the base branch".to_owned()
         } else if self.is_all_by(CommitBy::Person) {
             format!("{count} commit{plural} by you")
         } else if self.is_all_by(CommitBy::Agent) {
@@ -151,6 +158,26 @@ impl ByHand {
         (!is_own).then(|| self.describe())
     }
 
+    /// Why the pull request `number`, which has the recorded commit, is not merged without this, or
+    /// `None` if the board says nothing about it either. The task is closed after a merge, and
+    /// nobody could take it over anymore.
+    pub(crate) fn why_not_merged(&self, number: u64) -> Option<String> {
+        let what = self.note()?;
+        let (them, are) = if self.is_rewritten() || self.count == 1 {
+            ("it", "is")
+        } else {
+            ("them", "are")
+        };
+        let what = if self.is_rewritten() {
+            format!("{what} since pull request #{number} was pushed")
+        } else {
+            format!("the branch has {what} that {are} not in pull request #{number}")
+        };
+        Some(format!(
+            "{what}; let the gates run on {them} with c, or undo {them}"
+        ))
+    }
+
     /// Whether the branch does not have the commit anymore that Nook recorded.
     #[must_use]
     pub fn is_rewritten(&self) -> bool {
@@ -165,7 +192,8 @@ impl ByHand {
     }
 
     fn is_all_by(&self, by: CommitBy) -> bool {
-        self.commits.len() == self.count && self.commits.iter().all(|commit| commit.by == by)
+        let are_named = self.count > 0 && self.commits.len() == self.count;
+        are_named && self.commits.iter().all(|commit| commit.by == by)
     }
 }
 
@@ -199,96 +227,173 @@ impl Task {
     }
 }
 
-/// What the branch `branch` of the repository `repo` has besides what the `history` of its task
-/// says, or `None` if there is nothing, also if it is certain that there is no such branch.
+/// Finds what the branch `branch` of the repository `repo` has besides what the `history` of its task
+/// says: nothing, also if it is certain that there is no such branch. `base` is the base branch of the
+/// project, if that is known. Without it, nobody is named for what came after the last run.
 ///
 /// # Errors
 ///
 /// Fails if Git cannot tell.
-pub(crate) fn look(repo: &Path, branch: &str, history: &History) -> Result<Option<ByHand>, Error> {
-    let Some(recorded) = history.recorded_commit() else {
-        return Ok(None);
-    };
+pub(crate) fn find(
+    repo: &Path,
+    base: Option<&str>,
+    branch: &str,
+    history: &History,
+) -> Result<CommitsFound, Error> {
     let commit = match resolve_branch(repo, branch) {
-        Err(Error::BranchNotFound { .. }) => return Ok(None),
-        resolved => resolved?,
+        Err(Error::BranchNotFound { .. }) => None,
+        resolved => Some(resolved?),
     };
-    if commit == recorded {
-        return Ok(None);
+    let recorded = history.recorded_commit();
+    let has: Vec<_> = recorded.into_iter().chain(commit.as_deref()).collect();
+    let kept = kept(repo, history, &has)?;
+    let moved = recorded.zip(commit).filter(|(from, to)| from != to);
+    let Some((recorded, commit)) = moved else {
+        return Ok(CommitsFound {
+            by_hand: None,
+            kept,
+            without_base: false,
+        });
+    };
+    let base = base.map(|base| refs_of_base(repo, base)).transpose()?;
+    let base = base.filter(|refs| !refs.is_empty());
+    let without_base = base.is_none();
+    let by_hand = match &history.by_hand {
+        // It was perhaps found with the base, and then it says more.
+        Some(known) if without_base && known.commit == commit => known.clone(),
+        _ => look(repo, base, (recorded, commit), history)?,
+    };
+    Ok(CommitsFound {
+        by_hand: Some(Box::new(by_hand)),
+        kept,
+        without_base,
+    })
+}
+
+/// The [commits](History::commits_by_hand) of the `history` that one of the commits `has` contains.
+/// The others are no part of the task anymore. This is the only place that decides that.
+pub(crate) fn kept(repo: &Path, history: &History, has: &[&str]) -> Result<Vec<NewCommit>, Error> {
+    let known = &history.commits_by_hand;
+    if known.is_empty() || has.is_empty() {
+        return Ok(Vec::new());
     }
-    let left = history.left.as_ref();
-    let later = match left {
-        Some(left) => hashes(repo, &left.commit, &commit)?,
-        None => HashSet::new(),
+    let list = |options: &[&str], from: &[&str]| -> Result<HashSet<String>, Error> {
+        let listed = git(repo, ["rev-list"]).args(options).args(from).text()?;
+        Ok(listed.lines().map(str::to_owned).collect())
     };
-    // The gates run after the agent, and a person can commit meanwhile.
-    let had_gates = history.found.commit.is_some();
-    let is_by_agent = history.agent_ran_last() && !had_gates;
-    let is_quiet = left.is_some_and(|left| left.is_quiet);
+    // Git may have deleted one that no branch has.
+    let hashes: Vec<_> = known.iter().map(|it| it.line.hash.as_str()).collect();
+    let there = list(&["--no-walk", "--ignore-missing", has[0]], &hashes)?;
+    let hashes = hashes.into_iter().filter(|hash| there.contains(*hash));
+    let from: Vec<_> = hashes.chain(["--not"]).chain(has.iter().copied()).collect();
+    let gone = list(&[], &from)?;
+    let is_kept = |hash: &String| there.contains(hash) && !gone.contains(hash);
+    let kept = known.iter().filter(|it| is_kept(&it.line.hash));
+    Ok(kept.cloned().collect())
+}
+
+/// What the branch has that is at `commit` instead of at the `recorded` one. `base` is what the
+/// repository has of the base branch, if that is known.
+fn look(
+    repo: &Path,
+    base: Option<Vec<String>>,
+    (recorded, commit): (&str, String),
+    history: &History,
+) -> Result<ByHand, Error> {
+    let knows_base = base.is_some();
+    let mut in_base = base.unwrap_or_default();
+    in_base.extend(history.bases.on_github(repo)?);
+    let new = |from: &str| Range::new(from, &commit).without(&in_base);
+    let lost = lines(repo, &Range::new(&commit, recorded))?.into_iter();
+    let lost: Vec<_> = lost.map(|(line, _)| line).collect();
+    let later = match &history.left {
+        // Otherwise a commit that is later can be one of the agent with another hash.
+        Some(left)
+            if left.is_quiet
+                && lost.is_empty()
+                && knows_base
+                && hashes(repo, &Range::new(&commit, &left.commit))?.is_empty() =>
+        {
+            hashes(repo, &new(&left.commit))?
+        }
+        _ => HashSet::new(),
+    };
+    let after_agent = match &history.agent_left {
+        Some(AgentLeft {
+            commit: left,
+            is_certain: true,
+        }) => Some(hashes(repo, &new(left))?),
+        _ => None,
+    };
     // Nook commits what is left before it drops a task, and that drop can be refused.
     let by = |hash: &String, is_by_nook: bool| match history.made_by.get(hash) {
         // What a later run leaves says nothing about it.
         Some(&by) => by,
-        None if is_quiet && later.contains(hash) && !is_by_nook => CommitBy::Person,
-        None if is_quiet && !later.contains(hash) && is_by_agent => CommitBy::Agent,
+        None if later.contains(hash) && !is_by_nook => CommitBy::Person,
+        None if after_agent.as_ref().is_some_and(|it| !it.contains(hash)) => CommitBy::Agent,
         None => CommitBy::Unknown,
     };
-    let commits = lines(repo, recorded, &commit)?.into_iter();
-    let commits: Vec<_> = commits
-        .map(|(line, is_by_nook)| NewCommit {
-            by: by(&line.hash, is_by_nook),
-            line,
-        })
-        .collect();
-    let lost = lines(repo, &commit, recorded)?.into_iter();
-    let count = count(repo, recorded, &commit)?;
-    Ok(Some(ByHand {
-        lost: lost.map(|(line, _)| line).collect(),
-        after_run: had_gates || left.is_none_or(|left| left.commit != commit),
+    let commits = lines(repo, &new(recorded))?.into_iter();
+    let commits = commits.map(|(line, is_by_nook)| NewCommit {
+        by: by(&line.hash, is_by_nook),
+        line,
+    });
+    let commits = commits.collect();
+    let count = self::count(repo, &new(recorded))?;
+    let from_base = self::count(repo, &Range::new(recorded, &commit))? > count;
+    let agent_left = history.agent_left.as_ref();
+    Ok(ByHand {
+        after_run: agent_left.is_none_or(|left| left.commit != commit),
         commit,
         commits,
         count,
-    }))
+        from_base,
+        lost,
+    })
 }
 
-/// Records what the branch of `task`, whose agent starts next, has besides the recorded commit. A
-/// person can have committed while the task waited or was prepared, and nobody could tell later.
-///
-/// # Errors
-///
-/// Fails if Git cannot tell, or nothing can be recorded.
-pub(crate) async fn note_before_agent(
-    store: &mut EventStore,
-    repo: PathBuf,
-    task: &Task,
-) -> Result<(), Error> {
-    let (history, branch) = (store.history(task.id)?, task.branch.clone());
-    let known = history.by_hand.clone();
-    let looked = spawn_blocking(move || look(&repo, &branch, &history));
-    let found = looked.await.expect("reading the branch does not panic")?;
-    if found == known {
-        return Ok(());
+/// The newest commits of the branch `base` that the repository `repo` has: here, and on GitHub as it
+/// was fetched last. Empty if there is no such branch.
+fn refs_of_base(repo: &Path, base: &str) -> Result<Vec<String>, Error> {
+    let [here, on_github] = ["heads", "remotes/origin"].map(|dir| format!("refs/{dir}/{base}"));
+    let format = "--format=%(objectname)";
+    let refs = git(repo, ["for-each-ref", format, &here, &on_github]).text()?;
+    Ok(refs.lines().map(str::to_owned).collect())
+}
+
+/// Which commits Git goes through.
+struct Range(Vec<String>);
+
+impl Range {
+    /// Those of `to` that `from` does not have.
+    fn new(from: &str, to: &str) -> Self {
+        Self(vec![to.to_owned(), format!("^{from}")])
     }
-    let by_hand = found.map(Box::new);
-    store.record(task.id, Event::CommitsFound(CommitsFound { by_hand }))
+
+    fn without(mut self, others: &[String]) -> Self {
+        let others = others.iter().map(|other| format!("^{other}"));
+        self.0.extend(others);
+        self
+    }
 }
 
-/// What Git prints for each commit from `to` back to what `from` has too, the newest first.
-fn walk(repo: &Path, options: &[&str], from: &str, to: &str) -> Result<Vec<String>, Error> {
+/// What Git prints for each commit of `range`, the newest first.
+fn walk(repo: &Path, options: &[&str], range: &Range) -> Result<Vec<String>, Error> {
     let max = format!("--max-count={MAX_NAMED}");
     git(repo, ["-c", "log.showSignature=false", "log", "-z"])
         .args(["--first-parent", "--encoding=UTF-8", &max])
         .args(options)
-        .args([&format!("{from}..{to}"), "--"])
+        .args(&range.0)
+        .args(["--"])
         .entries()
 }
 
 /// Each commit, and whether Nook made it.
-fn lines(repo: &Path, from: &str, to: &str) -> Result<Vec<(CommitLine, bool)>, Error> {
+fn lines(repo: &Path, range: &Range) -> Result<Vec<(CommitLine, bool)>, Error> {
     let text = |text: &str| one_line(&text.chars().take(MAX_TEXT).collect::<String>());
     // The text of a person is last, because it can have the separator in it.
     let format = "--format=%H%x1f%(trailers:key=Nook-Task,valueonly)%x1f%an%x1f%s";
-    walk(repo, &["--reverse", format], from, to)?
+    walk(repo, &["--reverse", format], range)?
         .iter()
         .map(|entry| {
             let fields: Vec<_> = entry.splitn(4, '\u{1f}').collect();
@@ -305,16 +410,15 @@ fn lines(repo: &Path, from: &str, to: &str) -> Result<Vec<(CommitLine, bool)>, E
         .collect()
 }
 
-fn hashes(repo: &Path, from: &str, to: &str) -> Result<HashSet<String>, Error> {
-    let found = walk(repo, &["--format=%H"], from, to)?;
+fn hashes(repo: &Path, range: &Range) -> Result<HashSet<String>, Error> {
+    let found = walk(repo, &["--format=%H"], range)?;
     Ok(found.into_iter().collect())
 }
 
-fn count(repo: &Path, from: &str, to: &str) -> Result<usize, Error> {
-    let range = format!("{from}..{to}");
-    let count = ["rev-list", "--count", "--first-parent", &range, "--"];
-    let count = git(repo, count).line()?.unwrap_or_default();
-    let count = count.parse();
+fn count(repo: &Path, range: &Range) -> Result<usize, Error> {
+    let count = git(repo, ["rev-list", "--count", "--first-parent"]);
+    let count = count.args(&range.0).args(["--"]).line()?;
+    let count = count.unwrap_or_default().parse();
     count.map_err(|_| Error::git("rev-list", "unexpected output"))
 }
 
@@ -394,6 +498,7 @@ pub(crate) mod samples {
                 by: CommitBy::Person,
             }],
             count: 1,
+            from_base: true,
             lost: vec![sample_line("c0ffee", "Add the name")],
             after_run: true,
         }

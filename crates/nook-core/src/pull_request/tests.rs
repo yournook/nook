@@ -193,6 +193,7 @@ fn described(runs: u32, agent_runs: Vec<AgentReport>, issue: Option<Issue>) -> T
             by_hand: None,
         },
         commits_by_hand: Vec::new(),
+        has_base_commits: false,
         worktree_now: None,
         worktree: PathBuf::new(),
         agent: None,

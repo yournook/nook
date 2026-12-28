@@ -833,7 +833,18 @@ impl EventStore {
     /// `change.from`, or if a closed task would become active while another active task
     /// uses its branch or worktree.
     pub fn change_state(&mut self, id: TaskId, change: StateChanged) -> Result<Task, Error> {
-        self.change_state_within(id, Vec::new(), |_| Ok(change))
+        self.change_state_after(id, Vec::new(), change)
+    }
+
+    /// Moves a task like [`EventStore::change_state`], and records the `events` before the change in
+    /// the same transaction.
+    pub(crate) fn change_state_after(
+        &mut self,
+        id: TaskId,
+        events: Vec<Event>,
+        change: StateChanged,
+    ) -> Result<Task, Error> {
+        self.change_state_within(id, events, |_| Ok(change))
     }
 
     /// Moves a task like [`EventStore::change_state`], and checks in the same
@@ -875,13 +886,14 @@ impl EventStore {
         change: StateChanged,
     ) -> Result<Task, Error> {
         let observed = status.map(|status| Event::PullRequestObserved(Box::new(status)));
-        self.change_state_within(id, observed.into_iter().collect(), |_| Ok(change))
+        self.change_state_after(id, observed.into_iter().collect(), change)
     }
 
     /// Moves a task that has ended like [`EventStore::change_state`], and decides
     /// in the same transaction whether it may start, as
     /// [`EventStore::request_task`] does. `talks` is whether the new run is a
-    /// conversation, and `init` is given what keeps it from starting, if anything does.
+    /// conversation, and `init` is given what keeps it from starting, if anything does. The `events`
+    /// come before the change.
     ///
     /// # Errors
     ///
@@ -890,11 +902,12 @@ impl EventStore {
     pub fn request_retry(
         &mut self,
         id: TaskId,
+        events: Vec<Event>,
         limits: &Limits,
         talks: bool,
         init: impl FnOnce(Option<Hold>) -> Result<StateChanged, Error>,
     ) -> Result<Task, Error> {
-        self.change_state_within(id, Vec::new(), |tasks| {
+        self.change_state_within(id, events, |tasks| {
             let Task {
                 after,
                 blocked_by,

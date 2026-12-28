@@ -150,6 +150,7 @@ fn sample_details() -> TaskDetails {
         }),
         commit: Some("c0ffee".to_owned()),
         commits_by_hand: sample_by_hand().commits,
+        has_base_commits: true,
         worktree_now: Some(WorktreeNow {
             uncommitted: vec!["src/lib.rs".to_owned()],
             more: 1,

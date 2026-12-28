@@ -142,6 +142,7 @@
         }
       ],
       "count": 1,
+      "from_base": true,
       "lost": [
         {
           "hash": "c0ffee",

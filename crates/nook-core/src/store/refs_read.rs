@@ -222,6 +222,25 @@ impl EventStore {
         }
     }
 
+    /// Brings the task `id` with `back` to where it was before Nook began to run it again by itself,
+    /// so that Nook plans that again.
+    ///
+    /// # Errors
+    ///
+    /// Fails as [`change_state`](Self::change_state) does, and if the user has stopped the task: it
+    /// ends as stopped then, and Nook plans nothing. A stop that comes later finds a task that has
+    /// ended, because this is one transaction.
+    pub(crate) fn give_back(&mut self, id: TaskId, back: StateChanged) -> Result<Task, Error> {
+        self.change_state_within(id, Vec::new(), |folded| {
+            // Only this daemon can have started the run, so it knows of each stop.
+            let stops = folded.stopped.get(&id);
+            if stops.is_some_and(|stops| stops.stopped == Some(StopOf::User)) {
+                return Err(Error::other(format!("the user has stopped task {id}")));
+            }
+            Ok(back)
+        })
+    }
+
     /// What is kept about the current run of the task `id`, which is nothing if the task is not
     /// active.
     pub(crate) fn kept(&self, id: TaskId) -> Result<Kept, Error> {

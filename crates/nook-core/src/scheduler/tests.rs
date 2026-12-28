@@ -13,7 +13,7 @@ use super::{STORE_RETRY, Scheduler};
 use crate::Error;
 use crate::branch::BranchName;
 use crate::config::load_project;
-use crate::event::{Event, TaskCreated};
+use crate::event::{BranchLeft, Event, TaskCreated};
 use crate::hold::Limits;
 use crate::lock::ProjectLock;
 use crate::operation::log;
@@ -250,6 +250,13 @@ pub(super) async fn run_again_while_the_earlier_run_ends(
     let in_time = timeout(Duration::from_secs(60), step_runs).await.is_ok();
     assert!(in_time, "not {during}: {:?}", store.task(id).unwrap());
 
+    // Known already, so that the run records nothing before Error.
+    let commit = app.repo.git(&["rev-parse", "nook/1"]);
+    let left = Event::BranchLeft(BranchLeft {
+        commit,
+        is_quiet: true,
+    });
+    app.open_store().record(id, left).unwrap();
     let (holds, held) = oneshot::channel();
     let holder = spawn_blocking({
         let (scheduler, project) = (scheduler.clone(), project.clone());

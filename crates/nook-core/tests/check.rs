@@ -2,10 +2,11 @@
 
 use std::collections::BTreeMap;
 use std::num::NonZeroUsize;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
+use nook_core::Error;
 use nook_core::check::{self, CheckRun, EarlierChecks};
 use nook_core::config::{self, Config, LoadedConfig, OnFail};
 use nook_core::environment::Environment;
@@ -18,14 +19,14 @@ use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
 use nook_core::refs::GitSettings;
 use nook_core::status::CheckReport;
-use nook_core::store::EventStore;
+use nook_core::store::{EventStore, Stores};
 use nook_core::supervisor::Supervisor;
 use nook_core::task::{Task, TaskState};
 use nook_core::task_git::TaskGit;
 use nook_core::transition::Trigger;
 use nook_test_support::{
     TempHome, TestRepo, git, kill_process_group, live_processes_in_group, run_until_stopped,
-    system_path, waiter,
+    system_path, wait_until, waiter,
 };
 
 /// Longer than any test should take, so a check that hangs ends with a timeout
@@ -36,6 +37,7 @@ struct Fixture {
     _home: TempHome,
     supervisor: Supervisor,
     project: ProjectName,
+    stores: Stores,
     store: EventStore,
     task: Task,
     environment: Environment,
@@ -62,7 +64,8 @@ impl Fixture {
         let commit = repo.git(&["rev-parse", "HEAD"]);
         let git = Arc::new(TaskGit::open(&worktree, home.path().join("index")).unwrap());
         let project: ProjectName = "app".parse().unwrap();
-        let mut store = EventStore::create(&NookDir::new(home.nook_dir()), &project).unwrap();
+        let stores = Stores::new(NookDir::new(home.nook_dir()));
+        let mut store = stores.create(&project).unwrap();
         let mut task = store
             .create_task(|id| {
                 let branch = format!("nook/{id}");
@@ -79,6 +82,7 @@ impl Fixture {
             _home: home,
             supervisor: Supervisor::with_program(waiter()),
             project,
+            stores,
             store,
             task,
             environment: [("PATH", system_path())].into_iter().collect(),
@@ -181,6 +185,18 @@ impl Fixture {
         earlier: EarlierChecks<'_>,
         goes_on: bool,
     ) -> Task {
+        let changed_refs = async { Ok(RefsChanged::default()) };
+        self.run_while(checks, earlier, goes_on, changed_refs).await
+    }
+
+    /// Like [`run_after_all`](Self::run_after_all), while `changed_refs` runs after the last check.
+    async fn run_while(
+        &mut self,
+        checks: &[config::Gate],
+        earlier: EarlierChecks<'_>,
+        goes_on: bool,
+        changed_refs: impl Future<Output = Result<RefsChanged, Error>>,
+    ) -> Task {
         self.config.config.gates = checks.to_vec();
         let (logs, goes_on_from) = if earlier.counted.is_empty() {
             (self.logs.clone(), None)
@@ -208,7 +224,7 @@ impl Fixture {
             &self.supervisor,
             &mut self.store,
             run,
-            async { Ok(RefsChanged::default()) },
+            changed_refs,
             std::future::pending(),
         )
         .await
@@ -422,6 +438,93 @@ async fn a_task_that_changed_nothing_needs_review_only_if_every_check_passes() {
         let found: Vec<SignalKind> = fixture.signals().iter().map(|s| s.kind).collect();
         assert_eq!(found, kinds, "{command}");
     }
+}
+
+/// Commits in `worktree` as a person does, without a change.
+fn commit_by_hand(worktree: &Path) {
+    git(
+        worktree,
+        &[
+            "-c",
+            "user.name=Ada",
+            "-c",
+            "user.email=ada@example.com",
+            "commit",
+            "--quiet",
+            "--allow-empty",
+            "-m",
+            "Correct it",
+        ],
+    );
+}
+
+/// Each of these verdicts says something about a commit that the branch is not at anymore.
+#[tokio::test]
+async fn no_verdict_counts_once_the_branch_has_a_newer_commit() {
+    let none_failed = "no gate failed, but ";
+    let one_failed = "checks failed: \"test\" exited with code 3, but ";
+    for (gate, found) in [
+        (check("test", "true"), none_failed),
+        (check("test", "exit 3"), one_failed),
+        (review("test", "exit 3"), none_failed),
+    ] {
+        let mut fixture = Fixture::new();
+        let worktree = fixture.task.worktree.clone();
+        let commits = async {
+            commit_by_hand(&worktree);
+            Ok(RefsChanged::default())
+        };
+
+        let (gates, earlier) = ([gate], EarlierChecks::default());
+        let task = { fixture.run_while(&gates, earlier, false, commits) }.await;
+
+        assert_eq!(task.state, TaskState::Error, "{}", task.reason);
+        let (start, moved) = (task.reason.starts_with(found), "nook/1");
+        assert!(start && task.reason.contains(moved), "{}", task.reason);
+        // It does not count for the stop of the automatic retries.
+        let store = fixture.stores.open(&fixture.project).unwrap();
+        let last = store.events(task.id).unwrap().pop().unwrap().event;
+        assert!(matches!(last, Event::StateChanged(end) if end.run_end.is_none()));
+    }
+}
+
+/// The run cannot go on after it has recorded the risk, which is the last thing before the verdict of
+/// a task that passes, while somebody looks at the channel of the store.
+#[tokio::test]
+async fn a_task_does_not_pass_if_somebody_commits_right_before_the_verdict() {
+    let mut fixture = Fixture::new();
+    let (stores, project) = (fixture.stores.clone(), fixture.project.clone());
+    let (id, worktree) = (fixture.task.id, fixture.task.worktree.clone());
+    let (holds, held) = tokio::sync::oneshot::channel();
+    let person = move || {
+        let store = stores.open(&project).unwrap();
+        let recorded = stores.subscribe();
+        let signal = recorded.borrow();
+        holds.send(()).unwrap();
+        wait_until(LONG, || {
+            let events = store.events(id).unwrap();
+            let last = events.into_iter().next_back().unwrap().event;
+            let is_judged = matches!(last, Event::RiskJudged(_));
+            is_judged.then_some(()).ok_or_else(|| format!("{last:?}"))
+        });
+        commit_by_hand(&worktree);
+        drop(signal);
+    };
+    let changed_refs = async {
+        std::thread::spawn(person);
+        held.await.unwrap();
+        Ok(RefsChanged::default())
+    };
+
+    let (gates, earlier) = ([check("test", "true")], EarlierChecks::default());
+    let task = { fixture.run_while(&gates, earlier, false, changed_refs) }.await;
+
+    assert_eq!(task.state, TaskState::Error, "{}", task.reason);
+    assert!(
+        task.reason.starts_with("no gate failed, but "),
+        "{}",
+        task.reason
+    );
 }
 
 #[tokio::test]

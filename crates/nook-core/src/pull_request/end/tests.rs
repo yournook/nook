@@ -1,4 +1,6 @@
 use super::{Allowed, MergeMethod, MergePlan, MergeTarget};
+use crate::by_hand::ByHand;
+use crate::by_hand::samples::sample_by_hand;
 use crate::pull_request::event::samples::sample_pull_request;
 use crate::pull_request::{Checks, Open, Problem, Readiness, Review, ReviewVerdict, reviews_said};
 use crate::task::samples::task;
@@ -83,6 +85,27 @@ fn a_pull_request_that_is_not_ready_says_why_it_is_not_merged() {
     let missing = without.to_merge(&Readiness::NotPushed);
     assert_eq!(missing.unwrap_err().to_string(), none);
     assert!(without.pull_request_to_close().is_err());
+}
+
+#[test]
+fn a_pull_request_that_lacks_commits_of_the_branch_says_so_instead_of_being_merged() {
+    let ready = Readiness::Open(Open {
+        has_other_commits: false,
+        checks: Checks::Passed,
+        stops: Vec::new(),
+    });
+    let mut task = with_pull_request(TaskState::Passed);
+    let found = ByHand {
+        lost: Vec::new(),
+        ..sample_by_hand()
+    };
+    task.by_hand = Some(Box::new(found));
+    let expected = "the branch has 1 commit by you that is not in pull request #40; let the gates \
+                    run on it with c, or undo it";
+    assert_eq!(task.to_merge(&ready).unwrap_err().to_string(), expected);
+    // What else is in the way is said first.
+    let not_pushed = task.to_merge(&Readiness::NotPushed).unwrap_err();
+    assert!(not_pushed.to_string().contains("it lacks the last commit"));
 }
 
 #[test]

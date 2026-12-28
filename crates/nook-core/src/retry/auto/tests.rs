@@ -93,13 +93,18 @@ impl Told {
         }));
     }
 
-    /// The user opens a conversation and closes it, and nothing happens in it.
-    fn talk_without_a_word(&mut self) {
+    /// How the task has stopped last.
+    fn stop(&self) -> StateChanged {
         let mut changes = self.0.iter().rev().filter_map(|event| match event {
             Event::StateChanged(change) => Some(change),
             _ => None,
         });
-        let stop = changes.next().expect("the task has stopped").clone();
+        changes.next().expect("the task has stopped").clone()
+    }
+
+    /// The user opens a conversation and closes it, and nothing happens in it.
+    fn talk_without_a_word(&mut self) {
+        let stop = self.stop();
         self.fire(Trigger::Talk);
         assert_eq!(self.next(), None, "it runs");
         let back = StateChanged::back_to(stop);
@@ -162,6 +167,40 @@ fn a_task_is_retried_until_its_limit_and_waits_longer_each_time() {
     told.check(&["d"]);
     assert_eq!(told.next(), None);
     assert_eq!(told.report().describe(), "2 of 2");
+}
+
+/// A person has committed before its agent started, see [`crate::by_hand::start`].
+#[test]
+fn a_retry_that_gives_its_place_back_is_planned_again_and_does_not_count() {
+    let mut told = Told::new(1);
+    told.fail(Some(Failure::Agent));
+    for steps in [
+        &[Trigger::AutoRetryAtLimit][..],
+        &[Trigger::AutoRetryAtLimit, Trigger::SlotFreed],
+        &[Trigger::AutoRetry, Trigger::PreparationSucceeded],
+    ] {
+        let stop = told.stop();
+        for &step in steps {
+            told.fire(step);
+        }
+        assert!(told.task().is_begun_by_nook());
+        let from = told.task().state;
+        let back = StateChanged {
+            from,
+            ..StateChanged::back_to(stop)
+        };
+        told.0.push(Event::StateChanged(back));
+        assert_eq!(told.task().state, TaskState::Error);
+        assert_eq!(told.next(), Some(60), "from {from}");
+        assert_eq!(told.report().describe(), "0 of 1");
+    }
+
+    // One whose agent has run does.
+    told.fire(Trigger::AutoRetry);
+    told.fail(Some(Failure::Agent));
+    told.talk_without_a_word();
+    assert_eq!(told.report().describe(), "1 of 1");
+    assert_eq!(told.next(), None);
 }
 
 #[test]
@@ -424,6 +463,13 @@ fn a_task_whose_conversation_is_gone_waits_for_the_user() {
     told.fire(Trigger::Retry);
     told.check(&["a"]);
     assert_eq!(told.report().same_gate.as_deref(), Some("a"));
+
+    // A retry that found that counts.
+    let mut told = Told::new(9);
+    told.fail(Some(Failure::Agent));
+    told.fire(Trigger::AutoRetry);
+    told.fire(Trigger::ConversationGone);
+    assert_eq!(told.report().had, 1);
 }
 
 #[test]

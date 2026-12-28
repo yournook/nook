@@ -5,24 +5,26 @@ use std::os::unix::process::CommandExt as _;
 use std::process::{Command, Stdio};
 
 use nook_test_support::git;
+use rustix::process::{Signal, kill_process, test_kill_process};
 use tokio::task::spawn_blocking;
 use tokio::time::timeout;
 
-use super::{Round, record_found};
+use super::{Look, Round};
 use crate::branch::BranchName;
 use crate::by_hand::{ByHand, CommitBy, WorktreeNow};
 use crate::event::{CommitsFound, Event, ProcessGroupStarted, PullRequest, StateChanged, Verdict};
-use crate::interruption::Interruption;
 use crate::left::group;
 use crate::logging::logged;
+use crate::project::{Project, Registry};
 use crate::recovery::boot_id;
-use crate::scheduler::Controls;
 use crate::scheduler::fixture::{App, DEADLINE, HOLD, that_leaves, until};
 use crate::scheduler::restarted_checks_tests::{kill, restart};
+use crate::spawn;
 use crate::status::TaskDetails;
 use crate::task::{Task, TaskId, TaskState};
 use crate::transition::Trigger;
-use crate::{changes, spawn, terminal};
+
+mod in_between;
 
 /// The first line of the prompt of a task is what its agent runs, because Nook adds more. The gate
 /// `test` fails if there is a file `broken`, and holds if there is a file `slow`. `look` asks a
@@ -61,10 +63,26 @@ impl App {
         self.open_store().task(id).unwrap()
     }
 
+    /// What a look at the branch of the task `id` finds, which nobody records.
+    async fn look_only(&self, id: TaskId) -> Look {
+        let (scheduler, project) = (self.scheduler.clone(), self.registered());
+        let look = move || scheduler.look_at_branch(&project, Some("main"), id);
+        spawn_blocking(look).await.unwrap().unwrap()
+    }
+
     async fn round(&self) {
-        let scheduler = self.scheduler.clone();
-        let round = spawn_blocking(move || scheduler.look_for_commits_after(&Round::default()));
+        let (scheduler, project) = (self.scheduler.clone(), self.registered());
+        let round = spawn_blocking(move || scheduler.look_after(&project, &Round::default()));
         round.await.unwrap();
+    }
+
+    fn round_after(&self, before: &Round) -> Round {
+        self.scheduler.look_after(&self.registered(), before)
+    }
+
+    fn registered(&self) -> Project {
+        let registry = Registry::load(&self.nook).unwrap();
+        registry.find_by_name(&self.project).unwrap()
     }
 
     /// What a round finds in the branch of the task `id`.
@@ -108,13 +126,23 @@ impl App {
         events.map(|recorded| recorded.event).collect()
     }
 
-    /// Waits until the gate `test` of the task `id` holds.
+    /// Waits until the command of the gate `test` of the task `id` runs, which holds.
     async fn until_gate_runs(&self, id: TaskId) {
         let store = self.open_store();
         until("the gate runs", || {
-            store.task(id).unwrap().running_check.is_some()
+            let is_verifying = store.task(id).unwrap().state == TaskState::Verifying;
+            let last = self.events(id).pop();
+            is_verifying && matches!(last, Some(Event::ProcessGroupStarted(_)))
         })
         .await;
+    }
+}
+
+fn nothing() -> CommitsFound {
+    CommitsFound {
+        by_hand: None,
+        kept: Vec::new(),
+        without_base: false,
     }
 }
 
@@ -358,6 +386,27 @@ async fn nook_cannot_tell_whose_a_commit_is_if_something_of_the_run_still_ran() 
 }
 
 #[tokio::test]
+async fn what_an_earlier_run_left_matters_only_as_long_as_it_runs() {
+    for has_ended in [false, true] {
+        let (app, task, process) = that_leaves("1").await;
+        let id = task.id;
+        commit(&task, "added");
+        if has_ended {
+            kill_process(process, Signal::KILL).unwrap();
+            until("it has ended", || test_kill_process(process).is_err()).await;
+        }
+        assert_eq!(app.takes_over(id).await.state, TaskState::Passed);
+        commit(&task, "more");
+        let says = if has_ended {
+            "1 commit by you"
+        } else {
+            "1 newer commit"
+        };
+        assert_eq!(app.found(id).await.describe(), says);
+    }
+}
+
+#[tokio::test]
 async fn nook_cannot_tell_whose_a_commit_is_if_the_last_step_still_runs() {
     let app = app("");
     let task = app.run("echo x > code").await;
@@ -382,7 +431,7 @@ async fn nook_cannot_tell_whose_a_commit_is_if_the_last_step_still_runs() {
     store.change_state(task.id, fails.unwrap()).unwrap();
     let repo = app.repo.path().join(".git");
     app.scheduler
-        .note_where_it_left(&app.project, repo, task.id)
+        .note_where_it_left(&app.project, &repo, task.id)
         .await;
     commit(&task, "added");
     assert_eq!(app.found(task.id).await.describe(), "1 newer commit");
@@ -417,7 +466,7 @@ async fn a_run_that_did_nothing_does_not_hide_that_a_person_works_on_the_task() 
     let repo = app.repo.path().join(".git");
     let noted = app
         .scheduler
-        .note_where_it_left(&app.project, repo, task.id);
+        .note_where_it_left(&app.project, &repo, task.id);
     noted.await;
     let found = app.found(task.id).await;
     assert_eq!(found.describe(), "1 commit by you");
@@ -481,17 +530,41 @@ async fn no_gate_runs_in_a_worktree_that_was_never_set_up() {
 #[tokio::test]
 async fn a_repository_inside_of_the_worktree_is_not_taken_over() {
     let app = app("");
-    let task = app.run("echo x > code").await;
+    let task = app.run("echo x > doubtful").await;
+    let approve = Verdict::Approved { reason: None };
+    let decided = app
+        .scheduler
+        .decide(app.project.clone(), task.id, None, approve);
+    assert_eq!(decided.await.unwrap().0.state, TaskState::Passed);
+    commit_repository(&task);
+    // Nothing is recorded, so the approval still counts.
+    let why = app.refuses(task.id).await;
+    assert!(why.contains(IS_A_REPOSITORY), "{why}");
+    let details = app.shown(task.id).await;
+    assert_eq!((details.task.state, details.runs), (TaskState::Passed, 1));
+    assert!(details.decision.is_some());
+}
+
+const IS_A_REPOSITORY: &str = "vendor is a git repository of its own";
+
+/// The commit of a person with a repository in the worktree of `task`.
+fn commit_repository(task: &Task) {
     let inner = task.worktree.join("vendor");
     fs::create_dir(&inner).unwrap();
     git(&inner, &["init", "--quiet"]);
     let empty = ["commit", "--quiet", "--allow-empty", "-m", "start"];
     git(&inner, &empty);
-    commit_all(&task, "Add vendor");
-    let ended = app.takes_over(task.id).await;
+    commit_all(task, "Add vendor");
+}
+
+/// Nobody looked before the run began.
+#[tokio::test]
+async fn a_run_does_not_take_a_repository_over_either() {
+    let (mut app, task) = killed_when_taking_over(commit_repository).await;
+    restart(&mut app).await;
+    let ended = app.end(task.id).await;
     assert_eq!(ended.state, TaskState::Error);
-    let why = "vendor is a git repository of its own";
-    assert!(ended.reason.contains(why), "{}", ended.reason);
+    assert!(ended.reason.contains(IS_A_REPOSITORY), "{}", ended.reason);
 }
 
 /// The agent committed before that, and nothing says so. The person did not work on the task.
@@ -526,20 +599,87 @@ async fn a_look_that_was_slower_than_another_one_does_not_replace_what_that_foun
     let app = app("");
     let task = app.run("echo x > code").await;
     commit(&task, "first");
-    let older = Some(Box::new(app.found(task.id).await));
+    let mut look = app.look_only(task.id).await;
+    let older = look.found.clone().unwrap().by_hand;
     commit(&task, "second");
     let now = app.look(task.id).await;
     let mut store = app.open_store();
-    record_found(&mut store, &task, older.clone()).unwrap();
-    assert_eq!(store.task(task.id).unwrap().by_hand, now.by_hand);
     let another_run = Task {
         state_event: now.state_event + 1,
         ..now.clone()
     };
-    record_found(&mut store, &another_run, older.clone()).unwrap();
-    assert_eq!(store.task(task.id).unwrap().by_hand, now.by_hand);
-    record_found(&mut store, &now, older.clone()).unwrap();
-    assert_eq!(store.task(task.id).unwrap().by_hand, older);
+    for before in [task, another_run] {
+        look.task = before;
+        look.record(&mut store).unwrap();
+        assert_eq!(store.task(now.id).unwrap(), now);
+        // Neither does it hide that from a request.
+        assert_eq!(look.show_in(now.clone()), now);
+        assert_eq!(look.events(&now), []);
+    }
+    look.task = now.clone();
+    assert_eq!(look.show_in(now.clone()).by_hand, older);
+    assert_eq!(look.events(&now).len(), 1);
+    look.record(&mut store).unwrap();
+    assert_eq!(store.task(now.id).unwrap().by_hand, older);
+}
+
+/// The daemon was killed before it recorded where the last step of the run left the branch.
+fn lose_where_it_left(app: &App, task: &Task) {
+    let begins = StateChanged::new(task.state, Trigger::Recheck, "again".to_owned());
+    let mut store = app.open_store();
+    store.change_state(task.id, begins.unwrap()).unwrap();
+    let step = ProcessGroupStarted {
+        pgid: 1,
+        boot_id: "another boot".to_owned(),
+        beside: None,
+        leader_started: None,
+        beside_started: None,
+        mark: None,
+        beside_mark: None,
+    };
+    store.record_process_group(task.id, step).unwrap();
+    let fails = Trigger::CheckNotStarted;
+    let fails = StateChanged::new(TaskState::Verifying, fails, "no".to_owned());
+    store.change_state(task.id, fails.unwrap()).unwrap();
+}
+
+/// A request that is refused changes nothing, see `next_start/tests/refused.rs`.
+#[tokio::test]
+async fn what_a_request_of_a_person_finds_in_the_branch_is_recorded_right_before_its_run() {
+    let app = app("");
+    let project = || app.project.clone();
+    for (is_retry, has_commit) in [(false, false), (false, true), (true, false), (true, true)] {
+        let task = app.run("echo x >> code").await;
+        let id = task.id;
+        lose_where_it_left(&app, &task);
+        let seen = has_commit.then(|| commit(&task, "added"));
+        let before = app.events(id).len();
+        if is_retry {
+            let retried = app.scheduler.retry(project(), id, None, None);
+            retried.await.unwrap();
+        } else {
+            let checked = app
+                .scheduler
+                .recheck_seen(project(), id, Vec::new(), seen.clone());
+            checked.await.unwrap();
+        }
+        app.end(id).await;
+        let new = app.events(id).split_off(before);
+        let left = |event: &Event| matches!(event, Event::BranchLeft(left) if !left.is_quiet);
+        let found =
+            |event: &Event| matches!(event, Event::CommitsFound(found) if found.by_hand.is_some());
+        assert!(left(&new[0]), "{new:?}");
+        assert_eq!(found(&new[1]), has_commit, "{new:?}");
+        let state = new
+            .iter()
+            .position(|it| matches!(it, Event::StateChanged(_)));
+        // What is taken over is one more event.
+        let is_taken_over = has_commit && !is_retry;
+        let expected = 1 + usize::from(has_commit) + usize::from(is_taken_over);
+        assert_eq!(state, Some(expected), "{new:?}");
+        let listed = app.shown(id).await.commits_by_hand;
+        assert_eq!(listed.len(), usize::from(has_commit));
+    }
 }
 
 async fn request(app: &App, prompt: &str) -> TaskId {
@@ -591,8 +731,8 @@ async fn a_branch_that_cannot_be_read_is_not_known_and_spoils_no_other_task() {
     fs::write(&name, format!("{}\n", "1".repeat(40))).unwrap();
 
     let ((), log) = logged(|| {
-        let round = app.scheduler.look_for_commits_after(&Round::default());
-        app.scheduler.look_for_commits_after(&round);
+        let round = app.round_after(&Round::default());
+        app.round_after(&round);
     });
     let what = "could not look for new commits of task 1 of project app";
     assert_eq!(log.matches(what).count(), 1, "{log}");
@@ -605,6 +745,80 @@ async fn a_branch_that_cannot_be_read_is_not_known_and_spoils_no_other_task() {
 
     fs::write(&name, good).unwrap();
     assert_eq!(app.takes_over(first.id).await.state, TaskState::Passed);
+}
+
+#[tokio::test]
+async fn settings_that_cannot_be_read_hide_nothing_but_who_made_a_commit() {
+    let app = app("");
+    let task = app.run("echo x > code").await;
+    let other = app.run("echo x > code").await;
+    lose_where_it_left(&app, &other);
+    let good = fs::read_to_string(app.repo.path().join("nook.toml")).unwrap();
+    app.repo.write_nook_toml("no = 'project\n").commit("a typo");
+    commit(&task, "added");
+    fs::write(task.worktree.join("new"), "").unwrap();
+
+    let (round, log) = logged(|| {
+        let round = app.round_after(&Round::default());
+        app.round_after(&round)
+    });
+    let what = "could not look for new commits of the base branch of project app";
+    assert_eq!(log.matches(what).count(), 1, "{log}");
+    assert_eq!(log.matches("could not look").count(), 1, "{log}");
+    let store = app.open_store();
+    let found = store.task(task.id).unwrap().by_hand.unwrap();
+    assert_eq!(found.describe(), "1 newer commit");
+    assert!(store.history(other.id).unwrap().left.is_some());
+    let now = app.worktree_now(task.id).await;
+    assert_eq!((now.uncommitted, now.not_known), (vec!["new".into()], None));
+
+    // The branch does not have to move for the next round to know more.
+    app.repo.write_nook_toml(&good).commit("correct it");
+    let round = app.round_after(&round);
+    let found = store.task(task.id).unwrap().by_hand.unwrap();
+    assert_eq!(found.describe(), "1 commit by you");
+    assert!(round.seen.contains_key(&task.id));
+}
+
+#[tokio::test]
+async fn a_commit_of_a_person_that_the_agent_dropped_is_not_listed() {
+    let app = app("");
+    let drops = "git reset -q --hard HEAD~1 && rm -f broken";
+    let script = format!("test -e added && {drops} || touch broken; echo x >> code");
+    let task = app.run(&script).await;
+    commit(&task, "added");
+    let retried = app
+        .scheduler
+        .retry(app.project.clone(), task.id, None, None);
+    retried.await.unwrap();
+    let ended = app.end(task.id).await;
+    assert_eq!(ended.state, TaskState::Passed, "{}", ended.reason);
+    assert!(!task.worktree.join("added").exists());
+    assert_eq!(
+        app.open_store().history(task.id).unwrap().commits_by_hand,
+        []
+    );
+    assert_eq!(app.shown(task.id).await.commits_by_hand, []);
+}
+
+/// Its run recorded no commit, and nobody looked before the commit was gone.
+#[tokio::test]
+async fn a_commit_that_is_gone_after_a_run_without_a_result_is_not_listed() {
+    let app = app("");
+    let task = app.run("exit 7").await;
+    commit(&task, "added");
+    let retried = app
+        .scheduler
+        .retry(app.project.clone(), task.id, None, None);
+    retried.await.unwrap();
+    let ended = app.end(task.id).await;
+    assert_eq!((ended.state, ended.by_hand), (TaskState::Error, None));
+    app.until_over(task.id).await;
+    let listed = || app.open_store().history(task.id).unwrap().commits_by_hand;
+    assert_eq!(listed().len(), 1);
+    git(&task.worktree, &["reset", "--quiet", "--hard", "HEAD~1"]);
+    app.round().await;
+    assert_eq!(listed(), []);
 }
 
 #[tokio::test]
@@ -669,11 +883,11 @@ async fn a_task_that_cannot_run_now_keeps_the_commits_for_later() {
     assert_eq!(app.takes_over(id).await.state, TaskState::Passed);
 }
 
-/// The daemon was killed right after it recorded that the run takes over what the branch has.
-async fn killed_when_taking_over() -> (App, Task) {
+/// The daemon was killed right after it recorded that the run takes over what a person `commits`.
+async fn killed_when_taking_over(commits: impl Fn(&Task)) -> (App, Task) {
     let app = app("");
     let task = app.run("echo x > code").await;
-    commit(&task, "added");
+    commits(&task);
     let found = app.found(task.id).await;
     kill(&app).await;
     let mut store = app.open_store();
@@ -687,7 +901,7 @@ async fn killed_when_taking_over() -> (App, Task) {
 
 #[tokio::test]
 async fn the_next_daemon_goes_on_with_the_commits_that_a_run_takes_over() {
-    let (mut app, task) = killed_when_taking_over().await;
+    let (mut app, task) = killed_when_taking_over(|task| drop(commit(task, "added"))).await;
     restart(&mut app).await;
     let ended = app.end(task.id).await;
     assert_eq!(ended.state, TaskState::Passed, "{}", ended.reason);
@@ -701,7 +915,7 @@ async fn the_next_daemon_goes_on_with_the_commits_that_a_run_takes_over() {
 
 #[tokio::test]
 async fn everything_is_looked_at_again_right_before_the_gates_start() {
-    let (mut app, task) = killed_when_taking_over().await;
+    let (mut app, task) = killed_when_taking_over(|task| drop(commit(task, "added"))).await;
     let id = task.id;
     fs::write(task.worktree.join("later"), "").unwrap();
     restart(&mut app).await;
@@ -736,7 +950,7 @@ async fn an_active_and_a_closed_task_have_nothing_to_take_over() {
     // As when the daemon ends while a gate runs.
     let before = app.events(id);
     let repo = app.repo.path().join(".git");
-    let noted = app.scheduler.note_where_it_left(&app.project, repo, id);
+    let noted = app.scheduler.note_where_it_left(&app.project, &repo, id);
     noted.await;
     assert_eq!(app.events(id), before);
     app.stop(id).await;
@@ -753,7 +967,7 @@ async fn an_active_and_a_closed_task_have_nothing_to_take_over() {
 
     // Nothing is read for it either, so a repository that is broken says nothing.
     fs::remove_file(app.repo.path().join(".git/HEAD")).unwrap();
-    let (_, log) = logged(|| app.scheduler.look_for_commits_after(&Round::default()));
+    let (_, log) = logged(|| app.round_after(&Round::default()));
     assert!(!log.contains("could not look"), "{log}");
 }
 
@@ -883,8 +1097,7 @@ async fn only_what_the_person_saw_is_taken_over() {
     git(&task.worktree, &["reset", "--quiet", "--hard", &recorded]);
     assert_eq!(app.look(id).await.by_hand, None);
     let last = app.events(id).pop();
-    let none = CommitsFound { by_hand: None };
-    assert_eq!(last, Some(Event::CommitsFound(none)));
+    assert_eq!(last, Some(Event::CommitsFound(nothing())));
 }
 
 #[tokio::test]
@@ -905,12 +1118,11 @@ async fn a_round_looks_closer_only_if_a_branch_moved_or_another_run_has_ended() 
     let new = commit(&task, "added");
     let finds_after = |ended: u64, head: Option<&String>| {
         let mut before = Round::default();
-        let key = (app.project.clone(), task.id);
-        before.seen.insert(key, (ended, head.cloned()));
-        app.scheduler.look_for_commits_after(&before);
+        before.seen.insert(task.id, (ended, head.cloned()));
+        app.round_after(&before);
         let mut store = app.open_store();
         let found = store.task(task.id).unwrap().by_hand;
-        let forget = Event::CommitsFound(CommitsFound { by_hand: None });
+        let forget = Event::CommitsFound(nothing());
         store.record_if(task.id, vec![forget], |_| true).unwrap();
         found.is_some()
     };
@@ -926,17 +1138,18 @@ async fn a_round_looks_again_once_the_run_is_over_and_once_the_branch_is_gone() 
     let app = app("");
     let task = app.run("echo x > code").await;
     let by_hand = || app.open_store().task(task.id).unwrap().by_hand;
+    lose_where_it_left(&app, &task);
     commit(&task, "added");
-    hold_run(&app, task.id);
-    let round = app.scheduler.look_for_commits_after(&Round::default());
+    app.hang(task.id);
+    let round = app.round_after(&Round::default());
     assert_eq!(by_hand(), None);
-    end_run(&app, task.id);
-    let round = app.scheduler.look_for_commits_after(&round);
-    assert_eq!(by_hand().unwrap().describe(), "1 commit by you");
+    app.end_hang(task.id);
+    let round = app.round_after(&round);
+    assert_eq!(by_hand().unwrap().describe(), "1 newer commit");
 
     git(&task.worktree, &["checkout", "--quiet", "--detach"]);
     git(&task.worktree, &["branch", "--quiet", "-D", &task.branch]);
-    app.scheduler.look_for_commits_after(&round);
+    app.round_after(&round);
     assert_eq!(by_hand(), None);
 }
 
@@ -981,26 +1194,6 @@ async fn a_look_at_a_worktree_that_hangs_ends_and_keeps_only_one_thread() {
     assert_eq!(app.shown(task.id).await.worktree_now, None);
 }
 
-/// Makes it look as if the run of the task `id` were not over.
-fn hold_run(app: &App, id: TaskId) {
-    let controls = Controls {
-        interruption: Interruption::default(),
-        terminal: terminal::channel().1,
-        changes: changes::Shared::default(),
-        takes_slot: false,
-        _work: app.scheduler.supervisor().room().work(),
-    };
-    let mut running = app.scheduler.running();
-    let controls_of = &mut running.as_mut().unwrap().controls;
-    controls_of.insert((app.project.clone(), id), controls);
-}
-
-fn end_run(app: &App, id: TaskId) {
-    let mut running = app.scheduler.running();
-    let controls = &mut running.as_mut().unwrap().controls;
-    controls.remove(&(app.project.clone(), id));
-}
-
 #[tokio::test]
 async fn who_waits_for_a_task_hears_of_its_end_once_the_run_is_over_or_another_one_begins() {
     let app = app("");
@@ -1012,16 +1205,15 @@ async fn who_waits_for_a_task_hears_of_its_end_once_the_run_is_over_or_another_o
         tokio::time::resume();
         waited.is_err()
     };
-    hold_run(&app, id);
+    app.hang(id);
     let over = async {
         assert!(still_waits().await);
-        end_run(&app, id);
-        app.scheduler.0.ended.send_replace(());
+        app.end_hang(id);
     };
     let (waited, ()) = tokio::join!(app.scheduler.wait(&app.project, id), over);
     assert_eq!(waited.unwrap().state, state);
 
-    hold_run(&app, id);
+    app.hang(id);
     let another = async {
         assert!(still_waits().await);
         let change = StateChanged::new(state, Trigger::Retry, "again".to_owned()).unwrap();

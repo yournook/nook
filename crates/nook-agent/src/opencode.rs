@@ -2,6 +2,7 @@
 //! has tried with it.
 
 mod hook;
+mod login;
 
 use std::collections::BTreeMap;
 use std::ffi::OsStr;
@@ -9,7 +10,7 @@ use std::path::Path;
 
 use serde_json::{Map, Value};
 
-use crate::{Adapter, Hook, Sandbox, Start, StartContext};
+use crate::{Adapter, Hook, Login, Sandbox, Start, StartContext};
 
 const TEMPLATE: &str = include_str!("opencode/template.toml");
 
@@ -17,9 +18,6 @@ const PLUGIN: &str = include_str!("opencode/plugin.js");
 
 /// `OpenCode` loads a plugin only from a directory, in which it looks for this name.
 const PLUGIN_FILE: &str = "index.js";
-
-/// Runs the tools in a server that belongs to the process group of the agent.
-const STANDALONE: &str = "--standalone";
 
 /// Settings as JSON, which `OpenCode` adds to those in the files of the user and the project.
 const SETTINGS: &str = "OPENCODE_CONFIG_CONTENT";
@@ -57,17 +55,11 @@ impl Adapter for OpenCode {
     }
 
     fn start(&self, context: &StartContext<'_>) -> Result<Start, String> {
-        let mut options = context.args.iter().take_while(|&arg| arg != "--");
-        if !options.any(|arg| arg == STANDALONE) {
-            return Err(format!(
-                "`{STANDALONE}` is missing in its args: without it, a server in the background \
-                 can run its tools, where Nook can neither refuse nor stop them. Add \
-                 \"{STANDALONE}\" to its args and its interactive_args"
-            ));
-        }
+        login::check_args(context.args)?;
         let plugin = PLUGIN
             .replace("{nook}", &quoted(context.nook)?)
-            .replace("{worktree}", &quoted(context.worktree)?);
+            .replace("{worktree}", &quoted(context.worktree)?)
+            .replace("{database}", &database(context)?);
         let mut env = BTreeMap::from([(SETTINGS.to_owned(), settings(context)?)]);
         if !context.environment.contains_key(OsStr::new(NO_FREE_MODELS)) {
             env.insert(NO_FREE_MODELS.to_owned(), "1".to_owned());
@@ -78,6 +70,10 @@ impl Adapter for OpenCode {
             if_unheard: Some(IF_UNHEARD.to_owned()),
             ..Start::unchanged(context.args)
         })
+    }
+
+    fn login(&self) -> Option<&'static Login> {
+        Some(&login::LOGIN)
     }
 
     fn hook(&self) -> Option<Hook> {
@@ -93,6 +89,19 @@ fn text(path: &Path) -> Result<&str, String> {
 /// `path` as a string in JavaScript.
 fn quoted(path: &Path) -> Result<String, String> {
     Ok(Value::from(text(path)?).to_string())
+}
+
+/// What the plugin does with the variable of the database for commands, in JavaScript.
+fn database(context: &StartContext<'_>) -> Result<String, String> {
+    let Some(of_user) = context.of_user else {
+        return Ok("undefined".to_owned());
+    };
+    let own = of_user.get(OsStr::new(login::LOGIN.home));
+    // An empty one is none, as where it decides about the account.
+    match own.filter(|own| !own.is_empty()) {
+        Some(own) => quoted(Path::new(own)),
+        None => Ok("null".to_owned()),
+    }
 }
 
 /// The settings that the user has in [`SETTINGS`], with the plugin of Nook after theirs. Those

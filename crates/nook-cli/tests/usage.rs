@@ -120,6 +120,32 @@ fn the_board_shows_the_usage_of_codex_beside_that_of_claude_code() {
 }
 
 #[test]
+fn a_project_with_opencode_that_comes_later_is_in_the_open_dialog() {
+    let fixture = Fixture::new(&answering());
+    let _stop = fixture.start();
+    let terminal = fixture.open();
+    terminal.wait_for_text(LONG, "claude  35%");
+    terminal.send(b"u");
+    terminal.wait_for_text(LONG, "week (Fable)");
+    let repo = TestRepo::init(fixture.home.path().join("web"));
+    repo.write_nook_toml(
+        "[[agent]]\nname = \"main\"\nkind = \"opencode\"\ncommand = \"opencode\"\n\
+         args = [\"run\", \"--standalone\", \"--\", \"{prompt}\"]\n\
+         [[gate]]\nname = \"test\"\ncommand = \"true\"\n",
+    );
+    repo.commit("initial commit");
+
+    let added = fixture
+        .command(&["init"])
+        .current_dir(repo.path())
+        .output()
+        .expect("nook should run");
+
+    assert!(added.status.success(), "{added:?}");
+    terminal.wait_for_text(LONG, "Nook does not know its usage");
+}
+
+#[test]
 fn the_board_says_that_a_limit_of_codex_is_reached_and_when_it_ends() {
     let fixture = Fixture::new(&answering()).with_codex(&codex_with(100));
     let _stop = fixture.start();

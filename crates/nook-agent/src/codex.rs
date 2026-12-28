@@ -18,8 +18,11 @@ const TEMPLATE: &str = include_str!("codex/template.toml");
 /// The login is in `auth.json` or in the keychain, and neither is shared.
 const LOGIN: Login = Login {
     home: "CODEX_HOME",
+    file: None,
+    default: None,
     sign_in: &["login"],
-    sign_out: &["logout"],
+    sign_out: Some(&["logout"]),
+    signing: &[],
     shared: &[
         "config.toml",
         "hooks.json",
@@ -31,6 +34,8 @@ const LOGIN: Login = Login {
         "plugins",
     ],
     deciding: &["CODEX_API_KEY", "CODEX_ACCESS_TOKEN"],
+    check_args: |_| Ok(()),
+    check_version: None,
 };
 
 #[derive(Debug)]

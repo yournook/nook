@@ -85,12 +85,79 @@ fn opening_the_dialog_asks_again_only_if_an_account_that_is_not_used_has_no_rece
         type_keys(&mut app, "u");
         assert_eq!(requests(&mut app), [expected], "{chosen:?} {of_work:?}");
     }
-    // Without a choice, there is nothing to look for.
+    // Without a choice, there can still be a kind that cannot tell its usage.
     let mut app = board(default());
     app.accounts = no_added_account();
     app.usage.as_mut().unwrap().remove(1);
     type_keys(&mut app, "u");
-    assert_eq!(requests(&mut app), []);
+    assert_eq!(requests(&mut app), [Request::ListAccounts]);
+}
+
+#[test]
+fn a_kind_that_cannot_tell_its_usage_is_there_without_numbers_and_says_so() {
+    let mut app = board(default());
+    app.accounts = with_opencode();
+    app.usage = Some(vec![usage([100, 61]).remove(0)]);
+    type_keys(&mut app, "u");
+    let shown = screen(&mut app, SIZE);
+    let rows: Vec<_> = shown.lines().map(str::trim_end).collect();
+    let head = rows
+        .iter()
+        .position(|row| row.contains("OpenCode"))
+        .unwrap();
+    assert!(
+        rows[head].contains("Nook does not know its usage"),
+        "{shown}"
+    );
+    for (row, name) in rows[head + 1..].iter().zip(["default", "private"]) {
+        assert!(row.contains(name) && !row.contains('%'), "{shown}");
+        assert!(!row.contains("asked"), "{shown}");
+    }
+    assert_eq!(
+        shown.matches("does not know its usage").count(),
+        1,
+        "{shown}"
+    );
+    // Claude Code is at its limit, and nobody knows that of OpenCode.
+    assert!(
+        shown.contains("No agent of Claude Code can work until"),
+        "{shown}"
+    );
+    assert!(!shown.contains("no agent can work"), "{shown}");
+
+    // It goes if no project uses it and there is nothing to choose.
+    app.accounts.accounts.retain(|it| it.name != "private");
+    assert!(screen(&mut app, SIZE).contains("OpenCode"));
+    app.accounts.without_usage.clear();
+    assert!(!screen(&mut app, SIZE).contains("OpenCode"));
+}
+
+#[test]
+fn who_removes_an_account_that_cannot_sign_out_reads_that_its_logins_may_stay_valid() {
+    let mut app = board(default());
+    app.accounts = with_opencode();
+    app.usage = Some(Vec::new());
+    type_keys(&mut app, "ujD");
+    let shown = screen(&mut app, SIZE);
+    for says in ["Remove private?", "logins and conversations", "stay valid"] {
+        assert!(shown.contains(says), "{says}: {shown}");
+    }
+    assert!(!shown.contains("signs out of it"), "{shown}");
+    assert!(!shown.contains("then use default"), "{shown}");
+    for account in &mut app.accounts.accounts {
+        account.is_chosen = account.name == "private" || account.key.kind != opencode();
+    }
+    assert!(screen(&mut app, SIZE).contains("then use default"));
+
+    // What is left of one can have all of that.
+    for account in &mut app.accounts.accounts {
+        account.is_left_over = account.name == "private";
+    }
+    let shown = screen(&mut app, SIZE);
+    for says in ["what is left of private?", "Nook deletes its logins and"] {
+        assert!(shown.contains(says), "{says}: {shown}");
+    }
+    assert!(!shown.contains("sign out of it"), "{shown}");
 }
 
 #[test]
@@ -115,11 +182,13 @@ fn an_account_that_is_left_over_can_only_be_deleted() {
         assert_eq!(wrong(&app), why);
         assert!(app.account_dialog.question.is_none());
     }
-    assert_eq!(requests(&mut app), []);
+    // That was asked when the dialog was opened.
+    assert_eq!(requests(&mut app), [Request::ListAccounts]);
 
     type_keys(&mut app, "D");
     let shown = screen(&mut app, SIZE);
     assert!(shown.contains("Delete what is left of work?"), "{shown}");
+    assert!(shown.contains("cannot sign out of it."), "{shown}");
     type_keys(&mut app, "\n");
     let expected = Request::RemoveAccount {
         account: work(),

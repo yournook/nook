@@ -1,8 +1,16 @@
 // Stands in for OpenCode 2, see `Cli::OpenCode` in src/cli.rs. What it does with plugins and
 // processes is what docs/agent-behavior.md describes in 4.1 to 4.5.
 import { spawn } from "node:child_process";
-import { existsSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
+import {
+  appendFileSync,
+  existsSync,
+  readFileSync,
+  renameSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
+import { createInterface } from "node:readline";
 import { pathToFileURL } from "node:url";
 
 const [dir, ...args] = process.argv.slice(2);
@@ -21,15 +29,66 @@ if (args[0] === "pty") {
     process.exit();
   });
   process.stdin.resume();
+} else if (args[0] === "--version") {
+  const version = join(dir, "version");
+  console.log(existsSync(version) ? readFileSync(version, "utf8") : "opencode v2.6.7");
+} else if (args[0] === "auth") {
+  signIn();
 } else {
   await run();
 }
 
-async function shell(command) {
+function note(name, line) {
+  appendFileSync(join(dir, name), `${line}\n`);
+}
+
+function data() {
+  return join(process.env.XDG_DATA_HOME || join(process.env.HOME, ".local/share"), "opencode");
+}
+
+// A new database takes over the logins of version 1.
+function open(database) {
+  const old = join(data(), "auth.json");
+  if (!existsSync(database)) writeFileSync(database, existsSync(old) ? readFileSync(old) : "");
+}
+
+function signIn() {
+  const { OPENCODE_DB: database } = process.env;
+  // The server in the background has the database of the user.
+  if (!database || !isStandalone()) throw new Error("it would change the login of the user");
+  open(database);
+  process.stdout.write("Visit https://example.com/login?code=secret-code\nPaste code here > ");
+  createInterface({ input: process.stdin }).once("line", (code) => {
+    console.log("secret-answer");
+    // It can have stored something before it fails.
+    appendFileSync(database, "secret-login\n");
+    process.exit(code.startsWith("yes") ? 0 : 1);
+  });
+}
+
+// The settings are for a server of its own. The one in the background is that of the user.
+function isStandalone() {
+  const options = args.includes("--") ? args.slice(0, args.indexOf("--")) : args;
+  return options.includes("--standalone");
+}
+
+// The conversations are in the database with the logins. Without one of the user, it keeps none.
+function converse() {
+  const own = isStandalone() && process.env.OPENCODE_DB;
+  note("homes", own || "default");
+  if (own) open(own);
+  const database = own || join(data(), "opencode.db");
+  if (existsSync(database)) appendFileSync(database, `said ${args.at(-1)}\n`);
+}
+
+async function shell(command, hooks) {
+  const call = { command, cwd: process.cwd(), shell: "/bin/sh", env: { ...process.env } };
+  for (const hook of hooks) await hook(call);
   let helper;
   try {
-    helper = spawn(process.execPath, [process.argv[1], dir, "pty", command], {
+    helper = spawn(process.execPath, [process.argv[1], dir, "pty", call.command], {
       detached: true,
+      env: call.env,
       stdio: ["pipe", "ignore", "ignore"],
     });
   } catch (error) {
@@ -47,17 +106,24 @@ function plugins() {
   const user = join(process.env.XDG_CONFIG_HOME || join(process.env.HOME, ".config"), "opencode");
   const file = join(user, "opencode.json");
   const settings = [existsSync(file) ? readFileSync(file, "utf8") : "{}"];
-  const options = args.includes("--") ? args.slice(0, args.indexOf("--")) : args;
-  if (options.includes("--standalone")) settings.push(process.env.OPENCODE_CONFIG_CONTENT || "{}");
+  if (isStandalone()) settings.push(process.env.OPENCODE_CONFIG_CONTENT || "{}");
   return settings.flatMap((text) => JSON.parse(text).plugins ?? []);
 }
 
 async function run() {
+  converse();
   const hooks = [];
+  const shellHooks = [];
   const ctx = {
     tool: {
       hook: async (name, hook) => {
         if (name === "execute.before") hooks.push(hook);
+      },
+    },
+    shell: {
+      hook: async (name, hook) => {
+        if (existsSync(join(dir, "has-no-shell-hook"))) throw new Error("it is not there");
+        if (name === "create.before") shellHooks.push(hook);
       },
     },
   };
@@ -81,7 +147,7 @@ async function run() {
       refusal = error.message;
     }
     results.push([name, refusal]);
-    if (refusal === null && tool === "shell") await shell(input.command);
+    if (refusal === null && tool === "shell") await shell(input.command, shellHooks);
   }
   // The file gets its name once it is whole, because a test may read it at any moment.
   const file = join(dir, "results.json");

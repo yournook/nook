@@ -9,7 +9,7 @@ Each item of `agent_runs`:
 | `run` | number | The run of the task, from 1. |
 | `agent` | string | As the field of `task` with the same name, for this run. |
 | `account` | object or null | The [account](../terminal-ui/accounts.md) with which the agent works: `id`, which never changes, and `name`, what it was called when the agent started. Null for the account `default`, for an agent that has no account, and before the agent starts. |
-| `has_account` | boolean | Whether the agent has started and is of a kind that can have several accounts, Claude Code or Codex. If `account` is null then, the account is `default`. |
+| `has_account` | boolean | Whether the agent has started and is of a kind that can have several accounts, Claude Code, Codex, or OpenCode. If `account` is null then, the account is `default`. |
 | [`repositories`](reach.md) | object or null | The repositories of other projects that the agent can read, as Nook found them. Null for a task that reads only its own project, as nearly all do. |
 | [`repositories_changed`](reach.md) | array or null | Those of them that were not as before when the agent had ended, or of which Nook does not know that. Null for a task that reads only its own project, and until Nook has compared them. |
 | `resumed` | boolean | Whether the task was [resumed](../resume.md) with this run, by the user, by an automatic retry, or by Nook after a usage limit, so that the agent was to go on in the conversation that it had. |

@@ -2,7 +2,7 @@ use crate::fixtures::answers::Asked;
 use std::time::UNIX_EPOCH;
 
 use nook_core::event::{Event, RecordedEvent, StateChanged};
-use nook_core::protocol::{Response, Snapshot};
+use nook_core::protocol::{Request, Response, Snapshot};
 use nook_core::pull_request::PullRequestCheckOutcome;
 use nook_core::task::{Task, TaskState};
 use ratatui::crossterm::event::{Event as Input, KeyCode, KeyEvent, KeyModifiers, MouseEventKind};
@@ -10,6 +10,7 @@ use ratatui::style::Modifier;
 
 use crate::action::Action;
 use crate::app::{App, Bottom, Group, Update};
+use crate::asker::{Ask, Want};
 
 use crate::fixtures::*;
 use crate::parts::control;
@@ -335,11 +336,18 @@ fn keys_of_a_task() -> Vec<KeyEvent> {
 }
 
 /// Whether everything that the app wants done is about a project, never about
-/// a task.
+/// a task. The accounts are of all projects: `u` shows them here too, and asks
+/// for what is true of them now.
 fn asks_nothing_for_a_task(app: &App) -> bool {
+    let is_of_accounts = |ask: &Ask| {
+        let Want::Daemon(request) = &ask.want else {
+            return false;
+        };
+        matches!(**request, Request::ListAccounts | Request::RefreshUsage)
+    };
     app.asks
         .iter()
-        .all(|ask| matches!(answers::of(ask), (_, Asked::Repositories)))
+        .all(|ask| is_of_accounts(ask) || matches!(answers::of(ask), (_, Asked::Repositories)))
 }
 
 #[test]

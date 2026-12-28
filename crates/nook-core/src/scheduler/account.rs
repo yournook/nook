@@ -16,19 +16,24 @@ impl Scheduler {
 
     /// The accounts, and why the choice does not count for some agents.
     pub(crate) async fn list_accounts(&self) -> Result<AccountList, Error> {
-        self.blocking(|this| this.0.accounts.look_again()).await
+        self.0.accounts.look_again_in_time().await
     }
 
-    /// Looks again for what decides in place of the choice, if there is one, and for the accounts
-    /// if they could not be read. Clients that watch the accounts see what comes of it.
-    pub(crate) async fn look_again_at_accounts(&self) -> Result<(), Error> {
-        self.blocking(|this| {
-            if this.0.accounts.may_have_news() {
-                let _ = this.0.accounts.look_again();
-            }
-            Ok(())
-        })
-        .await
+    /// Looks again for all that [`Accounts::look_again_in_time`] finds. Clients that watch the
+    /// accounts see what comes of it, also if it takes longer than this waits: one project on a
+    /// disk that does not answer must not keep the usage from them.
+    pub(crate) async fn look_again_at_accounts(&self) {
+        self.0.accounts.after_change().await;
+    }
+
+    /// Does that each time that the projects have changed, because another one can have other
+    /// agents. Never returns.
+    pub(crate) async fn look_again_when_projects_change(self) {
+        let mut changed = self.0.projects_changed.subscribe();
+        // It fails only if the sender is gone, which `self` has.
+        while changed.changed().await.is_ok() {
+            self.look_again_at_accounts().await;
+        }
     }
 
     /// Makes a new account and starts the sign-in in it, for a client with a screen of `size`.
@@ -53,11 +58,9 @@ impl Scheduler {
 
     /// Lets every agent that starts from now on use the account `key`.
     pub(crate) async fn use_account(&self, key: AccountKey) -> Result<AccountList, Error> {
-        self.blocking(move |this| {
-            this.0.accounts.choose(key)?;
-            Ok(this.0.accounts.after_change())
-        })
-        .await
+        self.blocking(move |this| this.0.accounts.choose(key))
+            .await?;
+        Ok(self.0.accounts.after_change().await)
     }
 
     pub(crate) async fn rename_account(
@@ -65,11 +68,9 @@ impl Scheduler {
         key: AccountKey,
         name: AccountName,
     ) -> Result<AccountList, Error> {
-        self.blocking(move |this| {
-            this.0.accounts.rename(key, name)?;
-            Ok(this.0.accounts.after_change())
-        })
-        .await
+        self.blocking(move |this| this.0.accounts.rename(key, name))
+            .await?;
+        Ok(self.0.accounts.after_change().await)
     }
 
     /// Removes the account `key` as [`Accounts::remove`] does. It goes on if the client leaves,
@@ -91,7 +92,6 @@ impl Scheduler {
             running.tasks.spawn(remove);
         }
         removed.await.map_err(|_| Error::daemon_stopping())??;
-        self.blocking(|this| Ok(this.0.accounts.after_change()))
-            .await
+        Ok(self.0.accounts.after_change().await)
     }
 }

@@ -31,7 +31,7 @@ pub enum AccountCommand {
     /// login and the conversations. New agents use it only after `nook account use`.
     /// ctrl+g q cancels the sign-in, and then there is no account.
     Add {
-        /// claude-code or codex.
+        /// claude-code, codex, or opencode.
         #[arg(value_parser = kind)]
         kind: Kind,
         /// The name of the new account, with at most 20 characters.
@@ -52,7 +52,8 @@ pub enum AccountCommand {
     /// Sign out of an account and delete it.
     ///
     /// Asks first. Only `y` or `yes` removes it. It is refused while an agent works with the
-    /// account. A task whose conversation began in it can be retried but not resumed.
+    /// account. A task whose conversation began in it can be retried but not resumed. The
+    /// logins of opencode are only deleted here, without signing out, and may stay valid.
     Remove {
         #[command(flatten)]
         account: Which,
@@ -68,7 +69,7 @@ pub enum AccountCommand {
 /// Names an account that is there.
 #[derive(Debug, Args)]
 pub struct Which {
-    /// claude-code or codex.
+    /// claude-code, codex, or opencode.
     #[arg(value_parser = kind)]
     kind: Kind,
     /// The name of the account.
@@ -80,7 +81,7 @@ fn kind(name: &str) -> Result<Kind, String> {
     let mut kinds = Kind::all().filter(|kind| kind.login().is_some());
     kinds
         .find(|kind| [kind.name(), kind.program()].contains(&name))
-        .ok_or_else(|| "expected claude-code or codex".to_owned())
+        .ok_or_else(|| "expected claude-code, codex, or opencode".to_owned())
 }
 
 pub fn run(daemon: &Address, command: AccountCommand) -> anyhow::Result<()> {
@@ -164,7 +165,19 @@ fn titled(account: &AccountReport) -> String {
 
 /// Asks whether to remove `account`.
 fn agrees(account: &AccountReport, without_sign_out: bool) -> anyhow::Result<bool> {
-    let signs_out = if without_sign_out {
+    terminal::print(&removal(account, without_sign_out))?;
+    let mut answer = String::new();
+    io::stdin().read_line(&mut answer)?;
+    Ok(matches!(answer.trim().to_lowercase().as_str(), "y" | "yes"))
+}
+
+/// What removing `account` does, and the question whether to do it.
+fn removal(account: &AccountReport, without_sign_out: bool) -> String {
+    let kind = account.key.kind;
+    let signs_out = if kind.login().is_some_and(|login| login.sign_out.is_none()) {
+        "Nook deletes its logins and conversations, but cannot sign out, so the logins may stay \
+         valid at the providers."
+    } else if without_sign_out {
         "Its login may stay valid, because nobody signs out."
     } else if account.is_left_over {
         "Its login may stay valid if Nook cannot sign out of it."
@@ -176,14 +189,11 @@ fn agrees(account: &AccountReport, without_sign_out: bool) -> anyhow::Result<boo
     } else {
         ""
     };
-    terminal::print(&format!(
+    format!(
         "{signs_out} A task whose conversation began in it cannot be resumed anymore.{is_chosen}\n\
          Remove {}? [y/N] ",
         titled(account)
-    ))?;
-    let mut answer = String::new();
-    io::stdin().read_line(&mut answer)?;
-    Ok(matches!(answer.trim().to_lowercase().as_str(), "y" | "yes"))
+    )
 }
 
 /// Says that new agents use the account `key`, and which ones do not.

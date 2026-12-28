@@ -237,6 +237,13 @@ impl StateChanged {
                 && matches!(self.to, TaskState::Passed | TaskState::Failed))
     }
 
+    /// Whether the task stopped with this change without having done what it should. A decision of
+    /// a person is no stop, nor is the end of a run that changed nothing.
+    pub(crate) fn is_stop(&self) -> bool {
+        let is_end = matches!(self.to, TaskState::Failed | TaskState::Error);
+        self.conversation_gone || (is_end && self.decision.is_none() && !self.goes_back())
+    }
+
     /// The state that tells how the task came to `to`: the one before this change, or
     /// the one of the time that this change brings back.
     #[must_use]

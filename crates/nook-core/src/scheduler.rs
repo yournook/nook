@@ -61,6 +61,7 @@ mod old_git;
 mod passed_over;
 mod plan_issues;
 mod project;
+mod project_history;
 mod projects;
 mod prompt;
 mod pull_request;

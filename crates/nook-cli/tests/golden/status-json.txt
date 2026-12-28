@@ -567,6 +567,7 @@ $ nook status 1 --json
     "runs": 1,
     "back_in_run": null,
     "began_again": [],
+    "stops": 0,
     "cannot_resume": "its agent has not started yet",
     "checks": [],
     "unfinished_checks": [],
@@ -668,6 +669,7 @@ $ nook status 2 --json
     "runs": 1,
     "back_in_run": null,
     "began_again": [],
+    "stops": 0,
     "cannot_resume": "it has not stopped",
     "checks": [],
     "unfinished_checks": [],
@@ -784,6 +786,7 @@ $ nook status 3 --json
     "runs": 1,
     "back_in_run": null,
     "began_again": [],
+    "stops": 0,
     "cannot_resume": "it has not stopped",
     "checks": [],
     "unfinished_checks": [],
@@ -905,6 +908,7 @@ $ nook status 4 --json
     "runs": 1,
     "back_in_run": null,
     "began_again": [],
+    "stops": 0,
     "cannot_resume": "it has not stopped",
     "checks": [
       {
@@ -1075,6 +1079,7 @@ $ nook status 5 --json
     "runs": 1,
     "back_in_run": null,
     "began_again": [],
+    "stops": 0,
     "cannot_resume": "the agent plain has no `kind`, so Nook does not know how to resume it",
     "checks": [
       {
@@ -1221,6 +1226,7 @@ $ nook status 6 --json
     "runs": 1,
     "back_in_run": null,
     "began_again": [],
+    "stops": 0,
     "cannot_resume": "the agent plain has no `kind`, so Nook does not know how to resume it",
     "checks": [
       {
@@ -1440,6 +1446,7 @@ $ nook status 7 --json
     "runs": 1,
     "back_in_run": null,
     "began_again": [],
+    "stops": 0,
     "cannot_resume": "the agent plain has no `kind`, so Nook does not know how to resume it",
     "checks": [],
     "unfinished_checks": [],
@@ -1553,6 +1560,7 @@ $ nook status 8 --json
     "runs": 1,
     "back_in_run": null,
     "began_again": [],
+    "stops": 0,
     "cannot_resume": "it is closed",
     "checks": [],
     "unfinished_checks": [],
@@ -1687,6 +1695,7 @@ $ nook status 9 --json
     "runs": 1,
     "back_in_run": null,
     "began_again": [],
+    "stops": 0,
     "cannot_resume": "the agent plain has no `kind`, so Nook does not know how to resume it",
     "checks": [
       {
@@ -1924,6 +1933,7 @@ $ nook status 10 --json
     "runs": 1,
     "back_in_run": null,
     "began_again": [],
+    "stops": 0,
     "cannot_resume": "the agent plain has no `kind`, so Nook does not know how to resume it",
     "checks": [
       {
@@ -2166,6 +2176,7 @@ $ nook status 11 --json
     "runs": 1,
     "back_in_run": null,
     "began_again": [],
+    "stops": 0,
     "cannot_resume": "the agent plain has no `kind`, so Nook does not know how to resume it",
     "checks": [
       {
@@ -2408,6 +2419,7 @@ $ nook status 12 --json
     "runs": 1,
     "back_in_run": null,
     "began_again": [],
+    "stops": 0,
     "cannot_resume": "the agent plain has no `kind`, so Nook does not know how to resume it",
     "checks": [
       {
@@ -2594,6 +2606,7 @@ $ nook status 13 --json
     "runs": 1,
     "back_in_run": null,
     "began_again": [],
+    "stops": 0,
     "cannot_resume": "the agent plain has no `kind`, so Nook does not know how to resume it",
     "checks": [
       {
@@ -2778,6 +2791,7 @@ $ nook status 14 --json
     "runs": 1,
     "back_in_run": null,
     "began_again": [],
+    "stops": 0,
     "cannot_resume": "the agent plain has no `kind`, so Nook does not know how to resume it",
     "checks": [],
     "unfinished_checks": [],
@@ -2964,6 +2978,7 @@ $ nook status 15 --json
     "runs": 1,
     "back_in_run": null,
     "began_again": [],
+    "stops": 0,
     "cannot_resume": "it is closed",
     "checks": [],
     "unfinished_checks": [],
@@ -3155,6 +3170,7 @@ $ nook status 16 --json
     "runs": 1,
     "back_in_run": null,
     "began_again": [],
+    "stops": 0,
     "cannot_resume": "it has not stopped",
     "checks": [
       {
@@ -3327,6 +3343,7 @@ $ nook status 17 --json
     "runs": 1,
     "back_in_run": null,
     "began_again": [],
+    "stops": 0,
     "cannot_resume": "it has not stopped",
     "checks": [
       {
@@ -3491,6 +3508,7 @@ $ nook status 18 --json
     "runs": 1,
     "back_in_run": null,
     "began_again": [],
+    "stops": 0,
     "cannot_resume": "it has not stopped",
     "checks": [
       {
@@ -3689,6 +3707,7 @@ $ nook status 19 --json
     "runs": 1,
     "back_in_run": null,
     "began_again": [],
+    "stops": 0,
     "cannot_resume": "the agent plain has no `kind`, so Nook does not know how to resume it",
     "checks": [
       {
@@ -3887,6 +3906,7 @@ $ nook status 20 --json
     "runs": 1,
     "back_in_run": null,
     "began_again": [],
+    "stops": 0,
     "cannot_resume": "the agent plain has no `kind`, so Nook does not know how to resume it",
     "checks": [
       {
@@ -4092,6 +4112,7 @@ $ nook status 21 --json
     "runs": 1,
     "back_in_run": null,
     "began_again": [],
+    "stops": 0,
     "cannot_resume": "the agent plain has no `kind`, so Nook does not know how to resume it",
     "checks": [
       {
@@ -4310,6 +4331,7 @@ $ nook status 22 --json
     "runs": 1,
     "back_in_run": null,
     "began_again": [],
+    "stops": 0,
     "cannot_resume": "its agent has not started yet",
     "checks": [],
     "unfinished_checks": [],
@@ -4445,6 +4467,7 @@ $ nook status 23 --json
     "runs": 1,
     "back_in_run": null,
     "began_again": [],
+    "stops": 0,
     "cannot_resume": "it has not stopped",
     "checks": [],
     "unfinished_checks": [],

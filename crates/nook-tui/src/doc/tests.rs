@@ -212,6 +212,54 @@ fn a_text_in_sentences_is_broken_between_words_and_a_log_at_the_last_column() {
     assert_eq!(froms, [0, 6, 11]);
 }
 
+/// The indent is only drawn: the rows together are the line as it was given.
+#[test]
+fn a_line_goes_on_below_its_indent_and_is_found_as_it_was_given() {
+    let mut doc = Doc::new(Kind::Styled).broken(Breaks::BetweenWords);
+    doc.add_hanging(LineKind::Plain, 6, "09:31 alpha beta gamma");
+    doc.add(LineKind::Quiet, "alpha beta gamma");
+    doc.add_hanging(LineKind::Plain, 6, "");
+    let mut pager = Pager::new(doc, false);
+    let needle = fold("beta gamma");
+    let rows = pager.view(14, 9, Some(&needle));
+    let shown: Vec<_> = { rows.iter() }
+        .map(|row| (row.line, row.from, row.indent, row.text.as_str()))
+        .collect();
+    let expected = [
+        (0, 0, 0, "09:31 alpha "),
+        (0, 12, 6, "beta "),
+        (0, 17, 6, "gamma"),
+        (1, 0, 0, "alpha beta "),
+        (1, 11, 0, "gamma"),
+        (2, 0, 0, ""),
+    ];
+    assert_eq!(shown, expected);
+    let found = rows[..3].iter().enumerate();
+    let found: Vec<_> = found
+        .flat_map(|(at, row)| row.found.iter().map(move |it| (at, it.start, it.end)))
+        .collect();
+    assert_eq!(found, [(1, 0, 5), (2, 0, 5)]);
+    assert!(pager.find(&needle, true));
+    assert!(pager.points_at(0));
+
+    // The space that hangs after a full row is not drawn below the indent either.
+    let mut doc = Doc::new(Kind::Styled).broken(Breaks::BetweenWords);
+    doc.add_hanging(LineKind::Plain, 6, "09:31 alpha gammas delta");
+    let rows = Pager::new(doc, false).view(12, 9, None);
+    let shown: Vec<_> = rows.iter().map(|row| row.text.as_str()).collect();
+    assert_eq!(shown, ["09:31 alpha ", "gammas", "delta"]);
+
+    // Half of a very narrow place stays for the text.
+    for (columns, indent) in [(4, 2), (1, 0)] {
+        let rows = pager.view(columns, 99, None);
+        let rows: Vec<_> = rows.iter().filter(|row| row.line == 0).collect();
+        let text: String = rows.iter().map(|row| row.text.as_str()).collect();
+        assert_eq!(text.replace(' ', ""), "09:31alphabetagamma");
+        assert_eq!(rows[0].indent, 0);
+        assert!(rows[1..].iter().all(|row| row.indent == indent));
+    }
+}
+
 #[test]
 fn scrolling_and_another_width_go_by_the_rows_between_words() {
     let mut pager = prose("one two three\nfour\n");

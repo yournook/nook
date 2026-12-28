@@ -24,7 +24,7 @@ impl Scheduler {
             let looks = async move {
                 this.blocking(move |this| {
                     let _alone = alone;
-                    if let Err(error) = this.look_after(&name) {
+                    if let Err(error) = this.look_after_lead(&name) {
                         // The next talk finds the same and says so.
                         let error = describe(&error);
                         tracing::error!(project = %name, error, "could not look after a lead");
@@ -66,7 +66,7 @@ impl Scheduler {
     /// Goes on where the daemon was that ran the lead of `name`. [`recovery`](crate::recovery) has
     /// stopped the program, or has recorded for the next talk why it can still run. A later daemon
     /// could not do more about it.
-    fn look_after(&self, name: &ProjectName) -> Result<(), Error> {
+    fn look_after_lead(&self, name: &ProjectName) -> Result<(), Error> {
         let file = self.0.nook.lead_record(name);
         let mut record = Record::read(&file)?;
         let registered = Registry::load(&self.0.nook)?.find_by_name(name);

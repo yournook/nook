@@ -6,15 +6,15 @@
 ▌   ?6  ▸4  ·1  ✓2   ││ Update the ch… │ │ Show unread me… │ │ Add rate limiting to t… │ │ Use the new logger in the… │
                      ││ waits for a s… │ │ setup           │ │ every check passed, bu… │ │ every check passed         │
  ●2 api ■            │╰────────────────╯ ╰─────────────────╯ ╰ ✓agent ✗gates ?you ·PR ─╯ ╰ ✓agent ✓gates -you ·PR ────╯
-    ?2  ▸1  ✓1       │
-                     │                   ╭─ ⠋ 21 ──── 21m ─╮ ╭─ ? 16 ──────────── 50m ─╮ ╭─ ✓ 10 ──────────────── 1d ─╮
-  3 website          │                   │ Rework the set… │ │ Regenerate the API cli… │ │ Remove the unused feature… │
-    ✓1               │                   │ the agent works │ │ every check passed, bu… │ │ every check passed         │
-                     │                   ╰─────────────────╯ ╰ ✓agent ✗gates ?you ·PR ─╯ ╰ ✓agent ✓gates -you ·PR ────╯
-  4 docs ■ □         │╭─ Allow the automatic retries of app ───────────────────────────────── ✕ ─╮
-    no open tasks    ││ Nook stopped the automatic retries: 5 failed in a row, the last one in   │
-                     ││ task 23                                                                  │
-                     ││                                                                          │
+    stopped 08:00    │
+    ?2  ▸1  ✓1       │                   ╭─ ⠋ 21 ──── 21m ─╮ ╭─ ? 16 ──────────── 50m ─╮ ╭─ ✓ 10 ──────────────── 1d ─╮
+                     │                   │ Rework the set… │ │ Regenerate the API cli… │ │ Remove the unused feature… │
+  3 website          │                   │ the agent works │ │ every check passed, bu… │ │ every check passed         │
+    ✓1               │                   ╰─────────────────╯ ╰ ✓agent ✗gates ?you ·PR ─╯ ╰ ✓agent ✓gates -you ·PR ────╯
+                     │╭─ Allow the automatic retries of app ───────────────────────────────── ✕ ─╮
+  4 docs ■ □         ││ Nook stopped the automatic retries: 5 failed in a row, the last one in   │
+    stopped 08:00    ││ task 23                                                                  │
+    no open tasks    ││                                                                          │
                      ││ The count begins anew, and each task that has retries left is retried.   │
                      ││                                                                          │
                      ││  enter allow   esc cancel                                                │
@@ -211,12 +211,14 @@
 7:105-108 #aeb0bd
 7:110-112 #aeb0bd
 7:114-118 #c6c9d3
-8:3-3 on yellow
-8:4-5 ink on yellow bold
-8:6-6 on yellow
-8:8-9 blue
-8:12-13 green
+8:4-10 yellow
+8:12-16 yellow
 8:21-21 yellow bold
+9:3-3 on yellow
+9:4-5 ink on yellow bold
+9:6-6 on yellow
+9:8-9 blue
+9:12-13 green
 9:21-21 yellow bold
 9:41-42 #c6c9d3
 9:44-44 #87a7eb bold
@@ -236,7 +238,6 @@
 9:97-112 #c6c9d3
 9:114-115 #aeb0bd
 9:117-118 #c6c9d3
-10:2-2 dim
 10:21-21 yellow bold
 10:41-41 #c6c9d3
 10:43-48 #9698a7
@@ -255,7 +256,7 @@
 10:102-107 #9698a7
 10:109-116 #9698a7
 10:118-118 #c6c9d3
-11:4-5 green
+11:2-2 dim
 11:21-21 yellow bold
 11:41-41 #c6c9d3
 11:43-45 #aeb0bd
@@ -273,6 +274,7 @@
 11:97-101 #aeb0bd
 11:103-108 #aeb0bd
 11:118-118 #c6c9d3
+12:4-5 green
 12:21-21 yellow bold
 12:41-59 #c6c9d3
 12:61-61 #c6c9d3
@@ -287,9 +289,6 @@
 12:105-108 #aeb0bd
 12:110-112 #aeb0bd
 12:114-118 #c6c9d3
-13:2-2 dim
-13:9-9 yellow bold
-13:11-11 yellow bold
 13:21-21 yellow bold
 13:22-23 green on panel
 13:24-24 on panel
@@ -310,9 +309,9 @@
 13:94-94 on surface bold
 13:95-95 on surface
 13:96-97 green on panel
-14:4-5 dim
-14:7-10 dim
-14:12-16 dim
+14:2-2 dim
+14:9-9 yellow bold
+14:11-11 yellow bold
 14:21-21 yellow bold
 14:22-22 green on panel
 14:23-23 on panel
@@ -345,6 +344,8 @@
 14:92-93 on panel bold
 14:94-96 on panel
 14:97-97 green on panel
+15:4-10 yellow
+15:12-16 yellow
 15:21-21 yellow bold
 15:22-22 green on panel
 15:23-23 on panel
@@ -353,6 +354,9 @@
 15:29-30 on panel bold
 15:31-96 on panel
 15:97-97 green on panel
+16:4-5 dim
+16:7-10 dim
+16:12-16 dim
 16:21-21 yellow bold
 16:22-22 green on panel
 16:23-96 on panel

@@ -77,8 +77,9 @@ pub(crate) struct Doc {
     /// How many bytes were turned into text so far. A test checks with it that a
     /// drawing does not read more than it shows.
     formatted: Cell<usize>,
-    /// Where each line that was given with its kind begins, for [`Kind::Styled`].
-    styles: Vec<(usize, LineKind)>,
+    /// Where each line that was given with its kind begins, for [`Kind::Styled`], and the
+    /// columns that its rows after the first one are indented by.
+    styles: Vec<(usize, LineKind, usize)>,
 }
 
 impl Doc {
@@ -115,7 +116,13 @@ impl Doc {
 
     /// Adds one line to a text of [`Kind::Styled`]. A line break in it is a space.
     pub(crate) fn add(&mut self, kind: LineKind, text: &str) {
-        self.styles.push((self.bytes.len(), kind));
+        self.add_hanging(kind, 0, text);
+    }
+
+    /// The same for a line whose rows after the first one are drawn `indent` columns further
+    /// to the right. The indent is no part of the text, so nobody finds or copies it.
+    pub(crate) fn add_hanging(&mut self, kind: LineKind, indent: usize, text: &str) {
+        self.styles.push((self.bytes.len(), kind, indent));
         self.push(text.replace('\n', " ").as_bytes());
         self.push(b"\n");
     }
@@ -189,15 +196,42 @@ impl Doc {
         None
     }
 
-    /// The rows of a line, at least one, each at most `columns` wide but for the spaces
-    /// that hang after a row that is broken between words.
+    /// The kind and the indent that a line of a text of [`Kind::Styled`] was given with. The
+    /// rest of a very long line has those of the whole.
+    fn style(&self, line: usize) -> (LineKind, usize) {
+        let start = self.starts[line];
+        let next = self.styles.partition_point(|&(from, ..)| from <= start);
+        let (_, kind, indent) = self.styles[next - 1];
+        (kind, indent)
+    }
+
+    /// How far to the right the rows of a line after the first one are drawn. At least half
+    /// of the `columns` is for the text.
+    fn indent(&self, line: usize, columns: usize) -> usize {
+        match self.kind {
+            Kind::Styled => self.style(line).1.min(columns / 2),
+            _ => 0,
+        }
+    }
+
+    /// The rows of a line, at least one, each at most `columns` wide with its
+    /// [indent](Self::indent), but for the spaces that hang after a row that is broken
+    /// between words.
     fn rows(&self, line: usize, columns: usize) -> Vec<String> {
         let bytes = self.line(line);
         self.formatted.set(self.formatted.get() + bytes.len());
         let text = String::from_utf8_lossy(bytes).replace('\t', TAB);
         let mut rows = match self.breaks {
             Breaks::Anywhere => wrap(&text, columns, usize::MAX),
-            Breaks::BetweenWords => word_rows(&text, columns),
+            Breaks::BetweenWords => {
+                let mut rows = word_rows(&text, columns);
+                let indent = self.indent(line, columns);
+                if indent != 0 && !rows.is_empty() {
+                    let rest = rows.split_off(1).concat();
+                    rows.extend(word_rows(&rest, columns - indent));
+                }
+                rows
+            }
             Breaks::Never => vec![fit(text.trim_end(), columns)],
         };
         if rows.is_empty() {
@@ -246,10 +280,7 @@ impl Doc {
             return LineKind::Plain;
         }
         if self.kind == Kind::Styled {
-            // A line that was split is of the kind of the whole.
-            let start = self.starts[line];
-            let next = self.styles.partition_point(|&(from, _)| from <= start);
-            return self.styles[next - 1].1;
+            return self.style(line).0;
         }
         while line > 0 && self.bytes[self.starts[line] - 1] != b'\n' {
             line -= 1;
@@ -342,6 +373,8 @@ pub(crate) struct Row {
     pub(crate) line: usize,
     /// How many graphemes of the line are in the rows before.
     pub(crate) from: usize,
+    /// How many columns are empty before its text.
+    pub(crate) indent: usize,
     pub(crate) text: String,
     /// The graphemes that were looked for, by their places.
     pub(crate) found: Vec<Range<usize>>,
@@ -479,14 +512,17 @@ impl Pager {
             let wrapped = self.doc.rows(line, columns);
             let mut found = needle.map_or(Vec::new(), |needle| found_in(&wrapped, needle));
             found.resize(wrapped.len(), Vec::new());
+            let hanging = self.doc.indent(line, columns);
             let mut next = 0;
             let all = wrapped.into_iter().zip(found).map(|(text, found)| {
                 let from = next;
                 next += text.graphemes(true).count();
+                let indent = if from == 0 { 0 } else { hanging };
                 Row {
                     line,
                     from,
-                    text: fit_row(&text, columns),
+                    indent,
+                    text: fit_row(&text, columns - indent),
                     found,
                 }
             });

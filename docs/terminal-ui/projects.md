@@ -2,7 +2,7 @@
 
 The list of projects shows every project that is registered on this computer, or on [the machine that you named with `--host`](another-machine.md), in the order in which you added them, and how many of its tasks need you (`?`), work (`▸`), wait for a slot or for other tasks (`·`), and are ready (`✓`). Nook follows all of them, whichever board you look at.
 
-The number of tasks that need you has a background while it is not zero. `●` is in front of a project in which a task began to need you since you last had its board open. Opening the board removes it. Moving past the project in the list does not, and neither does the board of its [group](groups.md) while you type the second digit of a number with `ctrl`. Tasks that already waited when you started `nook` do not get it. `■` after the name says that the project is [stopped](#stopping), and `□` that only [its automatic retries](stopped-retries.md) are.
+The number of tasks that need you has a background while it is not zero. `●` is in front of a project in which a task began to need you since you last had its board open. Opening the board removes it. Moving past the project in the list does not, and neither does the board of its [group](groups.md) while you type the second digit of a number with `ctrl`. Tasks that already waited when you started `nook` do not get it. `■` after the name says that the project is [stopped](#stopping), and the line under its name says since when: `stopped 09:12`, or `stopped Dec 27` if that was not today, or only the year if it was in another one. If a stopped project is stopped again with another reason, that is a new stop with its own time, and [the history of the project](../project-history.md) has both. `□` after the name says that only [its automatic retries](stopped-retries.md) are.
 
 From 118 columns on, the list is beside the board, and `b` hides it. In a narrower terminal `ctrl+p` opens it over the board. While the list is hidden, the first row says how many tasks need you in the other projects, for example `●+2 elsewhere`.
 
@@ -48,7 +48,7 @@ If you add, rename, relocate, or remove a project on the command line or in anot
 
 ## Stopping
 
-In a stopped project, no agent and no gate starts until you start it again. Other projects are not affected, and the stop also holds after a restart of the daemon. The second row of the board and the top of `nook status` say why the project is stopped, and how to start it.
+In a stopped project, no agent and no gate starts until you start it again. Other projects are not affected, and the stop also holds after a restart of the daemon. The second row of the board and the top of `nook status` say why the project is stopped, and how to start it. `nook project history` lists [when and why it was stopped before](../project-history.md).
 
 | To | In the list of projects | On the command line |
 |---|---|---|

@@ -6,15 +6,15 @@
 ▌   ?6  ▸4  ·1  ✓2   │rash when the conf… the task changed nothing           1h
                      │counts never confi… every check passed, but high ris…  2h
  ●2 api ■            │e customer list as… test: exit code 101               25m
-    ?2  ▸1  ✓1       │oads to a backgrou… agent: exit code 1                 1h
-                     │
-  3 website          │ssages in the side… setup                              0s
-    ✓1               │tings page          the agent works                   21m
-                     │h results by newes… the agent works                    8m
-  4 docs ■ □         │nd-written date pa… gate 2 of 4: lint                  1m
+    stopped 08:00    │oads to a backgrou… agent: exit code 1                 1h
+    ?2  ▸1  ✓1       │
+                     │ssages in the side… setup                              0s
+  3 website          │tings page          the agent works                   21m
+    ✓1               │h results by newes… the agent works                    8m
+                     │nd-written date pa… gate 2 of 4: lint                  1m
+  4 docs ■ □         │
+    stopped 08:00    │ngelog for 0.4.0    waits for a slot                   1m
     no open tasks    │
-                     │ngelog for 0.4.0    waits for a slot                   1m
-                     │
                      │gger in the mailer  every check passed                 5h
                      │sed feature flags   every check passed                 1d
                      │
@@ -119,9 +119,6 @@
 7:53-56 dim
 7:58-60 dim
 7:76-78 dim
-8:3-3 reversed
-8:4-5 bold | reversed
-8:6-6 reversed
 8:21-21 bold
 8:22-25 dim
 8:27-28 dim
@@ -132,8 +129,10 @@
 8:54-57 dim
 8:59-59 dim
 8:77-78 dim
+9:3-3 reversed
+9:4-5 bold | reversed
+9:6-6 reversed
 9:21-21 bold
-10:2-2 dim
 10:21-21 bold
 10:22-27 dim
 10:29-30 dim
@@ -141,6 +140,7 @@
 10:36-40 dim
 10:42-46 dim
 10:77-78 dim
+11:2-2 dim
 11:21-21 bold
 11:22-26 dim
 11:28-31 dim
@@ -157,9 +157,6 @@
 12:46-50 dim
 12:52-56 dim
 12:77-78 dim
-13:2-2 dim
-13:9-9 bold
-13:11-11 bold
 13:21-21 bold
 13:22-31 dim
 13:33-36 dim
@@ -170,9 +167,9 @@
 13:52-53 dim
 13:55-58 dim
 13:77-78 dim
-14:4-5 dim
-14:7-10 dim
-14:12-16 dim
+14:2-2 dim
+14:9-9 bold
+14:11-11 bold
 14:21-21 bold
 15:21-21 bold
 15:22-27 dim
@@ -183,6 +180,9 @@
 15:52-52 dim
 15:54-57 dim
 15:77-78 dim
+16:4-5 dim
+16:7-10 dim
+16:12-16 dim
 16:21-21 bold
 17:21-21 bold
 17:22-25 dim

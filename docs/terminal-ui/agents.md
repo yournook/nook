@@ -235,7 +235,7 @@ Some commands are not for an agent. These are forbidden by default:
 |---|---|
 | `git push` | It leaves the machine before the checks. Nook pushes what passed. |
 | `gh`, except what only reads: `view`, `list`, `diff`, `status`, `checks`, the help, and the version | It opens, merges, or closes things on GitHub. |
-| `nook`, except what only reads: `status`, `task history`, `task log`, `task diff`, the help, and the version | An agent could approve its own task. |
+| `nook`, except what only reads: `status`, `task history`, `project history`, `task log`, `task diff`, the help, and the version | An agent could approve its own task. |
 
 Add your own with `[[forbid]]`, in the `nook.toml` of a project or in `~/.nook/nook.toml` for every project:
 

@@ -4,6 +4,7 @@ mod account;
 mod board;
 mod daemon;
 mod group;
+mod history;
 mod hook;
 mod host;
 mod init;

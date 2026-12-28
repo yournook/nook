@@ -48,6 +48,7 @@ use crate::theme::Hue;
 mod by_hand;
 mod closing;
 pub(crate) mod disk;
+mod history;
 pub(crate) mod operations;
 mod relations;
 
@@ -136,6 +137,8 @@ enum ItemId {
     Disk,
     /// What Nook has moved out of the worktree and does not delete.
     KeptOutput,
+    /// Every stop and start.
+    History,
 }
 
 /// What is shown of a chosen item.
@@ -356,6 +359,8 @@ struct Text {
     item: ItemId,
     show: Show,
     state: TextState,
+    /// What the text is made from, if it is that of the history.
+    history: Option<history::History>,
     /// Whether the user asked for the standard error, or for the standard
     /// output. Without it, the standard output is shown unless it is empty.
     stderr: Option<bool>,
@@ -402,7 +407,7 @@ impl Details {
     }
 
     /// What is said above the text of the chosen item: what it says itself, or that GitHub
-    /// does not answer.
+    /// does not answer, or that the history is old.
     pub(crate) fn note(&self, now: SystemTime) -> String {
         let item = self.current();
         let note = item.and_then(|item| {
@@ -410,7 +415,7 @@ impl Details {
             let silent = silent.map(|unreachable| silence(unreachable, now));
             item.note.clone().or(silent)
         });
-        note.unwrap_or_default()
+        note.or_else(|| self.is_old_history()).unwrap_or_default()
     }
 
     /// The issue that the task is from, once the results were read.
@@ -534,6 +539,7 @@ impl Details {
             item: id,
             show,
             state,
+            history: None,
             stderr: None,
         });
     }
@@ -1041,6 +1047,7 @@ fn sections(results: &Results, names_accounts: bool) -> Vec<Section> {
     }
     all.extend(relations::start(details));
     all.extend(disk::disk(details.disk.as_ref()));
+    all.extend(history::section(details.stops));
     let before = details.logs.iter().filter(|log| !log.is_gate());
     let before: Vec<Item> = before.map(step).collect();
     if !before.is_empty() {

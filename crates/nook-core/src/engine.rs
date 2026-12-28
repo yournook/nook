@@ -234,6 +234,9 @@ impl Engine {
             Request::ShowHistory { project, task } => {
                 Response::TaskHistory(s.timeline(&project, task).await?)
             }
+            Request::ShowProjectHistory { project } => {
+                Response::ProjectHistory(s.project_history(&project).await?)
+            }
             Request::PlanBehind {
                 project,
                 task,

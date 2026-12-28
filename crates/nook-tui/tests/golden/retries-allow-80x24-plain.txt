@@ -14,7 +14,7 @@
   │                                                                          │m
   │  enter allow   esc cancel                                                │
   ╰──────────────────────────────────────────────────────────────────────────╯m
-                     │
+    no open tasks    │
                      │gger in the mailer  every check passed                 5h
                      │sed feature flags   every check passed                 1d
                      │
@@ -170,6 +170,9 @@
 14:77-77 bold
 15:2-77 bold
 15:78-78 dim
+16:4-5 dim
+16:7-10 dim
+16:12-16 dim
 16:21-21 bold
 17:21-21 bold
 17:22-25 dim

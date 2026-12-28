@@ -131,7 +131,11 @@ impl Told {
     }
 
     fn history(self) -> Timeline {
-        self.reader.finish()
+        let in_details = self.reader.history.stops;
+        let history = self.reader.finish();
+        // The details of the task say it without this history.
+        assert_eq!(history.stops, in_details);
+        history
     }
 
     fn shown(self) -> Vec<String> {

@@ -15,6 +15,7 @@ use nook_core::protocol::{Request, Response};
 use nook_core::status::TaskDetails;
 use nook_core::task::TaskId;
 use nook_core::task_text::{Stream, TaskText};
+use nook_core::timeline::Timeline;
 
 use crate::Message;
 use crate::daemon::Access;
@@ -66,6 +67,8 @@ pub(crate) enum Source {
     Operations {
         run: u32,
     },
+    /// Every stop and start of the task.
+    History,
 }
 
 /// What was read.
@@ -82,6 +85,11 @@ pub(crate) enum Read {
         reading: u64,
         /// The only text, or the standard output and the standard error.
         text: Result<[Piece; 2], String>,
+    },
+    /// All of [`Source::History`], each time.
+    History {
+        reading: u64,
+        history: Result<Timeline, String>,
     },
     /// How many operations the agent of a run has done now, and whether there were more.
     Counted(Counted),
@@ -351,6 +359,7 @@ impl Job {
             Source::File { .. } | Source::Commit { .. } if is_shown => Ok(Default::default()),
             Source::File { path, .. } => reader.file(wanted, path),
             Source::Commit { commit, .. } => reader.commit(wanted, commit),
+            Source::History => return self.read_history(reader, pause),
         };
         if text.as_ref().is_err_and(NotWanted::is_reason_of) {
             return None;
@@ -367,6 +376,20 @@ impl Job {
         (has_news || !is_shown).then(|| Read::Text {
             reading: self.wanted.reading,
             text: text.map_err(describe),
+        })
+    }
+
+    /// Reads the history once for each [`Wanted`], so again after each event of the task. A failure
+    /// is told also if a history is shown, because that can lack the last entries.
+    fn read_history(&mut self, reader: &mut Reader<'_>, pause: Duration) -> Option<Read> {
+        let history = reader.history(&self.wanted);
+        if history.as_ref().is_err_and(NotWanted::is_reason_of) {
+            return None;
+        }
+        self.text = history.is_err().then(|| later(pause));
+        Some(Read::History {
+            reading: self.wanted.reading,
+            history: history.map_err(describe),
         })
     }
 }
@@ -485,6 +508,12 @@ impl<'a> Reader<'a> {
             Response::OperationsCounted { total, is_cut } => Ok((total, is_cut)),
             other => Err(unexpected(other)),
         })
+    }
+
+    fn history(&mut self, of: &Wanted) -> anyhow::Result<Timeline> {
+        let orders = self.orders;
+        let still_wanted = || orders.is_none_or(|orders| orders.still_want(of));
+        self.ask(|daemon| daemon.task_history(of.project.clone(), of.task, still_wanted))
     }
 
     fn file(&mut self, of: &Wanted, path: &str) -> anyhow::Result<[Piece; 2]> {

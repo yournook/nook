@@ -142,6 +142,7 @@ use crate::operation::{Answer, Message};
 use crate::peer::Peer;
 pub use crate::project::protocol::*;
 use crate::project::{DisplayName, ProjectName};
+use crate::project_history::ProjectHistory;
 use crate::prompt::NewPrompt;
 use crate::pull_request::{MergeMethod, MergePlan, MergeTarget, Plan, RerunAnswer, Target};
 use crate::queue::{Next, Reschedule};
@@ -797,6 +798,11 @@ pub enum Request {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         conversation: Option<u32>,
     },
+    /// Asks when and why a project and its automatic retries were stopped and started. It answers
+    /// [`Response::ProjectHistory`].
+    ShowProjectHistory {
+        project: ProjectName,
+    },
     /// Tells what an agent says about itself or its operations. It answers
     /// [`Response::OperationAnswered`], or [`Response::PromptAnswered`] to a lead that a person has
     /// just sent a message, or an error if no agent that runs has this secret.
@@ -847,6 +853,7 @@ impl Request {
                 | Self::CountOperations { .. }
                 | Self::ListCommits { .. }
                 | Self::ShowHistory { .. }
+                | Self::ShowProjectHistory { .. }
                 | Self::ListProjects { .. }
                 | Self::FindProject { .. }
                 | Self::ListAgents { .. }
@@ -1002,6 +1009,8 @@ pub enum Response {
     },
     /// The answer to [`Request::ShowHistory`].
     TaskHistory(Timeline),
+    /// The answer to [`Request::ShowProjectHistory`].
+    ProjectHistory(ProjectHistory),
     TaskCleaned(Ended<Outcome>),
     OpenIssues(OpenIssues),
     Issue(NamedIssue),

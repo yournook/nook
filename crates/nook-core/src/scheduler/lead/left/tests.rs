@@ -351,7 +351,7 @@ async fn nothing_goes_if_nobody_can_tell_which_projects_there_are() {
     let looks = it
         .app
         .scheduler
-        .blocking(move |this| this.look_after(&name));
+        .blocking(move |this| this.look_after_lead(&name));
     assert!(looks.await.is_err());
     assert!(it.copy().join("nook.toml").exists());
     assert_eq!(fs::read(it.app.nook.lead_record(&app())).unwrap(), before);

@@ -6,15 +6,15 @@
 ▌   ?6  ▸4  ·1  ✓2   ││ Update the ch… │ │ Show unread me… │ │ Add rate limiting to t… │ │ Use the new logger in the… │
                      ││ waits for a s… │ │ setup           │ │ every check passed, bu… │ │ every check passed         │
  ●2 api ■            │╰────────────────╯ ╰─────────────────╯ ╰ ✓agent ✗gates ?you ·PR ─╯ ╰ ✓agent ✓gates -you ·PR ────╯
-    ?2  ▸1  ✓1       │
-                     │                   ╭─ ⠋ 21 ──── 21m ─╮ ╭─ ? 16 ──────────── 50m ─╮ ╭─ ✓ 10 ──────────────── 1d ─╮
-  3 website          │                   │ Rework the set… │ │ Regenerate the API cli… │ │ Remove the unused feature… │
-    ✓1               │                   │ the agent works │ │ every check passed, bu… │ │ every check passed         │
-                     │                   ╰─────────────────╯ ╰ ✓agent ✗gates ?you ·PR ─╯ ╰ ✓agent ✓gates -you ·PR ────╯
-  4 docs ■ □         │
-    no open tasks    │                   ╭─ ⠋ 20 ───── 8m ─╮ ╭─ ? 14 ─ #55 ─────── 1h ─╮
-                     │                   │ Sort the searc… │ │ Fix the crash when the… │
-                     │                   │ the agent works │ │ the task changed nothi… │
+    stopped 08:00    │
+    ?2  ▸1  ✓1       │                   ╭─ ⠋ 21 ──── 21m ─╮ ╭─ ? 16 ──────────── 50m ─╮ ╭─ ✓ 10 ──────────────── 1d ─╮
+                     │                   │ Rework the set… │ │ Regenerate the API cli… │ │ Remove the unused feature… │
+  3 website          │                   │ the agent works │ │ every check passed, bu… │ │ every check passed         │
+    ✓1               │                   ╰─────────────────╯ ╰ ✓agent ✗gates ?you ·PR ─╯ ╰ ✓agent ✓gates -you ·PR ────╯
+                     │
+  4 docs ■ □         │                   ╭─ ⠋ 20 ───── 8m ─╮ ╭─ ? 14 ─ #55 ─────── 1h ─╮
+    stopped 08:00    │                   │ Sort the searc… │ │ Fix the crash when the… │
+    no open tasks    │                   │ the agent works │ │ the task changed nothi… │
                      │                   ╰─────────────────╯ ╰ ✓agent ✓gates ?you ·PR ─╯
                      │
                      │                   ╭─ ⠋ 19 ───── 1m ─╮ ╭─ ? 12 ─ #47 ─────── 2h ─╮
@@ -211,12 +211,14 @@
 7:105-108 #56586d
 7:110-112 #56586d
 7:114-118 #3b3d4f
-8:3-3 on yellow
-8:4-5 ink on yellow bold
-8:6-6 on yellow
-8:8-9 blue
-8:12-13 green
+8:4-10 yellow
+8:12-16 yellow
 8:21-21 yellow bold
+9:3-3 on yellow
+9:4-5 ink on yellow bold
+9:6-6 on yellow
+9:8-9 blue
+9:12-13 green
 9:21-21 yellow bold
 9:41-42 #3b3d4f
 9:44-44 #546994 bold
@@ -236,7 +238,6 @@
 9:97-112 #3b3d4f
 9:114-115 #56586d
 9:117-118 #3b3d4f
-10:2-2 dim
 10:21-21 yellow bold
 10:41-41 #3b3d4f
 10:43-48 #767a91
@@ -255,7 +256,7 @@
 10:102-107 #767a91
 10:109-116 #767a91
 10:118-118 #3b3d4f
-11:4-5 green
+11:2-2 dim
 11:21-21 yellow bold
 11:41-41 #3b3d4f
 11:43-45 #56586d
@@ -273,6 +274,7 @@
 11:97-101 #56586d
 11:103-108 #56586d
 11:118-118 #3b3d4f
+12:4-5 green
 12:21-21 yellow bold
 12:41-59 #3b3d4f
 12:61-61 #3b3d4f
@@ -287,13 +289,10 @@
 12:105-108 #56586d
 12:110-112 #56586d
 12:114-118 #3b3d4f
-13:2-2 dim
-13:9-9 yellow bold
-13:11-11 yellow bold
 13:21-21 yellow bold
-14:4-5 dim
-14:7-10 dim
-14:12-16 dim
+14:2-2 dim
+14:9-9 yellow bold
+14:11-11 yellow bold
 14:21-21 yellow bold
 14:41-42 #3b3d4f
 14:44-44 #546994 bold
@@ -309,6 +308,8 @@
 14:75-81 #3b3d4f
 14:83-84 #56586d
 14:86-87 #3b3d4f
+15:4-10 yellow
+15:12-16 yellow
 15:21-21 yellow bold
 15:41-41 #3b3d4f
 15:43-46 #767a91
@@ -322,6 +323,9 @@
 15:77-80 #767a91 bold
 15:82-85 #767a91 bold
 15:87-87 #3b3d4f
+16:4-5 dim
+16:7-10 dim
+16:12-16 dim
 16:21-21 yellow bold
 16:41-41 #3b3d4f
 16:43-45 #56586d

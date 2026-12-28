@@ -171,6 +171,10 @@ pub struct TaskDetails {
     /// as far as it did.
     #[serde(default)]
     pub began_again: Vec<String>,
+    /// How many times the task stopped, as its [history](crate::timeline) shows it, so that a
+    /// client can say so without asking for that. A task that never stopped can have entries, too.
+    #[serde(default)]
+    pub stops: u32,
     /// Why the task cannot be resumed now, or `None` if it can. Nook looks for the record of the
     /// conversation each time.
     pub cannot_resume: Option<String>,
@@ -684,6 +688,7 @@ pub(crate) fn describe(task: Task, logs: &Path, history: History) -> TaskDetails
     let found = history.found;
     TaskDetails {
         began_again,
+        stops: history.stops,
         worktree: task.worktree.clone(),
         pull_request: task.pull_request.clone(),
         pull_request_status: task.pull_request_status.clone(),

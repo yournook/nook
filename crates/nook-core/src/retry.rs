@@ -40,6 +40,20 @@ pub(crate) enum Found {
     },
 }
 
+/// The same as [`Found`], with the worktree opened.
+#[derive(Debug)]
+pub(crate) enum Opened {
+    Nothing,
+    Worktree {
+        base_commit: String,
+        /// It is known to be the one of the task in this repository.
+        git: TaskGit,
+    },
+    Branch {
+        base_commit: String,
+    },
+}
+
 impl History {
     /// Whether the worktree can be used as it is.
     pub(crate) fn is_ready(&self) -> bool {
@@ -85,12 +99,27 @@ impl History {
         task: &Task,
         index: PathBuf,
     ) -> Result<Found, Error> {
+        Ok(match self.open_worktree(repo, task, index)? {
+            Opened::Nothing => Found::Nothing,
+            Opened::Worktree { base_commit, .. } => Found::Worktree { base_commit },
+            Opened::Branch { base_commit } => Found::Branch { base_commit },
+        })
+    }
+
+    /// Like [`find_worktree`](Self::find_worktree), for a caller that goes on in the worktree. To
+    /// open it again would trust the `.git` in it, which an agent can write.
+    pub(crate) fn open_worktree(
+        &self,
+        repo: &Path,
+        task: &Task,
+        index: PathBuf,
+    ) -> Result<Opened, Error> {
         let Some(base_commit) = self.base_commit.clone() else {
-            return Ok(Found::Nothing);
+            return Ok(Opened::Nothing);
         };
         if self.readiness == Readiness::Removed && !has_worktree(repo, task)? {
             return match resolve_branch(repo, &task.branch) {
-                Ok(_) => Ok(Found::Branch { base_commit }),
+                Ok(_) => Ok(Opened::Branch { base_commit }),
                 Err(Error::BranchNotFound { branch }) => Err(Error::other(format!(
                     "the branch {branch:?} of the dropped task {} is gone, so the task cannot run \
                      again",
@@ -99,10 +128,11 @@ impl History {
                 Err(error) => Err(error),
             };
         }
-        TaskGit::reopen(task.id, repo, &task.worktree, index)?.ensure_on_branch(&task.branch)?;
+        let git = TaskGit::reopen(task.id, repo, &task.worktree, index)?;
+        git.ensure_on_branch(&task.branch)?;
         // Fails if the branch is gone.
         resolve_branch(repo, &task.branch)?;
-        Ok(Found::Worktree { base_commit })
+        Ok(Opened::Worktree { base_commit, git })
     }
 }
 
@@ -122,3 +152,6 @@ pub(crate) fn ensure_retryable(task: &Task) -> Result<(), Error> {
         ))),
     }
 }
+
+#[cfg(test)]
+mod tests;

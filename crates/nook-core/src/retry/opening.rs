@@ -10,6 +10,7 @@ use crate::conversation::{self, BeforeRun};
 use crate::event::{Event, RecordedEvent, StateChanged};
 use crate::fix::comment_cut_at;
 use crate::prompt::LONGEST_TEXT;
+use crate::prompt::parts::GATES;
 use crate::requests::Requests;
 use crate::task::Task;
 
@@ -100,10 +101,10 @@ pub(crate) fn opening(task: &Task, logs: &Path, events: &[RecordedEvent]) -> Opt
     let whole = |before: String, after: String| {
         let after = after + &now;
         let gates = gates.as_ref().map_or_default(|gates| {
-            let around = part("Gates that did not pass", "").len();
+            let around = part(GATES, "").len();
             let rest = before.len() + around + after.len();
             let failed = gates.text(TEXT_LIMIT.saturating_sub(rest));
-            part("Gates that did not pass", &failed)
+            part(GATES, &failed)
         });
         before + &gates + &after
     };

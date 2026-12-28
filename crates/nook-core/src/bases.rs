@@ -56,6 +56,10 @@ impl Bases {
     /// branch that it has merged, or else `start`, at which the task branch started. A
     /// merge that is not committed yet counts.
     pub(crate) fn merged(&self, git: &TaskGit, start: &str) -> Result<String, Error> {
+        // As for every task without a pull request.
+        if self.0.is_empty() {
+            return Ok(start.to_owned());
+        }
         let heads = heads(git)?;
         let mut newest = start.to_owned();
         for named in &self.0 {

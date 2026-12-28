@@ -28,6 +28,7 @@ mod run_all;
 pub(crate) mod status;
 mod task;
 mod task_log;
+mod timeline;
 mod usage;
 
 use std::time::{Duration, UNIX_EPOCH};
@@ -109,6 +110,7 @@ pub(super) fn features() -> Vec<(&'static str, Samples)> {
         ("task_log", task_log::all()),
         ("task_text", crate::task_text::samples::all()),
         ("terminal", crate::terminal::protocol::samples::all()),
+        ("timeline", timeline::all()),
         ("trial", crate::trial::protocol::samples::all()),
         ("usage", usage::all()),
         ("worktree", crate::worktree::protocol::samples::all()),

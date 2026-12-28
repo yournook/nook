@@ -50,6 +50,8 @@ mod fix;
 mod follow;
 #[path = "../groups.rs"]
 mod groups;
+#[path = "../history.rs"]
+mod history;
 #[path = "../home_config.rs"]
 mod home_config;
 #[path = "../hook.rs"]
@@ -132,6 +134,8 @@ mod sandbox;
 mod scope;
 #[path = "../several_issues.rs"]
 mod several_issues;
+#[path = "../starts_of_git.rs"]
+mod starts_of_git;
 #[path = "../status.rs"]
 mod status;
 #[path = "../stop.rs"]

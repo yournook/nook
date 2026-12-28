@@ -87,6 +87,7 @@ pub mod task_text;
 pub mod terminal;
 mod test_files;
 pub mod text;
+pub mod timeline;
 pub mod transition;
 mod trial;
 pub mod turn;

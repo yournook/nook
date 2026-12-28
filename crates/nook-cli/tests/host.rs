@@ -460,7 +460,7 @@ fn a_file_for_another_machine_needs_no_repository_here_but_is_known_again_only_i
     let is_refused = || {
         let said = fail(&fixture.run(&["run", "--file", "plan.toml", "--yes"]));
         assert!(said.contains("cannot tell whether plan.toml"), "{said}");
-        assert!(said.contains("use `--again`: "), "{said}");
+        assert!(said.contains("use `--again` to "), "{said}");
     };
     fs::write(&git, "gitdir: /nowhere\n").unwrap();
     is_refused();

@@ -175,10 +175,7 @@ impl TaskRun<'_> {
             return Ok(());
         };
         // Not only right before the agent starts, because the setup works in the same worktree.
-        if let Err(error) = self.ensure_may_start(store, task).await {
-            let is_back = !store.task(task.id)?.state.is_active();
-            return if is_back { Ok(()) } else { Err(error) };
-        }
+        self.ensure_may_start(store, task).await?;
         let ready = self.make_ready(store, task, &history, &loaded).await;
         // The setup can commit too. Who commits from now on is not from it, also if it failed.
         by_hand::left::note(store, &self.git_dir, task.id).await;
@@ -268,12 +265,7 @@ impl TaskRun<'_> {
             };
             let cancel = self.interruption();
             let ready = agent::get_ready(self.supervisor, store, &mut run, talks, cancel, look);
-            let ready = match ready.await {
-                // It went back to where it was, because a person works on it.
-                Err(_) if !store.task(task.id)?.state.is_active() => return Ok(None),
-                ready => ready?,
-            };
-            let Some((given, (before, environment))) = ready else {
+            let Some((given, (before, environment))) = ready.await? else {
                 return Ok(None);
             };
             let source = self.source(task, &before, base_commit, loaded);
@@ -337,6 +329,7 @@ impl TaskRun<'_> {
 
     /// Fails if the agent of `task` may not start, see [`by_hand::start::ensure_may_start`].
     async fn ensure_may_start(&self, store: &mut EventStore, task: &Task) -> Result<(), Error> {
+        // If it fails, the task can be back where it was. Its run ends then without another state.
         let base = self.loaded.base_branch();
         by_hand::start::ensure_may_start(store, &self.git_dir, base, task.id).await
     }

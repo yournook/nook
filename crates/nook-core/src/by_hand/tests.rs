@@ -462,6 +462,9 @@ fn a_branch_that_only_caught_up_with_the_base_branch_has_no_commit_of_anybody() 
     assert_eq!(found.describe(), "newer commits of the base branch");
     assert_eq!((found.count, found.commits.len()), (0, 0));
     assert!(found.from_base && found.after_run);
+    // That stays while the base branch is not known, because they would look like those of somebody.
+    branch.note();
+    assert_eq!(branch.find(None).by_hand.as_deref(), Some(&found));
     // What a person adds to that is theirs.
     branch.commit("by a person");
     assert_eq!(branch.look().unwrap().describe(), "1 commit by you");

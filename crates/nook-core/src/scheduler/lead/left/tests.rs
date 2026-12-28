@@ -15,7 +15,7 @@ use tokio::time::timeout;
 use super::super::fixture::{TOML, Talks, app};
 use super::*;
 use crate::event::ProcessGroupStarted;
-use crate::lead::decide::Does;
+use crate::lead::decide::InTurn;
 use crate::left::group;
 use crate::operation::Said;
 use crate::project::{Registration, register, unregister};
@@ -130,7 +130,7 @@ async fn a_job_whose_program_has_ended_with_the_daemon_is_stopped() {
 async fn nothing_is_said_of_an_answer_if_there_was_no_message() {
     let it = Talks::new();
     it.start().await;
-    assert_eq!(it.program().does(), Does::Works);
+    assert_eq!(it.program().in_turn(), InTurn::Yes);
     it.stop_daemon().await;
     let ended = "The program of the lead ended with the daemon of Nook.";
     assert_eq!(it.record().said, [ended]);
@@ -214,8 +214,10 @@ async fn a_project_whose_lead_works_is_not_removed() {
     let (_, run) = it.start_heard().await;
     it.prompts(&run).await;
     let error = it.remove().await.unwrap_err();
-    let begins = "the project was not removed, because its lead works or asks you something; ";
-    assert!(error.starts_with(begins), "{error}");
+    let refused = "the project was not removed, because, as far as Nook can tell, its lead is in the \
+                   middle of an answer; go to it with `nook lead`, or end its conversation with \
+                   `nook lead clear`";
+    assert_eq!(error, refused);
     assert!(it.is_registered() && !it.program().is_ending());
 
     // Its end is only the last step, so another reason leaves the program alone.
@@ -574,7 +576,7 @@ async fn a_removal_that_meets_the_start_of_the_lead_comes_after_it() {
     assert!(started.0.is_running);
     // It can have begun to work, as far as anybody can tell.
     let error = answer.unwrap_err();
-    assert!(error.contains("because its lead works"), "{error}");
+    assert!(error.contains("in the middle of an answer"), "{error}");
 }
 
 #[tokio::test]

@@ -58,8 +58,9 @@ const MESSAGE_LIMIT: usize = 128 * 1024;
 /// The events that only tell Nook something. The agent goes on if their hook fails.
 const REPORTS: [&str; 3] = ["SessionStart", "PostToolUse", "PostToolUseFailure"];
 
-/// Another one, which only a lead has.
-const NOTIFICATION: &str = "Notification";
+/// Others, which only a lead has. `StopFailure` comes in place of `Stop`, and a version that does not
+/// know it goes on without it.
+const REPORTS_OF_LEAD: [&str; 2] = ["Notification", "StopFailure"];
 
 /// The type of the notification that Claude Code waits for a permission in the middle of a turn. It
 /// comes some seconds after the question. Of no other type it is proven that it means that.
@@ -145,8 +146,8 @@ fn add_hooks(settings: &mut Map<String, Value>, context: &StartContext<'_>) -> R
     // Otherwise the operation goes on if nook is missing, crashes, or hangs.
     ask["onFailure"] = "block".into();
     let ask = json!({ "matcher": "*", "hooks": [ask] });
-    let reports = REPORTS.into_iter();
-    let reports = reports.chain(context.is_lead.then_some(NOTIFICATION));
+    let of_lead = REPORTS_OF_LEAD.into_iter().filter(|_| context.is_lead);
+    let reports = REPORTS.into_iter().chain(of_lead);
     let reports = reports.map(|event| (event, json!({ "hooks": [report] })));
     let mut asks = vec![("PreToolUse", ask)];
     if let Some(limit) = context.before_end {
@@ -205,6 +206,12 @@ enum HookEvent {
         #[serde(default)]
         last_assistant_message: Value,
     },
+    /// The turn has ended with an error, such as at a limit.
+    StopFailure {
+        /// Only in a subagent. Nobody knows whether this event comes there too.
+        #[serde(default)]
+        agent_id: Value,
+    },
 }
 
 #[derive(Debug, Deserialize)]
@@ -236,6 +243,13 @@ fn read(input: &[u8]) -> Result<Message, String> {
         } => Said::Ends {
             last_message: { message.as_str() }
                 .map(|message| last_bytes(message, MESSAGE_LIMIT).0.to_owned()),
+        },
+        HookEvent::StopFailure { agent_id } if agent_id.is_null() => {
+            Said::Ends { last_message: None }
+        }
+        // The agent itself goes on.
+        HookEvent::StopFailure { .. } => Said::Notifies {
+            needs_answer: false,
         },
     };
     Ok(Message {

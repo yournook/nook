@@ -1,6 +1,5 @@
 use tokio::time::advance;
 
-use super::super::decide::Does::{Asks, Waits, Works};
 use super::super::fixture::{ENDS, Played};
 use super::*;
 use crate::activity::Session;
@@ -18,88 +17,187 @@ fn runs(command: &str) -> Operation {
     Operation::Command { command }
 }
 
-#[test]
-fn it_works_from_a_message_or_an_operation_on_until_the_end_of_the_turn() {
-    let it = Played::new("secret");
-    assert_eq!((it.program.does(), it.program.is_heard()), (Works, false));
-    let worked = |said| it.hears(said).unwrap().worked;
-    assert!(worked(Said::Started), "nobody knew that before");
-    assert_eq!((it.program.does(), it.program.is_heard()), (Waits, true));
-
-    assert!(!worked(Said::Prompted));
-    assert_eq!(it.program.does(), Works);
-    // The person has typed ahead.
-    assert!(worked(Said::Prompted));
-    assert!(worked(ENDS));
-    assert_eq!(it.program.does(), Waits);
-    // A job that ends can wake it without a message.
-    assert!(!worked(asks(runs("ls"))));
-    assert_eq!(it.program.does(), Works);
-    let call = "1".to_owned();
+fn ended() -> Said {
     let end = nook_agent::OperationEnd::Succeeded;
-    assert!(worked(Said::Ended { call, end }));
-    assert_eq!(it.program.does(), Works);
-    assert!(worked(ENDS));
-    assert!(!worked(Said::Started));
+    let call = "1".to_owned();
+    Said::Ended { call, end }
 }
 
+/// The notification for a permission, and any other one.
 const QUESTION: Said = Said::Notifies { needs_answer: true };
+const NOTICE: Said = Said::Notifies {
+    needs_answer: false,
+};
 
-/// Such as for a permission.
-#[test]
-fn a_lead_that_asks_in_a_turn_is_not_done() {
-    let it = Played::new("secret");
-    it.hears(Said::Prompted).unwrap();
-    it.hears(QUESTION).unwrap();
-    assert_eq!(it.program.does(), Asks { is_long: false });
-    assert!(it.program.is_busy());
-    assert!(!it.program.end("Why."));
-    assert!(!it.program.end_if_idle(Duration::ZERO));
-    assert!(!it.program.is_ending());
-
-    // Nobody knows for sure that it still does.
-    it.has_asked(Duration::from_hours(1));
-    assert_eq!(it.program.does(), Asks { is_long: true });
-    assert!(!it.program.is_busy());
-    assert!(it.program.end("Why."));
+/// The question of Claude Code with several answers to choose from.
+fn choice() -> Said {
+    asks(Operation::Other {
+        name: "AskUserQuestion".to_owned(),
+        input: serde_json::Value::Null,
+    })
 }
 
-#[test]
-fn a_question_is_over_with_whatever_the_hook_says_next() {
-    let call = "1".to_owned();
-    let end = nook_agent::OperationEnd::Succeeded;
-    for (next, does) in [
-        (Said::Prompted, Works),
-        (asks(runs("ls")), Works),
-        (Said::Ended { call, end }, Works),
-        (Said::Started, Works),
-        (ENDS, Waits),
+/// What can happen to a program.
+#[derive(Debug)]
+enum Then {
+    Hears(Said),
+    /// A client sends this in one go.
+    Types(&'static str),
+    /// Its screen moves.
+    Prints,
+    /// So many seconds pass while the machine does not sleep.
+    Passes(u64),
+    /// The machine has slept for a day.
+    Wakes,
+}
+
+/// Whether Nook may end a program, which only its hook and the time decide. Each line has what
+/// happens, and what holds then.
+#[tokio::test(start_paused = true)]
+async fn a_program_in_a_turn_goes_on_until_its_hook_says_the_end_or_nothing_happens_for_an_hour() {
+    use InTurn::{No, Unclear, Yes};
+    use Then::{Hears, Passes, Prints, Types, Wakes};
+    let prompted = || Hears(Said::Prompted);
+    let table = [
+        // Whatever comes only in a turn begins one, also without a message.
+        (vec![Hears(Said::Started)], No),
+        (vec![prompted()], Yes),
+        (vec![Hears(asks(runs("ls")))], Yes),
+        (vec![Hears(ended())], Yes),
+        (vec![Hears(QUESTION)], Yes),
+        (vec![Hears(NOTICE)], No),
+        // Only its end ends it.
+        (vec![prompted(), Hears(ENDS)], No),
+        (vec![prompted(), Hears(Said::Started)], Yes),
+        (vec![prompted(), Hears(NOTICE)], Yes),
+        (vec![prompted(), Hears(ENDS), Hears(asks(runs("ls")))], Yes),
+        // The end can be missed. Also a question is not over before the hour.
+        (vec![prompted(), Passes(3599)], Yes),
+        (vec![prompted(), Passes(3600)], Unclear),
+        (vec![prompted(), Hears(QUESTION), Passes(3599)], Yes),
+        (vec![prompted(), Hears(QUESTION), Passes(3600)], Unclear),
+        (vec![prompted(), Hears(choice()), Passes(3599)], Yes),
+        (vec![prompted(), Hears(ENDS), Passes(3600)], No),
+        // A hook, the screen, and a key each begin the hour anew.
         (
-            Said::Notifies {
-                needs_answer: false,
-            },
-            Asks { is_long: false },
+            vec![prompted(), Passes(3599), Hears(NOTICE), Passes(3599)],
+            Yes,
         ),
-    ] {
+        (vec![prompted(), Passes(3599), Prints, Passes(3599)], Yes),
+        (
+            vec![prompted(), Passes(3599), Types("a"), Passes(3599)],
+            Yes,
+        ),
+        // The time in which the machine sleeps does not count.
+        (vec![prompted(), Wakes], Yes),
+        (vec![prompted(), Types("\x1b"), Wakes], Yes),
+        // A single key that breaks it off, and then a screen that rests for ten seconds.
+        (vec![prompted(), Types("\x1b"), Passes(9)], Yes),
+        (vec![prompted(), Types("\x1b"), Passes(10)], No),
+        (vec![prompted(), Types("\x03"), Passes(10)], No),
+        (vec![prompted(), Types("\x1b[27u"), Passes(10)], No),
+        (vec![prompted(), Types("\x1b[99;5u"), Passes(10)], No),
+        (
+            vec![prompted(), Types("\x1b"), Passes(9), Prints, Passes(9)],
+            Yes,
+        ),
+        (
+            vec![prompted(), Types("\x1b"), Passes(9), Prints, Passes(10)],
+            No,
+        ),
+        // It stays over while the person writes the next message.
+        (vec![prompted(), Types("\x1b"), Passes(10), Prints], No),
+        (vec![prompted(), Types("\x1b"), Passes(10), Types("a")], No),
+        // What is not such a key costs an hour of waiting.
+        (vec![prompted(), Types("\x1b\x1b"), Passes(10)], Yes),
+        (vec![prompted(), Types("\x1b[A"), Passes(10)], Yes),
+        (vec![prompted(), Types("3"), Passes(3599)], Yes),
+        (vec![prompted(), Types("\r"), Passes(3599)], Yes),
+        // An arrow key whose bytes come in two parts, and what a terminal sends on its own.
+        (
+            vec![prompted(), Types("\x1b"), Types("[A"), Passes(3599)],
+            Yes,
+        ),
+        (
+            vec![prompted(), Types("\x1b"), Types("\x1b[O"), Passes(10)],
+            No,
+        ),
+        // A hook can be on its way when the person presses the key, and opens the turn again.
+        (
+            vec![prompted(), Types("\x1b"), Hears(ended()), Passes(3599)],
+            Yes,
+        ),
+        (
+            vec![prompted(), Types("\x1b"), Passes(10), Hears(QUESTION)],
+            Yes,
+        ),
+        (vec![prompted(), Types("\x1b"), Passes(10), prompted()], Yes),
+        (
+            vec![prompted(), Types("\x1b"), Passes(10), Hears(NOTICE)],
+            No,
+        ),
+        // Its hook was never heard, so only the screen tells.
+        (vec![Types("go\r")], Yes),
+        (vec![Prints, Wakes], No),
+    ];
+    for (steps, expected) in table {
         let it = Played::new("secret");
-        it.hears(Said::Prompted).unwrap();
-        it.hears(QUESTION).unwrap();
-        assert!(!it.hears(next.clone()).unwrap().worked, "{next:?}");
-        assert_eq!(it.program.does(), does, "{next:?}");
+        let watch = &it.terminal.watch;
+        for step in &steps {
+            match step {
+                Hears(said) => drop(it.hears(said.clone()).unwrap()),
+                Types(keys) => watch.in_session(|session, now| session.typed(keys.as_bytes(), now)),
+                Prints => watch.in_session(Session::printed),
+                Passes(seconds) => advance(Duration::from_secs(*seconds)).await,
+                Wakes => watch.in_session(|session, now| {
+                    session.sleeps_until(now, Duration::from_hours(24));
+                }),
+            }
+        }
+        assert_eq!(it.program.in_turn(), expected, "{steps:?}");
+        let may_end = expected != Yes;
+        assert_eq!(it.program.end_if_idle(Duration::ZERO), may_end, "{steps:?}");
+        assert_eq!(it.program.end("Why."), may_end, "{steps:?}");
+        assert_eq!(it.program.is_ending(), may_end, "{steps:?}");
     }
 }
 
-/// The hook of an operation can be on its way when the person presses Esc.
 #[test]
-fn a_turn_that_was_broken_off_is_over_whatever_comes_after_that() {
+fn a_message_that_comes_in_a_turn_is_known_as_that() {
     let it = Played::new("secret");
-    it.hears(Said::Prompted).unwrap();
+    let worked = |said| it.hears(said).unwrap().worked;
+    assert!(!worked(Said::Prompted), "nobody has told of a turn before");
+    // The person has typed ahead.
+    assert!(worked(Said::Prompted));
+    assert!(worked(ENDS));
+    assert!(!worked(Said::Prompted));
+    // Its hook says nothing of that.
     it.rests();
-    it.hears(asks(runs("ls"))).unwrap();
-    assert_eq!(it.program.does(), Waits);
-    // A new message wakes it, also if Nook does not know the key that has sent it.
-    it.hears(Said::Prompted).unwrap();
-    assert_eq!(it.program.does(), Works);
+    assert!(!worked(Said::Prompted));
+    assert!(worked(Said::Prompted));
+}
+
+#[test]
+fn a_question_is_shown_until_its_hook_says_something_else() {
+    use LeadState::{Answered, Asking, Working};
+    for question in [QUESTION, choice()] {
+        for (next, expected) in [
+            (Said::Prompted, Working),
+            (asks(runs("ls")), Working),
+            (ended(), Working),
+            (Said::Started, Working),
+            (ENDS, Answered),
+            (NOTICE, Asking),
+        ] {
+            let it = Played::new("secret");
+            it.hears(Said::Prompted).unwrap();
+            assert_eq!(it.program.shown(), Working);
+            it.hears(question.clone()).unwrap();
+            assert_eq!(it.program.shown(), Asking, "{question:?}");
+            it.hears(next.clone()).unwrap();
+            assert_eq!(it.program.shown(), expected, "{question:?} {next:?}");
+        }
+    }
 }
 
 #[test]
@@ -118,32 +216,10 @@ fn what_a_client_got_is_news_no_more() {
     assert_eq!(left(), all());
 }
 
+/// Such as at the limit of an account, if its hook says nothing of that.
 #[test]
-fn a_turn_that_the_person_broke_off_is_over_once_the_screen_rests() {
-    let it = Played::new("secret");
-    it.hears(Said::Prompted).unwrap();
-    assert_eq!(it.program.does(), Works);
-    // Its hook says nothing of that.
-    it.rests();
-    assert_eq!(it.program.does(), Waits);
-
-    // To press Enter wakes it before its hook tells of the message.
-    let types = |bytes| {
-        let watch = &it.terminal.watch;
-        watch.in_session(|session, now| session.typed(bytes, now));
-    };
-    types(b"go on\r");
-    assert_eq!(it.program.does(), Works);
-    assert!(!it.hears(Said::Prompted).unwrap().worked);
-    // The next message comes while it answers this one.
-    types(b"and\r");
-    assert!(it.hears(Said::Prompted).unwrap().worked);
-}
-
-/// Such as at the limit of an account, of which its hook says nothing.
-#[test]
-fn a_turn_that_failed_at_once_is_over_once_nothing_was_printed_for_a_minute() {
-    for (quiet, does) in [(10, Works), (60, Waits)] {
+fn a_turn_that_failed_at_once_is_not_shown_as_work_once_nothing_was_printed_for_a_minute() {
+    for (quiet, expected) in [(10, LeadState::Working), (60, LeadState::Waiting)] {
         let it = Played::new("secret");
         it.hears(Said::Prompted).unwrap();
         it.terminal.watch.in_session(|session, now| {
@@ -151,7 +227,7 @@ fn a_turn_that_failed_at_once_is_over_once_nothing_was_printed_for_a_minute() {
             *session = Session::new(printed, true);
             session.printed(printed);
         });
-        assert_eq!(it.program.does(), does, "{quiet}");
+        assert_eq!(it.program.shown(), expected, "{quiet}");
     }
 }
 

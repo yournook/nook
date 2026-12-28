@@ -17,6 +17,7 @@ fn a_client_gets_the_first_paths_of_a_change_and_how_many_more_there_are() {
         assert_eq!(got.paths, change.paths[..shown]);
         assert_eq!(got.repositories, change.paths[..shown]);
         assert_eq!(got.problems, change.paths[..shown]);
+        assert_eq!(got.more_problems, more);
         assert_eq!((got.number, got.files), (3, "/kept".into()));
         assert_eq!(got.not_compared, None);
     }

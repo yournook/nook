@@ -5,8 +5,8 @@ use crate::protocol::samples::Samples;
 use crate::protocol::{ClearedLead, Lead, LeadChange, LeadState, LeadStatus, Request, Response};
 use crate::terminal::TerminalSize;
 
-pub(crate) fn all() -> Samples {
-    let project = || "app".parse().unwrap();
+/// A change that was compared, and one that could not be.
+fn changes() -> [LeadChange; 2] {
     let change = LeadChange {
         number: 1,
         paths: vec!["notes/".to_owned(), "src/main.rs".to_owned()],
@@ -15,6 +15,7 @@ pub(crate) fn all() -> Samples {
         files: "/n/leads/app/conversations/2/changes/1/files".into(),
         repositories: Vec::new(),
         problems: Vec::new(),
+        more_problems: 0,
     };
     let unknown = LeadChange {
         number: 2,
@@ -24,7 +25,14 @@ pub(crate) fn all() -> Samples {
         files: "/n/leads/app/conversations/2/changes/2/files".into(),
         repositories: vec![".git.kept".to_owned()],
         problems: vec!["Nook could not look at all of this.".to_owned()],
+        more_problems: 3,
     };
+    [change, unknown]
+}
+
+pub(crate) fn all() -> Samples {
+    let project = || "app".parse().unwrap();
+    let [change, unknown] = changes();
     let lead = Lead {
         conversation: 2,
         agent: "claude".to_owned(),

@@ -79,88 +79,99 @@ pub(crate) fn next_number(last: u32, free: u32) -> u32 {
     free.max(last + 1)
 }
 
-/// How long a question of the lead keeps its program from being ended. Nobody tells for sure that a
-/// question is over, and one that only seems to be open must not hold up an update for ever.
-const QUESTION_LIMIT: Duration = Duration::from_hours(1);
+/// How long nothing happens before the program of a lead may be ended although its hook has not said
+/// that the turn is over. Claude Code says nothing of a turn that a person breaks off or that ends at
+/// a limit, and an update must not wait for that for ever.
+const TURN_LIMIT: Duration = Duration::from_hours(1);
 
-/// What tells what the program of a lead does.
+/// What tells whether the program of a lead is in the middle of a turn, and what a person sees of it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct Signs {
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is a fact of its own that the hook, a key, or the screen tells"
+)]
+pub(crate) struct Facts {
     /// Whether it has said anything through its hook.
     pub(crate) is_heard: bool,
     /// Whether its hook said that a turn began and not that it ended.
-    pub(crate) in_turn: bool,
-    /// Whether its screen rests, as that of one that waits for the user.
+    pub(crate) began: bool,
+    /// Whether the person has [broken that turn off](crate::activity::Session::is_broken_off).
+    pub(crate) is_broken_off: bool,
+    /// For how long its hook has said nothing, its screen has not moved, and nobody pressed a key.
+    pub(crate) quiet: Duration,
+    /// Whether its screen looks like that of one that waits for the user. That can be wrong.
     pub(crate) rests: bool,
-    /// For how long it has needed the answer to a question, if its hook said that it does and nothing
-    /// has shown since that this is over.
-    pub(crate) asks_for: Option<Duration>,
 }
 
-/// What the program of a lead does.
+/// Whether the program of a lead is in the middle of a turn.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Does {
-    /// It is done, and waits for the next message.
-    Waits,
-    /// It is in the middle of an answer and needs the person for that, such as for a permission.
-    Asks {
-        /// Whether it has done so for [`QUESTION_LIMIT`].
-        is_long: bool,
-    },
-    Works,
+pub(crate) enum InTurn {
+    No,
+    /// Nobody can tell, because nothing has happened for [`TURN_LIMIT`].
+    Unclear,
+    /// Nook must not end it, unless a person asks for that.
+    Yes,
 }
 
-impl Does {
-    /// Whether it is in the middle of an answer for which its program has to go on.
-    pub(crate) fn holds_up(self) -> bool {
-        matches!(self, Self::Works | Self::Asks { is_long: false })
-    }
-}
-
-/// What the program of a lead does, as far as the `signs` tell. Its hook says nothing of a turn that
-/// the person breaks off or that fails, so a screen that rests means that it is over. Of a program
-/// that was never heard, only the screen tells.
-pub(crate) fn does(signs: Signs) -> Does {
-    let Signs {
+/// Whether the program of a lead is in the middle of a turn. Its hook decides that, and not what its
+/// screen looks like. Only of a program that was never heard, nothing else tells.
+pub(crate) fn in_turn(facts: Facts) -> InTurn {
+    let Facts {
         is_heard,
-        in_turn,
+        began,
+        is_broken_off,
+        quiet,
         rests,
-        asks_for,
-    } = signs;
-    if let Some(time) = asks_for {
-        let is_long = time >= QUESTION_LIMIT;
-        Does::Asks { is_long }
-    } else if !rests && (in_turn || !is_heard) {
-        Does::Works
+    } = facts;
+    let is_over = if is_heard {
+        !began || is_broken_off
     } else {
-        Does::Waits
+        rests
+    };
+    if is_over {
+        InTurn::No
+    } else if is_heard && quiet >= TURN_LIMIT {
+        InTurn::Unclear
+    } else {
+        InTurn::Yes
     }
 }
 
-/// What a person sees of a lead whose program `does` this, or that has answered while nobody was
-/// there.
-pub(crate) fn state(does: Does, is_answered: bool) -> LeadState {
-    match (does, is_answered) {
-        (Does::Works, _) => LeadState::Working,
-        (Does::Asks { .. }, _) => LeadState::Asking,
-        (Does::Waits, true) => LeadState::Answered,
-        (Does::Waits, false) => LeadState::Waiting,
+/// What a person sees of a lead whose program runs. `asks` is whether it seems to need the answer to a
+/// question, and `is_answered` whether it has answered while nobody was there. This can be wrong for a
+/// while, so nothing else may depend on it.
+pub(crate) fn shown(facts: Facts, asks: bool, is_answered: bool) -> LeadState {
+    if asks {
+        LeadState::Asking
+    } else if !facts.rests && (facts.began || !facts.is_heard) {
+        LeadState::Working
+    } else {
+        at_rest(is_answered)
+    }
+}
+
+/// The same for a lead that does nothing, also because no program of it runs.
+pub(crate) fn at_rest(is_answered: bool) -> LeadState {
+    if is_answered {
+        LeadState::Answered
+    } else {
+        LeadState::Waiting
     }
 }
 
 /// Whether a program with this number of `clients` ends now because nobody is there. The last one
 /// left it `since`, and it goes on for `limit` without one.
-pub(crate) fn is_idle(clients: usize, does: Does, since: Duration, limit: Duration) -> bool {
-    clients == 0 && !does.holds_up() && since >= limit
+pub(crate) fn is_idle(clients: usize, in_turn: InTurn, since: Duration, limit: Duration) -> bool {
+    clients == 0 && in_turn != InTurn::Yes && since >= limit
 }
 
 /// How the program of a lead ended.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Ending {
-    /// Nook ended it, perhaps in the middle of an answer. The sentence `why` says for what.
-    Stopped { why: String, worked: bool },
-    /// It ended with the daemon, perhaps in the middle of an answer.
-    WithDaemon { worked: bool },
+    /// Nook ended it, perhaps in the middle of a turn. The sentence `why` says for what.
+    Stopped { why: String, in_turn: InTurn },
+    /// It ended with the daemon, perhaps in the middle of a turn.
+    WithDaemon { in_turn: InTurn },
     /// It ended by itself. If it failed, this says how, such as `exited with code 1`.
     Itself { failure: Option<String> },
 }
@@ -173,23 +184,26 @@ impl Ending {
 
     /// What a person has to know about it, unless they ended it themselves.
     pub(crate) fn sentence(&self) -> Option<String> {
-        match self {
-            Self::Stopped { why, worked: true } => {
-                Some(format!("{why} Its last answer is not complete."))
+        let with_daemon = "The program of the lead ended with the daemon of Nook.";
+        let (why, in_turn) = match self {
+            Self::Stopped { why, in_turn } => (why.as_str(), in_turn),
+            Self::WithDaemon {
+                in_turn: InTurn::Yes,
+            } => {
+                let why = "The daemon of Nook stopped before the lead was done, so its last answer \
+                           is not complete.";
+                return Some(why.to_owned());
             }
-            Self::Stopped { why, worked: false } => Some(why.clone()),
-            Self::WithDaemon { worked: true } => Some(
-                "The daemon of Nook stopped before the lead was done, so its last answer is not \
-                 complete."
-                    .to_owned(),
-            ),
-            Self::WithDaemon { worked: false } => {
-                Some("The program of the lead ended with the daemon of Nook.".to_owned())
-            }
+            Self::WithDaemon { in_turn } => (with_daemon, in_turn),
             Self::Itself { failure } => {
-                { failure.as_ref() }.map(|how| format!("The program of the lead {how}."))
+                return { failure.as_ref() }.map(|how| format!("The program of the lead {how}."));
             }
-        }
+        };
+        Some(match in_turn {
+            InTurn::No => why.to_owned(),
+            InTurn::Unclear => format!("{why} Its last answer may not be complete."),
+            InTurn::Yes => format!("{why} Its last answer is not complete."),
+        })
     }
 }
 

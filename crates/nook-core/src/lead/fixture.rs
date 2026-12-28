@@ -55,20 +55,13 @@ impl Played {
         }
     }
 
-    /// Its screen rests, as after the person has pressed Esc.
+    /// The person has pressed Esc, and its screen has rested since.
     pub(super) fn rests(&self) {
         self.terminal.watch.in_session(|session, now| {
-            let before = now - Duration::from_mins(1);
-            *session = Session::new(before, false);
-            session.typed(b"\x1b", before);
-        });
-    }
-
-    /// It has asked for a permission for this `time`, and its screen rests.
-    pub(super) fn has_asked(&self, time: Duration) {
-        self.terminal.watch.in_session(|session, now| {
-            *session = Session::new(now - time - Duration::from_mins(1), false);
-            session.asks(now - time);
+            let time = Duration::from_mins(1);
+            *session = Session::new(now - time, false);
+            session.typed(b"\x1b", now - time);
+            session.passes(time);
         });
     }
 

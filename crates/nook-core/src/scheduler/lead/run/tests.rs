@@ -7,6 +7,7 @@ use tokio::time::timeout;
 
 use super::super::fixture::{TOML, Talks, app, script};
 use super::*;
+use crate::lead::decide::InTurn::{No, Yes};
 use crate::lead::protocol::LeadState;
 use crate::operation::Said;
 use crate::scheduler::fixture::{DEADLINE, until};
@@ -281,18 +282,18 @@ async fn a_lead_that_asks_the_person_is_not_ended_like_one_that_is_done() {
     assert!(!leads.close_unless_busy("Why."));
     let error = it.app.scheduler.remove_project(app()).await.unwrap_err();
     assert!(
-        describe(&error).contains("or asks you something"),
+        describe(&error).contains("in the middle of an answer"),
         "{error}"
     );
     sleep(Duration::from_millis(50)).await;
     assert!(!it.program().is_ending());
 
-    // Not for ever: it ends because nobody is there, and the answer is still not complete then.
-    it.has_asked(Duration::from_hours(1));
+    // Not for ever: it ends because nobody is there, and nobody knows whether the turn was over.
+    it.passes(Duration::from_hours(1));
     it.until_over().await;
     let said = &it.record().said[0];
     assert!(
-        said.ends_with(" Its last answer is not complete."),
+        said.ends_with(" Its last answer may not be complete."),
         "{said}"
     );
 }
@@ -619,64 +620,52 @@ fn who_ended_a_program_is_known() {
     let failure = |how: &str| Ending::Itself {
         failure: Some(how.to_owned()),
     };
-    let stopped = |why: &str, worked| Ending::Stopped {
+    let stopped = |why: &str, in_turn| Ending::Stopped {
         why: why.to_owned(),
-        worked,
+        in_turn,
     };
     let not_recorded = "Nook ended the program of the lead, because the disk is full.";
-    let daemon = |worked| Ending::WithDaemon { worked };
+    let daemon = |in_turn| Ending::WithDaemon { in_turn };
     let wanted = Some("Wanted.");
-    for (exit, wanted, with_daemon, worked, expected) in [
+    for (exit, wanted, with_daemon, in_turn, expected) in [
         (
             by_itself(0),
             None,
             false,
-            false,
+            No,
             Ending::Itself { failure: None },
         ),
         (
             by_itself(0x100),
             None,
             false,
-            true,
+            Yes,
             failure("exited with code 1"),
         ),
         (
             unknown(),
             None,
             false,
-            true,
+            Yes,
             failure("ended, and nobody knows how: why"),
         ),
-        (by_itself(0), None, true, true, daemon(true)),
-        (by_itself(0), None, true, false, daemon(false)),
-        (
-            by_itself(0x100),
-            wanted,
-            true,
-            true,
-            stopped("Wanted.", true),
-        ),
-        (
-            Exit::Nook(None),
-            wanted,
-            false,
-            false,
-            stopped("Wanted.", false),
-        ),
-        (full(), wanted, false, true, stopped("Wanted.", true)),
-        (full(), None, true, true, stopped(not_recorded, true)),
-        (full(), None, false, false, stopped(not_recorded, false)),
-        (Exit::Nook(None), None, true, false, daemon(false)),
+        (by_itself(0), None, true, Yes, daemon(Yes)),
+        (by_itself(0), None, true, No, daemon(No)),
+        (by_itself(0x100), wanted, true, Yes, stopped("Wanted.", Yes)),
+        (Exit::Nook(None), wanted, false, No, stopped("Wanted.", No)),
+        (full(), wanted, false, Yes, stopped("Wanted.", Yes)),
+        (full(), None, true, Yes, stopped(not_recorded, Yes)),
+        (full(), None, false, No, stopped(not_recorded, No)),
+        (Exit::Nook(None), None, true, No, daemon(No)),
         (
             Exit::Nook(None),
             None,
             false,
-            false,
+            No,
             Ending::Itself { failure: None },
         ),
     ] {
-        let ending = exit.ending(wanted.map(str::to_owned), with_daemon, worked);
+        let ending = exit.ending(wanted.map(str::to_owned), with_daemon, in_turn);
         assert_eq!(ending, expected);
     }
 }

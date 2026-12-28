@@ -836,17 +836,23 @@ What else was seen. **tried**:
   to 7 seconds later, with `"notification_type": "permission_prompt"` and the message "Claude needs
   your permission". After Esc on the question, no further hook came. So Nook registers
   `Notification`, whose answer decides nothing, and takes only this type for a question.
+- `AskUserQuestion`, a question with several answers to choose from, sends no such notification. Nook
+  sees its `PreToolUse`.
 - **The `.claude/settings.json` that is committed in the repository counts for the lead too,** besides
   the one of the user. `sandbox.excludedCommands` in it took a command out of the sandbox, and Claude
   Code asked for a permission for it then. Its hooks run outside of the sandbox.
 
-Nobody says that a question is over if the person presses Esc or answers "No". Nook takes it for over
-with Esc, ctrl+c, and Enter, with the next hook, and if the screen moves on its own for 2 seconds. It
-does not see an answer with a number key alone. A question that stays open by mistake holds up
-nothing after one hour.
+**The hooks decide whether the lead is in a turn,** and so whether Nook may end its program. A turn
+begins with every hook that comes only in one: `UserPromptSubmit`, `PreToolUse`, `PostToolUse`,
+`PostToolUseFailure`, and the notification for a permission. It ends with `Stop` or `StopFailure`. No
+hook came after Esc or "No". So a single Esc or ctrl+c, after which the screen rests for 10 seconds,
+ends it too, and after one hour without a hook, a movement, or a key, Nook may end the program all the
+same. What the screen looks like decides only what `nook lead status` shows.
 
-**Not tried** is what comes with a question of Claude that has several answers to choose from, and
-with other types of `Notification`. Nook does not take them for a question.
+**Not tried** is `StopFailure`. The docs say that it comes in place of `Stop` if a turn ends with an
+error. Without it, such a turn holds up an update for one hour. One with an `agent_id` is of a
+subagent and does not end the turn of the lead. Not tried either are other types of
+`Notification`, and the hook `Interrupt` that the docs list.
 
 ## 2. Codex
 
@@ -1894,8 +1900,8 @@ These follow from the results above. They are not decisions of those issues.
   `StopFailure`, and MCP tools in hooks; `updatedInput` and `defer`; the time of
   a round trip to the daemon from inside of it. Section 1.8 has the time outside.
 - Claude Code and other repositories: what the end of section 1.12 names.
-- Claude Code as the lead of a project: Linux; Edit, Write, and NotebookEdit by themselves; a
-  question with several answers, and other notifications than for a permission; a hook that
+- Claude Code as the lead of a project: Linux; Edit, Write, and NotebookEdit by themselves;
+  other notifications than for a permission; the hooks `StopFailure` and `Interrupt`; a hook that
   fails, and its exit code 2; and whether a memory is written. See section 1.13.
 - Codex and other repositories: only that a command in the sandbox reads and cannot
   write outside of the working directory (section 2.8), not a patch there that the hook

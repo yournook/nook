@@ -32,8 +32,8 @@ impl Scheduler {
 
     /// Waits until a restart is planned and nothing is active, and closes the scheduler in
     /// that moment, so that no task starts after it. Queued tasks start until then, and the
-    /// next daemon goes on with the others. A lead in the middle of an answer counts as active,
-    /// also if it asks the person something, but not [for ever](crate::lead::decide::Does::holds_up).
+    /// next daemon goes on with the others. A lead in the middle of a turn counts as active,
+    /// also if it asks the person something, but not [for ever](crate::lead::decide::InTurn::Unclear).
     /// One that is done ends.
     pub(crate) async fn closed_to_restart(&self) {
         self.0.restart.notified().await;

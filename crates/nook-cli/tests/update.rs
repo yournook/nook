@@ -681,7 +681,9 @@ fn an_update_leaves_an_active_task_alone_and_the_new_version_runs_afterwards() {
 
     let waits = format!(
         "1 task(s) or lead(s) are active. The daemon goes on with the version before until they \
-         have ended, and then starts again with nook {NEW}.\n"
+         have ended, and then starts again with nook {NEW}. If you do not want to wait for a lead, \
+         go to it with `nook lead`, or end its conversation with `nook lead clear`. If they cannot \
+         reach the daemon now, `nook daemon stop` ends all that is active.\n"
     );
     assert!(said.ends_with(&waits), "{said}");
     assert_eq!(pid_in_lock(&machine.home), Some(before));

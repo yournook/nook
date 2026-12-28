@@ -10,7 +10,7 @@ use crate::project::ProjectName;
 /// How many paths of one change a client gets.
 const PATHS: usize = 50;
 
-/// What a lead does now.
+/// What a lead does now, for a person. It can be wrong for a while.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum LeadState {
@@ -19,7 +19,7 @@ pub enum LeadState {
     /// It has answered while nobody was there, and nobody has looked at that yet.
     Answered,
     Working,
-    /// It is in the middle of an answer and has said that it needs the person for a permission.
+    /// It is in the middle of an answer and has said that it needs the person, for a permission or a choice.
     Asking,
 }
 
@@ -90,6 +90,8 @@ pub struct LeadChange {
     pub repositories: Vec<String>,
     /// The first of what could not be moved as usual, looked at, or hidden from Git, each a sentence.
     pub problems: Vec<String>,
+    /// How many more problems there are.
+    pub more_problems: usize,
     /// The directory with everything that was in the copy.
     pub files: PathBuf,
 }
@@ -97,13 +99,15 @@ pub struct LeadChange {
 impl From<Change> for LeadChange {
     fn from(change: Change) -> Self {
         let (paths, more_paths) = cut(change.paths, PATHS);
+        let (problems, more_problems) = cut(change.problems, PATHS);
         Self {
             number: change.number,
             paths,
             more_paths,
             not_compared: change.not_compared,
             repositories: cut(change.repositories, PATHS).0,
-            problems: cut(change.problems, PATHS).0,
+            problems,
+            more_problems,
             files: change.files,
         }
     }

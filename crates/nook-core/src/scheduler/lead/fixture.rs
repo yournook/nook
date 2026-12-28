@@ -200,12 +200,13 @@ impl Talks {
         self.ends_turn(run).await;
     }
 
-    /// The screen of the program rests, as after the person has pressed Esc.
+    /// The person has pressed Esc, and the screen of the program has rested since.
     pub(super) fn rests(&self) {
         self.program().terminal.watch.in_session(|session, now| {
-            let before = now - Duration::from_mins(1);
-            *session = Session::new(before, false);
-            session.typed(b"\x1b", before);
+            let time = Duration::from_mins(1);
+            *session = Session::new(now - time, false);
+            session.typed(b"\x1b", now - time);
+            session.passes(time);
         });
     }
 
@@ -216,10 +217,10 @@ impl Talks {
         assert_eq!(answer, Response::OperationAnswered(Answer::Allow));
     }
 
-    /// The question of the program has been open for this `time`.
-    pub(super) fn has_asked(&self, time: Duration) {
+    /// Nothing has happened in the program for this `time`.
+    pub(super) fn passes(&self, time: Duration) {
         let watch = &self.program().terminal.watch;
-        watch.in_session(|session, now| session.asks(now - time));
+        watch.in_session(|session, _| session.passes(time));
     }
 
     /// The person sends a message on the terminal, as Nook sees it there.

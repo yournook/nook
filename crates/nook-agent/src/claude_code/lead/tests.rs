@@ -136,7 +136,7 @@ fn only_a_lead_asks_with_each_message_and_no_failure_keeps_the_message() {
 }
 
 #[test]
-fn only_a_lead_tells_of_its_notifications() {
+fn only_a_lead_tells_of_its_notifications_and_of_a_turn_that_failed() {
     let programs = Programs::new("notifies");
     let own = json!({ "hooks": { "Notification": [1] } });
     let hooks = |is_lead| {
@@ -147,6 +147,13 @@ fn only_a_lead_tells_of_its_notifications() {
     let command = "'/nook' hook claude-code";
     let hook = json!({ "type": "command", "command": command, "timeout": 10 });
     assert_eq!(hooks(true), json!([1, { "hooks": [hook] }]));
+
+    let failure = |is_lead| {
+        let settings = programs.started(&json!({}), is_lead).unwrap().1;
+        settings["hooks"]["StopFailure"].clone()
+    };
+    assert_eq!(failure(false), Value::Null);
+    assert_eq!(failure(true), json!([{ "hooks": [hook] }]));
 }
 
 #[test]

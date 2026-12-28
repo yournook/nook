@@ -64,7 +64,8 @@ impl Request {
             | Self::RemoveProject { project, .. }
             | Self::StopProject { project, .. }
             | Self::StartProject { project, .. }
-            | Self::AllowRetries { project, .. } => Some(project),
+            | Self::AllowRetries { project, .. }
+            | Self::ShowProjectHistory { project, .. } => Some(project),
             _ => None,
         }
     }

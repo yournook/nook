@@ -94,6 +94,8 @@ mod other_machine;
 mod output;
 #[path = "../presets.rs"]
 mod presets;
+#[path = "../project_history.rs"]
+mod project_history;
 #[path = "../project_stop.rs"]
 mod project_stop;
 #[path = "../projects.rs"]

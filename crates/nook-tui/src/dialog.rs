@@ -111,7 +111,7 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<Rect>
     let (list, text) = areas(body, app.layout);
     let parts = &mut ui.within(body);
     draw_list(parts, list, details, &space.looked, hue);
-    draw_text(parts, text, details, app.clock, app.selection.as_mut());
+    draw_text(parts, text, details, now, app.selection.as_mut());
     // A frame without a body has its status in the last row.
     if frame.height > 4 && !matches!(app.bottom, Bottom::Find(_) | Bottom::Command(_)) {
         ui.buttons(row_of_large.inset(), &large);
@@ -560,10 +560,12 @@ fn draw_text(
     ui: &mut Ui<'_>,
     area: Rect,
     details: &mut Details,
-    now: SystemTime,
+    now: Now<'_>,
     mut selection: Option<&mut Selection>,
 ) {
     let theme = ui.theme();
+    // Between the borders and an empty column at each side.
+    details.lay_out_history(area.inset().inset().width.into(), now);
     let border = pane_border(theme, details.pane == Pane::Text, Hue::Blue);
     ui.hits.push((area, Does::Pane(Pane::Text)));
     let Some(item) = details.current() else {
@@ -586,7 +588,7 @@ fn draw_text(
         return;
     }
     let most = usize::from(inside.height / 2);
-    let rows = wrap_between_words(&details.note(now), room.width.into(), most);
+    let rows = wrap_between_words(&details.note(now.at), room.width.into(), most);
     let note = inside.take_top(u16::try_from(rows.len()).unwrap_or(u16::MAX));
     let from_note = item
         .number
@@ -740,6 +742,8 @@ fn text_row(
     style: Style,
     theme: Theme,
 ) {
+    // It is less than the width of the area.
+    x += u16::try_from(row.indent).unwrap_or(0);
     for (at, grapheme) in row.text.graphemes(true).enumerate() {
         let found = row.found.iter().any(|range| range.contains(&at));
         let spot = Spot {

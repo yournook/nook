@@ -1,0 +1,158 @@
+ nook app  ? help            nothing needs you  0/4 running
+ ┏━ ✓  Task number 24 ━━━━━━━━━━━━━ task 24 · 5m ━ ? ━ ✕ ━┓
+ ┃ ✓ agent ─ ✓ gates ─ ✓ you ─ · PR  next: a pull request ┃
+ ┃ ✓ ready  approved by you                               ┃
+ ┃╭─ task ───────────────────────────────────────────────╮┃
+ ┃│   ✓ test                                        2.3s │┃
+ ┃│ commits  1                                           │┃
+ ┃│   ccccccc Add the limit                              │┃
+ ┃│ changes  1 file                                      │┃
+ ┃│   src/limit.rs                                +12 -5 │┃
+ ┃│ history  stopped 3 times                             │┃
+ ┃│ ▸ every stop and start                               │┃
+ ┃╰────────────────────────────────────── ↑ 3  ↓ 3 more ─╯┃
+ ┃╭─ every stop and start ───────────────────────────────╮┃
+ ┃│ 12:00  ↻ went on                                     │┃
+ ┃│        the limit is over                             │┃
+ ┃│ 12:41  ✓ gates passed                                │┃
+ ┃│ 12:55  ✓ approved                                    │┃
+ ┃│        by you                                        │┃
+ ┃╰──────────────────────────────────────── 13-17 of 17 ─╯┃
+ ┃                                                        ┃
+ ┃  space keys   q close   p pull request   i talk        ┃
+ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  space keys   enter open   p pull request   i talk
+--- styles
+0:1-4 dim
+0:6-8 dim
+0:11-11 dim
+0:13-16 dim
+0:29-35 dim
+0:37-41 dim
+0:43-45 dim
+0:48-50 dim
+0:52-58 dim
+1:1-2 bold
+1:4-4 bold
+1:7-10 bold
+1:12-17 bold
+1:19-20 bold
+1:22-34 bold
+1:36-39 dim
+1:41-42 dim
+1:44-44 dim
+1:46-47 dim
+1:49-49 bold
+1:51-51 bold
+1:53-53 bold
+1:55-55 bold
+1:57-58 bold
+2:1-1 bold
+2:11-11 dim
+2:21-21 dim
+2:29-29 dim
+2:31-31 dim
+2:33-34 dim
+2:37-41 dim
+2:43-43 dim
+2:45-48 dim
+2:50-56 dim
+2:58-58 bold
+3:1-1 bold
+3:3-3 bold
+3:5-9 bold
+3:58-58 bold
+4:1-3 bold
+4:5-8 bold
+4:10-58 bold
+5:1-2 bold
+5:6-6 bold
+5:52-55 dim
+5:57-58 bold
+6:1-2 bold
+6:4-10 bold
+6:13-13 bold
+6:57-58 bold
+7:1-2 bold
+7:57-58 bold
+8:1-2 bold
+8:4-10 bold
+8:13-13 bold
+8:15-18 bold
+8:57-58 bold
+9:1-2 bold
+9:50-52 dim
+9:54-55 dim
+9:57-58 bold
+10:1-2 bold
+10:4-10 bold
+10:13-19 bold
+10:21-21 bold
+10:23-27 bold
+10:57-58 bold
+11:1-2 bold
+11:6-10 bold
+11:12-15 bold
+11:17-19 bold
+11:21-25 bold
+11:57-58 bold
+12:1-40 bold
+12:42-42 dim
+12:44-44 dim
+12:47-47 dim
+12:49-49 dim
+12:51-54 dim
+12:56-58 bold
+13:1-1 bold
+13:2-3 dim
+13:5-9 bold
+13:11-14 bold
+13:16-18 bold
+13:20-24 bold
+13:26-57 dim
+13:58-58 bold
+14:1-1 bold
+14:2-2 dim
+14:57-57 dim
+14:58-58 bold
+15:1-1 bold
+15:2-2 dim
+15:57-57 dim
+15:58-58 bold
+16:1-1 bold
+16:2-2 dim
+16:57-57 dim
+16:58-58 bold
+17:1-1 bold
+17:2-2 dim
+17:57-57 dim
+17:58-58 bold
+18:1-1 bold
+18:2-2 dim
+18:57-57 dim
+18:58-58 bold
+19:1-1 bold
+19:2-42 dim
+19:44-48 dim
+19:50-51 dim
+19:53-54 dim
+19:56-57 dim
+19:58-58 bold
+20:1-1 bold
+20:58-58 bold
+21:1-1 bold
+21:4-8 bold
+21:17-17 bold
+21:27-27 bold
+21:44-44 bold
+21:58-58 bold
+22:1-58 bold
+23:2-6 dim
+23:8-11 dim
+23:15-19 dim
+23:21-24 dim
+23:28-28 dim
+23:30-33 dim
+23:35-41 dim
+23:45-45 dim
+23:47-50 dim

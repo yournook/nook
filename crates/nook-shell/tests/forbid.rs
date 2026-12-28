@@ -195,6 +195,8 @@ const LINES: &[(&str, Expected)] = &[
     ("sh -c \"nook task approve $X\"", Unclear("nook")),
     ("nook status 1 --json", Allowed),
     ("nook task history 1 --json", Allowed),
+    ("nook project history --json", Allowed),
+    ("nook project start", NOOK),
     ("nook task log 1", Allowed),
     ("nook task diff 1", Allowed),
     ("nook --help", Allowed),
@@ -360,6 +362,7 @@ fn a_refusal_names_the_rule_the_reason_and_what_to_do_instead() {
     );
     assert!(text("gh pr merge").contains("`gh pr view`"));
     assert!(text("nook task approve 1").contains("`nook task history`"));
+    assert!(text("nook task approve 1").contains("`nook project history`"));
     assert!(text("nook task approve 1").contains("`nook task log`"));
 }
 

@@ -650,6 +650,7 @@ impl App {
                 }
                 Read::Results { .. } | Read::Counted(_) => {}
                 Read::Text { reading, text } => details.take_text(reading, text),
+                Read::History { reading, history } => details.take_history(reading, history),
             }
         }
         self.offer_more_time();

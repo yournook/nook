@@ -9,15 +9,15 @@
 ▌      ?6 ▸4 ·1 ✓2   │╰────────────────╯ ╰─────────────────╯ ╰ ✓agent ✗gates ?you ·PR ─╯ ╰ ✓agent ✓gates -you ·PR ────╯
 ▌                    │
 ▌   12 api ■         │                   ╭─ ⠋ 21 ──── 21m ─╮ ╭─ ? 16 · app ────── 50m ─╮ ╭─ ✓ 10 · app ────────── 1d ─╮
-▌      ?2  ▸1  ✓1    │                   │ Rework the set… │ │ Regenerate the API cli… │ │ Remove the unused feature… │
-                     │                   │ the agent works │ │ every check passed, bu… │ │ every check passed         │
-  2  website         │                   ╰─────────────────╯ ╰ ✓agent ✗gates ?you ·PR ─╯ ╰ ✓agent ✓gates -you ·PR ────╯
-     ✓1              │
-                     │                   ╭─ ⠋ 20 ───── 8m ─╮ ╭─ ? 14 · app ─ #55 ──────╮ ╭─ ✓ 4 · api ─────────── 1h ─╮
-  3  docs ■ □        │                   │ Sort the searc… │ │ Fix the crash when the… │ │ Task number 4              │
-     no open tasks   │                   │ the agent works │ │ the task changed nothi… │ │ all checks passed          │
-                     │                   ╰─────────────────╯ ╰ ✓agent ✓gates ?you ·PR ─╯ ╰ ✓agent ✓gates -you ·PR ────╯
-                     │
+▌      stopped 08:00 │                   │ Rework the set… │ │ Regenerate the API cli… │ │ Remove the unused feature… │
+▌      ?2  ▸1  ✓1    │                   │ the agent works │ │ every check passed, bu… │ │ every check passed         │
+                     │                   ╰─────────────────╯ ╰ ✓agent ✗gates ?you ·PR ─╯ ╰ ✓agent ✓gates -you ·PR ────╯
+  2  website         │
+     ✓1              │                   ╭─ ⠋ 20 ───── 8m ─╮ ╭─ ? 14 · app ─ #55 ──────╮ ╭─ ✓ 4 · api ─────────── 1h ─╮
+                     │                   │ Sort the searc… │ │ Fix the crash when the… │ │ Task number 4              │
+  3  docs ■ □        │                   │ the agent works │ │ the task changed nothi… │ │ all checks passed          │
+     stopped 08:00   │                   ╰─────────────────╯ ╰ ✓agent ✓gates ?you ·PR ─╯ ╰ ✓agent ✓gates -you ·PR ────╯
+     no open tasks   │
                      │                   ╭─ ⠋ 19 ───── 1m ─╮ ╭─ ? 12 · app ─ #47 ──────╮
                      │                   │ Replace the ha… │ │ Delete accounts never … │
                      │                   │ gate 2 of 4: l… │ │ every check passed, bu… │
@@ -291,15 +291,11 @@
 10:114-115 #56586d
 10:117-118 #3b3d4f
 11:0-0 yellow on surface bold
-11:1-5 on surface
-11:6-6 on yellow
-11:7-8 ink on yellow bold
-11:9-9 on yellow
-11:10-10 on surface
-11:11-12 blue on surface
-11:13-14 on surface
-11:15-16 green on surface
-11:17-20 on surface
+11:1-6 on surface
+11:7-13 yellow on surface
+11:14-14 on surface
+11:15-19 yellow on surface
+11:20-20 on surface
 11:21-21 yellow bold
 11:41-41 #3b3d4f
 11:43-48 #767a91
@@ -318,6 +314,16 @@
 11:102-107 #767a91
 11:109-116 #767a91
 11:118-118 #3b3d4f
+12:0-0 yellow on surface bold
+12:1-5 on surface
+12:6-6 on yellow
+12:7-8 ink on yellow bold
+12:9-9 on yellow
+12:10-10 on surface
+12:11-12 blue on surface
+12:13-14 on surface
+12:15-16 green on surface
+12:17-20 on surface
 12:21-21 yellow bold
 12:41-41 #3b3d4f
 12:43-45 #56586d
@@ -335,7 +341,6 @@
 12:97-101 #56586d
 12:103-108 #56586d
 12:118-118 #3b3d4f
-13:2-2 dim
 13:21-21 yellow bold
 13:41-59 #3b3d4f
 13:61-61 #3b3d4f
@@ -350,8 +355,9 @@
 13:105-108 #56586d
 13:110-112 #56586d
 13:114-118 #3b3d4f
-14:5-6 green
+14:2-2 dim
 14:21-21 yellow bold
+15:5-6 green
 15:21-21 yellow bold
 15:41-42 #3b3d4f
 15:44-44 #546994 bold
@@ -375,9 +381,6 @@
 15:102-112 #3b3d4f
 15:114-115 #56586d
 15:117-118 #3b3d4f
-16:2-2 dim
-16:10-10 yellow bold
-16:12-12 yellow bold
 16:21-21 yellow bold
 16:41-41 #3b3d4f
 16:43-46 #767a91
@@ -396,9 +399,9 @@
 16:96-101 #767a91
 16:103-103 #767a91
 16:118-118 #3b3d4f
-17:5-6 dim
-17:8-11 dim
-17:13-17 dim
+17:2-2 dim
+17:10-10 yellow bold
+17:12-12 yellow bold
 17:21-21 yellow bold
 17:41-41 #3b3d4f
 17:43-45 #56586d
@@ -416,6 +419,8 @@
 17:95-100 #56586d
 17:102-107 #56586d
 17:118-118 #3b3d4f
+18:5-11 yellow
+18:13-17 yellow
 18:21-21 yellow bold
 18:41-59 #3b3d4f
 18:61-61 #3b3d4f
@@ -430,6 +435,9 @@
 18:105-108 #56586d
 18:110-112 #56586d
 18:114-118 #3b3d4f
+19:5-6 dim
+19:8-11 dim
+19:13-17 dim
 19:21-21 yellow bold
 20:21-21 yellow bold
 20:41-42 #3b3d4f

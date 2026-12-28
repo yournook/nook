@@ -9,9 +9,12 @@ use nook_core::protocol::{ErrorCode, Request, Response};
 use nook_core::status::TaskDetails;
 use nook_core::task::{TaskId, TaskState};
 use nook_core::task_text::{Stream, TaskText, TextPiece};
+use nook_core::timeline::Timeline;
 use ratatui::crossterm::event::KeyCode;
 
-use super::{Counted, Orders, Piece, Read, Reader, Results, RunningGate, Source, Wanted, serve};
+use super::{
+    Counted, Job, Orders, Piece, Read, Reader, Results, RunningGate, Source, Wanted, serve,
+};
 use crate::Message;
 use crate::fixtures::{
     FakeDaemon, app, changed, command, log, logged, many_operations, now, press, results, screen,
@@ -27,6 +30,8 @@ struct Files {
     stdout: String,
     stderr: String,
     operations: String,
+    /// How often the task has stopped, as its history says.
+    stops: u32,
     /// Whether it answers nothing, and closes the connection instead.
     is_away: bool,
     /// Whether the lists of operations were deleted.
@@ -58,6 +63,10 @@ fn is_text(request: &Request) -> bool {
 
 fn is_list(request: &Request) -> bool {
     matches!(request, Request::ListCommits { .. })
+}
+
+fn is_history(request: &Request) -> bool {
+    matches!(request, Request::ShowHistory { .. })
 }
 
 fn is_details(request: &Request) -> bool {
@@ -102,6 +111,10 @@ impl Files {
                 is_cut: false,
             },
             Request::ReadText { text, .. } => self.text(&text),
+            Request::ShowHistory { .. } => Response::TaskHistory(Timeline {
+                stops: self.stops,
+                ..Timeline::default()
+            }),
             other => panic!("{other:?} is not for the reader"),
         })
     }
@@ -557,7 +570,9 @@ fn what_the_daemon_refuses_for_a_moment_comes_by_itself_afterwards() {
         match next(&told) {
             Read::Results { results: read, .. } => results = read.ok(),
             Read::Counted(read) => count = Some(read.count),
-            read @ Read::Text { .. } => shown = text(read).ok().or(shown),
+            read @ (Read::Text { .. } | Read::History { .. }) => {
+                shown = text(read).ok().or(shown);
+            }
         }
     }
     assert_eq!(results.unwrap().commits.unwrap_err(), "it is busy");
@@ -832,4 +847,111 @@ fn a_text_that_is_shown_stays_while_the_daemon_is_away_and_another_one_is_tried_
 
     drop(want);
     thread.join().unwrap();
+}
+
+/// How many stops the history has that was read, for which `reading`.
+fn stops(read: Read) -> (u64, Result<u32, String>) {
+    match read {
+        Read::History { reading, history } => (reading, history.map(|history| history.stops)),
+        other => panic!("it did not read the history: {other:?}"),
+    }
+}
+
+#[test]
+fn the_history_is_asked_for_only_while_it_is_chosen_and_again_after_each_event() {
+    let (daemon, files) = daemon(Files {
+        stops: 1,
+        ..Files::default()
+    });
+    let (want, told, thread) = start(&daemon, LONG);
+    // The count goes on, which shows that the reader looks again and again.
+    let mut now = Wanted {
+        counts: Some(1),
+        ..wanted()
+    };
+    let stays_at = |times| {
+        let counts = files.lock().unwrap().times(is_count);
+        wait_for(&files, is_count, counts + 3);
+        assert_eq!(files.lock().unwrap().times(is_history), times);
+    };
+    want.send(Some(now.clone())).unwrap();
+    assert!(matches!(next(&told), Read::Results { .. }));
+    assert_eq!(counted(next(&told)), (0, false));
+    stays_at(0);
+
+    (now.source, now.reading) = (Some(Source::History), 2);
+    want.send(Some(now.clone())).unwrap();
+    assert_eq!(stops(next(&told)), (2, Ok(1)));
+    stays_at(1);
+
+    files.lock().unwrap().stops = 2;
+    now.revision = 2;
+    want.send(Some(now.clone())).unwrap();
+    assert!(matches!(next(&told), Read::Results { .. }));
+    assert_eq!(stops(next(&told)), (2, Ok(2)));
+    stays_at(2);
+
+    // It is not asked for again and again if that fails, but at once after an event.
+    files.lock().unwrap().refuses = Some(is_history);
+    now.revision = 3;
+    want.send(Some(now.clone())).unwrap();
+    assert!(matches!(next(&told), Read::Results { .. }));
+    assert_eq!(stops(next(&told)), (2, Err("it is busy".to_owned())));
+    stays_at(3);
+
+    drop(want);
+    thread.join().unwrap();
+}
+
+#[test]
+fn a_history_that_could_not_be_read_comes_by_itself_afterwards() {
+    let (daemon, files) = daemon(Files {
+        stops: 3,
+        refuses: Some(is_history),
+        ..Files::default()
+    });
+    let (want, told, thread) = start(&daemon, Duration::ZERO);
+    let now = Wanted {
+        source: Some(Source::History),
+        ..wanted()
+    };
+    want.send(Some(now)).unwrap();
+    assert!(matches!(next(&told), Read::Results { .. }));
+    assert_eq!(stops(next(&told)), (1, Err("it is busy".to_owned())));
+    files.lock().unwrap().refuses = None;
+    let read = std::iter::repeat_with(|| stops(next(&told)).1).find_map(Result::ok);
+    assert_eq!(read, Some(3));
+
+    drop(want);
+    thread.join().unwrap();
+}
+
+#[test]
+fn a_history_on_its_way_gives_way_to_what_was_chosen_after_it() {
+    // The daemon never answers.
+    let (release, held) = mpsc::channel::<()>();
+    let daemon = FakeDaemon::start(move |_| {
+        let _ = held.recv();
+        None
+    });
+    let of = Wanted {
+        source: Some(Source::History),
+        ..wanted()
+    };
+    let (want, asked) = mpsc::channel();
+    let orders = Orders {
+        wanted: &asked,
+        newer: RefCell::default(),
+    };
+    want.send(Some(Wanted {
+        source: Some(a_log()),
+        reading: 2,
+        ..of.clone()
+    }))
+    .unwrap();
+    let mut reader = Reader::new(&daemon.access);
+    reader.orders = Some(&orders);
+    let told = Job::after(None, of).read_text(&mut reader, LONG);
+    assert!(told.is_none(), "{told:?}");
+    drop(release);
 }

@@ -11,10 +11,10 @@
   │                                                                          │
   │ The count begins anew, and each task that has retries left is retried    │
   │ once you also start the project.                                         │
-▌ │                                                                          │
+  │                                                                          │
 ▌ │  enter allow   esc cancel                                                │
-  ╰──────────────────────────────────────────────────────────────────────────╯
-                     │
+▌ ╰──────────────────────────────────────────────────────────────────────────╯
+▌   no open tasks    │
                      │
                      │
                      │
@@ -165,8 +165,7 @@
 12:2-2 green on panel
 12:3-76 on panel
 12:77-77 green on panel
-13:0-0 yellow on surface bold
-13:1-1 on surface
+13:0-1 on panel
 13:2-2 green on panel
 13:3-76 on panel
 13:77-77 green on panel
@@ -185,9 +184,17 @@
 14:22-29 on surface
 14:30-76 on panel
 14:77-77 green on panel
-15:0-1 on panel
+15:0-0 yellow on surface bold
+15:1-1 on surface
 15:2-77 green on panel
-16:0-20 on panel
+16:0-0 yellow on surface bold
+16:1-3 on surface
+16:4-5 dim on surface
+16:6-6 on surface
+16:7-10 dim on surface
+16:11-11 on surface
+16:12-16 dim on surface
+16:17-20 on surface
 16:21-21 yellow on panel bold
 17:0-20 on panel
 17:21-21 yellow on panel bold

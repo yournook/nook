@@ -25,6 +25,7 @@ Nook is built as a modern cottage industry: one person and a few AI agents, buil
 - [The Tasks behind a Dropped One](docs/stuck-tasks.md)
 - [Resume or Retry a Task](docs/resume.md)
 - [When and Why a Task Stopped](docs/task-history.md)
+- [When and Why a Project Was Stopped](docs/project-history.md)
 - [Go Projects](docs/presets/go.md)
 - [JavaScript and TypeScript Projects](docs/presets/javascript.md)
 - [Python Projects](docs/presets/python.md)

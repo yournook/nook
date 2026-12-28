@@ -9,15 +9,15 @@
 ▌      ?6 ▸4 ·1 ✓2   │ber 1               the task changed nothing          10m
 ▌                    │ort the customer l… test: exit code 101               25m
 ▌   12 api ■         │ber 2               test: exit code 101                5m
-▌      ?2  ▸1  ✓1    │ge uploads to a ba… agent: exit code 1                 1h
-                     │
-  2  website         │ead messages in th… setup                              0s
-     ✓1              │he settings page    the agent works                   21m
-                     │ search results by… the agent works                    8m
-  3  docs ■ □        │the hand-written d… gate 2 of 4: lint                  1m
-     no open tasks   │ber 3               the agent works                   20s
-                     │
-                     │he changelog for 0… waits for a slot                   1m
+▌      stopped 08:00 │ge uploads to a ba… agent: exit code 1                 1h
+▌      ?2  ▸1  ✓1    │
+                     │ead messages in th… setup                              0s
+  2  website         │he settings page    the agent works                   21m
+     ✓1              │ search results by… the agent works                    8m
+                     │the hand-written d… gate 2 of 4: lint                  1m
+  3  docs ■ □        │ber 3               the agent works                   20s
+     stopped 08:00   │
+     no open tasks   │he changelog for 0… waits for a slot                   1m
                      │
                      │
   + add a project    │
@@ -166,9 +166,6 @@
 10:58-60 dim
 10:77-78 dim
 11:0-0 bold
-11:6-6 reversed
-11:7-8 bold | reversed
-11:9-9 reversed
 11:21-21 bold
 11:22-23 dim
 11:25-31 dim
@@ -180,8 +177,11 @@
 11:54-57 dim
 11:59-59 dim
 11:77-78 dim
+12:0-0 bold
+12:6-6 reversed
+12:7-8 bold | reversed
+12:9-9 reversed
 12:21-21 bold
-13:2-2 dim
 13:21-21 bold
 13:22-24 dim
 13:26-33 dim
@@ -189,6 +189,7 @@
 13:38-40 dim
 13:42-46 dim
 13:77-78 dim
+14:2-2 dim
 14:21-21 bold
 14:22-23 dim
 14:25-32 dim
@@ -205,9 +206,6 @@
 15:46-50 dim
 15:52-56 dim
 15:77-78 dim
-16:2-2 dim
-16:10-10 bold
-16:12-12 bold
 16:21-21 bold
 16:22-24 dim
 16:26-37 dim
@@ -218,9 +216,9 @@
 16:52-53 dim
 16:55-58 dim
 16:77-78 dim
-17:5-6 dim
-17:8-11 dim
-17:13-17 dim
+17:2-2 dim
+17:10-10 bold
+17:12-12 bold
 17:21-21 bold
 17:22-24 dim
 17:26-26 dim
@@ -229,6 +227,9 @@
 17:52-56 dim
 17:76-78 dim
 18:21-21 bold
+19:5-6 dim
+19:8-11 dim
+19:13-17 dim
 19:21-21 bold
 19:22-23 dim
 19:25-33 dim

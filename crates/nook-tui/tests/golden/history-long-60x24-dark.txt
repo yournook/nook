@@ -1,0 +1,262 @@
+ nook app  ? help            nothing needs you  0/4 running
+ ┏━ ✓  Task number 24 ━━━━━━━━━━━━━ task 24 · 5m ━ ? ━ ✕ ━┓
+ ┃ ✓ agent ─ ✓ gates ─ ✓ you ─ · PR  next: a pull request ┃
+ ┃ ✓ ready  approved by you                               ┃
+ ┃╭─ task ───────────────────────────────────────────────╮┃
+ ┃│   ✓ test                                        2.3s │┃
+ ┃│ commits  1                                           │┃
+ ┃│   ccccccc Add the limit                              │┃
+ ┃│ changes  1 file                                      │┃
+ ┃│   src/limit.rs                                +12 -5 │┃
+ ┃│ history  stopped 30 times                            │┃
+ ┃│ ▸ every stop and start                               │┃
+ ┃╰────────────────────────────────────── ↑ 3  ↓ 3 more ─╯┃
+ ┃╭─ every stop and start ───────────────────────────────╮┃
+ ┃│        to end on Linux: did not finish in 45m        │┃
+ ┃│ 11:01  ↻ rechecked                                   │┃
+ ┃│        by you                                        │┃
+ ┃│ 12:00  ✗ stopped                                     │┃
+ ┃│        test: exit code 101, lint: exit code 1, end   │┃
+ ┃╰───────────────────────────────────── 116-120 of 122 ─╯┃
+ ┃                                                        ┃
+ ┃  space keys   q back   p pull request   i talk         ┃
+ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  space keys   enter open   p pull request   i talk
+--- styles
+0:0-0 on #1c1c2b
+0:1-4 #5b4e74 on #1c1c2b bold
+0:5-5 on #1c1c2b
+0:6-8 #5b5e73 on #1c1c2b bold
+0:9-9 on #1c1c2b
+0:10-10 on #252536
+0:11-11 #6b635b on #252536 bold
+0:12-12 on #252536
+0:13-16 #5b5e73 on #252536
+0:17-17 on #252536
+0:18-28 on #1c1c2b
+0:29-35 hover on #1c1c2b
+0:36-36 on #1c1c2b
+0:37-41 hover on #1c1c2b
+0:42-42 on #1c1c2b
+0:43-45 hover on #1c1c2b
+0:46-47 on #1c1c2b
+0:48-50 hover on #1c1c2b
+0:51-51 on #1c1c2b
+0:52-58 hover on #1c1c2b
+0:59-59 on #1c1c2b
+1:1-2 green
+1:4-4 green bold
+1:7-10 green bold
+1:12-17 green bold
+1:19-20 green bold
+1:22-34 green
+1:36-39 dim
+1:41-42 dim
+1:44-44 dim
+1:46-47 dim
+1:49-49 green
+1:50-50 on surface
+1:51-51 yellow on surface bold
+1:52-52 on surface
+1:53-53 green
+1:54-54 on surface
+1:55-55 on surface bold
+1:56-56 on surface
+1:57-58 green
+2:0-0 on #252536
+2:1-1 green
+2:3-3 green
+2:5-9 green
+2:11-11 line
+2:13-13 green
+2:15-19 green
+2:21-21 line
+2:23-23 green
+2:25-27 green
+2:29-29 line
+2:31-31 dim
+2:33-34 dim
+2:37-41 dim
+2:43-43 dim
+2:45-48 dim
+2:50-56 dim
+2:58-58 green
+2:59-59 on #252536
+3:1-1 green
+3:2-2 on panel
+3:3-3 green on panel bold
+3:4-4 on panel
+3:5-9 green on panel bold
+3:10-57 on panel
+3:58-58 green
+4:1-1 green
+4:2-3 line
+4:5-8 green bold
+4:10-57 line
+4:58-58 green
+5:1-1 green
+5:2-2 line
+5:6-6 green bold
+5:52-55 dim
+5:57-57 line
+5:58-58 green
+6:1-1 green
+6:2-2 line
+6:4-10 blue bold
+6:13-13 blue bold
+6:57-57 line
+6:58-58 green
+7:1-1 green
+7:2-2 line
+7:57-57 line
+7:58-58 green
+8:1-1 green
+8:2-2 line
+8:4-10 blue bold
+8:13-13 blue bold
+8:15-18 blue bold
+8:57-57 line
+8:58-58 green
+9:1-1 green
+9:2-2 line
+9:50-52 dim
+9:54-55 dim
+9:57-57 line
+9:58-58 green
+10:1-1 green
+10:2-2 line
+10:4-10 blue bold
+10:13-19 blue bold
+10:21-22 blue bold
+10:24-28 blue bold
+10:57-57 line
+10:58-58 green
+11:1-1 green
+11:2-2 line
+11:3-3 on surface
+11:4-4 blue on surface
+11:5-5 on surface
+11:6-10 on surface bold
+11:11-11 on surface
+11:12-15 on surface bold
+11:16-16 on surface
+11:17-19 on surface bold
+11:20-20 on surface
+11:21-25 on surface bold
+11:26-56 on surface
+11:57-57 line
+11:58-58 green
+12:1-1 green
+12:2-40 line
+12:42-42 dim
+12:44-44 dim
+12:47-47 dim
+12:49-49 dim
+12:51-54 dim
+12:56-57 line
+12:58-58 green
+13:1-1 green
+13:2-3 blue
+13:5-9 blue bold
+13:11-14 blue bold
+13:16-18 blue bold
+13:20-24 blue bold
+13:26-57 blue
+13:58-58 green
+14:1-1 green
+14:2-2 blue
+14:11-12 red
+14:14-16 red
+14:18-19 red
+14:21-26 red
+14:28-30 red
+14:32-34 red
+14:36-41 red
+14:43-44 red
+14:46-48 red
+14:57-57 blue
+14:58-58 green
+15:1-1 green
+15:2-2 blue
+15:57-57 blue
+15:58-58 green
+16:1-1 green
+16:2-2 blue
+16:57-57 blue
+16:58-58 green
+17:1-1 green
+17:2-2 blue
+17:4-8 red
+17:11-11 red
+17:13-19 red
+17:57-57 blue
+17:58-58 green
+18:1-1 green
+18:2-2 blue
+18:11-15 red
+18:17-20 red
+18:22-25 red
+18:27-30 red
+18:32-36 red
+18:38-41 red
+18:43-46 red
+18:48-49 red
+18:51-53 red
+18:57-57 blue
+18:58-58 green
+19:1-1 green
+19:2-39 blue
+19:41-47 dim
+19:49-50 dim
+19:52-54 dim
+19:56-57 blue
+19:58-58 green
+20:1-1 green
+20:58-58 green
+21:1-1 green
+21:2-2 on panel
+21:3-3 on surface
+21:4-8 yellow on surface bold
+21:9-14 on surface
+21:15-15 on panel
+21:16-16 on surface
+21:17-17 yellow on surface bold
+21:18-23 on surface
+21:24-24 on panel
+21:25-25 on surface
+21:26-26 yellow on surface bold
+21:27-40 on surface
+21:41-41 on panel
+21:42-42 on surface
+21:43-43 yellow on surface bold
+21:44-49 on surface
+21:50-57 on panel
+21:58-58 green
+22:1-58 green
+23:0-0 on #1c1c2b
+23:1-1 on #252536
+23:2-6 #6b635b on #252536 bold
+23:7-7 on #252536
+23:8-11 #5b5e73 on #252536
+23:12-12 on #252536
+23:13-13 on #1c1c2b
+23:14-14 on #252536
+23:15-19 #6b635b on #252536 bold
+23:20-20 on #252536
+23:21-24 #5b5e73 on #252536
+23:25-25 on #252536
+23:26-26 on #1c1c2b
+23:27-27 on #252536
+23:28-28 #6b635b on #252536 bold
+23:29-29 on #252536
+23:30-33 #5b5e73 on #252536
+23:34-34 on #252536
+23:35-41 #5b5e73 on #252536
+23:42-42 on #252536
+23:43-43 on #1c1c2b
+23:44-44 on #252536
+23:45-45 #6b635b on #252536 bold
+23:46-46 on #252536
+23:47-50 #5b5e73 on #252536
+23:51-51 on #252536
+23:52-59 on #1c1c2b

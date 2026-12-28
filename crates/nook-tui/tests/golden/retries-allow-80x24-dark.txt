@@ -14,7 +14,7 @@
   │                                                                          │m
   │  enter allow   esc cancel                                                │
   ╰──────────────────────────────────────────────────────────────────────────╯m
-                     │
+    no open tasks    │
                      │gger in the mailer  every check passed                 5h
                      │sed feature flags   every check passed                 1d
                      │
@@ -245,7 +245,13 @@
 15:0-1 on panel
 15:2-77 green on panel
 15:78-78 #56586d
-16:0-20 on panel
+16:0-3 on panel
+16:4-5 dim on panel
+16:6-6 on panel
+16:7-10 dim on panel
+16:11-11 on panel
+16:12-16 dim on panel
+16:17-20 on panel
 16:21-21 yellow on panel bold
 17:0-20 on panel
 17:21-21 yellow on panel bold

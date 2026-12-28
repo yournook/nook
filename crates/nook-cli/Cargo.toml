@@ -34,7 +34,6 @@ serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
 tempfile.workspace = true
-unicode-width.workspace = true
 vt100.workspace = true
 
 [dev-dependencies]

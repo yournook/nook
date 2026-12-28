@@ -3,19 +3,19 @@
   Projects           │ Queued         1   Working         4   Needs you               6   Ready                      2
                      │ ────────────────   ─────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────────────
 ▌ 1 app ■            │╭─ · 23 ──── 1m ─╮ ╭─ ⠋ 22 ───── 0s ─╮ ╭─ ? 18 ─ #52 ────── 12m ─╮ ╭─ ✓ 11 ──────────────── 5h ─╮
-▌   ?6  ▸4  ·1  ✓2   ││ Update the ch… │ │ Show unread me… │ │ Add rate limiting to t… │ │ Use the new logger in the… │
-                     ││ waits for a s… │ │ setup           │ │ every check passed, bu… │ │ every check passed         │
- ●2 api ■            │╰────────────────╯ ╰─────────────────╯ ╰ ✓agent ✗gates ?you ·PR ─╯ ╰ ✓agent ✓gates -you ·PR ────╯
-    ?2  ▸1  ✓1       │
-                     │                   ╭─ ⠋ 21 ──── 21m ─╮ ╭─ ? 16 ──────────── 50m ─╮ ╭─ ✓ 10 ──────────────── 1d ─╮
-  3 website          │                   │ Rework the set… │ │ Regenerate the API cli… │ │ Remove the unused feature… │
-    ✓1               │                   │ the agent works │ │ every check passed, bu… │ │ every check passed         │
-                     │                   ╰─────────────────╯ ╰ ✓agent ✗gates ?you ·PR ─╯ ╰ ✓agent ✓gates -you ·PR ────╯
-  4 docs ■           │
-    no open tasks    │                   ╭─ ⠋ 20 ───── 8m ─╮ ╭─ ? 14 ─ #55 ─────── 1h ─╮
-                     │                   │ Sort the searc… │ │ Fix the crash when the… │
-                     │                   │ the agent works │ │ the task changed nothi… │
-                     │                   ╰─────────────────╯ ╰ ✓agent ✓gates ?you ·PR ─╯
+▌   stopped 07:12    ││ Update the ch… │ │ Show unread me… │ │ Add rate limiting to t… │ │ Use the new logger in the… │
+▌   ?6  ▸4  ·1  ✓2   ││ waits for a s… │ │ setup           │ │ every check passed, bu… │ │ every check passed         │
+                     │╰────────────────╯ ╰─────────────────╯ ╰ ✓agent ✗gates ?you ·PR ─╯ ╰ ✓agent ✓gates -you ·PR ────╯
+ ●2 api ■            │
+    stopped Jan 14   │                   ╭─ ⠋ 21 ──── 21m ─╮ ╭─ ? 16 ──────────── 50m ─╮ ╭─ ✓ 10 ──────────────── 1d ─╮
+    ?2  ▸1  ✓1       │                   │ Rework the set… │ │ Regenerate the API cli… │ │ Remove the unused feature… │
+                     │                   │ the agent works │ │ every check passed, bu… │ │ every check passed         │
+  3 website          │                   ╰─────────────────╯ ╰ ✓agent ✗gates ?you ·PR ─╯ ╰ ✓agent ✓gates -you ·PR ────╯
+    ✓1               │
+                     │                   ╭─ ⠋ 20 ───── 8m ─╮ ╭─ ? 14 ─ #55 ─────── 1h ─╮
+  4 docs ■           │                   │ Sort the searc… │ │ Fix the crash when the… │
+    stopped Jan 14   │                   │ the agent works │ │ the task changed nothi… │
+    no open tasks    │                   ╰─────────────────╯ ╰ ✓agent ✓gates ?you ·PR ─╯
                      │
                      │                   ╭─ ⠋ 19 ───── 1m ─╮ ╭─ ? 12 ─ #47 ─────── 2h ─╮
                      │                   │ Replace the ha… │ │ Delete accounts never … │
@@ -111,10 +111,6 @@
 4:114-115 dim
 4:117-118 dim
 5:0-0 bold
-5:3-3 reversed
-5:4-5 bold | reversed
-5:6-6 reversed
-5:12-13 dim
 5:21-21 bold
 5:22-22 dim
 5:24-29 dim
@@ -141,6 +137,11 @@
 5:110-111 dim
 5:113-116 dim
 5:118-118 dim
+6:0-0 bold
+6:3-3 reversed
+6:4-5 bold | reversed
+6:6-6 reversed
+6:12-13 dim
 6:21-21 bold
 6:22-22 dim
 6:24-28 dim
@@ -162,9 +163,6 @@
 6:97-101 dim
 6:103-108 dim
 6:118-118 dim
-7:1-1 bold
-7:2-2 dim
-7:8-8 bold
 7:21-21 bold
 7:22-39 dim
 7:41-59 dim
@@ -180,9 +178,9 @@
 7:105-108 dim
 7:110-112 dim
 7:114-118 dim
-8:3-3 reversed
-8:4-5 bold | reversed
-8:6-6 reversed
+8:1-1 bold
+8:2-2 dim
+8:8-8 bold
 8:21-21 bold
 9:21-21 bold
 9:41-42 dim
@@ -203,7 +201,9 @@
 9:97-112 dim
 9:114-115 dim
 9:117-118 dim
-10:2-2 dim
+10:3-3 reversed
+10:4-5 bold | reversed
+10:6-6 reversed
 10:21-21 bold
 10:41-41 dim
 10:43-48 dim
@@ -239,6 +239,7 @@
 11:97-101 dim
 11:103-108 dim
 11:118-118 dim
+12:2-2 dim
 12:21-21 bold
 12:41-59 dim
 12:61-61 dim
@@ -253,12 +254,7 @@
 12:105-108 dim
 12:110-112 dim
 12:114-118 dim
-13:2-2 dim
-13:9-9 bold
 13:21-21 bold
-14:4-5 dim
-14:7-10 dim
-14:12-16 dim
 14:21-21 bold
 14:41-42 dim
 14:44-44 dim
@@ -274,6 +270,8 @@
 14:75-81 dim
 14:83-84 dim
 14:86-87 dim
+15:2-2 dim
+15:9-9 bold
 15:21-21 bold
 15:41-41 dim
 15:43-46 dim
@@ -299,6 +297,9 @@
 16:72-78 dim
 16:80-85 dim
 16:87-87 dim
+17:4-5 dim
+17:7-10 dim
+17:12-16 dim
 17:21-21 bold
 17:41-59 dim
 17:61-61 dim

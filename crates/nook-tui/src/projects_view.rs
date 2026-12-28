@@ -1,5 +1,9 @@
 //! Drawing the list of projects.
 
+use std::ops::Range;
+use std::time::SystemTime;
+
+use nook_client::clock::Now;
 use ratatui::crossterm::event::KeyCode;
 use ratatui::layout::Rect;
 use ratatui::style::Modifier;
@@ -7,7 +11,7 @@ use ratatui::style::Modifier;
 use crate::app::{App, Group, Link};
 use crate::canvas::Canvas;
 use crate::machine::Machine;
-use crate::parts::{Button, columns, scrolled};
+use crate::parts::{Button, columns};
 use crate::project_group::{Entry, EntryRow};
 use crate::projects::LIST_WIDTH;
 use crate::retry_stop;
@@ -21,7 +25,7 @@ use crate::view::more;
 /// and an empty one.
 const ABOVE_PROJECTS: u16 = 3;
 
-/// The rows that a project takes, and the empty one after them.
+/// The rows that a project takes, without the empty one after them. A stopped one has another.
 const PROJECT_ROWS: u16 = 2;
 
 /// Where the number, and the name and the counts of a project begin.
@@ -75,21 +79,34 @@ pub(crate) fn buttons(app: &App) -> Vec<Button> {
     all
 }
 
-/// How many projects are shown, and from which one, so that the shown project is
-/// among them. `room` is the number of rows for projects.
-fn window(total: usize, room: usize, shown: usize, scroll: usize) -> (usize, usize) {
-    if total == 0 {
-        return (0, 0);
+/// Which projects are shown, at least one of them, so that the `shown` one is among them. Each
+/// takes so many rows as `heights` has for it, and `room` is the number of rows for all. The list
+/// moves as little as it can from `scroll`.
+fn window(heights: &[u16], room: u16, shown: usize, scroll: usize) -> Range<usize> {
+    let rows = |of: Range<usize>| heights[of].iter().map(|height| height + 1).sum::<u16>();
+    // The last one needs no empty row after it.
+    if rows(0..heights.len()) <= room + 1 {
+        return 0..heights.len();
     }
-    // Each project takes three rows, but the last one needs no empty row after it.
-    let visible = if total <= (room + 1) / 3 {
-        total
-    } else {
-        // The row that says how many are not shown takes one.
-        (room / 3).max(1)
-    };
-    let first = scrolled(scroll, Some(shown..=shown), visible, total);
-    (first, visible)
+    // Otherwise that row says how many are not shown.
+    let fits = |of: Range<usize>| rows(of) <= room;
+    let first_before = |end: usize| (0..end).find(|&first| fits(first..end)).unwrap_or(end - 1);
+    let first = scroll
+        .min(first_before(heights.len()))
+        .max(first_before(shown + 1))
+        .min(shown);
+    let mut ends = first + 1..=heights.len();
+    let end = ends.rfind(|&end| fits(first..end)).unwrap_or(first + 1);
+    first..end
+}
+
+/// Since when the project of `entry` is stopped, if it is one and is stopped.
+fn stopped(app: &App, entry: &Entry) -> Option<SystemTime> {
+    match entry {
+        Entry::Project(name) => Some(app.spaces.by_project(name)?.live.stop()?.at),
+        // Its projects say it.
+        Entry::Group(_) => None,
+    }
 }
 
 /// Draws the list in the rows of `area` between the first and the last one.
@@ -130,34 +147,31 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, area: Rect) {
     }
     ui.put(above.row(1), "Projects", theme.bold(Hue::Mauve));
 
-    let room = usize::from(list.height);
     let rows = app.spaces.rows();
-    let total = rows.len();
     let shown = app.spaces.shown_entry();
     let shown_at = rows.iter().position(|row| row.entry == shown);
     let scroll = app.projects.scroll;
-    let (first, visible) = window(total, room, shown_at.unwrap_or(0), scroll);
-    app.projects.scroll = first;
+    let height = |row: &EntryRow| PROJECT_ROWS + u16::from(stopped(app, &row.entry).is_some());
+    let heights: Vec<u16> = rows.iter().map(height).collect();
+    let visible = window(&heights, list.height, shown_at.unwrap_or(0), scroll);
+    app.projects.scroll = visible.start;
     let mut ui = ui.within(list);
     let mut y = list.y;
     // The projects of the group that is shown are lit with it.
     let is_lit = |row: &EntryRow| {
         row.entry == shown || row.is_member && app.spaces.shown_group_has(&row.entry)
     };
-    for (at, entry) in rows.iter().enumerate().skip(first).take(visible) {
-        let row = Rect {
-            y,
-            height: PROJECT_ROWS,
-            ..list
-        };
+    for at in visible.clone() {
+        let (entry, height) = (&rows[at], heights[at]);
+        let row = Rect { y, height, ..list };
         let does = Does::Show(entry.entry.clone());
         ui.hits.push((row.intersection(list), does));
         let is_shown = is_lit(entry);
         ui.row_ground(row, is_shown);
-        let goes_on = is_shown && at + 1 < first + visible && is_lit(&rows[at + 1]);
+        let goes_on = is_shown && at + 1 < visible.end && is_lit(&rows[at + 1]);
         if goes_on {
             let gap = Rect {
-                y: y + PROJECT_ROWS,
+                y: y + height,
                 height: 1,
                 ..list
             };
@@ -169,21 +183,25 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, area: Rect) {
             } else {
                 theme.fg(Hue::Dim)
             };
-            for y in y..y + PROJECT_ROWS + u16::from(goes_on) {
+            for y in y..y + height + u16::from(goes_on) {
                 ui.canvas.put(list.x, y, "▌", bar);
             }
         }
         draw_entry(app, &mut ui, row, entry, is_shown);
-        y += PROJECT_ROWS + 1;
+        y += height + 1;
     }
-    if visible < total {
+    // A single project can need every row for itself, and what it says matters more.
+    let has_room = y <= list.bottom();
+    if visible.len() < rows.len() && has_room {
         let mut hint = list.take_bottom(1);
         hint.take_left(NUMBER_AT);
-        ui.put(hint, &more(first, total - first - visible), dim);
+        let below = rows.len() - visible.end;
+        ui.put(hint, &more(visible.start, below), dim);
     }
 }
 
-/// The two rows of a project or a group in `row`.
+/// The rows of a project or a group in `row`: its name, since when it is stopped if it is, and its
+/// counts.
 fn draw_entry(app: &App, ui: &mut Ui<'_>, row: Rect, entry: &EntryRow, is_shown: bool) {
     let theme = ui.theme();
     let spaces = app.spaces.spaces_of(&entry.entry);
@@ -260,9 +278,21 @@ fn draw_entry(app: &App, ui: &mut Ui<'_>, row: Rect, entry: &EntryRow, is_shown:
     }
     // A number of a member is wide, so that its counts would touch the rule.
     let free = u16::from(entry.is_member);
+    if let Some(at) = stopped(app, &entry.entry) {
+        let now = Now {
+            at: app.clock,
+            zone: &app.zone,
+        };
+        let since = now.roughly(at).unwrap_or_default();
+        let said = format!("stopped {since}");
+        // The day of a member is a column wider than its counts may be.
+        let last = row.right().saturating_sub(columns(&said) + free);
+        let x = last.min(x + name_at);
+        ui.canvas.put(x, y + 1, &said, theme.fg(Hue::Yellow));
+    }
     let area = Rect {
         x: x + name_at,
-        y: y + 1,
+        y: row.bottom().saturating_sub(1),
         width: row.width.saturating_sub(name_at + free),
         height: 1,
     };
@@ -345,3 +375,6 @@ fn mark(group: Group) -> &'static str {
         Group::Ready => "✓",
     }
 }
+
+#[cfg(test)]
+mod tests;

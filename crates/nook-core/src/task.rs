@@ -19,6 +19,7 @@ use serde::{Deserialize, Serialize};
 use crate::Error;
 use crate::account::AccountId;
 use crate::activity::Activity;
+use crate::by_hand::ByHand;
 use crate::dependency::{Blocker, Holder};
 use crate::earlier::Earlier;
 use crate::event::{
@@ -375,6 +376,10 @@ pub struct Task {
     /// The commit with the changes of the task, or `None` as long as there is none
     /// and if nothing changed.
     pub commit: Option<String>,
+    /// What its branch has besides what Nook recorded, if the task has ended and Nook found
+    /// something.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub by_hand: Option<Box<ByHand>>,
     /// The pull request that Nook opened for the task, if it did.
     pub pull_request: Option<PullRequest>,
     /// What GitHub said about that pull request last, if it was asked already.
@@ -623,6 +628,7 @@ pub(crate) mod samples {
             previous_state: None,
             before_resume: None,
             commit: None,
+            by_hand: None,
             pull_request: None,
             pull_request_status: None,
             pull_request_unreachable: None,

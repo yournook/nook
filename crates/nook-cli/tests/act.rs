@@ -5,7 +5,7 @@ mod common;
 
 use std::process::{Command, Output};
 
-use common::{LONG, StopDaemon};
+use common::{LONG, StopDaemon, is_about_the_branch};
 use nook_core::event::Event;
 use nook_core::note::FORM;
 use nook_core::paths::NookDir;
@@ -82,7 +82,8 @@ impl Fixture {
         let store = EventStore::open(&nook, &project).expect("the store should open");
         let id = TaskId::new(id).expect("the ID is valid");
         let events = store.events(id).expect("the events should be read");
-        events.into_iter().map(|recorded| recorded.event).collect()
+        let events = events.into_iter().map(|recorded| recorded.event);
+        events.filter(|event| !is_about_the_branch(event)).collect()
     }
 
     /// Waits until the task came into `state` for the time `count`.

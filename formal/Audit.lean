@@ -11,7 +11,8 @@ open Lean
 /-- The theorems of the four rules of a task, of the five rules of a project, of the order in which
 its tasks start, of tasks that run again, and of cleaning. -/
 def rules : List Name :=
-  [`Nook.passed_in_three_ways, `Nook.not_created_passed, `Nook.began_passed_by_talk_fix_or_update,
+  [`Nook.passed_in_three_ways, `Nook.not_created_passed,
+    `Nook.began_passed_by_talk_fix_update_or_recheck,
     `Nook.failed_or_error_needs_verdict, `Nook.new_needs_verdict,
     `Nook.cleaned_and_merged_stay, `Nook.dropped_stays_until_person,
     `Nook.needsReview_stays_until_person_or_merge,
@@ -30,7 +31,7 @@ def rules : List Name :=
     `Nook.failed_task_is_retried, `Nook.going_on_is_no_retry, `Nook.interrupted_task_goes_on,
     `Nook.reviewed_and_passed_wait_for_person,
     `Nook.no_retry_while_stopped, `Nook.no_retry_until_allowed,
-    `Nook.queued_retry_waits_for_person,
+    `Nook.queued_retry_waits_for_person, `Nook.queued_retry_gives_way,
     `Nook.resumed_needs_verdict, `Nook.resumes_from, `Nook.resumed_can_pass,
     `Nook.gone_conversation_asks, `Nook.gone_conversation_can_be_retried,
     `Nook.removed_belongs_to_nobody, `Nook.removable_states]

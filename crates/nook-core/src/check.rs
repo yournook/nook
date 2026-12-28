@@ -58,6 +58,8 @@ use tokio::process::Command;
 use tokio::task::spawn_blocking;
 
 use crate::Error;
+use crate::branch::ensure_at;
+use crate::by_hand;
 use crate::config::{self, LoadedConfig, OnFail};
 use crate::environment::{CheckVariables, Environment};
 use crate::error::{describe, describe_exit, describe_exit_code};
@@ -234,14 +236,22 @@ pub async fn run(
     let checks = planned.collect();
     store.record_checks_planned(id, ChecksPlanned { checks })?;
     let mut cancel = pin!(lasting(cancel));
-    let checks = match run_all(supervisor, store, &run, &gates, cancel.as_mut()).await {
-        Ok(ended) => ended,
+    let ran = run_all(supervisor, store, &run, &gates, cancel.as_mut()).await;
+    // It is recorded before anybody can see that the task ends.
+    let left = by_hand::left::look(store, run.git.common_dir(), id);
+    let checks = match ran {
+        Ok(ended) => {
+            // If the daemon is gone meanwhile, the next one runs the checks again.
+            left.record(store).await;
+            ended
+        }
         Err((trigger, reason)) => {
             let ends = end(trigger, reason)?;
             settle(supervisor, store, id, &ends, cancel).await;
             // What follows can take longer than the daemon has if it stops. The next one would run
             // the checks again although somebody stopped them.
             store.keep_end(id, &ends);
+            left.record(store).await;
             // Before the task ends, so that nobody sees it ended and its project not yet stopped.
             let noted = changed_refs.await;
             let noted = noted.and_then(|changed| refs::note(store, id, changed));
@@ -292,7 +302,33 @@ pub async fn run(
         let reason = format!("checks failed: {}", failures.join(", "));
         (Trigger::CheckFailed, reason)
     };
+    // Last, because every verdict is one about the commit, and each step before takes its time.
+    if let Err(error) = ensure_still_at(&run).await {
+        let found = if failures.is_empty() {
+            "no gate failed"
+        } else {
+            &reason
+        };
+        let reason = format!("{found}, but {}", describe(&error));
+        let ends = StateChanged {
+            // Somebody came in between, so the run says nothing about what is outside of the task.
+            run_end: None,
+            ..end(Trigger::CheckNotStarted, reason)?
+        };
+        settle(supervisor, store, id, &ends, cancel).await;
+        return store.change_state(id, ends);
+    }
     store.change_state(id, end(trigger, reason)?)
+}
+
+/// Fails unless the branch still has the commit that was checked: somebody can have committed since
+/// the last gate began.
+async fn ensure_still_at(run: &CheckRun<'_>) -> Result<(), Error> {
+    let (git, id, branch) = (run.git.clone(), run.task.id, run.task.branch.clone());
+    let commit = run.commit.to_owned();
+    spawn_blocking(move || ensure_at(git.common_dir(), id, &branch, &commit, "judged"))
+        .await
+        .expect("reading the branch does not panic")
 }
 
 /// Reads the tests of the changed files from Git.

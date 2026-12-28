@@ -1,6 +1,7 @@
 //! `nook task`: manage the tasks of a project.
 
 pub mod behind;
+mod by_hand;
 pub mod change;
 pub mod fix;
 pub mod history;
@@ -130,7 +131,7 @@ pub enum TaskCommand {
         /// The ID of the task to stop.
         task_id: TaskId,
     },
-    /// Run the checks of a task again on the commit that was checked.
+    /// Run the checks of a task again, also on commits that you added to its branch.
     ///
     /// The agent does not run again. Nook reads `nook.toml` and
     /// `~/.nook/nook.toml` again, except for `[worktree]`, which the worktree
@@ -143,10 +144,17 @@ pub enum TaskCommand {
     /// you: running checks until they pass would hide a flaky test. `nook status`
     /// shows the signal, and the logs of every run stay.
     ///
+    /// If you committed something in the worktree of the task since, the checks run
+    /// on that, and it becomes the commit of the task. The command names the commits
+    /// first. It asks if the branch does not have the commit anymore that was checked,
+    /// or if Nook cannot tell that a person made the new ones. What you decided about
+    /// the task before does not count for them.
+    ///
     /// Only a task that needs review, failed, or ended in an error is rechecked,
-    /// and not one that you rejected. It is refused, and nothing changes, if it
-    /// has no recorded commit, if its branch is gone or points to another commit,
-    /// if its worktree is gone or has changes, or if no slot is free. A recheck
+    /// and not one that you rejected. With new commits, it can also have passed or be
+    /// rejected. It is refused, and nothing changes, if it has no recorded commit, if
+    /// its branch is gone or is not checked out in its worktree, if its worktree is
+    /// gone or has changes that are not committed, or if no slot is free. A recheck
     /// never waits in the queue.
     ///
     /// A gate that reached its limit in the last run can get more time with
@@ -168,6 +176,9 @@ pub enum TaskCommand {
         /// twice its last one. Implies `--more-time`. Can be given more than once.
         #[arg(long = "limit", value_name = "GATE=LIMIT", value_parser = gate_limit)]
         limits: Vec<GateLimit>,
+        /// Do not ask before new commits are taken over.
+        #[arg(long)]
+        yes: bool,
     },
     /// Bring the present commits of the earlier tasks into a task, and check it again.
     ///
@@ -320,7 +331,8 @@ pub fn run(daemon: &Address, command: TaskCommand) -> anyhow::Result<()> {
             task_id,
             more_time,
             limits,
-        } => return recheck(&mut here, task_id, more_time, limits),
+            yes,
+        } => return recheck(&mut here, task_id, more_time, limits, yes),
         TaskCommand::Update { task_id } => return update(&mut here, task_id),
         TaskCommand::Retry {
             task_id: id,
@@ -539,15 +551,25 @@ fn update(here: &mut Here, id: TaskId) -> anyhow::Result<()> {
 /// Runs the checks of the task `id` again and says so, without waiting for them.
 ///
 /// With `more_time` or `limits`, only the gates that did not finish run again, each
-/// with the limit in `limits` or else with twice its last one.
+/// with the limit in `limits` or else with twice its last one. If the branch has new commits, the
+/// checks run on those, and the user is asked first unless they said `yes` or made all of them.
 fn recheck(
     here: &mut Here,
     id: TaskId,
     more_time: bool,
     limits: Vec<GateLimit>,
+    yes: bool,
 ) -> anyhow::Result<()> {
+    let details = here.details(id)?;
+    let found = details.task.by_hand.as_ref();
+    if let Some(found) = found
+        && !by_hand::agrees(found, yes)?
+    {
+        println!("changed nothing");
+        return Ok(());
+    }
+    let seen = found.map(|found| found.commit.clone());
     let more_time = if more_time || !limits.is_empty() {
-        let details = here.details(id)?;
         let given = with_more_time(id, details.did_not_finish(), limits)?;
         Some(given)
     } else {
@@ -557,6 +579,7 @@ fn recheck(
         project: here.name(),
         task: id,
         more_time: more_time.clone().unwrap_or_default(),
+        seen,
     })?;
     match more_time {
         Some(given) => {

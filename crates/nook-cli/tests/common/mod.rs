@@ -15,9 +15,10 @@ use std::time::{Duration, Instant};
 
 use nook_client::Attempt;
 use nook_core::daemon::LockHolder;
+use nook_core::event::Event;
 use nook_core::paths::NookDir;
 use nook_core::project::ProjectName;
-use nook_core::protocol::{ErrorCode, Response};
+use nook_core::protocol::{ErrorCode, Request, Response};
 use nook_core::task::TaskId;
 use nook_test_support::{TempHome, TestRepo, wait_until};
 use rustix::process::{Pid, Signal, kill_process, test_kill_process};
@@ -48,6 +49,13 @@ pub fn succeed(output: &Output) -> String {
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(output.status.success(), "{stderr}");
     String::from_utf8_lossy(&output.stdout).into_owned()
+}
+
+/// Whether the daemon records `event` when it likes, after a run has ended: where the branch is, and
+/// what somebody added to it. A test that compares the events before and after something leaves these
+/// out.
+pub fn is_about_the_branch(event: &Event) -> bool {
+    matches!(event, Event::BranchLeft(_) | Event::CommitsFound(_))
 }
 
 /// What `nook status <id> --json` printed, but for what the worktree takes on the disk. The daemon
@@ -85,6 +93,22 @@ pub fn wait_for_details(
             Err(details)
         }
     })
+}
+
+/// Waits until the daemon has recorded all about the last run of task `id`. What somebody commits
+/// after that is by a person.
+#[track_caller]
+pub fn wait_until_over(home: &TempHome, id: u64) {
+    let connection = nook_client::attempt(NookDir::new(home.nook_dir()));
+    let Ok(Attempt::Ready(mut connection)) = connection else {
+        panic!("the daemon should answer");
+    };
+    let wait = Request::Wait {
+        project: project(),
+        task: task_id(id),
+    };
+    let ended = connection.request(&wait);
+    assert!(matches!(ended, Ok(Response::Task { .. })), "{ended:?}");
 }
 
 /// What the daemon that runs says about task `id`, or `None` if it does not say it.

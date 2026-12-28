@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::Error;
-use crate::event::{BuiltOn, Event};
+use crate::event::{BuiltOn, CommitsFound, Event};
 use crate::store::EventStore;
 use crate::task::TaskId;
 
@@ -43,16 +43,18 @@ pub struct FileChange {
 impl EventStore {
     /// Records what a run of a task came to, all or nothing, because a daemon that starts after a
     /// crash checks it as it is: the earlier changes that the branch has now, if they are others,
-    /// the commit, and its changes.
+    /// the commit, what was `found` about the commits by hand that it has, if that is new, and its
+    /// changes.
     pub(crate) fn record_result(
         &mut self,
         id: TaskId,
         taken: Option<BuiltOn>,
-        commit: &CommitRecorded,
+        (commit, found): (&CommitRecorded, Option<CommitsFound>),
         summary: &DiffSummary,
     ) -> Result<(), Error> {
         let mut events: Vec<Event> = taken.map(Event::ChangesTaken).into_iter().collect();
         events.push(Event::CommitRecorded(commit.clone()));
+        events.extend(found.map(Event::CommitsFound));
         events.push(Event::DiffSummaryRecorded(summary.clone()));
         self.record_if(id, events, |_| true)
     }

@@ -89,6 +89,7 @@ pub(crate) mod samples {
         Task {
             id: TaskId::new(7).unwrap(),
             branch: "nook/7".to_owned(),
+            by_hand: Some(Box::new(crate::by_hand::samples::sample_by_hand())),
             worktree: "/n/worktrees/app/nook-7".into(),
             state: TaskState::Verifying,
             reason: "the agent exited".to_owned(),

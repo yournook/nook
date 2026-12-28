@@ -165,7 +165,7 @@ fn a_text_for_a_run_that_a_comment_asked_for_is_refused_with_that_reason() {
 #[test]
 fn a_text_that_comes_too_late_is_refused_with_what_to_do() {
     let unstarted = || Some(Expected::Unstarted(Some("a".to_owned())));
-    for (task, expects, why) in [
+    for (task, expects, why) in vec![
         (
             task(TaskState::Preparing),
             unstarted(),

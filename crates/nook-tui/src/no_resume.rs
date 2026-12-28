@@ -23,6 +23,9 @@ pub(crate) fn says(overview: &Task, now: Now<'_>) -> Vec<String> {
             format!("Nook would resume it by itself{}.", at(next.at, now))
         }
         Some(_) => "The limit is over, so it resumes as soon as it can.".to_owned(),
+        None if { overview.by_hand.as_ref() }.is_some_and(|found| found.after_run) => {
+            "The new commits in its branch put that off for now.".to_owned()
+        }
         None => "Nook could not resume it yet, and keeps trying.".to_owned(),
     };
     let then = "It waits for you then. t resumes it at any time.";

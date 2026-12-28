@@ -39,6 +39,7 @@ fn the_details_name_a_priority_that_is_not_normal_or_was_taken_over() {
             activity: None,
             starts: Box::default(),
             from_file: None,
+            by_hand: None,
         };
         let [(name, said), ..] = facts(&task, UNIX_EPOCH);
         assert_eq!(name, "priority");
@@ -82,6 +83,7 @@ fn a_task_whose_pull_request_was_closed_says_so_wherever_it_says_when_it_starts(
         activity: None,
         starts: Box::default(),
         from_file: None,
+        by_hand: None,
     };
     let (rule, person) = (
         "a rule may drop the task",
@@ -168,6 +170,7 @@ fn a_retry_that_is_held_back_says_so_wherever_it_says_when_it_starts() {
             ..StartReport::default()
         }),
         from_file: None,
+        by_hand: None,
     };
     let stop = Some(RetryStop {
         task: id(2),
@@ -230,6 +233,7 @@ fn a_task_says_how_to_end_the_wait_for_what_nobody_does() {
         activity: None,
         starts: Box::default(),
         from_file: None,
+        by_hand: None,
     };
     let task = waiting(
         &[1, 2],

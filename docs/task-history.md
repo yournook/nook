@@ -34,10 +34,10 @@ With `--json`, the command prints [the same entries as JSON](status-json/history
 | `↻ went on` | The agent went on in its conversation, `by you` or because the limit is over. Or a task goes on whose earlier tasks conflicted. |
 | `↻ fixing` | You let the agent fix what is named there. |
 | `↻ talked` | You started a conversation about the task. |
-| `↻ rechecked` | Only the gates ran again: `by you`, or because the daemon had stopped while they ran. |
+| `↻ rechecked` | Only the gates ran again: `by you`, with [the commits that they took over](terminal-ui/by-hand.md) if there were some, or because the daemon had stopped while they ran. |
 | `↻ updated` | The task got newer changes of the tasks that it needs, and its gates ran again. |
 | `↻ began anew` | The agent could not go on in its conversation, so it began a new one in the same run. |
-| `= as before` | The run changed nothing, or its agent did not start. The task is what it was before that run. |
+| `= as before` | The run changed nothing, or its agent did not start, for example because somebody had committed before an automatic retry. The task is what it was before that run. |
 | `✓ gates passed` | There is at least one gate, and all of them passed. The task can still need a review, for example because it deleted a test. `nook status` says why. |
 | `! to review` | You have to look at the task, and not every gate passed, or it has none. |
 | `✓ approved`, `✗ rejected` | You decided, with your reason. |

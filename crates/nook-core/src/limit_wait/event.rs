@@ -16,10 +16,10 @@ pub struct ResumeDeclined {}
 
 impl Task {
     /// Whether a person can say that Nook does not resume the task by itself: it waits for the end
-    /// of a limit, or that is over and the start failed.
+    /// of a limit, or that is over and the start failed or new commits put it off.
     #[must_use]
     pub fn can_decline_resume(&self) -> bool {
-        self.planned_start()
+        self.start_without_commits()
             .is_some_and(|next| next.why == StartReason::LimitOver)
     }
 

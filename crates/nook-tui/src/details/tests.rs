@@ -12,7 +12,7 @@ use nook_core::issue::known::IssueRef;
 use nook_core::limit::GateLimit;
 use nook_core::note::{LastMessage, NOTE_LEFT};
 use nook_core::pull_request::{PullRequestCheckOutcome, PullRequestState, ReviewVerdict};
-use nook_core::status::{AgentReport, CheckReport, StepLog, TaskDetails, UnfinishedState};
+use nook_core::status::{AgentReport, CheckReport, StepLog, UnfinishedState};
 use nook_core::task::{Task, TaskId, TaskState};
 use ratatui::crossterm::event::{Event, KeyCode, MouseEventKind};
 
@@ -777,7 +777,7 @@ fn a_log_is_followed_while_its_step_runs_until_the_user_scrolls_up() {
 
     // The end of the step changes what is wanted, but not the place.
     let reading = app.wanted().unwrap().reading;
-    let ended: TaskDetails = running(true).details;
+    let ended = running(true).details;
     give_results(
         &mut app,
         Results {

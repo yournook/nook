@@ -457,6 +457,7 @@ fn write_pictures() {
                 limit_wait_screens(scheme, size),
                 pulled_screens(scheme, size),
                 made_screens(scheme, size),
+                by_hand_screens(scheme, size),
                 new_project_screens(scheme, size),
                 note_screens(scheme, size),
                 operations_screens(scheme, size),

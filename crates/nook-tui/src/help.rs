@@ -216,7 +216,7 @@ const DECISIONS: Page = Page {
         colored("f fix", "The agent fixes what is wrong.", Hue::Blue),
         colored("t resume", "The agent goes on and remembers.", Hue::Blue),
         colored("T retry", "It starts over, on the same files.", Hue::Blue),
-        colored("c recheck", "Only the gates run again.", Hue::Blue),
+        colored("c recheck", "Gates only, also on your commits.", Hue::Blue),
         colored("C change", "Its priority and earlier tasks.", Hue::Blue),
         colored(
             "E edit, add",

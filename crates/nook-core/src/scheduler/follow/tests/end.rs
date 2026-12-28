@@ -1,5 +1,6 @@
 //! Tests of merging and closing the pull request of a task once the user has confirmed it.
 
+use nook_test_support::git;
 use serde_json::json;
 use strum::VariantArray as _;
 
@@ -110,6 +111,69 @@ async fn the_plan_has_only_what_the_repository_allows() {
     fixture.github.allow_merges([false; 3], "MERGE");
     let error = fixture.plan_merge().await.unwrap_err();
     assert!(matches!(error, Error::GitHub { .. }), "{error}");
+}
+
+/// Nobody could take the commit over after the merge, because that closes the task.
+#[tokio::test]
+async fn nothing_is_merged_while_the_branch_has_a_commit_of_a_person_or_cannot_be_read() {
+    let fixture = Fixture::ready_to_merge().await;
+    let target = fixture.plan_merge().await.unwrap().target;
+    let method = MergeMethod::Merge;
+    let worktree = fixture.details().await.worktree;
+    fs::write(worktree.join("more"), "x").unwrap();
+    let git = |args: &[&str]| git(&worktree, args);
+    git(&["add", "more"]);
+    git(&["commit", "--quiet", "-m", "Correct it"]);
+    let lacks = "the branch has 1 commit by you that is not in pull request #1; let the gates run \
+                 on it with c, or undo it";
+    // No round has looked since.
+    let error = fixture.confirm(target.clone(), method).await.unwrap_err();
+    assert_eq!(error.to_string(), lacks);
+    let error = fixture.plan_merge().await.unwrap_err();
+    assert_eq!(error.to_string(), lacks);
+
+    git(&["reset", "--quiet", "--hard", "HEAD~1"]);
+    fixture.plan_merge().await.unwrap();
+    // The branch names an object that is not there.
+    let place = fixture.repo.path().join(".git/refs/heads/nook/1");
+    let good = fs::read_to_string(&place).unwrap();
+    fs::write(&place, format!("{}\n", "1".repeat(40))).unwrap();
+    let unknown = "pull request #1 is not merged, because Nook cannot tell whether the branch has \
+                   commits that are not in it";
+    for refused in [
+        fixture.plan_merge().await.unwrap_err(),
+        fixture.confirm(target.clone(), method).await.unwrap_err(),
+    ] {
+        assert!(refused.to_string().starts_with(unknown), "{refused}");
+    }
+    assert_eq!(fixture.github.merges(), Vec::<serde_json::Value>::new());
+
+    fs::write(&place, good).unwrap();
+    let merged = fixture.confirm(target, method).await.unwrap();
+    assert_eq!(merged.state, TaskState::Merged);
+}
+
+/// The settings name the base branch. Whether there are new commits does not depend on that.
+#[tokio::test]
+async fn settings_that_are_not_valid_keep_only_a_branch_with_new_commits_from_being_merged() {
+    let fixture = Fixture::ready_to_merge().await;
+    fixture.repo.write_nook_toml("no = 'project\n");
+    fixture.repo.commit("a typo");
+    let target = fixture.plan_merge().await.unwrap().target;
+
+    let worktree = fixture.details().await.worktree;
+    git(
+        &worktree,
+        &["commit", "--quiet", "--allow-empty", "-m", "Correct it"],
+    );
+    let refused = fixture.plan_merge().await.unwrap_err();
+    let says = "the branch has 1 newer commit that is not in pull request #1";
+    assert!(refused.to_string().contains(says), "{refused}");
+
+    git(&worktree, &["reset", "--quiet", "--hard", "HEAD~1"]);
+    // Closing the task needs the settings, and is tried again.
+    fixture.confirm(target, MergeMethod::Merge).await.unwrap();
+    assert_eq!(fixture.github.merges().len(), 1);
 }
 
 #[tokio::test]

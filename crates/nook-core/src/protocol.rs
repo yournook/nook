@@ -373,6 +373,11 @@ pub enum Request {
         /// run again, and the others keep theirs.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         more_time: Vec<GateLimit>,
+        /// The commit of the branch that the client showed, if Nook found that it is not the
+        /// recorded one. The checks then run on that. The recheck is refused if the branch is
+        /// somewhere else.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        seen: Option<String>,
     },
     /// Brings the last changes of the earlier tasks into the branch of a task that started
     /// from them, runs its checks again, and returns at once. It answers

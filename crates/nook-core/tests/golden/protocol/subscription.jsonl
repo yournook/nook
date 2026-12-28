@@ -158,6 +158,27 @@
       },
       "checks_passed": false,
       "commit": "c0ffee",
+      "by_hand": {
+        "commit": "ba5eba11",
+        "commits": [
+          {
+            "hash": "ba5eba11",
+            "author": "Ada",
+            "subject": "Correct the name",
+            "by": "person"
+          }
+        ],
+        "count": 1,
+        "from_base": true,
+        "lost": [
+          {
+            "hash": "c0ffee",
+            "author": "Ada",
+            "subject": "Add the name"
+          }
+        ],
+        "after_run": true
+      },
       "pull_request": {
         "number": 40,
         "url": "https://github.com/yournook/app/pull/40",
@@ -338,7 +359,8 @@
           "failed_twice": [
             "test"
           ],
-          "changed_settings": true
+          "changed_settings": true,
+          "by_hand": true
         },
         "before": {
           "failure": "agent",
@@ -521,6 +543,27 @@
       },
       "checks_passed": false,
       "commit": "c0ffee",
+      "by_hand": {
+        "commit": "ba5eba11",
+        "commits": [
+          {
+            "hash": "ba5eba11",
+            "author": "Ada",
+            "subject": "Correct the name",
+            "by": "person"
+          }
+        ],
+        "count": 1,
+        "from_base": true,
+        "lost": [
+          {
+            "hash": "c0ffee",
+            "author": "Ada",
+            "subject": "Add the name"
+          }
+        ],
+        "after_run": true
+      },
       "pull_request": {
         "number": 40,
         "url": "https://github.com/yournook/app/pull/40",
@@ -700,7 +743,8 @@
           "failed_twice": [
             "test"
           ],
-          "changed_settings": true
+          "changed_settings": true,
+          "by_hand": true
         },
         "before": {
           "failure": "agent",

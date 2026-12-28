@@ -6,11 +6,12 @@
 //! Only a start of the computer ends whatever it was. Each step records the boot in which it
 //! starts, so the records say in which one it left something.
 
+use super::stop::Owner;
 use crate::Error;
 use crate::event::{Event, LeftProcess};
 use crate::recovery::boot_id;
 use crate::store::EventStore;
-use crate::task::TaskId;
+use crate::task::{Task, TaskId};
 
 #[derive(Debug, Default)]
 pub(crate) struct RecordedLeft {
@@ -61,6 +62,24 @@ impl RecordedLeft {
             return Ok(None);
         }
         Ok(Some(this_boot()?).filter(|this| self.is_unknown_in(this)))
+    }
+
+    /// Whether something of this may still run. It was left by the steps of `task`.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the boot ID or the list of what runs cannot be read.
+    pub(crate) async fn may_still_run(self, task: &Task) -> Result<bool, Error> {
+        if self.processes.is_empty() && self.unknown_in.is_empty() {
+            return Ok(false);
+        }
+        if self.unknown_in_this_boot()?.is_some() {
+            return Ok(true);
+        }
+        // Where a process works does not matter here.
+        let (whose, dir) = (task.id.into(), &task.worktree);
+        let runs = Owner::new(whose, dir, dir, self.processes).has_any().await;
+        runs.map_err(|error| Error::failed("could not list what runs", error))
     }
 
     fn is_unknown_in(&self, this: &str) -> bool {

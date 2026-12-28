@@ -97,8 +97,16 @@ impl Task {
     /// keeps trying, because the reason can go away, such as a mistake in a `nook.toml`.
     ///
     /// There is none after a rule about the closed pull request asked for a drop that was refused: a
-    /// person has to decide then, and the worktree may be half gone.
+    /// person has to decide then, and the worktree may be half gone. There is none either while the
+    /// branch has commits from after the run, because a person works on the task.
     pub(crate) fn planned_start(&self) -> Option<NextStart> {
+        let is_put_off = { self.by_hand.as_ref() }.is_some_and(|found| found.after_run);
+        self.start_without_commits().filter(|_| !is_put_off)
+    }
+
+    /// Like [`planned_start`](Self::planned_start), but also while new commits put the start off. It
+    /// is planned again once they are gone.
+    pub(crate) fn start_without_commits(&self) -> Option<NextStart> {
         if { self.closing.as_ref() }.is_some_and(|closing| closing.was_refused()) {
             return None;
         }
@@ -106,6 +114,11 @@ impl Task {
         // is never more than one of them.
         let resume = { self.limit_wait.next() }.filter(|_| !self.retries.changed_settings());
         self.retries.next(self.state_since).or(resume)
+    }
+
+    /// Whether Nook began the last run of the task by itself, and no person has taken that over.
+    pub(crate) fn is_begun_by_nook(&self) -> bool {
+        self.retries.began_last() || self.limit_wait.began_by_itself()
     }
 
     /// Why Nook let the task wait for its start, if it did so by itself and the task still waits.

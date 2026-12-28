@@ -2,9 +2,14 @@
 //! Each says in [`Again`] what it asks for, and [`Scheduler::run_again`] does the rest. A retry and a
 //! resume can also take over [a run that waits already](super::retry_stop).
 
-use super::Scheduler;
+use std::path::{Path, PathBuf};
+
+use super::by_hand::{Look, log};
+use super::{Running, Scheduler, Short};
 use crate::Error;
 use crate::branch::ensure_at;
+use crate::by_hand::{self, ByHand};
+use crate::commit::Comparison;
 use crate::config::{Config, LoadedConfig, load_project};
 use crate::event::{Event, Retry, StateChanged, TakenConversation, Update};
 use crate::hold::although;
@@ -62,6 +67,21 @@ pub(super) enum Runs {
     /// The checks, on the commit that this makes of the one that was checked. Refused like a
     /// recheck.
     Update(Update),
+    /// The checks, on the commit that the branch has instead of the recorded one. Refused like a
+    /// recheck.
+    TakeOver(ByHand),
+}
+
+impl Runs {
+    /// What was asked of the agent, or `None` if only gates run.
+    fn agent(&self) -> Option<&Retry> {
+        match self {
+            Self::Agent(retry, ..) | Self::HeldRetry(retry, _) | Self::Conversation(retry) => {
+                Some(retry)
+            }
+            Self::Checks(_) | Self::Update(_) | Self::TakeOver(_) => None,
+        }
+    }
 }
 
 impl Scheduler {
@@ -109,7 +129,12 @@ impl Scheduler {
     /// waits for the earlier run. If not, it looks at what that left.
     ///
     /// `ask` is called while `running` is locked, so it must not wait for the runtime: the only thread
-    /// of that can wait for the lock.
+    /// of that can wait for the lock. It must not run Git either, because a disk that hangs would
+    /// stop every project. So this [looks](Self::look_at_branch) which commits the branch has before
+    /// it is asked first, and `ask` finds them in the task. For the request of a person, that is
+    /// recorded only with the run: a request that is refused changes nothing.
+    ///
+    /// If Git cannot tell which there are, only an agent for which a person asked starts.
     fn run_again_as_read(
         &self,
         read: &(Project, LoadedConfig),
@@ -119,47 +144,49 @@ impl Scheduler {
     ) -> Result<Task, Error> {
         let (registered, loaded) = read;
         let mut store = self.open_store(project)?;
-        let ask_now = |store: &EventStore| {
+        let ask_now = |store: &EventStore, look: Option<&Look>| {
             // Read first, so that whatever is newer than it is noticed below.
             let history = store.history(id)?;
-            let task = store.task(id)?;
+            let mut task = store.task(id)?;
+            if let Some(look) = look {
+                task = look.show_in(task);
+            }
             let again = ask(&task, &history, store, &loaded.config)?;
-            if let Runs::Agent(retry, ..) | Runs::HeldRetry(retry, _) | Runs::Conversation(retry) =
-                &again.runs
-            {
+            if let Some(retry) = again.runs.agent() {
                 task.check_reach(project, loaded.config.agent(Some(&retry.agent))?)?;
             }
             Ok((task, history, again))
         };
+        let look_and_ask = || {
+            let base = Some(loaded.base_branch());
+            let looked = if waits {
+                self.look_at_branch(registered, base, id).map(Some)
+            } else {
+                // Otherwise what Nook had planned stays, and it would try that again and again.
+                self.note_commits(registered, base, id).map(|_| None)
+            };
+            let asked = ask_now(&store, looked.as_ref().ok().and_then(Option::as_ref));
+            let has_agent = { asked.as_ref() }.is_ok_and(|(.., it)| it.runs.agent().is_some());
+            let look = match looked {
+                Err(error) if waits && has_agent => {
+                    log(id, Err::<(), _>(error));
+                    None
+                }
+                looked => looked?,
+            };
+            Ok((asked?, look))
+        };
         // The lock is held to the end. It is taken before `running`, and never the
         // other way round.
-        let (_lock, (mut task, history, mut again)) =
-            self.lock_when_over(project, id, waits, || ask_now(&store))?;
+        let (_lock, ((mut task, history, mut again), look)) =
+            self.lock_when_over(project, id, waits, look_and_ask)?;
         if !waits {
             ensure_over(&task, history.process_group.clone())?;
         }
-        let repo = &registered.git_dir;
         let index = self.0.nook.task_index(project, id);
+        let (repo, of) = (&registered.git_dir, (&task, &history));
         // Found again when the run starts.
-        let checks = match again.runs {
-            Runs::Checks(_) => Some("rechecked"),
-            Runs::Update(_) => Some("updated"),
-            Runs::Agent(..) | Runs::HeldRetry(..) | Runs::Conversation(_) => None,
-        };
-        if let Some(done) = checks {
-            let (commit, _) = recheck::verified(id, &history)?;
-            ensure_at(repo, id, &task.branch, commit, done)?;
-            if !has_worktree(repo, &task)? {
-                return Err(worktree_gone(id, &task.worktree));
-            }
-            // What the agent may have changed in the worktree is compared here, and
-            // again when the run starts.
-            let worktree = history.worktree().unwrap_or(&loaded.config.worktree);
-            let left_out = LeftOut::new(worktree, history.placed.as_ref());
-            TaskGit::reopen(id, repo, &task.worktree, index)?.ensure_matches(commit, &left_out)?;
-        } else {
-            history.find_worktree(repo, &task, index)?;
-        }
+        ensure_holds(&store, repo, of, &again.runs, &loaded.config, index)?;
 
         let short = self.measure(registered, &loaded.config);
         let read = (read, &short);
@@ -170,19 +197,22 @@ impl Scheduler {
         // Texts are taken only under `running` too, so none can come between this and the run.
         if store.history(id)?.as_of != history.as_of {
             let now;
-            (task, now, again) = ask_now(&store)?;
+            (task, now, again) = ask_now(&store, look.as_ref())?;
             // The system cannot be asked here, see above. What it said holds for the same group.
             if !waits && now.process_group != history.process_group {
                 return Err(Error::other("another process was started for it meanwhile"));
             }
         }
+        // They come with the change of the state, or not at all.
+        let recorded = store.task(id)?;
+        let mut found = look.map_or_else(Vec::new, |look| look.events(&recorded));
         let Again { reason, runs, rule } = again;
         let change = |trigger, reason| StateChanged::new(task.state, trigger, reason);
         let task = match runs {
             Runs::Agent(retry, (starts, waits), goes_on) => {
                 let talks = retry.interactive;
                 let limits = running.limits(&loaded.config, &short);
-                store.request_retry(id, &limits, talks, |hold| {
+                store.request_retry(id, found, &limits, talks, |hold| {
                     let change = match hold {
                         None => change(starts, although(&reason, short.disk())),
                         Some(hold) => {
@@ -202,25 +232,80 @@ impl Scheduler {
             }
             Runs::Conversation(retry) => {
                 let reason = although(&reason, short.disk());
-                store.change_state(id, change(Trigger::Talk, reason)?.with_retry(retry))?
+                let change = change(Trigger::Talk, reason)?.with_retry(retry);
+                store.change_state_after(id, found, change)?
             }
             Runs::Checks(more_time) => {
-                // Queued tasks have waited longer, so they take free slots first.
-                self.fill(running, &mut store, project, read)?;
                 let change = change(Trigger::Recheck, reason)?.with_more_time(more_time);
-                let limits = running.limits(&loaded.config, &short);
-                { store.change_state_in_slot(id, Vec::new(), change, &limits) }
-                    .inspect_err(|error| self.note_refused(project, error))?
+                self.take_slot(running, &mut store, (project, id), read, (found, change))?
             }
             Runs::Update(update) => {
-                self.fill(running, &mut store, project, read)?;
-                let update = vec![Event::UpdatePrepared(Box::new(update))];
-                let limits = running.limits(&loaded.config, &short);
+                found.push(Event::UpdatePrepared(Box::new(update)));
                 let change = change(Trigger::Update, reason)?;
-                { store.change_state_in_slot(id, update, change, &limits) }
-                    .inspect_err(|error| self.note_refused(project, error))?
+                self.take_slot(running, &mut store, (project, id), read, (found, change))?
+            }
+            Runs::TakeOver(taken) => {
+                found.push(Event::CommitsTaken(Box::new(taken)));
+                let change = change(Trigger::Recheck, reason)?;
+                self.take_slot(running, &mut store, (project, id), read, (found, change))?
             }
         };
         Ok(self.start_requested(running, &mut store, project, read, task))
     }
+
+    /// Records the `events` and the `change` with which the gates of the task `id` begin, unless
+    /// there is no slot for them.
+    fn take_slot(
+        &self,
+        running: &mut Running,
+        store: &mut EventStore,
+        (project, id): (&ProjectName, TaskId),
+        read: (&(Project, LoadedConfig), &Short),
+        (events, change): (Vec<Event>, StateChanged),
+    ) -> Result<Task, Error> {
+        // Queued tasks have waited longer, so they take free slots first.
+        self.fill(running, store, project, read)?;
+        let ((_, loaded), short) = read;
+        let limits = running.limits(&loaded.config, short);
+        { store.change_state_in_slot(id, events, change, &limits) }
+            .inspect_err(|error| self.note_refused(project, error))
+    }
+}
+
+/// Fails unless the branch and the worktree of `task` have exactly what `runs` checks, or, for a run
+/// of the agent, unless the worktree is there.
+fn ensure_holds(
+    store: &EventStore,
+    repo: &Path,
+    (task, history): (&Task, &History),
+    runs: &Runs,
+    config: &Config,
+    index: PathBuf,
+) -> Result<(), Error> {
+    let (id, branch) = (task.id, &task.branch);
+    // What the agent may have changed in the worktree is compared here, and again when the run
+    // starts.
+    let worktree = history.worktree().unwrap_or(&config.worktree);
+    let left_out = LeftOut::new(worktree, history.placed.as_ref());
+    let done = match runs {
+        Runs::Agent(..) | Runs::HeldRetry(..) | Runs::Conversation(_) => {
+            return history.find_worktree(repo, task, index).map(drop);
+        }
+        Runs::TakeOver(found) => {
+            let git = TaskGit::reopen(id, repo, &task.worktree, index)?;
+            by_hand::ensure_all_committed(&git, branch, &found.commit, &left_out)?;
+            // The run refuses it too, but the task would have lost its state by then.
+            let start = history.base_commit.as_deref().unwrap_or_default();
+            let (_, start) = Comparison::read(store, id, start, worktree)?.start(&git)?;
+            return git.refuse_new_repositories(&start);
+        }
+        Runs::Checks(_) => "rechecked",
+        Runs::Update(_) => "updated",
+    };
+    let (commit, _) = recheck::verified(id, history)?;
+    ensure_at(repo, id, branch, commit, done)?;
+    if !has_worktree(repo, task)? {
+        return Err(worktree_gone(id, &task.worktree));
+    }
+    TaskGit::reopen(id, repo, &task.worktree, index)?.ensure_matches(commit, &left_out)
 }

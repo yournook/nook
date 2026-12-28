@@ -33,6 +33,7 @@ use tokio::time::timeout;
 use crate::Error;
 use crate::account::{Accounts, Home, InUse, Wanted};
 use crate::activity::Watch;
+use crate::by_hand::left::{self, Looking};
 use crate::config::{self, Failure, PROMPT};
 use crate::during::{self, During, SentBack};
 use crate::environment::Environment;
@@ -74,6 +75,9 @@ pub struct AgentRun<'a> {
     pub task: &'a Task,
     /// The project of the task.
     pub project: &'a ProjectName,
+    /// The repository of the project, in which the branch of the task is looked up once the agent is
+    /// over.
+    pub repo: &'a Path,
     /// The agent to run.
     pub agent: &'a config::Agent,
     /// What the user wrote. The agent gets it inside its own
@@ -310,6 +314,8 @@ pub async fn run(
         }
         Err(error) => (Err(error), None, None),
     };
+    // Whoever sees in the log that the agent is gone can commit from now on.
+    let left = left::look(store, run.repo, id);
     let lost = lost(&run, asking.as_ref(), &ended, false).await;
     let unheard = unheard(&run, asking.as_ref(), &ended);
     let limit = left_at.or(reached_limit(&run, asking.as_ref(), &ended).await);
@@ -317,12 +323,13 @@ pub async fn run(
     // Nobody listens to the agent anymore.
     drop(asking);
     if let Some(reason) = lost {
-        others::compare(supervisor, store, of_task, others, may_run, cancel.as_mut()).await?;
         // Another run in the same conversation would do no better.
-        let cause = Cause {
-            failure: None,
-            ..Cause::of(&ended, None)
-        };
+        let mut cause = Cause::of(&ended, None);
+        cause.failure = None;
+        let ends = end(Trigger::ConversationGone, reason.clone(), cause)?;
+        // Otherwise the task does not end, because another agent starts in it.
+        keep_and_record(store, id, run.if_gone.is_none().then_some(&ends), left).await;
+        others::compare(supervisor, store, of_task, others, may_run, cancel.as_mut()).await?;
         let gone = (reason, cause);
         return leave(supervisor, store, &run, gone, changed_refs, cancel).await;
     }
@@ -343,11 +350,10 @@ pub async fn run(
     }
     if let Err(error) = record_said(store, id, unheard, note) {
         // Nobody records anymore whether the agent was heard.
-        store.keep_end(id, &ends.out_of_sight(run.logs));
+        keep_and_record(store, id, Some(&ends.out_of_sight(run.logs)), left).await;
         return Err(error);
     }
-    // What follows can take a while, and the next daemon has to know it if this one stops then.
-    store.keep_end(id, &ends);
+    keep_and_record(store, id, Some(&ends), left).await;
     let others = others::compare(supervisor, store, of_task, others, may_run, cancel.as_mut());
     let others = others.await?;
     let needs_a_look = has_note || is_unheard || !others.is_empty();
@@ -382,6 +388,21 @@ pub async fn run(
     }
     let ended = finish(store, id, trigger, reason, cause, unused)?;
     Ok(over(ended, is_compared))
+}
+
+/// Keeps how the agent of the task `id` `ended`, if that ends the task, and then records where it
+/// `left` the branch, before anybody can see the end. The disk of the repository and what follows can
+/// take a while, and the next daemon has to know the end if this one stops then.
+async fn keep_and_record(
+    store: &mut EventStore,
+    id: TaskId,
+    ended: Option<&StateChanged>,
+    left: Looking,
+) {
+    if let Some(ended) = ended {
+        store.keep_end(id, ended);
+    }
+    left.record(store).await;
 }
 
 /// Records that the agent of the task `id` was `unheard`, if so, and the `note` that it left.
@@ -532,6 +553,8 @@ pub(crate) async fn converse<L: Future<Output = Left>>(
         }
         Err(error) => (Err(error), None),
     };
+    // No end of a conversation is kept: whatever it was, nothing follows by itself after a crash.
+    left::note(store, run.repo, id).await;
     let unheard = unheard(&run, asking.as_ref(), &ended);
     let lost = lost(&run, asking.as_ref(), &ended, true).await;
     // Nobody listens to the agent anymore.

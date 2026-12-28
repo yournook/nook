@@ -13,7 +13,7 @@
           │ Gates                  │ f fix       The agent fixes what is wrong.                              │·PR ────╯
           │ Approve, reject, drop  │ t resume    The agent goes on and remembers.                            │
           │ Talking to the agent   │ T retry     It starts over, on the same files.                          │
-          │ GitHub                 │ c recheck   Only the gates run again.                                   │
+          │ GitHub                 │ c recheck   Gates only, also on your commits.                           │
           │ Issues                 │ C change    Its priority and earlier tasks.                             │
           │ Agents                 │ E edit, add What it or its next retry is told.                          │
           │ Keys                   │ s stop      Stops a run, or a planned resume.                           │

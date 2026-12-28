@@ -119,7 +119,7 @@ impl Fixture {
             base_commit: self.head.clone(),
             files: Vec::new(),
         };
-        let recorded = self.store.record_result(self.id, None, &commit, &summary);
+        let recorded = { &mut self.store }.record_result(self.id, None, (&commit, None), &summary);
         recorded.unwrap();
     }
 

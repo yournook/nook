@@ -102,6 +102,9 @@ task 5 passed
 prompt
   explain the login
 
+in the worktree now
+  Nook could not look at the worktree: the link /home/dev/.nook/worktrees/app cannot be followed: No such file or directory (os error 2); bring back what it leads to, or delete the link if that is gone for good
+
 checks
   fmt  passed in 0.3s
 
@@ -121,6 +124,9 @@ task 6 failed
   agent     plain
   resume    no, the agent plain has no `kind`, so Nook does not know how to resume it
   commit    c0ffee
+
+in the worktree now
+  Nook could not look at the worktree: the link /home/dev/.nook/worktrees/app cannot be followed: No such file or directory (os error 2); bring back what it leads to, or delete the link if that is gone for good
 
 checks
   fmt   passed in 0.3s
@@ -174,6 +180,9 @@ task 9 needs_review
   resume    no, the agent plain has no `kind`, so Nook does not know how to resume it
   commit    c0ffee
 
+in the worktree now
+  Nook could not look at the worktree: the link /home/dev/.nook/worktrees/app cannot be followed: No such file or directory (os error 2); bring back what it leads to, or delete the link if that is gone for good
+
 checks
   fmt  passed in 0.3s
 
@@ -204,6 +213,9 @@ task 10 passed
   agent     plain
   resume    no, the agent plain has no `kind`, so Nook does not know how to resume it
   commit    c0ffee
+
+in the worktree now
+  Nook could not look at the worktree: the link /home/dev/.nook/worktrees/app cannot be followed: No such file or directory (os error 2); bring back what it leads to, or delete the link if that is gone for good
 
 checks
   fmt  passed in 0.3s
@@ -241,6 +253,9 @@ task 11 failed
   resume    no, the agent plain has no `kind`, so Nook does not know how to resume it
   commit    c0ffee
 
+in the worktree now
+  Nook could not look at the worktree: the link /home/dev/.nook/worktrees/app cannot be followed: No such file or directory (os error 2); bring back what it leads to, or delete the link if that is gone for good
+
 checks
   fmt  passed in 0.3s
 
@@ -277,6 +292,9 @@ task 12 needs_review
   resume    no, the agent plain has no `kind`, so Nook does not know how to resume it
   commit    c0ffee
 
+in the worktree now
+  Nook could not look at the worktree: the link /home/dev/.nook/worktrees/app cannot be followed: No such file or directory (os error 2); bring back what it leads to, or delete the link if that is gone for good
+
 checks
   fmt      passed in 0.3s
   mutants  failed with exit code 2 after 61.0s (on_fail = "review")
@@ -301,6 +319,9 @@ task 13 needs_review
   agent     plain
   resume    no, the agent plain has no `kind`, so Nook does not know how to resume it
   commit    c0ffee
+
+in the worktree now
+  Nook could not look at the worktree: the link /home/dev/.nook/worktrees/app cannot be followed: No such file or directory (os error 2); bring back what it leads to, or delete the link if that is gone for good
 
 checks
   fmt  passed in 0.3s
@@ -331,6 +352,9 @@ task 14 passed
   pull request  https://github.com/yournook/app/pull/40
   on GitHub     conflicts with main, changes requested, CI cut off 2 times, maybe by the code: test
   no answer     gh: Bad \u{1b}[31mGateway (HTTP 502)
+
+in the worktree now
+  Nook could not look at the worktree: the link /home/dev/.nook/worktrees/app cannot be followed: No such file or directory (os error 2); bring back what it leads to, or delete the link if that is gone for good
 
 checks on GitHub
   test  cut off during the step Run the tests; it ran for 12m 34s, and before that it ran for 12m 11s
@@ -432,6 +456,9 @@ task 19 error
   resume    no, the agent plain has no `kind`, so Nook does not know how to resume it
   commit    c0ffee
 
+in the worktree now
+  Nook could not look at the worktree: the link /home/dev/.nook/worktrees/app cannot be followed: No such file or directory (os error 2); bring back what it leads to, or delete the link if that is gone for good
+
 checks
   fmt                passed in 0.3s
   clippy             passed in 12.3s
@@ -457,6 +484,9 @@ task 20 failed
   resume    no, the agent plain has no `kind`, so Nook does not know how to resume it
   commit    c0ffee
 
+in the worktree now
+  Nook could not look at the worktree: the link /home/dev/.nook/worktrees/app cannot be followed: No such file or directory (os error 2); bring back what it leads to, or delete the link if that is gone for good
+
 checks
   fmt                passed in 0.3s
   clippy             failed with exit code 101 after 12.3s
@@ -481,6 +511,9 @@ task 21 passed
   agent     plain
   resume    no, the agent plain has no `kind`, so Nook does not know how to resume it
   commit    c0ffee
+
+in the worktree now
+  Nook could not look at the worktree: the link /home/dev/.nook/worktrees/app cannot be followed: No such file or directory (os error 2); bring back what it leads to, or delete the link if that is gone for good
 
 checks
   fmt   passed in 0.3s

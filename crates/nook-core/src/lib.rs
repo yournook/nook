@@ -6,6 +6,7 @@ pub mod agent;
 mod bases;
 pub mod behind;
 pub mod branch;
+pub mod by_hand;
 pub mod changes;
 pub mod check;
 pub mod commit;

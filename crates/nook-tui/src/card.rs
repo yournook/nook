@@ -16,6 +16,7 @@ use ratatui::layout::Rect;
 use ratatui::style::Style;
 
 use crate::app::Group;
+use crate::by_hand;
 use crate::canvas::{THICK, THIN};
 use crate::motion::Mark;
 use crate::number::Numbered;
@@ -182,6 +183,16 @@ pub(crate) fn reason(overview: &Task, now: Now<'_>) -> String {
 /// what says the most in little room: how long the task has been quiet, such as
 /// ` · quiet 4m`, the task that a gate waits for, or when Nook starts the task again.
 fn reason_and_end(overview: &Task, now: Now<'_>, names_pull_request: bool) -> (String, String) {
+    let (text, end) = reason_of_state(overview, now, names_pull_request);
+    // First, because everything else is about the commit from before.
+    let new = by_hand::note(overview);
+    (
+        new.map_or(text.clone(), |new| format!("{new} · {text}")),
+        end,
+    )
+}
+
+fn reason_of_state(overview: &Task, now: Now<'_>, names_pull_request: bool) -> (String, String) {
     let quiet = || {
         let quiet = quiet(overview.activity, now.at);
         quiet.map_or_else(String::new, |quiet| format!(" · {quiet}"))

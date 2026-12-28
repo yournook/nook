@@ -118,21 +118,28 @@ def State.hasRun : State → Bool
   | .waiting | .queued | .cleaned | .dropped => false
   | _ => true
 
+/-- The same for the task, which can also go back to where its run began. -/
+def Task.hasRun (task : Task) : Bool := task.state.hasRun || task.began.any State.hasRun
+
 theorem hasRun_step {task after : Task} {event : Event} (happens : step task event = some after)
-    (ran : after.state.hasRun = true) : task.state.hasRun = true ∨ after.state = .preparing := by
+    (ran : after.hasRun = true) : task.hasRun = true ∨ after.state = .preparing := by
   obtain ⟨state, began⟩ := task
   cases event with
-  | nothingHappened => cases state <;> simp_all [step, State.hasRun]
+  | nothingHappened =>
+    cases state <;> cases began <;>
+      simp_all [step, Task.move, Task.hasRun, State.hasRun, State.beforeGates] <;>
+      grind [State.hasRun]
   | trigger trigger =>
-    cases state <;> cases trigger <;> simp_all [step, next, Task.move, Task.resume, State.hasRun] <;>
-      grind
+    cases state <;> cases trigger <;>
+      simp_all [step, next, Task.move, Task.resume, Task.hasRun, State.hasRun, State.ended] <;>
+      grind [State.hasRun, State.ended]
 
 theorem hasRun_started_step {before after : Project} {event : ProjectEvent}
     (happens : Step before event after)
     (holds : ∀ {id : Nat} {entry : Entry}, before.tasks[id]? = some entry →
-      entry.task.state.hasRun = true → entry.started = true)
+      entry.task.hasRun = true → entry.started = true)
     {id : Nat} {entry : Entry} (is : after.tasks[id]? = some entry)
-    (ran : entry.task.state.hasRun = true) : entry.started = true := by
+    (ran : entry.task.hasRun = true) : entry.started = true := by
   rcases entry_before happens is with
     ⟨old, there, same, _, started, _⟩ | ⟨old, change, task, _, there, moved, _, _, rfl⟩
       | ⟨_, trigger, created, _, started, _⟩
@@ -141,7 +148,7 @@ theorem hasRun_started_step {before after : Project} {event : ProjectEvent}
     · simp [Entry.move, holds there ran]
     · simp [Entry.move, prepares]
   · rw [started]
-    cases trigger <;> simp_all [create, next] <;> grind [State.hasRun]
+    cases trigger <;> simp_all [create, next] <;> grind [State.hasRun, Task.hasRun]
 
 /-- No task gets around the preparation: one in which something runs, or that has a result, was
 Preparing before. So a conversation or a recheck is never the first start of a task. -/
@@ -151,12 +158,12 @@ theorem no_run_without_preparation {limit : Nat} {events : List ProjectEvent} {p
     entry.started = true := by
   suffices ∀ {start : Project}, Steps start events project →
       (∀ {id : Nat} {entry : Entry}, start.tasks[id]? = some entry →
-        entry.task.state.hasRun = true → entry.started = true) → entry.started = true from
+        entry.task.hasRun = true → entry.started = true) → entry.started = true from
     this happen (by simp [Project.empty])
   clear happen
   intro start happen holds
   induction events generalizing start with
-  | nil => obtain rfl := happen; exact holds is ran
+  | nil => obtain rfl := happen; exact holds is (by simp [Task.hasRun, ran])
   | cons event events rest =>
     obtain ⟨between, first, others⟩ := happen
     exact rest others (hasRun_started_step first holds)

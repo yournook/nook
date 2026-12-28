@@ -164,6 +164,7 @@ impl Scheduler {
             if rule_comes_first.get() {
                 return Err(Error::other("a rule may drop the task"));
             }
+            // This is asked again after new commits were found in the branch, which end the plan.
             if task.planned_start() != Some(planned) {
                 return Err(Error::other(
                     "something else happened to the task meanwhile",

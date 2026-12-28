@@ -84,6 +84,8 @@ impl Scheduler {
         let logs = self.0.nook.task_logs(project, id);
         let (nook, name) = (self.0.nook.clone(), project.clone());
         let accounts = self.0.accounts.clone();
+        // First, because the details have the commits that it finds.
+        let worktree_now = self.look_at_worktree(project, id).await;
         let read = self.with_store(project, move |store| {
             let is_held = store.holds_retry(id)?;
             status::details_and(store, &logs, id, |task, history| {
@@ -99,6 +101,7 @@ impl Scheduler {
             })
         });
         let (mut details, (if_resumed, is_undecided, worktree)) = read.await?;
+        details.worktree_now = worktree_now;
         details.disk = worktree.and_then(|which| self.disk_use(project, id, which));
         match if_resumed {
             Ok(does) => details.if_resumed = Some(does),

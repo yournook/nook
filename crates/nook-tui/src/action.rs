@@ -110,6 +110,10 @@ impl Action {
             Self::Close => overview.pull_request_to_close().is_ok(),
             Self::Fix => overview.can_be_fixed(),
             Self::RerunCi => overview.checks_to_run_again().is_ok(),
+            // What the task is was said about other commits.
+            Self::Recheck if overview.by_hand.is_some() => true,
+            // The table allows it for those.
+            Self::Recheck if overview.verdict_state() == TaskState::Passed => false,
             Self::Recheck | Self::Update if overview.rejection().is_some() => false,
             // The table knows the state now, and not the one before a conversation could not
             // go on.
@@ -125,7 +129,10 @@ impl Action {
     pub(crate) fn offered(overview: &Task) -> Vec<Self> {
         let mut all = Self::ALL.to_vec();
         all.retain(|action| action.is_possible(overview));
-        if all.contains(&Self::RerunCi) {
+        if overview.by_hand.is_some() {
+            // What GitHub checked is not what the branch has.
+            all.retain(|action| *action != Self::RerunCi);
+        } else if all.contains(&Self::RerunCi) {
             // They have the same key, and the dialog of the first leads to the other.
             all.retain(|action| *action != Self::Recheck);
         }
@@ -150,17 +157,18 @@ impl Action {
     }
 
     /// What `key` does to the task `overview`, or would do if the task allowed it. The checks
-    /// on GitHub and the gates run again with the same key. The gates of a task that passed
-    /// never do, so it says what there is to say about the checks. What stops a task that works
-    /// also stops the plan to resume one.
+    /// on GitHub and the gates run again with the same key. If the branch has new commits, that is
+    /// about them. Otherwise the gates of a task that passed never run again, so it says what there
+    /// is to say about the checks. What stops a task that works also stops the plan to resume one.
     pub(crate) fn of_key(key: char, overview: Option<&Task>) -> Option<Self> {
         let action = Self::ALL.into_iter().find(|action| action.key() == key)?;
         if action == Self::Stop && overview.is_some_and(|it| Self::NoResume.is_possible(it)) {
             return Some(Self::NoResume);
         }
         let is_about_ci = |overview: &Task| {
-            Self::RerunCi.is_possible(overview)
-                || overview.state == TaskState::Passed && overview.pull_request.is_some()
+            let has_checks = Self::RerunCi.is_possible(overview)
+                || overview.state == TaskState::Passed && overview.pull_request.is_some();
+            has_checks && overview.by_hand.is_none()
         };
         let is_about_gates = action == Self::RerunCi && !overview.is_some_and(is_about_ci);
         Some(if is_about_gates {

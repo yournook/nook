@@ -238,7 +238,16 @@ fn next(from: Option<TaskState>, trigger: Trigger) -> Result<TaskState, Error> {
         ),
         Some(Passed) => matches!(
             trigger,
-            Clean | Drop | Merge | Talk | Fix | FixAtLimit | Update | Resume | ResumeAtLimit
+            Clean
+                | Drop
+                | Merge
+                | Recheck
+                | Talk
+                | Fix
+                | FixAtLimit
+                | Update
+                | Resume
+                | ResumeAtLimit
         ),
         Some(Failed) => matches!(
             trigger,

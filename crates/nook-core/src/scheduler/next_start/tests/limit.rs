@@ -432,10 +432,13 @@ async fn a_changed_git_setting_keeps_the_task_from_being_resumed() {
     assert_eq!(stopped.no_resume(), Some(NoResume::SettingsChanged));
     assert_eq!(app.planned().await, []);
     // There was no moment in which a resume was planned, and the change is recorded once.
+    app.until_over(id).await;
     let events = app.open_store().events(id).unwrap();
-    let [.., changed, stop] = &events[..] else {
+    // Where the agent left the branch is known before anybody can see that the task has ended.
+    let [.., left, changed, stop] = &events[..] else {
         panic!("{events:?}");
     };
+    assert!(matches!(left.event, Event::BranchLeft(_)), "{events:?}");
     assert!(matches!(changed.event, Event::RefsChanged(_)), "{events:?}");
     assert!(matches!(stop.event, Event::StateChanged(_)), "{events:?}");
     let refs = |it: &&crate::event::RecordedEvent| matches!(it.event, Event::RefsChanged(_));

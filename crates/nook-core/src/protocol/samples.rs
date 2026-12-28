@@ -65,6 +65,7 @@ pub(super) fn features() -> Vec<(&'static str, Samples)> {
         ("account", account::all()),
         ("agent", Samples::of_events(crate::agent::event::samples::all())),
         ("behind", behind::all()),
+        ("by_hand", Samples::of_events(crate::by_hand::event::samples::all())),
         ("changes", changes::all()),
         ("check", Samples::of_events(crate::check::event::samples::all())),
         ("ci_rerun", ci_rerun::all()),

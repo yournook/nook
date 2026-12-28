@@ -223,6 +223,18 @@ fn the_advice_to_move_the_settings_goes_once_they_are_moved() {
     assert_eq!(app.bottom, failed);
 }
 
+/// The advice about the old place is only for the start.
+#[test]
+fn settings_that_come_to_the_old_place_later_bring_no_advice() {
+    let mut app = started(&Look::Missing, old(&[]));
+    let sound = (Setting::Sound, false);
+    app.settings_changed(&file("[screen]\nhints = false\n"), old(&[sound]));
+    let advice = { app.settings.about_the_old_place() }.map(Bottom::Message);
+    assert!(advice.is_some());
+    assert_ne!(Some(app.bottom), advice);
+    assert_eq!(app.later, None);
+}
+
 #[test]
 fn a_file_counts_once_two_looks_find_the_same() {
     let (a, b) = (file("a"), file("b"));

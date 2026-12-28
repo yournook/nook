@@ -1,21 +1,25 @@
 #!/usr/bin/env bash
 # Checks from end to end that the parts of Nook work together:
 #
-#     scripts/e2e.sh [--nook PATH] [--keep] [--claude] [CASE ...]
+#     scripts/e2e.sh [--nook PATH] [--sshd PATH] [--all] [--keep] [--claude] [CASE ...]
 #
 # Without a CASE, all of them run at the same time. With names, only those run, such as
 # `scripts/e2e.sh push`. `scripts/e2e.sh --list` prints the names.
 #
 #   --nook PATH  Tests this program. Otherwise the script builds the code as it is here.
+#   --sshd PATH  The server of OpenSSH for the case `ssh`, otherwise /usr/sbin/sshd.
+#   --all        Fails if a case is left out, because this machine lacks what it needs.
 #   --keep       Keeps the files of the run if a case fails, and says where.
 #   --claude     Runs the case `push`, and no other, with the real Claude Code, which has to
 #                be installed and logged in. This uses your account. No case does it otherwise.
 #
-# Exits with 0 only if every case ends as expected and nothing is left running.
+# Exits with 0 only if every case ends as expected and nothing is left running. A case that is
+# left out is named as such, and not among those that ended as expected.
 #
-# Needs git, jq, and perl, lsof on macOS, and cargo without --nook. The agent is
-# crates/nook-test-support/claude.pl, which runs hooks as Claude Code does, or a script
-# where the hooks do not matter. GitHub is a script too, so nothing leaves the machine.
+# Needs git, jq, and perl, lsof on macOS, and cargo without --nook. The case `ssh` also needs
+# ssh, ssh-keygen, sshd, and script. The agent is crates/nook-test-support/claude.pl, which runs
+# hooks as Claude Code does, or a script where the hooks do not matter. GitHub is a script too,
+# mostly crates/nook-test-support/src/gh.sh, so nothing leaves the machine.
 #
 # Each case has a home, a daemon, and repositories of its own, so no case can disturb
 # another one, and nothing touches ~/.nook or this repository. All files are in the
@@ -26,10 +30,14 @@ set -Eeuo pipefail
 cases=(
     pass fail protected-file review-gate
     push approve-itself no-hooks task-file project-stop issues skipped-go-test
+    auto-retry same-gate retries-stopped limit prompt daemon-killed daemon-killed-again
+    closed-pull-request issue-state plan-again removal space ssh groups
 )
 
 repo="$(cd "$(dirname "$0")/.." && pwd -P)"
 nook=""
+sshd=/usr/sbin/sshd
+need_all=""
 keep=""
 real_claude=""
 chosen=()
@@ -37,7 +45,17 @@ while [[ $# -gt 0 ]]; do
     case "$1" in
     --help) sed -n '2,/^set /{/^set /!s/^#\( \|$\)//p;}' "$0"; exit ;;
     --list) printf '%s\n' "${cases[@]}"; exit ;;
+    --all) need_all=yes ;;
     --keep) keep=yes ;;
+    --sshd)
+        # sshd refuses to start with a path that is not absolute.
+        if [[ "${2-}" != /* ]]; then
+            echo "error: --sshd needs an absolute path" >&2
+            exit 64
+        fi
+        sshd="$2"
+        shift
+        ;;
     --claude) real_claude=yes ;;
     --nook)
         # The cases find it in the PATH.
@@ -93,6 +111,8 @@ export GIT_CONFIG_NOSYSTEM=1 SHELL=/bin/sh
 export NOOK_STOP_WITH_PID=$$
 # An empty file says that there is room, so a full disk does not keep the tasks waiting.
 export NOOK_ROOM_FILE=/dev/null
+# The terminal UI would ask GitHub for a newer version.
+export NOOK_NO_UPDATE_CHECK=1
 
 run=""
 # Whether it was seen that no process of the run is left.
@@ -186,9 +206,50 @@ states() { nook status --json | jq -r '[.tasks[].state] | join(" ")'; }
 
 are_states() { [[ "$(states)" = "$1" ]]; }
 
-# wait_for <command...>: waits until the command succeeds, and ends the case if it does not.
+# is_task <id> <filter of jq>: whether the filter holds for the task. For `wait_for`, after which
+# `expect_json` is about this task.
+is_task() { look "$1" && jq -e "$2" <<<"$json"; }
+
+# worktree_of <id>
+worktree_of() { nook status "$1" --json | jq -r .task.worktree; }
+
+# has_lines <number> <file>
+has_lines() { [[ -e "$2" && "$(wc -l <"$2")" -eq "$1" ]]; }
+
+# is_gone <pid>
+is_gone() { ! kill -0 "$1"; }
+
+# remembers <filter of jq>: about what the fake Claude Code was told in its last conversation.
+remembers() { jq -e "$1" "$HOME/agent/remembered.json"; }
+
+# How often each line is on stdin.
+counted() { sort | uniq -c | sed 's/^ *//'; }
+
+# write_whole <file>: gives stdin this name once it is whole, because Nook or the fake GitHub can
+# read it at any moment.
+write_whole() {
+    cat >"$1.part"
+    mv "$1.part" "$1"
+}
+
+# Kills the daemon, as a crash does, and waits until it is gone.
+kill_daemon() {
+    local pid
+    pid="$(cat "$HOME/.nook/daemon.lock")"
+    kill -KILL "$pid"
+    wait_for is_gone "$pid"
+}
+
+# leave_out <why>: ends the case, which this machine cannot run.
+leave_out() {
+    echo "$1" >"$run/$name.left-out"
+    exit 0
+}
+
+# wait_for <command...>: waits until the command succeeds, and ends the case if it does not. The
+# limit is long, because many cases run at once, and only a mistake reaches it.
 wait_for() {
-    local end=$((SECONDS + 30))
+    local end=$((SECONDS + 60))
     until "$@" >/dev/null 2>&1; do
         if [[ $SECONDS -ge $end ]]; then
             echo "NOT OK: waited in vain for: $*"
@@ -215,24 +276,33 @@ project() {
     nook init "$1" </dev/null
 }
 
-# simple_project: the project `app`, with one slot and no hooks. The gate fails as long as
-# there is $HOME/fails-<task>, and notes each time that it ran in $HOME/checked. The agent
-# notes in $HOME/started which task it works on and the changes of which tasks are there.
-# Then it waits as long as there is $HOME/hold, and adds a line to a file named after the
-# task. A task is called like its worktree. More of the nook.toml can be on stdin.
+# simple_project [slots]: the project `app`, with one slot or as many as given, and no hooks. The
+# gate notes each time that it ran in $HOME/checked, waits as long as there is
+# $HOME/hold-gate-<task>, and fails if there is $HOME/fails-<task>. The agent notes in
+# $HOME/started which task it works on and the changes of which tasks are there, and its process
+# in $HOME/pid-<task>. Then it waits as long as there is $HOME/hold or $HOME/hold-<task>, and adds
+# a line to a file named after the task. A task is called like its worktree. More of the nook.toml
+# can be on stdin.
 simple_project() {
     # No executable: macOS checks each new one on its first run, one at a time.
     cat >"$HOME/agent.sh" <<'EOF'
 set -eu
 task=${PWD##*/}
+echo $$ >"$HOME/pid-$task"
 printf '%s:%s\n' "$task" "$(ls | sed -n 's/^added-/ /p' | tr -d '\n')" >>"$HOME/started"
-while [ -e "$HOME/hold" ]; do sleep 0.05; done
+while [ -e "$HOME/hold" ] || [ -e "$HOME/hold-$task" ]; do sleep 0.05; done
 echo "$task" >>"added-$task"
+EOF
+    cat >"$HOME/gate.sh" <<'EOF'
+task=${PWD##*/}
+echo "$task" >>"$HOME/checked"
+while [ -e "$HOME/hold-gate-$task" ]; do sleep 0.05; done
+test ! -e "$HOME/fails-$task"
 EOF
     # Not through a pipe, because `project` could not change the directory then.
     {
+        echo "max_parallel = ${1:-1}"
         cat <<'EOF'
-max_parallel = 1
 
 [pull_request]
 auto = false
@@ -244,7 +314,7 @@ args = ["-c", '. "$HOME/agent.sh"']
 
 [[gate]]
 name = "test"
-command = 'echo "${PWD##*/}" >>"$HOME/checked"; test ! -e "$HOME/fails-${PWD##*/}"'
+command = '. "$HOME/gate.sh"'
 
 EOF
         cat
@@ -604,6 +674,935 @@ EOF
                 "the test TestAdd at add_test.go:5 is now skipped"]]'
 }
 
+# The gate passes once the agent has been there twice.
+case_auto_retry() {
+    cat >"$HOME/work.sh" <<'EOF'
+task=${PWD##*/}
+printf '%s:%s\n' "$task" "$(ls | sed -n 's/^added-/ /p' | tr -d '\n')" >>"$HOME/started"
+while [ -e added-nook-1 ] && [ -e "$HOME/hold-the-second" ]; do sleep 0.05; done
+echo "$task" >>"added-$task"
+EOF
+    cat >"$HOME/two-lines.sh" <<'EOF'
+[ "$(grep -c nook added-nook-1)" = 2 ] || { echo "one line is missing"; exit 1; }
+EOF
+    hooked_project '["--", "{prompt}"]' '. "$HOME/work.sh"' <<'EOF'
+[[gate]]
+name = "two-lines"
+command = '. "$HOME/two-lines.sh"'
+
+[retry]
+max = 1
+wait = "1s"
+EOF
+    touch "$HOME/hold-the-second"
+    # Without --wait, which can miss a failure that lasts only a second and would then wait on.
+    nook run "Write two lines"
+    nook run --after 1 "Go on from there"
+    wait_for has_lines 2 "$HOME/started"
+    look 1
+    expect_same "Nook retried the first one by itself, and the other one waits" \
+        "$(states)" "running waiting"
+    expect_json "that was its only automatic retry" \
+        '.auto_retries == {had: 1, left: 0, same_gate: null} and .runs == 2'
+    expect "the agent went on in its conversation, and was told what the gate said" remembers '
+        length == 2 and (.[0] | contains("Write two lines"))
+            and (.[1] | contains("two-lines") and contains("one line is missing"))'
+
+    rm "$HOME/hold-the-second"
+    wait_for_states "passed passed"
+    look 1
+    expect_json "the gate passed in the second run" \
+        '.checks | map([.run, .name, .outcome]) | .[-1] == [2, "two-lines", "passed"]'
+    expect_json "both runs had the same conversation" '
+        .agent_runs | map(.resumed) == [false, true] and .[0].session != null
+            and .[0].session == .[1].session'
+    expect_json "the task says why it ran again" \
+        '.began_again | length == 1 and (.[0] | contains("two-lines"))'
+    expect_same "the task behind it started only then, with its changes" \
+        "$(cat "$HOME/started")" $'nook-1:\nnook-1: nook-1\nnook-2: nook-1'
+    expect_same "its commit has the changes of both" \
+        "$(git show nook/2:added-nook-1 nook/2:added-nook-2)" $'nook-1\nnook-1\nnook-2'
+}
+
+case_same_gate() {
+    simple_project <<'EOF'
+[retry]
+max = 3
+wait = "1s"
+EOF
+    touch "$HOME/fails-nook-1"
+    run_task 4 "Add a file"
+    nook run --after 1 "Go on from there"
+    wait_for is_task 1 '.auto_retries.same_gate != null'
+    expect_json "the same gate failed twice, so the retries that are left do not start" \
+        '.auto_retries == {had: 1, left: 2, same_gate: "test"} and .next_start == null'
+    expect_same "the task needs a person, and the one behind it waits" \
+        "$(states)" "failed waiting"
+    expect_same "the gate ran once in each run" "$(cat "$HOME/checked")" $'nook-1\nnook-1'
+    nook status 1 >"$HOME/status"
+    expect "nook status names the gate that failed twice" \
+        grep -E '"test" failed twice in a row' "$HOME/status"
+
+    rm "$HOME/fails-nook-1"
+    nook task retry 1
+    wait_for_states "passed passed"
+    look 1
+    expect_json "a person can still retry it, which counts as no automatic retry" \
+        '.runs == 3 and .auto_retries.had == 1'
+}
+
+case_retries_stopped() {
+    simple_project 5 <<'EOF'
+[retry]
+max = 2
+wait = "1s"
+EOF
+    local task
+    is_past() { perl -MTime::HiRes=time -e 'exit(time * 1000 <= $ARGV[0])' "$1"; }
+    are_stopped() { nook status --json | jq -e '.retry_stop != null'; }
+
+    # The same gate fails twice for each of them, so each has one automatic retry.
+    for task in 1 2 3 4 5 6; do touch "$HOME/fails-nook-$task"; done
+    for task in 1 2 3 4 5; do nook run "Add file $task"; done
+    wait_for are_stopped
+    task="$(nook status --json | jq .retry_stop.task)"
+    expect_same "each of the five was retried once" "$(cut -d : -f 1 "$HOME/started" | counted)" \
+        $'2 nook-1\n2 nook-2\n2 nook-3\n2 nook-4\n2 nook-5'
+    nook status >"$HOME/status"
+    expect "nook status says why, and after which task" grep -F \
+        "nook stopped the automatic retries: 5 failed in a row, the last one in task $task" \
+        "$HOME/status"
+    expect "it names the command that allows them again" \
+        grep -F "nook project allow-retries" "$HOME/status"
+
+    nook daemon stop
+    nook daemon start
+    run_task 4 "Fails after that"
+    look 6
+    expect_json "its retry is planned, and the stop holds it back, also in the next daemon" \
+        ".next_start.why == \"auto_retry\" and .retry_stop.task == $task"
+    wait_for is_past "$(jq .next_start.at_ms <<<"$json")"
+    run_task 0 "Starts, because it is no automatic retry"
+    look 6
+    expect_json "the retry did not start when it was due" '.state == "failed" and .runs == 1'
+
+    rm "$HOME/fails-nook-6"
+    nook project allow-retries
+    wait_for is_task 6 '.state == "passed"'
+    expect_json "it started once a person allowed the retries" \
+        '.runs == 2 and .auto_retries.had == 1'
+    expect_same "nothing is stopped anymore" "$(nook status --json | jq .retry_stop)" null
+}
+
+# The real clock passes the end of the limit. Nothing outside of Nook can move the one of Nook.
+case_limit() {
+    local end at_ms
+    cat >"$HOME/work.sh" <<'EOF'
+perl -MTime::HiRes=time -e 'printf "%d\n", time * 1000' >>"$HOME/started"
+while [ -e "$HOME/hold" ]; do sleep 0.05; done
+echo work >>work
+EOF
+    hooked_project '["--", "{prompt}"]' '. "$HOME/work.sh"' <<'EOF'
+[[gate]]
+name = "test"
+command = "true"
+EOF
+    # reach_limit <end>: lets each agent stop at a limit that ends then, as long as there is
+    # $HOME/agent/failure.
+    reach_limit() {
+        sed "s/1793595600/$1/" "$repo/crates/nook-core/tests/fixtures/claude-limit.jsonl" \
+            >"$HOME/agent/transcript.jsonl"
+        echo "You've hit your session limit" >"$HOME/agent/failure"
+    }
+    touch "$HOME/hold"
+    nook run "Do the work"
+    wait_for test -s "$HOME/started"
+    # A stopped project resumes nothing, so the plan can be looked at however long that takes.
+    nook project stop
+    # Nook resumes one minute after the end, which is in some seconds.
+    end=$(($(date +%s) - 55))
+    reach_limit "$end"
+    rm "$HOME/hold"
+    wait_for is_task 1 '.next_start != null'
+    at_ms="$(jq .next_start.at_ms <<<"$json")"
+    expect_same "Nook resumes the task one minute after the end of the limit" \
+        "$at_ms" "$(((end + 60) * 1000))"
+    expect_json "that is no automatic retry" \
+        '.state == "error" and .next_start.why == "limit_over" and .auto_retries == null'
+    nook status >"$HOME/status"
+    expect "nook status names the limit" grep -F "usage limit" "$HOME/status"
+
+    rm "$HOME/agent/failure"
+    nook project start
+    wait_for_states "passed"
+    look 1
+    expect "the agent did not start before that time" \
+        test "$(tail -n 1 "$HOME/started")" -ge "$at_ms"
+    expect_json "it started twice, in the same conversation" '
+        .runs == 2 and (.agent_runs | map(.resumed) == [false, true] and .[0].session != null
+            and .[0].session == .[1].session)'
+    expect "it was told that the limit is over" remembers \
+        '(.[0] | contains("Do the work")) and (.[-1] | contains("limit"))'
+    expect_same "the work from before the limit is still there" \
+        "$(git show nook/1:work)" $'work\nwork'
+
+    # On a slow machine, that time can be over before the project starts. This one never is.
+    end=$(($(date +%s) + 3600))
+    reach_limit "$end"
+    nook run "Do more"
+    wait_for is_task 2 '.next_start != null'
+    rm "$HOME/agent/failure"
+    run_task 0 "Shows that the daemon starts tasks"
+    look 2
+    expect_json "a limit that ends in an hour holds its task back" \
+        ".state == \"error\" and .runs == 1 and .next_start.at_ms == $(((end + 60) * 1000))"
+    nook task resume 2
+    wait_for is_task 2 '.state == "passed"'
+    expect_json "a person can resume it before that" '.runs == 2 and .next_start == null'
+}
+
+case_prompt() {
+    local session
+    cat >"$HOME/work.sh" <<'EOF'
+echo started >>"$HOME/started"
+while [ -e "$HOME/hold" ]; do sleep 0.05; done
+echo work >>work
+EOF
+    hooked_project '["--", "{prompt}"]' '. "$HOME/work.sh"' <<'EOF'
+[[gate]]
+name = "test"
+command = 'test ! -e "$HOME/fails"'
+
+[retry]
+max = 1
+wait = "1h"
+EOF
+    touch "$HOME/hold" "$HOME/fails"
+    nook run "Write the names"
+    wait_for test -s "$HOME/started"
+    nook run --after 1 "Write a list"
+    expect_same "a task that has not started is asked the new text instead" \
+        "$(nook task prompt 2 "Write a table")" \
+        "changed what task 2 is asked, which waits for task 1 (running)"
+    rm "$HOME/hold"
+    wait_for_states "failed waiting"
+
+    expect_same "a task that Nook will retry gets the text with that retry" \
+        "$(nook task prompt 1 "Keep the order")" \
+        "added to what the next automatic retry of task 1 is told"
+    look 1
+    expect_json "it does not start earlier because of that" \
+        '.state == "failed" and .runs == 1 and .next_start.why == "auto_retry"'
+    expect_json "both texts are listed, the last one for a run to come" '
+        .asked | map([.text, .by, .run]) == [
+            ["Write the names", "user", 1], ["Keep the order", "user", null]]'
+
+    rm "$HOME/fails"
+    expect_same "one command resumes it with another text" \
+        "$(nook task resume 1 "Use short words" --or-retry)" "resuming task 1"
+    wait_for_states "passed passed"
+    look 1
+    expect_json "that run got both texts" '
+        .runs == 2 and .agent_runs[1].resumed and (.asked | map([.text, .run]) == [
+            ["Write the names", 1], ["Keep the order", 2], ["Use short words", 2]])'
+    session="$(jq -r '.agent_runs[1].session' <<<"$json")"
+    expect "the agent remembers what it was asked first" jq -s -e '
+        map(select(.type == "user").message.content) | length == 2
+            and (.[0] | contains("Write the names"))
+            and (.[1] | test("Keep the order.*Use short words"; "m"))' \
+        "$HOME/agent/conversation-$session.jsonl"
+    look 2
+    expect_json "the other one was asked only the new text" '
+        (.asked | map(.text)) == ["Write a table"]
+            and (.agent_runs[0].agent_prompt | contains("Write a table") and (contains("list") | not))'
+
+    touch "$HOME/fails"
+    run_task 4 "Write a poem"
+    look 3
+    session="$(jq -r '.agent_runs[0].session' <<<"$json")"
+    # Claude Code deletes old conversations.
+    rm "$HOME/fails" "$HOME/agent/conversation-$session.jsonl"
+    expect_same "the same command says that it has to begin a new conversation" \
+        "$(nook task resume 3 "Make it rhyme" --or-retry)" \
+        "task 3 cannot be resumed; retrying it in a new conversation"
+    wait_for is_task 3 '.state == "passed"'
+    expect_json "that one gets everything" "
+        .agent_runs[1] | .session != \"$session\" and (.resumed | not)
+            and (.agent_prompt | contains(\"Write a poem\") and contains(\"Make it rhyme\"))"
+}
+
+# Kills the daemon while there is a task in each place.
+case_daemon_killed() {
+    cat >"$HOME/setup.sh" <<'EOF'
+task=${PWD##*/}
+echo "$task" >>"$HOME/prepared"
+while [ -e "$HOME/hold-setup-$task" ]; do sleep 0.05; done
+EOF
+    simple_project 3 <<'EOF'
+[worktree]
+setup = '. "$HOME/setup.sh"'
+
+[retry]
+max = 1
+wait = "1s"
+EOF
+    local agent commit
+    touch "$HOME/hold-setup-nook-1" "$HOME/hold-nook-2" "$HOME/hold-gate-nook-3"
+    nook run "Is prepared"
+    nook run "Is worked on"
+    nook run "Is checked"
+    nook run "Waits for a slot"
+    nook run --after 4 "Waits for the fourth"
+    wait_for_states "preparing running verifying queued waiting"
+    wait_for grep nook-1 "$HOME/prepared"
+    wait_for grep nook-2 "$HOME/started"
+    wait_for grep nook-3 "$HOME/checked"
+    agent="$(cat "$HOME/pid-nook-2")"
+    look 3
+    commit="$(jq -r .commit <<<"$json")"
+
+    kill_daemon
+    expect "the agent outlived the daemon" kill -0 "$agent"
+    nook daemon start
+    # What waits would go on if it was still there, and the work would be there twice.
+    wait_for is_gone "$agent"
+    look 1
+    expect_json "the task that was prepared is an error, which Nook leaves to a person" \
+        '.state == "error" and .next_start == null and .auto_retries.had == 0'
+
+    rm "$HOME"/hold-*
+    wait_for_states "error passed passed passed passed"
+    expect_same "each agent ran once, except the one that was stopped" \
+        "$(cut -d : -f 1 "$HOME/started" | counted)" \
+        $'2 nook-2\n1 nook-3\n1 nook-4\n1 nook-5'
+    expect_same "only the gate that was stopped ran again" "$(counted <"$HOME/checked")" \
+        $'1 nook-2\n2 nook-3\n1 nook-4\n1 nook-5'
+    look 2
+    expect_json "the agent began again as an automatic retry, and the task says so" \
+        '.runs == 2 and .auto_retries.had == 1 and (.began_again | length) == 1'
+    expect_same "its work is there once" "$(git show nook/2:added-nook-2)" nook-2
+    look 3
+    expect_json "the gate ran on the same commit, and the task says so" \
+        ".commit == \"$commit\" and .runs == 1 and (.began_again | length) == 1"
+    expect_same "which is still the head of the branch" "$(git rev-parse nook/3)" "$commit"
+    nook task retry 1
+    wait_for is_task 1 '.state == "passed"'
+}
+
+case_daemon_killed_again() {
+    simple_project <<'EOF'
+[retry]
+max = 3
+wait = "1s"
+EOF
+    local start commit
+    # As a gate that needs all of the memory each time.
+    touch "$HOME/hold-gate-nook-1"
+    nook run "Is checked again and again"
+    for start in 1 2 3 4; do
+        wait_for has_lines "$start" "$HOME/checked"
+        kill_daemon
+        nook daemon start
+    done
+    wait_for_states "error"
+    look 1
+    commit="$(git rev-parse nook/1)"
+    expect_same "the gate ran again three times" "$(counted <"$HOME/checked")" "4 nook-1"
+    expect_same "the agent did not" "$(cat "$HOME/started")" "nook-1:"
+    expect_json "Nook leaves the task to a person, with its commit" \
+        ".next_start == null and .commit == \"$commit\""
+    rm "$HOME/hold-gate-nook-1"
+    nook task recheck 1
+    wait_for_states "passed"
+    look 1
+    expect_json "a recheck passes on the same commit" ".commit == \"$commit\""
+
+    # What a person stopped stays stopped, whatever [retry] says.
+    touch "$HOME/hold"
+    nook run "Is stopped with the daemon"
+    wait_for has_lines 2 "$HOME/started"
+    nook daemon stop
+    nook daemon start
+    look 2
+    expect_json "after nook daemon stop, the agent does not start again" \
+        '.state == "error" and .next_start == null and .auto_retries.had == 0'
+    rm "$HOME/hold"
+    run_task 0 "Shows that the daemon starts tasks"
+    expect_same "only the new one started" "$(tail -n +3 "$HOME/started")" "nook-3:"
+    look 2
+    expect_json "the stopped one is as it was" '.state == "error" and .runs == 1'
+}
+
+# fake_github: the origin of the project in the current directory is on a GitHub that is a
+# directory, which the daemon asks often. The fake is the one of the tests in Rust.
+fake_github() {
+    local dir="$HOME/github"
+    mkdir -p "$dir"/{pulls,issues,opened,logs,actions,labeled}
+    # No case holds an answer back, so nothing has to wait.
+    sed -e "s|{dir}|$dir|g" -e 's/{wait_while_[a-z_]*}/:/' \
+        "$repo/crates/nook-test-support/src/gh.sh" >"$HOME/bin/gh"
+    printf '#!/bin/sh\nexec "${2%%%% *}" %q\n' "$dir/app.git" >"$HOME/bin/ssh"
+    chmod +x "$HOME/bin/gh" "$HOME/bin/ssh"
+    printf 'export GIT_SSH_COMMAND=%q GIT_SSH_VARIANT=simple\n' "$HOME/bin/ssh" >>"$HOME/.profile"
+    git clone --quiet --bare . "$dir/app.git"
+    git remote add origin git@github.com:yournook/app.git
+    git update-ref refs/remotes/origin/main main
+    nook daemon stop
+    NOOK_FOLLOW_EVERY_MS=50 nook daemon start
+}
+
+# close_pull <number> [comment]: somebody closes it on the fake GitHub, and then comments.
+close_pull() {
+    jq -n -c --argjson number "$1" --arg comment "${2-}" '
+        { __typename: "User", login: "noor" } as $noor | {
+            authorAssociation: "MEMBER", author: { login: "mika" },
+            timelineItems: {
+                pageInfo: { hasNextPage: false, hasPreviousPage: false },
+                nodes: ([{ __typename: "ClosedEvent", actor: $noor }, {
+                    __typename: "IssueComment", id: "IC_1", body: $comment, author: $noor,
+                    url: "https://github.com/yournook/app/pull/\($number)#issuecomment-IC_1",
+                    authorAssociation: "MEMBER", lastEditedAt: null, editor: null
+                }] | map(select(.body != ""))),
+            },
+        }' | write_whole "$HOME/github/pulls/$1.said"
+    echo CLOSED | write_whole "$HOME/github/pulls/$1.state"
+}
+
+case_closed_pull_request() {
+    simple_project </dev/null
+    fake_github
+    local commit worktree pulls="$HOME/github/pulls"
+    run_task 0 "Is not wanted"
+    run_task 0 "Has to be done in another way"
+    nook task pr 1
+    nook task pr 2
+    commit="$(git rev-parse nook/1)"
+    expect_same "GitHub got the branch of each task" \
+        "$(git -C "$HOME/github/app.git" rev-parse nook/1 nook/2)" \
+        "$(git rev-parse nook/1 nook/2)"
+    expect_same "and a pull request for each" \
+        "$(jq -r '[.head, .base] | join(" ")' "$pulls/1.request" "$pulls/2.request")" \
+        $'nook/1 main\nnook/2 main'
+
+    worktree="$(worktree_of 1)"
+    echo "not committed" >"$worktree/left"
+    echo '{"nodes":[{"name":"nook: wontfix"}]}' | write_whole "$pulls/1.labels"
+    echo '{"nodes":[{"label":{"name":"nook: wontfix"},"actor":{"__typename":"User","login":"mika"}}]}' |
+        write_whole "$pulls/1.labeled"
+    close_pull 1
+    wait_for is_task 1 '.state == "dropped"'
+    expect_json "the label dropped the task, and the reason says who set it" '
+        .reason | startswith("dropped by a rule: PR #1 was closed, and it has the label \"nook: wontfix\" from mika")'
+    expect_json "the rule is recorded" \
+        '.closing_rules | map([.pull_request, .rule, .by, .not_dropped]) == [[1, "label", "mika", null]]'
+    expect "the worktree is gone" test ! -e "$worktree"
+    expect "the branch still has the commit" git merge-base --is-ancestor "$commit" nook/1
+    expect_same "and what was not committed" "$(git show nook/1:left)" "not committed"
+
+    close_pull 2 "/nook retry Use a table"
+    wait_for is_task 2 '.runs == 2 and .state == "passed"'
+    expect_json "the comment had the task done again" '
+        .closing_rules | map([.pull_request, .rule, .by, .comment.reason])
+            == [[2, "retry", "noor", "Use a table"]]'
+    expect_json "the agent was told what the comment says" \
+        '.agent_runs[1].agent_prompt | contains("Use a table")'
+    nook status 2 >"$HOME/status"
+    expect "nook status says why it ran again" grep -F \
+        'done again by a rule: PR #2 was closed, and noor wrote "/nook retry Use a table"' \
+        "$HOME/status"
+    nook task pr 2
+    expect_same "the new commits are in another pull request" \
+        "$(jq -r .head "$pulls/3.request") $(git -C "$HOME/github/app.git" rev-parse nook/2)" \
+        "nook/2 $(git rev-parse nook/2)"
+    look 2
+    expect_json "which is that of the task now" '.state == "passed" and .pull_request.number == 3'
+}
+
+# github_issue <OPEN or CLOSED>: the issue 7 on the fake GitHub. A closed one was closed as not
+# planned.
+github_issue() {
+    jq -n -c '{
+        number: 7, html_url: "https://github.com/yournook/app/issues/7",
+        title: "Write the guide", body: "It has no text.", labels: [], state: "open",
+    }' | write_whole "$HOME/github/issues/issue-7.json"
+    jq -n -c --arg state "$1" '
+        def whole: { pageInfo: { hasNextPage: false }, nodes: . };
+        (if $state == "CLOSED" then "NOT_PLANNED" else null end) as $why | {
+            number: 7, title: "Write the guide", body: "It has no text.",
+            url: "https://github.com/yournook/app/issues/7",
+            state: $state, stateReason: $why, authorAssociation: "MEMBER",
+            timelineItems: { nodes: [$why | values |
+                { stateReason: ., actor: { __typename: "User", login: "noor" } }] },
+            author: { login: "mika" }, updatedAt: "2026-01-01T00:00:00Z",
+            repository: { nameWithOwner: "yournook/app" },
+            labels: ([] | whole), blockedBy: ([] | whole),
+        }' | write_whole "$HOME/github/labeled/7.json"
+}
+
+case_issue_state() {
+    local on_issue="$HOME/github/commented/7" labels="$HOME/github/issue-labels/7"
+    simple_project <<'EOF'
+[[gate]]
+name = "always-needs-review"
+command = "false"
+on_fail = "review"
+
+[github.issues]
+write = true
+write_labels = true
+EOF
+    fake_github
+    github_issue OPEN
+    # The issue has one comment all the time, and Nook changes it.
+    says() { [[ "$(ls "$on_issue" | wc -l)" -eq 1 ]] && jq -e "$1" "$on_issue"/*.body; }
+    has_labels() { [[ "$(ls "$labels")" = "$1" ]]; }
+
+    touch "$HOME/hold"
+    nook run --issue 7
+    wait_for has_labels "nook: running"
+    wait_for says 'endswith("**Nook, task 1:** an agent works on it")'
+    rm "$HOME/hold"
+    wait_for has_labels "nook: needs review"
+    wait_for says 'endswith("**Nook, task 1:** needs review\n\nIt waits for a person:\n- a check that asks for a review did not pass")'
+    look 1
+    expect_json "the task has the text of the issue" \
+        '.state == "needs_review" and .prompt == "Write the guide\n\nIt has no text."'
+    expect "the issue does not name the check" says 'contains("always-needs-review") | not'
+
+    nook task approve 1
+    wait_for has_labels ""
+    wait_for says 'endswith("**Nook, task 1:** passed")'
+    nook task pr 1
+    wait_for says 'endswith(
+        "**Nook, task 1:** passed\n\nPull request: https://github.com/yournook/app/pull/1")'
+    expect "the pull request closes the issue" \
+        jq -e '.body | startswith("Closes #7.")' "$HOME/github/pulls/1.request"
+
+    close_pull 1
+    wait_for has_labels "nook: needs review"
+    wait_for says 'contains("\n- the pull request was closed without a merge")'
+    github_issue CLOSED
+    wait_for is_task 1 '.state == "dropped"'
+    expect_json "closing the issue as not planned as well dropped the task" \
+        '.closing_rules | map([.rule, .by]) == [["issue_not_planned", "noor"]]'
+    wait_for says 'contains("**Nook, task 1:** given up, because the pull request and this issue were closed, the issue as not planned")'
+    wait_for has_labels ""
+    expect_same "the branch still has the work" \
+        "$(git show write-the-guide:added-write-the-guide)" write-the-guide
+}
+
+case_plan_again() {
+    local code=0
+    simple_project </dev/null
+    cat >plan.toml <<'EOF'
+[[task]]
+name = "table"
+prompt = "Add the table"
+
+[[task]]
+name = "api"
+prompt = "Use the table"
+after = ["table"]
+priority = "urgent"
+
+[[task]]
+name = "page"
+prompt = "Show the table"
+after = ["table"]
+EOF
+    touch "$HOME/hold"
+    nook run --file plan.toml --yes
+    wait_for test -s "$HOME/started"
+
+    cat >plan.toml <<'EOF'
+[[task]]
+name = "table"
+prompt = "Add the table and the index"
+
+[[task]]
+name = "api"
+prompt = "Use the index"
+after = ["table"]
+
+[[task]]
+name = "guide"
+prompt = "Write the guide"
+after = ["api"]
+EOF
+    nook run --file plan.toml >"$HOME/difference" || code=$?
+    expect_same "without a yes, the changed file changes nothing" "$code $(states)" \
+        "1 running waiting waiting"
+    cat "$HOME/difference"
+    expect_same "but Nook says what it would do" \
+        "$(grep -E '^(keeps|changes|creates|drops) ' "$HOME/difference")" \
+        'keeps task 1 "table" as it is, because it has started: Add the table
+changes task 2 "api": Use the table
+creates a task "guide": Write the guide
+drops task 3 "page", which is not in the file anymore: Show the table'
+    nook run --file plan.toml --yes --json >"$HOME/difference"
+    expect "with a yes, it did that" jq -e '
+        .is_applied and (.difference | map([.what, .task, .name])) == [["keep_started", 1, "table"],
+            ["change", 2, "api"], ["create", null, "guide"], ["drop", 3, "page"]]' "$HOME/difference"
+    expect_same "each task is as the file says" "$(nook status --json |
+        jq -c '.tasks[] | [.id, .state, .priority, (.held_back_by | map(.task))]')" \
+        $'[1,"running","normal",[]]\n[2,"waiting","normal",[1]]\n[3,"dropped","normal",[]]\n[4,"waiting","normal",[2]]'
+    look 1
+    expect_json "the one that has started is asked the same as before" '.prompt == "Add the table"'
+    look 2
+    expect_json "the other one is asked the new text" '.prompt == "Use the index"'
+    nook run --file plan.toml --json >"$HOME/difference"
+    expect "the same file once more changes nothing" jq -e '
+        .tasks == [] and (.difference | map(.what) - ["keep_started"]) == []' "$HOME/difference"
+
+    # Those behind a task that is given up never start by themselves.
+    nook task stop 1
+    nook task drop 1 >"$HOME/dropped"
+    expect "nook task drop names who is stuck" grep -F \
+        'still waiting for it: tasks 2, 4; plan them again with `nook task behind 1`' "$HOME/dropped"
+    rm "$HOME/hold"
+    code=0
+    nook task behind 1 --do-not-wait || code=$?
+    expect_same "nook task behind needs a yes too" "$code $(states)" \
+        "1 dropped waiting dropped waiting"
+    nook task behind 1 --do-not-wait --yes
+    wait_for_states "dropped passed dropped passed"
+    expect_same "they were done in order, without the one that was given up" \
+        "$(tail -n +2 "$HOME/started")" $'nook-2:\nnook-4: nook-2'
+}
+
+case_removal() {
+    simple_project <<'EOF'
+[[gate]]
+name = "leaves-a-server"
+command = '. "$HOME/leave.sh"'
+EOF
+    # A process in a session of its own outlives the gate. It says when it is there.
+    cat >"$HOME/server.pl" <<'EOF'
+use POSIX;
+setsid();
+open my $file, '>', "$ARGV[0].part" or die $!;
+print $file "$$\n";
+close $file;
+rename "$ARGV[0].part", $ARGV[0] or die $!;
+sleep 1 while kill 0, $ARGV[1];
+EOF
+    # It ends with this script, also if something kills that.
+    echo "$NOOK_STOP_WITH_PID" >"$HOME/script"
+    cat >"$HOME/leave.sh" <<'EOF'
+task=${PWD##*/}
+touch "$TMPDIR/temporary"
+echo "$TMPDIR" >"$HOME/tmp-$task"
+perl "$HOME/server.pl" "$HOME/server-$task" "$(cat "$HOME/script")" &
+while [ ! -s "$HOME/server-$task" ]; do sleep 0.05; done
+EOF
+    local task worktree
+    has_all() {
+        kill -0 "$(cat "$HOME/server-nook-$1")" && [[ -e "$(cat "$HOME/tmp-nook-$1")/temporary" ]]
+    }
+    is_removed() {
+        is_gone "$(cat "$HOME/server-nook-$1")" && [[ ! -e "$(cat "$HOME/tmp-nook-$1")" ]]
+    }
+    for task in 1 2 3; do run_task 0 "Add a file"; done
+    look 1
+    expect_json "the task names what its gate left running" "
+        .left_running | map([.name, (.processes | map(.pid))])
+            == [[\"leaves-a-server\", [$(cat "$HOME/server-nook-1")]]]"
+    expect "that goes on, with the temporary files" has_all 1
+
+    worktree="$(worktree_of 1)"
+    echo "not committed" >"$worktree/left"
+    nook task drop 1 --note "not now"
+    wait_for is_removed 1
+    expect "a drop also removes the worktree" test ! -e "$worktree"
+    expect_same "the branch has the work, and what was not committed" \
+        "$(git show nook/1:added-nook-1 nook/1:left)" $'nook-1\nnot committed'
+    look 1
+    expect_json "the task has the note" '.state == "dropped" and (.reason | startswith("not now"))'
+
+    git merge --quiet nook/2
+    nook task clean 2
+    wait_for is_removed 2
+    expect_same "cleaning a merged task also removes the worktree and the branch" \
+        "$(ls "${worktree%/*}") $(git for-each-ref --format='%(refname:short)' refs/heads/nook/2)" "nook-3 "
+
+    expect "what belongs to the third one is still there" has_all 3
+    # Nobody can remove that when the worktree goes.
+    worktree="$(worktree_of 3)"
+    kill_daemon
+    rm -rf "$worktree"
+    nook daemon start
+    wait_for is_removed 3
+    look 3
+    expect_json "the next daemon found it, and kept the task" '.state == "passed"'
+    expect_same "with its branch" "$(git show nook/3:added-nook-3)" nook-3
+}
+
+case_space() {
+    # It has the free bytes of the disk, which Nook believes.
+    export NOOK_ROOM_FILE="$HOME/room"
+    mkdir "$HOME/files"
+    echo /out/ >"$HOME/files/.gitignore"
+    simple_project <<'EOF'
+[[gate]]
+name = "build"
+command = "mkdir -p out && echo built >out/built"
+
+[worktree]
+reclaim = ["out"]
+EOF
+    local worktree
+    run_task 0 "Add a file"
+    worktree="$(worktree_of 1)"
+    expect "the output of the build is there" test -e "$worktree/out/built"
+
+    echo "3140000000 enough" | write_whole "$NOOK_ROOM_FILE"
+    expect_same "on a full disk, a new task waits" "$(nook run "Needs space")" \
+        "queued task 2 on the branch nook/2, which waits for space on the disk"
+    expect_same "nook status --json says why" "$(nook status --json | jq -c .next)" \
+        '{"task":2,"reason":"the disk of ~/.nook has 3.1 GB free, and min_free_disk is 5 GB"}'
+    nook status >"$HOME/status"
+    expect "so does nook status" \
+        grep -F "the disk of ~/.nook has 3.1 GB free, and min_free_disk is 5 GB" "$HOME/status"
+    # Nook makes room with the output of the task that has ended.
+    wait_for test ! -e "$worktree/out"
+    look 1
+    expect_json "the task whose output went is as before" '.state == "passed"'
+    expect "with its files" test -e "$worktree/added-nook-1"
+    # Another number shows that Nook has measured again since. It also does so after a change.
+    echo "4200000000 enough" | write_whole "$NOOK_ROOM_FILE"
+    nook task change 2 --priority urgent
+    has_measured() { nook status --json | jq -e '.next.reason | contains("has 4.2 GB free")'; }
+    wait_for has_measured
+    expect_same "that was not enough, so nothing started" \
+        "$(states) $(cat "$HOME/started")" "passed queued nook-1:"
+
+    echo "5000000000 enough" | write_whole "$NOOK_ROOM_FILE"
+    wait_for_states "passed passed"
+    expect_same "nothing waits anymore" "$(nook status --json | jq .next)" null
+}
+
+# The other machine is a home in this one, with a daemon of its own. It is where a command runs
+# that begins with `there`, or with `nook --host there`.
+case_ssh() {
+    local tool there="$HOME/there" shown="$HOME/screen" code=0
+    for tool in ssh ssh-keygen script "$sshd"; do
+        command -v "$tool" >/dev/null || leave_out "there is no $tool"
+    done
+    mkdir -p "$there/bin" "$there/.local/bin" "$HOME/app"
+    ssh-keygen -q -t ed25519 -N "" -f "$HOME/key"
+    ssh-keygen -q -t ed25519 -N "" -f "$there/host-key"
+    # ssh and sshd close every other descriptor, and the daemon there belongs to the run.
+    printf '#!/bin/sh\nexec %q "$@" 9>>%q\n' "$nook" "$run/alive" >"$there/.local/bin/nook"
+    # Nook also looks for itself where the one of the user can be, which must not answer. The shell
+    # with which the user logs in runs this, and gives it a home and variables.
+    cat >"$there/shell" <<EOF
+#!/bin/sh
+echo "\$HOME" >>'$there/homes'
+others=:/usr/local/bin:/opt/homebrew/bin:/home/linuxbrew/.linuxbrew/bin
+command=\$(printf '%s' "\$SSH_ORIGINAL_COMMAND" | sed "s|\$others||")
+cd '$there'
+exec env -i HOME='$there' SHELL=/bin/sh PATH='$there/bin:/usr/bin:/bin:/usr/sbin:/sbin' \\
+    GIT_CONFIG_NOSYSTEM=1 NOOK_STOP_WITH_PID=$NOOK_STOP_WITH_PID NOOK_ROOM_FILE=/dev/null \\
+    /bin/sh -c "\$command"
+EOF
+    cat >"$there/sshd_config" <<EOF
+HostKey $there/host-key
+AuthorizedKeysFile $HOME/key.pub
+StrictModes no
+UsePAM no
+PidFile none
+PermitUserRC no
+SetEnv HOME=$there
+ForceCommand $there/shell
+EOF
+    # It passes on the bytes of each connection. Once it is gone, so is every ssh and sshd. It ends
+    # with this script, also if something kills that.
+    cat >"$HOME/listen.pl" <<'EOF'
+use strict;
+use warnings;
+use IO::Select;
+use IO::Socket::INET;
+my ($sshd, $config, $log, $port) = @ARGV;
+my $listener = IO::Socket::INET->new(Listen => 10, LocalAddr => '127.0.0.1', LocalPort => 0)
+    or die "cannot listen: $!";
+setpgrp;
+$SIG{CHLD} = 'IGNORE';
+$SIG{TERM} = sub { $SIG{TERM} = 'IGNORE'; kill TERM => -$$; exit };
+open my $file, '>', "$port.part" or die $!;
+print $file $listener->sockport;
+close $file;
+rename "$port.part", $port or die $!;
+my $connections = IO::Select->new($listener);
+while (1) {
+    kill TERM => $$ unless kill 0, $ENV{NOOK_STOP_WITH_PID};
+    next unless $connections->can_read(1);
+    my $client = $listener->accept or next;
+    if (fork) {
+        close $client;
+        next;
+    }
+    $SIG{TERM} = 'DEFAULT';
+    close $listener;
+    # The sshd of macOS asks for the address of the other end, so a pair of sockets is not enough.
+    my $between = IO::Socket::INET->new(Listen => 1, LocalAddr => '127.0.0.1') or die $!;
+    my $of_sshd = IO::Socket::INET->new(
+        PeerAddr => '127.0.0.1', PeerPort => $between->sockport) or die $!;
+    my $server = $between->accept or die $!;
+    die "somebody else connected" if $server->peerport != $of_sshd->sockport;
+    unless (fork) {
+        open STDIN, '<&', $of_sshd or die $!;
+        open STDOUT, '>&', $of_sshd or die $!;
+        open STDERR, '>>', $log or die $!;
+        # sshd waits for what it starts.
+        $SIG{CHLD} = 'DEFAULT';
+        exec $sshd, '-i', '-e', '-f', $config or die $!;
+    }
+    close $of_sshd;
+    my %other = ($client => $server, $server => $client);
+    my $select = IO::Select->new($client, $server);
+    while (1) {
+        for my $from ($select->can_read) {
+            exit unless sysread $from, my $bytes, 65536;
+            while (length $bytes) {
+                my $sent = syswrite $other{$from}, $bytes or exit;
+                substr $bytes, 0, $sent, '';
+            }
+        }
+    }
+}
+EOF
+    chmod +x "$there/.local/bin/nook" "$there/shell"
+    perl "$HOME/listen.pl" "$sshd" "$there/sshd_config" "$there/sshd.log" "$HOME/port" &
+    local listener=$!
+    wait_for test -s "$HOME/port"
+    cat >"$HOME/ssh_config" <<EOF
+Host there
+    HostName 127.0.0.1
+    Port $(cat "$HOME/port")
+    IdentityFile $HOME/key
+    IdentitiesOnly yes
+    IdentityAgent none
+    StrictHostKeyChecking no
+    UserKnownHostsFile /dev/null
+    LogLevel ERROR
+EOF
+    # With a file of its own, ssh does not read the one of the user.
+    printf '#!/bin/sh\nexec %q -F %q "$@"\n' "$(command -v ssh)" "$HOME/ssh_config" >"$HOME/bin/ssh"
+    chmod +x "$HOME/bin/ssh"
+
+    there() (
+        export HOME="$there" PATH="$there/bin:$PATH"
+        cd
+        "$@"
+    )
+    printf 'export PATH=%q\n' "$there/bin:/usr/bin:/bin:/usr/sbin:/sbin" >"$there/.profile"
+    there simple_project <<'EOF'
+[[gate]]
+name = "always-needs-review"
+command = "false"
+on_fail = "review"
+EOF
+    expect "no daemon runs there" test ! -e "$there/.nook/daemon.sock"
+    # In this home, it stands for the same directory in the other one.
+    cd "$HOME/app"
+    is_there() { nook --host there status 1 --json | jq -e ".task | $1"; }
+
+    nook --host there run --wait "Add a file" || code=$?
+    expect_same "nook run --wait has the same exit code as on one machine" "$code" 6
+    expect_same "the work is in the repository there" \
+        "$(there git -C app show nook/1:added-nook-1)" nook-1
+    expect "a daemon runs there" test -S "$there/.nook/daemon.sock"
+    expect "none runs here" test ! -e "$HOME/.nook/daemon.sock"
+    nook --host there status >"$HOME/status"
+    expect "nook status has the task" grep -E '^1 +needs_review ' "$HOME/status"
+    expect_same "so has --json" \
+        "$(nook --host there status --json | jq -c '[.project_name, (.tasks | map(.state))]')" \
+        '["app",["needs_review"]]'
+
+    # The terminal UI, in a terminal that `script` makes.
+    mkfifo "$HOME/keys"
+    cat >"$HOME/tui.sh" <<'EOF'
+export TERM=xterm-256color
+stty rows 40 cols 140
+# The board, which gets the process of this shell, ends with the script, also if something kills that.
+{
+    while kill -0 $$ && kill -0 "$NOOK_STOP_WITH_PID"; do sleep 1; done
+    kill $$
+} </dev/null >/dev/null 2>&1 &
+exec nook --host there
+EOF
+    # The `script` of macOS takes its input from a pipe, but not from one with a name.
+    if [[ "$(uname)" = Darwin ]]; then
+        cat "$HOME/keys" | script -q /dev/null sh "$HOME/tui.sh" >"$shown" &
+    else
+        cat "$HOME/keys" | script -q -e -c "sh '$HOME/tui.sh'" /dev/null >"$shown" &
+    fi
+    local screen=$!
+    exec 8>"$HOME/keys"
+    # Whether the text was drawn. What moves the cursor counts as a space.
+    shows() {
+        perl -0777 -pe 's/\e\[[0-9;?<>=]*[ -\/]*[@-~]|\e\][^\a\e]*(?:\a|\e\\)|\e./ /gs; s/\s+/ /g' \
+            "$shown" | grep -F -- "$1"
+    }
+    wait_for shows "nook on there"
+    wait_for shows "Add a file"
+    printf a >&8
+    # Nobody can approve before the reasons are there.
+    wait_for shows "You have not looked at 1 of 1"
+    printf '\r' >&8
+    wait_for is_there '.state == "passed"'
+    expect "a key in the terminal UI approved the task there" is_there '.decision.verdict == "approved"'
+    # The first key can come while the dialog still closes, and the board asks for a second one.
+    # Nobody reads the last one if the board has just ended, so a shell of its own writes it.
+    is_left() { is_gone "$screen" || { (printf q >&8) || true; return 1; }; }
+    wait_for is_left
+    exec 8>&-
+
+    expect "nothing here has a task" test ! -e "$HOME/.nook/projects"
+    expect_same "no login shell read the files of the real home" "$(sort -u "$there/homes")" "$there"
+    there nook daemon stop
+    kill "$listener"
+    wait "$listener" || true
+}
+
+case_groups() {
+    local before
+    hooked_project '["--", "{prompt}"]' 'echo work >work' <<'EOF'
+[[gate]]
+name = "test"
+command = "true"
+EOF
+    project web <"$HOME/nook.toml"
+    cd "$HOME/app"
+    run_task 0 "Before there was a group"
+    of_app() { (cd "$HOME/app" && nook status --json | jq 'del(.disk)'); }
+    before="$(of_app)"
+    nook group add shop
+    cd "$HOME/web"
+    nook project join shop
+    expect_same "the group has both projects" "$(nook group list)" "shop: app, web"
+    nook group rename shop store
+    expect_same "a group changes no task" "$(of_app)" "$before"
+
+    run_task 0 "In the group"
+    expect_same "each project has the tasks of its own" \
+        "$(nook status --json | jq -c '[.project_name, (.tasks | map(.id))]') $(of_app | jq '.tasks | length')" \
+        '["web",[1]] 1'
+    # Only the lead of a group can make a task that reads more, and there is none yet.
+    look 1
+    expect_json "a task in a group reads only its own project" \
+        '.reach == null and .agent_runs[0].repositories == null'
+    expect_json "its agent was not told of the other one" "
+        .agent_runs[0] | [.agent_prompt, .added.args[]] | any(contains(\"$HOME/app\")) | not"
+
+    nook project leave
+    expect_same "the other one is still in the group" "$(nook group list)" "store: app"
+    nook group remove store
+    expect_same "a group that is removed leaves its project" \
+        "$(nook group list) $(of_app | jq -r '.tasks[0].state')" \
+        'no group yet; to make one, run `nook group add <NAME>` in a project passed'
+}
+
 # Ends the shell of a case: says how the tasks are if something was not as expected, and
 # stops the daemon.
 end_case() {
@@ -612,9 +1611,17 @@ end_case() {
     set +e
     [[ $failures -eq 0 ]] || code=1
     if [[ $code -ne 0 ]]; then
-        for dir in "$HOME"/app "$HOME"/other; do
-            [[ ! -d "$dir" ]] || (cd "$dir" && nook status && nook status --json)
+        for dir in "$HOME"/app "$HOME"/other "$HOME"/web; do
+            [[ ! -d "$dir/.git" ]] || (cd "$dir" && nook status && nook status --json)
         done
+        if [[ -e "$HOME/there/sshd.log" ]]; then
+            echo "the end of what sshd said, and of the log of the daemon there:"
+            tail -n 40 "$HOME/there/sshd.log" "$HOME/there/.nook/daemon.log"
+        fi
+        # What the case would have stopped itself does not count as left running.
+        [[ ! -d "$HOME/there" ]] || HOME="$HOME/there" nook daemon stop
+        # shellcheck disable=SC2046 # one argument for each process
+        kill $(jobs -p) ${screen-} $(cat "$HOME"/server-* 2>/dev/null) 2>/dev/null
         echo "the end of the log of the daemon:"
         tail -n 40 "$HOME/.nook/daemon.log"
     fi
@@ -653,10 +1660,16 @@ for name in "${chosen[@]}"; do
     pids+=($!)
 done
 failed=0
+left_out=0
 for index in "${!chosen[@]}"; do
     name="${chosen[$index]}"
     if wait "${pids[$index]}"; then
-        echo "ok      $(cat "$run/$name.time")  $name"
+        if [[ -e "$run/$name.left-out" ]]; then
+            left_out=$((left_out + 1))
+            echo "LEFT OUT      $name: $(cat "$run/$name.left-out")"
+        else
+            echo "ok      $(cat "$run/$name.time")  $name"
+        fi
     else
         failed=$((failed + 1))
         echo "FAILED  $(cat "$run/$name.time" 2>/dev/null)  $name"
@@ -675,5 +1688,10 @@ fi
 if [[ $failed -ne 0 ]]; then
     echo "$failed failed, in $(since "$began")"
     exit 1
+fi
+if [[ $left_out -ne 0 ]]; then
+    echo "$left_out left out, and every other case ended as expected, in $(since "$began")"
+    [[ -z "$need_all" ]] || exit 1
+    exit 0
 fi
 echo "every case ended as expected, in $(since "$began")"

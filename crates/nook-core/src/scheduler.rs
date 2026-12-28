@@ -415,24 +415,50 @@ impl Scheduler {
         &self,
         project: &ProjectName,
         id: TaskId,
+        news: watch::Receiver<()>,
+    ) -> Result<Task, Error> {
+        let task = self
+            .read_awaited(project, id, move |store| store.task(id))
+            .await?;
+        if task.state.is_finished() {
+            return Ok(task);
+        }
+        self.first_end(project, id, task.state_event, news).await
+    }
+
+    /// Waits for the first end of the task after the event `seq`. Nook can have started the task
+    /// again by the time that this looks.
+    async fn first_end(
+        &self,
+        project: &ProjectName,
+        id: TaskId,
+        seq: u64,
         mut news: watch::Receiver<()>,
     ) -> Result<Task, Error> {
         loop {
-            let name = project.clone();
-            let task = self
-                .until_store_works(
-                    id,
-                    "could not read a task that a client waits for",
-                    move |this| this.open_store(&name)?.task(id),
-                )
+            let end = self
+                .read_awaited(project, id, move |store| store.first_end(id, seq))
                 .await?;
-            if task.state.is_finished() {
+            if let Some(task) = end {
                 return Ok(task);
             }
             news.changed()
                 .await
                 .expect("the scheduler keeps the sender");
         }
+    }
+
+    /// What `read` finds about a task that a client waits for, once the event store works.
+    async fn read_awaited<T: Send + 'static>(
+        &self,
+        project: &ProjectName,
+        id: TaskId,
+        read: impl Fn(&EventStore) -> Result<T, Error> + Clone + Send + 'static,
+    ) -> Result<T, Error> {
+        let name = project.clone();
+        let failure = "could not read a task that a client waits for";
+        self.until_store_works(id, failure, move |this| read(&this.open_store(&name)?))
+            .await
     }
 
     /// Tells those who wait that a task may have ended, and starts queued tasks,

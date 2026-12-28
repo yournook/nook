@@ -129,6 +129,7 @@ fn the_newest_commit_is_the_one_that_has_the_others_whatever_their_order() {
     // Only what the heads have counts.
     assert_eq!(newest(&[one, two, &gone], &[one]).as_deref(), Some(one));
     assert_eq!(newest(&[two, other], &[one, other]).as_deref(), Some(other));
+    assert_eq!(newest(&[&gone, two, one], &[one]).as_deref(), Some(one));
     assert_eq!(newest(&[&gone, two], &[one]), None);
     assert_eq!(newest(&[], &[&head]), None);
 }
@@ -257,6 +258,64 @@ fn a_start_that_had_a_newer_commit_all_along_says_so() {
     let taken = git.taken(&mine, &recorded, &[], &[(1, &c2), (3, "")]);
 
     assert_eq!(taken, Some(built_on(&start, &[(1, &c2), (3, "")])));
+}
+
+/// Most tasks are like this.
+#[test]
+fn a_task_without_others_keeps_its_start_but_not_if_a_commit_since_then_is_lost() {
+    let git = Fixture::new();
+    let one = git.on(&git.base, "one");
+    let two = git.on(&one, "two");
+    let elsewhere = git.on(&git.base, "elsewhere");
+    let lose = |commit: &str| {
+        let (dir, file) = commit.split_at(2);
+        let objects = git.repo.path().join(".git/objects");
+        std::fs::remove_file(objects.join(dir).join(file)).unwrap();
+    };
+    let gone = "1".repeat(40);
+    for (head, start) in [(&two, &git.base), (&elsewhere, &one), (&two, &gone)] {
+        assert_eq!(git.taken(head, &built_on(start, &[]), &[], &[]), None);
+    }
+
+    git.repo.git(&["checkout", "-q", "--detach", &two]);
+    lose(&one);
+
+    let index = git.home.path().join("index");
+    let worktree = TaskGit::open(git.repo.path(), index).unwrap();
+    let (task, none) = (task(TaskState::Verifying), History::default());
+    taken_since(&worktree, &task, &BTreeMap::new(), &none, &git.base).unwrap_err();
+}
+
+/// Most tasks are like this. Git could not even start in the worktree here.
+#[test]
+fn a_task_without_a_pull_request_has_merged_nothing_and_needs_no_git_to_know_it() {
+    let home = TempHome::new();
+    let repo = TestRepo::init(home.path().join("repo"));
+    let start = repo.write("base", "x\n").commit("base");
+    let git = TaskGit::open(repo.path(), home.path().join("index")).unwrap();
+    std::fs::remove_dir_all(repo.path()).unwrap();
+
+    let mut bases = Bases::default();
+    assert_eq!(bases.merged(&git, &start).unwrap(), start);
+    bases.add(Some(start.clone()));
+    bases.merged(&git, &start).unwrap_err();
+}
+
+/// The user can say only after the first run that the task needs another one.
+#[test]
+fn a_task_that_needed_no_other_one_is_built_on_an_update_only_once_it_has_that() {
+    let git = Fixture::new();
+    let c1 = git.on(&git.base, "c1");
+    let mine = git.on(&git.base, "mine");
+    let recorded = built_on(&git.base, &[]);
+    let updated = built_on(&c1, &[(1, &c1)]);
+    let (offered, now) = ([updated.clone()], [(1, &*c1)]);
+
+    let head = git.merge(&[&mine, &c1]);
+    assert_eq!(git.taken(&head, &recorded, &offered, &now), Some(updated));
+    assert_eq!(git.taken(&mine, &recorded, &offered, &now), None);
+    // Without an update, it is not built on what its agent merged by itself.
+    assert_eq!(git.taken(&head, &recorded, &[], &now), None);
 }
 
 /// The branch has what the task gave up, so it stays behind until an update takes that away.

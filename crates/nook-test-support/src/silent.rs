@@ -5,7 +5,7 @@ use std::io;
 use std::os::unix::fs::OpenOptionsExt as _;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::thread::sleep;
+use std::thread::{self, sleep};
 use std::time::Duration;
 
 use rustix::fs::OFlags;
@@ -15,6 +15,9 @@ use crate::process::output;
 
 /// How often the readers are let go on. With the pauses, that takes about 20 seconds.
 const TRIES: usize = 100;
+
+/// How late somebody can open it who found it before it was answered.
+const LATE: Duration = Duration::from_secs(5);
 
 /// A file that keeps whoever reads it waiting, until this is dropped. It is empty then, so nothing
 /// that a test started waits longer than the test, also if the test fails.
@@ -82,6 +85,14 @@ impl SilentFile {
         let mut moment = Duration::from_millis(1);
         for _ in 0..TRIES {
             let Ok(opened) = writes.open(&pipe) else {
+                // On a busy machine, somebody can have found this one before the rename, and open it
+                // only now. They go on as soon as nobody has the other end open any more, which is
+                // also so if the test ends before that.
+                let late = File::options().read(true).write(true).open(&pipe)?;
+                thread::spawn(move || {
+                    sleep(LATE);
+                    drop(late);
+                });
                 return fs::remove_file(&pipe);
             };
             sleep(moment);

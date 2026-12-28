@@ -29,7 +29,7 @@ use crate::start::unrecorded;
 use crate::store::EventStore;
 use crate::task::history::History;
 use crate::task::{Task, TaskId};
-use crate::task_git::{TaskGit, Uncommitted, read_if_exists};
+use crate::task_git::{TaskGit, Uncommitted, dir_of, read_if_exists};
 use crate::transition::Trigger;
 
 /// Why a worktree stays that Git does not take for one of the repository.
@@ -404,16 +404,26 @@ pub(crate) fn branch_commit(repo: &Path, branch: &str) -> Result<Option<String>,
 /// Whether `git worktree list` has an entry with the task's branch and the
 /// task's stored worktree path.
 pub(crate) fn has_worktree(repo: &Path, task: &Task) -> Result<bool, Error> {
-    if worktrees_on(repo, &task.branch)?.contains(&canonical(&task.worktree)) {
+    let list = list_worktrees(repo)?;
+    if on_branch(&list, &task.branch).contains(&canonical(&task.worktree)) {
         return Ok(true);
     }
     // It can have another branch. This fails if Git only could not read the entry.
-    is_listed(repo, &task.worktree).map(|_| false)
+    is_in_list(repo, &list, &task.worktree).map(|_| false)
+}
+
+/// What `git worktree list` says now.
+fn list_worktrees(repo: &Path) -> Result<Vec<u8>, Error> {
+    git(repo, ["worktree", "list", "--porcelain", "-z"]).bytes()
 }
 
 /// The worktrees in `git worktree list` that have the local branch `branch` checked out.
 pub(crate) fn worktrees_on(repo: &Path, branch: &str) -> Result<Vec<PathBuf>, Error> {
-    let list = git(repo, ["worktree", "list", "--porcelain", "-z"]).bytes()?;
+    Ok(on_branch(&list_worktrees(repo)?, branch))
+}
+
+/// Those in `list`, from [`list_worktrees`].
+fn on_branch(list: &[u8], branch: &str) -> Vec<PathBuf> {
     let expected_branch = format!("refs/heads/{branch}");
     let mut found = Vec::new();
     // In each entry, the `worktree` field comes before the `branch` field.
@@ -425,7 +435,7 @@ pub(crate) fn worktrees_on(repo: &Path, branch: &str) -> Result<Vec<PathBuf>, Er
             found.extend(listed.take());
         }
     }
-    Ok(found)
+    found
 }
 
 /// Whether `git worktree list` has `worktree`, also if its directory is gone.
@@ -435,7 +445,11 @@ pub(crate) fn worktrees_on(repo: &Path, branch: &str) -> Result<Vec<PathBuf>, Er
 /// Fails if git fails, or if it left out the worktree or could have, because it cannot read an
 /// entry.
 pub(super) fn is_listed(repo: &Path, worktree: &Path) -> Result<bool, Error> {
-    let list = git(repo, ["worktree", "list", "--porcelain", "-z"]).bytes()?;
+    is_in_list(repo, &list_worktrees(repo)?, worktree)
+}
+
+/// The same for the `list` that [`list_worktrees`] gave for `repo`.
+fn is_in_list(repo: &Path, list: &[u8], worktree: &Path) -> Result<bool, Error> {
     let path = canonical(worktree);
     let is_listed = list
         .split(|&byte| byte == 0)
@@ -444,7 +458,7 @@ pub(super) fn is_listed(repo: &Path, worktree: &Path) -> Result<bool, Error> {
     if is_listed {
         return Ok(true);
     }
-    match git_dir_of(repo, worktree)? {
+    match git_dir_of(&dir_of(repo, "--git-common-dir")?, worktree)? {
         None => Ok(false),
         Some(git_dir) => Err(Error::other(format!(
             "Git could not read what {} says about the worktree {} just now",
@@ -457,7 +471,7 @@ pub(super) fn is_listed(repo: &Path, worktree: &Path) -> Result<bool, Error> {
 /// Whether `git worktree list` has `worktree` as locked, also if its directory is gone. Git locks
 /// a worktree itself while it makes it.
 pub(crate) fn is_locked(repo: &Path, worktree: &Path) -> Result<bool, Error> {
-    let list = git(repo, ["worktree", "list", "--porcelain", "-z"]).bytes()?;
+    let list = list_worktrees(repo)?;
     let worktree = canonical(worktree);
     // In each entry, the `worktree` field comes first.
     let mut is_it = false;

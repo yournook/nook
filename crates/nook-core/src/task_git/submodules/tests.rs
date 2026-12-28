@@ -292,6 +292,24 @@ fn a_new_or_a_moved_submodule_is_refused_and_no_program_of_it_runs() {
     refused("added");
 }
 
+/// The base is looked at only for a repository that is in the index, and fails if it is gone.
+#[test]
+fn without_a_repository_in_the_index_the_base_does_not_matter() {
+    let fixture = Fixture::new();
+    let gone = "1".repeat(40);
+    let git = fixture.git();
+    git.read("HEAD").unwrap();
+    git.refuse_new_repositories("HEAD").unwrap();
+    let error = git.refuse_new_repositories(&gone).unwrap_err();
+    assert!(!matches!(error, crate::Error::Refused { .. }), "{error}");
+
+    fixture.repo.git(&["rm", "--quiet", "--force", "sub"]);
+    fixture.commit();
+    let git = fixture.git();
+    git.read("HEAD").unwrap();
+    git.refuse_new_repositories(&gone).unwrap();
+}
+
 /// The index of the worktree has several entries for it then, and none that is final.
 #[test]
 fn a_submodule_in_a_conflict_is_committed_with_the_commit_that_is_checked_out() {

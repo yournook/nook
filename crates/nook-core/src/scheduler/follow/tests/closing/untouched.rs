@@ -111,26 +111,60 @@ async fn what_only_a_person_can_solve_in_the_worktree_is_left_to_one_and_nothing
     assert_eq!(fixture.kept(), kept);
 }
 
-/// The index of the worktree is from before an update, or files of one that was cut off can be there.
 /// A drop by a person brings the index up to date.
 #[tokio::test]
-async fn an_update_that_did_not_come_to_its_end_is_left_to_a_person() {
-    for (note, why) in [
-        ("nook-index-is-from", "its index is from before"),
-        ("nook-files-are-from", "files of a merge that was cut off"),
-    ] {
-        let mut fixture = Fixture::closed().await;
-        fixture.leave_something();
-        let head = fixture.repo.git(&["rev-parse", "nook/1"]);
-        let before = fixture.repo.git(&["rev-parse", "nook/1^"]);
-        let note = fixture.git_dir().join(note);
-        fs::write(&note, format!("{before} {head}\n")).unwrap();
-        fixture.assert_refused_and_untouched(why).await;
-        assert!(note.exists());
+async fn an_index_from_before_an_update_is_left_to_a_person() {
+    let mut fixture = Fixture::closed().await;
+    fixture.leave_something();
+    let head = fixture.repo.git(&["rev-parse", "nook/1"]);
+    let before = fixture.repo.git(&["rev-parse", "nook/1^"]);
+    let note = fixture.git_dir().join("nook-index-is-from");
+    fs::write(&note, format!("{before} {head}\n")).unwrap();
+    let why = "its index is from before";
+    fixture.assert_refused_and_untouched(why).await;
+    assert!(note.exists());
 
-        let scheduler = &fixture.scheduler;
-        scheduler.drop_task(project(), id(1), None).await.unwrap();
-    }
+    let scheduler = &fixture.scheduler;
+    scheduler.drop_task(project(), id(1), None).await.unwrap();
+}
+
+/// A drop commits what is there. Half of a merge would look like the work of the task then.
+#[tokio::test]
+async fn files_of_an_interrupted_merge_are_dropped_neither_by_a_rule_nor_by_a_person() {
+    let mut fixture = Fixture::closed().await;
+    let head = fixture.repo.git(&["rev-parse", "nook/1"]);
+    let merged = fixture.repo.write("theirs", "theirs\n").commit("merge");
+    let note = fixture.git_dir().join("nook-index-is-from");
+    fs::write(&note, format!("{head} {merged}\n")).unwrap();
+    let worktree = fixture.task().worktree;
+    let args = ["ls-files"];
+    let file = git(&worktree, &args).lines().next().unwrap().to_owned();
+    fs::write(worktree.join(&file), "half").unwrap();
+    let why = "was interrupted while Git wrote its files";
+    fixture.assert_refused_and_untouched(why).await;
+
+    let dropped = fixture.scheduler.drop_task(project(), id(1), None).await;
+
+    let error = dropped.unwrap_err().to_string();
+    assert!(error.contains(why), "{error}");
+    assert_eq!(fixture.repo.git(&["rev-parse", "nook/1"]), head);
+    assert_eq!(fs::read_to_string(worktree.join(&file)).unwrap(), "half");
+}
+
+/// Git had written nothing, or a person has cleaned up since.
+#[tokio::test]
+async fn the_note_of_a_merge_that_left_no_file_does_not_keep_a_task_from_being_dropped() {
+    let mut fixture = Fixture::closed().await;
+    let head = fixture.repo.git(&["rev-parse", "nook/1"]);
+    let merged = fixture.repo.write("theirs", "theirs\n").commit("merge");
+    let note = fixture.git_dir().join("nook-index-is-from");
+    fs::write(&note, format!("{head} {merged}\n")).unwrap();
+    let worktree = fixture.task().worktree;
+    fixture.label();
+
+    fixture.round().await;
+
+    assert!(!worktree.exists(), "{}", fixture.put_off().await);
 }
 
 #[tokio::test]

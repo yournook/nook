@@ -543,9 +543,19 @@ async fn an_update_keeps_what_was_taken_in_of_the_base_branch() {
     }
 }
 
-/// Somebody asked for the update, so it has no limit of its own.
+/// Somebody asked for the update, so it has no limit of its own. Nobody can tell the files that Git
+/// has written from those that a person changes after that, so they stay until one decides.
 #[tokio::test]
 async fn a_stop_cuts_an_update_off_while_the_branch_moves() {
+    update_cut_off(true).await;
+}
+
+#[tokio::test]
+async fn the_end_of_the_daemon_cuts_an_update_off_while_the_branch_moves() {
+    update_cut_off(false).await;
+}
+
+async fn update_cut_off(by_user: bool) {
     let fixture = Fixture::with_one_on_another().await;
     fixture
         .change_the_first("echo better > code; echo first > a")
@@ -558,7 +568,7 @@ async fn a_stop_cuts_an_update_off_while_the_branch_moves() {
     let wait = nook_test_support::wait_while_exists(&format!("'{to}'"));
     fs::write(
         &slow,
-        // Only once, because it also runs when the file is put back.
+        // Only once, because the file is written again later.
         format!("test -e '{to}' || {{ echo $$ > '{from}'; mv '{from}' '{to}'; {wait}; }}; cat"),
     )
     .unwrap();
@@ -571,17 +581,50 @@ async fn a_stop_cuts_an_update_off_while_the_branch_moves() {
     let pid = fixture.until_there("writes").await.trim().parse().unwrap();
     let new = before.worktree.join("a");
     assert!(new.exists(), "Git writes this one first");
+    if !by_user {
+        // Nothing of this daemon looks at the files then, beside the next one.
+        fixture.scheduler.supervisor().shutdown().await.unwrap();
+        let task = fixture.scheduler.wait(&project(), id(2)).await.unwrap();
+        assert!(test_kill_process(Pid::from_raw(pid).unwrap()).is_err());
+        assert_eq!(task.state, TaskState::Error, "{}", task.reason);
+        assert!(task.reason.contains("the daemon"), "{}", task.reason);
+        assert!(new.exists());
+        return;
+    }
     fixture.scheduler.stop(&project(), id(2)).await.unwrap();
 
     let task = fixture.scheduler.wait(&project(), id(2)).await.unwrap();
     assert!(test_kill_process(Pid::from_raw(pid).unwrap()).is_err());
     assert_eq!(task.state, TaskState::Error, "{}", task.reason);
-    let says = "the update was interrupted by the user";
+    let says = "was interrupted while Git wrote its files";
     assert!(task.reason.contains(says), "{}", task.reason);
-    assert!(!new.exists());
-    let code = fs::read_to_string(before.worktree.join("code")).unwrap();
-    assert_eq!((code.as_str(), task.commit), ("mine\n", Some(own.clone())));
+    assert!(task.reason.contains("\n?? a\n"), "{}", task.reason);
+    assert_eq!(task.commit.as_ref(), Some(&own));
+    let git = |args: &[&str]| nook_test_support::git(&before.worktree, args);
+    let status = ["status", "--porcelain"];
+    let left = git(&status);
+
+    // No run and no update works beside them.
+    let retried = fixture.scheduler.retry(project(), id(2), None, None).await;
+    let refused = retried.unwrap_err().to_string();
+    assert!(refused.contains(says), "{refused}");
+    fixture
+        .scheduler
+        .update(project(), id(2))
+        .await
+        .unwrap_err();
+    assert_eq!(git(&status), left);
     assert_eq!(fixture.repo.git(&["rev-parse", "nook/2"]), own);
+
+    git(&["reset", "-q", "--hard"]);
+    fs::remove_file(&new).unwrap();
+    let task = fixture.retried(2).await;
+    let says = "task 1 has commit";
+    assert!(task.reason.contains(says), "{}", task.reason);
+    fixture.scheduler.update(project(), id(2)).await.unwrap();
+    let task = fixture.scheduler.wait(&project(), id(2)).await.unwrap();
+    assert_eq!(task.state, TaskState::Passed, "{}", task.reason);
+    assert!(new.exists());
 }
 
 /// Nobody has pushed what the branch here has besides, so that does not say which commit of the base

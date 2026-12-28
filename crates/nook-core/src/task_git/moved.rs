@@ -2,40 +2,57 @@
 //!
 //! Git moves the branch and the files with an index of Nook. If a daemon ends right after that, or
 //! the disk is full, the worktree itself still has the index from before. Git then shows what is
-//! new as staged to be taken back, and an ordinary commit does take it back.
+//! new as staged to be taken back, and an ordinary commit does take it back. If Git is stopped
+//! before the branch moves, files of the new commit can be there already, and the next run would
+//! take them for the work of the task.
 //!
-//! So a note in the Git directory of the worktree says that its index may be old, from before the
-//! branch moves until the index is there too. Whoever opens the worktree brings the index up to
-//! date first, or fails. Nothing else has to know that the branch moved.
-//!
-//! If Git is stopped before the branch moves, files of the new commit can be there already, and the
-//! next run would take them for the work of the task. A second note says that until they are [put
-//! back](TaskGit::put_back). That can run a filter, so not everybody who opens the worktree does it,
-//! but each run does before anything else.
+//! So a note in the Git directory of the worktree says that a move began, until the index is there
+//! too. Whoever opens the worktree to work in it [looks for it](TaskGit::finish_move) first.
+//! Nothing else has to know that the branch moved. Nook puts no file back: nobody can tell one that
+//! Git has written from one that a person has changed since.
 
 use std::collections::BTreeSet;
-use std::fs::{File, OpenOptions};
+use std::fs::{self, File, OpenOptions};
 use std::io::Write as _;
-use std::path::PathBuf;
+use std::os::unix::ffi::OsStrExt as _;
+use std::os::unix::fs::MetadataExt as _;
+use std::path::{Path, PathBuf};
 
 use super::sparse::staged::Expected;
-use super::{TaskGit, file_error, read_if_exists, remove};
+use super::{MAX_LISTED, TaskGit, file_error, paths, read_if_exists, remove};
 use crate::Error;
 use crate::bases::has_commit;
-use crate::commit::ALL_SUBMODULES;
 use crate::error::describe;
-use crate::prepared::made::LeftOut;
+use crate::git::{Git, group_of_thread, listed};
+use crate::recovery::boot_id;
+use crate::supervisor::may_run;
 
-/// The note, in the Git directory of the worktree. It has the commit that the index is from, and the
-/// one that the branch moves to.
+/// The note, in the Git directory of the worktree, see [`Note`].
 const NOTE: &str = "nook-index-is-from";
 
-/// The note that files of the second commit in it can be there, although the first one is checked
-/// out. It is beside the other one.
-const HALF: &str = "nook-files-are-from";
+/// What is noted before a move: `<old> <new>`, the process group of Git and the boot of the
+/// computer, and each file that only the new commit has. A zero byte is between them, and a line
+/// break at the end. An older version of Nook wrote only the two commits.
+#[derive(Debug, PartialEq, Eq)]
+struct Note {
+    /// The commit that the index is from.
+    old: String,
+    /// The one that the branch moves to.
+    new: String,
+    /// The process group in which Git moves it, and the boot in which that was started.
+    group: Option<(u32, String)>,
+    added: BTreeSet<PathBuf>,
+}
 
-/// Lets a diff name only the files that are gone.
-const GONE: &str = "--diff-filter=D";
+/// A file that is not as in `HEAD`.
+#[derive(Debug, PartialEq, Eq)]
+struct Differs {
+    path: PathBuf,
+    /// Whether it is one that only the new commit has.
+    is_new: bool,
+    /// When and as what it was written last. `None` if it is gone.
+    written: Option<(i64, i64, u64)>,
+}
 
 impl TaskGit {
     /// Moves the branch that is checked out, the files, and the index of the worktree itself to
@@ -44,166 +61,106 @@ impl TaskGit {
     ///
     /// # Errors
     ///
-    /// Fails also if only the index could not be moved. The worktree cannot be opened then until
-    /// it can.
+    /// Fails also if only the index could not be moved, or if Git ended in the middle. The worktree
+    /// cannot be opened then until [that is over](Self::finish_move). If Git refuses the move,
+    /// everything is as before.
     pub(crate) fn move_to(&self, commit: &str) -> Result<(), Error> {
-        self.move_with(&[], commit)
+        self.move_with(|merge| merge, commit)
     }
 
     /// The same, but fails if an ignored file is where `commit` has one. Git overwrites it
-    /// otherwise.
+    /// otherwise. Only `commit` says which filters run, and not a file that is left out of it.
     pub(crate) fn move_beside_ignored(&self, commit: &str) -> Result<(), Error> {
-        self.move_with(&["--no-overwrite-ignore"], commit)
+        let with = |merge: Git| {
+            merge
+                .args(["--no-overwrite-ignore"])
+                .attributes_from(commit)
+        };
+        self.move_with(with, commit)
     }
 
-    fn move_with(&self, options: &[&str], commit: &str) -> Result<(), Error> {
+    fn move_with(&self, with: impl FnOnce(Git) -> Git, commit: &str) -> Result<(), Error> {
+        let old = self.head()?;
+        let added = ["diff-tree", "-r", "-z", "--name-only", "--no-renames"];
+        let added = self.git(added).args(["--diff-filter=A", &old, commit]);
+        let note = Note {
+            added: paths(&added.bytes()?).into_iter().collect(),
+            group: match group_of_thread() {
+                Some(group) => Some((group, this_boot()?)),
+                None => None,
+            },
+            new: commit.to_owned(),
+            old,
+        };
         self.read_to_replace(&Expected::default())?;
-        // Otherwise git takes every file for changed, because it does not know their times.
-        self.git(["update-index", "-q", "--refresh"]).succeeds()?;
+        let now = || Ok::<_, Error>((self.head()?, self.differing(&note.added)?));
+        // Reads the files. Otherwise git takes every one for changed, because it does not know their
+        // times.
+        let before = now()?;
         // If this fails, the branch must not move.
-        self.write_note(NOTE, commit)?;
-        self.write_note(HALF, commit)?;
-        let merge = ["merge", "--quiet", "--ff-only", "--no-verify-signatures"];
-        self.git(merge).args(options).args([commit]).run()?;
-        remove(&self.note(HALF))?;
+        self.write_note(&note)?;
+        // Without what Git would do after it, which can take minutes.
+        let merge = self.git(["-c", "maintenance.auto=false", "-c", "gc.auto=0"]);
+        let merge = merge.args(["merge", "--quiet", "--ff-only", "--no-verify-signatures"]);
+        let merged = with(merge).args([commit]).run();
+        if merged.is_err() {
+            // The index can have the files of the merge, although the branch could not be moved.
+            let after = self.read("HEAD").and_then(|()| now());
+            if after.is_ok_and(|after| after == before) {
+                // Git has refused it, which it does before it writes anything.
+                remove(&self.git_dir.join(NOTE))?;
+            }
+        }
+        merged?;
         self.publish_index().map_err(|error| is_old(&error))?;
-        remove(&self.note(NOTE))
+        remove(&self.git_dir.join(NOTE))
     }
 
-    /// Whether files can be there of a move that ended in the middle.
-    pub(crate) fn is_half_moved(&self) -> Result<bool, Error> {
-        read_if_exists(&self.note(HALF)).map(|note| note.is_some())
-    }
-
-    /// Puts the files back to the commit that is checked out if a move from it [ended in the
-    /// middle](Self::is_half_moved). The Git that moved it must have ended.
+    /// Makes sure that nothing is left of a move that did not come to its end. If the branch has
+    /// moved, this brings the index of the worktree itself up to date, and what somebody has staged
+    /// since stays. If not, the files must be those of `HEAD`: Git had written none, or somebody has
+    /// undone or committed all of them.
     ///
     /// # Errors
     ///
-    /// Fails and changes nothing if a file differs from both commits, because that is somebody's
-    /// work, or Git had only written a part of it. A file that the move writes and that is gone is
-    /// neither: its text is in the commit. The note stays, so this can be tried again.
-    pub(crate) fn put_back(&self, left_out: &LeftOut) -> Result<(), Error> {
-        let note = self.note(HALF);
-        let Some(content) = read_if_exists(&note)? else {
-            return Ok(());
-        };
-        // Git had not begun if the note is not whole. If another commit is checked out, the move came
-        // to its end, or somebody has decided which files are right.
-        if let Some((commit, merged)) = noted(&content)
-            && self.head()? == commit
-        {
-            self.put_back_from(commit, merged, left_out)?;
-        }
-        remove(&note)
-    }
-
-    fn put_back_from(&self, commit: &str, merged: &str, left_out: &LeftOut) -> Result<(), Error> {
-        self.unlock()?;
-        self.read(commit)?;
-        self.add_changes(left_out)?;
-        let differing = |from: &str, which: &[&str]| -> Result<BTreeSet<String>, Error> {
-            let differs = [
-                "diff-index",
-                "--cached",
-                "--name-only",
-                "--no-renames",
-                "-z",
-            ];
-            let differs = self.git(differs).args(which);
-            let differs = differs.args([ALL_SUBMODULES, from, "--"]);
-            Ok(differs.entries()?.into_iter().collect())
-        };
-        if differing(commit, &[])?.is_empty() {
-            return Ok(());
-        }
-        let not_known = || {
-            let differs = self.ensure_matches(commit, left_out).err();
-            let differs = differs.map_or_else(String::new, |error| describe(&error));
-            Err(Error::other(format!(
-                "Git was stopped while it wrote the files of a merge, and Nook cannot tell whether \
-                 somebody has changed one of them since: {differs}\nundo or commit that, and then \
-                 let the task run again"
-            )))
-        };
-        // Git removes a merge that no branch has, some time after it was made.
-        if !has_commit(&self.common_dir, merged)? {
-            return not_known();
-        }
-        // Git writes nothing at all if an ignored file is in the way, so it wrote these too.
-        self.add_ignored(commit, merged)?;
-        let (from_commit, from_merged) = (differing(commit, &[])?, differing(merged, &[])?);
-        // Git deletes a file before it writes the new one, and a filter can take long in between.
-        let (gone, moves) = (
-            differing(merged, &[GONE])?,
-            self.moves(commit, merged, &[])?,
-        );
-        let mut in_neither = from_commit.intersection(&from_merged);
-        if !in_neither.all(|path| gone.contains(path) && moves.contains(path)) {
-            return not_known();
-        }
-        let now = self.git(["write-tree"]).text()?;
-        self.git(["read-tree", "-m", "-u", now.trim(), commit])
-            .run()
-    }
-
-    /// The files that a move from `commit` to `merged` writes or deletes, or `which` of them.
-    fn moves(&self, commit: &str, merged: &str, which: &[&str]) -> Result<BTreeSet<String>, Error> {
-        let files = ["diff-tree", "-r", "-z", "--name-only", "--no-renames"];
-        let files = self.git(files).args(which).args([commit, merged]);
-        Ok(files.entries()?.into_iter().collect())
-    }
-
-    /// Stages the ignored files that `merged` has and `commit` does not.
-    fn add_ignored(&self, commit: &str, merged: &str) -> Result<(), Error> {
-        let new = self.moves(commit, merged, &["--diff-filter=A"])?;
-        let ignored = ["ls-files", "--others", "--ignored", "--exclude-standard"];
-        let mut ignored = self.git(ignored).args(["-z"]).entries()?;
-        ignored.retain(|path| new.contains(path));
-        if ignored.is_empty() {
-            return Ok(());
-        }
-        let add = ["--literal-pathspecs", "add", "--force", "--"];
-        self.git(add).args(ignored).run()
-    }
-
-    /// Brings the index of the worktree itself up to date if the branch moved without it. What
-    /// somebody has staged since stays.
-    ///
-    /// # Errors
-    ///
-    /// Fails if that is not possible, also because somebody staged a change of a file that is
-    /// different now. The index is as before then.
+    /// Fails if that Git may still run, if the index cannot be brought up to date, also because
+    /// somebody staged a change of a file that is different now, and if there can be files of the
+    /// move. Nothing is changed then.
     pub(crate) fn finish_move(&self) -> Result<(), Error> {
-        let note = self.note(NOTE);
-        let Some(content) = read_if_exists(&note)? else {
+        let path = self.git_dir.join(NOTE);
+        let Some(content) = read_if_exists(&path)? else {
             return Ok(());
         };
-        // The branch did not move yet if the note is not whole. It did not either if Git refused to
-        // move it, also if somebody has made a commit since.
-        if let Some((old, new)) = noted(&content)
-            && self.head_contains(new)?
-        {
-            self.bring_index_from(old).map_err(|error| is_old(&error))?;
+        // Git had not begun if the note is not whole.
+        if let Some(note) = Note::read(&content) {
+            note.ensure_over()?;
+            // Of a Git that was killed.
+            self.unlock()?;
+            if self.head_contains(&note.new)? {
+                self.bring_index_from(&note.old)
+                    .map_err(|error| is_old(&error))?;
+            } else {
+                // The times in an index from before say less than the files.
+                remove(&self.index)?;
+                self.read("HEAD")?;
+                let differs = self.differing(&note.added)?;
+                if !differs.is_empty() {
+                    return Err(self.is_half_moved(&note, &differs));
+                }
+            }
         }
-        remove(&note)
+        remove(&path)
     }
 
-    /// Whether [`finish_move`](Self::finish_move) would change the index of the worktree itself.
+    /// Whether the branch moved and the index of the worktree itself is from before that.
     pub(crate) fn has_old_index(&self) -> Result<bool, Error> {
-        let content = read_if_exists(&self.note(NOTE))?;
-        content
-            .as_deref()
-            .and_then(noted)
-            .map_or(Ok(false), |(_, new)| self.head_contains(new))
-    }
-
-    fn note(&self, name: &str) -> PathBuf {
-        self.git_dir.join(name)
+        let content = read_if_exists(&self.git_dir.join(NOTE))?;
+        let note = content.as_deref().and_then(Note::read);
+        note.map_or(Ok(false), |note| self.head_contains(&note.new))
     }
 
     fn head_contains(&self, commit: &str) -> Result<bool, Error> {
-        // Git removes a merge that no branch has, some time after it refused the move.
+        // Git removes a merge that no branch has, some time after it was made.
         if !has_commit(&self.common_dir, commit)? {
             return Ok(false);
         }
@@ -211,19 +168,97 @@ impl TaskGit {
             .succeeds()
     }
 
-    /// Writes the note `name` before the branch moves to `new`.
-    fn write_note(&self, name: &str, new: &str) -> Result<(), Error> {
-        let (note, head) = (self.note(name), self.head()?);
+    /// The files that are not as in `HEAD`, which the index has to hold: those that it has, and those
+    /// of `added` that are there without it, also if they are ignored. Other new files are not from
+    /// the move.
+    fn differing(&self, added: &BTreeSet<PathBuf>) -> Result<Vec<Differs>, Error> {
+        let changed = self.paths_that_differ("HEAD")?.tracked;
+        let mut new = Vec::new();
+        let is_there = |path: &PathBuf| fs::symlink_metadata(self.worktree.join(path)).is_ok();
+        if added.iter().any(is_there) {
+            // Git does not look behind a link.
+            new = paths(&self.git(["ls-files", "--others", "-z"]).bytes()?);
+            new.retain(|path| added.contains(path));
+        }
+        let changed = changed.into_iter().map(|path| (PathBuf::from(path), false));
+        let all = changed.chain(new.into_iter().map(|path| (path, true)));
+        let all = all.map(|(path, is_new)| {
+            let file = fs::symlink_metadata(self.worktree.join(&path)).ok();
+            Differs {
+                written: file.map(|it| (it.ctime(), it.ctime_nsec(), it.ino())),
+                path,
+                is_new,
+            }
+        });
+        Ok(all.collect())
+    }
+
+    /// The error for a person who has to decide about the files that `differ`, with the commands
+    /// for both ways out.
+    fn is_half_moved(&self, note: &Note, differ: &[Differs]) -> Error {
+        let names = differ.iter().map(|it| {
+            let letters = match it.written {
+                _ if it.is_new => "??",
+                Some(_) => " M",
+                None => " D",
+            };
+            format!("{letters} {}", it.path.display())
+        });
+        let mut names: Vec<_> = names.take(MAX_LISTED).collect();
+        if differ.len() > MAX_LISTED {
+            names.push(format!("and {} more", differ.len() - MAX_LISTED));
+        }
+        let new: Vec<_> = { differ.iter() }.filter(|it| it.is_new).collect();
+        let quoted: Option<Vec<_>> = new.iter().map(|it| quoted(&it.path)).collect();
+        let (delete, add) = match quoted.filter(|it| it.len() <= MAX_LISTED) {
+            Some(new) if new.is_empty() => (String::new(), String::new()),
+            Some(new) => {
+                let new = new.join(" ");
+                (
+                    format!(" && rm -f -- {new}"),
+                    format!("git --literal-pathspecs add --force -- {new} && "),
+                )
+            }
+            // Too many to read, or a name that no terminal shows as it is.
+            None => {
+                let (old, commit) = (&note.old, &note.new);
+                let list = format!(
+                    "git diff -z --name-only --no-renames --diff-filter=A {old} {commit} | xargs -0"
+                );
+                (
+                    format!(" && {list} rm -f --"),
+                    format!(
+                        "{list} sh -c 'for it; do if test -e \"$it\" || test -L \"$it\"; then \
+                         git --literal-pathspecs add --force -- \"$it\"; fi; done' sh && "
+                    ),
+                )
+            }
+        };
+        Error::refused(format!(
+            "a merge with the base branch or with an earlier task was interrupted while Git wrote its \
+             files. A file of the merge and a change that you made can both be among these:\n{}\n\
+             Look at them with git status in {}. Then run one of these there:\n\
+             to give all of it up: git reset --hard{delete}\n\
+             to keep all of it: {add}git commit --all\n\
+             After that, the task can go on",
+            listed(&names),
+            self.worktree.display()
+        ))
+    }
+
+    /// Writes `note` before the branch moves.
+    fn write_note(&self, note: &Note) -> Result<(), Error> {
+        let path = self.git_dir.join(NOTE);
         // Made anew, so that a link in its place is not followed.
-        remove(&note)?;
-        let file = OpenOptions::new().write(true).create_new(true).open(&note);
+        remove(&path)?;
+        let file = OpenOptions::new().write(true).create_new(true).open(&path);
         let written = file.and_then(|mut file| {
-            file.write_all(format!("{head} {new}\n").as_bytes())?;
+            file.write_all(&note.content())?;
             // Otherwise the branch could have moved after a power failure, and no note says so.
             file.sync_all()?;
             File::open(&self.git_dir)?.sync_all()
         });
-        written.map_err(|error| file_error(&note, &error))
+        written.map_err(|error| file_error(&path, &error))
     }
 
     /// Changes each file in the index of the worktree itself that is as in the commit `old` to what
@@ -244,13 +279,67 @@ impl TaskGit {
     }
 }
 
-/// The two commits that the `content` of a note names, if it is whole.
-fn noted(content: &[u8]) -> Option<(&str, &str)> {
-    let commits = str::from_utf8(content).ok()?.strip_suffix('\n')?;
-    // An agent can write one too, and Git must not take it for an option.
-    let is_commit = |it: &str| !it.is_empty() && it.chars().all(|it| it.is_ascii_hexdigit());
-    let (old, new) = commits.split_once(' ')?;
-    (is_commit(old) && is_commit(new)).then_some((old, new))
+impl Note {
+    fn content(&self) -> Vec<u8> {
+        let mut content = format!("{} {}\0", self.old, self.new).into_bytes();
+        if let Some((group, boot)) = &self.group {
+            content.extend(format!("{group} {boot}").bytes());
+        }
+        for path in &self.added {
+            content.push(0);
+            content.extend(path.as_os_str().as_bytes());
+        }
+        content.push(b'\n');
+        content
+    }
+
+    /// What `content` says, if it is whole.
+    fn read(content: &[u8]) -> Option<Self> {
+        let mut parts = content.strip_suffix(b"\n")?.split(|&byte| byte == 0);
+        let (old, new) = str::from_utf8(parts.next()?).ok()?.split_once(' ')?;
+        // An agent can write one too, and Git must not take it for an option.
+        let is_commit = |it: &str| !it.is_empty() && it.chars().all(|it| it.is_ascii_hexdigit());
+        if !is_commit(old) || !is_commit(new) {
+            return None;
+        }
+        let group = parts.next().and_then(|group| {
+            let (group, boot) = str::from_utf8(group).ok()?.split_once(' ')?;
+            Some((group.parse().ok()?, boot.to_owned()))
+        });
+        let added = parts.flat_map(paths).collect();
+        Some(Self {
+            old: old.to_owned(),
+            new: new.to_owned(),
+            group,
+            added,
+        })
+    }
+
+    /// Fails if the Git that moves the branch may still run. It would go on to write files.
+    fn ensure_over(&self) -> Result<(), Error> {
+        let Some((group, boot)) = &self.group else {
+            return Ok(());
+        };
+        // After another boot, the ID is that of something else.
+        if this_boot()? != *boot || !may_run(*group) {
+            return Ok(());
+        }
+        Err(Error::other(format!(
+            "the Git that writes the files of a merge into the worktree may still run, in the process \
+             group {group}; try again once it has ended"
+        )))
+    }
+}
+
+fn this_boot() -> Result<String, Error> {
+    boot_id().map_err(|error| Error::failed("could not read the boot ID", error))
+}
+
+/// `path` for a shell in the worktree, or `None` if it has something that a terminal does not show.
+fn quoted(path: &Path) -> Option<String> {
+    let path = { path.to_str() }.filter(|path| !path.contains(char::is_control))?;
+    // Git takes a colon at the beginning for more than a name.
+    Some(format!("'./{}'", path.replace('\'', r"'\''")))
 }
 
 fn is_old(why: &Error) -> Error {

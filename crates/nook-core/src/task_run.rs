@@ -8,6 +8,7 @@
 //! commit that an earlier run verified.
 
 pub(crate) mod move_branch;
+mod plain;
 pub(crate) mod take_in;
 
 use std::path::PathBuf;
@@ -179,7 +180,6 @@ impl TaskRun<'_> {
         };
         // Not only right before the agent starts, because the setup works in the same worktree.
         self.ensure_may_start(store, task).await?;
-        self.put_files_back(store, task).await?;
         let ready = self.make_ready(store, task, &history, &loaded).await;
         // The setup can commit too. Who commits from now on is not from it, also if it failed.
         by_hand::left::note(store, &self.git_dir, task.id).await;
@@ -445,7 +445,6 @@ impl TaskRun<'_> {
         }
         with_given_limits(&mut loaded, &history.limits);
         store.record_config(task.id, (&loaded).into())?;
-        self.put_files_back(store, task).await?;
         if self.has_to_set_up(store, task).await? {
             let task = self.set_up_to_check(store, task, &loaded).await?;
             if task.state != TaskState::Verifying {

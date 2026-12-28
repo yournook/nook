@@ -15,9 +15,9 @@ use tokio::time::{advance, pause, resume};
 use super::fixture::{App, until};
 use super::restarted_checks_tests::{app_in, kill_for_good, restart};
 use crate::event::SignalKind;
-use crate::start_time::START_TIMEOUT;
 use crate::status::TaskDetails;
 use crate::task::{Task, TaskId, TaskState};
+use crate::task_run::move_branch;
 use crate::task_run::take_in::LIMIT;
 
 /// The number of the only task.
@@ -25,14 +25,19 @@ fn one() -> TaskId {
     TaskId::new(1).unwrap()
 }
 
-/// A project on GitHub with the files `code` and `gone`. The agent of its task runs the script
-/// `agent` in the home, and Git runs the script `smudge` there when it writes the file `code` or
-/// `new`, and the script `driver` when it merges two changes of `code`. The only gate needs the file
-/// `new`, which the first run cannot have.
+/// The attributes that a person has set for the files of [`failed`].
+const ATTRIBUTES: &str = "code merge=slow\nsame filter=slow\n";
+
+/// A project on GitHub with the files `code`, `gone` and `same`. The agent of its task runs the
+/// script `agent` in the home, and Git runs the script `clean` there when it reads the file `same`,
+/// and the script `driver` when it merges two changes of `code`. The only gate needs the file `new`,
+/// which the first run cannot have.
 async fn failed(agent: &str) -> (App, Task) {
     let home = TempHome::new();
-    let [script, smudge, driver] = ["agent", "smudge", "driver"].map(|name| home.path().join(name));
+    let names = ["agent", "clean", "smudge", "driver"];
+    let [script, clean, smudge, driver] = names.map(|name| home.path().join(name));
     fs::write(&script, agent).unwrap();
+    fs::write(&clean, "cat").unwrap();
     fs::write(&smudge, "cat").unwrap();
     fs::write(&driver, "exit 1").unwrap();
     let toml = format!(
@@ -44,17 +49,21 @@ async fn failed(agent: &str) -> (App, Task) {
     let github = FakeGitHub::new(home.path());
     let app = app_in(home, &toml);
     app.repo.write("code", "base\n").write("gone", "base\n");
-    let attributes = "new filter=slow\ncode filter=slow merge=slow\n";
-    app.repo.write(".git/info/attributes", attributes);
-    app.repo.commit("files");
+    app.repo.write("same", "base\n").commit("files");
+    // Nook would see that a file in the repository changes.
+    let attributes = app.home.path().join("attributes");
+    fs::write(&attributes, ATTRIBUTES).unwrap();
     github.be_origin_of(&app.repo);
     let ssh = app.home.path().join("github/bin/ssh");
+    let clean = format!("/bin/sh '{}'", clean.display());
     let filter = format!("/bin/sh '{}' %f", smudge.display());
     let driver = format!("/bin/sh '{}'", driver.display());
     for (name, value) in [
+        ("core.attributesFile", attributes.to_str().unwrap()),
         ("merge.slow.driver", &*driver),
         ("core.sshCommand", ssh.to_str().unwrap()),
         ("ssh.variant", "simple"),
+        ("filter.slow.clean", &clean),
         ("filter.slow.smudge", &filter),
     ] {
         app.repo.git(&["config", name, value]);
@@ -83,15 +92,32 @@ impl App {
         commit
     }
 
-    /// Lets Git do this when it writes `file`, before it does.
+    /// Lets Git do this when it writes `file` in the second run, before it does.
+    ///
+    /// Nook takes no merge in whose files have a filter. So they get it only once Git reads the
+    /// worktree in the step that moves the branch, after Nook has looked for one.
     fn when_written(&self, file: &str, script: &str) {
-        let smudge = self.home.path().join("smudge");
         let script = format!("test \"$1\" = {file} || exec cat\n{script}\ncat");
-        fs::write(smudge, script).unwrap();
+        fs::write(self.home.path().join("smudge"), script).unwrap();
+        let step = self.nook.during(&self.project, one(), 2);
+        let step = step.with_extension("merge");
+        let attributes = self.home.path().join("attributes");
+        let clean = format!(
+            "test ! -d '{}' || printf '{ATTRIBUTES}{file} filter=slow\\n' > '{}'\ncat",
+            step.display(),
+            attributes.display()
+        );
+        fs::write(self.home.path().join("clean"), clean).unwrap();
     }
 
-    /// What says its process in the file `pid` of the home, and then hangs. It ends by itself once
-    /// the home is gone.
+    /// Ends what [`Self::when_written`] began.
+    fn filters_nothing(&self) {
+        fs::write(self.home.path().join("clean"), "cat").unwrap();
+        fs::write(self.home.path().join("attributes"), ATTRIBUTES).unwrap();
+    }
+
+    /// What says its process in the file `pid` of the home, and then hangs. It goes on once that file
+    /// is gone.
     fn hangs(&self) -> String {
         let [part, pid] = ["part", "pid"].map(|name| self.home.path().join(name));
         let (from, to) = (part.display(), pid.display());
@@ -117,6 +143,19 @@ impl App {
         pid
     }
 
+    /// Lets the task run again after the files of [`Self::moving`] were given up, as its error says.
+    async fn passes_after_a_reset(&self, task: &Task) {
+        let own = task.commit.clone().unwrap();
+        self.filters_nothing();
+        git(&task.worktree, &["reset", "-q", "--hard"]);
+        has(task, OWN);
+        self.retry_it().await;
+        let task = self.end(one()).await;
+        assert_eq!(task.state, TaskState::Passed, "{}", task.reason);
+        let main = self.repo.git(&["rev-parse", "main"]);
+        assert_eq!(self.parents(&task.commit.unwrap()), format!("{own} {main}"));
+    }
+
     async fn retry_it(&self) {
         let retried = self
             .scheduler
@@ -130,11 +169,6 @@ impl App {
 
     fn parents(&self, commit: &str) -> String {
         self.repo.git(&["log", "-1", "--format=%P", commit])
-    }
-
-    /// The commit of the task and that of `main` that the `merge` has.
-    fn changes_beside(&self, merge: &str) -> [String; 2] {
-        [1, 2].map(|parent| self.repo.git(&["rev-parse", &format!("{merge}^{parent}")]))
     }
 
     async fn details_of_it(&self) -> TaskDetails {
@@ -155,113 +189,167 @@ fn has(task: &Task, files: [Option<&str>; 4]) {
     assert_eq!(files_in(task), files.map(|text| text.map(str::to_owned)));
 }
 
-/// Git can download the files that it writes, and nobody knows how long that takes.
+/// It takes moments, and a merge that ends in the middle needs a person.
 #[tokio::test]
-async fn a_stop_and_the_limit_cut_the_move_off() {
-    for how in ["stop", "limit"] {
-        let (app, first) = failed("echo mine > added").await;
-        let own = first.commit.clone().unwrap();
-        app.move_main();
-        let filter = app.moving(&first).await;
-
-        if how == "stop" {
-            app.scheduler.stop(&app.project, one()).await.unwrap();
-        } else {
-            pause();
-            advance(LIMIT).await;
-            resume();
-        }
-
-        let task = app.end(one()).await;
-        assert!(!is_live_process(filter), "{how}");
-        has(&task, OWN);
-        assert_eq!(app.head(), own, "{how}");
-        assert_eq!(task.commit, Some(own), "{how}");
-        assert_eq!(git(&task.worktree, &["status", "--porcelain"]), "", "{how}");
-        let (state, says) = match how {
-            "stop" => (TaskState::Error, "by the user"),
-            // The gate needs what only the merge has.
-            _ => (TaskState::Failed, "test"),
-        };
-        assert_eq!(task.state, state, "{how}: {}", task.reason);
-        assert!(task.reason.contains(says), "{how}: {}", task.reason);
-    }
-}
-
-/// A Git that puts them back would go on beside the next daemon. The agent of the next run would take
-/// them for the work of the task, and Nook would commit them as that.
-#[tokio::test]
-async fn files_that_the_end_of_the_daemon_leaves_are_put_back_by_the_next_run() {
-    for is_retry in [true, false] {
+async fn a_stop_and_the_end_of_the_daemon_wait_until_the_branch_has_the_merge() {
+    for by_user in [true, false] {
         let (mut app, first) = failed("echo mine > added").await;
         let own = first.commit.clone().unwrap();
         let main = app.move_main();
         let filter = app.moving(&first).await;
+        let go_on = || {
+            assert!(is_live_process(filter));
+            fs::remove_file(app.home.path().join("pid")).unwrap();
+        };
 
-        app.scheduler.supervisor().shutdown().await.unwrap();
+        if by_user {
+            let go_on = async {
+                let id = (app.project.clone(), one());
+                let is_asked = || {
+                    let running = app.scheduler.running();
+                    running.as_ref().unwrap().controls[&id]
+                        .interruption
+                        .is_requested()
+                };
+                until("the run is to stop", is_asked).await;
+                go_on();
+            };
+            let stop = app.scheduler.stop(&app.project, one());
+            let (stopped, ()) = tokio::join!(stop, go_on);
+            stopped.unwrap();
+        } else {
+            let supervisor = app.scheduler.supervisor();
+            let shutdown = supervisor.shutdown();
+            let go_on = async {
+                // The other one was polled first, so it waits.
+                assert!(supervisor.is_stopping());
+                go_on();
+            };
+            let (ended, ()) = tokio::join!(biased; shutdown, go_on);
+            ended.unwrap();
+        }
 
         let task = app.end(one()).await;
-        assert!(!is_live_process(filter));
         assert_eq!(task.state, TaskState::Error, "{}", task.reason);
-        assert!(task.reason.contains("the daemon"), "{}", task.reason);
-        has(&task, [Some("mine\n"), Some("theirs\n"), None, None]);
-        assert_eq!((app.head(), task.commit), (own.clone(), Some(own.clone())));
+        let says = if by_user { "by the user" } else { "the daemon" };
+        assert!(task.reason.contains(says), "{}", task.reason);
+        has(&task, IN_MERGE);
+        assert_eq!(app.parents(&app.head()), format!("{own} {main}"));
+        assert_eq!(git(&task.worktree, &["status", "--porcelain"]), "");
 
-        app.when_written("new", "");
+        // Nobody has to do anything about it.
+        app.filters_nothing();
         restart(&mut app).await;
-        if is_retry {
-            // It would see them.
-            let look = "cat code gone > ../seen; echo more > added";
-            fs::write(app.home.path().join("agent"), look).unwrap();
-            app.retry_it().await;
-            let task = app.end(one()).await;
-            assert_eq!(task.state, TaskState::Passed, "{}", task.reason);
-            let seen = fs::read_to_string(task.worktree.with_file_name("seen")).unwrap();
-            assert_eq!(seen, "base\nbase\n");
-            let [by_task, by_main] = app.changes_beside(&task.commit.unwrap());
-            assert_eq!(by_main, main);
-            let changed = ["diff-tree", "--name-only", &own, &by_task];
-            assert_eq!(app.repo.git(&changed), "added");
-        } else {
-            let (scheduler, project) = (&app.scheduler, app.project.clone());
-            let again = scheduler.recheck_seen(project, one(), Vec::new(), None);
-            again.await.unwrap();
-            let task = app.end(one()).await;
-            assert_eq!(task.state, TaskState::Failed, "{}", task.reason);
-            has(&task, OWN);
-        }
+        app.retry_it().await;
+        let task = app.end(one()).await;
+        assert_eq!(task.state, TaskState::Passed, "{}", task.reason);
     }
 }
 
-/// Without a gate, nothing else would look at them.
+/// Git reads every file before that, also those that need a filter and that the merge does not change.
 #[tokio::test]
-async fn a_run_does_not_begin_with_files_that_cannot_be_put_back() {
-    let killed = Killed::new().await;
-    killed.in_the_middle();
-    let code = killed.task.worktree.join("code");
-    fs::write(&code, "half").unwrap();
-    let mut killed = killed;
-    let task = killed.restarted().await;
-    assert_eq!(task.state, TaskState::Error, "{}", task.reason);
+async fn a_stop_and_a_limit_end_what_comes_before_the_move() {
+    for is_stopped in [true, false] {
+        let (app, first) = failed("echo mine > added").await;
+        app.move_main();
+        let step = app.nook.during(&app.project, one(), 2);
+        let step = step.with_extension("merge");
+        let hangs = format!(
+            "test ! -d '{}' || {{ {}; }}\ncat",
+            step.display(),
+            app.hangs()
+        );
+        fs::write(app.home.path().join("clean"), hangs).unwrap();
+        app.retry_it().await;
+        let filter = app.hanging().await;
 
+        if is_stopped {
+            app.scheduler.stop(&app.project, one()).await.unwrap();
+        } else {
+            pause();
+            advance(move_branch::LIMIT).await;
+            resume();
+        }
+
+        let task = app.end(one()).await;
+        assert!(!is_live_process(filter), "{is_stopped}");
+        has(&task, OWN);
+        assert_eq!(Some(app.head()), first.commit);
+        // The gate needs what only the merge has.
+        let (state, says) = if is_stopped {
+            (TaskState::Error, "by the user")
+        } else {
+            (TaskState::Failed, "test")
+        };
+        assert_eq!(task.state, state, "{}", task.reason);
+        assert!(task.reason.contains(says), "{}", task.reason);
+    }
+}
+
+/// Otherwise the slot would be taken for ever, and the daemon could not end.
+#[tokio::test]
+async fn a_move_that_hangs_ends_at_a_limit_and_a_person_decides_about_the_files() {
+    let (app, first) = failed("echo mine > added").await;
+    app.move_main();
+    let filter = app.moving(&first).await;
+
+    pause();
+    advance(move_branch::LIMIT).await;
+    resume();
+
+    let task = app.end(one()).await;
+    assert!(!is_live_process(filter));
+    is_interrupted(&task);
+    has(&task, [Some("mine\n"), Some("theirs\n"), None, None]);
+    assert_eq!(Some(app.head()), first.commit);
+    assert_eq!(task.commit, first.commit);
+    app.passes_after_a_reset(&task).await;
+}
+
+/// Checks that `task` ended because of files that Git has written for a merge.
+#[track_caller]
+fn is_interrupted(task: &Task) {
+    assert_eq!(task.state, TaskState::Error, "{}", task.reason);
+    let says = "was interrupted while Git wrote its files";
+    assert_eq!(task.reason.matches(says).count(), 1, "{}", task.reason);
+    assert!(task.reason.contains("\n M code\n"), "{}", task.reason);
+}
+
+/// The agent would take them for the work of the task, and Nook would commit them as that. Nobody can
+/// tell them from what a person has changed since, so Nook does not touch them.
+#[tokio::test]
+async fn nothing_runs_beside_the_files_of_a_daemon_that_was_killed_in_the_middle_of_the_move() {
+    let mut killed = Killed::new().await;
+    killed.in_the_middle();
+    fs::write(killed.task.worktree.join("added"), "somebody\n").unwrap();
+    let files = killed.files();
     let ran = killed.app.home.path().join("ran");
     let agent = format!("touch '{}'", ran.display());
     fs::write(killed.app.home.path().join("agent"), agent).unwrap();
-    killed.app.retry_it().await;
-    let task = killed.app.end(one()).await;
 
-    assert_eq!(task.state, TaskState::Error, "{}", task.reason);
-    let says = "Git was stopped while it wrote the files of a merge";
-    assert!(task.reason.contains(says), "{}", task.reason);
-    assert!(!ran.exists());
-    assert_eq!(fs::read_to_string(&code).unwrap(), "half");
+    let task = killed.restarted().await;
+    is_interrupted(&task);
+    for by_retry in [true, false] {
+        let (scheduler, project) = (&killed.app.scheduler, killed.app.project.clone());
+        let again = if by_retry {
+            scheduler.retry(project, one(), None, None).await
+        } else {
+            scheduler
+                .recheck_seen(project, one(), Vec::new(), None)
+                .await
+        };
+        let refused = again.unwrap_err().to_string();
+        assert!(refused.contains("was interrupted while"), "{refused}");
+        assert!(!ran.exists());
+        assert_eq!(killed.files(), files);
+        assert_eq!(killed.app.head(), killed.own);
+    }
 
-    // Undone, as it says.
-    killed.git(&["reset", "-q", "--hard"]);
-    killed.git(&["clean", "-q", "-f"]);
-    killed.app.retry_it().await;
-    let task = killed.app.end(one()).await;
-    assert_eq!(task.state, TaskState::Passed, "{}", task.reason);
+    // Given up, as the error says.
+    let line = "to give all of it up: git reset --hard && rm -f -- './new'";
+    assert!(task.reason.contains(line), "{}", task.reason);
+    fs::remove_file(killed.task.worktree.join("new")).unwrap();
+    killed.app.passes_after_a_reset(&task).await;
     assert!(ran.exists());
 }
 
@@ -302,41 +390,11 @@ async fn a_stop_and_the_limit_cut_the_merge_off() {
     }
 }
 
-/// Nobody could use Nook until the filter ends, also not after another start.
-#[tokio::test]
-async fn a_filter_that_hangs_does_not_keep_the_next_daemon_from_starting() {
-    let mut killed = Killed::new().await;
-    killed.in_the_middle();
-    let pid = killed.app.home.path().join("pid");
-    // Only the first time.
-    let hangs = killed.app.hangs();
-    let once = format!("test -e '{}' || {{ {hangs}; }}", pid.display());
-    killed.app.when_written("code", &once);
-
-    let cut_off = async {
-        until("Git puts the files back", || pid.exists()).await;
-        pause();
-        advance(START_TIMEOUT).await;
-        resume();
-    };
-    tokio::join!(restart(&mut killed.app), cut_off);
-
-    let filter = killed.app.hanging().await;
-    assert!(!is_live_process(filter));
-    let task = killed.app.end(one()).await;
-    // The checks have put the rest back.
-    killed.has(OWN);
-    assert_eq!(killed.git(&["status", "--porcelain"]), "");
-    assert_eq!(task.state, TaskState::Failed, "{}", task.reason);
-    assert_eq!(task.commit.as_ref(), Some(&killed.own));
-}
-
 /// Nothing tells Git to stop then, and it would go on beside the next daemon.
 #[tokio::test]
 async fn the_next_daemon_stops_the_move_before_it_looks_at_the_worktree() {
     let (mut app, first) = failed("echo mine > added").await;
-    let own = first.commit.clone().unwrap();
-    let main = app.move_main();
+    app.move_main();
     let filter = app.moving(&first).await;
     // Its processes go on.
     app.scheduler.close().shutdown().await;
@@ -346,16 +404,10 @@ async fn the_next_daemon_stops_the_move_before_it_looks_at_the_worktree() {
 
     assert!(!is_live_process(filter));
     let task = app.end(one()).await;
-    has(&task, OWN);
-    assert_eq!(task.state, TaskState::Failed, "{}", task.reason);
-    assert_eq!((app.head(), task.commit), (own.clone(), Some(own.clone())));
+    is_interrupted(&task);
+    has(&task, [Some("mine\n"), Some("theirs\n"), None, None]);
     assert_eq!(app.details_of_it().await.left_running, []);
-
-    app.when_written("new", "");
-    app.retry_it().await;
-    let task = app.end(one()).await;
-    assert_eq!(task.state, TaskState::Passed, "{}", task.reason);
-    assert_eq!(app.parents(&task.commit.unwrap()), format!("{own} {main}"));
+    app.passes_after_a_reset(&task).await;
 }
 
 /// They asked for no commit, and it would be pushed.
@@ -441,18 +493,18 @@ impl Killed {
         killed
     }
 
-    /// The daemon had not moved the branch yet.
+    /// The daemon had only noted the move.
     fn before_the_move(&self) {
         self.git(&["reset", "-q", "--hard", &self.own]);
         self.has(OWN);
+        let note = format!("{} {}\0\0new\n", self.own, self.merged);
+        let git_dir = self.git(&["rev-parse", "--absolute-git-dir"]);
+        fs::write(format!("{git_dir}/nook-index-is-from"), note).unwrap();
     }
 
     /// Git had already written the files of the merge then.
     fn in_the_middle(&self) {
         self.before_the_move();
-        let note = format!("{} {}\n", self.own, self.merged);
-        let git_dir = self.git(&["rev-parse", "--absolute-git-dir"]);
-        fs::write(format!("{git_dir}/nook-files-are-from"), note).unwrap();
         fs::write(self.task.worktree.join("code"), "theirs\n").unwrap();
         fs::write(self.task.worktree.join("new"), "theirs\n").unwrap();
         fs::remove_file(self.task.worktree.join("gone")).unwrap();
@@ -507,39 +559,38 @@ async fn a_daemon_that_was_killed_after_the_move_lets_the_next_one_check_the_mer
 
 #[tokio::test]
 async fn a_daemon_that_was_killed_before_the_move_costs_only_the_merge() {
-    for in_the_middle in [false, true] {
-        let mut killed = Killed::new().await;
-        if in_the_middle {
-            killed.in_the_middle();
-        } else {
-            killed.before_the_move();
-        }
+    let mut killed = Killed::new().await;
+    killed.before_the_move();
 
-        let task = killed.restarted().await;
+    let task = killed.restarted().await;
 
-        // The gate needs what only the merge has.
-        assert_eq!(task.state, TaskState::Failed, "{}", task.reason);
-        assert_eq!(task.commit.as_ref(), Some(&killed.own));
-        assert_eq!(killed.app.head(), killed.own);
-        killed.has(OWN);
-        assert_eq!(killed.git(&["status", "--porcelain"]), "");
-        let why = format!("{STOPPED}, so the checks run again on the same commit (1 of 3)");
-        assert_eq!(killed.began_again().await, [why]);
+    // The gate needs what only the merge has.
+    assert_eq!(task.state, TaskState::Failed, "{}", task.reason);
+    assert_eq!(task.commit.as_ref(), Some(&killed.own));
+    assert_eq!(killed.app.head(), killed.own);
+    killed.has(OWN);
+    assert_eq!(killed.git(&["status", "--porcelain"]), "");
+    let why = format!("{STOPPED}, so the checks run again on the same commit (1 of 3)");
+    assert_eq!(killed.began_again().await, [why]);
 
-        // The next run takes it in again.
-        killed.app.retry_it().await;
-        let task = killed.app.end(one()).await;
-        assert_eq!(task.state, TaskState::Passed, "{}", task.reason);
-        let parents = killed.app.parents(&task.commit.unwrap());
-        assert_eq!(parents, format!("{} {}", killed.own, killed.main));
-    }
+    // The next run takes it in again.
+    killed.app.retry_it().await;
+    let task = killed.app.end(one()).await;
+    assert_eq!(task.state, TaskState::Passed, "{}", task.reason);
+    let parents = killed.app.parents(&task.commit.unwrap());
+    assert_eq!(parents, format!("{} {}", killed.own, killed.main));
 }
 
 #[tokio::test]
 async fn a_file_that_somebody_changed_after_the_daemon_was_killed_stays_and_nothing_moves() {
-    for file in ["added", "code", "other"] {
+    for (file, says) in [
+        // Nobody knows whether Git has written it.
+        ("added", "was interrupted while Git wrote its files"),
+        // No commit has this one.
+        ("other", "does not match the commit"),
+    ] {
         let mut killed = Killed::new().await;
-        killed.in_the_middle();
+        killed.before_the_move();
         let file = killed.task.worktree.join(file);
         fs::write(&file, "somebody\n").unwrap();
         let files = killed.files();
@@ -547,7 +598,6 @@ async fn a_file_that_somebody_changed_after_the_daemon_was_killed_stays_and_noth
         let task = killed.restarted().await;
 
         assert_eq!(task.state, TaskState::Error, "{}", task.reason);
-        let says = "does not match the commit";
         assert!(task.reason.contains(says), "{}", task.reason);
         assert_eq!(killed.files(), files);
         assert_eq!(fs::read_to_string(&file).unwrap(), "somebody\n");
@@ -566,7 +616,7 @@ async fn a_file_that_somebody_changed_in_the_merge_after_the_daemon_was_killed_i
 
         assert_eq!(task.state, TaskState::Error, "{}", task.reason);
         assert!(task.reason.contains(file), "{}", task.reason);
-        let says = "commit or undo that, and then let the gates run again";
+        let says = "commit or undo what changed in them; then let the gates run again";
         assert!(task.reason.contains(says), "{}", task.reason);
         assert_eq!(killed.app.head(), killed.merged);
         assert_eq!(task.commit.as_ref(), Some(&killed.own));

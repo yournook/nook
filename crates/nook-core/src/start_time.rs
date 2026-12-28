@@ -7,9 +7,7 @@
 //!
 //! What the daemon does itself, such as reading its databases and running Git, has no limit. It would
 //! be wrong to leave it half done. It usually takes some milliseconds, for which there is [`ROOM`]. If
-//! it takes longer, the client says that the daemon is still starting. Only the Git that puts the files
-//! of a merge back has the end too, because it can run a filter, and that can hang. The checks of the
-//! task do it again.
+//! it takes longer, the client says that the daemon is still starting.
 
 use std::time::Duration;
 

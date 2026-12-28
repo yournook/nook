@@ -135,7 +135,8 @@ async fn commit_and_record(
                 git.ensure_matches(&update.merged, left_out)
                     .map_err(|error| {
                         error.reworded(format!(
-                            "{}\ncommit or undo that, and then let the gates run again",
+                            "{}\nif files are named here, commit or undo what changed in them; then \
+                             let the gates run again",
                             describe(&error)
                         ))
                     })?;

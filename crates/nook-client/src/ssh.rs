@@ -376,7 +376,7 @@ impl Host {
                          {daemon_protocol}, and the nook on this machine speaks protocol \
                          {PROTOCOL_VERSION}. It has {active_tasks} active task(s) or lead(s) and \
                          goes on. Update nook on {self}: run `nook self update` there. The new version \
-                         takes over when no task is active."
+                         takes over when they have ended, or once you run `nook daemon stop` there."
                     );
                     return Err(Failure::Versions(what).into());
                 }

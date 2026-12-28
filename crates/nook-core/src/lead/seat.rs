@@ -10,6 +10,7 @@ use std::time::Duration;
 use tokio::sync::OwnedMutexGuard;
 use tokio::task::JoinSet;
 
+use super::decide::InTurn;
 use super::program::Program;
 use crate::Error;
 use crate::project::ProjectName;
@@ -40,6 +41,11 @@ impl Seat {
 
     pub(crate) fn set_program(&self, program: Option<Arc<Program>>) {
         *lock(&self.program) = program;
+    }
+
+    /// Whether a program runs that is in the middle of a turn.
+    fn is_in_turn(&self) -> bool {
+        { self.program() }.is_some_and(|program| program.in_turn() == InTurn::Yes)
     }
 }
 
@@ -115,11 +121,14 @@ impl Leads {
         lock(&self.0).idle_limit = limit;
     }
 
-    /// How many leads are in the middle of an answer now.
+    /// How many leads are in the middle of a turn now.
     pub(crate) fn working(&self) -> u32 {
         let state = lock(&self.0);
-        let is_busy = |seat: &&Arc<Seat>| seat.program().is_some_and(|it| it.is_busy());
-        let working = state.seats.values().filter(is_busy).count();
+        let working = state
+            .seats
+            .values()
+            .filter(|seat| seat.is_in_turn())
+            .count();
         u32::try_from(working).unwrap_or(u32::MAX)
     }
 
@@ -134,7 +143,7 @@ impl Leads {
                 return false;
             };
             held.push(alone);
-            if seat.program().is_some_and(|program| program.is_busy()) {
+            if seat.is_in_turn() {
                 return false;
             }
         }

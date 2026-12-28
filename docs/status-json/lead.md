@@ -33,6 +33,7 @@
             ".git.kept"
           ],
           "problems": [],
+          "more_problems": 0,
           "files": "/home/me/.nook/leads/app/conversations/2/changes/1/files"
         }
       ],
@@ -52,7 +53,7 @@ There is one item for each project, sorted by `lead`, also if nobody has talked 
 | `lead` | string | The internal name of the project. |
 | `label` | string | The name that is shown for the project. |
 | `kind` | string | `project`. Other kinds can come later. |
-| `state` | string or null | `working`, `asking` if it needs the answer of a person to its question for a permission, `answered` if it has ended a turn and nobody has looked at it since, or `waiting`, also if there is no conversation. Null if `error` is not. |
+| `state` | string or null | `working`, `asking` if it needs a person for a permission or a choice, `answered` if it has ended a turn and nobody has looked at it since, or `waiting`, also if there is no conversation. It can be wrong for a while. Null if `error` is not. |
 | `reads` | array | The internal names of the projects that it is given to read. It [can read more](../lead.md#what-it-reads) than that. |
 | `conversation` | number or null | The number of the conversation, from 1. Null if there is none, and then `agent`, `branch`, and `commit` are null too. |
 | `agent` | string or null | The name of the agent in `nook.toml`. |
@@ -75,4 +76,5 @@ Each item of `changes`:
 | `not_compared` | string or null | Why nobody can tell what is different. Then `paths` is empty, and everything that was in the copy is in `files`. |
 | `repositories` | array | The repositories in `files`, at most 50, by the names under which [Git does not find them](../lead.md#it-changes-nothing). A path can have control characters in it. |
 | `problems` | array | Sentences for a person, at most 50, about what Nook [could not move, open, or rename](../lead.md#it-changes-nothing) as usual. Their wording can change. They can have control characters in them. |
+| `more_problems` | number | How many problems there are besides those. |
 | `files` | string | The directory on the machine of the daemon with everything that was in the copy then, also the files that did not change. |

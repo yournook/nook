@@ -78,8 +78,9 @@ impl Scheduler {
         // Last, because it ends the program.
         if lead.is_some_and(|lead| !lead.end(END_OF_LEAD)) {
             return Err(Error::other(
-                "the project was not removed, because its lead works or asks you something; wait until \
-                 it has answered, or answer it or break that off in `nook lead`",
+                "the project was not removed, because, as far as Nook can tell, its lead is in the \
+                 middle of an answer; go to it with `nook lead`, or end its conversation with \
+                 `nook lead clear`",
             ));
         }
         let (_, group) = project::unregister(&self.0.nook, project)?;

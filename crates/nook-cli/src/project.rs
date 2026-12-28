@@ -54,7 +54,8 @@ pub enum ProjectCommand {
     /// and changed is kept, and only the copy that it read is deleted.
     ///
     /// It is refused while a task of the project is waiting, queued, active, or
-    /// being pushed, and while its lead works or asks you something.
+    /// being pushed, and while its lead is in the middle of an answer, which
+    /// `nook lead clear` ends.
     Remove {
         /// The name that is shown for the project, or its internal name if
         /// several have the same [default: the project of the current directory].

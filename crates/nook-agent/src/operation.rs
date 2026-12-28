@@ -118,6 +118,13 @@ impl Operation {
         kept
     }
 
+    /// Whether the agent asks its user something with it and waits for the answer. Only the tool of
+    /// Claude Code for that is known.
+    #[must_use]
+    pub fn asks_user(&self) -> bool {
+        matches!(self, Self::Other { name, .. } if name == "AskUserQuestion")
+    }
+
     /// What kind of operation it is, and what it is about in the words of the agent.
     #[must_use]
     pub fn describe(&self) -> (&'static str, String) {

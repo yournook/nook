@@ -19,11 +19,10 @@ It shows the terminal of the lead, like [a conversation about a task](terminal-u
 ## Leaving and coming back
 
 - **`ctrl+g q` leaves the lead,** and it goes on. `nook lead` comes back to the same screen, also from another terminal. Several terminals can show it at the same time.
-- **Its program ends 10 minutes after the last terminal left it,** but not while it works on an answer. The next talk starts it again and goes on in the same conversation. If that is not possible, a new conversation begins, and Nook says why.
-- **If the lead asks you for a permission in the middle of an answer,** `nook lead status` says `needs you`, some seconds after the question is on the screen. Claude Code tells Nook of it. The question counts as open until you press Enter, Esc, or `ctrl+c`, or the lead goes on.
-- **A question for a permission keeps the program for one hour.** Nook cannot always see that a question is over, for example if you say no with a number key. So after that hour the program can end like that of a lead that is done. The question is lost then, and the next talk goes on in the same conversation.
-- **Any other lead whose screen rests counts as done.** So does one whose answer has failed, for example at a usage limit, one that lets you choose from several answers, and one that still asks for a permission while something else that it does at the same time has gone on.
-- **If you update Nook, the new version starts only once the lead is done,** as with a task that runs. A lead that asks for a permission holds that up too, for one hour at most. Answer it, or break the answer off with Esc. If the commands already have the new version and cannot reach the lead, `nook daemon stop` ends it, together with the tasks that run.
+- **Its program ends 10 minutes after the last terminal left it,** but not in the middle of an answer, also if that waits for a permission or for your choice. The next talk starts it again and goes on in the same conversation. If that is not possible, a new conversation begins, and Nook says why.
+- **An answer is over once Claude Code says so.** It says nothing if you break the answer off or say no to a question. So it is also over if you press Esc or `ctrl+c` once and the screen then rests for 10 seconds. Otherwise the program may end after one hour without a word from Claude Code, a change on the screen, or a key. The time in which the machine sleeps does not count. Nook then says that the last answer may not be complete.
+- **If you update Nook, the new version starts only once the answer of the lead is over,** as with a task that runs. If you do not want to wait, go to the lead with `nook lead`, or end the conversation with `nook lead clear`. If the commands already have the new version and cannot reach the lead, `nook daemon stop` ends it, together with the tasks that run.
+- **`nook lead status` says whether the lead is `working`, `waiting`, has `answered`, or `needs you`** for a permission or a choice. That can be wrong for a while, and nothing else depends on it.
 - **If the daemon stops or is killed,** the program of the lead ends too. The next talk goes on in the same conversation. Nook says that the program ended. An answer that was not complete is lost, and after a kill Nook cannot tell whether there was one. What the lead had changed is kept as below.
 
 If Nook could not stop a program of the lead, `nook lead status` and the end of `nook lead` say that it may still run, until it has ended. The next talk, `nook lead clear`, and the removal of the project try again to stop it, and are refused if that fails. The error names its process group, so that you can end it yourself.
@@ -47,7 +46,7 @@ The lead has the [sandbox](terminal-ui/agents.md#the-sandbox) of Claude Code, al
 
 - **It does not have what you have not committed, and no other branch.** Commit something to that branch, or paste it, if the lead has to know it.
 - It does not have the files of submodules. A file in Git LFS is only its pointer.
-- **Before each of your messages, Nook brings the copy to the last commit** and tells the lead which one it sees, unless the lead still works. If you break off an answer with Esc, Nook takes the lead for working until its screen was still for 10 seconds. If the update is not possible, the lead goes on with the old commit, and both of you are told why.
+- **Before each of your messages, Nook brings the copy to the last commit** and tells the lead which one it sees, unless its last answer [is not over yet](#leaving-and-coming-back). Then the lead is told that, and gets the commit with a later message. If the update is not possible, the lead goes on with the old commit, and both of you are told why.
 - If somebody deleted the copy, Nook makes it again and says so. A program of the lead that worked in it ends, and the next talk goes on in the same conversation.
 - **Your clone must have the files of the last commit.** Nook downloads nothing for the lead, so in a clone from `git clone --filter`, Git must have fetched them before, for example with `git switch` to that branch.
 
@@ -91,4 +90,4 @@ Nothing of a conversation comes into the next one, or into that of another proje
 - **The agent has no `interactive_args`.** [Talking with an agent](terminal-ui/agents.md) needs them, and the error says what to add.
 - **An agent calls it.** Only a person can use these commands, so an agent of a task cannot read what you said to the lead with them.
 
-Nook does not remove a project while its lead works, nor in the first hour of a question for a permission. Wait for the answer, answer it, or clear the conversation.
+Nook does not remove a project while its lead is in the middle of an answer. Go to it with `nook lead`, or end the conversation with `nook lead clear`.

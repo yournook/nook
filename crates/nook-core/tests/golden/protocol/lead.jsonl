@@ -68,6 +68,7 @@
       "not_compared": null,
       "repositories": [],
       "problems": [],
+      "more_problems": 0,
       "files": "/n/leads/app/conversations/2/changes/1/files"
     },
     {
@@ -81,6 +82,7 @@
       "problems": [
         "Nook could not look at all of this."
       ],
+      "more_problems": 3,
       "files": "/n/leads/app/conversations/2/changes/2/files"
     }
   ]
@@ -113,6 +115,7 @@
             "not_compared": null,
             "repositories": [],
             "problems": [],
+            "more_problems": 0,
             "files": "/n/leads/app/conversations/2/changes/1/files"
           },
           {
@@ -126,6 +129,7 @@
             "problems": [
               "Nook could not look at all of this."
             ],
+            "more_problems": 3,
             "files": "/n/leads/app/conversations/2/changes/2/files"
           }
         ]
@@ -160,6 +164,7 @@
             "not_compared": null,
             "repositories": [],
             "problems": [],
+            "more_problems": 0,
             "files": "/n/leads/app/conversations/2/changes/1/files"
           },
           {
@@ -173,6 +178,7 @@
             "problems": [
               "Nook could not look at all of this."
             ],
+            "more_problems": 3,
             "files": "/n/leads/app/conversations/2/changes/2/files"
           }
         ]
@@ -207,6 +213,7 @@
             "not_compared": null,
             "repositories": [],
             "problems": [],
+            "more_problems": 0,
             "files": "/n/leads/app/conversations/2/changes/1/files"
           },
           {
@@ -220,6 +227,7 @@
             "problems": [
               "Nook could not look at all of this."
             ],
+            "more_problems": 3,
             "files": "/n/leads/app/conversations/2/changes/2/files"
           }
         ]
@@ -254,6 +262,7 @@
             "not_compared": null,
             "repositories": [],
             "problems": [],
+            "more_problems": 0,
             "files": "/n/leads/app/conversations/2/changes/1/files"
           },
           {
@@ -267,6 +276,7 @@
             "problems": [
               "Nook could not look at all of this."
             ],
+            "more_problems": 3,
             "files": "/n/leads/app/conversations/2/changes/2/files"
           }
         ]
@@ -315,6 +325,7 @@
       "not_compared": null,
       "repositories": [],
       "problems": [],
+      "more_problems": 0,
       "files": "/n/leads/app/conversations/2/changes/1/files"
     },
     {
@@ -328,6 +339,7 @@
       "problems": [
         "Nook could not look at all of this."
       ],
+      "more_problems": 3,
       "files": "/n/leads/app/conversations/2/changes/2/files"
     }
   ]

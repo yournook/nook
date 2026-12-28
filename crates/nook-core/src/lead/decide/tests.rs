@@ -70,94 +70,148 @@ fn a_new_conversation_gets_a_number_that_nothing_has() {
     }
 }
 
+/// A lead in a turn that just moved its screen.
+const WORKS: Facts = Facts {
+    is_heard: true,
+    began: true,
+    is_broken_off: false,
+    quiet: Duration::ZERO,
+    rests: false,
+};
+
+/// How the hooks, the keys, and the time come to these facts is a table of the program.
 #[test]
-fn a_lead_works_in_a_turn_until_its_screen_rests_and_asks_if_its_hook_says_so() {
-    for (is_heard, in_turn, rests, expected) in [
-        (true, true, false, Does::Works),
-        // The person has broken it off, or it has failed.
-        (true, true, true, Does::Waits),
-        (true, false, false, Does::Waits),
-        (true, false, true, Does::Waits),
-        // Its hooks are off, or it has just started.
-        (false, false, false, Does::Works),
-        (false, false, true, Does::Waits),
+fn only_a_program_that_was_never_heard_is_in_a_turn_because_of_its_screen() {
+    let hour = Duration::from_hours(1);
+    let almost = Duration::from_millis(3_599_999);
+    let silent = Facts {
+        is_heard: false,
+        began: false,
+        ..WORKS
+    };
+    for (facts, expected) in [
+        (WORKS, InTurn::Yes),
+        (
+            Facts {
+                rests: true,
+                quiet: almost,
+                ..WORKS
+            },
+            InTurn::Yes,
+        ),
+        (
+            Facts {
+                quiet: hour,
+                ..WORKS
+            },
+            InTurn::Unclear,
+        ),
+        (
+            Facts {
+                began: false,
+                quiet: hour,
+                ..WORKS
+            },
+            InTurn::No,
+        ),
+        (
+            Facts {
+                is_broken_off: true,
+                ..WORKS
+            },
+            InTurn::No,
+        ),
+        (silent, InTurn::Yes),
+        (
+            Facts {
+                quiet: hour,
+                ..silent
+            },
+            InTurn::Yes,
+        ),
+        (
+            Facts {
+                rests: true,
+                ..silent
+            },
+            InTurn::No,
+        ),
     ] {
-        let signs = Signs {
+        assert_eq!(in_turn(facts), expected, "{facts:?}");
+    }
+}
+
+#[test]
+fn a_person_sees_what_the_hook_and_the_screen_look_like() {
+    for (is_heard, began, rests, works) in [
+        (true, true, false, true),
+        // It was perhaps broken off, or has failed.
+        (true, true, true, false),
+        (true, false, false, false),
+        (false, false, false, true),
+        (false, false, true, false),
+    ] {
+        let facts = Facts {
             is_heard,
-            in_turn,
+            began,
             rests,
-            asks_for: None,
+            ..WORKS
         };
-        assert_eq!(does(signs), expected, "{signs:?}");
-        for (minutes, is_long) in [(0, false), (59, false), (60, true), (600, true)] {
-            let signs = Signs {
-                asks_for: Some(Duration::from_mins(minutes)),
-                ..signs
-            };
-            assert_eq!(does(signs), Does::Asks { is_long }, "{signs:?}");
+        for (is_answered, at_rest) in [(true, LeadState::Answered), (false, LeadState::Waiting)] {
+            let expected = if works { LeadState::Working } else { at_rest };
+            assert_eq!(shown(facts, false, is_answered), expected, "{facts:?}");
+            let asking = shown(facts, true, is_answered);
+            assert_eq!(asking, LeadState::Asking, "{facts:?}");
         }
     }
 }
 
 #[test]
-fn a_question_holds_up_as_much_as_work_but_not_for_ever() {
-    for (does, holds_up) in [
-        (Does::Works, true),
-        (Does::Asks { is_long: false }, true),
-        (Does::Asks { is_long: true }, false),
-        (Does::Waits, false),
-    ] {
-        assert_eq!(does.holds_up(), holds_up, "{does:?}");
-    }
-}
-
-#[test]
-fn an_answer_counts_once_the_lead_is_done() {
-    for (does, is_answered, expected) in [
-        (Does::Works, true, LeadState::Working),
-        (Does::Works, false, LeadState::Working),
-        (Does::Asks { is_long: false }, true, LeadState::Asking),
-        (Does::Asks { is_long: true }, false, LeadState::Asking),
-        (Does::Waits, true, LeadState::Answered),
-        (Does::Waits, false, LeadState::Waiting),
-    ] {
-        assert_eq!(state(does, is_answered), expected, "{does:?} {is_answered}");
-    }
-}
-
-#[test]
-fn a_program_ends_only_if_nobody_was_there_for_long_and_it_waits() {
+fn a_program_ends_only_if_nobody_was_there_for_long_and_it_is_in_no_turn() {
     let limit = Duration::from_mins(10);
     let before = Duration::from_millis(599_999);
-    for (clients, does, since, expected) in [
-        (0, Does::Waits, limit, true),
-        (0, Does::Waits, before, false),
-        (1, Does::Waits, limit, false),
-        (0, Does::Asks { is_long: false }, limit, false),
-        (0, Does::Asks { is_long: true }, limit, true),
-        (1, Does::Asks { is_long: true }, limit, false),
-        (0, Does::Works, limit, false),
+    for (clients, in_turn, since, expected) in [
+        (0, InTurn::No, limit, true),
+        (0, InTurn::No, before, false),
+        (1, InTurn::No, limit, false),
+        (0, InTurn::Unclear, limit, true),
+        (1, InTurn::Unclear, limit, false),
+        (0, InTurn::Yes, limit, false),
     ] {
-        assert_eq!(is_idle(clients, does, since, limit), expected);
+        assert_eq!(is_idle(clients, in_turn, since, limit), expected);
     }
 }
 
 #[test]
 fn a_person_is_told_of_each_end_that_they_did_not_ask_for() {
     let failure = Some("exited with code 1".to_owned());
-    let stopped = |worked| Ending::Stopped {
+    let stopped = |in_turn| Ending::Stopped {
         why: "Why.".to_owned(),
-        worked,
+        in_turn,
     };
+    let with_daemon = |in_turn| Ending::WithDaemon { in_turn };
     for (ending, has_failed, says) in [
-        (stopped(false), false, Some("Why.")),
+        (stopped(InTurn::No), false, Some("Why.")),
         (
-            stopped(true),
+            stopped(InTurn::Unclear),
+            false,
+            Some("Why. Its last answer may not be complete."),
+        ),
+        (
+            stopped(InTurn::Yes),
             false,
             Some("Why. Its last answer is not complete."),
         ),
         (
-            Ending::WithDaemon { worked: true },
+            with_daemon(InTurn::Unclear),
+            false,
+            Some(
+                "The program of the lead ended with the daemon of Nook. Its last answer may not be \
+                 complete.",
+            ),
+        ),
+        (
+            with_daemon(InTurn::Yes),
             false,
             Some(
                 "The daemon of Nook stopped before the lead was done, so its last answer is not \
@@ -165,7 +219,7 @@ fn a_person_is_told_of_each_end_that_they_did_not_ask_for() {
             ),
         ),
         (
-            Ending::WithDaemon { worked: false },
+            with_daemon(InTurn::No),
             false,
             Some("The program of the lead ended with the daemon of Nook."),
         ),

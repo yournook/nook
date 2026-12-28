@@ -38,6 +38,7 @@ fn change(number: u32) -> LeadChange {
         not_compared: None,
         repositories: Vec::new(),
         problems: Vec::new(),
+        more_problems: 0,
         files: PathBuf::from(format!("/kept/{number}")),
     }
 }
@@ -219,17 +220,19 @@ fn a_change_says_what_is_known_of_it_and_where_it_is_kept() {
     );
     let closed = LeadChange {
         problems: vec!["It is\u{1b} closed.".to_owned(), "So is this.".to_owned()],
+        more_problems: 7,
         ..change(1)
     };
     let text = Shown::new(&here, "app").change(&closed);
     let lines: Vec<_> = text.lines().collect();
-    assert_eq!(lines.len(), 3, "{text}");
+    assert_eq!(lines.len(), 4, "{text}");
     assert!(
         lines[1].starts_with("It is") && lines[1].ends_with(" closed."),
         "{text}"
     );
     assert!(!text.contains('\u{1b}'), "{text:?}");
     assert_eq!(lines[2], "So is this.");
+    assert_eq!(lines[3], "There are 7 more problems of this kind.");
 }
 
 #[test]
@@ -379,7 +382,7 @@ fn the_json_has_every_field_of_a_lead() {
                 "still_runs": "7 may still run", "said": ["it said"],
                 "changes": [{
                     "number": 1, "paths": ["file1"], "more_paths": 0, "not_compared": null,
-                    "repositories": [], "problems": [], "files": "/kept/1",
+                    "repositories": [], "problems": [], "more_problems": 0, "files": "/kept/1",
                 }],
                 "cleared": [1], "error": null,
             },

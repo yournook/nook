@@ -26,7 +26,7 @@ use crate::environment::{Environment, TaskVariables};
 use crate::error::{describe, describe_exit};
 use crate::event::ProcessGroupStarted;
 use crate::launch::{Launched, Output, never_ran};
-use crate::lead::decide::{Begin, Does, Ending, begin, choose, next_number};
+use crate::lead::decide::{Begin, Ending, InTurn, begin, choose, next_number};
 use crate::lead::program::Program;
 use crate::lead::protocol::Lead;
 use crate::lead::record::{Record, Talk};
@@ -513,12 +513,14 @@ impl Scheduler {
             end = screen.until_over(Duration::MAX) => Exit::Nook(end.err()),
             never = end_once_idle(&program, limit) => match never {},
         };
-        let is_in_answer = program.does() != Does::Waits;
+        let mut in_turn = program.in_turn();
         let ends = program.close();
         let was_told = terminal.watch.end_session();
-        // Before its hook says anything, it counts as working, but without a message it does not.
-        let worked = is_in_answer && (was_told || program.is_heard());
-        let ending = exit.ending(ends, supervisor.is_stopping(), worked);
+        if !was_told && !program.is_heard() {
+            // It counts as working then, but without a message there is no answer.
+            in_turn = InTurn::No;
+        }
+        let ending = exit.ending(ends, supervisor.is_stopping(), in_turn);
         // The program cannot finish its exit while nobody reads its output.
         let stopped = tokio::select! {
             stopped = supervisor.stop(pgid) => stopped,
@@ -711,19 +713,19 @@ enum Exit {
 }
 
 impl Exit {
-    /// How the program ended. `wanted` is why Nook wants to end it, if it does. `worked` is whether it
-    /// was in the middle of an answer.
-    fn ending(self, wanted: Option<String>, with_daemon: bool, worked: bool) -> Ending {
+    /// How the program ended. `wanted` is why Nook wants to end it, if it does. `in_turn` is whether it
+    /// was in the middle of a turn.
+    fn ending(self, wanted: Option<String>, with_daemon: bool, in_turn: InTurn) -> Ending {
         match (wanted, self) {
-            (Some(why), _) => Ending::Stopped { why, worked },
+            (Some(why), _) => Ending::Stopped { why, in_turn },
             (None, Self::Nook(Some(error))) => Ending::Stopped {
                 why: format!(
                     "Nook ended the program of the lead, because {}.",
                     describe(&error)
                 ),
-                worked,
+                in_turn,
             },
-            _ if with_daemon => Ending::WithDaemon { worked },
+            _ if with_daemon => Ending::WithDaemon { in_turn },
             (None, Self::Itself(Ok(status))) => Ending::Itself {
                 failure: (!status.success()).then(|| describe_exit(status)),
             },

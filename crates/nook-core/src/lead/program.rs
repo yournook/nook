@@ -11,7 +11,8 @@ use nook_agent::{Answer, Message, Operation, Refusal, Said};
 use tokio::sync::watch;
 use tokio::time::Instant;
 
-use super::decide::{Does, Signs, does, is_idle};
+use super::decide::{Facts, InTurn, in_turn, is_idle, shown};
+use super::protocol::LeadState;
 use super::record::Talk;
 use crate::operation::{Guard, is_id};
 use crate::project::Project;
@@ -44,7 +45,8 @@ struct State {
     /// Whether it has answered while no client was there, and none has come since.
     is_answered: bool,
     is_heard: bool,
-    in_turn: bool,
+    /// Whether its hook said that a turn began and not that it ended.
+    began: bool,
     clients: usize,
     /// Whether a client has got [`Program::said`] and the record still has it as news.
     is_told: bool,
@@ -81,7 +83,7 @@ impl State {
 pub(crate) struct Heard {
     /// Whether it said something new about its conversation, which has to be recorded.
     pub(crate) is_news: bool,
-    /// Whether the program worked right before it said that.
+    /// Whether the program was [in a turn](InTurn::Yes) right before it said that.
     pub(crate) worked: bool,
 }
 
@@ -107,7 +109,7 @@ impl Program {
                 has_message: talk.has_message,
                 is_answered: talk.is_answered,
                 is_heard: false,
-                in_turn: false,
+                began: false,
                 clients: 0,
                 is_told: false,
                 left_at: Instant::now(),
@@ -124,36 +126,40 @@ impl Program {
             return None;
         }
         let is_news = state.take_conversation(message);
-        let mut signs = self.signs(&state);
-        self.terminal
-            .watch
-            .in_session(|session, now| match &message.said {
-                Said::Notifies { needs_answer: true } => session.asks(now),
+        // Before the first word of its hook, nobody has told of a turn.
+        let worked = state.is_heard && in_turn(self.look(&state).0) == InTurn::Yes;
+        let turn = match &message.said {
+            // A turn can begin without a message, such as when a job of the program ends. So whatever
+            // comes only in a turn begins one.
+            Said::Prompted
+            | Said::Asks { .. }
+            | Said::Ended { .. }
+            | Said::Notifies { needs_answer: true } => Some(true),
+            Said::Ends { .. } => Some(false),
+            // Its session can also start anew in the middle of a turn.
+            Said::Started
+            | Said::Notifies {
+                needs_answer: false,
+            } => None,
+        };
+        state.is_heard = true;
+        state.began = turn.unwrap_or(state.began);
+        state.has_message |= message.said == Said::Prompted;
+        state.is_answered |= turn == Some(false) && state.clients == 0;
+        self.terminal.watch.in_session(|session, now| {
+            session.heard(turn == Some(true));
+            match &message.said {
+                Said::Notifies { needs_answer: true } => session.asks(),
+                Said::Asks { operation, .. } if operation.asks_user() => session.asks(),
                 // Nobody knows what another one means for a question.
                 Said::Notifies {
                     needs_answer: false,
                 } => {}
-                Said::Prompted => {
-                    signs.rests = session.take_waited(now);
-                    session.got_message(now);
-                }
+                Said::Prompted => session.got_message(now),
                 _ => session.goes_on(),
-            });
-        match &message.said {
-            Said::Prompted => (state.in_turn, state.has_message) = (true, true),
-            // A turn can begin without a message, such as when a job of the program ends.
-            Said::Asks { .. } => state.in_turn = true,
-            Said::Ends { .. } => {
-                state.in_turn = false;
-                state.is_answered |= state.clients == 0;
             }
-            Said::Started | Said::Notifies { .. } | Said::Ended { .. } => {}
-        }
-        state.is_heard = true;
-        Some(Heard {
-            is_news,
-            worked: does(signs) == Does::Works,
-        })
+        });
+        Some(Heard { is_news, worked })
     }
 
     /// What Nook says to `operation` of the lead, which changes nothing.
@@ -179,36 +185,38 @@ impl Program {
         talk.is_answered = state.is_answered;
     }
 
-    /// Whether it has answered while no client was there, and none has come since.
-    pub(crate) fn is_answered(&self) -> bool {
-        self.state().is_answered
+    /// What a person sees of it now. Nothing else may depend on that.
+    pub(crate) fn shown(&self) -> LeadState {
+        let state = self.state();
+        let (facts, asks) = self.look(&state);
+        shown(facts, asks, state.is_answered)
     }
 
-    /// What it does now.
-    pub(crate) fn does(&self) -> Does {
-        does(self.signs(&self.state()))
+    /// Whether it is in the middle of a turn now.
+    pub(crate) fn in_turn(&self) -> InTurn {
+        in_turn(self.look(&self.state()).0)
     }
 
-    /// Whether it is in the middle of an answer for which it [has to go on](Does::holds_up).
-    pub(crate) fn is_busy(&self) -> bool {
-        self.does().holds_up()
-    }
-
-    fn signs(&self, state: &State) -> Signs {
-        let (mut rests, mut asks_for) = (false, None);
+    /// The facts about its turn, and whether it seems to need the answer to a question.
+    fn look(&self, state: &State) -> (Facts, bool) {
+        let mut facts = Facts {
+            is_heard: state.is_heard,
+            began: state.began,
+            is_broken_off: false,
+            quiet: Duration::ZERO,
+            rests: false,
+        };
+        let mut asks = false;
         self.terminal.watch.in_session(|session, now| {
+            facts.is_broken_off = session.is_broken_off();
+            facts.quiet = session.quiet();
             let activity = session.activity(now);
             // A turn can fail before the screen has shown how it looks while the lead works, and its
             // hook says nothing of that. Claude Code always moves something while it works.
-            rests = activity.waits_for_user || activity.quiet_for(now).is_some();
-            asks_for = session.asks_for(now);
+            facts.rests = activity.waits_for_user || activity.quiet_for(now).is_some();
+            asks = session.seems_to_ask();
         });
-        Signs {
-            is_heard: state.is_heard,
-            in_turn: state.in_turn,
-            rests,
-            asks_for,
-        }
+        (facts, asks)
     }
 
     /// Takes from `news`, what nobody was told yet, what a client has got with this program. It does
@@ -246,21 +254,21 @@ impl Program {
         Some(attachment)
     }
 
-    /// Ends it because of `why`, a sentence, unless it [has to go on](Does::holds_up). Returns whether
-    /// it ends.
+    /// Ends it because of `why`, a sentence, unless it is [in a turn](InTurn::Yes). Returns whether it
+    /// ends.
     pub(crate) fn end(&self, why: &str) -> bool {
-        self.end_if(why, |_, does| !does.holds_up())
+        self.end_if(why, |_, in_turn| in_turn != InTurn::Yes)
     }
 
-    /// Ends it if nobody has been there for `limit` and it does not [have to go on](Does::holds_up).
-    /// Returns whether it ends.
+    /// Ends it if nobody has been there for `limit` and it is not [in a turn](InTurn::Yes). Returns
+    /// whether it ends.
     pub(crate) fn end_if_idle(&self, limit: Duration) -> bool {
         let minutes = limit.as_secs() / 60;
         let why = format!(
             "Nook ended the program of the lead, because nobody was there for {minutes} minutes."
         );
-        self.end_if(&why, |state, does| {
-            is_idle(state.clients, does, state.left_at.elapsed(), limit)
+        self.end_if(&why, |state, in_turn| {
+            is_idle(state.clients, in_turn, state.left_at.elapsed(), limit)
         })
     }
 
@@ -270,10 +278,10 @@ impl Program {
     }
 
     /// Whoever runs it sees that its session is to end, and does the rest.
-    fn end_if(&self, why: &str, may_end: impl FnOnce(&State, Does) -> bool) -> bool {
+    fn end_if(&self, why: &str, may_end: impl FnOnce(&State, InTurn) -> bool) -> bool {
         let mut state = self.state();
         if state.ends.is_none() {
-            if !may_end(&state, does(self.signs(&state))) {
+            if !may_end(&state, in_turn(self.look(&state).0)) {
                 return false;
             }
             state.ends = Some(why.to_owned());

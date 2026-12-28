@@ -313,9 +313,14 @@ impl<'a> Shown<'a> {
             let repositories = change.repositories.join(", ");
             format!(", and Git does not see {repositories} there")
         };
-        one_line(&format!("{what}; it is kept in {kept}{machine}{hidden}"))
+        let mut text = one_line(&format!("{what}; it is kept in {kept}{machine}{hidden}"))
             + "\n"
-            + &sentences(&change.problems)
+            + &sentences(&change.problems);
+        if change.more_problems > 0 {
+            let more = change.more_problems;
+            let _ = writeln!(text, "There are {more} more problems of this kind.");
+        }
+        text
     }
 
     /// The conversations of one lead, the last one first.

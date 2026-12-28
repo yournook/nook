@@ -8,7 +8,7 @@ use tokio::time::{Instant, timeout_at};
 use super::{Scheduler, settled};
 use crate::Error;
 use crate::error::describe;
-use crate::lead::decide::{Does, state};
+use crate::lead::decide::at_rest;
 use crate::lead::program::Program;
 use crate::lead::protocol::{ClearedLead, LeadChange, LeadStatus};
 use crate::lead::record::Record;
@@ -71,8 +71,8 @@ impl Scheduler {
             let mut cleared = self.private_copy(name).conversations()?;
             cleared.retain(|number| talk.is_none_or(|talk| talk.number != *number));
             let state = match program {
-                Some(program) => state(program.does(), program.is_answered()),
-                None => state(Does::Waits, talk.is_some_and(|talk| talk.is_answered)),
+                Some(program) => program.shown(),
+                None => at_rest(talk.is_some_and(|talk| talk.is_answered)),
             };
             Ok::<_, Error>((state, lead, cleared))
         };

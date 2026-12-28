@@ -98,6 +98,9 @@
       ]
     }
   ],
+  "without_usage": [
+    "claude-code"
+  ],
   "problem": "the file is not there"
 }
 {

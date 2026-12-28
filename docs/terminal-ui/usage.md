@@ -97,7 +97,7 @@ Nook does not try again if you stopped the task. If a process of the last run ma
 
 ## All limits
 
-`u`, or a click on the usage or the hyphen, opens a dialog with the accounts of each agent. The row of an account has its limits in short. Below the one that new agents use is every limit that the agent reports, the time at which each one starts again, whether credits pay for more, and how old the numbers are. If the last try failed, the dialog says when and why. If the window is too low for all of it, the limits of the agent whose row has the keys are there first.
+`u`, or a click on the usage or the hyphen, opens a dialog with the accounts of each agent. The row of an account has its limits in short. Below the one that new agents use is every limit that the agent reports, the time at which each one starts again, whether credits pay for more, and how old the numbers are. If the last try failed, the dialog says when and why. The accounts of OpenCode have no numbers, because Nook does not know its usage, and the dialog says that too. If the window is too low for all of it, the limits of the agent whose row has the keys are there first.
 
 | Key | What it does |
 |---|---|

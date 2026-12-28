@@ -41,6 +41,7 @@ impl Fixture {
             args: &args,
             sandbox: Some(sandbox),
             environment: &environment,
+            of_user: None,
             temporary: None,
             worktree: &self.0.join("worktree"),
             // Nothing that is only read is opened to be written.

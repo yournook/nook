@@ -4,6 +4,9 @@ import { spawn } from "node:child_process";
 
 const NOOK = {nook};
 const WORKTREE = {worktree};
+// The database for commands if the agent has an account of its own: that of the user, or `null` if
+// `OPENCODE_DB` is not set for them. Without such an account, it is `undefined`.
+const DATABASE = {database};
 // OpenCode waits for a plugin without a limit. `nook hook` gives up earlier by itself.
 const LIMIT_MS = 10_000;
 
@@ -51,7 +54,17 @@ export default {
       session ??= sessionID;
       await tell({ event: "execute.before", session, cwd: WORKTREE, id, tool, input });
     });
-    // OpenCode goes on without a plugin whose setup throws, so this must not.
+    // OpenCode goes on without a plugin whose setup throws, so nothing from here on may do that.
+    try {
+      if (DATABASE !== undefined) {
+        // A command that starts OpenCode, and with it perhaps the server in the background, must
+        // not do so in the account. An empty variable would keep OpenCode from starting.
+        await ctx.shell.hook("create.before", async ({ env }) => {
+          if (DATABASE === null) delete env.OPENCODE_DB;
+          else env.OPENCODE_DB = DATABASE;
+        });
+      }
+    } catch {}
     await tell({ event: "started" }).catch(() => {});
   },
 };

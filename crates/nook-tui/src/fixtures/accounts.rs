@@ -59,6 +59,28 @@ pub(crate) fn left_over() -> AccountList {
     list
 }
 
+pub(crate) fn opencode() -> Kind {
+    "opencode".parse().unwrap()
+}
+
+/// What a user has whose projects also use `OpenCode`, with the account `private` of it.
+pub(crate) fn with_opencode() -> AccountList {
+    let mut list = no_added_account();
+    let default = default_of(opencode());
+    let private = AccountReport {
+        key: AccountKey {
+            kind: opencode(),
+            ..work()
+        },
+        name: "private".to_owned(),
+        is_chosen: false,
+        ..default.clone()
+    };
+    list.accounts.extend([default, private]);
+    list.without_usage.push(opencode());
+    list
+}
+
 /// The usage of the accounts of [`with_work`]: `default` of Claude Code is at its limit.
 pub(crate) fn usage_with_work() -> Vec<Usage> {
     let mut all = usage([100, 61]);
@@ -152,6 +174,8 @@ pub(crate) fn accounts_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'stati
         ("accounts-sign-in-failed", failed),
         ("accounts-override", with(overridden, "u")),
         ("accounts-left-over", with(left_over(), "uj")),
+        ("accounts-opencode", with(with_opencode(), "ujjjjj")),
+        ("accounts-opencode-remove", with(with_opencode(), "ujjjjjD")),
         ("accounts-board", with(with_work(work()), "")),
         ("accounts-limit-resume", stopped()),
     ]

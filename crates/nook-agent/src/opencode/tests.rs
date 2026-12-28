@@ -12,20 +12,34 @@ fn owned(args: &[&str]) -> Vec<String> {
     args.iter().map(|&arg| arg.to_owned()).collect()
 }
 
+fn variables(environment: &[(&str, &OsStr)]) -> BTreeMap<OsString, OsString> {
+    let variables = environment.iter();
+    variables
+        .map(|&(name, value)| (name.into(), value.into()))
+        .collect()
+}
+
 fn started_in(
     args: &[&str],
     environment: &[(&str, &OsStr)],
     dirs: [&OsStr; 3],
 ) -> Result<Start, String> {
-    let environment: BTreeMap<OsString, OsString> = environment
-        .iter()
-        .map(|&(name, value)| (name.into(), value.into()))
-        .collect();
+    started_as(args, environment, None, dirs)
+}
+
+/// With `of_user`, the agent has an account that the user has added.
+fn started_as(
+    args: &[&str],
+    environment: &[(&str, &OsStr)],
+    of_user: Option<&[(&str, &OsStr)]>,
+    dirs: [&OsStr; 3],
+) -> Result<Start, String> {
     let [worktree, files, nook] = dirs.map(Path::new);
     OpenCode.start(&StartContext {
         args: &owned(args),
         sandbox: None,
-        environment: &environment,
+        environment: &variables(environment),
+        of_user: of_user.map(variables).as_ref(),
         temporary: None,
         worktree,
         reads: &[],
@@ -91,6 +105,32 @@ fn the_run_gets_a_plugin_that_knows_nook_and_the_worktree_and_no_permission() {
     }
     let advice = start.if_unheard.unwrap();
     assert!(advice.contains("`opencode --version` says 2"), "{advice}");
+}
+
+#[test]
+fn commands_get_the_database_of_the_user_and_never_that_of_an_added_account() {
+    let of_account = [("OPENCODE_DB", OsStr::new("/n/accounts/1/opencode.db"))];
+    let [empty, own] = ["", "/my \"1\""].map(|value| [("OPENCODE_DB", OsStr::new(value))]);
+    let broken = [("OPENCODE_DB", OsStr::from_bytes(b"/\xff"))];
+    let started = |of_user| {
+        let dirs = [OsStr::new("/a"); 3];
+        started_as(&["--standalone"], &of_account, of_user, dirs)
+    };
+    for (of_user, database) in [
+        // The variable is of the user then, so it stays.
+        (None, "undefined"),
+        (Some(&[][..]), "null"),
+        // OpenCode does not start with an empty one.
+        (Some(&empty[..]), "null"),
+        (Some(&own[..]), r#""/my \"1\"""#),
+    ] {
+        let start = started(of_user).unwrap();
+        let plugin = &start.files[0].1;
+        let line = format!("const DATABASE = {database};");
+        assert!(plugin.lines().any(|it| it == line), "{line}: {plugin}");
+        assert!(!plugin.contains("/n/accounts"), "{plugin}");
+    }
+    assert!(started(Some(&broken)).is_err());
 }
 
 #[test]

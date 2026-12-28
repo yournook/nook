@@ -422,6 +422,7 @@ fn nothing_is_put_back_if_a_change_cannot_be_kept() {
         change: 1,
         found: Found::Paths(vec!["readme".to_owned()]),
         to: Some(fixture.one.clone()),
+        stuck: None,
     });
     is_as_the_lead_left_it(fixture.settle(None).unwrap_err());
 
@@ -432,29 +433,203 @@ fn nothing_is_put_back_if_a_change_cannot_be_kept() {
 }
 
 #[test]
-fn an_entry_that_cannot_be_moved_is_named() {
+fn a_directory_that_the_lead_has_closed_is_kept() {
     let fixture = Fixture::at_one();
-    // Only its owner can move it to another directory, and only if it can write to it.
-    let locked = fixture.at("locked");
-    fixture.write("locked/file", "of the lead\n");
-    let mode = |mode| fs::set_permissions(&locked, fs::Permissions::from_mode(mode)).unwrap();
+    let mode = |path: &Path, mode| {
+        fs::set_permissions(path, fs::Permissions::from_mode(mode)).unwrap();
+    };
+    for of_copy in [0, 0o500] {
+        // Nobody can move it to another directory like this, except for the superuser.
+        fixture.write("locked/file", "of the lead\n");
+        mode(&fixture.at("locked"), 0o500);
+        mode(&fixture.at(""), of_copy);
+        let change = fixture.catch(&fixture.one);
+        assert_eq!(change.paths, ["locked/"]);
+        assert_eq!(change.problems, [""; 0]);
+        assert_eq!(read(change.files.join("locked/file")), "of the lead\n");
+        assert_eq!(read(change.files.join("readme")), "one\n");
+    }
+}
+
+/// Such as a directory of another user. Here, its name is taken and cannot get a number.
+#[test]
+fn if_something_cannot_be_moved_by_itself_the_whole_copy_is_kept() {
+    let long = "n".repeat(255);
+    let moving = |fixture: &Fixture, stuck: Option<&str>| {
+        fixture.killed_at(State::Moving {
+            conversation: CONVERSATION,
+            change: 1,
+            found: Found::Paths(vec![long.clone()]),
+            to: Some(fixture.one.clone()),
+            stuck: stuck.map(str::to_owned),
+        });
+    };
+    let files_of = |fixture: &Fixture| {
+        let files = fixture.of_lead("conversations/1/changes/1/files");
+        fs::create_dir_all(&files).unwrap();
+        files
+    };
+
+    let fixture = Fixture::at_one();
+    let files = files_of(&fixture);
+    fs::write(files.join(&long), "first\n").unwrap();
+    fixture.write(&long, "of the lead\n");
+    moving(&fixture, None);
+    let mut settled = fixture.settle(None).unwrap();
+    fixture.assert_at(&fixture.one);
+    let expected = "Nook had to take its whole copy away to keep what it changed";
+    assert_eq!(settled.replaced, Some(expected));
+    let change = settled.caught.remove(0);
+    let begins = format!(
+        "Nook could not move {} by itself, so all that was left in the copy is in {}: ",
+        fixture.at(&long).display(),
+        files.join("copy").display()
+    );
+    assert_eq!(change.problems.len(), 1, "{change:?}");
+    assert!(change.problems[0].starts_with(&begins), "{change:?}");
+    assert_eq!(read(files.join(&long)), "first\n");
+    assert_eq!(read(files.join("copy").join(&long)), "of the lead\n");
+    assert_eq!(fixture.changes(), [change]);
+
+    // A daemon was killed right before the move, or right after it.
+    for is_moved in [false, true] {
+        let fixture = Fixture::at_one();
+        let files = files_of(&fixture);
+        fixture.write("notes", "of the lead\n");
+        moving(&fixture, Some("It was stuck."));
+        if is_moved {
+            fs::rename(fixture.at(""), files.join("copy")).unwrap();
+        }
+        let settled = fixture.settle(None).unwrap();
+        fixture.assert_at(&fixture.one);
+        assert_eq!(settled.caught[0].problems, ["It was stuck."]);
+        assert_eq!(settled.replaced.is_some(), !is_moved);
+        assert_eq!(read(files.join("copy/notes")), "of the lead\n");
+    }
+}
+
+/// Such as if the copy itself is of another user now. Here, the change cannot take it in.
+#[test]
+fn a_copy_that_cannot_be_moved_into_the_change_is_put_aside() {
+    let fixture = Fixture::at_one();
+    fixture.write("notes", "of the lead\n");
+    fixture.killed_at(State::Moving {
+        conversation: CONVERSATION,
+        change: 1,
+        found: Found::Paths(vec!["notes".to_owned()]),
+        to: Some(fixture.one.clone()),
+        stuck: None,
+    });
+    let files = fixture.of_lead("conversations/1/changes/1/files");
+    fs::create_dir_all(&files).unwrap();
+    let mode = |mode| fs::set_permissions(&files, fs::Permissions::from_mode(mode)).unwrap();
     mode(0o500);
-    if fs::write(locked.join("probe"), "").is_ok() {
+    if fs::write(files.join("probe"), "").is_ok() {
         // This is the superuser, for whom that is no obstacle.
         return;
     }
-    let error = describe(&fixture.settle(None).unwrap_err());
-    let begins = format!(
-        "what the lead changed could not be kept: could not move {} to ",
-        locked.display()
+    // The name is taken.
+    fs::write(fixture.of_lead("copy.kept"), "").unwrap();
+    let settled = fixture.settle(None).unwrap();
+    fixture.assert_at(&fixture.one);
+    assert!(settled.replaced.is_some());
+    let change = &settled.caught[0];
+    assert_eq!(change.paths, ["notes"]);
+    let aside = fixture.of_lead("copy.kept.2");
+    let ends = format!(
+        " It could not be moved there, so it is in {}, and Git can find a repository there.",
+        aside.display()
     );
-    assert!(error.starts_with(&begins), "{error}");
-    assert_eq!(read(locked.join("file")), "of the lead\n");
+    assert_eq!(change.problems.len(), 1, "{change:?}");
+    assert!(change.problems[0].ends_with(&ends), "{change:?}");
+    assert_eq!(read(aside.join("notes")), "of the lead\n");
     mode(0o700);
+    // It is not deleted with the project either.
+    fixture.remove().unwrap();
+    assert_eq!(read(aside.join("notes")), "of the lead\n");
+}
+
+/// Then the lead does not go on, and nothing is lost.
+#[cfg(target_os = "macos")]
+#[test]
+fn a_copy_that_nobody_can_move_stays_where_it_is() {
+    let fixture = Fixture::at_one();
+    fixture.write("notes", "of the lead\n");
+    let locked = nook_test_support::Locked::new(fixture.home.path(), &fixture.at(""));
+    for _ in 0..2 {
+        let error = describe(&fixture.settle(None).unwrap_err());
+        let begins = "what the lead changed could not be kept: could not move ";
+        assert!(error.starts_with(begins), "{error}");
+        assert_eq!(read(fixture.at("notes")), "of the lead\n");
+    }
+    drop(locked);
+    let settled = fixture.settle(None).unwrap();
+    fixture.assert_at(&fixture.one);
+    let change = &settled.caught[0];
+    assert_eq!(change.paths, ["notes"]);
+    // It says where it is now, and not what the calls before had tried.
+    assert!(!change.problems[0].contains("copy.kept"), "{change:?}");
+    assert_eq!(read(change.files.join("copy/notes")), "of the lead\n");
+}
+
+/// Its files have other paths then, so all of them would look like those of the lead.
+#[test]
+fn a_copy_that_was_not_complete_and_is_moved_as_a_whole_is_not_compared() {
+    let fixture = Fixture::at_one();
+    fixture.killed_at(State::Moving {
+        conversation: CONVERSATION,
+        change: 1,
+        found: Found::Unfinished {
+            commits: vec![fixture.one.clone()],
+        },
+        to: Some(fixture.one.clone()),
+        stuck: Some("It was stuck.".to_owned()),
+    });
+    let change = fixture.settle(None).unwrap().caught.remove(0);
+    fixture.assert_at(&fixture.one);
+    assert_eq!(change.paths, [""; 0]);
+    let why = "Nook was making or updating the copy, and could not move all of it by itself";
+    assert_eq!(change.not_compared.as_deref(), Some(why));
+    assert_eq!(read(change.files.join("copy/readme")), "one\n");
+}
+
+/// Such as an empty one that a command has made as another user. It is no change.
+#[cfg(target_os = "macos")]
+#[test]
+fn a_directory_that_cannot_be_deleted_does_not_hold_up_the_removal() {
+    let fixture = Fixture::at_one();
+    fs::create_dir(fixture.at("mount")).unwrap();
+    let _locked = nook_test_support::Locked::new(fixture.home.path(), &fixture.at("mount"));
+    let changes = fixture.remove().unwrap();
+    assert!(changes[0].files.join("copy/mount").exists());
+    assert!(!fixture.at("").exists() && !fixture.of_lead("git").exists());
+    assert_eq!(fixture.record().copy, None);
+}
+
+/// Something that ran as another user can leave such a directory further down.
+#[cfg(target_os = "macos")]
+#[test]
+fn a_change_is_kept_although_nobody_can_look_at_all_of_it() {
+    let fixture = Fixture::at_one();
+    fixture.write("a/closed/work", "of the lead\n");
+    fixture.write("notes", "of the lead\n");
+    let closed = fixture.at("a/closed");
+    fs::set_permissions(&closed, fs::Permissions::from_mode(0o0)).unwrap();
+    let locked = nook_test_support::Locked::new(fixture.home.path(), &closed);
+    if fs::read_dir(&closed).is_ok() {
+        return;
+    }
     let change = fixture.catch(&fixture.one);
-    assert_eq!(change.paths, ["locked/"]);
-    assert_eq!(read(change.files.join("locked/file")), "of the lead\n");
-    assert_eq!(read(change.files.join("readme")), "one\n");
+    assert_eq!(read(change.files.join("notes")), "of the lead\n");
+    let [problem] = &*change.problems else {
+        panic!("{change:?}");
+    };
+    let closed = change.files.join("a/closed");
+    assert!(problem.contains(closed.to_str().unwrap()), "{problem}");
+    assert_eq!(fixture.changes(), std::slice::from_ref(&change));
+    drop(locked);
+    fs::set_permissions(&closed, fs::Permissions::from_mode(0o700)).unwrap();
+    assert_eq!(read(closed.join("work")), "of the lead\n");
 }
 
 #[test]

@@ -832,11 +832,21 @@ What else was seen. **tried**:
   same conversation and remembers it. `nook lead clear`, `log`, and `list`, and the removal of the
   project leave no process and no copy.
 
-A question in the middle of a turn, such as for a permission, is in none of the hooks that Nook
-uses. Nook takes a turn for one that needs the person if its screen rests and nobody has pressed Esc
-or ctrl+c. So a turn that ends without a `Stop` hook and without these keys, such as at a usage limit
-or perhaps after the answer "No", seems to need the person until the next message. **Not tried** with
-the real program.
+- With a question for a permission, the hook `PermissionRequest` comes at once, and `Notification` 6
+  to 7 seconds later, with `"notification_type": "permission_prompt"` and the message "Claude needs
+  your permission". After Esc on the question, no further hook came. So Nook registers
+  `Notification`, whose answer decides nothing, and takes only this type for a question.
+- **The `.claude/settings.json` that is committed in the repository counts for the lead too,** besides
+  the one of the user. `sandbox.excludedCommands` in it took a command out of the sandbox, and Claude
+  Code asked for a permission for it then. Its hooks run outside of the sandbox.
+
+Nobody says that a question is over if the person presses Esc or answers "No". Nook takes it for over
+with Esc, ctrl+c, and Enter, with the next hook, and if the screen moves on its own for 2 seconds. It
+does not see an answer with a number key alone. A question that stays open by mistake holds up
+nothing after one hour.
+
+**Not tried** is what comes with a question of Claude that has several answers to choose from, and
+with other types of `Notification`. Nook does not take them for a question.
 
 ## 2. Codex
 
@@ -1885,8 +1895,8 @@ These follow from the results above. They are not decisions of those issues.
   a round trip to the daemon from inside of it. Section 1.8 has the time outside.
 - Claude Code and other repositories: what the end of section 1.12 names.
 - Claude Code as the lead of a project: Linux; Edit, Write, and NotebookEdit by themselves; a
-  question in the middle of a turn; a hook that fails, and its exit code 2; and whether a memory
-  is written. See section 1.13.
+  question with several answers, and other notifications than for a permission; a hook that
+  fails, and its exit code 2; and whether a memory is written. See section 1.13.
 - Codex and other repositories: only that a command in the sandbox reads and cannot
   write outside of the working directory (section 2.8), not a patch there that the hook
   refuses.

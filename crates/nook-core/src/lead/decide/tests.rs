@@ -71,26 +71,43 @@ fn a_new_conversation_gets_a_number_that_nothing_has() {
 }
 
 #[test]
-fn a_lead_whose_screen_rests_in_a_turn_asks_unless_the_person_broke_that_off() {
-    for (is_heard, in_turn, rests, is_broken_off, expected) in [
-        (true, true, false, false, Does::Works),
-        // It takes a moment until it has stopped.
-        (true, true, false, true, Does::Works),
-        (true, true, true, false, Does::Asks),
-        (true, true, true, true, Does::Waits),
-        (true, false, false, false, Does::Waits),
-        (true, false, true, false, Does::Waits),
+fn a_lead_works_in_a_turn_until_its_screen_rests_and_asks_if_its_hook_says_so() {
+    for (is_heard, in_turn, rests, expected) in [
+        (true, true, false, Does::Works),
+        // The person has broken it off, or it has failed.
+        (true, true, true, Does::Waits),
+        (true, false, false, Does::Waits),
+        (true, false, true, Does::Waits),
         // Its hooks are off, or it has just started.
-        (false, false, false, false, Does::Works),
-        (false, false, true, false, Does::Waits),
+        (false, false, false, Does::Works),
+        (false, false, true, Does::Waits),
     ] {
         let signs = Signs {
             is_heard,
             in_turn,
             rests,
-            is_broken_off,
+            asks_for: None,
         };
         assert_eq!(does(signs), expected, "{signs:?}");
+        for (minutes, is_long) in [(0, false), (59, false), (60, true), (600, true)] {
+            let signs = Signs {
+                asks_for: Some(Duration::from_mins(minutes)),
+                ..signs
+            };
+            assert_eq!(does(signs), Does::Asks { is_long }, "{signs:?}");
+        }
+    }
+}
+
+#[test]
+fn a_question_holds_up_as_much_as_work_but_not_for_ever() {
+    for (does, holds_up) in [
+        (Does::Works, true),
+        (Does::Asks { is_long: false }, true),
+        (Does::Asks { is_long: true }, false),
+        (Does::Waits, false),
+    ] {
+        assert_eq!(does.holds_up(), holds_up, "{does:?}");
     }
 }
 
@@ -99,8 +116,8 @@ fn an_answer_counts_once_the_lead_is_done() {
     for (does, is_answered, expected) in [
         (Does::Works, true, LeadState::Working),
         (Does::Works, false, LeadState::Working),
-        (Does::Asks, true, LeadState::Asking),
-        (Does::Asks, false, LeadState::Asking),
+        (Does::Asks { is_long: false }, true, LeadState::Asking),
+        (Does::Asks { is_long: true }, false, LeadState::Asking),
         (Does::Waits, true, LeadState::Answered),
         (Does::Waits, false, LeadState::Waiting),
     ] {
@@ -116,7 +133,9 @@ fn a_program_ends_only_if_nobody_was_there_for_long_and_it_waits() {
         (0, Does::Waits, limit, true),
         (0, Does::Waits, before, false),
         (1, Does::Waits, limit, false),
-        (0, Does::Asks, limit, false),
+        (0, Does::Asks { is_long: false }, limit, false),
+        (0, Does::Asks { is_long: true }, limit, true),
+        (1, Does::Asks { is_long: true }, limit, false),
         (0, Does::Works, limit, false),
     ] {
         assert_eq!(is_idle(clients, does, since, limit), expected);

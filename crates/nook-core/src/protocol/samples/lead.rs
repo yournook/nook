@@ -14,6 +14,7 @@ pub(crate) fn all() -> Samples {
         not_compared: None,
         files: "/n/leads/app/conversations/2/changes/1/files".into(),
         repositories: Vec::new(),
+        problems: Vec::new(),
     };
     let unknown = LeadChange {
         number: 2,
@@ -22,6 +23,7 @@ pub(crate) fn all() -> Samples {
         not_compared: Some("git/ was gone".to_owned()),
         files: "/n/leads/app/conversations/2/changes/2/files".into(),
         repositories: vec![".git.kept".to_owned()],
+        problems: vec!["Nook could not look at all of this.".to_owned()],
     };
     let lead = Lead {
         conversation: 2,
@@ -29,6 +31,7 @@ pub(crate) fn all() -> Samples {
         branch: "main".to_owned(),
         commit: Some("9fceb02d0ae598e95dc970b74767f19372d61af8".to_owned()),
         is_running: true,
+        still_runs: None,
         said: vec!["The program of the lead exited with code 1.".to_owned()],
         changes: vec![change, unknown],
     };
@@ -45,7 +48,13 @@ pub(crate) fn all() -> Samples {
         cleared: vec![1],
         error: error.map(str::to_owned),
     };
+    let left = Lead {
+        is_running: false,
+        still_runs: Some("its process group 4711 may still run".to_owned()),
+        ..lead.clone()
+    };
     let leads = vec![
+        status(Some(LeadState::Waiting), Some(left), None),
         status(Some(LeadState::Working), Some(lead.clone()), None),
         status(Some(LeadState::Asking), Some(lead.clone()), None),
         status(Some(LeadState::Answered), Some(lead.clone()), None),
@@ -76,6 +85,14 @@ pub(crate) fn all() -> Samples {
                     session: Some("caca5620".to_owned()),
                     transcript: Some("/u/caca5620.jsonl".into()),
                     said: Said::Prompted,
+                },
+            },
+            Request::HearAgent {
+                secret: "5ec7e7".to_owned(),
+                message: Message {
+                    session: Some("caca5620".to_owned()),
+                    transcript: None,
+                    said: Said::Notifies { needs_answer: true },
                 },
             },
         ],

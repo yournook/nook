@@ -14,6 +14,7 @@ mod run;
 
 use std::sync::Arc;
 
+use tokio::runtime::Handle;
 use tokio::sync::oneshot;
 
 use super::Scheduler;
@@ -25,6 +26,7 @@ use crate::lead::protocol::{Lead, LeadChange};
 use crate::lead::record::Record;
 use crate::lead::seat::{Alone, Seat};
 use crate::project::{ProjectName, Registry};
+use crate::recovery;
 use crate::terminal::{Attachment, TerminalSize};
 
 /// What a person is told whose lead got a message and says nothing through its hook.
@@ -152,8 +154,15 @@ impl Scheduler {
             ));
             Vec::new()
         });
+        // Asked each time, because it can end by itself or by the hand of the person.
+        let ran = talk.process.as_ref().filter(|_| program.is_none());
+        let still_runs = ran.and_then(|ran| {
+            let looks = recovery::lead::look_left(&self.0.nook, project, ran);
+            Handle::current().block_on(looks)
+        });
         Ok(Lead {
             conversation: talk.number,
+            still_runs,
             agent: talk.agent.clone(),
             branch: record.branch.clone(),
             commit: record.commit().map(str::to_owned),

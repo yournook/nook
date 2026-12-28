@@ -26,7 +26,7 @@ use crate::environment::{Environment, TaskVariables};
 use crate::error::{describe, describe_exit};
 use crate::event::ProcessGroupStarted;
 use crate::launch::{Launched, Output, never_ran};
-use crate::lead::decide::{Begin, Ending, begin, choose, next_number};
+use crate::lead::decide::{Begin, Does, Ending, begin, choose, next_number};
 use crate::lead::program::Program;
 use crate::lead::protocol::Lead;
 use crate::lead::record::{Record, Talk};
@@ -291,6 +291,16 @@ impl Scheduler {
         let copy = self.private_copy(name);
         if let Begin::Anew(why) = &begin {
             let number = next_number(record.last, copy.next_conversation()?);
+            let earlier = number - 1;
+            let mut has_changes = false;
+            if earlier > 0 {
+                // Its program can have been stopped just now, and nobody has looked since.
+                let caught = copy.take_out(&mut record, earlier)?;
+                // Whoever cleared a conversation knows of the changes in it.
+                let is_cleared = record.talk.is_none() && earlier == record.last;
+                let has_some = || !copy.changes(earlier).is_ok_and(|it| it.is_empty());
+                has_changes = !caught.is_empty() || (!is_cleared && has_some());
+            }
             if let Some(why) = why {
                 record.say(format!(
                     "The lead begins a new conversation, because {why}."
@@ -299,6 +309,12 @@ impl Scheduler {
                 record.say(format!(
                     "The lead begins a new conversation, because {} was gone.",
                     file.display()
+                ));
+            }
+            if has_changes {
+                record.say(format!(
+                    "What the lead changed in the conversation {earlier} is kept in {}.",
+                    nook.lead_changes(name, earlier).display()
                 ));
             }
             record.last = number;
@@ -497,11 +513,11 @@ impl Scheduler {
             end = screen.until_over(Duration::MAX) => Exit::Nook(end.err()),
             never = end_once_idle(&program, limit) => match never {},
         };
-        let is_busy = program.is_busy();
+        let is_in_answer = program.does() != Does::Waits;
         let ends = program.close();
         let was_told = terminal.watch.end_session();
         // Before its hook says anything, it counts as working, but without a message it does not.
-        let worked = is_busy && (was_told || program.is_heard());
+        let worked = is_in_answer && (was_told || program.is_heard());
         let ending = exit.ending(ends, supervisor.is_stopping(), worked);
         // The program cannot finish its exit while nobody reads its output.
         let stopped = tokio::select! {

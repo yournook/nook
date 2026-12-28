@@ -125,26 +125,29 @@ impl Program {
         }
         let is_news = state.take_conversation(message);
         let mut signs = self.signs(&state);
-        match &message.said {
-            Said::Prompted => {
-                self.terminal.watch.in_session(|session, now| {
+        self.terminal
+            .watch
+            .in_session(|session, now| match &message.said {
+                Said::Notifies { needs_answer: true } => session.asks(now),
+                // Nobody knows what another one means for a question.
+                Said::Notifies {
+                    needs_answer: false,
+                } => {}
+                Said::Prompted => {
                     signs.rests = session.take_waited(now);
-                    session.goes_on();
-                });
-                (state.in_turn, state.has_message) = (true, true);
-            }
-            // A turn can begin without a message, such as when a job of the program ends. The person
-            // can also have pressed Esc for something else than to break it off.
-            Said::Asks { .. } => {
-                let watch = &self.terminal.watch;
-                watch.in_session(|session, _| session.goes_on());
-                state.in_turn = true;
-            }
+                    session.got_message(now);
+                }
+                _ => session.goes_on(),
+            });
+        match &message.said {
+            Said::Prompted => (state.in_turn, state.has_message) = (true, true),
+            // A turn can begin without a message, such as when a job of the program ends.
+            Said::Asks { .. } => state.in_turn = true,
             Said::Ends { .. } => {
                 state.in_turn = false;
                 state.is_answered |= state.clients == 0;
             }
-            Said::Started | Said::Ended { .. } => {}
+            Said::Started | Said::Notifies { .. } | Said::Ended { .. } => {}
         }
         state.is_heard = true;
         Some(Heard {
@@ -186,25 +189,25 @@ impl Program {
         does(self.signs(&self.state()))
     }
 
-    /// Whether it is in the middle of an answer: it works, or needs the person for that.
+    /// Whether it is in the middle of an answer for which it [has to go on](Does::holds_up).
     pub(crate) fn is_busy(&self) -> bool {
-        self.does() != Does::Waits
+        self.does().holds_up()
     }
 
     fn signs(&self, state: &State) -> Signs {
-        let (mut rests, mut is_broken_off) = (false, false);
+        let (mut rests, mut asks_for) = (false, None);
         self.terminal.watch.in_session(|session, now| {
             let activity = session.activity(now);
             // A turn can fail before the screen has shown how it looks while the lead works, and its
             // hook says nothing of that. Claude Code always moves something while it works.
             rests = activity.waits_for_user || activity.quiet_for(now).is_some();
-            is_broken_off = session.is_broken_off();
+            asks_for = session.asks_for(now);
         });
         Signs {
             is_heard: state.is_heard,
             in_turn: state.in_turn,
             rests,
-            is_broken_off,
+            asks_for,
         }
     }
 
@@ -243,14 +246,14 @@ impl Program {
         Some(attachment)
     }
 
-    /// Ends it because of `why`, a sentence, unless it is in the middle of an answer. Returns whether
+    /// Ends it because of `why`, a sentence, unless it [has to go on](Does::holds_up). Returns whether
     /// it ends.
     pub(crate) fn end(&self, why: &str) -> bool {
-        self.end_if(why, |_, does| does == Does::Waits)
+        self.end_if(why, |_, does| !does.holds_up())
     }
 
-    /// Ends it if nobody has been there for `limit` and it is not in the middle of an answer. Returns
-    /// whether it ends.
+    /// Ends it if nobody has been there for `limit` and it does not [have to go on](Does::holds_up).
+    /// Returns whether it ends.
     pub(crate) fn end_if_idle(&self, limit: Duration) -> bool {
         let minutes = limit.as_secs() / 60;
         let why = format!(

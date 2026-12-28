@@ -118,6 +118,25 @@ fn an_agent_waited_for_a_message_if_it_did_when_the_user_sent_that() {
     assert!(!session.take_waited(at(20_100)));
 }
 
+/// Without an Enter that Nook knows, as from some terminals.
+#[test]
+fn an_agent_that_says_that_it_got_a_message_does_not_wait() {
+    let waits = |session: &Session, now| session.activity(at(now)).waits_for_user;
+    let mut session = Session::new(at(0), false);
+    session.asks(at(19_000));
+    assert!(waits(&session, 20_000));
+    session.got_message(at(20_000));
+    assert_eq!(session.asks_for(at(20_000)), None);
+    assert!(!waits(&session, 29_900));
+
+    // The user can have broken it off before it says so.
+    session.typed(b"go\r", at(30_000));
+    session.typed(b"\x1b", at(30_100));
+    session.got_message(at(30_200));
+    assert!(!waits(&session, 40_100));
+    assert!(waits(&session, 40_200));
+}
+
 /// It can be broken off before its screen has shown how it looks while it works.
 #[test]
 fn an_agent_that_was_broken_off_waits_once_it_is_quiet() {
@@ -126,7 +145,41 @@ fn an_agent_that_was_broken_off_waits_once_it_is_quiet() {
         ("\x03", true),
         ("\x1b[27u", true),
         ("\x1b[99;5u", true),
+        // Several in one read.
+        ("\x1b\x1b", true),
+        ("\x1b\x1b\x1b", true),
+        ("a\x1b", true),
+        ("\x1b[A\x03", true),
+        ("\x1bOA\x1b", true),
+        ("\x1bq\x1b", true),
+        ("\x1b[27u\x1b[27;1:3u", true),
+        ("\x1b[A\x1b[27u", true),
+        ("\x1b[200~a\x1b[201~\x1b", true),
+        // With caps lock, num lock, and both.
+        ("\x1b[27;65u", true),
+        ("\x1b[27;129u", true),
+        ("\x1b[27;193u", true),
+        ("\x1b[99;69u", true),
+        ("\x1b[99:67;133:2u", true),
         ("\x1b[A", false),
+        ("\x1bOA", false),
+        ("\x1b\x1b[A", false),
+        ("\x1b\x1bOA", false),
+        ("\x1bq", false),
+        ("\x1b[27", false),
+        // With shift, without ctrl, another key, and when it is let go.
+        ("\x1b[27;2u", false),
+        ("\x1b[99u", false),
+        ("\x1b[99;7u", false),
+        ("\x1b[98;5u", false),
+        ("\x1b[27;1:3u", false),
+        ("\x1b[27;5;99~", true),
+        ("\x1b[27;5;98~", false),
+        ("\x1b[28;5;99~", false),
+        ("\x1b[27;5~", false),
+        ("\x1b[200~\x03\x1b[201~", false),
+        ("\x1b[200~\x03", false),
+        ("\x1b]11;a\x1b\\", false),
         ("a", false),
     ] {
         let mut session = Session::new(at(0), false);
@@ -141,6 +194,52 @@ fn an_agent_that_was_broken_off_waits_once_it_is_quiet() {
         );
         session.typed(b"and\r", at(40_000));
         assert!(!session.activity(at(90_000)).waits_for_user, "{key:?}");
+    }
+}
+
+#[test]
+fn a_question_is_open_until_a_key_or_the_agent_or_its_screen_shows_that_it_is_over() {
+    let asked = || {
+        let mut session = Session::new(at(0), false);
+        assert_eq!(session.asks_for(at(1_000)), None);
+        // It works, and then its screen rests with the question on it.
+        for now in (1_000..=4_000).step_by(100) {
+            session.printed(at(now));
+        }
+        session.asks(at(10_000));
+        session
+    };
+    let mut session = asked();
+    for (now, seconds) in [(10_000, 0), (70_000, 60), (9_000, 0)] {
+        let expected = Some(Duration::from_secs(seconds));
+        assert_eq!(session.asks_for(at(now)), expected, "{now}");
+    }
+    session.goes_on();
+    assert_eq!(session.asks_for(at(70_000)), None);
+
+    for (key, is_over) in [
+        ("\x1b", true),
+        ("\x1b\x1b", true),
+        ("\x1b[27;129u", true),
+        ("\x03", true),
+        ("\r", true),
+        ("go on\r", true),
+        ("\x1b[B", false),
+        ("a", false),
+        ("\x1b\r", false),
+    ] {
+        let mut session = asked();
+        session.typed(key.as_bytes(), at(20_000));
+        assert_eq!(session.asks_for(at(20_000)).is_none(), is_over, "{key:?}");
+    }
+
+    // A short movement can be anything, such as the answer to a key.
+    for (until, is_over) in [(21_900, false), (22_000, true)] {
+        let mut session = asked();
+        for now in (20_000..=until).step_by(100) {
+            session.printed(at(now));
+        }
+        assert_eq!(session.asks_for(at(until)).is_none(), is_over, "{until}");
     }
 }
 

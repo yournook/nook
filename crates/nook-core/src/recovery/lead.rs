@@ -75,6 +75,17 @@ pub(crate) async fn stop_left(
     left.iter().find_map(|group| group.still_runs(NO_TASK))
 }
 
+/// What may still run now of that program, as [`stop_left`] would say it. This stops nothing.
+pub(crate) async fn look_left(
+    nook: &NookDir,
+    project: &ProjectName,
+    ran: &ProcessGroupStarted,
+) -> Option<String> {
+    let mut left = groups_of(nook, project, ran, boot_id().ok().as_deref());
+    groups::look_at(left.iter_mut().collect()).await;
+    left.iter().find_map(|group| group.still_runs(NO_TASK))
+}
+
 impl Orphan {
     /// Notes what a person is told with the next talk.
     pub(super) fn note(mut self, nook: &NookDir) {

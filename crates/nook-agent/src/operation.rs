@@ -38,6 +38,11 @@ pub enum Said {
     Started,
     /// A person has sent it a message, which it reads next. Only a lead says this.
     Prompted,
+    /// It notifies the person. Only a lead says this.
+    Notifies {
+        /// Whether it needs their answer to go on, such as for a permission.
+        needs_answer: bool,
+    },
     /// It is about to do this.
     Asks {
         /// The ID that the agent gives the operation, if it says one.

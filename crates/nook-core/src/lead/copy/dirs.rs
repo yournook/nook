@@ -11,7 +11,7 @@ use rustix::fs::{AtFlags, CWD, Mode, OFlags, mkdirat, openat, renameat, statat};
 use rustix::io::Errno;
 
 use crate::Error;
-use crate::delete::{NO_LINK, names_in};
+use crate::delete::{NO_LINK, make_writable, names_in};
 
 /// Opens the directory `path`, or returns `None` if nothing is there.
 ///
@@ -64,7 +64,8 @@ fn not_usable(path: &Path, error: Errno) -> Error {
 }
 
 /// Moves everything that is directly in `from` to `to`. Nothing in `to` is replaced: if a name is
-/// taken there, as after a move that was interrupted, the entry gets a number.
+/// taken there, as after a move that was interrupted, the entry gets a number. A directory that the
+/// user cannot change, which nobody can move, is opened for them.
 ///
 /// # Errors
 ///
@@ -72,7 +73,11 @@ fn not_usable(path: &Path, error: Errno) -> Error {
 pub(super) fn move_all(from: &OwnedFd, to: &OwnedFd) -> Result<(), (CString, Errno)> {
     let names = names_in(from).map_err(|error| (c".".to_owned(), error))?;
     for name in names {
-        let moved = free_name(to, &name).and_then(|free| renameat(from, &*name, to, &*free));
+        let to_move = || free_name(to, &name).and_then(|free| renameat(from, &*name, to, &*free));
+        let mut moved = to_move();
+        if moved.is_err() && make_writable(from, &*name).is_ok() {
+            moved = to_move();
+        }
         moved.map_err(|error| (name, error))?;
     }
     Ok(())

@@ -126,14 +126,15 @@ impl Waiting {
         self.has_work = false;
     }
 
-    /// Takes in that the agent printed something.
-    pub(crate) fn printed(&mut self, now: SystemTime) {
+    /// Takes in that the agent printed something. Returns whether its screen moves for long enough to
+    /// show that it works.
+    pub(crate) fn printed(&mut self, now: SystemTime) -> bool {
         let waited = self.waits(now);
         if !self.turn.works(now) {
             self.moves_since = None;
         }
         if !self.turn.printed(now) {
-            return;
+            return false;
         }
         let since = *self.moves_since.get_or_insert(now);
         let is_moving = !is_within(Some(since), WORKS_AFTER, now);
@@ -141,6 +142,7 @@ impl Waiting {
         if is_moving || !waited {
             self.worked_at = now;
         }
+        is_moving
     }
 }
 

@@ -236,15 +236,29 @@ impl<'a> Shown<'a> {
         let mut text = match (is_detached, now.is_running) {
             (true, true) => format!("{head}, which goes on; {again} comes back to it\n"),
             (false, true) => format!("{head}, but {lead} runs again; {again} goes to it\n"),
+            (_, false) if now.still_runs.is_some() => format!("{head}\n"),
             (_, false) => {
                 format!("{head}; the program of {lead} has ended, and {again} starts it again\n")
             }
         };
+        text += &self.still_runs(&now);
         let news = now.said.into_iter().filter(|it| !before.said.contains(it));
         text += &sentences(&news.collect::<Vec<_>>());
         let last = before.changes.last().map_or(0, |change| change.number);
         let new = now.changes.into_iter().filter(|it| it.number > last);
         text + &self.changes(&new.collect::<Vec<_>>())
+    }
+
+    /// That something of a program of `lead` may still run, if that is so, on a line.
+    fn still_runs(&self, lead: &Lead) -> String {
+        lead.still_runs.as_ref().map_or_else(String::new, |what| {
+            let what = one_line(what);
+            format!(
+                "Nook could not stop the program of the lead, and {what}; {} tries that again, and \
+                 starts the lead only once it is over\n",
+                self.command("")
+            )
+        })
     }
 
     fn cleared(&self, cleared: &ClearedLead) -> String {
@@ -259,7 +273,7 @@ impl<'a> Shown<'a> {
         )
     }
 
-    /// The last of the `changes`, each on a line.
+    /// The last of the `changes`, each on a line, with a line for each of its problems.
     fn changes(&self, changes: &[LeadChange]) -> String {
         let earlier = changes.len().saturating_sub(CHANGES);
         let mut text = String::new();
@@ -299,7 +313,9 @@ impl<'a> Shown<'a> {
             let repositories = change.repositories.join(", ");
             format!(", and Git does not see {repositories} there")
         };
-        one_line(&format!("{what}; it is kept in {kept}{machine}{hidden}")) + "\n"
+        one_line(&format!("{what}; it is kept in {kept}{machine}{hidden}"))
+            + "\n"
+            + &sentences(&change.problems)
     }
 
     /// The conversations of one lead, the last one first.
@@ -342,7 +358,8 @@ impl<'a> Shown<'a> {
         for (row, status) in rows.lines().zip(leads) {
             let _ = writeln!(text, "{row}");
             if let Some(lead) = &status.lead {
-                let more = sentences(&lead.said) + &self.changes(&lead.changes);
+                let more =
+                    self.still_runs(lead) + &sentences(&lead.said) + &self.changes(&lead.changes);
                 for line in more.lines() {
                     let _ = writeln!(text, "  {line}");
                 }
@@ -398,6 +415,7 @@ struct OneLead<'a> {
     branch: Option<&'a str>,
     commit: Option<&'a str>,
     is_running: bool,
+    still_runs: Option<&'a str>,
     said: &'a [String],
     changes: &'a [LeadChange],
     cleared: &'a [u32],
@@ -418,6 +436,7 @@ fn to_json(leads: &[LeadStatus]) -> anyhow::Result<String> {
             branch: lead.map(|lead| &*lead.branch),
             commit: lead.and_then(|lead| lead.commit.as_deref()),
             is_running: lead.is_some_and(|lead| lead.is_running),
+            still_runs: lead.and_then(|lead| lead.still_runs.as_deref()),
             said: lead.map_or(&[], |lead| &lead.said),
             changes: lead.map_or(&[], |lead| &lead.changes),
             cleared: &status.cleared,

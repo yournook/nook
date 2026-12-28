@@ -34,6 +34,10 @@ pub(crate) struct Change {
     /// [keep Git from finding them](super::hidden).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(crate) repositories: Vec<String>,
+    /// What could not be moved as usual, looked at, or hidden from Git, each a sentence. It is kept
+    /// all the same.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) problems: Vec<String>,
     /// The directory with everything that was in the copy, also what did not change. Something
     /// that was deleted is not there.
     #[serde(skip)]
@@ -58,6 +62,7 @@ impl Change {
             paths: Vec::new(),
             not_compared: Some(describe(&file_error(&file, &error))),
             repositories: Vec::new(),
+            problems: Vec::new(),
             files: PathBuf::new(),
         });
         Self {

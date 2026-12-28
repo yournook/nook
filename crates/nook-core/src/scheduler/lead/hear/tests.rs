@@ -166,9 +166,41 @@ async fn a_program_ends_if_its_record_is_gone_and_what_it_changed_is_kept() {
     assert_eq!(lead.conversation, 2);
     // It was about to answer.
     assert_eq!(lead.said[0], why + " Its last answer is not complete.");
-    let change = &lead.changes[0];
-    assert!(change.not_compared.is_some(), "{change:?}");
-    assert_eq!(fs::read(change.files.join("new")).unwrap(), b"x\n");
+    assert_eq!(lead.changes, [], "it is of the conversation before");
+    let files = it.change(1, 1);
+    let kept = format!(
+        "What the lead changed in the conversation 1 is kept in {}.",
+        it.app.nook.lead_changes(&app(), 1).display()
+    );
+    assert!(lead.said.contains(&kept), "{:?}", lead.said);
+    assert_eq!(fs::read(files.join("new")).unwrap(), b"x\n");
+}
+
+/// Such as one that a command has made as another user.
+#[cfg(target_os = "macos")]
+#[tokio::test]
+async fn a_program_ends_if_its_copy_had_to_be_taken_away_as_a_whole() {
+    let it = Talks::new();
+    let (_, run) = it.start_heard().await;
+    it.remembers(&run.session());
+    it.prompts(&run).await;
+    run.does("mkdir locked && echo x > locked/new").await;
+    let locked = it.copy().join("locked");
+    let _locked = nook_test_support::Locked::new(it.app.home.path(), &locked);
+    it.ends_turn(&run).await;
+    it.until_over().await;
+
+    let shown = it.show().await;
+    let why = "Nook ended the program of the lead, because Nook had to take its whole copy away to \
+               keep what it changed.";
+    assert_eq!(shown.said, [why]);
+    let change = &shown.changes[0];
+    assert_eq!(change.paths, ["locked/"]);
+    assert_eq!(change.problems.len(), 1, "{change:?}");
+    let kept = change.files.join("copy/locked/new");
+    assert_eq!(fs::read(kept).unwrap(), b"x\n");
+    let (lead, _) = it.start().await;
+    assert_eq!(lead.conversation, 1);
 }
 
 #[tokio::test]

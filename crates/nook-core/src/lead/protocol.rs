@@ -19,7 +19,7 @@ pub enum LeadState {
     /// It has answered while nobody was there, and nobody has looked at that yet.
     Answered,
     Working,
-    /// It is in the middle of an answer and rests, so it needs the person, such as for a permission.
+    /// It is in the middle of an answer and has said that it needs the person for a permission.
     Asking,
 }
 
@@ -62,8 +62,11 @@ pub struct Lead {
     pub commit: Option<String>,
     /// Whether its program runs. If it does not, the next talk starts it.
     pub is_running: bool,
+    /// What may still run of a program that is over for Nook, which could not stop it. The next talk
+    /// tries that again and is refused if it cannot.
+    pub still_runs: Option<String>,
     /// What a person has to know, each a sentence: why the conversation is a new one, why the program
-    /// ended, what may still run, and what happened to the copy.
+    /// ended, what it started and left, and what happened to the copy.
     pub said: Vec<String>,
     /// What the lead has changed in this conversation, the first change first. Nothing of it is in the
     /// copy or in the repository.
@@ -85,6 +88,8 @@ pub struct LeadChange {
     /// The first of the repositories in `files`, relative to that, by the names under which Git does
     /// not find them. A path can have control characters in it.
     pub repositories: Vec<String>,
+    /// The first of what could not be moved as usual, looked at, or hidden from Git, each a sentence.
+    pub problems: Vec<String>,
     /// The directory with everything that was in the copy.
     pub files: PathBuf,
 }
@@ -98,6 +103,7 @@ impl From<Change> for LeadChange {
             more_paths,
             not_compared: change.not_compared,
             repositories: cut(change.repositories, PATHS).0,
+            problems: cut(change.problems, PATHS).0,
             files: change.files,
         }
     }

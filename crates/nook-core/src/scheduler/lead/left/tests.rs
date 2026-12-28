@@ -334,6 +334,10 @@ async fn nothing_goes_on_while_an_earlier_program_can_still_run() {
     it.until_over().await;
     let left = Forgotten::of(&it, false).await;
     let named = format!("its process group {} may still run", left.pgid);
+    let lead = it.show().await;
+    assert!(!lead.is_running);
+    assert_eq!(lead.still_runs.as_ref(), Some(&named));
+    assert!(left.runs(), "whoever only looks stops nothing");
 
     let refused = |error: String, begins: &str| {
         assert!(error.starts_with(begins), "{error}");
@@ -363,6 +367,82 @@ async fn nothing_goes_on_while_an_earlier_program_can_still_run() {
     it.app.scheduler.look_after_leads().await;
     it.is_looked_after().await;
     assert!(it.is_cleared());
+}
+
+#[tokio::test]
+async fn nobody_is_told_that_a_program_may_run_once_it_has_ended() {
+    let it = Talks::new();
+    let (_, run) = it.start_heard().await;
+    assert_eq!(it.show().await.still_runs, None, "that one runs");
+    it.has_a_turn(&run).await;
+    run.begins("exit");
+    it.until_over().await;
+    assert_eq!(it.show().await.still_runs, None);
+    let left = Forgotten::of(&it, false).await;
+    assert!(it.show().await.still_runs.is_some());
+    // The person ends it, and the record still names it.
+    kill_process_group(left.pgid, Signal::KILL).unwrap();
+    left.until_it_ends().await;
+    assert_eq!(it.show().await.still_runs, None);
+    assert!(it.record().talk.unwrap().process.is_some());
+}
+
+/// Nook could not stop it at its end, so nobody has looked at the copy since.
+#[tokio::test]
+async fn a_change_of_a_program_that_is_stopped_late_is_of_its_own_conversation() {
+    let it = Talks::new();
+    let (_, run) = it.start_heard().await;
+    it.has_a_turn(&run).await;
+    run.begins("exit");
+    it.until_over().await;
+    let left = Forgotten::of(&it, true).await;
+    fs::write(it.copy().join("new"), "x\n").unwrap();
+    // Its conversation cannot go on.
+    fs::remove_file(it.transcript(&run.session())).unwrap();
+
+    let (lead, next) = it.start_heard().await;
+
+    left.until_it_ends().await;
+    assert_eq!((lead.conversation, &*lead.changes), (2, &[][..]));
+    let files = it.change(1, 1);
+    assert_eq!(fs::read(files.join("new")).unwrap(), b"x\n");
+    let kept = format!(
+        "What the lead changed in the conversation 1 is kept in {}.",
+        it.app.nook.lead_changes(&app(), 1).display()
+    );
+    assert!(lead.said.contains(&kept), "{:?}", lead.said);
+    let told = it.prompts(&next).await;
+    assert!(!told.contains("you changed"), "{told}");
+}
+
+/// A daemon that was killed can have kept it, and nobody was told.
+#[tokio::test]
+async fn a_new_conversation_says_where_the_changes_of_the_one_before_are() {
+    let kept = |number: u32| format!("What the lead changed in the conversation {number} is ");
+    let it = Talks::new();
+    let (_, run) = it.start_heard().await;
+    it.remembers(&run.session());
+    it.prompts(&run).await;
+    run.does("echo x > new").await;
+    it.ends_turn(&run).await;
+    run.begins("exit");
+    it.until_over().await;
+    assert!(it.change(1, 1).join("new").exists());
+    fs::remove_file(it.transcript(&run.session())).unwrap();
+    let (lead, run) = it.start_heard().await;
+    assert_eq!(lead.conversation, 2);
+    let says = |said: &[String], number| said.iter().any(|it| it.starts_with(&kept(number)));
+    assert!(says(&lead.said, 1), "{:?}", lead.said);
+
+    // Whoever clears one knows them.
+    it.prompts(&run).await;
+    run.does("echo x > new").await;
+    it.ends_turn(&run).await;
+    let cleared = it.app.scheduler.clear_lead(app()).await.unwrap();
+    assert_eq!(cleared.changes.len(), 1);
+    let (lead, _) = it.start().await;
+    assert_eq!(lead.conversation, 3);
+    assert!(!says(&lead.said, 2), "{:?}", lead.said);
 }
 
 #[tokio::test]

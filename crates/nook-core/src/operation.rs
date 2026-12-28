@@ -221,8 +221,10 @@ impl Hooks {
             return Err(unknown_secret());
         }
         let (line, answer) = match message.said {
-            // Only a lead says that a person has sent it a message, and it has no run here.
-            Said::Started | Said::Prompted | Said::Ends { .. } => return Ok(Answer::Allow),
+            // Only a lead tells of messages and notifications of a person, and it has no run here.
+            Said::Started | Said::Prompted | Said::Notifies { .. } | Said::Ends { .. } => {
+                return Ok(Answer::Allow);
+            }
             Said::Ended { call, end } => {
                 let ended = Line::Ended {
                     run: number,

@@ -227,6 +227,26 @@ fn every_event_says_which_conversation_and_which_operation_it_is_about() {
 }
 
 #[test]
+fn only_a_notification_for_a_permission_says_that_an_answer_is_needed() {
+    for (kind, needs_answer) in [
+        (json!("permission_prompt"), true),
+        (json!("idle_prompt"), false),
+        (json!(null), false),
+        (json!(["permission_prompt"]), false),
+    ] {
+        let mut input = json!({
+            "session_id": "s", "hook_event_name": "Notification",
+            "message": "Claude needs your permission", "notification_type": kind,
+        });
+        let said = |input: &Value| (HOOK.read)(input.to_string().as_bytes()).unwrap().said;
+        assert_eq!(said(&input), Said::Notifies { needs_answer }, "{kind}");
+        input.as_object_mut().unwrap().remove("notification_type");
+        let needs_answer = false;
+        assert_eq!(said(&input), Said::Notifies { needs_answer });
+    }
+}
+
+#[test]
 fn an_agent_that_is_about_to_end_says_the_end_of_its_last_message() {
     let said = |message: Value| {
         let input = json!({

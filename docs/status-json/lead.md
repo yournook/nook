@@ -19,6 +19,7 @@
       "branch": "main",
       "commit": "9fceb02d0ae598e95dc970b74767f19372d61af8",
       "is_running": true,
+      "still_runs": null,
       "said": [],
       "changes": [
         {
@@ -31,6 +32,7 @@
           "repositories": [
             ".git.kept"
           ],
+          "problems": [],
           "files": "/home/me/.nook/leads/app/conversations/2/changes/1/files"
         }
       ],
@@ -50,13 +52,14 @@ There is one item for each project, sorted by `lead`, also if nobody has talked 
 | `lead` | string | The internal name of the project. |
 | `label` | string | The name that is shown for the project. |
 | `kind` | string | `project`. Other kinds can come later. |
-| `state` | string or null | `working`, `asking` if it needs a person in the middle of an answer, such as for a permission, `answered` if it has ended a turn and nobody has looked at it since, or `waiting`, also if there is no conversation. Null if `error` is not. |
+| `state` | string or null | `working`, `asking` if it needs the answer of a person to its question for a permission, `answered` if it has ended a turn and nobody has looked at it since, or `waiting`, also if there is no conversation. Null if `error` is not. |
 | `reads` | array | The internal names of the projects that it is given to read. It [can read more](../lead.md#what-it-reads) than that. |
 | `conversation` | number or null | The number of the conversation, from 1. Null if there is none, and then `agent`, `branch`, and `commit` are null too. |
 | `agent` | string or null | The name of the agent in `nook.toml`. |
 | `branch` | string or null | The branch whose files it is given. |
 | `commit` | string or null | The commit of that branch that its copy has. Also null while the copy is not complete, which the next talk repairs. |
 | `is_running` | boolean | Whether its program runs. The next talk starts it if not. |
+| `still_runs` | string or null | What may still run of an earlier program that Nook could not stop, such as `its process group 4711 may still run`. Null as soon as it has ended. The wording can change. |
 | `said` | array | Sentences for a person, such as why the copy is not up to date or how the program ended. Their wording can change. |
 | `changes` | array | What it changed in its copy in this conversation, and what Nook took away, the oldest first. |
 | `cleared` | array | The numbers of the earlier conversations, which `nook lead log <number>` prints. |
@@ -71,4 +74,5 @@ Each item of `changes`:
 | `more_paths` | number | How many paths there are besides those. |
 | `not_compared` | string or null | Why nobody can tell what is different. Then `paths` is empty, and everything that was in the copy is in `files`. |
 | `repositories` | array | The repositories in `files`, at most 50, by the names under which [Git does not find them](../lead.md#it-changes-nothing). A path can have control characters in it. |
+| `problems` | array | Sentences for a person, at most 50, about what Nook [could not move, open, or rename](../lead.md#it-changes-nothing) as usual. Their wording can change. They can have control characters in them. |
 | `files` | string | The directory on the machine of the daemon with everything that was in the copy then, also the files that did not change. |

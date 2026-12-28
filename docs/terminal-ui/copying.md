@@ -9,7 +9,7 @@ Drag over a text with the mouse, and let go: the text is in your clipboard. This
 - **An agent that asks for the mouse** gets the drag, and selects on its own. What it writes to the clipboard within a second after you let go of the button is passed on, once. Everything else that an agent writes there is dropped, also after a key, and it can never read your clipboard.
 - **The selection of your terminal** still works. In most terminals, hold `shift` while you drag. It takes everything in its way, also the borders.
 
-Copying is on. Turn it off in `~/.nook/nook.toml`, and open `nook` again:
+Copying is on. Turn it off in [`~/.nook/ui.toml`](settings.md), which applies at once:
 
 ```toml
 [clipboard]
@@ -18,7 +18,7 @@ copy = false
 
 Then Nook selects nothing and never writes the clipboard, also not for an agent. Like the notifications, this belongs to you, so the `nook.toml` of a repository cannot have it.
 
-Nook asks your terminal to write the clipboard (`OSC 52`), so it also works over SSH. No terminal answers, so the row above the last one says that the text was sent, not that it arrived. If it did not, the clipboard has what it had before.
+Nook asks your terminal to write the clipboard (`OSC 52`), so it also works over SSH. No terminal answers, so [the message](board.md#messages) says that the text was sent, not that it arrived. If it did not, the clipboard has what it had before.
 
 | Terminal | What to turn on | The longest text |
 |---|---|---|

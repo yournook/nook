@@ -230,6 +230,12 @@ impl Ui<'_> {
         self.look.theme
     }
 
+    /// How many rows a screen keeps at its end: the last one, and the one for a message above
+    /// it. Without hints, one row is for both.
+    pub(crate) fn last_rows(&self) -> u16 {
+        1 + u16::from(self.look.has_hints)
+    }
+
     pub(crate) fn fill(&mut self, area: Rect, hue: Hue) {
         self.canvas.fill(area, self.look.theme.ground(hue));
     }
@@ -291,6 +297,13 @@ impl Ui<'_> {
 
     pub(crate) fn foot(&mut self, row: Rect, all: &[Button], moves: &str) {
         parts::foot(&mut self.canvas, self.look, row, all, moves, self.hits);
+    }
+
+    /// Draws the [foot](Self::foot) of the screen, unless the user hides it.
+    pub(crate) fn hints(&mut self, row: Rect, all: &[Button], moves: &str) {
+        if self.look.has_hints {
+            self.foot(row, all, moves);
+        }
     }
 
     /// Draws a border with a title. Returns what is inside it.

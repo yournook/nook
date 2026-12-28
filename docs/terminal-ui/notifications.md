@@ -8,7 +8,7 @@ When a task begins to need you, in any project of the list, Nook sends a notific
 - Nothing is sent when a task starts or passes, when it failed and [Nook retries it by itself](../resume.md#automatic-retries), when it stopped at a usage limit and [Nook resumes it](usage.md#a-task-that-waits-for-its-limit) once that is over, when you stopped or rejected it yourself, for an agent that waits while its conversation is on the screen, or for tasks that already waited when you opened `nook` or when it connected to the daemon again.
 - **The terminal UI has to be open.** The daemon sends nothing by itself.
 
-Both are on. Turn them off in `~/.nook/nook.toml`, and open `nook` again:
+Both are on. Turn them off in [`~/.nook/ui.toml`](settings.md), which applies at once:
 
 ```toml
 [notify]

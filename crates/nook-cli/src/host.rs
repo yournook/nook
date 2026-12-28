@@ -28,7 +28,9 @@ const RETRY: Duration = Duration::from_secs(5);
 /// may ask the user something.
 pub fn address(host: Option<&str>, command: Option<&Command>) -> anyhow::Result<Address> {
     let nook = NookDir::from_home()?;
-    let Some(name) = host else {
+    // `nook ui` is about this machine also with a host, so nobody has to log in there.
+    let is_about_here = matches!(command, Some(Command::Ui(_)));
+    let Some(name) = host.filter(|_| !is_about_here) else {
         return Ok(nook.into());
     };
     let host = Host::new(name, &nook)?;

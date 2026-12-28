@@ -61,9 +61,6 @@ const WORKING_KEEPS: u16 = 20;
 /// rule.
 const ABOVE_CARDS: u16 = 4;
 
-/// The rows below the body: one for a message, and the last one.
-const BELOW_BODY: u16 = 2;
-
 /// The most columns for what a signal in the box is about.
 const ABOUT_WIDTH: usize = 34;
 
@@ -204,8 +201,19 @@ fn turns_in(board: &Board<Card>, canvas: &Canvas<'_>, motion: Motion) -> Option<
 }
 
 /// The last row: what can be done now, and at the right the usage of the agents, whose
-/// place does not depend on the buttons.
+/// place does not depend on the buttons. If the user hides the hints, only the usage is there,
+/// while nothing is said in the row.
 fn foot_of(app: &App, board: &Board<Card>, ui: &mut Ui<'_>, last: Rect) {
+    if !ui.look.has_hints {
+        if app.bottom == Bottom::Keys {
+            let mut beside = last;
+            if app.shows_the_list() {
+                beside.take_left(LIST_WIDTH);
+            }
+            usage::on_the_board(app, ui, &mut beside);
+        }
+        return;
+    }
     let all = if app.list_has_keys() {
         projects_view::buttons(app)
     } else {
@@ -407,9 +415,10 @@ fn board_of(app: &mut App, board: &Board<Card>, ui: &mut Ui<'_>, mut area: Rect)
     let widths = column_widths(area.width, folded);
     // One row below the first one is there also while nothing is said in it.
     area.take_top(notice::rows(app).saturating_sub(1));
-    let has_box = area.height >= ABOVE_CARDS + CARD_HEIGHT + BOX_HEIGHT + BELOW_BODY;
+    let below_body = ui.last_rows();
+    let has_box = area.height >= ABOVE_CARDS + CARD_HEIGHT + BOX_HEIGHT + below_body;
     area.take_top(2);
-    area.take_bottom(BELOW_BODY);
+    area.take_bottom(below_body);
     let below = if has_box { BOX_HEIGHT } else { 0 };
     let below = area.take_bottom(below);
     for (group, width) in Group::COLUMNS.into_iter().zip(widths) {
@@ -736,7 +745,7 @@ fn list(app: &mut App, board: &Board<Card>, ui: &mut Ui<'_>, mut area: Rect) {
     let dim = theme.fg(Hue::Dim);
     let has_keys = app.list_has_keys();
     area.take_top(1 + notice::rows(app));
-    area.take_bottom(BELOW_BODY);
+    area.take_bottom(ui.last_rows());
     ui.hits.push((area, Does::List));
     let mut rows = Vec::new();
     for group in Group::LIST {
@@ -942,9 +951,11 @@ fn buttons_of(app: &App, board: &Board<Card>) -> Vec<Button> {
 }
 
 /// Draws what is said above the `last` row, from `left` cells in, or the field in
-/// it. Returns where the cursor belongs, if a field is open.
-fn bottom(app: &mut App, ui: &mut Ui<'_>, last: Rect, left: u16) -> Option<(u16, u16)> {
+/// it. Without hints, what is said is in the last row too, and the field is also `left` cells in.
+/// Returns where the cursor belongs, if a field is open.
+fn bottom(app: &mut App, ui: &mut Ui<'_>, mut last: Rect, left: u16) -> Option<(u16, u16)> {
     let theme = app.theme;
+    let above = ui.last_rows() - 1;
     let canvas = &mut ui.canvas;
     // What goes away on its own is not where what stays is.
     let at_the_right = matches!(app.bottom, Bottom::Done { .. });
@@ -952,7 +963,7 @@ fn bottom(app: &mut App, ui: &mut Ui<'_>, last: Rect, left: u16) -> Option<(u16,
         if last.y > 0 {
             let row = Rect {
                 x: last.x + left,
-                y: last.y - 1,
+                y: last.y - above,
                 width: last.width.saturating_sub(left),
                 ..last
             };
@@ -987,6 +998,9 @@ fn bottom(app: &mut App, ui: &mut Ui<'_>, last: Rect, left: u16) -> Option<(u16,
         Bottom::Find(field) => ("/", field),
         Bottom::Command(field) => (":", field),
     };
+    if above == 0 {
+        last.take_left(left);
+    }
     canvas.fill(last, theme.ground(Hue::Surface));
     let start = 1 + canvas.put(last.x + 1, last.y, prefix, theme.bold(Hue::Yellow));
     let row = Rect {

@@ -99,7 +99,7 @@ impl Fixture {
 
     /// Has the mark of what runs stand still.
     fn turn_the_motion_off(&self) {
-        let settings = self.home.nook_dir().join("nook.toml");
+        let settings = self.home.nook_dir().join("ui.toml");
         std::fs::write(settings, "[screen]\nmotion = false\n").expect("the file is written");
     }
 

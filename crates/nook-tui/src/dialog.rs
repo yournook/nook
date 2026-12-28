@@ -117,7 +117,7 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<Rect>
         ui.buttons(row_of_large.inset(), &large);
         let small = small_buttons(overview, &small, has_room);
         let (all, moves) = keys_of(details, small, others_wait, has_page && !page_is_large);
-        ui.foot(last_row, &all, moves);
+        ui.hints(last_row, &all, moves);
     }
     Some(last_row)
 }
@@ -301,7 +301,7 @@ pub(crate) fn window(
     reach::take_line(&mut ui, &mut body, head.overview, head.missing.as_deref());
     steps_line(&mut ui, body.take_top(1), head);
     status_line(&mut ui, body.take_top(1), head);
-    body.take_bottom(2);
+    body.take_bottom(ui.last_rows());
     (body, last)
 }
 

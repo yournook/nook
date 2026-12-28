@@ -92,6 +92,7 @@ pub mod timeline;
 pub mod transition;
 mod trial;
 pub mod turn;
+pub mod ui_settings;
 pub mod update;
 pub mod usage;
 pub mod worktree;

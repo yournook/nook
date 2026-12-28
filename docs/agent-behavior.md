@@ -843,7 +843,8 @@ What else was seen. **tried**:
 **The hooks decide whether the lead is in a turn,** and so whether Nook may end its program. A turn
 begins with every hook that comes only in one: `UserPromptSubmit`, `PreToolUse`, `PostToolUse`,
 `PostToolUseFailure`, and the notification for a permission. It ends with `Stop` or `StopFailure`, and
-with `Interrupt` once the screen has rested for 10 seconds. After one hour without a hook, a screen that
+with `Interrupt` once the screen has rested for 10 seconds, in which the person has done nothing
+either. After one hour without a hook, a screen that
 shows work, or a key, Nook may end the program all the same. Otherwise, what the screen looks like
 decides only what `nook lead status` shows.
 

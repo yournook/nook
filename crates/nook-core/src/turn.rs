@@ -57,12 +57,6 @@ impl Turn {
         self.stirred_at = now;
     }
 
-    /// Takes in that the user broke off what the agent did. What it draws next is no work.
-    pub(crate) fn broken_off(&mut self, now: SystemTime) {
-        self.stirred_at = now;
-        self.active_at = None;
-    }
-
     /// Takes in that the user sent a message.
     pub fn told(&mut self, now: SystemTime) {
         self.stirred_at = now;
@@ -128,7 +122,7 @@ impl Waiting {
     /// Takes in that the user broke off what the agent did. If it is quiet from now on, it waits,
     /// also if it has not shown yet how it looks while it works.
     pub(crate) fn broken_off(&mut self, now: SystemTime) {
-        self.turn.broken_off(now);
+        self.turn.stirred(now);
         self.has_work = false;
     }
 

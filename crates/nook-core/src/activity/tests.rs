@@ -5,6 +5,7 @@ use nook_test_support::TempHome;
 
 use super::{Activity, Session, Watch};
 use crate::task_log::run_dir;
+use crate::turn::WAITS_AFTER;
 
 fn at(millis: u64) -> SystemTime {
     UNIX_EPOCH + Duration::from_hours(1) + Duration::from_millis(millis)
@@ -370,5 +371,26 @@ fn it_is_the_same_after_it_was_sent() {
         };
         assert_eq!(serde_json::to_string(&activity).unwrap(), text);
         assert_eq!(serde_json::from_str::<Activity>(text).unwrap(), activity);
+    }
+}
+
+/// The answers to what the user does hide whether the agent works.
+#[test]
+fn nothing_rests_while_the_user_does_something() {
+    let now = at(0);
+    let does: [fn(&mut Session, SystemTime); 3] = [
+        |session, now| session.typed(b"a", now),
+        |session, now| session.typed(b"\x1b[<64;1;1M", now),
+        Session::resized,
+    ];
+    for does in does {
+        let mut session = Session::new(now, true);
+        session.interrupted(now);
+        session.passes(WAITS_AFTER);
+        assert!(session.has_rested());
+        does(&mut session, now);
+        assert!(!session.has_rested());
+        session.passes(WAITS_AFTER);
+        assert!(session.has_rested());
     }
 }

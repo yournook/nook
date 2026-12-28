@@ -183,8 +183,11 @@ fn a_message_that_comes_in_a_turn_is_known_as_that() {
             }
         });
     };
-    // It can also only draw what the person types.
+    // It can also only draw what the person types, after something that it drew on its own.
     assert!(worked(Said::Interrupted));
+    it.terminal.watch.in_session(|session, now| {
+        session.printed(now + Duration::from_millis(56_500));
+    });
     draws(Some("a"));
     assert!(!worked(Said::Prompted));
     assert!(worked(Said::Interrupted));

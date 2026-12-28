@@ -178,10 +178,12 @@ pub(crate) struct Session {
     /// Linux and `CLOCK_UPTIME_RAW` on macOS. A `SystemTime` goes on, so that everything would have
     /// rested for long right after the machine wakes.
     stirred_at: Instant,
-    /// When the agent last said that somebody broke off what it did, or its screen last showed that it
-    /// works. The first one of the session is its start.
+    /// When the agent last said that somebody broke off what it did, its screen last showed that it
+    /// works, or the user last did something, whose answers on the screen can hide that it works.
     rests_since: Instant,
-    /// Whether the screen has shown since the last time that it was broken off that the agent works.
+    /// What the screen has done since the user last did something or the agent was last broken off.
+    alone: Waiting,
+    /// Whether the screen has moved [`alone`](Self::alone) since the agent was last broken off.
     works_again: bool,
 }
 
@@ -195,6 +197,7 @@ impl Session {
             asks: false,
             stirred_at: Instant::now(),
             rests_since: Instant::now(),
+            alone: Waiting::new(now, false),
             works_again: false,
         }
     }
@@ -237,12 +240,17 @@ impl Session {
     /// The same, as the agent itself says it. It can go on at once with a message that was waiting.
     pub(crate) fn interrupted(&mut self, now: SystemTime) {
         self.broken_off(now);
-        self.rests_since = Instant::now();
+        self.stirred(now);
         self.works_again = false;
     }
 
-    /// Whether the screen has shown no work for [`WAITS_AFTER`], also since the agent was last
-    /// [`interrupted`](Self::interrupted). The time in which the machine slept does not count.
+    fn stirred(&mut self, now: SystemTime) {
+        self.rests_since = Instant::now();
+        self.alone = Waiting::new(now, false);
+    }
+
+    /// Whether the user has done nothing and the screen has shown no work for [`WAITS_AFTER`], also
+    /// since the agent was last [`interrupted`](Self::interrupted). The time in which the machine slept does not count.
     pub(crate) fn has_rested(&self) -> bool {
         self.rests_since.elapsed() >= WAITS_AFTER
     }
@@ -280,17 +288,19 @@ impl Session {
             self.asks = false;
             self.stirred_at = Instant::now();
             self.rests_since = self.stirred_at;
-            self.works_again = true;
         }
+        self.works_again |= self.alone.printed(now);
     }
 
     pub(crate) fn resized(&mut self, now: SystemTime) {
+        self.stirred(now);
         self.waiting.stirred(now);
     }
 
     /// Takes in `bytes` that a client sent for the agent.
     pub(crate) fn typed(&mut self, bytes: &[u8], now: SystemTime) {
         let is_message = self.typed.take(bytes);
+        self.stirred(now);
         if !is_from_terminal(bytes) {
             self.stirred_at = Instant::now();
         }

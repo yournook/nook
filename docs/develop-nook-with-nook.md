@@ -95,7 +95,7 @@ Nook opens [the pull request](first-task.md#the-pull-request) on its own. [Pull 
 
 ## The check from end to end
 
-The script [e2e.sh](../scripts/e2e.sh) checks that the parts of Nook work together. Each of its cases has its own daemon and its own repositories, so they all run at the same time and do not touch your tasks. The agents and GitHub are fake, so a run costs nothing. CI runs all cases, but no gate does. The script needs `git`, `jq`, and `perl`.
+The script [e2e.sh](../scripts/e2e.sh) checks that the parts of Nook work together. Each of its cases has its own daemon and its own repositories, so they all run at the same time and do not touch your tasks. The agents and GitHub are fake, so a run costs nothing. CI runs all cases, but no gate does. The script needs `git`, `jq`, and `perl`. The case `ssh` also needs `script` and OpenSSH with its server, which it starts on a port of its own, with keys of its own. It does not use your `~/.ssh`, and you need not turn on the SSH server of your machine.
 
 ```sh
 scripts/e2e.sh                     # all cases, with the code as it is in your clone
@@ -107,6 +107,8 @@ scripts/e2e.sh --claude            # only the case `push`, with the real Claude 
 `--claude` uses your login and your tokens. CI never does that, so run it before a release or after an update of Claude Code.
 
 If a case fails, the script prints what it expected, the output of the case, and the end of the log of the daemon. At the end, it stops every process that it started and deletes its files. With `--keep`, the files of a failed run stay. The script fails if a case left a process behind.
+
+If your machine lacks something that only one case needs, the script says `LEFT OUT` with the reason, and that case does not count as passed. With `--all`, as in CI, the script fails then.
 
 ## The mutation tests
 

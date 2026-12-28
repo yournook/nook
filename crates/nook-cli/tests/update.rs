@@ -88,13 +88,32 @@ fn release_of(parts: &[&[u8]], fill: impl FnOnce(&Path)) -> PathBuf {
     let made = shared.join(format!("{:x}", hasher.finalize()));
     let lock = File::create(made.with_extension("lock")).expect("the lock should be opened");
     lock.lock().expect("the lock should be free at some time");
-    if !made.exists() {
+    // The cache of the CI keeps the directories in `target/tmp` without their files.
+    let is_made = fs::read_dir(&made).is_ok_and(|mut files| files.next().is_some());
+    if !is_made {
         // With a name that no other has, because the script of a killed test can still write.
         let new = tempfile::tempdir_in(&shared).expect("the directory should be created");
         fill(new.path());
         fs::rename(new.keep(), &made).expect("the release should get its name");
     }
     made
+}
+
+#[test]
+fn a_shared_release_whose_files_are_gone_is_made_again() {
+    let home = TempHome::new();
+    // No other test has this release.
+    let parts = [home.path().as_os_str().as_encoded_bytes(), b"gone"];
+    let fill = |new: &Path| fs::write(new.join("whole"), "").expect("the file should be written");
+    let made = release_of(&parts, fill);
+    fs::remove_file(made.join("whole")).expect("the file should be removed");
+
+    let again = release_of(&parts, fill);
+
+    assert_eq!(again, made);
+    assert_eq!(names_in(&made), ["whole"]);
+    fs::remove_dir_all(&made).expect("the directory should be removed");
+    fs::remove_file(made.with_extension("lock")).expect("the lock should be removed");
 }
 
 #[test]

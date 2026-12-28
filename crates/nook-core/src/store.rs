@@ -17,6 +17,7 @@
 mod change_all;
 mod connection;
 mod create_all;
+mod first_end;
 #[cfg(test)]
 pub(crate) mod fixture;
 mod issue_reports;

@@ -288,3 +288,21 @@ pub(super) async fn run_again_while_the_earlier_run_ends(
     assert_eq!(again.unwrap().unwrap().state, started);
     scheduler.stop(project, id).await.unwrap();
 }
+
+/// Nook retries a task by itself, so it can run again before who waits looks.
+#[tokio::test]
+async fn who_waits_gets_the_first_end_also_if_the_task_runs_again() {
+    let app = App::new(DO_NOTHING);
+    let mut store = app.open_store();
+    let task = store.create_task(|_| created("nook/1")).unwrap();
+    let id = task.id;
+    let failed = change(TaskState::Preparing, TaskState::Failed, "the first");
+    let failed = store.change_state(id, failed).unwrap();
+    let again = change(TaskState::Failed, TaskState::Preparing, "again");
+    store.change_state(id, again).unwrap();
+    let (_tell, news) = tokio::sync::watch::channel(());
+    let scheduler = &app.scheduler;
+    let end = scheduler.first_end(&app.project, id, task.state_event, news);
+    let end = timeout(Duration::from_secs(60), end).await;
+    assert_eq!(end.expect("it has ended").unwrap(), failed);
+}

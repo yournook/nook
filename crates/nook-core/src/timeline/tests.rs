@@ -1101,6 +1101,20 @@ fn a_retry_with_the_first_prompt_alone_is_not_told_the_rest() {
 }
 
 #[test]
+fn a_first_prompt_that_no_agent_got_is_told_once_when_it_is_asked_for_again() {
+    let mut told = Told::new();
+    told.fire(Trigger::PreparationFailed, "the setup failed");
+    told.changes(StateChanged {
+        retry: retry(Some(FIRST)),
+        ..told.change(Trigger::Retry, "the user asked for a retry")
+    });
+    told.fire(Trigger::PreparationSucceeded, "ready");
+    told.prompted(FIRST);
+    told.started();
+    assert_eq!(told_in(told), some(&["the first prompt"]));
+}
+
+#[test]
 fn a_text_that_was_written_twice_is_told_once() {
     let mut told = retried(Some("rename it"));
     for prompt in ["test it", "rename it"] {

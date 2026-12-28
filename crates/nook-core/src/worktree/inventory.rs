@@ -243,10 +243,10 @@ fn check_commits(
 /// Fails if something is staged in the `worktree`, whose directory is gone, or if a commit is only
 /// known there. Git still has its index and its reflog, and nothing else has what is only in there.
 pub(super) fn check_gone(repo: &Path, worktree: &Path, branch: &str) -> Result<(), Error> {
-    let Some(git_dir) = git_dir_of(repo, worktree)? else {
+    let common_dir = dir_of(repo, "--git-common-dir")?;
+    let Some(git_dir) = git_dir_of(&common_dir, worktree)? else {
         return Ok(());
     };
-    let common_dir = dir_of(repo, "--git-common-dir")?;
     check_commits(worktree, [&git_dir, &common_dir], branch)?;
     if read_if_exists(&git_dir.join("index"))?.is_none() {
         return Ok(());

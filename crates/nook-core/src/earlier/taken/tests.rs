@@ -129,6 +129,7 @@ fn the_newest_commit_is_the_one_that_has_the_others_whatever_their_order() {
     // Only what the heads have counts.
     assert_eq!(newest(&[one, two, &gone], &[one]).as_deref(), Some(one));
     assert_eq!(newest(&[two, other], &[one, other]).as_deref(), Some(other));
+    assert_eq!(newest(&[&gone, two, one], &[one]).as_deref(), Some(one));
     assert_eq!(newest(&[&gone, two], &[one]), None);
     assert_eq!(newest(&[], &[&head]), None);
 }
@@ -257,6 +258,45 @@ fn a_start_that_had_a_newer_commit_all_along_says_so() {
     let taken = git.taken(&mine, &recorded, &[], &[(1, &c2), (3, "")]);
 
     assert_eq!(taken, Some(built_on(&start, &[(1, &c2), (3, "")])));
+}
+
+/// Most tasks are like this. Git could not even start in the worktree here.
+#[test]
+fn a_task_without_others_and_without_a_pull_request_needs_no_git_to_know_its_start() {
+    let home = TempHome::new();
+    let repo = TestRepo::init(home.path().join("repo"));
+    let start = repo.write("base", "x\n").commit("base");
+    let git = TaskGit::open(repo.path(), home.path().join("index")).unwrap();
+    std::fs::remove_dir_all(repo.path()).unwrap();
+    let mut task = task(TaskState::Verifying);
+    let none = History::default();
+    let taken = |task: &Task| taken_since(&git, task, &BTreeMap::new(), &none, &start);
+
+    assert_eq!(taken(&task).unwrap(), None);
+    assert_eq!(Bases::default().merged(&git, &start).unwrap(), start);
+
+    task.earlier = vec![built_on(&start, &[(1, &start)]).of.remove(0).into()];
+    taken(&task).unwrap_err();
+    let mut bases = Bases::default();
+    bases.add(Some(start.clone()));
+    bases.merged(&git, &start).unwrap_err();
+}
+
+/// The user can say only after the first run that the task needs another one.
+#[test]
+fn a_task_that_needed_no_other_one_is_built_on_an_update_only_once_it_has_that() {
+    let git = Fixture::new();
+    let c1 = git.on(&git.base, "c1");
+    let mine = git.on(&git.base, "mine");
+    let recorded = built_on(&git.base, &[]);
+    let updated = built_on(&c1, &[(1, &c1)]);
+    let (offered, now) = ([updated.clone()], [(1, &*c1)]);
+
+    let head = git.merge(&[&mine, &c1]);
+    assert_eq!(git.taken(&head, &recorded, &offered, &now), Some(updated));
+    assert_eq!(git.taken(&mine, &recorded, &offered, &now), None);
+    // Without an update, it is not built on what its agent merged by itself.
+    assert_eq!(git.taken(&head, &recorded, &[], &now), None);
 }
 
 /// The branch has what the task gave up, so it stays behind until an update takes that away.

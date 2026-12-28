@@ -1,5 +1,6 @@
 //! Tests of a closed pull request whose task waits for the end of a usage limit. A rule comes before
 //! the resume, and the resume decides nothing about the pull request.
+//! They protect `docs/terminal-ui/usage.md#a-task-that-waits-for-its-limit`.
 
 use std::os::unix::fs::OpenOptionsExt as _;
 use std::process::Command;

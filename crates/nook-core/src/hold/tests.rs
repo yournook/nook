@@ -1,3 +1,5 @@
+//! What holds a task back, see `docs/task-model.md#what-else-holds-a-task-back`.
+
 use std::num::NonZeroUsize;
 
 use super::{Hold, Limits, by_closing, warning};

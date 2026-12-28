@@ -245,6 +245,7 @@ impl Fixture {
     }
 }
 
+/// Protects `docs/security-model.md#what-nook-protects`, "Nook never merges on its own."
 #[test]
 fn a_key_and_enter_merge_only_after_the_confirmation_and_the_task_closes() {
     let fixture = Fixture::new();
@@ -286,6 +287,7 @@ fn a_pull_request_closed_with_a_reason_has_it_as_a_comment_and_the_task_needs_th
     fixture.assert_nothing_merged();
 }
 
+/// Protects `docs/security-model.md#what-nook-protects`, "Nook never merges on its own."
 #[test]
 fn the_merge_command_needs_no_terminal_and_has_to_name_the_pull_request() {
     let fixture = Fixture::new();
@@ -345,6 +347,7 @@ fn the_merge_command_takes_another_way_that_the_repository_allows() {
     fixture.assert_merged(&commit, "rebase");
 }
 
+/// Protects `docs/security-model.md#what-nook-protects`, "Nook never merges on its own."
 #[test]
 fn a_failed_check_stops_the_merge_command_and_the_key() {
     let fixture = Fixture::new();
@@ -564,6 +567,8 @@ fn after_a_push_without_a_pull_request_a_second_try_opens_one_and_pushes_nothing
     assert_eq!(fixture.recorded().len(), 1);
 }
 
+/// Protects `docs/security-model.md#what-nook-protects`,
+/// "Only what passed is pushed, and never by force."
 #[test]
 fn a_rejected_push_is_not_forced_and_the_dialog_says_why() {
     let fixture = Fixture::new();
@@ -594,6 +599,8 @@ fn a_rejected_push_is_not_forced_and_the_dialog_says_why() {
     fixture.assert_nothing_happened();
 }
 
+/// Protects `docs/security-model.md#what-nook-protects`,
+/// "Only what passed is pushed, and never by force."
 #[test]
 fn a_commit_that_the_gates_did_not_see_is_not_pushed() {
     let fixture = Fixture::new();
@@ -925,7 +932,8 @@ fn the_command_prints_the_documented_json_and_nothing_if_it_fails() {
     assert_eq!(
         printed,
         example.replace("c0ffee", &fixture.checked()),
-        "update docs/status-json.md"
+        "update docs/status-json.md#the-pull-request-of-nook-task-pr, and see \
+         docs/status-json.md#version"
     );
     assert_eq!(fixture.github.pushes().len(), 1);
 }
@@ -1150,6 +1158,8 @@ fn a_pre_push_hook_of_the_repository_runs_and_can_stop_the_push() {
     fixture.assert_nothing_happened();
 }
 
+/// Protects `docs/security-model.md#what-nook-protects`,
+/// "Only what passed is pushed, and never by force."
 #[test]
 fn a_commit_after_the_gates_is_not_pushed_and_the_card_says_why() {
     let fixture = Fixture::automatic();

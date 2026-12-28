@@ -1,5 +1,6 @@
 //! Tests of removing what a task left behind after a crash, through the binary and the daemon that
-//! it starts.
+//! it starts. They protect `docs/security-model.md#what-nook-protects`,
+//! "What is left is looked for later."
 
 mod common;
 

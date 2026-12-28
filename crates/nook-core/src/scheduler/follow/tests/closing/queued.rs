@@ -1,5 +1,6 @@
 //! Tests of a closed pull request whose task Nook itself let wait for a slot. It starts only once
 //! GitHub has answered that no rule drops the task, and the others do not wait for that.
+//! They protect `docs/task-model.md#what-else-holds-a-task-back`.
 
 use std::num::NonZeroUsize;
 

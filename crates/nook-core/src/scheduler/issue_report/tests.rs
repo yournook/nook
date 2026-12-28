@@ -437,6 +437,8 @@ async fn nothing_more_is_written_once_the_issue_was_deleted_or_moved() {
     }
 }
 
+/// Protects `docs/security-model.md#what-nook-protects`,
+/// "What Nook writes to an issue is in its own words."
 #[tokio::test]
 async fn no_text_of_an_agent_no_path_and_no_secret_gets_into_the_comment() {
     const SECRET: &str = "ghp_secret in /Users/mika/app/.env";

@@ -1,5 +1,5 @@
 //! Tests of a project whose automatic retries Nook stopped, and of `nook project allow-retries`,
-//! through the binary and the daemon.
+//! through the binary and the daemon. They protect `docs/task-model.md#tasks-that-run-again`.
 
 mod common;
 

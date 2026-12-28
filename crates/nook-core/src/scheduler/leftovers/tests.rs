@@ -1,3 +1,6 @@
+//! What of a task goes later and what stays, see
+//! `docs/security-model.md#what-nook-protects`, "What is left is looked for later."
+
 use std::io::{BufRead as _, BufReader};
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdout, Command, Stdio};

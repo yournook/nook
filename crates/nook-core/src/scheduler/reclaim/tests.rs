@@ -1,3 +1,6 @@
+//! Which build output goes and when, and what makes it again, see
+//! `docs/security-model.md#what-nook-protects`, "Build output can go before the worktree."
+
 use std::fs;
 
 use nook_test_support::run_until_stopped;

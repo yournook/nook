@@ -193,6 +193,8 @@ async fn a_passed_a_failed_and_an_error_task_have_their_logs() {
     assert_eq!(read_all(&error.logs), expected(&ALL_LOGS[..4]));
 }
 
+/// Protects `docs/security-model.md#what-nook-protects`,
+/// "Other users cannot reach the daemon or its data."
 #[tokio::test]
 async fn only_the_owner_can_access_the_logs() {
     let ended = run_printing_task(0, 0).await;

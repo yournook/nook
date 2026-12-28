@@ -1,4 +1,7 @@
 //! Tests of what happens to a submodule in each way in which a task can end.
+//! They protect `docs/security-model.md#what-nook-protects`,
+//! "What is not committed in a submodule keeps the worktree," and
+//! "A commit that is only in a submodule keeps the worktree, too."
 
 use std::path::{Path, PathBuf};
 

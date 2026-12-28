@@ -1,4 +1,5 @@
 //! The order in which the event store starts tasks, and what it says about it before.
+//! They protect `docs/task-model.md#which-task-is-next`.
 
 use std::collections::BTreeSet;
 use std::num::NonZeroUsize;

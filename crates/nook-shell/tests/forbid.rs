@@ -1,4 +1,5 @@
 //! Which command lines are forbidden, and what a refusal says.
+//! The tests protect `docs/terminal-ui/agents.md#forbidden-commands`.
 
 use std::collections::BTreeMap;
 

@@ -1,5 +1,7 @@
 //! Three projects with one scheduler. Their agents write their prompt into the file `order` when
 //! they start and end once there is a file `go`.
+//! Those of the limits, the turns, and the files protect
+//! `docs/task-model.md#what-else-holds-a-task-back`.
 
 use std::fs;
 use std::sync::Arc;

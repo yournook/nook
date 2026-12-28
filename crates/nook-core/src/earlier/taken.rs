@@ -36,8 +36,14 @@ pub(crate) fn taken_since(
     start: &str,
 ) -> Result<Option<BuiltOn>, Error> {
     let recorded = task.built_on(start);
-    // Whatever the branch has, there is only one start, and no task whose commit could be newer.
     if recorded.of.is_empty() && history.offered.is_empty() {
+        // Whatever the branch has, there is only one start, and no task whose commit could be newer.
+        // But nothing else looks at each commit since the start, and one that is missing or damaged
+        // must not pass.
+        if git.git(["cat-file", "-e", start]).succeeds()? {
+            let walk = ["merge-base", "--is-ancestor", start, "HEAD"];
+            git.git(walk).succeeds()?;
+        }
         return Ok(None);
     }
     let repo = git.common_dir();

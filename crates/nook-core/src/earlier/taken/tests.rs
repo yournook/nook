@@ -260,24 +260,43 @@ fn a_start_that_had_a_newer_commit_all_along_says_so() {
     assert_eq!(taken, Some(built_on(&start, &[(1, &c2), (3, "")])));
 }
 
+/// Most tasks are like this.
+#[test]
+fn a_task_without_others_keeps_its_start_but_not_if_a_commit_since_then_is_lost() {
+    let git = Fixture::new();
+    let one = git.on(&git.base, "one");
+    let two = git.on(&one, "two");
+    let elsewhere = git.on(&git.base, "elsewhere");
+    let lose = |commit: &str| {
+        let (dir, file) = commit.split_at(2);
+        let objects = git.repo.path().join(".git/objects");
+        std::fs::remove_file(objects.join(dir).join(file)).unwrap();
+    };
+    let gone = "1".repeat(40);
+    for (head, start) in [(&two, &git.base), (&elsewhere, &one), (&two, &gone)] {
+        assert_eq!(git.taken(head, &built_on(start, &[]), &[], &[]), None);
+    }
+
+    git.repo.git(&["checkout", "-q", "--detach", &two]);
+    lose(&one);
+
+    let index = git.home.path().join("index");
+    let worktree = TaskGit::open(git.repo.path(), index).unwrap();
+    let (task, none) = (task(TaskState::Verifying), History::default());
+    taken_since(&worktree, &task, &BTreeMap::new(), &none, &git.base).unwrap_err();
+}
+
 /// Most tasks are like this. Git could not even start in the worktree here.
 #[test]
-fn a_task_without_others_and_without_a_pull_request_needs_no_git_to_know_its_start() {
+fn a_task_without_a_pull_request_has_merged_nothing_and_needs_no_git_to_know_it() {
     let home = TempHome::new();
     let repo = TestRepo::init(home.path().join("repo"));
     let start = repo.write("base", "x\n").commit("base");
     let git = TaskGit::open(repo.path(), home.path().join("index")).unwrap();
     std::fs::remove_dir_all(repo.path()).unwrap();
-    let mut task = task(TaskState::Verifying);
-    let none = History::default();
-    let taken = |task: &Task| taken_since(&git, task, &BTreeMap::new(), &none, &start);
 
-    assert_eq!(taken(&task).unwrap(), None);
-    assert_eq!(Bases::default().merged(&git, &start).unwrap(), start);
-
-    task.earlier = vec![built_on(&start, &[(1, &start)]).of.remove(0).into()];
-    taken(&task).unwrap_err();
     let mut bases = Bases::default();
+    assert_eq!(bases.merged(&git, &start).unwrap(), start);
     bases.add(Some(start.clone()));
     bases.merged(&git, &start).unwrap_err();
 }

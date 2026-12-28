@@ -66,4 +66,4 @@ These settings were in `~/.nook/nook.toml` before, except for `hints`. There the
 - **If a setting has another value in each file**, nothing is moved, and the message names both lines. Take out the one that you do not want.
 - **If it is stopped in between**, nothing is lost: `ui.toml` is complete before the settings leave `nook.toml`. Run it again.
 - **A link stays a link.** The file that it leads to changes.
-- **Nothing is moved** if one of the files is read only, has a second name on the disk (a hard link), is not valid, or changes meanwhile, or if a setting is not below a line such as `[notify]`. The message says which it is.
+- **Nothing is moved** if one of the files is read only, has a second name on the disk (a hard link), would get another owner or group, for example with `sudo`, is not valid, or changes meanwhile, or if a setting is not below a line such as `[notify]`. The message says which it is. An access control list (ACL) of the files is not kept.

@@ -6,7 +6,7 @@ use std::path::PathBuf;
 
 use nook_test_support::TempHome;
 
-use super::{Move, Plan, loses_nothing, move_over, take_out};
+use super::{Found, Move, OLD_FILE, Plan, loses_nothing, move_over, take_out};
 use crate::paths::NookDir;
 
 const OLD: &str = "\
@@ -264,6 +264,23 @@ fn a_file_that_is_read_only_or_has_another_name_is_refused() {
         fs::hard_link(fixture.path(name), fixture.path("other")).unwrap();
         fixture.is_refused(&format!("~/.nook/{name} has another name on the disk"));
     }
+}
+
+#[test]
+fn a_file_that_would_get_another_owner_or_group_is_refused() {
+    let fixture = Fixture::new("[notify]\nsound = false\n", None);
+    let found = || Found::at(OLD_FILE, fixture.path("nook.toml")).unwrap();
+    let (user, group) = found().owner.unwrap();
+    for owner in [(user + 1, group), (user, group + 1)] {
+        let mut other = found();
+        other.owner = Some(owner);
+        let error = other.stage("new").unwrap_err().to_string();
+        let expected = "~/.nook/nook.toml would get another owner or group";
+        assert!(error.starts_with(expected), "{error}");
+    }
+    found().stage("new").unwrap();
+    let names = fs::read_dir(fixture.home.path()).unwrap().count();
+    assert_eq!(names, 1, "the new files are gone");
 }
 
 #[test]

@@ -23,7 +23,8 @@ use crate::paths::NookDir;
 /// # Errors
 ///
 /// Fails and changes neither file if a setting has another value in each of them, if one of them
-/// is not valid, is read only, changes meanwhile, or is written in a way that this cannot move.
+/// is not valid, is read only, would get another owner, changes meanwhile, or is written in a way
+/// that this cannot move.
 /// If only `ui.toml` could be written, the error says so.
 pub fn move_over(nook: &NookDir) -> Result<Vec<String>, Error> {
     match Move::prepare(nook)? {
@@ -113,6 +114,8 @@ struct Found {
     mode: u32,
     /// How many names the file has on the disk.
     names: u64,
+    /// The user and the group of the file, if there is one.
+    owner: Option<(u32, u32)>,
 }
 
 impl Found {
@@ -129,6 +132,7 @@ impl Found {
                     text: None,
                     mode: 0o600,
                     names: 1,
+                    owner: None,
                 });
             }
             Err(error) => return Err(failed(error)),
@@ -141,6 +145,7 @@ impl Found {
             text: Some(fs::read_to_string(&target).map_err(failed)?),
             mode: metadata.mode() & 0o7777,
             names: metadata.nlink(),
+            owner: Some(owner_of(&metadata)),
             path,
             target,
         })
@@ -169,9 +174,19 @@ impl Found {
             let permissions = Permissions::from_mode(self.mode);
             file.as_file().set_permissions(permissions)?;
             file.as_file().sync_all()?;
-            Ok(file)
+            let owner = owner_of(&file.as_file().metadata()?);
+            Ok((file, owner))
         };
-        write().map_err(|error: io::Error| self.not_written(error))
+        let (file, owner) = write().map_err(|error: io::Error| self.not_written(error))?;
+        // For example with `sudo`, after which the user could not read their own settings.
+        if self.owner.is_some_and(|before| before != owner) {
+            return Err(Error::other(format!(
+                "{} would get another owner or group, so nothing was moved; move the settings by \
+                 hand",
+                self.name
+            )));
+        }
+        Ok(file)
     }
 
     fn not_written(&self, source: io::Error) -> Error {
@@ -199,6 +214,10 @@ impl Found {
     fn dir(&self) -> &Path {
         self.target.parent().unwrap_or(Path::new("/"))
     }
+}
+
+fn owner_of(metadata: &fs::Metadata) -> (u32, u32) {
+    (metadata.uid(), metadata.gid())
 }
 
 /// What both files are to have.

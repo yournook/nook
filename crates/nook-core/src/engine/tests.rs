@@ -41,6 +41,8 @@ async fn refuses(engine: &Engine, request: &Request, peer: Peer) -> bool {
     }
 }
 
+/// Protects `docs/security-model.md#what-nook-protects`,
+/// "An agent cannot decide about tasks by mistake."
 #[tokio::test]
 async fn an_agent_may_only_read_while_it_runs_and_a_person_may_do_everything() {
     let project: ProjectName = "app".parse().unwrap();

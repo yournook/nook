@@ -321,7 +321,7 @@ fn the_forbidden_commands_are_those_that_were_recorded_for_the_last_run() {
 }
 
 /// The proofs in `formal/` take this for granted, because the transition table does not
-/// say it.
+/// say it. `docs/task-model.md#the-rules-of-a-single-task` does.
 #[test]
 fn only_a_run_that_began_from_passed_and_resumes_nothing_passes_without_a_change() {
     let mut starts = 0;
@@ -352,7 +352,8 @@ fn only_a_run_that_began_from_passed_and_resumes_nothing_passes_without_a_change
     assert_ne!(starts, 0);
 }
 
-/// The proofs take this for granted too.
+/// The proofs take this for granted too. Protects `docs/task-model.md#tasks-that-run-again`,
+/// "A resumed Passed task gives up its verdict."
 #[test]
 fn an_untouched_conversation_goes_back_but_not_to_passed_if_it_was_resumed() {
     let back = |ended: Trigger, again: Option<Trigger>| {

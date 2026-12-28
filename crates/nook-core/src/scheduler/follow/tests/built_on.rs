@@ -1,4 +1,5 @@
 //! Tests of which of several recorded starts a task is built on, if it can be more than one.
+//! They protect `docs/task-model.md#when-an-earlier-task-changes`.
 
 use super::start::{changed, start};
 use super::*;

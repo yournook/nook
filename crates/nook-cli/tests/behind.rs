@@ -1,5 +1,6 @@
 //! Tests of `nook task behind`, and of the offer after `nook task drop` and `nook task clean`,
-//! through the binary and the daemon.
+//! through the binary and the daemon. They protect `docs/task-model.md#which-task-is-next`,
+//! "A task behind one that was dropped or cleaned never starts by itself."
 
 mod common;
 

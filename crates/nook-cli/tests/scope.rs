@@ -1,4 +1,6 @@
 //! Tests of `nook run --scope`, through the binary and the daemon.
+//! They protect `docs/security-model.md#what-nook-protects`,
+//! "A change with high risk needs a person."
 
 mod common;
 

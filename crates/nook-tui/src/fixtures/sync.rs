@@ -607,6 +607,8 @@ fn the_dialog_closes_after_the_last_one() {
     assert!(app.agree.is_none());
 }
 
+/// Protects `docs/security-model.md#what-nook-protects`,
+/// "The issue of somebody else needs your agreement, which covers one text."
 #[test]
 fn a_long_text_can_be_agreed_to_only_after_its_end_was_on_the_screen() {
     let long = (1..=50).map(|line| format!("line {line}."));

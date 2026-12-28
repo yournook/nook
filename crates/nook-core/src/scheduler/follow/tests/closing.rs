@@ -1,4 +1,6 @@
 //! Tests of what becomes of a task by a rule when its pull request was closed without a merge.
+//! They protect `docs/terminal-ui/closed-pull-requests.md#who-may-close-the-issue` and
+//! `docs/terminal-ui/closed-pull-requests.md#when-nook-does-not-drop-the-task`.
 
 use std::path::PathBuf;
 

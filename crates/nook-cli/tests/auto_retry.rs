@@ -1,5 +1,6 @@
 //! Tests of the retries that `[retry]` allows, through the binary and the daemon, with a fake
 //! Claude Code that remembers a conversation by its ID.
+//! They protect `docs/resume.md#automatic-retries`.
 
 mod common;
 

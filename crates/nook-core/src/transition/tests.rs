@@ -23,6 +23,7 @@ use crate::task::TaskState::{
 /// issue #108, the merge of issue #111, the fix of issue #145, the waiting for other
 /// tasks of issue #320, the update of issue #332, the fix of its conflicts of issue #427,
 /// and the runs that go on or start again without a new task, of issue #478.
+/// `docs/task-model.md#change-the-table` says what else changes with a row.
 const TABLE: [(Option<TaskState>, Trigger, TaskState); 86] = [
     (None, Trigger::Run, Preparing),
     (None, Trigger::RunAtLimit, Queued),
@@ -246,7 +247,7 @@ fn the_table_is_the_one_that_the_proofs_are_about() {
     let differences = differences(&in_lean, &in_rust.join("\n"), &OPEN);
     assert!(
         differences.is_empty(),
-        "{differences:#?}\ndocs/task-model.md says how to change both"
+        "{differences:#?}\ndocs/task-model.md#change-the-table says how to change both"
     );
 }
 

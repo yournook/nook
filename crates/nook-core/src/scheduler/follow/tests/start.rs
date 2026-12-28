@@ -1,4 +1,5 @@
 //! Tests of where a task starts that needs the changes of others.
+//! They protect `docs/task-model.md#where-a-task-starts`.
 
 use super::*;
 use crate::event::{Event, Verdict};

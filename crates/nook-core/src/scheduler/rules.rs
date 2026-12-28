@@ -1,6 +1,7 @@
 //! The rules that the tasks of a project keep together, checked with random actions.
 //!
-//! The rules are those that `formal/Nook/ProjectRules.lean` proves, see `docs/task-model.md`.
+//! The rules are those that `formal/Nook/ProjectRules.lean` proves, see
+//! `docs/task-model.md#the-rules-of-the-tasks-of-a-project`.
 //! [`actions`] makes up what people and agents do, a [`Subject`] does it and says what happened,
 //! and [`keeps_the_rules`] fails with the first rule that this breaks.
 //!

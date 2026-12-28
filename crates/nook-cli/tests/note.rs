@@ -1,6 +1,7 @@
 //! Tests of what an agent tells the user: its last message and the note in it, through
 //! the binary and the daemon that it starts. What a note does to a pull request is in
-//! `pull_request.rs`.
+//! `pull_request.rs`. Those of the note protect `docs/security-model.md#what-nook-protects`,
+//! "A note of the agent can only hold a task back."
 
 mod common;
 

@@ -1,5 +1,7 @@
 //! Tests of `nook run --after` and `--priority`, and of `nook task change`, through the
-//! binary and the daemon.
+//! binary and the daemon. They protect
+//! `docs/task-model.md#the-rules-of-the-tasks-of-a-project` and
+//! `docs/task-model.md#which-task-is-next`.
 
 mod common;
 

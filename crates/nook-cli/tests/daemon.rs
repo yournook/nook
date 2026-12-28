@@ -193,6 +193,8 @@ fn a_killed_daemon_leaves_no_stale_lock() {
     assert!(status.success(), "{status}");
 }
 
+/// Protects `docs/security-model.md#what-nook-protects`,
+/// "Other users cannot reach the daemon or its data."
 #[test]
 fn the_socket_is_private_and_so_is_its_directory() {
     let home = TempHome::new();
@@ -206,6 +208,8 @@ fn the_socket_is_private_and_so_is_its_directory() {
     assert_eq!(mode_of(&home.nook_dir()), 0o700);
 }
 
+/// Protects `docs/security-model.md#what-nook-protects`,
+/// "Other users cannot reach the daemon or its data."
 #[test]
 fn an_existing_data_directory_is_made_private() {
     let home = TempHome::new();

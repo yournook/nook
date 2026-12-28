@@ -1,3 +1,6 @@
+//! Which processes end with a task and which go on, see
+//! `docs/security-model.md#what-nook-protects`, "What a task made goes with its worktree."
+
 use std::process::{Child, Command, Stdio};
 
 use nook_test_support::{TempHome, run_until_stopped, wait_until_exists};

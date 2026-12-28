@@ -19,6 +19,8 @@ mod clean;
 mod commit;
 #[path = "../daemon_shutdown.rs"]
 mod daemon_shutdown;
+#[path = "../decisions.rs"]
+mod decisions;
 #[path = "../environment.rs"]
 mod environment;
 #[path = "../logs.rs"]

@@ -1,5 +1,6 @@
 //! The sandbox of an agent (#321), with a fake one that a daemon started. What the sandbox does
-//! is for the real one to show.
+//! is for the real one to show. The tests protect `docs/security-model.md#what-nook-protects`,
+//! "The commands of Claude Code and of Codex can run in the sandbox of the agent."
 
 mod common;
 

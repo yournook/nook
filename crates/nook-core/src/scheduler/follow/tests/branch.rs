@@ -1,5 +1,8 @@
 //! Tests of what becomes of the local branch when a merged task is closed, and of what
 //! another task that runs meanwhile says about it.
+//! They protect `docs/security-model.md#what-nook-protects`,
+//! "Following a pull request changes nothing on GitHub." and
+//! "A changed branch or tag needs a person."
 
 use std::path::PathBuf;
 

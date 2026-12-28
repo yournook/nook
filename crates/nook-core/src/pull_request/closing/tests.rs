@@ -12,6 +12,8 @@ use crate::task::samples::task;
 use crate::task::{Task, TaskState};
 use crate::transition::Trigger;
 
+mod next_rule;
+
 pub(super) fn after(task: &Task, event: Event) -> Task {
     let recorded = RecordedEvent {
         seq: 9,

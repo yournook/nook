@@ -134,6 +134,8 @@ mod sandbox;
 mod scope;
 #[path = "../several_issues.rs"]
 mod several_issues;
+#[path = "../starts_of_git.rs"]
+mod starts_of_git;
 #[path = "../status.rs"]
 mod status;
 #[path = "../stop.rs"]

@@ -540,12 +540,17 @@ impl TaskGit {
     /// Fails if a commit of another repository is in the index and not in
     /// `base_commit`. The task branch would name it, but nothing would have it.
     pub(crate) fn refuse_new_repositories(&self, base_commit: &str) -> Result<(), Error> {
+        let entries = self.git(["ls-files", "--stage", "-z"]).text()?;
+        let mut found = gitlinks(&entries).peekable();
+        // As in most repositories, whatever the base has.
+        if found.peek().is_none() {
+            return Ok(());
+        }
         let known = self
             .git(["ls-tree", "-r", "-z", "--full-tree", base_commit])
             .text()?;
         let known: Vec<&str> = gitlinks(&known).map(|(path, _)| path).collect();
-        let entries = self.git(["ls-files", "--stage", "-z"]).text()?;
-        match gitlinks(&entries).find(|(path, _)| !known.contains(path)) {
+        match found.find(|(path, _)| !known.contains(path)) {
             Some((path, _)) => Err(Error::refused(format!(
                 "{path} is a git repository of its own, so its files would not be in the commit; \
                  add a submodule to the base branch first"

@@ -272,6 +272,17 @@ impl Fixture {
         newest
     }
 
+    /// Notes a move from `old` to `newest`, and puts back what there is of it.
+    fn put_back(&self, git: &TaskGit, old: &str, newest: &str, left: &LeftOut) -> Option<String> {
+        let note = self.in_git_dir(HALF);
+        fs::write(&note, format!("{old} {newest}\n")).unwrap();
+        assert!(git.is_half_moved().unwrap());
+        let failed = git.put_back(left).err().map(|error| error.to_string());
+        // Otherwise it can be tried again.
+        assert_eq!(note.exists(), failed.is_some());
+        failed
+    }
+
     /// Lets a move to `newest` end in the middle.
     fn move_half(&self) {
         self.repo.write("code", "newer\n").write("new", "newer\n");
@@ -311,7 +322,10 @@ fn a_move_that_ended_in_the_middle_is_put_back() {
     fixture.repo.write(".env", "TOKEN=1\n");
 
     let git = fixture.open().unwrap();
-    git.put_back(&fixture.old, &newest, &left_out).unwrap();
+    // The Git that moved it was killed.
+    fs::write(fixture.home.path().join("index.lock"), "").unwrap();
+    let failed = fixture.put_back(&git, &fixture.old, &newest, &left_out);
+    assert_eq!(failed, None);
 
     assert_eq!(fixture.status(), "?? .env");
     fixture.repo.delete(".env");
@@ -320,6 +334,8 @@ fn a_move_that_ended_in_the_middle_is_put_back() {
     // Also if only some of the files were written.
     for (file, text) in [
         ("code", Some("newer\n")),
+        // Git deletes it before it writes it.
+        ("code", None),
         ("new", Some("newer\n")),
         ("mine", None),
     ] {
@@ -327,9 +343,52 @@ fn a_move_that_ended_in_the_middle_is_put_back() {
             Some(text) => fixture.repo.write(file, text),
             None => fixture.repo.delete(file),
         };
-        git.put_back(&fixture.old, &newest, &left_out).unwrap();
+        let failed = fixture.put_back(&git, &fixture.old, &newest, &left_out);
+        assert_eq!(failed, None, "{file}");
         assert_eq!(fixture.files(), before, "{file}");
     }
+}
+
+/// Without the note, they are from somebody, such as a gate.
+#[test]
+fn files_are_put_back_only_if_a_move_from_the_commit_that_is_there_was_cut_off() {
+    let fixture = Fixture::new();
+    let newest = fixture.newest();
+    let git = fixture.open().unwrap();
+    fixture.move_half();
+    let half = fixture.files();
+
+    assert!(!git.is_half_moved().unwrap());
+    git.put_back(&LeftOut::default()).unwrap();
+    assert_eq!(fixture.files(), half);
+    // Somebody has made another commit, and decided what is right.
+    let failed = fixture.put_back(&git, &fixture.newer, &newest, &LeftOut::default());
+    assert_eq!((failed, fixture.files()), (None, half.clone()));
+
+    // Git has removed the merge, so nobody can tell whose they are.
+    let gone = "c0de".repeat(10);
+    let failed = fixture.put_back(&git, &fixture.old, &gone, &LeftOut::default());
+    let failed = failed.unwrap();
+    assert!(failed.contains("cannot tell"), "{failed}");
+    assert!(failed.contains("code"), "{failed}");
+    assert_eq!(fixture.files(), half);
+    fixture.repo.git(&["reset", "--quiet", "--hard"]);
+    fixture.repo.delete("new");
+    let failed = fixture.put_back(&git, &fixture.old, &gone, &LeftOut::default());
+    assert_eq!(failed, None);
+}
+
+#[test]
+fn a_move_that_git_refuses_leaves_the_note_and_one_that_works_does_not() {
+    let fixture = Fixture::new();
+    let git = fixture.open().unwrap();
+    fixture.repo.write("new", "mine\n");
+    git.move_to(&fixture.newer).unwrap_err();
+    assert!(git.is_half_moved().unwrap());
+
+    fixture.repo.delete("new");
+    git.move_to(&fixture.newer).unwrap();
+    assert!(!git.is_half_moved().unwrap());
 }
 
 #[test]
@@ -349,12 +408,31 @@ fn nothing_is_put_back_beside_the_work_of_somebody_else() {
         let (files, head) = (fixture.files(), fixture.repo.head());
 
         let git = fixture.open().unwrap();
-        git.put_back(&fixture.old, &newest, &LeftOut::default())
-            .unwrap();
+        let failed = fixture.put_back(&git, &fixture.old, &newest, &LeftOut::default());
 
+        let failed = failed.unwrap();
+        assert!(failed.contains(file), "{failed}");
         assert_eq!(fixture.files(), files, "{file}");
         assert_eq!(fixture.repo.head(), head, "{file}");
     }
+}
+
+/// The move does not touch that file.
+#[test]
+fn a_file_that_somebody_deleted_does_not_come_back() {
+    let fixture = Fixture::new();
+    fixture.repo.write("same", "same\n");
+    let old = fixture.repo.commit("same");
+    let newest = fixture.repo.write("code", "newest\n").commit("newest");
+    fixture.repo.git(&["reset", "--quiet", "--hard", &old]);
+    fixture.repo.write("code", "newest\n").delete("same");
+    let files = fixture.files();
+
+    let git = fixture.open().unwrap();
+    let failed = fixture.put_back(&git, &old, &newest, &LeftOut::default());
+
+    assert!(failed.unwrap().contains("same"));
+    assert_eq!(fixture.files(), files);
 }
 
 /// Somebody forced it into the commit. If it stayed, Git would refuse each later merge because of it.
@@ -382,9 +460,9 @@ fn an_ignored_file_of_the_merge_is_put_back_only_if_git_wrote_it() {
         let half = fixture.files();
 
         let git = fixture.open().unwrap();
-        git.put_back(&fixture.old, &newest, &LeftOut::default())
-            .unwrap();
+        let failed = fixture.put_back(&git, &fixture.old, &newest, &LeftOut::default());
 
+        assert_eq!(failed.is_some(), text == "somebody\n", "{failed:?}");
         let expected = if stays { half } else { before };
         assert_eq!(fixture.files(), expected, "{text} {is_half}");
     }

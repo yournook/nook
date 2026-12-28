@@ -307,5 +307,10 @@ fn ensure_holds(
     if !has_worktree(repo, task)? {
         return Err(worktree_gone(id, &task.worktree));
     }
-    TaskGit::reopen(id, repo, &task.worktree, index)?.ensure_matches(commit, &left_out)
+    let git = TaskGit::reopen(id, repo, &task.worktree, index)?;
+    if git.is_half_moved()? {
+        // The run puts the files back first, or says why it cannot.
+        return Ok(());
+    }
+    git.ensure_matches(commit, &left_out)
 }

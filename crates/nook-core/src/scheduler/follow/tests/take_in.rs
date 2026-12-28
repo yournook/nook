@@ -1,5 +1,5 @@
-//! Tests of a run that takes the base branch in from GitHub before its gates. Those without GitHub
-//! are in `scheduler/take_in_tests.rs`. They protect
+//! Tests of a run that takes the base branch in before its gates. Those that are cut off while the
+//! branch moves are in `scheduler/take_in_tests.rs`. They protect
 //! `docs/task-model.md#the-base-branch-before-the-gates`.
 
 use rustix::process::{Pid, test_kill_process};
@@ -427,24 +427,29 @@ async fn what_github_named_before_counts_if_it_does_not_answer() {
     }
 }
 
-/// It would show everything that is new on the default branch.
+/// It would show everything that is new on the default branch. Until GitHub has said where the pull
+/// request goes, it can be one of those.
 #[tokio::test]
-async fn a_task_whose_pull_request_goes_into_another_branch_stays_as_it_is() {
-    for base in ["main", "release"] {
+async fn a_task_whose_pull_request_may_go_into_another_branch_stays_as_it_is() {
+    for base in [Some("main"), Some("release"), None] {
         let mut fixture = Fixture::with_pull_request(MINE).await;
-        fixture.round().await;
         fixture.take_in();
         let main = fixture.new_on_github("new");
-        let status = PullRequestStatus {
-            base: base.into(),
-            ..fixture.status()
-        };
-        let observed = Event::PullRequestObserved(Box::new(status));
-        fixture.store().record(id(1), observed).unwrap();
+        if let Some(base) = base {
+            fixture.round().await;
+            let status = PullRequestStatus {
+                base: base.into(),
+                ..fixture.status()
+            };
+            let observed = Event::PullRequestObserved(Box::new(status));
+            fixture.store().record(id(1), observed).unwrap();
+        } else {
+            assert_eq!(fixture.task().pull_request_status, None);
+        }
 
         let (first, now) = fixture.change_the_first("echo ours > code").await;
 
-        if base == "main" {
+        if base == Some("main") {
             let parents = fixture.parents(&now);
             assert!(parents.ends_with(&format!(" {main}")), "{parents}");
         } else {
@@ -496,8 +501,6 @@ async fn a_later_task_takes_the_base_branch_in_once_the_earlier_one_is_merged() 
 enum Merged {
     Seen(Merge),
     Unseen(Merge),
-    /// With a squash in a repository that is not from GitHub.
-    Here,
 }
 
 /// Only a merge that Nook saw says which commit of the base branch has the first task, and that is
@@ -509,7 +512,6 @@ async fn an_update_keeps_what_was_taken_in_of_the_base_branch() {
         Merged::Seen(Merge::Squash),
         Merged::Unseen(Merge::Commit),
         Merged::Unseen(Merge::Squash),
-        Merged::Here,
     ] {
         let mut fixture = Fixture::taking_in("{ test ! -e added || test -e new; }");
         fixture.pass_after(&[], MINE).await;
@@ -520,14 +522,8 @@ async fn an_update_keeps_what_was_taken_in_of_the_base_branch() {
         match merged {
             Merged::Seen(how) => drop(fixture.merge_and_ask(1, how).await),
             Merged::Unseen(how) => fixture.github.merge(1, how),
-            Merged::Here => drop(fixture.repo.git(&["merge", "-q", "--squash", "nook/1"])),
         }
-        if matches!(merged, Merged::Here) {
-            fixture.repo.git(&["remote", "remove", "origin"]);
-            fixture.repo.write("new", "theirs\n").commit("both");
-        } else {
-            fixture.new_on_github("new");
-        }
+        fixture.new_on_github("new");
         let task = fixture.retried(2).await;
         assert_eq!(task.state, TaskState::Passed, "{merged:?}: {}", task.reason);
 
@@ -545,6 +541,47 @@ async fn an_update_keeps_what_was_taken_in_of_the_base_branch() {
         let details = fixture.details_of(2).await;
         assert_eq!(changed(&details), ["added"], "{merged:?}");
     }
+}
+
+/// Somebody asked for the update, so it has no limit of its own.
+#[tokio::test]
+async fn a_stop_cuts_an_update_off_while_the_branch_moves() {
+    let fixture = Fixture::with_one_on_another().await;
+    fixture
+        .change_the_first("echo better > code; echo first > a")
+        .await;
+    let before = fixture.store().task(id(2)).unwrap();
+    let own = before.commit.clone().unwrap();
+    let [slow, part, writes] = ["slow", "part", "writes"].map(|name| fixture.in_home_file(name));
+    let (from, to) = (part.display(), writes.display());
+    // A test that fails ends it, because the home is gone then.
+    let wait = nook_test_support::wait_while_exists(&format!("'{to}'"));
+    fs::write(
+        &slow,
+        // Only once, because it also runs when the file is put back.
+        format!("test -e '{to}' || {{ echo $$ > '{from}'; mv '{from}' '{to}'; {wait}; }}; cat"),
+    )
+    .unwrap();
+    let filter = format!("/bin/sh '{}'", slow.display());
+    fixture.repo.git(&["config", "filter.slow.smudge", &filter]);
+    let attributes = "code filter=slow\n";
+    fixture.repo.write(".git/info/attributes", attributes);
+
+    fixture.scheduler.update(project(), id(2)).await.unwrap();
+    let pid = fixture.until_there("writes").await.trim().parse().unwrap();
+    let new = before.worktree.join("a");
+    assert!(new.exists(), "Git writes this one first");
+    fixture.scheduler.stop(&project(), id(2)).await.unwrap();
+
+    let task = fixture.scheduler.wait(&project(), id(2)).await.unwrap();
+    assert!(test_kill_process(Pid::from_raw(pid).unwrap()).is_err());
+    assert_eq!(task.state, TaskState::Error, "{}", task.reason);
+    let says = "the update was interrupted by the user";
+    assert!(task.reason.contains(says), "{}", task.reason);
+    assert!(!new.exists());
+    let code = fs::read_to_string(before.worktree.join("code")).unwrap();
+    assert_eq!((code.as_str(), task.commit), ("mine\n", Some(own.clone())));
+    assert_eq!(fixture.repo.git(&["rev-parse", "nook/2"]), own);
 }
 
 /// Nobody has pushed what the branch here has besides, so that does not say which commit of the base

@@ -7,6 +7,7 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use nook_test_support::{TempHome, TestRepo, git};
+use tokio::time::Instant;
 
 use super::{Left, MAX_RESTARTS};
 use crate::Error;
@@ -23,10 +24,15 @@ use crate::recovery::kept::StopOf;
 use crate::recovery::{record_kept_end, recover};
 use crate::refs::{Snapshot, note};
 use crate::store::EventStore;
+use crate::supervisor::Supervisor;
 use crate::task::event::samples::sample_limit;
 use crate::task::{Task, TaskId, TaskState};
 use crate::task_git::TaskGit;
+use crate::task_run::move_branch::{GitSteps, put_back_left};
 use crate::transition::Trigger;
+
+/// How long Git may take on a slow computer.
+const TO_END: Duration = Duration::from_secs(60);
 
 const NOT_KNOWN: &str = "daemon stopped unexpectedly";
 
@@ -841,14 +847,24 @@ fn checks_that_cannot_run_as_they_were_end_the_task_and_say_why() {
     assert_eq!(ended.reason, format!("{NOT_KNOWN}; something runs"));
 }
 
-/// The next run would take them for the work of the task.
-#[test]
-fn the_files_of_a_merge_are_put_back_also_if_the_checks_do_not_begin_again() {
-    for (is_of_base, code) in [(true, "x\n"), (false, "theirs\n")] {
+/// The next run would take them for the work of the task. A Git that still runs would go on to write
+/// them.
+#[tokio::test]
+async fn the_files_of_a_merge_are_put_back_unless_something_still_runs() {
+    let runs = Some("something runs");
+    for (is_of_base, still_runs, code) in [
+        (true, None, "x\n"),
+        (false, None, "x\n"),
+        (true, runs, "theirs\n"),
+        (false, runs, "theirs\n"),
+    ] {
         let mut fixture = Fixture::verifying();
         fixture.repo.write("code", "theirs\n");
         let merged = fixture.repo.commit("what others did");
         let start = fixture.head.clone();
+        let git_dir = git(&fixture.worktree, &["rev-parse", "--absolute-git-dir"]);
+        let note = format!("{start} {merged}\n");
+        fs::write(format!("{git_dir}/nook-files-are-from"), note).unwrap();
         let prepared = Update {
             commit: fixture.head.clone(),
             built_on: BuiltOn {
@@ -865,10 +881,20 @@ fn the_files_of_a_merge_are_put_back_also_if_the_checks_do_not_begin_again() {
         let file = fixture.worktree.join("code");
         fs::write(&file, "theirs\n").unwrap();
 
-        let ended = fixture.settle_while(Some("something runs"));
+        let (task, git_dir) = (fixture.task(), fixture.repo.path().join(".git"));
+        let steps = GitSteps {
+            supervisor: &Supervisor::new(),
+            nook: &fixture.nook,
+            project: &fixture.project,
+        };
+        let (store, of) = (&mut fixture.store, (&task, &*git_dir));
+        let still_runs = still_runs.map(str::to_owned);
+        let end = Instant::now() + TO_END;
+        let after = put_back_left(steps, store, of, end, still_runs.clone()).await;
 
-        assert_eq!(ended.to, TaskState::Error);
-        assert_eq!(fs::read_to_string(&file).unwrap(), code, "{is_of_base}");
+        assert_eq!(after, still_runs);
+        let text = fs::read_to_string(&file).unwrap();
+        assert_eq!(text, code, "{is_of_base} {still_runs:?}");
     }
 }
 

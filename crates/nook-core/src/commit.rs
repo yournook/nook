@@ -54,8 +54,8 @@ pub(crate) const ALL_SUBMODULES: &str = "--ignore-submodules=none";
 /// Commits the changes left in the worktree of `task`, if there are any, and
 /// records and returns the commit to verify and its diff summary. The whole diff
 /// goes to the file `diff`, which only its owner can read. The file is empty if
-/// nothing changed. If the run takes over commits, the worktree must hold exactly those, and nothing
-/// is committed.
+/// nothing changed. If the run takes over commits, or if Nook has just merged the base branch, the
+/// worktree must hold exactly that, and nothing is committed.
 ///
 /// `base_commit` is the commit that [`worktree::create`](crate::worktree::create)
 /// returned. The changes are counted against it, or against the newest commit of
@@ -84,10 +84,15 @@ pub async fn run(
 ) -> Result<(CommitRecorded, DiffSummary), Error> {
     let result = commit_and_record(store, task, base_commit, config, git, diff).await;
     if let Err(error) = &result {
-        let step = if store.history(task.id)?.taken.is_some() {
-            "take over the commits"
-        } else {
-            "commit the changes"
+        let history = store.history(task.id)?;
+        let step = match history
+            .update
+            .as_ref()
+            .and_then(|update| update.base.as_ref())
+        {
+            Some(base) => &format!("check the merge with {base}"),
+            None if history.taken.is_some() => "take over the commits",
+            None => "commit the changes",
         };
         let change = StateChanged::new(
             TaskState::Verifying,
@@ -121,6 +126,21 @@ async fn commit_and_record(
                 git.refuse_new_repositories(&base_commit)?;
                 CommitRecorded {
                     commit: taken.commit.clone(),
+                    created: false,
+                }
+            } else if let Some(update) = &comparison.history.update
+                && update.base.is_some()
+            {
+                // Whatever else is there is from somebody who did not ask for a commit.
+                git.ensure_matches(&update.merged, left_out)
+                    .map_err(|error| {
+                        error.reworded(format!(
+                            "{}\ncommit or undo that, and then let the gates run again",
+                            describe(&error)
+                        ))
+                    })?;
+                CommitRecorded {
+                    commit: update.merged.clone(),
                     created: false,
                 }
             } else {

@@ -160,6 +160,9 @@ fn open(place: &Place<'_>, task: &Task) -> Result<TaskGit, Error> {
             "its index is from before what Nook has merged into its branch",
         ));
     }
+    if git.is_half_moved()? {
+        return Err(refused("it can have files of a merge that was cut off"));
+    }
     Ok(git)
 }
 

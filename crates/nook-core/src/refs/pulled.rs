@@ -34,13 +34,21 @@ pub(crate) fn newest(repo: &Path, environment: &Environment, base: &str) -> Resu
     Ok(tip)
 }
 
-/// Whether what `repo` fetches from [`REMOTE`] comes from GitHub, with `environment`.
-pub(crate) fn is_from_github(repo: &Path, environment: &Environment) -> bool {
+/// Whether what `repo` fetches from [`REMOTE`] comes from GitHub, with `environment`. Fails if Git
+/// does not say where that is.
+pub(crate) fn is_from_github(repo: &Path, environment: &Environment) -> Result<bool, Error> {
     let args = ["remote", "get-url", REMOTE];
-    let url = Git::new(Hooks::Off, Some(environment), repo).args(args);
-    // It fails if there is no such remote.
-    let url = url.line().ok().flatten();
-    url.is_some_and(|url| parse_url(&url).is_some())
+    let mut url = Git::new(Hooks::Off, Some(environment), repo).args(args);
+    let output = url.output()?;
+    match output.status.code() {
+        Some(0) => {
+            let url = String::from_utf8_lossy(&output.stdout);
+            Ok(parse_url(url.trim()).is_some())
+        }
+        // There is no such remote.
+        Some(2) => Ok(false),
+        _ => Err(url.failure(&output)),
+    }
 }
 
 /// The names of those of `changes` that moved a branch of `repo` forward to a commit that the

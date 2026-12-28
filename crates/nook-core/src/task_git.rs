@@ -136,13 +136,17 @@ impl TaskGit {
             objects: None,
             filled_in: Vec::new(),
         };
-        // Left by a crash. Git makes the lock next to the index, and does not write that while there
-        // is one.
-        let mut lock = git.index.clone().into_os_string();
-        lock.push(".lock");
-        remove(Path::new(&lock))?;
+        git.unlock()?;
         remove(&git.index)?;
         Ok(git)
+    }
+
+    /// Removes the lock that a Git left that was killed. Git makes it next to the index, and does not
+    /// write that while there is one. No Git may work with this index.
+    fn unlock(&self) -> Result<(), Error> {
+        let mut lock = self.index.clone().into_os_string();
+        lock.push(".lock");
+        remove(Path::new(&lock))
     }
 
     /// Finds the repository of `worktree` for a later run, after an agent has had

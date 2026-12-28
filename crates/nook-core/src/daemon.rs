@@ -253,7 +253,7 @@ impl Daemon {
         // What follows can take many seconds, in which an update can replace the program.
         let supervisor = Arc::new(Supervisor::of_daemon(nook)?);
         let environment = Environment::from_login_shell(time).await?;
-        let to_check = recover_within(nook, time).await?;
+        let to_check = recover_within(nook, &supervisor, time).await?;
         let listener = bind_socket(nook)?;
         tracing::info!(
             dir = %nook.root().display(),

@@ -33,10 +33,12 @@ use crate::project::{Project, ProjectName, Registry};
 use crate::reach::compare::LIMIT_IF_STOPPED;
 use crate::start_time::StartTime;
 use crate::store::EventStore;
+use crate::supervisor::Supervisor;
 use crate::task::history::History;
 use crate::task::{Task, TaskId, TaskState};
 use crate::task_dir::Whose;
 use crate::task_log::{self, Step};
+use crate::task_run::move_branch::{GitSteps, put_back_left};
 use crate::trial;
 
 use groups::Group;
@@ -92,14 +94,15 @@ struct Orphans {
 /// A group is stopped only if it was started in the current boot and is [proven](groups) to be that
 /// of the step. Another one that may still run is recorded. A project
 /// whose database cannot be read is logged and skipped, so that one broken
-/// project does not keep the daemon from starting. To stop the groups takes no longer than there
-/// is `time`.
+/// project does not keep the daemon from starting. To stop the groups, and to put the files of a merge
+/// back with `supervisor`, takes no longer than there is `time`.
 ///
 /// # Errors
 ///
 /// Returns the errors of [`Registry::load`].
 pub(crate) async fn recover_within(
     nook: &NookDir,
+    supervisor: &Supervisor,
     time: StartTime,
 ) -> Result<Vec<(ProjectName, TaskId)>, Error> {
     let boot = boot_id()
@@ -107,13 +110,13 @@ pub(crate) async fn recover_within(
             tracing::warn!(%error, "could not read the boot ID; no process group will be stopped");
         })
         .ok();
-    recover_in_boot(nook, boot.as_deref(), time).await
+    recover_in_boot(nook, supervisor, boot.as_deref(), time).await
 }
 
 /// Like [`recover_within`], for a daemon that starts now.
 #[cfg(test)]
 pub(crate) async fn recover(nook: &NookDir) -> Result<Vec<(ProjectName, TaskId)>, Error> {
-    recover_within(nook, StartTime::begin()).await
+    recover_within(nook, &Supervisor::new(), StartTime::begin()).await
 }
 
 /// Like [`recover`], in this `boot` of the machine if it is known.
@@ -122,12 +125,13 @@ async fn recover_in(
     nook: &NookDir,
     boot: Option<&str>,
 ) -> Result<Vec<(ProjectName, TaskId)>, Error> {
-    recover_in_boot(nook, boot, StartTime::begin()).await
+    recover_in_boot(nook, &Supervisor::new(), boot, StartTime::begin()).await
 }
 
 /// Like [`recover_within`], in this `boot` of the machine if it is known.
 async fn recover_in_boot(
     nook: &NookDir,
+    supervisor: &Supervisor,
     boot: Option<&str>,
     time: StartTime,
 ) -> Result<Vec<(ProjectName, TaskId)>, Error> {
@@ -172,6 +176,8 @@ async fn recover_in_boot(
     }
     let mut to_check = Vec::new();
     let patience = Cell::new(LIMIT_IF_STOPPED);
+    // All tasks share it, because somebody waits for the daemon.
+    let end = time.to_stop().end;
     for Orphans {
         project,
         git_dir,
@@ -188,6 +194,14 @@ async fn recover_in_boot(
         }
         for (still_runs, task) in tasks {
             trim_logs(&nook.task_logs(&project, task.id), &store, &task);
+            let steps = GitSteps {
+                supervisor,
+                nook,
+                project: &project,
+            };
+            // Whatever becomes of the task, and before anybody works in the worktree again.
+            let of = (&task, &*git_dir);
+            let still_runs = put_back_left(steps, &mut store, of, end, still_runs).await;
             let left = Left {
                 nook,
                 project: &project,

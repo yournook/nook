@@ -111,21 +111,26 @@ async fn what_only_a_person_can_solve_in_the_worktree_is_left_to_one_and_nothing
     assert_eq!(fixture.kept(), kept);
 }
 
-/// The index of the worktree is from before an update. A drop by a person brings it up to date.
+/// The index of the worktree is from before an update, or files of one that was cut off can be there.
+/// A drop by a person brings the index up to date.
 #[tokio::test]
-async fn an_index_that_nook_would_have_to_change_is_left_to_a_person() {
-    let mut fixture = Fixture::closed().await;
-    fixture.leave_something();
-    let head = fixture.repo.git(&["rev-parse", "nook/1"]);
-    let before = fixture.repo.git(&["rev-parse", "nook/1^"]);
-    let note = fixture.git_dir().join("nook-index-is-from");
-    fs::write(&note, format!("{before} {head}\n")).unwrap();
-    let why = "its index is from before";
-    fixture.assert_refused_and_untouched(why).await;
-    assert!(note.exists());
+async fn an_update_that_did_not_come_to_its_end_is_left_to_a_person() {
+    for (note, why) in [
+        ("nook-index-is-from", "its index is from before"),
+        ("nook-files-are-from", "files of a merge that was cut off"),
+    ] {
+        let mut fixture = Fixture::closed().await;
+        fixture.leave_something();
+        let head = fixture.repo.git(&["rev-parse", "nook/1"]);
+        let before = fixture.repo.git(&["rev-parse", "nook/1^"]);
+        let note = fixture.git_dir().join(note);
+        fs::write(&note, format!("{before} {head}\n")).unwrap();
+        fixture.assert_refused_and_untouched(why).await;
+        assert!(note.exists());
 
-    let scheduler = &fixture.scheduler;
-    scheduler.drop_task(project(), id(1), None).await.unwrap();
+        let scheduler = &fixture.scheduler;
+        scheduler.drop_task(project(), id(1), None).await.unwrap();
+    }
 }
 
 #[tokio::test]

@@ -13,6 +13,7 @@ use nook_core::project::ProjectName;
 use nook_core::protocol::{Response, TaskActivity};
 use nook_core::subscription::LiveTasks;
 use nook_core::task::{Task, TaskId, TaskState};
+use nook_core::ui_settings::{InUse, Said, Setting};
 use nook_core::usage::Usage;
 use ratatui::layout::Position;
 
@@ -373,6 +374,8 @@ pub(crate) struct App {
     pub(crate) bottom: Bottom,
     /// What [`Self::bottom`] shows once no field is open there.
     pub(crate) later: Option<Bottom>,
+    /// What there is to say about the settings, once nothing else is said and nothing waits.
+    pub(crate) about_settings: Option<Box<Said>>,
     /// The task that was chosen when `:` was pressed.
     pub(crate) command_for: Option<Card>,
     /// What the last search looked for, as it was typed.
@@ -388,6 +391,8 @@ pub(crate) struct App {
     pub(crate) clock: SystemTime,
     /// Whether the mark of what nook runs turns, as the user set it.
     pub(crate) has_motion: bool,
+    /// The settings of the screen. Those for a part that keeps its own are there too.
+    pub(crate) settings: Box<InUse>,
     /// How long after the last drawing such a mark turns, if one is on the screen.
     pub(crate) turns_in: Option<Duration>,
     /// What the user is told when a task begins to need them.
@@ -440,6 +445,7 @@ impl App {
             last_number: 0,
             bottom: Bottom::Keys,
             later: None,
+            about_settings: None,
             command_for: None,
             search: None,
             layout: Layout::Columns,
@@ -450,6 +456,7 @@ impl App {
             pointer: None,
             clock: SystemTime::now(),
             has_motion: true,
+            settings: Box::default(),
             turns_in: None,
             notifier: Notifier::default(),
             selection: None,
@@ -495,6 +502,7 @@ impl App {
             theme: self.theme,
             pointer: self.pointer.filter(|_| self.number.is_none()),
             motion: self.motion(),
+            has_hints: self.settings.is_on(Setting::Hints),
         }
     }
 

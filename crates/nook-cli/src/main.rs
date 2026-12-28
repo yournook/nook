@@ -14,6 +14,7 @@ mod session;
 mod status;
 mod task;
 mod terminal;
+mod ui;
 mod update;
 
 use std::io::{self, IsTerminal, Write};
@@ -80,6 +81,7 @@ enum Command {
         #[command(subcommand)]
         action: account::AccountCommand,
     },
+    Ui(ui::UiArgs),
     /// Manage the nook daemon.
     Daemon {
         #[command(subcommand)]
@@ -168,6 +170,7 @@ fn run(host: Option<&str>, command: Option<Command>) -> anyhow::Result<ExitCode>
     let daemon = &host::address(host, command.as_ref())?;
     match command {
         None => return board::open(daemon),
+        Some(Command::Ui(args)) => return ui::run(&args),
         Some(Command::Init(args)) => return init::init(args),
         Some(Command::Run(args)) => return run::run(daemon, args),
         Some(Command::Status(args)) => status::status(daemon, args)?,

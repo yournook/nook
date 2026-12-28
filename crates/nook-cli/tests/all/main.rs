@@ -148,6 +148,8 @@ mod tell;
 mod transitions;
 #[path = "../trial.rs"]
 mod trial;
+#[path = "../ui.rs"]
+mod ui;
 #[path = "../update.rs"]
 mod update;
 #[path = "../usage.rs"]

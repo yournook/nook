@@ -123,7 +123,7 @@ The mark of what Nook runs now goes through `⠋ ⠙ ⠹ ⠸ ⠼ ⠴ ⠦ ⠧ ⠇
 - **It costs little.** The screen is drawn 10 times a second only while such a mark is on it, and otherwise once. The terminal gets only the cells that changed.
 - It also turns with `NO_COLOR` and over SSH.
 
-Turn the motion off in `~/.nook/nook.toml`, and open `nook` again:
+Turn the motion off in [`~/.nook/ui.toml`](settings.md), which applies at once:
 
 ```toml
 [screen]
@@ -162,11 +162,11 @@ The mark is then `▸`. The setting belongs to you, so the `nook.toml` of a repo
 | `?` | Opens [the help](../terminal-ui.md#help) |
 | `:` | Takes [a command](../terminal-ui.md#commands) |
 
-A click chooses a card, and a click on the chosen card opens its details. A click on an underlined number, such as `PR #40`, [shows that pull request or issue](pull-requests.md#look-at-a-pull-request-or-an-issue) and chooses nothing. The wheel moves through the column under the pointer. The buttons in the last row, also those of the details, do the same as their keys when you click them.
+A click chooses a card, and a click on the chosen card opens its details. A click on an underlined number, such as `PR #40`, [shows that pull request or issue](pull-requests.md#look-at-a-pull-request-or-an-issue) and chooses nothing. The wheel moves through the column under the pointer. The buttons in the last row, also those of the details, do the same as their keys when you click them. You can [hide the keys in that row](settings.md#without-the-row-of-keys).
 
 ## Messages
 
-The row above the last one says what came of your last action.
+The row above the last one says what came of your last action. If you hide the keys in the last row, it is said there.
 
 - **A message that only confirms something**, such as `The project is now called api.`, is at the right, and goes away after 4 seconds, or at the next key. The 4 seconds begin when the message is on the screen. A message that comes while a dialog or a field is open waits until you close it.
 - **Everything else** is at the left, and stays until the next key: what went wrong, what you can do next, such as `Rejected task 4. t resumes it, T retries it.`, the commit that has the changes of a dropped task, and the question whether to leave.

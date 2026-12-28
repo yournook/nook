@@ -6,7 +6,7 @@ use std::process::Command;
 use nook_agent::Kind;
 use nook_test_support::TempHome;
 
-use super::{Conversation, check, check_state, is_gone, opening, refuse};
+use super::{Conversation, check, check_state, is_gone, opening, refuse, without_question};
 use crate::account::Accounts;
 use crate::config::Agent;
 use crate::config::event::samples::sample_config;
@@ -155,12 +155,17 @@ async fn a_conversation_that_its_account_does_not_let_go_on_is_gone_for_that_rea
         let stopped = stopped_by_account(&known, &agent, &accounts, &decided, talks).await;
         assert_eq!(stopped, gone, "{talks}");
     }
+    let reason = "it needs the account \"work\", but ANTHROPIC_API_KEY in its environment decides \
+                  about the login; the conversation is still there";
+    assert_eq!(without_question(why), reason);
     // To remove the variable would help nobody then.
     fs::remove_file(&record).unwrap();
     let gone = super::is_gone(&known, &agent, &accounts, &decided, false).await;
     let why = gone.as_deref().unwrap();
     assert!(why.starts_with("the record of its last conversation is gone: "));
-    assert!(why.ends_with("; retry the task in a new conversation?"));
+    let reason = without_question(why);
+    let asks = format!("{reason}; retry the task in a new conversation?");
+    assert_eq!(asks, why);
     let stopped = stopped_by_account(&known, &agent, &accounts, &decided, false).await;
     assert_eq!(stopped, gone);
     assert_eq!(

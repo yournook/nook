@@ -19,7 +19,7 @@ use crate::event::{
     CheckOutcome, CheckResult, Event, PullRequest, RecordedEvent, StateChanged, Verdict,
 };
 use crate::github::line;
-use crate::prompt::parts::Parts;
+use crate::prompt::parts::{GATES, Parts, REJECTED};
 use crate::pull_request::{
     Comment, Conflict, JobEnd, Mergeability, Problem, PullRequestCheck, PullRequestStatus, cut_off,
 };
@@ -164,7 +164,7 @@ fn describe(details: &TaskDetails, stands: &str, undelivered: &[String]) -> Stri
         parts.ask("What the user asked for last", last);
     }
     if let Some(failed) = failed_gates(details) {
-        parts.tell("Gates that did not pass", failed);
+        parts.tell(GATES, failed);
     }
     if !details.signals.is_empty() {
         let signals = details.signals.iter().take(MAX_SIGNALS);
@@ -187,7 +187,7 @@ fn describe(details: &TaskDetails, stands: &str, undelivered: &[String]) -> Stri
         );
     }
     match details.decision.as_ref().map(|decision| &decision.verdict) {
-        Some(Verdict::Rejected { reason }) => parts.tell("Why the user rejected it", reason),
+        Some(Verdict::Rejected { reason }) => parts.tell(REJECTED, reason),
         Some(Verdict::Approved { reason }) => parts.tell(
             "What the user decided",
             reason.as_ref().map_or_else(

@@ -59,14 +59,21 @@ pub(super) fn ask_about(
             is_being_removed,
         } => (not_this(variable, &name), is_being_removed),
     };
-    let again = "remove the variable and resume the task again";
     let anew = "or retry it in a new conversation";
     let asks = match is_there(is_being_removed, Some(conversation), agent, talks) {
-        Ok(Ok(())) => format!("{why}; the conversation is still there: {again}, {anew}"),
-        Ok(Err(unknown)) => format!("{why}, and {unknown}: {again} to find out, {anew}"),
+        Ok(Ok(())) => format!("{why}; the conversation is still there{AGAIN}, {anew}"),
+        Ok(Err(unknown)) => format!("{why}, and {unknown}{AGAIN} to find out, {anew}"),
         Err(gone) => ask(gone),
     };
     Some(asks)
+}
+
+/// How the advice of [`ask_about`] begins.
+const AGAIN: &str = ": remove the variable and resume the task again";
+
+/// What [`ask_about`] says, without its advice.
+pub(super) fn without_advice(asks: &str) -> &str {
+    asks.split_once(AGAIN).map_or(asks, |(why, _)| why)
 }
 
 /// Like [`super::is_gone`], but only what the account says, for an agent that did not start.

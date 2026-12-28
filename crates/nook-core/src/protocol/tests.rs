@@ -122,6 +122,7 @@ fn an_agent_may_read_and_say_what_it_does_and_nothing_else() {
         "read_text",
         "count_operations",
         "list_commits",
+        "show_history",
         "list_projects",
         "find_project",
         "list_agents",

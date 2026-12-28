@@ -27,6 +27,7 @@ impl Request {
             | Self::ReadText { project, .. }
             | Self::CountOperations { project, .. }
             | Self::ListCommits { project, .. }
+            | Self::ShowHistory { project, .. }
             | Self::ChangeTask { project, .. }
             | Self::EditPrompt { project, .. }
             | Self::DeclineResume { project, .. }

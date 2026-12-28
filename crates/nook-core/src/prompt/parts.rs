@@ -10,6 +10,17 @@ use std::fmt::Write as _;
 /// what the settings of the agent put around it.
 const LIMIT: usize = 124 * 1024;
 
+/// The heading of how the gates ended that did not pass.
+pub(crate) const GATES: &str = "Gates that did not pass";
+
+/// The heading of the reason with which the user rejected the task.
+pub(crate) const REJECTED: &str = "Why the user rejected it";
+
+/// Whether `text`, which Nook wrote, has a part with this `heading`.
+pub(crate) fn has_part(text: &str, heading: &str) -> bool {
+    text.contains(&format!("\n## {heading}\n"))
+}
+
 /// What a part ends with that has no room.
 const CUT: &str = "\n\nThere is no room here for the rest of this part.";
 

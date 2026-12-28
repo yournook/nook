@@ -787,6 +787,7 @@ dependencies = [
  "signal-hook",
  "tempfile",
  "tokio",
+ "unicode-width",
  "vt100",
 ]
 

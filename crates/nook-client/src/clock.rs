@@ -32,6 +32,21 @@ impl Now<'_> {
         };
         Some(there.strftime(format).to_string())
     }
+
+    /// The day of `time` and the time of day, for the person: `Dec 28` and `09:31`. The day has its
+    /// year unless that is this one. `None` for a year that no calendar has.
+    #[must_use]
+    pub fn day_and_time(self, time: SystemTime) -> Option<(String, String)> {
+        let zoned = |time| Some(Timestamp::try_from(time).ok()?.to_zoned(self.zone.clone()));
+        let (there, here) = (zoned(time)?, zoned(self.at)?);
+        let day = if there.year() == here.year() {
+            "%b %-d"
+        } else {
+            "%b %-d, %Y"
+        };
+        let show = |format| there.strftime(format).to_string();
+        Some((show(day), show("%H:%M")))
+    }
 }
 
 #[cfg(test)]
@@ -75,5 +90,16 @@ pub(crate) mod tests {
         };
         assert_eq!(tokyo.clock(tokyo.at + HOUR * 7).unwrap(), "Sat 00:00");
         assert_eq!(tokyo.clock(tokyo.at + DAY * 4_000_000), None);
+    }
+
+    #[test]
+    fn a_day_has_its_year_unless_that_is_this_one() {
+        let friday = friday();
+        let shown = |ago| friday.day_and_time(friday.at - ago).unwrap();
+        let both = |day: &str, time: &str| (day.to_owned(), time.to_owned());
+        assert_eq!(shown(HOUR * 3), both("Jan 15", "05:00"));
+        assert_eq!(shown(DAY * 14), both("Jan 1", "08:00"));
+        assert_eq!(shown(DAY * 15), both("Dec 31, 2026", "08:00"));
+        assert_eq!(friday.day_and_time(friday.at + DAY * 4_000_000), None);
     }
 }

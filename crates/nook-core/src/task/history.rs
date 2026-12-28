@@ -278,7 +278,16 @@ impl EventStore {
 impl History {
     /// Reads `events`, which are those of one task.
     pub(crate) fn read(events: Vec<RecordedEvent>) -> Self {
-        let mut history = Self {
+        let mut history = Self::new();
+        for recorded in events {
+            history.take(recorded);
+        }
+        history
+    }
+
+    /// What is known before the first event of a task.
+    pub(crate) fn new() -> Self {
+        Self {
             runs: vec![Run::default()],
             found: Found {
                 run: 1,
@@ -286,20 +295,21 @@ impl History {
             },
             stopped_in: 1,
             ..Self::default()
-        };
-        for recorded in events {
-            history.as_of = recorded.seq;
-            if let Event::ChecksRunAgain(asked) = &recorded.event {
-                history.ci_reruns.push(CiRerun {
-                    asked: asked.clone(),
-                    asked_at: recorded.recorded_at,
-                    refused: None,
-                });
-            }
-            history.closing_rules.extend(RuleReport::of(&recorded));
-            history.apply(recorded.event);
         }
-        history
+    }
+
+    /// Takes in the next event of the task.
+    pub(crate) fn take(&mut self, recorded: RecordedEvent) {
+        self.as_of = recorded.seq;
+        if let Event::ChecksRunAgain(asked) = &recorded.event {
+            self.ci_reruns.push(CiRerun {
+                asked: asked.clone(),
+                asked_at: recorded.recorded_at,
+                refused: None,
+            });
+        }
+        self.closing_rules.extend(RuleReport::of(&recorded));
+        self.apply(recorded.event);
     }
 
     fn apply(&mut self, event: Event) {
@@ -608,6 +618,8 @@ impl History {
             let is_unused = change.unused.is_some();
             if !is_lost && !in_doubt && !is_unused && !self.was_deaf(change.to) {
                 self.undelivered.deliver();
+            } else {
+                self.undelivered.begin();
             }
         }
         let run = self.run();
@@ -892,7 +904,7 @@ impl History {
     }
 
     /// Whether the agent of the last run goes on in the conversation before.
-    fn resumes(&self) -> bool {
+    pub(crate) fn resumes(&self) -> bool {
         self.runs.last().is_some_and(|run| run.resumes)
     }
 

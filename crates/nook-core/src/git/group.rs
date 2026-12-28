@@ -67,7 +67,7 @@ pub(super) fn start(command: &mut Command) -> io::Result<Child> {
 }
 
 /// Like [`spawn::output_with`], but through files if this thread has a group.
-pub(super) fn output(command: &mut Command, input: Stdio) -> io::Result<Output> {
+pub(crate) fn output(command: &mut Command, input: Stdio) -> io::Result<Output> {
     let Some(Group { printed, .. }) = GROUP.with_borrow(Clone::clone) else {
         return spawn::output_with(command, input);
     };

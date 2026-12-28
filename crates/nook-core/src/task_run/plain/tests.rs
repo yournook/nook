@@ -52,6 +52,13 @@ impl Fixture {
         self.repo.git(&["commit-tree", "-m", "files", &tree])
     }
 
+    /// Whether the disk is one that takes upper and lower case for the same.
+    fn ignores_case(self, does: bool) -> Self {
+        let value = does.to_string();
+        self.repo.git(&["config", "core.ignoreCase", &value]);
+        self
+    }
+
     /// Why the move from a commit with the files `before` to one with those `after` is left out.
     fn left_out(&self, before: Files<'_>, after: Files<'_>) -> Option<String> {
         let (before, after) = (self.commit(before), self.commit(after));
@@ -66,7 +73,11 @@ impl Fixture {
 
 #[track_caller]
 fn assert_left_out(cases: &[(Files<'_>, Files<'_>, Option<&str>)]) {
-    let fixture = Fixture::new();
+    assert_left_out_in(&Fixture::new(), cases);
+}
+
+#[track_caller]
+fn assert_left_out_in(fixture: &Fixture, cases: &[(Files<'_>, Files<'_>, Option<&str>)]) {
     for (before, after, expected) in cases {
         let why = fixture.left_out(before, after);
         let is_right = match (&why, expected) {
@@ -120,6 +131,53 @@ fn a_merge_that_may_show_ignored_files_is_left_out() {
         // Git does not read this one.
         (&[("ignored", "/a\n")], &[("ignored", "!/b\n")], None),
     ]);
+}
+
+/// The worktree has one file for both then, so it would never match the merge.
+#[test]
+fn a_merge_that_adds_a_path_in_other_letters_is_left_out_if_the_disk_ignores_them() {
+    const README: (&str, &str) = ("README.md", "x\n");
+    const LOWER: (&str, &str) = ("readme.md", "y\n");
+    const DEEP: (&str, &str) = ("Docs/a", "x\n");
+    let ignores = Fixture::new().ignores_case(true);
+    assert_left_out_in(
+        &ignores,
+        &[
+            (
+                &[README],
+                &[README, ("a", ""), LOWER],
+                Some("the merge adds \"readme.md\" beside a path"),
+            ),
+            (
+                &[DEEP],
+                &[DEEP, ("docs/b", "")],
+                Some("the merge adds \"docs/b\" beside"),
+            ),
+            (
+                &[DEEP],
+                &[DEEP, ("docs", "")],
+                Some("the merge adds \"docs\" beside"),
+            ),
+            (
+                &[("\u{c9}", "")],
+                &[("\u{c9}", ""), ("\u{e9}", "")],
+                Some("the merge adds \"\u{e9}\" beside"),
+            ),
+            // The first one is deleted.
+            (&[README], &[LOWER], None),
+            // It is so already.
+            (&[README, LOWER], &[README, LOWER, ("a", "")], None),
+            (&[DEEP], &[DEEP, ("Docs/b", ""), README], None),
+        ],
+    );
+    // With the same text, because the disk of this test can be one that ignores them.
+    let (upper, lower) = (("README.md", "x\n"), ("readme.md", "x\n"));
+    let tells_apart = Fixture::new().ignores_case(false);
+    assert_left_out_in(&tells_apart, &[(&[upper], &[upper, lower], None)]);
+    tells_apart
+        .repo
+        .git(&["config", "--unset", "core.ignoreCase"]);
+    assert_left_out_in(&tells_apart, &[(&[upper], &[upper, lower], None)]);
 }
 
 /// Files that the merge does not touch can need a filter with it, or look changed.

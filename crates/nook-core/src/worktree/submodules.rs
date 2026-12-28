@@ -193,8 +193,8 @@ pub(super) fn remove_gone(
     before: &[String],
     keeper: Option<Keeper<'_>>,
 ) -> Result<Option<String>, Error> {
-    if let Some(git_dir) = git_dir_of(repo, worktree)? {
-        let common_dir = dir_of(repo, "--git-common-dir")?;
+    let common_dir = dir_of(repo, "--git-common-dir")?;
+    if let Some(git_dir) = git_dir_of(&common_dir, worktree)? {
         let none = (SUBMODULE, &[][..]);
         check_in(worktree, (&git_dir, &common_dir), none, before, keeper)?;
     }

@@ -6,6 +6,7 @@ use std::time::{Duration, UNIX_EPOCH};
 use nook_agent::ReachedLimit;
 
 use super::{MOST, Reader, Timeline, What};
+use crate::by_hand::samples::sample_by_hand;
 use crate::check::event::samples::sample_result;
 use crate::config::event::samples::sample_config;
 use crate::config::{Failure, OnFail, RetryRule};
@@ -811,6 +812,51 @@ fn a_conversation_that_is_gone_stops_the_task_with_its_reason() {
     told.fire(Trigger::ConversationGone, "its conversation is gone");
     // Not the gate that had failed before.
     assert_eq!(told.shown()[2], "Stopped: its conversation is gone");
+}
+
+#[test]
+fn a_retry_that_gives_way_to_the_commits_of_a_person_says_so() {
+    let mut told = Told::checked(&[failed("test")], Trigger::CheckFailed);
+    let stop = told.change(Trigger::AutoRetry, "why");
+    told.changes(stop);
+    let task = told.reader.task.as_ref().unwrap();
+    let mut failed = change(TaskState::Verifying, TaskState::Failed, "the gate failed");
+    failed.back_from = Some(TaskState::Verifying);
+    failed.from = task.state;
+    told.changes(failed);
+    let expected = "AsBefore: not started, because the branch has changed or cannot be read";
+    assert_eq!(told.shown()[2], expected);
+}
+
+#[test]
+fn a_recheck_names_the_commits_that_it_takes_over_and_the_next_one_does_not() {
+    let mut told = Told::checked(&[failed("test")], Trigger::CheckFailed);
+    let taken = sample_by_hand();
+    let expected = format!("Rechecked [User]: by you: {}", taken.describe());
+    told.take(Event::CommitsTaken(Box::new(taken)));
+    told.fire(Trigger::Recheck, "why");
+    told.check(&[failed("test")], Trigger::CheckFailed);
+    told.fire(Trigger::Recheck, "why");
+    let shown = told.shown();
+    assert_eq!(shown[1], expected);
+    assert_eq!(shown[3], "Rechecked [User]: by you");
+}
+
+#[test]
+fn a_recheck_with_more_time_names_the_commits_too() {
+    let mut told = Told::checked(&[failed("test")], Trigger::CheckFailed);
+    let taken = sample_by_hand();
+    let commits = taken.describe();
+    told.take(Event::CommitsTaken(Box::new(taken)));
+    let mut recheck = told.change(Trigger::Recheck, "why");
+    recheck.more_time = vec![GateLimit {
+        name: "test".to_owned(),
+        timeout: Duration::from_mins(90),
+    }];
+    told.changes(recheck);
+    let shown = told.shown()[1].clone();
+    assert!(shown.contains(&commits), "{shown}");
+    assert!(shown.contains("more time for test"), "{shown}");
 }
 
 #[test]

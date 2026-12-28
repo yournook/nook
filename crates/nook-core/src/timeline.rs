@@ -189,6 +189,9 @@ type Said = (What, Option<By>, Option<String>);
 /// Why the agent begins a new conversation after a limit, and does not go on in the one before.
 const OVER_BUT_ANEW: &str = "the limit is over, in a new conversation";
 
+/// Why Nook did not start the agent of a run that it had begun by itself.
+const GIVEN_BACK: &str = "not started, because the branch has changed or cannot be read";
+
 /// What a text for an agent has from Nook that the history names.
 #[derive(Debug)]
 struct ByNook {
@@ -212,6 +215,8 @@ pub(crate) struct Reader {
     results: Option<Vec<CheckResult>>,
     /// Whether the next run is there for newer changes of other tasks.
     is_update: bool,
+    /// What the next checks take over that somebody added to the branch.
+    taken: Option<String>,
     /// The entry of the last start. The first start of a task has none.
     start: Option<usize>,
     /// Whether Nook says in the last run where the task stands, also if its agent does not go on:
@@ -237,6 +242,7 @@ impl Reader {
             entries: Vec::new(),
             results: None,
             is_update: false,
+            taken: None,
             start: None,
             has_opening: false,
             by_nook: None,
@@ -270,6 +276,7 @@ impl Reader {
                 }
             }
             Event::UpdatePrepared(_) => self.is_update = true,
+            Event::CommitsTaken(taken) => self.taken = Some(taken.describe()),
             Event::AgentPrompted(prompted) => {
                 self.anew_because.clone_from(&prompted.anew_because);
                 let has_opening = self.has_opening || self.history.resumes();
@@ -348,6 +355,8 @@ impl Reader {
             | Event::PromptAdded(_)
             | Event::PromptChanged(_)
             | Event::NotDropped(_)
+            | Event::BranchLeft(_)
+            | Event::CommitsFound(_)
             // It is about the retries of the whole project.
             | Event::RetriesAllowed(_) => {}
         }
@@ -397,10 +406,10 @@ impl Reader {
             // Only its end says whether the agent got what it was told.
             self.tell();
         }
-        let is_update = mem::take(&mut self.is_update);
+        let (is_update, taken) = (mem::take(&mut self.is_update), self.taken.take());
         if change.starts_run() {
             self.begin_run(change);
-            self.add_start(at, began(change, after, is_update));
+            self.add_start(at, began(change, after, is_update, taken));
         } else if let Some(said) = self.came_to(waited, after, change) {
             self.add(at, said);
         }
@@ -419,8 +428,14 @@ impl Reader {
             // The recorded reason is that of the earlier stop then, unless the agent did not start.
             let is_earlier =
                 change.back_from.is_some() && change.unused != Some(Unused::NotStarted);
-            let nothing = || Some("nothing changed".to_owned());
-            let reason = if is_earlier { nothing() } else { recorded };
+            let reason = if !is_earlier {
+                recorded
+            } else if change.from == TaskState::Running {
+                Some("nothing changed".to_owned())
+            } else {
+                // The commits are on the card of the task.
+                Some(GIVEN_BACK.to_owned())
+            };
             return Some((What::AsBefore, None, reason));
         }
         Some(match change.to {
@@ -598,8 +613,8 @@ fn by_you(what: What, detail: Option<String>) -> Said {
     (what, Some(By::User), Some(reason))
 }
 
-/// How `change` starts a run of the task, which is so `after` it.
-fn began(change: &StateChanged, after: &Task, is_update: bool) -> Said {
+/// How `change` starts a run of the task, which is so `after` it, with the commits `taken` over.
+fn began(change: &StateChanged, after: &Task, is_update: bool, taken: Option<String>) -> Said {
     let recorded = Some(change.reason.clone());
     if change.auto_retry {
         let mut reason = "by itself".to_owned();
@@ -636,7 +651,7 @@ fn began(change: &StateChanged, after: &Task, is_update: bool) -> Said {
         let gates = change.more_time.iter();
         let gates = gates.map(|gate| format!("{} {}", gate.name, limit::show(gate.timeout)));
         let gates = joined(gates).map(|gates| format!("more time for {gates}"));
-        return by_you(What::Rechecked, gates);
+        return by_you(What::Rechecked, joined(taken.into_iter().chain(gates)));
     }
     let faults = change.retry.iter().flat_map(|retry| &retry.fix);
     match joined(faults.map(ToString::to_string)) {

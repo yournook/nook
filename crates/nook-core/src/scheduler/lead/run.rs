@@ -49,6 +49,9 @@ use crate::terminal::{self, Host, Screen, Terminal};
 /// the copy.
 const BEFORE_END: Duration = Duration::from_mins(1);
 
+/// How often Nook looks whether a program has been alone for long enough, if that is not less.
+const IDLE_POLL: Duration = Duration::from_secs(30);
+
 /// The variable with the directories above which Git looks for no repository.
 const CEILING: &str = "GIT_CEILING_DIRECTORIES";
 
@@ -700,7 +703,7 @@ fn ceiling(environment: &Environment, copy: &Path) -> Result<BTreeMap<String, St
 /// Ends `program` once nobody has been there for `limit` and it is not in the middle of an answer.
 async fn end_once_idle(program: &Program, limit: Duration) -> Infallible {
     loop {
-        sleep(limit / 20).await;
+        sleep(limit.min(IDLE_POLL)).await;
         program.end_if_idle(limit);
     }
 }

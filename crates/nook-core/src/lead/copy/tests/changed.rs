@@ -538,3 +538,35 @@ fn names_that_the_disk_takes_for_one_are_no_change() {
     let settled = fixture.settle(None).unwrap();
     assert_eq!(settled.caught[0].paths, ["Dir/new"]);
 }
+
+#[test]
+fn only_what_was_no_change_after_the_checkout_is_none_later() {
+    let fixture = Fixture::at_one();
+    let at = |same_file: &[&str]| State::At {
+        commit: fixture.one.clone(),
+        same_file: same_file.iter().map(|&name| name.to_owned()).collect(),
+    };
+    assert_eq!(fixture.record().copy, Some(at(&[])));
+
+    fixture.killed_at(at(&["readme", "src/main"]));
+    fixture.write("readme", "another name of it\n");
+    let settled = fixture.settle(None).unwrap();
+    assert_eq!(settled, fixture.quiet(&fixture.one));
+
+    fixture.write("new", "of the lead\n");
+    let settled = fixture.settle(None).unwrap();
+    assert_eq!(settled.caught.len(), 1, "{settled:?}");
+    assert_eq!(settled.caught[0].paths, ["new"]);
+}
+
+#[test]
+fn a_lock_of_the_index_that_cannot_be_removed_is_the_reason_why_nothing_was_compared() {
+    let fixture = Fixture::at_one();
+    let lock = fixture.of_lead("git/index.lock");
+    fs::create_dir(&lock).unwrap();
+    let settled = fixture.settle(None).unwrap();
+    // Git would say it in another way.
+    let begins = format!("could not use {}: ", lock.display());
+    let why = settled.caught[0].not_compared.as_ref().unwrap();
+    assert!(why.starts_with(&begins), "{why}");
+}

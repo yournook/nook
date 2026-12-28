@@ -38,9 +38,14 @@ pub(super) fn existing(path: &Path) -> Result<OwnedFd, Error> {
 /// Fails if a link or something else is in the place of one of them, except for `top`.
 pub(super) fn open_below(top: &Path, path: &Path) -> Result<OwnedFd, Error> {
     let below = path.strip_prefix(top).expect("the caller names one below");
-    openat(CWD, top, OFlags::DIRECTORY | OFlags::CLOEXEC, Mode::empty())
-        .and_then(|top| enter(top, below))
-        .map_err(|error| not_usable(path, error))
+    openat(
+        CWD,
+        top,
+        OFlags::DIRECTORY.union(OFlags::CLOEXEC),
+        Mode::empty(),
+    )
+    .and_then(|top| enter(top, below))
+    .map_err(|error| not_usable(path, error))
 }
 
 /// Goes from the directory `dir` on into `path`, and makes what is missing of it.

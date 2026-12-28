@@ -1,7 +1,7 @@
 use std::os::unix::fs::symlink;
 use std::os::unix::process::ExitStatusExt as _;
 
-use nook_test_support::{TestRepo, wait_until_written, write_executable};
+use nook_test_support::{TestRepo, wait_until_exists, wait_until_written, write_executable};
 use rustix::process::{Pid, Signal, kill_process, test_kill_process};
 use tokio::time::timeout;
 
@@ -219,6 +219,25 @@ async fn an_agent_that_does_not_know_the_conversation_gets_a_new_one_next_time()
         lead.said
     );
     assert_eq!(run.option("--resume"), None);
+}
+
+#[tokio::test]
+async fn a_program_that_was_heard_has_not_lost_its_conversation_whatever_it_prints() {
+    let it = Talks::new();
+    let (_, run) = it.start().await;
+    it.has_a_turn(&run).await;
+    run.begins("exit");
+    it.until_over().await;
+    let session = run.session();
+
+    let (_, run) = it.start_heard().await;
+    run.begins(&format!(
+        "echo 'No conversation found with session ID: {session}'; exit 1"
+    ));
+    it.until_over().await;
+    let (lead, run) = it.start().await;
+    assert_eq!(lead.conversation, 1);
+    assert_eq!(run.option("--resume"), Some(session));
 }
 
 #[tokio::test]
@@ -510,16 +529,33 @@ async fn a_daemon_that_stops_ends_the_lead_and_keeps_what_it_changed() {
 }
 
 #[tokio::test]
-async fn a_process_that_the_lead_leaves_is_named_and_goes_on() {
-    let it = Talks::new();
-    let (_, run) = it.start().await;
-    let leaves = format!(
+async fn a_daemon_that_stops_while_a_program_is_about_to_start_says_so() {
+    let mut it = Talks::new();
+    let begun = it.app.home.path().join("begun");
+    let waits = wait_until_exists("\"$0.never\"");
+    it.replaces_nook(&format!("echo > '{}'\n{waits}", begun.display()));
+    let (started, ()) = tokio::join!(it.try_start(), async {
+        until("the process runs", || begun.exists()).await;
+        it.stop_daemon().await;
+    });
+    assert_eq!(started.unwrap_err(), describe(&Error::daemon_stopping()));
+}
+
+/// Starts a process that leaves the groups of the program, and writes its ID to `left`.
+fn leaves_a_process() -> String {
+    format!(
         "perl -e 'use POSIX; setsid(); open(F, q(>), $ARGV[0]); print F $$; close F; \
              sleep 1 while kill 0, {}' \"$at/left\" &\n{}",
         std::process::id(),
         wait_until_written("\"$at/left\"")
-    );
-    run.does(&leaves).await;
+    )
+}
+
+#[tokio::test]
+async fn a_process_that_the_lead_leaves_is_named_and_goes_on() {
+    let it = Talks::new();
+    let (_, run) = it.start().await;
+    run.does(&leaves_a_process()).await;
     run.begins("exit");
     it.until_over().await;
     let left = fs::read_to_string(run.0.join("left")).unwrap();
@@ -531,6 +567,19 @@ async fn a_process_that_the_lead_leaves_is_named_and_goes_on() {
     );
     let left = Pid::from_raw(left.parse().unwrap()).unwrap();
     kill_process(left, Signal::KILL).expect("it goes on");
+}
+
+#[tokio::test]
+async fn a_daemon_that_stops_does_not_look_for_what_the_lead_leaves() {
+    let it = Talks::new();
+    let (_, run) = it.start().await;
+    run.does(&leaves_a_process()).await;
+    it.stop_daemon().await;
+    let left = fs::read_to_string(run.0.join("left")).unwrap();
+    let left = Pid::from_raw(left.parse().unwrap()).unwrap();
+    kill_process(left, Signal::KILL).expect("it goes on");
+    let ended = "The program of the lead ended with the daemon of Nook.";
+    assert_eq!(it.record().said, [ended]);
 }
 
 /// What becomes of the record if the program ended in these ways.

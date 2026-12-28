@@ -127,6 +127,19 @@ async fn a_job_whose_program_has_ended_with_the_daemon_is_stopped() {
 
 /// Nobody can tell yet whether it works, but there is no answer that could be missing.
 #[tokio::test]
+async fn a_lead_whose_project_is_there_and_whose_program_has_ended_is_not_unfinished() {
+    let it = Talks::new();
+    let (_, run) = it.start().await;
+    run.begins("exit");
+    it.until_over().await;
+    let scheduler = &it.app.scheduler;
+    assert!(scheduler.is_to_clear(&app(), &it.record()));
+    assert_eq!(scheduler.unfinished_leads(), []);
+    unregister(&it.app.nook, &app()).unwrap();
+    assert_eq!(scheduler.unfinished_leads(), [app()]);
+}
+
+#[tokio::test]
 async fn nothing_is_said_of_an_answer_if_there_was_no_message() {
     let it = Talks::new();
     it.start().await;

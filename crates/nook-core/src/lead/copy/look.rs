@@ -356,3 +356,6 @@ fn has_more(this: &Path, other: &Path, commits: &[&str], empty: Empty) -> Result
     }
     Ok(false)
 }
+
+#[cfg(test)]
+mod tests;

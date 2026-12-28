@@ -1,7 +1,7 @@
 //! Nothing that a person wrote may be lost here: `docs/terminal-ui/settings.md#the-old-place`.
 
 use std::fs::{self, Permissions};
-use std::os::unix::fs::{PermissionsExt as _, symlink};
+use std::os::unix::fs::{MetadataExt as _, PermissionsExt as _, symlink};
 use std::path::PathBuf;
 
 use nook_test_support::TempHome;
@@ -271,6 +271,8 @@ fn a_file_that_would_get_another_owner_or_group_is_refused() {
     let fixture = Fixture::new("[notify]\nsound = false\n", None);
     let found = || Found::at(OLD_FILE, fixture.path("nook.toml")).unwrap();
     let (user, group) = found().owner.unwrap();
+    let file = fs::metadata(fixture.path("nook.toml")).unwrap();
+    assert_eq!((user, group), (file.uid(), file.gid()));
     for owner in [(user + 1, group), (user, group + 1)] {
         let mut other = found();
         other.owner = Some(owner);

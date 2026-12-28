@@ -52,6 +52,8 @@ mod fix;
 mod follow;
 #[path = "../groups.rs"]
 mod groups;
+#[path = "../history.rs"]
+mod history;
 #[path = "../home_config.rs"]
 mod home_config;
 #[path = "../hook.rs"]

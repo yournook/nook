@@ -45,10 +45,11 @@ impl Undelivered {
         self.prompts.iter().filter(is_newer).map(String::as_str)
     }
 
-    /// The task is Running now, or the conversation of its agent is gone. So what starts next is
-    /// its agent, and no agent has got anything yet.
+    /// The task is Running now, or its last agent counts as one that got nothing. So what starts
+    /// next is an agent, and no agent has got anything yet.
     pub(crate) fn begin(&mut self) {
         self.told.clear();
+        self.has_started = false;
     }
 
     /// The text for the agent has each of the prompts for which `is_told` holds. That agent starts
@@ -70,6 +71,12 @@ impl Undelivered {
         if self.has_started {
             self.prompts.retain(|prompt| !self.told.contains(prompt));
         }
+    }
+
+    /// Those that the last agent got, the oldest first, as far as that is known by now. `None` if it
+    /// did not start or counts as one that got nothing.
+    pub(crate) fn got(&self) -> Option<&[String]> {
+        self.has_started.then_some(&self.told)
     }
 
     /// The oldest first.

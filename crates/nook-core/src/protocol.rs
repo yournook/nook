@@ -154,6 +154,7 @@ use crate::task::{Task, TaskId};
 use crate::task_text::{TaskText, Text, TextPiece};
 pub use crate::terminal::protocol::*;
 use crate::terminal::{Attachment, TerminalSize};
+use crate::timeline::Timeline;
 use crate::trial::Watched;
 pub use crate::trial::protocol::*;
 use crate::usage::{Usage, Watcher};
@@ -277,6 +278,12 @@ pub enum Request {
     },
     /// Lists the commits of a task. It answers [`Response::Commits`].
     ListCommits {
+        project: ProjectName,
+        task: TaskId,
+    },
+    /// Asks when and why a task stopped and started again. It answers
+    /// [`Response::TaskHistory`].
+    ShowHistory {
         project: ProjectName,
         task: TaskId,
     },
@@ -806,6 +813,7 @@ impl Request {
                 | Self::ReadText { .. }
                 | Self::CountOperations { .. }
                 | Self::ListCommits { .. }
+                | Self::ShowHistory { .. }
                 | Self::ListProjects { .. }
                 | Self::FindProject { .. }
                 | Self::ListAgents { .. }
@@ -959,6 +967,8 @@ pub enum Response {
         /// The oldest first. It is empty if the task has no commit to check yet.
         commits: Vec<TaskCommit>,
     },
+    /// The answer to [`Request::ShowHistory`].
+    TaskHistory(Timeline),
     TaskCleaned(Ended<Outcome>),
     OpenIssues(OpenIssues),
     Issue(NamedIssue),

@@ -83,6 +83,7 @@ mod stop;
 mod subscription;
 mod task_log;
 mod task_text;
+mod timeline;
 mod trial;
 mod unclear;
 mod update;

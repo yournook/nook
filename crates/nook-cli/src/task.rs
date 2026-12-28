@@ -4,6 +4,7 @@ pub mod behind;
 mod by_hand;
 pub mod change;
 pub mod fix;
+pub mod history;
 pub mod log;
 pub mod no_resume;
 pub mod prompt;
@@ -51,6 +52,7 @@ pub enum TaskCommand {
         /// The ID of the task.
         task_id: TaskId,
     },
+    History(history::HistoryArgs),
     Log(log::LogArgs),
     /// Print the last message of the agent of a task.
     ///
@@ -312,6 +314,7 @@ pub fn run(daemon: &Address, command: TaskCommand) -> anyhow::Result<()> {
     let project = here.name();
     match command {
         TaskCommand::Attach { task_id } => return session::attach(here, task_id),
+        TaskCommand::History(args) => return history::history(&mut here, &args),
         TaskCommand::Log(args) => return log::log(&mut here, args),
         TaskCommand::Message { task_id, run } => return message(&mut here, task_id, run),
         TaskCommand::Diff { task_id, stat } => return diff(&mut here, task_id, stat),

@@ -228,6 +228,9 @@ impl Engine {
             Request::ListCommits { project, task } => Response::Commits {
                 commits: s.commits(&project, task).await?,
             },
+            Request::ShowHistory { project, task } => {
+                Response::TaskHistory(s.timeline(&project, task).await?)
+            }
             Request::PlanBehind {
                 project,
                 task,

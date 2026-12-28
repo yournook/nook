@@ -64,10 +64,11 @@ impl Played {
         });
     }
 
-    /// Its screen rests although nobody has broken its turn off, as while it asks for a permission.
-    pub(super) fn asks(&self) {
+    /// It has asked for a permission for this `time`, and its screen rests.
+    pub(super) fn has_asked(&self, time: Duration) {
         self.terminal.watch.in_session(|session, now| {
-            *session = Session::new(now - Duration::from_mins(1), false);
+            *session = Session::new(now - time - Duration::from_mins(1), false);
+            session.asks(now - time);
         });
     }
 

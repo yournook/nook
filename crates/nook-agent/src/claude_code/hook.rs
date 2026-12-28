@@ -58,6 +58,13 @@ const MESSAGE_LIMIT: usize = 128 * 1024;
 /// The events that only tell Nook something. The agent goes on if their hook fails.
 const REPORTS: [&str; 3] = ["SessionStart", "PostToolUse", "PostToolUseFailure"];
 
+/// Another one, which only a lead has.
+const NOTIFICATION: &str = "Notification";
+
+/// The type of the notification that Claude Code waits for a permission in the middle of a turn. It
+/// comes some seconds after the question. Of no other type it is proven that it means that.
+const NEEDS_ANSWER: &str = "permission_prompt";
+
 /// Starts Claude Code with the hook in its settings, and with the sandbox if there is one.
 /// They are in a file, because the arguments are recorded and other users can list them, and
 /// the settings of the user can have secrets in them.
@@ -122,7 +129,7 @@ fn read_settings(own: &str, worktree: &Path) -> Result<Map<String, Value>, Strin
 }
 
 /// Adds the hooks to those that `settings` has already. There is one for the end only if Nook
-/// wants to be asked then, and one for the messages of a person only for a lead.
+/// wants to be asked then, and those for messages and notifications of a person only for a lead.
 fn add_hooks(settings: &mut Map<String, Value>, context: &StartContext<'_>) -> Result<(), String> {
     let nook = context.nook;
     let limited = |command: String, limit: Duration| {
@@ -138,7 +145,9 @@ fn add_hooks(settings: &mut Map<String, Value>, context: &StartContext<'_>) -> R
     // Otherwise the operation goes on if nook is missing, crashes, or hangs.
     ask["onFailure"] = "block".into();
     let ask = json!({ "matcher": "*", "hooks": [ask] });
-    let reports = REPORTS.map(|event| (event, json!({ "hooks": [report] })));
+    let reports = REPORTS.into_iter();
+    let reports = reports.chain(context.is_lead.then_some(NOTIFICATION));
+    let reports = reports.map(|event| (event, json!({ "hooks": [report] })));
     let mut asks = vec![("PreToolUse", ask)];
     if let Some(limit) = context.before_end {
         let command = end_hook_command(nook, &ClaudeCode, limit)?;
@@ -185,6 +194,11 @@ enum HookEvent {
     PostToolUseFailure {
         tool_use_id: String,
     },
+    Notification {
+        /// What is no text counts as unknown.
+        #[serde(default)]
+        notification_type: Value,
+    },
     /// The agent itself is about to end. A subagent has another event.
     Stop {
         /// What is no text counts as missing, so that the agent is still sent back.
@@ -214,6 +228,9 @@ fn read(input: &[u8]) -> Result<Message, String> {
         },
         HookEvent::PostToolUse { tool_use_id } => ended(tool_use_id, OperationEnd::Succeeded),
         HookEvent::PostToolUseFailure { tool_use_id } => ended(tool_use_id, OperationEnd::Failed),
+        HookEvent::Notification { notification_type } => Said::Notifies {
+            needs_answer: notification_type == NEEDS_ANSWER,
+        },
         HookEvent::Stop {
             last_assistant_message: message,
         } => Said::Ends {

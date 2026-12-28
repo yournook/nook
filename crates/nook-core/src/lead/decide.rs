@@ -79,12 +79,12 @@ pub(crate) fn next_number(last: u32, free: u32) -> u32 {
     free.max(last + 1)
 }
 
+/// How long a question of the lead keeps its program from being ended. Nobody tells for sure that a
+/// question is over, and one that only seems to be open must not hold up an update for ever.
+const QUESTION_LIMIT: Duration = Duration::from_hours(1);
+
 /// What tells what the program of a lead does.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[expect(
-    clippy::struct_excessive_bools,
-    reason = "each is a sign of its own, and all of them together tell"
-)]
 pub(crate) struct Signs {
     /// Whether it has said anything through its hook.
     pub(crate) is_heard: bool,
@@ -92,8 +92,9 @@ pub(crate) struct Signs {
     pub(crate) in_turn: bool,
     /// Whether its screen rests, as that of one that waits for the user.
     pub(crate) rests: bool,
-    /// Whether the person has broken off the turn.
-    pub(crate) is_broken_off: bool,
+    /// For how long it has needed the answer to a question, if its hook said that it does and nothing
+    /// has shown since that this is over.
+    pub(crate) asks_for: Option<Duration>,
 }
 
 /// What the program of a lead does.
@@ -102,24 +103,35 @@ pub(crate) enum Does {
     /// It is done, and waits for the next message.
     Waits,
     /// It is in the middle of an answer and needs the person for that, such as for a permission.
-    Asks,
+    Asks {
+        /// Whether it has done so for [`QUESTION_LIMIT`].
+        is_long: bool,
+    },
     Works,
 }
 
+impl Does {
+    /// Whether it is in the middle of an answer for which its program has to go on.
+    pub(crate) fn holds_up(self) -> bool {
+        matches!(self, Self::Works | Self::Asks { is_long: false })
+    }
+}
+
 /// What the program of a lead does, as far as the `signs` tell. Its hook says nothing of a turn that
-/// the person breaks off, nor of a question in one, and the screen rests after both. But Nook sees
-/// the key that breaks it off. Of a program that was never heard, only the screen tells.
+/// the person breaks off or that fails, so a screen that rests means that it is over. Of a program
+/// that was never heard, only the screen tells.
 pub(crate) fn does(signs: Signs) -> Does {
     let Signs {
         is_heard,
         in_turn,
         rests,
-        is_broken_off,
+        asks_for,
     } = signs;
-    if !rests && (in_turn || !is_heard) {
+    if let Some(time) = asks_for {
+        let is_long = time >= QUESTION_LIMIT;
+        Does::Asks { is_long }
+    } else if !rests && (in_turn || !is_heard) {
         Does::Works
-    } else if rests && in_turn && !is_broken_off {
-        Does::Asks
     } else {
         Does::Waits
     }
@@ -130,7 +142,7 @@ pub(crate) fn does(signs: Signs) -> Does {
 pub(crate) fn state(does: Does, is_answered: bool) -> LeadState {
     match (does, is_answered) {
         (Does::Works, _) => LeadState::Working,
-        (Does::Asks, _) => LeadState::Asking,
+        (Does::Asks { .. }, _) => LeadState::Asking,
         (Does::Waits, true) => LeadState::Answered,
         (Does::Waits, false) => LeadState::Waiting,
     }
@@ -139,7 +151,7 @@ pub(crate) fn state(does: Does, is_answered: bool) -> LeadState {
 /// Whether a program with this number of `clients` ends now because nobody is there. The last one
 /// left it `since`, and it goes on for `limit` without one.
 pub(crate) fn is_idle(clients: usize, does: Does, since: Duration, limit: Duration) -> bool {
-    clients == 0 && does == Does::Waits && since >= limit
+    clients == 0 && !does.holds_up() && since >= limit
 }
 
 /// How the program of a lead ended.

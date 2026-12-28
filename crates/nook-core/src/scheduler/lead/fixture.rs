@@ -209,12 +209,17 @@ impl Talks {
         });
     }
 
-    /// The screen of the program rests although nobody has broken its turn off, as while it asks for
-    /// a permission.
-    pub(super) fn asks(&self) {
-        self.program().terminal.watch.in_session(|session, now| {
-            *session = Session::new(now - Duration::from_mins(1), false);
-        });
+    /// The hook of `run` says that it needs the answer to a question.
+    pub(super) async fn asks(&self, run: &Run) {
+        let question = Said::Notifies { needs_answer: true };
+        let answer = self.hears(run, question).await.unwrap();
+        assert_eq!(answer, Response::OperationAnswered(Answer::Allow));
+    }
+
+    /// The question of the program has been open for this `time`.
+    pub(super) fn has_asked(&self, time: Duration) {
+        let watch = &self.program().terminal.watch;
+        watch.in_session(|session, now| session.asks(now - time));
     }
 
     /// The person sends a message on the terminal, as Nook sees it there.

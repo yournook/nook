@@ -136,6 +136,20 @@ fn only_a_lead_asks_with_each_message_and_no_failure_keeps_the_message() {
 }
 
 #[test]
+fn only_a_lead_tells_of_its_notifications() {
+    let programs = Programs::new("notifies");
+    let own = json!({ "hooks": { "Notification": [1] } });
+    let hooks = |is_lead| {
+        let mut settings = programs.started(&own, is_lead).unwrap().1;
+        settings["hooks"]["Notification"].take()
+    };
+    assert_eq!(hooks(false), json!([1]));
+    let command = "'/nook' hook claude-code";
+    let hook = json!({ "type": "command", "command": command, "timeout": 10 });
+    assert_eq!(hooks(true), json!([1, { "hooks": [hook] }]));
+}
+
+#[test]
 fn what_a_lead_is_told_goes_next_to_the_message_with_code_0() {
     let text = "You read \"app\".\nIt is old.";
     let Told {

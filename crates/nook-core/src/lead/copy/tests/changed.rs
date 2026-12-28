@@ -471,6 +471,7 @@ fn a_directory_of_the_person_is_never_changed_through_a_link() {
                 change: 3,
                 found: Found::Paths(vec!["src".to_owned()]),
                 to: Some(lead.one.clone()),
+                stuck: None,
             });
         },
     ];

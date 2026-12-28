@@ -137,6 +137,10 @@ pub(super) enum State {
         found: Found,
         /// The commit that it gets then, if one is known.
         to: Option<String>,
+        /// Why something in it cannot be moved by itself, a sentence. The directory of the copy is
+        /// moved with all that is left in it then.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        stuck: Option<String>,
     },
 }
 

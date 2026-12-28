@@ -19,12 +19,14 @@ It shows the terminal of the lead, like [a conversation about a task](terminal-u
 ## Leaving and coming back
 
 - **`ctrl+g q` leaves the lead,** and it goes on. `nook lead` comes back to the same screen, also from another terminal. Several terminals can show it at the same time.
-- **Its program ends 10 minutes after the last terminal left it,** but never in the middle of an answer. The next talk starts it again and goes on in the same conversation. If that is not possible, a new conversation begins, and Nook says why.
-- **If the lead asks you something in the middle of an answer,** such as for a permission, `nook lead status` says `needs you`. The lead then waits for you as long as it takes. It can say the same until your next message if an answer has failed, for example at a usage limit, if you answered such a question with no, or if you pressed Esc right after you had sent a message. Nook cannot tell these apart. If the lead asks nothing, press Esc there, and it counts as done.
-- **If you update Nook, the new version starts only once the lead is done,** as with a task that runs. A lead that needs you holds that up too. Answer it, or break the answer off with Esc. If the commands already have the new version and cannot reach the lead, `nook daemon stop` ends it, together with the tasks that run.
+- **Its program ends 10 minutes after the last terminal left it,** but not while it works on an answer. The next talk starts it again and goes on in the same conversation. If that is not possible, a new conversation begins, and Nook says why.
+- **If the lead asks you for a permission in the middle of an answer,** `nook lead status` says `needs you`, some seconds after the question is on the screen. Claude Code tells Nook of it. The question counts as open until you press Enter, Esc, or `ctrl+c`, or the lead goes on.
+- **A question for a permission keeps the program for one hour.** Nook cannot always see that a question is over, for example if you say no with a number key. So after that hour the program can end like that of a lead that is done. The question is lost then, and the next talk goes on in the same conversation.
+- **Any other lead whose screen rests counts as done.** So does one whose answer has failed, for example at a usage limit, one that lets you choose from several answers, and one that still asks for a permission while something else that it does at the same time has gone on.
+- **If you update Nook, the new version starts only once the lead is done,** as with a task that runs. A lead that asks for a permission holds that up too, for one hour at most. Answer it, or break the answer off with Esc. If the commands already have the new version and cannot reach the lead, `nook daemon stop` ends it, together with the tasks that run.
 - **If the daemon stops or is killed,** the program of the lead ends too. The next talk goes on in the same conversation. Nook says that the program ended. An answer that was not complete is lost, and after a kill Nook cannot tell whether there was one. What the lead had changed is kept as below.
 
-If Nook cannot stop a program of the lead that is over for it, the next talk is refused, and so are `nook lead clear` and the removal of the project. The error names its process group, so that you can end it yourself.
+If Nook could not stop a program of the lead, `nook lead status` and the end of `nook lead` say that it may still run, until it has ended. The next talk, `nook lead clear`, and the removal of the project try again to stop it, and are refused if that fails. The error names its process group, so that you can end it yourself.
 
 ## Which agent it is
 
@@ -34,9 +36,10 @@ Claude Code asks once whether you trust the folder when you talk with the lead f
 
 The lead has the [sandbox](terminal-ui/agents.md#the-sandbox) of Claude Code, also if the agent has no `sandbox = true`. On Linux, that needs `bwrap` and `socat`.
 
-- **Its commands can write nowhere,** not even into the temporary directory. That holds whatever `sandbox_write`, `--add-dir`, or your own settings open. A command that needs to write a file, such as a build, fails.
+- **Its commands can write nowhere,** not even into the temporary directory. That holds whatever `sandbox_write`, `--add-dir`, or a rule for `Edit` in your settings open. The next points name what does not hold to that. A command that needs to write a file, such as a build, fails.
 - `sandbox_hosts` and `sandbox_localhost` are open for it as for tasks.
-- **Your own settings files of Claude Code can open more.** Claude Code adds their lists to those of Nook. So commands in `sandbox.excludedCommands` run outside of the sandbox and can write, and hosts in `sandbox.network.allowedDomains` and sockets in `allowUnixSockets` are open. So is every socket with `allowAllUnixSockets`.
+- **The settings files of Claude Code can open more: your own, and the `.claude/settings.json` that is committed in the repository.** The copy has that file too. Claude Code adds the lists of both to those of Nook. So commands in `sandbox.excludedCommands` run outside of the sandbox and can write, and hosts in `sandbox.network.allowedDomains` and sockets in `allowUnixSockets` are open. So is every socket with `allowAllUnixSockets`. Claude Code asks you before it runs an excluded command, unless a rule in one of these files allows it.
+- **The hooks in these files run outside of the sandbox,** as in your own sessions of Claude Code. So look at the `.claude/settings.json` of a repository that you do not know before you talk with its lead.
 
 ## What it reads
 
@@ -68,9 +71,13 @@ That directory has everything that was in the copy then. To use a change, take i
 
 Claude Code itself can write in the copy too, for example into `.claude/settings.local.json` if you let it remember a permission for the project. Nook takes that away like any other change, so Claude Code asks again. Put a permission that has to stay into your own `~/.claude/settings.json`.
 
-If Nook cannot keep a change, for example because the disk is full, it leaves the copy as it is and the lead does not go on until that works.
+**Something that ran as another user can leave a directory that Nook cannot open or move,** for example a `docker` command. Nook keeps the change all the same, and says below it what it could not look at or rename. Git can find a repository there, so do not run Git in it before you have looked. If something cannot be moved by itself, Nook moves the rest of the copy as a whole into a directory `copy` in the change. If the copy itself is of another user by then, it becomes `~/.nook/leads/<project>/copy.kept` instead. A program of the lead that worked in it ends then, and the next talk goes on in the same conversation.
 
-**If your settings turn off all hooks of Claude Code,** Nook hears nothing from the lead. It says so, brings the copy up to date only when the program starts, and finds a change only when the program has ended.
+If Nook cannot keep a change at all, for example because the disk is full, it leaves the copy as it is and the lead does not go on until that works.
+
+If a new conversation begins because the last one could not go on, Nook says where the changes of that one are. The new one does not get them.
+
+**If the settings turn off all hooks of Claude Code,** Nook hears nothing from the lead. It says so, brings the copy up to date only when the program starts, and finds a change only when the program has ended.
 
 ## Earlier conversations
 
@@ -84,4 +91,4 @@ Nothing of a conversation comes into the next one, or into that of another proje
 - **The agent has no `interactive_args`.** [Talking with an agent](terminal-ui/agents.md) needs them, and the error says what to add.
 - **An agent calls it.** Only a person can use these commands, so an agent of a task cannot read what you said to the lead with them.
 
-Nook does not remove a project while its lead works or asks you something. Wait for the answer, answer it, or clear the conversation.
+Nook does not remove a project while its lead works, nor in the first hour of a question for a permission. Wait for the answer, answer it, or clear the conversation.

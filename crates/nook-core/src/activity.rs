@@ -34,9 +34,11 @@ const FAREWELLS: [&[u8]; 4] = [b"/exit", b"/quit", b"exit", b"quit"];
 const ENTER: u8 = b'\r';
 const ESCAPE: u8 = 0x1b;
 
-/// The keys that break off what an agent does, Esc and ctrl+c, also as a terminal sends them that
-/// tells an agent of every key.
-const BREAKS: [&[u8]; 4] = [b"\x1b", b"\x03", b"\x1b[27u", b"\x1b[99;5u"];
+/// What ctrl+c sends.
+const CTRL_C: u8 = 0x03;
+
+/// How a pasted text begins and ends.
+const PASTE: [&[u8]; 2] = [b"\x1b[200~", b"\x1b[201~"];
 
 /// What the agent or the gate that runs is doing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -169,9 +171,9 @@ pub(crate) struct Session {
     /// Whether the agent waited when the user pressed Enter last, which wakes it, and sent a message
     /// with that.
     waited: bool,
-    /// Whether the user has broken off what the agent did, and it has not said since that it goes on.
-    /// Enter alone says nothing of that, because it can send an empty message.
-    is_broken_off: bool,
+    /// Since when the agent needs the answer to a question, if it has said so and nothing has shown
+    /// since that this is over.
+    asks_since: Option<SystemTime>,
 }
 
 impl Session {
@@ -182,18 +184,33 @@ impl Session {
             last_output: None,
             typed: Typed::default(),
             waited: false,
-            is_broken_off: false,
+            asks_since: None,
         }
     }
 
-    /// Whether the user has broken off the turn of the agent, as far as the keys tell.
-    pub(crate) fn is_broken_off(&self) -> bool {
-        self.is_broken_off
+    /// Takes in that the agent has said that it needs the answer to a question.
+    pub(crate) fn asks(&mut self, now: SystemTime) {
+        self.asks_since = Some(now);
     }
 
-    /// Takes in that the agent has said itself that it goes on with a turn.
+    /// Takes in that the agent has said something else, so that it is past its question.
     pub(crate) fn goes_on(&mut self) {
-        self.is_broken_off = false;
+        self.asks_since = None;
+    }
+
+    /// Takes in that the agent has said that it just got a message. Some terminals send Enter as
+    /// something else, so this can be the first sign that it works. If the user has broken that off
+    /// by now, it waits as soon as it is quiet.
+    pub(crate) fn got_message(&mut self, now: SystemTime) {
+        self.goes_on();
+        self.waiting.told(now, false);
+    }
+
+    /// For how long the agent has needed the answer to a question, if it does.
+    pub(crate) fn asks_for(&self, now: SystemTime) -> Option<Duration> {
+        let since = self.asks_since?;
+        // The clock can have been set back.
+        Some(now.duration_since(since).unwrap_or_default())
     }
 
     pub(crate) fn activity(&self, now: SystemTime) -> Activity {
@@ -218,7 +235,9 @@ impl Session {
 
     pub(crate) fn printed(&mut self, now: SystemTime) {
         self.last_output = Some(now);
-        self.waiting.printed(now);
+        if self.waiting.printed(now) {
+            self.asks_since = None;
+        }
     }
 
     pub(crate) fn resized(&mut self, now: SystemTime) {
@@ -233,9 +252,11 @@ impl Session {
             // The answer to a dialog wakes it too, but it goes on with the message before then.
             self.waited = is_message && self.waiting.waits(now);
             self.waiting.told(now, is_message);
-        } else if BREAKS.contains(&bytes) {
-            self.is_broken_off = true;
+            // It answers a question too. An agent says nothing after a no.
+            self.asks_since = None;
+        } else if breaks_off(bytes) {
             self.waiting.broken_off(now);
+            self.asks_since = None;
         } else {
             self.waiting.stirred(now);
         }
@@ -273,7 +294,6 @@ impl Typed {
 
     /// Takes in one key, and returns whether it sent a message.
     fn press(&mut self, byte: u8) -> bool {
-        const CTRL_C: u8 = 0x03;
         const CTRL_U: u8 = 0x15;
         const BACKSPACE: u8 = 0x7f;
         match byte {
@@ -288,6 +308,70 @@ impl Typed {
         }
         false
     }
+}
+
+/// Whether one of the keys in `bytes` breaks off what an agent does: Esc or ctrl+c, also as a terminal
+/// sends them that tells an agent of every key.
+fn breaks_off(mut bytes: &[u8]) -> bool {
+    if is_from_terminal(bytes) {
+        return false;
+    }
+    while let Some((&first, rest)) = bytes.split_first() {
+        bytes = match (first, rest) {
+            (CTRL_C, _) | (ESCAPE, [] | [ESCAPE]) => return true,
+            _ if bytes.starts_with(PASTE[0]) => {
+                let end = bytes.windows(PASTE[1].len()).position(|it| it == PASTE[1]);
+                end.map_or(&[], |end| &bytes[end + PASTE[1].len()..])
+            }
+            (ESCAPE, [b'[', sequence @ ..]) => {
+                let end = sequence
+                    .iter()
+                    .position(|byte| (0x40..=0x7e).contains(byte));
+                let Some(end) = end else { return false };
+                let parameters = &sequence[..end];
+                let is_it = match sequence[end] {
+                    b'u' => is_break(parameters),
+                    // Of xterm: `CSI 27 ; <modifiers> ; <key> ~`.
+                    b'~' => match *parameters.split(|&byte| byte == b';').collect::<Vec<_>>() {
+                        [b"27", modifiers, key] => is_break(&[key, b";", modifiers].concat()),
+                        _ => false,
+                    },
+                    _ => false,
+                };
+                if is_it {
+                    return true;
+                }
+                &sequence[end + 1..]
+            }
+            // With alt, as the arrow in `ESC ESC [ A`.
+            (ESCAPE, [ESCAPE, b'[' | b'O', ..]) => rest,
+            (ESCAPE, [ESCAPE, ..]) => return true,
+            (ESCAPE, [b'O', _, rest @ ..] | [_, rest @ ..]) => rest,
+            _ => rest,
+        };
+    }
+    false
+}
+
+/// Whether the key with these `parameters` in the kitty keyboard protocol is Esc or ctrl+c and is
+/// pressed. They are `<key>:<others>;<modifiers>:<event>;<text>`.
+fn is_break(parameters: &[u8]) -> bool {
+    const CTRL: u32 = 4;
+    /// Caps lock and num lock, which can be on with every key.
+    const LOCKS: u32 = 64 | 128;
+    const RELEASED: u32 = 3;
+    let mut parts = parameters.split(|&byte| byte == b';').map(|part| {
+        let numbers = part.split(|&byte| byte == b':');
+        numbers.map(|it| str::from_utf8(it).ok()?.parse::<u32>().ok())
+    });
+    let key = parts.next().and_then(|mut part| part.next()).flatten();
+    let (mut modifiers, mut event) = (None, None);
+    if let Some(mut part) = parts.next() {
+        modifiers = part.next().flatten();
+        event = part.next().flatten();
+    }
+    let held = modifiers.unwrap_or(1).saturating_sub(1) & !LOCKS;
+    [(Some(27), 0), (Some(99), CTRL)].contains(&(key, held)) && event != Some(RELEASED)
 }
 
 /// Whether a terminal sends `bytes` on its own: that it has the focus, what the mouse

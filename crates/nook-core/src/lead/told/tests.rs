@@ -17,6 +17,7 @@ fn change(number: u32, paths: &[&str]) -> Change {
         paths: paths.iter().map(|&path| path.to_owned()).collect(),
         not_compared: None,
         repositories: vec![],
+        problems: vec![],
         files: format!("/kept/{number}").into(),
     }
 }

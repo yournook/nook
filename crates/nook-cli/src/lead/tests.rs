@@ -24,6 +24,7 @@ fn lead() -> Lead {
         branch: "main".to_owned(),
         commit: Some("0123456789abcdef".to_owned()),
         is_running: true,
+        still_runs: None,
         said: Vec::new(),
         changes: Vec::new(),
     }
@@ -36,6 +37,7 @@ fn change(number: u32) -> LeadChange {
         more_paths: 0,
         not_compared: None,
         repositories: Vec::new(),
+        problems: Vec::new(),
         files: PathBuf::from(format!("/kept/{number}")),
     }
 }
@@ -91,6 +93,10 @@ fn after_a_session_the_user_reads_how_the_lead_is_now() {
         is_running: false,
         ..lead()
     };
+    let left = || Lead {
+        still_runs: Some("its process group 7 may still run".to_owned()),
+        ..ended()
+    };
     let other = Lead {
         conversation: 3,
         ..lead()
@@ -118,6 +124,13 @@ fn after_a_session_the_user_reads_how_the_lead_is_now() {
             Ok(Some(ended())),
             "the session has ended; the program of the lead of app has ended, and `nook lead` \
              starts it again\n",
+        ),
+        (
+            false,
+            Ok(Some(left())),
+            "the session has ended\nNook could not stop the program of the lead, and its process \
+             group 7 may still run; `nook lead` tries that again, and starts the lead only once it \
+             is over\n",
         ),
         (
             false,
@@ -204,6 +217,19 @@ fn a_change_says_what_is_known_of_it_and_where_it_is_kept() {
          its index is broken; it is kept in /kept/1 on build, and Git does not see .git.kept, \
          a/.git.kept there\n"
     );
+    let closed = LeadChange {
+        problems: vec!["It is\u{1b} closed.".to_owned(), "So is this.".to_owned()],
+        ..change(1)
+    };
+    let text = Shown::new(&here, "app").change(&closed);
+    let lines: Vec<_> = text.lines().collect();
+    assert_eq!(lines.len(), 3, "{text}");
+    assert!(
+        lines[1].starts_with("It is") && lines[1].ends_with(" closed."),
+        "{text}"
+    );
+    assert!(!text.contains('\u{1b}'), "{text:?}");
+    assert_eq!(lines[2], "So is this.");
 }
 
 #[test]
@@ -301,6 +327,19 @@ fn the_status_has_a_line_for_each_lead_and_what_it_said_below() {
     }
     assert!(lines[0].contains(" waiting "), "{text}");
     assert!(lines[3].contains(" unknown "), "{text}");
+
+    let left = LeadStatus {
+        lead: Some(Lead {
+            is_running: false,
+            still_runs: Some("its process group 7 may still run".to_owned()),
+            ..lead()
+        }),
+        ..status()
+    };
+    let text = shown.status(&[left]);
+    let says = "\n  Nook could not stop the program of the lead, and its process group 7 may still \
+                run; ";
+    assert!(text.contains(says), "{text}");
 }
 
 #[test]
@@ -308,6 +347,7 @@ fn the_json_has_every_field_of_a_lead() {
     let talked = LeadStatus {
         state: Some(LeadState::Answered),
         lead: Some(Lead {
+            still_runs: Some("7 may still run".to_owned()),
             said: vec!["it said".to_owned()],
             changes: vec![change(1)],
             ..lead()
@@ -335,17 +375,18 @@ fn the_json_has_every_field_of_a_lead() {
             {
                 "lead": "app", "label": "my app", "kind": "project", "state": "answered",
                 "reads": ["app"], "conversation": 2, "agent": "claude", "branch": "main",
-                "commit": "0123456789abcdef", "is_running": true, "said": ["it said"],
+                "commit": "0123456789abcdef", "is_running": true,
+                "still_runs": "7 may still run", "said": ["it said"],
                 "changes": [{
                     "number": 1, "paths": ["file1"], "more_paths": 0, "not_compared": null,
-                    "repositories": [], "files": "/kept/1",
+                    "repositories": [], "problems": [], "files": "/kept/1",
                 }],
                 "cleared": [1], "error": null,
             },
             {
                 "lead": "app", "label": "my app", "kind": "project", "state": null,
                 "reads": ["app"], "conversation": null, "agent": null, "branch": null,
-                "commit": null, "is_running": false, "said": [], "changes": [], "cleared": [],
+                "commit": null, "is_running": false, "still_runs": null, "said": [], "changes": [], "cleared": [],
                 "error": "its record is broken",
             },
         ]})

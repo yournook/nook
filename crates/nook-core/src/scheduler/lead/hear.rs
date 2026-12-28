@@ -61,7 +61,7 @@ impl Scheduler {
                 }
                 return Ok(Response::OperationAnswered(Answer::Allow));
             }
-            Said::Asks { .. } | Said::Started | Said::Ended { .. } => {}
+            Said::Asks { .. } | Said::Started | Said::Notifies { .. } | Said::Ended { .. } => {}
         }
         if heard.is_news {
             // The program does not wait for that.
@@ -208,10 +208,10 @@ impl Scheduler {
             record.say(sentence);
         }
         record.write(&self.0.nook.lead_record(project))?;
-        if settled.was_deleted {
-            return Err(Error::other("somebody deleted the copy in which it worked"));
+        match settled.replaced {
+            Some(why) => Err(Error::other(why)),
+            None => Ok(()),
         }
-        Ok(())
     }
 }
 

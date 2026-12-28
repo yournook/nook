@@ -245,6 +245,7 @@ fn while_a_change_was_moved() {
             change: 4,
             found: Found::Paths(paths.to_vec()),
             to: Some(fixture.one.clone()),
+            stuck: None,
         });
         let files = fixture.of_lead("conversations/7/changes/4/files");
         if !names.is_empty() {
@@ -278,6 +279,7 @@ fn after_a_change_was_compared_and_before_it_was_written_down() {
             commits: vec![fixture.one.clone()],
         },
         to: Some(fixture.one.clone()),
+        stuck: None,
     });
     let change = fixture.of_lead("conversations/1/changes/1");
     fs::create_dir_all(change.join("change.json/in the way")).unwrap();
@@ -303,6 +305,7 @@ fn what_was_moved_is_not_replaced_by_what_came_after_it() {
         change: 1,
         found: Found::Paths(vec!["notes".to_owned()]),
         to: Some(fixture.one.clone()),
+        stuck: None,
     });
     let files = fixture.of_lead("conversations/1/changes/1/files");
     for (name, text) in [("notes", "first\n"), ("notes.2", "second\n")] {
@@ -332,6 +335,7 @@ fn after_only_files_of_nook_were_found_and_before_they_were_deleted() {
             commits: vec![fixture.one.clone()],
         },
         to: Some(fixture.one.clone()),
+        stuck: None,
     });
     let changes = fixture.of_lead("conversations/1/changes");
     fs::create_dir_all(changes.join("1/files")).unwrap();
@@ -383,6 +387,7 @@ fn while_files_of_nook_were_put_away() {
                     commits: vec![fixture.two.clone(), fixture.one.clone()],
                 },
                 to: Some(fixture.one.clone()),
+                stuck: None,
             });
             let settled = fixture.settle(None).unwrap();
             fixture.assert_at(&fixture.one);

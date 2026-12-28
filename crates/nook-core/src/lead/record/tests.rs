@@ -22,6 +22,7 @@ fn a_record_says_whether_something_went_on_and_whether_anything_is_left() {
         change: 1,
         found: Found::Paths(vec![]),
         to: None,
+        stuck: None,
     };
     let leader = Leader {
         pgid: 7,

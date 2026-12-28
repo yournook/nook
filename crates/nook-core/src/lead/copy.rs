@@ -36,6 +36,7 @@ mod hidden;
 mod kept;
 mod look;
 
+use std::ffi::CStr;
 use std::path::{Path, PathBuf};
 
 use rustix::fs::{CWD, Mode, openat, renameat};
@@ -45,7 +46,7 @@ use self::git::{CopyGit, Source};
 pub(crate) use self::kept::Change;
 use self::kept::FILES;
 use super::record::{Found, Record, State};
-use crate::delete::{NO_LINK, remove_all};
+use crate::delete::{NO_LINK, make_writable, remove_all};
 use crate::environment::Environment;
 use crate::error::describe;
 use crate::paths::NookDir;
@@ -53,6 +54,15 @@ use crate::project::ProjectName;
 use crate::task_git::file_error;
 use crate::worktree::is_gone;
 use crate::{Error, private};
+
+/// The name of the directory of the copy in a change, if it was moved as a whole.
+const WHOLE: &CStr = c"copy";
+
+/// Its name in the directory of the lead, if it could not be moved into the change.
+const ASIDE: &CStr = c"copy.kept";
+
+/// How a person is told that, before the path.
+const NOT_THERE: &str = " It could not be moved there, so it is in";
 
 /// The private copy of the lead of `project`.
 #[derive(Debug, Clone, Copy)]
@@ -74,9 +84,9 @@ pub(crate) struct Settled {
     pub(crate) said: Vec<String>,
     /// Why the copy does not have the commit that it was to get, a sentence.
     pub(crate) behind: Option<String>,
-    /// Whether somebody had deleted the directory of the copy. The one that is there now is another
-    /// one, so a program that worked in it cannot go on.
-    pub(crate) was_deleted: bool,
+    /// Why the directory of the copy is another one now, if it is. A program that worked in the one
+    /// before cannot go on.
+    pub(crate) replaced: Option<&'static str>,
 }
 
 /// What [`PrivateCopy::clear`] leaves of the copy.
@@ -175,20 +185,26 @@ impl PrivateCopy<'_> {
         }
     }
 
-    /// Takes what the lead has changed out of the copy, once no program of it runs. Unless there is
-    /// nothing, the copy is empty then, and the next [`settle`](Self::settle) makes it again. This
-    /// needs no repository, because that can be gone.
+    /// Takes what the lead has changed out of the copy, once no program of it runs, and returns that.
+    /// Unless there is nothing, the copy is empty then, and the next [`settle`](Self::settle) makes it
+    /// again. This needs no repository, because that can be gone.
     ///
     /// # Errors
     ///
     /// Fails if a change could not be kept. The next call goes on with it.
-    pub(crate) fn take_out(&self, record: &mut Record, conversation: u32) -> Result<(), Error> {
-        if record.copy.is_some() {
+    pub(crate) fn take_out(
+        &self,
+        record: &mut Record,
+        conversation: u32,
+    ) -> Result<Vec<Change>, Error> {
+        let mut settled = Settled::default();
+        // Without a record of it, it is there if somebody has moved the record away.
+        if record.copy.is_some() || is_gone(&self.copy()) != Ok(true) {
             let git = self.git()?;
             // If the copy is gone, whoever makes it again says so.
-            self.clear(&git, record, conversation, &mut Settled::default())?;
+            self.clear(&git, record, conversation, &mut settled)?;
         }
-        Ok(())
+        Ok(settled.caught)
     }
 
     /// Deletes the copy, after it has taken out what the lead has changed, and returns that. The
@@ -212,6 +228,10 @@ impl PrivateCopy<'_> {
         if let Cleared::Clean(to) = self.clear(&git, record, conversation, &mut settled)? {
             // Else the next look would take what is deleted by then for a change.
             self.note(record, Some(State::Making { to, from: None }))?;
+        }
+        if remove_all(&self.copy()).is_err() {
+            // Something in it can be of another user, and is kept then.
+            self.clear(&git, record, conversation, &mut settled)?;
         }
         // The Git directory comes last, because it tells what is Nook's in the rest.
         for dir in [&self.copy(), &git.scratch, &git.dir] {
@@ -275,6 +295,9 @@ impl PrivateCopy<'_> {
         settled: &mut Settled,
     ) -> Result<Cleared, Error> {
         let path = self.copy();
+        // The lead can have closed it, so that nothing in it can be moved. This does nothing to a link,
+        // and whoever needs it finds out if it does not work.
+        let _ = make_writable(CWD, &path);
         let copy = dirs::open(&path)?;
         let is_empty = match &copy {
             Some(copy) => dirs::is_empty(copy).map_err(|error| file_error(&path, &error.into()))?,
@@ -287,7 +310,9 @@ impl PrivateCopy<'_> {
             Some(State::At { commit, .. }) if is_empty => {
                 let said = "The copy that the lead reads was gone, so Nook made it again.";
                 settled.said.push(said.to_owned());
-                settled.was_deleted = copy.is_none();
+                if copy.is_none() {
+                    settled.replaced = Some("somebody deleted the copy in which it worked");
+                }
                 return Ok(Cleared::Empty(Some(commit)));
             }
             None => {
@@ -314,6 +339,7 @@ impl PrivateCopy<'_> {
             change,
             found,
             to,
+            stuck: None,
         };
         self.note(record, Some(moving))?;
         self.move_out(git, record, settled)
@@ -331,6 +357,7 @@ impl PrivateCopy<'_> {
             change: number,
             found,
             to,
+            stuck: _,
         }) = record.copy.clone()
         else {
             unreachable!("the caller has seen or written it");
@@ -338,21 +365,16 @@ impl PrivateCopy<'_> {
         let changes = self.nook.lead_changes(self.project, conversation);
         let dir = changes.join(number.to_string());
         let files = dir.join(FILES);
-        let opened = dirs::open_below(&self.nook.lead(self.project), &files)?;
-        let copy = self.copy();
-        if let Some(from) = dirs::open(&copy)? {
-            dirs::move_all(&from, &opened).map_err(|(name, error)| {
-                let what = format!(
-                    "what the lead changed could not be kept: could not move {} to {}",
-                    copy.join(name.to_string_lossy().as_ref()).display(),
-                    files.display()
-                );
-                Error::failed(what, error)
-            })?;
-        }
+        let stuck = self.move_files(record, &files, settled)?;
         let found = match found {
             Found::Unfinished { commits } => {
                 let found = match look::foreign(git, &files, &commits) {
+                    // Nothing has the path that it had.
+                    _ if stuck.is_some() => Found::NotCompared(
+                        "Nook was making or updating the copy, and could not move all of it by \
+                         itself"
+                            .to_owned(),
+                    ),
                     Ok(paths) => Found::Paths(paths),
                     Err(error) => Found::NotCompared(describe(&error)),
                 };
@@ -365,6 +387,7 @@ impl PrivateCopy<'_> {
                         change: number,
                         found: found.clone(),
                         to: to.clone(),
+                        stuck: stuck.clone(),
                     };
                     self.note(record, Some(moving))?;
                 }
@@ -372,19 +395,27 @@ impl PrivateCopy<'_> {
             }
             found => found,
         };
+        // Nook's own files can be in a directory that somebody else has made theirs since.
+        let found = match found {
+            Found::Paths(paths) if paths.is_empty() => match remove_all(&dir) {
+                Ok(()) => Found::Paths(paths),
+                Err(error) => Found::NotCompared(describe(&file_error(&dir, &error))),
+            },
+            found => found,
+        };
         let (paths, not_compared) = match found {
             Found::Paths(paths) => (paths, None),
             Found::NotCompared(why) => (Vec::new(), Some(why)),
             Found::Unfinished { .. } => unreachable!("it was compared"),
         };
-        if paths.is_empty() && not_compared.is_none() {
-            remove_all(&dir).map_err(|error| file_error(&dir, &error))?;
-        } else {
+        if !paths.is_empty() || not_compared.is_some() {
+            let hidden = hidden::hide(&files)?;
             let change = Change {
                 number,
                 paths,
                 not_compared,
-                repositories: hidden::hide(&files)?,
+                repositories: hidden.repositories,
+                problems: stuck.into_iter().chain(hidden.problems).collect(),
                 files,
             };
             change.write(&dir)?;
@@ -393,6 +424,85 @@ impl PrivateCopy<'_> {
         let next = to.clone().map(|to| State::Making { to, from: None });
         self.note(record, next)?;
         Ok(Cleared::Empty(to))
+    }
+
+    /// Moves what is in the copy into the directory `files` of the change that the record names. If
+    /// something cannot be moved by itself, the directory of the copy is moved with all that is left
+    /// in it. Returns why, also if an earlier call has done that.
+    fn move_files(
+        &self,
+        record: &mut Record,
+        files: &Path,
+        settled: &mut Settled,
+    ) -> Result<Option<String>, Error> {
+        let mut stuck = match &record.copy {
+            Some(State::Moving { stuck, .. }) => stuck.clone(),
+            _ => None,
+        };
+        let opened = dirs::open_below(&self.nook.lead(self.project), files)?;
+        let copy = self.copy();
+        let Some(from) = dirs::open(&copy)? else {
+            return Ok(stuck);
+        };
+        let failed = |error: Errno| {
+            let what = format!(
+                "what the lead changed could not be kept: could not move {} to {}",
+                copy.display(),
+                files.display()
+            );
+            Error::failed(what, error)
+        };
+        if stuck.is_none()
+            && let Err((name, error)) = dirs::move_all(&from, &opened)
+        {
+            // Such as a directory of another user. The one that has it is Nook's.
+            let whole = dirs::free_name(&opened, WHOLE).map_err(failed)?;
+            let why = format!(
+                "Nook could not move {} by itself, so all that was left in the copy is in {}: \
+                 {error}.",
+                copy.join(name.to_string_lossy().as_ref()).display(),
+                files.join(whole.to_string_lossy().as_ref()).display(),
+            );
+            self.note_stuck(record, &why)?;
+            stuck = Some(why);
+        }
+        let Some(why) = &mut stuck else {
+            return Ok(None);
+        };
+        // An earlier call can have tried this too.
+        why.truncate(why.find(NOT_THERE).unwrap_or(why.len()));
+        let moved =
+            dirs::free_name(&opened, WHOLE).and_then(|free| renameat(CWD, &copy, &opened, &*free));
+        match moved {
+            Ok(()) => {}
+            // Such as if the copy itself is of another user now. Then it can only get another name in
+            // the directory that it is in.
+            Err(Errno::ACCESS | Errno::PERM) => {
+                let lead = self.nook.lead(self.project);
+                let above = dirs::open_below(&lead, &lead)?;
+                let free = dirs::free_name(&above, ASIDE).map_err(failed)?;
+                let aside = lead.join(free.to_string_lossy().as_ref());
+                *why = format!(
+                    "{why}{NOT_THERE} {}, and Git can find a repository there.",
+                    aside.display()
+                );
+                self.note_stuck(record, why)?;
+                renameat(CWD, &copy, &above, &*free).map_err(failed)?;
+            }
+            Err(error) => return Err(failed(error)),
+        }
+        settled.replaced = Some("Nook had to take its whole copy away to keep what it changed");
+        Ok(stuck)
+    }
+
+    /// Notes `why` the copy is about to be moved as a whole. Else a daemon that is killed after that
+    /// leaves nobody who knows it.
+    fn note_stuck(&self, record: &mut Record, why: &str) -> Result<(), Error> {
+        let mut copy = record.copy.clone();
+        if let Some(State::Moving { stuck, .. }) = &mut copy {
+            *stuck = Some(why.to_owned());
+        }
+        self.note(record, copy)
     }
 
     /// Makes the copy, which is empty, with the files of `commit`.

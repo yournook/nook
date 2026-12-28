@@ -25,6 +25,7 @@ async fn the_first_talk_starts_the_agent_where_a_new_task_would_start() {
         branch: "main".to_owned(),
         commit: Some(commit),
         is_running: true,
+        still_runs: None,
         said: vec![],
         changes: vec![],
     };
@@ -273,7 +274,7 @@ async fn a_lead_that_asks_the_person_is_not_ended_like_one_that_is_done() {
     leads.set_idle_limit(Duration::from_millis(1));
     let (_, run) = it.start().await;
     it.prompts(&run).await;
-    it.asks();
+    it.asks(&run).await;
     let listed = it.app.scheduler.leads().await.unwrap();
     assert_eq!(listed[0].state, Some(LeadState::Asking));
     assert_eq!(leads.working(), 1);
@@ -286,10 +287,14 @@ async fn a_lead_that_asks_the_person_is_not_ended_like_one_that_is_done() {
     sleep(Duration::from_millis(50)).await;
     assert!(!it.program().is_ending());
 
-    it.program().stop("Why.");
+    // Not for ever: it ends because nobody is there, and the answer is still not complete then.
+    it.has_asked(Duration::from_hours(1));
     it.until_over().await;
-    let said = it.record().said;
-    assert_eq!(said, ["Why. Its last answer is not complete."]);
+    let said = &it.record().said[0];
+    assert!(
+        said.ends_with(" Its last answer is not complete."),
+        "{said}"
+    );
 }
 
 #[tokio::test]

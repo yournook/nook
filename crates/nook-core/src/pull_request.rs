@@ -80,6 +80,14 @@ const PUSH_TIMEOUT: Duration = Duration::from_mins(10);
 /// How long getting the base branch from GitHub may take.
 const FETCH_TIMEOUT: Duration = Duration::from_mins(2);
 
+/// How long a fetch waits before each new try while another worktree is being made.
+const FETCH_PAUSES: [Duration; 4] = [
+    Duration::from_millis(50),
+    Duration::from_millis(200),
+    Duration::from_millis(800),
+    Duration::from_millis(3200),
+];
+
 /// How many characters the text of a pull request can have. GitHub refuses a longer one.
 const LONGEST_BODY: usize = 65_536;
 
@@ -404,6 +412,20 @@ pub(crate) fn repository_with(pull_request: &PullRequest) -> Option<String> {
 /// Gets `commit` from GitHub, unless the repository `repo` has it. No ref of the
 /// repository changes.
 pub(crate) fn fetch(repo: &Path, environment: &Environment, commit: &str) -> Result<(), Error> {
+    fetch_with(repo, environment, commit, std::thread::sleep)
+}
+
+/// Like [`fetch`], but calls `pause` before each new try.
+///
+/// While `git worktree add` makes a worktree, its `HEAD` names no commit for a moment. Git looks
+/// at every worktree at the end of a fetch, and fails then. So a task that starts would let the
+/// fetch of another one fail.
+fn fetch_with(
+    repo: &Path,
+    environment: &Environment,
+    commit: &str,
+    mut pause: impl FnMut(Duration),
+) -> Result<(), Error> {
     if has_commit(repo, commit)? {
         return Ok(());
     }
@@ -417,12 +439,23 @@ pub(crate) fn fetch(repo: &Path, environment: &Environment, commit: &str) -> Res
         REMOTE,
         commit,
     ];
-    let git = git_with_remote(Hooks::Off, environment, repo, args);
     let failed = |detail: String| Error::git("fetch", detail);
-    let output = run(git, &[], FETCH_TIMEOUT).map_err(|error| failed(error.to_string()))?;
-    if output.status.success() {
-        return Ok(());
-    }
+    let mut pauses = FETCH_PAUSES.into_iter();
+    let output = loop {
+        let git = git_with_remote(Hooks::Off, environment, repo, args);
+        let output = run(git, &[], FETCH_TIMEOUT).map_err(|error| failed(error.to_string()))?;
+        if output.status.success() {
+            return Ok(());
+        }
+        let said = String::from_utf8_lossy(&output.stderr);
+        if !said.contains("bad object worktrees/") {
+            break output;
+        }
+        match pauses.next() {
+            Some(wait) => pause(wait),
+            None => break output,
+        }
+    };
     // The remote writes some of it, and a task that cannot start tells its agent.
     let said = plain(&String::from_utf8_lossy(&output.stderr));
     let said: Vec<&str> = said.lines().map(str::trim).collect();

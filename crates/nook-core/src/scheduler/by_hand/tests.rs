@@ -12,6 +12,7 @@ use tokio::time::timeout;
 use super::{Look, Round};
 use crate::branch::BranchName;
 use crate::by_hand::{ByHand, CommitBy, WorktreeNow};
+use crate::error::Error;
 use crate::event::{CommitsFound, Event, ProcessGroupStarted, PullRequest, StateChanged, Verdict};
 use crate::left::group;
 use crate::logging::logged;
@@ -643,6 +644,24 @@ fn lose_where_it_left(app: &App, task: &Task) {
     store.change_state(task.id, fails.unwrap()).unwrap();
 }
 
+#[tokio::test]
+async fn the_end_of_a_run_records_where_the_branch_is_if_no_step_did() {
+    let app = app("");
+    let task = app.run("echo x > code").await;
+    lose_where_it_left(&app, &task);
+    let before = app.events(task.id).len();
+    let repo = app.repo.path().join(".git");
+    for _ in 0..2 {
+        let noted = app
+            .scheduler
+            .note_where_it_left(&app.project, &repo, task.id);
+        noted.await;
+        let new = app.events(task.id).split_off(before);
+        // Once, because the second time it is known.
+        assert!(matches!(&new[..], [Event::BranchLeft(_)]), "{new:?}");
+    }
+}
+
 /// A request that is refused changes nothing, see `next_start/tests/refused.rs`.
 #[tokio::test]
 async fn what_a_request_of_a_person_finds_in_the_branch_is_recorded_right_before_its_run() {
@@ -706,6 +725,13 @@ async fn a_commit_during_the_last_gate_keeps_the_task_from_passing_with_the_olde
     assert_eq!(ended.state, TaskState::Error, "{}", ended.reason);
     let why = "no gate failed, but the branch \"nook/1\" of task 1 points to";
     assert!(ended.reason.starts_with(why), "{}", ended.reason);
+    let events = app.events(id);
+    let mut changes = events.iter().rev().filter_map(|event| match event {
+        Event::StateChanged(change) => Some(change),
+        _ => None,
+    });
+    let run_end = changes.next().unwrap().run_end;
+    assert_eq!(run_end, None, "it says nothing about the project");
     let details = app.shown(id).await;
     assert_eq!(details.commit, Some(slow.clone()));
     let last = details.checks.last().unwrap();
@@ -715,6 +741,16 @@ async fn a_commit_during_the_last_gate_keeps_the_task_from_passing_with_the_olde
     assert_eq!(found.describe(), "1 newer commit");
     assert!(found.after_run);
     assert_eq!(app.takes_over(id).await.state, TaskState::Passed);
+}
+
+#[test]
+fn a_look_that_failed_is_in_the_log_with_its_task() {
+    let id = TaskId::new(7).unwrap();
+    let failed = Err::<(), _>(Error::other("the disk is away"));
+    let ((), log) = logged(|| super::log(id, failed));
+    assert!(log.contains("could not look for new commits"), "{log}");
+    assert!(log.contains("the disk is away"), "{log}");
+    assert_eq!(logged(|| super::log(id, Ok(()))).1, "");
 }
 
 #[tokio::test]
@@ -730,12 +766,11 @@ async fn a_branch_that_cannot_be_read_is_not_known_and_spoils_no_other_task() {
     let good = fs::read_to_string(&name).unwrap();
     fs::write(&name, format!("{}\n", "1".repeat(40))).unwrap();
 
-    let ((), log) = logged(|| {
-        let round = app.round_after(&Round::default());
-        app.round_after(&round);
-    });
     let what = "could not look for new commits of task 1 of project app";
+    let (round, log) = logged(|| app.round_after(&Round::default()));
     assert_eq!(log.matches(what).count(), 1, "{log}");
+    let (_, log) = logged(|| app.round_after(&round));
+    assert!(!log.contains(what), "only the first round says it: {log}");
     let store = app.open_store();
     assert_eq!(store.task(first.id).unwrap().by_hand, Some(found.into()));
     let of_second = store.task(second.id).unwrap().by_hand.unwrap();

@@ -916,3 +916,16 @@ fn a_task_forgets_what_was_found_when_a_run_begins_or_ends() {
         assert_eq!(after(&found, ends).by_hand, None);
     }
 }
+
+#[test]
+fn without_a_commit_to_compare_with_no_commit_of_a_person_is_kept() {
+    let mut branch = Branch::new();
+    branch.begin_agent();
+    branch.commit("agent");
+    branch.fail();
+    branch.commit("person");
+    branch.retry();
+    let history = branch.history();
+    assert_eq!(history.commits_by_hand.len(), 1);
+    assert_eq!(kept(branch.repo.path(), &history, &[]).unwrap(), []);
+}

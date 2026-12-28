@@ -16,6 +16,7 @@ use crate::event::RetryTakenOver;
 use crate::lock::ProjectLock;
 use crate::next_start::NextStart;
 use crate::recovery::kept::StopOf;
+use crate::scheduler::by_hand::is_same_wait;
 
 /// Nook retries a task once, whatever failed. Only one task runs at a time.
 fn retrying(settings: &str) -> App {
@@ -180,6 +181,29 @@ async fn a_retry_of_nook_that_gets_its_slot_looks_at_the_branch_before_anything_
     app.round().await;
     app.has_given_its_place_back(id, TaskState::Failed, "HEAD~1")
         .await;
+}
+
+#[tokio::test]
+async fn only_the_same_run_that_still_waits_gives_its_place_back() {
+    let app = retrying("");
+    let task = app.run("echo x > broken").await;
+    let holds = app.holds_the_slot().await;
+    app.start_planned_now(task.id, task.planned_start().unwrap())
+        .await;
+    let waits = app.open_store().task(task.id).unwrap();
+    let begins = Task {
+        state: TaskState::Preparing,
+        ..waits.clone()
+    };
+    let another = Task {
+        run_event: waits.run_event + 1,
+        ..waits.clone()
+    };
+    assert!(is_same_wait(&waits, &waits));
+    assert!(!is_same_wait(&begins, &waits), "its agent can start");
+    assert!(!is_same_wait(&another, &waits), "somebody began it again");
+    app.let_go();
+    app.end(holds).await;
 }
 
 /// The setup runs again, and that can take long.

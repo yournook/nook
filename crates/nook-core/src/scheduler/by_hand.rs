@@ -337,7 +337,7 @@ impl Scheduler {
             let running = self.running();
             running.as_ref().ok_or_else(Error::daemon_stopping)?;
             let now = store.task(task.id)?;
-            if now.run_event == task.run_event && waits_by_itself(&now) {
+            if is_same_wait(&now, task) {
                 start::give_back(&mut store, &now, stop, &why)?;
             }
         }
@@ -451,6 +451,12 @@ impl Scheduler {
 /// Whether Nook has begun to run `task` again by itself, and it still waits for its start.
 fn waits_by_itself(task: &Task) -> bool {
     task.state.is_pending() && task.is_begun_by_nook()
+}
+
+/// Whether the task that is so `now` still waits for the start of the run for which it waited in
+/// `before`, and nobody has begun another one.
+fn is_same_wait(now: &Task, before: &Task) -> bool {
+    now.run_event == before.run_event && waits_by_itself(now)
 }
 
 pub(super) fn log<T>(id: TaskId, noted: Result<T, Error>) {

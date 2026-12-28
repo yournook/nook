@@ -373,3 +373,26 @@ fn the_dialog_says_what_was_changed_since_the_task_was_read() {
         assert!(dialog.contains("notes.txt"), "{dialog}");
     }
 }
+
+#[test]
+fn a_new_commit_and_the_worktree_have_a_heading_over_their_text() {
+    let task = with(stopped(), found(&[Person, Person], 0));
+    let mut app = app(Scheme::Plain, vec![task]);
+    screen(&mut app);
+    press_keys(&mut app, "\n");
+    let results = known(app.spaces.shown().live.task(id(12)).unwrap(), true);
+    give_results(&mut app, results);
+    let mut shown = Vec::new();
+    for _ in 0..4 {
+        shown.push(screen(&mut app));
+        press_keys(&mut app, "k");
+    }
+    for heading in [
+        "the worktree when you opened this",
+        "commit 1f3c5a7 ",
+        "commit 0f3c5a7 ",
+    ] {
+        let is_there = shown.iter().any(|screen| screen.contains(heading));
+        assert!(is_there, "{heading}: {}", shown.join("\n"));
+    }
+}

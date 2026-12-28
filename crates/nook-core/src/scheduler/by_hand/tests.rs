@@ -3,6 +3,7 @@
 use std::fs;
 use std::os::unix::process::CommandExt as _;
 use std::process::{Command, Stdio};
+use std::time::Duration;
 
 use nook_test_support::git;
 use rustix::process::{Signal, kill_process, test_kill_process};
@@ -741,6 +742,23 @@ async fn a_commit_during_the_last_gate_keeps_the_task_from_passing_with_the_olde
     assert_eq!(found.describe(), "1 newer commit");
     assert!(found.after_run);
     assert_eq!(app.takes_over(id).await.state, TaskState::Passed);
+}
+
+#[tokio::test]
+async fn nook_looks_for_commits_again_and_again() {
+    let app = app("");
+    let looks = app.scheduler.clone();
+    let looks = tokio::spawn(looks.look_for_commits(Duration::from_millis(50)));
+    for number in 1..3 {
+        let task = app.run("echo x > code").await;
+        commit(&task, "added");
+        until(&format!("commit {number} is found"), || {
+            let task = app.open_store().task(task.id).unwrap();
+            task.by_hand.is_some_and(|found| found.count == 1)
+        })
+        .await;
+    }
+    looks.abort();
 }
 
 #[test]

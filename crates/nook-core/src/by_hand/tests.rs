@@ -929,3 +929,17 @@ fn without_a_commit_to_compare_with_no_commit_of_a_person_is_kept() {
     assert_eq!(history.commits_by_hand.len(), 1);
     assert_eq!(kept(branch.repo.path(), &history, &[]).unwrap(), []);
 }
+
+#[test]
+fn a_run_that_ends_before_its_agent_does_not_take_the_commits_of_a_person_over() {
+    let mut branch = Branch::new();
+    branch.begin_agent();
+    branch.fail();
+    branch.commit("person");
+    branch.note_all();
+    branch.change(TaskState::Error, Trigger::Retry);
+    assert_eq!(branch.history().commits_by_hand, [], "no agent has them");
+    branch.note_all();
+    branch.change(TaskState::Preparing, Trigger::PreparationFailed);
+    assert_eq!(branch.history().commits_by_hand, [], "no agent had them");
+}

@@ -3,7 +3,6 @@
 mod group;
 mod merge;
 mod printed;
-mod program;
 mod version;
 
 use std::ffi::OsStr;

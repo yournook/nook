@@ -1,4 +1,5 @@
 //! Tests of what may go with the worktree in a drop by a rule, and what is left to a person.
+//! They protect `docs/terminal-ui/closed-pull-requests.md#what-only-you-can-solve`.
 
 use std::os::unix::fs::symlink;
 

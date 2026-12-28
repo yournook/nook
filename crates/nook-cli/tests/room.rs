@@ -1,5 +1,5 @@
 //! Tests of tasks and gates that wait for space on the disk or for memory, through the binary and
-//! the daemon.
+//! the daemon. They protect `docs/task-model.md#space-and-memory`.
 
 mod common;
 

@@ -1,4 +1,6 @@
 //! Tests of `nook task recheck`, through the binary and the daemon.
+//! They protect `docs/security-model.md#what-nook-protects`,
+//! "A recheck does not hide a flaky check." and "More time comes only from a request."
 
 mod common;
 

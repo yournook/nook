@@ -1,3 +1,6 @@
+//! Which commits would be lost with a worktree, see
+//! `docs/terminal-ui/closed-pull-requests.md#what-only-you-can-solve`.
+
 use std::os::unix::fs::symlink;
 use std::path::PathBuf;
 use std::process::Command;

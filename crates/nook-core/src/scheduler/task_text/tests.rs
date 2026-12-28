@@ -103,6 +103,8 @@ async fn each_text_of_a_task_is_the_file_that_the_daemon_wrote_for_it() {
     }
 }
 
+/// Protects `docs/security-model.md#what-nook-protects`,
+/// "A client cannot have the daemon read a file that is not of a task."
 #[tokio::test]
 async fn what_does_not_belong_to_the_task_is_refused() {
     let fixture = Fixture::new();

@@ -1,3 +1,6 @@
+//! Which pushes of an agent are refused, see `docs/security-model.md#what-nook-protects`,
+//! "The Git of an agent does not push to another machine by mistake."
+
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};

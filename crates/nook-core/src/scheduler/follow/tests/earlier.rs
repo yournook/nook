@@ -1,4 +1,6 @@
 //! Tests of a task that keeps in step with the earlier one whose changes it started from.
+//! They protect `docs/task-model.md#when-an-earlier-task-changes` and
+//! `docs/task-model.md#the-pull-request-of-a-later-task`.
 
 use std::iter::empty;
 

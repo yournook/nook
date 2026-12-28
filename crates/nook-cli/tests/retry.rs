@@ -1,4 +1,6 @@
 //! Tests of `nook task retry`, through the binary and the daemon.
+//! Those of the judgment and of the worktree protect `docs/security-model.md#what-nook-protects`,
+//! "A retry is judged as a whole."
 
 mod common;
 

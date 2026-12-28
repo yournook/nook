@@ -145,6 +145,8 @@ fn the_default_branch_name_gives_nook_1() {
     );
 }
 
+/// Protects `docs/security-model.md#what-nook-protects`,
+/// "Other users cannot reach the daemon or its data."
 #[test]
 fn only_the_user_can_open_the_directories_of_the_worktrees() {
     use std::os::unix::fs::PermissionsExt as _;

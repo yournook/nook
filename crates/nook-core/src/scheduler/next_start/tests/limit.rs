@@ -1,5 +1,6 @@
 //! Tests of the resume after a limit of the plan, see [`crate::limit_wait`]. The agent really runs:
 //! it says which file has its conversation, and does what the test tells it to once it is there.
+//! They protect `docs/terminal-ui/usage.md#a-task-that-waits-for-its-limit`.
 
 use std::cell::Cell;
 use std::fs::File;

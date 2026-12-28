@@ -96,6 +96,8 @@ fn every_request_type_is_known() {
     assert_eq!(sampled, known.collect());
 }
 
+/// Protects `docs/security-model.md#what-nook-protects`,
+/// "An agent cannot decide about tasks by mistake."
 #[test]
 fn an_agent_may_read_and_say_what_it_does_and_nothing_else() {
     let mut for_agents = BTreeSet::new();

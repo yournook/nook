@@ -359,6 +359,7 @@ fn every_kind_of_operation_reaches_the_daemon_in_the_common_form(cli: Cli) {
     assert_eq!(arrived.collect::<Vec<_>>(), expected);
 }
 
+/// Protects `docs/security-model.md#what-an-agent-is-refused`.
 fn a_forbidden_command_does_not_happen_and_the_task_passes_with_the_rest(cli: Cli) {
     let fixture = Fixture::new(cli);
     let _stop = StopDaemon(&fixture.home);
@@ -420,6 +421,7 @@ fn a_forbidden_command_does_not_happen_and_the_task_passes_with_the_rest(cli: Cl
     assert_eq!(task.state, TaskState::Passed);
 }
 
+/// Protects `docs/security-model.md#what-an-agent-is-refused`.
 fn a_conversation_refuses_too_and_names_what_the_user_can_do(cli: Cli) {
     let fixture = Fixture::new(cli);
     let _stop = StopDaemon(&fixture.home);
@@ -442,6 +444,7 @@ fn a_conversation_refuses_too_and_names_what_the_user_can_do(cli: Cli) {
     assert_eq!(task.state, TaskState::Passed);
 }
 
+/// Protects `docs/security-model.md#what-an-agent-is-refused`.
 fn an_edit_of_the_files_of_nook_or_git_is_refused_and_one_in_the_worktree_is_not(cli: Cli) {
     let fixture = Fixture::new(cli);
     let _stop = StopDaemon(&fixture.home);
@@ -471,6 +474,7 @@ fn an_edit_of_the_files_of_nook_or_git_is_refused_and_one_in_the_worktree_is_not
     }
 }
 
+/// Protects `docs/security-model.md#what-an-agent-is-refused`.
 fn a_rule_that_is_added_while_a_task_runs_is_for_later_tasks(cli: Cli) {
     let fixture = Fixture::new(cli);
     let _stop = StopDaemon(&fixture.home);
@@ -673,6 +677,8 @@ fn a_run_with_more_operations_than_fit_keeps_the_limit_and_says_so(cli: Cli) {
     assert!(status.contains("operations    at least 2\n"), "{status}");
 }
 
+/// Protects `docs/security-model.md#what-nook-protects`,
+/// "An agent that asks nothing needs a look."
 fn an_agent_that_runs_no_hook_needs_a_look_and_one_without_a_kind_does_not(cli: Cli) {
     let fixture = Fixture::with_hooks(cli, false);
     let _stop = StopDaemon(&fixture.home);
@@ -881,6 +887,8 @@ fn a_message_that_asks_nothing_never_blocks_the_agent(cli: Cli) {
     }
 }
 
+/// Protects `docs/security-model.md#what-nook-protects`,
+/// "Claude Code, Codex, and `OpenCode` ask Nook before each operation."
 fn a_secret_is_for_one_run_and_nobody_can_read_it_in_the_status(cli: Cli) {
     let fixture = Fixture::new(cli);
     let _stop = StopDaemon(&fixture.home);
@@ -929,6 +937,8 @@ fn a_run_changes_no_file_of_the_user(cli: Cli) {
     assert!(!fixture.has(".claude.json"));
 }
 
+/// Protects `docs/security-model.md#what-nook-protects`,
+/// "Claude Code, Codex, and `OpenCode` ask Nook before each operation."
 fn nothing_happens_once_nook_is_gone(cli: Cli) {
     let own = OwnNook::new();
     let fixture = Fixture::new(cli);
@@ -1069,6 +1079,8 @@ fn fake_daemon(home: &TempHome, answer: Option<&'static str>) {
     });
 }
 
+/// Protects `docs/security-model.md#what-nook-protects`,
+/// "Claude Code, Codex, and `OpenCode` ask Nook before each operation."
 fn an_operation_is_refused_unless_the_daemon_answers_as_it_should(cli: Cli) {
     let home = TempHome::new();
     let ask = |args: &[&str]| ask(cli, &home, "s", args);

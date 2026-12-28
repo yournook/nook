@@ -1,6 +1,8 @@
 //! Tests of what an agent cannot do, also in a script that it starts: push, and decide about
 //! tasks. Through the binary and the daemon that it starts, with a fake agent and a GitHub
-//! that is a directory.
+//! that is a directory. They protect `docs/security-model.md#what-nook-protects`,
+//! "An agent cannot decide about tasks by mistake." and
+//! "The Git of an agent does not push to another machine by mistake."
 
 mod common;
 

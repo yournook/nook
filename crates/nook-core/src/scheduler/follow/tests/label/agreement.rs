@@ -1,4 +1,6 @@
 //! Tests of the issues that somebody else wrote, which wait until a person agrees.
+//! They protect `docs/security-model.md#what-nook-protects`,
+//! "The issue of somebody else needs your agreement, which covers one text."
 
 use super::*;
 use crate::issue::agreement::{Agreement, AgreementPlan};

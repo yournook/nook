@@ -1,3 +1,5 @@
+//! Tasks and gates that wait for room, see `docs/task-model.md#space-and-memory`.
+
 use std::fs;
 use std::path::PathBuf;
 use std::pin::pin;

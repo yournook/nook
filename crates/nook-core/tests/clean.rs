@@ -409,6 +409,7 @@ fn cleaning_a_queued_task_cancels_it_for_good() {
     );
 }
 
+/// Protects `docs/task-model.md#tasks-that-run-again`, rule 5.
 #[test]
 fn a_running_task_cannot_be_cleaned() {
     let mut fixture = Fixture::new();
@@ -842,7 +843,8 @@ fn the_teardown_does_not_run_for_a_task_that_stays_or_never_ran() {
 }
 
 /// The commits of a submodule can be nowhere else. Somebody can also make one while the teardown
-/// runs, here the teardown itself.
+/// runs, here the teardown itself. Protects `docs/security-model.md#what-nook-protects`,
+/// "A commit that is only in a submodule keeps the worktree, too."
 #[test]
 fn a_commit_that_is_only_in_a_submodule_refuses_before_and_after_the_teardown() {
     let mut fixture = Fixture::new();

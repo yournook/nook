@@ -1,5 +1,8 @@
 //! Tests of telling a branch that a person changed while a task ran from one that the agent
 //! changed (#348), with fake agents that tell Nook what they do.
+//! They protect `docs/security-model.md#what-nook-protects`,
+//! "A changed branch or tag needs a person." and
+//! "A branch that moved to what GitHub has does not need a person."
 
 mod common;
 

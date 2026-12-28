@@ -253,3 +253,33 @@ fn what_nobody_can_read_about_a_filter_counts_as_one() {
     let half = entries(&["a", "filter", "unset", "b"]);
     assert_eq!(first_filter(&half), Some(("?", "?")));
 }
+
+/// Otherwise Git fetches them one after the other.
+#[test]
+fn a_partial_clone_gets_all_files_that_differ_at_once() {
+    let mut fixture = Fixture::new();
+    let before = fixture.commit(&[("same", "same"), ("one", "x"), ("two", "x")]);
+    let after = fixture.commit(&[("same", "same"), ("one", "1"), ("two", "2")]);
+    fixture.repo.git(&["branch", "before", &before]);
+    fixture.repo.git(&["branch", "after", &after]);
+    fixture
+        .repo
+        .git(&["config", "uploadpack.allowFilter", "true"]);
+    let clone = fixture.home.path().join("clone");
+    let from = format!("file://{}", fixture.repo.path().display());
+    let args = ["clone", "-q", "--no-checkout", "--filter=blob:none"];
+    fixture
+        .repo
+        .git(&[&args[..], &[&from, clone.to_str().unwrap()]].concat());
+    fixture.repo = TestRepo::at(clone);
+    let missing = || {
+        let list = ["rev-list", "--objects", "--missing=print", "--no-walk"];
+        let list = fixture.repo.git(&[&list[..], &[&before, &after]].concat());
+        list.lines().filter(|line| line.starts_with('?')).count()
+    };
+    assert_eq!(missing(), 4);
+
+    get_files(fixture.repo.path(), &before, &after).unwrap();
+
+    assert_eq!(missing(), 1, "that of the file that is the same");
+}

@@ -464,9 +464,10 @@ fn fetch_with(
         if !said.contains("bad object worktrees/") {
             break output;
         }
-        match pauses.next() {
-            Some(wait) if wait < left() => pause(wait),
-            _ => break output,
+        let has_time = |wait: &Duration| left().checked_sub(*wait).is_some();
+        match pauses.next().filter(has_time) {
+            Some(wait) => pause(wait),
+            None => break output,
         }
     };
     // The remote writes some of it, and a task that cannot start tells its agent.

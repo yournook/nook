@@ -506,6 +506,8 @@ fn a_file_that_was_there_before_the_move_does_not_count_unless_git_may_have_writ
         let error = fixture.refused();
         assert!(error.contains("among these:\n M code\nLook"), "{error}");
         assert!(!error.contains("new'"), "{error}");
+        let nothing_new = "git reset --hard\nto keep all of it: git commit --all\n";
+        assert!(error.contains(nothing_new), "{error}");
         fixture.repo.write("code", "x\n");
         fixture.goes_on();
         let new = || fs::read_to_string(fixture.repo.path().join("new")).unwrap();
@@ -546,12 +548,14 @@ fn an_ignored_file_that_git_has_overwritten_is_from_the_move() {
 fn a_person_can_give_up_or_keep_what_an_interrupted_move_left() {
     let many: Vec<_> = (0..=MAX_LISTED).map(|it| format!("new {it}")).collect();
     let many: Vec<_> = many.iter().map(String::as_str).collect();
-    let cases: [(&[&str], &str, &str); 6] = [
+    let cases: [(&[&str], &str, &str); 7] = [
         (&["new"], "", "?? new"),
         (&["new"], "new\n", "?? new"),
         (&["-f", "it's $HOME", ":!x"], "", "?? it's $HOME"),
         (&["two\nlines", ":!x", "new"], "", "?? two?lines"),
         (&many, "new*\n", "and 2 more"),
+        // With `code`, that is as many as fit.
+        (&many[..MAX_LISTED - 1], "", "?? new 8\nLook"),
         // Git shows `crlf` as changed with it, which nobody has touched.
         (&[".gitattributes", "new"], "", "?? .gitattributes"),
     ];
@@ -687,7 +691,7 @@ fn the_note_names_the_process_group_of_git_and_when_that_started() {
     assert!(started.is_some());
     let mover = Mover {
         group,
-        boot: this_boot().unwrap(),
+        boot: boot_id().unwrap(),
         started,
     };
     assert_eq!(Note::read(&noted).unwrap().mover, Some(mover));

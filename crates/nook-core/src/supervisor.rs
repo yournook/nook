@@ -11,6 +11,7 @@
 
 use std::collections::{HashMap, HashSet};
 use std::io::{self, PipeReader};
+use std::iter;
 use std::path::{Path, PathBuf};
 use std::process::ExitStatus;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -316,7 +317,10 @@ pub(crate) fn may_run(pgid: u32) -> bool {
         groups_and_sessions().map_or(true, |ids| ids.contains(&pgid.cast_signed()))
     };
     // One list is no proof, see `StillRuns::until_none_of`.
-    ProcessGroup::orphan(pgid).is_some_and(|group| !group.is_gone()) && (is_listed() || is_listed())
+    ProcessGroup::orphan(pgid).is_some_and(|group| !group.is_gone())
+        && iter::repeat_with(is_listed)
+            .take(2)
+            .any(|is_listed| is_listed)
 }
 
 /// Kills a group when it is dropped, for a group whose work can be given up at any

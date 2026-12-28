@@ -57,7 +57,8 @@ const TO_LOOK: Duration = Duration::from_secs(5);
 
 /// A process group that may be that of `step`.
 pub(super) struct Group {
-    task: TaskId,
+    /// `None` for the program of a [lead](super::lead), which is no task.
+    task: Option<TaskId>,
     step: Step,
     orphan: ProcessGroup,
     /// Whose environment proves it, and the leader that does.
@@ -79,7 +80,7 @@ impl Group {
     /// The group of `leader`, which was recorded for the `step` of `task`. Its processes work for
     /// `whose` in `worktree`. `None` if no group can have the ID.
     pub(super) fn new(
-        (task, step): (TaskId, Step),
+        (task, step): (impl Into<Option<TaskId>>, Step),
         leader: Leader,
         whose: Whose,
         worktree: &Path,
@@ -91,7 +92,7 @@ impl Group {
             started: leader.started,
         };
         Some(Self {
-            task,
+            task: task.into(),
             step,
             orphan: ProcessGroup::orphan(leader.pid)?,
             owner: Owner::new(whose, worktree, worktree, vec![leader]),
@@ -104,8 +105,8 @@ impl Group {
     }
 
     /// That a process of `task` may still run, if this is a group of it and one may.
-    pub(super) fn still_runs(&self, task: TaskId) -> Option<String> {
-        let may_run = self.task == task && self.left.is_some();
+    pub(super) fn still_runs(&self, task: impl Into<Option<TaskId>>) -> Option<String> {
+        let may_run = self.task == task.into() && self.left.is_some();
         may_run.then(|| format!("its process group {} may still run", self.orphan.id()))
     }
 
@@ -125,8 +126,8 @@ impl Group {
 
     /// Records in `store` what may still run of the group, if something may.
     pub(super) fn record(self, store: &mut EventStore) {
-        let (task, pgid) = (self.task, self.orphan.id());
-        let Some(mut processes) = self.left else {
+        let pgid = self.orphan.id();
+        let (Some(task), Some(mut processes)) = (self.task, self.left) else {
             return;
         };
         let is_proven = self.proof == Proof::Proven;

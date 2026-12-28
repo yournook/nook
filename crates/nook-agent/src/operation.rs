@@ -29,12 +29,20 @@ pub struct Message {
     pub said: Said,
 }
 
-/// What a [`Message`] says. Only [`Said::Asks`] and [`Said::Ends`] wait for an [`Answer`].
+/// What a [`Message`] says. Only [`Said::Asks`] and [`Said::Ends`] wait for an [`Answer`], and
+/// [`Said::Prompted`] waits for a text.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "said", rename_all = "snake_case")]
 pub enum Said {
     /// The agent has started.
     Started,
+    /// A person has sent it a message, which it reads next. Only a lead says this.
+    Prompted,
+    /// It notifies the person. Only a lead says this.
+    Notifies {
+        /// Whether it needs their answer to go on, such as for a permission.
+        needs_answer: bool,
+    },
     /// It is about to do this.
     Asks {
         /// The ID that the agent gives the operation, if it says one.
@@ -47,6 +55,9 @@ pub enum Said {
         call: String,
         end: OperationEnd,
     },
+    /// Somebody has ended what it did, with a key or by saying no to a question. It can go on with a
+    /// message that was waiting, and says nothing of that. Only a lead says this.
+    Interrupted,
     /// The agent is about to end. A refusal sends it back to its work.
     Ends {
         /// The end of the message that would be its last one, if the agent says that.
@@ -110,6 +121,13 @@ impl Operation {
         kept
     }
 
+    /// Whether the agent asks its user something with it and waits for the answer. Only the tool of
+    /// Claude Code for that is known.
+    #[must_use]
+    pub fn asks_user(&self) -> bool {
+        matches!(self, Self::Other { name, .. } if name == "AskUserQuestion")
+    }
+
     /// What kind of operation it is, and what it is about in the words of the agent.
     #[must_use]
     pub fn describe(&self) -> (&'static str, String) {
@@ -165,6 +183,10 @@ pub struct Hook {
     /// [`Adapter::start`] makes the agent ask for a
     /// [`StartContext::before_end`](crate::StartContext::before_end).
     pub send_back: Option<fn(&Refusal) -> Told>,
+    /// How the agent is told a text next to a message that a person has sent it. `None` if it
+    /// cannot be told, or if nobody knows how. If there is one, [`Adapter::start`] makes a
+    /// [lead](crate::StartContext::is_lead) ask for the text.
+    pub tell_more: Option<fn(&str) -> Told>,
 }
 
 /// How `nook hook` ends.
@@ -192,6 +214,21 @@ pub(crate) fn end_hook_command(
 ) -> Result<String, String> {
     let (hook, limit) = (hook_command(nook, adapter)?, limit.as_millis());
     Ok(format!("{hook} --at-end --limit-ms {limit} || exit 1"))
+}
+
+/// The same for a message of a person, to which Nook adds a text within `limit`. No failure may
+/// keep the message from the agent, which then gets `otherwise` with it.
+pub(crate) fn prompt_hook_command(
+    nook: &Path,
+    adapter: &dyn Adapter,
+    limit: Duration,
+    otherwise: &str,
+) -> Result<String, String> {
+    let (hook, limit) = (hook_command(nook, adapter)?, limit.as_millis());
+    let otherwise = shell_word(otherwise);
+    Ok(format!(
+        "{hook} --at-prompt --limit-ms {limit} || echo {otherwise}"
+    ))
 }
 
 /// The text `field` of the `input` that the agent of `adapter` gave its `tool`.

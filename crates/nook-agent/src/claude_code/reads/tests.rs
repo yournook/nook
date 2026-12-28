@@ -33,6 +33,7 @@ fn started_with(args: &[&str], reads: &[&str], bin: Option<&Path>) -> Result<Sta
         nook: "/nook".as_ref(),
         conversation: Conversation::New("new"),
         before_end: None,
+        is_lead: false,
     })
 }
 

@@ -10,11 +10,12 @@
 //! and what becomes of the task, see [`left`].
 //! Queued tasks are left as they are, for the [`Scheduler`](crate::scheduler::Scheduler) to start.
 //! A [trial](crate::trial) of an earlier daemon is stopped and removed. So is a [`teardown`] stopped
-//! that ran for a task that is over.
+//! that ran for a task that is over, and so is the program of a [`lead`].
 
 pub(crate) mod event;
 mod groups;
 pub(crate) mod kept;
+pub(crate) mod lead;
 mod left;
 mod teardown;
 
@@ -157,9 +158,14 @@ async fn recover_in_boot(
             ),
         }
     }
+    let mut leads = lead::find(nook, boot);
     let found = trials.iter_mut().chain(&mut orphans);
-    let found = found.flat_map(|found| &mut found.groups).collect();
-    groups::stop(found, boot.is_some(), time.to_stop()).await;
+    let found = found.flat_map(|found| &mut found.groups);
+    let found = found.chain(leads.iter_mut().flat_map(|lead| &mut lead.groups));
+    groups::stop(found.collect(), boot.is_some(), time.to_stop()).await;
+    for lead in leads {
+        lead.note(nook);
+    }
     // Before the trial is removed, which looks there for what still needs its temporary files.
     for mut trial in trials {
         for group in trial.groups {

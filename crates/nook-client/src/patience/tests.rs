@@ -68,6 +68,25 @@ fn a_sign_in_has_no_limit_and_a_sign_out_a_longer_one_than_a_choice() {
 }
 
 #[test]
+fn a_talk_with_a_lead_has_no_limit_and_its_start_a_long_one() {
+    let project = || "app".parse().unwrap();
+    let limit = |request| Patience::for_answer(&request).0;
+    let attach = Request::AttachLead {
+        project: project(),
+        size: TerminalSize::DEFAULT,
+    };
+    assert_eq!(limit(attach), None);
+    for request in [
+        Request::StartLead { project: project() },
+        Request::ShowLead { project: project() },
+        Request::ClearLead { project: project() },
+        Request::ListLeads,
+    ] {
+        assert_eq!(limit(request), Some(LONG));
+    }
+}
+
+#[test]
 fn a_daemon_that_says_nothing_is_late() {
     let (mut client, _daemon) = pair();
     let brief = Patience(Some(Duration::from_millis(1)));

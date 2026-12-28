@@ -2,7 +2,7 @@
 
 A task reads only its own project. Nook gives its agent no other repository, and you cannot choose one, neither in the dialog for a new task nor with `nook run`.
 
-One kind of task is to read more: one that the lead of a [group](groups.md) makes reads the other projects of the group too. A **lead** is the agent of a whole project or of a whole group. It answers questions about all of it and makes tasks for other agents. **There is no lead yet,** so no task of yours reads another project so far. This page says how it works once there is one.
+One kind of task is to read more: one that the lead of a [group](groups.md) makes reads the other projects of the group too. A **lead** is the agent of a whole project or of a whole group. It answers questions about all of it and makes tasks for other agents. **There is no lead of a group yet,** and [the lead of a project](../lead.md) makes no tasks yet, so no task of yours reads another project so far. This page says how it works once there is one. What the lead of a project reads itself is on [its own page](../lead.md#what-it-reads).
 
 ## In the details of such a task
 

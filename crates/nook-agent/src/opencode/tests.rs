@@ -47,6 +47,7 @@ fn started_as(
         nook,
         conversation: Conversation::New("new"),
         before_end: None,
+        is_lead: false,
     })
 }
 

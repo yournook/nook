@@ -6,9 +6,9 @@
 ▌ │ /code/app                                            │h
   │ Nook no longer shows it and runs no tasks in it.     │m
  ●│                                                      │h
-  │ Nothing is deleted: the repository, its branches,    │
-  │ its worktrees, nook.toml, and the tasks stay as they │s
-  │ are.                                                 │m
+  │ The repository, its branches, its worktrees,         │
+  │ nook.toml, and the tasks stay as they are. A         │s
+  │ conversation with its lead ends, and is kept.        │m
   │ Add it again with n, and its tasks are back.         │m
   │ The task was changed by another client while this    │m
   │ dialog was open, so nothing was done; close it with  │

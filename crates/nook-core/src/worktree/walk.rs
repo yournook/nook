@@ -14,7 +14,7 @@ use crate::delete::NO_LINK;
 use crate::descent::Descent;
 
 /// What is met on the way.
-pub(super) enum Seen<'a> {
+pub(crate) enum Seen<'a> {
     /// The entry `name` of the directory `parent`.
     Entry { parent: &'a OwnedFd, name: &'a CStr },
     /// Something in the directory cannot be read, or it is not there any more, so that nobody knows
@@ -33,7 +33,7 @@ struct Unread<T> {
 /// Goes through everything below `dir`. `look` gets what is met, with what it has returned for the
 /// directory that has it, or `of` for `dir` itself. A directory for which it returns `None` is left
 /// out. If it breaks, this ends.
-pub(super) fn walk<T: Copy>(
+pub(crate) fn walk<T: Copy>(
     dir: &OwnedFd,
     of: T,
     look: &mut impl FnMut(T, Seen<'_>) -> ControlFlow<(), Option<T>>,

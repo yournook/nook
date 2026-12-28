@@ -312,6 +312,8 @@ impl Daemon {
         &self.supervisor
     }
 
+    /// Looks after the leads that an earlier daemon left.
+    ///
     /// Runs the checks again that an earlier daemon left, starts the queued tasks as far as slots
     /// are free, also later in a project that could not be read, retries the failed tasks whose
     /// settings say so, pushes the tasks that pass, follows the pull requests on GitHub, writes
@@ -338,6 +340,7 @@ impl Daemon {
         let accounts = self.scheduler.accounts().clone();
         let unfinished = accounts.unfinished();
         reclaiming.spawn(accounts.finish(unfinished));
+        self.scheduler.look_after_leads().await;
         let to_check = std::mem::take(&mut self.to_check);
         self.scheduler.check_again(to_check).await;
         self.scheduler.start_queued().await;

@@ -84,6 +84,7 @@ impl Adapter for OtherAgent {
             },
             is_often_silent: true,
             send_back: None,
+            tell_more: None,
         })
     }
 

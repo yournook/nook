@@ -2,9 +2,12 @@
 //! Each says in [`Again`] what it asks for, and [`Scheduler::run_again`] does the rest. A retry and a
 //! resume can also take over [a run that waits already](super::retry_stop).
 
+use std::path::{Path, PathBuf};
+
 use super::Scheduler;
 use crate::Error;
 use crate::branch::ensure_at;
+use crate::by_hand::{self, ByHand};
 use crate::config::{Config, LoadedConfig, load_project};
 use crate::event::{Event, Retry, StateChanged, TakenConversation, Update};
 use crate::hold::although;
@@ -62,6 +65,9 @@ pub(super) enum Runs {
     /// The checks, on the commit that this makes of the one that was checked. Refused like a
     /// recheck.
     Update(Update),
+    /// The checks, on the commit that the branch has instead of the recorded one. Refused like a
+    /// recheck.
+    TakeOver(ByHand),
 }
 
 impl Scheduler {
@@ -141,25 +147,8 @@ impl Scheduler {
         let repo = &registered.git_dir;
         let index = self.0.nook.task_index(project, id);
         // Found again when the run starts.
-        let checks = match again.runs {
-            Runs::Checks(_) => Some("rechecked"),
-            Runs::Update(_) => Some("updated"),
-            Runs::Agent(..) | Runs::HeldRetry(..) | Runs::Conversation(_) => None,
-        };
-        if let Some(done) = checks {
-            let (commit, _) = recheck::verified(id, &history)?;
-            ensure_at(repo, id, &task.branch, commit, done)?;
-            if !has_worktree(repo, &task)? {
-                return Err(worktree_gone(id, &task.worktree));
-            }
-            // What the agent may have changed in the worktree is compared here, and
-            // again when the run starts.
-            let worktree = history.worktree().unwrap_or(&loaded.config.worktree);
-            let left_out = LeftOut::new(worktree, history.placed.as_ref());
-            TaskGit::reopen(id, repo, &task.worktree, index)?.ensure_matches(commit, &left_out)?;
-        } else {
-            history.find_worktree(repo, &task, index)?;
-        }
+        ensure_holds(repo, &task, &history, &again.runs, &loaded.config, index)?;
+        self.note_commits_before_run(project, repo, id, waits)?;
 
         let short = self.measure(registered, &loaded.config);
         let read = (read, &short);
@@ -220,7 +209,49 @@ impl Scheduler {
                 { store.change_state_in_slot(id, update, change, &limits) }
                     .inspect_err(|error| self.note_refused(project, error))?
             }
+            Runs::TakeOver(found) => {
+                self.fill(running, &mut store, project, read)?;
+                let taken = vec![Event::CommitsTaken(Box::new(found))];
+                let limits = running.limits(&loaded.config, &short);
+                let change = change(Trigger::Recheck, reason)?;
+                { store.change_state_in_slot(id, taken, change, &limits) }
+                    .inspect_err(|error| self.note_refused(project, error))?
+            }
         };
         Ok(self.start_requested(running, &mut store, project, read, task))
     }
+}
+
+/// Fails unless the branch and the worktree of `task` have exactly what `runs` checks, or, for a run
+/// of the agent, unless the worktree is there.
+fn ensure_holds(
+    repo: &Path,
+    task: &Task,
+    history: &History,
+    runs: &Runs,
+    config: &Config,
+    index: PathBuf,
+) -> Result<(), Error> {
+    let (id, branch) = (task.id, &task.branch);
+    // What the agent may have changed in the worktree is compared here, and again when the run
+    // starts.
+    let worktree = history.worktree().unwrap_or(&config.worktree);
+    let left_out = LeftOut::new(worktree, history.placed.as_ref());
+    let done = match runs {
+        Runs::Agent(..) | Runs::HeldRetry(..) | Runs::Conversation(_) => {
+            return history.find_worktree(repo, task, index).map(drop);
+        }
+        Runs::TakeOver(found) => {
+            let git = TaskGit::reopen(id, repo, &task.worktree, index)?;
+            return by_hand::ensure_all_committed(&git, branch, &found.commit, &left_out);
+        }
+        Runs::Checks(_) => "rechecked",
+        Runs::Update(_) => "updated",
+    };
+    let (commit, _) = recheck::verified(id, history)?;
+    ensure_at(repo, id, branch, commit, done)?;
+    if !has_worktree(repo, task)? {
+        return Err(worktree_gone(id, &task.worktree));
+    }
+    TaskGit::reopen(id, repo, &task.worktree, index)?.ensure_matches(commit, &left_out)
 }

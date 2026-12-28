@@ -38,6 +38,7 @@
 mod account;
 mod agreement;
 mod behind;
+mod by_hand;
 mod check_again;
 mod clean;
 mod close;
@@ -154,6 +155,8 @@ struct Inner {
     projects_changed: watch::Sender<()>,
     /// The event stores, which signal every event recorded in any project.
     stores: Stores,
+    /// Who reads a worktree for a person at the moment.
+    looks: Mutex<by_hand::Looks>,
     /// Wakes the one that follows the pull requests and the issues, after a push and after a
     /// person agreed to an issue.
     pushed: Notify,
@@ -308,6 +311,7 @@ impl Scheduler {
             running: Mutex::new(Some(Running::default())),
             ended: watch::Sender::new(()),
             projects_changed: watch::Sender::new(()),
+            looks: Mutex::default(),
             pushed: Notify::new(),
             to_push: Notify::new(),
             to_start: Notify::new(),
@@ -393,6 +397,9 @@ impl Scheduler {
     /// Passed, Failed, Error, or closed, and returns it. Keeps waiting
     /// while the event store cannot be read.
     ///
+    /// By then, it is recorded where the run left the branch. So a commit that somebody makes once
+    /// this has returned is not taken for one of the run.
+    ///
     /// # Errors
     ///
     /// Returns [`Error::ProjectNotFound`] and [`Error::TaskNotFound`] if there
@@ -405,8 +412,20 @@ impl Scheduler {
     pub async fn wait(&self, project: &ProjectName, id: TaskId) -> Result<Task, Error> {
         Registry::load(&self.0.nook)?.find_by_name(project)?;
         // Subscribed before the state is read, so that no end is missed.
-        self.until_ended(project, id, self.0.ended.subscribe())
-            .await
+        let mut ended = self.0.ended.subscribe();
+        let task = self.until_ended(project, id, ended.clone()).await?;
+        while !self.is_over(project, id).unwrap_or(true) {
+            let read = self.with_store(project, move |store| store.task(id)).await;
+            // Another run has begun.
+            if read.is_ok_and(|now| now.state_event != task.state_event) {
+                break;
+            }
+            ended
+                .changed()
+                .await
+                .expect("the scheduler keeps the sender");
+        }
+        Ok(task)
     }
 
     /// Like [`wait`](Self::wait), but looks at the task only each time that `news` says something.
@@ -514,6 +533,7 @@ impl Scheduler {
         session: (Host, changes::Shared),
     ) {
         tracing::info!(project = project.as_str(), task = %task.id, "started the task");
+        let git_dir = loaded.0.git_dir.clone();
         // The future of a whole run is large.
         let runs = Box::pin(self.run_to_end(&project, &task, loaded, &interruption, session));
         if let Err(error) = runs.await {
@@ -524,6 +544,7 @@ impl Scheduler {
                 "could not record how the task ended"
             );
         }
+        self.note_where_it_left(&project, git_dir, task.id).await;
         // A dropped task that was retried can have been dropped again. Nobody can go on with it
         // before the controls are gone.
         let id = task.id;

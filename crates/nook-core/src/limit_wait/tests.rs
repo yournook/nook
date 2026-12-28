@@ -3,11 +3,12 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use nook_agent::ReachedLimit;
 
 use super::{LimitStep, NoResume};
+use crate::by_hand::samples::sample_by_hand;
 use crate::config::event::samples::sample_config;
 use crate::config::{Failure, RetryRule};
 use crate::event::{
-    ConfigRecorded, Event, HeardOfRefs, RecordedEvent, RefChange, RefsChanged, ResumeDeclined,
-    RetryTakenOver, StartFailed, StateChanged,
+    CommitsFound, ConfigRecorded, Event, HeardOfRefs, RecordedEvent, RefChange, RefsChanged,
+    ResumeDeclined, RetryTakenOver, StartFailed, StateChanged,
 };
 use crate::next_start::{NextStart, StartReason, StartReport};
 use crate::store::EventStore;
@@ -745,4 +746,20 @@ fn each_step_is_only_of_the_change_that_it_is_about() {
     assert!(!limited(None).is_by_nook());
     let failed: Option<StartFailed> = Told::stopped(1, None).task().start_failed;
     assert_eq!(failed, None);
+}
+
+#[test]
+fn a_person_can_decline_a_resume_that_new_commits_put_off() {
+    let mut told = Told::stopped(100, Some(5_000));
+    let found = |by_hand| Event::CommitsFound(CommitsFound { by_hand });
+    told.record(200, found(Some(Box::new(sample_by_hand()))));
+    assert_eq!(told.next(), None);
+    assert!(told.task().can_decline_resume());
+    // Without the commits, the plan is there again, unless the person declined it.
+    let mut declined = Told(told.0.clone());
+    told.record(300, found(None));
+    assert_eq!(told.next(), Some(5_060));
+    declined.record(300, Event::ResumeDeclined(ResumeDeclined {}));
+    declined.record(400, found(None));
+    assert_eq!(declined.never(), Some(NoResume::Declined));
 }

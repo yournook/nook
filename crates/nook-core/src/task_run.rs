@@ -18,6 +18,7 @@ use tokio::time::sleep;
 use crate::Error;
 use crate::account::Accounts;
 use crate::agent::{self, AgentRun, Left, Ran, Ready, Talked};
+use crate::by_hand;
 use crate::changes::{self, Changes, Compared};
 use crate::check::{self, CheckRun, EarlierChecks};
 use crate::commit;
@@ -174,6 +175,12 @@ impl TaskRun<'_> {
             return Ok(());
         };
         self.make_ready(store, task, &history, &loaded).await?;
+        let noted = by_hand::note_before_agent(store, self.git_dir.clone(), task);
+        if let Err(error) = noted.await {
+            // The agent can work all the same, and goes on with whatever there is.
+            let error = describe(&error);
+            tracing::warn!(task = %task.id, error, "could not look for new commits");
+        }
         let run = AgentRun {
             task,
             project: self.project,
@@ -436,6 +443,11 @@ impl TaskRun<'_> {
             let config = &loaded.config.worktree;
             self.bring_in(store, task, &history, config, &before, merged)
                 .await?;
+            history = store.history(task.id)?;
+        } else if history.taken.is_some() {
+            let config = &loaded.config.worktree;
+            let start = history.base_commit.as_deref().unwrap_or_default();
+            self.commit(store, task, start, config, &before).await?;
             history = store.history(task.id)?;
         }
         let (commit, changes) = recheck::verified(task.id, &history)?;

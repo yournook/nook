@@ -6,7 +6,7 @@ use std::fs;
 use std::path::PathBuf;
 use std::process::{Output, Stdio};
 
-use common::{LONG, StopDaemon, is_alive, pid_in_lock, project, task_id};
+use common::{LONG, StopDaemon, is_about_the_branch, is_alive, pid_in_lock, project, task_id};
 use nook_core::event::Event;
 use nook_core::paths::NookDir;
 use nook_core::queue::Priority;
@@ -181,6 +181,7 @@ impl Fixture {
             .expect("the events should be read")
             .into_iter()
             .map(|recorded| recorded.event)
+            .filter(|event| !is_about_the_branch(event))
             .collect()
     }
 
@@ -648,25 +649,11 @@ fn a_worktree_with_changes_is_refused() {
 }
 
 #[test]
-fn a_task_branch_that_moved_or_is_gone_is_refused() {
+fn a_task_whose_branch_is_gone_is_refused() {
     let fixture = Fixture::new(&adds_a_file(), failing());
     let _stop = StopDaemon(&fixture.home);
     fixture.run(4);
-    let checked = fixture.details(1)["commit"]
-        .as_str()
-        .expect("a commit")
-        .to_owned();
     let worktree = fixture.worktree(1);
-    git(&worktree, &["commit", "--allow-empty", "-q", "-m", "after"]);
-    let current = git(&worktree, &["rev-parse", "HEAD"]);
-
-    let message = fixture.assert_refused(1, "so the task was not rechecked");
-
-    assert!(
-        message.contains(&checked) && message.contains(&current),
-        "{message}"
-    );
-    git(&worktree, &["reset", "-q", "--hard", &checked]);
 
     git(&worktree, &["update-ref", "-d", "refs/heads/nook/1"]);
     fixture.assert_refused(1, "the local branch \"nook/1\" does not exist");

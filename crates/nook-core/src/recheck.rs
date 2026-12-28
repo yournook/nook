@@ -10,6 +10,7 @@
 //! later runs of the task too, and never to another task.
 
 use crate::Error;
+use crate::by_hand::ByHand;
 use crate::event::{CheckOutcome, DiffSummary};
 use crate::limit::GateLimit;
 use crate::task::history::History;
@@ -28,6 +29,42 @@ pub(crate) fn verified(id: TaskId, history: &History) -> Result<(&str, &DiffSumm
     { found.commit.as_deref() }
         .zip(found.diff.as_ref())
         .ok_or_else(|| Error::other(format!("task {id} has no recorded commit")))
+}
+
+/// The commit that the checks of the task `id` run on: the one that its run takes over, if it does,
+/// or else the [`verified`] one.
+///
+/// # Errors
+///
+/// Fails as [`verified`] does.
+pub(crate) fn to_check(id: TaskId, history: &History) -> Result<&str, Error> {
+    match &history.taken {
+        Some(taken) => Ok(&taken.commit),
+        None => verified(id, history).map(|(commit, _)| commit),
+    }
+}
+
+/// Fails unless the person has `seen` the commit at which the branch of the task `id` is, if Nook
+/// `found` that it is not the recorded one.
+///
+/// # Errors
+///
+/// Fails if they saw another one or none, and says what there is.
+pub(crate) fn ensure_seen(
+    id: TaskId,
+    found: Option<&ByHand>,
+    seen: Option<&str>,
+) -> Result<(), Error> {
+    let there_is = match found {
+        Some(found) if seen == Some(&*found.commit) => return Ok(()),
+        None if seen.is_none() => return Ok(()),
+        Some(found) => found.describe(),
+        None => "the commits that you saw are gone".to_owned(),
+    };
+    Err(Error::other(format!(
+        "the branch of task {id} has changed: {there_is}. Look at it, and then recheck the task \
+         again"
+    )))
 }
 
 /// Fails unless each of `more_time` is a gate that did not finish in the last run of the

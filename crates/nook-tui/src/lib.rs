@@ -18,6 +18,7 @@ mod asked;
 mod asker;
 mod behind;
 mod behind_view;
+mod by_hand;
 mod canvas;
 mod card;
 #[cfg(test)]

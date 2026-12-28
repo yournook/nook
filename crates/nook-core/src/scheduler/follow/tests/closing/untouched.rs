@@ -221,6 +221,8 @@ async fn a_refusal_that_cannot_be_recorded_is_told_and_recorded_later_without_an
     fixture.label();
     fixture.cut_off(1, "not_dropped");
     fixture.round().await;
+    // Whoever looks at the task finds the new commit, which is recorded.
+    fixture.details().await;
     let events = fixture.events();
     let commit = fixture.repo.git(&["rev-parse", "nook/1"]);
     let says = format!("is in commit {} on the branch", &commit[..12]);

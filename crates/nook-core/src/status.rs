@@ -13,6 +13,7 @@ use serde::{Deserialize, Serialize};
 use crate::Error;
 use crate::account::DEFAULT;
 use crate::activity::Activity;
+use crate::by_hand::{ByHand, NewCommit, WorktreeNow};
 use crate::config::OnFail;
 use crate::dependency::{Blocker, Holder};
 use crate::disk_use::DiskUse;
@@ -77,6 +78,9 @@ pub struct TaskReport {
     /// The file that it was created from, unless that has dropped it since.
     #[serde(default)]
     pub from_file: Option<Box<PlaceInFile>>,
+    /// What its branch has besides what Nook recorded, see [`Task::by_hand`].
+    #[serde(default)]
+    pub by_hand: Option<Box<ByHand>>,
 }
 
 impl From<Task> for TaskReport {
@@ -95,6 +99,7 @@ impl From<Task> for TaskReport {
             priority: task.priority,
             turn: task.turn,
             activity: task.activity,
+            by_hand: task.by_hand,
         }
     }
 }
@@ -139,6 +144,16 @@ pub struct TaskDetails {
     pub start: Option<StartedAt>,
     /// The commit to verify, once the agent has ended. A retry starts without one.
     pub commit: Option<String>,
+    /// The commits that a person added to the branch and with which a run went on, and those of
+    /// which Nook cannot tell who made them, in the order in which it found them. It knows of no other
+    /// commit that is not from the agent.
+    #[serde(default)]
+    pub commits_by_hand: Vec<NewCommit>,
+    /// What is not committed in the worktree now, and what else keeps commits from being taken
+    /// over. `None` if there is nothing to say. Only the
+    /// [scheduler](crate::scheduler::Scheduler::task_details) looks.
+    #[serde(default)]
+    pub worktree_now: Option<WorktreeNow>,
     /// How many runs the task has had, as in [`Task::runs`].
     pub runs: u32,
     /// The run that the state is from, if every later one was a conversation in which
@@ -699,6 +714,8 @@ pub(crate) fn describe(task: Task, logs: &Path, history: History) -> TaskDetails
             contains: history.contains,
         }),
         commit: found.commit,
+        commits_by_hand: history.commits_by_hand,
+        worktree_now: None,
         checks: history.checks,
         unfinished_checks,
         limits: history.limits,

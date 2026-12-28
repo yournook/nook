@@ -14,6 +14,13 @@ pub(crate) fn all() -> Samples {
                 project: "app".parse().unwrap(),
                 task: TaskId::new(7).unwrap(),
                 more_time: Vec::new(),
+                seen: None,
+            },
+            Request::RecheckTask {
+                project: "app".parse().unwrap(),
+                task: TaskId::new(7).unwrap(),
+                more_time: Vec::new(),
+                seen: Some("ba5eba11".to_owned()),
             },
             Request::RecheckTask {
                 project: "app".parse().unwrap(),
@@ -22,6 +29,7 @@ pub(crate) fn all() -> Samples {
                     name: "mutants".to_owned(),
                     timeout: Duration::from_mins(90),
                 }],
+                seen: None,
             },
         ],
         ..Samples::default()

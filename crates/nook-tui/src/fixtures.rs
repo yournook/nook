@@ -42,6 +42,7 @@ mod activity;
 pub(crate) mod answers;
 mod asked;
 mod behind;
+mod by_hand;
 mod closing;
 mod daemon;
 mod design;
@@ -182,6 +183,7 @@ pub(crate) fn task(id: u64, state: TaskState, reason: &str, seconds: u64) -> Tas
         issue_change: IssueChange::default(),
         given_title: None,
         from_file: None,
+        by_hand: None,
         agent: None,
         note: None,
         account: None,
@@ -443,12 +445,14 @@ pub(crate) fn results(overview: &Task) -> Results {
         left_running: Vec::new(),
         pulled: Vec::new(),
         made_by_setup: Vec::new(),
+        commits_by_hand: Vec::new(),
+        worktree_now: None,
         disk: None,
         kept_output: Vec::new(),
         logs: vec![log("setup", "setup", true), log("agent", "agent", true)],
     };
     Results {
-        details,
+        details: Box::new(details),
         commits: Ok(Vec::new()),
         running_gate: None,
     }

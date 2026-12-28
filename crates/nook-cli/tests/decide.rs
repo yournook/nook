@@ -5,7 +5,7 @@ mod common;
 
 use std::process::{Output, Stdio};
 
-use common::{StopDaemon, project};
+use common::{StopDaemon, is_about_the_branch, project};
 use nook_core::event::{Event, TaskCreated};
 use nook_core::paths::NookDir;
 use nook_core::queue::Priority;
@@ -112,6 +112,7 @@ impl Fixture {
             .into_iter()
             .flat_map(|task| store.events(task.id).expect("the events should be read"))
             .map(|recorded| recorded.event)
+            .filter(|event| !is_about_the_branch(event))
             .collect()
     }
 

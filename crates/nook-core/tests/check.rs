@@ -58,6 +58,7 @@ impl Fixture {
         repo.write(".gitignore", "/log\n/ready\n");
         repo.write("tracked", "committed\n");
         repo.commit("the commit to verify");
+        repo.git(&["checkout", "-q", "-b", "nook/1"]);
         let commit = repo.git(&["rev-parse", "HEAD"]);
         let git = Arc::new(TaskGit::open(&worktree, home.path().join("index")).unwrap());
         let project: ProjectName = "app".parse().unwrap();

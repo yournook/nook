@@ -5,6 +5,7 @@ pub(crate) use super::accounts::*;
 pub(crate) use super::activity::*;
 pub(crate) use super::asked::*;
 pub(crate) use super::behind::*;
+pub(crate) use super::by_hand::*;
 pub(crate) use super::closing::*;
 pub(crate) use super::daemon::*;
 pub(crate) use super::design::*;

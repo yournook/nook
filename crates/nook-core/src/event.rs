@@ -27,6 +27,8 @@ use serde::{Deserialize, Serialize};
 
 pub use crate::account::event::*;
 pub use crate::agent::event::*;
+use crate::by_hand::ByHand;
+pub use crate::by_hand::event::*;
 pub use crate::check::event::*;
 pub use crate::commit::event::*;
 pub use crate::config::event::*;
@@ -122,6 +124,10 @@ pub enum Event {
     ResumeDeclined(ResumeDeclined),
     RetriesAllowed(RetriesAllowed),
     RetryTakenOver(RetryTakenOver),
+    BranchLeft(BranchLeft),
+    CommitsFound(CommitsFound),
+    /// The run that begins takes these commits over.
+    CommitsTaken(Box<ByHand>),
 }
 
 /// An event as stored.

@@ -88,7 +88,7 @@ impl Files {
         let results = changed(results(&overview), &["Add a"], &[("a", Some((1, 0)))]);
         Some(match request {
             Request::ShowTask { .. } => {
-                let details = self.details.clone().unwrap_or(results.details);
+                let details = self.details.clone().unwrap_or(*results.details);
                 Response::TaskDetails(Box::new(details))
             }
             Request::ListCommits { .. } => Response::Commits {
@@ -254,7 +254,7 @@ fn the_commits_are_listed_once_for_the_same_ends_and_a_patch_is_made_readable() 
 fn the_details_that_were_read_stay_until_another_revision_or_task_is_wanted() {
     let overview = task(1, TaskState::NeedsReview, "why", 60);
     let (daemon, files) = daemon(Files {
-        details: Some(results(&overview).details),
+        details: Some(*results(&overview).details),
         ..Files::default()
     });
     let mut reader = Reader::new(&daemon.access);
@@ -285,7 +285,7 @@ fn the_details_that_were_read_stay_until_another_revision_or_task_is_wanted() {
 fn approval_after(change: fn(&mut Files)) -> String {
     let (overview, results) = several_signals();
     let (daemon, files) = daemon(Files {
-        details: Some(results.details),
+        details: Some(*results.details),
         refuses: Some(is_list),
         ..Files::default()
     });

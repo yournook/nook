@@ -4,6 +4,8 @@ use std::time::{Duration, UNIX_EPOCH};
 
 use crate::account::event::samples::sample_account;
 use crate::agent::event::samples::sample_extended;
+use crate::by_hand::WorktreeNow;
+use crate::by_hand::samples::sample_by_hand;
 use crate::check::event::samples::sample_result;
 use crate::commit::event::samples::sample_diff;
 use crate::dependency::Holder;
@@ -81,6 +83,7 @@ pub(crate) fn sample_task() -> TaskReport {
             retry_stop: Some(sample_retry_stop()),
         }),
         from_file: Some(Box::new((*sample_from_file()).into())),
+        by_hand: Some(Box::new(sample_by_hand())),
     }
 }
 
@@ -146,6 +149,13 @@ fn sample_details() -> TaskDetails {
             contains: vec![TaskId::new(5).unwrap(), TaskId::new(6).unwrap()],
         }),
         commit: Some("c0ffee".to_owned()),
+        commits_by_hand: sample_by_hand().commits,
+        worktree_now: Some(WorktreeNow {
+            uncommitted: vec!["src/lib.rs".to_owned()],
+            more: 1,
+            in_the_way: Some("a merge is not finished in the worktree".to_owned()),
+            not_known: Some("reading the worktree takes too long".to_owned()),
+        }),
         runs: 2,
         back_in_run: Some(1),
         settled_in_run: Some(1),

@@ -147,6 +147,7 @@ def next : Option State → Trigger → Option State
   | some .passed, .clean => some .cleaned
   | some .passed, .drop => some .dropped
   | some .passed, .merge => some .merged
+  | some .passed, .recheck => some .verifying
   | some .passed, .talk => some .running
   | some .passed, .fix => some .preparing
   | some .passed, .fixAtLimit => some .queued

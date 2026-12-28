@@ -1,6 +1,7 @@
 use std::time::{Duration, UNIX_EPOCH};
 
 use super::{AutoRetryReport, Failure, RetryRule};
+use crate::by_hand::samples::sample_by_hand;
 use crate::check::event::samples::sample_result;
 use crate::config::OnFail;
 use crate::config::event::samples::sample_config;
@@ -235,6 +236,27 @@ fn a_result_that_a_recheck_takes_over_is_no_second_failure() {
     assert_eq!(told.report().same_gate.as_deref(), Some("a"));
     recheck(&mut told);
     assert_eq!(told.report().same_gate.as_deref(), Some("a"));
+}
+
+#[test]
+fn no_agent_starts_by_itself_on_the_commits_of_a_person_until_somebody_starts_one() {
+    let mut told = Told::new(9);
+    told.check(&["a"]);
+    assert_eq!(told.next(), Some(60));
+    told.0.push(Event::CommitsTaken(Box::new(sample_by_hand())));
+    told.fire(Trigger::Recheck);
+    told.check(&["b"]);
+    assert_eq!(told.next(), None);
+    // Nor after another run of the checks alone, or a conversation in which nothing happened.
+    told.fire(Trigger::Recheck);
+    told.check(&["c"]);
+    assert_eq!(told.next(), None);
+    told.talk_without_a_word();
+    assert_eq!(told.next(), None);
+
+    told.fire(Trigger::Retry);
+    told.check(&["d"]);
+    assert_eq!(told.next(), Some(60));
 }
 
 #[test]

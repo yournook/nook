@@ -1,6 +1,7 @@
 //! `nook status`: show the tasks of a project, as text or as JSON.
 
 mod asked;
+mod by_hand;
 mod queue;
 mod reach;
 
@@ -361,7 +362,8 @@ fn short_reason(task: &TaskReport, now: Now<'_>) -> String {
         return WAITS_FOR_YOU.to_owned();
     }
     let about = task.about_earlier.as_deref().map(one_line);
-    let mut parts = vec![one_line(&task.reason)];
+    let mut parts: Vec<_> = by_hand::note(task).into_iter().collect();
+    parts.push(one_line(&task.reason));
     parts.extend(about);
     if task.starts.retry_stop.is_none() {
         parts.extend(task.starts.next_start.map(|next| next_start(next, now)));
@@ -472,6 +474,8 @@ fn details(daemon: &Address, details: &TaskDetails, now: SystemTime) -> String {
         asked,
         start: _,
         commit: _,
+        commits_by_hand: _,
+        worktree_now: _,
         runs: _,
         back_in_run: _,
         settled_in_run: _,
@@ -509,6 +513,7 @@ fn details(daemon: &Address, details: &TaskDetails, now: SystemTime) -> String {
     let mut text = format!("task {} {}\n{}", task.id, task.state, table("  ", &facts));
 
     text += &agent_sections(agent_runs, asked);
+    text += &by_hand::sections(details);
     text += &check_sections(details);
     text += &ci_sections(details, now);
     text += &left_section(left_running);
@@ -647,6 +652,7 @@ fn facts(daemon: &Address, details: &TaskDetails, now: SystemTime) -> Vec<[Strin
         ("scope", (!patterns.is_empty()).then(|| patterns.join(", "))),
         ("reads", reach.as_ref().map(Reach::describe)),
         ("commit", commit.clone()),
+        ("new commits", by_hand::fact(task).map(named)),
         // The pull request, what GitHub says about it, and why it says nothing newer.
         (
             "pull request",

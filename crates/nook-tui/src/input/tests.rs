@@ -832,7 +832,7 @@ fn a_click_anywhere_does_the_same_as_without_copying_and_copies_nothing() {
 }
 
 #[test]
-fn the_results_of_the_chosen_task_are_read_for_the_board_and_not_again_for_the_details() {
+fn the_results_that_were_read_for_the_board_are_shown_at_once_in_the_details() {
     let mut app = drawn(132, 40);
     let wanted = app.wanted().unwrap();
     assert_eq!((wanted.task, wanted.source), (id(4), None));
@@ -842,13 +842,12 @@ fn the_results_of_the_chosen_task_are_read_for_the_board_and_not_again_for_the_d
 
     let overview = app.spaces.shown().selected_task().unwrap().clone();
     give_results(&mut app, results(&overview));
-    let revision = app.wanted().unwrap().revision;
     press(&mut app, KeyCode::Enter);
-    let wanted = app.wanted().unwrap();
-    assert_eq!((wanted.task, wanted.revision), (id(5), revision));
+    assert_eq!(app.wanted().unwrap().task, id(5));
     assert!(!text(&render(&mut app, 132, 40)).contains("Reading the results"));
 
     press(&mut app, KeyCode::Char('q'));
+    let revision = app.wanted().unwrap().revision;
     put(&mut app, overview);
     assert_ne!(
         app.wanted().unwrap().revision,

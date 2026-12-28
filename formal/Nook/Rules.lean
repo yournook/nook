@@ -103,14 +103,15 @@ theorem not_created_passed {trigger : Trigger} {task : Task}
   cases trigger <;> simp_all [create, next] <;> grind
 
 /-- What the third way means: a run began from Passed only if the task was Passed and then a
-person started a conversation or a fix, or it was updated. An update starts no agent, so it
-goes to Verifying and never ends in the third way. -/
-theorem began_passed_by_talk_fix_or_update {task after : Task} {event : Event}
+person started a conversation or a fix, or it was updated, or a person let its checks run on the
+commits that they had added. An update and a recheck start no agent, so they go to Verifying and
+never end in the third way. -/
+theorem began_passed_by_talk_fix_update_or_recheck {task after : Task} {event : Event}
     (happens : step task event = some after) (began : after.began = some .passed) :
     task.began = some .passed
     ∨ (task.state = .passed
       ∧ (event = .trigger .talk ∨ event = .trigger .fix ∨ event = .trigger .fixAtLimit
-        ∨ event = .trigger .update)) := by
+        ∨ event = .trigger .update ∨ event = .trigger .recheck)) := by
   obtain ⟨state, origin⟩ := task
   cases event with
   | nothingHappened => cases state <;> simp_all [step, Task.move] <;> grind [State.ended]

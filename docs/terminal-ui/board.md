@@ -45,6 +45,8 @@ For a task [from an issue](issues.md), the issue follows the number of the task:
 
 If Nook made the task because of [the label of the issue](issues.md#tasks-from-a-label), the word is `sync`, as in `4 ─ sync #176`. The list shows it too, and so does the box below the board, also if the card has no room for it. If the issue has changed since the task started, the card says what is different: `issue: closed`, `not planned`, `gone`, `new text`, `other blockers`, or `no label`. The details say more about it.
 
+If somebody added commits to the branch of a task that has stopped, its card says so before the reason: `2 commits by you · the check "test" was interrupted by the user`. The reason is about the older commit, so it is what a narrow card cuts off. `c` [runs the gates on them](by-hand.md).
+
 If a task ran more than once, `run 2` follows, or the number of its last run: `4 ─ issue #176 ─ run 2`. Each retry, each fix, each recheck, and each [conversation about a task that has stopped](talking.md#a-conversation-about-a-task-that-has-stopped) is a run, also a conversation in which nothing happened, and a run that is still queued. It is the number that `nook status <task-id>` shows as `runs`. A narrow card leaves it out before the age and the number of the issue, and the list does not show it. The details show it too.
 
 | Mark | Of a task | Of a step in `✓agent ✓gates ?you ·PR` |

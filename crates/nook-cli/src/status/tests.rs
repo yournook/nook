@@ -55,6 +55,7 @@ fn a_task_says_that_it_waits_or_how_long_it_is_quiet() {
         }),
         starts: Box::default(),
         from_file: None,
+        by_hand: None,
     };
     let lines = |task: &TaskReport| {
         let rows = rows(&[task], now);
@@ -267,6 +268,7 @@ fn ended(state: TaskState, reason: &str, starts: StartReport) -> TaskReport {
         activity: None,
         starts: Box::new(starts),
         from_file: None,
+        by_hand: None,
     }
 }
 

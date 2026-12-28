@@ -55,6 +55,8 @@ fn every_state_offers_what_the_transition_table_allows_and_nothing_else() {
             'p' => state == TaskState::Passed,
             'C' | 'E' => matches!(state, TaskState::Waiting | TaskState::Queued),
             'f' => state == TaskState::Failed,
+            // That is only for commits that a person added.
+            'c' if state == TaskState::Passed => false,
             _ => in_the_table(key),
         });
         let mut by_key = Vec::new();

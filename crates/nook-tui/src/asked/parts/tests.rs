@@ -18,7 +18,7 @@ fn details(asked: &[(&str, AskedBy, Option<u32>)], prompts: &[Option<&str>]) -> 
     let overview = task(1, TaskState::Failed, "test: exit code 1", 60);
     let mut details = asked_in(results(&overview), runs.collect()).details;
     details.asked = asked.iter().map(part).collect();
-    details
+    *details
 }
 
 fn shown(details: &TaskDetails) -> String {

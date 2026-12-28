@@ -58,6 +58,7 @@ use tokio::process::Command;
 use tokio::task::spawn_blocking;
 
 use crate::Error;
+use crate::branch::ensure_at;
 use crate::config::{self, LoadedConfig, OnFail};
 use crate::environment::{CheckVariables, Environment};
 use crate::error::{describe, describe_exit, describe_exit_code};
@@ -258,6 +259,12 @@ pub async fn run(
         .filter_map(|check| check.failure_with(OnFail::Fail))
         .collect();
     let (trigger, reason) = if failures.is_empty() {
+        if let Err(error) = ensure_still_at(&run).await {
+            let reason = format!("no gate failed, but {}", describe(&error));
+            let ends = end(Trigger::CheckNotStarted, reason)?;
+            settle(supervisor, store, id, &ends, cancel).await;
+            return store.change_state(id, ends);
+        }
         let tests = match read_tests(&run).await {
             Ok(files) => files,
             Err(error) => {
@@ -293,6 +300,16 @@ pub async fn run(
         (Trigger::CheckFailed, reason)
     };
     store.change_state(id, end(trigger, reason)?)
+}
+
+/// Fails unless the branch still has the commit that was checked: somebody can have committed since
+/// the last gate began.
+async fn ensure_still_at(run: &CheckRun<'_>) -> Result<(), Error> {
+    let (git, id, branch) = (run.git.clone(), run.task.id, run.task.branch.clone());
+    let commit = run.commit.to_owned();
+    spawn_blocking(move || ensure_at(git.common_dir(), id, &branch, &commit, "passed"))
+        .await
+        .expect("reading the branch does not panic")
 }
 
 /// Reads the tests of the changed files from Git.

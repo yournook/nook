@@ -26,7 +26,8 @@ $ nook status --json
       "auto_retries": null,
       "next_start": null,
       "start_failed": null,
-      "from_file": null
+      "from_file": null,
+      "by_hand": null
     },
     {
       "id": 2,
@@ -43,7 +44,8 @@ $ nook status --json
       "auto_retries": null,
       "next_start": null,
       "start_failed": null,
-      "from_file": null
+      "from_file": null,
+      "by_hand": null
     },
     {
       "id": 3,
@@ -60,7 +62,8 @@ $ nook status --json
       "auto_retries": null,
       "next_start": null,
       "start_failed": null,
-      "from_file": null
+      "from_file": null,
+      "by_hand": null
     },
     {
       "id": 4,
@@ -77,7 +80,8 @@ $ nook status --json
       "auto_retries": null,
       "next_start": null,
       "start_failed": null,
-      "from_file": null
+      "from_file": null,
+      "by_hand": null
     },
     {
       "id": 5,
@@ -94,7 +98,8 @@ $ nook status --json
       "auto_retries": null,
       "next_start": null,
       "start_failed": null,
-      "from_file": null
+      "from_file": null,
+      "by_hand": null
     },
     {
       "id": 6,
@@ -111,7 +116,8 @@ $ nook status --json
       "auto_retries": null,
       "next_start": null,
       "start_failed": null,
-      "from_file": null
+      "from_file": null,
+      "by_hand": null
     },
     {
       "id": 7,
@@ -128,7 +134,8 @@ $ nook status --json
       "auto_retries": null,
       "next_start": null,
       "start_failed": null,
-      "from_file": null
+      "from_file": null,
+      "by_hand": null
     },
     {
       "id": 8,
@@ -145,7 +152,8 @@ $ nook status --json
       "auto_retries": null,
       "next_start": null,
       "start_failed": null,
-      "from_file": null
+      "from_file": null,
+      "by_hand": null
     },
     {
       "id": 9,
@@ -162,7 +170,8 @@ $ nook status --json
       "auto_retries": null,
       "next_start": null,
       "start_failed": null,
-      "from_file": null
+      "from_file": null,
+      "by_hand": null
     },
     {
       "id": 10,
@@ -179,7 +188,8 @@ $ nook status --json
       "auto_retries": null,
       "next_start": null,
       "start_failed": null,
-      "from_file": null
+      "from_file": null,
+      "by_hand": null
     },
     {
       "id": 11,
@@ -196,7 +206,8 @@ $ nook status --json
       "auto_retries": null,
       "next_start": null,
       "start_failed": null,
-      "from_file": null
+      "from_file": null,
+      "by_hand": null
     },
     {
       "id": 12,
@@ -213,7 +224,8 @@ $ nook status --json
       "auto_retries": null,
       "next_start": null,
       "start_failed": null,
-      "from_file": null
+      "from_file": null,
+      "by_hand": null
     },
     {
       "id": 13,
@@ -230,7 +242,8 @@ $ nook status --json
       "auto_retries": null,
       "next_start": null,
       "start_failed": null,
-      "from_file": null
+      "from_file": null,
+      "by_hand": null
     },
     {
       "id": 14,
@@ -247,7 +260,8 @@ $ nook status --json
       "auto_retries": null,
       "next_start": null,
       "start_failed": null,
-      "from_file": null
+      "from_file": null,
+      "by_hand": null
     },
     {
       "id": 15,
@@ -264,7 +278,8 @@ $ nook status --json
       "auto_retries": null,
       "next_start": null,
       "start_failed": null,
-      "from_file": null
+      "from_file": null,
+      "by_hand": null
     },
     {
       "id": 16,
@@ -289,7 +304,8 @@ $ nook status --json
       "auto_retries": null,
       "next_start": null,
       "start_failed": null,
-      "from_file": null
+      "from_file": null,
+      "by_hand": null
     },
     {
       "id": 17,
@@ -314,7 +330,8 @@ $ nook status --json
       "auto_retries": null,
       "next_start": null,
       "start_failed": null,
-      "from_file": null
+      "from_file": null,
+      "by_hand": null
     },
     {
       "id": 18,
@@ -331,7 +348,8 @@ $ nook status --json
       "auto_retries": null,
       "next_start": null,
       "start_failed": null,
-      "from_file": null
+      "from_file": null,
+      "by_hand": null
     },
     {
       "id": 19,
@@ -348,7 +366,8 @@ $ nook status --json
       "auto_retries": null,
       "next_start": null,
       "start_failed": null,
-      "from_file": null
+      "from_file": null,
+      "by_hand": null
     },
     {
       "id": 20,
@@ -365,7 +384,8 @@ $ nook status --json
       "auto_retries": null,
       "next_start": null,
       "start_failed": null,
-      "from_file": null
+      "from_file": null,
+      "by_hand": null
     },
     {
       "id": 21,
@@ -382,7 +402,8 @@ $ nook status --json
       "auto_retries": null,
       "next_start": null,
       "start_failed": null,
-      "from_file": null
+      "from_file": null,
+      "by_hand": null
     },
     {
       "id": 22,
@@ -420,7 +441,8 @@ $ nook status --json
       "auto_retries": null,
       "next_start": null,
       "start_failed": null,
-      "from_file": null
+      "from_file": null,
+      "by_hand": null
     },
     {
       "id": 23,
@@ -437,7 +459,8 @@ $ nook status --json
       "auto_retries": null,
       "next_start": null,
       "start_failed": null,
-      "from_file": null
+      "from_file": null,
+      "by_hand": null
     }
   ],
   "next": {
@@ -485,6 +508,7 @@ $ nook status 1 --json
     "next_start": null,
     "start_failed": null,
     "from_file": null,
+    "by_hand": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-1",
     "agent": "pstack",
     "interactive": false,
@@ -537,6 +561,8 @@ $ nook status 1 --json
     ],
     "start": null,
     "commit": null,
+    "commits_by_hand": [],
+    "worktree_now": null,
     "runs": 1,
     "back_in_run": null,
     "began_again": [],
@@ -588,6 +614,7 @@ $ nook status 2 --json
     "next_start": null,
     "start_failed": null,
     "from_file": null,
+    "by_hand": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-2",
     "agent": "plain",
     "interactive": false,
@@ -634,6 +661,8 @@ $ nook status 2 --json
     "asked": [],
     "start": null,
     "commit": null,
+    "commits_by_hand": [],
+    "worktree_now": null,
     "runs": 1,
     "back_in_run": null,
     "began_again": [],
@@ -694,6 +723,7 @@ $ nook status 3 --json
     "next_start": null,
     "start_failed": null,
     "from_file": null,
+    "by_hand": null,
     "worktree": "/home/dev/.nook/worktrees/app/feature-login",
     "agent": "pstack",
     "interactive": false,
@@ -746,6 +776,8 @@ $ nook status 3 --json
     ],
     "start": null,
     "commit": null,
+    "commits_by_hand": [],
+    "worktree_now": null,
     "runs": 1,
     "back_in_run": null,
     "began_again": [],
@@ -814,6 +846,7 @@ $ nook status 4 --json
     "next_start": null,
     "start_failed": null,
     "from_file": null,
+    "by_hand": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-4",
     "agent": "plain",
     "interactive": false,
@@ -863,6 +896,8 @@ $ nook status 4 --json
       "contains": []
     },
     "commit": "c0ffee",
+    "commits_by_hand": [],
+    "worktree_now": null,
     "runs": 1,
     "back_in_run": null,
     "began_again": [],
@@ -969,6 +1004,7 @@ $ nook status 5 --json
     "next_start": null,
     "start_failed": null,
     "from_file": null,
+    "by_hand": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-5",
     "agent": "plain",
     "interactive": false,
@@ -1024,6 +1060,13 @@ $ nook status 5 --json
       "contains": []
     },
     "commit": "c0ffee",
+    "commits_by_hand": [],
+    "worktree_now": {
+      "uncommitted": [],
+      "more": 0,
+      "in_the_way": null,
+      "not_known": "the link /home/dev/.nook/worktrees/app cannot be followed: No such file or directory (os error 2); bring back what it leads to, or delete the link if that is gone for good"
+    },
     "runs": 1,
     "back_in_run": null,
     "began_again": [],
@@ -1112,6 +1155,7 @@ $ nook status 6 --json
     "next_start": null,
     "start_failed": null,
     "from_file": null,
+    "by_hand": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-6",
     "agent": "plain",
     "interactive": false,
@@ -1161,6 +1205,13 @@ $ nook status 6 --json
       "contains": []
     },
     "commit": "c0ffee",
+    "commits_by_hand": [],
+    "worktree_now": {
+      "uncommitted": [],
+      "more": 0,
+      "in_the_way": null,
+      "not_known": "the link /home/dev/.nook/worktrees/app cannot be followed: No such file or directory (os error 2); bring back what it leads to, or delete the link if that is gone for good"
+    },
     "runs": 1,
     "back_in_run": null,
     "began_again": [],
@@ -1330,6 +1381,7 @@ $ nook status 7 --json
     "next_start": null,
     "start_failed": null,
     "from_file": null,
+    "by_hand": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-7",
     "agent": "plain",
     "interactive": false,
@@ -1376,6 +1428,8 @@ $ nook status 7 --json
     "asked": [],
     "start": null,
     "commit": null,
+    "commits_by_hand": [],
+    "worktree_now": null,
     "runs": 1,
     "back_in_run": null,
     "began_again": [],
@@ -1436,6 +1490,7 @@ $ nook status 8 --json
     "next_start": null,
     "start_failed": null,
     "from_file": null,
+    "by_hand": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-8",
     "agent": "plain",
     "interactive": false,
@@ -1485,6 +1540,8 @@ $ nook status 8 --json
       "contains": []
     },
     "commit": "c0ffee",
+    "commits_by_hand": [],
+    "worktree_now": null,
     "runs": 1,
     "back_in_run": null,
     "began_again": [],
@@ -1561,6 +1618,7 @@ $ nook status 9 --json
     "next_start": null,
     "start_failed": null,
     "from_file": null,
+    "by_hand": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-9",
     "agent": "plain",
     "interactive": false,
@@ -1610,6 +1668,13 @@ $ nook status 9 --json
       "contains": []
     },
     "commit": "c0ffee",
+    "commits_by_hand": [],
+    "worktree_now": {
+      "uncommitted": [],
+      "more": 0,
+      "in_the_way": null,
+      "not_known": "the link /home/dev/.nook/worktrees/app cannot be followed: No such file or directory (os error 2); bring back what it leads to, or delete the link if that is gone for good"
+    },
     "runs": 1,
     "back_in_run": null,
     "began_again": [],
@@ -1789,6 +1854,7 @@ $ nook status 10 --json
     "next_start": null,
     "start_failed": null,
     "from_file": null,
+    "by_hand": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-10",
     "agent": "plain",
     "interactive": false,
@@ -1838,6 +1904,13 @@ $ nook status 10 --json
       "contains": []
     },
     "commit": "c0ffee",
+    "commits_by_hand": [],
+    "worktree_now": {
+      "uncommitted": [],
+      "more": 0,
+      "in_the_way": null,
+      "not_known": "the link /home/dev/.nook/worktrees/app cannot be followed: No such file or directory (os error 2); bring back what it leads to, or delete the link if that is gone for good"
+    },
     "runs": 1,
     "back_in_run": null,
     "began_again": [],
@@ -2022,6 +2095,7 @@ $ nook status 11 --json
     "next_start": null,
     "start_failed": null,
     "from_file": null,
+    "by_hand": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-11",
     "agent": "plain",
     "interactive": false,
@@ -2071,6 +2145,13 @@ $ nook status 11 --json
       "contains": []
     },
     "commit": "c0ffee",
+    "commits_by_hand": [],
+    "worktree_now": {
+      "uncommitted": [],
+      "more": 0,
+      "in_the_way": null,
+      "not_known": "the link /home/dev/.nook/worktrees/app cannot be followed: No such file or directory (os error 2); bring back what it leads to, or delete the link if that is gone for good"
+    },
     "runs": 1,
     "back_in_run": null,
     "began_again": [],
@@ -2255,6 +2336,7 @@ $ nook status 12 --json
     "next_start": null,
     "start_failed": null,
     "from_file": null,
+    "by_hand": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-12",
     "agent": "plain",
     "interactive": false,
@@ -2304,6 +2386,13 @@ $ nook status 12 --json
       "contains": []
     },
     "commit": "c0ffee",
+    "commits_by_hand": [],
+    "worktree_now": {
+      "uncommitted": [],
+      "more": 0,
+      "in_the_way": null,
+      "not_known": "the link /home/dev/.nook/worktrees/app cannot be followed: No such file or directory (os error 2); bring back what it leads to, or delete the link if that is gone for good"
+    },
     "runs": 1,
     "back_in_run": null,
     "began_again": [],
@@ -2432,6 +2521,7 @@ $ nook status 13 --json
     "next_start": null,
     "start_failed": null,
     "from_file": null,
+    "by_hand": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-13",
     "agent": "plain",
     "interactive": false,
@@ -2481,6 +2571,13 @@ $ nook status 13 --json
       "contains": []
     },
     "commit": "c0ffee",
+    "commits_by_hand": [],
+    "worktree_now": {
+      "uncommitted": [],
+      "more": 0,
+      "in_the_way": null,
+      "not_known": "the link /home/dev/.nook/worktrees/app cannot be followed: No such file or directory (os error 2); bring back what it leads to, or delete the link if that is gone for good"
+    },
     "runs": 1,
     "back_in_run": null,
     "began_again": [],
@@ -2607,6 +2704,7 @@ $ nook status 14 --json
     "next_start": null,
     "start_failed": null,
     "from_file": null,
+    "by_hand": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-14",
     "agent": "plain",
     "interactive": false,
@@ -2656,6 +2754,13 @@ $ nook status 14 --json
       "contains": []
     },
     "commit": "c0ffee",
+    "commits_by_hand": [],
+    "worktree_now": {
+      "uncommitted": [],
+      "more": 0,
+      "in_the_way": null,
+      "not_known": "the link /home/dev/.nook/worktrees/app cannot be followed: No such file or directory (os error 2); bring back what it leads to, or delete the link if that is gone for good"
+    },
     "runs": 1,
     "back_in_run": null,
     "began_again": [],
@@ -2789,6 +2894,7 @@ $ nook status 15 --json
     "next_start": null,
     "start_failed": null,
     "from_file": null,
+    "by_hand": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-15",
     "agent": "plain",
     "interactive": false,
@@ -2838,6 +2944,8 @@ $ nook status 15 --json
       "contains": []
     },
     "commit": "c0ffee",
+    "commits_by_hand": [],
+    "worktree_now": null,
     "runs": 1,
     "back_in_run": null,
     "began_again": [],
@@ -2976,6 +3084,7 @@ $ nook status 16 --json
     "next_start": null,
     "start_failed": null,
     "from_file": null,
+    "by_hand": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-16",
     "agent": "plain",
     "interactive": false,
@@ -3025,6 +3134,8 @@ $ nook status 16 --json
       "contains": []
     },
     "commit": "c0ffee",
+    "commits_by_hand": [],
+    "worktree_now": null,
     "runs": 1,
     "back_in_run": null,
     "began_again": [],
@@ -3144,6 +3255,7 @@ $ nook status 17 --json
     "next_start": null,
     "start_failed": null,
     "from_file": null,
+    "by_hand": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-17",
     "agent": "plain",
     "interactive": false,
@@ -3193,6 +3305,8 @@ $ nook status 17 --json
       "contains": []
     },
     "commit": "c0ffee",
+    "commits_by_hand": [],
+    "worktree_now": null,
     "runs": 1,
     "back_in_run": null,
     "began_again": [],
@@ -3304,6 +3418,7 @@ $ nook status 18 --json
     "next_start": null,
     "start_failed": null,
     "from_file": null,
+    "by_hand": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-18",
     "agent": "plain",
     "interactive": false,
@@ -3353,6 +3468,8 @@ $ nook status 18 --json
       "contains": []
     },
     "commit": "c0ffee",
+    "commits_by_hand": [],
+    "worktree_now": null,
     "runs": 1,
     "back_in_run": null,
     "began_again": [],
@@ -3493,6 +3610,7 @@ $ nook status 19 --json
     "next_start": null,
     "start_failed": null,
     "from_file": null,
+    "by_hand": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-19",
     "agent": "plain",
     "interactive": false,
@@ -3542,6 +3660,13 @@ $ nook status 19 --json
       "contains": []
     },
     "commit": "c0ffee",
+    "commits_by_hand": [],
+    "worktree_now": {
+      "uncommitted": [],
+      "more": 0,
+      "in_the_way": null,
+      "not_known": "the link /home/dev/.nook/worktrees/app cannot be followed: No such file or directory (os error 2); bring back what it leads to, or delete the link if that is gone for good"
+    },
     "runs": 1,
     "back_in_run": null,
     "began_again": [],
@@ -3682,6 +3807,7 @@ $ nook status 20 --json
     "next_start": null,
     "start_failed": null,
     "from_file": null,
+    "by_hand": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-20",
     "agent": "plain",
     "interactive": false,
@@ -3731,6 +3857,13 @@ $ nook status 20 --json
       "contains": []
     },
     "commit": "c0ffee",
+    "commits_by_hand": [],
+    "worktree_now": {
+      "uncommitted": [],
+      "more": 0,
+      "in_the_way": null,
+      "not_known": "the link /home/dev/.nook/worktrees/app cannot be followed: No such file or directory (os error 2); bring back what it leads to, or delete the link if that is gone for good"
+    },
     "runs": 1,
     "back_in_run": null,
     "began_again": [],
@@ -3878,6 +4011,7 @@ $ nook status 21 --json
     "next_start": null,
     "start_failed": null,
     "from_file": null,
+    "by_hand": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-21",
     "agent": "plain",
     "interactive": false,
@@ -3927,6 +4061,13 @@ $ nook status 21 --json
       "contains": []
     },
     "commit": "c0ffee",
+    "commits_by_hand": [],
+    "worktree_now": {
+      "uncommitted": [],
+      "more": 0,
+      "in_the_way": null,
+      "not_known": "the link /home/dev/.nook/worktrees/app cannot be followed: No such file or directory (os error 2); bring back what it leads to, or delete the link if that is gone for good"
+    },
     "runs": 1,
     "back_in_run": null,
     "began_again": [],
@@ -4095,6 +4236,7 @@ $ nook status 22 --json
     "next_start": null,
     "start_failed": null,
     "from_file": null,
+    "by_hand": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-22",
     "agent": "plain",
     "interactive": false,
@@ -4141,6 +4283,8 @@ $ nook status 22 --json
     "asked": [],
     "start": null,
     "commit": null,
+    "commits_by_hand": [],
+    "worktree_now": null,
     "runs": 1,
     "back_in_run": null,
     "began_again": [],
@@ -4192,6 +4336,7 @@ $ nook status 23 --json
     "next_start": null,
     "start_failed": null,
     "from_file": null,
+    "by_hand": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-23",
     "agent": "plain",
     "interactive": false,
@@ -4272,6 +4417,8 @@ $ nook status 23 --json
     "asked": [],
     "start": null,
     "commit": null,
+    "commits_by_hand": [],
+    "worktree_now": null,
     "runs": 1,
     "back_in_run": null,
     "began_again": [],

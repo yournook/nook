@@ -111,6 +111,26 @@
       "from_file": {
         "path": "plans/app.toml",
         "name": "api"
+      },
+      "by_hand": {
+        "commit": "ba5eba11",
+        "commits": [
+          {
+            "hash": "ba5eba11",
+            "author": "Ada",
+            "subject": "Correct the name",
+            "by": "person"
+          }
+        ],
+        "count": 1,
+        "lost": [
+          {
+            "hash": "c0ffee",
+            "author": "Ada",
+            "subject": "Add the name"
+          }
+        ],
+        "after_run": true
       }
     }
   ],
@@ -259,6 +279,26 @@
   "from_file": {
     "path": "plans/app.toml",
     "name": "api"
+  },
+  "by_hand": {
+    "commit": "ba5eba11",
+    "commits": [
+      {
+        "hash": "ba5eba11",
+        "author": "Ada",
+        "subject": "Correct the name",
+        "by": "person"
+      }
+    ],
+    "count": 1,
+    "lost": [
+      {
+        "hash": "c0ffee",
+        "author": "Ada",
+        "subject": "Add the name"
+      }
+    ],
+    "after_run": true
   },
   "worktree": "/n/worktrees/app/nook-7",
   "agent": "plain",
@@ -490,6 +530,22 @@
     ]
   },
   "commit": "c0ffee",
+  "commits_by_hand": [
+    {
+      "hash": "ba5eba11",
+      "author": "Ada",
+      "subject": "Correct the name",
+      "by": "person"
+    }
+  ],
+  "worktree_now": {
+    "uncommitted": [
+      "src/lib.rs"
+    ],
+    "more": 1,
+    "in_the_way": "a merge is not finished in the worktree",
+    "not_known": "reading the worktree takes too long"
+  },
   "runs": 2,
   "back_in_run": 1,
   "settled_in_run": 1,

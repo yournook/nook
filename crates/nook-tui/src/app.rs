@@ -714,6 +714,19 @@ impl App {
         }
     }
 
+    /// Has what is known about `task` read again, because nothing tells it when somebody changes
+    /// files.
+    pub(crate) fn read_again(&mut self, task: TaskId) {
+        let number = self.next_number();
+        let details = self.details.as_mut().map(|details| &mut details.reading);
+        let glance = self.glance.as_mut().map(|(_, glance)| glance);
+        for reading in details.into_iter().chain(glance) {
+            if reading.task == task {
+                reading.read_again(number);
+            }
+        }
+    }
+
     pub(crate) fn next_number(&mut self) -> u64 {
         self.last_number += 1;
         self.last_number
@@ -731,11 +744,15 @@ impl App {
     pub(crate) fn open_details_of(&mut self, id: TaskId) {
         if self.details.as_ref().is_none_or(|open| open.task != id) {
             let number = self.next_number();
-            // Nothing that is there already is read again.
+            // Nothing that is there already is read again, unless it can have changed: nothing
+            // tells it when somebody changes files.
             let read = self.glanced().filter(|glance| glance.task == id);
             let read = read.filter(|glance| matches!(glance.known(), Some(Ok(_))));
-            let read = read.cloned();
-            let reading = read.unwrap_or_else(|| Reading::new(id, number));
+            let mut reading = read.cloned().unwrap_or_else(|| Reading::new(id, number));
+            let overview = self.spaces.shown().live.task(id);
+            if overview.is_some_and(Task::takes_commits) {
+                reading.read_again(number);
+            }
             self.details = Some(Details::new(reading));
         }
     }

@@ -22,6 +22,8 @@ mod autostart;
 mod behind;
 #[path = "../board.rs"]
 mod board;
+#[path = "../by_hand.rs"]
+mod by_hand;
 #[path = "../clean.rs"]
 mod clean;
 #[path = "../cli.rs"]

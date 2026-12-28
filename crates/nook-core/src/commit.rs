@@ -29,6 +29,7 @@ use std::sync::Arc;
 use tokio::task::spawn_blocking;
 
 use crate::Error;
+use crate::by_hand;
 use crate::config;
 use crate::earlier::taken::taken_since;
 use crate::error::describe;
@@ -51,7 +52,8 @@ const ALL_SUBMODULES: &str = "--ignore-submodules=none";
 /// Commits the changes left in the worktree of `task`, if there are any, and
 /// records and returns the commit to verify and its diff summary. The whole diff
 /// goes to the file `diff`, which only its owner can read. The file is empty if
-/// nothing changed.
+/// nothing changed. If the run takes over commits, the worktree must hold exactly those, and nothing
+/// is committed.
 ///
 /// `base_commit` is the commit that [`worktree::create`](crate::worktree::create)
 /// returned. The changes are counted against it, or against the newest commit of
@@ -80,10 +82,15 @@ pub async fn run(
 ) -> Result<(CommitRecorded, DiffSummary), Error> {
     let result = commit_and_record(store, task, base_commit, config, git, diff).await;
     if let Err(error) = &result {
+        let step = if store.history(task.id)?.taken.is_some() {
+            "take over the commits"
+        } else {
+            "commit the changes"
+        };
         let change = StateChanged::new(
             TaskState::Verifying,
             Trigger::CommitFailed,
-            format!("could not commit the changes: {}", describe(error)),
+            format!("could not {step}: {}", describe(error)),
         )?;
         settle(supervisor, store, task.id, &change, cancel).await;
         store.change_state(task.id, change)?;
@@ -107,7 +114,16 @@ async fn commit_and_record(
             git.ensure_on_branch(&task.branch)?;
             let (taken, base_commit) = comparison.start(&git)?;
             let (left_out, expected) = (&comparison.left_out, comparison.expected());
-            let recorded = commit(&git, &task, &base_commit, left_out, &expected)?;
+            let recorded = if let Some(taken) = &comparison.history.taken {
+                by_hand::ensure_all_committed(&git, &task.branch, &taken.commit, left_out)?;
+                git.refuse_new_repositories(&base_commit)?;
+                CommitRecorded {
+                    commit: taken.commit.clone(),
+                    created: false,
+                }
+            } else {
+                commit(&git, &task, &base_commit, left_out, &expected)?
+            };
             write_diff(&git, &base_commit, &recorded.commit, &diff)?;
             let summary = diff_summary(&git, base_commit, &recorded.commit)?;
             Ok::<_, Error>((recorded, summary, taken))

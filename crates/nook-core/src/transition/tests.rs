@@ -22,8 +22,9 @@ use crate::task::TaskState::{
 /// issue #79, the retry of issue #80, the drop of issue #104, the conversation of
 /// issue #108, the merge of issue #111, the fix of issue #145, the waiting for other
 /// tasks of issue #320, the update of issue #332, the fix of its conflicts of issue #427,
-/// and the runs that go on or start again without a new task, of issue #478.
-const TABLE: [(Option<TaskState>, Trigger, TaskState); 86] = [
+/// the runs that go on or start again without a new task, of issue #478, and the recheck of a
+/// Passed task to whose branch a person added commits.
+const TABLE: [(Option<TaskState>, Trigger, TaskState); 87] = [
     (None, Trigger::Run, Preparing),
     (None, Trigger::RunAtLimit, Queued),
     (None, Trigger::RunWaiting, Waiting),
@@ -58,6 +59,7 @@ const TABLE: [(Option<TaskState>, Trigger, TaskState); 86] = [
     (Some(NeedsReview), Trigger::Reject, Failed),
     (Some(NeedsReview), Trigger::Clean, Cleaned),
     (Some(NeedsReview), Trigger::Recheck, Verifying),
+    (Some(Passed), Trigger::Recheck, Verifying),
     (Some(Failed), Trigger::Recheck, Verifying),
     (Some(Errored), Trigger::Recheck, Verifying),
     (Some(Failed), Trigger::Retry, Preparing),

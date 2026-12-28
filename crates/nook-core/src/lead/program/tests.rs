@@ -49,6 +49,8 @@ enum Then {
     Works,
     /// So many seconds pass while the machine does not sleep.
     Passes(u64),
+    /// Its screen rests.
+    Rests,
     /// The machine has slept for a day.
     Wakes,
 }
@@ -58,8 +60,9 @@ enum Then {
 #[tokio::test(start_paused = true)]
 async fn a_program_in_a_turn_goes_on_until_its_hook_says_the_end_or_nothing_happens_for_an_hour() {
     use InTurn::{No, Unclear, Yes};
-    use Then::{Hears, Passes, Prints, Types, Wakes, Works};
+    use Then::{Hears, Passes, Prints, Rests, Types, Wakes, Works};
     let prompted = || Hears(Said::Prompted);
+    let broken_off = || Hears(Said::Interrupted);
     let table = [
         // Whatever comes only in a turn begins one, also without a message.
         (vec![Hears(Said::Started)], No),
@@ -73,6 +76,21 @@ async fn a_program_in_a_turn_goes_on_until_its_hook_says_the_end_or_nothing_happ
         (vec![prompted(), Hears(Said::Started)], Yes),
         (vec![prompted(), Hears(NOTICE)], Yes),
         (vec![prompted(), Hears(ENDS), Hears(asks(runs("ls")))], Yes),
+        // Once it was broken off, a message that was waiting can begin another turn without a word.
+        (vec![prompted(), broken_off()], Yes),
+        (vec![prompted(), broken_off(), Rests], No),
+        (vec![prompted(), broken_off(), Works, Passes(3599)], Yes),
+        (vec![prompted(), broken_off(), Hears(NOTICE), Rests], No),
+        (vec![prompted(), broken_off(), prompted(), Rests], Yes),
+        (vec![prompted(), broken_off(), Hears(ended()), Rests], Yes),
+        (vec![prompted(), broken_off(), Hears(ENDS)], No),
+        (
+            vec![prompted(), broken_off(), Hears(ENDS), prompted(), Rests],
+            Yes,
+        ),
+        (vec![broken_off()], No),
+        // A screen that rests is not enough by itself.
+        (vec![prompted(), Rests], Yes),
         // The end can be missed. Also a question is not over before the hour.
         (vec![prompted(), Passes(3599)], Yes),
         (vec![prompted(), Passes(3600)], Unclear),
@@ -114,11 +132,15 @@ async fn a_program_in_a_turn_goes_on_until_its_hook_says_the_end_or_nothing_happ
                 Types(keys) => watch.in_session(|session, now| session.typed(keys.as_bytes(), now)),
                 Prints => watch.in_session(Session::printed),
                 Works => watch.in_session(|session, now| {
-                    for time in (0..=2_500).step_by(100) {
-                        session.printed(now + Duration::from_millis(time));
+                    let before = |millis| now - Duration::from_millis(millis);
+                    *session = Session::new(before(9_000), false);
+                    session.typed(b"go\r", before(3_000));
+                    for time in (0..=2_500).rev().step_by(100) {
+                        session.printed(before(time));
                     }
                 }),
                 Passes(seconds) => advance(Duration::from_secs(*seconds)).await,
+                Rests => it.rests(),
                 Wakes => watch.in_session(|session, now| {
                     session.sleeps_until(now, Duration::from_hours(24));
                 }),
@@ -141,11 +163,49 @@ fn a_message_that_comes_in_a_turn_is_known_as_that() {
     assert!(worked(Said::Prompted));
     assert!(worked(ENDS));
     assert!(!worked(Said::Prompted));
-    // Its hook can say nothing of the end. The screen is enough here, and not to end the program.
-    it.rests();
-    assert_eq!(it.program.in_turn(), InTurn::Yes);
+    // If it was broken off, that turn is over at once.
+    assert!(worked(Said::Interrupted));
     assert!(!worked(Said::Prompted));
+    // Otherwise a screen that rests says nothing.
+    it.rests();
     assert!(worked(Said::Prompted));
+}
+
+#[test]
+fn a_lead_that_was_broken_off_while_nobody_was_there_has_not_answered() {
+    let it = Played::new("secret");
+    it.hears(Said::Prompted).unwrap();
+    it.hears(Said::Interrupted).unwrap();
+    it.rests();
+    assert_eq!(it.program.shown(), LeadState::Waiting);
+    it.hears(ENDS).unwrap();
+    assert_eq!(it.program.shown(), LeadState::Answered);
+}
+
+/// Also if its screen has not shown yet how it looks while it works.
+#[test]
+fn a_lead_that_was_broken_off_waits_as_soon_as_it_is_quiet() {
+    let it = Played::new("secret");
+    it.terminal.watch.in_session(|session, now| {
+        *session = Session::new(now - Duration::from_secs(30), false);
+        session.typed(b"go\r", now - Duration::from_secs(20));
+    });
+    it.hears(Said::Prompted).unwrap();
+    it.terminal.watch.in_session(|session, now| {
+        assert!(
+            !session
+                .activity(now + Duration::from_secs(20))
+                .waits_for_user
+        );
+    });
+    it.hears(Said::Interrupted).unwrap();
+    it.terminal.watch.in_session(|session, now| {
+        assert!(
+            session
+                .activity(now + Duration::from_secs(20))
+                .waits_for_user
+        );
+    });
 }
 
 #[test]
@@ -157,6 +217,7 @@ fn a_question_is_shown_until_its_hook_says_something_else() {
             (asks(runs("ls")), Working),
             (ended(), Working),
             (Said::Started, Working),
+            (Said::Interrupted, Working),
             (ENDS, Answered),
             (NOTICE, Asking),
         ] {

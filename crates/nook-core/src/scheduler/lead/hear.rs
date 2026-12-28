@@ -61,7 +61,12 @@ impl Scheduler {
                 }
                 return Ok(Response::OperationAnswered(Answer::Allow));
             }
-            Said::Asks { .. } | Said::Started | Said::Notifies { .. } | Said::Ended { .. } => {}
+            // The copy waits for the next message, because the lead can go on at once.
+            Said::Interrupted
+            | Said::Asks { .. }
+            | Said::Started
+            | Said::Notifies { .. }
+            | Said::Ended { .. } => {}
         }
         if heard.is_news {
             // The program does not wait for that.

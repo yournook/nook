@@ -222,7 +222,11 @@ impl Hooks {
         }
         let (line, answer) = match message.said {
             // Only a lead tells of messages and notifications of a person, and it has no run here.
-            Said::Started | Said::Prompted | Said::Notifies { .. } | Said::Ends { .. } => {
+            Said::Started
+            | Said::Prompted
+            | Said::Notifies { .. }
+            | Said::Interrupted
+            | Said::Ends { .. } => {
                 return Ok(Answer::Allow);
             }
             Said::Ended { call, end } => {

@@ -47,6 +47,8 @@ struct State {
     is_heard: bool,
     /// Whether its hook said that a turn began and not that it ended.
     began: bool,
+    /// Whether it said last that somebody broke this turn off.
+    is_broken_off: bool,
     clients: usize,
     /// Whether a client has got [`Program::said`] and the record still has it as news.
     is_told: bool,
@@ -83,9 +85,8 @@ impl State {
 pub(crate) struct Heard {
     /// Whether it said something new about its conversation, which has to be recorded.
     pub(crate) is_news: bool,
-    /// Whether the program seemed to work right before it said that: its hook told of a turn that has
-    /// not ended, and its screen did not rest. This may be wrong, so it must not decide whether the
-    /// program ends.
+    /// Whether the program was [in a turn](InTurn::Yes) right before it said that. One that was broken
+    /// off does not count.
     pub(crate) worked: bool,
 }
 
@@ -112,6 +113,7 @@ impl Program {
                 is_answered: talk.is_answered,
                 is_heard: false,
                 began: false,
+                is_broken_off: false,
                 clients: 0,
                 is_told: false,
                 left_at: Instant::now(),
@@ -129,8 +131,8 @@ impl Program {
         }
         let is_news = state.take_conversation(message);
         // Before the first word of its hook, nobody has told of a turn.
-        let facts = self.look(&state).0;
-        let worked = state.is_heard && in_turn(facts) == InTurn::Yes && !facts.rests;
+        let worked =
+            state.is_heard && !state.is_broken_off && in_turn(self.look(&state).0) == InTurn::Yes;
         let turn = match &message.said {
             // A turn can begin without a message, such as when a job of the program ends. So whatever
             // comes only in a turn begins one.
@@ -140,13 +142,17 @@ impl Program {
             | Said::Notifies { needs_answer: true } => Some(true),
             Said::Ends { .. } => Some(false),
             // Its session can also start anew in the middle of a turn.
-            Said::Started
+            Said::Interrupted
+            | Said::Started
             | Said::Notifies {
                 needs_answer: false,
             } => None,
         };
         state.is_heard = true;
         state.began = turn.unwrap_or(state.began);
+        if turn.is_some() || message.said == Said::Interrupted {
+            state.is_broken_off = turn.is_none();
+        }
         state.has_message |= message.said == Said::Prompted;
         state.is_answered |= turn == Some(false) && state.clients == 0;
         self.terminal.watch.in_session(|session, now| {
@@ -159,6 +165,7 @@ impl Program {
                     needs_answer: false,
                 } => {}
                 Said::Prompted => session.got_message(now),
+                Said::Interrupted => session.broken_off(now),
                 _ => session.goes_on(),
             }
         });
@@ -205,6 +212,7 @@ impl Program {
         let mut facts = Facts {
             is_heard: state.is_heard,
             began: state.began,
+            is_broken_off: state.is_broken_off,
             quiet: Duration::ZERO,
             rests: false,
         };

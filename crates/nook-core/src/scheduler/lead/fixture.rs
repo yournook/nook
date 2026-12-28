@@ -200,8 +200,10 @@ impl Talks {
         self.ends_turn(run).await;
     }
 
-    /// The screen of the program rests, and has done so for a while.
-    pub(super) fn rests(&self) {
+    /// The person has broken off the turn of `run`, and the screen has rested since.
+    pub(super) async fn is_broken_off(&self, run: &Run) {
+        let answer = self.hears(run, Said::Interrupted).await.unwrap();
+        assert_eq!(answer, Response::OperationAnswered(Answer::Allow));
         self.program().terminal.watch.in_session(|session, now| {
             let time = Duration::from_mins(1);
             *session = Session::new(now - time, false);

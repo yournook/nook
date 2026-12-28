@@ -55,6 +55,9 @@ pub enum Said {
         call: String,
         end: OperationEnd,
     },
+    /// Somebody has ended what it did, with a key or by saying no to a question. It can go on with a
+    /// message that was waiting, and says nothing of that. Only a lead says this.
+    Interrupted,
     /// The agent is about to end. A refusal sends it back to its work.
     Ends {
         /// The end of the message that would be its last one, if the agent says that.

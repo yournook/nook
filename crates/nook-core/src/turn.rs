@@ -119,6 +119,13 @@ impl Waiting {
         self.has_work |= is_message;
     }
 
+    /// Takes in that the user broke off what the agent did. If it is quiet from now on, it waits,
+    /// also if it has not shown yet how it looks while it works.
+    pub(crate) fn broken_off(&mut self, now: SystemTime) {
+        self.turn.stirred(now);
+        self.has_work = false;
+    }
+
     /// Lets what the screen does from now on count as a new movement.
     pub(crate) fn moves_anew(&mut self) {
         self.moves_since = None;

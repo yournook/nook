@@ -842,10 +842,10 @@ What else was seen. **tried**:
 
 **The hooks decide whether the lead is in a turn,** and so whether Nook may end its program. A turn
 begins with every hook that comes only in one: `UserPromptSubmit`, `PreToolUse`, `PostToolUse`,
-`PostToolUseFailure`, and the notification for a permission. It ends with `Stop`, `StopFailure`, or
-`Interrupt`. After one hour without a hook, a screen that shows work, or a key, Nook may end the program
-all the same. What the screen looks like decides only what `nook lead status` shows, and together with
-the hooks whether the copy is brought up to date before a message.
+`PostToolUseFailure`, and the notification for a permission. It ends with `Stop` or `StopFailure`, and
+with `Interrupt` once the screen has rested for 10 seconds. After one hour without a hook, a screen that
+shows work, or a key, Nook may end the program all the same. Otherwise, what the screen looks like
+decides only what `nook lead status` shows.
 
 **`Interrupt` comes at once when a person has ended a turn.** **tried** with 2.1.358 on
 macOS, each time without a `Stop` and without another hook after it:
@@ -857,7 +857,18 @@ macOS, each time without a `Stop` and without another hook after it:
 | "No" to a question for a permission, with its number | `user` | `permission_denied` |
 | Esc on that question | `user` | `permission_denied` |
 
-It exists from 2.1.335 on, and does not come while Claude Code exits (**docs**). The keys tell less: with
+**If a message was waiting, the next turn begins right after `Interrupt`, and no hook says so,** because
+`UserPromptSubmit` came when the person sent the message (**tried**). The next hook is that of a tool, or
+`Stop`. So `Interrupt` alone is not the end.
+
+It exists from 2.1.335 on, and does not come while Claude Code exits (**docs**). An older version (2.1.330)
+skips it with a warning, and the rest of the settings holds. **tried** with `-p`. On a terminal, it asks at
+the start to go on without the hook. **tried** with 2.1.358 and a hook that does not exist.
+
+While a command runs, the screen moves at least every 1.02 seconds, also with `prefersReducedMotion`
+(**tried**). So a long command does not look like an hour without a sign.
+
+The keys tell less: with
 the keys of vim (`editorMode`), the first Esc only leaves the insert mode, and the answer goes on
 (**tried**). `/clear` sends `SessionStart` with the `source` `clear` and a new session ID.
 

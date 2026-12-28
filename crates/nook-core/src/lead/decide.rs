@@ -87,11 +87,18 @@ const TURN_LIMIT: Duration = Duration::from_hours(1);
 
 /// What tells whether the program of a lead is in the middle of a turn, and what a person sees of it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is a fact of its own that the hook or the screen tells"
+)]
 pub(crate) struct Facts {
     /// Whether it has said anything through its hook.
     pub(crate) is_heard: bool,
     /// Whether its hook said that a turn began and not that it ended.
     pub(crate) began: bool,
+    /// Whether its hook said that this turn was broken off, and nothing of a turn since. A message
+    /// that was waiting can have begun another one, of which no hook tells.
+    pub(crate) is_broken_off: bool,
     /// For how long its hook has said nothing, its screen has shown no work, and nobody pressed a key.
     pub(crate) quiet: Duration,
     /// Whether its screen looks like that of one that waits for the user. That can be wrong.
@@ -109,15 +116,21 @@ pub(crate) enum InTurn {
 }
 
 /// Whether the program of a lead is in the middle of a turn. Its hook decides that, and not what its
-/// screen looks like. Only of a program that was never heard, nothing else tells.
+/// screen looks like. The screen tells only where the hook says nothing: of a program that was never
+/// heard, and of what comes after a turn that was broken off.
 pub(crate) fn in_turn(facts: Facts) -> InTurn {
     let Facts {
         is_heard,
         began,
+        is_broken_off,
         quiet,
         rests,
     } = facts;
-    let is_over = if is_heard { !began } else { rests };
+    let is_over = if is_heard {
+        !began || is_broken_off && rests
+    } else {
+        rests
+    };
     if is_over {
         InTurn::No
     } else if is_heard && quiet >= TURN_LIMIT {

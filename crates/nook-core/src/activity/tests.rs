@@ -109,6 +109,39 @@ fn an_agent_that_says_that_it_got_a_message_does_not_wait() {
     session.got_message(at(20_000));
     assert!(!session.seems_to_ask());
     assert!(!waits(&session, 29_900));
+
+    // The user can have broken it off before it says so.
+    session.typed(b"go\r", at(30_000));
+    session.typed(b"\x1b", at(30_100));
+    session.got_message(at(30_200));
+    assert!(!waits(&session, 40_100));
+    assert!(waits(&session, 40_200));
+}
+
+/// It can be broken off before its screen has shown how it looks while it works.
+#[test]
+fn an_agent_that_was_broken_off_waits_once_it_is_quiet() {
+    for (key, waits) in [
+        ("\x1b", true),
+        ("\x03", true),
+        ("\x1b[27u", true),
+        ("\x1b[99;5u", true),
+        ("\x1b[A", false),
+        ("a", false),
+    ] {
+        let mut session = Session::new(at(0), false);
+        session.typed(b"go\r", at(20_000));
+        session.printed(at(20_100));
+        session.typed(key.as_bytes(), at(21_000));
+        assert!(!session.activity(at(30_000)).waits_for_user, "{key:?}");
+        assert_eq!(
+            session.activity(at(30_100)).waits_for_user,
+            waits,
+            "{key:?}"
+        );
+        session.typed(b"and\r", at(40_000));
+        assert!(!session.activity(at(90_000)).waits_for_user, "{key:?}");
+    }
 }
 
 #[test]
@@ -131,8 +164,8 @@ fn a_question_is_open_until_a_key_or_the_agent_or_its_screen_shows_that_it_is_ov
     for (key, is_over) in [
         ("\r", true),
         ("go on\r", true),
-        // Its hook says so if this ends the question.
-        ("\x1b", false),
+        ("\x1b", true),
+        ("\x03", true),
         ("\x1b[B", false),
         ("a", false),
     ] {

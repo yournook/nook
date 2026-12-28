@@ -35,6 +35,11 @@ const FAREWELLS: [&[u8]; 4] = [b"/exit", b"/quit", b"exit", b"quit"];
 const ENTER: u8 = b'\r';
 const ESCAPE: u8 = 0x1b;
 
+/// What Esc and ctrl+c send, each alone. In the second way, a terminal sends them that tells an agent
+/// of every key. This is only for what a person sees: there are more ways, and with the keys of vim,
+/// Esc breaks nothing off.
+const BREAKS: [&[u8]; 4] = [b"\x1b", b"\x03", b"\x1b[27u", b"\x1b[99;5u"];
+
 /// What the agent or the gate that runs is doing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Activity {
@@ -216,8 +221,15 @@ impl Session {
         self.asks = false;
     }
 
+    /// Takes in that what the agent did was broken off. It waits as soon as it is quiet.
+    pub(crate) fn broken_off(&mut self, now: SystemTime) {
+        self.goes_on();
+        self.waiting.broken_off(now);
+    }
+
     /// Takes in that the agent has said that it just got a message. Some terminals send Enter as
-    /// something else, so this can be the first sign that it works.
+    /// something else, so this can be the first sign that it works. If the user has broken that off
+    /// by now, it waits as soon as it is quiet.
     pub(crate) fn got_message(&mut self, now: SystemTime) {
         self.goes_on();
         self.waiting.told(now, false);
@@ -259,6 +271,8 @@ impl Session {
             self.waiting.told(now, is_message);
             // It answers a question too.
             self.asks = false;
+        } else if BREAKS.contains(&bytes) {
+            self.broken_off(now);
         } else {
             self.waiting.stirred(now);
         }

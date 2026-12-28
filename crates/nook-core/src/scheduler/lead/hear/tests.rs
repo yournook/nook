@@ -44,8 +44,8 @@ async fn before_a_message_the_copy_gets_the_last_commit_unless_the_lead_works() 
     has("two");
     assert!(told.contains(&two) && told.contains(STILL_WORKED), "{told}");
 
-    // The person has pressed Esc, of which the hook says nothing.
-    it.rests();
+    // The person has pressed Esc.
+    it.is_broken_off(&run).await;
     let told = it.prompts(&run).await;
     has("three");
     assert!(
@@ -81,9 +81,9 @@ async fn what_the_lead_changes_is_taken_away_and_shown_to_both() {
     let kept = format!("- \"new\"; kept in {}", files.display());
     assert!(it.prompts(&run).await.contains(&kept));
 
-    // This turn is broken off, so there is no end of it.
+    // This turn is broken off, so what it changed is taken away with the next message.
     run.does("echo two > readme").await;
-    it.rests();
+    it.is_broken_off(&run).await;
     let told = it.prompts(&run).await;
     let files = it.change(1, 2);
     let kept_too = format!("- \"readme\"; kept in {}", files.display());
@@ -113,7 +113,7 @@ async fn a_change_that_cannot_be_kept_stays_and_ends_the_program() {
         let elsewhere = it.app.home.path().join("elsewhere");
         fs::create_dir(&elsewhere).unwrap();
         symlink(&elsewhere, &changes).unwrap();
-        it.rests();
+        it.is_broken_off(&run).await;
 
         let why = format!(
             "Nook ended the program of the lead, because could not use {}",
@@ -154,7 +154,7 @@ async fn a_program_ends_if_its_record_is_gone_and_what_it_changed_is_kept() {
     run.does("echo x > new").await;
     let file = it.app.nook.lead_record(&app());
     fs::remove_file(&file).unwrap();
-    it.rests();
+    it.is_broken_off(&run).await;
     let told = it.prompts(&run).await;
     let why = format!(
         "Nook ended the program of the lead, because the conversation is gone from {}.",
@@ -239,12 +239,12 @@ async fn a_program_ends_if_somebody_deleted_its_copy() {
         it.prompts(&run).await;
         // A directory that is only empty is still the same one.
         run.does("rm -rf .git nook.toml").await;
-        it.rests();
+        it.is_broken_off(&run).await;
         it.prompts(&run).await;
         assert!(it.seat().program().is_some_and(|it| !it.is_ending()));
 
         fs::remove_dir_all(it.copy()).unwrap();
-        it.rests();
+        it.is_broken_off(&run).await;
         it.hears(&run, said).await.unwrap();
         it.until_over().await;
         let gone = "The copy that the lead reads was gone, so Nook made it again.";

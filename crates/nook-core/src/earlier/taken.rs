@@ -41,8 +41,9 @@ pub(crate) fn taken_since(
         // But nothing else looks at each commit since the start, and one that is missing or damaged
         // must not pass.
         if git.git(["cat-file", "-e", start]).succeeds()? {
-            let walk = ["merge-base", "--is-ancestor", start, "HEAD"];
-            git.git(walk).succeeds()?;
+            // `merge-base` says nothing about it before Git 2.45.
+            let since = format!("{start}..HEAD");
+            git.git(["rev-list", "--count", &since]).text()?;
         }
         return Ok(None);
     }

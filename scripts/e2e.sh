@@ -216,8 +216,9 @@ worktree_of() { nook status "$1" --json | jq -r .task.worktree; }
 # has_lines <number> <file>
 has_lines() { [[ -e "$2" && "$(wc -l <"$2")" -eq "$1" ]]; }
 
-# is_gone <pid>
-is_gone() { ! kill -0 "$1"; }
+# is_gone <pid>: also if the process has exited and nobody has reaped it, which can stay so in a
+# container.
+is_gone() { ! kill -0 "$1" || [[ "$(ps -o stat= -p "$1")" = *Z* ]]; }
 
 # remembers <filter of jq>: about what the fake Claude Code was told in its last conversation.
 remembers() { jq -e "$1" "$HOME/agent/remembered.json"; }
@@ -277,8 +278,9 @@ project() {
 }
 
 # simple_project [slots]: the project `app`, with one slot or as many as given, and no hooks. The
-# gate notes each time that it ran in $HOME/checked, waits as long as there is
-# $HOME/hold-gate-<task>, and fails if there is $HOME/fails-<task>. The agent notes in
+# gate notes each time that it ran in $HOME/checked, and its process in $HOME/gate-<task>. It
+# waits as long as there is $HOME/hold-gate-<task>, and fails if there is $HOME/fails-<task>. The
+# agent notes in
 # $HOME/started which task it works on and the changes of which tasks are there, and its process
 # in $HOME/pid-<task>. Then it waits as long as there is $HOME/hold or $HOME/hold-<task>, and adds
 # a line to a file named after the task. A task is called like its worktree. More of the nook.toml
@@ -295,6 +297,7 @@ echo "$task" >>"added-$task"
 EOF
     cat >"$HOME/gate.sh" <<'EOF'
 task=${PWD##*/}
+echo $$ >"$HOME/gate-$task"
 echo "$task" >>"$HOME/checked"
 while [ -e "$HOME/hold-gate-$task" ]; do sleep 0.05; done
 test ! -e "$HOME/fails-$task"
@@ -935,6 +938,7 @@ EOF
 case_daemon_killed() {
     cat >"$HOME/setup.sh" <<'EOF'
 task=${PWD##*/}
+echo $$ >"$HOME/setup-$task"
 echo "$task" >>"$HOME/prepared"
 while [ -e "$HOME/hold-setup-$task" ]; do sleep 0.05; done
 EOF
@@ -946,7 +950,7 @@ setup = '. "$HOME/setup.sh"'
 max = 1
 wait = "1s"
 EOF
-    local agent commit
+    local agent setup gate commit
     touch "$HOME/hold-setup-nook-1" "$HOME/hold-nook-2" "$HOME/hold-gate-nook-3"
     nook run "Is prepared"
     nook run "Is worked on"
@@ -958,14 +962,19 @@ EOF
     wait_for grep nook-2 "$HOME/started"
     wait_for grep nook-3 "$HOME/checked"
     agent="$(cat "$HOME/pid-nook-2")"
+    setup="$(cat "$HOME/setup-nook-1")"
+    gate="$(cat "$HOME/gate-nook-3")"
     look 3
     commit="$(jq -r .commit <<<"$json")"
 
     kill_daemon
-    expect "the agent outlived the daemon" kill -0 "$agent"
+    expect "what ran outlived the daemon" kill -0 "$agent" "$setup" "$gate"
     nook daemon start
-    # What waits would go on if it was still there, and the work would be there twice.
+    # Each still waits here, so only the new daemon can have ended it. It would go on below, and the
+    # work would be there twice.
     wait_for is_gone "$agent"
+    wait_for is_gone "$setup"
+    wait_for is_gone "$gate"
     look 1
     expect_json "the task that was prepared is an error, which Nook leaves to a person" \
         '.state == "error" and .next_start == null and .auto_retries.had == 0'
@@ -995,14 +1004,16 @@ case_daemon_killed_again() {
 max = 3
 wait = "1s"
 EOF
-    local start commit
+    local start gate commit
     # As a gate that needs all of the memory each time.
     touch "$HOME/hold-gate-nook-1"
     nook run "Is checked again and again"
     for start in 1 2 3 4; do
         wait_for has_lines "$start" "$HOME/checked"
+        gate="$(cat "$HOME/gate-nook-1")"
         kill_daemon
         nook daemon start
+        wait_for is_gone "$gate"
     done
     wait_for_states "error"
     look 1

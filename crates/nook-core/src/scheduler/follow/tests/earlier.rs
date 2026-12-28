@@ -643,6 +643,24 @@ async fn an_update_that_nook_wants_waits_until_the_project_is_started_again() {
     assert_eq!(fixture.shown_on_github(), "added");
 }
 
+/// Others can merge something meanwhile. That comes in when a run takes the base branch in.
+#[tokio::test]
+async fn an_update_brings_in_no_more_of_the_base_branch_than_the_task_has() {
+    let fixture = Fixture::with_first().await;
+    fixture
+        .change_while_the_second_runs(MORE, "echo better > code")
+        .await;
+    fixture.go_on_here();
+    let main = fixture.repo.git(&["rev-parse", "main"]);
+
+    let task = fixture.update().await;
+
+    let commit = task.commit.unwrap();
+    let common = fixture.repo.git(&["merge-base", &main, &commit]);
+    assert_ne!(common, main);
+    assert_eq!(fixture.repo.git(&["show", "nook/2:code"]), "better");
+}
+
 #[tokio::test]
 async fn an_update_is_refused_if_there_is_nothing_to_bring_in_or_the_user_rejected_it() {
     let fixture = Fixture::with_first().await;

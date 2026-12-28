@@ -1,7 +1,7 @@
 //! What an adapter tells Nook about its kind of agent.
 
 use std::collections::BTreeMap;
-use std::ffi::OsString;
+use std::ffi::{OsStr, OsString};
 use std::fmt::Debug;
 use std::io::{self, BufRead};
 use std::path::{Path, PathBuf};
@@ -213,6 +213,9 @@ pub enum Arg {
 pub type CheckResume =
     fn(args: &[String], sandbox: Option<&Sandbox>, session: &str) -> Result<(), String>;
 
+/// See [`Login::check_version`].
+pub type CheckVersion = fn(printed: &[u8]) -> Result<(), String>;
+
 /// Fails if the agent cannot be given the directory with this absolute path without links to
 /// read. The error says why, for the user and the agent and without a full stop.
 pub type CheckRead = fn(dir: &str, reader: &Reader<'_>) -> Result<(), String>;
@@ -248,19 +251,56 @@ pub struct Resume {
 /// file with a login: it only names the home, and the agent does the rest.
 #[derive(Debug, Clone, Copy)]
 pub struct Login {
-    /// The variable that names the home. Without it, the agent uses [`Adapter::settings`].
+    /// The variable that names the home. Without it, the agent uses the login of the user.
     pub home: &'static str,
+    /// The file in the home that the variable names, or `None` if it names the home itself. Only a
+    /// sign-in may make it.
+    pub file: Option<&'static str>,
+    /// Where the login is that the agent finds by itself, or `None` if that is with its
+    /// [settings](Adapter::settings).
+    pub default: Option<DataDir>,
     /// The arguments with which the agent signs in on a terminal. It exits with code 0 if that
     /// worked.
     pub sign_in: &'static [&'static str],
-    /// The arguments with which it signs out, without a question.
-    pub sign_out: &'static [&'static str],
+    /// The arguments with which it signs out, without a question. `None` if it cannot do that, so
+    /// that the login is only deleted with the home.
+    pub sign_out: Option<&'static [&'static str]>,
+    /// Variables with the directory in the home that each names, only for signing in and out. An
+    /// agent at work does not get them, because its commands would have them too.
+    pub signing: &'static [(&'static str, &'static str)],
     /// What a home can share with another one: the settings, instructions, and skills of the
     /// user. Never a login, a conversation, or a file with something about the account in it.
     pub shared: &'static [&'static str],
     /// The other variables that say with which login the agent works. If a user has set one,
     /// the login in the home does not count.
     pub deciding: &'static [&'static str],
+    /// Fails, with why for the user, if an agent with these arguments of `nook.toml` can work with
+    /// another login than that in the home.
+    pub check_args: fn(args: &[String]) -> Result<(), String>,
+    /// Fails, with why for the user, if the program that printed this for `--version` does not
+    /// keep its login in the home. `None` if every version does.
+    pub check_version: Option<CheckVersion>,
+}
+
+/// A directory that a user can move with a variable.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DataDir {
+    /// It has the directory in which the one with this `name` is.
+    pub variable: &'static str,
+    /// That directory below the home folder, if the variable is not set.
+    pub below_home: &'static str,
+    pub name: &'static str,
+}
+
+impl DataDir {
+    /// Where it is for a user with the home folder `home`, whose variable has the value `set`. A
+    /// relative path does not count, as in the XDG specification.
+    #[must_use]
+    pub fn path(self, home: &Path, set: Option<&OsStr>) -> PathBuf {
+        let set = set.map(PathBuf::from).filter(|set| set.is_absolute());
+        set.unwrap_or_else(|| home.join(self.below_home))
+            .join(self.name)
+    }
 }
 
 impl Login {

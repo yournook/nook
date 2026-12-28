@@ -1,0 +1,220 @@
+ nook app  ? help                   6 need you  4/4 running  1 queued  3 closed
+ Needs╭─ Usage and accounts ──────────────────────────────────────── ✕ ─╮
+ ▌? 18│ Claude Code                                      updated 0s ago │r… 12m
+  ? 16│   ● default  ! limit until 11:41  week   61% 1d8h               │a… 50m
+  ? 14│     + add an account                                            │    1h
+  ? 12│                                                                 │s…  2h
+  ✗ 17│ Codex                                            updated 0s ago │   25m
+  ! 15│   ● default  5h   30% 2h10m     week   12% 4d3h                 │    1h
+ Worki│     + add an account                                            │
+  ⠋ 22│                                                                 │    0s
+  ⠋ 21│ OpenCode                           Nook does not know its usage │   21m
+  ⠋ 20│   ● default                                                     │    8m
+  ⠋ 19│ ›  private                                                      │    1m
+ Queue│     + add an account                                            │
+  · 23│ No agent of Claude Code can work until 11:41.                   │    1m
+ Ready│                                                                 │
+  ✓ 11│ Remove private? Nook deletes its logins and conversations, and  │    5h
+  ✓ 10│ maybe what you did in OpenCode meanwhile. The logins may stay   │    1d
+      │ valid.                                                          │
+      │                                                                 │
+      │  enter remove   esc back                                        │
+      ╰──────────────────────────────────── a larger window shows more ─╯
+
+  space keys   enter open   a approve   r reject    claude  ! limit until 11:41
+--- styles
+0:1-4 bold
+0:6-8 bold
+0:11-11 bold
+0:35-35 reversed
+0:36-36 bold | reversed
+0:37-37 reversed
+0:38-41 bold | reversed
+0:42-42 reversed
+0:43-45 bold | reversed
+0:46-46 reversed
+0:48-50 dim
+0:52-58 dim
+0:61-61 dim
+0:63-68 dim
+0:71-71 dim
+0:73-78 dim
+1:1-7 bold
+1:9-13 bold
+1:15-17 bold
+1:19-26 bold
+1:28-67 bold
+1:69-69 bold
+1:71-72 bold
+2:2-2 bold
+2:4-5 dim
+2:6-6 bold
+2:8-13 bold
+2:15-18 bold
+2:57-63 dim
+2:65-66 dim
+2:68-70 dim
+2:72-72 bold
+2:76-78 dim
+3:2-2 bold
+3:4-5 dim
+3:6-6 bold
+3:21-21 bold
+3:23-27 bold
+3:29-33 bold
+3:35-39 bold
+3:42-45 dim
+3:49-51 dim
+3:53-56 dim
+3:72-72 bold
+3:76-78 dim
+4:2-2 bold
+4:4-5 dim
+4:6-6 bold
+4:12-12 dim
+4:14-16 dim
+4:18-19 dim
+4:21-27 dim
+4:72-72 bold
+4:77-78 dim
+5:2-2 bold
+5:4-5 dim
+5:6-6 bold
+5:72-72 bold
+5:77-78 dim
+6:2-2 bold
+6:4-5 dim
+6:6-6 bold
+6:8-12 bold
+6:57-63 dim
+6:65-66 dim
+6:68-70 dim
+6:72-72 bold
+6:76-78 dim
+7:2-2 bold
+7:4-5 dim
+7:6-6 bold
+7:21-22 dim
+7:26-28 dim
+7:30-34 dim
+7:40-43 dim
+7:47-49 dim
+7:51-54 dim
+7:72-72 bold
+7:77-78 dim
+8:1-6 bold
+8:12-12 dim
+8:14-16 dim
+8:18-19 dim
+8:21-27 dim
+8:72-72 bold
+9:2-2 bold
+9:4-5 dim
+9:6-6 bold
+9:72-72 bold
+9:77-78 dim
+10:2-2 bold
+10:4-5 dim
+10:6-6 bold
+10:8-15 bold
+10:43-46 dim
+10:48-51 dim
+10:53-55 dim
+10:57-60 dim
+10:62-64 dim
+10:66-70 dim
+10:72-72 bold
+10:76-78 dim
+11:2-2 bold
+11:4-5 dim
+11:6-6 bold
+11:72-72 bold
+11:77-78 dim
+12:2-2 bold
+12:4-5 dim
+12:6-6 bold
+12:8-8 bold
+12:72-72 bold
+12:77-78 dim
+13:1-5 bold | dim
+13:6-6 bold
+13:12-12 dim
+13:14-16 dim
+13:18-19 dim
+13:21-27 dim
+13:72-72 bold
+14:2-2 bold | dim
+14:4-5 dim
+14:6-6 bold
+14:8-9 bold
+14:11-15 bold
+14:17-18 bold
+14:20-25 bold
+14:27-30 bold
+14:32-34 bold
+14:36-39 bold
+14:41-45 bold
+14:47-52 bold
+14:72-72 bold
+14:77-78 dim
+15:1-6 bold
+15:72-72 bold
+16:2-2 bold
+16:4-5 dim
+16:6-6 bold
+16:8-13 bold
+16:15-22 bold
+16:24-27 bold
+16:29-35 bold
+16:37-39 bold
+16:41-46 bold
+16:48-50 bold
+16:52-65 bold
+16:67-69 bold
+16:72-72 bold
+16:77-78 dim
+17:2-2 bold
+17:4-5 dim
+17:6-6 bold
+17:8-12 bold
+17:14-17 bold
+17:19-21 bold
+17:23-25 bold
+17:27-28 bold
+17:30-37 bold
+17:39-48 bold
+17:50-52 bold
+17:54-59 bold
+17:61-63 bold
+17:65-68 bold
+17:72-72 bold
+17:77-78 dim
+18:6-6 bold
+18:8-13 bold
+18:72-72 bold
+19:6-6 bold
+19:72-72 bold
+20:6-6 bold
+20:8-8 reversed
+20:9-13 bold | reversed
+20:14-14 reversed
+20:15-20 bold | reversed
+20:21-21 reversed
+20:24-26 bold
+20:72-72 bold
+21:6-42 bold
+21:44-44 dim
+21:46-51 dim
+21:53-58 dim
+21:60-64 dim
+21:66-69 dim
+21:71-72 bold
+23:2-6 bold
+23:15-19 bold
+23:28-28 bold
+23:40-40 bold
+23:52-57 dim
+23:60-60 bold
+23:62-66 bold
+23:68-72 bold
+23:74-78 bold

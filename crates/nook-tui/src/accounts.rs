@@ -38,6 +38,16 @@ const MORE_DOUBTS: &str = "`nook account list` tells the rest.";
 /// that opening the dialog again does not start their agents again.
 const RECENT: Duration = Duration::from_mins(5);
 
+/// What the question about removing an account says if its agent [cannot sign out](signs_out).
+/// The dialog has only three rows for the whole question.
+const ONLY_DELETES: &str = "Nook deletes its logins and conversations, and maybe what you did in \
+                            OpenCode meanwhile. The logins may stay valid.";
+
+/// Whether the agent of `kind` signs out before the home of an account is deleted.
+fn signs_out(kind: Kind) -> bool {
+    kind.login().is_none_or(|login| login.sign_out.is_some())
+}
+
 /// What the dialog keeps while it is open.
 #[derive(Debug, Default)]
 #[cfg_attr(test, derive(Clone))]
@@ -95,7 +105,8 @@ impl App {
     }
 
     /// Opens the dialog. The accounts that new agents do not use are asked only now, and the
-    /// daemon looks again for what decides in place of a choice.
+    /// daemon looks again for what decides in place of a choice, and for the kinds that the projects
+    /// use and that cannot tell their usage.
     pub(crate) fn open_usage(&mut self) {
         self.shows_usage = true;
         self.account_dialog = AccountsDialog::default();
@@ -104,17 +115,19 @@ impl App {
             let is_recent = ago.is_some_and(|ago| ago.is_ok_and(|ago| ago < RECENT));
             self.accounts.chosen(usage.kind) != usage.key() && !is_recent
         };
-        if self.usage.iter().flatten().any(is_old) {
-            self.asks_about_accounts(Request::RefreshUsage);
-        } else if Kind::all().any(|kind| self.accounts.has_several(kind)) {
-            self.asks_about_accounts(Request::ListAccounts);
-        }
+        let request = if self.usage.iter().flatten().any(is_old) {
+            Request::RefreshUsage
+        } else {
+            Request::ListAccounts
+        };
+        self.asks_about_accounts(request);
     }
 
     /// Whether the accounts of `kind` are in the dialog: a project uses it, or the user added one.
     pub(crate) fn shows_accounts_of(&self, kind: Kind) -> bool {
         let mut usages = self.usage.iter().flatten();
         usages.any(|usage| usage.kind == kind && usage.is_used())
+            || self.accounts.without_usage.contains(&kind)
             || self.accounts.of(kind).nth(1).is_some()
     }
 
@@ -376,11 +389,14 @@ impl App {
         let says = match question {
             Question::Add(kind, _) => format!("The name of the new account of {}:", kind.title()),
             Question::Rename(key, _) => format!("Another name of {}:", name(*key)),
-            Question::Remove(key) if self.is_left_over(*key) => format!(
-                "Delete what is left of {}? Its login may stay valid if Nook cannot sign out of \
-                 it.",
-                name(*key)
-            ),
+            Question::Remove(key) if self.is_left_over(*key) => {
+                let what = if signs_out(key.kind) {
+                    "Its login may stay valid if Nook cannot sign out of it."
+                } else {
+                    ONLY_DELETES
+                };
+                format!("Delete what is left of {}? {what}", name(*key))
+            }
             Question::Remove(key) => {
                 let is_chosen = self.accounts.chosen(key.kind) == *key;
                 let then = if is_chosen {
@@ -388,11 +404,13 @@ impl App {
                 } else {
                     ""
                 };
-                format!(
-                    "Remove {}? Nook signs out of it and deletes its folder. A task whose \
-                     conversation began in it cannot be resumed then.{then}",
-                    name(*key)
-                )
+                let what = if signs_out(key.kind) {
+                    "Nook signs out of it and deletes its folder. A task whose conversation began \
+                     in it cannot be resumed then."
+                } else {
+                    ONLY_DELETES
+                };
+                format!("Remove {}? {what}{then}", name(*key))
             }
         };
         wrapped(&says, look.theme.bold(Hue::Yellow), room)

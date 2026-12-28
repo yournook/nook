@@ -6,6 +6,9 @@
 //! account `default`. Nook then names no home, because on macOS the agent looks for the login of
 //! a named home in another place, also if it is the same directory.
 //!
+//! Not every version of an agent and not all of its arguments keep to the home that is named, so
+//! whoever starts one with a further account asks [`InUse::check`] first.
+//!
 //! `~/.nook/accounts.toml` has the names and which account new agents use. The daemon alone
 //! changes it, and reads it again each time. An account that is being added or removed is marked
 //! there until that is over, so that the next daemon can finish what a killed one began.
@@ -17,6 +20,7 @@
 pub(crate) mod event;
 mod file;
 mod list;
+mod program;
 pub(crate) mod sign_in;
 
 use std::collections::BTreeMap;
@@ -27,6 +31,7 @@ use std::io;
 use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 use std::str::FromStr;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
@@ -53,6 +58,9 @@ pub const DEFAULT: &str = "default";
 
 /// The most characters of a name, which is in the last row of the board.
 const NAME_LIMIT: usize = 20;
+
+/// How long a client waits while Nook reads the settings of every project.
+pub(crate) const LOOK_LIMIT: Duration = Duration::from_secs(2);
 
 /// How often is looked whether a question that was given up is over.
 const QUESTION_POLL: Duration = Duration::from_millis(10);
@@ -164,6 +172,10 @@ struct Inner {
     uses: Mutex<Uses>,
     /// What clients see.
     list: watch::Sender<AccountList>,
+    /// How often somebody has begun to [look again](Accounts::look_again).
+    looks: AtomicU64,
+    /// The last of these looks whose result is in the list.
+    shown: AtomicU64,
 }
 
 type Uses = Vec<(AccountKey, Purpose)>;
@@ -297,6 +309,8 @@ impl Accounts {
             environment,
             uses: Mutex::default(),
             list: watch::Sender::default(),
+            looks: AtomicU64::default(),
+            shown: AtomicU64::default(),
         }));
         accounts.show(&accounts.uses());
         accounts
@@ -356,32 +370,37 @@ impl Accounts {
         });
     }
 
-    /// Whether looking again can tell a client something: a kind has more than one account, or it
-    /// was not known which ones there are.
-    pub(crate) fn may_have_news(&self) -> bool {
-        let list = self.0.list.borrow();
-        list.problem.is_some() || Kind::all().any(|kind| list.has_several(kind))
-    }
-
     /// The accounts now, after looking again for the variables that decide in place of the
-    /// choice. This reads the settings of every project, so it blocks.
+    /// choice, and for the kinds that cannot tell their usage. This reads the settings of every
+    /// project, so it blocks.
     ///
     /// # Errors
     ///
     /// Fails if the file of the accounts or the list of the projects cannot be read.
     pub(crate) fn look_again(&self) -> Result<AccountList, Error> {
+        let look = self.0.looks.fetch_add(1, Ordering::Relaxed) + 1;
         let all: Vec<_> = self.settings()?.collect();
-        let (mut overrides, mut scripts) = (Vec::new(), Vec::new());
+        let (mut overrides, mut scripts, mut without_usage) = (Vec::new(), Vec::new(), Vec::new());
         for kind in Kind::all().filter(|kind| kind.login().is_some()) {
             // Every agent that would get the chosen account counts, also one that is not asked.
             let with_kind = all.iter().filter(|it| it.agents_of(kind).next().is_some());
             let with_kind: Vec<_> = with_kind.collect();
             overrides.extend(self.overrides(kind, &with_kind));
             scripts.extend(scripts_of(kind, &with_kind));
+            if kind.usage().is_none() && !with_kind.is_empty() {
+                without_usage.push(kind);
+            }
         }
         self.show(&self.uses());
-        self.0.list.send_modify(|list| {
-            (list.overrides, list.scripts) = (overrides, scripts);
+        self.0.list.send_if_modified(|list| {
+            // A disk can hold up this look until a later one has seen what is right now. The list
+            // is locked here, so no other look comes in between.
+            let is_last = self.0.shown.fetch_max(look, Ordering::Relaxed).max(look) == look;
+            if is_last {
+                (list.overrides, list.scripts) = (overrides, scripts);
+                list.without_usage = without_usage;
+            }
+            is_last
         });
         let list = self.0.list.borrow().clone();
         match list.problem {
@@ -564,7 +583,8 @@ impl Accounts {
     }
 
     /// The home of the account `key` for an agent in `environment`, and the variable that names
-    /// it to the agent. The home then shares the settings that the user has by now.
+    /// it, or a file in it, to the agent. The home then shares the settings that the user has by
+    /// now.
     fn open_home(
         &self,
         key: AccountKey,
@@ -575,9 +595,19 @@ impl Accounts {
         };
         let own = self.0.nook.account_home(id);
         let user = environment.variables().get(OsStr::new("HOME"));
-        let default = user.map_or_default(PathBuf::from).join(key.kind.settings());
+        let user = user.map_or_default(PathBuf::from);
+        let default = login.default.map_or_else(
+            || user.join(key.kind.settings()),
+            |dir| {
+                let set = environment.variables().get(OsStr::new(dir.variable));
+                dir.path(&user, set.map(AsRef::as_ref))
+            },
+        );
         share(login, &default, &own)?;
-        let path = own.to_str().map(str::to_owned);
+        let named = login
+            .file
+            .map_or_else(|| own.clone(), |file| own.join(file));
+        let path = named.to_str().map(str::to_owned);
         let path = path.ok_or_else(|| Error::other(format!("{} is not UTF-8", own.display())))?;
         let home = Home {
             own,
@@ -625,13 +655,15 @@ impl Accounts {
         self.check_in(conversation, &self.0.environment.with_overrides(env))
     }
 
-    /// Like [`Accounts::check`], for an agent in `environment`.
+    /// Like [`Accounts::check`], for an agent in `environment`. The account of a kind that Nook
+    /// cannot resume is never the reason, and nothing has to wait for it.
     fn check_in(
         &self,
         conversation: Option<&Conversation>,
         environment: &Environment,
     ) -> Result<(), Obstacle> {
         let account = conversation.and_then(|it| Some((it.account.as_ref()?, it.kind?)));
+        let account = account.filter(|(_, kind)| kind.resume().is_some());
         let Some((account, kind)) = account else {
             return Ok(());
         };

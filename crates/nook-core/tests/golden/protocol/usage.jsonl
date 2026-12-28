@@ -68,6 +68,9 @@
         ]
       }
     ],
+    "without_usage": [
+      "claude-code"
+    ],
     "problem": "the file is not there"
   }
 }
@@ -106,6 +109,7 @@
     "accounts": [],
     "overrides": [],
     "scripts": [],
+    "without_usage": [],
     "problem": null
   }
 }
@@ -126,6 +130,7 @@
     "accounts": [],
     "overrides": [],
     "scripts": [],
+    "without_usage": [],
     "problem": null
   }
 }
@@ -145,6 +150,7 @@
     "accounts": [],
     "overrides": [],
     "scripts": [],
+    "without_usage": [],
     "problem": null
   }
 }

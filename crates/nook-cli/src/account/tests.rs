@@ -1,7 +1,7 @@
 use nook_core::account::{AccountKey, AccountList, AccountReport, Override, Script};
 use nook_core::config::Kind;
 
-use super::{kind, listed, used};
+use super::{kind, listed, removal, used};
 
 fn claude() -> Kind {
     kind("claude-code").unwrap()
@@ -34,12 +34,35 @@ fn a_kind_with_several_logins_has_its_name_and_that_of_its_program() {
         ("claude", "claude-code"),
         ("claude-code", "claude-code"),
         ("codex", "codex"),
+        ("opencode", "opencode"),
     ] {
         assert_eq!(kind(name).unwrap().name(), expected);
     }
-    for name in ["opencode", "Claude", ""] {
-        assert_eq!(kind(name).unwrap_err(), "expected claude-code or codex");
+    for name in ["Claude", ""] {
+        let expected = "expected claude-code, codex, or opencode";
+        assert_eq!(kind(name).unwrap_err(), expected);
     }
+}
+
+#[test]
+fn who_removes_an_account_reads_whether_its_login_ends() {
+    let [default, mut work] = <[_; 2]>::try_from(list([0, 0]).accounts).unwrap();
+    let deletes = "Nook deletes its logins and conversations, but cannot sign out";
+    for (name, is_left_over, without_sign_out, says) in [
+        ("codex", false, false, "Nook signs out of it."),
+        ("codex", true, false, "Its login may stay valid if Nook"),
+        ("codex", false, true, "Its login may stay valid, because"),
+        ("opencode", false, false, deletes),
+        ("opencode", true, true, deletes),
+    ] {
+        (work.key.kind, work.is_left_over) = (kind(name).unwrap(), is_left_over);
+        let text = removal(&work, without_sign_out);
+        assert!(text.starts_with(says), "{text}");
+        assert!(text.contains("New agents use \"default\" then."), "{text}");
+        let names_the_rest = text.contains("What you did in OpenCode meanwhile can be in this");
+        assert_eq!(names_the_rest, name == "opencode", "{text}");
+    }
+    assert!(!removal(&default, false).contains("New agents"));
 }
 
 #[test]

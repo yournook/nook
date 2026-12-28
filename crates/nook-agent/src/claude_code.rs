@@ -44,8 +44,11 @@ const NOT_FOUND_OUT: &str = "Claude Code could not get the limits of the plan.";
 /// of the user are in it too.
 const LOGIN: Login = Login {
     home: "CLAUDE_CONFIG_DIR",
+    file: None,
+    default: None,
     sign_in: &["auth", "login"],
-    sign_out: &["auth", "logout"],
+    sign_out: Some(&["auth", "logout"]),
+    signing: &[],
     shared: &[
         "settings.json",
         "CLAUDE.md",
@@ -66,6 +69,8 @@ const LOGIN: Login = Login {
         "CLAUDE_CODE_USE_VERTEX",
         "CLAUDE_CODE_USE_FOUNDRY",
     ],
+    check_args: |_| Ok(()),
+    check_version: None,
 };
 
 #[derive(Debug)]

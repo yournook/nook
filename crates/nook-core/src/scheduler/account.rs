@@ -2,11 +2,13 @@
 
 use nook_agent::Kind;
 use tokio::sync::oneshot;
+use tokio::time::timeout;
 
 use super::Scheduler;
 use crate::Error;
 use crate::account::sign_in::SigningIn;
-use crate::account::{AccountKey, AccountList, AccountName, Accounts};
+use crate::account::{AccountKey, AccountList, AccountName, Accounts, LOOK_LIMIT};
+use crate::error::describe;
 use crate::terminal::TerminalSize;
 
 impl Scheduler {
@@ -19,16 +21,28 @@ impl Scheduler {
         self.blocking(|this| this.0.accounts.look_again()).await
     }
 
-    /// Looks again for what decides in place of the choice, if there is one, and for the accounts
-    /// if they could not be read. Clients that watch the accounts see what comes of it.
-    pub(crate) async fn look_again_at_accounts(&self) -> Result<(), Error> {
-        self.blocking(|this| {
-            if this.0.accounts.may_have_news() {
-                let _ = this.0.accounts.look_again();
+    /// Looks again for all that [`Accounts::look_again`] finds. Clients that watch the accounts see
+    /// what comes of it, also if it takes longer than this waits: one project on a disk that does
+    /// not answer must not keep the usage from them.
+    pub(crate) async fn look_again_at_accounts(&self) {
+        let look = self.blocking(|this| {
+            if let Err(error) = this.0.accounts.look_again() {
+                let error = describe(&error);
+                tracing::warn!(error, "could not look for what decides about the accounts");
             }
-            Ok(())
-        })
-        .await
+        });
+        // It goes on without this.
+        let _ = timeout(LOOK_LIMIT, look).await;
+    }
+
+    /// Does that each time that the projects have changed, because another one can have other
+    /// agents. Never returns.
+    pub(crate) async fn look_again_when_projects_change(self) {
+        let mut changed = self.0.projects_changed.subscribe();
+        // It fails only if the sender is gone, which `self` has.
+        while changed.changed().await.is_ok() {
+            self.look_again_at_accounts().await;
+        }
     }
 
     /// Makes a new account and starts the sign-in in it, for a client with a screen of `size`.

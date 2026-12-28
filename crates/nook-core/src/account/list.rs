@@ -17,6 +17,9 @@ pub struct AccountList {
     pub overrides: Vec<Override>,
     /// The commands because of which the choice may have no effect in some projects.
     pub scripts: Vec<Script>,
+    /// The kinds of which some project has an agent, and that cannot tell their usage.
+    #[serde(default)]
+    pub without_usage: Vec<Kind>,
     /// Why Nook does not know the accounts now, for people. No new agent starts then.
     pub problem: Option<String>,
 }

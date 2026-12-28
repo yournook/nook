@@ -11,28 +11,27 @@ use std::fs::OpenOptions;
 use std::process::Stdio;
 use std::time::Duration;
 
-use nook_agent::{Kind, Login};
+use nook_agent::Kind;
 use tokio::process::Command;
 use tokio::sync::oneshot;
 use tokio::task::spawn_blocking;
 use tokio::time::timeout;
 
 use super::file::Unfinished;
-use super::{AccountKey, AccountName, AccountReport, Accounts, Changing, Purpose, gone};
+use super::program::{VERSION, check_file, check_program, run};
+use super::{
+    AccountKey, AccountName, AccountReport, Accounts, Changing, LOOK_LIMIT, Purpose, gone,
+};
 use crate::Error;
 use crate::environment::Environment;
 use crate::error::{describe, describe_exit};
-use crate::spawn::spawn;
 use crate::step::{End, TERM};
-use crate::supervisor::{KillOnDrop, ProcessGroup, Supervisor};
+use crate::supervisor::Supervisor;
 use crate::terminal::{self, Attachment, Host, TerminalSize};
 
 /// How long nothing may happen on the terminal of a sign-in. The user can be in a browser
 /// meanwhile.
 const SIGN_IN_LIMIT: Duration = Duration::from_mins(15);
-
-/// How long a sign-out may take. It asks nobody.
-const SIGN_OUT_LIMIT: Duration = Duration::from_secs(30);
 
 /// The side of the client that signs in. Dropping it cancels the sign-in.
 #[derive(Debug)]
@@ -82,9 +81,6 @@ pub(crate) struct SignIn {
     says_why: bool,
 }
 
-/// The arguments with which an agent signs in or out.
-type Args = fn(&Login) -> &'static [&'static str];
-
 impl Accounts {
     /// Makes a new account, and the two sides of the sign-in in it. A client with a screen of
     /// `size` gets the first one.
@@ -121,9 +117,14 @@ impl Accounts {
         Ok((signing_in, sign_in))
     }
 
-    /// The program of the account `key` with `args`, in an environment in which it finds the home
-    /// of the account and no other login, and what people read about it.
-    async fn signing(&self, key: AccountKey, args: Args) -> Result<(Command, String), Error> {
+    /// The program of the account `key` with each of `args`, in an environment in which it finds
+    /// the home of the account and no other login, and what people read about it. The settings are
+    /// read once, so it is the same program each time.
+    async fn signing<const N: usize>(
+        &self,
+        key: AccountKey,
+        args: [&'static [&'static str]; N],
+    ) -> Result<[(Command, String); N], Error> {
         let this = self.clone();
         let made = spawn_blocking(move || {
             let login = key.kind.login().ok_or_else(gone)?;
@@ -131,44 +132,33 @@ impl Accounts {
             let (home, variable) = this.open_home(key, &environment)?;
             let others = { environment.variables().iter() }
                 .filter(|(name, _)| login.variables().all(|it| *name != it));
-            let mut command = std::process::Command::new(&program);
-            Environment::from_iter(others)
-                .apply_alone(&mut command)
-                .envs([variable])
-                .args(args(login))
-                .current_dir(home.own);
-            let title = format!("`{program} {}`", args(login).join(" "));
-            Ok((command.into(), title))
+            let environment = Environment::from_iter(others);
+            let dirs = login.signing.iter();
+            let dirs = dirs.map(|(name, dir)| (name, home.own.join(dir)));
+            Ok(args.map(|args| {
+                let mut command = std::process::Command::new(&program);
+                environment
+                    .apply_alone(&mut command)
+                    .envs([(&variable.0, &variable.1)])
+                    .envs(dirs.clone())
+                    .args(args)
+                    .current_dir(&home.own);
+                let title = format!("`{program} {}`", args.join(" "));
+                (command.into(), title)
+            }))
         });
         made.await.expect("reading the settings does not panic")
     }
 
-    /// Lets the agent of the account `key` sign out. No process of it is left then.
+    /// Lets the agent of the account `key` sign out, if it can. No process of it is left then.
     async fn sign_out(&self, key: AccountKey) -> Result<(), Error> {
-        let (mut command, title) = self.signing(key, |login| login.sign_out).await?;
-        command
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .process_group(0)
-            .kill_on_drop(true);
-        let mut child = spawn(&mut command)
-            .map_err(|error| Error::failed(not_started(key.kind, &title), error))?;
-        let group = child.id().and_then(ProcessGroup::orphan);
-        let group = group.map(KillOnDrop::new);
-        let ended = timeout(SIGN_OUT_LIMIT, child.wait()).await;
-        drop(child);
-        if let Some(group) = group {
-            group.kill().await?;
-        }
-        match ended {
-            Ok(Ok(status)) if status.success() => Ok(()),
-            Ok(Ok(status)) => Err(Error::other(format!("{title} {}", describe_exit(status)))),
-            Ok(Err(error)) => Err(Error::failed(format!("could not wait for {title}"), error)),
-            Err(_) => Err(Error::other(format!(
-                "{title} did not end within {SIGN_OUT_LIMIT:?}"
-            ))),
-        }
+        let Some(args) = key.kind.login().and_then(|login| login.sign_out) else {
+            return Ok(());
+        };
+        let [(command, title)] = self.signing(key, [args]).await?;
+        let why = not_started(key.kind, &title);
+        let done = run(command, &title, why, Stdio::null()).await;
+        done.map(drop)
     }
 
     /// Removes the account `key`: its agent signs out, unless `without_sign_out`, and then its
@@ -260,7 +250,7 @@ impl Accounts {
 }
 
 /// Says that the command `title`, which signs in or out, did not start.
-fn not_started(kind: Kind, title: &str) -> String {
+pub(super) fn not_started(kind: Kind, title: &str) -> String {
     let program = kind.program();
     format!("could not start {title}, and only the program {program} itself signs in and out")
 }
@@ -288,9 +278,10 @@ impl SignIn {
         drop(self.changing);
         if signed_in.is_ok() {
             // Now there is a choice, so what decides in its place matters. The clients are told
-            // if that is not known.
+            // if that is not known. A disk that does not answer holds up only the look.
             let accounts = accounts.clone();
-            let _ = spawn_blocking(move || accounts.look_again()).await;
+            let look = spawn_blocking(move || accounts.look_again());
+            let _ = timeout(LOOK_LIMIT, look).await;
         }
         let added = signed_in.and_then(|()| {
             let list = accounts.watch();
@@ -304,14 +295,25 @@ impl SignIn {
 
     async fn sign_in(&mut self, supervisor: &Supervisor) -> Result<(), Error> {
         let Changing { accounts, key } = &self.changing;
-        let signing = accounts.signing(*key, |login| login.sign_in);
-        let (mut command, title) = signing.await?;
+        let login = key.kind.login().ok_or_else(gone)?;
+        let args = [VERSION, login.sign_in];
+        let [asked, (mut command, title)] = accounts.signing(*key, args).await?;
+        let checked = tokio::select! {
+            checked = check_program(key.kind, asked) => checked,
+            _ = &mut self.cancelled => Err(Error::other("it was cancelled")),
+            () = supervisor.stopping() => Err(Error::daemon_stopping()),
+        };
+        checked.map_err(|error| {
+            let why = describe(&error);
+            Error::other(format!("no account was added: {why}"))
+        })?;
         command.env("TERM", TERM);
         let home = command.as_std().get_current_dir().map(ToOwned::to_owned);
+        let home = home.unwrap_or_default();
         let nowhere = OpenOptions::new().write(true).open("/dev/null");
         let nowhere = nowhere.map_err(|error| Error::failed("could not open /dev/null", error))?;
         // The recording is in the home for a moment, so that no two sign-ins share it.
-        let (pts, mut screen) = self.host.open(&home.unwrap_or_default(), nowhere)?;
+        let (pts, mut screen) = self.host.open(&home, nowhere)?;
         let spawned = supervisor.spawn(command, Some(pts)).map_err(|error| {
             let why = not_started(key.kind, &title);
             Error::failed(format!("no account was added: {why}"), error)
@@ -337,7 +339,9 @@ impl SignIn {
                     let error = describe(&error);
                     tracing::warn!(error, "could not tidy up after a sign-in");
                 }
-                return Ok(());
+                let checked = check_file(login, &home);
+                return checked
+                    .map_err(|why| Error::other(format!("no account was added: {title}: {why}")));
             }
             End::Exited(status) => {
                 // A daemon that stops ends it, too.

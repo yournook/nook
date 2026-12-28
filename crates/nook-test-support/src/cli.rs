@@ -229,7 +229,16 @@ impl FakeCli {
         fs::write(self.dir.join("refuses"), command).expect("the file should be written");
     }
 
-    /// Makes every later sign-out fail. Only [`Cli::ClaudeCode`] can sign in and out.
+    /// Makes it print `version` when it is asked for that. Only [`Cli::OpenCode`] does so.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the file cannot be written.
+    pub fn will_be_version(&self, version: &str) {
+        fs::write(self.dir.join("version"), version).expect("the file should be written");
+    }
+
+    /// Makes every later sign-out fail. Only [`Cli::ClaudeCode`] can sign out.
     ///
     /// # Panics
     ///
@@ -239,7 +248,7 @@ impl FakeCli {
     }
 
     /// The home of each run that was to work, in order. It is `default` for a run that got none.
-    /// Only [`Cli::ClaudeCode`] notes it.
+    /// That of [`Cli::OpenCode`] is a file, and [`Cli::Codex`] does not note it.
     #[must_use]
     pub fn homes(&self) -> Vec<String> {
         self.noted("homes")

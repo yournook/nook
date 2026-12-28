@@ -1,7 +1,7 @@
 use strum::VariantArray as _;
 
 use super::{Task, TaskState};
-use crate::earlier::event::samples::sample_conflict;
+use crate::earlier::event::samples::{sample_base_conflict, sample_conflict};
 use crate::event::{PushFailed, StartFailed};
 use crate::next_start::StartReason;
 use crate::pull_request::event::samples::sample_push_failed;
@@ -41,11 +41,13 @@ fn a_passed_task_needs_a_person_when_it_needs_an_update() {
             ..sample_push_failed()
         })
     };
+    // Only the first one is with an earlier task.
+    let conflicts = [Some(sample_conflict()), Some(sample_base_conflict()), None];
     for push_failed in [None, failed(false), failed(true)] {
-        for update_conflict in [None, Some(Box::new(sample_conflict()))] {
+        for update_conflict in conflicts.clone() {
             let passed = Task {
                 push_failed: push_failed.clone(),
-                update_conflict,
+                update_conflict: update_conflict.map(Box::new),
                 ..task(TaskState::Passed)
             };
             assert_eq!(passed.needs_person(), passed.needs_update(), "{passed:?}");

@@ -218,6 +218,7 @@ async fn a_task_at_its_limit_is_not_resumed_if_a_rule_asks_for_its_drop_while_th
     // No rule asks for it yet.
     fixture.round().await;
     let settings = NookDir::new(fixture.home.nook_dir()).config_file();
+    fs::remove_file(&settings).unwrap();
     let made = crate::spawn::output(Command::new("mkfifo").arg(&settings)).unwrap();
     assert!(made.status.success());
 

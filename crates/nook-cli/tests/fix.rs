@@ -459,6 +459,31 @@ fn the_command_fixes_a_conflict_in_the_same_pull_request_and_does_not_wait_for_t
 }
 
 #[test]
+fn the_command_fixes_a_conflict_that_nook_found_before_the_gates() {
+    let fixture = Fixture::new("echo broken > code", MERGE);
+    // Only GitHub has the change, or the task would start with it.
+    let theirs = fixture.change_main();
+    fixture.repo.git(&["reset", "-q", "--hard", "HEAD~1"]);
+    let _stop = fixture.run_once();
+    let status = fixture.command(&["status", "1"]).output();
+    let status = stdout_of(&status.expect("nook should run"));
+    let conflict = "the last changes of main conflict in code";
+    let named: Vec<_> = { status.lines() }
+        .filter_map(|line| line.split_once(conflict))
+        .map(|(label, after)| (label.trim(), after))
+        .collect();
+    assert_eq!(named, [("built on", "")], "{status}");
+
+    let (says, _) = fixture.fix(&[], 0);
+
+    let expected = "fixing task 1: gate did not pass: unit; conflict with main\n";
+    assert_eq!(says, expected);
+    let told = fixture.wait_for_fix("both");
+    assert!(told.contains(&format!("`git merge {theirs}`")), "{told}");
+    assert_eq!(fixture.task().state, TaskState::Passed);
+}
+
+#[test]
 fn the_command_gives_the_agent_the_log_of_the_gate_and_then_what_the_user_adds() {
     let fixture = Fixture::new("echo broken > code", "echo fixed > code");
     let _stop = fixture.run_once();

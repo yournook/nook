@@ -64,6 +64,10 @@ impl Fixture {
         fixture.write_config(config);
         fixture.repo.commit("initial commit");
         fixture.home.register_project("app", fixture.repo.path());
+        // Some tests commit to the base branch between two runs, and look at what the task changed
+        // since it started.
+        let settings = fixture.home.nook_dir().join("nook.toml");
+        fs::write(settings, "[worktree]\ntake_in_base = false\n").expect("it is written");
         fixture
     }
 

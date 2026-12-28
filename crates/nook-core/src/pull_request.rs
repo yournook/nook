@@ -404,6 +404,16 @@ pub(crate) fn repository_with(pull_request: &PullRequest) -> Option<String> {
 /// Gets `commit` from GitHub, unless the repository `repo` has it. No ref of the
 /// repository changes.
 pub(crate) fn fetch(repo: &Path, environment: &Environment, commit: &str) -> Result<(), Error> {
+    fetch_within(FETCH_TIMEOUT, repo, environment, commit)
+}
+
+/// The same with another limit than [`FETCH_TIMEOUT`].
+pub(crate) fn fetch_within(
+    limit: Duration,
+    repo: &Path,
+    environment: &Environment,
+    commit: &str,
+) -> Result<(), Error> {
     if has_commit(repo, commit)? {
         return Ok(());
     }
@@ -419,7 +429,7 @@ pub(crate) fn fetch(repo: &Path, environment: &Environment, commit: &str) -> Res
     ];
     let git = git_with_remote(Hooks::Off, environment, repo, args);
     let failed = |detail: String| Error::git("fetch", detail);
-    let output = run(git, &[], FETCH_TIMEOUT).map_err(|error| failed(error.to_string()))?;
+    let output = run(git, &[], limit).map_err(|error| failed(error.to_string()))?;
     if output.status.success() {
         return Ok(());
     }

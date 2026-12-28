@@ -809,6 +809,7 @@ fn checks_that_cannot_run_as_they_were_end_the_task_and_say_why() {
             from_github: None,
         },
         merged: head(),
+        base: None,
     };
     let prepared = Event::UpdatePrepared(Box::new(prepared));
     update.store.record(update.id, prepared).unwrap();
@@ -838,6 +839,37 @@ fn checks_that_cannot_run_as_they_were_end_the_task_and_say_why() {
     let ended = Fixture::verifying().settle_while(Some("something runs"));
     assert_eq!(ended.to, TaskState::Error);
     assert_eq!(ended.reason, format!("{NOT_KNOWN}; something runs"));
+}
+
+/// The next run would take them for the work of the task.
+#[test]
+fn the_files_of_a_merge_are_put_back_also_if_the_checks_do_not_begin_again() {
+    for (is_of_base, code) in [(true, "x\n"), (false, "theirs\n")] {
+        let mut fixture = Fixture::verifying();
+        fixture.repo.write("code", "theirs\n");
+        let merged = fixture.repo.commit("what others did");
+        let start = fixture.head.clone();
+        let prepared = Update {
+            commit: fixture.head.clone(),
+            built_on: BuiltOn {
+                start,
+                of: Vec::new(),
+                from_github: None,
+            },
+            merged,
+            base: is_of_base.then(|| "main".into()),
+        };
+        let prepared = Event::UpdatePrepared(Box::new(prepared));
+        fixture.store.record(fixture.id, prepared).unwrap();
+        // Git had written it when the daemon was killed.
+        let file = fixture.worktree.join("code");
+        fs::write(&file, "theirs\n").unwrap();
+
+        let ended = fixture.settle_while(Some("something runs"));
+
+        assert_eq!(ended.to, TaskState::Error);
+        assert_eq!(fs::read_to_string(&file).unwrap(), code, "{is_of_base}");
+    }
 }
 
 /// It can be on a disk that is away for a moment.

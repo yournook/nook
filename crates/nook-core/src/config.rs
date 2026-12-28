@@ -68,6 +68,10 @@ impl fmt::Display for ConfigFile {
 /// [`Agent`], [`Gate`], [`Protect`], [`Rules`], [`RiskRule`], [`RetryRule`], and [`Worktree`]
 /// are stored with each task in [`ConfigRecorded`](crate::event::ConfigRecorded), so the rules
 /// for fields in [`crate::event`] apply to them.
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each one is a setting of its own"
+)]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Config {
     /// How many tasks may run at once.
@@ -115,6 +119,9 @@ pub struct Config {
     /// The directories with output that the next run makes again, relative to the worktree.
     /// What is written now counts for every task, so it is not recorded with one.
     pub reclaim: Vec<PathBuf>,
+    /// Whether a run takes the base branch in before the gates. It is not in
+    /// [`Self::worktree`], because a retry goes on with what the worktree was prepared with.
+    pub take_in_base: bool,
     /// Environment variables added to, or overriding, the inherited ones.
     pub env: BTreeMap<String, String>,
 }

@@ -299,6 +299,28 @@ async fn a_conflict_outside_the_patterns_is_an_error_that_says_so() {
     }
 }
 
+/// Git puts both sides into the file then, and stages that. Nobody would hear of the conflict.
+#[tokio::test]
+async fn an_agent_cannot_hide_a_conflict_outside_the_patterns_with_attributes() {
+    for mode in MODES {
+        let script = format!("echo mine > code; {}", outside("mine"));
+        let (fixture, others) = Fixture::sparse_with_conflict(mode, &script).await;
+        // So that it is no change of the task.
+        fixture.repo.write(".git/info/exclude", ".gitattributes\n");
+        fixture.talk().await;
+        let merge = format!(
+            "echo 'other/changed merge=union' > .gitattributes; git merge -q {others} || true; \
+             echo both > code; git add code"
+        );
+
+        let task = fixture.say(&merge).await;
+
+        assert_eq!(task.state, TaskState::Error, "{}", task.reason);
+        let says = "a change of other/changed is staged but not committed";
+        assert!(task.reason.contains(says), "{}", task.reason);
+    }
+}
+
 /// The agent of a fix solves it, or leaves the merge to a drop or to the next agent.
 #[tokio::test]
 async fn a_conflict_with_an_earlier_task_is_solved_in_a_sparse_checkout() {
@@ -376,9 +398,10 @@ async fn killed_in_an_update(mode: Mode) -> (Fixture, Task) {
     let mut store = fixture.store();
     let task = store.task(id(2)).unwrap();
     let commit = task.commit.clone().unwrap();
-    let merged = merge(fixture.repo.path(), &commit, &first).unwrap();
+    let merged = merge(fixture.repo.path(), &first, &commit, &first).unwrap();
     let parents = [commit.as_str(), first.as_str()];
-    let merged = commit_tree(fixture.repo.path(), id(2), &merged.tree, parents).unwrap();
+    let message = "Merge what task 2 needs";
+    let merged = commit_tree(fixture.repo.path(), message, &merged.tree, parents).unwrap();
     let why = "an update".to_owned();
     let update = StateChanged::new(task.state, Trigger::Update, why).unwrap();
     store.change_state(id(2), update).unwrap();
@@ -394,6 +417,7 @@ async fn killed_in_an_update(mode: Mode) -> (Fixture, Task) {
             from_github: None,
         },
         merged: merged.clone(),
+        base: None,
     };
     let prepared = Event::UpdatePrepared(Box::new(prepared));
     store.record(id(2), prepared).unwrap();
@@ -464,7 +488,7 @@ async fn an_index_that_the_next_daemon_cannot_repair_is_named_in_the_reason() {
     let left = fixture.store().task(id(2)).unwrap();
     assert_eq!(left.state, TaskState::Error);
     let says = "the task was interrupted by the user; a commit in the worktree would take back \
-                the new changes of the earlier tasks, ";
+                what Nook has merged into its branch, ";
     assert!(left.reason.starts_with(says), "{}", left.reason);
     assert!(left.reason.contains("nook-index"), "{}", left.reason);
 }
@@ -514,7 +538,7 @@ async fn an_update_that_could_not_replace_the_index_loses_nothing() {
                     done.unwrap();
                 } else {
                     let error = done.unwrap_err().to_string();
-                    let says = "would take back the new changes of the earlier tasks";
+                    let says = "would take back what Nook has merged into its branch";
                     assert!(error.contains(says), "{then}: {error}");
                     assert!(worktree.exists() && !ran.exists());
                 }

@@ -15,6 +15,7 @@
 //! list, and a new [`SignalKind`](crate::event::SignalKind).
 
 mod agent_unheard;
+mod base_conflict;
 mod earlier_changed;
 pub(crate) mod event;
 mod gate_not_passed;
@@ -43,7 +44,7 @@ use crate::config::{LoadedConfig, OnFail};
 use crate::earlier::Earlier;
 use crate::event::{
     AgentNote, AgentUnheard, CheckResult, DiffSummary, RefsChanged, Risk, Signal, SignalKind,
-    SignalsFound,
+    SignalsFound, UpdateConflict,
 };
 use crate::reach::RepoChanged;
 use crate::rust_tests::RustFile;
@@ -84,6 +85,9 @@ pub struct Facts<'a> {
     pub others_changed: &'a [(u32, RepoChanged)],
     /// The earlier tasks whose changes the task has, as they are now.
     pub started_from: &'a [Earlier],
+    /// The conflict that kept the last changes of the base branch out of the commit, if there was
+    /// one.
+    pub base_conflict: Option<&'a UpdateConflict>,
 }
 
 /// A check that has ended.
@@ -122,6 +126,7 @@ const DETECTORS: &[Detector] = &[
     note_left::detect,
     agent_unheard::detect,
     earlier_changed::detect,
+    base_conflict::detect,
     other_repository_changed::detect,
 ];
 
@@ -170,6 +175,7 @@ pub(crate) fn judge(
         | SignalKind::NoteLeft
         | SignalKind::AgentUnheard
         | SignalKind::EarlierTaskChanged
+        | SignalKind::BaseConflict
         | SignalKind::OtherRepositoryChanged => true,
         SignalKind::NoGate | SignalKind::GateNotPassed => false,
     });

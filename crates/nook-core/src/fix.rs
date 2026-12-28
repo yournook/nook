@@ -2,9 +2,9 @@
 //!
 //! [`faults`] is the only place that decides what can be fixed: the gates that a Failed
 //! task did not pass, the problems of the pull request of a Passed or Failed one, and a
-//! conflict with newer changes of the earlier tasks, also if the task needs review. The
-//! user sees them with the [`FixPlan`] and confirms them, and the fix starts only if they
-//! are still the same.
+//! conflict with newer changes of the earlier tasks or of the base branch, also if the task
+//! needs review. The user sees them with the [`FixPlan`] and confirms them, and the fix starts
+//! only if they are still the same.
 //!
 //! A closed pull request can also be fixed because of a [comment](by_comment) on GitHub, which no
 //! person confirms in Nook.
@@ -87,6 +87,11 @@ pub enum Fault {
         /// The earlier tasks, such as `task 1 and task 2`.
         tasks: String,
     },
+    /// The base branch conflicts with the commit of the task, as Nook found before the gates.
+    BaseConflict {
+        /// The base branch.
+        base: String,
+    },
     /// The pull request conflicts with its base branch.
     Conflict {
         /// The base branch.
@@ -120,7 +125,9 @@ impl fmt::Display for Fault {
             Self::EarlierConflict { tasks } => {
                 write!(f, "conflict with the last changes of {tasks}")
             }
-            Self::Conflict { base } => write!(f, "conflict with {base}"),
+            Self::BaseConflict { base } | Self::Conflict { base } => {
+                write!(f, "conflict with {base}")
+            }
             Self::ChangesRequested { by } => write!(f, "changes requested by {}", by.join(", ")),
             Self::CheckFailed { name } => write!(f, "CI failed: {name}"),
             Self::CheckCutOff { name, times } => write!(f, "CI {}: {name}", cut_off(*times)),
@@ -223,8 +230,14 @@ fn faults(details: &TaskDetails) -> Vec<Fault> {
         })
         .collect();
     let conflict = details.update_conflict.as_ref();
-    found.extend(conflict.map(|conflict| Fault::EarlierConflict {
-        tasks: conflict.built_on.tasks(),
+    let conflicting_base = conflict.and_then(|conflict| conflict.base.as_ref());
+    found.extend(conflict.map(|conflict| match &conflict.base {
+        Some(base) => Fault::BaseConflict {
+            base: base.to_string(),
+        },
+        None => Fault::EarlierConflict {
+            tasks: conflict.built_on.tasks(),
+        },
     }));
     if state == TaskState::NeedsReview {
         // A person decides about the task before anything else is done about it.
@@ -241,6 +254,8 @@ fn faults(details: &TaskDetails) -> Vec<Fault> {
                 }));
             }
             Problem::Closed => found.push(Fault::Closed),
+            // To solve the one that Nook found also solves this one.
+            Problem::Conflict(base) if conflicting_base == Some(base) => {}
             Problem::Conflict(base) => found.push(Fault::Conflict {
                 base: base.to_string(),
             }),
@@ -337,7 +352,9 @@ pub(crate) fn plan(details: &TaskDetails, as_of: u64, adds: usize) -> Result<Fix
     let is_on_github = |fault: &Fault| {
         !matches!(
             fault,
-            Fault::GateNotPassed { .. } | Fault::EarlierConflict { .. }
+            Fault::GateNotPassed { .. }
+                | Fault::EarlierConflict { .. }
+                | Fault::BaseConflict { .. }
         )
     };
     let pull_request = details.pull_request.as_ref().map(|open| open.number);
@@ -462,6 +479,7 @@ impl<'a> Evidence<'a> {
             Fault::GateNotPassed { .. } => 2,
             Fault::CheckFailed { .. } | Fault::CheckCutOff { .. } => 1,
             Fault::EarlierConflict { .. }
+            | Fault::BaseConflict { .. }
             | Fault::Conflict { .. }
             | Fault::ChangesRequested { .. }
             | Fault::Closed => 0,
@@ -505,20 +523,18 @@ impl<'a> Evidence<'a> {
                 return Ok(About { heading, ..about });
             }
             Fault::EarlierConflict { tasks } => {
-                let conflict = self.details.update_conflict.as_ref();
-                let (start, files) = conflict.map_or_default(|conflict| {
-                    (conflict.built_on.start.clone(), conflict.files.clone())
-                });
-                let body = format!(
+                let why = format!(
                     "This task was made on top of the changes of {tasks}, which are others by \
-                     now. The last ones conflict with this branch in these files:\n\n- {}\n\nTo \
-                     solve it, run `git merge {start}`, which has the last changes of {tasks}. \
-                     The repository has it already, so fetch nothing. Do not rebase: Nook never \
-                     forces a push.",
-                    room::listed(&files, self.files).join("\n- ")
+                     now. The last ones conflict with this branch"
                 );
+                let (body, files) = self.merge(&why, tasks);
                 let heading = format!("Solve the conflict with the last changes of {tasks}");
                 (heading, body, files)
+            }
+            Fault::BaseConflict { base } => {
+                let why = format!("The last changes of {base} conflict with this branch");
+                let (body, files) = self.merge(&why, base);
+                (format!("Solve the conflict with {base}"), body, files)
             }
             Fault::Conflict { base } => {
                 let mergeability = self.status.map(|status| &status.mergeability);
@@ -576,6 +592,21 @@ impl<'a> Evidence<'a> {
             logs: Vec::new(),
             lines,
         })
+    }
+
+    /// How to solve the conflict with the last changes of `whose` that Nook found when it merged
+    /// them, and `why` there is one. Also the files in conflict.
+    fn merge(&self, why: &str, whose: &str) -> (String, Vec<String>) {
+        let conflict = self.details.update_conflict.as_ref();
+        let (start, files) = conflict
+            .map_or_default(|conflict| (conflict.built_on.start.clone(), conflict.files.clone()));
+        let body = format!(
+            "{why} in these files:\n\n- {}\n\nTo solve it, run `git merge {start}`, which has the \
+             last changes of {whose}. The repository has it already, so fetch nothing. Do not \
+             rebase: Nook never forces a push.",
+            room::listed(&files, self.files).join("\n- ")
+        );
+        (body, files)
     }
 }
 

@@ -62,8 +62,8 @@ pub struct TaskReport {
     pub held_back_by: Vec<Holder>,
     /// The issues that block that of the task on GitHub, see [`Task::blocked_by`].
     pub blocked_by: Vec<Blocker>,
-    /// What the user has to know about the earlier tasks whose changes its branch has, see
-    /// [`Task::about_earlier`].
+    /// What the user has to know about what it is built on: the earlier tasks, or the base branch.
+    /// See [`Task::about_earlier`].
     pub about_earlier: Option<String>,
     /// The priority that the user or the labels of its issue gave it.
     pub priority: Priority,
@@ -229,8 +229,8 @@ pub struct TaskDetails {
     /// there and failed. It tries again. Also why an issue that the task has left does not say
     /// so.
     pub issue_write_failed: Option<String>,
-    /// The conflict that keeps newer changes of the earlier tasks out of the branch, if
-    /// there is one. Only the daemon needs it, to plan a fix.
+    /// The conflict that keeps newer changes of the earlier tasks or of the base branch out of
+    /// the branch, if there is one. Only the daemon needs it, to plan a fix.
     #[serde(skip)]
     pub update_conflict: Option<Box<UpdateConflict>>,
     /// The state that says what may be done with the commit, if it is not that of the task, see

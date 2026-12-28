@@ -17,13 +17,25 @@ use crate::error::describe;
 use crate::event::RefChange;
 use crate::git::{Git, Hooks, git_with_remote, without_logins};
 use crate::github::{REMOTE, parse_url, run};
-use crate::pull_request::fetch;
+use crate::pull_request::{fetch, fetch_within};
 
-/// How long the remote has to answer.
+/// How long the remote has to answer. A run waits that long for it before its gates.
 const TIMEOUT: Duration = Duration::from_secs(30);
 
+/// The last commit of the branch `base` on [`REMOTE`], which `repo` has then. No ref of it changes.
+/// This blocks for at most twice [`TIMEOUT`].
+pub(crate) fn newest(repo: &Path, environment: &Environment, base: &str) -> Result<String, Error> {
+    let name = format!("refs/heads/{base}");
+    let mut tips = tips(repo, environment, std::iter::once(name.as_str()))?;
+    let Some(tip) = tips.remove(&name) else {
+        return Err(Error::other(format!("{REMOTE} has no branch {base:?}")));
+    };
+    fetch_within(TIMEOUT, repo, environment, &tip)?;
+    Ok(tip)
+}
+
 /// Whether what `repo` fetches from [`REMOTE`] comes from GitHub, with `environment`.
-pub(super) fn is_from_github(repo: &Path, environment: &Environment) -> bool {
+pub(crate) fn is_from_github(repo: &Path, environment: &Environment) -> bool {
     let args = ["remote", "get-url", REMOTE];
     let url = Git::new(Hooks::Off, Some(environment), repo).args(args);
     // It fails if there is no such remote.

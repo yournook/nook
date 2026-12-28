@@ -38,7 +38,7 @@
 
 mod elsewhere;
 pub(crate) mod event;
-mod pulled;
+pub(crate) mod pulled;
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -189,6 +189,12 @@ impl Snapshot {
     /// The settings from then.
     pub(crate) fn settings(&self) -> &Arc<GitSettings> {
         &self.settings
+    }
+
+    /// The commit that the branch `name` had then.
+    pub(crate) fn branch(&self, name: &str) -> Option<&str> {
+        let commit = self.refs.get(&format!("refs/heads/{name}"));
+        commit.map(String::as_str)
     }
 
     /// The refs that differ from this snapshot, ordered by name, without the

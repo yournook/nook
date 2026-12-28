@@ -29,8 +29,10 @@ use std::sync::Arc;
 use tokio::task::spawn_blocking;
 
 use crate::Error;
+use crate::bases::{has_commit, is_ancestor};
 use crate::by_hand;
 use crate::config;
+use crate::earlier::event::UpdateConflict;
 use crate::earlier::taken::taken_since;
 use crate::error::describe;
 use crate::event::{BuiltOn, CommitRecorded, CommitsFound, DiffSummary, FileChange, StateChanged};
@@ -47,7 +49,7 @@ use crate::transition::Trigger;
 
 /// Without it, Git leaves out a submodule that has `ignore = all` in `.gitmodules`, which
 /// the agent can write.
-const ALL_SUBMODULES: &str = "--ignore-submodules=none";
+pub(crate) const ALL_SUBMODULES: &str = "--ignore-submodules=none";
 
 /// Commits the changes left in the worktree of `task`, if there are any, and
 /// records and returns the commit to verify and its diff summary. The whole diff
@@ -133,6 +135,13 @@ async fn commit_and_record(
                 without_base: false,
             };
             let found = Some(found).filter(|found| !found.is_known(history));
+            let taken = match taken {
+                Some(taken) => {
+                    let unsolved = unsolved(git.common_dir(), &task, history, &recorded.commit)?;
+                    Some((taken, unsolved))
+                }
+                None => None,
+            };
             Ok::<_, Error>((recorded, summary, taken, found))
         })
         .await
@@ -147,6 +156,33 @@ async fn commit_and_record(
     );
     store.record_result(task.id, taken, (&recorded, found), &summary)?;
     Ok((recorded, summary))
+}
+
+/// The conflict with the base branch that `task` had and still has with `commit`, whose changes of
+/// earlier tasks are others by now. They can be all that somebody merged.
+fn unsolved(
+    repo: &Path,
+    task: &Task,
+    history: &History,
+    commit: &str,
+) -> Result<Option<UpdateConflict>, Error> {
+    let Some(conflict) = task.base_conflict() else {
+        return Ok(None);
+    };
+    if { history.update.as_ref() }.is_some_and(|update| update.base.is_some()) {
+        // Nook has just merged the base branch, which can have another history by now.
+        return Ok(None);
+    }
+    let base = &conflict.built_on;
+    for solves in std::iter::once(&base.start).chain(&base.from_github) {
+        if has_commit(repo, solves)? && is_ancestor(repo, solves, commit)? {
+            return Ok(None);
+        }
+    }
+    Ok(Some(UpdateConflict {
+        commit: commit.to_owned(),
+        ..conflict.clone()
+    }))
 }
 
 /// What says with which commit the changes of a task are compared, as it is recorded now.

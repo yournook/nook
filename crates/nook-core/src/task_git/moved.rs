@@ -8,6 +8,7 @@
 //! branch moves until the index is there too. Whoever opens the worktree brings the index up to
 //! date first, or fails. Nothing else has to know that the branch moved.
 
+use std::collections::BTreeSet;
 use std::fs::{File, OpenOptions};
 use std::io::Write as _;
 use std::path::PathBuf;
@@ -15,7 +16,10 @@ use std::path::PathBuf;
 use super::sparse::staged::Expected;
 use super::{TaskGit, file_error, read_if_exists, remove};
 use crate::Error;
+use crate::bases::has_commit;
+use crate::commit::ALL_SUBMODULES;
 use crate::error::describe;
+use crate::prepared::made::LeftOut;
 
 /// The note, in the Git directory of the worktree. It has the commit that the index is from, and the
 /// one that the branch moves to.
@@ -31,14 +35,73 @@ impl TaskGit {
     /// Fails also if only the index could not be moved. The worktree cannot be opened then until
     /// it can.
     pub(crate) fn move_to(&self, commit: &str) -> Result<(), Error> {
+        self.move_with(&[], commit)
+    }
+
+    /// The same, but fails if an ignored file is where `commit` has one. Git overwrites it
+    /// otherwise.
+    pub(crate) fn move_beside_ignored(&self, commit: &str) -> Result<(), Error> {
+        self.move_with(&["--no-overwrite-ignore"], commit)
+    }
+
+    fn move_with(&self, options: &[&str], commit: &str) -> Result<(), Error> {
         self.read_to_replace(&Expected::default())?;
         // Otherwise git takes every file for changed, because it does not know their times.
         self.git(["update-index", "-q", "--refresh"]).succeeds()?;
         self.note_old_index(commit)?;
         let merge = ["merge", "--quiet", "--ff-only", "--no-verify-signatures"];
-        self.git(merge).args([commit]).run()?;
+        self.git(merge).args(options).args([commit]).run()?;
         self.publish_index().map_err(|error| is_old(&error))?;
         remove(&self.note())
+    }
+
+    /// Puts the files back to `commit`, which is checked out, after a move to `merged` that ended
+    /// in the middle. Changes nothing if a file differs from both, because that is somebody's work.
+    pub(crate) fn put_back(
+        &self,
+        commit: &str,
+        merged: &str,
+        left_out: &LeftOut,
+    ) -> Result<(), Error> {
+        self.read(commit)?;
+        self.add_changes(left_out)?;
+        let differing = |from: &str| -> Result<BTreeSet<String>, Error> {
+            let differs = [
+                "diff-index",
+                "--cached",
+                "--name-only",
+                "--no-renames",
+                "-z",
+            ];
+            let differs = self.git(differs).args([ALL_SUBMODULES, from, "--"]);
+            Ok(differs.entries()?.into_iter().collect())
+        };
+        if differing(commit)?.is_empty() {
+            return Ok(());
+        }
+        // Git writes nothing at all if an ignored file is in the way, so it wrote these too.
+        self.add_ignored(commit, merged)?;
+        if !differing(commit)?.is_disjoint(&differing(merged)?) {
+            return Ok(());
+        }
+        let now = self.git(["write-tree"]).text()?;
+        self.git(["read-tree", "-m", "-u", now.trim(), commit])
+            .run()
+    }
+
+    /// Stages the ignored files that `merged` has and `commit` does not.
+    fn add_ignored(&self, commit: &str, merged: &str) -> Result<(), Error> {
+        let new = ["diff-tree", "-r", "-z", "--name-only", "--no-renames"];
+        let new = self.git(new).args(["--diff-filter=A", commit, merged]);
+        let new: BTreeSet<String> = new.entries()?.into_iter().collect();
+        let ignored = ["ls-files", "--others", "--ignored", "--exclude-standard"];
+        let mut ignored = self.git(ignored).args(["-z"]).entries()?;
+        ignored.retain(|path| new.contains(path));
+        if ignored.is_empty() {
+            return Ok(());
+        }
+        let add = ["--literal-pathspecs", "add", "--force", "--"];
+        self.git(add).args(ignored).run()
     }
 
     /// Brings the index of the worktree itself up to date if the branch moved without it. What
@@ -77,6 +140,10 @@ impl TaskGit {
     }
 
     fn head_contains(&self, commit: &str) -> Result<bool, Error> {
+        // Git removes a merge that no branch has, some time after it refused the move.
+        if !has_commit(&self.common_dir, commit)? {
+            return Ok(false);
+        }
         self.git(["merge-base", "--is-ancestor", commit, "HEAD"])
             .succeeds()
     }
@@ -125,8 +192,8 @@ fn noted(content: &[u8]) -> Option<(&str, &str)> {
 
 fn is_old(why: &Error) -> Error {
     Error::other(format!(
-        "a commit in the worktree would take back the new changes of the earlier tasks, because \
-         its index is still from before them, and Nook could not bring it up to date: {}; git \
+        "a commit in the worktree would take back what Nook has merged into its branch, because \
+         its index is still from before that, and Nook could not bring it up to date: {}; git \
          reset does that, but gives up what is staged",
         describe(why)
     ))

@@ -9,6 +9,7 @@ If it is clear what is wrong with a task, `f` says what it is and what the agent
 | A check of the pull request was [cut off](rerun-ci.md#failed-or-cut-off) and has no result | The end of its log if there is one, that it was cut off each time, and how long it ran |
 | The pull request conflicts with its base branch | The commit to merge and the files in conflict |
 | The task conflicts with [the last changes of the tasks that it needs](../task-model.md#when-an-earlier-task-changes) | The commit to merge and the files in conflict |
+| The task conflicts with the last changes of the base branch, as Nook found [before the gates](../task-model.md#the-base-branch-before-the-gates) | The commit to merge and the files in conflict |
 | A review requests changes | The comments of the pull request |
 | The pull request was closed without a merge | The comments of the pull request. It does the task again in another way |
 

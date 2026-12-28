@@ -131,6 +131,27 @@ Nook opens it once all the tasks that it needs are merged. Until then the card s
 
 A pull request that is open already gets the new commits of its task without waiting, unless an earlier task has changed.
 
+## The base branch before the gates
+
+While an agent works, others merge their changes. So that the gates check what will be merged, Nook merges the base branch into the branch of the task once the agent has ended, if the base branch has moved. This is a commit such as `Merge main for task 21`, and nothing is rewritten. The task then counts as started from the commit that was merged, so the diff, the signals, and `NOOK_DIFF` have only its own changes. The base branch is the one in `base` of `[worktree]`, or the default branch.
+
+- **Each run with an agent does this once,** right before its first gate: the first run, a retry, a resume, a fix, and a conversation that changed something. Gates that run without an agent check the commit that is there, as after a recheck. A task that has changed nothing stays as it is.
+- **If `origin` is on GitHub,** the commit counts that the branch has there. Nook asks before the gates. It fetches that one commit, and no branch of yours moves. If GitHub does not answer within one minute, the newest commit that it named before counts.
+- **Otherwise,** the branch here counts. If it moved during a run of the task, Nook does not take it in, because the agent can have moved it.
+- **If the base branch conflicts,** the branch of the task stays as it was. The gates run, and the task needs review, with a signal that names the files. [A fix](terminal-ui/fix.md) lets the agent merge the base branch. To leave the task as it is, approve it. A new commit alone does not end the conflict: the task needs review until its branch has the base branch or until you approve it. An update with newer changes of an earlier task is refused until then.
+- **No failure holds the task up.** If the base branch cannot be taken in, the gates run on the commit of the task alone, and the log of the daemon says why. The same holds if asking GitHub and making the merge take longer than 90 seconds together, so a slow network costs each run that much at most.
+- **The setup does not run again.** So a gate can fail because the base branch now needs another version of a dependency. A recheck alone does not help then, because it does not run the setup either. Install what is missing in the worktree and recheck the task, or let the command of the gate install it, such as `npm ci && npm test`.
+
+Nook does not take the base branch in where that would do harm:
+
+- It does not have everything that the task started with: an earlier task is not merged yet, or the task started at commits of the branch here that nobody has pushed.
+- The pull request of the task goes into another branch.
+- The merge would move a submodule, or would write over a file in the worktree that Git ignores.
+- The merge would remove or change a line of a `.gitignore`, or add one with `!`. A file that was ignored, such as one with a password, could then be committed.
+- Somebody else changed or committed something in the worktree after the agent had ended.
+
+To turn all of this off, set `take_in_base = false` under `[worktree]` in the `nook.toml` of the project or in `~/.nook/nook.toml`. This also counts for the next run of a task that has started already.
+
 ## What the setup made
 
 `worktree.setup` can leave files that Git does not ignore, such as the `shelf.egg-info/` of `pip install -e .` or a `node_modules`. They are not the work of the agent. When the setup has ended, Nook records every untracked file that Git does not ignore, with its content. As long as such a file is as it was recorded, it is no part of the change: it is not committed, it does not stop a gate, and it goes away with the worktree. Nook [says so with the task](terminal-ui/made-by-setup.md) and names the lines for the `.gitignore`. This is no signal, so no task needs review because of it.

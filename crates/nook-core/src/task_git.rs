@@ -49,7 +49,7 @@ const ALTERNATES: &str = "GIT_ALTERNATE_OBJECT_DIRECTORIES";
 const LIST_TREE: [&str; 4] = ["ls-tree", "-r", "-z", "--full-tree"];
 
 /// The mode of an entry that names a commit of another repository.
-const GITLINK: &str = "160000";
+pub(crate) const GITLINK: &str = "160000";
 
 /// The files that are not as in a commit or a tree.
 #[derive(Debug)]
@@ -136,7 +136,11 @@ impl TaskGit {
             objects: None,
             filled_in: Vec::new(),
         };
-        // Left by a crash.
+        // Left by a crash. Git makes the lock next to the index, and does not write that while there
+        // is one.
+        let mut lock = git.index.clone().into_os_string();
+        lock.push(".lock");
+        remove(Path::new(&lock))?;
         remove(&git.index)?;
         Ok(git)
     }

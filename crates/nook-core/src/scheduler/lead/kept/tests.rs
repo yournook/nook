@@ -183,7 +183,8 @@ async fn a_cleared_conversation_ends_the_program_and_can_be_read_again() {
         "mine\n"
     );
     assert!(!it.copy().join("new").exists());
-    assert!(!cleared.said.iter().any(|it| it == CLEARED), "{cleared:?}");
+    // It worked, but whoever clears that wants no more of it.
+    assert_eq!(cleared.said, [""; 0]);
     let status = it.status().await;
     assert_eq!(status.cleared, [1]);
     assert_eq!(
@@ -294,7 +295,12 @@ async fn a_conversation_is_not_cleared_while_its_changes_cannot_be_kept() {
         "{error}"
     );
     assert_eq!(fs::read_to_string(it.copy().join("new")).unwrap(), "mine\n");
-    assert_eq!(it.record().talk.unwrap().number, 1);
+    let record = it.record();
+    assert_eq!(record.talk.unwrap().number, 1);
+    // It is not cleared, so nothing says that it is.
+    let why = "Nook ended the program of the lead, because somebody wanted to clear its \
+               conversation.";
+    assert_eq!(record.said[0], why);
     let cleared = it.clear().await.unwrap();
     let kept = cleared.changes[0].files.join("new");
     assert_eq!(fs::read_to_string(kept).unwrap(), "mine\n");

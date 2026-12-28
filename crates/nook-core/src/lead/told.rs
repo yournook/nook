@@ -7,6 +7,7 @@ use std::path::Path;
 
 use super::copy::Change;
 use super::protocol::cut;
+use crate::text::one_line;
 
 /// How many changes the lead is told of, the last ones.
 const CHANGES: usize = 3;
@@ -31,7 +32,7 @@ pub(crate) struct Told<'a> {
 
 impl Told<'_> {
     pub(crate) fn text(&self) -> String {
-        let copy = self.copy.display();
+        let copy = one_line(&self.copy.to_string_lossy());
         let mut lines = vec![
             format!(
                 "You are the lead of the project {:?}: you talk with a person about it, outside of \
@@ -50,7 +51,8 @@ impl Told<'_> {
              that the person can start a task for it."
                 .to_owned(),
         ];
-        lines.extend_from_slice(self.said);
+        // One can have the name of a file in it, or what Git printed about one.
+        lines.extend(self.said.iter().map(|it| one_line(it)));
         if !self.changes.is_empty() {
             lines.push("Nook has taken away what you changed in this conversation:".to_owned());
         }
@@ -63,11 +65,12 @@ impl Told<'_> {
     }
 }
 
-/// One change. The names of files are quoted, because one can have a line break in it and look like
-/// more of this text.
+/// One change. The name of a file can have a line break in it and look like more of this text. So
+/// names are quoted, and a reason that can have one in it is on one line.
 fn line(change: &Change) -> String {
-    let files = change.files.display();
+    let files = one_line(&change.files.to_string_lossy());
     if let Some(why) = &change.not_compared {
+        let why = one_line(why);
         return format!("- nobody can tell what, because {why}; all of it is in {files}");
     }
     let (paths, more) = cut(change.paths.clone(), PATHS);

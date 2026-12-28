@@ -55,8 +55,17 @@ impl Played {
         }
     }
 
-    /// Its screen rests, as that of an agent that waits for the person.
+    /// Its screen rests, as after the person has pressed Esc.
     pub(super) fn rests(&self) {
+        self.terminal.watch.in_session(|session, now| {
+            let before = now - Duration::from_mins(1);
+            *session = Session::new(before, false);
+            session.typed(b"\x1b", before);
+        });
+    }
+
+    /// Its screen rests although nobody has broken its turn off, as while it asks for a permission.
+    pub(super) fn asks(&self) {
         self.terminal.watch.in_session(|session, now| {
             *session = Session::new(now - Duration::from_mins(1), false);
         });

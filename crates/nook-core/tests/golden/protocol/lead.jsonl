@@ -56,6 +56,7 @@
       ],
       "more_paths": 7,
       "not_compared": null,
+      "repositories": [],
       "files": "/n/leads/app/conversations/2/changes/1/files"
     },
     {
@@ -63,6 +64,9 @@
       "paths": [],
       "more_paths": 0,
       "not_compared": "git/ was gone",
+      "repositories": [
+        ".git.kept"
+      ],
       "files": "/n/leads/app/conversations/2/changes/2/files"
     }
   ]
@@ -92,6 +96,7 @@
             ],
             "more_paths": 7,
             "not_compared": null,
+            "repositories": [],
             "files": "/n/leads/app/conversations/2/changes/1/files"
           },
           {
@@ -99,6 +104,51 @@
             "paths": [],
             "more_paths": 0,
             "not_compared": "git/ was gone",
+            "repositories": [
+              ".git.kept"
+            ],
+            "files": "/n/leads/app/conversations/2/changes/2/files"
+          }
+        ]
+      },
+      "cleared": [
+        1
+      ],
+      "error": null
+    },
+    {
+      "project": "app",
+      "label": "App",
+      "state": "asking",
+      "lead": {
+        "conversation": 2,
+        "agent": "claude",
+        "branch": "main",
+        "commit": "9fceb02d0ae598e95dc970b74767f19372d61af8",
+        "is_running": true,
+        "said": [
+          "The program of the lead exited with code 1."
+        ],
+        "changes": [
+          {
+            "number": 1,
+            "paths": [
+              "notes/",
+              "src/main.rs"
+            ],
+            "more_paths": 7,
+            "not_compared": null,
+            "repositories": [],
+            "files": "/n/leads/app/conversations/2/changes/1/files"
+          },
+          {
+            "number": 2,
+            "paths": [],
+            "more_paths": 0,
+            "not_compared": "git/ was gone",
+            "repositories": [
+              ".git.kept"
+            ],
             "files": "/n/leads/app/conversations/2/changes/2/files"
           }
         ]
@@ -130,6 +180,7 @@
             ],
             "more_paths": 7,
             "not_compared": null,
+            "repositories": [],
             "files": "/n/leads/app/conversations/2/changes/1/files"
           },
           {
@@ -137,6 +188,9 @@
             "paths": [],
             "more_paths": 0,
             "not_compared": "git/ was gone",
+            "repositories": [
+              ".git.kept"
+            ],
             "files": "/n/leads/app/conversations/2/changes/2/files"
           }
         ]
@@ -183,6 +237,7 @@
       ],
       "more_paths": 7,
       "not_compared": null,
+      "repositories": [],
       "files": "/n/leads/app/conversations/2/changes/1/files"
     },
     {
@@ -190,6 +245,9 @@
       "paths": [],
       "more_paths": 0,
       "not_compared": "git/ was gone",
+      "repositories": [
+        ".git.kept"
+      ],
       "files": "/n/leads/app/conversations/2/changes/2/files"
     }
   ]

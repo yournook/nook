@@ -41,7 +41,8 @@ fn assert_keeps_what_the_lead_wrote(prepare: impl Fn(&Fixture)) {
         assert_eq!(settled.caught.len(), 1, "{path}");
         assert_eq!(settled.caught[0].paths, [shown]);
         assert_eq!(settled.caught[0].not_compared, None);
-        assert_eq!(read(settled.caught[0].files.join(path)), text);
+        let kept = path.replace(".git/", ".git.kept/");
+        assert_eq!(read(settled.caught[0].files.join(kept)), text);
         fixture.assert_at(&fixture.one);
     }
 }
@@ -167,6 +168,7 @@ fn in_the_middle_of_an_update() {
     update(&fixture);
     let change = fixture.catch(&fixture.two);
     assert_eq!(change.paths, [".git", "gone/last"]);
+    unhide(&change.files);
     let show = run_git(&change.files, &["show", "HEAD:gone/last"]);
     assert_eq!(show, "of the lead");
 
@@ -257,11 +259,40 @@ fn while_a_change_was_moved() {
         for path in paths {
             assert_eq!(read(files.join(path)), "of the lead\n", "{what}");
         }
-        assert!(files.join(".git/HEAD").exists(), "{what}");
+        assert!(files.join(".git.kept/HEAD.kept").exists(), "{what}");
         assert_eq!(fixture.changes(), [], "{what}");
         let of_that = fixture.copy().changes(7).unwrap();
         assert_eq!(of_that, [change], "{what}");
     }
+}
+
+/// By then, the repositories in it have other names, and nobody could compare it anymore.
+#[test]
+fn after_a_change_was_compared_and_before_it_was_written_down() {
+    let fixture = Fixture::at_one();
+    fixture.write("notes", "of the lead\n");
+    fixture.killed_at(State::Moving {
+        conversation: CONVERSATION,
+        change: 1,
+        found: Found::Unfinished {
+            commits: vec![fixture.one.clone()],
+        },
+        to: Some(fixture.one.clone()),
+    });
+    let change = fixture.of_lead("conversations/1/changes/1");
+    fs::create_dir_all(change.join("change.json/in the way")).unwrap();
+    fixture.settle(None).unwrap_err();
+    assert!(change.join("files/.git.kept").exists());
+    fs::remove_dir_all(change.join("change.json")).unwrap();
+
+    let change = fixture.catch(&fixture.one);
+
+    assert_eq!(
+        (change.number, &*change.paths),
+        (1, &["notes".to_owned()][..])
+    );
+    assert_eq!(change.not_compared, None);
+    assert_eq!(change.repositories, [".git.kept"]);
 }
 
 #[test]
@@ -288,6 +319,32 @@ fn what_was_moved_is_not_replaced_by_what_came_after_it() {
     ] {
         assert_eq!(read(files.join(name)), text);
     }
+}
+
+/// The next daemon has to compare again then, because a job of the lead can have gone on.
+#[test]
+fn after_only_files_of_nook_were_found_and_before_they_were_deleted() {
+    let fixture = Fixture::at_one();
+    fixture.killed_at(State::Moving {
+        conversation: CONVERSATION,
+        change: 1,
+        found: Found::Unfinished {
+            commits: vec![fixture.one.clone()],
+        },
+        to: Some(fixture.one.clone()),
+    });
+    let changes = fixture.of_lead("conversations/1/changes");
+    fs::create_dir_all(changes.join("1/files")).unwrap();
+    let allow = |mode| fs::set_permissions(&changes, fs::Permissions::from_mode(mode)).unwrap();
+    allow(0o500);
+    fixture.settle(None).unwrap_err();
+    allow(0o700);
+    fixture.write("notes", "of the lead\n");
+
+    let change = fixture.catch(&fixture.one);
+
+    assert_eq!(change.paths, ["notes"]);
+    assert_eq!(read(change.files.join("notes")), "of the lead\n");
 }
 
 #[test]

@@ -82,27 +82,35 @@ async fn only_what_is_the_program_for_sure_is_stopped() {
     assert!(test_kill_process(pid).is_err());
     assert!(processes[1..].iter_mut().all(Runs::is_there));
     let ended = "The daemon of Nook ended unexpectedly, and the program of the lead with it.";
-    let may_run = format!(
-        "The daemon of Nook ended unexpectedly while the program of the lead ran, and its process \
-         group {} may still run. Nook could not prove that this is the program, or could not stop \
-         it.",
-        ids[2]
-    );
+    let may_run = "The daemon of Nook ended unexpectedly while the program of the lead ran.";
     for (project, says, has_message) in [
         // Its hook has said nothing of a message.
         ("own", ended, false),
         // Its hook has said nothing at all.
         ("another", ended, true),
-        ("unknown", &may_run, true),
+        ("unknown", may_run, true),
         ("of-earlier-boot", ended, true),
     ] {
         let project = project.parse().unwrap();
-        let record = Record::read(&nook.lead_record(&project)).unwrap();
+        let mut record = Record::read(&nook.lead_record(&project)).unwrap();
         assert_eq!(record.said, [says], "{project}");
+        // A person is told by a talk.
+        record.said.clear();
+        record.write(&nook.lead_record(&project)).unwrap();
         let talk = record.talk.unwrap();
         assert_eq!(talk.has_message, has_message, "{project}");
         // Nobody has looked at the copy yet.
         assert!(talk.process.is_some(), "{project}");
     }
     assert_eq!(fs::read_to_string(&broken).unwrap(), "{");
+
+    // The program stays recorded, but its end is no news for the next daemon.
+    recover(&nook).await.unwrap();
+    let said = |project: &str| {
+        let project = project.parse().unwrap();
+        Record::read(&nook.lead_record(&project)).unwrap().said
+    };
+    for project in ["own", "another", "unknown", "of-earlier-boot"] {
+        assert_eq!(said(project), Vec::<String>::new(), "{project}");
+    }
 }

@@ -69,6 +69,22 @@ fn what_is_found_belongs_to_the_conversation_or_to_the_last_one() {
 }
 
 #[test]
+fn the_end_of_the_next_program_is_news_again() {
+    let leader = Leader {
+        pgid: 7,
+        started: None,
+        mark: None,
+    };
+    let process = ProcessGroupStarted::new(leader, "b007".to_owned(), None);
+    let mut talk = Talk {
+        is_over: true,
+        ..Talk::new(1)
+    };
+    talk.begin(process.clone());
+    assert_eq!((talk.process, talk.is_over), (Some(process), false));
+}
+
+#[test]
 fn a_person_is_told_everything_once() {
     let mut record = Record::default();
     for sentence in ["One.", "Two.", "One."] {

@@ -1,5 +1,6 @@
 use tokio::time::advance;
 
+use super::super::decide::Does::{Asks, Waits, Works};
 use super::super::fixture::{ENDS, Played};
 use super::*;
 use crate::activity::Session;
@@ -20,36 +21,108 @@ fn runs(command: &str) -> Operation {
 #[test]
 fn it_works_from_a_message_or_an_operation_on_until_the_end_of_the_turn() {
     let it = Played::new("secret");
-    assert!(it.program.works() && !it.program.is_heard());
+    assert_eq!((it.program.does(), it.program.is_heard()), (Works, false));
     let worked = |said| it.hears(said).unwrap().worked;
     assert!(worked(Said::Started), "nobody knew that before");
-    assert!(it.program.is_heard() && !it.program.works());
+    assert_eq!((it.program.does(), it.program.is_heard()), (Waits, true));
 
     assert!(!worked(Said::Prompted));
-    assert!(it.program.works());
+    assert_eq!(it.program.does(), Works);
     // The person has typed ahead.
     assert!(worked(Said::Prompted));
     assert!(worked(ENDS));
-    assert!(!it.program.works());
+    assert_eq!(it.program.does(), Waits);
     // A job that ends can wake it without a message.
     assert!(!worked(asks(runs("ls"))));
-    assert!(it.program.works());
+    assert_eq!(it.program.does(), Works);
     let call = "1".to_owned();
     let end = nook_agent::OperationEnd::Succeeded;
     assert!(worked(Said::Ended { call, end }));
-    assert!(it.program.works());
+    assert_eq!(it.program.does(), Works);
     assert!(worked(ENDS));
     assert!(!worked(Said::Started));
+}
+
+/// Such as for a permission, of which its hook says nothing.
+#[test]
+fn a_lead_that_asks_in_a_turn_is_not_done() {
+    let it = Played::new("secret");
+    it.hears(Said::Prompted).unwrap();
+    assert!(it.program.is_busy());
+    it.asks();
+    assert_eq!(it.program.does(), Asks);
+    assert!(it.program.is_busy());
+    assert!(!it.program.end("Why."));
+    assert!(!it.program.end_if_idle(Duration::ZERO));
+    assert!(!it.program.is_ending());
+
+    it.rests();
+    assert!(!it.program.is_busy());
+    assert!(it.program.end("Why."));
+}
+
+#[test]
+fn a_turn_that_goes_on_after_esc_is_not_broken_off() {
+    for goes_on in [Said::Prompted, asks(runs("ls"))] {
+        let it = Played::new("secret");
+        it.hears(Said::Prompted).unwrap();
+        it.rests();
+        let is_broken_off = || {
+            let mut is_broken_off = None;
+            it.terminal.watch.in_session(|session, _| {
+                is_broken_off = Some(session.is_broken_off());
+            });
+            is_broken_off.unwrap()
+        };
+        assert!(is_broken_off());
+        it.hears(Said::Started).unwrap();
+        assert!(is_broken_off(), "that says nothing of the turn");
+        it.hears(goes_on).unwrap();
+        assert!(!is_broken_off());
+    }
+}
+
+/// Such as an empty message, or a command of the program that its hook says nothing of.
+#[test]
+fn a_turn_that_was_broken_off_stays_over_if_the_person_only_presses_enter() {
+    for typed in [&b"\r"[..], b"/status\r"] {
+        let it = Played::new("secret");
+        it.hears(Said::Prompted).unwrap();
+        it.terminal.watch.in_session(|session, now| {
+            let before = now - Duration::from_mins(2);
+            *session = Session::new(before, false);
+            session.typed(b"\x1b", before);
+            session.typed(typed, before);
+            session.printed(before);
+        });
+        assert_eq!(it.program.does(), Waits, "{typed:?}");
+    }
+}
+
+#[test]
+fn what_a_client_got_is_news_no_more() {
+    let it = Played::new("secret");
+    let all = || vec!["Said.".to_owned(), "New.".to_owned()];
+    let left = || {
+        let mut news = all();
+        it.program.take_told(&mut news);
+        news
+    };
+    assert_eq!(left(), all(), "nobody was there");
+    drop(it.program.attach(TerminalSize::DEFAULT).unwrap());
+    assert_eq!(left(), ["New."]);
+    // The same can happen again.
+    assert_eq!(left(), all());
 }
 
 #[test]
 fn a_turn_that_the_person_broke_off_is_over_once_the_screen_rests() {
     let it = Played::new("secret");
     it.hears(Said::Prompted).unwrap();
-    assert!(it.program.works());
+    assert_eq!(it.program.does(), Works);
     // Its hook says nothing of that.
     it.rests();
-    assert!(!it.program.works());
+    assert_eq!(it.program.does(), Waits);
 
     // To press Enter wakes it before its hook tells of the message.
     let types = |bytes| {
@@ -57,17 +130,18 @@ fn a_turn_that_the_person_broke_off_is_over_once_the_screen_rests() {
         watch.in_session(|session, now| session.typed(bytes, now));
     };
     types(b"go on\r");
-    assert!(it.program.works());
+    assert_eq!(it.program.does(), Works);
     assert!(!it.hears(Said::Prompted).unwrap().worked);
     // The next message comes while it answers this one.
     types(b"and\r");
     assert!(it.hears(Said::Prompted).unwrap().worked);
 }
 
-/// Such as at the limit of an account, of which its hook can say nothing.
+/// Such as at the limit of an account, of which its hook can say nothing. Nobody can tell that from a
+/// question, and either is for the person.
 #[test]
-fn a_turn_that_failed_at_once_is_over_once_nothing_was_printed_for_a_minute() {
-    for (quiet, works) in [(10, true), (60, false)] {
+fn a_turn_that_failed_at_once_needs_the_person_once_nothing_was_printed_for_a_minute() {
+    for (quiet, does) in [(10, Works), (60, Asks)] {
         let it = Played::new("secret");
         it.hears(Said::Prompted).unwrap();
         it.terminal.watch.in_session(|session, now| {
@@ -75,7 +149,7 @@ fn a_turn_that_failed_at_once_is_over_once_nothing_was_printed_for_a_minute() {
             *session = Session::new(printed, true);
             session.printed(printed);
         });
-        assert_eq!(it.program.works(), works, "{quiet}");
+        assert_eq!(it.program.does(), does, "{quiet}");
     }
 }
 

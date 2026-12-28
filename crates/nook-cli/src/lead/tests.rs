@@ -35,6 +35,7 @@ fn change(number: u32) -> LeadChange {
         paths: vec![format!("file{number}")],
         more_paths: 0,
         not_compared: None,
+        repositories: Vec::new(),
         files: PathBuf::from(format!("/kept/{number}")),
     }
 }
@@ -194,12 +195,14 @@ fn a_change_says_what_is_known_of_it_and_where_it_is_kept() {
     );
     let unknown = LeadChange {
         not_compared: Some("its index is broken".to_owned()),
+        repositories: vec![".git.kept".to_owned(), "a/.git.kept".to_owned()],
         ..change(1)
     };
     assert_eq!(
         Shown::new(&there, "app").change(&unknown),
         "Nook took away all that was in the copy, because nobody can tell what the lead changed: \
-         its index is broken; it is kept in /kept/1 on build\n"
+         its index is broken; it is kept in /kept/1 on build, and Git does not see .git.kept, \
+         a/.git.kept there\n"
     );
 }
 
@@ -247,6 +250,7 @@ fn the_conversations_are_listed_from_the_last_one() {
         (LeadState::Waiting, "3 waiting"),
         (LeadState::Answered, "3 answered"),
         (LeadState::Working, "3 working"),
+        (LeadState::Asking, "3 needs you"),
     ] {
         status.state = Some(state);
         assert_eq!(
@@ -311,6 +315,12 @@ fn the_json_has_every_field_of_a_lead() {
         cleared: vec![1],
         ..status()
     };
+    let asks = LeadStatus {
+        state: Some(LeadState::Asking),
+        ..status()
+    };
+    let asks: serde_json::Value = serde_json::from_str(&to_json(&[asks]).unwrap()).unwrap();
+    assert_eq!(asks["leads"][0]["state"], "asking");
     let broken = LeadStatus {
         state: None,
         error: Some("its record is broken".to_owned()),
@@ -328,7 +338,7 @@ fn the_json_has_every_field_of_a_lead() {
                 "commit": "0123456789abcdef", "is_running": true, "said": ["it said"],
                 "changes": [{
                     "number": 1, "paths": ["file1"], "more_paths": 0, "not_compared": null,
-                    "files": "/kept/1",
+                    "repositories": [], "files": "/kept/1",
                 }],
                 "cleared": [1], "error": null,
             },

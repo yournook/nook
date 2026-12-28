@@ -15,7 +15,8 @@
 //! - **The [record](Record) says what Nook is about to do before it does it.** Each step can be
 //!   done again, so the next daemon goes on with the one that it finds.
 //! - **Nook's Git runs no program that the lead can name.** It has a [Git directory of its
-//!   own](git), and the one of the lead is only compared.
+//!   own](git), and the one of the lead is only compared. What is kept of a change has no repository
+//!   that Git [finds](hidden), so that nobody else starts such a program there either.
 //!
 //! | The record says | What is in the copy | The next step |
 //! |---|---|---|
@@ -31,6 +32,7 @@
 
 mod dirs;
 mod git;
+mod hidden;
 mod kept;
 mod look;
 
@@ -121,16 +123,21 @@ impl PrivateCopy<'_> {
         let source = Source::of(repo)?;
         let was = match cleared {
             Cleared::Clean(commit) => {
-                if !git.is_for(&source)? {
-                    self.reconnect(&git, record, &source, &commit)?;
-                }
+                let connected = if git.is_for(&source)? {
+                    Ok(())
+                } else {
+                    self.reconnect(&git, record, &source, &commit)
+                };
                 let Some(to) = to.filter(|to| *to != commit) else {
+                    connected?;
                     settled.commit = Some(commit);
                     return Ok(settled);
                 };
                 let tree = match git.tree_of(to) {
                     Ok(tree) => tree,
                     Err(error) => {
+                        // The repository can have forgotten the old commit, if it has the new one.
+                        connected?;
                         settled.behind = Some(stays(&commit, to, &error));
                         settled.commit = Some(commit);
                         return Ok(settled);
@@ -343,13 +350,32 @@ impl PrivateCopy<'_> {
                 Error::failed(what, error)
             })?;
         }
+        let found = match found {
+            Found::Unfinished { commits } => {
+                let found = match look::foreign(git, &files, &commits) {
+                    Ok(paths) => Found::Paths(paths),
+                    Err(error) => Found::NotCompared(describe(&error)),
+                };
+                // Nobody can compare the files anymore once a repository in them has another name.
+                // If there is only what is Nook's, the next call compares again, because a job of
+                // the lead can write until then.
+                if found != Found::Paths(Vec::new()) {
+                    let moving = State::Moving {
+                        conversation,
+                        change: number,
+                        found: found.clone(),
+                        to: to.clone(),
+                    };
+                    self.note(record, Some(moving))?;
+                }
+                found
+            }
+            found => found,
+        };
         let (paths, not_compared) = match found {
             Found::Paths(paths) => (paths, None),
             Found::NotCompared(why) => (Vec::new(), Some(why)),
-            Found::Unfinished { commits } => match look::foreign(git, &files, &commits) {
-                Ok(paths) => (paths, None),
-                Err(error) => (Vec::new(), Some(describe(&error))),
-            },
+            Found::Unfinished { .. } => unreachable!("it was compared"),
         };
         if paths.is_empty() && not_compared.is_none() {
             remove_all(&dir).map_err(|error| file_error(&dir, &error))?;
@@ -358,6 +384,7 @@ impl PrivateCopy<'_> {
                 number,
                 paths,
                 not_compared,
+                repositories: hidden::hide(&files)?,
                 files,
             };
             change.write(&dir)?;

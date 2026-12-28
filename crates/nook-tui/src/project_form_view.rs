@@ -276,8 +276,8 @@ fn about(app: &App, form: &ProjectForm, theme: Theme, room: usize, most: usize) 
             ),
             (Line::Text(String::new()), text),
         ];
-        let kept = "Nothing is deleted: the repository, its branches, its worktrees, \
-                    nook.toml, and the tasks stay as they are.";
+        let kept = "The repository, its branches, its worktrees, nook.toml, and the tasks stay as \
+                    they are. A conversation with its lead ends, and is kept.";
         lines.extend(wrapped(kept, text));
         let again = "Add it again with n, and its tasks are back.";
         lines.push((Line::Text(again.to_owned()), dim));

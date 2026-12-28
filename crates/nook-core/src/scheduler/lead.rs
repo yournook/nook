@@ -88,11 +88,9 @@ impl Scheduler {
         self.find_registered(&project).await?;
         let seat = self.0.leads.seat(&project);
         let attached = seat.program().and_then(|program| {
-            let was_answered = program.is_answered();
             let attachment = program.attach(size)?;
-            if was_answered {
-                self.note_soon(project, seat, program);
-            }
+            // Somebody has seen its answer now, and what there was to say.
+            self.note_soon(project, seat, program);
             Some(attachment)
         });
         attached.ok_or_else(|| {

@@ -169,6 +169,9 @@ pub(crate) struct Session {
     /// Whether the agent waited when the user pressed Enter last, which wakes it, and sent a message
     /// with that.
     waited: bool,
+    /// Whether the user has broken off what the agent did, and it has not said since that it goes on.
+    /// Enter alone says nothing of that, because it can send an empty message.
+    is_broken_off: bool,
 }
 
 impl Session {
@@ -179,7 +182,18 @@ impl Session {
             last_output: None,
             typed: Typed::default(),
             waited: false,
+            is_broken_off: false,
         }
+    }
+
+    /// Whether the user has broken off the turn of the agent, as far as the keys tell.
+    pub(crate) fn is_broken_off(&self) -> bool {
+        self.is_broken_off
+    }
+
+    /// Takes in that the agent has said itself that it goes on with a turn.
+    pub(crate) fn goes_on(&mut self) {
+        self.is_broken_off = false;
     }
 
     pub(crate) fn activity(&self, now: SystemTime) -> Activity {
@@ -220,6 +234,7 @@ impl Session {
             self.waited = is_message && self.waiting.waits(now);
             self.waiting.told(now, is_message);
         } else if BREAKS.contains(&bytes) {
+            self.is_broken_off = true;
             self.waiting.broken_off(now);
         } else {
             self.waiting.stirred(now);

@@ -209,6 +209,13 @@ fn read(path: impl AsRef<Path>) -> String {
     fs::read_to_string(path).unwrap()
 }
 
+/// Lets Git find the repository in the directory `files` of a change again, as a person can.
+fn unhide(files: &Path) {
+    let git = files.join(".git");
+    fs::rename(files.join(".git.kept"), &git).unwrap();
+    fs::rename(git.join("HEAD.kept"), git.join("HEAD")).unwrap();
+}
+
 /// Makes `file` older than every index, so that Git sees that its time is another one.
 fn put_back(file: &Path) {
     let opened = fs::File::options().write(true).open(file).unwrap();

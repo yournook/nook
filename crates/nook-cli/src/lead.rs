@@ -30,7 +30,8 @@ const SHORT: usize = 12;
 /// It changes nothing: what it writes there is taken away, kept, and shown to you.
 ///
 /// You can leave it with ctrl+g q and come back. If nobody is there for 10 minutes and it
-/// does not work, its program ends, and the next talk goes on in the same conversation.
+/// is not in the middle of an answer, its program ends, and the next talk goes on in the
+/// same conversation.
 #[derive(Debug, Args)]
 #[command(args_conflicts_with_subcommands = true)]
 pub struct LeadArgs {
@@ -292,7 +293,13 @@ impl<'a> Shown<'a> {
             Address::Ssh(host) => format!(" on {host}"),
         };
         let kept = change.files.display();
-        one_line(&format!("{what}; it is kept in {kept}{machine}")) + "\n"
+        let hidden = if change.repositories.is_empty() {
+            String::new()
+        } else {
+            let repositories = change.repositories.join(", ");
+            format!(", and Git does not see {repositories} there")
+        };
+        one_line(&format!("{what}; it is kept in {kept}{machine}{hidden}")) + "\n"
     }
 
     /// The conversations of one lead, the last one first.
@@ -368,6 +375,7 @@ fn in_words(state: LeadState) -> &'static str {
         LeadState::Waiting => "waiting",
         LeadState::Answered => "answered",
         LeadState::Working => "working",
+        LeadState::Asking => "needs you",
     }
 }
 

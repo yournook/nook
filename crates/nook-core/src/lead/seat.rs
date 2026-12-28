@@ -115,16 +115,17 @@ impl Leads {
         lock(&self.0).idle_limit = limit;
     }
 
-    /// How many leads work now.
+    /// How many leads are in the middle of an answer now.
     pub(crate) fn working(&self) -> u32 {
         let state = lock(&self.0);
-        let works = |seat: &&Arc<Seat>| seat.program().is_some_and(|it| it.works());
-        let working = state.seats.values().filter(works).count();
+        let is_busy = |seat: &&Arc<Seat>| seat.program().is_some_and(|it| it.is_busy());
+        let working = state.seats.values().filter(is_busy).count();
         u32::try_from(working).unwrap_or(u32::MAX)
     }
 
-    /// Ends all programs because of `why` and starts no other one from now on, unless a lead works or
-    /// somebody has something to do with one. Returns whether that is so. It waits for nothing.
+    /// Ends all programs because of `why` and starts no other one from now on, unless a lead is in the
+    /// middle of an answer or somebody has something to do with one. Returns whether they end. It
+    /// waits for nothing.
     pub(crate) fn close_unless_busy(&self, why: &str) -> bool {
         let mut state = lock(&self.0);
         let mut held = Vec::new();
@@ -133,7 +134,7 @@ impl Leads {
                 return false;
             };
             held.push(alone);
-            if seat.program().is_some_and(|program| program.works()) {
+            if seat.program().is_some_and(|program| program.is_busy()) {
                 return false;
             }
         }

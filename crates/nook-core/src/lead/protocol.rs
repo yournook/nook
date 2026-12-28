@@ -19,6 +19,8 @@ pub enum LeadState {
     /// It has answered while nobody was there, and nobody has looked at that yet.
     Answered,
     Working,
+    /// It is in the middle of an answer and rests, so it needs the person, such as for a permission.
+    Asking,
 }
 
 /// How the lead of a project stands, also if nobody has talked with it.
@@ -80,6 +82,9 @@ pub struct LeadChange {
     pub more_paths: usize,
     /// Why nobody can tell what changed. There are no paths then.
     pub not_compared: Option<String>,
+    /// The first of the repositories in `files`, relative to that, by the names under which Git does
+    /// not find them. A path can have control characters in it.
+    pub repositories: Vec<String>,
     /// The directory with everything that was in the copy.
     pub files: PathBuf,
 }
@@ -92,6 +97,7 @@ impl From<Change> for LeadChange {
             paths,
             more_paths,
             not_compared: change.not_compared,
+            repositories: cut(change.repositories, PATHS).0,
             files: change.files,
         }
     }

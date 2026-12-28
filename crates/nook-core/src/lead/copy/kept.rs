@@ -30,6 +30,10 @@ pub(crate) struct Change {
     /// Why nobody can tell what changed. There are no paths then.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) not_compared: Option<String>,
+    /// The repositories in `files`, relative to that and sorted, by the names that
+    /// [keep Git from finding them](super::hidden).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) repositories: Vec<String>,
     /// The directory with everything that was in the copy, also what did not change. Something
     /// that was deleted is not there.
     #[serde(skip)]
@@ -53,6 +57,7 @@ impl Change {
             number,
             paths: Vec::new(),
             not_compared: Some(describe(&file_error(&file, &error))),
+            repositories: Vec::new(),
             files: PathBuf::new(),
         });
         Self {

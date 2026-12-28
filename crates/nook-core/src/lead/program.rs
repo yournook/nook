@@ -11,7 +11,7 @@ use nook_agent::{Answer, Message, Operation, Refusal, Said};
 use tokio::sync::watch;
 use tokio::time::Instant;
 
-use super::decide::{Signs, is_idle, works};
+use super::decide::{Does, Signs, does, is_idle};
 use super::record::Talk;
 use crate::operation::{Guard, is_id};
 use crate::project::Project;
@@ -46,6 +46,8 @@ struct State {
     is_heard: bool,
     in_turn: bool,
     clients: usize,
+    /// Whether a client has got [`Program::said`] and the record still has it as news.
+    is_told: bool,
     /// When the last client left it, or when it started.
     left_at: Instant,
     /// Why Nook ends it, a sentence.
@@ -107,6 +109,7 @@ impl Program {
                 is_heard: false,
                 in_turn: false,
                 clients: 0,
+                is_told: false,
                 left_at: Instant::now(),
                 ends: None,
             }),
@@ -125,12 +128,18 @@ impl Program {
         match &message.said {
             Said::Prompted => {
                 self.terminal.watch.in_session(|session, now| {
-                    signs.waits = session.take_waited(now);
+                    signs.rests = session.take_waited(now);
+                    session.goes_on();
                 });
                 (state.in_turn, state.has_message) = (true, true);
             }
-            // A turn can begin without a message, such as when a job of the program ends.
-            Said::Asks { .. } => state.in_turn = true,
+            // A turn can begin without a message, such as when a job of the program ends. The person
+            // can also have pressed Esc for something else than to break it off.
+            Said::Asks { .. } => {
+                let watch = &self.terminal.watch;
+                watch.in_session(|session, _| session.goes_on());
+                state.in_turn = true;
+            }
             Said::Ends { .. } => {
                 state.in_turn = false;
                 state.is_answered |= state.clients == 0;
@@ -140,7 +149,7 @@ impl Program {
         state.is_heard = true;
         Some(Heard {
             is_news,
-            worked: works(signs),
+            worked: does(signs) == Does::Works,
         })
     }
 
@@ -172,23 +181,38 @@ impl Program {
         self.state().is_answered
     }
 
-    /// Whether it works now.
-    pub(crate) fn works(&self) -> bool {
-        works(self.signs(&self.state()))
+    /// What it does now.
+    pub(crate) fn does(&self) -> Does {
+        does(self.signs(&self.state()))
+    }
+
+    /// Whether it is in the middle of an answer: it works, or needs the person for that.
+    pub(crate) fn is_busy(&self) -> bool {
+        self.does() != Does::Waits
     }
 
     fn signs(&self, state: &State) -> Signs {
-        let mut waits = false;
+        let (mut rests, mut is_broken_off) = (false, false);
         self.terminal.watch.in_session(|session, now| {
             let activity = session.activity(now);
             // A turn can fail before the screen has shown how it looks while the lead works, and its
             // hook says nothing of that. Claude Code always moves something while it works.
-            waits = activity.waits_for_user || activity.quiet_for(now).is_some();
+            rests = activity.waits_for_user || activity.quiet_for(now).is_some();
+            is_broken_off = session.is_broken_off();
         });
         Signs {
             is_heard: state.is_heard,
             in_turn: state.in_turn,
-            waits,
+            rests,
+            is_broken_off,
+        }
+    }
+
+    /// Takes from `news`, what nobody was told yet, what a client has got with this program. It does
+    /// so once, because the same can happen again.
+    pub(crate) fn take_told(&self, news: &mut Vec<String>) {
+        if std::mem::take(&mut self.state().is_told) {
+            news.retain(|it| !self.said.contains(it));
         }
     }
 
@@ -204,7 +228,8 @@ impl Program {
         state.ends.is_none()
     }
 
-    /// Attaches a client whose screen has `size`, unless the program is about to end.
+    /// Attaches a client whose screen has `size`, unless the program is about to end. The client has
+    /// asked for the lead before, so it has what there is to say.
     pub(crate) fn attach(self: &Arc<Self>, size: TerminalSize) -> Option<Attachment> {
         let mut state = self.state();
         if state.ends.is_some() {
@@ -212,37 +237,40 @@ impl Program {
         }
         state.clients += 1;
         state.is_answered = false;
+        state.is_told = true;
         let mut attachment = self.terminal.attach(size);
         attachment.with_lead = Some(Present(Arc::clone(self)));
         Some(attachment)
     }
 
-    /// Ends it because of `why`, a sentence, unless it works. Returns whether it ends.
+    /// Ends it because of `why`, a sentence, unless it is in the middle of an answer. Returns whether
+    /// it ends.
     pub(crate) fn end(&self, why: &str) -> bool {
-        self.end_if(why, |_, works| !works)
+        self.end_if(why, |_, does| does == Does::Waits)
     }
 
-    /// Ends it if nobody has been there for `limit` and it does not work. Returns whether it ends.
+    /// Ends it if nobody has been there for `limit` and it is not in the middle of an answer. Returns
+    /// whether it ends.
     pub(crate) fn end_if_idle(&self, limit: Duration) -> bool {
         let minutes = limit.as_secs() / 60;
         let why = format!(
             "Nook ended the program of the lead, because nobody was there for {minutes} minutes."
         );
-        self.end_if(&why, |state, works| {
-            is_idle(state.clients, works, state.left_at.elapsed(), limit)
+        self.end_if(&why, |state, does| {
+            is_idle(state.clients, does, state.left_at.elapsed(), limit)
         })
     }
 
-    /// Ends it because of `why`, a sentence, also while it works. Returns at once.
+    /// Ends it because of `why`, a sentence, whatever it does. Returns at once.
     pub(crate) fn stop(&self, why: &str) {
         self.end_if(why, |_, _| true);
     }
 
     /// Whoever runs it sees that its session is to end, and does the rest.
-    fn end_if(&self, why: &str, may_end: impl FnOnce(&State, bool) -> bool) -> bool {
+    fn end_if(&self, why: &str, may_end: impl FnOnce(&State, Does) -> bool) -> bool {
         let mut state = self.state();
         if state.ends.is_none() {
-            if !may_end(&state, works(self.signs(&state))) {
+            if !may_end(&state, does(self.signs(&state))) {
                 return false;
             }
             state.ends = Some(why.to_owned());

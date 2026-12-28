@@ -75,6 +75,10 @@ pub(crate) struct Talk {
     /// The program, from before it runs until nothing of it is left and the copy was looked at.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) process: Option<ProcessGroupStarted>,
+    /// Whether [`Record::said`] got what there is to say about the end of that program. It stays
+    /// recorded after that until it is stopped, and no daemon says it again.
+    #[serde(default)]
+    pub(crate) is_over: bool,
 }
 
 impl Talk {
@@ -91,7 +95,13 @@ impl Talk {
             is_answered: false,
             lost: None,
             process: None,
+            is_over: false,
         }
+    }
+
+    /// Takes in that the program is about to run in `process`.
+    pub(crate) fn begin(&mut self, process: ProcessGroupStarted) {
+        (self.process, self.is_over) = (Some(process), false);
     }
 
     /// The conversation that an agent can go on in, if its ID is known.

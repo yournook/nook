@@ -141,6 +141,43 @@ fn a_commit_that_is_gone_from_the_repository_loses_nothing() {
     fixture.assert_at(&four);
 }
 
+/// As after `git clone --depth 1` in the same place.
+#[test]
+fn a_repository_that_was_cloned_again_without_its_history_leaves_no_change() {
+    let fixture = Fixture::at_one();
+    let origin = fixture.home.path().join("origin");
+    fs::rename(fixture.repo.path(), &origin).unwrap();
+    let url = format!("file://{}", origin.display());
+    let into = fixture.repo.path().to_str().unwrap();
+    let clone = ["clone", "--quiet", "--depth=1", &url, into];
+    run_git(fixture.home.path(), &clone);
+    let old = ["cat-file", "-e", &fixture.one];
+    assert_eq!(fixture.trusting_git(fixture.repo.path(), &old), None);
+
+    let settled = fixture.settle(Some(&fixture.two)).unwrap();
+
+    assert_eq!(settled, fixture.quiet(&fixture.two));
+    fixture.assert_at(&fixture.two);
+    assert_eq!(fixture.changes(), []);
+}
+
+#[test]
+fn a_copy_whose_commit_is_nowhere_anymore_is_not_taken_for_a_good_one() {
+    for wants_new in [false, true] {
+        let mut fixture = Fixture::at_one();
+        fixture.repo = TestRepo::init(fixture.home.path().join("another"));
+        let to = if wants_new {
+            &fixture.two
+        } else {
+            &fixture.one
+        };
+
+        fixture.settle(Some(to)).unwrap_err();
+
+        assert_eq!(read(fixture.at("readme")), "one\n");
+    }
+}
+
 /// A full disk can end an attempt after the Git directory of the lead was made.
 #[test]
 fn what_an_attempt_has_left_does_not_come_into_the_next_one() {

@@ -8,7 +8,7 @@ use tokio::time::{Instant, timeout_at};
 use super::{Scheduler, settled};
 use crate::Error;
 use crate::error::describe;
-use crate::lead::decide::state;
+use crate::lead::decide::{Does, state};
 use crate::lead::program::Program;
 use crate::lead::protocol::{ClearedLead, LeadChange, LeadStatus};
 use crate::lead::record::Record;
@@ -17,8 +17,10 @@ use crate::task_log;
 use crate::task_text::Text;
 use crate::worktree::is_gone;
 
-/// Why the program ends then. Whoever clears the conversation knows it, and the next one is new.
-const CLEARED: &str = "Nook ended the program of the lead, because its conversation was cleared.";
+/// Why the program ends then, which also has to be true if the conversation cannot be cleared after
+/// that. Whoever clears it knows this, and the next one is new.
+const CLEARED: &str =
+    "Nook ended the program of the lead, because somebody wanted to clear its conversation.";
 
 /// How long a list of the leads waits for those that Nook has something to do with, all together.
 const PATIENCE: Duration = Duration::from_secs(2);
@@ -69,8 +71,8 @@ impl Scheduler {
             let mut cleared = self.private_copy(name).conversations()?;
             cleared.retain(|number| talk.is_none_or(|talk| talk.number != *number));
             let state = match program {
-                Some(program) => state(program.works(), program.is_answered()),
-                None => state(false, talk.is_some_and(|talk| talk.is_answered)),
+                Some(program) => state(program.does(), program.is_answered()),
+                None => state(Does::Waits, talk.is_some_and(|talk| talk.is_answered)),
             };
             Ok::<_, Error>((state, lead, cleared))
         };
@@ -110,6 +112,9 @@ impl Scheduler {
         let mut wanted = None;
         loop {
             let (alone, program) = settled(&seat).await;
+            if program.is_none() {
+                self.stop_left(&project).await.map_err(not_cleared)?;
+            }
             let (name, runs) = (project.clone(), program.clone());
             let step = self.blocking(move |this| {
                 let _alone = alone;
@@ -148,13 +153,11 @@ impl Scheduler {
             return Ok(Step::Ends(number));
         }
         let copy = self.private_copy(name);
-        copy.take_out(&mut record, number).map_err(|error| {
-            let error = describe(&error);
-            Error::other(format!("the conversation was not cleared: {error}"))
-        })?;
+        copy.take_out(&mut record, number).map_err(not_cleared)?;
         let changes = copy.changes(number)?;
         let mut said = std::mem::take(&mut record.said);
-        said.retain(|it| it != CLEARED);
+        // Also if its last answer was not complete.
+        said.retain(|it| !it.starts_with(CLEARED));
         record.talk = None;
         record.write(&file)?;
         Ok(Step::Cleared(ClearedLead {
@@ -201,6 +204,12 @@ impl Scheduler {
         })
         .await
     }
+}
+
+#[expect(clippy::needless_pass_by_value, reason = "for `map_err`")]
+fn not_cleared(error: Error) -> Error {
+    let error = describe(&error);
+    Error::other(format!("the conversation was not cleared: {error}"))
 }
 
 /// The status of the lead of `project` if nobody can tell how it stands, because of `error`.

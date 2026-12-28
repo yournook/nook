@@ -15,7 +15,7 @@
 pub(crate) mod event;
 mod groups;
 pub(crate) mod kept;
-mod lead;
+pub(crate) mod lead;
 mod left;
 mod teardown;
 

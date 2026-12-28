@@ -707,7 +707,8 @@ fn connect_within(nook: &NookDir, limit: Duration) -> anyhow::Result<Connection>
             } if active_tasks > 0 => bail!(
                 "the running daemon speaks protocol {daemon_protocol}, but this nook speaks \
                  protocol {PROTOCOL_VERSION}, and the daemon has {active_tasks} active \
-                 task(s) or lead(s). Run `nook daemon stop` after they finish, then try again."
+                 task(s) or lead(s). Run `nook daemon stop` after they finish, or \
+                 before that to stop them, then try again."
             ),
             Attempt::OtherVersion { .. } | Attempt::Stopping => {}
             Attempt::NotRunning => match &mut starter {

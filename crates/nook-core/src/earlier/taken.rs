@@ -35,10 +35,21 @@ pub(crate) fn taken_since(
     history: &History,
     start: &str,
 ) -> Result<Option<BuiltOn>, Error> {
+    let recorded = task.built_on(start);
+    if recorded.of.is_empty() && history.offered.is_empty() {
+        // Whatever the branch has, there is only one start, and no task whose commit could be newer.
+        // But nothing else looks at each commit since the start, and one that is missing or damaged
+        // must not pass.
+        if git.git(["cat-file", "-e", start]).succeeds()? {
+            // `merge-base` says nothing about it before Git 2.45.
+            let since = format!("{start}..HEAD");
+            git.git(["rev-list", "--count", &since]).text()?;
+        }
+        return Ok(None);
+    }
     let repo = git.common_dir();
     let heads = git.git(["rev-parse"]).args(heads(git)?).text()?;
     let heads: Vec<&str> = heads.lines().collect();
-    let recorded = task.built_on(start);
     let built_on: Vec<_> = std::iter::once(&recorded).chain(&history.offered).collect();
     let starts: Vec<_> = built_on.iter().map(|it| it.start.as_str()).collect();
     // A branch that the agent moved elsewhere has none of them.
@@ -139,16 +150,17 @@ pub(crate) fn newest(
     heads: &[&str],
 ) -> Result<Option<usize>, Error> {
     let mut found = Vec::new();
-    for commit in commits {
+    for (place, commit) in commits.iter().enumerate() {
         if is_in(repo, commit, heads)? {
-            found.push(commit);
+            found.push((place, commit));
         }
     }
-    if found.is_empty() {
-        return Ok(None);
+    // Nothing can be newer than the only one.
+    if let [] | [_] = found[..] {
+        return Ok(found.first().map(|(place, _)| *place));
     }
     let newest = git(repo, ["merge-base", "--independent"])
-        .args(found)
+        .args(found.iter().map(|(_, commit)| commit))
         .text()?;
     let newest: Vec<&str> = newest.lines().collect();
     Ok(commits.iter().rposition(|commit| newest.contains(commit)))

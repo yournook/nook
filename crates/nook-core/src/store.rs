@@ -25,6 +25,7 @@ mod readable;
 mod refs_read;
 mod retry_stop;
 mod stop;
+mod timeline;
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fs::{DirBuilder, OpenOptions};

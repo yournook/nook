@@ -25,7 +25,7 @@ use crate::git::{STATUS, listed, untracked_path};
 use crate::lock::ProjectLock;
 use crate::prepared::{self, Comparison, made::LeftOut};
 use crate::pull_request::{AppliedRule, PullRequestStatus};
-use crate::retry::Found;
+use crate::retry::Opened;
 use crate::start::unrecorded;
 use crate::store::EventStore;
 use crate::task::history::History;
@@ -360,12 +360,11 @@ fn save_and_remove(
         }
         There::Worktree => {}
     }
-    let Found::Worktree { base_commit } =
-        history.find_worktree(place.repo, task, place.index.clone())?
+    let Opened::Worktree { base_commit, git } =
+        history.open_worktree(place.repo, task, place.index.clone())?
     else {
         return Ok(no_worktree);
     };
-    let git = TaskGit::open(&task.worktree, place.index.clone())?;
     let settings = history.settings(place.loaded).config.worktree;
     let left_out = LeftOut::new(&settings, history.placed.as_ref());
     let copies = untouched_copies(&git, task, history, left_out.placed())?;

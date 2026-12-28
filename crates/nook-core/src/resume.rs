@@ -29,7 +29,7 @@ use crate::environment::Environment;
 use crate::error::describe;
 use crate::event::{AccountUsed, RecordedEvent, SessionReported, Verdict};
 use crate::note::read_end;
-use crate::prompt::parts::Parts;
+use crate::prompt::parts::{GATES, Parts, REJECTED};
 use crate::requests::asked_now;
 use crate::resume::in_the_way::{ask_about, why_not};
 use crate::resume::record::Mark;
@@ -304,9 +304,19 @@ pub(crate) async fn mark(conversation: &Conversation) -> Option<Mark> {
         .ok()
 }
 
+/// What the user is asked about a task whose conversation is gone.
+const ANEW: &str = "; retry the task in a new conversation?";
+
 /// Asks the user what to do about a task whose conversation is gone, and says `why` it is.
 pub(crate) fn ask(why: String) -> String {
-    why + "; retry the task in a new conversation?"
+    why + ANEW
+}
+
+/// The reason in what [`is_gone`] says, without what the user is asked. For a new conversation that
+/// began without that question.
+pub(crate) fn without_question(asks: &str) -> &str {
+    let why = asks.strip_suffix(ANEW).unwrap_or(asks);
+    in_the_way::without_advice(why)
 }
 
 /// The error for a user who wanted to resume `task`, with `why` that is not possible and what
@@ -456,10 +466,10 @@ pub(crate) fn opening(task: &Task, logs: &Path, events: &[RecordedEvent]) -> Opt
     let mut parts = Parts::default();
     parts.tell("Where the task stands", stands);
     if let Some(failed) = conversation::failed_gates(&details) {
-        parts.tell("Gates that did not pass", failed);
+        parts.tell(GATES, failed);
     }
     if let Some(Verdict::Rejected { reason }) = { details.decision }.map(|it| it.verdict) {
-        parts.tell("Why the user rejected it", reason);
+        parts.tell(REJECTED, reason);
     }
     // It is what they ask for now.
     undelivered.pop_if(|last| retry.prompt.as_ref() == Some(last));

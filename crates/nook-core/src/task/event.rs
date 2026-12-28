@@ -156,6 +156,9 @@ pub struct StateChanged {
     pub run_end: Option<RunEnd>,
 }
 
+/// Follows the reason of a run that ended before the user could stop it.
+const STOPPED_TOO: &str = "; the user stopped the task";
+
 /// Why nothing came of what an agent was told.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -200,7 +203,14 @@ impl StateChanged {
     pub(crate) fn stop_by_user(&mut self) {
         (self.failure, self.limit_step) = (None, None);
         self.interrupted = true;
-        self.reason.push_str("; the user stopped the task");
+        self.reason.push_str(STOPPED_TOO);
+    }
+
+    /// Why the run ended by itself, if the user stopped the task [only before that was
+    /// recorded](Self::stop_by_user). What went wrong after that can follow it.
+    pub(crate) fn end_before_stop(&self) -> Option<String> {
+        let (before, after) = self.reason.rsplit_once(STOPPED_TOO)?;
+        self.interrupted.then(|| format!("{before}{after}"))
     }
 
     /// Whether the user caused this change, so that it is no news to them: they decided,

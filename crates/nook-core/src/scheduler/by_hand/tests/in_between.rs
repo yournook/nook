@@ -433,7 +433,11 @@ async fn how_a_step_ended_is_kept_before_nook_waits_for_the_branch() {
             app.let_go();
         }
         hangs.until_read().await;
-        let ended = store.kept(id).unwrap().ended.expect("the end is kept");
+        until("the end is kept", || {
+            store.kept(id).unwrap().ended.is_some()
+        })
+        .await;
+        let ended = store.kept(id).unwrap().ended.unwrap();
         assert_eq!(ended.interrupted, is_gate);
         assert_eq!(ended.failure.is_some(), !is_gate, "{ended:?}");
         // Nobody sees the end yet.
@@ -465,7 +469,7 @@ async fn the_end_of_a_run_does_not_wait_for_a_repository_that_hangs() {
     let repo = app.repo.path().join(".git");
     let hangs = Hangs::new(&app, &task);
     let limit = Duration::from_millis(100);
-    let noted = left::note_within(limit, &mut store, &repo, task.id);
+    let noted = left::look_within(limit, &store, &repo, task.id).record(&mut store);
     timeout(DEADLINE, noted).await.expect("it gives up");
     assert!(store.history(task.id).unwrap().left.is_none());
     hangs.until_read().await;

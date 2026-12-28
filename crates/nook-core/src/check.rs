@@ -237,14 +237,12 @@ pub async fn run(
     store.record_checks_planned(id, ChecksPlanned { checks })?;
     let mut cancel = pin!(lasting(cancel));
     let ran = run_all(supervisor, store, &run, &gates, cancel.as_mut()).await;
-    // Before anybody can see that the task ends.
-    let note_branch = async |store: &mut EventStore| {
-        by_hand::left::note(store, run.git.common_dir(), id).await;
-    };
+    // It is recorded before anybody can see that the task ends.
+    let left = by_hand::left::look(store, run.git.common_dir(), id);
     let checks = match ran {
         Ok(ended) => {
             // If the daemon is gone meanwhile, the next one runs the checks again.
-            note_branch(store).await;
+            left.record(store).await;
             ended
         }
         Err((trigger, reason)) => {
@@ -253,7 +251,7 @@ pub async fn run(
             // What follows can take longer than the daemon has if it stops. The next one would run
             // the checks again although somebody stopped them.
             store.keep_end(id, &ends);
-            note_branch(store).await;
+            left.record(store).await;
             // Before the task ends, so that nobody sees it ended and its project not yet stopped.
             let noted = changed_refs.await;
             let noted = noted.and_then(|changed| refs::note(store, id, changed));

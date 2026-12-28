@@ -1,6 +1,7 @@
 use std::cell::Cell;
 use std::fs;
 use std::future::{pending, ready};
+use std::mem;
 use std::os::unix::process::ExitStatusExt as _;
 use std::path::PathBuf;
 use std::pin::pin;
@@ -11,7 +12,7 @@ use nook_agent::Kind;
 use nook_shell::Rules;
 use nook_test_support::{FakeAgent, OTHER_AGENT, SilentFile, Step, TempHome, TestRepo};
 use tokio::sync::Notify;
-use tokio::time::{Instant, timeout};
+use tokio::time::{Instant, sleep, timeout};
 
 use super::{
     AgentRun, Cause, LOOK, Left, Ran, Ready, converse, failure, get_ready, guard, leave,
@@ -1208,6 +1209,99 @@ async fn that_a_conversation_is_gone_is_kept_if_that_ends_the_task() {
         let is_gone = kept.map(|ended| ended.conversation_gone);
         assert_eq!(is_gone, if_gone.is_none().then_some(true));
     }
+}
+
+/// The branch of the task of `told` is at this commit of the repository in `home`.
+fn with_branch(told: &mut Told, home: &TempHome) -> (TestRepo, String) {
+    let repo = TestRepo::init(home.path().join("repo"));
+    repo.git(&["checkout", "--quiet", "-b", &told.task.branch]);
+    repo.git(&["commit", "--quiet", "--allow-empty", "-m", "by the agent"]);
+    repo.path().clone_into(&mut told.task.worktree);
+    let commit = repo.git(&["rev-parse", "HEAD"]);
+    (repo, commit)
+}
+
+/// Where the last step of the task `id` left its branch, as it was recorded.
+fn recorded_branch(store: &EventStore, id: TaskId) -> Option<String> {
+    let events = store.events(id).unwrap().into_iter().rev();
+    let mut commits = events.filter_map(|recorded| match recorded.event {
+        Event::BranchLeft(left) => Some(left.commit),
+        _ => None,
+    });
+    commits.next()
+}
+
+/// The end of an automatic retry waits for a moment, and the user can see before that the agent is
+/// gone. The time passes only while Git does not run.
+#[tokio::test(start_paused = true)]
+async fn a_commit_while_the_end_of_an_automatic_retry_waits_is_not_by_the_agent() {
+    let (mut told, home) = (Told::new(), TempHome::new());
+    let (repo, by_agent) = with_branch(&mut told, &home);
+    for trigger in [
+        Trigger::PreparationFailed,
+        Trigger::AutoRetry,
+        Trigger::PreparationSucceeded,
+    ] {
+        let change = StateChanged::new(told.task.state, trigger, "test".to_owned());
+        let changed = told.store.change_state(told.task.id, change.unwrap());
+        let worktree = mem::take(&mut told.task.worktree);
+        told.task = changed.unwrap();
+        told.task.worktree = worktree;
+    }
+    let id = told.task.id;
+    let supervisor = Supervisor::new();
+    let (store, run) = told.parts();
+    let given = Err(Error::other("the agent does not start"));
+    let began = Instant::now();
+    let ran = super::run(
+        &supervisor,
+        store,
+        Ready { run, given },
+        pending(),
+        ready(false),
+        ready(None),
+        ready(Ok(RefsChanged::default())),
+    );
+    let commits = async {
+        sleep(MOMENT / 2).await;
+        repo.git(&["commit", "--quiet", "--allow-empty", "-m", "by hand"]);
+    };
+    let (ran, ()) = tokio::join!(ran, commits);
+    ran.unwrap();
+    assert_eq!(began.elapsed(), MOMENT);
+    assert_eq!(recorded_branch(store, id).as_ref(), Some(&by_agent));
+}
+
+/// The task is shown as ended a little later all the same.
+#[tokio::test]
+async fn where_the_agent_left_the_branch_is_recorded_also_if_what_it_said_cannot_be() {
+    let (mut told, home) = (Told::new(), TempHome::new());
+    let (_repo, by_agent) = with_branch(&mut told, &home);
+    let fails = "/usr/bin/false".to_owned();
+    told.agent = that_is_told(Some(Kind::new(&OTHER_AGENT)), fails);
+    let id = told.task.id;
+    let supervisor = Supervisor::new();
+    let (store, mut run) = told.parts();
+    let look = || ready(Ok(()));
+    let given = get_ready(&supervisor, store, &mut run, false, pending(), look);
+    let (given, ()) = given.await.unwrap().unwrap();
+    let refuses = "CREATE TRIGGER refusal BEFORE INSERT ON events
+                       WHEN NEW.kind = 'agent_unheard'
+                       BEGIN SELECT RAISE(ABORT, 'refused by the test'); END";
+    store.conn().execute_batch(refuses).unwrap();
+    let ran = super::run(
+        &supervisor,
+        store,
+        Ready { run, given },
+        pending(),
+        ready(false),
+        ready(None),
+        ready(Ok(RefsChanged::default())),
+    );
+    let ran = timeout(DEADLINE, ran).await.expect("it ends");
+    assert!(matches!(ran, Err(Error::EventStore { .. })), "{ran:?}");
+    assert!(store.kept(id).unwrap().ended.is_some());
+    assert_eq!(recorded_branch(store, id).as_ref(), Some(&by_agent));
 }
 
 /// The disk can be full for a moment.

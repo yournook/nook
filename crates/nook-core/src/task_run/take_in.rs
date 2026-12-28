@@ -22,10 +22,10 @@ use tokio::task::spawn_blocking;
 use tokio::time::{Instant, sleep_until};
 
 use super::move_branch::{Moved, goes_on, is_at};
+use super::plain::ensure_plain;
 use super::{Before, TaskRun};
 use crate::Error;
 use crate::bases::{has_changes_of, is_ancestor};
-use crate::commit::ALL_SUBMODULES;
 use crate::config::LoadedConfig;
 use crate::during::git_step::Worked;
 use crate::earlier::event::{BuiltOn, Update};
@@ -39,12 +39,12 @@ use crate::refs::pulled;
 use crate::store::EventStore;
 use crate::task::history::History;
 use crate::task::{Task, TaskId};
-use crate::task_git::{GITLINK, TaskGit};
+use crate::task_git::TaskGit;
 
-/// How long a run waits until its branch has the merge, once. GitHub has 60 s of it to answer, see
+/// How long a run waits for the merge, once. GitHub has 60 s of it to answer, see
 /// [`pulled::newest`]. The rest is for Git, which can also need the network and has no limit of its
-/// own: in a partial clone, it fetches the files that it merges, and a filter can download those that
-/// it writes.
+/// own: in a partial clone, it fetches the files that it merges. The [move](super::move_branch) to the
+/// merge comes after that.
 pub(crate) const LIMIT: Duration = Duration::from_secs(90);
 
 /// Where the last commit of the base branch is looked for, and what it is merged with.
@@ -68,7 +68,8 @@ impl TaskRun<'_> {
     ///
     /// # Errors
     ///
-    /// Fails only if the branch has moved and its new commit cannot be checked.
+    /// Fails only if the branch has moved and its new commit cannot be checked, or if Git ended in the
+    /// middle of that.
     pub(super) async fn take_base_in(
         &self,
         store: &mut EventStore,
@@ -77,11 +78,10 @@ impl TaskRun<'_> {
         before: &Before,
         (recorded, changes): (&CommitRecorded, &DiffSummary),
     ) -> Result<Option<(CommitRecorded, DiffSummary)>, Error> {
-        let end = Instant::now() + LIMIT;
         let history = store.history(task.id)?;
         let look = self.look(store, task.id, loaded, &history, (recorded, changes));
         let prepared = match look {
-            Ok(Some(look)) => self.prepare_update(store, task, look, end).await,
+            Ok(Some(look)) => self.prepare_update(store, task, look).await,
             Ok(None) => Ok(None),
             Err(error) => Err(error),
         };
@@ -95,9 +95,8 @@ impl TaskRun<'_> {
         };
         let config = &loaded.config.worktree;
         let left_out = LeftOut::new(config, history.placed.as_ref());
-        let left = end.saturating_duration_since(Instant::now());
         let to = (&update, &left_out);
-        let moved = self.move_branch(store, task, &before.git, to, left).await?;
+        let moved = self.move_branch(store, task, &before.git, to).await?;
         if let Moved::No(why) = moved {
             // If the task was stopped, the checks see that.
             not_taken_in(task.id, &why);
@@ -119,11 +118,11 @@ impl TaskRun<'_> {
         (update, left_out): (&Update, &LeftOut),
     ) -> Result<bool, Error> {
         if update.base.is_some() {
-            // If not, the files were put back when the run began.
+            // If not, the files are those of the commit of the task. The worktree could not be opened
+            // otherwise.
             return is_at(git, update.merged.clone()).await;
         }
-        // Somebody asked for it, and can stop it.
-        let moved = self.move_branch(store, task, git, (update, left_out), Duration::MAX);
+        let moved = self.move_branch(store, task, git, (update, left_out));
         match moved.await? {
             Moved::ToMerge => Ok(true),
             Moved::No(_) if self.interruption.is_requested() => Err(Error::Interrupted {
@@ -170,15 +169,15 @@ impl TaskRun<'_> {
         }))
     }
 
-    /// Merges what `look` finds, until `end`, and records what came of it. Returns the update that
-    /// the branch moves to, if there is one. No branch moves yet.
+    /// Merges what `look` finds, in no more time than [`LIMIT`], and records what came of it. Returns
+    /// the update that the branch moves to, if there is one. No branch moves yet.
     async fn prepare_update(
         &self,
         store: &mut EventStore,
         task: &Task,
         look: Look,
-        end: Instant,
     ) -> Result<Option<Update>, Error> {
+        let end = Instant::now() + LIMIT;
         let (id, recorded) = (look.id, look.recorded.clone());
         let too_long = || Error::other(format!("it took longer than {} s", LIMIT.as_secs()));
         let asked = spawn_blocking(move || look.newest().map(|newest| (look, newest)));
@@ -193,8 +192,8 @@ impl TaskRun<'_> {
             return Ok(None);
         };
         let left = end.saturating_duration_since(Instant::now());
-        let work = move || look.merge(newest);
-        let merged = { self.git_steps() }.run(store, task, left, self.interruption(), work);
+        let work = move |dir: &Path| look.merge(newest, dir);
+        let merged = self.run_git(store, task, left, self.interruption(), work);
         let merged = match merged.await? {
             Worked::Done(merged) => merged?,
             Worked::TimedOut => return Err(too_long()),
@@ -231,9 +230,13 @@ impl Look {
         }
     }
 
-    /// Merges `newest`, the last commit of the base branch, into that of the task. `None` if the
-    /// merge would do harm.
-    fn merge(&self, newest: String) -> Result<Option<Merged>, Error> {
+    /// Merges `newest`, the last commit of the base branch, into that of the task, with `dir` for
+    /// temporary files. `None` if the merge would take something away.
+    ///
+    /// # Errors
+    ///
+    /// Fails also if the branch must not move to the merge, see [`ensure_plain`].
+    fn merge(&self, newest: String, dir: &Path) -> Result<Option<Merged>, Error> {
         let (repo, commit, start) = (&*self.repo, &*self.commit, &*self.recorded.start);
         if is_ancestor(repo, &newest, commit)? {
             return Ok(Some(Merged::Nothing));
@@ -253,15 +256,7 @@ impl Look {
         let base = Some(self.base.as_str().into());
         let merged = earlier::update(repo, self.id, base, built_on, commit, &self.recorded)?;
         if let Merged::To(update) = &merged {
-            if changes_submodule(repo, commit, &update.merged)? {
-                // The move would leave its files as they are, and no commit matches them then.
-                return Ok(None);
-            }
-            if shows_ignored(repo, commit, &update.merged)? {
-                // One of them can hold a password, and Nook commits every file that Git shows.
-                return Ok(None);
-            }
-            get_files(repo, commit, &update.merged)?;
+            ensure_plain(repo, dir, commit, &update.merged)?;
         }
         Ok(Some(merged))
     }
@@ -323,38 +318,6 @@ fn newest_known(
     let newest = newest.text()?;
     let is_only = newest.lines().count() == 1;
     Ok(is_only.then(|| newest.trim().to_owned()))
-}
-
-/// Whether `commit` and `merged` have a submodule at different commits.
-fn changes_submodule(repo: &Path, commit: &str, merged: &str) -> Result<bool, Error> {
-    let changed = ["diff-tree", "-r", "--raw", "--no-renames", ALL_SUBMODULES];
-    let changed = git(repo, changed).args([commit, merged]).text()?;
-    // Both modes come first in each line.
-    let mut modes = { changed.lines() }.flat_map(|line| line.split([':', ' ']).skip(1).take(2));
-    Ok(modes.any(|mode| mode == GITLINK))
-}
-
-/// Whether Git may ignore fewer files with the `.gitignore` files of `merged` than with those of
-/// `commit`. A line that is only added cannot do that, unless it says what not to ignore.
-fn shows_ignored(repo: &Path, commit: &str, merged: &str) -> Result<bool, Error> {
-    let patch = ["diff-tree", "-r", "-p", "--unified=0", "--text"];
-    let patch = git(repo, patch).args(["--no-ext-diff", "--no-textconv", "--no-renames"]);
-    let patch = patch.args([commit, merged, "--", ":(glob)**/.gitignore"]);
-    let patch = patch.text()?;
-    let mut is_content = false;
-    Ok(patch.lines().any(|line| {
-        // The names of the files begin with the same characters as the lines in them.
-        is_content = line.starts_with("@@") || is_content && !line.starts_with("diff ");
-        is_content && (line.starts_with('-') || line.starts_with("+!"))
-    }))
-}
-
-/// Reads the files that differ between `commit` and `merged`. A partial clone fetches those that it
-/// lacks. Otherwise the move would fetch them, and end in the middle if the network does.
-fn get_files(repo: &Path, commit: &str, merged: &str) -> Result<(), Error> {
-    let read = ["diff-tree", "-r", "--numstat", "--no-ext-diff"];
-    let read = git(repo, read).args(["--no-textconv", "--no-renames"]);
-    read.args([commit, merged]).run()
 }
 
 fn not_taken_in(id: TaskId, why: &Error) {

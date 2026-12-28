@@ -1,12 +1,12 @@
 use std::fs;
 use std::os::unix::fs::symlink;
+use std::os::unix::process::CommandExt as _;
 use std::path::Path;
-use std::time::Duration;
+use std::process::Command;
 
-use nook_test_support::{TempHome, TestRepo};
+use nook_test_support::{TempHome, TestRepo, isolate_git, kill_process_group, run_until_stopped};
 
 use super::*;
-use crate::config;
 
 /// A repository with the files `code` and `mine`, and a commit on top that changes `code` and
 /// adds `new`.
@@ -56,6 +56,62 @@ impl Fixture {
         assert_eq!(self.repo.head(), self.newer);
         assert_eq!(self.status(), "MM code\nD  new\n?? new");
     }
+
+    /// Notes a move to `newer`, which has `added` these files, as Nook does before it begins.
+    fn note(&self, added: &[&str], group: Option<(u32, String)>) {
+        let note = Note {
+            old: self.old.clone(),
+            new: self.newer.clone(),
+            group,
+            added: added.iter().map(PathBuf::from).collect(),
+        };
+        self.open().unwrap().write_note(&note).unwrap();
+    }
+
+    /// The error of the worktree, which cannot be opened. That changes nothing.
+    #[track_caller]
+    fn refused(&self) -> String {
+        let all = || (self.files(), self.status(), self.repo.head());
+        let before = all();
+        let error = self.open().unwrap_err();
+        assert!(matches!(error, Error::Refused { .. }), "{error}");
+        assert_eq!(self.open().unwrap_err().to_string(), error.to_string());
+        assert_eq!(all(), before);
+        assert!(self.in_git_dir(NOTE).exists());
+        error.to_string()
+    }
+
+    /// Fails if the worktree cannot be opened, or if something is left of the move then.
+    #[track_caller]
+    fn goes_on(&self) {
+        self.open().unwrap();
+        assert!(!self.in_git_dir(NOTE).exists());
+    }
+
+    /// Runs `script` in the worktree, as a person does.
+    #[track_caller]
+    fn run(&self, script: &str) {
+        let mut command = Command::new("/bin/sh");
+        command.args(["-c", script]).current_dir(self.repo.path());
+        // What Git asks for the message of a commit.
+        isolate_git(&mut command).env("GIT_EDITOR", "echo kept >");
+        let output = crate::spawn::output(&mut command).unwrap();
+        let said = String::from_utf8_lossy(&output.stderr);
+        assert!(output.status.success(), "{script}: {said}");
+    }
+
+    /// Every file of the worktree with its text.
+    fn files(&self) -> Vec<(PathBuf, String)> {
+        let files = fs::read_dir(self.repo.path()).unwrap();
+        let files = files.map(|file| file.unwrap().path());
+        let files = files.filter(|file| file.is_file()).map(|file| {
+            let text = fs::read_to_string(&file).unwrap();
+            (PathBuf::from(file.file_name().unwrap()), text)
+        });
+        let mut files: Vec<_> = files.collect();
+        files.sort();
+        files
+    }
 }
 
 #[test]
@@ -79,18 +135,16 @@ fn whoever_opens_the_worktree_after_a_move_without_the_index_brings_it_up_to_dat
     fixture.move_without_index();
     fixture.repo.write("mine", "mine\n").git(&["add", "mine"]);
 
-    fixture.open().unwrap();
+    fixture.goes_on();
 
     assert_eq!(fixture.status(), "M  mine", "what is staged stays");
-    assert!(!fixture.in_git_dir(NOTE).exists());
     assert!(!fixture.home.path().join("index.own").exists());
 
-    // The daemon can also end between the index and the note.
+    // The daemon can also end between the index and the note, and an older one wrote it so.
     let note = format!("{} {}\n", fixture.old, fixture.newer);
     fs::write(fixture.in_git_dir(NOTE), note).unwrap();
-    fixture.open().unwrap();
+    fixture.goes_on();
     assert_eq!(fixture.status(), "M  mine");
-    assert!(!fixture.in_git_dir(NOTE).exists());
 }
 
 #[test]
@@ -128,53 +182,47 @@ fn a_worktree_whose_index_cannot_be_brought_up_to_date_is_not_opened() {
     assert_eq!((&*fixture.status(), &*staged), ("M code", ""));
 }
 
+/// Git writes nothing then, whatever else is in the worktree.
 #[test]
-fn a_branch_that_did_not_move_needs_no_new_index() {
+fn a_move_that_git_refuses_leaves_no_note_and_says_why() {
     let fixture = Fixture::new();
     // The merge would overwrite this.
-    fixture.repo.write("new", "mine\n");
-    fixture.open().unwrap().move_to(&fixture.newer).unwrap_err();
-    assert_eq!(fixture.repo.head(), fixture.old);
-    assert!(fixture.in_git_dir(NOTE).exists());
+    fixture.repo.write("new", "mine\n").write("mine", "more\n");
+    let files = fixture.files();
 
-    // Nothing could be put here.
-    fs::create_dir(fixture.in_git_dir("nook-index")).unwrap();
-    fixture.open().unwrap();
+    let error = fixture.open().unwrap().move_to(&fixture.newer).unwrap_err();
+
+    let error = error.to_string();
+    assert!(error.contains("would be overwritten by merge"), "{error}");
+    assert_eq!(fixture.repo.head(), fixture.old);
+    assert_eq!(fixture.files(), files);
     assert!(!fixture.in_git_dir(NOTE).exists());
 }
 
-/// No branch has the merge that Git refused to move to, so Git removes it after some time.
+/// Git moves the branch last. The disk can also be full just then.
+#[test]
+fn files_that_git_wrote_before_it_could_not_move_the_branch_are_not_forgotten() {
+    let fixture = Fixture::new();
+    let lock = fixture.in_git_dir("refs/heads/main.lock");
+    fs::write(&lock, "").unwrap();
+
+    let error = fixture.open().unwrap().move_to(&fixture.newer).unwrap_err();
+
+    assert!(error.to_string().contains("main.lock"), "{error}");
+    fs::remove_file(&lock).unwrap();
+    assert_eq!(fixture.repo.head(), fixture.old);
+    let error = fixture.refused();
+    let says = "among these:\n M code\n?? new\n";
+    assert!(error.contains(says), "{error}");
+}
+
+/// No branch has the merge that the daemon was to move to, so Git removes it after some time.
 #[test]
 fn a_worktree_can_be_opened_after_the_commit_that_it_did_not_get_is_gone() {
-    let fixture = Fixture::new();
-    let gone = "c0de".repeat(10);
-    let note = format!("{} {gone}\n", fixture.old);
-    fs::write(fixture.in_git_dir(NOTE), note).unwrap();
-
-    fixture.open().unwrap();
-
-    assert!(!fixture.in_git_dir(NOTE).exists());
-}
-
-/// Its index is not old, although `HEAD` is another commit than before.
-#[test]
-fn a_commit_after_git_refused_to_move_the_branch_is_not_the_move() {
-    let fixture = Fixture::new();
-    fixture.repo.set_user().write("new", "mine\n");
-    fixture.open().unwrap().move_to(&fixture.newer).unwrap_err();
-    fixture.repo.git(&["add", "new"]);
-    fixture
-        .repo
-        .git(&["commit", "--quiet", "--message", "mine"]);
-    // Two changes that the move would have refused, or taken back.
-    fixture.repo.write("new", "more\n").git(&["add", "new"]);
-    fixture.repo.git(&["rm", "--quiet", "--cached", "mine"]);
-    let staged = fixture.status();
-
-    fixture.open().unwrap();
-
-    assert_eq!(fixture.status(), staged);
-    assert!(!fixture.in_git_dir(NOTE).exists());
+    let mut fixture = Fixture::new();
+    fixture.newer = "c0de".repeat(10);
+    fixture.note(&["new"], None);
+    fixture.goes_on();
 }
 
 #[test]
@@ -190,15 +238,34 @@ fn a_note_that_nook_did_not_write_to_its_end_says_nothing() {
         &format!("{old} \n"),
         &format!(" {newer}\n"),
         &format!("{old} {newer}"),
+        &format!("{old} {newer}\0\0new"),
         &format!("--help {newer}\n"),
         &format!("{old} HEAD\n"),
         &format!("{old} {newer} \u{e9}\n"),
     ] {
         fs::write(fixture.in_git_dir(NOTE), content).unwrap();
-        fixture.open().unwrap();
+        fixture.goes_on();
         assert_eq!(fixture.status(), stale, "{content:?}");
-        assert!(!fixture.in_git_dir(NOTE).exists());
     }
+}
+
+#[test]
+fn a_note_is_read_as_it_was_written() {
+    let note = Note {
+        old: "01d".to_owned(),
+        new: "4e3".to_owned(),
+        group: Some((12, "boot".to_owned())),
+        added: [" a b", "c\nd", "e"].map(PathBuf::from).into(),
+    };
+    assert_eq!(Note::read(&note.content()), Some(note));
+    let short = Note {
+        old: "01d".to_owned(),
+        new: "4e3".to_owned(),
+        group: None,
+        added: BTreeSet::new(),
+    };
+    assert_eq!(Note::read(b"01d 4e3\n").as_ref(), Some(&short));
+    assert_eq!(Note::read(&short.content()), Some(short));
 }
 
 #[test]
@@ -243,11 +310,20 @@ fn an_ignored_file_is_overwritten_only_by_a_move_that_may_do_that() {
     );
 }
 
+/// A filter could hang, and only the files of the commit were looked at for one.
 #[test]
-fn a_move_that_may_not_overwrite_what_is_ignored_brings_the_index_along_too() {
+fn a_move_that_may_not_overwrite_what_is_ignored_runs_no_filter_of_an_ignored_file() {
     let fixture = Fixture::new();
+    let ran = fixture.home.path().join("ran");
+    let filter = format!("touch '{}'; cat", ran.display());
+    fixture.repo.git(&["config", "filter.mine.smudge", &filter]);
+    fixture.repo.write(".git/info/exclude", ".gitattributes\n");
+    fixture.repo.write(".gitattributes", "new filter=mine\n");
+
     let git = fixture.open().unwrap();
     git.move_beside_ignored(&fixture.newer).unwrap();
+
+    assert!(!ran.exists());
     assert_eq!(fixture.repo.head(), fixture.newer);
     assert_eq!(fixture.status(), "");
     assert!(!fixture.in_git_dir(NOTE).exists());
@@ -262,212 +338,6 @@ fn the_lock_of_an_index_that_git_never_finished_is_removed() {
     assert_eq!(fixture.repo.head(), fixture.newer);
 }
 
-impl Fixture {
-    /// A commit on top of `newer` that deletes `mine`. The branch stays at `old`.
-    fn newest(&self) -> String {
-        self.repo.git(&["checkout", "--quiet", &self.newer]);
-        let newest = self.repo.delete("mine").commit("newest");
-        self.repo.git(&["checkout", "--quiet", "main"]);
-        assert_eq!(self.repo.head(), self.old);
-        newest
-    }
-
-    /// Notes a move from `old` to `newest`, and puts back what there is of it.
-    fn put_back(&self, git: &TaskGit, old: &str, newest: &str, left: &LeftOut) -> Option<String> {
-        let note = self.in_git_dir(HALF);
-        fs::write(&note, format!("{old} {newest}\n")).unwrap();
-        assert!(git.is_half_moved().unwrap());
-        let failed = git.put_back(left).err().map(|error| error.to_string());
-        // Otherwise it can be tried again.
-        assert_eq!(note.exists(), failed.is_some());
-        failed
-    }
-
-    /// Lets a move to `newest` end in the middle.
-    fn move_half(&self) {
-        self.repo.write("code", "newer\n").write("new", "newer\n");
-        self.repo.delete("mine");
-        assert_eq!(self.status(), "M code\n D mine\n?? new");
-    }
-
-    /// Every file of the worktree with its text.
-    fn files(&self) -> Vec<(String, String)> {
-        let files = fs::read_dir(self.repo.path()).unwrap();
-        let files = files.map(|file| file.unwrap().path());
-        let files = files.filter(|file| file.is_file()).map(|file| {
-            let name = file.file_name().unwrap().to_str().unwrap().to_owned();
-            (name, fs::read_to_string(file).unwrap())
-        });
-        let mut files: Vec<_> = files.collect();
-        files.sort();
-        files
-    }
-}
-
-#[test]
-fn a_move_that_ended_in_the_middle_is_put_back() {
-    let fixture = Fixture::new();
-    let newest = fixture.newest();
-    let before = fixture.files();
-    fixture.move_half();
-    // Nook put this one there, and the commit never has it.
-    let config = config::Worktree {
-        base: None,
-        setup: None,
-        setup_timeout: Duration::from_mins(1),
-        copy: vec![PathBuf::from(".env")],
-        shared: Vec::new(),
-    };
-    let left_out = LeftOut::new(&config, None);
-    fixture.repo.write(".env", "TOKEN=1\n");
-
-    let git = fixture.open().unwrap();
-    // The Git that moved it was killed.
-    fs::write(fixture.home.path().join("index.lock"), "").unwrap();
-    let failed = fixture.put_back(&git, &fixture.old, &newest, &left_out);
-    assert_eq!(failed, None);
-
-    assert_eq!(fixture.status(), "?? .env");
-    fixture.repo.delete(".env");
-    assert_eq!(fixture.files(), before);
-    assert_eq!(fixture.repo.head(), fixture.old);
-    // Also if only some of the files were written.
-    for (file, text) in [
-        ("code", Some("newer\n")),
-        // Git deletes it before it writes it.
-        ("code", None),
-        ("new", Some("newer\n")),
-        ("mine", None),
-    ] {
-        match text {
-            Some(text) => fixture.repo.write(file, text),
-            None => fixture.repo.delete(file),
-        };
-        let failed = fixture.put_back(&git, &fixture.old, &newest, &left_out);
-        assert_eq!(failed, None, "{file}");
-        assert_eq!(fixture.files(), before, "{file}");
-    }
-}
-
-/// Without the note, they are from somebody, such as a gate.
-#[test]
-fn files_are_put_back_only_if_a_move_from_the_commit_that_is_there_was_cut_off() {
-    let fixture = Fixture::new();
-    let newest = fixture.newest();
-    let git = fixture.open().unwrap();
-    fixture.move_half();
-    let half = fixture.files();
-
-    assert!(!git.is_half_moved().unwrap());
-    git.put_back(&LeftOut::default()).unwrap();
-    assert_eq!(fixture.files(), half);
-    // Somebody has made another commit, and decided what is right.
-    let failed = fixture.put_back(&git, &fixture.newer, &newest, &LeftOut::default());
-    assert_eq!((failed, fixture.files()), (None, half.clone()));
-
-    // Git has removed the merge, so nobody can tell whose they are.
-    let gone = "c0de".repeat(10);
-    let failed = fixture.put_back(&git, &fixture.old, &gone, &LeftOut::default());
-    let failed = failed.unwrap();
-    assert!(failed.contains("cannot tell"), "{failed}");
-    assert!(failed.contains("code"), "{failed}");
-    assert_eq!(fixture.files(), half);
-    fixture.repo.git(&["reset", "--quiet", "--hard"]);
-    fixture.repo.delete("new");
-    let failed = fixture.put_back(&git, &fixture.old, &gone, &LeftOut::default());
-    assert_eq!(failed, None);
-}
-
-#[test]
-fn a_move_that_git_refuses_leaves_the_note_and_one_that_works_does_not() {
-    let fixture = Fixture::new();
-    let git = fixture.open().unwrap();
-    fixture.repo.write("new", "mine\n");
-    git.move_to(&fixture.newer).unwrap_err();
-    assert!(git.is_half_moved().unwrap());
-
-    fixture.repo.delete("new");
-    git.move_to(&fixture.newer).unwrap();
-    assert!(!git.is_half_moved().unwrap());
-}
-
-#[test]
-fn nothing_is_put_back_beside_the_work_of_somebody_else() {
-    for (file, text) in [
-        // It is in both commits, and in the one that was not reached.
-        ("code", "somebody\n"),
-        ("new", "somebody\n"),
-        ("mine", "somebody\n"),
-        // It is in no commit.
-        ("other", "somebody\n"),
-    ] {
-        let fixture = Fixture::new();
-        let newest = fixture.newest();
-        fixture.move_half();
-        fixture.repo.write(file, text);
-        let (files, head) = (fixture.files(), fixture.repo.head());
-
-        let git = fixture.open().unwrap();
-        let failed = fixture.put_back(&git, &fixture.old, &newest, &LeftOut::default());
-
-        let failed = failed.unwrap();
-        assert!(failed.contains(file), "{failed}");
-        assert_eq!(fixture.files(), files, "{file}");
-        assert_eq!(fixture.repo.head(), head, "{file}");
-    }
-}
-
-/// The move does not touch that file.
-#[test]
-fn a_file_that_somebody_deleted_does_not_come_back() {
-    let fixture = Fixture::new();
-    fixture.repo.write("same", "same\n");
-    let old = fixture.repo.commit("same");
-    let newest = fixture.repo.write("code", "newest\n").commit("newest");
-    fixture.repo.git(&["reset", "--quiet", "--hard", &old]);
-    fixture.repo.write("code", "newest\n").delete("same");
-    let files = fixture.files();
-
-    let git = fixture.open().unwrap();
-    let failed = fixture.put_back(&git, &old, &newest, &LeftOut::default());
-
-    assert!(failed.unwrap().contains("same"));
-    assert_eq!(fixture.files(), files);
-}
-
-/// Somebody forced it into the commit. If it stayed, Git would refuse each later merge because of it.
-#[test]
-fn an_ignored_file_of_the_merge_is_put_back_only_if_git_wrote_it() {
-    for (text, is_half, stays) in [
-        ("newer\n", true, false),
-        ("somebody\n", true, true),
-        // Git may not have begun, so it can be from somebody.
-        ("newer\n", false, true),
-    ] {
-        let fixture = Fixture::new();
-        fixture.repo.write(".git/info/exclude", "ignored\nbuild\n");
-        fixture.repo.git(&["checkout", "--quiet", &fixture.newer]);
-        fixture.repo.write("ignored", "newer\n").delete("mine");
-        fixture.repo.git(&["add", "--force", "ignored"]);
-        let newest = fixture.repo.commit("newest");
-        fixture.repo.git(&["checkout", "--quiet", "main"]);
-        fixture.repo.write("build", "made\n");
-        let before = fixture.files();
-        if is_half {
-            fixture.move_half();
-        }
-        fixture.repo.write("ignored", text);
-        let half = fixture.files();
-
-        let git = fixture.open().unwrap();
-        let failed = fixture.put_back(&git, &fixture.old, &newest, &LeftOut::default());
-
-        assert_eq!(failed.is_some(), text == "somebody\n", "{failed:?}");
-        let expected = if stays { half } else { before };
-        assert_eq!(fixture.files(), expected, "{text} {is_half}");
-    }
-}
-
 /// Somebody else has deleted it, and no other one is made of nothing.
 #[test]
 fn an_index_that_is_gone_is_not_brought_up_to_date() {
@@ -475,7 +345,184 @@ fn an_index_that_is_gone_is_not_brought_up_to_date() {
     fixture.move_without_index();
     let index = fixture.in_git_dir("index");
     fs::remove_file(&index).unwrap();
-    fixture.open().unwrap();
+    fixture.goes_on();
     assert!(!Path::new(&index).exists());
-    assert!(!fixture.in_git_dir(NOTE).exists());
+}
+
+/// The daemon was killed before Git wrote a file, or a person has cleaned up or committed all of it.
+#[test]
+fn a_worktree_that_is_as_its_commit_goes_on() {
+    type Does = fn(&Fixture);
+    let cases: [(&str, Does); 5] = [
+        ("nothing", |_| {}),
+        // Nook copies some, and none of them is from the merge.
+        ("another new file", |fixture| {
+            fixture.repo.write("other", "mine\n");
+        }),
+        ("a new directory in the place of a file", |fixture| {
+            fixture.repo.write("new/of/mine", "mine\n");
+        }),
+        ("cleaned up", |fixture| {
+            fixture
+                .repo
+                .write("code", "newer\n")
+                .write("new", "newer\n");
+            fixture.refused();
+            fixture.run("git reset --hard && git clean -f");
+        }),
+        ("committed", |fixture| {
+            fixture
+                .repo
+                .write("code", "newer\n")
+                .write("new", "newer\n");
+            fixture.refused();
+            fixture.run("git add . && git commit");
+        }),
+    ];
+    for (what, does) in cases {
+        let fixture = Fixture::new();
+        fixture.repo.set_user();
+        fixture.note(&["new"], None);
+        does(&fixture);
+        let (status, head) = (fixture.status(), fixture.repo.head());
+        fixture.open().unwrap_or_else(|why| panic!("{what}: {why}"));
+        assert!(!fixture.in_git_dir(NOTE).exists(), "{what}");
+        assert_eq!((fixture.status(), fixture.repo.head()), (status, head));
+    }
+}
+
+/// Each file that Git writes can be the last one. What a person has changed is no other case.
+#[test]
+fn one_file_that_differs_is_enough_to_refuse_the_worktree() {
+    for (file, text, says) in [
+        ("code", Some("newer\n"), " M code"),
+        // Git deletes it before it writes it.
+        ("code", None, " D code"),
+        ("new", Some("newer\n"), "?? new"),
+        ("mine", Some("by a person\n"), " M mine"),
+    ] {
+        let fixture = Fixture::new();
+        fixture.note(&["new"], None);
+        match text {
+            Some(text) => fixture.repo.write(file, text),
+            None => fixture.repo.delete(file),
+        };
+        let error = fixture.refused();
+        assert!(
+            error.contains(&format!("among these:\n{says}\n")),
+            "{error}"
+        );
+    }
+}
+
+/// The rest would be taken for the work of the task.
+#[test]
+fn a_commit_of_only_some_of_the_files_does_not_end_it() {
+    let fixture = Fixture::new();
+    fixture.repo.set_user();
+    fixture.repo.write(".git/info/exclude", "new\n");
+    fixture.note(&["new"], None);
+    fixture
+        .repo
+        .write("code", "newer\n")
+        .write("new", "newer\n");
+    fixture.run("git commit code");
+
+    let error = fixture.refused();
+
+    assert!(error.contains("among these:\n?? new\nLook"), "{error}");
+}
+
+/// Both commands are used as the error has them.
+#[test]
+fn a_person_can_give_up_or_keep_what_an_interrupted_move_left() {
+    let many: Vec<_> = (0..=MAX_LISTED).map(|it| format!("new {it}")).collect();
+    let many: Vec<_> = many.iter().map(String::as_str).collect();
+    let cases: [(&[&str], &str, &str); 6] = [
+        (&["new"], "", "?? new"),
+        (&["new"], "new\n", "?? new"),
+        (&["-f", "it's $HOME", ":!x"], "", "?? it's $HOME"),
+        (&["two\nlines", ":!x", "new"], "", "?? two?lines"),
+        (&many, "new*\n", "and 2 more"),
+        // Git shows `crlf` as changed with it, which nobody has touched.
+        (&[".gitattributes", "new"], "", "?? .gitattributes"),
+    ];
+    for (added, ignored, says) in cases {
+        for way in ["to give all of it up: ", "to keep all of it: "] {
+            let mut fixture = Fixture::new();
+            let repo = &fixture.repo;
+            repo.set_user().write("crlf", "x\r\n");
+            repo.git(&["config", "core.autocrlf", "false"]);
+            fixture.old = repo.commit("crlf");
+            repo.write("code", "newer\n");
+            for file in added {
+                repo.write(file, "* text\n");
+            }
+            // One that Git had not written yet.
+            fixture.newer = repo.write("not there", "newer\n").commit("newer");
+            repo.git(&["reset", "--quiet", "--hard", &fixture.old]);
+            repo.write(".git/info/exclude", ignored);
+            let before = fixture.files();
+            let all = [added, &["not there"]].concat();
+            fixture.note(&all, None);
+            repo.write("code", "newer\n");
+            for file in added {
+                repo.write(file, "* text\n");
+            }
+            let half = fixture.files();
+
+            let error = fixture.refused();
+            assert!(error.contains(says), "{error}");
+            assert!(!error.contains("crlf"), "{error}");
+            let commands = error.lines().find_map(|line| line.strip_prefix(way));
+            fixture.run(commands.unwrap());
+
+            fixture.goes_on();
+            let kept = way.contains("keep");
+            assert_eq!(fixture.files(), if kept { half } else { before });
+            assert_eq!(fixture.repo.head() != fixture.old, kept);
+            let status = ["status", "--porcelain", "--ignored"];
+            assert_eq!(fixture.repo.git(&status), "", "{way}{added:?}");
+        }
+    }
+}
+
+/// Git takes brackets for a pattern otherwise.
+#[test]
+fn who_keeps_the_new_files_adds_no_ignored_one() {
+    let fixture = Fixture::new();
+    fixture.repo.set_user();
+    fixture.repo.write(".git/info/exclude", "i\n");
+    fixture.note(&["[id]"], None);
+    fixture.repo.write("i", "secret\n").write("[id]", "newer\n");
+
+    let error = fixture.refused();
+    let way = "to keep all of it: ";
+    let commands = error.lines().find_map(|line| line.strip_prefix(way));
+    fixture.run(commands.unwrap());
+
+    fixture.goes_on();
+    assert_eq!(fixture.repo.git(&["ls-files"]), "[id]\ncode\nmine");
+}
+
+/// It would go on to write files beside whoever works there.
+#[test]
+fn a_worktree_waits_for_a_git_that_may_still_write() {
+    let fixture = Fixture::new();
+    let mut writes = Command::new("/bin/sh");
+    writes.args(["-c", &format!("exec {}", run_until_stopped())]);
+    let mut writes = crate::spawn::spawn_blocking(writes.process_group(0)).unwrap();
+    let boot = this_boot().unwrap();
+
+    fixture.note(&[], Some((writes.id(), "another boot".to_owned())));
+    fixture.goes_on();
+    fixture.note(&[], Some((writes.id(), boot)));
+    let error = fixture.open().unwrap_err();
+
+    kill_process_group(writes.id());
+    writes.wait().unwrap();
+    assert!(error.to_string().contains("may still run"), "{error}");
+    // A person has nothing to decide.
+    assert!(!matches!(error, Error::Refused { .. }), "{error}");
+    fixture.goes_on();
 }

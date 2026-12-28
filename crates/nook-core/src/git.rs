@@ -15,7 +15,7 @@ use std::process::{Command, Output, Stdio};
 use crate::Error;
 use crate::environment::Environment;
 
-pub(crate) use group::in_group;
+pub(crate) use group::{group_of_thread, in_group};
 pub(crate) use merge::merge_tree;
 pub(crate) use printed::Printed;
 pub(crate) use version::ensure_new_enough;

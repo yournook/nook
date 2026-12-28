@@ -80,7 +80,13 @@ impl Left<'_> {
     pub(super) fn settle(&self, store: &mut EventStore) -> Result<Task, Error> {
         // Before the task ends, so that this is done again if this daemon is killed too.
         // Why the worktree cannot be opened at all is said where its settings are compared.
-        let not_moved = self.reopen().ok().and_then(|git| git.finish_move().err());
+        // Whether a merge was interrupted is left to who opens it next. For that, Git reads every file,
+        // which can run filters, and the daemon would start only after it.
+        let not_moved = { self.reopen().ok() }.and_then(|git| match git.has_old_index() {
+            Ok(true) => git.finish_move().err(),
+            Ok(false) => None,
+            Err(error) => Some(error),
+        });
         if let Some(error) = &not_moved {
             tracing::error!(
                 project = self.project.as_str(),

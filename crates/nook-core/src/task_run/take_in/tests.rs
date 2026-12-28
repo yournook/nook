@@ -1,8 +1,6 @@
 //! Tests of what is merged. Whole runs are in `scheduler/follow/tests/take_in.rs` and
 //! `scheduler/take_in_tests.rs`. They protect `docs/task-model.md#the-base-branch-before-the-gates`.
 
-use std::fs;
-
 use nook_test_support::{FakeGitHub, TempHome, TestRepo, write_executable};
 
 use super::*;
@@ -138,8 +136,9 @@ fn found(look: &Look) -> Result<Option<Merged>, Error> {
         // Dropping it ends the thread, also after a panic.
         let _over = over;
         let _runtime = runtime.enter();
+        let dir = TempHome::new();
         let newest = look.newest()?;
-        newest.map_or(Ok(None), |newest| look.merge(newest))
+        newest.map_or(Ok(None), |newest| look.merge(newest, dir.path()))
     })
 }
 
@@ -151,12 +150,6 @@ fn merged(look: &Look) -> Option<Update> {
         Some(Merged::Nothing) | None => None,
         other => panic!("{other:?}"),
     }
-}
-
-/// The commit of the base branch that `look` takes in.
-#[track_caller]
-fn taken(look: &Look) -> Option<String> {
-    merged(look).map(|update| update.built_on.start)
 }
 
 /// What [`merged`] returns for a `look` that asks GitHub, and what Nook logs about it.
@@ -329,78 +322,22 @@ fn a_conflict_names_the_base_branch_and_the_files() {
     assert_eq!(found, Some(Merged::Conflict(conflict)));
 }
 
-/// Git leaves the files of a submodule as they are, so they would not match the merge.
+/// `plain/tests.rs` has the cases. The reason is logged, and what the task has done to the same file
+/// counts as well.
 #[test]
-fn a_merge_that_moves_a_submodule_is_left_out() {
-    let submodule = |fixture: &Fixture, branch: &str, commit: &str| {
-        fixture.git(&["checkout", "-q", branch]);
-        let entry = format!("160000,{},sub", commit.repeat(10));
-        fixture.git(&["update-index", "--add", "--cacheinfo", &entry]);
-        fixture.git(&["commit", "-q", "-m", "submodule"]);
-        let commit = fixture.repo.head();
-        // Git keeps the entry as long as the directory is there.
-        fixture.git(&["checkout", "-q", "main"]);
-        commit
-    };
+fn a_merge_that_needs_more_than_writing_files_is_left_out() {
     let mut fixture = Fixture::new();
-    fs::create_dir(fixture.repo.path().join("sub")).unwrap();
-    fixture.start = submodule(&fixture, "main", "c0de");
-    fixture.commit = fixture.on("nook/1", "main", "added", "mine\n");
-    let main = fixture.on("main", "main", "new", "theirs\n");
-    let is_same = taken(&fixture.pushed());
-    assert_eq!(is_same, Some(main), "it is the same in both");
+    fixture.on("main", "main", ".gitattributes", "added filter=lfs\n");
+    let error = found(&fixture.pushed()).unwrap_err().to_string();
+    assert_eq!(error, "the merge changes a .gitattributes");
 
-    submodule(&fixture, "main", "beef");
-    assert_eq!(taken(&fixture.pushed()), None, "it is at another commit");
-
-    let mut without = Fixture::new();
-    fs::create_dir(without.repo.path().join("sub")).unwrap();
-    submodule(&without, "main", "beef");
-    assert_eq!(taken(&without.pushed()), None, "it is new");
-    without.start = without.repo.head();
-    without.commit = without.on("nook/1", "main", "added", "mine\n");
-    without.git(&["rm", "-q", "--cached", "sub"]);
-    without.git(&["commit", "-q", "-m", "no submodule"]);
-    assert_eq!(taken(&without.pushed()), None, "it is gone");
-}
-
-/// Nook commits every file that Git shows, also one with a password that was ignored before.
-#[test]
-fn a_merge_that_may_show_ignored_files_is_left_out() {
-    const IGNORE: &str = ".gitignore";
-    const DEEP: &str = "deep/.gitignore";
-    type Files = &'static [(&'static str, &'static str)];
-    let cases: [(Files, Files, bool); 9] = [
-        (&[], &[(IGNORE, "/a\n")], true),
-        (&[(IGNORE, "/a\n")], &[(IGNORE, "/a\n/b\n")], true),
-        (&[], &[(IGNORE, "/a\n"), (DEEP, "/a\n")], true),
-        (&[(IGNORE, "/a\n/b\n")], &[(IGNORE, "/a\n")], false),
-        (&[(IGNORE, "/x*\n")], &[(IGNORE, "/x*\n!/xb\n")], false),
-        (&[(IGNORE, "/a\n")], &[], false),
-        (&[(DEEP, "/a\n")], &[], false),
-        (&[(DEEP, "/a\n/b\n")], &[(DEEP, "/a\n")], false),
-        // Git does not read this one.
-        (&[("ignored", "/a\n")], &[("ignored", "!/b\n")], true),
-    ];
-    for (before, after, is_taken) in cases {
-        let mut fixture = Fixture::new();
-        fixture.repo.write("deep/code", "x\n");
-        for (path, text) in before {
-            fixture.repo.write(path, text);
-        }
-        fixture.start = fixture.repo.commit("before");
-        fixture.commit = fixture.on("nook/1", "main", "added", "mine\n");
-        for (path, _) in before {
-            fixture.repo.delete(path);
-        }
-        for (path, text) in after {
-            fixture.repo.write(path, text);
-        }
-        let main = fixture.repo.write("new", "theirs\n").commit("after");
-
-        let expected = is_taken.then_some(main);
-        assert_eq!(taken(&fixture.pushed()), expected, "{before:?} {after:?}");
-    }
+    // The task has it now, and does not change the file.
+    fixture.start = fixture.repo.head();
+    fixture.commit = fixture.on("nook/1", "main", "other", "mine\n");
+    fixture.on("main", "main", "added", "theirs\n");
+    let error = found(&fixture.pushed()).unwrap_err().to_string();
+    let says = "the merge has \"added\", which needs the filter \"lfs\"";
+    assert_eq!(error, says);
 }
 
 /// The move would end in the middle if the network does.
@@ -453,12 +390,12 @@ fn only_the_base_branch_can_say_how_to_merge() {
         fixture.git(&["config", "merge.mine.driver", &driver]);
         let attributes = "added merge=mine\n";
         fixture.repo.write(".git/.gitattributes", attributes);
-        // So that it is also asked whether the base branch has the changes of the start.
-        fixture.start = fixture.on("local", "main", "added", "unpushed\n");
-        fixture.commit = fixture.on("nook/1", "local", "code", "mine\n");
         if is_selected {
             fixture.on("main", "main", ".gitattributes", attributes);
         }
+        // So that it is also asked whether the base branch has the changes of the start.
+        fixture.start = fixture.on("local", "main", "added", "unpushed\n");
+        fixture.commit = fixture.on("nook/1", "local", "code", "mine\n");
         fixture.on("main", "main", "added", "theirs\n");
 
         let found = found(&fixture.pushed()).unwrap();

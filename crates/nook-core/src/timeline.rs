@@ -190,10 +190,12 @@ type Said = (What, Option<By>, Option<String>);
 const OVER_BUT_ANEW: &str = "the limit is over, in a new conversation";
 
 /// What a text for an agent has from Nook that the history names.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug)]
 struct ByNook {
     has_logs: bool,
     has_rejection: bool,
+    /// The whole text for the agent of a fix. The user can take out of it what they wrote before.
+    of_fix: Option<String>,
 }
 
 /// Reads the history of one task, event by event.
@@ -280,6 +282,7 @@ impl Reader {
                 self.by_nook = Some(ByNook {
                     has_logs: has(GATES),
                     has_rejection: has(REJECTED),
+                    of_fix: self.history.fixes().then(|| prompted.prompt.clone()),
                 });
             }
             Event::AgentStarted(_) => {
@@ -457,7 +460,11 @@ impl Reader {
         }
         let results = self.results.as_deref();
         if change.to == TaskState::Error {
-            stopped(after, change, None)
+            // The next gate can still run when the user stops the task. Before the gates of a run,
+            // the results are those of an earlier one.
+            let is_stopped = change.interrupted && change.from == TaskState::Verifying;
+            let failed = results.filter(|_| is_stopped).and_then(failed_gates);
+            stopped(after, change, failed)
         } else if change.to == TaskState::Failed {
             stopped(after, change, results.and_then(failed_gates))
         } else if change.to == TaskState::Passed || results.is_some_and(all_passed) {
@@ -489,7 +496,7 @@ impl Reader {
 
     /// What the agent of the last start got that is new, or the first prompt again.
     fn told(&self) -> Option<String> {
-        let (got, by_nook) = (self.history.undelivered.got()?, self.by_nook?);
+        let (got, by_nook) = (self.history.undelivered.got()?, self.by_nook.as_ref()?);
         let failed = self.results.as_ref().map(|results| {
             let failed = results.iter();
             let failed = failed.filter(|result| result.outcome != CheckOutcome::Passed);
@@ -507,7 +514,13 @@ impl Reader {
         let rejected = { by_nook.has_rejection }.then(|| "why you rejected it".to_owned());
         let first = self.history.first_prompt();
         let again = first.filter(|first| self.has_first && got.iter().all(|text| text != first));
-        let texts = got.iter().map(String::as_str).chain(again).map(|text| {
+        // Nook leaves out the end of the last line.
+        let is_in = |text: &&str| {
+            let of_fix = by_nook.of_fix.as_ref();
+            of_fix.is_none_or(|all| all.contains(text.trim_end()))
+        };
+        let got = got.iter().map(String::as_str).filter(is_in);
+        let texts = got.chain(again).map(|text| {
             if Some(text) == first {
                 "the first prompt".to_owned()
             } else {
@@ -638,8 +651,17 @@ fn stopped(after: &Task, change: &StateChanged, gates: Option<String>) -> Said {
     let own_end = change.end_before_stop();
     if change.interrupted && own_end.is_none() {
         // What follows is worth a look, such as a process that could not be ended.
-        let reason = match change.reason.split_once(BY_USER) {
-            Some((_, rest)) => format!("by you{rest}"),
+        let rest = change.reason.split_once(BY_USER).map(|(_, rest)| rest);
+        if let Some(gates) = gates {
+            let rest = rest.unwrap_or_default();
+            return (
+                What::Stopped,
+                None,
+                Some(format!("{gates}, and you stopped it{rest}")),
+            );
+        }
+        let reason = match rest {
+            Some(rest) => format!("by you{rest}"),
             None => format!("by you: {}", change.reason),
         };
         return (What::Paused, Some(By::User), Some(reason));

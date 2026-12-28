@@ -850,7 +850,12 @@ impl History {
         };
         let has_more = last.asked().is_some() && last.asked() != self.first_prompt();
         let is_anew = run.or_anew && last.prompt.is_some();
-        !last.fix.is_empty() || run.resumes || run.tells_all || is_anew || has_more
+        self.fixes() || run.resumes || run.tells_all || is_anew || has_more
+    }
+
+    /// Whether the last run is a fix, whose text the user saw and could change.
+    pub(crate) fn fixes(&self) -> bool {
+        { self.agent_runs.last() }.is_some_and(|last| !last.fix.is_empty())
     }
 
     /// Notes which of the prompts that no agent got yet the agent of this run is told now.

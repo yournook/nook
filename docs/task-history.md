@@ -27,7 +27,7 @@ With `--json`, the command prints [the same entries as JSON](status-json/history
 
 | Entry | What happened |
 | --- | --- |
-| `✗ stopped` | Something went wrong. For gates, it names each one that failed the task: its exit code, `did not finish in 45m`, or `ended by a signal`. Otherwise it is the reason that Nook recorded, such as a failed setup or a daemon that stopped unexpectedly. `and you stopped it` means that you stopped the task when this had already happened, so Nook does not go on by itself. |
+| `✗ stopped` | Something went wrong. For gates, it names each one that failed the task: its exit code, `did not finish in 45m`, or `ended by a signal`. Otherwise it is the reason that Nook recorded, such as a failed setup or a daemon that stopped unexpectedly. `and you stopped it` means that you stopped the task when this had already happened, for example while the next gate ran, so Nook does not go on by itself. |
 | `‖ stopped` | Nothing went wrong: the agent reached the limit of its plan, or you stopped the task or its project. After a limit, it also says if Nook does [not resume the task by itself](terminal-ui/usage.md#a-task-that-waits-for-its-limit). |
 | `? unreadable` | Nook recorded something there that cannot be read. `the reason is not known` stands for a stop, a start, or a decision. Otherwise it names what was recorded, such as `check_result`. The entries around it can lack what it would have said. |
 | `↻ retried` | An agent began again: `by itself, 1 of 2` for [an automatic retry](resume.md#automatic-retries), `by you`, or because of [a comment on its closed pull request](terminal-ui/closed-pull-requests.md). |

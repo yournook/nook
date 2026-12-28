@@ -557,6 +557,40 @@ fn a_run_that_ended_before_the_user_could_stop_it_says_both() {
         ["Stopped: test: exit code 101, and you stopped it"]
     );
 
+    // One gate failed, and the user stopped the task while the next one ran.
+    let stop = "the check \"e2e\" was interrupted by the user; process 7 still runs";
+    let mut next = Told::new();
+    next.run();
+    next.check(&[failed("test")], Trigger::CheckFailed);
+    next.fire(Trigger::Recheck, "again");
+    next.take(Event::CheckResult(failed("lint")));
+    next.fire(Trigger::Interrupted, stop);
+    assert_eq!(
+        next.shown()[2],
+        "Stopped: lint: exit code 101, and you stopped it; process 7 still runs"
+    );
+    let mut fine = Told::new();
+    fine.run();
+    fine.take(Event::CheckResult(passed("lint")));
+    fine.fire(Trigger::Interrupted, stop);
+    assert_eq!(
+        fine.shown(),
+        ["Paused [User]: by you; process 7 still runs"]
+    );
+    // What else ended the gates is why it stopped.
+    let mut other = Told::new();
+    other.run();
+    other.take(Event::CheckResult(failed("lint")));
+    other.fire(Trigger::CheckNotStarted, "\"e2e\" did not start");
+    assert_eq!(other.shown(), ["Stopped: \"e2e\" did not start"]);
+    // The gate that failed before the retry has nothing to do with this stop.
+    let mut later = retried(None);
+    later.fire(
+        Trigger::Interrupted,
+        "the agent was interrupted by the user",
+    );
+    assert_eq!(later.shown()[2], "Paused [User]: by you");
+
     for (recorded, expected) in [
         (
             "the agent was interrupted by the user",
@@ -1235,6 +1269,44 @@ fn what_nook_wrote_is_not_shown_as_a_text_of_the_user() {
         told_after(comment, Trigger::Fix),
         some(&["keep the old name"])
     );
+}
+
+#[test]
+fn what_the_user_took_out_of_the_text_of_a_fix_was_not_told() {
+    for (is_fix, text, expected) in [
+        (true, "Fix the gate.", None),
+        (true, "Fix the gate.\n\nrename it", Some("rename it")),
+        // Any other text is not shown to the user before.
+        (false, "Go on.", Some("rename it")),
+    ] {
+        let mut told = Told::checked(&[failed("test")], Trigger::CheckFailed);
+        told.take(Event::PromptAdded(PromptAdded {
+            prompt: "rename it\n".to_owned(),
+        }));
+        let asked = retry(Some(text)).map(|retry| Retry {
+            fix: if is_fix { sample_faults() } else { Vec::new() },
+            ..retry
+        });
+        let trigger = if is_fix {
+            Trigger::Fix
+        } else {
+            Trigger::Resume
+        };
+        told.changes(StateChanged {
+            retry: asked,
+            ..told.change(trigger, "why")
+        });
+        told.fire(Trigger::PreparationSucceeded, "ready");
+        told.prompted(text);
+        told.started();
+        let shown = told_in(told).remove(0);
+        let has = |part| {
+            shown
+                .as_deref()
+                .is_some_and(|told: &str| told.contains(part))
+        };
+        assert_eq!(has("rename it"), expected.is_some(), "{shown:?}");
+    }
 }
 
 #[test]

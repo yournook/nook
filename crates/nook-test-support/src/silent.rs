@@ -75,42 +75,33 @@ impl SilentFile {
         fs::hard_link(&self.0, &pipe)?;
         fs::write(&empty, "")?;
         fs::rename(&empty, &self.0)?;
-        if !let_go(&pipe) {
-            return Err(io::Error::other("somebody still reads it"));
+        // Somebody who opens the other end for a moment lets the readers go on. But on a Mac, only
+        // one of several does, and one that is slow can miss it. Without a reader, this end cannot
+        // be opened like this.
+        let mut writes = File::options();
+        writes
+            .write(true)
+            .custom_flags(OFlags::NONBLOCK.bits().cast_signed());
+        let mut moment = Duration::from_millis(1);
+        for _ in 0..TRIES {
+            let Ok(opened) = writes.open(&pipe) else {
+                // On a busy machine, somebody can have found this one before the rename, and open it
+                // only now. They go on as soon as nobody has the other end open any more, which is
+                // also so if the test ends before that.
+                let late = File::options().read(true).write(true).open(&pipe)?;
+                thread::spawn(move || {
+                    sleep(LATE);
+                    drop(late);
+                });
+                return fs::remove_file(&pipe);
+            };
+            sleep(moment);
+            drop(opened);
+            sleep(moment);
+            moment = moment.saturating_mul(2).min(Duration::from_millis(100));
         }
-        // On a busy machine, somebody can have found this one before the rename, and open it only
-        // now. They go on as soon as nobody has the other end open any more, which is also so if
-        // the test ends before that.
-        let late = File::options().read(true).write(true).open(&pipe)?;
-        thread::spawn(move || {
-            sleep(LATE);
-            drop(late);
-        });
-        fs::remove_file(&pipe)
+        Err(io::Error::other("somebody still reads it"))
     }
-}
-
-/// Lets those go on that wait for `pipe`, and tells whether nobody is left.
-///
-/// Somebody who opens the other end for a moment lets the readers go on. But on a Mac, only one of
-/// several does, and one that is slow can miss it. Without a reader, this end cannot be opened like
-/// this.
-fn let_go(pipe: &Path) -> bool {
-    let mut writes = File::options();
-    writes
-        .write(true)
-        .custom_flags(OFlags::NONBLOCK.bits().cast_signed());
-    let mut moment = Duration::from_millis(1);
-    for _ in 0..TRIES {
-        let Ok(opened) = writes.open(pipe) else {
-            return true;
-        };
-        sleep(moment);
-        drop(opened);
-        sleep(moment);
-        moment = moment.saturating_mul(2).min(Duration::from_millis(100));
-    }
-    false
 }
 
 impl Drop for SilentFile {

@@ -178,6 +178,12 @@ impl EventStore {
         .map(drop)
     }
 
+    /// Fails if nothing can be recorded about the active task `id` now, before a caller that tries again
+    /// then does something costly.
+    pub(crate) fn ensure_writable(&mut self, id: TaskId) -> Result<(), Error> {
+        self.keep(|of| of == id, |_| {}).map(drop)
+    }
+
     /// The current run of the task `id` has failed, unless somebody had stopped it. That holds until
     /// its end is recorded, whoever stops it from now on. Only this daemon knows it.
     pub(crate) fn note_failed(&mut self, id: TaskId) {

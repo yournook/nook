@@ -1,5 +1,6 @@
 //! What runs in a process group that an earlier daemon has started, and whether it is still that one.
 
+use std::collections::{BTreeMap, BTreeSet};
 use std::io;
 use std::pin::pin;
 use std::time::Duration;
@@ -14,7 +15,7 @@ use super::is_held;
 use super::looked::{Looked, look};
 #[cfg(not(target_os = "linux"))]
 use super::macos::{are_held, listed, process_with};
-use super::stop::{Owner, is_same};
+use super::stop::{Owner, Running, is_same};
 use super::took::timed;
 use crate::event::LeftProcess;
 use crate::supervisor::ProcessGroup;
@@ -34,19 +35,20 @@ const PAUSE: Duration = Duration::from_millis(200);
 const HOLDS: Duration = Duration::from_secs(5);
 
 /// How long one process is looked at. One that takes longer is there without a word, so that nobody
-/// waits for it to hear of the others. It is less than [`HOLDS`] with the time of a slow list. On a busy
-/// Mac, a look took up to 0.2 s, and a list of the IDs less than 1 s (#665).
+/// waits for it to hear of the others. It is less than [`HOLDS`], so the next one still gets its turn. On
+/// a busy Mac, a look took up to 0.2 s (#665).
 const TO_LOOK_AT_ONE: Duration = Duration::from_secs(2);
 
 /// Until when a starting daemon waits for what the system says, whatever it is asked. Nothing is asked
 /// after that, so nothing more is proven.
 ///
 /// A question can hang, and it can be only slow, as on a Mac on which many programs start. Nobody can
-/// tell the two apart. So what is asked about the processes is asked once more after half of the time
-/// that is left, and the first question goes on beside the second one: one that hangs is asked again,
-/// and the answer to one that is slow is not lost.
+/// tell the two apart. So it is asked once more which processes run after half of the time that is left,
+/// and the first question goes on beside the second one: one that hangs is asked again, and the answer to
+/// one that is slow is not lost. The looks at single processes [end each by itself](TO_LOOK_AT_ONE), and
+/// what they said by their end counts.
 ///
-/// `lsof` is the exception. It can hang every time, on a network drive that does not answer. So it gets
+/// `lsof` is another matter. It can hang every time, on a network drive that does not answer. So it gets
 /// half of what is left and no more, and the questions about the processes, which do not depend on one,
 /// still get their time then.
 pub(crate) struct Patience {
@@ -109,6 +111,9 @@ pub(crate) struct Recorded<'a> {
     /// What was in the group when it was proven. While one of them is still there, the group is still
     /// the same.
     pub(crate) proven: &'a [LeftProcess],
+    /// How often somebody has looked at each of its processes, by their IDs. If the time is never enough
+    /// for all, each gets its turn in one of the looks.
+    pub(crate) asked: &'a BTreeMap<u32, u32>,
 }
 
 /// The question whether one of the processes `ids` has the file with this `mark` open.
@@ -126,13 +131,16 @@ pub(super) struct Listed {
     pub(super) group: u32,
 }
 
-/// What was found of the processes that count for the groups that are asked for.
-#[derive(Default)]
-struct Few {
-    looked: Vec<Looked>,
-    /// The groups of those that ended between the list and the look at them. What they have started
-    /// since is not in the list, so nobody knows whether something is there.
-    ended_in: Vec<u32>,
+/// A process of the list that counts for one of the groups that are asked for.
+struct Counted {
+    id: u32,
+    /// Those of the groups that it was in then, by their IDs.
+    was_in: Vec<u32>,
+    /// Whether somebody began to look at it.
+    is_asked: bool,
+    /// What a look at it said. `None` if the system said nothing or nobody has looked, which says
+    /// nothing about whether it still runs.
+    looked: Option<Looked>,
 }
 
 /// Whether the group that has a recorded ID now is the one that was recorded.
@@ -152,6 +160,8 @@ pub(crate) enum Proof {
 #[derive(Debug, Default)]
 pub(crate) struct Members {
     pub(crate) processes: Vec<LeftProcess>,
+    /// The IDs of those at which somebody looked for this, whatever came of it.
+    pub(crate) asked: Vec<u32>,
     pub(crate) proof: Proof,
     /// Whether nobody could say something that can still prove it, such as who has a file open, or
     /// whether something is left in it at all. The next answer can be another one.
@@ -181,8 +191,11 @@ pub(crate) async fn members_of(
     Ok(all)
 }
 
-/// Like [`members_of`], but only with the IDs and the starts of the processes, and only if that took
-/// no longer than it [holds](HOLDS). So it is still true when a signal is sent right after it.
+/// Like [`members_of`], but only with the proof that the start of a process gives, which is never older
+/// than it [holds](HOLDS). So it is still true when a signal is sent right after it.
+///
+/// At a process that can prove nothing in this way, nobody looks, nor at the others of a group once one
+/// proves it. They are there without a start and a command.
 pub(crate) async fn members_now(
     groups: &[Recorded<'_>],
     patience: &Patience,
@@ -201,30 +214,67 @@ impl Members {
 }
 
 impl Recorded<'_> {
-    /// Which of the `few` processes are in the group, and what they prove. Also returns whether the
-    /// system said all that was asked of [each](Looked::is_whole), and none has ended meanwhile.
-    fn members(&self, few: &Few) -> (Members, bool) {
+    /// Which of the `few` processes are in the group now, and what they prove. Also returns whether the
+    /// system said [all](Looked::is_whole) that can be asked of each, and none that was in the group has
+    /// left it since the list. It can have ended at any moment until now, also after a look that said all
+    /// of it, and what it started before that is not in the list.
+    fn members(&self, few: &[Counted]) -> (Members, bool) {
         let mut members = Members::default();
-        if { few.looked.iter() }.any(|it| self.owner.is_after_a_named_one(&it.running.process)) {
+        let mut looked = few.iter().filter_map(|it| it.looked.as_ref());
+        if looked.any(|it| self.owner.is_after_a_named_one(&it.running.process)) {
             members.proof = Proof::Gone;
             return (members, true);
         }
-        let mut are_whole = !few.ended_in.contains(&self.group.id());
-        for Looked { running, is_whole } in &few.looked {
-            let mut process = running.process.clone();
-            if self.group.reaches(process.pid.cast_signed()) {
-                let was_there = { self.proven.iter() }.any(|proven| is_same(proven, &process));
-                if was_there || self.owner.owns(running) {
-                    members.proof = Proof::Proven;
-                }
-                cut(&mut process.command, MAX_COMMAND);
-                members.processes.push(process);
-                are_whole &= is_whole;
+        let mut are_whole = true;
+        for counted in few {
+            let Counted {
+                id, was_in, looked, ..
+            } = counted;
+            // Asked only once, or it could be in the group for one answer and not for the other.
+            if !self.group.reaches(id.cast_signed()) {
+                are_whole &= !was_in.contains(&self.group.id());
+                continue;
             }
+            members.asked.extend(counted.is_asked.then_some(*id));
+            // It must not be taken for one that has ended.
+            let silent = Looked::silent(*id);
+            let Looked { running, is_whole } = looked.as_ref().unwrap_or(&silent);
+            if self.is_proven_by(running) {
+                members.proof = Proof::Proven;
+            }
+            let mut process = running.process.clone();
+            cut(&mut process.command, MAX_COMMAND);
+            members.processes.push(process);
+            are_whole &= is_whole;
         }
         // Not an empty group: the next list shows what the one that ended has started.
         members.is_unsaid = members.processes.is_empty() && !are_whole;
         (members, are_whole)
+    }
+
+    /// Whether the group is still the same if this process, which is `running`, is in it.
+    fn is_proven_by(&self, running: &Running) -> bool {
+        let mut proven = self.proven.iter();
+        proven.any(|proven| is_same(proven, &running.process)) || self.owner.owns(running)
+    }
+
+    /// The IDs of those of the `few` processes at which to look for this group, in this order. First come
+    /// those whose start can prove it: its leader, and what was proven before. The others can only do it
+    /// with their environment, so they are left out unless it is asked for what `shows` that. Of each kind,
+    /// those come first that were [asked](Self::asked) least often.
+    fn to_look_at(&self, few: &[Counted], shows: bool) -> Vec<u32> {
+        let leader = self.group.id();
+        let place = |it: &Counted| match it.id {
+            id if id == leader => Some(0),
+            _ if !it.was_in.contains(&leader) => None,
+            id if self.proven.iter().any(|proven| proven.pid == id) => Some(1),
+            _ => shows.then_some(2),
+        };
+        let mut ids: Vec<_> = { few.iter() }
+            .filter_map(|it| Some((place(it)?, self.asked.get(&it.id), it.id)))
+            .collect();
+        ids.sort_unstable();
+        ids.into_iter().map(|(.., id)| id).collect()
     }
 }
 
@@ -309,40 +359,51 @@ async fn asked_again<T, F: Future<Output = io::Result<T>>>(
 }
 
 /// The processes that count for one of `groups`, see [`few`], with their environment if it `shows` that.
-async fn in_groups(groups: &[Recorded<'_>], patience: &Patience, shows: bool) -> io::Result<Few> {
+async fn in_groups(
+    groups: &[Recorded<'_>],
+    patience: &Patience,
+    shows: bool,
+) -> io::Result<Vec<Counted>> {
     let list = || timed("which processes run", listed());
     let look = move |id| timed(format!("what process {id} is"), look(id, shows));
     few_in_time(groups, patience, shows, list, look).await
 }
 
-/// Does what [`few`] says as long as there is `patience`. Only an answer that `shows` the environments
-/// can be old, because nothing gets a signal right after it.
+/// Does what [`few`] says as long as there is `patience`, with what `list` says of all processes: the ID
+/// and the group of each. Fails only if there is no list in time. What the looks did not say by their end
+/// is missing in the answer, and all the rest is in it.
+///
+/// If this `shows` the environments, half of the time that is left after the list stays for the question
+/// who has a file open, which can prove a group with hundreds of processes at once. If not, a signal
+/// follows, so the looks end before the first of them no longer [holds](HOLDS). The list can be older: it
+/// only says at which processes to look, and whether one is in a group is asked again after the looks.
 async fn few_in_time<I, L>(
     groups: &[Recorded<'_>],
     patience: &Patience,
     shows: bool,
     list: impl Fn() -> I,
     look: impl Fn(u32) -> L,
-) -> io::Result<Few>
+) -> io::Result<Vec<Counted>>
 where
     I: Future<Output = io::Result<Vec<Listed>>>,
     L: Future<Output = Option<Looked>> + Send + 'static,
 {
-    let ask = || while_it_holds(!shows, few(groups, &list, &look));
-    in_time(patience, ask).await
-}
-
-/// The `answer`, unless a signal `depends` on it and it took longer than it [holds](HOLDS).
-async fn while_it_holds<T>(
-    depends: bool,
-    answer: impl Future<Output = io::Result<T>>,
-) -> io::Result<T> {
-    if !depends {
-        return answer.await;
-    }
-    let too_old =
-        || io::Error::other("what runs can have changed since the system began to say it");
-    { timeout(HOLDS, answer).await }.unwrap_or_else(|_| Err(too_old()))
+    let whole = || async {
+        let listed = list().await?;
+        // `ps` can fail without a word, but it lists this process if it works.
+        if !listed.iter().any(|it| it.id == std::process::id()) {
+            return Err(io::Error::other("the list of the processes is not whole"));
+        }
+        Ok(listed)
+    };
+    let listed = in_time(patience, whole).await?;
+    let now = Instant::now();
+    let until = if shows {
+        patience.half().unwrap_or(now)
+    } else {
+        patience.end.min(now + HOLDS)
+    };
+    Ok(few(groups, listed, until, shows, look).await)
 }
 
 /// What `ask` returns, which is asked again if it fails for a moment, as long as there is `patience`.
@@ -353,63 +414,80 @@ where
     asked_again(Some(patience.end), || patience.wait(&ask)).await
 }
 
-/// The processes that count for one of `groups`: those that are in it or in the session of its leader,
-/// and whatever has the ID of the leader now.
+/// The processes that count for one of `groups`: those of the list that are in it or in the session of its
+/// leader, and whatever has the ID of the leader now.
 ///
-/// `list` says only the ID and the group of all that run. Then `look` asks about each one that counts, and
+/// The list says only the ID and the group of all that run. Then `look` asks about those that count, and
 /// about no other. On macOS, the arguments of all processes are what takes seconds while many programs
 /// start, and `ps` reads them for all, also if it is asked about a few at once.
 ///
-/// A process that is in a group and of which the system says nothing is there without its start. It
-/// must not be taken for one that has ended, nor keep anybody from an answer about the other groups.
-async fn few<I, L>(
+/// Each group says [at which to look](Recorded::to_look_at), and they take turns, so that one with
+/// hundreds of processes does not keep the others from their proof. If this `shows` no environments, a
+/// signal follows, for which one proof is enough: nobody looks any longer for a group that has one.
+///
+/// This ends at `until`. A process that was not looked at by then is there without a word, like one of
+/// which the system says nothing.
+async fn few<L>(
     groups: &[Recorded<'_>],
-    list: impl Fn() -> I,
+    listed: Vec<Listed>,
+    until: Instant,
+    shows: bool,
     look: impl Fn(u32) -> L,
-) -> io::Result<Few>
+) -> Vec<Counted>
 where
-    I: Future<Output = io::Result<Vec<Listed>>>,
     L: Future<Output = Option<Looked>> + Send + 'static,
 {
-    let listed = list().await?;
-    // `ps` can fail without a word, but it lists this process if it works.
-    if !listed.iter().any(|it| it.id == std::process::id()) {
-        return Err(io::Error::other("the list of the processes is not whole"));
-    }
-    let is_in_one = |id: u32| { groups.iter() }.any(|it| it.group.reaches(id.cast_signed()));
-    // The groups that it was in, and whether anybody has to look at it.
     let counts = |Listed { id, group }: Listed| {
-        let was_in =
+        let is_in =
             |it: &&Recorded<'_>| it.group.id() == group || it.group.reaches(id.cast_signed());
-        let was_in: Vec<_> = { groups.iter() }
-            .filter(was_in)
-            .map(|it| it.group.id())
-            .collect();
+        let was_in = groups.iter().filter(is_in).map(|it| it.group.id());
+        let was_in: Vec<_> = was_in.collect();
         let leads = groups.iter().any(|it| it.group.id() == id);
-        (leads || !was_in.is_empty()).then_some((id, was_in))
+        (leads || !was_in.is_empty()).then_some(Counted {
+            id,
+            was_in,
+            is_asked: false,
+            looked: None,
+        })
     };
-    let mut counting = listed.into_iter().filter_map(counts);
+    let mut few: Vec<_> = listed.into_iter().filter_map(counts).collect();
+    few.sort_unstable_by_key(|it| it.id);
+    // The turn of each process, and the number of the group for which it is looked at.
+    let mut turns = Vec::new();
+    for (number, group) in groups.iter().enumerate() {
+        let ids = group.to_look_at(&few, shows).into_iter().enumerate();
+        turns.extend(ids.map(|(turn, id)| (turn, id, number)));
+    }
+    turns.sort_unstable();
+    let mut waiting: BTreeSet<usize> = turns.iter().map(|(_, _, number)| *number).collect();
+    let mut turns = turns.into_iter();
     let mut looks = JoinSet::new();
-    let mut few = Few::default();
-    loop {
+    while !waiting.is_empty() {
         while looks.len() < AT_ONCE
-            && let Some((id, was_in)) = counting.next()
+            && let Some((_, id, _)) = turns.find(|(_, _, number)| waiting.contains(number))
         {
+            for counted in few.iter_mut().filter(|it| it.id == id) {
+                counted.is_asked = true;
+            }
             let look = timeout(TO_LOOK_AT_ONE, look(id));
-            looks.spawn(async move { (id, was_in, look.await.ok().flatten()) });
+            looks.spawn(async move { (id, look.await.ok().flatten()) });
         }
-        let Some(looked) = looks.join_next().await else {
+        let Ok(Some(looked)) = timeout_at(until, looks.join_next()).await else {
             break;
         };
-        let (id, was_in, looked) = looked.expect("looking at a process does not panic");
-        match looked {
-            Some(looked) => few.looked.push(looked),
-            None if is_in_one(id) => few.looked.push(Looked::silent(id)),
-            None => few.ended_in.extend(was_in),
+        let (id, looked) = looked.expect("looking at a process does not panic");
+        let counted = few.iter_mut().find(|it| it.id == id);
+        if let (Some(counted), Some(looked)) = (counted, looked) {
+            if !shows {
+                let is_proven = |group: &Recorded<'_>| {
+                    group.is_proven_by(&looked.running) && group.group.reaches(id.cast_signed())
+                };
+                waiting.retain(|number| !is_proven(&groups[*number]));
+            }
+            counted.looked = Some(looked);
         }
     }
-    few.looked.sort_by_key(|looked| looked.running.process.pid);
-    Ok(few)
+    few
 }
 
 /// All processes.

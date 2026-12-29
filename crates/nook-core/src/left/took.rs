@@ -35,15 +35,18 @@ impl Drop for Question {
     }
 }
 
-/// What the log says of a question about `what` that `took` so long, if anything.
+/// What the log says of a question about `what` that `took` so long, if anything. One that was given up
+/// before it was slow says nothing about the system: its answer was not needed anymore, or it began right
+/// before the end.
 fn said(what: &str, took: Duration, is_answered: bool) -> Option<String> {
     let seconds = took.as_secs_f64();
-    if !is_answered {
-        return Some(format!(
-            "gave up after {seconds:.1} s: the system had not said {what}"
-        ));
-    }
-    (took >= SLOW).then(|| format!("the system took {seconds:.1} s to say {what}"))
+    (took >= SLOW).then(|| {
+        if is_answered {
+            format!("the system took {seconds:.1} s to say {what}")
+        } else {
+            format!("gave up after {seconds:.1} s: the system had not said {what}")
+        }
+    })
 }
 
 #[cfg(test)]

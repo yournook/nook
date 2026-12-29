@@ -107,6 +107,7 @@ impl Unproven {
                 owner: &self.owner,
                 mark,
                 proven: &[],
+                asked: &NOT_ASKED,
             })
             .collect();
         let mut all = FOUND.map(|(_, id, proof)| Members {
@@ -258,16 +259,22 @@ async fn nothing_is_asked_after_the_end() {
     }
 }
 
+/// Nobody has looked at a process before.
+static NOT_ASKED: BTreeMap<u32, u32> = BTreeMap::new();
+
 /// The process `id` in a list, in a group that nobody asks for.
 fn alone(id: u32) -> Listed {
     Listed { id, group: 0 }
 }
 
-/// It can have started another one, which the list does not have (#665).
+/// From here on, no process has an ID as high as this.
+const NOBODY: u32 = 2_000_000_000;
+
+/// It can have started another one, which the list does not have (#665). That is so whenever it ends
+/// before the answer is complete, also after a look that said all of it.
 #[tokio::test]
-async fn a_group_is_not_empty_if_its_process_ended_between_the_list_and_the_look() {
-    // No process has an ID as high as these.
-    let groups = [2_000_000_000, 2_000_000_100].map(|id| ProcessGroup::orphan(id).unwrap());
+async fn a_group_is_not_empty_if_its_process_has_ended_since_the_list() {
+    let groups = [NOBODY, NOBODY + 100].map(|id| ProcessGroup::orphan(id).unwrap());
     let nowhere = std::path::Path::new("/nowhere");
     let owner = Owner::new(crate::task_dir::Whose::Trial, nowhere, nowhere, Vec::new());
     let recorded = groups.each_ref().map(|group| Recorded {
@@ -275,63 +282,239 @@ async fn a_group_is_not_empty_if_its_process_ended_between_the_list_and_the_look
         owner: &owner,
         mark: None,
         proven: &[],
+        asked: &NOT_ASKED,
     });
     let ended = Listed {
-        id: 2_000_000_001,
-        group: 2_000_000_000,
+        id: NOBODY + 1,
+        group: NOBODY,
     };
-    let list = async || Ok(vec![alone(std::process::id()), ended]);
-    let look = |_| std::future::ready(None);
+    for is_looked_at in [false, true] {
+        let look = |id| std::future::ready(is_looked_at.then(|| found(id)));
+        let until = Instant::now() + LONG;
 
-    let few = few(&recorded, list, look).await.unwrap();
+        let few = few(&recorded, vec![ended], until, true, look).await;
 
-    let members = recorded.each_ref().map(|group| group.members(&few));
-    assert!(
-        members
-            .iter()
-            .all(|(members, _)| members.processes.is_empty())
-    );
-    let unsaid = members.each_ref().map(|(members, _)| members.is_unsaid);
-    assert_eq!(unsaid, [true, false]);
-    assert_eq!(members.map(|(_, is_whole)| is_whole), [false, true]);
+        assert_eq!(few[0].looked.is_some(), is_looked_at);
+        let members = recorded.each_ref().map(|group| group.members(&few));
+        assert!({ members.iter() }.all(|(members, _)| members.processes.is_empty()));
+        let unsaid = members.each_ref().map(|(members, _)| members.is_unsaid);
+        assert_eq!(unsaid, [true, false], "{is_looked_at}");
+        assert_eq!(members.map(|(_, is_whole)| is_whole), [false, true]);
+    }
 }
 
-/// A signal follows from it, and the group can be another one after a long time.
+/// A process that waits until it is dropped.
+struct Waits(std::process::Child);
+
+impl Waits {
+    /// It leads the group `of`, or is in that one.
+    fn in_group(of: Option<u32>) -> Self {
+        let mut command = std::process::Command::new("cat");
+        command.stdin(std::process::Stdio::piped());
+        command.process_group(of.map_or(0, u32::cast_signed));
+        Self(spawn_blocking(&mut command).unwrap())
+    }
+
+    fn id(&self) -> u32 {
+        self.0.id()
+    }
+}
+
+impl Drop for Waits {
+    fn drop(&mut self) {
+        drop(self.0.stdin.take());
+        let _ = self.0.wait();
+    }
+}
+
+/// The process `id` with its start, as it was known when it was proven.
+fn known(id: u32) -> LeftProcess {
+    LeftProcess {
+        started: Some("then".to_owned()),
+        ..found(id).running.process
+    }
+}
+
+/// The answer that this is still the one that was [`known`].
+fn found_again(id: u32) -> Looked {
+    let mut looked = found(id);
+    looked.running.process = known(id);
+    looked
+}
+
+/// A step with hundreds of processes, such as a build, makes the Mac slow by itself. Neither it nor the
+/// small one beside it may lose its proof because of that (#665).
 #[tokio::test(start_paused = true)]
-async fn an_answer_that_took_too_long_is_none_for_a_signal() {
-    for (depends, took, is_answered) in [(true, 4, true), (true, 6, false), (false, 60, true)] {
-        let answer = async {
-            sleep(Duration::from_secs(took)).await;
-            Ok(7)
+async fn a_large_group_keeps_no_other_one_from_its_proof() {
+    const MANY: u32 = 1000;
+    let small = Waits::in_group(None);
+    let groups = [NOBODY, small.id()].map(|id| ProcessGroup::orphan(id).unwrap());
+    let nowhere = std::path::Path::new("/nowhere");
+    let owner = Owner::new(crate::task_dir::Whose::Trial, nowhere, nowhere, Vec::new());
+    let of_large: Vec<_> = (1..=MANY).map(|number| known(NOBODY + number)).collect();
+    let of_small = [known(small.id())];
+    let recorded = [&of_large[..], &of_small];
+    let recorded: Vec<_> = { groups.iter().zip(recorded) }
+        .map(|(group, proven)| Recorded {
+            group,
+            owner: &owner,
+            mark: None,
+            proven,
+            asked: &NOT_ASKED,
+        })
+        .collect();
+    let large = of_large.iter().map(|it| Listed {
+        id: it.pid,
+        group: NOBODY,
+    });
+    let own = [std::process::id(), small.id()].map(alone);
+    let listed: Vec<_> = large.chain(own).collect();
+    let list = async || Ok(listed.clone());
+    let look = |id| async move {
+        sleep(Duration::from_millis(200)).await;
+        Some(found_again(id))
+    };
+    // Half of the time is left for the question who has a file open.
+    for (shows, left, takes) in [(false, 60, 5), (false, 3, 3), (true, 60, 25), (true, 4, 2)] {
+        let start = Instant::now();
+        let patience = Patience::until(start + Duration::from_secs(left));
+
+        let few = few_in_time(&recorded, &patience, shows, list, look).await;
+
+        let few = few.unwrap();
+        let case = format!("{shows} {left}");
+        let took = start.elapsed();
+        let off = took.abs_diff(Duration::from_secs(takes));
+        assert!(off < Duration::from_secs(1), "{case}: {took:?}");
+        let (members, is_whole) = recorded[1].members(&few);
+        assert_eq!((members.proof, is_whole), (Proof::Proven, true), "{case}");
+        // What nobody has looked at has not ended, and all of it is in the answer.
+        assert_eq!(few.len(), of_large.len() + 1);
+        let looked_at = few.iter().filter(|it| it.looked.is_some()).count();
+        assert!(looked_at > AT_ONCE, "{case}: {looked_at}");
+    }
+}
+
+/// Only the environment of the last one can prove it, and no look has the time for all of them.
+#[tokio::test(start_paused = true)]
+async fn each_process_of_a_large_group_gets_its_turn_in_one_of_the_looks() {
+    let group = ProcessGroup::orphan(NOBODY).unwrap();
+    let nowhere = std::path::Path::new("/nowhere");
+    let owner = Owner::new(crate::task_dir::Whose::Trial, nowhere, nowhere, Vec::new());
+    let ids: Vec<u32> = (1..=100).map(|number| NOBODY + number).collect();
+    let mut asked = BTreeMap::new();
+    // Each look has time for 40, and the last one begins again with those of the first one.
+    for looked_at in [&ids[..40], &ids[40..80], &[&ids[80..], &ids[..20]].concat()] {
+        let recorded = Recorded {
+            group: &group,
+            owner: &owner,
+            mark: None,
+            proven: &[],
+            asked: &asked,
         };
-        let answered = while_it_holds(depends, answer).await;
-        assert_eq!(answered.is_ok(), is_answered, "{depends} {took}");
+        let listed = ids.iter().map(|id| Listed {
+            id: *id,
+            group: NOBODY,
+        });
+        let look = |id| async move {
+            sleep(Duration::from_secs(1)).await;
+            Some(found(id))
+        };
+        let until = Instant::now() + Duration::from_millis(4500);
+
+        let few = few(&[recorded], listed.collect(), until, true, look).await;
+
+        let now: BTreeSet<u32> = { few.iter() }
+            .filter(|it| it.is_asked)
+            .map(|it| it.id)
+            .collect();
+        assert_eq!(now, looked_at.iter().copied().collect());
+        for id in now {
+            *asked.entry(id).or_default() += 1;
+        }
     }
 }
 
+/// One proof is enough, so a signal does not wait for more. The others are still there.
 #[tokio::test(start_paused = true)]
-async fn only_what_shows_the_environments_can_be_an_old_answer() {
-    let list = async || {
-        sleep(Duration::from_secs(6)).await;
-        Ok(vec![alone(std::process::id())])
-    };
-    let look = |_| std::future::ready(None);
-    for shows in [true, false] {
-        let patience = Patience::until(Instant::now() + Duration::from_secs(60));
-        let few = few_in_time(&[], &patience, shows, list, look).await;
-        assert_eq!(few.is_ok(), shows);
+async fn for_a_signal_nobody_looks_at_more_than_one_proof_needs() {
+    let leader = Waits::in_group(None);
+    let [earlier, new] = [(); 2].map(|()| Waits::in_group(Some(leader.id())));
+    let group = ProcessGroup::orphan(leader.id()).unwrap();
+    let nowhere = std::path::Path::new("/nowhere");
+    let owner = Owner::new(crate::task_dir::Whose::Trial, nowhere, nowhere, Vec::new());
+    let ids = [&leader, &earlier, &new].map(Waits::id);
+    let listed = ids.map(|id| Listed {
+        id,
+        group: leader.id(),
+    });
+    // Who was proven before, whether the leader says something, and at whom is looked in which order.
+    for (proven, says, shows, looked_at, proof) in [
+        (&ids[..2], true, false, &ids[..2], Proof::Proven),
+        (&ids[..2], false, false, &ids[..2], Proof::Proven),
+        (&ids[..1], false, false, &ids[..1], Proof::Unknown),
+        // Whatever was not looked at cannot prove it, and nothing says that it ended.
+        (&[], true, false, &ids[..1], Proof::Unknown),
+        (&ids[1..2], true, true, &ids[..], Proof::Proven),
+    ] {
+        let proven: Vec<_> = proven.iter().copied().map(known).collect();
+        let recorded = Recorded {
+            group: &group,
+            owner: &owner,
+            mark: None,
+            proven: &proven,
+            asked: &NOT_ASKED,
+        };
+        let asked = RefCell::new(Vec::new());
+        let look = |id| {
+            asked.borrow_mut().push(id);
+            std::future::ready((says || id != ids[0]).then(|| found_again(id)))
+        };
+        let until = Instant::now() + LONG;
+
+        let few = few(&[recorded], listed.to_vec(), until, shows, look).await;
+
+        let case = format!("{proven:?} {says} {shows}");
+        assert_eq!(*asked.borrow(), looked_at, "{case}");
+        let recorded = Recorded {
+            group: &group,
+            owner: &owner,
+            mark: None,
+            proven: &proven,
+            asked: &NOT_ASKED,
+        };
+        let (members, _) = recorded.members(&few);
+        assert_eq!(members.proof, proof, "{case}");
+        assert_eq!(members.processes.len(), 3, "{case}");
+        assert_eq!(members.asked, looked_at, "{case}");
     }
+
+    // The leader proves it at once, so nobody waits for the other one, which hangs.
+    let proven = [ids[0], ids[1]].map(known);
+    let recorded = Recorded {
+        group: &group,
+        owner: &owner,
+        mark: None,
+        proven: &proven,
+        asked: &NOT_ASKED,
+    };
+    let look = |id| async move {
+        if id != ids[0] {
+            std::future::pending::<()>().await;
+        }
+        Some(found_again(id))
+    };
+    let start = Instant::now();
+    let few = few(&[recorded], listed.to_vec(), start + LONG, false, look).await;
+    assert_eq!(start.elapsed(), Duration::ZERO);
+    assert_eq!(few.iter().filter(|it| it.looked.is_some()).count(), 1);
 }
 
 /// One process that the system says nothing of would take the time of all others (#665).
 #[tokio::test(start_paused = true)]
 async fn a_look_that_hangs_ends_before_the_answer_about_the_others_is_too_old() {
-    let mut leads = [(); 2].map(|()| {
-        let mut command = std::process::Command::new("cat");
-        command.stdin(std::process::Stdio::piped()).process_group(0);
-        spawn_blocking(&mut command).unwrap()
-    });
-    let [hangs, answers] = leads.each_ref().map(std::process::Child::id);
+    let leads = [(); 2].map(|()| Waits::in_group(None));
+    let [hangs, answers] = leads.each_ref().map(Waits::id);
     let groups = [hangs, answers].map(|id| ProcessGroup::orphan(id).unwrap());
     let nowhere = std::path::Path::new("/nowhere");
     let owner = Owner::new(crate::task_dir::Whose::Trial, nowhere, nowhere, Vec::new());
@@ -340,6 +523,7 @@ async fn a_look_that_hangs_ends_before_the_answer_about_the_others_is_too_old() 
         owner: &owner,
         mark: None,
         proven: &[],
+        asked: &NOT_ASKED,
     });
     let list = async || {
         sleep(Duration::from_secs(2)).await;
@@ -365,10 +549,6 @@ async fn a_look_that_hangs_ends_before_the_answer_about_the_others_is_too_old() 
         members.each_ref().map(|(_, is_whole)| *is_whole),
         [false, true]
     );
-    for child in &mut leads {
-        drop(child.stdin.take());
-        child.wait().unwrap();
-    }
 }
 
 /// Reading the arguments of all processes is what is slow on a busy Mac (#665).
@@ -392,33 +572,29 @@ async fn only_a_process_that_counts_is_looked_at_and_one_without_a_word_is_still
         owner: &owner,
         mark: None,
         proven: &[],
+        asked: &NOT_ASKED,
     });
     for says in [true, false] {
         let looked_at = RefCell::new(Vec::new());
-        let list = async || Ok([own, elsewhere.id(), leads.id()].map(alone).to_vec());
+        let listed = [own, elsewhere.id(), leads.id()].map(alone).to_vec();
         let look = |id| {
             looked_at.borrow_mut().push(id);
             std::future::ready(says.then(|| found(id)))
         };
 
-        let few = few(&recorded, list, look).await.unwrap();
+        let few = few(&recorded, listed, Instant::now() + LONG, true, look).await;
 
-        assert_eq!(*looked_at.borrow(), [elsewhere.id(), leads.id()]);
-        // What nobody could say of the first group is none of the second one, which has no process.
-        let are_whole = recorded.each_ref().map(|group| group.members(&few).1);
-        assert_eq!(are_whole, [says, true]);
-        let mut few: Vec<_> = { few.looked.iter() }
-            .map(|it| (it.running.process.pid, &*it.running.process.command))
-            .collect();
-        few.sort_unstable();
-        let mut expected = if says {
-            vec![(leads.id(), "one"), (elsewhere.id(), "one")]
-        } else {
-            // The other one has only the ID of a leader, so it is not said to be in a group.
-            vec![(leads.id(), "")]
-        };
+        let mut expected = [elsewhere.id(), leads.id()];
         expected.sort_unstable();
-        assert_eq!(few, expected);
+        assert_eq!(*looked_at.borrow(), expected);
+        // The other one has only the ID of a leader, so it is in no group, whatever is said of it.
+        let members = recorded.each_ref().map(|group| group.members(&few));
+        let commands = members.each_ref().map(|(members, _)| {
+            let processes = members.processes.iter();
+            processes.map(|it| &*it.command).collect::<Vec<_>>()
+        });
+        assert_eq!(commands, [vec![if says { "one" } else { "" }], vec![]]);
+        assert_eq!(members.map(|(_, is_whole)| is_whole), [says, true]);
     }
     for child in [&mut leads, &mut elsewhere] {
         drop(child.stdin.take());
@@ -428,8 +604,7 @@ async fn only_a_process_that_counts_is_looked_at_and_one_without_a_word_is_still
 
 #[tokio::test(start_paused = true)]
 async fn many_processes_are_looked_at_a_few_at_a_time_and_listed_in_order() {
-    // No process has an ID as high as these.
-    let many: Vec<u32> = (0..20).map(|number| 2_000_000_000 + number).collect();
+    let many: Vec<u32> = (0..20).map(|number| NOBODY + number).collect();
     let groups: Vec<_> = { many.iter() }
         .map(|id| ProcessGroup::orphan(*id).unwrap())
         .collect();
@@ -441,28 +616,28 @@ async fn many_processes_are_looked_at_a_few_at_a_time_and_listed_in_order() {
             owner: &owner,
             mark: None,
             proven: &[],
+            asked: &NOT_ASKED,
         })
         .collect();
-    let listed = [&[std::process::id()], &*many].concat();
-    let list = async || Ok(listed.iter().copied().map(alone).collect());
+    let listed = many.iter().rev().copied().map(alone).collect();
     let (at_once, most) = (Arc::new(AtomicUsize::new(0)), Arc::new(AtomicUsize::new(0)));
     let look = |id: u32| {
         let (at_once, most) = (at_once.clone(), most.clone());
         async move {
             most.fetch_max(at_once.fetch_add(1, Ordering::SeqCst) + 1, Ordering::SeqCst);
             // The first ones take longest.
-            sleep(Duration::from_millis((2_000_000_100 - id).into())).await;
+            sleep(Duration::from_millis((NOBODY + 100 - id).into())).await;
             at_once.fetch_sub(1, Ordering::SeqCst);
             Some(found(id))
         }
     };
 
-    let few = few(&recorded, list, look).await.unwrap();
+    let few = few(&recorded, listed, Instant::now() + LONG, true, look).await;
 
-    let few: Vec<_> = { few.looked.iter() }
-        .map(|it| it.running.process.pid)
-        .collect();
-    assert_eq!(few, many);
+    let looked = few.iter().map(|it| it.looked.as_ref().unwrap());
+    let looked: Vec<_> = looked.map(|it| it.running.process.pid).collect();
+    assert_eq!(looked, many);
+    assert!(few.iter().map(|it| it.id).eq(many));
     assert_eq!(most.load(Ordering::SeqCst), AT_ONCE);
 }
 
@@ -548,11 +723,11 @@ async fn the_processes_are_listed_again_if_that_failed_for_a_moment() {
                 })
             };
             let look = |id| std::future::ready(Some(found(id)));
-            let listed = in_time(&patience, || few(&[], list, look)).await;
+            let listed = few_in_time(&[], &patience, true, list, look).await;
 
             if failures < ASK_LIMIT {
                 let few = listed.expect("it is answered");
-                assert!(few.looked.is_empty(), "nothing of it counts");
+                assert!(few.is_empty(), "nothing of it counts");
                 assert_eq!(asked.get(), failures + 1);
             } else {
                 assert!(listed.is_err());

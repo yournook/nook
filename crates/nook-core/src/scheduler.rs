@@ -657,7 +657,15 @@ impl Scheduler {
                 let mut store = this.open_store(&project)?;
                 let task = store.task(id)?;
                 // The reason of the store says nothing about an agent that had ended before.
-                record_kept_end(&this.0.nook, &project, &git_dir, &mut store, &task)
+                let environment = &this.0.environment;
+                record_kept_end(
+                    &this.0.nook,
+                    &project,
+                    &git_dir,
+                    &mut store,
+                    &task,
+                    environment,
+                )
             }
         });
         if recorded.await? {

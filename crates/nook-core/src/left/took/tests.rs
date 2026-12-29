@@ -11,10 +11,11 @@ fn only_a_slow_answer_and_one_that_never_came_are_told() {
         (ms(999), true, None),
         (ms(1000), true, Some("the system took 1.0 s to say this")),
         (ms(2340), true, Some("the system took 2.3 s to say this")),
+        (ms(999), false, None),
         (
-            ms(0),
+            ms(1000),
             false,
-            Some("gave up after 0.0 s: the system had not said this"),
+            Some("gave up after 1.0 s: the system had not said this"),
         ),
         (
             ms(5120),

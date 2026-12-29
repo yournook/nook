@@ -27,6 +27,7 @@ use tokio::time::{Instant, sleep};
 use super::groups::{self, Group};
 use super::settle;
 use crate::Error;
+use crate::environment::Environment;
 use crate::paths::NookDir;
 use crate::project::ProjectName;
 use crate::reach::compare::LIMIT_IF_STOPPED;
@@ -154,12 +155,22 @@ impl OpenTask {
     /// Records what becomes of the task, as [`left`](super::left) says, and returns it as it is then. If
     /// it is still Verifying, its checks are to run again.
     ///
+    /// The daemon serves its clients by now, and a person can pull. So the remote is asked with
+    /// `environment` whether a branch that moved was only pulled, as after each step. That can take a
+    /// while, so no lock may be held.
+    ///
     /// # Errors
     ///
     /// Fails if that cannot be recorded. The task is as it was then, and this can be done again.
-    pub(crate) fn settle(&self, nook: &NookDir, store: &mut EventStore) -> Result<Task, Error> {
+    pub(crate) fn settle(
+        &self,
+        nook: &NookDir,
+        store: &mut EventStore,
+        environment: &Environment,
+    ) -> Result<Task, Error> {
         // Its own, because nobody waits for the start of the daemon anymore.
-        settle(nook, self, store, &Cell::new(LIMIT_IF_STOPPED), true)
+        let patience = Cell::new(LIMIT_IF_STOPPED);
+        settle(nook, self, store, &patience, Some(environment))
     }
 }
 

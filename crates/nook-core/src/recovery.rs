@@ -29,6 +29,7 @@ use tokio::runtime::Handle;
 
 use crate::Error;
 use crate::during;
+use crate::environment::Environment;
 use crate::error::describe;
 use crate::event::ProcessGroupStarted;
 use crate::paths::NookDir;
@@ -43,7 +44,6 @@ use crate::task_log::{self, Step};
 use crate::trial;
 
 use groups::Group;
-use kept::Kept;
 use left::Left;
 use unsaid::{OpenTask, Unsaid};
 
@@ -250,7 +250,7 @@ async fn recover_with(
         }
         for found in settling {
             let id = found.task.id;
-            match settle(nook, &found, &mut store, &patience, false) {
+            match settle(nook, &found, &mut store, &patience, None) {
                 Ok(now) if now.state == TaskState::Verifying => {
                     to_check.push((project.clone(), id));
                 }
@@ -268,8 +268,10 @@ async fn recover_with(
 }
 
 /// Records in `store` what becomes of the active task that was `found`, after what may still run of it
-/// is recorded, and returns it as it is then. For the last two, see [`Left::patience`] and
-/// [`Left::is_repeated`].
+/// is recorded, and returns it as it is then. For `patience`, see [`Left::patience`].
+///
+/// A daemon that starts has no time to ask the remote, and does not try again after an error of the store.
+/// A later caller does both, and gives the environment that it `asks_with`.
 ///
 /// # Errors
 ///
@@ -279,7 +281,7 @@ fn settle(
     found: &OpenTask,
     store: &mut EventStore,
     patience: &Cell<Duration>,
-    is_repeated: bool,
+    asks_with: Option<&Environment>,
 ) -> Result<Task, Error> {
     let OpenTask {
         project,
@@ -296,8 +298,9 @@ fn settle(
         task,
         agent_may_run: still_runs.is_some(),
         still_runs,
-        is_repeated,
+        is_repeated: asks_with.is_some(),
         patience,
+        asks_with,
     };
     let now = left.settle(store)?;
     remove_git_files(nook, project, task.id);
@@ -337,6 +340,8 @@ fn remove_git_files(nook: &NookDir, project: &ProjectName, id: TaskId) {
 ///
 /// A step that succeeded is left to the caller, because nothing went on after it.
 ///
+/// Unlike the next daemon, this asks the remote with `environment` whether a branch was only pulled.
+///
 /// This has to be called where [`ensure_over`] can be.
 ///
 /// # Errors
@@ -348,16 +353,17 @@ pub(crate) fn record_kept_end(
     git_dir: &Path,
     store: &mut EventStore,
     task: &Task,
+    environment: &Environment,
 ) -> Result<bool, Error> {
-    let Kept { ended, others, .. } = store.kept(task.id)?;
-    let Some(ended) = ended.filter(|ended| ended.to != TaskState::Verifying) else {
+    let Some(ended) =
+        { store.kept(task.id)?.ended }.filter(|ended| ended.to != TaskState::Verifying)
+    else {
         return Ok(false);
     };
     // The comparison can take a while, and the next daemon has to know it if this one stops then.
     // While nothing can be written, it would be made for nothing.
     store.try_keep_end(task.id, &ended)?;
-    let agent_may_run =
-        !others.is_empty() && ensure_over(task, store.history(task.id)?.process_group).is_err();
+    let agent_may_run = ensure_over(task, store.history(task.id)?.process_group).is_err();
     let left = Left {
         nook,
         project,
@@ -368,6 +374,7 @@ pub(crate) fn record_kept_end(
         agent_may_run,
         is_repeated: true,
         patience: &Cell::new(LIMIT_IF_STOPPED),
+        asks_with: Some(environment),
     };
     left.settle(store)?;
     Ok(true)
@@ -385,6 +392,9 @@ pub(crate) fn record_kept_end(
 ///
 /// Fails if a process of it may still run. That can be over later.
 pub(crate) fn ensure_over(task: &Task, started: Option<ProcessGroupStarted>) -> Result<(), Error> {
+    if started.is_none() {
+        return Ok(());
+    }
     let boot = boot_id().ok();
     let whose = Whose::Task(task.id);
     let mut groups = groups_of(task, Step::Agent, started, whose, boot.as_deref());

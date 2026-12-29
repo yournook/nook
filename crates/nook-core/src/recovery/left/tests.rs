@@ -1,4 +1,5 @@
 mod others;
+mod pulled;
 
 use std::cell::Cell;
 use std::fs;
@@ -6,7 +7,7 @@ use std::os::unix::fs::symlink;
 use std::path::PathBuf;
 use std::time::Duration;
 
-use nook_test_support::{TempHome, TestRepo, git};
+use nook_test_support::{TempHome, TestRepo, git, system_path};
 
 use super::{Left, MAX_RESTARTS};
 use crate::Error;
@@ -188,6 +189,7 @@ impl Fixture {
             agent_may_run: still_runs.is_some(),
             is_repeated: false,
             patience: &self.patience,
+            asks_with: None,
         };
         let settled = left.settle(&mut self.store).unwrap();
         assert_eq!(settled, self.task());
@@ -202,7 +204,15 @@ impl Fixture {
     /// The daemon in which the end could not be recorded tries that again.
     fn record_kept(&mut self) -> Result<bool, Error> {
         let (task, git_dir) = (self.task(), self.repo.path().join(".git"));
-        record_kept_end(&self.nook, &self.project, &git_dir, &mut self.store, &task)
+        let environment = [("PATH", system_path())].into_iter().collect();
+        record_kept_end(
+            &self.nook,
+            &self.project,
+            &git_dir,
+            &mut self.store,
+            &task,
+            &environment,
+        )
     }
 }
 

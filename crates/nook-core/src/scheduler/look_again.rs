@@ -116,8 +116,10 @@ impl Scheduler {
         }
         loop {
             let open = Arc::clone(&open);
-            let settle =
-                move |this: &Self| open.settle(&this.0.nook, &mut this.open_store(&open.project)?);
+            let settle = move |this: &Self| {
+                let mut store = this.open_store(&open.project)?;
+                open.settle(&this.0.nook, &mut store, &this.0.environment)
+            };
             let task = self.until_store_works(id, FAILURE, settle).await?;
             if task.state != TaskState::Verifying {
                 return Ok(false);

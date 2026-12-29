@@ -474,16 +474,13 @@ async fn a_group_whose_processes_end_before_the_look_is_not_gone() {
     };
     let of = (app.id, Step::Agent);
     let job = super::Group::new(of, nobody, Whose::Task(app.id), &app.worktree()).unwrap();
-    for (mut group, empty_lists) in [(made_up(&app, &running), 2), (job, 1)] {
+    for mut group in [made_up(&app, &running), job] {
         for found in [ended(), ended(), Members::default(), ended()] {
-            if empty_lists == 1 && !found.is_unsaid {
-                continue;
-            }
             assert!(!take(&mut [&mut group], Ok(vec![found])));
             assert!(group.is_open());
         }
-        for number in 1..=empty_lists {
-            let is_last = number == empty_lists;
+        // One empty list is no proof either, for the job can have ended before anybody asked for its session.
+        for is_last in [false, true] {
             let is_known = take(&mut [&mut group], Ok(vec![Members::default()]));
             assert_eq!((is_known, group.may_run()), (is_last, !is_last));
         }
@@ -559,6 +556,103 @@ async fn the_start_that_is_known_of_a_process_stays_if_the_system_says_nothing_o
 
     let job = &group.left.unwrap()[1];
     assert_eq!(job.started.as_deref(), Some("then"));
+}
+
+/// The group has ended, and a job of a person has its ID by now. `ps` says nothing of its leader, which has
+/// the ID of the one that proved the group, and everything of another process of it (#665).
+#[tokio::test]
+async fn an_answer_that_proves_nothing_adds_nothing_to_what_does() {
+    let mut app = App::new();
+    let running = Group::in_dir(&app.worktree());
+    let mut group = made_up(&app, &running);
+    let leader = there(&running, Proof::Proven).processes.remove(0);
+    let other = LeftProcess {
+        pid: leader.pid + 1,
+        command: "job of a person".to_owned(),
+        started: Some("now".to_owned()),
+    };
+    let silent = LeftProcess {
+        command: String::new(),
+        started: None,
+        ..leader.clone()
+    };
+    let unproven = |processes: &[&LeftProcess]| Members {
+        processes: processes.iter().copied().cloned().collect(),
+        ..Members::default()
+    };
+    // What a look says of the group, and what it was given that can prove it.
+    let mut looks = async |found: Members, expected: &[&LeftProcess]| {
+        let found = Cell::new(Some(found));
+        let ask = async |groups: &[Recorded<'_>], _: &Patience| {
+            assert!(groups[0].proven.iter().eq(expected.iter().copied()));
+            Ok(found.take().into_iter().collect())
+        };
+        let patience = Patience::until(Instant::now() + LONG);
+        look(ask, &mut [&mut group], &patience).await;
+        (group.proof, group.now, group.clone())
+    };
+
+    looks(there(&running, Proof::Proven), &[]).await;
+    let (proof, now, waits) = looks(unproven(&[&silent, &other]), &[&leader]).await;
+    assert_eq!((proof, now), (Proof::Proven, Proof::Unknown));
+    // If the time ends here, only the one that was proven is recorded as one of the task.
+    waits.record(&mut app.store).unwrap();
+    let unknown = LeftProcess {
+        started: None,
+        ..other.clone()
+    };
+    assert_eq!(app.all_left()[0].processes, [leader.clone(), unknown]);
+
+    // Its leader has ended, so nothing is left that was proven.
+    let (proof, now, lost) = looks(unproven(&[&other]), &[&leader]).await;
+    assert_eq!((proof, now), (Proof::Unknown, Proof::Unknown));
+    lost.record(&mut app.store).unwrap();
+    assert_eq!(app.all_left()[1].processes[0].started, None);
+    let (proof, ..) = looks(unproven(&[&silent, &other]), &[]).await;
+    assert_eq!(proof, Proof::Unknown, "its start was only known before");
+}
+
+/// So that the next look can begin with the others, if there was not enough time for all.
+#[tokio::test]
+async fn it_is_known_how_often_somebody_has_looked_at_each_process() {
+    let app = App::new();
+    let running = Group::in_dir(&app.worktree());
+    let mut group = made_up(&app, &running);
+    let patience = Patience::until(Instant::now() + LONG);
+    for (known, asked) in [
+        (vec![], vec![7, 8]),
+        (vec![(7, 1), (8, 1)], vec![8]),
+        (vec![(7, 1), (8, 2)], vec![]),
+    ] {
+        let ask = async |groups: &[Recorded<'_>], _: &Patience| {
+            assert_eq!(*groups[0].asked, known.iter().copied().collect());
+            Ok(vec![Members {
+                asked: asked.clone(),
+                ..there(&running, Proof::Unknown)
+            }])
+        };
+        assert!(look(ask, &mut [&mut group], &patience).await);
+    }
+}
+
+/// Before a signal, nobody looks at most of the processes. A person still has to see later what they are.
+#[tokio::test]
+async fn what_a_process_is_stays_known_if_nobody_looks_at_it_again() {
+    let mut app = App::new();
+    let running = Group::in_dir(&app.worktree());
+    for (proof, started) in [(Proof::Proven, Some(long_ago())), (Proof::Unknown, None)] {
+        let mut group = made_up(&app, &running);
+        take(&mut [&mut group], Ok(vec![there(&running, proof)]));
+        let mut silent = there(&running, proof);
+        silent.processes[0].command.clear();
+        silent.processes[0].started = None;
+
+        take(&mut [&mut group], Ok(vec![silent]));
+
+        group.record(&mut app.store).unwrap();
+        let recorded = app.all_left().pop().unwrap().processes.remove(0);
+        assert_eq!((&*recorded.command, recorded.started), ("perl", started));
+    }
 }
 
 /// Of the process that proves the second one, `ps` says nothing in any list.

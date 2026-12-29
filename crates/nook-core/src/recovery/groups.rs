@@ -33,6 +33,7 @@
 #[cfg(test)]
 pub(super) mod tests;
 
+use std::collections::BTreeMap;
 use std::io;
 use std::path::Path;
 use std::time::Duration;
@@ -45,7 +46,7 @@ use crate::Error;
 use crate::error::describe;
 use crate::event::{LeftProcess, ProcessesLeft};
 use crate::left::group::{Members, Patience, Proof, Recorded, members_now, members_of};
-use crate::left::stop::Owner;
+use crate::left::stop::{Owner, is_same};
 use crate::start_time::ToStop;
 use crate::store::EventStore;
 use crate::supervisor::{ProcessGroup, wait_until_gone};
@@ -71,8 +72,15 @@ pub(super) struct Group {
     owner: Owner,
     /// The other thing that proves it, see [`Leader::mark`].
     mark: Option<String>,
-    /// What the last look that worked has proved.
+    /// What the last look that worked has proved. It stays Proven if the system said nothing of a process
+    /// that can prove it again.
     proof: Proof,
+    /// What was in it when it was proven, each with its start. While one of them is in the group, it is
+    /// still the same. Empty unless `proof` is Proven. What may run is [`left`](Self::left), which can
+    /// have others.
+    proven: Vec<LeftProcess>,
+    /// How often somebody has looked at each of its processes, see [`Recorded::asked`].
+    asked: BTreeMap<u32, u32>,
     /// What the last look has proved, whether it worked or not. A signal follows only from this. It is
     /// of this group alone, so one that nobody can say anything of holds up no other one.
     now: Proof,
@@ -110,6 +118,8 @@ impl Group {
             owner: Owner::new(whose, worktree, worktree, vec![leader]),
             mark,
             proof: Proof::Unknown,
+            proven: Vec::new(),
+            asked: BTreeMap::new(),
             now: Proof::Unknown,
             is_missed: false,
             is_told: false,
@@ -145,35 +155,69 @@ impl Group {
         may_run.then(|| format!("its process group {} may still run", self.orphan.id()))
     }
 
-    /// Gives each of the `processes` of which the system said nothing this time the start that is known
-    /// of it. Returns whether there was one. If another process has the ID by now, its start tells later.
-    fn keep_starts(&self, processes: &mut [LeftProcess]) -> bool {
-        let mut is_kept = false;
+    /// Takes in what the answer that `found` processes in it says about the proof.
+    ///
+    /// Only an answer that proves the group adds to [`proven`](Self::proven). One that does not can be about
+    /// another group that has the ID by now. It leaves the proof as it was if the system said nothing of a
+    /// process that can give it again, and takes it away if not.
+    fn heed_proof(&mut self, found: &Members) {
+        let is_silent = |known: &LeftProcess| {
+            let mut found = found.processes.iter();
+            found.any(|it| it.pid == known.pid && it.started.is_none())
+        };
+        if found.proof == Proof::Proven {
+            self.proven.retain(is_silent);
+            let said = { found.processes.iter() }.filter(|it| it.started.is_some());
+            self.proven.extend(said.cloned());
+        } else if !self.proven.iter().any(is_silent) {
+            self.proven.clear();
+        } else {
+            return;
+        }
+        self.proof = found.proof;
+    }
+
+    /// The `processes` that were found, each of which the system said nothing this time as it was known
+    /// before. Another one can have its ID by now, so that says nothing about the proof.
+    fn with_what_was_known(&self, mut processes: Vec<LeftProcess>) -> Vec<LeftProcess> {
         for process in processes.iter_mut().filter(|it| it.started.is_none()) {
-            let known = { self.left.iter().flatten() }.find(|known| known.pid == process.pid);
-            if let Some(known) = known.filter(|known| known.started.is_some()) {
+            let mut known = self.proven.iter().chain(self.left.iter().flatten());
+            if let Some(known) = known.find(|known| known.pid == process.pid) {
                 *process = known.clone();
-                is_kept = true;
             }
         }
-        is_kept
+        processes
+    }
+
+    /// Nothing of the group is left.
+    fn is_over(&mut self) {
+        (self.proof, self.left) = (Proof::Gone, None);
+        self.proven.clear();
+    }
+
+    /// Whether nothing is left of it, as far as that can be said without a list. Only lists show the other
+    /// groups of the session that an agent on a terminal had.
+    fn has_ended_for_certain(&self) -> bool {
+        self.orphan.is_gone() && !matches!(self.step, Step::Agent)
     }
 
     /// Drops what has ended for certain, without a list of the processes. The proof stays, and so do
-    /// the processes that are still where they were.
+    /// the processes whose IDs are still there.
     fn forget_what_ended(&mut self) {
         if self.proof == Proof::Gone {
             return;
         }
         let mut known = self.left.take().unwrap_or_default();
         known.retain(|process| self.orphan.reaches(process.pid.cast_signed()));
-        // Only a list shows the other groups of the session that an agent on a terminal had.
-        let may_run =
-            !known.is_empty() || !self.orphan.is_gone() || matches!(self.step, Step::Agent);
+        let may_run = !known.is_empty() || !self.has_ended_for_certain();
         self.left = may_run.then_some(known);
     }
 
     /// Records in `store` what may still run of the group, if something may.
+    ///
+    /// Only what an answer that proved the group had in it is recorded with its start, by which a later
+    /// daemon takes it for the task. If the system said nothing of such a process since, another one can
+    /// have its ID. That one has another start, so nobody takes it for this one.
     ///
     /// # Errors
     ///
@@ -184,8 +228,8 @@ impl Group {
             return Ok(());
         };
         let is_proven = self.proof == Proof::Proven;
-        if !is_proven {
-            for process in &mut processes {
+        for process in &mut processes {
+            if !self.proven.iter().any(|proven| is_same(proven, process)) {
                 process.started = None;
             }
         }
@@ -373,10 +417,8 @@ async fn look(
         group: &it.orphan,
         owner: &it.owner,
         mark: it.mark.as_deref(),
-        proven: match &it.left {
-            Some(left) if it.proof == Proof::Proven => left,
-            _ => &[],
-        },
+        proven: &it.proven,
+        asked: &it.asked,
     });
     let recorded: Vec<_> = recorded.collect();
     let found = ask(&recorded, patience).await;
@@ -404,29 +446,29 @@ fn take(groups: &mut [&mut Group], found: io::Result<Vec<Members>>) -> bool {
     let mut is_known = true;
     for (it, found) in groups.iter_mut().zip(found) {
         it.now = Proof::Unknown;
+        for id in &found.asked {
+            *it.asked.entry(*id).or_default() += 1;
+        }
         if [it.proof, found.proof].contains(&Proof::Gone) {
-            (it.proof, it.left) = (Proof::Gone, None);
+            it.is_over();
         } else if !found.processes.is_empty() {
-            let mut processes = found.processes;
-            // The next answer can prove it again with a start that is only missing in this one.
-            let stays = it.keep_starts(&mut processes)
-                && (it.proof, found.proof) == (Proof::Proven, Proof::Unknown);
             it.now = found.proof;
-            if !stays {
-                it.proof = found.proof;
-            }
+            it.heed_proof(&found);
+            // The next answer can prove it again with a start that is only missing in this one.
+            let waits = it.proof != found.proof;
             // A list says less than all, so it changes nothing about that, unless it proves the group.
             it.is_said = it.proof != Proof::Proven && (it.is_said || found.is_all_said);
-            it.left = Some(processes);
+            it.left = Some(it.with_what_was_known(found.processes));
             it.is_missed = false;
-            if found.is_unsaid || stays {
+            if found.is_unsaid || waits {
                 is_known = false;
             }
-        } else if !found.is_unsaid && (it.is_missed || it.orphan.is_gone()) {
-            (it.proof, it.left) = (Proof::Gone, None);
+        } else if !found.is_unsaid && (it.is_missed || it.has_ended_for_certain()) {
+            it.is_over();
         } else {
             // Either what is there has exited and nobody has asked for its end, or it started after the
-            // list was made, and what started it has ended. Only the latter is in the next list. If one
+            // list was made, and what started it has ended. Only the latter is in the next list. The first
+            // list can also have one that was gone before anybody could ask for its session. If one
             // was in this list and ended before anybody looked at it, the next one can miss it too.
             it.is_missed = !found.is_unsaid;
             it.forget_what_ended();

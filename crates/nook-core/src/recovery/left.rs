@@ -26,6 +26,7 @@ use crate::Error;
 use crate::branch::ensure_at;
 use crate::config::Failure;
 use crate::earlier::event::Update;
+use crate::environment::Environment;
 use crate::error::describe;
 use crate::event::{HeardOfRefs, RefsChanged, RefsRead, StateChanged};
 use crate::paths::NookDir;
@@ -58,7 +59,8 @@ pub(super) struct Left<'a> {
     pub(super) task: &'a Task,
     /// That a process of it may still run, if so. No other run may start then.
     pub(super) still_runs: Option<String>,
-    /// Whether that may be so of its agent. It can still change the clones of other projects then.
+    /// Whether that may be so of its agent. It can still change the clones of other projects then, and
+    /// where the remote is.
     pub(super) agent_may_run: bool,
     /// Whether the caller settles it again after an error of the store, which can be over soon.
     /// Otherwise such an error counts as one of the comparison, so that the task ends.
@@ -67,6 +69,9 @@ pub(super) struct Left<'a> {
     /// daemon share it, because somebody waits for that, and one disk that does not answer can hold
     /// up each of them.
     pub(super) patience: &'a Cell<Duration>,
+    /// The environment with which the remote is asked whether a branch that moved was only pulled.
+    /// `None` if a daemon starts, which would wait for the answer.
+    pub(super) asks_with: Option<&'a Environment>,
 }
 
 impl Left<'_> {
@@ -212,6 +217,8 @@ impl Left<'_> {
     /// are expected to change their branches. Returns the task, which is an Error if it was
     /// Verifying and a changed setting stops it.
     ///
+    /// This can [ask the remote](Self::asks_with), and holds no lock meanwhile.
+    ///
     /// # Errors
     ///
     /// Fails if not everything could be compared. What could be is recorded all the same.
@@ -229,17 +236,31 @@ impl Left<'_> {
         let git = self.reopen();
         let lock = self.nook.project_lock(project);
         let changes = snapshot.changes(store, &lock, self.git_dir, git.as_ref().ok())?;
-        // The remote is not asked, because the daemon would start only after it has answered. What
-        // it said in this run before still holds.
+        // What the remote said in this run before still holds.
         let run = store.history(id)?.runs.pop().expect("there is a run");
         let known = run.ref_changes.iter().flat_map(|changed| &changed.pulled);
-        let (pulled, changes) =
+        let (pulled, changes): (Vec<_>, _) =
             { changes.into_iter() }.partition(|change| known.clone().any(|it| it == change));
-        let found = RefsChanged {
-            changes,
-            pulled,
-            heard: HeardOfRefs::Nothing,
+        // Nobody knows anymore what the agent told.
+        let heard = HeardOfRefs::Nothing;
+        // If nobody knows whether a setting changed, the remote can be another repository, and what still
+        // runs can change that at any moment.
+        let can_trust = git.is_ok() && !self.agent_may_run;
+        let mut found = match self.asks_with {
+            // As in a run that goes on, for a person can pull while the daemon serves them.
+            Some(environment) if can_trust && !changes.is_empty() => {
+                // Or the remote would be asked again and again while nothing can be recorded.
+                store.ensure_writable(id)?;
+                snapshot.sort_out(changes, heard, self.git_dir, environment)
+            }
+            _ => RefsChanged {
+                changes,
+                pulled: Vec::new(),
+                heard,
+            },
         };
+        found.pulled.extend(pulled);
+        found.pulled.sort_by(|a, b| a.name.cmp(&b.name));
         let task = refs::record(store, self.task.clone(), found)?;
         git.map(|_| task)
     }

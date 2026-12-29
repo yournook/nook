@@ -324,7 +324,8 @@ async fn look_again(app: &App, unsaid: Unsaid) -> Vec<TaskState> {
         for number in 0..open.groups() {
             open.record_left(number, &mut store).unwrap();
         }
-        states.push(open.settle(&app.nook, &mut store).unwrap().state);
+        let settled = open.settle(&app.nook, &mut store, &Environment::default());
+        states.push(settled.unwrap().state);
     }
     states
 }
@@ -487,7 +488,10 @@ async fn a_task_of_which_nobody_can_say_anything_ends_with_what_may_still_run() 
 
     let open = settled.borrow_mut().remove(0);
     open.record_left(0, &mut app.store).unwrap();
-    let ended = open.settle(&app.nook, &mut app.store).unwrap();
+    let environment = Environment::default();
+    let ended = open
+        .settle(&app.nook, &mut app.store, &environment)
+        .unwrap();
 
     assert_eq!(ended.state, Errored);
     assert!(ended.reason.contains("may still run"), "{}", ended.reason);

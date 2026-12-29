@@ -5,7 +5,7 @@
 use std::fs;
 use std::time::{Duration, SystemTime};
 
-use nook_test_support::{TempHome, system_path, wait_until, wait_until_exists};
+use nook_test_support::{FakeGitHub, TempHome, system_path, wait_until, wait_until_exists};
 use tokio::task::spawn_blocking;
 
 use super::*;
@@ -111,6 +111,36 @@ async fn checks_run_again_by_themselves_once_it_is_known_that_nothing_runs() {
     assert_eq!(began_again(&app).await, [why]);
     // Nothing of the look is left that would count as a task.
     until("nothing is active", || app.scheduler.active_tasks() == 0).await;
+}
+
+/// The daemon serves its clients meanwhile, and a person goes on with their work.
+#[tokio::test]
+async fn a_task_passes_although_a_person_pulled_before_the_next_look() {
+    let home = TempHome::new();
+    let toml = nook_toml(home.path(), "true", "60s") + "[pull_request]\nauto = false\n";
+    let github = FakeGitHub::new(home.path());
+    let mut app = app_in(home, &toml);
+    github.be_origin_of(&app.repo);
+    let ssh = app.home.path().join("github/bin/ssh");
+    for (name, value) in [
+        ("core.sshCommand", ssh.to_str().unwrap()),
+        ("ssh.variant", "simple"),
+    ] {
+        app.repo.git(&["config", name, value]);
+    }
+    let id = app.request().await;
+    kill_during_slow(&app, id).await;
+    fs::write(app.home.path().join("go"), "now").unwrap();
+    let look = restart_without_an_answer(&mut app).await;
+    app.repo.write("new", "theirs\n").commit("what others did");
+    let remote = github.repository();
+    app.repo
+        .git(&["push", "-q", remote.to_str().unwrap(), "main"]);
+
+    tokio::spawn(look);
+
+    let ended = app.end(id).await;
+    assert_eq!(ended.state, TaskState::Passed, "{}", ended.reason);
 }
 
 #[tokio::test]

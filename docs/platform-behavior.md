@@ -1179,10 +1179,21 @@ happen.
 session of the leader of a recorded group. Only for those in the group or the session, and for whatever has the ID of a leader now, `ps` is asked for the start, the arguments, and the
 environment, one process at a time and 8 beside each other. With several IDs, `ps` reads the arguments of all processes and picks afterwards.
 Nothing is lost by this: a process that left the group but not the session is found by its session, and an ID that was given out again by
-the start of the process that has it. If a process is there and `ps` says nothing of it, Nook does not take it for one that has ended. If one ends between the list and the question,
-it can have started another one, so the group does not count as empty, and Nook lists again. A signal follows only from answers
-that took no longer than 5 seconds. After 2 seconds without an answer about one process, Nook goes on without it. So a group of which
-nobody can say anything does not keep the others from being stopped.
+the start of the process that has it.
+
+**No answer is not an end.** If a process is there and `ps` says nothing of it, or nobody has looked at it in time, it counts as
+running. If one ends after the list, also after `ps` has said all of it, it can have started another one. So the group does not count as
+empty then, and Nook lists again. Of an agent, whose jobs can have groups of their own, it takes two empty lists.
+
+**No group waits long for another one.** A build can have hundreds of processes, and at 0.2 seconds each, 8 at a time, a look at 250 of
+them takes more than 6 seconds. So the groups take turns. For each, Nook first looks at what can prove it: its leader, and then what was
+in it when it was proven before. Before a signal, it looks at nothing else, and stops as soon as each group has its proof. After 2
+seconds without an answer about one process, Nook goes on without it. What was said when the time is over counts, and the rest counts as
+not said. The next look begins with the processes at which Nook has looked least often. The proof for a signal is never older than 5 seconds.
+
+**Only an answer that proves the group adds to what can prove it later.** If `ps` says nothing of a process that proved the group, Nook
+still knows its start and asks again. What else is in the group then gets no signal because of that, and is recorded without its start, so
+that nobody takes it for a process of the task.
 
 **If the answer still does not come during the start of the daemon,** the daemon opens its socket and looks again by itself, at once and
 then 5 seconds after each look. A look may take 10 seconds to ask, and 20 with the signals. This ends once everything is said, and after 5 minutes
@@ -1191,6 +1202,9 @@ at the latest. If everything was said at the start and what was proven has ended
 - **An active task stays active until then.** Nothing is recorded for it, so a daemon that is killed meanwhile leaves the next one what it
   found itself. The task keeps its slot, and you can stop it. Then it becomes [what it would have become at the
   start](resume.md#after-the-daemon-stopped-unexpectedly), and a retry starts by itself. After 5 minutes without an answer, a person has to look.
+- **You can pull meanwhile.** The daemon serves you already, so it asks the remote [whether a branch that moved was only
+  pulled](security-model.md#what-nook-protects), as after each step. It does not ask if the worktree cannot be opened, so that nobody knows whether a setting changed, or if
+  something of the task may still run. Then a person has to look. A daemon that starts does not ask, because you would wait for the answer.
 - **A teardown and the trial of a project** are recorded at the start as something that may still run, because their files can go
   at any moment. If they are proven later, they are stopped. The record stays, and so do the temporary files until the computer starts again.
   Without the start of its leader, such a group is not looked at again: the environment of the task would also fit its next step.
@@ -1205,7 +1219,7 @@ at the latest. If everything was said at the start and what was proven has ended
 **Before Nook starts an agent by itself,** it asks in the same way for up to 5 seconds. If there is no answer, the start waits, and Nook tries
 again at least once a minute for as long as the start is planned.
 
-**The log of the daemon** says how long each of these questions took if it took longer than a second or was given up.
+**The log of the daemon** says how long each of these questions took if that was a second or more, and whether it was given up then.
 
 ## 23. Measuring a worktree
 

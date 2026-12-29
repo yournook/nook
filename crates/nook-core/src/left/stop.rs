@@ -118,7 +118,7 @@ async fn working_in(dir: &Path) -> io::Result<Vec<u32>> {
 
 /// Whether both are the same process, and not another one that got its ID later. The command
 /// does not count, because a process can change it.
-pub(super) fn is_same(one: &LeftProcess, other: &LeftProcess) -> bool {
+pub(crate) fn is_same(one: &LeftProcess, other: &LeftProcess) -> bool {
     one.pid == other.pid && one.started.is_some() && one.started == other.started
 }
 

@@ -92,7 +92,7 @@ impl Fixture {
     }
 
     /// Starts a process as the agent, and records that, with what proves it if it `is_proven`.
-    async fn record_running_agent(&mut self, is_proven: bool) -> Child {
+    pub(super) async fn record_running_agent(&mut self, is_proven: bool) -> Child {
         let mut agent = Command::new("sh");
         agent.args(["-c", &format!("exec {}", run_until_stopped())]);
         let agent = spawn::spawn_blocking(agent.process_group(0)).unwrap();

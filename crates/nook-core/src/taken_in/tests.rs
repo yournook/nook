@@ -146,7 +146,16 @@ fn the_others_come_by_their_numbers_without_those_that_the_task_has() {
         pull_request_status: None,
         ..merging(5)
     };
-    let tasks = by_id([merging(6), merging(4), merging(2), own, quiet]);
+    // Its branch has the changes of task 3, although it does not need that one anymore. So it waits
+    // for the merge of task 3 all the same.
+    let mut waits = merging(7);
+    waits.earlier = vec![Earlier {
+        task: id(3),
+        had: Some("c3".to_owned()),
+        now: Some("c3".to_owned()),
+        closed: None,
+    }];
+    let tasks = by_id([merging(6), merging(4), merging(2), own, quiet, waits]);
     let found = Merging::others(&tasks, id(3), "main");
     let found: Vec<_> = found.iter().map(|it| it.task.get()).collect();
     assert_eq!(found, [2, 6]);
@@ -316,6 +325,12 @@ fn a_conflict_with_it_is_shown_until_that_is_merged() {
     lacks.taken_in[0].is_missing = true;
     let found = shown(&lacks, merging(1)).unwrap();
     assert_eq!(found.comes, Comes::AfterAMerge);
+    // The approval said that it is right with this commit, and not that it has it.
+    let now = lacks.earlier[0].now.clone();
+    lacks.earlier[0].had = now;
+    assert_eq!(lacks.built_on("c0ffee").of[0].commit, None);
+    lacks.taken_in[0].is_missing = false;
+    assert!(lacks.built_on("c0ffee").of[0].commit.is_some());
     // A conflict with something else says nothing about it.
     for other in [sample_base_conflict(), sample_conflict()] {
         let task = Task {

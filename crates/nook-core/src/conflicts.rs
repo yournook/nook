@@ -195,7 +195,7 @@ fn last_commit(task: &Task) -> Option<&String> {
 
 /// Whether one of two tasks has the changes of the other, because it comes after it, directly or
 /// through others. There is nothing to compare then.
-fn is_after(tasks: &BTreeMap<TaskId, Task>, one: TaskId, other: TaskId) -> bool {
+pub(crate) fn is_after(tasks: &BTreeMap<TaskId, Task>, one: TaskId, other: TaskId) -> bool {
     comes_after(tasks, one, other) || comes_after(tasks, other, one)
 }
 

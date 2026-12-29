@@ -192,11 +192,12 @@ impl Task {
             .filter(|about| !self.reason.contains(about))
     }
 
-    /// What is recorded about the changes of the earlier tasks that the branch has since `start`.
+    /// What is recorded about the changes of the earlier tasks that the branch has since `start`. If a
+    /// person approved the task without those of one that was to be taken in, it does not have them.
     pub(crate) fn built_on(&self, start: &str) -> BuiltOn {
         let of = { self.earlier.iter() }.map(|earlier| Taken {
             task: earlier.task,
-            commit: earlier.had.clone(),
+            commit: { earlier.had.clone() }.filter(|_| !self.lacks_changes_of(earlier.task)),
         });
         BuiltOn {
             start: start.to_owned(),

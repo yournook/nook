@@ -15,7 +15,7 @@ use std::fmt;
 
 use serde::{Deserialize, Serialize};
 
-use crate::conflicts::{Comes, ConflictWith, MAX_FILES, OtherTask, comes_after};
+use crate::conflicts::{Comes, ConflictWith, MAX_FILES, OtherTask, is_after};
 use crate::earlier::Earlier;
 use crate::earlier::event::BuiltOn;
 use crate::pull_request::{PullRequestState, PullRequestStatus};
@@ -101,11 +101,12 @@ impl Merging {
     }
 
     /// Those that the task `id` can take in, by their numbers. None that it comes after already,
-    /// because it has the changes of that one.
+    /// because it has the changes of that one. None that comes after it either, also if only the branch
+    /// says that: the two would wait for the merge of each other.
     pub(crate) fn others(tasks: &BTreeMap<TaskId, Task>, id: TaskId, base: &str) -> Vec<Self> {
         let others = tasks.values();
         others
-            .filter(|other| !comes_after(tasks, id, other.id))
+            .filter(|other| !is_after(tasks, id, other.id))
             .filter_map(|other| Self::of(other, base))
             .collect()
     }
@@ -177,6 +178,13 @@ impl Task {
             });
         }
         self.taken_in.retain(|it| !gone(it.taken.task));
+    }
+
+    /// Whether a person approved the task as it is, without the changes of `other`, which it was to
+    /// take in.
+    pub(crate) fn lacks_changes_of(&self, other: TaskId) -> bool {
+        let mut taken = self.taken_in.iter();
+        taken.any(|it| it.taken.task == other && it.is_missing)
     }
 
     /// How the task `other` has changed its mind, if this one has taken it in and it did.

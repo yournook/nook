@@ -36,11 +36,6 @@ impl EventStore {
             if !may || !Merging::others(&tasks.tasks, id, base).contains(other) {
                 return Ok(None);
             }
-            let after: Vec<_> = task.after.iter().copied().chain([other.task]).collect();
-            if let Some(circle) = tasks.circle(id, &after) {
-                tracing::info!(task = %id, circle, "took no task in, because of a circle");
-                return Ok(None);
-            }
             let taken = TaskTakenIn {
                 task: other.task,
                 pull_request: other.pull_request,

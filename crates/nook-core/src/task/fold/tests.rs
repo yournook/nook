@@ -507,9 +507,8 @@ fn a_task_that_is_approved_with_a_conflict_lacks_the_changes_until_it_gets_them(
     let gets = |built_on| after(&lacks, Event::ChangesTaken(built_on)).taken_in[0].is_missing;
     assert!(gets(nothing));
     // Taking in the base branch says again what is known of the other task.
-    let mut same = sample_built_on();
-    same.of[0].commit = None;
-    assert!(gets(same));
+    assert!(lacks.earlier[0].had.is_some());
+    assert!(gets(lacks.built_on("c0ffee")));
     let mut of_another = sample_built_on();
     of_another.of[0].task = TaskId::new(9).unwrap();
     assert!(gets(of_another));

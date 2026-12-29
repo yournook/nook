@@ -1030,6 +1030,19 @@ async fn a_project_whose_tasks_cannot_be_read_keeps_the_lead_from_no_other_one()
     assert!(error.contains("database"), "{error}");
 }
 
+#[tokio::test]
+async fn a_project_outside_the_group_whose_tasks_cannot_be_read_is_not_named() {
+    let (it, _api, run) = shop().await;
+    it.adds("web");
+    let database = it.app.nook.database(&project("web"));
+    fs::create_dir_all(database.parent().unwrap()).unwrap();
+    fs::write(&database, "this is no database, and long enough to be read").unwrap();
+    it.prompts(&run).await;
+    let added = adds(&it, &run, named("app", "call-1")).await.unwrap();
+    let tasks = it.app.scheduler.lead_tasks(it.lead.clone(), 1);
+    assert_eq!(tasks.await.unwrap(), (vec![added], vec![]));
+}
+
 /// The lead looked when the project was still in its group.
 #[tokio::test]
 async fn no_task_is_made_in_a_project_that_has_left_the_group_meanwhile() {

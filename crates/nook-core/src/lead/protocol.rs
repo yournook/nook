@@ -1,12 +1,14 @@
 //! What a client gets that talks with the lead of a project or a group.
 
 use std::path::PathBuf;
+use std::time::SystemTime;
 
 use serde::{Deserialize, Serialize};
 
 use super::copy::Change;
 use super::key::LeadKey;
 use super::record::Known;
+use crate::event::unix_millis;
 use crate::project::ProjectName;
 use crate::reach::Reached;
 use crate::task::{Task, TaskId, TaskState};
@@ -56,7 +58,19 @@ pub struct LeadStatus {
     pub plans: Vec<String>,
     /// The numbers of the earlier conversations, which can still be read, the first one first.
     pub cleared: Vec<u32>,
+    /// When each of these ended, for those of which somebody can tell.
+    #[serde(default)]
+    pub ends: Vec<LeadEnd>,
     pub error: Option<String>,
+}
+
+/// When a conversation that is over has ended.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LeadEnd {
+    pub conversation: u32,
+    /// If Nook did not record it, when the lead printed something for the last time.
+    #[serde(rename = "ended_at_ms", with = "unix_millis")]
+    pub ended_at: SystemTime,
 }
 
 /// A conversation that was just cleared.

@@ -1119,3 +1119,46 @@ fn a_dialog_over_the_conversation_has_the_keys() {
     press(&mut app, KeyCode::Esc);
     assert!(app.form.is_none() && app.talk.is_some());
 }
+
+/// The agent sees a line end as `enter` then, so its turn begins.
+#[test]
+fn a_paste_is_a_message_if_the_agent_does_not_know_pastes_and_it_has_more_than_one_line() {
+    for (mode, text, expected) in [
+        ("", "one\ntwo", true),
+        ("", "one", false),
+        ("\x1b[?2004h", "one\ntwo", false),
+        ("\x1b[?2004h", "one", false),
+    ] {
+        let mut parser = super::empty_terminal();
+        parser.process(mode.as_bytes());
+        let typed = super::typed(&Event::Paste(text.to_owned()), parser.screen());
+        let is_message = matches!(typed, super::Typed::Bytes { is_message, .. } if is_message);
+        assert_eq!(is_message, expected, "{mode:?} {text:?}");
+    }
+}
+
+#[test]
+fn only_enter_alone_is_a_message() {
+    for (code, modifiers, expected) in [
+        (KeyCode::Enter, KeyModifiers::NONE, true),
+        (KeyCode::Enter, KeyModifiers::SHIFT, false),
+        (KeyCode::Char('a'), KeyModifiers::NONE, false),
+    ] {
+        let event = Event::Key(KeyEvent::new(code, modifiers));
+        let typed = super::typed(&event, super::empty_terminal().screen());
+        let is_message = matches!(typed, super::Typed::Bytes { is_message, .. } if is_message);
+        assert_eq!(is_message, expected, "{event:?}");
+    }
+}
+
+/// Whoever writes a `c` or uses another key with ctrl has not tried to end anything.
+#[test]
+fn only_ctrl_with_c_says_that_it_went_to_the_agent() {
+    let c = KeyEvent::from(KeyCode::Char('c'));
+    for (key, says) in [(c, false), (control('a'), false), (control('c'), true)] {
+        let mut app = talk("ready");
+        press(&mut app, key);
+        let said = matches!(&app.bottom, Bottom::Message(it) if it.contains("ctrl+c went to"));
+        assert_eq!(said, says, "{key:?}");
+    }
+}

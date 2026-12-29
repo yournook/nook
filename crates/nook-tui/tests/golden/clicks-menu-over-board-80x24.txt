@@ -53,7 +53,7 @@ n click: menu None; help Some(Columns)
   wheel: 
 o click: bottom Done { text: "Opening issue #52 in the browser.", since: None }; menu None; asks for ["Open"]
   wheel: 
-p click: menu None; closed, chosen Some(TaskId(9))
+p click: menu None; asks for ["Kept"]; closed, chosen Some(TaskId(9))
   wheel: 
 q click: menu None; number Some(Asked(TaskId(18), 52))
   wheel: 

@@ -111,6 +111,7 @@ fn status() -> LeadStatus {
         lead: None,
         plans: Vec::new(),
         cleared: Vec::new(),
+        ends: Vec::new(),
         error: None,
     }
 }
@@ -189,10 +190,12 @@ fn a_command_for_the_lead_of_a_group_names_the_group() {
     let status = LeadStatus {
         of: SHOP.clone(),
         cleared: vec![1],
+        ends: Vec::new(),
         ..status()
     };
     let none = LeadStatus {
         cleared: Vec::new(),
+        ends: Vec::new(),
         ..status
     };
     assert_eq!(
@@ -668,6 +671,7 @@ fn the_json_has_every_field_of_a_lead() {
             ..lead()
         }),
         cleared: vec![1],
+        ends: Vec::new(),
         ..status()
     };
     let asks = LeadStatus {

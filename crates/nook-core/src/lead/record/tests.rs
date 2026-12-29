@@ -288,3 +288,27 @@ fn a_record_that_cannot_be_written_stays_as_it_was() {
     assert_eq!(error.to_string(), expected);
     assert_eq!(record.state(&app()), making("one").as_ref());
 }
+
+#[test]
+fn a_conversation_that_is_given_up_has_its_end_recorded() {
+    let [first, second, third] = [1, 2, 3].map(crate::event::from_millis);
+    let mut record = Record {
+        last: 1,
+        talk: Some(Talk::new(1)),
+        ..Record::default()
+    };
+    assert!(!record.end_earlier(first), "there is none before it");
+    record.begin_anew(2, vec![]);
+    assert!(record.ended.is_empty(), "it can still be taken back");
+    assert!(record.end_earlier(first));
+    assert_eq!(record.conversation(), 2);
+    assert_eq!(record.ended, [(1, 1)].into());
+
+    // Both are over if the new one ends before it has begun.
+    record.begin_anew(3, vec![]);
+    record.end_talk(second);
+    assert_eq!(record.talk, None);
+    assert_eq!(record.ended, [(1, 1), (2, 2), (3, 2)].into());
+    record.end_talk(third);
+    assert_eq!(record.ended.len(), 3);
+}

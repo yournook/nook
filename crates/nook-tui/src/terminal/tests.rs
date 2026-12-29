@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use nook_test_support::{Modes, SettingsRecord, TempHome, Terminal, TerminalOptions};
 
-use super::with_terminal;
+use super::{CATCHES, catching, is_taken, with_terminal};
 
 const LONG: Duration = Duration::from_secs(60);
 
@@ -27,6 +27,11 @@ fn child_runs_with_terminal() {
             "return" => Ok(()),
             "error" => anyhow::bail!("the helper fails"),
             "panic" => panic!("the helper panics"),
+            "caught" => {
+                assert_eq!(catching(|| -> u8 { panic!("nobody sees it") }), None);
+                assert!(is_taken());
+                panic!("the next one")
+            }
             other => panic!("no case {other}"),
         }
     });
@@ -88,6 +93,17 @@ fn the_terminal_is_given_back_before_the_message_of_a_panic_is_printed() {
     assert!(!screen.contains("inside"), "{screen}");
 }
 
+#[test]
+fn a_panic_that_is_caught_leaves_the_terminal_and_says_nothing() {
+    let (terminal, record, _home) = run("caught");
+
+    assert_eq!(record.exit_code(), 101);
+    assert_eq!(terminal.modes(), Modes::PLAIN);
+    let screen = terminal.screen_text();
+    assert!(screen.contains("the next one"), "{screen}");
+    assert!(!screen.contains("nobody sees it"), "{screen}");
+}
+
 /// How often `sequence` is in what the program printed.
 fn times(terminal: &Terminal, sequence: &str) -> usize {
     let output = String::from_utf8_lossy(&terminal.output()).into_owned();
@@ -125,4 +141,17 @@ fn exact_keys_are_turned_on_only_where_the_terminal_has_them_and_off_on_every_wa
     let dumb = TerminalOptions::default().env("TERM", "dumb");
     let (terminal, _record, _home) = run_on("return", &dumb);
     assert_eq!(times(&terminal, "\x1b[?u"), 0, "a dumb one is not asked");
+}
+
+#[test]
+fn a_panic_that_is_caught_is_no_work_and_the_next_one_counts_again() {
+    assert_eq!(catching(|| 1), Some(1));
+    assert_eq!(catching(|| -> u8 { panic!("on purpose") }), None);
+    assert!(!CATCHES.get());
+    // One in another is still caught.
+    let inner = catching(|| {
+        catching(|| ());
+        CATCHES.get()
+    });
+    assert_eq!(inner, Some(true));
 }

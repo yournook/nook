@@ -314,6 +314,12 @@
       "cleared": [
         1
       ],
+      "ends": [
+        {
+          "conversation": 1,
+          "ended_at_ms": 1700000000000
+        }
+      ],
       "error": null
     },
     {
@@ -390,6 +396,12 @@
       },
       "cleared": [
         1
+      ],
+      "ends": [
+        {
+          "conversation": 1,
+          "ended_at_ms": 1700000000000
+        }
       ],
       "error": null
     },
@@ -468,6 +480,12 @@
       "cleared": [
         1
       ],
+      "ends": [
+        {
+          "conversation": 1,
+          "ended_at_ms": 1700000000000
+        }
+      ],
       "error": null
     },
     {
@@ -545,6 +563,12 @@
       "cleared": [
         1
       ],
+      "ends": [
+        {
+          "conversation": 1,
+          "ended_at_ms": 1700000000000
+        }
+      ],
       "error": null
     },
     {
@@ -564,6 +588,12 @@
       "cleared": [
         1
       ],
+      "ends": [
+        {
+          "conversation": 1,
+          "ended_at_ms": 1700000000000
+        }
+      ],
       "error": null
     },
     {
@@ -579,6 +609,12 @@
       "lead": null,
       "cleared": [
         1
+      ],
+      "ends": [
+        {
+          "conversation": 1,
+          "ended_at_ms": 1700000000000
+        }
       ],
       "error": "could not read /n/leads/projects/app/lead.json"
     },
@@ -667,6 +703,12 @@
       },
       "cleared": [
         1
+      ],
+      "ends": [
+        {
+          "conversation": 1,
+          "ended_at_ms": 1700000000000
+        }
       ],
       "error": null
     }

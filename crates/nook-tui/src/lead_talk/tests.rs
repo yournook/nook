@@ -312,6 +312,9 @@ fn a_click_in_the_terminal_types_again_and_the_wheel_scrolls_it() {
     mouse(&mut app, MouseEventKind::ScrollUp, at);
     let screen = shown(&mut app);
     assert!(screen.contains("↓ 3 more"), "{screen}");
+    mouse(&mut app, MouseEventKind::ScrollDown, at);
+    assert!(!shown(&mut app).contains(" more "));
+    mouse(&mut app, MouseEventKind::ScrollUp, at);
     assert_eq!(phase(&app), &Phase::Beside);
     click(&mut app, at);
     assert_eq!(phase(&app), &Phase::Typing);
@@ -642,8 +645,7 @@ fn a_conversation_that_was_cleared_somewhere_else_says_so() {
     let screen = shown(&mut app);
     for word in [
         "Conversation 1 is over, for example because somebody cleared it",
-        "In any directory, `",
-        "nook lead --group shop log 1",
+        "On the board of shop, v lists it and enter opens it.",
         "i goes to the next one, and begins it if nobody has",
     ] {
         assert!(screen.contains(word), "{word}: {screen}");
@@ -682,6 +684,7 @@ fn listed(cleared: &[u32]) -> Response {
         lead: None,
         plans: Vec::new(),
         cleared: cleared.to_vec(),
+        ends: Vec::new(),
         error: None,
     };
     let leads = vec![
@@ -910,7 +913,7 @@ fn c_clears_the_conversation_and_what_the_daemon_says_then_stays_readable() {
     let screen = shown(&mut app);
     for word in [
         "Conversation 1 is cleared.",
-        "nook lead --group shop log 1",
+        "On the board of shop, v lists it and enter opens it.",
         "i begins a new one",
         "A process stayed there.",
         "src/lib.rs",
@@ -1236,6 +1239,7 @@ fn how_the_lead_stood_before_it_is_cleared_does_not_count() {
     assert!(open_lead(&app).is_clearing);
     let screen = shown(&mut app);
     assert!(!screen.contains("i type"), "{screen}");
+    assert_eq!(listed_ways(&app)[0], None);
     let now = Lead {
         conversation: 2,
         ..lead_of_projects(&["app"])

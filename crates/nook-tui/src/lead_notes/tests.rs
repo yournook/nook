@@ -4,7 +4,7 @@ use super::{lines, news};
 use crate::app::App;
 use crate::doc::LineKind;
 use crate::fixtures::*;
-use crate::lead_talk::Asked;
+use crate::lead_talk::{Asked, Over, Phase};
 use crate::machine::Machine;
 use crate::theme::Scheme;
 
@@ -17,7 +17,7 @@ fn talking(of: LeadKey, lead: Lead) -> App {
 }
 
 fn texts(app: &App, machine: &Machine) -> Vec<String> {
-    let lines = lines(open_lead(app), machine).into_iter();
+    let lines = lines(open_lead(app), machine, true).into_iter();
     lines.map(|(_, text)| text).collect()
 }
 
@@ -141,7 +141,30 @@ fn the_news_is_what_matters_most_and_counts_the_rest() {
     later(&mut app);
     answer_lead(&mut app, Asked::Show, Err("no\nanswer"));
     assert_eq!(of(&app), Some(("no answer".to_owned(), 7)));
-    let first = lines(open_lead(&app), &here).remove(0);
+    let first = lines(open_lead(&app), &here, true).remove(0);
     let why = "The daemon cannot say how the lead stands: no answer";
     assert_eq!(first, (LineKind::Failure, why.to_owned()));
+}
+
+#[test]
+fn a_conversation_that_was_cleared_is_said_to_be_in_the_list_if_there_is_a_board() {
+    let mut app = talking(of_project("app"), all());
+    press_keys(&mut app, "c");
+    app.lead.as_mut().unwrap().phase = Phase::Over(Over::Cleared(Box::new(cleared(1))));
+    let texts = |has_board| {
+        let lines = lines(open_lead(&app), &Machine::default(), has_board);
+        let all: Vec<_> = lines.into_iter().map(|(_, text)| text).collect();
+        all.join("\n")
+    };
+    let there = texts(true);
+    assert!(there.contains("On the board of app, v lists it"), "{there}");
+    assert!(!there.contains("log 1"), "{there}");
+    let gone = texts(false);
+    let why = "app is not in Nook anymore. What was on its screen is kept in the directory of Nook, \
+               in leads/projects/app/conversations/1.";
+    assert!(gone.contains(why), "{gone}");
+    assert!(
+        !gone.contains("log 1") && !gone.contains("v lists"),
+        "{gone}"
+    );
 }

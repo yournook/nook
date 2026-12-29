@@ -88,6 +88,6 @@ If there is something that you have to know, the row above the terminal has the 
 
 ## Clearing
 
-`c` ends the conversation at once, also if the lead works, and does not ask before. The next one begins without what was said. Nothing is deleted: the notes name the command that prints what was on the screen, such as `nook lead log 1`. [`nook lead list`](../lead.md#earlier-conversations) lists all of them.
+`c` ends the conversation at once, also if the lead works, and does not ask before. The next one begins without what was said. Nothing is deleted: `v` on the board lists it [with the closed tasks](closed-tasks.md#the-conversations-with-a-lead), and `enter` opens it there. If the project or the group is not in Nook anymore, the notes name the directory that keeps what was on the screen. [`nook lead list`](../lead.md#earlier-conversations) lists all of them.
 
 If somebody clears it in another terminal while it is open here, the window says that it is over, and `i` goes to the next one. What Nook finds only while it clears, such as a last change of the lead, is said where it was cleared.

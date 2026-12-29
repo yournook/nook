@@ -1,6 +1,7 @@
 //! The conversations with a lead: how they stand, clearing one, and reading it.
 
-use std::time::Duration;
+use std::fs;
+use std::time::{Duration, SystemTime};
 
 use tokio::sync::oneshot;
 use tokio::time::{Instant, timeout_at};
@@ -8,11 +9,12 @@ use tokio::time::{Instant, timeout_at};
 use super::{Scheduler, settled};
 use crate::Error;
 use crate::error::describe;
+use crate::event::from_millis;
 use crate::lead::copy::{changes, conversations};
 use crate::lead::decide::at_rest;
 use crate::lead::key::{LeadKey, Owner};
 use crate::lead::program::Program;
-use crate::lead::protocol::{ClearedLead, LeadChange, LeadStatus};
+use crate::lead::protocol::{ClearedLead, LeadChange, LeadEnd, LeadStatus};
 use crate::lead::record::Record;
 use crate::project::Registry;
 use crate::task_log;
@@ -87,14 +89,28 @@ impl Scheduler {
                 Some(program) => program.shown(),
                 None => at_rest(talk.is_some_and(|talk| talk.is_answered)),
             };
-            Ok::<_, Error>((state, lead, plans, cleared))
+            let ends = cleared.iter().filter_map(|&number| {
+                let recorded = record.ended.get(&number).copied().map(from_millis);
+                let ended_at = recorded.or_else(|| {
+                    let logs = self.0.nook.lead_conversation(key, number);
+                    let log = fs::metadata(task_log::agent_stdout(&logs));
+                    log.and_then(|log| log.modified()).ok()
+                })?;
+                Some(LeadEnd {
+                    conversation: number,
+                    ended_at,
+                })
+            });
+            let ends = ends.collect();
+            Ok::<_, Error>((state, lead, plans, cleared, ends))
         };
         match read() {
-            Ok((state, lead, plans, cleared)) => LeadStatus {
+            Ok((state, lead, plans, cleared, ends)) => LeadStatus {
                 state: Some(state),
                 lead,
                 plans,
                 cleared,
+                ends,
                 error: None,
                 ..unknown(key, owner, String::new())
             },
@@ -172,7 +188,7 @@ impl Scheduler {
         let mut said = std::mem::take(&mut record.said);
         // Also if its last answer was not complete.
         said.retain(|it| !it.starts_with(CLEARED));
-        record.talk = None;
+        record.end_talk(SystemTime::now());
         record.write(&file)?;
         self.0.leads.tell();
         let tasks = self.tasks_of_lead(lead, number, &knows, &mut said);
@@ -248,6 +264,7 @@ fn unknown(lead: &LeadKey, owner: Owner, error: String) -> LeadStatus {
         lead: None,
         plans: Vec::new(),
         cleared: Vec::new(),
+        ends: Vec::new(),
         error: Some(error),
     }
 }

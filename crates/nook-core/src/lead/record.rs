@@ -5,6 +5,7 @@ use std::fs;
 use std::io::{self, ErrorKind};
 use std::mem::replace;
 use std::path::{Path, PathBuf};
+use std::time::SystemTime;
 
 use nook_agent::Kind;
 use nook_shell::Rule;
@@ -12,7 +13,7 @@ use serde::{Deserialize, Serialize};
 
 use super::key::LeadKey;
 use crate::error::describe;
-use crate::event::{AccountUsed, ProcessGroupStarted};
+use crate::event::{AccountUsed, ProcessGroupStarted, to_millis};
 use crate::paths::NookDir;
 use crate::project::ProjectName;
 use crate::recovery::event::Leader;
@@ -40,6 +41,10 @@ pub(crate) struct Record {
     /// The conversation that the next talk goes on in, if there is one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) talk: Option<Talk>,
+    /// When each conversation that is over has ended, in milliseconds since 1970. One that ended before
+    /// Nook recorded this is not there.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub(crate) ended: BTreeMap<u32, i64>,
     /// What a person has to know and was not told yet, each a sentence.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(crate) said: Vec<String>,
@@ -309,6 +314,24 @@ impl Record {
             follows,
             ..Talk::new(number)
         });
+    }
+
+    /// Gives up the conversation, which ends `now`, and the one before it that a new one was to follow.
+    pub(crate) fn end_talk(&mut self, now: SystemTime) {
+        self.end_earlier(now);
+        if let Some(talk) = self.talk.take() {
+            self.ended.insert(talk.number, to_millis(now));
+        }
+    }
+
+    /// Gives up the conversation before the last one, because that one goes on now. Returns whether
+    /// there was one to give up.
+    pub(crate) fn end_earlier(&mut self, now: SystemTime) -> bool {
+        let follows = self.talk.as_mut().and_then(|talk| talk.follows.take());
+        if let Some(earlier) = &follows {
+            self.ended.insert(earlier.talk.number, to_millis(now));
+        }
+        follows.is_some()
     }
 
     /// Goes back to the conversation before the last one, if no program has run in that. Returns the

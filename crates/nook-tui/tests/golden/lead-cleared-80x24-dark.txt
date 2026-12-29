@@ -3,8 +3,7 @@
  ┃ reads app, api          changes nothing itself · makes a task when you ask ┃
  ┃                                                                    cleared ┃
  ┃ Conversation 1 is cleared.                                                 ┃
- ┃ In any directory, `nook lead --group shop log 1` prints what was on its    ┃
- ┃ screen.                                                                    ┃
+ ┃ On the board of shop, v lists it and enter opens it.                       ┃
  ┃ i begins a new one.                                                        ┃
  ┃                                                                            ┃
  ┃ A hook of the project is not trusted, so it did not run.                   ┃
@@ -18,9 +17,10 @@
  ┃ committed and without other branches. What it changes there is taken away, ┃
  ┃ kept, and shown here.                                                      ┃
  ┃                                                                            ┃
+ ┃ In any directory, `nook lead --group shop list` lists its conversations.   ┃
  ┃ + task 24 for app · Check the coupon only once, in api · queued            ┃
  ┃  space keys   i begin a new one   d terminal   q back           j k scroll ┃
- ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1-12 of 13 ━┛
+ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   space keys   enter open   a approve   r reject   i talk…   c recheck
 --- styles
 0:0-0 on #1c1c2b
@@ -109,117 +109,128 @@
 7:1-1 mauve
 7:78-78 mauve
 8:1-1 mauve
+8:3-3 yellow
+8:5-8 yellow
+8:10-11 yellow
+8:13-15 yellow
+8:17-23 yellow
+8:25-26 yellow
+8:28-30 yellow
+8:32-39 yellow
+8:41-42 yellow
+8:44-45 yellow
+8:47-49 yellow
+8:51-53 yellow
+8:55-58 yellow
 8:78-78 mauve
 9:1-1 mauve
-9:3-3 yellow
-9:5-8 yellow
-9:10-11 yellow
-9:13-15 yellow
-9:17-23 yellow
-9:25-26 yellow
-9:28-30 yellow
-9:32-39 yellow
-9:41-42 yellow
-9:44-45 yellow
-9:47-49 yellow
-9:51-53 yellow
-9:55-58 yellow
 9:78-78 mauve
 10:1-1 mauve
+10:3-6 yellow
+10:8-11 yellow
+10:13-16 yellow
+10:18-21 yellow
+10:23-25 yellow
+10:27-30 yellow
+10:32-38 yellow
+10:40-41 yellow
+10:43-46 yellow
+10:48-58 yellow
+10:60-61 yellow
+10:63-64 yellow
+10:66-69 yellow
+10:71-72 yellow
 10:78-78 mauve
 11:1-1 mauve
-11:3-6 yellow
-11:8-11 yellow
-11:13-16 yellow
-11:18-21 yellow
-11:23-25 yellow
-11:27-30 yellow
-11:32-38 yellow
-11:40-41 yellow
-11:43-46 yellow
-11:48-58 yellow
-11:60-61 yellow
-11:63-64 yellow
-11:66-69 yellow
-11:71-72 yellow
+11:3-33 yellow
 11:78-78 mauve
 12:1-1 mauve
-12:3-33 yellow
 12:78-78 mauve
 13:1-1 mauve
+13:3-3 green on added
+13:4-4 on added
+13:5-8 green on added
+13:9-9 on added
+13:10-11 green on added
+13:12-12 on added
+13:13-15 green on added
+13:16-16 on added
+13:17-19 green on added
+13:20-20 on added
+13:21-21 green on added
+13:22-22 on added
+13:23-27 green on added
+13:28-28 on added
+13:29-31 green on added
+13:32-32 on added
+13:33-38 green on added
+13:39-39 on added
+13:40-43 green on added
+13:44-44 on added
+13:45-49 green on added
+13:50-50 on added
+13:51-52 green on added
+13:53-53 on added
+13:54-56 green on added
+13:57-57 on added
+13:58-58 green on added
+13:59-59 on added
+13:60-65 green on added
+13:66-76 on added
 13:78-78 mauve
 14:1-1 mauve
-14:3-3 green on added
-14:4-4 on added
-14:5-8 green on added
-14:9-9 on added
-14:10-11 green on added
-14:12-12 on added
-14:13-15 green on added
-14:16-16 on added
-14:17-19 green on added
-14:20-20 on added
-14:21-21 green on added
-14:22-22 on added
-14:23-27 green on added
-14:28-28 on added
-14:29-31 green on added
-14:32-32 on added
-14:33-38 green on added
-14:39-39 on added
-14:40-43 green on added
-14:44-44 on added
-14:45-49 green on added
-14:50-50 on added
-14:51-52 green on added
-14:53-53 on added
-14:54-56 green on added
-14:57-57 on added
-14:58-58 green on added
-14:59-59 on added
-14:60-65 green on added
-14:66-76 on added
 14:78-78 mauve
 15:1-1 mauve
+15:3-5 dim
+15:7-10 dim
+15:12-13 dim
+15:15-19 dim
+15:21-21 dim
+15:23-26 dim
+15:28-29 dim
+15:31-34 dim
+15:36-42 dim
+15:44-45 dim
+15:47-51 dim
+15:53-59 dim
+15:61-64 dim
+15:66-67 dim
+15:69-71 dim
 15:78-78 mauve
 16:1-1 mauve
-16:3-5 dim
-16:7-10 dim
-16:12-13 dim
-16:15-19 dim
-16:21-21 dim
-16:23-26 dim
-16:28-29 dim
-16:31-34 dim
-16:36-42 dim
-16:44-45 dim
-16:47-51 dim
-16:53-59 dim
-16:61-64 dim
-16:66-67 dim
-16:69-71 dim
+16:3-11 dim
+16:13-15 dim
+16:17-23 dim
+16:25-29 dim
+16:31-39 dim
+16:41-44 dim
+16:46-47 dim
+16:49-55 dim
+16:57-61 dim
+16:63-64 dim
+16:66-70 dim
+16:72-76 dim
 16:78-78 mauve
 17:1-1 mauve
-17:3-11 dim
-17:13-15 dim
-17:17-23 dim
-17:25-29 dim
-17:31-39 dim
-17:41-44 dim
-17:46-47 dim
-17:49-55 dim
-17:57-61 dim
-17:63-64 dim
-17:66-70 dim
-17:72-76 dim
+17:3-7 dim
+17:9-11 dim
+17:13-17 dim
+17:19-23 dim
 17:78-78 mauve
 18:1-1 mauve
-18:3-7 dim
-18:9-11 dim
-18:13-17 dim
-18:19-23 dim
 18:78-78 mauve
 19:1-1 mauve
+19:3-4 dim
+19:6-8 dim
+19:10-19 dim
+19:21-25 dim
+19:27-30 dim
+19:32-38 dim
+19:40-43 dim
+19:45-49 dim
+19:51-55 dim
+19:57-59 dim
+19:61-74 dim
 19:78-78 mauve
 20:1-1 mauve
 20:3-3 green
@@ -263,11 +274,7 @@
 21:71-76 dim on panel
 21:77-77 on panel
 21:78-78 mauve
-22:1-64 mauve
-22:66-69 dim
-22:71-72 dim
-22:74-75 dim
-22:77-78 mauve
+22:1-78 mauve
 23:0-0 on #1c1c2b
 23:1-1 on #252536
 23:2-6 #6b635b on #252536 bold

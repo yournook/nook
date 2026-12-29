@@ -365,7 +365,8 @@ fn daemon(nook: &NookDir, home: &Path) -> Scheduler {
 }
 
 fn daemon_with(nook: &NookDir, home: &Path, supervisor: Supervisor) -> Scheduler {
-    let path = format!("{}:{}", system_path(), home.join("bin").display());
+    // The system can have a real `gh`.
+    let path = format!("{}:{}", home.join("bin").display(), system_path());
     let codex = home.join(".codex").display().to_string();
     let environment = [("PATH", path), ("CODEX_HOME", codex)];
     let environment: Environment = environment.into_iter().collect();

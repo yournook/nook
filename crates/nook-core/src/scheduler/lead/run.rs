@@ -326,7 +326,7 @@ impl Scheduler {
         let owner = lead.owner(&registry)?;
         let names = owner.projects.iter().map(|it| &it.name);
         let mut latest = self.look_up(names, Instant::now() + LOOK_LIMIT);
-        let mut settings = self.settings_of(lead, &owner, &mut latest)?;
+        let mut settings = self.settings_of_lead(lead, &owner, &mut latest)?;
         let agent = &settings.agent;
         agent.interactive_args()?;
         let kind = { agent.kind }.expect("only an agent with a kind can be the lead");
@@ -427,7 +427,7 @@ impl Scheduler {
 
     /// What `lead`, that of `owner`, runs with. That of a project needs its project for that, which must
     /// not be stopped.
-    fn settings_of(
+    fn settings_of_lead(
         &self,
         lead: &LeadKey,
         owner: &Owner,

@@ -5,7 +5,8 @@
 //!
 //! If Nook knows the pull request already, GitHub is not asked. Otherwise it is asked for the one of
 //! the branch when the task has passed, and then less and less often, because a person can also open
-//! it later or never.
+//! it later or never. By then, it can also be merged. That is recorded like an open one, and the
+//! next question about it says how it is.
 
 use std::collections::HashMap;
 use std::sync::PoisonError;
@@ -16,11 +17,12 @@ use tokio::time::Instant;
 use super::refs;
 use crate::Error;
 use crate::by_hand::pushed;
+use crate::config::load_project;
 use crate::error::describe;
 use crate::project::{Project, ProjectName, Registry};
-use crate::pull_request::opened_by_hand;
+use crate::pull_request::{is_as_before, opened_by_hand};
 use crate::scheduler::{FOLLOW_INTERVAL, Pushing, Scheduler};
-use crate::task::{Task, TaskId};
+use crate::task::TaskId;
 
 /// The longest wait before GitHub is asked again for the pull request of a branch.
 const LONGEST_WAIT: Duration = Duration::from_hours(1);
@@ -140,7 +142,10 @@ impl Scheduler {
             return Ok(());
         };
         let events = store.events(id)?;
-        let opened = opened_by_hand(repo, &self.0.environment, (&task, &events), commit)?;
+        // One that is open or that Nook knows is followed also while the settings cannot be read.
+        let base =
+            || load_project(&self.0.nook, project).map(|(_, it)| it.base_branch().to_owned());
+        let opened = opened_by_hand(repo, &self.0.environment, (&task, &events), commit, base)?;
         let Some((pull_request, status)) = opened else {
             return Ok(());
         };
@@ -152,14 +157,6 @@ impl Scheduler {
         }
         Ok(())
     }
-}
-
-/// Whether the task that is so `now` has neither another verdict nor another pull request than
-/// `before`, and nothing new is known about that.
-fn is_as_before(now: &Task, before: &Task) -> bool {
-    now.state_event == before.state_event
-        && now.pull_request == before.pull_request
-        && now.pull_request_status == before.pull_request_status
 }
 
 #[cfg(test)]

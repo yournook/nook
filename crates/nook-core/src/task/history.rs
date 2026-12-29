@@ -34,7 +34,7 @@ use crate::resume::undelivered::Undelivered;
 use crate::resume::{Conversation, Conversations};
 use crate::status::{AgentReport, CheckReport, LeftRunning, OperationsSource};
 use crate::store::EventStore;
-use crate::task::{StoppedBy, TaskId, TaskState};
+use crate::task::{TaskId, TaskState};
 use crate::task_git::sparse::staged::Expected;
 use crate::task_log;
 use crate::transition::Trigger;
@@ -123,7 +123,7 @@ pub(crate) struct History {
     /// The commits that the run takes over, until they are recorded or the run has ended.
     pub(crate) taken: Option<ByHand>,
     /// The commits that were recorded, and those for which only a person begins another run, see
-    /// [`Self::end_take_over`]. A push of one of them starts no gates.
+    /// [`Self::end_take_over`] and [`Self::leave_to_person`]. A push of one of them starts no gates.
     pub(crate) had_gates: HashSet<String>,
     /// How many runs that took over a commit ended before they recorded it.
     without_gates: HashMap<String, u32>,
@@ -211,8 +211,8 @@ pub(crate) struct Run {
     restarts: u32,
     /// Why they did the last time.
     restarted: Option<String>,
-    /// Whether it began by taking over commits that were all by a person. It has only gates, and
-    /// nothing of an earlier agent ran anymore.
+    /// Whether it began by taking over commits that were all by a person, when nothing of an earlier
+    /// run ran anymore. It has only gates.
     checks_a_person: bool,
     /// Whether its checks have begun, also if they were interrupted since. Its setup is over then.
     pub(crate) is_set_up: bool,
@@ -519,17 +519,28 @@ impl History {
         self.by_hand = Some(taken);
     }
 
-    /// The run has ended because of `stopped_by`. If it still takes a commit over, that had no gate.
-    /// What stopped the run can be over soon, so a push of the commit may start another one, unless a
-    /// person stopped it or too many ended like this.
-    fn end_take_over(&mut self, stopped_by: Option<StoppedBy>) {
+    /// The run has ended. If it still takes a commit over, that had no gate. What stopped the run can
+    /// be over soon, so a push of the commit may start another one, unless that `is_left_to_person` or
+    /// too many ended like this.
+    fn end_take_over(&mut self, is_left_to_person: bool) {
         let Some(taken) = self.taken.take() else {
             return;
         };
         let runs = self.without_gates.entry(taken.commit.clone()).or_default();
         *runs += 1;
-        if *runs == MOST_WITHOUT_GATES || stopped_by == Some(StoppedBy::Person) {
+        if *runs == MOST_WITHOUT_GATES || is_left_to_person {
             self.had_gates.insert(taken.commit);
+        }
+    }
+
+    /// If a person makes this `change` of a task that has ended, such as a rejection or the start of
+    /// an agent, they decide about it later than about the push of a commit that was found before. So
+    /// only they begin the gates of that commit.
+    fn leave_to_person(&mut self, change: &StateChanged) {
+        // A run that takes the commit over is no decision against it.
+        let decides = change.from.is_finished() && self.taken.is_none() && !change.is_by_nook();
+        if let Some(found) = self.by_hand.as_ref().filter(|_| decides) {
+            self.had_gates.insert(found.commit.clone());
         }
     }
 
@@ -776,6 +787,7 @@ impl History {
         if change.from == TaskState::Running {
             self.miss_compared();
         }
+        self.leave_to_person(&change);
         if change.starts_run() {
             self.start_run(&change);
         }
@@ -838,7 +850,7 @@ impl History {
         } else if change.to.is_finished() && !change.from.is_finished() {
             // Only the run that it started brings it in.
             self.update = None;
-            self.end_take_over(change.stopped_by);
+            self.end_take_over(change.leaves_pushes_to_person());
         }
         if change.decision.is_some() {
             self.found.decision.clone_from(&change.decision);
@@ -915,9 +927,12 @@ impl History {
         self.runs.last().is_some_and(|run| run.agent_started)
     }
 
-    /// Whether the last run had only gates, on commits that were all by a person.
+    /// Whether the last run had only gates, on commits that were all by a person, and its end does not
+    /// [leave what was pushed while it ran to a person](StateChanged::leaves_pushes_to_person).
     pub(crate) fn checked_a_person(&self) -> bool {
-        self.runs.last().is_some_and(|run| run.checks_a_person)
+        let stopped = self.stopped.as_ref();
+        let is_left = stopped.is_some_and(|it| it.change.leaves_pushes_to_person());
+        !is_left && self.runs.last().is_some_and(|run| run.checks_a_person)
     }
 
     /// Whether Nook began the last run by itself.
@@ -982,10 +997,9 @@ impl History {
             resumes: change.resumes,
             or_anew: change.or_anew,
             tells_all: change.starts_conversation() || change.is_by_nook(),
-            checks_a_person: self
-                .taken
-                .as_ref()
-                .is_some_and(|taken| !taken.needs_a_yes()),
+            // Who made a commit was perhaps said before a later agent ran.
+            checks_a_person: { self.taken.as_ref() }.is_some_and(|taken| !taken.needs_a_yes())
+                && self.left.as_ref().is_some_and(|left| left.is_quiet),
             ..Run::default()
         });
         let run = self.run();

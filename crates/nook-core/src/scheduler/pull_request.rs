@@ -53,12 +53,13 @@ impl Drop for Pushing<'_> {
 
 impl Scheduler {
     /// Finds out what [`Scheduler::open_pull_request`] would do for a task. Asks
-    /// GitHub and changes nothing.
+    /// GitHub and changes nothing there. If a person had the commit merged already, that pull
+    /// request is recorded, so that Nook follows it.
     ///
     /// # Errors
     ///
     /// Fails if there is no such project or task, as
-    /// [`Task::commit_to_push`] does, if the branch is
+    /// [`Task::commit_to_push`] does, if the commit was merged already, if the branch is
     /// gone or has another commit than the one that was checked, if there is no
     /// repository on GitHub to push to, if GitHub cannot be asked, and as
     /// [`config::load`](crate::config::load) and the event store do.

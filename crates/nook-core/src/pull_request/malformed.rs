@@ -306,9 +306,19 @@ fn opened() -> Value {
 }
 
 #[test]
-fn the_open_pull_request_of_a_branch_is_refused_if_it_cannot_be_read() {
-    check_github(&json!([opened()]), &[], |github| {
-        github.find("nook/1").map(drop)
+fn the_pull_requests_of_a_branch_are_refused_if_one_cannot_be_read() {
+    const ALLOWED: &[Allow] = &[Allow::null(
+        "[].merged_at",
+        "`merged_at` is null if it was not merged",
+    )];
+    let mut listed = opened();
+    listed["state"] = json!("closed");
+    listed["merged_at"] = json!("2026-12-28T10:00:00Z");
+    listed["head"] = json!({ "sha": "c0ffee" });
+    listed["base"] = json!({ "ref": "main" });
+    check_github(&json!([listed]), ALLOWED, |github| {
+        let base = || Ok("main".to_owned());
+        github.find("nook/1", "c0ffee", base).map(drop)
     });
 }
 

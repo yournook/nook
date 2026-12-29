@@ -209,6 +209,15 @@ impl StateChanged {
         self.reason.push_str(STOPPED_TOO);
     }
 
+    /// Whether only a person lets the gates run on what was pushed before this end of a run: they
+    /// stopped it, or something in it changed the settings of Git, so that Nook cannot tell what else
+    /// that did.
+    pub(crate) fn leaves_pushes_to_person(&self) -> bool {
+        // A gate can have failed before the stop. Then only `interrupted` says it.
+        let by_what = [StoppedBy::Person, StoppedBy::GitSettings].map(Some);
+        self.interrupted || by_what.contains(&self.stopped_by)
+    }
+
     /// Why the run ended by itself, if the user stopped the task [only before that was
     /// recorded](Self::stop_by_user). What went wrong after that can follow it.
     pub(crate) fn end_before_stop(&self) -> Option<String> {

@@ -3,13 +3,16 @@ use CommitBy::{Agent, Person, Unknown};
 use super::{lacks_passed_commit, may_be_to_follow, may_start_gates, starts_gates, to_follow};
 use crate::by_hand::samples::{sample_by_hand, sample_line};
 use crate::by_hand::{ByHand, CommitBy, NewCommit};
-use crate::event::{CommitRecorded, Event, PullRequest, StateChanged};
+use crate::event::{
+    BranchLeft, CommitRecorded, CommitsFound, Decider, Decision, Event, PullRequest, StateChanged,
+    Verdict,
+};
 use crate::pull_request::event::samples::{sample_pull_request, sample_status};
 use crate::pull_request::{PullRequestState, PullRequestStatus};
 use crate::store::fixture::{created, recorded};
 use crate::task::history::History;
 use crate::task::samples::task;
-use crate::task::{Task, TaskState};
+use crate::task::{StoppedBy, Task, TaskState};
 use crate::transition::Trigger;
 
 /// The recorded commit of the task, and the last one of the person.
@@ -68,10 +71,6 @@ fn ended_before_the_gates(commit: &str, trigger: Trigger, runs: usize) -> Histor
         commit: commit.to_owned(),
         ..found(&[Person])
     };
-    let change = |from, trigger| {
-        let change = StateChanged::new(from, trigger, "test".to_owned());
-        Event::StateChanged(change.unwrap())
-    };
     let run = [
         Event::CommitsTaken(Box::new(taken)),
         change(TaskState::Error, Trigger::Recheck),
@@ -80,17 +79,34 @@ fn ended_before_the_gates(commit: &str, trigger: Trigger, runs: usize) -> Histor
     history(vec![run; runs].into_iter().flatten().collect())
 }
 
-/// The last run took over what the branch had at `commit`, by these.
-fn taken_over(commit: &str, by: &[CommitBy]) -> History {
+fn change(from: TaskState, trigger: Trigger) -> Event {
+    let change = StateChanged::new(from, trigger, "test".to_owned());
+    Event::StateChanged(change.unwrap())
+}
+
+/// Nothing of the run before ran anymore if that `is_quiet`.
+fn left(is_quiet: bool) -> Event {
+    Event::BranchLeft(BranchLeft {
+        commit: RECORDED.to_owned(),
+        is_quiet,
+    })
+}
+
+/// A run takes over what the branch had at `commit`, by these.
+fn takes_over(commit: &str, by: &[CommitBy]) -> [Event; 2] {
     let taken = ByHand {
         commit: commit.to_owned(),
         ..found(by)
     };
-    let begins = StateChanged::new(TaskState::Failed, Trigger::Recheck, "test".to_owned());
-    history(vec![
+    [
         Event::CommitsTaken(Box::new(taken)),
-        Event::StateChanged(begins.unwrap()),
-    ])
+        change(TaskState::Failed, Trigger::Recheck),
+    ]
+}
+
+/// The last run took over what the branch had at `commit`, by these.
+fn taken_over(commit: &str, by: &[CommitBy]) -> History {
+    history([vec![left(true)], takes_over(commit, by).to_vec()].concat())
 }
 
 fn status(state: PullRequestState, commit: &str) -> PullRequestStatus {
@@ -191,6 +207,125 @@ fn what_c_would_ask_about_starts_nothing_by_itself() {
     }
 }
 
+/// The label of an older commit says nothing about what an agent left running since.
+#[test]
+fn what_came_during_the_gates_is_theirs_only_if_nothing_of_an_earlier_run_ran() {
+    for (before, starts) in [
+        (vec![left(true)], true),
+        (vec![left(true), left(false)], false),
+        (vec![left(false), left(true)], true),
+        (Vec::new(), false),
+    ] {
+        let run = takes_over("before", &[Person]).to_vec();
+        let history = history([before.clone(), run].concat());
+        let during = failed(found(&[Unknown]));
+        assert_eq!(
+            starts_gates(&during, &history, Some(NEW)),
+            starts,
+            "{before:?}"
+        );
+        // What came after the run is theirs in any case.
+        assert!(starts_gates(&failed(found(&[Person])), &history, Some(NEW)));
+    }
+}
+
+#[test]
+fn after_a_person_stopped_the_gates_only_what_came_later_starts_them_again() {
+    for (trigger, by, starts) in [
+        (Trigger::Interrupted, Unknown, false),
+        (Trigger::Interrupted, Person, true),
+        (Trigger::CheckNotStarted, Unknown, true),
+        // Something in the run changed them, so it can have committed too.
+        (Trigger::SettingsChanged, Unknown, false),
+        (Trigger::SettingsChanged, Person, true),
+    ] {
+        let mut events = vec![left(true)];
+        events.extend(takes_over("before", &[Person]));
+        events.push(commit_recorded("before"));
+        events.push(change(TaskState::Verifying, trigger));
+        let task = failed(found(&[by]));
+        let found = starts_gates(&task, &history(events), Some(NEW));
+        assert_eq!(found, starts, "{trigger:?} {by:?}");
+    }
+    // The run had ended by itself before the stop was heeded, see `heed_stop`.
+    for (trigger, is_stopped, starts) in [
+        (Trigger::CheckFailed, false, true),
+        (Trigger::CheckFailed, true, false),
+        (Trigger::CommitFailed, true, false),
+    ] {
+        let end = StateChanged::new(TaskState::Verifying, trigger, "test".to_owned());
+        let mut end = end.unwrap();
+        if is_stopped && trigger == Trigger::CheckFailed {
+            end.stop_by_user();
+        } else if is_stopped {
+            end.stopped_by = Some(StoppedBy::Person);
+        }
+        let mut events = vec![left(true)];
+        events.extend(takes_over("before", &[Person]));
+        events.extend([commit_recorded("before"), Event::StateChanged(end)]);
+        let during = failed(found(&[Unknown]));
+        assert_eq!(
+            starts_gates(&during, &history(events), Some(NEW)),
+            starts,
+            "{trigger:?} {is_stopped}"
+        );
+    }
+}
+
+#[test]
+fn whoever_decides_after_a_commit_was_found_begins_its_gates_too() {
+    use Trigger::{AutoRetry, ConditionMet, Fix, Resume, Retry, Talk};
+
+    let decides = |verdict| {
+        let decision = Decision {
+            by: Decider::User,
+            commit: RECORDED.to_owned(),
+            verdict,
+        };
+        Event::StateChanged(StateChanged::decided(TaskState::NeedsReview, decision).unwrap())
+    };
+    let rejects = decides(Verdict::Rejected {
+        reason: "wrong".to_owned(),
+    });
+    let approves = decides(Verdict::Approved { reason: None });
+    let is_found = |commit: &str| {
+        let by_hand = ByHand {
+            commit: commit.to_owned(),
+            ..found(&[Person])
+        };
+        Event::CommitsFound(CommitsFound {
+            by_hand: Some(Box::new(by_hand)),
+            kept: Vec::new(),
+            without_base: false,
+        })
+    };
+    let task = failed(found(&[Person]));
+    let starts = |events| starts_gates(&task, &history(events), Some(NEW));
+    for act in [
+        rejects.clone(),
+        approves,
+        change(TaskState::Failed, Fix),
+        change(TaskState::Error, Retry),
+        change(TaskState::Error, Resume),
+        change(TaskState::Error, Talk),
+    ] {
+        assert!(!starts(vec![is_found(NEW), act.clone()]), "{act:?}");
+        // They push after that, or something more than what was there then.
+        assert!(starts(vec![act.clone(), is_found(NEW)]), "{act:?}");
+        assert!(starts(vec![is_found("before"), act.clone()]), "{act:?}");
+    }
+    // Nook decides nothing for them.
+    for trigger in [AutoRetry, ConditionMet] {
+        let act = change(TaskState::Error, trigger);
+        assert!(starts(vec![is_found(NEW), act]), "{trigger:?}");
+    }
+    // The start of a run that takes the commit over is no decision against it, whoever began it.
+    let mut run = vec![is_found(NEW)];
+    run.extend(takes_over(NEW, &[Person]));
+    run.push(change(TaskState::Verifying, Trigger::CommitFailed));
+    assert!(starts(run));
+}
+
 #[test]
 fn a_commit_that_had_its_gates_or_that_nook_recorded_starts_nothing() {
     let task = failed(found(&[Person]));
@@ -206,7 +341,7 @@ fn a_commit_that_had_its_gates_or_that_nook_recorded_starts_nothing() {
 
 #[test]
 fn a_run_that_ended_before_the_gates_does_not_use_the_push_up_unless_a_person_or_too_many_did() {
-    use Trigger::{CommitFailed, DaemonCrashed, Interrupted};
+    use Trigger::{CommitFailed, DaemonCrashed, Interrupted, SettingsChanged};
 
     let task = failed(found(&[Person]));
     for (commit, trigger, runs, starts) in [
@@ -216,6 +351,7 @@ fn a_run_that_ended_before_the_gates_does_not_use_the_push_up_unless_a_person_or
         (NEW, CommitFailed, 4, false),
         (NEW, DaemonCrashed, 1, true),
         (NEW, Interrupted, 1, false),
+        (NEW, SettingsChanged, 1, false),
         ("before", CommitFailed, 3, true),
         ("before", Interrupted, 1, true),
     ] {

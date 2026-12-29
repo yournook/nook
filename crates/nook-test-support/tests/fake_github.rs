@@ -149,7 +149,7 @@ fn github_lists_a_pull_request_only_once_it_is_whole() {
 
         let output = Command::new(fixture.file("bin/gh"))
             .args(["api", "--hostname", "github.com"])
-            .arg(format!("{PULLS}?state=open&head=yournook%3Awork"))
+            .arg(format!("{PULLS}?state=all&head=yournook%3Awork"))
             .output()
             .expect("gh should run");
 

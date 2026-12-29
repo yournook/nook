@@ -48,14 +48,21 @@ pub(super) fn heed_stop(
     events: &mut [Event],
 ) -> Result<(), Error> {
     for event in events {
+        // What a person pushed can start the gates again after an end without a verdict.
         if let Event::StateChanged(end) = event
-            && end.lets_nook_go_on()
+            && (end.lets_nook_go_on()
+                || matches!(end.stopped_by, Some(StoppedBy::Gate | StoppedBy::Commit)))
             // It is where it was before the conversation that the user stopped.
             && end.back_from.is_none()
             && ({ folded.stopped.get(&id) }.is_some_and(|stops| stops.stopped == Some(StopOf::User))
                 || read(conn, path, id)?.stopped == Some(StopOf::User))
         {
-            end.stop_by_user();
+            if end.lets_nook_go_on() {
+                end.stop_by_user();
+            } else {
+                // Why there is no verdict stays the reason, and the run does not count as failed.
+                end.stopped_by = Some(StoppedBy::Person);
+            }
         }
         if let Event::StateChanged(end) = event
             && (end.run_end == Some(RunEnd::Failed) || end.interrupted)

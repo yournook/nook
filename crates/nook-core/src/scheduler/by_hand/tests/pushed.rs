@@ -410,6 +410,41 @@ async fn a_push_waits_for_a_stopped_project_and_for_a_slot() {
     assert_eq!(app.starts(id, 3).await.state, TaskState::Passed);
 }
 
+#[tokio::test]
+async fn a_rejection_while_a_push_waits_for_a_slot_keeps_the_gates_from_starting() {
+    let app = app_with_origin("");
+    app.at_most_one_task();
+    let task = app.run("echo x > doubtful").await;
+    let id = task.id;
+    assert_eq!(task.state, TaskState::NeedsReview, "{}", task.reason);
+    let new = commit(&task, "added");
+    push(&task);
+    let holds = request(&app, "echo x > slow").await;
+    app.until_gate_runs(holds).await;
+    app.starts_nothing_at_first(id, "slot").await;
+    let reject = Verdict::Rejected {
+        reason: "wrong".to_owned(),
+    };
+    let decided = app
+        .scheduler
+        .decide(app.project.clone(), id, None, reject)
+        .await;
+    assert_eq!(decided.unwrap().0.state, TaskState::Failed);
+    app.let_go();
+    app.end(holds).await;
+    let rejected = app.starts_nothing(id).await;
+    assert_eq!(rejected.by_hand.unwrap().commit, new);
+    assert!(app.shown(id).await.decision.is_some());
+    // It does not wait for anything but the person.
+    assert_eq!(app.push_waits(id).await, None);
+
+    assert_eq!(app.takes_over(id).await.commit, Some(new));
+    // What they push after that says again that the work is done.
+    commit(&task, "more");
+    push(&task);
+    app.starts(id, 3).await;
+}
+
 impl App {
     /// The first round in which the task `id` cannot start, because of `why`.
     async fn starts_nothing_at_first(&self, id: TaskId, why: &str) {

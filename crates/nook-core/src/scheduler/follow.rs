@@ -256,6 +256,15 @@ impl Scheduler {
     ) -> Result<Option<Ended<Outcome>>, Error> {
         let (registered, loaded) = load_project(&self.0.nook, project)?;
         let mut store = self.open_store(project)?;
+        let task = store.task(id)?;
+        let is_known = task.commit.as_ref() == Some(&pull_request.commit);
+        if !is_known && worktree::may_close_merged(&task, pull_request) {
+            // Somebody can have pushed after the commit of the task, from another clone. Only what was
+            // merged says then whether it has that commit too. GitHub can take a while, so this
+            // comes before `closing`, which keeps the queue from going on. If the task gets another commit meanwhile, what is
+            // missing is an error, and a later try gets it.
+            pull_request::fetch(&registered.git_dir, &self.0.environment, merged)?;
+        }
         let closed = self.closing(project, id, &loaded, |teardown| {
             let place = worktree::Place {
                 lock: &self.0.nook.project_lock(project),

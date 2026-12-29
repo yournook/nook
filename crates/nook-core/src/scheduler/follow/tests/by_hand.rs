@@ -6,6 +6,8 @@ use super::*;
 use crate::pull_request::PullRequestCheckOutcome::Passed;
 use crate::scheduler::by_hand::Round;
 
+mod merged;
+
 impl Fixture {
     /// With `auto_pull_request` off.
     fn without_auto() -> Self {
@@ -34,13 +36,18 @@ impl Fixture {
         git(&self.task().worktree, &[&push, args, &to].concat());
     }
 
-    /// One round that looks for new commits, and the run that comes of it, the last one of `runs`.
-    async fn gates_run(&self, runs: u32) -> Task {
+    /// One round that looks for new commits.
+    async fn look_for_commits(&self) {
         let scheduler = self.scheduler.clone();
         let registry = crate::project::Registry::load(&NookDir::new(self.home.nook_dir()));
         let registered = registry.unwrap().find_by_name(&project()).unwrap();
         let look = move || drop(scheduler.look_after(&registered, &Round::default()));
         spawn_blocking(look).await.unwrap();
+    }
+
+    /// The run that comes of such a round, the last one of `runs`.
+    async fn gates_run(&self, runs: u32) -> Task {
+        self.look_for_commits().await;
         let task = self.scheduler.wait(&project(), id(1)).await.unwrap();
         assert_eq!(task.runs, runs, "{}", task.reason);
         assert_eq!(task.state, TaskState::Passed, "{}", task.reason);

@@ -628,6 +628,15 @@ fn ways() -> Vec<(Shown, &'static str, &'static str)> {
             "not_closed",
             "clean",
         ),
+        // Nook could not find out whether the commit was merged.
+        (
+            merged().with(|task| {
+                task.commit = Some("c2".to_owned());
+                task.not_closed = Some(NotClosed::Fails("no login".to_owned()));
+            }),
+            "not_closed",
+            "clean, drop",
+        ),
         // The merge comes before what stopped the task.
         (
             merged().with(|task| {
@@ -994,7 +1003,7 @@ fn what_a_command_does_fits_the_cause() {
     let at_once = "tries at once to close the task";
     assert_eq!(does(&fails, ActionKind::Clean), at_once);
     let opens = "opens a new pull request";
-    assert_eq!(does(&fails, ActionKind::OpenPullRequest), opens);
+    assert_eq!(does(&merged(None), ActionKind::OpenPullRequest), opens);
     let not_pushed = |shown: Shown| {
         shown.with(|task| {
             task.push_failed = Some(PushFailed {

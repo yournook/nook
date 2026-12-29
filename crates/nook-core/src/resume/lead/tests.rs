@@ -34,6 +34,14 @@ fn a_lead_goes_on_unless_its_account_or_the_record_of_its_agent_is_in_the_way() 
         other => panic!("{other:?}"),
     };
 
+    // Whatever is in the way of the old one does not matter then.
+    let of_codex = Talk {
+        kind: Some("codex".parse().unwrap()),
+        ..talk.clone()
+    };
+    let another = "the last one was with Codex, and its agent \"plain\" is Claude Code";
+    never(goes_on(&of_codex, &env), another);
+
     never(
         goes_on(&talk, &env),
         "the record of its last conversation is gone: ",

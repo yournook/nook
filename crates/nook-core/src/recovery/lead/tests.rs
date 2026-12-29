@@ -51,6 +51,25 @@ fn lead(project: &str) -> LeadKey {
     LeadKey::Project(project.parse().unwrap())
 }
 
+/// Codex runs only the hooks that the person trusts, and that can be all but the one for messages.
+#[tokio::test]
+async fn a_hook_that_may_not_tell_of_messages_can_have_missed_one() {
+    let home = TempHome::new();
+    let nook = NookDir::new(home.nook_dir());
+    let leader = Leader {
+        pgid: 7,
+        started: None,
+        mark: None,
+    };
+    ran(&nook, "app", leader, "b007", Some("/a.jsonl"));
+    let file = nook.lead_record(&lead("app"));
+    let mut record = Record::read(&file).unwrap();
+    record.talk.as_mut().unwrap().may_miss = true;
+    record.write(&file).unwrap();
+    recover(&nook).await.unwrap();
+    assert!(Record::read(&file).unwrap().talk.unwrap().has_message);
+}
+
 /// The projects are not registered, as after they were removed and before the daemon could end that.
 #[tokio::test]
 async fn only_what_is_the_program_for_sure_is_stopped() {

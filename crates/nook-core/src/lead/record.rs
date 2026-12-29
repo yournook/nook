@@ -15,6 +15,7 @@ use crate::error::describe;
 use crate::event::{AccountUsed, ProcessGroupStarted};
 use crate::paths::NookDir;
 use crate::project::ProjectName;
+use crate::recovery::event::Leader;
 use crate::resume::Conversation;
 use crate::task_git::file_error;
 use crate::worktree::is_gone;
@@ -94,6 +95,10 @@ pub(crate) struct Known {
 
 /// A conversation with the lead.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is a fact of its own that a later daemon needs"
+)]
 pub(crate) struct Talk {
     /// Its number, from 1 on.
     pub(crate) number: u32,
@@ -131,6 +136,22 @@ pub(crate) struct Talk {
     /// recorded after that until it is stopped, and no daemon says it again.
     #[serde(default)]
     pub(crate) is_over: bool,
+    /// Whether the hook of that program may not have told of a message, see
+    /// [`Program::doubt`](super::program::Program::doubt).
+    #[serde(default)]
+    pub(crate) may_miss: bool,
+    /// The conversation before it, until a program has run in this one. A start that fails gives up
+    /// none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) follows: Option<Followed>,
+}
+
+/// A conversation that could not go on.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct Followed {
+    pub(crate) talk: Box<Talk>,
+    /// What [`Record::said`] got about that.
+    pub(crate) said: Vec<String>,
 }
 
 impl Talk {
@@ -150,11 +171,15 @@ impl Talk {
             lost: None,
             process: None,
             is_over: false,
+            may_miss: false,
+            follows: None,
         }
     }
 
-    /// Takes in that the program is about to run in `process`.
-    pub(crate) fn begin(&mut self, process: ProcessGroupStarted) {
+    /// Takes in that the program is about to run in the group of `leader`, on the computer that was
+    /// started as `boot_id`.
+    pub(crate) fn begin(&mut self, leader: Leader, boot_id: String) {
+        let process = ProcessGroupStarted::new(leader, boot_id, None);
         (self.process, self.is_over) = (Some(process), false);
     }
 
@@ -267,6 +292,35 @@ impl Record {
         }
     }
 
+    /// Begins the conversation `number`. If there was one before that, `said` says why it cannot go on.
+    pub(crate) fn begin_anew(&mut self, number: u32, said: Vec<String>) {
+        for sentence in &said {
+            self.say(sentence);
+        }
+        let follows = self.talk.take().map(|talk| Followed {
+            talk: Box::new(talk),
+            said,
+        });
+        self.last = number;
+        self.talk = Some(Talk {
+            follows,
+            ..Talk::new(number)
+        });
+    }
+
+    /// Goes back to the conversation before the last one, if no program has run in that. Returns the
+    /// number of the one that is given up. A process of it that may still run is recorded in the one
+    /// before, so that the next start stops it.
+    pub(crate) fn take_back(&mut self) -> Option<u32> {
+        let failed = self.talk.as_mut()?;
+        let Followed { mut talk, said } = failed.follows.take()?;
+        talk.process = failed.process.take();
+        let number = std::mem::replace(&mut self.last, talk.number);
+        self.said.retain(|it| !said.contains(it));
+        self.talk = Some(*talk);
+        Some(number)
+    }
+
     /// The number of the conversation that gets what is found in the copies.
     pub(crate) fn conversation(&self) -> u32 {
         let last = self.last.max(1);
@@ -300,12 +354,14 @@ impl Record {
         self.talk.is_none() && self.copies.is_empty()
     }
 
-    /// Whether something was going on when it was written: a program ran, a copy was being changed,
-    /// or the project was removed.
+    /// Whether something was going on when it was written: a program started or ran, a copy was being
+    /// changed, or the project was removed.
     pub(crate) fn is_unfinished(&self) -> bool {
         let is_settled = |copy: &Copied| matches!(copy.state, None | Some(State::At { .. }));
-        let ran = self.talk.as_ref().is_some_and(|it| it.process.is_some());
-        ran || !self.copies.values().all(is_settled) || self.is_removed
+        let is_going_on = |it: &Talk| it.process.is_some() || it.follows.is_some();
+        self.talk.as_ref().is_some_and(is_going_on)
+            || !self.copies.values().all(is_settled)
+            || self.is_removed
     }
 
     /// Notes in `file` that the copy of `project` is `state` now. If that fails, this record is as

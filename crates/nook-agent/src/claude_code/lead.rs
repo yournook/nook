@@ -8,8 +8,21 @@ use serde_json::{Map, Value, json};
 
 use super::reads::RESTRICTED;
 use super::sandbox::{list_in, object_in};
-use crate::Conversation;
 use crate::operation::{ADD_TASK, LEAD_TOOLS, MCP};
+use crate::{AsLead, Conversation, Sandbox};
+
+/// What the arguments open, [`tools`] and [`restrict`] close at the start.
+pub(super) const LEAD: AsLead = AsLead {
+    settle: |args, sandbox| {
+        // What a person opens for tasks is not for a lead, which writes nowhere.
+        let sandbox = Sandbox {
+            write: Vec::new(),
+            ..sandbox.clone()
+        };
+        Ok((args.to_vec(), sandbox))
+    },
+    check_version: None,
+};
 
 /// The built-in tools that a lead has: to read, to search, to ask the person, to use subagents, and to
 /// find the tools of MCP servers, which are not built in and stay. It has no other one, because each

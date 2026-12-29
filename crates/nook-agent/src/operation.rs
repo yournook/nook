@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use crate::Adapter;
 use crate::text::{cut, shell_word};
@@ -22,6 +22,24 @@ pub const LEAD_TOOLS: &str = "lead-tools";
 
 /// The only tool of that server, which makes a task.
 pub const ADD_TASK: &str = "add_task";
+
+/// The variable with the secret of the run.
+pub const SECRET: &str = "NOOK_HOOK_SECRET";
+
+/// The variable with the data directory of the daemon to ask. The `[env]` of a project can
+/// change `HOME`, so `nook hook` must not look there.
+pub const DIR: &str = "NOOK_HOOK_DIR";
+
+/// How many seconds longer an agent waits than a `nook hook` that has a limit of its own.
+pub(crate) const MARGIN: u64 = 5;
+
+/// How long Nook takes at most to answer a lead that got a message. It can bring the copy up to
+/// date meanwhile.
+pub(crate) const PROMPT_LIMIT: Duration = Duration::from_secs(60);
+
+/// What a lead gets with a message if there was no answer.
+const NOT_TOLD: &str = "Nook did not answer, so the copy of the repository that you read may be \
+                        old. Tell the person.";
 
 /// What an agent tells Nook through its hook.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -222,16 +240,11 @@ pub(crate) fn end_hook_command(
     Ok(format!("{hook} --at-end --limit-ms {limit} || exit 1"))
 }
 
-/// The same for a message of a person, to which Nook adds a text within `limit`. No failure may
-/// keep the message from the agent, which then gets `otherwise` with it.
-pub(crate) fn prompt_hook_command(
-    nook: &Path,
-    adapter: &dyn Adapter,
-    limit: Duration,
-    otherwise: &str,
-) -> Result<String, String> {
-    let (hook, limit) = (hook_command(nook, adapter)?, limit.as_millis());
-    let otherwise = shell_word(otherwise);
+/// The same for a message of a person, to which Nook adds a text within [`PROMPT_LIMIT`]. No failure
+/// may keep the message from the agent, which is then told that there was no answer.
+pub(crate) fn prompt_hook_command(nook: &Path, adapter: &dyn Adapter) -> Result<String, String> {
+    let (hook, limit) = (hook_command(nook, adapter)?, PROMPT_LIMIT.as_millis());
+    let otherwise = shell_word(NOT_TOLD);
     Ok(format!(
         "{hook} --at-prompt --limit-ms {limit} || echo {otherwise}"
     ))
@@ -268,6 +281,15 @@ pub(crate) fn path_in(cwd: &str, path: &str) -> String {
         path.to_owned()
     } else {
         Path::new(cwd).join(path).display().to_string()
+    }
+}
+
+/// The agent reads `text` together with the message of the person.
+pub(crate) fn tell_with_message(text: &str) -> Told {
+    let more = json!({ "hookEventName": "UserPromptSubmit", "additionalContext": text });
+    Told {
+        stdout: json!({ "hookSpecificOutput": more }).to_string(),
+        ..Told::default()
     }
 }
 

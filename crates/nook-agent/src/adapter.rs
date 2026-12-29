@@ -81,6 +81,12 @@ pub trait Adapter: Debug + Sync {
         None
     }
 
+    /// How the agent is a lead, which only reads and talks with a person, or `None` if it cannot be
+    /// one. One that can has a [`Hook::tell_more`] and an [`Adapter::resume`].
+    fn lead(&self) -> Option<AsLead> {
+        None
+    }
+
     /// Says whether the agent can be given a directory outside of its worktree to read, or `None`
     /// if it can be given none, or nobody knows how it is kept from changing one. If it can,
     /// [`Adapter::start`] lets it read each of [`StartContext::reads`], and not change them as far
@@ -135,10 +141,12 @@ pub struct StartContext<'a> {
     /// The conversation that the agent has.
     pub conversation: Conversation<'a>,
     /// How long Nook takes at most to answer the agent when it is about to end, if Nook wants to
-    /// be asked then. Only for an agent with a [`Hook::send_back`].
+    /// be asked then. Only for an agent with a [`Hook::send_back`], and for a lead, which is never
+    /// sent back.
     pub before_end: Option<Duration>,
     /// Whether it is the lead of a project, which only reads and talks with a person. Only for
-    /// an agent with a [`Hook::tell_more`].
+    /// an agent with an [`Adapter::lead`], and with what [`AsLead::settle`] made of its arguments
+    /// and its sandbox.
     pub is_lead: bool,
 }
 
@@ -175,6 +183,9 @@ pub struct Start {
     /// What the user can do if the agent then never tells Nook that it has started, without a
     /// full stop. Only for an agent with an [`Adapter::hook`].
     pub if_unheard: Option<String>,
+    /// Why the hook of a lead may not tell Nook of the messages of the user or of the end of a turn,
+    /// and what they can do, as sentences.
+    pub doubt: Option<String>,
     /// The ID of the conversation, if it is known before the start. An agent that chooses it
     /// itself tells it through its [`Adapter::hook`] or as [`Start::printed`] says.
     pub session: Option<String>,
@@ -216,11 +227,26 @@ pub enum Arg {
     Nook(String),
 }
 
+/// See [`AsLead::settle`].
+pub type Settle = fn(args: &[String], sandbox: &Sandbox) -> Result<(Vec<String>, Sandbox), String>;
+
+/// How an agent is a lead.
+#[derive(Debug, Clone, Copy)]
+pub struct AsLead {
+    /// The arguments and the sandbox of a lead whose `[[agent]]` has these for a conversation. What
+    /// they would open for a lead is taken out here or by [`Adapter::start`]. Fails, with why for
+    /// the user and without a full stop, if nobody knows what they open.
+    pub settle: Settle,
+    /// Fails, with why for the user, if the program that printed this for `--version` cannot be a
+    /// lead. `None` if nobody has to ask.
+    pub check_version: Option<CheckVersion>,
+}
+
 /// See [`Resume::check`].
 pub type CheckResume =
     fn(args: &[String], sandbox: Option<&Sandbox>, session: &str) -> Result<(), String>;
 
-/// See [`Login::check_version`].
+/// See [`Login::check_version`] and [`AsLead::check_version`].
 pub type CheckVersion = fn(printed: &[u8]) -> Result<(), String>;
 
 /// Fails if the agent cannot be given the directory with this absolute path without links to

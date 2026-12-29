@@ -32,6 +32,8 @@ pub(crate) struct Program {
     pub(crate) projects: Vec<Project>,
     /// What the person was told when it started.
     pub(crate) said: Vec<String>,
+    /// See [`nook_agent::Start::doubt`], and [`Program::doubt`] for when it is over.
+    doubt: Option<String>,
     state: Mutex<State>,
     over: watch::Sender<bool>,
 }
@@ -48,6 +50,11 @@ struct State {
     /// Whether it has answered while no client was there, and none has come since.
     is_answered: bool,
     is_heard: bool,
+    messages: Messages,
+    /// Whether its hook has ever told of the end of a turn.
+    tells_ends: bool,
+    /// Whether it has ever asked before an operation. Nook refuses nothing if it does not.
+    asks_before: bool,
     /// Whether its hook said that a turn began and not that it ended.
     began: bool,
     /// Whether it said last that somebody broke this turn off.
@@ -62,6 +69,18 @@ struct State {
     left_at: Instant,
     /// Why Nook ends it, a sentence.
     ends: Option<String>,
+}
+
+/// Whether the hook of a program tells of the messages of the person. An agent can have several hooks,
+/// and Codex runs only those that the person trusts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Messages {
+    /// There was none yet, as far as anybody can tell.
+    None,
+    /// It told of one.
+    Heard,
+    /// The program did something for which it needs one, and its hook had told of none.
+    Missed,
 }
 
 impl State {
@@ -105,7 +124,7 @@ impl Program {
         guard: Guard,
         (name, projects): (String, Vec<Project>),
         talk: &Talk,
-        said: Vec<String>,
+        (said, doubt): (Vec<String>, Option<String>),
     ) -> Arc<Self> {
         Arc::new(Self {
             secret,
@@ -114,12 +133,16 @@ impl Program {
             name,
             projects,
             said,
+            doubt,
             state: Mutex::new(State {
                 session: talk.session.clone(),
                 transcript: talk.transcript.clone(),
                 has_message: talk.has_message,
                 is_answered: talk.is_answered,
                 is_heard: false,
+                messages: Messages::None,
+                tells_ends: false,
+                asks_before: false,
                 began: false,
                 is_broken_off: false,
                 made: None,
@@ -144,7 +167,12 @@ impl Program {
         self.terminal.watch.in_session(|session, _| {
             goes_on |= session.works_again();
         });
-        let worked = state.is_heard && goes_on && in_turn(self.look(&state).0) == InTurn::Yes;
+        // This message has moved the screen, which is asked only of a program whose hook may miss one.
+        let facts = Facts {
+            is_heard: true,
+            ..self.look(&state).0
+        };
+        let worked = state.is_heard && goes_on && in_turn(facts) == InTurn::Yes;
         let turn = match &message.said {
             // A turn can begin without a message, such as when a job of the program ends. So whatever
             // comes only in a turn begins one.
@@ -162,10 +190,17 @@ impl Program {
         };
         state.is_heard = true;
         state.began = turn.unwrap_or(state.began);
+        state.tells_ends |= turn == Some(false);
+        state.asks_before |= matches!(message.said, Said::Asks { .. });
         if turn.is_some() || message.said == Said::Interrupted {
             state.is_broken_off = turn.is_none();
         }
         state.has_message |= message.said == Said::Prompted;
+        if message.said == Said::Prompted {
+            state.messages = Messages::Heard;
+        } else if turn.is_some() && state.messages == Messages::None {
+            state.messages = Messages::Missed;
+        }
         match message.said {
             Said::Prompted => state.made = Some(0),
             // What begins after that can be the work of a job that ends. A message that was waiting could
@@ -235,6 +270,24 @@ impl Program {
         talk.transcript.clone_from(&state.transcript);
         talk.has_message = state.has_message;
         talk.is_answered = state.is_answered;
+        talk.may_miss = self.may_miss_in(&state);
+    }
+
+    /// Why its hook may not tell of everything, as long as it has not told of a message, of an operation,
+    /// and of the end of a turn.
+    pub(crate) fn doubt(&self) -> Option<&str> {
+        let state = self.state();
+        let tells = state.messages == Messages::Heard && state.asks_before && state.tells_ends;
+        self.doubt.as_deref().filter(|_| !tells)
+    }
+
+    /// Whether its hook may not tell of the messages of the person, and has told of none yet.
+    pub(crate) fn may_miss(&self) -> bool {
+        self.may_miss_in(&self.state())
+    }
+
+    fn may_miss_in(&self, state: &State) -> bool {
+        self.doubt.is_some() && state.messages != Messages::Heard
     }
 
     /// What a person sees of it now. Nothing else may depend on that.
@@ -252,7 +305,8 @@ impl Program {
     /// The facts about its turn, and whether it seems to need the answer to a question.
     fn look(&self, state: &State) -> (Facts, bool) {
         let mut facts = Facts {
-            is_heard: state.is_heard,
+            // If it may not tell of a message, it may not tell of the end of the turn either.
+            is_heard: state.is_heard && !self.may_miss_in(state),
             began: state.began,
             is_broken_off: false,
             quiet: Duration::ZERO,
@@ -350,13 +404,30 @@ impl Program {
         ends
     }
 
-    /// Whether the person has sent it a message, and its hook has never said anything.
+    /// Whether the person has sent it a message, and its hook has never said anything, or not that.
     pub(crate) fn is_silent(&self) -> bool {
         let mut was_told = false;
         self.terminal.watch.in_session(|session, _| {
             was_told = session.was_told();
         });
-        was_told && !self.is_heard()
+        let state = self.state();
+        // A turn can also begin without a message, so only a hook in doubt has missed one then.
+        let has_missed = self.may_miss_in(&state) && state.messages == Messages::Missed;
+        (was_told && !self.hears_in(&state)) || has_missed
+    }
+
+    /// Whether its hook has said something, and would have told of a message as far as Nook knows.
+    pub(crate) fn hears_messages(&self) -> bool {
+        self.hears_in(&self.state())
+    }
+
+    fn hears_in(&self, state: &State) -> bool {
+        state.is_heard && !self.may_miss_in(state)
+    }
+
+    /// Whether its hook has told of anything that needs a message.
+    pub(crate) fn has_begun(&self) -> bool {
+        self.state().messages != Messages::None
     }
 
     /// Whether it has said anything through its hook.

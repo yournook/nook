@@ -25,7 +25,8 @@ use crate::update::own_program;
 /// 2025-03-26, a server also has to take several messages in one line.
 const VERSIONS: [&str; 3] = ["2025-11-25", "2025-06-18", "2024-11-05"];
 
-/// Where Claude Code writes the ID of a call, in the `_meta` of its parameters.
+/// Where Claude Code writes the ID of a call, in the `_meta` of its parameters. Codex is not
+/// known to write one.
 const CALL: &str = "claudecode/toolUseId";
 
 // The codes of JSON-RPC.

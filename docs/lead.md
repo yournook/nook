@@ -32,7 +32,7 @@ The end of `nook lead` names each task that was made while you were there, also 
 - **It is a task like any other.** It waits for a slot, for space on the disk, or for a project that is [stopped](terminal-ui/projects.md#stopping). Its gates run, and the rules of the project decide about it. If it is not what you meant, cancel it with `nook task drop 24`.
 - **The lead chooses only the title and the prompt,** and not the agent, the priority, or the branch. The lead of a project makes tasks only for that project, and [that of a group](#the-lead-of-a-group) for each project of the group. The agent of the task sees nothing of your conversation, so the lead has to write everything into the prompt.
 - **It can make a task only while it answers a message of yours,** and at most 10 for one message. After you broke an answer off, it can make one again with your next message. A message that you send while it still answers begins an answer of its own after that one, and it can make tasks then too. It may not count anymore if you broke the first answer off, and neither does your last message if a hook of your own sends the lead back to work after its answer. The lead is told so if it asks for a task then: send another message. So that no turn begins without you, Nook gives the lead [no tool](#which-agent-it-is) that schedules a prompt, and turns off work in the background. [What Nook cannot rule out](security-model.md#what-nook-does-not-protect-against) is in the security model.
-- **It can make none if all hooks of Claude Code are turned off,** for example with `disableAllHooks` in the settings. Only a hook tells Nook of your message. The lead is told that reason if it asks for a task, and [so are you](#it-changes-nothing).
+- **It can make none if all hooks of Claude Code are turned off,** for example with `disableAllHooks` in the settings, or if you have not [trusted the hooks in Codex](#a-lead-with-codex). Only a hook tells Nook of your message. The lead is told that reason if it asks for a task, and [so are you](#it-changes-nothing).
 - **If a task cannot be made, the lead is told why, and there is none.** That is so, for example, for a prompt of more than 120 KiB, for one that begins with `-` or `/`, because the agent of the task could take it for an option or a command, and for a title of more than 256 characters or of several lines.
 - **No task is made twice** if the daemon is killed or the connection breaks while the lead asks for it. If the lead cannot find out whether there is a task, it is told to say so, and `nook lead status` shows it.
 
@@ -60,7 +60,7 @@ The lead of a group answers questions about several repositories at once, such a
 | The group is removed, or its last project leaves | The conversation ends, and all copies are deleted. What was said and changed stays in `~/.nook/leads/groups/<ID of the group>`. A new group gets a lead of its own, also with the same name. |
 | The group or a project gets another name | Nothing changes. |
 
-**Which agent it is.** The first `[[agent]]` with `kind = "claude-code"` in `~/.nook/nook.toml`. If there is none, it is that of the first project of the group that has one, in the order in which you added the projects. To choose, put the agent that you want first in `~/.nook/nook.toml`. It counts from the next start of the program on, and goes on in the same conversation if it can. If the agent comes from a project that cannot be read now, the conversation waits for that project.
+**Which agent it is.** The first `[[agent]]` with `kind = "claude-code"` or `kind = "codex"` in `~/.nook/nook.toml`. If there is none, it is that of the first project of the group that has one, in the order in which you added the projects. To choose, put the agent that you want first in `~/.nook/nook.toml`. It counts from the next start of the program on, and goes on in the same conversation [if it can](#which-agent-it-is). If the agent comes from a project that cannot be read now, the conversation waits for that project.
 
 **Which settings count.** The program starts in the directory above the copies, which is no repository. So that nothing of one project holds for the others:
 
@@ -86,7 +86,11 @@ If Nook could not stop a program of the lead, `nook lead status` and the end of 
 
 ## Which agent it is
 
-The lead is the first `[[agent]]` of the project with `kind = "claude-code"`. [That of a group](#the-lead-of-a-group) is the first of `~/.nook/nook.toml`. Codex and OpenCode cannot be the lead yet. If a project has no other agent, `nook lead` says so, and you can add one to `~/.nook/nook.toml` for every project.
+The lead is the first `[[agent]]` of the project with `kind = "claude-code"` or `kind = "codex"`, in the order of the file. [That of a group](#the-lead-of-a-group) is the first of `~/.nook/nook.toml`. OpenCode cannot be the lead yet. If a project has no other agent, `nook lead` says so, and you can add one to `~/.nook/nook.toml` for every project.
+
+**A conversation belongs to the kind of agent with which it began.** If the first agent is of another kind later, the next talk begins a new conversation and says why. The old one is [kept](#earlier-conversations). An agent of the same kind goes on in it.
+
+What this page says is about Claude Code, unless it names another agent. [A lead with Codex](#a-lead-with-codex) says what is different there.
 
 Claude Code asks once whether you trust the folder when you talk with the lead for the first time. The folder is the copy of the next section.
 
@@ -97,6 +101,59 @@ The lead has the [sandbox](terminal-ui/agents.md#the-sandbox) of Claude Code, al
 - `sandbox_hosts` and `sandbox_localhost` are open for it as for tasks.
 - **The settings files of Claude Code can open more: your own, and for the lead of a project the `.claude/settings.json` that is committed in the repository.** The copy has that file too. Claude Code adds the lists of both to those of Nook. So commands in `sandbox.excludedCommands` run outside of the sandbox and can write, and hosts in `sandbox.network.allowedDomains` and sockets in `allowUnixSockets` are open. So is every socket with `allowAllUnixSockets`. Claude Code asks you before it runs an excluded command, unless a rule in one of these files allows it.
 - **The hooks in these files run outside of the sandbox,** as in your own sessions of Claude Code. So look at the `.claude/settings.json` of a repository that you do not know before you talk with its lead.
+
+## A lead with Codex
+
+It works as this page says, with the differences below. It needs Codex 0.180.0 or later. Nook asks the program for its version at each start and refuses an older one, also if your `command` is a script. A start that is refused gives up no conversation, also not that with another agent: update Codex, or go back to that agent, and the lead goes on. Once the program of the new agent has started, the conversation with the other one is over, also if that program ends at once, for example because of a mistake in its settings. It is kept, but the lead does not go on in it.
+
+**Nobody has tried a lead with the real Codex yet.** What is here comes from the source and the documentation of Codex, and [its own section](agent-behavior.md#210-the-lead) says what comes from where.
+
+**You have to trust five hooks of Nook.** Codex runs only the hooks that you trust, and says nothing about the others. The [agents of tasks](terminal-ui/agents.md#codex) have two of them, `session_start` and `pre_tool_use`. The lead also has `user_prompt_submit`, `interrupt`, and `stop`. If `config.toml` does not have the trust for all five as they are now when the program starts, `nook lead` says so and names the file `trust.toml` with the lines for it. It says so until Nook has heard of a message, of an operation, and of the end of an answer, also if you have trusted them meanwhile. Put them into `config.toml` in place of those with the same names, such as the two of the tasks: Codex cannot read a file that has a name twice. `nook lead` says that too after the path of the program `nook` has changed. Codex can also ask you itself at its start. After you have added the lines, end the program in Codex, or with `nook lead clear`, and go to the lead again. Until Nook hears of your messages:
+
+- The lead can make no tasks, because Nook cannot know that you sent a message.
+- Its copy is brought up to date only when its program starts.
+- What it changes can be found only when its program has ended.
+- `nook lead` and `nook lead status` say so once you have sent a message.
+
+**If you trust only some of them,** Nook does without the others:
+
+- Without `pre_tool_use`, it refuses nothing that the lead does, neither a patch nor what a `[[forbid]]` names. The sandbox still holds.
+- Without `interrupt`, it does not hear that you broke an answer off, and the lead counts as `working` as in the next point. Once Nook has heard of a message, of an operation, and of the end of an answer, it does not name the missing hooks again before the next start of the program, so it can be silent about this one.
+- Without `stop`, it does not hear that an answer is over. The lead then counts as `working` until nothing has happened for one hour. Until then, its copy gets no later commit, and what it changes is found only when its program has ended.
+
+**Its sandbox is always `read-only`.** In it, its commands can write nowhere, and reach neither the network nor `localhost`. On Linux, that needs `bwrap`. `sandbox_write`, `sandbox_hosts`, and `sandbox_localhost` open nothing for it, because nobody has tried how Codex opens a host and still writes nowhere.
+
+**Codex never asks you whether a command may leave the sandbox.** Such a command fails instead, so no single key lets one out. You can still change that yourself, where Codex lets you choose its permissions while it runs. Then commands can write wherever you can, and Nook finds only what they change in the copy. It holds until the program ends: at its next start, the lead has the read-only sandbox again.
+
+**Your command rules of Codex can open the sandbox, and Nook cannot turn them off.** Codex keeps them in `~/.codex/rules`, also when you have once told it not to ask again about a command. A command that such a rule allows runs outside of the sandbox without a question: it can write wherever you can, and reach the network. For the lead of a project, so do the rules in the `.codex/rules` of its repository if you trust the folder. Look through these rules before you talk with a lead, and take out what a lead must not do. What a `[[forbid]]` names is refused also if such a rule allows it, once you have trusted `pre_tool_use`.
+
+**Nook decides about some of your `interactive_args`:**
+
+| What is in there | What becomes of it |
+| --- | --- |
+| `--sandbox`, `--ask-for-approval`, `--add-dir`, `--cd`, `--yolo`, and the other options that turn off the sandbox or the trust of hooks. With `-c`, everything below `sandbox_mode`, `sandbox_workspace_write`, `approval_policy`, `permissions`, `default_permissions`, and `memories`, and the features `hooks` and `network_proxy`, also with `--enable` and `--disable`. | The lead does not get it. |
+| `--model`, `--oss`, `--local-provider`, `--search`, `--no-alt-screen`, and `--no-daemon`. With `-c`, everything below `developer_instructions`, `model`, `model_provider`, `model_providers`, `model_reasoning_effort`, `model_reasoning_summary`, `model_verbosity`, and `tui`, all of `hooks.state` in one table, and one server such as `mcp_servers.mine`. | The lead gets it. |
+| Everything else, such as `--profile`, another feature, or another key with `-c` | The lead does not start, and the error names it. |
+
+Agents of tasks with the same `[[agent]]` still get all of it. Settings in your `config.toml` are not looked at like that, but what Nook decides comes before them.
+
+**What it knows:**
+
+- **It neither gets nor leaves memories.** Nook turns off that feature of Codex for it, as it does with Claude Code.
+- It gets your own `AGENTS.md` in `~/.codex`, and the settings, the hooks that you trust, and the MCP servers in your `config.toml`. The MCP servers do not run in the sandbox.
+- **The lead of a project gets what is committed in its repository:** the `AGENTS.md`, and the `.codex/` with settings, hooks, and MCP servers if you trust the folder. Nook gives its own settings in the arguments of Codex, which come before those of a repository. Look at the `.codex/` of a repository that you do not know before you trust the folder. The folder is the copy, so an answer for your clone does not count for it.
+- **The lead of a group gets no `.codex/` and no `AGENTS.md` of a repository at the start,** because Codex starts in the directory above the copies, which is no repository. It can still read an `AGENTS.md` as a file, and its text can steer it then.
+
+**What else is different:**
+
+- **It has all tools that Codex brings,** because Codex has no option that names them. What a tool does with a command is in the sandbox, and Nook refuses each patch.
+- **Nook does not see a search on the web,** and says nothing about it.
+- **Codex can ask you something at its first start:** whether you trust the folder, to log in, to trust hooks, or to update. The terminal shows the question, and you answer it there. That is no answer of the lead. If you end the program at such a question, `nook lead` can say at the next start that it heard nothing. Nothing is wrong then.
+- **Codex chooses the ID of a conversation itself,** and Nook learns it from the first hook that runs. If Nook has not heard it, for example because the daemon was killed before or because you trust none of the hooks, the next talk begins a new conversation and says that the ID is not known. Nook never lets Codex go on with "the last one".
+- **If an answer fails,** for example at a usage limit, Nook knows of no hook that says so. The lead then counts as `working` for Nook until your next message is answered or until nothing has happened for one hour. An update of Nook waits for that. `nook lead clear` ends it at once. The same happens if an agent that the lead has started goes on after the answer.
+- **A message that you send while the lead still answers** can become a part of that answer. Nook does not know which is so.
+
+The secret with which Nook knows the lead is only in its environment. The arguments of Codex, which other users of the computer can list, have only the names of the variables. Nook writes nothing into your `config.toml`.
 
 ## What it reads
 
@@ -147,6 +204,7 @@ Nothing of a conversation comes into the next one, or into that of another proje
 - **The project is [stopped](terminal-ui/projects.md#stopping).** Start it again first. This does not hold for the lead of its group.
 - **The lead of a group can read none of its projects,** or its conversation needs [the agent](#the-lead-of-a-group) of a project that cannot be read now. The error says why. `nook lead clear --group shop` begins anew with another agent.
 - **The agent has no `interactive_args`.** [Talking with an agent](terminal-ui/agents.md) needs them, and the error says what to add.
+- **The lead is Codex, and that is too old, or its `interactive_args` have an option that Nook does not know.** [A lead with Codex](#a-lead-with-codex) says which version it needs and what the options can be. To use another agent, put its `[[agent]]` in front of that of Codex.
 - **An agent calls it.** Only a person can use these commands, so an agent of a task cannot read what you said to the lead with them.
 
 Nook does not remove a project while its lead is in the middle of an answer. Go to it with `nook lead`, or end the conversation with `nook lead clear`. The lead of its group does not keep the project: [its conversation ends](#the-lead-of-a-group).

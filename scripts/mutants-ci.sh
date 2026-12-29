@@ -3,23 +3,25 @@
 # a pull request between several jobs:
 #
 #     scripts/mutants-ci.sh shards LIST
-#     scripts/mutants-ci.sh report DIRECTORY LISTED TRIED
+#     scripts/mutants-ci.sh report DIRECTORY LISTED UNCHANGED TRIED
 #
 # `shards` prints the output `shards` of a job: the numbers of the shards for the mutants
 # in the file LIST, as a JSON array. It is empty if there are none.
 #
-# `report` prints the summary of all jobs as Markdown, and fails unless every mutant was
-# tried and none was missed or timed out. DIRECTORY has the list of all mutants in
+# `report` prints the summary of all jobs as Markdown, and fails unless the tests passed on
+# the unchanged code, every mutant was tried, and none was missed or timed out. If there are
+# no mutants, it passes without the tests. DIRECTORY has the list of all mutants in
 # mutants-list/mutants.txt, and the lists that cargo-mutants wrote for each shard in
-# mutants-shard-<number>/. LISTED and TRIED are the results that GitHub gives the job
-# that listed the mutants and the jobs that tried them, such as `success`.
+# mutants-shard-<number>/. LISTED, UNCHANGED, and TRIED are the results that GitHub gives
+# the job that listed the mutants, the one that ran the tests on the unchanged code, and the
+# jobs that tried the mutants, such as `success`.
 set -euo pipefail
 # So that sort and comm have the same order.
 export LC_ALL=C
 
-# Each job first builds everything and runs all tests on the unchanged code, so a job
-# for one or two mutants is not worth it. GitHub runs at most 20 jobs of a free account
-# at the same time, and other pull requests need some of them.
+# Each job first builds everything, so a job for one or two mutants is not worth it. GitHub
+# runs at most 20 jobs of a free account at the same time, and other pull requests need
+# some of them.
 mutants_per_shard=5
 most_shards=15
 
@@ -45,7 +47,7 @@ none_in() {
 }
 
 report() {
-    local directory="$1" listed="$2" tried="$3" list code=0
+    local directory="$1" listed="$2" unchanged="$3" tried="$4" list code=0
     local all="$directory/mutants-list/mutants.txt"
     echo "## Mutants"
     echo
@@ -56,6 +58,11 @@ report() {
     if [ ! -s "$all" ]; then
         echo "The change has no mutants."
         return 0
+    fi
+    if [ "$unchanged" != success ]; then
+        echo "The tests did not pass on the unchanged code, so a caught mutant proves nothing. The job for that ended with \`$unchanged\`."
+        echo
+        code=1
     fi
 
     # Not local, because the trap runs after this function.
@@ -89,9 +96,9 @@ report() {
 }
 
 case "$#:${1:-}" in
-    2:shards | 4:report) "$@" ;;
+    2:shards | 5:report) "$@" ;;
     *)
-        echo "usage: scripts/mutants-ci.sh shards LIST | report DIRECTORY LISTED TRIED" >&2
+        echo "usage: scripts/mutants-ci.sh shards LIST | report DIRECTORY LISTED UNCHANGED TRIED" >&2
         exit 64
         ;;
 esac

@@ -206,11 +206,25 @@ fn run_ci(home: &TempHome, repo: &TestRepo, base: &str) -> Ci {
     } else {
         "success"
     };
+    let unchanged = if shards.is_empty() {
+        "skipped"
+    } else {
+        let run = run_script(home, repo, "mutants.sh", &[base, "--only-unchanged"]);
+        if run.status.success() {
+            "success"
+        } else {
+            // Any other code than that of a failed test is a fault of the script.
+            let shown = format!("{}{}", stdout_of(&run), stderr_of(&run));
+            assert_eq!(run.status.code(), Some(100), "{shown}");
+            "failure"
+        }
+    };
     let mut tried = Vec::new();
     for shard in &shards {
         let number = format!("{shard}/{}", shards.len());
         let arguments = [
             base,
+            "--skip-unchanged",
             "--in-place",
             "--shard",
             &number,
@@ -243,7 +257,7 @@ fn run_ci(home: &TempHome, repo: &TestRepo, base: &str) -> Ci {
             home,
             repo,
             "mutants-ci.sh",
-            &["report", results, "success", result],
+            &["report", results, "success", unchanged, result],
         ),
     }
 }
@@ -286,6 +300,30 @@ fn the_shards_try_every_mutant_once_and_the_report_names_what_no_package_notices
             "{mutant}"
         );
     }
+}
+
+/// The test is in a package without a mutant, and seems to catch the mutants of the other one.
+#[test]
+#[ignore = "needs cargo-mutants and cargo-nextest"]
+fn the_report_fails_if_a_test_of_any_package_fails_on_the_unchanged_code() {
+    let home = TempHome::new();
+    let repo = small_workspace(&home);
+    repo.write(
+        "crates/nook-tui/src/lib.rs",
+        "#[test]\nfn fails() {\n    panic!(\"it fails\");\n}\n",
+    );
+    repo.commit("a test that fails");
+
+    let ci = run_ci(&home, &repo, "main");
+
+    let report = stdout_of(&ci.report);
+    assert_eq!(ci.report.status.code(), Some(1), "{report}");
+    assert!(
+        report.contains("The tests did not pass on the unchanged code"),
+        "{report}"
+    );
+    // Without the job for the unchanged code, nobody would know.
+    assert!(!report.contains("### Missed"), "{report}");
 }
 
 #[test]

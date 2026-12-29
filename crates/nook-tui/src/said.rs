@@ -40,6 +40,7 @@ impl App {
     pub(crate) fn set_clock(&mut self, now: SystemTime) {
         self.clock = now;
         self.look_at_the_board();
+        self.note_the_choice();
         self.ask_about_settings_again();
         if self.message_goes_in() == Some(Duration::ZERO) {
             self.bottom = Bottom::Keys;

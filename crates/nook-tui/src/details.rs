@@ -255,14 +255,20 @@ fn about_of(signal: &Signal) -> Option<String> {
     })
 }
 
+/// Whether [`about_of`] says it in a sentence, and not with a path or a name.
+fn is_about_a_sentence(signal: &Signal) -> bool {
+    matches!(
+        signal.subject,
+        Some(Subject::Note { .. } | Subject::MovedTests { .. } | Subject::Refs { .. })
+    )
+}
+
 /// What [`about_of`] says in at most `room` columns. The end of a path matters most, and
 /// the beginning of a sentence.
 pub(crate) fn fit_about(signal: &Signal, room: usize) -> Option<String> {
     let about = about_of(signal)?;
     Some(match &signal.subject {
-        Some(Subject::Note { .. } | Subject::MovedTests { .. } | Subject::Refs { .. }) => {
-            fit(&about, room)
-        }
+        _ if is_about_a_sentence(signal) => fit(&about, room),
         Some(Subject::Repository(repo)) => fit_repository(repo, room),
         _ => fit_end(&about, room),
     })

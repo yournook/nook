@@ -31,7 +31,7 @@
                      ││ Step number 2                                                                                  │
                      │╰────────────────────────────────────────────────────────────────────────────────────────────────╯
   + add a project    │
-  space keys   enter open   i talk…   C change   E edit   D drop   n new   o task
+  space keys   enter open   i talk…   C change   E edit   n new   o task
 --- styles
 0:0-0 on 234
 0:1-4 183 on 234 bold
@@ -351,13 +351,9 @@
 33:56-56 on 234
 33:57-57 on 237
 33:58-58 223 on 237 bold
-33:59-64 on 237
-33:65-65 on 234
-33:66-66 on 237
-33:67-67 223 on 237 bold
-33:68-72 on 237
-33:73-73 on 234
-33:74-74 on 237
-33:75-75 223 on 237 bold
-33:76-81 on 237
-33:82-119 on 234
+33:59-63 on 237
+33:64-64 on 234
+33:65-65 on 237
+33:66-66 223 on 237 bold
+33:67-72 on 237
+33:73-119 on 234

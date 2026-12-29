@@ -21,7 +21,7 @@
  ┃                                                                            ┃
  ┃  then  f fix   space keys   q close   i talk   t resume   T retry          ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   f fix   i talk…   t resume   T retry   U update
+  space keys   enter open   f fix   i talk…   t resume   T retry   c recheck
 --- styles
 0:1-4 dim
 0:6-8 dim
@@ -152,4 +152,4 @@
 23:57-57 dim
 23:59-63 dim
 23:67-67 dim
-23:69-74 dim
+23:69-75 dim

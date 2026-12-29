@@ -21,7 +21,7 @@
 │                                                                          │  ┃
 │  press a key, or ↑ ↓ and enter    esc  close                             │l ┃
 ╰──────────────────────────────────────────────────────────────────────────╯━━┛
-  space keys   enter open   a approve   r reject   i talk…   c recheck
+  space keys   enter open   i talk…   n new   o task
 --- styles
 0:1-4 dim
 0:6-8 dim
@@ -177,10 +177,8 @@
 23:15-19 dim
 23:21-24 dim
 23:28-28 dim
-23:30-36 dim
-23:40-40 dim
-23:42-47 dim
-23:51-51 dim
-23:53-57 dim
-23:61-61 dim
-23:63-69 dim
+23:30-34 dim
+23:38-38 dim
+23:40-42 dim
+23:46-46 dim
+23:48-51 dim

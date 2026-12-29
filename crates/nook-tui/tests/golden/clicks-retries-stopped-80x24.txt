@@ -21,7 +21,7 @@ wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww
 ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
 ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
 ................................................................................
-.xxxxxxxxxxxx.yyyyyyyyyyyy.zzzzzzzzzzz.AAAAAAAAAA.BBBBBBBBB.CCCCCCCCCCC.........
+.xxxxxxxxxxxx.yyyyyyyyyyyy.zzzzzzzzz.AAAAAAA.yyyyyyyy...........................
 
 a click: projects have keys: true
   wheel: 
@@ -73,11 +73,7 @@ x click: menu Some(0)
   wheel: 
 y click: details of 18; pane List; item None; text from None
   wheel: 
-z click: form Some(Act(Approve, TaskId(18)))
+z click: bottom TalkTo(TalkTo { card: Some(Card { space: 1, task: TaskId(18) }), project: Some(ProjectName("app")), group: None })
   wheel: 
-A click: form Some(Act(Reject, TaskId(18)))
-  wheel: 
-B click: bottom TalkTo(TalkTo { card: Some(Card { space: 1, task: TaskId(18) }), project: Some(ProjectName("app")), group: None })
-  wheel: 
-C click: form Some(Act(Recheck, TaskId(18)))
+A click: form Some(New); asks for ["Agents"]
   wheel: 

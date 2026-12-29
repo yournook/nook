@@ -24,14 +24,14 @@
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
-    ┃╰────────────────────────────────────────────╯ ╰─ all looked at  then  f fix ────────────────────────────────╯┃───╮
+    ┃╰────────────────────────────────────────────╯ ╰─ all looked at  then  f fix ────────────────────────────────╯┃x ─╮
     ┃  then  f Fix   or   i Talk to the agent    p Open a pull request    O Open on GitHub                         ┃   │
     ┃                                                                                                              ┃   │
     ┃                                                                                                              ┃t  │
     ┃  space keys   q close   o task   D drop                             j k reason  ctrl+d ctrl+u scroll  / find ┃   │
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
   + add a project    │
-  space keys   enter open   f fix   p pull request   i talk…   D drop   t resume   n new   o task
+  space keys   enter open   f fix   i talk…   p pull request   D drop   n new   o task
 --- styles
 0:1-4 dim
 0:6-8 dim
@@ -246,7 +246,8 @@
 26:76-76 bold
 26:82-114 dim
 26:115-115 bold
-26:116-119 dim
+26:116-116 dim
+26:118-119 dim
 27:4-4 bold
 27:7-10 bold
 27:12-12 reversed
@@ -296,15 +297,13 @@
 33:28-28 dim
 33:30-32 dim
 33:36-36 dim
-33:38-41 dim
-33:43-49 dim
-33:53-53 dim
-33:55-59 dim
+33:38-42 dim
+33:46-46 dim
+33:48-51 dim
+33:53-59 dim
 33:63-63 dim
 33:65-68 dim
 33:72-72 dim
-33:74-79 dim
-33:83-83 dim
-33:85-87 dim
-33:91-91 dim
-33:93-96 dim
+33:74-76 dim
+33:80-80 dim
+33:82-85 dim

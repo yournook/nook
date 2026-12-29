@@ -445,6 +445,10 @@ fn it_is_at_the_same_place_whichever_card_is_chosen_and_nothing_is_over_it() {
             let mut counts = Vec::new();
             for id in [many, few] {
                 app.spaces.shown_mut().select(id);
+                app.settle_details();
+                if id == many {
+                    give_results(&mut app, results.clone());
+                }
                 let buffer = render(&mut app, size.0, size.1);
                 let last = size.1 - 1;
                 let cells = |from: u16, to: u16| -> String {

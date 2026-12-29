@@ -21,7 +21,7 @@
 
 
 
-  space keys   enter open   a approve   r reject   i talk…
+  space keys   enter open   i talk…   n new   o task
 --- styles
 0:1-4 bold
 0:6-7 dim
@@ -140,5 +140,5 @@
 23:2-6 bold
 23:15-19 bold
 23:28-28 bold
-23:40-40 bold
-23:51-51 bold
+23:38-38 bold
+23:46-46 bold

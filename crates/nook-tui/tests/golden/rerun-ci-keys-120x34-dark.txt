@@ -16,14 +16,14 @@
 ╭─ what you can do here ─────────────────────────────────────────────────────────────────────────────────────────╮
 │ task 13                             move                                go                                     │
 │  enter     open                      h l       column                    i         talk to an agent or a l…    │
-│  f         let the agent fix it      j k       card                      tab       next that needs you         │
-│  c         run CI again              gg G      first, last card          shift+tab the one before              │
-│  X         close PR #41              ctrl+d/u  3 cards down, up          n         new task                    │
-│  D         drop                      0-9       a task by its number      /         find a task                 │
-│  t         resume the conversation                                       :         type a command              │
-│  o         what was asked                                                ?         what it all means           │
-│  O         PR #41 on GitHub                                              v         closed tasks                │
-│  P         show PR #41                                                   ctrl+p    projects                    │
+│  X         close PR #41              j k       card                      tab       next that needs you         │
+│  o         what was asked            gg G      first, last card          shift+tab the one before              │
+│  O         PR #41 on GitHub          ctrl+d/u  3 cards down, up          n         new task                    │
+│  P         show PR #41               0-9       a task by its number      /         find a task                 │
+│                                                                          :         type a command              │
+│                                                                          ?         what it all means           │
+│                                                                          v         closed tasks                │
+│                                                                          ctrl+p    projects                    │
 │                                                                          b         hide or show the list       │─────╮
 │                                                                          ctrl+j/k  next, previous project      │     │
 │                                                                          u         usage of your plan          │     │
@@ -31,7 +31,7 @@
 │                                                                                                                │     │
 │  press a key, or ↑ ↓ and enter    esc  close                                                                   │─────╯
 ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-  space keys   enter open   f fix   c run CI again   i talk…   X close PR   D drop   t resume   n new   o task
+  space keys   enter open   i talk…   X close PR   n new   o task
 --- styles
 0:0-0 on panel
 0:1-4 mauve on panel bold
@@ -299,30 +299,22 @@
 21:76-112 on panel
 21:113-113 yellow on panel
 22:0-0 yellow on panel
-22:1-2 on panel
-22:3-3 yellow on panel bold
-22:4-74 on panel
+22:1-74 on panel
 22:75-75 yellow on panel bold
 22:76-112 on panel
 22:113-113 yellow on panel
 23:0-0 yellow on panel
-23:1-2 on panel
-23:3-3 yellow on panel bold
-23:4-74 on panel
+23:1-74 on panel
 23:75-75 yellow on panel bold
 23:76-112 on panel
 23:113-113 yellow on panel
 24:0-0 yellow on panel
-24:1-2 on panel
-24:3-3 yellow on panel bold
-24:4-74 on panel
+24:1-74 on panel
 24:75-75 yellow on panel bold
 24:76-112 on panel
 24:113-113 yellow on panel
 25:0-0 yellow on panel
-25:1-2 on panel
-25:3-3 yellow on panel bold
-25:4-74 on panel
+25:1-74 on panel
 25:75-80 yellow on panel bold
 25:81-112 on panel
 25:113-113 yellow on panel
@@ -400,33 +392,17 @@
 33:26-26 on panel
 33:27-27 on surface
 33:28-28 yellow on surface bold
-33:29-33 on surface
-33:34-34 on panel
-33:35-35 on surface
-33:36-36 yellow on surface bold
-33:37-50 on surface
-33:51-51 on panel
-33:52-52 on surface
-33:53-53 yellow on surface bold
-33:54-60 on surface
-33:61-61 on panel
-33:62-62 on surface
-33:63-63 yellow on surface bold
-33:64-73 on surface
-33:74-74 on panel
-33:75-75 on surface
-33:76-76 yellow on surface bold
-33:77-82 on surface
-33:83-83 on panel
-33:84-84 on surface
-33:85-85 yellow on surface bold
-33:86-93 on surface
-33:94-94 on panel
-33:95-95 on surface
-33:96-96 yellow on surface bold
-33:97-101 on surface
-33:102-102 on panel
-33:103-103 on surface
-33:104-104 yellow on surface bold
-33:105-110 on surface
-33:111-119 on panel
+33:29-35 on surface
+33:36-36 on panel
+33:37-37 on surface
+33:38-38 yellow on surface bold
+33:39-48 on surface
+33:49-49 on panel
+33:50-50 on surface
+33:51-51 yellow on surface bold
+33:52-56 on surface
+33:57-57 on panel
+33:58-58 on surface
+33:59-59 yellow on surface bold
+33:60-65 on surface
+33:66-119 on panel

@@ -21,7 +21,7 @@
 │                                                                          │
 │  press a key, or ↑ ↓ and enter    esc  close                             │
 ╰──────────────────────────────────────────────────────────────────────────╯
-  space keys   enter open   a approve   r reject   i talk…   c recheck
+  space keys   enter open   a approve   r reject   i talk…   t resume
 --- styles
 0:0-0 on 234
 0:1-4 183 on 234 bold
@@ -329,5 +329,5 @@
 23:59-59 on 234
 23:60-60 on 237
 23:61-61 223 on 237 bold
-23:62-70 on 237
-23:71-79 on 234
+23:62-69 on 237
+23:70-79 on 234

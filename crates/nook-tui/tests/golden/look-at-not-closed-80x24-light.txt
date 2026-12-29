@@ -21,7 +21,7 @@
  ┃                                                                            ┃
  ┃  then  `nook task clean 12` tries at onc…   space keys   q close   i talk  ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   i talk…   D drop   t resume   n new   o task
+  space keys   enter open   i talk…   n new   o task
 --- styles
 0:0-0 on #eceef3
 0:1-4 #c6adea on #eceef3 bold
@@ -283,24 +283,12 @@
 23:37-37 on #e3e5ec
 23:38-38 #cdbc9f on #e3e5ec bold
 23:39-39 on #e3e5ec
-23:40-43 #b0b3be on #e3e5ec
-23:44-44 on #e3e5ec
-23:45-45 on #eceef3
-23:46-46 on #e3e5ec
-23:47-47 #cdbc9f on #e3e5ec bold
-23:48-48 on #e3e5ec
-23:49-54 #b0b3be on #e3e5ec
-23:55-55 on #e3e5ec
-23:56-56 on #eceef3
-23:57-57 on #e3e5ec
-23:58-58 #cdbc9f on #e3e5ec bold
-23:59-59 on #e3e5ec
-23:60-62 #b0b3be on #e3e5ec
-23:63-63 on #e3e5ec
-23:64-64 on #eceef3
-23:65-65 on #e3e5ec
-23:66-66 #cdbc9f on #e3e5ec bold
-23:67-67 on #e3e5ec
-23:68-71 #b0b3be on #e3e5ec
-23:72-72 on #e3e5ec
-23:73-79 on #eceef3
+23:40-42 #b0b3be on #e3e5ec
+23:43-43 on #e3e5ec
+23:44-44 on #eceef3
+23:45-45 on #e3e5ec
+23:46-46 #cdbc9f on #e3e5ec bold
+23:47-47 on #e3e5ec
+23:48-51 #b0b3be on #e3e5ec
+23:52-52 on #e3e5ec
+23:53-79 on #eceef3

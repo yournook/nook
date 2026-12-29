@@ -31,7 +31,7 @@
                      ││ issue #52  Add rate limiting to the login endpoint  An attacker can try passwords as fast …  │
                      │╰──────────────────────────────────────────────────────────────────────────────────────────────╯
   + add a project    │ shop is not in nook. ctrl+p and then n adds it.
-  space keys   enter open   a approve   r reject   i talk…   c recheck   D drop   t resume   n new   o task
+  space keys   enter open   i talk…   n new   o task
 --- styles
 0:0-0 on panel
 0:1-4 mauve on panel bold
@@ -486,33 +486,13 @@
 33:26-26 on panel
 33:27-27 on surface
 33:28-28 yellow on surface bold
-33:29-37 on surface
-33:38-38 on panel
-33:39-39 on surface
-33:40-40 yellow on surface bold
-33:41-48 on surface
-33:49-49 on panel
-33:50-50 on surface
-33:51-51 yellow on surface bold
-33:52-58 on surface
-33:59-59 on panel
-33:60-60 on surface
-33:61-61 yellow on surface bold
-33:62-70 on surface
-33:71-71 on panel
-33:72-72 on surface
-33:73-73 yellow on surface bold
-33:74-79 on surface
-33:80-80 on panel
-33:81-81 on surface
-33:82-82 yellow on surface bold
-33:83-90 on surface
-33:91-91 on panel
-33:92-92 on surface
-33:93-93 yellow on surface bold
-33:94-98 on surface
-33:99-99 on panel
-33:100-100 on surface
-33:101-101 yellow on surface bold
-33:102-107 on surface
-33:108-117 on panel
+33:29-35 on surface
+33:36-36 on panel
+33:37-37 on surface
+33:38-38 yellow on surface bold
+33:39-43 on surface
+33:44-44 on panel
+33:45-45 on surface
+33:46-46 yellow on surface bold
+33:47-52 on surface
+33:53-117 on panel

@@ -21,7 +21,7 @@
 
 
 
-  space keys   enter open   i talk…   C change   E edit   D drop   n new
+  space keys   enter open   i talk…   C change   E edit   n new   o task
 --- styles
 0:0-0 on panel
 0:1-4 mauve on panel bold
@@ -128,9 +128,9 @@
 23:56-56 on panel
 23:57-57 on surface
 23:58-58 yellow on surface bold
-23:59-64 on surface
-23:65-65 on panel
-23:66-66 on surface
-23:67-67 yellow on surface bold
-23:68-72 on surface
+23:59-63 on surface
+23:64-64 on panel
+23:65-65 on surface
+23:66-66 yellow on surface bold
+23:67-72 on surface
 23:73-79 on panel

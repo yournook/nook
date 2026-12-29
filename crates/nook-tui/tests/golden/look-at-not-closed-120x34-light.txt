@@ -24,14 +24,14 @@
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
-    ┃╰────────────────────────────────────────────╯ ╰─ all looked at ─────────────────────────────────────────────╯┃───╮
+    ┃╰────────────────────────────────────────────╯ ╰─ all looked at ─────────────────────────────────────────────╯┃k ─╮
     ┃  then  `nook task clean 12` tries at once to close the t…  or   i Talk to the agent    O Open on GitHub      ┃   │
     ┃        `nook task clean 12` tries at once to close the task                                                  ┃   │
     ┃                                                                                                              ┃t  │
     ┃  space keys   q close   o task                                      j k reason  ctrl+d ctrl+u scroll  / find ┃   │
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
   + add a project    │
-  space keys   enter open   i talk…   D drop   t resume   n new   o task
+  space keys   enter open   i talk…   n new   o task
 --- styles
 0:0-0 on #eceef3
 0:1-4 #c6adea on #eceef3 bold
@@ -325,7 +325,9 @@
 26:66-67 dim
 26:69-114 line
 26:115-115 yellow
-26:116-119 #cdbc9f on #eceef3
+26:116-116 #b0b3be on #eceef3
+26:117-117 on #eceef3
+26:118-119 #cdbc9f on #eceef3
 27:4-4 yellow
 27:7-10 bold
 27:65-66 dim
@@ -420,24 +422,12 @@
 33:37-37 on #e3e5ec
 33:38-38 #cdbc9f on #e3e5ec bold
 33:39-39 on #e3e5ec
-33:40-43 #b0b3be on #e3e5ec
-33:44-44 on #e3e5ec
-33:45-45 on #eceef3
-33:46-46 on #e3e5ec
-33:47-47 #cdbc9f on #e3e5ec bold
-33:48-48 on #e3e5ec
-33:49-54 #b0b3be on #e3e5ec
-33:55-55 on #e3e5ec
-33:56-56 on #eceef3
-33:57-57 on #e3e5ec
-33:58-58 #cdbc9f on #e3e5ec bold
-33:59-59 on #e3e5ec
-33:60-62 #b0b3be on #e3e5ec
-33:63-63 on #e3e5ec
-33:64-64 on #eceef3
-33:65-65 on #e3e5ec
-33:66-66 #cdbc9f on #e3e5ec bold
-33:67-67 on #e3e5ec
-33:68-71 #b0b3be on #e3e5ec
-33:72-72 on #e3e5ec
-33:73-119 on #eceef3
+33:40-42 #b0b3be on #e3e5ec
+33:43-43 on #e3e5ec
+33:44-44 on #eceef3
+33:45-45 on #e3e5ec
+33:46-46 #cdbc9f on #e3e5ec bold
+33:47-47 on #e3e5ec
+33:48-51 #b0b3be on #e3e5ec
+33:52-52 on #e3e5ec
+33:53-119 on #eceef3

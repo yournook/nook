@@ -4,24 +4,24 @@
 ╭─ what you can do here ───────────────────────────────────────────────────╮50m
 │ task 18                             go                                   │ 1h
 │  enter     open                      i         talk to an agent or a l…  │ 2h
-│  a         approve                   tab       next that needs you       │25m
-│  r         reject                    shift+tab the one before            │ 1h
-│  c         run the gates again       n         new task                  │
-│  D         drop                      /         find a task               │ 0s
-│  t         resume the conversation   :         type a command            │21m
-│  o         what was asked            ?         what it all means         │ 8m
-│  O         issue #52 on GitHub       v         closed tasks              │ 1m
-│  P         show issue #52            ctrl+p    projects                  │
-│ move                                 h         projects too              │ 1m
-│  j k       card                      b         hide or show the list     │
-│  gg G      first, last card          ctrl+j/k  next, previous project    │ 5h
-│  ctrl+d/u  3 cards down, up          ctrl+1-9  a project by its number   │ 1d
-│  0-9       a task by its number      u         usage of your plan        │
+│  o         what was asked            tab       next that needs you       │25m
+│  O         issue #52 on GitHub       shift+tab the one before            │ 1h
+│  P         show issue #52            n         new task                  │
+│ move                                 /         find a task               │ 0s
+│  j k       card                      :         type a command            │21m
+│  gg G      first, last card          ?         what it all means         │ 8m
+│  ctrl+d/u  3 cards down, up          v         closed tasks              │ 1m
+│  0-9       a task by its number      ctrl+p    projects                  │
+│                                      h         projects too              │ 1m
+│                                      b         hide or show the list     │
+│                                      ctrl+j/k  next, previous project    │ 5h
+│                                      ctrl+1-9  a project by its number   │ 1d
+│                                      u         usage of your plan        │
 │                                      q q       leave nook                │
 │                                                                          │
 │  press a key, or ↑ ↓ and enter    esc  close                             │
 ╰──────────────────────────────────────────────────────────────────────────╯
-  space keys   enter open   a approve   r reject   i talk…   c recheck
+  space keys   enter open   i talk…   n new   o task
 --- styles
 0:1-4 bold
 0:6-8 bold
@@ -90,46 +90,52 @@
 8:39-39 bold
 8:75-75 bold
 9:0-0 bold
-9:3-3 bold
+9:2-5 bold
 9:39-39 bold
 9:75-75 bold
 9:77-78 dim
 10:0-0 bold
 10:3-3 bold
+10:5-5 bold
+10:13-16 dim
 10:39-39 bold
 10:75-75 bold
 10:76-78 dim
 11:0-0 bold
-11:3-3 bold
+11:3-4 bold
+11:6-6 bold
+11:13-18 dim
+11:20-23 dim
+11:25-28 dim
 11:39-39 bold
 11:75-75 bold
 11:77-78 dim
 12:0-0 bold
-12:3-3 bold
+12:3-10 bold
+12:13-13 dim
+12:15-19 dim
+12:21-25 dim
+12:27-28 dim
 12:39-39 bold
 12:75-75 bold
 12:77-78 dim
 13:0-0 bold
-13:3-3 bold
+13:3-5 bold
+13:13-13 dim
+13:15-18 dim
+13:20-21 dim
+13:23-25 dim
+13:27-32 dim
 13:39-44 bold
 13:75-75 bold
 14:0-0 bold
-14:2-5 bold
 14:39-39 bold
 14:75-75 bold
 14:77-78 dim
 15:0-0 bold
-15:3-3 bold
-15:5-5 bold
-15:13-16 dim
 15:39-39 bold
 15:75-75 bold
 16:0-0 bold
-16:3-4 bold
-16:6-6 bold
-16:13-18 dim
-16:20-23 dim
-16:25-28 dim
 16:39-46 bold
 16:49-53 dim
 16:55-62 dim
@@ -137,11 +143,6 @@
 16:75-75 bold
 16:77-78 dim
 17:0-0 bold
-17:3-10 bold
-17:13-13 dim
-17:15-19 dim
-17:21-25 dim
-17:27-28 dim
 17:39-46 bold
 17:49-49 dim
 17:51-57 dim
@@ -151,12 +152,6 @@
 17:75-75 bold
 17:77-78 dim
 18:0-0 bold
-18:3-5 bold
-18:13-13 dim
-18:15-18 dim
-18:20-21 dim
-18:23-25 dim
-18:27-32 dim
 18:39-39 bold
 18:75-75 bold
 19:0-0 bold
@@ -181,6 +176,5 @@
 23:2-6 bold
 23:15-19 bold
 23:28-28 bold
-23:40-40 bold
-23:51-51 bold
-23:61-61 bold
+23:38-38 bold
+23:46-46 bold

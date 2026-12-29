@@ -185,6 +185,12 @@ impl EventStore {
         .map(drop)
     }
 
+    /// Fails if nothing can be recorded about the active task `id` now, before a caller that tries again
+    /// then does something costly.
+    pub(crate) fn ensure_writable(&mut self, id: TaskId) -> Result<(), Error> {
+        self.keep(|of| of == id, |_| {}).map(drop)
+    }
+
     /// The current run of the task `id` has failed, unless somebody had stopped it. That holds until
     /// its end is recorded, whoever stops it from now on. Only this daemon knows it.
     pub(crate) fn note_failed(&mut self, id: TaskId) {
@@ -270,6 +276,12 @@ impl EventStore {
             ended: only_here.or(kept.ended),
             ..kept
         })
+    }
+
+    /// Who stopped the current run of the task `id` first since this daemon runs, also if that could
+    /// not be [kept](Self::keep_stop).
+    pub(crate) fn stopped_here(&self, id: TaskId) -> Option<StopOf> {
+        Known::of(&lock(&self.folded), id).by
     }
 
     /// Makes `change` to what is kept about each active task that `is_it` holds for. A task that

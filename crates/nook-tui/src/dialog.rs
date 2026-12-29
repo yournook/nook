@@ -549,7 +549,7 @@ fn draw_next(
     let next = details.next_reason(looked);
     // The last one can still be read.
     let then = then.filter(|_| details.signals(looked).1 == 0);
-    if !details.has_reasons() || row.width < 12 || (next.is_none() && then.is_none()) {
+    if row.width < 12 || (next.is_none() && then.is_none()) {
         return;
     }
     ui.fill(row, Hue::Ground);
@@ -583,7 +583,7 @@ fn draw_next(
         }
     }
     // The line of the frame goes on after it.
-    let end = row.x.min(whole.right() - 1) + 1;
+    let end = row.x + 1;
     if let Some((area, _)) = { ui.hits.last_mut() }.filter(|(_, does)| *does == Does::NextReason) {
         area.width = end - whole.x;
     }

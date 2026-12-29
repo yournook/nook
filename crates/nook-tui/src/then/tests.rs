@@ -1,8 +1,9 @@
 use nook_core::cause::{Action as Helps, CauseKind};
 use nook_core::config::OnFail;
-use nook_core::event::{Event, RecordedEvent, StartFailed, StateChanged};
+use nook_core::event::{Event, PushFailed, RecordedEvent, StartFailed, StateChanged};
 use nook_core::next_start::StartReason;
 use nook_core::protocol::Response;
+use nook_core::pull_request::ReviewVerdict;
 use nook_core::task::{Task, TaskId, TaskState};
 use nook_core::transition::Trigger;
 use nook_core::usage::LimitKind;
@@ -727,4 +728,79 @@ fn a_task_that_went_on_has_nothing_behind_then_until_it_was_read_again() {
     give_results(&mut app, results);
     let shown = screen(&mut app, SIZE);
     assert!(row_of(&shown).starts_with("t Resume"), "{shown}");
+}
+
+#[test]
+fn what_only_a_person_can_do_stays_apart_and_a_key_says_the_same_thing_once() {
+    let apart = [
+        elsewhere("frees the disk", None),
+        elsewhere("starts it", None),
+    ];
+    let shown = screen(&mut with_actions(apart.to_vec()), LARGE);
+    assert!(
+        row_of(&shown).starts_with("frees the disk   starts it"),
+        "{shown}"
+    );
+
+    let gates = |does: [&str; 2]| {
+        let kinds = [ActionKind::Recheck, ActionKind::MoreTime];
+        let both = kinds.into_iter().zip(does).map(|(kind, does)| Helps {
+            does: does.to_owned(),
+            ..helps(kind, true)
+        });
+        next(&screen(&mut with_actions(both.collect()), LARGE)).to_owned()
+    };
+    assert_eq!(gates(["runs them", "runs them"]), "c runs them");
+    let both = "c runs them, or gives them time";
+    assert_eq!(gates(["runs them", "gives them time"]), both);
+}
+
+#[test]
+fn what_the_core_does_not_name_says_below_what_it_does() {
+    let asks = Task {
+        interactive: false,
+        ..waits_for_the_user(1)
+    };
+    // An update failed, and the pull request has what passed before.
+    let approved = with_review(github(), "mika", ReviewVerdict::Approved, false);
+    let not_updated = Task {
+        push_failed: Some(PushFailed {
+            commit: "c0de".to_owned(),
+            detail: "git merge failed".to_owned(),
+            in_update: true,
+        }),
+        ..with_status(1, approved, 60)
+    };
+    for (overview, key, does) in [
+        (asks, 's', "stops the agent"),
+        (not_updated, 'm', "merges the pull request on GitHub"),
+    ] {
+        let results = results(&overview);
+        let mut app = details_of(Scheme::Dark, overview, results);
+        screen(&mut app, LARGE);
+        let at = button(&app, key);
+        mouse(&mut app, MouseEventKind::Moved, (at.x, at.y));
+        let shown = screen(&mut app, LARGE);
+        assert_eq!(below(&shown), does, "{shown}");
+    }
+}
+
+/// The first width with room for one more button has room for nothing else.
+#[test]
+fn what_comes_instead_is_there_as_soon_as_it_fits() {
+    let spare = |width| {
+        let shown = screen(&mut six_reasons(Scheme::Dark), (width, 30));
+        let (_, row) = shown.split_once("  then  ")?;
+        let (_, instead) = row.split('┃').next()?.split_once("  or   ")?;
+        Some(columns(instead) - columns(instead.trim_end()))
+    };
+    let first = (60..110).find_map(spare);
+    assert_eq!(first, Some(2));
+}
+
+#[test]
+fn a_window_without_room_for_more_says_how_the_task_is() {
+    let shown = screen(&mut six_reasons(Scheme::Dark), (80, 6));
+    let mut inside = shown.lines().filter(|line| line.contains('┃'));
+    assert!(inside.next_back().unwrap().contains("undecided"), "{shown}");
 }

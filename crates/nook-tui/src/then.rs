@@ -136,12 +136,12 @@ pub(crate) struct Then<'a> {
     left: usize,
 }
 
-/// What an action does that the core does not name, because it helps for no cause.
+/// What an action does that the core does not name, because it helps for no cause. Only what has a
+/// large button says so.
 fn does(action: Action) -> &'static str {
     match action {
         Action::Stop => "stops the agent",
         Action::Merge => "merges the pull request on GitHub",
-        Action::Close => "closes the pull request without a merge",
         _ => "opens a dialog that says what it does",
     }
 }

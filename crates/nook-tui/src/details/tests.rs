@@ -1335,6 +1335,23 @@ fn the_details_say_why_nook_began_a_run_or_its_checks_by_itself() {
 }
 
 #[test]
+fn the_state_line_says_that_a_task_is_stuck_and_that_new_commits_are_pushed() {
+    let behind = stuck(3, (1, TaskState::Dropped));
+    let [_, state] = header(&mut of_pull_request(behind));
+    assert!(state.contains(" stuck  "), "{state}");
+
+    let ahead = Task {
+        commit: Some("1a7e".to_owned()),
+        ..with_status(1, github(), 60)
+    };
+    let [steps, _] = header(&mut of_pull_request(ahead));
+    assert!(
+        steps.ends_with("next: a push to the pull request"),
+        "{steps}"
+    );
+}
+
+#[test]
 fn the_state_line_of_a_pull_request_that_needs_the_user_says_what_comes_next() {
     use PullRequestCheckOutcome::{CutOff, Failed, Running};
     use ReviewVerdict::ChangesRequested;

@@ -275,11 +275,10 @@ async fn a_client_that_closes_while_subscribed_ends_the_connection_by_the_client
         write.shutdown().await.unwrap();
     };
 
-    let (closed, ()) = timeout(Duration::from_secs(30), async {
-        tokio::join!(serving, talking)
-    })
-    .await
-    .expect("the connection should end when the client closes it");
+    let both = Box::pin(async { tokio::join!(serving, talking) });
+    let (closed, ()) = timeout(Duration::from_secs(30), both)
+        .await
+        .expect("the connection should end when the client closes it");
 
     assert_eq!(closed.unwrap(), Closed::ByClient);
 }

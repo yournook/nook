@@ -145,17 +145,21 @@ impl TaskRun<'_> {
         &self,
         store: &mut EventStore,
         task: &Task,
-        around: Around<'_>,
+        mut around: Around<'_>,
         watch: &Watch,
     ) -> Result<Option<Solved>, Error> {
         let history = Arc::new(store.history(task.id)?);
+        around.history = &history;
+        // The agent of the run before can have merged something newer itself. The commit finds that in
+        // any case, but what this agent changes would be shown with it.
+        if let Some(start) = &history.base_commit {
+            around.base_commit = start;
+        }
         let loaded = around.loaded;
         let logs = self.logs(task);
         watch.follow(logs.clone());
         // In time for the next look, also if the agent ends in another way.
         let look = self.conflicts.look_after(self.project, task.id, watch);
-        let start = history.base_commit.clone();
-        let start = start.unwrap_or_else(|| around.base_commit.to_owned());
         let prompt = history.prompt();
         let run = AgentRun {
             task,
@@ -176,11 +180,6 @@ impl TaskRun<'_> {
             watch,
             look: agent::LOOK,
         };
-        let around = Around {
-            history: &history,
-            base_commit: &start,
-            ..around
-        };
         let ended = Box::pin(self.run_agent(store, run, around, &mut None)).await?;
         let Some((ended, before)) = ended else {
             return Ok(None);
@@ -191,7 +190,9 @@ impl TaskRun<'_> {
             return Ok(None);
         }
         let config = &loaded.config.worktree;
-        let commit = self.commit(store, &task, &start, config, &before).await?;
+        let commit = self
+            .commit(store, &task, around.base_commit, config, &before)
+            .await?;
         drop(look);
         Ok(Some(Solved {
             task,

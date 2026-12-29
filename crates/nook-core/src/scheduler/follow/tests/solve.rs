@@ -15,6 +15,8 @@ use crate::fix::Fault;
 use crate::recovery::recover;
 use crate::task::StoppedBy;
 
+mod another_task;
+
 const MINE: &str = "echo mine > code";
 
 /// Like [`AGENT`], and with a conversation. If it goes on in that, it writes what it was told to the

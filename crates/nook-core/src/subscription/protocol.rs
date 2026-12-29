@@ -91,6 +91,8 @@ pub(crate) mod samples {
     use crate::queue::{Priority, PrioritySource};
     use crate::retry::auto::samples::sample_retries;
     use crate::subscription::Slots;
+    use crate::taken_in::event::samples::sample_taken_in;
+    use crate::taken_in::{TakenTask, Turned};
     use crate::task::event::samples::sample_limit;
     use crate::task::{BeforeResume, LimitStop, StoppedBy, Task, TaskId, TaskState, Worktrees};
 
@@ -131,6 +133,11 @@ pub(crate) mod samples {
                 closed: Some(TaskState::Merged),
             }],
             update_conflict: Some(Box::new(sample_conflict())),
+            taken_in: vec![TakenTask {
+                taken: sample_taken_in(),
+                turned: Some(Turned::AutoMergeOff),
+                is_missing: true,
+            }],
             priority: Priority::Low,
             priority_from: PrioritySource::Labels,
             turn: Some(Box::new(sample_turn())),

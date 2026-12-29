@@ -3,7 +3,8 @@
 //! Titles, paths, and what Git said come from outside, so each is cleaned here.
 
 use nook_core::conflicts::{Comes, ConflictWith, OtherTask, TaskConflicts};
-use nook_core::task::TaskState;
+use nook_core::taken_in::Turned;
+use nook_core::task::{TaskId, TaskState};
 use nook_core::text::one_line;
 
 /// How much there is, for a list: `1 task`, `main`, `main and 2 tasks`, or `not known`. `None` if
@@ -54,7 +55,17 @@ fn describe_one(with: &ConflictWith, fix: &str) -> String {
     if with.more_files > 0 {
         lines.push(format!("  and {} more", with.more_files));
     }
-    lines.push(match with.comes {
+    let other = with.task.as_ref().map(|other| other.id);
+    let turned = other.zip(with.turned);
+    let mut last = match with.comes {
+        // Only one that was taken in has this, and the task comes after it already.
+        Comes::AfterAnotherRun if let Some(other) = other => format!(
+            "This task comes after {other} now, but its branch does not have those changes yet. A fix \
+             can solve it once the gates of this run or of the next one have ended."
+        ),
+        Comes::AfterAMerge if let Some((other, _)) = turned => {
+            format!("This task was approved without the changes of {other}.")
+        }
         Comes::AfterAMerge => format!(
             "Nothing to do now. The one that is merged later gets the conflict with {base} then. \
              Before its gates, Nook can ask its agent once to solve that. Later, a fix does it."
@@ -68,9 +79,59 @@ fn describe_one(with: &ConflictWith, fix: &str) -> String {
             "Nothing takes in {base} now. The conflict comes after the next run of the agent or \
              with the pull request, and a fix can solve it then."
         ),
+        Comes::TakenIn => {
+            let id = other.map_or_default(|other| other.to_string());
+            format!("Taken in before the gates. This task comes after {id} now.")
+        }
         Comes::Now => format!("{fix} lets the agent of this task solve it."),
-    });
+    };
+    if let Some((other, turned)) = turned {
+        last += &changed_its_mind(other, turned, with.comes);
+    }
+    lines.push(last);
     lines.join("\n")
+}
+
+/// What has changed about the task `id`, which was taken in, and what a person can do. It follows what
+/// is said about the conflict with it, which `comes` then.
+fn changed_its_mind(id: TaskId, turned: Turned, comes: Comes) -> String {
+    let (since, without) = match turned {
+        Turned::Dropped => (
+            format!("{id} was dropped since. Retry it."),
+            "Without that, this",
+        ),
+        // Nothing leads back from there.
+        Turned::Cleaned => (
+            format!("{id} was cleaned since, so Nook does not follow its pull request anymore."),
+            "This",
+        ),
+        Turned::Closed => (
+            format!("the pull request of {id} was closed since. Open that again or replace it."),
+            "Without that, this",
+        ),
+        Turned::AutoMergeOff => (
+            format!(
+                "the pull request of {id} does not merge by itself anymore. Merge it yourself."
+            ),
+            "Without that, this",
+        ),
+        Turned::NewCommits => {
+            let solved = match comes {
+                Comes::TakenIn | Comes::AfterAMerge => "",
+                _ => "this conflict is solved, ",
+            };
+            return format!(
+                " But {id} has other commits since. Once {solved}Nook has them and {id} has passed, an \
+                 update of this task brings them in."
+            );
+        }
+    };
+    let shows = if comes == Comes::TakenIn {
+        format!(" and shows the changes of {id} too. They stay in this branch.")
+    } else {
+        ".".to_owned()
+    };
+    format!(" But {since} {without} task can only have a pull request that is opened early{shows}")
 }
 
 /// The other task with its title, and in brackets its state and its pull request.
@@ -80,12 +141,15 @@ fn name(other: &OtherTask) -> String {
         TaskState::Verifying => "the gates run".to_owned(),
         state => state.as_str().replace('_', " "),
     };
-    let state = match (other.pull_request, other.state) {
+    let mut state = match (other.pull_request, other.state) {
         (None, _) => state,
         // That it passed goes without saying.
         (Some(number), TaskState::Passed) => format!("PR #{number}"),
         (Some(number), _) => format!("{state}, PR #{number}"),
     };
+    if other.merges_by_itself {
+        state += ", merges by itself";
+    }
     format!("{} · {} ({state})", other.id, one_line(&other.title))
 }
 

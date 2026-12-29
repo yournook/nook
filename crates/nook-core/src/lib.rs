@@ -82,6 +82,7 @@ pub mod stop;
 pub mod store;
 pub mod subscription;
 pub mod supervisor;
+pub mod taken_in;
 pub mod task;
 mod task_dir;
 pub mod task_file;

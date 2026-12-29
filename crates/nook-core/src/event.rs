@@ -60,6 +60,7 @@ pub use crate::refs::event::*;
 pub use crate::retry::event::*;
 pub use crate::retry_stop::event::*;
 pub use crate::start::event::*;
+pub use crate::taken_in::event::*;
 use crate::task::TaskId;
 #[cfg(doc)]
 use crate::task::TaskState;
@@ -108,6 +109,7 @@ pub enum Event {
     ChangesTaken(BuiltOn),
     UpdatePrepared(Box<Update>),
     UpdateConflicted(Box<UpdateConflict>),
+    TaskTakenIn(TaskTakenIn),
     StartFailed(StartFailed),
     AgentSentBack(AgentSentBack),
     GateWithoutResult(GateWithoutResult),

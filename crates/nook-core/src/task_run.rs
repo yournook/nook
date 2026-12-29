@@ -11,10 +11,11 @@ pub(crate) mod move_branch;
 pub(crate) mod plain;
 mod solve;
 pub(crate) mod take_in;
+mod take_in_task;
 
 use std::path::PathBuf;
 use std::pin::pin;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use tokio::task::spawn_blocking;
@@ -51,6 +52,7 @@ use crate::recheck;
 use crate::refs;
 use crate::resume;
 use crate::retry::{self, Found};
+use crate::scheduler::Questions;
 use crate::scheduler::conflicts::{LookAfter, Looks};
 use crate::start::{Start, Starts, unrecorded};
 use crate::stop;
@@ -93,6 +95,8 @@ pub(crate) struct TaskRun<'a> {
     pub(crate) daemon_environment: &'a Environment,
     /// Hears that the agent has ended, and of new commits.
     pub(crate) conflicts: &'a Looks,
+    /// Says how old the answers of GitHub about the pull requests are.
+    pub(crate) questions: &'a Mutex<Questions>,
 }
 
 /// What a run of the checks verifies, and what it compares the results with.
@@ -370,9 +374,10 @@ impl TaskRun<'_> {
         by_hand::start::ensure_may_start(store, &self.git_dir, base, task.id).await
     }
 
-    /// Commits what the agent of the Verifying `task` changed since `base_commit`, takes the base
-    /// branch in, lets the agent solve a conflict with that once, and runs the checks. `look` is
-    /// dropped before anything else runs, and `watch` watches the agent.
+    /// Commits what the agent of the Verifying `task` changed since `base_commit`, takes in another
+    /// task that is about to be merged and conflicts, or else the base branch, lets the agent solve a
+    /// conflict with that once, and runs the checks. `look` is dropped before anything else runs, and
+    /// `watch` watches the agent.
     async fn verify(
         &self,
         store: &mut EventStore,
@@ -389,6 +394,15 @@ impl TaskRun<'_> {
         } = around;
         let own = self.commit(store, task, base_commit, &loaded.config.worktree, &before);
         let own = own.await?;
+        let other = self.take_task_in(store, task, loaded, &before, (&own.0, &own.1));
+        if let Some(asked) = other.await? {
+            drop(look);
+            if asked.state != TaskState::Running {
+                return Ok(());
+            }
+            let solved = self.solve_and_check(store, &asked, around, before, watch);
+            return Box::pin(solved).await;
+        }
         let taken_in = self.take_base_in(store, task, loaded, &before, (&own.0, &own.1));
         let taken_in = taken_in.await?;
         drop(look);
@@ -405,24 +419,37 @@ impl TaskRun<'_> {
                 }
                 let asked = self.ask_to_solve(store, task, loaded, &before.git, *conflict);
                 if let Some(task) = asked.await? {
-                    // The agent can wait for hours until it starts. What a person changes meanwhile
-                    // would be taken for a change by the task if the daemon stopped.
-                    store.forget_refs_read(task.id)?;
-                    drop(before);
-                    let solved = Box::pin(self.solve(store, &task, around, watch)).await?;
-                    let Some(solved) = solved else {
-                        return Ok(());
-                    };
-                    let checked = Checked::after(&solved.commit, loaded, &solved.history);
-                    let checks = self.run_checks(store, &solved.task, checked, &solved.before);
-                    // The base branch is not taken in a second time, however far it has moved.
-                    return checks.await;
+                    let solved = self.solve_and_check(store, &task, around, before, watch);
+                    return Box::pin(solved).await;
                 }
                 None
             }
         };
         let checked = Checked::after(now.as_ref().unwrap_or(&own), loaded, history);
         self.run_checks(store, task, checked, &before).await
+    }
+
+    /// Lets the agent of the Running `task`, which is asked for that, solve a conflict, and runs the
+    /// checks then. `before` is what the repository was before the last agent.
+    async fn solve_and_check(
+        &self,
+        store: &mut EventStore,
+        task: &Task,
+        around: Around<'_>,
+        before: Before,
+        watch: &Watch,
+    ) -> Result<(), Error> {
+        // The agent can wait for hours until it starts. What a person changes meanwhile would be taken
+        // for a change by the task if the daemon stopped.
+        store.forget_refs_read(task.id)?;
+        drop(before);
+        let Some(solved) = self.solve(store, task, around, watch).await? else {
+            return Ok(());
+        };
+        let checked = Checked::after(&solved.commit, around.loaded, &solved.history);
+        // Nothing is taken in a second time, however far the base branch has moved.
+        self.run_checks(store, &solved.task, checked, &solved.before)
+            .await
     }
 
     /// What the gates before the end of the agent of `task` get their diff from.

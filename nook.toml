@@ -45,6 +45,19 @@ name = "doctest"
 command = "scripts/test-with-unwritable-home.sh --doc --exclude nook-platform-experiments"
 timeout = "10m"
 
+# A gate that fails often names what the agent can correct without a person.
+[retry]
+max = 1
+
+# The build output is about 10 GB for each task, and the gates build it again when they need it.
+[worktree]
+reclaim = ["target"]
+
+# An open issue with the label `nook` becomes a task, and each issue says what became of its task.
+[github.issues]
+sync = true
+write = true
+
 [[protect]]
 paths = [".github/**", "scripts/**", "rustfmt.toml", "crates/*/clippy.toml"]
 reason = "Decides whether a change is accepted"

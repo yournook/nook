@@ -196,7 +196,7 @@ impl Scheduler {
     }
 
     /// Brings the copy of the project `name` to its `latest` commit, or leaves it at the one that it
-    /// has if nobody can tell that.
+    /// has if nobody can tell that. The `projects` are for [`look_at`](Self::look_at).
     pub(super) fn update_copy(
         &self,
         lead: &LeadKey,
@@ -204,6 +204,7 @@ impl Scheduler {
         number: u32,
         name: &ProjectName,
         latest: &Result<Latest, Unknown>,
+        projects: &[Project],
     ) -> Result<Settled, Error> {
         let latest = match latest {
             Ok(latest) => latest,
@@ -212,7 +213,7 @@ impl Scheduler {
                     // What the lead has changed there waits for a later look.
                     as_recorded(record, name)
                 } else {
-                    self.look_at(lead, record, number, name, &[])?
+                    self.look_at(lead, record, number, name, projects)?
                 };
                 let error = describe(error);
                 let copied = record.copy_mut(name);

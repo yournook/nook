@@ -402,7 +402,7 @@ impl Scheduler {
         record.write(&file)?;
         // The start can still fail, and the next one does not find out again what this keeps.
         self.settle_each(lead, &mut record, number, &known, |record, name| {
-            self.update_copy(lead, record, number, name, &latest[name])
+            self.update_copy(lead, record, number, name, &latest[name], &[])
         })?;
         reads_something(&record, &known)?;
         // Those of a project that cannot be read now too, as far as Nook has ever read them.

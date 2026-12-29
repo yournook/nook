@@ -213,7 +213,7 @@ impl Scheduler {
                 // Before the lead can read it: Nook may have known no rule of it when that started.
                 program.forbid(&latest.loaded.config.forbid.own);
             }
-            self.update_copy(lead, record, number, name, &latest[name])
+            self.update_copy(lead, record, number, name, &latest[name], &program.projects)
         })?;
         let said = said.while_it_runs()?;
         self.told(lead, program, &record, (number, &knows), said)

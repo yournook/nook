@@ -461,7 +461,7 @@ async fn the_copy_of_a_repository_that_did_not_answer_stays_as_it_is() {
     let latest = look.await;
     let _pipe = stalled.ends();
     let update = it.app.scheduler.blocking(move |this| {
-        let settled = this.update_copy(&lead, &mut record, 1, &name, &latest[&name]);
+        let settled = this.update_copy(&lead, &mut record, 1, &name, &latest[&name], &[]);
         (settled.unwrap(), record.copies[&name].behind.clone())
     });
     let (settled, behind) = update.await;
@@ -512,6 +512,22 @@ async fn a_copy_that_somebody_deleted_is_made_again_while_the_lead_goes_on() {
     let told = it.prompts(&run).await;
     assert!(!it.program().is_ending(), "{told}");
     assert!(told.contains("\napi: "), "{told}");
+    assert_eq!(read(it.copy_of("api").join("readme")), "api\n");
+}
+
+/// Such as after a mistake in an edit by hand. The daemon still knows where the repositories are.
+#[tokio::test]
+async fn a_changed_copy_is_made_again_also_if_the_list_of_projects_cannot_be_read() {
+    let (it, _api, run) = shop().await;
+    it.has_a_turn(&run).await;
+    run.does("echo x > api/new").await;
+    let list = it.app.nook.projects_file();
+    let before = fs::read(&list).unwrap();
+    fs::write(&list, "[").unwrap();
+    let told = it.prompts(&run).await;
+    fs::write(&list, before).unwrap();
+    assert!(told.contains("was not brought up to date"), "{told}");
+    assert!(!it.copy_of("api").join("new").exists());
     assert_eq!(read(it.copy_of("api").join("readme")), "api\n");
 }
 
@@ -903,6 +919,35 @@ async fn the_lead_of_a_group_has_to_say_which_project_it_means() {
     let added = adds(&it, &run, named("app", "call-1")).await.unwrap();
     assert_eq!(added.project, app());
     assert!(it.tasks("api").is_empty() && it.tasks("web").is_empty());
+}
+
+/// The lead has read the first project under that name, and can mean it.
+#[tokio::test]
+async fn no_task_is_made_under_a_name_that_went_to_another_project_meanwhile() {
+    let (it, _api, run) = shop().await;
+    it.prompts(&run).await;
+    let renames = async |name: &str, to: &str| {
+        let renames = it
+            .app
+            .scheduler
+            .rename_project(project(name), to.parse().unwrap());
+        renames.await.unwrap();
+    };
+    renames("api", "old").await;
+    renames("app", "api").await;
+    let error = adds(&it, &run, named("api", "call-1")).await.unwrap_err();
+    assert!(error.contains("is called \"old\" now"), "{error}");
+    assert!(it.tasks("api").is_empty() && it.tasks("app").is_empty());
+    // Only one project was ever called so.
+    let added = adds(&it, &run, named("old", "call-1")).await.unwrap();
+    assert_eq!(added.project, project("api"));
+
+    it.ends_turn(&run).await;
+    it.exits(&run).await;
+    let (_, next) = it.start_heard().await;
+    it.prompts(&next).await;
+    let added = adds(&it, &next, named("api", "call-2")).await.unwrap();
+    assert_eq!(added.project, app());
 }
 
 #[tokio::test]

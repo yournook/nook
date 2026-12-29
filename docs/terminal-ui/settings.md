@@ -32,10 +32,21 @@ hints = true   # the last row lists keys
 - **If the file is gone, empty, or no TOML** while the terminal UI is open, the settings in use stay, and it says so once. When it starts with a file that is no TOML, nothing in the file counts.
 - **It belongs to you**, so a repository cannot have these settings in its `nook.toml`, and cannot name another file. [An agent is kept from changing it](../security-model.md#what-an-agent-is-refused) as it is from changing `~/.nook/nook.toml`.
 
-These tables have a meaning later, and today a message says that they do not count yet:
+The same file has the keys, in `[keys.board]` and a table for each window. [Change the keys](keys.md) has their format and every name. A key whose line is wrong or missing now is the default at once, also in an open terminal UI.
 
-- `[keys]` is for changing the keys.
-- `[tui.…]` and `[gui.…]`, such as `[gui.notify]`, are for a value that only the terminal UI or only a graphical one uses. All other tables are for both.
+## For only one of the two
+
+These tables are for the terminal UI and for a graphical one, which does not exist yet. A value that only one of them uses goes in a table of the same name with `tui.` or `gui.` before it, and wins there:
+
+```toml
+[notify]
+sound = false # for both
+
+[tui.notify]
+sound = true  # but the terminal UI rings the bell
+```
+
+This works for every table on this page and for [the keys](keys.md#for-only-one-of-the-two). `nook ui` shows what the terminal UI uses, and names the line. A value for only the terminal UI also wins over [the old place](#the-old-place), and `nook ui --move` leaves it as it is. Of the tables with `gui.`, `nook ui --check` checks only the names and the values.
 
 ## Without the row of keys
 
@@ -46,12 +57,12 @@ While you type to an agent in [a conversation](talking.md#the-keys), these two g
 ## Look at the settings
 
 ```sh
-nook ui          # the settings in use, and where each comes from
+nook ui          # the settings and the keys in use, and where each comes from
 nook ui --check  # what is wrong in ~/.nook/ui.toml
 nook ui --move   # move the settings from the old place
 ```
 
-`nook ui` says for each setting whether it is the default, or from which line of `ui.toml` or from the old place it comes. What is wrong goes to the standard error. It reads both files anew, as a terminal UI that you open now would. One that is open already can differ: it keeps the values from before a mistake in `ui.toml` or from before that file was gone, and it does not notice [a change in the old place](#the-old-place) at once.
+`nook ui` says for each setting and each key whether it is the default, or from which line of `ui.toml` or from the old place it comes. What is wrong goes to the standard error. It reads both files anew, as a terminal UI that you open now would. One that is open already can differ: it keeps the values from before a mistake in `ui.toml` or from before that file was gone, and it does not notice [a change in the old place](#the-old-place) at once.
 
 `nook ui --check` exits with 1 if something in the file is wrong, and with 0 otherwise, also if there is no file.
 

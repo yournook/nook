@@ -12,6 +12,7 @@ use nook_core::protocol::{
     SessionOutput,
 };
 use nook_core::terminal::TerminalSize;
+use nook_core::ui_settings::{KeyAction, Window};
 use ratatui::crossterm::event::{
     Event, KeyCode, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
 };
@@ -23,7 +24,7 @@ use crate::asker::{Ask, Got, Then};
 use crate::clipboard::FromAgent;
 use crate::doc::{Doc, LineKind, Pager};
 use crate::encode;
-use crate::input::LETTER_HINT;
+use crate::keys::{in_the_list, label as key_of};
 use crate::parts::control;
 use crate::select::Place;
 use crate::session::{Command, Update, What};
@@ -650,8 +651,21 @@ impl App {
         }
         if !matches!(lead.phase, Phase::Over(_)) {
             let label = one_line(&lead.label);
-            let says = format!("The lead of {label} is still there. i goes back to it.");
+            // The window behind it has the keys then.
+            self.close_lead();
+            let keys = self.keys();
+            let goes_back = "goes back to it.";
+            let goes_back = match key_of(&keys, KeyAction::Talk) {
+                key if !key.is_empty() => format!(" {key} {goes_back}"),
+                // `:talk` is about the agent of a task.
+                _ if key_of(&keys.on(Window::Projects), KeyAction::Talk).is_empty() => {
+                    String::new()
+                }
+                _ => format!(" {}", in_the_list(&keys, KeyAction::Talk, goes_back)),
+            };
+            let says = format!("The lead of {label} is still there.{goes_back}");
             self.bottom = Bottom::Message(says);
+            return;
         }
         self.close_lead();
     }
@@ -691,7 +705,10 @@ impl App {
         let is_text = match event {
             Event::Paste(_) => true,
             Event::Key(key) => {
-                key.code != KeyCode::Esc && !key.modifiers.contains(KeyModifiers::CONTROL)
+                key.code != KeyCode::Esc
+                    && (!key.modifiers.contains(KeyModifiers::CONTROL)
+                        || self.action_of(*key).is_some()
+                        || self.begins(*key, false).is_some())
             }
             _ => false,
         };
@@ -752,16 +769,12 @@ impl App {
         }
     }
 
-    /// Does what `ctrl` with `code` does in the conversation with a lead.
+    /// Does what `ctrl` with `code` does in the conversation with a lead, if that cannot be changed.
     pub(crate) fn lead_control(&mut self, code: KeyCode) {
         let Some(lead) = &mut self.lead else {
             return;
         };
-        let half = lead.size.map_or(0, |size| size.rows.get() / 2);
-        let half = isize::try_from(half).unwrap_or(1);
         match code {
-            KeyCode::Char('u') => lead.scroll(-half),
-            KeyCode::Char('d') => lead.scroll(half),
             // The button for it was clicked.
             KeyCode::Char('g') if lead.phase == Phase::Typing => lead.phase = Phase::Beside,
             KeyCode::Char('g') if lead.phase == Phase::Beside => {
@@ -774,38 +787,49 @@ impl App {
         }
     }
 
-    /// Does what the key `code` does in the conversation with a lead.
+    /// Does what the key `code` does in the conversation with a lead, if that cannot be changed.
     pub(crate) fn lead_key(&mut self, code: KeyCode) {
-        let Some(lead) = &mut self.lead else {
+        let Some(lead) = &self.lead else {
             return;
         };
-        // While the user types, only what was clicked comes here.
         match code {
+            // While the user types, only what was clicked comes here.
             KeyCode::Enter if lead.phase == Phase::Typing => {
                 let bytes = encode::key(code.into(), lead.parser.screen());
                 self.type_to_lead(bytes);
             }
-            KeyCode::Char('q') | KeyCode::Esc => self.leave_lead(),
-            KeyCode::Char('k') | KeyCode::Up => lead.scroll(-1),
-            KeyCode::Char('j') | KeyCode::Down => lead.scroll(1),
+            KeyCode::Esc => self.leave_lead(),
+            code => self.other_key(code),
+        }
+    }
+
+    /// Does `action` in the conversation with a lead. Returns whether it is one of its own.
+    pub(crate) fn lead_does(&mut self, action: KeyAction) -> bool {
+        let Some(lead) = &mut self.lead else {
+            return false;
+        };
+        let half = lead.size.map_or(0, |size| size.rows.get() / 2);
+        let half = isize::try_from(half).unwrap_or(1);
+        match action {
+            KeyAction::Back => self.leave_lead(),
+            KeyAction::Up => lead.scroll(-1),
+            KeyAction::Down => lead.scroll(1),
+            KeyAction::HalfUp => lead.scroll(-half),
+            KeyAction::HalfDown => lead.scroll(half),
             // The second `g` of `g g` changes nothing.
-            KeyCode::Char('g') | KeyCode::Home => lead.go_to_end(false),
-            KeyCode::Char('G') | KeyCode::End => lead.go_to_end(true),
-            KeyCode::Char('d') => {
+            KeyAction::First => lead.go_to_end(false),
+            KeyAction::Last => lead.go_to_end(true),
+            KeyAction::OtherPart => {
                 lead.shows_notes = !lead.shows_notes;
                 if lead.phase == Phase::Typing {
                     lead.phase = Phase::Beside;
                 }
             }
-            KeyCode::Char('i') | KeyCode::Enter => self.go_on_with_lead(),
-            KeyCode::Char('c') => self.clear_lead(),
-            KeyCode::Char(' ') => self.open_menu(),
-            KeyCode::Char('?') => self.open_help(),
-            KeyCode::Char(char) if !char.is_ascii() => {
-                self.bottom = Bottom::Wrong(LETTER_HINT.to_owned());
-            }
-            _ => {}
+            KeyAction::Talk | KeyAction::Open => self.go_on_with_lead(),
+            KeyAction::Clear => self.clear_lead(),
+            _ => return false,
         }
+        true
     }
 
     /// Asks the daemon to clear the conversation.

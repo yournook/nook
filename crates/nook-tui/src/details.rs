@@ -30,12 +30,14 @@ use nook_core::status::{
     CheckReport, LeftRunning, StepLog, TaskDetails, UnfinishedCheck, UnfinishedState,
 };
 use nook_core::task::{Task, TaskId, TaskState};
+use nook_core::ui_settings::Keys;
 
 use crate::asked;
 use crate::by_hand::{NEXT, note};
 use crate::card::{Standing, closed_in_queue, has_other_commits, reason, waits_on_pull_request};
 use crate::dialog::silence;
 use crate::doc::{Breaks, Doc, Kind, LineKind, Pager};
+use crate::keys::fill;
 use crate::machine::Machine;
 use crate::motion::Mark;
 use crate::number::Numbered;
@@ -575,12 +577,17 @@ impl Details {
 
     /// Makes the text that of the chosen item. `number` was not used
     /// before.
-    pub(crate) fn settle(&mut self, number: u64) {
+    pub(crate) fn settle(&mut self, number: u64, keys: &Keys) {
         let Some(item) = self.current() else {
             self.text = None;
             return;
         };
-        let (id, show) = (item.id.clone(), item.show.clone());
+        let (id, mut show) = (item.id.clone(), item.show.clone());
+        if let (Some(_), Show::Text(text)) = (&item.page, &mut show) {
+            // With the keys in the text, it goes to the next reason.
+            let opens = fill(keys, "\n\n<open> in the list opens it in the browser.");
+            text.push_str(&opens);
+        }
         if let Some(text) = &mut self.text
             && text.item == id
         {
@@ -853,7 +860,13 @@ pub(crate) struct Status {
 }
 
 impl Status {
-    pub(crate) fn of(overview: &Task, details: &Details, looked: &Looked, now: Now<'_>) -> Self {
+    pub(crate) fn of(
+        overview: &Task,
+        details: &Details,
+        looked: &Looked,
+        now: Now<'_>,
+        keys: &Keys,
+    ) -> Self {
         let approved = || {
             overview.previous_state == Some(TaskState::NeedsReview)
                 // A conversation that changed nothing leaves the approval as it was.
@@ -893,9 +906,9 @@ impl Status {
         let said: Vec<String> = said.chain(retries(overview)).chain(by_itself).collect();
         let (name, next) = name_and_next(overview);
         let is_put_off = found.filter(|_| overview.next_start().is_none());
-        let next = match Then::of(details, overview, looked, false) {
+        let next = match Then::of(details, overview, looked, false, keys) {
             Some(then) => then.next(),
-            None => is_put_off.map_or(next, |_| NEXT).to_owned(),
+            None => fill(keys, is_put_off.map_or(next, |_| NEXT)),
         };
         Self {
             mark: Standing::of(overview).mark,
@@ -922,7 +935,7 @@ fn held_as_well(overview: &Task) -> Option<String> {
 }
 
 /// How it is called where a task stands, and what comes next, in a few words. What comes next for a
-/// task that needs the user is what [`Then`] says.
+/// task that needs the user is what [`Then`] says. The text is for [`fill`].
 fn name_and_next(overview: &Task) -> (&'static str, &'static str) {
     let again = if is_held(overview) {
         WHAT_TO_DO
@@ -975,8 +988,8 @@ fn next_of_ready(overview: &Task) -> &'static str {
     match overview.pull_request {
         Some(_) if can_push => "next: a push to the pull request",
         None if can_push => "next: a pull request",
-        Some(_) if overview.pull_request_to_merge().is_ok() => "m merges it",
-        Some(_) if has_other_commits(overview) => "O opens GitHub, to merge it there",
+        Some(_) if overview.pull_request_to_merge().is_ok() => "<merge> merges it",
+        Some(_) if has_other_commits(overview) => "<page> opens GitHub, to merge it there",
         Some(_) => "it cannot be merged yet",
         None => "",
     }

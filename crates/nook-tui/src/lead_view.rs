@@ -3,11 +3,13 @@
 
 use nook_client::text::one_line;
 use nook_core::protocol::{Lead, LeadState, LeadTask};
+use nook_core::ui_settings::{KeyAction, Keys, Window};
 use ratatui::crossterm::event::KeyCode;
 use ratatui::layout::Rect;
 
 use crate::app::App;
 use crate::dialog::{frame_in, pager_rows, still_in};
+use crate::keys::{Press, after_typing, moving};
 use crate::lead_notes::{lines, news};
 use crate::lead_talk::{LeadTalk, Over, Phase};
 use crate::parts::{Button, columns, control};
@@ -35,7 +37,8 @@ pub(crate) fn draw(app: &mut App, outer: &mut Ui<'_>, screen: Rect) -> Option<Dr
     let has_board = app.spaces.has(&entry_of(&app.lead.as_ref()?.of));
     let lead = app.lead.as_mut()?;
     let frame = frame_in(screen, app.layout, &link)?;
-    lead.write(lines(lead, &app.machine, has_board));
+    let keys = &app.settings.keys().on(Window::Lead);
+    lead.write(lines(lead, &app.machine, keys, has_board));
     let (kind, label) = (lead.of.kind(), one_line(&lead.label));
     // The mark, the line of the frame, the help, and the cross keep their places.
     let title = format!("◆  the lead of the {kind} {label}");
@@ -45,7 +48,7 @@ pub(crate) fn draw(app: &mut App, outer: &mut Ui<'_>, screen: Rect) -> Option<Dr
     let mut ui = outer.within(body);
     top_row(&mut ui, body.take_top(1).inset(), lead.lead.as_ref());
     let news = news(lead, &app.machine);
-    state_row(&mut ui, body.take_top(1).inset(), lead, state, news);
+    state_row(&mut ui, body.take_top(1).inset(), (lead, keys), state, news);
     let mut below = body.take_bottom(ui.last_rows());
     // It keeps its size while the notes are shown in its place.
     ui.hits.push((body, Does::Text(Place::Agent)));
@@ -70,8 +73,8 @@ pub(crate) fn draw(app: &mut App, outer: &mut Ui<'_>, screen: Rect) -> Option<Dr
     }
     // A frame without a body has how it stands in the last row.
     if frame.height > 4 {
-        let (all, moves) = keys_of(lead);
-        ui.hints(last, &all, moves);
+        let (all, moves) = keys_of(lead, keys);
+        ui.hints(last, &all, &moves);
     }
     // This is on the frame, and not inside it.
     outer.hint(frame, &more);
@@ -183,7 +186,7 @@ fn stands(lead: &LeadTalk, state: Option<LeadState>) -> (String, Hue) {
 fn state_row(
     ui: &mut Ui<'_>,
     mut row: Rect,
-    lead: &LeadTalk,
+    (lead, keys): (&LeadTalk, &Keys),
     state: Option<LeadState>,
     news: Option<(String, usize)>,
 ) {
@@ -195,12 +198,9 @@ fn state_row(
     let is_hidden = !lead.shows_notes && !lead.is_starting();
     if let Some((newest, count)) = news.filter(|_| is_hidden) {
         let plural = if count == 1 { "" } else { "s" };
-        let label = if lead.phase == Phase::Typing {
-            "ctrl+g d"
-        } else {
-            "d"
-        };
-        let button = Button::new(KeyCode::Char('d'), label, format!("{count} note{plural}"));
+        let label = after_typing(keys, KeyAction::OtherPart, lead.phase == Phase::Typing);
+        let does = Press::Do(KeyAction::OtherPart);
+        let button = Button::new(does, label, format!("{count} note{plural}"));
         let used = ui.buttons(row, &[button]);
         row.take_left(used);
         ui.put(row, &newest, theme.fg(Hue::Yellow));
@@ -230,7 +230,7 @@ fn task_row(task: &LeadTask, before: usize, room: usize) -> String {
 }
 
 /// What can be done now, and what is said beside that.
-fn keys_of(lead: &LeadTalk) -> (Vec<Button>, &'static str) {
+fn keys_of(lead: &LeadTalk, keys: &Keys) -> (Vec<Button>, String) {
     if lead.phase == Phase::Typing {
         let all = vec![
             Button::new(control('g'), "ctrl+g", "stop typing"),
@@ -242,19 +242,23 @@ fn keys_of(lead: &LeadTalk) -> (Vec<Button>, &'static str) {
         } else {
             "other keys go to the lead"
         };
-        return (all, says);
+        return (all, says.to_owned());
     }
     if lead.is_starting() {
-        return (vec![Button::new(KeyCode::Esc, "esc", "back")], "");
+        return (
+            vec![Button::new(KeyCode::Esc, "esc", "back")],
+            String::new(),
+        );
     }
-    let mut all = vec![Button::new(KeyCode::Char(' '), "space", "keys")];
-    all.extend(can_do(lead));
-    all.push(Button::new(KeyCode::Char('q'), "q", "back"));
-    (all, "j k scroll")
+    let mut all = vec![Button::of(keys, KeyAction::Menu, "keys")];
+    all.extend(can_do(lead, keys));
+    all.push(Button::of(keys, KeyAction::Back, "back"));
+    let moves = moving(keys, [KeyAction::Down, KeyAction::Up], "scroll");
+    (all, moves)
 }
 
 /// The keys that do something with the conversation now.
-pub(crate) fn can_do(lead: &LeadTalk) -> Vec<Button> {
+fn can_do(lead: &LeadTalk, keys: &Keys) -> Vec<Button> {
     let goes_on = match &lead.phase {
         _ if lead.is_clearing => None,
         Phase::Starting | Phase::Attaching | Phase::Typing => None,
@@ -265,15 +269,15 @@ pub(crate) fn can_do(lead: &LeadTalk) -> Vec<Button> {
         Phase::Over(Over::Cleared(_)) => Some("begin a new one"),
     };
     let mut all = Vec::new();
-    all.extend(goes_on.map(|name| Button::new(KeyCode::Char('i'), "i", name)));
+    all.extend(goes_on.map(|name| Button::of(keys, KeyAction::Talk, name)));
     let other = if lead.shows_notes {
         "terminal"
     } else {
         "notes"
     };
-    all.push(Button::new(KeyCode::Char('d'), "d", other));
+    all.push(Button::of(keys, KeyAction::OtherPart, other));
     if lead.can_be_cleared() {
-        all.push(Button::new(KeyCode::Char('c'), "c", "clear"));
+        all.push(Button::of(keys, KeyAction::Clear, "clear"));
     }
     all
 }

@@ -5,7 +5,7 @@
  ┃│ closes issue #47                                                         │┃
  ┃│                                                                          │┃
  ┃│ The drop for the label "nook: wontfix" and for its issue was refused     │┃
- ┃│   Nook does not try it again, but D drops the task                       │┃
+ ┃│   Nook does not try it again, but you can drop it                        │┃
  ┃│                                                                          │┃
  ┃│ not dropped: PR #40 was closed, and it has the label "nook: wontfix"     │┃
  ┃│ from noor, but the worktree was not removed, because it is locked        │┃

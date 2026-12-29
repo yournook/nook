@@ -7,9 +7,11 @@ use std::time::{Duration, SystemTime};
 use nook_core::project::{Project, ProjectName};
 use nook_core::protocol::{GroupId, GroupName, ProjectGroup, ProjectList};
 use nook_core::task::{Task, TaskId};
+use nook_core::ui_settings::KeyAction;
 
 use crate::app::{App, Board, Bottom, Group, around};
 use crate::closed::Closed;
+use crate::keys::{fill, label as key_of};
 use crate::last::Last;
 use crate::project_form::Change;
 use crate::space::{Counts, Space, Spaces};
@@ -691,16 +693,21 @@ impl App {
             self.choose(card);
             if count > 1 {
                 let label = &self.spaces.shown().label;
+                let others = match key_of(self.settings.keys(), KeyAction::Find) {
+                    find if find.is_empty() => String::new(),
+                    find if find.len() == 1 => format!(" {find}{number} finds the others."),
+                    find => format!(" {find} and then {number} finds the others."),
+                };
                 self.bottom = Bottom::Message(format!(
-                    "{count} projects have a task {number}. This is the one of {label}. \
-                     /{number} finds the others."
+                    "{count} projects have a task {number}. This is the one of {label}.{others}"
                 ));
             }
         } else if begins.is_empty() {
             let mut closed = self.spaces.closed().into_iter();
             let is_closed = closed.any(|(card, _)| card.task.to_string() == *number);
             self.bottom = Bottom::Wrong(if is_closed {
-                format!("Task {number} is closed. v lists the closed tasks.")
+                let lists = fill(self.settings.keys(), "<closed> lists the closed tasks.");
+                format!("Task {number} is closed. {lists}")
             } else {
                 format!("There is no task {number} on this board.")
             });

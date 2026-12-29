@@ -4,11 +4,13 @@
 use std::borrow::Cow;
 use std::ops::RangeInclusive;
 
+use nook_core::ui_settings::{KeyAction, Keys};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::layout::{Position, Rect};
 use ratatui::style::{Modifier, Style};
 
 use crate::canvas::{Border, Canvas};
+use crate::keys::{self, Press};
 use crate::motion::Motion;
 use crate::text::{fit, fit_end, width, wrap};
 use crate::theme::{Hue, Theme};
@@ -35,9 +37,9 @@ impl Look {
 /// Something that can be done now. A click on it is the same as its key.
 #[derive(Debug, Clone)]
 pub(crate) struct Button {
-    key: KeyEvent,
-    /// How the key is called.
-    label: &'static str,
+    press: Press,
+    /// How the key is called. Empty if it has none.
+    label: Cow<'static, str>,
     /// What it does.
     name: Cow<'static, str>,
     /// The color that fills it, if it is a main button.
@@ -50,27 +52,31 @@ pub(crate) struct Button {
 
 impl Button {
     pub(crate) fn new(
-        key: impl Into<KeyEvent>,
-        label: &'static str,
+        press: impl Into<Press>,
+        label: impl Into<Cow<'static, str>>,
         name: impl Into<Cow<'static, str>>,
     ) -> Self {
-        let name = name.into();
         Self {
-            key: key.into(),
-            label,
-            name,
+            press: press.into(),
+            label: label.into(),
+            name: name.into(),
             fill: None,
             hue: None,
             is_dim: false,
         }
     }
 
-    pub(crate) fn key(&self) -> KeyEvent {
-        self.key
+    /// One for `action`, with the key that it has in `keys`.
+    pub(crate) fn of(keys: &Keys, action: KeyAction, name: impl Into<Cow<'static, str>>) -> Self {
+        Self::new(Press::Do(action), keys::label(keys, action), name)
     }
 
-    pub(crate) fn label(&self) -> &'static str {
-        self.label
+    pub(crate) fn press(&self) -> Press {
+        self.press
+    }
+
+    pub(crate) fn label(&self) -> &str {
+        &self.label
     }
 
     pub(crate) fn name(&self) -> &str {
@@ -101,8 +107,16 @@ impl Button {
         }
     }
 
+    /// Where its name begins, from its label on.
+    pub(crate) fn name_at(&self) -> u16 {
+        match columns(&self.label) {
+            0 => 0,
+            label => label + 1,
+        }
+    }
+
     pub(crate) fn width(&self) -> u16 {
-        columns(self.label) + columns(&self.name) + 3
+        self.name_at() + columns(&self.name) + 2
     }
 }
 
@@ -162,9 +176,10 @@ pub(crate) fn buttons(
             ),
         };
         canvas.fill(area, ground);
-        let label = canvas.put(area.x + 1, area.y, button.label, key);
-        canvas.put(area.x + 2 + label, area.y, &button.name, name);
-        hits.push((area, Does::Key(button.key)));
+        canvas.put(area.x + 1, area.y, &button.label, key);
+        let name_at = area.x + 1 + button.name_at();
+        canvas.put(name_at, area.y, &button.name, name);
+        hits.push((area, button.press.into()));
         used += width + 1;
     }
     used

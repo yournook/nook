@@ -2,6 +2,7 @@
 //! person.
 
 use nook_client::text::one_line;
+use nook_core::ui_settings::KeyAction;
 use ratatui::crossterm::event::KeyCode;
 use ratatui::layout::Rect;
 
@@ -39,8 +40,10 @@ pub(crate) fn line(app: &App, ui: &mut Ui<'_>, row: Rect) {
     ui.fill(row, Hue::Ground);
     let mut row = row.inset();
 
-    let look = (!count.is_empty()).then(|| Button::new(KeyCode::Char('A'), "A", "look"));
-    let read = Button::new(KeyCode::Char('S'), "S", "read now");
+    let keys = app.settings.keys();
+    let look = Button::of(keys, KeyAction::WaitingIssues, "look");
+    let look = (!count.is_empty()).then_some(look);
+    let read = Button::of(keys, KeyAction::ReadIssues, "read now");
     let keys: Vec<Button> = look.into_iter().chain([read]).collect();
     let width: u16 = keys.iter().map(|key| key.width() + 1).sum();
     // The keys do something else there.

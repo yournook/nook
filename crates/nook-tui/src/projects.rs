@@ -2,10 +2,11 @@
 //! and where a task began to need the user.
 
 use nook_core::project::ProjectName;
+use nook_core::ui_settings::KeyAction;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
-use crate::app::{App, Bottom, Group, LeaveKey, around};
-use crate::input::LETTER_HINT;
+use crate::app::{App, Bottom, Group, around};
+use crate::keys::fill;
 use crate::last::Last;
 use crate::project_form::Change;
 use crate::project_group::{Digits, Entry};
@@ -159,7 +160,7 @@ impl App {
         self.projects.hidden = false;
         self.choosing = Some(self.spaces.shown_entry());
         // No field can be open while the list has the keys.
-        if self.bottom.asks() {
+        if self.bottom.has_field() {
             self.bottom = Bottom::Keys;
         }
     }
@@ -185,7 +186,7 @@ impl App {
         }
     }
 
-    /// `b` on the board hides the list that stands beside it, or shows it. Where
+    /// Hides the list that stands beside the board, or shows it. Where
     /// the list can only be over the board, it gives the keys to it.
     pub(crate) fn switch_the_list(&mut self) {
         if self.projects.is_wide {
@@ -211,28 +212,45 @@ impl App {
         }
     }
 
-    /// Does what `ctrl` with `code` does on the board and in the list. `ctrl+p` goes from one
-    /// to the other. `ctrl+j` and `ctrl+k`, or the arrows with ctrl, show the next or the
-    /// previous group or project, and a digit the one with that number: there, the keys stay
-    /// where they are. `typed` are the digits that came just before, also with ctrl.
+    /// Does what `ctrl` with `code` does on the board and in the list, if that cannot be changed: a
+    /// digit shows the group or the project with that number, and the keys stay where they are.
+    /// `typed` are the digits that came just before, also with ctrl.
     ///
     /// Without exact keys, a digit does nothing: other keys arrive as one, such as `ctrl+/` as
     /// `ctrl+7`.
     pub(crate) fn projects_control(&mut self, code: KeyCode, typed: Option<Digits>) {
-        match code {
-            KeyCode::Char('j') | KeyCode::Down => self.show_nearby(1),
-            KeyCode::Char('k') | KeyCode::Up => self.show_nearby(-1),
-            KeyCode::Char(digit @ '0'..='9') if self.keyboard == Keyboard::Exact => {
-                self.number_in_the_list(typed, digit, true);
+        if let KeyCode::Char(digit @ '0'..='9') = code
+            && self.keyboard == Keyboard::Exact
+        {
+            self.number_in_the_list(typed, digit, true);
+            if self.choosing.is_none() {
+                self.give_the_board_the_keys();
             }
-            KeyCode::Char('p') if self.list_has_keys() => return self.go_back(),
-            KeyCode::Char('p') => return self.give_the_list_the_keys(),
-            _ if self.list_has_keys() => return,
-            _ => return self.half_page(code),
         }
+    }
+
+    /// Goes from the board to the list, or back.
+    pub(crate) fn go_to_the_list_or_back(&mut self) {
+        if self.list_has_keys() {
+            self.go_back();
+        } else {
+            self.give_the_list_the_keys();
+        }
+    }
+
+    /// Shows the group or the project that is `steps` rows on. The keys stay where they are.
+    pub(crate) fn show_next_project(&mut self, steps: isize) {
+        self.show_nearby(steps);
         if self.choosing.is_none() {
             self.give_the_board_the_keys();
         }
+    }
+
+    /// Hides the list while it has the keys. Where it is over the board, it is only closed, which
+    /// `enter` does too.
+    pub(crate) fn hide_the_list(&mut self) {
+        self.projects.hidden |= self.projects.is_wide && !self.spaces.is_empty();
+        self.give_the_board_the_keys();
     }
 
     /// Goes back to what was shown before the list got the keys, and gives the keys to
@@ -271,52 +289,50 @@ impl App {
         true
     }
 
-    /// Does what `key` does while the list has the keys. This is the only match
-    /// that handles them: a key that is not here does nothing, so that none can act
-    /// on a task. `typed` are the digits that came just before.
+    /// Does what `key` does while the list has the keys, if that cannot be changed. `typed` are the
+    /// digits that came just before.
     pub(crate) fn projects_key(&mut self, key: KeyEvent, typed: Option<Digits>) {
         if !key.modifiers.difference(KeyModifiers::SHIFT).is_empty() {
             return;
         }
         match key.code {
-            KeyCode::Char('q') => self.bottom = Bottom::Leave(LeaveKey::Q),
-            KeyCode::Char('j') | KeyCode::Down => self.show_nearby(1),
-            KeyCode::Char('k') | KeyCode::Up => self.show_nearby(-1),
-            KeyCode::Char('g') | KeyCode::Home => self.show_at(0),
-            KeyCode::Char('G') | KeyCode::End => self.show_at(usize::MAX),
             // No number has a zero in it, so one says so and changes nothing.
             KeyCode::Char(digit @ '0'..='9') => self.number_in_the_list(typed, digit, false),
-            KeyCode::Char('z') => self.fold_chosen(),
-            KeyCode::Enter | KeyCode::Char('l') | KeyCode::Right => self.give_the_board_the_keys(),
-            KeyCode::Esc | KeyCode::Char('h') | KeyCode::Left => self.go_back(),
-            KeyCode::Char('b') => {
-                // The list that stands beside the board goes away. Where it is over
-                // the board, it is closed, which `enter` does too.
-                self.projects.hidden |= self.projects.is_wide && !self.spaces.is_empty();
-                self.give_the_board_the_keys();
+            KeyCode::Esc => self.go_back(),
+            code => self.other_key(code),
+        }
+    }
+
+    /// Does `action` while the list has the keys. Returns whether it is one of its own. The others
+    /// that work there are not about a task, so that none can act on one.
+    pub(crate) fn projects_does(&mut self, action: KeyAction) -> bool {
+        match action {
+            KeyAction::Down => self.show_nearby(1),
+            KeyAction::Up => self.show_nearby(-1),
+            KeyAction::First => self.show_at(0),
+            KeyAction::Last => self.show_at(usize::MAX),
+            KeyAction::Fold => self.fold_chosen(),
+            KeyAction::Open | KeyAction::Right => self.give_the_board_the_keys(),
+            KeyAction::Left => self.go_back(),
+            KeyAction::Talk if self.spaces.is_empty() => {
+                let said = "Without a project, there is no lead. <add_project> adds a project.";
+                self.bottom = Bottom::Message(fill(&self.keys(), said));
             }
-            KeyCode::Char('i') if self.spaces.is_empty() => {
-                let said = "Without a project, there is no lead. n adds a project.";
-                self.bottom = Bottom::Message(said.to_owned());
-            }
-            KeyCode::Char('i') => self.open_lead(lead_of(self.spaces.shown_entry())),
-            KeyCode::Char('u') => self.open_usage(),
-            KeyCode::Char(' ') => self.open_menu(),
-            KeyCode::Char('?') => self.open_help(),
-            KeyCode::Char('n') => self.open_project_form(Change::Add),
+            KeyAction::Talk => self.open_lead(lead_of(self.spaces.shown_entry())),
+            KeyAction::AddProject => self.open_project_form(Change::Add),
             // Without a project, no dialog opens about one.
-            KeyCode::Char('e') => {
+            KeyAction::EditProject => {
                 let change = match self.spaces.shown_entry() {
                     Entry::Project(project) => Change::Rename(project),
                     Entry::Group(id) => Change::RenameGroup(id),
                 };
                 self.open_project_form(change);
             }
-            KeyCode::Char('s') if self.spaces.shown_group().is_some() => {
+            KeyAction::StopProject if self.spaces.shown_group().is_some() => {
                 let said = "Choose one project of the group to stop or start it.";
                 self.bottom = Bottom::Message(said.to_owned());
             }
-            KeyCode::Char('s') => {
+            KeyAction::StopProject => {
                 let space = self.spaces.shown();
                 let project = space.project.clone();
                 self.open_project_form(match space.live.stop() {
@@ -324,19 +340,17 @@ impl App {
                     None => Change::Stop(project),
                 });
             }
-            KeyCode::Char('r') => self.allow_retries_of_chosen(),
-            KeyCode::Char('D') => {
+            KeyAction::AllowRetries => self.allow_retries_of_chosen(),
+            KeyAction::RemoveProject => {
                 let change = match self.spaces.shown_entry() {
                     Entry::Project(project) => Change::Remove(project),
                     Entry::Group(id) => Change::RemoveGroup(id),
                 };
                 self.open_project_form(change);
             }
-            KeyCode::Char(char) if !char.is_ascii() => {
-                self.bottom = Bottom::Wrong(LETTER_HINT.to_owned());
-            }
-            _ => {}
+            _ => return false,
         }
+        true
     }
 }
 

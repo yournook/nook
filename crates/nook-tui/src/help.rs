@@ -1,10 +1,12 @@
 //! The help: what the words, the marks, and the keys of the UI mean, in topics.
 
+use nook_core::ui_settings::{KeyAction, Keys};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 use crate::app::{App, Bottom};
 use crate::asker::{Ask, Then, Want};
 use crate::input::LETTER_HINT;
+use crate::keys::has;
 use crate::terminal::Keyboard;
 use crate::theme::Hue;
 
@@ -27,19 +29,41 @@ pub(crate) enum Topic {
     Keys,
 }
 
-/// A word, a mark, or a key, and what it means.
+/// A word, a mark, or a key, and what it means. A key that can be changed is in both as
+/// [`fill`](crate::keys::fill) takes it.
 pub(crate) struct Meaning {
     pub(crate) term: &'static str,
     pub(crate) text: &'static str,
     pub(crate) hue: Hue,
-    /// Whether it is a key that only a terminal with exact keys reports.
-    needs_exact_keys: bool,
+    only: Only,
+}
+
+/// When something is said.
+#[derive(Clone, Copy)]
+enum Only {
+    Always,
+    /// For a key that only a terminal with exact keys reports.
+    WithExactKeys,
+    /// While all of these have their default keys.
+    WithDefaults(&'static [KeyAction]),
+    /// Once one of these has other keys.
+    WithOthers(&'static [KeyAction]),
 }
 
 impl Meaning {
-    /// Whether it is so in a terminal with `keyboard`.
-    pub(crate) fn holds_for(&self, keyboard: Keyboard) -> bool {
-        !self.needs_exact_keys || keyboard == Keyboard::Exact
+    /// Whether it is so in a terminal with `keyboard`, while `keys` are in use.
+    pub(crate) fn holds_for(&self, keyboard: Keyboard, keys: &Keys) -> bool {
+        let are_default = |actions: &[KeyAction]| {
+            let defaults = Keys::default();
+            let mut all = actions.iter();
+            all.all(|&action| keys.of(action) == defaults.of(action))
+        };
+        match self.only {
+            Only::Always => true,
+            Only::WithExactKeys => keyboard == Keyboard::Exact,
+            Only::WithDefaults(actions) => are_default(actions),
+            Only::WithOthers(actions) => !are_default(actions),
+        }
     }
 }
 
@@ -63,16 +87,24 @@ const fn colored(term: &'static str, text: &'static str, hue: Hue) -> Meaning {
         term,
         text,
         hue,
-        needs_exact_keys: false,
+        only: Only::Always,
     }
 }
 
-const fn says_with_exact_keys(term: &'static str, text: &'static str) -> Meaning {
+const fn says_only(only: Only, term: &'static str, text: &'static str) -> Meaning {
     Meaning {
-        needs_exact_keys: true,
+        only,
         ..says(term, text)
     }
 }
+
+const NEAR_PROJECTS: &[KeyAction] = &[KeyAction::NextProject, KeyAction::PreviousProject];
+const STEPS: &[KeyAction] = &[
+    KeyAction::Left,
+    KeyAction::Down,
+    KeyAction::Up,
+    KeyAction::Right,
+];
 
 const COLUMNS: Page = Page {
     title: "The columns",
@@ -89,10 +121,10 @@ const COLUMNS: Page = Page {
             colored("after", "This one needs the chosen task.", Hue::Blue),
         ],
         &[
-            says("tab", "The next task that needs you."),
-            says("shift+tab", "The one before."),
-            says("v", "Lists the closed tasks."),
-            says("n", "Starts a new task."),
+            says("<next_needing>", "The next task that needs you."),
+            says("<previous_needing>", "The one before."),
+            says("<closed>", "Lists the closed tasks."),
+            says("<new>", "Starts a new task."),
             says("claude -", "The usage of your plan is unknown."),
         ],
     ],
@@ -108,17 +140,28 @@ const PROJECTS: Page = Page {
             says("+2", "Tasks that need you elsewhere."),
             colored("!", "No connection. The numbers are old.", Hue::Red),
             // The page has no row left for a key that is only there after `□`.
-            colored("■ □", "Stopped (s), only its retries (r).", Hue::Yellow),
+            colored(
+                "■ □",
+                "Stopped (<stop_project>), only its retries (<allow_retries>).",
+                Hue::Yellow,
+            ),
         ],
         &[
-            says("ctrl+p b", "Goes to the list or back, hides it."),
+            says(
+                "<projects> <switch_list>",
+                "Goes to the list or back, hides it.",
+            ),
             says("1-9", "In the list: goes to that number."),
-            says_with_exact_keys("ctrl+1-9", "The same, also from the board."),
-            says("i", "In the list: talks to its lead."),
-            says("n +", "In the list: adds a repository."),
-            says("e", "In the list: its name, its group."),
-            says("s", "In the list: stops or starts it."),
-            says("D", "Removes it there. Deletes nothing."),
+            says_only(
+                Only::WithExactKeys,
+                "ctrl+1-9",
+                "The same, also from the board.",
+            ),
+            says("<projects.talk>", "In the list: talks to its lead."),
+            says("<add_project> +", "In the list: adds a repository."),
+            says("<edit_project>", "In the list: its name, its group."),
+            says("<stop_project>", "In the list: stops or starts it."),
+            says("<remove_project>", "Removes it there. Deletes nothing."),
         ],
     ],
 };
@@ -130,20 +173,24 @@ const GROUPS: Page = Page {
         &[
             says("group", "Has a board with all their tasks."),
             says("11", "The first project of group 1."),
-            says("z ▾ ▸", "In the list: hides or shows them."),
+            says("<fold> ▾ ▸", "In the list: hides or shows them."),
             says(
-                "e",
+                "<edit_project>",
                 "In the list: puts a project into a group, or renames a group.",
             ),
-            says("D", "In the list: removes only the group."),
+            says("<remove_project>", "In the list: removes only the group."),
         ],
         &[
-            says("ctrl+j/k", "The next one, or the one before."),
             says(
+                "<next_project/previous_project>",
+                "The next one, or the one before.",
+            ),
+            says_only(
+                Only::WithDefaults(NEAR_PROJECTS),
                 "ctrl+↑ ↓",
                 "The same. On macOS, Mission Control and App Exposé take them. Free \
                  them in System Settings, Keyboard, Keyboard Shortcuts, Mission Control. \
-                 ctrl+j/k always work.",
+                 <next_project/previous_project> always work.",
             ),
         ],
     ],
@@ -209,25 +256,49 @@ const DECISIONS: Page = Page {
     groups: &[&[
         says("● ○", "A reason not seen yet, a seen one."),
         colored(
-            "a approve",
+            "<approve> approve",
             "Accepts every reason. Its branch is then pushed, never merged.",
             Hue::Green,
         ),
-        colored("r reject", "Says what is wrong. The task stays.", Hue::Red),
-        colored("f fix", "The agent fixes what is wrong.", Hue::Blue),
-        colored("t resume", "The agent goes on and remembers.", Hue::Blue),
-        colored("T retry", "It starts over, on the same files.", Hue::Blue),
-        colored("c recheck", "Gates only, also on your commits.", Hue::Blue),
-        colored("C change", "Its priority and earlier tasks.", Hue::Blue),
         colored(
-            "E edit, add",
+            "<reject> reject",
+            "Says what is wrong. The task stays.",
+            Hue::Red,
+        ),
+        colored("<fix> fix", "The agent fixes what is wrong.", Hue::Blue),
+        colored(
+            "<resume> resume",
+            "The agent goes on and remembers.",
+            Hue::Blue,
+        ),
+        colored(
+            "<retry> retry",
+            "It starts over, on the same files.",
+            Hue::Blue,
+        ),
+        colored(
+            "<recheck> recheck",
+            "Gates only, also on your commits.",
+            Hue::Blue,
+        ),
+        colored(
+            "<change> change",
+            "Its priority and earlier tasks.",
+            Hue::Blue,
+        ),
+        colored(
+            "<prompt> edit, add",
             "What it or its next retry is told.",
             Hue::Blue,
         ),
-        colored("s stop", "Stops a run, or a planned resume.", Hue::Red),
-        colored("D drop", "Ends it. Keeps its branch and logs.", Hue::Red),
-        says("o", "What every run was asked and told."),
-        says("e", "Shows the other output of a log."),
+        colored("<stop> stop", "Stops a run, or a planned resume.", Hue::Red),
+        colored(
+            "<drop> drop",
+            "Ends it. Keeps its branch and logs.",
+            Hue::Red,
+        ),
+        says("<asked>", "What every run was asked and told."),
+        says("<other_output>", "Shows the other output of a log."),
     ]],
 };
 
@@ -236,26 +307,26 @@ const TALKING: Page = Page {
     address: "terminal-ui/talking.md",
     groups: &[
         &[
-            says("i", "Opens it (board: i t), or types."),
+            says("<talk.talk>", "Opens it (board: <talk_to_task>), or types."),
             says(
                 "ctrl+g",
                 "Stops typing, so nook has the keys. Until then the agent gets \
                          them all.",
             ),
-            says("d", "Shows the changes, or goes back."),
-            says("a", "Marks it as decided, for yourself."),
+            says("<talk.other_part>", "Shows the changes, or goes back."),
+            says("<decided>", "Marks it as decided, for yourself."),
             says(
-                "f",
+                "<finish>",
                 "Ends the conversation. Then the gates run, and if they pass, \
                          a PR opens. If you said nothing and nothing changed, all \
                          is as before.",
             ),
-            says("q", "Only leaves. The agent goes on."),
+            says("<talk.back>", "Only leaves. The agent goes on."),
         ],
         &[
             colored("⠹ working", "The agent is busy.", Hue::Mauve),
             says("? undecided", "The agent is quiet: your turn."),
-            colored("✓ decided", "You pressed a.", Hue::Green),
+            colored("✓ decided", "You pressed <decided>.", Hue::Green),
         ],
     ],
 };
@@ -266,14 +337,17 @@ const LEAD: Page = Page {
     groups: &[
         &[
             colored("◆ lead", "An agent that belongs to no task.", Hue::Mauve),
-            says("i", "In the list: talks to it."),
-            says("i p, i g", "On the board: project, group."),
+            says("<projects.talk>", "In the list: talks to it."),
+            says(
+                "<talk_to_project>, <talk_to_group>",
+                "On the board: project, group.",
+            ),
         ],
         &[
             says("ctrl+g", "Stops typing to the lead."),
-            says("d", "Shows the notes, or goes back."),
-            says("c", "Clears the conversation."),
-            says("q", "Only leaves. The lead goes on."),
+            says("<lead.other_part>", "Shows the notes, or goes back."),
+            says("<clear>", "Clears the conversation."),
+            says("<lead.back>", "Only leaves. The lead goes on."),
         ],
         &[
             colored("▸", "It works.", Hue::Blue),
@@ -292,17 +366,17 @@ const GITHUB: Page = Page {
     address: "terminal-ui/pull-requests.md",
     groups: &[&[
         says("PR", "Nook pushes a task that passed, and opens one."),
-        says("p", "Does so by hand, once you confirm."),
-        says("O", "Opens the PR or issue on GitHub."),
-        says("P", "Shows it here. Or click its #40."),
+        says("<pull_request>", "Does so by hand, once you confirm."),
+        says("<page>", "Opens the PR or issue on GitHub."),
+        says("<number>", "Shows it here. Or click its #40."),
         says(
             "review",
             "If it asks for changes, or a check fails, the task needs you. \
-                 f lets the agent fix it, i talks to it.",
+                 <details.fix> lets the agent fix it, <details.talk> talks to it.",
         ),
-        says("c", "Runs its failed checks there again."),
-        says("m", "Merges it, once you confirm."),
-        says("X", "Only closes it. The task stays."),
+        says("<recheck>", "Runs its failed checks there again."),
+        says("<merge>", "Merges it, once you confirm."),
+        says("<close_pull_request>", "Only closes it. The task stays."),
         says("#40", "A number of GitHub. Task 18 is one of nook."),
     ]],
 };
@@ -312,8 +386,8 @@ const ISSUES: Page = Page {
     address: "terminal-ui/issues.md",
     groups: &[
         &[
-            says("issue", "n, ctrl+t lists the open issues."),
-            says("I", "Opens an issue from a note."),
+            says("issue", "<new>, ctrl+t lists the open issues."),
+            says("<issue_from_note>", "Opens an issue from a note."),
         ],
         &[
             says("sync #7", "Nook made the task: #7 has the label."),
@@ -321,9 +395,9 @@ const ISSUES: Page = Page {
                 "issue:",
                 "What changed there since the task started, such as closed.",
             ),
-            says("A", "Lists the issues that wait for you."),
+            says("<waiting_issues>", "Lists the issues that wait for you."),
             says("a", "Agrees to the text that you read."),
-            says("S", "Reads the issues with the label now."),
+            says("<read_issues>", "Reads the issues with the label now."),
         ],
     ],
 };
@@ -361,20 +435,35 @@ const KEYS: Page = Page {
     address: "terminal-ui.md#keys-outside-a-text-field",
     groups: &[
         &[
-            says("space", "Lists what you can do here."),
-            says("?", "Explains the words and marks."),
-            says("enter", "Opens what is chosen."),
-            says("u", "How much of your plan is used."),
-            says("q esc", "Goes one step back."),
-            says("ctrl+c x2", "Leaves nook. On the board, q q too."),
+            says("<menu>", "Lists what you can do here."),
+            says("<help>", "Explains the words and marks."),
+            says("<open>", "Opens what is chosen."),
+            says("<usage>", "How much of your plan is used."),
+            says("<back> esc", "Goes one step back."),
+            says(
+                "ctrl+c x2",
+                "Leaves nook. On the board, <board.leave> <board.leave> too.",
+            ),
         ],
         &[
-            says("h j k l", "Move, like the arrows."),
-            says("gg G", "Go to the first, and to the last."),
-            says("ctrl+d/u", "Moves further down, or up."),
+            says_only(
+                Only::WithDefaults(STEPS),
+                "<left> <down> <up> <right>",
+                "Move, like the arrows.",
+            ),
+            says_only(
+                Only::WithOthers(STEPS),
+                "<left> <down> <up> <right>",
+                "Move.",
+            ),
+            says("<first/last>", "Go to the first, and to the last."),
+            says("<half_down/half_up>", "Moves further down, or up."),
             says("0-9", "On the board: 1 8 goes to task 18."),
-            says("/ n N", "Finds. Then goes on, or back."),
-            says(":", "Takes a command, such as :new."),
+            says(
+                "<find> <next_match> <previous_match>",
+                "Finds. Then goes on, or back.",
+            ),
+            says("<command>", "Takes a command, such as :new."),
             says("✕", "Closes. You can click the rest too."),
         ],
     ],
@@ -448,11 +537,16 @@ impl App {
 
     /// Does what `key` does while the help shows `topic`.
     pub(crate) fn help_key(&mut self, topic: Topic, key: KeyEvent) {
+        // The key that opened it closes it too, unless it does something else here.
+        let has_opened = has(&self.keys(), KeyAction::Help, key);
         if !key.modifiers.difference(KeyModifiers::SHIFT).is_empty() {
+            if has_opened {
+                self.help = None;
+            }
             return;
         }
         match key.code {
-            KeyCode::Esc | KeyCode::Char('q' | '?') => self.help = None,
+            KeyCode::Esc | KeyCode::Char('q') => self.help = None,
             KeyCode::BackTab | KeyCode::Char('k') | KeyCode::Up => {
                 self.help = Some(topic.step(-1));
             }
@@ -463,6 +557,7 @@ impl App {
                 self.help = Some(topic.step(1));
             }
             KeyCode::Enter => self.read_more(topic),
+            _ if has_opened => self.help = None,
             KeyCode::Char(char) if !char.is_ascii() => {
                 self.bottom = Bottom::Wrong(LETTER_HINT.to_owned());
             }

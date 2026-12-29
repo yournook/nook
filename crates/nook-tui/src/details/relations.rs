@@ -6,9 +6,11 @@ use nook_core::dependency::{Blocker, BlockerStatus};
 use nook_core::status::TaskDetails;
 use nook_core::subscription::LiveTasks;
 use nook_core::task::{Task, TaskId};
+use nook_core::ui_settings::{KeyAction, Keys};
 
 use super::{Details, Item, ItemId, Section, Show, Tone, section};
 use crate::card::{Standing, reason, title};
+use crate::keys::name;
 use crate::motion::Mark;
 use crate::number::Numbered;
 
@@ -36,7 +38,8 @@ impl Details {
     /// Shows the tasks that this one depends on and those that need it as they are now.
     /// Other tasks change without this one, so they are not in its results. They matter most
     /// before the task has started, and are at the end afterwards.
-    pub(crate) fn relate(&mut self, live: &LiveTasks, now: Now<'_>) {
+    pub(crate) fn relate(&mut self, live: &LiveTasks, now: Now<'_>, keys: &Keys) {
+        let key = &name(keys, KeyAction::Open);
         let Some(task) = live.task(self.task) else {
             return;
         };
@@ -48,8 +51,8 @@ impl Details {
         let has_others = |section: &Section| section.items.iter().any(is_other);
         self.sections.retain(|section| !has_others(section));
         let tasks = { task.needs().into_iter() }.filter_map(|id| live.task(id));
-        let blockers = { task.blocked_by.iter() }.filter_map(|it| blocker(task.id, it));
-        let depends_on = tasks.map(|other| related(other, now)).chain(blockers);
+        let blockers = { task.blocked_by.iter() }.filter_map(|it| blocker(task.id, it, key));
+        let depends_on = tasks.map(|other| related(other, now, key)).chain(blockers);
         let needed_by = live
             .tasks()
             .filter(|other| other.needs().contains(&task.id));
@@ -57,7 +60,7 @@ impl Details {
             ("Depends on", depends_on.collect()),
             (
                 "Needed by",
-                needed_by.map(|other| related(other, now)).collect(),
+                needed_by.map(|other| related(other, now, key)).collect(),
             ),
         ];
         let lists = lists.into_iter().filter(|(_, items)| !items.is_empty());
@@ -92,8 +95,8 @@ impl Details {
 }
 
 /// Another task, with its number, its title, and its state. The color of its mark never says
-/// that this task needs the user.
-fn related(other: &Task, now: Now<'_>) -> Item {
+/// that this task needs the user. `key` opens it.
+fn related(other: &Task, now: Now<'_>, key: &str) -> Item {
     let state = other.state.as_str().replace('_', " ");
     let mark = match Standing::of(other).mark {
         // It says where the other task is, and nothing here goes on.
@@ -112,7 +115,7 @@ fn related(other: &Task, now: Now<'_>) -> Item {
         format!("{state}: {}", reason(other, now))
     };
     let name = format!("task {}", other.id);
-    let text = format!("{}\n\n{why}\n\nenter opens {name}.", title(other));
+    let text = format!("{}\n\n{why}\n\n{key} opens {name}.", title(other));
     Item {
         mark: Some((mark, tone)),
         right: state,
@@ -126,8 +129,8 @@ fn related(other: &Task, now: Now<'_>) -> Item {
 }
 
 /// An issue without a task that blocks the issue of `task`. One with a task is among the
-/// tasks.
-fn blocker(task: TaskId, blocker: &Blocker) -> Option<Item> {
+/// tasks. `key` opens it.
+fn blocker(task: TaskId, blocker: &Blocker, key: &str) -> Option<Item> {
     let (mark, tone, state) = match blocker.status {
         BlockerStatus::Task { .. } => return None,
         BlockerStatus::Open => ("·", Tone::Quiet, "open"),
@@ -136,7 +139,7 @@ fn blocker(task: TaskId, blocker: &Blocker) -> Option<Item> {
         BlockerStatus::Unreadable { .. } => ("!", Tone::Quiet, "not known"),
     };
     let issue = &blocker.issue;
-    let text = format!("{blocker}\n\nNo task is from this issue. enter shows what Nook knows.");
+    let text = format!("{blocker}\n\nNo task is from this issue. {key} shows what Nook knows.");
     Some(Item {
         mark: Some((Mark::Still(mark), tone)),
         right: state.to_owned(),

@@ -13,9 +13,8 @@ use nook_core::project::ProjectName;
 use nook_core::protocol::{LeadMark, Response, TaskActivity};
 use nook_core::subscription::LiveTasks;
 use nook_core::task::{NotClosed, Task, TaskId, TaskState};
-use nook_core::ui_settings::{InUse, Said, Setting};
+use nook_core::ui_settings::{InUse, KeyAction, Keys, Said, Setting, Window};
 use nook_core::usage::Usage;
-use ratatui::crossterm::event::KeyEvent;
 use ratatui::layout::Position;
 
 use crate::accounts::AccountsDialog;
@@ -29,6 +28,7 @@ use crate::details::{Details, Told};
 use crate::field::Field;
 use crate::form::Form;
 use crate::help::Topic;
+use crate::keys::name;
 use crate::last::Last;
 use crate::lead_talk::LeadTalk;
 use crate::machine::Machine;
@@ -41,12 +41,12 @@ use crate::project_form::ProjectForm;
 use crate::project_group::{Card, Digits, Entry};
 use crate::projects::ProjectList;
 use crate::reader::{Read, Reading, Results, Wanted};
+use crate::second_key::FirstKey;
 use crate::select::{Press, Selection};
 use crate::session::Command;
 use crate::sign_in::SignIn;
 use crate::space::{Spaces, ToFollow};
 use crate::talk::Talk;
-use crate::talk_to::TalkTo;
 use crate::terminal::Keyboard;
 use crate::text::fold;
 use crate::theme::{Hue, Theme};
@@ -275,8 +275,8 @@ pub(crate) enum Bottom {
     Find(Field),
     /// The field for a command.
     Command(Field),
-    /// The question who `i` talks to, which one more key answers.
-    TalkTo(TalkTo),
+    /// The first of two keys, or the question who `talk` is for, until one more key.
+    Waits(FirstKey),
 }
 
 /// How the tasks are laid out.
@@ -360,9 +360,9 @@ pub(crate) struct App {
     /// The spaces that have no thread yet that follows their projects, until the
     /// loop starts them.
     pub(crate) to_follow: Vec<ToFollow>,
-    /// The list of what can be done, with the key of the chosen entry: others can come before it
+    /// The list of what can be done, with what the chosen entry does: others can come before it
     /// while the list is open.
-    pub(crate) menu: Option<KeyEvent>,
+    pub(crate) menu: Option<crate::keys::Press>,
     /// The topic that the help shows, if it is open. It is over everything else, and
     /// what is behind it stays as it is.
     pub(crate) help: Option<Topic>,
@@ -847,9 +847,10 @@ impl App {
             if let Some(told) = live.disk() {
                 details.take_disk(told.of(details.task));
             }
-            details.show_conflicts(live);
-            details.relate(live, now);
-            details.settle(number);
+            let keys = &self.settings.keys().on(Window::Details);
+            details.show_conflicts(live, keys);
+            details.relate(live, now, keys);
+            details.settle(number, keys);
             details.note_looked(&mut self.spaces.shown_mut().looked);
         }
     }
@@ -883,7 +884,8 @@ impl App {
     pub(crate) fn open_followed(&mut self, id: TaskId) {
         if self.list_has_keys() || self.lead.is_some() {
             // The conversation opens neither over the list of projects nor over one with a lead.
-            self.bottom = Bottom::Message(waits_for_you(id));
+            let says = waits_for_you(id, self.settings.keys());
+            self.tell(Bottom::Message(says));
         } else {
             self.open_talk(id);
         }
@@ -919,7 +921,7 @@ impl App {
         self.menu = None;
         self.command_for = None;
         self.search = None;
-        if self.bottom.asks() {
+        if self.bottom.has_field() {
             self.bottom = Bottom::Keys;
         }
         // The dialogs are about a task of the board that is left.
@@ -1030,8 +1032,9 @@ pub(crate) fn around<T: PartialEq>(mut all: Vec<T>, from: Option<T>, forward: bo
 }
 
 /// What is said about a conversation that was not opened.
-pub(crate) fn waits_for_you(task: TaskId) -> String {
-    format!("The agent of task {task} waits for you. On the board, i t opens the conversation.")
+pub(crate) fn waits_for_you(task: TaskId, keys: &Keys) -> String {
+    let opens = name(keys, KeyAction::TalkToTask);
+    format!("The agent of task {task} waits for you. On the board, {opens} opens the conversation.")
 }
 
 /// Whether the number, the prompt, the reason (as it is shown on the card and below the

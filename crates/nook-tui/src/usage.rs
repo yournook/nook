@@ -7,6 +7,7 @@ use nook_core::account::{AccountKey, AccountReport};
 use nook_core::config::Kind;
 use nook_core::protocol::Request;
 use nook_core::task::LimitStop;
+use nook_core::ui_settings::KeyAction;
 use nook_core::usage::{Answer, Finding, Limit, LimitKind, Report, Usage};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::layout::Rect;
@@ -334,7 +335,7 @@ pub(crate) fn on_the_board(app: &App, ui: &mut Ui<'_>, row: &mut Rect) {
     row.take_right(1);
     let mut rest = row.take_right(width);
     row.take_right(1);
-    ui.hits.push((rest, Does::Key(KeyCode::Char('u').into())));
+    ui.hits.push((rest, Does::Action(KeyAction::Usage)));
     let theme = ui.theme();
     let name = if ui.look.is_over(rest) {
         theme.bold(Hue::Text)

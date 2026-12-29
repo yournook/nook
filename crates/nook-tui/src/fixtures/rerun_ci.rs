@@ -8,6 +8,7 @@ use nook_core::pull_request::{
     CiRerun, JobEnd, JobEnded, PullRequestCheckOutcome, PullRequestStatus, RerunAnswer,
 };
 use nook_core::task::{Task, TaskId, TaskState};
+use nook_core::ui_settings::KeyAction;
 use ratatui::crossterm::event::{Event, KeyCode};
 
 use super::*;
@@ -323,8 +324,11 @@ fn the_dialog_leads_to_the_gates_only_if_they_can_run() {
 
 #[test]
 fn the_key_is_about_the_gates_unless_there_is_something_to_say_about_the_checks() {
-    let of = |overview: &Task| Action::of_key('c', Some(overview));
-    assert_eq!(Action::of_key('c', None), Some(Action::Recheck));
+    let of = |overview: &Task| Action::of_key(KeyAction::Recheck, Some(overview));
+    assert_eq!(
+        Action::of_key(KeyAction::Recheck, None),
+        Some(Action::Recheck)
+    );
     assert_eq!(
         of(&task(12, TaskState::Failed, "test", 1)),
         Some(Action::Recheck)
@@ -342,7 +346,8 @@ fn the_key_is_about_the_gates_unless_there_is_something_to_say_about_the_checks(
     assert_eq!(of(&gates_failed), Some(Action::Recheck));
     let both = cut_off_task(12, TaskState::Failed, 1);
     assert_eq!(of(&both), Some(Action::RerunCi));
-    assert_eq!(Action::of_key('f', Some(&both)), Some(Action::Fix));
+    let fix = Action::of_key(KeyAction::Fix, Some(&both));
+    assert_eq!(fix, Some(Action::Fix));
 }
 
 #[test]

@@ -7,7 +7,8 @@ use std::time::SystemTime;
 use nook_client::clock::Now;
 use nook_core::protocol::{LeadKey, Request};
 use nook_core::task::{Task, TaskId};
-use ratatui::crossterm::event::{KeyCode, KeyEvent};
+use nook_core::ui_settings::{KeyAction, Window};
+use ratatui::crossterm::event::KeyCode;
 use ratatui::layout::Rect;
 
 use crate::action::Action;
@@ -16,6 +17,7 @@ use crate::asker::{Ask, Then};
 use crate::card::{Standing, age, reason, title};
 use crate::dialog::frame_in;
 use crate::kept::{self, KeptTalk, KeptView, Talks};
+use crate::keys;
 use crate::number::Numbered;
 use crate::parts::{Button, out_of_view, scrolled};
 use crate::project_group::Card;
@@ -187,34 +189,46 @@ impl App {
     }
 
     /// Moves the choice by half of the tasks in view.
-    pub(crate) fn half_page_closed(&mut self, down: bool) {
-        if let Some(view) = self.kept_mut() {
-            return view.half_page(down);
-        }
+    fn half_page_closed(&mut self, down: bool) {
         let room = self.closed.as_ref().map_or(0, |closed| closed.room);
         let half = isize::try_from((room / 2).max(1)).unwrap_or(1);
         self.step_closed(if down { half } else { -half });
     }
 
-    /// Does what `key` does in the list.
-    pub(crate) fn closed_key(&mut self, key: KeyEvent) {
+    /// Does what a key does in the list that cannot be changed.
+    pub(crate) fn closed_key(&mut self, code: KeyCode) {
+        if code != KeyCode::Esc {
+            return self.other_key(code);
+        }
+        // It ends the search first, which each of the two has for itself.
+        let ended = match self.kept_mut() {
+            Some(view) => view.search.take().is_some(),
+            None => self.search.take().is_some(),
+        };
+        if !ended {
+            self.perform(KeyAction::Back);
+        }
+    }
+
+    /// Does `action` in the list. Returns whether it is one of its own.
+    pub(crate) fn closed_does(&mut self, action: KeyAction) -> bool {
         if self.kept().is_some() {
-            return self.kept_key(key);
+            return self.kept_does(action);
         }
-        match key.code {
-            KeyCode::Esc if self.search.is_some() => self.search = None,
-            KeyCode::Char('q' | 'v') | KeyCode::Esc => self.closed = None,
-            KeyCode::Char('j') | KeyCode::Down => self.step_closed(1),
-            KeyCode::Char('k') | KeyCode::Up => self.step_closed(-1),
+        match action {
+            KeyAction::Back => self.closed = None,
+            KeyAction::Down => self.step_closed(1),
+            KeyAction::Up => self.step_closed(-1),
             // The second `g` of `g g` changes nothing.
-            KeyCode::Char('g') | KeyCode::Home => self.step_closed(isize::MIN),
-            KeyCode::Char('G') | KeyCode::End => self.step_closed(isize::MAX),
-            KeyCode::Enter if self.chosen_talk().is_some() => self.open_kept(),
-            KeyCode::Enter => self.open_details(),
-            KeyCode::Char('n') if self.search.is_some() => self.find_again(true),
-            KeyCode::Char('N') => self.find_again(false),
-            code => self.common_key(code),
+            KeyAction::First => self.step_closed(isize::MIN),
+            KeyAction::Last => self.step_closed(isize::MAX),
+            KeyAction::HalfDown => self.half_page_closed(true),
+            KeyAction::HalfUp => self.half_page_closed(false),
+            KeyAction::Open if self.chosen_talk().is_some() => self.open_kept(),
+            KeyAction::Open => self.open_details(),
+            _ => return false,
         }
+        true
     }
 }
 
@@ -242,6 +256,7 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<Rect>
     let last = inner.row(inner.height.saturating_sub(1));
     inner.take_bottom(ui.last_rows());
     let note = inner.take_top(2).row(0).inset();
+    let keys = &app.settings.keys().on(Window::Closed);
     let said = match closed.selected {
         None if !closed.talks.is_known => "",
         None => "No task is closed yet.",
@@ -251,9 +266,10 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<Rect>
         Some(Chosen::Talk(..)) => "This conversation is over. It can be read, and nothing else.",
     };
     let moves = if rows.is_empty() {
-        ""
+        String::new()
     } else {
-        "j k move  / find"
+        let steps = [KeyAction::Down, KeyAction::Up];
+        keys::with_find(keys, &[keys::moving(keys, steps, "move")])
     };
     match closed.talks.problem(&app.spaces) {
         Some(problem) => ui.put(note, &problem, theme.fg(Hue::Red)),
@@ -290,22 +306,22 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<Rect>
 
     if !matches!(app.bottom, Bottom::Find(_) | Bottom::Command(_)) {
         let mut all = vec![
-            Button::new(KeyCode::Char(' '), "space", "keys"),
-            Button::new(KeyCode::Char('q'), "q", "close"),
+            Button::of(keys, KeyAction::Menu, "keys"),
+            Button::of(keys, KeyAction::Back, "close"),
         ];
         let chosen = closed.card().and_then(|card| app.spaces.find(card));
         if let Some((_, overview)) = chosen {
-            all.push(Button::new(KeyCode::Enter, "enter", "open"));
+            all.push(Button::of(keys, KeyAction::Open, "open"));
             let actions = Action::offered(overview).into_iter();
-            all.extend(actions.map(|action| action.button(overview)));
+            all.extend(actions.map(|action| action.button(overview, keys)));
         }
         if matches!(closed.selected, Some(Chosen::Talk(..))) {
-            all.push(Button::new(KeyCode::Enter, "enter", "read"));
+            all.push(Button::of(keys, KeyAction::Open, "read"));
         }
         if app.search.is_some() {
-            all.push(Button::new(KeyCode::Char('n'), "n", "next match"));
+            all.push(Button::of(keys, KeyAction::NextMatch, "next match"));
         }
-        ui.hints(last, &all, moves);
+        ui.hints(last, &all, &moves);
     }
     Some(last)
 }

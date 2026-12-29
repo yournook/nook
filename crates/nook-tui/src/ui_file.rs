@@ -12,6 +12,7 @@ use nook_core::ui_settings::{InUse, Look, OldPlace, Said, Setting, UI_FILE, look
 
 use crate::Message;
 use crate::app::{App, Bottom};
+use crate::keys::label;
 
 /// How long it is from one look at the file to the next.
 const PAUSE: Duration = Duration::from_millis(500);
@@ -78,8 +79,19 @@ impl App {
     /// about the file before, because the user may not have read anything else yet.
     pub(crate) fn settings_changed(&mut self, look: &Look, old: OldPlace) {
         let advice = self.settings.about_the_old_place().map(Bottom::Message);
+        let keys = self.settings.keys().clone();
         let said = self.settings.change(look, old);
         self.use_settings();
+        // Their text can name keys.
+        self.settle_details();
+        if let Bottom::Message(text) | Bottom::Done { text, .. } | Bottom::Wrong(text) =
+            &self.bottom
+            && { said.took_keys.iter() }
+                .any(|(it, _)| names(text, &label(&keys.on(it.window), it.action)))
+        {
+            // It would tell the user to press a key that does something else by now.
+            self.bottom = Bottom::Keys;
+        }
         let is_new = message(&said).is_some();
         if is_new
             && let Bottom::Wrong(text) | Bottom::Done { text, .. } = &self.bottom
@@ -121,6 +133,14 @@ impl App {
     }
 }
 
+/// Whether `text` has `key` as a word, or as two if it is two keys.
+fn names(text: &str, key: &str) -> bool {
+    let words = text.split_whitespace();
+    let words: Vec<_> = words.map(|it| it.trim_end_matches(['.', ','])).collect();
+    let key: Vec<_> = key.split_whitespace().collect();
+    !key.is_empty() && words.windows(key.len()).any(|it| it == key)
+}
+
 /// The first thing that is wrong, and how many more there are. One row has no room for all.
 fn first_of(wrong: &[String]) -> Option<String> {
     let (first, others) = wrong.split_first()?;
@@ -133,11 +153,11 @@ fn first_of(wrong: &[String]) -> Option<String> {
 
 /// What to say about a change of the file, if anything.
 fn message(said: &Said) -> Option<Bottom> {
-    let took = said.took.iter();
-    let took: Vec<_> = took
-        .map(|(setting, is_on)| format!("{setting} = {is_on}"))
-        .collect();
-    let took = took.join(", ");
+    let settings = said.took.iter();
+    let settings = settings.map(|(setting, is_on)| format!("{setting} = {is_on}"));
+    let keys = said.took_keys.iter();
+    let keys = keys.map(|(name, keys)| format!("{name} = {keys}"));
+    let took = settings.chain(keys).collect::<Vec<_>>().join(", ");
     if let Some(wrong) = first_of(&said.wrong) {
         return Some(Bottom::Wrong(if took.is_empty() {
             wrong

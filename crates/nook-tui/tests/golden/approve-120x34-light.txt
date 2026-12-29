@@ -24,14 +24,14 @@
     ┃│   ✗ mutation  e│  enter approve   esc cancel                                              │                │┃
     ┃│ commits  3     ╰──────────────────────────────────────────────────────────────────────────╯                │┃
     ┃│   ccccccc Limit the login attempts per em… │ │                                                             │┃
-    ┃╰──────────────────────────────── ↓ 12 more ─╯ ╰─ next ● protected file changed  tests/legacy_login.rs ──────╯┃───╮
+    ┃╰──────────────────────────────── ↓ 12 more ─╯ ╰─ next ● protected file changed  tests/legacy_login.rs ──────╯┃t ─╮
     ┃  then  a Approve all 5    r Reject   or   i Talk to the agent    O Open on GitHub                            ┃   │
     ┃        4 not looked at yet                                                                                   ┃…  │
     ┃                                                                                                              ┃s  │
     ┃  space keys   q close   tab next   t resume   c recheck   o task   D drop   j k reason  ctrl+d ctrl+u scroll ┃…  │
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
   + add a project    │
-  space keys   enter open   a approve   r reject   i talk…   c recheck   D drop   t resume   n new   o task
+  space keys   enter open   a approve   r reject   i talk…   t resume   c recheck   D drop   n new   o task
 --- styles
 0:0-0 on #eceef3
 0:1-4 #c6adea on #eceef3 bold
@@ -477,7 +477,9 @@
 26:77-83 bold
 26:108-114 line
 26:115-115 yellow
-26:116-119 #cdbc9f on #eceef3
+26:116-116 #b0b3be on #eceef3
+26:117-117 on #eceef3
+26:118-119 #cdbc9f on #eceef3
 27:4-4 yellow
 27:7-10 bold
 27:12-12 on surface
@@ -606,19 +608,19 @@
 33:60-60 on #e3e5ec
 33:61-61 #cdbc9f on #e3e5ec bold
 33:62-62 on #e3e5ec
-33:63-69 #b0b3be on #e3e5ec
-33:70-70 on #e3e5ec
-33:71-71 on #eceef3
-33:72-72 on #e3e5ec
-33:73-73 #cdbc9f on #e3e5ec bold
-33:74-74 on #e3e5ec
-33:75-78 #b0b3be on #e3e5ec
-33:79-79 on #e3e5ec
-33:80-80 on #eceef3
+33:63-68 #b0b3be on #e3e5ec
+33:69-69 on #e3e5ec
+33:70-70 on #eceef3
+33:71-71 on #e3e5ec
+33:72-72 #cdbc9f on #e3e5ec bold
+33:73-73 on #e3e5ec
+33:74-80 #b0b3be on #e3e5ec
 33:81-81 on #e3e5ec
-33:82-82 #cdbc9f on #e3e5ec bold
+33:82-82 on #eceef3
 33:83-83 on #e3e5ec
-33:84-89 #b0b3be on #e3e5ec
+33:84-84 #cdbc9f on #e3e5ec bold
+33:85-85 on #e3e5ec
+33:86-89 #b0b3be on #e3e5ec
 33:90-90 on #e3e5ec
 33:91-91 on #eceef3
 33:92-92 on #e3e5ec

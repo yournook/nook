@@ -21,7 +21,7 @@
   │  enter retry   esc cancel   ctrl+j new line  tab next                    │
   ╰──────────────────────────────────────────────────────────────────────────╯
 
-  space keys   enter open   i talk…   t resume      claude  ! limit until 11:00
+  space keys   enter open   i talk…   n new         claude  ! limit until 11:00
 --- styles
 0:0-0 on panel
 0:1-4 mauve on panel bold
@@ -231,8 +231,8 @@
 23:36-36 on panel
 23:37-37 on surface
 23:38-38 yellow on surface bold
-23:39-46 on surface
-23:47-51 on panel
+23:39-43 on surface
+23:44-51 on panel
 23:52-57 dim on panel
 23:58-59 on panel
 23:60-60 yellow on panel bold

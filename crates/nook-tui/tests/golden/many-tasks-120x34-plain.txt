@@ -31,7 +31,7 @@
                      ││ Task number 5 with a second line                                                               │
                      │╰────────────────────────────────────────────────────────────────────────────────────────────────╯
   + add a project    │
-  space keys   enter open   f fix   i talk…   t resume   T retry   c recheck   D drop   n new   o task
+  space keys   enter open   i talk…   n new   o task
 --- styles
 0:1-4 bold
 0:6-8 bold
@@ -343,10 +343,5 @@
 33:2-6 bold
 33:15-19 bold
 33:28-28 bold
-33:36-36 bold
+33:38-38 bold
 33:46-46 bold
-33:57-57 bold
-33:67-67 bold
-33:79-79 bold
-33:88-88 bold
-33:96-96 bold

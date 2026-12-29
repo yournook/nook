@@ -21,7 +21,7 @@
  ┃                                                                            ┃
  ┃  space keys   q close   enter open   t resume   T retry   j k move  / find ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   a approve   r reject   i talk…   c recheck
+  space keys   enter open   a approve   r reject   i talk…   t resume
 --- styles
 0:0-0 on #1c1c2b
 0:1-4 #5b4e74 on #1c1c2b bold
@@ -244,6 +244,6 @@
 23:60-60 on #252536
 23:61-61 #6b635b on #252536 bold
 23:62-62 on #252536
-23:63-69 #5b5e73 on #252536
-23:70-70 on #252536
-23:71-79 on #1c1c2b
+23:63-68 #5b5e73 on #252536
+23:69-69 on #252536
+23:70-79 on #1c1c2b

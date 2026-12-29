@@ -24,14 +24,14 @@
     ┃│   ✗ mutation  exit code 2             2.3s │ │                                                             │┃
     ┃│ commits  3                                 │ │                                                             │┃
     ┃│   ccccccc Limit the login attempts per em… │ │                                                             │┃
-    ┃╰──────────────────────────────── ↓ 12 more ─╯ ╰─ next ● protected file changed  tests/legacy_login.rs ──────╯┃───╮
+    ┃╰──────────────────────────────── ↓ 12 more ─╯ ╰─ next ● protected file changed  tests/legacy_login.rs ──────╯┃t ─╮
     ┃  then  a Approve all 5    r Reject   or   i Talk to the agent    O Open on GitHub                            ┃   │
     ┃        4 not looked at yet                                                                                   ┃…  │
     ┃                                                                                                              ┃s  │
     ┃  space keys   q close   tab next   t resume   c recheck   o task   D drop   j k reason  ctrl+d ctrl+u scroll ┃…  │
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
   + add a project    │
-  space keys   enter open   a approve   r reject   i talk…   c recheck   D drop   t resume   n new   o task
+  space keys   enter open   a approve   r reject   i talk…   t resume   c recheck   D drop   n new   o task
 --- styles
 0:0-0 on 234
 0:1-4 60 on 234 bold
@@ -449,7 +449,9 @@
 26:77-83 bold
 26:108-114 241
 26:115-115 223
-26:116-119 241 on 234
+26:116-116 241 on 234
+26:117-117 on 234
+26:118-119 241 on 234
 27:4-4 223
 27:7-10 bold
 27:12-12 on 237
@@ -561,13 +563,13 @@
 33:53-57 241
 33:59-59 on 234
 33:61-61 241 bold
-33:63-69 241
-33:71-71 on 234
-33:73-73 241 bold
-33:75-78 241
-33:80-80 on 234
-33:82-82 241 bold
-33:84-89 241
+33:63-68 241
+33:70-70 on 234
+33:72-72 241 bold
+33:74-80 241
+33:82-82 on 234
+33:84-84 241 bold
+33:86-89 241
 33:91-91 on 234
 33:93-93 241 bold
 33:95-97 241

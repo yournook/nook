@@ -21,7 +21,7 @@
 
 
 
-  space keys   enter open   f fix   i talk…   t resume   T retry   c recheck
+  space keys   enter open   i talk…   n new   o task
 --- styles
 0:0-0 on panel
 0:1-4 mauve on panel bold
@@ -98,21 +98,13 @@
 23:26-26 on panel
 23:27-27 on surface
 23:28-28 yellow on surface bold
-23:29-33 on surface
-23:34-34 on panel
-23:35-35 on surface
-23:36-36 yellow on surface bold
-23:37-43 on surface
+23:29-35 on surface
+23:36-36 on panel
+23:37-37 on surface
+23:38-38 yellow on surface bold
+23:39-43 on surface
 23:44-44 on panel
 23:45-45 on surface
 23:46-46 yellow on surface bold
-23:47-54 on surface
-23:55-55 on panel
-23:56-56 on surface
-23:57-57 yellow on surface bold
-23:58-64 on surface
-23:65-65 on panel
-23:66-66 on surface
-23:67-67 yellow on surface bold
-23:68-76 on surface
-23:77-79 on panel
+23:47-52 on surface
+23:53-79 on panel

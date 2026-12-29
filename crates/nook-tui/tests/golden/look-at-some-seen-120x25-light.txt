@@ -15,14 +15,14 @@
     ┃│   Cargo.lock                               │ │  The answer never says whether the email address exists.    │┃
     ┃│ ● gate not passed  mutation: exit code 2   │ │                                                             │┃
     ┃│   mutation                                 │ │ -Example: the sixth attempt with a correct password is refu │┃
-    ┃│ ● result changed  test: exit code 101 bef… │ │ sed.                                                        │┃───╮
+    ┃│ ● result changed  test: exit code 101 bef… │ │ sed.                                                        │┃t ─╮
     ┃│   test                                     │ │ +Example: the eleventh attempt within a minute is refused.  │┃   │
     ┃╰──────────────────────────────── ↓ 19 more ─╯ ╰─ next ● protected file changed  …acy_login.rs ─ 3-11 of 11 ─╯┃…  │
     ┃                                                                                                              ┃s  │
     ┃  then  a approve  r reject   space keys   q close   tab next   i talk   t resume   c recheck   O GitHub      ┃…  │
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
   + add a project    │
-  space keys   enter open   a approve   r reject   i talk…   c recheck   D drop   t resume   n new   o task
+  space keys   enter open   a approve   r reject   i talk…   t resume   c recheck   D drop   n new   o task
 --- styles
 0:0-0 on #eceef3
 0:1-4 #c6adea on #eceef3 bold
@@ -352,7 +352,9 @@
 17:58-112 on removed
 17:114-114 line
 17:115-115 yellow
-17:116-119 #cdbc9f on #eceef3
+17:116-116 #b0b3be on #eceef3
+17:117-117 on #eceef3
+17:118-119 #cdbc9f on #eceef3
 18:4-5 yellow
 18:50-50 yellow
 18:52-52 line
@@ -484,19 +486,19 @@
 24:60-60 on #e3e5ec
 24:61-61 #cdbc9f on #e3e5ec bold
 24:62-62 on #e3e5ec
-24:63-69 #b0b3be on #e3e5ec
-24:70-70 on #e3e5ec
-24:71-71 on #eceef3
-24:72-72 on #e3e5ec
-24:73-73 #cdbc9f on #e3e5ec bold
-24:74-74 on #e3e5ec
-24:75-78 #b0b3be on #e3e5ec
-24:79-79 on #e3e5ec
-24:80-80 on #eceef3
+24:63-68 #b0b3be on #e3e5ec
+24:69-69 on #e3e5ec
+24:70-70 on #eceef3
+24:71-71 on #e3e5ec
+24:72-72 #cdbc9f on #e3e5ec bold
+24:73-73 on #e3e5ec
+24:74-80 #b0b3be on #e3e5ec
 24:81-81 on #e3e5ec
-24:82-82 #cdbc9f on #e3e5ec bold
+24:82-82 on #eceef3
 24:83-83 on #e3e5ec
-24:84-89 #b0b3be on #e3e5ec
+24:84-84 #cdbc9f on #e3e5ec bold
+24:85-85 on #e3e5ec
+24:86-89 #b0b3be on #e3e5ec
 24:90-90 on #e3e5ec
 24:91-91 on #eceef3
 24:92-92 on #e3e5ec

@@ -21,7 +21,7 @@
   │                                                                          │
   │  enter resume   esc cancel   ctrl+j new line                             │
   ╰──────────────────────────────────────────────────────────────────────────╯
-  space keys   enter open   f fix   i talk…   t resume   T retry   c recheck
+  space keys   enter open   i talk…   n new   o task
 --- styles
 0:1-3 bold
 0:5-10 bold
@@ -129,7 +129,5 @@
 23:2-6 bold
 23:15-19 bold
 23:28-28 bold
-23:36-36 bold
+23:38-38 bold
 23:46-46 bold
-23:57-57 bold
-23:67-67 bold

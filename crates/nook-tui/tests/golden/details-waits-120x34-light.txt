@@ -24,7 +24,7 @@
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
-    ┃╰────────────────────────────────────────────╯ ╰─ all looked at  then  i go on talking ──────────────────────╯┃───╮
+    ┃╰────────────────────────────────────────────╯ ╰─ all looked at  then  i go on talking ──────────────────────╯┃… ─╮
     ┃  then  i Go on talking   or   s Stop                                                                         ┃   │
     ┃                                                                                                              ┃   │
     ┃                                                                                                              ┃t  │
@@ -283,7 +283,9 @@
 26:76-76 yellow bold
 26:92-114 line
 26:115-115 yellow
-26:116-119 #cdbc9f on #eceef3
+26:116-116 #b0b3be on #eceef3
+26:117-117 on #eceef3
+26:118-119 #cdbc9f on #eceef3
 27:4-4 yellow
 27:7-10 bold
 27:12-12 on mauve

@@ -229,9 +229,10 @@ fn all_marks_on_the_screen_are_the_same_at_any_time() {
     }
 }
 
-/// How long the loop waits after a drawing 30 ms after a turn.
+/// How long the loop waits after a drawing 30 ms after a turn, once the choice stands still.
 fn waits(app: &mut App, size: (u16, u16)) -> Duration {
     screen(app, 30, size);
+    screen(app, 1030, size);
     patience(app, Instant::now())
 }
 

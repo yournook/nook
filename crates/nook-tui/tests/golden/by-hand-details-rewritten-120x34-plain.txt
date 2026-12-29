@@ -24,14 +24,14 @@
     ┃│   setup                                    │ │                                                             │┃
     ┃│   agent                                    │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
-    ┃╰────────────────────────────────────────────╯ ╰─ all looked at  then  t resume ─────────────────────────────╯┃───╮
+    ┃╰────────────────────────────────────────────╯ ╰─ all looked at  then  t resume ─────────────────────────────╯┃e ─╮
     ┃  then  t Resume   or   i Talk to the agent    T Retry                                                        ┃   │
     ┃                                                                                                              ┃   │
     ┃                                                                                                              ┃e  │
     ┃  space keys   q close   c recheck   o task   D drop                 j k reason  ctrl+d ctrl+u scroll  / find ┃   │
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
   + add a project    │
-  space keys   enter open   i talk…   t resume   T retry   c recheck   D drop   n new   o task
+  space keys   enter open   t resume   i talk…   T retry   c recheck   D drop   n new   o task
 --- styles
 0:1-4 dim
 0:6-8 dim
@@ -267,7 +267,8 @@
 26:76-76 bold
 26:85-114 dim
 26:115-115 bold
-26:116-119 dim
+26:116-116 dim
+26:118-119 dim
 27:4-4 bold
 27:7-10 bold
 27:12-12 reversed
@@ -315,9 +316,9 @@
 33:15-19 dim
 33:21-24 dim
 33:28-28 dim
-33:30-34 dim
-33:38-38 dim
-33:40-45 dim
+33:30-35 dim
+33:39-39 dim
+33:41-45 dim
 33:49-49 dim
 33:51-55 dim
 33:59-59 dim

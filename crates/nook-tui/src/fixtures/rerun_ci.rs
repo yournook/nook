@@ -263,8 +263,6 @@ fn one_key_runs_the_checks_or_the_gates_and_the_dialog_leads_from_one_to_the_oth
     let offered = Action::offered(&both);
     assert!(offered.contains(&Action::RerunCi) && !offered.contains(&Action::Recheck));
     let mut app = app(Scheme::Plain, vec![both]);
-    press_keys(&mut app, " ");
-    assert!(screen(&mut app).contains("run CI or gates again"));
     press_keys(&mut app, "c");
     assert!(asks_about(&app, Action::RerunCi));
     assert!(screen(&mut app).contains("the gates instead"));
@@ -304,7 +302,9 @@ fn a_task_that_nook_retries_soon_takes_a_text_and_can_run_its_checks_again() {
 
 #[test]
 fn the_dialog_leads_to_the_gates_only_if_they_can_run() {
-    let mut app = app(Scheme::Plain, vec![cut_off_task(12, TaskState::Passed, 1)]);
+    let passed = cut_off_task(12, TaskState::Passed, 1);
+    let results = results(&passed);
+    let mut app = answered(Scheme::Plain, passed, results);
     press_keys(&mut app, " ");
     let keys = screen(&mut app);
     assert!(

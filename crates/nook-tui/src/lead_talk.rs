@@ -799,7 +799,7 @@ impl App {
             }
             KeyCode::Char('i') | KeyCode::Enter => self.go_on_with_lead(),
             KeyCode::Char('c') => self.clear_lead(),
-            KeyCode::Char(' ') => self.menu = Some(0),
+            KeyCode::Char(' ') => self.open_menu(),
             KeyCode::Char('?') => self.open_help(),
             KeyCode::Char(char) if !char.is_ascii() => {
                 self.bottom = Bottom::Wrong(LETTER_HINT.to_owned());

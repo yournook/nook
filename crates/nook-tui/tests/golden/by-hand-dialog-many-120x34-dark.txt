@@ -24,14 +24,14 @@
                      ││ Not committed, so the gates cannot start: src/limit.rs, notes.txt        │
                      ││                                                                          │
                      ││                                                                          │
-                     ││  enter recheck   esc cancel                                              │─────────────────────╮
-                     │╰──────────────────────────────────────────────────────────────────────────╯                     │
-                     ││                                                                                                │
+                     ││  enter recheck   esc cancel                                              │──── then  t resume ─╮
+                     │╰──────────────────────────────────────────────────────────────────────────╯ped it the check     │
+                     ││                                      "test" was interrupted by the user                        │
                      ││ gates  ✓ test                                                               2 commits, 1 file  │
                      ││ Task number 12 with a second line                                                              │
                      │╰────────────────────────────────────────────────────────────────────────────────────────────────╯
   + add a project    │
-  space keys   enter open   i talk…   t resume   T retry   c recheck   D drop   n new   o task
+  space keys   enter open   t resume   i talk…   T retry   c recheck   D drop   n new   o task
 --- styles
 0:0-0 on panel
 0:1-4 mauve on panel bold
@@ -335,14 +335,39 @@
 26:44-51 on surface
 26:52-96 on panel
 26:97-97 blue on panel
-26:98-119 red on panel
+26:98-101 red on panel
+26:102-102 on panel
+26:103-106 on panel bold
+26:107-108 on panel
+26:109-109 yellow on panel bold
+26:110-117 on panel
+26:118-119 red on panel
 27:21-21 line
 27:22-97 blue on panel
-27:98-118 on panel
+27:98-100 on panel bold
+27:101-101 on panel
+27:102-103 on panel bold
+27:104-104 on panel
+27:105-107 dim on panel
+27:108-108 on panel
+27:109-113 dim on panel
+27:114-118 on panel
 27:119-119 red on panel
 28:21-21 line
 28:22-22 red on panel
-28:23-118 on panel
+28:23-60 on panel
+28:61-66 dim on panel
+28:67-67 on panel
+28:68-70 dim on panel
+28:71-71 on panel
+28:72-82 dim on panel
+28:83-83 on panel
+28:84-85 dim on panel
+28:86-86 on panel
+28:87-89 dim on panel
+28:90-90 on panel
+28:91-94 dim on panel
+28:95-118 on panel
 28:119-119 red on panel
 29:21-21 line
 29:22-22 red on panel
@@ -398,11 +423,11 @@
 33:26-26 on panel
 33:27-27 on surface
 33:28-28 yellow on surface bold
-33:29-35 on surface
-33:36-36 on panel
-33:37-37 on surface
-33:38-38 yellow on surface bold
-33:39-46 on surface
+33:29-36 on surface
+33:37-37 on panel
+33:38-38 on surface
+33:39-39 yellow on surface bold
+33:40-46 on surface
 33:47-47 on panel
 33:48-48 on surface
 33:49-49 yellow on surface bold

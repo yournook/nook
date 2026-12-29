@@ -24,14 +24,14 @@
     ┃                                                                                                              ┃
     ┃                                                                                                              ┃
     ┃                                                                                                              ┃
-    ┃                                                                                                              ┃───╮
+    ┃                                                                                                              ┃t ─╮
     ┃                                                                                                              ┃   │
     ┃                                                                                                              ┃…  │
     ┃                                                                                                              ┃s  │
     ┃  space keys   q close   enter read                                                          j k move  / find ┃…  │
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
   + add a project    │
-  space keys   enter open   a approve   r reject   i talk…   c recheck   D drop   t resume   n new   o task
+  space keys   enter open   a approve   r reject   i talk…   t resume   c recheck   D drop   n new   o task
 --- styles
 0:1-4 dim
 0:6-9 dim
@@ -196,7 +196,8 @@
 25:115-115 bold
 26:4-4 bold
 26:115-115 bold
-26:116-119 dim
+26:116-116 dim
+26:118-119 dim
 27:4-4 bold
 27:115-115 bold
 27:119-119 dim
@@ -238,11 +239,11 @@
 33:51-51 dim
 33:53-57 dim
 33:61-61 dim
-33:63-69 dim
-33:73-73 dim
-33:75-78 dim
-33:82-82 dim
-33:84-89 dim
+33:63-68 dim
+33:72-72 dim
+33:74-80 dim
+33:84-84 dim
+33:86-89 dim
 33:93-93 dim
 33:95-97 dim
 33:101-101 dim

@@ -21,7 +21,7 @@
   │  enter read more   esc close   j k  topic                                │
   ╰──────────────────────────────────────────────────────────────────────────╯
 
-  space keys   enter open   a approve   r reject   i talk…   c recheck
+  space keys   enter open   i talk…   n new   o task
 --- styles
 0:0-0 on panel
 0:1-4 mauve on panel bold
@@ -255,17 +255,13 @@
 23:26-26 on panel
 23:27-27 on surface
 23:28-28 yellow on surface bold
-23:29-37 on surface
-23:38-38 on panel
-23:39-39 on surface
-23:40-40 yellow on surface bold
-23:41-48 on surface
-23:49-49 on panel
-23:50-50 on surface
-23:51-51 yellow on surface bold
-23:52-58 on surface
-23:59-59 on panel
-23:60-60 on surface
-23:61-61 yellow on surface bold
-23:62-70 on surface
-23:71-79 on panel
+23:29-35 on surface
+23:36-36 on panel
+23:37-37 on surface
+23:38-38 yellow on surface bold
+23:39-43 on surface
+23:44-44 on panel
+23:45-45 on surface
+23:46-46 yellow on surface bold
+23:47-52 on surface
+23:53-79 on panel

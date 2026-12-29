@@ -24,14 +24,14 @@
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
-    ┃╰────────────────────────────────────────────╯ ╰─ all looked at ─────────────────────────────────────────────╯┃───╮
+    ┃╰────────────────────────────────────────────╯ ╰─ all looked at ─────────────────────────────────────────────╯┃k ─╮
     ┃  then  `nook task clean 12` tries at once to close the t…  or   i Talk to the agent    O Open on GitHub      ┃   │
     ┃        `nook task clean 12` tries at once to close the task                                                  ┃   │
     ┃                                                                                                              ┃t  │
     ┃  space keys   q close   o task                                      j k reason  ctrl+d ctrl+u scroll  / find ┃   │
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
   + add a project    │
-  space keys   enter open   i talk…   D drop   t resume   n new   o task
+  space keys   enter open   i talk…   n new   o task
 --- styles
 0:1-4 dim
 0:6-8 dim
@@ -252,7 +252,8 @@
 26:66-67 dim
 26:69-114 dim
 26:115-115 bold
-26:116-119 dim
+26:116-116 dim
+26:118-119 dim
 27:4-4 bold
 27:7-10 bold
 27:65-66 dim
@@ -306,10 +307,6 @@
 33:28-28 dim
 33:30-34 dim
 33:38-38 dim
-33:40-43 dim
-33:47-47 dim
-33:49-54 dim
-33:58-58 dim
-33:60-62 dim
-33:66-66 dim
-33:68-71 dim
+33:40-42 dim
+33:46-46 dim
+33:48-51 dim

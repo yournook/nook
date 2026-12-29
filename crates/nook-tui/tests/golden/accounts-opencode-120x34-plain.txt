@@ -24,9 +24,9 @@
                      │    │ No agent of Claude Code can work until 11:41.                   │
                      │    │                                                                 │
                      │    │ New tasks will use private.                                     │
-                     │╭─ t│                                                                 │──────────────────────────╮
-                     ││ ● │                                                                 │                          │
-                     ││ ● │  enter use   e rename   D remove   r ask again   esc close      │ck                     …  │
+                     │╭─ t│                                                                 │hen  a approve  r reject ─╮
+                     ││ lo│                                                                 │                          │
+                     ││   │  enter use   e rename   D remove   r ask again   esc close      │ Cargo.lock            …  │
                      ││ ga╰─────────────────────────────────────────────────────────────────╯      3 commits, 6 files  │
                      ││ issue #52  Add rate limiting to the login endpoint  An attacker can try passwords as fast as…  │
                      │╰────────────────────────────────────────────────────────────────────────────────────────────────╯
@@ -236,9 +236,11 @@
 25:92-92 bold
 26:21-21 dim
 26:25-26 bold
-26:92-92 bold
+26:92-95 bold
+26:98-98 bold
+26:109-109 bold
 27:21-21 dim
-27:26-26 bold
+27:24-26 bold
 27:92-92 bold
 28:21-21 dim
 28:26-26 bold
@@ -248,7 +250,7 @@
 28:63-63 bold
 28:77-79 bold
 28:92-92 bold
-28:93-94 dim
+28:94-103 dim
 28:116-116 dim
 29:21-21 dim
 29:24-25 dim

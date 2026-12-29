@@ -421,11 +421,17 @@ fn passed_reason(overview: &Task, now: SystemTime, names_pull_request: bool) -> 
             format!("{name} lacks the last commit{why}")
         }
     };
-    if let Some(unreachable) = &overview.pull_request_unreachable {
-        let ago = age(unreachable.last_answer, now);
-        text = format!("{text}, as of {ago} ago");
+    if let Some(as_of) = as_of(overview, now) {
+        text = format!("{text}, {as_of}");
     }
     text
+}
+
+/// How old what is known about the pull request is, if GitHub cannot be asked now.
+pub(crate) fn as_of(overview: &Task, now: SystemTime) -> Option<String> {
+    let unreachable = overview.pull_request_unreachable.as_ref()?;
+    let ago = age(unreachable.last_answer, now);
+    Some(format!("as of {ago} ago"))
 }
 
 /// Whether nothing is wrong with the pull request of the task, but it has commits that Nook

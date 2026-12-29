@@ -44,7 +44,8 @@ use crate::transition::Trigger;
 struct Now {
     /// Whether it was asked already, see [`History::was_asked_to_solve`].
     was_asked: bool,
-    /// Whether the run ends, because a person stops the task or the daemon stops.
+    /// Whether the run ends because the daemon stops. If a person stops the task, the agent that was
+    /// asked ends at once.
     ends: bool,
     /// Whether a person talks to it.
     talks: bool,
@@ -94,7 +95,7 @@ impl TaskRun<'_> {
         let history = store.history(task.id)?;
         let now = Now {
             was_asked: history.was_asked_to_solve(),
-            ends: self.interruption.is_requested() || self.supervisor.is_stopping(),
+            ends: self.supervisor.is_stopping(),
             talks: history.talks(),
             is_there: { is_at(git, conflict.commit.clone()).await }.map_err(|it| describe(&it)),
             cannot_go_on: self.why_not_go_on(&history, loaded).await,

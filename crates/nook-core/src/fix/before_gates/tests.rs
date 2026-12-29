@@ -22,6 +22,7 @@ fn the_agent_is_told_what_to_merge_and_where_with_the_rules_of_a_fix() {
         "the last changes of main",
         "You are asked once to solve it.",
         "## Solve the conflict with main",
+        "The last changes of main conflict with this branch in these files:\n",
         "\n- src/lib.rs\n- src/main.rs\n",
         "`git merge ba5e2`",
         "Do not rebase",

@@ -21,6 +21,7 @@ use crate::lead::record::{Known, Record};
 use crate::operation::{is_id, unknown_secret};
 use crate::project::{ProjectName, Registry};
 use crate::reach::Reached;
+use crate::scheduler::run_all::LACKS_OTHERS;
 use crate::scheduler::{NewTask, Work};
 use crate::task::{Task, TaskTitle};
 
@@ -131,10 +132,7 @@ impl Scheduler {
         let mut reason = task.reason.clone();
         // Only a group can have others.
         if has_others && task.reach.is_none() {
-            reason.push_str(
-                "; its agent reads only its own project, because Nook cannot give the others to an \
-                 agent of its kind",
-            );
+            reason = format!("{reason}; {LACKS_OTHERS}");
         }
         Ok(AddedTask {
             task: LeadTask::new(&project.name, &project.label, &task),
@@ -270,7 +268,7 @@ fn projects_of(lead: &LeadKey, knows: &[Known]) -> Vec<(ProjectName, String)> {
 }
 
 /// The project that is meant if the lead names none.
-fn the_only_one(lead: &LeadKey, owner: &Owner) -> Result<Reached, Error> {
+pub(super) fn the_only_one(lead: &LeadKey, owner: &Owner) -> Result<Reached, Error> {
     match lead {
         LeadKey::Project(_) => Ok(owner.projects[0].clone()),
         LeadKey::Group(_) => Err(Error::other(format!(
@@ -284,7 +282,7 @@ fn the_only_one(lead: &LeadKey, owner: &Owner) -> Result<Reached, Error> {
 /// the name that the lead `knows` since its program started, unless another project is called that now.
 /// So one that has gone from one project
 /// to another since then is refused: the lead can mean the first one.
-fn find(
+pub(super) fn find(
     lead: &LeadKey,
     owner: &Owner,
     registry: &Registry,

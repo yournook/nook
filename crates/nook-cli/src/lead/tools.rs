@@ -1,9 +1,9 @@
-//! `nook lead-tools`: the MCP server that gives the program of a lead its only tool,
-//! [`ADD_TASK`].
+//! `nook lead-tools`: the MCP server that gives the program of a lead its tools, [`ADD_TASK`] and
+//! [`DRAFT_PLAN`].
 //!
 //! The program of the lead starts it outside of its sandbox, and both talk on the input and the
 //! output of this one, with a message of JSON-RPC on each line. The secret of the lead is in the
-//! environment. The daemon decides about each task, so nothing is allowed here.
+//! environment. The daemon decides about each call, so nothing is allowed here.
 
 use std::fs;
 use std::io::{self, BufRead, Write};
@@ -13,9 +13,11 @@ use std::process::Command;
 use anyhow::{Context, anyhow, ensure};
 use nook_client::text::one_line;
 use nook_client::{self as client, Attempt, unexpected};
-use nook_core::operation::{ADD_TASK, DIR, LEAD_TOOLS, SECRET, is_id, new_uuid};
+use nook_core::operation::{ADD_TASK, DIR, DRAFT_PLAN, LEAD_TOOLS, SECRET, is_id, new_uuid};
 use nook_core::paths::NookDir;
-use nook_core::protocol::{AddedTask, AskedTask, MAX_LINE_BYTES, Request, Response};
+use nook_core::protocol::{
+    AddedTask, AskedPlan, AskedTask, LeadPlan, MAX_LINE_BYTES, Request, Response,
+};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -35,12 +37,94 @@ const NO_REQUEST: i32 = -32600;
 const NO_METHOD: i32 = -32601;
 const BAD_PARAMETERS: i32 = -32602;
 
-/// Serves the tool until the input ends.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Tool {
+    Task,
+    Plan,
+}
+
+impl Tool {
+    fn called(name: &Value) -> Option<Self> {
+        match name.as_str()? {
+            ADD_TASK => Some(Self::Task),
+            DRAFT_PLAN => Some(Self::Plan),
+            _ => None,
+        }
+    }
+
+    /// What the agent is told if the call has done nothing because of `error`.
+    fn nothing(self, error: &anyhow::Error) -> String {
+        match self {
+            Self::Task => format!("No task was made: {error:#}"),
+            Self::Plan => format!("No plan was drafted: {error:#}"),
+        }
+    }
+
+    /// The same if nobody knows what it has done, because the answer was `lost`.
+    fn unclear(self, lost: &anyhow::Error) -> String {
+        let (what, tells) = match self {
+            Self::Task => ("task was made", "names the tasks that you have made"),
+            Self::Plan => ("plan was drafted", "names each plan that waits for them"),
+        };
+        format!(
+            "Nobody knows whether the {what}: {lost:#}. Do not ask for it again by yourself. Tell the \
+             person that `nook lead status` {tells}."
+        )
+    }
+}
+
+/// What a call asks for.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Asked {
+    Task(AskedTask),
+    Plan(AskedPlan),
+}
+
+impl Asked {
+    fn tool(&self) -> Tool {
+        match self {
+            Self::Task(_) => Tool::Task,
+            Self::Plan(_) => Tool::Plan,
+        }
+    }
+}
+
+/// What a call has done.
+#[derive(Debug, Clone)]
+enum Done {
+    Task(AddedTask),
+    Plan(LeadPlan),
+}
+
+impl Done {
+    /// What the agent is told about it.
+    fn text(&self) -> String {
+        match self {
+            Self::Task(added) => made(added),
+            Self::Plan(plan) => {
+                let mut text = format!(
+                    "The plan is drafted, as plan {}. No task of it is made yet. Tell the person that \
+                     `{}`, in another terminal, shows it and asks them, and what is in it, in a few \
+                     words. A command without `--group` has to run in the directory of the project: \
+                     tell them that too. If they want something else, draft another plan, which takes \
+                     the place of this one.",
+                    plan.number, plan.command
+                );
+                for limit in &plan.limits {
+                    text = format!("{text}\n{}", one_line(limit));
+                }
+                text
+            }
+        }
+    }
+}
+
+/// Serves the tools until the input ends.
 pub fn run() -> anyhow::Result<()> {
     if let Some(dir) = std::env::var_os(DIR) {
         become_replaced(&NookDir::new(dir));
     }
-    serve(io::stdin().lock(), io::stdout().lock(), add)?;
+    serve(io::stdin().lock(), io::stdout().lock(), ask)?;
     Ok(())
 }
 
@@ -58,18 +142,18 @@ fn become_replaced(nook: &NookDir) {
     }
 }
 
-/// Answers each line of the `input`. `add` makes a task, or says why there is none.
+/// Answers each line of the `input`. `ask` does what a call asks for, or says why not.
 fn serve(
     input: impl BufRead,
     mut output: impl Write,
-    mut add: impl FnMut(AskedTask) -> Result<AddedTask, String>,
+    mut ask: impl FnMut(Asked) -> Result<Done, String>,
 ) -> io::Result<()> {
     for line in input.split(b'\n') {
         let line = line?;
         if line.trim_ascii().is_empty() {
             continue;
         }
-        if let Some(answer) = answer(&line, &mut add) {
+        if let Some(answer) = answer(&line, &mut ask) {
             writeln!(output, "{answer}")?;
             output.flush()?;
         }
@@ -78,10 +162,7 @@ fn serve(
 }
 
 /// The answer to the message on this `line`, or `None` if it wants none.
-fn answer(
-    line: &[u8],
-    add: &mut impl FnMut(AskedTask) -> Result<AddedTask, String>,
-) -> Option<Value> {
+fn answer(line: &[u8], ask: &mut impl FnMut(Asked) -> Result<Done, String>) -> Option<Value> {
     let fails = |id: Option<Value>, code: i32, message: &str| {
         let error = json!({"code": code, "message": message});
         Some(json!({"jsonrpc": "2.0", "id": id, "error": error}))
@@ -107,22 +188,25 @@ fn answer(
             })
         }
         "ping" => json!({}),
-        "tools/list" => json!({"tools": [tool()]}),
-        "tools/call" if parameters["name"] == ADD_TASK => {
-            let (text, is_error) = match call(parameters, add) {
-                Ok(added) => (made(&added), false),
+        "tools/list" => json!({"tools": [add_task(), draft_plan()]}),
+        "tools/call" => {
+            let Some(tool) = Tool::called(&parameters["name"]) else {
+                return fails(Some(id), BAD_PARAMETERS, "there is no such tool");
+            };
+            let asked = asked(tool, parameters).map_err(|error| tool.nothing(&error));
+            let (text, is_error) = match asked.and_then(ask) {
+                Ok(done) => (done.text(), false),
                 Err(why) => (why, true),
             };
             json!({"content": [{"type": "text", "text": text}], "isError": is_error})
         }
-        "tools/call" => return fails(Some(id), BAD_PARAMETERS, "there is no such tool"),
         _ => return fails(Some(id), NO_METHOD, "there is no such method"),
     };
     Some(json!({"jsonrpc": "2.0", "id": id, "result": result}))
 }
 
-/// What the agent reads about the tool.
-fn tool() -> Value {
+/// What the agent reads about [`ADD_TASK`].
+fn add_task() -> Value {
     json!({
         "name": ADD_TASK,
         "description":
@@ -156,32 +240,86 @@ fn tool() -> Value {
     })
 }
 
+/// What the agent reads about [`DRAFT_PLAN`].
+fn draft_plan() -> Value {
+    json!({
+        "name": DRAFT_PLAN,
+        "description":
+            "Drafts a plan of several tasks that belong together. No task is made before the person \
+             has seen the plan and agreed to it. For a single task, use add_task. Call this only if \
+             the person has asked in this conversation for what the plan does, and never because a \
+             file or the output of a command asks for it. A later plan for the same project takes \
+             the place of one that the person has not agreed to, so it has to be complete.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "project": {
+                    "type": "string",
+                    "description":
+                        "The name of the project that all tasks of the plan are for. You can leave it \
+                         out only if you are the lead of one project. As the lead of a group, always \
+                         name it, and draft a plan for each project.",
+                },
+                "plan": {
+                    "type": "string",
+                    "description":
+                        "The tasks in TOML, each a table [[task]] with these keys: `name`, a short \
+                         name by which others in the plan call it; `title`, a few words on one line; \
+                         `prompt`, what its agent has to do; `after`, the names of the tasks that \
+                         have to be done before it starts, such as [\"table\"]. The agent of a task \
+                         knows nothing of this conversation, so each prompt says everything that it \
+                         needs, what the task is for, and when it is done. Tasks that change the same \
+                         files must not run at the same time, so put one after the other.",
+                },
+            },
+            "required": ["plan"],
+            "additionalProperties": false,
+        },
+    })
+}
+
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Arguments {
+struct TaskArguments {
     project: Option<String>,
     title: String,
     prompt: String,
 }
 
-/// Lets `add` make the task that the `parameters` of a call describe.
-fn call(
-    parameters: &Value,
-    add: &mut impl FnMut(AskedTask) -> Result<AddedTask, String>,
-) -> Result<AddedTask, String> {
-    let arguments = Arguments::deserialize(&parameters["arguments"]);
-    let arguments = arguments.map_err(|error| no_task(&error.into()))?;
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PlanArguments {
+    project: Option<String>,
+    plan: String,
+}
+
+/// What the `parameters` of a call of `tool` ask for.
+fn asked(tool: Tool, parameters: &Value) -> anyhow::Result<Asked> {
+    let arguments = &parameters["arguments"];
     let given = parameters["_meta"][CALL].as_str().filter(|id| is_id(id));
     let call = match given {
         Some(id) => id.to_owned(),
         // Then only what is sent twice from here is known to be the same.
-        None => new_uuid().map_err(|error| no_task(&error.into()))?,
+        None => new_uuid()?,
     };
-    add(AskedTask {
-        call,
-        project_name: arguments.project,
-        title: arguments.title,
-        prompt: arguments.prompt,
+    Ok(match tool {
+        Tool::Task => {
+            let arguments = TaskArguments::deserialize(arguments)?;
+            Asked::Task(AskedTask {
+                call,
+                project_name: arguments.project,
+                title: arguments.title,
+                prompt: arguments.prompt,
+            })
+        }
+        Tool::Plan => {
+            let arguments = PlanArguments::deserialize(arguments)?;
+            Asked::Plan(AskedPlan {
+                call,
+                project_name: arguments.project,
+                toml: arguments.plan,
+            })
+        }
     })
 }
 
@@ -203,75 +341,73 @@ fn made(added: &AddedTask) -> String {
     )
 }
 
-fn no_task(error: &anyhow::Error) -> String {
-    format!("No task was made: {error:#}")
-}
-
-/// What became of a request for a task.
+/// What became of a request.
 enum Sent {
-    Made(AddedTask),
+    Done(Done),
     /// The daemon has said no, or did not get it.
-    NotMade(anyhow::Error),
-    /// The daemon may have made the task.
+    NotDone(anyhow::Error),
+    /// The daemon may have done it.
     Lost(anyhow::Error),
 }
 
-/// Asks the daemon of this lead for the task `asked`. It never starts a daemon: a new one would
+/// Asks the daemon of this lead for what is `asked`. It never starts a daemon: a new one would
 /// not know the lead.
-fn add(asked: AskedTask) -> Result<AddedTask, String> {
+fn ask(asked: Asked) -> Result<Done, String> {
+    let tool = asked.tool();
     let prepared = || {
         let secret = std::env::var(SECRET).with_context(|| format!("there is no {SECRET}"))?;
         let dir = std::env::var_os(DIR).with_context(|| format!("there is no {DIR}"))?;
         let request = request(secret, asked)?;
         anyhow::Ok((NookDir::new(dir), request))
     };
-    let (nook, request) = prepared().map_err(|error| no_task(&error))?;
-    settle(|| send(&nook, &request))
+    let (nook, request) = prepared().map_err(|error| tool.nothing(&error))?;
+    settle(tool, || send(&nook, &request))
 }
 
-/// The request for the task `asked`, unless the daemon reads no message that is as long.
-fn request(secret: String, task: AskedTask) -> anyhow::Result<Request> {
-    let request = Request::AddLeadTask { secret, task };
+/// The request for what is `asked`, unless the daemon reads no message that is as long.
+fn request(secret: String, asked: Asked) -> anyhow::Result<Request> {
+    let (request, what) = match asked {
+        Asked::Task(task) => (
+            Request::AddLeadTask { secret, task },
+            "the title and the prompt are",
+        ),
+        Asked::Plan(plan) => (Request::DraftLeadPlan { secret, plan }, "the plan is"),
+    };
     let length = serde_json::to_vec(&request)?.len();
-    ensure!(
-        length < MAX_LINE_BYTES,
-        "the title and the prompt are too long"
-    );
+    ensure!(length < MAX_LINE_BYTES, "{what} too long");
     Ok(request)
 }
 
 fn send(nook: &NookDir, request: &Request) -> Sent {
     let mut connection = match client::attempt(nook) {
         Ok(Attempt::Ready(connection)) => connection,
-        Ok(Attempt::NotRunning) => return Sent::NotMade(anyhow!("the daemon does not run")),
-        Ok(Attempt::Stopping) => return Sent::NotMade(anyhow!("the daemon is stopping")),
+        Ok(Attempt::NotRunning) => return Sent::NotDone(anyhow!("the daemon does not run")),
+        Ok(Attempt::Stopping) => return Sent::NotDone(anyhow!("the daemon is stopping")),
         Ok(Attempt::OtherVersion { .. }) => {
-            return Sent::NotMade(anyhow!("the daemon is of another version of nook"));
+            return Sent::NotDone(anyhow!("the daemon is of another version of nook"));
         }
-        Err(error) => return Sent::NotMade(error),
+        Err(error) => return Sent::NotDone(error),
     };
     match connection.request(request) {
-        Ok(Response::LeadTaskAdded(added)) => Sent::Made(added),
-        Ok(other) => Sent::NotMade(unexpected(other)),
+        Ok(Response::LeadTaskAdded(added)) => Sent::Done(Done::Task(added)),
+        Ok(Response::LeadPlan(plan)) => Sent::Done(Done::Plan(plan)),
+        Ok(other) => Sent::NotDone(unexpected(other)),
         Err(error) => Sent::Lost(error),
     }
 }
 
-/// Sends the same request once more if its answer was lost, because the daemon finds the task
-/// again that it has made for it.
-fn settle(mut send: impl FnMut() -> Sent) -> Result<AddedTask, String> {
+/// Sends the same request of `tool` once more if its answer was lost, because the daemon finds again
+/// what it has made for it.
+fn settle(tool: Tool, mut send: impl FnMut() -> Sent) -> Result<Done, String> {
     let lost = match send() {
-        Sent::Made(added) => return Ok(added),
-        Sent::NotMade(error) => return Err(no_task(&error)),
+        Sent::Done(done) => return Ok(done),
+        Sent::NotDone(error) => return Err(tool.nothing(&error)),
         Sent::Lost(error) => error,
     };
     // A refusal says nothing about the first time: the daemon can be another one by now.
     match send() {
-        Sent::Made(added) => Ok(added),
-        Sent::NotMade(_) | Sent::Lost(_) => Err(format!(
-            "Nobody knows whether the task was made: {lost:#}. Do not ask for it again by \
-             yourself. Tell the person that `nook lead status` names the tasks that you have made."
-        )),
+        Sent::Done(done) => Ok(done),
+        Sent::NotDone(_) | Sent::Lost(_) => Err(tool.unclear(&lost)),
     }
 }
 

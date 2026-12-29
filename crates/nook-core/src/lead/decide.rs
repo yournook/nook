@@ -229,8 +229,8 @@ pub(crate) fn is_idle(clients: usize, in_turn: InTurn, since: Duration, limit: D
     clients == 0 && in_turn != InTurn::Yes && since >= limit
 }
 
-/// How many tasks a lead can make for one message of the person. A text that the lead has read can ask
-/// for tasks as well, and Nook cannot tell that apart.
+/// How many tasks and plans a lead can make for one message of the person. A text that the lead has
+/// read can ask for them as well, and Nook cannot tell that apart.
 pub(crate) const TASKS_PER_MESSAGE: u32 = 10;
 
 /// Whether a lead may make another task that has `made` this many for the message of the person that
@@ -265,8 +265,8 @@ pub(crate) fn may_make_task(
              over or began without one; ask the person to say again that they want the task",
         )),
         Some(made) if made >= TASKS_PER_MESSAGE => Err(Error::other(format!(
-            "a lead makes at most {TASKS_PER_MESSAGE} tasks for one message of the person; say which \
-             ones are missing, so that they can ask for them"
+            "a lead makes at most {TASKS_PER_MESSAGE} tasks and plans for one message of the person; \
+             say which ones are missing, so that they can ask for them"
         ))),
         Some(_) => Ok(()),
     }

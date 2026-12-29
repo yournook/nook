@@ -78,6 +78,11 @@ impl Scheduler {
             record.take_back();
             let talk = record.talk.as_ref().filter(|_| !record.is_removed);
             let lead = { talk.map(|_| self.lead_of(key, &record, program)) }.transpose()?;
+            // Whoever clears a conversation has not decided about its plans.
+            let plans = match lead {
+                Some(_) => Vec::new(),
+                None => self.plans_that_wait(key, &record),
+            };
             let mut cleared = conversations(&self.0.nook, key)?;
             cleared.retain(|number| talk.is_none_or(|talk| talk.number != *number));
             let state = match program {
@@ -97,12 +102,13 @@ impl Scheduler {
                 })
             });
             let ends = ends.collect();
-            Ok::<_, Error>((state, lead, cleared, ends))
+            Ok::<_, Error>((state, lead, plans, cleared, ends))
         };
         match read() {
-            Ok((state, lead, cleared, ends)) => LeadStatus {
+            Ok((state, lead, plans, cleared, ends)) => LeadStatus {
                 state: Some(state),
                 lead,
+                plans,
                 cleared,
                 ends,
                 error: None,
@@ -186,6 +192,7 @@ impl Scheduler {
         record.write(&file)?;
         self.0.leads.tell();
         let tasks = self.tasks_of_lead(lead, number, &knows, &mut said);
+        said.extend(self.plans_that_wait(lead, &record));
         Ok(Step::Cleared(ClearedLead {
             conversation: number,
             tasks,
@@ -255,6 +262,7 @@ fn unknown(lead: &LeadKey, owner: Owner, error: String) -> LeadStatus {
         reads: owner.projects,
         state: None,
         lead: None,
+        plans: Vec::new(),
         cleared: Vec::new(),
         ends: Vec::new(),
         error: Some(error),

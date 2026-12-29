@@ -219,7 +219,8 @@
         ]
       },
       "title": "Fix \"it\"",
-      "is_issue_closed": true
+      "is_issue_closed": true,
+      "lacks_others": true
     }
   ]
 }

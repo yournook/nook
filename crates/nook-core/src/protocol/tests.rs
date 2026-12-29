@@ -136,8 +136,9 @@ fn an_agent_may_read_and_say_what_it_does_and_nothing_else() {
         "refresh_usage",
         "list_accounts",
         "hear_agent",
-        // Only with the secret of a lead, which decides about it.
+        // Only with the secret of a lead, which decides about them.
         "add_lead_task",
+        "draft_lead_plan",
     ];
     assert_eq!(for_agents, expected.map(str::to_owned).into());
     for name in [
@@ -169,6 +170,9 @@ fn an_agent_may_read_and_say_what_it_does_and_nothing_else() {
         "list_leads",
         "clear_lead",
         "read_lead_log",
+        "show_lead_plan",
+        "add_lead_plan",
+        "turn_down_lead_plan",
     ] {
         assert!(for_people.contains(name), "{name}: {for_people:?}");
     }

@@ -7,7 +7,7 @@ $ nook lead
 $ nook lead --group shop
 ```
 
-It shows the terminal of the lead, like [a conversation about a task](terminal-ui/talking.md). It takes no slot from the tasks. Ask it for a task, and it [makes one](#making-a-task). In the terminal UI, press `i` in the list of projects, or `i` and then `p` or `g` on the board: [Talking with the lead](terminal-ui/lead.md).
+It shows the terminal of the lead, like [a conversation about a task](terminal-ui/talking.md). It takes no slot from the tasks. Ask it for a task, and it [makes one](#making-a-task). Ask it for something that needs several, and it [drafts a plan](#a-plan-of-several-tasks). In the terminal UI, press `i` in the list of projects, or `i` and then `p` or `g` on the board: [Talking with the lead](terminal-ui/lead.md).
 
 | Command | What it does |
 | --- | --- |
@@ -15,6 +15,7 @@ It shows the terminal of the lead, like [a conversation about a task](terminal-u
 | `nook lead clear` | Ends the conversation, also if the lead works. The next talk begins a new one. |
 | `nook lead list` | Lists the conversations with the lead of the current project. |
 | `nook lead log [number]` | Prints what was on the screen in a conversation, or in the last one. Use `nook lead log 2 \| less -R` for a long one. |
+| `nook lead plan [number]` | Shows [a plan](#a-plan-of-several-tasks) that the lead has drafted, and creates its tasks if you agree. |
 | `nook lead status` | Shows how the leads of all projects and groups stand, with `--json` [as JSON](status-json/lead.md). |
 
 **With `--group shop`, each of them is about the lead of the group `shop`,** from any directory. `nook lead status --group shop` shows only that one. What this page says about the lead of a project holds for that of a group too, except for [what is different](#the-lead-of-a-group).
@@ -37,6 +38,43 @@ The end of `nook lead` names each task that was made while you were there, also 
 - **No task is made twice** if the daemon is killed or the connection breaks while the lead asks for it. If the lead cannot find out whether there is a task, it is told to say so, and `nook lead status` shows it.
 
 Text in the repository can also bring the lead to make a task. [The security model](security-model.md#what-nook-does-not-protect-against) says what that can do.
+
+## A plan of several tasks
+
+If what you want needs several tasks, tell the lead that, for example "plan the reminders as several tasks". It drafts a plan: a [file of tasks](task-files.md) with their prompts and with what each one waits for. **No task is created before you agree.** There is nothing to turn on for this.
+
+`nook lead plan` shows the plan, then the tasks in the order in which they start, and asks. Do this in another terminal, or leave the lead first:
+
+```console
+$ nook lead plan
+plan 1 of the lead of app for app
+
+[[task]]
+name = "table"
+prompt = "Add the table for reminders"
+
+[[task]]
+name = "api"
+prompt = "Use the table in the API"
+after = ["table"]
+
+the plan has 8 lines
+
+order  name   priority  waits for  title
+1      table  normal    -          Add the table for reminders
+2      api    normal    table      Use the table in the API
+Create 2 tasks? [Y/n]
+```
+
+- **If you agree, all of its tasks are created, or none.** Nook checks the plan again first. If something in it is not possible anymore, for example because you took an agent out of `nook.toml`, it says why and creates nothing. If that is so before it asks you, it asks whether to turn the plan down instead, so that the plan does not wait for ever. Two terminals that agree at the same time create the tasks only once. `nook status` says `from the lead of app` for each task.
+- **If a task is for an [issue](task-files.md#what-a-task-can-have), you see the whole text of the issue too,** because its agent gets that text. If the text changes after you have seen it, nothing is created, and you can look again. The line with the number of lines tells you whether the beginning is out of sight.
+- **If you say no, nothing is created,** and the lead is told so with your next message. Tell it what to change, and it drafts another plan. `nook lead plan 1` asks you again if you change your mind.
+- **A later plan for the same project takes the place of an earlier one** to which you have not agreed. So nothing is created in two versions. The earlier one can still be read by its number.
+- **`nook lead status` names each plan that waits for you** in the conversation that goes on and in the last one before it that had plans, with the command that shows it, such as `nook lead plan 1 --conversation 2`. `nook lead` names them when you come to the lead, and at its end those that are new. Without a number, `nook lead plan` shows the first one of the conversation that waits, or else the last one.
+- **If the conversation is over,** for example after `nook lead clear`, its plans still wait. Nook goes on naming those of the last earlier conversation that had plans, until you decide, and `nook lead plan` shows them until the next conversation begins. The plans of older ones can still be read and agreed to with that command. If you remove a project, the plans of its lead are not for a later project of the same name.
+- **To change a plan yourself,** let Nook write it into a file: `nook lead plan > plan.toml`. Then `nook run --file plan.toml` creates the tasks from it, as tasks of yours. Without a terminal, nobody is asked, and only the file is printed.
+
+Nook checks a plan when the lead drafts it, and tells the lead each mistake with its line. Such a plan is not kept, so you see only one that can be created at that moment. A plan can use every key of a [file of tasks](task-files.md#what-a-task-can-have), and it counts as one of the 10 tasks that the lead can make for one message. The lead of a group drafts a plan for each project, and the agents of its tasks [read the other projects](#the-lead-of-a-group) too. If the agent of a task cannot be given other repositories, the lead is told so, and `nook lead plan` warns you before it asks. The rest of [what holds for a single task](#making-a-task) holds for a plan: the lead can draft one only while it answers a message of yours, and no plan is there twice if the daemon is killed meanwhile.
 
 ## The lead of a group
 
@@ -87,6 +125,8 @@ If Nook could not stop a program of the lead, `nook lead status` and the end of 
 ## Which agent it is
 
 The lead is the first `[[agent]]` of the project with `kind = "claude-code"` or `kind = "codex"`, in the order of the file. [That of a group](#the-lead-of-a-group) is the first of `~/.nook/nook.toml`. OpenCode cannot be the lead yet. If a project has no other agent, `nook lead` says so, and you can add one to `~/.nook/nook.toml` for every project.
+
+**The lead uses the model of its agent.** It starts with the `interactive_args`, and a task that runs by itself starts with the `args`. So to give the lead another model than your tasks, name it only in the `interactive_args`, such as `["--model", "sonnet", "--", "{prompt}"]`. It counts from the next start of the program on. [A conversation about a task](terminal-ui/talking.md) starts with the `interactive_args` too. If that must keep its model, write an `[[agent]]` of its own for the lead and put it first. Tasks that name no agent take the first one too, so name the other one for them, for example with `nook run --agent`.
 
 **A conversation belongs to the kind of agent with which it began.** If the first agent is of another kind later, the next talk begins a new conversation and says why. The old one is [kept](#earlier-conversations). An agent of the same kind goes on in it.
 
@@ -196,7 +236,7 @@ If a new conversation begins because the last one could not go on, Nook says whe
 
 ## Earlier conversations
 
-`nook lead clear` ends a conversation. Nook keeps what was on its screen, up to 64 MiB, without a time limit, and also after the project was removed. The conversations are in `~/.nook/leads/projects/<project>/conversations`, and those of a group in `~/.nook/leads/groups/<ID of the group>/conversations`, each in a directory with its number, together with what the lead changed in it. In the terminal UI, `v` lists them [with the closed tasks](terminal-ui/closed-tasks.md#the-conversations-with-a-lead). Delete such a directory if you need the space, but not that of the conversation that goes on.
+`nook lead clear` ends a conversation. Nook keeps what was on its screen, up to 64 MiB, without a time limit, and also after the project was removed. The conversations are in `~/.nook/leads/projects/<project>/conversations`, and those of a group in `~/.nook/leads/groups/<ID of the group>/conversations`, each in a directory with its number, together with what the lead changed in it and the plans that it drafted. In the terminal UI, `v` lists them [with the closed tasks](terminal-ui/closed-tasks.md#the-conversations-with-a-lead). Delete such a directory if you need the space, but not that of the conversation that goes on.
 
 Nothing of a conversation comes into the next one, or into that of another project or group. If you remove a project and later add one with the same name, `nook lead list` also shows the conversations of the first one. Its lead gets nothing of them.
 

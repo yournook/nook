@@ -19,15 +19,19 @@ use crate::Error;
 use crate::branch::{BranchName, known_names};
 use crate::config::{Config, load_project};
 use crate::error::describe;
+use crate::event::ByLead;
 use crate::file_plan::{FilePlan, GivenFile, Key, Step};
 use crate::hold::{self, Hold};
 use crate::issue::{self, Issue, NamedIssue};
+use crate::lead::plan::made_by;
+use crate::lead::protocol::tasks_in_words;
 use crate::pattern::PathPattern;
 use crate::project::{Project, ProjectName, Registry};
 #[cfg(doc)]
 use crate::protocol::Request;
 use crate::protocol::Response;
 use crate::queue::Priority;
+use crate::reach::Reach;
 use crate::status::TaskReport;
 use crate::task::{Task, TaskId, TaskTitle};
 
@@ -117,6 +121,22 @@ pub struct RequestedTask {
     pub title: String,
     /// Whether it is from an issue that is closed.
     pub is_issue_closed: bool,
+    /// Whether the lead of a group has drafted it, and its agent cannot be given the other projects.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub lacks_others: bool,
+}
+
+/// Why the agent of a task from the lead of a group reads less than that lead.
+pub(super) const LACKS_OTHERS: &str = "its agent reads only its own project, because Nook cannot give \
+                                       the others to an agent of its kind";
+
+impl RequestedTask {
+    /// What its agent cannot do that the lead that drafted it can expect of it, if there is something.
+    #[must_use]
+    pub fn limit(&self) -> Option<String> {
+        self.lacks_others
+            .then(|| format!("{}: {LACKS_OTHERS}", self.title))
+    }
 }
 
 /// What is known about a planned task once its fields are checked. What is wrong is missing, and
@@ -169,16 +189,21 @@ impl Scheduler {
         only_check: bool,
         file: Option<GivenFile>,
     ) -> Result<Response, Error> {
-        self.blocking(move |this| this.request_all_now(&project, &tasks, only_check, file.as_ref()))
-            .await
+        self.blocking(move |this| {
+            this.request_all_now(&project, &tasks, only_check, file.as_ref(), None)
+        })
+        .await
     }
 
-    fn request_all_now(
+    /// The same. The tasks of a plan that a lead has drafted are `by_lead`, whose call makes them only
+    /// once.
+    pub(super) fn request_all_now(
         &self,
         project: &ProjectName,
         tasks: &[PlannedTask],
         only_check: bool,
         file: Option<&GivenFile>,
+        by_lead: Option<&ByLead>,
     ) -> Result<Response, Error> {
         if tasks.is_empty() {
             return Err(Error::other("there is no task to create"));
@@ -200,7 +225,10 @@ impl Scheduler {
         let mut guard = self.running();
         let running = guard.as_mut().ok_or_else(Error::daemon_stopping)?;
         // As for a single task, neither the project nor a name can be taken away from here on.
-        Registry::load(&self.0.nook)?.find_by_name(project)?;
+        let registry = Registry::load(&self.0.nook)?;
+        registry.find_by_name(project)?;
+        let others = by_lead.map_or(Ok(None), |by| by.lead.reach(&registry, project))?;
+        let reaches = reaches(others.as_ref(), project, &loaded.config, &checked)?;
         let names = names_of_tasks(&store)?;
         let limits = running.limits(&loaded.config, &short);
         let issues = checked.iter().filter_map(|task| task.issue.as_ref());
@@ -211,6 +239,7 @@ impl Scheduler {
         // task can have started, and somebody can have changed one. From here on nobody can.
         let mut attempt = store.attempt()?;
         let before = attempt.tasks().clone();
+        ensure_not_made(&before, by_lead)?;
         let now = FilePlan::of(file, tasks, before.values());
         let difference = now.steps();
         // With a mistake, nothing is applied anyway, and the user has to hear of that first.
@@ -245,6 +274,9 @@ impl Scheduler {
             tasks,
             plan: &now,
             checked: &checked,
+            by_lead,
+            has_others: others.is_some(),
+            reaches,
             ids,
             before,
             used,
@@ -349,6 +381,37 @@ impl Scheduler {
             issue,
         }
     }
+}
+
+/// What the agent of each `checked` task reads: the `others` of the lead that has drafted them, if there
+/// are some and the agent can be given them.
+fn reaches(
+    others: Option<&Reach>,
+    project: &ProjectName,
+    config: &Config,
+    checked: &[Checked],
+) -> Result<Vec<Option<Reach>>, Error> {
+    let reaches = checked.iter().map(|task| {
+        let (Some(others), Some(agent)) = (others, &task.agent) else {
+            return Ok(None);
+        };
+        let agent = config.agent(Some(agent))?;
+        let can_read = others.check(project, agent).is_ok();
+        Ok(can_read.then(|| others.clone()))
+    });
+    reaches.collect()
+}
+
+/// Fails if the plan of `by_lead` has its tasks `there` already, such as after two clients agreed to it.
+fn ensure_not_made(there: &BTreeMap<TaskId, Task>, by_lead: Option<&ByLead>) -> Result<(), Error> {
+    let made = by_lead.map_or_default(|it| made_by(there.values(), it));
+    if made.is_empty() {
+        return Ok(());
+    }
+    let tasks = tasks_in_words(&made);
+    Err(Error::other(format!(
+        "this plan was added already, as {tasks}"
+    )))
 }
 
 /// The places of the tasks in the list that each of `tasks` needs. Notes a name that two have

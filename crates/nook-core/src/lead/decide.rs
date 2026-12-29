@@ -1,0 +1,215 @@
+//! What Nook decides about a lead, from what it knows by then.
+
+use std::time::Duration;
+
+use super::protocol::LeadState;
+use super::record::Talk;
+use crate::Error;
+use crate::config::Agent;
+
+/// Which of the `agents` is the lead of their project: the first that can be one, so the default
+/// agent if that can. An agent can if it takes in what Nook tells it with a message.
+///
+/// # Errors
+///
+/// Fails if none can.
+pub(crate) fn choose(agents: &[Agent]) -> Result<&Agent, Error> {
+    let can_lead = |agent: &&Agent| {
+        let hook = agent.kind.and_then(|kind| kind.hook());
+        hook.is_some_and(|hook| hook.tell_more.is_some())
+    };
+    agents.iter().find(can_lead).ok_or_else(|| {
+        Error::other(
+            "no agent of this project can be its lead, because only Claude Code can for now: add \
+             an [[agent]] with kind = \"claude-code\" to ~/.nook/nook.toml for every project, or to \
+             the nook.toml of this repository and commit that to the default branch",
+        )
+    })
+}
+
+/// Whether an agent can go on in its last conversation.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum GoesOn {
+    Yes,
+    /// It never can, for this reason.
+    Never(String),
+    /// Nobody can tell now, for this reason, or it can in a moment.
+    NotNow(String),
+}
+
+/// How a talk begins if no program runs.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Begin {
+    /// In a new conversation. There is a reason if the last one cannot go on.
+    Anew(Option<String>),
+    /// In the last conversation, in which nothing was said yet.
+    Again,
+    /// In the last conversation, with what was said there.
+    Resumed,
+}
+
+/// How a talk begins after the `last` one, if there was one. `goes_on` says whether that can go on.
+///
+/// # Errors
+///
+/// Fails with the reason if that cannot be known now, so that no conversation is given up for that.
+pub(crate) fn begin(
+    last: Option<&Talk>,
+    goes_on: impl FnOnce(&Talk) -> GoesOn,
+) -> Result<Begin, String> {
+    let Some(last) = last else {
+        return Ok(Begin::Anew(None));
+    };
+    if last.lost.is_some() {
+        return Ok(Begin::Anew(last.lost.clone()));
+    }
+    if !last.has_message {
+        return Ok(Begin::Again);
+    }
+    match goes_on(last) {
+        GoesOn::Yes => Ok(Begin::Resumed),
+        GoesOn::Never(why) => Ok(Begin::Anew(Some(why))),
+        GoesOn::NotNow(why) => Err(why),
+    }
+}
+
+/// The number of a new conversation after the `last` one of the record, if the next free directory
+/// has the number `free`. The record can be gone while the directories are not.
+pub(crate) fn next_number(last: u32, free: u32) -> u32 {
+    free.max(last + 1)
+}
+
+/// How long nothing happens before the program of a lead may be ended although its hook has not said
+/// that the turn is over. That can be missed: Claude Code before 2.1.335 says nothing of a turn that a
+/// person breaks off, and no version says that a hook of the person has refused a message. An update
+/// must not wait for that for ever.
+const TURN_LIMIT: Duration = Duration::from_hours(1);
+
+/// What tells whether the program of a lead is in the middle of a turn, and what a person sees of it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is a fact of its own that the hook or the screen tells"
+)]
+pub(crate) struct Facts {
+    /// Whether it has said anything through its hook.
+    pub(crate) is_heard: bool,
+    /// Whether its hook said that a turn began and not that it ended.
+    pub(crate) began: bool,
+    /// Whether its hook said that this turn was broken off, and nothing of a turn since, and the screen
+    /// [has rested](crate::activity::Session::has_rested). A message that was waiting can have begun
+    /// another turn, of which no hook tells.
+    pub(crate) is_broken_off: bool,
+    /// For how long its hook has said nothing, its screen has shown no work, and nobody pressed a key.
+    pub(crate) quiet: Duration,
+    /// Whether its screen looks like that of one that waits for the user. That can be wrong.
+    pub(crate) rests: bool,
+}
+
+/// Whether the program of a lead is in the middle of a turn.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum InTurn {
+    No,
+    /// Nobody can tell, because nothing has happened for [`TURN_LIMIT`].
+    Unclear,
+    /// Nook must not end it, unless a person asks for that.
+    Yes,
+}
+
+/// Whether the program of a lead is in the middle of a turn. Its hook decides that, and not what its
+/// screen looks like. The screen tells only where the hook says nothing: of a program that was never
+/// heard, and of what comes after a turn that was broken off.
+pub(crate) fn in_turn(facts: Facts) -> InTurn {
+    let Facts {
+        is_heard,
+        began,
+        is_broken_off,
+        quiet,
+        rests,
+    } = facts;
+    let is_over = if is_heard {
+        !began || is_broken_off
+    } else {
+        rests
+    };
+    if is_over {
+        InTurn::No
+    } else if is_heard && quiet >= TURN_LIMIT {
+        InTurn::Unclear
+    } else {
+        InTurn::Yes
+    }
+}
+
+/// What a person sees of a lead whose program runs. `asks` is whether it seems to need the answer to a
+/// question, and `is_answered` whether it has answered while nobody was there. This can be wrong for a
+/// while, so nothing else may depend on it.
+pub(crate) fn shown(facts: Facts, asks: bool, is_answered: bool) -> LeadState {
+    if asks {
+        LeadState::Asking
+    } else if !facts.rests && (facts.began || !facts.is_heard) {
+        LeadState::Working
+    } else {
+        at_rest(is_answered)
+    }
+}
+
+/// The same for a lead that does nothing, also because no program of it runs.
+pub(crate) fn at_rest(is_answered: bool) -> LeadState {
+    if is_answered {
+        LeadState::Answered
+    } else {
+        LeadState::Waiting
+    }
+}
+
+/// Whether a program with this number of `clients` ends now because nobody is there. The last one
+/// left it `since`, and it goes on for `limit` without one.
+pub(crate) fn is_idle(clients: usize, in_turn: InTurn, since: Duration, limit: Duration) -> bool {
+    clients == 0 && in_turn != InTurn::Yes && since >= limit
+}
+
+/// How the program of a lead ended.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Ending {
+    /// Nook ended it, perhaps in the middle of a turn. The sentence `why` says for what.
+    Stopped { why: String, in_turn: InTurn },
+    /// It ended with the daemon, perhaps in the middle of a turn.
+    WithDaemon { in_turn: InTurn },
+    /// It ended by itself. If it failed, this says how, such as `exited with code 1`.
+    Itself { failure: Option<String> },
+}
+
+impl Ending {
+    /// Whether it ended by itself and failed.
+    pub(crate) fn has_failed(&self) -> bool {
+        matches!(self, Self::Itself { failure: Some(_) })
+    }
+
+    /// What a person has to know about it, unless they ended it themselves.
+    pub(crate) fn sentence(&self) -> Option<String> {
+        let with_daemon = "The program of the lead ended with the daemon of Nook.";
+        let (why, in_turn) = match self {
+            Self::Stopped { why, in_turn } => (why.as_str(), in_turn),
+            Self::WithDaemon {
+                in_turn: InTurn::Yes,
+            } => {
+                let why = "The daemon of Nook stopped before the lead was done, so its last answer \
+                           is not complete.";
+                return Some(why.to_owned());
+            }
+            Self::WithDaemon { in_turn } => (with_daemon, in_turn),
+            Self::Itself { failure } => {
+                return { failure.as_ref() }.map(|how| format!("The program of the lead {how}."));
+            }
+        };
+        Some(match in_turn {
+            InTurn::No => why.to_owned(),
+            InTurn::Unclear => format!("{why} Its last answer may not be complete."),
+            InTurn::Yes => format!("{why} Its last answer is not complete."),
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests;

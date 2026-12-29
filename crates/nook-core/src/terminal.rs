@@ -36,6 +36,7 @@ use tokio::time::timeout;
 
 use crate::Error;
 use crate::activity::{Session, Watch};
+use crate::lead::program::Present;
 use crate::private;
 use crate::protocol::{Response, SessionOutput};
 use crate::spawn;
@@ -147,6 +148,7 @@ impl Terminal {
             keyboard: self.keyboard.clone(),
             recorded: self.recorded.clone(),
             sent: 0,
+            with_lead: None,
         }
     }
 
@@ -177,6 +179,8 @@ pub struct Attachment {
     recorded: watch::Receiver<Recorded>,
     /// How much of the recording the client has got.
     sent: u64,
+    /// Keeps the program of a lead from ending because nobody is there.
+    pub(crate) with_lead: Option<Present>,
 }
 
 impl Attachment {

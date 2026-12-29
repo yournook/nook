@@ -36,6 +36,7 @@ fn started_and_asked(
         nook: Path::new("/it's/nook"),
         conversation: Conversation::New(NEW),
         before_end,
+        is_lead: false,
     })
 }
 
@@ -201,10 +202,13 @@ fn every_event_says_which_conversation_and_which_operation_it_is_about() {
     };
     for (event, said) in [
         ("SessionStart", Said::Started),
+        ("UserPromptSubmit", Said::Prompted),
         ("PreToolUse", asks),
         ("PostToolUse", ended(OperationEnd::Succeeded)),
         ("PostToolUseFailure", ended(OperationEnd::Failed)),
         ("Stop", Said::Ends { last_message: None }),
+        ("StopFailure", Said::Ends { last_message: None }),
+        ("Interrupt", Said::Interrupted),
     ] {
         let input = json!({
             "session_id": "s", "transcript_path": "/t/s.jsonl", "cwd": "/w",
@@ -222,6 +226,52 @@ fn every_event_says_which_conversation_and_which_operation_it_is_about() {
             Ok(message),
             "{event}"
         );
+    }
+}
+
+#[test]
+fn only_the_question_with_answers_to_choose_from_asks_the_user() {
+    for (tool, asks) in [
+        ("AskUserQuestion", true),
+        ("Monitor", false),
+        ("Bash", false),
+    ] {
+        let operation = read(tool, &json!({ "command": "ls" }));
+        let question = read(tool, &json!({ "questions": [] }));
+        assert!(!operation.unwrap().asks_user(), "{tool}: it is a command");
+        assert_eq!(question.is_ok_and(|it| it.asks_user()), asks, "{tool}");
+    }
+}
+
+/// Otherwise Nook could end a lead that waits for its other subagents.
+#[test]
+fn a_subagent_that_failed_does_not_end_the_turn_of_the_agent() {
+    let input = json!({
+        "session_id": "s", "hook_event_name": "StopFailure", "error": "rate_limit",
+        "agent_id": "a09dbda1601451ebc", "agent_type": "general-purpose",
+    });
+    let said = (HOOK.read)(input.to_string().as_bytes()).unwrap().said;
+    let needs_answer = false;
+    assert_eq!(said, Said::Notifies { needs_answer });
+}
+
+#[test]
+fn only_a_notification_for_a_permission_says_that_an_answer_is_needed() {
+    for (kind, needs_answer) in [
+        (json!("permission_prompt"), true),
+        (json!("idle_prompt"), false),
+        (json!(null), false),
+        (json!(["permission_prompt"]), false),
+    ] {
+        let mut input = json!({
+            "session_id": "s", "hook_event_name": "Notification",
+            "message": "Claude needs your permission", "notification_type": kind,
+        });
+        let said = |input: &Value| (HOOK.read)(input.to_string().as_bytes()).unwrap().said;
+        assert_eq!(said(&input), Said::Notifies { needs_answer }, "{kind}");
+        input.as_object_mut().unwrap().remove("notification_type");
+        let needs_answer = false;
+        assert_eq!(said(&input), Said::Notifies { needs_answer });
     }
 }
 

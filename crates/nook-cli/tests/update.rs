@@ -633,7 +633,7 @@ fn the_steps_of_an_active_task_still_start_after_going_back_to_an_older_version(
 
     let said = succeeded(&machine.nook(&["self", "rollback"]));
 
-    assert!(said.contains("1 task(s) are active."), "{said}");
+    assert!(said.contains("1 task(s) or lead(s) are active."), "{said}");
     assert_eq!(machine.version(), format!("nook {OLD}\n"));
     fs::write(go, "").expect("the file should be written");
     // The gate starts only now.
@@ -680,8 +680,10 @@ fn an_update_leaves_an_active_task_alone_and_the_new_version_runs_afterwards() {
     let said = succeeded(&machine.nook(&["self", "update"]));
 
     let waits = format!(
-        "1 task(s) are active. The daemon goes on with the version before until they have ended, \
-         and then starts again with nook {NEW}.\n"
+        "1 task(s) or lead(s) are active. The daemon goes on with the version before until they \
+         have ended, and then starts again with nook {NEW}. If you do not want to wait for a lead, \
+         go to it with `nook lead`, or end its conversation with `nook lead clear`. If they cannot \
+         reach the daemon now, `nook daemon stop` ends all that is active.\n"
     );
     assert!(said.ends_with(&waits), "{said}");
     assert_eq!(pid_in_lock(&machine.home), Some(before));
@@ -782,13 +784,13 @@ fn there_is_no_second_update_while_tasks_run_with_the_version_before() {
     other_daemon(&machine.home, 2);
     machine.assert_refused(
         "update",
-        "2 task(s) are still active with the version before",
+        "2 task(s) or lead(s) are still active with the version before",
     );
 
     // Going back is possible, and the daemon goes on until then too.
     machine.keep_an_old_one();
     let said = succeeded(&machine.nook(&["self", "rollback"]));
-    assert!(said.contains("2 task(s) are active."), "{said}");
+    assert!(said.contains("2 task(s) or lead(s) are active."), "{said}");
 
     machine.place_nook(&machine.installed());
     other_daemon(&machine.home, 0);
@@ -834,17 +836,18 @@ fn the_agent_of_an_older_daemon_asks_through_the_program_that_was_replaced() {
         "hook claude-code --limit-ms 20000 secret\n"
     );
     assert_eq!(stderr_of(&answer), message);
-    let mut at_end = machine.command(machine.installed());
-    at_end
-        .args(["hook", "claude-code", "--at-end", "--limit-ms", "20000"])
-        .env("NOOK_HOOK_DIR", machine.home.nook_dir())
-        .env("NOOK_HOOK_SECRET", "secret")
-        .stdin(fs::File::open(&input).expect("the input should open"));
-    let answer = at_end.output().expect("nook should run");
-    assert_eq!(
-        stdout_of(&answer),
-        "hook claude-code --limit-ms 20000 --at-end secret\n"
-    );
+    for option in ["--at-end", "--at-prompt"] {
+        let mut hook = machine.command(machine.installed());
+        hook.args(["hook", "claude-code", option, "--limit-ms", "20000"])
+            .env("NOOK_HOOK_DIR", machine.home.nook_dir())
+            .env("NOOK_HOOK_SECRET", "secret")
+            .stdin(fs::File::open(&input).expect("the input should open"));
+        let answer = hook.output().expect("nook should run");
+        assert_eq!(
+            stdout_of(&answer),
+            format!("hook claude-code --limit-ms 20000 {option} secret\n")
+        );
+    }
 
     // The replaced one does not ask itself without an end.
     fs::remove_file(machine.kept()).expect("the link should be removed");

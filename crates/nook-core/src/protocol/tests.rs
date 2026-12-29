@@ -161,6 +161,12 @@ fn an_agent_may_read_and_say_what_it_does_and_nothing_else() {
         "use_account",
         "rename_account",
         "remove_account",
+        "start_lead",
+        "show_lead",
+        "attach_lead",
+        "list_leads",
+        "clear_lead",
+        "read_lead_log",
     ] {
         assert!(for_people.contains(name), "{name}: {for_people:?}");
     }

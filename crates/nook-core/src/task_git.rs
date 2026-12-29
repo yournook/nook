@@ -833,7 +833,7 @@ fn dirs_of(dir: &Path) -> Result<(PathBuf, PathBuf), Error> {
 }
 
 /// The paths that git prints with a zero byte after each.
-fn paths(listed: &[u8]) -> Vec<PathBuf> {
+pub(crate) fn paths(listed: &[u8]) -> Vec<PathBuf> {
     let paths = listed.split(|&byte| byte == 0);
     let paths = paths.filter(|path| !path.is_empty());
     paths.map(|path| OsStr::from_bytes(path).into()).collect()

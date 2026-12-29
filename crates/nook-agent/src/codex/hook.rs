@@ -21,6 +21,7 @@ pub(super) const HOOK: Hook = Hook {
     is_often_silent: true,
     // It has a hook at the end of a turn, but what an answer to that does was never tried.
     send_back: None,
+    tell_more: None,
 };
 
 /// How many seconds Codex waits for `nook hook`, which gives up earlier by itself. Codex starts

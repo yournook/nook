@@ -50,7 +50,12 @@ pub(super) fn turn_on(
     sandbox: &Sandbox,
     context: &StartContext<'_>,
 ) -> Result<Vec<String>, String> {
-    check_programs(std::env::consts::OS, context.environment, &PROGRAMS)?;
+    check_programs(
+        std::env::consts::OS,
+        context.environment,
+        &PROGRAMS,
+        context.is_lead,
+    )?;
     check_args(user)?;
     let mode = take(user, &SANDBOX)?.pop().ok_or_else(|| {
         format!(

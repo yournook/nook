@@ -785,6 +785,99 @@ git -C /src/api status --short   # has to print nothing
 
 Then the same without `--add-dir /src/api` and `--restricted`.
 
+### 1.13 The lead of a project
+
+A lead only reads a copy of the repository and talks with a person. Tried with `nook lead` and
+Claude Code 2.1.358 on macOS, except for what says that it was not. What Nook writes for it,
+besides the hooks, the sandbox, and the rules for the copy as in section 1.12:
+
+- `"permissions": {"deny": ["Edit", "Write", "NotebookEdit"]}`. This also refuses a command that
+  writes: `echo hi > probe.txt` in Bash was refused before the sandbox was asked. **tried**. Nook
+  assumes that a rule with only the name of a tool holds for every path. **Not tried** with the
+  three tools themselves. The hook refuses such an operation too.
+- `"sandbox": {"filesystem": {"disabled": false, "denyWrite": ["/"]}}`. Every write of a command is
+  refused, also into the temporary directory, while reading, `git status`, `2>/dev/null`, and a
+  here-document work. **tried**, also against a settings file with `disabled: true` and an
+  `allowWrite`. With `denyWrite` for the copy alone, a command could write into another directory
+  because of `permissions.allow: ["Edit(//path/**)"]`, of `permissions.additionalDirectories`, or
+  of `--add-dir`, and with `sandbox.filesystem.disabled: true` also into the copy. **tried**. On
+  Linux, this is only read in the source of the sandbox: it knows a refused `/` too, and starts
+  with a read-only root.
+- `"allowAppleEvents": false` and `"allowNestedUserNamespaces": false` in the sandbox. What they
+  open was **not tried**.
+- `"autoMemoryEnabled": false` in the settings and `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1` in the
+  environment, so that it keeps no notes outside of the conversation. If a version knows
+  neither, it keeps them. **Not tried** is whether it still writes one.
+- A `UserPromptSubmit` hook with a `timeout` of 65 seconds. Claude Code waits for the hook before
+  the agent reads the message, and the agent gets the `additionalContext` of
+  `{"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": "..."}}`:
+  after a new commit on `main`, it named that commit and said that its copy was updated.
+  **tried**. Nook assumes that it also gets what a hook with exit code 0 prints that is no JSON,
+  and uses that if there is no answer: the command ends with `|| echo '...'`. **Not tried**.
+- Nook also assumes that exit code 2 of this hook refuses the message. So the command never ends
+  with it, whatever happens to `nook`. **Not tried**.
+
+What else was seen. **tried**:
+
+- Claude Code asks once whether to trust the folder, and the lead goes on after it. It does not
+  ask again when the copy moves to a new commit.
+- **It makes empty directories in the copy when it starts a command in the sandbox:**
+  `.git/worktrees`, `.git/branches`, `.git/remotes`, `.git/glab-cli`,
+  `.git/objects/info/commit-graphs`, and `.claude/.cc-writes`. The set differs from start to start.
+  So a directory without a file in it is no change for Nook, and stays where it is.
+- After `ctrl+g q` and `nook lead`, the same screen is there again.
+- After `kill -9` of the daemon, the next one ends the program and says so. The lead goes on in the
+  same conversation and remembers it. `nook lead clear`, `log`, and `list`, and the removal of the
+  project leave no process and no copy.
+
+- With a question for a permission, the hook `PermissionRequest` comes at once, and `Notification` 6
+  to 7 seconds later, with `"notification_type": "permission_prompt"` and the message "Claude needs
+  your permission". Nook registers
+  `Notification`, whose answer decides nothing, and takes only this type for a question.
+- `AskUserQuestion`, a question with several answers to choose from, sends no such notification. Nook
+  sees its `PreToolUse`.
+- **The `.claude/settings.json` that is committed in the repository counts for the lead too,** besides
+  the one of the user. `sandbox.excludedCommands` in it took a command out of the sandbox, and Claude
+  Code asked for a permission for it then. Its hooks run outside of the sandbox.
+
+**The hooks decide whether the lead is in a turn,** and so whether Nook may end its program. A turn
+begins with every hook that comes only in one: `UserPromptSubmit`, `PreToolUse`, `PostToolUse`,
+`PostToolUseFailure`, and the notification for a permission. It ends with `Stop` or `StopFailure`, and
+with `Interrupt` once the screen has rested for 10 seconds, in which the person has done nothing
+either. After one hour without a hook, a screen that
+shows work, or a key, Nook may end the program all the same. Otherwise, what the screen looks like
+decides only what `nook lead status` shows.
+
+**`Interrupt` comes at once when a person has ended a turn.** **tried** with 2.1.358 on
+macOS, each time without a `Stop` and without another hook after it:
+
+| What the person did | `source` | `reason` |
+|---|---|---|
+| Esc while Claude wrote an answer | `user` | `stop` |
+| Esc while a command ran | `user` | `stop` |
+| "No" to a question for a permission, with its number | `user` | `permission_denied` |
+| Esc on that question | `user` | `permission_denied` |
+
+**If a message was waiting, the next turn begins right after `Interrupt`, and no hook says so,** because
+`UserPromptSubmit` came when the person sent the message (**tried**). The next hook is that of a tool, or
+`Stop`. So `Interrupt` alone is not the end.
+
+It exists from 2.1.335 on, and does not come while Claude Code exits (**docs**). An older version (2.1.330)
+skips it with a warning, and the rest of the settings holds. **tried** with `-p`. On a terminal, it asks at
+the start to go on without the hook. **tried** with 2.1.358 and a hook that does not exist.
+
+While a command runs, the screen moves at least every 1.02 seconds, also with `prefersReducedMotion`
+(**tried**). So a long command does not look like an hour without a sign.
+
+The keys tell less: with
+the keys of vim (`editorMode`), the first Esc only leaves the insert mode, and the answer goes on
+(**tried**). `/clear` sends `SessionStart` with the `source` `clear` and a new session ID.
+
+**Not tried** is `StopFailure`. The docs say that it comes in place of `Stop` if a turn ends with an
+error. Without it, such a turn holds up an update for one hour. One with an `agent_id` is of a
+subagent and does not end the turn of the lead. Not tried either are other types of
+`Notification`.
+
 ## 2. Codex
 
 ### 2.1 Giving hooks and settings to one run
@@ -1902,6 +1995,9 @@ These follow from the results above. They are not decisions of those issues.
   `StopFailure`, and MCP tools in hooks; `updatedInput` and `defer`; the time of
   a round trip to the daemon from inside of it. Section 1.8 has the time outside.
 - Claude Code and other repositories: what the end of section 1.12 names.
+- Claude Code as the lead of a project: Linux; Edit, Write, and NotebookEdit by themselves;
+  other notifications than for a permission; the hook `StopFailure`; a hook that
+  fails, and its exit code 2; and whether a memory is written. See section 1.13.
 - Codex and other repositories: only that a command in the sandbox reads and cannot
   write outside of the working directory (section 2.8), not a patch there that the hook
   refuses.

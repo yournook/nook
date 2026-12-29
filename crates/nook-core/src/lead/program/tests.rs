@@ -1,0 +1,460 @@
+use tokio::time::advance;
+
+use super::super::fixture::{ENDS, Played};
+use super::*;
+use crate::activity::Session;
+
+const SESSION: &str = "0a218508-f669-482b-ad25-ea58910aeb76";
+const OTHER: &str = "1b329619-0770-493c-be36-fb69021bfc87";
+
+fn asks(operation: Operation) -> Said {
+    let call = None;
+    Said::Asks { call, operation }
+}
+
+fn runs(command: &str) -> Operation {
+    let command = command.to_owned();
+    Operation::Command { command }
+}
+
+fn ended() -> Said {
+    let end = nook_agent::OperationEnd::Succeeded;
+    let call = "1".to_owned();
+    Said::Ended { call, end }
+}
+
+/// The notification for a permission, and any other one.
+const QUESTION: Said = Said::Notifies { needs_answer: true };
+const NOTICE: Said = Said::Notifies {
+    needs_answer: false,
+};
+
+/// The question of Claude Code with several answers to choose from.
+fn choice() -> Said {
+    asks(Operation::Other {
+        name: "AskUserQuestion".to_owned(),
+        input: serde_json::Value::Null,
+    })
+}
+
+/// What can happen to a program.
+#[derive(Debug)]
+enum Then {
+    Hears(Said),
+    /// A client sends this in one go.
+    Types(&'static str),
+    /// Its screen moves once.
+    Prints,
+    /// Its screen moves as it does while the lead works.
+    Works,
+    /// So many seconds pass while the machine does not sleep.
+    Passes(u64),
+    /// Its screen rests.
+    Rests,
+    /// The machine has slept for a day.
+    Wakes,
+}
+
+/// Whether Nook may end a program, which only its hook and the time decide. Each line has what
+/// happens, and what holds then.
+#[tokio::test(start_paused = true)]
+async fn a_program_in_a_turn_goes_on_until_its_hook_says_the_end_or_nothing_happens_for_an_hour() {
+    use InTurn::{No, Unclear, Yes};
+    use Then::{Hears, Passes, Prints, Rests, Types, Wakes, Works};
+    let prompted = || Hears(Said::Prompted);
+    let broken_off = || Hears(Said::Interrupted);
+    let table = [
+        // Whatever comes only in a turn begins one, also without a message.
+        (vec![Hears(Said::Started)], No),
+        (vec![prompted()], Yes),
+        (vec![Hears(asks(runs("ls")))], Yes),
+        (vec![Hears(ended())], Yes),
+        (vec![Hears(QUESTION)], Yes),
+        (vec![Hears(NOTICE)], No),
+        // Only its end ends it.
+        (vec![prompted(), Hears(ENDS)], No),
+        (vec![prompted(), Hears(Said::Started)], Yes),
+        (vec![prompted(), Hears(NOTICE)], Yes),
+        (vec![prompted(), Hears(ENDS), Hears(asks(runs("ls")))], Yes),
+        // Once it was broken off, a message that was waiting can begin another turn without a word.
+        (vec![prompted(), broken_off()], Yes),
+        (vec![prompted(), broken_off(), Passes(9)], Yes),
+        (vec![prompted(), broken_off(), Passes(10)], No),
+        (vec![prompted(), broken_off(), Works, Passes(9)], Yes),
+        (vec![prompted(), broken_off(), Works, Passes(10)], No),
+        // The ten seconds begin with that, and end while the machine is awake.
+        (vec![prompted(), Rests, broken_off()], Yes),
+        (vec![prompted(), broken_off(), Wakes], Yes),
+        (vec![prompted(), broken_off(), Hears(NOTICE), Rests], No),
+        (vec![prompted(), broken_off(), prompted(), Rests], Yes),
+        (vec![prompted(), broken_off(), Hears(ended()), Rests], Yes),
+        (vec![prompted(), broken_off(), Hears(ENDS)], No),
+        (
+            vec![prompted(), broken_off(), Hears(ENDS), prompted(), Rests],
+            Yes,
+        ),
+        (vec![broken_off()], No),
+        // A screen that rests is not enough by itself.
+        (vec![prompted(), Rests], Yes),
+        // The end can be missed. Also a question is not over before the hour.
+        (vec![prompted(), Passes(3599)], Yes),
+        (vec![prompted(), Passes(3600)], Unclear),
+        (vec![prompted(), Hears(QUESTION), Passes(3599)], Yes),
+        (vec![prompted(), Hears(QUESTION), Passes(3600)], Unclear),
+        (vec![prompted(), Hears(choice()), Passes(3599)], Yes),
+        (vec![prompted(), Hears(ENDS), Passes(3600)], No),
+        // A hook, a screen that works, and a key each begin the hour anew.
+        (
+            vec![prompted(), Passes(3599), Hears(NOTICE), Passes(3599)],
+            Yes,
+        ),
+        (vec![prompted(), Passes(3599), Works, Passes(3599)], Yes),
+        (
+            vec![prompted(), Passes(3599), Types("a"), Passes(3599)],
+            Yes,
+        ),
+        // A clock on the screen and what a terminal sends on its own do not.
+        (vec![prompted(), Passes(3599), Prints, Passes(1)], Unclear),
+        (
+            vec![prompted(), Passes(3599), Types("\x1b[O"), Passes(1)],
+            Unclear,
+        ),
+        // The time in which the machine sleeps does not count.
+        (vec![prompted(), Wakes], Yes),
+        // No key ends it. With the keys of vim, Esc does not break anything off.
+        (vec![prompted(), Types("\x1b"), Passes(3599)], Yes),
+        (vec![prompted(), Types("\x03"), Passes(3599)], Yes),
+        // Its hook was never heard, so only the screen tells.
+        (vec![Types("go\r")], Yes),
+        (vec![Prints, Wakes], No),
+    ];
+    for (steps, expected) in table {
+        let it = Played::new("secret");
+        let watch = &it.terminal.watch;
+        for step in &steps {
+            match step {
+                Hears(said) => drop(it.hears(said.clone()).unwrap()),
+                Types(keys) => watch.in_session(|session, now| session.typed(keys.as_bytes(), now)),
+                Prints => watch.in_session(Session::printed),
+                Works => watch.in_session(|session, now| {
+                    let before = |millis| now - Duration::from_millis(millis);
+                    *session = Session::new(before(9_000), false);
+                    session.typed(b"go\r", before(3_000));
+                    for time in (0..=2_500).rev().step_by(100) {
+                        session.printed(before(time));
+                    }
+                }),
+                Passes(seconds) => advance(Duration::from_secs(*seconds)).await,
+                Rests => it.rests(),
+                Wakes => watch.in_session(|session, now| {
+                    session.sleeps_until(now, Duration::from_hours(24));
+                }),
+            }
+        }
+        assert_eq!(it.program.in_turn(), expected, "{steps:?}");
+        let may_end = expected != Yes;
+        assert_eq!(it.program.end_if_idle(Duration::ZERO), may_end, "{steps:?}");
+        assert_eq!(it.program.end("Why."), may_end, "{steps:?}");
+        assert_eq!(it.program.is_ending(), may_end, "{steps:?}");
+    }
+}
+
+#[test]
+fn a_message_that_comes_in_a_turn_is_known_as_that() {
+    let it = Played::new("secret");
+    let worked = |said| it.hears(said).unwrap().worked;
+    assert!(!worked(Said::Prompted), "nobody has told of a turn before");
+    // The person has typed ahead.
+    assert!(worked(Said::Prompted));
+    assert!(worked(ENDS));
+    assert!(!worked(Said::Prompted));
+    // If it was broken off, that turn is over at once.
+    assert!(worked(Said::Interrupted));
+    assert!(!worked(Said::Prompted));
+    // A message that was waiting has begun another one, as the screen shows.
+    let draws = |typed: Option<&str>| {
+        it.terminal.watch.in_session(|session, now| {
+            for time in (0..=3_000).rev().step_by(100) {
+                let now = now + Duration::from_secs(60) - Duration::from_millis(time);
+                if let Some(keys) = typed {
+                    session.typed(keys.as_bytes(), now);
+                }
+                session.printed(now);
+            }
+        });
+    };
+    // It can also only draw what the person types, after something that it drew on its own.
+    assert!(worked(Said::Interrupted));
+    it.terminal.watch.in_session(|session, now| {
+        session.printed(now + Duration::from_millis(56_500));
+    });
+    draws(Some("a"));
+    assert!(!worked(Said::Prompted));
+    assert!(worked(Said::Interrupted));
+    draws(None);
+    assert!(worked(Said::Prompted));
+    // Otherwise a screen that rests says nothing.
+    it.rests();
+    assert!(worked(Said::Prompted));
+}
+
+#[test]
+fn a_lead_that_was_broken_off_while_nobody_was_there_has_not_answered() {
+    let it = Played::new("secret");
+    it.hears(Said::Prompted).unwrap();
+    it.hears(Said::Interrupted).unwrap();
+    it.rests();
+    assert_eq!(it.program.shown(), LeadState::Waiting);
+    it.hears(ENDS).unwrap();
+    assert_eq!(it.program.shown(), LeadState::Answered);
+}
+
+/// Also if its screen has not shown yet how it looks while it works.
+#[test]
+fn a_lead_that_was_broken_off_waits_as_soon_as_it_is_quiet() {
+    let it = Played::new("secret");
+    it.terminal.watch.in_session(|session, now| {
+        *session = Session::new(now - Duration::from_secs(30), false);
+        session.typed(b"go\r", now - Duration::from_secs(20));
+    });
+    it.hears(Said::Prompted).unwrap();
+    it.terminal.watch.in_session(|session, now| {
+        assert!(
+            !session
+                .activity(now + Duration::from_secs(20))
+                .waits_for_user
+        );
+    });
+    it.hears(Said::Interrupted).unwrap();
+    it.terminal.watch.in_session(|session, now| {
+        assert!(
+            session
+                .activity(now + Duration::from_secs(20))
+                .waits_for_user
+        );
+    });
+}
+
+/// Its screen may not have shown yet that it works, such as after an Enter that Nook does not know.
+#[test]
+fn a_lead_that_waited_works_as_soon_as_it_got_a_message() {
+    let it = Played::new("secret");
+    it.rests();
+    it.hears(Said::Started).unwrap();
+    assert_eq!(it.program.shown(), LeadState::Waiting);
+    it.hears(Said::Prompted).unwrap();
+    assert_eq!(it.program.shown(), LeadState::Working);
+}
+
+#[test]
+fn a_question_is_shown_until_its_hook_says_something_else() {
+    use LeadState::{Answered, Asking, Working};
+    for question in [QUESTION, choice()] {
+        for (next, expected) in [
+            (Said::Prompted, Working),
+            (asks(runs("ls")), Working),
+            (ended(), Working),
+            (Said::Started, Working),
+            (Said::Interrupted, Working),
+            (ENDS, Answered),
+            (NOTICE, Asking),
+        ] {
+            let it = Played::new("secret");
+            it.hears(Said::Prompted).unwrap();
+            assert_eq!(it.program.shown(), Working);
+            it.hears(question.clone()).unwrap();
+            assert_eq!(it.program.shown(), Asking, "{question:?}");
+            it.hears(next.clone()).unwrap();
+            assert_eq!(it.program.shown(), expected, "{question:?} {next:?}");
+        }
+    }
+}
+
+#[test]
+fn what_a_client_got_is_news_no_more() {
+    let it = Played::new("secret");
+    let all = || vec!["Said.".to_owned(), "New.".to_owned()];
+    let left = || {
+        let mut news = all();
+        it.program.take_told(&mut news);
+        news
+    };
+    assert_eq!(left(), all(), "nobody was there");
+    drop(it.program.attach(TerminalSize::DEFAULT).unwrap());
+    assert_eq!(left(), ["New."]);
+    // The same can happen again.
+    assert_eq!(left(), all());
+}
+
+/// Such as at the limit of an account, if its hook says nothing of that.
+#[test]
+fn a_turn_that_failed_at_once_is_not_shown_as_work_once_nothing_was_printed_for_a_minute() {
+    for (quiet, expected) in [(10, LeadState::Working), (60, LeadState::Waiting)] {
+        let it = Played::new("secret");
+        it.hears(Said::Prompted).unwrap();
+        it.terminal.watch.in_session(|session, now| {
+            let printed = now - Duration::from_secs(quiet);
+            *session = Session::new(printed, true);
+            session.printed(printed);
+        });
+        assert_eq!(it.program.shown(), expected, "{quiet}");
+    }
+}
+
+#[test]
+fn it_is_silent_if_it_got_a_message_and_its_hook_never_said_anything() {
+    let it = Played::new("secret");
+    assert!(!it.program.is_silent(), "it has just started");
+    let watch = &it.terminal.watch;
+    watch.in_session(|session, now| session.typed(b"hello\r", now));
+    assert!(it.program.is_silent());
+    it.hears(Said::Started).unwrap();
+    assert!(!it.program.is_silent());
+}
+
+#[test]
+fn what_its_hook_says_of_the_conversation_is_kept() {
+    let said = |session: Option<&str>, transcript: Option<&str>| Message {
+        session: session.map(str::to_owned),
+        transcript: transcript.map(PathBuf::from),
+        said: Said::Started,
+    };
+    let kept = |it: &Played| {
+        let mut talk = Talk::new(1);
+        it.program.note(&mut talk);
+        (talk.session, talk.transcript, talk.has_message)
+    };
+    let known = |session: &str, transcript: Option<&str>, has_message| {
+        let transcript = transcript.map(PathBuf::from);
+        (Some(session.to_owned()), transcript, has_message)
+    };
+    // The ID that Nook gave it is known before.
+    let given = Talk {
+        session: Some(SESSION.to_owned()),
+        ..Talk::new(1)
+    };
+    for talk in [Talk::new(1), given] {
+        let it = Played::in_talk("secret", &talk);
+        let hears = |message: &Message| it.program.hear(message).unwrap().is_news;
+        assert!(hears(&said(Some(SESSION), Some("/a.jsonl"))));
+        let first = known(SESSION, Some("/a.jsonl"), false);
+        assert_eq!(kept(&it), first);
+        for nothing_new in [
+            said(Some(SESSION), Some("/a.jsonl")),
+            said(Some(SESSION), None),
+            said(None, None),
+            // Nobody knows of what this one is.
+            said(Some("no ID"), Some("/b.jsonl")),
+        ] {
+            assert!(!hears(&nothing_new), "{nothing_new:?}");
+            assert_eq!(kept(&it), first);
+        }
+        assert!(hears(&said(None, Some("/c.jsonl"))));
+        assert_eq!(kept(&it), known(SESSION, Some("/c.jsonl"), false));
+
+        // The person has begun another one there, or went on in an earlier one.
+        assert!(hears(&said(Some(OTHER), None)));
+        assert_eq!(kept(&it), known(OTHER, None, true));
+        assert!(hears(&said(Some(OTHER), Some("/d.jsonl"))));
+        assert_eq!(kept(&it), known(OTHER, Some("/d.jsonl"), true));
+    }
+    let it = Played::new("secret");
+    it.hears(Said::Prompted).unwrap();
+    assert_eq!(kept(&it), (None, None, true));
+}
+
+#[test]
+fn it_may_change_no_file_and_push_nothing() {
+    let it = Played::new("secret");
+    let refused = |operation| match it.program.answer(&operation) {
+        Answer::Refuse(refusal) => refusal,
+        Answer::Allow => panic!("{operation:?} is allowed"),
+    };
+    let paths = vec!["readme".to_owned()];
+    let edit = refused(Operation::Edit { paths });
+    assert!(
+        edit.reason
+            .contains("the lead of a project changes no files")
+    );
+    assert!(edit.instead.contains("start a task"), "{}", edit.instead);
+    let push = refused(runs("git push origin main"));
+    assert_ne!(push, edit);
+    let path = "readme".to_owned();
+    for operation in [runs("git log"), Operation::Read { path }] {
+        assert_eq!(it.program.answer(&operation), Answer::Allow);
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn it_goes_on_for_a_while_after_the_last_client_has_left() {
+    let limit = Duration::from_mins(10);
+    let (almost, rest) = (Duration::from_secs(599), Duration::from_secs(1));
+    let it = Played::new("secret");
+    it.hears(Said::Started).unwrap();
+    advance(almost).await;
+    // A client that wants to attach needs a moment for that.
+    assert!(it.program.stays());
+    advance(almost).await;
+    assert!(!it.program.end_if_idle(limit));
+
+    let [one, two] = [(); 2].map(|()| it.program.attach(TerminalSize::DEFAULT).unwrap());
+    drop(one);
+    advance(limit * 2).await;
+    assert!(!it.program.end_if_idle(limit), "the other one is there");
+    drop(two);
+    advance(almost).await;
+    assert!(!it.program.end_if_idle(limit));
+    advance(rest).await;
+    it.hears(Said::Prompted).unwrap();
+    assert!(!it.program.end_if_idle(limit), "it works");
+    it.hears(ENDS).unwrap();
+    assert!(!it.program.is_ending());
+    assert!(it.program.end_if_idle(limit));
+    let why = "Nook ended the program of the lead, because nobody was there for 10 minutes.";
+    assert_eq!(it.program.close().as_deref(), Some(why));
+}
+
+#[test]
+fn its_end_is_decided_once_and_then_its_hook_has_no_say() {
+    let ended = |it: &Played| {
+        assert!(it.program.is_ending());
+        assert!(!it.program.stays());
+        assert!(it.program.attach(TerminalSize::DEFAULT).is_none());
+        assert_eq!(it.hears(Said::Prompted), None);
+    };
+    let it = Played::new("secret");
+    it.hears(Said::Prompted).unwrap();
+    assert!(!it.program.end("It works."));
+    assert!(!it.program.is_ending() && it.program.stays());
+    it.hears(ENDS).unwrap();
+    assert!(it.program.end("First."));
+    ended(&it);
+    assert!(it.program.end("Second."), "it ends already");
+    it.program.stop("Third.");
+    assert_eq!(it.program.close().as_deref(), Some("First."));
+
+    let it = Played::new("secret");
+    it.hears(Said::Prompted).unwrap();
+    it.program.stop("Also while it works.");
+    ended(&it);
+    assert_eq!(it.program.close().as_deref(), Some("Also while it works."));
+
+    let it = Played::new("secret");
+    assert_eq!(it.program.close(), None, "it has ended by itself");
+    ended(&it);
+}
+
+#[tokio::test]
+async fn whoever_waits_for_its_end_gets_that_also_afterwards() {
+    let it = Played::new("secret");
+    let waits = it.program.until_over();
+    tokio::pin!(waits);
+    tokio::select! {
+        biased;
+        () = &mut waits => panic!("it is not over"),
+        () = std::future::ready(()) => {}
+    }
+    it.program.set_over();
+    waits.await;
+    it.program.until_over().await;
+}

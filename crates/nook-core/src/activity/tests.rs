@@ -5,6 +5,7 @@ use nook_test_support::TempHome;
 
 use super::{Activity, Session, Watch};
 use crate::task_log::run_dir;
+use crate::turn::WAITS_AFTER;
 
 fn at(millis: u64) -> SystemTime {
     UNIX_EPOCH + Duration::from_hours(1) + Duration::from_millis(millis)
@@ -97,6 +98,93 @@ fn a_session_tells_when_the_agent_printed_and_that_it_waits() {
     assert!(!session.activity(at(23_000)).waits_for_user);
     // It has work now, and nothing tells how it looks while it works.
     assert!(!session.activity(at(90_000)).waits_for_user);
+}
+
+/// Without an Enter that Nook knows, as from some terminals.
+#[test]
+fn an_agent_that_says_that_it_got_a_message_does_not_wait() {
+    let waits = |session: &Session, now| session.activity(at(now)).waits_for_user;
+    let mut session = Session::new(at(0), false);
+    session.asks();
+    assert!(waits(&session, 20_000));
+    session.got_message(at(20_000));
+    assert!(!session.seems_to_ask());
+    assert!(!waits(&session, 29_900));
+
+    // The user can have broken it off before it says so.
+    session.typed(b"go\r", at(30_000));
+    session.typed(b"\x1b", at(30_100));
+    session.got_message(at(30_200));
+    assert!(!waits(&session, 40_100));
+    assert!(waits(&session, 40_200));
+}
+
+/// It can be broken off before its screen has shown how it looks while it works.
+#[test]
+fn an_agent_that_was_broken_off_waits_once_it_is_quiet() {
+    for (key, waits) in [
+        ("\x1b", true),
+        ("\x03", true),
+        ("\x1b[27u", true),
+        ("\x1b[99;5u", true),
+        ("\x1b[A", false),
+        ("a", false),
+    ] {
+        let mut session = Session::new(at(0), false);
+        session.typed(b"go\r", at(20_000));
+        session.printed(at(20_100));
+        session.typed(key.as_bytes(), at(21_000));
+        assert!(!session.activity(at(30_000)).waits_for_user, "{key:?}");
+        assert_eq!(
+            session.activity(at(30_100)).waits_for_user,
+            waits,
+            "{key:?}"
+        );
+        session.typed(b"and\r", at(40_000));
+        assert!(!session.activity(at(90_000)).waits_for_user, "{key:?}");
+    }
+}
+
+#[test]
+fn a_question_is_open_until_a_key_or_the_agent_or_its_screen_shows_that_it_is_over() {
+    let asked = || {
+        let mut session = Session::new(at(0), false);
+        // It works until it asks.
+        for now in (1_000..=4_000).step_by(100) {
+            session.printed(at(now));
+        }
+        assert!(!session.seems_to_ask());
+        session.asks();
+        assert!(session.seems_to_ask());
+        session
+    };
+    let mut session = asked();
+    session.goes_on();
+    assert!(!session.seems_to_ask());
+
+    for (key, is_over) in [
+        ("\r", true),
+        ("go on\r", true),
+        ("\x1b", true),
+        ("\x03", true),
+        ("\x1b[B", false),
+        ("a", false),
+    ] {
+        let mut session = asked();
+        session.typed(key.as_bytes(), at(20_000));
+        assert_eq!(session.seems_to_ask(), !is_over, "{key:?}");
+    }
+
+    // It draws the question first, right after it has worked. Later, a short movement can be anything.
+    for start in [4_100, 20_000] {
+        for (time, is_over) in [(1_900, false), (2_000, true)] {
+            let mut session = asked();
+            for now in (start..=start + time).step_by(100) {
+                session.printed(at(now));
+            }
+            assert_eq!(session.seems_to_ask(), !is_over, "{start} {time}");
+        }
+    }
 }
 
 #[test]
@@ -283,5 +371,26 @@ fn it_is_the_same_after_it_was_sent() {
         };
         assert_eq!(serde_json::to_string(&activity).unwrap(), text);
         assert_eq!(serde_json::from_str::<Activity>(text).unwrap(), activity);
+    }
+}
+
+/// The answers to what the user does hide whether the agent works.
+#[test]
+fn nothing_rests_while_the_user_does_something() {
+    let now = at(0);
+    let does: [fn(&mut Session, SystemTime); 3] = [
+        |session, now| session.typed(b"a", now),
+        |session, now| session.typed(b"\x1b[<64;1;1M", now),
+        Session::resized,
+    ];
+    for does in does {
+        let mut session = Session::new(now, true);
+        session.interrupted(now);
+        session.passes(WAITS_AFTER);
+        assert!(session.has_rested());
+        does(&mut session, now);
+        assert!(!session.has_rested());
+        session.passes(WAITS_AFTER);
+        assert!(session.has_rested());
     }
 }

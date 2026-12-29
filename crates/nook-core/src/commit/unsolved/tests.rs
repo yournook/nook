@@ -2,13 +2,18 @@
 
 use std::fs;
 use std::os::unix::fs::symlink;
+use std::process::Command;
 
-use nook_test_support::{TempHome, TestRepo};
+use nook_test_support::{TempHome, TestRepo, isolate_git};
 
-use super::{Entry, Sides, Unmerged, files_left, marked, not_changed, note_never_text, unmerged};
+use super::{
+    Entry, OpenConflict, Sides, Unmerged, files_left, left_unmerged, marked, not_changed,
+    not_solved, note_never_text, unmerged, unsolved,
+};
 use crate::earlier::event::UpdateConflict;
 use crate::earlier::event::samples::{sample_base_conflict, sample_built_on};
 use crate::event::BuiltOn;
+use crate::task::history::History;
 use crate::task_git::TaskGit;
 
 fn blocks(text: &str) -> Vec<String> {
@@ -188,6 +193,19 @@ fn a_block_counts_only_in_a_file_of_the_conflict_and_if_no_side_had_it() {
     assert_eq!(it.left_with("both\n\n", &other), ["other"]);
 }
 
+/// The next agent and the user are told only about those that are left.
+#[test]
+fn a_file_that_is_solved_is_not_named_anymore() {
+    let mut it = Conflicting::new();
+    it.conflict.not_asked = Some("the project is stopped".to_owned());
+    let commit = it.commit_with(BLOCK);
+    let left = not_solved(it.repo.path(), &it.conflict, &commit, &Unmerged::new());
+    let left = left.unwrap().unwrap();
+    assert_eq!(left.files, ["code"]);
+    assert_eq!(left.left_in, Some(commit));
+    assert_eq!(left.not_asked, None, "that was before somebody merged it");
+}
+
 #[test]
 fn a_file_without_markers_is_not_solved_as_long_as_it_is_what_git_left() {
     let it = Conflicting::new();
@@ -316,6 +334,43 @@ fn an_attribute_or_a_setting_can_keep_git_from_writing_markers() {
     assert_eq!(never_text(), ["binary", "none", "own", "plain"]);
     it.repo.git(&["config", "merge.default", "text"]);
     assert_eq!(never_text(), ["binary", "none", "own"]);
+}
+
+/// Without that, the side of the task would count as what somebody chose.
+#[test]
+fn what_is_unmerged_is_known_with_whether_git_merges_it_as_text() {
+    let it = Conflicting::new();
+    it.repo.write(".git/info/attributes", "code -merge\n");
+    let mut merge = Command::new("git");
+    merge.args(["-c", "user.name=mika", "-c", "user.email=mika@example.com"]);
+    merge.args(["merge", "main"]).current_dir(it.repo.path());
+    let output = crate::spawn::output(isolate_git(&mut merge)).unwrap();
+    assert!(!output.status.success(), "{output:?}");
+    let git = TaskGit::open(it.repo.path(), it.repo.path().join(".git/other-index")).unwrap();
+    let left = left_unmerged(&git).unwrap();
+    assert!(left.contains_key("code"), "{output:?}");
+    assert!(left["code"].is_never_text && !left["test"].is_never_text);
+}
+
+/// The commit from before has no merge, so nothing of it is left there.
+#[test]
+fn a_commit_without_the_merge_has_the_whole_conflict_again() {
+    let it = Conflicting::new();
+    let open = OpenConflict {
+        conflict: UpdateConflict {
+            left_in: Some("c0ffee".to_owned()),
+            ..it.conflict.clone()
+        },
+        left: Unmerged::new(),
+    };
+    let commit = it.commit_with("mine again\n");
+    let left = unsolved(it.repo.path(), &History::new(), &commit, &open).unwrap();
+    let expected = UpdateConflict {
+        commit,
+        left_in: None,
+        ..it.conflict.clone()
+    };
+    assert_eq!(left, Some(expected));
 }
 
 #[test]

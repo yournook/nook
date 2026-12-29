@@ -37,6 +37,8 @@ const SHORT: usize = 12;
 ///
 /// Ask it for a task, and it adds one to the queue of the project without another question.
 /// `nook lead status` names the tasks that it has made, and `nook task drop` cancels one.
+/// Ask it for something that needs several tasks, and it drafts a plan of them. None is created
+/// before you agree with `nook lead plan`.
 ///
 /// You can leave it with ctrl+g q and come back. If nobody is there for 10 minutes and it
 /// is not in the middle of an answer, its program ends, and the next talk goes on in the
@@ -67,6 +69,20 @@ pub enum LeadCommand {
     },
     /// List the conversations with the lead.
     List,
+    /// Show a plan of several tasks that the lead has drafted, and create them if you agree.
+    ///
+    /// All of them are created, or none. If you say no, tell the lead what to change, and it drafts
+    /// another plan.
+    ///
+    /// If the output is no terminal, only the file of tasks is printed, and nobody is asked:
+    /// `nook lead plan > plan.toml` lets you change it yourself for `nook run --file`.
+    Plan {
+        /// The number of the plan [default: the first one that waits for you, or else the last one].
+        number: Option<u32>,
+        /// The number of the conversation in which it was drafted [default: the one that goes on].
+        #[arg(long)]
+        conversation: Option<u32>,
+    },
     /// Show how the leads of all projects and groups stand, or only that of `--group`.
     Status {
         /// Print one JSON object.
@@ -89,6 +105,10 @@ pub fn run(daemon: &Address, args: &LeadArgs) -> anyhow::Result<()> {
         Some(LeadCommand::Clear) => clear(open()?),
         Some(LeadCommand::Log { conversation }) => log(open()?, *conversation),
         Some(LeadCommand::List) => list(open()?),
+        Some(LeadCommand::Plan {
+            number,
+            conversation,
+        }) => plan::run(open()?, *conversation, *number),
         Some(LeadCommand::Status { json }) => {
             let leads = match group {
                 Some(_) => vec![open()?.status()?],
@@ -298,7 +318,8 @@ impl<'a> Shown<'a> {
         );
         text += &copies(self.key, lead);
         if lead.can_make_tasks {
-            text += "ask it for a task, and it adds one to the queue\n";
+            text += "ask it for a task, and it adds one to the queue; it drafts several for you to \
+                     agree to\n";
         }
         text += &sentences(&lead.said);
         text += &self.changes(&lead.changes);
@@ -331,10 +352,13 @@ impl<'a> Shown<'a> {
             Ok(None) => return format!("{head}; the daemon has stopped\n"),
             Err(error) => return format!("{head}; {}\n", one_line(&format!("{error:#}"))),
         };
+        let news = { now.said.iter() }.filter(|it| !before.said.contains(it));
+        let news = sentences(&news.cloned().collect::<Vec<_>>());
         if now.conversation != before.conversation {
             let log = self.command(&format!("log {}", before.conversation));
             return format!(
-                "{head}; the conversation is over, and a new one has begun; {log} prints the old one\n"
+                "{head}; the conversation is over, and a new one has begun; {log} prints the old \
+                 one\n{news}"
             );
         }
         let mut text = match (is_detached, now.is_running) {
@@ -346,8 +370,7 @@ impl<'a> Shown<'a> {
             }
         };
         text += &self.still_runs(&now);
-        let news = now.said.into_iter().filter(|it| !before.said.contains(it));
-        text += &sentences(&news.collect::<Vec<_>>());
+        text += &news;
         let last = before.changes.last().map_or(0, |change| change.number);
         let new = now.changes.into_iter().filter(|it| it.number > last);
         text + &self.changes(&new.collect::<Vec<_>>())
@@ -633,6 +656,7 @@ fn to_json(leads: &[LeadStatus]) -> anyhow::Result<String> {
     Ok(json + "\n")
 }
 
+mod plan;
 pub mod tools;
 
 #[cfg(test)]

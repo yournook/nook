@@ -5,6 +5,7 @@ use std::time::Duration;
 use tokio::sync::oneshot;
 use tokio::time::{Instant, timeout_at};
 
+use super::plan::To;
 use super::{Scheduler, settled};
 use crate::Error;
 use crate::error::describe;
@@ -170,6 +171,7 @@ impl Scheduler {
         record.write(&file)?;
         self.0.leads.tell();
         let tasks = self.tasks_of_lead(lead, number, &knows, &mut said);
+        said.extend(self.plan_news(lead, number, To::Person));
         Ok(Step::Cleared(ClearedLead {
             conversation: number,
             tasks,

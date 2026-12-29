@@ -13,6 +13,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use tokio::time::{Instant, timeout_at};
 
 use super::Scheduler;
+use super::plan::To;
 use crate::Error;
 use crate::error::describe;
 use crate::lead::copy::{LOOK_LIMIT, Settled, changes};
@@ -230,6 +231,7 @@ impl Scheduler {
     ) -> Result<String, Error> {
         let nook = &self.0.nook;
         let tasks = self.tasks_of_lead(lead, number, knows, &mut said);
+        said.extend(self.plan_news(lead, number, To::Lead));
         let told = Told {
             name: &program.name,
             is_group: lead.is_group(),

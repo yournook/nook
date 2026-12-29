@@ -4,7 +4,7 @@ use std::os::fd::OwnedFd;
 
 use nook_core::account::AccountName;
 use nook_core::config::Kind;
-use nook_core::protocol::{AskedTask, LeadKey};
+use nook_core::protocol::{AskedPlan, AskedTask, LeadKey};
 use nook_core::task::TaskId;
 use nook_core::terminal::TerminalSize;
 
@@ -86,8 +86,34 @@ fn a_talk_with_a_lead_has_no_limit_and_its_start_a_long_one() {
             prompt: "Fix it.".to_owned(),
         },
     };
+    let draft = Request::DraftLeadPlan {
+        secret: "5ec7e7".to_owned(),
+        plan: AskedPlan {
+            call: "1".to_owned(),
+            project_name: None,
+            toml: String::new(),
+        },
+    };
     for request in [
         add,
+        draft,
+        Request::ShowLeadPlan {
+            lead: lead(),
+            conversation: None,
+            number: None,
+        },
+        Request::AddLeadPlan {
+            lead: lead(),
+            conversation: 1,
+            number: 1,
+            read: Vec::new(),
+            only_check: false,
+        },
+        Request::TurnDownLeadPlan {
+            lead: lead(),
+            conversation: 1,
+            number: 1,
+        },
         Request::StartLead { lead: lead() },
         Request::ShowLead { lead: lead() },
         Request::ClearLead { lead: lead() },

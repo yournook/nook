@@ -281,6 +281,7 @@ fn once_the_tasks_are_created_the_first_one_is_chosen_on_the_board() {
             task: super::task(number, TaskState::Queued, "why", 0).into(),
             title: String::new(),
             is_issue_closed: false,
+            lacks_others: false,
         };
         let tasks = (5..5 + count).map(created).collect();
         answer(&mut app, Response::TasksRequested { tasks });

@@ -837,6 +837,49 @@ pub enum Request {
         #[serde(flatten)]
         task: AskedTask,
     },
+    /// Keeps a plan of several tasks that a person asked their lead for, if nothing is wrong in it. No
+    /// task is made. Only the lead sends this, as [`Request::AddLeadTask`]. It answers
+    /// [`Response::LeadPlan`], or an error with every mistake.
+    DraftLeadPlan {
+        /// As in [`Request::HearAgent`].
+        secret: String,
+        #[serde(flatten)]
+        plan: AskedPlan,
+    },
+    /// Asks for a plan that a lead has drafted. It answers [`Response::LeadPlan`].
+    ShowLeadPlan {
+        #[serde(flatten)]
+        lead: LeadKey,
+        /// The number of the conversation, or `None` for the one that goes on.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        conversation: Option<u32>,
+        /// The number of the plan, or `None` for the first one that waits for the person, or else the
+        /// last one.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        number: Option<u32>,
+    },
+    /// Creates all tasks of a plan that a lead has drafted, or none, because the person agrees to it.
+    /// With `only_check`, tells them as they would be. It answers [`Response::TasksRequested`], or an
+    /// error with every mistake.
+    AddLeadPlan {
+        #[serde(flatten)]
+        lead: LeadKey,
+        conversation: u32,
+        number: u32,
+        /// The issues that its tasks name, as the person has read them. As with
+        /// [`PlannedTask::read`](crate::scheduler::PlannedTask::read), no agent gets another text.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        read: Vec<Issue>,
+        only_check: bool,
+    },
+    /// Records that the person does not want a plan that a lead has drafted. It answers
+    /// [`Response::LeadPlan`], which says if the plan was added or replaced before that.
+    TurnDownLeadPlan {
+        #[serde(flatten)]
+        lead: LeadKey,
+        conversation: u32,
+        number: u32,
+    },
     /// Starts the daemon again, with the program that is now where its own was, as soon as no
     /// task is active. Until then it goes on as before. It answers
     /// [`Response::RestartPlanned`].
@@ -855,7 +898,8 @@ impl Request {
     /// is refused at once instead of after GitHub was asked. `Attach` is for a person too,
     /// because a client that is attached can type.
     ///
-    /// `AddLeadTask` is the only exception. It has the secret of a lead, which decides about it.
+    /// `AddLeadTask` and `DraftLeadPlan` are the only exceptions. They have the secret of a lead, which
+    /// decides about them. To agree to a plan is for a person, as everything else.
     ///
     /// `ProposeProject` is such a plan. `FindRepositories` only reads, but it is for a person
     /// too: it reads up to thousands of folders of the home directory, and what it finds is
@@ -893,6 +937,7 @@ impl Request {
                 | Self::ListAccounts
                 | Self::HearAgent { .. }
                 | Self::AddLeadTask { .. }
+                | Self::DraftLeadPlan { .. }
         )
     }
 }
@@ -1150,6 +1195,9 @@ pub enum Response {
     LeadCleared(ClearedLead),
     /// The answer to [`Request::AddLeadTask`].
     LeadTaskAdded(AddedTask),
+    /// The answer to [`Request::DraftLeadPlan`], [`Request::ShowLeadPlan`], and
+    /// [`Request::TurnDownLeadPlan`].
+    LeadPlan(LeadPlan),
     /// The answer to [`Request::ListLeadTasks`].
     LeadTasks {
         /// The tasks as they are now, the first one first.

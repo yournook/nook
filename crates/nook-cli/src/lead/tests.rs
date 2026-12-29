@@ -130,7 +130,7 @@ fn the_opening_says_what_the_lead_reads_and_how_to_leave_it() {
              taken away and kept",
             "it is given a copy of main at 0123456789ab to read, without what is not committed \
              and without other branches",
-            "ask it for a task, and it adds one to the queue",
+            "ask it for a task, and it adds one to the queue; it drafts several for you to agree to",
             lines[3],
             "Nook took away what the lead changed: file1; it is kept in /kept/1",
             "+ task 24 for my app · Title 24 · queued",
@@ -142,7 +142,8 @@ fn the_opening_says_what_the_lead_reads_and_how_to_leave_it() {
     assert!(!text.contains('\u{1b}'), "{text:?}");
 
     lead.can_make_tasks = false;
-    let offer = "ask it for a task, and it adds one to the queue\n";
+    let offer = "ask it for a task, and it adds one to the queue; it drafts several for you to agree \
+                 to\n";
     assert_eq!(shown.opening(&lead), text.replace(offer, ""));
 
     lead.copies[0].commit = None;
@@ -169,7 +170,7 @@ fn the_opening_of_the_lead_of_a_group_has_a_line_for_each_project() {
              without other branches",
             "my app: main at 0123456789ab",
             "my api: cannot be read now",
-            "ask it for a task, and it adds one to the queue",
+            "ask it for a task, and it adds one to the queue; it drafts several for you to agree to",
             "my api: The lead cannot read it now: it is gone.",
             "it gets every key but ctrl+g: ctrl+g q leaves it, and ctrl+g ctrl+g sends ctrl+g",
             "`nook lead --group shop` comes back to it",
@@ -240,8 +241,10 @@ fn after_a_session_the_user_reads_how_the_lead_is_now() {
         still_runs: Some("its process group 7 may still run".to_owned()),
         ..ended()
     };
+    // A plan of the conversation that is over can still wait.
     let other = Lead {
         conversation: 3,
+        said: vec!["a plan\nwaits".to_owned()],
         ..lead()
     };
     let failed = anyhow::anyhow!("no\nway").context("it broke");
@@ -284,7 +287,7 @@ fn after_a_session_the_user_reads_how_the_lead_is_now() {
             false,
             Ok(Some(other)),
             "the session has ended; the conversation is over, and a new one has begun; \
-             `nook lead log 2` prints the old one\n",
+             `nook lead log 2` prints the old one\na plan waits\n",
         ),
     ];
     for (is_detached, now, expected) in cases {

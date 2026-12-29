@@ -164,6 +164,62 @@ impl LeadTask {
     }
 }
 
+/// A plan of several tasks that a lead has drafted, for the daemon to check and to keep.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AskedPlan {
+    /// The ID of this call. The same one never makes a second plan.
+    pub call: String,
+    /// As in [`AskedTask`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub project_name: Option<String>,
+    /// A file of tasks that an agent wrote, which nobody has checked.
+    pub toml: String,
+}
+
+/// A plan that a lead has drafted, as it stands now.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LeadPlan {
+    /// The number of the conversation in which it was drafted.
+    pub conversation: u32,
+    /// Its number in the conversation, from 1 on.
+    pub number: u32,
+    pub project: ProjectName,
+    /// What a person reads for the project.
+    pub label: String,
+    /// The file of tasks, as the lead wrote it. It can have control characters in it.
+    pub toml: String,
+    pub state: PlanState,
+    /// The command with which the person sees it and decides, on the machine of the daemon. That of the
+    /// lead of a project is for the directory of the project.
+    pub command: String,
+    /// What the agents of its tasks cannot do that the lead can expect of them. Only the answer to the
+    /// lead that drafts it has this.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub limits: Vec<String>,
+}
+
+/// These tasks by their numbers, such as `task 3` or `tasks 3, 4`.
+#[must_use]
+pub fn tasks_in_words(tasks: &[TaskId]) -> String {
+    let numbers: Vec<_> = tasks.iter().map(ToString::to_string).collect();
+    let word = if tasks.len() == 1 { "task" } else { "tasks" };
+    format!("{word} {}", numbers.join(", "))
+}
+
+/// What became of a plan.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "is", rename_all = "snake_case")]
+pub enum PlanState {
+    /// It waits for the person.
+    Open,
+    /// The person said no. They can still agree.
+    TurnedDown,
+    /// The lead has drafted a later one for the same project, which counts instead.
+    Replaced { by: u32 },
+    /// The person agreed, and these are its tasks.
+    Added { tasks: Vec<TaskId> },
+}
+
 /// Something that the lead has changed, and that Nook has taken away and keeps.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LeadChange {

@@ -1,6 +1,6 @@
 //! `nook run`: hand a task to the daemon and, with `--wait`, stay until it ends.
 
-mod file;
+pub(crate) mod file;
 
 use std::future::pending;
 use std::path::PathBuf;
@@ -312,7 +312,7 @@ fn create(here: &mut Here, request: &Request) -> anyhow::Result<TaskReport> {
 }
 
 /// Says that `task` was created, and what it does now. `name` is what its file calls it.
-fn said(task: &TaskReport, name: Option<&str>) -> String {
+pub(crate) fn said(task: &TaskReport, name: Option<&str>) -> String {
     let verb = match task.state {
         TaskState::Waiting => "created",
         TaskState::Queued => "queued",

@@ -252,12 +252,15 @@ fn the_server_for_tasks_is_allowed_by_a_name_that_nobody_knows_and_shows_no_secr
                 "args": ["lead-tools"],
                 "env_vars": ["NOOK_HOOK_SECRET", "NOOK_HOOK_DIR"],
                 "tool_timeout_sec": 3600,
-                "tools": { "add_task": { "approval_mode": "approve" } },
+                "tools": {
+                    "add_task": { "approval_mode": "approve" },
+                    "draft_plan": { "approval_mode": "approve" },
+                },
             } })
         );
         assert!(start.env.is_empty(), "{:?}", start.env);
     }
-    let tool = format!("mcp__{SERVER}__add_task");
+    let tool = format!("mcp__{SERVER}__draft_plan");
     assert!(tool.len() <= 64, "a model takes no longer name");
 }
 

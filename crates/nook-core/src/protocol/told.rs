@@ -69,6 +69,9 @@ impl Request {
             Self::StartLead { lead }
             | Self::ShowLead { lead }
             | Self::ListLeadTasks { lead, .. }
+            | Self::ShowLeadPlan { lead, .. }
+            | Self::AddLeadPlan { lead, .. }
+            | Self::TurnDownLeadPlan { lead, .. }
             | Self::AttachLead { lead, .. }
             | Self::ClearLead { lead }
             | Self::ReadLeadLog { lead, .. } => match lead {

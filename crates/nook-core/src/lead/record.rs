@@ -34,6 +34,9 @@ pub(crate) struct Record {
     /// The number of the last conversation, or 0 if there was none.
     #[serde(default)]
     pub(crate) last: u32,
+    /// The conversations before the one with this number were about an earlier project of the same name.
+    #[serde(default)]
+    pub(crate) first: u32,
     /// The conversation that the next talk goes on in, if there is one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) talk: Option<Talk>,

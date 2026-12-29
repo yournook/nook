@@ -217,6 +217,7 @@ impl Scheduler {
         let mut record = Record::read(&file)?;
         self.remove_all_copies(lead, &mut record)?;
         record.talk = None;
+        record.first = record.last + 1;
         record.said.clear();
         record.is_silent = false;
         record.is_removed = false;

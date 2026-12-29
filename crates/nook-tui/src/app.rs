@@ -291,8 +291,7 @@ impl Layout {
     }
 }
 
-#[derive(Debug)]
-#[cfg_attr(test, derive(Clone))]
+#[cfg_attr(test, derive(Clone, Debug))]
 pub(crate) struct App {
     /// The projects, and which one has its board shown. What is below belongs to the
     /// shown one, or is not about a project.

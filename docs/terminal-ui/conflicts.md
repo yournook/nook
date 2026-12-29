@@ -20,9 +20,19 @@ conflicts with 23 · Show unread messages (working)
 Nothing to do now. The one that is merged later gets the conflict with main then. Before its gates, Nook can ask its agent once to solve that. Later, a fix does it.
 ```
 
-The brackets have the state of the other task and its pull request. At most ten files are named, and then how many more there are. `nook status <task-id>` prints the same, and [the JSON output](../status-json/conflicts.md) has it as fields.
+If the task has [taken the other one in](../task-model.md#a-task-whose-pull-request-merges-by-itself) before its gates, that is there until the other one is merged:
 
-It is a hint. Nothing in Nook relies on it: no task waits, no gate runs again, and nothing is merged or refused because of it.
+```
+conflicts with 19 · Add rate limiting (PR #40, merges by itself)
+  src/api.rs
+Taken in before the gates. This task comes after 19 now.
+```
+
+The card does not show it, because the conflict is solved. If the other task changes its mind, for example because its auto-merge is turned off, the last line says so and what you can do.
+
+The brackets have the state of the other task and its pull request, and whether GitHub merges that by itself. At most ten files are named, and then how many more there are. `nook status <task-id>` prints the same, and [the JSON output](../status-json/conflicts.md) has it as fields.
+
+What a look has found is a hint. Nothing in Nook relies on it: no task waits, no gate runs again, and nothing is merged or refused because of it. Before Nook takes another task in, it compares the two once more.
 
 ## What is compared
 
@@ -51,6 +61,7 @@ What was found holds until the next look. If one of the two is merged, cleaned, 
 | The conflict | What happens |
 |---|---|
 | With another task | Nothing to do now. The one that is merged later gets the conflict with the base branch then. If its gates have not run yet, Nook can [ask its agent once](../task-model.md#a-conflict-with-the-base-branch) to solve that. Later, a fix does it. |
+| With another task whose pull request GitHub merges by itself, before the gates of this one | Nook [asks the agent once](../task-model.md#a-task-whose-pull-request-merges-by-itself) to merge that pull request, and this task comes after the other one from then on. The card says `the agent solves the conflict with task 19` meanwhile. If the agent does not solve it, [`f` or `nook task fix`](fix.md) lets it try again. |
 | With the base branch, while the agent works | It comes once the base branch is taken in. That is [before the gates](../task-model.md#the-base-branch-before-the-gates) if Nook does it there, and then Nook can ask the agent once to solve it. Otherwise it comes with the pull request. |
 | With the base branch, while the agent solves it | Nothing to do now. Nook has asked the agent, and the card says `the agent solves the conflict with main`. |
 | With the base branch, once the agent has ended | It comes after the next run of the agent or with the pull request. If the gates or GitHub have found it already, [`f` or `nook task fix`](fix.md) lets the agent solve it now. |

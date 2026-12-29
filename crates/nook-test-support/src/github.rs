@@ -828,6 +828,12 @@ impl FakeGitHub {
         self.set_part(number, "draft", &json!(is_draft));
     }
 
+    /// Turns auto-merge of pull request `number` on or off. Only [`merge`](Self::merge) merges it.
+    pub fn set_auto_merge(&self, number: u64, is_on: bool) {
+        let request = is_on.then(|| json!({ "__typename": "AutoMergeRequest" }));
+        self.set_part(number, "auto-merge", &json!(request));
+    }
+
     /// Gives the job `job` the log `text`.
     ///
     /// # Panics

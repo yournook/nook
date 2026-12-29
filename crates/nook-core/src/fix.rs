@@ -90,9 +90,10 @@ pub enum Fault {
         /// The earlier tasks, such as `task 1 and task 2`.
         tasks: String,
     },
-    /// The base branch conflicts with the commit of the task, as Nook found before the gates.
+    /// The base branch conflicts with the commit of the task, as Nook found before the gates, or a
+    /// task that was [taken in](crate::taken_in) there.
     BaseConflict {
-        /// The base branch.
+        /// The base branch, or the other task, such as `task 1`.
         base: String,
     },
     /// The pull request conflicts with its base branch.
@@ -239,13 +240,14 @@ fn faults(details: &TaskDetails) -> Vec<Fault> {
         .collect();
     let conflict = details.update_conflict.as_ref();
     let conflicting_base = conflict.and_then(|conflict| conflict.base.as_ref());
-    found.extend(conflict.map(|conflict| match &conflict.base {
-        Some(base) => Fault::BaseConflict {
-            base: base.to_string(),
-        },
-        None => Fault::EarlierConflict {
-            tasks: conflict.built_on.tasks(),
-        },
+    found.extend(conflict.map(|conflict| {
+        if conflict.is_before_gates() {
+            let base = conflict.whose();
+            Fault::BaseConflict { base }
+        } else {
+            let tasks = conflict.whose();
+            Fault::EarlierConflict { tasks }
+        }
     }));
     if state == TaskState::NeedsReview {
         // A person decides about the task before anything else is done about it.

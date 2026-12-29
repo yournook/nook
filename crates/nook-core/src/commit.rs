@@ -302,12 +302,11 @@ pub(crate) fn commit(
 }
 
 /// The message of a commit with what the last run of `task` changed. If it `solves` a conflict before
-/// the gates, it is the merge with the base branch.
+/// the gates, it is the merge with the base branch, or with the task that was taken in.
 fn message(task: &Task, solves: bool) -> String {
     let (title, id) = (task.title(), task.id);
-    let base = { task.base_conflict() }.and_then(|conflict| conflict.base.as_ref());
-    let later = if let Some(base) = base.filter(|_| solves) {
-        format!(" (conflict with {base})")
+    let later = if let Some(conflict) = task.base_conflict().filter(|_| solves) {
+        format!(" (conflict with {})", conflict.whose())
     } else if task.runs > 1 {
         format!(" (run {})", task.runs)
     } else {

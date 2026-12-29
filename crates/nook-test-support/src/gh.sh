@@ -72,6 +72,8 @@ status() {
     printf '"isDraft":%s,"mergeStateStatus":"%s","reviewDecision":null,' "$part" "$merge_state"
     part base main
     printf '"baseRefName":"%s","baseRef":{"target":{"oid":"%s"}},' "$part" "$base"
+    part auto-merge null
+    printf '"isInMergeQueue":false,"autoMergeRequest":%s,' "$part"
     part opinions "$none"
     printf '"latestOpinionatedReviews":%s,' "$part"
     part reviews "$none"

@@ -1,5 +1,5 @@
-//! What the agent of a task is told that is to solve a conflict with the base branch before the
-//! gates.
+//! What the agent of a task is told that is to solve a conflict before the gates: with the base
+//! branch, or with a task that was taken in.
 //!
 //! It has just ended, and goes on in the same conversation. So it is told only what is new, with the
 //! same words and the same rules as an agent that a person lets fix that conflict.
@@ -21,7 +21,7 @@ pub(crate) fn to_solve(
     conflict: &UpdateConflict,
     undelivered: &[String],
 ) -> Result<String, Error> {
-    let base = { conflict.base.as_ref() }.map_or_default(ToString::to_string);
+    let base = conflict.whose();
     let text = format!(
         "You go on with task {id}, in this worktree and on the branch {branch}. What you changed is \
          committed there. Nook wanted to merge the last changes of {base} before the gates run, and \

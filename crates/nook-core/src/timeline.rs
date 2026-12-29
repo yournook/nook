@@ -352,6 +352,7 @@ impl Reader {
             | Event::StartFound(_)
             | Event::ChangesTaken(_)
             | Event::UpdateConflicted(_)
+            | Event::TaskTakenIn(_)
             | Event::AgentSentBack(_)
             | Event::GateWithoutResult(_)
             | Event::ChecksRunAgain(_)

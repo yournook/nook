@@ -9,7 +9,7 @@ use std::time::SystemTime;
 
 use crate::earlier::{Earlier, look};
 use crate::event::{
-    CheckOutcome, CommitsFound, Event, IssueChange, PullRequest, RecordedEvent, Replanned,
+    BuiltOn, CheckOutcome, CommitsFound, Event, IssueChange, PullRequest, RecordedEvent, Replanned,
     Rescheduled, StateChanged, TaskCreated, Verdict,
 };
 use crate::limit_wait::LimitWait;
@@ -17,6 +17,7 @@ use crate::pull_request::PullRequestStatus;
 use crate::queue::{PrioritySource, Turn, arrange};
 use crate::refs;
 use crate::retry::auto::AutoRetries;
+use crate::taken_in;
 use crate::task::{LimitStop, Task, TaskId, TaskState, Worktrees};
 
 /// Takes `recorded` into the one of `tasks` that it belongs to. An event of a task whose
@@ -47,6 +48,7 @@ pub(crate) fn fold_unarranged(
             | Event::ChangesTaken(_)
     ) {
         look(tasks);
+        taken_in::look(tasks);
     }
     matches!(
         recorded.event,
@@ -93,6 +95,7 @@ impl Task {
             held_back_by: Vec::new(),
             earlier: Vec::new(),
             update_conflict: None,
+            taken_in: Vec::new(),
             priority: created.priority,
             priority_from: if created.by_label {
                 PrioritySource::Labels
@@ -168,11 +171,9 @@ impl Task {
                 self.retries.note_result(result);
             }
             Event::CommitRecorded(recorded) => self.record_commit(&recorded.commit),
-            Event::ChangesTaken(built_on) => {
-                self.earlier = { built_on.of.iter().cloned() }.map(Earlier::from).collect();
-                self.update_conflict = None;
-            }
+            Event::ChangesTaken(built_on) => self.take_changes(built_on),
             Event::UpdateConflicted(conflict) => self.update_conflict = Some(conflict.clone()),
+            Event::TaskTakenIn(taken) => self.note_taken_in(taken),
             Event::DiffSummaryRecorded(diff) if diff.files.is_empty() => self.has_no_changes(),
             Event::NoteLeft(note) => self.note = Some(note.first_line()),
             Event::AgentSentBack(sent) => {
@@ -248,6 +249,12 @@ impl Task {
         }
     }
 
+    fn take_changes(&mut self, built_on: &BuiltOn) {
+        self.earlier = { built_on.of.iter().cloned() }.map(Earlier::from).collect();
+        self.update_conflict = None;
+        self.note_changes_of_taken(built_on);
+    }
+
     /// The run is the same as any other that a person begins.
     fn take_over_retry(&mut self) {
         self.retries.take_over();
@@ -268,10 +275,10 @@ impl Task {
     }
 
     fn record_commit(&mut self, commit: &str) {
-        // Whether the base branch still conflicts is not known until Nook merges it again, and nothing
-        // else says that it did. If the commit has it, that is recorded as taken.
+        // Whether what Nook found before the gates still conflicts is not known until it is merged
+        // again, and nothing else says that it did. If the commit has it, that is recorded as taken.
         self.update_conflict
-            .take_if(|conflict| conflict.base.is_none() && conflict.commit != commit);
+            .take_if(|conflict| !conflict.is_before_gates() && conflict.commit != commit);
         self.commit = Some(commit.to_owned());
         self.is_uncommitted = false;
     }
@@ -296,6 +303,7 @@ impl Task {
             self.priority_from = PrioritySource::Person;
         }
         self.after.clone_from(&rescheduled.after);
+        self.forget_taken_in();
         if rescheduled.agent.is_some() {
             self.agent.clone_from(&rescheduled.agent);
         }
@@ -418,7 +426,7 @@ impl Task {
         if let Some(decision) = &change.decision {
             self.note = None;
             if matches!(decision.verdict, Verdict::Approved { .. }) {
-                self.update_conflict = None;
+                self.leave_conflict();
                 for earlier in &mut self.earlier {
                     earlier.had.clone_from(&earlier.now);
                 }

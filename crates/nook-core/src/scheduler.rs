@@ -126,7 +126,7 @@ use crate::terminal::{self, Host, Terminal};
 use crate::transition::Trigger;
 
 pub(crate) use disk::{Measures, moves_worktree};
-pub(crate) use follow::{INTERVAL as FOLLOW_INTERVAL, PutOffs, Unclosed};
+pub(crate) use follow::{INTERVAL as FOLLOW_INTERVAL, PutOffs, Questions, Unclosed};
 pub use groups::ProjectsWatcher;
 use pull_request::Pushing;
 pub use request::{NewTask, Work};
@@ -752,6 +752,7 @@ impl Scheduler {
                 .with_temporary(temporary),
             daemon_environment: environment,
             conflicts: &self.0.conflicts,
+            questions: &self.0.questions,
             loaded,
         };
         run.run(&mut store, task, host, changes).await

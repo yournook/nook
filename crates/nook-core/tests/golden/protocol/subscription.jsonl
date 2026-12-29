@@ -106,6 +106,18 @@
           "src/lib.rs"
         ]
       },
+      "taken_in": [
+        {
+          "task": 1,
+          "pull_request": 40,
+          "commit": "c2",
+          "files": [
+            "src/lib.rs"
+          ],
+          "turned": "auto_merge_off",
+          "is_missing": true
+        }
+      ],
       "priority": "low",
       "priority_from": "labels",
       "turn": {
@@ -262,6 +274,7 @@
         ],
         "has_more": false,
         "is_draft": true,
+        "auto_merge": true,
         "rules": "needs_approval",
         "checks_registered": true
       },
@@ -496,6 +509,18 @@
           "src/lib.rs"
         ]
       },
+      "taken_in": [
+        {
+          "task": 1,
+          "pull_request": 40,
+          "commit": "c2",
+          "files": [
+            "src/lib.rs"
+          ],
+          "turned": "auto_merge_off",
+          "is_missing": true
+        }
+      ],
       "priority": "low",
       "priority_from": "labels",
       "turn": {
@@ -656,6 +681,7 @@
         ],
         "has_more": false,
         "is_draft": true,
+        "auto_merge": true,
         "rules": "needs_approval",
         "checks_registered": true
       },

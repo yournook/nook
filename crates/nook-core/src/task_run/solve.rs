@@ -1,9 +1,9 @@
-//! Asking the agent of a task to solve a conflict with the base branch before the gates.
+//! Asking the agent of a task to solve a conflict before the gates.
 //!
 //! The agent has just ended, and Nook found the conflict when it [took the base branch
-//! in](super::take_in). So the agent goes on in its conversation, in a run of its own, with what
-//! `nook task fix` tells it ([`fix::to_solve`]). The task goes from Verifying back to Running for that
-//! and keeps its slot, so it never queues for one again. While the agent works, Nook holds no lock of
+//! in](super::take_in), or [another task](super::take_in_task). So the agent goes on in its
+//! conversation, in a run of its own, with what `nook task fix` tells it ([`fix::to_solve`]). The task
+//! goes from Verifying back to Running for that and keeps its slot, so it never queues for one again. While the agent works, Nook holds no lock of
 //! the project and no turn of an exclusive gate: each step takes the lock for itself
 //! ([`with_store`](super::with_store)) and gives it back, and only [`check::run`](crate::check::run)
 //! waits for a turn, which begins after this has ended.
@@ -57,7 +57,7 @@ struct Now {
 
 /// Whether Nook asks the agent.
 #[derive(Debug, PartialEq, Eq)]
-enum Ask {
+pub(super) enum Ask {
     Yes,
     /// It does not, and that says something new to a person if there is a reason.
     No(Option<String>),
@@ -93,14 +93,8 @@ impl TaskRun<'_> {
         mut conflict: UpdateConflict,
     ) -> Result<Option<Task>, Error> {
         let history = store.history(task.id)?;
-        let now = Now {
-            was_asked: history.was_asked_to_solve(),
-            ends: self.supervisor.is_stopping(),
-            talks: history.talks(),
-            is_there: { is_at(git, conflict.commit.clone()).await }.map_err(|it| describe(&it)),
-            cannot_go_on: self.why_not_go_on(&history, loaded).await,
-        };
-        let asked = match Ask::of(now) {
+        let may_ask = self.may_ask(&history, loaded, git, &conflict.commit);
+        let asked = match may_ask.await {
             Ask::Yes => question(task, &history, loaded, &conflict).map_err(|it| describe(&it)),
             Ask::No(why) => {
                 conflict.not_asked = why;
@@ -122,6 +116,23 @@ impl TaskRun<'_> {
         conflict.not_asked = Some(why);
         store.record(task.id, Event::UpdateConflicted(Box::new(conflict)))?;
         Ok(None)
+    }
+
+    /// Whether Nook asks the agent of the task with `history` to solve a conflict of `commit`.
+    pub(super) async fn may_ask(
+        &self,
+        history: &History,
+        loaded: &LoadedConfig,
+        git: &Arc<TaskGit>,
+        commit: &str,
+    ) -> Ask {
+        Ask::of(Now {
+            was_asked: history.was_asked_to_solve(),
+            ends: self.supervisor.is_stopping(),
+            talks: history.talks(),
+            is_there: { is_at(git, commit.to_owned()).await }.map_err(|it| describe(&it)),
+            cannot_go_on: self.why_not_go_on(history, loaded).await,
+        })
     }
 
     /// Why the agent of the task with `history` cannot go on in its last conversation, if so.
@@ -213,7 +224,7 @@ pub(super) struct Solved {
 }
 
 /// The change with which the agent of `task` is asked to solve the `conflict`.
-fn question(
+pub(super) fn question(
     task: &Task,
     history: &History,
     loaded: &LoadedConfig,
@@ -221,7 +232,7 @@ fn question(
 ) -> Result<StateChanged, Error> {
     let prompts = history.undelivered.prompts();
     let prompt = fix::to_solve(task.id, &task.branch, conflict, prompts)?;
-    let base = { conflict.base.as_ref() }.map_or_default(ToString::to_string);
+    let base = conflict.whose();
     let reason = format!(
         "{}, so its agent is asked once to solve that before the gates",
         conflict.describe()

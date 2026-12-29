@@ -114,7 +114,7 @@ If your machine lacks something that only one case needs, the script says `LEFT 
 
 For each pull request, CI changes the code in small ways, such as `<` to `>`, in the lines that the pull request changes. Each such change is a mutant. The tests of the packages that make up `nook` have to notice it. No gate does this, because it would slow down every task on your machine.
 
-The check "Mutants" has the result. Its summary counts the mutants and lists each one that no test noticed, with its file and line. The check fails if a mutant was missed, ran out of time, or was not tried. It passes if the change has no mutants, as one of the documentation alone.
+The check "Mutants" has the result. Its summary counts the mutants and lists each one that no test noticed, with its file and line. The check fails if a mutant was missed, ran out of time, or was not tried, or if the tests did not pass on the unchanged code. It passes if the change has no mutants, as one of the documentation alone.
 
 If a mutant was missed, a test is not always what is missing. Let the agent ask for each one, in this order:
 
@@ -124,7 +124,7 @@ If a mutant was missed, a test is not always what is missing. Let the agent ask 
 
 Nothing in the workflow leaves out a mutant that no test can notice, or whose test is not worth it. The check stays red, and the owner of the repository decides about that. Two kinds are left out because they cannot be tried. The first is code that Linux does not compile, because CI tries the mutants there. Such code is in a file of its own, such as `left/macos.rs`, which `scripts/mutants.sh` names. The second is four mutants in `supervisor.rs` that make a test kill every process of the user, and so the run itself. The tests notice them, which was tried by hand in a container. A test compares the script with this list, so that nothing is added unseen.
 
-Up to 15 jobs, "Try mutants", share the mutants. The log of each one has the output of [`cargo-mutants`](https://mutants.rs). If such a job fails before it tries a mutant, look there for a test that fails on the unchanged code. A single test fails after 5 minutes, so a mutant that makes a test run forever counts as noticed.
+Up to 15 jobs, "Try mutants", share the mutants. The log of each one has the output of [`cargo-mutants`](https://mutants.rs). One more job, "Test the unchanged code", runs the tests once without a mutant, in the same way as for each mutant. A test that fails there would seem to notice every mutant, so "Mutants" then fails too, whatever the others found. Look in the log of that job for the test. A single test fails after 5 minutes, so a mutant that makes a test run forever counts as noticed.
 
 To run them on your own machine:
 
@@ -140,4 +140,4 @@ To run them on your own machine:
    scripts/mutants.sh main --jobs 2
    ```
 
-It also tries what you have not committed, but a new file only after `git add`. The lists are in `mutants.out`. Other arguments go to `cargo mutants`, such as `--list`, which only prints the mutants. When it ends or you stop it, the script stops every process that the tests left and deletes their temporary files. If something kills the script itself, a directory `/tmp/nkm.…` stays, and you can delete it.
+On your own machine, the script itself first runs the tests of the packages with mutants on the unchanged code. It also tries what you have not committed, but a new file only after `git add`. The lists are in `mutants.out`. Other arguments go to `cargo mutants`, such as `--list`, which only prints the mutants. When it ends or you stop it, the script stops every process that the tests left and deletes their temporary files. If something kills the script itself, a directory `/tmp/nkm.…` stays, and you can delete it.

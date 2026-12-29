@@ -9,9 +9,9 @@ use crate::reach::event::samples::sample_repos;
 use crate::recovery::kept::{Kept, StopOf};
 use crate::store::fixture::{Fixture, change, created, note};
 use crate::store::{EventStore, Stores};
-use crate::task::TaskId;
 use crate::task::TaskState::{self, Error, Failed, Passed, Preparing, Running, Verifying};
 use crate::task::event::samples::sample_limit;
+use crate::task::{StoppedBy, TaskId};
 use crate::transition::Trigger;
 
 /// Refuses all that is kept.
@@ -200,6 +200,21 @@ fn nothing_follows_by_itself_after_an_end_that_is_recorded_after_a_stop_by_the_u
             ..end.clone()
         };
         assert_eq!(ends_after_stop(StopOf::User, &end), expected);
+    }
+
+    // What a person had pushed during the gates would start them again.
+    for trigger in [Trigger::CheckNotStarted, Trigger::CommitFailed] {
+        let no_verdict = StateChanged {
+            run_end: None,
+            ..StateChanged::new(Verifying, trigger, "no verdict".to_owned()).unwrap()
+        };
+        assert_eq!(ends_after_stop(StopOf::Daemon, &no_verdict), no_verdict);
+        // It says still why there is no verdict, and does not count as a run that failed.
+        let by_a_person = StateChanged {
+            stopped_by: Some(StoppedBy::Person),
+            ..no_verdict.clone()
+        };
+        assert_eq!(ends_after_stop(StopOf::User, &no_verdict), by_a_person);
     }
 
     // Nothing would follow these, so the stop changes nothing about them.

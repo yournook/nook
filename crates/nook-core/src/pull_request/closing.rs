@@ -356,6 +356,7 @@ impl Task {
         let still_waits = change.rule.is_some() && change.to.is_pending();
         let does_it_again = change.retry.is_some()
             && !change.starts_conversation()
+            && !change.asks_to_solve()
             && !change.is_by_nook()
             && !still_waits;
         let starts = self.is_queued_by_a_comment() && !change.to.is_pending();

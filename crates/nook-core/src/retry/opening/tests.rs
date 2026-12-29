@@ -278,9 +278,21 @@ fn the_agent_gets_what_no_agent_got_and_a_new_one_also_the_last_fix() {
     events.push(Event::StateChanged(fix));
     events.extend(started());
     events.push(failed(None));
-    let [_, starts_anew] = told(events, |_| {});
+    let [_, starts_anew] = told(events.clone(), |_| {});
     let fix = "\n## What the agent was asked to fix last\n\nSolve it\n";
     assert!(starts_anew.contains(fix), "{starts_anew}");
+
+    // Nook asks it to solve a conflict before the gates of that fix.
+    events.pop();
+    let ended = step(TaskState::Running, Trigger::AgentSucceeded);
+    let base = "main".to_owned();
+    let merge = retry(Some("Merge it"), vec![Fault::BaseConflict { base }]);
+    let asked = step(TaskState::Verifying, Trigger::ConflictToSolve).with_retry(merge);
+    events.extend([Event::StateChanged(ended), Event::StateChanged(asked)]);
+    events.push(failed(None));
+    let [_, starts_anew] = told(events, |_| {});
+    assert!(starts_anew.contains(fix), "{starts_anew}");
+    assert!(!starts_anew.contains("Merge it"), "{starts_anew}");
 }
 
 #[test]

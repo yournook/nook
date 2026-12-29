@@ -133,6 +133,8 @@ pub enum Comes {
     AfterAnotherRun,
     /// It is there, and a fix solves it.
     Now,
+    /// The agent of the task solves it now, because Nook asked it to before the gates.
+    BeingSolved,
 }
 
 /// What a task has that is not merged yet.
@@ -495,6 +497,9 @@ impl NotKnown {
 
 /// When the conflict of `task` with the base branch has to be solved.
 fn comes_from_base(task: &Task) -> Comes {
+    if task.solves_conflict_with().is_some() {
+        return Comes::BeingSolved;
+    }
     if matches!(task.state, TaskState::Preparing | TaskState::Running) {
         return Comes::AfterTheAgent;
     }

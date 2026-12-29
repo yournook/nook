@@ -58,9 +58,21 @@ pub struct UpdateConflict {
     /// asked for the newer changes of the earlier tasks.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub base: Option<BaseBranch>,
+    /// If the branch has the merge already, but it is not solved in these files, the commit or the tree
+    /// that has them so: with conflict markers, or as Git had left them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub left_in: Option<String>,
+    /// Why Nook could not ask the agent to solve it before the gates, if a person may wonder.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub not_asked: Option<String>,
 }
 
 impl UpdateConflict {
+    /// Whether the branch has the merge already, but not solved.
+    pub(crate) fn is_merged(&self) -> bool {
+        self.left_in.is_some()
+    }
+
     /// Says what conflicts, on one line.
     #[must_use]
     pub fn describe(&self) -> String {
@@ -69,7 +81,11 @@ impl UpdateConflict {
             None => self.built_on.tasks(),
         };
         let files = self.files.join(", ");
-        format!("the last changes of {whose} conflict in {files}")
+        if self.is_merged() {
+            format!("the last changes of {whose} are merged, but not solved in {files}")
+        } else {
+            format!("the last changes of {whose} conflict in {files}")
+        }
     }
 }
 
@@ -126,6 +142,8 @@ pub(crate) mod samples {
             built_on: sample_built_on(),
             files: vec!["src/lib.rs".to_owned()],
             base: None,
+            left_in: None,
+            not_asked: None,
         }
     }
 

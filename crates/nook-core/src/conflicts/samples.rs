@@ -69,6 +69,7 @@ pub(crate) fn sample_conflicts() -> TaskConflicts {
             with(Comes::AfterTheAgent),
             with(Comes::AfterAnotherRun),
             with(Comes::Now),
+            with(Comes::BeingSolved),
             ConflictWith {
                 base: "main".to_owned(),
                 task: Some(OtherTask {

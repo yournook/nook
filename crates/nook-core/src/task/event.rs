@@ -188,10 +188,19 @@ pub enum Unused {
 
 impl StateChanged {
     /// Whether this change starts a new run of the task: a task that had ended
-    /// is active again, or is queued to be.
+    /// is active again, or is queued to be, or its agent is [asked](Self::asks_to_solve) to solve a
+    /// conflict.
     #[must_use]
     pub fn starts_run(&self) -> bool {
-        self.from.is_finished() && !self.to.is_finished()
+        (self.from.is_finished() && !self.to.is_finished()) || self.asks_to_solve()
+    }
+
+    /// Whether Nook asks the agent with this change to solve a conflict with the base branch before
+    /// the gates. That is a run of its own, but it goes on with the one before: nobody began it, so
+    /// whatever counts the runs of a person or those of Nook leaves it out.
+    #[must_use]
+    pub fn asks_to_solve(&self) -> bool {
+        (self.from, self.to) == (TaskState::Verifying, TaskState::Running)
     }
 
     /// Whether Nook starts the agent with this change by itself, so that nobody wrote anything for
@@ -272,10 +281,10 @@ impl StateChanged {
     }
 
     /// Whether the user started a conversation about the task with this change. Every
-    /// other run starts in another state than Running.
+    /// other run of a task that had ended starts in another state than Running.
     #[must_use]
     pub fn starts_conversation(&self) -> bool {
-        self.starts_run() && self.to == TaskState::Running
+        self.from.is_finished() && self.to == TaskState::Running
     }
 
     /// Whether the user talks to the agent from this change on, if it runs one again.

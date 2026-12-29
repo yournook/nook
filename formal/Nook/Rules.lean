@@ -66,6 +66,9 @@ def step (task : Task) : Event → Option Task
   -- `History` in the same file does the same for a run that `StateChanged::resumes` names.
   | .trigger .resume => (next (some task.state) .resume).map task.resume
   | .trigger .resumeAtLimit => (next (some task.state) .resumeAtLimit).map task.resume
+  -- The run before has made changes, so this one never goes back to where that began.
+  | .trigger .conflictToSolve =>
+    (next (some task.state) .conflictToSolve).map fun state => { state, began := none }
   | .trigger trigger => (next (some task.state) trigger).map task.move
   | .nothingHappened => if task.state.beforeGates then task.began.map task.move else none
 
@@ -189,6 +192,25 @@ theorem new_needs_verdict {trigger : Trigger} {task after : Task} {events : List
   simp only [create, Option.map_eq_some_iff] at created
   obtain ⟨_, _, rfl⟩ := created
   simp
+
+/-- Once the agent of a task was asked to solve a conflict before the gates, the task needs a
+verdict, also if the run before began from Passed. What that run made is not checked yet. -/
+theorem solving_needs_verdict {task asked after : Task} {events : List Event}
+    (asks : step task (.trigger .conflictToSolve) = some asked)
+    (happen : steps asked events = some after) (passed : after.state = .passed) :
+    ∃ event ∈ events, event.isVerdict = true := by
+  obtain ⟨state, began⟩ := task
+  refine needsVerdict_steps ?_ happen passed
+  cases state <;> simp_all [step, next, Task.needsVerdict] <;> grind
+
+/-- And the thing itself does happen, in a fix of a Passed task: whether the agent solves the
+conflict or fails, the gates run after it and can pass. -/
+theorem solving_can_pass :
+    ∀ trigger ∈ [Trigger.agentSucceeded, .solvingFailed],
+      steps { state := .verifying, began := some .passed }
+        [.trigger .conflictToSolve, .trigger trigger, .trigger .checksPassed]
+        = some { state := .passed, began := none } := by
+  decide
 
 /-! ## Rule 3: what is over stays over -/
 

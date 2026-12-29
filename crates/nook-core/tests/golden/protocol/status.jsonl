@@ -1128,6 +1128,15 @@
       },
       {
         "base": "main",
+        "task": null,
+        "files": [
+          "src/lib.rs"
+        ],
+        "more_files": 0,
+        "comes": "being_solved"
+      },
+      {
+        "base": "main",
         "task": {
           "id": 8,
           "title": "Add \"it\"",

@@ -13,12 +13,13 @@ use crate::config::event::samples::sample_config;
 use crate::earlier::event::samples::{sample_built_on, sample_conflict};
 use crate::earlier::event::{BuiltOn, Update, UpdateConflict};
 use crate::event::{
-    AgentPrompted, AgentUnheard, CheckOutcome, CheckResult, CommitRecorded, CopiedFile, Decider,
-    Decision, Event, OperationRefused, ProcessGroupStarted, PullRequest, Rescheduled, Retry,
-    RetryTakenOver, SessionReported, StateChanged, TakenConversation, TaskCreated, Unused, Verdict,
-    WorktreeCreated, WorktreePrepared,
+    AgentPrompted, AgentStarted, AgentUnheard, CheckOutcome, CheckResult, CommitRecorded,
+    CopiedFile, Decider, Decision, Event, OperationRefused, ProcessGroupStarted, PromptAdded,
+    PullRequest, Rescheduled, Retry, RetryTakenOver, SessionReported, StateChanged,
+    TakenConversation, TaskCreated, Unused, Verdict, WorktreeCreated, WorktreePrepared,
 };
 use crate::fix::Fault;
+use crate::limit_wait::LimitStep;
 use crate::note::event::samples::sample_note;
 use crate::operation::{Operation, Refusal};
 use crate::queue::Priority;
@@ -1178,6 +1179,152 @@ fn an_agent_that_was_not_heard_needs_no_look_if_nothing_happened_in_its_run() {
     assert_eq!(runs(&events), [1]);
     events.extend([talk, unheard, Event::StateChanged(failed)]);
     assert_eq!(runs(&events), [1, 3]);
+}
+
+/// What says that Nook does not ask again is recorded. So another daemon knows it too, and a retry
+/// by Nook itself does not ask, but whatever a person begins does.
+#[test]
+fn the_agent_is_asked_to_solve_a_conflict_once_until_a_person_begins_another_run() {
+    use TaskState::{Error, Running, Verifying};
+    let step = |from, trigger| Event::StateChanged(changed(from, trigger));
+    let by_nook = |trigger| {
+        let mut change = changed(Error, trigger);
+        change.auto_retry = trigger == Trigger::AutoRetry;
+        change.limit_step = (trigger == Trigger::ConditionMet).then_some(LimitStep::Over);
+        assert!(change.is_by_nook());
+        Event::StateChanged(change)
+    };
+    let retry = || by_nook(Trigger::AutoRetry);
+    let taken = || Event::ChangesTaken(sample_built_on());
+    let conflict = |is_merged: bool| {
+        Event::UpdateConflicted(Box::new(UpdateConflict {
+            base: Some("main".into()),
+            left_in: is_merged.then(|| "c0ffee".to_owned()),
+            ..sample_conflict()
+        }))
+    };
+    let fails = || step(Running, Trigger::AgentFailed);
+    let succeeds = || step(Running, Trigger::AgentSucceeded);
+    let no_gate = || step(Verifying, Trigger::CheckNotStarted);
+    let not_asked = vec![
+        Event::TaskCreated(created("nook/1")),
+        step(TaskState::Preparing, Trigger::PreparationSucceeded),
+    ];
+    let mut asked = not_asked.clone();
+    let asks = step(Verifying, Trigger::ConflictToSolve);
+    asked.extend([succeeds(), conflict(false), asks]);
+    let not_prepared = step(TaskState::Preparing, Trigger::PreparationFailed);
+    let by_person = step(Error, Trigger::Retry);
+    let over = Event::RetryTakenOver(RetryTakenOver::default());
+    for (begins, then, solves, was_asked) in [
+        (&not_asked, vec![], false, false),
+        (&not_asked, vec![fails(), retry()], false, false),
+        (&asked, vec![], true, true),
+        // It is still the run in which it was asked, however that ends.
+        (&asked, vec![fails()], true, true),
+        (&asked, vec![taken()], true, true),
+        (&asked, vec![fails(), retry()], false, true),
+        (
+            &asked,
+            vec![fails(), by_nook(Trigger::ConditionMet)],
+            false,
+            true,
+        ),
+        (
+            &asked,
+            vec![fails(), retry(), not_prepared, retry()],
+            false,
+            true,
+        ),
+        (&asked, vec![fails(), by_person], false, false),
+        (&asked, vec![fails(), retry(), over], false, false),
+        // It solved that one, so what a retry after a gate conflicts with is another one.
+        (
+            &asked,
+            vec![succeeds(), taken(), no_gate(), retry()],
+            false,
+            false,
+        ),
+        // It took in newer changes of an earlier task, and the base branch still conflicts.
+        (
+            &asked,
+            vec![succeeds(), taken(), conflict(false), no_gate(), retry()],
+            false,
+            true,
+        ),
+        // The branch has the merge, but not solved.
+        (
+            &asked,
+            vec![succeeds(), taken(), conflict(true), no_gate(), retry()],
+            false,
+            true,
+        ),
+    ] {
+        let read = history([begins.clone(), then.clone()].concat());
+        let found = (read.solves(), read.was_asked_to_solve());
+        assert_eq!(found, (solves, was_asked), "{then:?}");
+    }
+}
+
+/// The gates run after it in any case, so that they run does not say that it read anything.
+#[test]
+fn an_agent_that_was_to_solve_a_conflict_got_the_text_only_if_it_was_heard_or_its_kind_is_silent() {
+    let step = |from, trigger| Event::StateChanged(changed(from, trigger));
+    let unheard = |advice: Option<&str>| {
+        Event::AgentUnheard(AgentUnheard {
+            agent: "Claude Code".to_owned(),
+            advice: advice.map(str::to_owned),
+        })
+    };
+    let told = Event::AgentPrompted(AgentPrompted {
+        agent: "fake".to_owned(),
+        prompt: "solve it, and sort them".to_owned(),
+        anew_because: None,
+    });
+    let mut asks = changed(TaskState::Verifying, Trigger::ConflictToSolve);
+    asks.resumes = true;
+    asks.retry = Some(Retry {
+        prompt: Some("solve it, and sort them".to_owned()),
+        agent: "fake".to_owned(),
+        interactive: false,
+        fix: vec![Fault::BaseConflict {
+            base: "main".to_owned(),
+        }],
+    });
+    for (heard, left) in [
+        (None, vec![]),
+        (Some(unheard(None)), vec!["sort them"]),
+        (Some(unheard(Some("trust the hooks"))), vec![]),
+    ] {
+        let mut events = vec![
+            Event::TaskCreated(created("nook/1")),
+            step(TaskState::Preparing, Trigger::PreparationSucceeded),
+            step(TaskState::Running, Trigger::AgentSucceeded),
+            Event::PromptAdded(PromptAdded {
+                prompt: "sort them".to_owned(),
+            }),
+            Event::StateChanged(asks.clone()),
+            told.clone(),
+            Event::AgentStarted(AgentStarted { pgid: 7 }),
+        ];
+        events.extend(heard.clone());
+        events.push(step(TaskState::Running, Trigger::SolvingFailed));
+        let undelivered = history(events).undelivered;
+        assert_eq!(undelivered.prompts(), left, "{heard:?}");
+    }
+}
+
+/// The start of before is no newer one.
+#[test]
+fn a_merge_that_the_branch_has_without_being_solved_is_not_offered_again() {
+    let conflict = UpdateConflict {
+        base: Some("main".into()),
+        left_in: Some("c0ffee".to_owned()),
+        ..sample_conflict()
+    };
+    let created = Event::TaskCreated(created("nook/1"));
+    let conflicted = Event::UpdateConflicted(Box::new(conflict));
+    assert_eq!(history(vec![created, conflicted]).offered, []);
 }
 
 #[test]

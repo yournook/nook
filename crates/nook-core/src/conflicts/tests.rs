@@ -438,6 +438,11 @@ fn the_conflict_with_the_base_branch_comes_when_something_takes_that_in() {
         update_conflict: Some(Box::new(sample_base_conflict())),
         ..task(1, state)
     };
+    // The agent runs, and the task came to that from this state.
+    let after = |state| Task {
+        previous_state: Some(state),
+        ..conflicting(TaskState::Running)
+    };
     let on_github = |mergeability| Task {
         commit: Some("c0ffee".to_owned()),
         pull_request: Some(sample_pull_request()),
@@ -457,6 +462,24 @@ fn the_conflict_with_the_base_branch_comes_when_something_takes_that_in() {
         (task(1, TaskState::Preparing), Comes::AfterTheAgent),
         (task(1, TaskState::Running), Comes::AfterTheAgent),
         (conflicting(TaskState::Running), Comes::AfterTheAgent),
+        (after(TaskState::Preparing), Comes::AfterTheAgent),
+        (after(TaskState::Verifying), Comes::BeingSolved),
+        // It has solved it, and what conflicts now is something else.
+        (
+            Task {
+                update_conflict: None,
+                ..after(TaskState::Verifying)
+            },
+            Comes::AfterTheAgent,
+        ),
+        // An update by a person is in conflict with an earlier task, and not with this branch.
+        (
+            Task {
+                update_conflict: Some(Box::new(sample_conflict())),
+                ..after(TaskState::Verifying)
+            },
+            Comes::AfterTheAgent,
+        ),
         (task(1, TaskState::Verifying), Comes::AfterAnotherRun),
         (task(1, TaskState::NeedsReview), Comes::AfterAnotherRun),
         // It can be fixed, but that would not solve this conflict.

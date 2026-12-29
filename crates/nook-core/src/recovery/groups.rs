@@ -264,14 +264,13 @@ impl Group {
         let (Some(task), Some(mut processes)) = (self.task, self.left.clone()) else {
             return Ok(());
         };
-        let is_proven = self.proof == Proof::Proven;
         for process in &mut processes {
             if !self.proven.iter().any(|proven| is_same(proven, process)) {
                 process.started = None;
             }
         }
         let step = self.step.id();
-        tracing::warn!(%task, step, pgid, is_proven, ?processes, "a step of an earlier daemon may still run");
+        tracing::warn!(%task, step, pgid, ?processes, "a step of an earlier daemon may still run");
         store.record_processes_left(task, ProcessesLeft { step, processes })
     }
 

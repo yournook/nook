@@ -1,6 +1,6 @@
  nook app  ? help                   1 need you  0/4 running
  ┏━ 1 of 1  Task number 21 ━━━━━━━ task 21 · 50m ━ ? ━ ✕ ━┓
- ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR  fix and talk go back ┃
+ ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR                       ┃
  ┃╭─ Fix task 21? ─────────────────────────────────── ✕ ─╮┃
  ┃│ Gate did not pass: test                              │┃
  ┃│                                                      │┃
@@ -19,7 +19,7 @@
  ┃│  enter fix   esc cancel   ctrl+j new line  tab next  │┃
  ┃╰──────────────────────────────────────────────────────╯┃
  ┃                                                        ┃
- ┃  space keys   q close   f fix   i talk   t resume      ┃
+ ┃  then  f fix   space keys   q close   i talk           ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   space keys   enter open   f fix   i talk   t resume
 --- styles
@@ -80,11 +80,6 @@
 2:29-29 line
 2:31-31 dim
 2:33-34 dim
-2:37-39 dim
-2:41-43 dim
-2:45-48 dim
-2:50-51 dim
-2:53-56 dim
 2:58-58 red
 2:59-59 on #252536
 3:1-1 red
@@ -235,27 +230,23 @@
 20:1-1 red
 20:58-58 red
 21:1-1 red
-21:2-2 on panel
-21:3-3 on surface
-21:4-8 yellow on surface bold
-21:9-14 on surface
-21:15-15 on panel
-21:16-16 on surface
-21:17-17 yellow on surface bold
-21:18-24 on surface
-21:25-25 on panel
-21:26-26 on surface
-21:27-27 yellow on surface bold
-21:28-32 on surface
-21:33-33 on panel
-21:34-34 on surface
-21:35-35 yellow on surface bold
-21:36-41 on surface
-21:42-42 on panel
-21:43-43 on surface
-21:44-44 yellow on surface bold
-21:45-52 on surface
-21:53-57 on panel
+21:2-3 on panel
+21:4-7 on panel bold
+21:8-9 on panel
+21:10-10 yellow on panel bold
+21:11-16 on panel
+21:17-17 on surface
+21:18-22 yellow on surface bold
+21:23-28 on surface
+21:29-29 on panel
+21:30-30 on surface
+21:31-31 yellow on surface bold
+21:32-38 on surface
+21:39-39 on panel
+21:40-40 on surface
+21:41-41 yellow on surface bold
+21:42-47 on surface
+21:48-57 on panel
 21:58-58 red
 22:1-58 red
 23:0-0 on #1c1c2b

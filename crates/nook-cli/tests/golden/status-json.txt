@@ -165,27 +165,32 @@ $ nook status --json
           {
             "kind": "fix",
             "command": "nook task fix 6",
-            "does": "gives the agent what is wrong, with the end of the logs"
+            "does": "gives the agent what is wrong, with the end of the logs",
+            "goes_on": true
           },
           {
             "kind": "wait",
             "command": null,
-            "does": "wait with `nook task recheck 6 --more-time`, which runs the gates that ran out of time again, with more of it: all 3 slots are in use"
+            "does": "wait with `nook task recheck 6 --more-time`, which runs the gates that ran out of time again, with more of it: all 3 slots are in use",
+            "goes_on": false
           },
           {
             "kind": "retry",
             "command": "nook task retry 6",
-            "does": "starts the agent in a new conversation, because it cannot go on: the agent plain has no `kind`, so Nook does not know how to resume it"
+            "does": "starts the agent in a new conversation, because it cannot go on: the agent plain has no `kind`, so Nook does not know how to resume it",
+            "goes_on": false
           },
           {
             "kind": "wait",
             "command": null,
-            "does": "wait with `nook task recheck 6`, which runs the gates again, without the agent: all 3 slots are in use"
+            "does": "wait with `nook task recheck 6`, which runs the gates again, without the agent: all 3 slots are in use",
+            "goes_on": false
           },
           {
             "kind": "drop",
             "command": "nook task drop 6",
-            "does": "gives the task up, and keeps its branch"
+            "does": "gives the task up, and keeps its branch",
+            "goes_on": false
           }
         ]
       }
@@ -231,12 +236,14 @@ $ nook status --json
           {
             "kind": "retry",
             "command": "nook task retry 7",
-            "does": "starts the agent in a new conversation, because it cannot go on: the agent plain has no `kind`, so Nook does not know how to resume it"
+            "does": "starts the agent in a new conversation, because it cannot go on: the agent plain has no `kind`, so Nook does not know how to resume it",
+            "goes_on": true
           },
           {
             "kind": "drop",
             "command": "nook task drop 7",
-            "does": "gives the task up, and keeps its branch"
+            "does": "gives the task up, and keeps its branch",
+            "goes_on": false
           }
         ]
       }
@@ -318,17 +325,20 @@ $ nook status --json
           {
             "kind": "approve",
             "command": "nook task approve 9",
-            "does": "accepts that nothing was to change"
+            "does": "accepts that nothing was to change",
+            "goes_on": true
           },
           {
             "kind": "reject",
             "command": "nook task reject 9 --reason TEXT",
-            "does": "says that the result is not good, and why"
+            "does": "says that the result is not good, and why",
+            "goes_on": true
           },
           {
             "kind": "drop",
             "command": "nook task drop 9",
-            "does": "gives the task up, and keeps its branch"
+            "does": "gives the task up, and keeps its branch",
+            "goes_on": false
           }
         ]
       }
@@ -387,12 +397,14 @@ $ nook status --json
           {
             "kind": "retry",
             "command": "nook task retry 11",
-            "does": "starts the agent in a new conversation, because it cannot go on: the agent plain has no `kind`, so Nook does not know how to resume it"
+            "does": "starts the agent in a new conversation, because it cannot go on: the agent plain has no `kind`, so Nook does not know how to resume it",
+            "goes_on": true
           },
           {
             "kind": "drop",
             "command": "nook task drop 11",
-            "does": "gives the task up, and keeps its branch"
+            "does": "gives the task up, and keeps its branch",
+            "goes_on": false
           }
         ]
       }
@@ -438,22 +450,26 @@ $ nook status --json
           {
             "kind": "approve",
             "command": "nook task approve 12",
-            "does": "accepts the changes as they are"
+            "does": "accepts the changes as they are",
+            "goes_on": true
           },
           {
             "kind": "reject",
             "command": "nook task reject 12 --reason TEXT",
-            "does": "says that the result is not good, and why"
+            "does": "says that the result is not good, and why",
+            "goes_on": true
           },
           {
             "kind": "wait",
             "command": null,
-            "does": "wait with `nook task recheck 12`, which runs the gates again, without the agent: all 3 slots are in use"
+            "does": "wait with `nook task recheck 12`, which runs the gates again, without the agent: all 3 slots are in use",
+            "goes_on": false
           },
           {
             "kind": "drop",
             "command": "nook task drop 12",
-            "does": "gives the task up, and keeps its branch"
+            "does": "gives the task up, and keeps its branch",
+            "goes_on": false
           }
         ]
       }
@@ -495,22 +511,26 @@ $ nook status --json
           {
             "kind": "approve",
             "command": "nook task approve 13",
-            "does": "accepts the changes as they are"
+            "does": "accepts the changes as they are",
+            "goes_on": true
           },
           {
             "kind": "reject",
             "command": "nook task reject 13 --reason TEXT",
-            "does": "says that the result is not good, and why"
+            "does": "says that the result is not good, and why",
+            "goes_on": true
           },
           {
             "kind": "wait",
             "command": null,
-            "does": "wait with `nook task recheck 13`, which runs the gates again, without the agent: all 3 slots are in use"
+            "does": "wait with `nook task recheck 13`, which runs the gates again, without the agent: all 3 slots are in use",
+            "goes_on": false
           },
           {
             "kind": "drop",
             "command": "nook task drop 13",
-            "does": "gives the task up, and keeps its branch"
+            "does": "gives the task up, and keeps its branch",
+            "goes_on": false
           }
         ]
       }
@@ -583,17 +603,20 @@ $ nook status --json
           {
             "kind": "fix",
             "command": "nook task fix 14",
-            "does": "gives the agent what is wrong, with the end of the logs"
+            "does": "gives the agent what is wrong, with the end of the logs",
+            "goes_on": true
           },
           {
             "kind": "rerun_ci",
             "command": "nook task rerun-ci 14",
-            "does": "runs the checks on GitHub again"
+            "does": "runs the checks on GitHub again",
+            "goes_on": false
           },
           {
             "kind": "drop",
             "command": "nook task drop 14",
-            "does": "gives the task up, and keeps its branch"
+            "does": "gives the task up, and keeps its branch",
+            "goes_on": false
           }
         ]
       }
@@ -731,17 +754,20 @@ $ nook status --json
           {
             "kind": "retry",
             "command": "nook task retry 19",
-            "does": "starts the agent in a new conversation, because it cannot go on: the agent plain has no `kind`, so Nook does not know how to resume it"
+            "does": "starts the agent in a new conversation, because it cannot go on: the agent plain has no `kind`, so Nook does not know how to resume it",
+            "goes_on": true
           },
           {
             "kind": "wait",
             "command": null,
-            "does": "wait with `nook task recheck 19`, which runs the gates again, without the agent: all 3 slots are in use"
+            "does": "wait with `nook task recheck 19`, which runs the gates again, without the agent: all 3 slots are in use",
+            "goes_on": false
           },
           {
             "kind": "drop",
             "command": "nook task drop 19",
-            "does": "gives the task up, and keeps its branch"
+            "does": "gives the task up, and keeps its branch",
+            "goes_on": false
           }
         ]
       }
@@ -787,22 +813,26 @@ $ nook status --json
           {
             "kind": "fix",
             "command": "nook task fix 20",
-            "does": "gives the agent what is wrong, with the end of the logs"
+            "does": "gives the agent what is wrong, with the end of the logs",
+            "goes_on": true
           },
           {
             "kind": "retry",
             "command": "nook task retry 20",
-            "does": "starts the agent in a new conversation, because it cannot go on: the agent plain has no `kind`, so Nook does not know how to resume it"
+            "does": "starts the agent in a new conversation, because it cannot go on: the agent plain has no `kind`, so Nook does not know how to resume it",
+            "goes_on": false
           },
           {
             "kind": "wait",
             "command": null,
-            "does": "wait with `nook task recheck 20`, which runs the gates again, without the agent: all 3 slots are in use"
+            "does": "wait with `nook task recheck 20`, which runs the gates again, without the agent: all 3 slots are in use",
+            "goes_on": false
           },
           {
             "kind": "drop",
             "command": "nook task drop 20",
-            "does": "gives the task up, and keeps its branch"
+            "does": "gives the task up, and keeps its branch",
+            "goes_on": false
           }
         ]
       }
@@ -878,17 +908,20 @@ $ nook status --json
           {
             "kind": "change",
             "command": "nook task change 22 --not-after 8",
-            "does": "does not let it wait for what was given up"
+            "does": "does not let it wait for what was given up",
+            "goes_on": true
           },
           {
             "kind": "behind",
             "command": "nook task behind 8",
-            "does": "shows what helps all that wait for task 8"
+            "does": "shows what helps all that wait for task 8",
+            "goes_on": false
           },
           {
             "kind": "drop",
             "command": "nook task drop 22",
-            "does": "gives the task up, and keeps its branch"
+            "does": "gives the task up, and keeps its branch",
+            "goes_on": false
           }
         ]
       }
@@ -1678,27 +1711,32 @@ $ nook status 6 --json
         {
           "kind": "fix",
           "command": "nook task fix 6",
-          "does": "gives the agent what is wrong, with the end of the logs"
+          "does": "gives the agent what is wrong, with the end of the logs",
+          "goes_on": true
         },
         {
           "kind": "wait",
           "command": null,
-          "does": "wait with `nook task recheck 6 --more-time`, which runs the gates that ran out of time again, with more of it: all 3 slots are in use"
+          "does": "wait with `nook task recheck 6 --more-time`, which runs the gates that ran out of time again, with more of it: all 3 slots are in use",
+          "goes_on": false
         },
         {
           "kind": "retry",
           "command": "nook task retry 6",
-          "does": "starts the agent in a new conversation, because it cannot go on: the agent plain has no `kind`, so Nook does not know how to resume it"
+          "does": "starts the agent in a new conversation, because it cannot go on: the agent plain has no `kind`, so Nook does not know how to resume it",
+          "goes_on": false
         },
         {
           "kind": "wait",
           "command": null,
-          "does": "wait with `nook task recheck 6`, which runs the gates again, without the agent: all 3 slots are in use"
+          "does": "wait with `nook task recheck 6`, which runs the gates again, without the agent: all 3 slots are in use",
+          "goes_on": false
         },
         {
           "kind": "drop",
           "command": "nook task drop 6",
-          "does": "gives the task up, and keeps its branch"
+          "does": "gives the task up, and keeps its branch",
+          "goes_on": false
         }
       ]
     },
@@ -1967,12 +2005,14 @@ $ nook status 7 --json
         {
           "kind": "retry",
           "command": "nook task retry 7",
-          "does": "starts the agent in a new conversation, because it cannot go on: the agent plain has no `kind`, so Nook does not know how to resume it"
+          "does": "starts the agent in a new conversation, because it cannot go on: the agent plain has no `kind`, so Nook does not know how to resume it",
+          "goes_on": true
         },
         {
           "kind": "drop",
           "command": "nook task drop 7",
-          "does": "gives the task up, and keeps its branch"
+          "does": "gives the task up, and keeps its branch",
+          "goes_on": false
         }
       ]
     },
@@ -2269,17 +2309,20 @@ $ nook status 9 --json
         {
           "kind": "approve",
           "command": "nook task approve 9",
-          "does": "accepts that nothing was to change"
+          "does": "accepts that nothing was to change",
+          "goes_on": true
         },
         {
           "kind": "reject",
           "command": "nook task reject 9 --reason TEXT",
-          "does": "says that the result is not good, and why"
+          "does": "says that the result is not good, and why",
+          "goes_on": true
         },
         {
           "kind": "drop",
           "command": "nook task drop 9",
-          "does": "gives the task up, and keeps its branch"
+          "does": "gives the task up, and keeps its branch",
+          "goes_on": false
         }
       ]
     },
@@ -2789,12 +2832,14 @@ $ nook status 11 --json
         {
           "kind": "retry",
           "command": "nook task retry 11",
-          "does": "starts the agent in a new conversation, because it cannot go on: the agent plain has no `kind`, so Nook does not know how to resume it"
+          "does": "starts the agent in a new conversation, because it cannot go on: the agent plain has no `kind`, so Nook does not know how to resume it",
+          "goes_on": true
         },
         {
           "kind": "drop",
           "command": "nook task drop 11",
-          "does": "gives the task up, and keeps its branch"
+          "does": "gives the task up, and keeps its branch",
+          "goes_on": false
         }
       ]
     },
@@ -3074,22 +3119,26 @@ $ nook status 12 --json
         {
           "kind": "approve",
           "command": "nook task approve 12",
-          "does": "accepts the changes as they are"
+          "does": "accepts the changes as they are",
+          "goes_on": true
         },
         {
           "kind": "reject",
           "command": "nook task reject 12 --reason TEXT",
-          "does": "says that the result is not good, and why"
+          "does": "says that the result is not good, and why",
+          "goes_on": true
         },
         {
           "kind": "wait",
           "command": null,
-          "does": "wait with `nook task recheck 12`, which runs the gates again, without the agent: all 3 slots are in use"
+          "does": "wait with `nook task recheck 12`, which runs the gates again, without the agent: all 3 slots are in use",
+          "goes_on": false
         },
         {
           "kind": "drop",
           "command": "nook task drop 12",
-          "does": "gives the task up, and keeps its branch"
+          "does": "gives the task up, and keeps its branch",
+          "goes_on": false
         }
       ]
     },
@@ -3307,22 +3356,26 @@ $ nook status 13 --json
         {
           "kind": "approve",
           "command": "nook task approve 13",
-          "does": "accepts the changes as they are"
+          "does": "accepts the changes as they are",
+          "goes_on": true
         },
         {
           "kind": "reject",
           "command": "nook task reject 13 --reason TEXT",
-          "does": "says that the result is not good, and why"
+          "does": "says that the result is not good, and why",
+          "goes_on": true
         },
         {
           "kind": "wait",
           "command": null,
-          "does": "wait with `nook task recheck 13`, which runs the gates again, without the agent: all 3 slots are in use"
+          "does": "wait with `nook task recheck 13`, which runs the gates again, without the agent: all 3 slots are in use",
+          "goes_on": false
         },
         {
           "kind": "drop",
           "command": "nook task drop 13",
-          "does": "gives the task up, and keeps its branch"
+          "does": "gives the task up, and keeps its branch",
+          "goes_on": false
         }
       ]
     },
@@ -3569,17 +3622,20 @@ $ nook status 14 --json
         {
           "kind": "fix",
           "command": "nook task fix 14",
-          "does": "gives the agent what is wrong, with the end of the logs"
+          "does": "gives the agent what is wrong, with the end of the logs",
+          "goes_on": true
         },
         {
           "kind": "rerun_ci",
           "command": "nook task rerun-ci 14",
-          "does": "runs the checks on GitHub again"
+          "does": "runs the checks on GitHub again",
+          "goes_on": false
         },
         {
           "kind": "drop",
           "command": "nook task drop 14",
-          "does": "gives the task up, and keeps its branch"
+          "does": "gives the task up, and keeps its branch",
+          "goes_on": false
         }
       ]
     },
@@ -4554,17 +4610,20 @@ $ nook status 19 --json
         {
           "kind": "retry",
           "command": "nook task retry 19",
-          "does": "starts the agent in a new conversation, because it cannot go on: the agent plain has no `kind`, so Nook does not know how to resume it"
+          "does": "starts the agent in a new conversation, because it cannot go on: the agent plain has no `kind`, so Nook does not know how to resume it",
+          "goes_on": true
         },
         {
           "kind": "wait",
           "command": null,
-          "does": "wait with `nook task recheck 19`, which runs the gates again, without the agent: all 3 slots are in use"
+          "does": "wait with `nook task recheck 19`, which runs the gates again, without the agent: all 3 slots are in use",
+          "goes_on": false
         },
         {
           "kind": "drop",
           "command": "nook task drop 19",
-          "does": "gives the task up, and keeps its branch"
+          "does": "gives the task up, and keeps its branch",
+          "goes_on": false
         }
       ]
     },
@@ -4804,22 +4863,26 @@ $ nook status 20 --json
         {
           "kind": "fix",
           "command": "nook task fix 20",
-          "does": "gives the agent what is wrong, with the end of the logs"
+          "does": "gives the agent what is wrong, with the end of the logs",
+          "goes_on": true
         },
         {
           "kind": "retry",
           "command": "nook task retry 20",
-          "does": "starts the agent in a new conversation, because it cannot go on: the agent plain has no `kind`, so Nook does not know how to resume it"
+          "does": "starts the agent in a new conversation, because it cannot go on: the agent plain has no `kind`, so Nook does not know how to resume it",
+          "goes_on": false
         },
         {
           "kind": "wait",
           "command": null,
-          "does": "wait with `nook task recheck 20`, which runs the gates again, without the agent: all 3 slots are in use"
+          "does": "wait with `nook task recheck 20`, which runs the gates again, without the agent: all 3 slots are in use",
+          "goes_on": false
         },
         {
           "kind": "drop",
           "command": "nook task drop 20",
-          "does": "gives the task up, and keeps its branch"
+          "does": "gives the task up, and keeps its branch",
+          "goes_on": false
         }
       ]
     },
@@ -5291,17 +5354,20 @@ $ nook status 22 --json
         {
           "kind": "change",
           "command": "nook task change 22 --not-after 8",
-          "does": "does not let it wait for what was given up"
+          "does": "does not let it wait for what was given up",
+          "goes_on": true
         },
         {
           "kind": "behind",
           "command": "nook task behind 8",
-          "does": "shows what helps all that wait for task 8"
+          "does": "shows what helps all that wait for task 8",
+          "goes_on": false
         },
         {
           "kind": "drop",
           "command": "nook task drop 22",
-          "does": "gives the task up, and keeps its branch"
+          "does": "gives the task up, and keeps its branch",
+          "goes_on": false
         }
       ]
     },

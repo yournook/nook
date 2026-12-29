@@ -50,6 +50,8 @@ pub(crate) enum Does {
     List,
     /// Chooses the item at this place in the list of the details.
     Item(usize),
+    /// Chooses the next reason in the details that the user has not seen.
+    NextReason,
     /// Gives a part of the details the keys.
     Pane(Pane),
     /// Gives the changes beside a conversation the keys.
@@ -101,6 +103,7 @@ impl Does {
                 | Self::AddProject
                 | Self::Task(_)
                 | Self::Item(_)
+                | Self::NextReason
         )
     }
 }
@@ -293,6 +296,14 @@ impl Ui<'_> {
     /// columns that they took, with one empty cell after each.
     pub(crate) fn buttons(&mut self, row: Rect, all: &[Button]) -> u16 {
         parts::buttons(&mut self.canvas, self.look, row, all, self.hits)
+    }
+
+    /// Takes a button and the two empty cells after it from the left of `row`. Returns whether
+    /// there was room for it.
+    pub(crate) fn large_button(&mut self, row: &mut Rect, button: &Button) -> bool {
+        let used = self.buttons(*row, std::slice::from_ref(button));
+        row.take_left(used + 1);
+        used > 0
     }
 
     pub(crate) fn foot(&mut self, row: Rect, all: &[Button], moves: &str) {

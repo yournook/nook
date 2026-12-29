@@ -1,16 +1,17 @@
  nook app  ? help                                                           6 need you  4/4 running  1 queued  3 closed
                      │
   Pr┏━ 4 of 6  Delete accounts never confirmed ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 12 · 2h ━ ? ━ ✕ ━┓ 2
-    ┃ ✓ agent ─ ✓ gates ─ - you ─ ? PR                                               fix lets the agent merge main ┃──
+    ┃ ✓ agent ─ ✓ gates ─ - you ─ ? PR                                      f lets the agent merge the base branch ┃──
 ▌ 1 ┃ ? undecided  PR #40 conflicts with main                                                       tab next task  ┃ ─╮
 ▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ pull request #40 ──────────────────────────────────────────╮┃… │
-    ┃│ asked  from GitHub                         │ │ Delete accounts never confirmed                             │┃  │
-    ┃│   #47 Delete accounts that were n…  claude │ │ conflict, nook/12 into main, 1 commit                       │┃──╯
-    ┃│ pull request  conflict                     │ │ closes issue #47                                            │┃
-    ┃│ ▸ #40 Delete accounts never confirmed      │ │                                                             │┃ ─╮
-    ┃│ gates                                      │ │ checks on GitHub  ✓ build  ✓ test                           │┃… │
-    ┃│   ✓ test                              2.3s │ │ review            none yet                                  │┃  │
-    ┃│   ✓ mutation                          2.3s │ │ conflicts with main in                                      │┃──╯
+    ┃│ asked  from GitHub                         │ │ the pull request conflicts with its base branch: main       │┃  │
+    ┃│   #47 Delete accounts that were n…  claude │ │ Delete accounts never confirmed                             │┃──╯
+    ┃│ look at  ━━  1 of 1                        │ │ conflict, nook/12 into main, 1 commit                       │┃
+    ┃│ ▸ the pull request conflicts with its bas… │ │ closes issue #47                                            │┃ ─╮
+    ┃│   pull request #40                         │ │                                                             │┃… │
+    ┃│ gates                                      │ │ checks on GitHub  ✓ build  ✓ test                           │┃  │
+    ┃│   ✓ test                              2.3s │ │ review            none yet                                  │┃──╯
+    ┃│   ✓ mutation                          2.3s │ │ conflicts with main in                                      │┃
     ┃│ commits  1                                 │ │   src/export.ts                                             │┃
     ┃│   ccccccc Delete accounts never confirmed  │ │   src/main.ts                                               │┃
     ┃│ changes  2 files                           │ │                                                             │┃
@@ -23,12 +24,11 @@
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
-    ┃│                                            │ │                                                             │┃
-    ┃│                                            │ │                                                             │┃───╮
-    ┃╰────────────────────────────────────────────╯ ╰─────────────────────────────────────────────────────────────╯┃   │
-    ┃  f Fix   m Merge, not yet   i Talk to the agent   O Open on GitHub                                           ┃   │
+    ┃╰────────────────────────────────────────────╯ ╰─ all looked at  then  f fix ────────────────────────────────╯┃───╮
+    ┃  then  f Fix   or   i Talk to the agent    m Merge, not yet    O Open on GitHub                              ┃   │
+    ┃                                                                                                              ┃   │
     ┃                                                                                                              ┃s  │
-    ┃  space keys   q close   X close PR   D drop   t resume   tab next     j k move  ctrl+d ctrl+u scroll  / find ┃   │
+    ┃  space keys   q close   tab next   t resume   X close PR   o task   D drop  j k reason  ctrl+d ctrl+u scroll ┃   │
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
   + add a project    │
   space keys   enter open   f fix   i talk   X close PR   D drop   t resume   n new   o task
@@ -75,12 +75,14 @@
 3:32-32 dim
 3:34-34 bold
 3:36-37 bold
-3:85-87 dim
-3:89-92 dim
-3:94-96 dim
-3:98-102 dim
-3:104-108 dim
-3:110-113 dim
+3:76-76 dim
+3:78-81 dim
+3:83-85 dim
+3:87-91 dim
+3:93-97 dim
+3:99-101 dim
+3:103-106 dim
+3:108-113 dim
 3:115-115 bold
 3:116-117 dim
 4:0-0 dim
@@ -111,6 +113,15 @@
 6:19-24 bold
 6:50-50 bold
 6:52-52 dim
+6:54-56 bold
+6:58-61 bold
+6:63-69 bold
+6:71-79 bold
+6:81-84 bold
+6:86-88 bold
+6:90-93 bold
+6:95-101 bold
+6:103-106 bold
 6:114-114 dim
 6:115-115 bold
 6:118-118 dim
@@ -124,27 +135,30 @@
 7:116-118 dim
 8:4-5 bold
 8:7-10 bold
-8:12-18 bold
-8:21-28 bold
+8:12-13 bold
+8:20-20 dim
+8:22-23 dim
+8:25-25 dim
 8:50-50 bold
 8:52-52 dim
-8:61-65 underlined
-8:67-69 underlined
 8:114-114 dim
 8:115-115 bold
 9:4-5 bold
-9:9-11 bold | underlined
-9:13-18 bold
-9:20-27 bold
-9:29-33 bold
-9:35-43 bold
+9:9-11 bold
+9:13-16 bold
+9:18-24 bold
+9:26-34 bold
+9:36-39 bold
+9:41-43 bold
+9:45-48 bold
 9:50-50 bold
 9:52-52 dim
+9:61-65 underlined
+9:67-69 underlined
 9:114-114 dim
 9:115-115 bold
 9:117-118 dim
 10:4-5 bold
-10:7-11 bold
 10:50-50 bold
 10:52-52 dim
 10:114-114 dim
@@ -152,8 +166,7 @@
 10:116-116 dim
 10:118-118 dim
 11:4-5 bold
-11:9-9 bold
-11:45-48 dim
+11:7-11 bold
 11:50-50 bold
 11:52-52 dim
 11:114-114 dim
@@ -168,31 +181,30 @@
 12:115-115 bold
 12:116-118 dim
 13:4-5 bold
-13:7-13 bold
-13:16-16 bold
+13:9-9 bold
+13:45-48 dim
 13:50-50 bold
 13:52-52 dim
 13:114-114 dim
 13:115-115 bold
 14:4-5 bold
+14:7-13 bold
+14:16-16 bold
 14:50-50 bold
 14:52-52 dim
 14:114-114 dim
 14:115-115 bold
 15:4-5 bold
-15:7-13 bold
-15:16-16 bold
-15:18-22 bold
 15:50-50 bold
 15:52-52 dim
 15:114-114 dim
 15:115-115 bold
 16:4-5 bold
-16:44-45 dim
-16:47-48 dim
+16:7-13 bold
+16:16-16 bold
+16:18-22 bold
 16:50-50 bold
 16:52-52 dim
-16:54-92 dim
 16:114-114 dim
 16:115-115 bold
 17:4-5 bold
@@ -200,17 +212,20 @@
 17:47-48 dim
 17:50-50 bold
 17:52-52 dim
-17:54-59 dim
-17:62-65 dim
+17:54-92 dim
 17:114-114 dim
 17:115-115 bold
 18:4-5 bold
-18:7-10 bold
+18:44-45 dim
+18:47-48 dim
 18:50-50 bold
 18:52-52 dim
+18:54-59 dim
+18:62-65 dim
 18:114-114 dim
 18:115-115 bold
 19:4-5 bold
+19:7-10 bold
 19:50-50 bold
 19:52-52 dim
 19:114-114 dim
@@ -245,46 +260,33 @@
 25:52-52 dim
 25:114-114 dim
 25:115-115 bold
-26:4-5 bold
-26:50-50 bold
-26:52-52 dim
-26:114-114 dim
+26:4-50 bold
+26:52-53 dim
+26:55-57 dim
+26:59-64 dim
+26:66-67 dim
+26:70-73 bold
+26:76-76 bold
+26:82-114 dim
 26:115-115 bold
 26:116-119 dim
-27:4-50 bold
-27:52-114 dim
+27:4-4 bold
+27:7-10 bold
+27:12-12 reversed
+27:13-13 bold | reversed
+27:14-14 reversed
+27:15-17 bold | reversed
+27:18-18 reversed
+27:21-22 dim
+27:26-26 bold
+27:49-49 dim
+27:51-56 dim
+27:58-60 dim
+27:62-64 dim
+27:69-69 bold
 27:115-115 bold
 27:119-119 dim
 28:4-4 bold
-28:6-6 reversed
-28:7-7 bold | reversed
-28:8-8 reversed
-28:9-11 bold | reversed
-28:12-12 reversed
-28:15-15 dim
-28:17-22 dim
-28:24-26 dim
-28:28-30 dim
-28:33-33 reversed
-28:34-34 bold | reversed
-28:35-35 reversed
-28:36-39 bold | reversed
-28:40-40 reversed
-28:41-42 bold | reversed
-28:43-43 reversed
-28:44-46 bold | reversed
-28:47-47 reversed
-28:48-52 bold | reversed
-28:53-53 reversed
-28:55-55 reversed
-28:56-56 bold | reversed
-28:57-57 reversed
-28:58-61 bold | reversed
-28:62-62 reversed
-28:63-64 bold | reversed
-28:65-65 reversed
-28:66-71 bold | reversed
-28:72-72 reversed
 28:115-115 bold
 28:119-119 dim
 29:4-4 bold
@@ -294,18 +296,17 @@
 30:4-4 bold
 30:7-11 bold
 30:20-20 bold
-30:30-30 bold
-30:43-43 bold
+30:30-32 bold
+30:41-41 bold
 30:52-52 bold
-30:63-65 bold
-30:76-76 dim
-30:78-78 dim
-30:80-83 dim
+30:65-65 bold
+30:74-74 bold
+30:82-82 dim
+30:84-84 dim
 30:86-91 dim
-30:93-98 dim
-30:100-105 dim
-30:108-108 dim
-30:110-113 dim
+30:94-99 dim
+30:101-106 dim
+30:108-113 dim
 30:115-115 bold
 30:119-119 dim
 31:4-115 bold

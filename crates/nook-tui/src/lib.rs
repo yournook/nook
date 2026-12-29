@@ -83,6 +83,7 @@ mod talk_view;
 mod terminal;
 mod text;
 mod theme;
+mod then;
 mod trial;
 mod ui;
 mod ui_file;

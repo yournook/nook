@@ -19,7 +19,7 @@
  ┃│                                                                          │┃
  ┃╰──────────────────────────────────────────────────────────────────────────╯┃
  ┃                                                                            ┃
- ┃  space keys   q close   C change   T retry   E add   D drop       j k move ┃
+ ┃  space keys   q close   C change   T retry   E add   o task   D drop       ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   space keys   enter open   C change   T retry   E add   D drop   n new
 --- styles
@@ -138,9 +138,7 @@
 21:38-38 bold
 21:48-48 bold
 21:56-56 bold
-21:69-69 dim
-21:71-71 dim
-21:73-76 dim
+21:65-65 bold
 21:78-78 bold | dim
 22:1-78 bold | dim
 23:2-6 dim

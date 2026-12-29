@@ -42,6 +42,8 @@ pub(crate) struct Button {
     name: Cow<'static, str>,
     /// The color that fills it, if it is a main button.
     fill: Option<Hue>,
+    /// The color of its name, if it is not filled and has one.
+    hue: Option<Hue>,
     /// Whether its key only says why it cannot be done now. Its name says so too.
     is_dim: bool,
 }
@@ -58,8 +60,21 @@ impl Button {
             label,
             name,
             fill: None,
+            hue: None,
             is_dim: false,
         }
+    }
+
+    pub(crate) fn key(&self) -> KeyEvent {
+        self.key
+    }
+
+    pub(crate) fn label(&self) -> &'static str {
+        self.label
+    }
+
+    pub(crate) fn name(&self) -> &str {
+        &self.name
     }
 
     /// The same, for something that cannot be done now.
@@ -74,6 +89,14 @@ impl Button {
     pub(crate) fn filled(self, hue: Hue) -> Self {
         Self {
             fill: Some(hue),
+            ..self
+        }
+    }
+
+    /// The same, with a name in a color.
+    pub(crate) fn named(self, hue: Hue) -> Self {
+        Self {
+            hue: Some(hue),
             ..self
         }
     }
@@ -133,7 +156,9 @@ pub(crate) fn buttons(
             None => (
                 theme.ground(Hue::Surface),
                 theme.bold(Hue::Yellow),
-                theme.fg(Hue::Text),
+                button
+                    .hue
+                    .map_or(theme.fg(Hue::Text), |hue| theme.bold(hue)),
             ),
         };
         canvas.fill(area, ground);

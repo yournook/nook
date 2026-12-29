@@ -294,8 +294,8 @@ fn the_details_tell_what_became_of_an_issue_without_a_task() {
 
     // One of another repository has its page there. That of the others is not known.
     for (keys, page) in [
-        ("jj", None),
-        ("k", Some("https://github.com/acme/api/issues/5")),
+        ("gj", Some("https://github.com/acme/api/issues/5")),
+        ("j", None),
     ] {
         press_keys(&mut app, keys);
         press_keys(&mut app, "\n");
@@ -331,13 +331,13 @@ fn a_number_of_a_pull_request_in_the_details_shows_it_and_chooses_nothing() {
         let mut app = review_details(Scheme::Dark, size, mika_asks_for_changes());
         // In the status line, in the list, and in the title of the text.
         let places = said_at(&mut app, size, &number);
-        assert_eq!(places, ["PR #40", "#40", "pull request #40"]);
+        assert_eq!(places, ["PR #40", "PR #40", "pull request #40"]);
         each_place_opens(&mut app, size, &number, &says);
     }
     let mut app = review_details(Scheme::Dark, WIDE, mika_asks_for_changes());
     press(&mut app, KeyCode::Char('G'));
     let places = said_at(&mut app, WIDE, &number);
-    assert_eq!(places, ["PR #40", "#40"], "something else is chosen");
+    assert_eq!(places, ["PR #40", "PR #40"], "something else is chosen");
     each_place_opens(&mut app, WIDE, &number, &says);
 }
 

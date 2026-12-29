@@ -17,9 +17,9 @@ a..hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh..a
 a..hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh..a
 a..hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh..a
 a..hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh..a
+a...iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii.................a
 a..........................................................a
-a..........................................................a
-a..iiiiiiiiiiii.jjjjjjjj.kkkkkkkkkkk.llllllllll.mmmmmmmm...a
+a.........jjjjjjjjj..kkkkkkkk..llllllllllll.mmmmmmmm.......a
 a..........................................................a
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 
@@ -39,13 +39,13 @@ g click: selects Some(Note)
   wheel: 
 h click: selects Some(Text)
   wheel: 
-i click: menu Some(0)
+i click: item Some(2); text from None
   wheel: 
-j click: pane List
+j click: form Some(Act(Approve, TaskId(18)))
   wheel: 
-k click: form Some(Act(Approve, TaskId(18)))
+k click: form Some(Act(Reject, TaskId(18)))
   wheel: 
-l click: form Some(Act(Reject, TaskId(18)))
+l click: menu Some(0)
   wheel: 
-m click: bottom Message("Starting a conversation about task 18."); asks for ["Talk"]
+m click: pane List
   wheel: 

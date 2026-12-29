@@ -19,7 +19,7 @@
  ┃│ 12:55  ✓ approved    by you                                              │┃
  ┃╰───────────────────────────────────────────────────────────── 6-10 of 10 ─╯┃
  ┃                                                                            ┃
- ┃  space keys   q close   p pull request   i talk   D drop   t resume        ┃
+ ┃  space keys   q close   p pull request   i talk   t resume   o task        ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   space keys   enter open   p pull request   i talk   D drop   t resume
 --- styles
@@ -152,7 +152,7 @@
 21:27-27 bold
 21:44-44 bold
 21:53-53 bold
-21:62-62 bold
+21:64-64 bold
 21:78-78 bold
 22:1-78 bold
 23:2-6 dim

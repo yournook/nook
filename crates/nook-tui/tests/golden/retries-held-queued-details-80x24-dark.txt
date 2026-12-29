@@ -19,7 +19,7 @@
  ┃│                                                                          │┃
  ┃╰──────────────────────────────────────────────────────────────────────────╯┃
  ┃                                                                            ┃
- ┃  space keys   q close   C change   T retry   E add   D drop       j k move ┃
+ ┃  space keys   q close   C change   T retry   E add   o task   D drop       ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   space keys   enter open   C change   T retry   E add   D drop   n new
 --- styles
@@ -183,13 +183,11 @@
 21:55-55 on surface
 21:56-56 yellow on surface bold
 21:57-62 on surface
-21:63-68 on panel
-21:69-69 dim on panel
-21:70-70 on panel
-21:71-71 dim on panel
-21:72-72 on panel
-21:73-76 dim on panel
-21:77-77 on panel
+21:63-63 on panel
+21:64-64 on surface
+21:65-65 yellow on surface bold
+21:66-71 on surface
+21:72-77 on panel
 21:78-78 dim
 22:1-78 dim
 23:0-0 on #1c1c2b

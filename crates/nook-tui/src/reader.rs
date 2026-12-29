@@ -125,6 +125,8 @@ pub(crate) struct Reading {
     pub(crate) failure: Option<String>,
     /// Whether the last event of the task is in what was read last.
     is_current: bool,
+    /// The revision that was answered last.
+    answered: Option<u64>,
 }
 
 impl Reading {
@@ -136,7 +138,13 @@ impl Reading {
             results: None,
             failure: None,
             is_current: false,
+            answered: None,
         }
+    }
+
+    /// Whether an answer is still to come.
+    pub(crate) fn is_asked(&self) -> bool {
+        self.answered != Some(self.revision)
     }
 
     /// Something happened to the task, so its results have to be read again.
@@ -154,6 +162,7 @@ impl Reading {
     /// Takes in what was read for `revision`.
     pub(crate) fn take(&mut self, revision: u64, results: Result<Box<Results>, String>) {
         self.is_current = revision == self.revision;
+        self.answered = Some(revision);
         match results {
             Ok(results) => (self.results, self.failure) = (Some(*results), None),
             Err(failure) => self.failure = Some(failure),

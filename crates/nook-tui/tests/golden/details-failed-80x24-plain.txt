@@ -1,25 +1,25 @@
  nook app  ? help                   4 need you  3/4 running  1 queued  1 closed
  ┏━ 2 of 4  Task number 21 ━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 21 · 25m ━ ? ━ ✕ ━┓
- ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR                      fix and talk go back ┃
+ ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR                                           ┃
  ┃ ✗ failed  test: exit code 101                               tab next task  ┃
  ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
  ┃│ asked                                                                    │┃
  ┃│   Task number 21                                                  claude │┃
- ┃│ why it stopped                                                           │┃
- ┃│   test: exit code 101                                                    │┃
+ ┃│ look at  ━━  1 of 1                                                      │┃
+ ┃│ ▸ a gate did not pass  test: exit code 101                               │┃
+ ┃│   log of lint                                                            │┃
+ ┃│   log of test                                                            │┃
  ┃│ gates                                                                    │┃
- ┃│   ✗ lint  exit code 1                                               2.3s │┃
- ┃│ ▸ ✗ test  exit code 101                                             2.3s │┃
- ┃╰─────────────────────────────────────────────────────────────── ↓ 7 more ─╯┃
- ┃╭─ log of test, standard output ───────────────────────────────────────────╮┃
- ┃│ the output in /logs/check-2.stdout                                       │┃
+ ┃╰─────────────────────────────────────────────────────────────── ↓ 9 more ─╯┃
+ ┃╭─ log of lint, standard output ───────────────────────────────────────────╮┃
+ ┃│ a gate did not pass: test: exit code 101                                 │┃
+ ┃│ the output in /logs/check-1.stdout                                       │┃
  ┃│                                                                          │┃
  ┃│                                                                          │┃
  ┃│                                                                          │┃
- ┃│                                                                          │┃
- ┃╰──────────────────────────────────────────────────────────────────────────╯┃
+ ┃╰─ all looked at  then  f fix ─────────────────────────────────────────────╯┃
  ┃                                                                            ┃
- ┃  space keys   q close   f fix   i talk   t resume   T retry   c recheck    ┃
+ ┃  then  f fix   space keys   q close   tab next   i talk   t resume         ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   space keys   enter open   f fix   i talk   t resume   T retry   c recheck
 --- styles
@@ -63,11 +63,6 @@
 2:29-29 dim
 2:31-31 dim
 2:33-34 dim
-2:57-59 dim
-2:61-63 dim
-2:65-68 dim
-2:70-71 dim
-2:73-76 dim
 2:78-78 bold
 3:1-1 bold
 3:3-3 bold
@@ -84,26 +79,29 @@
 6:70-75 dim
 6:77-78 bold
 7:1-2 bold
-7:4-6 bold
-7:8-9 bold
-7:11-17 bold
+7:4-7 bold
+7:9-10 bold
+7:17-17 dim
+7:19-20 dim
+7:22-22 dim
 7:77-78 bold
 8:1-2 bold
+8:6-6 bold
+8:8-11 bold
+8:13-15 bold
+8:17-19 bold
+8:21-24 bold
+8:27-31 dim
+8:33-36 dim
+8:38-41 dim
+8:43-45 dim
 8:77-78 bold
 9:1-2 bold
-9:4-8 bold
 9:77-78 bold
 10:1-2 bold
-10:6-6 bold
-10:72-75 dim
 10:77-78 bold
 11:1-2 bold
-11:6-6 bold
-11:8-11 bold
-11:14-17 bold
-11:19-22 bold
-11:24-26 bold
-11:72-75 dim
+11:4-8 bold
 11:77-78 bold
 12:1-65 bold
 12:67-67 dim
@@ -121,6 +119,15 @@
 13:78-78 bold
 14:1-1 bold
 14:2-2 dim
+14:4-4 bold
+14:6-9 bold
+14:11-13 bold
+14:15-17 bold
+14:19-23 bold
+14:25-29 bold
+14:31-34 bold
+14:36-39 bold
+14:41-43 bold
 14:77-77 dim
 14:78-78 bold
 15:1-1 bold
@@ -140,18 +147,24 @@
 18:77-77 dim
 18:78-78 bold
 19:1-1 bold
-19:2-77 dim
+19:2-3 dim
+19:5-7 dim
+19:9-14 dim
+19:16-17 dim
+19:20-23 bold
+19:26-26 bold
+19:32-77 dim
 19:78-78 bold
 20:1-1 bold
 20:78-78 bold
 21:1-1 bold
-21:4-8 bold
-21:17-17 bold
-21:27-27 bold
-21:35-35 bold
-21:44-44 bold
-21:55-55 bold
-21:65-65 bold
+21:4-7 bold
+21:10-10 bold
+21:18-22 bold
+21:31-31 bold
+21:41-43 bold
+21:52-52 bold
+21:61-61 bold
 21:78-78 bold
 22:1-78 bold
 23:2-6 dim

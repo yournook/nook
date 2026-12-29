@@ -68,17 +68,6 @@ pub(crate) fn about(status: &PullRequestStatus, reruns: &[CiRerun]) -> Vec<Strin
     ends.chain(reruns).collect()
 }
 
-/// What the state line says comes next for a task whose checks were cut off.
-pub(crate) fn next(overview: &Task) -> &'static str {
-    if overview.runs_ci_again_first() {
-        "c runs the checks again"
-    } else if overview.checks_to_run_again().is_ok() {
-        "fix gives the log to the agent"
-    } else {
-        "O opens GitHub, to run it again"
-    }
-}
-
 /// What the list of keys says about the key of `action`, which runs the checks on GitHub or
 /// the gates of the task `overview` again. Its dialog leads to the gates if both are possible.
 pub(crate) fn in_the_menu(action: Action, overview: &Task) -> &'static str {

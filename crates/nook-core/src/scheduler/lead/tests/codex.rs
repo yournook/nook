@@ -288,6 +288,9 @@ async fn a_conversation_goes_on_after_a_kill_before_its_hook_for_messages_was_tr
     let (_, run) = it.start().await;
     it.codex_remembers(CHOSEN);
     it.hears_in(&run, CHOSEN, Said::Started).await.unwrap();
+    // Nook records the ID only after it has answered the hook.
+    let is_recorded = || { it.record().talk }.is_some_and(|talk| talk.session.is_some());
+    until("the ID is recorded", is_recorded).await;
     it.types_message();
     run.does("trap '' HUP").await;
     it.kill_daemon().await;

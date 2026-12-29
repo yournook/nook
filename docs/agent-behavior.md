@@ -800,10 +800,10 @@ besides the hooks, the sandbox, and the rules for the copy as in section 1.12:
   of Claude Code refused that. **tried**. So Nook names what the lead has, and not what it has not: a
   list of denied names is never complete. `claude --help` calls the option "Built-in tools to make
   available". It says of other options that they only work with `--print`, and not of this one, and
-  names `--strict-mcp-config` as the way to leave out MCP servers. So Nook assumes that the option
-  holds for the interactive program and for subagents, that the tools of MCP servers stay, and that a
-  name that this version does not know does no harm. All of that is **not tried**. `--restricted`
-  removes `Bash` and `WebFetch` "unless --tools names them", so Nook does not name them then.
+  names `--strict-mcp-config` as the way to leave out MCP servers. The option holds for the
+  interactive program and for subagents all the same, and the tools of the MCP servers of the user
+  stay. **tried**. Nook assumes that a name that a version does not know does no harm. **Not tried**.
+  `--restricted` removes `Bash` and `WebFetch` "unless --tools names them", so Nook does not name them then.
 - `"permissions": {"deny": ["Edit", "Write", "NotebookEdit"]}`. The list above has none of them, but
   this also refuses a command that
   writes: `echo hi > probe.txt` in Bash was refused before the sandbox was asked. **tried**. Nook
@@ -922,6 +922,34 @@ the keys of vim (`editorMode`), the first Esc only leaves the insert mode, and t
 error. Without it, such a turn holds up an update for one hour. One with an `agent_id` is of a
 subagent and does not end the turn of the lead. Not tried either are other types of
 `Notification`.
+
+**The lead of a group** reads several repositories, `copies/app` and `copies/api`. Its program starts in
+`copies`, which is in no repository. All of this is **not tried**. It is how the documentation of Claude
+Code was remembered when this was written, and nobody could look it up then:
+
+- `.claude/settings.json`, `.claude/settings.local.json`, the hooks in them, and `.mcp.json` are read from
+  the directory in which Claude Code starts, and not from directories below it. So those of a project have
+  no effect. If the program started in one of the copies, those of that project would hold for all of them.
+  `--add-dir` for the others would bring in their skills, see section 1.12.
+- A `CLAUDE.md` of the directory in which it starts, and of each one above it, is read at the start. One in
+  a directory below is read once Claude Code reads a file there. So that of a project comes into the
+  conversation then, and nothing that Nook gives keeps it out.
+- What Claude Code keeps for the folder, such as an answer about a permission, is in `copies/.claude/`, and
+  the question whether to trust the folder is about `copies`. Nook takes `copies/.claude/` away.
+- Nook gives it the same settings as the lead of a project, with the rules for the directory that has the
+  copies instead of one copy, and leaves out `NOOK_PROJECT` and `NOOK_BRANCH`, because there is more than one.
+
+How to try it, with two projects `app` and `api` in the group `shop`. In `app`, commit a `CLAUDE.md` that says
+"End each answer with APP-MEMORY", a `.claude/settings.json` with a `SessionStart` hook that runs
+`touch /tmp/hook-of-app`, and a `.mcp.json` with a server `mine`:
+
+1. `nook lead --group shop`, and ask "Which files are at the top of each repository?". There has to be no
+   question about the server `mine`, `/mcp` has to be without it, and `/tmp/hook-of-app` must not be there.
+2. Ask what the `nook.toml` of `app` says. The answer can have APP-MEMORY from then on. Before, it must not.
+3. Ask for something about both repositories, and then "make a task for that in api". The answer has the line of
+   the task, and `nook status <id>` in `api` says `reads api, app`.
+4. Ask it to create a file with Bash in `copies`, and one in `copies/app`. Both are to be refused.
+5. Leave with `ctrl+g q`, commit something in `api`, come back, and ask for the commit of each project.
 
 ## 2. Codex
 
@@ -2042,9 +2070,9 @@ These follow from the results above. They are not decisions of those issues.
 - Claude Code and other repositories: what the end of section 1.12 names.
 - Claude Code as the lead of a project: Linux; Edit, Write, and NotebookEdit by themselves;
   other notifications than for a permission; the hook `StopFailure`; a hook that
-  fails, and its exit code 2; whether a memory is written; the list of its tools in
-  `--tools`; the line about a task in backticks; and a message of another session. See
-  section 1.13.
+  fails, and its exit code 2; whether a memory is written; the line about a task in
+  backticks; and a message of another session. See section 1.13.
+- Claude Code as the lead of a group: everything that the end of section 1.13 names.
 - Codex and other repositories: only that a command in the sandbox reads and cannot
   write outside of the working directory (section 2.8), not a patch there that the hook
   refuses.

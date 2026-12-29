@@ -450,6 +450,15 @@ pub fn load_project(nook: &NookDir, name: &ProjectName) -> Result<(Project, Load
     Ok((project, loaded))
 }
 
+/// The configuration of what belongs to no project, from `~/.nook/nook.toml` alone.
+///
+/// # Errors
+///
+/// Returns the errors of [`home_settings`].
+pub(crate) fn load_home(nook: &NookDir) -> Result<Config, Error> {
+    Ok(Config::merge(home_settings(nook)?, Settings::default()))
+}
+
 /// Reads and validates `~/.nook/nook.toml`. Without that file, there are no
 /// settings for every project.
 ///

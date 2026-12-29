@@ -5,8 +5,8 @@ use std::pin::pin;
 
 use tokio::join;
 
-use super::super::fixture::{ENDS, TOML, Talks, app};
-use super::STILL_WORKED;
+use super::super::fixture::{ENDS, TOML, Talks};
+use super::{STILL_BUSY, STILL_WORKED};
 use crate::operation::{Answer, Message, Operation, Said};
 use crate::protocol::Response;
 use crate::scheduler::fixture::until;
@@ -36,7 +36,7 @@ async fn before_a_message_the_copy_gets_the_last_commit_unless_the_lead_works() 
         !told.contains(&one) && !told.contains(STILL_WORKED),
         "{told}"
     );
-    assert_eq!(it.show().await.commit, Some(two.clone()));
+    assert_eq!(it.show().await.copies[0].commit, Some(two.clone()));
 
     // It would find other files than those that it has just read.
     let three = commit("three");
@@ -60,6 +60,25 @@ async fn before_a_message_the_copy_gets_the_last_commit_unless_the_lead_works() 
     has("four");
     let worked = [one, other].map(|told| told.contains(STILL_WORKED));
     assert_eq!(worked, [false, true], "only the first one began the turn");
+}
+
+/// The hook gives up at some point, and the lead would hear nothing at all then.
+#[tokio::test]
+async fn a_message_does_not_wait_until_nook_is_done_with_something_else() {
+    let it = Talks::new();
+    let (_, run) = it.start_heard().await;
+    it.app
+        .scheduler
+        .0
+        .leads
+        .set_message_limit(std::time::Duration::ZERO);
+    let alone = it.seat().alone().await;
+    assert_eq!(it.prompts(&run).await, STILL_BUSY);
+    let has_message = || it.record().talk.unwrap().has_message;
+    assert!(!has_message());
+    // A daemon that is killed later has to know that there is something to go on with.
+    drop(alone);
+    until("the message is recorded", has_message).await;
 }
 
 #[tokio::test]
@@ -109,7 +128,7 @@ async fn a_change_that_cannot_be_kept_stays_and_ends_the_program() {
         it.remembers(&run.session());
         it.prompts(&run).await;
         run.does("echo x > new").await;
-        let changes = it.app.nook.lead_changes(&app(), 1);
+        let changes = it.app.nook.lead_changes(&it.lead, 1);
         let elsewhere = it.app.home.path().join("elsewhere");
         fs::create_dir(&elsewhere).unwrap();
         symlink(&elsewhere, &changes).unwrap();
@@ -153,7 +172,7 @@ async fn a_program_ends_if_its_record_is_gone_and_what_it_changed_is_kept() {
     let (_, run) = it.start().await;
     it.prompts(&run).await;
     run.does("echo x > new").await;
-    let file = it.app.nook.lead_record(&app());
+    let file = it.app.nook.lead_record(&it.lead);
     fs::remove_file(&file).unwrap();
     it.is_broken_off(&run).await;
     let told = it.prompts(&run).await;
@@ -171,7 +190,7 @@ async fn a_program_ends_if_its_record_is_gone_and_what_it_changed_is_kept() {
     let files = it.change(1, 1);
     let kept = format!(
         "What the lead changed in the conversation 1 is kept in {}.",
-        it.app.nook.lead_changes(&app(), 1).display()
+        it.app.nook.lead_changes(&it.lead, 1).display()
     );
     assert!(lead.said.contains(&kept), "{:?}", lead.said);
     assert_eq!(fs::read(files.join("new")).unwrap(), b"x\n");
@@ -217,7 +236,7 @@ async fn a_lead_goes_on_in_its_commit_if_nobody_can_tell_the_last_one() {
     assert!(told.contains(why) && told.contains(&one), "{told}");
     let shown = it.show().await;
     assert!(shown.is_running);
-    assert_eq!(shown.commit, Some(one));
+    assert_eq!(shown.copies[0].commit, Some(one));
     assert!(shown.said[0].starts_with(why), "{:?}", shown.said);
     assert!(it.change(1, 1).join("new").exists(), "it is looked at");
 
@@ -369,6 +388,6 @@ async fn what_a_hook_asked_for_is_done_also_if_it_is_gone() {
     }
     // This waits until nobody else is at the copy.
     let shown = it.show().await;
-    assert_eq!(shown.commit, Some(two));
+    assert_eq!(shown.copies[0].commit, Some(two));
     assert_eq!(fs::read(it.copy().join("readme")).unwrap(), b"two\n");
 }

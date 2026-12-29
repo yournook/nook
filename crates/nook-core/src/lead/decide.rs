@@ -3,22 +3,84 @@
 use std::time::Duration;
 
 use super::protocol::LeadState;
-use super::record::Talk;
+use super::record::{Known, Talk};
 use crate::Error;
 use crate::config::Agent;
+use crate::project::ProjectName;
+use crate::reach::Reached;
+
+/// The first of the `agents` that can be a lead. An agent can if it takes in what Nook tells it with a
+/// message.
+fn first(agents: &[Agent]) -> Option<&Agent> {
+    agents.iter().find(|agent| {
+        let hook = agent.kind.and_then(|kind| kind.hook());
+        hook.is_some_and(|hook| hook.tell_more.is_some())
+    })
+}
+
+/// Which agent is the lead of a group: the first that can be one of those `at_home`, which are for
+/// every project, else of the first of its `projects` that has one, which comes with it.
+///
+/// # Errors
+///
+/// Fails if there is none.
+pub(crate) fn choose_for_group<'a>(
+    at_home: &'a [Agent],
+    mut projects: impl Iterator<Item = (&'a ProjectName, &'a [Agent])>,
+) -> Result<(&'a Agent, Option<&'a ProjectName>), Error> {
+    let at_home = first(at_home).map(|agent| (agent, None));
+    let agent = at_home
+        .or_else(|| projects.find_map(|(project, agents)| Some((first(agents)?, Some(project)))));
+    agent.ok_or_else(|| {
+        Error::other(
+            "no agent can be the lead of this group, because only Claude Code can for now: add an \
+             [[agent]] with kind = \"claude-code\" to ~/.nook/nook.toml, or to the nook.toml of one \
+             of its projects and commit that to the default branch",
+        )
+    })
+}
+
+/// The labels of the projects that a conversation `knows` and that its lead does not read anymore,
+/// which `reads` these, or that were `gone` in between. Nobody may go on in the conversation then.
+pub(crate) fn left(knows: &[Known], reads: &[Reached], gone: &[ProjectName]) -> Vec<String> {
+    let is_gone =
+        |known: &&Known| gone.contains(&known.name) || reads.iter().all(|it| it.name != known.name);
+    let gone = knows.iter().filter(is_gone);
+    gone.map(|known| known.label.clone()).collect()
+}
+
+/// Says in a clause that the projects with these `labels` have left, if there are some.
+pub(crate) fn have_left(labels: &[String]) -> Option<String> {
+    let have = match labels {
+        [] => return None,
+        [_] => "has",
+        _ => "have",
+    };
+    Some(format!("{} {have} left its group", labels.join(", ")))
+}
+
+/// What a conversation knows with a program that starts now and `reads` these projects, if it `knew`
+/// those before.
+pub(crate) fn knows(knew: &[Known], reads: &[Reached]) -> Vec<Known> {
+    let known = reads.iter().map(|project| {
+        let before = knew.iter().find(|it| it.name == project.name);
+        Known {
+            name: project.name.clone(),
+            label: project.label.clone(),
+            has_joined: before.map_or(!knew.is_empty(), |it| it.has_joined),
+        }
+    });
+    known.collect()
+}
 
 /// Which of the `agents` is the lead of their project: the first that can be one, so the default
-/// agent if that can. An agent can if it takes in what Nook tells it with a message.
+/// agent if that can.
 ///
 /// # Errors
 ///
 /// Fails if none can.
 pub(crate) fn choose(agents: &[Agent]) -> Result<&Agent, Error> {
-    let can_lead = |agent: &&Agent| {
-        let hook = agent.kind.and_then(|kind| kind.hook());
-        hook.is_some_and(|hook| hook.tell_more.is_some())
-    };
-    agents.iter().find(can_lead).ok_or_else(|| {
+    first(agents).ok_or_else(|| {
         Error::other(
             "no agent of this project can be its lead, because only Claude Code can for now: add \
              an [[agent]] with kind = \"claude-code\" to ~/.nook/nook.toml for every project, or to \

@@ -12,7 +12,7 @@ use serde_json::{Value, json};
 use tokio::join;
 use tokio::time::timeout;
 
-use super::super::fixture::{TOML, Talks, app};
+use super::super::fixture::{TOML, Talks, app, lead_of_app, project};
 use super::*;
 use crate::event::ProcessGroupStarted;
 use crate::lead::decide::InTurn;
@@ -48,14 +48,14 @@ impl Talks {
 
     /// Nothing is left of the lead but what Nook keeps of its conversations.
     fn is_cleared(&self) -> bool {
-        let dirs = [self.copy(), self.app.nook.lead_git(&app())];
+        let dirs = [self.copy(), self.app.nook.lead_git(&self.lead, &app())];
         let record = self.record();
         dirs.iter().all(|dir| !dir.exists()) && record.is_empty() && !record.is_unfinished()
     }
 
     /// Changes the record, as if a daemon was killed after it had written that.
     fn rewrite_record(&self, change: impl FnOnce(&mut Value)) {
-        let file = self.app.nook.lead_record(&app());
+        let file = self.app.nook.lead_record(&self.lead);
         let mut record = serde_json::from_slice(&fs::read(&file).unwrap()).unwrap();
         change(&mut record);
         fs::write(&file, record.to_string()).unwrap();
@@ -162,10 +162,10 @@ async fn a_lead_whose_project_is_there_and_whose_program_has_ended_is_not_unfini
     run.begins("exit");
     it.until_over().await;
     let scheduler = &it.app.scheduler;
-    assert!(scheduler.is_to_clear(&app(), &it.record()));
+    assert!(scheduler.is_to_clear(&it.lead, &it.record()));
     assert_eq!(scheduler.unfinished_leads(), []);
     unregister(&it.app.nook, &app()).unwrap();
-    assert_eq!(scheduler.unfinished_leads(), [app()]);
+    assert_eq!(scheduler.unfinished_leads(), [lead_of_app()]);
 }
 
 #[tokio::test]
@@ -192,9 +192,9 @@ async fn a_copy_that_was_being_changed_is_made_again_with_the_next_talk() {
     let (lead, run) = it.start().await;
     run.begins("exit");
     it.until_over().await;
-    let commit = lead.commit.clone().unwrap();
+    let commit = lead.copies[0].commit.clone().unwrap();
     it.rewrite_record(|record| {
-        record["copy"] = json!({ "making": { "to": commit, "from": null } });
+        record["copies"]["app"]["state"] = json!({ "making": { "to": commit, "from": null } });
     });
     fs::remove_file(it.copy().join("nook.toml")).unwrap();
     fs::write(it.copy().join("new"), "x\n").unwrap();
@@ -202,11 +202,11 @@ async fn a_copy_that_was_being_changed_is_made_again_with_the_next_talk() {
     it.start_daemon().await;
     it.is_looked_after().await;
     let shown = it.show().await;
-    assert_eq!((shown.commit, shown.is_running), (None, false));
+    assert_eq!((&shown.copies[0].commit, shown.is_running), (&None, false));
     assert_eq!(shown.changes[0].paths, ["new"]);
     assert_eq!(fs::read(it.change(1, 1).join("new")).unwrap(), b"x\n");
     let (next, _run) = it.start().await;
-    assert_eq!(next.commit, lead.commit);
+    assert_eq!(next.copies, lead.copies);
     assert_eq!(
         (next.said, next.changes),
         (Vec::<String>::new(), shown.changes)
@@ -223,7 +223,8 @@ async fn a_record_that_cannot_be_read_holds_up_nothing_but_its_lead() {
     let (_, run) = it.start().await;
     run.does("echo x > new").await;
     it.kill_daemon().await;
-    let broken = it.app.nook.lead_record(&"a-first".parse().unwrap());
+    let first = LeadKey::Project(project("a-first"));
+    let broken = it.app.nook.lead_record(&first);
     fs::create_dir_all(broken.parent().unwrap()).unwrap();
     fs::write(&broken, "{").unwrap();
     it.start_daemon().await;
@@ -232,10 +233,10 @@ async fn a_record_that_cannot_be_read_holds_up_nothing_but_its_lead() {
     let other = TestRepo::init(it.app.home.path().join("other"));
     other.write_nook_toml(TOML).commit("a commit");
     it.app.home.register_project("a-first", other.path());
-    let project: ProjectName = "a-first".parse().unwrap();
+    let project = project("a-first");
     let scheduler = &it.app.scheduler;
     let named = format!("could not read {}", broken.display());
-    let error = scheduler.start_lead(project.clone()).await.unwrap_err();
+    let error = scheduler.start_lead(first).await.unwrap_err();
     let not_started = format!("the lead cannot start: {named}");
     assert!(describe(&error).starts_with(&not_started), "{error}");
     // Nobody could keep a later project from going on in its conversation.
@@ -291,12 +292,17 @@ async fn the_lead_goes_with_its_project_and_what_it_said_and_changed_stays() {
     assert!(is_gone(run.pid()));
     assert!(!it.is_registered() && it.is_cleared());
     assert_eq!(fs::read(it.change(1, 1).join("new")).unwrap(), b"x\n");
-    let conversation = it.app.nook.lead_conversation(&app(), 1);
+    let conversation = it.app.nook.lead_conversation(&it.lead, 1);
     assert!(conversation.join("agent.stdout").exists());
 
     // The next one does not go on where the last one was.
     it.add_again();
-    let error = it.app.scheduler.show_lead(app()).await.unwrap_err();
+    let error = it
+        .app
+        .scheduler
+        .show_lead(it.lead.clone())
+        .await
+        .unwrap_err();
     assert!(
         error
             .to_string()
@@ -313,7 +319,7 @@ async fn a_project_without_a_talk_leaves_nothing_of_a_lead() {
     let it = Talks::new();
     assert_eq!(it.remove().await, Ok(()));
     assert!(!it.is_registered());
-    assert!(!it.app.nook.leads().exists());
+    assert!(!it.leads().exists());
 }
 
 /// A process group that the record of a lead without a program names, as if Nook had not been able to
@@ -388,7 +394,12 @@ async fn nothing_goes_on_while_an_earlier_program_can_still_run() {
         assert!(error.contains(&named), "{error}");
     };
     refused(it.try_start().await.unwrap_err(), "the lead cannot start: ");
-    let error = it.app.scheduler.clear_lead(app()).await.unwrap_err();
+    let error = it
+        .app
+        .scheduler
+        .clear_lead(it.lead.clone())
+        .await
+        .unwrap_err();
     refused(describe(&error), "the conversation was not cleared: ");
     let error = it.remove().await.unwrap_err();
     refused(error, "the project was not removed: ");
@@ -452,7 +463,7 @@ async fn a_change_of_a_program_that_is_stopped_late_is_of_its_own_conversation()
     assert_eq!(fs::read(files.join("new")).unwrap(), b"x\n");
     let kept = format!(
         "What the lead changed in the conversation 1 is kept in {}.",
-        it.app.nook.lead_changes(&app(), 1).display()
+        it.app.nook.lead_changes(&it.lead, 1).display()
     );
     assert!(lead.said.contains(&kept), "{:?}", lead.said);
     let told = it.prompts(&next).await;
@@ -482,7 +493,7 @@ async fn a_new_conversation_says_where_the_changes_of_the_one_before_are() {
     it.prompts(&run).await;
     run.does("echo x > new").await;
     it.ends_turn(&run).await;
-    let cleared = it.app.scheduler.clear_lead(app()).await.unwrap();
+    let cleared = it.app.scheduler.clear_lead(it.lead.clone()).await.unwrap();
     assert_eq!(cleared.changes.len(), 1);
     let (lead, _) = it.start().await;
     assert_eq!(lead.conversation, 3);
@@ -504,7 +515,7 @@ async fn an_earlier_program_that_nook_can_prove_is_stopped_before_the_next_step(
                 next.begins("exit");
                 it.until_over().await;
             }
-            "clear" => drop(it.app.scheduler.clear_lead(app()).await.unwrap()),
+            "clear" => drop(it.app.scheduler.clear_lead(it.lead.clone()).await.unwrap()),
             _ => assert_eq!(it.remove().await, Ok(())),
         }
         left.until_it_ends().await;
@@ -520,7 +531,7 @@ async fn the_next_daemon_finishes_the_removal_of_a_project() {
         |it| it.rewrite_record(|record| record["is_removed"] = true.into()),
         |it| {
             unregister(&it.app.nook, &app()).unwrap();
-            fs::remove_file(it.app.nook.lead_record(&app())).unwrap();
+            fs::remove_file(it.app.nook.lead_record(&it.lead)).unwrap();
         },
     ];
     for (number, begin) in begins.into_iter().enumerate() {
@@ -534,7 +545,7 @@ async fn the_next_daemon_finishes_the_removal_of_a_project() {
         it.start_daemon().await;
         it.is_looked_after().await;
         assert!(it.is_cleared(), "{number}");
-        let changes = it.app.nook.lead_conversation(&app(), 1).join("changes/1");
+        let changes = it.app.nook.lead_conversation(&it.lead, 1).join("changes/1");
         assert_eq!(
             fs::read(changes.join("files/new")).unwrap(),
             b"x\n",
@@ -557,7 +568,7 @@ async fn a_talk_finishes_a_removal_that_is_not_done() {
     it.has_a_turn(&run).await;
     run.does("echo x > new").await;
     // The change cannot be kept, so the copy must not go.
-    let changes = it.app.nook.lead_changes(&app(), 1);
+    let changes = it.app.nook.lead_changes(&it.lead, 1);
     let elsewhere = it.app.home.path().join("elsewhere");
     fs::create_dir(&elsewhere).unwrap();
     symlink(&elsewhere, &changes).unwrap();
@@ -568,7 +579,12 @@ async fn a_talk_finishes_a_removal_that_is_not_done() {
     assert_eq!(fs::read(it.copy().join("new")).unwrap(), b"x\n");
 
     it.add_again();
-    let error = it.app.scheduler.show_lead(app()).await.unwrap_err();
+    let error = it
+        .app
+        .scheduler
+        .show_lead(it.lead.clone())
+        .await
+        .unwrap_err();
     assert!(
         error
             .to_string()
@@ -594,25 +610,25 @@ async fn nothing_goes_if_nobody_can_tell_which_projects_there_are() {
     it.has_a_turn(&run).await;
     run.begins("exit");
     it.until_over().await;
-    let before = fs::read(it.app.nook.lead_record(&app())).unwrap();
+    let before = fs::read(it.app.nook.lead_record(&it.lead)).unwrap();
     fs::write(it.app.nook.root().join("projects.toml"), "no registry").unwrap();
     it.app.scheduler.look_after_leads().await;
     it.is_looked_after().await;
-    let name = app();
+    let name = it.lead.clone();
     let looks = it
         .app
         .scheduler
         .blocking(move |this| this.look_after_lead(&name));
     assert!(looks.await.is_err());
     assert!(it.copy().join("nook.toml").exists());
-    assert_eq!(fs::read(it.app.nook.lead_record(&app())).unwrap(), before);
+    assert_eq!(fs::read(it.app.nook.lead_record(&it.lead)).unwrap(), before);
 }
 
 #[tokio::test]
 async fn a_removal_that_meets_the_start_of_the_lead_comes_after_it() {
     let it = Talks::new();
     let removes = async {
-        let record = it.app.nook.lead_record(&app());
+        let record = it.app.nook.lead_record(&it.lead);
         until("the start has begun", || record.exists()).await;
         it.remove().await
     };

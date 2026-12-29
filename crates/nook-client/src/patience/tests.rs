@@ -4,7 +4,7 @@ use std::os::fd::OwnedFd;
 
 use nook_core::account::AccountName;
 use nook_core::config::Kind;
-use nook_core::protocol::AskedTask;
+use nook_core::protocol::{AskedTask, LeadKey};
 use nook_core::task::TaskId;
 use nook_core::terminal::TerminalSize;
 
@@ -70,10 +70,10 @@ fn a_sign_in_has_no_limit_and_a_sign_out_a_longer_one_than_a_choice() {
 
 #[test]
 fn a_talk_with_a_lead_has_no_limit_and_its_start_a_long_one() {
-    let project = || "app".parse().unwrap();
+    let lead = || LeadKey::Project("app".parse().unwrap());
     let limit = |request| Patience::for_answer(&request).0;
     let attach = Request::AttachLead {
-        project: project(),
+        lead: lead(),
         size: TerminalSize::DEFAULT,
     };
     assert_eq!(limit(attach), None);
@@ -88,12 +88,12 @@ fn a_talk_with_a_lead_has_no_limit_and_its_start_a_long_one() {
     };
     for request in [
         add,
-        Request::StartLead { project: project() },
-        Request::ShowLead { project: project() },
-        Request::ClearLead { project: project() },
+        Request::StartLead { lead: lead() },
+        Request::ShowLead { lead: lead() },
+        Request::ClearLead { lead: lead() },
         Request::ListLeads,
         Request::ListLeadTasks {
-            project: project(),
+            lead: lead(),
             conversation: 1,
         },
     ] {

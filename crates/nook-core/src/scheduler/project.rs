@@ -14,7 +14,8 @@ impl Scheduler {
     /// Removes `project` from nook, as [`project::unregister`] does, unless one
     /// of its tasks is waiting, queued, or active, or is being pushed, or its gates are being
     /// tried, or its lead works. A lead that waits for the person ends, and its copy of the
-    /// repository goes. Returns the name of its group if that is gone too.
+    /// repository goes. The conversation with the lead of its group ends, also if that works. Returns
+    /// the name of the group if that is gone too.
     ///
     /// # Errors
     ///
@@ -83,8 +84,11 @@ impl Scheduler {
                  `nook lead clear`",
             ));
         }
+        let before = Registry::load(&self.0.nook)?;
         let (_, group) = project::unregister(&self.0.nook, project)?;
+        self.note_gone(&before);
         self.projects_changed();
+        self.look_after_groups();
         Ok(group)
     }
 }

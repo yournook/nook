@@ -1,11 +1,14 @@
-//! What a client gets that talks with the lead of a project.
+//! What a client gets that talks with the lead of a project or a group.
 
 use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
 use super::copy::Change;
+use super::key::LeadKey;
+use super::record::Known;
 use crate::project::ProjectName;
+use crate::reach::Reached;
 use crate::task::{Task, TaskId, TaskState};
 use crate::text::one_line;
 
@@ -25,12 +28,16 @@ pub enum LeadState {
     Asking,
 }
 
-/// How the lead of a project stands, also if nobody has talked with it.
+/// How the lead of a project or a group stands, also if nobody has talked with it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LeadStatus {
-    pub project: ProjectName,
-    /// What a person reads for the project.
+    /// Whose lead it is. In JSON, this is the field `project` or the field `group`.
+    #[serde(flatten)]
+    pub of: LeadKey,
+    /// What a person reads for the project or the group.
     pub label: String,
+    /// The projects that the next talk gives it to read.
+    pub reads: Vec<Reached>,
     /// `None` if nobody can tell, and then `error` says why.
     pub state: Option<LeadState>,
     /// `None` without a conversation: before the first talk, and after one was cleared.
@@ -53,17 +60,29 @@ pub struct ClearedLead {
     pub tasks: Vec<LeadTask>,
 }
 
-/// The lead of a project, as it is now.
+/// The copy of the repository of one project that a lead reads.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LeadCopy {
+    pub project: ProjectName,
+    /// What a person reads for the project.
+    pub label: String,
+    /// The branch whose files it has.
+    pub branch: String,
+    /// The commit whose files it has. `None` if it is not complete now or cannot be read.
+    pub commit: Option<String>,
+    /// Why it does not have the last commit, or none, if Nook knows that. This is for a person.
+    pub why: Option<String>,
+}
+
+/// A lead as it is now.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Lead {
     /// The number of the conversation, from 1 on.
     pub conversation: u32,
     /// The name of the agent.
     pub agent: String,
-    /// The branch whose files it reads.
-    pub branch: String,
-    /// The commit whose files it reads. `None` if its copy of the repository is not complete now.
-    pub commit: Option<String>,
+    /// What it reads: one for the lead of a project, and one for each project of a group.
+    pub copies: Vec<LeadCopy>,
     /// Whether its program runs. If it does not, the next talk starts it.
     pub is_running: bool,
     /// What may still run of a program that is over for Nook, which could not stop it. The next talk
@@ -87,7 +106,7 @@ pub struct Lead {
 pub struct AskedTask {
     /// The ID of this call. The same one never makes a second task.
     pub call: String,
-    /// What the agent calls the project, or `None` for that of its lead.
+    /// What the agent calls the project, or `None` for the only one that its lead has.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub project_name: Option<String>,
     /// What an agent wrote, which nobody has checked. This also holds for the prompt.
@@ -141,8 +160,12 @@ impl LeadTask {
 pub struct LeadChange {
     /// Its number in the conversation, from 1 on.
     pub number: u32,
-    /// What changed, relative to the repository. A directory that is new has a `/` at its end, and
-    /// `.git` is the Git directory of the lead. A path can have control characters in it.
+    /// What a person reads for the project whose copy it was in. `None` if it was beside the copies or
+    /// nobody can tell.
+    pub label: Option<String>,
+    /// What changed, relative to the repository, or to the directory with the copies. A directory that
+    /// is new has a `/` at its end, and `.git` is the Git directory of the lead. A path can have control
+    /// characters in it.
     pub paths: Vec<String>,
     /// How many more paths changed.
     pub more_paths: usize,
@@ -159,12 +182,14 @@ pub struct LeadChange {
     pub files: PathBuf,
 }
 
-impl From<Change> for LeadChange {
-    fn from(change: Change) -> Self {
+impl LeadChange {
+    /// What a client gets of `change`, in a conversation that `knows` these projects.
+    pub(crate) fn new(change: Change, knows: &[Known]) -> Self {
         let (paths, more_paths) = cut(change.paths, PATHS);
         let (problems, more_problems) = cut(change.problems, PATHS);
         Self {
             number: change.number,
+            label: { change.project }.map(|project| label_of(&project, knows)),
             paths,
             more_paths,
             not_compared: change.not_compared,
@@ -174,6 +199,13 @@ impl From<Change> for LeadChange {
             files: change.files,
         }
     }
+}
+
+/// What a person reads for `project`: what a conversation that `knows` these projects calls it, or its
+/// internal name.
+pub(crate) fn label_of(project: &ProjectName, knows: &[Known]) -> String {
+    let found = knows.iter().find(|it| it.name == *project);
+    found.map_or_else(|| project.to_string(), |it| it.label.clone())
 }
 
 /// The first `most` of the `paths`, and how many more there are.

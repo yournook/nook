@@ -131,8 +131,8 @@ impl Engine {
                 task,
                 size,
             } => return Ok(Reply::Session(s.attach(project, task, size).await?)),
-            Request::AttachLead { project, size } => {
-                return Ok(Reply::Session(s.attach_lead(project, size).await?));
+            Request::AttachLead { lead, size } => {
+                return Ok(Reply::Session(s.attach_lead(lead, size).await?));
             }
             Request::WatchUsage => {
                 // The client says also elsewhere than in the dialog which login new agents use.
@@ -424,22 +424,19 @@ impl Engine {
                 s.allow_retries(project).await?;
                 Response::RetryStop { stop: None }
             }
-            Request::StartLead { project } => Response::Lead(s.start_lead(project).await?),
-            Request::ShowLead { project } => Response::Lead(s.show_lead(project).await?),
-            Request::ListLeadTasks {
-                project,
-                conversation,
-            } => Response::LeadTasks {
-                tasks: s.lead_tasks(project, conversation).await?,
-            },
+            Request::StartLead { lead } => Response::Lead(s.start_lead(lead).await?),
+            Request::ShowLead { lead } => Response::Lead(s.show_lead(lead).await?),
+            Request::ListLeadTasks { lead, conversation } => {
+                let (tasks, unread) = s.lead_tasks(lead, conversation).await?;
+                Response::LeadTasks { tasks, unread }
+            }
             Request::ListLeads => Response::Leads {
                 leads: s.leads().await?,
             },
-            Request::ClearLead { project } => Response::LeadCleared(s.clear_lead(project).await?),
-            Request::ReadLeadLog {
-                project,
-                conversation,
-            } => return Ok(Reply::Text(s.read_lead_log(project, conversation).await?)),
+            Request::ClearLead { lead } => Response::LeadCleared(s.clear_lead(lead).await?),
+            Request::ReadLeadLog { lead, conversation } => {
+                return Ok(Reply::Text(s.read_lead_log(lead, conversation).await?));
+            }
             Request::HearAgent { secret, message } => s.hear(secret, message).await?,
             Request::AddLeadTask { secret, task } => {
                 Response::LeadTaskAdded(s.add_lead_task(&secret, task).await?)

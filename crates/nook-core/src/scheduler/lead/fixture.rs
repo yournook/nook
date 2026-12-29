@@ -9,20 +9,21 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use nook_test_support::{
-    TempHome, system_path, test_is_there, wait_until_exists, write_executable,
+    TempHome, TestRepo, system_path, test_is_there, wait_until_exists, write_executable,
 };
 use rustix::process::Pid;
 use tokio::time::timeout;
 
 use crate::activity::Session;
 use crate::environment::Environment;
+use crate::lead::key::LeadKey;
 use crate::lead::program::Program;
 use crate::lead::protocol::Lead;
 use crate::lead::record::Record;
 use crate::lead::seat::Seat;
 use crate::operation::{Answer, DIR, Message, Said};
 use crate::paths::NookDir;
-use crate::project::ProjectName;
+use crate::project::{ProjectName, group};
 use crate::protocol::Response;
 use crate::recovery::recover;
 use crate::scheduler::Scheduler;
@@ -35,7 +36,7 @@ pub(super) const ENDS: Said = Said::Ends { last_message: None };
 
 /// The command is relative to the copy, as to a worktree.
 pub(super) const TOML: &str = "[[agent]]\nname = \"claude\"\nkind = \"claude-code\"\n\
-                               command = \"../../../../agent.sh\"\nargs = [\"{prompt}\"]\n\
+                               command = \"../../../../../../agent.sh\"\nargs = [\"{prompt}\"]\n\
                                interactive_args = [\"--verbose\", \"--\", \"{prompt}\"]\n";
 
 /// Notes in `run-<n>/` how it was started and what was recorded by then, and does what is in the
@@ -48,7 +49,8 @@ pub(super) fn script(home: &Path) -> String {
          while ! mkdir \"$home/run-$number\" 2>/dev/null; do {test_is_there} || exit 1; \
          number=$((number + 1)); done\n\
          at=\"$home/run-$number\"\nnumber=1\n\
-         cp \"$home/.nook/leads/app/lead.json\" \"$at/record\"\n\
+         for record in ../../lead.json ../lead.json; do \
+         [ -f $record ] && cp $record \"$at/record\"; done\n\
          printf '%s\\n' \"$@\" > \"$at/args\"\npwd > \"$at/dir\"\nenv > \"$at/env\"\n\
          echo $$ > \"$at/pid\"\nmkdir \"$at/started\"\n\
          while :; do {test_is_there} || exit 1\n{waits}\n. {next}\n\
@@ -57,9 +59,10 @@ pub(super) fn script(home: &Path) -> String {
     )
 }
 
-/// The project `app`, and a daemon.
+/// The project `app`, a daemon, and the lead that a test talks with.
 pub(super) struct Talks {
     pub(super) app: App,
+    pub(super) lead: LeadKey,
 }
 
 impl Talks {
@@ -78,11 +81,51 @@ impl Talks {
         }
         let mut app = App::in_home(home, toml);
         app.scheduler = daemon(&app.nook, app.home.path());
-        Self { app }
+        let lead = lead_of_app();
+        Self { app, lead }
+    }
+
+    /// The lead of the group `shop`, which has `app` and `api`. Its agent is of the settings for all
+    /// projects, and is called `home`. Returns the repository of `api` too, which has no settings.
+    pub(super) fn shop() -> (Self, TestRepo) {
+        let mut it = Self::new();
+        it.at_home("home", "");
+        let api = it.adds("api");
+        let name = "shop".parse().unwrap();
+        let (group, _) = group::add(&it.app.nook, name, &[app(), project("api")]).unwrap();
+        it.lead = LeadKey::Group(group.id);
+        (it, api)
+    }
+
+    /// Writes the settings for all projects: an agent called `name` that is the script, and `more`.
+    pub(super) fn at_home(&self, name: &str, more: &str) {
+        let home = self.app.home.path();
+        let toml = TOML.replace("../../../../../../agent.sh", "SCRIPT");
+        let toml = toml.replace("SCRIPT", home.join("agent.sh").to_str().unwrap());
+        let toml = toml.replace("\"claude\"", &format!("{name:?}"));
+        fs::write(self.app.nook.root().join("nook.toml"), toml + more).unwrap();
+    }
+
+    /// Adds a project whose repository has a commit.
+    pub(super) fn adds(&self, name: &str) -> TestRepo {
+        let repo = TestRepo::init(self.app.home.path().join(name));
+        repo.write("readme", format!("{name}\n")).commit("a commit");
+        self.app.home.register_project(name, repo.path());
+        repo
+    }
+
+    /// The directory with everything of all leads.
+    pub(super) fn leads(&self) -> PathBuf {
+        self.app.nook.root().join("leads")
+    }
+
+    /// The copy of the project `name`.
+    pub(super) fn copy_of(&self, name: &str) -> PathBuf {
+        self.app.nook.lead_copy(&self.lead, &project(name))
     }
 
     pub(super) fn seat(&self) -> Arc<Seat> {
-        self.app.scheduler.0.leads.seat(&self.app.project)
+        self.app.scheduler.0.leads.seat(&self.lead)
     }
 
     pub(super) fn program(&self) -> Arc<Program> {
@@ -90,11 +133,11 @@ impl Talks {
     }
 
     pub(super) fn copy(&self) -> PathBuf {
-        self.app.nook.lead_copy(&self.app.project)
+        self.app.nook.lead_copy(&self.lead, &self.app.project)
     }
 
     pub(super) fn record(&self) -> Record {
-        Record::read(&self.app.nook.lead_record(&self.app.project)).unwrap()
+        Record::read(&self.app.nook.lead_record(&self.lead)).unwrap()
     }
 
     /// Starts to talk. Returns what a client gets and the run of the script, which goes on. Its hook
@@ -118,7 +161,7 @@ impl Talks {
     }
 
     pub(super) async fn try_start(&self) -> Result<Lead, String> {
-        let starts = self.app.scheduler.start_lead(self.app.project.clone());
+        let starts = self.app.scheduler.start_lead(self.lead.clone());
         let started = timeout(DEADLINE, starts).await.expect("it answers");
         started.map_err(|error| crate::error::describe(&error))
     }
@@ -130,14 +173,17 @@ impl Talks {
     }
 
     pub(super) async fn show(&self) -> Lead {
-        let shows = self.app.scheduler.show_lead(self.app.project.clone());
+        let shows = self.app.scheduler.show_lead(self.lead.clone());
         timeout(DEADLINE, shows).await.expect("it answers").unwrap()
     }
 
     /// Attaches a client to the terminal.
     pub(super) async fn attach(&self) -> Attachment {
-        let attaches = self.app.scheduler.attach_lead(app(), TerminalSize::DEFAULT);
-        attaches.await.unwrap()
+        let (scheduler, size) = (&self.app.scheduler, TerminalSize::DEFAULT);
+        scheduler
+            .attach_lead(self.lead.clone(), size)
+            .await
+            .unwrap()
     }
 
     /// Waits until everything about the end of the program is recorded.
@@ -265,7 +311,7 @@ impl Talks {
 
     /// The files of the change `number` in the conversation.
     pub(super) fn change(&self, conversation: u32, number: u32) -> PathBuf {
-        let changes = self.app.nook.lead_changes(&self.app.project, conversation);
+        let changes = self.app.nook.lead_changes(&self.lead, conversation);
         changes.join(number.to_string()).join("files")
     }
 }
@@ -282,7 +328,16 @@ fn daemon_with(nook: &NookDir, home: &Path, supervisor: Supervisor) -> Scheduler
 
 /// The name of the project.
 pub(super) fn app() -> ProjectName {
-    "app".parse().unwrap()
+    project("app")
+}
+
+pub(super) fn project(name: &str) -> ProjectName {
+    name.parse().unwrap()
+}
+
+/// The lead of the project.
+pub(super) fn lead_of_app() -> LeadKey {
+    LeadKey::Project(app())
 }
 
 /// One start of the script, by its directory.

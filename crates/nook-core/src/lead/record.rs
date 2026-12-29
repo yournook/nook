@@ -1,13 +1,16 @@
 //! `lead.json`, what the next daemon has to know of a lead.
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::io::{self, ErrorKind};
 use std::mem::replace;
 use std::path::{Path, PathBuf};
 
 use nook_agent::Kind;
+use nook_shell::Rule;
 use serde::{Deserialize, Serialize};
 
+use super::key::LeadKey;
 use crate::error::describe;
 use crate::event::{AccountUsed, ProcessGroupStarted};
 use crate::paths::NookDir;
@@ -19,18 +22,14 @@ use crate::{Error, private};
 
 /// What `lead.json` has. It is written before each step that a daemon could die in, so what is in
 /// memory never says more than the file.
-#[derive(Debug, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub(crate) struct Record {
-    /// `None` if Nook has made no copy, or has removed it.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub(super) copy: Option<State>,
-    /// The branch whose files the copy has, or is to get if it has none.
-    #[serde(default)]
-    pub(crate) branch: String,
-    /// Why the copy does not have the last commit, a sentence. It holds until the next update, and is
-    /// not news as `said` is.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub(crate) behind: Option<String>,
+    /// What is known of the copy of each project.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub(crate) copies: BTreeMap<ProjectName, Copied>,
+    /// The names in the directory of the copies that Nook gave to what it could only rename there.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(super) aside: Vec<String>,
     /// The number of the last conversation, or 0 if there was none.
     #[serde(default)]
     pub(crate) last: u32,
@@ -50,13 +49,62 @@ pub(crate) struct Record {
     pub(crate) is_removed: bool,
 }
 
+/// The copy of one project, as far as it is recorded.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct Copied {
+    /// `None` if Nook has made no copy, or has removed it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) state: Option<State>,
+    /// The branch whose files the copy has, or is to get if it has none.
+    #[serde(default)]
+    pub(crate) branch: String,
+    /// Why the copy does not have the last commit, a sentence. It holds until the next update, and is
+    /// not news as [`Record::said`] is.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) behind: Option<String>,
+    /// Why the lead of a group cannot use it, a sentence. It holds until the next look.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) missing: Option<String>,
+    /// What its project forbade when Nook could read its settings last. It holds for a start at which
+    /// nobody can.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) forbid: Vec<Rule>,
+}
+
+impl Copied {
+    /// The commit whose files the lead reads there, if they are those of one.
+    pub(crate) fn commit(&self) -> Option<&str> {
+        match &self.state {
+            Some(State::At { commit, .. }) if self.missing.is_none() => Some(commit),
+            _ => None,
+        }
+    }
+}
+
+/// A project that a conversation knows.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct Known {
+    pub(crate) name: ProjectName,
+    /// What people called it when the program started last.
+    pub(crate) label: String,
+    /// Whether it joined the group after the conversation began.
+    #[serde(default)]
+    pub(crate) has_joined: bool,
+}
+
 /// A conversation with the lead.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct Talk {
     /// Its number, from 1 on.
     pub(crate) number: u32,
+    /// The projects that it knows, in the order in which they were added to Nook.
+    #[serde(default)]
+    pub(crate) projects: Vec<Known>,
     /// The name of the agent.
     pub(crate) agent: String,
+    /// The project of a group whose settings have that agent, if they are not those for all projects.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) agent_of: Option<ProjectName>,
     pub(crate) kind: Option<Kind>,
     /// The account in which it began, as [`Conversation::account`].
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -90,7 +138,9 @@ impl Talk {
     pub(crate) fn new(number: u32) -> Self {
         Self {
             number,
+            projects: Vec::new(),
             agent: String::new(),
+            agent_of: None,
             kind: None,
             account: None,
             session: None,
@@ -170,8 +220,8 @@ impl Record {
     pub(crate) fn read(file: &Path) -> Result<Self, Error> {
         let failed = |error: Box<dyn std::error::Error + Send + Sync>| {
             let what = format!(
-                "could not read {}, which says what Nook has to know of the lead of this project; \
-                 repair it, or move it away to begin anew, and Nook keeps what is in the copy",
+                "could not read {}, which says what Nook has to know of this lead; repair it, or \
+                 move it away to begin anew, and Nook keeps what is in its copies",
                 file.display()
             );
             Error::failed(what, error)
@@ -186,23 +236,17 @@ impl Record {
         }
     }
 
-    /// The records of all leads, also of those whose project is removed. One that cannot be read is in
-    /// the log, and keeps nobody from the others. Whoever talks with that lead is told why.
-    pub(crate) fn read_all(nook: &NookDir) -> Vec<(ProjectName, Self)> {
-        let names = match names_in(&nook.leads()) {
-            Ok(names) => names,
-            Err(error) => {
-                let error = describe(&file_error(&nook.leads(), &error));
-                tracing::error!(error, "could not find out what the leads left");
-                return Vec::new();
-            }
-        };
-        let records = names.into_iter().filter_map(|name| {
-            let record = Self::read(&nook.lead_record(&name)).inspect_err(|error| {
+    /// The records of all leads, also of those whose project or group is removed. One that cannot be
+    /// read is in the log, and keeps nobody from the others. Whoever talks with that lead is told why.
+    pub(crate) fn read_all(nook: &NookDir) -> Vec<(LeadKey, Self)> {
+        let of_projects = leads_in(&nook.leads_of("project"), LeadKey::Project);
+        let of_groups = leads_in(&nook.leads_of("group"), |name| LeadKey::Group(name.into()));
+        let records = of_projects.into_iter().chain(of_groups).filter_map(|lead| {
+            let record = Self::read(&nook.lead_record(&lead)).inspect_err(|error| {
                 let error = describe(error);
-                tracing::error!(project = %name, error, "could not look after a lead");
+                tracing::error!(%lead, error, "could not look after a lead");
             });
-            Some((name, record.ok()?))
+            Some((lead, record.ok()?))
         });
         records.collect()
     }
@@ -223,53 +267,84 @@ impl Record {
         }
     }
 
-    /// The number of the conversation that gets what is found in the copy.
+    /// The number of the conversation that gets what is found in the copies.
     pub(crate) fn conversation(&self) -> u32 {
         let last = self.last.max(1);
         self.talk.as_ref().map_or(last, |talk| talk.number)
     }
 
-    /// The commit whose files the copy has, if it has those of one.
-    pub(crate) fn commit(&self) -> Option<&str> {
-        match &self.copy {
-            Some(State::At { commit, .. }) => Some(commit),
+    /// What is recorded of the copy of `project`, to change it.
+    pub(crate) fn copy_mut(&mut self, project: &ProjectName) -> &mut Copied {
+        self.copies.entry(project.clone()).or_default()
+    }
+
+    pub(super) fn state(&self, project: &ProjectName) -> Option<&State> {
+        self.copies.get(project)?.state.as_ref()
+    }
+
+    /// The changes in the conversation `of` into which Nook is moving a copy.
+    pub(super) fn moving(&self, of: u32) -> impl Iterator<Item = u32> {
+        let states = { self.copies.values() }.filter_map(|copy| copy.state.as_ref());
+        states.filter_map(move |state| match state {
+            State::Moving {
+                conversation,
+                change,
+                ..
+            } if *conversation == of => Some(*change),
             _ => None,
-        }
+        })
     }
 
     /// Whether nobody has talked with the lead yet, or all of that is over.
     pub(crate) fn is_empty(&self) -> bool {
-        self.talk.is_none() && self.copy.is_none()
+        self.talk.is_none() && self.copies.is_empty()
     }
 
-    /// Whether something was going on when it was written: a program ran, the copy was being
-    /// changed, or the project was removed.
+    /// Whether something was going on when it was written: a program ran, a copy was being changed,
+    /// or the project was removed.
     pub(crate) fn is_unfinished(&self) -> bool {
-        let is_settled = matches!(self.copy, None | Some(State::At { .. }));
+        let is_settled = |copy: &Copied| matches!(copy.state, None | Some(State::At { .. }));
         let ran = self.talk.as_ref().is_some_and(|it| it.process.is_some());
-        ran || !is_settled || self.is_removed
+        ran || !self.copies.values().all(is_settled) || self.is_removed
     }
 
-    /// Notes in `file` that the copy is `copy` now. If that fails, this record is as before too.
-    pub(super) fn note(&mut self, file: &Path, copy: Option<State>) -> Result<(), Error> {
-        let before = replace(&mut self.copy, copy);
+    /// Notes in `file` that the copy of `project` is `state` now. If that fails, this record is as
+    /// before too.
+    pub(super) fn note(
+        &mut self,
+        file: &Path,
+        project: &ProjectName,
+        state: Option<State>,
+    ) -> Result<(), Error> {
+        let before = replace(&mut self.copy_mut(project).state, state);
         let written = self.write(file);
         if written.is_err() {
-            self.copy = before;
+            self.copy_mut(project).state = before;
         }
         written
     }
 }
 
-/// The projects that have a directory in `leads`.
-fn names_in(leads: &Path) -> io::Result<Vec<ProjectName>> {
-    let entries = match fs::read_dir(leads) {
+/// The leads that have a directory in `dir`, which has those of one kind. If nobody can tell, that is
+/// in the log.
+fn leads_in(dir: &Path, key: impl FnMut(ProjectName) -> LeadKey) -> Vec<LeadKey> {
+    let names = names_in(dir).unwrap_or_else(|error| {
+        let error = describe(&file_error(dir, &error));
+        tracing::error!(error, "could not find out what the leads left");
+        Vec::new()
+    });
+    names.into_iter().map(key).collect()
+}
+
+/// The entries of `dir` that are named like a project or a group. There are none if it is not there.
+pub(crate) fn names_in(dir: &Path) -> io::Result<Vec<ProjectName>> {
+    let entries = match fs::read_dir(dir) {
         Err(error) if error.kind() == ErrorKind::NotFound => return Ok(Vec::new()),
         entries => entries?,
     };
     let mut names = Vec::new();
     for entry in entries {
-        // Nook has made no directory with another name.
+        // Nook has made nothing with another name.
         names.extend(
             entry?
                 .file_name()

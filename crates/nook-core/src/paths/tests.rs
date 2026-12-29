@@ -7,6 +7,7 @@ use super::{NookDir, is_there};
 use crate::Error;
 use crate::branch::BranchName;
 use crate::error::describe;
+use crate::lead::key::LeadKey;
 use crate::project::ProjectName;
 use crate::task::TaskId;
 
@@ -74,20 +75,31 @@ fn paths_follow_the_layout() {
     assert_eq!(nook.trial_tmp(&project), Path::new("/n/tmp/app/trial"));
     let left = nook.trial_left(&project);
     assert_eq!(left, Path::new("/n/projects/app/trial-left.json"));
-    let changes = nook.lead_changes(&project, 3);
-    for (path, expected) in [
-        (nook.lead_record(&project), "/n/leads/app/lead.json"),
-        (nook.lead_copy(&project), "/n/leads/app/copy"),
-        (nook.lead_git(&project), "/n/leads/app/git"),
-        (nook.lead_scratch(&project), "/n/leads/app/new"),
-        (changes, "/n/leads/app/conversations/3/changes"),
+    // A project and a group with the same name share nothing.
+    for (lead, at) in [
+        (LeadKey::Project(project.clone()), "/n/leads/projects/app"),
         (
-            nook.lead_git_config(&project, 3),
-            "/n/leads/app/conversations/3/gitconfig",
+            LeadKey::Group(project.clone().into()),
+            "/n/leads/groups/app",
         ),
     ] {
-        assert_eq!(path, Path::new(expected));
+        for (path, expected) in [
+            (nook.lead_record(&lead), "lead.json"),
+            (nook.lead_copy(&lead, &project), "copies/app"),
+            (nook.lead_git(&lead, &project), "git/app"),
+            (nook.lead_scratch(&lead, &project), "new/app"),
+            (nook.lead_changes(&lead, 3), "conversations/3/changes"),
+            (nook.lead_git_config(&lead, 3), "conversations/3/gitconfig"),
+        ] {
+            assert_eq!(path, Path::new(at).join(expected));
+        }
     }
+    let of_project = LeadKey::Project(project.clone());
+    let runs_in = nook.lead_runs_in(&of_project);
+    assert_eq!(runs_in, nook.lead_copy(&of_project, &project));
+    // Above all its copies, so that no project counts more than the others.
+    let of_group = LeadKey::Group(project.clone().into());
+    assert_eq!(nook.lead_runs_in(&of_group), nook.lead_copies(&of_group));
     let home = TempHome::new();
     let repo = TestRepo::init(home.path().join("repo"));
     let branch = BranchName::parse(repo.path(), "feature/login").unwrap();

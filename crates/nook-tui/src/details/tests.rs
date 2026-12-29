@@ -1244,6 +1244,14 @@ fn slash_finds_in_the_text_and_n_and_shift_n_go_on_from_either_part() {
 
         let nothing = find(&mut app, "not there");
         assert!(nothing.contains("This text does not have it."), "{nothing}");
+
+        // The first esc ends the search, and the next one goes back.
+        let pane = app.details.as_ref().unwrap().pane;
+        press(&mut app, KeyCode::Esc);
+        let details = app.details.as_ref().unwrap();
+        assert!(details.search.is_none() && details.pane == pane);
+        press(&mut app, KeyCode::Esc);
+        assert!({ app.details.as_ref() }.is_none_or(|details| details.pane != pane));
     }
 }
 

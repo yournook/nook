@@ -114,6 +114,20 @@ fn a_value_for_one_interface_neither_stops_a_move_nor_takes_its_place() {
     assert_eq!(plan.said, [said]);
 }
 
+/// What was wrong there would have said something else for both, or only for one.
+#[test]
+fn a_name_that_is_no_table_stops_a_move_only_if_it_is_for_both() {
+    let old = "[notify]\nsound = false\n";
+    let to = "[tui]\nnotify = 1\n";
+    let expected = format!("{to}\n[notify]\nsound = false\n");
+    assert_eq!(plan(old, to).to, expected);
+
+    let error = Plan::new(old, "notify = 1\n").err().unwrap();
+    let said = "notify.sound is false in ~/.nook/nook.toml, line 2, but not valid in \
+                ~/.nook/ui.toml, line 1\n";
+    assert!(chain(&error).contains(said), "{error}");
+}
+
 #[test]
 fn a_table_that_is_there_gets_the_lines_that_it_does_not_have() {
     let from = "# mine\n[notify] # loud\n# a\nsound = false # b\n# c\ndesktop = true # d\n";

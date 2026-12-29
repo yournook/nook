@@ -68,7 +68,9 @@ pub(crate) fn named(event: KeyEvent) -> Option<Key> {
         ctrl,
         alt,
         shift: event.code == KeyCode::BackTab || counts && holds(KeyModifiers::SHIFT),
-        cmd: holds(KeyModifiers::SUPER | KeyModifiers::HYPER | KeyModifiers::META),
+        cmd: [KeyModifiers::SUPER, KeyModifiers::HYPER, KeyModifiers::META]
+            .into_iter()
+            .any(holds),
     })
 }
 

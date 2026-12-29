@@ -167,6 +167,12 @@ fn a_search_finds_only_closed_tasks_while_the_list_is_open() {
     press_keys(&mut app, "/merged");
     press(&mut app, KeyCode::Enter);
     assert_eq!(app.chosen(), Some(id(4)));
+
+    // The first esc ends the search, and the next one closes the list.
+    press(&mut app, KeyCode::Esc);
+    assert!(app.search.is_none() && app.closed.is_some());
+    press(&mut app, KeyCode::Esc);
+    assert!(app.closed.is_none());
 }
 
 /// What the daemon was asked to do, with how to answer.

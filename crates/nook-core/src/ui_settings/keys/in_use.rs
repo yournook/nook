@@ -173,8 +173,7 @@ impl Found {
     pub(in crate::ui_settings) fn settle(&mut self, line_of: impl Fn(usize) -> usize) -> Keys {
         let mut lines = std::mem::take(&mut self.lines);
         lines.retain(|line| line.of != Of::Gui);
-        // In a window, a line of its own table comes before one for all.
-        lines.sort_by_key(|line| (line.of, line.window == Window::Board, line.at));
+        lines.sort_by_key(|line| (line.of, line.at));
         let (for_all, own): (Vec<&Line>, Vec<&Line>) =
             lines.iter().partition(|line| line.window == Window::Board);
         let for_all = self.without_clashes(Window::Board, &for_all, &line_of);
@@ -182,6 +181,7 @@ impl Found {
         let in_window = Window::ALL.map(|window| {
             let mut here = own.clone();
             here.retain(|line| line.window == window);
+            // A line of its own table comes before one for all.
             here.extend(for_all.iter().filter(|line| window.has(line.action)));
             here.sort_by_key(|line| (line.of, line.window == Window::Board, line.at));
             self.without_clashes(window, &here, &line_of)

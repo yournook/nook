@@ -13,14 +13,15 @@ use tokio::task::spawn_blocking;
 use tokio::time::Instant;
 
 use super::{
-    Members, Owner, Patience, Proof, Recorded, look, look_until, members_now, members_of,
-    stop_with, take,
+    HOLDS, Members, Owner, Patience, Proof, Recorded, look, look_at_others, look_until,
+    members_now, members_of, others_now, stop_with, take,
 };
 use crate::check::event::samples::sample_result;
 use crate::daemon::START_TIMEOUT;
 use crate::environment::LOGIN_SHELL_TIMEOUT;
 use crate::event::{Event, LeftProcess, ProcessGroupStarted, ProcessesLeft};
 use crate::left::remove::{NeededBy, stop_left};
+use crate::left::stop::is_same;
 use crate::left::{Trace, group};
 use crate::paths::NookDir;
 use crate::recovery::event::Leader;
@@ -683,7 +684,7 @@ async fn a_group_of_which_nobody_can_say_anything_does_not_hold_up_another_one()
         found(false)
     };
 
-    stop_with(ask, list, groups.each_mut().into(), true, time).await;
+    stop_with(ask, list, no_others, groups.each_mut().into(), true, time).await;
 
     wait_until_ended(&first);
     // It has all of the time between them to end after its SIGTERM.
@@ -929,6 +930,19 @@ async fn ask(groups: &[Recorded<'_>], _: &Patience) -> std::io::Result<Vec<Membe
     members_of(groups, &Patience::until(Instant::now() + LONG)).await
 }
 
+/// Like [`list`], with the start of what did not prove its group before.
+async fn others(groups: &[Recorded<'_>], _: &Patience) -> std::io::Result<Vec<Members>> {
+    others_now(groups, &Patience::until(Instant::now() + LONG)).await
+}
+
+/// Nobody can say what else is in the groups that got a signal.
+pub(in crate::recovery) async fn no_others(
+    _: &[Recorded<'_>],
+    _: &Patience,
+) -> std::io::Result<Vec<Members>> {
+    Err(failed())
+}
+
 /// Does what `list` does, but the first list after SIGTERM proves nothing.
 fn unproven_after_sigterm(
     list: impl AsyncFn(&[Recorded<'_>], &Patience) -> std::io::Result<Vec<Members>>,
@@ -1014,7 +1028,7 @@ async fn a_group_that_a_list_proves_is_killed_right_after_it_and_nothing_is_aske
             Ok(vec![there(&running, Proof::Proven)])
         };
 
-        stop_with(ask, list, vec![&mut group], true, time).await;
+        stop_with(ask, list, no_others, vec![&mut group], true, time).await;
 
         wait_until_ended(&running);
         assert_eq!(asked.get(), 1);
@@ -1040,7 +1054,7 @@ async fn sigterm_can_come_late_but_not_in_the_time_that_sigkill_needs() {
             Ok(vec![there(&running, Proof::Proven)])
         };
 
-        stop_with(ask, list, vec![&mut group], true, time).await;
+        stop_with(ask, list, no_others, vec![&mut group], true, time).await;
 
         if is_stopped {
             wait_until_ended(&running);
@@ -1082,7 +1096,7 @@ async fn what_nobody_could_say_is_asked_again_and_for_longer_if_nothing_is_prove
             Err(failed())
         };
 
-        stop_with(ask, list, groups.each_mut().into(), true, time).await;
+        stop_with(ask, list, no_others, groups.each_mut().into(), true, time).await;
 
         if let Some(begins) = begins {
             assert!(begins.contains(&listed_at.get().unwrap()));
@@ -1137,7 +1151,7 @@ async fn a_group_is_asked_for_again_each_time_that_a_list_has_lost_its_proof() {
 
         let known = if is_beside_another { 2 } else { 1 };
         let groups = groups.iter_mut().take(known).collect();
-        stop_with(ask, list, groups, true, time).await;
+        stop_with(ask, list, no_others, groups, true, time).await;
 
         if is_stopped {
             wait_until_ended(&running);
@@ -1184,7 +1198,8 @@ async fn a_group_that_got_sigterm_is_asked_for_until_somebody_can_say_what_it_is
             Ok(vec![there(&running, proof)])
         };
 
-        stop_with(ask, list, vec![&mut group], true, four_five_eight()).await;
+        let time = four_five_eight();
+        stop_with(ask, list, no_others, vec![&mut group], true, time).await;
 
         wait_until_ended(&running);
         assert_eq!(asked.get(), 4);
@@ -1229,7 +1244,7 @@ async fn sigkill_is_sent_before_the_log_says_so() {
         Ok(vec![there(&running, Proof::Proven)])
     };
 
-    stop_with(answer, answer, vec![&mut group], true, time).await;
+    stop_with(answer, answer, no_others, vec![&mut group], true, time).await;
 
     assert_eq!(*was_killed.lock().unwrap(), [true]);
 }
@@ -1273,7 +1288,7 @@ async fn a_proven_group_is_stopped_although_some_looks_fail() {
         };
         let grace = if first == ends { LONG } else { Duration::ZERO };
 
-        stop_with(ask, list, vec![&mut group], true, with_grace(grace)).await;
+        stop_with(ask, list, others, vec![&mut group], true, with_grace(grace)).await;
 
         assert!(!running.runs(), "{failures} from {from}");
         assert_eq!(group.still_runs(app.id), None);
@@ -1313,7 +1328,7 @@ async fn a_proven_group_that_cannot_be_looked_at_again_goes_on_and_is_known() {
             end: now + Duration::from_millis(500),
         };
 
-        stop_with(ask, list, vec![&mut group], true, time).await;
+        stop_with(ask, list, others, vec![&mut group], true, time).await;
 
         assert!(running.runs());
         let told = app.worktree().join("told");
@@ -1411,7 +1426,7 @@ async fn a_group_stays_proven_if_another_one_has_to_be_looked_at_again() {
     };
 
     let time = with_grace(LONG);
-    stop_with(ask, list, vec![&mut first, &mut second], true, time).await;
+    stop_with(ask, list, others, vec![&mut first, &mut second], true, time).await;
 
     assert_eq!(asked.get(), 2);
     assert!(!running.runs());
@@ -1459,7 +1474,7 @@ async fn a_daemon_answers_before_the_client_gives_up_whatever_hangs() {
             ..Members::default()
         }])
     };
-    stop_with(&slow, &slow, vec![&mut group], true, time).await;
+    stop_with(&slow, &slow, &slow, vec![&mut group], true, time).await;
 
     assert!(looks.get() > 2, "SIGTERM was sent, and it was looked again");
     assert!(group.still_runs(app.id).is_some());
@@ -1494,7 +1509,7 @@ async fn a_group_that_became_another_one_since_it_was_proven_gets_no_signal() {
         let list = unproven_after_sigterm(&list);
 
         let time = with_grace(Duration::ZERO);
-        stop_with(ask, list, vec![&mut group], true, time).await;
+        stop_with(ask, list, others, vec![&mut group], true, time).await;
 
         // Once more, because a list alone does not say that nothing proves it.
         assert_eq!(asked.get(), changes_after + 1);
@@ -1531,11 +1546,490 @@ async fn what_a_group_started_while_it_was_stopped_is_killed_if_it_is_proven() {
     };
 
     let time = with_grace(Duration::ZERO);
-    stop_with(ask, list, vec![&mut group], true, time).await;
+    stop_with(ask, list, others, vec![&mut group], true, time).await;
 
     assert_eq!(asked.get(), 2, "no list proves what took over");
     assert!(!running.runs());
     assert_eq!(group.still_runs(app.id), None);
+}
+
+/// What a step does that starts a process which ignores SIGTERM, once it is told to [start it](start_it).
+/// macOS hides the environment of that one, so nothing but its group proves it.
+fn starts_a_stubborn_one() -> String {
+    let test = std::process::id();
+    format!(
+        "if (!fork) {{ \
+         until (-e 'go') {{ select undef, undef, undef, 0.01; exit if !kill 0, {test} }} \
+         if (!fork) {{ {IGNORES} open F, '>', 'new'; print F $$; close F; rename 'new', 'started' }} \
+         sleep 1 while kill 0, {test}; exit }}"
+    )
+}
+
+/// Lets the step that [`starts_a_stubborn_one`] in `dir` do so. Returns the ID of that one.
+fn start_it(dir: &Path) -> u32 {
+    std::fs::write(dir.join("go"), "").unwrap();
+    let id = wait_until(LONG, || {
+        let written = std::fs::read_to_string(dir.join("started"));
+        written.map_err(|error| error.to_string())
+    });
+    id.parse().unwrap()
+}
+
+/// Who else is in the group is asked for with their starts, and what is known already is only there.
+#[tokio::test]
+async fn the_start_of_what_joined_a_group_after_it_was_proven_is_found() {
+    let app = App::new();
+    let dir = app.worktree();
+    let running = Group::of(&starts_a_stubborn_one(), &dir);
+    let [mut group] = recorded(&app, [&running]).await;
+    let patience = Patience::until(Instant::now() + LONG);
+    assert!(look(members_of, &mut [&mut group], &patience).await);
+    let new = start_it(&dir);
+    let found = Cell::new(Vec::new());
+    let ask = async |groups: &[Recorded<'_>], patience: &Patience| {
+        let mut members = others_now(groups, patience).await?;
+        found.set(std::mem::take(&mut members[0].processes));
+        Ok(members)
+    };
+
+    look(ask, &mut [&mut group], &patience).await;
+
+    let found = found.take();
+    assert_eq!(found.len(), 3);
+    for it in found {
+        let expected = (it.pid == new).then(|| group::started_now(new).unwrap());
+        assert_eq!(it.started, expected, "{}", it.pid);
+    }
+}
+
+/// What the system says of the group that `leader` led, for a clock that does not run. The start of a process
+/// is there if it is `looked_at`, which gets whether something of it was proven before.
+fn found_in(
+    group: &Recorded<'_>,
+    leader: &LeftProcess,
+    looked_at: impl Fn(bool) -> bool,
+) -> Vec<Members> {
+    let known = || group.proven.iter().chain([leader]);
+    let there = live_processes_in_group(leader.pid).into_iter().map(|pid| {
+        let is_looked_at = looked_at(known().any(|it| it.pid == pid));
+        LeftProcess {
+            pid,
+            command: String::new(),
+            started: is_looked_at.then(|| group::started_now(pid)).flatten(),
+        }
+    });
+    let processes: Vec<_> = there.collect();
+    let is_proven = { processes.iter() }.any(|it| known().any(|known| is_same(known, it)));
+    vec![Members {
+        processes,
+        proof: if is_proven {
+            Proof::Proven
+        } else {
+            Proof::Unknown
+        },
+        ..Members::default()
+    }]
+}
+
+/// SIGTERM ends the leader and what it started, which were all that proved the group (#665).
+#[tokio::test(start_paused = true)]
+async fn what_ignores_sigterm_is_killed_although_all_that_proved_its_group_have_ended() {
+    // Whether it starts before the list that SIGTERM follows, or right after it, and how often nobody can
+    // say after a signal what else is in the group.
+    for (is_listed, failures) in [
+        (true, 0),
+        (false, 0),
+        (false, 1),
+        // It was in the group with the leader, so it is of the step, although nobody knows its start.
+        (true, u32::MAX),
+    ] {
+        let app = App::new();
+        let dir = app.worktree();
+        let running = Group::of(&starts_a_stubborn_one(), &dir);
+        let id = running.ids[0];
+        let leader = LeftProcess {
+            pid: id,
+            command: String::new(),
+            started: Some(group::started_now(id).unwrap()),
+        };
+        let recorded = running.started("now", leader.started.clone()).leader();
+        let of = (app.id, Step::Teardown);
+        let group = super::Group::new(of, recorded, Whose::Task(app.id), &dir);
+        let mut group = group.unwrap();
+        let stubborn = Cell::new(0);
+        let until_it_is_alone = || {
+            wait_until(LONG, || {
+                let there = live_processes_in_group(id);
+                (there == [stubborn.get()]).then_some(()).ok_or(there)
+            });
+        };
+        let ask = async |groups: &[Recorded<'_>], _: &Patience| {
+            let found = found_in(&groups[0], &leader, |_| true);
+            if is_listed && stubborn.get() == 0 {
+                stubborn.set(start_it(&dir));
+            }
+            Ok(found)
+        };
+        let listed = Cell::new(0);
+        let list = async |groups: &[Recorded<'_>], _: &Patience| {
+            listed.set(listed.get() + 1);
+            if listed.get() == 2 {
+                until_it_is_alone();
+            }
+            let found = found_in(&groups[0], &leader, |is_known| is_known);
+            if stubborn.get() == 0 {
+                stubborn.set(start_it(&dir));
+            }
+            Ok(found)
+        };
+        let looked = Cell::new(0);
+        let others = async |groups: &[Recorded<'_>], _: &Patience| {
+            looked.set(looked.get() + 1);
+            if looked.get() == 1 {
+                until_it_is_alone();
+            }
+            if looked.get() <= failures {
+                return Err(failed());
+            }
+            Ok(found_in(&groups[0], &leader, |is_known| !is_known))
+        };
+
+        let time = with_grace(Duration::ZERO);
+        stop_with(ask, list, others, vec![&mut group], true, time).await;
+
+        let case = format!("{is_listed} {failures}");
+        assert!(!running.runs(), "{case}");
+        assert_eq!(group.still_runs(app.id), None, "{case}");
+    }
+}
+
+/// The answer that a job of `running` is there, which `started` then, and nothing else.
+fn job(running: &Group, started: Option<&str>) -> Members {
+    let mut found = there(running, Proof::Unknown);
+    found.processes[0].started = started.map(str::to_owned);
+    found
+}
+
+/// The group of `running` after SIGTERM. Another process than the one that stays proved it.
+fn after_sigterm(app: &App, running: &Group) -> super::Group {
+    let mut group = made_up(app, running);
+    let mut found = job(running, None);
+    found.proof = Proof::Proven;
+    found.processes.push(LeftProcess {
+        pid: running.stays + 1,
+        command: "ended".to_owned(),
+        started: Some(long_ago()),
+    });
+    assert!(take(&mut [&mut group], Ok(vec![found])));
+    group.is_told = true;
+    group.note_certain();
+    group
+}
+
+/// Nobody can have got the ID of the group so soon after the signal, whatever that has ended. Later, the
+/// same answer can be about the job of a person.
+#[tokio::test(start_paused = true)]
+async fn what_is_in_a_group_right_after_a_signal_proves_it_from_then_on() {
+    use Proof::{Gone, Proven, Unknown};
+    let mut app = App::new();
+    let running = Group::in_dir(&app.worktree());
+    let almost = HOLDS.saturating_sub(Duration::from_millis(1));
+    let none = Duration::ZERO;
+    // How long after the signal it is asked, how long the answer takes, what that proves, how often it is
+    // asked in two looks, what is known of the group then, and whether what is there proves it.
+    for (after, takes, proof, asked, expected, is_learned) in [
+        (none, none, Unknown, 2, Proven, true),
+        (almost, none, Unknown, 2, Proven, true),
+        // Nothing would follow from the answer.
+        (HOLDS, none, Unknown, 0, Proven, false),
+        (none, HOLDS, Unknown, 1, Unknown, false),
+        (none, none, Gone, 1, Gone, false),
+    ] {
+        let mut group = after_sigterm(&app, &running);
+        let looks = Cell::new(0);
+        let others = async |_: &[Recorded<'_>], _: &Patience| {
+            looks.set(looks.get() + 1);
+            tokio::time::sleep(takes).await;
+            let found = job(&running, Some("then"));
+            Ok(vec![Members { proof, ..found }])
+        };
+        tokio::time::sleep(after).await;
+
+        for _ in 0..2 {
+            let end = Instant::now() + LONG;
+            assert!(look_at_others(&others, &mut [&mut group], end).await);
+        }
+
+        let case = format!("{after:?} {takes:?} {proof:?}");
+        assert_eq!(looks.get(), asked, "{case}");
+        assert_eq!(group.proof, expected, "{case}");
+        let learned = group.proven.iter().map(|it| it.pid);
+        assert_eq!(learned.eq([running.stays]), is_learned, "{case}");
+        if expected != Gone {
+            // By its start, a later daemon takes it for the task.
+            group.record(&mut app.store).unwrap();
+            let recorded = app.all_left().pop().unwrap().processes.remove(0);
+            assert_eq!(recorded.started.is_some(), is_learned, "{case}");
+        }
+    }
+}
+
+/// One that got no signal had no time to end, and to look at it would only take time.
+#[tokio::test(start_paused = true)]
+async fn nobody_looks_for_others_in_a_group_that_got_no_signal() {
+    let app = App::new();
+    let running = Group::in_dir(&app.worktree());
+    let mut group = made_up(&app, &running);
+    take(&mut [&mut group], Ok(vec![there(&running, Proof::Proven)]));
+    let others = async |_: &[Recorded<'_>], _: &Patience| -> std::io::Result<Vec<Members>> {
+        panic!("it got no signal")
+    };
+
+    // It was the group of the step a moment ago, which does not count without a signal.
+    group.note_certain();
+    assert!(look_at_others(others, &mut [&mut group], Instant::now() + LONG).await);
+
+    assert_eq!(group.proof, Proof::Proven);
+}
+
+/// The system says that it is there and nothing else, as `ps` for one at which there was no time to look.
+#[tokio::test(start_paused = true)]
+async fn a_process_without_a_word_that_was_there_at_the_signal_still_proves_the_group_for_a_moment()
+{
+    let app = App::new();
+    let running = Group::in_dir(&app.worktree());
+    let new = |started| {
+        let mut found = job(&running, started);
+        found.processes[0].pid += 2;
+        found
+    };
+    let almost = HOLDS.saturating_sub(Duration::from_millis(1));
+    for (after, found, expected) in [
+        (Duration::ZERO, job(&running, None), Proof::Proven),
+        (almost, job(&running, None), Proof::Proven),
+        (HOLDS, job(&running, None), Proof::Unknown),
+        // Nobody saw this one there before the signal.
+        (Duration::ZERO, new(None), Proof::Unknown),
+        (Duration::ZERO, new(Some("then")), Proof::Unknown),
+    ] {
+        let mut group = after_sigterm(&app, &running);
+        let case = format!("{after:?} {found:?}");
+        tokio::time::sleep(after).await;
+
+        take(&mut [&mut group], Ok(vec![found]));
+
+        assert_eq!(group.now, expected, "{case}");
+    }
+}
+
+/// It takes all of the time that it has to end, which is longer than an answer holds. So Nook looks at it
+/// again and again meanwhile, but not without a pause.
+#[tokio::test(start_paused = true)]
+async fn a_group_of_which_nobody_can_say_anything_after_sigterm_is_killed_when_its_time_is_over() {
+    let app = App::new();
+    let running = Group::of(IGNORES, &app.worktree());
+    let mut group = made_up(&app, &running);
+    let start = Instant::now();
+    let [ask_until, kill, end] = [10, 15, 20].map(|it| start + Duration::from_secs(it));
+    let time = ToStop {
+        ask: ask_until,
+        kill,
+        end,
+    };
+    let ask = async |_: &[Recorded<'_>], _: &Patience| Ok(vec![there(&running, Proof::Proven)]);
+    let listed_at = Cell::new(None);
+    let listed = Cell::new(0);
+    let list = async |_: &[Recorded<'_>], _: &Patience| {
+        listed.set(listed.get() + 1);
+        match listed.get() {
+            1 => return Ok(vec![there(&running, Proof::Proven)]),
+            2 => listed_at.set(Some(Instant::now())),
+            _ => wait_until_ended(&running),
+        }
+        Ok(vec![if running.runs() {
+            job(&running, None)
+        } else {
+            Members::default()
+        }])
+    };
+    let looked = Cell::new(0);
+    let others = async |_: &[Recorded<'_>], _: &Patience| {
+        looked.set(looked.get() + 1);
+        Ok(vec![job(&running, None)])
+    };
+
+    stop_with(ask, list, others, vec![&mut group], true, time).await;
+
+    assert!(!running.runs());
+    let killed_at = listed_at.get().unwrap();
+    let moment = Duration::from_millis(100);
+    assert!((kill..kill + moment).contains(&killed_at), "{killed_at:?}");
+    assert!((15..40).contains(&looked.get()), "{}", looked.get());
+}
+
+/// To look at the others takes time, which no group may lose before its SIGTERM, nor one that has ended.
+#[tokio::test(start_paused = true)]
+async fn all_groups_get_sigterm_before_anybody_looks_at_the_others_and_nobody_waits_for_what_ended()
+{
+    let app = App::new();
+    let running = [(); 2].map(|()| Group::in_dir(&app.worktree()));
+    let mut groups = running.each_ref().map(|running| made_up(&app, running));
+    let found = || {
+        let found = running.iter().map(|running| {
+            if running.runs() {
+                there(running, Proof::Proven)
+            } else {
+                Members::default()
+            }
+        });
+        Ok(found.collect())
+    };
+    let answer = async |_: &[Recorded<'_>], _: &Patience| found();
+    let others = async |groups: &[Recorded<'_>], _: &Patience| {
+        assert_eq!(groups.len(), 2);
+        for it in groups {
+            wait_until(LONG, || {
+                it.group.is_gone().then_some(()).ok_or("it is there")
+            });
+        }
+        found()
+    };
+    let (start, time) = (Instant::now(), four_five_eight());
+
+    stop_with(answer, answer, others, groups.each_mut().into(), true, time).await;
+
+    assert!(
+        groups
+            .iter()
+            .all(|group| group.still_runs(app.id).is_none())
+    );
+    let took = start.elapsed();
+    assert!(took < Duration::from_secs(1), "{took:?}");
+}
+
+/// The question who else is there hangs. SIGKILL comes when it is due, or, if SIGTERM came late, with half
+/// of the time that was left.
+#[tokio::test(start_paused = true)]
+async fn sigkill_does_not_wait_for_long_until_somebody_says_what_else_is_there() {
+    // When SIGTERM can be sent, how often somebody says it before, and when SIGKILL can be sent.
+    for (works_after, says, killed_after) in [(0, 0, 5_000), (3_900, 1, 5_000), (6_400, 0, 7_200)] {
+        let app = App::new();
+        let running = Group::of(IGNORES, &app.worktree());
+        let mut group = made_up(&app, &running);
+        let (start, time) = (Instant::now(), four_five_eight());
+        let ask = async |_: &[Recorded<'_>], _: &Patience| Ok(vec![there(&running, Proof::Proven)]);
+        let looked = Cell::new(0);
+        let listed_at = Cell::new(None);
+        let list = async |_: &[Recorded<'_>], _: &Patience| {
+            if start.elapsed() < Duration::from_millis(works_after) {
+                return Err(failed());
+            }
+            if looked.get() > 0 && listed_at.get().is_none() {
+                listed_at.set(Some(start.elapsed()));
+            }
+            Ok(vec![there(&running, Proof::Proven)])
+        };
+        let others = async |_: &[Recorded<'_>], patience: &Patience| {
+            looked.set(looked.get() + 1);
+            if looked.get() <= says {
+                return Ok(vec![there(&running, Proof::Proven)]);
+            }
+            patience
+                .wait(std::future::pending::<std::io::Result<_>>)
+                .await
+        };
+
+        stop_with(ask, list, others, vec![&mut group], true, time).await;
+
+        wait_until_ended(&running);
+        let off = { listed_at.get().unwrap() }.abs_diff(Duration::from_millis(killed_after));
+        assert!(off < Duration::from_millis(100), "{listed_at:?}");
+    }
+}
+
+/// On macOS, SIGKILL can miss a process that is being forked, and has ended what started it.
+#[tokio::test(start_paused = true)]
+async fn what_sigkill_has_missed_gets_the_next_one() {
+    let app = App::new();
+    let running = Group::of(IGNORES, &app.worktree());
+    let mut group = made_up(&app, &running);
+    // No process has this ID, so its SIGKILL reaches nobody.
+    let parent = || {
+        let mut found = there(&running, Proof::Proven);
+        found.processes[0].pid = i32::MAX.unsigned_abs();
+        found
+    };
+    // Everything is said the second time, and it proves nothing.
+    let asked = Cell::new(0);
+    let ask = async |_: &[Recorded<'_>], _: &Patience| {
+        asked.set(asked.get() + 1);
+        Ok(vec![if asked.get() == 1 {
+            parent()
+        } else {
+            job(&running, Some("then"))
+        }])
+    };
+    let listed = Cell::new(0);
+    let list = async |groups: &[Recorded<'_>], _: &Patience| {
+        listed.set(listed.get() + 1);
+        if listed.get() <= 2 {
+            return Ok(vec![parent()]);
+        }
+        let mut proven = groups[0].proven.iter();
+        let is_proven = proven.any(|it| it.pid == running.stays);
+        if listed.get() > 3 && is_proven {
+            wait_until_ended(&running);
+            return Ok(vec![Members::default()]);
+        }
+        Ok(vec![if is_proven {
+            there(&running, Proof::Proven)
+        } else {
+            job(&running, None)
+        }])
+    };
+    let others = async |_: &[Recorded<'_>], _: &Patience| {
+        // Nobody has seen it before the first SIGKILL, which comes so late that SIGTERM says nothing anymore.
+        if listed.get() < 2 {
+            return Err(failed());
+        }
+        Ok(vec![job(&running, Some("then"))])
+    };
+
+    let time = with_grace(HOLDS * 2);
+    stop_with(ask, list, others, vec![&mut group], true, time).await;
+
+    wait_until_ended(&running);
+}
+
+/// A list can miss the start of what proves the second group. The next one has it, and there is time for
+/// that, so the signals wait for it.
+#[tokio::test(start_paused = true)]
+async fn a_group_that_only_the_next_list_proves_gets_its_signal_too() {
+    let app = App::new();
+    let [first, second] = [(); 2].map(|()| Group::in_dir(&app.worktree()));
+    let mut groups = [&first, &second].map(|running| made_up(&app, running));
+    let found = |second_is_said: bool| {
+        let one = |running: &Group, is_said: bool| match (running.runs(), is_said) {
+            (false, _) => Members::default(),
+            (true, true) => there(running, Proof::Proven),
+            (true, false) => job(running, None),
+        };
+        Ok(vec![one(&first, true), one(&second, second_is_said)])
+    };
+    let ask = async |_: &[Recorded<'_>], _: &Patience| found(true);
+    let listed = Cell::new(0);
+    let list = async |_: &[Recorded<'_>], _: &Patience| {
+        listed.set(listed.get() + 1);
+        if listed.get() > 2 {
+            wait_until_ended(&first);
+        }
+        found(listed.get() > 1)
+    };
+    let time = four_five_eight();
+
+    stop_with(ask, list, no_others, groups.each_mut().into(), true, time).await;
+
+    wait_until_ended(&second);
 }
 
 /// It had no time to end by itself.
@@ -1559,7 +2053,7 @@ async fn a_group_that_got_no_sigterm_is_not_killed_with_another_one() {
     let list = unproven_after_sigterm(&list);
 
     let time = with_grace(Duration::ZERO);
-    stop_with(ask, list, vec![&mut first, &mut second], true, time).await;
+    stop_with(ask, list, others, vec![&mut first, &mut second], true, time).await;
 
     assert!(asked.get() > 1);
     assert!(!stubborn.runs());
@@ -1578,7 +2072,7 @@ async fn a_group_can_end_by_itself_before_it_is_killed_and_nothing_is_asked_then
         members_of(groups, patience).await
     };
 
-    stop_with(ask, list, vec![&mut group], true, with_grace(LONG)).await;
+    stop_with(ask, list, others, vec![&mut group], true, with_grace(LONG)).await;
 
     assert!(!running.runs());
     assert!(app.worktree().join("ended").exists());

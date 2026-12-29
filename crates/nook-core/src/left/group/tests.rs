@@ -292,7 +292,7 @@ async fn a_group_is_not_empty_if_its_process_has_ended_since_the_list() {
         let look = |id| std::future::ready(is_looked_at.then(|| found(id)));
         let until = Instant::now() + LONG;
 
-        let few = few(&recorded, vec![ended], until, true, look).await;
+        let few = few(&recorded, vec![ended], until, LooksFor::Proof, look).await;
 
         assert_eq!(few[0].looked.is_some(), is_looked_at);
         let members = recorded.each_ref().map(|group| group.members(&few));
@@ -375,14 +375,19 @@ async fn a_large_group_keeps_no_other_one_from_its_proof() {
         Some(found_again(id))
     };
     // Half of the time is left for the question who has a file open.
-    for (shows, left, takes) in [(false, 60, 5), (false, 3, 3), (true, 60, 25), (true, 4, 2)] {
+    for (looks, left, takes) in [
+        (LooksFor::Signal, 60, 5),
+        (LooksFor::Signal, 3, 3),
+        (LooksFor::Proof, 60, 25),
+        (LooksFor::Proof, 4, 2),
+    ] {
         let start = Instant::now();
         let patience = Patience::until(start + Duration::from_secs(left));
 
-        let few = few_in_time(&recorded, &patience, shows, list, look).await;
+        let few = few_in_time(&recorded, &patience, looks, list, look).await;
 
         let few = few.unwrap();
-        let case = format!("{shows} {left}");
+        let case = format!("{looks:?} {left}");
         let took = start.elapsed();
         let off = took.abs_diff(Duration::from_secs(takes));
         assert!(off < Duration::from_secs(1), "{case}: {took:?}");
@@ -393,6 +398,40 @@ async fn a_large_group_keeps_no_other_one_from_its_proof() {
         let looked_at = few.iter().filter(|it| it.looked.is_some()).count();
         assert!(looked_at > AT_ONCE, "{case}: {looked_at}");
     }
+}
+
+/// After a signal, nobody knows the start of any of them. The one of the small group is known in time all
+/// the same.
+#[tokio::test(start_paused = true)]
+async fn a_large_group_keeps_nobody_from_the_start_of_what_is_in_another_one() {
+    let small = Waits::in_group(None);
+    let groups = [NOBODY, small.id()].map(|id| ProcessGroup::orphan(id).unwrap());
+    let nowhere = std::path::Path::new("/nowhere");
+    let owner = Owner::new(crate::task_dir::Whose::Trial, nowhere, nowhere, Vec::new());
+    let recorded = groups.each_ref().map(|group| Recorded {
+        group,
+        owner: &owner,
+        mark: None,
+        proven: &[],
+        asked: &NOT_ASKED,
+    });
+    let large = (1..=1000).map(|number| Listed {
+        id: NOBODY + number,
+        group: NOBODY,
+    });
+    let own = [std::process::id(), small.id()].map(alone);
+    let listed: Vec<_> = large.chain(own).collect();
+    let list = async || Ok(listed.clone());
+    let look = |id| async move {
+        sleep(Duration::from_millis(200)).await;
+        Some(found_again(id))
+    };
+    let patience = Patience::until(Instant::now() + Duration::from_secs(2));
+
+    let few = few_in_time(&recorded, &patience, LooksFor::Starts, list, look).await;
+
+    let (members, _) = recorded[1].members(&few.unwrap());
+    assert!(members.processes[0].started.is_some());
 }
 
 /// Only the environment of the last one can prove it, and no look has the time for all of them.
@@ -422,7 +461,7 @@ async fn each_process_of_a_large_group_gets_its_turn_in_one_of_the_looks() {
         };
         let until = Instant::now() + Duration::from_millis(4500);
 
-        let few = few(&[recorded], listed.collect(), until, true, look).await;
+        let few = few(&[recorded], listed.collect(), until, LooksFor::Proof, look).await;
 
         let now: BTreeSet<u32> = { few.iter() }
             .filter(|it| it.is_asked)
@@ -449,13 +488,23 @@ async fn for_a_signal_nobody_looks_at_more_than_one_proof_needs() {
         group: leader.id(),
     });
     // Who was proven before, whether the leader says something, and at whom is looked in which order.
-    for (proven, says, shows, looked_at, proof) in [
-        (&ids[..2], true, false, &ids[..2], Proof::Proven),
-        (&ids[..2], false, false, &ids[..2], Proof::Proven),
-        (&ids[..1], false, false, &ids[..1], Proof::Unknown),
+    for (proven, says, looks, looked_at, proof) in [
+        (&ids[..2], true, LooksFor::Signal, &ids[..2], Proof::Proven),
+        (&ids[..2], false, LooksFor::Signal, &ids[..2], Proof::Proven),
+        (
+            &ids[..1],
+            false,
+            LooksFor::Signal,
+            &ids[..1],
+            Proof::Unknown,
+        ),
         // Whatever was not looked at cannot prove it, and nothing says that it ended.
-        (&[], true, false, &ids[..1], Proof::Unknown),
-        (&ids[1..2], true, true, &ids[..], Proof::Proven),
+        (&[], true, LooksFor::Signal, &ids[..1], Proof::Unknown),
+        (&ids[1..2], true, LooksFor::Proof, &ids[..], Proof::Proven),
+        // After the signal, those whose start is not known yet are looked at, and no others.
+        (&ids[..1], true, LooksFor::Starts, &ids[1..], Proof::Unknown),
+        (&ids[..], true, LooksFor::Starts, &[], Proof::Unknown),
+        (&[], true, LooksFor::Starts, &ids[..], Proof::Unknown),
     ] {
         let proven: Vec<_> = proven.iter().copied().map(known).collect();
         let recorded = Recorded {
@@ -472,9 +521,9 @@ async fn for_a_signal_nobody_looks_at_more_than_one_proof_needs() {
         };
         let until = Instant::now() + LONG;
 
-        let few = few(&[recorded], listed.to_vec(), until, shows, look).await;
+        let few = few(&[recorded], listed.to_vec(), until, looks, look).await;
 
-        let case = format!("{proven:?} {says} {shows}");
+        let case = format!("{proven:?} {says} {looks:?}");
         assert_eq!(*asked.borrow(), looked_at, "{case}");
         let recorded = Recorded {
             group: &group,
@@ -505,7 +554,8 @@ async fn for_a_signal_nobody_looks_at_more_than_one_proof_needs() {
         Some(found_again(id))
     };
     let start = Instant::now();
-    let few = few(&[recorded], listed.to_vec(), start + LONG, false, look).await;
+    let until = start + LONG;
+    let few = few(&[recorded], listed.to_vec(), until, LooksFor::Signal, look).await;
     assert_eq!(start.elapsed(), Duration::ZERO);
     assert_eq!(few.iter().filter(|it| it.looked.is_some()).count(), 1);
 }
@@ -539,7 +589,7 @@ async fn a_look_that_hangs_ends_before_the_answer_about_the_others_is_too_old() 
     };
     let patience = Patience::until(Instant::now() + Duration::from_secs(60));
 
-    let few = few_in_time(&recorded, &patience, false, list, look).await;
+    let few = few_in_time(&recorded, &patience, LooksFor::Signal, list, look).await;
 
     let few = few.unwrap();
     let members = recorded.each_ref().map(|group| group.members(&few));
@@ -582,7 +632,14 @@ async fn only_a_process_that_counts_is_looked_at_and_one_without_a_word_is_still
             std::future::ready(says.then(|| found(id)))
         };
 
-        let few = few(&recorded, listed, Instant::now() + LONG, true, look).await;
+        let few = few(
+            &recorded,
+            listed,
+            Instant::now() + LONG,
+            LooksFor::Proof,
+            look,
+        )
+        .await;
 
         let mut expected = [elsewhere.id(), leads.id()];
         expected.sort_unstable();
@@ -632,7 +689,14 @@ async fn many_processes_are_looked_at_a_few_at_a_time_and_listed_in_order() {
         }
     };
 
-    let few = few(&recorded, listed, Instant::now() + LONG, true, look).await;
+    let few = few(
+        &recorded,
+        listed,
+        Instant::now() + LONG,
+        LooksFor::Proof,
+        look,
+    )
+    .await;
 
     let looked = few.iter().map(|it| it.looked.as_ref().unwrap());
     let looked: Vec<_> = looked.map(|it| it.running.process.pid).collect();
@@ -723,7 +787,7 @@ async fn the_processes_are_listed_again_if_that_failed_for_a_moment() {
                 })
             };
             let look = |id| std::future::ready(Some(found(id)));
-            let listed = few_in_time(&[], &patience, true, list, look).await;
+            let listed = few_in_time(&[], &patience, LooksFor::Proof, list, look).await;
 
             if failures < ASK_LIMIT {
                 let few = listed.expect("it is answered");

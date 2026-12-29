@@ -32,7 +32,7 @@ const PAUSE: Duration = Duration::from_millis(200);
 
 /// How old what was said of a process may be when a signal follows from it. A group can end meanwhile,
 /// but no system starts so many processes in that time that its ID is given out again.
-const HOLDS: Duration = Duration::from_secs(5);
+pub(crate) const HOLDS: Duration = Duration::from_secs(5);
 
 /// How long one process is looked at. One that takes longer is there without a word, so that nobody
 /// waits for it to hear of the others. It is less than [`HOLDS`], so the next one still gets its turn. On
@@ -143,6 +143,17 @@ struct Counted {
     looked: Option<Looked>,
 }
 
+/// What the looks at single processes are for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum LooksFor {
+    /// To find any proof that there is. Every process is looked at, with its environment.
+    Proof,
+    /// To prove the groups again right before a signal. The start of one process is enough for each.
+    Signal,
+    /// To know the start of each process that did not prove its group before.
+    Starts,
+}
+
 /// Whether the group that has a recorded ID now is the one that was recorded.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub(crate) enum Proof {
@@ -181,7 +192,7 @@ pub(crate) async fn members_of(
     groups: &[Recorded<'_>],
     patience: &Patience,
 ) -> io::Result<Vec<Members>> {
-    let running = in_groups(groups, patience, true).await?;
+    let running = in_groups(groups, patience, LooksFor::Proof).await?;
     let (mut all, are_whole): (Vec<_>, Vec<_>) =
         groups.iter().map(|it| it.members(&running)).unzip();
     prove_by_files(groups, &mut all, patience, are_held).await;
@@ -200,7 +211,18 @@ pub(crate) async fn members_now(
     groups: &[Recorded<'_>],
     patience: &Patience,
 ) -> io::Result<Vec<Members>> {
-    let running = in_groups(groups, patience, false).await?;
+    let running = in_groups(groups, patience, LooksFor::Signal).await?;
+    Ok(groups.iter().map(|it| it.members(&running).0).collect())
+}
+
+/// Like [`members_now`], but with the start of each process that did not [prove](Recorded::proven) its
+/// group before. Those that did are there without a word, so the answer hardly ever proves a group. It is
+/// for groups that are still the same because of something else.
+pub(crate) async fn others_now(
+    groups: &[Recorded<'_>],
+    patience: &Patience,
+) -> io::Result<Vec<Members>> {
+    let running = in_groups(groups, patience, LooksFor::Starts).await?;
     Ok(groups.iter().map(|it| it.members(&running).0).collect())
 }
 
@@ -260,15 +282,22 @@ impl Recorded<'_> {
 
     /// The IDs of those of the `few` processes at which to look for this group, in this order. First come
     /// those whose start can prove it: its leader, and what was proven before. The others can only do it
-    /// with their environment, so they are left out unless it is asked for what `shows` that. Of each kind,
-    /// those come first that were [asked](Self::asked) least often.
-    fn to_look_at(&self, few: &[Counted], shows: bool) -> Vec<u32> {
+    /// with their environment, so they are left out [for a signal](LooksFor::Signal). [For the
+    /// starts](LooksFor::Starts), those are left out that proved it before. Of each kind, those come first
+    /// that were [asked](Self::asked) least often.
+    fn to_look_at(&self, few: &[Counted], looks: LooksFor) -> Vec<u32> {
         let leader = self.group.id();
-        let place = |it: &Counted| match it.id {
-            id if id == leader => Some(0),
-            _ if !it.was_in.contains(&leader) => None,
-            id if self.proven.iter().any(|proven| proven.pid == id) => Some(1),
-            _ => shows.then_some(2),
+        let place = |it: &Counted| {
+            let is_in = it.was_in.contains(&leader);
+            let is_known = self.proven.iter().any(|proven| proven.pid == it.id);
+            match looks {
+                LooksFor::Starts => (is_in && !is_known).then_some(0),
+                _ if it.id == leader => Some(0),
+                _ if !is_in => None,
+                _ if is_known => Some(1),
+                LooksFor::Proof => Some(2),
+                LooksFor::Signal => None,
+            }
         };
         let mut ids: Vec<_> = { few.iter() }
             .filter_map(|it| Some((place(it)?, self.asked.get(&it.id), it.id)))
@@ -358,29 +387,30 @@ async fn asked_again<T, F: Future<Output = io::Result<T>>>(
     }
 }
 
-/// The processes that count for one of `groups`, see [`few`], with their environment if it `shows` that.
+/// The processes that count for one of `groups`, see [`few`], with what the `looks` are for.
 async fn in_groups(
     groups: &[Recorded<'_>],
     patience: &Patience,
-    shows: bool,
+    looks: LooksFor,
 ) -> io::Result<Vec<Counted>> {
+    let shows = looks == LooksFor::Proof;
     let list = || timed("which processes run", listed());
     let look = move |id| timed(format!("what process {id} is"), look(id, shows));
-    few_in_time(groups, patience, shows, list, look).await
+    few_in_time(groups, patience, looks, list, look).await
 }
 
 /// Does what [`few`] says as long as there is `patience`, with what `list` says of all processes: the ID
 /// and the group of each. Fails only if there is no list in time. What the looks did not say by their end
 /// is missing in the answer, and all the rest is in it.
 ///
-/// If this `shows` the environments, half of the time that is left after the list stays for the question
-/// who has a file open, which can prove a group with hundreds of processes at once. If not, a signal
-/// follows, so the looks end before the first of them no longer [holds](HOLDS). The list can be older: it
-/// only says at which processes to look, and whether one is in a group is asked again after the looks.
+/// If the `looks` are [for any proof](LooksFor::Proof), half of the time that is left after the list stays
+/// for the question who has a file open, which can prove a group with hundreds of processes at once. If
+/// not, they end before the first of them no longer [holds](HOLDS). The list can be older: it only says at
+/// which processes to look, and whether one is in a group is asked again after the looks.
 async fn few_in_time<I, L>(
     groups: &[Recorded<'_>],
     patience: &Patience,
-    shows: bool,
+    looks: LooksFor,
     list: impl Fn() -> I,
     look: impl Fn(u32) -> L,
 ) -> io::Result<Vec<Counted>>
@@ -398,12 +428,12 @@ where
     };
     let listed = in_time(patience, whole).await?;
     let now = Instant::now();
-    let until = if shows {
+    let until = if looks == LooksFor::Proof {
         patience.half().unwrap_or(now)
     } else {
         patience.end.min(now + HOLDS)
     };
-    Ok(few(groups, listed, until, shows, look).await)
+    Ok(few(groups, listed, until, looks, look).await)
 }
 
 /// What `ask` returns, which is asked again if it fails for a moment, as long as there is `patience`.
@@ -422,8 +452,8 @@ where
 /// start, and `ps` reads them for all, also if it is asked about a few at once.
 ///
 /// Each group says [at which to look](Recorded::to_look_at), and they take turns, so that one with
-/// hundreds of processes does not keep the others from their proof. If this `shows` no environments, a
-/// signal follows, for which one proof is enough: nobody looks any longer for a group that has one.
+/// hundreds of processes does not keep the others from their proof. [For a signal](LooksFor::Signal), one
+/// proof is enough: nobody looks any longer for a group that has one.
 ///
 /// This ends at `until`. A process that was not looked at by then is there without a word, like one of
 /// which the system says nothing.
@@ -431,7 +461,7 @@ async fn few<L>(
     groups: &[Recorded<'_>],
     listed: Vec<Listed>,
     until: Instant,
-    shows: bool,
+    looks: LooksFor,
     look: impl Fn(u32) -> L,
 ) -> Vec<Counted>
 where
@@ -455,30 +485,30 @@ where
     // The turn of each process, and the number of the group for which it is looked at.
     let mut turns = Vec::new();
     for (number, group) in groups.iter().enumerate() {
-        let ids = group.to_look_at(&few, shows).into_iter().enumerate();
+        let ids = group.to_look_at(&few, looks).into_iter().enumerate();
         turns.extend(ids.map(|(turn, id)| (turn, id, number)));
     }
     turns.sort_unstable();
     let mut waiting: BTreeSet<usize> = turns.iter().map(|(_, _, number)| *number).collect();
     let mut turns = turns.into_iter();
-    let mut looks = JoinSet::new();
+    let mut begun = JoinSet::new();
     while !waiting.is_empty() {
-        while looks.len() < AT_ONCE
+        while begun.len() < AT_ONCE
             && let Some((_, id, _)) = turns.find(|(_, _, number)| waiting.contains(number))
         {
             for counted in few.iter_mut().filter(|it| it.id == id) {
                 counted.is_asked = true;
             }
             let look = timeout(TO_LOOK_AT_ONE, look(id));
-            looks.spawn(async move { (id, look.await.ok().flatten()) });
+            begun.spawn(async move { (id, look.await.ok().flatten()) });
         }
-        let Ok(Some(looked)) = timeout_at(until, looks.join_next()).await else {
+        let Ok(Some(looked)) = timeout_at(until, begun.join_next()).await else {
             break;
         };
         let (id, looked) = looked.expect("looking at a process does not panic");
         let counted = few.iter_mut().find(|it| it.id == id);
         if let (Some(counted), Some(looked)) = (counted, looked) {
-            if !shows {
+            if looks == LooksFor::Signal {
                 let is_proven = |group: &Recorded<'_>| {
                     group.is_proven_by(&looked.running) && group.group.reaches(id.cast_signed())
                 };

@@ -5,7 +5,8 @@ use super::*;
 use crate::event::ProcessGroupStarted;
 use crate::left::group::{Members, Patience, Proof, Recorded};
 use crate::recovery::groups::tests::{
-    App, Group as Started, IGNORES, failed, made_up, nobody_says, there, wait_until_ended,
+    App, Group as Started, IGNORES, failed, made_up, no_others, nobody_says, there,
+    wait_until_ended,
 };
 use crate::recovery::{Recovered, boot_id, recover_in, recover_with, recover_without_an_answer};
 use crate::store::fixture::created;
@@ -73,7 +74,7 @@ async fn a_process_that_is_proven_only_at_the_second_look_is_stopped_then() {
             }
             Ok(proven(&running))
         };
-        groups::stop_with(ask, list, groups, true, each_look()).await;
+        groups::stop_with(ask, list, no_others, groups, true, each_look()).await;
     };
 
     let settle = |open: OpenTask| {
@@ -143,7 +144,7 @@ async fn an_id_that_was_given_out_again_before_the_second_look_gets_no_signal() 
             1 => Err(failed()),
             _ => Ok(vec![there(&running, Proof::Gone)]),
         };
-        groups::stop_with(answer, answer, groups, true, each_look()).await;
+        groups::stop_with(answer, answer, no_others, groups, true, each_look()).await;
     };
     let settled = Cell::new(0);
 
@@ -171,7 +172,7 @@ async fn what_runs_of_a_task_that_a_person_stopped_meanwhile_is_stopped_once_it_
             return nobody_says(groups);
         }
         let answer = async |_: &[Recorded<'_>], _: &Patience| Ok(proven(&running));
-        groups::stop_with(answer, answer, groups, true, each_look()).await;
+        groups::stop_with(answer, answer, no_others, groups, true, each_look()).await;
         wait_until_ended(&running);
     };
     let settled_at = Cell::new(None);
@@ -206,14 +207,14 @@ async fn a_group_that_nothing_proved_can_end_while_its_task_waits_for_the_other_
         if looks.get() == 1 {
             let answer = async |_: &[Recorded<'_>], _: &Patience| Ok(vec![known(Proof::Unknown)]);
             let first = vec![groups.remove(0)];
-            groups::stop_with(answer, answer, first, true, each_look()).await;
+            groups::stop_with(answer, answer, no_others, first, true, each_look()).await;
             return nobody_says(groups);
         }
         assert_eq!(groups.len(), 2);
         let answer = async |_: &[Recorded<'_>], _: &Patience| {
             Ok(vec![known(Proof::Gone), known(Proof::Gone)])
         };
-        groups::stop_with(answer, answer, groups, true, each_look()).await;
+        groups::stop_with(answer, answer, no_others, groups, true, each_look()).await;
     };
 
     let settle = |open: OpenTask| {
@@ -255,7 +256,7 @@ async fn a_task_waits_for_no_other_one() {
         };
         let answer =
             async |all: &[Recorded<'_>], _: &Patience| Ok(all.iter().map(|_| said()).collect());
-        groups::stop_with(answer, answer, known, true, each_look()).await;
+        groups::stop_with(answer, answer, no_others, known, true, each_look()).await;
         nobody_says(groups);
     };
     let settled = RefCell::new(Vec::new());

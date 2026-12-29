@@ -1120,6 +1120,19 @@ before, all questions are asked again as long as there is time: the processes ca
 step, which a list on macOS does not show. A group that is still there when the time is over is
 listed as one of the task, and is stopped before the worktree goes.
 
+**A signal can end what proved the group,** such as its leader, and leave a process that ignores SIGTERM. Before the
+signal, Nook waits for no more than one proof, so nobody may know when that one started. But an ID that was in use at the signal
+is not given out again within 5 seconds, so whatever is in the group then is of the step. So once all groups have
+their SIGTERM, Nook lists them at once, asks for the start of each process that it does not know yet, and does that again
+every half second while they have time to end. It does the same after a SIGKILL. What it learns proves the group from then on. If the system
+does not say when a process started, that one still proves the group for 5 seconds after Nook has last seen it there in this way, which is enough for SIGKILL.
+
+What remains is a process that goes on if nothing else proves it, such as the pipe. It is listed without its start. There are three cases:
+
+- After a signal, no list came for 5 seconds, and that signal ended whatever proved the group.
+- The process started after the last of these lists, and whatever proved the group ended before the list that SIGKILL needs.
+- Whatever proved the group ended by itself before SIGTERM, and nobody had time to ask when the process started.
+
 **The daemon does this before it opens its socket,** and a command waits 10 seconds for a new daemon. So everything that
 the daemon waits for has one end, 8 seconds after its start. The rest is for what it does itself.
 
@@ -1193,7 +1206,8 @@ not said. The next look begins with the processes at which Nook has looked least
 
 **Only an answer that proves the group adds to what can prove it later.** If `ps` says nothing of a process that proved the group, Nook
 still knows its start and asks again. What else is in the group then gets no signal because of that, and is recorded without its start, so
-that nobody takes it for a process of the task.
+that nobody takes it for a process of the task. Only in the first seconds after a signal, [no other proof is
+needed](#22-a-daemon-that-dies-while-it-starts-a-step).
 
 **If the answer still does not come during the start of the daemon,** the daemon opens its socket and looks again by itself, at once and
 then 5 seconds after each look. A look may take 10 seconds to ask, and 20 with the signals. This ends once everything is said, and after 5 minutes

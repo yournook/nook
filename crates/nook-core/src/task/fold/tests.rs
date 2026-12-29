@@ -4,7 +4,7 @@ use crate::account::event::samples::sample_account;
 use crate::activity::Activity;
 use crate::check::event::samples::{sample_result, sample_waiting};
 use crate::commit::event::samples::sample_diff;
-use crate::earlier::event::samples::sample_conflict;
+use crate::earlier::event::samples::{sample_base_conflict, sample_conflict};
 use crate::event::{
     AccountTaken, CheckOutcome, CheckResult, CheckStarted, CommitRecorded, Decider, Decision,
     DiffSummary, Event, RecordedEvent, Rescheduled, Retry, StateChanged, TaskCreated, Verdict,
@@ -348,33 +348,45 @@ fn a_task_whose_last_diff_is_empty_has_no_commit() {
 }
 
 #[test]
-fn a_conflict_with_newer_changes_ends_with_another_commit_or_an_approval() {
-    let conflict = sample_conflict();
-    let found = Event::UpdateConflicted(Box::new(conflict.clone()));
-    let before = after(&task(TaskState::NeedsReview), found);
-    assert_eq!(before.update_conflict, Some(Box::new(conflict.clone())));
-    let is_known = |event| after(&before, event).update_conflict.is_some();
+fn a_conflict_with_newer_changes_ends_once_it_is_solved_or_approved() {
+    // Another commit is still behind an earlier task, but nothing else says that the base branch
+    // conflicts.
+    for (conflict, outlives_a_commit) in
+        [(sample_conflict(), false), (sample_base_conflict(), true)]
+    {
+        let found = Event::UpdateConflicted(Box::new(conflict.clone()));
+        let before = after(&task(TaskState::NeedsReview), found);
+        assert_eq!(before.update_conflict, Some(Box::new(conflict.clone())));
+        let is_known = |event| after(&before, event).update_conflict.is_some();
 
-    let recorded = |commit: &str| {
-        Event::CommitRecorded(CommitRecorded {
-            commit: commit.to_owned(),
-            created: true,
-        })
-    };
-    assert!(is_known(recorded(&conflict.commit)));
-    assert!(!is_known(recorded("another")));
-    assert!(!is_known(Event::ChangesTaken(conflict.built_on)));
-    let decided = |verdict| {
-        let decision = Decision {
-            by: Decider::User,
-            commit: "c1".to_owned(),
-            verdict,
+        let recorded = |commit: &str| {
+            Event::CommitRecorded(CommitRecorded {
+                commit: commit.to_owned(),
+                created: true,
+            })
         };
-        Event::StateChanged(StateChanged::decided(TaskState::NeedsReview, decision).unwrap())
-    };
-    assert!(!is_known(decided(Verdict::Approved { reason: None })));
-    let reason = "wrong".to_owned();
-    assert!(is_known(decided(Verdict::Rejected { reason })));
+        assert!(is_known(recorded(&conflict.commit)));
+        assert_eq!(is_known(recorded("another")), outlives_a_commit);
+        assert!(!is_known(Event::ChangesTaken(conflict.built_on)));
+        assert!(is_known(Event::DiffSummaryRecorded(sample_diff())));
+        let nothing = DiffSummary {
+            files: Vec::new(),
+            ..sample_diff()
+        };
+        assert!(!is_known(Event::DiffSummaryRecorded(nothing)));
+        let decided = |verdict| {
+            let decision = Decision {
+                by: Decider::User,
+                commit: "c1".to_owned(),
+                verdict,
+            };
+            let decided = StateChanged::decided(TaskState::NeedsReview, decision);
+            Event::StateChanged(decided.unwrap())
+        };
+        assert!(!is_known(decided(Verdict::Approved { reason: None })));
+        let reason = "wrong".to_owned();
+        assert!(is_known(decided(Verdict::Rejected { reason })));
+    }
 }
 
 #[test]

@@ -638,7 +638,8 @@ fn facts(daemon: &Address, details: &TaskDetails, now: SystemTime) -> Vec<[Strin
         ),
         ("branch", Some(task.branch.clone())),
         ("start", start.as_ref().and_then(StartedAt::describe)),
-        ("earlier tasks", task.about_earlier.clone()),
+        // It is about the earlier tasks or the base branch, and names them itself.
+        ("built on", task.about_earlier.clone()),
         ("worktree", worktree),
         ("disk", disk.as_ref().map(|disk| disk_use(disk, now))),
         ("agent", agent.as_ref().map(|agent| format!("{agent}{how}"))),

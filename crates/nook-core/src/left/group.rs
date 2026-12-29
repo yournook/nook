@@ -252,6 +252,15 @@ pub(crate) async fn started(id: u32) -> Option<String> {
     started_of(|| process_with(id)).await
 }
 
+/// Like [`started`], but looks only once, for a caller that may block.
+pub(crate) fn started_now(id: u32) -> Option<String> {
+    #[cfg(target_os = "linux")]
+    let process = super::process(id.cast_signed());
+    #[cfg(not(target_os = "linux"))]
+    let process = super::macos::process_now(id);
+    process.and_then(|process| process.started)
+}
+
 /// When the process that `look` returns started. A step that is recorded without its start is never
 /// proven by it, so it looks again if it finds none.
 async fn started_of<F: Future<Output = Option<LeftProcess>>>(

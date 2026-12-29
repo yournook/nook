@@ -29,8 +29,10 @@ use std::sync::Arc;
 use tokio::task::spawn_blocking;
 
 use crate::Error;
+use crate::bases::{has_commit, is_ancestor};
 use crate::by_hand;
 use crate::config;
+use crate::earlier::event::UpdateConflict;
 use crate::earlier::taken::taken_since;
 use crate::error::describe;
 use crate::event::{BuiltOn, CommitRecorded, CommitsFound, DiffSummary, FileChange, StateChanged};
@@ -47,13 +49,13 @@ use crate::transition::Trigger;
 
 /// Without it, Git leaves out a submodule that has `ignore = all` in `.gitmodules`, which
 /// the agent can write.
-const ALL_SUBMODULES: &str = "--ignore-submodules=none";
+pub(crate) const ALL_SUBMODULES: &str = "--ignore-submodules=none";
 
 /// Commits the changes left in the worktree of `task`, if there are any, and
 /// records and returns the commit to verify and its diff summary. The whole diff
 /// goes to the file `diff`, which only its owner can read. The file is empty if
-/// nothing changed. If the run takes over commits, the worktree must hold exactly those, and nothing
-/// is committed.
+/// nothing changed. If the run takes over commits, or if Nook has just merged the base branch, the
+/// worktree must hold exactly that, and nothing is committed.
 ///
 /// `base_commit` is the commit that [`worktree::create`](crate::worktree::create)
 /// returned. The changes are counted against it, or against the newest commit of
@@ -82,10 +84,15 @@ pub async fn run(
 ) -> Result<(CommitRecorded, DiffSummary), Error> {
     let result = commit_and_record(store, task, base_commit, config, git, diff).await;
     if let Err(error) = &result {
-        let step = if store.history(task.id)?.taken.is_some() {
-            "take over the commits"
-        } else {
-            "commit the changes"
+        let history = store.history(task.id)?;
+        let step = match history
+            .update
+            .as_ref()
+            .and_then(|update| update.base.as_ref())
+        {
+            Some(base) => &format!("check the merge with {base}"),
+            None if history.taken.is_some() => "take over the commits",
+            None => "commit the changes",
         };
         let change = StateChanged::new(
             TaskState::Verifying,
@@ -121,6 +128,22 @@ async fn commit_and_record(
                     commit: taken.commit.clone(),
                     created: false,
                 }
+            } else if let Some(update) = &comparison.history.update
+                && update.base.is_some()
+            {
+                // Whatever else is there is from somebody who did not ask for a commit.
+                git.ensure_matches(&update.merged, left_out)
+                    .map_err(|error| {
+                        error.reworded(format!(
+                            "{}\nif files are named here, commit or undo what changed in them; then \
+                             let the gates run again",
+                            describe(&error)
+                        ))
+                    })?;
+                CommitRecorded {
+                    commit: update.merged.clone(),
+                    created: false,
+                }
             } else {
                 commit(&git, &task, &base_commit, left_out, &expected)?
             };
@@ -133,6 +156,13 @@ async fn commit_and_record(
                 without_base: false,
             };
             let found = Some(found).filter(|found| !found.is_known(history));
+            let taken = match taken {
+                Some(taken) => {
+                    let unsolved = unsolved(git.common_dir(), &task, history, &recorded.commit)?;
+                    Some((taken, unsolved))
+                }
+                None => None,
+            };
             Ok::<_, Error>((recorded, summary, taken, found))
         })
         .await
@@ -147,6 +177,33 @@ async fn commit_and_record(
     );
     store.record_result(task.id, taken, (&recorded, found), &summary)?;
     Ok((recorded, summary))
+}
+
+/// The conflict with the base branch that `task` had and still has with `commit`, whose changes of
+/// earlier tasks are others by now. They can be all that somebody merged.
+fn unsolved(
+    repo: &Path,
+    task: &Task,
+    history: &History,
+    commit: &str,
+) -> Result<Option<UpdateConflict>, Error> {
+    let Some(conflict) = task.base_conflict() else {
+        return Ok(None);
+    };
+    if { history.update.as_ref() }.is_some_and(|update| update.base.is_some()) {
+        // Nook has just merged the base branch, which can have another history by now.
+        return Ok(None);
+    }
+    let base = &conflict.built_on;
+    for solves in std::iter::once(&base.start).chain(&base.from_github) {
+        if has_commit(repo, solves)? && is_ancestor(repo, solves, commit)? {
+            return Ok(None);
+        }
+    }
+    Ok(Some(UpdateConflict {
+        commit: commit.to_owned(),
+        ..conflict.clone()
+    }))
 }
 
 /// What says with which commit the changes of a task are compared, as it is recorded now.

@@ -33,7 +33,7 @@ use crate::task::TaskId;
 const LEADER: &str = "trap '' TERM; read -r line <&1 || { trap - TERM; exec sleep 86400; }";
 
 /// What became of the work.
-pub(super) enum Worked<T> {
+pub(crate) enum Worked<T> {
     /// It is over. It failed if git was stopped.
     Done(Result<T, Error>),
     /// It took too long and was stopped.
@@ -43,19 +43,19 @@ pub(super) enum Worked<T> {
     GoesOn(Error),
 }
 
-/// Does `work` for the task `id` beside the process group of `beside`, until `limit` has passed or
-/// `over` completes. It blocks, and git may print to files in the directory `printed`, which
-/// `work` has to create before it calls git.
+/// Does `work` for the task `id` as `step`, beside the process group of `beside` if there is one,
+/// until `limit` has passed or `over` completes. It blocks, and git may print to files in the
+/// directory `printed`, which `work` has to create before it calls git.
 ///
 /// But for [`Worked::GoesOn`], `work` has returned then and no process of it is left.
 ///
 /// # Errors
 ///
 /// Fails as [`step::run`] does, or if no pipe can be opened. `work` has not begun then.
-pub(super) async fn run<T: Send + 'static>(
+pub(crate) async fn run<T: Send + 'static>(
     supervisor: &Supervisor,
     store: &mut EventStore,
-    (id, beside): (TaskId, Option<Leader>),
+    (id, step, beside): (TaskId, &str, Option<Leader>),
     limit: Duration,
     over: impl Future<Output = ()>,
     printed: PathBuf,
@@ -67,7 +67,7 @@ pub(super) async fn run<T: Send + 'static>(
     leader.args(["-c", LEADER]);
     let output = [read.into(), Stdio::null()];
     let (started, group) = oneshot::channel();
-    let mut command = StepCommand::without_logs("during-diff", leader, output);
+    let mut command = StepCommand::without_logs(step, leader, output);
     command.beside = beside;
     command.started = Some(started);
     // A task of its own, because it is left alone if git cannot be stopped.

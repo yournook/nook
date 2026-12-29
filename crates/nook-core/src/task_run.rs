@@ -7,6 +7,10 @@
 //! conversation begins with the agent, and a recheck runs only the checks, on the
 //! commit that an earlier run verified.
 
+pub(crate) mod move_branch;
+mod plain;
+pub(crate) mod take_in;
+
 use std::path::PathBuf;
 use std::pin::pin;
 use std::sync::Arc;
@@ -334,8 +338,8 @@ impl TaskRun<'_> {
         by_hand::start::ensure_may_start(store, &self.git_dir, base, task.id).await
     }
 
-    /// Commits what the agent of the Verifying `task` changed since `base_commit`, and runs the
-    /// checks on that.
+    /// Commits what the agent of the Verifying `task` changed since `base_commit`, takes the base
+    /// branch in, and runs the checks on that.
     async fn verify(
         &self,
         store: &mut EventStore,
@@ -345,9 +349,10 @@ impl TaskRun<'_> {
         history: &History,
         before: &Before,
     ) -> Result<(), Error> {
-        let (recorded, changes) = self
-            .commit(store, task, base_commit, &loaded.config.worktree, before)
-            .await?;
+        let own = self.commit(store, task, base_commit, &loaded.config.worktree, before);
+        let own = own.await?;
+        let merged = self.take_base_in(store, task, loaded, before, (&own.0, &own.1));
+        let (recorded, changes) = merged.await?.unwrap_or(own);
         let checked = Checked {
             commit: &recorded.commit,
             changes: &changes,
@@ -450,11 +455,15 @@ impl TaskRun<'_> {
         let cancel = pin!(self.interruption());
         stop::wait_until_started(self.supervisor, store, "running the checks", cancel).await?;
         let before = self.look_before(task).await?;
-        if let Some(merged) = history.update.as_ref().map(|it| it.merged.clone()) {
+        if let Some(update) = history.update.clone() {
             let config = &loaded.config.worktree;
-            self.bring_in(store, task, &history, config, &before, merged)
-                .await?;
-            history = store.history(task.id)?;
+            let left_out = LeftOut::new(config, history.placed.as_ref());
+            let update = (&update, &left_out);
+            if self.bring_in(store, task, &before.git, update).await? {
+                let start = history.base_commit.as_deref().unwrap_or_default();
+                self.commit(store, task, start, config, &before).await?;
+                history = store.history(task.id)?;
+            }
         } else if history.taken.is_some() {
             let config = &loaded.config.worktree;
             let start = history.base_commit.as_deref().unwrap_or_default();
@@ -470,26 +479,6 @@ impl TaskRun<'_> {
             goes_on_from: history.goes_on_from,
         };
         self.run_checks(store, task, checked, &before).await
-    }
-
-    /// Moves the branch and the worktree of `task` to `merged`, which has newer changes of the
-    /// earlier tasks, and records it as the commit to verify.
-    async fn bring_in(
-        &self,
-        store: &mut EventStore,
-        task: &Task,
-        history: &History,
-        config: &config::Worktree,
-        before: &Before,
-        merged: String,
-    ) -> Result<(), Error> {
-        let git = before.git.clone();
-        spawn_blocking(move || git.move_to(&merged))
-            .await
-            .expect("moving the branch does not panic")?;
-        let start = history.base_commit.as_deref().unwrap_or_default();
-        self.commit(store, task, start, config, before).await?;
-        Ok(())
     }
 
     /// Finds the worktree of an earlier run, or creates it: from the branch if the

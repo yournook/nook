@@ -897,4 +897,7 @@ mod stopped_on_purpose_tests;
 mod rules;
 
 #[cfg(test)]
+mod take_in_tests;
+
+#[cfg(test)]
 mod tests;

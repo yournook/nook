@@ -588,7 +588,15 @@ impl Reader {
                 "copy",
                 "shared",
                 "reclaim",
+                "take_in_base",
             ],
+        );
+        let take_in_base = self.get(
+            table,
+            "worktree",
+            "take_in_base",
+            "a boolean",
+            Value::as_bool,
         );
         WorktreeSettings {
             base: self.text(table, "worktree", "base"),
@@ -599,6 +607,7 @@ impl Reader {
             copy: self.relative_paths(table, "worktree", "copy"),
             shared: self.relative_paths(table, "worktree", "shared"),
             reclaim: self.relative_paths(table, "worktree", "reclaim"),
+            take_in_base,
         }
     }
 

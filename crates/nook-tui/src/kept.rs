@@ -215,11 +215,8 @@ fn used(parser: &Parser) -> usize {
 
 /// Goes to an empty row below all that is on the screen, with nothing set anymore.
 fn go_below(parser: &mut Parser) {
-    let used = used(parser);
-    parser.process(format!("\x1b[r\x1b[m\x1b[{};1H", used.max(1)).as_bytes());
-    if used > 0 {
-        parser.process(b"\r\n");
-    }
+    let last = used(parser).max(1);
+    parser.process(format!("\x1b[r\x1b[m\x1b[{last};1H\r\n").as_bytes());
 }
 
 /// Moves what is on the screen above it, where nothing erases it. The cursor stays.

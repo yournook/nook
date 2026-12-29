@@ -1150,3 +1150,15 @@ fn only_enter_alone_is_a_message() {
         assert_eq!(is_message, expected, "{event:?}");
     }
 }
+
+/// Whoever writes a `c` or uses another key with ctrl has not tried to end anything.
+#[test]
+fn only_ctrl_with_c_says_that_it_went_to_the_agent() {
+    let c = KeyEvent::from(KeyCode::Char('c'));
+    for (key, says) in [(c, false), (control('a'), false), (control('c'), true)] {
+        let mut app = talk("ready");
+        press(&mut app, key);
+        let said = matches!(&app.bottom, Bottom::Message(it) if it.contains("ctrl+c went to"));
+        assert_eq!(said, says, "{key:?}");
+    }
+}

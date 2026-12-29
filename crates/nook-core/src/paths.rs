@@ -471,6 +471,12 @@ impl NookDir {
             .join("suggestions.json")
     }
 
+    /// What Nook has [told](crate::lead::wake) the lead by itself in this conversation.
+    pub(crate) fn lead_woken(&self, lead: &LeadKey, conversation: u32) -> PathBuf {
+        self.lead_conversation(lead, conversation)
+            .join("woken.json")
+    }
+
     /// The directory holding the task worktrees of `project`.
     #[must_use]
     pub fn worktrees(&self, project: &ProjectName) -> PathBuf {

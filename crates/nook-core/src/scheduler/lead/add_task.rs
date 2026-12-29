@@ -126,6 +126,7 @@ impl Scheduler {
             label: owner.label.clone(),
             conversation,
             call,
+            by_itself: false,
         };
         let task = self.request_by(new, None, Some(Box::new(by_lead)))?;
         program.has_made_one();

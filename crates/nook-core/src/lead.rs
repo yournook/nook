@@ -26,3 +26,4 @@ pub(crate) mod record;
 pub(crate) mod seat;
 pub(crate) mod suggest;
 pub(crate) mod told;
+pub(crate) mod wake;

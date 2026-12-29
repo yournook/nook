@@ -73,6 +73,79 @@ fn a_lead_makes_tasks_only_for_a_message_until_that_turn_is_over() {
     }
 }
 
+/// The message with which Nook has started it is none of the person, and what comes later is one only if
+/// somebody was there to send it.
+/// docs/lead.md#what-it-may-do-without-being-asked
+#[test]
+fn a_message_of_nook_gives_a_lead_no_task_and_ends_with_its_turn() {
+    let it = Played::new("secret");
+    assert_eq!(it.program.made_woken(), None);
+    let wake = Arc::new(Wake::default());
+    it.program.wake(Arc::clone(&wake));
+    let answered = |said| it.hears(said).unwrap().answered;
+    let made = || (it.program.made_woken(), it.program.made());
+    assert_eq!(answered(Said::Started), None);
+    assert_eq!(made(), (None, None));
+    assert_eq!(answered(Said::Prompted), None);
+    assert_eq!(made(), (Some(0), None));
+    let list = || ("app".parse().unwrap(), BTreeSet::from([3, 4]));
+    it.program.has_listed(list().0, list().1);
+    assert_eq!(answered(asks(runs("ls"))), None);
+    assert_eq!(made(), (Some(1), None));
+    let ended = Answered::With(vec![list()]);
+    assert_eq!(answered(ENDS), Some((wake, ended)));
+    assert_eq!(made(), (None, None));
+    // It counts once.
+    assert_eq!(answered(ENDS), None);
+    assert_eq!(it.program.ended_answer(), None);
+
+    // Nobody is there who could have sent this.
+    it.hears(Said::Prompted).unwrap();
+    assert_eq!(made(), (None, None));
+    it.hears(ENDS).unwrap();
+    let there = it.program.attach(TerminalSize::DEFAULT).unwrap();
+    it.hears(Said::Prompted).unwrap();
+    assert_eq!(made(), (None, Some(0)));
+    it.hears(ENDS).unwrap();
+    // They have typed it and left.
+    it.terminal
+        .watch
+        .in_session(|session, now| session.typed(b"go on\r", now));
+    drop(there);
+    it.hears(Said::Prompted).unwrap();
+    assert_eq!(made(), (None, Some(0)));
+    // A list for them counts as a task does.
+    it.program.has_listed(list().0, list().1);
+    assert_eq!(made(), (None, Some(1)));
+}
+
+/// A person who breaks it off does not want it again. Another message ends the answer to that of Nook, and
+/// so does the end of the program. Until then, nobody has to tell of an end.
+#[test]
+fn an_answer_to_nook_is_over_however_it_ends() {
+    for (then, ended) in [
+        (Some(Said::Interrupted), Answered::BrokenOff),
+        (Some(Said::Prompted), Answered::With(vec![])),
+        (Some(ENDS), Answered::With(vec![])),
+        (None, Answered::With(vec![])),
+    ] {
+        let it = Played::doubted("Trust them.");
+        let wake = Arc::new(Wake::default());
+        it.program.wake(Arc::clone(&wake));
+        assert_eq!(it.program.ended_answer(), None, "it has not begun");
+        assert!(!it.program.hears_ends());
+        it.hears(Said::Prompted).unwrap();
+        assert!(it.program.hears_ends());
+        let answered = match then.clone() {
+            Some(said) => it.hears(said).unwrap().answered,
+            None => it.program.ended_answer(),
+        };
+        assert_eq!(answered, Some((wake, ended)), "{then:?}");
+        assert_eq!(it.program.made_woken(), None);
+        assert_eq!(it.program.hears_ends(), then == Some(ENDS), "{then:?}");
+    }
+}
+
 /// What can happen to a program.
 #[derive(Debug)]
 enum Then {

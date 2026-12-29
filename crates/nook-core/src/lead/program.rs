@@ -3,7 +3,7 @@
 //! Everything here answers at once. So the end of a program is decided in one step with what it
 //! does then, and a message that comes just before it counts.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
@@ -16,6 +16,7 @@ use tokio::time::Instant;
 use super::decide::{Facts, InTurn, in_turn, is_idle, shown};
 use super::protocol::LeadState;
 use super::record::Talk;
+use super::wake::{Answered, Listed, Wake};
 use crate::activity::Line;
 use crate::issue::counted::Counted;
 use crate::operation::{Guard, is_id};
@@ -65,6 +66,8 @@ struct State {
     /// How many tasks it has made for the message of the person that began this turn. `None` if no
     /// message did, or if the turn is over.
     made: Option<u32>,
+    /// What Nook has told it by itself, if it was started for that.
+    woken: Woken,
     /// The issues of each project that it was given to read last, as they were then.
     issues: BTreeMap<ProjectName, BTreeMap<u64, Counted>>,
     clients: usize,
@@ -74,6 +77,36 @@ struct State {
     left_at: Instant,
     /// Why Nook ends it, a sentence.
     ends: Option<String>,
+}
+
+/// How far a program is with the message of Nook that it was started with.
+#[derive(Debug, Default)]
+enum Woken {
+    /// A person has started it.
+    #[default]
+    No,
+    /// It has not got the message yet.
+    Waits(Arc<Wake>),
+    /// It answers the message, and has made these lists.
+    Answers(Arc<Wake>, Listed),
+    /// That is over.
+    Over,
+}
+
+impl Woken {
+    /// Ends the answer to the message, if there is one, and returns what came of it.
+    fn end(&mut self) -> Option<(Arc<Wake>, Answered)> {
+        match std::mem::take(self) {
+            Self::Answers(wake, listed) => {
+                *self = Self::Over;
+                Some((wake, Answered::With(listed)))
+            }
+            other => {
+                *self = other;
+                None
+            }
+        }
+    }
 }
 
 /// Whether the hook of a program tells of the messages of the person. An agent can have several hooks,
@@ -111,13 +144,15 @@ impl State {
 }
 
 /// What the hook of a program told, once it is taken in.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq)]
 pub(crate) struct Heard {
     /// Whether it said something new about its conversation, which has to be recorded.
     pub(crate) is_news: bool,
     /// Whether the program was [in a turn](InTurn::Yes) right before it said that. One that was broken
     /// off counts only if the screen has shown since that the lead goes on.
     pub(crate) worked: bool,
+    /// The message of Nook whose answer is over with that, and how.
+    pub(crate) answered: Option<(Arc<Wake>, Answered)>,
 }
 
 impl Program {
@@ -151,6 +186,7 @@ impl Program {
                 began: false,
                 is_broken_off: false,
                 made: None,
+                woken: Woken::No,
                 issues: BTreeMap::new(),
                 clients: 0,
                 is_told: false,
@@ -207,12 +243,35 @@ impl Program {
         } else if turn.is_some() && state.messages == Messages::None {
             state.messages = Messages::Missed;
         }
+        let mut answered = None;
         match message.said {
-            Said::Prompted => state.made = Some(0),
+            Said::Prompted => {
+                answered = state.woken.end();
+                (state.woken, state.made) = match std::mem::take(&mut state.woken) {
+                    Woken::No => (Woken::No, Some(0)),
+                    // It is in the arguments, so nothing can come before it.
+                    Woken::Waits(wake) => (Woken::Answers(wake, Listed::new()), None),
+                    Woken::Answers(..) | Woken::Over => {
+                        // A command of the lead could say that a message has come, and nobody would be
+                        // there to see that.
+                        let mut is_there = state.clients > 0;
+                        self.terminal.watch.in_session(|session, _| {
+                            is_there |= session.was_told();
+                        });
+                        (Woken::Over, is_there.then_some(0))
+                    }
+                }
+            }
             // What begins after that can be the work of a job that ends. A message that was waiting could
             // make a task after an answer when that was tried. After one that was broken off, no hook
             // tells of it, so a person has to say it again then.
-            Said::Ends { .. } | Said::Interrupted => state.made = None,
+            Said::Ends { .. } | Said::Interrupted => {
+                state.made = None;
+                answered = state.woken.end();
+                if message.said == Said::Interrupted {
+                    answered = answered.map(|(wake, _)| (wake, Answered::BrokenOff));
+                }
+            }
             _ => {}
         }
         state.is_answered |= turn == Some(false) && state.clients == 0;
@@ -236,7 +295,29 @@ impl Program {
                 _ => session.goes_on(),
             }
         });
-        Some(Heard { is_news, worked })
+        Some(Heard {
+            is_news,
+            worked,
+            answered,
+        })
+    }
+
+    /// Takes in that it starts with this message of Nook.
+    pub(crate) fn wake(&self, wake: Arc<Wake>) {
+        self.state().woken = Woken::Waits(wake);
+    }
+
+    /// How many lists it has made for the message of Nook that it answers now. `None` if it answers none.
+    pub(crate) fn made_woken(&self) -> Option<u32> {
+        match &self.state().woken {
+            Woken::Answers(_, listed) => u32::try_from(listed.len()).ok(),
+            _ => None,
+        }
+    }
+
+    /// What came of the message of Nook that it still answered when it ended.
+    pub(crate) fn ended_answer(&self) -> Option<(Arc<Wake>, Answered)> {
+        self.state().woken.end()
     }
 
     /// What Nook says to `operation` of the lead, which changes nothing.
@@ -271,6 +352,16 @@ impl Program {
     /// Counts a task that it has made. A message that came meanwhile has it counted.
     pub(crate) fn has_made_one(&self) {
         if let Some(made) = &mut self.state().made {
+            *made += 1;
+        }
+    }
+
+    /// Counts a list that it has made of these `issues` of `project`.
+    pub(crate) fn has_listed(&self, project: ProjectName, issues: BTreeSet<u64>) {
+        let mut state = self.state();
+        if let Woken::Answers(_, listed) = &mut state.woken {
+            listed.push((project, issues));
+        } else if let Some(made) = &mut state.made {
             *made += 1;
         }
     }
@@ -459,9 +550,11 @@ impl Program {
         self.hears_in(&self.state())
     }
 
-    /// Whether its hook tells of the end of an answer, as far as Nook knows.
+    /// Whether its hook tells of the end of an answer, as far as Nook knows. That does not matter while it
+    /// answers the message of Nook, because no other one has come before that.
     pub(crate) fn hears_ends(&self) -> bool {
-        self.doubt.is_none() || self.state().tells_ends
+        let state = self.state();
+        self.doubt.is_none() || state.tells_ends || matches!(state.woken, Woken::Answers(..))
     }
 
     fn hears_in(&self, state: &State) -> bool {

@@ -57,6 +57,10 @@ pub(super) fn suggest_tasks() -> Value {
                 "The issues of this list whose tasks have to be done before this one starts. Tasks that \
                  change the same files must not run at the same time, so put one after the other."
             ),
+            "after_tasks": numbers(
+                "The numbers of tasks that are there already, as read_issues lists them, and that have to \
+                 be done before this one starts, such as those that change the same files."
+            ),
             "priority": {
                 "type": "string",
                 "enum": ["low", "normal", "urgent"],
@@ -79,7 +83,8 @@ pub(super) fn suggest_tasks() -> Value {
         "name": SUGGEST_TASKS,
         "description":
             "Suggests at most 5 tasks from the issues that read_issues gave you. No task is made: the \
-             person gets a numbered list and types the numbers that they want. Leave out an issue that is \
+             person gets a numbered list and types the numbers that they want. Only if a message of Nook \
+             says so, Nook adds the tasks of the list itself. Leave out an issue that is \
              blocked, unless the one that blocks it is a task already or in this list: its task waits \
              for that one then. Leave out one that does not say what it is for or when it is done too, \
              and ask the person about that. Name each issue that you were given, as a task or in \

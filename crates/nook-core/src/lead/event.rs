@@ -17,14 +17,18 @@ pub struct ByLead {
     pub conversation: u32,
     /// The ID of the call with which the agent asked for it.
     pub call: String,
+    /// Whether no person has asked for the task or chosen it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub by_itself: bool,
 }
 
 impl ByLead {
     /// Who made the task, for a person.
     #[must_use]
     pub fn describe(&self) -> String {
+        let by_itself = if self.by_itself { " by itself" } else { "" };
         format!(
-            "from the lead of {}, conversation {}",
+            "from the lead of {}{by_itself}, conversation {}",
             self.label, self.conversation
         )
     }
@@ -40,6 +44,7 @@ pub(crate) mod samples {
             label: "app".to_owned(),
             conversation: 2,
             call: "toolu_01A".to_owned(),
+            by_itself: false,
         }
     }
 }
@@ -71,6 +76,17 @@ mod tests {
             assert_eq!(read, by_lead);
             let says = format!("from the lead of {label}, conversation 2");
             assert_eq!(by_lead.describe(), says);
+
+            let alone = ByLead {
+                by_itself: true,
+                ..by_lead
+            };
+            let written = serde_json::to_value(&alone).unwrap();
+            assert_eq!(written["by_itself"], json!(true));
+            let read: ByLead = serde_json::from_value(written).unwrap();
+            assert_eq!(read, alone);
+            let says = format!("from the lead of {label} by itself, conversation 2");
+            assert_eq!(alone.describe(), says);
         }
     }
 }

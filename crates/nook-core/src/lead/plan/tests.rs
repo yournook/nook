@@ -58,6 +58,7 @@ fn only_the_same_call_of_the_same_lead_in_the_same_conversation_has_made_a_task(
         label: "as it was called then".to_owned(),
         conversation,
         call: call.to_owned(),
+        by_itself: false,
     };
     let made = |by_lead: Option<ByLead>| {
         let task = Task {

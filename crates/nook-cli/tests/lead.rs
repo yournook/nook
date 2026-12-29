@@ -354,6 +354,43 @@ fn answers(mut terminal: Terminal, answer: &str) -> (bool, String) {
     (status.success(), after.trim().to_owned())
 }
 
+/// docs/lead.md#what-it-may-do-without-being-asked
+#[test]
+fn only_a_person_turns_on_what_a_lead_may_do_without_being_asked() {
+    let fixture = Fixture::new();
+    let _stop = StopDaemon(&fixture.home);
+    let says = |lead: &str, issues: &str, needs_you: &str| {
+        format!(
+            "{lead} may, without being asked\nissues     {issues}\nneeds you  {needs_you}\n           \
+             never merges, approves, or drops\n"
+        )
+    };
+    let small = "deal with small things (this version of Nook only remembers it)";
+    let of_app = ["lead", "may"];
+    assert_eq!(fixture.nook(&of_app), says("the lead of app", "off", "off"));
+    let set = [&of_app[..], &["--needs-you", "small-things"]].concat();
+    assert_eq!(fixture.nook(&set), says("the lead of app", "off", small));
+
+    // The lead cannot turn on more by itself, and it reads no better answer than that.
+    let lead = fixture.talk("is new");
+    let nook = env!("CARGO_BIN_EXE_nook");
+    let widens = format!("run cd ~/app && '{nook}' lead may --issues add");
+    asks(&lead, &widens);
+    lead.wait_for_text(LONG, "an agent cannot do this, a person has to");
+    leaves(lead);
+    assert_eq!(fixture.nook(&of_app), says("the lead of app", "off", small));
+
+    fixture.nook(&["group", "add", "shop", "app"]);
+    let of_shop = ["lead", "--group", "shop", "may"];
+    let set = [&of_shop[..], &["--issues", "suggest"]].concat();
+    let expected = says("the lead of shop", "suggest tasks", "off");
+    assert_eq!(fixture.nook(&set), expected);
+    assert_eq!(fixture.nook(&of_shop), expected);
+    assert_eq!(fixture.nook(&of_app), says("the lead of app", "off", small));
+    let set = [&of_shop[..], &["--issues", "off"]].concat();
+    assert_eq!(fixture.nook(&set), says("the lead of shop", "off", "off"));
+}
+
 #[test]
 fn a_plan_of_the_lead_is_shown_and_only_a_person_who_agrees_gets_its_tasks() {
     let fixture = Fixture::new();

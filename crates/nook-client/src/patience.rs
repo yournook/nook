@@ -100,6 +100,7 @@ impl Patience {
             | Request::SuggestLeadTasks { .. }
             | Request::ShowLeadSuggestions { .. }
             | Request::ShowLeadPlan { .. }
+            | Request::LetLead { .. }
             | Request::AddLeadPlan { .. }
             | Request::TurnDownLeadPlan { .. }
             | Request::ClearLead { .. } => Some(LONG),

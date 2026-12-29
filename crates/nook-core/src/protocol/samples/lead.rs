@@ -3,6 +3,7 @@
 use std::time::{Duration, UNIX_EPOCH};
 
 use crate::operation::{Message, Said};
+use crate::project::lead_may::{FromIssues, LeadMay};
 use crate::protocol::samples::Samples;
 use crate::protocol::samples::issue::sample_issue;
 use crate::protocol::{
@@ -78,7 +79,7 @@ fn reads_issues(project: Option<&str>, after: Option<u64>) -> Request {
 }
 
 fn suggests_tasks(project: Option<&str>) -> Request {
-    let task = |issue, after, priority| SuggestedTask {
+    let task = |issue, after, after_tasks, priority| SuggestedTask {
         issue,
         title: "Retry failed uploads".to_owned(),
         prompt: "Try each upload three times.".to_owned(),
@@ -86,16 +87,18 @@ fn suggests_tasks(project: Option<&str>) -> Request {
         done_when: "A test shows it.".to_owned(),
         reason: "Nothing blocks it.".to_owned(),
         after,
+        after_tasks,
         priority,
     };
+    let on = TaskId::new(24).unwrap();
     Request::SuggestLeadTasks {
         secret: "5ec7e7".to_owned(),
         list: AskedSuggestion {
             call: "toolu_01C".to_owned(),
             project_name: project.map(str::to_owned),
             tasks: vec![
-                task(52, Vec::new(), Priority::Normal),
-                task(54, vec![52], Priority::Urgent),
+                task(52, Vec::new(), Vec::new(), Priority::Normal),
+                task(54, vec![52], vec![on], Priority::Urgent),
             ],
             left_out: vec![LeftIssue {
                 issue: 53,
@@ -126,6 +129,15 @@ fn plans() -> impl Iterator<Item = Response> {
             limits: vec!["Add a table: its agent reads only its own project".to_owned()],
         })
     })
+}
+
+/// What a lead may do without being asked, with both parts on and off.
+fn may() -> [Response; 2] {
+    let all = LeadMay {
+        issues: FromIssues::Add,
+        small_things: true,
+    };
+    [all, LeadMay::default()].map(Response::LeadMay)
 }
 
 fn reads(name: &str, label: &str) -> Reached {
@@ -251,7 +263,7 @@ pub(crate) fn all() -> Samples {
             text: "The list is kept.".to_owned(),
         },
     ];
-    responses.extend(plans());
+    responses.extend(may().into_iter().chain(plans()));
     Samples {
         requests: requests(),
         responses,
@@ -316,6 +328,16 @@ fn requests() -> Vec<Request> {
                 lead: lead.clone(),
                 conversation: Some(2),
                 number: Some(1),
+            },
+            Request::LetLead {
+                lead: lead.clone(),
+                issues: None,
+                small_things: None,
+            },
+            Request::LetLead {
+                lead: lead.clone(),
+                issues: Some(FromIssues::Suggest),
+                small_things: Some(true),
             },
             Request::AddLeadPlan {
                 lead: lead.clone(),

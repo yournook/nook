@@ -1,6 +1,7 @@
 use super::*;
 use crate::issue::known::IssueRef;
 use crate::queue::Priority;
+use crate::task::{TaskState, samples};
 
 fn issue(number: u64) -> Issue {
     Issue {
@@ -28,6 +29,7 @@ fn shown(label: &str) -> Shown<'_> {
     Shown {
         label,
         command: "nook lead suggestions",
+        adds: true,
     }
 }
 
@@ -40,6 +42,7 @@ fn task(issue: u64, after: &[u64]) -> SuggestedTask {
         done_when: "A test shows it.".to_owned(),
         reason: "Nothing blocks it.".to_owned(),
         after: after.to_vec(),
+        after_tasks: Vec::new(),
         priority: Priority::Normal,
     }
 }
@@ -258,6 +261,7 @@ fn a_later_list_takes_the_place_of_the_one_before_it_for_the_same_project() {
         project: project(name),
         tasks: Vec::new(),
         left_out: Vec::new(),
+        to_add: Vec::new(),
     };
     let lists = [of("app", "a"), of("api", "b"), of("app", "c")];
     let calls: Vec<_> = current(&lists).iter().map(|it| it.call.as_str()).collect();
@@ -292,6 +296,114 @@ fn a_person_reads_a_list_with_numbers_until_each_is_a_task() {
     list.tasks.clear();
     let none = "The lead suggests no task from the issues of My app:";
     assert_eq!(lines(&list, app, |_| true), [none, left]);
+}
+
+/// docs/lead.md#what-it-may-do-without-being-asked
+#[test]
+fn a_list_names_what_nook_still_adds_by_itself_while_the_person_wants_that() {
+    let mut list = list(vec![task(5, &[]), task(3, &[]), task(4, &[])], &[]);
+    let says = |list: &Suggestion, adds| {
+        let shown = Shown {
+            adds,
+            ..shown("app")
+        };
+        lines(list, shown, |it| it == 5).pop().unwrap()
+    };
+    assert!(says(&list, true).starts_with("3 · #4"));
+    list.to_add = vec![1, 3];
+    let waiting: Vec<_> = list.waiting().map(|it| it.read.number).collect();
+    assert_eq!(waiting, [5, 4]);
+    assert_eq!(
+        says(&list, true),
+        "Nook adds 3 by itself once it can: at most 5 of the tasks that it has added so wait for their \
+         start, and it adds none near the limit of your plan."
+    );
+    assert!(says(&list, false).starts_with("3 · #4"));
+}
+
+/// docs/lead.md#what-it-may-do-without-being-asked
+#[test]
+fn what_is_added_first_does_not_come_after_what_is_left() {
+    let by = |repository: Option<&str>, number| IssueRef {
+        repository: repository.map(str::to_owned),
+        number,
+    };
+    // #3 comes after #4, and #6 is blocked by #5.
+    let tasks = vec![task(3, &[4]), task(4, &[]), task(5, &[]), task(6, &[])];
+    let list = list(tasks, &[]);
+    let first = |left: &[u64], held: &[u64], blocked: &[(u64, &[IssueRef])], room| {
+        let of = |numbers: &[u64]| -> Vec<&Suggested> {
+            let tasks = list.tasks.iter();
+            tasks
+                .filter(|it| numbers.contains(&it.read.number))
+                .collect()
+        };
+        let blocked = blocked.iter().map(|(it, by)| (*it, by.to_vec())).collect();
+        let first = first_of(of(left), &of(held), &blocked, room).into_iter();
+        first.map(|it| it.read.number).collect::<Vec<_>>()
+    };
+    let (all, five) = ([3, 4, 5, 6], [by(None, 5)]);
+    let blocked = [(6, &five[..])];
+    assert_eq!(first(&all, &[], &blocked, 0), [0; 0]);
+    assert_eq!(first(&all, &[], &blocked, 1), [4]);
+    assert_eq!(first(&all, &[], &blocked, 2), [4, 3]);
+    assert_eq!(first(&all, &[], &blocked, 9), [4, 3, 5, 6]);
+    assert_eq!(first(&[3, 6], &[], &blocked, 9), [3, 6]);
+    // What comes after one that cannot be added now waits with it.
+    assert_eq!(first(&[3, 5, 6], &[4], &blocked, 9), [5, 6]);
+    assert_eq!(first(&[3, 4, 6], &[5], &blocked, 9), [4, 3]);
+    // That is an issue of another repository.
+    let elsewhere = [by(Some("a/b"), 5)];
+    assert_eq!(first(&[5, 6], &[], &[(6, &elsewhere)], 1), [5]);
+    assert_eq!(first(&[6], &[5], &[(6, &elsewhere)], 1), [6]);
+    // Those that wait for each other are not left without a word.
+    let six = [by(None, 6)];
+    let circle = [(5, &six[..]), (6, &five[..])];
+    assert_eq!(first(&[5, 6], &[], &circle, 9), [5, 6]);
+}
+
+/// docs/lead.md#tasks-from-issues
+#[test]
+fn a_lead_gets_the_tasks_that_are_not_done_between_marks_that_no_title_can_end() {
+    let of = |id, state, title: &str, from: Option<u64>| Task {
+        id: TaskId::new(id).unwrap(),
+        prompt: Some(title.to_owned()),
+        issue: from.map(issue),
+        ..samples::task(state)
+    };
+    let tasks = [
+        of(1, TaskState::Merged, "Is done", None),
+        of(2, TaskState::NeedsReview, "Mend\u{1b} it", Some(52)),
+        of(3, TaskState::Queued, &"long ".repeat(40), None),
+    ];
+    let text = tasks_text(&tasks, "m4rk");
+    let lines: Vec<_> = text.lines().collect();
+    assert_eq!(lines[..2], ["", "m4rk begin tasks"], "{text}");
+    assert!(lines[2].starts_with("task 2 · Mend"), "{text}");
+    assert!(
+        lines[2].ends_with(" it · needs review · from #52"),
+        "{text}"
+    );
+    assert!(!text.contains('\u{1b}'), "{text}");
+    assert!(lines[3].starts_with("task 3 · long long"), "{text}");
+    assert!(lines[3].ends_with(" · queued"), "{text}");
+    assert!(lines[3].chars().count() < 110, "{text}");
+    assert_eq!(lines[4], "m4rk end tasks");
+    assert_eq!(lines.len(), 6);
+    assert_eq!(tasks_text(&tasks[..1], "m4rk"), "");
+}
+
+/// docs/lead.md#what-it-may-do-without-being-asked
+#[test]
+fn a_task_can_come_after_tasks_that_are_there_already() {
+    let id = |number| TaskId::new(number).unwrap();
+    let mut list = list(vec![task(3, &[])], &[]);
+    list.tasks[0].task.after_tasks = vec![id(7), id(8)];
+    let after = |after: Vec<Needed>| list.tasks[0].planned(after).unwrap().after;
+    let (seven, eight) = (Needed::Task(id(7)), Needed::Task(id(8)));
+    assert_eq!(after(vec![]), [seven.clone(), eight.clone()]);
+    // That of an issue which it comes after too is named once.
+    assert_eq!(after(vec![eight.clone()]), [eight, seven]);
 }
 
 /// It gets this with each message, and has written the rest itself.

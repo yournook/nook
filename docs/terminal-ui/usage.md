@@ -108,7 +108,7 @@ Nook does not try again if you stopped the task. If a process of the last run ma
 
 ## How Nook asks
 
-Nook asks the agent itself when the first terminal UI opens, every 5 minutes while one is open, and when you press `r`. It waits up to 2 minutes for the answer. After a failure it asks again sooner: 1 minute later, then 2, then 4, and then every 5 minutes until an answer comes. Claude Code and Codex are asked at the same time, and neither waits for the other.
+Nook asks the agent itself when the first terminal UI opens, every 5 minutes while one is open, and when you press `r`. It also does so while a lead [may do something without being asked](../lead.md#what-it-may-do-without-being-asked), because that waits near a limit. It waits up to 2 minutes for the answer. After a failure it asks again sooner: 1 minute later, then 2, then 4, and then every 5 minutes until an answer comes. Claude Code and Codex are asked at the same time, and neither waits for the other.
 
 Every question starts the agent for a moment. So [an account](accounts.md) that new agents do not use is asked only when you press `r`, and when you open the dialog and its numbers are more than 5 minutes old. An account is asked in a project in which nothing else decides about the login, if there is one.
 

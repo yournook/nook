@@ -81,6 +81,9 @@
       "after": [
         52
       ],
+      "after_tasks": [
+        24
+      ],
       "priority": "urgent"
     }
   ],
@@ -114,6 +117,9 @@
       "reason": "Nothing blocks it.",
       "after": [
         52
+      ],
+      "after_tasks": [
+        24
       ],
       "priority": "urgent"
     }
@@ -164,6 +170,16 @@
   "project": "app",
   "conversation": 2,
   "number": 1
+}
+{
+  "type": "let_lead",
+  "project": "app"
+}
+{
+  "type": "let_lead",
+  "project": "app",
+  "issues": "suggest",
+  "small_things": true
 }
 {
   "type": "add_lead_plan",
@@ -231,6 +247,16 @@
   "group": "shop-1",
   "conversation": 2,
   "number": 1
+}
+{
+  "type": "let_lead",
+  "group": "shop-1"
+}
+{
+  "type": "let_lead",
+  "group": "shop-1",
+  "issues": "suggest",
+  "small_things": true
 }
 {
   "type": "add_lead_plan",
@@ -878,6 +904,16 @@
 {
   "type": "lead_answered",
   "text": "The list is kept."
+}
+{
+  "type": "lead_may",
+  "issues": "add",
+  "small_things": true
+}
+{
+  "type": "lead_may",
+  "issues": "off",
+  "small_things": false
 }
 {
   "type": "lead_plan",

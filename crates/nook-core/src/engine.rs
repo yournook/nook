@@ -458,6 +458,11 @@ impl Engine {
                 conversation,
                 number,
             } => Response::LeadPlan(s.lead_plan(lead, conversation, number).await?),
+            Request::LetLead {
+                lead,
+                issues,
+                small_things,
+            } => Response::LeadMay(s.let_lead(lead, issues, small_things).await?),
             Request::AddLeadPlan {
                 lead,
                 conversation,

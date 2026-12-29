@@ -142,6 +142,7 @@ use crate::limit::GateLimit;
 use crate::note_issue::IssueDraft;
 use crate::operation::{Answer, Message};
 use crate::peer::Peer;
+use crate::project::lead_may::{FromIssues, LeadMay};
 pub use crate::project::protocol::*;
 use crate::project::{DisplayName, ProjectName};
 use crate::project_history::ProjectHistory;
@@ -882,6 +883,17 @@ pub enum Request {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         number: Option<u32>,
     },
+    /// Changes what a lead may do without being asked, and leaves what is missing as it is. With
+    /// nothing in it, only asks. It answers [`Response::LeadMay`]. Only a person can send this.
+    LetLead {
+        #[serde(flatten)]
+        lead: LeadKey,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        issues: Option<FromIssues>,
+        /// See [`LeadMay::small_things`].
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        small_things: Option<bool>,
+    },
     /// Creates all tasks of a plan that a lead has drafted, or none, because the person agrees to it.
     /// With `only_check`, tells them as they would be. It answers [`Response::TasksRequested`], or an
     /// error with every mistake.
@@ -1231,6 +1243,8 @@ pub enum Response {
         /// What the lead reads, or the person. It can have any characters in it.
         text: String,
     },
+    /// The answer to [`Request::LetLead`]: what the lead may do now without being asked.
+    LeadMay(LeadMay),
     /// The answer to [`Request::ListLeadTasks`].
     LeadTasks {
         /// The tasks as they are now, the first one first.

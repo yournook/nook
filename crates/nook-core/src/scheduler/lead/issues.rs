@@ -27,6 +27,7 @@ use crate::lead::protocol::{AskedIssues, AskedSuggestion, tasks_in_words};
 use crate::lead::record::Record;
 use crate::lead::suggest::{self, Shown, Suggested, Suggestion};
 use crate::operation::{is_id, new_uuid, unknown_secret};
+use crate::project::lead_may::FromIssues;
 use crate::project::{ProjectName, Registry};
 use crate::protocol::Response;
 use crate::reach::Reached;
@@ -54,6 +55,7 @@ impl Scheduler {
         let (of, runs) = (lead.clone(), program.clone());
         // GitHub can take long, and nobody has to wait for that.
         let read = self.blocking(move |this| {
+            this.ensure_still_wanted(&of, &runs)?;
             let record = Record::read(&this.0.nook.lead_record(&of))?;
             let project = this.project_of_lead(&of, &record, asked.project_name)?;
             let after = asked.after.unwrap_or(0);
@@ -72,6 +74,7 @@ impl Scheduler {
                      written or chosen them: {others}"
                 );
             }
+            text += &suggest::tasks_text(&tasks, &mark);
             if read.has_more {
                 text += "\nThere are later issues that Nook does not read. Tell the person.\n";
             }
@@ -144,19 +147,40 @@ impl Scheduler {
         let talk = { record.talk.as_ref() }.ok_or_else(|| no_talk(lead, &record))?;
         let file = self.0.nook.lead_suggestions(lead, talk.number);
         let mut lists: Vec<Suggestion> = plan::read(&file)?;
+        let woken = program.made_woken();
+        self.ensure_still_wanted(lead, program)?;
+        // What the person asks for in a message is theirs to choose from, whatever the lead may do.
+        let adds = woken.is_some() && self.adds_by_itself(lead)?;
         if lists.iter().all(|it| it.call != asked.call) {
             may_make_task(
                 program.hears_messages(),
                 program.hears_ends(),
-                program.made(),
+                woken.or(program.made()),
             )?;
             let project = self.project_of_lead(lead, &record, asked.project_name.clone())?;
             let given = program.issues_read(&project.name);
-            let list = suggest::check(asked, project.name.clone(), &given, &lists)?;
+            let mut list = suggest::check(asked, project.name.clone(), &given, &lists)?;
             self.ensure_can_be_made(lead, talk.number, &list)?;
+            if adds {
+                list.to_add = list.tasks.iter().map(|it| it.number).collect();
+            }
+            let left_out = list.left_out.iter().map(|it| it.issue);
+            let issues = list.tasks.iter().map(|it| it.read.number).chain(left_out);
+            let issues = issues.collect();
             lists.push(list);
             plan::write(&file, &lists)?;
-            program.has_made_one();
+            program.has_listed(project.name, issues);
+        }
+        if adds {
+            let troubles = self.add_waiting(lead)?;
+            let said = Record::read(&self.0.nook.lead_record(lead))?.said;
+            let waits = self.suggestions_that_wait(lead, talk.number, To::Person);
+            let now: Vec<_> = said.into_iter().chain(troubles).chain(waits).collect();
+            return Ok(format!(
+                "The list is kept, and Nook adds its tasks itself. Never make them yourself. What the \
+                 person reads of that now:\n{}",
+                now.join("\n")
+            ));
         }
         let list = self.suggestions_that_wait(lead, talk.number, To::Person);
         Ok(format!(
@@ -165,6 +189,17 @@ impl Scheduler {
              tasks yourself.",
             list.join("\n")
         ))
+    }
+
+    /// Fails if `program` answers a message of Nook and the person has turned that off since.
+    fn ensure_still_wanted(&self, lead: &LeadKey, program: &Program) -> Result<(), Error> {
+        let may = Registry::load(&self.0.nook)?.lead_may(lead);
+        if program.made_woken().is_some() && may.issues == FromIssues::Off {
+            return Err(Error::other(
+                "the person has turned off that you do this without being asked, so do nothing more",
+            ));
+        }
+        Ok(())
     }
 
     /// Fails if one of the tasks of `list` could not be made now, so that a person can choose each one.
@@ -177,10 +212,13 @@ impl Scheduler {
         let all: Vec<_> = list.tasks.iter().collect();
         let Now {
             mut refused,
+            unclear,
             blocked_by,
         } = self.changed_since(&list.project, &all)?;
+        refused.extend(unclear);
         let planned = if refused.is_empty() {
             let tasks = self.open_store(&list.project)?.tasks()?;
+            refuse_without_hope(&all, &tasks, &mut refused);
             suggest::ready(&all, &blocked_by, &mut refused, |issue| {
                 to_wait_for(&tasks, issue)
             })?
@@ -188,7 +226,7 @@ impl Scheduler {
             Vec::new()
         };
         if refused.is_empty() && !planned.is_empty() {
-            let by_lead = by_lead(lead, conversation, list, &planned);
+            let by_lead = by_lead(lead, conversation, list, &planned, Room::Any);
             let checked =
                 self.request_all_now(&list.project, &planned, true, None, Some(&by_lead), true)?;
             if let Response::TasksRefused { mistakes } = checked {
@@ -237,8 +275,8 @@ impl Scheduler {
             if chosen.is_empty() {
                 continue;
             }
-            match self.add_chosen(lead, conversation, list, &chosen) {
-                Ok(became) => said.extend(became),
+            match self.make(lead, conversation, list, &chosen, Room::Any) {
+                Ok(made) => said.extend(made.sentences()),
                 Err(error) => said.push(format!(
                     "Nook has added no task from the issues {}: {}.",
                     of_chosen(&chosen),
@@ -249,40 +287,60 @@ impl Scheduler {
         said
     }
 
-    /// Adds what can be added of the `chosen` ones of `list` in one step. One that cannot keeps none of the
-    /// others from it, unless they come after it.
-    fn add_chosen(
+    /// Adds what can be added of the `chosen` ones of `list` in one step, as far as there is `room`. One
+    /// that cannot keeps none of the others from it, unless they come after it.
+    pub(super) fn make(
         &self,
         lead: &LeadKey,
         conversation: u32,
         list: &Suggestion,
         chosen: &[&Suggested],
-    ) -> Result<Vec<String>, Error> {
+        room: Room,
+    ) -> Result<Made, Error> {
         let project = &list.project;
         let label = { lead.owner(&Registry::load(&self.0.nook)?)? }.label;
         let Now {
             mut refused,
+            mut unclear,
             blocked_by,
         } = self.changed_since(project, chosen)?;
-        let mut said = Vec::new();
+        if room == Room::Any {
+            refused.append(&mut unclear);
+        }
+        let mut made = Vec::new();
         loop {
             let tasks = self.open_store(project)?.tasks()?;
-            let planned = suggest::ready(chosen, &blocked_by, &mut refused, |issue| {
+            refuse_without_hope(chosen, &tasks, &mut refused);
+            let goes = chosen.iter().copied();
+            let goes = goes.filter(|it| !refused.contains_key(&it.read.number));
+            let goes = match room {
+                Room::Any => goes.collect(),
+                Room::For(room) => {
+                    let (held, left): (Vec<_>, _) =
+                        goes.partition(|it| unclear.contains_key(&it.read.number));
+                    suggest::first_of(left, &held, &blocked_by, room)
+                }
+            };
+            if goes.is_empty() {
+                break;
+            }
+            let planned = suggest::ready(&goes, &blocked_by, &mut refused, |issue| {
                 to_wait_for(&tasks, issue)
             })?;
             if planned.is_empty() {
-                break;
+                // All of them are refused by now, and there can be room for others.
+                continue;
             }
             let by_lead = ByLead {
                 label: label.clone(),
-                ..by_lead(lead, conversation, list, &planned)
+                ..by_lead(lead, conversation, list, &planned, room)
             };
             match self.request_all_now(project, &planned, false, None, Some(&by_lead), true)? {
                 Response::TasksRequested { tasks } => {
-                    let made: Vec<_> = tasks.iter().map(|it| it.task.id).collect();
-                    let from = numbers(planned.iter().filter_map(|it| it.issue));
-                    let made = tasks_in_words(&made);
-                    said.push(format!("Nook has added {made} from the issues {from}."));
+                    let tasks = tasks.iter().map(|it| it.task.id);
+                    made = tasks
+                        .zip({ planned.iter() }.filter_map(|it| it.issue))
+                        .collect();
                     break;
                 }
                 Response::TasksRefused { mistakes } => {
@@ -291,11 +349,11 @@ impl Scheduler {
                 _ => return Err(Error::other("the queue gave no answer to that")),
             }
         }
-        let refused = refused.into_iter();
-        said.extend(
-            refused.map(|(issue, why)| format!("No task was made of issue #{issue}: {why}.")),
-        );
-        Ok(said)
+        Ok(Made {
+            tasks: made,
+            refused,
+            unclear,
+        })
     }
 
     /// What became of the issues of the `suggested` tasks of `project` since the lead read them.
@@ -307,7 +365,7 @@ impl Scheduler {
         let numbers: Vec<_> = suggested.iter().map(|it| it.read.number).collect();
         let now = self.issues_that_count(project, Asked::These(&numbers))?;
         let tasks = self.open_store(project)?.tasks()?;
-        let unclear: BTreeMap<_, _> = now.unclear.into_iter().collect();
+        let mut unclear: BTreeMap<_, _> = now.unclear.into_iter().collect();
         for it in suggested {
             let number = it.read.number;
             let found = now.counted.iter().find(|it| it.issue.number == number);
@@ -318,7 +376,10 @@ impl Scheduler {
                     continue;
                 }
                 (None, Some(_)) => "its text changed after the lead read it".to_owned(),
-                (None, None) if unclear.contains_key(&number) => unclear[&number].clone(),
+                (None, None) if unclear.contains_key(&number) => {
+                    looked.unclear.extend(unclear.remove_entry(&number));
+                    continue;
+                }
                 (None, None) if now.others.contains(&number) => {
                     "nobody who may write to the repository has written or chosen it as it is now"
                         .to_owned()
@@ -331,7 +392,7 @@ impl Scheduler {
     }
 
     /// The open issues of `project` that are `asked` for, and which of them count.
-    fn issues_that_count(
+    pub(super) fn issues_that_count(
         &self,
         project: &ProjectName,
         asked: Asked<'_>,
@@ -421,13 +482,14 @@ impl Scheduler {
         let file = self.0.nook.lead_suggestions(lead, conversation);
         let read = plan::read(&file).and_then(|lists: Vec<Suggestion>| {
             // Most conversations have none.
-            let projects = match &lists[..] {
-                [] => Vec::new(),
-                _ => lead.owner(&Registry::load(&self.0.nook)?)?.projects,
-            };
-            Ok((lists, projects))
+            if lists.is_empty() {
+                return Ok((lists, Vec::new(), false));
+            }
+            let registry = Registry::load(&self.0.nook)?;
+            let adds = registry.lead_may(lead).issues == FromIssues::Add;
+            Ok((lists, lead.owner(&registry)?.projects, adds))
         });
-        let (lists, projects) = match read {
+        let (lists, projects, adds) = match read {
             Ok(read) => read,
             Err(error) => return vec![unknown(&error)],
         };
@@ -444,6 +506,7 @@ impl Scheduler {
             let shown = Shown {
                 label,
                 command: &command,
+                adds,
             };
             // One project that cannot be read hides no list of another.
             match { self.open_store(&list.project) }.and_then(|store| store.tasks()) {
@@ -468,15 +531,72 @@ struct Now {
     /// Those that cannot become a task, and why: one is a task already, is not open or does not count
     /// anymore, or is not as the lead has read it.
     refused: BTreeMap<u64, String>,
+    /// Those of which GitHub does not say now whether they count, and why.
+    unclear: BTreeMap<u64, String>,
     /// The open issues that block each of the others now.
     blocked_by: BTreeMap<u64, Vec<IssueRef>>,
+}
+
+/// How many tasks may be made of a list.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Room {
+    /// All that the person has chosen.
+    Any,
+    /// So many, because nobody has asked for them.
+    For(usize),
+}
+
+/// What became of the tasks of a list.
+#[derive(Debug, Default)]
+pub(super) struct Made {
+    /// The new tasks, each with its issue.
+    tasks: Vec<(TaskId, u64)>,
+    /// The issues that got none, and why.
+    pub(super) refused: BTreeMap<u64, String>,
+    /// Those that can still get one, but not now, and why.
+    pub(super) unclear: BTreeMap<u64, String>,
+}
+
+impl Made {
+    /// The same for the person who has chosen them.
+    fn sentences(self) -> Vec<String> {
+        let (tasks, issues): (Vec<_>, Vec<_>) = self.tasks.into_iter().unzip();
+        let made = (!tasks.is_empty()).then(|| {
+            let (made, from) = (tasks_in_words(&tasks), numbers(issues.into_iter()));
+            format!("Nook has added {made} from the issues {from}.")
+        });
+        let refused = self.refused.into_iter();
+        let refused =
+            refused.map(|(issue, why)| format!("No task was made of issue #{issue}: {why}."));
+        made.into_iter().chain(refused).collect()
+    }
+}
+
+/// Puts into `refused` which of the `chosen` ones come after one of the `tasks` that is never done, or
+/// that is not there. They would wait for ever.
+fn refuse_without_hope(chosen: &[&Suggested], tasks: &[Task], refused: &mut BTreeMap<u64, String>) {
+    for it in chosen {
+        let can_be_done = |on: &&TaskId| {
+            let task = tasks.iter().find(|task| task.id == **on);
+            task.is_some_and(can_be_done)
+        };
+        if let Some(on) = it.task.after_tasks.iter().find(|on| !can_be_done(on)) {
+            let why = format!("it comes after task {on}, which is not there or cannot be done");
+            refused.entry(it.read.number).or_insert(why);
+        }
+    }
+}
+
+/// Whether what comes after `task` does not wait for ever.
+fn can_be_done(task: &Task) -> bool {
+    !was_given_up(task) && task.stuck_behind().is_empty()
 }
 
 /// The task of `issue` that another one can wait for. What comes after one that is never done would wait
 /// for ever.
 fn to_wait_for(tasks: &[Task], issue: u64) -> Option<TaskId> {
     let task = last_task_of(tasks, issue)?;
-    (!was_given_up(task) && task.stuck_behind().is_empty()).then_some(task.id)
+    can_be_done(task).then_some(task.id)
 }
 
 /// Who has made the tasks `planned` from `list`. The first of them is in its ID, because the person can
@@ -486,6 +606,7 @@ fn by_lead(
     conversation: u32,
     list: &Suggestion,
     planned: &[PlannedTask],
+    room: Room,
 ) -> ByLead {
     let first = planned.first().and_then(|it| it.issue);
     ByLead {
@@ -493,6 +614,7 @@ fn by_lead(
         label: String::new(),
         conversation,
         call: format!("{}-{}", list.call, first.unwrap_or_default()),
+        by_itself: room != Room::Any,
     }
 }
 
@@ -534,4 +656,4 @@ fn of_chosen(chosen: &[&Suggested]) -> String {
 }
 
 #[cfg(test)]
-mod tests;
+pub(super) mod tests;

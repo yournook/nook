@@ -239,6 +239,9 @@ pub struct SuggestedTask {
     /// The issues of the same list whose tasks have to be done before.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub after: Vec<u64>,
+    /// The tasks that are there already and have to be done before.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub after_tasks: Vec<TaskId>,
     #[serde(default, skip_serializing_if = "Priority::is_normal")]
     pub priority: Priority,
 }

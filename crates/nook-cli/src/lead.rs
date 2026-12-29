@@ -69,6 +69,7 @@ pub enum LeadCommand {
     },
     /// List the conversations with the lead.
     List,
+    May(may::MayArgs),
     /// Show a plan of several tasks that the lead has drafted, and create them if you agree.
     ///
     /// All of them are created, or none. If you say no, tell the lead what to change, and it drafts
@@ -110,6 +111,7 @@ pub fn run(daemon: &Address, args: &LeadArgs) -> anyhow::Result<()> {
         Some(LeadCommand::Clear) => clear(open()?),
         Some(LeadCommand::Log { conversation }) => log(open()?, *conversation),
         Some(LeadCommand::List) => list(open()?),
+        Some(LeadCommand::May(args)) => may::run(open()?, args),
         Some(LeadCommand::Plan {
             number,
             conversation,
@@ -681,6 +683,7 @@ fn to_json(leads: &[LeadStatus]) -> anyhow::Result<String> {
     Ok(json + "\n")
 }
 
+mod may;
 mod plan;
 pub mod tools;
 

@@ -116,7 +116,7 @@ fn suggestion() -> Value {
         "project": "app",
         "tasks": [{
             "issue": 52, "title": "T", "prompt": "P", "goal": "G", "done_when": "D",
-            "reason": "R", "after": [51], "priority": "urgent",
+            "reason": "R", "after": [51], "after_tasks": [7], "priority": "urgent",
         }],
         "left_out": [{"issue": 53, "reason": "it is not clear"}],
     })
@@ -160,6 +160,7 @@ fn the_tools_for_issues_ask_for_what_their_schemas_name_and_say_what_the_daemon_
             done_when: "D".to_owned(),
             reason: "R".to_owned(),
             after: vec![51],
+            after_tasks: vec![TaskId::new(7).unwrap()],
             priority: Priority::Urgent,
         }],
         left_out: vec![LeftIssue {

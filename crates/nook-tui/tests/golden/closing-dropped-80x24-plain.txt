@@ -21,7 +21,7 @@
  ┃                                                                            ┃
  ┃  space keys   q close   t resume   T retry   O GitHub             j k move ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   n new
+  space keys   i talk…   n new
 --- styles
 0:1-4 dim
 0:6-8 dim
@@ -174,4 +174,6 @@
 23:2-6 dim
 23:8-11 dim
 23:15-15 dim
-23:17-19 dim
+23:17-21 dim
+23:25-25 dim
+23:27-29 dim

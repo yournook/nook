@@ -99,6 +99,8 @@ impl Scheduler {
                 // The next talk finds the same and says so.
                 not_looked_after(&lead, &error);
             }
+            // Its conversation can be over, also if the rest failed.
+            this.0.leads.tell();
         })
         .await;
     }

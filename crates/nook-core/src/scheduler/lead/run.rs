@@ -188,6 +188,7 @@ impl Scheduler {
             Err(error) => {
                 let of = lead.clone();
                 self.blocking(move |this| this.take_back_start(&of)).await;
+                self.0.leads.tell();
                 let _ = tell.send(Err(error));
                 return;
             }
@@ -200,6 +201,7 @@ impl Scheduler {
         self.blocking(move |this| this.record_end(&lead, &of, ended))
             .await;
         seat.set_program(None);
+        self.0.leads.tell();
         program.set_over();
     }
 
@@ -260,6 +262,7 @@ impl Scheduler {
                 // Its hook can talk as soon as it runs.
                 terminal.watch.begin_session(false);
                 seat.set_program(Some(Arc::clone(&program)));
+                self.0.leads.tell();
                 launch.let_go().await
             }
             Err(error) => {

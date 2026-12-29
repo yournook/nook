@@ -31,7 +31,7 @@
                      ││ Task number 12 with a second line                                                              │
                      │╰────────────────────────────────────────────────────────────────────────────────────────────────╯
   + add a project    │
-  space keys   enter open   c run CI again   f fix   i talk   t resume   T retry   X close PR   D drop   n new
+  space keys   enter open   c run CI again   f fix   i talk…   t resume   T retry   X close PR   D drop   n new
 --- styles
 0:0-0 on panel
 0:1-4 mauve on panel bold
@@ -308,25 +308,25 @@
 33:51-51 on panel
 33:52-52 on surface
 33:53-53 yellow on surface bold
-33:54-59 on surface
-33:60-60 on panel
-33:61-61 on surface
-33:62-62 yellow on surface bold
-33:63-70 on surface
-33:71-71 on panel
-33:72-72 on surface
-33:73-73 yellow on surface bold
-33:74-80 on surface
-33:81-81 on panel
-33:82-82 on surface
-33:83-83 yellow on surface bold
-33:84-93 on surface
-33:94-94 on panel
-33:95-95 on surface
-33:96-96 yellow on surface bold
-33:97-102 on surface
-33:103-103 on panel
-33:104-104 on surface
-33:105-105 yellow on surface bold
-33:106-110 on surface
-33:111-119 on panel
+33:54-60 on surface
+33:61-61 on panel
+33:62-62 on surface
+33:63-63 yellow on surface bold
+33:64-71 on surface
+33:72-72 on panel
+33:73-73 on surface
+33:74-74 yellow on surface bold
+33:75-81 on surface
+33:82-82 on panel
+33:83-83 on surface
+33:84-84 yellow on surface bold
+33:85-94 on surface
+33:95-95 on panel
+33:96-96 on surface
+33:97-97 yellow on surface bold
+33:98-103 on surface
+33:104-104 on panel
+33:105-105 on surface
+33:106-106 yellow on surface bold
+33:107-111 on surface
+33:112-119 on panel

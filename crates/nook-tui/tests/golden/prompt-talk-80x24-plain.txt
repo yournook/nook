@@ -21,7 +21,7 @@
   ╰──────────────────────────────────────────────────────────────────────────╯
 
 
-  space keys   enter open   i go on talking   C change   E edit   D drop
+  space keys   enter open   i talk…   C change   E edit   D drop   n new
 --- styles
 0:1-4 bold
 0:6-8 bold
@@ -113,6 +113,7 @@
 23:2-6 bold
 23:15-19 bold
 23:28-28 bold
-23:46-46 bold
-23:57-57 bold
-23:66-66 bold
+23:38-38 bold
+23:49-49 bold
+23:58-58 bold
+23:67-67 bold

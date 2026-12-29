@@ -712,7 +712,7 @@ fn a_terminal_that_reports_ctrl_with_a_digit_goes_to_the_project_with_that_numbe
     terminal.send(b"\x1b[51;5u");
     terminal.wait_for_text(LONG, "Nothing has the number 3.");
     terminal.send(b"\x1b[112;5u");
-    terminal.wait_for_text(LONG, "enter go to the board");
+    terminal.wait_for_text(LONG, "enter board   i lead");
     terminal.send(b"1");
     wait_for_board_of(&terminal, "app");
     leave_and_wait(terminal);
@@ -737,7 +737,7 @@ fn a_terminal_that_does_not_report_ctrl_with_a_digit_keeps_esc_and_goes_with_ctr
     wait_for_board_of(&terminal, "app");
 
     terminal.send(b"\x10");
-    terminal.wait_for_text(LONG, "enter go to the board");
+    terminal.wait_for_text(LONG, "enter board   i lead");
     terminal.send(b"2");
     wait_for_board_of(&terminal, "other");
     leave_and_wait(terminal);

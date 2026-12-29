@@ -31,7 +31,7 @@
                      ││ Replace the hand-written date parser                                                           │
                      │╰────────────────────────────────────────────────────────────────────────────────────────────────╯
   + add a project    │
-  space keys   enter open   s stop   n new   o task
+  space keys   enter open   i talk…   s stop   n new   o task
 --- styles
 0:1-4 bold
 0:6-8 bold
@@ -138,5 +138,6 @@
 33:2-6 bold
 33:15-19 bold
 33:28-28 bold
-33:37-37 bold
-33:45-45 bold
+33:38-38 bold
+33:47-47 bold
+33:55-55 bold

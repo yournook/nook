@@ -21,7 +21,7 @@
  ┃                                                                            ┃
  ┃  space keys   q close   C change   T retry   E add   D drop       j k move ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   C change   T retry   E add   D drop   n new
+  space keys   enter open   i talk…   C change   T retry   E add   D drop
 --- styles
 0:1-4 dim
 0:6-8 dim
@@ -148,12 +148,12 @@
 23:15-19 dim
 23:21-24 dim
 23:28-28 dim
-23:30-35 dim
-23:39-39 dim
-23:41-45 dim
+23:30-34 dim
+23:38-38 dim
+23:40-45 dim
 23:49-49 dim
-23:51-53 dim
-23:57-57 dim
-23:59-62 dim
-23:66-66 dim
-23:68-70 dim
+23:51-55 dim
+23:59-59 dim
+23:61-63 dim
+23:67-67 dim
+23:69-72 dim

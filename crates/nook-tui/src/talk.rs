@@ -22,7 +22,7 @@ use ratatui::crossterm::event::{
     Event, KeyCode, KeyEventKind, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
 };
 use ratatui::layout::Rect;
-use vt100::{MouseProtocolMode, Parser};
+use vt100::{MouseProtocolMode, Parser, Screen};
 
 use crate::action::{Action, allows};
 use crate::app::{App, Bottom, Layout, Link, waits_for_you};
@@ -44,7 +44,7 @@ const WHEEL_ROWS: usize = 3;
 
 /// What the agent writes to the clipboard this soon after the button of the mouse was
 /// released in its screen is what the user has selected there.
-const COPIES_WITHIN: Duration = Duration::from_secs(1);
+pub(crate) const COPIES_WITHIN: Duration = Duration::from_secs(1);
 
 /// What `f` does: what ends, and what follows. The same happens when the agent exits.
 pub(crate) const END: &str = "end talk, run gates";
@@ -54,7 +54,7 @@ pub(crate) const END: &str = "end talk, run gates";
 pub(crate) type Decided = BTreeSet<(TaskId, SystemTime)>;
 
 /// How long to wait before a lost way to the agent is tried again.
-const AGAIN_AFTER: Duration = Duration::from_secs(2);
+pub(crate) const AGAIN_AFTER: Duration = Duration::from_secs(2);
 
 /// How far the session is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -274,22 +274,7 @@ impl Talk {
 
     /// Shows `rows` more rows of what scrolled away from the terminal, or fewer.
     pub(crate) fn scroll_terminal(&mut self, rows: isize) {
-        let screen = self.parser.screen_mut();
-        let at = screen.scrollback().saturating_add_signed(rows);
-        screen.set_scrollback(at);
-    }
-
-    /// Moves the screen: an agent that has the whole screen gets arrows, as from
-    /// other terminals.
-    fn wheel(&mut self, up: bool) -> Option<Vec<u8>> {
-        let screen = self.parser.screen();
-        if screen.alternate_screen() {
-            let code = if up { KeyCode::Up } else { KeyCode::Down };
-            return Some(encode::key(code.into(), screen).repeat(WHEEL_ROWS));
-        }
-        let rows = isize::try_from(WHEEL_ROWS).unwrap_or(1);
-        self.scroll_terminal(if up { rows } else { -rows });
-        None
+        scroll_back(self.parser.screen_mut(), rows);
     }
 
     /// Moves what is shown of `part` down by `rows`, or up.
@@ -315,12 +300,110 @@ impl Talk {
     }
 }
 
-fn empty_terminal() -> Parser<FromAgent> {
+pub(crate) fn empty_terminal() -> Parser<FromAgent> {
     let TerminalSize { rows, cols } = TerminalSize::DEFAULT;
     Parser::new_with_callbacks(rows, cols, SCROLLBACK, FromAgent::default())
 }
 
-fn is_within(since: Option<SystemTime>, time: Duration, now: SystemTime) -> bool {
+/// What an event is for an agent that has the keys.
+pub(crate) enum Typed {
+    /// `ctrl+g`, the only key that is not for the agent.
+    Stop,
+    /// A letter of another script with ctrl. With exact keys, that is `ctrl+g` on a Russian
+    /// keyboard.
+    OtherScript,
+    Bytes {
+        bytes: Vec<u8>,
+        /// Whether they end a message.
+        is_message: bool,
+        is_ctrl_c: bool,
+    },
+    /// Where the mouse is decides.
+    Mouse,
+    Nothing,
+}
+
+impl Typed {
+    /// What is said about it, if `who` has the keys.
+    pub(crate) fn says(&self, who: &str) -> Bottom {
+        match self {
+            Self::OtherScript => Bottom::Wrong(LETTER_HINT.to_owned()),
+            Self::Bytes {
+                is_ctrl_c: true, ..
+            } => Bottom::Message(format!("ctrl+c went to the {who}. ctrl+g stops typing.")),
+            _ => Bottom::Keys,
+        }
+    }
+}
+
+/// What `event` is for an agent with this `screen`.
+pub(crate) fn typed(event: &Event, screen: &Screen) -> Typed {
+    match event {
+        Event::Key(key) if key.kind != KeyEventKind::Release => {
+            if *key == control('g') {
+                return Typed::Stop;
+            }
+            let is_control = key.modifiers.contains(KeyModifiers::CONTROL);
+            if is_control && matches!(key.code, KeyCode::Char(char) if !char.is_ascii()) {
+                return Typed::OtherScript;
+            }
+            Typed::Bytes {
+                bytes: encode::key(*key, screen),
+                is_message: key.code == KeyCode::Enter && key.modifiers.is_empty(),
+                is_ctrl_c: key.code == KeyCode::Char('c') && key.modifiers == KeyModifiers::CONTROL,
+            }
+        }
+        Event::Paste(text) => {
+            let bytes = encode::paste(text, screen);
+            Typed::Bytes {
+                // Each line is sent at once if the agent does not know what a paste is.
+                is_message: !screen.bracketed_paste() && bytes.contains(&b'\r'),
+                bytes,
+                is_ctrl_c: false,
+            }
+        }
+        Event::Mouse(_) => Typed::Mouse,
+        Event::Key(_) | Event::FocusGained | Event::FocusLost | Event::Resize(..) => Typed::Nothing,
+    }
+}
+
+/// Shows `rows` more rows of what scrolled away from a terminal, or fewer.
+pub(crate) fn scroll_back(screen: &mut Screen, rows: isize) {
+    let at = screen.scrollback().saturating_add_signed(rows);
+    screen.set_scrollback(at);
+}
+
+/// Moves the screen of an agent. One that has the whole screen gets arrows, as from other
+/// terminals.
+pub(crate) fn wheel(screen: &mut Screen, up: bool) -> Option<Vec<u8>> {
+    if screen.alternate_screen() {
+        let code = if up { KeyCode::Up } else { KeyCode::Down };
+        return Some(encode::key(code.into(), screen).repeat(WHEEL_ROWS));
+    }
+    let rows = isize::try_from(WHEEL_ROWS).unwrap_or(1);
+    scroll_back(screen, if up { rows } else { -rows });
+    None
+}
+
+/// What `mouse` does over the terminal of an agent, drawn in `area`: the bytes for the agent, or
+/// `None` once the screen was moved.
+pub(crate) fn moused(
+    screen: &mut Screen,
+    mouse: MouseEvent,
+    area: Rect,
+    is_typing: bool,
+) -> Option<Vec<u8>> {
+    let at = (mouse.column - area.x, mouse.row - area.y);
+    let bytes = { is_typing.then(|| encode::mouse(mouse.kind, mouse.modifiers, at, screen)) };
+    let bytes = bytes.flatten().or_else(|| match mouse.kind {
+        MouseEventKind::ScrollUp => wheel(screen, true),
+        MouseEventKind::ScrollDown => wheel(screen, false),
+        _ => None,
+    });
+    bytes.filter(|_| is_typing)
+}
+
+pub(crate) fn is_within(since: Option<SystemTime>, time: Duration, now: SystemTime) -> bool {
     // A clock that was set back does not make it longer.
     since.is_some_and(|since| now.duration_since(since).is_ok_and(|ago| ago < time))
 }
@@ -332,7 +415,7 @@ impl App {
             .as_ref()
             .is_some_and(|talk| talk.phase == Phase::Typing)
             && !self.is_covered()
-            && !matches!(self.bottom, Bottom::Find(_) | Bottom::Command(_))
+            && !self.bottom.asks()
     }
 
     /// Opens the conversation of the current task, or asks the daemon to start one, or
@@ -404,7 +487,8 @@ impl App {
         let is_elsewhere = self.spaces.shown().project != *project
             || self.list_has_keys()
             || self.is_covered()
-            || matches!(self.bottom, Bottom::Find(_) | Bottom::Command(_))
+            || self.lead.is_some()
+            || self.bottom.asks()
             || self.current() != Some(id);
         match result {
             Err(error) => self.tell_about(
@@ -435,6 +519,9 @@ impl App {
         self.spaces.select(Card { space, task: id });
         self.open_details_of(id);
         self.notifier.forget(space, id);
+        if matches!(self.bottom, Bottom::TalkTo(_)) {
+            self.bottom = Bottom::Keys;
+        }
         self.talk = Some(Talk::new(self.next_number(), id, self.clock));
     }
 
@@ -502,46 +589,31 @@ impl App {
     /// Passes `event` to the agent if the user types to it. Returns whether that was
     /// all.
     pub(crate) fn talk_event(&mut self, event: &Event) -> bool {
+        if self.is_typed_to_nobody(event) {
+            return true;
+        }
+        if self.lead.is_some() {
+            return self.lead_event(event);
+        }
         if !self.types_to_the_agent() {
             return false;
         }
         let Some(talk) = &mut self.talk else {
             return false;
         };
-        match event {
-            Event::Key(key) if key.kind != KeyEventKind::Release => {
-                talk.released_at = None;
-                self.bottom = Bottom::Keys;
-                if *key == control('g') {
-                    talk.phase = Phase::Beside;
-                    return true;
-                }
-                let is_control = key.modifiers.contains(KeyModifiers::CONTROL);
-                if is_control && matches!(key.code, KeyCode::Char(char) if !char.is_ascii()) {
-                    // With exact keys, `ctrl+g` on a Russian keyboard is a letter of
-                    // its script.
-                    self.bottom = Bottom::Wrong(LETTER_HINT.to_owned());
-                    return true;
-                }
-                if key.code == KeyCode::Char('c') && key.modifiers == KeyModifiers::CONTROL {
-                    let hint = "ctrl+c went to the agent. ctrl+g stops typing.";
-                    self.bottom = Bottom::Message(hint.to_owned());
-                }
-                let bytes = encode::key(*key, talk.parser.screen());
-                let is_message = key.code == KeyCode::Enter && key.modifiers.is_empty();
-                self.type_bytes(bytes, is_message);
-            }
-            Event::Paste(text) => {
-                talk.released_at = None;
-                self.bottom = Bottom::Keys;
-                let screen = talk.parser.screen();
-                let bytes = encode::paste(text, screen);
-                // Each line is sent at once if the agent does not know what a paste is.
-                let is_message = !screen.bracketed_paste() && bytes.contains(&b'\r');
-                self.type_bytes(bytes, is_message);
-            }
-            Event::Mouse(_) => return false,
-            Event::Key(_) | Event::FocusGained | Event::FocusLost | Event::Resize(..) => {}
+        let typed = match typed(event, talk.parser.screen()) {
+            Typed::Mouse => return false,
+            Typed::Nothing => return true,
+            typed => typed,
+        };
+        talk.released_at = None;
+        self.bottom = typed.says("agent");
+        match typed {
+            Typed::Stop => talk.phase = Phase::Beside,
+            Typed::Bytes {
+                bytes, is_message, ..
+            } => self.type_bytes(bytes, is_message),
+            Typed::OtherScript | Typed::Mouse | Typed::Nothing => {}
         }
         true
     }
@@ -640,6 +712,9 @@ impl App {
 
     /// Takes in what comes from a session.
     pub(crate) fn session(&mut self, update: Update) {
+        if self.lead.is_some() {
+            return self.lead_session(update);
+        }
         let now = self.clock;
         let Some(talk) = &mut self.talk else {
             return;
@@ -689,6 +764,9 @@ impl App {
     /// changes from time to time, until the gates have run. Tries a lost way to the agent again
     /// once the board has its daemon back.
     pub(crate) fn settle_talk(&mut self) {
+        if self.lead.is_some() {
+            return self.settle_lead();
+        }
         let now = self.clock;
         let Some(screen) = self.hits.text(Place::Agent) else {
             return;
@@ -744,13 +822,16 @@ impl App {
 
     /// The wheel over the changes moves them, also while the user types.
     pub(crate) fn scroll_changes(&mut self, rows: isize) {
-        if let Some(talk) = &mut self.talk {
+        if let Some(lead) = &mut self.lead {
+            lead.notes.scroll(rows);
+        } else if let Some(talk) = &mut self.talk {
             talk.scroll(Part::Changes, rows);
         }
     }
 
     /// Gives the changes the keys, also while the user types.
     pub(crate) fn choose_changes(&mut self) {
+        // The notes of a lead have them as soon as they are shown.
         if let Some(talk) = &mut self.talk {
             talk.chosen = Some(Part::Changes);
             if talk.phase == Phase::Typing {
@@ -761,6 +842,9 @@ impl App {
 
     /// Does what `mouse` does over the terminal of the agent, which is drawn in `area`.
     pub(crate) fn terminal_mouse(&mut self, mouse: MouseEvent, area: Rect) {
+        if self.lead.is_some() {
+            return self.lead_mouse(mouse, area);
+        }
         let typing = self.types_to_the_agent();
         let Some(talk) = &mut self.talk else {
             return;
@@ -773,18 +857,7 @@ impl App {
         if is_release && typing && talk.agent_has_the_mouse() {
             talk.released_at = Some(self.clock);
         }
-        let at = (mouse.column - area.x, mouse.row - area.y);
-        let bytes = if typing {
-            encode::mouse(mouse.kind, mouse.modifiers, at, talk.parser.screen())
-        } else {
-            None
-        };
-        let bytes = bytes.or_else(|| match mouse.kind {
-            MouseEventKind::ScrollUp => talk.wheel(true),
-            MouseEventKind::ScrollDown => talk.wheel(false),
-            _ => None,
-        });
-        if let Some(bytes) = bytes.filter(|_| typing) {
+        if let Some(bytes) = moused(talk.parser.screen_mut(), mouse, area, typing) {
             self.type_bytes(bytes, false);
         }
     }

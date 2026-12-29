@@ -21,7 +21,7 @@
  ┃                                                                            ┃
  ┃  ctrl+g stop typing   type /exit end talk, run gates  keys go to the agent ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   i go on talking   s stop   n new   o task
+  space keys   enter open   i talk…   s stop   n new   o task
 --- styles
 0:1-4 dim
 0:6-8 dim
@@ -144,12 +144,10 @@
 23:15-19 dim
 23:21-24 dim
 23:28-28 dim
-23:30-31 dim
-23:33-34 dim
-23:36-42 dim
-23:46-46 dim
-23:48-51 dim
+23:30-34 dim
+23:38-38 dim
+23:40-43 dim
+23:47-47 dim
+23:49-51 dim
 23:55-55 dim
-23:57-59 dim
-23:63-63 dim
-23:65-68 dim
+23:57-60 dim

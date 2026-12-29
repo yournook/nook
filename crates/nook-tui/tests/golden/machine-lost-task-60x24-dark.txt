@@ -21,7 +21,7 @@
  ┃                                                        ┃
  ┃  space keys   q close   a approve   r reject   i talk  ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   a approve   r reject   i talk
+  space keys   enter open   a approve   r reject   i talk…
 --- styles
 0:0-0 on #1c1c2b
 0:1-4 #5b4e74 on #1c1c2b bold
@@ -296,6 +296,6 @@
 23:50-50 on #252536
 23:51-51 #6b635b on #252536 bold
 23:52-52 on #252536
-23:53-56 #5b5e73 on #252536
-23:57-57 on #252536
-23:58-59 on #1c1c2b
+23:53-57 #5b5e73 on #252536
+23:58-58 on #252536
+23:59-59 on #1c1c2b

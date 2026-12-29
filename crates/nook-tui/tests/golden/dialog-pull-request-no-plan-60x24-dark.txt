@@ -21,7 +21,7 @@
 
 
 
-  space keys   enter open   p pull request   i talk
+  space keys   enter open   p pull request   i talk…
 --- styles
 0:0-0 on panel
 0:1-4 mauve on panel bold
@@ -317,5 +317,5 @@
 23:43-43 on panel
 23:44-44 on surface
 23:45-45 yellow on surface bold
-23:46-51 on surface
-23:52-59 on panel
+23:46-52 on surface
+23:53-59 on panel

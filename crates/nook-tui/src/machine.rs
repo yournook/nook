@@ -44,6 +44,11 @@ impl Machine {
         self.name_in(NAME_WIDTH)
     }
 
+    /// The whole name of another machine, as the commands have it.
+    pub(crate) fn host(&self) -> Option<String> {
+        self.0.as_ref().map(Host::to_string)
+    }
+
     /// `here` for this machine, or else what `there` says with the name of the other one.
     fn say(&self, here: &str, there: impl FnOnce(String) -> String) -> String {
         self.name().map_or_else(|| here.to_owned(), there)

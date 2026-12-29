@@ -7,11 +7,11 @@
   │ Gates                  │             group, or renames a group.          │m
   │ Approve, reject, drop  │ D           In the list: removes only the       │h
  W│ Talking to the agent   │             group.                              │
-  │ GitHub                 │                                                 │s
-  │ Issues                 │ ctrl+j/k    The next one, or the one before.    │m
-  │ Agents                 │ ctrl+↑ ↓    The same. On macOS, Mission Control │m
-  │ Keys                   │             and App Exposé take them. Free them │m
- Q│                        │             in System Settings, Keyboard,       │
+  │ Talking to the lead    │                                                 │s
+  │ GitHub                 │ ctrl+j/k    The next one, or the one before.    │m
+  │ Issues                 │ ctrl+↑ ↓    The same. On macOS, Mission Control │m
+  │ Agents                 │             and App Exposé take them. Free them │m
+ Q│ Keys                   │             in System Settings, Keyboard,       │
   │                        │             Keyboard Shortcuts, Mission         │m
  R│                        │             Control. ctrl+j/k always work.      │
   │                        │                                                 │h
@@ -21,7 +21,7 @@
   │  enter read more   esc close   j k  topic                                │
   ╰──────────────────────────────────────────────────────────────────────────╯
 
-  space keys   enter open   a approve   r reject   i talk   c recheck   D drop
+  space keys   enter open   a approve   r reject   i talk…   c recheck
 --- styles
 0:1-4 bold
 0:6-8 bold
@@ -146,5 +146,4 @@
 23:28-28 bold
 23:40-40 bold
 23:51-51 bold
-23:60-60 bold
-23:72-72 bold
+23:61-61 bold

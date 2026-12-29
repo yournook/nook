@@ -86,6 +86,7 @@ fn agree(request: &Request) -> Response {
         Request::ListProjects { dir: None } => Response::Projects(ProjectList {
             projects: vec![listed()],
             groups: vec![all()],
+            leads: Vec::new(),
             place: Place::Elsewhere,
             home: None,
         }),

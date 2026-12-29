@@ -2,26 +2,26 @@
  Queued 1
  ▌! 1   Sort the search results           usage limit · resumes at 11:01     1m
 
+
 ╭─ what you can do here ───────────────────────────────────────────────────╮
 │ task 1                              go                                   │
-│  enter     open                      n         new task                  │
-│  i         talk to the agent         /         find a task               │
-│  t         resume the conversation   :         type a command            │
-│  T         retry in a new one        ?         what it all means         │
-│  E         add to what it is told    v         closed tasks              │
-│  s         keep it from resuming     ctrl+p    projects                  │
-│  c         run the gates again       h         projects too              │
-│  D         drop                      b         hide or show the list     │
-│  o         what was asked            ctrl+j/k  next, previous project    │
-│ move                                 u         usage of your plan        │
-│  j k       card                      q q       leave nook                │
-│  gg G      first, last card                                              │
-│  ctrl+d/u  3 cards down, up                                              │
+│  enter     open                      i         talk to an agent or a l…  │
+│  t         resume the conversation   n         new task                  │
+│  T         retry in a new one        /         find a task               │
+│  E         add to what it is told    :         type a command            │
+│  s         keep it from resuming     ?         what it all means         │
+│  c         run the gates again       v         closed tasks              │
+│  D         drop                      ctrl+p    projects                  │
+│  o         what was asked            h         projects too              │
+│ move                                 b         hide or show the list     │
+│  j k       card                      ctrl+j/k  next, previous project    │
+│  gg G      first, last card          u         usage of your plan        │
+│  ctrl+d/u  3 cards down, up          q q       leave nook                │
 │  0-9       a task by its number                                          │
 │                                                                          │
 │  press a key, or ↑ ↓ and enter    esc  close                             │
 ╰──────────────────────────────────────────────────────────────────────────╯
-  space keys   enter open   i talk   t resume       claude  ! limit until 11:00
+  space keys   enter open   i talk…   t resume      claude  ! limit until 11:00
 --- styles
 0:1-4 bold
 0:6-8 bold
@@ -48,25 +48,21 @@
 2:64-65 dim
 2:67-71 dim
 2:77-78 dim
-4:0-1 bold
-4:3-6 bold
-4:8-10 bold
-4:12-14 bold
-4:16-17 bold
-4:19-22 bold
-4:24-75 bold
-5:0-0 bold
-5:2-5 bold
-5:7-7 bold
-5:38-39 bold
-5:75-75 bold
+5:0-1 bold
+5:3-6 bold
+5:8-10 bold
+5:12-14 bold
+5:16-17 bold
+5:19-22 bold
+5:24-75 bold
 6:0-0 bold
-6:3-7 bold
-6:13-16 bold
-6:39-39 bold
+6:2-5 bold
+6:7-7 bold
+6:38-39 bold
 6:75-75 bold
 7:0-0 bold
-7:3-3 bold
+7:3-7 bold
+7:13-16 bold
 7:39-39 bold
 7:75-75 bold
 8:0-0 bold
@@ -83,7 +79,7 @@
 10:75-75 bold
 11:0-0 bold
 11:3-3 bold
-11:39-44 bold
+11:39-39 bold
 11:75-75 bold
 12:0-0 bold
 12:3-3 bold
@@ -91,14 +87,11 @@
 12:75-75 bold
 13:0-0 bold
 13:3-3 bold
-13:39-39 bold
+13:39-44 bold
 13:75-75 bold
 14:0-0 bold
 14:3-3 bold
-14:39-46 bold
-14:49-53 dim
-14:55-62 dim
-14:64-70 dim
+14:39-39 bold
 14:75-75 bold
 15:0-0 bold
 15:2-5 bold
@@ -108,8 +101,10 @@
 16:3-3 bold
 16:5-5 bold
 16:13-16 dim
-16:39-39 bold
-16:41-41 bold
+16:39-46 bold
+16:49-53 dim
+16:55-62 dim
+16:64-70 dim
 16:75-75 bold
 17:0-0 bold
 17:3-4 bold
@@ -117,6 +112,7 @@
 17:13-18 dim
 17:20-23 dim
 17:25-28 dim
+17:39-39 bold
 17:75-75 bold
 18:0-0 bold
 18:3-10 bold
@@ -124,6 +120,8 @@
 18:15-19 dim
 18:21-25 dim
 18:27-28 dim
+18:39-39 bold
+18:41-41 bold
 18:75-75 bold
 19:0-0 bold
 19:3-5 bold
@@ -151,7 +149,7 @@
 23:2-6 bold
 23:15-19 bold
 23:28-28 bold
-23:37-37 bold
+23:38-38 bold
 23:52-57 dim
 23:60-60 bold
 23:62-66 bold

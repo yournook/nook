@@ -49,6 +49,7 @@ fn name_of(ask: &Ask) -> &'static str {
         (Then::Started { .. }, _) => "Talk",
         (Then::Finished { .. }, _) => "Finish",
         (Then::Changes { .. }, _) => "Changes",
+        (Then::Lead(_), _) => "Lead",
         (Then::Sync(_), _) => "Sync",
         (Then::Tried, Want::Open(_)) => "Open",
         (Then::Tried, Want::Daemon(request)) if matches!(**request, Request::UseAccount(_)) => {
@@ -394,6 +395,37 @@ fn a_click_in_the_closed_tasks_is_for_the_row_that_is_drawn_there() {
         "closed",
         after(many, "vjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjkkk"),
     );
+}
+
+#[test]
+fn a_click_in_the_conversation_with_a_lead_is_for_the_lead_the_notes_or_the_window() {
+    let state = |app: &mut App, size: (u16, u16)| {
+        let mut all = state_of(app, size);
+        all.push(match &mut app.lead {
+            None => "no lead".to_owned(),
+            Some(lead) => {
+                let row = lead.notes.view(30, 5, None).first().map(|row| row.line);
+                let above = lead.parser.screen().scrollback();
+                let notes = lead.shows_notes;
+                format!(
+                    "lead {:?}, notes {notes} from {row:?}, scrolled {above}",
+                    lead.phase
+                )
+            }
+        });
+        all
+    };
+    let of = |wanted: &'static str| {
+        move |size| {
+            let mut screens = lead_screens(Scheme::Plain, size).into_iter();
+            screens.find(|(name, _)| *name == wanted).unwrap().1
+        }
+    };
+    for wanted in ["lead", "lead-beside", "lead-notes"] {
+        map_of(wanted, &SIZES, state, of(wanted));
+    }
+    // Only a name in the last row answers, and every other click takes the question back.
+    map_of("lead-who", &SIZES, state, of("lead-who"));
 }
 
 #[test]

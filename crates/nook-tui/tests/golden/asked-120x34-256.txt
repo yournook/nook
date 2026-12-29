@@ -31,7 +31,7 @@
     ┃  space keys   q close   D drop   t resume   tab next                  j k move  ctrl+d ctrl+u scroll  / find ┃   │
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
   + add a project    │
-  space keys   enter open   p pull request   i talk   D drop   t resume   n new   o task
+  space keys   enter open   p pull request   i talk…   D drop   t resume   n new   o task
 --- styles
 0:0-0 on 234
 0:1-4 60 on 234 bold
@@ -465,17 +465,17 @@
 33:35-41 241
 33:43-43 on 234
 33:45-45 241 bold
-33:47-50 241
-33:52-52 on 234
-33:54-54 241 bold
-33:56-59 241
-33:61-61 on 234
-33:63-63 241 bold
-33:65-70 241
-33:72-72 on 234
-33:74-74 241 bold
-33:76-78 241
-33:80-80 on 234
-33:82-82 241 bold
-33:84-87 241
-33:89-119 on 234
+33:47-51 241
+33:53-53 on 234
+33:55-55 241 bold
+33:57-60 241
+33:62-62 on 234
+33:64-64 241 bold
+33:66-71 241
+33:73-73 on 234
+33:75-75 241 bold
+33:77-79 241
+33:81-81 on 234
+33:83-83 241 bold
+33:85-88 241
+33:90-119 on 234

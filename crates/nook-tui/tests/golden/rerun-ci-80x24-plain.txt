@@ -21,7 +21,7 @@
 
 
 
-  space keys   enter open   f fix   c run CI again   i talk   X close PR
+  space keys   enter open   f fix   c run CI again   i talk…   X close PR
 --- styles
 0:1-4 bold
 0:6-8 bold
@@ -116,4 +116,4 @@
 23:28-28 bold
 23:36-36 bold
 23:53-53 bold
-23:62-62 bold
+23:63-63 bold

@@ -12,12 +12,12 @@
        ?2  ▸1  ✓1    │                   │ the agent works │ │ every check passed, bu… │ │ every check passed         │
                      │                   ╰─────────────────╯ ╰ ✓agent ✗gates ?you ·PR ─╯ ╰ ✓agent ✓gates -you ·PR ────╯
   2  website         │
-     ✓1              │                   ╭─ ⠋ 20 ───── 8m ─╮ ╭─ ? 14 ─ #55 ─────── 1h ─╮
-╭─ what you can do here ───────────────────────────────────────────────────╮ when the… │
-│ projects                            go                                   │ged nothi… │
-│  enter     go to the board           u         usage of your plan        │ ?you ·PR ─╯
-│  esc       back to the project fro…  ?         what it all means         │
-│  b         hide the list             q q       leave nook                │────── 2h ─╮
+╭─ what you can do here ───────────────────────────────────────────────────╮────── 1h ─╮
+│ projects                            go                                   │ when the… │
+│  enter     go to the board           u         usage of your plan        │ged nothi… │
+│  esc       back to the project fro…  ?         what it all means         │ ?you ·PR ─╯
+│  i         talk to its lead          q q       leave nook                │
+│  b         hide the list                                                 │────── 2h ─╮
 │  n         add a project                                                 │ts never … │
 │  e         its name and its group                                        │assed, bu… │
 │  s         stop it                                                       │ ?you ·PR ─╯
@@ -31,7 +31,7 @@
 │                                                                          │An attacker can try passwords as fast as…  │
 │  press a key, or ↑ ↓ and enter    esc  close                             │───────────────────────────────────────────╯
 ╰──────────────────────────────────────────────────────────────────────────╯
-  enter go to the board   n add   e edit   s stop   D remove   esc back   b hide
+  enter board   i lead   n add   e edit   s stop   D remove   esc back   b hide
 --- styles
 0:1-4 bold
 0:6-8 bold
@@ -243,57 +243,48 @@
 12:114-118 dim
 13:2-2 dim
 13:21-21 bold
-14:21-21 bold
-14:41-42 dim
-14:44-44 dim
-14:46-47 dim
-14:49-53 dim
-14:55-56 dim
-14:58-59 dim
-14:61-62 dim
-14:64-64 dim
-14:66-67 dim
-14:69-69 dim
-14:71-73 dim
-14:75-81 dim
+14:0-1 bold
+14:3-6 bold
+14:8-10 bold
+14:12-14 bold
+14:16-17 bold
+14:19-22 bold
+14:24-75 bold
+14:76-81 dim
 14:83-84 dim
 14:86-87 dim
-15:0-1 bold
-15:3-6 bold
-15:8-10 bold
-15:12-14 bold
-15:16-17 bold
-15:19-22 bold
-15:24-75 bold
+15:0-0 bold
+15:2-9 bold
+15:38-39 bold
+15:75-75 bold
 15:77-80 dim
 15:82-85 dim
 15:87-87 dim
 16:0-0 bold
-16:2-9 bold
-16:38-39 bold
+16:3-7 bold
+16:13-14 bold
+16:16-17 bold
+16:19-21 bold
+16:23-27 bold
+16:39-39 bold
 16:75-75 bold
 16:76-78 dim
 16:80-85 dim
 16:87-87 dim
 17:0-0 bold
-17:3-7 bold
-17:13-14 bold
-17:16-17 bold
-17:19-21 bold
-17:23-27 bold
+17:3-5 bold
 17:39-39 bold
 17:75-75 bold
 17:77-80 dim
 17:82-84 dim
 17:86-87 dim
 18:0-0 bold
-18:3-5 bold
+18:3-3 bold
 18:39-39 bold
+18:41-41 bold
 18:75-75 bold
 19:0-0 bold
 19:3-3 bold
-19:39-39 bold
-19:41-41 bold
 19:75-75 bold
 19:76-81 dim
 19:83-84 dim
@@ -388,9 +379,10 @@
 31:76-119 dim
 32:0-75 bold
 33:2-6 bold
-33:26-26 bold
-33:34-34 bold
-33:43-43 bold
-33:52-52 bold
-33:63-65 bold
-33:74-74 bold
+33:16-16 bold
+33:25-25 bold
+33:33-33 bold
+33:42-42 bold
+33:51-51 bold
+33:62-64 bold
+33:73-73 bold

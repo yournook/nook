@@ -311,6 +311,7 @@ fn list(names: &[&str]) -> Response {
     Response::Projects(ProjectList {
         projects: listed.collect(),
         groups: Vec::new(),
+        leads: Vec::new(),
         place: Place::Elsewhere,
         home: None,
     })

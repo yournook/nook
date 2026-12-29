@@ -7,11 +7,11 @@
   │ Gates                  │ q esc       Goes one step back.                 │m
   │ Approve, reject, drop  │ ctrl+c x2   Leaves nook. On the board, q q too. │h
  W│ Talking to the agent   │                                                 │
-  │ GitHub                 │ h j k l     Move, like the arrows.              │s
-  │ Issues                 │ gg G        Go to the first, and to the last.   │m
-  │ Agents                 │ ctrl+d/u    Moves further down, or up.          │m
-  │ Keys                   │ 0-9         On the board: 1 8 goes to task 18.  │m
- Q│                        │ / n N       Finds. Then goes on, or back.       │
+  │ Talking to the lead    │ h j k l     Move, like the arrows.              │s
+  │ GitHub                 │ gg G        Go to the first, and to the last.   │m
+  │ Issues                 │ ctrl+d/u    Moves further down, or up.          │m
+  │ Agents                 │ 0-9         On the board: 1 8 goes to task 18.  │m
+ Q│ Keys                   │ / n N       Finds. Then goes on, or back.       │
   │                        │ :           Takes a command, such as :new.      │m
  R│                        │ ✕           Closes. You can click the rest too. │
   │                        │                                                 │h
@@ -21,7 +21,7 @@
   │  enter read more   esc close   j k  topic                                │
   ╰──────────────────────────────────────────────────────────────────────────╯
 
-  space keys   enter open   a approve   r reject   i talk   c recheck   D drop
+  space keys   enter open   a approve   r reject   i talk…   c recheck
 --- styles
 0:1-4 bold
 0:6-8 bold
@@ -99,13 +99,13 @@
 11:77-77 bold
 11:78-78 dim
 12:2-2 bold
-12:4-7 bold
 12:27-27 dim
 12:29-31 bold
 12:77-77 bold
 12:78-78 dim
 13:1-1 bold | dim
 13:2-2 bold
+13:4-7 bold
 13:27-27 dim
 13:29-29 bold
 13:31-31 bold
@@ -155,5 +155,4 @@
 23:28-28 bold
 23:40-40 bold
 23:51-51 bold
-23:60-60 bold
-23:72-72 bold
+23:61-61 bold

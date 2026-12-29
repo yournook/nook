@@ -21,6 +21,7 @@ use crate::agree::AboutSync;
 use crate::behind::AboutBehind;
 use crate::daemon::Access;
 use crate::form::Purpose;
+use crate::lead_talk::AboutLead;
 use crate::project_form::{Change, Changed};
 
 /// What the UI wants, and what it does with the answer.
@@ -76,6 +77,8 @@ pub(crate) enum Then {
     Finished { talk: u64 },
     /// What the agent of a conversation has changed.
     Changes { talk: u64 },
+    /// Something about the lead of a project or a group.
+    Lead(AboutLead),
     /// Something about the sync with the issues of GitHub.
     Sync(AboutSync),
     /// Nothing but what went wrong, which is said at the bottom.

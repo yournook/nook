@@ -37,7 +37,7 @@
                      ││ issue #52  Add rate limiting to the login endpoint  An attacker can try passwords as fast as the server answers.                       │
                      │╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
   + add a project    │ shop is not in nook. ctrl+p and then n adds it.
-  space keys   enter open   a approve   r reject   i talk   c recheck   D drop   t resume   n new   o task
+  space keys   enter open   a approve   r reject   i talk…   c recheck   D drop   t resume   n new   o task
 --- styles
 0:0-0 on panel
 0:1-4 mauve on panel bold
@@ -587,25 +587,25 @@
 39:49-49 on panel
 39:50-50 on surface
 39:51-51 yellow on surface bold
-39:52-57 on surface
-39:58-58 on panel
-39:59-59 on surface
-39:60-60 yellow on surface bold
-39:61-69 on surface
-39:70-70 on panel
-39:71-71 on surface
-39:72-72 yellow on surface bold
-39:73-78 on surface
-39:79-79 on panel
-39:80-80 on surface
-39:81-81 yellow on surface bold
-39:82-89 on surface
-39:90-90 on panel
-39:91-91 on surface
-39:92-92 yellow on surface bold
-39:93-97 on surface
-39:98-98 on panel
-39:99-99 on surface
-39:100-100 yellow on surface bold
-39:101-106 on surface
-39:107-159 on panel
+39:52-58 on surface
+39:59-59 on panel
+39:60-60 on surface
+39:61-61 yellow on surface bold
+39:62-70 on surface
+39:71-71 on panel
+39:72-72 on surface
+39:73-73 yellow on surface bold
+39:74-79 on surface
+39:80-80 on panel
+39:81-81 on surface
+39:82-82 yellow on surface bold
+39:83-90 on surface
+39:91-91 on panel
+39:92-92 on surface
+39:93-93 yellow on surface bold
+39:94-98 on surface
+39:99-99 on panel
+39:100-100 on surface
+39:101-101 yellow on surface bold
+39:102-107 on surface
+39:108-159 on panel

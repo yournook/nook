@@ -44,6 +44,7 @@ Each feature has a page of its own:
 - [Conflicts between tasks](terminal-ui/conflicts.md): how you hear of them while the agents still work
 - [Tasks from an issue](terminal-ui/issues.md): start a task from an issue on GitHub
 - [Talking with the agent](terminal-ui/talking.md): conversations, their keys, and the changes beside them
+- [Talking with the lead](terminal-ui/lead.md): the agent of a project or a group that belongs to no task, its marks in the list, and its keys
 - [Pull requests](terminal-ui/pull-requests.md): how they are opened, followed, merged, and closed
 - [Closed pull requests](terminal-ui/closed-pull-requests.md): what drops the task of one that was closed without a merge, and what has it done again
 - [Run the checks on GitHub again](terminal-ui/rerun-ci.md): checks that failed or were cut off, without the agent
@@ -60,7 +61,7 @@ Each feature has a page of its own:
 
 ## Help
 
-`?` explains the columns, the marks, the gates, and everything else that has a name on the screen, in eleven topics. It opens at the topic that fits the screen, and a click on `? help` in the first row, or on `?` in the top line of a task, does the same.
+`?` explains the columns, the marks, the gates, and everything else that has a name on the screen, in twelve topics. It opens at the topic that fits the screen, and a click on `? help` in the first row, or on `?` in the top line of a task, does the same.
 
 | Key | What it does |
 |---|---|
@@ -72,7 +73,7 @@ A click on `✕` or outside closes it too. The screen behind it is as it was. In
 
 ## Commands
 
-`:` takes the name of an action and opens the same dialog as its key: `new`, `approve`, `reject`, `stop`, `change`, `prompt`, `fix`, `rerun-ci`, `resume`, `no-resume`, `retry`, `recheck`, `update`, `pr`, `merge`, `close-pr`, or `drop`. `:talk` does the same as `i`, `:issue` the same as `I`, `:behind` the same as `B`, `:closed` the same as `v`, and `:help` the same as `?`. An action is always about the chosen task.
+`:` takes the name of an action and opens the same dialog as its key: `new`, `approve`, `reject`, `stop`, `change`, `prompt`, `fix`, `rerun-ci`, `resume`, `no-resume`, `retry`, `recheck`, `update`, `pr`, `merge`, `close-pr`, or `drop`. `:talk` talks to the agent of the chosen task, as `i` `t` on the board does. `:issue` does the same as `I`, `:behind` the same as `B`, `:closed` the same as `v`, and `:help` the same as `?`. An action is always about the chosen task.
 
 - Text after `new`, `approve`, `prompt`, `resume`, `retry`, and `drop` is put into the dialog: `:new Fix the login`.
 - `:reject <reason>` rejects the task at once, and `:close-pr <reason>` closes its pull request at once. If another task was chosen while you typed, nothing happens.
@@ -107,7 +108,7 @@ The fields for finding and for a command have one line, and so have the note of 
 
 ## Keys outside a text field
 
-`space` lists the keys of the screen that you see. They are also in the tables about [the board](terminal-ui/board.md#the-keys-of-the-board), [the projects](terminal-ui/projects.md), [the details](terminal-ui/details.md), [the closed tasks](terminal-ui/closed-tasks.md), [the actions](terminal-ui/actions.md), and [the conversation](terminal-ui/talking.md#the-keys).
+`space` lists the keys of the screen that you see. They are also in the tables about [the board](terminal-ui/board.md#the-keys-of-the-board), [the projects](terminal-ui/projects.md), [the details](terminal-ui/details.md), [the closed tasks](terminal-ui/closed-tasks.md), [the actions](terminal-ui/actions.md), [the conversation](terminal-ui/talking.md#the-keys), and [that with a lead](terminal-ui/lead.md#the-conversation).
 
 The keys are English letters. Full-width letters and the full-width space work too, so you do not have to turn off an input method that types them. For a letter of another script, a message asks you to switch.
 

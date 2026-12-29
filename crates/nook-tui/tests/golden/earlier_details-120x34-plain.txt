@@ -31,7 +31,7 @@
     ┃  space keys   q close   D drop   t resume                             j k move  ctrl+d ctrl+u scroll  / find ┃   │
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
   + add a project    │
-  space keys   enter open   i talk   U update   p pull request   D drop   t resume   n new   o task
+  space keys   enter open   i talk…   U update   p pull request   D drop   t resume   n new   o task
 --- styles
 0:1-4 dim
 0:6-8 dim
@@ -271,17 +271,17 @@
 33:15-19 dim
 33:21-24 dim
 33:28-28 dim
-33:30-33 dim
-33:37-37 dim
-33:39-44 dim
-33:48-48 dim
-33:50-53 dim
-33:55-61 dim
-33:65-65 dim
-33:67-70 dim
-33:74-74 dim
-33:76-81 dim
-33:85-85 dim
-33:87-89 dim
-33:93-93 dim
-33:95-98 dim
+33:30-34 dim
+33:38-38 dim
+33:40-45 dim
+33:49-49 dim
+33:51-54 dim
+33:56-62 dim
+33:66-66 dim
+33:68-71 dim
+33:75-75 dim
+33:77-82 dim
+33:86-86 dim
+33:88-90 dim
+33:94-94 dim
+33:96-99 dim

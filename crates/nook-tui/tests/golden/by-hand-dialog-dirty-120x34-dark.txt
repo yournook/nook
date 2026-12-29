@@ -31,7 +31,7 @@
                      ││ Task number 12 with a second line                                                              │
                      │╰────────────────────────────────────────────────────────────────────────────────────────────────╯
   + add a project    │
-  space keys   enter open   i talk   t resume   T retry   c recheck   D drop   n new   o task
+  space keys   enter open   i talk…   t resume   T retry   c recheck   D drop   n new   o task
 --- styles
 0:0-0 on panel
 0:1-4 mauve on panel bold
@@ -373,29 +373,29 @@
 33:26-26 on panel
 33:27-27 on surface
 33:28-28 yellow on surface bold
-33:29-34 on surface
-33:35-35 on panel
-33:36-36 on surface
-33:37-37 yellow on surface bold
-33:38-45 on surface
-33:46-46 on panel
-33:47-47 on surface
-33:48-48 yellow on surface bold
-33:49-55 on surface
-33:56-56 on panel
-33:57-57 on surface
-33:58-58 yellow on surface bold
-33:59-67 on surface
-33:68-68 on panel
-33:69-69 on surface
-33:70-70 yellow on surface bold
-33:71-76 on surface
-33:77-77 on panel
-33:78-78 on surface
-33:79-79 yellow on surface bold
-33:80-84 on surface
-33:85-85 on panel
-33:86-86 on surface
-33:87-87 yellow on surface bold
-33:88-93 on surface
-33:94-119 on panel
+33:29-35 on surface
+33:36-36 on panel
+33:37-37 on surface
+33:38-38 yellow on surface bold
+33:39-46 on surface
+33:47-47 on panel
+33:48-48 on surface
+33:49-49 yellow on surface bold
+33:50-56 on surface
+33:57-57 on panel
+33:58-58 on surface
+33:59-59 yellow on surface bold
+33:60-68 on surface
+33:69-69 on panel
+33:70-70 on surface
+33:71-71 yellow on surface bold
+33:72-77 on surface
+33:78-78 on panel
+33:79-79 on surface
+33:80-80 yellow on surface bold
+33:81-85 on surface
+33:86-86 on panel
+33:87-87 on surface
+33:88-88 yellow on surface bold
+33:89-94 on surface
+33:95-119 on panel

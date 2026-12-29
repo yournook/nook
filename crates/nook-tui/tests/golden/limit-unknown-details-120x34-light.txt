@@ -31,7 +31,7 @@
     ┃  space keys   q close   c recheck   D drop                            j k move  ctrl+d ctrl+u scroll  / find ┃   │
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
   + add a project    │
-  space keys   enter open   i talk   t resume   T retry   c recheck   D drop   n new   o task
+  space keys   enter open   i talk…   t resume   T retry   c recheck   D drop   n new   o task
 --- styles
 0:0-0 on #eceef3
 0:1-4 #c6adea on #eceef3 bold
@@ -338,42 +338,42 @@
 33:27-27 on #e3e5ec
 33:28-28 #cdbc9f on #e3e5ec bold
 33:29-29 on #e3e5ec
-33:30-33 #b0b3be on #e3e5ec
-33:34-34 on #e3e5ec
-33:35-35 on #eceef3
-33:36-36 on #e3e5ec
-33:37-37 #cdbc9f on #e3e5ec bold
-33:38-38 on #e3e5ec
-33:39-44 #b0b3be on #e3e5ec
-33:45-45 on #e3e5ec
-33:46-46 on #eceef3
-33:47-47 on #e3e5ec
-33:48-48 #cdbc9f on #e3e5ec bold
-33:49-49 on #e3e5ec
-33:50-54 #b0b3be on #e3e5ec
-33:55-55 on #e3e5ec
-33:56-56 on #eceef3
-33:57-57 on #e3e5ec
-33:58-58 #cdbc9f on #e3e5ec bold
-33:59-59 on #e3e5ec
-33:60-66 #b0b3be on #e3e5ec
-33:67-67 on #e3e5ec
-33:68-68 on #eceef3
-33:69-69 on #e3e5ec
-33:70-70 #cdbc9f on #e3e5ec bold
-33:71-71 on #e3e5ec
-33:72-75 #b0b3be on #e3e5ec
-33:76-76 on #e3e5ec
-33:77-77 on #eceef3
-33:78-78 on #e3e5ec
-33:79-79 #cdbc9f on #e3e5ec bold
-33:80-80 on #e3e5ec
-33:81-83 #b0b3be on #e3e5ec
-33:84-84 on #e3e5ec
-33:85-85 on #eceef3
-33:86-86 on #e3e5ec
-33:87-87 #cdbc9f on #e3e5ec bold
-33:88-88 on #e3e5ec
-33:89-92 #b0b3be on #e3e5ec
-33:93-93 on #e3e5ec
-33:94-119 on #eceef3
+33:30-34 #b0b3be on #e3e5ec
+33:35-35 on #e3e5ec
+33:36-36 on #eceef3
+33:37-37 on #e3e5ec
+33:38-38 #cdbc9f on #e3e5ec bold
+33:39-39 on #e3e5ec
+33:40-45 #b0b3be on #e3e5ec
+33:46-46 on #e3e5ec
+33:47-47 on #eceef3
+33:48-48 on #e3e5ec
+33:49-49 #cdbc9f on #e3e5ec bold
+33:50-50 on #e3e5ec
+33:51-55 #b0b3be on #e3e5ec
+33:56-56 on #e3e5ec
+33:57-57 on #eceef3
+33:58-58 on #e3e5ec
+33:59-59 #cdbc9f on #e3e5ec bold
+33:60-60 on #e3e5ec
+33:61-67 #b0b3be on #e3e5ec
+33:68-68 on #e3e5ec
+33:69-69 on #eceef3
+33:70-70 on #e3e5ec
+33:71-71 #cdbc9f on #e3e5ec bold
+33:72-72 on #e3e5ec
+33:73-76 #b0b3be on #e3e5ec
+33:77-77 on #e3e5ec
+33:78-78 on #eceef3
+33:79-79 on #e3e5ec
+33:80-80 #cdbc9f on #e3e5ec bold
+33:81-81 on #e3e5ec
+33:82-84 #b0b3be on #e3e5ec
+33:85-85 on #e3e5ec
+33:86-86 on #eceef3
+33:87-87 on #e3e5ec
+33:88-88 #cdbc9f on #e3e5ec bold
+33:89-89 on #e3e5ec
+33:90-93 #b0b3be on #e3e5ec
+33:94-94 on #e3e5ec
+33:95-119 on #eceef3

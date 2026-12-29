@@ -3,11 +3,12 @@
 //! What starts, ends, or looks after a lead holds its [`Seat::alone`] meanwhile, which can take long.
 //! The locks of this file are held only for a moment, so no lead waits for another one.
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::thread::JoinHandle;
 use std::time::Duration;
 
-use tokio::sync::OwnedMutexGuard;
+use tokio::sync::{OwnedMutexGuard, watch};
 use tokio::task::JoinSet;
 
 use super::decide::InTurn;
@@ -85,6 +86,9 @@ struct State {
     is_closed: bool,
     idle_limit: Duration,
     message_limit: Duration,
+    changed: watch::Sender<()>,
+    /// Those that wait for the repository of a project that did not answer in time.
+    hanging: HashMap<ProjectName, JoinHandle<()>>,
 }
 
 impl Default for Leads {
@@ -95,6 +99,8 @@ impl Default for Leads {
             is_closed: false,
             idle_limit: IDLE_LIMIT,
             message_limit: MESSAGE_LIMIT,
+            changed: watch::Sender::new(()),
+            hanging: HashMap::new(),
         }))
     }
 }
@@ -118,6 +124,36 @@ impl Leads {
             let program = seat.program().filter(|it| it.secret == secret)?;
             Some((lead.clone(), Arc::clone(seat), program))
         })
+    }
+
+    /// The programs that run, each with its lead.
+    pub(crate) fn programs(&self) -> BTreeMap<LeadKey, Arc<Program>> {
+        let state = lock(&self.0);
+        let programs =
+            { state.seats.iter() }.filter_map(|(lead, seat)| Some((lead.clone(), seat.program()?)));
+        programs.collect()
+    }
+
+    /// Hears each time that a program has started or is over, or that a conversation was cleared.
+    pub(crate) fn follow(&self) -> watch::Receiver<()> {
+        lock(&self.0).changed.subscribe()
+    }
+
+    /// Tells that to everybody who follows it.
+    pub(crate) fn tell(&self) {
+        lock(&self.0).changed.send_replace(());
+    }
+
+    /// Takes in that `reader` waits for the repository of `project`, which does not answer.
+    pub(crate) fn note_hang(&self, project: ProjectName, reader: JoinHandle<()>) {
+        lock(&self.0).hanging.insert(project, reader);
+    }
+
+    /// Whether that one still waits, so that another one would only wait too.
+    pub(crate) fn hangs(&self, project: &ProjectName) -> bool {
+        let state = lock(&self.0);
+        let reader = state.hanging.get(project);
+        reader.is_some_and(|reader| !reader.is_finished())
     }
 
     /// Lets `runner` run until it ends, or the daemon does.

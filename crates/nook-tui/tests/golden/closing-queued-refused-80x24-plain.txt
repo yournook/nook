@@ -21,7 +21,7 @@
  ┃                                                                            ┃
  ┃  space keys   q close   C change   E edit   D drop   O GitHub     j k move ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   C change   E edit   D drop   n new   o task
+  space keys   enter open   i talk…   C change   E edit   D drop   n new
 --- styles
 0:1-4 dim
 0:6-8 dim
@@ -167,12 +167,12 @@
 23:15-19 dim
 23:21-24 dim
 23:28-28 dim
-23:30-35 dim
-23:39-39 dim
-23:41-44 dim
-23:48-48 dim
-23:50-53 dim
-23:57-57 dim
-23:59-61 dim
-23:65-65 dim
-23:67-70 dim
+23:30-34 dim
+23:38-38 dim
+23:40-45 dim
+23:49-49 dim
+23:51-54 dim
+23:58-58 dim
+23:60-63 dim
+23:67-67 dim
+23:69-71 dim

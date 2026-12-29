@@ -21,7 +21,7 @@
   │  enter retry   esc cancel   ctrl+j new line  tab next                    │
   ╰──────────────────────────────────────────────────────────────────────────╯
 
-  space keys   enter open   i talk   t resume       claude  ! limit until 11:00
+  space keys   enter open   i talk…   t resume      claude  ! limit until 11:00
 --- styles
 0:1-4 bold
 0:6-8 bold
@@ -124,7 +124,7 @@
 23:2-6 bold
 23:15-19 bold
 23:28-28 bold
-23:37-37 bold
+23:38-38 bold
 23:52-57 dim
 23:60-60 bold
 23:62-66 bold

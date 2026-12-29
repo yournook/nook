@@ -21,7 +21,7 @@
  ┃                                                                            ┃
  ┃  space keys   q close   m merge   i talk   X close PR   D drop   t resume  ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   m merge   i talk   X close PR   D drop   t resume
+  space keys   enter open   m merge   i talk…   X close PR   D drop   t resume
 --- styles
 0:0-0 on 234
 0:1-4 60 on 234 bold
@@ -280,15 +280,15 @@
 23:30-34 241
 23:36-36 on 234
 23:38-38 241 bold
-23:40-43 241
-23:45-45 on 234
-23:47-47 241 bold
-23:49-53 241
-23:55-56 241
-23:58-58 on 234
-23:60-60 241 bold
-23:62-65 241
-23:67-67 on 234
-23:69-69 241 bold
-23:71-76 241
-23:78-79 on 234
+23:40-44 241
+23:46-46 on 234
+23:48-48 241 bold
+23:50-54 241
+23:56-57 241
+23:59-59 on 234
+23:61-61 241 bold
+23:63-66 241
+23:68-68 on 234
+23:70-70 241 bold
+23:72-77 241
+23:79-79 on 234

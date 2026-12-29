@@ -21,7 +21,7 @@
 
 
 
-  space keys   enter open   i talk   t resume       claude  ! limit until 11:00
+  space keys   enter open   i talk…   t resume      claude  ! limit until 11:00
 --- styles
 0:0-0 on panel
 0:1-4 mauve on panel bold
@@ -76,12 +76,12 @@
 23:26-26 on panel
 23:27-27 on surface
 23:28-28 yellow on surface bold
-23:29-34 on surface
-23:35-35 on panel
-23:36-36 on surface
-23:37-37 yellow on surface bold
-23:38-45 on surface
-23:46-51 on panel
+23:29-35 on surface
+23:36-36 on panel
+23:37-37 on surface
+23:38-38 yellow on surface bold
+23:39-46 on surface
+23:47-51 on panel
 23:52-57 dim on panel
 23:58-59 on panel
 23:60-60 yellow on panel bold

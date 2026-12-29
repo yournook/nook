@@ -21,7 +21,7 @@ bbbbbbbbbbbbbbbbbbbbbbcccccccccccccccccccccccccccccccccccccc
 bbbbbbbbbbbbbbbbbbbbbbcccccccccccccccccccccccccccccccccccccc
 bbbbbbbbbbbbbbbbbbbbbbcccccccccccccccccccccccccccccccccccccc
 hhhhhhhhhhhhhhhhhhhhhbaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-aaaaaaaaaaaaaaaaaaaaaaaaaiiiiiiiajjjjjjjjajjjjjjjjaaaaaaaaaa
+aaaaaaaaaaaaaaaiiiiiiiiajjjjjjjakkkkkkkkakkkkkkkkaaaaaaaaaaa
 
 a click: projects have keys: false
   wheel: 
@@ -39,7 +39,9 @@ g click: board docs; chosen None; projects have keys: false
   wheel: board api; chosen Some(TaskId(1))
 h click: project form true; asks for ["Repositories"]
   wheel: board api; chosen Some(TaskId(1))
-i click: project form true; asks for ["Repositories"]
+i click: asks for ["Lead"]
   wheel: 
-j click: project form true
+j click: project form true; asks for ["Repositories"]
+  wheel: 
+k click: project form true
   wheel: 

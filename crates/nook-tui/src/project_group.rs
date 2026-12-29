@@ -555,6 +555,7 @@ impl App {
         if before.is_some_and(|before| !self.spaces.has(before)) {
             self.choosing = (!self.spaces.is_empty()).then(|| self.spaces.shown_entry());
         }
+        self.fit_lead();
         gone
     }
 
@@ -565,6 +566,7 @@ impl App {
             let shown = self.spaces.shown();
             (shown.project.clone(), shown.label.clone())
         };
+        self.leads.clone_from(&list.leads);
         let had_projects = !self.spaces.is_empty();
         let listed = list.projects.iter();
         let projects: Vec<_> = { listed }

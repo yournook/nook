@@ -21,7 +21,7 @@
  ┃                                                                            ┃
  ┃  space keys   q close   i talk   m no merge   X close PR   D drop          ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   i talk   X close PR   D drop   t resume   n new
+  space keys   enter open   i talk…   X close PR   D drop   t resume   n new
 --- styles
 0:1-4 dim
 0:6-8 dim
@@ -166,13 +166,13 @@
 23:15-19 dim
 23:21-24 dim
 23:28-28 dim
-23:30-33 dim
-23:37-37 dim
-23:39-43 dim
-23:45-46 dim
-23:50-50 dim
-23:52-55 dim
-23:59-59 dim
-23:61-66 dim
-23:70-70 dim
-23:72-74 dim
+23:30-34 dim
+23:38-38 dim
+23:40-44 dim
+23:46-47 dim
+23:51-51 dim
+23:53-56 dim
+23:60-60 dim
+23:62-67 dim
+23:71-71 dim
+23:73-75 dim

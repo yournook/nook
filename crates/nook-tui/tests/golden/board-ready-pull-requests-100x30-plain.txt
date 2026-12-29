@@ -27,7 +27,7 @@
 │ Rework the settings page                                                                         │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 
-  space keys   enter open   s stop   X close PR   n new   o task
+  space keys   enter open   i talk…   s stop   X close PR   n new   o task
 --- styles
 0:1-4 bold
 0:6-8 bold
@@ -146,6 +146,7 @@
 29:2-6 bold
 29:15-19 bold
 29:28-28 bold
-29:37-37 bold
-29:50-50 bold
-29:58-58 bold
+29:38-38 bold
+29:47-47 bold
+29:60-60 bold
+29:68-68 bold

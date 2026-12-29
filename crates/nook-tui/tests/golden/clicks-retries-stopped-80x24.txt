@@ -21,7 +21,7 @@ wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww
 ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
 ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
 ................................................................................
-.xxxxxxxxxxxx.yyyyyyyyyyyy.zzzzzzzzzzz.AAAAAAAAAA.BBBBBBBB.CCCCCCCCCCC.DDDDDDDD.
+.xxxxxxxxxxxx.yyyyyyyyyyyy.zzzzzzzzzzz.AAAAAAAAAA.BBBBBBBBB.CCCCCCCCCCC.........
 
 a click: projects have keys: true
   wheel: 
@@ -77,9 +77,7 @@ z click: form Some(Act(Approve, TaskId(18)))
   wheel: 
 A click: form Some(Act(Reject, TaskId(18)))
   wheel: 
-B click: bottom Message("Starting a conversation about task 18."); asks for ["Talk"]
+B click: bottom TalkTo(TalkTo { card: Some(Card { space: 1, task: TaskId(18) }), project: Some(ProjectName("app")), group: None })
   wheel: 
 C click: form Some(Act(Recheck, TaskId(18)))
-  wheel: 
-D click: form Some(Act(Drop, TaskId(18)))
   wheel: 

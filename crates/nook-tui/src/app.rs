@@ -10,7 +10,7 @@ use nook_core::account::AccountList;
 use nook_core::config::Kind;
 use nook_core::event::Event;
 use nook_core::project::ProjectName;
-use nook_core::protocol::{Response, TaskActivity};
+use nook_core::protocol::{LeadMark, Response, TaskActivity};
 use nook_core::subscription::LiveTasks;
 use nook_core::task::{NotClosed, Task, TaskId, TaskState};
 use nook_core::ui_settings::{InUse, Said, Setting};
@@ -29,6 +29,7 @@ use crate::field::Field;
 use crate::form::Form;
 use crate::help::Topic;
 use crate::last::Last;
+use crate::lead_talk::LeadTalk;
 use crate::machine::Machine;
 use crate::motion::Motion;
 use crate::new_project::NewProject;
@@ -44,6 +45,7 @@ use crate::session::Command;
 use crate::sign_in::SignIn;
 use crate::space::{Spaces, ToFollow};
 use crate::talk::Talk;
+use crate::talk_to::TalkTo;
 use crate::terminal::Keyboard;
 use crate::text::fold;
 use crate::theme::{Hue, Theme};
@@ -267,6 +269,8 @@ pub(crate) enum Bottom {
     Find(Field),
     /// The field for a command.
     Command(Field),
+    /// The question who `i` talks to, which one more key answers.
+    TalkTo(TalkTo),
 }
 
 /// How the tasks are laid out.
@@ -310,7 +314,15 @@ pub(crate) struct App {
     /// The conversation that is open in place of the details of its task, which are
     /// behind it.
     pub(crate) talk: Option<Talk>,
-    /// What has to be done to the terminal of the agent, until it is done.
+    /// The conversation with a lead that is open over the board or over the list of projects,
+    /// never together with [`Self::talk`]. It is boxed, so that the state of the UI stays small.
+    pub(crate) lead: Option<Box<LeadTalk>>,
+    /// When the lead that the user typed to was gone, or when they typed last to one that is not
+    /// there.
+    pub(crate) unheard: Option<SystemTime>,
+    /// What each lead does that an agent can be, as the daemon told it last.
+    pub(crate) leads: Vec<LeadMark>,
+    /// What has to be done to the terminal of the agent or the lead, until it is done.
     pub(crate) to_session: Vec<Command>,
     /// The dialog that asks before something is done, over everything else.
     pub(crate) form: Option<Form>,
@@ -417,6 +429,9 @@ impl App {
             closed: None,
             details: None,
             talk: None,
+            lead: None,
+            unheard: None,
+            leads: Vec::new(),
             to_session: Vec::new(),
             form: None,
             behind: None,
@@ -824,8 +839,8 @@ impl App {
 
     /// Opens the conversation of a task that the user has just made.
     pub(crate) fn open_followed(&mut self, id: TaskId) {
-        if self.list_has_keys() {
-            // The conversation does not open over the list of projects.
+        if self.list_has_keys() || self.lead.is_some() {
+            // The conversation opens neither over the list of projects nor over one with a lead.
             self.bottom = Bottom::Message(waits_for_you(id));
         } else {
             self.open_talk(id);
@@ -862,7 +877,7 @@ impl App {
         self.menu = None;
         self.command_for = None;
         self.search = None;
-        if matches!(self.bottom, Bottom::Find(_) | Bottom::Command(_)) {
+        if self.bottom.asks() {
             self.bottom = Bottom::Keys;
         }
         // The dialogs are about a task of the board that is left.
@@ -974,7 +989,7 @@ pub(crate) fn around<T: PartialEq>(mut all: Vec<T>, from: Option<T>, forward: bo
 
 /// What is said about a conversation that was not opened.
 pub(crate) fn waits_for_you(task: TaskId) -> String {
-    format!("The agent of task {task} waits for you. i opens the conversation.")
+    format!("The agent of task {task} waits for you. On the board, i t opens the conversation.")
 }
 
 /// Whether the number, the prompt, the reason (as it is shown on the card and below the

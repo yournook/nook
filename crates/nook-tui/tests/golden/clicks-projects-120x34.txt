@@ -31,7 +31,7 @@ ccccccccccccccccccccccaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 ccccccccccccccccccccccaazzzzzzzzzaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 ccccccccccccccccccccccaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 AAAAAAAAAAAAAAAAAAAAAcaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-aaaaaaaaaaaaaaaaaaaaaaaaaBBBBBBBaCCCCCCCCaCCCCCCCCaCCCCCCCCCCaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaBBBBBBBBaCCCCCCCaDDDDDDDDaDDDDDDDDaDDDDDDDDDDaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 
 a click: projects have keys: false
   wheel: 
@@ -87,7 +87,9 @@ z click: number Some(Asked(TaskId(18), 52))
   wheel: 
 A click: project form true; asks for ["Repositories"]
   wheel: board api; chosen Some(TaskId(1))
-B click: project form true; asks for ["Repositories"]
+B click: asks for ["Lead"]
   wheel: 
-C click: project form true
+C click: project form true; asks for ["Repositories"]
+  wheel: 
+D click: project form true
   wheel: 

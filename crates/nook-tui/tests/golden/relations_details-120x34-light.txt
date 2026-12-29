@@ -31,7 +31,7 @@
     ┃  space keys   q close   C change   E edit   D drop   tab next         j k move  ctrl+d ctrl+u scroll  / find ┃   │
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
   + add a project    │
-  space keys   enter open   C change   E edit   D drop   n new   o task
+  space keys   enter open   i talk…   C change   E edit   D drop   n new   o task
 --- styles
 0:0-0 on #eceef3
 0:1-4 #c6adea on #eceef3 bold
@@ -345,30 +345,36 @@
 33:27-27 on #e3e5ec
 33:28-28 #cdbc9f on #e3e5ec bold
 33:29-29 on #e3e5ec
-33:30-35 #b0b3be on #e3e5ec
-33:36-36 on #e3e5ec
-33:37-37 on #eceef3
-33:38-38 on #e3e5ec
-33:39-39 #cdbc9f on #e3e5ec bold
-33:40-40 on #e3e5ec
-33:41-44 #b0b3be on #e3e5ec
-33:45-45 on #e3e5ec
-33:46-46 on #eceef3
-33:47-47 on #e3e5ec
-33:48-48 #cdbc9f on #e3e5ec bold
-33:49-49 on #e3e5ec
-33:50-53 #b0b3be on #e3e5ec
-33:54-54 on #e3e5ec
-33:55-55 on #eceef3
-33:56-56 on #e3e5ec
-33:57-57 #cdbc9f on #e3e5ec bold
-33:58-58 on #e3e5ec
-33:59-61 #b0b3be on #e3e5ec
-33:62-62 on #e3e5ec
-33:63-63 on #eceef3
+33:30-34 #b0b3be on #e3e5ec
+33:35-35 on #e3e5ec
+33:36-36 on #eceef3
+33:37-37 on #e3e5ec
+33:38-38 #cdbc9f on #e3e5ec bold
+33:39-39 on #e3e5ec
+33:40-45 #b0b3be on #e3e5ec
+33:46-46 on #e3e5ec
+33:47-47 on #eceef3
+33:48-48 on #e3e5ec
+33:49-49 #cdbc9f on #e3e5ec bold
+33:50-50 on #e3e5ec
+33:51-54 #b0b3be on #e3e5ec
+33:55-55 on #e3e5ec
+33:56-56 on #eceef3
+33:57-57 on #e3e5ec
+33:58-58 #cdbc9f on #e3e5ec bold
+33:59-59 on #e3e5ec
+33:60-63 #b0b3be on #e3e5ec
 33:64-64 on #e3e5ec
-33:65-65 #cdbc9f on #e3e5ec bold
+33:65-65 on #eceef3
 33:66-66 on #e3e5ec
-33:67-70 #b0b3be on #e3e5ec
-33:71-71 on #e3e5ec
-33:72-119 on #eceef3
+33:67-67 #cdbc9f on #e3e5ec bold
+33:68-68 on #e3e5ec
+33:69-71 #b0b3be on #e3e5ec
+33:72-72 on #e3e5ec
+33:73-73 on #eceef3
+33:74-74 on #e3e5ec
+33:75-75 #cdbc9f on #e3e5ec bold
+33:76-76 on #e3e5ec
+33:77-80 #b0b3be on #e3e5ec
+33:81-81 on #e3e5ec
+33:82-119 on #eceef3

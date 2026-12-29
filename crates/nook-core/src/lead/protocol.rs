@@ -28,6 +28,15 @@ pub enum LeadState {
     Asking,
 }
 
+/// How the lead of a project or a group stands now, or about a second ago.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LeadMark {
+    /// Whose lead it is. In JSON, this is the field `project` or the field `group`.
+    #[serde(flatten)]
+    pub of: LeadKey,
+    pub state: LeadState,
+}
+
 /// How the lead of a project or a group stands, also if nobody has talked with it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LeadStatus {

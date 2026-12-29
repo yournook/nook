@@ -31,7 +31,7 @@
     ┃  space keys   q close   D drop   t resume   tab next                  j k move  ctrl+d ctrl+u scroll  / find ┃   │
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
   + add a project    │
-  space keys   enter open   p pull request   i talk   D drop   t resume   n new   o task
+  space keys   enter open   p pull request   i talk…   D drop   t resume   n new   o task
 --- styles
 0:0-0 on #eceef3
 0:1-4 #c6adea on #eceef3 bold
@@ -512,30 +512,30 @@
 33:44-44 on #e3e5ec
 33:45-45 #cdbc9f on #e3e5ec bold
 33:46-46 on #e3e5ec
-33:47-50 #b0b3be on #e3e5ec
-33:51-51 on #e3e5ec
-33:52-52 on #eceef3
-33:53-53 on #e3e5ec
-33:54-54 #cdbc9f on #e3e5ec bold
-33:55-55 on #e3e5ec
-33:56-59 #b0b3be on #e3e5ec
-33:60-60 on #e3e5ec
-33:61-61 on #eceef3
-33:62-62 on #e3e5ec
-33:63-63 #cdbc9f on #e3e5ec bold
-33:64-64 on #e3e5ec
-33:65-70 #b0b3be on #e3e5ec
-33:71-71 on #e3e5ec
-33:72-72 on #eceef3
-33:73-73 on #e3e5ec
-33:74-74 #cdbc9f on #e3e5ec bold
-33:75-75 on #e3e5ec
-33:76-78 #b0b3be on #e3e5ec
-33:79-79 on #e3e5ec
-33:80-80 on #eceef3
-33:81-81 on #e3e5ec
-33:82-82 #cdbc9f on #e3e5ec bold
-33:83-83 on #e3e5ec
-33:84-87 #b0b3be on #e3e5ec
-33:88-88 on #e3e5ec
-33:89-119 on #eceef3
+33:47-51 #b0b3be on #e3e5ec
+33:52-52 on #e3e5ec
+33:53-53 on #eceef3
+33:54-54 on #e3e5ec
+33:55-55 #cdbc9f on #e3e5ec bold
+33:56-56 on #e3e5ec
+33:57-60 #b0b3be on #e3e5ec
+33:61-61 on #e3e5ec
+33:62-62 on #eceef3
+33:63-63 on #e3e5ec
+33:64-64 #cdbc9f on #e3e5ec bold
+33:65-65 on #e3e5ec
+33:66-71 #b0b3be on #e3e5ec
+33:72-72 on #e3e5ec
+33:73-73 on #eceef3
+33:74-74 on #e3e5ec
+33:75-75 #cdbc9f on #e3e5ec bold
+33:76-76 on #e3e5ec
+33:77-79 #b0b3be on #e3e5ec
+33:80-80 on #e3e5ec
+33:81-81 on #eceef3
+33:82-82 on #e3e5ec
+33:83-83 #cdbc9f on #e3e5ec bold
+33:84-84 on #e3e5ec
+33:85-88 #b0b3be on #e3e5ec
+33:89-89 on #e3e5ec
+33:90-119 on #eceef3

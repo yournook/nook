@@ -21,7 +21,7 @@
  ┃                                                                            ┃
  ┃  space keys   q close   p pull request   i talk   D drop   t resume        ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   p pull request   i talk   D drop   t resume
+  space keys   enter open   p pull request   i talk…   D drop   t resume
 --- styles
 0:0-0 on 234
 0:1-4 60 on 234 bold
@@ -261,11 +261,11 @@
 23:35-41 241
 23:43-43 on 234
 23:45-45 241 bold
-23:47-50 241
-23:52-52 on 234
-23:54-54 241 bold
-23:56-59 241
-23:61-61 on 234
-23:63-63 241 bold
-23:65-70 241
-23:72-79 on 234
+23:47-51 241
+23:53-53 on 234
+23:55-55 241 bold
+23:57-60 241
+23:62-62 on 234
+23:64-64 241 bold
+23:66-71 241
+23:73-79 on 234

@@ -7,7 +7,7 @@ $ nook lead
 $ nook lead --group shop
 ```
 
-It shows the terminal of the lead, like [a conversation about a task](terminal-ui/talking.md). It takes no slot from the tasks. Ask it for a task, and it [makes one](#making-a-task). So far, the lead is only on the command line, not in the terminal UI.
+It shows the terminal of the lead, like [a conversation about a task](terminal-ui/talking.md). It takes no slot from the tasks. Ask it for a task, and it [makes one](#making-a-task). In the terminal UI, press `i` in the list of projects, or `i` and then `p` or `g` on the board: [Talking with the lead](terminal-ui/lead.md).
 
 | Command | What it does |
 | --- | --- |

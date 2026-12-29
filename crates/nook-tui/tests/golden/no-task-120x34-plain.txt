@@ -31,7 +31,7 @@
                      │
                      │
   + add a project    │
-  space keys   n new
+  space keys   i talk…   n new
 --- styles
 0:1-4 bold
 0:6-8 bold
@@ -91,3 +91,4 @@
 32:21-21 dim
 33:2-6 bold
 33:15-15 bold
+33:25-25 bold

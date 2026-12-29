@@ -21,7 +21,7 @@
  ┃                                                        ┃
  ┃  space keys   q close   a approve   r reject   i talk  ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   a approve   r reject   i talk
+  space keys   enter open   a approve   r reject   i talk…
 --- styles
 0:1-4 dim
 0:6-7 dim
@@ -183,4 +183,4 @@
 23:40-40 dim
 23:42-47 dim
 23:51-51 dim
-23:53-56 dim
+23:53-57 dim

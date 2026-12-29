@@ -58,7 +58,7 @@ To talk to the agent instead, add `--interactive`.
 - **Add a text when you run a failed task again,** with `T` in the terminal UI, or with `nook task retry <task-id> --prompt "..."`. The agent also gets the first prompt, so write only what to add.
 - **Let the agent go on in the same conversation** after an interruption or for a small correction, with `t` in the terminal UI, or with [`nook task resume <task-id> "..."`](resume.md).
 - **After the error `usage limit`,** you need not do anything: Nook [resumes the task](terminal-ui/usage.md#a-task-that-waits-for-its-limit) once the limit is over. If it does not, `nook status` says why.
-- **Talk with the agent** about a task in any of these states: press `i` [in the terminal UI](terminal-ui/talking.md#a-conversation-about-a-task-that-has-stopped).
+- **Talk with the agent** about a task in any of these states: open its details [in the terminal UI](terminal-ui/talking.md#a-conversation-about-a-task-that-has-stopped) and press `i`.
 - **Read the log of an earlier run** with `nook task log <task-id> <gate> --run 1`. Without `--run`, it is the log of the latest run that has the gate. It works for `agent` and `setup` too.
 
 ## Follow the pull request
@@ -75,7 +75,7 @@ Nook opens [the pull request](first-task.md#the-pull-request) on its own. [Pull 
 
 2. Complete its description on GitHub. The text begins with `Closes #123.` if you started the task from the issue, in the terminal UI or with `nook run --issue`. Otherwise, add that yourself. Say what changed and why.
 3. If CI or the review asks for a change, let the agent make it. When the task has passed again, Nook pushes the new commit to the same pull request. If that is turned off or failed, `p` or `nook task pr <task-id>` does it. Nook does not push what you commit to the branch yourself, because the gates did not run on that.
-   - In the terminal UI, press `i` and talk to the agent. Nook [tells it](terminal-ui/pull-requests.md#after-the-pull-request-is-open) what is wrong.
+   - In the terminal UI, press `i` in the details and talk to the agent. Nook [tells it](terminal-ui/pull-requests.md#after-the-pull-request-is-open) what is wrong.
    - With a command, let the agent [fix what is wrong](terminal-ui/fix.md#from-the-command-line). Nook gives it the logs of the failed checks, the commit to merge if there is a conflict, and the comments of a review that requests changes. `--prompt "..."` adds a text.
 
      ```sh

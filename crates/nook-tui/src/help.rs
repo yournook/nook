@@ -20,6 +20,7 @@ pub(crate) enum Topic {
     Gates,
     Decisions,
     Talking,
+    Lead,
     GitHub,
     Issues,
     Agents,
@@ -110,10 +111,10 @@ const PROJECTS: Page = Page {
             colored("■ □", "Stopped (s), only its retries (r).", Hue::Yellow),
         ],
         &[
-            says("ctrl+p", "Goes to the list, or back."),
+            says("ctrl+p b", "Goes to the list or back, hides it."),
             says("1-9", "In the list: goes to that number."),
             says_with_exact_keys("ctrl+1-9", "The same, also from the board."),
-            says("b", "Hides the list, or shows it."),
+            says("i", "In the list: talks to its lead."),
             says("n +", "In the list: adds a repository."),
             says("e", "In the list: its name, its group."),
             says("s", "In the list: stops or starts it."),
@@ -235,7 +236,7 @@ const TALKING: Page = Page {
     address: "terminal-ui/talking.md",
     groups: &[
         &[
-            says("i", "Opens the conversation, or types."),
+            says("i", "Opens it (board: i t), or types."),
             says(
                 "ctrl+g",
                 "Stops typing, so nook has the keys. Until then the agent gets \
@@ -255,6 +256,33 @@ const TALKING: Page = Page {
             colored("⠹ working", "The agent is busy.", Hue::Mauve),
             says("? undecided", "The agent is quiet: your turn."),
             colored("✓ decided", "You pressed a.", Hue::Green),
+        ],
+    ],
+};
+
+const LEAD: Page = Page {
+    title: "Talking to the lead",
+    address: "terminal-ui/lead.md",
+    groups: &[
+        &[
+            colored("◆ lead", "An agent that belongs to no task.", Hue::Mauve),
+            says("i", "In the list: talks to it."),
+            says("i p, i g", "On the board: project, group."),
+        ],
+        &[
+            says("ctrl+g", "Stops typing to the lead."),
+            says("d", "Shows the notes, or goes back."),
+            says("c", "Clears the conversation."),
+            says("q", "Only leaves. The lead goes on."),
+        ],
+        &[
+            colored("▸", "It works.", Hue::Blue),
+            colored("●", "It answered, or asks you.", Hue::Mauve),
+            colored("◇", "It waits, with nothing new.", Hue::Dim),
+            says(
+                "a task",
+                "Ask for one, and it is queued. The lead changes nothing itself.",
+            ),
         ],
     ],
 };
@@ -354,7 +382,7 @@ const KEYS: Page = Page {
 
 impl Topic {
     /// From top to bottom in the list.
-    pub(crate) const ALL: [Self; 11] = [
+    pub(crate) const ALL: [Self; 12] = [
         Self::Columns,
         Self::Projects,
         Self::Groups,
@@ -362,6 +390,7 @@ impl Topic {
         Self::Gates,
         Self::Decisions,
         Self::Talking,
+        Self::Lead,
         Self::GitHub,
         Self::Issues,
         Self::Agents,
@@ -377,6 +406,7 @@ impl Topic {
             Self::Gates => &GATES,
             Self::Decisions => &DECISIONS,
             Self::Talking => &TALKING,
+            Self::Lead => &LEAD,
             Self::GitHub => &GITHUB,
             Self::Issues => &ISSUES,
             Self::Agents => &AGENTS,
@@ -400,7 +430,9 @@ impl Topic {
 impl App {
     /// Opens the help over the screen, at the topic that fits it.
     pub(crate) fn open_help(&mut self) {
-        self.help = Some(if self.list_has_keys() {
+        self.help = Some(if self.lead.is_some() {
+            Topic::Lead
+        } else if self.list_has_keys() {
             match self.spaces.shown_group() {
                 Some(_) => Topic::Groups,
                 None => Topic::Projects,

@@ -317,5 +317,4 @@
 23:0-0 on panel
 23:1-1 on surface
 23:2-77 blue on panel
-23:78-78 on surface
-23:79-79 on panel
+23:78-79 on panel

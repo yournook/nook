@@ -7,11 +7,11 @@
   │ Gates                  │             the tests.      │m
   │ Approve, reject, drop  │ on_fail     What happens if │h
  W│ Talking to the agent   │             it does not     │
-  │ GitHub                 │             pass.           │s
-  │ Issues                 │ "fail"      The task is     │m
-  │ Agents                 │             Failed.         │m
-  │ Keys                   │ "review"    You judge the   │m
- Q│                        │             result. It runs │
+  │ Talking to the lead    │             pass.           │s
+  │ GitHub                 │ "fail"      The task is     │m
+  │ Issues                 │             Failed.         │m
+  │ Agents                 │ "review"    You judge the   │m
+ Q│ Keys                   │             result. It runs │
   │                        │             after the other │m
  R│                        │             gates passed.   │
   │                        │                             │h
@@ -21,7 +21,7 @@
   │  enter read more   esc close   j k  topic            │
   ╰───────────────────────── a larger window shows more ─╯
 
-  space keys   enter open   a approve   r reject   i talk
+  space keys   enter open   a approve   r reject   i talk…
 --- styles
 0:0-0 on panel
 0:1-4 mauve on panel bold
@@ -233,5 +233,5 @@
 23:49-49 on panel
 23:50-50 on surface
 23:51-51 yellow on surface bold
-23:52-57 on surface
-23:58-59 on panel
+23:52-58 on surface
+23:59-59 on panel

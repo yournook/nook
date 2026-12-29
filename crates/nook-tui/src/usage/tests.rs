@@ -856,10 +856,7 @@ fn it_takes_the_place_of_the_keys_that_choose_a_project_which_space_lists() {
         render(&mut app, size.0, size.1);
         press_keys(&mut app, "\u{10}");
         let shown = row(&mut app, size);
-        assert!(
-            shown.starts_with("enter go to the board   n add"),
-            "{shown}"
-        );
+        assert!(shown.starts_with("enter board   i lead   n add"), "{shown}");
         assert!(shown.ends_with(&format!("  claude  {shares}")), "{shown}");
         assert!(!shown.contains("choose"), "{shown}");
         press_keys(&mut app, " ");

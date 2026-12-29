@@ -772,7 +772,7 @@ fn a_conversation_can_be_opened_before_its_agent_runs() {
         let mut app = app(Scheme::Plain, vec![overview]);
         render(&mut app, SIZE.0, SIZE.1);
 
-        press(&mut app, KeyCode::Char('i'));
+        type_keys(&mut app, "it");
 
         let talk = app.talk.as_ref().map(|talk| talk.task);
         assert_eq!(talk, Some(id(6)), "{state}");
@@ -783,8 +783,7 @@ fn a_conversation_can_be_opened_before_its_agent_runs() {
 fn the_conversation_opens_once_the_daemon_has_started_it() {
     let mut app = board();
     app.spaces.shown_mut().select(id(6));
-    press(&mut app, KeyCode::Char('i'));
-    press(&mut app, KeyCode::Char('i'));
+    type_keys(&mut app, "itit");
     assert_eq!(started(&mut app), [id(6)], "once is enough");
 
     app.answered(answers::started(
@@ -810,7 +809,7 @@ fn who_starts_a_conversation_on_a_full_disk_is_told_wherever_they_are_then() {
     for is_elsewhere in [false, true] {
         let mut app = board();
         app.spaces.shown_mut().select(id(6));
-        press(&mut app, KeyCode::Char('i'));
+        type_keys(&mut app, "it");
         if is_elsewhere {
             app.spaces.shown_mut().select(id(5));
         }
@@ -829,7 +828,7 @@ fn who_starts_a_conversation_on_a_full_disk_is_told_wherever_they_are_then() {
 fn a_refused_conversation_says_why_and_can_be_asked_for_again() {
     let mut app = board();
     app.spaces.shown_mut().select(id(6));
-    press(&mut app, KeyCode::Char('i'));
+    type_keys(&mut app, "it");
 
     app.answered(answers::started(
         app.spaces.shown().project.clone(),
@@ -841,7 +840,7 @@ fn a_refused_conversation_says_why_and_can_be_asked_for_again() {
     let said = "No conversation about task 6: add `interactive_args`";
     assert_eq!(app.bottom, Bottom::Wrong(said.to_owned()));
     started(&mut app);
-    press(&mut app, KeyCode::Char('i'));
+    type_keys(&mut app, "it");
     assert_eq!(started(&mut app), [id(6)]);
 }
 
@@ -849,7 +848,7 @@ fn a_refused_conversation_says_why_and_can_be_asked_for_again() {
 fn a_conversation_does_not_open_over_what_the_user_does_meanwhile() {
     let start = |app: &mut App| {
         app.spaces.shown_mut().select(id(6));
-        press(app, KeyCode::Char('i'));
+        type_keys(app, "it");
     };
     let accept = |app: &mut App| {
         app.answered(answers::started(
@@ -858,7 +857,7 @@ fn a_conversation_does_not_open_over_what_the_user_does_meanwhile() {
             Ok(()),
         ));
     };
-    let said = "The agent of task 6 waits for you. i opens the conversation.";
+    let said = "The agent of task 6 waits for you. On the board, i t opens the conversation.";
     let said = Bottom::Message(said.to_owned());
 
     let mut app = board();
@@ -873,7 +872,29 @@ fn a_conversation_does_not_open_over_what_the_user_does_meanwhile() {
     press(&mut app, KeyCode::Char('n'));
     accept(&mut app);
     assert!(app.talk.is_none() && app.form.is_some());
-    assert_eq!(app.later, Some(said));
+    assert_eq!(app.later, Some(said.clone()));
+
+    // Not either while `i` asks who it is for, or over the conversation with a lead.
+    let mut app = board();
+    start(&mut app);
+    press(&mut app, KeyCode::Char('i'));
+    accept(&mut app);
+    assert!(app.talk.is_none());
+    assert_eq!(app.later, Some(said.clone()));
+
+    let mut app = board();
+    start(&mut app);
+    type_keys(&mut app, "ip");
+    assert!(app.lead.is_some());
+    accept(&mut app);
+    assert!(app.talk.is_none());
+    assert_eq!(app.bottom, said);
+    app.open_followed(id(5));
+    assert!(app.talk.is_none());
+    assert_eq!(
+        app.bottom,
+        Bottom::Message(crate::app::waits_for_you(id(5)))
+    );
 }
 
 #[test]
@@ -885,7 +906,7 @@ fn a_task_whose_worktree_was_never_ready_has_nothing_to_talk_about() {
     let mut app = app(Scheme::Plain, vec![bare]);
     render(&mut app, SIZE.0, SIZE.1);
 
-    press(&mut app, KeyCode::Char('i'));
+    type_keys(&mut app, "it");
 
     assert_eq!(started(&mut app), []);
     assert!(matches!(&app.bottom, Bottom::Wrong(why) if why.contains("never ready")));

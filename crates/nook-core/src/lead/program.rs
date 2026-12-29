@@ -7,7 +7,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
-use nook_agent::{Answer, Message, Operation, Refusal, Said};
+use nook_agent::{ADD_TASK, Answer, Message, Operation, Refusal, Said};
 use tokio::sync::watch;
 use tokio::time::Instant;
 
@@ -49,6 +49,9 @@ struct State {
     began: bool,
     /// Whether it said last that somebody broke this turn off.
     is_broken_off: bool,
+    /// How many tasks it has made for the message of the person that began this turn. `None` if no
+    /// message did, or if the turn is over.
+    made: Option<u32>,
     clients: usize,
     /// Whether a client has got [`Program::said`] and the record still has it as news.
     is_told: bool,
@@ -114,6 +117,7 @@ impl Program {
                 is_heard: false,
                 began: false,
                 is_broken_off: false,
+                made: None,
                 clients: 0,
                 is_told: false,
                 left_at: Instant::now(),
@@ -157,6 +161,14 @@ impl Program {
             state.is_broken_off = turn.is_none();
         }
         state.has_message |= message.said == Said::Prompted;
+        match message.said {
+            Said::Prompted => state.made = Some(0),
+            // What begins after that can be the work of a job that ends. A message that was waiting could
+            // make a task after an answer when that was tried. After one that was broken off, no hook
+            // tells of it, so a person has to say it again then.
+            Said::Ends { .. } | Said::Interrupted => state.made = None,
+            _ => {}
+        }
         state.is_answered |= turn == Some(false) && state.clients == 0;
         self.terminal.watch.in_session(|session, now| {
             session.heard();
@@ -181,11 +193,25 @@ impl Program {
             Operation::Edit { .. } => Answer::Refuse(Refusal {
                 reason: "Nothing was changed, because the lead of a project changes no files."
                     .to_owned(),
-                instead: "Say what is to be changed, so that the person can start a task for it. \
-                          This also holds if they asked you for it."
-                    .to_owned(),
+                instead: format!(
+                    "Say what is to be changed. This also holds if the person asked you for it. If \
+                     they want a task for it, make one with the tool {ADD_TASK}."
+                ),
             }),
             _ => self.guard.answer(operation),
+        }
+    }
+
+    /// How many tasks it has made for the message of the person that began this turn. `None` if no
+    /// message did, and then it may make none.
+    pub(crate) fn made(&self) -> Option<u32> {
+        self.state().made
+    }
+
+    /// Counts a task that it has made. A message that came meanwhile has it counted.
+    pub(crate) fn has_made_one(&self) {
+        if let Some(made) = &mut self.state().made {
+            *made += 1;
         }
     }
 

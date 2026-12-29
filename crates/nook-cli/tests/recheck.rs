@@ -586,6 +586,7 @@ fn a_task_in_any_other_state_is_refused() {
                 priority: Priority::Normal,
                 from_file: None,
                 reach: None,
+                by_lead: None,
             }
         };
         let id = fixture

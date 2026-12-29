@@ -96,6 +96,7 @@ fn sample_details() -> TaskDetails {
         agent: Some("plain".to_owned()),
         scope: vec!["src/**".parse().unwrap()],
         reach: Some(sample_reach()),
+        by_lead: Some(Box::new(crate::lead::event::samples::sample_by_lead())),
         interactive: true,
         prompt: Some("fix it".to_owned()),
         agent_prompt: Some("/skill fix it".to_owned()),

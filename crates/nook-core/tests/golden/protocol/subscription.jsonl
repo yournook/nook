@@ -302,6 +302,12 @@
         "body": "Now."
       },
       "by_label": true,
+      "by_lead": {
+        "project": "app-k3x9",
+        "label": "app",
+        "conversation": 2,
+        "call": "toolu_01A"
+      },
       "issue_change": {
         "state": "closed",
         "lost_label": true,
@@ -688,6 +694,12 @@
         "body": "Now."
       },
       "by_label": true,
+      "by_lead": {
+        "project": "app-k3x9",
+        "label": "app",
+        "conversation": 2,
+        "call": "toolu_01A"
+      },
       "issue_change": {
         "state": "closed",
         "lost_label": true,

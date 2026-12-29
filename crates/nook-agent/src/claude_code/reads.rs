@@ -13,7 +13,7 @@ use super::sandbox::{self, list_in, object_in};
 use crate::{Reader, StartContext};
 
 /// Keeps the file tools in the directories of the agent, and ignores the settings of a project.
-const RESTRICTED: &str = "--restricted";
+pub(super) const RESTRICTED: &str = "--restricted";
 
 /// Has all directories behind it until the next option.
 const ADD_DIR: &str = "--add-dir";

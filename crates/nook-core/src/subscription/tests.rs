@@ -331,6 +331,7 @@ fn create(store: &mut EventStore, prompt: Option<String>) {
         priority: Priority::Urgent,
         from_file: None,
         reach: None,
+        by_lead: None,
     });
     created.unwrap();
 }

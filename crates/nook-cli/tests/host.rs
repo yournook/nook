@@ -801,6 +801,7 @@ fn a_command_about_one_machine_is_refused_with_a_host() {
         (&["self", "update"], "nook self"),
         (&["project", "relocate", "app"], "nook project relocate"),
         (&["hook", "claude-code"], "nook hook"),
+        (&["lead-tools"], "nook lead-tools"),
     ] {
         let said = fail(&fixture.run(args));
         let refusal = format!("`{name}` does not work with --host; log in to there");

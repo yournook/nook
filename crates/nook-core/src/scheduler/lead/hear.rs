@@ -117,6 +117,8 @@ impl Scheduler {
         })?;
         program.note(talk);
         let number = talk.number;
+        // Now and not only at its end, which a daemon that is killed does not record.
+        record.is_silent &= !program.is_heard();
         record.write(&file)?;
         Ok((record, number))
     }
@@ -174,6 +176,7 @@ impl Scheduler {
             said.extend(settled.behind);
         }
         let changes = copy.changes(number)?;
+        let tasks = self.tasks_of_lead(project, number, &mut said);
         let told = Told {
             project: program.project.display_name.as_str(),
             copy: &self.0.nook.lead_copy(project),
@@ -181,6 +184,7 @@ impl Scheduler {
             commit: record.commit(),
             said: &said,
             changes: &changes,
+            tasks: &tasks,
         };
         Ok(told.text())
     }
@@ -222,7 +226,7 @@ impl Scheduler {
 
 /// Waits until nobody else has something to do with the lead of `seat`. `None` if `program` is over
 /// or about to end by then.
-async fn alone_with(seat: &Seat, program: &Arc<Program>) -> Option<Alone> {
+pub(super) async fn alone_with(seat: &Seat, program: &Arc<Program>) -> Option<Alone> {
     let alone = seat.alone().await;
     let is_it = seat.program().is_some_and(|it| Arc::ptr_eq(&it, program));
     (is_it && !program.is_ending()).then_some(alone)

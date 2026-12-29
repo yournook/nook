@@ -257,7 +257,9 @@ async fn a_person_learns_that_the_hook_of_the_lead_is_silent() {
     let client = attach(&it).await;
     client.keyboard.send(b"hello\r".to_vec()).await;
     until("Nook sees the message", || it.program().is_silent()).await;
-    assert_eq!(it.show().await.said, [SILENT]);
+    let shown = it.show().await;
+    assert_eq!(shown.said, [SILENT]);
+    assert!(!shown.can_make_tasks);
     assert_eq!(
         it.app.scheduler.active_tasks(),
         1,
@@ -268,16 +270,47 @@ async fn a_person_learns_that_the_hook_of_the_lead_is_silent() {
     run.begins("exit");
     it.until_over().await;
     let shown = it.show().await;
-    assert_eq!(shown.said, [SILENT]);
+    assert_eq!(shown.said, [WAS_SILENT]);
+    assert!(!shown.can_make_tasks);
     assert_eq!(shown.changes[0].paths, ["new"]);
     // It got a message, and nobody knows where it keeps the conversation.
     let (lead, _) = it.start().await;
-    assert_eq!((lead.conversation, &*lead.said[0]), (2, SILENT));
-    assert!(
-        lead.said[1].contains("never said where it keeps"),
-        "{:?}",
-        lead.said
-    );
+    let lost = "never said where it keeps";
+    assert!(lead.said[0].contains(lost), "{:?}", lead.said);
+    assert_eq!((lead.conversation, lead.can_make_tasks), (2, false));
+    assert_eq!(lead.said.last().unwrap(), WAS_SILENT);
+}
+
+#[tokio::test]
+async fn silence_is_known_until_the_hook_of_a_later_program_says_something() {
+    let it = Talks::new();
+    let (_, run) = it.start().await;
+    let client = attach(&it).await;
+    client.keyboard.send(b"hello\r".to_vec()).await;
+    until("Nook sees the message", || it.program().is_silent()).await;
+    run.begins("exit");
+    it.until_over().await;
+
+    // Somebody is told that, and leaves without a message.
+    let (_, run) = it.start().await;
+    drop(attach(&it).await);
+    run.begins("exit");
+    it.until_over().await;
+    it.app.scheduler.clear_lead(app()).await.unwrap();
+    let (lead, run) = it.start().await;
+    assert_eq!(lead.said, [WAS_SILENT]);
+    assert!(!lead.can_make_tasks);
+
+    let started = crate::operation::Said::Started;
+    it.hears(&run, started).await.unwrap();
+    let shown = it.show().await;
+    assert_eq!(shown.said, [""; 0]);
+    assert!(shown.can_make_tasks);
+    run.begins("exit");
+    it.until_over().await;
+    let (lead, _) = it.start().await;
+    assert_eq!(lead.said, [""; 0]);
+    assert!(lead.can_make_tasks);
 }
 
 #[tokio::test]

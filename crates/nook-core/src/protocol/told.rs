@@ -67,6 +67,7 @@ impl Request {
             | Self::AllowRetries { project, .. }
             | Self::StartLead { project, .. }
             | Self::ShowLead { project, .. }
+            | Self::ListLeadTasks { project, .. }
             | Self::AttachLead { project, .. }
             | Self::ClearLead { project, .. }
             | Self::ReadLeadLog { project, .. }

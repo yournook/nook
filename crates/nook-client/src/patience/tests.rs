@@ -4,6 +4,7 @@ use std::os::fd::OwnedFd;
 
 use nook_core::account::AccountName;
 use nook_core::config::Kind;
+use nook_core::protocol::AskedTask;
 use nook_core::task::TaskId;
 use nook_core::terminal::TerminalSize;
 
@@ -76,11 +77,25 @@ fn a_talk_with_a_lead_has_no_limit_and_its_start_a_long_one() {
         size: TerminalSize::DEFAULT,
     };
     assert_eq!(limit(attach), None);
+    let add = Request::AddLeadTask {
+        secret: "5ec7e7".to_owned(),
+        task: AskedTask {
+            call: "1".to_owned(),
+            project_name: None,
+            title: "Fix it".to_owned(),
+            prompt: "Fix it.".to_owned(),
+        },
+    };
     for request in [
+        add,
         Request::StartLead { project: project() },
         Request::ShowLead { project: project() },
         Request::ClearLead { project: project() },
         Request::ListLeads,
+        Request::ListLeadTasks {
+            project: project(),
+            conversation: 1,
+        },
     ] {
         assert_eq!(limit(request), Some(LONG));
     }

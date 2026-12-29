@@ -155,6 +155,7 @@ pub(crate) mod samples {
             rule_retries: closed_and_again().rule_retries,
             issue: Some(sample_issue()),
             by_label: true,
+            by_lead: Some(Box::new(crate::lead::event::samples::sample_by_lead())),
             issue_change: sample_change(),
             given_title: Some("Fix \"it\"".parse().unwrap()),
             from_file: None,

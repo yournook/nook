@@ -120,6 +120,7 @@ impl Task {
             rule_retries: Box::default(),
             issue: created.issue,
             by_label: created.by_label,
+            by_lead: created.by_lead,
             issue_change: IssueChange::default(),
             given_title: created.title,
             from_file: created.from_file,

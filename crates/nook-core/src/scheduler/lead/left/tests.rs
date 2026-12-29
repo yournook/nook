@@ -125,6 +125,35 @@ async fn a_job_whose_program_has_ended_with_the_daemon_is_stopped() {
     assert_eq!(it.show().await.said, [CRASHED]);
 }
 
+#[tokio::test]
+async fn a_daemon_that_is_killed_forgets_neither_silence_nor_that_it_is_over() {
+    let mut it = Talks::new();
+    let (_, run) = it.start().await;
+    run.begins("exit");
+    it.until_over().await;
+    it.rewrite_record(|record| {
+        record["is_silent"] = true.into();
+        record["said"] = vec!["One."].into();
+    });
+    let (_, run) = it.start().await;
+    // Whoever attaches is told that, which is recorded. The hook has not said anything yet.
+    assert_eq!(it.record().said, ["One."]);
+    let attached = it.attach().await;
+    until("it is recorded", || it.record().said.is_empty()).await;
+    it.kill_daemon().await;
+    drop(attached);
+    until("the program ends", || is_gone(run.pid())).await;
+    it.start_daemon().await;
+    assert!(!it.show().await.can_make_tasks);
+
+    let (_, run) = it.start_heard().await;
+    it.prompts(&run).await;
+    it.kill_daemon().await;
+    until("the program ends", || is_gone(run.pid())).await;
+    it.start_daemon().await;
+    assert!(it.show().await.can_make_tasks);
+}
+
 /// Nobody can tell yet whether it works, but there is no answer that could be missing.
 #[tokio::test]
 async fn a_lead_whose_project_is_there_and_whose_program_has_ended_is_not_unfinished() {
@@ -549,8 +578,10 @@ async fn a_talk_finishes_a_removal_that_is_not_done() {
     let error = it.try_start().await.unwrap_err();
     assert!(error.contains("must be a directory of Nook"), "{error}");
     fs::remove_file(&changes).unwrap();
+    it.rewrite_record(|record| record["is_silent"] = true.into());
     let (lead, next) = it.start().await;
     assert_eq!((lead.conversation, lead.changes.len()), (2, 0));
+    assert!(lead.can_make_tasks, "the hooks were of the other project");
     assert_eq!(next.option("--resume"), None);
     assert_eq!(fs::read(it.change(1, 1).join("new")).unwrap(), b"x\n");
 }

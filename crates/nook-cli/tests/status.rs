@@ -111,9 +111,8 @@ impl Fixture {
         let after = task.after.iter().copied().filter_map(TaskId::new).collect();
         let id = store
             .create_task(|id| {
-                let branch = task
-                    .branch
-                    .map_or_else(|| format!("nook/{id}"), str::to_owned);
+                let branch = task.branch.map(str::to_owned);
+                let branch = branch.unwrap_or_else(|| format!("nook/{id}"));
                 TaskCreated {
                     worktree: nook.worktrees(&project()).join(branch.replace('/', "-")),
                     branch,
@@ -131,6 +130,7 @@ impl Fixture {
                     priority: Priority::Normal,
                     from_file: None,
                     reach: task.reads.as_ref().map(|(reach, _)| reach.clone()),
+                    by_lead: None,
                 }
             })
             .expect("the task should be created")

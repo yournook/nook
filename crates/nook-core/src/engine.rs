@@ -426,6 +426,12 @@ impl Engine {
             }
             Request::StartLead { project } => Response::Lead(s.start_lead(project).await?),
             Request::ShowLead { project } => Response::Lead(s.show_lead(project).await?),
+            Request::ListLeadTasks {
+                project,
+                conversation,
+            } => Response::LeadTasks {
+                tasks: s.lead_tasks(project, conversation).await?,
+            },
             Request::ListLeads => Response::Leads {
                 leads: s.leads().await?,
             },
@@ -435,6 +441,9 @@ impl Engine {
                 conversation,
             } => return Ok(Reply::Text(s.read_lead_log(project, conversation).await?)),
             Request::HearAgent { secret, message } => s.hear(secret, message).await?,
+            Request::AddLeadTask { secret, task } => {
+                Response::LeadTaskAdded(s.add_lead_task(&secret, task).await?)
+            }
             Request::RestartDaemon => Response::RestartPlanned {
                 active_tasks: s.plan_restart(),
             },

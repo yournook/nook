@@ -3,7 +3,8 @@ use std::path::PathBuf;
 use nook_client::Address;
 use nook_client::ssh::Host;
 use nook_core::paths::NookDir;
-use nook_core::protocol::{ClearedLead, Lead, LeadChange, LeadState, LeadStatus};
+use nook_core::protocol::{ClearedLead, Lead, LeadChange, LeadState, LeadStatus, LeadTask};
+use nook_core::task::{TaskId, TaskState};
 use serde_json::json;
 
 use super::{Shown, to_json};
@@ -26,7 +27,19 @@ fn lead() -> Lead {
         is_running: true,
         still_runs: None,
         said: Vec::new(),
+        can_make_tasks: true,
         changes: Vec::new(),
+        tasks: Vec::new(),
+    }
+}
+
+fn task(id: u64) -> LeadTask {
+    LeadTask {
+        id: TaskId::new(id).unwrap(),
+        project: "app".parse().unwrap(),
+        label: "my app".to_owned(),
+        title: format!("Title {id}"),
+        state: TaskState::Queued,
     }
 }
 
@@ -61,6 +74,7 @@ fn the_opening_says_what_the_lead_reads_and_how_to_leave_it() {
     let mut lead = lead();
     lead.said = vec!["it begins\u{1b} anew".to_owned()];
     lead.changes = vec![change(1)];
+    lead.tasks = vec![task(24)];
     let text = shown.opening(&lead);
     let lines: Vec<_> = text.lines().collect();
     assert_eq!(
@@ -70,14 +84,20 @@ fn the_opening_says_what_the_lead_reads_and_how_to_leave_it() {
              taken away and kept",
             "it is given a copy of main at 0123456789ab to read, without what is not committed \
              and without other branches",
-            lines[2],
+            "ask it for a task, and it adds one to the queue",
+            lines[3],
             "Nook took away what the lead changed: file1; it is kept in /kept/1",
+            "+ task 24 for my app · Title 24 · queued",
             "it gets every key but ctrl+g: ctrl+g q leaves it, and ctrl+g ctrl+g sends ctrl+g",
             "`nook lead` comes back to it",
         ]
     );
-    assert!(lines[2].starts_with("it begins"), "{text}");
+    assert!(lines[3].starts_with("it begins"), "{text}");
     assert!(!text.contains('\u{1b}'), "{text:?}");
+
+    lead.can_make_tasks = false;
+    let offer = "ask it for a task, and it adds one to the queue\n";
+    assert_eq!(shown.opening(&lead), text.replace(offer, ""));
 
     lead.commit = None;
     let text = shown.opening(&lead);
@@ -166,12 +186,46 @@ fn after_a_session_only_what_is_new_is_said() {
         ..lead()
     };
     let before = with(&["old"], &[1, 2]);
-    let text = shown.parting(&before, true, Ok(Some(with(&["old", "new"], &[1, 2, 3]))));
+    let now = with(&["old", "new"], &[1, 2, 3]);
+    let text = shown.parting(&before, true, Ok(Some(now)));
     assert_eq!(
         text,
         "left the lead of app, which goes on; `nook lead` comes back to it\nnew\n\
          Nook took away what the lead changed: file3; it is kept in /kept/3\n"
     );
+}
+
+#[test]
+fn after_a_session_each_new_task_is_named_however_many_there_are() {
+    let there = there();
+    let shown = Shown::new(&there, "app");
+    let old = Lead {
+        tasks: vec![task(4)],
+        ..lead()
+    };
+    assert_eq!(shown.new_tasks(&old, Some(vec![task(4)])), "");
+    let line = |id: u64| format!("+ task {id} for my app · Title {id} · queued\n");
+    let lines: Vec<_> = (5..=16).map(line).collect();
+    let now = Some((4..=16).map(task).collect());
+    assert_eq!(shown.new_tasks(&old, now), lines.concat());
+    assert_eq!(
+        shown.new_tasks(&old, None),
+        "Nook cannot say now which tasks the lead has made; `nook --host build status` lists all \
+         tasks\n"
+    );
+}
+
+#[test]
+fn the_last_tasks_are_listed_and_the_others_are_counted() {
+    let here = here();
+    let shown = Shown::new(&here, "app");
+    let listed = |count: u64| shown.tasks(&(1..=count).map(task).collect::<Vec<_>>());
+    let line = |id: u64| format!("+ task {id} for my app · Title {id} · queued\n");
+    let lines = |ids: std::ops::RangeInclusive<u64>| ids.map(line).collect::<Vec<_>>().concat();
+    assert_eq!(listed(0), "");
+    assert_eq!(listed(10), lines(1..=10));
+    let earlier = "tasks that it made before these: 2; `nook lead status --json` has them\n";
+    assert_eq!(listed(12), earlier.to_owned() + &lines(3..=12));
 }
 
 #[test]
@@ -236,18 +290,44 @@ fn a_change_says_what_is_known_of_it_and_where_it_is_kept() {
 }
 
 #[test]
+fn a_change_where_claude_code_keeps_answers_can_be_of_the_person() {
+    let here = here();
+    for (path, can_be) in [
+        // Git names a new directory and not what is in it.
+        (".claude/", true),
+        (".claude/settings.local.json", true),
+        (".claude/settings.json", false),
+        ("a/.claude/", false),
+    ] {
+        let changed = LeadChange {
+            paths: vec!["a".to_owned(), path.to_owned()],
+            problems: vec!["It is closed.".to_owned()],
+            ..change(1)
+        };
+        let text = Shown::new(&here, "app").change(&changed);
+        let lines: Vec<_> = text.lines().collect();
+        assert_eq!(lines.len(), if can_be { 3 } else { 2 }, "{text}");
+        let says = "So that change can be yours, and Claude Code asks again.";
+        assert_eq!(lines[1].ends_with(says), can_be, "{text}");
+        assert_eq!(lines.last(), Some(&"It is closed."), "{path}");
+    }
+}
+
+#[test]
 fn a_cleared_conversation_can_be_found_again() {
     let there = there();
     let cleared = ClearedLead {
         conversation: 2,
         said: vec!["it did not end".to_owned()],
         changes: vec![change(1)],
+        tasks: vec![task(5)],
     };
     assert_eq!(
         Shown::new(&there, "app").cleared(&cleared),
         "cleared the conversation 2 with the lead of app; `nook --host build lead log 2` prints \
          it, and `nook --host build lead` begins a new one\nit did not end\n\
-         Nook took away what the lead changed: file1; it is kept in /kept/1 on build\n"
+         Nook took away what the lead changed: file1; it is kept in /kept/1 on build\n\
+         + task 5 for my app · Title 5 · queued\n"
     );
 }
 
@@ -301,6 +381,7 @@ fn the_status_has_a_line_for_each_lead_and_what_it_said_below() {
         lead: Some(Lead {
             said: vec!["it said".to_owned()],
             changes: vec![change(1)],
+            tasks: vec![task(5)],
             ..lead()
         }),
         ..status()
@@ -313,7 +394,7 @@ fn the_status_has_a_line_for_each_lead_and_what_it_said_below() {
     };
     let text = shown.status(&[talked, broken, status()]);
     let lines: Vec<_> = text.lines().collect();
-    assert_eq!(lines.len(), 5, "{text}");
+    assert_eq!(lines.len(), 6, "{text}");
     for (line, start, end) in [
         (
             0,
@@ -322,14 +403,15 @@ fn the_status_has_a_line_for_each_lead_and_what_it_said_below() {
         ),
         (1, "  it said", "it said"),
         (2, "  Nook took away", "it is kept in /kept/1"),
-        (3, "api", "its record is broken"),
-        (4, "my app", "no conversation"),
+        (3, "  + task 5 for my app", "queued"),
+        (4, "api", "its record is broken"),
+        (5, "my app", "no conversation"),
     ] {
         let line = lines[line];
         assert!(line.starts_with(start) && line.ends_with(end), "{line}");
     }
     assert!(lines[0].contains(" waiting "), "{text}");
-    assert!(lines[3].contains(" unknown "), "{text}");
+    assert!(lines[4].contains(" unknown "), "{text}");
 
     let left = LeadStatus {
         lead: Some(Lead {
@@ -353,6 +435,7 @@ fn the_json_has_every_field_of_a_lead() {
             still_runs: Some("7 may still run".to_owned()),
             said: vec!["it said".to_owned()],
             changes: vec![change(1)],
+            tasks: vec![task(24)],
             ..lead()
         }),
         cleared: vec![1],
@@ -384,12 +467,17 @@ fn the_json_has_every_field_of_a_lead() {
                     "number": 1, "paths": ["file1"], "more_paths": 0, "not_compared": null,
                     "repositories": [], "problems": [], "more_problems": 0, "files": "/kept/1",
                 }],
+                "tasks": [{
+                    "task": 24, "project": "app", "label": "my app", "title": "Title 24",
+                    "state": "queued",
+                }],
                 "cleared": [1], "error": null,
             },
             {
                 "lead": "app", "label": "my app", "kind": "project", "state": null,
                 "reads": ["app"], "conversation": null, "agent": null, "branch": null,
-                "commit": null, "is_running": false, "still_runs": null, "said": [], "changes": [], "cleared": [],
+                "commit": null, "is_running": false, "still_runs": null, "said": [], "changes": [],
+                "tasks": [], "cleared": [],
                 "error": "its record is broken",
             },
         ]})

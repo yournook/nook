@@ -30,6 +30,7 @@ use crate::event::{
 use crate::file_plan::FromFile;
 use crate::hold::Hold;
 use crate::issue::Issue;
+use crate::lead::event::ByLead;
 use crate::limit_wait::LimitWait;
 use crate::pattern::PathPattern;
 use crate::protocol::NoRoom;
@@ -409,6 +410,9 @@ pub struct Task {
     pub issue: Option<Issue>,
     /// Whether the label of the issue made the task.
     pub by_label: bool,
+    /// The lead that made the task, if no person did.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub by_lead: Option<Box<ByLead>>,
     /// What became of the issue on GitHub since, if Nook follows it.
     pub issue_change: IssueChange,
     /// The title that the user gave the task, if they did. [`Task::title`] is never
@@ -664,6 +668,7 @@ pub(crate) mod samples {
             turn: None,
             issue: None,
             by_label: false,
+            by_lead: None,
             issue_change: IssueChange::default(),
             given_title: None,
             from_file: None,

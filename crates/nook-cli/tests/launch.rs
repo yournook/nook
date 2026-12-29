@@ -184,6 +184,10 @@ impl Held {
     /// The process that `daemon` has started and now cannot record, with its arguments. Those of
     /// the steps before it are recorded.
     fn process_of(&self, daemon: Pid) -> Option<(Pid, String)> {
+        // Asked first: an earlier step that is not recorded yet looks the same.
+        if groups(&self.database, "true") != self.before {
+            return None;
+        }
         let mut ps = Command::new("ps");
         ps.args(["-A", "-ww", "-o", "pid=,ppid=,args="]);
         let output = ps.output().expect("ps should run");
@@ -195,12 +199,10 @@ impl Held {
             (is_child && args.contains(" __launch "))
                 .then_some((Pid::from_raw(pid.parse().ok()?)?, args.to_owned()))
         });
-        let found = children.find(|(pid, _)| {
+        children.find(|(pid, _)| {
             let is_it = format!("json_extract(data, '$.pgid') = {}", pid.as_raw_nonzero());
             groups(&self.database, &is_it) == 0
-        });
-        // Asked last, so that no process of an earlier step is taken for it.
-        found.filter(|_| groups(&self.database, "true") == self.before)
+        })
     }
 }
 

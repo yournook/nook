@@ -63,8 +63,9 @@ fn update(nook: &NookDir) -> anyhow::Result<()> {
     } = client::attempt(nook)?
     {
         bail!(
-            "{active} task(s) are still active with the version before this one, so nook cannot \
-             be updated again yet. Try again when they have ended."
+            "{active} task(s) or lead(s) are still active with the version before this one, so \
+             nook cannot be updated again yet. Try again when they have ended, or end them with \
+             `nook daemon stop`."
         );
     }
     let source = Source::from_environment()?;
@@ -220,8 +221,11 @@ fn restart_daemon(nook: &NookDir, version: Version) -> anyhow::Result<()> {
         None => {}
         Some(0) => println!("The daemon starts again with nook {version}."),
         Some(active) => println!(
-            "{active} task(s) are active. The daemon goes on with the version before until they \
-             have ended, and then starts again with nook {version}."
+            "{active} task(s) or lead(s) are active. The daemon goes on with the version before \
+             until they have ended, and then starts again with nook {version}. If you do not want to \
+             wait for a lead, go to it with `nook lead`, or end its conversation with `nook lead \
+             clear`. If they cannot reach the daemon now, `nook daemon stop` ends all that is \
+             active."
         ),
     }
     Ok(())

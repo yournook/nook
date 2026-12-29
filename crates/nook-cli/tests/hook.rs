@@ -1150,6 +1150,34 @@ fn nothing_that_goes_wrong_keeps_an_agent_from_its_end() {
     assert_eq!(said, json!({ "decision": "block", "reason": "a\n\nb" }));
 }
 
+#[test]
+fn nothing_that_goes_wrong_keeps_a_message_from_the_lead() {
+    let home = TempHome::new();
+    let prompt = json!({ "hook_event_name": "UserPromptSubmit" });
+    let at_prompt = |message: &Value, args: &[&str]| {
+        let args = [&["--at-prompt"], args].concat();
+        let output = hook(Cli::ClaudeCode, &home, "s", &args, message);
+        (output.status.code(), stdout_of(&output))
+    };
+    // The agent would take 2 for a reason to refuse the message.
+    let fails = (Some(1), String::new());
+    assert_eq!(at_prompt(&prompt, &[]), fails, "no daemon");
+    assert_eq!(at_prompt(&json!({}), &[]), fails, "an unknown message");
+    fake_daemon(&home, None);
+    let late = at_prompt(&prompt, &["--limit-ms", "200"]);
+    assert_eq!(late, fails, "no answer");
+    fake_daemon(&home, Some("nonsense"));
+    assert_eq!(at_prompt(&prompt, &[]), fails, "an unknown answer");
+
+    let answer = "{\"type\":\"prompt_answered\",\"text\":\"a \\\"b\\\"\\nc\"}";
+    fake_daemon(&home, Some(answer));
+    let (code, said) = at_prompt(&prompt, &[]);
+    assert_eq!(code, Some(0));
+    let said: Value = serde_json::from_str(&said).expect("it is JSON");
+    let more = json!({ "hookEventName": "UserPromptSubmit", "additionalContext": "a \"b\"\nc" });
+    assert_eq!(said, json!({ "hookSpecificOutput": more }));
+}
+
 fn an_operation_is_refused_if_the_agent_says_too_little(cli: Cli) {
     let home = TempHome::new();
     let hook = |variable: &str, input: Stdio| {

@@ -32,7 +32,7 @@ mod succession;
 
 use std::fmt::Write as _;
 use std::path::Path;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -412,15 +412,26 @@ pub(crate) fn repository_with(pull_request: &PullRequest) -> Option<String> {
 /// Gets `commit` from GitHub, unless the repository `repo` has it. No ref of the
 /// repository changes.
 pub(crate) fn fetch(repo: &Path, environment: &Environment, commit: &str) -> Result<(), Error> {
-    fetch_with(repo, environment, commit, std::thread::sleep)
+    fetch_within(FETCH_TIMEOUT, repo, environment, commit)
 }
 
-/// Like [`fetch`], but calls `pause` before each new try.
+/// The same with another limit than [`FETCH_TIMEOUT`].
+pub(crate) fn fetch_within(
+    limit: Duration,
+    repo: &Path,
+    environment: &Environment,
+    commit: &str,
+) -> Result<(), Error> {
+    fetch_with(limit, repo, environment, commit, std::thread::sleep)
+}
+
+/// Like [`fetch_within`], but calls `pause` before each new try. The `limit` is for all of them.
 ///
 /// While `git worktree add` makes a worktree, its `HEAD` names no commit for a moment. Git looks
 /// at every worktree at the end of a fetch, and fails then. So a task that starts would let the
 /// fetch of another one fail.
 fn fetch_with(
+    limit: Duration,
     repo: &Path,
     environment: &Environment,
     commit: &str,
@@ -440,10 +451,12 @@ fn fetch_with(
         commit,
     ];
     let failed = |detail: String| Error::git("fetch", detail);
+    let started = Instant::now();
+    let left = || limit.saturating_sub(started.elapsed());
     let mut pauses = FETCH_PAUSES.into_iter();
     let output = loop {
         let git = git_with_remote(Hooks::Off, environment, repo, args);
-        let output = run(git, &[], FETCH_TIMEOUT).map_err(|error| failed(error.to_string()))?;
+        let output = run(git, &[], left()).map_err(|error| failed(error.to_string()))?;
         if output.status.success() {
             return Ok(());
         }
@@ -451,7 +464,8 @@ fn fetch_with(
         if !said.contains("bad object worktrees/") {
             break output;
         }
-        match pauses.next() {
+        let has_time = |wait: &Duration| left().checked_sub(*wait).is_some();
+        match pauses.next().filter(has_time) {
             Some(wait) => pause(wait),
             None => break output,
         }

@@ -74,6 +74,20 @@ fn paths_follow_the_layout() {
     assert_eq!(nook.trial_tmp(&project), Path::new("/n/tmp/app/trial"));
     let left = nook.trial_left(&project);
     assert_eq!(left, Path::new("/n/projects/app/trial-left.json"));
+    let changes = nook.lead_changes(&project, 3);
+    for (path, expected) in [
+        (nook.lead_record(&project), "/n/leads/app/lead.json"),
+        (nook.lead_copy(&project), "/n/leads/app/copy"),
+        (nook.lead_git(&project), "/n/leads/app/git"),
+        (nook.lead_scratch(&project), "/n/leads/app/new"),
+        (changes, "/n/leads/app/conversations/3/changes"),
+        (
+            nook.lead_git_config(&project, 3),
+            "/n/leads/app/conversations/3/gitconfig",
+        ),
+    ] {
+        assert_eq!(path, Path::new(expected));
+    }
     let home = TempHome::new();
     let repo = TestRepo::init(home.path().join("repo"));
     let branch = BranchName::parse(repo.path(), "feature/login").unwrap();

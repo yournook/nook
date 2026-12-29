@@ -438,6 +438,10 @@
           "tasks": "task 5 and task 6"
         },
         {
+          "kind": "base_conflict",
+          "base": "main"
+        },
+        {
           "kind": "conflict",
           "base": "main"
         },

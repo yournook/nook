@@ -56,14 +56,14 @@ impl Scheduler {
             base: loaded.base_branch(),
             environment: &self.0.environment,
         };
-        let built_on = match starts.find(&store, &task)? {
+        let built_on = match starts.find_newer(&store, &task, &changes.base_commit)? {
             Start::At(built_on) => built_on,
             Start::Conflict(conflict) => {
                 return Err(Error::other(format!("{conflict}; correct one of them")));
             }
         };
         let recorded = task.built_on(&changes.base_commit);
-        let merged = earlier::update(starts.repo, id, built_on, commit, &recorded)?;
+        let merged = earlier::update(starts.repo, id, None, built_on, commit, &recorded)?;
         let update = match merged {
             Merged::To(update) => update,
             Merged::Nothing => {
@@ -121,6 +121,14 @@ pub(crate) fn ensure_updatable(task: &Task, history: &History) -> Result<(), Err
     if history.rejection().is_some() {
         return Err(Error::other(format!(
             "task {id} was rejected by the user, so it is not updated"
+        )));
+    }
+    if let Some(conflict) = task.base_conflict() {
+        // Its merge would conflict as well, or say nothing about this one anymore.
+        return Err(Error::other(format!(
+            "{}, and that comes before an update of task {id}; a fix, `f` in the terminal UI or \
+             `nook task fix {id}`, lets its agent solve it",
+            conflict.describe()
         )));
     }
     Ok(())

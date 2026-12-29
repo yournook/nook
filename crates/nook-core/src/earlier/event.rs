@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 
 #[cfg(doc)]
 use crate::event::Event;
+use crate::pull_request::BaseBranch;
 use crate::task::TaskId;
 
 /// The data of [`Event::ChangesTaken`]. The branch of the task has the changes of the tasks
@@ -41,8 +42,9 @@ impl BuiltOn {
     }
 }
 
-/// The data of [`Event::UpdateConflicted`]. Newer changes of the earlier tasks conflict with
-/// those of the task, so the branch did not get them. The agent of the task can solve that.
+/// The data of [`Event::UpdateConflicted`]. Newer changes of the earlier tasks, or of the base
+/// branch, conflict with those of the task, so the branch did not get them. The agent of the
+/// task can solve that.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct UpdateConflict {
     /// The commit of the task that conflicts.
@@ -52,11 +54,28 @@ pub struct UpdateConflict {
     /// The files in conflict, each on one line, because an agent is told them.
     #[serde(deserialize_with = "crate::github::files")]
     pub files: Vec<String>,
+    /// The base branch, if Nook took that in by itself before the gates. `None` if somebody
+    /// asked for the newer changes of the earlier tasks.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub base: Option<BaseBranch>,
 }
 
-/// The data of [`Event::UpdatePrepared`], recorded when the checks of a task run again with
-/// newer changes of the earlier tasks. Nook merged those with the commit of the task, and the
-/// run moves the branch to the merge.
+impl UpdateConflict {
+    /// Says what conflicts, on one line.
+    #[must_use]
+    pub fn describe(&self) -> String {
+        let whose = match &self.base {
+            Some(base) => base.to_string(),
+            None => self.built_on.tasks(),
+        };
+        let files = self.files.join(", ");
+        format!("the last changes of {whose} conflict in {files}")
+    }
+}
+
+/// The data of [`Event::UpdatePrepared`], recorded when the checks of a task run with newer
+/// changes of the earlier tasks, or of the base branch. Nook merged those with the commit of the
+/// task, and the run moves the branch to the merge.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Update {
     /// The commit of the task that was merged.
@@ -65,6 +84,9 @@ pub struct Update {
     pub built_on: BuiltOn,
     /// The merge.
     pub merged: String,
+    /// The base branch, as in [`UpdateConflict::base`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub base: Option<BaseBranch>,
 }
 
 #[cfg(test)]
@@ -80,11 +102,21 @@ pub(crate) mod samples {
             commit: "c0ffee".to_owned(),
             built_on: sample_built_on(),
             merged: "m3r6e".to_owned(),
+            base: None,
+        };
+        let of_base = Update {
+            base: Some("main".into()),
+            ..update.clone()
         };
         vec![
             sample_recorded(35, Event::ChangesTaken(sample_built_on())),
             sample_recorded(36, Event::UpdatePrepared(Box::new(update))),
             sample_recorded(37, Event::UpdateConflicted(Box::new(sample_conflict()))),
+            sample_recorded(76, Event::UpdatePrepared(Box::new(of_base))),
+            sample_recorded(
+                77,
+                Event::UpdateConflicted(Box::new(sample_base_conflict())),
+            ),
         ]
     }
 
@@ -93,6 +125,14 @@ pub(crate) mod samples {
             commit: "c0ffee".to_owned(),
             built_on: sample_built_on(),
             files: vec!["src/lib.rs".to_owned()],
+            base: None,
+        }
+    }
+
+    pub(crate) fn sample_base_conflict() -> UpdateConflict {
+        UpdateConflict {
+            base: Some("main".into()),
+            ..sample_conflict()
         }
     }
 

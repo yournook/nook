@@ -6,7 +6,7 @@ use nook_test_support::TempHome;
 use proptest::prelude::*;
 use proptest::sample::select;
 
-use super::{Trigger, transitions};
+use super::{Trigger, allows, transitions};
 use crate::Error;
 use crate::event::{Decider, Decision, Event, StateChanged, TaskCreated, Verdict};
 use crate::paths::NookDir;
@@ -135,6 +135,16 @@ fn apply(from: Option<TaskState>, trigger: Trigger) -> Result<TaskState, Error> 
 
 fn origins() -> impl Iterator<Item = Option<TaskState>> {
     std::iter::once(None).chain(TaskState::VARIANTS.iter().copied().map(Some))
+}
+
+#[test]
+fn a_state_allows_what_the_table_has_a_row_for() {
+    for &from in TaskState::VARIANTS {
+        for &trigger in Trigger::VARIANTS {
+            let has_row = table_row(Some(from), trigger).is_some();
+            assert_eq!(allows(from, trigger), has_row, "{from} {trigger}");
+        }
+    }
 }
 
 #[test]

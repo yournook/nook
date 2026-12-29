@@ -157,9 +157,11 @@ fn open(place: &Place<'_>, task: &Task) -> Result<TaskGit, Error> {
     }
     if git.has_old_index()? {
         return Err(refused(
-            "its index is from before Nook brought in the new changes of the earlier tasks",
+            "its index is from before what Nook has merged into its branch",
         ));
     }
+    // So this changes no index.
+    git.finish_move()?;
     Ok(git)
 }
 

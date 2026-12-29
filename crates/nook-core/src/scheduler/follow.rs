@@ -656,8 +656,9 @@ impl Round<'_> {
             return;
         }
         let environment = &self.scheduler.0.environment;
-        let files = pull_request::fetch(self.repo, environment, &conflict.base_commit)
-            .and_then(|()| merge(self.repo, &head, &conflict.base_commit));
+        let base = &conflict.base_commit;
+        let files = pull_request::fetch(self.repo, environment, base)
+            .and_then(|()| merge(self.repo, base, &head, base));
         match files {
             // They can be of the base branch on GitHub, so of anyone who can write to it.
             Ok(merged) => {

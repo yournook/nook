@@ -830,7 +830,7 @@ fn a_busy_daemon_of_an_older_version_goes_on_and_the_other_machine_is_to_be_upda
     let daemon = OtherDaemon::start(&fixture.there, PROTOCOL_VERSION - 1, 1);
     let said = fail(&fixture.run(&["status"]));
     assert!(
-        said.contains("It has 1 active task(s) and goes on"),
+        said.contains("It has 1 active task(s) or lead(s) and goes on"),
         "{said}"
     );
     assert!(said.contains("Update nook on there"), "{said}");

@@ -38,7 +38,10 @@ pub(crate) fn all() -> Samples {
         call: text("toolu_1"),
         end,
     });
-    let said = [Said::Started].into_iter().chain(asks).chain(ends);
+    let said = [Said::Started, Said::Interrupted]
+        .into_iter()
+        .chain(asks)
+        .chain(ends);
     let last_message = Some(text("Done."));
     let said = said.chain([Said::Ends { last_message }]);
     let requests = said.map(|said| Request::HearAgent {

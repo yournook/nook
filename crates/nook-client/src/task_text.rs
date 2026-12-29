@@ -36,14 +36,23 @@ impl Connection {
         project: ProjectName,
         id: TaskId,
         text: TaskText,
-        mut goes_on: Box<dyn FnMut() -> bool + 'a>,
+        goes_on: Box<dyn FnMut() -> bool + 'a>,
     ) -> anyhow::Result<TextReader<'a>> {
         let request = Request::ReadText {
             project,
             task: id,
             text,
         };
-        match self.request_while(&request, &mut goes_on)? {
+        self.read_pieces(&request, goes_on)
+    }
+
+    /// Reads the text with which the daemon answers `request`, as long as `goes_on` says yes.
+    pub(crate) fn read_pieces<'a>(
+        &'a mut self,
+        request: &Request,
+        mut goes_on: Box<dyn FnMut() -> bool + 'a>,
+    ) -> anyhow::Result<TextReader<'a>> {
+        match self.request_while(request, &mut goes_on)? {
             Response::TaskText(piece) => Ok(TextReader {
                 daemon: &mut self.reader,
                 restarts: piece.restarts,

@@ -52,6 +52,7 @@ mod groups;
 mod interrupt;
 mod issue;
 mod issue_report;
+mod lead;
 mod leftovers;
 mod limit_wait;
 mod next_start;
@@ -107,6 +108,7 @@ use crate::error::describe;
 use crate::event::StateChanged;
 use crate::exclusive::Line;
 use crate::interruption::Interruption;
+use crate::lead::seat::Leads;
 use crate::lock::ProjectLock;
 use crate::operation::{Answer, Hooks, Message, Said};
 use crate::paths::NookDir;
@@ -152,6 +154,8 @@ struct Inner {
     /// The tasks that are running, or `None` once closed. Locked while a task
     /// is started, so that no task becomes active after the close.
     running: Mutex<Option<Running>>,
+    /// The leads of the projects, which are no tasks.
+    leads: Leads,
     /// Changes whenever a task has ended.
     ended: watch::Sender<()>,
     /// Changes whenever a client has changed the projects or their groups.
@@ -314,6 +318,7 @@ impl Scheduler {
             environment,
             line: Line::default(),
             running: Mutex::new(Some(Running::default())),
+            leads: Leads::default(),
             ended: watch::Sender::new(()),
             projects_changed: watch::Sender::new(()),
             looks: Mutex::default(),
@@ -830,18 +835,25 @@ impl Scheduler {
         }
     }
 
-    /// The number of tasks and trials that are running, over all projects.
+    /// The number of tasks and trials that are running, over all projects, and of the leads that
+    /// work, so of all that a stop of the daemon would interrupt.
     pub(crate) fn active_tasks(&self) -> u32 {
-        self.running().as_mut().map_or(0, |running| {
+        let tasks = self.running().as_mut().map_or(0, |running| {
             while running.tasks.try_join_next().is_some() {}
             u32::try_from(running.tasks.len()).unwrap_or(u32::MAX)
-        })
+        });
+        tasks.saturating_add(self.0.leads.working())
     }
 
-    /// Starts no task from now on and returns the running ones. Dropping the
+    /// Starts no task and no lead from now on and returns the running ones. Dropping the
     /// returned set aborts them.
     pub(crate) fn close(&self) -> JoinSet<()> {
-        self.running().take().unwrap_or_default().tasks
+        let mut tasks = self.running().take().unwrap_or_default().tasks;
+        let mut leads = self.0.leads.close();
+        if !leads.is_empty() {
+            tasks.spawn(async move { while leads.join_next().await.is_some() {} });
+        }
+        tasks
     }
 
     fn running(&self) -> MutexGuard<'_, Option<Running>> {
@@ -887,6 +899,9 @@ mod stopped_on_purpose_tests;
 
 #[cfg(test)]
 mod rules;
+
+#[cfg(test)]
+mod take_in_tests;
 
 #[cfg(test)]
 mod tests;

@@ -28,7 +28,7 @@
 
 mod diff;
 pub(crate) mod event;
-mod git_step;
+pub(crate) mod git_step;
 
 use std::fmt::Write as _;
 use std::path::Path;
@@ -377,7 +377,7 @@ impl Beside<'_> {
         let worked = git_step::run(
             self.supervisor,
             store,
-            (id, agent.map(ProcessGroupStarted::leader)),
+            (id, "during-diff", agent.map(ProcessGroupStarted::leader)),
             left,
             self.over(),
             source.dir.clone(),

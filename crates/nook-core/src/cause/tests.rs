@@ -32,7 +32,7 @@ use crate::store::fixture::{created, recorded};
 use crate::task::event::samples::sample_limit;
 use crate::task::history::History;
 use crate::task::{BeforeResume, NotClosed, Task, TaskId, TaskState};
-use crate::transition::{Trigger, allows, transitions};
+use crate::transition::{Trigger, transitions};
 
 const GONE: &str = "the conversation is gone; /home/me/.x";
 
@@ -765,7 +765,9 @@ fn assert_helps(task: &Task, told: &NeedsYou) {
     );
     for action in &told.actions {
         let trigger = trigger_of(action.kind);
-        let is_allowed = trigger.is_none_or(|trigger| allows(state, trigger));
+        let mut rows = transitions();
+        let is_allowed =
+            trigger.is_none_or(|of| rows.any(|(from, by, _)| (from, by) == (Some(state), of)));
         assert!(is_allowed, "{state}: {action:?}");
         assert!(!action.does.is_empty(), "{action:?}");
         let outside = matches!(
@@ -805,6 +807,24 @@ fn every_state_that_needs_a_person_has_a_cause_and_only_what_it_allows() {
     for (shown, ..) in ways() {
         assert_helps(&shown.task, &shown.told().unwrap());
     }
+}
+
+/// Whatever else helps for the same cause.
+#[test]
+fn what_would_change_nothing_is_not_named() {
+    let kinds = |shown: &Shown| {
+        let actions = shown.told().unwrap().actions.into_iter();
+        actions.map(|it| it.kind).collect::<Vec<_>>()
+    };
+    // No gate ran, so an agent would hear of nothing to fix.
+    let gone = Shown::stopped(TaskState::Preparing, Trigger::ConversationGone, Vec::new());
+    assert!(gone.task.can_be_fixed());
+    assert!(!kinds(&gone).contains(&ActionKind::Fix));
+    // It has the changes by now, so nothing has to wait for the other task.
+    let updated =
+        in_review([SignalKind::EarlierTaskChanged]).while_the_other_is(TaskState::Running);
+    let kinds = kinds(&updated);
+    assert!(!kinds.contains(&ActionKind::CorrectOther), "{kinds:?}");
 }
 
 /// A task that needs nobody has neither, whatever is known about it.
@@ -863,6 +883,14 @@ fn a_cause_says_what_was_recorded_as_it_is() {
     assert_eq!(details, [Some("main"), Some("by mika"), Some("test, docs")]);
     let cut_off = detail(&ci(&[PullRequestCheckOutcome::CutOff]));
     assert_eq!(cut_off.as_deref(), Some("cut off, no result: job 1"));
+
+    let stuck = Shown::waiting().with(|task| {
+        task.held_back_by = vec![given_up(2)];
+        stuck_behind(task, given_up(2));
+    });
+    let first = first(&stuck);
+    assert_eq!(first.kind, CauseKind::StuckBehind);
+    assert_eq!(first.detail.as_deref(), Some("waits for task 2 (dropped)"));
 
     let conflict = Shown::passed().with(|task| {
         task.update_conflict = Some(Box::new(sample_update_conflict()));
@@ -1234,8 +1262,13 @@ fn a_signal_leads_to_what_it_is_about_once() {
     assert_eq!(look_at(&details), [place_of("agent", 1)]);
     details.logs.clear();
     assert_eq!(look_at(&details), []);
-    // The detail of the signal names the task, or the run of one that an older Nook recorded.
-    for named in [SignalKind::EarlierTaskChanged, SignalKind::AgentUnheard] {
+    // The detail of the signal names the task, the files, or the run of one that an older Nook
+    // recorded.
+    for named in [
+        SignalKind::EarlierTaskChanged,
+        SignalKind::BaseConflict,
+        SignalKind::AgentUnheard,
+    ] {
         assert_eq!(found(named, vec![None]), []);
     }
     let unknown = Subject::Check {

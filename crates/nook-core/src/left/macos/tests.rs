@@ -1,4 +1,21 @@
+use nook_test_support::TempHome;
+
 use super::*;
+use crate::git::in_group;
+use crate::supervisor::Joining;
+
+/// Otherwise a step would wait for a `ps` that hangs, whatever its limit is.
+#[test]
+fn a_process_is_looked_at_in_the_group_of_the_step() {
+    let home = TempHome::new();
+    let own = std::process::id();
+    assert!(process_now(own).is_some());
+    // A group without a process. Nobody can join it.
+    let nobody = 0x3fff_fff0;
+    let group = (Joining::of(nobody), nobody);
+    let looked = in_group(group, home.path(), || process_now(own));
+    assert_eq!(looked, None);
+}
 
 /// It would be another one after the user has changed the time zone.
 #[tokio::test]

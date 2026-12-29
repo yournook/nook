@@ -91,6 +91,41 @@ impl Starts<'_> {
     /// Fails if one of them is not done, if a commit is neither here nor on GitHub, and if
     /// git fails.
     pub(crate) fn find(&self, store: &EventStore, task: &Task) -> Result<Start, Error> {
+        self.find_with(store, task, None, &[])
+    }
+
+    /// The same for a `task` that is built on `start` already, which has what the base branch had at
+    /// some time. A start without that would take back what others have merged.
+    ///
+    /// # Errors
+    ///
+    /// Fails as [`find`](Self::find) does.
+    pub(crate) fn find_newer(
+        &self,
+        store: &EventStore,
+        task: &Task,
+        start: &str,
+    ) -> Result<Start, Error> {
+        let here = resolve_branch(self.repo, self.base)?;
+        let common = git(self.repo, ["merge-base", start, &here]).line()?;
+        let mut has = Vec::new();
+        for commit in store.history(task.id)?.bases.on_github(self.repo)? {
+            if is_ancestor(self.repo, &commit, start)? {
+                has.push(commit);
+            }
+        }
+        self.find_with(store, task, common.as_deref(), &has)
+    }
+
+    /// Finds the start of `task`, which gets the base branch also if no earlier task has `here`, a
+    /// commit of that branch in this repository, or one of the `named` ones, which are on GitHub.
+    fn find_with(
+        &self,
+        store: &EventStore,
+        task: &Task,
+        here: Option<&str>,
+        named: &[String],
+    ) -> Result<Start, Error> {
         if let Some(Holder { task, state }) = not_done(store, task)?.first() {
             return Err(Error::other(format!(
                 "task {task} is {state} by now, and its changes are needed"
@@ -100,9 +135,30 @@ impl Starts<'_> {
         ids.sort_unstable();
         let earlier = ids.into_iter().map(|id| self.read(store, id));
         let earlier: Vec<Earlier> = earlier.collect::<Result<_, _>>()?;
-        let closed: Vec<&str> = closed_without_a_task(task).collect();
-        let (parts, from_github) = self.parts(&earlier, &closed)?;
+        let mut on_github: Vec<&str> = closed_without_a_task(task).collect();
+        for commit in named {
+            if !self.is_in_one(commit, &earlier)? {
+                on_github.push(commit);
+            }
+        }
+        // Not one of those, because nobody may have pushed it. The branch here has it.
+        let needs_here = match here {
+            Some(commit) => !self.is_in_one(commit, &earlier)?,
+            None => false,
+        };
+        let needs_base = needs_here || !on_github.is_empty();
+        let (parts, from_github) = self.parts(&earlier, &on_github, needs_base)?;
         self.join(task.id, &parts, from_github, &earlier)
+    }
+
+    /// Whether the commit of one of `tasks` has `commit`.
+    fn is_in_one(&self, commit: &str, tasks: &[Earlier]) -> Result<bool, Error> {
+        for has in tasks.iter().filter_map(|task| task.has.as_deref()) {
+            if has_commit(self.repo, has)? && is_ancestor(self.repo, commit, has)? {
+                return Ok(true);
+            }
+        }
+        Ok(false)
     }
 
     fn read(&self, store: &EventStore, id: TaskId) -> Result<Earlier, Error> {
@@ -128,17 +184,18 @@ impl Starts<'_> {
         })
     }
 
-    /// The commits that have the changes of `earlier` and those in `closed`, commits of the
-    /// base branch on GitHub. The base branch comes first. With them is the newest one that
-    /// GitHub named, if the base branch here does not have it.
+    /// The commits that have the changes of `earlier` and those in `named`, commits of the
+    /// base branch on GitHub. The base branch comes first, if a task or `needs_base` asks for it.
+    /// With them is the newest one that GitHub named, if the base branch here does not have it.
     fn parts<'a>(
         &self,
         earlier: &'a [Earlier],
-        closed: &[&str],
+        named: &[&str],
+        needs_base: bool,
     ) -> Result<(Vec<Part<'a>>, Option<String>), Error> {
         let here = resolve_branch(self.repo, self.base)?;
         let mut on_github: Option<String> = None;
-        for named in closed {
+        for named in named {
             self.take_newer(&mut on_github, named)?;
         }
         let (mut in_base, mut open) = (Vec::new(), Vec::new());
@@ -159,7 +216,7 @@ impl Starts<'_> {
         }
         if !open.is_empty() {
             in_base = self.not_in(in_base, &open)?;
-            if in_base.is_empty() && closed.is_empty() {
+            if in_base.is_empty() && !needs_base {
                 return Ok((open, None));
             }
         }
@@ -221,7 +278,8 @@ impl Starts<'_> {
         from_github: Option<String>,
         earlier: &[Earlier],
     ) -> Result<Start, Error> {
-        let mut commit = parts[0].commit.clone();
+        let base = &parts[0].commit;
+        let mut commit = base.clone();
         for (number, part) in parts.iter().enumerate().skip(1) {
             if is_ancestor(self.repo, &part.commit, &commit)? {
                 continue;
@@ -230,12 +288,13 @@ impl Starts<'_> {
                 commit.clone_from(&part.commit);
                 continue;
             }
-            let merged = merge(self.repo, &commit, &part.commit)?;
+            let merged = merge(self.repo, base, &commit, &part.commit)?;
             if !merged.files.is_empty() {
                 let conflict = self.conflict(&parts[..number], part, merged.files)?;
                 return Ok(Start::Conflict(conflict));
             }
-            commit = commit_tree(self.repo, id, &merged.tree, [&commit, &part.commit])?;
+            let parents = [commit.as_str(), &part.commit];
+            commit = commit_tree(self.repo, &needed_by(id), &merged.tree, parents)?;
         }
         let of = earlier.iter().map(|earlier| Taken {
             task: earlier.task,
@@ -256,9 +315,10 @@ impl Starts<'_> {
         last: &Part<'_>,
         files: Vec<String>,
     ) -> Result<StartConflict, Error> {
+        let base = &before[0].commit;
         let mut with = Vec::new();
         for part in before {
-            if !merge(self.repo, &part.commit, &last.commit)?
+            if !merge(self.repo, base, &part.commit, &last.commit)?
                 .files
                 .is_empty()
             {
@@ -299,24 +359,32 @@ pub(crate) struct Merged {
     pub(crate) files: Vec<String>,
 }
 
-/// Makes a merge commit of `parents` with the files of `tree` in `repo`, for the task `id`. No
-/// ref points to it yet.
+/// The message of a merge with the changes of the tasks that the task `id` needs.
+pub(crate) fn needed_by(id: TaskId) -> String {
+    format!("Merge what task {id} needs")
+}
+
+/// Makes a merge commit of `parents` with the files of `tree` in `repo`. No ref points to it
+/// yet.
 pub(crate) fn commit_tree(
     repo: &Path,
-    id: TaskId,
+    message: &str,
     tree: &str,
     parents: [&str; 2],
 ) -> Result<String, Error> {
-    let message = format!("Merge what task {id} needs");
     let [first, second] = parents;
     let commit_tree = ["commit-tree", tree, "-p", first, "-p", second, "-m"];
-    let made = git(repo, commit_tree).args([&message]).text()?;
+    let made = git(repo, commit_tree).args([message]).text()?;
     Ok(made.trim().to_owned())
 }
 
 /// Merges `theirs` into `ours`. Changes nothing but the objects of the repository.
-pub(crate) fn merge(repo: &Path, ours: &str, theirs: &str) -> Result<Merged, Error> {
-    merge_with(|| git(repo, [""; 0]), ours, theirs)
+///
+/// The attributes come from `base`, a commit of the base branch. Without one, Git reads them where
+/// it is started, and an agent can write a file there that selects a merge driver.
+pub(crate) fn merge(repo: &Path, base: &str, ours: &str, theirs: &str) -> Result<Merged, Error> {
+    let git = || git(repo, [""; 0]).attributes_from(base);
+    merge_with(git, ours, theirs)
 }
 
 /// Like [`merge`], but in the repository of what `git` returns.

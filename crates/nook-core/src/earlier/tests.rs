@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use nook_test_support::{TempHome, TestRepo};
 
-use super::event::samples::sample_conflict;
+use super::event::samples::{sample_base_conflict, sample_conflict};
 use super::event::{BuiltOn, Taken, Update, UpdateConflict};
 use super::taken::taken_since;
 use super::{Earlier, Merged, look, update};
@@ -118,6 +118,67 @@ fn an_update_can_bring_in_a_change_or_a_merge_but_not_a_merge_after_the_push() {
     assert!(!pushed(merged()).may_need_update());
     assert!(task(changed()).may_need_update());
     assert!(pushed(changed()).may_need_update());
+}
+
+/// Task 2 in `state`, whose earlier task has not changed. The base branch conflicts with it.
+fn conflicts_with_base(state: TaskState) -> Task {
+    Task {
+        update_conflict: Some(Box::new(sample_base_conflict())),
+        ..later(state, vec![closed(1, None)])
+    }
+}
+
+/// `nook task update` would refuse.
+#[test]
+fn a_conflict_with_the_base_branch_does_not_ask_for_an_update() {
+    let task = conflicts_with_base(TaskState::NeedsReview);
+    assert_eq!(task.base_conflict(), Some(&sample_base_conflict()));
+    assert!(!task.conflicts_with_earlier());
+    assert!(!task.is_behind());
+    assert!(!task.needs_update());
+    assert!(!task.may_need_update());
+
+    // Also not for what an update could bring in. The conflict comes first.
+    for news in [
+        closed(1, Some(TaskState::Merged)),
+        earlier(1, Some("c1"), Some("c2")),
+    ] {
+        let earlier = vec![news];
+        let mut task = Task {
+            earlier,
+            ..task.clone()
+        };
+        assert!(!task.may_need_update());
+        task.update_conflict = None;
+        assert!(task.may_need_update());
+    }
+
+    let with_earlier = Task {
+        update_conflict: Some(Box::new(sample_conflict())),
+        ..task
+    };
+    assert_eq!(with_earlier.base_conflict(), None);
+    assert!(with_earlier.conflicts_with_earlier());
+}
+
+#[test]
+fn a_task_that_has_ended_says_once_that_the_base_branch_conflicts() {
+    let about = "the last changes of main conflict in src/lib.rs".to_owned();
+    for (state, says) in [
+        (TaskState::Failed, true),
+        (TaskState::NeedsReview, true),
+        (TaskState::Verifying, false),
+        (TaskState::Dropped, false),
+    ] {
+        let task = conflicts_with_base(state);
+        assert_eq!(task.too_early(), Some(about.clone()));
+        assert_eq!(task.about_earlier(), says.then(|| about.clone()), "{state}");
+    }
+    let found = Task {
+        reason: format!("every check passed, but {about}"),
+        ..conflicts_with_base(TaskState::NeedsReview)
+    };
+    assert_eq!(found.about_earlier(), None);
 }
 
 #[test]
@@ -301,6 +362,24 @@ fn a_conflict_is_known_as_long_as_every_earlier_task_has_the_commit_that_it_is_w
     }
 }
 
+#[test]
+fn a_conflict_with_the_base_branch_is_known_also_if_an_earlier_task_changes() {
+    let first = Task {
+        commit: Some("c3".to_owned()),
+        ..task(TaskState::Passed)
+    };
+    let second = conflicts_with_base(TaskState::NeedsReview);
+    let mut tasks = BTreeMap::from([(id(1), first), (id(2), second)]);
+
+    look(&mut tasks);
+
+    let second = &tasks[&id(2)];
+    assert_eq!(second.base_conflict(), Some(&sample_base_conflict()));
+    // The reason of the state and a signal have the conflict already.
+    let says = "task 1 has commit c3 now, and this one has its commit c1";
+    assert_eq!(second.too_early().as_deref(), Some(says));
+}
+
 /// A repository with the commit `base` on `main`, `first` of task 1 on top of it, and
 /// `second`, which task 1 has now, on top of that. HEAD is at `first`.
 struct Fixture {
@@ -365,7 +444,7 @@ impl Fixture {
     /// The same for a task that is recorded to be built on `recorded`.
     fn update_from(&self, start: &str, commit: &str, recorded: &BuiltOn) -> Option<Update> {
         let built_on = self.built_on(start);
-        match update(self.repo.path(), id(2), built_on, commit, recorded).unwrap() {
+        match update(self.repo.path(), id(2), None, built_on, commit, recorded).unwrap() {
             Merged::To(update) => Some(update),
             Merged::Nothing => None,
             Merged::Conflict(conflict) => panic!("{conflict:?}"),
@@ -514,6 +593,34 @@ fn an_update_on_top_of_the_old_start_merges_it_into_the_commit() {
     assert_eq!(repo.repo.git(&["rev-parse", "nook/2"]), mine);
 }
 
+#[test]
+fn a_merge_of_the_base_branch_names_it_and_so_does_a_start_made_for_it() {
+    let repo = Fixture::new();
+    let mine = repo.task("added", "x\n");
+    repo.repo.git(&["checkout", "-q", &repo.base]);
+    let squash = repo.repo.write("first", "1\n").commit("task 1 (#1)");
+    let subject = |commit: &str| repo.show(commit, &["--format=%an: %s"]);
+
+    // The squash is not on top of the old start.
+    for (start, is_on_top) in [(&repo.second, true), (&squash, false)] {
+        let base = Some("main".into());
+        let recorded = repo.built_on(&repo.first);
+        let path = repo.repo.path();
+        let made = update(path, id(2), base, repo.built_on(start), &mine, &recorded);
+
+        let Merged::To(made) = made.unwrap() else {
+            panic!("it is merged");
+        };
+        assert_eq!(made.base, Some("main".into()));
+        let merge = subject(&made.merged);
+        assert!(merge.ends_with(": Merge main for task 2"), "{merge}");
+        assert_eq!(&made.built_on.start == start, is_on_top);
+        if !is_on_top {
+            assert_eq!(subject(&made.built_on.start), merge);
+        }
+    }
+}
+
 /// The agent merged the newer changes before they were the commit of the earlier task.
 #[test]
 fn an_update_that_has_nothing_to_merge_corrects_what_is_recorded() {
@@ -564,7 +671,7 @@ fn an_update_does_not_record_a_commit_whose_changes_were_taken_away() {
     recorded.of[0].commit = Some(repo.first.clone());
 
     let built_on = repo.built_on(&start);
-    let refused = update(repo.repo.path(), id(2), built_on, &mine, &recorded);
+    let refused = update(repo.repo.path(), id(2), None, built_on, &mine, &recorded);
 
     let says = "task 2 has the last commit of task 1, but an update took its changes away \
                 before, and Git does not merge them again; commit them anew in task 1";
@@ -577,7 +684,8 @@ fn an_update_does_not_record_a_commit_whose_changes_were_taken_away() {
         task: id(3),
         commit: Some(repo.first.clone()),
     });
-    let made = update(repo.repo.path(), id(2), built_on.clone(), &mine, &recorded);
+    let path = repo.repo.path();
+    let made = update(path, id(2), None, built_on.clone(), &mine, &recorded);
     let Merged::To(made) = made.unwrap() else {
         panic!("the record changes");
     };
@@ -618,6 +726,7 @@ fn a_branch_has_the_changes_of_an_update_that_conflicted_once_an_agent_merged_it
     let found = update(
         repo.repo.path(),
         id(2),
+        None,
         built_on.clone(),
         &mine,
         &repo.built_on(&repo.first),
@@ -627,6 +736,7 @@ fn a_branch_has_the_changes_of_an_update_that_conflicted_once_an_agent_merged_it
         commit: mine,
         built_on: built_on.clone(),
         files: vec!["code".to_owned()],
+        base: None,
     };
     assert_eq!(found.unwrap(), Merged::Conflict(conflict.clone()));
     let mut history = History::default();
@@ -650,6 +760,7 @@ fn a_file_in_conflict_has_its_name_on_one_line_also_when_it_is_read_back() {
     let found = update(
         repo.repo.path(),
         id(2),
+        None,
         repo.built_on(&theirs),
         &mine,
         &recorded,

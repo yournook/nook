@@ -89,6 +89,7 @@ pub(super) fn named(faults: &[String]) -> String {
 fn rank(fault: &Fault) -> u8 {
     match fault {
         Fault::EarlierConflict { .. }
+        | Fault::BaseConflict { .. }
         | Fault::Conflict { .. }
         | Fault::ChangesRequested { .. }
         | Fault::Closed => 0,

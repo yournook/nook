@@ -6,7 +6,7 @@ use super::{Change, Label, id_in, repository_of_issue};
 use crate::activity::Activity;
 use crate::dependency::{Blocker, BlockerStatus, Holder};
 use crate::earlier::Earlier;
-use crate::earlier::event::samples::sample_conflict;
+use crate::earlier::event::samples::{sample_base_conflict, sample_conflict};
 use crate::event::{PullRequest, PushFailed, SignalKind, StartConflict};
 use crate::issue::Issue;
 use crate::issue::known::IssueRef;
@@ -118,7 +118,7 @@ fn a_task_that_nook_retries_waits_for_nobody() {
 
 #[test]
 fn each_kind_of_signal_is_named_once() {
-    use SignalKind::{NoteLeft, ProtectedFileChanged};
+    use SignalKind::{BaseConflict, NoteLeft, ProtectedFileChanged};
 
     let task = task(TaskState::NeedsReview);
     let signals = [ProtectedFileChanged, ProtectedFileChanged, NoteLeft];
@@ -126,6 +126,13 @@ fn each_kind_of_signal_is_named_once() {
     assert_eq!(said(&task, &signals), waits("needs review", both));
     let none = "somebody has to look at the changes";
     assert_eq!(said(&task, &[]), waits("needs review", none));
+
+    let conflicts = Task {
+        update_conflict: Some(Box::new(sample_base_conflict())),
+        ..task
+    };
+    let once = waits("needs review", "it conflicts with the base branch");
+    assert_eq!(said(&conflicts, &[BaseConflict]), once);
 }
 
 #[test]

@@ -238,6 +238,8 @@ pub enum SignalKind {
     /// An earlier task whose changes the task started from has another commit now, which the
     /// task does not have.
     EarlierTaskChanged,
+    /// The base branch conflicts with the task, so the gates ran without its last changes.
+    BaseConflict,
     /// The clone of another project that an agent could read is not as it was before, or Nook does
     /// not know that, and nobody has decided about the task since.
     OtherRepositoryChanged,

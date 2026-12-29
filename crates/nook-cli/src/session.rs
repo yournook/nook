@@ -92,7 +92,7 @@ pub fn attach(here: Here, id: TaskId) -> anyhow::Result<()> {
 }
 
 /// How [`show`] ended.
-enum Left {
+pub enum Left {
     /// With the last message, which is about how it ended.
     Ended(Box<Response>),
     Detached,
@@ -100,7 +100,7 @@ enum Left {
 
 /// Shows the session until it ends or the user leaves. If the agent ended a sign-in without a
 /// login, its last screen stays on the terminal, because only the agent has said why.
-fn show((mut session, writer): (Subscription, SessionWriter)) -> anyhow::Result<Left> {
+pub fn show((mut session, writer): (Subscription, SessionWriter)) -> anyhow::Result<Left> {
     // Until the agent starts, the terminal stays as it is, so ctrl+c ends nook.
     let size = match session.next().context("lost the daemon")? {
         Response::SessionResized(size) => size,
@@ -231,7 +231,7 @@ impl Keys {
 }
 
 /// The size of the user's terminal, or the usual one if it does not tell.
-fn window_size() -> TerminalSize {
+pub fn window_size() -> TerminalSize {
     let (rows, cols) = tcgetwinsize(io::stdout()).map_or((0, 0), |size| (size.ws_row, size.ws_col));
     TerminalSize {
         rows: NonZeroU16::new(rows).unwrap_or(TerminalSize::DEFAULT.rows),

@@ -203,6 +203,53 @@ async fn a_fix_is_never_too_long_because_of_what_nook_says_in_it() {
     }
 }
 
+/// To merge one of them solves the other, unless the pull request goes into another branch.
+#[tokio::test]
+async fn a_conflict_that_nook_found_too_is_named_once() {
+    let mut fixture = Fixture::with_pull_request("echo mine > code").await;
+    let theirs = fixture.commit_on_github(|clone| {
+        clone.write("code", "theirs\n");
+    });
+    fixture.round().await;
+    let mut details = fixture.details().await;
+    let base = |base: &str| base.to_owned();
+    let on_github = || Fault::Conflict { base: base("main") };
+    let earlier = Fault::EarlierConflict {
+        tasks: "task 1".to_owned(),
+    };
+    for (of, expected) in [
+        (
+            Some("main"),
+            vec![Fault::BaseConflict { base: base("main") }],
+        ),
+        (
+            Some("release"),
+            vec![
+                Fault::BaseConflict {
+                    base: base("release"),
+                },
+                on_github(),
+            ],
+        ),
+        (None, vec![earlier, on_github()]),
+    ] {
+        details.update_conflict = Some(Box::new(UpdateConflict {
+            base: of.map(Into::into),
+            ..sample_conflict()
+        }));
+
+        let plan = fix::plan(&details, 0, 0).unwrap();
+
+        let names_github = expected.contains(&on_github());
+        assert_eq!(plan.faults(), expected);
+        assert!(plan.prompt.contains("run `git merge ba5e2`"), "{of:?}");
+        let merge = format!("run `git merge {theirs}`");
+        assert_eq!(plan.prompt.contains(&merge), names_github, "{of:?}");
+        // What Nook found itself is not on GitHub.
+        assert_eq!(plan.pull_request.is_some(), names_github, "{of:?}");
+    }
+}
+
 #[tokio::test]
 async fn a_fix_says_how_to_merge_also_if_the_user_wrote_many_texts() {
     let writes = |what: &str| {

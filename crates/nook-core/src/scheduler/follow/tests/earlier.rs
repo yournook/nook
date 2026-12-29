@@ -666,6 +666,58 @@ async fn an_update_that_nook_wants_waits_until_the_project_is_started_again() {
     assert_eq!(fixture.shown_on_github(), "added");
 }
 
+/// Nobody has interrupted that, so the reason is what Git says.
+#[tokio::test]
+async fn an_update_that_git_refuses_says_why() {
+    let fixture = Fixture::with_first().await;
+    fixture
+        .change_while_the_second_runs(MORE, "echo better > code")
+        .await;
+    let second = fixture.second();
+    // A person has begun a merge, which has changed no file so far.
+    let git_dir = ["rev-parse", "--absolute-git-dir"];
+    let git_dir = nook_test_support::git(&second.worktree, &git_dir);
+    let begun = Path::new(&git_dir).join("MERGE_HEAD");
+    fs::write(&begun, second.commit.unwrap() + "\n").unwrap();
+
+    fixture.scheduler.update(project(), id(2)).await.unwrap();
+
+    let task = fixture.scheduler.wait(&project(), id(2)).await.unwrap();
+    assert_eq!(task.state, TaskState::Error);
+    assert!(task.reason.contains("MERGE_HEAD"), "{}", task.reason);
+    assert!(begun.exists());
+}
+
+#[tokio::test]
+async fn a_commit_that_fails_says_so() {
+    let fixture = Fixture::with_gate("true");
+    let script = "echo x > added; lock=$(git rev-parse --git-common-dir)/refs/heads/nook/1.lock; \
+                  touch \"$lock\"";
+    let failed = fixture.request_after(&[], script).await;
+    let task = fixture.scheduler.wait(&project(), failed).await.unwrap();
+    assert_eq!(task.state, TaskState::Error);
+    let says = "could not commit the changes: ";
+    assert!(task.reason.starts_with(says), "{}", task.reason);
+}
+
+/// Others can merge something meanwhile. That comes in when a run takes the base branch in.
+#[tokio::test]
+async fn an_update_brings_in_no_more_of_the_base_branch_than_the_task_has() {
+    let fixture = Fixture::with_first().await;
+    fixture
+        .change_while_the_second_runs(MORE, "echo better > code")
+        .await;
+    fixture.go_on_here();
+    let main = fixture.repo.git(&["rev-parse", "main"]);
+
+    let task = fixture.update().await;
+
+    let commit = task.commit.unwrap();
+    let common = fixture.repo.git(&["merge-base", &main, &commit]);
+    assert_ne!(common, main);
+    assert_eq!(fixture.repo.git(&["show", "nook/2:code"]), "better");
+}
+
 #[tokio::test]
 async fn an_update_is_refused_if_there_is_nothing_to_bring_in_or_the_user_rejected_it() {
     let fixture = Fixture::with_first().await;

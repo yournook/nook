@@ -49,7 +49,7 @@ const ALTERNATES: &str = "GIT_ALTERNATE_OBJECT_DIRECTORIES";
 const LIST_TREE: [&str; 4] = ["ls-tree", "-r", "-z", "--full-tree"];
 
 /// The mode of an entry that names a commit of another repository.
-const GITLINK: &str = "160000";
+pub(crate) const GITLINK: &str = "160000";
 
 /// The files that are not as in a commit or a tree.
 #[derive(Debug)]
@@ -136,9 +136,17 @@ impl TaskGit {
             objects: None,
             filled_in: Vec::new(),
         };
-        // Left by a crash.
+        git.unlock()?;
         remove(&git.index)?;
         Ok(git)
+    }
+
+    /// Removes the lock that a Git left that was killed. Git makes it next to the index, and does not
+    /// write that while there is one. No Git may work with this index.
+    fn unlock(&self) -> Result<(), Error> {
+        let mut lock = self.index.clone().into_os_string();
+        lock.push(".lock");
+        remove(Path::new(&lock))
     }
 
     /// Finds the repository of `worktree` for a later run, after an agent has had
@@ -833,7 +841,7 @@ fn dirs_of(dir: &Path) -> Result<(PathBuf, PathBuf), Error> {
 }
 
 /// The paths that git prints with a zero byte after each.
-fn paths(listed: &[u8]) -> Vec<PathBuf> {
+pub(crate) fn paths(listed: &[u8]) -> Vec<PathBuf> {
     let paths = listed.split(|&byte| byte == 0);
     let paths = paths.filter(|path| !path.is_empty());
     paths.map(|path| OsStr::from_bytes(path).into()).collect()

@@ -138,11 +138,12 @@ pub(crate) fn real(path: &Path) -> PathBuf {
 
 /// Fails if one of `programs`, which a sandbox needs on the system `os`, is not in the `PATH` of
 /// `environment`. Each has its package, which has the same name on the distributions that the
-/// error names.
+/// error names. An agent that `is_lead` is never without its sandbox.
 pub(crate) fn check_programs(
     os: &str,
     environment: &BTreeMap<OsString, OsString>,
     programs: &[(&str, &str)],
+    is_lead: bool,
 ) -> Result<(), String> {
     if os != "linux" {
         return Ok(());
@@ -158,10 +159,14 @@ pub(crate) fn check_programs(
         return Ok(());
     }
     let packages = missing.join(" ");
+    let without = if is_lead {
+        ""
+    } else {
+        ", or set sandbox = false in its [[agent]]"
+    };
     Err(format!(
         "its sandbox needs packages that are missing: {}. Run `sudo apt-get install {packages}` \
-         on Debian and Ubuntu, or `sudo dnf install {packages}` on Fedora, or set \
-         sandbox = false in its [[agent]]",
+         on Debian and Ubuntu, or `sudo dnf install {packages}` on Fedora{without}",
         missing.join(", ")
     ))
 }

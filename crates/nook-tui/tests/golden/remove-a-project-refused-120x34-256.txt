@@ -12,8 +12,8 @@
     ✓1               ││ /code/app                                                                │heck passed         │
                      ││ Nook no longer shows it and runs no tasks in it.                         │✓gates -you ·PR ────╯
   4 docs             ││                                                                          │
-    no open tasks    ││ Nothing is deleted: the repository, its branches, its worktrees,         │
-                     ││ nook.toml, and the tasks stay as they are.                               │
+    no open tasks    ││ The repository, its branches, its worktrees, nook.toml, and the tasks    │
+                     ││ stay as they are. A conversation with its lead ends, and is kept.        │
                      ││ Add it again with n, and its tasks are back.                             │
                      ││ The project was not removed, because task 21 is running, task 23 is      │
                      ││ queued, task 25 is being pushed; wait until every task has ended and     │

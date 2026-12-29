@@ -135,6 +135,7 @@ use crate::issue::agreement::AgreementPlan;
 use crate::issue::known::IssueSync;
 use crate::issue::plan::PlannedIssue;
 use crate::issue::{Issue, NamedIssue, OpenIssues};
+pub use crate::lead::protocol::*;
 use crate::limit::GateLimit;
 use crate::note_issue::IssueDraft;
 use crate::operation::{Answer, Message};
@@ -766,13 +767,45 @@ pub enum Request {
     AllowRetries {
         project: ProjectName,
     },
+    /// Starts the program of the lead of a project, unless it runs. It goes on in the last
+    /// conversation if it can. It answers [`Response::Lead`] once a client can attach.
+    StartLead {
+        project: ProjectName,
+    },
+    /// Asks for the lead of a project as it is now, also if its program does not run. It answers
+    /// [`Response::Lead`], and is refused if nobody has talked with it yet.
+    ShowLead {
+        project: ProjectName,
+    },
+    /// Like [`Request::Attach`], for the lead of a project. It is refused if the program does not run.
+    AttachLead {
+        project: ProjectName,
+        /// The size that the terminal gets.
+        #[serde(flatten)]
+        size: TerminalSize,
+    },
+    /// Asks how the leads of all projects stand. It answers [`Response::Leads`].
+    ListLeads,
+    /// Ends the conversation with the lead of a project, also if it works, so that the next talk
+    /// begins a new one. The old one is kept. It answers [`Response::LeadCleared`].
+    ClearLead {
+        project: ProjectName,
+    },
+    /// Like [`Request::ReadText`], for what the lead of a project printed in a conversation.
+    ReadLeadLog {
+        project: ProjectName,
+        /// The number of the conversation, or `None` for the last one.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        conversation: Option<u32>,
+    },
     /// Asks when and why a project and its automatic retries were stopped and started. It answers
     /// [`Response::ProjectHistory`].
     ShowProjectHistory {
         project: ProjectName,
     },
     /// Tells what an agent says about itself or its operations. It answers
-    /// [`Response::OperationAnswered`], or an error if no agent that runs has this secret.
+    /// [`Response::OperationAnswered`], or [`Response::PromptAnswered`] to a lead that a person has
+    /// just sent a message, or an error if no agent that runs has this secret.
     /// An operation that the agent asks about must not happen then, nor after any other
     /// answer. A message that asks nothing is answered with [`Answer::Allow`].
     HearAgent {
@@ -1080,10 +1113,23 @@ pub enum Response {
         /// Why the automatic retries of the project are stopped, or `None` if they are not.
         stop: Option<RetryStop>,
     },
+    /// The answer to [`Request::StartLead`] and [`Request::ShowLead`].
+    Lead(Lead),
+    /// The answer to [`Request::ListLeads`], ordered by the names of the projects.
+    Leads {
+        leads: Vec<LeadStatus>,
+    },
+    /// The answer to [`Request::ClearLead`].
+    LeadCleared(ClearedLead),
     OperationAnswered(Answer),
+    /// The answer to a lead that a person has just sent a message.
+    PromptAnswered {
+        /// What the lead reads together with the message.
+        text: String,
+    },
     /// The answer to [`Request::RestartDaemon`].
     RestartPlanned {
-        /// How many tasks are active, whose end the daemon waits for.
+        /// How many tasks are active and how many leads work, whose end the daemon waits for.
         active_tasks: u32,
     },
     Snapshot(Snapshot),
@@ -1204,7 +1250,7 @@ pub enum ErrorCode {
         daemon_protocol: u32,
         /// The version the client sent.
         client_protocol: u32,
-        /// The number of active tasks (Preparing, Running, or Verifying).
+        /// The number of active tasks (Preparing, Running, or Verifying) and of leads that work.
         /// With none, the daemon stops after it sends this error to a newer client.
         active_tasks: u32,
     },

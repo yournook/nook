@@ -39,6 +39,7 @@ fn what_matters_most_is_told_in_full_and_a_smaller_one_can_still_fit() {
     let gate = Fault::GateNotPassed { name: name() };
     let people = [
         Fault::EarlierConflict { tasks: name() },
+        Fault::BaseConflict { base: name() },
         Fault::Conflict { base: name() },
         Fault::ChangesRequested { by: vec![name()] },
         Fault::Closed,

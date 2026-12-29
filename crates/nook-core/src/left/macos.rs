@@ -15,6 +15,7 @@ use std::time::Duration;
 use super::group::Asked;
 use super::stop::Running;
 use crate::event::LeftProcess;
+use crate::git::output_in_group;
 
 /// The columns of `ps` that [`process`] reads.
 const COLUMNS: &str = "pid=,stat=,lstart=,command=";
@@ -114,6 +115,15 @@ pub(super) async fn process_with(id: u32) -> Option<LeftProcess> {
     listed.ok()?.lines().find_map(process)
 }
 
+/// Like [`process_with`], for a caller that may block. In a step, `ps` is stopped with that.
+pub(super) fn process_now(id: u32) -> Option<LeftProcess> {
+    let args = ["-ww", "-o", COLUMNS, "-p", &id.to_string()];
+    let listed = output_in_group(&mut command("/bin/ps", &args), Stdio::null());
+    let listed = listed.inspect_err(|error| tracing::warn!(%error, "could not look at a process"));
+    let listed = listed.ok()?.stdout;
+    String::from_utf8_lossy(&listed).lines().find_map(process)
+}
+
 /// Like [`running`], but without any environment, which takes `ps` a second call.
 pub(super) async fn listed() -> io::Result<Vec<Running>> {
     let processes = output_of("/bin/ps", &["-Aww", "-o", COLUMNS]).await?;
@@ -188,13 +198,9 @@ fn process(line: &str) -> Option<LeftProcess> {
     })
 }
 
-/// What `program` prints. Its exit code says nothing: `lsof` and `ps` fail if one of many
-/// processes has ended meanwhile.
-async fn output_of(program: &str, args: &[&str]) -> io::Result<String> {
-    /// `lsof` can hang on a network drive that does not answer.
-    const LIMIT: Duration = Duration::from_secs(20);
-
-    let mut command = tokio::process::Command::new(program);
+/// `program` with `args`, which prints the same words whoever runs Nook.
+fn command(program: &str, args: &[&str]) -> std::process::Command {
+    let mut command = std::process::Command::new(program);
     command
         .args(args)
         // A date has the same words for every user, and a path keeps its letters.
@@ -202,7 +208,18 @@ async fn output_of(program: &str, args: &[&str]) -> io::Result<String> {
         .env("LC_TIME", "C")
         // The start of a process stays the same when the user travels.
         .env("TZ", "UTC0")
-        .env("LC_CTYPE", "en_US.UTF-8")
+        .env("LC_CTYPE", "en_US.UTF-8");
+    command
+}
+
+/// What `program` prints. Its exit code says nothing: `lsof` and `ps` fail if one of many
+/// processes has ended meanwhile.
+async fn output_of(program: &str, args: &[&str]) -> io::Result<String> {
+    /// `lsof` can hang on a network drive that does not answer.
+    const LIMIT: Duration = Duration::from_secs(20);
+
+    let mut command = tokio::process::Command::from(command(program, args));
+    command
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())

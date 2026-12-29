@@ -14,8 +14,8 @@
   4 docs             ││ /code/app                                                                │
     no open tasks    ││ Nook no longer shows it and runs no tasks in it.                         │
                      ││                                                                          │
-                     ││ Nothing is deleted: the repository, its branches, its worktrees,         │
-                     ││ nook.toml, and the tasks stay as they are.                               │
+                     ││ The repository, its branches, its worktrees, nook.toml, and the tasks    │
+                     ││ stay as they are. A conversation with its lead ends, and is kept.        │
                      ││ Add it again with n, and its tasks are back.                             │
                      ││                                                                          │
                      ││  enter remove   esc cancel                                               │

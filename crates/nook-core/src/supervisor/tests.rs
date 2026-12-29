@@ -15,7 +15,7 @@ use tokio::process::Command;
 use super::{
     GRACE, KILL_DEADLINE, Known, LIST_INTERVAL, LONGEST_LIST, LONGEST_SESSION_STOP, LONGEST_STOP,
     Output, POLL_INTERVAL, ProcessGroup, State, Supervisor, kill_sessions_within, kill_within,
-    parent_in, parents, process_ids, terminate, unless_ended,
+    may_run, parent_in, parents, process_ids, terminate, unless_ended,
 };
 
 const LONG: Duration = Duration::from_secs(30);
@@ -159,6 +159,64 @@ async fn a_process_joins_only_a_group_of_the_supervisor_that_goes_on() {
     assert!(join(goes_on.0).unwrap().wait().unwrap().success());
     supervisor.shutdown().await.unwrap();
     join(goes_on.0).unwrap_err();
+}
+
+#[test]
+fn a_group_may_run_until_its_last_process_has_exited_also_if_nobody_reaps_it() {
+    let start = |command: &str| {
+        let mut shell = std::process::Command::new("/bin/sh");
+        shell.args(["-c", command]);
+        std::os::unix::process::CommandExt::process_group(&mut shell, 0);
+        crate::spawn::spawn_blocking(&mut shell).unwrap()
+    };
+    let mut runs = start(&format!("exec {}", run_until_stopped()));
+    let _cleanup = KillGroup(runs.id());
+    let mut exits = start("exit 0");
+    let is_over = || (!may_run(exits.id())).then_some(()).ok_or("it may run");
+    wait_until(LONG, is_over);
+    assert!(may_run(runs.id()));
+    exits.wait().unwrap();
+
+    kill_process_group(runs.id());
+    runs.wait().unwrap();
+    assert!(!may_run(runs.id()));
+    // This one stands for no group.
+    assert!(!may_run(0));
+}
+
+#[tokio::test]
+async fn the_shutdown_stops_no_process_before_the_end_of_what_is_not_cut_off() {
+    let supervisor = Supervisor::new();
+    let group = supervisor.spawn(endless_command(), None).unwrap();
+    let _cleanup = KillGroup(group.pgid);
+    let step = supervisor.not_cut_off().await;
+    let recorded = std::cell::Cell::new(false);
+    let first = async { recorded.set(true) };
+    let mut shutdown = Box::pin(supervisor.shutdown_after(first));
+
+    for _ in 0..2 {
+        assert!(poll_now(shutdown.as_mut()).await.is_none());
+        // The end of a gate counts as ended by the shutdown, also if this daemon is killed now.
+        assert!(supervisor.is_stopping() && recorded.get());
+        supervisor.spawn(endless_command(), None).unwrap_err();
+        // The step starts further processes.
+        let mut git = std::process::Command::new("true");
+        let mut git = supervisor.joining().start(group.pgid, &mut git).unwrap();
+        assert!(git.wait().unwrap().success());
+    }
+
+    drop(step);
+    shutdown.await.unwrap();
+    assert_eq!(live_processes_in_group(group.pgid), Vec::<u32>::new());
+}
+
+/// What `future` returns if it is ready now.
+async fn poll_now<T>(mut future: std::pin::Pin<&mut impl Future<Output = T>>) -> Option<T> {
+    std::future::poll_fn(|context| match future.as_mut().poll(context) {
+        std::task::Poll::Ready(value) => std::task::Poll::Ready(Some(value)),
+        std::task::Poll::Pending => std::task::Poll::Ready(None),
+    })
+    .await
 }
 
 #[tokio::test]

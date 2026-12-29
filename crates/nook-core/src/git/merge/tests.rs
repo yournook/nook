@@ -179,6 +179,89 @@ fn a_partial_clone_gets_the_files_that_a_merge_needs() {
     assert_eq!(git_in(&clone, &["show", &file]), "one\n2\n3\n4\nfive");
 }
 
+/// Where the attributes are that select a merge driver for `file`.
+#[derive(Debug, Clone, Copy)]
+enum Selected {
+    /// In the commit of the agent, which is also checked out in the repository.
+    Ours,
+    /// In the last commit of the base branch.
+    Theirs,
+    /// In the files of the person, in the repository itself.
+    Worktree,
+    /// In the Git directory, where Nook starts Git.
+    GitDir,
+    /// In the file `info/attributes` there, which Nook compares after each run.
+    Info,
+}
+
+/// Merges two commits that change the same line of `file`, in the Git directory of the repository as
+/// Nook does it. Returns whether the `driver` ran that the person has configured as `mine`, and
+/// whether there was a conflict.
+fn merge_with_driver(selected: Selected, driver: &str, from_base: bool) -> (bool, bool) {
+    let home = TempHome::new();
+    let repo = TestRepo::init(home.path().join("repo"));
+    let ran = home.path().join("ran");
+    let command = format!("touch '{}'", ran.display());
+    repo.git(&["config", "merge.mine.driver", &command]);
+    let attributes = format!("file merge={driver}\n");
+    let base = repo.write("file", "base\n").commit("base");
+    repo.git(&["switch", "--quiet", "--create", "theirs"]);
+    if matches!(selected, Selected::Theirs) {
+        repo.write(".gitattributes", &attributes);
+    }
+    let theirs = repo.write("file", "theirs\n").commit("theirs");
+    repo.git(&["switch", "--quiet", "--create", "ours", &base]);
+    if matches!(selected, Selected::Ours) {
+        repo.write(".gitattributes", &attributes);
+    }
+    let ours = repo.write("file", "ours\n").commit("ours");
+    match selected {
+        Selected::Ours | Selected::Theirs => {}
+        Selected::Worktree => drop(repo.write(".gitattributes", &attributes)),
+        Selected::GitDir => drop(repo.write(".git/.gitattributes", &attributes)),
+        Selected::Info => drop(repo.write(".git/info/attributes", &attributes)),
+    }
+    let git_dir = repo.path().join(".git");
+    let git = || {
+        let git = git(&git_dir, [""; 0]);
+        if from_base {
+            git.attributes_from(&theirs)
+        } else {
+            git
+        }
+    };
+
+    let merged = merge_tree(git, &["--name-only"], [&ours, &theirs]).unwrap();
+
+    (ran.exists(), merged.status.code() == Some(1))
+}
+
+/// Without a commit to take them from, Git reads the attributes where it is started, which is a
+/// file that an agent can write. With the last commit of the base branch, no other `.gitattributes`
+/// counts.
+#[test]
+fn only_the_base_branch_selects_a_merge_driver_if_the_attributes_come_from_it() {
+    for (selected, from_base, is_selected) in [
+        (Selected::Ours, false, false),
+        (Selected::Theirs, false, false),
+        (Selected::Worktree, false, false),
+        (Selected::GitDir, false, true),
+        (Selected::Info, false, true),
+        (Selected::Ours, true, false),
+        (Selected::Theirs, true, true),
+        (Selected::Worktree, true, false),
+        (Selected::GitDir, true, false),
+        (Selected::Info, true, true),
+    ] {
+        let case = format!("{selected:?}, from the base: {from_base}");
+        let mine = merge_with_driver(selected, "mine", from_base);
+        assert_eq!(mine, (is_selected, !is_selected), "{case}");
+        // This one is a part of Git, and hides the conflict.
+        let union = merge_with_driver(selected, "union", from_base);
+        assert_eq!(union, (false, !is_selected), "{case}");
+    }
+}
+
 #[test]
 fn a_commit_that_is_not_there_is_an_error_that_names_it() {
     let home = TempHome::new();

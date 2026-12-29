@@ -809,6 +809,7 @@ fn checks_that_cannot_run_as_they_were_end_the_task_and_say_why() {
             from_github: None,
         },
         merged: head(),
+        base: None,
     };
     let prepared = Event::UpdatePrepared(Box::new(prepared));
     update.store.record(update.id, prepared).unwrap();
@@ -838,6 +839,32 @@ fn checks_that_cannot_run_as_they_were_end_the_task_and_say_why() {
     let ended = Fixture::verifying().settle_while(Some("something runs"));
     assert_eq!(ended.to, TaskState::Error);
     assert_eq!(ended.reason, format!("{NOT_KNOWN}; something runs"));
+}
+
+/// Git reads every file for that. A filter that hangs would keep the daemon from starting.
+#[test]
+fn whether_a_merge_was_interrupted_is_left_to_the_checks() {
+    let mut fixture = Fixture::verifying();
+    let ran = fixture.home.path().join("ran");
+    let filter = format!("touch '{}'; cat", ran.display());
+    fixture.repo.git(&["config", "filter.slow.clean", &filter]);
+    let attributes = "code filter=slow\n";
+    fixture.repo.write(".git/info/attributes", attributes);
+    // The branch did not get it.
+    let merge = ["commit-tree", "-p", "HEAD", "-m", "merge", "HEAD^{tree}"];
+    let merged = fixture.repo.git(&merge);
+    let git_dir = git(&fixture.worktree, &["rev-parse", "--absolute-git-dir"]);
+    let note = PathBuf::from(git_dir).join("nook-index-is-from");
+    fs::write(&note, format!("{} {merged}\n", fixture.head)).unwrap();
+    let file = fixture.worktree.join("code");
+    fs::write(&file, "theirs\n").unwrap();
+
+    let ended = fixture.settle();
+
+    assert!(!ended.reason.contains("a merge with"), "{}", ended.reason);
+    assert!(!ran.exists());
+    assert!(note.exists());
+    assert_eq!(fs::read_to_string(&file).unwrap(), "theirs\n");
 }
 
 /// It can be on a disk that is away for a moment.

@@ -165,9 +165,11 @@ fn of_signal(signal: &Signal, details: &TaskDetails, runs: &Runs) -> Vec<Place> 
                 said.into_iter().collect()
             }
             // An unheard agent that an older Nook recorded has its run only in the detail.
-            SignalKind::AgentUnheard | SignalKind::EarlierTaskChanged | SignalKind::RefChanged => {
-                Vec::new()
-            }
+            // The detail of the others says all.
+            SignalKind::AgentUnheard
+            | SignalKind::EarlierTaskChanged
+            | SignalKind::BaseConflict
+            | SignalKind::RefChanged => Vec::new(),
             SignalKind::NoGate
             | SignalKind::GateNotPassed
             | SignalKind::ProtectedFileChanged

@@ -677,6 +677,7 @@ fn an_update_has_its_recorded_reason_and_the_next_recheck_does_not() {
         commit: "c0ffee".to_owned(),
         built_on: sample_built_on(),
         merged: "m3r6e".to_owned(),
+        base: None,
     })));
     told.fire(Trigger::Update, "task 1 was merged");
     told.check(&[failed("test")], Trigger::CheckFailed);
@@ -684,6 +685,40 @@ fn an_update_has_its_recorded_reason_and_the_next_recheck_does_not() {
     let shown = told.shown();
     assert_eq!(shown[1], "Updated: task 1 was merged");
     assert_eq!(shown[3], "Rechecked [User]: by you");
+}
+
+/// Nook does that in each run that changed something, so it says nothing about why one began.
+#[test]
+fn a_run_that_takes_the_base_branch_in_is_no_update() {
+    let mut told = Told::new();
+    told.run();
+    let takes_in = |told: &mut Told| {
+        told.take(Event::UpdatePrepared(Box::new(Update {
+            commit: "c0ffee".to_owned(),
+            built_on: sample_built_on(),
+            merged: "m3r6e".to_owned(),
+            base: Some("main".into()),
+        })));
+    };
+    takes_in(&mut told);
+    told.fire(Trigger::ChecksRestarted, "on the merge with main");
+    told.check(&[failed("test")], Trigger::CheckFailed);
+    told.fire(Trigger::Retry, "the user asked for a retry");
+    told.run();
+    takes_in(&mut told);
+    told.check(&[failed("test")], Trigger::CheckFailed);
+    told.fire(Trigger::Recheck, "the user asked for a recheck");
+
+    let shown = told.shown();
+    let failed = "Stopped: test: exit code 101";
+    let expected = [
+        "Rechecked [Nook]: on the merge with main",
+        failed,
+        "Retried [User]: by you",
+        failed,
+        "Rechecked [User]: by you",
+    ];
+    assert_eq!(shown, expected);
 }
 
 #[test]

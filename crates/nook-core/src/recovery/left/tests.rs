@@ -1,12 +1,13 @@
 mod others;
+mod pulled;
 
-use std::cell::Cell;
+use std::cell::{Cell, LazyCell};
 use std::fs;
 use std::os::unix::fs::symlink;
 use std::path::PathBuf;
 use std::time::Duration;
 
-use nook_test_support::{TempHome, TestRepo, git};
+use nook_test_support::{TempHome, TestRepo, git, system_path};
 
 use super::{Left, MAX_RESTARTS};
 use crate::Error;
@@ -178,6 +179,15 @@ impl Fixture {
 
     /// What becomes of the task while `still_runs` may still run.
     fn settle_while(&mut self, still_runs: Option<&str>) -> StateChanged {
+        self.settle_asking(still_runs, || still_runs.is_some())
+    }
+
+    /// The same if `agent_may_run` says whether that is so of the agent.
+    fn settle_asking(
+        &mut self,
+        still_runs: Option<&str>,
+        agent_may_run: impl FnOnce() -> bool,
+    ) -> StateChanged {
         let task = self.task();
         let left = Left {
             nook: &self.nook,
@@ -185,9 +195,10 @@ impl Fixture {
             git_dir: &self.repo.path().join(".git"),
             task: &task,
             still_runs: still_runs.map(str::to_owned),
-            agent_may_run: still_runs.is_some(),
+            agent_may_run: LazyCell::new(Box::new(agent_may_run)),
             is_repeated: false,
             patience: &self.patience,
+            asks_with: None,
         };
         let settled = left.settle(&mut self.store).unwrap();
         assert_eq!(settled, self.task());
@@ -202,7 +213,15 @@ impl Fixture {
     /// The daemon in which the end could not be recorded tries that again.
     fn record_kept(&mut self) -> Result<bool, Error> {
         let (task, git_dir) = (self.task(), self.repo.path().join(".git"));
-        record_kept_end(&self.nook, &self.project, &git_dir, &mut self.store, &task)
+        let environment = [("PATH", system_path())].into_iter().collect();
+        record_kept_end(
+            &self.nook,
+            &self.project,
+            &git_dir,
+            &mut self.store,
+            &task,
+            &environment,
+        )
     }
 }
 
@@ -374,6 +393,26 @@ fn what_somebody_stopped_ends_and_says_who_it_was() {
             assert_eq!(ended.failure, None);
             assert_eq!(ended.interrupted, by == StopOf::User);
         }
+    }
+}
+
+/// This daemon still knows of the stop. If it did not heed it, the checks would run again, be stopped, and
+/// so on, until they had no restart left (#665).
+#[test]
+fn a_stop_that_could_not_be_kept_ends_the_task_too() {
+    for by in [StopOf::User, StopOf::Daemon] {
+        let mut fixture = Fixture::verifying();
+        let refuses = "CREATE TRIGGER refusal BEFORE INSERT ON refs_read
+                       BEGIN SELECT RAISE(ABORT, 'refused by the test'); END";
+        fixture.store.conn().execute_batch(refuses).unwrap();
+        fixture.store.keep_stop(by, |_| true);
+        assert_eq!(fixture.store.kept(fixture.id).unwrap().stopped, None);
+
+        let ended = fixture.settle();
+
+        assert_eq!(ended.to, TaskState::Error, "{by:?}");
+        assert_eq!(ended.interrupted, by == StopOf::User);
+        assert_eq!(ended.failure, None);
     }
 }
 

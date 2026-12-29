@@ -12,9 +12,10 @@ use std::process::ExitStatus;
 use std::sync::Arc;
 use std::time::Duration;
 
-use nook_agent::{Arg, Kind, Reader, Sandbox, StartContext};
+use nook_agent::{Arg, Kind, Reader, StartContext};
 use nook_shell::Rules;
 use tokio::process::Command;
+use tokio::runtime::Handle;
 use tokio::sync::oneshot;
 use tokio::time::{Instant, sleep};
 
@@ -22,11 +23,10 @@ use super::Scheduler;
 use super::copies::{LatestOf, kept_in};
 use super::hear::ended_because;
 use crate::Error;
-use crate::account::{InUse, Wanted};
+use crate::account::{InUse, Wanted, check_lead};
 use crate::config::{self, Config, PROMPT, load_home};
 use crate::environment::{Environment, TaskVariables};
 use crate::error::{describe, describe_exit};
-use crate::event::ProcessGroupStarted;
 use crate::launch::{Launched, Output, never_ran};
 use crate::lead::copy::{LOOK_LIMIT, changes, next_conversation};
 use crate::lead::decide::{
@@ -138,7 +138,7 @@ struct Running<'h> {
 /// How a program ended, for the record.
 struct Ended {
     ending: Ending,
-    /// Whether the person sent it a message, as the terminal saw it.
+    /// Whether the person sent it a message, as the terminal saw it or as its hook has shown.
     was_told: bool,
     /// See [`Talk::lost`].
     lost: Option<String>,
@@ -186,6 +186,8 @@ impl Scheduler {
                 running
             }
             Err(error) => {
+                let of = lead.clone();
+                self.blocking(move |this| this.take_back_start(&of)).await;
                 let _ = tell.send(Err(error));
                 return;
             }
@@ -251,7 +253,7 @@ impl Scheduler {
             started: group::started(pgid).await,
             mark: trace.as_ref().and_then(Trace::mark),
         };
-        talk_of(&mut record).begin(ProcessGroupStarted::new(leader, boot_id, None));
+        talk_of(&mut record).begin(leader, boot_id);
         let (mut record, written) = self.write_lead(key, record).await;
         let launched = match written {
             Ok(()) => {
@@ -267,7 +269,10 @@ impl Scheduler {
             }
         };
         let runs = match launched {
-            Ok(Launched::Runs) => Ok((process, screen)),
+            Ok(Launched::Runs) => {
+                let given_up = self.give_up_earlier(key, &mut record).await;
+                given_up.map(|()| (process, screen))
+            }
             Ok(Launched::Ended { program }) => {
                 // Nobody reads the output, so the process could not finish its exit.
                 drop(screen);
@@ -289,17 +294,7 @@ impl Scheduler {
                 seat.set_program(None);
                 program.close();
                 program.set_over();
-                let talk = talk_of(&mut record);
-                // Whoever wanted to talk gets the error.
-                talk.is_over = true;
-                match supervisor.stop(pgid).await {
-                    Ok(()) => talk.process = None,
-                    Err(error) => {
-                        tracing::error!(%error, "could not stop a process whose command did not run");
-                    }
-                }
-                // If it cannot be written, the next daemon finds that nothing runs.
-                let _ = self.write_lead(key, record).await;
+                self.end_failed_start(key, record, pgid).await;
                 return Err(error);
             }
         };
@@ -327,9 +322,9 @@ impl Scheduler {
         let names = owner.projects.iter().map(|it| &it.name);
         let mut latest = self.look_up(names, Instant::now() + LOOK_LIMIT);
         let mut settings = self.settings_of_lead(lead, &owner, &mut latest)?;
+        let kind = { settings.agent.kind }.expect("only an agent with a kind can be the lead");
+        settings.agent = as_lead(settings.agent)?;
         let agent = &settings.agent;
-        agent.interactive_args()?;
-        let kind = { agent.kind }.expect("only an agent with a kind can be the lead");
         let file = nook.lead_record(lead);
         let mut record = Record::read(&file)?;
         if record.is_removed {
@@ -360,7 +355,12 @@ impl Scheduler {
         })?;
         if let Begin::Anew(why) = &begin {
             let number = next_number(record.last, next_conversation(nook, lead)?);
-            let earlier = number - 1;
+            // The numbers can have gaps, but without the record, nobody knows of a better one.
+            let earlier = if record.last == 0 {
+                number - 1
+            } else {
+                record.last
+            };
             let mut has_changes = false;
             if earlier > 0 {
                 // Its program can have been stopped just now, and nobody has looked since.
@@ -370,21 +370,11 @@ impl Scheduler {
                 let has_some = || !changes(nook, lead, earlier).is_ok_and(|it| it.is_empty());
                 has_changes = !caught.is_empty() || (!is_cleared && has_some());
             }
-            if let Some(why) = why {
-                record.say(format!(
-                    "The lead begins a new conversation, because {why}."
-                ));
-            } else if number > record.last + 1 {
-                record.say(format!(
-                    "The lead begins a new conversation, because {} was gone.",
-                    file.display()
-                ));
-            }
-            if has_changes {
-                record.say(kept_in(nook, lead, earlier));
-            }
-            record.last = number;
-            record.talk = Some(Talk::new(number));
+            let gone = || format!("{} was gone", file.display());
+            let why = { why.clone() }.or_else(|| (record.last == 0 && number > 1).then(gone));
+            let says = why.map(|why| format!("The lead begins a new conversation, because {why}."));
+            let kept = has_changes.then(|| kept_in(nook, lead, earlier));
+            record.begin_anew(number, says.into_iter().chain(kept).collect());
         }
         let talk = talk_of(&mut record);
         (talk.agent, talk.kind) = (agent.name.clone(), agent.kind);
@@ -392,13 +382,7 @@ impl Scheduler {
         let number = talk.number;
         let known = knows(&talk.projects, &owner.projects);
         let knew = std::mem::replace(&mut talk.projects, known.clone());
-        let is_new = |it: &&Known| knew.iter().all(|before| before.name != it.name);
-        for joined in known.iter().filter(|_| !knew.is_empty()).filter(is_new) {
-            record.say(format!(
-                "The lead also reads {} from now on, because it has joined the group.",
-                joined.label
-            ));
-        }
+        say_who_joined(&mut record, &knew, &known);
         record.write(&file)?;
         // The start can still fail, and the next one does not find out again what this keeps.
         self.settle_each(lead, &mut record, number, &known, |record, name| {
@@ -423,6 +407,23 @@ impl Scheduler {
             begin,
             record,
         })
+    }
+
+    /// Fails if the program of the agent `name`, which `command` starts, says that it cannot be a lead.
+    /// It is asked each time, because a person can install another one at any time.
+    fn check_version(&self, kind: Kind, name: &str, command: Command) -> Result<(), Error> {
+        let Some(check) = kind.lead().and_then(|lead| lead.check_version) else {
+            return Ok(());
+        };
+        let checks = check_lead(name, command, check);
+        let checked = Handle::current().block_on(async {
+            tokio::select! {
+                biased;
+                checked = checks => checked,
+                () = self.0.supervisor.stopping() => Err(Error::daemon_stopping()),
+            }
+        });
+        checked.map_err(|error| not_started(&describe(&error)))
     }
 
     /// What `lead`, that of `owner`, runs with. That of a project needs its project for that, which must
@@ -489,15 +490,10 @@ impl Scheduler {
         let environment = without_push(&environment, &copy, &config_of_git)?;
         let guard = Guard::new(forbid, hooks.dir(), &copy, &environment, true)?;
 
-        // What a person opens for tasks is not for a lead, which writes nowhere.
-        let sandbox = Sandbox {
-            write: Vec::new(),
-            ..agent.sandbox.clone().unwrap_or_default()
-        };
         if let Some(check) = kind.reads_others() {
             let reader = Reader {
                 args: agent.interactive_args()?,
-                sandbox: Some(&sandbox),
+                sandbox: agent.sandbox.as_ref(),
                 environment: environment.variables(),
                 temporary: None,
             };
@@ -511,7 +507,7 @@ impl Scheduler {
             .map_err(|error| Error::failed("could not make an ID for the conversation", error))?;
         let start = kind.start(&StartContext {
             args: agent.interactive_args()?,
-            sandbox: Some(&sandbox),
+            sandbox: agent.sandbox.as_ref(),
             environment: environment.variables(),
             of_user: variables.of_user.as_ref(),
             temporary: None,
@@ -527,10 +523,13 @@ impl Scheduler {
             is_lead: true,
         });
         let start = start.map_err(|why| not_started(&why))?;
+        // The copy is up to date by now, because the program can be a script in it.
+        let asks = command_of(lead, &agent, vec![], &environment, &runs_in, &branch);
+        self.check_version(kind, &agent.command, asks)?;
         if conversation.is_none() {
             (talk.session, talk.transcript) = (start.session, None);
         }
-        // Claude Code, the only kind so far, always gets its settings in a file.
+        // Each kind that can be a lead gets one.
         task_log::write_agent_files(&logs, &start.files)?;
         let ([log, _], trimmer) = if let Begin::Anew(_) = begin {
             task_log::create(&logs, "agent")?
@@ -543,7 +542,7 @@ impl Scheduler {
         let environment = environment.with_overrides(&start.env);
         let environment = environment.with_overrides(&for_hooks(&secret, hooks.dir()));
         let command = command_of(lead, &agent, start.args, &environment, &runs_in, &branch);
-        let said = record.said.clone();
+        let said = (record.said.clone(), start.doubt);
         let talk = talk_of(&mut record);
         let program = Program::new(secret, terminal, guard, (name, projects), talk, said);
         Ok(Prepared {
@@ -568,6 +567,35 @@ impl Scheduler {
     fn logs_of(&self, lead: &LeadKey, record: &Record) -> PathBuf {
         let number = record.conversation();
         self.0.nook.lead_conversation(lead, number)
+    }
+
+    /// Stops the group `pgid` of a start of `lead` that failed, and notes in `record` that it is over.
+    async fn end_failed_start(&self, lead: &LeadKey, mut record: Record, pgid: u32) {
+        let talk = talk_of(&mut record);
+        // Whoever wanted to talk gets the error.
+        talk.is_over = true;
+        match self.0.supervisor.stop(pgid).await {
+            Ok(()) => talk.process = None,
+            Err(error) => {
+                tracing::error!(%error, "could not stop a process of a failed start");
+            }
+        }
+        // If it cannot be written, the next step or the next daemon finds that nothing runs.
+        let _ = self.write_lead(lead, record).await;
+    }
+
+    /// Records that the conversation before that in `record` is over, because the program of the new one
+    /// runs. If this fails, `record` is as before, and the program must not go on: a later daemon would
+    /// go back to the old conversation.
+    async fn give_up_earlier(&self, lead: &LeadKey, record: &mut Record) -> Result<(), Error> {
+        let mut without = record.clone();
+        if talk_of(&mut without).follows.take().is_none() {
+            return Ok(());
+        }
+        let (without, written) = self.write_lead(lead, without).await;
+        written?;
+        *record = without;
+        Ok(())
     }
 
     /// Writes `record`, and returns it with whether that worked. A failure is in the log.
@@ -608,8 +636,9 @@ impl Scheduler {
         };
         let mut in_turn = program.in_turn();
         let ends = program.close();
-        let was_told = terminal.watch.end_session();
-        if !was_told && !program.is_heard() {
+        // The terminal does not know every way to send one. A turn that its hook tells of shows it too.
+        let was_told = terminal.watch.end_session() || program.has_begun();
+        if !was_told {
             // It counts as working then, but without a message there is no answer.
             in_turn = InTurn::No;
         }
@@ -704,7 +733,7 @@ impl Scheduler {
                 "What the lead started still runs, and Nook does not stop it: {left}."
             ));
         }
-        if program.is_heard() {
+        if program.hears_messages() {
             record.is_silent = false;
         } else if was_told {
             record.is_silent = true;
@@ -749,6 +778,28 @@ impl Scheduler {
 /// The conversation of a lead that starts or has ended.
 fn talk_of(record: &mut Record) -> &mut Talk {
     { record.talk.as_mut() }.expect("a lead that starts has a conversation")
+}
+
+/// Has `record` say which projects a conversation that `knew` some has `known` only from now on.
+fn say_who_joined(record: &mut Record, knew: &[Known], known: &[Known]) {
+    let is_new = |it: &&Known| knew.iter().all(|before| before.name != it.name);
+    for joined in known.iter().filter(|_| !knew.is_empty()).filter(is_new) {
+        record.say(format!(
+            "The lead also reads {} from now on, because it has joined the group.",
+            joined.label
+        ));
+    }
+}
+
+/// The `agent` with the arguments and the sandbox that it has as a lead, from here on for everything
+/// that looks at it.
+fn as_lead(mut agent: config::Agent) -> Result<config::Agent, Error> {
+    let lead = { agent.kind.and_then(|kind| kind.lead()) }.expect("it was chosen because it can");
+    let sandbox = agent.sandbox.take().unwrap_or_default();
+    let settled = (lead.settle)(agent.interactive_args()?, &sandbox);
+    let (args, sandbox) = settled.map_err(|why| not_started(&why))?;
+    (agent.interactive_args, agent.sandbox) = (Some(args), Some(sandbox));
+    Ok(agent)
 }
 
 fn not_started(why: &str) -> Error {

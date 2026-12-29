@@ -33,6 +33,14 @@ fn a_record_says_whether_something_went_on_and_whether_anything_is_left() {
         process: Some(ProcessGroupStarted::new(leader, "b007".to_owned(), None)),
         ..Talk::new(2)
     };
+    // A start that neither ran nor was taken back.
+    let starts = Talk {
+        follows: Some(Followed {
+            talk: Box::new(Talk::new(1)),
+            said: vec![],
+        }),
+        ..Talk::new(2)
+    };
     let talk = Some(Talk::new(2));
     for (copy, talk, is_removed, is_unfinished, is_empty) in [
         (None, None, false, false, true),
@@ -40,6 +48,7 @@ fn a_record_says_whether_something_went_on_and_whether_anything_is_left() {
         (None, talk.clone(), false, false, false),
         (Some(at.clone()), talk.clone(), false, false, false),
         (Some(at.clone()), Some(ran), false, true, false),
+        (Some(at.clone()), Some(starts), false, true, false),
         (Some(making), talk.clone(), false, true, false),
         (Some(moving), talk.clone(), false, true, false),
         (Some(at.clone()), talk, true, true, false),
@@ -135,18 +144,56 @@ fn what_is_found_belongs_to_the_conversation_or_to_the_last_one() {
 }
 
 #[test]
+fn a_conversation_in_which_nothing_ran_gives_the_one_before_back() {
+    let first = Talk {
+        agent: "claude".to_owned(),
+        has_message: true,
+        ..Talk::new(1)
+    };
+    let mut record = Record {
+        last: 1,
+        talk: Some(first.clone()),
+        said: vec!["Before.".to_owned()],
+        ..Record::default()
+    };
+    assert_eq!(record.take_back(), None);
+    assert_eq!(record.talk, Some(first.clone()), "it follows none");
+
+    // The numbers can have gaps.
+    let said = vec!["Because.".to_owned(), "It is kept.".to_owned()];
+    record.begin_anew(4, said);
+    assert_eq!((record.last, record.conversation()), (4, 4));
+    assert_eq!(record.said, ["Before.", "Because.", "It is kept."]);
+    assert_eq!(record.take_back(), Some(4));
+    assert_eq!((record.last, &record.talk), (1, &Some(first)));
+    assert_eq!(record.said, ["Before."]);
+
+    // Whoever cleared a conversation does not get it back, whatever there is to say.
+    record.talk = None;
+    record.begin_anew(2, vec!["The file was gone.".to_owned()]);
+    assert_eq!(record.take_back(), None);
+    assert_eq!(record.talk, Some(Talk::new(2)));
+}
+
+#[test]
 fn the_end_of_the_next_program_is_news_again() {
     let leader = Leader {
         pgid: 7,
         started: None,
         mark: None,
     };
-    let process = ProcessGroupStarted::new(leader, "b007".to_owned(), None);
+    let process = ProcessGroupStarted::new(leader.clone(), "b007".to_owned(), None);
+    let before = Followed {
+        talk: Box::new(Talk::new(1)),
+        said: vec![],
+    };
     let mut talk = Talk {
         is_over: true,
-        ..Talk::new(1)
+        follows: Some(before.clone()),
+        ..Talk::new(2)
     };
-    talk.begin(process.clone());
+    talk.begin(leader, "b007".to_owned());
+    assert_eq!(talk.follows, Some(before), "it does not run yet");
     assert_eq!((talk.process, talk.is_over), (Some(process), false));
 }
 

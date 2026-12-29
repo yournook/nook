@@ -74,6 +74,20 @@ impl Drop for Programs {
 }
 
 #[test]
+fn a_lead_keeps_its_arguments_and_the_hosts_of_its_sandbox_and_writes_nowhere() {
+    let args = ["--verbose".to_owned()];
+    let sandbox = Sandbox {
+        write: vec!["/opened".to_owned()],
+        hosts: vec!["crates.io".to_owned()],
+        localhost: true,
+    };
+    let (kept, settled) = (super::LEAD.settle)(&args, &sandbox).unwrap();
+    assert_eq!(kept, args);
+    assert_eq!(settled.write, [""; 0]);
+    assert_eq!((settled.hosts, settled.localhost), (sandbox.hosts, true));
+}
+
+#[test]
 fn a_lead_has_no_tool_that_edits_and_its_commands_cannot_write_in_the_copy() {
     let own = json!({ "permissions": { "allow": ["Edit"], "deny": ["Read(~/.ssh/**)"] } });
     let (start, settings) = Programs::new("edits").started(&own, true).unwrap();

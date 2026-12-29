@@ -14,12 +14,14 @@
 
 pub(crate) mod event;
 pub(crate) mod group;
+mod looked;
 #[cfg(not(target_os = "linux"))]
 mod macos;
 pub(crate) mod recorded;
 pub(crate) mod remove;
 pub(crate) mod snapshot;
 pub(crate) mod stop;
+mod took;
 
 use std::io::{self, PipeReader, Read};
 
@@ -106,15 +108,22 @@ async fn holders(mark: String) -> io::Result<Vec<LeftProcess>> {
 
 /// Whether one of the processes `ids` has the pipe with this `mark`.
 ///
-/// Fails if none is known to have it and the files of one cannot be read.
+/// Fails if none is known to have it and the files of one cannot be read. One of another user never
+/// shows them, so nothing more is to be known of it, and it counts as one that does not have it.
 #[cfg(target_os = "linux")]
 fn is_held(ids: &[u32], mark: &str) -> io::Result<bool> {
+    any_has(ids, |id| has_mark(id.cast_signed(), mark))
+}
+
+/// Does what [`is_held`] says, with this way to find out whether a process `has` it.
+#[cfg(any(target_os = "linux", test))]
+fn any_has(ids: &[u32], has: impl Fn(u32) -> io::Result<bool>) -> io::Result<bool> {
     let mut failed = None;
     for id in ids {
-        match has_mark(id.cast_signed(), mark) {
+        match has(*id) {
             Ok(true) => return Ok(true),
-            Ok(false) => {}
-            Err(error) => failed = Some(error),
+            Err(error) if !looked::is_refusal(&error) => failed = Some(error),
+            Ok(false) | Err(_) => {}
         }
     }
     failed.map_or(Ok(false), Err)

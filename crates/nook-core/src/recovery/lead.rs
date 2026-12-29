@@ -98,11 +98,12 @@ impl Orphan {
         let Some(talk) = &mut self.record.talk else {
             unreachable!("its program is recorded there");
         };
-        if std::mem::replace(&mut talk.is_over, true) {
+        // If its start was not even over, the conversation before it goes on, and nothing of that ended.
+        if talk.follows.is_some() || std::mem::replace(&mut talk.is_over, true) {
             return;
         }
-        // One whose hook never told anything can have got a message.
-        talk.has_message |= talk.transcript.is_none();
+        // One whose hook never told anything, or not of messages, can have got one.
+        talk.has_message |= talk.transcript.is_none() || talk.may_miss;
         // What still runs is not in it, because that can be over once a person reads it. Until then,
         // each talk is refused and names it.
         self.record.say(match still_runs {

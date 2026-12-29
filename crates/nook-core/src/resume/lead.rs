@@ -16,8 +16,18 @@ pub(crate) fn goes_on(
     accounts: &Accounts,
     env: &BTreeMap<String, String>,
 ) -> GoesOn {
+    // Whatever becomes of its account and its record, no other kind of agent can read them.
+    if let (Some(was), Some(is)) = (talk.kind, agent.kind)
+        && was != is
+    {
+        let (was, is) = (was.title(), is.title());
+        return GoesOn::Never(format!(
+            "the last one was with {was}, and its agent {:?} is {is}",
+            agent.name
+        ));
+    }
     let conversation = talk.conversation();
-    // First, because the record is in the home of the account.
+    // Before that of the record, because the record is in the home of the account.
     match accounts.check(conversation.as_ref(), env) {
         Ok(()) => {}
         Err(Obstacle::Now(why)) => return GoesOn::NotNow(why),

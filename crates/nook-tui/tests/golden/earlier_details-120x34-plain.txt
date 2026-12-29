@@ -25,7 +25,7 @@
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
     ┃╰────────────────────────────────────────────╯ ╰─ all looked at  then  U update ─────────────────────────────╯┃───╮
-    ┃  then  U Update   or   i Talk to the agent    p Open a pull request                                          ┃   │
+    ┃  then  U Update   or   i Talk to the agent                                                                   ┃   │
     ┃                                                                                                              ┃   │
     ┃                                                                                                              ┃t  │
     ┃  space keys   q close   t resume   o task   D drop                  j k reason  ctrl+d ctrl+u scroll  / find ┃   │
@@ -236,7 +236,6 @@
 27:21-21 reversed
 27:24-25 dim
 27:29-29 bold
-27:52-52 bold
 27:115-115 bold
 27:119-119 dim
 28:4-4 bold

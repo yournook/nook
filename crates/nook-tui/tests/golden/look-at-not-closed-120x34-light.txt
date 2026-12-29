@@ -24,11 +24,11 @@
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
-    ┃╰────────────────────────────────────────────╯ ╰─ all looked at  then  `nook task clean … ───────────────────╯┃───╮
+    ┃╰────────────────────────────────────────────╯ ╰─ all looked at ─────────────────────────────────────────────╯┃───╮
     ┃  then  `nook task clean 12` tries at once to close the t…  or   i Talk to the agent    O Open on GitHub      ┃   │
     ┃        `nook task clean 12` tries at once to close the task                                                  ┃   │
     ┃                                                                                                              ┃t  │
-    ┃  space keys   q close   t resume   o task                           j k reason  ctrl+d ctrl+u scroll  / find ┃   │
+    ┃  space keys   q close   o task                                      j k reason  ctrl+d ctrl+u scroll  / find ┃   │
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
   + add a project    │
   space keys   enter open   i talk   D drop   t resume   n new   o task
@@ -323,8 +323,7 @@
 26:55-57 dim
 26:59-64 dim
 26:66-67 dim
-26:70-73 bold
-26:95-114 line
+26:69-114 line
 26:115-115 yellow
 26:116-119 #cdbc9f on #eceef3
 27:4-4 yellow
@@ -371,12 +370,8 @@
 30:28-28 on panel
 30:29-29 on surface
 30:30-30 yellow on surface bold
-30:31-38 on surface
-30:39-39 on panel
-30:40-40 on surface
-30:41-41 yellow on surface bold
-30:42-47 on surface
-30:48-73 on panel
+30:31-36 on surface
+30:37-73 on panel
 30:74-74 dim on panel
 30:75-75 on panel
 30:76-76 dim on panel

@@ -1,7 +1,7 @@
  nook app  ? help                                                           6 need you  4/4 running  1 queued  3 closed
                      │
   Pr┏━ 4 of 6  Delete accounts never confirmed ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 12 · 2h ━ ? ━ ✕ ━┓ 2
-    ┃ ✓ agent ─ ✓ gates ─ - you ─ ? PR                   f gives the agent what is wrong, with the end of the logs ┃──
+    ┃ ✓ agent ─ ✓ gates ─ - you ─ ? PR                                             f gives the review to the agent ┃──
 ▌ 1 ┃ ? undecided  PR #40 changes requested                                                         tab next task  ┃ ─╮
 ▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ pull request #40 ──────────────────────────────────────────╮┃… │
     ┃│ asked  from Git╭─ pull request #40 ─────────────────────────────────────────────────── ✕ ─╮by mika         │┃  │
@@ -75,19 +75,13 @@
 3:32-32 dim
 3:34-34 bold
 3:36-37 bold
-3:57-57 dim
-3:59-63 dim
-3:65-67 dim
-3:69-73 dim
-3:75-78 dim
-3:80-81 dim
-3:83-88 dim
-3:90-93 dim
-3:95-97 dim
-3:99-101 dim
-3:103-104 dim
-3:106-108 dim
-3:110-113 dim
+3:83-83 dim
+3:85-89 dim
+3:91-93 dim
+3:95-100 dim
+3:102-103 dim
+3:105-107 dim
+3:109-113 dim
 3:115-115 bold
 3:116-117 dim
 4:0-0 dim

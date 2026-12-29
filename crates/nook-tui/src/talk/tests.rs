@@ -1,6 +1,7 @@
 use crate::asker::{Then, Want};
 use std::time::{Duration, SystemTime};
 
+use nook_core::cause::{self, ActionKind};
 use nook_core::protocol::{Request, Response};
 use nook_core::task::{Task, TaskId, TaskState};
 use nook_core::terminal::TerminalSize;
@@ -576,6 +577,45 @@ fn after_the_agent_has_exited_the_checks_and_the_result_are_shown() {
     press(&mut app, KeyCode::Char('q'));
     assert!(app.talk.is_none() && app.details.is_some());
     assert_eq!(app.bottom, Bottom::Keys);
+}
+
+/// What the core left out would be refused, and the list behind `space` does not have it either.
+#[test]
+fn after_the_conversation_the_keys_are_those_of_what_the_core_named() {
+    use ActionKind::{MoreTime, RerunCi, Resume};
+    for (named, has_resume, name) in [
+        (vec![Resume], true, None),
+        (vec![MoreTime, RerunCi], false, Some("c recheck")),
+        (vec![RerunCi, MoreTime], false, Some("c run CI again")),
+    ] {
+        let mut app = talk("bye");
+        tell(&mut app, What::Message(Response::SessionEnded));
+        let failed = interactive(Task {
+            state: TaskState::Failed,
+            reason: "test: ran out of time".to_owned(),
+            ..with_status(5, cut_off_on_github(1), 60)
+        });
+        put(&mut app, failed.clone());
+        let mut read = results(&failed);
+        with_needs(&failed, &mut read.details);
+        let needs_you = read.details.task.needs_you.as_mut().unwrap();
+        let first = needs_you.actions[0].clone();
+        let actions = named.iter().map(|&kind| cause::Action {
+            kind,
+            ..first.clone()
+        });
+        needs_you.actions = actions.collect();
+        give_results(&mut app, read);
+        let shown = shown(&mut app, (200, 34));
+        // The board below it has a row of its own.
+        let mut rows = shown.lines();
+        let row = rows.find(|row| row.contains("q back")).unwrap();
+        assert_eq!(row.contains("t resume"), has_resume, "{shown}");
+        match name {
+            Some(name) => assert!(row.contains(name), "{shown}"),
+            None => assert!(!row.contains("  c "), "{shown}"),
+        }
+    }
 }
 
 #[test]

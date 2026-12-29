@@ -1353,7 +1353,7 @@ fn the_state_line_of_a_pull_request_that_needs_the_user_says_what_comes_next() {
                 60,
             ),
             "? undecided  PR #40 changes requested",
-            fix,
+            "f gives the review to the agent",
         ),
         (
             with_status(1, with_check(github(), "test", Failed), 60),
@@ -1379,12 +1379,12 @@ fn the_state_line_of_a_pull_request_that_needs_the_user_says_what_comes_next() {
         (
             with_status(1, conflicting(github(), None), 60),
             "? undecided  PR #40 conflicts with main",
-            fix,
+            "f lets the agent merge the base branch",
         ),
         (
             with_status(1, in_state(github(), PullRequestState::Closed), 60),
             "? undecided  PR #40 was closed without a merge",
-            fix,
+            "f lets the agent do it another way",
         ),
         (
             with_status(1, merged_but_open.clone(), 60),

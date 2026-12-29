@@ -60,6 +60,7 @@ then  a Approve all 5    r Reject   or   i Talk to the agent    O Open on GitHub
 ```
 
 - **What goes on is in front,** and what else you can do is behind `or`. Only the first button is filled.
+- **What would be refused, or does not help,** is not there, and also not in the list behind `space`. Its key still works, or says why it does not.
 - **With the mouse on a button,** the line below says what it does.
 - **`4 not looked at yet`** counts [the reasons that you have not seen](details.md#why-a-task-needs-you). The button to approve is not filled until you have seen all, but it always works.
 - **What you do outside of Nook,** or with another command, is a sentence and has no key, such as `nook task clean 12`. The list has the whole sentence under `to do yourself`, because the row can be too short for it.

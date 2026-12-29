@@ -19,7 +19,7 @@
  ┃│                                                                          │┃
  ┃│  enter open on GitHub   esc close                                        │┃
  ┃╰──────────────────────────────────────────────────────────────────────────╯┃
- ┃  then  f fix   space keys   q close   i talk   p pull request   t resume   ┃
+ ┃  then  f fix   space keys   q close   i talk   p pull request   O GitHub   ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   space keys   enter open   f fix   p pull request   i talk   D drop
 --- styles

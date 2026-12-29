@@ -19,7 +19,7 @@
  ┃│                                                                          │┃
  ┃╰─ all looked at  then  U update ──────────────────────────────────────────╯┃
  ┃                                                                            ┃
- ┃  then  U update   space keys   q close   i talk   t resume      j k reason ┃
+ ┃  then  U update   space keys   q close   i talk   t resume   o task        ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   space keys   enter open   i talk   U update   p pull request   D drop
 --- styles
@@ -201,13 +201,11 @@
 21:52-52 on surface
 21:53-53 yellow on surface bold
 21:54-61 on surface
-21:62-66 on panel
-21:67-67 dim on panel
-21:68-68 on panel
-21:69-69 dim on panel
-21:70-70 on panel
-21:71-76 dim on panel
-21:77-77 on panel
+21:62-62 on panel
+21:63-63 on surface
+21:64-64 yellow on surface bold
+21:65-70 on surface
+21:71-77 on panel
 21:78-78 yellow
 22:1-78 yellow
 23:0-0 on #1c1c2b

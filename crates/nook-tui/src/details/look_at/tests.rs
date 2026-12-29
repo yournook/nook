@@ -368,7 +368,8 @@ fn only_a_page_on_github_is_opened_and_that_of_the_pull_request_is_shown() {
         says(&results, &Place::Page { url }, "")
     };
     let job = "https://github.com/yournook/app/actions/runs/1/job/2";
-    let there = format!("It is on this page:\n\n{job}\n\nenter opens it in the browser.");
+    let there =
+        format!("It is on this page:\n\n{job}\n\nenter in the list opens it in the browser.");
     let expected = (
         "page of the check".to_owned(),
         there,
@@ -421,6 +422,52 @@ fn enter_and_a_click_open_the_page_of_a_check_in_the_browser() {
         .position(|line| line.contains("page of the check"));
     let row = u16::try_from(row.unwrap()).unwrap();
     click(&mut app, (10, row));
+    assert!(is_open(&app));
+}
+
+/// The text and its lower edge both speak of `enter`, and both are right.
+#[test]
+fn what_the_text_says_about_enter_is_true_while_another_reason_was_not_seen() {
+    let status = with_review(
+        test_fails_on_github(),
+        "mika",
+        ReviewVerdict::ChangesRequested,
+        false,
+    );
+    let overview = with_status(1, status, 60);
+    let mut results = results(&overview);
+    with_needs(&overview, &mut results.details);
+    let url = "https://github.com/yournook/app/actions/runs/1/job/2".to_owned();
+    let needs_you = results.details.task.needs_you.as_mut().unwrap();
+    assert_eq!(needs_you.causes.len(), 2);
+    let page = Place::Page { url: url.clone() };
+    needs_you.causes[0].look_at = vec![page];
+    let mut app = details_of(Scheme::Dark, overview, results);
+    let screen = shown(&mut app);
+    assert!(
+        screen.contains("enter in the list opens it in the browser."),
+        "{screen}"
+    );
+    let is_open = |app: &App| {
+        let mut asks = all(&app.asks).into_iter();
+        asks.any(|(_, asked)| asked == Asked::Open(url.clone()))
+    };
+
+    press(&mut app, KeyCode::Char('l'));
+    let (_, edge) = progress(&mut app);
+    assert!(edge.starts_with("enter next ● "), "{edge}");
+    press(&mut app, KeyCode::Enter);
+    assert!(!is_open(&app));
+    // Back in the list, it does what the text says.
+    press(&mut app, KeyCode::Char('h'));
+    press(&mut app, KeyCode::Char('g'));
+    for _ in 0..9 {
+        let current = app.details.as_ref().unwrap().current().unwrap();
+        if current.page.is_none() {
+            press(&mut app, KeyCode::Char('j'));
+        }
+    }
+    press(&mut app, KeyCode::Enter);
     assert!(is_open(&app));
 }
 

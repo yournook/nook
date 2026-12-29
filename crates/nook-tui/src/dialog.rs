@@ -577,8 +577,10 @@ fn draw_next(
         }
     } else if let Some(then) = then {
         ui.put_next(&mut row, "all looked at", theme.fg(Hue::Dim));
-        row.take_left(2);
-        then.keys(ui, &mut row);
+        if then.fits(row.width.saturating_sub(2)) {
+            row.take_left(2);
+            then.keys(ui, &mut row);
+        }
     }
     // The line of the frame goes on after it.
     let end = row.x.min(whole.right() - 1) + 1;

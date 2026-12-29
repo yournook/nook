@@ -1,6 +1,6 @@
  nook app  ? help                   6 need you  4/4 running  1 queued  3 closed
  ┏━ 4 of 6  Delete accounts never confirmed ━━━━━━━━━━━ task 12 · 2h ━ ? ━ ✕ ━┓
- ┃ ✓ agent ─ ✓ gates ─ - you ─ ? PR                                           ┃
+ ┃ ✓ agent ─ ✓ gates ─ - you ─ ? PR        f lets the agent do it another way ┃
  ┃ ? undecided  PR #40 was closed without a merge              tab next task  ┃
  ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
  ┃│ asked  from GitHub                                                       │┃
@@ -62,6 +62,14 @@
 2:29-29 dim
 2:31-31 bold
 2:33-34 bold
+2:43-43 dim
+2:45-48 dim
+2:50-52 dim
+2:54-58 dim
+2:60-61 dim
+2:63-64 dim
+2:66-72 dim
+2:74-76 dim
 2:78-78 bold
 3:1-1 bold
 3:3-3 bold

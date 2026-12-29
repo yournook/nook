@@ -47,6 +47,7 @@ use crate::talk::Talk;
 use crate::terminal::Keyboard;
 use crate::text::fold;
 use crate::theme::{Hue, Theme};
+use crate::then::with_needed;
 use crate::trial;
 use crate::ui::Hits;
 
@@ -404,6 +405,9 @@ pub(crate) struct App {
     pub(crate) clipboard: Clipboard,
     /// For how long the daemon has not answered, once that is worth a notice.
     pub(crate) waits: Option<Duration>,
+    /// Since when the open details say that the settings have to be corrected, after the last
+    /// answer about them.
+    pub(crate) settings_wrong_since: Option<SystemTime>,
 }
 
 impl App {
@@ -462,6 +466,7 @@ impl App {
             selection: None,
             last_press: None,
             clipboard: Clipboard::default(),
+            settings_wrong_since: None,
         }
     }
 
@@ -549,7 +554,8 @@ impl App {
                 Response::Snapshot { .. }
                 | Response::ProjectStop { .. }
                 | Response::NoRoom { .. } => true,
-                Response::Event(recorded) => recorded.task == task,
+                // What helps can wait for a task that this one needs.
+                Response::Event(recorded) => with_needed(live, task).contains(&recorded.task),
                 // The details say it too, and no event does.
                 Response::RulesPutOff { tasks } => {
                     let now = tasks.iter().find(|put_off| put_off.task == task);

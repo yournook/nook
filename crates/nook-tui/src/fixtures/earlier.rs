@@ -119,7 +119,7 @@ fn the_details_say_what_comes_next_for_a_later_task() {
         ),
         (behind(), "U brings the changes in and runs the gates again"),
         (failed, "U brings the changes in and runs the gates again"),
-        (conflicting(), "f gives the agent what is wrong"),
+        (conflicting(), "f lets the agent merge the new changes"),
     ] {
         let mut app = details_after(Scheme::Plain, (160, 34), task, None);
         let screen = text(&render(&mut app, 160, 34));

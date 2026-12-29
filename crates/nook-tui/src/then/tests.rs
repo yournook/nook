@@ -1,9 +1,10 @@
 use nook_core::cause::{Action as Helps, CauseKind};
 use nook_core::config::OnFail;
-use nook_core::event::StartFailed;
+use nook_core::event::{Event, RecordedEvent, StartFailed, StateChanged};
 use nook_core::next_start::StartReason;
 use nook_core::protocol::Response;
-use nook_core::task::{Task, TaskState};
+use nook_core::task::{Task, TaskId, TaskState};
+use nook_core::transition::Trigger;
 use nook_core::usage::LimitKind;
 use ratatui::crossterm::event::MouseEventKind;
 use ratatui::style::Modifier;
@@ -210,6 +211,12 @@ fn without_anything_that_helps_that_is_said_before_what_can_be_done_anyway() {
     let start = format!("{nothing}  or   i Talk to the agent");
     assert!(row_of(&shown).starts_with(&start), "{shown}");
     assert_eq!(next(&shown), nothing);
+    // Nothing was left out on purpose, so what the state allows is there.
+    screen(&mut app, LARGE);
+    for key in ['f', 't', 'T', 'c', 'D'] {
+        let place = app.hits.button(KeyCode::Char(key));
+        assert!(place.is_some(), "no button {key}");
+    }
 }
 
 /// Where the button with `key` was drawn, in the lowest row that has one.
@@ -372,7 +379,9 @@ fn the_key_for_the_checks_says_that_it_runs_the_gates_on_new_commits() {
         let needs_you = results.details.task.needs_you.as_mut().unwrap();
         needs_you.actions = vec![helps(ActionKind::RerunCi, true)];
         let mut app = details_of(Scheme::Dark, overview, results);
-        let line = next(&screen(&mut app, (200, 34))).to_owned();
+        let shown = screen(&mut app, (200, 34));
+        assert!(!shown.contains("to do yourself"), "{shown}");
+        let line = next(&shown).to_owned();
         press(&mut app, KeyCode::Char('c'));
         (line, opened(&app))
     };
@@ -383,6 +392,18 @@ fn the_key_for_the_checks_says_that_it_runs_the_gates_on_new_commits() {
     let (line, opens) = of(with_new_commits(overview));
     assert_eq!(line, "c runs the gates on the commits that a person made");
     assert_eq!(opens, Some(Opens::Dialog(Action::Recheck)));
+    // GitHub did not check these commits, so its checks are no sentence after the gates either.
+    let mut overview = with_new_commits(with_status(1, cut_off_on_github(1), 60));
+    overview.state = TaskState::Failed;
+    let mut results = results(&overview);
+    with_needs(&overview, &mut results.details);
+    let needs_you = results.details.task.needs_you.as_mut().unwrap();
+    needs_you.actions = vec![
+        helps(ActionKind::Recheck, true),
+        helps(ActionKind::RerunCi, false),
+    ];
+    let shown = screen(&mut details_of(Scheme::Dark, overview, results), LARGE);
+    assert!(!shown.contains("to do yourself"), "{shown}");
 }
 
 #[test]
@@ -445,6 +466,231 @@ fn the_details_are_read_again_when_the_project_stops_or_has_no_room() {
         from_daemon(&mut app, Update::Message(message));
         let after = app.wanted().unwrap().revision;
         assert_eq!(after != before, is_read_again, "{told}");
+    }
+}
+
+/// Gives the open details an answer after which these actions help.
+fn answer_with(app: &mut App, overview: &Task, actions: Vec<Helps>) {
+    let mut results = checked(results(overview), "test", 101, OnFail::Fail);
+    with_needs(overview, &mut results.details);
+    results.details.task.needs_you.as_mut().unwrap().actions = actions;
+    give_results(app, results);
+}
+
+#[test]
+fn what_then_says_follows_the_tasks_that_this_one_needs() {
+    let (overview, _) = failed(5);
+    let overview = Task {
+        after: vec![TaskId::new(2).unwrap()],
+        ..overview
+    };
+    let mut others = [2, 3, 4].map(|id| task(id, TaskState::Verifying, "checks", 5));
+    others[0].after = vec![TaskId::new(4).unwrap()];
+    let mut app = app(
+        Scheme::Dark,
+        [vec![overview.clone()], others.to_vec()].concat(),
+    );
+    app.spaces.shown_mut().select(overview.id);
+    app.open_details();
+    app.settle_details();
+    let waits = "let task 2 pass, so that this one can get its changes";
+    answer_with(&mut app, &overview, vec![elsewhere(waits, None)]);
+    assert_eq!(next(&screen(&mut app, SIZE)), waits);
+
+    let passes = |id| {
+        let change = StateChanged::new(
+            TaskState::Verifying,
+            Trigger::ChecksPassed,
+            "every gate passed".to_owned(),
+        );
+        let recorded = RecordedEvent {
+            seq: 2,
+            task: TaskId::new(id).unwrap(),
+            recorded_at: now(),
+            event: Event::StateChanged(change.unwrap()),
+        };
+        Update::Message(Response::Event(Box::new(recorded)))
+    };
+    let before = app.wanted().unwrap().revision;
+    from_daemon(&mut app, passes(3));
+    assert_eq!(app.wanted().unwrap().revision, before);
+    from_daemon(&mut app, passes(2));
+    assert_ne!(app.wanted().unwrap().revision, before);
+    answer_with(&mut app, &overview, vec![helps(ActionKind::Fix, true)]);
+    assert_eq!(next(&screen(&mut app, SIZE)), "f does Fix");
+    // Task 2 needs that one.
+    let before = app.wanted().map(|wanted| wanted.revision);
+    from_daemon(&mut app, passes(4));
+    assert!(app.wanted().is_some());
+    assert_ne!(app.wanted().map(|wanted| wanted.revision), before);
+}
+
+#[test]
+fn settings_are_asked_about_again_every_few_seconds_only_while_they_are_wrong() {
+    let wrong = || vec![helps(ActionKind::CorrectSettings, true)];
+    let (overview, _) = failed(1);
+    let mut app = with_actions(wrong());
+    let start = now();
+    let asks_at = |app: &mut App, seconds| {
+        let before = app.wanted().unwrap().revision;
+        render_at(app, start + Duration::from_secs(seconds), SIZE);
+        app.wanted().unwrap().revision != before
+    };
+    assert!(!asks_at(&mut app, 0));
+    assert!(!asks_at(&mut app, 2));
+    assert!(asks_at(&mut app, 3));
+    // It waits for the answer, however long that takes.
+    assert!(!asks_at(&mut app, 20));
+    answer_with(&mut app, &overview, wrong());
+    assert!(!asks_at(&mut app, 21));
+    assert!(!asks_at(&mut app, 23));
+    assert!(asks_at(&mut app, 24));
+
+    // Somebody corrected them, and no event says so.
+    answer_with(&mut app, &overview, vec![helps(ActionKind::Fix, true)]);
+    let shown = text(
+        render_at(&mut app, start + Duration::from_secs(25), SIZE)
+            .backend()
+            .buffer(),
+    );
+    assert!(row_of(&shown).starts_with("f Fix"), "{shown}");
+    assert!(!asks_at(&mut app, 60));
+    assert!(!asks_at(&mut app, 120));
+
+    // A clock that is set back does not stop it.
+    answer_with(&mut app, &overview, wrong());
+    assert!(!asks_at(&mut app, 200));
+    assert!(asks_at(&mut app, 100));
+}
+
+/// The key, its name, what it says, and what it opens are about what the core named first.
+#[test]
+fn the_key_of_the_gates_and_of_the_checks_is_about_what_the_core_named_first() {
+    use ActionKind::{MoreTime, Recheck, RerunCi};
+    let overview = Task {
+        state: TaskState::Failed,
+        reason: "test: ran out of time".to_owned(),
+        ..with_status(1, cut_off_on_github(1), 60)
+    };
+    assert!(Action::RerunCi.is_possible(&overview));
+    let of = |kinds: &[ActionKind]| {
+        let kinds = kinds.iter().enumerate();
+        let actions = kinds.map(|(at, &kind)| helps(kind, at == 0)).collect();
+        let mut app = app(Scheme::Dark, vec![overview.clone()]);
+        app.open_details();
+        app.settle_details();
+        answer_with(&mut app, &overview, actions);
+        app
+    };
+    for (kinds, line, large, elsewhere, menu, opens) in [
+        (
+            &[MoreTime][..],
+            "c does MoreTime",
+            "c Check again",
+            false,
+            "run the gates again",
+            Action::Recheck,
+        ),
+        (
+            &[Recheck, RerunCi],
+            "c does Recheck",
+            "c Check again",
+            true,
+            "run the gates again",
+            Action::Recheck,
+        ),
+        (
+            &[RerunCi, Recheck],
+            "c does RerunCi, or does Recheck",
+            "c Run CI again",
+            false,
+            "run CI or gates again",
+            Action::RerunCi,
+        ),
+    ] {
+        let mut app = of(kinds);
+        let shown = screen(&mut app, LARGE);
+        assert_eq!(next(&shown), line);
+        assert!(row_of(&shown).starts_with(large), "{shown}");
+        let by_command = "`:rerun-ci` does RerunCi";
+        assert_eq!(row_of(&shown).contains(by_command), elsewhere, "{shown}");
+        // A small terminal has no such row, and the list on the left has it there too.
+        assert_eq!(shown.contains("to do yourself"), elsewhere, "{shown}");
+        press(&mut app, KeyCode::Char(' '));
+        let list = screen(&mut app, SIZE);
+        assert!(list.contains(menu), "{list}");
+        press(&mut app, KeyCode::Char('c'));
+        assert_eq!(opened(&app), Some(Opens::Dialog(opens)), "{kinds:?}");
+    }
+}
+
+/// What the core left out would be refused, so neither the buttons nor the list of keys has it.
+#[test]
+fn what_the_core_knows_and_does_not_name_is_not_offered() {
+    let (overview, _) = failed(1);
+    let resumes = "resume the conversation";
+    for (named, has_it) in [
+        (ActionKind::Resume, true),
+        (ActionKind::CorrectOther, false),
+    ] {
+        let mut app = with_actions(vec![helps(named, true)]);
+        assert!(Action::Resume.is_possible(&overview));
+        screen(&mut app, LARGE);
+        let has = |app: &App, key| app.hits.button(KeyCode::Char(key)).is_some();
+        assert_eq!(has(&app, 't'), has_it, "{named:?}");
+        assert!(!has(&app, 'T') && !has(&app, 'f') && !has(&app, 'c'));
+        press(&mut app, KeyCode::Char(' '));
+        let list = screen(&mut app, (120, 60));
+        assert_eq!(list.contains(resumes), has_it, "{list}");
+        assert!(!list.contains("retry in a new one"), "{list}");
+    }
+
+    // The core does not speak of the priority.
+    let is_it = |cause: &nook_core::cause::Cause| cause.kind == CauseKind::NotPlanned;
+    let mut ways = ways().iter();
+    let way = ways.find(|way| way.needs_you().causes.iter().any(is_it));
+    let way = way.unwrap();
+    let mut actions = way.needs_you().actions.iter();
+    assert!(actions.all(|it| it.kind != ActionKind::Change));
+    let mut app = details_of_way(way);
+    screen(&mut app, LARGE);
+    assert!(app.hits.button(KeyCode::Char('C')).is_some());
+}
+
+/// The details of a task with a log that is longer than the screen, once it was looked at.
+fn with_a_long_log(actions: Vec<Helps>) -> App {
+    let (overview, mut results) = failed(1);
+    with_needs(&overview, &mut results.details);
+    results.details.task.needs_you.as_mut().unwrap().actions = actions;
+    let mut app = app(Scheme::Dark, vec![overview]);
+    let lines = "a line of the log\n".repeat(200);
+    open(&mut app, results, &|_| [lines.clone(), String::new()]);
+    app
+}
+
+#[test]
+fn the_lower_edge_has_no_then_without_what_comes_after_it() {
+    for (first, whole) in [
+        (helps(ActionKind::Fix, true), "f fix"),
+        (elsewhere("frees the disk", None), "frees the disk"),
+    ] {
+        let mut ends = Vec::new();
+        for width in 80..150 {
+            let mut app = with_a_long_log(vec![first.clone()]);
+            screen(&mut app, (width, 34));
+            let shown = screen(&mut app, (width, 34));
+            let line = shown.lines().find(|line| line.contains("╰─ all looked at"));
+            let line = line.unwrap_or_else(|| panic!("{width}:\n{shown}"));
+            let (_, edge) = line.split_once("╰─ all looked at ").unwrap();
+            let has_then = edge.contains("then");
+            let is_whole = edge.starts_with(&format!(" then  {whole} ─"));
+            assert_eq!(has_then, is_whole, "{width}:\n{shown}");
+            // Without it, the line of the frame goes on at once.
+            assert!(has_then || edge.starts_with('─'), "{width}:\n{shown}");
+            ends.push(has_then);
+        }
+        // The text is narrower where the list is beside it.
+        assert!(ends.contains(&true) && ends.contains(&false), "{whole}");
     }
 }
 

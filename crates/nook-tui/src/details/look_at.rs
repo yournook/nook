@@ -5,7 +5,7 @@ use nook_client::text::one_line;
 use nook_core::cause::{Cause, CauseKind, NeedsYou, Place};
 use nook_core::event::Signal;
 use nook_core::pull_request::{PullRequestCheck, Review, ReviewVerdict};
-use nook_core::status::TaskDetails;
+use nook_core::status::{TaskDetails, TaskReport};
 use nook_core::task::Task;
 
 use super::{
@@ -93,8 +93,8 @@ fn whole(cause: &Cause, nth: usize) -> Option<Item> {
 }
 
 /// What the user does without a key, which can be too long for the rows of the buttons.
-pub(super) fn yourself(needs_you: &NeedsYou) -> Option<Section> {
-    let sentences = then::sentences(needs_you).enumerate();
+pub(super) fn yourself(task: &TaskReport) -> Option<Section> {
+    let sentences = then::sentences(task).into_iter().enumerate();
     let items = sentences.map(|(at, does)| Item {
         title: "to do yourself".to_owned(),
         ..Item::new(ItemId::Yourself(at), does.clone(), Show::Text(does))
@@ -211,7 +211,8 @@ fn of_place(results: &Results, place: &Place, told: &Told) -> (Item, bool) {
             }
             let can_open = url.starts_with(GITHUB);
             let how = if can_open {
-                "\n\nenter opens it in the browser."
+                // With the keys in the text, it goes to the next reason.
+                "\n\nenter in the list opens it in the browser."
             } else {
                 ""
             };

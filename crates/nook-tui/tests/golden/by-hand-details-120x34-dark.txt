@@ -25,7 +25,7 @@
     ┃│   setup                                    │ │                                                             │┃
     ┃│   agent                                    │ │                                                             │┃
     ┃╰────────────────────────────────────────────╯ ╰─ all looked at  then  t resume ─────────────────────────────╯┃e ─╮
-    ┃  then  t Resume   or   i Talk to the agent    T Retry                                                        ┃   │
+    ┃  then  t Resume   or   i Talk to the agent    T Retry                                                        ┃s  │
     ┃                                                                                                              ┃   │
     ┃                                                                                                              ┃e  │
     ┃  space keys   q close   c recheck   o task   D drop                 j k reason  ctrl+d ctrl+u scroll  / find ┃   │
@@ -353,7 +353,8 @@
 27:52-52 yellow on surface bold
 27:53-59 on surface
 27:115-115 red
-27:116-118 on #1c1c2b
+27:116-116 hover on #1c1c2b
+27:117-118 on #1c1c2b
 27:119-119 #694459 on #1c1c2b
 28:4-4 red
 28:115-115 red

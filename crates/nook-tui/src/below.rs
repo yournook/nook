@@ -54,10 +54,17 @@ pub(crate) fn frame(
 }
 
 /// Draws `look at` and the `reasons` in the two rows of `area`, each with whether it was seen. A
-/// single one has all of the room. If there are more than fit, `…` is at the end.
-pub(crate) fn look_at(ui: &mut Ui<'_>, mut area: Rect, reasons: &[(Item, bool)]) {
+/// single one has all of the room. If there are more than fit, `…` is at the end. What has to be known
+/// `first` is before them, in no more than half of the room.
+pub(crate) fn look_at(ui: &mut Ui<'_>, mut area: Rect, reasons: &[(Item, bool)], first: &str) {
     let label = area.take_left(columns(LOOK_AT) + 2);
     ui.put(label, LOOK_AT, ui.theme().bold(Hue::Yellow));
+    if !first.is_empty() {
+        let first = fit(first, usize::from(area.width / 2));
+        let at = area.take_left(columns(&first));
+        ui.put(at, &first, ui.theme().fg(Hue::Text));
+        area.take_left(2);
+    }
     match reasons {
         [(item, was_seen)] => single(ui, area, item, *was_seen),
         _ => several(ui, area, reasons),

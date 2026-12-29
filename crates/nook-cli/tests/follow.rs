@@ -203,7 +203,7 @@ fn the_card_and_the_details_follow_the_checks_and_the_reviews() {
         .set_reviews(1, &[("R2", "mika", "CHANGES_REQUESTED")]);
     terminal.wait_for_text(LONG, "changes requested by mika");
     terminal.esc_until_gone(LONG, "checks on GitHub");
-    terminal.wait_for_text(LONG, "PR #1 changes requested");
+    terminal.wait_for_text(LONG, "the review on PR #1 by mika");
     wait_for_columns(&terminal, [1, 0]);
     assert_eq!(fixture.task().state, TaskState::Passed);
 }
@@ -213,7 +213,7 @@ fn a_label_on_a_closed_pull_request_drops_the_task_and_nook_says_who_set_it() {
     let fixture = Fixture::new();
     let (_stop, terminal) = fixture.open();
     fixture.github.close(1);
-    terminal.wait_for_text(LONG, "PR #1 was closed without a merge");
+    terminal.wait_for_text(LONG, "the pull request was closed");
     terminal.send(b"P");
     terminal.wait_for_text(LONG, "the pull request gets the label \"nook: wontfix\"");
     let status = |args: &[&str]| {
@@ -260,7 +260,7 @@ fn a_comment_on_a_closed_pull_request_has_the_task_done_again_and_nook_says_why(
     let fixture = Fixture::new();
     let (_stop, terminal) = fixture.open();
     fixture.github.close(1);
-    terminal.wait_for_text(LONG, "PR #1 was closed without a merge");
+    terminal.wait_for_text(LONG, "the pull request was closed");
     terminal.send(b"P");
     let way = "somebody with rights writes the comment \"/nook retry\"";
     terminal.wait_for_text(LONG, way);
@@ -301,7 +301,7 @@ fn the_status_says_what_keeps_a_rule_from_dropping_the_task_and_whether_it_is_tr
     let fixture = Fixture::new();
     let (_stop, terminal) = fixture.open();
     fixture.github.close(1);
-    terminal.wait_for_text(LONG, "PR #1 was closed without a merge");
+    terminal.wait_for_text(LONG, "the pull request was closed");
     let status_with = |wanted: &str| {
         wait_until(LONG, || {
             let output = fixture.command(&["status", "1"]).output();
@@ -344,7 +344,7 @@ fn requested_changes_are_made_in_a_conversation_and_pushed_until_the_merge() {
     fixture
         .github
         .set_reviews(1, &[("R1", "mika", "CHANGES_REQUESTED")]);
-    terminal.wait_for_text(LONG, "PR #1 changes requested");
+    terminal.wait_for_text(LONG, "the review on PR #1 by mika");
 
     let told = fixture.talk(&terminal, "echo ours > code");
     assert!(told.contains("> Say ours."), "{told}");

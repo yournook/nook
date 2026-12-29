@@ -532,7 +532,11 @@ fn box_below(app: &App, (space, overview): (&Space, &Task), ui: &mut Ui<'_>, are
     let top = inner.take_top(2);
     let reasons = results.and_then(|it| Some(it.reasons(it.needs_you(overview)?, &space.looked)));
     if let Some(reasons) = reasons {
-        below::look_at(ui, top, &reasons);
+        // The reasons are about the commit from before, or about what GitHub said last.
+        let new = crate::by_hand::note(overview);
+        let as_of = card::as_of(overview, app.now().at);
+        let first = [new, as_of].into_iter().flatten().collect::<Vec<_>>();
+        below::look_at(ui, top, &reasons, &first.join(" · "));
     } else {
         let [_, style] = text_styles(theme, overview, false);
         let pull_request = Numbered::in_reason(overview);

@@ -2,6 +2,7 @@ use std::time::Duration;
 
 use nook_core::protocol::{ClearedLead, Lead, LeadState, LeadStatus, Request, Response};
 use nook_core::terminal::TerminalSize;
+use nook_core::ui_settings::{KeyAction, Look};
 use ratatui::crossterm::event::{
     Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers, MouseButton, MouseEventKind,
 };
@@ -11,6 +12,7 @@ use crate::app::{App, Bottom, Link};
 use crate::clipboard::Clipboard;
 use crate::fixtures::*;
 use crate::input::{LETTER_HINT, Top};
+use crate::keys::Press;
 use crate::parts::control;
 use crate::select::Place;
 use crate::session::{Command, Update, What};
@@ -833,7 +835,7 @@ fn what_is_clicked_while_the_user_types_is_not_typed() {
     assert!(app.help.is_some());
 
     let mut app = talking();
-    app.lead_key(KeyCode::Char('d'));
+    app.press(Press::Do(KeyAction::OtherPart));
     assert_eq!(typed(&mut app), b"");
     assert_eq!(phase(&app), &Phase::Beside);
     assert!(open_lead(&app).shows_notes);
@@ -987,6 +989,75 @@ fn a_lead_that_is_refused_can_be_cleared() {
     assert!(shown(&mut app).contains("Conversation 1 is cleared."));
     press(&mut app, KeyCode::Char('c'));
     assert_eq!(said(&app), "There is nothing to clear.");
+}
+
+/// A person can give what clears a conversation a key that the program of the lead knows too.
+#[test]
+fn a_ctrl_key_that_was_meant_for_the_lead_does_nothing_once_it_is_gone() {
+    let mut app = talking();
+    let file = Look::Text("[keys.lead]\nclear = \"ctrl+l\"\n".to_owned());
+    app.settings_changed(&file, Ok([].into()));
+    tell_lead(&mut app, ended());
+    app.asks.clear();
+    let key = KeyEvent::new(KeyCode::Char('l'), KeyModifiers::CONTROL);
+    app.event(Event::Key(key));
+    assert_eq!(said(&app), "The lead is gone, so it did not get this.");
+    assert!(app.asks.is_empty());
+
+    pauses(&mut app);
+    app.event(Event::Key(key));
+    assert!(
+        !app.asks.is_empty() || app.bottom.asks(),
+        "{:?}",
+        app.bottom
+    );
+}
+
+/// `docs/terminal-ui/keys.md#two-keys-one-after-the-other`
+#[test]
+fn the_first_of_two_keys_that_was_meant_for_the_lead_waits_for_no_second_one() {
+    let two = "[keys.lead]\nback = \"ctrl+x q\"\n[keys.board]\napprove = \"ctrl+x a\"\n";
+    let file = Look::Text(two.to_owned());
+    let key = KeyEvent::new(KeyCode::Char('x'), KeyModifiers::CONTROL);
+    let mut starts = shop_board(Scheme::Plain, SIZE);
+    starts.open_lead(of_group("shop"));
+    let mut ends = talking();
+    tell_lead(&mut ends, ended());
+    for (mut app, why) in [
+        (
+            starts,
+            "The lead is not there yet, so it did not get this. esc goes back.",
+        ),
+        (ends, "The lead is gone, so it did not get this."),
+    ] {
+        app.settings_changed(&file, Ok([].into()));
+        app.event(Event::Key(key));
+        assert_eq!(said(&app), why);
+        press(&mut app, KeyCode::Char('q'));
+        assert!(app.lead.is_some(), "{why}");
+    }
+}
+
+/// The button is one for what the person types.
+#[test]
+fn a_click_on_enter_sends_what_was_typed_also_if_two_keys_begin_with_it() {
+    let mut app = talking();
+    let file = Look::Text("[keys.lead]\nother_part = \"enter x\"\n".to_owned());
+    app.settings_changed(&file, Ok([].into()));
+    type_keys(&mut app, "check");
+    typed(&mut app);
+    shown(&mut app);
+    let does = Does::Key(KeyCode::Enter.into());
+    let mut places = app.hits.places.iter().rev();
+    let (area, _) = *places.find(|(_, it)| *it == does).unwrap();
+    mouse(
+        &mut app,
+        MouseEventKind::Down(MouseButton::Left),
+        (area.x, area.y),
+    );
+    assert_eq!(typed(&mut app), b"\r");
+    type_keys(&mut app, "x");
+    assert_eq!(typed(&mut app), b"x");
 }
 
 #[test]

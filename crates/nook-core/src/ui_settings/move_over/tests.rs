@@ -103,6 +103,17 @@ fn whole_tables_move_with_their_comments_and_the_rest_stays_as_it_is() {
     assert_eq!(fixture.read(), (old.to_owned(), Some(new.to_owned())));
 }
 
+/// The old place was for both interfaces, so its values are no other ones than those for one.
+#[test]
+fn a_value_for_one_interface_neither_stops_a_move_nor_takes_its_place() {
+    let to = "[tui.notify]\nsound = true\n\n[gui.notify]\nsound = true\n";
+    let plan = plan("[notify]\nsound = false\n", to);
+    assert_eq!(plan.from, "");
+    assert_eq!(plan.to, format!("{to}\n[notify]\nsound = false\n"));
+    let said = "Moved notify.sound from ~/.nook/nook.toml to ~/.nook/ui.toml.";
+    assert_eq!(plan.said, [said]);
+}
+
 #[test]
 fn a_table_that_is_there_gets_the_lines_that_it_does_not_have() {
     let from = "# mine\n[notify] # loud\n# a\nsound = false # b\n# c\ndesktop = true # d\n";

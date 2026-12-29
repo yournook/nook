@@ -13,10 +13,12 @@ use nook_core::protocol::Request;
 use nook_core::status::TaskReport;
 use nook_core::task::{Task, TaskId};
 use nook_core::text::plain;
+use nook_core::ui_settings::Keys;
 use ratatui::style::Style;
 
 use crate::action::Action;
 use crate::form::{Form, what_it_waits_for};
+use crate::keys::fill;
 use crate::retry_stop::is_held;
 use crate::text::{fit, wrap_between_words};
 use crate::theme::{Hue, Theme};
@@ -55,7 +57,7 @@ pub(crate) fn about(overview: &Task) -> &'static str {
 }
 
 /// Why there is no dialog for `overview`, and what the person can do instead.
-pub(crate) fn why_not(overview: &Task) -> String {
+pub(crate) fn why_not(overview: &Task, keys: &Keys) -> String {
     let (id, state) = (overview.id, overview.state);
     if overview.never_ran() {
         format!("Task {id} has no agent that could be asked something.")
@@ -69,7 +71,8 @@ pub(crate) fn why_not(overview: &Task) -> String {
     } else if state.is_active() {
         format!("Task {id} has started already, so what it is asked stays.")
     } else if Action::Resume.is_possible(overview) {
-        format!("Nook does not start task {id} again by itself. t resumes it with what you write.")
+        let resumes = fill(keys, "<resume> resumes it with what you write.");
+        format!("Nook does not start task {id} again by itself. {resumes}")
     } else {
         format!("Task {id} is {state}, so no agent gets another text.")
     }
@@ -104,6 +107,7 @@ pub(crate) fn says(
     now: Now<'_>,
     theme: Theme,
     room: usize,
+    keys: &Keys,
 ) -> Vec<(String, Style)> {
     let (text, dim) = (theme.fg(Hue::Text), theme.fg(Hue::Dim));
     let mut all: Vec<(String, Style)> = Vec::new();
@@ -163,7 +167,10 @@ pub(crate) fn says(
             let next = next.map_or_else(String::new, |next| format!("{}{once}", at(next.at, now)));
             [
                 format!("Nook resumes the task by itself{next}. Its agent then gets your text."),
-                "The task does not resume earlier. t does that.".to_owned(),
+                fill(
+                    keys,
+                    "The task does not resume earlier. <resume> does that.",
+                ),
             ]
         } else {
             let next = if is_held(overview) {

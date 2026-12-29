@@ -12,7 +12,7 @@
     ┃│ rules about the closed pull request        │ │ Nook drops the task by itself if                            │┃
     ┃│   not dropped: PR #40 was closed, and it … │ │   somebody with rights closes its issue as not planned      │┃
     ┃│ logs                                       │ │ The drop for the label "nook: wontfix" was refused          │┃
-    ┃│   setup                                    │ │   Nook does not try it again, but D drops the task          │┃
+    ┃│   setup                                    │ │   Nook does not try it again, but you can drop it           │┃
     ┃│   agent                                    │ │                                                             │┃
     ┃│                                            │ │ checks on GitHub  none                                      │┃
     ┃│                                            │ │ review            none yet                                  │┃

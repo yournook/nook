@@ -17,7 +17,7 @@ After `i` on the board, the last row names who each key talks to. Whoever is not
  talk to  t task 18   p lead of app   g lead of shop   esc cancel
 ```
 
-`esc`, a click beside the names, and every other key take the question back.
+`esc`, a click beside the names, and every other key but `i` take the question back. [Each of the three can have another key](keys.md#who-to-talk-to), also one that does not come after `i`.
 
 **To open a conversation starts the program of the lead,** as `nook lead` does. To look at the list or at the board starts nothing.
 

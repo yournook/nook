@@ -10,8 +10,8 @@
     ┃│ ▸ the pull requ│ closes issue #47                                                         │                │┃
     ┃│   pull request │                                                                          │                │┃
     ┃│ logs           │ The drop for the label "nook: wontfix" and for its issue was refused     │or its issue    │┃
-    ┃│   setup        │   Nook does not try it again, but D drops the task                       │                │┃
-    ┃│   agent        │                                                                          │e task          │┃
+    ┃│   setup        │   Nook does not try it again, but you can drop it                        │                │┃
+    ┃│   agent        │                                                                          │op it           │┃
     ┃│                │ not dropped: PR #40 was closed, and it has the label "nook: wontfix"     │                │┃
     ┃│                │ from noor, but the worktree was not removed, because it is locked        │                │┃
     ┃│                │                                                                          │                │┃

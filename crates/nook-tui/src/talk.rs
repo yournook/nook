@@ -18,6 +18,7 @@ use nook_core::task::{Task, TaskId, TaskState};
 use nook_core::terminal::TerminalSize;
 use nook_core::transition::Trigger;
 use nook_core::turn::Turn;
+use nook_core::ui_settings::{KeyAction, Keys};
 use ratatui::crossterm::event::{
     Event, KeyCode, KeyEventKind, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
 };
@@ -30,6 +31,7 @@ use crate::asker::{Ask, Then};
 use crate::clipboard::FromAgent;
 use crate::encode;
 use crate::input::LETTER_HINT;
+use crate::keys::fill;
 use crate::parts::{Button, control};
 use crate::project_group::Card;
 use crate::select::Place;
@@ -153,28 +155,31 @@ pub(crate) fn can_start(overview: &Task) -> bool {
     allows(state, &[Trigger::Talk]) && !is_bare
 }
 
+/// Whether the task has an open conversation, or the user can start one.
+pub(crate) fn is_possible(overview: &Task) -> bool {
+    is_open(overview) || can_start(overview)
+}
+
 /// A small button that opens the conversation of the task or starts one.
-pub(crate) fn button(overview: &Task) -> Option<Button> {
+pub(crate) fn button(overview: &Task, keys: &Keys) -> Option<Button> {
     let name = if is_open(overview) {
         "go on talking"
-    } else if can_start(overview) {
-        "talk"
     } else {
-        return None;
+        "talk"
     };
-    Some(Button::new(KeyCode::Char('i'), "i", name))
+    is_possible(overview).then(|| Button::of(keys, KeyAction::Talk, name))
 }
 
 /// The small button on the board, where the key asks who to talk to. So it is there for each task, and
 /// without one.
-pub(crate) fn on_the_board() -> Button {
-    Button::new(KeyCode::Char('i'), "i", "talk…")
+pub(crate) fn on_the_board(keys: &Keys) -> Button {
+    Button::of(keys, KeyAction::Talk, "talk…")
 }
 
 /// The `button` of a task as the board has it.
-pub(crate) fn as_on_the_board(button: Button) -> Button {
-    let asks = on_the_board();
-    if button.key() == asks.key() {
+pub(crate) fn as_on_the_board(button: Button, keys: &Keys) -> Button {
+    let asks = on_the_board(keys);
+    if button.press() == asks.press() {
         asks
     } else {
         button
@@ -203,8 +208,10 @@ pub(crate) fn buttons_with(
     talk: Option<Button>,
     overview: &Task,
     actions: &[Action],
+    keys: &Keys,
 ) -> Vec<Button> {
-    let mut all: Vec<Button> = actions.iter().map(|it| it.button(overview)).collect();
+    let small = actions.iter().map(|it| it.button(overview, keys));
+    let mut all: Vec<Button> = small.collect();
     if let Some(talk) = talk {
         all.insert(place_among(actions), talk);
     }
@@ -448,16 +455,17 @@ impl App {
         } else if can_start(overview) {
             self.start_talk(id);
         } else {
+            let keys = &self.keys();
             self.bottom = Bottom::Wrong(match state {
                 TaskState::Error => {
-                    format!("The worktree of task {id} was never ready. T runs it again.")
+                    let retries = fill(keys, "<retry> runs it again.");
+                    format!("The worktree of task {id} was never ready. {retries}")
                 }
                 TaskState::Cleaned => format!("Task {id} is {state}, so its worktree is gone."),
                 TaskState::Merged => format!("Task {id} was merged, so its worktree is gone."),
                 TaskState::Dropped => {
-                    format!(
-                        "Task {id} is {state}, so its worktree is gone. t resumes it, T retries it."
-                    )
+                    let helps = fill(keys, "<resume> resumes it, <retry> retries it.");
+                    format!("Task {id} is {state}, so its worktree is gone. {helps}")
                 }
                 _ if overview.interactive => {
                     format!("Task {id} is {state}, so its conversation has ended.")
@@ -519,7 +527,8 @@ impl App {
                 let warns = (!but.is_empty())
                     .then(|| Bottom::Message(format!("Task {id} talks with you.{but}")));
                 if is_elsewhere {
-                    let says = warns.unwrap_or_else(|| Bottom::Message(waits_for_you(id)));
+                    let keys = self.settings.keys();
+                    let says = warns.unwrap_or_else(|| Bottom::Message(waits_for_you(id, keys)));
                     self.tell_about(project, says);
                 } else {
                     self.bottom = warns.unwrap_or(Bottom::Keys);
@@ -535,9 +544,6 @@ impl App {
         self.spaces.select(Card { space, task: id });
         self.open_details_of(id);
         self.notifier.forget(space, id);
-        if matches!(self.bottom, Bottom::TalkTo(_)) {
-            self.bottom = Bottom::Keys;
-        }
         self.talk = Some(Talk::new(self.next_number(), id, self.clock));
     }
 
@@ -554,10 +560,9 @@ impl App {
             return;
         };
         if talk.is_open() || talk.phase == Phase::Waiting {
-            self.bottom = Bottom::Message(format!(
-                "The agent of task {} is still there. i goes on talking.",
-                talk.task
-            ));
+            let goes_on = fill(&self.keys(), "<talk> goes on talking.");
+            let there = format!("The agent of task {} is still there. {goes_on}", talk.task);
+            self.bottom = Bottom::Message(there);
         }
     }
 
@@ -634,18 +639,12 @@ impl App {
         true
     }
 
-    /// Does what `ctrl` with `code` does in the conversation.
+    /// Does what `ctrl` with `code` does in the conversation, if that cannot be changed.
     pub(crate) fn talk_control(&mut self, code: KeyCode) {
         let Some(talk) = &mut self.talk else {
             return;
         };
-        // Both parts have the same height.
-        let half = talk.size.map_or(0, |size| size.rows.get() / 2);
-        let half = isize::try_from(half).unwrap_or(1);
-        let part = talk.part(self.layout);
         match code {
-            KeyCode::Char('u') => talk.scroll(part, -half),
-            KeyCode::Char('d') => talk.scroll(part, half),
             // The button for it was clicked.
             KeyCode::Char('g') if talk.phase == Phase::Typing => talk.phase = Phase::Beside,
             KeyCode::Char('g') if talk.is_open() => {
@@ -658,38 +657,60 @@ impl App {
         }
     }
 
-    /// Does what the key `code` does in the conversation.
-    pub(crate) fn talk_key(&mut self, code: KeyCode) {
+    /// Whether the open conversation takes `action`, which is to talk or to fix the task. It opens
+    /// by itself, and ends by itself too, so until it is over it takes these also to do nothing.
+    pub(crate) fn talk_takes(&mut self, action: KeyAction) -> bool {
         let Some(talk) = &mut self.talk else {
-            return;
+            return false;
+        };
+        if talk.is_open() && action == KeyAction::Talk {
+            talk.type_to_agent();
+            return true;
+        }
+        matches!(talk.phase, Phase::Waiting | Phase::Finishing)
+    }
+
+    /// Does what the key `code` does in the conversation, if that cannot be changed.
+    pub(crate) fn talk_key(&mut self, code: KeyCode) {
+        match code {
+            KeyCode::Esc => self.leave_talk(),
+            code => self.other_key(code),
+        }
+    }
+
+    /// Does `action` in the conversation. Returns whether it is one of its own.
+    pub(crate) fn talk_does(&mut self, action: KeyAction) -> bool {
+        let Some(talk) = &mut self.talk else {
+            return false;
         };
         let runs = talk.is_open();
         let part = talk.part(self.layout);
-        match code {
-            KeyCode::Char('q') | KeyCode::Esc => self.leave_talk(),
-            KeyCode::Char('k') | KeyCode::Up => talk.scroll(part, -1),
-            KeyCode::Char('j') | KeyCode::Down => talk.scroll(part, 1),
+        // Both parts have the same height.
+        let half = talk.size.map_or(0, |size| size.rows.get() / 2);
+        let half = isize::try_from(half).unwrap_or(1);
+        match action {
+            KeyAction::Back => self.leave_talk(),
+            KeyAction::Up => talk.scroll(part, -1),
+            KeyAction::Down => talk.scroll(part, 1),
+            KeyAction::HalfUp => talk.scroll(part, -half),
+            KeyAction::HalfDown => talk.scroll(part, half),
             // The second `g` of `g g` changes nothing.
-            KeyCode::Char('g') | KeyCode::Home => talk.go_to_end(part, false),
-            KeyCode::Char('G') | KeyCode::End => talk.go_to_end(part, true),
-            KeyCode::Char('d') => {
-                talk.chosen = Some(part.other());
-            }
-            KeyCode::Char('i') | KeyCode::Enter if runs => talk.type_to_agent(),
-            KeyCode::Char('a') if runs => {
+            KeyAction::First => talk.go_to_end(part, false),
+            KeyAction::Last => talk.go_to_end(part, true),
+            KeyAction::OtherPart => talk.chosen = Some(part.other()),
+            // It can have ended since the button was drawn.
+            KeyAction::Open | KeyAction::Decided | KeyAction::Finish if !runs => {}
+            KeyAction::Open => talk.type_to_agent(),
+            KeyAction::Decided => {
                 let id = talk.task;
                 let overview = self.spaces.shown().live.task(id);
                 let decided = overview.is_some_and(|it| self.is_decided(it));
                 self.set_decided(id, !decided);
             }
-            KeyCode::Char('f') if runs => self.finish_talk(),
-            // The conversation opens by itself, or ends already. Only after the end is `f` the
-            // key of a fix.
-            KeyCode::Char('i' | 'f') if talk.phase != Phase::Ended => {}
-            // There is no text to look through.
-            KeyCode::Char('/') => {}
-            code => self.common_key(code),
+            KeyAction::Finish => self.finish_talk(),
+            _ => return false,
         }
+        true
     }
 
     /// Asks the daemon to end the session and to run the gates.

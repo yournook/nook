@@ -9,6 +9,7 @@ use crate::app::{App, Bottom};
 
 use crate::fixtures::*;
 use crate::form::Purpose;
+use crate::keys::letter;
 use crate::theme::Scheme;
 
 /// The key of what a person can do, and what it is in the transition table.
@@ -73,7 +74,7 @@ fn every_state_offers_what_the_transition_table_allows_and_nothing_else() {
 
         let mut app = details_in(state);
         let overview = app.spaces.shown().live.tasks().next().unwrap();
-        let offered = Action::offered(overview).into_iter().map(Action::key);
+        let offered = Action::offered(overview).into_iter().map(letter);
         let mut offered: Vec<char> = offered.collect();
         if matches!(state, TaskState::NeedsReview | TaskState::Passed) {
             // Only here is `t` among what is done less often.
@@ -107,7 +108,7 @@ fn an_open_pull_request_can_be_closed_and_also_merged_once_it_is_ready() {
     ] {
         let shown = format!("{status:?}");
         let offered = Action::offered(&with_status(1, status, 1)).into_iter();
-        let offered: String = offered.map(Action::key).collect();
+        let offered: String = offered.map(letter).collect();
         assert_eq!(offered, keys, "{shown}");
     }
 }

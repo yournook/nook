@@ -16,6 +16,7 @@ use nook_core::project::{DisplayName, Project, ProjectName};
 pub(crate) use nook_core::protocol::{AddedProject as Added, HowAdded as How};
 use nook_core::protocol::{GroupId, GroupName, LeadKey, ProjectGroup};
 use nook_core::stop::Stop;
+use nook_core::ui_settings::KeyAction;
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 
 use crate::app::{App, Bottom};
@@ -23,6 +24,7 @@ use crate::asker::{Ask, File, Then, Want, Work};
 use crate::field::Field;
 use crate::form::sentence;
 use crate::group_form::GroupRow;
+use crate::keys::{fill, in_the_list};
 use crate::machine::Machine;
 use crate::may_form::{Focus, MayRows, does_now, with_may};
 use crate::project_group::Entry;
@@ -439,11 +441,11 @@ impl App {
         let name = folder.file_name().unwrap_or(folder.as_os_str());
         let name = fit(&one_line(&name.to_string_lossy()), SAID_NAME);
         let keys = if self.list_has_keys() {
-            "n"
+            fill(&self.keys(), "<add_project> adds it.")
         } else {
-            "ctrl+p and then n"
+            in_the_list(&self.keys(), KeyAction::AddProject, "adds it.")
         };
-        self.bottom = Bottom::Message(format!("{name} is not in nook. {keys} adds it."));
+        self.bottom = Bottom::Message(format!("{name} is not in nook. {keys}"));
         self.started_in = Some(folder);
     }
 

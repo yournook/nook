@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use nook_core::config::OnFail;
@@ -7,6 +8,7 @@ use nook_core::note::LastMessage;
 use nook_core::pull_request::ReviewVerdict;
 use nook_core::status::AgentReport;
 use nook_core::task::TaskState;
+use nook_core::ui_settings::Look;
 use ratatui::crossterm::event::{KeyCode, MouseEventKind};
 
 use super::*;
@@ -379,8 +381,7 @@ fn only_a_page_on_github_is_opened_and_that_of_the_pull_request_is_shown() {
         says(&results, &Place::Page { url }, "")
     };
     let job = "https://github.com/yournook/app/actions/runs/1/job/2";
-    let there =
-        format!("It is on this page:\n\n{job}\n\nenter in the list opens it in the browser.");
+    let there = format!("It is on this page:\n\n{job}");
     let expected = (
         "page of the check".to_owned(),
         there,
@@ -467,6 +468,20 @@ fn what_the_text_says_about_enter_is_true_while_another_reason_was_not_seen() {
     press(&mut app, KeyCode::Char('l'));
     let (_, edge) = progress(&mut app);
     assert!(edge.starts_with("enter next ● "), "{edge}");
+    // Both say the key in use, and without one the edge says only what is next.
+    for (keys, next, opens) in [
+        ("[\"y\"]", "y next ● ", "y in the list opens it"),
+        ("[]", "next ● ", "an entry after space in the list opens it"),
+    ] {
+        let mut app = app.clone();
+        let file = Look::Text(format!("[keys.details]\nopen = {keys}\n"));
+        app.settings_changed(&file, Ok(BTreeMap::new()));
+        let (_, edge) = progress(&mut app);
+        assert!(edge.starts_with(next), "{edge}");
+        let screen = shown(&mut app);
+        assert!(screen.contains(opens), "{screen}");
+        assert!(!screen.contains("enter in the list"), "{screen}");
+    }
     press(&mut app, KeyCode::Enter);
     assert!(!is_open(&app));
     // Back in the list, it does what the text says.

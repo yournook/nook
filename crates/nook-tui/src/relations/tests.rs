@@ -3,6 +3,7 @@ use nook_core::protocol::{Response, Snapshot};
 use nook_core::queue::{Priority, TakenOver};
 use nook_core::status::StartedAt;
 use nook_core::task::{Task, TaskState};
+use nook_core::ui_settings::KeyAction;
 use ratatui::crossterm::event::{KeyCode, MouseButton, MouseEventKind};
 
 use super::{Relations, Side, why_it_waits, with_notes};
@@ -374,7 +375,7 @@ fn a_click_goes_from_task_to_task_and_the_button_goes_back() {
         read(&mut app);
     }
     for task in [Some(3), Some(5), None] {
-        click(&mut app, &Does::Key(KeyCode::Char('q').into()));
+        click(&mut app, &Does::Action(KeyAction::Back));
         assert_eq!(open_task(&app), task);
     }
 

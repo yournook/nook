@@ -4,9 +4,11 @@ use nook_client::clock::Now;
 use nook_client::lead::{change, did};
 use nook_client::text::one_line;
 use nook_core::protocol::{ClearedLead, Lead, LeadChange, LeadCopy, LeadDid, LeadKey, LeadTask};
+use nook_core::ui_settings::Keys;
 
 use crate::doc::LineKind;
 use crate::form::sentence;
+use crate::keys::{fill, goes_on};
 use crate::lead_talk::{LeadTalk, Over, Phase};
 use crate::machine::Machine;
 
@@ -20,6 +22,7 @@ type Line = (LineKind, String);
 pub(crate) fn lines(
     lead: &LeadTalk,
     machine: &Machine,
+    keys: &Keys,
     has_board: bool,
     clock: Now<'_>,
 ) -> Vec<Line> {
@@ -32,7 +35,7 @@ pub(crate) fn lines(
             .collect()
     };
     let quiet = |text: &str| vec![(LineKind::Quiet, machine.commands_in(text))];
-    let mut parts = vec![over(lead, machine, has_board)];
+    let mut parts = vec![over(lead, machine, keys, has_board)];
     if let Some(why) = &lead.not_cleared {
         let said = "The daemon did not clear the conversation, or did not say so.".to_owned();
         parts.push(vec![
@@ -136,7 +139,7 @@ pub(crate) fn prints(of: &LeadKey, number: u32) -> String {
 }
 
 /// Why the lead cannot be talked to now, and what helps.
-fn over(lead: &LeadTalk, machine: &Machine, has_board: bool) -> Vec<Line> {
+fn over(lead: &LeadTalk, machine: &Machine, keys: &Keys, has_board: bool) -> Vec<Line> {
     let Phase::Over(why) = &lead.phase else {
         return Vec::new();
     };
@@ -144,7 +147,8 @@ fn over(lead: &LeadTalk, machine: &Machine, has_board: bool) -> Vec<Line> {
     let is_kept = |number: u32| {
         let label = one_line(&lead.label);
         if has_board {
-            return format!("On the board of {label}, v lists it and enter opens it.");
+            let opens = fill(keys, "<board.closed> lists it and <closed.open> opens it.");
+            return format!("On the board of {label}, {opens}");
         }
         // No command prints it then.
         let folder = match &lead.of {
@@ -156,19 +160,20 @@ fn over(lead: &LeadTalk, machine: &Machine, has_board: bool) -> Vec<Line> {
              Nook, in leads/{folder}/conversations/{number}."
         )
     };
+    let key = goes_on(keys);
     let lines = match why {
         // Its commands and paths are those of the other machine already.
         Over::Refused(why) => {
             return vec![
                 (LineKind::Failure, "The lead did not start.".to_owned()),
                 (LineKind::Failure, sentence(why)),
-                (LineKind::Plain, "i tries again.".to_owned()),
+                (LineKind::Plain, format!("{key} tries again.")),
             ];
         }
         Over::Ended => {
             let mut lines = vec![(
                 LineKind::Waits,
-                "The program of the lead has ended. i starts it again.".to_owned(),
+                format!("The program of the lead has ended. {key} starts it again."),
             )];
             lines.extend(conversation.map(|it| (LineKind::Plain, prints(&lead.of, it))));
             lines
@@ -187,7 +192,7 @@ fn over(lead: &LeadTalk, machine: &Machine, has_board: bool) -> Vec<Line> {
                 (LineKind::Plain, is_kept(before)),
                 (
                     LineKind::Plain,
-                    "i goes to the next one, and begins it if nobody has.".to_owned(),
+                    format!("{key} goes to the next one, and begins it if nobody has."),
                 ),
             ]
         }
@@ -199,7 +204,7 @@ fn over(lead: &LeadTalk, machine: &Machine, has_board: bool) -> Vec<Line> {
                     format!("Conversation {number} is cleared."),
                 ),
                 (LineKind::Plain, is_kept(number)),
-                (LineKind::Plain, "i begins a new one.".to_owned()),
+                (LineKind::Plain, format!("{key} begins a new one.")),
             ]
         }
     };

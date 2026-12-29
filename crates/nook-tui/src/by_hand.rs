@@ -16,8 +16,8 @@ const MOST_NEW: usize = 4;
 /// How many commits that the task would lose the dialog names.
 const MOST_LOST: usize = 3;
 
-/// What comes next for a task whose branch has new commits.
-pub(crate) const NEXT: &str = "c runs the gates on the new commits";
+/// What comes next for a task whose branch has new commits, for [`fill`](crate::keys::fill).
+pub(crate) const NEXT: &str = "<recheck> runs the gates on the new commits";
 
 const ONCE_MORE: &str = "The task loses the commits above. Press enter once more to go on.";
 

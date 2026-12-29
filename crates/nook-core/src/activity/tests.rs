@@ -447,6 +447,8 @@ fn the_last_line_that_a_person_sent_is_there_once() {
         (&["é1", "\x7f\x7f", "1 3あ😀\x7f\x7f\r"], Some("1 3")),
         (&["\x7f1\x7f\x7f2\r"], Some("2")),
         (&["1 4\x151 3\r"], Some("1 3")),
+        // It erases only the row of the cursor.
+        (&["1\n4\x153\r"], Some("1\n3")),
         (&["1 4\x031 3\r"], Some("1 3")),
         (&["1\r", "2\r"], Some("2")),
         (&["1\r", "fix it"], Some("1")),

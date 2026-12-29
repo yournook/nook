@@ -18,6 +18,7 @@ use nook_core::queue::Turn;
 use nook_core::scheduler::{NewTask, Work};
 use nook_core::status::TaskReport;
 use nook_core::task::{Task, TaskId, TaskState};
+use nook_core::ui_settings::Keys;
 use nook_core::worktree::{DropOutcome, Ended};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
@@ -30,6 +31,7 @@ use crate::card::needs_you;
 use crate::field::Field;
 use crate::group_task::ForGroup;
 use crate::issues::{Picker, Way};
+use crate::keys::fill;
 use crate::no_resume;
 use crate::preview::Preview;
 use crate::project_group::{Card, Entry};
@@ -631,7 +633,7 @@ impl App {
             let why = if let Some(error) = what_is_missing {
                 sentence(&error.to_string())
             } else if action == Action::Prompt {
-                prompt_form::why_not(overview)
+                prompt_form::why_not(overview, &self.keys())
             } else if action == Action::NoResume {
                 no_resume::why_not(id)
             } else if is_fix {
@@ -1298,7 +1300,7 @@ impl App {
         if let Some(open) = self.form.take_if(|open| open.number == form) {
             self.go_on(open, response, goes_on);
         }
-        let said = said(purpose, response, goes_on);
+        let said = said(purpose, response, goes_on, &self.keys());
         if let (Purpose::Act(Action::Drop, task), Bottom::Message(text)) = (purpose, &said) {
             self.ask_behind(project.clone(), task, Wants::Offer(text.clone()));
         }
@@ -1719,18 +1721,22 @@ fn but_short(reason: &str) -> String {
     warning.map_or_else(String::new, |warning| format!(" But {warning}."))
 }
 
+/// Where a task is that is not on the board anymore, for [`fill`].
+pub(crate) const SHOWS_CLOSED: &str = "<closed> shows the closed tasks.";
+
 /// What is said after a task was dropped, also if its teardown did not succeed or files are left.
-fn said_of_drop(ended: &Ended<DropOutcome>) -> String {
+fn said_of_drop(ended: &Ended<DropOutcome>, keys: &Keys) -> String {
     let id = ended.task.id;
+    let where_it_is = fill(keys, SHOWS_CLOSED);
     let text = match &ended.outcome {
-        DropOutcome::Cancelled => format!("Cancelled task {id}. v shows the closed tasks."),
+        DropOutcome::Cancelled => format!("Cancelled task {id}. {where_it_is}"),
         DropOutcome::WorktreeRemoved {
             saved: Some(commit),
         } => {
             let commit = commit.get(..12).unwrap_or(commit);
             format!("Dropped task {id}. Its uncommitted changes are in commit {commit}.")
         }
-        _ => format!("Dropped task {id}. v shows the closed tasks."),
+        _ => format!("Dropped task {id}. {where_it_is}"),
     };
     let problems = [&ended.teardown_failure, &ended.left].into_iter().flatten();
     problems.fold(text, |text, problem| {
@@ -1760,18 +1766,18 @@ fn unexpected(response: &Response) -> Bottom {
 
 /// What is said after the daemon did something. `goes_on` is whether an approved task
 /// can get a pull request.
-fn said(purpose: Purpose, response: &Response, goes_on: bool) -> Bottom {
+fn said(purpose: Purpose, response: &Response, goes_on: bool, keys: &Keys) -> Bottom {
     let (task, dropped) = match response {
         Response::ChecksRunAgain(answer) => return rerun_ci::said(purpose, answer),
         Response::Task(task) => (task, None),
         Response::TaskDecided { task, .. } => (task.as_ref(), None),
         Response::PullRequest { task, pull_request } => {
-            return Bottom::Message(format!(
-                "Task {} is in pull request #{}. m merges it once GitHub allows it.",
-                task.id, pull_request.number
-            ));
+            let merges = fill(keys, "<merge> merges it once GitHub allows it.");
+            let (id, number) = (task.id, pull_request.number);
+            let text = format!("Task {id} is in pull request #{number}. {merges}");
+            return Bottom::Message(text);
         }
-        Response::TaskDropped(ended) => (ended.task.as_ref(), Some(said_of_drop(ended))),
+        Response::TaskDropped(ended) => (ended.task.as_ref(), Some(said_of_drop(ended, keys))),
         Response::TasksRequested { tasks } => {
             let ids: Vec<String> = tasks.iter().map(|it| it.task.id.to_string()).collect();
             let tasks = if ids.len() == 1 { "task" } else { "tasks" };
@@ -1805,13 +1811,15 @@ fn said(purpose: Purpose, response: &Response, goes_on: bool) -> Bottom {
             format!("Approved task {id}. Nook pushes it to a pull request. Nothing is merged.")
         }
         Purpose::Act(Action::Approve, _) if goes_on => {
-            format!("Approved task {id}. p opens a pull request. Nothing is merged.")
+            let opens = fill(keys, "<pull_request> opens a pull request.");
+            format!("Approved task {id}. {opens} Nothing is merged.")
         }
         Purpose::Act(Action::Approve, _) => {
             format!("Approved task {id}. Nothing is merged. Merging stays with you.")
         }
         Purpose::Act(Action::Reject, _) => {
-            format!("Rejected task {id}. t resumes it, T retries it.")
+            let next = fill(keys, "<resume> resumes it, <retry> retries it.");
+            format!("Rejected task {id}. {next}")
         }
         Purpose::Act(Action::Stop, _) => return said_of_stop(task),
         Purpose::Act(Action::Change, _) if waits => {
@@ -1831,24 +1839,27 @@ fn said(purpose: Purpose, response: &Response, goes_on: bool) -> Bottom {
         }
         Purpose::Act(Action::Retry, _) => format!("Task {id} runs again."),
         Purpose::Act(Action::Prompt, _) => prompt_form::said(task),
-        Purpose::Act(Action::NoResume, _) => no_resume::said(id),
+        Purpose::Act(Action::NoResume, _) => no_resume::said(id, keys),
         Purpose::Act(Action::PullRequest, _) => format!("Pushed task {id}."),
         Purpose::Act(Action::Merge, _) if task.state == TaskState::Merged => {
-            format!("Merged and closed task {id}. v shows the closed tasks.")
+            let shows = fill(keys, SHOWS_CLOSED);
+            format!("Merged and closed task {id}. {shows}")
         }
         // GitHub did not say so yet, or the task has something that was not pushed.
         Purpose::Act(Action::Merge, _) => {
             format!("Merged the pull request of task {id}. The task is still open.")
         }
         Purpose::Act(Action::Close, _) if task.state == TaskState::Passed => {
-            format!("Closed the pull request of task {id}. f does it again, D drops it.")
+            let next = fill(keys, "<fix> does it again, <drop> drops it.");
+            format!("Closed the pull request of task {id}. {next}")
         }
         Purpose::Act(Action::Close, _) => format!("Closed the pull request of task {id}."),
         Purpose::Act(Action::Update | Action::Recheck, _) => {
             format!("The gates of task {id} run again.")
         }
         Purpose::Act(Action::Drop, _) => {
-            dropped.unwrap_or_else(|| format!("Dropped task {id}. v shows the closed tasks."))
+            let shows = || fill(keys, SHOWS_CLOSED);
+            dropped.unwrap_or_else(|| format!("Dropped task {id}. {}", shows()))
         }
     };
     match purpose {

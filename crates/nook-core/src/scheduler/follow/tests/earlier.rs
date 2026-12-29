@@ -364,8 +364,8 @@ async fn an_update_that_conflicts_is_solved_by_the_agent() {
 
         let refused = fixture.update_error(2).await;
 
-        let says = "the last changes of task 1 conflict with those of task 2 in code; a fix, `f` \
-                    in the terminal UI or `nook task fix 2`, lets its agent solve that";
+        let says = "the last changes of task 1 conflict with those of task 2 in code; a fix, in \
+                    the terminal UI or with `nook task fix 2`, lets its agent solve that";
         assert_eq!(refused, says);
         let task = fixture.second();
         assert_eq!(
@@ -483,7 +483,7 @@ async fn an_update_after_the_merge_that_conflicts_is_left_to_the_user() {
     );
     let failed = task.push_failed.as_ref().unwrap();
     assert!(failed.in_update);
-    let says = "`f` in the terminal UI";
+    let says = "a fix, in the terminal UI";
     assert!(failed.detail.contains(says), "{}", failed.detail);
     assert!(task.can_be_fixed());
     assert!(!fixture.is_pushed_next());

@@ -2193,6 +2193,8 @@ counted_issue() {
                 nodes: [$blocker | values | { number: ., state: "OPEN", $repository }],
             },
         }' >"$HOME/github/counted/issue-$1.json"
+    jq '{ number, title, body, html_url: .url, state: "open", labels: [], user: .author }' \
+        "$HOME/github/counted/issue-$1.json" >"$HOME/github/issues/issue-$1.json"
 }
 
 case_lead_by_itself() {

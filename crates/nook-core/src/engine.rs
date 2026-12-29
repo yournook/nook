@@ -262,7 +262,7 @@ impl Engine {
             } => {
                 let (task, is_pushed) = s.decide(project, task, run, verdict).await?;
                 Response::TaskDecided {
-                    task: task.into(),
+                    task: Box::new(task.into()),
                     is_pushed,
                 }
             }

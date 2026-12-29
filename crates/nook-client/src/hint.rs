@@ -4,6 +4,7 @@
 //! pastes that on their own machine would drop the task there that has the same number. The
 //! same goes for the settings in `~/.nook/nook.toml`, which each machine has.
 
+use nook_core::cause::{Cause, CauseKind};
 use nook_core::config::IS_PERSONAL;
 use nook_core::event::{Event, NOTHING_CHECKED, SignalKind};
 use nook_core::issue::known::IssueSync;
@@ -65,10 +66,78 @@ impl Host {
         for text in texts_of(&mut response) {
             *text = self.commands_in(text);
         }
+        for task in response.tasks_mut() {
+            self.name_in_report(task);
+        }
         for (state, reason) in reasons_of(&mut response) {
             *reason = self.reason_in(state, reason);
         }
         response
+    }
+
+    fn name_in_report(&self, task: &mut TaskReport) {
+        if let Some(needs_you) = &mut task.needs_you {
+            for cause in &mut needs_you.causes {
+                self.name_in_cause(cause, task.state);
+            }
+            for action in &mut needs_you.actions {
+                action.does = self.commands_in(&action.does);
+                let words = { action.command.as_deref() }.and_then(|it| it.strip_prefix("nook "));
+                if let Some(words) = words {
+                    action.command = Some(self.command(words));
+                }
+            }
+        }
+        if let Some(failed) = &mut task.starts.start_failed {
+            failed.detail = self.commands_in(&failed.detail);
+        }
+        task.reason = self.reason_in(task.state, &task.reason);
+    }
+
+    /// `state` is that of the task of `cause`.
+    fn name_in_cause(&self, cause: &mut Cause, state: TaskState) {
+        let Some(detail) = &mut cause.detail else {
+            return;
+        };
+        match cause.kind {
+            // It is the reason of the task.
+            CauseKind::Review
+            | CauseKind::NoteLeft
+            | CauseKind::NothingChanged
+            | CauseKind::ResultChanged
+            | CauseKind::Rejected
+            | CauseKind::ConversationGone
+            | CauseKind::GateFailed
+            | CauseKind::GateTimedOut
+            | CauseKind::LimitReached
+            | CauseKind::PreparationFailed
+            | CauseKind::AgentFailed
+            | CauseKind::AgentTimedOut
+            | CauseKind::StoppedByPerson
+            | CauseKind::DaemonStopped
+            | CauseKind::GitSettingsChanged
+            | CauseKind::CommitFailed
+            | CauseKind::GateNotRun
+            | CauseKind::Unknown => *detail = self.reason_in(state, detail),
+            // Nook wrote all of it.
+            CauseKind::StuckBehind
+            | CauseKind::NotPlanned
+            | CauseKind::StartFailed
+            | CauseKind::UpdateFailed
+            | CauseKind::NotClosed
+            | CauseKind::PushFailed => *detail = self.commands_in(detail),
+            // It names tasks, files, people, branches, or checks, and no command.
+            CauseKind::StartConflict
+            | CauseKind::Answer
+            | CauseKind::EarlierChanged
+            | CauseKind::UpdateConflict
+            | CauseKind::PullRequestClosed
+            | CauseKind::PullRequestMerged
+            | CauseKind::PullRequestConflict
+            | CauseKind::ChangesRequested
+            | CauseKind::CiFailed
+            | CauseKind::CiCutOff => {}
+        }
     }
 
     /// Why a task is in `state`. Nook wrote all of it only if the state is Error, because of an
@@ -94,15 +163,21 @@ fn texts_of(response: &mut Response) -> Vec<&mut String> {
                 let failed = task.push_failed.as_mut().map(|it| &mut it.detail);
                 let unreachable = task.pull_request_unreachable.as_mut();
                 let unreachable = unreachable.map(|it| &mut it.detail);
-                failed.into_iter().chain(unreachable)
+                let not_started = task.start_failed.as_mut().map(|it| &mut it.detail);
+                failed.into_iter().chain(unreachable).chain(not_started)
             });
             texts.collect()
         }
         Response::Event(recorded) => match &mut recorded.event {
             Event::PushFailed(failed) => vec![&mut failed.detail],
             Event::PullRequestUnreachable(unreachable) => vec![&mut unreachable.detail],
+            Event::StartFailed(failed) => vec![&mut failed.detail],
             _ => Vec::new(),
         },
+        Response::RulesPutOff { tasks } => tasks.iter_mut().map(|it| &mut it.why).collect(),
+        Response::TasksNotClosed { tasks } => {
+            tasks.iter_mut().filter_map(|it| it.why.as_mut()).collect()
+        }
         Response::TaskDetails(details) => {
             let failed = details.push_failed.as_mut().map(|it| &mut it.detail);
             let unreachable = details.pull_request_unreachable.as_mut();
@@ -112,6 +187,7 @@ fn texts_of(response: &mut Response) -> Vec<&mut String> {
             let no_gate = signals.filter(|signal| signal.kind == SignalKind::NoGate);
             let texts = failed.into_iter().chain(unreachable);
             let texts = texts.chain(details.cannot_resume.as_mut());
+            let texts = texts.chain(details.rule_put_off.as_mut());
             texts.chain(no_gate.map(|it| &mut it.detail)).collect()
         }
         Response::TasksRefused { mistakes } | Response::FileRefused { mistakes } => {
@@ -128,11 +204,8 @@ fn texts_of(response: &mut Response) -> Vec<&mut String> {
     }
 }
 
-/// Why each task of `response` is in its state.
+/// Why each task of `response` is in its state, if that is not in a [`TaskReport`].
 fn reasons_of(response: &mut Response) -> Vec<(TaskState, &mut String)> {
-    fn of(task: &mut TaskReport) -> (TaskState, &mut String) {
-        (task.state, &mut task.reason)
-    }
     match response {
         Response::Snapshot(snapshot) => {
             let tasks = snapshot.tasks.iter_mut();
@@ -142,16 +215,6 @@ fn reasons_of(response: &mut Response) -> Vec<(TaskState, &mut String)> {
             Event::StateChanged(change) => vec![(change.to, &mut change.reason)],
             _ => Vec::new(),
         },
-        Response::TaskDetails(details) => vec![of(&mut details.task)],
-        Response::Task(task) => vec![of(task)],
-        Response::TasksRequested { tasks } => tasks.iter_mut().map(|it| of(&mut it.task)).collect(),
-        Response::FileApplied { created, changed } => {
-            let tasks = created.iter_mut().chain(changed);
-            tasks.map(|it| of(&mut it.task)).collect()
-        }
-        Response::Tasks { tasks, .. }
-        | Response::IssuesSynced { tasks, .. }
-        | Response::BehindChanged { tasks } => tasks.iter_mut().map(of).collect(),
         _ => Vec::new(),
     }
 }

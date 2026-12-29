@@ -14,6 +14,7 @@ use crate::Error;
 use crate::account::DEFAULT;
 use crate::activity::Activity;
 use crate::by_hand::{ByHand, NewCommit, WorktreeNow};
+use crate::cause::NeedsYou;
 use crate::config::OnFail;
 use crate::dependency::{Blocker, Holder};
 use crate::disk_use::DiskUse;
@@ -82,6 +83,11 @@ pub struct TaskReport {
     /// What its branch has besides what Nook recorded, see [`Task::by_hand`].
     #[serde(default)]
     pub by_hand: Option<Box<ByHand>>,
+    /// Why it needs a person, and what helps. `None` if it needs nobody. Only
+    /// [`Scheduler::tasks`](crate::scheduler::Scheduler::tasks) and
+    /// [`Scheduler::task_details`](crate::scheduler::Scheduler::task_details) know it.
+    #[serde(default)]
+    pub needs_you: Option<Box<NeedsYou>>,
 }
 
 impl From<Task> for TaskReport {
@@ -101,6 +107,7 @@ impl From<Task> for TaskReport {
             turn: task.turn,
             activity: task.activity,
             by_hand: task.by_hand,
+            needs_you: None,
         }
     }
 }
@@ -318,6 +325,14 @@ impl TaskDetails {
         )
     }
 
+    /// Takes in what a resume does now, or why it is not possible.
+    pub(crate) fn take_resume(&mut self, if_resumed: Result<IfResumed, String>) {
+        match if_resumed {
+            Ok(does) => self.if_resumed = Some(does),
+            Err(why) => self.cannot_resume = Some(why),
+        }
+    }
+
     /// The run whose gates say what the state of the task is: the last one, or an earlier
     /// one if the task is as it was because a conversation or a fix changed nothing.
     #[must_use]
@@ -337,16 +352,20 @@ impl TaskDetails {
     /// are what the user can give more time, if the task can be checked again.
     #[must_use]
     pub fn did_not_finish(&self) -> Vec<GateLimit> {
-        let run = self.checked_run();
-        let checks = self.checks.iter().filter(|check| check.run == run);
-        let timed_out = checks.filter(|check| check.result.outcome == CheckOutcome::TimedOut);
-        timed_out
-            .map(|check| GateLimit {
-                name: check.result.name.clone(),
-                timeout: limit::suggested(check.result.timeout),
-            })
-            .collect()
+        did_not_finish(&self.checks, self.checked_run())
     }
+}
+
+/// What [`TaskDetails::did_not_finish`] says about those of `checks` that belong to `run`.
+pub(crate) fn did_not_finish(checks: &[CheckReport], run: u32) -> Vec<GateLimit> {
+    let checks = checks.iter().filter(|check| check.run == run);
+    let timed_out = checks.filter(|check| check.result.outcome == CheckOutcome::TimedOut);
+    timed_out
+        .map(|check| GateLimit {
+            name: check.result.name.clone(),
+            timeout: limit::suggested(check.result.timeout),
+        })
+        .collect()
 }
 
 /// The commit at which a task branch started.
@@ -669,21 +688,26 @@ pub(crate) fn details_and<T>(
 /// [scheduler](crate::scheduler::Scheduler::task_details) whether it can be resumed, and what keeps
 /// a rule from dropping it.
 pub(crate) fn describe(task: Task, logs: &Path, history: History) -> TaskDetails {
-    let (runs, interactive) = (history.run(), history.talks());
-    let began_again = history.began_again();
-    let dir = logs;
-    let (unfinished_checks, logs) = by_run(&history, dir, &task);
-    let mut agent_runs = history.agent_runs;
-    for report in &mut agent_runs {
-        report.operations.log = operations(&task_log::run_dir(dir, report.run));
-    }
     // The log of a run in which the user talked to the agent holds what its terminal showed.
     let talks: Vec<u32> = { (1..).zip(&history.runs) }
         .filter_map(|(number, run)| run.talks.then_some(number))
         .collect();
-    for report in { agent_runs.iter_mut() }.filter(|report| !talks.contains(&report.run)) {
-        report.last_message = last_message(report.run, &logs);
+    let mut details = outline(task, logs, history);
+    for report in &mut details.agent_runs {
+        report.operations.log = operations(&task_log::run_dir(logs, report.run));
+        if !talks.contains(&report.run) {
+            report.last_message = last_message(report.run, &details.logs);
+        }
     }
+    details
+}
+
+/// Like [`describe`], without what the agents said and did, which is only in large files.
+pub(crate) fn outline(task: Task, logs: &Path, history: History) -> TaskDetails {
+    let (runs, interactive) = (history.run(), history.talks());
+    let began_again = history.began_again();
+    let (unfinished_checks, logs) = by_run(&history, logs, &task);
+    let agent_runs = history.agent_runs;
     let last = agent_runs.last().cloned();
     let (agent, prompt, agent_prompt) = last.map_or((None, None, None), |last| {
         (Some(last.agent), last.prompt, last.agent_prompt)

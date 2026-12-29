@@ -6,11 +6,12 @@ use nook_test_support::TempHome;
 use proptest::prelude::*;
 use proptest::sample::select;
 
-use super::{Trigger, transitions};
+use super::{Trigger, allows, transitions};
 use crate::Error;
 use crate::event::{Decider, Decision, Event, StateChanged, TaskCreated, Verdict};
 use crate::paths::NookDir;
 use crate::store::EventStore;
+use crate::task::StoppedBy;
 use crate::task::TaskState::{
     self, Cleaned, Dropped, Error as Errored, Failed, Merged, NeedsReview, Passed, Preparing,
     Queued, Running, Verifying, Waiting,
@@ -134,6 +135,16 @@ fn apply(from: Option<TaskState>, trigger: Trigger) -> Result<TaskState, Error> 
 
 fn origins() -> impl Iterator<Item = Option<TaskState>> {
     std::iter::once(None).chain(TaskState::VARIANTS.iter().copied().map(Some))
+}
+
+#[test]
+fn a_state_allows_what_the_table_has_a_row_for() {
+    for &from in TaskState::VARIANTS {
+        for &trigger in Trigger::VARIANTS {
+            let has_row = table_row(Some(from), trigger).is_some();
+            assert_eq!(allows(from, trigger), has_row, "{from} {trigger}");
+        }
+    }
 }
 
 #[test]
@@ -292,6 +303,23 @@ fn a_change_says_whether_the_user_resumed_the_task_with_it() {
         assert_eq!(change.resumes, resumes, "{from} on {trigger}");
         assert!(!StateChanged::back_to(change).resumes, "{from} {trigger}");
     }
+}
+
+#[test]
+fn a_task_that_is_brought_back_was_stopped_by_the_same_and_an_older_nook_did_not_say_by_what() {
+    let failed = Trigger::CommitFailed;
+    let change = StateChanged::new(Verifying, failed, "r".to_owned()).unwrap();
+    assert_eq!(change.stopped_by, Some(StoppedBy::Commit));
+    let mut stored = serde_json::to_value(&change).unwrap();
+    let back = StateChanged::back_to(change);
+    assert_eq!(back.stopped_by, Some(StoppedBy::Commit));
+    stored
+        .as_object_mut()
+        .unwrap()
+        .remove("stopped_by")
+        .unwrap();
+    let older: StateChanged = serde_json::from_value(stored).unwrap();
+    assert_eq!(older.stopped_by, None);
 }
 
 #[test]

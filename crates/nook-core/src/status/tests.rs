@@ -163,7 +163,7 @@ impl Fixture {
     /// Ends a conversation in which nothing happened.
     fn go_back(&mut self) {
         let stop = self.store.history(self.task.id).unwrap().stopped.unwrap();
-        let back = StateChanged::back_to(stop);
+        let back = StateChanged::back_to(stop.change);
         self.task = self.store.change_state(self.task.id, back).unwrap();
     }
 
@@ -733,6 +733,27 @@ fn a_task_goes_back_to_the_last_run_that_its_state_is_from() {
     fixture.go_back();
     assert_eq!(fixture.task.state, TaskState::Error);
     assert_eq!(fixture.details().back_in_run, Some(4));
+
+    // Neither does one whose conversation was gone, which is why the task is as it is.
+    let mut fixture = verifying(&[("test", Fail)]);
+    fixture.change(Trigger::SignalsFound);
+    fixture.retry(Trigger::Resume, TaskState::Preparing, false);
+    fixture.change(Trigger::ConversationGone);
+    fixture.retry(Trigger::Talk, TaskState::Running, true);
+    fixture.go_back();
+    assert_eq!(fixture.details().back_in_run, Some(2));
+
+    // A decision is about what an earlier run did.
+    let mut fixture = verifying(&[("test", Fail)]);
+    fixture.change(Trigger::SignalsFound);
+    fixture.retry(Trigger::Talk, TaskState::Running, true);
+    fixture.go_back();
+    fixture.decide(Verdict::Rejected {
+        reason: "Use a table".to_owned(),
+    });
+    fixture.retry(Trigger::Talk, TaskState::Running, true);
+    fixture.go_back();
+    assert_eq!(fixture.details().back_in_run, Some(1));
 }
 
 #[test]

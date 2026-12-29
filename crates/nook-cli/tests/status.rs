@@ -247,22 +247,9 @@ impl Fixture {
                 steps: &["agent", "check-1"],
                 ..Recorded::new(TaskState::Passed, "every check passed")
             },
+            three_checks_failed(),
             Recorded {
-                files: Some(changed_files()),
-                checks: vec![
-                    check("fmt", CheckOutcome::Passed, Some(0), 340),
-                    check("test", CheckOutcome::Failed, Some(101), 12_340),
-                    check("lint", CheckOutcome::Failed, None, 50),
-                    check("e2e", CheckOutcome::TimedOut, None, 600_000),
-                ],
-                steps: &["setup", "agent", "check-1", "check-2", "check-3", "check-4"],
-                ..Recorded::new(
-                    TaskState::Failed,
-                    "checks failed: \"test\" exited with code 101, \
-                     \"lint\" was killed by signal 9, \"e2e\" timed out after 600s",
-                )
-            },
-            Recorded {
+                request: ASKED,
                 steps: &["setup"],
                 ..Recorded::new(
                     TaskState::Error,
@@ -287,9 +274,12 @@ impl Fixture {
             decided(Verdict::Approved {
                 reason: Some("the empty change is intended".to_owned()),
             }),
-            decided(Verdict::Rejected {
-                reason: "not wanted:\n\u{1b}[31mred".to_owned(),
-            }),
+            Recorded {
+                request: ASKED,
+                ..decided(Verdict::Rejected {
+                    reason: "not wanted:\n\u{1b}[31mred".to_owned(),
+                })
+            },
             gate_not_passed(),
             high_risk(),
             needs_the_user_on_github(),
@@ -297,7 +287,10 @@ impl Fixture {
             waits_for(None),
             waits_for(Some("web")),
             third_check(TaskState::Verifying, "the agent exited with code 0"),
-            third_check(TaskState::Error, "stopped by the user"),
+            Recorded {
+                request: ASKED,
+                ..third_check(TaskState::Error, "stopped by the user")
+            },
             second_check_failed(),
             left_processes(),
             Recorded {
@@ -494,6 +487,9 @@ fn planned(checks: &[(&str, OnFail)]) -> ChecksPlanned {
     }
 }
 
+/// The request of a task that can be retried. Nook refuses a retry that would tell the agent nothing.
+const ASKED: Option<(&str, &str)> = Some(("plain", "fix the login"));
+
 /// Four checks, the last of which tries to control the terminal.
 const FOUR: &[(&str, OnFail)] = &[
     ("fmt", OnFail::Fail),
@@ -517,9 +513,30 @@ fn third_check(state: TaskState, reason: &'static str) -> Recorded {
     }
 }
 
+/// A task whose checks failed in each way in which one can.
+fn three_checks_failed() -> Recorded {
+    Recorded {
+        request: ASKED,
+        files: Some(changed_files()),
+        checks: vec![
+            check("fmt", CheckOutcome::Passed, Some(0), 340),
+            check("test", CheckOutcome::Failed, Some(101), 12_340),
+            check("lint", CheckOutcome::Failed, None, 50),
+            check("e2e", CheckOutcome::TimedOut, None, 600_000),
+        ],
+        steps: &["setup", "agent", "check-1", "check-2", "check-3", "check-4"],
+        ..Recorded::new(
+            TaskState::Failed,
+            "checks failed: \"test\" exited with code 101, \
+             \"lint\" was killed by signal 9, \"e2e\" timed out after 600s",
+        )
+    }
+}
+
 /// A task whose second check failed, so that the one for a review did not run.
 fn second_check_failed() -> Recorded {
     Recorded {
+        request: ASKED,
         files: Some(changed_files()),
         planned: FOUR,
         checks: vec![
@@ -948,6 +965,7 @@ const JSON_DOCUMENT: &str = concat!(
     include_str!("../../../docs/status-json/judgment.md"),
     include_str!("../../../docs/status-json/left-running.md"),
     include_str!("../../../docs/status-json/made-by-setup.md"),
+    include_str!("../../../docs/status-json/needs-you.md"),
     include_str!("../../../docs/status-json/next-start.md"),
     include_str!("../../../docs/status-json/pull-request.md"),
     include_str!("../../../docs/status-json/reach.md"),

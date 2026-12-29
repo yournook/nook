@@ -51,6 +51,9 @@ pub enum Outcome {
     BranchKept(KeptBecause),
     /// The task has no worktree and no branch to remove.
     NothingFound,
+    /// Its pull request was merged with all that it has, so it was closed as Merged and not as
+    /// Cleaned. If its branch was not deleted, the reason of the task says why.
+    Merged { branch_deleted: bool },
 }
 
 /// Why [`clean`] kept a branch.
@@ -80,6 +83,7 @@ impl fmt::Display for Outcome {
                 f.write_str("kept the branch because the task's worktree was not found")
             }
             Self::NothingFound => f.write_str("found no worktree or branch to remove"),
+            Self::Merged { .. } => f.write_str("closed as merged"),
         }
     }
 }
@@ -410,6 +414,40 @@ pub(crate) fn has_worktree(repo: &Path, task: &Task) -> Result<bool, Error> {
     }
     // It can have another branch. This fails if Git only could not read the entry.
     is_in_list(repo, &list, &task.worktree).map(|_| false)
+}
+
+/// Whether the worktree of `task` is there and has another branch than that of the task. One without
+/// a branch, as in the middle of a rebase, has none, and neither has one that is gone.
+pub(crate) fn is_on_another_branch(repo: &Path, task: &Task) -> Result<bool, Error> {
+    let own = format!("branch refs/heads/{}", task.branch);
+    let head = head_of_worktree(repo, task)?;
+    Ok(head.is_some_and(|head| head != DETACHED && head != own.as_bytes()))
+}
+
+/// Whether the worktree of `task` is there and has no branch, as in the middle of a rebase.
+pub(super) fn is_detached(repo: &Path, task: &Task) -> Result<bool, Error> {
+    Ok(head_of_worktree(repo, task)?.is_some_and(|head| head == DETACHED))
+}
+
+/// The field of `git worktree list` for a worktree without a branch.
+const DETACHED: &[u8] = b"detached";
+
+/// The field of `git worktree list` that says what is checked out in the worktree of `task`: its
+/// `branch`, or [`DETACHED`]. `None` if there is no such worktree.
+fn head_of_worktree(repo: &Path, task: &Task) -> Result<Option<Vec<u8>>, Error> {
+    let list = list_worktrees(repo)?;
+    let worktree = canonical(&task.worktree);
+    // In each entry, the `worktree` field comes first.
+    let mut is_it = false;
+    for field in list.split(|&byte| byte == 0) {
+        if let Some(path) = field.strip_prefix(b"worktree ") {
+            is_it = canonical(Path::new(OsStr::from_bytes(path))) == worktree;
+        } else if is_it && (field == DETACHED || field.starts_with(b"branch ")) {
+            // Git also lists one whose directory is gone.
+            return Ok(task.worktree.is_dir().then(|| field.to_vec()));
+        }
+    }
+    Ok(None)
 }
 
 /// What `git worktree list` says now.

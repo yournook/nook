@@ -244,10 +244,10 @@ async fn a_client_that_closes_while_subscribed_ends_the_connection_by_the_client
             .unwrap();
         // The welcome, the snapshot, the slots, that neither the project nor its automatic retries
         // are stopped, that its issues are not read, that its tasks do not wait for room, that no
-        // rule is put off, and that it has no worktrees. Then the subscription waits for an event
-        // that never comes.
+        // rule is put off, that each merged task is closed, and that it has no worktrees. Then the
+        // subscription waits for an event that never comes.
         let mut responses = Vec::new();
-        for _ in 0..9 {
+        for _ in 0..10 {
             let line = lines.next_line().await.unwrap().unwrap();
             responses.push(serde_json::from_str::<Response>(&line).unwrap());
         }
@@ -262,8 +262,9 @@ async fn a_client_that_closes_while_subscribed_ends_the_connection_by_the_client
         assert_eq!(responses[5], Response::IssueSync { issues: None });
         assert_eq!(responses[6], Response::NoRoom { no_room: None });
         assert_eq!(responses[7], Response::RulesPutOff { tasks: Vec::new() });
+        assert_eq!(responses[8], Response::TasksNotClosed { tasks: Vec::new() });
         assert_eq!(
-            responses[8],
+            responses[9],
             Response::WorktreesDisk(WorktreesDisk::default())
         );
         // A daemon that starts again does not wait for the end of a subscription.

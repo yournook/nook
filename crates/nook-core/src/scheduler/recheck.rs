@@ -29,9 +29,9 @@ impl Scheduler {
     /// [`recheck_seen`](Self::recheck_seen).
     ///
     /// A refusal changes nothing, and the checks are, in this order: the task
-    /// is not Needs review, Failed, or Error; a person rejected it; the branch is not where the
-    /// person saw it; `more_time` names a
-    /// gate that finished, or gives a limit that a `nook.toml` cannot have; it has no
+    /// is not Needs review, Failed, or Error; a person rejected it; `more_time` names a
+    /// gate that finished, or gives a limit that a `nook.toml` cannot have; the branch is not where
+    /// the person saw it; it has no
     /// recorded commit; its branch is gone; its worktree is
     /// gone or not one of the repository; its worktree differs from the
     /// commit; and no slot is free. A queued task would take a slot first.
@@ -69,25 +69,9 @@ impl Scheduler {
         self.blocking(move |this| {
             let started = this.run_again(&project, id, |task, history, _, _| {
                 let found = task.by_hand.as_deref().cloned();
-                if found.is_none() {
-                    // Otherwise, what the task is was said about other changes.
-                    recheck::ensure_recheckable(task, history)?;
-                }
+                recheck::ensure_checkable(task, history, &more_time)?;
                 recheck::ensure_seen(id, found.as_ref(), seen.as_deref())?;
                 if let Some(found) = found {
-                    // A recheck does not do that, and the gates would fail or pass without it.
-                    if !history.is_ready() {
-                        return Err(Error::other(format!(
-                            "the worktree of task {id} was never ready, so no gate can run in it; \
-                             retry the task instead, which goes on with the commits"
-                        )));
-                    }
-                    if !more_time.is_empty() {
-                        return Err(Error::other(format!(
-                            "no gate of task {id} gets more time, because every gate has to run on \
-                             the new commits"
-                        )));
-                    }
                     let reason = format!(
                         "the user let the gates run on what the branch has now: {}",
                         found.describe()
@@ -95,7 +79,6 @@ impl Scheduler {
                     let (runs, rule) = (Runs::TakeOver(found), None);
                     return Ok(Again { reason, runs, rule });
                 }
-                recheck::ensure_more_time_fits(task, history, &more_time)?;
                 let reason = if more_time.is_empty() {
                     "the user asked for a recheck".to_owned()
                 } else {

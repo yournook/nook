@@ -13,6 +13,7 @@ use crate::branch::ensure_at;
 use crate::event::{Decider, Decision, StateChanged, Verdict};
 use crate::lock::ProjectLock;
 use crate::store::EventStore;
+use crate::task::history::History;
 use crate::task::{Task, TaskId, TaskState};
 
 /// Records that a person decided `verdict` about task `id`, which moves it to
@@ -48,12 +49,7 @@ pub fn decide(
 ) -> Result<Task, Error> {
     let _lock = ProjectLock::acquire(lock)?;
     let task = store.task(id)?;
-    if task.state != TaskState::NeedsReview {
-        return Err(Error::other(format!(
-            "task {id} is {}; only a task that needs review can be approved or rejected",
-            task.state
-        )));
-    }
+    let commit = ensure_decidable(&task, &store.history(id)?)?.to_owned();
     let last = task.runs;
     if let Some(shown) = shown.filter(|&shown| shown != last) {
         return Err(Error::other(format!(
@@ -61,8 +57,6 @@ pub fn decide(
              look at the results of run {last} and decide again"
         )));
     }
-    let commit = { store.history(id)?.found.commit }
-        .ok_or_else(|| Error::other(format!("task {id} has no recorded commit")))?;
     if matches!(verdict, Verdict::Approved { .. }) {
         ensure_at(repo, id, &task.branch, &commit, "approved")?;
     }
@@ -72,4 +66,21 @@ pub fn decide(
         verdict,
     };
     store.change_state(id, StateChanged::decided(task.state, decision)?)
+}
+
+/// The commit that a decision about `task` with this `history` is about.
+///
+/// # Errors
+///
+/// Fails if the task does not need review, or if it has no recorded commit.
+pub(crate) fn ensure_decidable<'a>(task: &Task, history: &'a History) -> Result<&'a str, Error> {
+    let id = task.id;
+    if task.state != TaskState::NeedsReview {
+        return Err(Error::other(format!(
+            "task {id} is {}; only a task that needs review can be approved or rejected",
+            task.state
+        )));
+    }
+    { history.found.commit.as_deref() }
+        .ok_or_else(|| Error::other(format!("task {id} has no recorded commit")))
 }

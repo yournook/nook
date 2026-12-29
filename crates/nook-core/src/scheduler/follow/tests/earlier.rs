@@ -6,6 +6,7 @@ use std::iter::empty;
 
 use super::start::{EVERY_WAY, changed, start};
 use super::*;
+use crate::cause::ActionKind;
 use crate::event::Event;
 use crate::fix::{Fault, with_added};
 use crate::prompt::LONGEST_TEXT;
@@ -209,6 +210,28 @@ async fn a_change_after_the_later_one_passed_keeps_it_from_a_pull_request() {
     assert!(fixture.is_pushed_next());
     fixture.push(id(2)).await;
     assert_eq!(fixture.shown_on_github(), "added");
+}
+
+/// The details name an update only while it is accepted.
+#[tokio::test]
+async fn an_update_waits_until_the_earlier_task_is_done_again() {
+    let fixture = Fixture::with_first().await;
+    fixture.pass_after(&[1], MORE).await;
+    fixture.change_the_first("echo better > code").await;
+    let first = async || {
+        let needs = fixture.details_of(2).await.task.needs_you.unwrap();
+        needs.actions[0].kind
+    };
+    assert_eq!(first().await, ActionKind::Update);
+
+    fixture.talk().await;
+    assert_eq!(first().await, ActionKind::CorrectOther);
+    let refused = "task 1 is running by now, and its changes are needed";
+    assert_eq!(fixture.update_error(2).await, refused);
+
+    fixture.say("echo best > code").await;
+    assert_eq!(first().await, ActionKind::Update);
+    fixture.update().await;
 }
 
 /// What a person approved is right for them with the changes that the earlier task had then.

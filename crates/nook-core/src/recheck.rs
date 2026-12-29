@@ -67,6 +67,38 @@ pub(crate) fn ensure_seen(
     )))
 }
 
+/// Fails unless the gates of `task` with this `history` may run again: on the recorded commit, with
+/// `more_time` for some of them, or on what its branch has instead, if Nook found that.
+///
+/// # Errors
+///
+/// Fails if they may not, and says why.
+pub(crate) fn ensure_checkable(
+    task: &Task,
+    history: &History,
+    more_time: &[GateLimit],
+) -> Result<(), Error> {
+    let id = task.id;
+    if task.by_hand.is_none() {
+        // Otherwise, what the task is was said about other changes.
+        ensure_recheckable(task, history)?;
+        return ensure_more_time_fits(task, history, more_time);
+    }
+    // A recheck does not do that, and the gates would fail or pass without it.
+    if !history.is_ready() {
+        return Err(Error::other(format!(
+            "the worktree of task {id} was never ready, so no gate can run in it; retry the task \
+             instead, which goes on with the commits"
+        )));
+    }
+    if !more_time.is_empty() {
+        return Err(Error::other(format!(
+            "no gate of task {id} gets more time, because every gate has to run on the new commits"
+        )));
+    }
+    Ok(())
+}
+
 /// Fails unless each of `more_time` is a gate that did not finish in the last run of the
 /// `task` with this `history`, and gets a limit that a `nook.toml` could have.
 /// It names each gate once.

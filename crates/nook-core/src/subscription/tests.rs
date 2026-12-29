@@ -16,7 +16,7 @@ use crate::event::{
 };
 use crate::hold::Hold;
 use crate::paths::NookDir;
-use crate::protocol::{Response, Snapshot, TaskActivity};
+use crate::protocol::{Response, Snapshot, TaskActivity, TaskNotClosed};
 use crate::pull_request::closing::samples::queued_and_closed;
 use crate::pull_request::{
     Mergeability, PullRequestState, PullRequestStatus, PullRequestUnreachable, Rules,
@@ -27,7 +27,7 @@ use crate::retry_stop::RetryStop;
 use crate::stop::{Stop, StoppedBy};
 use crate::store::EventStore;
 use crate::store::fixture::recorded;
-use crate::task::{Task, TaskId, TaskState, samples};
+use crate::task::{NotClosed, Task, TaskId, TaskState, samples};
 use crate::transition::Trigger;
 
 /// What the store is asked to do. A task is named by its position among
@@ -191,6 +191,7 @@ fn move_to(store: &mut EventStore, id: TaskId, to: TaskState, interactive: Optio
         rule: None,
         limit_step: None,
         run_end: None,
+        stopped_by: None,
     };
     // Moving a closed task back may find its branch taken.
     let _ = store.change_state(id, change);
@@ -218,6 +219,7 @@ fn go_back(store: &mut EventStore, id: TaskId) {
         rule: None,
         limit_step: None,
         run_end: None,
+        stopped_by: None,
     };
     // As for any other move.
     let _ = store.change_state(id, change);
@@ -258,6 +260,7 @@ fn decide(store: &mut EventStore, id: TaskId) {
         rule: None,
         limit_step: None,
         run_end: None,
+        stopped_by: None,
     };
     // As for any other move.
     let _ = store.change_state(id, change);
@@ -728,6 +731,31 @@ fn slots_are_replaced_and_other_messages_are_ignored() {
 
     assert_eq!(live.slots(), Some(slots(2)));
     assert_eq!(live.tasks().count(), 0);
+}
+
+/// The daemon says that this is over only with its next round.
+#[test]
+fn a_task_that_went_on_is_not_one_that_cannot_be_closed() {
+    let mut live = LiveTasks::default();
+    let task = |state_event| Task {
+        state_event,
+        ..samples::task(TaskState::Passed)
+    };
+    let why = "a lock".to_owned();
+    let not_closed = TaskNotClosed {
+        task: task(7).id,
+        state_event: 7,
+        why: Some(why.clone()),
+    };
+    let tasks = vec![not_closed];
+    live.apply(Response::TasksNotClosed { tasks });
+    let mut told = |task: Task| {
+        let tasks = vec![task];
+        live.apply(Response::Snapshot(Snapshot { seq: 1, tasks }));
+        live.tasks().next().unwrap().not_closed.clone()
+    };
+    assert_eq!(told(task(7)), Some(NotClosed::Fails(why)));
+    assert_eq!(told(task(8)), None);
 }
 
 #[test]

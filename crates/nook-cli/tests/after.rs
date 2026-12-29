@@ -436,13 +436,19 @@ fn the_tasks_behind_a_dropped_one_need_a_person_who_frees_or_drops_them() {
     for (id, says) in [
         (
             "2",
-            "run `nook task change 2 --not-after 1`, or give it up with `nook task drop 2`; \
-             for all that are stuck, run `nook task behind 1`\n",
+            "\nwhy it needs you\n  \
+             a task that it waits for was dropped or cleaned: waits for task 1 (dropped)\n\n\
+             what you can do, with what helps best first\n  \
+             nook task change 2 --not-after 1  does not let it wait for what was given up\n  \
+             nook task behind 1                shows what helps all that wait for task 1\n  \
+             nook task drop 2                  gives the task up, and keeps its branch\n",
         ),
         (
             "3",
-            "free task 2, or give it up with `nook task drop 3`; \
-             for all that are stuck, run `nook task behind 1`\n",
+            "\nwhat you can do, with what helps best first\n  \
+             by hand             free task 2, which this one waits for\n  \
+             nook task behind 1  shows what helps all that wait for task 1\n  \
+             nook task drop 3    gives the task up, and keeps its branch\n",
         ),
     ] {
         let shown = fixture.stdout(&["status", id]);

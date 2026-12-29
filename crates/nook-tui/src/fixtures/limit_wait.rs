@@ -50,7 +50,7 @@ pub(crate) fn resumes_after(ends: Duration) -> Task {
 }
 
 /// The task 1, which Nook does not resume by itself because of `why`, as it is stored.
-fn never_resumes(why: &str) -> Task {
+pub(crate) fn never_resumes(why: &str) -> Task {
     let ends = (why != "time_unknown").then_some(Duration::from_hours(3));
     stopped(&serde_json::json!({ "never": why }), ends)
 }

@@ -208,7 +208,10 @@ fn looked_key(details: &TaskDetails, signal: &Signal) -> LookedAt {
 
 /// What a signal is about, in the fewest words.
 fn about_of(signal: &Signal) -> Option<String> {
-    signal.subject.as_ref().map(|subject| match subject {
+    let subject = signal.subject.as_ref()?;
+    Some(match subject {
+        // The detail names the run.
+        Subject::Agent { .. } => return None,
         Subject::Check { name } => name.clone(),
         Subject::File { .. } | Subject::Ref { .. } | Subject::Repository(_) => subject.to_string(),
         Subject::MovedTests { .. } | Subject::Refs { .. } => signal.detail.clone(),
@@ -1633,6 +1636,7 @@ fn signal(details: &TaskDetails, signal: &Signal) -> Item {
             Subject::File { .. }
             | Subject::Check { .. }
             | Subject::Note { .. }
+            | Subject::Agent { .. }
             | Subject::Repository(_),
         )
         | None => {

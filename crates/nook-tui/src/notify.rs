@@ -9,6 +9,7 @@ use std::ffi::OsStr;
 use std::time::{Duration, Instant};
 
 use nook_client::clock::Now;
+use nook_core::cause::CauseKind;
 use nook_core::config::Notify;
 use nook_core::retry_stop::RetryStop;
 use nook_core::task::{Task, TaskId, TaskState};
@@ -150,15 +151,16 @@ fn about_retry_stops(stopped: &[(&Space, RetryStop)]) -> Option<String> {
 /// The project, the task, and why it needs the user. It begins with a fixed word,
 /// because a terminal can take an `OSC 9` that begins with a number for a command.
 fn about(space: &Space, overview: &Task, clock: Now<'_>) -> String {
-    let reason = reason(overview, clock);
-    let (state, why) = match overview.state {
-        TaskState::NeedsReview => ("needs review", Some(reason)),
-        TaskState::Failed => ("failed", Some(reason)),
-        TaskState::Error => ("stopped with an error", Some(reason)),
+    let waits = reason(overview, clock);
+    let state = match overview.state {
+        TaskState::NeedsReview => "needs review",
+        TaskState::Failed => "failed",
+        TaskState::Error => "stopped with an error",
         // An agent that waits says no more than that.
-        TaskState::Running => (reason.as_str(), None),
-        _ => ("needs you", Some(reason)),
+        TaskState::Running => waits.as_str(),
+        _ => "needs you",
     };
+    let why = (overview.state != TaskState::Running).then(|| why(overview, clock));
     let mut text = format!(
         "nook: {} · task {} {state} · {}",
         clean(&space.label, LABEL),
@@ -170,6 +172,18 @@ fn about(space: &Space, overview: &Task, clock: Now<'_>) -> String {
         text.push_str(&clean(&why, REASON));
     }
     text
+}
+
+/// Each cause, and why Nook does not resume the task by itself. What helps is not there: only the
+/// daemon knows which of it would be refused.
+fn why(overview: &Task, clock: Now<'_>) -> String {
+    let causes = overview.causes().into_iter().map(|cause| match cause.kind {
+        // The reason of the task says what there is to decide on, and what the agent asks.
+        CauseKind::Review => reason(overview, clock),
+        _ => cause.describe(),
+    });
+    let no_resume = overview.no_resume().map(|why| why.to_string());
+    causes.chain(no_resume).collect::<Vec<_>>().join(" · ")
 }
 
 /// `text` on one line of at most `columns` columns and without control characters, so

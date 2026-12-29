@@ -210,6 +210,11 @@ pub(crate) fn with_added<'a>(
     )))
 }
 
+/// Whether anything is wrong with the task of `details` that its agent can fix.
+pub(crate) fn has_faults(details: &TaskDetails) -> bool {
+    !faults(details).is_empty()
+}
+
 /// What is wrong with the task of `details` that its agent can fix. It is empty for a
 /// task that the user rejected, because only they can say what is wrong.
 fn faults(details: &TaskDetails) -> Vec<Fault> {
@@ -279,7 +284,7 @@ fn verdict_state(details: &TaskDetails) -> TaskState {
 }
 
 /// The gates that failed the Failed task of `details`.
-fn failed_gates(details: &TaskDetails) -> impl Iterator<Item = &CheckReport> {
+pub(crate) fn failed_gates(details: &TaskDetails) -> impl Iterator<Item = &CheckReport> {
     let run = details.checked_run();
     let checks = details.checks.iter();
     checks.filter(move |check| {

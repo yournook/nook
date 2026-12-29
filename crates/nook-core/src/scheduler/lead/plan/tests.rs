@@ -757,6 +757,20 @@ async fn a_plan_of_a_removed_project_is_refused_also_if_its_record_was_moved_awa
     assert_eq!((own.conversation, own.state), (2, PlanState::Open));
 }
 
+/// The documents say that a person can delete it if they need the space.
+#[tokio::test]
+async fn the_number_of_a_conversation_that_was_deleted_is_not_used_again_by_a_later_project() {
+    let (it, run) = lead().await;
+    exits(&it, &run).await;
+    fs::remove_dir_all(it.app.nook.lead_conversation(&it.lead, 1)).unwrap();
+    unregister(&it.app.nook, &app()).unwrap();
+    it.app.scheduler.finish_removal(&it.lead).unwrap();
+    register(&it.app.nook, it.app.repo.path(), None).unwrap();
+
+    let (lead, _) = next_talk(&it).await;
+    assert_eq!(lead.conversation, 2);
+}
+
 /// Nobody can do anything with the plan 1 there, which was for an earlier project.
 async fn refuses_the_first_conversation(it: &Talks) {
     for error in [

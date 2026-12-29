@@ -217,7 +217,12 @@ fn nook_looks_again_only_if_something_may_have_changed() {
     let at = |seconds| Some(UNIX_EPOCH + Duration::from_secs(seconds));
     let works = |run, operation| Signs::from([(id(1), Sign::Works(run, operation))]);
     let rests = |commit: &str| Signs::from([(id(1), Sign::Rests(commit.to_owned()))]);
-    let left = |run| Signs::from([(id(1), Sign::Left(run))]);
+    let left = |run, operation| Signs::from([(id(1), Sign::Left(run, operation))]);
+    // An agent that works, and one that has left something that can still write.
+    let two = |left| {
+        let works = Sign::Works(1, at(1));
+        Signs::from([(id(1), works), (id(2), Sign::Left(1, left))])
+    };
     for (last, now, on_round, on_end) in [
         (None, works(1, at(1)), true, true),
         (Some(works(1, at(1))), works(1, at(1)), false, false),
@@ -231,9 +236,11 @@ fn nook_looks_again_only_if_something_may_have_changed() {
         (Some(rests("a")), rests("a"), false, false),
         (Some(works(1, at(1))), rests("a"), false, true),
         // It was stopped.
-        (Some(works(1, at(1))), left(1), false, true),
-        (Some(left(1)), left(1), false, false),
-        (Some(left(1)), left(2), false, true),
+        (Some(works(1, at(1))), left(1, at(1)), false, true),
+        (Some(left(1, at(1))), left(1, at(1)), false, false),
+        (Some(left(1, at(1))), left(2, at(1)), false, true),
+        (Some(two(at(1))), two(at(1)), false, false),
+        (Some(two(None)), two(None), true, true),
         (None, Signs::new(), false, true),
     ] {
         let found = [false, true].map(|is_end| is_due(last.as_ref(), &now, is_end));
@@ -257,11 +264,12 @@ fn a_sign_is_the_last_operation_of_an_agent_or_the_commit_of_a_task() {
         ..task(4, TaskState::Error)
     };
     let tasks = by_id([working, task(2, TaskState::Passed), queued, stopped]);
-    let signs = signs(&tasks, |task| (task == id(1)).then_some(UNIX_EPOCH));
+    let at = |task: TaskId| UNIX_EPOCH + Duration::from_secs(u64::from(task == id(4)));
+    let signs = signs(&tasks, |task| Some(at(task.id)));
     let expected = [
-        (id(1), Sign::Works(7, Some(UNIX_EPOCH))),
+        (id(1), Sign::Works(7, Some(at(id(1))))),
         (id(2), Sign::Rests("c2".to_owned())),
-        (id(4), Sign::Left(8)),
+        (id(4), Sign::Left(8, Some(at(id(4))))),
     ];
     assert_eq!(signs, expected.into());
 }

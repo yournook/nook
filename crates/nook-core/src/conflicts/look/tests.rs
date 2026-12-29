@@ -429,7 +429,7 @@ fn a_pair_is_merged_again_only_if_one_of_its_sides_has_changed() {
     fixture.begin(3, "main").write("a", lines(&[(1, "three")]));
     // Tells what was remembered from what Git finds.
     let remember = |merges: &mut Merges| {
-        let files = merges.files.values_mut();
+        let files = merges.files.values_mut().map(|(_, files)| files);
         for files in files.filter(|files| !files.is_empty()) {
             *files = vec!["remembered".to_owned()];
         }
@@ -751,6 +751,37 @@ fn a_file_with_two_new_names_is_not_known_if_both_have_changed_it() {
     assert_eq!(seen.found.not_known.len(), 1);
 }
 
+/// The same for a file that only the earlier task has renamed. The other one knows it by its old name.
+#[test]
+fn a_renamed_file_in_which_two_starts_are_in_conflict_is_not_known_if_both_have_changed_it() {
+    let fixture = Fixture::new();
+    let earlier = fixture.begin(1, "main");
+    earlier.git(&["mv", "a", "g"]);
+    let earlier = earlier.write("g", lines(&[(5, "earlier")]));
+    let earlier = earlier.commit("a rename");
+    let after = fixture.begin(2, &earlier);
+    after.write("g", lines(&[(5, "earlier"), (20, "two")]));
+    let after = Subject {
+        start: Some(earlier),
+        ..fixture.works(2)
+    };
+    fixture.repo.write("a", lines(&[(5, "main")]));
+    fixture.repo.commit("main moved");
+    let other = lines(&[(1, "three"), (5, "main")]);
+    fixture.begin(3, "main").write("a", other);
+    fixture.begin(4, "main").write("d", "four\n");
+
+    let seen = fixture.look(vec![
+        (2, after),
+        (3, fixture.works(3)),
+        (4, fixture.works(4)),
+    ]);
+
+    assert_eq!(seen.conflicts(), conflicts([(2, 0, "g")]));
+    seen.why_not_known(About::Tasks(id(2), id(3)));
+    assert_eq!(seen.found.not_known.len(), 1);
+}
+
 /// docs/terminal-ui/conflicts.md, "Only the own changes of a task count". Its agent has merged the base
 /// branch into what it has of an earlier task, so no single commit has all that is not its own.
 #[test]
@@ -912,6 +943,100 @@ fn what_had_no_room_in_a_look_comes_first_in_the_next_one() {
     assert_eq!(next, [(id(3), None), (id(4), None)]);
 }
 
+/// #644, "A failure of one task leaves the others alone". Git says which files need a filter, and they
+/// have more than all may have together.
+#[test]
+fn files_that_nook_does_not_write_take_no_room_from_the_others() {
+    let fixture = Fixture::new();
+    fixture.repo.write(".gitattributes", "large filter=x\n");
+    fixture.repo.commit("attributes");
+    for (task, file) in [(1, "large"), (2, "large"), (3, "new"), (4, "new")] {
+        fixture
+            .begin(task, "main")
+            .write(file, format!("{task}111\n"));
+    }
+    let all = [1, 2, 3, 4].map(|task| (task, None));
+    let seen = fixture.look_again(all, &Merges::default(), 10);
+    assert_eq!(seen.conflicts(), conflicts([(3, 4, "new")]));
+    for task in [1, 2] {
+        let why = seen.why_not_known(About::Task(id(task)));
+        assert_eq!(why, "large needs the filter \"x\"");
+    }
+    assert_eq!(seen.found.not_known.len(), 2);
+}
+
+/// #644, "If nothing changed on either side of a pair, its result holds". The worktrees are away, so
+/// whatever is read of them would fail, and only Git knows where the changes of a task begin.
+#[test]
+fn a_move_of_the_base_branch_alone_loses_nothing_that_was_found_between_two_tasks() {
+    let fixture = Fixture::new();
+    let taken = fixture.begin(3, "main");
+    let taken = taken.write("b", "three\n").commit("a change");
+    let first = fixture.begin(1, "main");
+    first.git(&["merge", "--quiet", "--ff-only", &taken]);
+    first.write("a", lines(&[(1, "one")]));
+    // It has a commit of its own, and is in the middle of a merge.
+    let second = fixture.begin(2, "main");
+    second.set_user();
+    second.write("a", lines(&[(1, "two")])).commit("a change");
+    second.git(&["merge", "--quiet", "--no-ff", "--no-commit", &taken]);
+    let signs = [(1, Some(1)), (2, Some(1))];
+    let seen = fixture.look_again(signs, &Merges::default(), ROOM);
+    let between = conflicts([(1, 2, "a")]);
+    assert_eq!(seen.conflicts(), between);
+    let starts = |seen: &Seen| {
+        let of = |task| seen.merges.sides[&id(task)].side.clone().unwrap().starts;
+        [of(1), of(2)]
+    };
+    let old = vec![fixture.repo.head()];
+    assert_eq!(starts(&seen), [old.clone(), old.clone()]);
+    for task in [1, 2] {
+        fs::rename(
+            fixture.path(task),
+            fixture.home.path().join(task.to_string()),
+        )
+        .unwrap();
+    }
+
+    fixture.repo.write("c", "c\n").commit("main moved");
+    let base = fixture.repo.head();
+    let seen = fixture.look_again(signs, &seen.merges, ROOM);
+    assert_eq!(seen.conflicts(), between);
+    // Only a merge with the new commit needs the files.
+    let not_known = |seen: &Seen| {
+        let about = seen.found.not_known.iter().map(|it| it.about);
+        about.collect::<Vec<_>>()
+    };
+    let with_base = [1, 2].map(|task| About::Base(id(task)));
+    assert_eq!(not_known(&seen), with_base);
+    assert_eq!(seen.merges.sides[&id(1)].base, base);
+
+    // Nobody can find out where they begin now, as if the time was over.
+    let mut last = seen.merges.clone();
+    for kept in last.sides.values_mut() {
+        kept.parents = vec!["0123456789012345678901234567890123456789".to_owned()];
+    }
+    fixture.repo.write("c", "d\n").commit("main moved again");
+    let failed = fixture.look_again(signs, &last, ROOM);
+    assert_eq!(failed.conflicts(), between);
+    assert_eq!(not_known(&failed), with_base);
+    // The next look tries it again.
+    assert_eq!(failed.merges.sides[&id(1)].base, base);
+
+    // What both have taken from the third one is of the base branch now.
+    fixture.repo.git(&["merge", "--quiet", "--no-edit", &taken]);
+    let moved = fixture.look_again(signs, &seen.merges, ROOM);
+    assert_eq!(starts(&moved), [vec![taken.clone()], vec![taken]]);
+    assert_eq!(moved.conflicts(), between);
+    assert_eq!(not_known(&moved), with_base);
+
+    // Another setting can change what Git reads in a worktree.
+    fixture.repo.git(&["config", "merge.renameLimit", "7"]);
+    let seen = fixture.look_again(signs, &moved.merges, ROOM);
+    assert_eq!(seen.conflicts(), []);
+    assert_eq!(not_known(&seen), [1, 2].map(|task| About::Task(id(task))));
+}
+
 /// The same for a merge that hangs: Git reads the FIFO for a file that both have changed.
 #[test]
 fn a_pair_that_takes_all_of_the_time_does_not_come_first_again() {
@@ -1022,7 +1147,10 @@ fn the_settings_of_the_person_about_merges_count() {
     assert_eq!(why(&look()), "a needs the merge driver \"x\"");
     set("merge.default", "text");
     set("merge.renormalize", "yes");
-    assert_eq!(why(&look()), "f needs the filter \"x\"");
+    // Both have changed `f` too, which needs the filter now. That does not hide the other file.
+    let seen = look();
+    assert_eq!(seen.conflicts(), conflicts([(1, 2, "a")]));
+    assert_eq!(seen.found.not_known, []);
 }
 
 /// #644, "Not known is never 'no conflict'". Only Git can say that there is a conflict without a file.
@@ -1130,18 +1258,13 @@ fn a_status_that_cannot_be_read_is_no_worktree_without_changes() {
 }
 
 #[test]
-fn one_task_and_all_of_them_have_so_much_room() {
+fn two_tasks_of_the_largest_size_have_room() {
     let mut room = Room::new(ROOM);
-    let why = |result: Result<(), Error>| result.unwrap_err().to_string();
-    let too_large = why(room.take(MAX_BYTES + 1));
-    assert_eq!(too_large, "its new and changed files have more than 100 MB");
-    // That is its own fault, whatever others have.
-    assert!(!room.was_full);
     room.take(MAX_BYTES).unwrap();
     room.take(MAX_BYTES).unwrap();
     room.take(0).unwrap();
     assert!(!room.was_full);
-    let full = why(room.take(1));
+    let full = room.take(1).unwrap_err().to_string();
     assert!(
         full.contains("of all tasks have more than 200 MB"),
         "{full}"
@@ -1421,7 +1544,7 @@ fn a_submodule_is_compared_by_its_commit() {
         };
         apart::share_objects(&dir, look.repo).unwrap();
         let mut room = Room::new(ROOM);
-        let commit = look.commit_of(id(1), &subject, &mut room).unwrap();
+        let (commit, _) = look.commit_of(id(1), &subject, &mut room).unwrap();
         let is_changed = subject.start.as_ref() != Some(&commit);
         let entry = is_changed.then(|| {
             let own = dir.join("1");

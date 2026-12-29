@@ -2,7 +2,7 @@ use std::path::Path;
 use std::sync::mpsc;
 use std::thread;
 
-use nook_test_support::{TempHome, TestRepo, wait_until};
+use nook_test_support::{TempHome, TestRepo, run_until_stopped, wait_until};
 use rustix::process::test_kill_process;
 
 use super::*;
@@ -24,7 +24,8 @@ fn limit(dir: &Path) -> Limit {
 /// has started.
 fn hangs(dir: &Path) -> crate::git::Git {
     let pid = dir.join("pid");
-    let script = format!("!sleep 1000 & echo $! > '{}'; wait; :", pid.display());
+    let runs = run_until_stopped();
+    let script = format!("!{runs} & echo $! > '{}'; wait; :", pid.display());
     let alias = format!("alias.hang={script}");
     crate::git::Git::new(Hooks::Off, None, dir).args(["-c", &alias, "hang"])
 }
@@ -101,8 +102,9 @@ fn the_git_that_runs_is_killed_once_nook_stops_and_no_other_one_starts() {
 fn a_git_is_killed_before_the_stop_returns_and_is_forgotten_once_it_has_ended() {
     let home = TempHome::new();
     let stop = Stop::default();
-    let mut hangs = Command::new("sleep");
-    let (mut child, group) = stop.start(hangs.arg("1000")).unwrap();
+    let mut hangs = Command::new("/bin/sh");
+    hangs.args(["-c", &format!("exec {}", run_until_stopped())]);
+    let (mut child, group) = stop.start(&mut hangs).unwrap();
     assert_eq!(stop.status(&mut child, group).unwrap(), None);
     assert_eq!(stop.running().groups, [group]);
     stop.stop();

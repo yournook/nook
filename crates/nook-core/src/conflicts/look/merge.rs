@@ -90,13 +90,10 @@ impl<'a> Merger<'a> {
         if !files.is_empty() {
             return Ok(files);
         }
-        let is_disputed = all > 0
-            || self
-                .touched(&first.commit, &one.commit, &disputed)?
-                .is_some()
-                && self
-                    .touched(&second.commit, &other.commit, &disputed)?
-                    .is_some();
+        // On the common start, a file has the name that it has in `disputed`.
+        let is_disputed = all > 0 || { self.touched(&commit, &moved_one.commit, &disputed)? }
+            .is_some()
+            && { self.touched(&commit, &moved_other.commit, &disputed)? }.is_some();
         if is_disputed {
             return Err(Error::other(
                 "both have changed a file in which what they started with is in conflict",
@@ -211,16 +208,24 @@ impl<'a> Merger<'a> {
     }
 
     /// The files in conflict in a merge of two commits that began at `start`, or where Git finds that
-    /// they did. Fails if Git alone cannot say what comes of it: if a file needs a program, or if it
-    /// names no file for a conflict, such as one about submodules, whose commits it does not have here.
+    /// they did. Fails if there are none and Git alone cannot say what comes of it: if a file needs a
+    /// program, or if it names no file for a conflict, such as one about submodules, whose commits it
+    /// does not have here.
     fn conflicts(&self, start: Option<&str>, commits: [&str; 2]) -> Result<Vec<String>, Error> {
         let merged = self.merge(&[], start, commits)?;
-        if let Some((path, needs)) = self.programs(&merged.both_changed)?.first() {
-            let path = String::from_utf8_lossy(path);
+        let programs = self.programs(&merged.both_changed)?;
+        // What Git says of these is of a merge as texts.
+        let is_known = |file: &String| !programs.iter().any(|(path, _)| path == file);
+        let files = merged.files.into_iter().filter(is_known).collect();
+        let files = real_names(files, commits);
+        if !files.is_empty() {
+            return Ok(files);
+        }
+        if let Some((path, needs)) = programs.first() {
             return Err(Error::other(format!("{path} needs {needs}")));
         }
-        if merged.is_clean || !merged.files.is_empty() {
-            return Ok(real_names(merged.files, commits));
+        if merged.is_clean {
+            return Ok(files);
         }
         Err(Error::other(match merged.submodules.first() {
             Some(submodule) => format!("both have another commit of the submodule {submodule}"),
@@ -254,7 +259,7 @@ impl<'a> Merger<'a> {
     }
 
     /// Those of `paths` that a program has to merge, and which one. Git has merged them as texts.
-    fn programs(&self, paths: &[Vec<u8>]) -> Result<Vec<(Vec<u8>, String)>, Error> {
+    fn programs(&self, paths: &[Vec<u8>]) -> Result<Vec<(String, String)>, Error> {
         if paths.is_empty() {
             return Ok(Vec::new());
         }
@@ -262,7 +267,8 @@ impl<'a> Merger<'a> {
         let found = attributes(git, self.own, &["merge", "filter"], paths)?;
         let needs = { paths.iter().zip(found.chunks(6)) }.filter_map(|(path, found)| {
             let (merge, filter) = (&*found[2], &*found[5]);
-            Some((path.clone(), self.program(merge, filter)?))
+            let path = String::from_utf8_lossy(path).into_owned();
+            Some((path, self.program(merge, filter)?))
         });
         Ok(needs.collect())
     }

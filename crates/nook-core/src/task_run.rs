@@ -183,6 +183,8 @@ impl TaskRun<'_> {
         };
         // Not only right before the agent starts, because the setup works in the same worktree.
         self.ensure_may_start(store, task).await?;
+        // Also if the setup fails, which can have changed something too.
+        let look = self.conflicts.look_after(self.project, task.id, &watch);
         let ready = self.make_ready(store, task, &history, &loaded).await;
         // The setup can commit too. Who commits from now on is not from it, also if it failed.
         by_hand::left::note(store, &self.git_dir, task.id).await;
@@ -212,7 +214,6 @@ impl TaskRun<'_> {
             base_commit: &base_commit,
             changes,
         };
-        let look = self.conflicts.look_after(self.project);
         let ended = Box::pin(self.run_agent(store, run, around, host)).await?;
         let Some((ended, before)) = ended else {
             return Ok(());

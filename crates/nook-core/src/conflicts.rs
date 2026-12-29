@@ -12,7 +12,7 @@ pub(crate) mod look;
 #[cfg(test)]
 pub(crate) mod samples;
 
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet};
 use std::time::SystemTime;
 
 use serde::{Deserialize, Serialize};
@@ -192,8 +192,9 @@ pub(crate) enum Sign {
     /// Its agent works, in the run that began with this event. With it is since when it has done
     /// nothing. `None` if an operation goes on or it has told of none, so that it can do anything.
     Works(u64, Option<SystemTime>),
-    /// Its agent does not work and has left something in the worktree, in or before this run.
-    Left(u64),
+    /// Its agent does not work and has left something in the worktree, in or before this run. With it is
+    /// since when it did nothing. `None` if it can have left something that still runs.
+    Left(u64, Option<SystemTime>),
     /// It has this commit.
     Rests(String),
 }
@@ -201,24 +202,25 @@ pub(crate) enum Sign {
 impl Sign {
     /// Whether a task that has the same sign later has changed nothing in between.
     pub(crate) fn holds(&self) -> bool {
-        !matches!(self, Self::Works(_, None))
+        !matches!(self, Self::Works(_, None) | Self::Left(_, None))
     }
 }
 
 /// The signs of every task that has something.
 pub(crate) type Signs = BTreeMap<TaskId, Sign>;
 
-/// The signs of `tasks`. `rests_since` says since when an agent has done nothing.
+/// The signs of `tasks`. `rests_since` says since when an agent, and all that it has started, have done
+/// nothing.
 pub(crate) fn signs(
     tasks: &BTreeMap<TaskId, Task>,
-    rests_since: impl Fn(TaskId) -> Option<SystemTime>,
+    rests_since: impl Fn(&Task) -> Option<SystemTime>,
 ) -> Signs {
     let sign = |task: &Task| match Changes::of(task) {
         Changes::Nothing => None,
         Changes::InWorktree if task.state == TaskState::Running => {
-            Some(Sign::Works(task.run_event, rests_since(task.id)))
+            Some(Sign::Works(task.run_event, rests_since(task)))
         }
-        Changes::InWorktree => Some(Sign::Left(task.run_event)),
+        Changes::InWorktree => Some(Sign::Left(task.run_event, rests_since(task))),
         Changes::In(commit) => Some(Sign::Rests(commit.to_owned())),
     };
     let signs = tasks
@@ -249,8 +251,8 @@ pub(crate) struct Side {
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct Merges {
     pub(crate) rules: Rules,
-    /// The files in conflict between two sides, in the order in which they were compared.
-    pub(crate) files: HashMap<[Side; 2], Vec<String>>,
+    /// The commits of each pair that was compared, and the files in conflict between them.
+    pub(crate) files: BTreeMap<Pair, ([String; 2], Vec<String>)>,
     /// What the tasks had whose sign [holds](Sign::holds).
     pub(crate) sides: BTreeMap<TaskId, Kept>,
     pub(crate) turns: Turns,
@@ -260,6 +262,12 @@ pub(crate) struct Merges {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Kept {
     pub(crate) sign: Sign,
+    /// What it had. If that was not committed, only the look had this commit.
+    pub(crate) commit: String,
+    /// The commits of the repository from which `commit` was made, or that one itself.
+    pub(crate) parents: Vec<String>,
+    /// The commit of the base branch for which `side` was found out.
+    pub(crate) base: String,
     /// `None` if it had changed nothing.
     pub(crate) side: Option<Side>,
 }

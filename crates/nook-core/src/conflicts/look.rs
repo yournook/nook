@@ -10,7 +10,7 @@
 mod merge;
 
 use std::borrow::Borrow;
-use std::collections::{BTreeMap, HashMap};
+use std::collections::BTreeMap;
 use std::ffi::OsStr;
 use std::fs::{self, File};
 use std::os::unix::ffi::OsStrExt as _;
@@ -99,8 +99,7 @@ impl Look<'_> {
             settings: apart::settings_of(&own)?,
         };
         let known = is_same(&own, &last.rules, &rules).then_some(&last.files);
-        // With another base branch, each task is merged with that again, and needs its commit for it.
-        let kept = (last.rules == rules).then_some(&last.sides);
+        let kept = (last.rules.settings == rules.settings).then_some(&last.sides);
         let mut git = Merger::new(&own, &base)?;
         let mut sides = Sides {
             look: self,
@@ -119,7 +118,7 @@ impl Look<'_> {
         let ids: Vec<_> = self.subjects.keys().copied().collect();
         let pairs = pairs(self.tasks, &ids);
         let mut turns = last.turns.next(&pairs);
-        let mut files = HashMap::new();
+        let mut files = BTreeMap::new();
         for (turn, pair) in last.turns.in_order(pairs).into_iter().enumerate() {
             let (task, with) = pair;
             let both = [Some(task), with].map(|task| match task {
@@ -142,8 +141,11 @@ impl Look<'_> {
                     continue;
                 }
             };
-            let compared = match known.and_then(|known| known.get(&both)) {
-                Some(files) => Ok(files.clone()),
+            // Where their changes begin does not matter, or a move of the base branch would lose it.
+            let commits = both.each_ref().map(|side| side.commit.clone());
+            let known = known.and_then(|known| known.get(&pair));
+            let compared = match known.filter(|(of, _)| *of == commits) {
+                Some((_, files)) => Ok(files.clone()),
                 None => { [Some(task), with].into_iter().flatten() }
                     .try_for_each(|task| sides.write(task))
                     .and_then(|()| git.compare(&both).map_err(|error| Missed::new(&error))),
@@ -158,7 +160,7 @@ impl Look<'_> {
             match compared {
                 Ok(in_conflict) => {
                     found.conflicts.extend(Conflict::new(pair, &in_conflict));
-                    files.insert(both, in_conflict);
+                    files.insert(pair, (commits, in_conflict));
                 }
                 Err(missed) => found.not_known.push(NotKnown {
                     about: with.map_or(About::Base(task), |with| About::Tasks(task, with)),
@@ -230,10 +232,16 @@ impl Look<'_> {
         Ok(newest)
     }
 
-    /// What a task has now as a commit.
-    fn commit_of(&self, id: TaskId, subject: &Subject, room: &mut Room) -> Result<String, Error> {
+    /// What a task has now as a commit, and the commits of the repository that this has. That is the
+    /// commit itself, or its parents if it was made only for this look.
+    fn commit_of(
+        &self,
+        id: TaskId,
+        subject: &Subject,
+        room: &mut Room,
+    ) -> Result<(String, Vec<String>), Error> {
         match &subject.changes {
-            Own::Commit(commit) => Ok(commit.clone()),
+            Own::Commit(commit) => Ok((commit.clone(), vec![commit.clone()])),
             Own::Worktree {
                 path,
                 branch,
@@ -247,7 +255,7 @@ impl Look<'_> {
                 if checked_out(&git, branch)? != before {
                     return Err(Error::other("its branch moved while Nook looked"));
                 }
-                Ok(commit)
+                Ok((commit, before))
             }
         }
     }
@@ -285,32 +293,62 @@ struct Sides<'a> {
     written: BTreeMap<TaskId, Result<(), Missed>>,
 }
 
-impl<'a> Sides<'a> {
-    /// The changes of `task`. No Git starts if its sign says that they are those of the last look.
+impl Sides<'_> {
+    /// The changes of `task`. If its sign says that they are those of the last look, no Git starts
+    /// unless the base branch has moved, and nothing in the worktree is read.
     fn of(&mut self, task: TaskId) -> Result<Option<Side>, Missed> {
         if let Some(side) = self.read.get(&task) {
             return side.clone();
         }
         let sign = self.look.signs.get(&task).filter(|sign| sign.holds());
         let kept = self.kept.remove(&task);
-        let kept = kept.filter(|kept| Some(&kept.sign) == sign);
-        let side = if let Some(kept) = kept {
-            Ok(kept.side)
+        let side = if let Some(mut kept) = kept.filter(|kept| Some(&kept.sign) == sign) {
+            // If this fails, such as for want of time, what was found with the last side still counts.
+            if kept.base != self.base
+                && let Ok(side) = self.side_of(task, &kept.commit, &kept.parents)
+            {
+                kept.side = side;
+                self.base.clone_into(&mut kept.base);
+            }
+            let side = kept.side.clone();
+            self.kept.insert(task, kept);
+            Ok(side)
         } else {
-            let side = self.commit_of(task).and_then(|(commit, start)| {
-                let side = side_of(self.own, self.base, commit, start);
-                side.map_err(|error| Missed::new(&error))
+            let read = self.commit_of(task).and_then(|(commit, parents)| {
+                let side = self.side_of(task, &commit, &parents)?;
+                if let Some(sign) = sign {
+                    let kept = Kept {
+                        sign: sign.clone(),
+                        commit,
+                        parents,
+                        base: self.base.to_owned(),
+                        side: side.clone(),
+                    };
+                    self.kept.insert(task, kept);
+                }
+                Ok(side)
             });
-            let written = side.as_ref().map(drop).map_err(Missed::clone);
+            let written = read.as_ref().map(drop).map_err(Missed::clone);
             self.written.insert(task, written);
-            side
+            read
         };
-        if let (Ok(side), Some(sign)) = (&side, sign) {
-            let (sign, side) = (sign.clone(), side.clone());
-            self.kept.insert(task, Kept { sign, side });
-        }
         self.read.insert(task, side.clone());
         side
+    }
+
+    /// What the `commit` of `task`, which has these `parents`, has of its own.
+    fn side_of(
+        &self,
+        task: TaskId,
+        commit: &str,
+        parents: &[String],
+    ) -> Result<Option<Side>, Missed> {
+        let start = { self.look.subjects[&task].as_ref() }.map(|subject| subject.start.as_deref());
+        let start = start.map_err(Missed::new)?;
+        let starts = starts_of(self.own, self.base, parents, start);
+        let starts = starts.map_err(|error| Missed::new(&error))?;
+        let commit = commit.to_owned();
+        Ok((!starts.contains(&commit)).then_some(Side { commit, starts }))
     }
 
     /// Makes sure that Git has the commit of `task`. That of a worktree is gone after each look, and
@@ -322,41 +360,36 @@ impl<'a> Sides<'a> {
         if let Some(written) = self.written.get(&task) {
             return written.clone();
         }
-        let expected = self.kept.get(&task).and_then(|kept| kept.side.as_ref());
-        let expected = expected.map(|side| side.commit.clone());
         let written = self.commit_of(task).and_then(|(commit, _)| {
-            if Some(&commit) == expected.as_ref() {
+            if { self.kept.get(&task) }.is_some_and(|kept| kept.commit == commit) {
                 return Ok(());
             }
+            // The next look reads it anew.
+            self.kept.remove(&task);
             Err(Missed {
                 why: format!("the files of task {task} have changed without its agent"),
                 had_turn: true,
             })
         });
-        if written.as_ref().is_err_and(|missed| missed.had_turn) {
-            // The next look reads it anew.
-            self.kept.remove(&task);
-        }
         self.written.insert(task, written.clone());
         written
     }
 
-    /// What `task` has now as a commit, and the commit at which its branch started.
-    fn commit_of(&mut self, task: TaskId) -> Result<(String, Option<&'a str>), Missed> {
+    /// See [`Look::commit_of`].
+    fn commit_of(&mut self, task: TaskId) -> Result<(String, Vec<String>), Missed> {
         let subject = match &self.look.subjects[&task] {
             Ok(subject) => subject,
             Err(error) => return Err(Missed::new(error)),
         };
         let commit = self.look.commit_of(task, subject, &mut self.room);
         let was_full = std::mem::take(&mut self.room.was_full);
-        let commit = commit.map_err(|error| {
+        commit.map_err(|error| {
             let missed = Missed::new(&error);
             Missed {
                 had_turn: missed.had_turn && !was_full,
                 ..missed
             }
-        });
-        Ok((commit?, subject.start.as_deref()))
+        })
     }
 }
 
@@ -380,19 +413,12 @@ impl Room {
 
     /// Takes the room for the files of one task, which have `bytes`.
     fn take(&mut self, bytes: u64) -> Result<(), Error> {
-        let megabytes = |bytes| bytes / 1_000_000;
-        if bytes > MAX_BYTES {
-            return Err(Error::other(format!(
-                "its new and changed files have more than {} MB",
-                megabytes(MAX_BYTES)
-            )));
-        }
         let Some(left) = self.left.checked_sub(bytes) else {
             self.was_full = true;
             return Err(Error::other(format!(
                 "the new and changed files of all tasks have more than {} MB, and a later look \
                  begins with it",
-                megabytes(self.all)
+                self.all / 1_000_000
             )));
         };
         self.left = left;
@@ -412,20 +438,26 @@ fn is_same(own: &Path, last: &Rules, now: &Rules) -> bool {
     last.settings == now.settings && (last.base == now.base || same_base())
 }
 
-/// What `commit` has that is not in `base`, and not in the commit at which its branch started, `start`.
-/// `None` if that is nothing.
-fn side_of(
+/// Where the own changes of a commit with these `parents` begin: at what is in `base` too, or in the
+/// commit at which its branch started, `start`.
+fn starts_of(
     own: &Path,
     base: &str,
-    commit: String,
+    parents: &[String],
     start: Option<&str>,
-) -> Result<Option<Side>, Error> {
+) -> Result<Vec<String>, Error> {
+    // The commit itself can be gone. What is in it does not matter, so any other one with the same
+    // parents does as well, and so does an only parent.
+    let commit = match parents {
+        [parent] => parent.clone(),
+        _ => commit_tree(apart::git_at(own), &format!("{base}^{{tree}}"), parents)?,
+    };
     // The last commits that it shares with a merge of the other two.
     let shared = apart::git_at(own).args(["merge-base", "--all", &commit, base]);
     let shared = shared.args(start).text()?;
     let mut starts: Vec<_> = shared.lines().map(str::to_owned).collect();
     starts.sort();
-    Ok((!starts.contains(&commit)).then_some(Side { commit, starts }))
+    Ok(starts)
 }
 
 /// Makes a commit that is the same each time for the same files and parents.
@@ -498,7 +530,8 @@ fn write_commit(
         let paths = entries.into_iter().map(|(_, path)| path);
         paths.collect::<Vec<_>>()
     });
-    ensure_plain(&git, own, &changed, room)?;
+    // Only now, so that what is never written takes no room from the other tasks.
+    room.take(size_of_plain(&git, own, &changed)?)?;
     // First what is gone: a new link can be where its directory was, and Git looks at no path
     // behind a link.
     for (how, paths) in [("--force-remove", &gone), ("--add", &changed)] {
@@ -525,9 +558,9 @@ fn read_status(printed: &[u8]) -> Option<Vec<(&[u8], &[u8])>> {
     entries.map(|entry| entry.split_at_checked(3)).collect()
 }
 
-/// Fails if Git cannot just read the files at `paths`: if they are too large, or if one needs a
-/// filter.
-fn ensure_plain(git: &TaskGit, dir: &Path, paths: &[&[u8]], room: &mut Room) -> Result<(), Error> {
+/// How many bytes the files at `paths` have. Fails if Git cannot just read them: if they are too large,
+/// or if one needs a filter.
+fn size_of_plain(git: &TaskGit, dir: &Path, paths: &[&[u8]]) -> Result<u64, Error> {
     let mut bytes = 0;
     let mut files = Vec::new();
     for path in paths {
@@ -538,14 +571,19 @@ fn ensure_plain(git: &TaskGit, dir: &Path, paths: &[&[u8]], room: &mut Room) -> 
             files.push(*path);
         }
     }
-    room.take(bytes)?;
+    if bytes > MAX_BYTES {
+        return Err(Error::other(format!(
+            "its new and changed files have more than {} MB",
+            MAX_BYTES / 1_000_000
+        )));
+    }
     if files.is_empty() {
-        return Ok(());
+        return Ok(0);
     }
     let filters = attributes(git.git([""; 0]), dir, &["filter"], &files)?;
     match first_filter(&filters) {
         Some((path, filter)) => Err(Error::other(format!("{path} needs the filter {filter:?}"))),
-        None => Ok(()),
+        None => Ok(bytes),
     }
 }
 

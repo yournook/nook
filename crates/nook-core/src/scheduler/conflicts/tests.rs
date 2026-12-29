@@ -3,17 +3,21 @@
 
 use std::fs::{self, OpenOptions};
 use std::os::unix::fs::OpenOptionsExt as _;
+use std::os::unix::process::CommandExt as _;
 use std::process::Command;
 
+use nook_test_support::run_until_stopped;
 use rustix::fs::OFlags;
 use tokio::task::JoinHandle;
 
 use super::*;
 use crate::conflicts::{Comes, NotKnown};
 use crate::during::remove_left;
-use crate::event::StateChanged;
+use crate::event::{LeftProcess, ProcessGroupStarted, ProcessesLeft, StateChanged};
+use crate::left::group;
 use crate::project::Registry;
 use crate::protocol::Response;
+use crate::recovery::boot_id;
 use crate::scheduler::Work;
 use crate::scheduler::by_hand::Round;
 use crate::scheduler::fixture::{App, DEADLINE, HOLD, until};
@@ -68,9 +72,19 @@ fn between(found: &FoundConflicts) -> Vec<(TaskId, Option<TaskId>)> {
     conflicts.map(|found| (found.task, found.with)).collect()
 }
 
-/// A look that is not in the loop, as if the last one had found `last`.
-fn compare(app: &App, last: Option<&Last>) -> Result<Option<(FoundConflicts, Last)>, Error> {
-    app.scheduler.compare(&app.project, true, last, LIMITS)
+/// A look that is not in the loop, as if the last one had found `last`. `None` if none is due.
+async fn compare(app: &App, last: Option<&Last>) -> Option<(FoundConflicts, Last)> {
+    let (scheduler, project) = (app.scheduler.clone(), app.project.clone());
+    let last = last.cloned();
+    let found = spawn_blocking(move || scheduler.compare(&project, true, last.as_ref(), LIMITS));
+    found.await.unwrap().unwrap()
+}
+
+/// Has the agent of `task` rested since the second `at` when it ended.
+fn has_rested(app: &App, task: TaskId, at: u64) {
+    let since = SystemTime::UNIX_EPOCH + Duration::from_secs(at);
+    let mut rested = app.scheduler.0.conflicts.rested();
+    rested.insert((app.project.clone(), task), since);
 }
 
 /// Whether somebody has asked for a look since this was called last.
@@ -224,15 +238,105 @@ async fn nook_looks_also_after_a_commit_that_no_agent_made() {
 async fn what_was_not_known_is_looked_at_again_without_a_change() {
     let app = app();
     app.run("one").await;
-    let worktree = app.run("fail").await.worktree;
+    let failed = app.run("fail").await;
+    has_rested(&app, failed.id, 1);
+    let worktree = failed.worktree;
     let away = app.home.path().join("away");
     fs::rename(&worktree, &away).unwrap();
-    let (found, last) = compare(&app, None).unwrap().unwrap();
+    let (found, last) = compare(&app, None).await.unwrap();
     assert_eq!((found.conflicts.len(), found.not_known.len()), (0, 1));
     fs::rename(&away, &worktree).unwrap();
-    let (found, last) = compare(&app, Some(&last)).unwrap().unwrap();
+    let (found, last) = compare(&app, Some(&last)).await.unwrap();
     assert_eq!((found.conflicts.len(), found.not_known.len()), (1, 0));
-    assert!(compare(&app, Some(&last)).unwrap().is_none());
+    assert!(compare(&app, Some(&last)).await.is_none());
+}
+
+/// docs/terminal-ui/conflicts.md, "It also goes for a task whose agent was stopped or has failed".
+#[tokio::test]
+async fn a_worktree_is_read_each_time_while_something_that_a_run_left_can_write_there() {
+    let app = app();
+    app.run("one").await;
+    let failed = app.run("fail").await.id;
+    // Whether the worktree is read again right after a look.
+    let is_read_again = async || {
+        let (_, last) = compare(&app, None).await.unwrap();
+        compare(&app, Some(&last)).await.is_some()
+    };
+    let left = |started: Option<String>| {
+        let process = LeftProcess {
+            pid: std::process::id(),
+            command: "a server".to_owned(),
+            started,
+        };
+        let left = ProcessesLeft {
+            step: "agent".to_owned(),
+            processes: vec![process],
+        };
+        app.open_store()
+            .record_processes_left(failed, left)
+            .unwrap();
+    };
+
+    // The agent told of no operation, so nobody knows what it has started.
+    assert!(is_read_again().await);
+    has_rested(&app, failed, 1);
+    assert!(!is_read_again().await);
+    // Nobody could stop the agent.
+    let mut agent = Command::new("/bin/sh");
+    agent.args(["-c", &format!("exec {}", run_until_stopped())]);
+    let mut agent = spawn::spawn_blocking(agent.process_group(0)).unwrap();
+    let started = ProcessGroupStarted {
+        pgid: agent.id(),
+        boot_id: boot_id().unwrap(),
+        beside: None,
+        leader_started: group::started(agent.id()).await,
+        beside_started: None,
+        mark: None,
+        beside_mark: None,
+    };
+    let mut store = app.open_store();
+    store.record_process_group(failed, started).unwrap();
+    assert!(is_read_again().await);
+    agent.kill().unwrap();
+    agent.wait().unwrap();
+    // Another process has the ID by now, so this one is gone.
+    left(Some("long ago".to_owned()));
+    assert!(!is_read_again().await);
+    // This one is there.
+    left(group::started(std::process::id()).await);
+    assert!(is_read_again().await);
+}
+
+/// A setup works in the worktree too, and it can fail before the agent starts.
+#[tokio::test]
+async fn nook_looks_also_after_a_setup_that_failed() {
+    let app = App::new("");
+    app.repo.write_nook_toml(
+        "[worktree]\nsetup = \"exit 1\"\n\
+         [[agent]]\nname = \"fake\"\ncommand = \"true\"\n\
+         [[gate]]\nname = \"test\"\ncommand = \"true\"\n",
+    );
+    app.repo.commit("a setup");
+    let failed = app.run("one").await;
+    assert_eq!(failed.state, TaskState::Error, "{}", failed.reason);
+    assert!(is_asked(&app));
+}
+
+/// The same. The scheduler sees only what is there when the run ends.
+#[test]
+fn an_agent_has_rested_at_its_end_unless_an_operation_can_have_left_something() {
+    let (looks, watch) = (Looks::default(), Watch::default());
+    let project: ProjectName = "app".parse().unwrap();
+    let task = TaskId::new(1).unwrap();
+    let ends = || {
+        drop(looks.look_after(&project, task, &watch));
+        looks.rested().get(&(project.clone(), task)).copied()
+    };
+    assert_eq!(ends(), None);
+    watch.heard_operation(SystemTime::UNIX_EPOCH);
+    assert_eq!(ends(), Some(SystemTime::UNIX_EPOCH));
+    watch.begin_operation(Some("a".to_owned()));
+    assert_eq!(ends(), None);
 }
 
 /// #644, "every 5 minutes while an agent of the project works", here more often.
@@ -267,6 +371,26 @@ async fn nook_does_not_look_by_itself_where_nobody_works() {
     let waits = request(&app, "wait").await;
     let expected = BTreeSet::from([app.project.clone()]);
     assert_eq!(app.scheduler.projects_at_work(), expected);
+
+    // What the agent of this run tells counts, and not how the last one ended.
+    has_rested(&app, waits, 1);
+    let rests_since = async || {
+        let (scheduler, project) = (app.scheduler.clone(), app.project.clone());
+        let store = app.open_store();
+        let task = store.task(waits).unwrap();
+        let since = spawn_blocking(move || scheduler.rests_since(&project, &store, &task));
+        since.await.unwrap()
+    };
+    assert_eq!(rests_since().await, None);
+    let agent = (app.project.clone(), waits);
+    let second = SystemTime::UNIX_EPOCH + Duration::from_secs(2);
+    if let Some(running) = &*app.scheduler.running() {
+        running.controls[&agent]
+            .terminal
+            .watch
+            .heard_operation(second);
+    }
+    assert_eq!(rests_since().await, Some(second));
     app.let_go();
     app.end(waits).await;
 }
@@ -281,14 +405,14 @@ async fn a_look_needs_a_change_and_an_empty_directory() {
     fs::create_dir_all(dir.join("merges")).unwrap();
     fs::write(dir.join("merges/HEAD"), "x").unwrap();
 
-    let (found, last) = compare(&app, None).unwrap().unwrap();
+    let (found, last) = compare(&app, None).await.unwrap();
 
     assert_eq!(found.not_known, []);
     assert_eq!(last.merges.files.len(), 1);
     assert!(!dir.exists());
-    assert!(compare(&app, Some(&last)).unwrap().is_none());
+    assert!(compare(&app, Some(&last)).await.is_none());
     app.run("two").await;
-    let (found, _) = compare(&app, Some(&last)).unwrap().unwrap();
+    let (found, _) = compare(&app, Some(&last)).await.unwrap();
     assert_eq!(found.conflicts.len(), 1);
 }
 
@@ -302,13 +426,14 @@ async fn what_a_killed_daemon_left_goes_at_the_next_start() {
     assert!(!dir.exists());
 }
 
-/// #644, "Not known is never 'no conflict'": what was found before is not claimed any more, and the
-/// next look begins anew.
+/// #644, "Not known is never 'no conflict'": what was found before is not claimed any more. The next look
+/// is due whatever has changed, and still has it.
 #[tokio::test]
 async fn a_look_that_fails_says_why() {
     let app = app();
     app.run("one").await;
-    let (_, last) = compare(&app, None).unwrap().unwrap();
+    let (_, last) = compare(&app, None).await.unwrap();
+    let merges = last.merges.clone();
     app.run("two").await;
     app.repo.git(&["branch", "-m", "main", "trunk"]);
     app.repo.write_nook_toml("[worktree]\nbase = \"main\"\n");
@@ -320,7 +445,8 @@ async fn a_look_that_fails_says_why() {
         .look_at(project, true, Some(last), LIMITS);
     let (_, next) = look.await;
 
-    assert!(next.is_none());
+    let next = next.unwrap();
+    assert_eq!((next.signs, next.merges), (None, merges));
     let found = found(&app, |_| true).await;
     let [NotKnown { about, why }] = &found.not_known[..] else {
         panic!("{found:?}");

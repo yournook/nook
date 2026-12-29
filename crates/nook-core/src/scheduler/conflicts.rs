@@ -18,20 +18,24 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant, SystemTime};
 
+use tokio::runtime::Handle;
 use tokio::sync::{Notify, watch};
 use tokio::task::{JoinSet, spawn_blocking};
 use tokio::time::{sleep_until, timeout};
 
 use super::Scheduler;
 use crate::Error;
+use crate::activity::Watch;
 use crate::config::load_project;
 use crate::conflicts::look::{Look, Own, ROOM, Subject};
 use crate::conflicts::{Changes, FoundConflicts, Merges, Signs, TaskConflicts, is_due, signs};
 use crate::error::describe;
 use crate::git::limit::{Limit, Stop, limited};
+use crate::left::recorded::RecordedLeft;
 use crate::prepared::made::LeftOut;
 use crate::private;
 use crate::project::ProjectName;
+use crate::recovery::ensure_over;
 use crate::store::EventStore;
 use crate::task::{Task, TaskId};
 use crate::task_git::{file_error, remove_dir};
@@ -64,6 +68,9 @@ pub(crate) struct Looks {
     /// Wakes the one that looks.
     wake: Notify,
     found: watch::Sender<AllFound>,
+    /// Since when the agents that have ended did nothing. One that can have left something that still
+    /// runs is missing, and so is one that ended under an earlier daemon.
+    rested: Mutex<HashMap<(ProjectName, TaskId), SystemTime>>,
     /// Ends all of them with the daemon.
     stop: Arc<Stop>,
 }
@@ -75,10 +82,21 @@ impl Looks {
         self.wake.notify_one();
     }
 
-    /// Has `project` [looked at](Self::look_at) once the returned value is dropped. An agent can end
-    /// in many ways, and none of them is forgotten so.
-    pub(crate) fn look_after<'a>(&'a self, project: &'a ProjectName) -> LookAfter<'a> {
-        LookAfter(self, project)
+    /// Has `project` [looked at](Self::look_at) once the returned value is dropped, and keeps then what
+    /// `watch` says of the agent of its `task`. An agent can end in many ways, and none of them is
+    /// forgotten so.
+    pub(crate) fn look_after<'a>(
+        &'a self,
+        project: &'a ProjectName,
+        task: TaskId,
+        watch: &'a Watch,
+    ) -> LookAfter<'a> {
+        LookAfter {
+            looks: self,
+            project,
+            task,
+            watch,
+        }
     }
 
     /// Kills the Git of every look, and lets no other start.
@@ -90,6 +108,10 @@ impl Looks {
         self.ended.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
+    fn rested(&self) -> MutexGuard<'_, HashMap<(ProjectName, TaskId), SystemTime>> {
+        self.rested.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
     fn tell(&self, project: &ProjectName, found: FoundConflicts) {
         self.found.send_modify(|all| {
             all.insert(project.clone(), Arc::new(found));
@@ -98,16 +120,26 @@ impl Looks {
 }
 
 /// See [`Looks::look_after`].
-pub(crate) struct LookAfter<'a>(&'a Looks, &'a ProjectName);
+pub(crate) struct LookAfter<'a> {
+    looks: &'a Looks,
+    project: &'a ProjectName,
+    task: TaskId,
+    watch: &'a Watch,
+}
 
 impl Drop for LookAfter<'_> {
     fn drop(&mut self) {
-        self.0.look_at(self.1);
+        let agent = (self.project.clone(), self.task);
+        match self.watch.rests_since() {
+            Some(since) => self.looks.rested().insert(agent, since),
+            None => self.looks.rested().remove(&agent),
+        };
+        self.looks.look_at(self.project);
     }
 }
 
 /// What the next look at a project needs of the last one.
-#[derive(Debug, Default)]
+#[derive(Debug, Clone, Default)]
 struct Last {
     /// `None` if something could not be found out. It may be known the next time, also if no task has
     /// changed by then: Git may have been too slow only because the machine was busy.
@@ -188,12 +220,31 @@ impl Scheduler {
         controls.map(|(project, _)| project.clone()).collect()
     }
 
-    /// See [`Watch::rests_since`](crate::activity::Watch::rests_since).
-    fn agent_rests_since(&self, project: &ProjectName, id: TaskId) -> Option<SystemTime> {
-        let running = self.running();
-        let mut controls = running.iter().flat_map(|running| &running.controls);
-        let (_, controls) = controls.find(|((name, task), _)| (name, *task) == (project, id))?;
-        controls.terminal.watch.rests_since()
+    /// Since when the agent of `task`, which works or has ended, and all that the task has started have
+    /// done nothing. `None` if something of it can still run, see [`Watch::rests_since`]. This blocks.
+    fn rests_since(
+        &self,
+        project: &ProjectName,
+        store: &EventStore,
+        task: &Task,
+    ) -> Option<SystemTime> {
+        let agent = (project.clone(), task.id);
+        let of_run = {
+            let running = self.running();
+            let controls = running.as_ref()?.controls.get(&agent);
+            controls.map(|controls| controls.terminal.watch.rests_since())
+        };
+        let since = if let Some(since) = of_run {
+            since?
+        } else {
+            let since = self.0.conflicts.rested().get(&agent).copied()?;
+            // It can be that nobody could stop the agent.
+            ensure_over(task, store.history(task.id).ok()?.process_group).ok()?;
+            since
+        };
+        let left = RecordedLeft::of_task(store, task.id).ok()?;
+        let runs = Handle::current().block_on(left.may_still_run(task));
+        runs.is_ok_and(|runs| !runs).then_some(since)
     }
 
     /// Looks at `project` if that is due, and tells what was found. Returns what the next look needs.
@@ -206,10 +257,8 @@ impl Scheduler {
     ) -> (ProjectName, Option<Last>) {
         let began = SystemTime::now();
         let (this, name) = (self.clone(), project.clone());
-        let mut look = spawn_blocking(move || {
-            let found = this.compare(&name, is_end, last.as_ref(), limits);
-            found.map(|found| (found, last))
-        });
+        let mut look =
+            spawn_blocking(move || (this.compare(&name, is_end, last.as_ref(), limits), last));
         let looks = &self.0.conflicts;
         let failed = |why| looks.tell(&project, FoundConflicts::failed(began, why));
         let Ok(done) = timeout(limits.patience, &mut look).await else {
@@ -219,13 +268,13 @@ impl Scheduler {
             return (project, None);
         };
         let last = match done {
-            Ok(Ok((Some((found, next)), _))) => {
+            Ok((Ok(Some((found, next))), _)) => {
                 looks.tell(&project, found);
                 Some(next)
             }
             // Nothing has changed.
-            Ok(Ok((None, last))) => last,
-            Ok(Err(error)) => {
+            Ok((Ok(None), last)) => last,
+            Ok((Err(error), last)) => {
                 let why = describe(&error);
                 tracing::warn!(
                     project = project.as_str(),
@@ -233,7 +282,11 @@ impl Scheduler {
                     "could not look for conflicts"
                 );
                 failed(why);
-                None
+                // The next look is due whatever has changed, and what was found of the pairs holds.
+                last.map(|last| Last {
+                    signs: None,
+                    ..last
+                })
             }
             Err(_) => {
                 failed("Nook has made a mistake, see its log".to_owned());
@@ -253,7 +306,7 @@ impl Scheduler {
     ) -> Result<Option<(FoundConflicts, Last)>, Error> {
         let store = self.open_store(project)?;
         let tasks = by_id(store.tasks()?);
-        let signs = signs(&tasks, |id| self.agent_rests_since(project, id));
+        let signs = signs(&tasks, |task| self.rests_since(project, &store, task));
         let before = last.and_then(|last| last.signs.as_ref());
         if !is_due(before, &signs, is_end) {
             return Ok(None);

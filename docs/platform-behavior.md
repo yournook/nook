@@ -1122,15 +1122,19 @@ listed as one of the task, and is stopped before the worktree goes.
 
 **A signal can end what proved the group,** such as its leader, and leave a process that ignores SIGTERM. Before the
 signal, Nook waits for no more than one proof, so nobody may know when that one started. But an ID that was in use at the signal
-is not given out again within 5 seconds, so whatever is in the group then is of the step. So once all groups have
-their SIGTERM, Nook lists them at once, asks for the start of each process that it does not know yet, and does that again
-every half second while they have time to end. It does the same after a SIGKILL. What it learns proves the group from then on. If the system
-does not say when a process started, that one still proves the group for 5 seconds after Nook has last seen it there in this way, which is enough for SIGKILL.
+is not given out again within 5 seconds, so whatever is seen in the group in that time is of the step and proves it. It does not
+matter which question found it, and whether the system says when it started. From then on, the 5 seconds count anew, and a start that was
+said proves the group for good. So the list that SIGKILL needs is often enough by itself. It comes when the time to end is over, or right after a late SIGTERM.
+
+Until then, Nook looks at the groups that got SIGTERM every half second, and asks for the start of each process that it does not know yet. That
+begins once all groups have their SIGTERM, and keeps them certain if there is more time to end than 5 seconds. If the start of the daemon is
+over before SIGKILL could be sent, the next look of the same daemon goes on in the same way.
 
 What remains is a process that goes on if nothing else proves it, such as the pipe. It is listed without its start. There are three cases:
 
-- After a signal, no list came for 5 seconds, and that signal ended whatever proved the group.
-- The process started after the last of these lists, and whatever proved the group ended before the list that SIGKILL needs.
+- SIGTERM ended whatever proved the group, and for 5 seconds after that, or after the last answer, Nook did not learn what is in it. The
+  system did not say it, or a daemon that starts had to record the end of other tasks first.
+- The daemon ended between SIGTERM and SIGKILL. The next one knows only what was recorded when the step started.
 - Whatever proved the group ended by itself before SIGTERM, and nobody had time to ask when the process started.
 
 **The daemon does this before it opens its socket,** and a command waits 10 seconds for a new daemon. So everything that
@@ -1210,7 +1214,7 @@ that nobody takes it for a process of the task. Only in the first seconds after 
 needed](#22-a-daemon-that-dies-while-it-starts-a-step).
 
 **If the answer still does not come during the start of the daemon,** the daemon opens its socket and looks again by itself, at once and
-then 5 seconds after each look. A look may take 10 seconds to ask, and 20 with the signals. This ends once everything is said, and after 5 minutes
+then 5 seconds after each look, or without a pause if it sent a signal just before and does not know yet what that did. A look may take 10 seconds to ask, and 20 with the signals. This ends once everything is said, and after 5 minutes
 at the latest. If everything was said at the start and what was proven has ended, nothing is asked again.
 
 - **An active task stays active until then.** Nothing is recorded for it, so a daemon that is killed meanwhile leaves the next one what it

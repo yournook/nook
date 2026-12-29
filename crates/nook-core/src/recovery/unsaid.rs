@@ -2,8 +2,9 @@
 //!
 //! A client waits for that start, so it cannot take longer. But a system that is only slow, such as a Mac
 //! on which many programs start, says it a moment later. So the same daemon looks again, at once and then
-//! [`PAUSE`] after each look, for [`FOR`] at most. It sends no signal without the [proof](super::groups)
-//! that a signal always needs. If there is nothing of the kind, nothing is asked.
+//! [`PAUSE`] after each look, for [`FOR`] at most. After a signal, it does not even
+//! [wait](Group::cannot_wait) for that. It sends no signal without the [proof](super::groups) that a
+//! signal always needs. If there is nothing of the kind, nothing is asked.
 //!
 //! **A task that was active stays so until then.** Nothing is recorded for it, neither what may still run
 //! nor how it ended. So once the system has answered, it [becomes](super::left) what it would have become
@@ -95,7 +96,9 @@ impl Unsaid {
         let end = Instant::now() + FOR;
         let mut looks = 0;
         while !(self.tasks.is_empty() && self.others.is_empty()) {
-            if looks > 0 {
+            let of_tasks = self.tasks.iter().flat_map(|open| &open.groups);
+            let cannot_wait = of_tasks.chain(&self.others).any(Group::cannot_wait);
+            if looks > 0 && !cannot_wait {
                 sleep(PAUSE).await;
             }
             looks += 1;

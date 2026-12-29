@@ -5,7 +5,7 @@ use super::*;
 use crate::event::ProcessGroupStarted;
 use crate::left::group::{Members, Patience, Proof, Recorded};
 use crate::recovery::groups::tests::{
-    App, Group as Started, IGNORES, failed, made_up, no_others, nobody_says, there,
+    App, Group as Started, IGNORES, failed, job, leader_of, made_up, no_others, nobody_says, there,
     wait_until_ended,
 };
 use crate::recovery::{Recovered, boot_id, recover_in, recover_with, recover_without_an_answer};
@@ -97,6 +97,54 @@ async fn a_process_that_is_proven_only_at_the_second_look_is_stopped_then() {
         settled >= expected && settled < expected + moment,
         "{settled:?}"
     );
+}
+
+/// SIGTERM comes late in a look and ends all that proved the group, and nobody says anything until that look
+/// is over. A pause would take the time in which what is left still proves the group.
+#[tokio::test(start_paused = true)]
+async fn the_next_look_comes_at_once_after_a_signal_whose_end_nobody_has_seen() {
+    let app = App::new();
+    let running = Started::of(IGNORES, &app.worktree());
+    let unsaid = Unsaid::of_task(&app, vec![made_up(&app, &running)]);
+    let start = Instant::now();
+    let looked_at = RefCell::new(Vec::new());
+    let look = async |groups: Vec<&mut Group>| {
+        looked_at.borrow_mut().push(start.elapsed().as_secs());
+        let is_first = looked_at.borrow().len() == 1;
+        let ask = async |_: &[Recorded<'_>], _: &Patience| {
+            Ok(vec![if is_first {
+                leader_of(&running)
+            } else {
+                Members {
+                    is_all_said: true,
+                    ..job(&running, Some("then"))
+                }
+            }])
+        };
+        let lists = Cell::new(0);
+        let list = async |_: &[Recorded<'_>], patience: &Patience| {
+            lists.set(lists.get() + 1);
+            match (is_first, lists.get()) {
+                (true, 1) => {
+                    tokio::time::sleep_until(start + Duration::from_secs(17)).await;
+                    Ok(vec![leader_of(&running)])
+                }
+                (true, _) => patience.wait(std::future::pending).await,
+                (false, 1 | 2) => Ok(vec![there(&running, Proof::Proven)]),
+                (false, _) => {
+                    wait_until_ended(&running);
+                    Ok(vec![Members::default()])
+                }
+            }
+        };
+        groups::stop_with(ask, list, no_others, groups, true, each_look()).await;
+    };
+
+    let settle = |open: OpenTask| assert_eq!(open.groups[0].still_runs(app.id), None);
+    unsaid.look_again_with(look, goes_on, settle).await;
+
+    assert!(!running.runs());
+    assert_eq!(*looked_at.borrow(), [0, 20]);
 }
 
 /// The daemon must not ask for ever, and a person has to know then.

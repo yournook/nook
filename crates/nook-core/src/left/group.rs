@@ -168,9 +168,12 @@ pub(crate) enum Proof {
 }
 
 /// What runs in a process group. Nothing if that is [gone](Proof::Gone).
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub(crate) struct Members {
     pub(crate) processes: Vec<LeftProcess>,
+    /// Right before somebody asked which of them are in the group. The answer can come much later, once
+    /// it is known who has a file open.
+    pub(crate) seen_at: Instant,
     /// The IDs of those at which somebody looked for this, whatever came of it.
     pub(crate) asked: Vec<u32>,
     pub(crate) proof: Proof,
@@ -180,6 +183,20 @@ pub(crate) struct Members {
     /// Whether every question was asked that can prove it, and each was answered. If that proved
     /// nothing, nothing will.
     pub(crate) is_all_said: bool,
+}
+
+/// Nothing was found, and nothing was said, until now.
+impl Default for Members {
+    fn default() -> Self {
+        Self {
+            processes: Vec::new(),
+            seen_at: Instant::now(),
+            asked: Vec::new(),
+            proof: Proof::default(),
+            is_unsaid: false,
+            is_all_said: false,
+        }
+    }
 }
 
 /// What runs now in each of `groups`, or in the session that its leader led, in this order. It

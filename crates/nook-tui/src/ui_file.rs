@@ -131,10 +131,12 @@ impl App {
     }
 }
 
-/// Whether `text` has `key` as a word.
+/// Whether `text` has `key` as a word, or as two if it is two keys.
 fn names(text: &str, key: &str) -> bool {
-    let mut words = text.split_whitespace();
-    !key.is_empty() && words.any(|word| word.trim_end_matches(['.', ',']) == key)
+    let words = text.split_whitespace();
+    let words: Vec<_> = words.map(|it| it.trim_end_matches(['.', ','])).collect();
+    let key: Vec<_> = key.split_whitespace().collect();
+    !key.is_empty() && words.windows(key.len()).any(|it| it == key)
 }
 
 /// The first thing that is wrong, and how many more there are. One row has no room for all.

@@ -4,11 +4,15 @@
 use nook_core::ui_settings::{Code, Key, KeyAction, Keys, Screen, Window};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
+#[cfg(test)]
+use nook_core::ui_settings::Sequence;
+
 use crate::action::Action;
 use crate::app::{App, Bottom, LeaveKey};
 use crate::field::Field;
 use crate::form::Purpose;
 use crate::input::Top;
+use crate::kept::KeptView;
 use crate::then::of_key;
 
 /// How many cards `half_down` and `half_up` move.
@@ -36,7 +40,7 @@ impl From<KeyCode> for Press {
 }
 
 /// `event` as the file would name it, if it could.
-fn named(event: KeyEvent) -> Option<Key> {
+pub(crate) fn named(event: KeyEvent) -> Option<Key> {
     let holds = |modifiers| event.modifiers.intersects(modifiers);
     let (ctrl, alt) = (holds(KeyModifiers::CONTROL), holds(KeyModifiers::ALT));
     let code = match event.code {
@@ -68,9 +72,9 @@ fn named(event: KeyEvent) -> Option<Key> {
     })
 }
 
-/// Whether `event` is a key of `action`.
+/// Whether `event` is a key of `action`, and not only the first of two.
 pub(crate) fn has(keys: &Keys, action: KeyAction, event: KeyEvent) -> bool {
-    named(event).is_some_and(|key| keys.of(action).contains(&key))
+    named(event).is_some_and(|key| keys.of(action).contains(&key.into()))
 }
 
 /// What does `action` after `:`, if that can be typed.
@@ -79,7 +83,7 @@ fn command(action: KeyAction) -> Option<&'static str> {
         KeyAction::Help => Some("help"),
         KeyAction::Closed => Some("closed"),
         KeyAction::New => Some("new"),
-        KeyAction::Talk => Some("talk"),
+        KeyAction::Talk | KeyAction::TalkToTask => Some("talk"),
         KeyAction::IssueFromNote => Some("issue"),
         KeyAction::Behind => Some("behind"),
         KeyAction::Recheck => Some(Action::Recheck.name()),
@@ -128,7 +132,9 @@ pub(crate) fn name(keys: &Keys, action: KeyAction) -> String {
 /// The keys of two actions that belong together, such as `ctrl+j/k`.
 pub(crate) fn pair(keys: &Keys, first: KeyAction, second: KeyAction) -> String {
     let [first, second] = [first, second].map(|action| name(keys, action));
+    let is_two = first.contains(' ') || second.contains(' ');
     match (first.strip_prefix("ctrl+"), second.strip_prefix("ctrl+")) {
+        _ if is_two => format!("{first}, {second}"),
         (Some(_), Some(second)) => format!("{first}/{second}"),
         _ => format!("{first} {second}"),
     }
@@ -196,7 +202,7 @@ pub(crate) fn fill(keys: &Keys, text: &str) -> String {
 
 impl App {
     /// What is in front, below a dialog or a field if one is open.
-    fn in_front(&self) -> Screen {
+    pub(crate) fn in_front(&self) -> Screen {
         match &self.talk {
             _ if self.lead.is_some() => Screen::Lead,
             _ if self.list_has_keys() => Screen::Projects,
@@ -209,7 +215,7 @@ impl App {
     }
 
     /// The screen that has the keys, if none of a dialog or a field is above it.
-    fn screen(&self) -> Option<Screen> {
+    pub(crate) fn screen(&self) -> Option<Screen> {
         let has_keys = matches!(
             self.top(),
             Top::Board | Top::Details | Top::Closed | Top::Lead | Top::Projects | Top::Talk
@@ -222,27 +228,54 @@ impl App {
         self.settings.keys().on(self.in_front().window())
     }
 
-    /// What the key `event` does here, if that is something that can have another key.
+    /// What the key `event` alone does here, if that is something that can have another key.
     pub(crate) fn action_of(&self, event: KeyEvent) -> Option<KeyAction> {
         let (key, screen) = (named(event)?, self.screen()?);
         if self.types_to_the_lead() {
             // Only a click comes here then, on a button for a key of the lead.
             return None;
         }
-        let kept = self.kept().filter(|_| screen == Screen::Closed);
-        let searches = match (kept, &self.details) {
-            (Some(view), _) => view.search.is_some(),
-            (None, Some(details)) => details.search.is_some(),
-            (None, None) => self.search.is_some(),
-        };
+        let searches = self.searches_on(screen);
         let does = |screen| self.settings.keys().action(screen, key, searches);
         let action = match screen {
             // While an agent works, one about the result says why nothing can be decided yet.
             Screen::Talk => does(screen).or_else(|| does(Screen::Ended)),
             _ => does(screen),
         }?;
+        self.counts_on(screen, action).then_some(action)
+    }
+
+    /// What can follow the key `first` on `screen`, each with what it does then.
+    pub(crate) fn after(&self, screen: Screen, first: Key) -> Vec<(Key, KeyAction)> {
+        let (keys, searches) = (self.settings.keys(), self.searches_on(screen));
+        let mut all = keys.after(screen, first, searches);
+        // The same as for one key. What `first` does alone while the agent works comes before.
+        if screen == Screen::Talk
+            && all.is_empty()
+            && keys.action(screen, first, searches).is_none()
+        {
+            all = keys.after(Screen::Ended, first, searches);
+        }
+        all.retain(|(_, action)| self.counts_on(screen, *action));
+        all
+    }
+
+    /// The conversation that is read, if `screen` shows it.
+    fn kept_on(&self, screen: Screen) -> Option<&KeptView> {
+        self.kept().filter(|_| screen == Screen::Closed)
+    }
+
+    fn searches_on(&self, screen: Screen) -> bool {
+        match (self.kept_on(screen), &self.details) {
+            (Some(view), _) => view.search.is_some(),
+            (None, Some(details)) => details.search.is_some(),
+            (None, None) => self.search.is_some(),
+        }
+    }
+
+    fn counts_on(&self, screen: Screen, action: KeyAction) -> bool {
+        let kept = self.kept_on(screen);
         kept.is_none_or(|view| Self::works_in_kept(view, action))
-            .then_some(action)
     }
 
     /// Does what was clicked or chosen in the list of keys.
@@ -317,6 +350,9 @@ impl App {
             KeyAction::Talk if self.top() == Top::Board => self.ask_who_to_talk_to(),
             KeyAction::Talk | KeyAction::Fix if self.talk_takes(action) => {}
             KeyAction::Talk => self.talk_to_current(),
+            KeyAction::TalkToTask | KeyAction::TalkToProject | KeyAction::TalkToGroup => {
+                self.talk_to(self.who_is_there(), action);
+            }
             KeyAction::Asked => self.show_asked(),
             KeyAction::Page => self.open_page(),
             KeyAction::Number => self.show_current_number(),
@@ -388,10 +424,17 @@ pub(crate) fn event_of(key: Key) -> KeyEvent {
     KeyEvent::new(code, modifiers)
 }
 
-/// The default key of `action`.
+/// What a terminal sends for one key or two.
+#[cfg(test)]
+pub(crate) fn events_of(keys: Sequence) -> Vec<KeyEvent> {
+    let all = std::iter::once(keys.first).chain(keys.then);
+    all.map(event_of).collect()
+}
+
+/// The default key of `action`, or the second one of two.
 #[cfg(test)]
 pub(crate) fn default_of(action: KeyAction) -> KeyEvent {
-    event_of(Keys::default().of(action)[0])
+    *events_of(Keys::default().of(action)[0]).last().unwrap()
 }
 
 /// The default key of something that is done to a task.
@@ -414,7 +457,7 @@ pub(crate) fn pressed(press: Press) -> KeyEvent {
 pub(crate) fn action_with(default: char) -> KeyAction {
     let key = KeyEvent::from(KeyCode::Char(default));
     let mut all = KeyAction::ALL.iter().copied();
-    all.find(|&it| it != KeyAction::NextMatch && default_of(it) == key)
+    all.find(|&it| it != KeyAction::NextMatch && has(&Keys::default(), it, key))
         .unwrap()
 }
 

@@ -34,7 +34,19 @@ hints = true   # the last row lists keys
 
 The same file has the keys, in `[keys.board]` and a table for each window. [Change the keys](keys.md) has their format and every name. A key whose line is wrong or missing now is the default at once, also in an open terminal UI.
 
-A table such as `[tui.notify]` or `[gui.notify]` is for a value that only the terminal UI or only a graphical one uses. Today that is possible only for [the keys](keys.md#for-only-one-of-the-two), and a message says so. All other tables are for both.
+## For only one of the two
+
+These tables are for the terminal UI and for a graphical one, which does not exist yet. A value that only one of them uses goes in a table of the same name with `tui.` or `gui.` before it, and wins there:
+
+```toml
+[notify]
+sound = false # for both
+
+[tui.notify]
+sound = true  # but the terminal UI rings the bell
+```
+
+This works for every table on this page and for [the keys](keys.md#for-only-one-of-the-two). `nook ui` shows what the terminal UI uses, and names the line. A value for only the terminal UI also wins over [the old place](#the-old-place), and `nook ui --move` leaves it as it is. Of the tables with `gui.`, `nook ui --check` checks only the names and the values.
 
 ## Without the row of keys
 

@@ -7,7 +7,7 @@
 mod keys;
 mod move_over;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
 use std::{fmt, fs, io};
 
@@ -15,7 +15,7 @@ use toml::de::{DeTable, DeValue};
 
 use crate::config::home_settings;
 use crate::paths::NookDir;
-pub use keys::{Code, Key, KeyAction, KeyName, Keys, Screen, Window};
+pub use keys::{Code, Key, KeyAction, KeyName, Keys, Screen, Sequence, Window};
 use keys::{Found, Of};
 pub use move_over::move_over;
 
@@ -75,28 +75,9 @@ impl fmt::Display for Setting {
 /// The tables of the file.
 pub(crate) const TABLES: [&str; 3] = ["notify", "clipboard", "screen"];
 
-/// The tables that are not about a [`Setting`].
-const OTHER_TABLES: [&str; 3] = ["keys", "tui", "gui"];
-
-/// Takes in the table `name`, which is for only the terminal UI or only the GUI.
-fn read_for_one(found: &mut Found, of: Of, name: &str, at: usize, value: &DeValue<'_>) {
-    let Some(tables) = value.as_table() else {
-        let what = value.type_str();
-        let what = format!("{name}: expected a table, found {what}");
-        found.problems.push((at, what));
-        return;
-    };
-    for (table, value) in tables {
-        let (at, table) = (table.span().start, table.get_ref());
-        let name = format!("{name}.{table}");
-        if table == "keys" {
-            found.add(of, &name, at, value.get_ref());
-        } else {
-            let why = "only keys can be for the terminal UI or the GUI alone yet";
-            found.problems.push((at, format!("{name}: {why}")));
-        }
-    }
-}
+/// The tables of the file, and those that `tui` and `gui` can have.
+const ALL_TABLES: [&str; 6] = ["notify", "clipboard", "screen", "keys", "tui", "gui"];
+const TABLES_FOR_ONE: [&str; 4] = ["notify", "clipboard", "screen", "keys"];
 
 /// Something in the file that is left out, or why all of it is.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -193,8 +174,11 @@ struct Choice {
 /// What the text of a file says about the settings.
 #[derive(Debug, Default)]
 struct Written {
+    /// For both interfaces, as the old place had them.
     chosen: BTreeMap<Setting, Choice>,
-    /// The line of those with a value that is none.
+    /// For only the terminal UI, where these win.
+    own: BTreeMap<Setting, Choice>,
+    /// The line of those of `chosen` with a value that is none.
     wrong: BTreeMap<Setting, usize>,
     /// Where the name of each table is that the file has.
     tables: BTreeMap<&'static str, usize>,
@@ -216,58 +200,26 @@ fn read(text: &str) -> Result<Written, Problem> {
         line: error.span().map(|span| line(span.start)),
         what: error.message().to_owned(),
     })?;
-    let mut written = Written::default();
-    let mut problems = Vec::new();
-    let mut keys = Found::default();
+    let mut reader = Reader {
+        text: text.as_bytes(),
+        written: Written::default(),
+        problems: Vec::new(),
+        keys: Found::default(),
+    };
     for (name, value) in root.get_ref() {
         let (at, name) = (name.span().start, name.get_ref());
-        let Some(table) = TABLES.into_iter().find(|table| *table == name.as_ref()) else {
-            match name.as_ref() {
-                "keys" => keys.add(Of::Both, name, at, value.get_ref()),
-                "tui" => read_for_one(&mut keys, Of::Tui, name, at, value.get_ref()),
-                "gui" => read_for_one(&mut keys, Of::Gui, name, at, value.get_ref()),
-                _ => {
-                    written.has_mistake = true;
-                    let why = unknown(&[&TABLES[..], &OTHER_TABLES].concat());
-                    problems.push((at, format!("{name}: {why}")));
-                }
-            }
-            continue;
-        };
-        written.tables.insert(table, at);
-        let known = Setting::ALL.into_iter().filter(|it| it.name().0 == table);
-        let Some(entries) = value.get_ref().as_table() else {
-            let found = value.get_ref().type_str();
-            written.has_mistake = true;
-            problems.push((at, format!("{table}: expected a table, found {found}")));
-            written
-                .wrong
-                .extend(known.map(|setting| (setting, line(at))));
-            continue;
-        };
-        for (key, value) in entries {
-            let (at, key) = (key.span().start, key.get_ref());
-            let Some(setting) = known.clone().find(|it| it.name().1 == key.as_ref()) else {
-                written.has_mistake = true;
-                let known: Vec<_> = known.clone().map(|it| it.name().1).collect();
-                problems.push((at, format!("{table}.{key}: {}", unknown(&known))));
-                continue;
-            };
-            let Some(is_on) = value.get_ref().as_bool() else {
-                written.has_mistake = true;
-                let found = value.get_ref().type_str();
-                problems.push((at, format!("{setting}: expected a boolean, found {found}")));
-                written.wrong.insert(setting, line(at));
-                continue;
-            };
-            let choice = Choice {
-                is_on,
-                line: line(at),
-                span: at..value.span().end,
-            };
-            written.chosen.insert(setting, choice);
+        match name.as_ref() {
+            "tui" => reader.tables_for_one(Of::Tui, name, at, value.get_ref()),
+            "gui" => reader.tables_for_one(Of::Gui, name, at, value.get_ref()),
+            _ => reader.table(Of::Both, (name, name), at, value.get_ref(), &ALL_TABLES),
         }
     }
+    let Reader {
+        mut written,
+        mut problems,
+        mut keys,
+        ..
+    } = reader;
     written.keys = keys.settle(line);
     problems.append(&mut keys.problems);
     problems.sort();
@@ -276,6 +228,94 @@ fn read(text: &str) -> Result<Written, Problem> {
         .map(|(at, what)| Problem::on_line(line(at), what))
         .collect();
     Ok(written)
+}
+
+struct Reader<'a> {
+    text: &'a [u8],
+    written: Written,
+    /// Each with its place in the text.
+    problems: Vec<(usize, String)>,
+    keys: Found,
+}
+
+impl Reader<'_> {
+    /// Notes what is wrong at `at` in a table for `of`.
+    fn wrong(&mut self, of: Of, at: usize, what: String) {
+        self.written.has_mistake |= of != Of::Gui;
+        self.problems.push((at, what));
+    }
+
+    /// Takes in the table `name`, which is for only the terminal UI or only the GUI.
+    fn tables_for_one(&mut self, of: Of, name: &str, at: usize, value: &DeValue<'_>) {
+        let Some(tables) = value.as_table() else {
+            let found = value.type_str();
+            self.wrong(of, at, format!("{name}: expected a table, found {found}"));
+            return;
+        };
+        for (table, value) in tables {
+            let (at, table) = (table.span().start, table.get_ref());
+            let full = format!("{name}.{table}");
+            self.table(of, (table, &full), at, value.get_ref(), &TABLES_FOR_ONE);
+        }
+    }
+
+    /// Takes in a table, whose name in the file is `full`. Which there can be is `known`.
+    fn table(
+        &mut self,
+        of: Of,
+        (name, full): (&str, &str),
+        at: usize,
+        value: &DeValue<'_>,
+        known: &[&str],
+    ) {
+        if name == "keys" {
+            return self.keys.add(of, full, at, value);
+        }
+        let Some(table) = TABLES.into_iter().find(|table| *table == name) else {
+            return self.wrong(of, at, format!("{full}: {}", unknown(known)));
+        };
+        if of == Of::Both {
+            self.written.tables.insert(table, at);
+        }
+        let known = Setting::ALL.into_iter().filter(|it| it.name().0 == table);
+        let Some(entries) = value.as_table() else {
+            let found = value.type_str();
+            self.wrong(of, at, format!("{full}: expected a table, found {found}"));
+            if of == Of::Both {
+                let line = line_of(self.text, at);
+                self.written.wrong.extend(known.map(|it| (it, line)));
+            }
+            return;
+        };
+        for (key, value) in entries {
+            let (at, key) = (key.span().start, key.get_ref());
+            let Some(setting) = known.clone().find(|it| it.name().1 == key.as_ref()) else {
+                let known: Vec<_> = known.clone().map(|it| it.name().1).collect();
+                self.wrong(of, at, format!("{full}.{key}: {}", unknown(&known)));
+                continue;
+            };
+            let line = line_of(self.text, at);
+            let Some(is_on) = value.get_ref().as_bool() else {
+                let found = value.get_ref().type_str();
+                let what = format!("{full}.{key}: expected a boolean, found {found}");
+                self.wrong(of, at, what);
+                if of == Of::Both {
+                    self.written.wrong.insert(setting, line);
+                }
+                continue;
+            };
+            let choice = Choice {
+                is_on,
+                line,
+                span: at..value.span().end,
+            };
+            match of {
+                Of::Both => self.written.chosen.insert(setting, choice),
+                Of::Tui => self.written.own.insert(setting, choice),
+                Of::Gui => None,
+            };
+        }
+    }
 }
 
 fn unknown(known: &[&str]) -> String {
@@ -359,6 +399,8 @@ impl Said {
 pub struct InUse {
     /// In the order of [`Setting::ALL`].
     used: [Used; Setting::ALL.len()],
+    /// Those of them whose line is for only the terminal UI.
+    own: BTreeSet<Setting>,
     keys: Keys,
     /// What the old place had when it could be read last.
     old: BTreeMap<Setting, bool>,
@@ -372,6 +414,7 @@ impl Default for InUse {
     fn default() -> Self {
         Self {
             used: [DEFAULT; Setting::ALL.len()],
+            own: BTreeSet::new(),
             keys: Keys::default(),
             old: BTreeMap::new(),
             old_is_wrong: None,
@@ -438,7 +481,12 @@ impl InUse {
         }
         let mut took = Vec::new();
         for (setting, used) in Setting::ALL.into_iter().zip(&mut self.used) {
-            let now = if let Some(choice) = written.chosen.get(&setting) {
+            let own = written.own.get(&setting);
+            // Its line for only the terminal UI may be the one with the mistake.
+            let stays = own.is_none() && written.has_mistake && self.own.contains(&setting);
+            let now = if stays {
+                *used
+            } else if let Some(choice) = own.or_else(|| written.chosen.get(&setting)) {
                 Used {
                     is_on: choice.is_on,
                     source: Source::File(choice.line),
@@ -457,6 +505,11 @@ impl InUse {
                 took.push((setting, now.is_on));
             }
             *used = now;
+            if own.is_some() {
+                self.own.insert(setting);
+            } else if !stays {
+                self.own.remove(&setting);
+            }
         }
         // A wrong line gives an action its default back at once: beside the other lines, a key from
         // before could be that of something else.

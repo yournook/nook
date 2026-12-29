@@ -445,6 +445,8 @@ impl App {
         if self.is_on_the_board() {
             let talks = "talk to an agent or a lead";
             all.push(acts(keys, KeyAction::Talk, talks));
+            let talks = self.talks_without_asking().into_iter();
+            all.extend(talks.map(|(action, whom)| acts(keys, action, whom)));
         }
         let in_closed = self.closed.is_some() && self.details.is_none();
         if !in_closed && !self.board().column(Group::NeedsYou).is_empty() {

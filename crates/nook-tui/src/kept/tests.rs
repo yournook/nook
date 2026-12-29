@@ -509,6 +509,40 @@ fn what_acts_on_tasks_does_nothing_on_a_conversation_and_is_not_offered() {
     assert!(menu.contains("by half of the list"), "{menu}");
 }
 
+/// `docs/terminal-ui/keys.md#two-keys-one-after-the-other`
+#[test]
+fn a_second_key_is_only_for_the_conversation_that_was_chosen_with_the_first() {
+    let mut app = listed();
+    let file = "[keys.closed]\nopen = \"x y\"\nfind = \"x f\"\nnext_match = \"x n\"\n";
+    app.begin_with_settings(&Look::Text(file.to_owned()), Ok([].into()));
+    type_keys(&mut app, "jx");
+    let mut other = app.clone();
+    app.asks.clear();
+    type_keys(&mut app, "y");
+    let ask = asked(&mut app);
+    // While nothing is read yet, nothing can be found, so the row does not say that it can.
+    let row = |app: &mut App| {
+        type_keys(app, "x");
+        let shown = screen(app, SIZE);
+        type_keys(app, "z");
+        [" y open ", " f find ", " n next match "].map(|name| shown.contains(name))
+    };
+    assert_eq!(row(&mut app), [true, false, false]);
+    answer(&mut app, ask.then, Ok(Got::LeadLog(Ok(screened(b"a\r\n")))));
+    assert_eq!(row(&mut app), [true, true, false]);
+    type_keys(&mut app, "xfa\n");
+    assert_eq!(row(&mut app), [true, true, true]);
+
+    // Another conversation stands in the chosen row now.
+    let of_app = Some(Chosen::Talk(of_project("app"), 1));
+    let closed = other.closed.as_mut().unwrap();
+    assert_eq!(closed.selected, of_app);
+    closed.selected = Some(Chosen::Talk(of_project("app"), 2));
+    other.asks.clear();
+    type_keys(&mut other, "y");
+    assert!(other.asks.is_empty() && other.kept().is_none());
+}
+
 #[test]
 fn a_list_with_nothing_in_it_offers_no_key_to_move() {
     let mut app = projects_app(Scheme::Plain, &[("app", "app", vec![])]);

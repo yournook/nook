@@ -160,7 +160,7 @@ impl App {
         self.projects.hidden = false;
         self.choosing = Some(self.spaces.shown_entry());
         // No field can be open while the list has the keys.
-        if self.bottom.asks() {
+        if self.bottom.has_field() {
             self.bottom = Bottom::Keys;
         }
     }

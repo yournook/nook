@@ -544,9 +544,6 @@ impl App {
         self.spaces.select(Card { space, task: id });
         self.open_details_of(id);
         self.notifier.forget(space, id);
-        if matches!(self.bottom, Bottom::TalkTo(_)) {
-            self.bottom = Bottom::Keys;
-        }
         self.talk = Some(Talk::new(self.next_number(), id, self.clock));
     }
 

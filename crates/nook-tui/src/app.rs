@@ -28,7 +28,7 @@ use crate::details::{Details, Told};
 use crate::field::Field;
 use crate::form::Form;
 use crate::help::Topic;
-use crate::keys::{label, name};
+use crate::keys::name;
 use crate::last::Last;
 use crate::lead_talk::LeadTalk;
 use crate::machine::Machine;
@@ -41,12 +41,12 @@ use crate::project_form::ProjectForm;
 use crate::project_group::{Card, Digits, Entry};
 use crate::projects::ProjectList;
 use crate::reader::{Read, Reading, Results, Wanted};
+use crate::second_key::FirstKey;
 use crate::select::{Press, Selection};
 use crate::session::Command;
 use crate::sign_in::SignIn;
 use crate::space::{Spaces, ToFollow};
 use crate::talk::Talk;
-use crate::talk_to::TalkTo;
 use crate::terminal::Keyboard;
 use crate::text::fold;
 use crate::theme::{Hue, Theme};
@@ -275,8 +275,8 @@ pub(crate) enum Bottom {
     Find(Field),
     /// The field for a command.
     Command(Field),
-    /// The question who `i` talks to, which one more key answers.
-    TalkTo(TalkTo),
+    /// The first of two keys, or the question who `talk` is for, until one more key.
+    Waits(FirstKey),
 }
 
 /// How the tasks are laid out.
@@ -884,7 +884,8 @@ impl App {
     pub(crate) fn open_followed(&mut self, id: TaskId) {
         if self.list_has_keys() || self.lead.is_some() {
             // The conversation opens neither over the list of projects nor over one with a lead.
-            self.bottom = Bottom::Message(waits_for_you(id, self.settings.keys()));
+            let says = waits_for_you(id, self.settings.keys());
+            self.tell(Bottom::Message(says));
         } else {
             self.open_talk(id);
         }
@@ -920,7 +921,7 @@ impl App {
         self.menu = None;
         self.command_for = None;
         self.search = None;
-        if self.bottom.asks() {
+        if self.bottom.has_field() {
             self.bottom = Bottom::Keys;
         }
         // The dialogs are about a task of the board that is left.
@@ -1032,10 +1033,7 @@ pub(crate) fn around<T: PartialEq>(mut all: Vec<T>, from: Option<T>, forward: bo
 
 /// What is said about a conversation that was not opened.
 pub(crate) fn waits_for_you(task: TaskId, keys: &Keys) -> String {
-    let opens = match label(keys, KeyAction::Talk) {
-        key if key.is_empty() => name(keys, KeyAction::Talk),
-        key => format!("{key} t"),
-    };
+    let opens = name(keys, KeyAction::TalkToTask);
     format!("The agent of task {task} waits for you. On the board, {opens} opens the conversation.")
 }
 

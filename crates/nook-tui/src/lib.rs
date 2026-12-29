@@ -79,6 +79,7 @@ mod said;
 mod schedule;
 mod schedule_view;
 mod screen;
+mod second_key;
 mod select;
 mod session;
 mod sign_in;

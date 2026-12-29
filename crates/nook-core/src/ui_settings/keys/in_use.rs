@@ -3,7 +3,7 @@
 use std::fmt;
 use std::sync::Arc;
 
-use super::{EVERYWHERE, Found, Key, KeyAction, Line, Of, Screen, as_written, is_kept_by_macos};
+use super::{EVERYWHERE, Found, Key, KeyAction, Line, Of, Screen, Sequence, as_written};
 use crate::ui_settings::Source;
 
 /// What has a table of keys in the file.
@@ -59,14 +59,23 @@ impl Window {
         self.screens().iter().any(|&screen| action.works(screen))
     }
 
-    /// Whether one key cannot do both where a line of its table counts.
-    fn keeps_apart(self, one: KeyAction, other: KeyAction) -> bool {
-        let takes_turns = |a, b| (a, b) == (KeyAction::New, KeyAction::NextMatch);
+    /// Whether two actions cannot have these keys where a line of its table counts, because they
+    /// are the same or one begins the other.
+    fn keeps_apart(self, one: (KeyAction, Sequence), other: (KeyAction, Sequence)) -> bool {
+        let shorter = match (one.1.begins(other.1), other.1.begins(one.1)) {
+            (true, true) => None,
+            (true, false) => Some(one.0),
+            (false, true) => Some(other.0),
+            (false, false) => return false,
+        };
+        let turns = [KeyAction::New, KeyAction::NextMatch];
+        let takes_turns = shorter.is_none() && turns.contains(&one.0) && turns.contains(&other.0);
+        // There, `talk` only waits for the next key.
+        let waits = |screen| (shorter, screen) == (Some(KeyAction::Talk), Screen::Board);
         let mut screens = self.screens().iter();
-        one != other
-            && !takes_turns(one, other)
-            && !takes_turns(other, one)
-            && screens.any(|&screen| one.works(screen) && other.works(screen))
+        one.0 != other.0
+            && !takes_turns
+            && screens.any(|&on| one.0.works(on) && other.0.works(on) && !waits(on))
     }
 }
 
@@ -138,10 +147,16 @@ impl Line {
             action: self.action,
         }
     }
+
+    /// Which of its keys `action` cannot have `keys` beside in `window`.
+    fn taking(&self, window: Window, action: KeyAction, keys: Sequence) -> Option<Sequence> {
+        let mut own = self.keys.iter().copied();
+        own.find(|own| window.keeps_apart((self.action, *own), (action, keys)))
+    }
 }
 
 /// The keys of an action, and where they come from.
-type Used = (Vec<Key>, Source);
+type Used = (Vec<Sequence>, Source);
 
 /// An action that has no default key of use in a window, because a line took it.
 #[derive(PartialEq)]
@@ -170,27 +185,36 @@ impl Found {
             here.extend(for_all.iter().filter(|line| window.has(line.action)));
             here.sort_by_key(|line| (line.of, line.window == Window::Board, line.at));
             let here = self.without_clashes(window, &here, &line_of);
-            let used = KeyAction::ALL.iter().map(|&action| {
+            let mut used: Vec<Used> = Vec::new();
+            for &action in KeyAction::ALL {
                 if let Some(line) = here.iter().find(|line| line.action == action) {
-                    return (line.keys.clone(), Source::File(line_of(line.at)));
+                    used.push((line.keys.clone(), Source::File(line_of(line.at))));
+                    continue;
                 }
-                let has_it = |key: &Key, in_window: Window, line: &&&Line| {
-                    line.keys.contains(key) && in_window.keeps_apart(line.action, action)
+                let takes = |line: &&'_ Line, window, keys| {
+                    line.taking(window, action, keys)
+                        .map(|own| (own, line.at, line.name()))
                 };
                 // A key for all windows is gone in each, also where its action does nothing.
-                let line_with = |key: &Key| {
-                    let elsewhere = for_all.iter().filter(|line| !window.has(line.action));
-                    let mut elsewhere = elsewhere.filter(|line| has_it(key, Window::Board, line));
-                    let mut here = here.iter().filter(|line| has_it(key, window, line));
-                    here.next().or_else(|| elsewhere.next()).copied()
+                let taken_by = |keys: Sequence| {
+                    let mut elsewhere = for_all.iter().filter(|line| !window.has(line.action));
+                    let mut here = here.iter();
+                    here.find_map(|line| takes(line, window, keys))
+                        .or_else(|| elsewhere.find_map(|line| takes(line, Window::Board, keys)))
                 };
-                let (free, gone) = without_the_taken(action, line_with);
+                // If a line took the default of `talk`, two keys that begin with it can still be free.
+                let of_talk = match used.get(KeyAction::Talk as usize) {
+                    Some((keys, Source::File(_))) => keys.clone(),
+                    _ => KeyAction::Talk.defaults(&[]),
+                };
+                let defaults = action.defaults(&of_talk);
+                let (free, gone) = without_the_taken(action, &defaults, taken_by);
                 if let Some((at, what)) = gone.filter(|_| action.windows().contains(&window)) {
                     lost.push((window, Lost { action, at, what }));
                 }
-                (free, Source::Default)
-            });
-            used.collect::<Vec<Used>>()
+                used.push((free, Source::Default));
+            }
+            used
         });
         for (window, it) in &lost {
             let same = lost.iter().filter(|(_, other)| other == it).count();
@@ -251,29 +275,28 @@ impl Found {
     }
 }
 
-/// The default keys of `action` that no line has. If none is left that is of use, also what to say
-/// about the line at which place of the file.
-fn without_the_taken<'a>(
+/// Those of the `defaults` of `action` that no line has, where `taken_by` gives the keys of such a
+/// line, its place in the file, and its name. If none is left that is of use, also what to say about
+/// the line at which place.
+fn without_the_taken(
     action: KeyAction,
-    line_with: impl Fn(&Key) -> Option<&'a Line>,
-) -> (Vec<Key>, Option<(usize, String)>) {
-    let defaults = action.defaults();
+    defaults: &[Sequence],
+    taken_by: impl Fn(Sequence) -> Option<(Sequence, usize, KeyName)>,
+) -> (Vec<Sequence>, Option<(usize, String)>) {
     let free = defaults.iter().copied();
-    let free: Vec<_> = free.filter(|key| line_with(key).is_none()).collect();
-    let mut lost = defaults.iter();
-    let lost = lost.find_map(|key| Some((key, line_with(key)?)));
+    let free: Vec<_> = free.filter(|keys| taken_by(*keys).is_none()).collect();
+    let lost = defaults.iter().find_map(|keys| taken_by(*keys));
     // One that macOS keeps is of no use alone, as in a line.
-    let lost = lost.filter(|_| free.iter().all(is_kept_by_macos));
-    let said = lost.map(|(key, line)| {
+    let lost = lost.filter(|_| free.iter().all(Sequence::is_kept_by_macos));
+    let said = lost.map(|(keys, at, by)| {
         let has = if free.is_empty() {
             "no key".to_owned()
         } else {
             let left = as_written(&free);
             format!("only {left}, which macOS keeps for itself")
         };
-        let (by, name) = (line.name(), KeyName::from(action));
-        let what = format!("{by}: it has {key} now, so {name} has {has}");
-        (line.at, what)
+        let name = KeyName::from(action);
+        (at, format!("{by}: it has {keys} now, so {name} has {has}"))
     });
     (free, said)
 }
@@ -285,18 +308,23 @@ fn clash(
     taken: &[&Line],
     line_of: impl Fn(usize) -> usize,
 ) -> Option<String> {
-    line.keys.iter().find_map(|key| {
+    line.keys.iter().find_map(|&keys| {
         let mut screens = window.screens().iter();
+        let first = keys.first;
         let is_fixed =
-            |screen: &&Screen| line.action.works(**screen) && screen.has_for_itself(*key);
+            |screen: &&Screen| line.action.works(**screen) && screen.has_for_itself(first);
         if let Some(screen) = screens.find(is_fixed) {
-            return Some(format!("{key} does something else {screen}"));
+            return Some(format!("{first} does something else {screen}"));
         }
         let mut others = taken.iter();
-        let other = others
-            .find(|it| it.keys.contains(key) && window.keeps_apart(it.action, line.action))?;
-        let (name, line) = (other.name(), line_of(other.at));
-        Some(format!("{key} is the key of {name} in line {line}"))
+        let (other, its) =
+            others.find_map(|it| Some((it, it.taking(window, line.action, keys)?)))?;
+        let of = format!("of {} in line {}", other.name(), line_of(other.at));
+        Some(match (its.begins(keys), keys.begins(its)) {
+            (true, true) => format!("{keys} is the key {of}"),
+            (true, false) => format!("{keys} begins with {its}, the key {of}"),
+            _ => format!("{keys} is where {its} begins, the keys {of}"),
+        })
     })
 }
 
@@ -327,7 +355,7 @@ impl Keys {
     }
 
     #[must_use]
-    pub fn of(&self, action: KeyAction) -> &[Key] {
+    pub fn of(&self, action: KeyAction) -> &[Sequence] {
         &self.used(self.here, action).0
     }
 
@@ -362,15 +390,43 @@ impl Keys {
         })
     }
 
-    /// What `key` does on `screen`, where something is searched for if `searches`.
+    /// What can be pressed on `screen`, where something is searched for if `searches`.
+    fn pressed(
+        &self,
+        screen: Screen,
+        searches: bool,
+    ) -> impl Iterator<Item = (Sequence, KeyAction)> {
+        let all = KeyAction::ALL.iter().copied();
+        let all = all.filter(move |&action| {
+            action.works(screen) && (action != KeyAction::NextMatch || searches)
+        });
+        all.flat_map(move |action| {
+            let keys = self.used(screen.window(), action).0.iter();
+            keys.map(move |keys| (*keys, action))
+        })
+    }
+
+    /// What `key` alone does on `screen`, where something is searched for if `searches`.
     #[must_use]
     pub fn action(&self, screen: Screen, key: Key, searches: bool) -> Option<KeyAction> {
-        let mut all = KeyAction::ALL.iter().copied();
-        all.find(|&action| {
-            action.works(screen)
-                && (action != KeyAction::NextMatch || searches)
-                && self.used(screen.window(), action).0.contains(&key)
-        })
+        let mut all = self.pressed(screen, searches);
+        all.find(|(keys, _)| *keys == key.into())
+            .map(|(_, action)| action)
+    }
+
+    /// What can follow `first` on `screen`, each with what it does then. Nothing can, if that is
+    /// not the beginning of two keys there.
+    #[must_use]
+    pub fn after(&self, screen: Screen, first: Key, searches: bool) -> Vec<(Key, KeyAction)> {
+        let mut found: Vec<(Key, KeyAction)> = Vec::new();
+        for (keys, action) in self.pressed(screen, searches) {
+            if let Some(then) = keys.then.filter(|_| keys.first == first)
+                && found.iter().all(|(key, _)| *key != then)
+            {
+                found.push((then, action));
+            }
+        }
+        found
     }
 
     /// The actions that have other keys in `now`, with those.

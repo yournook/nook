@@ -6,6 +6,7 @@
 //! the help, and `nook ui` all read it, so none of them has a letter of its own.
 
 mod in_use;
+mod sequence;
 
 use std::fmt;
 
@@ -14,6 +15,7 @@ use toml::de::{DeTable, DeValue};
 
 use super::unknown;
 pub use in_use::{KeyName, Keys, Window};
+pub use sequence::Sequence;
 
 /// Where a key is pressed. One key does one thing on each.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -141,6 +143,10 @@ actions! {
     New "new" ["n"], TASK, "a new task";
     Command "command" [":"], TASK, "type a command";
     Talk "talk" ["i"], EVERYWHERE, "talk to an agent or a lead";
+    // After `talk`, which they need for their defaults.
+    TalkToTask "talk_to_task" ["i t"], &[Board], "talk to the agent of the task";
+    TalkToProject "talk_to_project" ["i p"], &[Board], "talk to the lead of the project";
+    TalkToGroup "talk_to_group" ["i g"], &[Board], "talk to the lead of the group";
     Asked "asked" ["o"], TASK, "what the task was asked";
     Page "page" ["O"], TASK, "open the pull request or the issue on GitHub";
     Number "number" ["P"], TASK, "show the pull request or the issue";
@@ -201,10 +207,29 @@ impl KeyAction {
         self.row().on.contains(&screen)
     }
 
-    fn defaults(self) -> Vec<Key> {
+    /// Whether its default is a key after each of [`KeyAction::Talk`], whichever that has.
+    fn follows_talk(self) -> bool {
+        matches!(
+            self,
+            Self::TalkToTask | Self::TalkToProject | Self::TalkToGroup
+        )
+    }
+
+    /// Its default keys if `talk` has those.
+    fn defaults(self, talk: &[Sequence]) -> Vec<Sequence> {
         let keys = self.row().keys.iter();
-        keys.filter_map(|key| parse(key, Reader::Terminal).ok())
-            .collect()
+        let keys = keys.filter_map(|keys| Sequence::read(keys, Reader::Terminal).ok());
+        if !self.follows_talk() {
+            return keys.collect();
+        }
+        keys.flat_map(|keys| {
+            let after = move |talk: &Sequence| Sequence {
+                first: talk.first,
+                ..keys
+            };
+            talk.iter().map(after)
+        })
+        .collect()
     }
 }
 
@@ -294,10 +319,6 @@ fn code(text: &str) -> Option<Code> {
 }
 
 fn parse(text: &str, reader: Reader) -> Result<Key, String> {
-    if text.split_whitespace().count() > 1 {
-        let why = "two keys one after the other cannot be used yet";
-        return Err(format!("`{text}`: {why}"));
-    }
     let unknown = || format!("`{text}` is no key, expected one such as a, ctrl+a, enter, or f5");
     let mut key = Key {
         code: Code::Char(' '),
@@ -363,13 +384,13 @@ fn sent_apart(key: Key) -> Result<(), String> {
 }
 
 /// Whether macOS takes the key for itself, unless a person changes that in its settings.
-fn is_kept_by_macos(key: &Key) -> bool {
+fn is_kept_by_macos(key: Key) -> bool {
     key.ctrl && matches!(key.code, Code::Named("up" | "down" | "left" | "right"))
 }
 
 /// The keys as the file has them.
-fn as_written(keys: &[Key]) -> String {
-    let quoted = |key: &Key| toml::Value::from(key.to_string()).to_string();
+fn as_written(keys: &[Sequence]) -> String {
+    let quoted = |keys: &Sequence| toml::Value::from(keys.to_string()).to_string();
     let all: Vec<_> = keys.iter().map(quoted).collect();
     match all.as_slice() {
         [key] => key.clone(),
@@ -383,7 +404,7 @@ struct Line {
     /// The one of its table.
     window: Window,
     action: KeyAction,
-    keys: Vec<Key>,
+    keys: Vec<Sequence>,
     /// Where it begins in the file.
     at: usize,
     of: Of,
@@ -438,7 +459,11 @@ impl Found {
                 Some(_) => Err(format!("it does nothing {window}")),
                 None => Err("unknown name. `nook ui` lists all of them".to_owned()),
             };
-            match action.and_then(|action| Ok((action, keys_in(value, of)?))) {
+            let read = action.and_then(|action| {
+                let keys = keys_in(value, of)?;
+                can_have(window, action, &keys).map(|()| (action, keys))
+            });
+            match read {
                 Ok((action, keys)) => self.lines.push(Line {
                     window,
                     action,
@@ -452,7 +477,23 @@ impl Found {
     }
 }
 
-fn keys_in(value: &Spanned<DeValue<'_>>, of: Of) -> Result<Vec<Key>, String> {
+/// Whether `keys` make sense for `action` in the table of `window`, whatever other lines there are.
+fn can_have(window: Window, action: KeyAction, keys: &[Sequence]) -> Result<(), String> {
+    let two = keys.iter().find(|keys| keys.then.is_some());
+    if let Some(two) = two
+        && (window, action) == (Window::Board, KeyAction::Talk)
+    {
+        let why = "it needs a single key here, because on the board another one follows it";
+        return Err(format!("`{two}`: {why}"));
+    }
+    let mut pairs = { keys.iter() }.flat_map(|one| keys.iter().map(move |other| (one, other)));
+    match pairs.find(|(one, other)| one != other && one.begins(**other)) {
+        Some((one, other)) => Err(format!("{other} begins with {one}, which does it already")),
+        None => Ok(()),
+    }
+}
+
+fn keys_in(value: &Spanned<DeValue<'_>>, of: Of) -> Result<Vec<Sequence>, String> {
     let reader = match of {
         Of::Gui => Reader::Gui,
         Of::Tui | Of::Both => Reader::Terminal,
@@ -460,14 +501,14 @@ fn keys_in(value: &Spanned<DeValue<'_>>, of: Of) -> Result<Vec<Key>, String> {
     let one = |value: &DeValue<'_>| {
         let found = value.type_str();
         let expected = || format!("expected a key or a list of keys, found {found}");
-        parse(value.as_str().ok_or_else(expected)?, reader)
+        Sequence::read(value.as_str().ok_or_else(expected)?, reader)
     };
     let value = value.get_ref();
     let keys = match value.as_array() {
         Some(all) => all.iter().map(|it| one(it.get_ref())).collect(),
         None => one(value).map(|key| vec![key]),
     }?;
-    if !keys.is_empty() && keys.iter().all(is_kept_by_macos) {
+    if !keys.is_empty() && keys.iter().all(Sequence::is_kept_by_macos) {
         let keys = as_written(&keys);
         let why = "macOS keeps it for itself, so the action needs another key too";
         return Err(format!("{keys}: {why}"));

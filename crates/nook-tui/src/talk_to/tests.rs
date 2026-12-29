@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use nook_core::protocol::LeadKey;
 use nook_core::task::TaskState;
-use nook_core::ui_settings::Look;
+use nook_core::ui_settings::{KeyAction, Look};
 use ratatui::crossterm::event::{Event, KeyCode, MouseEventKind};
 
 use super::share;
@@ -11,6 +11,7 @@ use crate::fixtures::*;
 use crate::input::LETTER_HINT;
 use crate::parts::control;
 use crate::theme::Scheme;
+use crate::ui::Does;
 
 const SIZE: (u16, u16) = (120, 34);
 
@@ -21,7 +22,7 @@ fn last_row(app: &mut App, size: (u16, u16)) -> String {
 }
 
 fn asks(app: &App) -> bool {
-    matches!(app.bottom, Bottom::TalkTo(_))
+    matches!(app.bottom, Bottom::Waits(_))
 }
 
 fn lead(app: &App) -> Option<&LeadKey> {
@@ -129,7 +130,6 @@ fn a_key_that_names_nobody_only_takes_the_question_back() {
         // It would drop the task, or start a new one.
         KeyCode::Char('D').into(),
         KeyCode::Char('n').into(),
-        KeyCode::Char('i').into(),
         KeyCode::Enter.into(),
         KeyCode::Down.into(),
         control('p'),
@@ -217,15 +217,29 @@ fn another_size_and_what_happens_meanwhile_leave_the_question_there() {
 }
 
 #[test]
-fn another_board_and_the_list_of_projects_take_the_question_back() {
-    let mut app = shop_board(Scheme::Plain, SIZE);
-    press(&mut app, KeyCode::Char('i'));
-    app.show(&name("website"));
-    assert!(!asks(&app));
-
-    press(&mut app, KeyCode::Char('i'));
-    app.give_the_list_the_keys();
-    assert!(!asks(&app));
+fn over_another_board_or_the_list_of_projects_nobody_answers_the_question() {
+    let to_website = |app: &mut App| app.show(&name("website"));
+    let to_the_list = App::give_the_list_the_keys;
+    for goes_on in [to_website, to_the_list] {
+        let mut app = shop_board(Scheme::Plain, SIZE);
+        press(&mut app, KeyCode::Char('i'));
+        last_row(&mut app, SIZE);
+        let place = app.hits.place(&Does::Action(KeyAction::TalkToProject));
+        let place = place.unwrap();
+        goes_on(&mut app);
+        // A click on a name that is not drawn again yet.
+        let mut clicked = app.clone();
+        click(&mut clicked, (place.x, place.y));
+        assert!(clicked.lead.is_none() && !asks(&clicked));
+        // The next key is still the answer to it, and not for what is there now.
+        assert_eq!(last_row(&mut app, SIZE).trim(), "talk to  esc cancel");
+        for key in ['t', 'p', 'g'] {
+            let mut app = app.clone();
+            press(&mut app, KeyCode::Char(key));
+            assert!(app.lead.is_none() && app.talk.is_none(), "{key}");
+            assert_eq!(app.bottom, Bottom::Keys, "{key}");
+        }
+    }
 }
 
 #[test]
@@ -244,6 +258,7 @@ fn who_is_gone_meanwhile_is_said_to_be_gone() {
     assert_eq!(said(&app), "Task 1 is gone.");
 
     let mut app = shop_board(Scheme::Plain, SIZE);
+    app.show(&name("app"));
     press(&mut app, KeyCode::Char('i'));
     app.spaces.take_groups(&[]);
     press(&mut app, KeyCode::Char('g'));

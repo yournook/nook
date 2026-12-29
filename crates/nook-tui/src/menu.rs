@@ -17,6 +17,7 @@ use crate::talk::{END, can_start, is_open, place_among};
 use crate::terminal::Keyboard;
 use crate::text::fit;
 use crate::theme::Hue;
+use crate::then::offered;
 use crate::ui::{Area, Does, Ui};
 
 /// How wide a column of the list is, with its share of the frame.
@@ -71,10 +72,10 @@ fn moves(label: &'static str, name: &str) -> Entry {
 }
 
 impl App {
-    /// How many reasons the current task has for the user, if they were read.
+    /// How many reasons an approval of the current task is about, if they were read.
     pub(crate) fn reasons(&self) -> Option<usize> {
         let count = match &self.details {
-            Some(details) => details.signals(&self.spaces.shown().looked).0,
+            Some(details) => details.to_approve(),
             None => self.glance()?.details.signals.len(),
         };
         (count > 0).then_some(count)
@@ -164,25 +165,9 @@ impl App {
             if self.details.is_none() {
                 entries.push(does("enter", KeyCode::Enter, "open"));
             }
-            match &self.talk {
-                None if is_open(overview) => {
-                    entries.push(does("i", KeyCode::Char('i'), "go on talking"));
-                }
-                Some(talk) if talk.is_open() => {
-                    let decided = if self.is_decided(overview) {
-                        "it is not decided"
-                    } else {
-                        "it is decided"
-                    };
-                    entries.extend([
-                        does("i", KeyCode::Char('i'), "type to the agent"),
-                        does("a", KeyCode::Char('a'), decided),
-                        does("f", KeyCode::Char('f'), END),
-                    ]);
-                }
-                _ => {}
-            }
-            let actions = Action::offered(overview);
+            entries.extend(self.what_an_open_conversation_has(overview));
+            let needs_you = { self.details.as_ref() }.and_then(|it| it.needs_you(overview));
+            let actions = offered(overview, needs_you);
             let talk_at = entries.len() + place_among(&actions);
             for action in actions {
                 let name = match action {
@@ -253,6 +238,26 @@ impl App {
             entries: self.ways(),
         });
         all
+    }
+
+    /// What a person can do in a conversation with the agent that did not end.
+    fn what_an_open_conversation_has(&self, overview: &Task) -> Vec<Entry> {
+        match &self.talk {
+            None if is_open(overview) => vec![does("i", KeyCode::Char('i'), "go on talking")],
+            Some(talk) if talk.is_open() => {
+                let decided = if self.is_decided(overview) {
+                    "it is not decided"
+                } else {
+                    "it is decided"
+                };
+                vec![
+                    does("i", KeyCode::Char('i'), "type to the agent"),
+                    does("a", KeyCode::Char('a'), decided),
+                    does("f", KeyCode::Char('f'), END),
+                ]
+            }
+            _ => Vec::new(),
+        }
     }
 
     /// What a person can do about the note of a task and the tasks that are stuck with it.
@@ -716,6 +721,20 @@ pub(crate) mod tests {
                 });
             }
         });
+    }
+
+    #[test]
+    fn a_conversation_that_goes_on_can_be_opened_from_the_board() {
+        for (interactive, expected) in [(true, 1), (false, 0)] {
+            let talks = Task {
+                interactive,
+                ..task(1, TaskState::Running, "setup finished", 60)
+            };
+            let app = app(Scheme::Plain, vec![talks]);
+            let entries = app.sections().into_iter().flat_map(|it| it.entries);
+            let opens = entries.filter(|it| it.label == "i" && it.name == "go on talking");
+            assert_eq!(opens.count(), expected, "{interactive}");
+        }
     }
 
     fn every_entry_works(name: &str, size: (u16, u16), shown: &App) {

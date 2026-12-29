@@ -108,7 +108,7 @@ fn what_each_step_leaves_running_is_named_and_goes_on_and_the_task_passes() {
     terminal.send(b"\r");
     terminal.wait_for_text(LONG, "still ran afterwards");
     // Nothing more is added to the list after this.
-    terminal.wait_for_text(LONG, "no pull request");
+    terminal.wait_for_text(LONG, "Nook could not push the task");
     // From the top past what was asked, the whole text, the reason, and both gates.
     terminal.send(b"gjjjjj");
     terminal.wait_for_text(LONG, "what test left running");

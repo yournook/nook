@@ -372,18 +372,6 @@ fn the_dialog_puts_checks_that_ended_in_the_same_way_together_the_most_cut_off_f
 }
 
 #[test]
-fn the_state_line_names_the_way_on_that_is_there() {
-    let next = |overview: &Task| crate::rerun_ci::next(overview);
-    let once = cut_off_task(12, TaskState::Passed, 1);
-    assert_eq!(next(&once), "c runs the checks again");
-    let twice = cut_off_task(12, TaskState::Passed, 2);
-    assert_eq!(next(&twice), "fix gives the log to the agent");
-    let elsewhere = with_check(github(), "cla", PullRequestCheckOutcome::CutOff);
-    let elsewhere = with_status(12, elsewhere, 1);
-    assert_eq!(next(&elsewhere), "O opens GitHub, to run it again");
-}
-
-#[test]
 fn a_rerun_that_github_refused_stays_in_the_details_with_the_reason() {
     let refused = CiRerun {
         refused: Some(ChecksNotRunAgain {

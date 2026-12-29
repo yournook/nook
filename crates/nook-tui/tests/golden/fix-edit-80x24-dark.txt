@@ -1,6 +1,6 @@
  nook app  ? help                   6 need you  4/4 running  1 queued  3 closed
  ┏━ 4 of 6  Delete accounts never confirmed ━━━━━━━━━━━ task 12 · 2h ━ ? ━ ✕ ━┓
- ┃ ✓ agent ─ ✓ gates ─ - you ─ ? PR             fix lets the agent merge main ┃
+ ┃ ✓ agent ─ ✓ gates ─ - you ─ ? PR    f lets the agent merge the base branch ┃
  ┃╭─ Fix PR #40? ──────────────────────────────────────────────────────── ✕ ─╮┃
  ┃│ Conflict with main                                                       │┃
  ┃│ CI failed: test                                                          │┃
@@ -19,7 +19,7 @@
  ┃│                                                                          │┃
  ┃│  enter fix   esc cancel   ctrl+j new line  tab next                      │┃
  ┃╰──────────────────────────────────────────────────────────────────────────╯┃
- ┃  space keys   q close   f fix   i talk   m no merge   X close PR   D drop  ┃
+ ┃  then  f fix   space keys   q close   tab next   i talk   t resume         ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   space keys   enter open   f fix   i talk   X close PR   D drop   t resume
 --- styles
@@ -88,12 +88,14 @@
 2:29-29 line
 2:31-31 yellow bold
 2:33-34 yellow bold
-2:48-50 dim
-2:52-55 dim
-2:57-59 dim
-2:61-65 dim
-2:67-71 dim
-2:73-76 dim
+2:39-39 dim
+2:41-44 dim
+2:46-48 dim
+2:50-54 dim
+2:56-60 dim
+2:62-64 dim
+2:66-69 dim
+2:71-76 dim
 2:78-78 yellow
 3:1-1 yellow
 3:2-3 blue on panel
@@ -251,39 +253,31 @@
 20:2-77 blue on panel
 20:78-78 yellow
 21:1-1 yellow
-21:2-2 on panel
-21:3-3 on surface
-21:4-8 yellow on surface bold
-21:9-14 on surface
-21:15-15 on panel
-21:16-16 on surface
-21:17-17 yellow on surface bold
-21:18-24 on surface
-21:25-25 on panel
-21:26-26 on surface
-21:27-27 yellow on surface bold
-21:28-32 on surface
-21:33-33 on panel
-21:34-34 on surface
-21:35-35 yellow on surface bold
-21:36-41 on surface
-21:42-42 on panel
-21:43-43 on surface
-21:44-44 dim on surface
-21:45-45 on surface
-21:46-47 dim on surface
-21:48-48 on surface
-21:49-53 dim on surface
-21:54-54 on surface
-21:55-55 on panel
-21:56-56 on surface
-21:57-57 yellow on surface bold
-21:58-67 on surface
-21:68-68 on panel
-21:69-69 on surface
-21:70-70 yellow on surface bold
-21:71-76 on surface
-21:77-77 on panel
+21:2-3 on panel
+21:4-7 on panel bold
+21:8-9 on panel
+21:10-10 yellow on panel bold
+21:11-16 on panel
+21:17-17 on surface
+21:18-22 yellow on surface bold
+21:23-28 on surface
+21:29-29 on panel
+21:30-30 on surface
+21:31-31 yellow on surface bold
+21:32-38 on surface
+21:39-39 on panel
+21:40-40 on surface
+21:41-43 yellow on surface bold
+21:44-49 on surface
+21:50-50 on panel
+21:51-51 on surface
+21:52-52 yellow on surface bold
+21:53-58 on surface
+21:59-59 on panel
+21:60-60 on surface
+21:61-61 yellow on surface bold
+21:62-69 on surface
+21:70-77 on panel
 21:78-78 yellow
 22:1-78 yellow
 23:0-0 on #1c1c2b

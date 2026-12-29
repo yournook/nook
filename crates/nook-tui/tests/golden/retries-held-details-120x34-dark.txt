@@ -26,9 +26,9 @@
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃───╮
     ┃╰────────────────────────────────────────────╯ ╰─────────────────────────────────────────────────────────────╯┃   │
-    ┃  f Fix   t Resume   T Retry   i Talk to the agent                                                            ┃   │
+    ┃  f Fix    t Resume    T Retry    i Talk to the agent                                                         ┃   │
     ┃                                                                                                              ┃t  │
-    ┃  space keys   q close   E add   c recheck   D drop                    j k move  ctrl+d ctrl+u scroll  / find ┃   │
+    ┃  space keys   q close   E add   c recheck   o task   D drop           j k move  ctrl+d ctrl+u scroll  / find ┃   │
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
   + add a project    │
   space keys   enter open   f fix   i talk   t resume   T retry   E add   c recheck   D drop   n new   o task
@@ -284,27 +284,27 @@
 28:8-8 on blue
 28:9-11 ink on blue bold
 28:12-12 on blue
-28:14-14 on blue
-28:15-15 ink on blue bold
-28:16-16 on blue
-28:17-22 ink on blue bold
-28:23-23 on blue
-28:25-25 on blue
-28:26-26 ink on blue bold
+28:15-15 on blue
+28:16-16 ink on blue bold
+28:17-17 on blue
+28:18-23 ink on blue bold
+28:24-24 on blue
 28:27-27 on blue
-28:28-32 ink on blue bold
-28:33-33 on blue
-28:35-35 on mauve
-28:36-36 ink on mauve bold
-28:37-37 on mauve
-28:38-41 ink on mauve bold
-28:42-42 on mauve
-28:43-44 ink on mauve bold
+28:28-28 ink on blue bold
+28:29-29 on blue
+28:30-34 ink on blue bold
+28:35-35 on blue
+28:38-38 on mauve
+28:39-39 ink on mauve bold
+28:40-40 on mauve
+28:41-44 ink on mauve bold
 28:45-45 on mauve
-28:46-48 ink on mauve bold
-28:49-49 on mauve
-28:50-54 ink on mauve bold
-28:55-55 on mauve
+28:46-47 ink on mauve bold
+28:48-48 on mauve
+28:49-51 ink on mauve bold
+28:52-52 on mauve
+28:53-57 ink on mauve bold
+28:58-58 on mauve
 28:115-115 red
 28:116-118 on #1c1c2b
 28:119-119 #694459 on #1c1c2b
@@ -334,7 +334,11 @@
 30:49-49 on surface
 30:50-50 yellow on surface bold
 30:51-56 on surface
-30:57-75 on panel
+30:57-57 on panel
+30:58-58 on surface
+30:59-59 yellow on surface bold
+30:60-65 on surface
+30:66-75 on panel
 30:76-76 dim on panel
 30:77-77 on panel
 30:78-78 dim on panel

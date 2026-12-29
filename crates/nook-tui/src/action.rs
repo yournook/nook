@@ -156,6 +156,23 @@ impl Action {
         self == Self::Resume && self.is_possible(overview) && !Self::Retry.is_possible(overview)
     }
 
+    /// Whether it is done less often for the task, so that it has only a small button.
+    pub(crate) fn is_small(self, overview: &Task) -> bool {
+        matches!(
+            self,
+            Self::Change | Self::Prompt | Self::NoResume | Self::Recheck | Self::Close | Self::Drop
+        ) || self.is_beside_a_decision(overview)
+    }
+
+    /// Whether the core names it among [what helps](nook_core::cause::ActionKind), so that it has
+    /// a reason if it does not.
+    pub(crate) fn is_known_to_the_core(self) -> bool {
+        !matches!(
+            self,
+            Self::Stop | Self::Prompt | Self::NoResume | Self::Merge | Self::Close
+        )
+    }
+
     /// What `key` does to the task `overview`, or would do if the task allowed it. The checks
     /// on GitHub and the gates run again with the same key. If the branch has new commits, that is
     /// about them. Otherwise the gates of a task that passed never run again, so it says what there

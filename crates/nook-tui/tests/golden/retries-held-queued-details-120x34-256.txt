@@ -28,7 +28,7 @@
     ┃╰────────────────────────────────────────────╯ ╰─────────────────────────────────────────────────────────────╯┃   │
     ┃  T Retry                                                                                                     ┃   │
     ┃                                                                                                              ┃t  │
-    ┃  space keys   q close   C change   E add   D drop                     j k move  ctrl+d ctrl+u scroll  / find ┃   │
+    ┃  space keys   q close   C change   E add   o task   D drop            j k move  ctrl+d ctrl+u scroll  / find ┃   │
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
   + add a project    │
   space keys   enter open   C change   T retry   E add   D drop   n new   o task
@@ -304,7 +304,11 @@
 30:48-48 on 237
 30:49-49 223 on 237 bold
 30:50-55 on 237
-30:56-75 on 234
+30:56-56 on 234
+30:57-57 on 237
+30:58-58 223 on 237 bold
+30:59-64 on 237
+30:65-75 on 234
 30:76-76 103 on 234
 30:77-77 on 234
 30:78-78 103 on 234

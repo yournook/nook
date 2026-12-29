@@ -19,7 +19,7 @@ a.kmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmk.a
 a.kmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmk.a
 a.kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk.a
 a..........................................................a
-a..oooooooooooo.aaaaaaaaa.ppppppppp.qqqqqqqq.rrrrrrrrrrrr..a
+a..oooooooooooo.aaaaaaaaa.dddddddddd.ppppppppp.qqqqqqqq....a
 a..........................................................a
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 
@@ -56,6 +56,4 @@ o click: menu Some(0)
 p click: form Some(Act(Merge, TaskId(12))); asks for ["MergePlan"]
   wheel: 
 q click: bottom Message("Starting a conversation about task 12."); asks for ["Talk"]
-  wheel: 
-r click: form Some(Act(Close, TaskId(12)))
   wheel: 

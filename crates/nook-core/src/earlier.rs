@@ -130,12 +130,13 @@ impl Task {
     }
 
     /// Whether an update can bring something in. After a squash only git can tell, so the
-    /// merge of an earlier task is enough as long as there is no pull request. A conflict with the
-    /// base branch comes first.
+    /// merge of an earlier task is enough as long as there is no pull request, or if Nook could not
+    /// bring it in. A conflict with the base branch comes first.
     #[must_use]
     pub fn may_need_update(&self) -> bool {
         let is_merged = self.earlier.iter().any(Earlier::is_merged);
-        let has_news = self.is_behind() || is_merged && self.pull_request.is_none();
+        let is_left = self.pull_request.is_none() || self.needs_update();
+        let has_news = self.is_behind() || is_merged && is_left;
         has_news && self.base_conflict().is_none()
     }
 

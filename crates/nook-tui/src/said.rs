@@ -36,10 +36,11 @@ impl App {
 
     /// Sets the time of the screen, and takes the message away if its time is over. What
     /// waited is said then. A group that was shown by its number is open once no digit goes on
-    /// with that number.
+    /// with that number, and settings that were wrong are asked about again.
     pub(crate) fn set_clock(&mut self, now: SystemTime) {
         self.clock = now;
         self.look_at_the_board();
+        self.ask_about_settings_again();
         if self.message_goes_in() == Some(Duration::ZERO) {
             self.bottom = Bottom::Keys;
             self.say_what_waited();

@@ -1,11 +1,13 @@
  nook app  ? help                                                           4 need you  4/4 running  1 queued  1 closed
                      │
   Pr┏━ 1 of 4  Task number 21 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 21 · 10m ━ ? ━ ✕ ━┓ 1
-    ┃ ? agent ─ · gates ─ · you ─ · PR                                                           i goes on talking ┃──
+    ┃ ? agent ─ · gates ─ · you ─ · PR                                i shows the agent, so that you can answer it ┃──
 ▌ 1 ┃ ? waits for you  quiet 4m                                                                     tab next task  ┃ ─╮
-▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ what was asked ────────────────────────────────────────────╮┃  │
-    ┃│ asked                                      │ │ Task number 21                                              │┃  │
-    ┃│ ▸ Task number 21                    claude │ │ with a second line                                          │┃──╯
+▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ the agent waits for your answer ───────────────────────────╮┃  │
+    ┃│ asked                                      │ │ the agent waits for your answer                             │┃  │
+    ┃│   Task number 21                    claude │ │                                                             │┃──╯
+    ┃│ look at  ━━  1 of 1                        │ │                                                             │┃
+    ┃│ ▸ the agent waits for your answer          │ │                                                             │┃
     ┃│ logs                                       │ │                                                             │┃
     ┃│   setup                                    │ │                                                             │┃
     ┃│   agent                                    │ │                                                             │┃
@@ -22,13 +24,11 @@
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
-    ┃│                                            │ │                                                             │┃
-    ┃│                                            │ │                                                             │┃
-    ┃│                                            │ │                                                             │┃───╮
-    ┃╰────────────────────────────────────────────╯ ╰─────────────────────────────────────────────────────────────╯┃   │
-    ┃  i Go on talking   s Stop                                                                                    ┃   │
+    ┃╰────────────────────────────────────────────╯ ╰─ all looked at  then  i go on talking ──────────────────────╯┃───╮
+    ┃  then  i Go on talking   or   s Stop                                                                         ┃   │
+    ┃                                                                                                              ┃   │
     ┃                                                                                                              ┃t  │
-    ┃  space keys   q close   tab next                                      j k move  ctrl+d ctrl+u scroll  / find ┃   │
+    ┃  space keys   q close   tab next   o task                           j k reason  ctrl+d ctrl+u scroll  / find ┃   │
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
   + add a project    │
   space keys   enter open   i go on talking   s stop   n new   o task
@@ -100,10 +100,16 @@
 3:32-32 line
 3:34-34 dim
 3:36-37 dim
-3:97-97 dim
-3:99-102 dim
-3:104-105 dim
-3:107-113 dim
+3:70-70 dim
+3:72-76 dim
+3:78-80 dim
+3:82-87 dim
+3:89-90 dim
+3:92-95 dim
+3:97-99 dim
+3:101-103 dim
+3:105-110 dim
+3:112-113 dim
 3:115-115 yellow
 3:116-117 #4e6356
 4:0-0 hover on #252536
@@ -133,10 +139,13 @@
 5:8-11 yellow bold
 5:13-50 yellow
 5:52-53 line
-5:55-58 blue bold
-5:60-62 blue bold
-5:64-68 blue bold
-5:70-114 line
+5:55-57 blue bold
+5:59-63 blue bold
+5:65-69 blue bold
+5:71-73 blue bold
+5:75-78 blue bold
+5:80-85 blue bold
+5:87-114 line
 5:115-115 yellow
 5:118-118 #323345
 6:4-5 yellow
@@ -147,34 +156,45 @@
 6:115-115 yellow
 6:118-118 #323345
 7:4-5 yellow
-7:6-6 on surface
-7:7-7 blue on surface
-7:8-8 on surface
-7:9-12 on surface bold
-7:13-13 on surface
-7:14-19 on surface bold
-7:20-20 on surface
-7:21-22 on surface bold
-7:23-42 on surface
-7:43-48 dim on surface
-7:49-49 on surface
+7:43-48 dim
 7:50-50 yellow
 7:52-52 line
 7:114-114 line
 7:115-115 yellow
 7:116-118 #323345
 8:4-5 yellow
-8:7-10 blue bold
+8:7-10 yellow bold
+8:12-13 yellow bold
+8:16-17 yellow
+8:20-20 dim
+8:22-23 dim
+8:25-25 dim
 8:50-50 yellow
 8:52-52 line
 8:114-114 line
 8:115-115 yellow
 9:4-5 yellow
+9:6-6 on surface
+9:7-7 yellow on surface
+9:8-8 on surface
+9:9-11 yellow on surface bold
+9:12-12 on surface
+9:13-17 yellow on surface bold
+9:18-18 on surface
+9:19-23 yellow on surface bold
+9:24-24 on surface
+9:25-27 yellow on surface bold
+9:28-28 on surface
+9:29-32 yellow on surface bold
+9:33-33 on surface
+9:34-39 yellow on surface bold
+9:40-49 on surface
 9:50-50 yellow
 9:52-52 line
 9:114-114 line
 9:115-115 yellow
 10:4-5 yellow
+10:7-10 blue bold
 10:50-50 yellow
 10:52-52 line
 10:114-114 line
@@ -254,32 +274,35 @@
 25:52-52 line
 25:114-114 line
 25:115-115 yellow
-26:4-5 yellow
-26:50-50 yellow
-26:52-52 line
-26:114-114 line
+26:4-50 yellow
+26:52-53 line
+26:55-57 dim
+26:59-64 dim
+26:66-67 dim
+26:70-73 bold
+26:76-76 yellow bold
+26:92-114 line
 26:115-115 yellow
 26:116-119 #6b635b on #1c1c2b
-27:4-50 yellow
-27:52-114 line
+27:4-4 yellow
+27:7-10 bold
+27:12-12 on mauve
+27:13-13 ink on mauve bold
+27:14-14 on mauve
+27:15-16 ink on mauve bold
+27:17-17 on mauve
+27:18-19 ink on mauve bold
+27:20-20 on mauve
+27:21-27 ink on mauve bold
+27:28-28 on mauve
+27:31-32 dim
+27:35-35 on surface
+27:36-36 yellow on surface bold
+27:37-42 on surface
 27:115-115 yellow
 27:116-118 on #1c1c2b
 27:119-119 #6b635b on #1c1c2b
 28:4-4 yellow
-28:6-6 on mauve
-28:7-7 ink on mauve bold
-28:8-8 on mauve
-28:9-10 ink on mauve bold
-28:11-11 on mauve
-28:12-13 ink on mauve bold
-28:14-14 on mauve
-28:15-21 ink on mauve bold
-28:22-22 on mauve
-28:24-24 on red
-28:25-25 ink on red bold
-28:26-26 on red
-28:27-30 ink on red bold
-28:31-31 on red
 28:115-115 yellow
 28:116-118 on #1c1c2b
 28:119-119 #6b635b on #1c1c2b
@@ -301,12 +324,16 @@
 30:29-29 on surface
 30:30-32 yellow on surface bold
 30:33-38 on surface
-30:39-75 on panel
+30:39-39 on panel
+30:40-40 on surface
+30:41-41 yellow on surface bold
+30:42-47 on surface
+30:48-73 on panel
+30:74-74 dim on panel
+30:75-75 on panel
 30:76-76 dim on panel
 30:77-77 on panel
-30:78-78 dim on panel
-30:79-79 on panel
-30:80-83 dim on panel
+30:78-83 dim on panel
 30:84-85 on panel
 30:86-91 dim on panel
 30:92-92 on panel

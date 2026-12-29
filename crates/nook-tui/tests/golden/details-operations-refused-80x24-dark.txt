@@ -1,16 +1,16 @@
  nook app  ? help                                       1 need you  0/4 running
  ┏━ 1 of 1  Task number 11 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 11 · 5m ━ ? ━ ✕ ━┓
- ┃ ! agent ─ · gates ─ ? you ─ · PR           resume, retry, and talk go back ┃
+ ┃ ! agent ─ · gates ─ ? you ─ · PR                                           ┃
  ┃ ! stopped  agent: exit code 1                                              ┃
  ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
- ┃│ asked                                                                    │┃
  ┃│   Fix it                                                          claude │┃
- ┃│ why it stopped                                                           │┃
- ┃│   agent: exit code 1                                                     │┃
+ ┃│ look at  ━━  1 of 1                                                      │┃
+ ┃│ ○ Nook does not know for sure what stopped it  agent: exit code 1        │┃
+ ┃│   log of agent                                                           │┃
  ┃│ what the agent did  3 refused, 69 others                                 │┃
  ┃│ ▸ ✗ command  git push origin HEAD                                  run 2 │┃
  ┃│   the rule "git push" of Nook forbids `git push origin HEAD`. It leaves… │┃
- ┃╰─────────────────────────────────────────────────────────────── ↓ 9 more ─╯┃
+ ┃╰────────────────────────────────────────────────────────── ↑ 1  ↓ 9 more ─╯┃
  ┃╭─ refused by Nook  run 2 ─────────────────────────────────────────────────╮┃
  ┃│ command  git push origin HEAD                                            │┃
  ┃│                                                                          │┃
@@ -19,7 +19,7 @@
  ┃│                                                                          │┃
  ┃╰─────────────────────────────────────────────────────────────── 1-4 of 5 ─╯┃
  ┃                                                                            ┃
- ┃  space keys   q close   i talk   t resume   T retry   c recheck   D drop   ┃
+ ┃  space keys   q close   i talk   t resume   T retry   c recheck   o task   ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   space keys   enter open   i talk   t resume   T retry   c recheck   D drop
 --- styles
@@ -80,12 +80,6 @@
 2:29-29 line
 2:31-31 dim
 2:33-34 dim
-2:46-52 dim
-2:54-59 dim
-2:61-63 dim
-2:65-68 dim
-2:70-71 dim
-2:73-76 dim
 2:78-78 red
 2:79-79 on #252536
 3:1-1 red
@@ -99,15 +93,31 @@
 4:5-8 red bold
 4:10-78 red
 5:1-2 red
-5:4-8 blue bold
+5:70-75 dim
 5:77-78 red
 6:1-2 red
-6:70-75 dim
+6:4-7 yellow bold
+6:9-10 yellow bold
+6:13-14 yellow
+6:17-17 dim
+6:19-20 dim
+6:22-22 dim
 6:77-78 red
 7:1-2 red
-7:4-6 red bold
-7:8-9 red bold
-7:11-17 red bold
+7:4-4 dim
+7:6-9 yellow bold
+7:11-14 yellow bold
+7:16-18 yellow bold
+7:20-23 yellow bold
+7:25-27 yellow bold
+7:29-32 yellow bold
+7:34-37 yellow bold
+7:39-45 yellow bold
+7:47-48 yellow bold
+7:51-56 dim
+7:58-61 dim
+7:63-66 dim
+7:68-68 dim
 7:77-78 red
 8:1-2 red
 8:77-78 red
@@ -145,7 +155,9 @@
 11:1-2 red
 11:3-76 on surface
 11:77-78 red
-12:1-65 red
+12:1-60 red
+12:62-62 dim
+12:64-64 dim
 12:67-67 dim
 12:69-69 dim
 12:71-74 dim

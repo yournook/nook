@@ -19,7 +19,7 @@
  ┃│ https://github.com/yournook/app/pull/40                                  │┃
  ┃╰─────────────────────────────────────────────────────────────── 1-5 of 6 ─╯┃
  ┃                                                                            ┃
- ┃  space keys   q close   i talk   m no merge   X close PR   D drop          ┃
+ ┃  space keys   q close   tab next   i talk   m no merge   X close PR        ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   space keys   enter open   i talk   X close PR   D drop   t resume   n new
 --- styles
@@ -150,12 +150,12 @@
 21:1-1 bold
 21:4-8 bold
 21:17-17 bold
-21:27-27 bold
-21:36-36 dim
-21:38-39 dim
-21:41-45 dim
-21:49-49 bold
-21:62-62 bold
+21:27-29 bold
+21:38-38 bold
+21:47-47 dim
+21:49-50 dim
+21:52-56 dim
+21:60-60 bold
 21:78-78 bold
 22:1-78 bold
 23:2-6 dim

@@ -8,6 +8,7 @@ use nook_client::clock::Now;
 use nook_client::text::{
     MADE_ADVICE, NOT_FOUND, WAITS_FOR_YOU, left_command, made_rule, one_line, quiet,
 };
+use nook_core::cause::{CauseKind, Place};
 use nook_core::commits::TaskCommit;
 use nook_core::config::OnFail;
 use nook_core::event::{
@@ -28,31 +29,34 @@ use nook_core::pull_request::{
 use nook_core::status::{
     CheckReport, LeftRunning, StepLog, TaskDetails, UnfinishedCheck, UnfinishedState,
 };
-use nook_core::task::{NotClosed, Task, TaskId, TaskState};
+use nook_core::task::{Task, TaskId, TaskState};
 
 use crate::asked;
 use crate::by_hand::{NEXT, note};
 use crate::card::{Standing, closed_in_queue, has_other_commits, reason, waits_on_pull_request};
 use crate::dialog::silence;
 use crate::doc::{Breaks, Doc, Kind, LineKind, Pager};
+use crate::machine::Machine;
 use crate::motion::Mark;
 use crate::number::Numbered;
 use crate::patch::counts_of;
 use crate::reader::{Piece, Reading, Results, Source, Wanted};
 use crate::rerun_ci;
 use crate::retry_stop::{HELD, WHAT_TO_DO, is_held};
-use crate::talk::can_start;
 use crate::text::{fit, fit_end, fold, width};
 use crate::theme::Hue;
+use crate::then::Then;
 
 mod by_hand;
 mod closing;
 mod conflicts;
 pub(crate) mod disk;
 mod history;
+mod look_at;
 pub(crate) mod operations;
 mod relations;
 
+pub(crate) use look_at::{LOOK_AT, Reason};
 pub(crate) use relations::LeadsTo;
 
 /// What a thing means, which decides its color.
@@ -77,11 +81,20 @@ impl Tone {
     }
 }
 
-/// The signals that the user has looked at, each with the task, the run, and the
+/// The reasons that the user has seen, each with the task, the run, and the
 /// commit that it was found in.
 pub(crate) type Looked = BTreeSet<LookedAt>;
 
-type LookedAt = (TaskId, u32, Option<String>, Signal);
+type LookedAt = (TaskId, u32, Option<String>, Reason);
+
+/// What the details say that is not in the results.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(crate) struct Told {
+    /// Whether they say the account of each run, because there is more than one.
+    pub(crate) names_accounts: bool,
+    /// Where the task is, for its paths and commands.
+    pub(crate) machine: Machine,
+}
 
 /// The section with the logs of the steps that are no gates.
 const LOGS: &str = "logs";
@@ -96,6 +109,14 @@ enum ItemId {
     /// Why the issue on GitHub does not have the state of the task.
     IssueNotWritten,
     Signal(Signal),
+    /// Another cause of which the task needs the user, by its place among those of its kind.
+    Cause(CauseKind, usize),
+    /// All that was recorded about such a cause.
+    Whole(CauseKind, usize),
+    /// What the user does without a key, by its place among that.
+    Yourself(usize),
+    /// Where more can be seen about a cause.
+    Place(Place),
     Reason,
     RiskRule(usize),
     PullRequest,
@@ -163,6 +184,10 @@ pub(crate) struct Item {
     id: ItemId,
     pub(crate) mark: Option<(Mark, Tone)>,
     pub(crate) text: String,
+    /// What is said after the text, as far as there is room.
+    pub(crate) beside: String,
+    /// Why the task needs or needed the user, if it is about that.
+    pub(crate) reason: Option<Reason>,
     /// Whether its text is dim, because it is a gate that has not run and does not wait.
     pub(crate) is_dim: bool,
     /// What is at the right end of the line.
@@ -182,6 +207,8 @@ pub(crate) struct Item {
     pub(crate) unreachable: Option<PullRequestUnreachable>,
     /// The pull request or the issue whose number it shows.
     pub(crate) number: Option<Numbered>,
+    /// The page on GitHub that it opens, because it cannot be shown.
+    page: Option<String>,
     show: Show,
     /// Whether the text is a log that still grows.
     grows: bool,
@@ -204,12 +231,12 @@ fn doc_of(show: &Show) -> Option<Doc> {
 
 /// Whether the user has looked at `signal` of the task.
 pub(crate) fn was_looked_at(details: &TaskDetails, signal: &Signal, looked: &Looked) -> bool {
-    looked.contains(&looked_key(details, signal))
+    looked.contains(&looked_key(details, &Reason::Signal(signal.clone())))
 }
 
-fn looked_key(details: &TaskDetails, signal: &Signal) -> LookedAt {
+fn looked_key(details: &TaskDetails, reason: &Reason) -> LookedAt {
     let commit = details.commit.clone();
-    (details.task.id, details.runs, commit, signal.clone())
+    (details.task.id, details.runs, commit, reason.clone())
 }
 
 /// What a signal is about, in the fewest words.
@@ -277,6 +304,9 @@ impl Item {
         Self {
             id,
             mark: None,
+            beside: String::new(),
+            reason: None,
+            page: None,
             is_dim: false,
             right: String::new(),
             runs_since: None,
@@ -322,9 +352,11 @@ impl Item {
         matches!(self.show, Show::Read(Source::Operations { .. }))
     }
 
-    /// Whether it is an operation that Nook refused, and is about the reason.
-    pub(crate) fn is_refused(&self) -> bool {
-        matches!(self.id, ItemId::Refused(..))
+    /// Whether what it is about is a sentence, whose beginning matters most: why Nook refused an
+    /// operation, or why the task needs the user.
+    pub(crate) fn is_about_a_sentence(&self) -> bool {
+        let is_text = matches!(self.show, Show::Text(_));
+        matches!(self.id, ItemId::Refused(..)) || is_text && matches!(self.id, ItemId::Cause(..))
     }
 
     pub(crate) fn grows(&self) -> bool {
@@ -392,19 +424,19 @@ pub(crate) struct Details {
     pub(crate) search: Option<String>,
     /// The details from which these were opened, to go back to.
     before: Option<Box<Details>>,
-    /// Whether they say the account of each run, because there is more than one.
-    names_accounts: bool,
+    told: Told,
 }
 
 impl Details {
     pub(crate) fn new(reading: Reading) -> Self {
+        let told = Told::default();
         Self {
             task: reading.task,
             sections: reading
                 .results
                 .as_ref()
-                .map_or_else(Vec::new, |it| sections(it, false)),
-            names_accounts: false,
+                .map_or_else(Vec::new, |it| sections(it, &told)),
+            told,
             reading,
             chosen: None,
             pane: Pane::List,
@@ -415,16 +447,19 @@ impl Details {
         }
     }
 
-    /// What is said above the text of the chosen item: what it says itself, or that GitHub
+    /// What is said above the text of the chosen item: what it says itself, and that GitHub
     /// does not answer, or that the history is old.
     pub(crate) fn note(&self, now: SystemTime) -> String {
-        let item = self.current();
-        let note = item.and_then(|item| {
+        let mut said = Vec::new();
+        if let Some(item) = self.current() {
             let silent = item.unreachable.as_ref();
-            let silent = silent.map(|unreachable| silence(unreachable, now));
-            item.note.clone().or(silent)
-        });
-        note.or_else(|| self.is_old_history()).unwrap_or_default()
+            said.extend(item.note.clone());
+            said.extend(silent.map(|unreachable| silence(unreachable, now)));
+        }
+        if said.is_empty() {
+            said.extend(self.is_old_history());
+        }
+        said.join(" · ")
     }
 
     /// The issue that the task is from, once the results were read.
@@ -455,23 +490,44 @@ impl Details {
     pub(crate) fn take_count(&mut self, run: u32, count: (usize, bool)) {
         if let Some(results) = &mut self.reading.results {
             operations::count(&mut results.details, run, count);
-            self.sections = sections(results, self.names_accounts);
+            self.sections = sections(results, &self.told);
         }
     }
 
-    /// Says the account of each run or not, from now on.
-    pub(crate) fn name_accounts(&mut self, are_named: bool) {
-        if self.names_accounts != are_named {
-            self.names_accounts = are_named;
+    /// Takes in what is known besides the results.
+    pub(crate) fn tell(&mut self, told: Told) {
+        if self.told != told {
+            self.told = told;
             if let Some(results) = &self.reading.results {
-                self.sections = sections(results, are_named);
+                self.sections = sections(results, &self.told);
             }
         }
     }
 
+    /// Takes in what was read. If the chosen reason is gone, the next one after it is chosen, or
+    /// else the pull request that it was about, in whose text the user stays where they were.
     pub(crate) fn take_results(&mut self, revision: u64, results: Result<Box<Results>, String>) {
         if let Ok(results) = &results {
-            self.sections = sections(results, self.names_accounts);
+            let after = self.reasons_after();
+            let before = self
+                .current()
+                .map(|item| (item.id.clone(), item.number.clone()));
+            self.sections = sections(results, &self.told);
+            let is_here = |id: &ItemId| self.items().any(|item| item.id == *id);
+            if let Some((gone, number)) = before.filter(|(id, _)| !is_here(id)) {
+                let next = after.into_iter().find(is_here);
+                let is_same = |item: &&Item| number.is_some() && item.number == number;
+                let same = self.items().find(is_same).map(|item| item.id.clone());
+                if let (Some(same), Some(text)) = (&same, &mut self.text)
+                    && text.item == gone
+                {
+                    text.item = same.clone();
+                }
+                // Without a choice of the user, the first thing to look at stays chosen.
+                if self.chosen.is_some() {
+                    self.chosen = next.or(same).or(self.chosen.take());
+                }
+            }
         }
         self.reading.take(revision, results);
     }
@@ -593,15 +649,11 @@ impl Details {
                     && check.result.on_fail == OnFail::Fail
             })
         };
-        let needs_nothing = details.pull_request_problems().is_empty();
         let fixed = fixed(self.reading.results.as_ref()?);
         let is_of_fix = |hash: &str| fixed.iter().any(|commit| commit.hash == hash);
         let is_first = |item: &Item| match (details.task.state, &item.id) {
-            (TaskState::Passed, ItemId::Commit(hash)) => needs_nothing && is_of_fix(hash),
-            (TaskState::NeedsReview, ItemId::Signal(_))
-            | (TaskState::Passed, ItemId::PullRequest)
-            | (TaskState::Failed, ItemId::Decision)
-            | (TaskState::Passed | TaskState::Error, ItemId::Reason) => true,
+            (TaskState::Passed, ItemId::Commit(hash)) => is_of_fix(hash),
+            (TaskState::Passed, ItemId::PullRequest) | (TaskState::Error, ItemId::Reason) => true,
             (TaskState::Failed, ItemId::Step(_, step)) => failed_the_task(step),
             // What the agent prints says more than what it did.
             (_, ItemId::Operations(_)) => false,
@@ -615,7 +667,8 @@ impl Details {
             ) => item.grows,
             _ => false,
         };
-        let found = self.items().position(is_first);
+        let found = self.first_reason();
+        let found = found.or_else(|| self.items().position(is_first));
         found.or_else(|| (!self.sections.is_empty()).then_some(0))
     }
 
@@ -736,32 +789,33 @@ impl Details {
             .is_some_and(|pager| pager.find(&needle, forward))
     }
 
-    /// Notes that the chosen signal was looked at, if what it is about is shown.
+    /// What is remembered of `item` once the user has seen it, if it is a reason.
+    fn seen_as(&self, item: &Item) -> Option<LookedAt> {
+        let results = self.reading.results.as_ref()?;
+        Some(looked_key(&results.details, item.reason.as_ref()?))
+    }
+
+    /// Notes that the chosen reason was seen, if what it is about is shown.
     pub(crate) fn note_looked(&self, looked: &mut Looked) {
-        if matches!(self.text(), Some(TextState::Ready(_)))
-            && let Some(signal) = self.current().and_then(Item::signal)
-        {
-            looked.extend(
-                self.reading
-                    .results
-                    .as_ref()
-                    .map(|results| looked_key(&results.details, signal)),
-            );
+        if matches!(self.text(), Some(TextState::Ready(_))) {
+            looked.extend(self.current().and_then(|item| self.seen_as(item)));
         }
     }
 
-    pub(crate) fn was_looked_at(&self, signal: &Signal, looked: &Looked) -> bool {
-        self.reading
-            .results
-            .as_ref()
-            .is_some_and(|results| was_looked_at(&results.details, signal, looked))
+    pub(crate) fn was_looked_at(&self, item: &Item, looked: &Looked) -> bool {
+        self.seen_as(item).is_some_and(|key| looked.contains(&key))
     }
 
-    /// How many signals there are, and how many the user has not looked at.
+    /// How many reasons there are, and how many the user has not seen.
     pub(crate) fn signals(&self, looked: &Looked) -> (usize, usize) {
-        let signals = || self.items().filter_map(Item::signal);
-        let left = signals().filter(|signal| !self.was_looked_at(signal, looked));
-        (signals().count(), left.count())
+        let seen = self.seen(looked);
+        (seen.len(), seen.iter().filter(|seen| !**seen).count())
+    }
+
+    /// How many reasons an approval is about. Another cause stays after it.
+    pub(crate) fn to_approve(&self) -> usize {
+        let results = self.reading.results.as_ref();
+        results.map_or(0, |results| results.details.signals.len())
     }
 
     /// What the user decided, if it is known and still counts.
@@ -833,7 +887,10 @@ impl Status {
         let said: Vec<String> = said.chain(retries(overview)).chain(by_itself).collect();
         let (name, next) = name_and_next(overview);
         let is_put_off = found.filter(|_| overview.next_start().is_none());
-        let next = is_put_off.map_or(next, |_| NEXT.to_owned());
+        let next = match Then::of(details, overview, looked, false) {
+            Some(then) => then.next(),
+            None => is_put_off.map_or(next, |_| NEXT).to_owned(),
+        };
         Self {
             mark: Standing::of(overview).mark,
             name,
@@ -858,102 +915,64 @@ fn held_as_well(overview: &Task) -> Option<String> {
     is_so.then(|| HELD.to_owned())
 }
 
-/// How it is called where a task stands, and what comes next, in a few words.
-fn name_and_next(overview: &Task) -> (&'static str, String) {
-    let is_planned = overview.next_start().is_some();
+/// How it is called where a task stands, and what comes next, in a few words. What comes next for a
+/// task that needs the user is what [`Then`] says.
+fn name_and_next(overview: &Task) -> (&'static str, &'static str) {
     let again = if is_held(overview) {
         WHAT_TO_DO
-    } else if is_planned {
+    } else if overview.next_start().is_some() {
         "next: the agent, by itself"
-    } else if can_start(overview) {
-        "resume, retry, and talk go back"
     } else {
-        "retry runs the agent"
+        ""
     };
     let closed = closed_in_queue(overview);
-    let (name, next) = match overview.state {
-        _ if closed == Some(ClosedInQueue::Refused) => ("stuck", "D drops it"),
+    match overview.state {
+        _ if closed == Some(ClosedInQueue::Refused) => ("stuck", ""),
         TaskState::Waiting if closed.is_some() => {
             ("waiting", "next: the agent, or a rule drops it")
         }
         TaskState::Queued if closed.is_some() => ("queued", "next: the agent, or a rule drops it"),
-        TaskState::Waiting if overview.waits_for_not_planned() => {
-            ("stuck", "drop it, or unblock its issue on GitHub")
-        }
-        TaskState::Waiting if !overview.stuck_behind().is_empty() => {
-            ("stuck", "C frees it, D gives it up too")
-        }
-        TaskState::Waiting if overview.open_conflict().is_some() => {
-            ("stuck", "correct one of them, or free it with C")
-        }
+        TaskState::Waiting if overview.needs_person() => ("stuck", ""),
         TaskState::Waiting if is_held(overview) => ("waiting", WHAT_TO_DO),
         TaskState::Queued if is_held(overview) => ("queued", WHAT_TO_DO),
         TaskState::Waiting => ("waiting", "next: the agent, once they are done"),
         TaskState::Queued => ("queued", "next: the agent"),
-        TaskState::Running if overview.waits_for_user() => (WAITS_FOR_YOU, "i goes on talking"),
+        TaskState::Running if overview.waits_for_user() => (WAITS_FOR_YOU, ""),
         TaskState::Running if overview.interactive => ("talking with you", "next: the gates"),
         TaskState::Preparing | TaskState::Running => ("working", "next: the gates"),
         TaskState::Verifying if overview.waiting_check.is_some() => {
             ("the gates wait", "next: you, if anything is found")
         }
         TaskState::Verifying => ("the gates run", "next: you, if anything is found"),
-        TaskState::NeedsReview => ("undecided", "approve goes on, talk goes back"),
-        TaskState::Passed if waits_on_pull_request(overview) => {
-            return ("undecided", next_for_pull_request(overview));
-        }
-        TaskState::Passed => return ("ready", next_for_pull_request(overview)),
-        TaskState::Failed if overview.can_be_fixed() && !is_planned => {
-            ("failed", "fix and talk go back")
-        }
+        TaskState::NeedsReview => ("undecided", ""),
+        TaskState::Passed if waits_on_pull_request(overview) => ("undecided", ""),
+        TaskState::Passed => ("ready", next_of_ready(overview)),
         TaskState::Failed if overview.rejection().is_some() => ("rejected by you", again),
         TaskState::Failed => ("failed", again),
         TaskState::Error => ("stopped", again),
         TaskState::Cleaned => ("cleaned", ""),
         TaskState::Dropped => ("dropped", "resume and retry use its branch"),
         TaskState::Merged => ("merged", ""),
-    };
-    (name, next.to_owned())
+    }
 }
 
-fn next_for_pull_request(overview: &Task) -> String {
-    // It was merged. Until that is over, Nook can refuse another pull request, and often also a drop.
-    match overview.not_closed {
-        Some(NotClosed::ByMerge(_)) => return "Nook tries again, D drops it".to_owned(),
-        Some(_) => return "next: Nook tries again to close it".to_owned(),
-        None => {}
-    }
-    if overview.update_conflict.is_some() {
-        return "fix lets the agent merge the new changes".to_owned();
-    }
-    if overview.needs_update() {
-        return "U brings the new changes in".to_owned();
+/// What comes next for a task that is ready and does not need the user.
+fn next_of_ready(overview: &Task) -> &'static str {
+    // It was merged, and closing the task failed once.
+    if overview.not_closed.is_some() {
+        return "next: Nook tries again to close it";
     }
     if overview.about_earlier().is_some() {
-        return "next: a pull request, after the merge".to_owned();
+        return "next: a pull request, after the merge";
     }
-    let problems = overview.pull_request_problems();
     let can_push = overview.commit_to_push().is_ok();
-    match problems.first() {
-        Some(Problem::ChangesRequested(_)) => "fix gives the review to the agent".to_owned(),
-        Some(Problem::ChecksFailed(_)) => "fix gives the log to the agent".to_owned(),
-        Some(Problem::ChecksCutOff(..)) => rerun_ci::next(overview).to_owned(),
-        Some(Problem::Conflict(base)) => format!("fix lets the agent merge {base}"),
-        // Another pull request can take the place of one that is closed. After a
-        // merge, the task may have more to push.
-        Some(Problem::Closed) => "fix does it another way, D drops it".to_owned(),
-        Some(Problem::Merged) if can_push => "p opens another pull request, D drops it".to_owned(),
-        Some(Problem::Merged) => "D drops it".to_owned(),
-        None => match overview.pull_request {
-            _ if overview.push_failed.is_some() => "p tries again".to_owned(),
-            Some(_) if can_push => "next: a push to the pull request".to_owned(),
-            None if can_push => "next: a pull request".to_owned(),
-            Some(_) if overview.pull_request_to_merge().is_ok() => "m merges it".to_owned(),
-            Some(_) if has_other_commits(overview) => {
-                "O opens GitHub, to merge it there".to_owned()
-            }
-            Some(_) => "it cannot be merged yet".to_owned(),
-            None => String::new(),
-        },
+    match overview.pull_request {
+        Some(_) if can_push => "next: a push to the pull request",
+        None if can_push => "next: a pull request",
+        Some(_) if overview.pull_request_to_merge().is_ok() => "m merges it",
+        Some(_) if has_other_commits(overview) => "O opens GitHub, to merge it there",
+        Some(_) => "it cannot be merged yet",
+        None => "",
     }
 }
 
@@ -977,9 +996,17 @@ fn not_pushed(details: &TaskDetails) -> Option<Section> {
 }
 
 /// Everything there is to look at, in the order in which a person needs it.
-fn sections(results: &Results, names_accounts: bool) -> Vec<Section> {
+fn sections(results: &Results, told: &Told) -> Vec<Section> {
     let details = &results.details;
     let state = details.task.state;
+    let needs_you = details.task.needs_you.as_deref();
+    let look_at = needs_you.map(|needs_you| look_at::reasons(results, needs_you, told));
+    let is_a_cause = |kinds: &[CauseKind]| {
+        let mut causes = needs_you.iter().flat_map(|it| &it.causes);
+        causes.any(|cause| kinds.contains(&cause.kind))
+    };
+    let has_the_push = is_a_cause(&[CauseKind::PushFailed, CauseKind::UpdateFailed]);
+    let has_the_signals = needs_you.is_some_and(look_at::has_the_signals);
     let mut all = vec![section(
         if details.issue.is_some() {
             "asked  from GitHub"
@@ -987,29 +1014,26 @@ fn sections(results: &Results, names_accounts: bool) -> Vec<Section> {
             "asked"
         },
         Tone::Busy,
-        asked_items(details, names_accounts),
+        asked_items(details, told.names_accounts),
     )];
     all.extend(details.about_issue().as_deref().map(issue_now));
     all.extend({ details.issue_write_failed.as_deref() }.map(issue_not_written));
     // Everything below is about the commit from before.
     all.extend(by_hand::sections(details));
 
-    if !details.signals.is_empty() {
-        let title = if state == TaskState::NeedsReview {
-            "why it needs you"
-        } else {
-            "why it needed you"
-        };
+    let shown = { look_at.iter() }.flat_map(|section| section.items.iter());
+    let shown: Vec<Show> = shown.map(|item| item.show.clone()).collect();
+    all.extend(look_at);
+    all.extend(look_at::yourself(&details.task));
+    if !details.signals.is_empty() && !has_the_signals {
         let items = details.signals.iter().map(|found| signal(details, found));
-        all.push(section(title, Tone::Waits, items.collect()));
+        all.push(section("why it needed you", Tone::Waits, items.collect()));
     }
-    // A rejection is shown as the decision. It holds also if a resume could not go on after it,
-    // and then the reason is another one.
-    let is_decision = details.decision.as_ref().is_some_and(|decision| {
-        matches!(&decision.verdict, Verdict::Rejected { reason } if *reason == details.task.reason)
-    });
     let ended = match state {
-        TaskState::Failed | TaskState::Error if !is_decision => Some(("why it stopped", Tone::Bad)),
+        // It goes on by itself. Otherwise, why it stopped is what there is to look at.
+        TaskState::Failed | TaskState::Error if needs_you.is_none() => {
+            Some(("why it stopped", Tone::Bad))
+        }
         TaskState::Dropped => Some(("why it was dropped", Tone::Busy)),
         _ => None,
     };
@@ -1025,7 +1049,7 @@ fn sections(results: &Results, names_accounts: bool) -> Vec<Section> {
     if !notes.is_empty() {
         all.push(section("the agent left a note", Tone::Waits, notes));
     }
-    all.extend(not_pushed(details));
+    all.extend(not_pushed(details).filter(|_| !has_the_push));
     all.extend(closing::rules(details));
     all.extend(disk::kept(&details.kept_output));
     let fixed = fixed(results);
@@ -1039,12 +1063,9 @@ fn sections(results: &Results, names_accounts: bool) -> Vec<Section> {
         let title = format!("what the fix changed  {}", what.join(", "));
         all.push(section(&title, Tone::Good, commit_items(fixed, details)));
     }
-    all.extend(
-        details
-            .pull_request
-            .as_ref()
-            .map(|open| pull_request(results, open)),
-    );
+    let open = { details.pull_request.as_ref() }.map(|open| pull_request(results, open));
+    let is_shown = |section: &Section| section.items.iter().any(|it| shown.contains(&it.show));
+    all.extend(open.filter(|section| !is_shown(section)));
     all.extend(details.risk.as_ref().map(risk));
     let last = details.checked_run();
     all.extend(gates(results, last));
@@ -1603,6 +1624,7 @@ fn signal(details: &TaskDetails, signal: &Signal) -> Item {
             note: Some(above_note(note, issue)),
             number: number_of_note(details, issue),
             right: beside_note(issue, ""),
+            reason: Some(Reason::Signal(signal.clone())),
             ..Item::new(
                 ItemId::Signal(signal.clone()),
                 kind_of(signal),
@@ -1657,7 +1679,21 @@ fn signal(details: &TaskDetails, signal: &Signal) -> Item {
         }
     };
     let about = about_of(signal);
+    // What a note says is on the next line, and so is how many tests moved or refs changed, or what
+    // did in another repository.
+    let is_below = matches!(
+        signal.subject,
+        Some(
+            Subject::Note { .. }
+                | Subject::MovedTests { .. }
+                | Subject::Refs { .. }
+                | Subject::Repository(_)
+        )
+    );
+    let beside = (!is_below).then_some(&signal.detail);
     Item {
+        beside: beside.cloned().unwrap_or_default(),
+        reason: Some(Reason::Signal(signal.clone())),
         note: (show != Show::Text(signal.detail.clone()))
             .then(|| format!("{}: {}", kind_of(signal), signal.detail)),
         title,

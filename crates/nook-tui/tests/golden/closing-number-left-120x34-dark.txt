@@ -1,19 +1,19 @@
  nook app  ? help                                                                               1 need you  0/4 running
                      │
   Pr┏━ 1 of 1  Delete accounts never confirmed ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 12 · 1m ━ ? ━ ✕ ━┓ 0
-    ┃ ✓ agent ─ ✓ gates ─ - you ─ ? PR                                         fix does it another way, D drops it ┃──
+    ┃ ✓ agent ─ ✓ gates ─ - you ─ ? PR                                          f lets the agent do it another way ┃──
 ▌ 1 ┃ ? undecided  PR #40 was closed without a merge                                                               ┃
 ▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ pull request #40 ──────────────────────────────────────────╮┃
-    ┃│ asked  from GitHub                         │ │ Task number 12                                              │┃
+    ┃│ asked  from GitHub                         │ │ the pull request was closed without a merge                 │┃
     ┃│   #47 Delete ac╭─ pull request #40 ─────────────────────────────────────────────────── ✕ ─╮                │┃
-    ┃│ rules about the│ Task number 12                                                           │                │┃
-    ┃│   not dropped: │ closed, nook/12 into main                                                │                │┃
-    ┃│ pull request  c│ closes issue #47                                                         │                │┃
-    ┃│ ▸ #40 Task numb│                                                                          │tfix"           │┃
-    ┃│ logs           │ Nook drops the task by itself if                                         │s not planned   │┃
-    ┃│   setup        │   the pull request gets the label "nook: wontfix"                        │                │┃
-    ┃│   agent        │   or somebody with rights closes its issue as not planned                │                │┃
-    ┃│                │                                                                          │                │┃
+    ┃│ look at  ━━  1 │ Task number 12                                                           │                │┃
+    ┃│ ▸ the pull requ│ closed, nook/12 into main                                                │                │┃
+    ┃│   pull request │ closes issue #47                                                         │                │┃
+    ┃│ rules about the│                                                                          │                │┃
+    ┃│   not dropped: │ Nook drops the task by itself if                                         │tfix"           │┃
+    ┃│ logs           │   the pull request gets the label "nook: wontfix"                        │s not planned   │┃
+    ┃│   setup        │   or somebody with rights closes its issue as not planned                │                │┃
+    ┃│   agent        │                                                                          │                │┃
     ┃│                │ not dropped: PR #40 was closed, and issue #47 was closed as not planned  │                │┃
     ┃│                │ by mika, but mika wrote the issue and has no rights in the repository    │                │┃
     ┃│                │                                                                          │                │┃
@@ -24,11 +24,11 @@
     ┃│                │                                                                          │                │┃
     ┃│                │  enter open on GitHub   esc close                                        │                │┃
     ┃│                ╰──────────────────────────────────────────────────────────────────────────╯                │┃
-    ┃│                                            │ │                                                             │┃───╮
-    ┃╰────────────────────────────────────────────╯ ╰─────────────────────────────────────────────────────────────╯┃   │
-    ┃  f Fix   p Open a pull request   i Talk to the agent   O Open on GitHub                                      ┃   │
+    ┃╰────────────────────────────────────────────╯ ╰─ all looked at  then  f fix ────────────────────────────────╯┃───╮
+    ┃  then  f Fix   or   i Talk to the agent    p Open a pull request    O Open on GitHub                         ┃   │
+    ┃                                                                                                              ┃   │
     ┃                                                                                                              ┃t  │
-    ┃  space keys   q close   D drop   t resume                             j k move  ctrl+d ctrl+u scroll  / find ┃   │
+    ┃  space keys   q close   o task   D drop                             j k reason  ctrl+d ctrl+u scroll  / find ┃   │
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
   + add a project    │
   space keys   enter open   f fix   p pull request   i talk   D drop   t resume   n new   o task
@@ -93,14 +93,14 @@
 3:32-32 line
 3:34-34 yellow bold
 3:36-37 yellow bold
-3:79-81 dim
-3:83-86 dim
-3:88-89 dim
-3:91-97 dim
-3:99-102 dim
-3:104-104 dim
-3:106-110 dim
-3:112-113 dim
+3:80-80 dim
+3:82-85 dim
+3:87-89 dim
+3:91-95 dim
+3:97-98 dim
+3:100-101 dim
+3:103-109 dim
+3:111-113 dim
 3:115-115 yellow
 3:116-117 #4e6356
 4:0-0 hover on #252536
@@ -136,6 +136,23 @@
 6:19-24 blue bold
 6:50-50 yellow
 6:52-52 line
+6:53-53 on note
+6:54-56 yellow on note bold
+6:57-57 on note
+6:58-61 yellow on note bold
+6:62-62 on note
+6:63-69 yellow on note bold
+6:70-70 on note
+6:71-73 yellow on note bold
+6:74-74 on note
+6:75-80 yellow on note bold
+6:81-81 on note
+6:82-88 yellow on note bold
+6:89-89 on note
+6:90-90 yellow on note bold
+6:91-91 on note
+6:92-96 yellow on note bold
+6:97-113 on note
 6:114-114 line
 6:115-115 yellow
 7:4-5 yellow
@@ -156,15 +173,24 @@
 7:114-114 line
 7:115-115 yellow
 8:4-5 yellow
-8:7-11 yellow bold
-8:13-17 yellow bold
-8:19-21 yellow bold
+8:7-10 yellow bold
+8:12-13 yellow bold
+8:16-17 yellow
+8:20-20 dim
 8:22-22 blue on panel
 8:23-96 on panel
 8:97-97 blue on panel
 8:114-114 line
 8:115-115 yellow
 9:4-5 yellow
+9:6-6 on surface
+9:7-7 yellow on surface
+9:8-8 on surface
+9:9-11 yellow on surface bold
+9:12-12 on surface
+9:13-16 yellow on surface bold
+9:17-17 on surface
+9:18-21 yellow on surface bold
 9:22-22 blue on panel
 9:23-23 on panel
 9:24-30 yellow on panel
@@ -179,9 +205,7 @@
 9:114-114 line
 9:115-115 yellow
 10:4-5 yellow
-10:7-10 blue bold
-10:12-18 blue bold
-10:21-21 blue bold
+10:6-21 on surface
 10:22-22 blue on panel
 10:23-30 on panel
 10:31-35 on panel underlined
@@ -192,27 +216,22 @@
 10:114-114 line
 10:115-115 yellow
 11:4-5 yellow
-11:6-6 on surface
-11:7-7 blue on surface
-11:8-8 on surface
-11:9-11 on surface bold | underlined
-11:12-12 on surface
-11:13-16 on surface bold
-11:17-17 on surface
-11:18-21 on surface bold
+11:7-11 yellow bold
+11:13-17 yellow bold
+11:19-21 yellow bold
 11:22-22 blue on panel
 11:23-96 on panel
 11:97-97 blue on panel
 11:114-114 line
 11:115-115 yellow
 12:4-5 yellow
-12:7-10 blue bold
 12:22-22 blue on panel
 12:23-96 on panel
 12:97-97 blue on panel
 12:114-114 line
 12:115-115 yellow
 13:4-5 yellow
+13:7-10 blue bold
 13:22-22 blue on panel
 13:23-96 on panel
 13:97-97 blue on panel
@@ -360,54 +379,37 @@
 25:22-97 blue on panel
 25:114-114 line
 25:115-115 yellow
-26:4-5 yellow
-26:50-50 yellow
-26:52-52 line
-26:114-114 line
+26:4-50 yellow
+26:52-53 line
+26:55-57 dim
+26:59-64 dim
+26:66-67 dim
+26:70-73 bold
+26:76-76 yellow bold
+26:82-114 line
 26:115-115 yellow
 26:116-119 #6b635b on #1c1c2b
-27:4-50 yellow
-27:52-114 line
+27:4-4 yellow
+27:7-10 bold
+27:12-12 on blue
+27:13-13 ink on blue bold
+27:14-14 on blue
+27:15-17 ink on blue bold
+27:18-18 on blue
+27:21-22 dim
+27:25-25 on surface
+27:26-26 yellow on surface bold
+27:27-45 on surface
+27:48-48 on surface
+27:49-49 yellow on surface bold
+27:50-70 on surface
+27:73-73 on surface
+27:74-74 yellow on surface bold
+27:75-90 on surface
 27:115-115 yellow
 27:116-118 on #1c1c2b
 27:119-119 #6b635b on #1c1c2b
 28:4-4 yellow
-28:6-6 on blue
-28:7-7 ink on blue bold
-28:8-8 on blue
-28:9-11 ink on blue bold
-28:12-12 on blue
-28:14-14 on green
-28:15-15 ink on green bold
-28:16-16 on green
-28:17-20 ink on green bold
-28:21-21 on green
-28:22-22 ink on green bold
-28:23-23 on green
-28:24-27 ink on green bold
-28:28-28 on green
-28:29-35 ink on green bold
-28:36-36 on green
-28:38-38 on mauve
-28:39-39 ink on mauve bold
-28:40-40 on mauve
-28:41-44 ink on mauve bold
-28:45-45 on mauve
-28:46-47 ink on mauve bold
-28:48-48 on mauve
-28:49-51 ink on mauve bold
-28:52-52 on mauve
-28:53-57 ink on mauve bold
-28:58-58 on mauve
-28:60-60 on blue
-28:61-61 ink on blue bold
-28:62-62 on blue
-28:63-66 ink on blue bold
-28:67-67 on blue
-28:68-69 ink on blue bold
-28:70-70 on blue
-28:71-76 ink on blue bold
-28:77-77 on blue
 28:115-115 yellow
 28:116-118 on #1c1c2b
 28:119-119 #6b635b on #1c1c2b
@@ -432,13 +434,13 @@
 30:37-37 on panel
 30:38-38 on surface
 30:39-39 yellow on surface bold
-30:40-47 on surface
-30:48-75 on panel
+30:40-45 on surface
+30:46-73 on panel
+30:74-74 dim on panel
+30:75-75 on panel
 30:76-76 dim on panel
 30:77-77 on panel
-30:78-78 dim on panel
-30:79-79 on panel
-30:80-83 dim on panel
+30:78-83 dim on panel
 30:84-85 on panel
 30:86-91 dim on panel
 30:92-92 on panel

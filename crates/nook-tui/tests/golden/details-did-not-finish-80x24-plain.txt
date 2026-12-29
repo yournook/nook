@@ -1,25 +1,25 @@
  nook app  ? help                   4 need you  3/4 running  1 queued  1 closed
  ┏━ 2 of 4  Task number 21 ━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 21 · 50m ━ ? ━ ✕ ━┓
- ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR                      fix and talk go back ┃
+ ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR                                           ┃
  ┃ ✗ failed  checks failed: "mutants" did not finish in 45m    tab next task  ┃
  ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
  ┃│ asked                                                                    │┃
  ┃│   Task number 21                                                  claude │┃
- ┃│ why it stopped                                                           │┃
- ┃│   checks failed: "mutants" did not finish in 45m                         │┃
+ ┃│ look at  ━━  1 of 1                                                      │┃
+ ┃│ ▸ a gate ran out of time  checks failed: "mutants" did not finish in 45m │┃
+ ┃│   log of mutants                                                         │┃
  ┃│ gates                                                                    │┃
  ┃│   ✓ lint                                                            2.3s │┃
- ┃│ ▸ ✗ mutants  did not finish in 45m                                       │┃
- ┃╰─────────────────────────────────────────────────────────────── ↓ 7 more ─╯┃
+ ┃╰─────────────────────────────────────────────────────────────── ↓ 8 more ─╯┃
  ┃╭─ log of mutants, standard output ────────────────────────────────────────╮┃
+ ┃│ a gate ran out of time: checks failed: "mutants" did not finish in 45m   │┃
  ┃│ the output in /logs/check-2.stdout                                       │┃
  ┃│                                                                          │┃
  ┃│                                                                          │┃
  ┃│                                                                          │┃
- ┃│                                                                          │┃
- ┃╰──────────────────────────────────────────────────────────────────────────╯┃
+ ┃╰─ all looked at  then  f fix ─────────────────────────────────────────────╯┃
  ┃                                                                            ┃
- ┃  space keys   q close   f fix   i talk   t resume   T retry   c recheck    ┃
+ ┃  then  f fix   space keys   q close   tab next   i talk   t resume         ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   space keys   enter open   f fix   i talk   t resume   T retry   c recheck
 --- styles
@@ -63,11 +63,6 @@
 2:29-29 dim
 2:31-31 dim
 2:33-34 dim
-2:57-59 dim
-2:61-63 dim
-2:65-68 dim
-2:70-71 dim
-2:73-76 dim
 2:78-78 bold
 3:1-1 bold
 3:3-3 bold
@@ -84,27 +79,36 @@
 6:70-75 dim
 6:77-78 bold
 7:1-2 bold
-7:4-6 bold
-7:8-9 bold
-7:11-17 bold
+7:4-7 bold
+7:9-10 bold
+7:17-17 dim
+7:19-20 dim
+7:22-22 dim
 7:77-78 bold
 8:1-2 bold
+8:6-6 bold
+8:8-11 bold
+8:13-15 bold
+8:17-19 bold
+8:21-22 bold
+8:24-27 bold
+8:30-35 dim
+8:37-43 dim
+8:45-53 dim
+8:55-57 dim
+8:59-61 dim
+8:63-68 dim
+8:70-71 dim
+8:73-75 dim
 8:77-78 bold
 9:1-2 bold
-9:4-8 bold
 9:77-78 bold
 10:1-2 bold
-10:6-6 bold
-10:72-75 dim
+10:4-8 bold
 10:77-78 bold
 11:1-2 bold
 11:6-6 bold
-11:8-14 bold
-11:17-19 bold
-11:21-23 bold
-11:25-30 bold
-11:32-33 bold
-11:35-37 bold
+11:72-75 dim
 11:77-78 bold
 12:1-65 bold
 12:67-67 dim
@@ -122,6 +126,20 @@
 13:78-78 bold
 14:1-1 bold
 14:2-2 dim
+14:4-4 bold
+14:6-9 bold
+14:11-13 bold
+14:15-17 bold
+14:19-20 bold
+14:22-26 bold
+14:28-33 bold
+14:35-41 bold
+14:43-51 bold
+14:53-55 bold
+14:57-59 bold
+14:61-66 bold
+14:68-69 bold
+14:71-73 bold
 14:77-77 dim
 14:78-78 bold
 15:1-1 bold
@@ -141,18 +159,24 @@
 18:77-77 dim
 18:78-78 bold
 19:1-1 bold
-19:2-77 dim
+19:2-3 dim
+19:5-7 dim
+19:9-14 dim
+19:16-17 dim
+19:20-23 bold
+19:26-26 bold
+19:32-77 dim
 19:78-78 bold
 20:1-1 bold
 20:78-78 bold
 21:1-1 bold
-21:4-8 bold
-21:17-17 bold
-21:27-27 bold
-21:35-35 bold
-21:44-44 bold
-21:55-55 bold
-21:65-65 bold
+21:4-7 bold
+21:10-10 bold
+21:18-22 bold
+21:31-31 bold
+21:41-43 bold
+21:52-52 bold
+21:61-61 bold
 21:78-78 bold
 22:1-78 bold
 23:2-6 dim

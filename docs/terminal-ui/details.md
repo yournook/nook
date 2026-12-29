@@ -1,11 +1,12 @@
 # The details of a task
 
-The details open over the board. The list has everything there is to look at, and the text beside or below it shows what is chosen. The most important thing is chosen first: the first signal, the gate that failed, the reason of an error, the pull request, or the log that is being written.
+The details open over the board. The list has everything there is to look at, and the text beside or below it shows what is chosen. The most important thing is chosen first: if the task needs you, the first reason [to look at](#why-a-task-needs-you), and otherwise the pull request or the log that is being written.
 
 | Key | What it does |
 |---|---|
 | `j`, `k`, `down`, `up` | Moves in the list, or scrolls the text if it has the keys |
-| `l`, `right`, `enter` | Gives the keys to the text. On [another task or an issue](#what-a-task-depends-on), `enter` opens that |
+| `l`, `right`, `enter` | Gives the keys to the text. On [another task or an issue](#what-a-task-depends-on), `enter` opens that, and on a check of GitHub its page in the browser |
+| `enter` in the text | Goes to [the next reason to look at](#why-a-task-needs-you) |
 | `h`, `left` | Gives the keys back to the list |
 | `g`, `G`, `home`, `end` | Goes to the first or the last item or line |
 | `ctrl+d`, `ctrl+u` | Scrolls the text by half of its height, also from the list |
@@ -26,7 +27,6 @@ A click on an item chooses it, and also opens it if it is another task or an iss
 
 A drag over the text or over the reason above it [copies it](copying.md).
 
-- A signal with `●` is one that you have not looked at, and `○` marks one that you have. Nook remembers it until you leave `nook`. The signals of a new commit, of a recheck, of a retry, or after a conversation have to be looked at again.
 - After a recheck, a retry, or a conversation, the gates of the last run are shown first, and those of the earlier runs at the end. If no gate ran because a conversation [changed nothing](talking.md#a-conversation-about-a-task-that-has-stopped), the gates of the run before are first.
 - `▸` in front of a line of the text marks the line that was found, or the one that the chosen signal is about.
 - If a log has only a standard error, that is shown.
@@ -38,6 +38,27 @@ A drag over the text or over the reason above it [copies it](copying.md).
 - `disk` says what the worktree takes and how much of that Nook can remove, [as it was when Nook measured](disk.md).
 - `history  stopped 2 times` has [every stop and start](history.md) of the task. It is missing if the task has never stopped.
 - If the first row begins with `reads`, the lead of a group made the task, and its agents [read other projects too](reach.md).
+
+## Why a task needs you
+
+If a task needs you, `look at` lists the reasons, and [`then`](actions.md#what-helps-first) in the rows below says what helps. Both are the same as in [`nook status <task-id>`](../status-json/needs-you.md).
+
+```text
+│ look at  ━━────────  1 of 5                │ │  A login needs an email address and a password. │
+│ ▸ protected file changed  Specs are appro… │ │                                                 │
+│   docs/spec/auth.md:20                     │ │ -After 5 failed attempts the account is locked  │
+│ ● protected file changed  Tests are not d… │ │▸+After 10 failed attempts in a minute, further  │
+│   tests/legacy_login.rs                    │ │                                                 │
+╰────────────────────────────────────────────╯ ╰─ next ● protected file changed  tests/legacy_l… ╯
+```
+
+- **What you have seen.** The bar has one part for each reason, thick for one that you have looked at and thin for one that you have not. If there are too many for the room, only the numbers are there. In the list, `●` marks a reason that you have not looked at and `○` one that you have. You have looked at a reason once the text has shown it.
+- **The next one** is in the lower line of the text. While the text has the keys, `enter` goes there. A click on it goes there too. Once you have seen all, the line says `all looked at`, and what you can do then if there is room for it.
+- **For how long.** Nook remembers what you have seen until you leave `nook`. After a new commit, a recheck, a retry, or a conversation, you have to look again, and also if something else was recorded about the reason, a check on GitHub failed again, or somebody asked for changes in another review.
+- **What the text shows:** the log of the gate that failed, the change that a signal is about, the message of the agent, or the state of the pull request. What Nook cannot show here, such as a file or a worktree, is named with its path, and with the machine if the task is on another one. A click on the page of a check on GitHub in the list, or `enter` there, opens it in the browser.
+- **A long reason** is cut off above a log or a pull request. `the whole reason` below it in the list has all of it.
+- **While the details are open,** the list follows the task, and what helps also follows the tasks that this one needs. If the reason that you have chosen goes away, the next one is chosen. If you have to correct the settings of Nook first, it looks every few seconds whether you did.
+- **If Nook does not know the cause,** it says so and names the log, and does not guess.
 
 ## What a task depends on
 

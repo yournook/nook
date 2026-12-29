@@ -26,9 +26,9 @@
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
     ┃╰────────────────────────────────────────────╯ ╰─────────────────────────────────────────────────────────────╯┃
-    ┃  t Resume   T Retry                                                                                          ┃
+    ┃  t Resume    T Retry                                                                                         ┃
     ┃                                                                                                              ┃
-    ┃  space keys   q close   O GitHub                                      j k move  ctrl+d ctrl+u scroll  / find ┃
+    ┃  space keys   q close   O GitHub   o task                             j k move  ctrl+d ctrl+u scroll  / find ┃
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   + add a project    │
   space keys   n new
@@ -278,11 +278,11 @@
 28:8-8 on blue
 28:9-14 ink on blue bold
 28:15-15 on blue
-28:17-17 on blue
-28:18-18 ink on blue bold
-28:19-19 on blue
-28:20-24 ink on blue bold
-28:25-25 on blue
+28:18-18 on blue
+28:19-19 ink on blue bold
+28:20-20 on blue
+28:21-25 ink on blue bold
+28:26-26 on blue
 28:115-115 dim
 29:4-4 dim
 29:115-115 dim
@@ -299,7 +299,11 @@
 30:29-29 on surface
 30:30-30 yellow on surface bold
 30:31-38 on surface
-30:39-75 on panel
+30:39-39 on panel
+30:40-40 on surface
+30:41-41 yellow on surface bold
+30:42-47 on surface
+30:48-75 on panel
 30:76-76 dim on panel
 30:77-77 on panel
 30:78-78 dim on panel

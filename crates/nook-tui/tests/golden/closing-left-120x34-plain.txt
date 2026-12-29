@@ -1,15 +1,16 @@
  nook app  ? help                                                                               1 need you  0/4 running
                      │
   Pr┏━ 1 of 1  Delete accounts never confirmed ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 12 · 1m ━ ? ━ ✕ ━┓ 0
-    ┃ ✓ agent ─ ✓ gates ─ - you ─ ? PR                                         fix does it another way, D drops it ┃──
+    ┃ ✓ agent ─ ✓ gates ─ - you ─ ? PR                                          f lets the agent do it another way ┃──
 ▌ 1 ┃ ? undecided  PR #40 was closed without a merge                                                               ┃
-▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ rule about the closed pull request ────────────────────────╮┃
-    ┃│ asked  from GitHub                         │ │ not dropped: PR #40 was closed, and issue #47 was closed as │┃
-    ┃│   #47 Delete accounts that were n…  claude │ │ not planned by mika, but mika wrote the issue and has no    │┃
-    ┃│ rules about the closed pull request        │ │ rights in the repository                                    │┃
-    ┃│ ▸ not dropped: PR #40 was closed, and iss… │ │                                                             │┃
-    ┃│ pull request  closed                       │ │                                                             │┃
-    ┃│   #40 Task number 12                       │ │                                                             │┃
+▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ issue #47 ─────────────────────────────────────────────────╮┃
+    ┃│ asked  from GitHub                         │ │ #47 Delete accounts that were never confirmed               │┃
+    ┃│ ▸ #47 Delete accounts that were n…  claude │ │ https://github.com/yournook/app/issues/47                   │┃
+    ┃│ look at  ━━  1 of 1                        │ │                                                             │┃
+    ┃│ ○ the pull request was closed without a m… │ │ After 30 days.                                              │┃
+    ┃│   pull request #40                         │ │                                                             │┃
+    ┃│ rules about the closed pull request        │ │ the prompt                                                  │┃
+    ┃│   not dropped: PR #40 was closed, and iss… │ │ Delete accounts never confirmed                             │┃
     ┃│ logs                                       │ │                                                             │┃
     ┃│   setup                                    │ │                                                             │┃
     ┃│   agent                                    │ │                                                             │┃
@@ -23,12 +24,11 @@
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
-    ┃│                                            │ │                                                             │┃
-    ┃│                                            │ │                                                             │┃───╮
-    ┃╰────────────────────────────────────────────╯ ╰─────────────────────────────────────────────────────────────╯┃   │
-    ┃  f Fix   p Open a pull request   i Talk to the agent   O Open on GitHub                                      ┃   │
+    ┃╰────────────────────────────────────────────╯ ╰─ all looked at  then  f fix ────────────────────────────────╯┃───╮
+    ┃  then  f Fix   or   i Talk to the agent    p Open a pull request    O Open on GitHub                         ┃   │
+    ┃                                                                                                              ┃   │
     ┃                                                                                                              ┃t  │
-    ┃  space keys   q close   D drop   t resume                             j k move  ctrl+d ctrl+u scroll  / find ┃   │
+    ┃  space keys   q close   o task   D drop                             j k reason  ctrl+d ctrl+u scroll  / find ┃   │
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
   + add a project    │
   space keys   enter open   f fix   p pull request   i talk   D drop   t resume   n new   o task
@@ -71,14 +71,14 @@
 3:32-32 dim
 3:34-34 bold
 3:36-37 bold
-3:79-81 dim
-3:83-86 dim
-3:88-89 dim
-3:91-97 dim
-3:99-102 dim
-3:104-104 dim
-3:106-110 dim
-3:112-113 dim
+3:80-80 dim
+3:82-85 dim
+3:87-89 dim
+3:91-95 dim
+3:97-98 dim
+3:100-101 dim
+3:103-109 dim
+3:111-113 dim
 3:115-115 bold
 3:116-117 dim
 4:0-0 dim
@@ -94,13 +94,9 @@
 5:8-11 bold
 5:13-50 bold
 5:52-53 dim
-5:55-58 bold
-5:60-64 bold
-5:66-68 bold
-5:70-75 bold
-5:77-80 bold
-5:82-88 bold
-5:90-114 dim
+5:55-59 bold | underlined
+5:61-63 bold | underlined
+5:65-114 dim
 5:115-115 bold
 6:4-5 bold
 6:7-11 bold
@@ -108,60 +104,70 @@
 6:19-24 bold
 6:50-50 bold
 6:52-52 dim
+6:54-56 underlined
 6:114-114 dim
 6:115-115 bold
 7:4-5 bold
-7:9-11 underlined
+7:9-11 bold | underlined
+7:13-18 bold
+7:20-27 bold
+7:29-32 bold
+7:34-37 bold
+7:39-40 bold
 7:43-48 dim
 7:50-50 bold
 7:52-52 dim
 7:114-114 dim
 7:115-115 bold
 8:4-5 bold
-8:7-11 bold
-8:13-17 bold
-8:19-21 bold
-8:23-28 bold
-8:30-33 bold
-8:35-41 bold
+8:7-10 bold
+8:12-13 bold
+8:20-20 dim
+8:22-23 dim
+8:25-25 dim
 8:50-50 bold
 8:52-52 dim
 8:114-114 dim
 8:115-115 bold
 9:4-5 bold
+9:7-7 dim
 9:9-11 bold
-9:13-20 bold
-9:22-23 bold
-9:25-27 bold
-9:29-31 bold
-9:33-39 bold
-9:41-43 bold
-9:45-48 bold
+9:13-16 bold
+9:18-24 bold
+9:26-28 bold
+9:30-35 bold
+9:37-43 bold
+9:45-45 bold
+9:47-48 bold
 9:50-50 bold
 9:52-52 dim
 9:114-114 dim
 9:115-115 bold
 10:4-5 bold
-10:7-10 bold
-10:12-18 bold
-10:21-26 bold
 10:50-50 bold
 10:52-52 dim
 10:114-114 dim
 10:115-115 bold
 11:4-5 bold
-11:9-11 underlined
+11:7-11 bold
+11:13-17 bold
+11:19-21 bold
+11:23-28 bold
+11:30-33 bold
+11:35-41 bold
 11:50-50 bold
 11:52-52 dim
+11:54-56 bold
+11:58-63 bold
 11:114-114 dim
 11:115-115 bold
 12:4-5 bold
-12:7-10 bold
 12:50-50 bold
 12:52-52 dim
 12:114-114 dim
 12:115-115 bold
 13:4-5 bold
+13:7-10 bold
 13:50-50 bold
 13:52-52 dim
 13:114-114 dim
@@ -226,53 +232,30 @@
 25:52-52 dim
 25:114-114 dim
 25:115-115 bold
-26:4-5 bold
-26:50-50 bold
-26:52-52 dim
-26:114-114 dim
+26:4-50 bold
+26:52-53 dim
+26:55-57 dim
+26:59-64 dim
+26:66-67 dim
+26:70-73 bold
+26:76-76 bold
+26:82-114 dim
 26:115-115 bold
 26:116-119 dim
-27:4-50 bold
-27:52-114 dim
+27:4-4 bold
+27:7-10 bold
+27:12-12 reversed
+27:13-13 bold | reversed
+27:14-14 reversed
+27:15-17 bold | reversed
+27:18-18 reversed
+27:21-22 dim
+27:26-26 bold
+27:49-49 bold
+27:74-74 bold
 27:115-115 bold
 27:119-119 dim
 28:4-4 bold
-28:6-6 reversed
-28:7-7 bold | reversed
-28:8-8 reversed
-28:9-11 bold | reversed
-28:12-12 reversed
-28:14-14 reversed
-28:15-15 bold | reversed
-28:16-16 reversed
-28:17-20 bold | reversed
-28:21-21 reversed
-28:22-22 bold | reversed
-28:23-23 reversed
-28:24-27 bold | reversed
-28:28-28 reversed
-28:29-35 bold | reversed
-28:36-36 reversed
-28:38-38 reversed
-28:39-39 bold | reversed
-28:40-40 reversed
-28:41-44 bold | reversed
-28:45-45 reversed
-28:46-47 bold | reversed
-28:48-48 reversed
-28:49-51 bold | reversed
-28:52-52 reversed
-28:53-57 bold | reversed
-28:58-58 reversed
-28:60-60 reversed
-28:61-61 bold | reversed
-28:62-62 reversed
-28:63-66 bold | reversed
-28:67-67 reversed
-28:68-69 bold | reversed
-28:70-70 reversed
-28:71-76 bold | reversed
-28:77-77 reversed
 28:115-115 bold
 28:119-119 dim
 29:4-4 bold
@@ -284,9 +267,9 @@
 30:20-20 bold
 30:30-30 bold
 30:39-39 bold
+30:74-74 dim
 30:76-76 dim
-30:78-78 dim
-30:80-83 dim
+30:78-83 dim
 30:86-91 dim
 30:93-98 dim
 30:100-105 dim

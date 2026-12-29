@@ -100,7 +100,7 @@ fn each_commit_of_a_task_shows_its_own_changes() {
     terminal.wait_for_text(LONG, "commits  3");
 
     // Nothing more is added to the list after this.
-    terminal.wait_for_text(LONG, "no pull request");
+    terminal.wait_for_text(LONG, "Nook could not push the task");
     // From the top past what was asked, the whole text, the reason, and the gate, to what the
     // agent did.
     terminal.send(b"gjjjj");

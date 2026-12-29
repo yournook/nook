@@ -1,17 +1,18 @@
  nook app  ? help                                                                               1 need you  0/4 running
                      │
   Pr┏━ 1 of 1  Task number 12 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 12 · 3m ━ ? ━ ✕ ━┓ 0
-    ┃ ✓ agent ─ ! gates ─ ? you ─ · PR                                         c runs the gates on the new commits ┃──
+    ┃ ✓ agent ─ ! gates ─ ? you ─ · PR                                  t lets the agent go on in its conversation ┃──
 ▌ 1 ┃ ! stopped  the branch was rewritten · the check "test" was interrupted by the user                           ┃
-▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ why it stopped ────────────────────────────────────────────╮┃
-    ┃│ asked                                      │ │ the check "test" was interrupted by the user                │┃
-    ┃│   Task number 12                    claude │ │                                                             │┃
-    ┃│ the branch was rewritten                   │ │                                                             │┃
-    ┃│   0f3c5a7 Keep the limit of the user (Ada) │ │                                                             │┃
-    ┃│ not in the branch anymore                  │ │                                                             │┃
-    ┃│   6f3c5a7 Keep the limit of the user (Ada) │ │                                                             │┃
-    ┃│ why it stopped                             │ │                                                             │┃
-    ┃│ ▸ the check "test" was interrupted by the… │ │                                                             │┃
+▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ log of test, standard output ──────────────────────────────╮┃
+    ┃│ asked                                      │ │ Nook does not know for sure what stopped it: the check      │┃
+    ┃│   Task number 12                    claude │ │ "test" was interrupted by the user                          │┃
+    ┃│ the branch was rewritten                   │ │ running 3 tests                                             │┃
+    ┃│   0f3c5a7 Keep the limit of the user (Ada) │ │ test login_is_limited ... ok                                │┃
+    ┃│ not in the branch anymore                  │ │ test export_has_a_header ... FAILED                         │┃
+    ┃│   6f3c5a7 Keep the limit of the user (Ada) │ │ test login_works ... ok                                     │┃
+    ┃│ look at  ━━  1 of 1                        │ │                                                             │┃
+    ┃│ ▸ Nook does not know for sure what stoppe… │ │ error: test failed, to rerun pass `--lib`                   │┃
+    ┃│   log of test                              │ │                                                             │┃
     ┃│ gates                                      │ │                                                             │┃
     ┃│   ✓ test                              2.3s │ │                                                             │┃
     ┃│ commits  2                                 │ │                                                             │┃
@@ -23,12 +24,11 @@
     ┃│   setup                                    │ │                                                             │┃
     ┃│   agent                                    │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
-    ┃│                                            │ │                                                             │┃
-    ┃│                                            │ │                                                             │┃───╮
-    ┃╰────────────────────────────────────────────╯ ╰─────────────────────────────────────────────────────────────╯┃   │
-    ┃  t Resume   T Retry   i Talk to the agent                                                                    ┃   │
+    ┃╰────────────────────────────────────────────╯ ╰─ all looked at  then  t resume ─────────────────────────────╯┃───╮
+    ┃  then  t Resume   or   i Talk to the agent    T Retry                                                        ┃   │
+    ┃                                                                                                              ┃   │
     ┃                                                                                                              ┃e  │
-    ┃  space keys   q close   c recheck   D drop                            j k move  ctrl+d ctrl+u scroll  / find ┃   │
+    ┃  space keys   q close   c recheck   o task   D drop                 j k reason  ctrl+d ctrl+u scroll  / find ┃   │
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
   + add a project    │
   space keys   enter open   i talk   t resume   T retry   c recheck   D drop   n new   o task
@@ -92,14 +92,15 @@
 3:32-32 line
 3:34-34 dim
 3:36-37 dim
-3:79-79 dim
-3:81-84 dim
-3:86-88 dim
-3:90-94 dim
-3:96-97 dim
-3:99-101 dim
-3:103-105 dim
-3:107-113 dim
+3:72-72 dim
+3:74-77 dim
+3:79-81 dim
+3:83-87 dim
+3:89-90 dim
+3:92-93 dim
+3:95-96 dim
+3:98-100 dim
+3:102-113 dim
 3:115-115 red
 3:116-117 #4e6356
 4:0-0 hover on #252536
@@ -122,19 +123,57 @@
 5:52-53 line
 5:55-57 blue bold
 5:59-60 blue bold
-5:62-68 blue bold
-5:70-114 line
+5:62-66 blue bold
+5:68-75 blue bold
+5:77-82 blue bold
+5:84-114 line
 5:115-115 red
 6:4-5 red
 6:7-11 blue bold
 6:50-50 red
 6:52-52 line
+6:53-53 on note
+6:54-57 yellow on note bold
+6:58-58 on note
+6:59-62 yellow on note bold
+6:63-63 on note
+6:64-66 yellow on note bold
+6:67-67 on note
+6:68-71 yellow on note bold
+6:72-72 on note
+6:73-75 yellow on note bold
+6:76-76 on note
+6:77-80 yellow on note bold
+6:81-81 on note
+6:82-85 yellow on note bold
+6:86-86 on note
+6:87-93 yellow on note bold
+6:94-94 on note
+6:95-97 yellow on note bold
+6:98-98 on note
+6:99-101 yellow on note bold
+6:102-102 on note
+6:103-107 yellow on note bold
+6:108-113 on note
 6:114-114 line
 6:115-115 red
 7:4-5 red
 7:43-48 dim
 7:50-50 red
 7:52-52 line
+7:53-53 on note
+7:54-59 yellow on note bold
+7:60-60 on note
+7:61-63 yellow on note bold
+7:64-64 on note
+7:65-75 yellow on note bold
+7:76-76 on note
+7:77-78 yellow on note bold
+7:79-79 on note
+7:80-82 yellow on note bold
+7:83-83 on note
+7:84-87 yellow on note bold
+7:88-113 on note
 7:114-114 line
 7:115-115 red
 8:4-5 red
@@ -159,6 +198,10 @@
 10:25-31 red bold
 10:50-50 red
 10:52-52 line
+10:54-57 red
+10:59-77 red
+10:79-81 red
+10:83-88 red
 10:114-114 line
 10:115-115 red
 11:4-5 red
@@ -167,92 +210,105 @@
 11:114-114 line
 11:115-115 red
 12:4-5 red
-12:7-9 red bold
-12:11-12 red bold
-12:14-20 red bold
+12:7-10 yellow bold
+12:12-13 yellow bold
+12:16-17 yellow
+12:20-20 dim
+12:22-23 dim
+12:25-25 dim
 12:50-50 red
 12:52-52 line
 12:114-114 line
 12:115-115 red
 13:4-5 red
 13:6-6 on surface
-13:7-7 blue on surface
+13:7-7 yellow on surface
 13:8-8 on surface
-13:9-11 on surface bold
-13:12-12 on surface
-13:13-17 on surface bold
+13:9-12 yellow on surface bold
+13:13-13 on surface
+13:14-17 yellow on surface bold
 13:18-18 on surface
-13:19-24 on surface bold
-13:25-25 on surface
-13:26-28 on surface bold
-13:29-29 on surface
-13:30-40 on surface bold
+13:19-21 yellow on surface bold
+13:22-22 on surface
+13:23-26 yellow on surface bold
+13:27-27 on surface
+13:28-30 yellow on surface bold
+13:31-31 on surface
+13:32-35 yellow on surface bold
+13:36-36 on surface
+13:37-40 yellow on surface bold
 13:41-41 on surface
-13:42-43 on surface bold
-13:44-44 on surface
-13:45-48 on surface bold
+13:42-48 yellow on surface bold
 13:49-49 on surface
 13:50-50 red
 13:52-52 line
+13:54-59 red
+13:61-64 red
+13:66-72 red
+13:74-75 red
+13:77-81 red
+13:83-86 red
+13:88-94 red
 13:114-114 line
 13:115-115 red
 14:4-5 red
-14:7-11 blue bold
+14:6-49 on surface
 14:50-50 red
 14:52-52 line
 14:114-114 line
 14:115-115 red
 15:4-5 red
-15:9-9 green bold
-15:45-48 dim
+15:7-11 blue bold
 15:50-50 red
 15:52-52 line
 15:114-114 line
 15:115-115 red
 16:4-5 red
-16:7-13 blue bold
-16:16-16 blue bold
+16:9-9 green bold
+16:45-48 dim
 16:50-50 red
 16:52-52 line
 16:114-114 line
 16:115-115 red
 17:4-5 red
-17:37-38 dim
-17:40-42 dim
-17:44-48 dim
+17:7-13 blue bold
+17:16-16 blue bold
 17:50-50 red
 17:52-52 line
 17:114-114 line
 17:115-115 red
 18:4-5 red
-18:43-44 dim
-18:46-48 dim
+18:37-38 dim
+18:40-42 dim
+18:44-48 dim
 18:50-50 red
 18:52-52 line
 18:114-114 line
 18:115-115 red
 19:4-5 red
-19:7-13 blue bold
-19:16-16 blue bold
-19:18-21 blue bold
+19:43-44 dim
+19:46-48 dim
 19:50-50 red
 19:52-52 line
 19:114-114 line
 19:115-115 red
 20:4-5 red
-20:43-45 dim
-20:47-48 dim
+20:7-13 blue bold
+20:16-16 blue bold
+20:18-21 blue bold
 20:50-50 red
 20:52-52 line
 20:114-114 line
 20:115-115 red
 21:4-5 red
-21:7-10 blue bold
+21:43-45 dim
+21:47-48 dim
 21:50-50 red
 21:52-52 line
 21:114-114 line
 21:115-115 red
 22:4-5 red
+22:7-10 blue bold
 22:50-50 red
 22:52-52 line
 22:114-114 line
@@ -272,39 +328,34 @@
 25:52-52 line
 25:114-114 line
 25:115-115 red
-26:4-5 red
-26:50-50 red
-26:52-52 line
-26:114-114 line
+26:4-50 red
+26:52-53 line
+26:55-57 dim
+26:59-64 dim
+26:66-67 dim
+26:70-73 bold
+26:76-76 yellow bold
+26:85-114 line
 26:115-115 red
 26:116-119 #694459 on #1c1c2b
-27:4-50 red
-27:52-114 line
+27:4-4 red
+27:7-10 bold
+27:12-12 on blue
+27:13-13 ink on blue bold
+27:14-14 on blue
+27:15-20 ink on blue bold
+27:21-21 on blue
+27:24-25 dim
+27:28-28 on surface
+27:29-29 yellow on surface bold
+27:30-48 on surface
+27:51-51 on surface
+27:52-52 yellow on surface bold
+27:53-59 on surface
 27:115-115 red
 27:116-118 on #1c1c2b
 27:119-119 #694459 on #1c1c2b
 28:4-4 red
-28:6-6 on blue
-28:7-7 ink on blue bold
-28:8-8 on blue
-28:9-14 ink on blue bold
-28:15-15 on blue
-28:17-17 on blue
-28:18-18 ink on blue bold
-28:19-19 on blue
-28:20-24 ink on blue bold
-28:25-25 on blue
-28:27-27 on mauve
-28:28-28 ink on mauve bold
-28:29-29 on mauve
-28:30-33 ink on mauve bold
-28:34-34 on mauve
-28:35-36 ink on mauve bold
-28:37-37 on mauve
-28:38-40 ink on mauve bold
-28:41-41 on mauve
-28:42-46 ink on mauve bold
-28:47-47 on mauve
 28:115-115 red
 28:116-118 on #1c1c2b
 28:119-119 #694459 on #1c1c2b
@@ -330,12 +381,16 @@
 30:41-41 on surface
 30:42-42 yellow on surface bold
 30:43-48 on surface
-30:49-75 on panel
+30:49-49 on panel
+30:50-50 on surface
+30:51-51 yellow on surface bold
+30:52-57 on surface
+30:58-73 on panel
+30:74-74 dim on panel
+30:75-75 on panel
 30:76-76 dim on panel
 30:77-77 on panel
-30:78-78 dim on panel
-30:79-79 on panel
-30:80-83 dim on panel
+30:78-83 dim on panel
 30:84-85 on panel
 30:86-91 dim on panel
 30:92-92 on panel

@@ -168,6 +168,7 @@ fn only_the_command_of_a_place_has_yet_to_name_the_daemon_that_was_asked() {
         kind,
         command: command.map(str::to_owned),
         does: does.to_owned(),
+        goes_on: false,
     };
     let actions = vec![
         action(ActionKind::Fix, Some("nook task fix 1"), "fixes\u{1b} it"),

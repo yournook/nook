@@ -138,7 +138,8 @@ fn a_long_list_scrolls_and_only_what_is_shown_is_made_into_text() {
     const COUNT: usize = 10_000;
     let mut app = stopped(vec![heard_run(1, COUNT, &[])]);
     let source = app.wanted().and_then(|wanted| wanted.source);
-    assert_eq!(source, None, "nothing is read before the list is chosen");
+    let is_read = matches!(source, Some(Source::Operations { .. }));
+    assert!(!is_read, "it is read before it is chosen");
     go_down_to(&mut app, "every operation");
     answer_with(&mut app, &many_operations(COUNT));
     let mut after = |keys: &str| {

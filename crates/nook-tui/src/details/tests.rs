@@ -13,7 +13,7 @@ use nook_core::limit::GateLimit;
 use nook_core::note::{LastMessage, NOTE_LEFT};
 use nook_core::pull_request::{PullRequestCheckOutcome, PullRequestState, ReviewVerdict};
 use nook_core::status::{AgentReport, CheckReport, StepLog, UnfinishedState};
-use nook_core::task::{NotClosed, Task, TaskId, TaskState};
+use nook_core::task::{Task, TaskId, TaskState};
 use ratatui::crossterm::event::{Event, KeyCode, MouseEventKind};
 
 use super::{ItemId, Pane, Show};
@@ -742,10 +742,27 @@ fn a_conversation_goes_on_with_the_gates_until_it_waits_for_the_user() {
     assert!(talks.contains("talking with you"), "{talks}");
     assert!(talks.contains("next: the gates"), "{talks}");
 
-    act(&mut app, 1, 240, true);
+    // No event says that it waits, or that it goes on, so the details are read again then.
+    let mut is_read_again = |waits| {
+        let before = app.wanted().unwrap().revision;
+        act(&mut app, 1, 240, waits);
+        app.wanted().unwrap().revision != before
+    };
+    assert!(is_read_again(true));
+    assert!(!is_read_again(true));
+    assert!(is_read_again(false));
+    assert!(!is_read_again(false));
+    assert!(is_read_again(true));
+    let waiting = app.spaces.shown().live.task(overview.id).unwrap().clone();
+    give_results(&mut app, results(&waiting));
     let waits = screen(&mut app);
     assert!(waits.contains("waits for you  quiet 4m"), "{waits}");
-    assert!(waits.contains("i goes on talking"), "{waits}");
+    let next = "i shows the agent, so that you can answer it";
+    assert!(waits.contains(next), "{waits}");
+    // Another task that waits is none of its business.
+    let before = app.wanted().unwrap().revision;
+    act(&mut app, 2, 240, false);
+    assert_eq!(app.wanted().unwrap().revision, before);
 }
 
 #[test]
@@ -830,10 +847,11 @@ fn the_teardown_is_among_the_logs_and_is_no_gate() {
 
     let shown = screen(&mut opened(overview, results, &named));
 
-    let (_, logs) = place(&shown, "logs");
-    let (_, teardown) = place(&shown, "teardown");
-    assert!(logs < teardown, "{shown}");
-    assert_eq!(shown.matches("teardown").count(), 1, "{shown}");
+    // It is the end of a row only in the list. Above that, it is what there is to look at.
+    let rows: Vec<_> = shown.lines().collect();
+    let logs = rows.iter().position(|row| row.contains("│ logs ")).unwrap();
+    assert!(rows[logs + 1].contains(" teardown "), "{shown}");
+    assert!(!shown.contains("│ gates"), "{shown}");
 }
 
 #[test]
@@ -1044,7 +1062,7 @@ fn a_click_on_the_chosen_card_opens_it_and_the_wheel_moves_what_it_is_over() {
     mouse(
         &mut app,
         MouseEventKind::ScrollDown,
-        place(&shown, "why it needs you"),
+        place(&shown, "look at"),
     );
     answer(&mut app, &long);
     assert!(screen(&mut app).contains("2 not looked at"));
@@ -1108,27 +1126,19 @@ fn a_long_note_fills_its_row_in_the_list_and_does_not_leave_it() {
     }
 }
 
-/// The line on which the task stands has no room for what the user can do.
 #[test]
-fn a_decision_hides_why_a_task_stopped_only_if_that_is_the_decision() {
-    for (reason, is_shown) in [("too slow", false), ("remove the variable", true)] {
-        let overview = task(1, TaskState::Failed, reason, 60);
-        let mut results = results(&overview);
-        results.details.decision = Some(Decision {
-            by: Decider::User,
-            commit: "c0de".to_owned(),
-            verdict: Verdict::Rejected {
-                reason: "too slow".to_owned(),
-            },
-        });
-        let app = opened(overview.clone(), results, &named);
-        let details = app.details.as_ref().unwrap();
-        let mut texts = details.items().filter_map(|item| match &item.show {
-            Show::Text(text) if item.id == ItemId::Reason => Some(text),
-            _ => None,
-        });
-        let reason = is_shown.then_some(&overview.reason);
-        assert_eq!(texts.next(), reason);
+fn why_a_task_stopped_is_what_to_look_at_unless_it_goes_on_by_itself() {
+    let stopped = task(1, TaskState::Error, "remove the variable", 60);
+    let goes_on = resumes_after(Duration::from_hours(3));
+    for (overview, heading, other) in [
+        (stopped, "look at  ━", "why it stopped"),
+        (goes_on, "why it stopped", "look at"),
+    ] {
+        let results = results(&overview);
+        let shown = screen(&mut opened(overview.clone(), results, &named));
+        assert!(shown.contains(heading), "{shown}");
+        assert!(!shown.contains(other), "{shown}");
+        assert!(shown.contains(&overview.reason), "{shown}");
     }
 }
 
@@ -1144,6 +1154,7 @@ fn a_long_reason_of_a_decision_shows_its_end_in_the_list() {
         },
     });
     let mut app = opened(overview, results, &named);
+    press(&mut app, KeyCode::Char('j'));
     for (width, height) in [(120, 34), (80, 24)] {
         let screen = text(&render(&mut app, width, height));
         assert!(screen.contains("the end of the reason │"), "{screen}");
@@ -1340,10 +1351,69 @@ fn the_details_say_why_nook_began_a_run_or_its_checks_by_itself() {
 }
 
 #[test]
+fn the_state_line_says_that_a_task_is_stuck_and_that_new_commits_are_pushed() {
+    let behind = stuck(3, (1, TaskState::Dropped));
+    let [_, state] = header(&mut of_pull_request(behind));
+    assert!(state.contains(" stuck  "), "{state}");
+
+    let ahead = Task {
+        commit: Some("1a7e".to_owned()),
+        ..with_status(1, github(), 60)
+    };
+    let [steps, _] = header(&mut of_pull_request(ahead));
+    assert!(
+        steps.ends_with("next: a push to the pull request"),
+        "{steps}"
+    );
+}
+
+#[test]
+fn no_pull_request_is_announced_for_a_task_that_changed_nothing() {
+    let changed = task(1, TaskState::Passed, "all checks passed", 60);
+    assert!(changed.commit.is_some());
+    assert_eq!(super::next_of_ready(&changed), "next: a pull request");
+
+    let nothing = Task {
+        commit: None,
+        ..changed
+    };
+    assert_eq!(super::next_of_ready(&nothing), "");
+}
+
+/// The user knows the rest already.
+#[test]
+fn a_task_that_passed_after_a_fix_opens_at_what_the_fix_changed() {
+    let overview = task(1, TaskState::Passed, "all checks passed", 60);
+    let files = [("src/mailer.rs", Some((12, 5)))];
+    let messages = ["Use the new logger", "Correct the test", "Correct the docs"];
+    let results = changed(results(&overview), &messages, &files);
+    let mut results = checked(
+        checked(results, "test", 1, OnFail::Fail),
+        "test",
+        0,
+        OnFail::Fail,
+    );
+    let commits = results.commits.as_ref().unwrap();
+    let [first, second] = [0, 1].map(|at| commits[at].hash.clone());
+    results.details.checks[0].result.commit = first;
+    results.details.checks[1].run = 2;
+    let run = agent_run(1, "claude", "Change the mailer", "Change the mailer");
+    let fix = fix_run(2, "claude", "Fix what is wrong", "Fix what is wrong");
+    let mut results = asked_in(results, vec![run, fix]);
+    results.details.settled_in_run = None;
+
+    let app = opened(overview, results, &named);
+
+    let chosen = &app.details.as_ref().unwrap().current().unwrap().id;
+    assert_eq!(*chosen, ItemId::Commit(second));
+}
+
+#[test]
 fn the_state_line_of_a_pull_request_that_needs_the_user_says_what_comes_next() {
     use PullRequestCheckOutcome::{CutOff, Failed, Running};
     use ReviewVerdict::ChangesRequested;
     let waits = "✓ agent ─ ✓ gates ─ - you ─ ? PR";
+    let fix = "f gives the agent what is wrong, with the end of the logs";
     let merged_but_open = in_state(github(), PullRequestState::Merged);
     let ahead = |status| Task {
         commit: Some("1a7e".to_owned()),
@@ -1357,48 +1427,48 @@ fn the_state_line_of_a_pull_request_that_needs_the_user_says_what_comes_next() {
                 60,
             ),
             "? undecided  PR #40 changes requested",
-            "fix gives the review to the agent",
+            "f gives the review to the agent",
         ),
         (
             with_status(1, with_check(github(), "test", Failed), 60),
             "? undecided  PR #40 CI failed: test",
-            "fix gives the log to the agent",
+            fix,
         ),
         (
             // It is of another app.
             with_status(1, with_check(github(), "test", CutOff), 60),
             "? undecided  PR #40 CI cut off, no result: test",
-            "O opens GitHub, to run it again",
+            fix,
         ),
         (
             with_status(1, cut_off_on_github(1), 60),
             "? undecided  PR #40 CI cut off, no result: Try mutants (9)",
-            "c runs the checks again",
+            "c runs the checks on GitHub again",
         ),
         (
             with_status(1, cut_off_on_github(2), 60),
             "? undecided  PR #40 CI cut off 2 times, maybe by the code: Try mutants (9)",
-            "fix gives the log to the agent",
+            fix,
         ),
         (
             with_status(1, conflicting(github(), None), 60),
             "? undecided  PR #40 conflicts with main",
-            "fix lets the agent merge main",
+            "f lets the agent merge the base branch",
         ),
         (
             with_status(1, in_state(github(), PullRequestState::Closed), 60),
             "? undecided  PR #40 was closed without a merge",
-            "fix does it another way, D drops it",
+            "f lets the agent do it another way",
         ),
         (
             with_status(1, merged_but_open.clone(), 60),
             "? undecided  PR #40 was merged, but the task is open",
-            "D drops it",
+            "`nook task clean 1` closes the task and removes its worktree",
         ),
         (
             ahead(merged_but_open),
             "? undecided  PR #40 was merged, but the task is open",
-            "p opens another pull request, D drops it",
+            "p opens a new pull request",
         ),
     ];
     for (overview, state, next) in cases {
@@ -1450,26 +1520,20 @@ fn the_state_line_offers_no_other_pull_request_while_a_merged_task_cannot_be_clo
         commit: Some("1a7e".to_owned()),
         ..with_status(1, in_state(github(), PullRequestState::Merged), 60)
     };
-    let mut app = of_pull_request(merged_but_open.clone());
-    screen(&mut app);
-    let details = app.details.as_ref().unwrap();
-    let looked = &app.spaces.shown().looked;
-    let tries = "next: Nook tries again to close it";
+    let clean = "`nook task clean 1` tries at once to close the task";
     for (not_closed, next) in [
-        (None, "p opens another pull request, D drops it"),
-        (Some(NotClosed::MayPass), tries),
-        (Some(NotClosed::Fails("a lock".to_owned())), tries),
-        (
-            Some(NotClosed::ByMerge("no login".to_owned())),
-            "Nook tries again, D drops it",
-        ),
+        (&[][..], "p opens a new pull request"),
+        // This passes by itself, and nobody has to do anything.
+        (&[(1, None)], "next: Nook tries again to close it"),
+        (&[(1, Some("a lock"))], clean),
     ] {
-        let overview = Task {
-            not_closed,
-            ..merged_but_open.clone()
-        };
-        let status = super::Status::of(&overview, details, looked, here());
-        assert_eq!(status.next, next);
+        let mut app = of_pull_request(merged_but_open.clone());
+        tell_not_closed(&mut app, merged_but_open.state_event, not_closed);
+        let live = &app.spaces.shown().live;
+        let fresh = results(live.task(merged_but_open.id).unwrap());
+        give_results(&mut app, fresh);
+        let [steps, _] = header(&mut app);
+        assert!(steps.ends_with(next), "{steps}");
     }
 }
 
@@ -1517,26 +1581,33 @@ fn the_state_line_of_a_merged_task_says_merged() {
 
 #[test]
 fn the_pull_request_is_the_first_choice_and_says_its_problem_in_the_heading() {
-    for (status, heading) in [
-        (mika_asks_for_changes(), "pull request  changes requested"),
-        (test_fails_on_github(), "pull request  check failed"),
-        (conflicting(github(), None), "pull request  conflict"),
+    let look_at = "look at  ━━  1 of 1";
+    for (status, heading, says) in [
+        (mika_asks_for_changes(), look_at, "the review on PR #40"),
+        (test_fails_on_github(), look_at, "CI failed"),
+        (
+            conflicting(github(), None),
+            look_at,
+            "the pull request conflicts",
+        ),
         (
             in_state(github(), PullRequestState::Closed),
-            "pull request  closed",
+            look_at,
+            "the pull request was closed",
         ),
         (
             in_state(github(), PullRequestState::Merged),
-            "pull request  merged",
+            look_at,
+            "the pull request was merged",
         ),
-        (github(), "pull request"),
+        (github(), "pull request", "#40 Task number 1"),
     ] {
         let mut app = of_pull_request(with_status(1, status, 60));
 
         let screen = screen(&mut app);
 
         let rows: Vec<&str> = screen.lines().collect();
-        let is_chosen = |row: &&str| row.contains("▸ #40 Task number 1");
+        let is_chosen = |row: &&str| row.contains(&format!("▸ {says}"));
         let chosen = rows.iter().position(is_chosen).expect(&screen);
         // The window has a frame, and the list in it has one too.
         let in_the_window = rows[chosen - 1].split('┃').nth(1).expect(&screen);
@@ -1548,12 +1619,17 @@ fn the_pull_request_is_the_first_choice_and_says_its_problem_in_the_heading() {
 
 #[test]
 fn why_a_task_was_not_pushed_is_the_first_choice() {
-    for (overview, heading) in [
+    for (overview, below, title) in [
         (
             task(1, TaskState::Passed, "recorded", 60),
-            "no pull request",
+            "the remote said no",
+            "Nook could not push",
         ),
-        (with_status(1, github(), 60), "not pushed"),
+        (
+            with_status(1, github(), 60),
+            "pull request #40",
+            "pull request #40",
+        ),
     ] {
         let overview = Task {
             commit: Some("1a7e".to_owned()),
@@ -1569,9 +1645,15 @@ fn why_a_task_was_not_pushed_is_the_first_choice() {
         let [steps, _] = header(&mut app);
         let screen = screen(&mut app);
 
-        assert!(steps.ends_with("p tries again"), "{steps}");
-        assert!(screen.contains("▸ the remote said no"), "{screen}");
-        assert!(screen.contains(&format!("╭─ {heading} ─")), "{screen}");
+        assert!(steps.ends_with("p tries the push again"), "{steps}");
+        assert!(screen.contains("▸ Nook could not push"), "{screen}");
+        assert!(screen.contains(&format!("│   {below} ")), "{screen}");
+        assert!(screen.contains(&format!("╭─ {title}")), "{screen}");
+        assert!(screen.contains("the remote said "), "{screen}");
+        // It is not said a second time below that.
+        for heading in ["│ not pushed", "│ no pull request"] {
+            assert!(!screen.contains(heading), "{screen}");
+        }
     }
 }
 
@@ -1753,9 +1835,12 @@ fn when_github_does_not_answer_the_details_say_since_when() {
 
     let shown = screen(&mut app);
 
+    // It is broken between words after what the reason itself says.
+    let lines = shown.lines().filter_map(|line| line.split('│').nth(3));
+    let said = lines.map(str::trim).collect::<Vec<_>>().join(" ");
     assert!(
-        shown.contains("GitHub does not answer since 12m: gh: could not resolve host"),
-        "{shown}"
+        said.contains("GitHub does not answer since 12m: gh: could not resolve host"),
+        "{said}\n{shown}"
     );
     assert!(
         shown.contains("PR #40 changes requested, as of 12m ago"),
@@ -1867,11 +1952,12 @@ fn a_new_status_reaches_the_open_details_and_the_choice_and_the_place_stay() {
     );
     // The rows below the review are the same, and the text pane has the keys.
     let in_view = |screen: &str| {
-        let rows = screen.lines().filter(|line| line.contains("Remark"));
-        rows.map(|line| line.split('│').nth(2).unwrap().trim().to_owned())
-            .collect::<Vec<_>>()
+        let remarks = screen.split("Remark ").skip(1);
+        remarks.map(|it| it[..2].to_owned()).collect::<Vec<_>>()
     };
-    assert_eq!(in_view(&before), in_view(&after));
+    // Nothing is said above the text anymore, so there is room for more of it.
+    let (before, after) = (in_view(&before), in_view(&after));
+    assert_eq!(before, after[..before.len()]);
     // The new state is in the text, above the place.
     press_drawn(&mut app, 'g');
     let top = text(&render(&mut app, 100, 30));
@@ -1904,9 +1990,9 @@ fn a_task_behind_a_dropped_one_says_how_to_free_it_and_another_one_what_comes_ne
         turn: None,
         ..stuck(2, (1, TaskState::Running))
     };
-    let free = "C frees it, D gives it up too";
+    let free = "C does not let it wait for what was given up";
     let next = "next: the agent, once they are done";
-    let correct = "correct one of them, or free it with C";
+    let correct = ", and this one starts by itself";
     let issue = IssueRef {
         repository: None,
         number: 4,
@@ -1916,7 +2002,7 @@ fn a_task_behind_a_dropped_one_says_how_to_free_it_and_another_one_what_comes_ne
         blocked_by: vec![Blocker { issue, status }],
         ..waits.clone()
     };
-    let unblock = "drop it, or unblock its issue on GitHub";
+    let unblock = "from what blocks the issue on GitHub";
     for (overview, says, not) in [
         (behind, free, next),
         (not_planned, unblock, next),

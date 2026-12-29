@@ -1325,7 +1325,11 @@ fn what_cannot_be_read_is_not_known_and_the_others_are_still_compared() {
     // Exactly as much as is allowed.
     let large = File::create(begin(12).path().join("large")).unwrap();
     large.set_len(MAX_BYTES).unwrap();
-    let mut subjects: Vec<_> = { [1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 12].into_iter() }
+    // Without a sparse checkout, only somebody who hides a change sets this.
+    let skipped = begin(13);
+    skipped.git(&["update-index", "--skip-worktree", "a"]);
+    skipped.write("a", lines(&[(1, "thirteen")]));
+    let mut subjects: Vec<_> = { [1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 12, 13].into_iter() }
         .map(|task| (task, fixture.works(task)))
         .collect();
     subjects.insert(7, (8, missing));
@@ -1340,6 +1344,7 @@ fn what_cannot_be_read_is_not_known_and_the_others_are_still_compared() {
         (6, "a is hidden from Git"),
         (7, "its worktree is not on the branch nook/7"),
         (11, "a is in conflict"),
+        (13, "a is hidden from Git"),
     ] {
         let said = seen.why_not_known(About::Task(id(task)));
         assert!(said.contains(why), "{task}: {said}");
@@ -1347,11 +1352,11 @@ fn what_cannot_be_read_is_not_known_and_the_others_are_still_compared() {
     let driver = seen.why_not_known(About::Tasks(id(9), id(10)));
     assert_eq!(driver, "b.merged needs the merge driver \"x\"");
     seen.why_not_known(About::Task(id(8)));
-    assert_eq!(seen.found.not_known.len(), 8);
+    assert_eq!(seen.found.not_known.len(), 9);
     let looked: Vec<_> = seen.found.tasks.iter().map(|looked| looked.task).collect();
     assert_eq!(looked, [1, 2, 9, 10, 12].map(id));
     // Each has had its turn, so what fails each time does not come before the others.
-    let natural = pairs(&BTreeMap::new(), &(1..=12).map(id).collect::<Vec<_>>());
+    let natural = pairs(&BTreeMap::new(), &(1..=13).map(id).collect::<Vec<_>>());
     assert_eq!(seen.merges.turns.in_order(natural.clone()), natural);
 }
 

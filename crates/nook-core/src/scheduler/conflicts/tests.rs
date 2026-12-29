@@ -442,7 +442,7 @@ async fn a_look_that_fails_says_why() {
     let look = app
         .scheduler
         .clone()
-        .look_at(project, true, Some(last), LIMITS);
+        .look_for_conflicts_in(project, true, Some(last), LIMITS);
     let (_, next) = look.await;
 
     let next = next.unwrap();
@@ -468,7 +468,10 @@ async fn a_look_that_takes_too_long_is_given_up() {
         patience: Duration::from_millis(100),
     };
     let project = app.project.clone();
-    let look = app.scheduler.clone().look_at(project, true, None, limits);
+    let look = app
+        .scheduler
+        .clone()
+        .look_for_conflicts_in(project, true, None, limits);
     let (_, next) = timeout(DEADLINE, look).await.unwrap();
     assert!(next.is_none());
     let found = found(&app, |_| true).await;
@@ -488,7 +491,11 @@ async fn the_git_of_a_look_ends_with_the_daemon() {
         patience: NEVER,
     };
     let project = app.project.clone();
-    let look = tokio::spawn(app.scheduler.clone().look_at(project, true, None, long));
+    let look = tokio::spawn(
+        app.scheduler
+            .clone()
+            .look_for_conflicts_in(project, true, None, long),
+    );
     until("a merge waits", || lets_go_on(&fifo)).await;
     drop(app.scheduler.close());
     timeout(DEADLINE, look).await.unwrap().unwrap();

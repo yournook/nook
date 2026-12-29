@@ -207,7 +207,10 @@ impl Scheduler {
             for (project, is_end) in due {
                 if busy.insert(project.clone()) {
                     let last = last.remove(&project).flatten();
-                    going_on.spawn(self.clone().look_at(project, is_end, last, limits));
+                    going_on.spawn(
+                        self.clone()
+                            .look_for_conflicts_in(project, is_end, last, limits),
+                    );
                 }
             }
         }
@@ -248,7 +251,7 @@ impl Scheduler {
     }
 
     /// Looks at `project` if that is due, and tells what was found. Returns what the next look needs.
-    async fn look_at(
+    async fn look_for_conflicts_in(
         self,
         project: ProjectName,
         is_end: bool,

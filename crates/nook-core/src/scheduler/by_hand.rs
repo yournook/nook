@@ -479,19 +479,17 @@ impl Scheduler {
         }
         let push_waits = self.why_push_waits(project, &task);
         let history = store.history(id)?;
-        if !history.has_recorded_worktree() {
-            return Ok(WorktreeNow {
-                push_waits,
-                ..WorktreeNow::default()
-            });
-        }
-        // Not that of a run, which can begin meanwhile, nor one that is made from its name.
-        let index = self.0.nook.task_index(project, id);
-        let index = index.with_file_name(format!("look-{id}"));
-        let git = TaskGit::reopen_as_it_is(id, &registered.git_dir, &task.worktree, index)?;
-        let left_out = history.worktree();
-        let left_out = left_out.map(|config| LeftOut::new(config, history.placed.as_ref()));
-        let now = by_hand::worktree_now(&git, &task.branch, &left_out.unwrap_or_default())?;
+        let now = if history.has_recorded_worktree() {
+            // Not that of a run, which can begin meanwhile, nor one that is made from its name.
+            let index = self.0.nook.task_index(project, id);
+            let index = index.with_file_name(format!("look-{id}"));
+            let git = TaskGit::reopen_as_it_is(id, &registered.git_dir, &task.worktree, index)?;
+            let left_out = history.worktree();
+            let left_out = left_out.map(|config| LeftOut::new(config, history.placed.as_ref()));
+            by_hand::worktree_now(&git, &task.branch, &left_out.unwrap_or_default())?
+        } else {
+            WorktreeNow::default()
+        };
         Ok(WorktreeNow { push_waits, ..now })
     }
 }

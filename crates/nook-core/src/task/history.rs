@@ -552,17 +552,6 @@ impl History {
         self.branch_unread = change.branch_unread;
     }
 
-    /// Every commit that Nook knows to have been one of the task, also if it is not anymore, in no
-    /// order that means something. One of the base branch is among them only if a person had reset
-    /// the branch to it.
-    pub(crate) fn own_commits(&self) -> Vec<&str> {
-        let own = self.had_gates.iter().chain(self.made_by.keys());
-        let mut own: Vec<_> = own.map(String::as_str).collect();
-        own.sort_unstable();
-        own.dedup();
-        own
-    }
-
     /// Takes in what the branch has besides the recorded commit.
     fn find_commits(&mut self, found: CommitsFound) {
         if let Some(by_hand) = found.by_hand.as_deref().filter(|_| !found.without_base) {

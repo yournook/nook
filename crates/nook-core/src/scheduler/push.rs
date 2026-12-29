@@ -36,6 +36,8 @@ const AFTER_MERGE: &str = "its pull request would show changes that were merged 
 /// How far Nook got with a task that it pushes without being asked.
 enum Push {
     Over,
+    /// A person had its commit merged already.
+    Merged,
     /// Its branch has to be brought up to date first.
     NeedsUpdate {
         commit: String,
@@ -128,6 +130,12 @@ impl Scheduler {
         };
         let pushed = match self.try_push_unasked(project, id) {
             Ok(Push::Over) => Ok(()),
+            Ok(Push::Merged) => {
+                // Nook may not have heard of the merge yet, and would find the same task again at once.
+                // Whoever hears of it comes back here.
+                pushing.looks_again = false;
+                Ok(())
+            }
             Ok(Push::NeedsUpdate { commit }) => {
                 // If it is held back, the end of a run, a decision, or new room comes back here.
                 pushing.looks_again = false;
@@ -167,6 +175,15 @@ impl Scheduler {
         });
         match pushed {
             Ok(push) => Ok(push),
+            Err(Error::MergedAlready { .. }) => {
+                // One that Nook follows already is asked about soon. Both loops would wake each other
+                // without a pause as long as the merge cannot be recorded.
+                let is_new = !lacks_commit(&self.open_store(project)?.task(id)?);
+                if is_new {
+                    self.0.pushed.notify_one();
+                }
+                Ok(Push::Merged)
+            }
             Err(error) => {
                 self.leave_to_user(project, id, commit, &error, false)?;
                 Ok(Push::Over)

@@ -300,8 +300,7 @@ impl Push<'_> {
     }
 
     /// Pushes the task without being asked: what [`Push::plan`] finds, to the pull
-    /// request of the task if it has one. If a person had the commit merged already, that pull
-    /// request is recorded, and nothing is pushed.
+    /// request of the task if it has one. Fails with [`Error::MergedAlready`] as `p` does.
     pub(crate) fn open_unasked(
         &self,
         store: &mut EventStore,
@@ -310,7 +309,7 @@ impl Push<'_> {
         let (task, target, found) = self.look(store)?;
         let title = match found {
             Some(Found::Merged(merged)) => {
-                return Self::follow_merged(store, &task, merged.with(target.commit));
+                return Err(Self::follow_merged(store, &task, merged, target.commit));
             }
             Some(Found::Open(open)) => open.title,
             None => task.title(),
@@ -332,20 +331,13 @@ impl Push<'_> {
 
     /// The task, where it would be pushed, and the open pull request of its branch.
     ///
-    /// Fails if a person had the commit merged already: another pull request would show it again. That
-    /// one is recorded, because this can be the only time that Nook hears of it: once Git has removed
-    /// the remote branch, nothing says anymore that somebody has pushed the commit.
+    /// Fails with [`Error::MergedAlready`] if a person had the commit merged already: another pull
+    /// request would show it again.
     fn find(&self, store: &mut EventStore) -> Result<(Task, Target, Option<Opened>), Error> {
         let (task, target, found) = self.look(store)?;
         let open = match found {
             Some(Found::Merged(merged)) => {
-                let number = merged.number;
-                Self::follow_merged(store, &task, merged.with(target.commit))?;
-                return Err(Error::other(format!(
-                    "pull request #{number} was merged with the last commit of task {} already, so \
-                     there is nothing to push",
-                    self.id
-                )));
+                return Err(Self::follow_merged(store, &task, merged, target.commit));
             }
             Some(Found::Open(open)) => Some(open),
             None => None,
@@ -353,17 +345,31 @@ impl Push<'_> {
         Ok((task, target, open))
     }
 
-    /// Records that `pull_request`, which a person had merged, is that of `task`, unless something new
-    /// is known about the task. Whoever follows it hears of the merge next, and closes the task.
-    fn follow_merged(
-        store: &mut EventStore,
-        task: &Task,
-        pull_request: PullRequest,
-    ) -> Result<(), Error> {
+    /// Records that the pull request `merged`, which a person had merged with `commit`, is that of
+    /// `task`, unless something new is known about the task. This can be the only time that Nook hears
+    /// of it: once Git has removed the remote branch, nothing says anymore that somebody has pushed the
+    /// commit. Whoever follows it hears of the merge next, and closes the task.
+    ///
+    /// Nothing is recorded if Nook follows it already: that would forget that it was merged, and which
+    /// commit it had. One that was closed is asked about again only after a record.
+    ///
+    /// Returns why nothing is pushed.
+    fn follow_merged(store: &mut EventStore, task: &Task, merged: Opened, commit: String) -> Error {
+        let already = Error::MergedAlready {
+            number: merged.number,
+            id: task.id,
+        };
+        let known = { task.pull_request.as_ref() }.filter(|known| known.number == merged.number);
+        let status = task.pull_request_status.as_ref();
+        let was_closed = status.is_some_and(|status| status.state == PullRequestState::Closed);
+        if known.is_some() && !was_closed {
+            return already;
+        }
+        let pull_request = merged.with(known.map_or(commit, |known| known.commit.clone()));
         tracing::info!(task = %task.id, url = pull_request.url, "a person had it merged already");
         store
             .record_push_if(task.id, pull_request, None, |now| is_as_before(now, task))
-            .map(drop)
+            .map_or_else(|error| error, |_| already)
     }
 
     /// The task, where it would be pushed, and what GitHub has of its branch.

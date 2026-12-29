@@ -50,7 +50,7 @@ use crate::github::{GitHub, line};
 use crate::private;
 use crate::project::{ProjectName, Registry};
 use crate::pull_request::closing::{self as rules, Asked};
-use crate::pull_request::merged::{Merged, unknown};
+use crate::pull_request::merged::unknown;
 use crate::pull_request::rerun::Reruns;
 use crate::pull_request::{
     self, BATCH, Mergeability, PullRequestCheckOutcome, PullRequestState, PullRequestStatus,
@@ -258,17 +258,14 @@ impl Scheduler {
         let (registered, loaded) = load_project(&self.0.nook, project)?;
         let mut store = self.open_store(project)?;
         let task = store.task(id)?;
-        if worktree::may_close_merged(&task, pull_request) {
-            let (repo, history) = (&registered.git_dir, store.history(id)?);
-            let known = Merged::new(repo, (&task, &history), pull_request)?;
+        let is_known = task.commit.as_ref() == Some(&pull_request.commit);
+        if !is_known && worktree::may_close_merged(&task, pull_request) {
             // Somebody can have pushed after the commit of the task, from another clone. Only what was
             // merged says then whether it has that commit too. GitHub can take a while, so this
             // comes before `closing`, which keeps the queue from going on. If the task gets another
             // commit meanwhile, what is missing is an error, and a later try gets it.
-            if known.is_some_and(|known| known.needs_what_was_merged()) {
-                pull_request::fetch(repo, &self.0.environment, merged)
-                    .map_err(|error| unknown(pull_request, error))?;
-            }
+            pull_request::fetch(&registered.git_dir, &self.0.environment, merged)
+                .map_err(|error| unknown(pull_request, error))?;
         }
         let closed = self.closing(project, id, &loaded, |teardown| {
             let place = worktree::Place {

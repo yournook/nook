@@ -73,6 +73,61 @@ impl Fixture {
         assert_eq!(git(&worktree, &["rev-parse", "HEAD"]), commit);
         git(&worktree, &["reset", "--quiet", "--hard", "HEAD~1"]);
     }
+
+    /// Task 1 is in pull request 1, together with what a person has pushed since, and Nook knows that.
+    /// Returns that commit too.
+    async fn has_a_push() -> (Self, String) {
+        let fixture = Self::with_pull_request("echo ours > code").await;
+        let commit = fixture.commit_by_hand("added");
+        fixture.push_by_hand(&[]);
+        fixture.gates_run(2).await;
+        fixture.follow_opened().await;
+        assert_eq!(fixture.task().pull_request.unwrap().commit, commit);
+        (fixture, commit)
+    }
+
+    /// The same, but then the person moved the branch back to before their commit, and let the gates
+    /// run on that with `c`. The pull request still has the commit.
+    async fn moved_back() -> (Self, String) {
+        let (fixture, commit) = Self::has_a_push().await;
+        fixture.take_out(&commit);
+        fixture.look_for_commits().await;
+        let seen = fixture.task().by_hand.unwrap().commit;
+        let taken =
+            { &fixture.scheduler }.recheck_seen(project(), id(1), Vec::new(), Some(seen.clone()));
+        taken.await.unwrap();
+        let passed = fixture.scheduler.wait(&project(), id(1)).await.unwrap();
+        assert_eq!(passed.state, TaskState::Passed, "{}", passed.reason);
+        assert_eq!(passed.commit, Some(seen));
+        (fixture, commit)
+    }
+
+    /// Moves the branch of task 1 to what GitHub has of the base branch now, as people do after a merge.
+    fn reset_to_base(&self) {
+        let worktree = self.task().worktree;
+        let ssh = self.home.path().join("github/bin/ssh");
+        let ssh = format!("core.sshCommand={}", ssh.display());
+        let fetch = ["-c", &ssh, "-c", "ssh.variant=simple", "fetch", "--quiet"];
+        git(&worktree, &[&fetch[..], &["origin"]].concat());
+        git(&worktree, &["reset", "--quiet", "--hard", "origin/main"]);
+    }
+
+    /// What the daemon does after a run has passed, once.
+    async fn nook_pushes(&self) {
+        let scheduler = self.scheduler.clone();
+        spawn_blocking(move || scheduler.push_unasked(&project(), id(1)))
+            .await
+            .unwrap();
+    }
+}
+
+/// Whether `loop_` was woken since this was asked last.
+async fn is_woken(loop_: &tokio::sync::Notify) -> bool {
+    tokio::select! {
+        biased;
+        () = loop_.notified() => true,
+        () = std::future::ready(()) => false,
+    }
 }
 
 const HAS_IT: &str = "pull request #1 was merged with the last commit of task 1 already, so there is \
@@ -128,10 +183,7 @@ async fn no_second_pull_request_is_opened_for_what_was_merged_with_more_on_top()
 
         log_in();
         if by_itself {
-            let scheduler = fixture.scheduler.clone();
-            spawn_blocking(move || scheduler.push_unasked(&project(), id(1)))
-                .await
-                .unwrap();
+            fixture.nook_pushes().await;
             assert_eq!(fixture.task().push_failed, None);
         } else {
             assert_eq!(fixture.p_refuses().await, HAS_IT);
@@ -168,67 +220,181 @@ async fn p_opens_another_pull_request_for_what_no_merge_brought_into_the_base_br
 /// Nook never forces a push, so the pull request still has what the person took out.
 #[tokio::test]
 async fn a_task_from_which_a_person_took_a_merged_commit_away_stays_open() {
-    let mut fixture = Fixture::with_pull_request("echo ours > code").await;
-    let first = fixture.task().commit.unwrap();
-    let second = fixture.commit_by_hand("added");
-    fixture.push_by_hand(&[]);
-    fixture.gates_run(2).await;
-    fixture.follow_opened().await;
-    assert_eq!(fixture.task().pull_request.unwrap().commit, second);
-    fixture.take_out(&second);
-    fixture.look_for_commits().await;
-    let seen = Some(first.clone());
-    let taken = { &fixture.scheduler }.recheck_seen(project(), id(1), Vec::new(), seen);
-    taken.await.unwrap();
-    let passed = fixture.scheduler.wait(&project(), id(1)).await.unwrap();
-    assert_eq!(
-        (passed.state, passed.commit),
-        (TaskState::Passed, Some(first))
-    );
+    for (by_itself, was_closed) in [(false, false), (true, false), (false, true)] {
+        let (mut fixture, second) = Fixture::moved_back().await;
+        if was_closed {
+            fixture.github.close(1);
+            fixture.round().await;
+            assert_eq!(fixture.status().state, PullRequestState::Closed);
+            fixture.github.reopen(1);
+        }
+        fixture.github.merge(1, Merge::Squash);
+        // Nook has not heard of the merge yet, and this does not make it forget what was there.
+        if by_itself {
+            fixture.nook_pushes().await;
+            assert_eq!(fixture.task().push_failed, None);
+        } else {
+            assert_eq!(fixture.p_refuses().await, HAS_IT);
+        }
+        let (why, helps) = fixture.stays_open().await;
+        let says = format!(
+            "pull request #1 was merged, and it had commit {}, which the task does not have \
+             anymore; look at what was merged, and then close the task",
+            &second[..12]
+        );
+        assert_eq!(why, says);
+        assert_eq!(helps, [ActionKind::Clean, ActionKind::Drop]);
 
-    fixture.github.merge(1, Merge::Squash);
-    let (why, helps) = fixture.stays_open().await;
-    let says = format!(
-        "pull request #1 was merged with commit {}, which the task does not have anymore; look at \
-         what was merged, and then close the task",
-        &second[..12]
-    );
-    assert_eq!(why, says);
-    assert_eq!(helps, [ActionKind::Clean, ActionKind::Drop]);
-    // Also once it is recorded that the pull request has what is left of the task.
-    assert_eq!(fixture.p_refuses().await, HAS_IT);
-    assert_eq!(fixture.stays_open().await.0, says);
-
-    let cleaned = fixture.scheduler.clean(project(), id(1)).await.unwrap();
-    assert_eq!(cleaned.task.state, TaskState::Cleaned);
+        let cleaned = fixture.scheduler.clean(project(), id(1)).await.unwrap();
+        assert_eq!(cleaned.task.state, TaskState::Cleaned);
+    }
 }
 
-/// The commit of the task is known to be in the pull request, but not what somebody pushed on top.
+/// The gates have not run on the branch since, so what they found is still all of the task.
 #[tokio::test]
-async fn what_was_taken_out_is_looked_for_below_what_somebody_else_pushed() {
-    let mut fixture = Fixture::with_pull_request("echo ours > code").await;
-    let taken_out = fixture.commit_by_hand("added");
+async fn a_task_is_closed_if_its_branch_was_only_moved_back() {
+    let (mut fixture, commit) = Fixture::has_a_push().await;
+    fixture.take_out(&commit);
     fixture.look_for_commits().await;
-    fixture.push_by_hand(&[]);
-    fixture.take_out(&taken_out);
-    fixture.commit_to_the_pull_request();
     fixture.github.merge(1, Merge::Squash);
-    let log_in = fixture.without_login();
-    let (why, _) = fixture.stays_open().await;
-    assert!(why.starts_with("Nook cannot tell whether"), "{why}");
-    log_in();
-    let (why, _) = fixture.stays_open().await;
-    assert!(why.contains(&taken_out[..12]), "{why}");
+    fixture.round().await;
+    let task = fixture.task();
+    assert_eq!(task.state, TaskState::Merged, "{}", task.reason);
+}
+
+/// Nook has found the pushed commit, and did not record it as that of the task yet. After a squash, the
+/// base branch does not have it either.
+#[tokio::test]
+async fn a_merged_task_is_closed_after_a_reset_to_the_base_branch() {
+    let mut fixture = Fixture::with_pull_request("echo ours > code").await;
+    let commit = fixture.commit_by_hand("added");
+    fixture.look_for_commits().await;
+    assert_eq!(fixture.task().by_hand.unwrap().commit, commit);
+    fixture.push_by_hand(&[]);
+    fixture.github.merge(1, Merge::Squash);
+    fixture.reset_to_base();
+    fixture.look_for_commits().await;
+    fixture.round().await;
+    let task = fixture.task();
+    assert_eq!(task.state, TaskState::Merged, "{}", task.reason);
+}
+
+/// A person rejected the task while its branch was there. That was never work of the task, and it can
+/// come into the pull request with `Update branch`.
+#[tokio::test]
+async fn a_commit_of_the_base_branch_keeps_no_merged_task_open() {
+    let mut fixture = Fixture::with_pull_request("echo ours > code").await;
+    let of_base = fixture.commit_on_github(|clone| {
+        clone.write("other", "by others\n");
+    });
+    let commit = fixture.commit_by_hand("guarded");
+    fixture.push_by_hand(&[]);
+    fixture.look_for_commits().await;
+    let checked = fixture.scheduler.wait(&project(), id(1)).await.unwrap();
+    assert_eq!(checked.state, TaskState::NeedsReview, "{}", checked.reason);
+
+    fixture.reset_to_base();
+    fixture.look_for_commits().await;
+    assert_eq!(fixture.task().by_hand.unwrap().commit, of_base);
+    let verdict = Verdict::Rejected {
+        reason: "wrong".to_owned(),
+    };
+    let rejected = fixture
+        .scheduler
+        .decide(project(), id(1), Some(2), verdict)
+        .await;
+    assert_eq!(rejected.unwrap().0.state, TaskState::Failed);
+    let back = ["reset", "--quiet", "--hard", &commit];
+    git(&fixture.task().worktree, &back);
+
+    let remote = fixture.github.repository();
+    let remote = remote.to_str().unwrap();
+    let clone = TestRepo::init(fixture.home.path().join("updated"));
+    clone.set_user();
+    clone.git(&["pull", "-q", remote, "nook/1"]);
+    clone.git(&["pull", "-q", "--no-rebase", "--no-edit", remote, "main"]);
+    clone.git(&["push", "-q", remote, "HEAD:nook/1"]);
+    fixture.github.merge(1, Merge::Squash);
+    fixture.round().await;
+    let task = fixture.task();
+    assert_eq!(task.state, TaskState::Merged, "{}", task.reason);
+}
+
+/// As Cleaned, the tasks that need it would wait for ever.
+#[tokio::test]
+async fn p_does_not_let_nook_forget_the_merge_before_a_clean() {
+    let (mut fixture, _) = Fixture::checks_a_push("added").await;
+    fixture.github.merge(1, Merge::Squash);
+    fixture.lock_worktree("lock");
+    fixture.gates_end().await;
+    fixture.round().await;
+    assert_eq!(fixture.status().state, PullRequestState::Merged);
+    let events = fixture.events();
+    assert_eq!(fixture.p_refuses().await, HAS_IT);
+    assert_eq!(fixture.events(), events, "nothing is recorded");
+    fixture.lock_worktree("unlock");
+    let cleaned = fixture.scheduler.clean(project(), id(1)).await.unwrap();
+    assert_eq!(cleaned.task.state, TaskState::Merged);
+}
+
+#[tokio::test]
+async fn whoever_finds_the_merge_lets_nook_ask_about_it_at_once_and_does_not_look_again() {
+    for by_itself in [false, true] {
+        for is_followed in [false, true] {
+            let fixture = if is_followed {
+                let (fixture, _) = Fixture::checks_a_push("added").await;
+                fixture.gates_end().await;
+                fixture
+            } else {
+                Fixture::new().opened_by_a_person().await
+            };
+            fixture.github.merge(1, Merge::Squash);
+            let shared = &fixture.scheduler.0;
+            is_woken(&shared.pushed).await;
+            is_woken(&shared.to_push).await;
+            if by_itself {
+                fixture.nook_pushes().await;
+            } else {
+                fixture.p_refuses().await;
+            }
+            // By itself, Nook asks about one that it follows only in the next round. Otherwise the two
+            // loops would wake each other without end if the merge cannot be recorded.
+            let asks_at_once = !(by_itself && is_followed);
+            assert_eq!(is_woken(&shared.pushed).await, asks_at_once);
+            assert!(!is_woken(&shared.to_push).await);
+        }
+    }
+}
+
+/// Nook does not ask about a closed one anymore once the task went on, so `p` has to say it.
+#[tokio::test]
+async fn p_lets_nook_follow_a_closed_pull_request_that_was_opened_again_and_merged() {
+    let mut fixture = Fixture::with_pull_request("echo ours > code").await;
+    fixture.github.close(1);
+    fixture.round().await;
+    let plan = fixture.scheduler.plan_fix(project(), id(1), 0).await;
+    let faults = plan.unwrap().faults.into_iter().map(|it| it.fault);
+    let again = "echo more > code".to_owned();
+    let fix = { &fixture.scheduler }.fix(project(), id(1), faults.collect(), again, 0, None);
+    fix.await.unwrap();
+    let task = fixture.scheduler.wait(&project(), id(1)).await.unwrap();
+    assert_eq!(task.state, TaskState::Passed, "{}", task.reason);
+    fixture.github.reopen(1);
+    fixture.push_by_hand(&[]);
+    fixture.github.merge(1, Merge::Squash);
+    fixture.round().await;
+    assert_eq!(fixture.status().state, PullRequestState::Closed);
+
+    assert_eq!(fixture.p_refuses().await, HAS_IT);
+    fixture.round().await;
+    let task = fixture.task();
+    assert_eq!((task.state, &*task.reason), (TaskState::Merged, "PR #1"));
 }
 
 /// As Cleaned, the tasks that need it would wait for ever, and nobody has told the person yet.
 #[tokio::test]
 async fn a_clean_says_first_that_more_was_merged_than_the_task_has() {
-    let mut fixture = Fixture::with_pull_request("echo ours > code").await;
-    let taken_out = fixture.commit_by_hand("added");
-    fixture.look_for_commits().await;
-    fixture.push_by_hand(&[]);
-    fixture.take_out(&taken_out);
+    let (mut fixture, taken_out) = Fixture::moved_back().await;
     fixture.github.merge(1, Merge::Squash);
     fixture.round().await;
     let refused = fixture.scheduler.clean(project(), id(1)).await.unwrap_err();
@@ -244,23 +410,6 @@ async fn a_clean_says_first_that_more_was_merged_than_the_task_has() {
     assert_eq!(cleaned.task.state, TaskState::Cleaned);
 }
 
-/// The person tidied up after the merge. Their commit waited for `c`, and is in what was merged.
-#[tokio::test]
-async fn a_merged_task_whose_branch_a_person_deleted_is_closed() {
-    let mut fixture = Fixture::with_pull_request("echo ours > code").await;
-    fixture.commit_by_hand("added");
-    fixture.look_for_commits().await;
-    fixture.push_by_hand(&[]);
-    fixture.github.merge(1, Merge::Squash);
-    let worktree = fixture.task().worktree;
-    let worktree = worktree.to_str().unwrap();
-    fixture.repo.git(&["worktree", "remove", worktree]);
-    fixture.repo.git(&["branch", "-q", "-D", "nook/1"]);
-    fixture.round().await;
-    let task = fixture.task();
-    assert_eq!(task.state, TaskState::Merged, "{}", task.reason);
-}
-
 /// That is in the way of a drop too.
 #[tokio::test]
 async fn a_merged_task_whose_branch_cannot_be_read_offers_no_drop() {
@@ -273,19 +422,6 @@ async fn a_merged_task_whose_branch_cannot_be_read_offers_no_drop() {
     assert_eq!(helps, [ActionKind::Clean]);
     let dropped = fixture.scheduler.drop_task(project(), id(1), None);
     dropped.await.unwrap_err();
-}
-
-/// The gates have not seen it, but nobody took it out.
-#[tokio::test]
-async fn a_task_is_closed_if_its_branch_has_the_new_commit_that_was_merged() {
-    let mut fixture = Fixture::with_pull_request("echo ours > code").await;
-    fixture.commit_by_hand("added");
-    fixture.look_for_commits().await;
-    fixture.push_by_hand(&[]);
-    fixture.github.merge(1, Merge::Squash);
-    fixture.round().await;
-    let task = fixture.task();
-    assert_eq!((task.state, &*task.reason), (TaskState::Merged, "PR #1"));
 }
 
 /// The gates say nothing anymore about whether it is merged.
@@ -497,10 +633,7 @@ async fn nook_opens_no_pull_request_for_what_a_person_had_merged_already() {
     let mut fixture = Fixture::new().opened_by_a_person().await;
     fixture.github.merge(1, Merge::Squash);
     let pushes = fixture.github.pushes().len();
-    let scheduler = fixture.scheduler.clone();
-    spawn_blocking(move || scheduler.push_unasked(&project(), id(1)))
-        .await
-        .unwrap();
+    fixture.nook_pushes().await;
     let task = fixture.task();
     assert_eq!(task.push_failed, None);
     assert_eq!(task.pull_request.map(|it| it.commit), task.commit);

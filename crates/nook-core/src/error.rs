@@ -85,13 +85,23 @@ pub enum Error {
         number: u64,
         source: Box<dyn std::error::Error + Send + Sync>,
     },
-    /// What was merged has `commit`, which a person took out of the task, so Nook does not close it.
+    /// The merged pull request had `commit`, and the gates ran later on a branch that a person had moved
+    /// back to before it. So Nook does not close the task.
     #[error(
-        "pull request #{number} was merged with commit {}, which the task does not have anymore; \
-         look at what was merged, and then close the task",
+        "pull request #{number} was merged, and it had commit {}, which the task does not have \
+         anymore; look at what was merged, and then close the task",
         commit.get(..12).unwrap_or(commit)
     )]
     MergedWithMore { number: u64, commit: String },
+    /// The pull request was merged with the last commit of the task, so nothing is pushed.
+    #[error(
+        "pull request #{number} was merged with the last commit of task {id} already, so there is \
+         nothing to push"
+    )]
+    MergedAlready {
+        number: u64,
+        id: crate::task::TaskId,
+    },
     /// What only people read: `text` says what did not work, or why a request was refused
     /// and what to do about it.
     #[error("{text}")]

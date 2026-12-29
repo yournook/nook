@@ -10,6 +10,7 @@ use super::hear::ended_because;
 use super::{Scheduler, settled};
 use crate::Error;
 use crate::error::describe;
+use crate::lead::copy::next_conversation;
 use crate::lead::key::LeadKey;
 use crate::lead::program::Program;
 use crate::lead::record::Record;
@@ -217,7 +218,9 @@ impl Scheduler {
         let mut record = Record::read(&file)?;
         self.remove_all_copies(lead, &mut record)?;
         record.talk = None;
-        record.first = record.last + 1;
+        // A record that somebody moved away knew of more than this one.
+        record.first = next_conversation(&self.0.nook, lead)?.max(record.last + 1);
+        record.last = record.first - 1;
         record.said.clear();
         record.is_silent = false;
         record.is_removed = false;

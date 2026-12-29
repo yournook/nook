@@ -25,6 +25,7 @@ fn texts(app: &App, machine: &Machine) -> Vec<String> {
 fn all() -> Lead {
     Lead {
         said: vec!["A new conversation has begun.".to_owned()],
+        plans: vec!["Plan 1 waits.".to_owned(), "Plan 2 waits.".to_owned()],
         still_runs: Some("a process of it still runs".to_owned()),
         changes: vec![
             taken_away(1, "app", "first.rs"),
@@ -49,6 +50,9 @@ fn the_notes_have_all_that_the_command_line_says_with_the_newest_first() {
         texts(&app, &here),
         [
             "A new conversation has begun.",
+            "",
+            "Plan 1 waits.",
+            "Plan 2 waits.",
             "",
             "Nook could not stop the program of the lead, and a process of it still runs. The next \
              start tries that again, and starts the lead only once it is over.",
@@ -119,18 +123,24 @@ fn the_news_is_what_matters_most_and_counts_the_rest() {
 
     let mut app = talking(of_project("app"), all());
     let runs = "a process of it still runs".to_owned();
-    assert_eq!(of(&app), Some((runs, 4)));
+    assert_eq!(of(&app), Some((runs, 6)));
 
     let mut changed = all();
     changed.still_runs = None;
+    let quiet = Lead {
+        changes: Vec::new(),
+        ..changed.clone()
+    };
     let changed = talking(of_project("app"), changed);
     let (newest, count) = of(&changed).unwrap();
     assert!(newest.contains("second.rs"), "{newest}");
-    assert_eq!(count, 3);
+    assert_eq!(count, 5);
+    let quiet = talking(of_project("app"), quiet);
+    assert_eq!(of(&quiet), Some(("Plan 2 waits.".to_owned(), 3)));
 
     later(&mut app);
     answer_lead(&mut app, Asked::Show, Err("no\nanswer"));
-    assert_eq!(of(&app), Some(("no answer".to_owned(), 5)));
+    assert_eq!(of(&app), Some(("no answer".to_owned(), 7)));
     let first = lines(open_lead(&app), &here).remove(0);
     let why = "The daemon cannot say how the lead stands: no answer";
     assert_eq!(first, (LineKind::Failure, why.to_owned()));

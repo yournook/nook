@@ -850,7 +850,8 @@ pub enum Request {
     ShowLeadPlan {
         #[serde(flatten)]
         lead: LeadKey,
-        /// The number of the conversation, or `None` for the one that goes on.
+        /// The number of the conversation, or `None` for the one that goes on, or else the last one
+        /// that has plans.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         conversation: Option<u32>,
         /// The number of the plan, or `None` for the first one that waits for the person, or else the

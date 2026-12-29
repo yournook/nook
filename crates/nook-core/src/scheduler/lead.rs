@@ -185,7 +185,6 @@ impl Scheduler {
             Vec::new()
         });
         let tasks = self.tasks_of_lead(lead, talk.number, &talk.projects, &mut said);
-        said.extend(self.plans_that_wait(lead, record, talk.number));
         // Asked each time, because it can end by itself or by the hand of the person.
         let ran = talk.process.as_ref().filter(|_| program.is_none());
         let still_runs = ran.and_then(|ran| {
@@ -200,6 +199,7 @@ impl Scheduler {
             copies,
             is_running: program.is_some(),
             said,
+            plans: self.plans_that_wait(lead, record),
             can_make_tasks: silence.is_none() && !program.is_some_and(Program::may_miss),
             changes: { changes.map(|it| LeadChange::new(it, &talk.projects)) }.collect(),
             tasks,

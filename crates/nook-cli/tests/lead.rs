@@ -574,6 +574,9 @@ fn whoever_answers_about_a_plan_that_another_one_replaces_makes_nothing_and_is_t
     let cleared = fixture.nook(&["lead", "clear"]);
     let says = "`nook lead plan 2 --conversation 1` shows it and asks you";
     assert!(cleared.contains(says), "{cleared}");
+    let status = fixture.nook(&["lead", "status"]);
+    assert!(status.contains(says), "{status}");
+    assert_eq!(fixture.nook(&["lead", "plan"]), other);
     let of = ["--conversation", "1"];
     let (success, after) = answers(sees_plan(&fixture, &of, "1 task"), "n\r");
     let says = "`nook lead plan 2 --conversation 1` asks you again in a terminal";

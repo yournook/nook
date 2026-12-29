@@ -5,7 +5,6 @@ use std::time::Duration;
 use tokio::sync::oneshot;
 use tokio::time::{Instant, timeout_at};
 
-use super::plan::To;
 use super::{Scheduler, settled};
 use crate::Error;
 use crate::error::describe;
@@ -77,18 +76,24 @@ impl Scheduler {
             record.take_back();
             let talk = record.talk.as_ref().filter(|_| !record.is_removed);
             let lead = { talk.map(|_| self.lead_of(key, &record, program)) }.transpose()?;
+            // Whoever clears a conversation has not decided about its plans.
+            let plans = match lead {
+                Some(_) => Vec::new(),
+                None => self.plans_that_wait(key, &record),
+            };
             let mut cleared = conversations(&self.0.nook, key)?;
             cleared.retain(|number| talk.is_none_or(|talk| talk.number != *number));
             let state = match program {
                 Some(program) => program.shown(),
                 None => at_rest(talk.is_some_and(|talk| talk.is_answered)),
             };
-            Ok::<_, Error>((state, lead, cleared))
+            Ok::<_, Error>((state, lead, plans, cleared))
         };
         match read() {
-            Ok((state, lead, cleared)) => LeadStatus {
+            Ok((state, lead, plans, cleared)) => LeadStatus {
                 state: Some(state),
                 lead,
+                plans,
                 cleared,
                 error: None,
                 ..unknown(key, owner, String::new())
@@ -171,7 +176,7 @@ impl Scheduler {
         record.write(&file)?;
         self.0.leads.tell();
         let tasks = self.tasks_of_lead(lead, number, &knows, &mut said);
-        said.extend(self.plan_news(lead, number, To::Person));
+        said.extend(self.plans_that_wait(lead, &record));
         Ok(Step::Cleared(ClearedLead {
             conversation: number,
             tasks,
@@ -241,6 +246,7 @@ fn unknown(lead: &LeadKey, owner: Owner, error: String) -> LeadStatus {
         reads: owner.projects,
         state: None,
         lead: None,
+        plans: Vec::new(),
         cleared: Vec::new(),
         error: Some(error),
     }

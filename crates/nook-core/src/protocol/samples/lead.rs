@@ -137,6 +137,7 @@ pub(crate) fn all() -> Samples {
         is_running: true,
         still_runs: None,
         said: vec!["The program of the lead exited with code 1.".to_owned()],
+        plans: vec!["The lead has drafted plan 1.".to_owned()],
         can_make_tasks: true,
         changes: vec![change, unknown],
         tasks: vec![added().task],
@@ -153,6 +154,7 @@ pub(crate) fn all() -> Samples {
         reads: vec![reads("app", "App")],
         state,
         lead,
+        plans: Vec::new(),
         cleared: vec![1],
         error: error.map(str::to_owned),
     };
@@ -176,7 +178,10 @@ pub(crate) fn all() -> Samples {
         status(Some(LeadState::Working), Some(lead.clone()), None),
         status(Some(LeadState::Asking), Some(lead.clone()), None),
         status(Some(LeadState::Answered), Some(lead.clone()), None),
-        status(Some(LeadState::Waiting), None, None),
+        LeadStatus {
+            plans: lead.plans.clone(),
+            ..status(Some(LeadState::Waiting), None, None)
+        },
         status(
             None,
             None,

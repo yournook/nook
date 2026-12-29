@@ -352,6 +352,12 @@ impl Record {
         })
     }
 
+    /// Whether the conversation with this `number` was about the project as it is there now, and not
+    /// about an earlier one of the same name.
+    pub(crate) fn is_of_this_project(&self, number: u32) -> bool {
+        !self.is_removed && number >= self.first
+    }
+
     /// Whether nobody has talked with the lead yet, or all of that is over.
     pub(crate) fn is_empty(&self) -> bool {
         self.talk.is_none() && self.copies.is_empty()

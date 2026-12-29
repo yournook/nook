@@ -113,13 +113,14 @@ impl Scheduler {
         Ok(plan)
     }
 
-    /// The plan of `lead` with this `number` in this `conversation`, or in the one that goes on. Without
-    /// a number, the first one that waits for the person, or else the last one.
+    /// The plan of `lead` with this `number` in this `conversation`, or in the one that goes on, or, if
+    /// none does, in the last one that has plans. Without a number, the first one that waits for the
+    /// person, or else the last one.
     ///
     /// # Errors
     ///
-    /// Fails if there is no such project, group, conversation, or plan, and if nobody can tell how the
-    /// plan stands.
+    /// Fails if there is no such project, group, conversation, or plan, if the conversation was about an
+    /// earlier project of the same name, and if nobody can tell how the plan stands.
     pub(crate) async fn lead_plan(
         &self,
         lead: LeadKey,
@@ -132,7 +133,7 @@ impl Scheduler {
                 Some(conversation) => conversation,
                 None => this.last_conversation(&lead)?,
             };
-            let drafts = plan::read(&this.0.nook.lead_plans(&lead, conversation))?;
+            let drafts = this.drafts_in(&lead, conversation)?;
             if let Some(number) = number {
                 return this.plan_of(&lead, conversation, &drafts, number);
             }
@@ -149,13 +150,47 @@ impl Scheduler {
         .await
     }
 
-    /// The number of the conversation of `lead` that goes on, or of the last one.
+    /// The number of the conversation of `lead` that goes on, or of the last one that has plans.
     fn last_conversation(&self, lead: &LeadKey) -> Result<u32, Error> {
         let mut record = Record::read(&self.0.nook.lead_record(lead))?;
         // A start that failed can still be there, such as after the disk was full.
         record.take_back();
         let talk = record.talk.as_ref().filter(|_| !record.is_removed);
-        Ok(talk.ok_or_else(|| no_talk(lead, &record))?.number)
+        if let Some(talk) = talk {
+            return Ok(talk.number);
+        }
+        let last = self.last_with_plans(lead, &record)?;
+        last.ok_or_else(|| no_talk(lead, &record))
+    }
+
+    /// The number of the last conversation with `lead` that has plans, before the one that goes on if
+    /// one does.
+    fn last_with_plans(&self, lead: &LeadKey, record: &Record) -> Result<Option<u32>, Error> {
+        let nook = &self.0.nook;
+        let talk = record.talk.as_ref();
+        let mut before = conversations(nook, lead)?;
+        before.retain(|it| {
+            record.is_of_this_project(*it) && talk.is_none_or(|talk| *it < talk.number)
+        });
+        let has_plans = |it: &u32| is_gone(&nook.lead_plans(lead, *it)) != Ok(true);
+        Ok(before.into_iter().rev().find(has_plans))
+    }
+
+    /// The plans that `lead` has drafted in this `conversation`.
+    ///
+    /// # Errors
+    ///
+    /// Fails if they cannot be read, and if they are for an earlier project of the same name.
+    fn drafts_in(&self, lead: &LeadKey, conversation: u32) -> Result<Vec<Draft>, Error> {
+        let record = Record::read(&self.0.nook.lead_record(lead))?;
+        if !record.is_of_this_project(conversation) {
+            return Err(Error::other(format!(
+                "conversation {conversation} was about an earlier {} of the same name, which was \
+                 removed, so its plans are not for this one",
+                lead.kind()
+            )));
+        }
+        plan::read(&self.0.nook.lead_plans(lead, conversation))
     }
 
     /// Creates all tasks of the plan of `lead` with this conversation and number, or none. With
@@ -163,8 +198,9 @@ impl Scheduler {
     ///
     /// # Errors
     ///
-    /// Fails if there is no such plan, if it was added already or another one counts instead, and with
-    /// every mistake in it. That an issue has another text by now is one.
+    /// Fails as [`lead_plan`](Self::lead_plan) does, if the plan was added already or another one counts
+    /// instead, and with every mistake in it. That an issue has another text by now is one, and so is
+    /// that the person has not read it, unless this is `only_check`.
     pub(crate) async fn add_lead_plan(
         &self,
         lead: LeadKey,
@@ -178,7 +214,7 @@ impl Scheduler {
         let alone = self.0.leads.seat(&lead).alone().await;
         self.blocking(move |this| {
             let _alone = alone;
-            let drafts = plan::read(&this.0.nook.lead_plans(&lead, conversation))?;
+            let drafts = this.drafts_in(&lead, conversation)?;
             let draft = plan::numbered(&drafts, number);
             let draft = draft.ok_or_else(|| no_plan(conversation, Some(number)))?;
             if let Some(by) = plan::replaced_by(&drafts, number) {
@@ -210,7 +246,7 @@ impl Scheduler {
         self.blocking(move |this| {
             let _alone = alone;
             let file = this.0.nook.lead_plans(&lead, conversation);
-            let mut drafts = plan::read(&file)?;
+            let mut drafts = this.drafts_in(&lead, conversation)?;
             let mut now = this.plan_of(&lead, conversation, &drafts, number)?;
             if now.state == PlanState::Open {
                 for (it, draft) in (1..).zip(&mut drafts) {
@@ -224,28 +260,18 @@ impl Scheduler {
         .await
     }
 
-    /// The plans of `lead` that wait for the person, each in a sentence: those of the `conversation` that
-    /// goes on, and those of the last one before it in which there is any. Nothing of this is recorded,
-    /// because the person can decide at any time.
-    pub(super) fn plans_that_wait(
-        &self,
-        lead: &LeadKey,
-        record: &Record,
-        conversation: u32,
-    ) -> Vec<String> {
-        let nook = &self.0.nook;
-        let mut news = match conversations(nook, lead) {
-            Ok(mut before) => {
-                // Those before the first one were about another project of the same name.
-                before.retain(|it| (record.first..conversation).contains(it));
-                let has_plans = |it: &u32| is_gone(&nook.lead_plans(lead, *it)) != Ok(true);
-                let last = before.into_iter().rev().find(has_plans);
-                last.map_or_default(|it| self.plan_news(lead, it, To::Person))
-            }
+    /// The plans of `lead` that wait for the person, each in a sentence: those of the last conversation
+    /// that is over and has plans, and those of the one that goes on, if one does. Nothing of this is
+    /// recorded, because the person can decide at any time.
+    pub(super) fn plans_that_wait(&self, lead: &LeadKey, record: &Record) -> Vec<String> {
+        let news = |number| self.plan_news(lead, number, To::Person);
+        let mut all = match self.last_with_plans(lead, record) {
+            Ok(last) => last.map_or_default(news),
             Err(error) => vec![unknown_plans(&error)],
         };
-        news.extend(self.plan_news(lead, conversation, To::Person));
-        news
+        let talk = record.talk.as_ref().filter(|_| !record.is_removed);
+        all.extend(talk.map_or_default(|talk| news(talk.number)));
+        all
     }
 
     /// What there is to say of the plans of `lead` in this `conversation` that no later one replaces,
@@ -321,6 +347,9 @@ impl Scheduler {
             task.read = issue.cloned();
         }
         let mut found = bad_prompts(&file);
+        if !only_check {
+            found.extend(unread_issues(&file));
+        }
         let only_check = only_check || !file.is_valid() || !found.is_empty();
         let owner = lead.owner(&Registry::load(&self.0.nook)?)?;
         let by_lead = by_lead(lead, owner.label, conversation, draft);
@@ -394,6 +423,24 @@ fn bad_prompts(file: &TaskFile) -> Vec<Mistake> {
         }
     }
     bad
+}
+
+/// The issues that the tasks of `file` name and the person has not read. The agent would get a text that
+/// they never saw.
+fn unread_issues(file: &TaskFile) -> Vec<Mistake> {
+    let mut unread = Vec::new();
+    for (task, it) in file.tasks.iter().enumerate() {
+        if let (Some(number), None) = (it.issue, &it.read) {
+            unread.push(Mistake {
+                task,
+                field: Field::Issue,
+                message: format!(
+                    "you were not shown the text of issue #{number}, which its agent gets"
+                ),
+            });
+        }
+    }
+    unread
 }
 
 fn no_plan(conversation: u32, number: Option<u32>) -> Error {

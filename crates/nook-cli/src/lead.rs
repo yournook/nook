@@ -79,7 +79,8 @@ pub enum LeadCommand {
     Plan {
         /// The number of the plan [default: the first one that waits for you, or else the last one].
         number: Option<u32>,
-        /// The number of the conversation in which it was drafted [default: the one that goes on].
+        /// The number of the conversation in which it was drafted [default: the one that goes on, or
+        /// else the last one that has plans].
         #[arg(long)]
         conversation: Option<u32>,
     },
@@ -322,6 +323,7 @@ impl<'a> Shown<'a> {
                      agree to\n";
         }
         text += &sentences(&lead.said);
+        text += &sentences(&lead.plans);
         text += &self.changes(&lead.changes);
         text += &self.tasks(&lead.tasks);
         let _ = writeln!(
@@ -352,8 +354,9 @@ impl<'a> Shown<'a> {
             Ok(None) => return format!("{head}; the daemon has stopped\n"),
             Err(error) => return format!("{head}; {}\n", one_line(&format!("{error:#}"))),
         };
-        let news = { now.said.iter() }.filter(|it| !before.said.contains(it));
-        let news = sentences(&news.cloned().collect::<Vec<_>>());
+        let said = { now.said.iter() }.filter(|it| !before.said.contains(it));
+        let plans = { now.plans.iter() }.filter(|it| !before.plans.contains(it));
+        let news = sentences(&said.chain(plans).cloned().collect::<Vec<_>>());
         if now.conversation != before.conversation {
             let log = self.command(&format!("log {}", before.conversation));
             return format!(
@@ -512,16 +515,18 @@ fn status(daemon: &Address, leads: &[LeadStatus]) -> String {
     let mut text = String::new();
     for (row, status) in rows.lines().zip(leads) {
         let _ = writeln!(text, "{row}");
+        let mut more = sentences(&status.plans);
         if let Some(lead) = &status.lead {
             let shown = Shown::new(daemon, &status.of, &status.label);
-            let more = copies(&status.of, lead)
-                + &shown.still_runs(lead)
-                + &sentences(&lead.said)
-                + &shown.changes(&lead.changes)
-                + &shown.tasks(&lead.tasks);
-            for line in more.lines() {
-                let _ = writeln!(text, "  {line}");
-            }
+            more += &copies(&status.of, lead);
+            more += &shown.still_runs(lead);
+            more += &sentences(&lead.said);
+            more += &sentences(&lead.plans);
+            more += &shown.changes(&lead.changes);
+            more += &shown.tasks(&lead.tasks);
+        }
+        for line in more.lines() {
+            let _ = writeln!(text, "  {line}");
         }
     }
     text
@@ -612,7 +617,7 @@ struct OneLead<'a> {
     copies: &'a [LeadCopy],
     is_running: bool,
     still_runs: Option<&'a str>,
-    said: &'a [String],
+    said: Vec<&'a str>,
     changes: &'a [LeadChange],
     tasks: &'a [LeadTask],
     cleared: &'a [u32],
@@ -622,6 +627,9 @@ struct OneLead<'a> {
 fn to_json(leads: &[LeadStatus]) -> anyhow::Result<String> {
     let leads = leads.iter().map(|status| {
         let lead = status.lead.as_ref();
+        // Those of the plans that wait are sentences like the others there.
+        let said = lead.map_or(&[][..], |lead| &lead.said).iter();
+        let plans = lead.map_or(&status.plans, |lead| &lead.plans);
         let copies: &[LeadCopy] = lead.map_or(&[], |lead| &lead.copies);
         // A group has one of each for each project, which are in `copies`.
         let copy = match status.of {
@@ -641,7 +649,7 @@ fn to_json(leads: &[LeadStatus]) -> anyhow::Result<String> {
             copies,
             is_running: lead.is_some_and(|lead| lead.is_running),
             still_runs: lead.and_then(|lead| lead.still_runs.as_deref()),
-            said: lead.map_or(&[], |lead| &lead.said),
+            said: said.chain(plans).map(String::as_str).collect(),
             changes: lead.map_or(&[], |lead| &lead.changes),
             tasks: lead.map_or(&[], |lead| &lead.tasks),
             cleared: &status.cleared,

@@ -191,6 +191,9 @@
   "said": [
     "The program of the lead exited with code 1."
   ],
+  "plans": [
+    "The lead has drafted plan 1."
+  ],
   "can_make_tasks": true,
   "changes": [
     {
@@ -262,6 +265,9 @@
         "still_runs": "its process group 4711 may still run",
         "said": [
           "The program of the lead exited with code 1."
+        ],
+        "plans": [
+          "The lead has drafted plan 1."
         ],
         "can_make_tasks": true,
         "changes": [
@@ -336,6 +342,9 @@
         "still_runs": null,
         "said": [
           "The program of the lead exited with code 1."
+        ],
+        "plans": [
+          "The lead has drafted plan 1."
         ],
         "can_make_tasks": true,
         "changes": [
@@ -411,6 +420,9 @@
         "said": [
           "The program of the lead exited with code 1."
         ],
+        "plans": [
+          "The lead has drafted plan 1."
+        ],
         "can_make_tasks": true,
         "changes": [
           {
@@ -485,6 +497,9 @@
         "said": [
           "The program of the lead exited with code 1."
         ],
+        "plans": [
+          "The lead has drafted plan 1."
+        ],
         "can_make_tasks": true,
         "changes": [
           {
@@ -543,6 +558,9 @@
       ],
       "state": "waiting",
       "lead": null,
+      "plans": [
+        "The lead has drafted plan 1."
+      ],
       "cleared": [
         1
       ],
@@ -601,6 +619,9 @@
         "still_runs": null,
         "said": [
           "The program of the lead exited with code 1."
+        ],
+        "plans": [
+          "The lead has drafted plan 1."
         ],
         "can_make_tasks": true,
         "changes": [

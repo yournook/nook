@@ -1,5 +1,7 @@
 use std::fs;
+use std::os::unix::fs::symlink;
 
+use nook_test_support::{FakeGitHub, write_executable};
 use tokio::time::timeout;
 
 use super::super::add_task::tests::{adds, asked as asked_for_a_task};
@@ -79,19 +81,19 @@ async fn shows(
 }
 
 /// The numbers of the tasks that are made of this plan, or would be.
-async fn adds_plan(
+async fn adds_plan(it: &Talks, plan: (u32, u32), only_check: bool) -> Result<Vec<u64>, String> {
+    adds_having_read(it, plan, Vec::new(), only_check).await
+}
+
+/// The same after the person has `read` these issues.
+async fn adds_having_read(
     it: &Talks,
     (conversation, number): (u32, u32),
+    read: Vec<Issue>,
     only_check: bool,
 ) -> Result<Vec<u64>, String> {
     let scheduler = &it.app.scheduler;
-    let adds = scheduler.add_lead_plan(
-        it.lead.clone(),
-        conversation,
-        number,
-        Vec::new(),
-        only_check,
-    );
+    let adds = scheduler.add_lead_plan(it.lead.clone(), conversation, number, read, only_check);
     match timeout(DEADLINE, adds).await.expect("it answers") {
         Ok(Response::TasksRequested { tasks }) => {
             Ok(tasks.iter().map(|it| it.task.id.get()).collect())
@@ -120,12 +122,6 @@ fn added(numbers: &[u64]) -> PlanState {
     PlanState::Added {
         tasks: tasks.collect(),
     }
-}
-
-/// What the lead has to say about plans.
-fn about_plans(said: &[String]) -> Vec<&str> {
-    let said = said.iter().map(String::as_str);
-    said.filter(|it| it.contains(" plan")).collect()
 }
 
 /// What the person reads of [`PLAN`] as long as it waits as the plan 1 of the first conversation.
@@ -167,7 +163,7 @@ async fn nothing_of_a_plan_is_made_before_the_person_agrees_and_all_of_it_after(
     };
     assert_eq!(drafted, expected);
     assert_eq!(shows(&it, None, None).await.unwrap(), expected);
-    assert_eq!(about_plans(&it.show().await.said), [WAITS]);
+    assert_eq!(it.show().await.plans, [WAITS]);
     let told = it.prompts(&run).await;
     let says = "The person has not agreed to plan 1, with 2 tasks for app yet. They see it with \
                 `nook lead plan 1 --conversation 1`.";
@@ -199,7 +195,7 @@ async fn nothing_of_a_plan_is_made_before_the_person_agrees_and_all_of_it_after(
     );
     assert_eq!(shows(&it, None, None).await.unwrap().state, added(&[1, 2]));
     let lead = it.show().await;
-    assert_eq!(about_plans(&lead.said), [""; 0]);
+    assert_eq!(lead.plans, [""; 0]);
     let ids: Vec<_> = lead.tasks.iter().map(|task| task.id.get()).collect();
     assert_eq!(ids, [1, 2]);
     let told = it.prompts(&run).await;
@@ -325,7 +321,7 @@ async fn a_plan_with_mistakes_is_not_kept_and_the_lead_is_told_the_line_of_each(
 
     let error = shows(&it, None, None).await.unwrap_err();
     assert!(error.contains("the lead has drafted no plan"), "{error}");
-    assert_eq!(about_plans(&it.show().await.said), [""; 0]);
+    assert_eq!(it.show().await.plans, [""; 0]);
     // The call that was refused can still draft one.
     let drafted = drafts(&it, &run, asked("call-1", PLAN)).await.unwrap();
     assert_eq!(drafted.number, 1);
@@ -340,7 +336,7 @@ async fn a_plan_that_is_turned_down_makes_nothing_and_the_person_can_still_agree
     assert_eq!(turns_down(&it, 1).await.unwrap(), PlanState::TurnedDown);
 
     assert_eq!(tasks(&it, "app"), []);
-    assert_eq!(about_plans(&it.show().await.said), [""; 0]);
+    assert_eq!(it.show().await.plans, [""; 0]);
     let told = it.prompts(&run).await;
     let says = "The person has turned down plan 1, with 2 tasks for app.";
     assert!(told.contains(says), "{told}");
@@ -372,10 +368,9 @@ async fn a_later_plan_for_the_same_project_takes_the_place_of_the_one_before() {
     }
     assert_eq!(turns_down(&it, 1).await.unwrap(), replaced);
     assert_eq!(tasks(&it, "app"), []);
-    let said = it.show().await.said;
     let says = "The lead has drafted plan 2, with 1 task for app: in the directory of the project, \
                 `nook lead plan 2 --conversation 1` shows it and asks you.";
-    assert_eq!(about_plans(&said), [says]);
+    assert_eq!(it.show().await.plans, [says]);
     assert_eq!(adds_plan(&it, (1, 2), false).await.unwrap(), [1]);
 }
 
@@ -397,7 +392,7 @@ async fn a_plan_is_checked_again_when_the_person_agrees() {
     assert_eq!(shows(&it, None, None).await.unwrap().state, PlanState::Open);
     // Or it would wait for ever.
     assert_eq!(turns_down(&it, 1).await.unwrap(), PlanState::TurnedDown);
-    assert_eq!(about_plans(&it.show().await.said), [""; 0]);
+    assert_eq!(it.show().await.plans, [""; 0]);
 }
 
 /// It is named until the person decides, and not only once.
@@ -408,12 +403,13 @@ async fn a_plan_of_a_conversation_that_is_cleared_is_named_and_can_still_be_adde
 
     let cleared = it.app.scheduler.clear_lead(it.lead.clone()).await.unwrap();
 
-    assert_eq!(about_plans(&cleared.said), [WAITS]);
-    let error = shows(&it, None, None).await.unwrap_err();
-    assert!(error.contains("was cleared"), "{error}");
+    assert_eq!(cleared.said, [WAITS]);
     let (lead, run) = next_talk(&it).await;
     assert_eq!(lead.conversation, 2);
-    assert_eq!(about_plans(&lead.said), [WAITS]);
+    assert_eq!(lead.plans, [WAITS]);
+    let status = it.status().await;
+    let named = (status.lead.unwrap().plans, status.plans);
+    assert_eq!(named, (lead.plans, vec![]), "it is named once");
     let told = it.prompts(&run).await;
     assert!(!told.contains("agreed to plan"), "{told}");
     let error = shows(&it, None, None).await.unwrap_err();
@@ -427,10 +423,52 @@ async fn a_plan_of_a_conversation_that_is_cleared_is_named_and_can_still_be_adde
     assert_eq!((second.conversation, second.number), (2, 1));
     let own = "The lead has drafted plan 1, with 1 task for app: in the directory of the project, \
                `nook lead plan 1 --conversation 2` shows it and asks you.";
-    assert_eq!(about_plans(&it.show().await.said), [WAITS, own]);
+    assert_eq!(it.show().await.plans, [WAITS, own]);
     assert_eq!(adds_plan(&it, (1, 1), false).await.unwrap(), [1, 2]);
     assert_eq!(shows(&it, None, None).await.unwrap().state, PlanState::Open);
-    assert_eq!(about_plans(&it.show().await.said), [own]);
+    assert_eq!(it.show().await.plans, [own]);
+}
+
+/// Nobody has to start the lead again to find it.
+#[tokio::test]
+async fn while_no_conversation_goes_on_the_status_names_the_plan_and_it_is_shown_without_numbers() {
+    let (it, run) = lead().await;
+    drafts(&it, &run, asked("call-1", PLAN)).await.unwrap();
+    let clears = async || it.app.scheduler.clear_lead(it.lead.clone()).await.unwrap();
+    clears().await;
+
+    let status = it.status().await;
+    assert_eq!((status.lead, status.error), (None, None));
+    assert_eq!(status.plans, [WAITS]);
+    for number in [None, Some(1)] {
+        let plan = shows(&it, None, number).await.unwrap();
+        let found = (plan.conversation, plan.number, plan.state);
+        assert_eq!(found, (1, 1, PlanState::Open));
+    }
+
+    // Also after another conversation, which had none.
+    let (lead, _) = next_talk(&it).await;
+    assert_eq!(lead.conversation, 2);
+    assert_eq!(clears().await.said, [WAITS]);
+    assert_eq!(it.status().await.plans, [WAITS]);
+    let plan = shows(&it, None, None).await.unwrap();
+    assert_eq!((plan.conversation, plan.state), (1, PlanState::Open));
+
+    // Nobody can tell whether there are plans behind a link that leads to itself.
+    let file = it.app.nook.lead_plans(&it.lead, 1);
+    let aside = file.with_extension("aside");
+    fs::rename(&file, &aside).unwrap();
+    symlink(&file, &file).unwrap();
+    let said = it.status().await.plans;
+    assert!(said[0].starts_with("Nook cannot tell now"), "{said:?}");
+    let error = shows(&it, None, None).await.unwrap_err();
+    assert!(error.contains("which has the plans"), "{error}");
+    fs::rename(&aside, &file).unwrap();
+
+    assert_eq!(turns_down(&it, 1).await.unwrap(), PlanState::TurnedDown);
+    assert_eq!(it.status().await.plans, [""; 0]);
+    let plan = shows(&it, None, None).await.unwrap();
+    assert_eq!((plan.conversation, plan.state), (1, PlanState::TurnedDown));
 }
 
 /// The agent does not find its conversation again.
@@ -445,16 +483,16 @@ async fn a_plan_of_a_conversation_that_is_lost_is_named_in_the_next_one() {
     let (lead, run) = next_talk(&it).await;
 
     assert_eq!(lead.conversation, 2);
-    assert_eq!(about_plans(&lead.said), [WAITS]);
+    assert_eq!(lead.plans, [WAITS]);
     exits(&it, &run).await;
-    assert_eq!(about_plans(&it.show().await.said), [WAITS]);
+    assert_eq!(it.show().await.plans, [WAITS]);
     // A person can move away a record that Nook cannot read.
     fs::remove_file(it.app.nook.lead_record(&it.lead)).unwrap();
     let (lead, _) = it.start_heard().await;
     assert_eq!(lead.conversation, 3);
-    assert_eq!(about_plans(&lead.said), [WAITS]);
+    assert_eq!(lead.plans, [WAITS]);
     assert_eq!(turns_down(&it, 1).await.unwrap(), PlanState::TurnedDown);
-    assert_eq!(about_plans(&it.show().await.said), [""; 0]);
+    assert_eq!(it.show().await.plans, [""; 0]);
 }
 
 /// The daemon can be killed while a new conversation begins, before its program has run.
@@ -516,7 +554,7 @@ async fn a_lead_goes_on_if_nobody_can_read_its_plans_and_none_is_lost() {
     fs::write(&file, "[{").unwrap();
 
     let why = "Nook cannot tell now which plans of the lead wait for an answer: could not read ";
-    let said = it.show().await.said;
+    let said = it.show().await.plans;
     assert!(said.iter().any(|it| it.starts_with(why)), "{said:?}");
     let told = it.prompts(&run).await;
     assert!(told.contains(why), "{told}");
@@ -548,8 +586,7 @@ async fn a_group_has_a_plan_for_each_project_and_its_tasks_read_all_of_them() {
     let second = drafts(&it, &run, for_project("app", "call-2")).await;
     assert_eq!(second.unwrap().number, 2);
     // Neither takes the place of the other.
-    let said = it.show().await.said;
-    let said = about_plans(&said);
+    let said = it.show().await.plans;
     assert_eq!(said.len(), 2);
     let says = format!("for api: `{command}` shows it and asks you.");
     assert!(said[0].ends_with(&says), "{said:?}");
@@ -613,8 +650,7 @@ async fn a_plan_whose_tasks_cannot_be_read_hides_no_other_one() {
     let database = it.app.nook.database(&project("api"));
     fs::write(&database, "this is no database, and long enough to be read").unwrap();
 
-    let said = it.show().await.said;
-    let said = about_plans(&said);
+    let said = it.show().await.plans;
     assert_eq!(said.len(), 2, "{said:?}");
     assert!(said[0].starts_with("Nook cannot tell now"), "{said:?}");
     assert!(
@@ -651,9 +687,8 @@ async fn no_plan_is_added_for_a_project_that_has_left_the_group() {
     it.app.scheduler.start_project(app()).await.unwrap();
     let (lead, _) = it.start_heard().await;
     assert_eq!(lead.conversation, 2);
-    let said = about_plans(&lead.said);
-    let [said] = said[..] else {
-        panic!("only one plan is named: {said:?}");
+    let [said] = &lead.plans[..] else {
+        panic!("only one plan is named: {:?}", lead.plans);
     };
     assert!(
         said.contains("has drafted plan 2, with 2 tasks for app"),
@@ -680,9 +715,97 @@ async fn a_plan_of_a_project_that_was_removed_is_not_one_of_the_next_project() {
     record.is_removed = true;
     record.write(&file).unwrap();
     register(&it.app.nook, it.app.repo.path(), None).unwrap();
+    // Before the removal is finished.
+    let kept = fs::read(it.app.nook.lead_plans(&it.lead, 1)).unwrap();
+    refuses_the_first_conversation(&it).await;
     let error = shows(&it, None, None).await.unwrap_err();
     assert!(error.contains("was cleared"), "{error}");
+    assert_eq!(it.status().await.plans, [""; 0]);
+
     let (lead, _) = next_talk(&it).await;
     assert_eq!(lead.conversation, 2);
-    assert_eq!(about_plans(&lead.said), [""; 0]);
+    assert_eq!(lead.plans, [""; 0]);
+    refuses_the_first_conversation(&it).await;
+    // Also while no conversation goes on, when the last one with plans is looked for.
+    it.app.scheduler.clear_lead(it.lead.clone()).await.unwrap();
+    assert_eq!(it.status().await.plans, [""; 0]);
+    let error = shows(&it, None, None).await.unwrap_err();
+    assert!(error.contains("was cleared"), "{error}");
+    assert_eq!(tasks(&it, "app"), []);
+    let now = fs::read(it.app.nook.lead_plans(&it.lead, 1)).unwrap();
+    assert_eq!(now, kept);
+}
+
+/// Nook itself says that a person can move away a record that it cannot read.
+#[tokio::test]
+async fn a_plan_of_a_removed_project_is_refused_also_if_its_record_was_moved_away() {
+    let (it, run) = lead().await;
+    drafts(&it, &run, asked("call-1", PLAN)).await.unwrap();
+    exits(&it, &run).await;
+    fs::remove_file(it.app.nook.lead_record(&it.lead)).unwrap();
+    unregister(&it.app.nook, &app()).unwrap();
+    it.app.scheduler.finish_removal(&it.lead).unwrap();
+    register(&it.app.nook, it.app.repo.path(), None).unwrap();
+
+    refuses_the_first_conversation(&it).await;
+    assert_eq!(it.status().await.plans, [""; 0]);
+    let (lead, run) = next_talk(&it).await;
+    assert_eq!((lead.conversation, lead.plans), (2, vec![]));
+    stops(&it, "app").await;
+    it.prompts(&run).await;
+    let own = drafts(&it, &run, asked("call-1", PLAN)).await.unwrap();
+    assert_eq!((own.conversation, own.state), (2, PlanState::Open));
+}
+
+/// Nobody can do anything with the plan 1 there, which was for an earlier project.
+async fn refuses_the_first_conversation(it: &Talks) {
+    for error in [
+        shows(it, Some(1), None).await.unwrap_err(),
+        shows(it, Some(1), Some(1)).await.unwrap_err(),
+        adds_plan(it, (1, 1), true).await.unwrap_err(),
+        adds_plan(it, (1, 1), false).await.unwrap_err(),
+        turns_down(it, 1).await.unwrap_err(),
+    ] {
+        let says = "conversation 1 was about an earlier project of the same name, which was \
+                    removed, so its plans are not for this one";
+        assert_eq!(error, says);
+    }
+}
+
+/// Another client can leave out what it did not show.
+#[tokio::test]
+async fn no_task_is_made_from_an_issue_whose_text_the_person_was_not_shown() {
+    let (it, run) = lead().await;
+    let home = it.app.home.path();
+    let github = FakeGitHub::new(home);
+    github.set_issues(&[
+        (52, "Limit the login", "Three tries.", &[]),
+        (53, "Say why", "It says nothing.", &[]),
+    ]);
+    let gh = home.join("github/bin/gh");
+    let script = format!("#!/bin/sh\nexec '{}' \"$@\"\n", gh.display());
+    write_executable(&home.join("bin/gh"), &script);
+    it.app
+        .repo
+        .git(&["remote", "add", "origin", FakeGitHub::URL]);
+    let toml = "[[task]]\nissue = 52\n\n[[task]]\nprompt = \"Be short.\"\nissue = 53\n";
+    drafts(&it, &run, asked("call-1", toml)).await.unwrap();
+    let mut read = Vec::new();
+    for number in [52, 53] {
+        let named = it.app.scheduler.named_issue(app(), number).await.unwrap();
+        read.push(named.issue.cleaned());
+    }
+
+    // Only to look needs nothing.
+    let checked = adds_having_read(&it, (1, 1), Vec::new(), true).await;
+    assert_eq!(checked.unwrap(), [1, 2]);
+    let only_one = vec![read[0].clone()];
+    let error = adds_having_read(&it, (1, 1), only_one, false).await;
+    let says = "the plan is not right, line 6: you were not shown the text of issue #53, which its \
+                agent gets";
+    assert_eq!(error.unwrap_err(), says);
+    assert_eq!(tasks(&it, "app"), []);
+
+    let added = adds_having_read(&it, (1, 1), read, false).await;
+    assert_eq!(added.unwrap(), [1, 2]);
 }

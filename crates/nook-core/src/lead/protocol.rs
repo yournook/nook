@@ -51,6 +51,9 @@ pub struct LeadStatus {
     pub state: Option<LeadState>,
     /// `None` without a conversation: before the first talk, and after one was cleared.
     pub lead: Option<Lead>,
+    /// As [`Lead::plans`], if there is no `lead`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub plans: Vec<String>,
     /// The numbers of the earlier conversations, which can still be read, the first one first.
     pub cleared: Vec<u32>,
     pub error: Option<String>,
@@ -61,7 +64,7 @@ pub struct LeadStatus {
 pub struct ClearedLead {
     /// Its number, with which it can be read.
     pub conversation: u32,
-    /// As [`Lead::said`], what nobody was told yet.
+    /// As [`Lead::said`], what nobody was told yet, and then as [`Lead::plans`].
     pub said: Vec<String>,
     /// As [`Lead::changes`].
     pub changes: Vec<LeadChange>,
@@ -100,6 +103,10 @@ pub struct Lead {
     /// What a person has to know, each a sentence: why the conversation is a new one, why the program
     /// ended, what it started and left, and what happened to the copy.
     pub said: Vec<String>,
+    /// The plans that wait for the person now, each a sentence, also those of an earlier conversation.
+    /// Unlike what is in `said`, one that is missing here does not wait anymore.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub plans: Vec<String>,
     /// `false` if Nook knows that it hears nothing from it, or that it heard nothing from its last
     /// program and has not heard this one yet. `said` tells that too.
     pub can_make_tasks: bool,

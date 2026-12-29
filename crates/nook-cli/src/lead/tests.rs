@@ -64,6 +64,7 @@ fn lead() -> Lead {
         is_running: true,
         still_runs: None,
         said: Vec::new(),
+        plans: Vec::new(),
         can_make_tasks: true,
         changes: Vec::new(),
         tasks: Vec::new(),
@@ -108,6 +109,7 @@ fn status() -> LeadStatus {
         reads: vec![reads("app")],
         state: Some(LeadState::Waiting),
         lead: None,
+        plans: Vec::new(),
         cleared: Vec::new(),
         error: None,
     }
@@ -119,6 +121,7 @@ fn the_opening_says_what_the_lead_reads_and_how_to_leave_it() {
     let shown = of_app(&here);
     let mut lead = lead();
     lead.said = vec!["it begins\u{1b} anew".to_owned()];
+    lead.plans = vec!["plan 1 waits".to_owned()];
     lead.changes = vec![change(1)];
     lead.tasks = vec![task(24)];
     let text = shown.opening(&lead);
@@ -132,6 +135,7 @@ fn the_opening_says_what_the_lead_reads_and_how_to_leave_it() {
              and without other branches",
             "ask it for a task, and it adds one to the queue; it drafts several for you to agree to",
             lines[3],
+            "plan 1 waits",
             "Nook took away what the lead changed: file1; it is kept in /kept/1",
             "+ task 24 for my app · Title 24 · queued",
             "it gets every key but ctrl+g: ctrl+g q leaves it, and ctrl+g ctrl+g sends ctrl+g",
@@ -244,7 +248,7 @@ fn after_a_session_the_user_reads_how_the_lead_is_now() {
     // A plan of the conversation that is over can still wait.
     let other = Lead {
         conversation: 3,
-        said: vec!["a plan\nwaits".to_owned()],
+        plans: vec!["a plan\nwaits".to_owned()],
         ..lead()
     };
     let failed = anyhow::anyhow!("no\nway").context("it broke");
@@ -307,6 +311,7 @@ fn after_a_session_only_what_is_new_is_said() {
     let shown = of_app(&here);
     let with = |said: &[&str], changes: &[u32]| Lead {
         said: said.iter().map(|it| (*it).to_owned()).collect(),
+        plans: said.iter().map(|it| format!("{it} plan")).collect(),
         changes: changes.iter().map(|number| change(*number)).collect(),
         ..lead()
     };
@@ -315,7 +320,7 @@ fn after_a_session_only_what_is_new_is_said() {
     let text = shown.parting(&before, true, Ok(Some(now)));
     assert_eq!(
         text,
-        "left the lead of app, which goes on; `nook lead` comes back to it\nnew\n\
+        "left the lead of app, which goes on; `nook lead` comes back to it\nnew\nnew plan\n\
          Nook took away what the lead changed: file3; it is kept in /kept/3\n"
     );
 }
@@ -563,6 +568,7 @@ fn the_status_has_a_line_for_each_lead_and_what_it_said_below() {
     let talked = LeadStatus {
         lead: Some(Lead {
             said: vec!["it said".to_owned()],
+            plans: vec!["plan 2 waits".to_owned()],
             changes: vec![change(1)],
             tasks: vec![task(5)],
             ..lead()
@@ -575,9 +581,14 @@ fn the_status_has_a_line_for_each_lead_and_what_it_said_below() {
         error: Some("its record is broken".to_owned()),
         ..status()
     };
-    let text = status_of(&here, &[talked, broken, status()]);
+    // Its conversation is over, and what it drafted there still waits.
+    let over = LeadStatus {
+        plans: vec!["plan 1\nwaits".to_owned()],
+        ..status()
+    };
+    let text = status_of(&here, &[talked, broken, over]);
     let lines: Vec<_> = text.lines().collect();
-    assert_eq!(lines.len(), 6, "{text}");
+    assert_eq!(lines.len(), 8, "{text}");
     for (line, start, end) in [
         (
             0,
@@ -585,16 +596,18 @@ fn the_status_has_a_line_for_each_lead_and_what_it_said_below() {
             "conversation 2: it is given a copy of main at 0123456789ab to read, without what is not committed and without other branches",
         ),
         (1, "  it said", "it said"),
-        (2, "  Nook took away", "it is kept in /kept/1"),
-        (3, "  + task 5 for my app", "queued"),
-        (4, "api", "its record is broken"),
-        (5, "my app", "no conversation"),
+        (2, "  plan 2 waits", "plan 2 waits"),
+        (3, "  Nook took away", "it is kept in /kept/1"),
+        (4, "  + task 5 for my app", "queued"),
+        (5, "api", "its record is broken"),
+        (6, "my app", "no conversation"),
+        (7, "  plan 1 waits", "plan 1 waits"),
     ] {
         let line = lines[line];
         assert!(line.starts_with(start) && line.ends_with(end), "{line}");
     }
     assert!(lines[0].contains(" waiting "), "{text}");
-    assert!(lines[4].contains(" unknown "), "{text}");
+    assert!(lines[5].contains(" unknown "), "{text}");
 
     let left = LeadStatus {
         lead: Some(Lead {
@@ -649,6 +662,7 @@ fn the_json_has_every_field_of_a_lead() {
         lead: Some(Lead {
             still_runs: Some("7 may still run".to_owned()),
             said: vec!["it said".to_owned()],
+            plans: vec!["plan 2 waits".to_owned()],
             changes: vec![change(1)],
             tasks: vec![task(24)],
             ..lead()
@@ -658,10 +672,12 @@ fn the_json_has_every_field_of_a_lead() {
     };
     let asks = LeadStatus {
         state: Some(LeadState::Asking),
+        plans: vec!["plan 1 waits".to_owned()],
         ..status()
     };
     let asks: serde_json::Value = serde_json::from_str(&to_json(&[asks]).unwrap()).unwrap();
     assert_eq!(asks["leads"][0]["state"], "asking");
+    assert_eq!(asks["leads"][0]["said"], json!(["plan 1 waits"]));
     let broken = LeadStatus {
         state: None,
         error: Some("its record is broken".to_owned()),
@@ -682,7 +698,7 @@ fn the_json_has_every_field_of_a_lead() {
                     "commit": "0123456789abcdef", "why": null,
                 }],
                 "is_running": true,
-                "still_runs": "7 may still run", "said": ["it said"],
+                "still_runs": "7 may still run", "said": ["it said", "plan 2 waits"],
                 "changes": [{
                     "number": 1, "label": "my app", "paths": ["file1"], "more_paths": 0, "not_compared": null,
                     "repositories": [], "problems": [], "more_problems": 0, "files": "/kept/1",

@@ -37,6 +37,9 @@ const SETTINGS: WithValue = WithValue {
 /// The name of the file with the settings of the run.
 const FILE: &str = "settings.json";
 
+/// The name of the file with the MCP server of a lead.
+const SERVERS: &str = "servers.json";
+
 /// How many seconds Claude Code waits for `nook hook`, which gives up earlier by itself.
 const TIMEOUT: u32 = 10;
 
@@ -77,11 +80,12 @@ pub(super) fn start(context: &StartContext<'_>) -> Result<Start, String> {
         None => Map::new(),
     };
     add_hooks(&mut settings, context)?;
-    let env = if context.is_lead {
-        lead::restrict(&mut settings)?
-    } else {
-        BTreeMap::new()
-    };
+    let (mut env, mut servers) = (BTreeMap::new(), None);
+    if context.is_lead {
+        env = lead::restrict(&mut settings)?;
+        let (nook, conversation) = (context.nook, context.conversation);
+        servers = Some(lead::add_task_tool(&mut settings, nook, conversation)?);
+    }
     if let Some(wanted) = context.sandbox {
         check_programs(
             std::env::consts::OS,
@@ -95,19 +99,26 @@ pub(super) fn start(context: &StartContext<'_>) -> Result<Start, String> {
         }
     }
     reads::open(&mut settings, context)?;
-    let file = context.files.join(FILE);
-    let file = file
-        .to_str()
-        .ok_or("the path of its settings is not UTF-8")?;
+    let path_of = |file| {
+        let path = context.files.join(file);
+        let path = path.to_str().map(str::to_owned);
+        path.ok_or("the path of its settings is not UTF-8")
+    };
     let (conversation, session) = resume::arguments(context.conversation, &user)?;
     let mut added = reads::arguments(&user, context.reads);
-    added.extend([SETTINGS.long, file].map(str::to_owned));
+    let mut files = vec![(FILE.to_owned(), Value::Object(settings).to_string())];
+    if let Some(servers) = servers {
+        // It takes all words up to the next option, so it cannot be the last one.
+        added.extend(["--mcp-config".to_owned(), path_of(SERVERS)?]);
+        files.push((SERVERS.to_owned(), servers));
+    }
+    added.extend([SETTINGS.long.to_owned(), path_of(FILE)?]);
     Ok(Start {
         args: { added.into_iter().chain(conversation).map(Arg::Nook) }
             .chain(user.into_iter().map(Arg::User))
             .collect(),
         env,
-        files: vec![(FILE.to_owned(), Value::Object(settings).to_string())],
+        files,
         session,
         ..Start::default()
     })

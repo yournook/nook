@@ -2,9 +2,10 @@
 //!
 //! `lead/run.rs` runs the program, `lead/hear.rs` answers what its hook tells, `lead/kept.rs` lists,
 //! clears and reads conversations, and `lead/left.rs` looks after the leads of an earlier daemon and
-//! of removed projects. Whoever changes the record or the copy of a lead holds its [`Seat::alone`],
-//! and nothing here holds `running`.
+//! of removed projects. `lead/add_task.rs` makes a task for a lead. Whoever changes the record or the
+//! copy of a lead holds its [`Seat::alone`]. Nothing here waits for that while it holds `running`.
 
+mod add_task;
 #[cfg(test)]
 mod fixture;
 mod hear;
@@ -154,6 +155,7 @@ impl Scheduler {
             ));
             Vec::new()
         });
+        let tasks = self.tasks_of_lead(project, talk.number, &mut said);
         // Asked each time, because it can end by itself or by the hand of the person.
         let ran = talk.process.as_ref().filter(|_| program.is_none());
         let still_runs = ran.and_then(|ran| {
@@ -169,6 +171,7 @@ impl Scheduler {
             is_running: program.is_some(),
             said,
             changes: changes.into_iter().map(LeadChange::from).collect(),
+            tasks,
         })
     }
 

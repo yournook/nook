@@ -18,6 +18,10 @@ fn each_part_is_there_in_order_unless_it_is_only_the_prompt_of_the_first_run() {
         sections(&[part("a", AskedBy::Issue, Some(1))]),
         "\nasked by the issue, for run 1\n  a\n"
     );
+    assert_eq!(
+        sections(&[part("a", AskedBy::Lead, Some(1))]),
+        "\nasked by the lead, for run 1\n  a\n"
+    );
     // The task began as a conversation without a prompt.
     assert_eq!(
         sections(&[part("a", AskedBy::User, Some(2))]),

@@ -8,7 +8,7 @@ use nook_client::text::one_line;
 use nook_client::{self as client, Address, Attempt, Connection, unexpected};
 use nook_core::project::ProjectName;
 use nook_core::protocol::{
-    ClearedLead, Lead, LeadChange, LeadState, LeadStatus, Request, Response,
+    ClearedLead, Lead, LeadChange, LeadState, LeadStatus, LeadTask, Request, Response,
 };
 use serde::Serialize;
 
@@ -20,6 +20,9 @@ use crate::{Here, host};
 /// How many changes of the lead are listed, the last ones. `nook lead status --json` has all.
 const CHANGES: usize = 3;
 
+/// How many tasks of the lead are listed, the last ones. `nook lead status --json` has all.
+const TASKS: usize = 10;
+
 /// How many digits of a commit are shown.
 const SHORT: usize = 12;
 
@@ -28,6 +31,9 @@ const SHORT: usize = 12;
 /// The lead is an agent that answers questions about the project. It is given a copy of the
 /// default branch to read, without what you have not committed and without other branches.
 /// It changes nothing: what it writes there is taken away, kept, and shown to you.
+///
+/// Ask it for a task, and it adds one to the queue of the project without another question.
+/// `nook lead status` names the tasks that it has made, and `nook task drop` cancels one.
 ///
 /// You can leave it with ctrl+g q and come back. If nobody is there for 10 minutes and it
 /// is not in the middle of an answer, its program ends, and the next talk goes on in the
@@ -102,9 +108,27 @@ fn talk(mut here: Here) -> anyhow::Result<()> {
     let left = attached.and_then(session::show);
     // Also after a failure, because the program can have ended before anybody was attached.
     let is_detached = matches!(left, Ok(Left::Detached));
-    let now = now(&here.daemon, project);
-    terminal::print(&shown.parting(&lead, is_detached, now))?;
+    let now = now(&here.daemon, project.clone());
+    let made = tasks_of(&here.daemon, project, lead.conversation);
+    let text = shown.parting(&lead, is_detached, now) + &shown.new_tasks(&lead, made);
+    terminal::print(&text)?;
     left.map(drop)
+}
+
+/// The tasks that the lead has made in this `conversation`, also if that is over by now. `None` if
+/// nobody can tell.
+fn tasks_of(daemon: &Address, project: ProjectName, conversation: u32) -> Option<Vec<LeadTask>> {
+    let request = Request::ListLeadTasks {
+        project,
+        conversation,
+    };
+    let Ok(Attempt::Ready(mut connection)) = client::attempt(daemon) else {
+        return None;
+    };
+    match connection.request(&request) {
+        Ok(Response::LeadTasks { tasks }) => Some(tasks),
+        _ => None,
+    }
 }
 
 /// The lead as it is now, or `None` if the daemon does not run anymore.
@@ -192,13 +216,15 @@ impl<'a> Shown<'a> {
     /// What is said before the session of `lead` is shown.
     fn opening(&self, lead: &Lead) -> String {
         let mut text = format!(
-            "{} is the agent {:?}, and changes nothing: what it writes is taken away and kept\n{}\n",
+            "{} is the agent {:?}, and changes nothing: what it writes is taken away and kept\n{}\n\
+             ask it for a task, and it adds one to the queue\n",
             self.lead(),
             lead.agent,
             reads(lead)
         );
         text += &sentences(&lead.said);
         text += &self.changes(&lead.changes);
+        text += &self.tasks(&lead.tasks);
         let _ = writeln!(
             text,
             "it gets every key but ctrl+g: ctrl+g q leaves it, and ctrl+g ctrl+g sends ctrl+g\n\
@@ -249,6 +275,34 @@ impl<'a> Shown<'a> {
         text + &self.changes(&new.collect::<Vec<_>>())
     }
 
+    /// Each task that the lead has `made` and that the [`opening`](Self::opening) for `before` did not
+    /// have, on a line. So none is left out, also if nobody could read them then. `made` is `None` if
+    /// nobody can tell now.
+    fn new_tasks(&self, before: &Lead, made: Option<Vec<LeadTask>>) -> String {
+        let Some(mut tasks) = made else {
+            let all = host::command_for(self.daemon, "status");
+            return format!(
+                "Nook cannot say now which tasks the lead has made; `{all}` lists all tasks\n"
+            );
+        };
+        tasks.retain(|task| before.tasks.iter().all(|it| it.id != task.id));
+        lines(&tasks)
+    }
+
+    /// The last of the `tasks` that the lead has made, each on a line.
+    fn tasks(&self, tasks: &[LeadTask]) -> String {
+        let earlier = tasks.len().saturating_sub(TASKS);
+        let mut text = String::new();
+        if earlier > 0 {
+            let all = self.command("status --json");
+            let _ = writeln!(
+                text,
+                "tasks that it made before these: {earlier}; {all} has them"
+            );
+        }
+        text + &lines(&tasks[earlier..])
+    }
+
     /// That something of a program of `lead` may still run, if that is so, on a line.
     fn still_runs(&self, lead: &Lead) -> String {
         lead.still_runs.as_ref().map_or_else(String::new, |what| {
@@ -264,12 +318,14 @@ impl<'a> Shown<'a> {
     fn cleared(&self, cleared: &ClearedLead) -> String {
         let number = cleared.conversation;
         format!(
-            "cleared the conversation {number} with {}; {} prints it, and {} begins a new one\n{}{}",
+            "cleared the conversation {number} with {}; {} prints it, and {} begins a new one\n{}{}{}",
             self.lead(),
             self.command(&format!("log {number}")),
             self.command(""),
             sentences(&cleared.said),
-            self.changes(&cleared.changes)
+            self.changes(&cleared.changes),
+            // All of them, because no other command names them together from now on.
+            lines(&cleared.tasks)
         )
     }
 
@@ -363,8 +419,10 @@ impl<'a> Shown<'a> {
         for (row, status) in rows.lines().zip(leads) {
             let _ = writeln!(text, "{row}");
             if let Some(lead) = &status.lead {
-                let more =
-                    self.still_runs(lead) + &sentences(&lead.said) + &self.changes(&lead.changes);
+                let more = self.still_runs(lead)
+                    + &sentences(&lead.said)
+                    + &self.changes(&lead.changes)
+                    + &self.tasks(&lead.tasks);
                 for line in more.lines() {
                     let _ = writeln!(text, "  {line}");
                 }
@@ -385,6 +443,11 @@ fn reads(lead: &Lead) -> String {
         ),
         None => format!("its copy of {branch} is not complete now, and the next talk repairs that"),
     }
+}
+
+/// Each of the `tasks` on a line of its own.
+fn lines(tasks: &[LeadTask]) -> String {
+    tasks.iter().map(|it| it.line() + "\n").collect()
 }
 
 /// Each of the sentences `said` on a line of its own.
@@ -423,6 +486,7 @@ struct OneLead<'a> {
     still_runs: Option<&'a str>,
     said: &'a [String],
     changes: &'a [LeadChange],
+    tasks: &'a [LeadTask],
     cleared: &'a [u32],
     error: Option<&'a str>,
 }
@@ -444,6 +508,7 @@ fn to_json(leads: &[LeadStatus]) -> anyhow::Result<String> {
             still_runs: lead.and_then(|lead| lead.still_runs.as_deref()),
             said: lead.map_or(&[], |lead| &lead.said),
             changes: lead.map_or(&[], |lead| &lead.changes),
+            tasks: lead.map_or(&[], |lead| &lead.tasks),
             cleared: &status.cleared,
             error: status.error.as_deref(),
         }
@@ -455,6 +520,8 @@ fn to_json(leads: &[LeadStatus]) -> anyhow::Result<String> {
     let json = serde_json::to_string_pretty(&output).context("could not write the JSON")?;
     Ok(json + "\n")
 }
+
+pub mod tools;
 
 #[cfg(test)]
 mod tests;

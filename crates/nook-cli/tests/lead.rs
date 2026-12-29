@@ -17,22 +17,51 @@ use serde_json::Value;
 const DOCUMENT: &str = include_str!("../../../docs/status-json/lead.md");
 
 /// Runs the hooks that it is given, as Claude Code does. For each line that a person types, it says
-/// which commit Nook has told it, does what follows `run `, and answers.
+/// which commit Nook has told it, does what follows `run `, asks its MCP server for a task with the
+/// title after `task `, and answers.
 const AGENT: &str = r#"use strict;
 use warnings;
+use IPC::Open2;
 use JSON::PP;
 $| = 1;
+binmode STDOUT, ':utf8';
 my %option;
 while (@ARGV) {
     my $name = shift;
     last if $name eq '--';
-    $option{$name} = shift if $name =~ /^--(settings|session-id|resume)$/;
+    $option{$name} = shift if $name =~ /^--(settings|mcp-config|session-id|resume)$/;
 }
-my $settings = do {
-    open my $file, '<', $option{'--settings'} or die "no settings: $!";
+sub read_json {
+    open my $file, '<', $_[0] or die "no $_[0]: $!";
     local $/;
-    decode_json(<$file>);
-};
+    return decode_json(<$file>);
+}
+my $settings = read_json($option{'--settings'});
+
+my $calls = 0;
+sub add_task {
+    my ($title) = @_;
+    $calls++;
+    my ($server) = values %{ read_json($option{'--mcp-config'})->{mcpServers} };
+    my $pid = open2(my $from, my $to, $server->{command}, @{ $server->{args} });
+    my $ask = sub {
+        my ($method, $params) = @_;
+        print $to encode_json({
+            jsonrpc => '2.0', id => 1, method => $method, params => $params,
+        }), "\n";
+        return decode_json(scalar <$from>)->{result};
+    };
+    $ask->('initialize', { protocolVersion => '2025-06-18' });
+    my $answer = $ask->('tools/call', {
+        name => $ask->('tools/list', {})->{tools}[0]{name},
+        arguments => { title => $title, prompt => 'Do it.' },
+        _meta => { 'claudecode/toolUseId' => "toolu_$calls" },
+    });
+    close $to;
+    waitpid $pid, 0;
+    print "$answer->{content}[0]{text}\n";
+}
+
 my $session = $option{'--session-id'} // $option{'--resume'};
 my $transcript = "$ENV{HOME}/$session.jsonl";
 
@@ -66,6 +95,7 @@ while (my $line = <STDIN>) {
     print $file "{\"type\":\"user\"}\n";
     close $file;
     system 'sh', '-c', $1 if $line =~ /^run (.*)/;
+    add_task($1) if $line =~ /^task (.*)/;
     hook('Stop', stop_hook_active => JSON::PP::false, last_assistant_message => 'done');
     print "answer to <$line>\n";
 }
@@ -220,6 +250,60 @@ fn a_change_of_the_lead_is_taken_away_kept_and_shown() {
     fixture.assert_untouched();
 }
 
+/// The project is stopped once the lead runs, so that the task stays in the queue.
+#[test]
+fn a_task_that_the_lead_makes_is_in_the_queue_and_everybody_sees_whose_it_is() {
+    let fixture = Fixture::new();
+    let _stop = StopDaemon(&fixture.home);
+    let terminal = fixture.talk("is new");
+    fixture.nook(&["project", "stop"]);
+    asks(&terminal, "task Retry failed uploads");
+    let line = "+ task 1 for app · Retry failed uploads · queued";
+    terminal.wait_for_text(LONG, line);
+    terminal.wait_for_text(LONG, "It is in the queue: ");
+    let screen = leaves(terminal);
+    let (_, end) = screen
+        .split_once("left the lead of app")
+        .expect("it says so");
+    assert!(end.contains(line), "{screen}");
+
+    let status = fixture.nook(&["lead", "status"]);
+    assert!(status.contains(line), "{status}");
+    let task = fixture.nook(&["status", "1"]);
+    let says = "from the lead of app, conversation 1";
+    assert!(task.contains(says), "{task}");
+    let task = fixture.nook(&["status", "1", "--json"]);
+    let task: Value = serde_json::from_str(&task).expect("the output is JSON");
+    let by_lead = serde_json::json!({
+        "project": "app", "label": "app", "conversation": 1, "call": "toolu_1",
+    });
+    assert_eq!(task["task"]["by_lead"], by_lead);
+
+    fixture.nook(&["task", "drop", "1"]);
+    let status = fixture.nook(&["lead", "status"]);
+    let dropped = "+ task 1 for app · Retry failed uploads · dropped";
+    assert!(status.contains(dropped), "{status}");
+
+    // Whoever comes back reads at the end only what is new, also if somebody cleared it meanwhile.
+    fixture.nook(&["project", "start"]);
+    let mut terminal = fixture.talk("answer to <task Retry failed uploads>");
+    fixture.nook(&["project", "stop"]);
+    asks(&terminal, "task Name the file");
+    let new = "+ task 2 for app · Name the file · queued";
+    let cleared = fixture.nook(&["lead", "clear"]);
+    assert!(
+        cleared.contains(dropped) && cleared.contains(new),
+        "{cleared}"
+    );
+    terminal.wait_for_exit(LONG);
+    let screen = terminal.screen_text();
+    let (_, end) = screen
+        .split_once("the session has ended")
+        .expect("it says so");
+    assert!(end.contains(new) && !end.contains("+ task 1"), "{screen}");
+    fixture.assert_untouched();
+}
+
 #[test]
 fn a_cleared_conversation_can_be_read_and_the_next_one_is_new() {
     let fixture = Fixture::new();
@@ -251,6 +335,8 @@ fn a_cleared_conversation_can_be_read_and_the_next_one_is_new() {
 
     let terminal = fixture.talk("is new");
     asks(&terminal, "run echo x > stray");
+    fixture.nook(&["project", "stop"]);
+    asks(&terminal, "task Retry failed uploads");
     leaves(terminal);
     let log = fixture.nook(&["lead", "log"]);
     assert!(log.contains("answer to <run echo x > stray>"), "{log}");
@@ -307,6 +393,7 @@ fn after_a_daemon_was_killed_the_conversation_goes_on_and_nothing_runs_twice() {
         screen.contains("the session has ended; the daemon has stopped"),
         "{screen}"
     );
+    assert!(screen.contains("Nook cannot say now which"), "{screen}");
     assert!(is_alive(pid), "only the daemon was killed");
 
     let terminal = fixture.talk("goes on");

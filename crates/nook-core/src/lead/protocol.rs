@@ -6,6 +6,8 @@ use serde::{Deserialize, Serialize};
 
 use super::copy::Change;
 use crate::project::ProjectName;
+use crate::task::{Task, TaskId, TaskState};
+use crate::text::one_line;
 
 /// How many paths of one change a client gets.
 const PATHS: usize = 50;
@@ -47,6 +49,8 @@ pub struct ClearedLead {
     pub said: Vec<String>,
     /// As [`Lead::changes`].
     pub changes: Vec<LeadChange>,
+    /// As [`Lead::tasks`].
+    pub tasks: Vec<LeadTask>,
 }
 
 /// The lead of a project, as it is now.
@@ -71,6 +75,62 @@ pub struct Lead {
     /// What the lead has changed in this conversation, the first change first. Nothing of it is in the
     /// copy or in the repository.
     pub changes: Vec<LeadChange>,
+    /// The tasks that the lead has made in this conversation, as they are now, the first one first.
+    pub tasks: Vec<LeadTask>,
+}
+
+/// A task that a lead asks for.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AskedTask {
+    /// The ID of this call. The same one never makes a second task.
+    pub call: String,
+    /// What the agent calls the project, or `None` for that of its lead.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub project_name: Option<String>,
+    /// What an agent wrote, which nobody has checked. This also holds for the prompt.
+    pub title: String,
+    pub prompt: String,
+}
+
+/// The answer to a lead that has made a task.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AddedTask {
+    #[serde(flatten)]
+    pub task: LeadTask,
+    /// Why it is in its state, such as what it waits for.
+    pub reason: String,
+}
+
+/// A task that a lead has made, as it is now.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LeadTask {
+    #[serde(rename = "task")]
+    pub id: TaskId,
+    pub project: ProjectName,
+    /// What a person reads for the project.
+    pub label: String,
+    pub title: String,
+    pub state: TaskState,
+}
+
+impl LeadTask {
+    pub(crate) fn new(project: &ProjectName, label: &str, task: &Task) -> Self {
+        Self {
+            id: task.id,
+            project: project.clone(),
+            label: label.to_owned(),
+            title: task.title(),
+            state: task.state,
+        }
+    }
+
+    /// The line that says in a conversation that it was made.
+    #[must_use]
+    pub fn line(&self) -> String {
+        let state = self.state.as_str().replace('_', " ");
+        let (label, title) = (one_line(&self.label), one_line(&self.title));
+        format!("+ task {} for {label} · {title} · {state}", self.id)
+    }
 }
 
 /// Something that the lead has changed, and that Nook has taken away and keeps.

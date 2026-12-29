@@ -29,6 +29,45 @@ fn the_first_agent_that_can_be_the_lead_is_it() {
 }
 
 #[test]
+fn a_lead_makes_ten_tasks_for_a_message_and_none_without_one() {
+    for made in [0, 1, 9] {
+        assert!(may_make_task(Some(made)).is_ok(), "{made}");
+    }
+    for (made, why) in [
+        (Some(10), "a lead makes at most 10 tasks for one message"),
+        (Some(11), "a lead makes at most 10 tasks for one message"),
+        (None, "this turn is over or began without one"),
+    ] {
+        let error = may_make_task(made).unwrap_err().to_string();
+        assert!(error.contains(why), "{error}");
+    }
+}
+
+#[test]
+fn a_prompt_of_a_lead_is_no_option_and_has_no_control_characters() {
+    for prompt in [
+        "Fix it.",
+        "Fix it:\n- one\n\t- two\n",
+        "é – ·",
+        " Fix it - now",
+    ] {
+        assert!(check_prompt(prompt).is_ok(), "{prompt:?}");
+    }
+    let (option, control) = ("begins with a `-`", "has a control character");
+    for (prompt, why) in [
+        ("-p", option),
+        ("--dangerously-skip-permissions", option),
+        (" \n-p", option),
+        ("Fix\u{1b}[2J it", control),
+        ("Fix it\r\n", control),
+        ("Fix\0", control),
+    ] {
+        let error = check_prompt(prompt).unwrap_err().to_string();
+        assert!(error.contains(why), "{prompt:?}: {error}");
+    }
+}
+
+#[test]
 fn a_talk_goes_on_unless_it_never_can() {
     let talk = |has_message: bool, lost: Option<&str>| Talk {
         has_message,

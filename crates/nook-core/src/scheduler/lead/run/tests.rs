@@ -29,6 +29,7 @@ async fn the_first_talk_starts_the_agent_where_a_new_task_would_start() {
         still_runs: None,
         said: vec![],
         changes: vec![],
+        tasks: vec![],
     };
     assert_eq!(lead, expected);
     assert_eq!(it.show().await, expected);

@@ -2,7 +2,11 @@
 
 use crate::operation::{Message, Said};
 use crate::protocol::samples::Samples;
-use crate::protocol::{ClearedLead, Lead, LeadChange, LeadState, LeadStatus, Request, Response};
+use crate::protocol::{
+    AddedTask, AskedTask, ClearedLead, Lead, LeadChange, LeadState, LeadStatus, LeadTask, Request,
+    Response,
+};
+use crate::task::{TaskId, TaskState};
 use crate::terminal::TerminalSize;
 
 /// A change that was compared, and one that could not be.
@@ -30,6 +34,31 @@ fn changes() -> [LeadChange; 2] {
     [change, unknown]
 }
 
+fn asks_for_a_task(project: Option<&str>) -> Request {
+    Request::AddLeadTask {
+        secret: "5ec7e7".to_owned(),
+        task: AskedTask {
+            call: "toolu_01A".to_owned(),
+            project_name: project.map(str::to_owned),
+            title: "Retry failed uploads".to_owned(),
+            prompt: "Try each upload\nthree times.".to_owned(),
+        },
+    }
+}
+
+fn added() -> AddedTask {
+    AddedTask {
+        task: LeadTask {
+            id: TaskId::new(24).unwrap(),
+            project: "app".parse().unwrap(),
+            label: "App".to_owned(),
+            title: "Retry failed uploads".to_owned(),
+            state: TaskState::Queued,
+        },
+        reason: "waiting for one of 1 slots".to_owned(),
+    }
+}
+
 pub(crate) fn all() -> Samples {
     let project = || "app".parse().unwrap();
     let [change, unknown] = changes();
@@ -42,11 +71,13 @@ pub(crate) fn all() -> Samples {
         still_runs: None,
         said: vec!["The program of the lead exited with code 1.".to_owned()],
         changes: vec![change, unknown],
+        tasks: vec![added().task],
     };
     let cleared = ClearedLead {
         conversation: 2,
         said: lead.said.clone(),
         changes: lead.changes.clone(),
+        tasks: lead.tasks.clone(),
     };
     let status = |state, lead, error: Option<&str>| LeadStatus {
         project: project(),
@@ -83,6 +114,10 @@ pub(crate) fn all() -> Samples {
             },
             Request::StartLead { project: project() },
             Request::ShowLead { project: project() },
+            Request::ListLeadTasks {
+                project: project(),
+                conversation: 2,
+            },
             Request::AttachLead {
                 project: project(),
                 size: TerminalSize::DEFAULT,
@@ -103,11 +138,17 @@ pub(crate) fn all() -> Samples {
                     said: Said::Notifies { needs_answer: true },
                 },
             },
+            asks_for_a_task(None),
+            asks_for_a_task(Some("app")),
         ],
         responses: vec![
             Response::Lead(lead),
             Response::Leads { leads },
             Response::LeadCleared(cleared),
+            Response::LeadTaskAdded(added()),
+            Response::LeadTasks {
+                tasks: vec![added().task],
+            },
             Response::PromptAnswered {
                 text: "You are the lead of the project \"app\".".to_owned(),
             },

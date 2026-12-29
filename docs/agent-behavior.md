@@ -816,6 +816,25 @@ besides the hooks, the sandbox, and the rules for the copy as in section 1.12:
   and uses that if there is no answer: the command ends with `|| echo '...'`. **Not tried**.
 - Nook also assumes that exit code 2 of this hook refuses the message. So the command never ends
   with it, whatever happens to `nook`. **Not tried**.
+- `--mcp-config <file>` with one server, `{"mcpServers": {"nook_<ID>": {"type": "stdio", "command":
+  "<nook>", "args": ["lead-tools"]}}}`, and `"permissions": {"allow": ["mcp__nook_<ID>__add_task"]}`.
+  The ID is that of the session with which the program starts, without its `-`. It is random, so neither
+  the settings of the user nor a `.mcp.json` of the repository can have a server of that name.
+  `claude --help` says that the option takes several files, so another option has to follow. All of
+  the following is **not tried**, and Nook relies on it:
+  - The server gets the environment of Claude Code, with the secret of the lead. If not, each task is
+    refused with "there is no NOOK_HOOK_SECRET".
+  - Claude Code starts the server outside of the sandbox, so that it reaches the socket of the daemon,
+    and asks neither whether to trust the server nor before it calls the tool.
+  - `_meta` of `tools/call` has the ID of the call in `claudecode/toolUseId`. If not, Nook makes an ID
+    itself, and then only a request that is sent again by the server itself is known to be the same.
+  - `UserPromptSubmit` comes only for messages of the person. Nook takes the word of Claude Code for it.
+    It is unknown whether the hook comes too for a prompt that the agent has scheduled, or when work in
+    the background is done. So the lead gets neither: `CronCreate`, `ScheduleWakeup`, and `Monitor` are
+    denied, and `CLAUDE_CODE_DISABLE_CRON=1` and `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1` are in the
+    environment and in the `env` of the settings. The names are not checked with this version either,
+    and one that it does not know turns nothing off.
+  - The agent says the line about the task.
 
 What else was seen. **tried**:
 
@@ -1997,7 +2016,8 @@ These follow from the results above. They are not decisions of those issues.
 - Claude Code and other repositories: what the end of section 1.12 names.
 - Claude Code as the lead of a project: Linux; Edit, Write, and NotebookEdit by themselves;
   other notifications than for a permission; the hook `StopFailure`; a hook that
-  fails, and its exit code 2; and whether a memory is written. See section 1.13.
+  fails, and its exit code 2; whether a memory is written; and everything about the
+  MCP server of Nook. See section 1.13.
 - Codex and other repositories: only that a command in the sandbox reads and cannot
   write outside of the working directory (section 2.8), not a patch there that the hook
   refuses.

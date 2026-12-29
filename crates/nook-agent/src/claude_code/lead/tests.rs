@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 
 use super::super::hook::{HOOK, start};
 use super::super::sandbox::PROGRAMS;
-use crate::{Conversation, Sandbox, Start, StartContext, Told};
+use crate::{Arg, Conversation, Sandbox, Start, StartContext, Told};
 
 /// A directory with the programs that the sandbox needs, which is deleted at the end.
 struct Programs(PathBuf);
@@ -24,6 +24,15 @@ impl Programs {
 
     /// The start of an agent with the settings `own`, and the settings that it gets.
     fn started(&self, own: &Value, is_lead: bool) -> Result<(Start, Value), String> {
+        self.started_in(Conversation::New("new"), own, is_lead)
+    }
+
+    fn started_in(
+        &self,
+        conversation: Conversation<'_>,
+        own: &Value,
+        is_lead: bool,
+    ) -> Result<(Start, Value), String> {
         let sandbox = Sandbox {
             hosts: vec!["crates.io".to_owned()],
             ..Sandbox::default()
@@ -38,7 +47,7 @@ impl Programs {
             reads: &["/copy"],
             files: "/n/files".as_ref(),
             nook: "/nook".as_ref(),
-            conversation: Conversation::New("new"),
+            conversation,
             before_end: Some(Duration::from_secs(1)),
             is_lead,
         })?;
@@ -60,8 +69,11 @@ fn a_lead_has_no_tool_that_edits_and_its_commands_cannot_write_in_the_copy() {
     assert_eq!(
         settings["permissions"],
         json!({
-            "allow": ["Edit", "Read(//copy/**)"],
-            "deny": ["Read(~/.ssh/**)", "Edit", "Write", "NotebookEdit", "Edit(//copy/**)"],
+            "allow": ["Edit", "mcp__nook_new__add_task", "Read(//copy/**)"],
+            "deny": [
+                "Read(~/.ssh/**)", "Edit", "Write", "NotebookEdit",
+                "CronCreate", "ScheduleWakeup", "Monitor", "Edit(//copy/**)",
+            ],
         })
     );
     assert_eq!(settings["sandbox"]["enabled"], true);
@@ -73,8 +85,27 @@ fn a_lead_has_no_tool_that_edits_and_its_commands_cannot_write_in_the_copy() {
         assert_eq!(settings["sandbox"][way_out], false, "{way_out}");
     }
     assert_eq!(settings["autoMemoryEnabled"], false);
-    let off = ("CLAUDE_CODE_DISABLE_AUTO_MEMORY".into(), "1".into());
-    assert_eq!(start.env, BTreeMap::from([off]));
+    assert_eq!(start.env["CLAUDE_CODE_DISABLE_AUTO_MEMORY"], "1");
+}
+
+/// A turn that no message began could make tasks that nobody asked for.
+#[test]
+fn a_lead_begins_no_turn_by_itself_whatever_the_settings_say() {
+    let own = json!({ "env": { "A": "b", "CLAUDE_CODE_DISABLE_CRON": "0" } });
+    let programs = Programs::new("later");
+    let (start, settings) = programs.started(&own, true).unwrap();
+    assert_eq!(
+        settings["env"],
+        json!({
+            "A": "b",
+            "CLAUDE_CODE_DISABLE_CRON": "1",
+            "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS": "1",
+        })
+    );
+    assert_eq!(start.env["CLAUDE_CODE_DISABLE_CRON"], "1");
+    assert_eq!(start.env["CLAUDE_CODE_DISABLE_BACKGROUND_TASKS"], "1");
+    let (_, settings) = programs.started(&own, false).unwrap();
+    assert_eq!(settings["env"], own["env"]);
 }
 
 #[test]
@@ -156,6 +187,52 @@ fn only_a_lead_tells_of_its_notifications_and_of_a_turn_that_failed() {
         };
         assert_eq!(added(false), Value::Null, "{event}");
         assert_eq!(added(true), json!([{ "hooks": [hook] }]), "{event}");
+    }
+}
+
+/// #615 decides about every other right of a lead.
+#[test]
+fn only_a_lead_gets_the_tool_for_tasks_from_a_server_with_a_name_that_nobody_else_knows() {
+    let programs = Programs::new("tools");
+    let id = "0c5f1a52-3f7e-4d6a-9b1e-2a4c6e8f0a1b";
+    for conversation in [Conversation::New(id), Conversation::Resumed(id)] {
+        let started = |is_lead| programs.started_in(conversation, &json!({}), is_lead);
+        let (start, settings) = started(true).unwrap();
+        let args: Vec<_> = { start.args.iter() }
+            .map(|arg| match arg {
+                Arg::Nook(arg) => arg.as_str(),
+                Arg::User(arg) => panic!("{arg} is of the user"),
+            })
+            .collect();
+        // It would take what follows it for another file if that was no option.
+        assert_eq!(
+            args[..4],
+            [
+                "--mcp-config",
+                "/n/files/servers.json",
+                "--settings",
+                "/n/files/settings.json"
+            ]
+        );
+        let server = "nook_0c5f1a523f7e4d6a9b1e2a4c6e8f0a1b";
+        let (name, servers) = &start.files[1];
+        assert_eq!(name, "servers.json");
+        assert_eq!(
+            serde_json::from_str::<Value>(servers).unwrap(),
+            json!({ "mcpServers": { server: {
+                "type": "stdio", "command": "/nook", "args": ["lead-tools"],
+            } } })
+        );
+        let tool = format!("mcp__{server}__add_task");
+        assert!(tool.len() <= 64, "a model takes no longer name");
+        let allowed = &settings["permissions"]["allow"];
+        assert_eq!(*allowed, json!([tool, "Read(//copy/**)"]));
+
+        let (start, settings) = started(false).unwrap();
+        assert_eq!(start.files.len(), 1);
+        assert_eq!(start.args[0], Arg::Nook("--settings".to_owned()));
+        let allowed = &settings["permissions"]["allow"];
+        assert_eq!(*allowed, json!(["Read(//copy/**)"]));
     }
 }
 

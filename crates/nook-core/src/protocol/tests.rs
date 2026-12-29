@@ -136,6 +136,8 @@ fn an_agent_may_read_and_say_what_it_does_and_nothing_else() {
         "refresh_usage",
         "list_accounts",
         "hear_agent",
+        // Only with the secret of a lead, which decides about it.
+        "add_lead_task",
     ];
     assert_eq!(for_agents, expected.map(str::to_owned).into());
     for name in [

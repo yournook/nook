@@ -6,7 +6,7 @@ Each project has a **lead**: an agent that belongs to no task and answers questi
 $ nook lead
 ```
 
-It shows the terminal of the lead, like [a conversation about a task](terminal-ui/talking.md). It takes no slot from the tasks. So far, the lead is only on the command line, not in the terminal UI. It cannot make a task for you yet, and a group has no lead yet.
+It shows the terminal of the lead, like [a conversation about a task](terminal-ui/talking.md). It takes no slot from the tasks. Ask it for a task, and it [makes one](#making-a-task). So far, the lead is only on the command line, not in the terminal UI, and a group has no lead yet.
 
 | Command | What it does |
 | --- | --- |
@@ -15,6 +15,24 @@ It shows the terminal of the lead, like [a conversation about a task](terminal-u
 | `nook lead list` | Lists the conversations with the lead of the current project. |
 | `nook lead log [number]` | Prints what was on the screen in a conversation, or in the last one. Use `nook lead log 2 \| less -R` for a long one. |
 | `nook lead status` | Shows how the leads of all projects stand, with `--json` [as JSON](status-json/lead.md). |
+
+## Making a task
+
+Tell the lead what you want, for example "make a task for that". It writes the title and the prompt, and Nook puts the task into the queue of the project. There is no question before. The lead is told to say this line then:
+
+```text
++ task 24 for app · Retry failed uploads · queued
+```
+
+The end of `nook lead` names each task that was made while you were there, also if the lead does not say so or the conversation was cleared meanwhile. `nook lead status` and `nook lead clear` name those of the whole conversation. `nook status 24` says `from the lead of app` for it.
+
+- **It is a task like any other.** It waits for a slot, for space on the disk, or for a project that is [stopped](terminal-ui/projects.md#stopping). Its gates run, and the rules of the project decide about it. If it is not what you meant, cancel it with `nook task drop 24`.
+- **The lead chooses only the title and the prompt,** and not the agent, the priority, or the branch. It makes tasks only for its own project. The agent of the task sees nothing of your conversation, so the lead has to write everything into the prompt.
+- **It can make a task only while it answers a message of yours,** and at most 10 for one message. After you broke an answer off, it can make one again with your next message. A message that you sent while it still answered counts only until that answer has ended or was broken off, and so does your last message if a hook of your own sends the lead back to work. The lead is told so if it asks for a task then: send another message. So that no turn begins without you, Nook tells Claude Code to give the lead no scheduled prompts and no work in the background. [What Nook cannot rule out](security-model.md) is in the security model.
+- **If a task cannot be made, the lead is told why, and there is none.** That is so, for example, for a prompt of more than 120 KiB or one that begins with `-`, and for a title of more than 256 characters or of several lines.
+- **No task is made twice** if the daemon is killed or the connection breaks while the lead asks for it. If the lead cannot find out whether there is a task, it is told to say so, and `nook lead status` shows it.
+
+Text in the repository can also bring the lead to make a task. [The security model](security-model.md#what-nook-does-not-protect-against) says what that can do.
 
 ## Leaving and coming back
 
@@ -64,7 +82,7 @@ The lead is told to change nothing. Its tools for editing files are turned off, 
 Nook took away what the lead changed: src/main.rs; it is kept in /home/me/.nook/leads/app/conversations/2/changes/1/files, and Git does not see .git.kept there
 ```
 
-That directory has everything that was in the copy then. To use a change, take it from there, or make a task for it.
+That directory has everything that was in the copy then. To use a change, take it from there, or let the lead make a task for it.
 
 **Git finds no repository in there,** because one that the lead has written could run a program as soon as somebody calls `git status`. So each `.git` is called `.git.kept`, also that of a repository in a directory further down, and each `HEAD` next to the objects of a repository is called `HEAD.kept`. If a name is taken, a number follows. The files of the change can be read without that. If you need the history in there, look for programs in the `config` and in `hooks` of that repository first, and then give both their names back.
 

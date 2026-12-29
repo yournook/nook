@@ -93,6 +93,8 @@ impl Patience {
             | Request::StartLead { .. }
             | Request::ShowLead { .. }
             | Request::ListLeads
+            | Request::ListLeadTasks { .. }
+            | Request::AddLeadTask { .. }
             | Request::ClearLead { .. } => Some(LONG),
             Request::Hello { .. }
             | Request::Ping

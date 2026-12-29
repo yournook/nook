@@ -1,5 +1,6 @@
 //! The lead of a project: an agent that a person talks with outside of any task. It reads a private
-//! copy of the repository, and nothing that it changes there is kept in it.
+//! copy of the repository, and nothing that it changes there is kept in it. All that it can do is to
+//! make a task when the person asks for one.
 //!
 //! The person starts it, leaves it, and comes back. Its [program] goes on for a while without them
 //! and ends then, but the conversation stays, and the next talk goes on in it. A lead is no task and
@@ -9,6 +10,7 @@
 
 pub(crate) mod copy;
 pub(crate) mod decide;
+pub(crate) mod event;
 #[cfg(test)]
 mod fixture;
 pub(crate) mod program;

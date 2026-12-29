@@ -27,6 +27,8 @@ pub use adapter::{
     Printed, Reader, Resume, Start, StartContext, Step, Temporary, UsageQuery,
 };
 pub use kind::{Kind, UnknownKind};
-pub use operation::{Answer, Hook, MCP, Message, Operation, OperationEnd, Refusal, Said, Told};
+pub use operation::{
+    ADD_TASK, Answer, Hook, LEAD_TOOLS, MCP, Message, Operation, OperationEnd, Refusal, Said, Told,
+};
 pub use sandbox::Sandbox;
 pub use usage::{Limit, LimitKind, ReachedLimit, Report};

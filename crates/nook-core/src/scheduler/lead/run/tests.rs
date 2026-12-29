@@ -190,6 +190,20 @@ async fn a_conversation_whose_record_is_gone_is_followed_by_a_new_one() {
     assert!(third.said.contains(&why), "{:?}", third.said);
 }
 
+/// Such as if somebody has moved the directory of the lead away and only a part of it back.
+#[tokio::test]
+async fn what_is_in_the_copy_before_the_first_conversation_is_kept_in_that_one() {
+    let it = Talks::new();
+    fs::create_dir_all(it.copy()).unwrap();
+    fs::write(it.copy().join("notes"), "of somebody\n").unwrap();
+    let (lead, _) = it.start().await;
+    assert_eq!(lead.conversation, 1);
+    let kept = it.change(1, 1).join("notes");
+    assert_eq!(fs::read_to_string(kept).unwrap(), "of somebody\n");
+    assert!(!it.app.nook.lead_conversation(&app(), 0).exists());
+    assert!(!lead.said.iter().any(|it| it.contains("conversation 0")));
+}
+
 #[tokio::test]
 async fn an_agent_that_does_not_know_the_conversation_gets_a_new_one_next_time() {
     let it = Talks::new();

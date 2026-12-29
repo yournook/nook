@@ -235,6 +235,17 @@ fn a_lead_that_was_broken_off_waits_as_soon_as_it_is_quiet() {
     });
 }
 
+/// Its screen may not have shown yet that it works, such as after an Enter that Nook does not know.
+#[test]
+fn a_lead_that_waited_works_as_soon_as_it_got_a_message() {
+    let it = Played::new("secret");
+    it.rests();
+    it.hears(Said::Started).unwrap();
+    assert_eq!(it.program.shown(), LeadState::Waiting);
+    it.hears(Said::Prompted).unwrap();
+    assert_eq!(it.program.shown(), LeadState::Working);
+}
+
 #[test]
 fn a_question_is_shown_until_its_hook_says_something_else() {
     use LeadState::{Answered, Asking, Working};

@@ -56,7 +56,8 @@ fn hide_with(
 ) -> Result<Hidden, Error> {
     let mut found = Vec::new();
     let mut last = None;
-    let failed = each(files, &open_up, |dir, path, _| {
+    // Nothing is found in a directory that nobody can look into. The second look names those.
+    each(files, &open_up, |dir, path, _| {
         if last.as_deref() != Some(path) {
             last = Some(path.to_owned());
             let names = [GIT, HEAD].into_iter().filter(|name| is_found(dir, name));
@@ -85,8 +86,6 @@ fn hide_with(
             }
             // Something that still runs of the lead has deleted it.
             Err(Errno::NOENT) => {}
-            // Of a directory that nobody can look into, only that is said, because it can have none.
-            Err(_) if failed.contains_key(path) => {}
             Err(error) => still_found.push((file, error)),
         }
     }

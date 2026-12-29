@@ -508,6 +508,25 @@ fn if_something_cannot_be_moved_by_itself_the_whole_copy_is_kept() {
     }
 }
 
+/// Else a daemon that is killed right after the move leaves nobody who knows it.
+#[test]
+fn why_the_copy_is_moved_as_a_whole_is_written_down() {
+    let fixture = Fixture::at_one();
+    let moving = |stuck: Option<&str>| State::Moving {
+        conversation: CONVERSATION,
+        change: 1,
+        found: Found::Paths(vec!["notes".to_owned()]),
+        to: Some(fixture.one.clone()),
+        stuck: stuck.map(str::to_owned),
+    };
+    fixture.killed_at(moving(None));
+    let mut record = fixture.record();
+    let copy = fixture.copy();
+    copy.note_stuck(&mut record, "It was stuck.").unwrap();
+    assert_eq!(record.copy, Some(moving(Some("It was stuck."))));
+    assert_eq!(fixture.record().copy, record.copy);
+}
+
 /// Such as if the copy itself is of another user now. Here, the change cannot take it in.
 #[test]
 fn a_copy_that_cannot_be_moved_into_the_change_is_put_aside() {

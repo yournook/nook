@@ -22,6 +22,10 @@ const BUILT_IN: [&str; 3] = ["text", "binary", "union"];
 /// Has Git take the first side wherever two contents are in conflict.
 const KEEP_FIRST: [&str; 2] = ["-X", "ours"];
 
+/// How the advice begins that Git before 2.44 prints for people after all the rest, also with `-z`, if a
+/// submodule is in conflict.
+const ADVICE: &[u8] = b"Recursive merging with submodules currently only supports trivial cases.\n";
+
 /// Merges for one look. It works in a directory that [`apart::create_dir`] made.
 #[derive(Debug)]
 pub(super) struct Merger<'a> {
@@ -332,7 +336,11 @@ impl Merged {
     /// an empty entry, and then of each message the number of its paths, these, its kind, and its text.
     /// `None` if it is anything else, also if the end is missing.
     fn read(printed: &[u8]) -> Option<Self> {
-        let printed = printed.strip_suffix(b"\0")?;
+        let end = printed.iter().rposition(|&byte| byte == 0)?;
+        let (printed, after) = (&printed[..end], &printed[end + 1..]);
+        if !after.is_empty() && !after.starts_with(ADVICE) {
+            return None;
+        }
         let mut entries = printed.split(|&byte| byte == 0);
         let text = |entry: &[u8]| String::from_utf8_lossy(entry).into_owned();
         let mut merged = Self {

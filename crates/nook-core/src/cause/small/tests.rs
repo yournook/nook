@@ -10,6 +10,7 @@ use crate::lead::event::samples::sample_acted;
 use crate::pull_request::event::samples::sample_status;
 use crate::pull_request::{PullRequestCheckOutcome, PullRequestStatus};
 use crate::store::fixture::{created, recorded};
+use crate::task::TaskState;
 use crate::transition::Trigger;
 
 /// What needs a person because of these causes, with everything that a lead could do about it.
@@ -187,6 +188,40 @@ fn an_end_after_which_nook_starts_nothing_by_itself_is_unclear() {
     // No agent ran, so it left nothing.
     let setup = facts(&[(Trigger::PreparationFailed, None)], false);
     assert!(!setup.is_unclear);
+}
+
+/// The state says only that the gate failed.
+#[test]
+fn a_task_that_the_person_stopped_after_a_gate_had_failed_is_for_them() {
+    let ready = StateChanged::new(
+        TaskState::Preparing,
+        Trigger::PreparationSucceeded,
+        "ready".to_owned(),
+    );
+    let done = StateChanged::new(
+        TaskState::Running,
+        Trigger::AgentSucceeded,
+        "done".to_owned(),
+    );
+    let failed = StateChanged::new(
+        TaskState::Verifying,
+        Trigger::CheckFailed,
+        "lint failed".to_owned(),
+    );
+    for stopped in [false, true] {
+        let mut end = failed.as_ref().unwrap().clone();
+        if stopped {
+            end.stop_by_user();
+        }
+        let changes = [ready.as_ref().unwrap(), done.as_ref().unwrap(), &end];
+        let mut events = vec![Event::TaskCreated(created("nook/1"))];
+        events.extend(changes.map(|it| Event::StateChanged(it.clone())));
+        let events = recorded(events);
+        let task = events.iter().fold(None, Task::after).unwrap();
+        assert_eq!(task.stopped_by, None);
+        let facts = Facts::of(&task, &History::read(events));
+        assert_eq!(facts.is_unclear, stopped);
+    }
 }
 
 /// The task was made to work alone.

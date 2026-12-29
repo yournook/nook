@@ -98,7 +98,8 @@ pub(crate) struct Facts {
     /// asked for.
     pub(crate) talks: bool,
     /// Whether the run ended so that Nook starts no other one by itself: a process of it may still run,
-    /// or nobody knows whether it changed settings of Git.
+    /// nobody knows whether it changed settings of Git, or the person stopped the task before the end
+    /// was recorded.
     pub(crate) is_unclear: bool,
     /// Whether Nook knows of something already that a person has to look at once the gates pass.
     pub(crate) has_signals: bool,
@@ -117,10 +118,12 @@ pub(crate) struct Facts {
 impl Facts {
     /// What the task itself says. The other facts are not set.
     pub(crate) fn of(task: &Task, history: &History) -> Self {
+        // A gate can have failed before the stop. Then only `interrupted` says it.
+        let was_stopped = { history.stopped.as_ref() }.is_some_and(|it| it.change.interrupted);
         let had_agent = matches!(task.stopped_by, Some(StoppedBy::Agent | StoppedBy::Daemon));
         Self {
             talks: history.was_created_to_talk() || history.talks(),
-            is_unclear: had_agent && task.retries.failure().is_none(),
+            is_unclear: was_stopped || had_agent && task.retries.failure().is_none(),
             by_hand: task.by_hand.is_some() || task.retries.by_hand(),
             changed_settings: task.retries.changed_settings(),
             had: history.steps_of_leads,

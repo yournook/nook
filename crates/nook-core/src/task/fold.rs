@@ -406,7 +406,8 @@ impl Task {
         self.start_failed = None;
         self.by_hand = None;
         self.retries.change_state(change);
-        self.limit_wait.change_state(change, at);
+        let by_lead = self.retries.by_lead();
+        self.limit_wait.change_state(change, by_lead, at);
         // Only the end of an agent says something about the limit, unless nothing happened.
         let did_nothing = change.back_from.is_some() || change.conversation_gone;
         if change.from == TaskState::Running && !did_nothing {

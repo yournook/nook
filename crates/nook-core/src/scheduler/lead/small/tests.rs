@@ -545,6 +545,17 @@ async fn a_failed_gate_after_a_change_to_a_protected_file_is_for_the_person() {
     let refused = deals.takes("call-1", Fix).await.unwrap_err();
     assert!(refused.contains(why), "{refused}");
     assert_eq!(deals.store().task(id(1)).unwrap().runs, 1);
+
+    // Nor does it get one once agents have failed after that, however many.
+    fs::remove_file(deals.it.app.home.path().join("works")).unwrap();
+    for runs in [2, 3] {
+        let scheduler = &deals.it.app.scheduler;
+        scheduler.retry(app(), id(1), None, None).await.unwrap();
+        let task = deals.it.app.end(id(1)).await;
+        assert_eq!((task.runs, task.state), (runs, TaskState::Error));
+        let read = deals.reads(Some(1)).await.unwrap();
+        assert!(read.contains(why), "{read}");
+    }
 }
 
 #[tokio::test]

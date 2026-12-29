@@ -4,12 +4,14 @@ use nook_agent::ReachedLimit;
 
 use super::{LimitStep, NoResume};
 use crate::by_hand::samples::sample_by_hand;
+use crate::cause::SmallStep;
 use crate::config::event::samples::sample_config;
 use crate::config::{Failure, RetryRule};
 use crate::event::{
     CommitsFound, ConfigRecorded, Event, HeardOfRefs, RecordedEvent, RefChange, RefsChanged,
     ResumeDeclined, RetryTakenOver, StartFailed, StateChanged,
 };
+use crate::lead::event::samples::sample_acted;
 use crate::next_start::{NextStart, StartReason, StartReport};
 use crate::store::EventStore;
 use crate::store::fixture::{Fixture, created};
@@ -456,6 +458,30 @@ fn a_run_of_the_checks_alone_says_nothing_about_who_looked_at_the_task() {
             told.starts_until_a_person_is_needed(),
             starts_left,
             "{checks}"
+        );
+    }
+}
+
+/// No person looked at the task.
+#[test]
+fn an_agent_that_a_lead_starts_does_not_begin_the_count_of_resumes_anew() {
+    for (by_lead, starts_left) in [(true, 1), (false, 3)] {
+        let mut told = Told::stopped(1_000, Some(1_030));
+        told.stop_again(1_090, Trigger::ConditionMet, Some(1_120));
+        told.fire(1_180, Trigger::ConditionMet);
+        told.fire(1_180, Trigger::PreparationSucceeded);
+        told.fire(1_180, Trigger::AgentFailed);
+        if by_lead {
+            told.record(
+                1_180,
+                Event::LeadActed(Box::new(sample_acted(Some(SmallStep::Retry), 1))),
+            );
+        }
+        told.stop_again(1_180, Trigger::Retry, Some(1_210));
+        assert_eq!(
+            told.starts_until_a_person_is_needed(),
+            starts_left,
+            "{by_lead}"
         );
     }
 }

@@ -73,6 +73,9 @@ pub(crate) struct History {
     pub(crate) found: Found,
     /// What it was before the last run of the agent. It holds again if that changes nothing.
     pub(crate) before: Found,
+    /// The changes of the task when they were last compared, whatever ran after that. An agent that
+    /// failed has none recorded, and those from before are still there.
+    pub(crate) last_diff: Option<DiffSummary>,
     /// The run that the state is from, if every later one was a conversation in which
     /// nothing happened.
     pub(crate) back_in_run: Option<u32>,
@@ -473,7 +476,7 @@ impl History {
             Event::BranchLeft(left) => self.leave_branch(left),
             Event::CommitsFound(found) => self.find_commits(found),
             Event::CommitsTaken(taken) => self.take_commits(*taken),
-            Event::DiffSummaryRecorded(summary) => self.found.diff = Some(summary),
+            Event::DiffSummaryRecorded(summary) => self.record_diff(summary),
             Event::ChecksPlanned(planned) => {
                 run.planned = planned.checks;
                 run.is_set_up = true;
@@ -1045,6 +1048,11 @@ impl History {
     pub(crate) fn check_logs(&self, logs: &Path) -> PathBuf {
         let run = self.runs.last().expect("there is a run");
         run.check_logs(&task_log::run_dir(logs, self.run()))
+    }
+
+    fn record_diff(&mut self, diff: DiffSummary) {
+        self.last_diff = Some(diff.clone());
+        self.found.diff = Some(diff);
     }
 
     fn start_run(&mut self, change: &StateChanged) {

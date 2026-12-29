@@ -350,8 +350,9 @@ impl Scheduler {
         let Ok((_, loaded)) = load_project(&self.0.nook, project) else {
             return false;
         };
-        // An agent that failed has none recorded yet. Its files are judged after the gates.
-        let changes = history.found.diff.clone().unwrap_or(DiffSummary {
+        // An agent that failed has none recorded, so those from before count. If there are none, the
+        // files are judged after the gates.
+        let changes = history.last_diff.clone().unwrap_or(DiffSummary {
             base_commit: String::new(),
             files: Vec::new(),
         });

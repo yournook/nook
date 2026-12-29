@@ -82,8 +82,9 @@ jobs:
         run: cargo test -p nook-cli --test mutants --locked -- --ignored
 
   # The mutation tests of a pull request. One job lists the mutants in the lines that it
-  # changes, up to 15 jobs share them, and the job "Mutants" judges the result. All of
-  # them run the code of the pull request, so they get no secrets.
+  # changes, up to 15 jobs share them, and one more runs the tests on the unchanged code for
+  # all of these. The job "Mutants" judges the result. All of them run the code of the pull
+  # request, so they get no secrets.
   list-mutants:
     name: List mutants
     # Also after a push to main, to keep the installed tools in the cache of main. A pull
@@ -117,6 +118,28 @@ jobs:
           name: mutants-list
           path: mutants.txt
 
+  # A test that fails on the unchanged code seems to catch every mutant. So "Mutants" passes
+  # only if this job did. The jobs that try the mutants do not wait for it.
+  test-unchanged:
+    name: Test the unchanged code
+    needs: list-mutants
+    if: github.event_name == 'pull_request' && needs.list-mutants.outputs.shards != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: mutants-${{ env.CARGO_MUTANTS_VERSION }}-${{ env.CARGO_NEXTEST_VERSION }}
+          save-if: false
+      - name: Install cargo-mutants and cargo-nextest
+        run: cargo install "cargo-mutants@$CARGO_MUTANTS_VERSION" "cargo-nextest@$CARGO_NEXTEST_VERSION" --locked
+      - name: Test as for a mutant
+        run: scripts/mutants.sh 'HEAD^1' --only-unchanged
+
   try-mutants:
     name: Try mutants (${{ matrix.shard }})
     needs: list-mutants
@@ -138,7 +161,7 @@ jobs:
         with:
           shared-key: mutants-${{ env.CARGO_MUTANTS_VERSION }}-${{ env.CARGO_NEXTEST_VERSION }}
           save-if: false
-      # The job before this one left them in the cache.
+      # The job "List mutants" left them in the cache.
       - name: Install cargo-mutants and cargo-nextest
         run: cargo install "cargo-mutants@$CARGO_MUTANTS_VERSION" "cargo-nextest@$CARGO_NEXTEST_VERSION" --locked
       # Round robin, because the mutants that make tests wait until their time is over are
@@ -146,7 +169,7 @@ jobs:
       - name: Try the mutants
         env:
           SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
-        run: scripts/mutants.sh 'HEAD^1' --in-place --shard "$SHARD" --sharding round-robin
+        run: scripts/mutants.sh 'HEAD^1' --skip-unchanged --in-place --shard "$SHARD" --sharding round-robin
       - uses: actions/upload-artifact@v6
         if: ${{ !cancelled() }}
         with:
@@ -157,7 +180,7 @@ jobs:
   # to the others, because a required job that is skipped counts as passed.
   mutants:
     name: Mutants
-    needs: [list-mutants, try-mutants]
+    needs: [list-mutants, test-unchanged, try-mutants]
     if: always() && github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
@@ -179,8 +202,9 @@ jobs:
         shell: bash
         env:
           LISTED: ${{ needs.list-mutants.result }}
+          UNCHANGED: ${{ needs.test-unchanged.result }}
           TRIED: ${{ needs.try-mutants.result }}
-        run: bash scripts/mutants-ci.sh report results "$LISTED" "$TRIED" | tee "$GITHUB_STEP_SUMMARY"
+        run: bash scripts/mutants-ci.sh report results "$LISTED" "$UNCHANGED" "$TRIED" | tee "$GITHUB_STEP_SUMMARY"
 
   msrv:
     name: MSRV

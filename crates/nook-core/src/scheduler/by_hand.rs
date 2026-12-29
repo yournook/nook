@@ -6,8 +6,13 @@
 //! before saw it costs more. The worktree is read when somebody looks at the details of its
 //! task, and by a run that takes the commits over.
 //!
-//! Nothing here starts a task. The only one whose state it changes is one that Nook has begun to run
-//! again by itself and that still waits: with new commits, it does not wait anymore.
+//! A round starts the gates of a task whose new commits a person has pushed, see [`push`]. Besides
+//! that, the only task whose state it changes is one that Nook has begun to run again by itself and
+//! that still waits: with new commits, it does not wait anymore.
+
+mod opened;
+mod push;
+mod refs;
 
 use std::collections::HashMap;
 use std::path::Path;
@@ -17,13 +22,16 @@ use std::time::Duration;
 use tokio::task::{JoinHandle, spawn_blocking};
 use tokio::time::{sleep, timeout};
 
+pub(super) use opened::Asked;
+pub(super) use push::Waits;
+use refs::refs;
+
 use super::Scheduler;
 use crate::Error;
 use crate::by_hand::{self, WorktreeNow, left, start};
 use crate::config::load_project;
 use crate::error::describe;
 use crate::event::{BranchLeft, CommitsFound, Event};
-use crate::git::git;
 use crate::prepared::made::LeftOut;
 use crate::project::{Project, ProjectName, Registry};
 use crate::pull_request::{MergeTarget, merge_target};
@@ -76,6 +84,13 @@ pub(super) enum Noted {
     /// Nobody can tell yet, because the run is not over and has not recorded where it left the
     /// branch.
     NotOver,
+}
+
+impl Noted {
+    /// Whether every commit that the branch has is known now.
+    fn tells(self) -> bool {
+        self != Self::NotOver
+    }
 }
 
 /// What a look at the branch of a task found. Nothing of it is recorded yet.
@@ -189,10 +204,10 @@ impl Scheduler {
         if tasks.is_empty() {
             return Ok(());
         }
-        let heads = heads(&project.git_dir)?;
+        let refs = refs(&project.git_dir)?;
         let mut read = None;
         for task in tasks {
-            let now = (task.state_event, heads.get(&task.branch).cloned());
+            let now = (task.state_event, refs.heads.get(&task.branch).cloned());
             let is_noted = before.seen.get(&task.id) == Some(&now);
             let looked = if is_noted {
                 Ok(true)
@@ -220,6 +235,12 @@ impl Scheduler {
             }
             let what = format!("task {} of project {}", task.id, project.name);
             round.note(before, what, looked.map(drop));
+            // As it is after the look.
+            let followed = store
+                .task(task.id)
+                .and_then(|now| self.follow_push(project, &now, refs.on_remote_of(&now)));
+            let what = format!("task {} of project {} on GitHub", task.id, project.name);
+            round.note(before, what, followed);
         }
         Ok(())
     }
@@ -402,6 +423,33 @@ impl Scheduler {
         project: &ProjectName,
         id: TaskId,
     ) -> Option<WorktreeNow> {
+        let read = move |this: &Self, project: &ProjectName| this.worktree_now(project, id);
+        let looked = self.look_for_a_person(project, id, read).await;
+        let now = looked.unwrap_or_else(|error| WorktreeNow {
+            not_known: Some(one_line(&describe(&error))),
+            ..WorktreeNow::default()
+        });
+        Some(now).filter(|now| !now.is_empty())
+    }
+
+    /// [Notes](Self::note_commits) the commits of the task `id` for a person who decides about it.
+    /// Returns whether everything that the branch has is known. If not, that is only logged.
+    pub(super) async fn reads_new_commits(&self, project: &ProjectName, id: TaskId) -> bool {
+        let note = move |this: &Self, project: &ProjectName| this.note_now(project, id);
+        let noted = self.look_for_a_person(project, id, note).await;
+        let is_known = { noted.as_ref() }.is_ok_and(|(_, noted)| noted.tells());
+        log(id, noted);
+        is_known
+    }
+
+    /// What `look` finds in the branch or the worktree of the task `id`, for which a person waits, but
+    /// not for longer than [`PATIENCE`].
+    async fn look_for_a_person<T: Send + 'static>(
+        &self,
+        project: &ProjectName,
+        id: TaskId,
+        look: impl FnOnce(&Self, &ProjectName) -> Result<T, Error> + Send + 'static,
+    ) -> Result<T, Error> {
         let one_at_a_time = {
             let looks = self.0.looks.lock();
             let mut looks = looks.unwrap_or_else(PoisonError::into_inner);
@@ -412,19 +460,14 @@ impl Scheduler {
             let turn = one_at_a_time.lock_owned().await;
             let read = move || {
                 let _turn = turn;
-                this.worktree_now(&project, id)
+                look(&this, &project)
             };
             spawn_blocking(read)
                 .await
                 .expect("reading the worktree does not panic")
         };
         let too_long = || Err(Error::other("reading the worktree takes too long"));
-        let looked = timeout(PATIENCE, read).await.unwrap_or_else(|_| too_long());
-        let now = looked.unwrap_or_else(|error| WorktreeNow {
-            not_known: Some(one_line(&describe(&error))),
-            ..WorktreeNow::default()
-        });
-        Some(now).filter(|now| !now.is_empty())
+        timeout(PATIENCE, read).await.unwrap_or_else(|_| too_long())
     }
 
     fn worktree_now(&self, project: &ProjectName, id: TaskId) -> Result<WorktreeNow, Error> {
@@ -434,17 +477,20 @@ impl Scheduler {
         if !task.takes_commits() {
             return Ok(WorktreeNow::default());
         }
+        let push_waits = self.why_push_waits(project, &task);
         let history = store.history(id)?;
-        if !history.has_recorded_worktree() {
-            return Ok(WorktreeNow::default());
-        }
-        // Not that of a run, which can begin meanwhile, nor one that is made from its name.
-        let index = self.0.nook.task_index(project, id);
-        let index = index.with_file_name(format!("look-{id}"));
-        let git = TaskGit::reopen_as_it_is(id, &registered.git_dir, &task.worktree, index)?;
-        let left_out = history.worktree();
-        let left_out = left_out.map(|config| LeftOut::new(config, history.placed.as_ref()));
-        by_hand::worktree_now(&git, &task.branch, &left_out.unwrap_or_default())
+        let now = if history.has_recorded_worktree() {
+            // Not that of a run, which can begin meanwhile, nor one that is made from its name.
+            let index = self.0.nook.task_index(project, id);
+            let index = index.with_file_name(format!("look-{id}"));
+            let git = TaskGit::reopen_as_it_is(id, &registered.git_dir, &task.worktree, index)?;
+            let left_out = history.worktree();
+            let left_out = left_out.map(|config| LeftOut::new(config, history.placed.as_ref()));
+            by_hand::worktree_now(&git, &task.branch, &left_out.unwrap_or_default())?
+        } else {
+            WorktreeNow::default()
+        };
+        Ok(WorktreeNow { push_waits, ..now })
     }
 }
 
@@ -464,18 +510,6 @@ pub(super) fn log<T>(id: TaskId, noted: Result<T, Error>) {
         let error = describe(&error);
         tracing::warn!(task = %id, error, "could not look for new commits");
     }
-}
-
-/// The commit of every branch of the repository `repo`.
-fn heads(repo: &Path) -> Result<HashMap<String, String>, Error> {
-    const BRANCHES: &str = "refs/heads/";
-    let format = "--format=%(objectname) %(refname)";
-    let refs = git(repo, ["for-each-ref", format, BRANCHES]).text()?;
-    let heads = refs.lines().filter_map(|line| {
-        let (commit, name) = line.split_once(' ')?;
-        Some((name.strip_prefix(BRANCHES)?.to_owned(), commit.to_owned()))
-    });
-    Ok(heads.collect())
 }
 
 #[cfg(test)]

@@ -44,8 +44,11 @@ fn ran(nook: &NookDir, project: &str, leader: Leader, boot: &str, transcript: Op
     };
     let mut record = Record::default();
     (record.last, record.talk) = (1, Some(talk));
-    let project = project.parse().unwrap();
-    record.write(&nook.lead_record(&project)).unwrap();
+    record.write(&nook.lead_record(&lead(project))).unwrap();
+}
+
+fn lead(project: &str) -> LeadKey {
+    LeadKey::Project(project.parse().unwrap())
 }
 
 /// The projects are not registered, as after they were removed and before the daemon could end that.
@@ -69,10 +72,10 @@ async fn only_what_is_the_program_for_sure_is_stopped() {
     ran(&nook, "another", leader(1, earlier), &boot, None);
     ran(&nook, "unknown", leader(2, None), &boot, None);
     ran(&nook, "of-earlier-boot", leader(3, None), "b007", None);
-    let broken = nook.lead_record(&"broken".parse().unwrap());
+    let broken = nook.lead_record(&lead("broken"));
     fs::create_dir_all(broken.parent().unwrap()).unwrap();
     fs::write(&broken, "{").unwrap();
-    fs::write(nook.leads().join("No project"), "").unwrap();
+    fs::write(nook.leads_of("project").join("No project"), "").unwrap();
 
     recover(&nook).await.unwrap();
 
@@ -91,12 +94,11 @@ async fn only_what_is_the_program_for_sure_is_stopped() {
         ("unknown", may_run, true),
         ("of-earlier-boot", ended, true),
     ] {
-        let project = project.parse().unwrap();
-        let mut record = Record::read(&nook.lead_record(&project)).unwrap();
+        let mut record = Record::read(&nook.lead_record(&lead(project))).unwrap();
         assert_eq!(record.said, [says], "{project}");
         // A person is told by a talk.
         record.said.clear();
-        record.write(&nook.lead_record(&project)).unwrap();
+        record.write(&nook.lead_record(&lead(project))).unwrap();
         let talk = record.talk.unwrap();
         assert_eq!(talk.has_message, has_message, "{project}");
         // Nobody has looked at the copy yet.
@@ -107,8 +109,9 @@ async fn only_what_is_the_program_for_sure_is_stopped() {
     // The program stays recorded, but its end is no news for the next daemon.
     recover(&nook).await.unwrap();
     let said = |project: &str| {
-        let project = project.parse().unwrap();
-        Record::read(&nook.lead_record(&project)).unwrap().said
+        Record::read(&nook.lead_record(&lead(project)))
+            .unwrap()
+            .said
     };
     for project in ["own", "another", "unknown", "of-earlier-boot"] {
         assert_eq!(said(project), Vec::<String>::new(), "{project}");

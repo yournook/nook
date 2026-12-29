@@ -122,7 +122,7 @@ impl Reach {
 
     /// Fails, with a sentence for the user, unless `agent` can be given the repositories of the
     /// projects other than `own`.
-    fn check(&self, own: &ProjectName, agent: &config::Agent) -> Result<(), Error> {
+    pub(crate) fn check(&self, own: &ProjectName, agent: &config::Agent) -> Result<(), Error> {
         if self.others(own).next().is_none() {
             return Ok(());
         }

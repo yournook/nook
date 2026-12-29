@@ -1,11 +1,12 @@
-//! The examples of the messages for the lead of a project.
+//! The examples of the messages for the lead of a project and that of a group.
 
 use crate::operation::{Message, Said};
 use crate::protocol::samples::Samples;
 use crate::protocol::{
-    AddedTask, AskedTask, ClearedLead, Lead, LeadChange, LeadState, LeadStatus, LeadTask, Request,
-    Response,
+    AddedTask, AskedTask, ClearedLead, Lead, LeadChange, LeadCopy, LeadKey, LeadState, LeadStatus,
+    LeadTask, Request, Response,
 };
+use crate::reach::Reached;
 use crate::task::{TaskId, TaskState};
 use crate::terminal::TerminalSize;
 
@@ -13,20 +14,22 @@ use crate::terminal::TerminalSize;
 fn changes() -> [LeadChange; 2] {
     let change = LeadChange {
         number: 1,
+        label: Some("App".to_owned()),
         paths: vec!["notes/".to_owned(), "src/main.rs".to_owned()],
         more_paths: 7,
         not_compared: None,
-        files: "/n/leads/app/conversations/2/changes/1/files".into(),
+        files: "/n/leads/projects/app/conversations/2/changes/1/files".into(),
         repositories: Vec::new(),
         problems: Vec::new(),
         more_problems: 0,
     };
     let unknown = LeadChange {
         number: 2,
+        label: None,
         paths: Vec::new(),
         more_paths: 0,
         not_compared: Some("git/ was gone".to_owned()),
-        files: "/n/leads/app/conversations/2/changes/2/files".into(),
+        files: "/n/leads/projects/app/conversations/2/changes/2/files".into(),
         repositories: vec![".git.kept".to_owned()],
         problems: vec!["Nook could not look at all of this.".to_owned()],
         more_problems: 3,
@@ -46,6 +49,13 @@ fn asks_for_a_task(project: Option<&str>) -> Request {
     }
 }
 
+fn reads(name: &str, label: &str) -> Reached {
+    Reached {
+        name: name.parse().unwrap(),
+        label: label.to_owned(),
+    }
+}
+
 fn added() -> AddedTask {
     AddedTask {
         task: LeadTask {
@@ -59,14 +69,34 @@ fn added() -> AddedTask {
     }
 }
 
+fn project() -> LeadKey {
+    LeadKey::Project("app".parse().unwrap())
+}
+
+fn group() -> LeadKey {
+    LeadKey::Group("shop-1".parse().unwrap())
+}
+
 pub(crate) fn all() -> Samples {
-    let project = || "app".parse().unwrap();
     let [change, unknown] = changes();
+    let copy = LeadCopy {
+        project: "app".parse().unwrap(),
+        label: "App".to_owned(),
+        branch: "main".to_owned(),
+        commit: Some("9fceb02d0ae598e95dc970b74767f19372d61af8".to_owned()),
+        why: None,
+    };
+    let missing = LeadCopy {
+        project: "api".parse().unwrap(),
+        label: "api".to_owned(),
+        branch: String::new(),
+        commit: None,
+        why: Some("The lead cannot read it now: /c/api is gone.".to_owned()),
+    };
     let lead = Lead {
         conversation: 2,
         agent: "claude".to_owned(),
-        branch: "main".to_owned(),
-        commit: Some("9fceb02d0ae598e95dc970b74767f19372d61af8".to_owned()),
+        copies: vec![copy.clone()],
         is_running: true,
         still_runs: None,
         said: vec!["The program of the lead exited with code 1.".to_owned()],
@@ -81,8 +111,9 @@ pub(crate) fn all() -> Samples {
         tasks: lead.tasks.clone(),
     };
     let status = |state, lead, error: Option<&str>| LeadStatus {
-        project: project(),
+        of: project(),
         label: "App".to_owned(),
+        reads: vec![reads("app", "App")],
         state,
         lead,
         cleared: vec![1],
@@ -93,55 +124,31 @@ pub(crate) fn all() -> Samples {
         still_runs: Some("its process group 4711 may still run".to_owned()),
         ..lead.clone()
     };
+    let of_group = Lead {
+        copies: vec![copy, missing],
+        ..lead.clone()
+    };
+    let of_group = LeadStatus {
+        of: group(),
+        label: "Shop".to_owned(),
+        reads: vec![reads("app", "App"), reads("api", "api")],
+        ..status(Some(LeadState::Working), Some(of_group), None)
+    };
     let leads = vec![
         status(Some(LeadState::Waiting), Some(left), None),
         status(Some(LeadState::Working), Some(lead.clone()), None),
         status(Some(LeadState::Asking), Some(lead.clone()), None),
         status(Some(LeadState::Answered), Some(lead.clone()), None),
         status(Some(LeadState::Waiting), None, None),
-        status(None, None, Some("could not read /n/leads/app/lead.json")),
+        status(
+            None,
+            None,
+            Some("could not read /n/leads/projects/app/lead.json"),
+        ),
+        of_group,
     ];
     Samples {
-        requests: vec![
-            Request::ListLeads,
-            Request::ClearLead { project: project() },
-            Request::ReadLeadLog {
-                project: project(),
-                conversation: None,
-            },
-            Request::ReadLeadLog {
-                project: project(),
-                conversation: Some(1),
-            },
-            Request::StartLead { project: project() },
-            Request::ShowLead { project: project() },
-            Request::ListLeadTasks {
-                project: project(),
-                conversation: 2,
-            },
-            Request::AttachLead {
-                project: project(),
-                size: TerminalSize::DEFAULT,
-            },
-            Request::HearAgent {
-                secret: "5ec7e7".to_owned(),
-                message: Message {
-                    session: Some("caca5620".to_owned()),
-                    transcript: Some("/u/caca5620.jsonl".into()),
-                    said: Said::Prompted,
-                },
-            },
-            Request::HearAgent {
-                secret: "5ec7e7".to_owned(),
-                message: Message {
-                    session: Some("caca5620".to_owned()),
-                    transcript: None,
-                    said: Said::Notifies { needs_answer: true },
-                },
-            },
-            asks_for_a_task(None),
-            asks_for_a_task(Some("app")),
-        ],
+        requests: requests(),
         responses: vec![
             Response::Lead(lead),
             Response::Leads { leads },
@@ -149,6 +156,7 @@ pub(crate) fn all() -> Samples {
             Response::LeadTaskAdded(added()),
             Response::LeadTasks {
                 tasks: vec![added().task],
+                unread: vec!["api: could not open the database".to_owned()],
             },
             Response::PromptAnswered {
                 text: "You are the lead of the project \"app\".".to_owned(),
@@ -156,4 +164,52 @@ pub(crate) fn all() -> Samples {
         ],
         ..Samples::default()
     }
+}
+
+fn requests() -> Vec<Request> {
+    let mut requests = vec![
+        Request::ListLeads,
+        Request::HearAgent {
+            secret: "5ec7e7".to_owned(),
+            message: Message {
+                session: Some("caca5620".to_owned()),
+                transcript: Some("/u/caca5620.jsonl".into()),
+                said: Said::Prompted,
+            },
+        },
+        Request::HearAgent {
+            secret: "5ec7e7".to_owned(),
+            message: Message {
+                session: Some("caca5620".to_owned()),
+                transcript: None,
+                said: Said::Notifies { needs_answer: true },
+            },
+        },
+        asks_for_a_task(None),
+        asks_for_a_task(Some("app")),
+    ];
+    for lead in [project(), group()] {
+        requests.extend([
+            Request::ClearLead { lead: lead.clone() },
+            Request::ReadLeadLog {
+                lead: lead.clone(),
+                conversation: None,
+            },
+            Request::ReadLeadLog {
+                lead: lead.clone(),
+                conversation: Some(1),
+            },
+            Request::StartLead { lead: lead.clone() },
+            Request::ShowLead { lead: lead.clone() },
+            Request::ListLeadTasks {
+                lead: lead.clone(),
+                conversation: 2,
+            },
+            Request::AttachLead {
+                lead,
+                size: TerminalSize::DEFAULT,
+            },
+        ]);
+    }
+    requests
 }

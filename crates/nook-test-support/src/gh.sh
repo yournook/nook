@@ -398,15 +398,31 @@ graphql)
     [ -e "$file" ] || missing
     cat "$file"
     ;;
-'repos/yournook/app/pulls?state=open&head=yournook%3A'*)
+'repos/yournook/app/pulls?state=all&head=yournook%3A'*)
     branch="${4##*%3A}"
+    listed=''
     for pull in "$dir"/pulls/*.json; do
-        if is_open "$pull" "$branch"; then
-            printf '[%s]' "$(cat "$pull")"
-            exit
-        fi
+        pull=${pull%.json}
+        part head ''
+        [ -e "$pull.json" ] && [ "$part" = "$branch" ] || continue
+        part state OPEN
+        case $part in
+        OPEN) state=open merged_at=null ;;
+        MERGED) state=closed merged_at='"2026-12-28T10:00:00Z"' ;;
+        *) state=closed merged_at=null ;;
+        esac
+        part merged-head ''
+        # The branch can be gone once the pull request is not open anymore.
+        commit=$part
+        [ -n "$commit" ] || commit=$(in_app rev-parse --quiet --verify "refs/heads/$branch") || :
+        answer=$(cat "$pull.json")
+        part base main
+        rest=$(printf '"state":"%s","merged_at":%s,"head":{"sha":"%s"},"base":{"ref":"%s"}' \
+            "$state" "$merged_at" "$commit" "$part")
+        # The newest is first.
+        listed="${answer%\}},$rest}${listed:+,}$listed"
     done
-    echo '[]'
+    printf '[%s]' "$listed"
     ;;
 'repos/yournook/app/issues?state=open&per_page=100&page='*)
     page="${4##*=}"

@@ -53,20 +53,21 @@ impl Drop for Pushing<'_> {
 
 impl Scheduler {
     /// Finds out what [`Scheduler::open_pull_request`] would do for a task. Asks
-    /// GitHub and changes nothing.
+    /// GitHub and changes nothing there. If a person had the commit merged already, Nook follows
+    /// that pull request from then on.
     ///
     /// # Errors
     ///
     /// Fails if there is no such project or task, as
-    /// [`Task::commit_to_push`] does, if the branch is
+    /// [`Task::commit_to_push`] does, if the commit was merged already, if the branch is
     /// gone or has another commit than the one that was checked, if there is no
     /// repository on GitHub to push to, if GitHub cannot be asked, and as
     /// [`config::load`](crate::config::load) and the event store do.
     pub async fn plan_pull_request(&self, project: ProjectName, id: TaskId) -> Result<Plan, Error> {
         self.blocking(move |this| {
-            this.with_push(&project, id, |push, store, details| {
+            this.follow_if_merged(this.with_push(&project, id, |push, store, details| {
                 push.plan(store, details)
-            })
+            }))
         })
         .await
     }
@@ -93,9 +94,9 @@ impl Scheduler {
         self.blocking(move |this| {
             let opened = {
                 let _pushing = Pushing::new(this, &project, id)?;
-                this.with_push(&project, id, |push, store, details| {
+                this.follow_if_merged(this.with_push(&project, id, |push, store, details| {
                     push.open(store, details, &target, &title, draft)
-                })?
+                }))?
             };
             this.0.pushed.notify_one();
             Ok(opened)
@@ -121,5 +122,14 @@ impl Scheduler {
         let mut store = self.open_store(project)?;
         let details = status::details(&store, &self.0.nook.task_logs(project, id), id)?;
         work(&push, &mut store, &details)
+    }
+
+    /// Lets GitHub be asked at once if that is why nothing was `pushed` for a person. Whoever hears of
+    /// the merge closes the task. Until then, a clean by the person would not count as a merge.
+    fn follow_if_merged<T>(&self, pushed: Result<T, Error>) -> Result<T, Error> {
+        if matches!(pushed, Err(Error::MergedAlready { .. })) {
+            self.0.pushed.notify_one();
+        }
+        pushed
     }
 }

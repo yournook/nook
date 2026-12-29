@@ -19,7 +19,7 @@ use std::os::unix::fs::MetadataExt as _;
 use std::path::{Component, Path, PathBuf};
 
 use nook_agent::{Answer, MCP, Operation, Refusal};
-use nook_shell::{Decision, Rules};
+use nook_shell::{Decision, Rule, Rules};
 
 use crate::Error;
 use crate::account::Home;
@@ -188,6 +188,12 @@ impl Guard {
             .into_iter()
             .map(|(path, id)| Place { path, id: Some(id) });
         self.clones = places.collect();
+    }
+
+    /// Lets `rules` count too. Only the lead of a group learns of some while it runs, once Nook can
+    /// read their project.
+    pub(crate) fn forbid(&mut self, rules: &[Rule]) {
+        add_rules(&mut self.rules.own, rules);
     }
 
     /// What Nook says to `operation`.
@@ -401,6 +407,15 @@ fn without_parents(path: &Path) -> PathBuf {
 
 /// What the system knows a file by, whatever it is called: its disk, and its number there.
 pub(crate) type FileId = (u64, u64);
+
+/// Adds those of the `rules` that are not there yet.
+pub(crate) fn add_rules(to: &mut Vec<Rule>, rules: &[Rule]) {
+    for rule in rules {
+        if !to.contains(rule) {
+            to.push(rule.clone());
+        }
+    }
+}
 
 /// What the system knows the file at `path` by.
 pub(crate) fn file_id(path: &Path) -> io::Result<FileId> {

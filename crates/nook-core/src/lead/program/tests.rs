@@ -404,10 +404,8 @@ fn it_may_change_no_file_and_push_nothing() {
     };
     let paths = vec!["readme".to_owned()];
     let edit = refused(Operation::Edit { paths });
-    assert!(
-        edit.reason
-            .contains("the lead of a project changes no files")
-    );
+    let changes_none = "Nothing was changed, because a lead changes no files.";
+    assert_eq!(edit.reason, changes_none);
     let makes = "make one with the tool add_task.";
     assert!(edit.instead.ends_with(makes), "{}", edit.instead);
     let push = refused(runs("git push origin main"));

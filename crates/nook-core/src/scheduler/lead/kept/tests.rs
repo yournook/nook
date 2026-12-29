@@ -7,12 +7,12 @@ use std::pin::pin;
 use nook_test_support::TestRepo;
 use tokio::time::timeout;
 
-use super::super::fixture::{Run, Talks, app};
+use super::super::fixture::{Run, Talks, lead_of_app, project};
 use super::*;
 use crate::lead::protocol::LeadState;
 use crate::protocol::Response;
+use crate::reach::Reached;
 use crate::scheduler::fixture::{DEADLINE, until};
-use crate::terminal::TerminalSize;
 
 impl Talks {
     async fn status(&self) -> LeadStatus {
@@ -27,14 +27,15 @@ impl Talks {
     }
 
     async fn clear(&self) -> Result<ClearedLead, String> {
-        let clears = self.app.scheduler.clear_lead(app());
+        let clears = self.app.scheduler.clear_lead(self.lead.clone());
         let done = timeout(DEADLINE, clears).await.expect("it answers");
         done.map_err(|error| describe(&error))
     }
 
     /// The whole log of the `conversation`.
     async fn log(&self, conversation: Option<u32>) -> Result<String, String> {
-        let reads = self.app.scheduler.read_lead_log(app(), conversation);
+        let scheduler = &self.app.scheduler;
+        let reads = scheduler.read_lead_log(self.lead.clone(), conversation);
         let mut text = reads.await.map_err(|error| describe(&error))?;
         let mut log = Vec::new();
         loop {
@@ -52,7 +53,7 @@ impl Talks {
     async fn prints(&self, run: &Run, text: &str) {
         run.does(&format!("echo {text}")).await;
         let conversation = self.record().talk.unwrap().number;
-        let logs = self.app.nook.lead_conversation(&app(), conversation);
+        let logs = self.app.nook.lead_conversation(&self.lead, conversation);
         let log = task_log::agent_stdout(&logs);
         until("it is in the log", || {
             fs::read_to_string(&log).unwrap().contains(text)
@@ -67,8 +68,7 @@ async fn an_answer_is_new_until_somebody_comes_also_for_the_next_daemon() {
     assert_eq!(it.state().await, Some(LeadState::Waiting));
     let (_, run) = it.start_heard().await;
     it.remembers(&run.session());
-    let attaches = it.app.scheduler.attach_lead(app(), TerminalSize::DEFAULT);
-    let here = attaches.await.unwrap();
+    let here = it.attach().await;
     it.prompts(&run).await;
     assert_eq!(it.state().await, Some(LeadState::Working));
     it.ends_turn(&run).await;
@@ -93,8 +93,7 @@ async fn an_answer_is_new_until_somebody_comes_also_for_the_next_daemon() {
         Some(LeadState::Answered),
         "nobody looked yet"
     );
-    let attaches = it.app.scheduler.attach_lead(app(), TerminalSize::DEFAULT);
-    let _here = attaches.await.unwrap();
+    let _here = it.attach().await;
     assert_eq!(it.state().await, Some(LeadState::Waiting));
     until("that is recorded", || {
         !it.record().talk.unwrap().is_answered
@@ -109,19 +108,24 @@ async fn all_projects_are_listed_also_with_one_that_cannot_be_read() {
         let repo = TestRepo::init(it.app.home.path().join(name));
         it.app.home.register_project(name, repo.path());
     }
-    let broken = it.app.nook.lead_record(&"broken".parse().unwrap());
+    let broken = LeadKey::Project(project("broken"));
+    let broken = it.app.nook.lead_record(&broken);
     fs::create_dir_all(broken.parent().unwrap()).unwrap();
     fs::write(&broken, "{").unwrap();
     let (lead, _run) = it.start_heard().await;
 
     let leads = it.app.scheduler.leads().await.unwrap();
 
-    let names: Vec<_> = leads.iter().map(|lead| lead.project.as_str()).collect();
+    let names: Vec<_> = leads.iter().map(|lead| lead.of.name().as_str()).collect();
     assert_eq!(names, ["aaa", "app", "broken"]);
     let [nobody, app, broken] = leads.try_into().unwrap();
     let none = LeadStatus {
-        project: "aaa".parse().unwrap(),
+        of: LeadKey::Project(project("aaa")),
         label: "aaa".to_owned(),
+        reads: vec![Reached {
+            name: project("aaa"),
+            label: "aaa".to_owned(),
+        }],
         state: Some(LeadState::Waiting),
         lead: None,
         cleared: Vec::new(),
@@ -208,7 +212,7 @@ async fn a_cleared_conversation_ends_the_program_and_can_be_read_again() {
     let error = it.log(Some(3)).await.unwrap_err();
     let unknown = "there is no conversation 3 with the lead of this project, only 1, 2";
     assert_eq!(error, unknown);
-    let logs = it.app.nook.lead_conversation(&app(), 1);
+    let logs = it.app.nook.lead_conversation(&it.lead, 1);
     fs::remove_file(task_log::agent_stdout(&logs)).unwrap();
     let error = it.log(Some(1)).await.unwrap_err();
     let deleted = "there is no log of the conversation 1; ";
@@ -236,7 +240,7 @@ async fn nothing_is_cleared_or_read_that_is_not_there() {
     let none = "nobody has talked with the lead of this project yet; `nook lead` does";
     assert_eq!(it.clear().await.unwrap_err(), none);
     assert_eq!(it.log(None).await.unwrap_err(), none);
-    let other: ProjectName = "other".parse().unwrap();
+    let other = LeadKey::Project(project("other"));
     let scheduler = &it.app.scheduler;
     let error = scheduler.clear_lead(other.clone()).await.unwrap_err();
     assert!(matches!(error, Error::ProjectNotFound { .. }), "{error}");
@@ -248,7 +252,7 @@ async fn nothing_is_cleared_or_read_that_is_not_there() {
     let cleared = "the last conversation with the lead of this project was cleared; `nook lead` \
                    begins a new one";
     assert_eq!(it.clear().await.unwrap_err(), cleared);
-    let shown = scheduler.show_lead(app()).await.unwrap_err();
+    let shown = scheduler.show_lead(lead_of_app()).await.unwrap_err();
     assert_eq!(shown.to_string(), cleared);
     assert!(it.log(None).await.is_ok());
 }
@@ -262,14 +266,14 @@ async fn only_the_conversation_is_cleared_that_was_there_when_the_person_asked()
     it.start().await;
     it.program().stop("Why.");
     it.until_over().await;
-    let step = it.app.scheduler.clear_step(&app(), None, Some(1));
+    let step = it.app.scheduler.clear_step(&it.lead, None, Some(1));
     let error = step.err().unwrap().to_string();
     assert!(
         error.starts_with("somebody else has just cleared"),
         "{error}"
     );
     assert_eq!(it.record().talk.unwrap().number, 2);
-    let step = it.app.scheduler.clear_step(&app(), None, Some(2));
+    let step = it.app.scheduler.clear_step(&it.lead, None, Some(2));
     assert!(matches!(step, Ok(Step::Cleared(_))));
 }
 
@@ -281,7 +285,7 @@ async fn a_conversation_is_not_cleared_while_its_changes_cannot_be_kept() {
     let mode = |dir: &Path, mode| {
         fs::set_permissions(dir, fs::Permissions::from_mode(mode)).unwrap();
     };
-    let dir = it.app.nook.lead_conversation(&app(), 1);
+    let dir = it.app.nook.lead_conversation(&it.lead, 1);
     mode(&dir, 0o500);
     if fs::write(dir.join("probe"), "").is_ok() {
         // This is the superuser, for whom that is no obstacle.

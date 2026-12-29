@@ -34,6 +34,18 @@ pub const NO_GROUP: &str = "no group";
 #[serde(transparent)]
 pub struct GroupId(ProjectName);
 
+impl GroupId {
+    pub(crate) fn as_name(&self) -> &ProjectName {
+        &self.0
+    }
+}
+
+impl From<ProjectName> for GroupId {
+    fn from(name: ProjectName) -> Self {
+        Self(name)
+    }
+}
+
 impl FromStr for GroupId {
     type Err = Error;
 
@@ -129,6 +141,33 @@ pub struct ProjectGroup {
     pub projects: Vec<ProjectName>,
 }
 
+impl ProjectGroup {
+    /// The one of `groups` that a person calls `name`. It only has to look like the name, or be the
+    /// internal one.
+    ///
+    /// # Errors
+    ///
+    /// Fails if none is called that, and names those that there are.
+    pub fn find(groups: Vec<Self>, name: &str) -> Result<Self, Error> {
+        let known: Vec<_> = { groups.iter() }
+            .map(|group| format!("{:?}", group.name.as_str()))
+            .collect();
+        { groups.into_iter() }
+            .find(|group| group.name.looks_like(name) || group.id.0.as_str() == name)
+            .ok_or_else(|| {
+                let there_are = if known.is_empty() {
+                    "there is none yet".to_owned()
+                } else {
+                    format!("the groups are {}", known.join(", "))
+                };
+                Error::other(format!(
+                    "there is no group {name:?}; {there_are}; to make one, run \
+                     `nook group add {name:?}` in a project"
+                ))
+            })
+    }
+}
+
 /// How a client names a group.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -183,29 +222,13 @@ impl Registry {
     /// The group that `key` names.
     fn find_group(&self, key: &GroupKey) -> Result<ProjectGroup, Error> {
         let groups = self.groups();
-        let name = match key {
+        match key {
             GroupKey::Id(id) => {
                 let found = groups.into_iter().find(|group| group.id == *id);
-                return found.ok_or_else(|| Error::other("this group was removed meanwhile"));
+                found.ok_or_else(|| Error::other("this group was removed meanwhile"))
             }
-            GroupKey::Name(name) => name,
-        };
-        let known: Vec<_> = { groups.iter() }
-            .map(|group| format!("{:?}", group.name.as_str()))
-            .collect();
-        { groups.into_iter() }
-            .find(|group| group.name.looks_like(name) || group.id.0.as_str() == name)
-            .ok_or_else(|| {
-                let there_are = if known.is_empty() {
-                    "there is none yet".to_owned()
-                } else {
-                    format!("the groups are {}", known.join(", "))
-                };
-                Error::other(format!(
-                    "there is no group {name:?}; {there_are}; to make one, run \
-                     `nook group add {name:?}` in a project"
-                ))
-            })
+            GroupKey::Name(name) => ProjectGroup::find(groups, name),
+        }
     }
 
     /// Refuses `name` if a group other than `own` has one that looks the same.

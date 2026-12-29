@@ -200,9 +200,11 @@ fn the_script_leaves_nothing_behind_and_exits_like_cargo_mutants() {
     };
     let expected = format!(
         " --test-package nook-agent,nook-cli,nook-client,nook-core,nook-presets,nook-shell,nook-test-reader,nook-test-support,nook-tui \
-         {kills}{left_out}--shard 0/2"
+         --minimum-test-timeout 900 {kills}{left_out}--shard 0/2"
     );
     assert!(arguments.ends_with(&expected), "{arguments}");
+    // On your own machine, `cargo mutants` runs the tests on the unchanged code.
+    assert!(!arguments.contains("--baseline"), "{arguments}");
     // SIGINT still stops what the tests start.
     assert_eq!(run.record("interrupted"), "130");
 }
@@ -221,6 +223,95 @@ fn the_script_leaves_nothing_behind_when_it_is_stopped() {
     assert_eq!(status.code(), Some(143), "{:?}", status.signal());
     run.assert_nothing_is_left();
     bystander.assert_untouched();
+}
+
+/// Runs the script with a fake `cargo` that ends with `code`. Returns the code of the script,
+/// its errors, and the arguments of each `cargo`, without the path of the configuration.
+fn cargo_calls(arguments: &[&str], code: i32) -> (Option<i32>, String, Vec<String>) {
+    let home = TempHome::new();
+    let repo = repo(&home);
+    // The limit for the memory is a runner, and only for Linux.
+    let cargo = format!(
+        "#!/bin/sh\necho \"$(env | grep -c '_LINUX_GNU_RUNNER=.*/limited$') $*\"\nexit {code}\n"
+    );
+    let output = script(&home, repo.path(), &cargo)
+        .arg("main")
+        .args(arguments)
+        .output()
+        .expect("the script should run");
+    let limited = if cfg!(target_os = "linux") {
+        "1 "
+    } else {
+        "0 "
+    };
+    let calls = stdout_of(&output)
+        .lines()
+        .map(|line| {
+            let call = line.strip_prefix(limited).expect("the memory is limited");
+            let words = call.split(' ').map(|word| {
+                let config = word.ends_with("/nextest.toml");
+                word.split_once('/')
+                    .filter(|_| config)
+                    .map_or(word, |(start, _)| start)
+            });
+            words.collect::<Vec<_>>().join(" ")
+        })
+        .collect();
+    (output.status.code(), stderr_of(&output), calls)
+}
+
+/// How the tests run for a mutant, except for `--max-fail`.
+const NEXTEST: &str = "nextest run --package=nook-agent --package=nook-cli --package=nook-client \
+     --package=nook-core --package=nook-presets --package=nook-shell --package=nook-test-reader \
+     --package=nook-test-support --package=nook-tui --config-file=";
+
+#[test]
+fn the_tests_run_on_the_unchanged_code_as_for_a_mutant() {
+    for code in [0, 100] {
+        let (ended, error, calls) = cargo_calls(&["--only-unchanged"], code);
+
+        assert_eq!(ended, Some(code), "{error}");
+        assert_eq!(calls, [format!("{NEXTEST} --max-fail=1:immediate")]);
+    }
+}
+
+#[test]
+fn a_shard_builds_the_unchanged_code_and_does_not_test_it() {
+    let (ended, error, calls) = cargo_calls(&["--skip-unchanged", "--shard", "0/2"], 0);
+
+    assert_eq!(ended, Some(0), "{error}");
+    assert_eq!(calls.len(), 2, "{calls:#?}");
+    assert_eq!(calls[0], format!("{NEXTEST} --no-run"));
+    let mutants = &calls[1];
+    assert!(mutants.starts_with("mutants --no-config "), "{mutants}");
+    assert!(
+        mutants.contains(" --cargo-arg=--config-file= --cargo-test-arg=--max-fail=1:immediate "),
+        "{mutants}"
+    );
+    // Without `--timeout`, `cargo mutants` would take 300 seconds.
+    assert!(
+        mutants.contains(" --baseline=skip --timeout 1800 "),
+        "{mutants}"
+    );
+    assert!(mutants.ends_with(" --shard 0/2"), "{mutants}");
+}
+
+/// Otherwise every mutant would count as unviable, and "Mutants" would pass.
+#[test]
+fn a_shard_tries_no_mutant_if_the_unchanged_code_does_not_build() {
+    let (ended, error, calls) = cargo_calls(&["--skip-unchanged"], 101);
+
+    assert_eq!(ended, Some(101), "{error}");
+    assert_eq!(calls, [format!("{NEXTEST} --no-run")]);
+}
+
+#[test]
+fn the_tests_on_the_unchanged_code_take_no_other_arguments() {
+    let (ended, error, calls) = cargo_calls(&["--only-unchanged", "--jobs", "2"], 0);
+
+    assert_eq!(ended, Some(64));
+    assert!(error.contains("without other arguments"), "{error}");
+    assert_eq!(calls, [""; 0]);
 }
 
 #[test]
@@ -325,9 +416,21 @@ const THREE: &str = "crates/nook-tui/src/b.rs:3:9: replace && with || in three";
 type List<'a> = (u32, &'a str, &'a [&'a str]);
 
 /// What the job "Mutants" prints and whether it passes, if the job that lists the mutants
-/// ended with `listed` and found `all`, and the jobs that try them ended with `tried` and
-/// wrote `lists`.
+/// ended with `listed` and found `all`, the tests passed on the unchanged code, and the jobs
+/// that try the mutants ended with `tried` and wrote `lists`.
 fn report(listed: &str, all: Option<&[&str]>, tried: &str, lists: &[List]) -> (bool, String) {
+    report_after(listed, all, "success", tried, lists)
+}
+
+/// Like [`report`], if the job that runs the tests on the unchanged code ended with
+/// `unchanged`.
+fn report_after(
+    listed: &str,
+    all: Option<&[&str]>,
+    unchanged: &str,
+    tried: &str,
+    lists: &[List],
+) -> (bool, String) {
     let home = TempHome::new();
     let results = home.path().join("results");
     let write = |path: &str, mutants: &[&str]| {
@@ -347,6 +450,7 @@ fn report(listed: &str, all: Option<&[&str]>, tried: &str, lists: &[List]) -> (b
         "report",
         results.to_str().expect("the path is UTF-8"),
         listed,
+        unchanged,
         tried,
     ]);
     assert_eq!(stderr_of(&output), "");
@@ -379,10 +483,34 @@ fn the_report_passes_if_the_tests_noticed_every_mutant() {
 
 #[test]
 fn the_report_passes_if_the_change_has_no_mutants() {
-    let (passed, shown) = report("success", Some(&[]), "skipped", &[]);
+    // The tests on the unchanged code are not needed then.
+    let (passed, shown) = report_after("success", Some(&[]), "skipped", "skipped", &[]);
 
     assert!(passed, "{shown}");
     assert_eq!(shown, "## Mutants\n\nThe change has no mutants.\n");
+}
+
+#[test]
+fn the_report_fails_unless_the_tests_passed_on_the_unchanged_code() {
+    // GitHub gives no result for a job that "Mutants" does not name in `needs`.
+    for unchanged in ["failure", "cancelled", "skipped", ""] {
+        let caught: List = (0, "caught", &[ONE]);
+        let (passed, shown) =
+            report_after("success", Some(&[ONE]), unchanged, "success", &[caught]);
+
+        assert!(!passed, "{unchanged}: {shown}");
+        assert_eq!(
+            shown,
+            format!(
+                "## Mutants\n\n\
+                 The tests did not pass on the unchanged code, so a caught mutant proves nothing. \
+                 The job for that ended with `{unchanged}`.\n\n\
+                 | Mutants | Caught | Missed | Timed out | Unviable | Not tried |\n\
+                 | --- | --- | --- | --- | --- | --- |\n\
+                 | 1 | 1 | 0 | 0 | 0 | 0 |\n"
+            )
+        );
+    }
 }
 
 #[test]

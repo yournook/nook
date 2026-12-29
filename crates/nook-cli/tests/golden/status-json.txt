@@ -1534,7 +1534,8 @@ $ nook status 5 --json
       "uncommitted": [],
       "more": 0,
       "in_the_way": null,
-      "not_known": "the link /home/dev/.nook/worktrees/app cannot be followed: No such file or directory (os error 2); bring back what it leads to, or delete the link if that is gone for good"
+      "not_known": "the link /home/dev/.nook/worktrees/app cannot be followed: No such file or directory (os error 2); bring back what it leads to, or delete the link if that is gone for good",
+      "push_waits": null
     },
     "runs": 1,
     "back_in_run": null,
@@ -1754,7 +1755,8 @@ $ nook status 6 --json
       "uncommitted": [],
       "more": 0,
       "in_the_way": null,
-      "not_known": "the link /home/dev/.nook/worktrees/app cannot be followed: No such file or directory (os error 2); bring back what it leads to, or delete the link if that is gone for good"
+      "not_known": "the link /home/dev/.nook/worktrees/app cannot be followed: No such file or directory (os error 2); bring back what it leads to, or delete the link if that is gone for good",
+      "push_waits": null
     },
     "runs": 1,
     "back_in_run": null,
@@ -2321,7 +2323,8 @@ $ nook status 9 --json
       "uncommitted": [],
       "more": 0,
       "in_the_way": null,
-      "not_known": "the link /home/dev/.nook/worktrees/app cannot be followed: No such file or directory (os error 2); bring back what it leads to, or delete the link if that is gone for good"
+      "not_known": "the link /home/dev/.nook/worktrees/app cannot be followed: No such file or directory (os error 2); bring back what it leads to, or delete the link if that is gone for good",
+      "push_waits": null
     },
     "runs": 1,
     "back_in_run": null,
@@ -2561,7 +2564,8 @@ $ nook status 10 --json
       "uncommitted": [],
       "more": 0,
       "in_the_way": null,
-      "not_known": "the link /home/dev/.nook/worktrees/app cannot be followed: No such file or directory (os error 2); bring back what it leads to, or delete the link if that is gone for good"
+      "not_known": "the link /home/dev/.nook/worktrees/app cannot be followed: No such file or directory (os error 2); bring back what it leads to, or delete the link if that is gone for good",
+      "push_waits": null
     },
     "runs": 1,
     "back_in_run": null,
@@ -2838,7 +2842,8 @@ $ nook status 11 --json
       "uncommitted": [],
       "more": 0,
       "in_the_way": null,
-      "not_known": "the link /home/dev/.nook/worktrees/app cannot be followed: No such file or directory (os error 2); bring back what it leads to, or delete the link if that is gone for good"
+      "not_known": "the link /home/dev/.nook/worktrees/app cannot be followed: No such file or directory (os error 2); bring back what it leads to, or delete the link if that is gone for good",
+      "push_waits": null
     },
     "runs": 1,
     "back_in_run": null,
@@ -3125,7 +3130,8 @@ $ nook status 12 --json
       "uncommitted": [],
       "more": 0,
       "in_the_way": null,
-      "not_known": "the link /home/dev/.nook/worktrees/app cannot be followed: No such file or directory (os error 2); bring back what it leads to, or delete the link if that is gone for good"
+      "not_known": "the link /home/dev/.nook/worktrees/app cannot be followed: No such file or directory (os error 2); bring back what it leads to, or delete the link if that is gone for good",
+      "push_waits": null
     },
     "runs": 1,
     "back_in_run": null,
@@ -3352,7 +3358,8 @@ $ nook status 13 --json
       "uncommitted": [],
       "more": 0,
       "in_the_way": null,
-      "not_known": "the link /home/dev/.nook/worktrees/app cannot be followed: No such file or directory (os error 2); bring back what it leads to, or delete the link if that is gone for good"
+      "not_known": "the link /home/dev/.nook/worktrees/app cannot be followed: No such file or directory (os error 2); bring back what it leads to, or delete the link if that is gone for good",
+      "push_waits": null
     },
     "runs": 1,
     "back_in_run": null,
@@ -3603,7 +3610,8 @@ $ nook status 14 --json
       "uncommitted": [],
       "more": 0,
       "in_the_way": null,
-      "not_known": "the link /home/dev/.nook/worktrees/app cannot be followed: No such file or directory (os error 2); bring back what it leads to, or delete the link if that is gone for good"
+      "not_known": "the link /home/dev/.nook/worktrees/app cannot be followed: No such file or directory (os error 2); bring back what it leads to, or delete the link if that is gone for good",
+      "push_waits": null
     },
     "runs": 1,
     "back_in_run": null,
@@ -4572,7 +4580,8 @@ $ nook status 19 --json
       "uncommitted": [],
       "more": 0,
       "in_the_way": null,
-      "not_known": "the link /home/dev/.nook/worktrees/app cannot be followed: No such file or directory (os error 2); bring back what it leads to, or delete the link if that is gone for good"
+      "not_known": "the link /home/dev/.nook/worktrees/app cannot be followed: No such file or directory (os error 2); bring back what it leads to, or delete the link if that is gone for good",
+      "push_waits": null
     },
     "runs": 1,
     "back_in_run": null,
@@ -4821,7 +4830,8 @@ $ nook status 20 --json
       "uncommitted": [],
       "more": 0,
       "in_the_way": null,
-      "not_known": "the link /home/dev/.nook/worktrees/app cannot be followed: No such file or directory (os error 2); bring back what it leads to, or delete the link if that is gone for good"
+      "not_known": "the link /home/dev/.nook/worktrees/app cannot be followed: No such file or directory (os error 2); bring back what it leads to, or delete the link if that is gone for good",
+      "push_waits": null
     },
     "runs": 1,
     "back_in_run": null,
@@ -5029,7 +5039,8 @@ $ nook status 21 --json
       "uncommitted": [],
       "more": 0,
       "in_the_way": null,
-      "not_known": "the link /home/dev/.nook/worktrees/app cannot be followed: No such file or directory (os error 2); bring back what it leads to, or delete the link if that is gone for good"
+      "not_known": "the link /home/dev/.nook/worktrees/app cannot be followed: No such file or directory (os error 2); bring back what it leads to, or delete the link if that is gone for good",
+      "push_waits": null
     },
     "runs": 1,
     "back_in_run": null,

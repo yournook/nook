@@ -46,6 +46,19 @@ impl Scheduler {
         self.0.projects_changed.send_replace(());
     }
 
+    /// Lets `change` change which projects the groups have, while no task is made that may read those of
+    /// its group. The leads that know more than their group has then end their conversations.
+    fn change_groups<T>(&self, change: impl FnOnce() -> Result<T, Error>) -> Result<T, Error> {
+        let running = self.running();
+        let before = Registry::load(&self.0.nook)?;
+        let changed = change()?;
+        self.note_gone(&before);
+        drop(running);
+        self.projects_changed();
+        self.look_after_groups();
+        Ok(changed)
+    }
+
     /// Changes the name of `project`, its group, or both, as [`group::arrange`] does.
     ///
     /// # Errors
@@ -58,8 +71,8 @@ impl Scheduler {
         to: Option<ToGroup>,
     ) -> Result<ArrangedProject, Error> {
         self.blocking(move |this| {
-            let removed_group = group::arrange(&this.0.nook, &project, name, to)?;
-            this.projects_changed();
+            let removed_group =
+                this.change_groups(|| group::arrange(&this.0.nook, &project, name, to))?;
             let registry = Registry::load(&this.0.nook)?;
             let mut groups = registry.groups().into_iter();
             let group = groups.find(|group| group.projects.contains(&project));
@@ -83,8 +96,8 @@ impl Scheduler {
         projects: Vec<ProjectName>,
     ) -> Result<ChangedGroup, Error> {
         self.blocking(move |this| {
-            let (group, removed_groups) = group::add(&this.0.nook, name, &projects)?;
-            this.projects_changed();
+            let (group, removed_groups) =
+                this.change_groups(|| group::add(&this.0.nook, name, &projects))?;
             Ok(ChangedGroup {
                 group,
                 old_name: None,
@@ -123,8 +136,7 @@ impl Scheduler {
     /// Returns the errors of [`group::remove`].
     pub(crate) async fn remove_group(&self, key: GroupKey) -> Result<ChangedGroup, Error> {
         self.blocking(move |this| {
-            let group = group::remove(&this.0.nook, &key)?;
-            this.projects_changed();
+            let group = this.change_groups(|| group::remove(&this.0.nook, &key))?;
             Ok(ChangedGroup {
                 group,
                 old_name: None,

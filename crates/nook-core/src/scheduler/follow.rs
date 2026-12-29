@@ -50,6 +50,7 @@ use crate::github::{GitHub, line};
 use crate::private;
 use crate::project::{ProjectName, Registry};
 use crate::pull_request::closing::{self as rules, Asked};
+use crate::pull_request::merged::unknown;
 use crate::pull_request::rerun::Reruns;
 use crate::pull_request::{
     self, BATCH, Mergeability, PullRequestCheckOutcome, PullRequestState, PullRequestStatus,
@@ -256,6 +257,16 @@ impl Scheduler {
     ) -> Result<Option<Ended<Outcome>>, Error> {
         let (registered, loaded) = load_project(&self.0.nook, project)?;
         let mut store = self.open_store(project)?;
+        let task = store.task(id)?;
+        let is_known = task.commit.as_ref() == Some(&pull_request.commit);
+        if !is_known && worktree::may_close_merged(&task, pull_request) {
+            // Somebody can have pushed after the commit of the task, from another clone. Only what was
+            // merged says then whether it has that commit too. GitHub can take a while, so this
+            // comes before `closing`, which keeps the queue from going on. If the task gets another
+            // commit meanwhile, what is missing is an error, and a later try gets it.
+            pull_request::fetch(&registered.git_dir, &self.0.environment, merged)
+                .map_err(|error| unknown(pull_request, error))?;
+        }
         let closed = self.closing(project, id, &loaded, |teardown| {
             let place = worktree::Place {
                 lock: &self.0.nook.project_lock(project),
@@ -773,7 +784,7 @@ impl Round<'_> {
             }
             // Nook leaves it to a person to close it.
             Ok(None) => scheduler.forget_unclosed(project, &[id]),
-            Err(error) => scheduler.note_not_closed(project, task, is_new, &describe(&error)),
+            Err(error) => scheduler.note_not_closed(project, task, is_new, &error),
         }
         false
     }

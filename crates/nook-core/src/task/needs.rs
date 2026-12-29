@@ -2,6 +2,9 @@
 //! this, so that they never say different things.
 
 use super::{Task, TaskState};
+use crate::Error;
+use crate::error::describe;
+use crate::protocol::TaskNotClosed;
 use crate::pull_request::Problem;
 
 /// Why a task does not go on without a person.
@@ -46,12 +49,45 @@ pub enum NotClosed {
     MayPass,
     /// It failed again, because of this.
     Fails(String),
+    /// It failed again, because of this, which is about what was merged and not about the task: Nook
+    /// cannot tell whether that is all of the task, or it is more. That keeps nobody from dropping it.
+    ByMerge(String),
 }
 
-impl From<Option<String>> for NotClosed {
-    /// What [`TaskNotClosed::why`](crate::protocol::TaskNotClosed::why) says.
-    fn from(why: Option<String>) -> Self {
-        why.map_or(Self::MayPass, Self::Fails)
+impl NotClosed {
+    /// What is in the way, if a person has to know.
+    #[must_use]
+    pub fn why(&self) -> Option<&str> {
+        match self {
+            Self::MayPass => None,
+            Self::Fails(why) | Self::ByMerge(why) => Some(why),
+        }
+    }
+}
+
+impl From<&Error> for NotClosed {
+    /// What is told of `error` from the second try on.
+    fn from(error: &Error) -> Self {
+        let is_by_merge = matches!(
+            error,
+            Error::MergeUnknown { .. } | Error::MergedWithMore { .. }
+        );
+        let kind = if is_by_merge {
+            Self::ByMerge
+        } else {
+            Self::Fails
+        };
+        kind(describe(error))
+    }
+}
+
+impl From<TaskNotClosed> for NotClosed {
+    fn from(told: TaskNotClosed) -> Self {
+        match told.why {
+            None => Self::MayPass,
+            Some(why) if told.by_merge => Self::ByMerge(why),
+            Some(why) => Self::Fails(why),
+        }
     }
 }
 
@@ -93,14 +129,13 @@ impl Task {
             TaskState::Passed => self.needs_for_update(),
         };
         let problems = self.pull_request_problems();
-        needs.extend(
-            problems
-                .into_iter()
-                .map(|problem| match (&problem, &self.not_closed) {
-                    (Problem::Merged, Some(NotClosed::Fails(why))) => Need::NotClosed(why),
-                    _ => Need::PullRequest(problem),
-                }),
-        );
+        needs.extend(problems.into_iter().map(|problem| {
+            let why = self.not_closed.as_ref().and_then(NotClosed::why);
+            match why.filter(|_| problem == Problem::Merged) {
+                Some(why) => Need::NotClosed(why),
+                None => Need::PullRequest(problem),
+            }
+        }));
         needs
     }
 

@@ -9,9 +9,9 @@ use super::boot_id;
 use super::groups::{self, Group};
 use crate::error::describe;
 use crate::event::ProcessGroupStarted;
+use crate::lead::key::LeadKey;
 use crate::lead::record::Record;
 use crate::paths::NookDir;
-use crate::project::ProjectName;
 use crate::start_time::StartTime;
 use crate::task::TaskId;
 use crate::task_dir::Whose;
@@ -23,21 +23,21 @@ const NO_TASK: Option<TaskId> = None;
 
 /// A lead whose program ran when the earlier daemon ended.
 pub(super) struct Orphan {
-    project: ProjectName,
+    lead: LeadKey,
     record: Record,
     /// What may still run of the program.
     pub(super) groups: Vec<Group>,
 }
 
-/// The leads whose program ran, also those of removed projects. A program that ran in another `boot`
-/// does not run anymore.
+/// The leads whose program ran, also those of projects and groups that are gone. A program that ran in
+/// another `boot` does not run anymore.
 pub(super) fn find(nook: &NookDir, boot: Option<&str>) -> Vec<Orphan> {
     let records = Record::read_all(nook).into_iter();
-    let orphans = records.filter_map(|(project, record)| {
+    let orphans = records.filter_map(|(lead, record)| {
         let ran = record.talk.as_ref()?.process.as_ref()?;
-        let groups = groups_of(nook, &project, ran, boot);
+        let groups = groups_of(nook, &lead, ran, boot);
         Some(Orphan {
-            project,
+            lead,
             record,
             groups,
         })
@@ -45,31 +45,31 @@ pub(super) fn find(nook: &NookDir, boot: Option<&str>) -> Vec<Orphan> {
     orphans.collect()
 }
 
-/// The groups that the program of the lead of `project` `ran` in, unless that was in another `boot`.
+/// The process groups that the program of `lead` `ran` in, unless that was in another `boot`.
 fn groups_of(
     nook: &NookDir,
-    project: &ProjectName,
+    lead: &LeadKey,
     ran: &ProcessGroupStarted,
     boot: Option<&str>,
 ) -> Vec<Group> {
     let here = Some(ran).filter(|it| boot.is_none_or(|boot| boot == it.boot_id));
     // As the program has it in its environment.
-    let copy = canonical(&nook.lead_copy(project));
+    let dir = canonical(&nook.lead_runs_in(lead));
     // Its environment also has the number that a trial has, because it has none of a task.
-    let group = |leader| Group::new((NO_TASK, Step::Agent), leader, Whose::Trial, &copy);
+    let group = |leader| Group::new((NO_TASK, Step::Agent), leader, Whose::Trial, &dir);
     let leaders = here.into_iter().flat_map(ProcessGroupStarted::leaders);
     leaders.filter_map(group).collect()
 }
 
-/// Stops what is left of the program of the lead of `project`, which `ran` there and is over as far as
-/// Nook knows, if that is proven to be the program. Returns what may still run after that.
+/// Stops what is left of the program of `lead`, which `ran` there and is over as far as Nook knows, if
+/// that is proven to be the program. Returns what may still run after that.
 pub(crate) async fn stop_left(
     nook: &NookDir,
-    project: &ProjectName,
+    lead: &LeadKey,
     ran: &ProcessGroupStarted,
 ) -> Option<String> {
     let boot = boot_id().ok();
-    let mut left = groups_of(nook, project, ran, boot.as_deref());
+    let mut left = groups_of(nook, lead, ran, boot.as_deref());
     let time = StartTime::begin().to_stop();
     groups::stop(left.iter_mut().collect(), boot.is_some(), time).await;
     left.iter().find_map(|group| group.still_runs(NO_TASK))
@@ -78,10 +78,10 @@ pub(crate) async fn stop_left(
 /// What may still run now of that program, as [`stop_left`] would say it. This stops nothing.
 pub(crate) async fn look_left(
     nook: &NookDir,
-    project: &ProjectName,
+    lead: &LeadKey,
     ran: &ProcessGroupStarted,
 ) -> Option<String> {
-    let mut left = groups_of(nook, project, ran, boot_id().ok().as_deref());
+    let mut left = groups_of(nook, lead, ran, boot_id().ok().as_deref());
     groups::look_at(left.iter_mut().collect()).await;
     left.iter().find_map(|group| group.still_runs(NO_TASK))
 }
@@ -91,7 +91,7 @@ impl Orphan {
     pub(super) fn note(mut self, nook: &NookDir) {
         let still_runs = { self.groups.iter() }.find_map(|group| group.still_runs(NO_TASK));
         tracing::warn!(
-            project = self.project.as_str(),
+            lead = %self.lead,
             still_runs,
             "an earlier daemon ended while the program of a lead ran"
         );
@@ -109,9 +109,9 @@ impl Orphan {
             Some(_) => "The daemon of Nook ended unexpectedly while the program of the lead ran.",
             None => "The daemon of Nook ended unexpectedly, and the program of the lead with it.",
         });
-        if let Err(error) = self.record.write(&nook.lead_record(&self.project)) {
+        if let Err(error) = self.record.write(&nook.lead_record(&self.lead)) {
             tracing::error!(
-                project = self.project.as_str(),
+                lead = %self.lead,
                 error = describe(&error),
                 "could not record that the program of a lead has ended"
             );

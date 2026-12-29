@@ -3,14 +3,15 @@
 
 mod args;
 mod hook;
+mod lead;
 mod message;
 mod resume;
 mod sandbox;
 mod usage;
 
 use crate::{
-    Adapter, Arg, CheckRead, Hook, Login, ReachedLimit, Resume, Sandbox, Start, StartContext,
-    UsageQuery,
+    Adapter, Arg, AsLead, CheckRead, Hook, Login, ReachedLimit, Resume, Sandbox, Start,
+    StartContext, UsageQuery,
 };
 
 const TEMPLATE: &str = include_str!("codex/template.toml");
@@ -72,6 +73,9 @@ impl Adapter for Codex {
         if let Some(wanted) = context.sandbox {
             added.extend(sandbox::turn_on(&mut user, wanted, context)?);
         }
+        if context.is_lead {
+            added.extend(lead::settings(context)?);
+        }
         let resumed = resume::split(&mut user, context)?;
         let mut args = args::put_in(user, added);
         let session = resumed.map(|(session, rest)| {
@@ -84,6 +88,7 @@ impl Adapter for Codex {
             args,
             files: vec![file],
             if_unheard: Some(if_unheard),
+            doubt: hook::not_trusted(context)?,
             session,
             printed: resume::printed(context),
             ..Start::default()
@@ -96,6 +101,10 @@ impl Adapter for Codex {
 
     fn resume(&self) -> Option<Resume> {
         Some(resume::RESUME)
+    }
+
+    fn lead(&self) -> Option<AsLead> {
+        Some(lead::LEAD)
     }
 
     fn hook(&self) -> Option<Hook> {

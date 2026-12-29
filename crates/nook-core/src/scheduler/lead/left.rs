@@ -16,6 +16,7 @@ use crate::lead::record::Record;
 use crate::lead::seat::Alone;
 use crate::project::{ProjectName, Registry};
 use crate::recovery;
+use crate::task_git::remove_dir;
 use crate::worktree::is_gone;
 
 impl Scheduler {
@@ -169,6 +170,7 @@ impl Scheduler {
         let Some(owner) = owner.ok().filter(|_| !record.is_removed) else {
             return self.finish_removal(lead);
         };
+        self.take_back(lead, &mut record)?;
         let conversation = record.conversation();
         self.look_once_more(lead, &mut record, conversation);
         if let Some(talk) = &mut record.talk {
@@ -176,6 +178,33 @@ impl Scheduler {
         }
         record.write(&file)?;
         self.let_go(lead, &mut record, &owner)
+    }
+
+    /// Takes a start of `lead` back that failed, so that everybody finds the conversation before it, and
+    /// removes what was made for the new one. Something of the lead that is kept there stays.
+    pub(super) fn take_back(&self, lead: &LeadKey, record: &mut Record) -> Result<(), Error> {
+        let Some(number) = record.take_back() else {
+            return Ok(());
+        };
+        let nook = &self.0.nook;
+        record.write(&nook.lead_record(lead))?;
+        if is_gone(&nook.lead_changes(lead, number)) == Ok(true)
+            && let Err(error) = remove_dir(&nook.lead_conversation(lead, number))
+        {
+            // It is only listed then as a conversation in which nothing ran.
+            let error = describe(&error);
+            tracing::error!(%lead, error, "could not delete what a failed start has left");
+        }
+        Ok(())
+    }
+
+    /// The same for a start that has just failed. If this does not work, the next start or the next daemon
+    /// does it.
+    pub(super) fn take_back_start(&self, lead: &LeadKey) {
+        let record = Record::read(&self.0.nook.lead_record(lead));
+        if let Err(error) = record.and_then(|mut record| self.take_back(lead, &mut record)) {
+            not_looked_after(lead, &error);
+        }
     }
 
     /// Deletes the copies of a lead whose project is removed or whose group is dissolved, and gives up

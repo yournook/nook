@@ -7,16 +7,31 @@ pub(crate) struct WithValue {
     pub(crate) long: &'static str,
 }
 
+impl WithValue {
+    /// The value of this option, if `arg` is that. It can be the next word of `rest`, which is taken
+    /// then.
+    pub(crate) fn value(
+        &self,
+        arg: &str,
+        rest: &mut impl Iterator<Item = String>,
+    ) -> Result<Option<String>, String> {
+        if arg == self.long || Some(arg) == self.short {
+            let value = rest.next();
+            return value
+                .map(Some)
+                .ok_or_else(|| format!("{arg} in its args has no value"));
+        }
+        Ok(joined(arg, self).map(str::to_owned))
+    }
+}
+
 /// Takes `option` out of `args`, and returns its values. What comes after `--` is no option.
 pub(crate) fn take(args: &mut Vec<String>, option: &WithValue) -> Result<Vec<String>, String> {
     let (mut values, mut others) = (Vec::new(), Vec::new());
     let mut rest = std::mem::take(args).into_iter();
     while let Some(arg) = rest.next() {
-        if arg == option.long || Some(arg.as_str()) == option.short {
-            let value = rest.next();
-            values.push(value.ok_or_else(|| format!("{arg} in its args has no value"))?);
-        } else if let Some(value) = joined(&arg, option) {
-            values.push(value.to_owned());
+        if let Some(value) = option.value(&arg, &mut rest)? {
+            values.push(value);
         } else {
             let is_end = arg == "--";
             others.push(arg);

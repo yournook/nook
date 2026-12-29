@@ -16,8 +16,8 @@ use serde_json::Value;
 use crate::text::short_line;
 use crate::usage::{NEAR, whole_percent};
 use crate::{
-    Adapter, CheckRead, Hook, Limit, LimitKind, Login, ReachedLimit, Report, Resume, Sandbox,
-    Start, StartContext, UsageQuery,
+    Adapter, AsLead, CheckRead, Hook, Limit, LimitKind, Login, ReachedLimit, Report, Resume,
+    Sandbox, Start, StartContext, UsageQuery,
 };
 
 const TEMPLATE: &str = include_str!("claude_code/template.toml");
@@ -143,6 +143,10 @@ impl Adapter for ClaudeCode {
 
     fn resume(&self) -> Option<Resume> {
         Some(resume::RESUME)
+    }
+
+    fn lead(&self) -> Option<AsLead> {
+        Some(lead::LEAD)
     }
 
     fn reached_limit(&self, transcript: &[u8]) -> Option<ReachedLimit> {

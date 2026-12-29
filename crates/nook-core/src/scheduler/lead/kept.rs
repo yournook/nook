@@ -71,7 +71,9 @@ impl Scheduler {
     /// How the lead of `owner` stands, whose `program` runs if there is one.
     fn status_of(&self, key: &LeadKey, owner: Owner, program: Option<&Program>) -> LeadStatus {
         let read = || {
-            let record = Record::read(&self.0.nook.lead_record(key))?;
+            let mut record = Record::read(&self.0.nook.lead_record(key))?;
+            // A start that failed can still be there, such as after the disk was full.
+            record.take_back();
             let talk = record.talk.as_ref().filter(|_| !record.is_removed);
             let lead = { talk.map(|_| self.lead_of(key, &record, program)) }.transpose()?;
             let mut cleared = conversations(&self.0.nook, key)?;
@@ -146,6 +148,7 @@ impl Scheduler {
     ) -> Result<Step, Error> {
         let file = self.0.nook.lead_record(lead);
         let mut record = Record::read(&file)?;
+        self.take_back(lead, &mut record).map_err(not_cleared)?;
         let talk = record.talk.as_ref().filter(|_| !record.is_removed);
         let talk = talk.ok_or_else(|| no_talk(lead, &record))?;
         let (number, knows) = (talk.number, talk.projects.clone());
@@ -174,7 +177,8 @@ impl Scheduler {
         }))
     }
 
-    /// Opens what `lead` printed in the `conversation` with this number, or in the last one.
+    /// Opens what `lead` printed in the `conversation` with this number, or in the one that goes on, or in
+    /// the last one if none does.
     ///
     /// # Errors
     ///
@@ -190,7 +194,14 @@ impl Scheduler {
             let Some(last) = kept.last() else {
                 return Err(no_talk(&lead, &Record::default()));
             };
-            let number = conversation.unwrap_or(*last);
+            // Something of a start that failed can be left with a later number. The logs can be read
+            // also if the record cannot.
+            let goes_on = || {
+                let mut record = Record::read(&this.0.nook.lead_record(&lead)).ok()?;
+                record.take_back();
+                record.talk.map(|talk| talk.number)
+            };
+            let number = conversation.or_else(goes_on).unwrap_or(*last);
             if !kept.contains(&number) {
                 let numbers: Vec<_> = kept.iter().map(u32::to_string).collect();
                 return Err(Error::other(format!(

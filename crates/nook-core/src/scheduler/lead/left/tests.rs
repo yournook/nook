@@ -155,6 +155,63 @@ async fn a_daemon_that_is_killed_forgets_neither_silence_nor_that_it_is_over() {
     assert!(it.show().await.can_make_tasks);
 }
 
+/// The new conversation is recorded before its program starts, and the old one is still good.
+#[tokio::test]
+async fn a_daemon_that_is_killed_while_a_lead_starts_gives_up_no_conversation_and_no_change() {
+    let mut it = Talks::new();
+    let (_, run) = it.start().await;
+    it.has_a_turn(&run).await;
+    run.begins("exit");
+    it.until_over().await;
+    let made = it.app.nook.lead_conversation(&it.lead, 2);
+    for has_change in [false, true] {
+        it.kill_daemon().await;
+        let mut record = it.record();
+        record.say("Before.");
+        record.begin_anew(2, vec!["Because.".to_owned()]);
+        record.write(&it.app.nook.lead_record(&it.lead)).unwrap();
+        fs::create_dir_all(&made).unwrap();
+        if has_change {
+            // Something that was still in the copy, and is kept only here.
+            fs::create_dir_all(it.change(2, 1)).unwrap();
+            fs::write(it.change(2, 1).join("new"), "x\n").unwrap();
+        }
+        it.start_daemon().await;
+        it.is_looked_after().await;
+        let record = it.record();
+        assert_eq!((record.last, record.conversation()), (1, 1));
+        assert_eq!(record.said, ["Before."]);
+        assert_eq!(made.exists(), has_change);
+    }
+    assert_eq!(fs::read(it.change(2, 1).join("new")).unwrap(), b"x\n");
+
+    let (lead, next) = it.start().await;
+    assert_eq!(lead.conversation, 1);
+    assert_eq!(next.option("--resume"), Some(run.session()));
+}
+
+/// The next start or daemon stops it before it does anything else.
+#[tokio::test]
+async fn a_process_of_a_failed_start_that_may_still_run_stays_known() {
+    let it = Talks::new();
+    let (_, run) = it.start().await;
+    run.begins("exit");
+    it.until_over().await;
+    let leader = Leader {
+        pgid: 7,
+        started: None,
+        mark: None,
+    };
+    let process = ProcessGroupStarted::new(leader, "b007".to_owned(), None);
+    let mut record = it.record();
+    record.begin_anew(2, vec![]);
+    record.talk.as_mut().unwrap().process = Some(process.clone());
+    record.write(&it.app.nook.lead_record(&it.lead)).unwrap();
+    it.app.scheduler.take_back_start(&it.lead);
+    let talk = it.record().talk.unwrap();
+    assert_eq!((talk.number, talk.process), (1, Some(process)));
+}
+
 /// Nobody can tell yet whether it works, but there is no answer that could be missing.
 #[tokio::test]
 async fn a_lead_whose_project_is_there_and_whose_program_has_ended_is_not_unfinished() {

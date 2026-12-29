@@ -42,7 +42,7 @@ The proofs hold only with these details:
 
 ## Tasks that run again
 
-The table has these triggers for a task that runs again without a person who retries it, or that goes on where it was. So far, Nook gives only `auto_retry` and `auto_retry_at_limit`, for [the automatic retries](resume.md#automatic-retries), `resume` and `resume_at_limit`, which `nook task resume` causes, `condition_met` and `condition_met_at_limit`, but only [after a usage limit](terminal-ui/usage.md#a-task-that-waits-for-its-limit), `checks_restarted`, [after the daemon stopped unexpectedly](resume.md#after-the-daemon-stopped-unexpectedly), and `conversation_gone`.
+The table has these triggers for a task that runs again without a person who retries it, or that goes on where it was. So far, Nook gives only `auto_retry` and `auto_retry_at_limit`, for [the automatic retries](resume.md#automatic-retries), `resume` and `resume_at_limit`, which `nook task resume` causes, `condition_met` and `condition_met_at_limit`, but only [after a usage limit](terminal-ui/usage.md#a-task-that-waits-for-its-limit), `checks_restarted`, [after the daemon stopped unexpectedly](resume.md#after-the-daemon-stopped-unexpectedly), `conversation_gone`, and `conflict_to_solve` and `solving_failed`, for [a conflict with the base branch](#a-conflict-with-the-base-branch).
 
 | Trigger | When | From | To |
 | --- | --- | --- | --- |
@@ -55,6 +55,8 @@ The table has these triggers for a task that runs again without a person who ret
 | `resources_low` | There is too little disk space or memory to start the task | Queued | Queued, with that as the reason |
 | `checks_restarted` | The daemon stopped while the gates ran, and the next one runs them again | Verifying | Verifying |
 | `conversation_gone` | A person resumed the task, and its agent cannot go on in the conversation: that is gone, or a variable decides about the login | Preparing, Running | Failed, and a person is asked whether to retry, or to resume again without the variable |
+| `conflict_to_solve` | The base branch conflicts with what the agent made, and Nook asks it once to solve that | Verifying | Running, in the slot that the task has |
+| `solving_failed` | That agent failed, but everything is committed | Running | Verifying |
 
 These rules hold for them:
 
@@ -64,8 +66,9 @@ These rules hold for them:
 4. While the automatic retries of a project are stopped, none starts until a person allows them again.
 5. What cleaning may remove never belongs to a task that runs, that waits for its start or for a decision, or that is in a conversation.
 6. A resumed task becomes Passed only if its gates pass or a person approves it, whatever state it had before.
+7. The same goes for a task whose agent was asked to solve a conflict before the gates, also in a fix of a Passed task. What the run before made is not checked yet.
 
-The proofs are in [RunAgain.lean](../formal/Nook/RunAgain.lean) and, for rule 5, in [Cleaning.lean](../formal/Nook/Cleaning.lean). For each rule there is also a proof that the thing itself does happen: a failed task is retried, a resumed one passes, and cleaning finds something to remove.
+The proofs are in [RunAgain.lean](../formal/Nook/RunAgain.lean), for rule 5 in [Cleaning.lean](../formal/Nook/Cleaning.lean), and for rule 7 in [Rules.lean](../formal/Nook/Rules.lean). For each rule there is also a proof that the thing itself does happen: a failed task is retried, a resumed one passes, and cleaning finds something to remove.
 
 The proofs hold only with these details:
 
@@ -140,7 +143,7 @@ While an agent works, others merge their changes. So that the gates check what w
 - **Each run with an agent does this once,** right before its first gate: the first run, a retry, a resume, a fix, and a conversation that changed something. Gates that run without an agent check the commit that is there, as after a recheck. A task that has changed nothing stays as it is.
 - **Only if `origin` is on GitHub.** The commit counts that the branch has there. Nook asks before the gates. It fetches that one commit, and no branch of yours moves. If GitHub does not answer within one minute, the newest commit that it named before counts.
 - **In a repository from elsewhere, or without an `origin`,** nothing is taken in by itself. The gates run on the commit of the task, however far the branch here has moved, because the agent can move that branch too. The same holds if Nook cannot find out where `origin` is, and then the log of the daemon says so.
-- **If the base branch conflicts,** the branch of the task stays as it was. The gates run, and the task needs review, with a signal that names the files. [A fix](terminal-ui/fix.md) lets the agent merge the base branch. To leave the task as it is, approve it. A new commit alone does not end the conflict: the task needs review until its branch has the base branch or until you approve it. An update with newer changes of an earlier task is refused until then.
+- **If the base branch conflicts,** Nook [asks the agent once](#a-conflict-with-the-base-branch) to solve that. If the conflict is still there after it, or the agent cannot be asked, the gates run all the same, and the task needs review, with a signal that names the files. [A fix](terminal-ui/fix.md) lets the agent merge the base branch then. To leave the task as it is, approve it. A new commit alone does not end the conflict: the task needs review until its branch has the base branch or until you approve it. An update with newer changes of an earlier task is refused until then.
 - **No failure holds the task up.** If the base branch cannot be taken in, the gates run on the commit of the task alone, and the log of the daemon says why. The same holds if asking GitHub and making the merge take longer than 90 seconds together. So a slow network costs each run 90 seconds at most, once.
 - **Nook does not stop while the branch gets the merge.** Git only has to write files then, which usually takes moments. If you stop the task or the daemon meanwhile, that waits for it. Only if a disk hangs does Nook stop Git, after 10 minutes.
 - **If Git was interrupted while it wrote the files,** for example because the computer went down, the task ends in an Error that says why, if Nook still knows it, and names the files that differ. A file that Git ignores and that was there before, such as a `.env`, is not among them, because Git does not write over it. Only in an update with the changes of an earlier task can Git do that, so there it counts if it has changed since. A file of the merge and a change that you made can both be among them, so Nook touches none of them, and nothing runs in the worktree and nothing there is committed or dropped until you decide. The Error has the commands for both ways out: `git reset --hard`, with the new files to delete, or a commit of everything. The same holds for [an update](#when-an-earlier-task-changes) that you stopped while its files were written.
@@ -159,6 +162,21 @@ Nook does not take the base branch in where that would do harm, or where Git has
 - Somebody else changed or committed something in the worktree after the agent had ended.
 
 To turn all of this off, set `take_in_base = false` under `[worktree]` in the `nook.toml` of the project or in `~/.nook/nook.toml`. This also counts for the next run of a task that has started already.
+
+### A conflict with the base branch
+
+If the merge has a conflict, Nook asks the agent to solve it before any gate runs. The agent goes on in its conversation and gets the same text as [a fix](terminal-ui/fix.md) of that conflict: the commit to merge and the files in conflict. What you [added to the task](terminal-ui/prompt.md) and no agent got yet comes at the end. This is a run of its own with its own logs, and the task keeps its slot for it. The card says `the agent solves the conflict with main`, and [the history of the task](task-history.md) says that Nook asked, why, and what came of it.
+
+- **The agent is asked once.** If the conflict is still there afterwards, the task needs a person. This is recorded together with the question, so a restart of the daemon changes nothing about it. Neither does an [automatic retry](resume.md#automatic-retries) after that agent failed. A run that you begin later may ask again.
+- **The base branch is not taken in a second time.** If it moves again meanwhile, the gates run all the same, and the check before the pull request finds it.
+- **The commits say whether it is solved,** and never the agent. The branch has to have the commit that was to be merged. What the agent did not commit, Nook commits, also a merge that was left open.
+- **A file with conflict markers is not solved.** That is a complete block with `<<<<<<<`, `=======`, and `>>>>>>>`, each at the beginning of a line, that neither side had before. A file that Git had no markers for, such as a picture or one that a side deleted, is not solved if Git still had it as unmerged and it was committed just as one side had it. The task then needs review with the names of the files, until somebody changes them or you approve it. A fix asks the agent to solve it there.
+- **If the agent throws one side away,** that counts as solved. The gates and the review have to find it.
+- **If the agent fails, runs out of time, or reaches the limit of its plan,** the gates run if everything is committed and the branch still has what was there before. Otherwise the task ends in an Error, and what the agent left stays in the worktree. Nook does not wait for the limit of the plan then.
+- **If you stop the task or the daemon is killed meanwhile,** that is the same as in every other run of an agent. The task ends in an Error, and its last commit is the one from before the question.
+- **While the agent works, it keeps nothing from others.** Nook holds no lock of the project and no turn of an [exclusive gate](terminal-ui/gates.md#exclusive-gates). So two tasks that conflict with each other never wait for each other.
+
+Nook does not ask if the run was a conversation with a person, if the agent cannot go on in its conversation, such as [OpenCode](terminal-ui/agents.md#opencode), if the branch has another commit by then, or if the project is stopped. The gates then run on the commit of the task, or wait in a stopped project, and the signal says why the agent was not asked.
 
 ## What the setup made
 
@@ -255,6 +273,7 @@ A task that starts on a full disk fails in its setup or its gates, for reasons t
 | Running again, 4: stopped retries | Yes | Yes, in [next_start/tests/retry_stop.rs](../crates/nook-core/src/scheduler/next_start/tests/retry_stop.rs) |
 | Running again, 2 and 5 | Yes | Through the table. Nook does not clean by itself yet |
 | Running again, 6: a resumed task needs a verdict | Yes | Yes, in [history.rs](../crates/nook-core/src/task/history.rs) |
+| Running again, 7: a solving agent needs a verdict | Yes | Yes, in [solve.rs](../crates/nook-core/src/scheduler/follow/tests/solve.rs) |
 
 The tests of the project are in [rules.rs](../crates/nook-core/src/scheduler/rules.rs). They do random actions and check all five rules after each one. What they do them to implements the trait `Subject`: a small model in memory, and the event store, in which the scheduler decides what starts and what waits. The tests of the order are in [queue/tests.rs](../crates/nook-core/src/queue/tests.rs).
 
@@ -264,6 +283,7 @@ The model is proved, and tests show that the code follows the same table. Nook i
 
 - **What a trigger means.** The model takes it for granted that `checks_passed` is given only if every gate passed and there is no signal, and that only a person causes an approval. Other tests check the first. For the second, see what [an agent that runs as your user](security-model.md#what-nook-does-not-protect-against) can do.
 - **Where a run began.** The table lets every Running task become Passed with `nothing_changed`. The code gives that trigger only to a run that began from Passed and was not resumed. The model has this as a condition of its own, and a test in [history.rs](../crates/nook-core/src/task/history.rs) checks it for every way to start a run.
+- **That the agent is asked only once** to solve [a conflict with the base branch](#a-conflict-with-the-base-branch). The table lets a task go from Verifying to Running and back as often as it likes. The code decides from what is recorded whether the agent was asked, and tests check that.
 - **The way back without the table.** If nothing happened in a conversation, the task goes back to the state it had before. So does one that Nook began to run again by itself, if [a person commits](terminal-ui/by-hand.md#what-starts-by-itself) before its agent starts. `StateChanged::back_to` records this and does not ask the table. If that state is Dropped, Nook first removes the worktree that the retry made, as a drop does. A task that was Passed or in Needs review does not go back if [another repository changed](terminal-ui/reach.md#if-another-repository-changed) meanwhile, or if Nook cannot find that out: its gates run, however the conversation ended, so that a person sees it. If Nook itself or the whole project is being stopped, no gate can start, and the task is an Error. The model has it as an event of its own, `nothingHappened`.
 - **What a recheck is about.** The table lets a recheck start from Needs review, Failed, Error, and Passed. It does not know the commits. The code rechecks a Passed task only if its branch has [other commits than the recorded one](terminal-ui/by-hand.md), and only on those. A [push by hand](terminal-ui/by-hand.md#push-your-commits) starts the same recheck by itself, until the gates have begun on that commit once. It needs no trigger of its own. Like every recheck, it does not take the base branch in, because the commit that is checked would then not be the pushed one. Tests check this, and that nothing decided before counts for them.
 - **The limits over all projects, of tasks in Needs review, and of the machine.** The model has one project and only `max_parallel`. Tests check [the others](#what-else-holds-a-task-back).

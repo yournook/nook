@@ -14,10 +14,10 @@
  ┃╭─ conflicts ──────────────────────────────────────────────────────────────╮┃
  ┃│ conflicts with main                                                      │┃
  ┃│   src/api.rs                                                             │┃
- ┃│ Nothing to do now. The conflict comes once main is taken in: before the  │┃
- ┃│ gates if Nook does that, or else with the pull request.                  │┃
- ┃│                                                                          │┃
- ┃╰────────────────────────────────────────────────────────────── 1-4 of 15 ─╯┃
+ ┃│ Nothing to do now. If Nook takes main in before the gates, the conflict  │┃
+ ┃│ comes then, and Nook can ask the agent once to solve it. Otherwise it    │┃
+ ┃│ comes with the pull request.                                             │┃
+ ┃╰────────────────────────────────────────────────────────────── 1-3 of 15 ─╯┃
  ┃                                                                            ┃
  ┃  space keys   q close   s stop   tab next   j k move  ctrl+d ctrl+u scroll ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛

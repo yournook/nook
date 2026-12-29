@@ -42,6 +42,8 @@ new condition_met_at_limit -
 new resources_low -
 new checks_restarted -
 new conversation_gone -
+new conflict_to_solve -
+new solving_failed -
 waiting run -
 waiting run_at_limit -
 waiting slot_freed -
@@ -86,6 +88,8 @@ waiting condition_met_at_limit -
 waiting resources_low -
 waiting checks_restarted -
 waiting conversation_gone -
+waiting conflict_to_solve -
+waiting solving_failed -
 queued run -
 queued run_at_limit -
 queued slot_freed preparing
@@ -130,6 +134,8 @@ queued condition_met_at_limit -
 queued resources_low queued
 queued checks_restarted -
 queued conversation_gone -
+queued conflict_to_solve -
+queued solving_failed -
 preparing run -
 preparing run_at_limit -
 preparing slot_freed -
@@ -174,6 +180,8 @@ preparing condition_met_at_limit -
 preparing resources_low -
 preparing checks_restarted -
 preparing conversation_gone failed
+preparing conflict_to_solve -
+preparing solving_failed -
 running run -
 running run_at_limit -
 running slot_freed -
@@ -218,6 +226,8 @@ running condition_met_at_limit -
 running resources_low -
 running checks_restarted -
 running conversation_gone failed
+running conflict_to_solve -
+running solving_failed verifying
 verifying run -
 verifying run_at_limit -
 verifying slot_freed -
@@ -262,6 +272,8 @@ verifying condition_met_at_limit -
 verifying resources_low -
 verifying checks_restarted verifying
 verifying conversation_gone -
+verifying conflict_to_solve running
+verifying solving_failed -
 needs_review run -
 needs_review run_at_limit -
 needs_review slot_freed -
@@ -306,6 +318,8 @@ needs_review condition_met_at_limit -
 needs_review resources_low -
 needs_review checks_restarted -
 needs_review conversation_gone -
+needs_review conflict_to_solve -
+needs_review solving_failed -
 passed run -
 passed run_at_limit -
 passed slot_freed -
@@ -350,6 +364,8 @@ passed condition_met_at_limit -
 passed resources_low -
 passed checks_restarted -
 passed conversation_gone -
+passed conflict_to_solve -
+passed solving_failed -
 failed run -
 failed run_at_limit -
 failed slot_freed -
@@ -394,6 +410,8 @@ failed condition_met_at_limit -
 failed resources_low -
 failed checks_restarted -
 failed conversation_gone -
+failed conflict_to_solve -
+failed solving_failed -
 error run -
 error run_at_limit -
 error slot_freed -
@@ -438,6 +456,8 @@ error condition_met_at_limit queued
 error resources_low -
 error checks_restarted -
 error conversation_gone -
+error conflict_to_solve -
+error solving_failed -
 cleaned run -
 cleaned run_at_limit -
 cleaned slot_freed -
@@ -482,6 +502,8 @@ cleaned condition_met_at_limit -
 cleaned resources_low -
 cleaned checks_restarted -
 cleaned conversation_gone -
+cleaned conflict_to_solve -
+cleaned solving_failed -
 dropped run -
 dropped run_at_limit -
 dropped slot_freed -
@@ -526,6 +548,8 @@ dropped condition_met_at_limit -
 dropped resources_low -
 dropped checks_restarted -
 dropped conversation_gone -
+dropped conflict_to_solve -
+dropped solving_failed -
 merged run -
 merged run_at_limit -
 merged slot_freed -
@@ -570,3 +594,5 @@ merged condition_met_at_limit -
 merged resources_low -
 merged checks_restarted -
 merged conversation_gone -
+merged conflict_to_solve -
+merged solving_failed -

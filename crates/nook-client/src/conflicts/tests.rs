@@ -59,7 +59,8 @@ fn a_conflict_with_a_task_names_it_with_its_state_and_the_files() {
 conflicts with 23 · Show unread messages (working)
   src/api.rs
   src/config.rs
-Nothing to do now. The one that is merged later takes in main and gets the conflict then.";
+Nothing to do now. The one that is merged later gets the conflict with main then. \
+Before its gates, Nook can ask its agent once to solve that. Later, a fix does it.";
     assert_eq!(describe(&known(&[with.clone()], None), "f"), expected);
 
     with.more_files = 1;
@@ -93,7 +94,12 @@ fn a_conflict_with_the_base_branch_says_when_it_comes() {
     for (comes, expected) in [
         (
             Comes::AfterTheAgent,
-            "Nothing to do now. The conflict comes once main",
+            "Nothing to do now. If Nook takes main in before the gates, the conflict comes then, and \
+             Nook can ask the agent once to solve it.",
+        ),
+        (
+            Comes::BeingSolved,
+            "Nothing to do now. The agent of this task solves it.",
         ),
         (
             Comes::AfterAnotherRun,

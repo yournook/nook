@@ -20,6 +20,7 @@
 //! no option against a hook that is a command in the configuration (`hook.<name>.command`).
 
 pub(crate) mod event;
+mod unsolved;
 
 use std::collections::{BTreeMap, HashSet};
 use std::io::{self, Write as _};
@@ -28,11 +29,10 @@ use std::sync::Arc;
 
 use tokio::task::spawn_blocking;
 
+use self::unsolved::{left_unmerged, unsolved};
 use crate::Error;
-use crate::bases::{has_commit, is_ancestor};
 use crate::by_hand;
 use crate::config;
-use crate::earlier::event::UpdateConflict;
 use crate::earlier::taken::taken_since;
 use crate::error::describe;
 use crate::event::{BuiltOn, CommitRecorded, CommitsFound, DiffSummary, FileChange, StateChanged};
@@ -120,7 +120,9 @@ async fn commit_and_record(
             // Before anything else, because another branch can be one without a commit.
             git.ensure_on_branch(&task.branch)?;
             let (taken, base_commit) = comparison.start(&git)?;
-            let (left_out, expected) = (&comparison.left_out, comparison.expected());
+            // The commit replaces the index that says it.
+            let unmerged = left_unmerged(&git, &task)?;
+            let left_out = &comparison.left_out;
             let recorded = if let Some(taken) = &comparison.history.taken {
                 by_hand::ensure_all_committed(&git, &task.branch, &taken.commit, left_out)?;
                 git.refuse_new_repositories(&base_commit)?;
@@ -145,7 +147,7 @@ async fn commit_and_record(
                     created: false,
                 }
             } else {
-                commit(&git, &task, &base_commit, left_out, &expected)?
+                commit(&git, &task, &base_commit, left_out, &comparison.history)?
             };
             write_diff(&git, &base_commit, &recorded.commit, &diff)?;
             let summary = diff_summary(&git, base_commit, &recorded.commit)?;
@@ -156,10 +158,14 @@ async fn commit_and_record(
                 without_base: false,
             };
             let found = Some(found).filter(|found| !found.is_known(history));
-            let taken = match taken {
+            // One that is merged already is not taken again, and only this says that it is solved.
+            let is_merged = { task.base_conflict() }.is_some_and(|conflict| conflict.is_merged);
+            let same = is_merged.then(|| task.built_on(&comparison.base_commit));
+            let taken = match taken.or(same) {
                 Some(taken) => {
-                    let unsolved = unsolved(git.common_dir(), &task, history, &recorded.commit)?;
-                    Some((taken, unsolved))
+                    let commit = &recorded.commit;
+                    let left = unsolved(git.common_dir(), &task, history, commit, &unmerged)?;
+                    Some((taken, left))
                 }
                 None => None,
             };
@@ -177,33 +183,6 @@ async fn commit_and_record(
     );
     store.record_result(task.id, taken, (&recorded, found), &summary)?;
     Ok((recorded, summary))
-}
-
-/// The conflict with the base branch that `task` had and still has with `commit`, whose changes of
-/// earlier tasks are others by now. They can be all that somebody merged.
-fn unsolved(
-    repo: &Path,
-    task: &Task,
-    history: &History,
-    commit: &str,
-) -> Result<Option<UpdateConflict>, Error> {
-    let Some(conflict) = task.base_conflict() else {
-        return Ok(None);
-    };
-    if { history.update.as_ref() }.is_some_and(|update| update.base.is_some()) {
-        // Nook has just merged the base branch, which can have another history by now.
-        return Ok(None);
-    }
-    let base = &conflict.built_on;
-    for solves in std::iter::once(&base.start).chain(&base.from_github) {
-        if has_commit(repo, solves)? && is_ancestor(repo, solves, commit)? {
-            return Ok(None);
-        }
-    }
-    Ok(Some(UpdateConflict {
-        commit: commit.to_owned(),
-        ..conflict.clone()
-    }))
 }
 
 /// What says with which commit the changes of a task are compared, as it is recorded now.
@@ -272,21 +251,24 @@ pub(crate) fn write_diff(
 }
 
 /// Commits what is left in the worktree after the last run of `task`, except what is `left_out`.
-/// `expected` is from [`History::expected`].
+/// `history` is that of the task.
 pub(crate) fn commit(
     git: &TaskGit,
     task: &Task,
     base_commit: &str,
     left_out: &LeftOut,
-    expected: &Expected,
+    history: &History,
 ) -> Result<CommitRecorded, Error> {
     git.ensure_on_branch(&task.branch)?;
-    git.read_to_replace(expected)?;
+    let expected = history.expected();
+    git.read_to_replace(&expected)?;
     git.add_changes(left_out)?;
     git.refuse_new_repositories(base_commit)?;
 
     let unchanged = ["diff-index", "--cached", "--quiet", ALL_SUBMODULES, "HEAD"];
-    let created = !git.git(unchanged).succeeds()?;
+    // Without a commit, the next one would take the merge in, whatever that one is about.
+    let merges = git.is_merging_as(&expected)?;
+    let created = merges || !git.git(unchanged).succeeds()?;
     if created {
         git.git([
             "commit",
@@ -295,7 +277,7 @@ pub(crate) fn commit(
             // With "strip" in the settings, a title such as "#52: ..." would be a comment.
             "--cleanup=whitespace",
             "--message",
-            &message(task),
+            &message(task, merges && history.solves()),
         ])
         .run()?;
     }
@@ -304,10 +286,14 @@ pub(crate) fn commit(
     Ok(CommitRecorded { commit, created })
 }
 
-/// The message of a commit with what the last run of `task` changed.
-fn message(task: &Task) -> String {
+/// The message of a commit with what the last run of `task` changed. If it `solves` a conflict before
+/// the gates, it is the merge with the base branch.
+fn message(task: &Task, solves: bool) -> String {
     let (title, id) = (task.title(), task.id);
-    let later = if task.runs > 1 {
+    let base = { task.base_conflict() }.and_then(|conflict| conflict.base.as_ref());
+    let later = if let Some(base) = base.filter(|_| solves) {
+        format!(" (conflict with {base})")
+    } else if task.runs > 1 {
         format!(" (run {})", task.runs)
     } else {
         String::new()

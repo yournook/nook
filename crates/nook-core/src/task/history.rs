@@ -223,6 +223,14 @@ pub(crate) struct Run {
     checks_a_person: bool,
     /// Whether its checks have begun, also if they were interrupted since. Its setup is over then.
     pub(crate) is_set_up: bool,
+    /// Whether Nook asked its agent to solve a conflict with the base branch before the gates.
+    solves: bool,
+    /// Whether Nook does not ask that anymore: this run is the one for it, or it goes on by itself with
+    /// one that had it. That follows from the events alone, so another daemon does not ask again.
+    was_asked_to_solve: bool,
+    /// Whether the last changes of the base branch or of earlier tasks were taken in since then. What
+    /// conflicts after that is another conflict.
+    has_solved: bool,
     /// Whether the command of an agent ran in it.
     agent_started: bool,
     /// Every check that the run is to have. Empty until the first one is about to start.
@@ -709,6 +717,13 @@ impl History {
     }
 
     fn offer(&mut self, conflict: UpdateConflict) {
+        if conflict.base.is_some() {
+            // Something else was taken in right before, or the merge is there and not solved.
+            self.runs.last_mut().expect("there is a run").has_solved = false;
+        }
+        if conflict.is_merged {
+            return;
+        }
         let built_on = conflict.built_on;
         // After a squash, the start is a commit of Nook on top of that of the base branch. A person
         // merges the latter, which has the same files.
@@ -727,6 +742,7 @@ impl History {
         self.update = None;
         self.base_merges.clear();
         self.offered.clear();
+        self.runs.last_mut().expect("there is a run").has_solved = true;
     }
 
     fn take_created(&mut self, created: TaskCreated) {
@@ -950,6 +966,26 @@ impl History {
         !is_left && self.runs.last().is_some_and(|run| run.checks_a_person)
     }
 
+    /// Whether the last run is the one in which Nook asked the agent to solve a conflict with the base
+    /// branch before the gates.
+    pub(crate) fn solves(&self) -> bool {
+        self.runs.last().is_some_and(|run| run.solves)
+    }
+
+    /// Whether Nook does not ask the agent of the last run to solve a conflict with the base branch,
+    /// because it did so already: in this run, or in the one with which it goes on by itself, if that
+    /// did not solve the conflict.
+    pub(crate) fn was_asked_to_solve(&self) -> bool {
+        self.runs.last().is_some_and(|run| run.was_asked_to_solve)
+    }
+
+    /// Whether the agent of the run that the task stopped in was asked for that, and did not do it.
+    fn has_asked_in_vain(&self) -> bool {
+        let stopped = usize::try_from(self.stopped_in()).ok();
+        let run = stopped.and_then(|run| self.runs.get(run.checked_sub(1)?));
+        run.is_some_and(|run| run.was_asked_to_solve && !run.has_solved)
+    }
+
     /// Whether Nook began the last run by itself.
     fn is_by_nook(&self) -> bool {
         self.runs.last().is_some_and(|run| run.retried.is_some())
@@ -1000,6 +1036,9 @@ impl History {
         // It says why the conversation that was to go on after a limit cannot.
         let says_all = change.limit_step.is_some() && !change.resumes;
         self.runs.push(Run {
+            solves: change.asks_to_solve(),
+            was_asked_to_solve: change.asks_to_solve()
+                || (change.is_by_nook() && self.has_asked_in_vain()),
             retried: retried.map(|stop| {
                 if says_all {
                     change.reason.clone()
@@ -1117,11 +1156,13 @@ impl History {
     }
 
     /// Whether the agent of the last run, which left Running for `to`, probably never began: it
-    /// was not heard, its kind knows no usual reason for that, and it did not do its work.
+    /// was not heard, its kind knows no usual reason for that, and it did not do its work. The gates
+    /// run after one that was to solve a conflict in any case, so they say nothing about that.
     fn was_deaf(&self, to: TaskState) -> bool {
         let run = self.run();
         let last = { self.unheard.last() }.filter(|(unheard, _)| *unheard == run);
-        to != TaskState::Verifying && last.is_some_and(|(_, unheard)| unheard.advice.is_none())
+        (to != TaskState::Verifying || self.solves())
+            && last.is_some_and(|(_, unheard)| unheard.advice.is_none())
     }
 
     /// Whether the agent of the last run can work without a word to Nook, for a usual reason.
@@ -1187,6 +1228,7 @@ impl History {
             return;
         };
         run.retried = None;
+        run.was_asked_to_solve = false;
         match taken.conversation {
             None => {}
             Some(TakenConversation::OrAsk) => run.asks_if_gone = true,

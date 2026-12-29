@@ -72,6 +72,8 @@ A `reason` or `told` that was longer is cut there, and a `…` follows.
 | `retried` | `↻ retried` |
 | `went_on` | `↻ went on` |
 | `fixing` | `↻ fixing` |
+| `solved` | `✓ solved` |
+| `not_solved` | `! not solved` |
 | `talked` | `↻ talked` |
 | `rechecked` | `↻ rechecked` |
 | `updated` | `↻ updated` |

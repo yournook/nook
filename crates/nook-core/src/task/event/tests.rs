@@ -41,8 +41,29 @@ fn a_run_starts_when_a_task_that_has_ended_is_active_again() {
         (Failed, Preparing, true),
         (Error, Queued, true),
         (Queued, Preparing, false),
+        (Verifying, Running, true),
+        (Verifying, Verifying, false),
+        (Preparing, Running, false),
     ] {
         assert_eq!(change(from, to).starts_run(), starts, "{from} to {to}");
+    }
+}
+
+/// A conversation begins in Running too, but only of a task that had ended.
+#[test]
+fn nook_asks_the_agent_to_solve_a_conflict_from_verifying_and_that_is_no_conversation() {
+    for (from, to, asks, talks) in [
+        (Verifying, Running, true, false),
+        (Passed, Running, false, true),
+        (Error, Running, false, true),
+        (Preparing, Running, false, false),
+        (Running, Verifying, false, false),
+        (Failed, Preparing, false, false),
+    ] {
+        let change = change(from, to);
+        let found = (change.asks_to_solve(), change.starts_conversation());
+        assert_eq!(found, (asks, talks), "{from} to {to}");
+        assert!(!change.is_by_nook(), "{from} to {to}");
     }
 }
 

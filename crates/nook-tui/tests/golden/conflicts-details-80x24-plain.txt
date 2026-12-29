@@ -15,8 +15,8 @@
  ┃│ conflicts with 20 · Sort the search results by newest first (working)    │┃
  ┃│   src/settings.rs                                                        │┃
  ┃│   src/config.rs                                                          │┃
- ┃│ Nothing to do now. The one that is merged later takes in main and gets   │┃
- ┃│ the conflict then.                                                       │┃
+ ┃│ Nothing to do now. The one that is merged later gets the conflict with   │┃
+ ┃│ main then. Before its gates, Nook can ask its agent once to solve that.  │┃
  ┃╰──────────────────────────────────────────────────────────────────────────╯┃
  ┃                                                                            ┃
  ┃  space keys   q close   s stop   tab next   j k move  ctrl+d ctrl+u scroll ┃

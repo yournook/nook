@@ -279,6 +279,7 @@ pub async fn run(
         };
         let (now, history) = (store.task(id)?, store.history(id)?);
         let risk = judgment::risk(run.changes, &run.config.config.risk, &history.scope);
+        let asked_to_solve = history.was_asked_to_solve();
         // Those of earlier runs too, so that a recheck or a retry does not hide them.
         let ref_changes = history.runs.into_iter().flat_map(|run| run.ref_changes);
         let ref_changes: Vec<RefsChanged> = ref_changes.collect();
@@ -297,6 +298,7 @@ pub async fn run(
             others_changed: &history.others_changed,
             started_from: &now.earlier,
             base_conflict: now.base_conflict(),
+            asked_to_solve,
         });
         judgment::judge(store, id, risk, signals)?
     } else {

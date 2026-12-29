@@ -41,7 +41,7 @@ use serde_json::Value;
 type Row = (Option<TaskState>, Trigger, &'static str, &'static str);
 
 #[rustfmt::skip]
-const CAUSED_BY: [Row; 79] = [
+const CAUSED_BY: [Row; 81] = [
     (None, Trigger::Run, "a slot was free", "a_task_passes"),
     (None, Trigger::RunAtLimit, "waiting for one of 1 slots", "queued_tasks_start_or_are_cancelled"),
     (None, Trigger::RunWaiting, "a task that it needs is not done", "tasks_wait_for_others"),
@@ -121,6 +121,8 @@ const CAUSED_BY: [Row; 79] = [
     (Some(Dropped), Trigger::ResumeAtLimit, "the user resumed the task, which waits for one of 1 slots", "every_stopped_task_is_resumed"),
     (Some(Preparing), Trigger::ConversationGone, "the record of its last conversation is gone", "a_conversation_is_gone_when_its_agent_is_to_go_on"),
     (Some(Running), Trigger::ConversationGone, "Claude Code does not know its last conversation anymore", "a_conversation_is_gone_when_its_agent_is_to_go_on"),
+    (Some(Verifying), Trigger::ConflictToSolve, "the last changes of main conflict in code", "the_agent_is_asked_to_solve_a_conflict_before_the_gates"),
+    (Some(Running), Trigger::SolvingFailed, "Claude Code does not know its last conversation anymore", "the_agent_is_asked_to_solve_a_conflict_before_the_gates"),
 ];
 
 /// The rows that nothing in Nook causes yet. Whoever makes something cause one moves it to
@@ -898,6 +900,41 @@ fn a_conversation_is_gone_when_its_agent_is_to_go_on() {
         assert!(reason.ends_with(asks), "{reason}");
     }
     fixture.assert_caused("a_conversation_is_gone_when_its_agent_is_to_go_on");
+}
+
+/// The agent of task 2 does not know its conversation anymore, so the gates run without the merge.
+#[test]
+fn the_agent_is_asked_to_solve_a_conflict_before_the_gates() {
+    let (fixture, claude) = with_claude_code(9);
+    claude.will_call(&[bash(
+        "if [ -e code ]; then git merge -q theirs; echo both > code; git commit -qam Merge; \
+         else echo mine > code; fi",
+    )]);
+    let github = FakeGitHub::new(fixture.home.path());
+    github.be_origin_of(&fixture.repo);
+    fixture.repo.git(&["switch", "-q", "-c", "theirs"]);
+    fixture.repo.write("code", "theirs\n");
+    let theirs = fixture.repo.commit("what others did");
+    let remote = github.repository();
+    let remote = remote.to_str().expect("the path is UTF-8");
+    fixture.repo.git(&["push", "-q", remote, "theirs:main"]);
+    fixture.repo.git(&["switch", "-q", "main"]);
+    let mut start = fixture.command(&["daemon", "start"]);
+    start.env("SHELL", "/bin/sh");
+    assert!(start.status().expect("nook should run").success());
+    let _stop = StopDaemon(&fixture.home);
+
+    fixture.nook(&["run", "a prompt", "--wait"], 0);
+    claude.will_forget();
+    fixture.nook(&["run", "a prompt", "--wait"], 4);
+
+    let has_theirs = |id: u64| {
+        let branch = format!("nook/{id}");
+        let base = fixture.repo.git(&["merge-base", &theirs, &branch]);
+        base == theirs
+    };
+    assert_eq!([has_theirs(1), has_theirs(2)], [true, false]);
+    fixture.assert_caused("the_agent_is_asked_to_solve_a_conflict_before_the_gates");
 }
 
 #[test]

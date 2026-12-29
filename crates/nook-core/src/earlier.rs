@@ -113,6 +113,15 @@ impl Task {
         { self.update_conflict.as_deref() }.filter(|conflict| conflict.base.is_some())
     }
 
+    /// The base branch with which the agent solves a conflict now, because Nook asked it to before the
+    /// gates.
+    #[must_use]
+    pub fn solves_conflict_with(&self) -> Option<&BaseBranch> {
+        let states = (self.previous_state, self.state);
+        let is_asked = states == (Some(TaskState::Verifying), TaskState::Running);
+        self.base_conflict().filter(|_| is_asked)?.base.as_ref()
+    }
+
     /// Whether the user has to bring new changes of an earlier task in: it has changed since, or
     /// Nook could not update the task after the merge and does not try that again.
     #[must_use]
@@ -290,6 +299,8 @@ pub(crate) fn update(
             built_on,
             files: lines(&merged.files),
             base,
+            is_merged: false,
+            not_asked: None,
         }));
     }
     let parents = [commit, built_on.start.as_str()];

@@ -3,11 +3,21 @@
 # since this branch left BASE:
 #
 #     scripts/mutants.sh BASE [ARGUMENT ...]
+#     scripts/mutants.sh BASE --skip-unchanged [ARGUMENT ...]
+#     scripts/mutants.sh BASE --only-unchanged
 #
-# The arguments go to `cargo mutants`. The jobs "List mutants" and "Try mutants" in
-# .github/workflows/ci.yml run it for each pull request. On your own machine, run
+# The arguments go to `cargo mutants`. On your own machine, run
 # `scripts/mutants.sh main --jobs 2`. Changes that are not committed count too, but a
 # new file only after `git add`. The results are in mutants.out.
+#
+# A test that fails on the unchanged code seems to catch every mutant. So `cargo mutants`
+# first runs the tests of the packages with mutants on the unchanged code. In CI, several
+# jobs share the mutants, and one more job does that for all of them, see
+# .github/workflows/ci.yml:
+# - --only-unchanged runs the tests on the unchanged code as they run for a mutant, those
+#   of all packages, and tries no mutant.
+# - --skip-unchanged only builds the unchanged code and then tries the mutants. Its result
+#   counts only if --only-unchanged passed for the same code.
 #
 # Needs https://mutants.rs and https://nexte.st, and lsof on macOS.
 #
@@ -15,9 +25,9 @@
 # cover much of nook-core. So a mutant is missed only if none of them notices it.
 #
 # There is no earlier pass with only the tests of the crate of the mutant. It would save
-# building the other crates for the mutants that it catches, but it needs a run of its
-# own on the unchanged code. In CI, each job would pay that for about ten mutants, and
-# --shard would choose other mutants for a second pass over what is left.
+# building the other crates for the mutants that it catches, but on your own machine it
+# needs a run of its own on the unchanged code, and in CI, --shard would choose other
+# mutants for a second pass over what is left.
 #
 # A caught mutant kills the tests that still run, and a killed test cleans up
 # nothing. So this script stops every process that is left of its run, also when it
@@ -36,6 +46,17 @@ if [ $# -eq 0 ]; then
 fi
 base="$1"
 shift
+unchanged=""
+case "${1:-}" in
+    --only-unchanged | --skip-unchanged)
+        unchanged="$1"
+        shift
+        ;;
+esac
+if [ "$unchanged" = --only-unchanged ] && [ $# -gt 0 ]; then
+    echo "usage: scripts/mutants.sh BASE --only-unchanged, without other arguments" >&2
+    exit 64
+fi
 
 run=""
 
@@ -165,29 +186,63 @@ export CARGO_INCREMENTAL=1
 # other's crates.
 unset CARGO_TARGET_DIR CARGO_BUILD_TARGET_DIR
 
-# - --no-config ignores a .cargo/mutants.toml, with which an agent could leave
-#   out its own code, and --config-file ignores a .config/nextest.toml, which
-#   decides which tests run and when they fail.
-# - --max-fail stops every test at the first failure, which is enough to catch a
-#   mutant.
-# - --minimum-test-timeout is the least time in seconds that the tests of one mutant
-#   get. A mutant that no test catches runs all tests to the end. On a busy machine,
-#   that takes much longer than on the unchanged code, and then a missed mutant would
-#   count as timed out. 15 minutes are far above that, and above the 5 minutes after
-#   which nextest stops a single test that hangs.
+# How the tests run, for a mutant and on the unchanged code:
+# - --config-file ignores a .config/nextest.toml, which decides which tests run and when
+#   they fail.
+# - --max-fail stops every test at the first failure, which is enough to catch a mutant.
+packages=(nook-agent nook-cli nook-client nook-core nook-presets nook-shell nook-test-reader
+    nook-test-support nook-tui)
+config_file="--config-file=$config"
+max_fail=--max-fail=1:immediate
+
+# The time in seconds that the tests of one mutant get. A mutant that no test catches runs
+# all tests to the end. On a busy machine, that takes much longer than on the unchanged
+# code, and then a missed mutant would count as timed out.
+# - With the tests on the unchanged code, `cargo mutants` takes five times as long as they
+#   took, but at least 15 minutes. That is above the 5 minutes after which nextest stops a
+#   single test that hangs.
+# - Without them, it has no time to compare with, ignores --minimum-test-timeout, and would
+#   take 5 minutes. In CI, the tests on the unchanged code took up to 11 minutes, so 30
+#   minutes are far above that.
+# The build has no limit in both cases.
+if [ "$unchanged" = --skip-unchanged ]; then
+    set -- --baseline=skip --timeout 1800 "$@"
+else
+    set -- --minimum-test-timeout 900 "$@"
+fi
+
+# Runs a command as a part of this run, and returns its exit code.
 #
 # It runs in the background, because bash handles a signal only after a command in
 # the foreground has ended. Bash ignores SIGINT and SIGQUIT in the background, and the
 # tests would inherit that, so perl sets them back to the default.
-exec 9> "$run/alive"
-perl -e '$SIG{INT} = $SIG{QUIT} = "DEFAULT"; exec @ARGV or die "cargo: $!\n"' \
-    cargo mutants --no-config \
-    --test-tool nextest --cargo-arg=--config-file="$config" \
-    --cargo-test-arg=--max-fail=1:immediate \
-    --minimum-test-timeout 900 --in-diff "$diff" \
-    --test-package nook-agent,nook-cli,nook-client,nook-core,nook-presets,nook-shell,nook-test-reader,nook-test-support,nook-tui \
-    "$@" &
-exec 9>&-
-code=0
-wait $! || code=$?
-exit "$code"
+in_run() {
+    local code=0
+    exec 9> "$run/alive"
+    perl -e '$SIG{INT} = $SIG{QUIT} = "DEFAULT"; exec @ARGV or die "$ARGV[0]: $!\n"' "$@" &
+    exec 9>&-
+    wait $! || code=$?
+    return "$code"
+}
+
+# The same command with which `cargo mutants` builds and runs the tests for a mutant.
+nextest() {
+    in_run cargo nextest run "${packages[@]/#/--package=}" "$config_file" "$@"
+}
+
+case "$unchanged" in
+    --only-unchanged)
+        nextest "$max_fail"
+        exit
+        ;;
+    --skip-unchanged)
+        # A mutant that does not build counts as unviable, which is no fault. So if the
+        # unchanged code does not build here, no mutant may be tried.
+        nextest --no-run
+        ;;
+esac
+# --no-config ignores a .cargo/mutants.toml, with which an agent could leave out its own code.
+in_run cargo mutants --no-config \
+    --test-tool nextest --cargo-arg="$config_file" --cargo-test-arg="$max_fail" \
+    --in-diff "$diff" --test-package "$(IFS=, && echo "${packages[*]}")" \
+    "$@"

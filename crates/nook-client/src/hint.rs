@@ -194,11 +194,15 @@ fn texts_of(response: &mut Response) -> Vec<&mut String> {
             mistakes.iter_mut().map(|it| &mut it.message).collect()
         }
         Response::ProjectAdded(added) => added.kind_hints.iter_mut().collect(),
-        Response::Lead(lead) => lead.said.iter_mut().collect(),
+        Response::Lead(lead) => lead.said.iter_mut().chain(&mut lead.plans).collect(),
         Response::LeadCleared(cleared) => cleared.said.iter_mut().collect(),
         Response::Leads { leads } => {
-            let leads = leads.iter_mut().filter_map(|it| it.lead.as_mut());
-            leads.flat_map(|lead| &mut lead.said).collect()
+            let texts = leads.iter_mut().flat_map(|status| {
+                let lead = status.lead.iter_mut();
+                let of_lead = lead.flat_map(|lead| lead.said.iter_mut().chain(&mut lead.plans));
+                of_lead.chain(&mut status.plans)
+            });
+            texts.collect()
         }
         Response::Tasks { issues, hints, .. } => {
             let about_issues = issues.iter_mut().flat_map(|issues| texts_about(issues));

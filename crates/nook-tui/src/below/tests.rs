@@ -295,6 +295,24 @@ fn several_reasons_take_two_rows_and_the_rest_is_said_at_the_end() {
     );
 }
 
+/// The space between the two counts too.
+#[test]
+fn what_one_of_several_reasons_is_about_is_cut_to_what_its_name_leaves_of_the_row() {
+    let first = reason("a gate", "fourteen chars", false);
+    let both = [first, reason("cc", "", false)];
+    // 9 for the label, 2 for the end, 2 for the mark, and 6 and 1 for the name.
+    assert_eq!(
+        drawn(&both, 9 + 2 + 2 + 7 + 14),
+        ["look at  ● a gate fourteen chars", "         ● cc"]
+    );
+    let [cut, second] = drawn(&both, 9 + 2 + 2 + 7 + 13);
+    assert!(
+        cut.starts_with("look at  ● a gate f") && cut.contains('…'),
+        "{cut}"
+    );
+    assert_eq!(second, "         ● cc");
+}
+
 #[test]
 fn what_one_of_several_reasons_is_about_has_34_columns_and_that_of_a_single_one_both_rows() {
     let words = "word ".repeat(20);

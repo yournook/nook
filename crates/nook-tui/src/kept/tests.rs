@@ -502,6 +502,20 @@ fn what_acts_on_tasks_does_nothing_on_a_conversation_and_is_not_offered() {
         menu.contains("conversation 1") && menu.contains("read it"),
         "{menu}"
     );
+    assert!(menu.contains("by half of the list"), "{menu}");
+}
+
+#[test]
+fn a_list_with_nothing_in_it_offers_no_key_to_move() {
+    let mut app = projects_app(Scheme::Plain, &[("app", "app", vec![])]);
+    render(&mut app, SIZE.0, SIZE.1);
+    list(&mut app, vec![status(of_project("app"), "app", &[])]);
+    let shown = screen(&mut app, SIZE);
+    assert!(shown.contains("No task is closed yet."), "{shown}");
+    type_keys(&mut app, " ");
+    let menu = screen(&mut app, (160, 60));
+    assert!(app.is_covered(), "{menu}");
+    assert!(!menu.contains("by half of the list"), "{menu}");
 }
 
 #[test]

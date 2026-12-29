@@ -1,6 +1,6 @@
 //! `lead.json`, what the next daemon has to know of a lead.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io::{self, ErrorKind};
 use std::mem::replace;
@@ -28,8 +28,8 @@ pub(crate) struct Record {
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub(crate) copies: BTreeMap<ProjectName, Copied>,
     /// The names in the directory of the copies that Nook gave to what it could only rename there.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub(super) aside: Vec<String>,
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub(super) aside: BTreeSet<String>,
     /// The number of the last conversation, or 0 if there was none.
     #[serde(default)]
     pub(crate) last: u32,

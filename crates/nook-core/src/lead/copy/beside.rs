@@ -116,10 +116,7 @@ fn put_aside(
     let free = dirs::free_name(from, &aside).map_err(failed)?;
     let at = |name: &CStr| copies.join(OsStr::from_bytes(name.to_bytes()));
     // Before it has the name, or the next daemon would take that for something new of the lead.
-    let known = free.to_string_lossy();
-    if !record.aside.iter().any(|it| *it == known) {
-        record.aside.push(known.into_owned());
-    }
+    record.aside.insert(free.to_string_lossy().into_owned());
     record.say(format!(
         "Nook could not move {} away from beside the copies, so it is in {}, and Git can find a \
          repository there.",

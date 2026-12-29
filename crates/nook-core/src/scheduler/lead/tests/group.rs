@@ -601,6 +601,20 @@ async fn a_project_that_leaves_and_comes_back_at_once_ends_the_conversation_too(
     }
 }
 
+/// Only the daemon knows that it was away, so it must not wait for the next start: that can be of
+/// another daemon.
+#[tokio::test]
+async fn a_conversation_that_nobody_is_in_ends_at_once_if_a_project_leaves_and_comes_back() {
+    let (it, _api, run) = shop().await;
+    it.has_a_turn(&run).await;
+    it.exits(&run).await;
+    let alone = it.seat().alone().await;
+    it.leaves("api").await;
+    it.joins("api").await;
+    drop(alone);
+    until("the conversation is over", || it.record().talk.is_none()).await;
+}
+
 /// Nobody may go on in a conversation that knows a project which its lead must not read anymore.
 #[tokio::test]
 async fn a_project_that_leaves_ends_the_conversation_and_its_changes_are_kept() {
@@ -919,6 +933,30 @@ async fn the_lead_of_a_group_has_to_say_which_project_it_means() {
     let added = adds(&it, &run, named("app", "call-1")).await.unwrap();
     assert_eq!(added.project, app());
     assert!(it.tasks("api").is_empty() && it.tasks("web").is_empty());
+}
+
+#[tokio::test]
+async fn the_lead_of_a_group_can_name_a_project_by_any_name_that_is_only_its_own() {
+    let (it, _api) = Talks::shop();
+    let _web = it.adds("web");
+    let renames = async |name: &str, to: &str| {
+        let renames = it
+            .app
+            .scheduler
+            .rename_project(project(name), to.parse().unwrap());
+        renames.await.unwrap();
+    };
+    renames("api", "My api").await;
+    let (_, run) = it.start_heard().await;
+    it.stop_projects().await;
+    it.prompts(&run).await;
+    // The name in Nook, which the directory of the copy has too.
+    let added = adds(&it, &run, named("api", "call-1")).await.unwrap();
+    assert_eq!(added.project, project("api"));
+    // Both are shown with their directories from now on, and only one of them is in the group.
+    renames("web", "My api").await;
+    let added = adds(&it, &run, named("My api", "call-2")).await.unwrap();
+    assert_eq!(added.project, project("api"));
 }
 
 /// The lead has read the first project under that name, and can mean it.

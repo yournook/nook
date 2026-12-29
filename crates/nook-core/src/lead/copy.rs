@@ -485,9 +485,7 @@ impl PrivateCopy<'_> {
                     copy.with_file_name(name.as_ref()).display()
                 );
                 // Else it would be taken for something that the lead has written beside the copies.
-                if !record.aside.iter().any(|it| *it == name) {
-                    record.aside.push(name.into_owned());
-                }
+                record.aside.insert(name.into_owned());
                 self.note_stuck(record, why)?;
                 renameat(CWD, &copy, &above, &*free).map_err(failed)?;
             }

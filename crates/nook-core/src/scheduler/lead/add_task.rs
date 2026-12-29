@@ -101,7 +101,7 @@ impl Scheduler {
 
         may_make_task(program.is_heard(), program.made())?;
         let project = match project_name {
-            Some(asked) => find(lead, &owner, &registry, program, &last.projects, &asked)?,
+            Some(asked) => find(lead, &owner, &registry, &last.projects, &asked)?,
             None => the_only_one(lead, &owner)?,
         };
         // This call can have made it there already. The other projects do not matter for that, because
@@ -277,14 +277,13 @@ fn the_only_one(lead: &LeadKey, owner: &Owner) -> Result<Reached, Error> {
 }
 
 /// The project of `owner` that the lead has `asked` for. What it is called now counts first, and then
-/// what it was called when the `program` of the lead started, unless another project is called that now.
-/// The lead goes on with the names that it `knows` from that start. So one that has gone from one project
+/// the name that the lead `knows` since its program started, unless another project is called that now.
+/// So one that has gone from one project
 /// to another since then is refused: the lead can mean the first one.
 fn find(
     lead: &LeadKey,
     owner: &Owner,
     registry: &Registry,
-    program: &Program,
     knows: &[Known],
     asked: &str,
 ) -> Result<Reached, Error> {
@@ -296,11 +295,8 @@ fn find(
         let now = registry.find_by_name(name);
         now.is_ok_and(|now| now.display_name.as_str() == asked)
     };
-    let was_shown = |name: &ProjectName| {
-        let mut before = program.projects.iter();
-        before.any(|it| it.name == *name && it.display_name.as_str() == asked)
-            || knows.iter().any(|it| it.name == *name && it.label == asked)
-    };
+    let was_shown =
+        |name: &ProjectName| knows.iter().any(|it| it.name == *name && it.label == asked);
     let was_called = |name: &ProjectName| name.as_str() == asked || was_shown(name);
     let is_of_another = |name: &ProjectName| {
         let mut projects = registry.projects();

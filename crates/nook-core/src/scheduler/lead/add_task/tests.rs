@@ -79,6 +79,8 @@ async fn a_task_of_a_lead_waits_as_any_other_and_everybody_sees_whose_it_is() {
         "+ task 1 for app · Retry failed uploads · queued"
     );
     assert!(reason.contains("stopped"), "{reason}");
+    // There is no other project that its agent could read.
+    assert!(!reason.contains("reads only"), "{reason}");
     let [task] = &tasks(&it)[..] else {
         panic!("there is one task");
     };

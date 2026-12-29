@@ -85,7 +85,7 @@ fn there_is_no_change_if_there_is_nothing_beside_the_copies() {
     fs::create_dir_all(it.at(".claude/.cc-writes")).unwrap();
     // Nook itself has put this one there.
     it.write("app.kept/notes", "kept\n");
-    it.record.aside.push("app.kept".to_owned());
+    it.record.aside.insert("app.kept".to_owned());
     assert_eq!(it.take().unwrap(), None);
     assert_eq!(read(it.at("app.kept/notes")), "kept\n");
     assert_eq!(it.changes(), []);
@@ -211,7 +211,7 @@ fn what_only_another_user_can_move_gets_another_name_beside_the_copies() {
     };
     assert_eq!(read(it.at(aside).join("settings.json")), "{}\n");
     let written = Record::read(&it.nook.lead_record(&it.lead)).unwrap();
-    assert_eq!(written.aside, std::slice::from_ref(aside));
+    assert_eq!(written.aside, [aside.clone()].into());
     let says = format!("so it is in {}, and", it.at(aside).display());
     assert!(
         written.said.len() == 1 && written.said[0].contains(&says),

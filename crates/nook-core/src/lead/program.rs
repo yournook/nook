@@ -20,6 +20,7 @@ use crate::activity::Line;
 use crate::issue::counted::Counted;
 use crate::operation::{Guard, is_id};
 use crate::project::{Project, ProjectName};
+use crate::task::TaskId;
 use crate::terminal::{Attachment, Terminal, TerminalSize};
 
 /// The program of a lead, from right before it starts until everything about its end is recorded.
@@ -67,6 +68,8 @@ struct State {
     made: Option<u32>,
     /// The issues of each project that it was given to read last, as they were then.
     issues: BTreeMap<ProjectName, BTreeMap<u64, Counted>>,
+    /// The last event of each stopped task when it read that.
+    stopped: BTreeMap<(ProjectName, TaskId), u64>,
     clients: usize,
     /// Whether a client has got [`Program::said`] and the record still has it as news.
     is_told: bool,
@@ -152,6 +155,7 @@ impl Program {
                 is_broken_off: false,
                 made: None,
                 issues: BTreeMap::new(),
+                stopped: BTreeMap::new(),
                 clients: 0,
                 is_told: false,
                 left_at: Instant::now(),
@@ -290,6 +294,17 @@ impl Program {
     pub(crate) fn issues_read(&self, project: &ProjectName) -> BTreeMap<u64, Counted> {
         let state = self.state();
         state.issues.get(project).cloned().unwrap_or_default()
+    }
+
+    /// Takes in that it has read the stopped task `id` as it was after the event `as_of`.
+    pub(crate) fn has_looked(&self, project: ProjectName, id: TaskId, as_of: u64) {
+        self.state().stopped.insert((project, id), as_of);
+    }
+
+    /// The last event of the task `id` when it read that, if it has.
+    pub(crate) fn looked_at(&self, project: &ProjectName, id: TaskId) -> Option<u64> {
+        let state = self.state();
+        state.stopped.get(&(project.clone(), id)).copied()
     }
 
     /// The line that the person typed last, if nobody has asked for it yet.

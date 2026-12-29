@@ -79,6 +79,7 @@ pub(super) fn retry_by_the_user(
         reason: "the user asked for a retry".to_owned(),
         runs: asked.runs(retry, (Trigger::Retry, Trigger::RetryAtLimit), starts),
         rule: None,
+        by_lead: None,
     })
 }
 

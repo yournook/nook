@@ -148,6 +148,11 @@
           "over_at_ms": 1700010000123,
           "look_at": [
             {
+              "type": "from_lead",
+              "label": "app",
+              "text": "the network was away"
+            },
+            {
               "type": "log",
               "name": "test",
               "run": 2,
@@ -340,6 +345,11 @@
           "over_at_ms": 1700010000123,
           "look_at": [
             {
+              "type": "from_lead",
+              "label": "app",
+              "text": "the network was away"
+            },
+            {
               "type": "log",
               "name": "test",
               "run": 2,
@@ -531,6 +541,11 @@
           "detail": "exit code 1",
           "over_at_ms": 1700010000123,
           "look_at": [
+            {
+              "type": "from_lead",
+              "label": "app",
+              "text": "the network was away"
+            },
             {
               "type": "log",
               "name": "test",
@@ -730,6 +745,11 @@
           "over_at_ms": 1700010000123,
           "look_at": [
             {
+              "type": "from_lead",
+              "label": "app",
+              "text": "the network was away"
+            },
+            {
               "type": "log",
               "name": "test",
               "run": 2,
@@ -924,6 +944,11 @@
           "over_at_ms": 1700010000123,
           "look_at": [
             {
+              "type": "from_lead",
+              "label": "app",
+              "text": "the network was away"
+            },
+            {
               "type": "log",
               "name": "test",
               "run": 2,
@@ -1115,6 +1140,11 @@
           "detail": "exit code 1",
           "over_at_ms": 1700010000123,
           "look_at": [
+            {
+              "type": "from_lead",
+              "label": "app",
+              "text": "the network was away"
+            },
             {
               "type": "log",
               "name": "test",
@@ -1312,6 +1342,11 @@
           "over_at_ms": 1700010000123,
           "look_at": [
             {
+              "type": "from_lead",
+              "label": "app",
+              "text": "the network was away"
+            },
+            {
               "type": "log",
               "name": "test",
               "run": 2,
@@ -1504,6 +1539,11 @@
           "detail": "exit code 1",
           "over_at_ms": 1700010000123,
           "look_at": [
+            {
+              "type": "from_lead",
+              "label": "app",
+              "text": "the network was away"
+            },
             {
               "type": "log",
               "name": "test",
@@ -1702,6 +1742,11 @@
           "over_at_ms": 1700010000123,
           "look_at": [
             {
+              "type": "from_lead",
+              "label": "app",
+              "text": "the network was away"
+            },
+            {
               "type": "log",
               "name": "test",
               "run": 2,
@@ -1898,6 +1943,11 @@
           "detail": "exit code 1",
           "over_at_ms": 1700010000123,
           "look_at": [
+            {
+              "type": "from_lead",
+              "label": "app",
+              "text": "the network was away"
+            },
             {
               "type": "log",
               "name": "test",

@@ -346,7 +346,7 @@ impl Scheduler {
     }
 
     /// The project that `lead` has `asked` for, if its conversation knows it and it is still one of it.
-    fn project_of_lead(
+    pub(super) fn project_of_lead(
         &self,
         lead: &LeadKey,
         record: &Record,

@@ -68,6 +68,7 @@ Each item of `look_at` has a `type`, which says what else it has. There can be o
 | `diff` | | What the task changed. `nook task diff <task-id>` prints it. |
 | `page` | `url` | The page of the pull request, or of a check that has no log here. |
 | `worktree` | `path` | The worktree of the task. |
+| `from_lead` | `label`, `text` | What [a lead](../lead.md#small-things) found out before it left the task to you, with the name of its project or group. An agent wrote the `text`, also with control characters, so clean it before you print it. It is the first item of the first cause, and gone once the task goes on, has other causes, or something else is wrong with its pull request. |
 
 Each item of `actions`:
 

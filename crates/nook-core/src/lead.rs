@@ -2,7 +2,8 @@
 //! private copy of the repository, or of each one of the group, and nothing that it changes there is
 //! kept in it. All that it can do is to make a task when the person asks for one, and to draft a [plan]
 //! of several, which the person agrees to. It can also [suggest] tasks from the issues of a project, of
-//! which the person chooses.
+//! which the person chooses. If the person has turned that on, it takes [small] steps by itself for tasks
+//! that stopped.
 //!
 //! Both kinds are one implementation. The [key] says whose lead it is, and the lead of a project is one
 //! that reads a single copy.
@@ -24,5 +25,6 @@ pub(crate) mod program;
 pub(crate) mod protocol;
 pub(crate) mod record;
 pub(crate) mod seat;
+pub(crate) mod small;
 pub(crate) mod suggest;
 pub(crate) mod told;

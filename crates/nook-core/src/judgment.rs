@@ -138,6 +138,19 @@ pub fn signals(facts: &Facts<'_>) -> Vec<Signal> {
     run(DETECTORS, facts)
 }
 
+/// Whether something in `facts` is a signal whatever the gates say: a changed file or ref, a high risk,
+/// a note, or a changed clone. The checks and the tests in `facts` do not count.
+pub(crate) fn needs_look_anyway(facts: &Facts<'_>) -> bool {
+    let detectors: [Detector; 5] = [
+        protected_file_changed::detect,
+        high_risk::detect,
+        ref_changed::detect,
+        note_left::detect,
+        other_repository_changed::detect,
+    ];
+    !run(&detectors, facts).is_empty()
+}
+
 fn run(detectors: &[Detector], facts: &Facts<'_>) -> Vec<Signal> {
     let mut signals: Vec<Signal> = detectors.iter().flat_map(|detect| detect(facts)).collect();
     signals.sort();

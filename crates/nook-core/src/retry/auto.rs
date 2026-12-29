@@ -29,6 +29,9 @@ pub struct AutoRetries {
     /// Whether Nook began the last run by itself. That run can still wait to start.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     began_last: bool,
+    /// Whether a lead began the last run by itself, until that ends. It is none of these retries.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    by_lead: bool,
 }
 
 /// What the way in which a task stopped says about its next retry.
@@ -101,7 +104,18 @@ impl AutoRetries {
         self.stop.by_hand = true;
     }
 
+    /// The change that starts the run of a lead comes next.
+    pub(crate) fn note_lead(&mut self) {
+        self.by_lead = true;
+    }
+
+    /// Whether a lead began the run that has not ended yet.
+    pub(crate) fn by_lead(&self) -> bool {
+        self.by_lead
+    }
+
     pub(crate) fn change_state(&mut self, change: &StateChanged) {
+        self.by_lead &= !change.to.is_finished();
         if change.asks_to_solve() {
             // No gate has ended yet, and whoever began the run before is still the one who did.
             return;
@@ -150,6 +164,11 @@ impl AutoRetries {
     /// Whether a protected Git setting changed in the last run, so that a person has to look first.
     pub(crate) fn changed_settings(&self) -> bool {
         self.stop.changed_settings
+    }
+
+    /// Whether commits of a person were taken over and no agent has begun since.
+    pub(crate) fn by_hand(&self) -> bool {
+        self.stop.by_hand
     }
 
     /// Whether a gate already failed the checks that run now.
@@ -270,6 +289,7 @@ pub(crate) mod samples {
                 ..Stop::default()
             },
             began_last: true,
+            by_lead: false,
         }
     }
 }

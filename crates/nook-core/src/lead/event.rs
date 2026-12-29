@@ -1,8 +1,53 @@
-//! What is recorded about a task that a lead made.
+//! What is recorded about a task that a lead made, or with which it did something by itself.
 
 use serde::{Deserialize, Serialize};
 
 use super::key::LeadKey;
+use crate::cause::{Place, SmallStep};
+use crate::task::TaskId;
+use crate::text::one_line;
+
+/// The data of [`Event::LeadActed`](crate::event::Event::LeadActed). A lead took a small step for a
+/// stopped task without being asked, or looked at it and left it to the person.
+///
+/// A step is recorded together with the run that it starts, right before the change of the state. The
+/// event store refuses it if the task has another event than those that the lead has seen, or if leads
+/// have acted on the task often enough.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LeadActed {
+    /// What it did. `None` if it left the task to the person.
+    pub step: Option<SmallStep>,
+    /// Which lead, and in which call. The same call never acts twice.
+    pub by: ByLead,
+    /// Why, or what it found out for the person. An agent wrote it.
+    pub reason: String,
+    /// Why the task needed a person then, each cause as Nook described it.
+    pub causes: Vec<String>,
+    /// The last event of the task when the lead looked at it.
+    pub seen: u64,
+}
+
+impl LeadActed {
+    /// Where a person sees what the lead found out.
+    pub(crate) fn place(&self) -> Place {
+        Place::FromLead {
+            label: self.by.label.clone(),
+            text: self.reason.clone(),
+        }
+    }
+
+    /// The line that says in the conversation what it did with the task `id`. `of` is empty, or names
+    /// the project, such as ` of api`.
+    pub(crate) fn line(&self, id: TaskId, of: &str) -> String {
+        let reason = one_line(&self.reason);
+        match self.step {
+            Some(SmallStep::Retry) => format!("↻ task {id}{of} retried: {reason}"),
+            Some(SmallStep::Fix) => format!("↻ task {id}{of} sent back to the agent: {reason}"),
+            Some(SmallStep::Update) => format!("↻ task {id}{of} updated: {reason}"),
+            None => format!("left task {id}{of} to you: {reason}"),
+        }
+    }
+}
 
 /// The lead that made a task, in [`TaskCreated`](crate::event::TaskCreated). It is written together
 /// with the task, so a call that comes again finds the task that it has already made.
@@ -32,7 +77,10 @@ impl ByLead {
 
 #[cfg(test)]
 pub(crate) mod samples {
-    use super::{ByLead, LeadKey};
+    use super::{ByLead, LeadActed, LeadKey, SmallStep};
+    use crate::event::Event;
+    use crate::protocol::Response;
+    use crate::protocol::samples::sample_recorded;
 
     pub(crate) fn sample_by_lead() -> ByLead {
         ByLead {
@@ -41,6 +89,31 @@ pub(crate) mod samples {
             conversation: 2,
             call: "toolu_01A".to_owned(),
         }
+    }
+
+    /// What a lead did that has seen the event `seen`, or that it left the task to the person.
+    pub(crate) fn sample_acted(step: Option<SmallStep>, seen: u64) -> LeadActed {
+        LeadActed {
+            step,
+            by: sample_by_lead(),
+            reason: "the lint gate failed".to_owned(),
+            causes: vec!["a gate failed: exit code 1".to_owned()],
+            seen,
+        }
+    }
+
+    pub(crate) fn all() -> Vec<Response> {
+        let steps = [
+            Some(SmallStep::Retry),
+            Some(SmallStep::Fix),
+            Some(SmallStep::Update),
+            None,
+        ];
+        let acted = steps.map(|step| Event::LeadActed(Box::new(sample_acted(step, 40))));
+        (41..)
+            .zip(acted)
+            .map(|(seq, it)| sample_recorded(seq, it))
+            .collect()
     }
 }
 

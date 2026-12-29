@@ -29,7 +29,7 @@ pub use adapter::{
 pub use kind::{Kind, UnknownKind};
 pub use operation::{
     ADD_TASK, Answer, DIR, DRAFT_PLAN, Hook, LEAD_TOOLS, MCP, Message, Operation, OperationEnd,
-    READ_ISSUES, Refusal, SECRET, SUGGEST_TASKS, Said, Told,
+    READ_ISSUES, READ_STOPPED, Refusal, SECRET, SUGGEST_TASKS, Said, TAKE_STEP, Told,
 };
 pub use sandbox::Sandbox;
 pub use usage::{Limit, LimitKind, ReachedLimit, Report};

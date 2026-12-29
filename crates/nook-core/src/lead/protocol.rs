@@ -258,6 +258,46 @@ impl LeftIssue {
     }
 }
 
+/// Which stopped tasks a lead wants to read.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AskedStopped {
+    /// As in [`AskedTask`]. Without a `task`, `None` is for all that the lead has.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub project_name: Option<String>,
+    /// The one to read with its logs and its changes, or `None` for a list.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub task: Option<TaskId>,
+}
+
+/// What a lead can do by itself with a task that stopped. There is nothing here that approves, merges,
+/// drops, or answers a question for a permission, so a lead cannot ask for that.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AskedStepKind {
+    Retry,
+    Fix,
+    Update,
+    /// Leaves the task to the person, with what the lead found out.
+    Leave,
+}
+
+/// What a lead wants to do with a task that stopped.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AskedStep {
+    /// The ID of this call. The same one never acts twice.
+    pub call: String,
+    /// As in [`AskedTask`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub project_name: Option<String>,
+    pub task: TaskId,
+    pub step: AskedStepKind,
+    /// Why, for the person. An agent wrote it, which nobody has checked. This also holds for the text.
+    pub reason: String,
+    /// What the agent of the task is told, which only a fix has.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text: Option<String>,
+}
+
 /// A plan that a lead has drafted, as it stands now.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LeadPlan {

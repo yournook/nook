@@ -49,6 +49,13 @@ pub enum Place {
         /// The directory.
         path: PathBuf,
     },
+    /// What a lead found out about the task before it left it to the person. An agent wrote it.
+    FromLead {
+        /// What people call the project or the group of the lead.
+        label: String,
+        /// Its words. They can have any characters in them.
+        text: String,
+    },
 }
 
 /// Which run a cause is from. Only the [history](History) knows it, because the last run can be one

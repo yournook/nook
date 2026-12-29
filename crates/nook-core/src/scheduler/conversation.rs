@@ -61,6 +61,7 @@ impl Scheduler {
                     reason: "the user started a conversation".to_owned(),
                     runs: Runs::Conversation(retry),
                     rule: None,
+                    by_lead: None,
                 })
             })
         })

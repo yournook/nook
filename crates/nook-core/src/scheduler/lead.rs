@@ -4,8 +4,9 @@
 //! after its copies, `lead/kept.rs` lists, clears and reads conversations, and `lead/left.rs` looks
 //! after the leads of an earlier daemon, and after those whose project or group is another one or gone.
 //! `lead/add_task.rs` makes a task for a lead, `lead/plan.rs` keeps the plans that one drafts and adds
-//! them, `lead/issues.rs` does that for what one suggests from issues, and `lead/marks.rs` tells the
-//! clients that follow the projects how the leads stand. Whoever changes the record, a copy, or the plans
+//! them, `lead/issues.rs` does that for what one suggests from issues, `lead/small.rs` takes the small
+//! steps of a lead for tasks that stopped, and `lead/marks.rs` tells the clients that follow the
+//! projects how the leads stand. Whoever changes the record, a copy, or the plans
 //! of a lead holds its [`Seat::alone`]. Nothing here waits for that while it holds `running`.
 
 mod add_task;
@@ -19,6 +20,7 @@ mod left;
 mod marks;
 mod plan;
 mod run;
+mod small;
 
 pub(super) use issues::{NOT_OPEN, is_task_already};
 pub(super) use marks::Marks;
@@ -189,6 +191,7 @@ impl Scheduler {
         });
         let tasks = self.tasks_of_lead(lead, talk.number, &talk.projects, &mut said);
         said.extend(self.suggestions_that_wait(lead, talk.number, To::Person));
+        said.extend(self.acts_of_lead(lead, talk.number, &talk.projects));
         // Asked each time, because it can end by itself or by the hand of the person.
         let ran = talk.process.as_ref().filter(|_| program.is_none());
         let still_runs = ran.and_then(|ran| {

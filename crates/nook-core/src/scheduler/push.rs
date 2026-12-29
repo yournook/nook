@@ -198,7 +198,7 @@ impl Scheduler {
         id: TaskId,
         commit: String,
     ) -> Result<(), Error> {
-        match self.bring_up_to_date(project, id, AFTER_MERGE) {
+        match self.bring_up_to_date(project, id, AFTER_MERGE, |_, _, again| Ok(again)) {
             Err(Error::HeldBack { hold }) => {
                 self.note_refused_update(project, hold);
                 Ok(())

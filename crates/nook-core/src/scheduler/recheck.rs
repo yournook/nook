@@ -76,8 +76,12 @@ impl Scheduler {
                         "the user let the gates run on what the branch has now: {}",
                         found.describe()
                     );
-                    let (runs, rule) = (Runs::TakeOver(found), None);
-                    return Ok(Again { reason, runs, rule });
+                    return Ok(Again {
+                        reason,
+                        runs: Runs::TakeOver(found),
+                        rule: None,
+                        by_lead: None,
+                    });
                 }
                 let reason = if more_time.is_empty() {
                     "the user asked for a recheck".to_owned()
@@ -89,8 +93,12 @@ impl Scheduler {
                     let gates: Vec<String> = gates.collect();
                     format!("the user gave more time: {}", gates.join(", "))
                 };
-                let (runs, rule) = (Runs::Checks(more_time.clone()), None);
-                Ok(Again { reason, runs, rule })
+                Ok(Again {
+                    reason,
+                    runs: Runs::Checks(more_time.clone()),
+                    rule: None,
+                    by_lead: None,
+                })
             });
             if started.is_err() {
                 // It can be about commits that the person cannot see yet.

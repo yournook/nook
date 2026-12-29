@@ -11,7 +11,7 @@ use crate::branch::ensure_at;
 use crate::by_hand::{self, ByHand};
 use crate::commit::Comparison;
 use crate::config::{Config, LoadedConfig, load_project};
-use crate::event::{Event, Retry, StateChanged, TakenConversation, Update};
+use crate::event::{Event, LeadActed, Retry, StateChanged, TakenConversation, Update};
 use crate::hold::although;
 use crate::limit::GateLimit;
 use crate::prepared::made::LeftOut;
@@ -33,6 +33,9 @@ pub(super) struct Again {
     /// The rule about a closed pull request that lets the agent run, if no person in Nook does. It
     /// is in the same event as the run.
     pub(super) rule: Option<Box<AppliedRule>>,
+    /// What a lead did if it began the run by itself. It is recorded in the transaction of the run,
+    /// and refuses that if it is not right anymore.
+    pub(super) by_lead: Option<Box<LeadActed>>,
 }
 
 impl Again {
@@ -219,7 +222,10 @@ impl Scheduler {
         // They come with the change of the state, or not at all.
         let recorded = store.task(id)?;
         let mut found = look.map_or_else(Vec::new, |look| look.events(&recorded));
-        let Again { reason, runs, rule } = again;
+        found.extend(self.step_of_lead(project, again.by_lead.take())?);
+        let Again {
+            reason, runs, rule, ..
+        } = again;
         let change = |trigger, reason| StateChanged::new(task.state, trigger, reason);
         let task = match runs {
             Runs::Agent(retry, (starts, waits), goes_on) => {

@@ -7,6 +7,7 @@ use nook_agent::ReachedLimit;
 
 use super::{MOST, Reader, Timeline, What};
 use crate::by_hand::samples::sample_by_hand;
+use crate::cause::SmallStep;
 use crate::check::event::samples::sample_result;
 use crate::config::event::samples::sample_config;
 use crate::config::{Failure, OnFail, RetryRule};
@@ -18,6 +19,7 @@ use crate::event::{
     StartFailed, StateChanged, TakenConversation, Unused, Update, Verdict,
 };
 use crate::fix::Fault;
+use crate::lead::event::samples::sample_acted;
 use crate::limit::GateLimit;
 use crate::limit_wait::LimitStep;
 use crate::next_start::StartReason;
@@ -721,6 +723,34 @@ fn a_conflict_before_the_gates_shows_that_nook_asked_the_agent_and_what_came_of_
             "GatesPassed"
         ]
     );
+}
+
+/// Protects `docs/lead.md#small-things`.
+#[test]
+fn a_step_of_a_lead_says_so_with_its_number_and_the_next_start_does_not() {
+    let mut told = Told::checked(&[failed("test")], Trigger::CheckFailed);
+    let retries = Some(SmallStep::Retry);
+    // To leave it to the person starts nothing, and says nothing about who does.
+    for step in [retries, None, retries, None] {
+        told.take(Event::LeadActed(Box::new(sample_acted(step, told.seq))));
+        told.fire(Trigger::Retry, "the recorded reason");
+        told.run();
+        told.check(&[failed("test")], Trigger::CheckFailed);
+    }
+
+    let stopped = "Stopped: test: exit code 101";
+    let expected = [
+        stopped,
+        "Retried [Lead]: by the lead, 1 of 2: the lint gate failed",
+        stopped,
+        "Retried [User]: by you",
+        stopped,
+        "Retried [Lead]: by the lead, 2 of 2: the lint gate failed",
+        stopped,
+        "Retried [User]: by you",
+        stopped,
+    ];
+    assert_eq!(told.shown(), expected);
 }
 
 #[test]

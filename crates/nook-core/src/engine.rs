@@ -450,6 +450,12 @@ impl Engine {
             Request::SuggestLeadTasks { secret, list } => Response::LeadAnswered {
                 text: s.suggest_lead_tasks(&secret, list).await?,
             },
+            Request::ReadStoppedTasks { secret, stopped } => Response::LeadAnswered {
+                text: s.read_stopped_tasks(&secret, stopped).await?,
+            },
+            Request::TakeSmallStep { secret, step } => Response::LeadAnswered {
+                text: s.take_small_step(&secret, step).await?,
+            },
             Request::ShowLeadSuggestions { lead } => Response::LeadAnswered {
                 text: s.lead_suggestions(lead).await?,
             },

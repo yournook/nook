@@ -863,6 +863,24 @@ pub enum Request {
         #[serde(flatten)]
         list: AskedSuggestion,
     },
+    /// Asks for the tasks that stopped, or for the logs and the changes of one, if the person lets the
+    /// lead deal with small things. Only the lead sends this, as [`Request::AddLeadTask`]. It answers
+    /// [`Response::LeadAnswered`].
+    ReadStoppedTasks {
+        /// As in [`Request::HearAgent`].
+        secret: String,
+        #[serde(flatten)]
+        stopped: AskedStopped,
+    },
+    /// Takes a small step for a task that stopped, or leaves it to the person. Nook decides which step
+    /// is small. Only the lead sends this, as [`Request::ReadStoppedTasks`]. It answers
+    /// [`Response::LeadAnswered`].
+    TakeSmallStep {
+        /// As in [`Request::HearAgent`].
+        secret: String,
+        #[serde(flatten)]
+        step: AskedStep,
+    },
     /// Asks for the tasks that a lead suggests from issues and that the person can still choose, with the
     /// whole text of each issue and each prompt. It answers [`Response::LeadAnswered`].
     ShowLeadSuggestions {
@@ -922,8 +940,8 @@ impl Request {
     /// is refused at once instead of after GitHub was asked. `Attach` is for a person too,
     /// because a client that is attached can type.
     ///
-    /// `AddLeadTask`, `DraftLeadPlan`, and `SuggestLeadTasks` are the only exceptions. They have the
-    /// secret of a lead, which decides about them. To agree to a plan is for a person, as everything
+    /// `AddLeadTask`, `DraftLeadPlan`, `SuggestLeadTasks`, and `TakeSmallStep` are the only exceptions.
+    /// They have the secret of a lead, which decides about them. To agree to a plan is for a person, as everything
     /// else.
     ///
     /// `ProposeProject` is such a plan. `FindRepositories` only reads, but it is for a person
@@ -965,6 +983,8 @@ impl Request {
                 | Self::DraftLeadPlan { .. }
                 | Self::ReadLeadIssues { .. }
                 | Self::SuggestLeadTasks { .. }
+                | Self::ReadStoppedTasks { .. }
+                | Self::TakeSmallStep { .. }
         )
     }
 }

@@ -126,6 +126,50 @@
   ]
 }
 {
+  "type": "read_stopped_tasks",
+  "secret": "5ec7e7"
+}
+{
+  "type": "read_stopped_tasks",
+  "secret": "5ec7e7",
+  "project_name": "app",
+  "task": 18
+}
+{
+  "type": "take_small_step",
+  "secret": "5ec7e7",
+  "call": "toolu_01D",
+  "task": 18,
+  "step": "retry",
+  "reason": "the lint gate failed"
+}
+{
+  "type": "take_small_step",
+  "secret": "5ec7e7",
+  "call": "toolu_01D",
+  "project_name": "app",
+  "task": 18,
+  "step": "fix",
+  "reason": "the lint gate failed",
+  "text": "The line is too long."
+}
+{
+  "type": "take_small_step",
+  "secret": "5ec7e7",
+  "call": "toolu_01D",
+  "task": 18,
+  "step": "update",
+  "reason": "the lint gate failed"
+}
+{
+  "type": "take_small_step",
+  "secret": "5ec7e7",
+  "call": "toolu_01D",
+  "task": 18,
+  "step": "leave",
+  "reason": "the lint gate failed"
+}
+{
   "type": "clear_lead",
   "project": "app"
 }
@@ -943,4 +987,88 @@
   "limits": [
     "Add a table: its agent reads only its own project"
   ]
+}
+{
+  "type": "event",
+  "seq": 41,
+  "task": 7,
+  "recorded_at_ms": 1700000000041,
+  "kind": "lead_acted",
+  "data": {
+    "step": "retry",
+    "by": {
+      "project": "app-k3x9",
+      "label": "app",
+      "conversation": 2,
+      "call": "toolu_01A"
+    },
+    "reason": "the lint gate failed",
+    "causes": [
+      "a gate failed: exit code 1"
+    ],
+    "seen": 40
+  }
+}
+{
+  "type": "event",
+  "seq": 42,
+  "task": 7,
+  "recorded_at_ms": 1700000000042,
+  "kind": "lead_acted",
+  "data": {
+    "step": "fix",
+    "by": {
+      "project": "app-k3x9",
+      "label": "app",
+      "conversation": 2,
+      "call": "toolu_01A"
+    },
+    "reason": "the lint gate failed",
+    "causes": [
+      "a gate failed: exit code 1"
+    ],
+    "seen": 40
+  }
+}
+{
+  "type": "event",
+  "seq": 43,
+  "task": 7,
+  "recorded_at_ms": 1700000000043,
+  "kind": "lead_acted",
+  "data": {
+    "step": "update",
+    "by": {
+      "project": "app-k3x9",
+      "label": "app",
+      "conversation": 2,
+      "call": "toolu_01A"
+    },
+    "reason": "the lint gate failed",
+    "causes": [
+      "a gate failed: exit code 1"
+    ],
+    "seen": 40
+  }
+}
+{
+  "type": "event",
+  "seq": 44,
+  "task": 7,
+  "recorded_at_ms": 1700000000044,
+  "kind": "lead_acted",
+  "data": {
+    "step": null,
+    "by": {
+      "project": "app-k3x9",
+      "label": "app",
+      "conversation": 2,
+      "call": "toolu_01A"
+    },
+    "reason": "the lint gate failed",
+    "causes": [
+      "a gate failed: exit code 1"
+    ],
+    "seen": 40
+  }
 }

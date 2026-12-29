@@ -2,6 +2,7 @@ use std::time::{Duration, UNIX_EPOCH};
 
 use super::{AutoRetryReport, Failure, RetryRule};
 use crate::by_hand::samples::sample_by_hand;
+use crate::cause::small::SmallStep;
 use crate::check::event::samples::sample_result;
 use crate::config::OnFail;
 use crate::config::event::samples::sample_config;
@@ -9,6 +10,7 @@ use crate::event::{
     CheckOutcome, CheckResult, ConfigRecorded, Event, HeardOfRefs, RefChange, RefsChanged,
     StateChanged,
 };
+use crate::lead::event::samples::sample_acted;
 use crate::next_start::{NextStart, StartReason};
 use crate::store::fixture::{created, recorded};
 use crate::task::{Task, TaskState};
@@ -226,6 +228,44 @@ fn a_retry_that_gives_its_place_back_is_planned_again_and_does_not_count() {
     told.talk_without_a_word();
     assert_eq!(told.report().describe(), "1 of 1");
     assert_eq!(told.next(), None);
+}
+
+/// It gives way to the commits of a person like a retry of Nook, but is none of those.
+#[test]
+fn a_run_of_a_lead_is_begun_by_nook_until_it_ends_and_uses_up_no_retry() {
+    let acts = |told: &mut Told| {
+        let acted = sample_acted(Some(SmallStep::Retry), 1);
+        told.0.push(Event::LeadActed(Box::new(acted)));
+        told.fire(Trigger::Retry);
+    };
+    let mut told = Told::new(2);
+    told.fail(Some(Failure::Agent));
+    let stop = told.stop();
+    acts(&mut told);
+    assert!(told.task().is_begun_by_nook());
+    let back = StateChanged {
+        from: told.task().state,
+        ..StateChanged::back_to(stop)
+    };
+    told.0.push(Event::StateChanged(back));
+    assert!(!told.task().is_begun_by_nook());
+    assert_eq!(told.report().describe(), "0 of 2");
+
+    acts(&mut told);
+    told.fire(Trigger::PreparationSucceeded);
+    assert!(told.task().is_begun_by_nook());
+    told.end(Trigger::AgentFailed, Some(Failure::Agent));
+    assert!(!told.task().is_begun_by_nook());
+    assert_eq!(told.report().describe(), "0 of 2");
+    told.fire(Trigger::Retry);
+    assert!(!told.task().is_begun_by_nook(), "a person began this one");
+    told.fail(Some(Failure::Agent));
+
+    // One that leaves the task to the person begins nothing.
+    let left = sample_acted(None, 1);
+    told.0.push(Event::LeadActed(Box::new(left)));
+    told.fire(Trigger::Retry);
+    assert!(!told.task().is_begun_by_nook());
 }
 
 #[test]

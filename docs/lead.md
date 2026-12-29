@@ -7,7 +7,7 @@ $ nook lead
 $ nook lead --group shop
 ```
 
-It shows the terminal of the lead, like [a conversation about a task](terminal-ui/talking.md). It takes no slot from the tasks. Ask it for a task, and it [makes one](#making-a-task). Ask it for something that needs several, and it [drafts a plan](#a-plan-of-several-tasks). Ask it which issues to work on, and it [suggests tasks from them](#tasks-from-issues). In the terminal UI, press `i` in the list of projects, or `i` and then `p` or `g` on the board: [Talking with the lead](terminal-ui/lead.md).
+It shows the terminal of the lead, like [a conversation about a task](terminal-ui/talking.md). It takes no slot from the tasks. Ask it for a task, and it [makes one](#making-a-task). Ask it for something that needs several, and it [drafts a plan](#a-plan-of-several-tasks). Ask it which issues to work on, and it [suggests tasks from them](#tasks-from-issues). If you let it, it also [deals with small things](#small-things) for which tasks stop. In the terminal UI, press `i` in the list of projects, or `i` and then `p` or `g` on the board: [Talking with the lead](terminal-ui/lead.md).
 
 | Command | What it does |
 | --- | --- |
@@ -110,6 +110,43 @@ Being a member of the organization is not enough: Nook asks GitHub for the right
 - **A later list takes the place of an earlier one for the same project.** The numbers go on, so an old number never means a new task. If the conversation is over, its lists are gone: ask again.
 
 The lead can suggest only while it answers a message of yours, and a list counts as one of the [10 tasks](#making-a-task) that it can make for one message. Nook reads the oldest 500 open issues, and tells the lead if there are more. An issue of more than about 48 KiB is not given to the lead, which is told to say so. The lead of a group suggests a list for each project, and you can choose from several lists with one message. This was not tried with the real programs yet.
+
+## Small things
+
+A task that stopped waits for you, and often what it needs is small: the network was away, or a gate found a line that is too long. The lead can deal with that by itself. **This is off until you turn it on for the lead of that project or group.** Nothing in a repository can turn it on, and neither can the lead. While it is on, ask the lead, for example "deal with what has stopped".
+
+The lead reads why the task stopped, the end of its logs, and its changes. Then it takes the step that Nook offers for that, or leaves the task to you. **Nook decides what is small, and not the lead:**
+
+| Why the task stopped | What the lead may do |
+| --- | --- |
+| The worktree could not be prepared, the agent ended with an error, or the daemon stopped | Start the agent again, like `nook task retry`, with everything that you have asked it for |
+| A gate did not pass | Send the agent back to it, like `nook task fix`, with what the lead found out |
+| A task that this one started from has other changes now | Bring them in and run the gates again, like `nook task update` |
+
+**Everything else is for you.** That is so for each task that is to be reviewed, for example because of a protected file, a removed test, or a high risk, for one that you stopped or rejected, for one that ran out of time or reached a limit, for one whose gates could not run, for one whose pull request needs something, and for the question of an agent. If a task has several causes, all of them have to be small, and the same step has to help.
+
+The lead also gets no step in these cases:
+
+- You made commits on the branch of the task. If you make some while a step of the lead still waits for a slot, the step gives way to them.
+- The task is a conversation with you, or you talked with its agent last.
+- The task changed a setting of Git, or Nook could not find out whether it did, or a process of its last run may still be there.
+- Nook has [stopped the automatic retries](terminal-ui/stopped-retries.md) of the project.
+- A gate did not pass or a run failed, but Nook already knows something that you have to look at in any case: a changed protected file, a high risk, a note of the agent, or a change to another branch or repository.
+
+**The lead can never approve, reject, merge, or drop a task, or answer a permission.** Nook has no way for it to ask for that.
+
+- **The lead acts at most twice on one task,** over the whole life of the task. A retry, a restart of the daemon, and `nook lead clear` do not change that number, and the lead of the project and that of its group count together. What you do yourself does not count.
+- **It can act only on the task as it has read it.** If you did something with the task meanwhile, or if it went on, nothing happens, and the lead has to read it again.
+- **If you turn it off, the lead takes no step anymore,** also if it is in the middle of an answer. A task that it has started goes on.
+- **No step is taken twice** if the daemon is killed or the connection breaks while the lead asks for it. A step is recorded together with the run that it starts, or not at all.
+
+You see what it did, with its reason:
+
+- `nook lead` and `nook lead status` have a line for each thing that it did in this conversation, such as `↻ task 18 sent back to the agent: the lint gate failed`, or `left task 19 to you: the test needs a password`.
+- [The history of the task](task-history.md) says `↻ retried  by the lead, 1 of 2: the network was away`.
+- **What it found out about a task that it leaves to you** stands with the reasons of the task, in `nook status 19` and in its details in the terminal UI, until the task goes on or needs you for something else, such as another job that failed on GitHub. The lead wrote it and can be wrong.
+
+What a log, a change, or another agent says can try to steer the lead. Nook gives it that as data, between marks that nobody who wrote it can know. It can still be led to a wrong step, but only to one that Nook offers. [The security model](security-model.md#what-nook-does-not-protect-against) says what is left. The lead gets at most the last 8 KiB of a log, 24 KiB of all logs, and the first 16 KiB of the changes. This was not tried with the real programs yet.
 
 ## The lead of a group
 

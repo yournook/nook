@@ -6,9 +6,9 @@ use crate::operation::{Message, Said};
 use crate::protocol::samples::Samples;
 use crate::protocol::samples::issue::sample_issue;
 use crate::protocol::{
-    AddedTask, AskedIssues, AskedPlan, AskedSuggestion, AskedTask, ClearedLead, Lead, LeadChange,
-    LeadCopy, LeadEnd, LeadKey, LeadPlan, LeadState, LeadStatus, LeadTask, LeftIssue, PlanState,
-    Request, Response, SuggestedTask,
+    AddedTask, AskedIssues, AskedPlan, AskedStep, AskedStepKind, AskedStopped, AskedSuggestion,
+    AskedTask, ClearedLead, Lead, LeadChange, LeadCopy, LeadEnd, LeadKey, LeadPlan, LeadState,
+    LeadStatus, LeadTask, LeftIssue, PlanState, Request, Response, SuggestedTask,
 };
 use crate::queue::Priority;
 use crate::reach::Reached;
@@ -103,6 +103,39 @@ fn suggests_tasks(project: Option<&str>) -> Request {
             }],
         },
     }
+}
+
+fn reads_stopped(project: Option<&str>, task: Option<u64>) -> Request {
+    Request::ReadStoppedTasks {
+        secret: "5ec7e7".to_owned(),
+        stopped: AskedStopped {
+            project_name: project.map(str::to_owned),
+            task: task.map(|id| TaskId::new(id).unwrap()),
+        },
+    }
+}
+
+/// Each step, and a task that is left to the person.
+fn takes_steps() -> impl Iterator<Item = Request> {
+    let steps = [
+        (AskedStepKind::Retry, None),
+        (AskedStepKind::Fix, Some("The line is too long.")),
+        (AskedStepKind::Update, None),
+        (AskedStepKind::Leave, None),
+    ];
+    steps
+        .into_iter()
+        .map(|(step, text)| Request::TakeSmallStep {
+            secret: "5ec7e7".to_owned(),
+            step: AskedStep {
+                call: "toolu_01D".to_owned(),
+                project_name: text.map(|_| "app".to_owned()),
+                task: TaskId::new(18).unwrap(),
+                step,
+                reason: "the lint gate failed".to_owned(),
+                text: text.map(str::to_owned),
+            },
+        })
 }
 
 /// A plan in each state.
@@ -251,7 +284,7 @@ pub(crate) fn all() -> Samples {
             text: "The list is kept.".to_owned(),
         },
     ];
-    responses.extend(plans());
+    responses.extend(plans().chain(crate::lead::event::samples::all()));
     Samples {
         requests: requests(),
         responses,
@@ -288,7 +321,10 @@ fn requests() -> Vec<Request> {
         reads_issues(Some("app"), Some(52)),
         suggests_tasks(None),
         suggests_tasks(Some("app")),
+        reads_stopped(None, None),
+        reads_stopped(Some("app"), Some(18)),
     ];
+    requests.extend(takes_steps());
     for lead in [project(), group()] {
         requests.extend([
             Request::ClearLead { lead: lead.clone() },

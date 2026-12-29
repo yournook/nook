@@ -223,6 +223,7 @@ impl Task {
             Event::BranchLeft(_) => self.by_hand = None,
             Event::CommitsFound(found) => self.find_commits(found),
             Event::CommitsTaken(_) => self.retries.note_commits_taken(),
+            Event::LeadActed(acted) if acted.step.is_some() => self.retries.note_lead(),
             Event::TaskCreated(_)
             | Event::DiffSummaryRecorded(_)
             | Event::ProcessGroupStarted(_)
@@ -245,7 +246,8 @@ impl Task {
             | Event::ConversationLeft(_)
             | Event::UpdatePrepared(_)
             | Event::PromptAdded(_)
-            | Event::RetriesAllowed(_) => {}
+            | Event::RetriesAllowed(_)
+            | Event::LeadActed(_) => {}
         }
     }
 

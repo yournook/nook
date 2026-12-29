@@ -16,6 +16,7 @@ use std::time::SystemTime;
 
 use serde::{Deserialize, Serialize};
 
+use crate::cause::small::STEPS_PER_TASK;
 use crate::config::OnFail;
 use crate::event::{
     CheckOutcome, CheckResult, Event, RecordedEvent, StateChanged, Unused, Verdict, unix_millis,
@@ -128,6 +129,8 @@ pub enum By {
     User,
     /// Nook, by itself.
     Nook,
+    /// The lead of a project or a group, by itself.
+    Lead,
     /// Who wrote a comment on its closed pull request.
     Comment,
 }
@@ -237,6 +240,8 @@ pub(crate) struct Reader {
     has_first: bool,
     /// The comment because of which the last run started.
     comment: Option<String>,
+    /// What there is to say of the lead that starts the next run, if one does.
+    by_lead: Option<String>,
 }
 
 impl Reader {
@@ -255,6 +260,7 @@ impl Reader {
             anew_because: None,
             has_first: false,
             comment: None,
+            by_lead: None,
         }
     }
 
@@ -315,6 +321,12 @@ impl Reader {
                     (What::NoStart, Some(By::Nook), Some(failed.detail.clone())),
                 );
             }
+            // The change that starts the run comes right after it.
+            Event::LeadActed(acted) if acted.step.is_some() => {
+                let number = self.history.steps_of_leads;
+                let says = format!("by the lead, {number} of {STEPS_PER_TASK}");
+                self.by_lead = Some(format!("{says}: {}", acted.reason));
+            }
             Event::ResumeDeclined(_) => self.add(at, by_you(What::NoResume, None)),
             // What is left of the conflict is recorded before the commit.
             Event::CommitRecorded(_) if self.history.solves() => self.add(at, came_of_it(after)),
@@ -366,6 +378,8 @@ impl Reader {
             | Event::NotDropped(_)
             | Event::BranchLeft(_)
             | Event::CommitsFound(_)
+            // What a lead found out is with the reasons of the task.
+            | Event::LeadActed(_)
             // It is about the retries of the whole project.
             | Event::RetriesAllowed(_) => {}
         }
@@ -418,7 +432,11 @@ impl Reader {
         let (is_update, taken) = (mem::take(&mut self.is_update), self.taken.take());
         if change.starts_run() {
             self.begin_run(change);
-            self.add_start(at, began(change, after, is_update, taken));
+            let mut said = began(change, after, is_update, taken);
+            if let Some(says) = self.by_lead.take() {
+                said = (said.0, Some(By::Lead), Some(says));
+            }
+            self.add_start(at, said);
         } else if let Some(said) = self.came_to(waited, after, change) {
             self.add(at, said);
         }
@@ -788,6 +806,14 @@ pub(crate) mod samples {
                     what: What::GatesPassed,
                     by: None,
                     reason: None,
+                    told: None,
+                },
+                Entry {
+                    at: at(180),
+                    run: 3,
+                    what: What::Updated,
+                    by: Some(By::Lead),
+                    reason: Some("by the lead, 1 of 2: task 6 changed".to_owned()),
                     told: None,
                 },
             ],

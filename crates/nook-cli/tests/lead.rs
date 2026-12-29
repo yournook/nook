@@ -8,6 +8,9 @@ use std::path::PathBuf;
 use std::process::Command;
 
 use common::{LONG, StopDaemon, fail, is_alive, pid_in_lock, succeed};
+use nook_core::paths::NookDir;
+use nook_core::project::lead_may::{self, LeadMay};
+use nook_core::protocol::LeadKey;
 use nook_test_support::{
     CountedIssue, FakeGitHub, TempHome, Terminal, TerminalOptions, TestRepo, wait_until,
     wait_until_exists, write_executable,
@@ -21,7 +24,8 @@ const DOCUMENT: &str = include_str!("../../../docs/status-json/lead.md");
 /// which commit Nook has told it, does what follows `run `, asks its MCP server for a task with the
 /// title after `task `, and answers. After `task for `, there is the name of the project first. After
 /// `plan ` or `plan for ` and a project, there is the name of a file in the home directory with the
-/// plan that it drafts. After `suggest `, there is the issue from which it suggests a task.
+/// plan that it drafts. After `suggest `, there is the issue from which it suggests a task. After
+/// `small `, there is the step that it takes, the number of the stopped task, and the reason.
 const AGENT: &str = r#"use strict;
 use warnings;
 use IPC::Open2;
@@ -115,6 +119,10 @@ while (my $line = <STDIN>) {
             done_when => 'A test shows it.', reason => 'Nothing blocks it.',
         );
         call_tool('suggest_tasks', tasks => [\%task], left_out => []);
+    } elsif ($line =~ /^small (\w+) (\d+) (.*)/) {
+        my %text = $1 eq 'fix' ? (text => "Look at $3.") : ();
+        call_tool('read_stopped_tasks', task => $2 + 0);
+        call_tool('take_small_step', task => $2 + 0, step => $1, reason => $3, %text);
     }
     hook('Stop', stop_hook_active => JSON::PP::false, last_assistant_message => 'done');
     print "answer to <$line>\n";
@@ -275,6 +283,59 @@ fn a_change_of_the_lead_is_taken_away_kept_and_shown() {
     let copies = fixture.home.nook_dir().join("leads/projects/app/copies");
     let copy = copies.join("app");
     assert!(copy.join("nook.toml").exists() && !copy.join("stray").exists());
+    fixture.assert_untouched();
+}
+
+/// It sends one back to a failed gate and then leaves it to the person. Protects
+/// `docs/lead.md#small-things`.
+#[test]
+fn a_lead_deals_with_a_stopped_task_only_if_the_person_lets_it_and_says_what_it_did() {
+    let fixture = Fixture::new();
+    let _stop = StopDaemon(&fixture.home);
+    let toml = fs::read_to_string(fixture.repo.path().join("nook.toml")).expect("it is there");
+    let toml = toml
+        + "[[agent]]\nname = \"fake\"\ncommand = \"/bin/sh\"\n\
+           args = [\"-c\", \"echo x >> code\", \"{prompt}\"]\n\
+           [[gate]]\nname = \"lint\"\ncommand = \"false\"\n";
+    fixture.repo.write_nook_toml(&toml).commit("a gate");
+    fixture.refused(&["run", "Add code.", "--agent", "fake", "--wait"]);
+    let state = || {
+        let task = fixture.nook(&["status", "1", "--json"]);
+        let task: Value = serde_json::from_str(&task).expect("the output is JSON");
+        task["task"]["state"].clone()
+    };
+    assert_eq!(state(), "failed");
+
+    let terminal = fixture.talk("is new");
+    asks(&terminal, "small fix 1 the first line");
+    terminal.wait_for_text(LONG, "the person has not let you deal with small things");
+    let may = LeadMay {
+        small_things: true,
+        ..LeadMay::default()
+    };
+    let lead = LeadKey::Project("app".parse().expect("it is a name"));
+    lead_may::set(&NookDir::new(fixture.home.nook_dir()), &lead, may).expect("it is set");
+    asks(&terminal, "small fix 1 the second line");
+    let back = "↻ task 1 sent back to the agent: the second line";
+    terminal.wait_for_text(LONG, back);
+    wait_until(LONG, || {
+        let state = state();
+        (state == "failed").then_some(()).ok_or(state)
+    });
+    asks(&terminal, "small leave 1 it needs a password");
+    let left = "left task 1 to you: it needs a password";
+    terminal.wait_for_text(LONG, left);
+    leaves(terminal);
+
+    let status = fixture.nook(&["lead", "status"]);
+    assert!(status.contains(back) && status.contains(left), "{status}");
+    let history = fixture.nook(&["task", "history", "1"]);
+    let entry = history.lines().find(|line| line.contains("↻ fixing"));
+    let entry = entry.expect("it is in the history");
+    let says = " by the lead, 1 of 2: the second line";
+    assert!(entry.ends_with(says), "{history}");
+    let task = fixture.nook(&["status", "1"]);
+    assert!(task.contains("it needs a password"), "{task}");
     fixture.assert_untouched();
 }
 

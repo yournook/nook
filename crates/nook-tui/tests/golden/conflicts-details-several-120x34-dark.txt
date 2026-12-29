@@ -6,26 +6,26 @@
 ▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ conflicts ─────────────────────────────────────────────────╮┃… │
     ┃│ asked                                      │ │ conflicts with main                                         │┃  │
     ┃│   Rework the settings page          claude │ │   src/api.rs                                                │┃──╯
-    ┃│ conflicts                                  │ │ Nothing to do now. The conflict comes once main is taken    │┃
-    ┃│ ▸ main and 2 tasks                  3m ago │ │ in: before the gates if Nook does that, or else with the    │┃ ─╮
-    ┃│ logs                                       │ │ pull request.                                               │┃… │
+    ┃│ conflicts                                  │ │ Nothing to do now. If Nook takes main in before the gates,  │┃
+    ┃│ ▸ main and 2 tasks                  3m ago │ │ the conflict comes then, and Nook can ask the agent once to │┃ ─╮
+    ┃│ logs                                       │ │ solve it. Otherwise it comes with the pull request.         │┃… │
     ┃│   setup                                    │ │                                                             │┃  │
     ┃│   agent                                    │ │ conflicts with 12 · Delete accounts never confirmed (needs  │┃──╯
     ┃│                                            │ │ review)                                                     │┃
     ┃│                                            │ │   src/config.rs                                             │┃
     ┃│                                            │ │   src/config/tests.rs                                       │┃
     ┃│                                            │ │   and 12 more                                               │┃
-    ┃│                                            │ │ Nothing to do now. The one that is merged later takes in    │┃
-    ┃│                                            │ │ main and gets the conflict then.                            │┃
+    ┃│                                            │ │ Nothing to do now. The one that is merged later gets the    │┃
+    ┃│                                            │ │ conflict with main then. Before its gates, Nook can ask its │┃
+    ┃│                                            │ │ agent once to solve that. Later, a fix does it.             │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │ conflicts with 20 · Sort the search results by newest first │┃
     ┃│                                            │ │ (working)                                                   │┃
     ┃│                                            │ │   src/settings.rs                                           │┃
-    ┃│                                            │ │ Nothing to do now. The one that is merged later takes in    │┃
-    ┃│                                            │ │ main and gets the conflict then.                            │┃
-    ┃│                                            │ │                                                             │┃
-    ┃│                                            │ │ not known if there are more: task 11: a file needs a filter │┃───╮
-    ┃╰────────────────────────────────────────────╯ ╰─────────────────────────────────────────────────────────────╯┃   │
+    ┃│                                            │ │ Nothing to do now. The one that is merged later gets the    │┃
+    ┃│                                            │ │ conflict with main then. Before its gates, Nook can ask its │┃
+    ┃│                                            │ │ agent once to solve that. Later, a fix does it.             │┃───╮
+    ┃╰────────────────────────────────────────────╯ ╰──────────────────────────────────────────────── 1-13 of 15 ─╯┃   │
     ┃  s Stop                                                                                                      ┃   │
     ┃                                                                                                              ┃t  │
     ┃  space keys   q close   tab next   o task                             j k move  ctrl+d ctrl+u scroll  / find ┃   │
@@ -265,7 +265,11 @@
 26:115-115 blue
 26:116-119 #435375 on #1c1c2b
 27:4-50 blue
-27:52-114 line
+27:52-100 line
+27:102-105 dim
+27:107-108 dim
+27:110-111 dim
+27:113-114 line
 27:115-115 blue
 27:116-118 on #1c1c2b
 27:119-119 #435375 on #1c1c2b

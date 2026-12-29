@@ -1068,7 +1068,7 @@ impl Told {
             ..Cause::default()
         };
         let supervisor = Supervisor::new();
-        let gone = (reason, cause);
+        let gone = (Trigger::ConversationGone, reason, cause);
         let left = leave(&supervisor, store, &run, gone, changed_refs, cancel);
         let left = timeout(DEADLINE, left).await.expect("it ends");
 

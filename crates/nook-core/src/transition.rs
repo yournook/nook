@@ -151,6 +151,12 @@ pub enum Trigger {
     /// task, or to resume it again without the variable. If Nook itself let the agent go on, it
     /// starts a new conversation in the same run instead, without this trigger.
     ConversationGone,
+    /// The base branch conflicts with what the agent has just made. Before the gates, Nook asks that
+    /// agent once to solve it, in its conversation and in the slot that the task has.
+    ConflictToSolve,
+    /// The agent that was asked for that failed or did not begin, but everything that there is is
+    /// committed. So the gates run on that, and whether the conflict is solved is read from the commits.
+    SolvingFailed,
 }
 
 impl Trigger {
@@ -175,11 +181,11 @@ fn next(from: Option<TaskState>, trigger: Trigger) -> Result<TaskState, Error> {
     use Trigger::{
         AgentFailed, AgentSucceeded, AgentTimedOut, Approve, AutoRetry, AutoRetryAtLimit, Cancel,
         ChangesConflict, CheckFailed, CheckNotStarted, ChecksPassed, ChecksRestarted, Clean,
-        CommitFailed, ConditionMet, ConditionMetAtLimit, ConversationGone, DaemonCrashed,
-        DependenciesMet, DependencyOpen, Drop, Fix, FixAtLimit, Interrupted, Merge, NothingChanged,
-        NothingFixed, PreparationFailed, PreparationSucceeded, Recheck, Reject, ResourcesLow,
-        Resume, ResumeAtLimit, Retry, RetryAtLimit, Run, RunAtLimit, RunWaiting, SettingsChanged,
-        SignalsFound, SlotFreed, Talk, Update,
+        CommitFailed, ConditionMet, ConditionMetAtLimit, ConflictToSolve, ConversationGone,
+        DaemonCrashed, DependenciesMet, DependencyOpen, Drop, Fix, FixAtLimit, Interrupted, Merge,
+        NothingChanged, NothingFixed, PreparationFailed, PreparationSucceeded, Recheck, Reject,
+        ResourcesLow, Resume, ResumeAtLimit, Retry, RetryAtLimit, Run, RunAtLimit, RunWaiting,
+        SettingsChanged, SignalsFound, SlotFreed, SolvingFailed, Talk, Update,
     };
 
     let accepted = match from {
@@ -207,6 +213,7 @@ fn next(from: Option<TaskState>, trigger: Trigger) -> Result<TaskState, Error> {
                 | DaemonCrashed
                 | NothingChanged
                 | NothingFixed
+                | SolvingFailed
                 | ConversationGone
         ),
         Some(Verifying) => matches!(
@@ -220,6 +227,7 @@ fn next(from: Option<TaskState>, trigger: Trigger) -> Result<TaskState, Error> {
                 | Interrupted
                 | DaemonCrashed
                 | ChecksRestarted
+                | ConflictToSolve
         ),
         Some(NeedsReview) => matches!(
             trigger,
@@ -295,8 +303,8 @@ fn next(from: Option<TaskState>, trigger: Trigger) -> Result<TaskState, Error> {
         RunWaiting | DependencyOpen | ChangesConflict => Waiting,
         RunAtLimit | RetryAtLimit | FixAtLimit | DependenciesMet | AutoRetryAtLimit
         | ResumeAtLimit | ConditionMetAtLimit | ResourcesLow => Queued,
-        PreparationSucceeded | Talk => Running,
-        AgentSucceeded | Recheck | Update | ChecksRestarted => Verifying,
+        PreparationSucceeded | Talk | ConflictToSolve => Running,
+        AgentSucceeded | SolvingFailed | Recheck | Update | ChecksRestarted => Verifying,
         ChecksPassed | Approve | NothingChanged => Passed,
         SignalsFound => NeedsReview,
         CheckFailed | Reject | NothingFixed | ConversationGone => Failed,

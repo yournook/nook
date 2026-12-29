@@ -51,7 +51,19 @@ pub(crate) fn opening(task: &Task, logs: &Path, events: &[RecordedEvent]) -> Opt
     let parts = requests.parts().into_iter();
     let mut asked: Vec<_> = parts.map(|(name, text)| (name, text.to_owned())).collect();
     // Nook wrote most of a fix, so it is no request.
-    let last = { details.agent_runs.iter().rev() }.find(|run| run.prompt.is_some());
+    // To solve a conflict before the gates is only the last step of the run that had it, so it does not
+    // hide what that one was to fix.
+    let of_a_conflict = |prompt: &str| {
+        events.iter().any(|recorded| match &recorded.event {
+            Event::StateChanged(change) if change.asks_to_solve() => {
+                let asked = change.retry.as_ref().and_then(|it| it.prompt.as_deref());
+                asked == Some(prompt)
+            }
+            _ => false,
+        })
+    };
+    let last = { details.agent_runs.iter().rev() }
+        .find(|run| run.prompt.as_deref().is_some_and(|it| !of_a_conflict(it)));
     if let Some(fix) = last.filter(|run| !run.fix.is_empty()) {
         let prompt = fix.prompt.as_deref().unwrap_or_default();
         // It has the same requests in it. What the user added to it is at its end.

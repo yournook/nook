@@ -56,13 +56,14 @@ fn describe_one(with: &ConflictWith, fix: &str) -> String {
     }
     lines.push(match with.comes {
         Comes::AfterAMerge => format!(
-            "Nothing to do now. The one that is merged later takes in {base} and gets the \
-             conflict then."
+            "Nothing to do now. The one that is merged later gets the conflict with {base} then. \
+             Before its gates, Nook can ask its agent once to solve that. Later, a fix does it."
         ),
         Comes::AfterTheAgent => format!(
-            "Nothing to do now. The conflict comes once {base} is taken in: before the gates if \
-             Nook does that, or else with the pull request."
+            "Nothing to do now. If Nook takes {base} in before the gates, the conflict comes then, \
+             and Nook can ask the agent once to solve it. Otherwise it comes with the pull request."
         ),
+        Comes::BeingSolved => "Nothing to do now. The agent of this task solves it.".to_owned(),
         Comes::AfterAnotherRun => format!(
             "Nothing takes in {base} now. The conflict comes after the next run of the agent or \
              with the pull request, and a fix can solve it then."

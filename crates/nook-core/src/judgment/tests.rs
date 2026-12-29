@@ -67,6 +67,7 @@ pub(super) fn facts<T>(changes: &DiffSummary, find: impl FnOnce(&Facts<'_>) -> T
         others_changed: &[],
         started_from: &[],
         base_conflict: None,
+        asked_to_solve: false,
     })
 }
 

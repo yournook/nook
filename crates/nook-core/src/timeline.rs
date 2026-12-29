@@ -89,6 +89,10 @@ pub enum What {
     WentOn,
     /// The agent is to fix what is wrong.
     Fixing,
+    /// The agent solved the conflict with the base branch that Nook asked it about before the gates.
+    Solved,
+    /// It did not, so a person has to.
+    NotSolved,
     /// The user talks to the agent.
     Talked,
     /// The checks alone run again.
@@ -144,8 +148,8 @@ impl What {
             | Self::Updated
             | Self::BeganAnew => '↻',
             Self::AsBefore => '=',
-            Self::ToReview => '!',
-            Self::GatesPassed | Self::Approved | Self::Merged | Self::Cleaned => '✓',
+            Self::ToReview | Self::NotSolved => '!',
+            Self::Solved | Self::GatesPassed | Self::Approved | Self::Merged | Self::Cleaned => '✓',
         }
     }
 
@@ -159,6 +163,8 @@ impl What {
             Self::Retried => "retried",
             Self::WentOn => "went on",
             Self::Fixing => "fixing",
+            Self::Solved => "solved",
+            Self::NotSolved => "not solved",
             Self::Talked => "talked",
             Self::Rechecked => "rechecked",
             Self::Updated => "updated",
@@ -310,6 +316,8 @@ impl Reader {
                 );
             }
             Event::ResumeDeclined(_) => self.add(at, by_you(What::NoResume, None)),
+            // What is left of the conflict is recorded before the commit.
+            Event::CommitRecorded(_) if self.history.solves() => self.add(at, came_of_it(after)),
             // None of these stops or starts a task. The change of the state after it says what came
             // of it, and `nook status` shows the rest.
             Event::TaskCreated(_)
@@ -624,6 +632,9 @@ fn began(change: &StateChanged, after: &Task, is_update: bool, taken: Option<Str
         }
         return (What::Retried, Some(By::Nook), Some(reason));
     }
+    if change.asks_to_solve() {
+        return (What::Fixing, Some(By::Nook), recorded);
+    }
     let goes_on = if change.resumes {
         What::WentOn
     } else {
@@ -657,6 +668,19 @@ fn began(change: &StateChanged, after: &Task, is_update: bool, taken: Option<Str
     match joined(faults.map(ToString::to_string)) {
         None => by_you(goes_on, None),
         faults => by_you(What::Fixing, faults),
+    }
+}
+
+/// What came of it that Nook asked the agent of `task`, whose commit is recorded, to solve a conflict
+/// with the base branch.
+fn came_of_it(task: &Task) -> Said {
+    match task.base_conflict() {
+        None => (What::Solved, None, None),
+        Some(conflict) => {
+            // Until the gates end, the reason of the task is how its agent did.
+            let reason = format!("{}: {}", task.reason, conflict.describe());
+            (What::NotSolved, None, Some(reason))
+        }
     }
 }
 

@@ -18,6 +18,6 @@ Each item of `with`:
 | `task` | object or null | The other task, or null if the conflict is with the base branch. |
 | `files` | array | The paths of the first ten files in conflict, relative to the root of the repository. They can have control characters in them. |
 | `more_files` | number | How many more there are. |
-| `comes` | string | When somebody has to solve it. `after_a_merge`: once one of the two tasks is merged, for the other one. `after_the_agent`: once the base branch is taken in, before the gates or with the pull request. `after_another_run`: after the next run of the agent or with the pull request. `now`: the gates or GitHub have found it, and `nook task fix` lets the agent solve it. |
+| `comes` | string | When somebody has to solve it. `after_a_merge`: once one of the two tasks is merged, for the other one. `after_the_agent`: once the base branch is taken in, before the gates or with the pull request. `being_solved`: the agent of this task solves it now, because Nook [asked it to](../task-model.md#a-conflict-with-the-base-branch). `after_another_run`: after the next run of the agent or with the pull request. `now`: the gates or GitHub have found it, and `nook task fix` lets the agent solve it. |
 
 `task` has the `id`, the `title`, and the `state` of the other task as it is now, and in `pull_request` the number of its pull request, or null if it has none. The title can have control characters in it.

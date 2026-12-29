@@ -265,6 +265,12 @@ impl EventStore {
         })
     }
 
+    /// Who stopped the current run of the task `id` first since this daemon runs, also if that could
+    /// not be [kept](Self::keep_stop).
+    pub(crate) fn stopped_here(&self, id: TaskId) -> Option<StopOf> {
+        Known::of(&lock(&self.folded), id).by
+    }
+
     /// Makes `change` to what is kept about each active task that `is_it` holds for. A task that
     /// has ended meanwhile is left out, so that nothing is there for its next run. Returns whether
     /// there was one.

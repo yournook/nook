@@ -35,8 +35,23 @@ use crate::task::{TaskId, TaskState};
 use crate::task_dir::{self, Whose};
 use crate::task_log::Step;
 
+/// Nobody says in time what runs of `groups`, which may all still run then.
+pub(in crate::recovery) fn nobody_says(mut groups: Vec<&mut super::Group>) {
+    let silent = |group: &&mut super::Group| Members {
+        processes: vec![LeftProcess {
+            pid: group.orphan.id(),
+            command: String::new(),
+            started: None,
+        }],
+        is_unsaid: true,
+        ..Members::default()
+    };
+    let answers = groups.iter().map(silent).collect();
+    assert!(groups.is_empty() || !take(&mut groups, Ok(answers)));
+}
+
 /// A process that leads its own group, and ends with the test.
-struct Group {
+pub(in crate::recovery) struct Group {
     /// The IDs of the groups that it can have.
     ids: Vec<u32>,
     /// The process that stays.
@@ -55,12 +70,12 @@ impl Drop for Group {
 
 impl Group {
     /// Returns once the process works in `dir`.
-    fn in_dir(dir: &Path) -> Self {
+    pub(in crate::recovery) fn in_dir(dir: &Path) -> Self {
         Self::of("", dir)
     }
 
     /// The group whose leader does what `first` says. Whoever comes through that stays.
-    fn of(first: &str, dir: &Path) -> Self {
+    pub(in crate::recovery) fn of(first: &str, dir: &Path) -> Self {
         let test = std::process::id();
         let script = format!("{first} syswrite STDOUT, qq($$\\n); sleep 1 while kill 0, {test}");
         let mut command = Command::new("perl");
@@ -153,19 +168,23 @@ impl Group {
         (group, mark)
     }
 
-    fn runs(&self) -> bool {
+    pub(in crate::recovery) fn runs(&self) -> bool {
         { self.ids.iter() }.any(|id| !live_processes_in_group(*id).is_empty())
     }
 
     /// What is recorded of a step that is this group.
-    async fn recorded(&self, boot: &str) -> ProcessGroupStarted {
+    pub(in crate::recovery) async fn recorded(&self, boot: &str) -> ProcessGroupStarted {
         let leader_started = group::started(self.ids[0]).await;
         assert!(leader_started.is_some());
         self.started(boot, leader_started)
     }
 
     /// The same if its leader had `started` at another time than it did.
-    fn started(&self, boot: &str, started: Option<String>) -> ProcessGroupStarted {
+    pub(in crate::recovery) fn started(
+        &self,
+        boot: &str,
+        started: Option<String>,
+    ) -> ProcessGroupStarted {
         let leader = Leader {
             pgid: self.ids[0],
             started,
@@ -184,22 +203,22 @@ fn long_ago() -> String {
 }
 
 /// The registered project `app` with a task that has a worktree.
-struct App {
-    home: TempHome,
-    nook: NookDir,
-    store: EventStore,
-    id: TaskId,
+pub(in crate::recovery) struct App {
+    pub(in crate::recovery) home: TempHome,
+    pub(in crate::recovery) nook: NookDir,
+    pub(in crate::recovery) store: EventStore,
+    pub(in crate::recovery) id: TaskId,
 }
 
 impl App {
     /// Its task is over.
-    fn new() -> Self {
+    pub(in crate::recovery) fn new() -> Self {
         let mut app = Self::preparing();
         app.goes(Preparing, Errored);
         app
     }
 
-    fn preparing() -> Self {
+    pub(in crate::recovery) fn preparing() -> Self {
         let home = TempHome::new();
         let nook = NookDir::new(home.nook_dir());
         let repo = TestRepo::init(home.path().join("repo"));
@@ -217,11 +236,11 @@ impl App {
         }
     }
 
-    fn state(&self) -> TaskState {
+    pub(in crate::recovery) fn state(&self) -> TaskState {
         self.store.task(self.id).unwrap().state
     }
 
-    fn worktree(&self) -> PathBuf {
+    pub(in crate::recovery) fn worktree(&self) -> PathBuf {
         self.home.path().join("worktree")
     }
 
@@ -234,7 +253,7 @@ impl App {
         ]
     }
 
-    fn goes(&mut self, from: TaskState, to: TaskState) {
+    pub(in crate::recovery) fn goes(&mut self, from: TaskState, to: TaskState) {
         let change = change(from, to, "test");
         self.store.change_state(self.id, change).unwrap();
     }
@@ -255,7 +274,7 @@ impl App {
     }
 
     /// The steps that have left something according to the records, with the IDs.
-    fn left(&self) -> Vec<(String, Vec<u32>)> {
+    pub(in crate::recovery) fn left(&self) -> Vec<(String, Vec<u32>)> {
         let ids = |left: &ProcessesLeft| left.processes.iter().map(|it| it.pid).collect();
         let left = self.all_left().into_iter();
         left.map(|left| (left.step.clone(), ids(&left))).collect()
@@ -370,7 +389,7 @@ async fn a_group_that_is_gone_stays_so() {
         Ok(vec![Members {
             processes,
             proof,
-            is_unsaid: false,
+            ..Members::default()
         }])
     };
     let nothing = || Ok(vec![Members::default()]);
@@ -399,8 +418,202 @@ async fn a_group_that_is_gone_stays_so() {
     }
 }
 
+/// Only then the daemon looks again later. Each row is what the looks at one group have found.
+#[tokio::test]
+async fn a_group_is_open_until_everything_was_said_that_can_prove_it() {
+    use Proof::{Gone, Proven, Unknown};
+    let app = App::new();
+    let running = Group::in_dir(&app.worktree());
+    let all = |proof| Members {
+        is_all_said: true,
+        ..there(&running, proof)
+    };
+    let list = |proof| there(&running, proof);
+    for (looks, is_open) in [
+        (vec![Err(failed())], true),
+        (vec![Ok(unsaid(&running))], true),
+        (vec![Ok(all(Unknown))], false),
+        // It has to end, however much is said of it.
+        (vec![Ok(all(Proven))], true),
+        (vec![Ok(all(Proven)), Err(failed())], true),
+        // A list says less, so it changes nothing.
+        (vec![Ok(all(Unknown)), Ok(list(Unknown))], false),
+        (vec![Ok(all(Unknown)), Err(failed())], false),
+        (vec![Ok(unsaid(&running)), Ok(list(Unknown))], true),
+        // What was proven was replaced, and nothing proves the others.
+        (vec![Ok(all(Proven)), Ok(list(Unknown))], true),
+        (vec![Ok(all(Proven)), Ok(all(Unknown))], false),
+        // Its ID was given out again before the second look.
+        (vec![Err(failed()), Ok(all(Gone))], false),
+    ] {
+        let mut group = made_up(&app, &running);
+        assert!(!group.is_open(), "nobody has looked");
+        let case = format!("{looks:?}");
+        for found in looks {
+            take(&mut [&mut group], found.map(|found| vec![found]));
+        }
+        assert_eq!(group.is_open(), is_open, "{case}");
+    }
+}
+
+/// Its processes are short, and each starts the next one. Each list has one that ended before anybody
+/// looked at it, so no number of them says that nothing is left.
+#[tokio::test]
+async fn a_group_whose_processes_end_before_the_look_is_not_gone() {
+    let app = App::new();
+    let running = Group::in_dir(&app.worktree());
+    let ended = || Members {
+        is_unsaid: true,
+        ..Members::default()
+    };
+    // The job of an agent can be in another group than the one that is gone.
+    let nobody = Leader {
+        pgid: i32::MAX.unsigned_abs(),
+        started: Some(long_ago()),
+        mark: None,
+    };
+    let of = (app.id, Step::Agent);
+    let job = super::Group::new(of, nobody, Whose::Task(app.id), &app.worktree()).unwrap();
+    for (mut group, empty_lists) in [(made_up(&app, &running), 2), (job, 1)] {
+        for found in [ended(), ended(), Members::default(), ended()] {
+            if empty_lists == 1 && !found.is_unsaid {
+                continue;
+            }
+            assert!(!take(&mut [&mut group], Ok(vec![found])));
+            assert!(group.is_open());
+        }
+        for number in 1..=empty_lists {
+            let is_last = number == empty_lists;
+            let is_known = take(&mut [&mut group], Ok(vec![Members::default()]));
+            assert_eq!((is_known, group.may_run()), (is_last, !is_last));
+        }
+    }
+}
+
+/// Right before SIGKILL, `ps` can fail for the only process whose start still proves the group.
+#[tokio::test]
+async fn a_group_stays_proven_if_the_system_says_nothing_of_the_process_that_proves_it() {
+    let app = App::new();
+    let running = Group::in_dir(&app.worktree());
+    let silent = |pid| {
+        let mut found = there(&running, Proof::Unknown);
+        found.processes[0].pid = pid;
+        found.processes[0].started = None;
+        found
+    };
+    let other = running.stays + 1;
+    for (before, found, proof, is_known) in [
+        (Proof::Proven, silent(running.stays), Proof::Proven, false),
+        // Nobody knew that one, so what proved the group is gone.
+        (Proof::Proven, silent(other), Proof::Unknown, true),
+        (Proof::Unknown, silent(running.stays), Proof::Unknown, true),
+        // Its start is another one, or something else proves the group.
+        (
+            Proof::Proven,
+            there(&running, Proof::Unknown),
+            Proof::Unknown,
+            true,
+        ),
+        (
+            Proof::Proven,
+            there(&running, Proof::Proven),
+            Proof::Proven,
+            true,
+        ),
+    ] {
+        let mut group = made_up(&app, &running);
+        assert!(take(&mut [&mut group], Ok(vec![there(&running, before)])));
+        let case = format!("{before:?} {found:?}");
+
+        assert_eq!(take(&mut [&mut group], Ok(vec![found])), is_known, "{case}");
+
+        assert_eq!(group.proof, proof, "{case}");
+        if !is_known {
+            let left = group.left.unwrap();
+            assert_eq!(left[0].started, Some(long_ago()), "{case}");
+        }
+    }
+}
+
+/// Another process proves the group now, and can be the first one to end.
+#[tokio::test]
+async fn the_start_that_is_known_of_a_process_stays_if_the_system_says_nothing_of_it() {
+    let app = App::new();
+    let running = Group::in_dir(&app.worktree());
+    let mut group = made_up(&app, &running);
+    let with_leader = |started| {
+        let mut found = there(&running, Proof::Proven);
+        found.processes.push(LeftProcess {
+            pid: running.stays + 1,
+            command: "job".to_owned(),
+            started,
+        });
+        found
+    };
+    take(
+        &mut [&mut group],
+        Ok(vec![with_leader(Some("then".to_owned()))]),
+    );
+
+    assert!(take(&mut [&mut group], Ok(vec![with_leader(None)])));
+
+    let job = &group.left.unwrap()[1];
+    assert_eq!(job.started.as_deref(), Some("then"));
+}
+
+/// Of the process that proves the second one, `ps` says nothing in any list.
+#[tokio::test(start_paused = true)]
+async fn a_group_of_which_nobody_can_say_anything_does_not_hold_up_another_one() {
+    let app = App::new();
+    let [first, second] = [(); 2].map(|()| Group::of(IGNORES, &app.worktree()));
+    let mut groups = [&first, &second].map(|running| made_up(&app, running));
+    let found = |second_says: bool| {
+        let first = if first.runs() {
+            there(&first, Proof::Proven)
+        } else {
+            Members::default()
+        };
+        let mut second = there(&second, Proof::Proven);
+        if !second_says {
+            second.proof = Proof::Unknown;
+            second.processes[0].started = None;
+        }
+        Ok(vec![first, second])
+    };
+    let ask = async |_: &[Recorded<'_>], _: &Patience| found(true);
+    let time = four_five_eight();
+    let is_early = |now: Instant| time.ask < now && now < time.kill;
+    let listed_early = Cell::new(0);
+    let list = async |_: &[Recorded<'_>], _: &Patience| {
+        listed_early.set(listed_early.get() + usize::from(is_early(Instant::now())));
+        found(false)
+    };
+
+    stop_with(ask, list, groups.each_mut().into(), true, time).await;
+
+    wait_until_ended(&first);
+    // It has all of the time between them to end after its SIGTERM.
+    assert!(listed_early.get() <= 1, "{}", listed_early.get());
+    assert!(second.runs(), "no list has proved it");
+    assert_eq!(groups[1].proof, Proof::Proven);
+    assert!(groups[1].is_open());
+}
+
+#[tokio::test]
+async fn a_group_without_the_start_of_its_leader_can_be_mistaken_for_a_later_one() {
+    let app = App::new();
+    let running = Group::in_dir(&app.worktree());
+    for started in [Some(long_ago()), None] {
+        let is_known = started.is_some();
+        let leader = running.started("now", started).leader();
+        let of = (app.id, Step::Teardown);
+        let group = super::Group::new(of, leader, Whose::Task(app.id), &app.worktree());
+        assert_eq!(group.unwrap().is_unmistakable(), is_known);
+    }
+}
+
 /// What the system says if it cannot list the processes.
-fn failed() -> std::io::Error {
+pub(in crate::recovery) fn failed() -> std::io::Error {
     std::io::Error::other("too many open files")
 }
 
@@ -434,13 +647,13 @@ async fn without_a_list_only_what_has_ended_for_certain_is_forgotten() {
     let members = |ids: &[u32]| Members {
         processes: ids.iter().copied().map(started).collect(),
         proof: Proof::Proven,
-        is_unsaid: false,
+        ..Members::default()
     };
     let found = members(&[running.stays, ended]);
     assert!(take(&mut [&mut group], Ok(vec![found])));
     assert!(!take(&mut [&mut group], Err(failed())));
     assert_eq!(group.proof, Proof::Proven);
-    group.record(&mut app.store);
+    group.record(&mut app.store).unwrap();
     assert_eq!(app.all_left()[0].processes, [started(running.stays)]);
 
     let mut group = new(Step::Teardown);
@@ -563,7 +776,7 @@ async fn a_step_may_still_run_if_the_processes_cannot_be_listed() {
     assert_eq!(gone.still_runs(app.id), None);
     for group in [group, gone] {
         assert_eq!(group.proof, Proof::Unknown);
-        group.record(&mut app.store);
+        group.record(&mut app.store).unwrap();
     }
     assert_eq!(app.left(), [("teardown".to_owned(), vec![])]);
     assert_eq!(app.stop_left().await, NeededBy::Unknown);
@@ -640,7 +853,7 @@ fn unproven_after_sigterm(
 }
 
 /// The group of the teardown that `running` is. Nothing is looked up, for a clock that does not run.
-fn made_up(app: &App, running: &Group) -> super::Group {
+pub(in crate::recovery) fn made_up(app: &App, running: &Group) -> super::Group {
     let leader = Leader {
         pgid: running.ids[0],
         started: Some(long_ago()),
@@ -651,7 +864,7 @@ fn made_up(app: &App, running: &Group) -> super::Group {
 }
 
 /// The answer that `running` is there, with this `proof`.
-fn there(running: &Group, proof: Proof) -> Members {
+pub(in crate::recovery) fn there(running: &Group, proof: Proof) -> Members {
     let process = LeftProcess {
         pid: running.stays,
         command: "perl".to_owned(),
@@ -660,7 +873,7 @@ fn there(running: &Group, proof: Proof) -> Members {
     Members {
         processes: vec![process],
         proof,
-        is_unsaid: false,
+        ..Members::default()
     }
 }
 
@@ -673,11 +886,11 @@ fn unsaid(running: &Group) -> Members {
 }
 
 /// Fails if `running` does not end, which it does a moment after the signal.
-fn wait_until_ended(running: &Group) {
+pub(in crate::recovery) fn wait_until_ended(running: &Group) {
     wait_until(LONG, || (!running.runs()).then_some(()).ok_or("it runs"));
 }
 
-const IGNORES: &str = "$SIG{TERM} = 'IGNORE';";
+pub(in crate::recovery) const IGNORES: &str = "$SIG{TERM} = 'IGNORE';";
 
 /// The time to stop groups of a daemon whose login shell was quick.
 fn four_five_eight() -> ToStop {
@@ -1015,7 +1228,7 @@ async fn a_proven_group_that_cannot_be_looked_at_again_goes_on_and_is_known() {
         } else {
             wait_until(LONG, || told.exists().then_some(()).ok_or("no SIGTERM yet"));
         }
-        group.record(&mut app.store);
+        group.record(&mut app.store).unwrap();
         assert_eq!(app.left(), [("teardown".to_owned(), vec![running.stays])]);
         assert!(app.all_left()[0].processes[0].started.is_some());
     }
@@ -1059,7 +1272,15 @@ async fn a_group_that_is_there_without_a_listed_process_is_looked_at_once_more()
             list(groups, patience).await
         };
 
-        assert!(look_until(Instant::now() + LONG, misses, &mut [&mut group]).await);
+        assert!(
+            look_until(
+                Instant::now() + LONG,
+                Instant::now(),
+                misses,
+                &mut [&mut group]
+            )
+            .await
+        );
 
         assert_eq!(asked.get(), looks);
         assert_eq!(group.still_runs(app.id).is_some(), may_run);
@@ -1130,7 +1351,7 @@ async fn a_daemon_answers_before_the_client_gives_up_whatever_hangs() {
         // The last moment for the first two, and never after that.
         let at = [time.ask, time.kill].get(looks.get() - 1).copied();
         let Some(at) = at else {
-            return patience.wait(std::future::pending()).await;
+            return patience.wait(std::future::pending).await;
         };
         tokio::time::sleep_until(at - Duration::from_millis(5)).await;
         let process = LeftProcess {
@@ -1141,7 +1362,7 @@ async fn a_daemon_answers_before_the_client_gives_up_whatever_hangs() {
         Ok(vec![Members {
             processes: vec![process],
             proof: Proof::Proven,
-            is_unsaid: false,
+            ..Members::default()
         }])
     };
     stop_with(&slow, &slow, vec![&mut group], true, time).await;
@@ -1185,7 +1406,7 @@ async fn a_group_that_became_another_one_since_it_was_proven_gets_no_signal() {
         assert_eq!(asked.get(), changes_after + 1);
         assert_eq!(live_processes_in_group(running.ids[0]), [other.get()]);
         // It is told, and no later daemon takes it for one of the task.
-        group.record(&mut app.store);
+        group.record(&mut app.store).unwrap();
         assert_eq!(app.left(), [("teardown".to_owned(), vec![other.get()])]);
         assert_eq!(app.all_left()[0].processes[0].started, None);
     }
@@ -1290,7 +1511,7 @@ async fn a_group_that_was_proven_stays_so_when_its_leader_has_ended() {
     while group.left.as_ref().unwrap().len() == 2 {
         look(members_now, &mut [&mut group], &patience).await;
     }
-    group.record(&mut app.store);
+    group.record(&mut app.store).unwrap();
 
     let left = app.all_left();
     let [process] = &left[0].processes[..] else {

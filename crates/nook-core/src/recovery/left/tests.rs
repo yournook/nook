@@ -377,6 +377,26 @@ fn what_somebody_stopped_ends_and_says_who_it_was() {
     }
 }
 
+/// This daemon still knows of the stop. If it did not heed it, the checks would run again, be stopped, and
+/// so on, until they had no restart left (#665).
+#[test]
+fn a_stop_that_could_not_be_kept_ends_the_task_too() {
+    for by in [StopOf::User, StopOf::Daemon] {
+        let mut fixture = Fixture::verifying();
+        let refuses = "CREATE TRIGGER refusal BEFORE INSERT ON refs_read
+                       BEGIN SELECT RAISE(ABORT, 'refused by the test'); END";
+        fixture.store.conn().execute_batch(refuses).unwrap();
+        fixture.store.keep_stop(by, |_| true);
+        assert_eq!(fixture.store.kept(fixture.id).unwrap().stopped, None);
+
+        let ended = fixture.settle();
+
+        assert_eq!(ended.to, TaskState::Error, "{by:?}");
+        assert_eq!(ended.interrupted, by == StopOf::User);
+        assert_eq!(ended.failure, None);
+    }
+}
+
 /// The user stopped only the conversation, and the daemon was gone before it recorded the end.
 #[test]
 fn checks_that_the_daemon_stopped_say_so_after_a_conversation_that_the_user_stopped() {

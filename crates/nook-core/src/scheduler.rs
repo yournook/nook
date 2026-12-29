@@ -55,6 +55,7 @@ mod issue_report;
 mod lead;
 mod leftovers;
 mod limit_wait;
+mod look_again;
 mod next_start;
 mod note_issue;
 mod old_git;
@@ -276,6 +277,26 @@ impl Running {
         task: Task,
         loaded: &(Project, LoadedConfig),
     ) {
+        if task.takes_slot() {
+            self.took_turn(project);
+        }
+        let (interruption, session) = self.control(scheduler, project, &task);
+        let run =
+            scheduler
+                .clone()
+                .run(project.clone(), task, loaded.clone(), interruption, session);
+        // A run that is over is kept until it is taken out.
+        while self.tasks.try_join_next().is_some() {}
+        self.tasks.spawn(run);
+    }
+
+    /// Makes the active `task` one that a client can reach. Returns the other side of its controls.
+    fn control(
+        &mut self,
+        scheduler: &Scheduler,
+        project: &ProjectName,
+        task: &Task,
+    ) -> (Interruption, (Host, changes::Shared)) {
         let interruption = Interruption::default();
         let (host, terminal) = terminal::channel();
         let changes = changes::Shared::default();
@@ -286,20 +307,8 @@ impl Running {
             takes_slot: task.takes_slot(),
             _work: scheduler.0.supervisor.room().work(),
         };
-        if controls.takes_slot {
-            self.took_turn(project);
-        }
         self.controls.insert((project.clone(), task.id), controls);
-        let run = scheduler.clone().run(
-            project.clone(),
-            task,
-            loaded.clone(),
-            interruption,
-            (host, changes),
-        );
-        // A run that is over is kept until it is taken out.
-        while self.tasks.try_join_next().is_some() {}
-        self.tasks.spawn(run);
+        (interruption, (host, changes))
     }
 }
 

@@ -67,6 +67,7 @@ const LIMITS: Limits = Limits {
 };
 
 /// The task or the trial whose processes are looked for.
+#[derive(Debug, Clone)]
 pub(crate) struct Owner {
     /// Its `NOOK_TASK_ID`.
     id: u64,
@@ -148,6 +149,11 @@ impl Owner {
             places: [worktree, temporary].map(canonical),
             named,
         }
+    }
+
+    /// Whether it is known when each process that was named has started.
+    pub(crate) fn knows_starts(&self) -> bool {
+        self.named.iter().all(|named| named.started.is_some())
     }
 
     /// Whether a process that runs now provably belongs to this owner, wherever it works.
@@ -400,22 +406,31 @@ impl Owner {
 pub(super) async fn running() -> io::Result<Vec<Running>> {
     let list = || -> io::Result<Vec<Running>> {
         let ids = crate::supervisor::process_ids()?.into_iter();
-        let running = ids.filter_map(|id| {
-            // First, so that a process that gets the ID now is not taken for the one with this
-            // environment.
-            let process = super::process(id)?;
-            // A process is listed also if this cannot be read, or it would count as ended.
-            let environment = std::fs::read(format!("/proc/{id}/environ")).unwrap_or_default();
-            Some(Running {
-                process,
-                environment: String::from_utf8_lossy(&environment).into_owned(),
-            })
-        });
+        let running = ids
+            .filter_map(with_environment)
+            .map(|(process, environment)| {
+                // A process is listed also if this cannot be read, or it would count as ended.
+                let environment = environment.unwrap_or_default();
+                Running {
+                    process,
+                    environment,
+                }
+            });
         Ok(running.collect())
     };
     // On a thread of its own, because a read can hang, and whoever waits has to be able to give up.
     let listed = tokio::task::spawn_blocking(list).await;
     listed.expect("listing the processes does not panic")
+}
+
+/// The process `id` with its environment, if that can be read, unless it has exited.
+#[cfg(target_os = "linux")]
+pub(super) fn with_environment(id: i32) -> Option<(LeftProcess, io::Result<String>)> {
+    // First, so that a process that gets the ID now is not taken for the one with this environment.
+    let process = super::process(id)?;
+    let environment = std::fs::read(format!("/proc/{id}/environ"));
+    let environment = environment.map(|it| String::from_utf8_lossy(&it).into_owned());
+    Some((process, environment))
 }
 
 /// The working directory of each process in `ids` that can be read, by its ID.

@@ -105,6 +105,8 @@ impl Left<'_> {
                     others,
                 } = kept;
                 self.compare_others(store, &others)?;
+                // Its checks would run again and again otherwise, if the stop could not be kept.
+                let stopped = store.stopped_here(self.task.id).or(stopped);
                 (Ok(read), ended, stopped)
             }
             Err(error) => (Err(error), None, None),

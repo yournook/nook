@@ -31,10 +31,31 @@ fn a_pipe_is_held_by_whoever_has_it_open() {
     drop(writer);
     assert!(!is_held(&[own], &mark).unwrap());
 
-    // The files of another user cannot be read, so nobody knows. In a container, the first
-    // process can be one of this user.
-    if std::fs::read_dir("/proc/1/fd").is_err() {
-        is_held(&[1, own], &mark).unwrap_err();
+    // The files of another user can never be read, also not later.
+    assert!(!is_held(&[1, own], &mark).unwrap());
+}
+
+#[test]
+fn a_file_that_nobody_could_look_for_is_not_known_unless_the_system_refuses_it_for_good() {
+    let has = |id| match id {
+        1 => Ok(true),
+        2 => Ok(false),
+        3 => Err(io::Error::other("too many open files")),
+        _ => Err(io::ErrorKind::PermissionDenied.into()),
+    };
+    for (ids, expected) in [
+        (&[][..], Some(false)),
+        (&[2], Some(false)),
+        (&[2, 1], Some(true)),
+        (&[3, 1], Some(true)),
+        (&[3, 2], None),
+        (&[4, 2], Some(false)),
+        (&[4, 1], Some(true)),
+        // The one that is refused does not hide that of the other one nobody knows.
+        (&[3, 4], None),
+        (&[4, 3], None),
+    ] {
+        assert_eq!(any_has(ids, has).ok(), expected, "{ids:?}");
     }
 }
 

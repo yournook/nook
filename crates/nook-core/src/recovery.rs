@@ -18,10 +18,12 @@ pub(crate) mod kept;
 pub(crate) mod lead;
 mod left;
 mod teardown;
+pub(crate) mod unsaid;
 
 use std::cell::Cell;
 use std::io;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use tokio::runtime::Handle;
 
@@ -43,6 +45,7 @@ use crate::trial;
 use groups::Group;
 use kept::Kept;
 use left::Left;
+use unsaid::{OpenTask, Unsaid};
 
 /// How the reason begins that is recorded for each task that an earlier daemon left active.
 pub const REASON: &str = "daemon stopped unexpectedly";
@@ -85,13 +88,24 @@ struct Orphans {
     groups: Vec<Group>,
 }
 
+/// What a starting daemon found of an earlier one and has to go on with.
+#[derive(Debug, Default)]
+pub(crate) struct Recovered {
+    /// The tasks that are still Verifying. Their [checks run
+    /// again](crate::scheduler::Scheduler::check_again).
+    pub(crate) to_check: Vec<(ProjectName, TaskId)>,
+    /// What the system did not say in time. The daemon [looks
+    /// again](crate::scheduler::Scheduler::look_again).
+    pub(crate) unsaid: Unsaid,
+}
+
 /// Stops the process groups of the tasks that an earlier daemon left active
 /// in every registered project, then records what becomes of each task, as [`left`] says.
-/// Returns those that are still Verifying. The caller holds the single-instance lock, and has to
-/// [run their checks again](crate::scheduler::Scheduler::check_again).
+/// The caller holds the single-instance lock, and has to go on with what this returns.
 ///
 /// A group is stopped only if it was started in the current boot and is [proven](groups) to be that
-/// of the step. Another one that may still run is recorded. A project
+/// of the step. Another one that may still run is recorded. If the system did not say in time what runs,
+/// the task stays as it is, and is [returned](Recovered::unsaid) for another look. A project
 /// whose database cannot be read is logged and skipped, so that one broken
 /// project does not keep the daemon from starting. To stop the groups takes no longer than there
 /// is `time`.
@@ -99,10 +113,7 @@ struct Orphans {
 /// # Errors
 ///
 /// Returns the errors of [`Registry::load`].
-pub(crate) async fn recover_within(
-    nook: &NookDir,
-    time: StartTime,
-) -> Result<Vec<(ProjectName, TaskId)>, Error> {
+pub(crate) async fn recover_within(nook: &NookDir, time: StartTime) -> Result<Recovered, Error> {
     let boot = boot_id()
         .inspect_err(|error| {
             tracing::warn!(%error, "could not read the boot ID; no process group will be stopped");
@@ -111,10 +122,18 @@ pub(crate) async fn recover_within(
     recover_in_boot(nook, boot.as_deref(), time).await
 }
 
-/// Like [`recover_within`], for a daemon that starts now.
+/// Like [`recover_within`], for a daemon that starts now. Returns the tasks whose checks run again.
 #[cfg(test)]
 pub(crate) async fn recover(nook: &NookDir) -> Result<Vec<(ProjectName, TaskId)>, Error> {
-    recover_within(nook, StartTime::begin()).await
+    Ok(recover_within(nook, StartTime::begin()).await?.to_check)
+}
+
+/// Like [`recover_within`], but nobody says what runs.
+#[cfg(test)]
+pub(crate) async fn recover_without_an_answer(nook: &NookDir) -> Recovered {
+    let boot = boot_id().unwrap();
+    let stop = async |groups: Vec<&mut Group>| groups::tests::nobody_says(groups);
+    recover_with(nook, Some(&boot), stop).await.unwrap()
 }
 
 /// Like [`recover`], in this `boot` of the machine if it is known.
@@ -123,7 +142,8 @@ async fn recover_in(
     nook: &NookDir,
     boot: Option<&str>,
 ) -> Result<Vec<(ProjectName, TaskId)>, Error> {
-    recover_in_boot(nook, boot, StartTime::begin()).await
+    let time = StartTime::begin();
+    Ok(recover_in_boot(nook, boot, time).await?.to_check)
 }
 
 /// Like [`recover_within`], in this `boot` of the machine if it is known.
@@ -131,7 +151,22 @@ async fn recover_in_boot(
     nook: &NookDir,
     boot: Option<&str>,
     time: StartTime,
-) -> Result<Vec<(ProjectName, TaskId)>, Error> {
+) -> Result<Recovered, Error> {
+    let stop = async |groups: Vec<&mut Group>| {
+        groups::stop(groups, boot.is_some(), time.to_stop()).await;
+    };
+    recover_with(nook, boot, stop).await
+}
+
+/// Does what [`recover_within`] says, with this way to `stop` the groups.
+async fn recover_with(
+    nook: &NookDir,
+    boot: Option<&str>,
+    stop: impl AsyncFnOnce(Vec<&mut Group>),
+) -> Result<Recovered, Error> {
+    // Without the boot, nothing is stopped, however often it is looked again.
+    let is_open = |group: &Group| boot.is_some() && group.is_open();
+    let mut unsaid = Unsaid::default();
     let mut orphans = Vec::new();
     let mut trials = Vec::new();
     let mut projects = Vec::new();
@@ -162,14 +197,15 @@ async fn recover_in_boot(
     let found = trials.iter_mut().chain(&mut orphans);
     let found = found.flat_map(|found| &mut found.groups);
     let found = found.chain(leads.iter_mut().flat_map(|lead| &mut lead.groups));
-    groups::stop(found.collect(), boot.is_some(), time.to_stop()).await;
+    stop(found.collect()).await;
     for lead in leads {
         lead.note(nook);
     }
     // Before the trial is removed, which looks there for what still needs its temporary files.
     for mut trial in trials {
         for group in trial.groups {
-            group.record(&mut trial.store);
+            group.record_once(&mut trial.store);
+            unsaid.add_if_unmistakable(group, is_open);
         }
     }
     for project in projects {
@@ -183,53 +219,97 @@ async fn recover_in_boot(
         git_dir,
         mut store,
         tasks,
-        groups,
+        mut groups,
     } in orphans
     {
-        let why = |task: &Task| groups.iter().find_map(|group| group.still_runs(task.id));
-        let tasks: Vec<_> = tasks.into_iter().map(|task| (why(&task), task)).collect();
-        // Before the tasks end, so that this is done again if this daemon is killed too.
-        for group in groups {
-            group.record(&mut store);
-        }
-        for (still_runs, task) in tasks {
-            trim_logs(&nook.task_logs(&project, task.id), &store, &task);
-            let left = Left {
-                nook,
-                project: &project,
-                git_dir: &git_dir,
-                task: &task,
-                agent_may_run: still_runs.is_some(),
-                still_runs,
-                is_repeated: false,
-                patience: &patience,
+        let mut settling = Vec::new();
+        for task in tasks {
+            let groups = groups.extract_if(.., |group| group.is_of(task.id));
+            let found = OpenTask {
+                project: project.clone(),
+                git_dir: git_dir.clone(),
+                groups: groups.collect(),
+                task,
             };
-            let settled = left.settle(&mut store);
-            remove_git_files(nook, &project, task.id);
-            match settled {
-                Ok(now) => {
-                    tracing::warn!(
-                        project = project.as_str(),
-                        task = %task.id,
-                        from = %task.state,
-                        to = %now.state,
-                        reason = now.reason,
-                        "found a task left active by an earlier daemon"
-                    );
-                    if now.state == TaskState::Verifying {
-                        to_check.push((project.clone(), task.id));
-                    }
+            if found.groups.iter().any(is_open) {
+                let (project, id) = (project.as_str(), found.task.id);
+                tracing::warn!(project, task = %id, "a task may still run, or has not ended in time; looking again");
+                unsaid.tasks.push(found);
+            } else {
+                settling.push(found);
+            }
+        }
+        // Before the tasks end, so that this is done again if this daemon is killed too.
+        for group in settling.iter().flat_map(|found| &found.groups) {
+            group.record_once(&mut store);
+        }
+        // Those of teardowns.
+        for group in groups {
+            group.record_once(&mut store);
+            unsaid.add_if_unmistakable(group, is_open);
+        }
+        for found in settling {
+            let id = found.task.id;
+            match settle(nook, &found, &mut store, &patience, false) {
+                Ok(now) if now.state == TaskState::Verifying => {
+                    to_check.push((project.clone(), id));
                 }
+                Ok(_) => {}
                 Err(error) => tracing::error!(
                     project = project.as_str(),
-                    task = %task.id,
+                    task = %id,
                     %error,
                     "could not record what becomes of a task left active by an earlier daemon"
                 ),
             }
         }
     }
-    Ok(to_check)
+    Ok(Recovered { to_check, unsaid })
+}
+
+/// Records in `store` what becomes of the active task that was `found`, after what may still run of it
+/// is recorded, and returns it as it is then. For the last two, see [`Left::patience`] and
+/// [`Left::is_repeated`].
+///
+/// # Errors
+///
+/// Fails as [`Left::settle`] does.
+fn settle(
+    nook: &NookDir,
+    found: &OpenTask,
+    store: &mut EventStore,
+    patience: &Cell<Duration>,
+    is_repeated: bool,
+) -> Result<Task, Error> {
+    let OpenTask {
+        project,
+        git_dir,
+        task,
+        groups,
+    } = found;
+    let still_runs = groups.iter().find_map(|group| group.still_runs(task.id));
+    trim_logs(&nook.task_logs(project, task.id), store, task);
+    let left = Left {
+        nook,
+        project,
+        git_dir,
+        task,
+        agent_may_run: still_runs.is_some(),
+        still_runs,
+        is_repeated,
+        patience,
+    };
+    let now = left.settle(store)?;
+    remove_git_files(nook, project, task.id);
+    tracing::warn!(
+        project = project.as_str(),
+        task = %task.id,
+        from = %task.state,
+        to = %now.state,
+        reason = now.reason,
+        "found a task left active by an earlier daemon"
+    );
+    Ok(now)
 }
 
 /// Removes the trial of `project` that an earlier daemon left, if there is one.

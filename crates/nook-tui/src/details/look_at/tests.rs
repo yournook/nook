@@ -669,3 +669,21 @@ fn what_was_read_counts_only_for_the_task_as_it_is() {
         });
     }));
 }
+
+/// A gate failed, so nobody decides about the signals now. They are still there to read.
+#[test]
+fn signals_that_no_reason_is_about_are_listed_on_their_own() {
+    let has_them = |overview: Task, results: Results| {
+        let app = details_of(Scheme::Dark, overview, results);
+        let details = app.details.unwrap();
+        assert!(details.has_reasons());
+        let mut titles = details.sections.iter().map(|section| &*section.title);
+        titles.any(|title| title == "why it needed you")
+    };
+    let (overview, results) = of_files(&names(1));
+    assert!(!has_them(overview, results.clone()));
+    let mut failed = checked(results, "test", 101, OnFail::Fail);
+    let overview = task(1, TaskState::Failed, "test: exit code 101", 60);
+    failed.details.task = overview.clone().into();
+    assert!(has_them(overview, failed));
+}

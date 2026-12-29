@@ -842,3 +842,12 @@ fn a_sentence_has_all_of_the_row_only_if_nothing_comes_after_it() {
     assert!(!alone.fits(width - 1));
     assert!(!made_of(&overview, &[sentence, (By::Page, "opens it")]).fits(width));
 }
+
+#[test]
+fn a_key_after_then_needs_the_room_of_its_letter_and_its_name() {
+    let overview = task(1, TaskState::NeedsReview, "high risk", 60);
+    let page = made_of(&overview, &[(By::Page, "opens it")]);
+    let width = columns("then  O GitHub");
+    assert!(page.fits(width));
+    assert!(!page.fits(width - 1));
+}

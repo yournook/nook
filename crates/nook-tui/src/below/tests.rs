@@ -248,10 +248,15 @@ fn reason(name: &str, beside: &str, was_seen: bool) -> (Item, bool) {
 
 /// The two rows of `look at` with these reasons, in a box of this width.
 fn drawn(reasons: &[(Item, bool)], columns: u16) -> [String; 2] {
+    drawn_after("", reasons, columns)
+}
+
+/// The same after what has to be known first.
+fn drawn_after(first: &str, reasons: &[(Item, bool)], columns: u16) -> [String; 2] {
     let area = Rect::new(0, 0, columns, 2);
     let mut buffer = Buffer::empty(area);
     draw_in(&mut buffer, blank_app(Scheme::Plain).look(), |ui| {
-        look_at(ui, area, reasons, "");
+        look_at(ui, area, reasons, first);
     });
     let shown = text(&buffer);
     let mut rows = shown.lines().map(str::to_owned);
@@ -343,6 +348,13 @@ fn a_path_that_does_not_fit_beside_the_name_is_in_the_second_row_with_its_end() 
     assert_eq!(first, format!("look at  ● aa {}", ["word"; 7].join(" ")));
     assert!(second.trim().starts_with("word word word word word"));
     assert!(second.ends_with('…'), "{second}");
+}
+
+#[test]
+fn what_is_said_first_leaves_half_of_the_room_to_the_reasons() {
+    let reasons = [reason("lint", "", false)];
+    let [row, _] = drawn_after("the branch was rewritten", &reasons, 40);
+    assert_eq!(row.trim_end(), "look at  the branch was…  ● lint");
 }
 
 /// Everything else is about the commit from before them.

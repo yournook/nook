@@ -512,8 +512,9 @@ fn write_commit(
     let entries = entries.ok_or_else(|| Error::other("Nook cannot read what Git says of it"))?;
     let entries = entries
         .into_iter()
-        // A repository of its own that is no submodule. A commit of the task would not have it.
-        .filter(|(kind, path)| *kind != b"?? " || !path.ends_with(b"/"));
+        // Git ends only one path so: that of a repository of its own that is no submodule. A commit of
+        // the task would not have it.
+        .filter(|(_, path)| !path.ends_with(b"/"));
     // What the setup made is no change, also if the agent has staged it.
     let is_left_out = |(kind, path): &(&[u8], &[u8])| {
         let is_new = kind.contains(&b'?') || kind.contains(&b'A');

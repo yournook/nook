@@ -76,6 +76,7 @@ Each item of `actions`:
 | `kind` | string | What it is. The values are below. |
 | `command` | string or null | The command to type. `TEXT` stands for words of yours. Null if you do it outside of Nook, or in another task. |
 | `does` | string | What it does, for people. The wording can change. It can have the text of an error, so clean it before you print it. |
+| `goes_on` | boolean | Whether it takes the task on. That is the first action, and `approve` or `reject` if they come right after it. The others can be done instead. |
 
 | Value | Command |
 | --- | --- |

@@ -24,11 +24,11 @@ aaaa.cnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnc..ggggggggggggggggggggggggggg
 aaaa.cooooooooooooooooooooooooooooooooooooooooooooc..ggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg..aaaa
 aaaa.cccccccccccccccccccccccccccccccccccccccccccccc..ggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg..aaaa
 aaaa.cppppppppppppppppppppppppppppppppppppppppppppc..ggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg..aaaa
-aaaa.cqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqc..ggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg..aaaa
-aaaa.cccccccccccccccccccccccccccccccccccccccccccccc.................................................................aaaa
-aaaa..rrrrrrrrrrrrrrrrr.ssssssssss.ttttttttttttttttttttt............................................................aaaa
+aaaa.cccccccccccccccccccccccccccccccccccccccccccccc...qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq.................aaaa
+aaaa........rrrrrrrrrrrrrrrrr..ssssssssss......ttttttttttttttttttttt..uuuuuuuuuuuuuuuuuu............................aaaa
 aaaa................................................................................................................aaaa
-aaaa..uuuuuuuuuuuu.vvvvvvvv.wwwwwwwwwww.xxxxxxxx.yyyyyyyyyy.zzzzzzzzzz.AAAAAAAAAA...................................aaaa
+aaaa................................................................................................................aaaa
+aaaa..vvvvvvvvvvvv.wwwwwwww.xxxxxxxxxx.yyyyyyyyyy.zzzzzzzzzzz.AAAAAAAA.BBBBBBBB.....................................aaaa
 aaaa................................................................................................................aaaa
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
@@ -65,25 +65,27 @@ o click: pane List; item Some(9); text from None
   wheel: item Some(2); text from None
 p click: pane List; item Some(10); text from None
   wheel: item Some(2); text from None
-q click: pane List; item Some(11); text from None
-  wheel: item Some(2); text from None
+q click: item Some(2); text from None
+  wheel: 
 r click: form Some(Act(Approve, TaskId(18)))
   wheel: 
 s click: form Some(Act(Reject, TaskId(18)))
   wheel: 
 t click: bottom Message("Starting a conversation about task 18."); asks for ["Talk"]
   wheel: 
-u click: menu Some(0)
+u click: bottom Done { text: "Opening issue #52 in the browser.", since: None }; asks for ["Open"]
   wheel: 
-v click: pane List
+v click: menu Some(0)
   wheel: 
-w click: form Some(Act(Recheck, TaskId(18)))
+w click: pane List
   wheel: 
-x click: form Some(Act(Drop, TaskId(18)))
+x click: chosen Some(TaskId(16)); details of 16; pane List; item None; text from None
   wheel: 
 y click: form Some(Act(Resume, TaskId(18))); asks for ["Task"]
   wheel: 
-z click: chosen Some(TaskId(16)); details of 16; pane List; item None; text from None
+z click: form Some(Act(Recheck, TaskId(18)))
   wheel: 
-A click: bottom Done { text: "Opening issue #52 in the browser.", since: None }; asks for ["Open"]
+A click: item Some(0); text from Some((0, 0))
+  wheel: 
+B click: form Some(Act(Drop, TaskId(18)))
   wheel: 

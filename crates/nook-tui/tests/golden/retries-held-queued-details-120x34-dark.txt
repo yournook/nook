@@ -28,7 +28,7 @@
     ┃╰────────────────────────────────────────────╯ ╰─────────────────────────────────────────────────────────────╯┃   │
     ┃  T Retry                                                                                                     ┃   │
     ┃                                                                                                              ┃t  │
-    ┃  space keys   q close   C change   E add   D drop                     j k move  ctrl+d ctrl+u scroll  / find ┃   │
+    ┃  space keys   q close   C change   E add   o task   D drop            j k move  ctrl+d ctrl+u scroll  / find ┃   │
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
   + add a project    │
   space keys   enter open   C change   T retry   E add   D drop   n new   o task
@@ -310,7 +310,11 @@
 30:48-48 on surface
 30:49-49 yellow on surface bold
 30:50-55 on surface
-30:56-75 on panel
+30:56-56 on panel
+30:57-57 on surface
+30:58-58 yellow on surface bold
+30:59-64 on surface
+30:65-75 on panel
 30:76-76 dim on panel
 30:77-77 on panel
 30:78-78 dim on panel

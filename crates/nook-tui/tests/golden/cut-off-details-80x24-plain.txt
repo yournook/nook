@@ -1,25 +1,25 @@
  nook app  ? help                   6 need you  4/4 running  1 queued  3 closed
  ┏━ 4 of 6  Delete accounts never confirmed ━━━━━━━━━━━ task 12 · 2h ━ ? ━ ✕ ━┓
- ┃ ✓ agent ─ ✓ gates ─ - you ─ ? PR                   c runs the checks again ┃
+ ┃ ✓ agent ─ ✓ gates ─ - you ─ ? PR         c runs the checks on GitHub again ┃
  ┃ ? undecided  PR #40 CI cut off, no result: Try mutants (9)  tab next task  ┃
  ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
  ┃│ asked  from GitHub                                                       │┃
  ┃│   #47 Delete accounts that were never confirmed                   claude │┃
- ┃│ pull request  check cut off                                              │┃
- ┃│ ▸ #40 Delete accounts never confirmed                                    │┃
- ┃│ logs                                                                     │┃
- ┃│   setup                                                                  │┃
- ┃│   agent                                                                  │┃
- ┃╰──────────────────────────────────────────────────────────────────────────╯┃
+ ┃│ look at  ━━──  1 of 2                                                    │┃
+ ┃│ ▸ CI did not finish  cut off, no result: Try mutants (9)                 │┃
+ ┃│   pull request #40                                                       │┃
+ ┃│ ● CI failed  Mutants                                                     │┃
+ ┃│   pull request #40                                                       │┃
+ ┃╰─────────────────────────────────────────────────────────────── ↓ 3 more ─╯┃
  ┃╭─ pull request #40 ───────────────────────────────────────────────────────╮┃
+ ┃│ CI did not finish: cut off, no result: Try mutants (9)                   │┃
  ┃│ Delete accounts never confirmed                                          │┃
  ┃│ check cut off, nook/12 into main                                         │┃
  ┃│ closes issue #47                                                         │┃
  ┃│                                                                          │┃
- ┃│ checks on GitHub  ✓ build  ○ Try mutants (9) cut off, no result  ✗       │┃
- ┃╰────────────────────────────────────────────────────────────── 1-5 of 12 ─╯┃
+ ┃╰─ next ● CI failed  pull request #40 ───────────────────────── 1-4 of 12 ─╯┃
  ┃                                                                            ┃
- ┃  space keys   q close   c run CI again   f fix   i talk   m no merge       ┃
+ ┃  then  c run CI again   space keys   q close   tab next   i talk   f fix   ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   space keys   enter open   c run CI again   f fix   i talk   X close PR
 --- styles
@@ -62,9 +62,11 @@
 2:29-29 dim
 2:31-31 bold
 2:33-34 bold
-2:54-54 dim
-2:56-59 dim
-2:61-63 dim
+2:44-44 dim
+2:46-49 dim
+2:51-53 dim
+2:55-60 dim
+2:62-63 dim
 2:65-70 dim
 2:72-76 dim
 2:78-78 bold
@@ -89,26 +91,39 @@
 6:77-78 bold
 7:1-2 bold
 7:4-7 bold
-7:9-15 bold
-7:18-22 bold
-7:24-26 bold
-7:28-30 bold
+7:9-10 bold
+7:15-16 dim
+7:19-19 dim
+7:21-22 dim
+7:24-24 dim
 7:77-78 bold
 8:1-2 bold
-8:6-8 bold | underlined
-8:10-15 bold
-8:17-24 bold
-8:26-30 bold
-8:32-40 bold
+8:6-7 bold
+8:9-11 bold
+8:13-15 bold
+8:17-22 bold
+8:25-27 dim
+8:29-32 dim
+8:34-35 dim
+8:37-43 dim
+8:45-47 dim
+8:49-55 dim
+8:57-59 dim
 8:77-78 bold
 9:1-2 bold
-9:4-7 bold
 9:77-78 bold
 10:1-2 bold
+10:6-7 bold
+10:9-14 bold
+10:17-23 dim
 10:77-78 bold
 11:1-2 bold
 11:77-78 bold
-12:1-78 bold
+12:1-65 bold
+12:67-67 dim
+12:69-69 dim
+12:71-74 dim
+12:76-78 bold
 13:1-1 bold
 13:2-3 dim
 13:5-8 bold | underlined
@@ -118,6 +133,17 @@
 13:78-78 bold
 14:1-1 bold
 14:2-2 dim
+14:4-5 bold
+14:7-9 bold
+14:11-13 bold
+14:15-21 bold
+14:23-25 bold
+14:27-30 bold
+14:32-33 bold
+14:35-41 bold
+14:43-45 bold
+14:47-53 bold
+14:55-57 bold
 14:77-77 dim
 14:78-78 bold
 15:1-1 bold
@@ -126,12 +152,12 @@
 15:78-78 bold
 16:1-1 bold
 16:2-2 dim
-16:11-15 underlined
-16:17-19 underlined
 16:77-77 dim
 16:78-78 bold
 17:1-1 bold
 17:2-2 dim
+17:11-15 underlined
+17:17-19 underlined
 17:77-77 dim
 17:78-78 bold
 18:1-1 bold
@@ -139,7 +165,11 @@
 18:77-77 dim
 18:78-78 bold
 19:1-1 bold
-19:2-64 dim
+19:2-3 dim
+19:5-8 dim
+19:12-13 bold
+19:15-20 bold
+19:40-64 dim
 19:66-68 dim
 19:70-71 dim
 19:73-74 dim
@@ -148,14 +178,13 @@
 20:1-1 bold
 20:78-78 bold
 21:1-1 bold
-21:4-8 bold
-21:17-17 bold
-21:27-27 bold
-21:44-44 bold
-21:52-52 bold
-21:61-61 dim
-21:63-64 dim
-21:66-70 dim
+21:4-7 bold
+21:10-10 bold
+21:27-31 bold
+21:40-40 bold
+21:50-52 bold
+21:61-61 bold
+21:70-70 bold
 21:78-78 bold
 22:1-78 bold
 23:2-6 dim

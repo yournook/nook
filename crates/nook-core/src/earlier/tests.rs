@@ -118,6 +118,19 @@ fn an_update_can_bring_in_a_change_or_a_merge_but_not_a_merge_after_the_push() {
     assert!(!pushed(merged()).may_need_update());
     assert!(task(changed()).may_need_update());
     assert!(pushed(changed()).may_need_update());
+
+    // Nook tried to bring the merge in after the push, and could not.
+    let failed = |earlier, in_update| Task {
+        push_failed: Some(PushFailed {
+            commit: "c1".to_owned(),
+            detail: "git merge failed".to_owned(),
+            in_update,
+        }),
+        ..pushed(earlier)
+    };
+    assert!(failed(merged(), true).may_need_update());
+    assert!(!failed(merged(), false).may_need_update());
+    assert!(!failed(closed(1, None), true).may_need_update());
 }
 
 /// Task 2 in `state`, whose earlier task has not changed. The base branch conflicts with it.

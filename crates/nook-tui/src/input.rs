@@ -267,7 +267,8 @@ impl App {
     }
 
     fn details_key(&mut self, key: KeyEvent) {
-        if key.code == KeyCode::Enter && self.follow_item() {
+        let reads = { self.details.as_ref() }.is_some_and(|details| details.pane == Pane::Text);
+        if key.code == KeyCode::Enter && (reads && self.show_next_reason() || self.follow_item()) {
             return;
         }
         let Some(details) = &mut self.details else {
@@ -509,6 +510,9 @@ impl App {
                     details.choose(at);
                 }
                 self.follow_item();
+            }
+            Does::NextReason => {
+                self.show_next_reason();
             }
             Does::Pane(pane) => self.choose_pane(pane),
             Does::Text(Place::Note | Place::Text) => self.choose_pane(Pane::Text),

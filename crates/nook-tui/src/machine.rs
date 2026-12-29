@@ -21,7 +21,7 @@ const NAMED_FROM: usize = 50;
 const OLD: &str = "Tasks may be out of date.";
 
 /// Where the daemon is: on this machine, or on another one that the user named.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct Machine(Option<Host>);
 
 impl From<&Address> for Machine {

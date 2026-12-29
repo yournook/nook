@@ -1,16 +1,18 @@
  nook app  ? help                                                                               1 need you  0/4 running
                      │
   Pr┏━ 1 of 1  Delete accounts never confirmed ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 12 · 1m ━ ? ━ ✕ ━┓ 0
-    ┃ · agent ─ · gates ─ ? you ─ · PR                                                                  D drops it ┃──
+    ┃ · agent ─ · gates ─ ? you ─ · PR                                   D gives the task up, and keeps its branch ┃──
 ▌ 1 ┃ ? stuck  PR #40 was closed, and Nook could not drop the task                                                 ┃
-▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ issue #47 ─────────────────────────────────────────────────╮┃
-    ┃│ asked  from GitHub                         │ │ #47 Delete accounts that were never confirmed               │┃
-    ┃│ ▸ #47 Delete accounts that were n…  claude │ │ https://github.com/yournook/app/issues/47                   │┃
+▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ the pull request was closed without a merge ───────────────╮┃
+    ┃│ asked  from GitHub                         │ │ the pull request was closed without a merge                 │┃
+    ┃│   #47 Delete accounts that were n…  claude │ │                                                             │┃
+    ┃│ look at  ━━  1 of 1                        │ │                                                             │┃
+    ┃│ ▸ the pull request was closed without a m… │ │                                                             │┃
     ┃│ rules about the closed pull request        │ │                                                             │┃
-    ┃│   not dropped: PR #40 was closed, and it … │ │ After 30 days.                                              │┃
+    ┃│   not dropped: PR #40 was closed, and it … │ │                                                             │┃
     ┃│ pull request  closed                       │ │                                                             │┃
-    ┃│   #40 Task number 12                       │ │ the prompt                                                  │┃
-    ┃│ logs                                       │ │ Delete accounts never confirmed                             │┃
+    ┃│   #40 Task number 12                       │ │                                                             │┃
+    ┃│ logs                                       │ │                                                             │┃
     ┃│   setup                                    │ │                                                             │┃
     ┃│   agent                                    │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
@@ -22,13 +24,11 @@
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
-    ┃│                                            │ │                                                             │┃
-    ┃│                                            │ │                                                             │┃
-    ┃│                                            │ │                                                             │┃───╮
-    ┃│                                            │ │                                                             │┃   │
-    ┃╰────────────────────────────────────────────╯ ╰─────────────────────────────────────────────────────────────╯┃   │
+    ┃╰────────────────────────────────────────────╯ ╰─ all looked at  then  D drop ───────────────────────────────╯┃───╮
+    ┃  then  D Drop   or   O Open on GitHub                                                                        ┃   │
+    ┃                                                                                                              ┃   │
     ┃                                                                                                              ┃t  │
-    ┃  space keys   q close   C change   E edit   D drop   O GitHub         j k move  ctrl+d ctrl+u scroll  / find ┃   │
+    ┃  space keys   q close   C change   E edit   o task                  j k reason  ctrl+d ctrl+u scroll  / find ┃   │
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
   + add a project    │
   space keys   enter open   C change   E edit   D drop   n new   o task
@@ -75,9 +75,15 @@
 3:32-32 dim
 3:34-34 dim
 3:36-37 dim
-3:104-104 dim
-3:106-110 dim
-3:112-113 dim
+3:73-73 dim
+3:75-79 dim
+3:81-83 dim
+3:85-88 dim
+3:90-92 dim
+3:94-96 dim
+3:98-102 dim
+3:104-106 dim
+3:108-113 dim
 3:115-115 bold
 3:116-117 dim
 4:0-0 dim
@@ -91,9 +97,15 @@
 5:8-11 bold
 5:13-50 bold
 5:52-53 dim
-5:55-59 bold | underlined
-5:61-63 bold | underlined
-5:65-114 dim
+5:55-57 bold
+5:59-62 bold
+5:64-70 bold
+5:72-74 bold
+5:76-81 bold
+5:83-89 bold
+5:91-91 bold
+5:93-97 bold
+5:99-114 dim
 5:115-115 bold
 6:4-5 bold
 6:7-11 bold
@@ -101,65 +113,70 @@
 6:19-24 bold
 6:50-50 bold
 6:52-52 dim
-6:54-56 underlined
 6:114-114 dim
 6:115-115 bold
 7:4-5 bold
-7:9-11 bold | underlined
-7:13-18 bold
-7:20-27 bold
-7:29-32 bold
-7:34-37 bold
-7:39-40 bold
+7:9-11 underlined
 7:43-48 dim
 7:50-50 bold
 7:52-52 dim
 7:114-114 dim
 7:115-115 bold
 8:4-5 bold
-8:7-11 bold
-8:13-17 bold
-8:19-21 bold
-8:23-28 bold
-8:30-33 bold
-8:35-41 bold
+8:7-10 bold
+8:12-13 bold
+8:20-20 dim
+8:22-23 dim
+8:25-25 dim
 8:50-50 bold
 8:52-52 dim
 8:114-114 dim
 8:115-115 bold
 9:4-5 bold
+9:9-11 bold
+9:13-16 bold
+9:18-24 bold
+9:26-28 bold
+9:30-35 bold
+9:37-43 bold
+9:45-45 bold
+9:47-48 bold
 9:50-50 bold
 9:52-52 dim
 9:114-114 dim
 9:115-115 bold
 10:4-5 bold
-10:7-10 bold
-10:12-18 bold
-10:21-26 bold
+10:7-11 bold
+10:13-17 bold
+10:19-21 bold
+10:23-28 bold
+10:30-33 bold
+10:35-41 bold
 10:50-50 bold
 10:52-52 dim
 10:114-114 dim
 10:115-115 bold
 11:4-5 bold
-11:9-11 underlined
 11:50-50 bold
 11:52-52 dim
-11:54-56 bold
-11:58-63 bold
 11:114-114 dim
 11:115-115 bold
 12:4-5 bold
 12:7-10 bold
+12:12-18 bold
+12:21-26 bold
 12:50-50 bold
 12:52-52 dim
 12:114-114 dim
 12:115-115 bold
 13:4-5 bold
+13:9-11 underlined
 13:50-50 bold
 13:52-52 dim
 13:114-114 dim
 13:115-115 bold
 14:4-5 bold
+14:7-10 bold
 14:50-50 bold
 14:52-52 dim
 14:114-114 dim
@@ -219,20 +236,28 @@
 25:52-52 dim
 25:114-114 dim
 25:115-115 bold
-26:4-5 bold
-26:50-50 bold
-26:52-52 dim
-26:114-114 dim
+26:4-50 bold
+26:52-53 dim
+26:55-57 dim
+26:59-64 dim
+26:66-67 dim
+26:70-73 bold
+26:76-76 bold
+26:83-114 dim
 26:115-115 bold
 26:116-119 dim
-27:4-5 bold
-27:50-50 bold
-27:52-52 dim
-27:114-114 dim
+27:4-4 bold
+27:7-10 bold
+27:12-12 reversed
+27:13-13 bold | reversed
+27:14-14 reversed
+27:15-18 bold | reversed
+27:19-19 reversed
+27:22-23 dim
+27:27-27 bold
 27:115-115 bold
 27:119-119 dim
-28:4-50 bold
-28:52-114 dim
+28:4-4 bold
 28:115-115 bold
 28:119-119 dim
 29:4-4 bold
@@ -245,10 +270,9 @@
 30:30-30 bold
 30:41-41 bold
 30:50-50 bold
-30:59-59 bold
+30:74-74 dim
 30:76-76 dim
-30:78-78 dim
-30:80-83 dim
+30:78-83 dim
 30:86-91 dim
 30:93-98 dim
 30:100-105 dim

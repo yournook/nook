@@ -19,7 +19,7 @@
  ┃│ 11:01  ↻ rechecked   by you                                              │┃
  ┃╰──────────────────────────────────────────────────────────── 57-60 of 62 ─╯┃
  ┃                                                                            ┃
- ┃  space keys   q back   p pull request   i talk   D drop   t resume         ┃
+ ┃  space keys   q back   p pull request   i talk   t resume   o task         ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   space keys   enter open   p pull request   i talk   D drop   t resume
 --- styles
@@ -240,11 +240,11 @@
 21:50-50 on panel
 21:51-51 on surface
 21:52-52 yellow on surface bold
-21:53-58 on surface
-21:59-59 on panel
-21:60-60 on surface
-21:61-61 yellow on surface bold
-21:62-69 on surface
+21:53-60 on surface
+21:61-61 on panel
+21:62-62 on surface
+21:63-63 yellow on surface bold
+21:64-69 on surface
 21:70-77 on panel
 21:78-78 green
 22:1-78 green

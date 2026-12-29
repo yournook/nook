@@ -19,7 +19,7 @@
  ┃│ checks on GitHub  none                                                   │┃
  ┃╰─────────────────────────────────────────────────────────────── 1-5 of 9 ─╯┃
  ┃                                                                            ┃
- ┃  space keys   q close   m merge   i talk   X close PR   D drop   t resume  ┃
+ ┃  space keys   q close   tab next   m merge   i talk   X close PR  j k move ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   space keys   enter open   m merge   i talk   X close PR   D drop   t resume
 --- styles
@@ -134,11 +134,13 @@
 21:1-1 bold
 21:4-8 bold
 21:17-17 bold
-21:27-27 bold
-21:37-37 bold
-21:46-46 bold
-21:59-59 bold
-21:68-68 bold
+21:27-29 bold
+21:38-38 bold
+21:48-48 bold
+21:57-57 bold
+21:69-69 dim
+21:71-71 dim
+21:73-76 dim
 21:78-78 bold
 22:1-78 bold
 23:2-6 dim

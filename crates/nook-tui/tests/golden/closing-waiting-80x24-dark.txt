@@ -19,7 +19,7 @@
  ┃│                                                                          │┃
  ┃╰─────────────────────────────────────────────────────────────── 1-5 of 7 ─╯┃
  ┃                                                                            ┃
- ┃  space keys   q close   C change   E edit   D drop   O GitHub     j k move ┃
+ ┃  space keys   q close   C change   E edit   O GitHub   o task   D drop     ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   space keys   enter open   C change   E edit   D drop   n new   o task
 --- styles
@@ -199,18 +199,16 @@
 21:45-45 on panel
 21:46-46 on surface
 21:47-47 yellow on surface bold
-21:48-53 on surface
-21:54-54 on panel
-21:55-55 on surface
-21:56-56 yellow on surface bold
-21:57-64 on surface
-21:65-68 on panel
-21:69-69 dim on panel
-21:70-70 on panel
-21:71-71 dim on panel
-21:72-72 on panel
-21:73-76 dim on panel
-21:77-77 on panel
+21:48-55 on surface
+21:56-56 on panel
+21:57-57 on surface
+21:58-58 yellow on surface bold
+21:59-64 on surface
+21:65-65 on panel
+21:66-66 on surface
+21:67-67 yellow on surface bold
+21:68-73 on surface
+21:74-77 on panel
 21:78-78 dim
 22:1-78 dim
 23:0-0 on #1c1c2b

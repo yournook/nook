@@ -17,15 +17,17 @@ use crate::number::Numbered;
 pub(crate) enum LeadsTo {
     Task(TaskId),
     Issue(Numbered),
+    /// A page on GitHub.
+    Page(String),
 }
 
 impl Item {
-    /// What the item opens, if it is about another task or an issue without one.
+    /// What the item opens, if it is about another task, an issue without one, or a page.
     pub(crate) fn leads_to(&self) -> Option<LeadsTo> {
         match &self.id {
             ItemId::Related(task) => Some(LeadsTo::Task(*task)),
             ItemId::Blocker(_) => self.number.clone().map(LeadsTo::Issue),
-            _ => None,
+            _ => self.page.clone().map(LeadsTo::Page),
         }
     }
 }
@@ -42,8 +44,9 @@ impl Details {
         if self.reading.results.is_none() {
             return;
         }
-        let is_own = |section: &Section| section.items.iter().all(|it| it.leads_to().is_none());
-        self.sections.retain(is_own);
+        let is_other = |it: &Item| matches!(it.id, ItemId::Related(_) | ItemId::Blocker(_));
+        let has_others = |section: &Section| section.items.iter().any(is_other);
+        self.sections.retain(|section| !has_others(section));
         let tasks = { task.needs().into_iter() }.filter_map(|id| live.task(id));
         let blockers = { task.blocked_by.iter() }.filter_map(|it| blocker(task.id, it));
         let depends_on = tasks.map(|other| related(other, now)).chain(blockers);

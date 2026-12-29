@@ -24,7 +24,7 @@ use crate::behind::BehindForm;
 use crate::card::{Standing, fit_reason, reason, waits_on_pull_request};
 use crate::clipboard::Clipboard;
 use crate::closed::Closed;
-use crate::details::Details;
+use crate::details::{Details, Told};
 use crate::field::Field;
 use crate::form::Form;
 use crate::help::Topic;
@@ -545,7 +545,10 @@ impl App {
             let number = self.next_number();
             let live = &self.spaces.shown().live;
             let is_about = |task| match message {
-                Response::Snapshot { .. } => true,
+                // What helps can have to wait for the last two.
+                Response::Snapshot { .. }
+                | Response::ProjectStop { .. }
+                | Response::NoRoom { .. } => true,
                 Response::Event(recorded) => recorded.task == task,
                 // The details say it too, and no event does.
                 Response::RulesPutOff { tasks } => {
@@ -559,6 +562,9 @@ impl App {
                     let known = live.task(task).and_then(|task| task.not_closed.as_ref());
                     now.as_ref() != known
                 }
+                // That is why it needs the user, and no event says it.
+                Response::Activity(now) if now.task == task => { live.task(task) }
+                    .is_some_and(|it| it.waits_for_user() != now.activity.waits_for_user),
                 _ => false,
             };
             if let Some(details) = &mut self.details
@@ -781,7 +787,10 @@ impl App {
         self.look_at_selected();
         let number = self.next_number();
         if let Some(details) = &mut self.details {
-            details.name_accounts(Kind::all().any(|kind| self.accounts.has_several(kind)));
+            details.tell(Told {
+                names_accounts: Kind::all().any(|kind| self.accounts.has_several(kind)),
+                machine: self.machine.clone(),
+            });
             let now = Now {
                 at: self.clock,
                 zone: &self.zone,

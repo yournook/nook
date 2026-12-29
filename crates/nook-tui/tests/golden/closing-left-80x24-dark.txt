@@ -1,25 +1,25 @@
  nook app  ? help                                       1 need you  0/4 running
  ┏━ 1 of 1  Delete accounts never confirmed ━━━━━━━━━━━ task 12 · 1m ━ ? ━ ✕ ━┓
- ┃ ✓ agent ─ ✓ gates ─ - you ─ ? PR       fix does it another way, D drops it ┃
+ ┃ ✓ agent ─ ✓ gates ─ - you ─ ? PR                                           ┃
  ┃ ? undecided  PR #40 was closed without a merge                             ┃
  ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
  ┃│ asked  from GitHub                                                       │┃
- ┃│   #47 Delete accounts that were never confirmed                   claude │┃
+ ┃│ ▸ #47 Delete accounts that were never confirmed                   claude │┃
+ ┃│ look at  ━━  1 of 1                                                      │┃
+ ┃│ ○ the pull request was closed without a merge                            │┃
+ ┃│   pull request #40                                                       │┃
  ┃│ rules about the closed pull request                                      │┃
- ┃│ ▸ not dropped: PR #40 was closed, and issue #47 was closed as not plann… │┃
- ┃│ pull request  closed                                                     │┃
- ┃│   #40 Task number 12                                                     │┃
- ┃│ logs                                                                     │┃
- ┃╰─────────────────────────────────────────────────────────────── ↓ 2 more ─╯┃
- ┃╭─ rule about the closed pull request ─────────────────────────────────────╮┃
- ┃│ not dropped: PR #40 was closed, and issue #47 was closed as not planned  │┃
- ┃│ by mika, but mika wrote the issue and has no rights in the repository    │┃
+ ┃│   not dropped: PR #40 was closed, and issue #47 was closed as not plann… │┃
+ ┃╰─────────────────────────────────────────────────────────────── ↓ 3 more ─╯┃
+ ┃╭─ issue #47 ──────────────────────────────────────────────────────────────╮┃
+ ┃│ #47 Delete accounts that were never confirmed                            │┃
+ ┃│ https://github.com/yournook/app/issues/47                                │┃
  ┃│                                                                          │┃
+ ┃│ After 30 days.                                                           │┃
  ┃│                                                                          │┃
- ┃│                                                                          │┃
- ┃╰──────────────────────────────────────────────────────────────────────────╯┃
+ ┃╰─ all looked at  then  f fix ────────────────────────────────── 1-5 of 7 ─╯┃
  ┃                                                                            ┃
- ┃  space keys   q close   f fix   p pull request   i talk   D drop  j k move ┃
+ ┃  then  f fix   space keys   q close   i talk   p pull request   t resume   ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   space keys   enter open   f fix   p pull request   i talk   D drop
 --- styles
@@ -81,14 +81,6 @@
 2:29-29 line
 2:31-31 yellow bold
 2:33-34 yellow bold
-2:42-44 dim
-2:46-49 dim
-2:51-52 dim
-2:54-60 dim
-2:62-65 dim
-2:67-67 dim
-2:69-73 dim
-2:75-76 dim
 2:78-78 yellow
 2:79-79 on #252536
 3:1-1 yellow
@@ -111,60 +103,56 @@
 5:16-21 blue bold
 5:77-78 yellow
 6:1-2 yellow
-6:6-8 underlined
-6:70-75 dim
+6:3-3 on surface
+6:4-4 blue on surface
+6:5-5 on surface
+6:6-8 on surface bold | underlined
+6:9-9 on surface
+6:10-15 on surface bold
+6:16-16 on surface
+6:17-24 on surface bold
+6:25-25 on surface
+6:26-29 on surface bold
+6:30-30 on surface
+6:31-34 on surface bold
+6:35-35 on surface
+6:36-40 on surface bold
+6:41-41 on surface
+6:42-50 on surface bold
+6:51-69 on surface
+6:70-75 dim on surface
+6:76-76 on surface
 6:77-78 yellow
 7:1-2 yellow
-7:4-8 yellow bold
-7:10-14 yellow bold
-7:16-18 yellow bold
-7:20-25 yellow bold
-7:27-30 yellow bold
-7:32-38 yellow bold
+7:4-7 yellow bold
+7:9-10 yellow bold
+7:13-14 yellow
+7:17-17 dim
+7:19-20 dim
+7:22-22 dim
 7:77-78 yellow
 8:1-2 yellow
-8:3-3 on surface
-8:4-4 blue on surface
-8:5-5 on surface
-8:6-8 on surface bold
-8:9-9 on surface
-8:10-17 on surface bold
-8:18-18 on surface
-8:19-20 on surface bold
-8:21-21 on surface
-8:22-24 on surface bold
-8:25-25 on surface
-8:26-28 on surface bold
-8:29-29 on surface
-8:30-36 on surface bold
-8:37-37 on surface
-8:38-40 on surface bold
-8:41-41 on surface
-8:42-46 on surface bold
-8:47-47 on surface
-8:48-50 on surface bold
-8:51-51 on surface
-8:52-54 on surface bold
-8:55-55 on surface
-8:56-61 on surface bold
-8:62-62 on surface
-8:63-64 on surface bold
-8:65-65 on surface
-8:66-68 on surface bold
-8:69-69 on surface
-8:70-75 on surface bold
-8:76-76 on surface
+8:4-4 dim
+8:6-8 yellow bold
+8:10-13 yellow bold
+8:15-21 yellow bold
+8:23-25 yellow bold
+8:27-32 yellow bold
+8:34-40 yellow bold
+8:42-42 yellow bold
+8:44-48 yellow bold
 8:77-78 yellow
 9:1-2 yellow
-9:4-7 blue bold
-9:9-15 blue bold
-9:18-23 blue bold
 9:77-78 yellow
 10:1-2 yellow
-10:6-8 underlined
+10:4-8 yellow bold
+10:10-14 yellow bold
+10:16-18 yellow bold
+10:20-25 yellow bold
+10:27-30 yellow bold
+10:32-38 yellow bold
 10:77-78 yellow
 11:1-2 yellow
-11:4-7 blue bold
 11:77-78 yellow
 12:1-65 yellow
 12:67-67 dim
@@ -173,16 +161,13 @@
 12:76-78 yellow
 13:1-1 yellow
 13:2-3 line
-13:5-8 blue bold
-13:10-14 blue bold
-13:16-18 blue bold
-13:20-25 blue bold
-13:27-30 blue bold
-13:32-38 blue bold
-13:40-77 line
+13:5-9 blue bold | underlined
+13:11-13 blue bold | underlined
+13:15-77 line
 13:78-78 yellow
 14:1-1 yellow
 14:2-2 line
+14:4-6 underlined
 14:77-77 line
 14:78-78 yellow
 15:1-1 yellow
@@ -202,42 +187,46 @@
 18:77-77 line
 18:78-78 yellow
 19:1-1 yellow
-19:2-77 line
+19:2-3 line
+19:5-7 dim
+19:9-14 dim
+19:16-17 dim
+19:20-23 bold
+19:26-26 yellow bold
+19:32-65 line
+19:67-69 dim
+19:71-72 dim
+19:74-74 dim
+19:76-77 line
 19:78-78 yellow
 20:1-1 yellow
 20:78-78 yellow
 21:1-1 yellow
-21:2-2 on panel
-21:3-3 on surface
-21:4-8 yellow on surface bold
-21:9-14 on surface
-21:15-15 on panel
-21:16-16 on surface
-21:17-17 yellow on surface bold
-21:18-24 on surface
-21:25-25 on panel
-21:26-26 on surface
-21:27-27 yellow on surface bold
-21:28-32 on surface
-21:33-33 on panel
-21:34-34 on surface
-21:35-35 yellow on surface bold
-21:36-49 on surface
-21:50-50 on panel
-21:51-51 on surface
-21:52-52 yellow on surface bold
-21:53-58 on surface
-21:59-59 on panel
-21:60-60 on surface
-21:61-61 yellow on surface bold
-21:62-67 on surface
-21:68-68 on panel
-21:69-69 dim on panel
-21:70-70 on panel
-21:71-71 dim on panel
-21:72-72 on panel
-21:73-76 dim on panel
-21:77-77 on panel
+21:2-3 on panel
+21:4-7 on panel bold
+21:8-9 on panel
+21:10-10 yellow on panel bold
+21:11-16 on panel
+21:17-17 on surface
+21:18-22 yellow on surface bold
+21:23-28 on surface
+21:29-29 on panel
+21:30-30 on surface
+21:31-31 yellow on surface bold
+21:32-38 on surface
+21:39-39 on panel
+21:40-40 on surface
+21:41-41 yellow on surface bold
+21:42-47 on surface
+21:48-48 on panel
+21:49-49 on surface
+21:50-50 yellow on surface bold
+21:51-64 on surface
+21:65-65 on panel
+21:66-66 on surface
+21:67-67 yellow on surface bold
+21:68-75 on surface
+21:76-77 on panel
 21:78-78 yellow
 22:1-78 yellow
 23:0-0 on #1c1c2b

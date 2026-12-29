@@ -1,25 +1,25 @@
  nook app  ? help                   6 need you  4/4 running  1 queued  3 closed
  ┏━ 4 of 6  Delete accounts never confirmed ━━━━━━━━━━━ task 12 · 2h ━ ? ━ ✕ ━┓
- ┃ ✓ agent ─ ✓ gates ─ - you ─ ? PR         fix gives the review to the agent ┃
+ ┃ ✓ agent ─ ✓ gates ─ - you ─ ? PR                                           ┃
  ┃ ? undecided  PR #40 changes requested                       tab next task  ┃
  ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
  ┃│ asked  from GitHub                                                       │┃
  ┃│   #47 Delete accounts that were never confirmed                   claude │┃
- ┃│ pull request  changes requested                                          │┃
- ┃│ ▸ #40 Delete accounts never confirmed                                    │┃
+ ┃│ look at  ━━  1 of 1                                                      │┃
+ ┃│ ▸ the review on PR #40  by mika                                          │┃
  ┃│ gates                                                                    │┃
  ┃│   ✓ test                                                            2.3s │┃
  ┃│   ✓ mutation                                                        2.3s │┃
  ┃╰─────────────────────────────────────────────────────────────── ↓ 8 more ─╯┃
  ┃╭─ pull request #40 ───────────────────────────────────────────────────────╮┃
+ ┃│ changes were requested on the pull request: by mika                      │┃
  ┃│ Delete accounts never confirmed                                          │┃
  ┃│ changes requested, nook/12 into main, 1 commit                           │┃
  ┃│ closes issue #47                                                         │┃
  ┃│                                                                          │┃
- ┃│ checks on GitHub  ✓ build  ✓ test                                        │┃
- ┃╰────────────────────────────────────────────────────────────── 1-5 of 18 ─╯┃
+ ┃╰─ all looked at  then  f fix ───────────────────────────────── 1-4 of 18 ─╯┃
  ┃                                                                            ┃
- ┃  space keys   q close   f fix   i talk   m no merge   X close PR   D drop  ┃
+ ┃  then  f fix   space keys   q close   tab next   i talk   t resume         ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   space keys   enter open   f fix   i talk   X close PR   D drop   t resume
 --- styles
@@ -62,13 +62,6 @@
 2:29-29 dim
 2:31-31 bold
 2:33-34 bold
-2:44-46 dim
-2:48-52 dim
-2:54-56 dim
-2:58-63 dim
-2:65-66 dim
-2:68-70 dim
-2:72-76 dim
 2:78-78 bold
 3:1-1 bold
 3:3-3 bold
@@ -91,16 +84,19 @@
 6:77-78 bold
 7:1-2 bold
 7:4-7 bold
-7:9-15 bold
-7:18-24 bold
-7:26-34 bold
+7:9-10 bold
+7:17-17 dim
+7:19-20 dim
+7:22-22 dim
 7:77-78 bold
 8:1-2 bold
-8:6-8 bold | underlined
+8:6-8 bold
 8:10-15 bold
-8:17-24 bold
-8:26-30 bold
-8:32-40 bold
+8:17-18 bold
+8:20-21 bold | underlined
+8:23-25 bold | underlined
+8:28-29 dim
+8:31-34 dim
 8:77-78 bold
 9:1-2 bold
 9:4-8 bold
@@ -127,6 +123,15 @@
 13:78-78 bold
 14:1-1 bold
 14:2-2 dim
+14:4-10 bold
+14:12-15 bold
+14:17-25 bold
+14:27-28 bold
+14:30-32 bold
+14:34-37 bold
+14:39-46 bold
+14:48-49 bold
+14:51-54 bold
 14:77-77 dim
 14:78-78 bold
 15:1-1 bold
@@ -135,12 +140,12 @@
 15:78-78 bold
 16:1-1 bold
 16:2-2 dim
-16:11-15 underlined
-16:17-19 underlined
 16:77-77 dim
 16:78-78 bold
 17:1-1 bold
 17:2-2 dim
+17:11-15 underlined
+17:17-19 underlined
 17:77-77 dim
 17:78-78 bold
 18:1-1 bold
@@ -148,7 +153,13 @@
 18:77-77 dim
 18:78-78 bold
 19:1-1 bold
-19:2-64 dim
+19:2-3 dim
+19:5-7 dim
+19:9-14 dim
+19:16-17 dim
+19:20-23 bold
+19:26-26 bold
+19:32-64 dim
 19:66-68 dim
 19:70-71 dim
 19:73-74 dim
@@ -157,15 +168,13 @@
 20:1-1 bold
 20:78-78 bold
 21:1-1 bold
-21:4-8 bold
-21:17-17 bold
-21:27-27 bold
-21:35-35 bold
-21:44-44 dim
-21:46-47 dim
-21:49-53 dim
-21:57-57 bold
-21:70-70 bold
+21:4-7 bold
+21:10-10 bold
+21:18-22 bold
+21:31-31 bold
+21:41-43 bold
+21:52-52 bold
+21:61-61 bold
 21:78-78 bold
 22:1-78 bold
 23:2-6 dim

@@ -19,7 +19,7 @@
  ┃│ enter opens task 4.                                                      │┃
  ┃╰──────────────────────────────────────────────────────────────────────────╯┃
  ┃                                                                            ┃
- ┃  space keys   q close   s stop   tab next   j k move  ctrl+d ctrl+u scroll ┃
+ ┃  space keys   q close   tab next   s stop   o task                j k move ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   space keys   enter open   s stop   n new   o task
 --- styles
@@ -192,24 +192,22 @@
 21:18-24 on surface
 21:25-25 on panel
 21:26-26 on surface
-21:27-27 yellow on surface bold
-21:28-33 on surface
-21:34-34 on panel
-21:35-35 on surface
-21:36-38 yellow on surface bold
+21:27-29 yellow on surface bold
+21:30-35 on surface
+21:36-36 on panel
+21:37-37 on surface
+21:38-38 yellow on surface bold
 21:39-44 on surface
-21:45-46 on panel
-21:47-47 dim on panel
-21:48-48 on panel
-21:49-49 dim on panel
-21:50-50 on panel
-21:51-54 dim on panel
-21:55-56 on panel
-21:57-62 dim on panel
-21:63-63 on panel
-21:64-69 dim on panel
+21:45-45 on panel
+21:46-46 on surface
+21:47-47 yellow on surface bold
+21:48-53 on surface
+21:54-68 on panel
+21:69-69 dim on panel
 21:70-70 on panel
-21:71-76 dim on panel
+21:71-71 dim on panel
+21:72-72 on panel
+21:73-76 dim on panel
 21:77-77 on panel
 21:78-78 blue
 22:1-78 blue

@@ -19,7 +19,7 @@
  ┃│                                                                          │┃
  ┃╰──────────────────────────────────────────────────────────────────────────╯┃
  ┃                                                                            ┃
- ┃  space keys   q close   t resume   T retry   O GitHub             j k move ┃
+ ┃  space keys   q close   t resume   T retry   O GitHub   o task    j k move ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   space keys   n new
 --- styles
@@ -166,6 +166,7 @@
 21:27-27 bold
 21:38-38 bold
 21:48-48 bold
+21:59-59 bold
 21:69-69 dim
 21:71-71 dim
 21:73-76 dim

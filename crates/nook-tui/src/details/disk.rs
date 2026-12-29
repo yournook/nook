@@ -65,7 +65,7 @@ impl Details {
             let details = &mut results.details;
             if (&details.disk, &details.kept_output) != (&disk, &kept_output) {
                 (details.disk, details.kept_output) = (disk, kept_output);
-                self.sections = sections(results, self.names_accounts);
+                self.sections = sections(results, &self.told);
             }
         }
     }

@@ -7,7 +7,7 @@
     ┃╭─ task ─────────────────────────────────────╮ ╭─ other repository changed ──────────────────────────────────╮┃
     ┃│ asked                                      │ │ the clone of api in /code/api is not as it was before the   │┃
     ┃│   Use the new logger in the mailer  claude │ │ agent of run 1 (refs/heads/main moved from ba5e to c0ffee,  │┃
-    ┃│ why it needs you                           │ │ docs/login.md, src/authentication/session.rs); Nook does    │┃
+    ┃│ look at  ━━──  1 of 2                      │ │ docs/login.md, src/authentication/session.rs); Nook does    │┃
     ┃│ ▸ other repository changed                 │ │ not know whether that was the agent or somebody else, and   │┃
     ┃│   api: branch main and 2 more              │ │ undid nothing                                               │┃
     ┃│ ● other repository changed                 │ │                                                             │┃
@@ -24,11 +24,11 @@
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
-    ┃│                                            │ │                                                             │┃───╮
-    ┃╰────────────────────────────────────────────╯ ╰─────────────────────────────────────────────────────────────╯┃   │
-    ┃  a Approve all 2   r Reject   i Talk to the agent                                                            ┃   │
+    ┃╰────────────────────────────────────────────╯ ╰─ next ● other repository changed  web: not known what cha… ─╯┃───╮
+    ┃  then  a Approve all 2    r Reject   or   i Talk to the agent                                                ┃   │
+    ┃        1 not looked at yet                                                                                   ┃   │
     ┃                                                                                                              ┃t  │
-    ┃  space keys   q close   c recheck   D drop   t resume                 j k move  ctrl+d ctrl+u scroll  / find ┃   │
+    ┃  space keys   q close   t resume   c recheck   o task   D drop      j k reason  ctrl+d ctrl+u scroll  / find ┃   │
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
   + add a project    │
   space keys   enter open   a approve   r reject   i talk   c recheck   D drop   t resume   n new   o task
@@ -142,10 +142,13 @@
 8:114-114 line
 8:115-115 yellow
 9:4-5 yellow
-9:7-9 yellow bold
-9:11-12 yellow bold
-9:14-18 yellow bold
-9:20-22 yellow bold
+9:7-10 yellow bold
+9:12-13 yellow bold
+9:16-17 yellow
+9:18-19 line
+9:22-22 dim
+9:24-25 dim
+9:27-27 dim
 9:50-50 yellow
 9:52-52 line
 9:114-114 line
@@ -248,43 +251,45 @@
 25:52-52 line
 25:114-114 line
 25:115-115 yellow
-26:4-5 yellow
-26:50-50 yellow
-26:52-52 line
-26:114-114 line
+26:4-50 yellow
+26:52-53 line
+26:55-58 dim
+26:60-60 yellow
+26:62-66 bold
+26:68-77 bold
+26:79-85 bold
+26:113-114 line
 26:115-115 yellow
 26:116-119 #6b635b on #1c1c2b
-27:4-50 yellow
-27:52-114 line
+27:4-4 yellow
+27:7-10 bold
+27:12-12 on surface
+27:13-13 yellow on surface bold
+27:14-14 on surface
+27:15-21 green on surface bold
+27:22-22 on surface
+27:23-25 green on surface bold
+27:26-26 on surface
+27:27-27 green on surface bold
+27:28-28 on surface
+27:31-31 on surface
+27:32-32 yellow on surface bold
+27:33-33 on surface
+27:34-39 red on surface bold
+27:40-40 on surface
+27:43-44 dim
+27:47-47 on surface
+27:48-48 yellow on surface bold
+27:49-67 on surface
 27:115-115 yellow
 27:116-118 on #1c1c2b
 27:119-119 #6b635b on #1c1c2b
 28:4-4 yellow
-28:6-6 on green
-28:7-7 ink on green bold
-28:8-8 on green
-28:9-15 ink on green bold
-28:16-16 on green
-28:17-19 ink on green bold
-28:20-20 on green
-28:21-21 ink on green bold
-28:22-22 on green
-28:24-24 on red
-28:25-25 ink on red bold
-28:26-26 on red
-28:27-32 ink on red bold
-28:33-33 on red
-28:35-35 on mauve
-28:36-36 ink on mauve bold
-28:37-37 on mauve
-28:38-41 ink on mauve bold
-28:42-42 on mauve
-28:43-44 ink on mauve bold
-28:45-45 on mauve
-28:46-48 ink on mauve bold
-28:49-49 on mauve
-28:50-54 ink on mauve bold
-28:55-55 on mauve
+28:13-13 yellow
+28:15-17 yellow
+28:19-24 yellow
+28:26-27 yellow
+28:29-31 yellow
 28:115-115 yellow
 28:116-118 on #1c1c2b
 28:119-119 #6b635b on #1c1c2b
@@ -305,21 +310,25 @@
 30:28-28 on panel
 30:29-29 on surface
 30:30-30 yellow on surface bold
-30:31-39 on surface
-30:40-40 on panel
-30:41-41 on surface
-30:42-42 yellow on surface bold
-30:43-48 on surface
-30:49-49 on panel
-30:50-50 on surface
-30:51-51 yellow on surface bold
-30:52-59 on surface
-30:60-75 on panel
+30:31-38 on surface
+30:39-39 on panel
+30:40-40 on surface
+30:41-41 yellow on surface bold
+30:42-50 on surface
+30:51-51 on panel
+30:52-52 on surface
+30:53-53 yellow on surface bold
+30:54-59 on surface
+30:60-60 on panel
+30:61-61 on surface
+30:62-62 yellow on surface bold
+30:63-68 on surface
+30:69-73 on panel
+30:74-74 dim on panel
+30:75-75 on panel
 30:76-76 dim on panel
 30:77-77 on panel
-30:78-78 dim on panel
-30:79-79 on panel
-30:80-83 dim on panel
+30:78-83 dim on panel
 30:84-85 on panel
 30:86-91 dim on panel
 30:92-92 on panel

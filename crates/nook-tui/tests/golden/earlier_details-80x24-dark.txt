@@ -1,25 +1,25 @@
  nook app  ? help                                       1 need you  0/4 running
  ┏━ 1 of 1  Task number 3 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 3 · 1m ━ ? ━ ✕ ━┓
- ┃ ✓ agent ─ ✓ gates ─ - you ─ · PR               U brings the new changes in ┃
+ ┃ ✓ agent ─ ✓ gates ─ - you ─ · PR                                           ┃
  ┃ ? undecided  task 1 has commit c0de0002 now, and this one has its commit … ┃
  ┃╭─ task ───────────────────────────────────────────────────────────────────╮┃
  ┃│ asked                                                                    │┃
- ┃│ ▸ Task number 3                                                   claude │┃
+ ┃│   Task number 3                                                   claude │┃
+ ┃│ look at  ━━  1 of 1                                                      │┃
+ ┃│ ▸ an earlier task has other changes now                                  │┃
+ ┃│   task 1 has commit c0de0002 now, and this one has its commit c0de0001   │┃
  ┃│ logs                                                                     │┃
  ┃│   setup                                                                  │┃
- ┃│   agent                                                                  │┃
- ┃│                                                                          │┃
- ┃│                                                                          │┃
- ┃╰──────────────────────────────────────────────────────────────────────────╯┃
- ┃╭─ what was asked ─────────────────────────────────────────────────────────╮┃
- ┃│ Task number 3                                                            │┃
- ┃│ with a second line                                                       │┃
+ ┃╰─────────────────────────────────────────────────────────────── ↓ 1 more ─╯┃
+ ┃╭─ an earlier task has other changes now ──────────────────────────────────╮┃
+ ┃│ task 1 has commit c0de0002 now, and this one has its commit c0de0001     │┃
  ┃│                                                                          │┃
  ┃│                                                                          │┃
  ┃│                                                                          │┃
- ┃╰──────────────────────────────────────────────────────────────────────────╯┃
+ ┃│                                                                          │┃
+ ┃╰─ all looked at  then  U update ──────────────────────────────────────────╯┃
  ┃                                                                            ┃
- ┃  space keys   q close   i talk   U update   p pull request   D drop        ┃
+ ┃  then  U update   space keys   q close   i talk   t resume      j k reason ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   space keys   enter open   i talk   U update   p pull request   D drop
 --- styles
@@ -80,12 +80,6 @@
 2:29-29 line
 2:31-31 dim
 2:33-34 dim
-2:50-50 dim
-2:52-57 dim
-2:59-61 dim
-2:63-65 dim
-2:67-73 dim
-2:75-76 dim
 2:78-78 yellow
 2:79-79 on #252536
 3:1-1 yellow
@@ -102,36 +96,58 @@
 5:4-8 blue bold
 5:77-78 yellow
 6:1-2 yellow
-6:3-3 on surface
-6:4-4 blue on surface
-6:5-5 on surface
-6:6-9 on surface bold
-6:10-10 on surface
-6:11-16 on surface bold
-6:17-17 on surface
-6:18-18 on surface bold
-6:19-69 on surface
-6:70-75 dim on surface
-6:76-76 on surface
+6:70-75 dim
 6:77-78 yellow
 7:1-2 yellow
-7:4-7 blue bold
+7:4-7 yellow bold
+7:9-10 yellow bold
+7:13-14 yellow
+7:17-17 dim
+7:19-20 dim
+7:22-22 dim
 7:77-78 yellow
 8:1-2 yellow
+8:3-3 on surface
+8:4-4 yellow on surface
+8:5-5 on surface
+8:6-7 yellow on surface bold
+8:8-8 on surface
+8:9-15 yellow on surface bold
+8:16-16 on surface
+8:17-20 yellow on surface bold
+8:21-21 on surface
+8:22-24 yellow on surface bold
+8:25-25 on surface
+8:26-30 yellow on surface bold
+8:31-31 on surface
+8:32-38 yellow on surface bold
+8:39-39 on surface
+8:40-42 yellow on surface bold
+8:43-76 on surface
 8:77-78 yellow
 9:1-2 yellow
+9:3-76 on surface
 9:77-78 yellow
 10:1-2 yellow
+10:4-7 blue bold
 10:77-78 yellow
 11:1-2 yellow
 11:77-78 yellow
-12:1-78 yellow
+12:1-65 yellow
+12:67-67 dim
+12:69-69 dim
+12:71-74 dim
+12:76-78 yellow
 13:1-1 yellow
 13:2-3 line
-13:5-8 blue bold
-13:10-12 blue bold
-13:14-18 blue bold
-13:20-77 line
+13:5-6 blue bold
+13:8-14 blue bold
+13:16-19 blue bold
+13:21-23 blue bold
+13:25-29 blue bold
+13:31-37 blue bold
+13:39-41 blue bold
+13:43-77 line
 13:78-78 yellow
 14:1-1 yellow
 14:2-2 line
@@ -154,36 +170,44 @@
 18:77-77 line
 18:78-78 yellow
 19:1-1 yellow
-19:2-77 line
+19:2-3 line
+19:5-7 dim
+19:9-14 dim
+19:16-17 dim
+19:20-23 bold
+19:26-26 yellow bold
+19:35-77 line
 19:78-78 yellow
 20:1-1 yellow
 20:78-78 yellow
 21:1-1 yellow
-21:2-2 on panel
-21:3-3 on surface
-21:4-8 yellow on surface bold
-21:9-14 on surface
-21:15-15 on panel
-21:16-16 on surface
-21:17-17 yellow on surface bold
-21:18-24 on surface
-21:25-25 on panel
-21:26-26 on surface
-21:27-27 yellow on surface bold
-21:28-33 on surface
-21:34-34 on panel
-21:35-35 on surface
-21:36-36 yellow on surface bold
-21:37-44 on surface
-21:45-45 on panel
-21:46-46 on surface
-21:47-47 yellow on surface bold
-21:48-61 on surface
-21:62-62 on panel
-21:63-63 on surface
-21:64-64 yellow on surface bold
-21:65-70 on surface
-21:71-77 on panel
+21:2-3 on panel
+21:4-7 on panel bold
+21:8-9 on panel
+21:10-10 yellow on panel bold
+21:11-19 on panel
+21:20-20 on surface
+21:21-25 yellow on surface bold
+21:26-31 on surface
+21:32-32 on panel
+21:33-33 on surface
+21:34-34 yellow on surface bold
+21:35-41 on surface
+21:42-42 on panel
+21:43-43 on surface
+21:44-44 yellow on surface bold
+21:45-50 on surface
+21:51-51 on panel
+21:52-52 on surface
+21:53-53 yellow on surface bold
+21:54-61 on surface
+21:62-66 on panel
+21:67-67 dim on panel
+21:68-68 on panel
+21:69-69 dim on panel
+21:70-70 on panel
+21:71-76 dim on panel
+21:77-77 on panel
 21:78-78 yellow
 22:1-78 yellow
 23:0-0 on #1c1c2b

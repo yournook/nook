@@ -1,6 +1,6 @@
  nook app  ? help                                       1 need you  0/4 running
  ┏━ 1 of 1  Delete accounts never confirmed ━━━━━━━━━━━ task 12 · 1m ━ ? ━ ✕ ━┓
- ┃ ✓ agent ─ ✓ gates ─ - you ─ ? PR       fix does it another way, D drops it ┃
+ ┃ ✓ agent ─ ✓ gates ─ - you ─ ? PR                                           ┃
  ┃╭─ pull request #40 ─────────────────────────────────────────────────── ✕ ─╮┃
  ┃│ Task number 12                                                           │┃
  ┃│ closed, nook/12 into main                                                │┃
@@ -19,7 +19,7 @@
  ┃│                                                                          │┃
  ┃│  enter open on GitHub   esc close                                        │┃
  ┃╰──────────────────────────────────────────────────────────────────────────╯┃
- ┃  space keys   q close   f fix   p pull request   i talk   D drop  j k move ┃
+ ┃  then  f fix   space keys   q close   i talk   p pull request   t resume   ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   space keys   enter open   f fix   p pull request   i talk   D drop
 --- styles
@@ -58,14 +58,6 @@
 2:29-29 dim
 2:31-31 bold
 2:33-34 bold
-2:42-44 dim
-2:46-49 dim
-2:51-52 dim
-2:54-60 dim
-2:62-65 dim
-2:67-67 dim
-2:69-73 dim
-2:75-76 dim
 2:78-78 bold
 3:1-3 bold
 3:5-8 bold
@@ -121,15 +113,13 @@
 19:77-78 bold
 20:1-78 bold
 21:1-1 bold
-21:4-8 bold
-21:17-17 bold
-21:27-27 bold
-21:35-35 bold
-21:52-52 bold
-21:61-61 bold
-21:69-69 dim
-21:71-71 dim
-21:73-76 dim
+21:4-7 bold
+21:10-10 bold
+21:18-22 bold
+21:31-31 bold
+21:41-41 bold
+21:50-50 bold
+21:67-67 bold
 21:78-78 bold
 22:1-78 bold
 23:2-6 dim

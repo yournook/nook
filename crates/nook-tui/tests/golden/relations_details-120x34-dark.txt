@@ -28,7 +28,7 @@
     ┃│                                            │ │                                                             │┃   │
     ┃╰────────────────────────────────────────────╯ ╰─────────────────────────────────────────────────────────────╯┃   │
     ┃                                                                                                              ┃t  │
-    ┃  space keys   q close   C change   E edit   D drop   tab next         j k move  ctrl+d ctrl+u scroll  / find ┃   │
+    ┃  space keys   q close   tab next   C change   E edit   o task   D drop        j k move  ctrl+d ctrl+u scroll ┃   │
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
   + add a project    │
   space keys   enter open   C change   E edit   D drop   n new   o task
@@ -288,36 +288,36 @@
 30:21-27 on surface
 30:28-28 on panel
 30:29-29 on surface
-30:30-30 yellow on surface bold
-30:31-38 on surface
+30:30-32 yellow on surface bold
+30:33-38 on surface
 30:39-39 on panel
 30:40-40 on surface
 30:41-41 yellow on surface bold
-30:42-47 on surface
-30:48-48 on panel
-30:49-49 on surface
-30:50-50 yellow on surface bold
-30:51-56 on surface
-30:57-57 on panel
-30:58-58 on surface
-30:59-61 yellow on surface bold
+30:42-49 on surface
+30:50-50 on panel
+30:51-51 on surface
+30:52-52 yellow on surface bold
+30:53-58 on surface
+30:59-59 on panel
+30:60-60 on surface
+30:61-61 yellow on surface bold
 30:62-67 on surface
-30:68-75 on panel
-30:76-76 dim on panel
-30:77-77 on panel
-30:78-78 dim on panel
-30:79-79 on panel
-30:80-83 dim on panel
-30:84-85 on panel
-30:86-91 dim on panel
-30:92-92 on panel
-30:93-98 dim on panel
-30:99-99 on panel
-30:100-105 dim on panel
-30:106-107 on panel
-30:108-108 dim on panel
-30:109-109 on panel
-30:110-113 dim on panel
+30:68-68 on panel
+30:69-69 on surface
+30:70-70 yellow on surface bold
+30:71-76 on surface
+30:77-83 on panel
+30:84-84 dim on panel
+30:85-85 on panel
+30:86-86 dim on panel
+30:87-87 on panel
+30:88-91 dim on panel
+30:92-93 on panel
+30:94-99 dim on panel
+30:100-100 on panel
+30:101-106 dim on panel
+30:107-107 on panel
+30:108-113 dim on panel
 30:114-114 on panel
 30:115-115 dim
 30:116-118 on #1c1c2b

@@ -1,34 +1,34 @@
  nook app  ? help                                                                               1 need you  0/4 running
                      │
   Pr┏━ 1 of 1  Task number 21 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 21 · 50m ━ ? ━ ✕ ━┓ 0
-    ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR                                                        fix and talk go back ┃──
+    ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR                   f gives the agent what is wrong, with the end of the logs ┃──
 ▌ 1 ┃ ✗ failed  checks failed: "mutants" did not finish in 45m                                                     ┃
 ▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ log of mutants, standard output ───────────────────────────╮┃
-    ┃│ asked                                      │ │ the output in /logs/check-2.stdout                          │┃
-    ┃│   Task number 21                    claude │ │                                                             │┃
-    ┃│ why it stopped                             │ │                                                             │┃
-    ┃│   checks failed╭─ Give task 21 more time? ──────────────────────────────────────────── ✕ ─╮                │┃
-    ┃│ gates          │ Task number 21                                                           │                │┃
-    ┃│   ✓ lint       │                                                                          │                │┃
-    ┃│ ▸ ✗ mutants  di│ mutants did not finish in 45m.                                           │                │┃
-    ┃│ commits  1     │ They run again on the same commit with these limits,                     │                │┃
-    ┃│   ccccccc Sort │ and go on from where they stopped if they can.                           │                │┃
-    ┃│ changes  1 file│ The other gates keep their results. nook.toml stays.                     │                │┃
-    ┃│   src/search.rs│ An empty field runs every gate again instead.                            │                │┃
-    ┃│ logs           │  mutants 90m                                                             │                │┃
+    ┃│ asked                                      │ │ a gate ran out of time: checks failed: "mutants" did not    │┃
+    ┃│   Task number 21                    claude │ │ finish in 45m                                               │┃
+    ┃│ look at  ━━  1 of 1                        │ │ the output in /logs/check-2.stdout                          │┃
+    ┃│ ▸ a gate ran ou╭─ Give task 21 more time? ──────────────────────────────────────────── ✕ ─╮                │┃
+    ┃│   log of mutant│ Task number 21                                                           │                │┃
+    ┃│ gates          │                                                                          │                │┃
+    ┃│   ✓ lint       │ mutants did not finish in 45m.                                           │                │┃
+    ┃│   ✗ mutants  di│ They run again on the same commit with these limits,                     │                │┃
+    ┃│ commits  1     │ and go on from where they stopped if they can.                           │                │┃
+    ┃│   ccccccc Sort │ The other gates keep their results. nook.toml stays.                     │                │┃
+    ┃│ changes  1 file│ An empty field runs every gate again instead.                            │                │┃
+    ┃│   src/search.rs│  mutants 90m                                                             │                │┃
+    ┃│ logs           │                                                                          │                │┃
     ┃│   setup        │                                                                          │                │┃
     ┃│   agent        │                                                                          │                │┃
-    ┃│                │                                                                          │                │┃
     ┃│                │                                                                          │                │┃
     ┃│                │  enter recheck   esc cancel   ctrl+j new line                            │                │┃
     ┃│                ╰──────────────────────────────────────────────────────────────────────────╯                │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
-    ┃│                                            │ │                                                             │┃───╮
-    ┃╰────────────────────────────────────────────╯ ╰─────────────────────────────────────────────────────────────╯┃   │
-    ┃  f Fix   t Resume   T Retry   i Talk to the agent                                                            ┃   │
+    ┃╰────────────────────────────────────────────╯ ╰─ all looked at  then  f fix ────────────────────────────────╯┃───╮
+    ┃  then  f Fix   or   i Talk to the agent    t Resume    T Retry                                               ┃   │
+    ┃                                                                                                              ┃   │
     ┃                                                                                                              ┃e  │
-    ┃  space keys   q close   c recheck   D drop   e stderr                 j k move  ctrl+d ctrl+u scroll  / find ┃   │
+    ┃  space keys   q close   c recheck   e stderr   o task   D drop      j k reason  ctrl+d ctrl+u scroll  / find ┃   │
     ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
   + add a project    │
   space keys   enter open   f fix   i talk   t resume   T retry   c recheck   D drop   n new   o task
@@ -72,10 +72,18 @@
 3:32-32 dim
 3:34-34 dim
 3:36-37 dim
-3:94-96 dim
-3:98-100 dim
-3:102-105 dim
-3:107-108 dim
+3:57-57 dim
+3:59-63 dim
+3:65-67 dim
+3:69-73 dim
+3:75-78 dim
+3:80-81 dim
+3:83-88 dim
+3:90-93 dim
+3:95-97 dim
+3:99-101 dim
+3:103-104 dim
+3:106-108 dim
 3:110-113 dim
 3:115-115 bold
 3:116-117 dim
@@ -101,24 +109,43 @@
 6:7-11 bold
 6:50-50 bold
 6:52-52 dim
+6:54-54 bold
+6:56-59 bold
+6:61-63 bold
+6:65-67 bold
+6:69-70 bold
+6:72-76 bold
+6:78-83 bold
+6:85-91 bold
+6:93-101 bold
+6:103-105 bold
+6:107-109 bold
 6:114-114 dim
 6:115-115 bold
 7:4-5 bold
 7:43-48 dim
 7:50-50 bold
 7:52-52 dim
+7:54-59 bold
+7:61-62 bold
+7:64-66 bold
 7:114-114 dim
 7:115-115 bold
 8:4-5 bold
-8:7-9 bold
-8:11-12 bold
-8:14-20 bold
+8:7-10 bold
+8:12-13 bold
+8:20-20 dim
+8:22-23 dim
+8:25-25 dim
 8:50-50 bold
 8:52-52 dim
 8:114-114 dim
 8:115-115 bold
 9:4-5 bold
-9:22-23 bold
+9:9-9 bold
+9:11-14 bold
+9:16-18 bold
+9:20-23 bold
 9:25-28 bold
 9:30-33 bold
 9:35-36 bold
@@ -130,7 +157,6 @@
 9:114-114 dim
 9:115-115 bold
 10:4-5 bold
-10:7-11 bold
 10:22-22 bold
 10:24-27 bold
 10:29-34 bold
@@ -139,39 +165,39 @@
 10:114-114 dim
 10:115-115 bold
 11:4-5 bold
-11:9-9 bold
+11:7-11 bold
 11:22-22 bold
 11:97-97 bold
 11:114-114 dim
 11:115-115 bold
 12:4-5 bold
 12:9-9 bold
-12:11-17 bold
-12:20-22 bold
+12:22-22 bold
 12:97-97 bold
 12:114-114 dim
 12:115-115 bold
 13:4-5 bold
-13:7-13 bold
-13:16-16 bold
+13:9-9 bold
 13:22-22 bold
 13:97-97 bold
 13:114-114 dim
 13:115-115 bold
 14:4-5 bold
+14:7-13 bold
+14:16-16 bold
 14:22-22 bold
 14:97-97 bold
 14:114-114 dim
 14:115-115 bold
 15:4-5 bold
-15:7-13 bold
-15:16-16 bold
-15:18-22 bold
+15:22-22 bold
 15:97-97 bold
 15:114-114 dim
 15:115-115 bold
 16:4-5 bold
-16:22-22 bold
+16:7-13 bold
+16:16-16 bold
+16:18-22 bold
 16:24-25 dim
 16:27-31 dim
 16:33-37 dim
@@ -184,12 +210,12 @@
 16:114-114 dim
 16:115-115 bold
 17:4-5 bold
-17:7-10 bold
 17:22-22 bold
 17:97-97 bold
 17:114-114 dim
 17:115-115 bold
 18:4-5 bold
+18:7-10 bold
 18:22-22 bold
 18:97-97 bold
 18:114-114 dim
@@ -237,43 +263,30 @@
 25:52-52 dim
 25:114-114 dim
 25:115-115 bold
-26:4-5 bold
-26:50-50 bold
-26:52-52 dim
-26:114-114 dim
+26:4-50 bold
+26:52-53 dim
+26:55-57 dim
+26:59-64 dim
+26:66-67 dim
+26:70-73 bold
+26:76-76 bold
+26:82-114 dim
 26:115-115 bold
 26:116-119 dim
-27:4-50 bold
-27:52-114 dim
+27:4-4 bold
+27:7-10 bold
+27:12-12 reversed
+27:13-13 bold | reversed
+27:14-14 reversed
+27:15-17 bold | reversed
+27:18-18 reversed
+27:21-22 dim
+27:26-26 bold
+27:49-49 bold
+27:61-61 bold
 27:115-115 bold
 27:119-119 dim
 28:4-4 bold
-28:6-6 reversed
-28:7-7 bold | reversed
-28:8-8 reversed
-28:9-11 bold | reversed
-28:12-12 reversed
-28:14-14 reversed
-28:15-15 bold | reversed
-28:16-16 reversed
-28:17-22 bold | reversed
-28:23-23 reversed
-28:25-25 reversed
-28:26-26 bold | reversed
-28:27-27 reversed
-28:28-32 bold | reversed
-28:33-33 reversed
-28:35-35 reversed
-28:36-36 bold | reversed
-28:37-37 reversed
-28:38-41 bold | reversed
-28:42-42 reversed
-28:43-44 bold | reversed
-28:45-45 reversed
-28:46-48 bold | reversed
-28:49-49 reversed
-28:50-54 bold | reversed
-28:55-55 reversed
 28:115-115 bold
 28:119-119 dim
 29:4-4 bold
@@ -285,10 +298,11 @@
 30:20-20 bold
 30:30-30 bold
 30:42-42 bold
-30:51-51 bold
+30:53-53 bold
+30:62-62 bold
+30:74-74 dim
 30:76-76 dim
-30:78-78 dim
-30:80-83 dim
+30:78-83 dim
 30:86-91 dim
 30:93-98 dim
 30:100-105 dim

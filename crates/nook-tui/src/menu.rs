@@ -71,10 +71,10 @@ fn moves(label: &'static str, name: &str) -> Entry {
 }
 
 impl App {
-    /// How many reasons the current task has for the user, if they were read.
+    /// How many reasons an approval of the current task is about, if they were read.
     pub(crate) fn reasons(&self) -> Option<usize> {
         let count = match &self.details {
-            Some(details) => details.signals(&self.spaces.shown().looked).0,
+            Some(details) => details.to_approve(),
             None => self.glance()?.details.signals.len(),
         };
         (count > 0).then_some(count)

@@ -112,32 +112,38 @@ If the command fails, for example because the task does not exist, it prints not
           {
             "kind": "fix",
             "command": "nook task fix 1",
-            "does": "gives the agent what is wrong, with the end of the logs"
+            "does": "gives the agent what is wrong, with the end of the logs",
+            "goes_on": true
           },
           {
             "kind": "more_time",
             "command": "nook task recheck 1 --more-time",
-            "does": "runs the gates that ran out of time again, with more of it"
+            "does": "runs the gates that ran out of time again, with more of it",
+            "goes_on": false
           },
           {
             "kind": "retry",
             "command": "nook task retry 1",
-            "does": "starts the agent in a new conversation, because it cannot go on: the ID of its last conversation is not known"
+            "does": "starts the agent in a new conversation, because it cannot go on: the ID of its last conversation is not known",
+            "goes_on": false
           },
           {
             "kind": "recheck",
             "command": "nook task recheck 1",
-            "does": "runs the gates again, without the agent"
+            "does": "runs the gates again, without the agent",
+            "goes_on": false
           },
           {
             "kind": "rerun_ci",
             "command": "nook task rerun-ci 1",
-            "does": "runs the checks on GitHub again"
+            "does": "runs the checks on GitHub again",
+            "goes_on": false
           },
           {
             "kind": "drop",
             "command": "nook task drop 1",
-            "does": "gives the task up, and keeps its branch"
+            "does": "gives the task up, and keeps its branch",
+            "goes_on": false
           }
         ]
       }
@@ -333,32 +339,38 @@ If the command fails, for example because the task does not exist, it prints not
         {
           "kind": "fix",
           "command": "nook task fix 1",
-          "does": "gives the agent what is wrong, with the end of the logs"
+          "does": "gives the agent what is wrong, with the end of the logs",
+          "goes_on": true
         },
         {
           "kind": "more_time",
           "command": "nook task recheck 1 --more-time",
-          "does": "runs the gates that ran out of time again, with more of it"
+          "does": "runs the gates that ran out of time again, with more of it",
+          "goes_on": false
         },
         {
           "kind": "retry",
           "command": "nook task retry 1",
-          "does": "starts the agent in a new conversation, because it cannot go on: the ID of its last conversation is not known"
+          "does": "starts the agent in a new conversation, because it cannot go on: the ID of its last conversation is not known",
+          "goes_on": false
         },
         {
           "kind": "recheck",
           "command": "nook task recheck 1",
-          "does": "runs the gates again, without the agent"
+          "does": "runs the gates again, without the agent",
+          "goes_on": false
         },
         {
           "kind": "rerun_ci",
           "command": "nook task rerun-ci 1",
-          "does": "runs the checks on GitHub again"
+          "does": "runs the checks on GitHub again",
+          "goes_on": false
         },
         {
           "kind": "drop",
           "command": "nook task drop 1",
-          "does": "gives the task up, and keeps its branch"
+          "does": "gives the task up, and keeps its branch",
+          "goes_on": false
         }
       ]
     },

@@ -190,12 +190,14 @@
         {
           "kind": "resume",
           "command": "nook task resume 7",
-          "does": "lets the agent go on in its conversation"
+          "does": "lets the agent go on in its conversation",
+          "goes_on": true
         },
         {
           "kind": "on_github",
           "command": null,
-          "does": "reopen the pull request on GitHub"
+          "does": "reopen the pull request on GitHub",
+          "goes_on": false
         }
       ]
     }
@@ -380,12 +382,14 @@
         {
           "kind": "resume",
           "command": "nook task resume 7",
-          "does": "lets the agent go on in its conversation"
+          "does": "lets the agent go on in its conversation",
+          "goes_on": true
         },
         {
           "kind": "on_github",
           "command": null,
-          "does": "reopen the pull request on GitHub"
+          "does": "reopen the pull request on GitHub",
+          "goes_on": false
         }
       ]
     }
@@ -570,12 +574,14 @@
         {
           "kind": "resume",
           "command": "nook task resume 7",
-          "does": "lets the agent go on in its conversation"
+          "does": "lets the agent go on in its conversation",
+          "goes_on": true
         },
         {
           "kind": "on_github",
           "command": null,
-          "does": "reopen the pull request on GitHub"
+          "does": "reopen the pull request on GitHub",
+          "goes_on": false
         }
       ]
     }
@@ -766,12 +772,14 @@
         {
           "kind": "resume",
           "command": "nook task resume 7",
-          "does": "lets the agent go on in its conversation"
+          "does": "lets the agent go on in its conversation",
+          "goes_on": true
         },
         {
           "kind": "on_github",
           "command": null,
-          "does": "reopen the pull request on GitHub"
+          "does": "reopen the pull request on GitHub",
+          "goes_on": false
         }
       ]
     }
@@ -958,12 +966,14 @@
         {
           "kind": "resume",
           "command": "nook task resume 7",
-          "does": "lets the agent go on in its conversation"
+          "does": "lets the agent go on in its conversation",
+          "goes_on": true
         },
         {
           "kind": "on_github",
           "command": null,
-          "does": "reopen the pull request on GitHub"
+          "does": "reopen the pull request on GitHub",
+          "goes_on": false
         }
       ]
     }
@@ -1148,12 +1158,14 @@
         {
           "kind": "resume",
           "command": "nook task resume 7",
-          "does": "lets the agent go on in its conversation"
+          "does": "lets the agent go on in its conversation",
+          "goes_on": true
         },
         {
           "kind": "on_github",
           "command": null,
-          "does": "reopen the pull request on GitHub"
+          "does": "reopen the pull request on GitHub",
+          "goes_on": false
         }
       ]
     }
@@ -1342,12 +1354,14 @@
         {
           "kind": "resume",
           "command": "nook task resume 7",
-          "does": "lets the agent go on in its conversation"
+          "does": "lets the agent go on in its conversation",
+          "goes_on": true
         },
         {
           "kind": "on_github",
           "command": null,
-          "does": "reopen the pull request on GitHub"
+          "does": "reopen the pull request on GitHub",
+          "goes_on": false
         }
       ]
     }
@@ -1533,12 +1547,14 @@
         {
           "kind": "resume",
           "command": "nook task resume 7",
-          "does": "lets the agent go on in its conversation"
+          "does": "lets the agent go on in its conversation",
+          "goes_on": true
         },
         {
           "kind": "on_github",
           "command": null,
-          "does": "reopen the pull request on GitHub"
+          "does": "reopen the pull request on GitHub",
+          "goes_on": false
         }
       ]
     }
@@ -1728,12 +1744,14 @@
         {
           "kind": "resume",
           "command": "nook task resume 7",
-          "does": "lets the agent go on in its conversation"
+          "does": "lets the agent go on in its conversation",
+          "goes_on": true
         },
         {
           "kind": "on_github",
           "command": null,
-          "does": "reopen the pull request on GitHub"
+          "does": "reopen the pull request on GitHub",
+          "goes_on": false
         }
       ]
     }
@@ -1923,12 +1941,14 @@
         {
           "kind": "resume",
           "command": "nook task resume 7",
-          "does": "lets the agent go on in its conversation"
+          "does": "lets the agent go on in its conversation",
+          "goes_on": true
         },
         {
           "kind": "on_github",
           "command": null,
-          "does": "reopen the pull request on GitHub"
+          "does": "reopen the pull request on GitHub",
+          "goes_on": false
         }
       ]
     }

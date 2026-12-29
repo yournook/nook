@@ -54,8 +54,10 @@ pub struct Cause {
     pub look_at: Vec<Place>,
 }
 
-/// What a [`Cause`] is.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, strum::VariantArray)]
+/// What a [`Cause`] is. The order says nothing.
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, strum::VariantArray,
+)]
 #[serde(rename_all = "snake_case")]
 pub enum CauseKind {
     /// A task that it waits for was dropped or cleaned.
@@ -386,11 +388,13 @@ pub(crate) mod samples {
                     kind: ActionKind::Resume,
                     command: Some("nook task resume 7".to_owned()),
                     does: "lets the agent go on in its conversation".to_owned(),
+                    goes_on: true,
                 },
                 Action {
                     kind: ActionKind::OnGitHub,
                     command: None,
                     does: "reopen the pull request on GitHub".to_owned(),
+                    goes_on: false,
                 },
             ],
         }

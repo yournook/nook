@@ -47,7 +47,7 @@ async fn lead(issues: &[CountedIssue]) -> (Talks, FakeGitHub, Run) {
     (it, github, run)
 }
 
-async fn reads_with(
+pub(in crate::scheduler::lead) async fn reads_with(
     it: &Talks,
     run: &Run,
     name: Option<&str>,

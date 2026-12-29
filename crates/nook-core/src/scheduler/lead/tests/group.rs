@@ -12,6 +12,7 @@ use tokio::time::Instant;
 
 use super::super::add_task::tests::{adds, adds_with, asked};
 use super::super::fixture::{Run, Talks, app, lead_of_app, project};
+use super::super::issues::tests::reads_with;
 use super::*;
 use crate::event::ByLead;
 use crate::operation::{Answer, Operation};
@@ -774,6 +775,8 @@ async fn a_project_that_joins_is_there_from_the_next_start_on() {
     let error = adds(&it, &run, named("web", "call-1")).await.unwrap_err();
     assert!(error.contains("name one of \"api\", \"app\""), "{error}");
     assert_eq!(it.tasks("web"), []);
+    let error = reads_with(&it, &run, Some("web"), None).await.unwrap_err();
+    assert!(error.contains("name one of \"api\", \"app\""), "{error}");
     it.ends_turn(&run).await;
     it.exits(&run).await;
 

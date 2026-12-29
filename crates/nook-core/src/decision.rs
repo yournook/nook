@@ -28,6 +28,9 @@ use crate::task::{Task, TaskId, TaskState};
 /// that was not checked is approved; a rejection does not, because it changes
 /// no code. Nothing is merged, and the worktree and the branch stay.
 ///
+/// `is_branch_read` is whether the commits that the branch has now are recorded. If not, a
+/// rejection [says so](StateChanged::branch_unread).
+///
 /// `repo` is any path inside the repository, and `lock` the lock file of the
 /// project, from [`NookDir::project_lock`](crate::paths::NookDir::project_lock).
 /// The [`ProjectLock`] is held while the task is read and changed, so that the
@@ -43,7 +46,7 @@ pub fn decide(
     store: &mut EventStore,
     lock: &Path,
     repo: &Path,
-    id: TaskId,
+    (id, is_branch_read): (TaskId, bool),
     shown: Option<u32>,
     verdict: Verdict,
 ) -> Result<Task, Error> {
@@ -57,7 +60,8 @@ pub fn decide(
              look at the results of run {last} and decide again"
         )));
     }
-    if matches!(verdict, Verdict::Approved { .. }) {
+    let has_nothing_new = matches!(verdict, Verdict::Approved { .. });
+    if has_nothing_new {
         ensure_at(repo, id, &task.branch, &commit, "approved")?;
     }
     let decision = Decision {
@@ -65,7 +69,9 @@ pub fn decide(
         commit,
         verdict,
     };
-    store.change_state(id, StateChanged::decided(task.state, decision)?)
+    let mut change = StateChanged::decided(task.state, decision)?;
+    change.branch_unread = !is_branch_read && !has_nothing_new;
+    store.change_state(id, change)
 }
 
 /// The commit that a decision about `task` with this `history` is about.

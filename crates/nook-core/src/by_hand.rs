@@ -12,6 +12,7 @@
 
 pub(crate) mod event;
 pub(crate) mod left;
+pub(crate) mod pushed;
 pub(crate) mod start;
 
 use std::collections::HashSet;
@@ -104,6 +105,9 @@ pub struct WorktreeNow {
     pub in_the_way: Option<String>,
     /// Why Nook does not know any of this, or whether there are new commits.
     pub not_known: Option<String>,
+    /// Why the gates have not started by themselves yet, although a person has pushed the commits.
+    /// Nook tries again.
+    pub push_waits: Option<String>,
 }
 
 impl CommitLine {
@@ -476,7 +480,7 @@ pub(crate) fn worktree_now(
             .collect(),
         more,
         in_the_way: in_the_way(git, branch)?,
-        not_known: None,
+        ..WorktreeNow::default()
     })
 }
 

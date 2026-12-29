@@ -25,7 +25,7 @@ Each item of `commits` and `lost`:
 
 `commits_by_hand` has the same items as `commits`. They are those that a run of the task went on with and that are not from the agent, in the order in which Nook found them. One that neither the branch nor `commit` has anymore is not in it: a person undid it, or the agent dropped or rewrote it. A commit of the task that is not in it, nor in `by_hand`, is from the agent, or from Nook for its changes. If `has_base_commits` is true, it can also be one of the base branch: a run went on with `from_base`, and Nook does not say which commits those are.
 
-`worktree_now` is what keeps the checks from running on the new commits now. It is null if nothing does, and for a task that is active or closed:
+`worktree_now` is what keeps the checks from running on the new commits now. It is null if Nook knows of nothing that does, and for a task that is active or closed:
 
 | Field | Type | Meaning |
 | --- | --- | --- |
@@ -33,3 +33,4 @@ Each item of `commits` and `lost`:
 | `more` | number | How many more there are. |
 | `in_the_way` | string or null | That another branch or none is checked out, or that a merge or a rebase is not finished, for people. |
 | `not_known` | string or null | Why Nook could not find out any of this, or whether there are new commits, for people. Then the other fields say nothing. |
+| `push_waits` | string or null | Why the gates have not started by themselves yet, although the commits [are pushed](../terminal-ui/by-hand.md#push-your-commits), for people. Nook tries again. |

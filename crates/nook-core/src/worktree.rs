@@ -82,7 +82,7 @@ pub(crate) use clean::{
 pub(crate) use commits::unfinished;
 pub use drop_task::DropOutcome;
 pub(crate) use drop_task::{
-    HAS_WORKTREE, Place, close_merged, drop_again, drop_task, was_branch_deleted,
+    HAS_WORKTREE, Place, close_merged, drop_again, drop_task, may_close_merged, was_branch_deleted,
     why_drop_by_itself,
 };
 pub(crate) use gone::is_gone;

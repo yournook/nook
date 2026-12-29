@@ -19,12 +19,14 @@
 mod alike;
 mod answer;
 mod base;
+mod by_hand;
 pub(crate) mod closing;
 mod end;
 pub(crate) mod event;
 mod job;
 #[cfg(test)]
 mod malformed;
+pub(crate) mod merged;
 mod readiness;
 pub(crate) mod rerun;
 mod status;
@@ -38,7 +40,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::Error;
-use crate::bases::has_commit;
+use crate::bases::{has_commit, is_ancestor};
 use crate::branch::ensure_at;
 use crate::conversation::quote;
 use crate::environment::Environment;
@@ -55,6 +57,7 @@ use crate::text::plain;
 
 pub(crate) use answer::{BATCH, kept_of_comment, read_statuses, statuses};
 pub use base::BaseBranch;
+pub(crate) use by_hand::{is_as_before, opened_by_hand};
 pub use closing::{
     AppliedRule, CloseRule, ClosedInQueue, Closing, DropRule, NotDropped, RETRY, RetryComment,
     RuleReport, RuleRetries, WONTFIX,
@@ -201,9 +204,13 @@ pub(crate) struct Push<'a> {
 }
 
 impl Push<'_> {
-    /// Finds out what [`Push::open`] would do. Asks GitHub and changes nothing.
+    /// Finds out what [`Push::open`] would do. Asks GitHub and changes nothing there.
     /// `details` are those of the task.
-    pub(crate) fn plan(&self, store: &EventStore, details: &TaskDetails) -> Result<Plan, Error> {
+    pub(crate) fn plan(
+        &self,
+        store: &mut EventStore,
+        details: &TaskDetails,
+    ) -> Result<Plan, Error> {
         let (task, target, open) = self.find(store)?;
         // What GitHub named as its own is there, although no remote branch knows it.
         let seen = store.history(self.id)?.bases.on_github(self.repo)?;
@@ -276,34 +283,37 @@ impl Push<'_> {
                 source,
             )
         })?;
-        let pull_request = PullRequest {
-            number: opened.number,
-            url: opened.html_url,
-            title: opened.title,
-            commit: target.commit.clone(),
-        };
+        let pull_request = opened.with(target.commit.clone());
         let before = task
             .pull_request
             .as_ref()
             .zip(task.pull_request_status.clone());
+        let events = store.events(self.id)?;
         let status = before
             .filter(|(known, status)| {
                 known.number == pull_request.number && status.state == PullRequestState::Open
             })
-            .map(|(_, status)| status.after_push(pull_request.commit.clone()));
+            .map(|(_, status)| status.after_push(pull_request.commit.clone(), &events));
         store.record_push(self.id, pull_request.clone(), status)?;
         tracing::info!(task = %self.id, url = pull_request.url, "pushed the task to its pull request");
         Ok((task, pull_request))
     }
 
     /// Pushes the task without being asked: what [`Push::plan`] finds, to the pull
-    /// request of the task if it has one.
+    /// request of the task if it has one. Fails with [`Error::MergedAlready`] as `p` does.
     pub(crate) fn open_unasked(
         &self,
         store: &mut EventStore,
         details: &TaskDetails,
     ) -> Result<(), Error> {
-        let Plan { target, title, .. } = self.plan(store, details)?;
+        let (task, target, found) = self.look(store)?;
+        let title = match found {
+            Some(Found::Merged(merged)) => {
+                return Err(Self::follow_merged(store, &task, merged, target.commit));
+            }
+            Some(Found::Open(open)) => open.title,
+            None => task.title(),
+        };
         if let Some(early) = target.early {
             return Err(Error::other(format!("it is too early: {early}")));
         }
@@ -320,7 +330,50 @@ impl Push<'_> {
     }
 
     /// The task, where it would be pushed, and the open pull request of its branch.
-    fn find(&self, store: &EventStore) -> Result<(Task, Target, Option<Opened>), Error> {
+    ///
+    /// Fails with [`Error::MergedAlready`] if a person had the commit merged already: another pull
+    /// request would show it again.
+    fn find(&self, store: &mut EventStore) -> Result<(Task, Target, Option<Opened>), Error> {
+        let (task, target, found) = self.look(store)?;
+        let open = match found {
+            Some(Found::Merged(merged)) => {
+                return Err(Self::follow_merged(store, &task, merged, target.commit));
+            }
+            Some(Found::Open(open)) => Some(open),
+            None => None,
+        };
+        Ok((task, target, open))
+    }
+
+    /// Records that the pull request `merged`, which a person had merged with `commit`, is that of
+    /// `task`, unless something new is known about the task. This can be the only time that Nook hears
+    /// of it: once Git has removed the remote branch, nothing says anymore that somebody has pushed the
+    /// commit. Whoever follows it hears of the merge next, and closes the task.
+    ///
+    /// Nothing is recorded if Nook follows it already: that would forget that it was merged, and which
+    /// commit it had. One that was closed is asked about again only after a record.
+    ///
+    /// Returns why nothing is pushed.
+    fn follow_merged(store: &mut EventStore, task: &Task, merged: Opened, commit: String) -> Error {
+        let already = Error::MergedAlready {
+            number: merged.number,
+            id: task.id,
+        };
+        let known = { task.pull_request.as_ref() }.filter(|known| known.number == merged.number);
+        let status = task.pull_request_status.as_ref();
+        let was_closed = status.is_some_and(|status| status.state == PullRequestState::Closed);
+        if known.is_some() && !was_closed {
+            return already;
+        }
+        let pull_request = merged.with(known.map_or(commit, |known| known.commit.clone()));
+        tracing::info!(task = %task.id, url = pull_request.url, "a person had it merged already");
+        store
+            .record_push_if(task.id, pull_request, None, |now| is_as_before(now, task))
+            .map_or_else(|error| error, |_| already)
+    }
+
+    /// The task, where it would be pushed, and what GitHub has of its branch.
+    fn look(&self, store: &EventStore) -> Result<(Task, Target, Option<Found>), Error> {
         let (task, commit) = {
             let _lock = ProjectLock::acquire(self.lock)?;
             let task = store.task(self.id)?;
@@ -329,7 +382,10 @@ impl Push<'_> {
             (task, commit)
         };
         let repository = repository_of(self.repo)?;
-        let open = self.github(&repository).find(&task.branch)?;
+        let github = self.github(&repository);
+        let found = github.find(&task.branch, |merged| {
+            self.has_merged(merged, &task, &commit)
+        })?;
         let mut early = task.too_early();
         if early.is_none() && self.shows_others(store)? {
             early = Some(format!(
@@ -342,10 +398,35 @@ impl Push<'_> {
             repository,
             base: self.base.to_owned(),
             commit,
-            pull_request: open.as_ref().map(|open| open.number),
+            pull_request: match &found {
+                Some(Found::Open(open)) => Some(open.number),
+                Some(Found::Merged(_)) | None => None,
+            },
             early,
         };
-        Ok((task, target, open))
+        Ok((task, target, found))
+    }
+
+    /// Whether the `merged` pull request brought `commit` of `task` into the base branch, or is the one
+    /// that Nook follows. Somebody can have pushed more on top before the merge, so that is fetched.
+    ///
+    /// Fails if nobody can tell: another pull request could show again what was merged already.
+    fn has_merged(&self, merged: &Listed, task: &Task, commit: &str) -> Result<bool, Error> {
+        let (number, last) = (merged.opened.number, &merged.head.sha);
+        let is_followed = { task.pull_request.as_ref() }.is_some_and(|it| it.number == number);
+        if !is_followed && merged.base.name != self.base {
+            return Ok(false);
+        }
+        fetch(self.repo, self.environment, last)
+            .and_then(|()| is_ancestor(self.repo, commit, last))
+            .map_err(|error| {
+                let unknown = format!(
+                    "pull request #{number} was merged, and Nook cannot tell whether it has the last \
+                     commit of task {}, so nothing was pushed; try again when that can be found out",
+                    self.id
+                );
+                Error::failed(unknown, error)
+            })
     }
 
     fn github<'b>(&'b self, repository: &'b str) -> GitHub<'b> {
@@ -654,14 +735,89 @@ struct Opened {
     title: String,
 }
 
+impl Opened {
+    /// What is recorded of it once it has `commit`.
+    fn with(self, commit: String) -> PullRequest {
+        PullRequest {
+            number: self.number,
+            url: self.html_url,
+            title: self.title,
+            commit,
+        }
+    }
+}
+
+/// The pull request that a branch has already.
+#[derive(Debug)]
+enum Found {
+    Open(Opened),
+    /// It was merged and has the commit that was asked for, so there is nothing to push.
+    Merged(Opened),
+}
+
+impl Found {
+    fn into_opened(self) -> Opened {
+        match self {
+            Self::Open(opened) | Self::Merged(opened) => opened,
+        }
+    }
+}
+
+/// One of the pull requests of a branch, as GitHub lists them.
+#[derive(Debug, Deserialize)]
+struct Listed {
+    #[serde(flatten)]
+    opened: Opened,
+    state: ListedState,
+    /// When it was merged. GitHub calls such a one closed too. An answer without this says nothing
+    /// about a merge, so it is refused.
+    #[serde(deserialize_with = "Option::deserialize")]
+    merged_at: Option<String>,
+    head: Head,
+    base: Base,
+}
+
+#[derive(Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum ListedState {
+    Open,
+    Closed,
+}
+
+/// The last commit of a pull request.
+#[derive(Debug, Deserialize)]
+struct Head {
+    sha: String,
+}
+
+/// The branch that a pull request is for.
+#[derive(Debug, Deserialize)]
+struct Base {
+    #[serde(rename = "ref")]
+    name: String,
+}
+
 impl GitHub<'_> {
-    /// The open pull request of `branch`. One of a branch with the same name in a
-    /// fork is another one.
-    fn find(&self, branch: &str) -> Result<Option<Opened>, Error> {
+    /// The open pull request of `branch`, or else the first merged one that `has_it`, which is asked
+    /// only if none is open. One that was closed says nothing about a commit. One of a branch with the
+    /// same name in a fork is another one.
+    fn find(
+        &self,
+        branch: &str,
+        has_it: impl Fn(&Listed) -> Result<bool, Error>,
+    ) -> Result<Option<Found>, Error> {
         let owner = self.repository.split('/').next().unwrap_or_default();
         let head = query_value(&format!("{owner}:{branch}"));
-        let found: Vec<Opened> = self.get(&format!("pulls?state=open&head={head}"))?;
-        Ok(found.into_iter().next())
+        let mut listed: Vec<Listed> = self.get(&format!("pulls?state=all&head={head}"))?;
+        if let Some(open) = listed.iter().position(|it| it.state == ListedState::Open) {
+            return Ok(Some(Found::Open(listed.swap_remove(open).opened)));
+        }
+        for merged in listed.into_iter().filter(|it| it.merged_at.is_some()) {
+            if has_it(&merged)? {
+                return Ok(Some(Found::Merged(merged.opened)));
+            }
+        }
+        Ok(None)
     }
 
     fn open(&self, request: &Value) -> Result<Opened, Error> {

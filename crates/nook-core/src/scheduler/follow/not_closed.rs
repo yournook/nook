@@ -11,6 +11,8 @@ use tokio::sync::watch;
 use tokio::time::Instant;
 
 use super::INTERVAL;
+use crate::Error;
+use crate::error::describe;
 use crate::project::ProjectName;
 use crate::protocol::TaskNotClosed;
 use crate::scheduler::Scheduler;
@@ -33,8 +35,8 @@ struct Tries {
     since_merge: bool,
     /// How many there were.
     count: u32,
-    /// What was in the way last.
-    why: String,
+    /// What was in the way last, as a person is told it.
+    why: NotClosed,
     /// How many tries in a row found just that.
     alike: u32,
     /// When the next one is due.
@@ -45,7 +47,7 @@ impl Tries {
     /// What a person is told, if it is more than that the task is merged and open.
     fn told(&self) -> Option<NotClosed> {
         if self.count > 1 {
-            return Some(NotClosed::Fails(self.why.clone()));
+            return Some(self.why.clone());
         }
         self.since_merge.then_some(NotClosed::MayPass)
     }
@@ -56,14 +58,12 @@ impl Unclosed {
     pub(crate) fn of(&self, project: &ProjectName) -> Vec<TaskNotClosed> {
         let of_project = self.0.iter().filter(|((name, _), _)| name == project);
         let told = of_project.filter_map(|((_, task), tries)| {
-            let why = match tries.told()? {
-                NotClosed::MayPass => None,
-                NotClosed::Fails(why) => Some(why),
-            };
+            let told = tries.told()?;
             Some(TaskNotClosed {
                 task: *task,
                 state_event: tries.state_event,
-                why,
+                why: told.why().map(str::to_owned),
+                by_merge: matches!(told, NotClosed::ByMerge(_)),
             })
         });
         let mut told: Vec<_> = told.collect();
@@ -91,7 +91,7 @@ impl Unclosed {
         project: &ProjectName,
         task: &Task,
         since_merge: bool,
-        why: String,
+        why: NotClosed,
         now: Instant,
     ) -> bool {
         let known = self.0.remove(&(project.clone(), task.id));
@@ -123,7 +123,7 @@ impl Unclosed {
             state_event: task.state_event,
             since_merge,
             count: 0,
-            why: String::new(),
+            why: NotClosed::MayPass,
             alike: 0,
             next: now,
         };
@@ -181,13 +181,14 @@ impl Scheduler {
         project: &ProjectName,
         task: &Task,
         since_merge: bool,
-        why: &str,
+        why: &Error,
     ) {
         let is_new = self.change_unclosed(project, |unclosed| {
-            unclosed.note(project, task, since_merge, why.to_owned(), Instant::now())
+            unclosed.note(project, task, since_merge, why.into(), Instant::now())
         });
         if is_new {
-            tracing::warn!(task = %task.id, error = why, "could not close the merged task");
+            let error = describe(why);
+            tracing::warn!(task = %task.id, error, "could not close the merged task");
         }
     }
 

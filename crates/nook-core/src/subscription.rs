@@ -121,7 +121,7 @@ impl LiveTasks {
             }
             Response::TasksNotClosed { tasks } => {
                 let tasks = tasks.into_iter();
-                let tasks = tasks.map(|it| (it.task, (it.state_event, NotClosed::from(it.why))));
+                let tasks = tasks.map(|it| (it.task, (it.state_event, NotClosed::from(it))));
                 self.not_closed = tasks.collect();
             }
             Response::WorktreesDisk(disk) => self.disk = Some(disk),

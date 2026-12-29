@@ -67,6 +67,17 @@ impl App {
             Event::FocusLost => self.notifier.has_focus = Some(false),
             _ => {}
         }
+        let is_nothing = match &event {
+            Event::Key(key) => key.kind == KeyEventKind::Release,
+            Event::Mouse(mouse) => {
+                matches!(mouse.kind, MouseEventKind::Moved | MouseEventKind::Up(_))
+            }
+            Event::Paste(_) => false,
+            Event::FocusGained | Event::FocusLost | Event::Resize(..) => true,
+        };
+        if let Some(closed) = self.closed.as_mut().filter(|_| !is_nothing) {
+            closed.is_untouched = false;
+        }
         if self.ends_selection(&event) || self.sign_in_event(&event) || self.talk_event(&event) {
             return;
         }

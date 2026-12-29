@@ -469,8 +469,8 @@ impl App {
                 Ok(other) => Talks::failed(&other.unexpected()),
                 Err(why) => Talks::failed(&why),
             };
-            // Whoever has not moved yet wants the first row, which can be a new one.
-            if closed.at == 0 && self.details.is_none() {
+            // Whoever has done nothing yet wants the first row, which can be a new one.
+            if closed.is_untouched {
                 closed.selected = None;
             }
             self.keep_a_closed_selection();

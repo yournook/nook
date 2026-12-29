@@ -615,7 +615,7 @@ fn a_recording_that_the_terminal_does_not_get_over_is_no_end_of_the_ui() {
 
 #[test]
 fn a_conversation_that_ended_last_is_chosen_unless_the_user_has_moved() {
-    for (keys, chosen) in [("", "app 1"), ("j", "task 5")] {
+    for (keys, chosen) in [("", "app 1"), ("j", "task 5"), (" ", "task 3")] {
         let mut app = board();
         app.asks.clear();
         type_keys(&mut app, "v");

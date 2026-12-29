@@ -73,6 +73,8 @@ fn rows<'a>(spaces: &'a Spaces, kept: &'a [KeptTalk]) -> Vec<Row<'a>> {
 #[cfg_attr(test, derive(Clone))]
 pub(crate) struct Closed {
     pub(crate) selected: Option<Chosen>,
+    /// Whether the user has done nothing since it opened.
+    pub(crate) is_untouched: bool,
     /// Tells its answer from that for an earlier one.
     pub(crate) number: u64,
     pub(crate) talks: Talks,
@@ -105,6 +107,7 @@ impl App {
         let number = self.next_number();
         self.closed = Some(Closed {
             number,
+            is_untouched: true,
             ..Closed::default()
         });
         self.asks

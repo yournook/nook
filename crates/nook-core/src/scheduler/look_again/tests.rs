@@ -224,6 +224,26 @@ async fn checks_do_not_begin_if_the_task_is_stopped_right_before() {
     assert_eq!(results.count(), 0);
 }
 
+/// So is a task that a person stopped before anybody could say what runs of it, or of which nobody ever
+/// could. A person has to know that, and the next daemon too.
+#[tokio::test]
+async fn what_may_still_run_of_a_task_is_recorded_if_nobody_could_say_it() {
+    let (mut app, id) = killed_while_agent_runs().await;
+    let environment = [("PATH", system_path())].into_iter().collect();
+    app.scheduler = Scheduler::new(app.nook.clone(), Arc::new(Supervisor::new()), environment);
+    let recovered = recover_without_an_answer(&app.nook).await;
+    let open = recovered.unsaid.into_tasks().remove(0);
+    let left = || app.open_store().processes_left().unwrap();
+    assert!(!left().contains_key(&id));
+
+    let no_stop = Interruption::default();
+    let checks_run = app.scheduler.settle_open(open, &no_stop).await.unwrap();
+
+    assert!(!checks_run);
+    assert!(left().contains_key(&id));
+    assert!(!task(&app, id).state.is_active());
+}
+
 /// Also if the answer is there by then: the next daemon does all of it.
 #[tokio::test]
 async fn a_daemon_that_stops_before_the_next_look_records_nothing() {

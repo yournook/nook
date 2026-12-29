@@ -74,6 +74,12 @@ impl Unsaid {
         self.tasks.iter()
     }
 
+    /// The tasks as they are, without another look.
+    #[cfg(test)]
+    pub(crate) fn into_tasks(self) -> Vec<OpenTask> {
+        self.tasks
+    }
+
     /// Looks again until everything is said or the time is over, and stops what is proven. `settle` gets
     /// each task as soon as all of its groups are said, or once it `is_given_up`, or at the end. The
     /// groups of one that is given up are still looked at then, like those of no active task.

@@ -7,15 +7,16 @@ use nook_core::config::{Config, ConfigFile, Settings};
 use nook_test_support::git;
 
 /// The commands that only CI runs.
-const ONLY_IN_CI: [&str; 11] = [
+const ONLY_IN_CI: [&str; 12] = [
     // Starts a daemon for each case, and would slow down every task.
     "cargo test -p nook-cli --test all --locked e2e_script -- --ignored --nocapture",
     // The mutation tests, which are too slow for the machine of a developer.
     "cargo install \"cargo-mutants@$CARGO_MUTANTS_VERSION\" \"cargo-nextest@$CARGO_NEXTEST_VERSION\" --locked",
     "scripts/mutants.sh 'HEAD^1' --list > mutants.txt",
     "bash scripts/mutants-ci.sh shards mutants.txt >> \"$GITHUB_OUTPUT\"",
-    "scripts/mutants.sh 'HEAD^1' --in-place --shard \"$SHARD\" --sharding round-robin",
-    "bash scripts/mutants-ci.sh report results \"$LISTED\" \"$TRIED\" | tee \"$GITHUB_STEP_SUMMARY\"",
+    "scripts/mutants.sh 'HEAD^1' --only-unchanged",
+    "scripts/mutants.sh 'HEAD^1' --skip-unchanged --in-place --shard \"$SHARD\" --sharding round-robin",
+    "bash scripts/mutants-ci.sh report results \"$LISTED\" \"$UNCHANGED\" \"$TRIED\" | tee \"$GITHUB_STEP_SUMMARY\"",
     // Needs an installed cargo-mutants.
     "cargo test -p nook-cli --test mutants --locked -- --ignored",
     // Needs the oldest supported toolchain.

@@ -312,6 +312,9 @@ fn a_click_in_the_terminal_types_again_and_the_wheel_scrolls_it() {
     mouse(&mut app, MouseEventKind::ScrollUp, at);
     let screen = shown(&mut app);
     assert!(screen.contains("↓ 3 more"), "{screen}");
+    mouse(&mut app, MouseEventKind::ScrollDown, at);
+    assert!(!shown(&mut app).contains(" more "));
+    mouse(&mut app, MouseEventKind::ScrollUp, at);
     assert_eq!(phase(&app), &Phase::Beside);
     click(&mut app, at);
     assert_eq!(phase(&app), &Phase::Typing);
@@ -1235,6 +1238,7 @@ fn how_the_lead_stood_before_it_is_cleared_does_not_count() {
     assert!(open_lead(&app).is_clearing);
     let screen = shown(&mut app);
     assert!(!screen.contains("i type"), "{screen}");
+    assert_eq!(listed_ways(&app)[0], None);
     let now = Lead {
         conversation: 2,
         ..lead_of_projects(&["app"])

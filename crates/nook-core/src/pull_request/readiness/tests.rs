@@ -132,6 +132,13 @@ fn nothing_counts_until_github_has_decided_about_the_last_commit() {
     let pushed = decided().before_checks("c0de".to_owned());
     assert_eq!(said(&pushed), waits);
     assert!(!open(&pushed).can_be_merged());
+    // Nobody knows either whether GitHub still merges it by itself.
+    let merges = PullRequestStatus {
+        auto_merge: Some(true),
+        ..decided()
+    };
+    assert!(merges.merges_by_itself());
+    assert!(!merges.before_checks("c0de".to_owned()).merges_by_itself());
     let unregistered = PullRequestStatus {
         checks_registered: false,
         ..decided()

@@ -209,8 +209,12 @@ fn the_task_says_in_which_way_the_other_one_changed_its_mind() {
         pull_request_status: None,
         ..merging(1)
     };
+    // Nobody asks GitHub again about a pull request that is merged.
+    let mut merged_since = is(|it| it.auto_merge = Some(false));
+    merged_since.state = TaskState::Merged;
     let waits = "it waits for the merge of task 1";
     for (other, turned, says) in vec![
+        (merged_since, None, None),
         (merging(1), None, None),
         (unknown, None, None),
         (is(|it| it.auto_merge = None), None, None),

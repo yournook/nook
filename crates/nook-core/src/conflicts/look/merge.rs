@@ -88,16 +88,17 @@ impl<'a> Merger<'a> {
         let moved_one = self.moved(one, &first.commit, &commit)?;
         let moved_other = self.moved(other, &second.commit, &commit)?;
         let commits = [&*moved_one.commit, &*moved_other.commit];
-        let mut files = self.conflicts(Some(&commit), commits)?;
-        let all = files.len();
-        files.retain(|file| !is_at(file.as_bytes(), &disputed));
+        let files = self.conflicts(Some(&commit), commits)?.into_iter();
+        let (uncertain, files): (Vec<_>, Vec<_>) =
+            files.partition(|file| is_at(file.as_bytes(), &disputed));
         if !files.is_empty() {
             return Ok(files);
         }
         // On the common start, a file has the name that it has in `disputed`.
-        let is_disputed = all > 0 || { self.touched(&commit, &moved_one.commit, &disputed)? }
-            .is_some()
-            && { self.touched(&commit, &moved_other.commit, &disputed)? }.is_some();
+        let is_disputed =
+            !uncertain.is_empty() || { self.touched(&commit, &moved_one.commit, &disputed)? }
+                .is_some()
+                && { self.touched(&commit, &moved_other.commit, &disputed)? }.is_some();
         if is_disputed {
             return Err(Error::other(
                 "both have changed a file in which what they started with is in conflict",

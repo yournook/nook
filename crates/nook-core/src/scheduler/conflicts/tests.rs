@@ -416,6 +416,22 @@ async fn a_look_needs_a_change_and_an_empty_directory() {
     assert_eq!(found.conflicts.len(), 1);
 }
 
+/// #644, "tasks in Needs review and in Ready ...", which count with their commit: whatever is in the
+/// worktree by then is of a person.
+#[tokio::test]
+async fn a_task_that_is_ready_counts_with_its_commit_and_not_with_its_worktree() {
+    let app = app();
+    let first = app.run("one").await;
+    let second = app.run("two").await;
+    fs::remove_dir_all(&first.worktree).unwrap();
+    fs::write(second.worktree.join("a"), "nothing\n").unwrap();
+
+    let (found, _) = compare(&app, None).await.unwrap();
+
+    assert_eq!(found.not_known, []);
+    assert_eq!(between(&found), [(first.id, Some(second.id))]);
+}
+
 /// docs/security-model.md: a daemon that starts deletes what one left that was killed.
 #[tokio::test]
 async fn what_a_killed_daemon_left_goes_at_the_next_start() {

@@ -42,6 +42,7 @@ pub fn address(host: Option<&str>, command: Option<&Command>) -> anyhow::Result<
         Some(Command::Daemon { .. }) => "nook daemon",
         Some(Command::Itself { .. }) => "nook self",
         Some(Command::Hook(_)) => "nook hook",
+        Some(Command::LeadTools) => "nook lead-tools",
         _ => {
             nook.create()
                 .with_context(|| format!("could not create {}", nook.root().display()))?;

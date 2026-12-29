@@ -40,6 +40,10 @@ pub(crate) struct Record {
     /// What a person has to know and was not told yet, each a sentence.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(crate) said: Vec<String>,
+    /// Whether a program got a message without ever saying anything through its hook. It holds until a
+    /// later one says something, and is not news as `said` is.
+    #[serde(default)]
+    pub(crate) is_silent: bool,
     /// Whether the project was removed. Then nobody goes on in the conversation, also not in a later
     /// project of the same name, and the copy goes once the program is over.
     #[serde(default)]

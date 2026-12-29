@@ -377,6 +377,7 @@ impl TaskCreated {
             priority: Priority::Normal,
             from_file: None,
             reach: None,
+            by_lead: None,
         })
     }
 

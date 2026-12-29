@@ -17,7 +17,7 @@ use tokio::process::Command;
 use tokio::sync::oneshot;
 use tokio::time::sleep;
 
-use super::{SILENT, Scheduler};
+use super::Scheduler;
 use crate::Error;
 use crate::account::{InUse, Wanted};
 use crate::branch::resolve_branch;
@@ -644,8 +644,10 @@ impl Scheduler {
                 "What the lead started still runs, and Nook does not stop it: {left}."
             ));
         }
-        if was_told && !program.is_heard() {
-            record.say(SILENT);
+        if program.is_heard() {
+            record.is_silent = false;
+        } else if was_told {
+            record.is_silent = true;
         }
         if let Err(error) = &stopped {
             // The next step stops it or is refused, and only that knows whether it is over by then.

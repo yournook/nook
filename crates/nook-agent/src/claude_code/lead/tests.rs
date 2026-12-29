@@ -7,7 +7,8 @@ use serde_json::{Value, json};
 
 use super::super::hook::{HOOK, start};
 use super::super::sandbox::PROGRAMS;
-use crate::{Conversation, Sandbox, Start, StartContext, Told};
+use super::tools;
+use crate::{Arg, Conversation, Sandbox, Start, StartContext, Told};
 
 /// A directory with the programs that the sandbox needs, which is deleted at the end.
 struct Programs(PathBuf);
@@ -24,12 +25,31 @@ impl Programs {
 
     /// The start of an agent with the settings `own`, and the settings that it gets.
     fn started(&self, own: &Value, is_lead: bool) -> Result<(Start, Value), String> {
+        self.started_in(Conversation::New("new"), own, is_lead)
+    }
+
+    fn started_in(
+        &self,
+        conversation: Conversation<'_>,
+        own: &Value,
+        is_lead: bool,
+    ) -> Result<(Start, Value), String> {
+        let args = ["--settings".to_owned(), own.to_string()];
+        self.started_with(&args, conversation, is_lead)
+    }
+
+    fn started_with(
+        &self,
+        args: &[String],
+        conversation: Conversation<'_>,
+        is_lead: bool,
+    ) -> Result<(Start, Value), String> {
         let sandbox = Sandbox {
             hosts: vec!["crates.io".to_owned()],
             ..Sandbox::default()
         };
         let start = start(&StartContext {
-            args: &["--settings".to_owned(), own.to_string()],
+            args,
             sandbox: Some(&sandbox),
             environment: &BTreeMap::from([("PATH".into(), self.0.clone().into())]),
             of_user: None,
@@ -38,7 +58,7 @@ impl Programs {
             reads: &["/copy"],
             files: "/n/files".as_ref(),
             nook: "/nook".as_ref(),
-            conversation: Conversation::New("new"),
+            conversation,
             before_end: Some(Duration::from_secs(1)),
             is_lead,
         })?;
@@ -60,8 +80,10 @@ fn a_lead_has_no_tool_that_edits_and_its_commands_cannot_write_in_the_copy() {
     assert_eq!(
         settings["permissions"],
         json!({
-            "allow": ["Edit", "Read(//copy/**)"],
-            "deny": ["Read(~/.ssh/**)", "Edit", "Write", "NotebookEdit", "Edit(//copy/**)"],
+            "allow": ["Edit", "mcp__nook_new__add_task", "Read(//copy/**)"],
+            "deny": [
+                "Read(~/.ssh/**)", "Edit", "Write", "NotebookEdit", "Edit(//copy/**)",
+            ],
         })
     );
     assert_eq!(settings["sandbox"]["enabled"], true);
@@ -73,8 +95,88 @@ fn a_lead_has_no_tool_that_edits_and_its_commands_cannot_write_in_the_copy() {
         assert_eq!(settings["sandbox"][way_out], false, "{way_out}");
     }
     assert_eq!(settings["autoMemoryEnabled"], false);
-    let off = ("CLAUDE_CODE_DISABLE_AUTO_MEMORY".into(), "1".into());
-    assert_eq!(start.env, BTreeMap::from([off]));
+    assert_eq!(start.env["CLAUDE_CODE_DISABLE_AUTO_MEMORY"], "1");
+}
+
+/// The tools of a lead whose person names none.
+const ALL: &str = "Agent,AskUserQuestion,Bash,Glob,Grep,Read,Task,ToolSearch,WebFetch,WebSearch";
+
+/// Those that `--restricted` leaves of them.
+const CLOSED: &str = "Agent,AskUserQuestion,Glob,Grep,Read,Task,ToolSearch,WebSearch";
+
+#[test]
+fn a_person_can_take_tools_from_a_lead_and_give_it_no_other() {
+    for (user, expected, rest) in [
+        ("--model x", ALL, "--model x"),
+        ("--tools default", ALL, ""),
+        ("--tools Read,Edit,Workflow", "Read", ""),
+        ("--tools Read Edit Grep --model x", "Grep,Read", "--model x"),
+        ("--tools=Read --model x", "Read", "--model x"),
+        // Only the first word belongs to it here.
+        ("--tools=Read Grep", "Read", "Grep"),
+        ("--tools Read --tools=Bash Grep", "Bash,Read", "Grep"),
+        // Behind `--add-dir /x`, the words would be directories.
+        (
+            "--add-dir /x --tools=Read Greet me --b c",
+            "Read",
+            "Greet me --add-dir /x --b c",
+        ),
+        ("--a --tools Read --tools Grep", "Grep,Read", "--a"),
+        ("--tools Workflow", "", ""),
+        ("--tools", "", ""),
+        ("--toolset Read", ALL, "--toolset Read"),
+        ("--tools Read -- --tools Grep", "Read", "-- --tools Grep"),
+        ("--restricted", CLOSED, "--restricted"),
+        ("--restricted --tools default", CLOSED, "--restricted"),
+        (
+            "--restricted --tools Bash,Read",
+            "Bash,Read",
+            "--restricted",
+        ),
+        ("-- --restricted", ALL, "-- --restricted"),
+    ] {
+        let mut args: Vec<_> = user.split_whitespace().map(str::to_owned).collect();
+        assert_eq!(tools(&mut args), ["--tools", expected], "{user}");
+        assert_eq!(args.join(" "), rest, "{user}");
+    }
+    let mut one_word = ["--tools", "Read, Bash"].map(str::to_owned).to_vec();
+    assert_eq!(tools(&mut one_word), ["--tools", "Bash,Read"]);
+}
+
+#[test]
+fn the_tools_that_a_person_names_are_not_given_a_second_time_to_a_lead() {
+    let programs = Programs::new("names");
+    let args = ["--tools", "Read,Edit"].map(str::to_owned);
+    let started = |is_lead| {
+        let started = programs.started_with(&args, Conversation::New("new"), is_lead);
+        started.unwrap().0.args
+    };
+    let of_lead = started(true);
+    let nook = ["--tools", "Read"].map(|arg| Arg::Nook(arg.to_owned()));
+    assert_eq!(of_lead[..2], nook);
+    assert!(!of_lead.iter().any(|arg| matches!(arg, Arg::User(_))));
+    // An agent of a task has what the person says.
+    assert!(started(false).ends_with(&args.map(Arg::User)));
+}
+
+/// A turn that no message began could make tasks that nobody asked for.
+#[test]
+fn a_lead_begins_no_turn_by_itself_whatever_the_settings_say() {
+    let own = json!({ "env": { "A": "b", "CLAUDE_CODE_DISABLE_CRON": "0" } });
+    let programs = Programs::new("later");
+    let (start, settings) = programs.started(&own, true).unwrap();
+    assert_eq!(
+        settings["env"],
+        json!({
+            "A": "b",
+            "CLAUDE_CODE_DISABLE_CRON": "1",
+            "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS": "1",
+        })
+    );
+    assert_eq!(start.env["CLAUDE_CODE_DISABLE_CRON"], "1");
+    assert_eq!(start.env["CLAUDE_CODE_DISABLE_BACKGROUND_TASKS"], "1");
+    let (_, settings) = programs.started(&own, false).unwrap();
+    assert_eq!(settings["env"], own["env"]);
 }
 
 #[test]
@@ -156,6 +258,54 @@ fn only_a_lead_tells_of_its_notifications_and_of_a_turn_that_failed() {
         };
         assert_eq!(added(false), Value::Null, "{event}");
         assert_eq!(added(true), json!([{ "hooks": [hook] }]), "{event}");
+    }
+}
+
+/// #615 decides about every other right of a lead.
+#[test]
+fn only_a_lead_gets_the_tool_for_tasks_from_a_server_with_a_name_that_nobody_else_knows() {
+    let programs = Programs::new("tools");
+    let id = "0c5f1a52-3f7e-4d6a-9b1e-2a4c6e8f0a1b";
+    for conversation in [Conversation::New(id), Conversation::Resumed(id)] {
+        let started = |is_lead| programs.started_in(conversation, &json!({}), is_lead);
+        let (start, settings) = started(true).unwrap();
+        let args: Vec<_> = { start.args.iter() }
+            .map(|arg| match arg {
+                Arg::Nook(arg) => arg.as_str(),
+                Arg::User(arg) => panic!("{arg} is of the user"),
+            })
+            .collect();
+        // It would take what follows it for another file if that was no option.
+        assert_eq!(
+            args[..6],
+            [
+                "--tools",
+                ALL,
+                "--mcp-config",
+                "/n/files/servers.json",
+                "--settings",
+                "/n/files/settings.json"
+            ]
+        );
+        let server = "nook_0c5f1a523f7e4d6a9b1e2a4c6e8f0a1b";
+        let (name, servers) = &start.files[1];
+        assert_eq!(name, "servers.json");
+        assert_eq!(
+            serde_json::from_str::<Value>(servers).unwrap(),
+            json!({ "mcpServers": { server: {
+                "type": "stdio", "command": "/nook", "args": ["lead-tools"],
+            } } })
+        );
+        let tool = format!("mcp__{server}__add_task");
+        assert!(tool.len() <= 64, "a model takes no longer name");
+        let allowed = &settings["permissions"]["allow"];
+        assert_eq!(*allowed, json!([tool, "Read(//copy/**)"]));
+
+        let (start, settings) = started(false).unwrap();
+        assert_eq!(start.files.len(), 1);
+        assert_eq!(start.args[0], Arg::Nook("--settings".to_owned()));
+        let allowed = &settings["permissions"]["allow"];
+        assert_eq!(*allowed, json!(["Read(//copy/**)"]));
     }
 }
 

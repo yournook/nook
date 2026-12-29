@@ -34,7 +34,9 @@ use std::time::SystemTime;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use nook_agent::Printed;
-pub use nook_agent::{Answer, Hook, Message, Operation, OperationEnd, Refusal, Said, Told};
+pub use nook_agent::{
+    ADD_TASK, Answer, Hook, LEAD_TOOLS, Message, Operation, OperationEnd, Refusal, Said, Told,
+};
 use tokio::sync::{mpsc, oneshot};
 
 use crate::Error;
@@ -427,8 +429,10 @@ impl Drop for Asking<'_> {
 }
 
 /// Whether `session` looks like the ID of a conversation. It is what an agent says, and Nook
-/// records and shows it. Each adapter is stricter before it makes an argument of one.
-pub(crate) fn is_id(session: &str) -> bool {
+/// records and shows it. Each adapter is stricter before it makes an argument of one. The ID of a call
+/// of a lead looks the same.
+#[must_use]
+pub fn is_id(session: &str) -> bool {
     let is_part = |byte: u8| byte.is_ascii_alphanumeric() || b"-_".contains(&byte);
     (1..=ID_LIMIT).contains(&session.len())
         && !session.starts_with('-')
@@ -451,7 +455,11 @@ pub(crate) fn unknown_secret() -> Error {
 }
 
 /// A random UUID, of version 4.
-pub(crate) fn new_uuid() -> io::Result<String> {
+///
+/// # Errors
+///
+/// Fails if the system gives no random bytes.
+pub fn new_uuid() -> io::Result<String> {
     let hex = format!("{:032x}", u128::from_ne_bytes(random()?));
     let (start, node) = (&hex[..8], &hex[20..]);
     // The digits left out are those of the version and the variant.

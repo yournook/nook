@@ -41,6 +41,7 @@ pub use crate::issue::event::*;
 pub use crate::judgment::NOTHING_CHECKED;
 pub use crate::judgment::event::*;
 pub use crate::judgment::risk::event::*;
+pub use crate::lead::event::*;
 pub use crate::left::event::*;
 pub use crate::limit_wait::event::*;
 pub use crate::next_start::event::*;

@@ -92,6 +92,8 @@ fn a_cause_that_ends_by_itself_says_when() {
             "\nwhy it needs you\n  a limit, which is over now\n"
         );
     }
+    // No calendar has that year, so nothing is said about it.
+    assert_eq!(over(1 << 60), "\nwhy it needs you\n  a limit\n");
 }
 
 #[test]

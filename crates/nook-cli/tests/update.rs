@@ -856,6 +856,87 @@ fn the_agent_of_an_older_daemon_asks_through_the_program_that_was_replaced() {
     is_refused(&ask(machine.installed()));
 }
 
+#[test]
+fn the_lead_of_an_older_daemon_makes_tasks_with_the_program_that_was_replaced() {
+    let machine = Machine::new();
+    other_daemon(&machine.home, 1);
+    let call = json!({
+        "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+        "params": { "name": "add_task", "arguments": { "title": "T", "prompt": "P" } },
+    });
+    let input = machine.path("input.json");
+    fs::write(&input, call.to_string()).expect("the input should be written");
+    let serve = |program: PathBuf| {
+        let mut tools = machine.command(program);
+        tools
+            .arg("lead-tools")
+            .env("NOOK_HOOK_DIR", machine.home.nook_dir())
+            .env("NOOK_HOOK_SECRET", "secret")
+            .stdin(fs::File::open(&input).expect("the input should open"));
+        succeeded(&tools.output().expect("nook should run"))
+    };
+    let refuses = |answer: &str| {
+        let says = "No task was made: the daemon is of another version of nook";
+        assert!(answer.contains(says), "{answer}");
+    };
+    refuses(&serve(machine.installed()));
+
+    write_executable(
+        &machine.kept(),
+        "#!/bin/sh\necho \"$* $NOOK_HOOK_SECRET\"\ncat\n",
+    );
+    let answer = serve(machine.installed());
+    assert_eq!(answer, format!("lead-tools secret\n{call}"));
+
+    // The replaced one does not start itself without an end.
+    fs::remove_file(machine.kept()).expect("the script should be removed");
+    machine.place_nook(&machine.kept());
+    refuses(&serve(machine.kept()));
+    refuses(&serve(machine.installed()));
+}
+
+/// The secret of a lead is worth nothing without its daemon, and no other one is started for it.
+#[test]
+fn a_lead_without_its_daemon_is_told_that_no_task_was_made() {
+    let machine = Machine::new();
+    let call = json!({
+        "id": 1, "method": "tools/call",
+        "params": { "name": "add_task", "arguments": { "title": "T", "prompt": "P" } },
+    });
+    let input = machine.path("input.json");
+    fs::write(&input, call.to_string()).expect("the input should be written");
+    let serve = |variables: &[(&str, &Path)]| {
+        let mut tools = machine.command(machine.installed());
+        tools
+            .arg("lead-tools")
+            .env_remove("NOOK_HOOK_DIR")
+            .env_remove("NOOK_HOOK_SECRET")
+            .envs(variables.iter().copied())
+            .stdin(fs::File::open(&input).expect("the input should open"));
+        succeeded(&tools.output().expect("nook should run"))
+    };
+    // It stays after an update, and is only for a daemon that still runs as that version.
+    let kept = machine.kept();
+    let its_dir = kept.parent().expect("it is in a directory");
+    fs::create_dir_all(its_dir).expect("the directory should be made");
+    write_executable(&kept, "#!/bin/sh\necho 'the old one'\n");
+    let secret = ("NOOK_HOOK_SECRET", Path::new("secret"));
+    let dir = machine.home.nook_dir();
+    for (variables, why) in [
+        (vec![], "there is no NOOK_HOOK_SECRET"),
+        (vec![secret], "there is no NOOK_HOOK_DIR"),
+        (
+            vec![secret, ("NOOK_HOOK_DIR", &*dir)],
+            "the daemon does not run",
+        ),
+    ] {
+        let answer = serve(&variables);
+        let says = format!("No task was made: {why}");
+        assert!(answer.contains(&says), "{answer}");
+    }
+    assert!(!NookDir::new(&dir).socket().exists());
+}
+
 fn now() -> u64 {
     let now = SystemTime::now().duration_since(UNIX_EPOCH);
     now.expect("it is after 1970").as_secs()

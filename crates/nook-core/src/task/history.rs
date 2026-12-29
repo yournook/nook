@@ -685,7 +685,9 @@ impl History {
         let report = |agent| AgentReport::new(run, agent, None);
         self.agent_runs.extend(created.agent.map(report));
         // The user can have added something to the text of the issue.
-        let by = if created.prompt == created.issue.as_ref().map(Issue::text) {
+        let by = if created.by_lead.is_some() {
+            AskedBy::Lead
+        } else if created.prompt == created.issue.as_ref().map(Issue::text) {
             AskedBy::Issue
         } else {
             AskedBy::User

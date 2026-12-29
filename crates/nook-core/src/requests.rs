@@ -31,6 +31,8 @@ pub enum AskedBy {
     User,
     /// Whoever wrote the issue on GitHub that the task was made from.
     Issue,
+    /// The lead that made the task. The person asked it for that in their own words.
+    Lead,
 }
 
 impl AskedPart {
@@ -40,6 +42,7 @@ impl AskedPart {
         let by = match self.by {
             AskedBy::User => "the user",
             AskedBy::Issue => "the issue",
+            AskedBy::Lead => "the lead",
         };
         match self.run {
             Some(run) => format!("{by}, for run {run}"),

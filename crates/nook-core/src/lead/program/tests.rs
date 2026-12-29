@@ -41,6 +41,38 @@ fn choice() -> Said {
     })
 }
 
+#[test]
+fn a_lead_makes_tasks_only_for_a_message_until_that_turn_is_over() {
+    let prompted = || Said::Prompted;
+    for (said, made) in [
+        (vec![], None),
+        (vec![Said::Started], None),
+        // Such as a job of the program that ends.
+        (vec![asks(runs("ls"))], None),
+        (vec![prompted()], Some(0)),
+        (vec![prompted(), asks(runs("ls")), ended()], Some(0)),
+        (vec![prompted(), Said::Started, QUESTION, NOTICE], Some(0)),
+        (vec![prompted(), ENDS], None),
+        (vec![prompted(), ENDS, asks(runs("ls"))], None),
+        (vec![prompted(), Said::Interrupted], None),
+        (vec![prompted(), Said::Interrupted, ended()], None),
+        (vec![prompted(), ENDS, prompted()], Some(0)),
+        // The second one can have begun the next turn, but it can also have got into this one, and
+        // then a job begins the next one.
+        (vec![prompted(), prompted(), ENDS], None),
+    ] {
+        let it = Played::new("secret");
+        for said in &said {
+            it.hears(said.clone()).unwrap();
+        }
+        assert_eq!(it.program.made(), made, "{said:?}");
+        it.program.has_made_one();
+        assert_eq!(it.program.made(), made.map(|made| made + 1), "{said:?}");
+        it.hears(Said::Prompted).unwrap();
+        assert_eq!(it.program.made(), Some(0), "{said:?}");
+    }
+}
+
 /// What can happen to a program.
 #[derive(Debug)]
 enum Then {
@@ -380,7 +412,8 @@ fn it_may_change_no_file_and_push_nothing() {
         edit.reason
             .contains("the lead of a project changes no files")
     );
-    assert!(edit.instead.contains("start a task"), "{}", edit.instead);
+    let makes = "make one with the tool add_task.";
+    assert!(edit.instead.ends_with(makes), "{}", edit.instead);
     let push = refused(runs("git push origin main"));
     assert_ne!(push, edit);
     let path = "readme".to_owned();

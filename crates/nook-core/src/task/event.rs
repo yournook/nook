@@ -10,6 +10,7 @@ use crate::dependency::Blocker;
 use crate::event::{Decision, Retry};
 use crate::file_plan::FromFile;
 use crate::issue::Issue;
+use crate::lead::event::ByLead;
 use crate::limit::GateLimit;
 use crate::limit_wait::LimitStep;
 use crate::pattern::PathPattern;
@@ -72,6 +73,9 @@ pub struct TaskCreated {
     /// The projects that its agent can read, if it is not only its own.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reach: Option<Reach>,
+    /// The lead that made the task, if no person did.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub by_lead: Option<Box<ByLead>>,
 }
 
 /// The data of [`Event::StateChanged`]. The task moved to another state.
@@ -278,6 +282,7 @@ pub(crate) mod samples {
     use crate::event::{Decider, Decision, Event, Retry, Verdict};
     use crate::file_plan::event::samples::sample_from_file;
     use crate::issue::event::samples::sample_blockers;
+    use crate::lead::event::samples::sample_by_lead;
     use crate::limit::GateLimit;
     use crate::protocol::Response;
     use crate::protocol::samples::fix::sample_faults;
@@ -342,6 +347,7 @@ pub(crate) mod samples {
                     priority: Priority::Low,
                     from_file: Some(sample_from_file()),
                     reach: Some(sample_reach()),
+                    by_lead: Some(Box::new(sample_by_lead())),
                 }),
             ),
             sample_recorded(

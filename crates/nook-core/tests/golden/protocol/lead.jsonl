@@ -23,6 +23,11 @@
   "project": "app"
 }
 {
+  "type": "list_lead_tasks",
+  "project": "app",
+  "conversation": 2
+}
+{
   "type": "attach_lead",
   "project": "app",
   "rows": 24,
@@ -47,6 +52,21 @@
   }
 }
 {
+  "type": "add_lead_task",
+  "secret": "5ec7e7",
+  "call": "toolu_01A",
+  "title": "Retry failed uploads",
+  "prompt": "Try each upload\nthree times."
+}
+{
+  "type": "add_lead_task",
+  "secret": "5ec7e7",
+  "call": "toolu_01A",
+  "project_name": "app",
+  "title": "Retry failed uploads",
+  "prompt": "Try each upload\nthree times."
+}
+{
   "type": "lead",
   "conversation": 2,
   "agent": "claude",
@@ -57,6 +77,7 @@
   "said": [
     "The program of the lead exited with code 1."
   ],
+  "can_make_tasks": true,
   "changes": [
     {
       "number": 1,
@@ -85,6 +106,15 @@
       "more_problems": 3,
       "files": "/n/leads/app/conversations/2/changes/2/files"
     }
+  ],
+  "tasks": [
+    {
+      "task": 24,
+      "project": "app",
+      "label": "App",
+      "title": "Retry failed uploads",
+      "state": "queued"
+    }
   ]
 }
 {
@@ -104,6 +134,7 @@
         "said": [
           "The program of the lead exited with code 1."
         ],
+        "can_make_tasks": true,
         "changes": [
           {
             "number": 1,
@@ -131,6 +162,15 @@
             ],
             "more_problems": 3,
             "files": "/n/leads/app/conversations/2/changes/2/files"
+          }
+        ],
+        "tasks": [
+          {
+            "task": 24,
+            "project": "app",
+            "label": "App",
+            "title": "Retry failed uploads",
+            "state": "queued"
           }
         ]
       },
@@ -153,6 +193,7 @@
         "said": [
           "The program of the lead exited with code 1."
         ],
+        "can_make_tasks": true,
         "changes": [
           {
             "number": 1,
@@ -180,6 +221,15 @@
             ],
             "more_problems": 3,
             "files": "/n/leads/app/conversations/2/changes/2/files"
+          }
+        ],
+        "tasks": [
+          {
+            "task": 24,
+            "project": "app",
+            "label": "App",
+            "title": "Retry failed uploads",
+            "state": "queued"
           }
         ]
       },
@@ -202,6 +252,7 @@
         "said": [
           "The program of the lead exited with code 1."
         ],
+        "can_make_tasks": true,
         "changes": [
           {
             "number": 1,
@@ -230,6 +281,15 @@
             "more_problems": 3,
             "files": "/n/leads/app/conversations/2/changes/2/files"
           }
+        ],
+        "tasks": [
+          {
+            "task": 24,
+            "project": "app",
+            "label": "App",
+            "title": "Retry failed uploads",
+            "state": "queued"
+          }
         ]
       },
       "cleared": [
@@ -251,6 +311,7 @@
         "said": [
           "The program of the lead exited with code 1."
         ],
+        "can_make_tasks": true,
         "changes": [
           {
             "number": 1,
@@ -278,6 +339,15 @@
             ],
             "more_problems": 3,
             "files": "/n/leads/app/conversations/2/changes/2/files"
+          }
+        ],
+        "tasks": [
+          {
+            "task": 24,
+            "project": "app",
+            "label": "App",
+            "title": "Retry failed uploads",
+            "state": "queued"
           }
         ]
       },
@@ -341,6 +411,36 @@
       ],
       "more_problems": 3,
       "files": "/n/leads/app/conversations/2/changes/2/files"
+    }
+  ],
+  "tasks": [
+    {
+      "task": 24,
+      "project": "app",
+      "label": "App",
+      "title": "Retry failed uploads",
+      "state": "queued"
+    }
+  ]
+}
+{
+  "type": "lead_task_added",
+  "task": 24,
+  "project": "app",
+  "label": "App",
+  "title": "Retry failed uploads",
+  "state": "queued",
+  "reason": "waiting for one of 1 slots"
+}
+{
+  "type": "lead_tasks",
+  "tasks": [
+    {
+      "task": 24,
+      "project": "app",
+      "label": "App",
+      "title": "Retry failed uploads",
+      "state": "queued"
     }
   ]
 }

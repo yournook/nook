@@ -154,6 +154,7 @@ impl Fixture {
                     priority: Priority::Normal,
                     from_file: None,
                     reach: None,
+                    by_lead: None,
                 }
             })
             .expect("the task should be created");

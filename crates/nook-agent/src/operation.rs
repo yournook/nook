@@ -17,6 +17,12 @@ const MOST_KEPT: usize = 4096;
 /// what such a tool does, so it could also change a branch.
 pub const MCP: &str = "mcp__";
 
+/// The command of `nook` that is an MCP server for a lead. It proves which lead asks as the hook does.
+pub const LEAD_TOOLS: &str = "lead-tools";
+
+/// The only tool of that server, which makes a task.
+pub const ADD_TASK: &str = "add_task";
+
 /// What an agent tells Nook through its hook.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Message {

@@ -972,6 +972,7 @@ $ nook status 1 --json
     },
     "scope": [],
     "reach": null,
+    "by_lead": null,
     "agent_prompt": null,
     "agent_runs": [
       {
@@ -1082,6 +1083,7 @@ $ nook status 2 --json
     },
     "scope": [],
     "reach": null,
+    "by_lead": null,
     "agent_prompt": null,
     "agent_runs": [
       {
@@ -1195,6 +1197,7 @@ $ nook status 3 --json
     },
     "scope": [],
     "reach": null,
+    "by_lead": null,
     "agent_prompt": "/skill fix the login\n\n  - keep \"remember me\"\n  - \u001b[31mred\n",
     "agent_runs": [
       {
@@ -1322,6 +1325,7 @@ $ nook status 4 --json
     },
     "scope": [],
     "reach": null,
+    "by_lead": null,
     "agent_prompt": null,
     "agent_runs": [
       {
@@ -1488,6 +1492,7 @@ $ nook status 5 --json
     },
     "scope": [],
     "reach": null,
+    "by_lead": null,
     "agent_prompt": "explain the login",
     "agent_runs": [
       {
@@ -1708,6 +1713,7 @@ $ nook status 6 --json
     },
     "scope": [],
     "reach": null,
+    "by_lead": null,
     "agent_prompt": null,
     "agent_runs": [
       {
@@ -1980,6 +1986,7 @@ $ nook status 7 --json
     },
     "scope": [],
     "reach": null,
+    "by_lead": null,
     "agent_prompt": null,
     "agent_runs": [
       {
@@ -2099,6 +2106,7 @@ $ nook status 8 --json
     },
     "scope": [],
     "reach": null,
+    "by_lead": null,
     "agent_prompt": null,
     "agent_runs": [
       {
@@ -2285,6 +2293,7 @@ $ nook status 9 --json
     },
     "scope": [],
     "reach": null,
+    "by_lead": null,
     "agent_prompt": null,
     "agent_runs": [
       {
@@ -2525,6 +2534,7 @@ $ nook status 10 --json
     },
     "scope": [],
     "reach": null,
+    "by_lead": null,
     "agent_prompt": null,
     "agent_runs": [
       {
@@ -2796,6 +2806,7 @@ $ nook status 11 --json
     },
     "scope": [],
     "reach": null,
+    "by_lead": null,
     "agent_prompt": null,
     "agent_runs": [
       {
@@ -3089,6 +3100,7 @@ $ nook status 12 --json
     },
     "scope": [],
     "reach": null,
+    "by_lead": null,
     "agent_prompt": null,
     "agent_runs": [
       {
@@ -3320,6 +3332,7 @@ $ nook status 13 --json
     },
     "scope": [],
     "reach": null,
+    "by_lead": null,
     "agent_prompt": null,
     "agent_runs": [
       {
@@ -3575,6 +3588,7 @@ $ nook status 14 --json
     },
     "scope": [],
     "reach": null,
+    "by_lead": null,
     "agent_prompt": null,
     "agent_runs": [
       {
@@ -3773,6 +3787,7 @@ $ nook status 15 --json
     },
     "scope": [],
     "reach": null,
+    "by_lead": null,
     "agent_prompt": null,
     "agent_runs": [
       {
@@ -3967,6 +3982,7 @@ $ nook status 16 --json
     },
     "scope": [],
     "reach": null,
+    "by_lead": null,
     "agent_prompt": null,
     "agent_runs": [
       {
@@ -4146,6 +4162,7 @@ $ nook status 17 --json
     },
     "scope": [],
     "reach": null,
+    "by_lead": null,
     "agent_prompt": null,
     "agent_runs": [
       {
@@ -4317,6 +4334,7 @@ $ nook status 18 --json
     },
     "scope": [],
     "reach": null,
+    "by_lead": null,
     "agent_prompt": null,
     "agent_runs": [
       {
@@ -4554,6 +4572,7 @@ $ nook status 19 --json
     },
     "scope": [],
     "reach": null,
+    "by_lead": null,
     "agent_prompt": null,
     "agent_runs": [
       {
@@ -4807,6 +4826,7 @@ $ nook status 20 --json
     },
     "scope": [],
     "reach": null,
+    "by_lead": null,
     "agent_prompt": null,
     "agent_runs": [
       {
@@ -5025,6 +5045,7 @@ $ nook status 21 --json
     },
     "scope": [],
     "reach": null,
+    "by_lead": null,
     "agent_prompt": null,
     "agent_runs": [
       {
@@ -5285,6 +5306,7 @@ $ nook status 22 --json
     },
     "scope": [],
     "reach": null,
+    "by_lead": null,
     "agent_prompt": null,
     "agent_runs": [
       {
@@ -5405,6 +5427,7 @@ $ nook status 23 --json
         }
       ]
     },
+    "by_lead": null,
     "agent_prompt": null,
     "agent_runs": [
       {

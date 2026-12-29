@@ -160,8 +160,10 @@ impl Scheduler {
         said.retain(|it| !it.starts_with(CLEARED));
         record.talk = None;
         record.write(&file)?;
+        let tasks = self.tasks_of_lead(name, number, &mut said);
         Ok(Step::Cleared(ClearedLead {
             conversation: number,
+            tasks,
             said,
             changes: changes.into_iter().map(LeadChange::from).collect(),
         }))

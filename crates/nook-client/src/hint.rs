@@ -120,14 +120,14 @@ impl Host {
             | CauseKind::GateNotRun
             | CauseKind::Unknown => *detail = self.reason_in(state, detail),
             // Nook wrote all of it.
-            CauseKind::StartFailed
+            CauseKind::StuckBehind
+            | CauseKind::NotPlanned
+            | CauseKind::StartFailed
             | CauseKind::UpdateFailed
             | CauseKind::NotClosed
             | CauseKind::PushFailed => *detail = self.commands_in(detail),
-            // It names tasks, issues, files, people, branches, or checks, and no command.
-            CauseKind::StuckBehind
-            | CauseKind::StartConflict
-            | CauseKind::NotPlanned
+            // It names tasks, files, people, branches, or checks, and no command.
+            CauseKind::StartConflict
             | CauseKind::Answer
             | CauseKind::EarlierChanged
             | CauseKind::UpdateConflict

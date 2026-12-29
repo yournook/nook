@@ -249,6 +249,8 @@ fn a_cause_names_the_commands_for_the_other_machine_only_in_what_nook_wrote() {
     }
     let details = |kind| [failed, error].map(|state| reason_and_detail(state, kind, HERE).1);
     for kind in [
+        CauseKind::StuckBehind,
+        CauseKind::NotPlanned,
         CauseKind::StartFailed,
         CauseKind::UpdateFailed,
         CauseKind::NotClosed,
@@ -258,9 +260,7 @@ fn a_cause_names_the_commands_for_the_other_machine_only_in_what_nook_wrote() {
     }
     // The name of a branch or of a check can be anything.
     for kind in [
-        CauseKind::StuckBehind,
         CauseKind::StartConflict,
-        CauseKind::NotPlanned,
         CauseKind::Answer,
         CauseKind::EarlierChanged,
         CauseKind::UpdateConflict,

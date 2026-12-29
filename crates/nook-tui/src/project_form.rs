@@ -11,9 +11,10 @@ use std::str::FromStr;
 use nook_client::text::one_line;
 use nook_core::Error;
 use nook_core::init::NookToml;
+use nook_core::project::lead_may::LeadMay;
 use nook_core::project::{DisplayName, Project, ProjectName};
 pub(crate) use nook_core::protocol::{AddedProject as Added, HowAdded as How};
-use nook_core::protocol::{GroupId, GroupName, ProjectGroup};
+use nook_core::protocol::{GroupId, GroupName, LeadKey, ProjectGroup};
 use nook_core::stop::Stop;
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 
@@ -23,6 +24,7 @@ use crate::field::Field;
 use crate::form::sentence;
 use crate::group_form::GroupRow;
 use crate::machine::Machine;
+use crate::may_form::{Focus, MayRows, does_now, with_may};
 use crate::project_group::Entry;
 use crate::retry_stop;
 use crate::space::{Space, Spaces};
@@ -61,12 +63,14 @@ pub(crate) struct Changed {
     pub(crate) groups: Vec<ProjectGroup>,
     /// What was done, if a repository was added.
     pub(crate) added: Option<Added>,
-    /// Whether the project has another name now.
+    /// Whether the project or the group has another name now.
     pub(crate) is_renamed: bool,
     /// Whether the project is in another group now, or in none anymore.
     pub(crate) is_regrouped: bool,
     /// The group that lost its last project and is gone.
     pub(crate) removed_group: Option<GroupName>,
+    /// What the lead may do now, if the user changed that.
+    pub(crate) lead_may: Option<LeadMay>,
 }
 
 /// A Git repository that the dialog offers.
@@ -121,6 +125,8 @@ pub(crate) struct ProjectForm {
     pub(crate) folder: String,
     /// The group of the project, in the dialog that changes it.
     pub(crate) group: Option<GroupRow>,
+    /// What the lead may do, in the dialogs that change a project or a group.
+    pub(crate) may: Option<MayRows>,
     /// Who stopped it and why, if it was stopped when the dialog was opened. In the dialog that
     /// allows its automatic retries, that is about those.
     pub(crate) stop: String,
@@ -143,7 +149,9 @@ pub(crate) struct ProjectForm {
 impl ProjectForm {
     fn new(number: u64, change: Change, field: Field) -> Self {
         let first = field.text().to_owned();
+        let changes = matches!(change, Change::Rename(_) | Change::RenameGroup(_));
         Self {
+            may: changes.then(MayRows::default),
             number,
             change,
             label: String::new(),
@@ -206,7 +214,9 @@ impl ProjectForm {
     /// Whether closing the dialog would lose something that the user wrote or chose.
     pub(crate) fn has_text(&self) -> bool {
         let group = self.group.as_ref();
-        self.field.text() != self.first || group.is_some_and(|group| group.change().is_some())
+        self.field.text() != self.first
+            || group.is_some_and(|group| group.change().is_some())
+            || self.may.as_ref().and_then(MayRows::change).is_some()
     }
 
     /// Whether what the user wrote is a path.
@@ -293,6 +303,9 @@ impl ProjectForm {
         if self.open_group().is_some() {
             return self.open_group().map(|group| &mut group.find);
         }
+        if self.focus() != Focus::Name {
+            return None;
+        }
         match self.change {
             Change::Add | Change::Rename(_) | Change::Stop(_) | Change::RenameGroup(_) => {
                 Some(&mut self.field)
@@ -335,6 +348,26 @@ impl ProjectForm {
         }
         let name = self.field.text().parse().map(Some);
         name.map_err(|error: Error| sentence(&one_line(&error.to_string())))
+    }
+
+    /// What a dialog that changes a project or a group is to do, or `None` if all is as it was.
+    fn work_to_change(&self) -> Result<Option<Work>, String> {
+        let may = self.may.as_ref().and_then(MayRows::change);
+        Ok(match &self.change {
+            Change::Rename(project) => {
+                let name = self.new_name::<DisplayName>()?;
+                let group = self.group.as_ref().and_then(GroupRow::change);
+                let is_other = name.is_some() || group.is_some();
+                let work = is_other.then(|| Work::Arrange(project.clone(), name, group));
+                with_may(LeadKey::Project(project.clone()), may, work)
+            }
+            Change::RenameGroup(id) => {
+                let name = self.new_name()?;
+                let work = name.map(|name| Work::RenameGroup(id.clone(), name));
+                with_may(LeadKey::Group(id.clone()), may, work)
+            }
+            _ => None,
+        })
     }
 }
 
@@ -446,6 +479,14 @@ impl App {
                 form
             }
         };
+        let lead = match &form.change {
+            Change::Rename(project) => Some(LeadKey::Project(project.clone())),
+            Change::RenameGroup(id) => Some(LeadKey::Group(id.clone())),
+            _ => None,
+        };
+        if let Some(lead) = lead {
+            self.ask_what_the_lead_may(number, lead);
+        }
         self.project_form = Some(Box::new(form));
         self.bottom = Bottom::Keys;
     }
@@ -464,11 +505,10 @@ impl App {
             _ if form.sending => {}
             KeyCode::Down => form.step_list(1),
             KeyCode::Up => form.step_list(-1),
-            KeyCode::Tab | KeyCode::BackTab => {
-                if let Some(group) = &mut form.group {
-                    group.has_keys = !group.has_keys;
-                }
-            }
+            KeyCode::Tab => form.go(form.beside(true)),
+            KeyCode::BackTab => form.go(form.beside(false)),
+            KeyCode::Left if matches!(form.focus(), Focus::May(_)) => form.step_may(-1),
+            KeyCode::Right if matches!(form.focus(), Focus::May(_)) => form.step_may(1),
             _ => {
                 if let Some(field) = form.field_mut() {
                     let before = field.text().to_owned();
@@ -491,22 +531,9 @@ impl App {
         }
         let work = match form.change.clone() {
             Change::Add => self.work_to_add(form),
-            Change::Rename(project) => {
-                let group = form.group.as_ref().and_then(GroupRow::change);
-                match form.new_name::<DisplayName>() {
-                    Ok(None) if group.is_none() => return true,
-                    name => name.and_then(|name| {
-                        self.ensure_same_version()?;
-                        Ok(Work::Arrange(project, name, group))
-                    }),
-                }
-            }
-            Change::RenameGroup(group) => match form.new_name() {
+            Change::Rename(_) | Change::RenameGroup(_) => match form.work_to_change() {
                 Ok(None) => return true,
-                Ok(Some(name)) => {
-                    let ready = self.ensure_same_version();
-                    ready.map(|()| Work::RenameGroup(group, name))
-                }
+                Ok(Some(work)) => self.ensure_same_version().map(|()| work),
                 Err(error) => Err(error),
             },
             Change::RemoveGroup(group) => {
@@ -572,8 +599,8 @@ impl App {
     /// Gives the keys to the group of the project, or else to its name.
     pub(crate) fn choose_group_row(&mut self, has_keys: bool) {
         let form = self.project_form.as_mut().filter(|form| !form.sending);
-        if let Some(group) = form.and_then(|form| form.group.as_mut()) {
-            group.has_keys = has_keys;
+        if let Some(form) = form {
+            form.go(if has_keys { Focus::Group } else { Focus::Name });
         }
     }
 
@@ -656,8 +683,8 @@ impl App {
             | Change::Stop(project)
             | Change::Start(project)
             | Change::AllowRetries(project) => self.label_of(project),
-            Change::RemoveGroup(id) => self.name_of_group(id),
-            Change::Add | Change::RenameGroup(_) => String::new(),
+            Change::RemoveGroup(id) | Change::RenameGroup(id) => self.name_of_group(id),
+            Change::Add => String::new(),
         });
         if is_open {
             self.project_form = None;
@@ -689,10 +716,19 @@ impl App {
             (Change::Rename(project), _) => {
                 Bottom::done(format!("{}{gone}", arranged_as(project, &label, &done)))
             }
-            (Change::RenameGroup(id), _) => Bottom::done(match self.spaces.group(id) {
-                Some(group) => format!("The group is now called {}.", quoted(&group.name)),
-                None => "The group was renamed, and is gone meanwhile.".to_owned(),
-            }),
+            (Change::RenameGroup(id), _) => {
+                let renamed = match self.spaces.group(id) {
+                    Some(group) => format!("The group is now called {}.", quoted(&group.name)),
+                    None => "The group was renamed, and is gone meanwhile.".to_owned(),
+                };
+                Bottom::done(match done.lead_may {
+                    Some(may) if done.is_renamed => {
+                        format!("{renamed} {}", does_now("Its lead", may))
+                    }
+                    Some(may) => does_now(&format!("The lead of {}", quoted_text(&label)), may),
+                    None => renamed,
+                })
+            }
             (Change::RemoveGroup(_), _) => Bottom::done(format!(
                 "Removed the group “{}”. Its projects stay in nook.",
                 fit(&label, SAID_NAME)
@@ -742,7 +778,11 @@ impl App {
 
 /// The name of a group as a message has it, so that what follows it is seen.
 fn quoted(group: &GroupName) -> String {
-    format!("“{}”", fit(group.as_str(), SAID_NAME))
+    quoted_text(group.as_str())
+}
+
+fn quoted_text(name: &str) -> String {
+    format!("“{}”", fit(name, SAID_NAME))
 }
 
 /// Says what became of `project`, which was called `label`.
@@ -761,6 +801,13 @@ fn arranged_as(project: &ProjectName, label: &str, done: &Changed) -> String {
         said.push(match group {
             Some(group) => format!("{it} is in the group {} now.", quoted(&group.name)),
             None => format!("{it} is in no group now."),
+        });
+    }
+    if let Some(may) = done.lead_may {
+        said.push(if said.is_empty() {
+            does_now(&format!("The lead of {label}"), may)
+        } else {
+            does_now("Its lead", may)
         });
     }
     said.join(" ")

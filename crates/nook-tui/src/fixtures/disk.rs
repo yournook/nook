@@ -11,6 +11,7 @@ use nook_core::task::{Task, TaskId};
 
 use super::*;
 use crate::app::{App, Update};
+use crate::asker::Then;
 use crate::project_form::Change;
 use crate::reader::Results;
 use crate::theme::Scheme;
@@ -88,11 +89,16 @@ fn tell_tasks(app: &mut App, tasks: Vec<TaskDisk>) {
 /// The rows of the dialog about the disk, and the one after them.
 fn rows(app: &mut App) -> Vec<String> {
     let screen = text(&render(app, SIZE.0, SIZE.1));
-    let rows = screen.lines().skip_while(|row| !row.contains(" disk "));
+    // A task on the board can have the word in its title.
+    let rows = { screen.lines() }.skip_while(|row| !row.contains("│ disk "));
+    // The board beside the dialog has such lines too.
+    let mut rows = rows.peekable();
+    let first = rows.peek().expect("the dialog has the row");
+    let left = first.split("│ disk ").next().unwrap().chars().count();
     let inside = |row: &str| {
-        let (_, row) = row.split_once("disk ").unwrap_or(("", row));
-        let row = row.rsplit('│').nth(1).unwrap_or(row);
-        row.trim().to_owned()
+        let row = row.chars().skip(left + 1).take_while(|it| *it != '│');
+        let row: String = row.collect();
+        row.trim().trim_start_matches("disk ").trim().to_owned()
     };
     rows.map(inside).take(3).collect()
 }
@@ -219,6 +225,9 @@ fn the_dialog_says_what_the_daemon_tells_about_its_project_and_asks_for_nothing(
     type_keys(&mut app, "\u{10}je");
     let form = app.project_form.as_ref().unwrap();
     assert_eq!(form.change, Change::Rename(name("api")));
+    // Only what its lead may do is asked for.
+    assert!(matches!(app.asks[..], [ref ask] if matches!(ask.then, Then::LeadMay { .. })));
+    app.asks.clear();
     // The dialog is not about the one that is shown.
     assert!(app.spaces.show(&name("app")));
     let numbers = ["app", "api"].map(|project| {

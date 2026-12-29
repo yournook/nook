@@ -203,6 +203,8 @@ impl Scheduler {
         });
         let changes = changes.into_iter();
         Ok(Lead {
+            may: Registry::load(&self.0.nook)?.lead_may(lead),
+            did: record.all_did(talk.number),
             conversation: talk.number,
             still_runs,
             agent: talk.agent.clone(),

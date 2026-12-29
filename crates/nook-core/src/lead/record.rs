@@ -11,6 +11,7 @@ use nook_agent::Kind;
 use nook_shell::Rule;
 use serde::{Deserialize, Serialize};
 
+use super::did::Did;
 use super::key::LeadKey;
 use crate::error::describe;
 use crate::event::{AccountUsed, ProcessGroupStarted, to_millis};
@@ -48,6 +49,9 @@ pub(crate) struct Record {
     /// What a person has to know and was not told yet, each a sentence.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(crate) said: Vec<String>,
+    /// What the lead did without being asked, the first first.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(super) did: Vec<Did>,
     /// Whether a program got a message without ever saying anything through its hook. It holds until a
     /// later one says something, and is not news as `said` is.
     #[serde(default)]

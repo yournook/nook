@@ -91,6 +91,11 @@
     {
       "issue": 53,
       "reason": "it does not say when it is done"
+    },
+    {
+      "issue": 55,
+      "reason": "it does not say when it is done",
+      "no_room": true
     }
   ]
 }
@@ -128,6 +133,11 @@
     {
       "issue": 53,
       "reason": "it does not say when it is done"
+    },
+    {
+      "issue": 55,
+      "reason": "it does not say when it is done",
+      "no_room": true
     }
   ]
 }
@@ -346,6 +356,22 @@
       "title": "Retry failed uploads",
       "state": "queued"
     }
+  ],
+  "may": {
+    "issues": "suggest",
+    "small_things": false
+  },
+  "did": [
+    {
+      "at_ms": 1700000060000,
+      "text": "left out #53: it does not say when it is done",
+      "is_new": false
+    },
+    {
+      "at_ms": 1700000060000,
+      "text": "left out #53: it does not say when it is done",
+      "is_new": true
+    }
   ]
 }
 {
@@ -420,6 +446,22 @@
             "label": "App",
             "title": "Retry failed uploads",
             "state": "queued"
+          }
+        ],
+        "may": {
+          "issues": "suggest",
+          "small_things": false
+        },
+        "did": [
+          {
+            "at_ms": 1700000060000,
+            "text": "left out #53: it does not say when it is done",
+            "is_new": false
+          },
+          {
+            "at_ms": 1700000060000,
+            "text": "left out #53: it does not say when it is done",
+            "is_new": true
           }
         ]
       },
@@ -504,6 +546,22 @@
             "title": "Retry failed uploads",
             "state": "queued"
           }
+        ],
+        "may": {
+          "issues": "suggest",
+          "small_things": false
+        },
+        "did": [
+          {
+            "at_ms": 1700000060000,
+            "text": "left out #53: it does not say when it is done",
+            "is_new": false
+          },
+          {
+            "at_ms": 1700000060000,
+            "text": "left out #53: it does not say when it is done",
+            "is_new": true
+          }
         ]
       },
       "cleared": [
@@ -587,6 +645,22 @@
             "title": "Retry failed uploads",
             "state": "queued"
           }
+        ],
+        "may": {
+          "issues": "suggest",
+          "small_things": false
+        },
+        "did": [
+          {
+            "at_ms": 1700000060000,
+            "text": "left out #53: it does not say when it is done",
+            "is_new": false
+          },
+          {
+            "at_ms": 1700000060000,
+            "text": "left out #53: it does not say when it is done",
+            "is_new": true
+          }
         ]
       },
       "cleared": [
@@ -669,6 +743,22 @@
             "label": "App",
             "title": "Retry failed uploads",
             "state": "queued"
+          }
+        ],
+        "may": {
+          "issues": "suggest",
+          "small_things": false
+        },
+        "did": [
+          {
+            "at_ms": 1700000060000,
+            "text": "left out #53: it does not say when it is done",
+            "is_new": false
+          },
+          {
+            "at_ms": 1700000060000,
+            "text": "left out #53: it does not say when it is done",
+            "is_new": true
           }
         ]
       },
@@ -811,6 +901,22 @@
             "title": "Retry failed uploads",
             "state": "queued"
           }
+        ],
+        "may": {
+          "issues": "suggest",
+          "small_things": false
+        },
+        "did": [
+          {
+            "at_ms": 1700000060000,
+            "text": "left out #53: it does not say when it is done",
+            "is_new": false
+          },
+          {
+            "at_ms": 1700000060000,
+            "text": "left out #53: it does not say when it is done",
+            "is_new": true
+          }
         ]
       },
       "cleared": [
@@ -870,6 +976,13 @@
       "label": "App",
       "title": "Retry failed uploads",
       "state": "queued"
+    }
+  ],
+  "did": [
+    {
+      "at_ms": 1700000060000,
+      "text": "left out #53: it does not say when it is done",
+      "is_new": true
     }
   ]
 }

@@ -15,6 +15,7 @@
 
 pub(crate) mod copy;
 pub(crate) mod decide;
+pub(crate) mod did;
 pub(crate) mod event;
 #[cfg(test)]
 mod fixture;
@@ -24,6 +25,7 @@ pub(crate) mod program;
 pub(crate) mod protocol;
 pub(crate) mod record;
 pub(crate) mod seat;
+pub(crate) mod seen;
 pub(crate) mod suggest;
 pub(crate) mod told;
 pub(crate) mod wake;

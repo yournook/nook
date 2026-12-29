@@ -19,13 +19,19 @@ async fn adding(issues: &[CountedIssue]) -> (Talks, FakeGitHub, Run) {
     let (it, github) = with(FromIssues::Add, issues).await;
     let run = wakes(&it).await;
     stops(&it, "app").await;
-    it.prompts(&run).await;
+    it.hears_nook(&run).await;
     reads(&it, &run).await;
     (it, github, run)
 }
 
 fn issues(numbers: impl IntoIterator<Item = u64>) -> Vec<CountedIssue> {
     numbers.into_iter().map(CountedIssue::new).collect()
+}
+
+/// What the lead did without being asked, as a client gets it.
+async fn did(it: &Talks) -> Vec<String> {
+    let did = it.show().await.did.into_iter();
+    did.map(|it| it.text).collect()
 }
 
 /// What Nook tells the person of a task that the lead has added.
@@ -57,7 +63,8 @@ async fn the_tasks_of_a_woken_lead_are_added_at_once_with_what_they_come_after()
     ];
     assert!(told.contains("Nook adds its tasks itself"), "{told}");
     assert!(told.ends_with(&said.join("\n")), "{told}");
-    assert_eq!(it.show().await.said, said);
+    assert_eq!(did(&it).await, said);
+    assert_eq!(it.show().await.said, [""; 0]);
     let [_, first, second] = &tasks_of(&it, "app")[..] else {
         panic!("there are three tasks");
     };
@@ -67,6 +74,8 @@ async fn the_tasks_of_a_woken_lead_are_added_at_once_with_what_they_come_after()
         conversation: 1,
         call: "call-1-3".to_owned(),
         by_itself: true,
+        reason: Some("Nothing blocks it.".to_owned()),
+        reasons: [].into(),
     };
     for task in [first, second] {
         assert_eq!(task.by_lead.as_deref(), Some(&by_lead));
@@ -123,6 +132,86 @@ async fn a_sixth_task_waits_until_one_of_the_others_has_started_or_is_gone() {
 
 /// docs/lead.md#what-it-may-do-without-being-asked
 #[tokio::test]
+async fn what_nook_has_promised_to_add_outlives_a_later_list_that_says_nothing_of_it() {
+    let (it, github, run) = adding_in_shop().await;
+    suggests(&it, &run, four_of("api")).await.unwrap();
+    suggests(&it, &run, four_of("app")).await.unwrap();
+    assert_eq!(made(&it), [3], "it is the fifth");
+    it.ends_turn(&run).await;
+    exits(&it, &run).await;
+
+    // The person asks for another list.
+    github.set_counted_issues(&issues(3..=7));
+    let (_, run) = it.start_heard().await;
+    it.prompts(&run).await;
+    reads_with(&it, &run, Some("app"), Some(6)).await.unwrap();
+    let of_app = |list| AskedSuggestion {
+        project_name: Some("app".to_owned()),
+        ..list
+    };
+    let third = of_app(asked("call-3", &[task(7, &[])], &[]));
+    let told = suggests(&it, &run, third).await.unwrap();
+    let still =
+        "Nook still adds the tasks from #4, #5, #6 of an earlier list by itself once it can.";
+    assert!(told.contains(still), "{told}");
+    assert!(it.show().await.said.contains(&still.to_owned()));
+    let drops = async |id| {
+        let id = TaskId::new(id).unwrap();
+        let drops = it.app.scheduler.drop_task(project("api"), id, None);
+        drops.await.unwrap();
+        looks(&it).await;
+    };
+    drops(1).await;
+    assert_eq!(made(&it), [3, 4]);
+
+    // Once a list for the person names them, they are theirs to choose.
+    reads_with(&it, &run, Some("app"), None).await.unwrap();
+    let fourth = of_app(asked("call-4", &[task(5, &[])], &[6, 7]));
+    let told = suggests(&it, &run, fourth).await.unwrap();
+    assert!(!told.contains("Nook still adds"), "{told}");
+    let says = "Nook does not add the tasks from #5, #6 by itself anymore, because the lead has \
+                listed these issues for you since.";
+    let said = it.show().await.said;
+    assert!(said.contains(&says.to_owned()), "{said:?}");
+    drops(2).await;
+    assert_eq!(made(&it), [3, 4]);
+}
+
+/// A task that was promised and never made is none that the lead was told of.
+/// docs/lead.md#what-it-may-do-without-being-asked
+#[tokio::test]
+async fn the_lead_hears_again_of_an_issue_whose_promised_task_cannot_be_made() {
+    let (it, _github, run) = adding(&issues([3, 4, 9])).await;
+    another_makes(&it, 9).await;
+    reads(&it, &run).await;
+    // That it once left out the issue is no promise that was not kept.
+    let first = asked("call-0", &[task(4, &[])], &[3]);
+    suggests(&it, &run, first).await.unwrap();
+    assert!(did(&it).await[1].starts_with("left out #3: "));
+    reads(&it, &run).await;
+    is_near(&it, true);
+    let [one, two] = [1, 2].map(|id| TaskId::new(id).unwrap());
+    let mut after = task(3, &[]);
+    after.after_tasks = vec![one];
+    suggests(&it, &run, asked("call-1", &[after], &[]))
+        .await
+        .unwrap();
+    it.ends_turn(&run).await;
+    exits(&it, &run).await;
+    for id in [one, two] {
+        it.app.scheduler.drop_task(app(), id, None).await.unwrap();
+    }
+    is_near(&it, false);
+    it.app.scheduler.start_project(app()).await.unwrap();
+    let run = wakes(&it).await;
+    let left = "left out #3: it comes after task 1, which is not there or cannot be done";
+    assert_eq!(did(&it).await[2..], [left]);
+    let says = run.args().join("\n");
+    assert!(says.contains("\nin app: #3\n"), "{says}");
+}
+
+/// docs/lead.md#what-it-may-do-without-being-asked
+#[tokio::test]
 async fn what_is_turned_off_between_the_list_and_its_tasks_is_not_added() {
     let (mut it, _github, run) = adding(&TWO).await;
     is_near(&it, true);
@@ -170,7 +259,7 @@ async fn adding_in_shop() -> (Talks, FakeGitHub, Run) {
     github.set_counted_issues(&issues(3..=6));
     lets(&it, FromIssues::Add).await;
     let run = wakes(&it).await;
-    it.prompts(&run).await;
+    it.hears_nook(&run).await;
     for name in ["app", "api"] {
         stops(&it, name).await;
         reads_with(&it, &run, Some(name), None).await.unwrap();
@@ -204,7 +293,7 @@ async fn tasks_in_a_project_that_has_left_the_group_count_for_the_limit() {
     it.app.scheduler.start_project(app()).await.unwrap();
     let run = wakes(&it).await;
     stops(&it, "app").await;
-    it.prompts(&run).await;
+    it.hears_nook(&run).await;
     reads_with(&it, &run, Some("app"), None).await.unwrap();
     suggests(&it, &run, four_of("app")).await.unwrap();
     assert_eq!(made(&it), [3], "it is the fifth");
@@ -249,12 +338,14 @@ async fn the_next_daemon_adds_what_is_left_and_nothing_twice() {
     looks(&it).await;
     assert_eq!(made(&it), [3, 4]);
     let said = [added(1, 3), added(2, 4)];
-    assert!(it.record().said.ends_with(&said), "{:?}", it.record().said);
+    assert_eq!(did(&it).await, said);
+    // Nobody was there, so the mark of the lead says that there is something to read.
+    assert!(it.record().talk.unwrap().is_answered);
 
     // Killed right after the tasks, before anything else was written.
     fs::write(&file, &before).unwrap();
     let mut record = it.record();
-    record.said.clear();
+    record.forget_did();
     record.write(&it.app.nook.lead_record(&it.lead)).unwrap();
     it.kill_daemon().await;
     it.start_daemon().await;
@@ -262,7 +353,11 @@ async fn the_next_daemon_adds_what_is_left_and_nothing_twice() {
     looks(&it).await;
     looks(&it).await;
     assert_eq!(made(&it), [3, 4]);
-    assert_eq!(it.record().said, said);
+    assert_eq!(did(&it).await, said);
+    // Killed after what it did was written, and before the list was.
+    fs::write(&file, &before).unwrap();
+    looks(&it).await;
+    assert_eq!(did(&it).await, said);
 }
 
 /// The label of `[github.issues]` and the lead can both be on.
@@ -278,7 +373,7 @@ async fn an_issue_that_somebody_else_makes_a_task_of_meanwhile_gets_no_second_on
     looks(&it).await;
     assert_eq!(made(&it), [3, 4]);
     assert_eq!(
-        it.show().await.said,
+        did(&it).await,
         [
             "left out #3: it is task 1 already",
             &added(2, 4).replace("queued", "waiting"),
@@ -310,9 +405,9 @@ async fn an_issue_that_changed_is_left_out_and_one_that_nobody_can_ask_about_wai
     github.set_counted_issues(&[changed, CountedIssue::new(4)]);
     looks(&it).await;
     assert_eq!(made(&it), [4]);
-    let said = it.show().await.said;
     let left = "left out #3: its text changed after the lead read it";
-    assert!(said.contains(&left.to_owned()), "{said:?}");
+    assert!(did(&it).await.contains(&left.to_owned()));
+    let said = it.show().await.said;
     assert!(!said.iter().any(|it| it.starts_with(trouble)), "{said:?}");
 }
 
@@ -376,8 +471,7 @@ async fn a_task_that_is_refused_leaves_its_room_to_the_next_one() {
     assert_eq!(made(&it), [3, 4, 5, 6, 8]);
     let left =
         "left out #7: it is blocked by #9, which is open and has no task that can still be done";
-    let said = it.show().await.said;
-    assert!(said.contains(&left.to_owned()), "{said:?}");
+    assert!(did(&it).await.contains(&left.to_owned()));
 }
 
 /// What the lead has begun goes on also after its program has ended.

@@ -223,6 +223,7 @@ impl Scheduler {
         record.first = next_conversation(&self.0.nook, lead)?.max(record.last + 1);
         record.last = record.first - 1;
         record.said.clear();
+        record.forget_did();
         record.is_silent = false;
         record.is_removed = false;
         record.write(&file)

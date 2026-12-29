@@ -8,8 +8,8 @@ use crate::protocol::samples::Samples;
 use crate::protocol::samples::issue::sample_issue;
 use crate::protocol::{
     AddedTask, AskedIssues, AskedPlan, AskedSuggestion, AskedTask, ClearedLead, Lead, LeadChange,
-    LeadCopy, LeadEnd, LeadKey, LeadPlan, LeadState, LeadStatus, LeadTask, LeftIssue, PlanState,
-    Request, Response, SuggestedTask,
+    LeadCopy, LeadDid, LeadEnd, LeadKey, LeadPlan, LeadState, LeadStatus, LeadTask, LeftIssue,
+    PlanState, Request, Response, SuggestedTask,
 };
 use crate::queue::Priority;
 use crate::reach::Reached;
@@ -100,10 +100,13 @@ fn suggests_tasks(project: Option<&str>) -> Request {
                 task(52, Vec::new(), Vec::new(), Priority::Normal),
                 task(54, vec![52], vec![on], Priority::Urgent),
             ],
-            left_out: vec![LeftIssue {
-                issue: 53,
-                reason: "it does not say when it is done".to_owned(),
-            }],
+            left_out: [(53, false), (55, true)]
+                .map(|(issue, no_room)| LeftIssue {
+                    issue,
+                    reason: "it does not say when it is done".to_owned(),
+                    no_room,
+                })
+                .to_vec(),
         },
     }
 }
@@ -160,6 +163,14 @@ fn added() -> AddedTask {
     }
 }
 
+fn did(is_new: bool) -> LeadDid {
+    LeadDid {
+        at: UNIX_EPOCH + Duration::from_secs(1_700_000_060),
+        text: "left out #53: it does not say when it is done".to_owned(),
+        is_new,
+    }
+}
+
 fn project() -> LeadKey {
     LeadKey::Project("app".parse().unwrap())
 }
@@ -168,8 +179,8 @@ fn group() -> LeadKey {
     LeadKey::Group("shop-1".parse().unwrap())
 }
 
-pub(crate) fn all() -> Samples {
-    let [change, unknown] = changes();
+/// A copy that can be read, and one that cannot.
+fn copies() -> [LeadCopy; 2] {
     let copy = LeadCopy {
         project: "app".parse().unwrap(),
         label: "App".to_owned(),
@@ -184,6 +195,17 @@ pub(crate) fn all() -> Samples {
         commit: None,
         why: Some("The lead cannot read it now: /c/api is gone.".to_owned()),
     };
+    [copy, missing]
+}
+
+const SUGGESTS: LeadMay = LeadMay {
+    issues: FromIssues::Suggest,
+    small_things: false,
+};
+
+pub(crate) fn all() -> Samples {
+    let [change, unknown] = changes();
+    let [copy, missing] = copies();
     let lead = Lead {
         conversation: 2,
         agent: "claude".to_owned(),
@@ -195,12 +217,15 @@ pub(crate) fn all() -> Samples {
         can_make_tasks: true,
         changes: vec![change, unknown],
         tasks: vec![added().task],
+        may: SUGGESTS,
+        did: [false, true].map(did).to_vec(),
     };
     let cleared = ClearedLead {
         conversation: 2,
         said: lead.said.clone(),
         changes: lead.changes.clone(),
         tasks: lead.tasks.clone(),
+        did: vec![did(true)],
     };
     let status = |state, lead, error: Option<&str>| LeadStatus {
         of: project(),

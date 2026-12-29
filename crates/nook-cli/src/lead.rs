@@ -2,15 +2,17 @@
 //! conversations.
 
 use std::fmt::Write as _;
+use std::time::SystemTime;
 
 use anyhow::{Context, bail};
 use clap::{Args, Subcommand};
+use nook_client::clock::{Now, TimeZone};
 use nook_client::text::{everything, one_line};
 use nook_client::{self as client, Address, Attempt, Connection, unexpected};
 use nook_core::project::group::ProjectGroup;
 use nook_core::protocol::{
-    ClearedLead, Lead, LeadChange, LeadCopy, LeadKey, LeadState, LeadStatus, LeadTask, Request,
-    Response,
+    ClearedLead, Lead, LeadChange, LeadCopy, LeadDid, LeadKey, LeadState, LeadStatus, LeadTask,
+    Request, Response,
 };
 use serde::Serialize;
 
@@ -125,7 +127,7 @@ pub fn run(daemon: &Address, args: &LeadArgs) -> anyhow::Result<()> {
             let text = if *json {
                 to_json(&leads)?
             } else {
-                status(daemon, &leads)
+                status(daemon, &leads, here(&TimeZone::system()))
             };
             terminal::print(&text)
         }
@@ -156,6 +158,7 @@ struct Whose {
     lead: LeadKey,
     /// What a person reads for the project or the group.
     label: String,
+    zone: TimeZone,
     connection: Connection,
 }
 
@@ -169,6 +172,7 @@ impl Whose {
                 lead: LeadKey::Project(here.name()),
                 daemon: here.daemon,
                 label: here.label,
+                zone: TimeZone::system(),
                 connection: here.connection,
             });
         };
@@ -178,12 +182,13 @@ impl Whose {
             daemon: daemon.clone(),
             lead: LeadKey::Group(group.id),
             label: group.name.to_string(),
+            zone: TimeZone::system(),
             connection,
         })
     }
 
     fn shown(&self) -> Shown<'_> {
-        Shown::new(&self.daemon, &self.lead, &self.label)
+        Shown::new(&self.daemon, &self.lead, &self.label, here(&self.zone))
     }
 
     fn status(&mut self) -> anyhow::Result<LeadStatus> {
@@ -193,10 +198,19 @@ impl Whose {
     }
 }
 
+/// When it is now, where the person is.
+fn here(zone: &TimeZone) -> Now<'_> {
+    Now {
+        at: SystemTime::now(),
+        zone,
+    }
+}
+
 /// Starts the lead unless it runs, and shows its terminal until it ends or the user leaves.
 fn talk(mut whose: Whose) -> anyhow::Result<()> {
     let (daemon, key) = (whose.daemon.clone(), whose.lead.clone());
-    let shown = Shown::new(&daemon, &key, &whose.label);
+    let zone = whose.zone.clone();
+    let mut shown = Shown::new(&daemon, &key, &whose.label, here(&zone));
     // The first talk makes the copies, which can take a while with a large repository.
     terminal::print(&format!("going to {}\n", shown.lead()))?;
     let start = Request::StartLead { lead: key.clone() };
@@ -208,6 +222,8 @@ fn talk(mut whose: Whose) -> anyhow::Result<()> {
     let is_detached = matches!(left, Ok(Left::Detached));
     let now = now(&daemon, key.clone());
     let made = tasks_of(&daemon, key.clone(), lead.conversation);
+    // They can have been there for days.
+    shown.now = here(&zone);
     let text = shown.parting(&lead, is_detached, now) + &shown.new_tasks(&lead, made);
     terminal::print(&text)?;
     left.map(drop)
@@ -301,14 +317,16 @@ struct Shown<'a> {
     key: &'a LeadKey,
     /// What people call the project or the group.
     label: String,
+    now: Now<'a>,
 }
 
 impl<'a> Shown<'a> {
-    fn new(daemon: &'a Address, key: &'a LeadKey, label: &str) -> Self {
+    fn new(daemon: &'a Address, key: &'a LeadKey, label: &str, now: Now<'a>) -> Self {
         Self {
             daemon,
             key,
             label: one_line(label),
+            now,
         }
     }
 
@@ -341,8 +359,21 @@ impl<'a> Shown<'a> {
             text += "ask it for a task, and it adds one to the queue; it drafts several for you to \
                      agree to\n";
         }
+        let does = lead.may.does().join(" and ");
+        if !does.is_empty() {
+            let may = self.command("may");
+            let _ = writeln!(
+                text,
+                "without being asked, it {does}; {may} shows and changes that"
+            );
+        }
         text += &sentences(&lead.said);
         text += &sentences(&lead.plans);
+        let new: Vec<_> = { lead.did.iter() }.filter(|did| did.is_new).collect();
+        if !new.is_empty() {
+            text += "it did this by itself since somebody looked last:\n";
+        }
+        text += &self.by_itself(&new);
         text += &self.changes(&lead.changes);
         text += &self.tasks(&lead.tasks);
         let _ = writeln!(
@@ -375,7 +406,12 @@ impl<'a> Shown<'a> {
         };
         let said = { now.said.iter() }.filter(|it| !before.said.contains(it));
         let plans = { now.plans.iter() }.filter(|it| !before.plans.contains(it));
-        let news = sentences(&said.chain(plans).cloned().collect::<Vec<_>>());
+        let mut news = sentences(&said.chain(plans).cloned().collect::<Vec<_>>());
+        let was_there = |did: &LeadDid| {
+            { before.did.iter() }.any(|it| (it.at, &it.text) == (did.at, &did.text))
+        };
+        let did: Vec<_> = { now.did.iter() }.filter(|did| !was_there(did)).collect();
+        news += &self.by_itself(&did);
         if now.conversation != before.conversation {
             let log = self.command(&format!("log {}", before.conversation));
             return format!(
@@ -422,6 +458,12 @@ impl<'a> Shown<'a> {
         text
     }
 
+    /// Each thing that the lead `did` without being asked, with its time, on a line.
+    fn by_itself(&self, did: &[&LeadDid]) -> String {
+        let lines = did.iter().map(|it| client::lead::did(it, self.now) + "\n");
+        lines.collect()
+    }
+
     /// The last of the `tasks` that the lead has made, each on a line.
     fn tasks(&self, tasks: &[LeadTask]) -> String {
         let earlier = tasks.len().saturating_sub(TASKS);
@@ -451,11 +493,12 @@ impl<'a> Shown<'a> {
     fn cleared(&self, cleared: &ClearedLead) -> String {
         let number = cleared.conversation;
         format!(
-            "cleared the conversation {number} with {}; {} prints it, and {} begins a new one\n{}{}{}",
+            "cleared the conversation {number} with {}; {} prints it, and {} begins a new one\n{}{}{}{}",
             self.lead(),
             self.command(&format!("log {number}")),
             self.command(""),
             sentences(&cleared.said),
+            self.by_itself(&cleared.did.iter().collect::<Vec<_>>()),
             self.changes(&cleared.changes),
             // All of them, because no other command names them together from now on.
             lines(&cleared.tasks)
@@ -505,7 +548,7 @@ impl<'a> Shown<'a> {
 }
 
 /// These `leads`, with what a person has to know of each.
-fn status(daemon: &Address, leads: &[LeadStatus]) -> String {
+fn status(daemon: &Address, leads: &[LeadStatus], now: Now<'_>) -> String {
     if leads.is_empty() {
         return "there is no project, so there is no lead\n".to_owned();
     }
@@ -536,11 +579,13 @@ fn status(daemon: &Address, leads: &[LeadStatus]) -> String {
         let _ = writeln!(text, "{row}");
         let mut more = sentences(&status.plans);
         if let Some(lead) = &status.lead {
-            let shown = Shown::new(daemon, &status.of, &status.label);
+            let shown = Shown::new(daemon, &status.of, &status.label, now);
             more += &copies(&status.of, lead);
             more += &shown.still_runs(lead);
             more += &sentences(&lead.said);
             more += &sentences(&lead.plans);
+            let last = &lead.did[lead.did.len().saturating_sub(TASKS)..];
+            more += &shown.by_itself(&last.iter().collect::<Vec<_>>());
             more += &shown.changes(&lead.changes);
             more += &shown.tasks(&lead.tasks);
         }
@@ -639,6 +684,7 @@ struct OneLead<'a> {
     said: Vec<&'a str>,
     changes: &'a [LeadChange],
     tasks: &'a [LeadTask],
+    did: &'a [LeadDid],
     cleared: &'a [u32],
     error: Option<&'a str>,
 }
@@ -671,6 +717,7 @@ fn to_json(leads: &[LeadStatus]) -> anyhow::Result<String> {
             said: said.chain(plans).map(String::as_str).collect(),
             changes: lead.map_or(&[], |lead| &lead.changes),
             tasks: lead.map_or(&[], |lead| &lead.tasks),
+            did: lead.map_or(&[], |lead| &lead.did),
             cleared: &status.cleared,
             error: status.error.as_deref(),
         }

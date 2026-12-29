@@ -75,9 +75,15 @@ pub struct Message {
 /// The beginning of `prompt`, the field of an agent for the message that it got, for
 /// [`Message::text`].
 pub(crate) fn beginning_of(prompt: &Value) -> Option<String> {
-    let mut text = prompt.as_str()?.to_owned();
+    prompt.as_str().map(beginning)
+}
+
+/// What [`Message::text`] is for a message with this `prompt`.
+#[must_use]
+pub fn beginning(prompt: &str) -> String {
+    let mut text = prompt.to_owned();
     cut(&mut text, MOST_OF_PROMPT);
-    Some(text)
+    text
 }
 
 /// What a [`Message`] says. Only [`Said::Asks`] and [`Said::Ends`] wait for an [`Answer`], and

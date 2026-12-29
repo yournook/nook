@@ -1,5 +1,7 @@
 //! What is recorded about a task that a lead made.
 
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 
 use super::key::LeadKey;
@@ -20,9 +22,27 @@ pub struct ByLead {
     /// Whether no person has asked for the task or chosen it.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub by_itself: bool,
+    /// Why it made the task without being asked, in its own words. A task from an older Nook has none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+    /// For a call that makes several tasks: the reason of each, by the number of its issue. It is not
+    /// recorded, because [`Self::of_issue`] gives each task its own.
+    #[serde(skip)]
+    pub reasons: BTreeMap<u64, String>,
 }
 
 impl ByLead {
+    /// What is recorded with the task of the `issue`, among those that this call makes.
+    #[must_use]
+    pub(crate) fn of_issue(&self, issue: Option<u64>) -> Self {
+        let own = issue.and_then(|issue| self.reasons.get(&issue).cloned());
+        Self {
+            reason: own.or_else(|| self.reason.clone()),
+            reasons: BTreeMap::new(),
+            ..self.clone()
+        }
+    }
+
     /// Who made the task, for a person.
     #[must_use]
     pub fn describe(&self) -> String {
@@ -45,6 +65,8 @@ pub(crate) mod samples {
             conversation: 2,
             call: "toolu_01A".to_owned(),
             by_itself: false,
+            reason: None,
+            reasons: std::collections::BTreeMap::new(),
         }
     }
 }
@@ -77,12 +99,18 @@ mod tests {
             let says = format!("from the lead of {label}, conversation 2");
             assert_eq!(by_lead.describe(), says);
 
-            let alone = ByLead {
+            let all = ByLead {
                 by_itself: true,
+                reasons: [(7, "it is small".to_owned())].into(),
                 ..by_lead
             };
+            for other in [None, Some(8)] {
+                assert_eq!(all.of_issue(other).reason, None);
+            }
+            let alone = all.of_issue(Some(7));
             let written = serde_json::to_value(&alone).unwrap();
             assert_eq!(written["by_itself"], json!(true));
+            assert_eq!(written["reason"], json!("it is small"));
             let read: ByLead = serde_json::from_value(written).unwrap();
             assert_eq!(read, alone);
             let says = format!("from the lead of {label} by itself, conversation 2");

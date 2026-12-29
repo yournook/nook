@@ -38,6 +38,18 @@ impl LeadMay {
     pub fn is_nothing(&self) -> bool {
         *self == Self::default()
     }
+
+    /// What it does, for a person: one text for each part that is on.
+    #[must_use]
+    pub fn does(&self) -> Vec<&'static str> {
+        let issues = match self.issues {
+            FromIssues::Off => None,
+            FromIssues::Suggest => Some("suggests tasks from issues"),
+            FromIssues::Add => Some("adds tasks from issues"),
+        };
+        let small_things = self.small_things.then_some("deals with small things");
+        issues.into_iter().chain(small_things).collect()
+    }
 }
 
 impl Registry {

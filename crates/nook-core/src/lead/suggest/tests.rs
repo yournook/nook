@@ -51,7 +51,52 @@ fn left(issue: u64) -> LeftIssue {
     LeftIssue {
         issue,
         reason: "it is\nnot clear".to_owned(),
+        no_room: false,
     }
+}
+
+/// One that could begin, and for which there is no room.
+fn later(issue: u64) -> LeftIssue {
+    LeftIssue {
+        no_room: true,
+        ..left(issue)
+    }
+}
+
+/// docs/lead.md#what-it-may-do-without-being-asked
+#[test]
+fn an_issue_is_left_out_for_lack_of_room_only_if_the_list_is_full() {
+    let all: Vec<u64> = (1..=7).collect();
+    let checked = |tasks: u64| {
+        let left_out = (tasks + 1..=7).map(|it| if it == 7 { left(it) } else { later(it) });
+        let tasks = (1..=tasks).map(|it| task(it, &[])).collect();
+        let asked = asked(tasks, left_out.collect());
+        check(asked, project("app"), &given(&all), &[])
+    };
+    let full = checked(5).unwrap();
+    // It is not judged, and the others are.
+    assert_eq!(full.judged().collect::<Vec<_>>(), [1, 2, 3, 4, 5, 7]);
+    let error = checked(4).unwrap_err().to_string();
+    let why = "issue #5 is left out with `no_room`, but the list has room for a task from it";
+    assert!(error.starts_with(why), "{error}");
+}
+
+/// docs/lead.md#what-it-may-do-without-being-asked
+#[test]
+fn a_later_list_takes_over_only_what_it_judges_in_its_own_project() {
+    let promised = |name: &str| {
+        let mut list = list((1..=5).map(|it| task(it, &[])).collect(), &[]);
+        list.project = project(name);
+        // The third one is a task by now.
+        list.to_add = vec![1, 2, 4, 5];
+        list
+    };
+    let mut lists = [promised("app"), promised("api")];
+    let mut by = list(vec![task(1, &[]), task(3, &[])], &lists);
+    by.left_out = vec![left(2), later(4)];
+    assert_eq!(take_over(&mut lists, &by), [1, 2]);
+    assert_eq!(lists[0].to_add, [4, 5]);
+    assert_eq!(lists[1], promised("api"));
 }
 
 fn asked(tasks: Vec<SuggestedTask>, left_out: Vec<LeftIssue>) -> AskedSuggestion {
@@ -148,8 +193,8 @@ fn a_list_with_a_mistake_is_refused() {
             asked(
                 vec![task(3, &[])],
                 vec![LeftIssue {
-                    issue: 4,
                     reason: " ".to_owned(),
+                    ..left(4)
                 }],
             ),
             &[3, 4],
@@ -246,8 +291,10 @@ fn what_a_person_reads_of_an_issue_has_at_most_300_characters() {
         assert!(error.starts_with(&why), "{error}");
     }
     let leaves_out = |reason: &str| {
-        let reason = reason.to_owned();
-        let left = LeftIssue { issue: 3, reason };
+        let left = LeftIssue {
+            reason: reason.to_owned(),
+            ..left(3)
+        };
         check(asked(vec![], vec![left]), project("app"), &given(&[3]), &[])
     };
     leaves_out(&fits).unwrap();

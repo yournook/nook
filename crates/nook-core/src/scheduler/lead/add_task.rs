@@ -127,6 +127,8 @@ impl Scheduler {
             conversation,
             call,
             by_itself: false,
+            reason: None,
+            reasons: [].into(),
         };
         let task = self.request_by(new, None, Some(Box::new(by_lead)))?;
         program.has_made_one();

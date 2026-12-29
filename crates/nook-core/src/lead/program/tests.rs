@@ -1,3 +1,4 @@
+use nook_agent::beginning;
 use tokio::time::advance;
 
 use super::super::fixture::{ENDS, Played};
@@ -80,24 +81,18 @@ fn a_lead_makes_tasks_only_for_a_message_until_that_turn_is_over() {
 fn a_message_of_nook_gives_a_lead_no_task_and_ends_with_its_turn() {
     let it = Played::new("secret");
     assert_eq!(it.program.made_woken(), None);
-    let wake = Arc::new(Wake::default());
-    it.program.wake(Arc::clone(&wake));
-    let answered = |said| it.hears(said).unwrap().answered;
+    it.program.wake(wake());
     let made = || (it.program.made_woken(), it.program.made());
-    assert_eq!(answered(Said::Started), None);
+    it.hears(Said::Started).unwrap();
     assert_eq!(made(), (None, None));
-    assert_eq!(answered(Said::Prompted), None);
+    it.hears_with(Some(&beginning(&wake().text)), Said::Prompted)
+        .unwrap();
     assert_eq!(made(), (Some(0), None));
-    let list = || ("app".parse().unwrap(), BTreeSet::from([3, 4]));
-    it.program.has_listed(list().0, list().1);
-    assert_eq!(answered(asks(runs("ls"))), None);
+    it.program.has_listed();
+    it.hears(asks(runs("ls"))).unwrap();
     assert_eq!(made(), (Some(1), None));
-    let ended = Answered::With(vec![list()]);
-    assert_eq!(answered(ENDS), Some((wake, ended)));
+    it.hears(ENDS).unwrap();
     assert_eq!(made(), (None, None));
-    // It counts once.
-    assert_eq!(answered(ENDS), None);
-    assert_eq!(it.program.ended_answer(), None);
 
     // Nobody is there who could have sent this.
     it.hears(Said::Prompted).unwrap();
@@ -115,34 +110,72 @@ fn a_message_of_nook_gives_a_lead_no_task_and_ends_with_its_turn() {
     it.hears(Said::Prompted).unwrap();
     assert_eq!(made(), (None, Some(0)));
     // A list for them counts as a task does.
-    it.program.has_listed(list().0, list().1);
+    it.program.has_listed();
     assert_eq!(made(), (None, Some(1)));
 }
 
-/// A person who breaks it off does not want it again. Another message ends the answer to that of Nook, and
-/// so does the end of the program. Until then, nobody has to tell of an end.
+/// A message of Nook that is longer than what a hook tells of one.
+fn wake() -> Arc<Wake> {
+    Arc::new(Wake {
+        text: "This is from Nook.\n".repeat(20),
+        ..Wake::default()
+    })
+}
+
+/// The hook can miss the message of Nook. The next one is of the person then, for whom a list only waits.
+/// docs/lead.md#what-it-may-do-without-being-asked
+#[test]
+fn the_first_message_of_a_woken_lead_is_of_the_person_unless_it_has_the_text_of_nook() {
+    let whole = wake().text.clone();
+    for (text, is_nook) in [
+        (Some(beginning(&whole)), true),
+        (None, false),
+        (Some(String::new()), false),
+        (Some("This".to_owned()), false),
+        (Some("Which issues can begin?".to_owned()), false),
+        (Some(format!("Look: {}", beginning(&whole))), false),
+    ] {
+        for is_there in [true, false] {
+            let it = Played::new("secret");
+            it.program.wake(wake());
+            let there = is_there.then(|| it.program.attach(TerminalSize::DEFAULT).unwrap());
+            it.hears_with(text.as_deref(), Said::Prompted).unwrap();
+            let made = (it.program.made_woken(), it.program.made());
+            let of_nook = is_nook.then_some(0);
+            // Without anybody there, a command of the lead could have said it.
+            let of_person = (!is_nook && is_there).then_some(0);
+            assert_eq!(made, (of_nook, of_person), "{text:?} {is_there}");
+            drop(there);
+        }
+    }
+    // A short one is told as a whole.
+    let short = Wake {
+        text: "Look.\n".to_owned(),
+        ..Wake::default()
+    };
+    assert!(short.is_message("Look.") && !short.is_message("Loo"));
+}
+
+/// A person who breaks it off does not want it again. Another message ends the answer to that of Nook too.
+/// Until then, nobody has to tell of an end.
 #[test]
 fn an_answer_to_nook_is_over_however_it_ends() {
-    for (then, ended) in [
-        (Some(Said::Interrupted), Answered::BrokenOff),
-        (Some(Said::Prompted), Answered::With(vec![])),
-        (Some(ENDS), Answered::With(vec![])),
-        (None, Answered::With(vec![])),
-    ] {
+    for then in [Said::Interrupted, Said::Prompted, ENDS] {
         let it = Played::doubted("Trust them.");
-        let wake = Arc::new(Wake::default());
-        it.program.wake(Arc::clone(&wake));
-        assert_eq!(it.program.ended_answer(), None, "it has not begun");
+        it.program.wake(wake());
+        let broken_off = it.hears(Said::Interrupted).unwrap().broken_off;
+        assert_eq!(broken_off, None, "it has not begun");
         assert!(!it.program.hears_ends());
-        it.hears(Said::Prompted).unwrap();
+        it.hears_with(Some(&beginning(&wake().text)), Said::Prompted)
+            .unwrap();
         assert!(it.program.hears_ends());
-        let answered = match then.clone() {
-            Some(said) => it.hears(said).unwrap().answered,
-            None => it.program.ended_answer(),
-        };
-        assert_eq!(answered, Some((wake, ended)), "{then:?}");
+        let broken_off = it.hears(then.clone()).unwrap().broken_off;
+        let expected = (then == Said::Interrupted).then(wake);
+        assert_eq!(broken_off, expected, "{then:?}");
         assert_eq!(it.program.made_woken(), None);
-        assert_eq!(it.program.hears_ends(), then == Some(ENDS), "{then:?}");
+        assert_eq!(it.program.hears_ends(), then == ENDS, "{then:?}");
+        // It counts once.
+        assert_eq!(it.hears(Said::Interrupted).unwrap().broken_off, None);
     }
 }
 
@@ -384,9 +417,12 @@ fn what_a_client_got_is_news_no_more() {
     let it = Played::new("secret");
     let all = || vec!["Said.".to_owned(), "New.".to_owned()];
     let left = || {
-        let mut news = all();
-        it.program.take_told(&mut news);
-        news
+        let mut record = Record {
+            said: all(),
+            ..Record::default()
+        };
+        it.program.take_told(&mut record);
+        record.said
     };
     assert_eq!(left(), all(), "nobody was there");
     drop(it.program.attach(TerminalSize::DEFAULT).unwrap());

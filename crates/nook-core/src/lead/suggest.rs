@@ -59,6 +59,30 @@ impl Suggestion {
         let tasks = self.tasks.iter();
         tasks.filter(|it| self.to_add.contains(&it.number))
     }
+
+    /// The issues whose state the lead has judged with this list, or that it suggests a task for. One that
+    /// only had no room is none of them.
+    pub(crate) fn judged(&self) -> impl Iterator<Item = u64> {
+        let left = self.left_out.iter().filter(|it| !it.no_room);
+        let tasks = self.tasks.iter().map(|it| it.read.number);
+        tasks.chain(left.map(|it| it.issue))
+    }
+}
+
+/// Lets what the list `by` says of an issue count from now on, and not what one of the `lists` before it
+/// does. Returns the issues whose tasks Nook does not add from those anymore. What `by` does not judge is
+/// still to be added.
+pub(crate) fn take_over(lists: &mut [Suggestion], by: &Suggestion) -> Vec<u64> {
+    let judged: BTreeSet<_> = by.judged().collect();
+    let mut taken = Vec::new();
+    for list in lists.iter_mut().filter(|it| it.project == by.project) {
+        let of_it = { list.waiting() }.filter(|it| judged.contains(&it.read.number));
+        let of_it: Vec<_> = of_it.map(|it| (it.number, it.read.number)).collect();
+        list.to_add
+            .retain(|number| of_it.iter().all(|(taken, _)| taken != number));
+        taken.extend(of_it.into_iter().map(|(_, issue)| issue));
+    }
+    taken
 }
 
 /// A task of a list.
@@ -189,6 +213,14 @@ pub(crate) fn check(
     }
     for left in &left_out {
         says(left.issue, "reason", &left.reason, LINE_LIMIT)?;
+        // So each list takes the project further, and there is no end of lists that only wait.
+        if left.no_room && tasks.len() < TASKS_PER_LIST {
+            return refused(format!(
+                "issue #{} is left out with `no_room`, but the list has room for a task from it: suggest \
+                 one, or say why you leave it out",
+                left.issue
+            ));
+        }
     }
     for task in &tasks {
         // How long the whole prompt can be is known only with the issue.

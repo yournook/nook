@@ -11,6 +11,14 @@
     {
       "at_ms": 1700000000000,
       "run": 1,
+      "what": "added",
+      "by": "lead",
+      "reason": "by the lead, from #52: Nothing blocks it.",
+      "told": null
+    },
+    {
+      "at_ms": 1700000000000,
+      "run": 1,
       "what": "stopped",
       "by": null,
       "reason": "test: exit code 101",

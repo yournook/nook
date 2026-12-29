@@ -39,6 +39,17 @@ A click on a project opens its board. A click on the name of the project in the 
 
 Nook reads `nook.toml` only from the default branch and does not commit it, because you have to review it first. The dialog ends with the command that commits it.
 
+**What the lead may do.** The dialog of a project and that of a group end with what [the lead](../lead.md#what-it-may-do-without-being-asked) may do without being asked:
+
+```text
+the lead may, without being asked
+issues        ‹ off ›  suggest tasks   add tasks
+needs you     ‹ off ›  deal with small things
+              never merges, approves, or drops
+```
+
+`tab` goes to each of the two rows, and `←` and `→` choose there, as a click does. `enter` saves them together with the name and the group. A row that you do not change stays as it is saved, also if somebody has changed it elsewhere meanwhile. Until the daemon has said what is saved, or if it cannot say it, nothing can be chosen. `needs you` is only remembered so far.
+
 **Removing.** Nook no longer shows the project and runs no tasks in it. The repository, its branches, its worktrees, and the tasks stay, and when you add the repository again, its tasks are back. The conversation with [its lead](../lead.md) ends, and a later one is new. Nook keeps [what was said and changed in it](../lead.md#earlier-conversations), and deletes only the copy that the lead read. A project with a task that waits, is queued, runs, or is being pushed is not removed, and the dialog says which task it is. Neither is one whose lead works or asks you something. The lead of its group does not keep it: [that conversation ends](../lead.md#the-lead-of-a-group).
 
 **A database that cannot be read.** Nook refuses a `nook.db` that is damaged, from another program, or from an older version of Nook, and never changes or deletes it. It cannot convert one from an older version. The error names the directory of the project in `~/.nook/projects` to move away or delete, after `nook daemon stop`. The directory also holds the logs of the tasks. Nook then starts again with task 1: it knows none of the old tasks and does not follow their pull requests, but their branches, worktrees, and pull requests stay. A new task ends in an error while an old branch such as `nook/1` has its name, so rename or delete the old ones, or name another one with `nook run --branch`. Other projects are not affected.

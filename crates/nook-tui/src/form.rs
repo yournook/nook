@@ -1269,6 +1269,7 @@ impl App {
             (Then::Changes { talk }, Err(error)) => self.changes_answered(talk, Err(error)),
             (Then::Kept { number }, got) => self.kept_answered(number, got),
             (Then::Lead(about), got) => self.lead_answered(about, got),
+            (Then::LeadMay { form }, got) => self.lead_may_answered(form, got),
             (Then::Sync(about), got) => self.sync_answered(about, got),
             (Then::Tried, Ok(got)) if got.is_done() => {}
             (Then::Tried, Err(error)) => self.tell(Bottom::Wrong(one_line(&error))),

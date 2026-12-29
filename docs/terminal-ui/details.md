@@ -36,7 +36,7 @@ A drag over the text or over the reason above it [copies it](copying.md).
 - `2 commits by you` lists [the commits that you added](by-hand.md) and that the gates have not seen. `in the worktree` says what is not committed, and what else is in the way.
 - `conflicts` says which tasks change the same lines, or that the base branch does, [as it was when Nook looked](conflicts.md).
 - `disk` says what the worktree takes and how much of that Nook can remove, [as it was when Nook measured](disk.md).
-- `history  stopped 2 times` has [every stop and start](history.md) of the task. It is missing if the task has never stopped.
+- `history  stopped 2 times` has [every stop and start](history.md) of the task. It is missing if the task has never stopped, unless [the lead](lead.md) added the task by itself.
 - If the first row begins with `reads`, the lead of a group made the task, and its agents [read other projects too](reach.md).
 
 ## Why a task needs you

@@ -3,10 +3,10 @@
 //! Everything here answers at once. So the end of a program is decided in one step with what it
 //! does then, and a message that comes just before it counts.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
 use nook_agent::{ADD_TASK, Answer, Message, Operation, Refusal, Said};
 use nook_shell::Rule;
@@ -15,8 +15,8 @@ use tokio::time::Instant;
 
 use super::decide::{Facts, InTurn, in_turn, is_idle, shown};
 use super::protocol::LeadState;
-use super::record::Talk;
-use super::wake::{Answered, Listed, Wake};
+use super::record::{Record, Talk};
+use super::wake::Wake;
 use crate::activity::Line;
 use crate::issue::counted::Counted;
 use crate::operation::{Guard, is_id};
@@ -34,6 +34,8 @@ pub(crate) struct Program {
     pub(crate) name: String,
     /// The projects that it could read when it started. They can be gone by the end.
     pub(crate) projects: Vec<Project>,
+    /// The number of its conversation.
+    pub(crate) conversation: u32,
     /// What the person was told when it started.
     pub(crate) said: Vec<String>,
     /// See [`nook_agent::Start::doubt`], and [`Program::doubt`] for when it is over.
@@ -73,6 +75,8 @@ struct State {
     clients: usize,
     /// Whether a client has got [`Program::said`] and the record still has it as news.
     is_told: bool,
+    /// When that was. It is taken together with it.
+    told_at: SystemTime,
     /// When the last client left it, or when it started.
     left_at: Instant,
     /// Why Nook ends it, a sentence.
@@ -87,19 +91,19 @@ enum Woken {
     No,
     /// It has not got the message yet.
     Waits(Arc<Wake>),
-    /// It answers the message, and has made these lists.
-    Answers(Arc<Wake>, Listed),
-    /// That is over.
+    /// It answers the message, and has made so many lists.
+    Answers(Arc<Wake>, u32),
+    /// That is over, or another message came in its place.
     Over,
 }
 
 impl Woken {
-    /// Ends the answer to the message, if there is one, and returns what came of it.
-    fn end(&mut self) -> Option<(Arc<Wake>, Answered)> {
+    /// Ends the answer to the message, if there is one, and returns the message then.
+    fn end(&mut self) -> Option<Arc<Wake>> {
         match std::mem::take(self) {
-            Self::Answers(wake, listed) => {
+            Self::Answers(wake, _) => {
                 *self = Self::Over;
-                Some((wake, Answered::With(listed)))
+                Some(wake)
             }
             other => {
                 *self = other;
@@ -151,8 +155,9 @@ pub(crate) struct Heard {
     /// Whether the program was [in a turn](InTurn::Yes) right before it said that. One that was broken
     /// off counts only if the screen has shown since that the lead goes on.
     pub(crate) worked: bool,
-    /// The message of Nook whose answer is over with that, and how.
-    pub(crate) answered: Option<(Arc<Wake>, Answered)>,
+    /// The message of Nook whose answer somebody has broken off with that. Nobody wants the lead to hear
+    /// of it again.
+    pub(crate) broken_off: Option<Arc<Wake>>,
 }
 
 impl Program {
@@ -172,6 +177,7 @@ impl Program {
             guard: Mutex::new(guard),
             name,
             projects,
+            conversation: talk.number,
             said,
             doubt,
             state: Mutex::new(State {
@@ -190,6 +196,7 @@ impl Program {
                 issues: BTreeMap::new(),
                 clients: 0,
                 is_told: false,
+                told_at: SystemTime::UNIX_EPOCH,
                 left_at: Instant::now(),
                 ends: None,
             }),
@@ -243,15 +250,18 @@ impl Program {
         } else if turn.is_some() && state.messages == Messages::None {
             state.messages = Messages::Missed;
         }
-        let mut answered = None;
+        let mut broken_off = None;
         match message.said {
             Said::Prompted => {
-                answered = state.woken.end();
+                let is_it = |wake: &Wake| {
+                    let text = message.text.as_deref();
+                    text.is_some_and(|text| wake.is_message(text))
+                };
                 (state.woken, state.made) = match std::mem::take(&mut state.woken) {
                     Woken::No => (Woken::No, Some(0)),
-                    // It is in the arguments, so nothing can come before it.
-                    Woken::Waits(wake) => (Woken::Answers(wake, Listed::new()), None),
-                    Woken::Answers(..) | Woken::Over => {
+                    Woken::Waits(wake) if is_it(&wake) => (Woken::Answers(wake, 0), None),
+                    // The hook can have missed the message of Nook, and then this is one of the person.
+                    Woken::Waits(_) | Woken::Answers(..) | Woken::Over => {
                         // A command of the lead could say that a message has come, and nobody would be
                         // there to see that.
                         let mut is_there = state.clients > 0;
@@ -267,10 +277,8 @@ impl Program {
             // tells of it, so a person has to say it again then.
             Said::Ends { .. } | Said::Interrupted => {
                 state.made = None;
-                answered = state.woken.end();
-                if message.said == Said::Interrupted {
-                    answered = answered.map(|(wake, _)| (wake, Answered::BrokenOff));
-                }
+                let ended = state.woken.end();
+                broken_off = ended.filter(|_| message.said == Said::Interrupted);
             }
             _ => {}
         }
@@ -298,7 +306,7 @@ impl Program {
         Some(Heard {
             is_news,
             worked,
-            answered,
+            broken_off,
         })
     }
 
@@ -310,14 +318,18 @@ impl Program {
     /// How many lists it has made for the message of Nook that it answers now. `None` if it answers none.
     pub(crate) fn made_woken(&self) -> Option<u32> {
         match &self.state().woken {
-            Woken::Answers(_, listed) => u32::try_from(listed.len()).ok(),
+            Woken::Answers(_, lists) => Some(*lists),
             _ => None,
         }
     }
 
-    /// What came of the message of Nook that it still answered when it ended.
-    pub(crate) fn ended_answer(&self) -> Option<(Arc<Wake>, Answered)> {
-        self.state().woken.end()
+    /// At which [turn](crate::lead::wake::Wakes::turn) Nook wrote the message that it answers now. `None`
+    /// if it answers none of Nook.
+    pub(crate) fn woken_at(&self) -> Option<u64> {
+        match &self.state().woken {
+            Woken::Answers(wake, _) => Some(wake.turn),
+            _ => None,
+        }
     }
 
     /// What Nook says to `operation` of the lead, which changes nothing.
@@ -356,11 +368,11 @@ impl Program {
         }
     }
 
-    /// Counts a list that it has made of these `issues` of `project`.
-    pub(crate) fn has_listed(&self, project: ProjectName, issues: BTreeSet<u64>) {
+    /// Counts a list that it has made.
+    pub(crate) fn has_listed(&self) {
         let mut state = self.state();
-        if let Woken::Answers(_, listed) = &mut state.woken {
-            listed.push((project, issues));
+        if let Woken::Answers(_, lists) = &mut state.woken {
+            *lists += 1;
         } else if let Some(made) = &mut state.made {
             *made += 1;
         }
@@ -454,12 +466,20 @@ impl Program {
         (facts, asks)
     }
 
-    /// Takes from `news`, what nobody was told yet, what a client has got with this program. It does
-    /// so once, because the same can happen again.
-    pub(crate) fn take_told(&self, news: &mut Vec<String>) {
-        if std::mem::take(&mut self.state().is_told) {
-            news.retain(|it| !self.said.contains(it));
+    /// Takes from the news of `record`, what nobody was told yet, what a client has got with this
+    /// program. It does so once, because the same can happen again.
+    pub(crate) fn take_told(&self, record: &mut Record) {
+        let mut state = self.state();
+        if std::mem::take(&mut state.is_told) {
+            record.said.retain(|it| !self.said.contains(it));
+            record.see_did(state.told_at);
         }
+    }
+
+    /// Takes in that Nook has just done something for the lead, which nobody who is not there has seen.
+    pub(crate) fn has_done_something(&self) {
+        let mut state = self.state();
+        state.is_answered |= state.clients == 0;
     }
 
     /// Whether its end is decided.
@@ -483,7 +503,7 @@ impl Program {
         }
         state.clients += 1;
         state.is_answered = false;
-        state.is_told = true;
+        (state.is_told, state.told_at) = (true, SystemTime::now());
         let mut attachment = self.terminal.attach(size);
         attachment.with_lead = Some(Present(Arc::clone(self)));
         Some(attachment)

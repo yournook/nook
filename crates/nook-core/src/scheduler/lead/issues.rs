@@ -25,6 +25,7 @@ use crate::lead::plan;
 use crate::lead::program::Program;
 use crate::lead::protocol::{AskedIssues, AskedSuggestion, tasks_in_words};
 use crate::lead::record::Record;
+use crate::lead::seen::digest;
 use crate::lead::suggest::{self, Shown, Suggested, Suggestion};
 use crate::operation::{is_id, new_uuid, unknown_secret};
 use crate::project::lead_may::FromIssues;
@@ -145,9 +146,11 @@ impl Scheduler {
         }
         let record = Record::read(&self.0.nook.lead_record(lead))?;
         let talk = { record.talk.as_ref() }.ok_or_else(|| no_talk(lead, &record))?;
-        let file = self.0.nook.lead_suggestions(lead, talk.number);
+        let conversation = talk.number;
+        let file = self.0.nook.lead_suggestions(lead, conversation);
         let mut lists: Vec<Suggestion> = plan::read(&file)?;
         let woken = program.made_woken();
+        let call = asked.call.clone();
         self.ensure_still_wanted(lead, program)?;
         // What the person asks for in a message is theirs to choose from, whatever the lead may do.
         let adds = woken.is_some() && self.adds_by_itself(lead)?;
@@ -160,21 +163,33 @@ impl Scheduler {
             let project = self.project_of_lead(lead, &record, asked.project_name.clone())?;
             let given = program.issues_read(&project.name);
             let mut list = suggest::check(asked, project.name.clone(), &given, &lists)?;
-            self.ensure_can_be_made(lead, talk.number, &list)?;
+            self.ensure_can_be_made(lead, conversation, &list)?;
             if adds {
                 list.to_add = list.tasks.iter().map(|it| it.number).collect();
             }
-            let left_out = list.left_out.iter().map(|it| it.issue);
-            let issues = list.tasks.iter().map(|it| it.read.number).chain(left_out);
-            let issues = issues.collect();
+            let judged = list.judged().map(|issue| (issue, digest(&given[&issue])));
+            let judged = judged.collect();
+            let taken = suggest::take_over(&mut lists, &list);
+            if !adds && !taken.is_empty() {
+                // Before the lists, so that nobody loses such a promise without a word.
+                let mut record = record;
+                record.say(format!(
+                    "Nook does not add the tasks from {} by itself anymore, because the lead has listed \
+                     these issues for you since.",
+                    numbers(taken.into_iter())
+                ));
+                record.write(&self.0.nook.lead_record(lead))?;
+            }
             lists.push(list);
             plan::write(&file, &lists)?;
-            program.has_listed(project.name, issues);
+            program.has_listed();
+            self.note_listed(lead, conversation, project.name, judged);
         }
         if adds {
             let troubles = self.add_waiting(lead)?;
-            let said = Record::read(&self.0.nook.lead_record(lead))?.said;
-            let waits = self.suggestions_that_wait(lead, talk.number, To::Person);
+            let record = Record::read(&self.0.nook.lead_record(lead))?;
+            let said = record.did_with(conversation, &call);
+            let waits = self.suggestions_that_wait(lead, conversation, To::Person);
             let now: Vec<_> = said.into_iter().chain(troubles).chain(waits).collect();
             return Ok(format!(
                 "The list is kept, and Nook adds its tasks itself. Never make them yourself. What the \
@@ -182,7 +197,7 @@ impl Scheduler {
                 now.join("\n")
             ));
         }
-        let list = self.suggestions_that_wait(lead, talk.number, To::Person);
+        let list = self.suggestions_that_wait(lead, conversation, To::Person);
         Ok(format!(
             "The list is kept, and no task is made. Write exactly this to the person:\n{}\nNook adds what \
              they choose when they type the numbers, and tells you so with their message. Never make these \
@@ -197,6 +212,14 @@ impl Scheduler {
         if program.made_woken().is_some() && may.issues == FromIssues::Off {
             return Err(Error::other(
                 "the person has turned off that you do this without being asked, so do nothing more",
+            ));
+        }
+        let turn = self.0.leads.wakes().turn(lead);
+        if program.woken_at().is_some_and(|at| at != turn) {
+            // A list that was meant for the person to choose from must not become tasks.
+            return Err(Error::other(
+                "the person has changed what you do without being asked, so do nothing more; Nook tells \
+                 you of the issues again",
             ));
         }
         Ok(())
@@ -435,10 +458,14 @@ impl Scheduler {
         conversation: u32,
         to: To,
     ) -> Vec<String> {
-        self.each_list(lead, conversation, |list, shown, is_task| match to {
+        let mut lines = self.each_list(lead, conversation, |list, shown, is_task| match to {
             To::Person => suggest::lines(list, shown, is_task),
             To::Lead => suggest::short_lines(list, shown.label, is_task),
-        })
+        });
+        if let To::Person = to {
+            lines.extend(self.still_adds(lead, conversation));
+        }
+        lines
     }
 
     /// The lists of `lead` in the conversation that goes on, with the whole text of each issue of which
@@ -609,12 +636,18 @@ fn by_lead(
     room: Room,
 ) -> ByLead {
     let first = planned.first().and_then(|it| it.issue);
+    let by_itself = room != Room::Any;
+    // The person knows why they chose one.
+    let reasons = list.tasks.iter().filter(|_| by_itself);
+    let reasons = reasons.map(|it| (it.read.number, it.task.reason.clone()));
     ByLead {
         lead: lead.clone(),
         label: String::new(),
         conversation,
         call: format!("{}-{}", list.call, first.unwrap_or_default()),
-        by_itself: room != Room::Any,
+        by_itself,
+        reason: None,
+        reasons: reasons.collect(),
     }
 }
 

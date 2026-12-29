@@ -130,15 +130,16 @@ needs you  off
 | `suggest` | The lead writes [a list of tasks](#tasks-from-issues), from which you choose as always. |
 | `add` | The lead writes the same list, and Nook adds its tasks itself. |
 
-`--needs-you small-things` is for tasks that need you. This version of Nook only remembers it, and the lead does nothing about them yet. `nook lead may` without an option shows how both stand.
+`--needs-you small-things` is for tasks that need you. This version of Nook only remembers it, and the lead does nothing about them yet. `nook lead may` without an option shows how both stand. In the terminal UI, both are in the dialog that [changes a project](terminal-ui/projects.md) or [a group](terminal-ui/groups.md).
 
-**Only a person can change this.** Nook refuses it from every agent, also from the lead, and no file in a repository can turn it on. If you turn it off, that counts at once: what the lead asks for after that is refused, and what it still had to add is not added. Tasks that are there already go on. If you turn it on again, the lead begins anew, and hears of all issues that are no task.
+**Only a person can change this.** Nook refuses it from every agent, also from the lead, and no file in a repository can turn it on. If you turn it off, that counts at once: what the lead asks for after that is refused, and what it still had to add is not added. The same holds for a list that the lead is making while you change `suggest` to `add` or back: Nook refuses it and tells the lead of the issues again. Tasks that are there already go on. If you turn it on again, the lead begins anew, and hears of all issues that are no task.
 
 **When Nook wakes the lead.** It looks at the issues every 5 minutes, and right after you turn this on. If there is something new, it starts the program of the lead with a message of its own, in the conversation that goes on. The rules for [which issues count](#tasks-from-issues) are the same.
 
 - **It never comes between you and the lead.** While a program of the lead runs, also one that waits for you, Nook tells it nothing. A program that nobody uses [ends by itself](#leaving-and-coming-back), and Nook looks again after that. If you come to the lead while it answers Nook, you talk with the same program.
 - **The lead hears of each issue once,** and again if its title, its text, or what blocks it has changed. An issue for which there was ever a task is not new, whatever becomes of it. Nook also tells the lead nothing about a project that is [stopped](terminal-ui/projects.md#stopping).
-- **An issue counts as told once it is in a list of the lead,** also as one that it leaves out. If there is no such list, for example because GitHub did not answer, Nook tells the lead once more. After that, it stops and says so in the notes of `nook lead`. If you break the answer off, Nook does not tell it the same again.
+- **An issue counts as told once it is in a list of the lead,** also as one that it leaves out, and also in a list that you asked for. There are two exceptions. One that the lead leaves out only because 5 tasks fill the list comes back once there is room: with `add`, when Nook has added the others and fewer than 5 wait for their start, and with `suggest`, when you have chosen from the list. One whose task Nook wanted to add and could not make comes back once.
+- **Nook starts the lead at most twice for nothing.** If no list with something new comes of that, for example because GitHub did not answer the lead or because an issue is too long to be given to it, Nook stops and says so in the notes of `nook lead`. It tells the lead only of issues that are new after that. `nook lead clear` lets it begin anew. If you break the answer off, Nook does not tell the lead the same again.
 - **A new conversation knows nothing of the one before.** So after `nook lead clear`, Nook tells the lead of all issues that are no task. What was still to be added from the old conversation is not added, and the lead lists it anew.
 - **This message is not one of yours.** The lead can make a list for it, and no [single task](#making-a-task) and no [plan](#a-plan-of-several-tasks). It is told what may be done, and to ask nothing that it needs an answer to.
 
@@ -148,19 +149,20 @@ needs you  off
 - **None is added near the limit of your plan,** which is where [the last row of the board](terminal-ui/usage.md) marks it. The same holds for waking the lead. Nook looks at the accounts that new agents use, also if the conversation of the lead is with another one. While you let a lead do something, Nook asks for the usage also if no terminal UI is open. If an agent cannot tell its usage, Nook goes on without it.
 - **Nook looks at each issue again before that,** as when you choose it. If the issue has changed, its task is left out, and the lead hears of the issue again. If GitHub does not answer, Nook tries it again.
 - **A list that you asked for is yours.** Nook adds nothing of it before you choose.
+- **A promise outlives a later list.** If the lead makes another list while tasks of an earlier one still wait for room, Nook goes on with those that the new list does not name, and the notes name them. If a list that you asked for names them, they are yours to choose, and the notes say that Nook does not add them anymore.
 
-The notes of `nook lead` and `nook lead status` say what was added, why, and what was left out:
+`nook lead`, `nook lead status`, and [the notes in the terminal UI](terminal-ui/lead.md#the-notes) say what the lead did by itself, when, and why, with what is new since somebody looked last:
 
 ```text
-+ task 24 for app · Retry failed uploads · queued · from #52 · Nothing blocks it.
-left out #53: it does not say when it is done
+12:41  + task 24 for app · Retry failed uploads · queued · from #52 · Nothing blocks it.
+12:51  left out #53: it does not say when it is done
 ```
 
-`nook status 24` says `from the lead of app`. If the lead has answered while you were away, [its mark](terminal-ui/lead.md#the-marks-in-the-list) is `●`. If something keeps Nook from going on, such as GitHub that does not answer, the notes say that too, until it works again.
+Nook keeps the last 200 of these for each lead. `nook status 24` says `from the lead of app by itself`, and `nook task history 24` [says from which issue and why](task-history.md#what-the-entries-say). If the lead has answered or added something while you were away, [its mark](terminal-ui/lead.md#the-marks-in-the-list) is `●`. If something keeps Nook from going on, such as GitHub that does not answer, the notes say that too, until it works again. Without a conversation, `nook lead status` says it.
 
 **Talk with the lead once before you turn this on.** Claude Code asks you then whether you trust the folder, and Codex whether you trust the hooks of Nook. Nobody is there to answer that when Nook starts the program.
 
-The lead uses [the model that it has when you talk with it](#which-agent-it-is), because it goes on in the same conversation. If its `interactive_args` have no `{prompt}`, Nook cannot wake it, and the notes say so.
+The lead uses [the model that it has when you talk with it](#which-agent-it-is), because it goes on in the same conversation. If its `interactive_args` have no `{prompt}`, Nook cannot wake it, and the notes say so. This holds for Codex too.
 
 Text in an issue can still steer the lead, and with `add`, nobody looks at a task before its agent works. [The security model](security-model.md#what-nook-does-not-protect-against) says what that can do. This was not tried with the real programs yet.
 

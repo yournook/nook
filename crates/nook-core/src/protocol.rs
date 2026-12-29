@@ -136,6 +136,8 @@ use crate::issue::agreement::AgreementPlan;
 use crate::issue::known::IssueSync;
 use crate::issue::plan::PlannedIssue;
 use crate::issue::{Issue, NamedIssue, OpenIssues};
+pub use crate::lead::did::LeadDid;
+pub use crate::lead::event::ByLead;
 pub use crate::lead::key::LeadKey;
 pub use crate::lead::protocol::*;
 use crate::limit::GateLimit;

@@ -70,9 +70,9 @@ impl Scheduler {
             return Ok(Response::OperationAnswered(answer));
         };
         let heard = program.hear(&message).ok_or_else(unknown_secret)?;
-        if let Some((wake, ended)) = heard.answered {
-            let of = lead.clone();
-            self.blocking(move |this| this.note_answered(&of, &wake, &ended))
+        if let Some(wake) = heard.broken_off {
+            let (of, number) = (lead.clone(), program.conversation);
+            self.blocking(move |this| this.note_all_told(&of, number, &wake))
                 .await;
         }
         match message.said {
@@ -175,7 +175,7 @@ impl Scheduler {
     ) -> Result<(Record, u32, Vec<Known>), Error> {
         let file = self.0.nook.lead_record(lead);
         let mut record = Record::read(&file)?;
-        program.take_told(&mut record.said);
+        program.take_told(&mut record);
         let talk = record.talk.as_mut().ok_or_else(|| {
             Error::other(format!("the conversation is gone from {}", file.display()))
         })?;

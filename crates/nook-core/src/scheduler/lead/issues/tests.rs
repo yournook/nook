@@ -89,6 +89,7 @@ pub(in crate::scheduler::lead) fn asked(
     let left_out = left_out.iter().map(|issue| LeftIssue {
         issue: *issue,
         reason: "it does not say when it is done".to_owned(),
+        no_room: false,
     });
     AskedSuggestion {
         call: call.to_owned(),
@@ -218,6 +219,8 @@ async fn nothing_is_made_of_a_list_before_the_person_types_a_number_and_only_tha
         conversation: 1,
         call: "call-1-3".to_owned(),
         by_itself: false,
+        reason: None,
+        reasons: [].into(),
     };
     for task in [first, second] {
         assert_eq!(task.by_lead.as_deref(), Some(&by_lead));

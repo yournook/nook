@@ -3,6 +3,7 @@
 
 use std::path::PathBuf;
 
+use nook_core::project::lead_may::LeadMay;
 use nook_core::protocol::{
     ClearedLead, Lead, LeadChange, LeadCopy, LeadKey, LeadMark, LeadState, LeadTask, Request,
     Response, SessionOutput,
@@ -48,6 +49,8 @@ pub(crate) fn lead_of_projects(labels: &[&str]) -> Lead {
         can_make_tasks: true,
         changes: Vec::new(),
         tasks: Vec::new(),
+        may: LeadMay::default(),
+        did: Vec::new(),
     }
 }
 
@@ -84,6 +87,7 @@ pub(crate) fn cleared(conversation: u32) -> ClearedLead {
         said: Vec::new(),
         changes: Vec::new(),
         tasks: Vec::new(),
+        did: Vec::new(),
     }
 }
 

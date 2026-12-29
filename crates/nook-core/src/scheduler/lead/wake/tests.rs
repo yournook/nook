@@ -3,7 +3,7 @@ use nook_test_support::{CountedIssue, FakeGitHub};
 use tokio::time::timeout;
 
 use super::super::add_task::tests::{adds, asked as asked_for_a_task};
-use super::super::fixture::{Run, Talks, app, project};
+use super::super::fixture::{CHOSEN, CODEX, FROM_NOOK, Run, Talks, app, project};
 use super::super::hear::WOKEN;
 use super::super::issues::tests::{
     another_makes, asked, github, made, reads, reads_with, sends, stops, suggests, task,
@@ -86,7 +86,7 @@ pub(in crate::scheduler::lead) async fn exits(it: &Talks, run: &Run) {
 
 /// The lead of `run` answers the message of Nook with a list that leaves out all of these issues.
 async fn leaves_out(it: &Talks, run: &Run, issues: &[u64]) {
-    it.prompts(run).await;
+    it.hears_nook(run).await;
     reads(it, run).await;
     let list = asked(&format!("leaves-{}", it.runs()), &[], issues);
     suggests(it, run, list).await.unwrap();
@@ -96,9 +96,7 @@ async fn leaves_out(it: &Talks, run: &Run, issues: &[u64]) {
 /// What the program of `run` was started with as its message.
 fn message(run: &Run) -> String {
     let args = run.args();
-    let at = args
-        .iter()
-        .position(|arg| arg.starts_with("This message is from Nook"));
+    let at = args.iter().position(|arg| arg.starts_with(FROM_NOOK));
     args[at.expect("it has a message")..].join("\n")
 }
 
@@ -180,7 +178,7 @@ async fn a_woken_lead_suggests_tasks_and_is_told_nothing_twice() {
     );
     assert!(run.args().contains(&"--verbose".to_owned()));
 
-    let told = it.prompts_with(&run, "1").await;
+    let told = it.hears_nook(&run).await;
     assert!(told.starts_with(WOKEN), "{told}");
     // It gives no right to anything else.
     adds(&it, &run, asked_for_a_task("call-0"))
@@ -221,7 +219,7 @@ async fn a_woken_lead_suggests_tasks_and_is_told_nothing_twice() {
     // It goes on in the same conversation.
     assert_eq!(again.option("--resume"), Some(run.session()));
     assert_eq!(it.record().conversation(), 1);
-    it.prompts(&again).await;
+    it.hears_nook(&again).await;
     it.ends_turn(&again).await;
 
     // The person chooses as always.
@@ -270,7 +268,7 @@ fn made_id(it: &Talks) -> crate::task::TaskId {
 async fn a_lead_whose_person_turns_it_off_while_it_works_does_nothing_more() {
     let (it, _github) = with(FromIssues::Suggest, &TWO).await;
     let run = wakes(&it).await;
-    it.prompts(&run).await;
+    it.hears_nook(&run).await;
     reads(&it, &run).await;
     lets(&it, FromIssues::Off).await;
     let list = || asked("call-1", &[task(3, &[]), task(4, &[])], &[]);
@@ -314,7 +312,7 @@ async fn a_person_who_opens_the_conversation_while_the_lead_is_woken_talks_as_al
     let (it, _github) = with(FromIssues::Add, &TWO).await;
     let run = wakes(&it).await;
     stops(&it, "app").await;
-    it.prompts(&run).await;
+    it.hears_nook(&run).await;
     let lead = it.try_start().await.unwrap();
     assert!(lead.is_running);
     let there = it.attach().await;
@@ -366,6 +364,69 @@ async fn github_that_does_not_answer_wakes_nobody_and_says_so_until_it_does() {
     assert!(shown.iter().any(|it| it.starts_with(says)), "{shown:?}");
     github.fail(None);
     wakes_nobody(&it).await;
+}
+
+/// Nobody has talked with the lead yet, so there are no notes that could say it.
+/// docs/lead.md#what-it-may-do-without-being-asked
+#[tokio::test]
+async fn what_keeps_nook_from_beginning_a_conversation_is_in_the_status() {
+    let (it, github) = with(FromIssues::Suggest, &TWO).await;
+    github.fail(Some("no network"));
+    wakes_nobody(&it).await;
+    let leads = it.app.scheduler.leads().await.unwrap();
+    let status = leads.into_iter().find(|status| status.of == it.lead);
+    let status = status.unwrap();
+    assert!(status.lead.is_none());
+    let says = "Nook could not look for new issues of app the last time: ";
+    assert!(status.plans[0].starts_with(says), "{:?}", status.plans);
+    // Nobody has asked GitHub again, so it holds also while Nook waits for the plan.
+    is_near(&it, true);
+    assert!(looks(&it).await);
+    assert!(troubles(&it)[0].starts_with(says), "{:?}", troubles(&it));
+}
+
+/// The lead is not given the text of one that is too long, and cannot name it in a list.
+/// docs/lead.md#what-it-may-do-without-being-asked
+#[tokio::test]
+async fn an_issue_that_no_list_names_does_not_wake_the_lead_for_ever() {
+    let long = CountedIssue {
+        body: "a".repeat(49 * 1024).leak(),
+        ..CountedIssue::new(9)
+    };
+    let (it, _github) = with(FromIssues::Suggest, &[CountedIssue::new(3), long]).await;
+    // The first list has something new, and the others do not.
+    for call in ["call-1", "call-2", "call-3"] {
+        let run = wakes(&it).await;
+        it.hears_nook(&run).await;
+        reads(&it, &run).await;
+        let list = asked(call, &[], &[3]);
+        suggests(&it, &run, list).await.unwrap();
+        it.ends_turn(&run).await;
+        exits(&it, &run).await;
+    }
+    wakes_nobody(&it).await;
+    let said = it.show().await.said;
+    assert!(said.contains(&NEVER_ANSWERED.to_owned()), "{said:?}");
+    wakes_nobody(&it).await;
+}
+
+/// A list from which the person was to choose must not become tasks.
+/// docs/lead.md#what-it-may-do-without-being-asked
+#[tokio::test]
+async fn a_lead_that_may_add_tasks_since_it_was_woken_is_told_so_before_it_does() {
+    let (it, _github) = with(FromIssues::Suggest, &TWO).await;
+    let run = wakes(&it).await;
+    it.hears_nook(&run).await;
+    reads(&it, &run).await;
+    lets(&it, FromIssues::Add).await;
+    let list = asked("call-1", &[task(3, &[]), task(4, &[])], &[]);
+    let error = suggests(&it, &run, list).await.unwrap_err();
+    assert!(error.contains("the person has changed what"), "{error}");
+    assert_eq!(made(&it), [0; 0]);
+    it.ends_turn(&run).await;
+    exits(&it, &run).await;
+    let again = wakes(&it).await;
+    assert!(message(&again).contains("\nin app: #3, #4\n"));
 }
 
 /// GitHub answers about the issues and not about who wrote one of them.
@@ -455,20 +516,291 @@ async fn a_lead_that_ends_before_it_has_answered_is_told_once_more_and_then_not_
     let (it, github) = with(FromIssues::Suggest, &TWO).await;
     for _ in 0..2 {
         let run = wakes(&it).await;
-        it.prompts(&run).await;
+        it.hears_nook(&run).await;
         exits(&it, &run).await;
     }
     wakes_nobody(&it).await;
     assert!(it.record().said.contains(&NEVER_ANSWERED.to_owned()));
     wakes_nobody(&it).await;
-    // Something else is told.
+    // Something else is told, and as often.
     github.set_counted_issues(&[
         CountedIssue::new(3),
         CountedIssue::new(4),
         CountedIssue::new(5),
     ]);
+    never_answers(&it, "#5").await;
+    // So is one that was closed meanwhile.
+    github.set_counted_issues(&[CountedIssue::new(3)]);
+    wakes_nobody(&it).await;
+    github.set_counted_issues(&TWO);
+    never_answers(&it, "#4").await;
+    // Whoever begins a new conversation wants all of it to be tried again.
+    let clears = || it.app.scheduler.clear_lead(it.lead.clone());
+    clears().await.unwrap();
     let run = wakes(&it).await;
-    assert!(message(&run).contains("\nin app: #5\n"));
+    exits(&it, &run).await;
+    clears().await.unwrap();
+    never_answers(&it, "#3, #4").await;
+}
+
+/// The lead is woken for these issues as often as Nook tries it, and ends each time without an answer.
+async fn never_answers(it: &Talks, issues: &str) {
+    for _ in 0..MOST_STARTS {
+        let run = wakes(it).await;
+        let says = message(&run);
+        assert!(says.contains(&format!("\nin app: {issues}\n")), "{says}");
+        exits(it, &run).await;
+    }
+    wakes_nobody(it).await;
+}
+
+/// What is new can be another thing each time, such as while GitHub answers only now and then.
+/// docs/lead.md#what-it-may-do-without-being-asked
+#[tokio::test]
+async fn a_lead_that_never_answers_is_not_woken_for_ever_because_something_else_is_new() {
+    let [three, four] = TWO;
+    let (it, github) = with(FromIssues::Suggest, &[three]).await;
+    for issues in [[three], [four]] {
+        github.set_counted_issues(&issues);
+        let run = wakes(&it).await;
+        exits(&it, &run).await;
+    }
+    github.set_counted_issues(&[three]);
+    wakes_nobody(&it).await;
+    assert!(it.record().said.contains(&NEVER_ANSWERED.to_owned()));
+}
+
+/// Codex has no place for a message among the arguments of a lead, and gets it behind them.
+/// docs/lead.md#what-it-may-do-without-being-asked
+#[tokio::test]
+async fn a_lead_with_codex_is_woken_in_a_new_conversation_and_in_one_that_goes_on() {
+    let it = Talks::with(CODEX);
+    let github = github(&it);
+    github.set_counted_issues(&TWO);
+    lets(&it, FromIssues::Suggest).await;
+    for number in 1..=2 {
+        assert!(!looks(&it).await);
+        let run = Run(it.app.home.path().join(format!("run-{number}")));
+        until("the lead is woken", || run.0.join("started").exists()).await;
+        assert_eq!(troubles(&it), [""; 0]);
+        let args = run.args();
+        let at = args.iter().position(|arg| arg.starts_with(FROM_NOOK));
+        let before = &args[..at.expect("it has the message")];
+        assert_eq!(before.last().unwrap(), "--");
+        assert_eq!(run.option("--model").as_deref(), Some("large"));
+        let goes_on = (number == 2).then_some(CHOSEN);
+        assert_eq!(run.option("resume").as_deref(), goes_on);
+        assert!(message(&run).contains("\nin app: #3, #4\n"));
+
+        it.codex_remembers(CHOSEN);
+        it.hears_in(&run, CHOSEN, Said::Started).await.unwrap();
+        let text = run.told();
+        let hears = it.hears_text(&run, CHOSEN, Some(&text), Said::Prompted);
+        hears.await.unwrap();
+        assert_eq!(it.program().made_woken(), Some(0));
+        exits(&it, &run).await;
+    }
+}
+
+/// The hook can miss the message of Nook. Whatever the person asks for then is theirs.
+/// docs/lead.md#what-it-may-do-without-being-asked
+#[tokio::test]
+async fn a_message_of_the_person_is_not_taken_for_that_of_nook() {
+    let (it, _github) = with(FromIssues::Add, &TWO).await;
+    let run = wakes(&it).await;
+    stops(&it, "app").await;
+    let _there = it.attach().await;
+    let told = it.prompts_with(&run, "Which issues can begin?").await;
+    assert!(!told.contains(WOKEN), "{told}");
+    adds(&it, &run, asked_for_a_task("call-0")).await.unwrap();
+    reads(&it, &run).await;
+    let list = asked("call-1", &[task(3, &[]), task(4, &[])], &[]);
+    let told = suggests(&it, &run, list).await.unwrap();
+    assert!(told.contains("no task is made"), "{told}");
+    it.ends_turn(&run).await;
+    looks(&it).await;
+    assert_eq!(made(&it), [0; 0]);
+}
+
+/// Whoever has seen a list and chosen nothing of it does not want Nook to do it.
+/// docs/lead.md#what-it-may-do-without-being-asked
+#[tokio::test]
+async fn what_the_lead_has_listed_for_the_person_wakes_nobody_until_it_changes() {
+    let (it, github) = with(FromIssues::Add, &TWO).await;
+    let (_, run) = it.start_heard().await;
+    it.remembers(&run.session());
+    it.prompts(&run).await;
+    reads(&it, &run).await;
+    let list = asked("call-1", &[task(3, &[])], &[4]);
+    suggests(&it, &run, list).await.unwrap();
+    it.ends_turn(&run).await;
+    exits(&it, &run).await;
+    wakes_nobody(&it).await;
+    assert_eq!(made(&it), [0; 0]);
+
+    let four = CountedIssue {
+        body: "It is broken since Monday.",
+        ..CountedIssue::new(4)
+    };
+    github.set_counted_issues(&[CountedIssue::new(3), four]);
+    let run = wakes(&it).await;
+    assert!(message(&run).contains("\nin app: #4\n"));
+    // It changes once more before the lead reads it, and that is what counts then.
+    let four = CountedIssue {
+        body: "It is broken since Sunday.",
+        ..four
+    };
+    github.set_counted_issues(&[CountedIssue::new(3), four]);
+    leaves_out(&it, &run, &[3, 4]).await;
+    exits(&it, &run).await;
+    wakes_nobody(&it).await;
+}
+
+/// docs/lead.md#what-it-may-do-without-being-asked
+#[tokio::test]
+async fn what_nook_found_for_a_conversation_that_is_over_counts_for_no_other() {
+    let (it, _github) = with(FromIssues::Suggest, &TWO).await;
+    let talks = async || {
+        let (_, run) = it.start_heard().await;
+        exits(&it, &run).await;
+    };
+    talks().await;
+    let lead = it.lead.clone();
+    let looks_for = it.app.scheduler.blocking(move |this| {
+        let turn = this.0.leads.wakes().turn(&lead);
+        this.news_for(&lead, turn)
+            .0
+            .expect("there is something new")
+    });
+    let wake = looks_for.await;
+    let clears = it.app.scheduler.clear_lead(it.lead.clone());
+    clears.await.unwrap();
+    let wakes_with = async || {
+        let runs = it.runs();
+        let (scheduler, lead) = (&it.app.scheduler, it.lead.clone());
+        scheduler.wake(lead, wake.clone(), Vec::new()).await;
+        nobody_has(&it).await;
+        assert_eq!(it.runs(), runs);
+    };
+    wakes_with().await;
+    talks().await;
+    wakes_with().await;
+    // Nor does an answer that was broken off just before that.
+    let (lead, of_first) = (it.lead.clone(), wake.clone());
+    let notes = it.app.scheduler.blocking(move |this| {
+        this.note_all_told(&lead, 1, &of_first);
+    });
+    notes.await;
+    assert_eq!(it.record().conversation(), 2);
+    let run = wakes(&it).await;
+    assert!(message(&run).contains("\nin app: #3, #4\n"));
+}
+
+/// What was told while Nook asked GitHub is not told once more.
+#[tokio::test]
+async fn a_list_that_is_made_while_nook_looks_leaves_nothing_to_wake_for() {
+    let (it, _github) = with(FromIssues::Suggest, &TWO).await;
+    let (_, run) = it.start_heard().await;
+    it.remembers(&run.session());
+    let lead = it.lead.clone();
+    let looks_for = it.app.scheduler.blocking(move |this| {
+        let turn = this.0.leads.wakes().turn(&lead);
+        this.news_for(&lead, turn)
+            .0
+            .expect("there is something new")
+    });
+    let wake = looks_for.await;
+    it.prompts(&run).await;
+    reads(&it, &run).await;
+    suggests(&it, &run, asked("call-1", &[], &[3, 4]))
+        .await
+        .unwrap();
+    it.ends_turn(&run).await;
+    exits(&it, &run).await;
+    let (scheduler, lead) = (&it.app.scheduler, it.lead.clone());
+    scheduler.wake(lead, wake, Vec::new()).await;
+    nobody_has(&it).await;
+    assert_eq!(it.runs(), 1);
+}
+
+/// A list of the first five of these issues, for which it has room, and that leaves out the others.
+fn full(call: &str, issues: &[u64]) -> crate::lead::protocol::AskedSuggestion {
+    let (first, others) = issues.split_at(5);
+    let tasks: Vec<_> = first.iter().map(|it| task(*it, &[])).collect();
+    let mut list = asked(call, &tasks, others);
+    for left in &mut list.left_out {
+        left.no_room = true;
+    }
+    list
+}
+
+const LATER: &str = "\nin app: #8, #9, #10, #11, #12, #13, #14\n";
+
+/// docs/lead.md#what-it-may-do-without-being-asked
+#[tokio::test]
+async fn a_lead_hears_again_of_the_issues_without_room_once_tasks_have_started_or_are_gone() {
+    let all: Vec<u64> = (3..=14).collect();
+    let issues: Vec<_> = all.iter().copied().map(CountedIssue::new).collect();
+    let (it, _github) = with(FromIssues::Add, &issues).await;
+    let run = wakes(&it).await;
+    stops(&it, "app").await;
+    it.hears_nook(&run).await;
+    reads(&it, &run).await;
+    suggests(&it, &run, full("call-1", &all)).await.unwrap();
+    assert_eq!(made(&it), all[..5]);
+    // It says nothing of those that come back.
+    assert_eq!(it.show().await.did.len(), 5);
+    it.ends_turn(&run).await;
+    exits(&it, &run).await;
+
+    let waits = async || {
+        let lead = it.lead.clone();
+        let looks_for = it.app.scheduler.blocking(move |this| {
+            let open = (8..=14).map(|number| (number, String::new())).collect();
+            this.without_room(&lead, 1, &app(), FromIssues::Add, &open)
+        });
+        looks_for.await.unwrap().len()
+    };
+    assert_eq!(waits().await, 7);
+    for task in super::super::issues::tests::tasks_of(&it, "app") {
+        let drops = it.app.scheduler.drop_task(app(), task.id, None);
+        drops.await.unwrap();
+    }
+    assert_eq!(waits().await, 0);
+    it.app.scheduler.start_project(app()).await.unwrap();
+    let run = wakes(&it).await;
+    let says = message(&run);
+    assert!(says.contains(LATER), "{says}");
+}
+
+/// docs/lead.md#what-it-may-do-without-being-asked
+#[tokio::test]
+async fn a_lead_that_only_suggests_goes_on_once_the_person_has_chosen() {
+    let all: Vec<u64> = (3..=14).collect();
+    let issues: Vec<_> = all.iter().copied().map(CountedIssue::new).collect();
+    let (it, _github) = with(FromIssues::Suggest, &issues).await;
+    let run = wakes(&it).await;
+    it.hears_nook(&run).await;
+    reads(&it, &run).await;
+    suggests(&it, &run, full("call-1", &all)).await.unwrap();
+    it.ends_turn(&run).await;
+    exits(&it, &run).await;
+    // A new list would take the place of the one from which they have not chosen yet.
+    wakes_nobody(&it).await;
+
+    let (_, run) = it.start_heard().await;
+    stops(&it, "app").await;
+    let there = it.attach().await;
+    sends(&it, &run, "2").await;
+    assert_eq!(made(&it), [4]);
+    drop(there);
+    exits(&it, &run).await;
+    let drops = it.app.scheduler.drop_task(app(), made_id(&it), None);
+    drops.await.unwrap();
+    it.app.scheduler.start_project(app()).await.unwrap();
+    let run = wakes(&it).await;
+    let says = message(&run);
+    assert!(says.contains(LATER), "{says}");
 }
 
 /// What it could not read is no less new than before.
@@ -477,7 +809,7 @@ async fn a_lead_that_ends_before_it_has_answered_is_told_once_more_and_then_not_
 async fn a_lead_that_github_did_not_answer_hears_of_the_issues_again() {
     let (it, github) = with(FromIssues::Suggest, &TWO).await;
     let run = wakes(&it).await;
-    it.prompts(&run).await;
+    it.hears_nook(&run).await;
     github.fail(Some("no network"));
     reads_with(&it, &run, None, None).await.unwrap_err();
     it.ends_turn(&run).await;
@@ -486,7 +818,7 @@ async fn a_lead_that_github_did_not_answer_hears_of_the_issues_again() {
     let again = wakes(&it).await;
     assert!(message(&again).contains("\nin app: #3, #4\n"));
     // It has a list this time, and ends before anybody hears of the end of its answer.
-    it.prompts(&again).await;
+    it.hears_nook(&again).await;
     reads(&it, &again).await;
     let list = asked("call-1", &[], &[3, 4]);
     suggests(&it, &again, list).await.unwrap();
@@ -497,7 +829,7 @@ async fn a_lead_that_github_did_not_answer_hears_of_the_issues_again() {
     github.set_counted_issues(&[CountedIssue::new(5)]);
     for _ in 0..2 {
         let run = wakes(&it).await;
-        it.prompts(&run).await;
+        it.hears_nook(&run).await;
         it.ends_turn(&run).await;
         exits(&it, &run).await;
     }
@@ -510,7 +842,7 @@ async fn a_lead_that_github_did_not_answer_hears_of_the_issues_again() {
 async fn a_new_conversation_and_one_for_which_it_was_turned_off_and_on_begin_anew() {
     let (it, _github) = with(FromIssues::Suggest, &TWO).await;
     let run = wakes(&it).await;
-    it.prompts(&run).await;
+    it.hears_nook(&run).await;
     reads(&it, &run).await;
     let list = asked("call-1", &[], &[3, 4]);
     suggests(&it, &run, list).await.unwrap();
@@ -540,7 +872,7 @@ async fn a_new_conversation_and_one_for_which_it_was_turned_off_and_on_begin_ane
 async fn the_next_daemon_tells_the_lead_again_what_it_has_not_answered() {
     let (mut it, _github) = with(FromIssues::Suggest, &TWO).await;
     let run = wakes(&it).await;
-    it.prompts(&run).await;
+    it.hears_nook(&run).await;
     it.kill_daemon().await;
     it.start_daemon().await;
     // It looks after the lead of the one before first.

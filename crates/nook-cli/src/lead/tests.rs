@@ -1,17 +1,20 @@
 use std::path::PathBuf;
 use std::sync::LazyLock;
+use std::time::{Duration, UNIX_EPOCH};
 
 use nook_client::Address;
+use nook_client::clock::{Now, TimeZone};
 use nook_client::ssh::Host;
 use nook_core::paths::NookDir;
+use nook_core::project::lead_may::{FromIssues, LeadMay};
 use nook_core::protocol::{
-    ClearedLead, Lead, LeadChange, LeadCopy, LeadKey, LeadState, LeadStatus, LeadTask,
+    ClearedLead, Lead, LeadChange, LeadCopy, LeadDid, LeadKey, LeadState, LeadStatus, LeadTask,
 };
 use nook_core::reach::Reached;
 use nook_core::task::{TaskId, TaskState};
 use serde_json::json;
 
-use super::{Made, Shown, is_plain, refusal, status as status_of, to_json};
+use super::{Made, Shown, is_plain, refusal, to_json};
 
 static APP: LazyLock<LeadKey> = LazyLock::new(|| LeadKey::Project("app".parse().unwrap()));
 
@@ -19,12 +22,34 @@ static SHOP: LazyLock<LeadKey> = LazyLock::new(|| LeadKey::Group("group-k3x9".pa
 
 /// The lead of the project `app`.
 fn of_app(daemon: &Address) -> Shown<'_> {
-    Shown::new(daemon, &APP, "app")
+    Shown::new(daemon, &APP, "app", noon())
+}
+
+/// It is 12:00 where the person is.
+fn noon() -> Now<'static> {
+    static UTC: TimeZone = TimeZone::UTC;
+    Now {
+        at: UNIX_EPOCH + Duration::from_hours(12),
+        zone: &UTC,
+    }
+}
+
+/// What a lead did by itself so many minutes ago.
+fn did(minutes: u64, text: &str, is_new: bool) -> LeadDid {
+    LeadDid {
+        at: noon().at - Duration::from_mins(minutes),
+        text: text.to_owned(),
+        is_new,
+    }
+}
+
+fn status_of(daemon: &Address, leads: &[LeadStatus]) -> String {
+    super::status(daemon, leads, noon())
 }
 
 /// The lead of the group `shop`.
 fn of_shop(daemon: &Address) -> Shown<'_> {
-    Shown::new(daemon, &SHOP, "shop")
+    Shown::new(daemon, &SHOP, "shop", noon())
 }
 
 fn here() -> Address {
@@ -68,6 +93,8 @@ fn lead() -> Lead {
         can_make_tasks: true,
         changes: Vec::new(),
         tasks: Vec::new(),
+        may: LeadMay::default(),
+        did: Vec::new(),
     }
 }
 
@@ -203,7 +230,7 @@ fn a_command_for_the_lead_of_a_group_names_the_group() {
         "nobody has talked with the lead of shop yet; `nook --host build lead --group shop` does\n"
     );
     assert_eq!(
-        Shown::new(&here, &SHOP, "my shop").command("log 2"),
+        Shown::new(&here, &SHOP, "my shop", noon()).command("log 2"),
         "`nook lead --group group-k3x9 log 2`"
     );
     for (name, expected) in [
@@ -306,6 +333,53 @@ fn after_a_session_the_user_reads_how_the_lead_is_now() {
         "{text}"
     );
     assert_eq!(text.lines().count(), 1, "{text}");
+}
+
+/// docs/lead.md#what-it-may-do-without-being-asked
+#[test]
+fn what_the_lead_may_do_and_did_by_itself_is_said_with_its_time() {
+    let here = here();
+    let shown = of_app(&here);
+    let quiet = shown.opening(&lead());
+    assert!(!quiet.contains("being asked") && !quiet.contains("by itself"));
+    let before = Lead {
+        may: LeadMay {
+            issues: FromIssues::Add,
+            small_things: true,
+        },
+        did: vec![did(9, "+ task 5", false), did(8, "+ task\n6", true)],
+        ..lead()
+    };
+    let text = shown.opening(&before);
+    let says = "\nwithout being asked, it adds tasks from issues and deals with small things; \
+                `nook lead may` shows and changes that\n";
+    assert!(text.contains(says), "{text}");
+    let says = "\nit did this by itself since somebody looked last:\n11:52  + task 6\nit gets";
+    assert!(text.contains(says), "{text}");
+
+    // They have read the others already.
+    let mut now = before.clone();
+    now.did = vec![
+        did(9, "+ task 5", false),
+        did(8, "+ task\n6", false),
+        did(7, "+ task\n6", true),
+        did(7, "left out #9: why", true),
+    ];
+    let text = shown.parting(&before, true, Ok(Some(now)));
+    let says = "comes back to it\n11:53  + task 6\n11:53  left out #9: why\n";
+    assert!(text.ends_with(says), "{text}");
+
+    let mut many = status();
+    many.lead = Some(Lead {
+        did: (1..=11).rev().map(|it| did(it, "+ task", false)).collect(),
+        ..lead()
+    });
+    let text = status_of(&here, &[many]);
+    let times: Vec<_> = { text.lines() }
+        .filter_map(|line| line.strip_suffix("  + task"))
+        .collect();
+    assert_eq!(times.len(), 10, "{text}");
+    assert_eq!((times[0], times[9]), ("  11:50", "  11:59"));
 }
 
 #[test]
@@ -513,11 +587,13 @@ fn a_cleared_conversation_can_be_found_again() {
         said: vec!["it did not end".to_owned()],
         changes: vec![change(1)],
         tasks: vec![task(5)],
+        did: vec![did(9, "+ task 5", false)],
     };
     assert_eq!(
         of_app(&there).cleared(&cleared),
         "cleared the conversation 2 with the lead of app; `nook --host build lead log 2` prints \
          it, and `nook --host build lead` begins a new one\nit did not end\n\
+         11:51  + task 5\n\
          Nook took away what the lead changed: file1; it is kept in /kept/1 on build\n\
          + task 5 for my app · Title 5 · queued\n"
     );
@@ -668,6 +744,7 @@ fn the_json_has_every_field_of_a_lead() {
             plans: vec!["plan 2 waits".to_owned()],
             changes: vec![change(1)],
             tasks: vec![task(24)],
+            did: vec![did(720, "+ task 24", true)],
             ..lead()
         }),
         cleared: vec![1],
@@ -711,13 +788,14 @@ fn the_json_has_every_field_of_a_lead() {
                     "task": 24, "project": "app", "label": "my app", "title": "Title 24",
                     "state": "queued",
                 }],
+                "did": [{"at_ms": 0, "text": "+ task 24", "is_new": true}],
                 "cleared": [1], "error": null,
             },
             {
                 "lead": "app", "label": "my app", "kind": "project", "state": null,
                 "reads": ["app"], "conversation": null, "agent": null, "branch": null,
                 "commit": null, "copies": [], "is_running": false, "still_runs": null, "said": [],
-                "changes": [], "tasks": [], "cleared": [],
+                "changes": [], "tasks": [], "did": [], "cleared": [],
                 "error": "its record is broken",
             },
         ]})

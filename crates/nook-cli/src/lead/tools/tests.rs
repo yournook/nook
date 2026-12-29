@@ -118,7 +118,7 @@ fn suggestion() -> Value {
             "issue": 52, "title": "T", "prompt": "P", "goal": "G", "done_when": "D",
             "reason": "R", "after": [51], "after_tasks": [7], "priority": "urgent",
         }],
-        "left_out": [{"issue": 53, "reason": "it is not clear"}],
+        "left_out": [{"issue": 53, "no_room": true, "reason": "it is not clear"}],
     })
 }
 
@@ -166,6 +166,7 @@ fn the_tools_for_issues_ask_for_what_their_schemas_name_and_say_what_the_daemon_
         left_out: vec![LeftIssue {
             issue: 53,
             reason: "it is not clear".to_owned(),
+            no_room: true,
         }],
     });
     let expected = [

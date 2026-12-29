@@ -34,6 +34,9 @@ use crate::terminal::{Attachment, TerminalSize};
 /// What the script says when it is about to wait for the person.
 pub(super) const ENDS: Said = Said::Ends { last_message: None };
 
+/// How a message of Nook begins.
+pub(super) const FROM_NOOK: &str = "This message is from Nook";
+
 /// The command is relative to the copy, as to a worktree.
 pub(super) const TOML: &str = "[[agent]]\nname = \"claude\"\nkind = \"claude-code\"\n\
                                command = \"../../../../../../agent.sh\"\nargs = [\"{prompt}\"]\n\
@@ -224,7 +227,7 @@ impl Talks {
         self.hears_text(run, session, None, said).await
     }
 
-    async fn hears_text(
+    pub(super) async fn hears_text(
         &self,
         run: &Run,
         session: &str,
@@ -259,6 +262,11 @@ impl Talks {
             Response::PromptAnswered { text } => text,
             other => panic!("expected a text, got {other:?}"),
         }
+    }
+
+    /// The same for the message with which Nook has started `run`.
+    pub(super) async fn hears_nook(&self, run: &Run) -> String {
+        self.prompts_with(run, &run.told()).await
     }
 
     /// Lets the hook of `run` say that the turn is over.
@@ -397,6 +405,13 @@ impl Run {
 
     pub(super) fn args(&self) -> Vec<String> {
         self.read("args").lines().map(str::to_owned).collect()
+    }
+
+    /// What a hook tells of the message with which Nook has started it.
+    pub(super) fn told(&self) -> String {
+        let args = self.args();
+        let text = args.iter().find(|it| it.starts_with(FROM_NOOK));
+        nook_agent::beginning(text.expect("Nook has started it with a message"))
     }
 
     /// What follows the option `name` in its arguments.

@@ -79,6 +79,8 @@ fn a_task_says_which_kind_of_lead_made_it() {
         conversation: 2,
         call: "call-1".to_owned(),
         by_itself: false,
+        reason: None,
+        reasons: [].into(),
     };
     for (lead, kind) in [
         (LeadKey::Project(name("shop")), "project"),

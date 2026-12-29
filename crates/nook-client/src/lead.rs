@@ -1,9 +1,10 @@
 //! Talking with the lead of a project or a group, reading what was said, and the words that the
 //! clients share about it.
 
-use nook_core::protocol::{LeadChange, LeadKey, Request};
+use nook_core::protocol::{LeadChange, LeadDid, LeadKey, Request};
 use nook_core::terminal::TerminalSize;
 
+use crate::clock::Now;
 use crate::task_text::TextReader;
 use crate::text::one_line;
 use crate::{Connection, SessionWriter, Subscription};
@@ -64,6 +65,13 @@ pub fn change(lead: &LeadKey, change: &LeadChange, machine: Option<&str>) -> Vec
         lines.push(format!("There are {more} more problems of this kind."));
     }
     lines
+}
+
+/// What a person reads about something that a lead `did` without being asked: when, what, and why.
+#[must_use]
+pub fn did(did: &LeadDid, now: Now<'_>) -> String {
+    let time = now.clock(did.at).unwrap_or_else(|| "--:--".to_owned());
+    format!("{time}  {}", one_line(&did.text))
 }
 
 impl Connection {

@@ -201,10 +201,6 @@ impl Scheduler {
         let _alone = seat.alone().await;
         let of = Arc::clone(&program);
         self.blocking(move |this| {
-            // Its hook may not tell of the end of an answer, and it can end in the middle of one.
-            if let Some((wake, answered)) = of.ended_answer() {
-                this.note_answered(&lead, &wake, &answered);
-            }
             this.record_end(&lead, &of, ended);
         })
         .await;
@@ -224,10 +220,9 @@ impl Scheduler {
     ) -> Result<(Lead, Running<'h>), Error> {
         { self.stop_left(key).await }.map_err(|error| not_started(&describe(&error)))?;
         let of = key.clone();
-        let plan = self.blocking(move |this| this.plan_lead(&of)).await?;
-        if wake.is_some() {
-            plan.settings.agent.check_interactive(true)?;
-        }
+        let gets_message = wake.is_some();
+        let plan = self.blocking(move |this| this.plan_lead(&of, gets_message));
+        let plan = plan.await?;
         let environment = self.0.environment.with_overrides(&plan.settings.env);
         let conversation = match plan.begin {
             Begin::Resumed => plan.record.talk.as_ref().and_then(Talk::conversation),
@@ -329,8 +324,9 @@ impl Scheduler {
     }
 
     /// Finds out what the next program of `lead` starts with, and brings each copy to the commit that
-    /// a new task would start with. Records the conversation.
-    fn plan_lead(&self, lead: &LeadKey) -> Result<Plan, Error> {
+    /// a new task would start with. Records the conversation. Fails if it is to get a message and its agent
+    /// has no place for one.
+    fn plan_lead(&self, lead: &LeadKey, gets_message: bool) -> Result<Plan, Error> {
         let nook = &self.0.nook;
         let registry = Registry::load(nook)?;
         let owner = lead.owner(&registry)?;
@@ -338,6 +334,10 @@ impl Scheduler {
         let mut latest = self.look_up(names, Instant::now() + LOOK_LIMIT);
         let mut settings = self.settings_of_lead(lead, &owner, &mut latest)?;
         let kind = { settings.agent.kind }.expect("only an agent with a kind can be the lead");
+        if gets_message {
+            // As the person wrote the arguments. Of those of Codex, a lead keeps none with a message in it.
+            settings.agent.check_interactive(true)?;
+        }
         settings.agent = as_lead(settings.agent)?;
         let agent = &settings.agent;
         let file = nook.lead_record(lead);
@@ -745,7 +745,7 @@ impl Scheduler {
         tracing::info!(%lead, ?ending, "a lead has ended");
         let file = self.0.nook.lead_record(lead);
         let mut record = Record::read(&file)?;
-        program.take_told(&mut record.said);
+        program.take_told(&mut record);
         if let Some(sentence) = ending.sentence() {
             record.say(sentence);
         }
@@ -901,12 +901,18 @@ fn command_of(
         check: None,
     };
     let mut command = Command::new(&agent.command);
+    let has_place =
+        { args.iter() }.any(|arg| matches!(arg, Arg::User(arg) if arg.contains(PROMPT)));
     command.args(args.into_iter().filter_map(|arg| match arg {
         Arg::Nook(arg) => Some(arg),
         Arg::User(arg) if !arg.contains(PROMPT) => Some(arg),
         // Without one, the person says it on the terminal.
         Arg::User(arg) => prompt.map(|prompt| arg.replace(PROMPT, prompt)),
     }));
+    if let Some(prompt) = prompt.filter(|_| !has_place) {
+        // Its place was taken out with what a lead does not get. No option can follow it.
+        command.args(["--", prompt]);
+    }
     command.current_dir(runs_in);
     environment.apply(&mut command, &about);
     if lead.is_group() {

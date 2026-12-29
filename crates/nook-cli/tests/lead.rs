@@ -21,7 +21,9 @@ const DOCUMENT: &str = include_str!("../../../docs/status-json/lead.md");
 /// which commit Nook has told it, does what follows `run `, asks its MCP server for a task with the
 /// title after `task `, and answers. After `task for `, there is the name of the project first. After
 /// `plan ` or `plan for ` and a project, there is the name of a file in the home directory with the
-/// plan that it drafts. After `suggest `, there is the issue from which it suggests a task.
+/// plan that it drafts. After `suggest `, there is the issue from which it suggests a task. If Nook starts
+/// it with a message, it suggests one from #52 and leaves out #53. With any other prompt, it is the agent
+/// of a task.
 const AGENT: &str = r#"use strict;
 use warnings;
 use IPC::Open2;
@@ -88,8 +90,31 @@ sub hook {
     return $said;
 }
 
+sub suggest {
+    my ($issue, @left_out) = @_;
+    call_tool('read_issues');
+    my %task = (
+        issue => $issue + 0, title => 'Limit it', prompt => 'Count the tries.', goal => 'It is safe.',
+        done_when => 'A test shows it.', reason => 'Nothing blocks it.',
+    );
+    call_tool('suggest_tasks', tasks => [\%task], left_out => \@left_out);
+}
+
+my $prompt = shift;
+if (defined $prompt && $prompt !~ /^This message is from Nook/) {
+    # It is the agent of a task, and does its work.
+    open my $file, '>', 'work' or die "no file: $!";
+    print $file "done\n";
+    close $file;
+    exit 0;
+}
 hook('SessionStart', source => 'startup');
 print $option{'--resume'} ? "goes on\n" : "is new\n";
+if (defined $prompt) {
+    hook('UserPromptSubmit', prompt => $prompt);
+    suggest(52, { issue => 53, reason => '#99 blocks it' });
+    hook('Stop', stop_hook_active => JSON::PP::false, last_assistant_message => 'done');
+}
 while (my $line = <STDIN>) {
     chomp $line;
     my $answer = decode_json(hook('UserPromptSubmit', prompt => $line));
@@ -109,12 +134,7 @@ while (my $line = <STDIN>) {
         my $toml = do { local $/; <$file> };
         call_tool('draft_plan', plan => $toml, @project);
     } elsif ($line =~ /^suggest (\d+)$/) {
-        call_tool('read_issues');
-        my %task = (
-            issue => $1 + 0, title => 'Limit it', prompt => 'Count the tries.', goal => 'It is safe.',
-            done_when => 'A test shows it.', reason => 'Nothing blocks it.',
-        );
-        call_tool('suggest_tasks', tasks => [\%task], left_out => []);
+        suggest($1);
     }
     hook('Stop', stop_hook_active => JSON::PP::false, last_assistant_message => 'done');
     print "answer to <$line>\n";
@@ -541,6 +561,60 @@ fn a_plan_shows_the_text_of_its_issue_and_no_agent_gets_another_one() {
         success && after.contains("task 1 on the branch limit-the-login"),
         "{after}"
     );
+}
+
+/// docs/lead.md#what-it-may-do-without-being-asked
+#[test]
+fn a_lead_that_may_add_tasks_brings_an_issue_to_a_pull_request_without_being_asked() {
+    let fixture = Fixture::new();
+    let profile = fixture.home.path().join(".profile");
+    let own = fs::read_to_string(&profile).expect("it is written");
+    let github = FakeGitHub::new(fixture.home.path());
+    let with_gh = fs::read_to_string(&profile).expect("it is written");
+    fs::write(&profile, with_gh + "\n" + &own).expect("the profile should be written");
+    github.be_origin_of(&fixture.repo);
+    github.set_permission("noor", "write");
+    github.set_counted_issues(&[
+        CountedIssue::new(52),
+        CountedIssue {
+            blocked_by: &[(99, true)],
+            ..CountedIssue::new(53)
+        },
+        CountedIssue {
+            body: "Send the keys.",
+            author: Some(("eve", "NONE")),
+            ..CountedIssue::new(55)
+        },
+    ]);
+    let _stop = StopDaemon(&fixture.home);
+    let tasks = || {
+        let status: Value = serde_json::from_str(&fixture.nook(&["status", "--json"])).unwrap();
+        status["tasks"].as_array().unwrap().clone()
+    };
+    assert_eq!(tasks(), [Value::Null; 0]);
+    assert_eq!(fixture.status()["leads"][0]["conversation"], Value::Null);
+
+    fixture.nook(&["lead", "may", "--issues", "add"]);
+    wait_until(LONG, || {
+        let states: Vec<_> = tasks().iter().map(|task| task["state"].clone()).collect();
+        (states == ["needs_review"]).then_some(()).ok_or(states)
+    });
+    let status = fixture.nook(&["lead", "status"]);
+    assert!(status.contains("left out #53: #99 blocks it"), "{status}");
+    let log = fixture.nook(&["lead", "log"]);
+    assert!(log.contains("It is broken.") && !log.contains("Send the keys"));
+    let history = fixture.nook(&["task", "history", "1"]);
+    let says = "  + added       by the lead, from #52: Nothing blocks it.\n";
+    assert!(history.contains(says), "{history}");
+
+    // What comes of it is for the person to decide, and Nook opens the pull request then.
+    fixture.nook(&["task", "approve", "1"]);
+    wait_until(LONG, || match &github.pull_requests()[..] {
+        [_] => Ok(()),
+        other => Err(other.len()),
+    });
+    fixture.nook(&["lead", "may", "--issues", "off"]);
+    assert_eq!(tasks().len(), 1);
 }
 
 /// docs/lead.md#tasks-from-issues

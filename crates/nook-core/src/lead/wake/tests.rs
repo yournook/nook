@@ -4,7 +4,9 @@ use nook_agent::{Limit, LimitKind, Report};
 
 use super::*;
 use crate::issue::Issue;
+use crate::issue::counted::Counted;
 use crate::issue::known::IssueRef;
+use crate::lead::seen::{Issues, digest, news};
 use crate::usage::{Answer, Finding};
 
 fn counted(title: &str, body: &str, blocked_by: &[u64]) -> Counted {
@@ -157,19 +159,16 @@ fn the_marks_of_other_reasons_stay_and_a_file_that_nobody_understands_is_no_empt
 }
 
 #[test]
-fn starts_are_counted_for_the_same_marks_only() {
+fn the_starts_of_each_lead_are_counted_until_they_are_forgotten() {
     let wakes = Wakes::default();
-    let lead = LeadKey::Project("app".parse().unwrap());
-    let marks = |text: &str| Marks::from([("issues".to_owned(), Value::from(text))]);
-    assert_eq!(wakes.starts(&lead, &marks("a")), 0);
-    wakes.note_start(&lead, &marks("a"));
-    wakes.note_start(&lead, &marks("a"));
-    assert_eq!(wakes.starts(&lead, &marks("a")), 2);
-    assert_eq!(wakes.starts(&lead, &marks("b")), 0);
-    wakes.note_start(&lead, &marks("b"));
-    assert_eq!(wakes.starts(&lead, &marks("b")), 1);
+    let [lead, other] = ["app", "api"].map(|name| LeadKey::Project(name.parse().unwrap()));
+    assert_eq!(wakes.starts(&lead), 0);
+    wakes.note_start(&other);
+    wakes.note_start(&lead);
+    wakes.note_start(&lead);
+    assert_eq!((wakes.starts(&lead), wakes.starts(&other)), (2, 1));
     wakes.forget_starts(&lead);
-    assert_eq!(wakes.starts(&lead, &marks("b")), 0);
+    assert_eq!((wakes.starts(&lead), wakes.starts(&other)), (0, 1));
 }
 
 /// Whoever still looks for something that the person has turned off since says nothing of it anymore.
@@ -180,69 +179,25 @@ fn what_began_before_the_person_changed_it_counts_no_more() {
     let says = |what: &str| vec![what.to_owned()];
     let before = wakes.turn(&lead);
     for of in [&lead, &other] {
-        wakes.set_troubles(of, before, says("no network"));
-        wakes.note_start(of, &Marks::new());
+        wakes.set_troubles(of, before, Doing::Waking, says("no network"));
+        wakes.note_start(of);
     }
     wakes.turned(&lead);
     assert_ne!(wakes.turn(&lead), before);
     assert_eq!(wakes.troubles(&lead), [""; 0]);
-    assert_eq!(wakes.starts(&lead, &Marks::new()), 0);
-    wakes.set_troubles(&lead, before, says("no network"));
+    assert_eq!(wakes.starts(&lead), 0);
+    wakes.set_troubles(&lead, before, Doing::Waking, says("no network"));
     assert_eq!(wakes.troubles(&lead), [""; 0]);
-    wakes.set_troubles(&lead, wakes.turn(&lead), says("no login"));
+    let now = wakes.turn(&lead);
+    wakes.set_troubles(&lead, now, Doing::Waking, says("no login"));
+    assert_eq!(wakes.troubles(&lead), ["no login"]);
+    // Neither says anything about the other.
+    wakes.set_troubles(&lead, now, Doing::Adding, says("no room"));
+    assert_eq!(wakes.troubles(&lead), ["no room", "no login"]);
+    wakes.set_troubles(&lead, now, Doing::Adding, Vec::new());
     assert_eq!(wakes.troubles(&lead), ["no login"]);
     // The other lead goes on.
     assert_eq!(wakes.turn(&other), before);
     assert_eq!(wakes.troubles(&other), ["no network"]);
-    assert_eq!(wakes.starts(&other, &Marks::new()), 1);
-}
-
-#[test]
-fn a_lead_was_told_only_of_the_issues_that_it_has_listed_and_of_those_from_before() {
-    let seen = |under, all: &[(&str, &[(u64, &str)])]| {
-        let projects = all.iter().map(|(project, issues)| {
-            let issues = issues.iter();
-            let issues = issues.map(|(number, digest)| (*number, (*digest).to_owned()));
-            (project.parse().unwrap(), issues.collect())
-        });
-        Seen {
-            under,
-            projects: projects.collect(),
-        }
-    };
-    let (add, suggest) = (FromIssues::Add, FromIssues::Suggest);
-    let app: &[(u64, &str)] = &[(1, "a"), (2, "new"), (3, "c")];
-    let now = seen(add, &[("app", app), ("api", &[(1, "x")])]);
-    let before: &[(&str, &[(u64, &str)])] = &[("app", &[(1, "a"), (2, "old"), (9, "gone")])];
-    let listed = |all: &[(&str, &[u64])]| -> Listed {
-        let all = all.iter();
-        all.map(|(project, issues)| {
-            let issues = issues.iter().copied();
-            (project.parse().unwrap(), issues.collect())
-        })
-        .collect()
-    };
-    let nothing: &[(u64, &str)] = &[];
-    for (under, lists, expected) in [
-        // It could not read them.
-        (add, listed(&[]), [&[(1, "a"), (2, "old")][..], nothing]),
-        (add, listed(&[("app", &[1, 2, 3])]), [app, nothing]),
-        // It has read only a part of them.
-        (
-            add,
-            listed(&[("app", &[3]), ("api", &[1])]),
-            [&[(1, "a"), (2, "old"), (3, "c")], &[(1, "x")]],
-        ),
-        (
-            add,
-            listed(&[("app", &[3]), ("app", &[2])]),
-            [&[(1, "a"), (2, "new"), (3, "c")], nothing],
-        ),
-        // It was to do something else with them.
-        (suggest, listed(&[("app", &[2])]), [&[(2, "new")], nothing]),
-    ] {
-        let told = now.clone().once_listed(&seen(under, before), &lists);
-        let expected = seen(add, &[("app", expected[0]), ("api", expected[1])]);
-        assert_eq!(told, expected, "{under:?} {lists:?}");
-    }
+    assert_eq!(wakes.starts(&other), 1);
 }

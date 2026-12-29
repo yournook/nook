@@ -4,6 +4,7 @@
 use std::time::Duration;
 
 use nook_client::history::Part;
+use nook_core::protocol::ByLead;
 use nook_core::task::Task;
 use nook_core::timeline::{Timeline, What};
 
@@ -37,10 +38,36 @@ fn with_many() -> App {
 
 #[test]
 fn the_heading_says_how_often_the_task_stopped_and_is_missing_if_it_never_did() {
-    let title = |stops| section(stops).map(|section| section.title);
-    assert_eq!(title(0), None);
-    assert_eq!(title(1).as_deref(), Some("history  stopped 1 time"));
-    assert_eq!(title(2).as_deref(), Some("history  stopped 2 times"));
+    let title = |stops, is_added| section(stops, is_added).map(|section| section.title);
+    assert_eq!(title(0, false), None);
+    assert_eq!(title(1, false).as_deref(), Some("history  stopped 1 time"));
+    assert_eq!(title(2, true).as_deref(), Some("history  stopped 2 times"));
+    let added = title(0, true);
+    assert_eq!(added.as_deref(), Some("history  added by the lead"));
+}
+
+/// Its history says why, also if it has never stopped.
+#[test]
+fn a_task_that_a_lead_added_by_itself_has_a_history_and_one_that_a_person_wanted_has_none() {
+    for by_itself in [false, true] {
+        let (mut overview, mut results) = has_stopped(0);
+        overview.by_lead = Some(Box::new(ByLead {
+            lead: of_project("app"),
+            label: "app".to_owned(),
+            conversation: 1,
+            call: "call".to_owned(),
+            by_itself,
+            reason: None,
+            reasons: [].into(),
+        }));
+        results.details.by_lead.clone_from(&overview.by_lead);
+        let mut app = app(Scheme::Plain, vec![overview]);
+        screen(&mut app, SIZE);
+        open(&mut app, results, &named);
+        let sections = &app.details.as_ref().unwrap().sections;
+        let is_there = { sections.iter() }.any(|it| it.title == "history  added by the lead");
+        assert_eq!(is_there, by_itself);
+    }
 }
 
 /// An older daemon does not count the stops, which is 0 here.

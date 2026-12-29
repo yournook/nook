@@ -75,6 +75,12 @@ pub(super) fn suggest_tasks() -> Value {
         "properties": {
             "issue": number,
             "reason": text("Why you suggest no task for it."),
+            "no_room": {
+                "type": "boolean",
+                "description":
+                    "True only if its task could begin and the 5 of this list leave no room for it. Nook \
+                     tells you of it again once there is room. Leave it out otherwise.",
+            },
         },
         "required": ["issue", "reason"],
         "additionalProperties": false,

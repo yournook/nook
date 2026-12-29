@@ -21,7 +21,7 @@ aaaaaaaaaaaaaaaaaaaaa.cccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
 ......................cccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
 ......................cccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
 ddddddddddddddddddddd.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-aaaaaaaaaaaaaaaeeeeeeeeadddddddaffffffffaffffffffafffffffffffffffffaffffffffffaa
+aaaaaaaaaaaaaaaeeeeeeeeadddddddaffffffffaggggggggagggggggggggggggggaggggggggggaa
 
 a click: projects have keys: false
   wheel: 
@@ -33,5 +33,7 @@ d click: project form true; asks for ["Repositories"]
   wheel: 
 e click: asks for ["Lead"]
   wheel: 
-f click: project form true
+f click: project form true; asks for ["LeadMay"]
+  wheel: 
+g click: project form true
   wheel: 

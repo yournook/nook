@@ -25,6 +25,7 @@ fn the_agent_is_told_what_to_merge_and_where_with_the_rules_of_a_fix() {
         "\n- src/lib.rs\n- src/main.rs\n",
         "`git merge ba5e2`",
         "Do not rebase",
+        "If such a file has to stay as Git leaves it, stage it with `git add`",
         RULES,
     ] {
         assert!(text.contains(part), "{part:?} is missing in {text}");

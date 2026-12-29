@@ -737,7 +737,7 @@ fn a_branch_has_the_changes_of_an_update_that_conflicted_once_an_agent_merged_it
         built_on: built_on.clone(),
         files: vec!["code".to_owned()],
         base: None,
-        is_merged: false,
+        left_in: None,
         not_asked: None,
     };
     assert_eq!(found.unwrap(), Merged::Conflict(conflict.clone()));

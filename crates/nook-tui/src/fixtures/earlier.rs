@@ -45,7 +45,7 @@ fn conflicting() -> Task {
             built_on,
             files: vec!["src/lib.rs".to_owned()],
             base: None,
-            is_merged: false,
+            left_in: None,
             not_asked: None,
         })),
         ..later(4, "c0de0001", Some(TaskState::Merged))

@@ -29,10 +29,12 @@ use std::sync::Arc;
 
 use tokio::task::spawn_blocking;
 
-use self::unsolved::{left_unmerged, unsolved};
+pub(crate) use self::unsolved::undecided;
+use self::unsolved::unsolved;
 use crate::Error;
 use crate::by_hand;
 use crate::config;
+use crate::earlier::event::UpdateConflict;
 use crate::earlier::taken::taken_since;
 use crate::error::describe;
 use crate::event::{BuiltOn, CommitRecorded, CommitsFound, DiffSummary, FileChange, StateChanged};
@@ -114,14 +116,25 @@ async fn commit_and_record(
     diff: &Path,
 ) -> Result<(CommitRecorded, DiffSummary), Error> {
     let comparison = Comparison::read(store, task.id, base_commit, config)?;
-    let (recorded, summary, taken, found) = {
-        let (git, task, diff) = (git.clone(), task.clone(), diff.to_path_buf());
+    let (comparison, open, undecided) = {
+        let (git, task) = (git.clone(), task.clone());
         spawn_blocking(move || {
             // Before anything else, because another branch can be one without a commit.
             git.ensure_on_branch(&task.branch)?;
+            let (left_out, history) = (&comparison.left_out, &comparison.history);
+            let (open, undecided) = undecided(&git, &task, history, left_out)?;
+            Ok::<_, Error>((comparison, open, undecided))
+        })
+        .await
+        .expect("looking for a conflict does not panic")?
+    };
+    if let Some(undecided) = undecided {
+        store.record(task.id, undecided)?;
+    }
+    let (recorded, summary, taken, found) = {
+        let (git, task, diff) = (git.clone(), task.clone(), diff.to_path_buf());
+        spawn_blocking(move || {
             let (taken, base_commit) = comparison.start(&git)?;
-            // The commit replaces the index that says it.
-            let unmerged = left_unmerged(&git, &task)?;
             let left_out = &comparison.left_out;
             let recorded = if let Some(taken) = &comparison.history.taken {
                 by_hand::ensure_all_committed(&git, &task.branch, &taken.commit, left_out)?;
@@ -159,13 +172,15 @@ async fn commit_and_record(
             };
             let found = Some(found).filter(|found| !found.is_known(history));
             // One that is merged already is not taken again, and only this says that it is solved.
-            let is_merged = { task.base_conflict() }.is_some_and(|conflict| conflict.is_merged);
+            let is_merged = { task.base_conflict() }.is_some_and(UpdateConflict::is_merged);
             let same = is_merged.then(|| task.built_on(&comparison.base_commit));
             let taken = match taken.or(same) {
                 Some(taken) => {
-                    let commit = &recorded.commit;
-                    let left = unsolved(git.common_dir(), &task, history, commit, &unmerged)?;
-                    Some((taken, left))
+                    let (repo, commit) = (git.common_dir(), &recorded.commit);
+                    let left = { open.as_ref() }
+                        .map(|open| unsolved(repo, history, commit, open))
+                        .transpose()?;
+                    Some((taken, left.flatten()))
                 }
                 None => None,
             };

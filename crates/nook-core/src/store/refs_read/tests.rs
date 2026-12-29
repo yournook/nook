@@ -90,10 +90,12 @@ fn who_stopped_a_run_first_is_kept_whatever_else_becomes_known() {
     let expected = Kept {
         read: None,
         others: Vec::new(),
+        // That of an earlier step says nothing about what starts now.
+        ended: None,
         ..expected
     };
     assert_eq!(store.kept(one).unwrap(), expected);
-    // The end of an earlier step says nothing about what starts now.
+    store.keep_end(one, &change(Preparing, Error, "the end"));
     store.keep_refs_read(one, &read("b")).unwrap();
     assert_eq!(store.kept(one).unwrap().ended, None);
 }
@@ -124,6 +126,12 @@ fn how_a_step_ended_is_known_to_the_same_daemon_also_if_it_cannot_be_kept() {
     // The next step of the run has another end.
     allow(&store);
     store.keep_refs_read(one, &read("a")).unwrap();
+    assert_eq!(store.kept(one).unwrap().ended, None);
+
+    refuse(&store);
+    store.keep_end(one, &end);
+    allow(&store);
+    store.forget_refs_read(one).unwrap();
     assert_eq!(store.kept(one).unwrap().ended, None);
 
     refuse(&store);

@@ -58,6 +58,10 @@ impl Scheduler {
             match self.close_merged(&pushing, project, id, pull_request, &status.commit, None) {
                 Ok(Some(closed)) => return Ok(closed),
                 Ok(None) => {}
+                // The person was told what was merged, and closes the task all the same. Before that,
+                // the clean fails with it, because the task would be Cleaned for good.
+                Err(error @ Error::MergedWithMore { .. })
+                    if self.why_not_closed(project, &task) == Some((&error).into()) => {}
                 // Somebody switched the worktree. Then a clean closes the task and leaves it alone.
                 // After any other error, also of an earlier try that removed the worktree, the task
                 // would be Cleaned for good because of something that may pass.

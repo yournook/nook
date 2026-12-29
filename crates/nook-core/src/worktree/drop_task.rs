@@ -24,6 +24,7 @@ use crate::event::{PullRequest, StateChanged};
 use crate::git::{STATUS, listed, untracked_path};
 use crate::lock::ProjectLock;
 use crate::prepared::{self, Comparison, made::LeftOut};
+use crate::pull_request::merged::was_merged_with;
 use crate::pull_request::{AppliedRule, PullRequestStatus};
 use crate::retry::Opened;
 use crate::start::unrecorded;
@@ -31,7 +32,7 @@ use crate::store::EventStore;
 use crate::task::history::History;
 use crate::task::{Task, TaskId, TaskState};
 use crate::task_git::TaskGit;
-use crate::transition::Trigger;
+use crate::transition::{Trigger, allows};
 
 /// What dropping did to the worktree of a task. Dropping always keeps the branch.
 ///
@@ -197,23 +198,33 @@ pub(crate) fn drop_again(
     })
 }
 
+/// Whether Nook closes `task` once it is known that the merged `pull_request` has its commit.
+/// Otherwise the user decides, whatever was merged: the task still runs, or was in Error. The
+/// worktree of such a task can hold what was never checked, also after the user resumed it in vain.
+pub(crate) fn may_close_merged(task: &Task, pull_request: &PullRequest) -> bool {
+    task.pull_request.as_ref() == Some(pull_request)
+        && task.verdict_state() != TaskState::Error
+        && allows(task.state, Trigger::Merge)
+}
+
 /// Closes the task `id`, whose pull request `pull_request` was merged on GitHub, as
 /// [`drop_task`] gives one up: the worktree is removed, and the logs stay. The local branch
 /// is deleted if it points to `merged`, the last commit of the pull request when it was
 /// merged, as GitHub says. Otherwise it stays, and the reason of the task says why. The
 /// local base branch does not matter, because it usually lacks the merge.
 ///
-/// Returns `None` and changes nothing if the user has to decide: the task still runs, or
-/// has something else than the commit that Nook pushed last. Otherwise `status`, what GitHub said
-/// if that is new, is recorded with the change of the state. Nobody asks about a closed task
-/// again, and those that are built on it wait until GitHub has named the commit of the merge.
+/// Returns `None` and changes nothing if the [user has to decide](may_close_merged), or if the task
+/// has a commit that the [pull request does not have](was_merged_with). It does not matter who pushed
+/// the commit, nor whether its gates passed: it is merged. Otherwise `status`, what GitHub said if
+/// that is new, is recorded with the change of the state. Nobody asks about a closed task again, and
+/// those that are built on it wait until GitHub has named the commit of the merge.
 ///
 /// The caller makes sure that no run of the task goes on, and that it does not start
 /// meanwhile.
 ///
 /// # Errors
 ///
-/// Fails as [`drop_task`] does, except for the state of the task.
+/// Fails as [`drop_task`] does, except for the state of the task, and as [`was_merged_with`] does.
 pub(crate) fn close_merged(
     store: &mut EventStore,
     place: &Place<'_>,
@@ -226,18 +237,14 @@ pub(crate) fn close_merged(
     // branch gone and the task still open.
     let _lock = ProjectLock::acquire(place.lock)?;
     let task = store.task(id)?;
-    let is_current = task.pull_request.as_ref() == Some(pull_request);
-    if !is_current || task.commit.as_ref() != Some(&pull_request.commit) {
+    let commit = { task.commit.as_deref() }.filter(|_| may_close_merged(&task, pull_request));
+    let has_all = commit
+        .map(|commit| was_merged_with(place.repo, pull_request, merged, commit))
+        .transpose()?;
+    if has_all != Some(true) {
         return Ok(None);
     }
     let reason = merged_reason(pull_request);
-    // The worktree of a task that was in Error can hold what was never checked, also after the
-    // user resumed it in vain.
-    let was_in_error = task.verdict_state() == TaskState::Error;
-    let merge = StateChanged::new(task.state, Trigger::Merge, reason.clone());
-    if was_in_error || merge.is_err() {
-        return Ok(None);
-    }
     let (outcome, problems) = close_worktree(store, place, &task)
         .map_err(|error| or_how_to_close(error, place.repo, &task))?;
     let kept = delete_merged_branch(place.repo, &task.branch, merged)?;

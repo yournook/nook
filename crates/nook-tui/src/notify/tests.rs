@@ -73,6 +73,7 @@ fn to(state: TaskState) -> StateChanged {
         limit_step: None,
         run_end: None,
         stopped_by: None,
+        branch_unread: false,
     }
 }
 

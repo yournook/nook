@@ -193,6 +193,7 @@ fn move_to(store: &mut EventStore, id: TaskId, to: TaskState, interactive: Optio
         limit_step: None,
         run_end: None,
         stopped_by: None,
+        branch_unread: false,
     };
     // Moving a closed task back may find its branch taken.
     let _ = store.change_state(id, change);
@@ -221,6 +222,7 @@ fn go_back(store: &mut EventStore, id: TaskId) {
         limit_step: None,
         run_end: None,
         stopped_by: None,
+        branch_unread: false,
     };
     // As for any other move.
     let _ = store.change_state(id, change);
@@ -262,6 +264,7 @@ fn decide(store: &mut EventStore, id: TaskId) {
         limit_step: None,
         run_end: None,
         stopped_by: None,
+        branch_unread: false,
     };
     // As for any other move.
     let _ = store.change_state(id, change);
@@ -747,6 +750,7 @@ fn a_task_that_went_on_is_not_one_that_cannot_be_closed() {
         task: task(7).id,
         state_event: 7,
         why: Some(why.clone()),
+        by_merge: false,
     };
     let tasks = vec![not_closed];
     live.apply(Response::TasksNotClosed { tasks });

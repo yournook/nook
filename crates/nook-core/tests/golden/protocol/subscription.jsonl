@@ -857,6 +857,12 @@
       "task": 8,
       "state_event": 43,
       "why": null
+    },
+    {
+      "task": 9,
+      "state_event": 44,
+      "why": "git fetch failed: no login",
+      "by_merge": true
     }
   ]
 }

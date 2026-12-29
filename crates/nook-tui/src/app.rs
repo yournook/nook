@@ -555,7 +555,7 @@ impl App {
                 }
                 Response::TasksNotClosed { tasks } => {
                     let now = tasks.iter().find(|not_closed| not_closed.task == task);
-                    let now = now.map(|not_closed| NotClosed::from(not_closed.why.clone()));
+                    let now = now.cloned().map(NotClosed::from);
                     let known = live.task(task).and_then(|task| task.not_closed.as_ref());
                     now.as_ref() != known
                 }

@@ -13,7 +13,7 @@ use crate::task::{Task, TaskId, TaskState};
 ///
 /// The data of [`Event::PullRequestRecorded`]. The commit of the task was pushed and is in an
 /// open pull request. Recorded after each push, once GitHub has told which pull request it
-/// is.
+/// is, and once a commit has passed that a person [pushed](crate::by_hand::pushed).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PullRequest {
     /// Its number in the repository.
@@ -22,7 +22,7 @@ pub struct PullRequest {
     pub url: String,
     /// Its title when it was recorded.
     pub title: String,
-    /// The last commit of the task that Nook pushed to it.
+    /// The last commit of the task that Nook pushed to it, or that passed after a person did.
     pub commit: String,
 }
 
@@ -61,12 +61,30 @@ impl EventStore {
         pull_request: PullRequest,
         status: Option<PullRequestStatus>,
     ) -> Result<(), Error> {
+        self.record_push_if(id, pull_request, status, |_| true)
+            .map(drop)
+    }
+
+    /// Like [`record_push`](Self::record_push), if the task `may` get it as it is then. Returns
+    /// whether it did.
+    pub(crate) fn record_push_if(
+        &mut self,
+        id: TaskId,
+        pull_request: PullRequest,
+        status: Option<PullRequestStatus>,
+        may: impl FnOnce(&Task) -> bool,
+    ) -> Result<bool, Error> {
         let status = status.map(|status| Event::PullRequestObserved(Box::new(status)));
         let events: Vec<Event> = [Event::PullRequestRecorded(pull_request)]
             .into_iter()
             .chain(status)
             .collect();
-        self.record_if(id, events, |_| true)
+        let mut is_recorded = false;
+        self.record_if(id, events, |now| {
+            is_recorded = may(now);
+            is_recorded
+        })?;
+        Ok(is_recorded)
     }
 
     /// Records what GitHub said about `pull_request`, or that it does not answer, unless

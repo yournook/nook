@@ -126,7 +126,7 @@ impl Scheduler {
         self.run_again_as_read(&read, (project, id), true, ask)
     }
 
-    /// Like [`run_again_by_itself`](Self::run_again_by_itself), for an agent that nobody asked for.
+    /// Like [`run_again_by_itself`](Self::run_again_by_itself), for a run that nobody asked for.
     /// It fails with [`Error::RunNotOver`] instead of waiting for the earlier run, because others wait
     /// for this, and also if a process of that run [may still run](ensure_over): nobody is there who
     /// would see two agents in one worktree.

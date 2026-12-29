@@ -147,6 +147,7 @@ pub(crate) fn change(from: TaskState, to: TaskState, reason: &str) -> StateChang
         limit_step: None,
         run_end: None,
         stopped_by: None,
+        branch_unread: false,
     }
 }
 

@@ -165,6 +165,10 @@ struct Inner {
     stores: Stores,
     /// Who reads a worktree for a person at the moment.
     looks: Mutex<by_hand::Looks>,
+    /// The tasks whose gates could not start yet after a person had pushed their commits.
+    push_waits: Mutex<by_hand::Waits>,
+    /// When GitHub is asked for the pull requests of branches that a person has pushed.
+    asked: Mutex<by_hand::Asked>,
     /// Wakes the one that follows the pull requests and the issues, after a push and after a
     /// person agreed to an issue.
     pushed: Notify,
@@ -325,6 +329,8 @@ impl Scheduler {
             ended: watch::Sender::new(()),
             projects_changed: watch::Sender::new(()),
             looks: Mutex::default(),
+            push_waits: Mutex::default(),
+            asked: Mutex::default(),
             pushed: Notify::new(),
             to_push: Notify::new(),
             to_start: Notify::new(),

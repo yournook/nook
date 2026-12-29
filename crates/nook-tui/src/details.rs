@@ -28,7 +28,7 @@ use nook_core::pull_request::{
 use nook_core::status::{
     CheckReport, LeftRunning, StepLog, TaskDetails, UnfinishedCheck, UnfinishedState,
 };
-use nook_core::task::{Task, TaskId, TaskState};
+use nook_core::task::{NotClosed, Task, TaskId, TaskState};
 
 use crate::asked;
 use crate::by_hand::{NEXT, note};
@@ -916,6 +916,12 @@ fn name_and_next(overview: &Task) -> (&'static str, String) {
 }
 
 fn next_for_pull_request(overview: &Task) -> String {
+    // It was merged. Until that is over, Nook can refuse another pull request, and often also a drop.
+    match overview.not_closed {
+        Some(NotClosed::ByMerge(_)) => return "Nook tries again, D drops it".to_owned(),
+        Some(_) => return "next: Nook tries again to close it".to_owned(),
+        None => {}
+    }
     if overview.update_conflict.is_some() {
         return "fix lets the agent merge the new changes".to_owned();
     }

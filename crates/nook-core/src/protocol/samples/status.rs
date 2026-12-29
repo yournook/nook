@@ -160,6 +160,7 @@ fn sample_details() -> TaskDetails {
             more: 1,
             in_the_way: Some("a merge is not finished in the worktree".to_owned()),
             not_known: Some("reading the worktree takes too long".to_owned()),
+            push_waits: Some("the worktree has changes that are not committed".to_owned()),
         }),
         runs: 2,
         back_in_run: Some(1),

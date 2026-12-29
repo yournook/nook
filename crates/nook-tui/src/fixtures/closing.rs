@@ -291,6 +291,7 @@ pub(crate) fn tell_not_closed(app: &mut App, state_event: u64, tasks: &[(u64, Op
         task: id(task),
         state_event,
         why: why.map(str::to_owned),
+        by_merge: false,
     });
     let tasks = tasks.collect();
     from_daemon(app, Update::Message(Response::TasksNotClosed { tasks }));

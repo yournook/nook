@@ -221,7 +221,10 @@ fn what_is_not_committed_is_named_and_changes_nothing() {
     fixture.commit("corrected", "Correct it");
     fs::write(fixture.worktree().join("more"), "x\n").expect("the file should be written");
 
-    let now = json!({"uncommitted": ["more"], "more": 0, "in_the_way": null, "not_known": null});
+    let now = json!({
+        "uncommitted": ["more"], "more": 0, "in_the_way": null, "not_known": null,
+        "push_waits": null,
+    });
     assert_eq!(fixture.details()["worktree_now"], now);
     let text = fixture.text(&["status", "1"]);
     let says = "\nin the worktree now\n  Not committed, so the gates cannot start: more\n";

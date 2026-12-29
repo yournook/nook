@@ -52,6 +52,10 @@ pub struct TaskNotClosed {
     pub state_event: u64,
     /// What is in the way. `None` after the first try, because that can pass by itself.
     pub why: Option<String>,
+    /// Whether that is about what was merged, see [`NotClosed::ByMerge`](crate::task::NotClosed::ByMerge).
+    /// An older daemon does not say it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub by_merge: bool,
 }
 
 #[cfg(test)]
@@ -240,11 +244,19 @@ pub(crate) mod samples {
                         task: TaskId::new(7).unwrap(),
                         state_event: 41,
                         why: Some("the worktree has a file that Nook does not know".to_owned()),
+                        by_merge: false,
                     },
                     TaskNotClosed {
                         task: TaskId::new(8).unwrap(),
                         state_event: 43,
                         why: None,
+                        by_merge: false,
+                    },
+                    TaskNotClosed {
+                        task: TaskId::new(9).unwrap(),
+                        state_event: 44,
+                        why: Some("git fetch failed: no login".to_owned()),
+                        by_merge: true,
                     },
                 ],
             },

@@ -429,7 +429,8 @@ If the command fails, for example because the task does not exist, it prints not
       "uncommitted": [],
       "more": 0,
       "in_the_way": null,
-      "not_known": "the link /home/dev/.nook/worktrees/app cannot be followed: No such file or directory (os error 2); bring back what it leads to, or delete the link if that is gone for good"
+      "not_known": "the link /home/dev/.nook/worktrees/app cannot be followed: No such file or directory (os error 2); bring back what it leads to, or delete the link if that is gone for good",
+      "push_waits": null
     },
     "runs": 1,
     "back_in_run": null,

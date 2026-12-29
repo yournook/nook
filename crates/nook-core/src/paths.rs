@@ -47,17 +47,19 @@
 //! │   └── trial/<number>/          # the same for each trial of the gates; all go together
 //! ├── trials/<project>/             # while its gates are tried: what a task has
 //! │                                    # in projects/ and worktrees/
-//! ├── leads/<project>/              # the lead of the project, once a person talks with it
+//! ├── leads/projects/<project>/     # the lead of the project, once a person talks with it
+//! ├── leads/groups/<group-id>/      # the same for the lead of a group
 //! │   ├── lead.json                 # what the next daemon has to know of it
-//! │   ├── copy/                     # the files that the lead reads, and where it works
-//! │   ├── git/                      # the Git directory of Nook for the copy
-//! │   ├── new/                      # what Nook is making, deleted before each use
+//! │   ├── copies/<project>/         # the files that the lead reads. The lead of a project works
+//! │   │                                # in there, and that of a group in copies/
+//! │   ├── git/<project>/            # the Git directory of Nook for the copy
+//! │   ├── new/<project>/            # what Nook is making, deleted before each use
 //! │   └── conversations/<number>/
 //! │       ├── agent.stdout          # what was on the screen, as in the log of a task
 //! │       ├── agent.files/          # what Nook adds to its settings
 //! │       ├── gitconfig             # keeps its Git from pushing
 //! │       └── changes/<number>/     # what the lead changed: change.json, and in files/
-//! │                                    # everything that was in the copy then
+//! │                                    # everything that was in that copy then
 //! └── worktrees/<project>/<dir-name>/
 //! ```
 //!
@@ -71,6 +73,7 @@ use std::{fs, io};
 use crate::Error;
 use crate::account::AccountId;
 use crate::branch::BranchName;
+use crate::lead::key::LeadKey;
 use crate::private;
 use crate::project::ProjectName;
 use crate::task::TaskId;
@@ -379,59 +382,79 @@ impl NookDir {
         self.project_dir(project).join("trial-left.json")
     }
 
-    /// The directory with that of each lead.
-    pub(crate) fn leads(&self) -> PathBuf {
-        self.root.join("leads")
+    /// The directory with that of each lead of a [kind](LeadKey::kind).
+    pub(crate) fn leads_of(&self, kind: &str) -> PathBuf {
+        self.root.join("leads").join(format!("{kind}s"))
     }
 
-    /// The directory of the lead of `project`.
-    pub(crate) fn lead(&self, project: &ProjectName) -> PathBuf {
-        self.leads().join(project.as_str())
+    /// The directory of a lead.
+    pub(crate) fn lead(&self, lead: &LeadKey) -> PathBuf {
+        self.leads_of(lead.kind()).join(lead.name().as_str())
     }
 
-    /// The [record](crate::lead::record::Record) of the lead of `project`.
-    pub(crate) fn lead_record(&self, project: &ProjectName) -> PathBuf {
-        self.lead(project).join("lead.json")
+    /// The [record](crate::lead::record::Record) of a lead.
+    pub(crate) fn lead_record(&self, lead: &LeadKey) -> PathBuf {
+        self.lead(lead).join("lead.json")
     }
 
-    /// The private copy of the repository in which the lead of `project` works.
-    pub(crate) fn lead_copy(&self, project: &ProjectName) -> PathBuf {
-        self.lead(project).join("copy")
+    /// The directory with the private copies of a lead, one for each project that it reads.
+    pub(crate) fn lead_copies(&self, lead: &LeadKey) -> PathBuf {
+        self.lead(lead).join("copies")
+    }
+
+    /// The private copy of the repository of `project`.
+    pub(crate) fn lead_copy(&self, lead: &LeadKey, project: &ProjectName) -> PathBuf {
+        self.lead_copies(lead).join(project.as_str())
+    }
+
+    /// Where the program of a lead runs: in its copy, or for a group above all of them.
+    pub(crate) fn lead_runs_in(&self, lead: &LeadKey) -> PathBuf {
+        match lead {
+            LeadKey::Project(project) => self.lead_copy(lead, project),
+            LeadKey::Group(_) => self.lead_copies(lead),
+        }
+    }
+
+    /// The directory with the Git directory of Nook for each copy.
+    pub(crate) fn lead_gits(&self, lead: &LeadKey) -> PathBuf {
+        self.lead(lead).join("git")
     }
 
     /// The Git directory of Nook for the [copy](Self::lead_copy). The lead has another one.
-    pub(crate) fn lead_git(&self, project: &ProjectName) -> PathBuf {
-        self.lead(project).join("git")
+    pub(crate) fn lead_git(&self, lead: &LeadKey, project: &ProjectName) -> PathBuf {
+        self.lead_gits(lead).join(project.as_str())
     }
 
-    /// Where Nook makes files for the lead of `project` before it moves them to their place.
-    pub(crate) fn lead_scratch(&self, project: &ProjectName) -> PathBuf {
-        self.lead(project).join("new")
+    /// The directory with that for new files of each copy.
+    pub(crate) fn lead_scratches(&self, lead: &LeadKey) -> PathBuf {
+        self.lead(lead).join("new")
     }
 
-    /// What Nook keeps of the conversations with the lead of `project`, each in a directory with its
-    /// number.
-    pub(crate) fn lead_conversations(&self, project: &ProjectName) -> PathBuf {
-        self.lead(project).join("conversations")
+    /// Where Nook makes files for the copy before it moves them to their place.
+    pub(crate) fn lead_scratch(&self, lead: &LeadKey, project: &ProjectName) -> PathBuf {
+        self.lead_scratches(lead).join(project.as_str())
     }
 
-    /// What Nook keeps of the conversation `number` with the lead of `project`: its log, what the
-    /// program needs, and the [changes](Self::lead_changes).
-    pub(crate) fn lead_conversation(&self, project: &ProjectName, number: u32) -> PathBuf {
-        self.lead_conversations(project).join(number.to_string())
+    /// What Nook keeps of the conversations with a lead, each in a directory with its number.
+    pub(crate) fn lead_conversations(&self, lead: &LeadKey) -> PathBuf {
+        self.lead(lead).join("conversations")
+    }
+
+    /// What Nook keeps of the conversation `number` with a lead: its log, what the program needs,
+    /// and the [changes](Self::lead_changes).
+    pub(crate) fn lead_conversation(&self, lead: &LeadKey, number: u32) -> PathBuf {
+        self.lead_conversations(lead).join(number.to_string())
     }
 
     /// The file that keeps the Git of the lead from pushing in this conversation.
-    pub(crate) fn lead_git_config(&self, project: &ProjectName, conversation: u32) -> PathBuf {
-        self.lead_conversation(project, conversation)
-            .join("gitconfig")
+    pub(crate) fn lead_git_config(&self, lead: &LeadKey, conversation: u32) -> PathBuf {
+        self.lead_conversation(lead, conversation).join("gitconfig")
     }
 
     /// The directory with the changes that the lead made in this conversation, each in a directory
     /// with its number.
-    pub(crate) fn lead_changes(&self, project: &ProjectName, conversation: u32) -> PathBuf {
-        self.lead_conversation(project, conversation)
-            .join("changes")
+    pub(crate) fn lead_changes(&self, lead: &LeadKey, conversation: u32) -> PathBuf {
+        self.lead_conversation(lead, conversation).join("changes")
     }
 
     /// The directory holding the task worktrees of `project`.

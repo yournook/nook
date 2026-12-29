@@ -8,6 +8,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use nook_agent::{ADD_TASK, Answer, Message, Operation, Refusal, Said};
+use nook_shell::Rule;
 use tokio::sync::watch;
 use tokio::time::Instant;
 
@@ -24,9 +25,11 @@ pub(crate) struct Program {
     /// What proves that its hook talks.
     pub(crate) secret: String,
     pub(crate) terminal: Terminal,
-    guard: Guard,
-    /// The project when it started. It can be gone by the end.
-    pub(crate) project: Project,
+    guard: Mutex<Guard>,
+    /// What people called the project or the group when it started.
+    pub(crate) name: String,
+    /// The projects that it could read when it started. They can be gone by the end.
+    pub(crate) projects: Vec<Project>,
     /// What the person was told when it started.
     pub(crate) said: Vec<String>,
     state: Mutex<State>,
@@ -94,20 +97,22 @@ pub(crate) struct Heard {
 }
 
 impl Program {
-    /// The program that is about to start on `terminal` in the conversation `talk`.
+    /// The program that is about to start on `terminal` in the conversation `talk`, for what people
+    /// call `name` and with these `projects`.
     pub(crate) fn new(
         secret: String,
         terminal: Terminal,
         guard: Guard,
-        project: Project,
+        (name, projects): (String, Vec<Project>),
         talk: &Talk,
         said: Vec<String>,
     ) -> Arc<Self> {
         Arc::new(Self {
             secret,
             terminal,
-            guard,
-            project,
+            guard: Mutex::new(guard),
+            name,
+            projects,
             said,
             state: Mutex::new(State {
                 session: talk.session.clone(),
@@ -191,15 +196,23 @@ impl Program {
     pub(crate) fn answer(&self, operation: &Operation) -> Answer {
         match operation {
             Operation::Edit { .. } => Answer::Refuse(Refusal {
-                reason: "Nothing was changed, because the lead of a project changes no files."
-                    .to_owned(),
+                reason: "Nothing was changed, because a lead changes no files.".to_owned(),
                 instead: format!(
                     "Say what is to be changed. This also holds if the person asked you for it. If \
                      they want a task for it, make one with the tool {ADD_TASK}."
                 ),
             }),
-            _ => self.guard.answer(operation),
+            _ => self.guard().answer(operation),
         }
+    }
+
+    /// Lets these rules of a project count too, from now on until it ends.
+    pub(crate) fn forbid(&self, rules: &[Rule]) {
+        self.guard().forbid(rules);
+    }
+
+    fn guard(&self) -> MutexGuard<'_, Guard> {
+        self.guard.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     /// How many tasks it has made for the message of the person that began this turn. `None` if no

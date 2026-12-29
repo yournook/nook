@@ -8,10 +8,12 @@ use tokio::join;
 use tokio::time::timeout;
 
 use super::super::fixture::{DEADLINE, listed, until};
-use super::fixture::{TOML, Talks, app};
+use super::fixture::{TOML, Talks, app, project};
 use super::*;
 use crate::protocol::Response;
 use crate::task::TaskState;
+
+mod group;
 
 /// Waits until a client that has just attached sees `text` on the screen.
 async fn sees(attachment: &mut Attachment, text: &str) {
@@ -33,7 +35,10 @@ async fn sees(attachment: &mut Attachment, text: &str) {
 }
 
 async fn attach(it: &Talks) -> Attachment {
-    let attaches = it.app.scheduler.attach_lead(app(), TerminalSize::DEFAULT);
+    let attaches = it
+        .app
+        .scheduler
+        .attach_lead(it.lead.clone(), TerminalSize::DEFAULT);
     attaches.await.unwrap()
 }
 
@@ -63,7 +68,7 @@ async fn a_program_starts_also_if_the_client_that_asked_for_it_is_gone() {
     {
         let mut starts = pin!(it.try_start());
         let begun = async {
-            let record = it.app.nook.lead_record(&app());
+            let record = it.app.nook.lead_record(&it.lead);
             until("the start has begun", || record.exists()).await;
         };
         tokio::select! {
@@ -126,7 +131,10 @@ async fn who_asks_while_the_program_ends_hears_why_it_did() {
     let mut session = attach(&it).await;
     let alone = it.seat().alone().await;
     it.program().stop("Why.");
-    let attaches = it.app.scheduler.attach_lead(app(), TerminalSize::DEFAULT);
+    let attaches = it
+        .app
+        .scheduler
+        .attach_lead(it.lead.clone(), TerminalSize::DEFAULT);
     let error = attaches.await.unwrap_err();
     assert!(error.to_string().contains("does not run"), "{error}");
     let mut shows = pin!(it.show());
@@ -151,7 +159,7 @@ async fn there_is_no_lead_without_a_project_or_a_talk() {
     let it = Talks::new();
     let scheduler = &it.app.scheduler;
     let size = TerminalSize::DEFAULT;
-    let unknown: ProjectName = "other".parse().unwrap();
+    let unknown = LeadKey::Project(project("other"));
     for error in [
         scheduler.start_lead(unknown.clone()).await.unwrap_err(),
         scheduler.show_lead(unknown.clone()).await.unwrap_err(),
@@ -159,13 +167,15 @@ async fn there_is_no_lead_without_a_project_or_a_talk() {
     ] {
         assert!(matches!(error, Error::ProjectNotFound { .. }), "{error}");
     }
-    let error = scheduler.show_lead(app()).await.unwrap_err().to_string();
+    let shows = scheduler.show_lead(it.lead.clone());
+    let error = shows.await.unwrap_err().to_string();
     let none = "nobody has talked with the lead of this project yet; `nook lead` does";
     assert_eq!(error, none);
-    let error = scheduler.attach_lead(app(), size).await.unwrap_err();
+    let attaches = scheduler.attach_lead(it.lead.clone(), size);
+    let error = attaches.await.unwrap_err();
     let ended = "the lead of this project does not run; `nook lead` starts it again";
     assert_eq!(error.to_string(), ended);
-    assert!(!it.app.nook.leads().exists());
+    assert!(!it.leads().exists());
 }
 
 #[tokio::test]
@@ -176,7 +186,7 @@ async fn an_agent_that_cannot_be_the_lead_is_refused_and_nothing_is_made() {
         error.contains("because only Claude Code can for now"),
         "{error}"
     );
-    assert!(!it.app.nook.leads().exists());
+    assert!(!it.leads().exists());
 }
 
 /// The default agent is another one, and the lead is still the one that can be it.
@@ -231,7 +241,7 @@ async fn what_waits_for_one_lead_holds_up_nothing_else() {
     let other = TestRepo::init(it.app.home.path().join("other"));
     other.write_nook_toml(TOML).commit("a commit");
     it.app.home.register_project("other", other.path());
-    let other: ProjectName = "other".parse().unwrap();
+    let other = LeadKey::Project(project("other"));
 
     let _alone = it.seat().alone().await;
     let mut waits = pin!(it.try_start());
@@ -296,7 +306,7 @@ async fn silence_is_known_until_the_hook_of_a_later_program_says_something() {
     drop(attach(&it).await);
     run.begins("exit");
     it.until_over().await;
-    it.app.scheduler.clear_lead(app()).await.unwrap();
+    it.app.scheduler.clear_lead(it.lead.clone()).await.unwrap();
     let (lead, run) = it.start().await;
     assert_eq!(lead.said, [WAS_SILENT]);
     assert!(!lead.can_make_tasks);
@@ -317,7 +327,7 @@ async fn silence_is_known_until_the_hook_of_a_later_program_says_something() {
 async fn what_changed_is_unknown_if_nobody_can_read_that() {
     let it = Talks::new();
     it.start_heard().await;
-    let conversation = it.app.nook.lead_conversation(&app(), 1);
+    let conversation = it.app.nook.lead_conversation(&it.lead, 1);
     fs::write(conversation.join("changes"), "no directory").unwrap();
     let lead = it.show().await;
     assert_eq!(lead.changes, []);

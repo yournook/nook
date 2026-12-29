@@ -25,6 +25,7 @@ type Step = fn(&Fixture);
 struct Fixture {
     home: TempHome,
     nook: NookDir,
+    lead: LeadKey,
     project: ProjectName,
     repo: TestRepo,
     environment: Environment,
@@ -61,6 +62,7 @@ impl Fixture {
         ];
         Self {
             nook: NookDir::new(home.nook_dir()),
+            lead: LeadKey::Project("app".parse().unwrap()),
             project: "app".parse().unwrap(),
             repo: TestRepo::init(home.path().join("repo")),
             environment: variables.into_iter().collect(),
@@ -81,6 +83,7 @@ impl Fixture {
     fn copy(&self) -> PrivateCopy<'_> {
         PrivateCopy {
             nook: &self.nook,
+            lead: &self.lead,
             project: &self.project,
             environment: &self.environment,
         }
@@ -88,12 +91,17 @@ impl Fixture {
 
     /// The path `name` in the copy.
     fn at(&self, name: &str) -> PathBuf {
-        self.nook.lead_copy(&self.project).join(name)
+        self.nook.lead_copy(&self.lead, &self.project).join(name)
     }
 
     /// The path `name` in the directory of the lead.
     fn of_lead(&self, name: &str) -> PathBuf {
-        self.nook.lead(&self.project).join(name)
+        self.nook.lead(&self.lead).join(name)
+    }
+
+    /// The path `name` in Nook's own Git directory of the copy.
+    fn of_git(&self, name: &str) -> PathBuf {
+        self.nook.lead_git(&self.lead, &self.project).join(name)
     }
 
     fn write(&self, name: &str, text: &str) {
@@ -113,7 +121,12 @@ impl Fixture {
     }
 
     fn record(&self) -> Record {
-        Record::read(&self.nook.lead_record(&self.project)).unwrap()
+        Record::read(&self.nook.lead_record(&self.lead)).unwrap()
+    }
+
+    /// What the record says of the copy.
+    fn state(&self) -> Option<State> {
+        self.record().state(&self.project).cloned()
     }
 
     /// Lets the record say what a killed daemon had written.
@@ -127,7 +140,7 @@ impl Fixture {
         let mut record = self.record();
         let settled = self.copy().settle(&mut record, CONVERSATION, repo, to);
         // What is in memory never says something else than the file.
-        assert_eq!(record.copy, self.record().copy);
+        assert_eq!(record.copies, self.record().copies);
         settled
     }
 
@@ -136,7 +149,7 @@ impl Fixture {
     }
 
     fn changes(&self) -> Vec<Change> {
-        self.copy().changes(CONVERSATION).unwrap()
+        super::changes(&self.nook, &self.lead, CONVERSATION).unwrap()
     }
 
     /// What [`settle`](Self::settle) returns if nobody has to hear of anything.
@@ -256,7 +269,7 @@ fn the_first_talk_makes_the_copy_and_leaves_the_repository_as_it_was() {
     assert_eq!(run_git(&copy, &["log", "--format=%H"]), fixture.one);
     assert_eq!(run_git(&copy, &["for-each-ref"]), "");
     assert_eq!(run_git(&copy, &["remote"]), "");
-    let mode = fixture.nook.lead(&fixture.project).metadata().unwrap();
+    let mode = fixture.nook.lead(&fixture.lead).metadata().unwrap();
     assert_eq!(mode.permissions().mode() & 0o777, 0o700);
 }
 
@@ -309,15 +322,17 @@ fn a_repository_of_any_kind_lends_its_objects() {
         .enumerate()
     {
         let project: ProjectName = format!("app-{index}").parse().unwrap();
+        let lead = LeadKey::Project(project.clone());
         let copy = PrivateCopy {
             nook: &nook,
+            lead: &lead,
             project: &project,
             environment: &fixture.environment,
         };
         let commit = run_git(repo, &["rev-parse", "HEAD"]);
         let settled = copy.settle(&mut Record::default(), 1, repo, Some(&commit));
         assert_eq!(settled.unwrap(), fixture.quiet(&commit), "{repo:?}");
-        let copy = nook.lead_copy(&project);
+        let copy = nook.lead_copy(&lead, &project);
         let log = ["log", "--format=%H"];
         assert_eq!(run_git(&copy, &log), run_git(repo, &log), "{repo:?}");
         assert_eq!(run_git(&copy, &["status", "--porcelain"]), "", "{repo:?}");
@@ -358,9 +373,16 @@ fn settings_of_the_person_change_nothing() {
 fn a_link_in_the_place_of_a_directory_of_nook_is_refused() {
     let fixture = Fixture::at_one();
     let person = fixture.home.path().join("person");
-    let changes = fixture.nook.lead_changes(&fixture.project, CONVERSATION);
+    let changes = changes_of(&fixture);
     fs::create_dir_all(changes.parent().unwrap()).unwrap();
-    for place in [fixture.at(""), fixture.of_lead("git"), changes] {
+    // The directories above a copy are such places too.
+    for place in [
+        fixture.at(""),
+        fixture.of_git(""),
+        fixture.of_lead("copies"),
+        fixture.of_lead("git"),
+        changes,
+    ] {
         // Without the slash at the end, which would follow the link.
         let place: PathBuf = place.components().collect();
         let away = fixture.home.path().join("away");
@@ -396,8 +418,28 @@ fn a_link_in_the_place_of_a_directory_of_nook_is_refused() {
     }
 }
 
+/// Nook empties that directory before each use, so it would delete at the other end.
+#[test]
+fn nothing_is_deleted_behind_a_link_in_the_place_of_the_directory_for_new_files() {
+    let fixture = Fixture::at_one();
+    let person = fixture.home.path().join("person");
+    // It is called like the project.
+    fs::create_dir_all(person.join("app")).unwrap();
+    fs::write(person.join("app/work"), "work\n").unwrap();
+    let place = fixture.of_lead("new");
+    fs::remove_dir_all(&place).unwrap();
+    symlink(&person, &place).unwrap();
+    for error in [fixture.settle(None).err(), fixture.remove().err()] {
+        assert_eq!(read(person.join("app/work")), "work\n");
+        let error = error.unwrap().to_string();
+        assert!(error.contains("not a link"), "{error}");
+    }
+    fs::remove_file(&place).unwrap();
+    assert_eq!(fixture.settle(None).unwrap(), fixture.quiet(&fixture.one));
+}
+
 fn changes_of(fixture: &Fixture) -> PathBuf {
-    fixture.nook.lead_changes(&fixture.project, CONVERSATION)
+    fixture.nook.lead_changes(&fixture.lead, CONVERSATION)
 }
 
 #[test]
@@ -523,8 +565,8 @@ fn why_the_copy_is_moved_as_a_whole_is_written_down() {
     let mut record = fixture.record();
     let copy = fixture.copy();
     copy.note_stuck(&mut record, "It was stuck.").unwrap();
-    assert_eq!(record.copy, Some(moving(Some("It was stuck."))));
-    assert_eq!(fixture.record().copy, record.copy);
+    assert_eq!(fixture.state(), Some(moving(Some("It was stuck."))));
+    assert_eq!(fixture.record().copies, record.copies);
 }
 
 /// Such as if the copy itself is of another user now. Here, the change cannot take it in.
@@ -548,13 +590,13 @@ fn a_copy_that_cannot_be_moved_into_the_change_is_put_aside() {
         return;
     }
     // The name is taken.
-    fs::write(fixture.of_lead("copy.kept"), "").unwrap();
+    fs::write(fixture.of_lead("copies/app.kept"), "").unwrap();
     let settled = fixture.settle(None).unwrap();
     fixture.assert_at(&fixture.one);
     assert!(settled.replaced.is_some());
     let change = &settled.caught[0];
     assert_eq!(change.paths, ["notes"]);
-    let aside = fixture.of_lead("copy.kept.2");
+    let aside = fixture.of_lead("copies/app.kept.2");
     let ends = format!(
         " It could not be moved there, so it is in {}, and Git can find a repository there.",
         aside.display()
@@ -587,7 +629,7 @@ fn a_copy_that_nobody_can_move_stays_where_it_is() {
     let change = &settled.caught[0];
     assert_eq!(change.paths, ["notes"]);
     // It says where it is now, and not what the calls before had tried.
-    assert!(!change.problems[0].contains("copy.kept"), "{change:?}");
+    assert!(!change.problems[0].contains("app.kept"), "{change:?}");
     assert_eq!(read(change.files.join("copy/notes")), "of the lead\n");
 }
 
@@ -621,8 +663,8 @@ fn a_directory_that_cannot_be_deleted_does_not_hold_up_the_removal() {
     let _locked = nook_test_support::Locked::new(fixture.home.path(), &fixture.at("mount"));
     let changes = fixture.remove().unwrap();
     assert!(changes[0].files.join("copy/mount").exists());
-    assert!(!fixture.at("").exists() && !fixture.of_lead("git").exists());
-    assert_eq!(fixture.record().copy, None);
+    assert!(!fixture.at("").exists() && !fixture.of_git("").exists());
+    assert_eq!(fixture.state(), None);
 }
 
 /// Something that ran as another user can leave such a directory further down.
@@ -657,14 +699,19 @@ fn removing_the_lead_keeps_only_its_changes() {
     let first = fixture.remove().unwrap();
     assert_eq!(first, []);
     let left = || {
-        let entries = fs::read_dir(fixture.of_lead("")).unwrap();
-        let names = entries.map(|entry| entry.unwrap().file_name().into_string().unwrap());
+        // The directories that had the copy and what belongs to it stay, for the other projects.
+        let is_empty = |dir: &Path| fs::read_dir(dir).is_ok_and(|mut dir| dir.next().is_none());
+        let entries = fs::read_dir(fixture.of_lead(""))
+            .unwrap()
+            .map(Result::unwrap);
+        let entries = entries.filter(|entry| !is_empty(&entry.path()));
+        let names = entries.map(|entry| entry.file_name().into_string().unwrap());
         let mut names: Vec<_> = names.collect();
         names.sort();
         names
     };
     assert_eq!(left(), ["lead.json"]);
-    assert_eq!(fixture.record().copy, None);
+    assert_eq!(fixture.state(), None);
 
     // It can come back, and go again with a change, also if the repository is gone by then.
     fixture.settle(Some(&fixture.two)).unwrap();
@@ -708,5 +755,5 @@ fn a_change_whose_record_is_broken_is_still_named() {
 
     fs::remove_dir_all(&dir).unwrap();
     fs::write(&dir, "").unwrap();
-    assert!(fixture.copy().changes(CONVERSATION).is_err());
+    assert!(super::changes(&fixture.nook, &fixture.lead, CONVERSATION).is_err());
 }

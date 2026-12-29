@@ -1,9 +1,9 @@
-//! The leads of all projects, as far as this daemon has had something to do with them.
+//! The leads of all projects and groups, as far as this daemon has had something to do with them.
 //!
 //! What starts, ends, or looks after a lead holds its [`Seat::alone`] meanwhile, which can take long.
 //! The locks of this file are held only for a moment, so no lead waits for another one.
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
@@ -11,6 +11,7 @@ use tokio::sync::OwnedMutexGuard;
 use tokio::task::JoinSet;
 
 use super::decide::InTurn;
+use super::key::LeadKey;
 use super::program::Program;
 use crate::Error;
 use crate::project::ProjectName;
@@ -18,17 +19,39 @@ use crate::project::ProjectName;
 /// How long a program goes on after the last client has left it.
 const IDLE_LIMIT: Duration = Duration::from_mins(10);
 
-/// Held by whoever starts, ends, or looks after one lead, or changes its record or its copy.
+/// How long a lead waits with a message until all its copies are up to date. Its hook gives up a while
+/// after that, and the lead would hear nothing then.
+const MESSAGE_LIMIT: Duration = Duration::from_secs(45);
+
+/// Held by whoever starts, ends, or looks after one lead, or changes its record or its copies.
 pub(crate) type Alone = OwnedMutexGuard<()>;
 
-/// The lead of one project.
+/// One lead.
 #[derive(Debug, Default)]
 pub(crate) struct Seat {
     alone: Arc<tokio::sync::Mutex<()>>,
     program: Mutex<Option<Arc<Program>>>,
+    /// The projects that have left its group since the last look, also if they are back.
+    gone: Mutex<Vec<ProjectName>>,
 }
 
 impl Seat {
+    /// Takes in that these projects have left its group.
+    pub(crate) fn lost(&self, projects: impl IntoIterator<Item = ProjectName>) {
+        lock(&self.gone).extend(projects);
+    }
+
+    /// The projects that have left its group and whose conversation is not over yet, if there is one.
+    pub(crate) fn gone(&self) -> Vec<ProjectName> {
+        lock(&self.gone).clone()
+    }
+
+    /// Takes in that no conversation knows those anymore that [`gone`](Self::gone) had. One that has
+    /// left since stays.
+    pub(crate) fn forget_gone(&self, had: &[ProjectName]) {
+        lock(&self.gone).drain(..had.len());
+    }
+
     /// Waits until nobody else has something to do with the lead.
     pub(crate) async fn alone(&self) -> Alone {
         Arc::clone(&self.alone).lock_owned().await
@@ -55,12 +78,13 @@ pub(crate) struct Leads(Mutex<State>);
 
 #[derive(Debug)]
 struct State {
-    seats: HashMap<ProjectName, Arc<Seat>>,
+    seats: HashMap<LeadKey, Arc<Seat>>,
     /// What looks after the leads. A program that waits does not keep the daemon from ending, but the
-    /// end waits until its copy was looked at.
+    /// end waits until its copies were looked at.
     runners: JoinSet<()>,
     is_closed: bool,
     idle_limit: Duration,
+    message_limit: Duration,
 }
 
 impl Default for Leads {
@@ -70,26 +94,29 @@ impl Default for Leads {
             runners: JoinSet::new(),
             is_closed: false,
             idle_limit: IDLE_LIMIT,
+            message_limit: MESSAGE_LIMIT,
         }))
     }
 }
 
 impl Leads {
-    /// The seat of the lead of `project`.
-    pub(crate) fn seat(&self, project: &ProjectName) -> Arc<Seat> {
+    /// The seat of `lead`.
+    pub(crate) fn seat(&self, lead: &LeadKey) -> Arc<Seat> {
         let mut state = lock(&self.0);
-        Arc::clone(state.seats.entry(project.clone()).or_default())
+        Arc::clone(state.seats.entry(lead.clone()).or_default())
     }
 
-    /// The project whose lead has the hook secret `secret`, its seat, and its program.
-    pub(crate) fn with_secret(
-        &self,
-        secret: &str,
-    ) -> Option<(ProjectName, Arc<Seat>, Arc<Program>)> {
+    /// The leads that this daemon has had something to do with.
+    pub(crate) fn known(&self) -> BTreeSet<LeadKey> {
+        lock(&self.0).seats.keys().cloned().collect()
+    }
+
+    /// The lead that has the hook secret `secret`, its seat, and its program.
+    pub(crate) fn with_secret(&self, secret: &str) -> Option<(LeadKey, Arc<Seat>, Arc<Program>)> {
         let state = lock(&self.0);
-        state.seats.iter().find_map(|(project, seat)| {
+        state.seats.iter().find_map(|(lead, seat)| {
             let program = seat.program().filter(|it| it.secret == secret)?;
-            Some((project.clone(), Arc::clone(seat), program))
+            Some((lead.clone(), Arc::clone(seat), program))
         })
     }
 
@@ -119,6 +146,16 @@ impl Leads {
     #[cfg(test)]
     pub(crate) fn set_idle_limit(&self, limit: Duration) {
         lock(&self.0).idle_limit = limit;
+    }
+
+    /// How long a lead waits with a message until all its copies are up to date.
+    pub(crate) fn message_limit(&self) -> Duration {
+        lock(&self.0).message_limit
+    }
+
+    #[cfg(test)]
+    pub(crate) fn set_message_limit(&self, limit: Duration) {
+        lock(&self.0).message_limit = limit;
     }
 
     /// How many leads are in the middle of a turn now.

@@ -48,7 +48,7 @@ use crate::project::ProjectName;
 use crate::resume::record::Mark;
 use crate::store::{EventStore, Stores};
 use crate::task::{Task, TaskId};
-pub(crate) use guard::{FileId, Guard, file_id};
+pub(crate) use guard::{FileId, Guard, add_rules, file_id};
 use log::{Line, LoggedOperation, OperationLog};
 
 /// The variable with the secret of the run.

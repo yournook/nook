@@ -1,15 +1,13 @@
-//! Talking with the lead of a project, and reading what was said.
+//! Talking with the lead of a project or a group, and reading what was said.
 
-use nook_core::project::ProjectName;
-use nook_core::protocol::Request;
+use nook_core::protocol::{LeadKey, Request};
 use nook_core::terminal::TerminalSize;
 
 use crate::task_text::TextReader;
 use crate::{Connection, SessionWriter, Subscription};
 
 impl Connection {
-    /// Attaches to the terminal of the lead of `project`, which gets `size`. The connection is used
-    /// up.
+    /// Attaches to the terminal of `lead`, which gets `size`. The connection is used up.
     ///
     /// # Errors
     ///
@@ -17,14 +15,14 @@ impl Connection {
     /// of the session.
     pub fn attach_lead(
         self,
-        project: ProjectName,
+        lead: LeadKey,
         size: TerminalSize,
     ) -> anyhow::Result<(Subscription, SessionWriter)> {
-        self.type_in(&Request::AttachLead { project, size })
+        self.type_in(&Request::AttachLead { lead, size })
     }
 
-    /// Reads what was on the screen in the `conversation` with the lead of `project`, or in the last
-    /// one. The same holds for the connection as with [`Connection::read_text`].
+    /// Reads what was on the screen in the `conversation` with `lead`, or in the last one. The same
+    /// holds for the connection as with [`Connection::read_text`].
     ///
     /// # Errors
     ///
@@ -32,13 +30,10 @@ impl Connection {
     /// example that there is no such conversation.
     pub fn read_lead_log(
         &mut self,
-        project: ProjectName,
+        lead: LeadKey,
         conversation: Option<u32>,
     ) -> anyhow::Result<TextReader<'_>> {
-        let request = Request::ReadLeadLog {
-            project,
-            conversation,
-        };
+        let request = Request::ReadLeadLog { lead, conversation };
         self.read_pieces(&request, Box::new(|| true))
     }
 }

@@ -52,24 +52,24 @@ fn before_the_copy_was_first_made() {
     let begun: [(&str, Step); 6] = [
         ("nothing is there", |fixture| {
             fs::remove_dir_all(fixture.at("")).unwrap();
-            fs::remove_dir_all(fixture.of_lead("git")).unwrap();
+            fs::remove_dir_all(fixture.of_git("")).unwrap();
         }),
         ("the directory", |fixture| {
             fs::remove_dir_all(fixture.at("")).unwrap();
-            fs::remove_dir_all(fixture.of_lead("git")).unwrap();
+            fs::remove_dir_all(fixture.of_git("")).unwrap();
             fs::create_dir(fixture.at("")).unwrap();
         }),
         ("the Git directory", |fixture| {
             fs::remove_dir_all(fixture.at("")).unwrap();
             fs::create_dir(fixture.at("")).unwrap();
-            fs::remove_file(fixture.of_lead("git/index")).unwrap();
+            fs::remove_file(fixture.of_git("index")).unwrap();
         }),
         ("some of the files", |fixture| {
             fs::remove_dir_all(fixture.at("src")).unwrap();
             fs::remove_dir_all(fixture.at(".git")).unwrap();
             // Git writes the index last, and was killed too.
-            let index = fixture.of_lead("git/index");
-            fs::rename(&index, fixture.of_lead("git/index.lock")).unwrap();
+            let index = fixture.of_git("index");
+            fs::rename(&index, fixture.of_git("index.lock")).unwrap();
         }),
         ("all files", |fixture| {
             fs::remove_dir_all(fixture.at(".git")).unwrap();
@@ -108,7 +108,7 @@ fn while_the_copy_was_made() {
     // Before there was any file.
     let fixture = Fixture::at_one();
     fs::remove_dir_all(fixture.at("")).unwrap();
-    fs::remove_dir_all(fixture.of_lead("git")).unwrap();
+    fs::remove_dir_all(fixture.of_git("")).unwrap();
     fixture.killed_at(making(&fixture.one, None));
     fixture.write("readme", "of the lead\n");
     let change = fixture.catch(&fixture.one);
@@ -134,20 +134,20 @@ fn in_the_middle_of_an_update() {
     assert_keeps_what_the_lead_wrote(update);
     assert_keeps_what_the_lead_wrote(|fixture| {
         some_of_two(fixture);
-        let index = fixture.of_lead("git/index");
-        fs::copy(&index, fixture.of_lead("git/index.lock")).unwrap();
+        let index = fixture.of_git("index");
+        fs::copy(&index, fixture.of_git("index.lock")).unwrap();
         update(fixture);
     });
     assert_keeps_what_the_lead_wrote(|fixture| {
         some_of_two(fixture);
         fixture.write("readme", "two\n");
-        point(fixture, fixture.of_lead("git"));
+        point(fixture, fixture.of_git(""));
         update(fixture);
     });
     assert_keeps_what_the_lead_wrote(|fixture| {
         some_of_two(fixture);
         fixture.write("readme", "two\n");
-        point(fixture, fixture.of_lead("git"));
+        point(fixture, fixture.of_git(""));
         point(fixture, fixture.at(".git"));
         update(fixture);
     });
@@ -262,7 +262,7 @@ fn while_a_change_was_moved() {
         }
         assert!(files.join(".git.kept/HEAD.kept").exists(), "{what}");
         assert_eq!(fixture.changes(), [], "{what}");
-        let of_that = fixture.copy().changes(7).unwrap();
+        let of_that = changes(&fixture.nook, &fixture.lead, 7).unwrap();
         assert_eq!(of_that, [change], "{what}");
     }
 }
@@ -412,15 +412,15 @@ fn while_the_lead_was_removed() {
     // The copy goes before the Git directory, and the record last.
     fixture.killed_at(making(&fixture.one, None));
     assert_eq!(fixture.remove().unwrap(), []);
-    assert!(!fixture.of_lead("git").exists());
-    assert_eq!(fixture.record().copy, None);
+    assert!(!fixture.of_git("").exists());
+    assert_eq!(fixture.state(), None);
 }
 
 #[test]
 fn a_git_that_was_killed_leaves_nothing_in_the_way() {
     let fixture = Fixture::at_one();
-    fs::write(fixture.of_lead("git/index.lock"), "").unwrap();
-    fs::create_dir_all(fixture.of_lead("new/.git/refs")).unwrap();
+    fs::write(fixture.of_git("index.lock"), "").unwrap();
+    fs::create_dir_all(fixture.of_lead("new/app/.git/refs")).unwrap();
     let settled = fixture.settle(Some(&fixture.two)).unwrap();
     assert_eq!(settled, fixture.quiet(&fixture.two));
     fixture.assert_at(&fixture.two);
@@ -432,7 +432,7 @@ fn a_copy_that_somebody_deleted_is_made_again() {
         |fixture| fs::remove_dir_all(fixture.at("")).unwrap(),
         |fixture| {
             fs::remove_dir_all(fixture.at("")).unwrap();
-            fs::remove_dir_all(fixture.of_lead("git")).unwrap();
+            fs::remove_dir_all(fixture.of_git("")).unwrap();
         },
     ];
     for delete in delete {
@@ -453,7 +453,7 @@ fn a_copy_that_somebody_deleted_is_made_again() {
 fn what_nook_cannot_compare_is_kept() {
     let fixture = Fixture::at_one();
     fixture.write("notes", "of the lead\n");
-    fs::remove_dir_all(fixture.of_lead("git")).unwrap();
+    fs::remove_dir_all(fixture.of_git("")).unwrap();
     let change = fixture.catch(&fixture.one);
     assert_eq!(change.paths, Vec::<String>::new());
     let why = change.not_compared.unwrap();

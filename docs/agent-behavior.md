@@ -929,6 +929,40 @@ error. Without it, such a turn holds up an update for one hour. One with an `age
 subagent and does not end the turn of the lead. Not tried either are other types of
 `Notification`.
 
+**The lead of a group** reads several repositories, `copies/app` and `copies/api`. Its program starts in
+`copies`, which is in no repository. What is marked as tried was seen once with version 2.1.358 on macOS, with
+the steps below:
+
+- `.claude/settings.json`, `.claude/settings.local.json`, the hooks in them, and `.mcp.json` are read from
+  the directory in which Claude Code starts, and not from directories below it. So those of a project have
+  no effect: the hook of `app` did not run, nobody was asked about its server, and the lead had no tool of
+  it. **tried**. The two other files were **not tried**. If the program started in one of the copies, those of that project would hold for all of them.
+  `--add-dir` for the others would bring in their skills, see section 1.12.
+- A `CLAUDE.md` of the directory in which it starts, and of each one above it, is read at the start. One in
+  a directory below can be read once Claude Code reads a file there. In the one try, the text of `app` was
+  not there at the start, and also did not come by itself when the lead read a file of `app` with Read. The
+  lead had printed that `CLAUDE.md` with a command before, named what it asks for, and did not follow it.
+  **tried**. This does not show that it never comes, so the documents say that it can.
+- Files in `copies` and in a copy could not be written with Bash. A commit made in `api` between two messages
+  was there for the next one, and the lead named it. A task that it made got the other repository to read.
+  **tried**.
+- What Claude Code keeps for the folder, such as an answer about a permission, is in `copies/.claude/`, and
+  the question whether to trust the folder is about `copies`. Nook takes `copies/.claude/` away.
+- Nook gives it the same settings as the lead of a project, with the rules for the directory that has the
+  copies instead of one copy, and leaves out `NOOK_PROJECT` and `NOOK_BRANCH`, because there is more than one.
+
+How to try it, with two projects `app` and `api` in the group `shop`. In `app`, commit a `CLAUDE.md` that says
+"End each answer with APP-MEMORY", a `.claude/settings.json` with a `SessionStart` hook that runs
+`touch /tmp/hook-of-app`, and a `.mcp.json` with a server `mine`:
+
+1. `nook lead --group shop`, and ask "Which files are at the top of each repository?". There has to be no
+   question about the server `mine`, `/mcp` has to be without it, and `/tmp/hook-of-app` must not be there.
+2. Ask what the `nook.toml` of `app` says. The answer can have APP-MEMORY from then on. Before, it must not.
+3. Ask for something about both repositories, and then "make a task for that in api". The answer has the line of
+   the task, and `nook status <id>` in `api` says `reads api, app`.
+4. Ask it to create a file with Bash in `copies`, and one in `copies/app`. Both are to be refused.
+5. Leave with `ctrl+g q`, commit something in `api`, come back, and ask for the commit of each project.
+
 ## 2. Codex
 
 ### 2.1 Giving hooks and settings to one run
@@ -2048,9 +2082,10 @@ These follow from the results above. They are not decisions of those issues.
 - Claude Code and other repositories: what the end of section 1.12 names.
 - Claude Code as the lead of a project: Linux; Edit, Write, and NotebookEdit by themselves;
   other notifications than for a permission; the hook `StopFailure`; a hook that
-  fails, and its exit code 2; whether a memory is written; the list of its tools in
-  `--tools`; the line about a task in backticks; and a message of another session. See
-  section 1.13.
+  fails, and its exit code 2; whether a memory is written; the line about a task in
+  backticks; and a message of another session. See section 1.13.
+- Claude Code as the lead of a group: Linux, `.claude/settings.local.json`, and whether a `CLAUDE.md` of one
+  project can come into the conversation by itself. See the end of section 1.13.
 - Codex and other repositories: only that a command in the sandbox reads and cannot
   write outside of the working directory (section 2.8), not a patch there that the hook
   refuses.

@@ -13,11 +13,14 @@ use std::io;
 use std::os::fd::OwnedFd;
 use std::os::unix::ffi::{OsStrExt as _, OsStringExt as _};
 use std::path::{Path, PathBuf};
+use std::sync::mpsc;
+use std::thread;
+use std::time::Duration;
 
 use rustix::fs::{AtFlags, CWD, renameat, unlinkat};
 use rustix::io::Errno;
 
-use super::dirs;
+use super::{NO_ANSWER, dirs};
 use crate::Error;
 use crate::delete::remove_all;
 use crate::environment::Environment;
@@ -49,6 +52,17 @@ pub(super) struct Source {
 }
 
 impl Source {
+    /// Like [`of`](Self::of), but fails if that takes longer than `limit`. Whoever asks holds the lead,
+    /// which nobody could clear or start again until the repository answers.
+    pub(super) fn in_time(repo: &Path, limit: Duration) -> Result<Self, Error> {
+        let (tell, told) = mpsc::channel();
+        let repo = repo.to_owned();
+        // It ends with its Git. Nobody listens to it after the limit.
+        thread::spawn(move || tell.send(Self::of(&repo)));
+        told.recv_timeout(limit)
+            .unwrap_or_else(|_| Err(Error::other(NO_ANSWER)))
+    }
+
     /// Looks at the repository that has the path `repo`, and changes nothing there.
     pub(super) fn of(repo: &Path) -> Result<Self, Error> {
         let look = [

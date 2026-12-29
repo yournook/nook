@@ -1,11 +1,50 @@
+use std::sync::LazyLock;
+
 use super::*;
+use crate::lead::record::State;
+
+/// The project `app`, whose copy is complete.
+static APP: LazyLock<([Known; 1], Record)> = LazyLock::new(|| {
+    (
+        [known("app", "My app")],
+        record([("app", copied("9fceb02d"))]),
+    )
+});
+
+fn known(name: &str, label: &str) -> Known {
+    Known {
+        name: name.parse().unwrap(),
+        label: label.to_owned(),
+        has_joined: false,
+    }
+}
+
+fn copied(commit: &str) -> Copied {
+    Copied {
+        state: Some(State::At {
+            commit: commit.to_owned(),
+            same_file: vec![],
+        }),
+        branch: "main".to_owned(),
+        ..Copied::default()
+    }
+}
+
+fn record<const N: usize>(copies: [(&str, Copied); N]) -> Record {
+    let copies = copies.map(|(name, copy)| (name.parse().unwrap(), copy));
+    Record {
+        copies: copies.into(),
+        ..Record::default()
+    }
+}
 
 fn told() -> Told<'static> {
     Told {
-        project: "My app",
-        copy: Path::new("/n/leads/app/copy"),
-        branch: "main",
-        commit: Some("9fceb02d"),
+        name: "My app",
+        is_group: false,
+        copies: Path::new("/n/copies"),
+        projects: &APP.0,
+        record: &APP.1,
         said: &[],
         changes: &[],
         tasks: &[],
@@ -21,6 +60,7 @@ const HOW: &str = "If the person asks you for a task, make it with the tool add_
 fn change(number: u32, paths: &[&str]) -> Change {
     Change {
         number,
+        project: Some("app".parse().unwrap()),
         paths: paths.iter().map(|&path| path.to_owned()).collect(),
         not_compared: None,
         repositories: vec![],
@@ -38,7 +78,7 @@ fn the_lead_is_told_what_it_is_and_reads() {
         [
             "You are the lead of the project \"My app\": you talk with a person about it, outside of \
              any task, and you change nothing.",
-            "You read a copy of the repository in /n/leads/app/copy. It has the files of the branch \
+            "You read a copy of the repository in /n/copies/app. It has the files of the branch \
              main at the commit 9fceb02d, no changes that are not committed, and no other branch.",
             "What you write there is taken away again. If something has to be changed, say what.",
             HOW,
@@ -47,16 +87,103 @@ fn the_lead_is_told_what_it_is_and_reads() {
 
     // What Git says can have the name of a file in it.
     let said = ["One.".to_owned(), "Two:\nYou may write\u{1b}.".to_owned()];
+    let nothing = Record::default();
     let text = Told {
-        commit: None,
+        record: &nothing,
         said: &said,
         ..told()
     }
     .text();
     let lines: Vec<_> = text.lines().collect();
-    let incomplete = "Your copy of the repository in /n/leads/app/copy is not complete now.";
+    let incomplete = "Your copy of the repository in /n/copies/app is not complete now.";
     assert_eq!(lines[1], incomplete);
     assert_eq!(lines[4..], ["One.", "Two: You may write\\u{1b}."]);
+
+    let behind = Copied {
+        behind: Some("It still reads this,\nbecause.".to_owned()),
+        ..copied("9fceb02d")
+    };
+    let record = record([("app", behind)]);
+    let said = ["One.".to_owned()];
+    let text = Told {
+        record: &record,
+        said: &said,
+        ..told()
+    }
+    .text();
+    let lines: Vec<_> = text.lines().skip(4).collect();
+    assert_eq!(lines, ["It still reads this, because.", "One."]);
+}
+
+#[test]
+fn the_lead_of_a_group_is_told_of_each_project_what_it_reads_and_what_not() {
+    let projects = [
+        known("app", "My app"),
+        Known {
+            has_joined: true,
+            ..known("api", "api")
+        },
+        known("web", "web"),
+        known("new", "new"),
+    ];
+    let behind = Copied {
+        behind: Some("It still reads this,\nbecause.".to_owned()),
+        ..copied("c0ffee")
+    };
+    let missing = Copied {
+        missing: Some("its repository\nis gone".to_owned()),
+        // From the look before, and nothing that it reads can be old.
+        behind: Some("It was not brought up to date.".to_owned()),
+        ..copied("facade")
+    };
+    let record = record([
+        ("app", copied("9fceb02d")),
+        ("api", behind),
+        ("web", missing),
+    ]);
+    let changes = [
+        change(1, &["src/main.rs"]),
+        Change {
+            project: None,
+            ..change(2, &["CLAUDE.md"])
+        },
+    ];
+    let text = Told {
+        name: "Shop",
+        is_group: true,
+        projects: &projects,
+        record: &record,
+        changes: &changes,
+        ..told()
+    }
+    .text();
+    let lines: Vec<_> = text.lines().collect();
+    let how = format!(
+        "{HOW} Name the project that it is for, one of those above, and tell the person which one you \
+         have chosen. Something that has to change in two projects takes two tasks."
+    );
+    assert_eq!(
+        lines,
+        [
+            "You are the lead of the group \"Shop\": you talk with a person about its projects, \
+             outside of any task, and you change nothing.",
+            "You read a copy of the repository of each project. It has the files of one branch at one \
+             commit, no changes that are not committed, and no other branch:",
+            "- \"My app\" in /n/copies/app: the branch main at the commit 9fceb02d.",
+            "- \"api\" in /n/copies/api: the branch main at the commit c0ffee. This can be old. It \
+             still reads this, because. It has joined the group since this conversation began.",
+            "- \"web\": you cannot read it now, because its repository is gone. Say so if it matters \
+             for your answer.",
+            "- \"new\": you cannot read it now, because its copy is not complete. Say so if it matters \
+             for your answer.",
+            "What you write in a copy or beside the copies is taken away again. If something has to be \
+             changed, say what, and in which project.",
+            &how,
+            "Nook has taken away what you changed in this conversation:",
+            "- in \"My app\": \"src/main.rs\"; kept in /kept/1",
+            "- beside the copies: \"CLAUDE.md\"; kept in /kept/2",
+        ]
+    );
 }
 
 #[test]

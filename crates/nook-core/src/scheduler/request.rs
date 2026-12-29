@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use super::Scheduler;
 use crate::Error;
 use crate::branch::{BranchName, known_names};
-use crate::config::load_project;
+use crate::config::{self, load_project};
 use crate::dependency::Blocker;
 use crate::event::{ByLead, TaskCreated};
 use crate::hold::{self, Hold};
@@ -16,6 +16,7 @@ use crate::prompt::ensure_fits;
 #[cfg(doc)]
 use crate::protocol::Request;
 use crate::queue::Priority;
+use crate::reach::Reach;
 use crate::store::EventStore;
 use crate::task::{Task, TaskId, TaskTitle};
 use crate::transition::Trigger;
@@ -200,7 +201,6 @@ impl Scheduler {
         if let Work::Conversation(prompt) = &work {
             agent.check_interactive(prompt.is_some())?;
         }
-        let agent = agent.name.clone();
         let branch = branch
             .map(|name| BranchName::parse(&registered.git_dir, &name))
             .transpose()?;
@@ -216,6 +216,7 @@ impl Scheduler {
         // The project may have been removed while the configuration was read. From
         // here on it cannot be.
         Registry::load(&self.0.nook)?.find_by_name(project)?;
+        let reach = self.reach_by(by_lead.as_deref(), project, agent)?;
         // No other task is created while `running` is locked, so none takes the name, and
         // the issue gets no second task.
         if let (Some(ByLabel { last_task, .. }), Some(issue)) = (by_label, &issue) {
@@ -257,22 +258,43 @@ impl Scheduler {
                     _ => format!("waiting {}", hold.unwrap_or(Hold::Others).why(&limits)),
                 };
                 let worktree = self.0.nook.task_worktree(project, &branch);
-                let created =
-                    TaskCreated::new(trigger, branch.as_str().to_owned(), worktree, reason)?;
                 let created = TaskCreated {
                     by_label: by_label.is_some(),
                     by_lead,
+                    reach,
                     priority,
-                    ..created
+                    ..TaskCreated::new(trigger, branch.as_str().to_owned(), worktree, reason)?
                 };
                 let created = created
-                    .with_agent(agent)
+                    .with_agent(agent.name.clone())
                     .with_issue(issue)
                     .with_title(title);
                 Ok(TaskCreated { prompt, ..created })
             },
         )?;
         Ok(self.start_requested(running, &mut store, project, (&read, &short), task))
+    }
+
+    /// What `agent` reads in a task that `by_lead` makes in `project`, if that is more than its own
+    /// project and it can be given that. Groups change only while `running` is locked, so the caller
+    /// has locked that.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the project is not one of that lead anymore.
+    fn reach_by(
+        &self,
+        by_lead: Option<&ByLead>,
+        project: &ProjectName,
+        agent: &config::Agent,
+    ) -> Result<Option<Reach>, Error> {
+        let Some(by_lead) = by_lead else {
+            return Ok(None);
+        };
+        let reach = by_lead
+            .lead
+            .reach(&Registry::load(&self.0.nook)?, project)?;
+        Ok(reach.filter(|reach| reach.check(project, agent).is_ok()))
     }
 
     /// The name for the branch of the new task `id` if the user gave none: after its `issue`,

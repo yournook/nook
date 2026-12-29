@@ -121,9 +121,7 @@ impl Unsaid {
             }
             self.others.retain(|group| group.is_open() && !is_over);
         }
-        if looks > 0 {
-            tracing::info!(looks, "looked again at what an earlier daemon left");
-        }
+        tracing::info!(looks, "looked again at what an earlier daemon left");
     }
 }
 

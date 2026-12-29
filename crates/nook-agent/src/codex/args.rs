@@ -2,13 +2,15 @@
 
 use std::collections::BTreeMap;
 use std::ffi::{OsStr, OsString};
-use std::path::PathBuf;
+use std::fs;
+use std::io::ErrorKind;
+use std::path::{Path, PathBuf};
 
 use crate::options::{WithValue, take};
 use crate::{Arg, StartContext};
 
 /// Overrides a key of the configuration for one run.
-const CONFIG: WithValue = WithValue {
+pub(super) const CONFIG: WithValue = WithValue {
     short: Some("-c"),
     long: "--config",
 };
@@ -23,7 +25,7 @@ const EXEC: &str = "exec";
 
 /// Without it, the interactive program talks to a server in the background, and nobody knows
 /// whether the hooks of this run get there.
-const NO_DAEMON: &str = "--no-daemon";
+pub(super) const NO_DAEMON: &str = "--no-daemon";
 
 /// The arguments for `key=value`, where `value` is TOML.
 pub(super) fn config(key: &str, value: &str) -> [String; 2] {
@@ -74,6 +76,18 @@ pub(super) fn absolute_home(context: &StartContext<'_>) -> Option<PathBuf> {
     };
     // A relative one counts from where Codex runs.
     Some(context.worktree.join(home))
+}
+
+/// The settings in the file at `path`, or `None` if it is not there.
+pub(super) fn read_settings(path: &Path) -> Result<Option<toml::Table>, String> {
+    let shown = path.display();
+    let text = match fs::read_to_string(path) {
+        Ok(text) => text,
+        Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
+        Err(error) => return Err(format!("could not read its settings {shown}: {error}")),
+    };
+    let settings = text.parse().map(Some);
+    settings.map_err(|error| format!("the settings {shown} are not TOML: {error}"))
 }
 
 #[cfg(test)]

@@ -7,7 +7,7 @@ use std::pin::pin;
 use nook_test_support::TestRepo;
 use tokio::time::timeout;
 
-use super::super::fixture::{Run, Talks, lead_of_app, project};
+use super::super::fixture::{CODEX, Run, Talks, lead_of_app, project};
 use super::*;
 use crate::lead::protocol::LeadState;
 use crate::protocol::Response;
@@ -33,7 +33,10 @@ impl Talks {
     }
 
     /// The whole log of the `conversation`.
-    async fn log(&self, conversation: Option<u32>) -> Result<String, String> {
+    pub(in crate::scheduler::lead) async fn log(
+        &self,
+        conversation: Option<u32>,
+    ) -> Result<String, String> {
         let scheduler = &self.app.scheduler;
         let reads = scheduler.read_lead_log(self.lead.clone(), conversation);
         let mut text = reads.await.map_err(|error| describe(&error))?;
@@ -139,6 +142,34 @@ async fn all_projects_are_listed_also_with_one_that_cannot_be_read() {
         error.contains("which says what Nook has to know"),
         "{error}"
     );
+}
+
+/// Nook has begun a new conversation for another agent by then, which has not started.
+#[tokio::test]
+async fn after_a_start_that_failed_everybody_finds_the_conversation_before_it() {
+    let it = Talks::new();
+    let (_, run) = it.start_heard().await;
+    it.prints(&run, "the-first-one").await;
+    it.has_a_turn(&run).await;
+    run.begins("exit");
+    it.until_over().await;
+    fs::write(it.copy().join("new"), "x\n").unwrap();
+    it.app.repo.write_nook_toml(CODEX).commit("another agent");
+    it.has_version("codex-cli 0.179.0");
+    it.try_start().await.unwrap_err();
+
+    let status = it.status().await;
+    let lead = status.lead.unwrap();
+    assert_eq!((&*lead.agent, lead.conversation), ("claude", 1));
+    // Neither why another one began nor where the changes of this one are is news anymore.
+    assert_eq!(lead.said, [""; 0]);
+    assert_eq!(lead.changes[0].paths, ["new"]);
+    assert_eq!(status.cleared, [0; 0]);
+    assert!(!it.app.nook.lead_conversation(&it.lead, 2).exists());
+    // Something of it can be left, such as a change.
+    fs::create_dir_all(it.app.nook.lead_conversation(&it.lead, 2)).unwrap();
+    assert!(it.log(None).await.unwrap().contains("the-first-one"));
+    assert_eq!(it.clear().await.unwrap().conversation, 1);
 }
 
 /// An update of a large copy takes long, and the end of a program can too.

@@ -10,7 +10,8 @@ use serde_json::{Map, Value, json};
 
 use super::{ClaudeCode, lead, reads, resume, sandbox};
 use crate::operation::{
-    end_hook_command, hook_command, path_in, prompt_hook_command, tell_by_code, text_of, unknown,
+    MARGIN, PROMPT_LIMIT, end_hook_command, hook_command, path_in, prompt_hook_command,
+    tell_by_code, tell_with_message, text_of, unknown,
 };
 use crate::options::{WithValue, take};
 use crate::sandbox::check_programs;
@@ -26,7 +27,7 @@ pub(super) const HOOK: Hook = Hook {
     tell: tell_by_code,
     is_often_silent: false,
     send_back: Some(send_back),
-    tell_more: Some(tell_more),
+    tell_more: Some(tell_with_message),
 };
 
 const SETTINGS: WithValue = WithValue {
@@ -42,17 +43,6 @@ const SERVERS: &str = "servers.json";
 
 /// How many seconds Claude Code waits for `nook hook`, which gives up earlier by itself.
 const TIMEOUT: u32 = 10;
-
-/// How many seconds longer it waits than a `nook hook` that has a limit of its own.
-const MARGIN: u64 = 5;
-
-/// How long Nook takes at most to answer a lead that got a message. It can bring the copy up to
-/// date meanwhile.
-const PROMPT_LIMIT: Duration = Duration::from_secs(60);
-
-/// What a lead gets with a message if there was no answer.
-const NOT_TOLD: &str = "Nook did not answer, so the copy of the repository that you read may be \
-                        old. Tell the person.";
 
 /// How many bytes of its last message Nook gets. That is far more than Nook looks at, and still
 /// fits into one request if each of them has to be escaped.
@@ -168,7 +158,7 @@ fn add_hooks(settings: &mut Map<String, Value>, context: &StartContext<'_>) -> R
         asks.push(("Stop", limited(command, limit)));
     }
     if context.is_lead {
-        let command = prompt_hook_command(nook, &ClaudeCode, PROMPT_LIMIT, NOT_TOLD)?;
+        let command = prompt_hook_command(nook, &ClaudeCode)?;
         asks.push(("UserPromptSubmit", limited(command, PROMPT_LIMIT)));
     }
     let hooks = settings.entry("hooks").or_insert_with(|| json!({}));
@@ -321,15 +311,6 @@ fn send_back(refusal: &Refusal) -> Told {
     let reason = format!("{}\n\n{}", refusal.reason.trim_end(), refusal.instead);
     Told {
         stdout: json!({ "decision": "block", "reason": reason }).to_string(),
-        ..Told::default()
-    }
-}
-
-/// Claude Code reads `text` together with the message.
-fn tell_more(text: &str) -> Told {
-    let more = json!({ "hookEventName": "UserPromptSubmit", "additionalContext": text });
-    Told {
-        stdout: json!({ "hookSpecificOutput": more }).to_string(),
         ..Told::default()
     }
 }

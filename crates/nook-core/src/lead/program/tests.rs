@@ -348,6 +348,121 @@ fn it_is_silent_if_it_got_a_message_and_its_hook_never_said_anything() {
     assert!(!it.program.is_silent());
 }
 
+/// Codex runs only those hooks that the person trusts, and that can be all but the one for messages.
+#[test]
+fn it_hears_no_messages_if_something_came_that_needs_one_before_any() {
+    let hears = |it: &Played, said: &[Said]| {
+        for said in said {
+            it.hears(said.clone()).unwrap();
+        }
+        (it.program.hears_messages(), it.program.is_silent())
+    };
+    let reads = || asks(runs("ls"));
+    for (said, does_hear, is_silent) in [
+        (vec![], false, false),
+        // None of them needs a message.
+        (vec![Said::Started], false, false),
+        (vec![Said::Started, NOTICE, Said::Interrupted], false, false),
+        (vec![Said::Started, reads()], false, true),
+        (vec![ENDS], false, true),
+        (vec![reads(), Said::Started, ENDS], false, true),
+        (vec![reads(), Said::Prompted], true, false),
+        // Such as a job that ends later.
+        (vec![Said::Prompted, ENDS, reads()], true, false),
+    ] {
+        let doubted = Played::doubted("Trust them.");
+        assert_eq!(hears(&doubted, &said), (does_hear, is_silent), "{said:?}");
+        // Without a doubt, a job can have begun that turn.
+        let expected = (!said.is_empty(), false);
+        assert_eq!(hears(&Played::new("secret"), &said), expected, "{said:?}");
+    }
+}
+
+/// Nobody knows then what its hook does not tell of, until it tells of a message.
+#[test]
+fn a_program_whose_hooks_are_in_doubt_is_looked_at_as_if_they_were_off() {
+    let it = Played::doubted("Trust them.");
+    let kept = || {
+        let mut talk = Talk {
+            may_miss: true,
+            ..Talk::new(1)
+        };
+        it.program.note(&mut talk);
+        talk.may_miss
+    };
+    it.hears(Said::Started).unwrap();
+    assert_eq!(it.program.doubt(), Some("Trust them."));
+    assert!(!it.program.hears_messages() && kept());
+    assert!(!it.program.is_silent(), "it got no message yet");
+    // It has answered without a tool.
+    let watch = &it.terminal.watch;
+    watch.in_session(|session, now| session.typed(b"hello\r", now));
+    assert!(it.program.is_silent());
+
+    // It uses one, and no hook says that the turn is over.
+    it.hears(asks(runs("ls"))).unwrap();
+    assert_eq!(it.program.in_turn(), InTurn::Yes);
+    it.rests();
+    assert_eq!(it.program.in_turn(), InTurn::No);
+    assert!(it.program.is_silent());
+
+    it.hears(Said::Prompted).unwrap();
+    assert!(it.program.doubt().is_some(), "it may still miss the end");
+    assert!(!it.program.hears_ends());
+    assert!(it.program.hears_messages() && !it.program.is_silent() && !kept());
+    it.rests();
+    assert_eq!(it.program.in_turn(), InTurn::Yes);
+
+    it.hears(ENDS).unwrap();
+    assert!(it.program.hears_ends());
+    assert!(
+        Played::new("secret").program.hears_ends(),
+        "without a doubt"
+    );
+}
+
+/// The copy is brought up to date for it then.
+#[test]
+fn the_first_message_that_a_doubted_hook_tells_of_comes_to_a_program_that_did_not_work() {
+    let sends = |before: &[Said]| {
+        let it = Played::doubted("Trust them.");
+        for said in before {
+            it.hears(said.clone()).unwrap();
+        }
+        let watch = &it.terminal.watch;
+        watch.in_session(|session, now| session.typed(b"hello\r", now));
+        it.hears(Said::Prompted).unwrap().worked
+    };
+    assert!(!sends(&[Said::Started]));
+    assert!(!sends(&[]));
+    // It is in a turn whose message its hook has missed.
+    assert!(sends(&[Said::Started, asks(runs("ls"))]));
+}
+
+/// Codex can run each of them without the others, and what is missing then is in the doubt.
+#[test]
+fn a_doubt_is_over_once_the_hook_has_told_of_a_message_an_operation_and_an_end() {
+    let it = Played::doubted("Trust them.");
+    assert!(it.program.may_miss() && !it.program.has_begun());
+    it.hears(ENDS).unwrap();
+    assert!(it.program.doubt().is_some() && it.program.may_miss());
+    assert!(it.program.has_begun());
+    it.hears(Said::Prompted).unwrap();
+    assert!(!it.program.may_miss());
+
+    let all = [Said::Prompted, asks(runs("ls")), ENDS];
+    for missing in 0..all.len() {
+        let it = Played::doubted("Trust them.");
+        for (_, said) in all.iter().enumerate().filter(|(at, _)| *at != missing) {
+            it.hears(said.clone()).unwrap();
+        }
+        assert!(it.program.doubt().is_some(), "{:?}", all[missing]);
+        it.hears(all[missing].clone()).unwrap();
+        assert_eq!(it.program.doubt(), None);
+    }
+    assert!(!Played::new("secret").program.may_miss());
+}
+
 #[test]
 fn what_its_hook_says_of_the_conversation_is_kept() {
     let said = |session: Option<&str>, transcript: Option<&str>| Message {

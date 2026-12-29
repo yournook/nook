@@ -52,7 +52,7 @@ interactive_args = ["--sandbox", "workspace-write", "--", "{prompt}"]
 2. Add all of its lines to the end of `~/.codex/config.toml`, or of the `config.toml` in your `CODEX_HOME`.
 3. Look at what the agent did, and approve or reject the task.
 
-This holds for every project. If the path of the program `nook` changes, Codex skips the hooks again, and the next task says so with new lines. Replace the old ones. Always add both entries: with the one for `session_start` alone, Codex tells Nook that it has started but asks nothing, and no signal says so.
+This holds for every project. If the path of the program `nook` changes, Codex skips the hooks again, and the next task says so with new lines. Replace the old ones. Always add both entries: with the one for `session_start` alone, Codex tells Nook that it has started but asks nothing, and no signal says so. If Codex is also [the lead](../lead.md#a-lead-with-codex), that needs three more, which are in a `trust.toml` of its own. The two here are the same in both, so have each name only once.
 
 What differs from Claude Code:
 

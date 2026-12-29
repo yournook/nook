@@ -53,6 +53,7 @@ use crate::project::Registry;
 use crate::resume::Conversation;
 
 pub use list::{AccountList, AccountReport, Override, Script};
+pub(crate) use program::check_lead;
 
 /// The name of the account whose login the agent finds by itself.
 pub const DEFAULT: &str = "default";

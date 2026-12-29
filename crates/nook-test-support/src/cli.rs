@@ -155,6 +155,18 @@ impl FakeCli {
         fs::write(self.dir.join("says"), said).expect("the file should be written");
     }
 
+    /// Makes every later run talk with the person on its terminal, one line for each message. It says
+    /// at which commit Nook says its copy is, does what follows `run `, asks the MCP server in its
+    /// arguments for a task with the title after `task `, and prints `answer to <the message>`. Only
+    /// [`Cli::Codex`] can do so.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the file cannot be written.
+    pub fn will_talk(&self) {
+        fs::write(self.dir.join("talks"), "").expect("the file should be written");
+    }
+
     /// Makes the first of `messages` the last message of every later run when it is about to end for
     /// the first time, the next one after it was sent back, and so on. Its `Stop` hook gets each,
     /// and it prints the one with which it ends. `None` is a message that the hook does not get and

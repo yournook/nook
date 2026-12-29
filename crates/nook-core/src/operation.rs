@@ -35,7 +35,8 @@ use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use nook_agent::Printed;
 pub use nook_agent::{
-    ADD_TASK, Answer, Hook, LEAD_TOOLS, Message, Operation, OperationEnd, Refusal, Said, Told,
+    ADD_TASK, Answer, DIR, Hook, LEAD_TOOLS, Message, Operation, OperationEnd, Refusal, SECRET,
+    Said, Told,
 };
 use tokio::sync::{mpsc, oneshot};
 
@@ -50,13 +51,6 @@ use crate::store::{EventStore, Stores};
 use crate::task::{Task, TaskId};
 pub(crate) use guard::{FileId, Guard, add_rules, file_id};
 use log::{Line, LoggedOperation, OperationLog};
-
-/// The variable with the secret of the run.
-pub const SECRET: &str = "NOOK_HOOK_SECRET";
-
-/// The variable with the data directory of the daemon to ask. The `[env]` of a project can
-/// change `HOME`, so `nook hook` must not look there.
-pub const DIR: &str = "NOOK_HOOK_DIR";
 
 /// The longest ID of a conversation. Those of the agents have about 30 bytes.
 const ID_LIMIT: usize = 128;

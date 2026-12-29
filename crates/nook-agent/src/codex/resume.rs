@@ -27,7 +27,7 @@ const OWN: [&str; 5] = ["resume", "fork", "review", "--last", "--ephemeral"];
 const NO_SANDBOX: [&str; 2] = ["--dangerously-bypass-approvals-and-sandbox", "--yolo"];
 
 /// What stands for the prompt in the arguments of the user.
-const PROMPT: &str = "{prompt}";
+pub(super) const PROMPT: &str = "{prompt}";
 
 /// In how many of the newest directories a new record is looked for. Each has the records of one
 /// day, and midnight can pass while Codex starts.

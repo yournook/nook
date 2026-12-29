@@ -329,6 +329,12 @@ fn a_mistake_in_the_line_for_the_terminal_ui_alone_leaves_what_it_had() {
         let said = settings.change(&text(other), old(&[]));
         assert_eq!(said.took, [(Sound, false)], "{mistake}");
     }
+    // A mistake in a table for both is about no line for the terminal UI alone.
+    for mistake in ["[screen]\nmotoin = false\n", "[clipboard]\ncopy = 0\n"] {
+        let mut settings = begin(own);
+        let said = settings.change(&text(&[common, mistake].concat()), old(&[]));
+        assert_eq!(said.took, [(Sound, true)], "{mistake}");
+    }
     // One for the GUI holds nothing here.
     let mut settings = begin(own);
     let said = settings.change(&text("[gui.notify]\nsuond = false\n"), old(&[]));

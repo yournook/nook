@@ -61,6 +61,10 @@ impl App {
     /// What `event` begins here, if another key has to follow it. `leaves` is whether the question
     /// to leave was there.
     pub(crate) fn begins(&self, event: KeyEvent, leaves: bool) -> Option<FirstKey> {
+        if self.types_to_the_lead() {
+            // Only a click on a button for a key of the lead comes here then.
+            return None;
+        }
         let (key, screen) = (named(event)?, self.screen()?);
         let asks = screen == Screen::Board && self.action_of(event) == Some(KeyAction::Talk);
         let is_first = asks || !self.after(screen, key).is_empty();

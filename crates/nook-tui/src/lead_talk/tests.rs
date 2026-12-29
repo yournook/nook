@@ -1013,6 +1013,53 @@ fn a_ctrl_key_that_was_meant_for_the_lead_does_nothing_once_it_is_gone() {
     );
 }
 
+/// `docs/terminal-ui/keys.md#two-keys-one-after-the-other`
+#[test]
+fn the_first_of_two_keys_that_was_meant_for_the_lead_waits_for_no_second_one() {
+    let two = "[keys.lead]\nback = \"ctrl+x q\"\n[keys.board]\napprove = \"ctrl+x a\"\n";
+    let file = Look::Text(two.to_owned());
+    let key = KeyEvent::new(KeyCode::Char('x'), KeyModifiers::CONTROL);
+    let mut starts = shop_board(Scheme::Plain, SIZE);
+    starts.open_lead(of_group("shop"));
+    let mut ends = talking();
+    tell_lead(&mut ends, ended());
+    for (mut app, why) in [
+        (
+            starts,
+            "The lead is not there yet, so it did not get this. esc goes back.",
+        ),
+        (ends, "The lead is gone, so it did not get this."),
+    ] {
+        app.settings_changed(&file, Ok([].into()));
+        app.event(Event::Key(key));
+        assert_eq!(said(&app), why);
+        press(&mut app, KeyCode::Char('q'));
+        assert!(app.lead.is_some(), "{why}");
+    }
+}
+
+/// The button is one for what the person types.
+#[test]
+fn a_click_on_enter_sends_what_was_typed_also_if_two_keys_begin_with_it() {
+    let mut app = talking();
+    let file = Look::Text("[keys.lead]\nother_part = \"enter x\"\n".to_owned());
+    app.settings_changed(&file, Ok([].into()));
+    type_keys(&mut app, "check");
+    typed(&mut app);
+    shown(&mut app);
+    let does = Does::Key(KeyCode::Enter.into());
+    let mut places = app.hits.places.iter().rev();
+    let (area, _) = *places.find(|(_, it)| *it == does).unwrap();
+    mouse(
+        &mut app,
+        MouseEventKind::Down(MouseButton::Left),
+        (area.x, area.y),
+    );
+    assert_eq!(typed(&mut app), b"\r");
+    type_keys(&mut app, "x");
+    assert_eq!(typed(&mut app), b"x");
+}
+
 #[test]
 fn what_is_typed_on_after_the_lead_is_gone_does_nothing() {
     let gone = "The lead is gone, so it did not get this.";

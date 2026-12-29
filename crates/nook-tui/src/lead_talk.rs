@@ -707,7 +707,8 @@ impl App {
             Event::Key(key) => {
                 key.code != KeyCode::Esc
                     && (!key.modifiers.contains(KeyModifiers::CONTROL)
-                        || self.action_of(*key).is_some())
+                        || self.action_of(*key).is_some()
+                        || self.begins(*key, false).is_some())
             }
             _ => false,
         };

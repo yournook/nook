@@ -186,6 +186,8 @@ struct Written {
     problems: Vec<Problem>,
     /// Whether a problem can be about a [`Setting`]. The keys have tables of their own.
     has_mistake: bool,
+    /// Whether one of them can be about a line for only the terminal UI.
+    has_own_mistake: bool,
     keys: Keys,
 }
 
@@ -242,6 +244,7 @@ impl Reader<'_> {
     /// Notes what is wrong at `at` in a table for `of`.
     fn wrong(&mut self, of: Of, at: usize, what: String) {
         self.written.has_mistake |= of != Of::Gui;
+        self.written.has_own_mistake |= of == Of::Tui;
         self.problems.push((at, what));
     }
 
@@ -272,6 +275,8 @@ impl Reader<'_> {
             return self.keys.add(of, full, at, value);
         }
         let Some(table) = TABLES.into_iter().find(|table| *table == name) else {
+            // The name can be a wrong `tui`.
+            self.written.has_own_mistake |= of == Of::Both;
             return self.wrong(of, at, format!("{full}: {}", unknown(known)));
         };
         if of == Of::Both {
@@ -483,7 +488,7 @@ impl InUse {
         for (setting, used) in Setting::ALL.into_iter().zip(&mut self.used) {
             let own = written.own.get(&setting);
             // Its line for only the terminal UI may be the one with the mistake.
-            let stays = own.is_none() && written.has_mistake && self.own.contains(&setting);
+            let stays = own.is_none() && written.has_own_mistake && self.own.contains(&setting);
             let now = if stays {
                 *used
             } else if let Some(choice) = own.or_else(|| written.chosen.get(&setting)) {

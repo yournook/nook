@@ -17,6 +17,7 @@ use super::*;
 use crate::event::ProcessGroupStarted;
 use crate::lead::decide::InTurn;
 use crate::left::group;
+use crate::logging::logged;
 use crate::operation::Said;
 use crate::project::{Registration, register, unregister};
 use crate::recovery::boot_id;
@@ -656,4 +657,13 @@ async fn a_removal_goes_on_without_the_client_that_asked_for_it() {
         !it.is_registered() && it.is_cleared()
     })
     .await;
+}
+
+/// Nobody waits for that look, so nothing else says that it failed.
+#[test]
+fn the_log_names_the_lead_that_nobody_could_look_after() {
+    let error = Error::other("the disk is full");
+    let ((), log) = logged(|| not_looked_after(&lead_of_app(), &error));
+    assert!(log.contains("lead=project app"), "{log}");
+    assert!(log.contains("the disk is full"), "{log}");
 }

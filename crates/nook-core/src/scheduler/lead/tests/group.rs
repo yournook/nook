@@ -663,6 +663,25 @@ async fn a_project_that_leaves_ends_the_conversation_and_its_changes_are_kept() 
     }
 }
 
+#[tokio::test]
+async fn what_the_lead_changed_in_the_copy_of_a_project_that_is_nowhere_anymore_is_named() {
+    let (it, _api, run) = shop().await;
+    it.exits(&run).await;
+    let mine = it.copy_of("api").join("mine");
+    fs::write(&mine, "mine\n").unwrap();
+    unregister(&it.app.nook, &project("api")).unwrap();
+    let (lead, mut record) = (it.lead.clone(), it.record());
+    let looks = it.app.scheduler.blocking(move |this| {
+        let settled = this.look_at(&lead, &mut record, 1, &project("api"), &[]);
+        settled.unwrap()
+    });
+    let settled = looks.await;
+    assert_eq!(settled.caught.len(), 1, "{settled:?}");
+    // It is empty then, and nobody can make it again.
+    assert_eq!(settled.commit, None);
+    assert!(!mine.exists());
+}
+
 /// Nothing is left of it that the lead could read, only something of Nook's that cannot be deleted.
 #[tokio::test]
 async fn a_project_that_has_left_and_had_no_copy_keeps_the_lead_from_no_other_one() {
@@ -682,19 +701,26 @@ async fn a_project_that_has_left_and_had_no_copy_keeps_the_lead_from_no_other_on
 /// Else the lead could still read it.
 #[tokio::test]
 async fn a_lead_does_not_start_beside_the_copy_of_a_project_that_has_left() {
-    let (it, _api) = Talks::shop();
-    let (_, run) = it.start().await;
-    it.exits(&run).await;
-    let git = it.app.nook.lead_git(&it.lead, &project("api"));
-    fs::remove_dir_all(&git).unwrap();
-    fs::write(&git, "").unwrap();
-    it.leaves("api").await;
-    let error = it.try_start().await.unwrap_err();
-    assert!(error.contains(git.to_str().unwrap()), "{error}");
-    fs::remove_file(&git).unwrap();
-    let (lead, _run) = it.start().await;
-    assert_eq!(labels(&lead), ["app"]);
-    assert!(!it.copy_of("api").exists());
+    for is_cleared in [false, true] {
+        let (it, _api) = Talks::shop();
+        let (_, run) = it.start().await;
+        it.exits(&run).await;
+        if is_cleared {
+            // No conversation knows the project then, but its copy is still there.
+            it.app.scheduler.clear_lead(it.lead.clone()).await.unwrap();
+        }
+        assert!(it.copy_of("api").exists());
+        let git = it.app.nook.lead_git(&it.lead, &project("api"));
+        fs::remove_dir_all(&git).unwrap();
+        fs::write(&git, "").unwrap();
+        it.leaves("api").await;
+        let error = it.try_start().await.unwrap_err();
+        assert!(error.contains(git.to_str().unwrap()), "{error}");
+        fs::remove_file(&git).unwrap();
+        let (lead, _run) = it.start().await;
+        assert_eq!(labels(&lead), ["app"]);
+        assert!(!it.copy_of("api").exists());
+    }
 }
 
 /// The start reads the group before its project leaves, and is done after that.

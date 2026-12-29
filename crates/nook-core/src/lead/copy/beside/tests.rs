@@ -187,8 +187,10 @@ fn the_change_of_a_copy_that_is_not_finished_keeps_its_number() {
     // What is there of it by then is finished with the copy, and not here.
     let dir = it.nook.lead_changes(&it.lead, 1).join("1");
     fs::create_dir_all(dir.join("files")).unwrap();
+    fs::write(dir.join("files/readme"), "two\n").unwrap();
     assert_eq!(it.take().unwrap(), None);
     assert!(!dir.join("change.json").exists());
+    assert_eq!(read(dir.join("files/readme")), "two\n");
 }
 
 /// Such as one that a `docker` command has made. Else the lead could never start again.

@@ -1267,6 +1267,7 @@ impl App {
                 self.changes_answered(talk, Ok((computation, changes)));
             }
             (Then::Changes { talk }, Err(error)) => self.changes_answered(talk, Err(error)),
+            (Then::Kept { number }, got) => self.kept_answered(number, got),
             (Then::Lead(about), got) => self.lead_answered(about, got),
             (Then::Sync(about), got) => self.sync_answered(about, got),
             (Then::Tried, Ok(got)) if got.is_done() => {}

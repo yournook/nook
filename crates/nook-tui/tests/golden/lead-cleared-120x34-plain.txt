@@ -4,7 +4,7 @@
     ┃ reads app, api                                            changes nothing itself · makes a task when you ask ┃──
   1 ┃                                                                                                      cleared ┃ ─╮
     ┃ Conversation 1 is cleared.                                                                                   ┃… │
-    ┃ In any directory, `nook lead --group shop log 1` prints what was on its screen.                              ┃  │
+    ┃ On the board of shop, v lists it and enter opens it.                                                         ┃  │
 ▌   ┃ i begins a new one.                                                                                          ┃──╯
 ▌   ┃                                                                                                              ┃
     ┃ A hook of the project is not trusted, so it did not run.                                                     ┃ ─╮

@@ -5,10 +5,11 @@ use std::time::{Duration, Instant};
 use nook_core::init::{Draft, NookToml, Preset};
 use nook_core::paths::NookDir;
 use nook_core::protocol::{
-    AddedProject, ArrangedProject, ChangedGroup, ErrorCode, HowAdded, ListedProject, Place,
-    ProjectGroup, ProjectList, ProposedFile, Request, Response, ToGroup,
+    AddedProject, ArrangedProject, ChangedGroup, ErrorCode, HowAdded, LeadKey, ListedProject,
+    Place, ProjectGroup, ProjectList, ProposedFile, Request, Response, ToGroup,
 };
 use nook_core::stop::{Stop, StoppedBy};
+use nook_core::task_text::TextPiece;
 use nook_test_support::TempHome;
 
 use super::{Ask, File, Got, Then, Want, Work, open, serve};
@@ -281,4 +282,51 @@ fn only_the_address_of_a_page_is_opened() {
         let error = open(url).unwrap_err();
         assert_eq!(error, format!("This is not the address of a page: {url}"));
     }
+}
+
+#[test]
+fn a_conversation_is_read_to_its_end() {
+    let lead = || LeadKey::Project(name("shop"));
+    let piece = TextPiece {
+        restarts: false,
+        bytes: b"What was said".to_vec(),
+        is_last: true,
+    };
+    let want = || Want::LeadLog(lead(), 3);
+    let first = piece.clone();
+    let (got, asked) = get(want(), move |_| Response::TaskText(first.clone()));
+    assert!(
+        matches!(&got, Ok(Got::Recorded(log)) if log == b"What was said"),
+        "{got:?}"
+    );
+    let [
+        Request::ReadLeadLog {
+            lead: of,
+            conversation,
+        },
+    ] = &asked[..]
+    else {
+        panic!("{asked:?}");
+    };
+    assert_eq!((of, conversation), (&lead(), &Some(3)));
+
+    // The thread that asks makes the text of it.
+    let answers = piece.clone();
+    let daemon = FakeDaemon::start(move |_| Some(Response::TaskText(answers.clone())));
+    let (ask, asks) = mpsc::channel();
+    let (sender, told) = mpsc::channel();
+    let access = daemon.access.clone();
+    thread::spawn(move || serve(&access, &asks, &sender));
+    let then = Then::Kept { number: 1 };
+    ask.send(Ask { want: want(), then }).unwrap();
+    let Message::Answer(answer) = told.recv().unwrap() else {
+        panic!("another message");
+    };
+    assert!(matches!(answer.got, Ok(Got::LeadLog(Ok(_)))));
+
+    let why = "there is no log of the conversation 3";
+    let (got, _) = get(want(), move |_| {
+        Response::error(ErrorCode::RequestFailed, why)
+    });
+    assert!(got.unwrap_err().contains(why));
 }

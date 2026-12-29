@@ -12,6 +12,7 @@ use crate::lead_notes::{lines, news};
 use crate::lead_talk::{LeadTalk, Over, Phase};
 use crate::parts::{Button, columns, control};
 use crate::select::{Place, Selection};
+use crate::talk_to::entry_of;
 use crate::talk_view::{Drawn, draw_screen};
 use crate::text::{fit, width};
 use crate::theme::Hue;
@@ -31,9 +32,10 @@ pub(crate) fn mark(state: LeadState) -> (&'static str, Hue) {
 pub(crate) fn draw(app: &mut App, outer: &mut Ui<'_>, screen: Rect) -> Option<Drawn> {
     let state = app.state_of_lead(&app.lead.as_ref()?.of);
     let link = app.spaces.shown().link.clone();
+    let has_board = app.spaces.has(&entry_of(&app.lead.as_ref()?.of));
     let lead = app.lead.as_mut()?;
     let frame = frame_in(screen, app.layout, &link)?;
-    lead.write(lines(lead, &app.machine));
+    lead.write(lines(lead, &app.machine, has_board));
     let (kind, label) = (lead.of.kind(), one_line(&lead.label));
     // The mark, the line of the frame, the help, and the cross keep their places.
     let title = format!("◆  the lead of the {kind} {label}");

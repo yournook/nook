@@ -9,6 +9,7 @@ use tokio::time::timeout;
 
 use super::super::fixture::{CODEX, Run, Talks, lead_of_app, project};
 use super::*;
+use crate::event::to_millis;
 use crate::lead::protocol::LeadState;
 use crate::protocol::Response;
 use crate::reach::Reached;
@@ -132,6 +133,7 @@ async fn all_projects_are_listed_also_with_one_that_cannot_be_read() {
         state: Some(LeadState::Waiting),
         lead: None,
         cleared: Vec::new(),
+        ends: Vec::new(),
         error: None,
     };
     assert_eq!(nobody, none);
@@ -222,6 +224,13 @@ async fn a_cleared_conversation_ends_the_program_and_can_be_read_again() {
     assert_eq!(cleared.said, [""; 0]);
     let status = it.status().await;
     assert_eq!(status.cleared, [1]);
+    let [end] = &status.ends[..] else {
+        panic!("one has ended: {status:?}");
+    };
+    assert_eq!(
+        (end.conversation, to_millis(end.ended_at)),
+        (1, it.record().ended[&1])
+    );
     assert_eq!(
         (status.state, status.lead),
         (Some(LeadState::Waiting), None)
@@ -375,4 +384,30 @@ async fn a_conversation_is_cleared_also_if_the_client_is_gone() {
         }
     }
     until("it is cleared", || it.record().talk.is_none()).await;
+}
+
+#[tokio::test]
+async fn an_end_that_was_not_recorded_is_that_of_the_log_and_one_without_a_log_is_not_known() {
+    let it = Talks::new();
+    for _ in 0..2 {
+        it.start_heard().await;
+        it.clear().await.unwrap();
+    }
+    let mut record = it.record();
+    record.ended.clear();
+    record.write(&it.app.nook.lead_record(&it.lead)).unwrap();
+    let log = |number| task_log::agent_stdout(&it.app.nook.lead_conversation(&it.lead, number));
+    let at = from_millis(1_700_000_000_000);
+    let file = fs::File::options().write(true).open(log(1)).unwrap();
+    file.set_modified(at).unwrap();
+    fs::remove_file(log(2)).unwrap();
+
+    let status = it.status().await;
+
+    assert_eq!(status.cleared, [1, 2]);
+    let end = LeadEnd {
+        conversation: 1,
+        ended_at: at,
+    };
+    assert_eq!(status.ends, [end]);
 }

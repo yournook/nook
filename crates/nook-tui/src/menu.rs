@@ -283,6 +283,12 @@ impl App {
                 });
             }
         }
+        if let Some(talk) = self.chosen_talk() {
+            all.push(Section {
+                title: format!("conversation {}", talk.number),
+                entries: vec![does("enter", KeyCode::Enter, "read it")],
+            });
+        }
         for (title, entries) in [("move", self.moves_here()), ("go", self.ways())] {
             if !entries.is_empty() {
                 let title = title.to_owned();
@@ -349,7 +355,7 @@ impl App {
         }
         match &self.details {
             Some(details) => moves_of(details),
-            None if self.chosen().is_none() => Vec::new(),
+            None if self.chosen().is_none() && self.chosen_talk().is_none() => Vec::new(),
             None if self.closed.is_some() => vec![
                 moves("j k", "task"),
                 moves("gg G", "first, last task"),

@@ -4,25 +4,54 @@ use nook_agent::Said;
 
 use super::super::fixture::{ENDS, Played};
 use super::*;
+use crate::project::ProjectName;
 
 /// The leads of the projects `one` and `two`, whose programs have these secrets.
 fn two_leads() -> (Leads, [Played; 2]) {
     let leads = Leads::default();
     let played = ["one", "two"].map(|name| {
         let played = Played::new(name);
-        let seat = leads.seat(&name.parse().unwrap());
+        let seat = leads.seat(&project(name));
         seat.set_program(Some(Arc::clone(&played.program)));
         played
     });
     (leads, played)
 }
 
+fn project(name: &str) -> LeadKey {
+    LeadKey::Project(name.parse().unwrap())
+}
+
+/// It can leave again while somebody ends the conversation because of the first time.
+#[test]
+fn a_project_that_leaves_after_the_look_is_not_forgotten() {
+    let [app, api] = ["app", "api"].map(|name| name.parse::<ProjectName>().unwrap());
+    let seat = Seat::default();
+    seat.lost([app.clone()]);
+    let seen = seat.gone();
+    seat.lost([api.clone(), app.clone()]);
+    seat.forget_gone(&seen);
+    assert_eq!(seat.gone(), [api, app]);
+}
+
+/// A project and a group can have the same name.
+#[test]
+fn a_project_and_a_group_never_share_a_seat() {
+    let (leads, [one, _two]) = two_leads();
+    let group = LeadKey::Group("one".parse::<ProjectName>().unwrap().into());
+    assert!(leads.seat(&group).program().is_none());
+    let program = leads.seat(&project("one")).program().unwrap();
+    assert!(Arc::ptr_eq(&program, &one.program));
+    let known = [project("one"), project("two"), group];
+    assert_eq!(leads.known(), known.into());
+}
+
 #[test]
 fn a_program_is_found_by_its_secret_until_it_is_over() {
     let (leads, [one, _two]) = two_leads();
-    let of = |secret| Some(leads.with_secret(secret)?.0.to_string());
-    assert_eq!(of("one").as_deref(), Some("one"));
-    assert_eq!(of("two").as_deref(), Some("two"));
+    let of = |secret| Some(leads.with_secret(secret)?.0);
+    assert_eq!(of("one"), Some(project("one")));
+    assert_eq!(of("two"), Some(project("two")));
     assert_eq!(of("three"), None);
     assert_eq!(of(""), None);
     let (_, seat, program) = leads.with_secret("one").unwrap();
@@ -50,7 +79,7 @@ async fn they_close_only_while_all_of_them_wait_and_nobody_is_at_work_for_one() 
     assert!(!one.program.is_ending(), "the other one works");
 
     two.hears(ENDS).unwrap();
-    let starts = leads.seat(&"three".parse().unwrap()).alone().await;
+    let starts = leads.seat(&project("three")).alone().await;
     assert!(!leads.close_unless_busy("Why."));
     assert!(!one.program.is_ending() && !two.program.is_ending());
     leads.run(ready(())).expect("they are not closed");

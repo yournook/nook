@@ -18,7 +18,7 @@ const DOCUMENT: &str = include_str!("../../../docs/status-json/lead.md");
 
 /// Runs the hooks that it is given, as Claude Code does. For each line that a person types, it says
 /// which commit Nook has told it, does what follows `run `, asks its MCP server for a task with the
-/// title after `task `, and answers.
+/// title after `task `, and answers. After `task for `, there is the name of the project first.
 const AGENT: &str = r#"use strict;
 use warnings;
 use IPC::Open2;
@@ -40,7 +40,7 @@ my $settings = read_json($option{'--settings'});
 
 my $calls = 0;
 sub add_task {
-    my ($title) = @_;
+    my ($title, %project) = @_;
     $calls++;
     my ($server) = values %{ read_json($option{'--mcp-config'})->{mcpServers} };
     my $pid = open2(my $from, my $to, $server->{command}, @{ $server->{args} });
@@ -54,7 +54,7 @@ sub add_task {
     $ask->('initialize', { protocolVersion => '2025-06-18' });
     my $answer = $ask->('tools/call', {
         name => $ask->('tools/list', {})->{tools}[0]{name},
-        arguments => { title => $title, prompt => 'Do it.' },
+        arguments => { title => $title, prompt => 'Do it.', %project },
         _meta => { 'claudecode/toolUseId' => "toolu_$calls" },
     });
     close $to;
@@ -90,12 +90,16 @@ while (my $line = <STDIN>) {
     chomp $line;
     my $answer = decode_json(hook('UserPromptSubmit', prompt => $line));
     my $told = $answer->{hookSpecificOutput}{additionalContext};
-    print "reads $1\n" if $told =~ /at the commit ([0-9a-f]{12})/;
+    print "reads $1\n" while $told =~ /at the commit ([0-9a-f]{12})/g;
     open my $file, '>>', $transcript or die "no transcript: $!";
     print $file "{\"type\":\"user\"}\n";
     close $file;
     system 'sh', '-c', $1 if $line =~ /^run (.*)/;
-    add_task($1) if $line =~ /^task (.*)/;
+    if ($line =~ /^task for (\S+) (.*)/) {
+        add_task($2, project => $1);
+    } elsif ($line =~ /^task (.*)/) {
+        add_task($1);
+    }
     hook('Stop', stop_hook_active => JSON::PP::false, last_assistant_message => 'done');
     print "answer to <$line>\n";
 }
@@ -158,8 +162,14 @@ impl Fixture {
     /// `nook lead`, once the terminal shows `text`.
     #[track_caller]
     fn talk(&self, text: &str) -> Terminal {
+        self.talk_with(&["lead"], text)
+    }
+
+    /// The same with these arguments of `nook`.
+    #[track_caller]
+    fn talk_with(&self, args: &[&str], text: &str) -> Terminal {
         let options = TerminalOptions::default().size(40, 240);
-        let terminal = Terminal::spawn(self.command(&["lead"]), &options);
+        let terminal = Terminal::spawn(self.command(args), &options);
         terminal.wait_for_text(LONG, text);
         terminal
     }
@@ -176,7 +186,8 @@ impl Fixture {
 
     /// The file `name` in what is kept of the first change of the `conversation`.
     fn kept(&self, conversation: u32, name: &str) -> PathBuf {
-        let kept = format!("leads/app/conversations/{conversation}/changes/1/files/{name}");
+        let kept =
+            format!("leads/projects/app/conversations/{conversation}/changes/1/files/{name}");
         self.home.nook_dir().join(kept)
     }
 
@@ -245,7 +256,8 @@ fn a_change_of_the_lead_is_taken_away_kept_and_shown() {
     );
     assert!(screen.contains(&says), "{screen}");
     assert_eq!(fs::read_to_string(&kept).expect("it is kept"), "x\n");
-    let copy = fixture.home.nook_dir().join("leads/app/copy");
+    let copies = fixture.home.nook_dir().join("leads/projects/app/copies");
+    let copy = copies.join("app");
     assert!(copy.join("nook.toml").exists() && !copy.join("stray").exists());
     fixture.assert_untouched();
 }
@@ -355,6 +367,7 @@ fn a_cleared_conversation_can_be_read_and_the_next_one_is_new() {
     let lead = &mut actual["leads"][0];
     let commit = lead["commit"].take();
     assert!(commit.as_str().unwrap().starts_with(&fixture.commit()));
+    assert_eq!(lead["copies"][0]["commit"].take(), commit);
     let files = lead["changes"][0]["files"].take();
     assert_eq!(
         files,
@@ -366,9 +379,132 @@ fn a_cleared_conversation_can_be_read_and_the_next_one_is_new() {
         serde_json::from_str(example.split("```").next().unwrap()).expect("it is JSON");
     let lead = &mut example["leads"][0];
     lead["commit"].take();
+    lead["copies"][0]["commit"].take();
     lead["changes"][0]["files"].take();
     lead["state"].take();
     assert_eq!(actual, example);
+}
+
+/// The person asks about two repositories, and has a task made in one of them.
+#[test]
+fn a_person_talks_with_the_lead_of_a_group_and_it_makes_a_task_in_one_of_its_projects() {
+    let fixture = Fixture::new();
+    let _stop = StopDaemon(&fixture.home);
+    let api = TestRepo::init(fixture.home.path().join("api"));
+    // An agent that does tasks there.
+    let settings = fixture.home.path().join("app/nook.toml");
+    let settings = fs::read_to_string(settings).expect("app has settings");
+    api.write("readme", "api\n").write("nook.toml", settings);
+    api.commit("initial commit");
+    fixture.home.register_project("api", api.path());
+    fixture.nook(&["group", "add", "shop", "app", "api"]);
+    for project in ["app", "api"] {
+        let dir = fixture.home.path().join(project);
+        let mut stops = fixture.command(&["project", "stop"]);
+        succeed(&stops.current_dir(dir).output().expect("nook should run"));
+    }
+
+    let lead = ["lead", "--group", "shop"];
+    let terminal = fixture.talk_with(&lead, "is new");
+    asks(
+        &terminal,
+        "run cat api/readme app/nook.toml; echo x > app/stray",
+    );
+    terminal.wait_for_text(LONG, &format!("reads {}", fixture.commit()));
+    terminal.wait_for_text(LONG, &format!("reads {}", &api.head()[..12]));
+    asks(&terminal, "task Name no project");
+    terminal.wait_for_text(LONG, "has to name the `project` of a task");
+    asks(&terminal, "task for api Retry failed uploads");
+    let line = "+ task 1 for api · Retry failed uploads · queued";
+    terminal.wait_for_text(LONG, line);
+    let screen = leaves(terminal);
+    let (_, end) = { screen.split_once("left the lead of shop, which goes on; ") }
+        .unwrap_or_else(|| panic!("{screen}"));
+    for says in [
+        "`nook lead --group shop` comes back to it",
+        "Nook took away what the lead changed in app: stray; it is kept in ",
+        line,
+    ] {
+        assert!(end.contains(says), "{says}: {screen}");
+    }
+
+    let mut details = fixture.command(&["status", "1"]);
+    let details = details.current_dir(api.path()).output();
+    let details = succeed(&details.expect("nook should run"));
+    let (made, reads) = (
+        "made    from the lead of shop, conversation 1\n",
+        "reads   api, app ",
+    );
+    assert!(
+        details.contains(made) && details.contains(reads),
+        "{details}"
+    );
+    let status = fixture.nook(&["lead", "status"]);
+    for says in ["shop (group)", "  api: main at ", "  app: main at ", line] {
+        assert!(status.contains(says), "{status}");
+    }
+    let only = fixture.nook(&["lead", "status", "--json", "--group", "shop"]);
+    let only: Value = serde_json::from_str(&only).expect("the output is JSON");
+    let all = fixture.status();
+    let of = |status: &Value| -> Vec<(String, String)> {
+        let leads = status["leads"].as_array().unwrap().iter();
+        let of = leads.map(|it| (it["kind"].to_string(), it["label"].to_string()));
+        of.collect()
+    };
+    let shop = ("\"group\"".to_owned(), "\"shop\"".to_owned());
+    assert_eq!(of(&only), std::slice::from_ref(&shop));
+    assert_eq!((of(&all).len(), of(&all).last()), (3, Some(&shop)));
+
+    let cleared = fixture.nook(&["lead", "clear", "--group", "shop"]);
+    let says = "cleared the conversation 1 with the lead of shop; `nook lead --group shop log 1` \
+                prints it, and `nook lead --group shop` begins a new one\n";
+    assert!(
+        cleared.starts_with(says) && cleared.contains(line),
+        "{cleared}"
+    );
+    let list = fixture.nook(&["lead", "--group", "Shop", "list"]);
+    let list: Vec<_> = list.split_whitespace().collect();
+    assert_eq!(list, ["1", "is", "over"]);
+    let log = fixture.nook(&["lead", "--group", "shop", "log"]);
+    assert!(log.contains("answer to <task Name no project>"), "{log}");
+    // That of the project is another one.
+    let nobody = fixture.nook(&["lead", "list"]);
+    assert!(
+        nobody.contains("nobody has talked with the lead of app yet"),
+        "{nobody}"
+    );
+    fixture.assert_untouched();
+    assert_eq!(api.git(&["status", "--porcelain"]), "");
+}
+
+#[test]
+fn a_group_that_is_not_there_and_a_project_beside_a_group_are_refused() {
+    let fixture = Fixture::new();
+    let _stop = StopDaemon(&fixture.home);
+    let refused = fixture.refused(&["lead", "clear", "--group", "shop"]);
+    assert!(
+        refused.contains("there is no group \"shop\"; there is none yet"),
+        "{refused}"
+    );
+    fixture.nook(&["group", "add", "tools", "app"]);
+    for command in ["clear", "list", "log", "status"] {
+        let refused = fixture.refused(&["lead", command, "--group", "shop"]);
+        let says = "there is no group \"shop\"; the groups are \"tools\"";
+        assert!(refused.contains(says), "{command}: {refused}");
+    }
+    for args in [
+        ["lead", "--group", "tools", "app"],
+        ["lead", "app", "--group", "tools"],
+    ] {
+        let refused = fixture.refused(&args);
+        let says = "a lead is that of a project or of a group, not of both; leave out either";
+        assert!(refused.contains(says), "{refused}");
+    }
+    let refused = fixture.refused(&["lead", "app"]);
+    assert!(
+        refused.contains("`nook lead` has no command \"app\""),
+        "{refused}"
+    );
 }
 
 #[test]

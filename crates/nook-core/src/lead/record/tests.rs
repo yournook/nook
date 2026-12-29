@@ -46,16 +46,81 @@ fn a_record_says_whether_something_went_on_and_whether_anything_is_left() {
         (None, None, true, true, true),
     ] {
         let is_at = copy == Some(at.clone());
+        // It counts for the second project of a group as for the first one.
+        let others = if is_empty {
+            vec![]
+        } else {
+            vec![("api", None)]
+        };
+        let of_app = copy.into_iter().map(|copy| ("app", Some(copy)));
+        let copies = others.into_iter().chain(of_app).map(|(name, state)| {
+            let copy = Copied {
+                state,
+                ..Copied::default()
+            };
+            (name.parse().unwrap(), copy)
+        });
         let record = Record {
-            copy,
+            copies: copies.collect(),
             talk,
             is_removed,
             ..Record::default()
         };
         assert_eq!(record.is_unfinished(), is_unfinished, "{record:?}");
         assert_eq!(record.is_empty(), is_empty, "{record:?}");
-        assert_eq!(record.commit(), is_at.then_some("c0f1"), "{record:?}");
+        let app = record.copies.get(&app());
+        let commit = app.and_then(Copied::commit);
+        assert_eq!(commit, is_at.then_some("c0f1"), "{record:?}");
+        // The lead does not read what Nook has just found out to be missing.
+        let missing = app.map(|app| Copied {
+            missing: Some("it is gone".to_owned()),
+            ..app.clone()
+        });
+        assert_eq!(missing.as_ref().and_then(Copied::commit), None);
     }
+}
+
+fn app() -> ProjectName {
+    "app".parse().unwrap()
+}
+
+#[test]
+fn the_changes_into_which_copies_are_moved_are_those_of_one_conversation() {
+    let mut record = Record::default();
+    let moving = |conversation, change| State::Moving {
+        conversation,
+        change,
+        found: Found::Paths(vec![]),
+        to: None,
+        stuck: None,
+    };
+    for (name, state) in [
+        ("api", moving(1, 4)),
+        ("app", moving(2, 5)),
+        ("web", moving(1, 6)),
+    ] {
+        record.copy_mut(&name.parse().unwrap()).state = Some(state);
+    }
+    assert_eq!(record.moving(1).collect::<Vec<_>>(), [4, 6]);
+    assert_eq!(record.moving(2).collect::<Vec<_>>(), [5]);
+}
+
+/// A project and a group can have the same name.
+#[test]
+fn the_records_of_projects_and_of_groups_are_told_apart() {
+    let home = TempHome::new();
+    let nook = NookDir::new(home.path().to_owned());
+    let leads = [LeadKey::Project(app()), LeadKey::Group(app().into())];
+    for (lead, last) in leads.iter().zip([1, 2]) {
+        let record = Record {
+            last,
+            ..Record::default()
+        };
+        record.write(&nook.lead_record(lead)).unwrap();
+    }
+    let read = Record::read_all(&nook).into_iter();
+    let read: Vec<_> = read.map(|(lead, record)| (lead, record.last)).collect();
+    assert_eq!(read, leads.into_iter().zip([1, 2]).collect::<Vec<_>>());
 }
 
 #[test]
@@ -100,7 +165,8 @@ fn what_the_leads_left_is_unknown_if_nobody_can_list_them() {
     let nook = NookDir::new(home.path().to_owned());
     let (records, log) = logged(|| Record::read_all(&nook));
     assert!(records.is_empty() && log.is_empty(), "{log}");
-    fs::write(nook.leads(), "no directory").unwrap();
+    fs::create_dir(home.path().join("leads")).unwrap();
+    fs::write(nook.leads_of("group"), "no directory").unwrap();
     let (records, log) = logged(|| Record::read_all(&nook));
     assert!(records.is_empty());
     assert!(
@@ -113,7 +179,7 @@ fn what_the_leads_left_is_unknown_if_nobody_can_list_them() {
 fn a_record_that_cannot_be_read_is_named_and_stays() {
     let home = TempHome::new();
     let file = home.path().join("lead.json");
-    assert_eq!(Record::read(&file).unwrap().copy, None);
+    assert!(Record::read(&file).unwrap().copies.is_empty());
 
     let refused = |why: &str| {
         let error = describe(&Record::read(&file).unwrap_err());
@@ -121,9 +187,10 @@ fn a_record_that_cannot_be_read_is_named_and_stays() {
         assert!(error.starts_with(&begins), "{error}");
         assert!(error.contains(why), "{error}");
     };
-    fs::write(&file, "{\"copy\":{\"later\":{}}}").unwrap();
+    let later = "{\"copies\":{\"app\":{\"state\":{\"later\":{}}}}}";
+    fs::write(&file, later).unwrap();
     refused("unknown variant");
-    assert_eq!(fs::read(&file).unwrap(), b"{\"copy\":{\"later\":{}}}");
+    assert_eq!(fs::read_to_string(&file).unwrap(), later);
     fs::remove_file(&file).unwrap();
     // A disk that is away does not mean that nobody has talked with the lead.
     symlink("nowhere", &file).unwrap();
@@ -142,12 +209,14 @@ fn a_record_that_cannot_be_written_stays_as_it_was() {
         Some(State::Making { to, from: None })
     };
     let mut record = Record::default();
-    record.note(&file, making("one")).unwrap();
-    assert_eq!(Record::read(&file).unwrap().copy, making("one"));
+    record.note(&file, &app(), making("one")).unwrap();
+    let read = Record::read(&file).unwrap();
+    assert_eq!(read.state(&app()), making("one").as_ref());
 
     fs::remove_file(&file).unwrap();
     fs::create_dir_all(file.join("in the way")).unwrap();
-    let error = record.note(&file, making("two")).unwrap_err().to_string();
-    assert_eq!(error, format!("could not write {}", file.display()));
-    assert_eq!(record.copy, making("one"));
+    let error = record.note(&file, &app(), making("two")).unwrap_err();
+    let expected = format!("could not write {}", file.display());
+    assert_eq!(error.to_string(), expected);
+    assert_eq!(record.state(&app()), making("one").as_ref());
 }

@@ -135,6 +135,7 @@ use crate::issue::agreement::AgreementPlan;
 use crate::issue::known::IssueSync;
 use crate::issue::plan::PlannedIssue;
 use crate::issue::{Issue, NamedIssue, OpenIssues};
+pub use crate::lead::key::LeadKey;
 pub use crate::lead::protocol::*;
 use crate::limit::GateLimit;
 use crate::note_issue::IssueDraft;
@@ -767,40 +768,46 @@ pub enum Request {
     AllowRetries {
         project: ProjectName,
     },
-    /// Starts the program of the lead of a project, unless it runs. It goes on in the last
+    /// Starts the program of the lead of a project or a group, unless it runs. It goes on in the last
     /// conversation if it can. It answers [`Response::Lead`] once a client can attach.
     StartLead {
-        project: ProjectName,
+        #[serde(flatten)]
+        lead: LeadKey,
     },
-    /// Asks for the lead of a project as it is now, also if its program does not run. It answers
-    /// [`Response::Lead`], and is refused if nobody has talked with it yet.
+    /// Asks for a lead as it is now, also if its program does not run. It answers [`Response::Lead`],
+    /// and is refused if nobody has talked with it yet.
     ShowLead {
-        project: ProjectName,
+        #[serde(flatten)]
+        lead: LeadKey,
     },
-    /// Like [`Request::Attach`], for the lead of a project. It is refused if the program does not run.
+    /// Like [`Request::Attach`], for a lead. It is refused if the program does not run.
     AttachLead {
-        project: ProjectName,
+        #[serde(flatten)]
+        lead: LeadKey,
         /// The size that the terminal gets.
         #[serde(flatten)]
         size: TerminalSize,
     },
-    /// Asks which tasks the lead of a project has made in a conversation, also in one that is over. It
-    /// answers [`Response::LeadTasks`].
+    /// Asks which tasks a lead has made in a conversation, also in one that is over. It answers
+    /// [`Response::LeadTasks`].
     ListLeadTasks {
-        project: ProjectName,
+        #[serde(flatten)]
+        lead: LeadKey,
         /// The number of the conversation.
         conversation: u32,
     },
-    /// Asks how the leads of all projects stand. It answers [`Response::Leads`].
+    /// Asks how the leads of all projects and groups stand. It answers [`Response::Leads`].
     ListLeads,
-    /// Ends the conversation with the lead of a project, also if it works, so that the next talk
-    /// begins a new one. The old one is kept. It answers [`Response::LeadCleared`].
+    /// Ends the conversation with a lead, also if it works, so that the next talk begins a new one. The
+    /// old one is kept. It answers [`Response::LeadCleared`].
     ClearLead {
-        project: ProjectName,
+        #[serde(flatten)]
+        lead: LeadKey,
     },
-    /// Like [`Request::ReadText`], for what the lead of a project printed in a conversation.
+    /// Like [`Request::ReadText`], for what a lead printed in a conversation.
     ReadLeadLog {
-        project: ProjectName,
+        #[serde(flatten)]
+        lead: LeadKey,
         /// The number of the conversation, or `None` for the last one.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         conversation: Option<u32>,
@@ -1146,6 +1153,9 @@ pub enum Response {
     LeadTasks {
         /// The tasks as they are now, the first one first.
         tasks: Vec<LeadTask>,
+        /// The projects whose tasks nobody can read now, each with why. There can be more tasks in them.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        unread: Vec<String>,
     },
     OperationAnswered(Answer),
     /// The answer to a lead that a person has just sent a message.

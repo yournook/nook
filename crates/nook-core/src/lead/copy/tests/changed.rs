@@ -558,7 +558,7 @@ fn only_what_was_no_change_after_the_checkout_is_none_later() {
         commit: fixture.one.clone(),
         same_file: same_file.iter().map(|&name| name.to_owned()).collect(),
     };
-    assert_eq!(fixture.record().copy, Some(at(&[])));
+    assert_eq!(fixture.state(), Some(at(&[])));
 
     fixture.killed_at(at(&["readme", "src/main"]));
     fixture.write("readme", "another name of it\n");
@@ -574,7 +574,7 @@ fn only_what_was_no_change_after_the_checkout_is_none_later() {
 #[test]
 fn a_lock_of_the_index_that_cannot_be_removed_is_the_reason_why_nothing_was_compared() {
     let fixture = Fixture::at_one();
-    let lock = fixture.of_lead("git/index.lock");
+    let lock = fixture.of_git("index.lock");
     fs::create_dir(&lock).unwrap();
     let settled = fixture.settle(None).unwrap();
     // Git would say it in another way.

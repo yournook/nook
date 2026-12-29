@@ -48,7 +48,14 @@ impl Played {
         let said = vec!["Said.".to_owned()];
         let secret = secret.to_owned();
         Self {
-            program: Program::new(secret, terminal.clone(), guard, project, talk, said),
+            program: Program::new(
+                secret,
+                terminal.clone(),
+                guard,
+                ("app".to_owned(), vec![project]),
+                talk,
+                said,
+            ),
             terminal,
             _host: host,
             _home: home,

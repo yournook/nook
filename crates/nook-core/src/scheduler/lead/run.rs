@@ -13,28 +13,34 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use nook_agent::{Arg, Kind, Reader, Sandbox, StartContext};
+use nook_shell::Rules;
 use tokio::process::Command;
 use tokio::sync::oneshot;
-use tokio::time::sleep;
+use tokio::time::{Instant, sleep};
 
 use super::Scheduler;
+use super::copies::{LatestOf, kept_in};
+use super::hear::ended_because;
 use crate::Error;
 use crate::account::{InUse, Wanted};
-use crate::branch::resolve_branch;
-use crate::config::{self, Config, PROMPT, load_project};
+use crate::config::{self, Config, PROMPT, load_home};
 use crate::environment::{Environment, TaskVariables};
 use crate::error::{describe, describe_exit};
 use crate::event::ProcessGroupStarted;
 use crate::launch::{Launched, Output, never_ran};
-use crate::lead::decide::{Begin, Ending, InTurn, begin, choose, next_number};
+use crate::lead::copy::{LOOK_LIMIT, changes, next_conversation};
+use crate::lead::decide::{
+    Begin, Ending, GoesOn, InTurn, begin, choose, choose_for_group, knows, next_number,
+};
+use crate::lead::key::{LeadKey, Owner};
 use crate::lead::program::Program;
 use crate::lead::protocol::Lead;
-use crate::lead::record::{Record, Talk};
+use crate::lead::record::{Known, Record, Talk};
 use crate::lead::seat::{Alone, Seat};
 use crate::left::{Trace, group};
 use crate::no_push::without_push;
-use crate::operation::{self, Guard};
-use crate::project::{Project, ProjectName};
+use crate::operation::{self, Guard, add_rules};
+use crate::project::{Project, ProjectName, Registry};
 use crate::recovery::boot_id;
 use crate::recovery::event::Leader;
 use crate::resume::lead::goes_on;
@@ -55,14 +61,42 @@ const IDLE_POLL: Duration = Duration::from_secs(30);
 /// The variable with the directories above which Git looks for no repository.
 const CEILING: &str = "GIT_CEILING_DIRECTORIES";
 
-/// What a start has found out, with the copy up to date.
+/// What a start has found out, with the copies up to date.
 struct Plan {
-    project: Project,
-    config: Config,
-    agent: config::Agent,
+    /// What people call the project or the group.
+    name: String,
+    projects: Vec<Project>,
+    settings: SettingsOfLead,
     kind: Kind,
     begin: Begin,
     record: Record,
+}
+
+/// The settings that a lead runs with. Those of one project do not count for a lead that reads others
+/// too, apart from what it forbids.
+struct SettingsOfLead {
+    agent: config::Agent,
+    /// See [`Talk::agent_of`].
+    agent_of: Option<ProjectName>,
+    env: BTreeMap<String, String>,
+    forbid: Rules,
+}
+
+impl SettingsOfLead {
+    /// Those of a group. What its projects forbid comes with the copies.
+    fn of_group(home: Config, owner: &Owner, latest: &LatestOf) -> Result<Self, Error> {
+        let agents = owner.projects.iter().filter_map(|it| {
+            let found = latest[&it.name].as_ref().ok()?;
+            Some((&it.name, &*found.loaded.config.agents))
+        });
+        let (agent, agent_of) = choose_for_group(&home.agents, agents)?;
+        Ok(Self {
+            agent: agent.clone(),
+            agent_of: agent_of.cloned(),
+            env: home.env,
+            forbid: home.forbid,
+        })
+    }
 }
 
 /// What is ready to run.
@@ -132,23 +166,23 @@ impl Variables {
 }
 
 impl Scheduler {
-    /// Runs the program of the lead of `project` from its start until everything about its end is
-    /// recorded. `tell` gets the lead once it runs, or why it does not.
+    /// Runs the program of `lead` from its start until everything about its end is recorded. `tell`
+    /// gets the lead once it runs, or why it does not.
     pub(super) async fn run_lead(
         self,
-        project: ProjectName,
+        lead: LeadKey,
         seat: Arc<Seat>,
         alone: Alone,
         tell: oneshot::Sender<Result<Lead, Error>>,
     ) {
         // Dropped last, because the session is over for the clients then.
         let (mut host, terminal) = terminal::channel();
-        let started = self.start_program(&project, &seat, (&mut host, &terminal));
+        let started = self.start_program(&lead, &seat, (&mut host, &terminal));
         // The futures of a start and of a run are large.
         let running = match Box::pin(started).await {
-            Ok((lead, running)) => {
+            Ok((shown, running)) => {
                 // The program goes on if the client is gone.
-                let _ = tell.send(Ok(lead));
+                let _ = tell.send(Ok(shown));
                 running
             }
             Err(error) => {
@@ -161,24 +195,24 @@ impl Scheduler {
         let ended = Box::pin(self.run_to_its_end(running, &terminal)).await;
         let _alone = seat.alone().await;
         let of = Arc::clone(&program);
-        self.blocking(move |this| this.record_end(&project, &of, ended))
+        self.blocking(move |this| this.record_end(&lead, &of, ended))
             .await;
         seat.set_program(None);
         program.set_over();
     }
 
-    /// Starts the program of `project` on the terminal. The caller holds the [`Seat::alone`]. If this
+    /// Starts the program of `key` on the terminal. The caller holds the [`Seat::alone`]. If this
     /// fails, no program runs.
     async fn start_program<'h>(
         &self,
-        project: &ProjectName,
+        key: &LeadKey,
         seat: &Seat,
         (host, terminal): (&'h mut Host, &Terminal),
     ) -> Result<(Lead, Running<'h>), Error> {
-        { self.stop_left(project).await }.map_err(|error| not_started(&describe(&error)))?;
-        let name = project.clone();
-        let plan = self.blocking(move |this| this.plan_lead(&name)).await?;
-        let environment = self.0.environment.with_overrides(&plan.config.env);
+        { self.stop_left(key).await }.map_err(|error| not_started(&describe(&error)))?;
+        let of = key.clone();
+        let plan = self.blocking(move |this| this.plan_lead(&of)).await?;
+        let environment = self.0.environment.with_overrides(&plan.settings.env);
         let conversation = match plan.begin {
             Begin::Resumed => plan.record.talk.as_ref().and_then(Talk::conversation),
             _ => None,
@@ -190,13 +224,13 @@ impl Scheduler {
             account = self.0.accounts.begin(plan.kind, wanted, &environment) => account?,
             () = supervisor.stopping() => return Err(Error::daemon_stopping()),
         };
-        let logs = self.logs_of(project, &plan.record);
-        let (name, shown) = (project.clone(), terminal.clone());
+        let logs = self.logs_of(key, &plan.record);
+        let (of, shown) = (key.clone(), terminal.clone());
         let (used, variables) = (account.used.clone(), Variables::new(environment, &account));
         let prepared = self.blocking(move |this| {
             let mut plan = plan;
             talk_of(&mut plan.record).account = used;
-            this.prepare_lead(&name, plan, variables, shown)
+            this.prepare_lead(&of, plan, variables, shown)
         });
         let Prepared {
             command,
@@ -218,7 +252,7 @@ impl Scheduler {
             mark: trace.as_ref().and_then(Trace::mark),
         };
         talk_of(&mut record).begin(ProcessGroupStarted::new(leader, boot_id, None));
-        let (mut record, written) = self.write_lead(project, record).await;
+        let (mut record, written) = self.write_lead(key, record).await;
         let launched = match written {
             Ok(()) => {
                 // Its hook can talk as soon as it runs.
@@ -265,11 +299,11 @@ impl Scheduler {
                     }
                 }
                 // If it cannot be written, the next daemon finds that nothing runs.
-                let _ = self.write_lead(project, record).await;
+                let _ = self.write_lead(key, record).await;
                 return Err(error);
             }
         };
-        tracing::info!(project = project.as_str(), pgid, "started a lead");
+        tracing::info!(lead = %key, pgid, "started a lead");
         // What there is to say stays in the record until a client is attached, because this one can be
         // gone by now.
         let running = Running {
@@ -284,45 +318,56 @@ impl Scheduler {
         Ok((lead, running))
     }
 
-    /// Finds out what the next program of `name` starts with, and brings the copy to the commit that
+    /// Finds out what the next program of `lead` starts with, and brings each copy to the commit that
     /// a new task would start with. Records the conversation.
-    fn plan_lead(&self, name: &ProjectName) -> Result<Plan, Error> {
+    fn plan_lead(&self, lead: &LeadKey) -> Result<Plan, Error> {
         let nook = &self.0.nook;
-        let (project, loaded) = load_project(nook, name)?;
-        if let Some(stop) = self.open_store(name)?.stop()? {
-            return Err(Error::ProjectStopped { stop });
-        }
-        let agent = choose(&loaded.config.agents)?.clone();
+        let registry = Registry::load(nook)?;
+        let owner = lead.owner(&registry)?;
+        let names = owner.projects.iter().map(|it| &it.name);
+        let mut latest = self.look_up(names, Instant::now() + LOOK_LIMIT);
+        let mut settings = self.settings_of_lead(lead, &owner, &mut latest)?;
+        let agent = &settings.agent;
         agent.interactive_args()?;
         let kind = { agent.kind }.expect("only an agent with a kind can be the lead");
-        let file = nook.lead_record(name);
+        let file = nook.lead_record(lead);
         let mut record = Record::read(&file)?;
         if record.is_removed {
             // Of the project that had this name before. The earlier daemon was ended meanwhile.
-            self.finish_removal(name)?;
+            self.finish_removal(lead)?;
             record = Record::read(&file)?;
         }
+        self.let_go(lead, &mut record, &owner)?;
         let begin = begin(record.talk.as_ref(), |talk| {
-            goes_on(talk, &agent, &self.0.accounts, &loaded.config.env)
+            let of = { talk.agent_of.as_ref() }.and_then(|of| latest.get(of));
+            // Another project can have an agent of the same name, and the one of this project is there
+            // again later. An agent for all projects comes first in any case.
+            if settings.agent_of.is_some() && of.is_some_and(Result::is_err) {
+                let unread = unread(&owner, &latest);
+                return GoesOn::NotNow(format!(
+                    "its agent {:?} is not there, and Nook cannot read all projects: {}; clear the \
+                     conversation to begin a new one without them",
+                    talk.agent,
+                    unread.join("; ")
+                ));
+            }
+            goes_on(talk, agent, &self.0.accounts, &settings.env)
         });
         let begin = begin.map_err(|why| {
             Error::other(format!(
                 "the lead cannot go on in its conversation now: {why}"
             ))
         })?;
-        let branch = loaded.base_branch().to_owned();
-        let commit = resolve_branch(&project.git_dir, &branch)?;
-        let copy = self.private_copy(name);
         if let Begin::Anew(why) = &begin {
-            let number = next_number(record.last, copy.next_conversation()?);
+            let number = next_number(record.last, next_conversation(nook, lead)?);
             let earlier = number - 1;
             let mut has_changes = false;
             if earlier > 0 {
                 // Its program can have been stopped just now, and nobody has looked since.
-                let caught = copy.take_out(&mut record, earlier)?;
+                let caught = self.take_out_all(lead, &mut record, earlier)?;
                 // Whoever cleared a conversation knows of the changes in it.
                 let is_cleared = record.talk.is_none() && earlier == record.last;
-                let has_some = || !copy.changes(earlier).is_ok_and(|it| it.is_empty());
+                let has_some = || !changes(nook, lead, earlier).is_ok_and(|it| it.is_empty());
                 has_changes = !caught.is_empty() || (!is_cleared && has_some());
             }
             if let Some(why) = why {
@@ -336,54 +381,91 @@ impl Scheduler {
                 ));
             }
             if has_changes {
-                record.say(format!(
-                    "What the lead changed in the conversation {earlier} is kept in {}.",
-                    nook.lead_changes(name, earlier).display()
-                ));
+                record.say(kept_in(nook, lead, earlier));
             }
             record.last = number;
             record.talk = Some(Talk::new(number));
         }
         let talk = talk_of(&mut record);
         (talk.agent, talk.kind) = (agent.name.clone(), agent.kind);
+        talk.agent_of.clone_from(&settings.agent_of);
         let number = talk.number;
-        if record.commit().is_none() {
-            record.branch.clone_from(&branch);
+        let known = knows(&talk.projects, &owner.projects);
+        let knew = std::mem::replace(&mut talk.projects, known.clone());
+        let is_new = |it: &&Known| knew.iter().all(|before| before.name != it.name);
+        for joined in known.iter().filter(|_| !knew.is_empty()).filter(is_new) {
+            record.say(format!(
+                "The lead also reads {} from now on, because it has joined the group.",
+                joined.label
+            ));
         }
         record.write(&file)?;
-        let settled = copy.settle(&mut record, number, &project.git_dir, Some(&commit))?;
-        for sentence in settled.said {
-            record.say(sentence);
+        // The start can still fail, and the next one does not find out again what this keeps.
+        self.settle_each(lead, &mut record, number, &known, |record, name| {
+            self.update_copy(lead, record, number, name, &latest[name], &[])
+        })?;
+        reads_something(&record, &known)?;
+        // Those of a project that cannot be read now too, as far as Nook has ever read them.
+        for copied in record.copies.values() {
+            add_rules(&mut settings.forbid.own, &copied.forbid);
         }
-        record.behind = settled.behind;
-        if settled.commit == Some(commit) {
-            record.branch = branch;
-        }
-        // The start can still fail, and the next one does not find this out again.
-        record.write(&file)?;
+        let projects = { known.iter() }.map(|it| registry.find_by_name(&it.name));
+        let projects = projects.collect::<Result<Vec<_>, _>>()?;
+        let name = match lead {
+            LeadKey::Project(_) => projects[0].display_name.to_string(),
+            LeadKey::Group(_) => owner.label,
+        };
         Ok(Plan {
-            project,
-            config: loaded.config,
-            agent,
+            name,
+            projects,
+            settings,
             kind,
             begin,
             record,
         })
     }
 
-    /// Makes everything ready that the program needs. It gets the environment of its project with
+    /// What `lead`, that of `owner`, runs with. That of a project needs its project for that, which must
+    /// not be stopped.
+    fn settings_of_lead(
+        &self,
+        lead: &LeadKey,
+        owner: &Owner,
+        latest: &mut LatestOf,
+    ) -> Result<SettingsOfLead, Error> {
+        let LeadKey::Project(name) = lead else {
+            return SettingsOfLead::of_group(load_home(&self.0.nook)?, owner, latest)
+                .map_err(|error| with_unread(&error, owner, latest));
+        };
+        let found = latest.remove(name).expect("it was asked for its commit");
+        let found = found.map_err(|it| it.error)?;
+        if let Some(stop) = self.open_store(name)?.stop()? {
+            return Err(Error::ProjectStopped { stop });
+        }
+        let config = &found.loaded.config;
+        let settings = SettingsOfLead {
+            agent: choose(&config.agents)?.clone(),
+            agent_of: None,
+            env: config.env.clone(),
+            forbid: config.forbid.clone(),
+        };
+        latest.insert(name.clone(), Ok(found));
+        Ok(settings)
+    }
+
+    /// Makes everything ready that the program needs. It gets the environment of its settings with
     /// that of its account.
     fn prepare_lead(
         &self,
-        name: &ProjectName,
+        lead: &LeadKey,
         plan: Plan,
         variables: Variables,
         terminal: Terminal,
     ) -> Result<Prepared, Error> {
         let Plan {
-            project,
-            config,
-            agent,
+            name,
+            projects,
+            settings: SettingsOfLead { agent, forbid, .. },
             kind,
             begin,
             mut record,
@@ -391,18 +473,21 @@ impl Scheduler {
         // Before the program starts, so that a failure leaves none.
         let boot_id =
             boot_id().map_err(|source| Error::failed("could not read the boot ID", source))?;
-        let (logs, hooks) = (self.logs_of(name, &record), self.hooks());
+        let (logs, hooks) = (self.logs_of(lead, &record), self.hooks());
         // The rules of the agent need its path without links.
-        let copy = self.0.nook.lead_copy(name);
-        let copy = fs::canonicalize(&copy).map_err(|error| file_error(&copy, &error))?;
-        let path = copy.to_str().ok_or_else(|| Error::non_utf8_path(&copy))?;
+        let runs_in = self.0.nook.lead_runs_in(lead);
+        let runs_in = fs::canonicalize(&runs_in).map_err(|error| file_error(&runs_in, &error))?;
+        let path = runs_in
+            .to_str()
+            .ok_or_else(|| Error::non_utf8_path(&runs_in))?;
+        let (copy, branch) = one_copy(lead, &runs_in, &record)?;
         let environment = variables.project.with_overrides(&variables.account);
         let environment = environment.with_overrides(&ceiling(&environment, &copy)?);
         let talk = talk_of(&mut record);
-        let config_of_git = self.0.nook.lead_git_config(name, talk.number);
+        let config_of_git = self.0.nook.lead_git_config(lead, talk.number);
         // Both run Git in the copy, whose Git directory is still the one that Nook has just made.
         let environment = without_push(&environment, &copy, &config_of_git)?;
-        let guard = Guard::new(config.forbid, hooks.dir(), &copy, &environment, true)?;
+        let guard = Guard::new(forbid, hooks.dir(), &copy, &environment, true)?;
 
         // What a person opens for tasks is not for a lead, which writes nowhere.
         let sandbox = Sandbox {
@@ -430,7 +515,7 @@ impl Scheduler {
             environment: environment.variables(),
             of_user: variables.of_user.as_ref(),
             temporary: None,
-            worktree: &copy,
+            worktree: &runs_in,
             reads: &[path],
             files: &task_log::agent_files(&logs),
             nook: hooks.program()?,
@@ -455,22 +540,12 @@ impl Scheduler {
 
         let secret = operation::new_secret()
             .map_err(|error| Error::failed("could not make a secret for the agent", error))?;
-        let asks = [
-            (operation::SECRET.to_owned(), secret.clone()),
-            (operation::DIR.to_owned(), hooks.dir().display().to_string()),
-        ];
-        let environment = { environment.with_overrides(&start.env) }.with_overrides(&asks.into());
-        let about = TaskVariables {
-            id: None,
-            worktree: &copy,
-            project: name,
-            branch: &record.branch,
-            check: None,
-        };
-        let command = command_of(&agent, start.args, &environment, &about);
+        let environment = environment.with_overrides(&start.env);
+        let environment = environment.with_overrides(&for_hooks(&secret, hooks.dir()));
+        let command = command_of(lead, &agent, start.args, &environment, &runs_in, &branch);
         let said = record.said.clone();
         let talk = talk_of(&mut record);
-        let program = Program::new(secret, terminal, guard, project, talk, said);
+        let program = Program::new(secret, terminal, guard, (name, projects), talk, said);
         Ok(Prepared {
             command,
             resumed: conversation.map(|conversation| Resumed {
@@ -482,7 +557,7 @@ impl Scheduler {
             }),
             log,
             trimmer,
-            lead: self.lead_of(name, &record, Some(&program))?,
+            lead: self.lead_of(lead, &record, Some(&program))?,
             program,
             record,
             boot_id,
@@ -490,26 +565,19 @@ impl Scheduler {
     }
 
     /// The directory of the conversation in `record`.
-    fn logs_of(&self, name: &ProjectName, record: &Record) -> PathBuf {
+    fn logs_of(&self, lead: &LeadKey, record: &Record) -> PathBuf {
         let number = record.conversation();
-        self.0.nook.lead_conversation(name, number)
+        self.0.nook.lead_conversation(lead, number)
     }
 
     /// Writes `record`, and returns it with whether that worked. A failure is in the log.
-    async fn write_lead(
-        &self,
-        project: &ProjectName,
-        record: Record,
-    ) -> (Record, Result<(), Error>) {
-        let name = project.clone();
+    async fn write_lead(&self, lead: &LeadKey, record: Record) -> (Record, Result<(), Error>) {
+        let lead = lead.clone();
         self.blocking(move |this| {
-            let written = record.write(&this.0.nook.lead_record(&name));
+            let written = record.write(&this.0.nook.lead_record(&lead));
             if let Err(error) = &written {
-                tracing::error!(
-                    project = name.as_str(),
-                    error = describe(error),
-                    "could not record a lead"
-                );
+                let error = describe(error);
+                tracing::error!(%lead, error, "could not record a lead");
             }
             (record, written)
         })
@@ -606,25 +674,17 @@ impl Scheduler {
         Some(resume::without_question(&asks).to_owned())
     }
 
-    /// Records how `program` ended, after a last look at the copy. The caller holds the
+    /// Records how `program` ended, after a last look at the copies. The caller holds the
     /// [`Seat::alone`].
-    fn record_end(&self, name: &ProjectName, program: &Program, ended: Ended) {
-        if let Err(error) = self.try_record_end(name, program, ended) {
+    fn record_end(&self, lead: &LeadKey, program: &Program, ended: Ended) {
+        if let Err(error) = self.try_record_end(lead, program, ended) {
             // The next talk finds the same, or the next daemon goes on with it.
-            tracing::error!(
-                project = name.as_str(),
-                error = describe(&error),
-                "could not record the end of a lead"
-            );
+            let error = describe(&error);
+            tracing::error!(%lead, error, "could not record the end of a lead");
         }
     }
 
-    fn try_record_end(
-        &self,
-        name: &ProjectName,
-        program: &Program,
-        ended: Ended,
-    ) -> Result<(), Error> {
+    fn try_record_end(&self, lead: &LeadKey, program: &Program, ended: Ended) -> Result<(), Error> {
         let Ended {
             ending,
             was_told,
@@ -632,8 +692,8 @@ impl Scheduler {
             stopped,
             left,
         } = ended;
-        tracing::info!(project = name.as_str(), ?ending, "a lead has ended");
-        let file = self.0.nook.lead_record(name);
+        tracing::info!(%lead, ?ending, "a lead has ended");
+        let file = self.0.nook.lead_record(lead);
         let mut record = Record::read(&file)?;
         program.take_told(&mut record.said);
         if let Some(sentence) = ending.sentence() {
@@ -652,7 +712,7 @@ impl Scheduler {
         if let Err(error) = &stopped {
             // The next step stops it or is refused, and only that knows whether it is over by then.
             let error = describe(error);
-            tracing::error!(project = %name, error, "the program of a lead may still run");
+            tracing::error!(%lead, error, "the program of a lead may still run");
         }
         let Some(talk) = &mut record.talk else {
             // Somebody has moved the record away. What is in the copy is kept with the next talk.
@@ -666,22 +726,17 @@ impl Scheduler {
         let number = talk.number;
         record.write(&file)?;
         if stopped.is_err() {
-            // While it can still run, the copy stays as it is.
+            // While it can still run, the copies stay as they are.
             return Ok(());
         }
-        self.look_once_more(name, &mut record, number);
+        self.look_once_more(lead, &mut record, number);
         talk_of(&mut record).process = None;
         record.write(&file)
     }
 
-    /// Looks at the copy of a lead whose program is over, and keeps in `record` what there is to say.
-    pub(super) fn look_once_more(
-        &self,
-        name: &ProjectName,
-        record: &mut Record,
-        conversation: u32,
-    ) {
-        if let Err(error) = self.private_copy(name).take_out(record, conversation) {
+    /// Looks at the copies of a lead whose program is over, and keeps in `record` what there is to say.
+    pub(super) fn look_once_more(&self, lead: &LeadKey, record: &mut Record, conversation: u32) {
+        if let Err(error) = self.take_out_all(lead, record, conversation) {
             record.say(format!(
                 "Nook could not look at what the lead has changed at the end, and tries it again \
                  with the next talk: {}.",
@@ -700,32 +755,103 @@ fn not_started(why: &str) -> Error {
     Error::other(format!("the lead cannot start: {why}"))
 }
 
-/// The program of `agent` with the `args` that Nook gives it, in the directory of `about`.
+/// Fails if the lead can read no project of those that it is `known` to have, with the reason of each.
+fn reads_something(record: &Record, known: &[Known]) -> Result<(), Error> {
+    if { record.copies.values() }.any(|copy| copy.commit().is_some()) {
+        return Ok(());
+    }
+    let why = known.iter().map(|it| {
+        let why = record.copies[&it.name].missing.as_deref();
+        format!("{}: {}", it.label, why.unwrap_or("Nook has no copy of it"))
+    });
+    Err(not_started(&format!(
+        "it can read no project of its group: {}",
+        why.collect::<Vec<_>>().join("; ")
+    )))
+}
+
+/// The projects of `owner` that Nook cannot read now, each with the reason.
+fn unread(owner: &Owner, latest: &LatestOf) -> Vec<String> {
+    let unread = owner.projects.iter().filter_map(|it| {
+        let unknown = latest[&it.name].as_ref().err()?;
+        Some(format!("{}: {}", it.label, describe(&unknown.error)))
+    });
+    unread.collect()
+}
+
+/// `error`, which can come from the projects that Nook cannot read now, with what is wrong there.
+fn with_unread(error: &Error, owner: &Owner, latest: &LatestOf) -> Error {
+    let unread = unread(owner, latest);
+    let error = describe(error);
+    Error::other(if unread.is_empty() {
+        error
+    } else {
+        let unread = unread.join("; ");
+        format!("{error}; Nook cannot read all of them now: {unread}")
+    })
+}
+
+/// A copy that `lead` can read, which runs in `runs_in`, and its branch. Git is asked in this one for
+/// all, because Nook has made all in the same way.
+fn one_copy(lead: &LeadKey, runs_in: &Path, record: &Record) -> Result<(PathBuf, String), Error> {
+    let read = { record.copies.iter() }.find(|(_, copy)| copy.commit().is_some());
+    let (project, copy) = read.ok_or_else(|| not_started("it has no copy to read"))?;
+    let dir = match lead {
+        LeadKey::Project(_) => runs_in.to_owned(),
+        LeadKey::Group(_) => runs_in.join(project.as_str()),
+    };
+    Ok((dir, copy.branch.clone()))
+}
+
+/// With what the hooks of a lead find Nook in `dir`, and Nook knows the lead by its `secret`.
+fn for_hooks(secret: &str, dir: &Path) -> BTreeMap<String, String> {
+    BTreeMap::from([
+        (operation::SECRET.to_owned(), secret.to_owned()),
+        (operation::DIR.to_owned(), dir.display().to_string()),
+    ])
+}
+
+/// The program of `agent` with the `args` that Nook gives it, as `lead`. It works in `runs_in`, and the
+/// lead of a project has a copy of `branch` there.
 fn command_of(
+    lead: &LeadKey,
     agent: &config::Agent,
     args: Vec<Arg>,
     environment: &Environment,
-    about: &TaskVariables<'_>,
+    runs_in: &Path,
+    branch: &str,
 ) -> Command {
+    let about = TaskVariables {
+        id: None,
+        worktree: runs_in,
+        project: lead.name(),
+        branch,
+        check: None,
+    };
     let mut command = Command::new(&agent.command);
     command.args(args.into_iter().filter_map(|arg| match arg {
         Arg::Nook(arg) => Some(arg),
         // The person says it on the terminal.
         Arg::User(arg) => (!arg.contains(PROMPT)).then_some(arg),
     }));
-    command.current_dir(about.worktree);
-    environment.apply(&mut command, about);
+    command.current_dir(runs_in);
+    environment.apply(&mut command, &about);
+    if lead.is_group() {
+        // It has more than one of each.
+        command.env_remove("NOOK_PROJECT").env_remove("NOOK_BRANCH");
+    }
     command.env("TERM", TERM);
     command
 }
 
-/// What keeps Git in `copy` from the repositories above it, also while the lead has none there, in
-/// addition to what `environment` has for that.
+/// What keeps Git in `copy` and beside it from the repositories above, also while the lead has none
+/// there, in addition to what `environment` has for that.
 fn ceiling(environment: &Environment, copy: &Path) -> Result<BTreeMap<String, String>, Error> {
-    let above = copy.parent().unwrap_or(copy);
-    let mut ceiling = { above.to_str() }
-        .ok_or_else(|| Error::non_utf8_path(above))?
-        .to_owned();
+    let above: Vec<_> = copy.ancestors().skip(1).take(2).collect();
+    let above = above
+        .iter()
+        .map(|dir| dir.to_str().ok_or_else(|| Error::non_utf8_path(dir)));
+    let mut ceiling = above.collect::<Result<Vec<_>, _>>()?.join(":");
     let own = environment.variables().get(OsStr::new(CEILING));
     if let Some(own) = own.and_then(|own| own.to_str()) {
         ceiling = format!("{ceiling}:{own}");
@@ -760,10 +886,7 @@ impl Exit {
         match (wanted, self) {
             (Some(why), _) => Ending::Stopped { why, in_turn },
             (None, Self::Nook(Some(error))) => Ending::Stopped {
-                why: format!(
-                    "Nook ended the program of the lead, because {}.",
-                    describe(&error)
-                ),
+                why: ended_because(&describe(&error)),
                 in_turn,
             },
             _ if with_daemon => Ending::WithDaemon { in_turn },

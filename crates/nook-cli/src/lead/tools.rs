@@ -134,7 +134,9 @@ fn tool() -> Value {
             "properties": {
                 "project": {
                     "type": "string",
-                    "description": "The name of the project. Leave it out for your own project.",
+                    "description":
+                        "The name of the project that the task is for. You can leave it out only if \
+                         you are the lead of one project. As the lead of a group, always name it.",
                 },
                 "title": {
                     "type": "string",

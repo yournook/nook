@@ -5,10 +5,10 @@ use nook_test_support::{TestRepo, wait_until_exists, wait_until_written, write_e
 use rustix::process::{Pid, Signal, kill_process, test_kill_process};
 use tokio::time::timeout;
 
-use super::super::fixture::{TOML, Talks, app, script};
+use super::super::fixture::{TOML, Talks, app, lead_of_app, script};
 use super::*;
 use crate::lead::decide::InTurn::{No, Yes};
-use crate::lead::protocol::LeadState;
+use crate::lead::protocol::{LeadCopy, LeadState};
 use crate::operation::Said;
 use crate::scheduler::fixture::{DEADLINE, until};
 
@@ -16,15 +16,20 @@ use crate::scheduler::fixture::{DEADLINE, until};
 async fn the_first_talk_starts_the_agent_where_a_new_task_would_start() {
     let it = Talks::new();
     let commit = it.app.repo.write("readme", "one\n").commit("one");
-    assert!(!it.app.nook.leads().exists());
+    assert!(!it.leads().exists());
 
     let (lead, run) = it.start().await;
 
     let expected = Lead {
         conversation: 1,
         agent: "claude".to_owned(),
-        branch: "main".to_owned(),
-        commit: Some(commit),
+        copies: vec![LeadCopy {
+            project: app(),
+            label: "app".to_owned(),
+            branch: "main".to_owned(),
+            commit: Some(commit),
+            why: None,
+        }],
         is_running: true,
         still_runs: None,
         said: vec![],
@@ -41,7 +46,13 @@ async fn the_first_talk_starts_the_agent_where_a_new_task_would_start() {
     assert_eq!(run.args().last().unwrap(), "--");
     assert!(run.args().contains(&"--verbose".to_owned()));
     let environment = run.environment();
-    let logs = it.app.nook.lead_conversation(&app(), 1);
+    let logs = it.app.nook.lead_conversation(&it.lead, 1);
+    let copies = copy.parent().unwrap();
+    let above = format!(
+        "{}:{}",
+        copies.display(),
+        copies.parent().unwrap().display()
+    );
     for (name, value) in [
         ("NOOK_WORKTREE", copy.to_str().unwrap()),
         ("NOOK_TASK_ID", "0"),
@@ -49,7 +60,7 @@ async fn the_first_talk_starts_the_agent_where_a_new_task_would_start() {
         ("TERM", TERM),
         // Of the adapter, only for a lead.
         ("CLAUDE_CODE_DISABLE_AUTO_MEMORY", "1"),
-        (CEILING, copy.parent().unwrap().to_str().unwrap()),
+        (CEILING, &above),
     ] {
         assert_eq!(environment[name], value, "{name}");
     }
@@ -101,10 +112,10 @@ async fn its_git_never_looks_above_the_copy() {
 
 #[test]
 fn directories_of_the_person_where_git_stops_stay() {
-    let copy = Path::new("/n/leads/app/copy");
+    let copy = Path::new("/n/app/copies/app");
     for (own, expected) in [
-        (None, "/n/leads/app"),
-        (Some("/net:/mnt"), "/n/leads/app:/net:/mnt"),
+        (None, "/n/app/copies:/n/app"),
+        (Some("/net:/mnt"), "/n/app/copies:/n/app:/net:/mnt"),
     ] {
         let own = own.map(|own| (CEILING, own));
         let environment = Environment::from_iter(own);
@@ -181,7 +192,7 @@ async fn a_conversation_whose_record_is_gone_is_followed_by_a_new_one() {
     // What an earlier conversation left is not mixed with a new one.
     run.begins("exit");
     it.until_over().await;
-    let file = it.app.nook.lead_record(&app());
+    let file = it.app.nook.lead_record(&it.lead);
     fs::remove_file(&file).unwrap();
     let (third, _) = it.start().await;
     assert_eq!(third.conversation, 3);
@@ -202,7 +213,7 @@ async fn what_is_in_the_copy_before_the_first_conversation_is_kept_in_that_one()
     assert_eq!(lead.conversation, 1);
     let kept = it.change(1, 1).join("notes");
     assert_eq!(fs::read_to_string(kept).unwrap(), "of somebody\n");
-    assert!(!it.app.nook.lead_conversation(&app(), 0).exists());
+    assert!(!it.app.nook.lead_conversation(&it.lead, 0).exists());
     assert!(!lead.said.iter().any(|it| it.contains("conversation 0")));
 }
 
@@ -371,7 +382,7 @@ async fn a_process_that_prints_and_ends_before_the_command_runs_holds_up_nothing
     assert!(error.contains("exited with code 2"), "{error}");
     assert!(it.seat().program().is_none());
     assert_eq!(it.record().talk.unwrap().process, None);
-    let clears = timeout(DEADLINE, it.app.scheduler.clear_lead(app()));
+    let clears = timeout(DEADLINE, it.app.scheduler.clear_lead(it.lead.clone()));
     clears.await.expect("nobody holds the lead").unwrap();
 }
 
@@ -382,7 +393,7 @@ async fn the_branch_is_that_of_the_commit_that_the_lead_reads() {
     let repo = &it.app.repo;
     let one = repo.head();
     it.start().await;
-    it.app.scheduler.clear_lead(app()).await.unwrap();
+    it.app.scheduler.clear_lead(it.lead.clone()).await.unwrap();
     let toml = format!("[worktree]\nbase = \"other\"\n\n{TOML}");
     repo.write("new", "new\n")
         .write_nook_toml(&toml)
@@ -396,7 +407,10 @@ async fn the_branch_is_that_of_the_commit_that_the_lead_reads() {
 
     let (lead, run) = it.start_heard().await;
 
-    let reads = |lead: &Lead| (lead.branch.clone(), lead.commit.clone().unwrap());
+    let reads = |lead: &Lead| {
+        let copy = lead.copies[0].clone();
+        (copy.branch, copy.commit.unwrap())
+    };
     assert_eq!(reads(&lead), ("main".to_owned(), one.clone()));
     let behind = format!("The lead still reads the commit {one}, because ");
     assert!(lead.said[0].starts_with(&behind), "{:?}", lead.said);
@@ -480,7 +494,7 @@ async fn an_agent_without_arguments_for_a_talk_is_refused_and_nothing_is_made() 
     let it = Talks::with(&toml);
     let error = it.try_start().await.unwrap_err();
     assert!(error.contains("add `interactive_args`"), "{error}");
-    assert!(!it.app.nook.leads().exists());
+    assert!(!it.leads().exists());
 }
 
 #[tokio::test]
@@ -624,10 +638,10 @@ async fn everything_about_an_end_is_recorded() {
         let mut record = it.record();
         record.talk = Some(before.clone());
         record.said.clear();
-        record.write(&it.app.nook.lead_record(&app())).unwrap();
+        record.write(&it.app.nook.lead_record(&it.lead)).unwrap();
         let of = Arc::clone(&program);
         let records = it.app.scheduler.blocking(move |this| {
-            this.record_end(&app(), &of, ended);
+            this.record_end(&lead_of_app(), &of, ended);
         });
         records.await;
         let record = it.record();

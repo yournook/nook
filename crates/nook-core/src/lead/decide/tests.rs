@@ -29,6 +29,92 @@ fn the_first_agent_that_can_be_the_lead_is_it() {
 }
 
 #[test]
+fn the_lead_of_a_group_is_the_agent_for_all_projects_or_of_the_first_one_that_has_one() {
+    let codex = agent("codex", Some("codex"));
+    let claude = |name| vec![codex.clone(), agent(name, Some("claude-code"))];
+    let without = vec![codex.clone()];
+    let names: [ProjectName; 2] = ["one", "two"].map(|name| name.parse().unwrap());
+    for (at_home, projects, expected, of) in [
+        (claude("home"), [claude("app"), claude("api")], "home", None),
+        (
+            without.clone(),
+            [claude("app"), claude("api")],
+            "app",
+            Some(&names[0]),
+        ),
+        (
+            vec![],
+            [without.clone(), claude("api")],
+            "api",
+            Some(&names[1]),
+        ),
+    ] {
+        let projects = names.iter().zip(projects.iter().map(Vec::as_slice));
+        let (chosen, from) = choose_for_group(&at_home, projects).unwrap();
+        assert_eq!((&*chosen.name, from), (expected, of));
+    }
+    let error = choose_for_group(&without, [(&names[0], &without[..])].into_iter()).unwrap_err();
+    let begins = "no agent can be the lead of this group, ";
+    assert!(error.to_string().starts_with(begins), "{error}");
+}
+
+fn known(name: &str, has_joined: bool) -> Known {
+    Known {
+        name: name.parse().unwrap(),
+        label: name.to_uppercase(),
+        has_joined,
+    }
+}
+
+/// These projects, which people call by a new name now.
+fn reads(names: &[&str]) -> Vec<Reached> {
+    let reached = names.iter().map(|name| Reached {
+        name: name.parse().unwrap(),
+        label: format!("new {name}"),
+    });
+    reached.collect()
+}
+
+#[test]
+fn a_conversation_is_over_once_one_of_its_projects_has_left() {
+    let knows = [known("app", false), known("api", true)];
+    for (now, gone, sentence) in [
+        (&["app", "api"][..], &[][..], None),
+        (&["web", "api", "app"], &[], None),
+        (&["app", "web"], &["API"], Some("API has left its group")),
+        (
+            &["web"],
+            &["APP", "API"],
+            Some("APP, API have left its group"),
+        ),
+    ] {
+        let left = left(&knows, &reads(now), &[]);
+        assert_eq!(left, gone, "{now:?}");
+        assert_eq!(have_left(&left).as_deref(), sentence, "{now:?}");
+    }
+    // One that is back is not what the conversation knew. Another one does not matter.
+    let gone = ["web", "api"].map(|name| name.parse().unwrap());
+    assert_eq!(left(&knows, &reads(&["app", "api"]), &gone), ["API"]);
+}
+
+#[test]
+fn a_project_that_joins_later_stays_one_that_has_joined() {
+    let joined = |knew: &[Known], now: &[&str]| -> Vec<_> {
+        let knows = knows(knew, &reads(now)).into_iter();
+        knows.map(|it| (it.label, it.has_joined)).collect()
+    };
+    let app = || ("new app".to_owned(), false);
+    let api = |has_joined| ("new api".to_owned(), has_joined);
+    assert_eq!(joined(&[], &["app", "api"]), [app(), api(false)]);
+    assert_eq!(
+        joined(&[known("app", false)], &["app", "api"]),
+        [app(), api(true)]
+    );
+    let both = [known("app", false), known("api", true)];
+    assert_eq!(joined(&both, &["app", "api"]), [app(), api(true)]);
+}
+
+#[test]
 fn a_lead_makes_ten_tasks_for_a_message_and_none_without_one() {
     for made in [0, 1, 9] {
         assert!(may_make_task(true, Some(made)).is_ok(), "{made}");

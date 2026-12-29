@@ -13,7 +13,7 @@ use crate::project::DisplayName;
 use crate::requests::AskedBy;
 use crate::task::{Task, TaskState};
 
-fn asked(call: &str) -> AskedTask {
+pub(in crate::scheduler::lead) fn asked(call: &str) -> AskedTask {
     AskedTask {
         call: call.to_owned(),
         project_name: None,
@@ -31,13 +31,21 @@ async fn lead() -> (Talks, Run) {
     (it, run)
 }
 
-async fn adds_with(it: &Talks, secret: &str, asked: AskedTask) -> Result<AddedTask, String> {
+pub(in crate::scheduler::lead) async fn adds_with(
+    it: &Talks,
+    secret: &str,
+    asked: AskedTask,
+) -> Result<AddedTask, String> {
     let adds = it.app.scheduler.add_lead_task(secret, asked);
     let added = timeout(DEADLINE, adds).await.expect("it answers");
     added.map_err(|error| describe(&error))
 }
 
-async fn adds(it: &Talks, run: &Run, asked: AskedTask) -> Result<LeadTask, String> {
+pub(in crate::scheduler::lead) async fn adds(
+    it: &Talks,
+    run: &Run,
+    asked: AskedTask,
+) -> Result<LeadTask, String> {
     let added = adds_with(it, &run.secret(), asked).await;
     added.map(|added| added.task)
 }
@@ -71,11 +79,13 @@ async fn a_task_of_a_lead_waits_as_any_other_and_everybody_sees_whose_it_is() {
         "+ task 1 for app · Retry failed uploads · queued"
     );
     assert!(reason.contains("stopped"), "{reason}");
+    // There is no other project that its agent could read.
+    assert!(!reason.contains("reads only"), "{reason}");
     let [task] = &tasks(&it)[..] else {
         panic!("there is one task");
     };
     let expected = ByLead {
-        project: app(),
+        lead: it.lead.clone(),
         label: "app".to_owned(),
         conversation: 1,
         call: "call-1".to_owned(),
@@ -134,7 +144,7 @@ async fn another_conversation_has_calls_and_tasks_of_its_own() {
     let (it, run) = lead().await;
     it.prompts(&run).await;
     let first = adds(&it, &run, asked("call-1")).await.unwrap();
-    let cleared = it.app.scheduler.clear_lead(app()).await.unwrap();
+    let cleared = it.app.scheduler.clear_lead(it.lead.clone()).await.unwrap();
     assert_eq!(cleared.tasks, std::slice::from_ref(&first));
     let error = adds(&it, &run, asked("call-2")).await.unwrap_err();
     assert!(error.contains("no agent that runs now"), "{error}");
@@ -154,8 +164,8 @@ async fn another_conversation_has_calls_and_tasks_of_its_own() {
     assert_eq!(it.show().await.tasks, std::slice::from_ref(&second));
     // Whoever was there while the first one was cleared still asks for its tasks.
     let made = async |conversation| {
-        let tasks = it.app.scheduler.lead_tasks(app(), conversation);
-        let ids = tasks.await.unwrap().into_iter().map(|task| task.id);
+        let tasks = it.app.scheduler.lead_tasks(it.lead.clone(), conversation);
+        let ids = tasks.await.unwrap().0.into_iter().map(|task| task.id);
         ids.collect::<Vec<_>>()
     };
     assert_eq!(made(1).await, [first.id]);

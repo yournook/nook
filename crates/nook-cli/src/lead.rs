@@ -1,4 +1,5 @@
-//! `nook lead`: talk with the lead of the current project, and look after the conversations.
+//! `nook lead`: talk with the lead of the current project or of a group, and look after the
+//! conversations.
 
 use std::fmt::Write as _;
 
@@ -6,9 +7,10 @@ use anyhow::{Context, bail};
 use clap::{Args, Subcommand};
 use nook_client::text::one_line;
 use nook_client::{self as client, Address, Attempt, Connection, unexpected};
-use nook_core::project::ProjectName;
+use nook_core::project::group::ProjectGroup;
 use nook_core::protocol::{
-    ClearedLead, Lead, LeadChange, LeadState, LeadStatus, LeadTask, Request, Response,
+    ClearedLead, Lead, LeadChange, LeadCopy, LeadKey, LeadState, LeadStatus, LeadTask, Request,
+    Response,
 };
 use serde::Serialize;
 
@@ -30,11 +32,12 @@ const ANSWERS: [&str; 2] = [".claude/", ".claude/settings.local.json"];
 /// How many digits of a commit are shown.
 const SHORT: usize = 12;
 
-/// Talk with the lead of the current project, outside of any task.
+/// Talk with the lead of the current project or of a group, outside of any task.
 ///
 /// The lead is an agent that answers questions about the project. It is given a copy of the
 /// default branch to read, without what you have not committed and without other branches.
 /// It changes nothing: what it writes there is taken away, kept, and shown to you.
+/// With `--group`, it is the lead of that group and is given a copy of each of its projects.
 ///
 /// Ask it for a task, and it adds one to the queue of the project without another question.
 /// `nook lead status` names the tasks that it has made, and `nook task drop` cancels one.
@@ -43,8 +46,10 @@ const SHORT: usize = 12;
 /// is not in the middle of an answer, its program ends, and the next talk goes on in the
 /// same conversation.
 #[derive(Debug, Args)]
-#[command(args_conflicts_with_subcommands = true)]
 pub struct LeadArgs {
+    /// Go to the lead of this group, and not to that of the current project.
+    #[arg(long, global = true, value_name = "GROUP")]
+    group: Option<String>,
     #[command(subcommand)]
     action: Option<LeadCommand>,
 }
@@ -64,83 +69,152 @@ pub enum LeadCommand {
         /// The number of the conversation [default: the last one].
         conversation: Option<u32>,
     },
-    /// List the conversations with the lead of the current project.
+    /// List the conversations with the lead.
     List,
-    /// Show how the leads of all projects stand.
+    /// Show how the leads of all projects and groups stand, or only that of `--group`.
     Status {
         /// Print one JSON object.
         #[arg(long)]
         json: bool,
     },
+    /// Whatever else stands there, such as the name of a project.
+    #[command(external_subcommand)]
+    Unknown(Vec<String>),
 }
 
 pub fn run(daemon: &Address, args: &LeadArgs) -> anyhow::Result<()> {
+    let group = args.group.as_deref();
+    let open = || Whose::open(daemon, group);
     match &args.action {
         None => {
             session::ensure_terminal()?;
-            talk(Here::open(daemon)?)
+            talk(open()?)
         }
-        Some(LeadCommand::Clear) => clear(Here::open(daemon)?),
-        Some(LeadCommand::Log { conversation }) => log(&mut Here::open(daemon)?, *conversation),
-        Some(LeadCommand::List) => list(&mut Here::open(daemon)?),
+        Some(LeadCommand::Clear) => clear(open()?),
+        Some(LeadCommand::Log { conversation }) => log(open()?, *conversation),
+        Some(LeadCommand::List) => list(open()?),
         Some(LeadCommand::Status { json }) => {
-            let leads = leads(&mut host::connect(daemon)?)?;
+            let leads = match group {
+                Some(_) => vec![open()?.status()?],
+                None => leads(&mut host::connect(daemon)?)?,
+            };
             let text = if *json {
                 to_json(&leads)?
             } else {
-                Shown::new(daemon, "").status(&leads)
+                status(daemon, &leads)
             };
             terminal::print(&text)
         }
+        Some(LeadCommand::Unknown(words)) => bail!("{}", refusal(group, words)),
+    }
+}
+
+/// Why `nook lead` does nothing with these `words`, which are no command of it.
+fn refusal(group: Option<&str>, words: &[String]) -> String {
+    let word = words.first().map_or("", String::as_str);
+    let is_group = |it: &String| it == "--group" || it.starts_with("--group=");
+    // What follows such a word is not taken for an option.
+    if group.is_some() || words.iter().any(is_group) {
+        return format!(
+            "a lead is that of a project or of a group, not of both; leave out either {word:?} or \
+             `--group`"
+        );
+    }
+    format!(
+        "`nook lead` has no command {word:?}; for the lead of a project, run it in the directory of \
+         the project, and for that of a group, name the group with `--group`"
+    )
+}
+
+/// The lead that a command is about.
+struct Whose {
+    daemon: Address,
+    lead: LeadKey,
+    /// What a person reads for the project or the group.
+    label: String,
+    connection: Connection,
+}
+
+impl Whose {
+    /// Connects to `daemon`, which is started if none runs, and finds the `group` there, or else the
+    /// project of the current directory.
+    fn open(daemon: &Address, group: Option<&str>) -> anyhow::Result<Self> {
+        let Some(name) = group else {
+            let here = Here::open(daemon)?;
+            return Ok(Self {
+                lead: LeadKey::Project(here.name()),
+                daemon: here.daemon,
+                label: here.label,
+                connection: here.connection,
+            });
+        };
+        let mut connection = host::connect(daemon)?;
+        let group = ProjectGroup::find(connection.projects(None)?.groups, name)?;
+        Ok(Self {
+            daemon: daemon.clone(),
+            lead: LeadKey::Group(group.id),
+            label: group.name.to_string(),
+            connection,
+        })
+    }
+
+    fn shown(&self) -> Shown<'_> {
+        Shown::new(&self.daemon, &self.lead, &self.label)
+    }
+
+    fn status(&mut self) -> anyhow::Result<LeadStatus> {
+        let mut leads = leads(&mut self.connection)?.into_iter();
+        let status = leads.find(|it| it.of == self.lead);
+        status.with_context(|| format!("the {} was removed just now", self.lead.kind()))
     }
 }
 
 /// Starts the lead unless it runs, and shows its terminal until it ends or the user leaves.
-fn talk(mut here: Here) -> anyhow::Result<()> {
-    let project = here.name();
-    let shown = Shown::new(&here.daemon, &here.label);
-    // The first talk makes the copy, which can take a while in a large repository.
+fn talk(mut whose: Whose) -> anyhow::Result<()> {
+    let (daemon, key) = (whose.daemon.clone(), whose.lead.clone());
+    let shown = Shown::new(&daemon, &key, &whose.label);
+    // The first talk makes the copies, which can take a while with a large repository.
     terminal::print(&format!("going to {}\n", shown.lead()))?;
-    let start = Request::StartLead {
-        project: project.clone(),
-    };
-    let lead = lead_of(&mut here.connection, &start)?;
+    let start = Request::StartLead { lead: key.clone() };
+    let lead = lead_of(&mut whose.connection, &start)?;
     terminal::print(&shown.opening(&lead))?;
-    let attached = here
-        .connection
-        .attach_lead(project.clone(), session::window_size());
+    let attached = { whose.connection }.attach_lead(key.clone(), session::window_size());
     let left = attached.and_then(session::show);
     // Also after a failure, because the program can have ended before anybody was attached.
     let is_detached = matches!(left, Ok(Left::Detached));
-    let now = now(&here.daemon, project.clone());
-    let made = tasks_of(&here.daemon, project, lead.conversation);
+    let now = now(&daemon, key.clone());
+    let made = tasks_of(&daemon, key.clone(), lead.conversation);
     let text = shown.parting(&lead, is_detached, now) + &shown.new_tasks(&lead, made);
     terminal::print(&text)?;
     left.map(drop)
 }
 
+/// The tasks that a lead has made, as far as somebody can tell.
+struct Made {
+    tasks: Vec<LeadTask>,
+    /// The projects whose tasks nobody can read now, each with why.
+    unread: Vec<String>,
+}
+
 /// The tasks that the lead has made in this `conversation`, also if that is over by now. `None` if
 /// nobody can tell.
-fn tasks_of(daemon: &Address, project: ProjectName, conversation: u32) -> Option<Vec<LeadTask>> {
-    let request = Request::ListLeadTasks {
-        project,
-        conversation,
-    };
+fn tasks_of(daemon: &Address, lead: LeadKey, conversation: u32) -> Option<Made> {
+    let request = Request::ListLeadTasks { lead, conversation };
     let Ok(Attempt::Ready(mut connection)) = client::attempt(daemon) else {
         return None;
     };
     match connection.request(&request) {
-        Ok(Response::LeadTasks { tasks }) => Some(tasks),
+        Ok(Response::LeadTasks { tasks, unread }) => Some(Made { tasks, unread }),
         _ => None,
     }
 }
 
 /// The lead as it is now, or `None` if the daemon does not run anymore.
-fn now(daemon: &Address, project: ProjectName) -> anyhow::Result<Option<Lead>> {
+fn now(daemon: &Address, lead: LeadKey) -> anyhow::Result<Option<Lead>> {
     // Not `connect`, which would start a daemon if this one has stopped.
     match client::attempt(daemon)? {
         Attempt::Ready(mut connection) => {
-            lead_of(&mut connection, &Request::ShowLead { project }).map(Some)
+            lead_of(&mut connection, &Request::ShowLead { lead }).map(Some)
         }
         _ => Ok(None),
     }
@@ -160,49 +234,44 @@ fn leads(connection: &mut Connection) -> anyhow::Result<Vec<LeadStatus>> {
     }
 }
 
-fn clear(mut here: Here) -> anyhow::Result<()> {
-    let project = here.name();
-    match here.connection.request(&Request::ClearLead { project })? {
-        Response::LeadCleared(cleared) => {
-            terminal::print(&Shown::new(&here.daemon, &here.label).cleared(&cleared))
-        }
+fn clear(mut whose: Whose) -> anyhow::Result<()> {
+    let lead = whose.lead.clone();
+    match whose.connection.request(&Request::ClearLead { lead })? {
+        Response::LeadCleared(cleared) => terminal::print(&whose.shown().cleared(&cleared)),
         other => Err(unexpected(other)),
     }
 }
 
-fn log(here: &mut Here, conversation: Option<u32>) -> anyhow::Result<()> {
-    let project = here.name();
+fn log(mut whose: Whose, conversation: Option<u32>) -> anyhow::Result<()> {
     let mut copier = Copier::new();
-    let text = here.connection.read_lead_log(project, conversation)?;
+    let text = whose.connection.read_lead_log(whose.lead, conversation)?;
     if copier.copy(text)?.is_break() {
         return Ok(());
     }
     copier.finish()
 }
 
-fn list(here: &mut Here) -> anyhow::Result<()> {
-    let project = here.name();
-    let leads = leads(&mut here.connection)?;
-    let mut leads = leads.into_iter();
-    let status = leads.find(|lead| lead.project == project);
-    let status = status.context("the project was removed just now")?;
+fn list(mut whose: Whose) -> anyhow::Result<()> {
+    let status = whose.status()?;
     if let Some(error) = status.error {
         bail!("{error}");
     }
-    terminal::print(&Shown::new(&here.daemon, &here.label).conversations(&status))
+    terminal::print(&whose.shown().conversations(&status))
 }
 
 /// What a person reads about a lead.
 struct Shown<'a> {
     daemon: &'a Address,
-    /// What people call the project.
+    key: &'a LeadKey,
+    /// What people call the project or the group.
     label: String,
 }
 
 impl<'a> Shown<'a> {
-    fn new(daemon: &'a Address, label: &str) -> Self {
+    fn new(daemon: &'a Address, key: &'a LeadKey, label: &str) -> Self {
         Self {
             daemon,
+            key,
             label: one_line(label),
         }
     }
@@ -213,7 +282,13 @@ impl<'a> Shown<'a> {
 
     /// How the user calls `nook lead` with `arguments`, in backticks.
     fn command(&self, arguments: &str) -> String {
-        let command = host::command_for(self.daemon, &format!("lead {arguments}"));
+        let group = match self.key {
+            LeadKey::Project(_) => String::new(),
+            // The ID needs no quotes in any shell.
+            LeadKey::Group(id) if !is_plain(&self.label) => format!("--group {id} "),
+            LeadKey::Group(_) => format!("--group {} ", self.label),
+        };
+        let command = host::command_for(self.daemon, &format!("lead {group}{arguments}"));
         format!("`{}`", command.trim_end())
     }
 
@@ -223,8 +298,9 @@ impl<'a> Shown<'a> {
             "{} is the agent {:?}, and changes nothing: what it writes is taken away and kept\n{}\n",
             self.lead(),
             lead.agent,
-            reads(lead)
+            reads(self.key, lead)
         );
+        text += &copies(self.key, lead);
         if lead.can_make_tasks {
             text += "ask it for a task, and it adds one to the queue\n";
         }
@@ -284,15 +360,25 @@ impl<'a> Shown<'a> {
     /// Each task that the lead has `made` and that the [`opening`](Self::opening) for `before` did not
     /// have, on a line. So none is left out, also if nobody could read them then. `made` is `None` if
     /// nobody can tell now.
-    fn new_tasks(&self, before: &Lead, made: Option<Vec<LeadTask>>) -> String {
-        let Some(mut tasks) = made else {
+    fn new_tasks(&self, before: &Lead, made: Option<Made>) -> String {
+        let Some(Made { mut tasks, unread }) = made else {
             let all = host::command_for(self.daemon, "status");
             return format!(
                 "Nook cannot say now which tasks the lead has made; `{all}` lists all tasks\n"
             );
         };
-        tasks.retain(|task| before.tasks.iter().all(|it| it.id != task.id));
-        lines(&tasks)
+        // Each project of a group has a task 1.
+        let which = |task: &LeadTask| (task.project.clone(), task.id);
+        tasks.retain(|task| before.tasks.iter().all(|it| which(it) != which(task)));
+        let mut text = lines(&tasks);
+        for why in unread {
+            let why = one_line(&why);
+            let _ = writeln!(
+                text,
+                "Nook cannot say now which tasks the lead has made for {why}"
+            );
+        }
+        text
     }
 
     /// The last of the `tasks` that the lead has made, each on a line.
@@ -357,11 +443,26 @@ impl<'a> Shown<'a> {
         if change.more_paths > 0 {
             paths.push(format!("{} more", change.more_paths));
         }
+        // The lead of a project has one copy, and nothing beside it.
+        let (changed, all) = match (self.key, &change.label) {
+            (LeadKey::Project(_), _) => ("changed".to_owned(), "in the copy".to_owned()),
+            (LeadKey::Group(_), Some(label)) => (
+                format!("changed in {label}"),
+                format!("in the copy of {label}"),
+            ),
+            (LeadKey::Group(_), None) => (
+                "wrote beside the copies".to_owned(),
+                "beside the copies".to_owned(),
+            ),
+        };
         let what = match &change.not_compared {
-            None => format!("Nook took away what the lead changed: {}", paths.join(", ")),
+            None => format!(
+                "Nook took away what the lead {changed}: {}",
+                paths.join(", ")
+            ),
             Some(why) => format!(
-                "Nook took away all that was in the copy, because nobody can tell what the lead \
-                 changed: {why}"
+                "Nook took away all that was {all}, because nobody can tell what the lead changed: \
+                 {why}"
             ),
         };
         let machine = match self.daemon {
@@ -404,55 +505,96 @@ impl<'a> Shown<'a> {
         }
         table("", &rows)
     }
+}
 
-    /// The leads of all projects, with what a person has to know of each.
-    fn status(&self, leads: &[LeadStatus]) -> String {
-        if leads.is_empty() {
-            return "there is no project, so there is no lead\n".to_owned();
-        }
-        let rows: Vec<_> = leads
-            .iter()
-            .map(|status| {
-                let about = match (&status.error, &status.lead) {
-                    (Some(error), _) => error.clone(),
-                    (None, Some(lead)) => {
-                        format!("conversation {}: {}", lead.conversation, reads(lead))
-                    }
-                    (None, None) => "no conversation".to_owned(),
-                };
-                let state = status.state.map_or("unknown", in_words);
-                [one_line(&status.label), state.to_owned(), one_line(&about)]
-            })
-            .collect();
-        let rows = table("", &rows);
-        let mut text = String::new();
-        for (row, status) in rows.lines().zip(leads) {
-            let _ = writeln!(text, "{row}");
-            if let Some(lead) = &status.lead {
-                let more = self.still_runs(lead)
-                    + &sentences(&lead.said)
-                    + &self.changes(&lead.changes)
-                    + &self.tasks(&lead.tasks);
-                for line in more.lines() {
-                    let _ = writeln!(text, "  {line}");
+/// These `leads`, with what a person has to know of each.
+fn status(daemon: &Address, leads: &[LeadStatus]) -> String {
+    if leads.is_empty() {
+        return "there is no project, so there is no lead\n".to_owned();
+    }
+    let rows: Vec<_> = leads
+        .iter()
+        .map(|status| {
+            let about = match (&status.error, &status.lead) {
+                (Some(error), _) => error.clone(),
+                (None, Some(lead)) => {
+                    let reads = reads(&status.of, lead);
+                    format!("conversation {}: {reads}", lead.conversation)
                 }
+                (None, None) => "no conversation".to_owned(),
+            };
+            let label = one_line(&status.label);
+            // A project can have the same name.
+            let label = match status.of {
+                LeadKey::Project(_) => label,
+                LeadKey::Group(_) => format!("{label} (group)"),
+            };
+            let state = status.state.map_or("unknown", in_words);
+            [label, state.to_owned(), one_line(&about)]
+        })
+        .collect();
+    let rows = table("", &rows);
+    let mut text = String::new();
+    for (row, status) in rows.lines().zip(leads) {
+        let _ = writeln!(text, "{row}");
+        if let Some(lead) = &status.lead {
+            let shown = Shown::new(daemon, &status.of, &status.label);
+            let more = copies(&status.of, lead)
+                + &shown.still_runs(lead)
+                + &sentences(&lead.said)
+                + &shown.changes(&lead.changes)
+                + &shown.tasks(&lead.tasks);
+            for line in more.lines() {
+                let _ = writeln!(text, "  {line}");
             }
         }
-        text
+    }
+    text
+}
+
+/// Whether every shell takes `name` as it is.
+fn is_plain(name: &str) -> bool {
+    let is_plain = |it: char| it.is_ascii_alphanumeric() || matches!(it, '-' | '_' | '.');
+    name.starts_with(|it: char| it.is_ascii_alphanumeric()) && name.chars().all(is_plain)
+}
+
+/// What `lead` is given to read, that of `key`.
+fn reads(key: &LeadKey, lead: &Lead) -> String {
+    let limits = "to read, without what is not committed and without other branches";
+    match (key, &lead.copies[..]) {
+        (LeadKey::Project(_), [copy]) => {
+            let branch = one_line(&copy.branch);
+            match short(copy) {
+                Some(commit) => format!("it is given a copy of {branch} at {commit} {limits}"),
+                None => format!(
+                    "its copy of {branch} is not complete now, and the next talk repairs that"
+                ),
+            }
+        }
+        _ => format!("it is given a copy of each project {limits}"),
     }
 }
 
-/// What `lead` is given to read.
-fn reads(lead: &Lead) -> String {
-    let branch = one_line(&lead.branch);
-    match &lead.commit {
-        Some(commit) => format!(
-            "it is given a copy of {branch} at {} to read, without what is not committed and \
-             without other branches",
-            commit.get(..SHORT).unwrap_or(commit)
-        ),
-        None => format!("its copy of {branch} is not complete now, and the next talk repairs that"),
-    }
+/// A line for each project of a group with what `lead`, that of `key`, is given of it. That of a
+/// project has only one, which [`reads`] names.
+fn copies(key: &LeadKey, lead: &Lead) -> String {
+    let LeadKey::Group(_) = key else {
+        return String::new();
+    };
+    let line = |copy: &LeadCopy| {
+        let label = one_line(&copy.label);
+        match short(copy) {
+            Some(commit) => format!("{label}: {} at {commit}\n", one_line(&copy.branch)),
+            None => format!("{label}: cannot be read now\n"),
+        }
+    };
+    lead.copies.iter().map(line).collect()
+}
+
+/// The first digits of the commit that is in `copy`.
+fn short(copy: &LeadCopy) -> Option<&str> {
+    let commit = copy.commit.as_deref()?;
+    Some(commit.get(..SHORT).unwrap_or(commit))
 }
 
 /// Each of the `tasks` on a line of its own.
@@ -492,6 +634,7 @@ struct OneLead<'a> {
     agent: Option<&'a str>,
     branch: Option<&'a str>,
     commit: Option<&'a str>,
+    copies: &'a [LeadCopy],
     is_running: bool,
     still_runs: Option<&'a str>,
     said: &'a [String],
@@ -504,16 +647,23 @@ struct OneLead<'a> {
 fn to_json(leads: &[LeadStatus]) -> anyhow::Result<String> {
     let leads = leads.iter().map(|status| {
         let lead = status.lead.as_ref();
+        let copies: &[LeadCopy] = lead.map_or(&[], |lead| &lead.copies);
+        // A group has one of each for each project, which are in `copies`.
+        let copy = match status.of {
+            LeadKey::Project(_) => copies.first(),
+            LeadKey::Group(_) => None,
+        };
         OneLead {
-            lead: status.project.as_str(),
+            lead: status.of.name().as_str(),
             label: &status.label,
-            kind: "project",
+            kind: status.of.kind(),
             state: status.state,
-            reads: vec![status.project.as_str()],
+            reads: status.reads.iter().map(|it| it.name.as_str()).collect(),
             conversation: lead.map(|lead| lead.conversation),
             agent: lead.map(|lead| &*lead.agent),
-            branch: lead.map(|lead| &*lead.branch),
-            commit: lead.and_then(|lead| lead.commit.as_deref()),
+            branch: copy.map(|copy| &*copy.branch),
+            commit: copy.and_then(|copy| copy.commit.as_deref()),
+            copies,
             is_running: lead.is_some_and(|lead| lead.is_running),
             still_runs: lead.and_then(|lead| lead.still_runs.as_deref()),
             said: lead.map_or(&[], |lead| &lead.said),

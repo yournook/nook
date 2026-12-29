@@ -9,13 +9,14 @@ use serde::{Deserialize, Serialize};
 use crate::Error;
 use crate::error::describe;
 use crate::private;
+use crate::project::ProjectName;
 use crate::task_git::file_error;
 
 /// The directory with everything that was in the copy.
 pub(super) const FILES: &str = "files";
 
 /// The file that says what changed.
-const RECORD: &str = "change.json";
+pub(super) const RECORD: &str = "change.json";
 
 /// Something that the lead changed. It is kept, and is not in the copy anymore.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -23,9 +24,12 @@ pub(crate) struct Change {
     /// Its number in the conversation, from 1 on.
     #[serde(skip)]
     pub(crate) number: u32,
-    /// What changed, relative to the copy and sorted. A directory of which the repository has
-    /// nothing is one path with a `/` at its end, and the Git directory is `.git`. A path can have
-    /// control characters in it.
+    /// The project whose copy it was in, or `None` if it was beside the copies or nobody can tell.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) project: Option<ProjectName>,
+    /// What changed, relative to the copy, or to the directory with the copies, and sorted. A
+    /// directory of which the repository has nothing is one path with a `/` at its end, and the Git
+    /// directory is `.git`. A path can have control characters in it.
     pub(crate) paths: Vec<String>,
     /// Why nobody can tell what changed. There are no paths then.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -59,6 +63,7 @@ impl Change {
         let read = fs::read(&file).and_then(|text| Ok(serde_json::from_slice(&text)?));
         let read = read.unwrap_or_else(|error: io::Error| Self {
             number,
+            project: None,
             paths: Vec::new(),
             not_compared: Some(describe(&file_error(&file, &error))),
             repositories: Vec::new(),

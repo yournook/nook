@@ -105,6 +105,9 @@ The board has the tasks of all projects of the group, and each card names its pr
 | `nook group list` | Lists the groups and their projects |
 | `nook project join <GROUP> [PROJECT]` | Moves a project into a group that exists |
 | `nook project leave [PROJECT]` | Takes a project out of its group |
+| `nook lead --group <GROUP>` | Talks with [the lead of the group](../lead.md#the-lead-of-a-group), which reads all its projects and makes tasks in them |
+
+If a project leaves the group, or the group is removed, the conversation with the lead of the group ends, also in the middle of an answer. It can [still be read](../lead.md#the-lead-of-a-group).
 
 `nook project join` never makes a group. For a name that no group has, it says which groups there are and how to make one.
 

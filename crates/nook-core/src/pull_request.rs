@@ -19,6 +19,7 @@
 mod alike;
 mod answer;
 mod base;
+mod by_hand;
 pub(crate) mod closing;
 mod end;
 pub(crate) mod event;
@@ -55,6 +56,7 @@ use crate::text::plain;
 
 pub(crate) use answer::{BATCH, kept_of_comment, read_statuses, statuses};
 pub use base::BaseBranch;
+pub(crate) use by_hand::opened_by_hand;
 pub use closing::{
     AppliedRule, CloseRule, ClosedInQueue, Closing, DropRule, NotDropped, RETRY, RetryComment,
     RuleReport, RuleRetries, WONTFIX,
@@ -286,11 +288,12 @@ impl Push<'_> {
             .pull_request
             .as_ref()
             .zip(task.pull_request_status.clone());
+        let events = store.events(self.id)?;
         let status = before
             .filter(|(known, status)| {
                 known.number == pull_request.number && status.state == PullRequestState::Open
             })
-            .map(|(_, status)| status.after_push(pull_request.commit.clone()));
+            .map(|(_, status)| status.after_push(pull_request.commit.clone(), &events));
         store.record_push(self.id, pull_request.clone(), status)?;
         tracing::info!(task = %self.id, url = pull_request.url, "pushed the task to its pull request");
         Ok((task, pull_request))

@@ -6,8 +6,13 @@
 //! before saw it costs more. The worktree is read when somebody looks at the details of its
 //! task, and by a run that takes the commits over.
 //!
-//! Nothing here starts a task. The only one whose state it changes is one that Nook has begun to run
-//! again by itself and that still waits: with new commits, it does not wait anymore.
+//! A round starts the gates of a task whose new commits a person has pushed, see [`push`]. Besides
+//! that, the only task whose state it changes is one that Nook has begun to run again by itself and
+//! that still waits: with new commits, it does not wait anymore.
+
+mod opened;
+mod push;
+mod refs;
 
 use std::collections::HashMap;
 use std::path::Path;
@@ -17,13 +22,16 @@ use std::time::Duration;
 use tokio::task::{JoinHandle, spawn_blocking};
 use tokio::time::{sleep, timeout};
 
+pub(super) use opened::Asked;
+pub(super) use push::Waits;
+use refs::refs;
+
 use super::Scheduler;
 use crate::Error;
 use crate::by_hand::{self, WorktreeNow, left, start};
 use crate::config::load_project;
 use crate::error::describe;
 use crate::event::{BranchLeft, CommitsFound, Event};
-use crate::git::git;
 use crate::prepared::made::LeftOut;
 use crate::project::{Project, ProjectName, Registry};
 use crate::pull_request::{MergeTarget, merge_target};
@@ -189,10 +197,10 @@ impl Scheduler {
         if tasks.is_empty() {
             return Ok(());
         }
-        let heads = heads(&project.git_dir)?;
+        let refs = refs(&project.git_dir)?;
         let mut read = None;
         for task in tasks {
-            let now = (task.state_event, heads.get(&task.branch).cloned());
+            let now = (task.state_event, refs.heads.get(&task.branch).cloned());
             let is_noted = before.seen.get(&task.id) == Some(&now);
             let looked = if is_noted {
                 Ok(true)
@@ -220,6 +228,12 @@ impl Scheduler {
             }
             let what = format!("task {} of project {}", task.id, project.name);
             round.note(before, what, looked.map(drop));
+            // As it is after the look.
+            let followed = store
+                .task(task.id)
+                .and_then(|now| self.follow_push(project, &now, refs.on_remote_of(&now)));
+            let what = format!("task {} of project {} on GitHub", task.id, project.name);
+            round.note(before, what, followed);
         }
         Ok(())
     }
@@ -434,9 +448,13 @@ impl Scheduler {
         if !task.takes_commits() {
             return Ok(WorktreeNow::default());
         }
+        let push_waits = self.why_push_waits(project, &task);
         let history = store.history(id)?;
         if !history.has_recorded_worktree() {
-            return Ok(WorktreeNow::default());
+            return Ok(WorktreeNow {
+                push_waits,
+                ..WorktreeNow::default()
+            });
         }
         // Not that of a run, which can begin meanwhile, nor one that is made from its name.
         let index = self.0.nook.task_index(project, id);
@@ -444,7 +462,8 @@ impl Scheduler {
         let git = TaskGit::reopen_as_it_is(id, &registered.git_dir, &task.worktree, index)?;
         let left_out = history.worktree();
         let left_out = left_out.map(|config| LeftOut::new(config, history.placed.as_ref()));
-        by_hand::worktree_now(&git, &task.branch, &left_out.unwrap_or_default())
+        let now = by_hand::worktree_now(&git, &task.branch, &left_out.unwrap_or_default())?;
+        Ok(WorktreeNow { push_waits, ..now })
     }
 }
 
@@ -464,18 +483,6 @@ pub(super) fn log<T>(id: TaskId, noted: Result<T, Error>) {
         let error = describe(&error);
         tracing::warn!(task = %id, error, "could not look for new commits");
     }
-}
-
-/// The commit of every branch of the repository `repo`.
-fn heads(repo: &Path) -> Result<HashMap<String, String>, Error> {
-    const BRANCHES: &str = "refs/heads/";
-    let format = "--format=%(objectname) %(refname)";
-    let refs = git(repo, ["for-each-ref", format, BRANCHES]).text()?;
-    let heads = refs.lines().filter_map(|line| {
-        let (commit, name) = line.split_once(' ')?;
-        Some((name.strip_prefix(BRANCHES)?.to_owned(), commit.to_owned()))
-    });
-    Ok(heads.collect())
 }
 
 #[cfg(test)]

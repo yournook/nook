@@ -9,9 +9,7 @@ use std::time::{Duration, SystemTime};
 
 use serde::{Deserialize, Serialize};
 
-#[cfg(doc)]
-use crate::event::Event;
-use crate::event::{PullRequest, unix_millis};
+use crate::event::{Event, PullRequest, RecordedEvent, unix_millis};
 use crate::pull_request::alike::tell_apart;
 use crate::pull_request::base::BaseBranch;
 use crate::pull_request::job::JobEnd;
@@ -215,7 +213,8 @@ pub struct Review {
     pub author: String,
     /// What they think.
     pub verdict: ReviewVerdict,
-    /// Whether Nook pushed another commit after it knew this review.
+    /// Whether another commit was pushed after Nook knew this review: by Nook, or by a person, once
+    /// that commit has passed.
     pub is_answered: bool,
 }
 
@@ -327,14 +326,17 @@ impl PullRequestStatus {
         self
     }
 
-    /// What is left of this status after Nook pushed `commit`: GitHub has decided nothing
-    /// about it yet, and the changes that were requested are answered.
-    pub(crate) fn after_push(self, commit: String) -> Self {
-        let mut pushed = self.before_checks(commit);
-        for review in &mut pushed.reviews {
-            review.is_answered = true;
+    /// What is left of this status, which the `events` of the task say, after `commit` was pushed. The
+    /// reviews that Nook knew while the branch was at another commit are answered. GitHub has decided
+    /// nothing about the commit yet, unless it has named it already, because a person pushed it.
+    pub(crate) fn after_push(mut self, commit: String, events: &[RecordedEvent]) -> Self {
+        for review in &mut self.reviews {
+            review.is_answered |= was_there_without(events, &review.id, &commit);
         }
-        pushed
+        if self.commit == commit {
+            return self;
+        }
+        self.before_checks(commit)
     }
 
     /// This status for `commit`, which GitHub does not know about yet.
@@ -357,6 +359,17 @@ impl PullRequestStatus {
             self.checks_registered = true;
         }
     }
+}
+
+/// Whether GitHub named the `review` while the branch was at another commit than `commit`, as far as
+/// the `events` of the task say.
+fn was_there_without(events: &[RecordedEvent], review: &str, commit: &str) -> bool {
+    events.iter().any(|recorded| match &recorded.event {
+        Event::PullRequestObserved(status) => {
+            status.commit != commit && status.reviews.iter().any(|known| known.id == review)
+        }
+        _ => false,
+    })
 }
 
 /// Why a pull request needs the user.

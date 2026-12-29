@@ -4,7 +4,7 @@
 //! of a task say is here: its details, what another run starts from, and what a change is
 //! compared with. This is the only place that takes it out of the events.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 use nook_shell::Rules;
@@ -34,10 +34,13 @@ use crate::resume::undelivered::Undelivered;
 use crate::resume::{Conversation, Conversations};
 use crate::status::{AgentReport, CheckReport, LeftRunning, OperationsSource};
 use crate::store::EventStore;
-use crate::task::{TaskId, TaskState};
+use crate::task::{StoppedBy, TaskId, TaskState};
 use crate::task_git::sparse::staged::Expected;
 use crate::task_log;
 use crate::transition::Trigger;
+
+/// The most runs that begin by themselves to take over a commit if all of them end before its gates.
+const MOST_WITHOUT_GATES: u32 = 3;
 
 /// What was recorded about the runs of a task, up to the one that its events end in.
 #[derive(Debug, Default)]
@@ -119,6 +122,11 @@ pub(crate) struct History {
     pub(crate) by_hand: Option<ByHand>,
     /// The commits that the run takes over, until they are recorded or the run has ended.
     pub(crate) taken: Option<ByHand>,
+    /// The commits that were recorded, and those for which only a person begins another run, see
+    /// [`Self::end_take_over`]. A push of one of them starts no gates.
+    pub(crate) had_gates: HashSet<String>,
+    /// How many runs that took over a commit ended before they recorded it.
+    without_gates: HashMap<String, u32>,
     /// What was said first about who made a commit, by its hash.
     pub(crate) made_by: HashMap<String, CommitBy>,
     /// The commits with which a run went on and that a person made, or of which Nook cannot tell
@@ -203,6 +211,9 @@ pub(crate) struct Run {
     restarts: u32,
     /// Why they did the last time.
     restarted: Option<String>,
+    /// Whether it began by taking over commits that were all by a person. It has only gates, and
+    /// nothing of an earlier agent ran anymore.
+    checks_a_person: bool,
     /// Whether its checks have begun, also if they were interrupted since. Its setup is over then.
     pub(crate) is_set_up: bool,
     /// Whether the command of an agent ran in it.
@@ -494,6 +505,7 @@ impl History {
 
     fn record_commit(&mut self, commit: String) {
         self.agent_left = None;
+        self.had_gates.insert(commit.clone());
         self.last_commit = Some(commit.clone());
         self.found.commit = Some(commit);
         self.taken = None;
@@ -505,6 +517,20 @@ impl History {
         self.taken = Some(taken.clone());
         self.note_makers(&taken);
         self.by_hand = Some(taken);
+    }
+
+    /// The run has ended because of `stopped_by`. If it still takes a commit over, that had no gate.
+    /// What stopped the run can be over soon, so a push of the commit may start another one, unless a
+    /// person stopped it or too many ended like this.
+    fn end_take_over(&mut self, stopped_by: Option<StoppedBy>) {
+        let Some(taken) = self.taken.take() else {
+            return;
+        };
+        let runs = self.without_gates.entry(taken.commit.clone()).or_default();
+        *runs += 1;
+        if *runs == MOST_WITHOUT_GATES || stopped_by == Some(StoppedBy::Person) {
+            self.had_gates.insert(taken.commit);
+        }
     }
 
     /// Takes in what the branch has besides the recorded commit.
@@ -812,7 +838,7 @@ impl History {
         } else if change.to.is_finished() && !change.from.is_finished() {
             // Only the run that it started brings it in.
             self.update = None;
-            self.taken = None;
+            self.end_take_over(change.stopped_by);
         }
         if change.decision.is_some() {
             self.found.decision.clone_from(&change.decision);
@@ -889,6 +915,11 @@ impl History {
         self.runs.last().is_some_and(|run| run.agent_started)
     }
 
+    /// Whether the last run had only gates, on commits that were all by a person.
+    pub(crate) fn checked_a_person(&self) -> bool {
+        self.runs.last().is_some_and(|run| run.checks_a_person)
+    }
+
     /// Whether Nook began the last run by itself.
     fn is_by_nook(&self) -> bool {
         self.runs.last().is_some_and(|run| run.retried.is_some())
@@ -951,6 +982,10 @@ impl History {
             resumes: change.resumes,
             or_anew: change.or_anew,
             tells_all: change.starts_conversation() || change.is_by_nook(),
+            checks_a_person: self
+                .taken
+                .as_ref()
+                .is_some_and(|taken| !taken.needs_a_yes()),
             ..Run::default()
         });
         let run = self.run();

@@ -15,7 +15,7 @@ To push only with `p` or `nook task pr`, turn this off in `~/.nook/nook.toml` fo
 auto = false
 ```
 
-If either file turns it off, it is off. Turning it on again pushes only tasks that run after that.
+If either file turns it off, it is off. Turning it on again pushes only tasks that run after that. If you push the branch and open the pull request yourself, Nook [follows it all the same](by-hand.md#push-your-commits).
 
 `p` asks GitHub and then shows the repository, the branch, the number of commits, and the text that Nook writes: the gates, who approved the task, and [what you asked for](#what-the-pull-request-says). You can change the title, and open the pull request as a draft. `enter` pushes the branch and opens it. The title and the text are those that Nook uses on its own, and it opens no drafts.
 

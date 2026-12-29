@@ -13,6 +13,8 @@
 //! A task that started from the changes of others waits for their merge. If they were merged
 //! with a squash or a rebase, its branch is brought up to date first, see [`crate::earlier`].
 //! That is another run, and the end of it comes back here.
+//!
+//! What a person pushed instead is only followed, see [`by_hand`](super::by_hand).
 
 use std::thread;
 
@@ -47,11 +49,20 @@ impl Scheduler {
         loop {
             let this = self.clone();
             // A panic is already reported by the panic hook.
-            let found = spawn_blocking(move || this.tasks_to_push()).await;
-            for (project, id) in found.unwrap_or_default() {
+            let found = spawn_blocking(move || {
+                let to_push = this.tasks_to_push();
+                let to_follow = this.tasks_to_follow(&to_push);
+                (to_push, to_follow)
+            });
+            let (to_push, to_follow) = found.await.unwrap_or_default();
+            for (project, id) in to_push {
                 let this = self.clone();
                 // Each on its own, because a hook can make one push take long.
                 pushes.spawn_blocking(move || this.push_unasked(&project, id));
+            }
+            for (project, id) in to_follow {
+                let this = self.clone();
+                pushes.spawn_blocking(move || this.follow_opened(&project, id));
             }
             while pushes.try_join_next().is_some() {}
             // Looks again after a while in case a store could not be read.

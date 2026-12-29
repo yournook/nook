@@ -988,6 +988,7 @@
     ],
     "has_more": false,
     "is_draft": true,
+    "auto_merge": true,
     "rules": "needs_approval",
     "checks_registered": true
   },
@@ -1128,17 +1129,43 @@
       },
       {
         "base": "main",
+        "task": null,
+        "files": [
+          "src/lib.rs"
+        ],
+        "more_files": 0,
+        "comes": "being_solved"
+      },
+      {
+        "base": "main",
         "task": {
           "id": 8,
           "title": "Add \"it\"",
           "state": "verifying",
-          "pull_request": 40
+          "pull_request": 40,
+          "merges_by_itself": true
         },
         "files": [
           "src/lib.rs"
         ],
         "more_files": 3,
         "comes": "after_a_merge"
+      },
+      {
+        "base": "main",
+        "task": {
+          "id": 8,
+          "title": "Add \"it\"",
+          "state": "verifying",
+          "pull_request": 40,
+          "merges_by_itself": true
+        },
+        "files": [
+          "src/lib.rs"
+        ],
+        "more_files": 3,
+        "comes": "taken_in",
+        "turned": "auto_merge_off"
       }
     ]
   },

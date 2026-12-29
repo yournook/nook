@@ -228,7 +228,9 @@ struct ToStart<'h, 'a> {
 /// `unchanged` is awaited once the agent has exited with code 0 and no process of it is
 /// left. If the agent changed nothing and that needs no check, it gives what happens to
 /// the task instead. A task that would be Passed again goes on to Verifying if the agent
-/// left a note or was not heard.
+/// left a note or was not heard. If the agent was asked to solve a conflict before the gates, it is
+/// awaited after a failure or a timeout instead. It then says whether everything is committed, so that
+/// the gates can run all the same. They also run if that conversation is gone.
 ///
 /// `changed` is awaited if the agent failed without a sign of work, and its kind often cannot
 /// give one. It says whether something is known to be not as it was before the start. If not, what
@@ -279,10 +281,12 @@ pub async fn run(
     changed_refs: impl Future<Output = Result<RefsChanged, Error>>,
 ) -> Result<Ran, Error> {
     let mut cancel = pin!(lasting(cancel));
+    let mut unchanged = pin!(unchanged);
     let Ready { run, given } = ready;
     let (id, timeout) = (run.task.id, run.agent.timeout);
     let mut sent_back = SentBack::default();
     let mut others = Vec::new();
+    let solves = store.history(id)?.solves();
     let to_start = match given {
         Ok(given) => to_start(store, &run, given, None, &mut others).await,
         Err(error) => Err(error),
@@ -326,20 +330,20 @@ pub async fn run(
         // Another run in the same conversation would do no better.
         let mut cause = Cause::of(&ended, None);
         cause.failure = None;
-        let ends = end(Trigger::ConversationGone, reason.clone(), cause)?;
+        let (gone, reason) = without_conversation(solves, unchanged, reason).await;
+        let ends = end(gone, reason.clone(), cause)?;
         // Otherwise the task does not end, because another agent starts in it.
         keep_and_record(store, id, run.if_gone.is_none().then_some(&ends), left).await;
         others::compare(supervisor, store, of_task, others, may_run, cancel.as_mut()).await?;
-        let gone = (reason, cause);
+        let gone = (gone, reason, cause);
         return leave(supervisor, store, &run, gone, changed_refs, cancel).await;
     }
-    let note = match &ended {
-        Ok(_) => read_note(&run, prompt.as_deref()),
-        Err(_) => None,
-    };
+    let note = { ended.as_ref().ok() }.and_then(|_| read_note(&run, prompt.as_deref()));
     let has_note = note.is_some() || sent_back.has_note;
     let is_unheard = unheard.is_some();
     let is_over = ended.as_ref().is_ok_and(|ended| ended.stopped.is_ok());
+    // If it did not start, nothing of it is left either.
+    let is_gone = is_over || ended.is_err();
     let mut cause = Cause::of(&ended, limit);
     let (mut trigger, mut reason) = outcome(ended, limit, &format!("{timeout:?}"));
     let mut ends = end(trigger, reason.clone(), cause)?;
@@ -358,21 +362,20 @@ pub async fn run(
     let others = others.await?;
     let needs_a_look = has_note || is_unheard || !others.is_empty();
     let mut is_compared = false;
+    let did_fail = matches!(trigger, Trigger::AgentFailed | Trigger::AgentTimedOut);
+    // The gates were about to run before it began, and they still can if nothing of it is half done.
+    let may_go_on = solves && did_fail && is_gone && !supervisor.is_stopping();
+    if may_go_on && let Some(instead) = unchanged.as_mut().await {
+        trigger = instead;
+        reason.push_str(", and left nothing that is not committed");
+        (cause.failure, cause.waits) = (None, false);
+        // What is kept says that the task ends, which the gates decide now.
+        store.keep_end(id, &end(trigger, reason.clone(), cause)?);
+        store.forget_failed(id);
+    }
     if cause.failure.is_some() || cause.waits {
-        match note_refs(store, run.task, changed_refs, cancel).await {
-            Ok(_) => is_compared = true,
-            // That can be over soon, and the settings are compared again then.
-            Err(error @ Error::EventStore { .. }) => return Err(error),
-            Err(error) => {
-                (cause.failure, cause.waits) = (None, false);
-                if matches!(error, Error::Interrupted { .. }) {
-                    trigger = Trigger::Interrupted;
-                    reason.push_str("; the user stopped the task");
-                } else {
-                    reason = format!("{reason}; {}", refs::why_not_compared(&error));
-                }
-            }
-        }
+        let end = (&mut trigger, &mut reason, &mut cause);
+        is_compared = compare_refs(store, run.task, changed_refs, cancel, end).await?;
     }
     let mut unused = did_nothing(&run, trigger).filter(|_| is_over && !has_note);
     // A change in another repository says nothing here: it can be of a person.
@@ -380,6 +383,7 @@ pub async fn run(
         unused = None;
     }
     if trigger == Trigger::AgentSucceeded
+        && !solves
         && let Some(instead) = unchanged.await
         // A task that is Passed again would hide it.
         && !(needs_a_look && instead == Trigger::NothingChanged)
@@ -421,14 +425,30 @@ fn record_said(
     Ok(())
 }
 
+/// What happens to a task whose agent was to go on in a conversation that is gone, as `reason` says
+/// with a question for a person. If the agent `solves` a conflict before the gates, nobody has to
+/// answer that: what it made before is there, and the gates run if `unchanged` says so, as after every
+/// other failure of it. Otherwise it left something that a person has to look at.
+async fn without_conversation(
+    solves: bool,
+    unchanged: impl Future<Output = Option<Trigger>>,
+    reason: String,
+) -> (Trigger, String) {
+    if solves {
+        let why = resume::without_question(&reason).to_owned();
+        return (unchanged.await.unwrap_or(Trigger::AgentFailed), why);
+    }
+    (Trigger::ConversationGone, reason)
+}
+
 fn over(task: Task, is_compared: bool) -> Ran {
     let task = Box::new(task);
     Ran::Over { task, is_compared }
 }
 
 /// Leaves the conversation of `run`, which is gone, as `reason` says: for a new one, if there is a
-/// text for that. If it ends the task, that is because of `cause`. `changed_refs` and `cancel` are as
-/// for [`run`].
+/// text for that. Otherwise `gone` happens to the task, because of `cause`. `changed_refs` and
+/// `cancel` are as for [`run`].
 ///
 /// The task stays Running until the next one starts, which can be days later, and the recovery
 /// treats it like any other Running task: its agent failed. Nothing is delivered until then, and
@@ -437,14 +457,15 @@ async fn leave(
     supervisor: &Supervisor,
     store: &mut EventStore,
     run: &AgentRun<'_>,
-    (reason, cause): (String, Cause),
+    (gone, reason, cause): (Trigger, String, Cause),
     changed_refs: impl Future<Output = Result<RefsChanged, Error>>,
     mut cancel: Pin<&mut impl Future<Output = ()>>,
 ) -> Result<Ran, Error> {
     let id = run.task.id;
     if run.if_gone.is_none() {
-        let gone = Trigger::ConversationGone;
-        return Ok(over(finish(store, id, gone, reason, cause, None)?, false));
+        // If the gates run then, what the user wrote is still for the next agent.
+        let unused = (gone == Trigger::SolvingFailed).then_some(Unused::NotStarted);
+        return Ok(over(finish(store, id, gone, reason, cause, unused)?, false));
     }
     store.record_conversation_left(id, reason.clone())?;
     let compared = note_refs(store, run.task, changed_refs, cancel.as_mut()).await;
@@ -469,6 +490,36 @@ async fn leave(
     .await;
     let ended = finish(store, id, trigger, why, cause, None)?;
     Ok(over(ended, is_compared))
+}
+
+/// Compares and records what `changed_refs` finds before `task` ends in a way after which Nook may go
+/// on by itself. If that is not possible, the end is changed so that Nook does not. Returns whether it
+/// was compared.
+///
+/// # Errors
+///
+/// Fails if the store does.
+async fn compare_refs(
+    store: &mut EventStore,
+    task: &Task,
+    changed_refs: impl Future<Output = Result<RefsChanged, Error>>,
+    cancel: Pin<&mut impl Future<Output = ()>>,
+    (trigger, reason, cause): (&mut Trigger, &mut String, &mut Cause),
+) -> Result<bool, Error> {
+    let error = match note_refs(store, task, changed_refs, cancel).await {
+        Ok(_) => return Ok(true),
+        // That can be over soon, and the settings are compared again then.
+        Err(error @ Error::EventStore { .. }) => return Err(error),
+        Err(error) => error,
+    };
+    (cause.failure, cause.waits) = (None, false);
+    if matches!(error, Error::Interrupted { .. }) {
+        *trigger = Trigger::Interrupted;
+        reason.push_str("; the user stopped the task");
+    } else {
+        *reason = format!("{reason}; {}", refs::why_not_compared(&error));
+    }
+    Ok(false)
 }
 
 /// Records what `changed_refs` finds for the last run of `task`. Returns why the task cannot go on

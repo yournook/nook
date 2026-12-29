@@ -9,19 +9,24 @@
 
 pub(crate) mod move_branch;
 pub(crate) mod plain;
+mod solve;
 pub(crate) mod take_in;
+mod take_in_task;
 
 use std::path::PathBuf;
 use std::pin::pin;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use tokio::task::spawn_blocking;
 use tokio::time::sleep;
 
+use self::take_in::TakenIn;
 use crate::Error;
 use crate::account::Accounts;
+use crate::activity::Watch;
 use crate::agent::{self, AgentRun, Left, Ran, Ready, Talked};
+use crate::bases::is_ancestor;
 use crate::by_hand;
 use crate::changes::{self, Changes, Compared};
 use crate::check::{self, CheckRun, EarlierChecks};
@@ -47,6 +52,7 @@ use crate::recheck;
 use crate::refs;
 use crate::resume;
 use crate::retry::{self, Found};
+use crate::scheduler::Questions;
 use crate::scheduler::conflicts::{LookAfter, Looks};
 use crate::start::{Start, Starts, unrecorded};
 use crate::stop;
@@ -89,6 +95,8 @@ pub(crate) struct TaskRun<'a> {
     pub(crate) daemon_environment: &'a Environment,
     /// Hears that the agent has ended, and of new commits.
     pub(crate) conflicts: &'a Looks,
+    /// Says how old the answers of GitHub about the pull requests are.
+    pub(crate) questions: &'a Mutex<Questions>,
 }
 
 /// What a run of the checks verifies, and what it compares the results with.
@@ -104,6 +112,23 @@ struct Checked<'a> {
     earlier: EarlierChecks<'a>,
     /// The run before, if the checks that finished there keep their results.
     goes_on_from: Option<u32>,
+}
+
+impl<'a> Checked<'a> {
+    /// All checks of a commit with its changes, after an agent whose run began with `history`.
+    fn after(
+        (recorded, changes): &'a (CommitRecorded, DiffSummary),
+        loaded: &'a LoadedConfig,
+        history: &'a History,
+    ) -> Self {
+        Self {
+            commit: &recorded.commit,
+            changes,
+            loaded,
+            earlier: history.earlier_checks(),
+            goes_on_from: None,
+        }
+    }
 }
 
 /// What the run of an agent has besides the [`AgentRun`].
@@ -221,7 +246,7 @@ impl TaskRun<'_> {
         let refs = self.changed_refs(&ended, &before).await?;
         let task = refs::record(store, ended, refs)?;
         if task.state == TaskState::Verifying {
-            let checks = self.verify(store, &task, around, &before, look);
+            let checks = self.verify(store, &task, around, before, (look, &watch));
             Box::pin(checks).await?;
         }
         Ok(())
@@ -289,8 +314,14 @@ impl TaskRun<'_> {
                 },
                 given,
             };
-            // The commit that holds everything there is, if it was checked already.
-            let checked = history.if_unchanged.zip(history.before.commit.clone());
+            // The commit that holds everything there is, if it was checked already. An agent that solves
+            // a conflict before the gates can have committed that itself.
+            let checked = if history.solves() {
+                Some((Trigger::SolvingFailed, None))
+            } else {
+                let commit = history.before.commit.clone().map(Some);
+                history.if_unchanged.zip(commit)
+            };
             let unchanged = async {
                 let (trigger, commit) = checked?;
                 let is_unchanged =
@@ -343,15 +374,17 @@ impl TaskRun<'_> {
         by_hand::start::ensure_may_start(store, &self.git_dir, base, task.id).await
     }
 
-    /// Commits what the agent of the Verifying `task` changed since `base_commit`, takes the base
-    /// branch in, and runs the checks on that. `look` is dropped before the checks.
+    /// Commits what the agent of the Verifying `task` changed since `base_commit`, takes in another
+    /// task that is about to be merged and conflicts, or else the base branch, lets the agent solve a
+    /// conflict with that once, and runs the checks. `look` is dropped before anything else runs, and
+    /// `watch` watches the agent.
     async fn verify(
         &self,
         store: &mut EventStore,
         task: &Task,
         around: Around<'_>,
-        before: &Before,
-        look: LookAfter<'_>,
+        before: Before,
+        (look, watch): (LookAfter<'_>, &Watch),
     ) -> Result<(), Error> {
         let Around {
             history,
@@ -359,19 +392,64 @@ impl TaskRun<'_> {
             base_commit,
             ..
         } = around;
-        let own = self.commit(store, task, base_commit, &loaded.config.worktree, before);
+        let own = self.commit(store, task, base_commit, &loaded.config.worktree, &before);
         let own = own.await?;
-        let merged = self.take_base_in(store, task, loaded, before, (&own.0, &own.1));
-        let (recorded, changes) = merged.await?.unwrap_or(own);
+        let other = self.take_task_in(store, task, loaded, &before, (&own.0, &own.1));
+        if let Some(asked) = other.await? {
+            drop(look);
+            if asked.state != TaskState::Running {
+                return Ok(());
+            }
+            let solved = self.solve_and_check(store, &asked, around, before, watch);
+            return Box::pin(solved).await;
+        }
+        let taken_in = self.take_base_in(store, task, loaded, &before, (&own.0, &own.1));
+        let taken_in = taken_in.await?;
         drop(look);
-        let checked = Checked {
-            commit: &recorded.commit,
-            changes: &changes,
-            loaded,
-            earlier: history.earlier_checks(),
-            goes_on_from: None,
+        let now = match taken_in {
+            TakenIn::Nothing => None,
+            TakenIn::Merged(recorded, changes) => Some((recorded, changes)),
+            TakenIn::Conflict(conflict) => {
+                // The next agent is compared with what is there when it starts, so what changed since
+                // the last comparison would be lost.
+                let refs = self.changed_refs(task, &before).await?;
+                let compared = refs::record(store, task.clone(), refs)?;
+                if compared.state != TaskState::Verifying {
+                    return Ok(());
+                }
+                let asked = self.ask_to_solve(store, task, loaded, &before.git, *conflict);
+                if let Some(task) = asked.await? {
+                    let solved = self.solve_and_check(store, &task, around, before, watch);
+                    return Box::pin(solved).await;
+                }
+                None
+            }
         };
-        self.run_checks(store, task, checked, before).await
+        let checked = Checked::after(now.as_ref().unwrap_or(&own), loaded, history);
+        self.run_checks(store, task, checked, &before).await
+    }
+
+    /// Lets the agent of the Running `task`, which is asked for that, solve a conflict, and runs the
+    /// checks then. `before` is what the repository was before the last agent.
+    async fn solve_and_check(
+        &self,
+        store: &mut EventStore,
+        task: &Task,
+        around: Around<'_>,
+        before: Before,
+        watch: &Watch,
+    ) -> Result<(), Error> {
+        // The agent can wait for hours until it starts. What a person changes meanwhile would be taken
+        // for a change by the task if the daemon stopped.
+        store.forget_refs_read(task.id)?;
+        drop(before);
+        let Some(solved) = self.solve(store, task, around, watch).await? else {
+            return Ok(());
+        };
+        let checked = Checked::after(&solved.commit, around.loaded, &solved.history);
+        // Nothing is taken in a second time, however far the base branch has moved.
+        self.run_checks(store, &solved.task, checked, &solved.before)
+            .await
     }
 
     /// What the gates before the end of the agent of `task` get their diff from.
@@ -824,32 +902,44 @@ impl TaskRun<'_> {
         .await
     }
 
-    async fn has_same_refs(&self, task: &Task, before: &Before) -> bool {
-        // Logged there if it fails.
-        let changed = self.changed_refs(task, before).await;
-        changed.is_ok_and(|changed| changed.changes.is_empty())
-    }
-
-    /// Whether the worktree of `task` is on its branch and holds exactly `commit`, and
-    /// no ref or setting of the repository changed since `before`. What cannot be
-    /// found out counts as a change.
+    /// Whether the worktree of `task` is on its branch and holds exactly `commit`, and no ref or
+    /// setting of the repository changed since `before`. What cannot be found out counts as a change.
+    ///
+    /// Without a `commit`, it is the last one of the branch, which has to have the recorded one. The
+    /// gates run on it then, so of the refs only what [`refs::stops`] them counts.
     async fn is_unchanged(
         &self,
         task: &Task,
-        commit: String,
+        commit: Option<String>,
         left_out: LeftOut,
         before: &Before,
         expected: Expected,
     ) -> bool {
-        if !self.has_same_refs(task, before).await {
+        // Logged there if it fails.
+        let Ok(changed) = self.changed_refs(task, before).await else {
+            return false;
+        };
+        let counts = |change| commit.is_some() || refs::stops(change, task);
+        if changed.changes.iter().any(counts) {
             return false;
         }
         let (git, branch) = (before.git.clone(), task.branch.clone());
         let merging = before.merging.clone();
+        let made = task.commit.clone().filter(|_| commit.is_none());
         let compared = spawn_blocking(move || {
             git.ensure_on_branch(&branch)?;
-            if git.has_new_merge(&expected, merging.as_deref())? {
+            // The files of a merge can be those of the last commit.
+            let is_open = commit.is_none() && git.is_merging()?;
+            if is_open || git.has_new_merge(&expected, merging.as_deref())? {
                 return Err(Error::other("a merge is not committed yet"));
+            }
+            let commit = commit.map_or_else(|| git.head(), Ok)?;
+            // An agent that failed can have been about to make its commits anew.
+            let made = made.unwrap_or_else(|| commit.clone());
+            if !is_ancestor(git.common_dir(), &made, &commit)? {
+                return Err(Error::other(
+                    "the branch does not have what was made before",
+                ));
             }
             git.ensure_matches(&commit, &left_out)
         })

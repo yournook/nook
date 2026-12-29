@@ -74,7 +74,9 @@ impl StoppedBy {
             | Trigger::ConditionMetAtLimit
             | Trigger::ResourcesLow
             | Trigger::ChecksRestarted
-            | Trigger::ConversationGone => None,
+            | Trigger::ConversationGone
+            | Trigger::ConflictToSolve
+            | Trigger::SolvingFailed => None,
         }
     }
 }

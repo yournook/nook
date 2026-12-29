@@ -223,6 +223,7 @@ pub(crate) mod samples {
             ],
             has_more: false,
             is_draft: true,
+            auto_merge: Some(true),
             rules: Rules::NeedsApproval,
             checks_registered: true,
         }

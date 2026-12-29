@@ -45,13 +45,16 @@ fn conflicting() -> Task {
             built_on,
             files: vec!["src/lib.rs".to_owned()],
             base: None,
+            taken_in: None,
+            left_in: None,
+            not_asked: None,
         })),
         ..later(4, "c0de0001", Some(TaskState::Merged))
     }
 }
 
 /// The task 5 in `state`, which has what task 1 has now. The base branch conflicts with it.
-fn conflicting_with_base(state: TaskState) -> Task {
+pub(crate) fn conflicting_with_base(state: TaskState) -> Task {
     let mut conflict = conflicting().update_conflict.unwrap();
     conflict.base = Some("main".into());
     Task {

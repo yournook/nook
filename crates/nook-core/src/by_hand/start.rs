@@ -2,7 +2,9 @@
 //!
 //! A person can commit while the task waits for its slot, is prepared, or waits for an account. What
 //! a person started goes on with that. What Nook began by itself does not: the task goes back to
-//! where it was, and what Nook had planned for it is planned again once the commits are gone.
+//! where it was, and what Nook had planned for it is planned again once the commits are gone. But an
+//! agent that is to solve a conflict before the gates goes on: its run has made changes by then, and to
+//! go back would hide them.
 
 use std::path::Path;
 
@@ -32,7 +34,8 @@ pub(crate) async fn ensure_may_start(
     if !task.state.is_active() {
         return Err(Error::other(format!("task {id} is not to start anymore")));
     }
-    let stop = history.stopped.clone().map(|stopped| stopped.change);
+    let gives_way = task.is_begun_by_nook() && !history.solves();
+    let stop = { history.stopped.clone() }.filter(|_| gives_way);
     let looked = {
         let (repo, base) = (repo.to_owned(), base.to_owned());
         let branch = task.branch.clone();
@@ -43,10 +46,10 @@ pub(crate) async fn ensure_may_start(
         })
     };
     let looked = looked.await.expect("reading the branch does not panic");
-    if let Some(stop) = stop.filter(|_| task.is_begun_by_nook())
+    if let Some(stop) = stop
         && let Some(why) = why_not(looked.as_ref().map(|(found, _)| found.by_hand.as_deref()))
     {
-        give_back(store, &task, stop, &why)?;
+        give_back(store, &task, stop.change, &why)?;
         return Err(Error::other(why));
     }
     match looked {

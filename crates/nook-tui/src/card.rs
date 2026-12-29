@@ -207,7 +207,13 @@ fn reason_of_state(overview: &Task, now: Now<'_>, names_pull_request: bool) -> (
         TaskState::Running if overview.interactive => {
             return ("talking with you".to_owned(), quiet());
         }
-        TaskState::Running => return ("the agent works".to_owned(), quiet()),
+        TaskState::Running => {
+            let text = overview.solves_conflict_with().map_or_else(
+                || "the agent works".to_owned(),
+                |it| format!("the agent solves the conflict with {}", it.whose()),
+            );
+            return (text, quiet());
+        }
         TaskState::Verifying => match (&overview.waiting_check, &overview.running_check) {
             (Some(waiting), _) => {
                 let whole = waiting.to_string();

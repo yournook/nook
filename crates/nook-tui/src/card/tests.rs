@@ -53,6 +53,32 @@ fn a_task_that_runs_says_how_long_it_is_quiet() {
     );
 }
 
+/// docs/terminal-ui/board.md
+#[test]
+fn an_agent_that_solves_a_conflict_before_the_gates_says_so() {
+    let from = |state| Task {
+        previous_state: Some(state),
+        ..conflicting_with_base(TaskState::Running)
+    };
+    let solves = from(TaskState::Verifying);
+    let says = "the agent solves the conflict with main";
+    assert_eq!(reason(&solves, here()), says);
+    assert_eq!(
+        reason(&quiet_for(solves, 240), here()),
+        format!("{says} · quiet 4m")
+    );
+    // A run that began in another way has the conflict too, and this agent may not know of it.
+    assert_eq!(
+        reason(&from(TaskState::Preparing), here()),
+        "the agent works"
+    );
+    let mut with_task = from(TaskState::Verifying);
+    let conflict = with_task.update_conflict.as_mut().unwrap();
+    (conflict.base, conflict.taken_in) = (None, TaskId::new(1));
+    let says = "the agent solves the conflict with task 1";
+    assert_eq!(reason(&with_task, here()), says);
+}
+
 #[test]
 fn the_name_of_a_gate_is_cut_before_how_long_it_is_quiet() {
     let gate = quiet_for(verifying(1, (2, 4, "integration"), 600), 240);

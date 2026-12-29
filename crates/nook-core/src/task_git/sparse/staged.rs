@@ -145,6 +145,17 @@ impl TaskGit {
         Ok(content.map(|it| String::from_utf8_lossy(&it).trim_end().to_owned()))
     }
 
+    /// Whether any merge is not committed.
+    pub(crate) fn is_merging(&self) -> Result<bool, Error> {
+        Ok(self.merging()?.is_some())
+    }
+
+    /// Whether an `expected` merge is not committed. Its files can be those of the last commit all the
+    /// same, if somebody wants nothing of the other side.
+    pub(crate) fn is_merging_as(&self, expected: &Expected) -> Result<bool, Error> {
+        Ok(expected.asked(self.merging()?.as_deref()).is_some())
+    }
+
     /// The merge that is not committed, if there is one in a sparse checkout.
     pub(crate) fn merge_to_commit(&self) -> Result<Option<Merging>, Error> {
         if !self.has_patterns()? {

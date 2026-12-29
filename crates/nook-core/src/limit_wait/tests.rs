@@ -312,6 +312,24 @@ fn an_automatic_retry_between_two_limits_does_not_let_an_agent_go_around_in_circ
     }
 }
 
+/// Nobody has looked at the task then, so the resumes are counted as if the agent had gone on.
+#[test]
+fn an_agent_that_solves_a_conflict_before_the_gates_changes_nothing_about_the_resumes() {
+    let mut told = Told::stopped(1_000, Some(1_030));
+    let mut starts = 0;
+    while let Some(due) = told.next() {
+        starts += 1;
+        assert!(starts < 100, "it goes around in circles");
+        told.fire(due, Trigger::ConditionMet);
+        told.fire(due, Trigger::PreparationSucceeded);
+        told.fire(due, Trigger::AgentSucceeded);
+        told.fire(due, Trigger::ConflictToSolve);
+        assert!(told.task().limit_wait.began_last());
+        told.record(due + 60, Event::StateChanged(limited(Some(due + 90))));
+    }
+    assert_eq!((starts, told.never()), (3, Some(NoResume::NoProgress)));
+}
+
 /// While the automatic retries of the project are stopped, see [`crate::retry_stop`].
 #[test]
 fn a_retry_that_a_person_takes_over_in_the_queue_begins_the_count_of_resumes_anew() {

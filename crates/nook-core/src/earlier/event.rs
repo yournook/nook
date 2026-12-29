@@ -58,18 +58,49 @@ pub struct UpdateConflict {
     /// asked for the newer changes of the earlier tasks.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub base: Option<BaseBranch>,
+    /// The other task, if Nook has this one [take it in](crate::taken_in) before the gates.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub taken_in: Option<TaskId>,
+    /// If the branch has the merge already, but it is not solved in these files, the commit or the tree
+    /// that has them so: with conflict markers, or as Git had left them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub left_in: Option<String>,
+    /// Why Nook could not ask the agent to solve it before the gates, if a person may wonder.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub not_asked: Option<String>,
 }
 
 impl UpdateConflict {
+    /// Whether the branch has the merge already, but not solved.
+    pub(crate) fn is_merged(&self) -> bool {
+        self.left_in.is_some()
+    }
+
+    /// Whether Nook found it before the gates, when it took something in by itself.
+    pub(crate) fn is_before_gates(&self) -> bool {
+        self.base.is_some() || self.taken_in.is_some()
+    }
+
+    /// Names whose changes conflict, such as `main` or `task 1`.
+    #[must_use]
+    pub fn whose(&self) -> String {
+        match (&self.base, self.taken_in) {
+            (Some(base), _) => base.to_string(),
+            (None, Some(task)) => format!("task {task}"),
+            (None, None) => self.built_on.tasks(),
+        }
+    }
+
     /// Says what conflicts, on one line.
     #[must_use]
     pub fn describe(&self) -> String {
-        let whose = match &self.base {
-            Some(base) => base.to_string(),
-            None => self.built_on.tasks(),
-        };
+        let whose = self.whose();
         let files = self.files.join(", ");
-        format!("the last changes of {whose} conflict in {files}")
+        if self.is_merged() {
+            format!("the last changes of {whose} are merged, but not solved in {files}")
+        } else {
+            format!("the last changes of {whose} conflict in {files}")
+        }
     }
 }
 
@@ -117,6 +148,10 @@ pub(crate) mod samples {
                 77,
                 Event::UpdateConflicted(Box::new(sample_base_conflict())),
             ),
+            sample_recorded(
+                81,
+                Event::UpdateConflicted(Box::new(sample_task_conflict())),
+            ),
         ]
     }
 
@@ -126,12 +161,22 @@ pub(crate) mod samples {
             built_on: sample_built_on(),
             files: vec!["src/lib.rs".to_owned()],
             base: None,
+            taken_in: None,
+            left_in: None,
+            not_asked: None,
         }
     }
 
     pub(crate) fn sample_base_conflict() -> UpdateConflict {
         UpdateConflict {
             base: Some("main".into()),
+            ..sample_conflict()
+        }
+    }
+
+    pub(crate) fn sample_task_conflict() -> UpdateConflict {
+        UpdateConflict {
+            taken_in: TaskId::new(1),
             ..sample_conflict()
         }
     }

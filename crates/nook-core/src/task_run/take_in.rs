@@ -2,8 +2,9 @@
 //!
 //! Once the agent of a run has ended, Nook looks where the base branch is by now. If that has moved,
 //! Nook merges it into the branch of the task as an [update](crate::earlier) does it with the changes
-//! of earlier tasks, and the gates run on the merge. A conflict is only recorded. The gates run on the
-//! commit of the task alone then, and a person has to look at it.
+//! of earlier tasks, and the gates run on the merge. If there is a conflict, the agent is
+//! [asked](super::solve) once to solve it. If it does not, the gates run on the commit of the task
+//! alone, and a person has to look at it.
 //!
 //! An agent can move every ref of the repository, and its changes would not count as those of the task
 //! if they were taken for the base branch. So Nook asks GitHub, where an agent cannot push. Nothing is
@@ -28,7 +29,7 @@ use crate::Error;
 use crate::bases::{has_changes_of, is_ancestor};
 use crate::config::LoadedConfig;
 use crate::during::git_step::Worked;
-use crate::earlier::event::{BuiltOn, Update};
+use crate::earlier::event::{BuiltOn, Update, UpdateConflict};
 use crate::earlier::{self, Merged};
 use crate::environment::Environment;
 use crate::error::describe;
@@ -62,9 +63,20 @@ struct Look {
     recorded: BuiltOn,
 }
 
+/// What came of taking the base branch in.
+#[derive(Debug)]
+pub(super) enum TakenIn {
+    /// The gates check what is there.
+    Nothing,
+    /// They check this, which the branch has now.
+    Merged(CommitRecorded, DiffSummary),
+    /// The branch is where it was, because of this. Nobody has recorded it yet.
+    Conflict(Box<UpdateConflict>),
+}
+
 impl TaskRun<'_> {
     /// Takes the base branch into the branch of the Verifying `task`, which has the `recorded` commit
-    /// with these `changes`. Returns what the gates check then, or `None` if that stays the same.
+    /// with these `changes`.
     ///
     /// # Errors
     ///
@@ -77,20 +89,21 @@ impl TaskRun<'_> {
         loaded: &LoadedConfig,
         before: &Before,
         (recorded, changes): (&CommitRecorded, &DiffSummary),
-    ) -> Result<Option<(CommitRecorded, DiffSummary)>, Error> {
+    ) -> Result<TakenIn, Error> {
         let history = store.history(task.id)?;
         let look = self.look(store, task.id, loaded, &history, (recorded, changes));
         let prepared = match look {
             Ok(Some(look)) => self.prepare_update(store, task, look).await,
-            Ok(None) => Ok(None),
+            Ok(None) => return Ok(TakenIn::Nothing),
             Err(error) => Err(error),
         };
         let update = match prepared {
-            Ok(Some(update)) => update,
-            Ok(None) => return Ok(None),
+            Ok(Merged::To(update)) => update,
+            Ok(Merged::Conflict(conflict)) => return Ok(TakenIn::Conflict(Box::new(conflict))),
+            Ok(Merged::Nothing) => return Ok(TakenIn::Nothing),
             Err(error) => {
                 not_taken_in(task.id, &error);
-                return Ok(None);
+                return Ok(TakenIn::Nothing);
             }
         };
         let config = &loaded.config.worktree;
@@ -100,11 +113,11 @@ impl TaskRun<'_> {
         if let Moved::No(why) = moved {
             // If the task was stopped, the checks see that.
             not_taken_in(task.id, &why);
-            return Ok(None);
+            return Ok(TakenIn::Nothing);
         }
         let start = history.base_commit.as_deref().unwrap_or_default();
         let merged = self.commit(store, task, start, config, before).await?;
-        Ok(Some(merged))
+        Ok(TakenIn::Merged(merged.0, merged.1))
     }
 
     /// Brings the recorded `update` in when the checks of `task` begin. Returns whether the branch
@@ -142,6 +155,12 @@ impl TaskRun<'_> {
         (recorded, changes): (&CommitRecorded, &DiffSummary),
     ) -> Result<Option<Look>, Error> {
         let (task, base) = (store.task(id)?, loaded.base_branch());
+        let comes_first = |open: &UpdateConflict| open.is_merged() || open.taken_in.is_some();
+        if task.base_conflict().is_some_and(comes_first) {
+            // Its branch has a merge that is not solved, and what came after that is not merged on top.
+            // Or it still lacks a task that it comes after, which a merge would hide.
+            return Ok(None);
+        }
         let status = task.pull_request_status.as_ref();
         let goes_into = match (&task.pull_request, status) {
             (_, Some(status)) => Target::Branch(status.base.as_git()),
@@ -169,14 +188,14 @@ impl TaskRun<'_> {
         }))
     }
 
-    /// Merges what `look` finds, in no more time than [`LIMIT`], and records what came of it. Returns
-    /// the update that the branch moves to, if there is one. No branch moves yet.
+    /// Merges what `look` finds, in no more time than [`LIMIT`], and records the update that the branch
+    /// moves to, if there is one. No branch moves yet. Whoever gets a conflict records it.
     async fn prepare_update(
         &self,
         store: &mut EventStore,
         task: &Task,
         look: Look,
-    ) -> Result<Option<Update>, Error> {
+    ) -> Result<Merged, Error> {
         let end = Instant::now() + LIMIT;
         let (id, recorded) = (look.id, look.recorded.clone());
         let too_long = || Error::other(format!("it took longer than {} s", LIMIT.as_secs()));
@@ -184,12 +203,12 @@ impl TaskRun<'_> {
         // What asks GitHub has limits of its own. The checks see that they have to end.
         let asked = tokio::select! {
             asked = asked => asked.expect("asking GitHub does not panic")?,
-            () = self.interruption() => return Ok(None),
-            () = self.supervisor.stopping() => return Ok(None),
+            () = self.interruption() => return Ok(Merged::Nothing),
+            () = self.supervisor.stopping() => return Ok(Merged::Nothing),
             () = sleep_until(end) => return Err(too_long()),
         };
         let (look, Some(newest)) = asked else {
-            return Ok(None);
+            return Ok(Merged::Nothing);
         };
         let left = end.saturating_duration_since(Instant::now());
         let work = move |dir: &Path| look.merge(newest, dir);
@@ -200,23 +219,17 @@ impl TaskRun<'_> {
             // It makes objects only, so the gates can run beside it.
             Worked::GoesOn(error) => return Err(goes_on(error)),
         };
-        match merged {
+        match &merged {
             Some(Merged::To(update)) => {
-                let update = Box::new(update);
-                store.record(id, Event::UpdatePrepared(update.clone()))?;
-                Ok(Some(*update))
-            }
-            Some(Merged::Conflict(conflict)) => {
-                store.record(id, Event::UpdateConflicted(Box::new(conflict)))?;
-                Ok(None)
+                store.record(id, Event::UpdatePrepared(Box::new(update.clone())))?;
             }
             // What it conflicted with is not in the base branch anymore.
             Some(Merged::Nothing) if store.task(id)?.base_conflict().is_some() => {
                 store.record(id, Event::ChangesTaken(recorded))?;
-                Ok(None)
             }
-            Some(Merged::Nothing) | None => Ok(None),
+            Some(Merged::Nothing | Merged::Conflict(_)) | None => {}
         }
+        Ok(merged.unwrap_or(Merged::Nothing))
     }
 }
 

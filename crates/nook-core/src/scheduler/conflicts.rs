@@ -21,7 +21,7 @@ use std::time::{Duration, Instant, SystemTime};
 use tokio::runtime::Handle;
 use tokio::sync::{Notify, watch};
 use tokio::task::{JoinSet, spawn_blocking};
-use tokio::time::{sleep_until, timeout};
+use tokio::time::{MissedTickBehavior, timeout};
 
 use super::Scheduler;
 use crate::Error;
@@ -179,13 +179,15 @@ impl Scheduler {
         let mut last: HashMap<ProjectName, Option<Last>> = HashMap::new();
         let mut going_on = JoinSet::new();
         let mut busy = BTreeSet::new();
-        let mut next = tokio::time::Instant::now() + interval;
+        let mut rounds = tokio::time::interval(interval);
+        rounds.set_missed_tick_behavior(MissedTickBehavior::Delay);
+        // The first one comes at once.
+        rounds.tick().await;
         loop {
             let mut due = BTreeMap::new();
             tokio::select! {
                 () = looks.wake.notified() => {}
-                () = sleep_until(next) => {
-                    next = tokio::time::Instant::now() + interval;
+                _ = rounds.tick() => {
                     due.extend(self.projects_at_work().into_iter().map(|project| (project, false)));
                 }
                 Some(done) = going_on.join_next() => {

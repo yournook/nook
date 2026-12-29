@@ -148,14 +148,14 @@ impl<'a> Merger<'a> {
         let shared = apart::git_at(self.own).args(["merge-base"]).args(commits);
         let shared = shared.text()?;
         let [one, other] = commits;
-        let (commit, disputed) = match shared.trim() {
-            shared if shared == one => (other.to_owned(), Vec::new()),
-            shared if shared == other => (one.to_owned(), Vec::new()),
-            _ => {
-                let merged = self.merge(&[], None, commits)?;
-                let commit = commit_tree(apart::git_at(self.own), &merged.tree, &both)?;
-                (commit, merged.lost)
-            }
+        let mut in_order = [(one, other), (other, one)].into_iter();
+        let later = in_order.find(|(earlier, _)| *earlier == shared.trim());
+        let (commit, disputed) = if let Some((_, later)) = later {
+            (later.to_owned(), Vec::new())
+        } else {
+            let merged = self.merge(&[], None, commits)?;
+            let commit = commit_tree(apart::git_at(self.own), &merged.tree, &both)?;
+            (commit, merged.lost)
         };
         let start = Start { commit, disputed };
         self.starts.insert(both, start.clone());

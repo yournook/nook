@@ -317,16 +317,16 @@ pub(crate) struct Rules {
 /// What to compare: a task with another one, or with the base branch if there is none.
 pub(crate) type Pair = (TaskId, Option<TaskId>);
 
-/// Every pair of the tasks `ids`, those with the base branch first. A task and one that it comes after
+/// Every pair of the tasks `ids`, which are in their order, those with the base branch first. A task and one that it comes after
 /// are none.
 pub(crate) fn pairs(tasks: &BTreeMap<TaskId, Task>, ids: &[TaskId]) -> Vec<Pair> {
-    let with_base = ids.iter().map(|&id| (id, None));
-    let with_tasks = ids.iter().flat_map(|&one| {
-        let later = ids.iter().filter(move |&&other| other > one);
-        let later = later.filter(move |&&other| !is_after(tasks, one, other));
-        later.map(move |&other| (one, Some(other)))
-    });
-    with_base.chain(with_tasks).collect()
+    let mut pairs: Vec<_> = ids.iter().map(|&id| (id, None)).collect();
+    let mut later = ids.iter();
+    while let Some(&one) = later.next() {
+        let others = later.clone().filter(|&&other| !is_after(tasks, one, other));
+        pairs.extend(others.map(|&other| (one, Some(other))));
+    }
+    pairs
 }
 
 impl Conflict {

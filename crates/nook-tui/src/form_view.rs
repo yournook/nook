@@ -21,6 +21,7 @@ use crate::form::{Form, Known, Purpose, Row, sentence};
 use crate::input::Top;
 use crate::issues::Way;
 use crate::issues_view;
+use crate::keys::fill;
 use crate::no_resume;
 use crate::number::{Numbered, link};
 use crate::parts::{Button, Look, buttons, columns, edge_hint, out_of_view};
@@ -1227,7 +1228,8 @@ fn approval(app: &App, task: TaskId, theme: Theme, room: usize, says: &mut Says)
                 after(gate, theme.bold(Hue::Text));
             }
             if !unfinished.is_empty() {
-                after("It was not checked to its end. c gives it more time.", text);
+                let more = "It was not checked to its end. <recheck> gives it more time.";
+                after(&fill(app.settings.keys(), more), text);
             }
         }
     }

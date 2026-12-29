@@ -12,6 +12,7 @@ use nook_core::ui_settings::{InUse, Look, OldPlace, Said, Setting, UI_FILE, look
 
 use crate::Message;
 use crate::app::{App, Bottom};
+use crate::keys::label;
 
 /// How long it is from one look at the file to the next.
 const PAUSE: Duration = Duration::from_millis(500);
@@ -78,8 +79,16 @@ impl App {
     /// about the file before, because the user may not have read anything else yet.
     pub(crate) fn settings_changed(&mut self, look: &Look, old: OldPlace) {
         let advice = self.settings.about_the_old_place().map(Bottom::Message);
+        let keys = self.settings.keys().clone();
         let said = self.settings.change(look, old);
         self.use_settings();
+        if let Bottom::Message(text) | Bottom::Done { text, .. } | Bottom::Wrong(text) =
+            &self.bottom
+            && { said.took_keys.iter() }.any(|(action, _)| names(text, &label(&keys, *action)))
+        {
+            // It would tell the user to press a key that does something else by now.
+            self.bottom = Bottom::Keys;
+        }
         let is_new = message(&said).is_some();
         if is_new
             && let Bottom::Wrong(text) | Bottom::Done { text, .. } = &self.bottom
@@ -119,6 +128,12 @@ impl App {
         self.clipboard.copies = settings.is_on(Setting::Copy);
         self.has_motion = settings.is_on(Setting::Motion);
     }
+}
+
+/// Whether `text` has `key` as a word.
+fn names(text: &str, key: &str) -> bool {
+    let mut words = text.split_whitespace();
+    !key.is_empty() && words.any(|word| word.trim_end_matches(['.', ',']) == key)
 }
 
 /// The first thing that is wrong, and how many more there are. One row has no room for all.

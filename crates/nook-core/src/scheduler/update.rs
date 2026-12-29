@@ -73,8 +73,8 @@ impl Scheduler {
             }
             Merged::Conflict(conflict) => {
                 let refused = Error::other(format!(
-                    "the last changes of {} conflict with those of task {id} in {}; a fix, `f` in \
-                     the terminal UI or `nook task fix {id}`, lets its agent solve that",
+                    "the last changes of {} conflict with those of task {id} in {}; a fix, in \
+                     the terminal UI or with `nook task fix {id}`, lets its agent solve that",
                     conflict.built_on.tasks(),
                     conflict.files.join(", ")
                 ));
@@ -126,7 +126,7 @@ pub(crate) fn ensure_updatable(task: &Task, history: &History) -> Result<(), Err
     if let Some(conflict) = task.base_conflict() {
         // Its merge would conflict as well, or say nothing about this one anymore.
         return Err(Error::other(format!(
-            "{}, and that comes before an update of task {id}; a fix, `f` in the terminal UI or \
+            "{}, and that comes before an update of task {id}; a fix, in the terminal UI or with \
              `nook task fix {id}`, lets its agent solve it",
             conflict.describe()
         )));

@@ -318,7 +318,6 @@ fn no_text_of_the_code_says_what_the_letter_of_an_action_does() {
     let own = [
         ("accounts.rs", "D deletes what is"),
         ("agree.rs", "G goes there."),
-        ("form_view.rs", "c gives it more time."),
         ("lead_notes.rs", "i tries again."),
         ("lead_notes.rs", "i starts it again."),
         ("lead_notes.rs", "i goes to the next one"),
@@ -654,6 +653,26 @@ fn a_change_of_the_file_counts_at_once_in_whatever_is_open() {
     assert!(list.contains("y         approve"), "{list}");
     press(&mut app, KeyCode::Enter);
     assert!(app.form.is_some());
+
+    // What was said does not name a key that does something else by now.
+    let said = "Approved task 5. a approves another one.".to_owned();
+    for (what, is_gone) in [
+        (Bottom::Message(said.clone()), true),
+        (Bottom::Wrong(said.clone()), true),
+        (
+            Bottom::Done {
+                text: said,
+                since: None,
+            },
+            true,
+        ),
+        (Bottom::Message("Approved task 5.".to_owned()), false),
+    ] {
+        let mut app = board();
+        app.bottom = what.clone();
+        save(&mut app, to_y);
+        assert_eq!(app.bottom != what, is_gone, "{what:?}: {:?}", app.bottom);
+    }
 
     // The question who to talk to waits for its next key.
     let mut app = board();

@@ -138,6 +138,7 @@ impl Clone for LeadTalk {
     }
 }
 
+#[cfg(test)]
 impl std::fmt::Debug for LeadTalk {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("LeadTalk")

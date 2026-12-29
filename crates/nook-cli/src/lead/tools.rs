@@ -1,9 +1,11 @@
-//! `nook lead-tools`: the MCP server that gives the program of a lead its tools, [`ADD_TASK`] and
-//! [`DRAFT_PLAN`].
+//! `nook lead-tools`: the MCP server that gives the program of a lead its tools: [`ADD_TASK`],
+//! [`DRAFT_PLAN`], and those of [`issues`].
 //!
 //! The program of the lead starts it outside of its sandbox, and both talk on the input and the
 //! output of this one, with a message of JSON-RPC on each line. The secret of the lead is in the
 //! environment. The daemon decides about each call, so nothing is allowed here.
+
+mod issues;
 
 use std::fs;
 use std::io::{self, BufRead, Write};
@@ -13,10 +15,13 @@ use std::process::Command;
 use anyhow::{Context, anyhow, ensure};
 use nook_client::text::one_line;
 use nook_client::{self as client, Attempt, unexpected};
-use nook_core::operation::{ADD_TASK, DIR, DRAFT_PLAN, LEAD_TOOLS, SECRET, is_id, new_uuid};
+use nook_core::operation::{
+    ADD_TASK, DIR, DRAFT_PLAN, LEAD_TOOLS, READ_ISSUES, SECRET, SUGGEST_TASKS, is_id, new_uuid,
+};
 use nook_core::paths::NookDir;
 use nook_core::protocol::{
-    AddedTask, AskedPlan, AskedTask, LeadPlan, MAX_LINE_BYTES, Request, Response,
+    AddedTask, AskedIssues, AskedPlan, AskedSuggestion, AskedTask, LeadPlan, MAX_LINE_BYTES,
+    Request, Response,
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -41,6 +46,8 @@ const BAD_PARAMETERS: i32 = -32602;
 enum Tool {
     Task,
     Plan,
+    Issues,
+    Suggest,
 }
 
 impl Tool {
@@ -48,6 +55,8 @@ impl Tool {
         match name.as_str()? {
             ADD_TASK => Some(Self::Task),
             DRAFT_PLAN => Some(Self::Plan),
+            READ_ISSUES => Some(Self::Issues),
+            SUGGEST_TASKS => Some(Self::Suggest),
             _ => None,
         }
     }
@@ -57,6 +66,8 @@ impl Tool {
         match self {
             Self::Task => format!("No task was made: {error:#}"),
             Self::Plan => format!("No plan was drafted: {error:#}"),
+            Self::Issues => format!("You get no issues: {error:#}"),
+            Self::Suggest => format!("No list was kept: {error:#}"),
         }
     }
 
@@ -65,6 +76,9 @@ impl Tool {
         let (what, tells) = match self {
             Self::Task => ("task was made", "names the tasks that you have made"),
             Self::Plan => ("plan was drafted", "names each plan that waits for them"),
+            // To read them changes nothing.
+            Self::Issues => return self.nothing(lost),
+            Self::Suggest => ("list was kept", "shows the list that they can choose from"),
         };
         format!(
             "Nobody knows whether the {what}: {lost:#}. Do not ask for it again by yourself. Tell the \
@@ -78,6 +92,8 @@ impl Tool {
 enum Asked {
     Task(AskedTask),
     Plan(AskedPlan),
+    Issues(AskedIssues),
+    Suggest(AskedSuggestion),
 }
 
 impl Asked {
@@ -85,6 +101,8 @@ impl Asked {
         match self {
             Self::Task(_) => Tool::Task,
             Self::Plan(_) => Tool::Plan,
+            Self::Issues(_) => Tool::Issues,
+            Self::Suggest(_) => Tool::Suggest,
         }
     }
 }
@@ -94,6 +112,8 @@ impl Asked {
 enum Done {
     Task(AddedTask),
     Plan(LeadPlan),
+    /// What the daemon says to the agent itself.
+    Answered(String),
 }
 
 impl Done {
@@ -101,6 +121,7 @@ impl Done {
     fn text(&self) -> String {
         match self {
             Self::Task(added) => made(added),
+            Self::Answered(text) => text.clone(),
             Self::Plan(plan) => {
                 let mut text = format!(
                     "The plan is drafted, as plan {}. No task of it is made yet. Tell the person that \
@@ -188,7 +209,9 @@ fn answer(line: &[u8], ask: &mut impl FnMut(Asked) -> Result<Done, String>) -> O
             })
         }
         "ping" => json!({}),
-        "tools/list" => json!({"tools": [add_task(), draft_plan()]}),
+        "tools/list" => {
+            json!({"tools": [add_task(), draft_plan(), issues::read_issues(), issues::suggest_tasks()]})
+        }
         "tools/call" => {
             let Some(tool) = Tool::called(&parameters["name"]) else {
                 return fails(Some(id), BAD_PARAMETERS, "there is no such tool");
@@ -320,6 +343,8 @@ fn asked(tool: Tool, parameters: &Value) -> anyhow::Result<Asked> {
                 toml: arguments.plan,
             })
         }
+        Tool::Issues => Asked::Issues(issues::asked_issues(arguments)?),
+        Tool::Suggest => Asked::Suggest(issues::asked_suggestion(call, arguments)?),
     })
 }
 
@@ -372,6 +397,8 @@ fn request(secret: String, asked: Asked) -> anyhow::Result<Request> {
             "the title and the prompt are",
         ),
         Asked::Plan(plan) => (Request::DraftLeadPlan { secret, plan }, "the plan is"),
+        Asked::Issues(issues) => (Request::ReadLeadIssues { secret, issues }, "the name is"),
+        Asked::Suggest(list) => (Request::SuggestLeadTasks { secret, list }, "the list is"),
     };
     let length = serde_json::to_vec(&request)?.len();
     ensure!(length < MAX_LINE_BYTES, "{what} too long");
@@ -391,6 +418,7 @@ fn send(nook: &NookDir, request: &Request) -> Sent {
     match connection.request(request) {
         Ok(Response::LeadTaskAdded(added)) => Sent::Done(Done::Task(added)),
         Ok(Response::LeadPlan(plan)) => Sent::Done(Done::Plan(plan)),
+        Ok(Response::LeadAnswered { text }) => Sent::Done(Done::Answered(text)),
         Ok(other) => Sent::NotDone(unexpected(other)),
         Err(error) => Sent::Lost(error),
     }

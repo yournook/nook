@@ -81,7 +81,7 @@ There is one item for each project, sorted by `lead`, and after them one for eac
 | `copies` | array | What the lead was given in this conversation: one item for a project, and one for each project of a group. Empty without a conversation. |
 | `is_running` | boolean | Whether its program runs. The next talk starts it if not. |
 | `still_runs` | string or null | What may still run of an earlier program that Nook could not stop, such as `its process group 4711 may still run`. Null as soon as it has ended. The wording can change. |
-| `said` | array | Sentences for a person, such as why a copy is not up to date, how the program ended, or which [plan](../lead.md#a-plan-of-several-tasks) waits for them. Their wording can change. |
+| `said` | array | Sentences for a person, such as why a copy is not up to date, how the program ended, which [plan](../lead.md#a-plan-of-several-tasks) waits for them, or which [tasks from issues](../lead.md#tasks-from-issues) they can choose. Their wording can change. |
 | `changes` | array | What it changed in its copies in this conversation, and what Nook took away, the oldest first. |
 | `tasks` | array | The tasks that it has [made](../lead.md#making-a-task) in this conversation, as they are now, the oldest first. Without those that their project does not have anymore. If Nook cannot read those of a project, they are missing here and `said` has a sentence about that. |
 | `cleared` | array | The numbers of the earlier conversations, which `nook lead log <number>` prints. |

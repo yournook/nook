@@ -300,6 +300,22 @@ impl Session {
         }
     }
 
+    /// The last line that the user typed and sent, once. There is none if it answered a question of the
+    /// agent, or if they sent nothing since the last time.
+    pub(crate) fn take_line(&mut self) -> Option<Line> {
+        self.typed.sent.take()
+    }
+
+    /// A turn is over, or the agent has started. So what was typed before can be about something else
+    /// than what the user sees now, and a key can have answered a question.
+    pub(crate) fn doubts_line(&mut self) {
+        let typed = &mut self.typed;
+        typed.is_doubtful |= !typed.line.is_empty();
+        if let Some(sent) = &mut typed.sent {
+            sent.is_sure = false;
+        }
+    }
+
     /// Whether the user has sent the agent a message.
     pub(crate) fn was_told(&self) -> bool {
         self.typed.has_message
@@ -330,6 +346,9 @@ impl Session {
         // An escape sequence can have the byte of Enter in it, but does not send.
         if bytes.contains(&ENTER) && !bytes.starts_with(&[ESCAPE]) {
             self.waiting.told(now, is_message);
+            if self.asks {
+                self.typed.sent = None;
+            }
             // It answers a question too.
             self.asks = false;
         } else if BREAKS.contains(&bytes) {
@@ -361,7 +380,19 @@ impl Session {
 struct Typed {
     /// What was typed since the last Enter.
     line: Vec<u8>,
+    /// Whether the next line may not be the whole message that the agent gets.
+    is_doubtful: bool,
+    /// The last line that was sent as a message, until somebody asks for it.
+    sent: Option<Line>,
     has_message: bool,
+}
+
+/// A line that the user sent as a message.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct Line {
+    pub(crate) text: Vec<u8>,
+    /// Whether it is all of a message that they wrote after the last turn.
+    pub(crate) is_sure: bool,
 }
 
 impl Typed {
@@ -393,7 +424,14 @@ impl Typed {
             ENTER => {
                 let line = std::mem::take(&mut self.line);
                 let line = line.trim_ascii();
-                return !line.is_empty() && !FAREWELLS.contains(&line);
+                let is_message = !line.is_empty() && !FAREWELLS.contains(&line);
+                // After a backslash, the message goes on in the next line. A command can open a list, in
+                // which a key without Enter chooses.
+                let goes_on = line.ends_with(b"\\") || line.starts_with(b"/");
+                let is_sure = !std::mem::replace(&mut self.is_doubtful, goes_on);
+                let text = line.to_vec();
+                self.sent = is_message.then_some(Line { text, is_sure });
+                return is_message;
             }
             CTRL_C | CTRL_U => self.line.clear(),
             BACKSPACE => drop(self.line.pop()),

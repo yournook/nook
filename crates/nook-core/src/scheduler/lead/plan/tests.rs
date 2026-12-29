@@ -475,7 +475,7 @@ async fn nothing_is_made_of_a_kept_plan_that_has_a_mistake_now() {
     let (it, run) = lead().await;
     drafts(&it, &run, asked("call-1", PLAN)).await.unwrap();
     let file = it.app.nook.lead_plans(&it.lead, 1);
-    let mut kept = plan::read(&file).unwrap();
+    let mut kept: Vec<Draft> = plan::read(&file).unwrap();
     for (toml, why) in [
         (format!("{PLAN}model = \"x\"\n"), "unknown key \"model\""),
         (
@@ -526,7 +526,7 @@ async fn a_lead_goes_on_if_nobody_can_read_its_plans_and_none_is_lost() {
         adds_plan(&it, (1, 1), false).await.unwrap_err(),
         turns_down(&it, 1).await.unwrap_err(),
     ] {
-        assert!(error.contains("which has the plans"), "{error}");
+        assert!(error.contains("which has what the lead drafted"), "{error}");
     }
     assert_eq!(fs::read(&file).unwrap(), b"[{");
     fs::write(&file, kept).unwrap();

@@ -23,8 +23,17 @@ pub const LEAD_TOOLS: &str = "lead-tools";
 /// The tool of that server that makes a task.
 pub const ADD_TASK: &str = "add_task";
 
-/// Its other tool, which drafts a plan of several tasks. None of them is made before the person agrees.
+/// The one that drafts a plan of several tasks. None of them is made before the person agrees.
 pub const DRAFT_PLAN: &str = "draft_plan";
+
+/// The one that gives a lead the issues from which it can suggest tasks.
+pub const READ_ISSUES: &str = "read_issues";
+
+/// The one that suggests tasks from them. None of them is made before the person chooses it.
+pub const SUGGEST_TASKS: &str = "suggest_tasks";
+
+/// All tools of that server.
+pub(crate) const TOOLS_OF_LEAD: [&str; 4] = [ADD_TASK, DRAFT_PLAN, READ_ISSUES, SUGGEST_TASKS];
 
 /// The variable with the secret of the run.
 pub const SECRET: &str = "NOOK_HOOK_SECRET";

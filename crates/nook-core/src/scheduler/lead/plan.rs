@@ -327,7 +327,7 @@ impl Scheduler {
         let mut answer = Err(Error::other("the plan has no [[task]]"));
         if !file.tasks.is_empty() {
             let (project, by_lead) = (&draft.project, Some(&by_lead));
-            match self.request_all_now(project, &file.tasks, only_check, None, by_lead)? {
+            match self.request_all_now(project, &file.tasks, only_check, None, by_lead, false)? {
                 Response::TasksRefused { mistakes } => found.extend(mistakes),
                 other => answer = Ok(other),
             }

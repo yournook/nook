@@ -8,7 +8,7 @@ use super::args::{CONFIG, NO_DAEMON, SANDBOX, config};
 use super::hook::quoted;
 use super::resume::PROMPT;
 use super::sandbox::{ADD_DIR, PROXY, READS};
-use crate::operation::{ADD_TASK, DIR, DRAFT_PLAN, LEAD_TOOLS, SECRET};
+use crate::operation::{DIR, LEAD_TOOLS, SECRET, TOOLS_OF_LEAD};
 use crate::options::WithValue;
 use crate::{AsLead, Conversation, Sandbox, StartContext};
 
@@ -177,7 +177,7 @@ pub(super) fn settings(context: &StartContext<'_>) -> Result<Vec<String>, String
     let (Conversation::New(id) | Conversation::Resumed(id)) = context.conversation;
     let nook = { context.nook.to_str() }.ok_or("the path of nook is not UTF-8")?;
     let [nook, arg, secret, dir] = [nook, LEAD_TOOLS, SECRET, DIR].map(quoted);
-    let tools = [ADD_TASK, DRAFT_PLAN].map(|tool| format!("{tool}={{approval_mode=\"approve\"}}"));
+    let tools = TOOLS_OF_LEAD.map(|tool| format!("{tool}={{approval_mode=\"approve\"}}"));
     let tools = tools.join(",");
     let server = format!(
         "{{command={nook},args=[{arg}],env_vars=[{secret},{dir}],tool_timeout_sec={TOOL_TIMEOUT},\

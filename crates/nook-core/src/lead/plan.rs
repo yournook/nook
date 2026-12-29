@@ -9,6 +9,7 @@ use std::fs;
 use std::io::ErrorKind;
 use std::path::Path;
 
+use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
 use super::protocol::PlanState;
@@ -42,15 +43,16 @@ impl Draft {
     }
 }
 
-/// The drafts in `file`, the first one first. There are none if it is not there.
+/// The drafts in `file`, or the [lists](super::suggest) that are kept in the same way, the first one
+/// first. There are none if it is not there.
 ///
 /// # Errors
 ///
 /// Fails if it cannot be read or understood. Then nobody may go on as if there was none.
-pub(crate) fn read(file: &Path) -> Result<Vec<Draft>, Error> {
+pub(crate) fn read<T: DeserializeOwned>(file: &Path) -> Result<Vec<T>, Error> {
     let what = || {
         format!(
-            "could not read {}, which has the plans that the lead drafted",
+            "could not read {}, which has what the lead drafted",
             file.display()
         )
     };
@@ -62,7 +64,7 @@ pub(crate) fn read(file: &Path) -> Result<Vec<Draft>, Error> {
 }
 
 /// Writes the `drafts` to `file`, so that whoever reads it finds all of them or all of the last ones.
-pub(crate) fn write(file: &Path, drafts: &[Draft]) -> Result<(), Error> {
+pub(crate) fn write<T: Serialize>(file: &Path, drafts: &[T]) -> Result<(), Error> {
     let text = serde_json::to_vec(drafts).expect("names and texts are valid JSON");
     private::create_parent(file)
         .and_then(|()| private::replace(file, &text))

@@ -4,7 +4,7 @@ use std::os::fd::OwnedFd;
 
 use nook_core::account::AccountName;
 use nook_core::config::Kind;
-use nook_core::protocol::{AskedPlan, AskedTask, LeadKey};
+use nook_core::protocol::{AskedIssues, AskedPlan, AskedSuggestion, AskedTask, LeadKey};
 use nook_core::task::TaskId;
 use nook_core::terminal::TerminalSize;
 
@@ -94,9 +94,27 @@ fn a_talk_with_a_lead_has_no_limit_and_its_start_a_long_one() {
             toml: String::new(),
         },
     };
+    let read = Request::ReadLeadIssues {
+        secret: "5ec7e7".to_owned(),
+        issues: AskedIssues {
+            project_name: None,
+            after: None,
+        },
+    };
+    let suggest = Request::SuggestLeadTasks {
+        secret: "5ec7e7".to_owned(),
+        list: AskedSuggestion {
+            call: "1".to_owned(),
+            project_name: None,
+            tasks: Vec::new(),
+            left_out: Vec::new(),
+        },
+    };
     for request in [
         add,
         draft,
+        read,
+        suggest,
         Request::ShowLeadPlan {
             lead: lead(),
             conversation: None,

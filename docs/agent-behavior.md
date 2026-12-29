@@ -837,8 +837,8 @@ besides the hooks, the sandbox, and the rules for the copy as in section 1.12:
   with it, whatever happens to `nook`. **Not tried**.
 - `--mcp-config <file>` with one server, `{"mcpServers": {"nook_<ID>": {"type": "stdio", "command":
   "<nook>", "args": ["lead-tools"]}}}`, and `"permissions": {"allow": ["mcp__nook_<ID>__add_task",
-  "mcp__nook_<ID>__draft_plan"]}`. What is tried below is `add_task`. `draft_plan` came later and is
-  **not tried**.
+  "mcp__nook_<ID>__draft_plan", "mcp__nook_<ID>__read_issues", "mcp__nook_<ID>__suggest_tasks"]}`.
+  What is tried below is `add_task`. The others came later and are **not tried**.
   The ID is that of the session with which the program starts, without its `-`. It is random, so neither
   the settings of the user nor a `.mcp.json` of the repository can have a server of that name.
   `claude --help` says that the option takes several files, so another option has to follow.
@@ -1414,7 +1414,7 @@ What Nook gives the interactive program, besides the hooks of section 2.1:
   network, see section 2.8. The person can choose others while the program runs. That Codex then forgets it for
   the next `resume` with `--sandbox` is **tried** for the sandbox (section 2.6), and **not tried** for
   `approval_policy`.
-- `-c mcp_servers.nook_<ID>={command="<nook>",args=["lead-tools"],env_vars=["<name>","<name>"],tool_timeout_sec=3600,tools={add_task={approval_mode="approve"},draft_plan={approval_mode="approve"}}}`.
+- `-c mcp_servers.nook_<ID>={command="<nook>",args=["lead-tools"],env_vars=["<name>","<name>"],tool_timeout_sec=3600,tools={add_task={approval_mode="approve"},draft_plan={approval_mode="approve"},read_issues={approval_mode="approve"},suggest_tasks={approval_mode="approve"}}}`.
   **source**: without `tool_timeout_sec`, Codex gives up a call after 5 minutes
   (`codex-mcp/src/rmcp_client.rs:128`). `env_vars` names variables that the server gets from the environment
   of Codex (`rmcp-client/src/utils.rs:16-26`). `approval_mode = "approve"` runs the tool without a question

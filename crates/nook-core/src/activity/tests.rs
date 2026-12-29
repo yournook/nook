@@ -427,6 +427,13 @@ fn no_key_makes_a_line_sure_again_after_an_escape_sequence() {
     }
 }
 
+#[test]
+fn ctrl_u_leaves_the_rows_before_that_of_the_cursor_as_they_were() {
+    let mut session = Session::new(at(0), false);
+    session.typed(b"1\n4\x153\r", at(0));
+    assert_eq!(session.take_line().unwrap().text, b"1\n3");
+}
+
 /// It went into a menu, of which the agent says nothing.
 #[tokio::test(start_paused = true)]
 async fn a_line_of_which_the_agent_says_nothing_for_a_while_is_dropped() {
@@ -447,8 +454,6 @@ fn the_last_line_that_a_person_sent_is_there_once() {
         (&["é1", "\x7f\x7f", "1 3あ😀\x7f\x7f\r"], Some("1 3")),
         (&["\x7f1\x7f\x7f2\r"], Some("2")),
         (&["1 4\x151 3\r"], Some("1 3")),
-        // It erases only the row of the cursor.
-        (&["1\n4\x153\r"], Some("1\n3")),
         (&["1 4\x031 3\r"], Some("1 3")),
         (&["1\r", "2\r"], Some("2")),
         (&["1\r", "fix it"], Some("1")),

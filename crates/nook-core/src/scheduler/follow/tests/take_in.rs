@@ -111,6 +111,22 @@ impl Fixture {
         nook_test_support::git(&self.task().worktree, &["status", "--porcelain"])
     }
 
+    /// Lets Git hang when it is about to write `file`. It says its process in the file `writes` of
+    /// the home then.
+    fn hangs_at(&self, file: &str) {
+        let [slow, part, writes] = ["slow", "part", "writes"].map(|name| self.in_home_file(name));
+        let (from, to) = (part.display(), writes.display());
+        // A test that fails ends it, because the home is gone then.
+        let wait = nook_test_support::wait_while_exists(&format!("'{to}'"));
+        // Only once, because the file is written again later.
+        let once = format!("echo $$ > '{from}'; mv '{from}' '{to}'; {wait}");
+        fs::write(&slow, format!("test -e '{to}' || {{ {once}; }}; cat")).unwrap();
+        let filter = format!("/bin/sh '{}'", slow.display());
+        self.repo.git(&["config", "filter.slow.smudge", &filter]);
+        let attributes = format!("{file} filter=slow\n");
+        self.repo.write(".git/info/attributes", &attributes);
+    }
+
     /// Checks that task 1 ended with a commit of its own on top of `start`, which has nothing
     /// of the base branch.
     #[track_caller]
@@ -186,9 +202,16 @@ async fn each_run_with_an_agent_takes_in_what_is_new_and_a_recheck_does_not() {
     assert_eq!(fixture.parents(&second), format!("{first} {two}"));
     assert_eq!(changed(&fixture.details().await), ["code"]);
 
-    // Nothing is new after that.
+    // Nothing is new after that, and nothing says that something was taken in.
+    let taken = || {
+        let events = fixture.store().events(id(1)).unwrap().into_iter();
+        let taken = events.filter(|it| matches!(it.event, Event::ChangesTaken(_)));
+        taken.count()
+    };
+    let before = taken();
     fixture.change_the_first("echo ours > code").await;
     fixture.has_own_commit_on(&second);
+    assert_eq!(taken(), before);
     let three = fixture.new_on_github("three");
     let (_, last) = fixture.change_the_first("echo last > code").await;
     let parents = fixture.parents(&last);
@@ -555,6 +578,27 @@ async fn the_end_of_the_daemon_cuts_an_update_off_while_the_branch_moves() {
     update_cut_off(false).await;
 }
 
+/// Nothing is in the way then, so the task says only that somebody stopped it.
+#[tokio::test]
+async fn a_stop_before_git_writes_a_file_of_the_update_leaves_nothing() {
+    let fixture = Fixture::with_one_on_another().await;
+    fixture.change_the_first("echo first > new").await;
+    let before = fixture.store().task(id(2)).unwrap();
+    fixture.hangs_at("new");
+    fixture.scheduler.update(project(), id(2)).await.unwrap();
+    fixture.until_there("writes").await;
+    assert!(!before.worktree.join("new").exists());
+
+    fixture.scheduler.stop(&project(), id(2)).await.unwrap();
+
+    let task = fixture.scheduler.wait(&project(), id(2)).await.unwrap();
+    assert_eq!(task.state, TaskState::Error);
+    assert_eq!(task.reason, "the update was interrupted by the user");
+    assert_eq!(task.commit, before.commit);
+    let status = ["status", "--porcelain"];
+    assert_eq!(nook_test_support::git(&task.worktree, &status), "");
+}
+
 async fn update_cut_off(by_user: bool) {
     let fixture = Fixture::with_one_on_another().await;
     fixture
@@ -562,20 +606,7 @@ async fn update_cut_off(by_user: bool) {
         .await;
     let before = fixture.store().task(id(2)).unwrap();
     let own = before.commit.clone().unwrap();
-    let [slow, part, writes] = ["slow", "part", "writes"].map(|name| fixture.in_home_file(name));
-    let (from, to) = (part.display(), writes.display());
-    // A test that fails ends it, because the home is gone then.
-    let wait = nook_test_support::wait_while_exists(&format!("'{to}'"));
-    fs::write(
-        &slow,
-        // Only once, because the file is written again later.
-        format!("test -e '{to}' || {{ echo $$ > '{from}'; mv '{from}' '{to}'; {wait}; }}; cat"),
-    )
-    .unwrap();
-    let filter = format!("/bin/sh '{}'", slow.display());
-    fixture.repo.git(&["config", "filter.slow.smudge", &filter]);
-    let attributes = "code filter=slow\n";
-    fixture.repo.write(".git/info/attributes", attributes);
+    fixture.hangs_at("code");
 
     fixture.scheduler.update(project(), id(2)).await.unwrap();
     let pid = fixture.until_there("writes").await.trim().parse().unwrap();

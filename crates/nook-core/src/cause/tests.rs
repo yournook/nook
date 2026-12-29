@@ -510,6 +510,17 @@ fn ways() -> Vec<(Shown, &'static str, &'static str)> {
             "start_conflict",
             "correct_other, change --not-after 5, change --not-after 6, drop",
         ),
+        // It waits for task 5 only because of an issue on GitHub, which the command cannot end.
+        (
+            Shown::waiting().with(|task| {
+                task.after = vec![id(6)];
+                let mut turn = Turn::new(std::time::UNIX_EPOCH);
+                turn.conflict = Some(Box::new(sample_start_conflict()));
+                task.turn = Some(Box::new(turn));
+            }),
+            "start_conflict",
+            "correct_other, change --not-after 6, drop",
+        ),
         (
             Shown::waiting().with(|task| {
                 task.blocked_by = blocked_by(BlockerStatus::NotPlanned);
@@ -1134,6 +1145,7 @@ fn what_is_left_to_do_elsewhere_names_what_it_is_about() {
             "remove #3 from what blocks the issue on GitHub",
             "free task 3, which this one waits for",
             "correct task 6, and this one starts by itself",
+            "correct task 6, and this one starts by itself",
             "remove #3 from what blocks the issue on GitHub",
             "let task 2 pass, so that this one can get its changes",
             "reopen the pull request on GitHub",
@@ -1278,7 +1290,7 @@ fn a_signal_leads_to_what_it_is_about_once() {
 }
 
 /// The logs of a gate that had `outcomes`, one in each run, if a signal of `kind` names it. The
-/// second run is on another commit.
+/// second run is on another commit, and the last one has another gate after it.
 fn logs_of_runs(kind: SignalKind) -> Vec<Place> {
     let outcomes = [
         (CheckOutcome::Passed, "c0ffee"),
@@ -1312,7 +1324,12 @@ fn logs_of_runs(kind: SignalKind) -> Vec<Place> {
             },
         })
         .collect();
+    let mut other = details.checks[3].clone();
+    "lint".clone_into(&mut other.result.name);
+    "run-4-lint".clone_into(&mut other.step);
+    details.checks.push(other);
     details.logs = (1..=4).map(|run| log(&format!("run-{run}"), run)).collect();
+    details.logs.push(log("run-4-lint", 4));
     let kind = CauseKind::of_signals(&details.signals);
     super::place::of(kind, &details, &runs(4))
 }

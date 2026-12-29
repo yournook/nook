@@ -296,6 +296,8 @@ async fn whoever_closes_the_task_second_waits_for_the_first() {
     fixture.round().await;
     assert_eq!(fixture.tries(), 0);
     fixture.assert_open();
+    // It is closed soon, so nobody has to do anything about it.
+    assert_eq!(fixture.needs().await, None);
 
     // The person waits for a while before the answer is that it goes on.
     let asked = Instant::now();

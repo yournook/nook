@@ -8,6 +8,7 @@ use tokio::time::Instant;
 use super::Unclosed;
 use crate::project::ProjectName;
 use crate::protocol::TaskNotClosed;
+use crate::scheduler::fixture::App;
 use crate::task::samples::task;
 use crate::task::{NotClosed, Task, TaskId, TaskState};
 
@@ -187,4 +188,24 @@ fn each_task_of_each_project_has_its_own_tries() {
     unclosed.forget(&app, &[TaskId::new(1).unwrap()]);
     assert_eq!(tried(&unclosed, &app), [2]);
     assert_eq!(tried(&unclosed, &web), [1]);
+}
+
+#[tokio::test]
+async fn clients_hear_only_of_what_changes_for_a_person() {
+    let app = App::new("");
+    let (scheduler, project) = (&app.scheduler, &app.project);
+    let mut hears = scheduler.unclosed();
+    // Whether a client hears of a try that failed because of `why`.
+    let fail = |why| {
+        scheduler.note_not_closed(project, &merged(1), true, why);
+        let is_heard = hears.has_changed().unwrap();
+        hears.mark_unchanged();
+        is_heard
+    };
+
+    let found = ["busy", "busy", "busy", "locked", "locked"].map(fail);
+
+    assert_eq!(found, [true, true, false, true, false]);
+    scheduler.forget_unclosed(project, &[merged(1).id]);
+    assert!(hears.has_changed().unwrap());
 }

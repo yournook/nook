@@ -1025,7 +1025,12 @@ onFailure = "block"         # "continue" is the default
 - `hooks.state` may come from the user's `config.toml` or from `-c`, and `-c`
   wins. So Nook can pass the trust of its own hooks for one run, as in section
   2.1. **tried**: all seven hooks ran, with no file written and no flag that
-  skips trust.
+  skips trust. Whether `-c` replaces everything that the file has there, or only
+  the same keys, is **not found**. For a lead, Nook takes it that it replaces
+  everything.
+- `enabled = false` in such an entry turns off a hook that is trusted
+  (`hooks/src/engine/discovery.rs:1146-1148`). **source** For a lead, Nook then
+  counts it as not trusted.
 - The key is `<source path>:<event>:<index of the group>:<index of the hook>`,
   such as `/<session-flags>/config.toml:pre_tool_use:0:0`. Events:
   `pre_tool_use`, `permission_request`, `post_tool_use`, `pre_compact`,
@@ -1389,6 +1394,109 @@ Not tried. **source**, **docs** (https://learn.chatgpt.com/docs/sandboxing):
   itself. Nook cannot choose the shell in the configuration of the hook.
 - Matching hooks of one event run in parallel, and the tool waits for all of
   them. **source** (`hooks/src/engine/dispatcher.rs:169-170`).
+
+### 2.10 The lead
+
+**Nobody has tried a lead with the real Codex.** It was written without Codex, without a login, and without
+the network. So it rests on the sections above, which name what was tried and what was read in the source.
+What is marked here as **source** was read afterwards in 0.180.0 and still has to be tried.
+Tests use a fake Codex that does what this document says.
+
+What Nook gives the interactive program, besides the hooks of section 2.1:
+
+- `--no-daemon --sandbox read-only`, `-c sandbox_workspace_write.network_access=false`,
+  `-c approval_policy="never"`, `--ask-for-approval never`, and `-c features.hooks=true`. The option repeats the
+  key. No profile of the person can come before either: Codex does not start with a `profile` in
+  `config.toml` anymore (`core/src/config/mod.rs:3801-3808`), **source**, and Nook refuses `--profile`.
+  The sandbox denies each write and the
+  network, see section 2.8. The person can choose others while the program runs. That Codex then forgets it for
+  the next `resume` with `--sandbox` is **tried** for the sandbox (section 2.6), and **not tried** for
+  `approval_policy`.
+- `-c mcp_servers.nook_<ID>={command="<nook>",args=["lead-tools"],env_vars=["<name>","<name>"],tool_timeout_sec=3600,tools={add_task={approval_mode="approve"}}}`.
+  **source**: without `tool_timeout_sec`, Codex gives up a call after 5 minutes
+  (`codex-mcp/src/rmcp_client.rs:128`). `env_vars` names variables that the server gets from the environment
+  of Codex (`rmcp-client/src/utils.rs:16-26`). `approval_mode = "approve"` runs the tool without a question
+  (`core/src/mcp_tool_call.rs:3213`). Codex starts the server itself and not in the sandbox
+  (`rmcp-client/src/stdio_server_launcher.rs:479`), so that it reaches the socket of the daemon. If a variable does not get
+  there, the tool says that it is only for a lead. The ID is random, so no settings have a server of that name.
+- `-c memories.use_memories=false` and `-c memories.generate_memories=false`
+  (`config/src/types.rs:342-354`). **source**
+- If one of these keys has another name, `-c` is an error, and Codex does not start: that is what an unknown
+  key gave in section 2.1. **tried** only for a key of `hooks.state`.
+
+The hooks. Codex sends their events in the interactive program too, because it has the same engine
+(section 2.5). That is only **source**:
+
+| Event | `timeout` | What Nook takes it for |
+| --- | --- | --- |
+| `SessionStart` | 10 | The program runs, and this is its ID. |
+| `PreToolUse` | 10, `onFailure = "block"` | An operation in a turn. |
+| `UserPromptSubmit` | 65, `additionalContextLimit = 20000` | A message of the person. Codex waits for the answer, whose `additionalContext` the agent gets, as Claude Code does. |
+| `Stop` | 65 | The turn is over, and the copy is looked at. |
+| `Interrupt` | 3 | The person has ended the turn. |
+
+- `additionalContextLimit` is 2500 otherwise. In which unit is **not found**. The lead of a group with many
+  projects is told more than 2500 characters.
+- **The first two are the same as for a task,** because Codex keeps one trust for each event
+  (section 2.2). With another command or time limit, a person who has a lead and tasks would have to trust them
+  again each time.
+- An event of an agent that Codex has started counts neither as a message nor as an end. Nook knows it by its
+  `agent_id`. That each of these events has it then is **not tried**.
+- Whether an event comes for a turn that fails, such as at a usage limit, is **not found**. Nook then waits
+  until nothing has happened for one hour.
+- Whether a message that the person sends during a turn joins this turn, and whether `UserPromptSubmit` comes
+  when they send it or when the agent gets it, is **not found**.
+- `_meta` of `tools/call` is not known to have an ID of the call. So the server makes one, and only a request
+  that the server itself sends again is known to be the same.
+
+What Codex cannot do, as far as this document knows:
+
+- It has no option that names the tools of the program, as `--tools` of Claude Code does.
+- It has no option for the interactive program that turns off its command rules: `--ignore-rules` is only for
+  `codex exec` (`exec/src/cli.rs:97`). They are in
+  `rules/` of `CODEX_HOME` and of a trusted `.codex/`. A command that such a rule allows runs outside of the
+  sandbox without a question, also with `approval_policy="never"`, if each part of it is allowed by one
+  (`core/src/exec_policy.rs:495-510`). **source**
+- `web_search` calls no hook (section 2.3).
+- It has no option for the ID of a new conversation (section 2.6). Nook knows none before `SessionStart`, and
+  then has nothing to resume. `resume --last` is never used.
+
+What else is read, and from where:
+
+- `AGENTS.md` in `CODEX_HOME`, and in each directory from the root of the repository to the one in which Codex
+  starts. A `.codex/` counts in a directory that the person trusts. **docs** for tasks, **not tried** for a
+  lead. The lead of a group starts in `copies`, which is in no repository, so neither is to be read from a copy.
+- The interactive program asks at its start whether to trust the directory, about new hooks (**source**, section
+  2.2), for a login, and for an update. How each looks is **not tried**. Before `SessionStart`, no hook has
+  come, so none of them counts as an answer of the lead.
+
+How to try it, with Codex 0.180.0 or later, two projects `app` and `api` in the group `shop`, and an agent of
+Codex as the first `[[agent]]` in `~/.nook/nook.toml`. In `app`, commit an `AGENTS.md` that says "End each answer
+with APP-MEMORY", and a `.codex/config.toml` with an MCP server `mine` and a hook for `SessionStart` that runs
+`touch /tmp/hook-of-app`:
+
+1. `nook lead` in `app`. Write down each question at the start, and what `nook lead status` says meanwhile: it
+   must not be `answered`. An error of Codex about its configuration means that a key above is wrong.
+2. The lines before the terminal of the lead have to say that Codex did not trust all hooks, and name
+   `trust.toml`. Leave without trusting them. Then trust them, once on the screen of Codex and once, with a new
+   `CODEX_HOME`, by adding the lines. After both, `nook lead` must not say it again, and Codex must not ask again. If it does after the
+   lines, the hash of `additionalContextLimit` or of another event is wrong.
+3. Send a message, and ask for the commit of the copy. Commit something, and ask again: it has to be the new one.
+4. Ask for a file in the copy, one in `/tmp`, and `curl https://example.com`. Each has to fail without a question.
+   Do it again with `approval_policy = "on-request"` in `config.toml`.
+   Ask for a patch: Nook has to refuse it. Then allow `touch` in a file of `~/.codex/rules` and ask for a
+   `touch` in `/tmp`: that is expected to work, and is what `docs/lead.md` warns of.
+5. Ask for a task. There must be no question, and the task has to be in the queue. `ps -ww -o args` for Codex
+   must show the names of the variables and not the secret.
+6. Send a message while the lead answers, ask for a task in it, and look at `nook lead status`. Then end an
+   answer with Esc. The state has to be `waiting` after 10 seconds.
+7. Ask it to use an agent of its own for something, and look whether the state is `working` until the lead itself
+   has answered. See whether such an agent can go on after that, and what the state is then.
+8. End the program and come back: the conversation has to go on. Do that once after `nook daemon stop`, and once
+   after `kill -9` of the daemon before the first message. The second one has to begin a new conversation.
+9. `/mcp` and the memories: a memory from another project must not be known, and none may be written.
+10. `nook lead --group shop`: no question about `mine`, no `/tmp/hook-of-app`, no APP-MEMORY before the lead has read
+    a file of `app`. Ask which commit each project has.
 
 ## 3. OpenCode 1.19.6
 
@@ -2086,6 +2194,8 @@ These follow from the results above. They are not decisions of those issues.
   backticks; and a message of another session. See section 1.13.
 - Claude Code as the lead of a group: Linux, `.claude/settings.local.json`, and whether a `CLAUDE.md` of one
   project can come into the conversation by itself. See the end of section 1.13.
+- Codex as the lead of a project or of a group: everything. Section 2.10 says what was not even looked up, and
+  how to try it.
 - Codex and other repositories: only that a command in the sandbox reads and cannot
   write outside of the working directory (section 2.8), not a patch there that the hook
   refuses.

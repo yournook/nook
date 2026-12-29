@@ -9,13 +9,10 @@ use crate::config::Agent;
 use crate::project::ProjectName;
 use crate::reach::Reached;
 
-/// The first of the `agents` that can be a lead. An agent can if it takes in what Nook tells it with a
-/// message.
+/// The first of the `agents` whose kind can be a lead, in the order of the file.
 fn first(agents: &[Agent]) -> Option<&Agent> {
-    agents.iter().find(|agent| {
-        let hook = agent.kind.and_then(|kind| kind.hook());
-        hook.is_some_and(|hook| hook.tell_more.is_some())
-    })
+    let can_be = |agent: &&Agent| agent.kind.is_some_and(|kind| kind.lead().is_some());
+    agents.iter().find(can_be)
 }
 
 /// Which agent is the lead of a group: the first that can be one of those `at_home`, which are for
@@ -33,9 +30,9 @@ pub(crate) fn choose_for_group<'a>(
         .or_else(|| projects.find_map(|(project, agents)| Some((first(agents)?, Some(project)))));
     agent.ok_or_else(|| {
         Error::other(
-            "no agent can be the lead of this group, because only Claude Code can for now: add an \
-             [[agent]] with kind = \"claude-code\" to ~/.nook/nook.toml, or to the nook.toml of one \
-             of its projects and commit that to the default branch",
+            "no agent can be the lead of this group, because only Claude Code and Codex can for now: \
+             add an [[agent]] with kind = \"claude-code\" or \"codex\" to ~/.nook/nook.toml, or to the \
+             nook.toml of one of its projects and commit that to the default branch",
         )
     })
 }
@@ -82,9 +79,10 @@ pub(crate) fn knows(knew: &[Known], reads: &[Reached]) -> Vec<Known> {
 pub(crate) fn choose(agents: &[Agent]) -> Result<&Agent, Error> {
     first(agents).ok_or_else(|| {
         Error::other(
-            "no agent of this project can be its lead, because only Claude Code can for now: add \
-             an [[agent]] with kind = \"claude-code\" to ~/.nook/nook.toml for every project, or to \
-             the nook.toml of this repository and commit that to the default branch",
+            "no agent of this project can be its lead, because only Claude Code and Codex can for \
+             now: add an [[agent]] with kind = \"claude-code\" or \"codex\" to ~/.nook/nook.toml for \
+             every project, or to the nook.toml of this repository and commit that to the default \
+             branch",
         )
     })
 }
@@ -236,19 +234,31 @@ pub(crate) fn is_idle(clients: usize, in_turn: InTurn, since: Duration, limit: D
 pub(crate) const TASKS_PER_MESSAGE: u32 = 10;
 
 /// Whether a lead may make another task that has `made` this many for the message of the person that
-/// began its turn, if one did. Only its hook tells of a message, so it makes none if that never
-/// `is_heard`.
+/// began its turn, if one did. Only its hook tells of a message and of the end of an answer, so it makes
+/// none if Nook does not hear of the messages from it, or does not know whether it would hear of an end.
+/// That is what `hears_messages` and `hears_ends` say.
 ///
 /// # Errors
 ///
 /// Fails with the reason for the lead if it may not.
-pub(crate) fn may_make_task(is_heard: bool, made: Option<u32>) -> Result<(), Error> {
+pub(crate) fn may_make_task(
+    hears_messages: bool,
+    hears_ends: bool,
+    made: Option<u32>,
+) -> Result<(), Error> {
     match made {
-        _ if !is_heard => Err(Error::other(
-            "this lead cannot make tasks, because Nook hears nothing from its hooks, and so cannot \
-             know that the person has sent a message; tell the person that perhaps the settings turn \
-             off all hooks, for example with `disableAllHooks`, or the `interactive_args` do, and \
-             that they can add the task themselves",
+        _ if !hears_messages => Err(Error::other(
+            "this lead cannot make tasks, because Nook hears nothing from its hooks of a message, and \
+             so cannot know that the person has sent one; tell the person that perhaps the settings \
+             turn off all hooks, for example with `disableAllHooks`, or the `interactive_args` do, or \
+             they have not trusted the hooks of Nook in Codex, and that they can add the task \
+             themselves",
+        )),
+        _ if !hears_ends => Err(Error::other(
+            "this lead cannot make tasks yet: a hook of Nook is not trusted in Codex, and Nook has not \
+             heard from it that an answer has ended, so it cannot know whether this one still is about \
+             the message of the person; ask the person to say it again after this answer, and if that \
+             does not help, to trust all hooks of Nook",
         )),
         None => Err(Error::other(
             "a lead makes a task only while it answers a message of the person, and this turn is \

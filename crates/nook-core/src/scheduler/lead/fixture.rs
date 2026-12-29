@@ -39,13 +39,23 @@ pub(super) const TOML: &str = "[[agent]]\nname = \"claude\"\nkind = \"claude-cod
                                command = \"../../../../../../agent.sh\"\nargs = [\"{prompt}\"]\n\
                                interactive_args = [\"--verbose\", \"--\", \"{prompt}\"]\n";
 
-/// Notes in `run-<n>/` how it was started and what was recorded by then, and does what is in the
-/// files `do-<n>` there, one after the other.
+/// The same script as an agent of Codex, which chooses the ID of a conversation itself.
+pub(super) const CODEX: &str = "[[agent]]\nname = \"codex\"\nkind = \"codex\"\n\
+                                command = \"../../../../../../agent.sh\"\nargs = [\"{prompt}\"]\n\
+                                interactive_args = [\"-m\", \"large\", \"{prompt}\"]\n";
+
+/// Such an ID.
+pub(super) const CHOSEN: &str = "0a218508-f669-482b-ad25-ea58910aeb76";
+
+/// Says the version in the file `version` if it is asked for that. Otherwise notes in `run-<n>/` how it
+/// was started and what was recorded by then, and does what is in the files `do-<n>` there, one after
+/// the other.
 pub(super) fn script(home: &Path) -> String {
     let next = "\"$at/do-$number\"";
     let (waits, test_is_there) = (wait_until_exists(next), test_is_there());
     format!(
-        "#!/bin/sh\nhome='{}'\nnumber=1\n\
+        "#!/bin/sh\nhome='{}'\n\
+         if [ \"$*\" = --version ]; then cat \"$home/version\"; exit; fi\nnumber=1\n\
          while ! mkdir \"$home/run-$number\" 2>/dev/null; do {test_is_there} || exit 1; \
          number=$((number + 1)); done\n\
          at=\"$home/run-$number\"\nnumber=1\n\
@@ -82,7 +92,14 @@ impl Talks {
         let mut app = App::in_home(home, toml);
         app.scheduler = daemon(&app.nook, app.home.path());
         let lead = lead_of_app();
-        Self { app, lead }
+        let it = Self { app, lead };
+        it.has_version("codex-cli 0.180.0");
+        it
+    }
+
+    /// Lets the script be a program that says this `version`.
+    pub(super) fn has_version(&self, version: &str) {
+        fs::write(self.app.home.path().join("version"), format!("{version}\n")).unwrap();
     }
 
     /// The lead of the group `shop`, which has `app` and `api`. Its agent is of the settings for all
@@ -239,6 +256,12 @@ impl Talks {
         fs::write(self.transcript(session), "{\"type\":\"user\"}\n").unwrap();
     }
 
+    /// The same for Codex, which looks for its ID in the first line.
+    pub(super) fn codex_remembers(&self, session: &str) {
+        let first = format!("{{\"type\":\"session_meta\",\"id\":\"{session}\"}}\n");
+        fs::write(self.transcript(session), first).unwrap();
+    }
+
     /// Has one turn with `run`, so that the lead can go on in this conversation.
     pub(super) async fn has_a_turn(&self, run: &Run) {
         self.remembers(&run.session());
@@ -322,7 +345,9 @@ fn daemon(nook: &NookDir, home: &Path) -> Scheduler {
 
 fn daemon_with(nook: &NookDir, home: &Path, supervisor: Supervisor) -> Scheduler {
     let path = format!("{}:{}", system_path(), home.join("bin").display());
-    let environment: Environment = [("PATH", path)].into_iter().collect();
+    let codex = home.join(".codex").display().to_string();
+    let environment = [("PATH", path), ("CODEX_HOME", codex)];
+    let environment: Environment = environment.into_iter().collect();
     Scheduler::new(nook.clone(), Arc::new(supervisor), environment)
 }
 

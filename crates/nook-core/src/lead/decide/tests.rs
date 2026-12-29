@@ -11,31 +11,39 @@ fn agent(name: &str, kind: Option<&str>) -> Agent {
 
 #[test]
 fn the_first_agent_that_can_be_the_lead_is_it() {
-    let [plain, codex, opencode] =
-        [None, Some("codex"), Some("opencode")].map(|kind| agent("other", kind));
-    let [one, two] = ["one", "two"].map(|name| agent(name, Some("claude-code")));
-    for agents in [
-        vec![one.clone(), two.clone(), codex.clone()],
-        vec![plain.clone(), one.clone(), two.clone()],
-        vec![codex.clone(), opencode.clone(), one.clone()],
+    let [plain, opencode] = [None, Some("opencode")].map(|kind| agent("other", kind));
+    let [claude, codex] = ["claude-code", "codex"].map(|kind| agent(kind, Some(kind)));
+    for (agents, first) in [
+        (vec![&claude, &codex], "claude-code"),
+        (vec![&codex, &claude], "codex"),
+        (vec![&plain, &opencode, &codex, &claude], "codex"),
+        (vec![&opencode, &claude], "claude-code"),
     ] {
-        assert_eq!(choose(&agents).unwrap().name, "one", "{agents:?}");
+        let agents: Vec<_> = agents.into_iter().cloned().collect();
+        assert_eq!(choose(&agents).unwrap().name, first, "{agents:?}");
     }
-    for agents in [vec![], vec![plain, codex, opencode]] {
+    for agents in [vec![], vec![plain, opencode]] {
         let error = choose(&agents).unwrap_err().to_string();
         assert!(error.starts_with("no agent of this project can be its lead, "));
-        assert!(error.contains("kind = \"claude-code\""), "{error}");
+        let kinds = "kind = \"claude-code\" or \"codex\"";
+        assert!(error.contains(kinds), "{error}");
     }
 }
 
 #[test]
 fn the_lead_of_a_group_is_the_agent_for_all_projects_or_of_the_first_one_that_has_one() {
-    let codex = agent("codex", Some("codex"));
-    let claude = |name| vec![codex.clone(), agent(name, Some("claude-code"))];
-    let without = vec![codex.clone()];
+    let opencode = agent("other", Some("opencode"));
+    let claude = |name| vec![opencode.clone(), agent(name, Some("claude-code"))];
+    let without = vec![opencode.clone()];
     let names: [ProjectName; 2] = ["one", "two"].map(|name| name.parse().unwrap());
     for (at_home, projects, expected, of) in [
         (claude("home"), [claude("app"), claude("api")], "home", None),
+        (
+            vec![agent("codex", Some("codex"))],
+            [claude("app"), claude("api")],
+            "codex",
+            None,
+        ),
         (
             without.clone(),
             [claude("app"), claude("api")],
@@ -54,8 +62,13 @@ fn the_lead_of_a_group_is_the_agent_for_all_projects_or_of_the_first_one_that_ha
         assert_eq!((&*chosen.name, from), (expected, of));
     }
     let error = choose_for_group(&without, [(&names[0], &without[..])].into_iter()).unwrap_err();
-    let begins = "no agent can be the lead of this group, ";
-    assert!(error.to_string().starts_with(begins), "{error}");
+    let (error, begins) = (
+        error.to_string(),
+        "no agent can be the lead of this group, ",
+    );
+    assert!(error.starts_with(begins), "{error}");
+    let kinds = "kind = \"claude-code\" or \"codex\"";
+    assert!(error.contains(kinds), "{error}");
 }
 
 fn known(name: &str, has_joined: bool) -> Known {
@@ -117,16 +130,17 @@ fn a_project_that_joins_later_stays_one_that_has_joined() {
 #[test]
 fn a_lead_makes_ten_tasks_for_a_message_and_none_without_one() {
     for made in [0, 1, 9] {
-        assert!(may_make_task(true, Some(made)).is_ok(), "{made}");
+        assert!(may_make_task(true, true, Some(made)).is_ok(), "{made}");
     }
-    for (is_heard, made, why) in [
-        (true, Some(10), "at most 10 tasks for one message"),
-        (true, Some(11), "at most 10 tasks for one message"),
-        (true, None, "this turn is over or began without one"),
-        (false, None, "Nook hears nothing from its hooks"),
-        (false, Some(0), "Nook hears nothing from its hooks"),
+    for ((messages, ends), made, why) in [
+        ((true, true), Some(10), "at most 10 tasks for one message"),
+        ((true, true), Some(11), "at most 10 tasks for one message"),
+        ((true, true), None, "this turn is over or began without one"),
+        ((true, false), Some(0), "say it again after this answer"),
+        ((false, true), None, "Nook hears nothing from its hooks"),
+        ((false, false), Some(0), "Nook hears nothing from its hooks"),
     ] {
-        let error = may_make_task(is_heard, made).unwrap_err().to_string();
+        let error = may_make_task(messages, ends, made).unwrap_err().to_string();
         assert!(error.contains(why), "{error}");
     }
 }

@@ -13,6 +13,7 @@ use super::*;
 use crate::protocol::Response;
 use crate::task::TaskState;
 
+mod codex;
 mod group;
 
 /// Waits until a client that has just attached sees `text` on the screen.
@@ -180,10 +181,10 @@ async fn there_is_no_lead_without_a_project_or_a_talk() {
 
 #[tokio::test]
 async fn an_agent_that_cannot_be_the_lead_is_refused_and_nothing_is_made() {
-    let it = Talks::with(&TOML.replace("claude-code", "codex"));
+    let it = Talks::with(&TOML.replace("claude-code", "opencode"));
     let error = it.try_start().await.unwrap_err();
     assert!(
-        error.contains("because only Claude Code can for now"),
+        error.contains("because only Claude Code and Codex can for now"),
         "{error}"
     );
     assert!(!it.leads().exists());

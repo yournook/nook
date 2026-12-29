@@ -33,18 +33,20 @@ use crate::project::Registry;
 use crate::recovery;
 use crate::terminal::{Attachment, TerminalSize};
 
-/// What a person is told whose lead got a message and says nothing through its hook.
-const SILENT: &str = "Nook hears nothing from the lead, perhaps because its settings or its \
-                      `interactive_args` turn off all hooks. So it can make no tasks, its copy of \
-                      the repository is not brought up to date before a message, and what it \
-                      changes is found only when its program has ended.";
+/// What a person is told whose lead got a message and says nothing of that through its hook.
+const SILENT: &str = "Nook hears nothing from the lead of your messages, perhaps because its settings \
+                      or its `interactive_args` turn off all hooks, or because you have not trusted \
+                      the hooks of Nook in Codex. So it can make no tasks, its copy of the repository \
+                      is not brought up to date before a message, and what it changes can be found \
+                      only when its program has ended.";
 
 /// The same if that was so with the last program, and this one can still say something.
-const WAS_SILENT: &str = "Nook heard nothing from an earlier program of the lead, perhaps because it \
-                          ended at a question at its start, or because its settings or its \
-                          `interactive_args` turn off all hooks. If they still do, the lead can make no tasks, its copy of the repository is not \
-                          brought up to date before a message, and what it changes is found only \
-                          when its program has ended.";
+const WAS_SILENT: &str = "Nook heard nothing from an earlier program of the lead of your messages, \
+                          perhaps because it ended at a question at its start, because its settings \
+                          or its `interactive_args` turn off all hooks, or because you have not \
+                          trusted the hooks of Nook in Codex. If that is still so, the lead can make \
+                          no tasks, its copy of the repository is not brought up to date before a \
+                          message, and what it changes can be found only when its program has ended.";
 
 impl Scheduler {
     /// Starts `lead` unless its program runs, and returns it once a client can attach. It goes on in
@@ -127,7 +129,9 @@ impl Scheduler {
     ) -> Result<Lead, Error> {
         self.blocking(move |this| {
             let _alone = alone;
-            let record = Record::read(&this.0.nook.lead_record(&lead))?;
+            let mut record = Record::read(&this.0.nook.lead_record(&lead))?;
+            // A start that failed can still be there, such as after the disk was full.
+            record.take_back();
             this.lead_of(&lead, &record, program.as_deref())
         })
         .await
@@ -152,6 +156,7 @@ impl Scheduler {
             .cloned()
             .collect();
         said.extend(news);
+        said.extend({ program.and_then(Program::doubt) }.map(str::to_owned));
         said.extend(copies.iter().filter_map(|copy| match (&copy.why, lead) {
             (Some(why), LeadKey::Project(_)) => Some(why.clone()),
             (Some(why), LeadKey::Group(_)) => Some(format!("{}: {why}", copy.label)),
@@ -159,7 +164,7 @@ impl Scheduler {
         }));
         let silence = if program.is_some_and(Program::is_silent) {
             Some(SILENT)
-        } else if record.is_silent && !program.is_some_and(Program::is_heard) {
+        } else if record.is_silent && !program.is_some_and(Program::hears_messages) {
             Some(WAS_SILENT)
         } else {
             None
@@ -188,7 +193,7 @@ impl Scheduler {
             copies,
             is_running: program.is_some(),
             said,
-            can_make_tasks: silence.is_none(),
+            can_make_tasks: silence.is_none() && !program.is_some_and(Program::may_miss),
             changes: { changes.map(|it| LeadChange::new(it, &talk.projects)) }.collect(),
             tasks,
         })

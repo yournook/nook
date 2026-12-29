@@ -342,6 +342,8 @@ impl Scheduler {
         let file = self.0.nook.lead_record(lead);
         let seat = self.0.leads.seat(lead);
         let gone = seat.gone();
+        // What a start knew that failed is no reason to give up the conversation before it.
+        self.take_back(lead, record)?;
         let knows = record.talk.as_ref().map_or(&[][..], |talk| &talk.projects);
         if let Some(why) = have_left(&left(knows, &owner.projects, &gone)) {
             let number = record.conversation();

@@ -32,7 +32,16 @@ impl Played {
         Self::in_talk(secret, &Talk::new(1))
     }
 
+    /// One whose hook may not tell of messages, for this reason.
+    pub(super) fn doubted(why: &str) -> Self {
+        Self::with("secret", &Talk::new(1), Some(why.to_owned()))
+    }
+
     pub(super) fn in_talk(secret: &str, talk: &Talk) -> Self {
+        Self::with(secret, talk, None)
+    }
+
+    fn with(secret: &str, talk: &Talk, doubt: Option<String>) -> Self {
         let home = TempHome::new();
         let repo = TestRepo::init(home.path().join("repo"));
         let environment = Environment::from_iter([("PATH", system_path())]);
@@ -54,7 +63,7 @@ impl Played {
                 guard,
                 ("app".to_owned(), vec![project]),
                 talk,
-                said,
+                (said, doubt),
             ),
             terminal,
             _host: host,

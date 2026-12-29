@@ -19,19 +19,19 @@ use crate::{Reader, StartContext};
 const PROGRAMS: [(&str, &str); 1] = [("bwrap", "bubblewrap")];
 
 const WRITES: &str = "workspace-write";
-const READS: &str = "read-only";
+pub(super) const READS: &str = "read-only";
 
 /// The mode without a sandbox.
 const NONE: &str = "danger-full-access";
 
 /// The feature that limits the hosts. Without it, a profile with a network opens all of them.
-const PROXY: &str = "network_proxy";
+pub(super) const PROXY: &str = "network_proxy";
 
 /// The key with the directories that commands may write to, only for [`WRITES`].
 const ROOTS: &str = "sandbox_workspace_write.writable_roots";
 
 /// The option that opens one more such directory.
-const ADD_DIR: &str = "--add-dir";
+pub(super) const ADD_DIR: &str = "--add-dir";
 
 /// The keys that decide about the sandbox, each with everything below it.
 const DECIDING: [&str; 6] = [
@@ -203,25 +203,29 @@ fn check_args(user: &[String]) -> Result<(), String> {
     }
 }
 
-/// Fails if a configuration of Codex has `key`, which chooses a sandbox in the other way.
+/// Fails if a configuration of Codex has `key`, which chooses a sandbox in the other way. For a lead,
+/// each profile in it counts too, whichever one the user has chosen.
 fn check_files(context: &StartContext<'_>, key: &str) -> Result<(), String> {
     let home =
         args::absolute_home(context).ok_or("there is no HOME, so its settings cannot be found")?;
     for dir in [home, context.worktree.join(".codex")] {
         let path = dir.join("config.toml");
         let shown = path.display();
-        let text = match std::fs::read_to_string(&path) {
-            Ok(text) => text,
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
-            Err(error) => return Err(format!("could not read its settings {shown}: {error}")),
+        let Some(settings) = args::read_settings(&path)? else {
+            continue;
         };
-        let settings: toml::Table = { text.parse() }
-            .map_err(|error| format!("the settings {shown} are not TOML: {error}"))?;
-        if settings.contains_key(key) {
+        let profiles = settings.get("profiles").and_then(toml::Value::as_table);
+        let mut profiles = profiles.into_iter().flat_map(toml::Table::values);
+        let in_profile = context.is_lead && profiles.any(|it| it.get(key).is_some());
+        if settings.contains_key(key) || in_profile {
+            let without = if context.is_lead {
+                ""
+            } else {
+                ", or set sandbox = false in its [[agent]]"
+            };
             return Err(format!(
                 "`{key}` in {shown} chooses a sandbox in another way than Nook does here, and \
-                 nobody has tried which one counts: take it out, or set sandbox = false in its \
-                 [[agent]]"
+                 nobody has tried which one counts: take it out{without}"
             ));
         }
     }

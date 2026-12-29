@@ -14,8 +14,8 @@ use rustix::process::{Pid, Signal, kill_process_group};
 
 use crate::spawn;
 
-/// The longest pause between two looks whether a git has ended.
-const LONGEST_PAUSE: Duration = Duration::from_millis(10);
+/// The pause between two looks whether a git has ended. Most take longer than this.
+const PAUSE: Duration = Duration::from_millis(5);
 
 /// What holds for every git of a thread.
 #[derive(Debug, Clone)]
@@ -146,7 +146,6 @@ impl Limit {
             .stdout(File::create(&stdout)?)
             .stderr(File::create(&stderr)?);
         let (mut child, group) = self.stop.start(command)?;
-        let mut pause = Duration::from_millis(1);
         let mut in_time = Ok(());
         let status = loop {
             if let Some(status) = self.stop.status(&mut child, group)? {
@@ -159,8 +158,7 @@ impl Limit {
                     kill(group);
                 }
             }
-            sleep(pause);
-            pause = LONGEST_PAUSE.min(pause * 2);
+            sleep(PAUSE);
         };
         in_time?;
         if self.stop.is_stopped() {

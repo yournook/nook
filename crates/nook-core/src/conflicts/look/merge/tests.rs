@@ -24,6 +24,10 @@ fn what_git_says_of_a_merge_is_read_and_anything_else_is_no_answer() {
         lost: ["a", "b", "sub", "c", "d", ""].map(Into::into).into(),
         ..tree()
     };
+    // Git 2.43 adds this for people.
+    let advised = "Recursive merging with submodules currently only supports trivial cases.\n\
+                   Please manually handle the merging of each conflicted submodule.\n";
+    assert_eq!(read(&format!("{printed}{advised}")), read(printed));
     assert_eq!(read(printed), Some(expected));
     for odd in [
         "",

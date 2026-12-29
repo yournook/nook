@@ -210,13 +210,14 @@ impl Look<'_> {
     /// The last commit of the base branch that the repository has: the one on GitHub as it was
     /// fetched last, unless the branch here has more.
     fn base_commit(&self, own: &Path) -> Result<String, Error> {
-        let known = refs_of_base(self.repo, self.base)?;
+        let mut known = refs_of_base(self.repo, self.base)?;
+        known.dedup();
         let newest = match &known[..] {
             [] => {
                 let base = self.base;
                 return Err(Error::other(format!("there is no branch {base:?}")));
             }
-            [here, fetched] if here != fetched => {
+            [here, fetched] => {
                 let newest = ["merge-base", "--independent", here, fetched];
                 let newest = apart::git_at(own).args(newest).text()?;
                 let newest: Vec<_> = newest.lines().collect();
@@ -447,11 +448,8 @@ fn starts_of(
     start: Option<&str>,
 ) -> Result<Vec<String>, Error> {
     // The commit itself can be gone. What is in it does not matter, so any other one with the same
-    // parents does as well, and so does an only parent.
-    let commit = match parents {
-        [parent] => parent.clone(),
-        _ => commit_tree(apart::git_at(own), &format!("{base}^{{tree}}"), parents)?,
-    };
+    // parents does as well.
+    let commit = commit_tree(apart::git_at(own), &format!("{base}^{{tree}}"), parents)?;
     // The last commits that it shares with a merge of the other two.
     let shared = apart::git_at(own).args(["merge-base", "--all", &commit, base]);
     let shared = shared.args(start).text()?;

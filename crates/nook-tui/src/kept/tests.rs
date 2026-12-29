@@ -531,6 +531,8 @@ fn nothing_can_be_typed_into_a_conversation() {
     // Whoever has another keyboard on is told why nothing happens.
     type_keys(&mut app, "\u{439}");
     assert!(matches!(&app.bottom, Bottom::Wrong(it) if it == LETTER_HINT));
+    type_keys(&mut app, "?");
+    assert!(app.help.is_some());
 }
 
 #[test]

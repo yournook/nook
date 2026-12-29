@@ -1,14 +1,19 @@
 //! What Nook offers a lead. They protect `docs/lead.md#small-things`.
 
+use std::path::Path;
+
 use strum::VariantArray as _;
 
 use super::*;
+use crate::by_hand::samples::sample_by_hand;
 use crate::cause::Cause;
 use crate::config::Failure;
-use crate::event::{Event, Retry, StateChanged};
+use crate::earlier::event::samples::sample_base_conflict;
+use crate::event::{Event, HeardOfRefs, RefChange, RefsChanged, Retry, StateChanged};
 use crate::lead::event::samples::sample_acted;
 use crate::pull_request::event::samples::sample_status;
 use crate::pull_request::{PullRequestCheckOutcome, PullRequestStatus};
+use crate::status::outline;
 use crate::store::fixture::{created, recorded};
 use crate::task::TaskState;
 use crate::transition::Trigger;
@@ -166,7 +171,67 @@ fn facts(changes: &[(Trigger, Option<Failure>)], talks: bool) -> Facts {
         }
         events.push(Event::StateChanged(change));
     }
-    Facts::of(&task(&events), &History::read(recorded(events)))
+    after(events)
+}
+
+/// What the task says after `events`.
+fn after(events: Vec<Event>) -> Facts {
+    let events = recorded(events);
+    let task = events.iter().fold(None, Task::after).unwrap();
+    let details = outline(
+        task.clone(),
+        Path::new("/none"),
+        History::read(events.clone()),
+    );
+    Facts::of(&task, &History::read(events), &details)
+}
+
+/// A task whose gate failed, after `before`.
+fn gate_failed(before: Vec<Event>) -> Vec<Event> {
+    let mut events = vec![Event::TaskCreated(created("nook/1"))];
+    for (from, trigger) in [
+        (TaskState::Preparing, Trigger::PreparationSucceeded),
+        (TaskState::Running, Trigger::AgentSucceeded),
+    ] {
+        let change = StateChanged::new(from, trigger, "why".to_owned());
+        events.push(Event::StateChanged(change.unwrap()));
+    }
+    events.extend(before);
+    let failed = StateChanged::new(
+        TaskState::Verifying,
+        Trigger::CheckFailed,
+        "lint failed".to_owned(),
+    );
+    events.push(Event::StateChanged(failed.unwrap()));
+    events
+}
+
+/// The person sees only the gate that failed, and the rest would be done along with it.
+#[test]
+fn what_else_happened_to_a_task_whose_gate_failed_is_known() {
+    let is = |before| {
+        let facts = after(gate_failed(before));
+        [
+            facts.by_hand,
+            facts.changed_settings,
+            facts.has_other_faults,
+        ]
+    };
+    assert_eq!(is(vec![]), [false; 3]);
+    let taken = Event::CommitsTaken(Box::new(sample_by_hand()));
+    assert_eq!(is(vec![taken]), [true, false, false]);
+    let settings = Event::RefsChanged(RefsChanged {
+        changes: vec![RefChange {
+            name: "core.hooksPath".to_owned(),
+            old: None,
+            new: Some("/elsewhere".to_owned()),
+        }],
+        pulled: Vec::new(),
+        heard: HeardOfRefs::NoChange,
+    });
+    assert_eq!(is(vec![settings]), [false, true, false]);
+    let conflict = Event::UpdateConflicted(Box::new(sample_base_conflict()));
+    assert_eq!(is(vec![conflict]), [false, false, true]);
 }
 
 /// Nook records a failure only if another run may follow by itself: not while a process may still run,
@@ -216,11 +281,10 @@ fn a_task_that_the_person_stopped_after_a_gate_had_failed_is_for_them() {
         let changes = [ready.as_ref().unwrap(), done.as_ref().unwrap(), &end];
         let mut events = vec![Event::TaskCreated(created("nook/1"))];
         events.extend(changes.map(|it| Event::StateChanged(it.clone())));
-        let events = recorded(events);
-        let task = events.iter().fold(None, Task::after).unwrap();
-        assert_eq!(task.stopped_by, None);
-        let facts = Facts::of(&task, &History::read(events));
-        assert_eq!(facts.is_unclear, stopped);
+        let all = recorded(events.clone());
+        let task = all.iter().fold(None, Task::after);
+        assert_eq!(task.unwrap().stopped_by, None);
+        assert_eq!(after(events).is_unclear, stopped);
     }
 }
 

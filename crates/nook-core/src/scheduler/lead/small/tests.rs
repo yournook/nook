@@ -487,7 +487,10 @@ async fn a_step_that_waits_for_a_slot_gives_way_to_the_commits_of_a_person() {
     let holds = deals.it.app.scheduler.request(holds).await.unwrap().id;
     deals.reads(Some(1)).await.unwrap();
     deals.takes("call-1", Retry).await.unwrap();
-    assert_eq!(deals.store().task(id(1)).unwrap().state, TaskState::Queued);
+    let queued = deals.store().task(id(1)).unwrap();
+    assert_eq!(queued.state, TaskState::Queued);
+    let why = "a lead took the step `retry` by itself";
+    assert!(queued.reason.starts_with(why), "{}", queued.reason);
 
     let theirs = TestRepo::at(task.worktree.clone());
     theirs.write("mine", "mine\n").commit("mine");

@@ -7,6 +7,8 @@
 use serde::{Deserialize, Serialize};
 
 use super::{Action, ActionKind, CauseKind, NeedsYou};
+use crate::fix;
+use crate::status::TaskDetails;
 use crate::task::history::History;
 use crate::task::{StoppedBy, Task};
 
@@ -116,8 +118,8 @@ pub(crate) struct Facts {
 }
 
 impl Facts {
-    /// What the task itself says. The other facts are not set.
-    pub(crate) fn of(task: &Task, history: &History) -> Self {
+    /// What the task itself says, of which these are the `details`. The other facts are not set.
+    pub(crate) fn of(task: &Task, history: &History, details: &TaskDetails) -> Self {
         // A gate can have failed before the stop. Then only `interrupted` says it.
         let was_stopped = { history.stopped.as_ref() }.is_some_and(|it| it.change.interrupted);
         let had_agent = matches!(task.stopped_by, Some(StoppedBy::Agent | StoppedBy::Daemon));
@@ -126,6 +128,7 @@ impl Facts {
             is_unclear: was_stopped || had_agent && task.retries.failure().is_none(),
             by_hand: task.by_hand.is_some() || task.retries.by_hand(),
             changed_settings: task.retries.changed_settings(),
+            has_other_faults: !fix::only_gates_failed(details),
             had: history.steps_of_leads,
             ..Self::default()
         }

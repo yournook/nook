@@ -58,16 +58,16 @@ const IS_OFF: &str = "the person has not let you deal with small things, or has 
                       only they can turn it on";
 
 /// How many bytes of the end of one log a lead gets.
-const LOG_LIMIT: usize = 8 * 1024;
+const LOG_LIMIT: usize = 8_192;
 
 /// How many bytes of all logs it gets. Many gates can have failed, and each has two.
-const LOGS_LIMIT: usize = 24 * 1024;
+const LOGS_LIMIT: usize = 24_576;
 
 /// Stands before the end of a log that it does not get whole, also if nothing of it is left.
 const LEFT_OUT_BEFORE: &str = "[Nook left out what was before.]\n";
 
 /// How many bytes of the beginning of the changes it gets.
-const DIFF_LIMIT: usize = 16 * 1024;
+const DIFF_LIMIT: usize = 16_384;
 
 /// A task that stopped and needs somebody.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -342,10 +342,9 @@ impl Scheduler {
                 Error::other(format!("task {id} has not stopped, or needs no person"))
             })?;
             let facts = Facts {
-                has_other_faults: !fix::only_gates_failed(&details),
                 has_signals: self.has_signals(project, &task, &history),
                 retries_stopped: store.retry_stop()?.is_some(),
-                ..Facts::of(&task, &history)
+                ..Facts::of(&task, &history, &details)
             };
             return Ok(Looked {
                 offered: offered(&needs, facts),

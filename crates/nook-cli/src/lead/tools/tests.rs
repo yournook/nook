@@ -1,7 +1,20 @@
-use nook_core::protocol::LeadTask;
+use nook_core::protocol::{LeadTask, PlanState};
 use nook_core::task::{TaskId, TaskState};
 
 use super::*;
+
+fn drafted() -> LeadPlan {
+    LeadPlan {
+        conversation: 1,
+        number: 2,
+        project: "app".parse().unwrap(),
+        label: "app".to_owned(),
+        toml: "[[task]]\nprompt = \"a\"\n".to_owned(),
+        state: PlanState::Open,
+        command: "nook lead plan 2".to_owned(),
+        limits: vec!["Add\nit: it reads less".to_owned()],
+    }
+}
 
 fn added(state: TaskState) -> AddedTask {
     AddedTask {
@@ -17,19 +30,19 @@ fn added(state: TaskState) -> AddedTask {
 }
 
 /// The answers to these `lines`, and what was asked for.
-fn talk(lines: &[&str], answer: &Result<AddedTask, String>) -> (Vec<Value>, Vec<AskedTask>) {
+fn talk(lines: &[&str], answer: &Result<Done, String>) -> (Vec<Value>, Vec<Asked>) {
     let (mut output, mut asked) = (Vec::new(), Vec::new());
-    let add = |task| {
-        asked.push(task);
+    let ask = |what| {
+        asked.push(what);
         answer.clone()
     };
-    serve(lines.join("\n").as_bytes(), &mut output, add).unwrap();
+    serve(lines.join("\n").as_bytes(), &mut output, ask).unwrap();
     let output = String::from_utf8(output).unwrap();
     let answers = output.lines().map(|it| serde_json::from_str(it).unwrap());
     (answers.collect(), asked)
 }
 
-/// The answer to this one message, which asks for no task.
+/// The answer to this one message, which asks for nothing.
 fn says(message: &str) -> Value {
     let (answers, asked) = talk(&[message], &Err("no".to_owned()));
     assert_eq!(asked, [], "{message}");
@@ -69,17 +82,67 @@ fn a_client_gets_the_version_that_it_asks_for_if_this_one_knows_it() {
 }
 
 #[test]
-fn there_is_one_tool_and_it_takes_nothing_but_a_project_a_title_and_a_prompt() {
+fn there_are_two_tools_and_each_takes_only_what_it_names() {
     let answer = says(r#"{"jsonrpc":"2.0","id":1,"method":"tools/list"}"#);
     let tools = answer["result"]["tools"].as_array().unwrap();
-    assert_eq!(tools.len(), 1);
-    assert_eq!(tools[0]["name"], "add_task");
-    let schema = &tools[0]["inputSchema"];
-    let properties = schema["properties"].as_object().unwrap();
-    let names: Vec<_> = properties.keys().collect();
-    assert_eq!(names, ["project", "prompt", "title"]);
-    assert_eq!(schema["required"], json!(["title", "prompt"]));
-    assert_eq!(schema["additionalProperties"], json!(false));
+    let takes = |tool: &Value| {
+        let schema = &tool["inputSchema"];
+        assert_eq!(schema["additionalProperties"], json!(false));
+        let properties = schema["properties"].as_object().unwrap();
+        let names: Vec<_> = properties.keys().map(String::as_str).collect();
+        json!([tool["name"], names, schema["required"]])
+    };
+    let expected = [
+        json!([
+            "add_task",
+            ["project", "prompt", "title"],
+            ["title", "prompt"]
+        ]),
+        json!(["draft_plan", ["plan", "project"], ["plan"]]),
+    ];
+    assert_eq!(tools.iter().map(takes).collect::<Vec<_>>(), expected);
+}
+
+#[test]
+fn a_call_for_a_plan_drafts_it_and_the_agent_hears_that_nothing_is_made_yet() {
+    let call = |arguments: Value| {
+        calls(&json!({
+            "name": "draft_plan",
+            "arguments": arguments,
+            "_meta": {"claudecode/toolUseId": "toolu_02"},
+        }))
+    };
+    let good = call(json!({"project": "app", "plan": "[[task]]"}));
+    let (answers, asked) = talk(&[&good], &Ok(Done::Plan(drafted())));
+    let expected = AskedPlan {
+        call: "toolu_02".to_owned(),
+        project_name: Some("app".to_owned()),
+        toml: "[[task]]".to_owned(),
+    };
+    assert_eq!(asked, [Asked::Plan(expected)]);
+    let result = &answers[0]["result"];
+    assert_eq!(result["isError"], json!(false));
+    let text = result["content"][0]["text"].as_str().unwrap();
+    assert!(
+        text.starts_with("The plan is drafted, as plan 2. No task of it is made yet."),
+        "{text}"
+    );
+    assert!(text.contains("`nook lead plan 2`"), "{text}");
+    assert_eq!(text.lines().last(), Some("Add it: it reads less"));
+
+    for (arguments, why) in [
+        (json!({"project": "app"}), "missing field `plan`"),
+        (
+            json!({"plan": "[[task]]", "title": "T"}),
+            "unknown field `title`",
+        ),
+    ] {
+        let answer = says(&call(arguments));
+        assert_eq!(answer["result"]["isError"], json!(true));
+        let text = answer["result"]["content"][0]["text"].as_str().unwrap();
+        assert!(text.starts_with("No plan was drafted: "), "{text}");
+        assert!(text.contains(why), "{why}: {text}");
+    }
 }
 
 #[test]
@@ -114,7 +177,7 @@ fn a_notification_and_an_empty_line_get_no_answer_and_the_next_message_does() {
         "{",
         r#"{"id":2,"method":"ping"}"#,
     ];
-    let (answers, asked) = talk(&lines, &Ok(added(TaskState::Queued)));
+    let (answers, asked) = talk(&lines, &Ok(Done::Task(added(TaskState::Queued))));
     assert_eq!(asked, []);
     assert_eq!(answers.len(), 2, "{answers:?}");
     assert_eq!(answers[1], json!({"jsonrpc": "2.0", "id": 2, "result": {}}));
@@ -127,7 +190,7 @@ fn a_call_asks_for_the_task_and_says_the_line_for_the_person() {
         "arguments": {"project": "app", "title": "T", "prompt": "P\nQ"},
         "_meta": {"claudecode/toolUseId": "toolu_01"},
     }));
-    let queued = Ok(added(TaskState::Queued));
+    let queued = Ok(Done::Task(added(TaskState::Queued)));
     let (answers, asked) = talk(&[&call], &queued);
     let expected = AskedTask {
         call: "toolu_01".to_owned(),
@@ -135,7 +198,7 @@ fn a_call_asks_for_the_task_and_says_the_line_for_the_person() {
         title: "T".to_owned(),
         prompt: "P\nQ".to_owned(),
     };
-    assert_eq!(asked, [expected]);
+    assert_eq!(asked, [Asked::Task(expected)]);
     let result = &answers[0]["result"];
     assert_eq!(result["isError"], json!(false));
     assert_eq!(result["content"][0]["type"], "text");
@@ -169,11 +232,17 @@ fn a_call_without_an_id_that_can_be_one_gets_a_new_one() {
     let none = with(json!(null));
     let bad = with(json!({"claudecode/toolUseId": "no ID"}));
     let (_, asked) = talk(&[&none, &none, &bad], &Err("no".to_owned()));
-    let calls: Vec<_> = asked.iter().map(|it| it.call.as_str()).collect();
+    let tasks: Vec<_> = { asked.iter() }
+        .map(|it| match it {
+            Asked::Task(task) => task,
+            Asked::Plan(plan) => panic!("nobody asked for {plan:?}"),
+        })
+        .collect();
+    let calls: Vec<_> = tasks.iter().map(|it| it.call.as_str()).collect();
     assert_eq!(calls.len(), 3);
     assert!(calls.iter().all(|it| is_id(it)), "{calls:?}");
     assert!(calls[0] != calls[1], "{calls:?}");
-    assert_eq!(asked[0].project_name, None);
+    assert_eq!(tasks[0].project_name, None);
 }
 
 #[test]
@@ -203,22 +272,33 @@ fn bad_arguments_and_a_refusal_are_told_to_the_agent_as_an_error_of_the_tool() {
 
 #[test]
 fn only_a_lost_answer_is_asked_for_again_and_never_called_a_failure() {
-    let made = || Sent::Made(added(TaskState::Queued));
-    let not_made = || Sent::NotMade(anyhow!("it is full"));
+    let made = || Sent::Done(Done::Task(added(TaskState::Queued)));
+    let not_made = || Sent::NotDone(anyhow!("it is full"));
     let lost = || Sent::Lost(anyhow!("it broke"));
     let unknown = "Nobody knows whether the task was made: it broke.";
-    for (sent, expected) in [
-        (vec![made()], Ok(24)),
-        (vec![not_made()], Err("No task was made: it is full")),
-        (vec![lost(), made()], Ok(24)),
-        (vec![lost(), not_made()], Err(unknown)),
-        (vec![lost(), lost()], Err(unknown)),
+    let no_plan = "Nobody knows whether the plan was drafted: it broke.";
+    for (tool, sent, expected) in [
+        (Tool::Task, vec![made()], Ok(24)),
+        (
+            Tool::Task,
+            vec![not_made()],
+            Err("No task was made: it is full"),
+        ),
+        (Tool::Task, vec![lost(), made()], Ok(24)),
+        (Tool::Task, vec![lost(), not_made()], Err(unknown)),
+        (Tool::Task, vec![lost(), lost()], Err(unknown)),
+        (Tool::Plan, vec![lost(), lost()], Err(no_plan)),
+        (
+            Tool::Plan,
+            vec![not_made()],
+            Err("No plan was drafted: it is full"),
+        ),
     ] {
         let mut sent = sent.into_iter();
-        let settled = settle(|| sent.next().expect("it is not sent so often"));
+        let settled = settle(tool, || sent.next().expect("it is not sent so often"));
         assert_eq!(sent.count(), 0);
         match (settled, expected) {
-            (Ok(added), Ok(id)) => assert_eq!(added.task.id.get(), id),
+            (Ok(Done::Task(added)), Ok(id)) => assert_eq!(added.task.id.get(), id),
             (Err(error), Err(start)) => assert!(error.starts_with(start), "{error}"),
             (settled, expected) => panic!("{settled:?} is not {expected:?}"),
         }
@@ -227,16 +307,31 @@ fn only_a_lost_answer_is_asked_for_again_and_never_called_a_failure() {
 
 #[test]
 fn a_request_that_the_daemon_would_not_read_to_its_end_is_not_sent() {
-    let asked = |length: usize| AskedTask {
-        call: "a".to_owned(),
-        project_name: None,
-        title: "T".to_owned(),
-        prompt: "p".repeat(length),
+    let task = |length: usize| {
+        Asked::Task(AskedTask {
+            call: "a".to_owned(),
+            project_name: None,
+            title: "T".to_owned(),
+            prompt: "p".repeat(length),
+        })
     };
-    let around = serde_json::to_vec(&request("s".to_owned(), asked(0)).unwrap()).unwrap();
-    // The end of the line is one more byte.
-    let most = MAX_LINE_BYTES - around.len() - 1;
-    assert!(request("s".to_owned(), asked(most)).is_ok());
-    let error = request("s".to_owned(), asked(most + 1)).unwrap_err();
-    assert!(error.to_string().contains("too long"), "{error}");
+    let plan = |length: usize| {
+        Asked::Plan(AskedPlan {
+            call: "a".to_owned(),
+            project_name: None,
+            toml: "p".repeat(length),
+        })
+    };
+    let asks: [(&dyn Fn(usize) -> Asked, &str); 2] = [
+        (&task, "the title and the prompt are too long"),
+        (&plan, "the plan is too long"),
+    ];
+    for (asked, why) in asks {
+        let around = serde_json::to_vec(&request("s".to_owned(), asked(0)).unwrap()).unwrap();
+        // The end of the line is one more byte.
+        let most = MAX_LINE_BYTES - around.len() - 1;
+        assert!(request("s".to_owned(), asked(most)).is_ok());
+        let error = request("s".to_owned(), asked(most + 1)).unwrap_err();
+        assert_eq!(error.to_string(), why);
+    }
 }

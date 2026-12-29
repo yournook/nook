@@ -53,6 +53,9 @@ pub struct LeadStatus {
     pub state: Option<LeadState>,
     /// `None` without a conversation: before the first talk, and after one was cleared.
     pub lead: Option<Lead>,
+    /// As [`Lead::plans`], if there is no `lead`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub plans: Vec<String>,
     /// The numbers of the earlier conversations, which can still be read, the first one first.
     pub cleared: Vec<u32>,
     /// When each of these ended, for those of which somebody can tell.
@@ -75,7 +78,7 @@ pub struct LeadEnd {
 pub struct ClearedLead {
     /// Its number, with which it can be read.
     pub conversation: u32,
-    /// As [`Lead::said`], what nobody was told yet.
+    /// As [`Lead::said`], what nobody was told yet, and then as [`Lead::plans`].
     pub said: Vec<String>,
     /// As [`Lead::changes`].
     pub changes: Vec<LeadChange>,
@@ -114,6 +117,10 @@ pub struct Lead {
     /// What a person has to know, each a sentence: why the conversation is a new one, why the program
     /// ended, what it started and left, and what happened to the copy.
     pub said: Vec<String>,
+    /// The plans that wait for the person now, each a sentence, also those of an earlier conversation.
+    /// Unlike what is in `said`, one that is missing here does not wait anymore.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub plans: Vec<String>,
     /// `false` if Nook knows that it hears nothing from it, or that it heard nothing from its last
     /// program and has not heard this one yet. `said` tells that too.
     pub can_make_tasks: bool,
@@ -176,6 +183,62 @@ impl LeadTask {
         let (label, title) = (one_line(&self.label), one_line(&self.title));
         format!("+ task {} for {label} · {title} · {state}", self.id)
     }
+}
+
+/// A plan of several tasks that a lead has drafted, for the daemon to check and to keep.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AskedPlan {
+    /// The ID of this call. The same one never makes a second plan.
+    pub call: String,
+    /// As in [`AskedTask`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub project_name: Option<String>,
+    /// A file of tasks that an agent wrote, which nobody has checked.
+    pub toml: String,
+}
+
+/// A plan that a lead has drafted, as it stands now.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LeadPlan {
+    /// The number of the conversation in which it was drafted.
+    pub conversation: u32,
+    /// Its number in the conversation, from 1 on.
+    pub number: u32,
+    pub project: ProjectName,
+    /// What a person reads for the project.
+    pub label: String,
+    /// The file of tasks, as the lead wrote it. It can have control characters in it.
+    pub toml: String,
+    pub state: PlanState,
+    /// The command with which the person sees it and decides, on the machine of the daemon. That of the
+    /// lead of a project is for the directory of the project.
+    pub command: String,
+    /// What the agents of its tasks cannot do that the lead can expect of them. Only the answer to the
+    /// lead that drafts it has this.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub limits: Vec<String>,
+}
+
+/// These tasks by their numbers, such as `task 3` or `tasks 3, 4`.
+#[must_use]
+pub fn tasks_in_words(tasks: &[TaskId]) -> String {
+    let numbers: Vec<_> = tasks.iter().map(ToString::to_string).collect();
+    let word = if tasks.len() == 1 { "task" } else { "tasks" };
+    format!("{word} {}", numbers.join(", "))
+}
+
+/// What became of a plan.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "is", rename_all = "snake_case")]
+pub enum PlanState {
+    /// It waits for the person.
+    Open,
+    /// The person said no. They can still agree.
+    TurnedDown,
+    /// The lead has drafted a later one for the same project, which counts instead.
+    Replaced { by: u32 },
+    /// The person agreed, and these are its tasks.
+    Added { tasks: Vec<TaskId> },
 }
 
 /// Something that the lead has changed, and that Nook has taken away and keeps.

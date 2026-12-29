@@ -34,6 +34,7 @@ fn status(of: LeadKey, label: &str, over: &[(u32, Option<u64>)]) -> LeadStatus {
         reads: Vec::new(),
         state: Some(LeadState::Waiting),
         lead: None,
+        plans: Vec::new(),
         cleared: over.iter().map(|&(number, _)| number).collect(),
         ends: ends.collect(),
         error: None,

@@ -8,7 +8,7 @@ use serde_json::{Map, Value, json};
 
 use super::reads::RESTRICTED;
 use super::sandbox::{list_in, object_in};
-use crate::operation::{ADD_TASK, LEAD_TOOLS, MCP};
+use crate::operation::{ADD_TASK, DRAFT_PLAN, LEAD_TOOLS, MCP};
 use crate::{AsLead, Conversation, Sandbox};
 
 /// What the arguments open, [`tools`] and [`restrict`] close at the start.
@@ -155,8 +155,8 @@ pub(super) fn restrict(
     Ok(off.map(|name| (name.to_owned(), "1".to_owned())).collect())
 }
 
-/// Allows a lead in `settings` the one tool of `nook` that makes a task, and returns the
-/// `--mcp-config` with the server of it.
+/// Allows a lead in `settings` the tools of `nook` that make a task and draft a plan, and returns the
+/// `--mcp-config` with the server of them.
 ///
 /// The server has the random ID of the `conversation` in its name. So no settings of a person or a
 /// repository can have given a server of their own the name that is allowed here.
@@ -168,8 +168,8 @@ pub(super) fn add_task_tool(
     let (Conversation::New(id) | Conversation::Resumed(id)) = conversation;
     let server = format!("nook_{}", id.replace('-', ""));
     let permissions = object_in(settings, "permissions", "permissions")?;
-    let rule = format!("{MCP}{server}__{ADD_TASK}");
-    list_in(permissions, "allow", "permissions")?.push(rule.into());
+    let rules = [ADD_TASK, DRAFT_PLAN].map(|tool| format!("{MCP}{server}__{tool}").into());
+    list_in(permissions, "allow", "permissions")?.extend(rules);
     let nook = nook.to_str().ok_or("the path of nook is not UTF-8")?;
     // It gets the environment of Claude Code, and with it what proves that this lead asks. That is
     // in no file, because the files of a conversation are kept.

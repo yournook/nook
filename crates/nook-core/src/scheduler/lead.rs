@@ -3,9 +3,10 @@
 //! `lead/run.rs` runs the program, `lead/hear.rs` answers what its hook tells, `lead/copies.rs` looks
 //! after its copies, `lead/kept.rs` lists, clears and reads conversations, and `lead/left.rs` looks
 //! after the leads of an earlier daemon, and after those whose project or group is another one or gone.
-//! `lead/add_task.rs` makes a task for a lead, and `lead/marks.rs` tells the clients that follow the
-//! projects how the leads stand. Whoever changes the record or a copy of a lead holds its
-//! [`Seat::alone`]. Nothing here waits for that while it holds `running`.
+//! `lead/add_task.rs` makes a task for a lead, `lead/plan.rs` keeps the plans that one drafts and adds
+//! them, and `lead/marks.rs` tells the clients that follow the projects how the leads stand. Whoever
+//! changes the record, a copy, or the plans of a lead holds its [`Seat::alone`]. Nothing here waits for
+//! that while it holds `running`.
 
 mod add_task;
 mod copies;
@@ -15,6 +16,7 @@ mod hear;
 mod kept;
 mod left;
 mod marks;
+mod plan;
 mod run;
 
 pub(super) use marks::Marks;
@@ -197,6 +199,7 @@ impl Scheduler {
             copies,
             is_running: program.is_some(),
             said,
+            plans: self.plans_that_wait(lead, record),
             can_make_tasks: silence.is_none() && !program.is_some_and(Program::may_miss),
             changes: { changes.map(|it| LeadChange::new(it, &talk.projects)) }.collect(),
             tasks,

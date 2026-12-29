@@ -82,8 +82,9 @@ Everything that `nook lead` prints before and after the terminal is in the notes
 - a program that Nook could not stop
 - the commit of each project that it reads, and why it cannot read one
 - each task that it made in this conversation
+- each [plan](../lead.md#a-plan-of-several-tasks) that it has drafted and that waits for you, with the command that shows it, such as `nook lead plan 1 --conversation 2`; the terminal UI has no window for a plan yet, so use that command in another terminal, for a project in its directory
 
-If there is something that you have to know, the row above the terminal has the most important of it, with `ctrl+g d 2 notes` in front. A note stays until you close the window or go on in another conversation, also if it is not so anymore, because the daemon says some things only once.
+If there is something that you have to know, the row above the terminal has the most important of it, with `ctrl+g d 2 notes` in front. A note stays until you close the window or go on in another conversation, also if it is not so anymore, because the daemon says some things only once. A plan is different: a few seconds after you agree to it, turn it down, or get a later one, it is not in the notes anymore. Once the conversation is over, the notes stay as they were then.
 
 ## Clearing
 

@@ -684,6 +684,7 @@ fn listed(cleared: &[u32]) -> Response {
         reads: Vec::new(),
         state: Some(LeadState::Waiting),
         lead: None,
+        plans: Vec::new(),
         cleared: cleared.to_vec(),
         ends: Vec::new(),
         error: None,
@@ -1389,6 +1390,62 @@ fn what_the_daemon_says_only_once_stays_as_long_as_the_conversation_is_open() {
     };
     answer_lead(&mut app, Asked::Start, Ok(Response::Lead(next)));
     assert_eq!(open_lead(&app).said, Vec::<String>::new());
+}
+
+/// The person decides about it in another terminal.
+#[test]
+fn a_plan_is_named_only_as_long_as_it_waits() {
+    let mut app = beside();
+    let names = |app: &mut App, plans: &[&str]| {
+        later(app);
+        let now = Lead {
+            said: vec!["A hook is not trusted.".to_owned()],
+            plans: plans.iter().map(|it| (*it).to_owned()).collect(),
+            ..lead_of_projects(&["app", "api"])
+        };
+        answer_lead(app, Asked::Show, Ok(Response::Lead(now)));
+        in_one_line(&shown(app))
+    };
+    // First in the row beside the terminal, and then in the notes.
+    for _ in 0..2 {
+        let screen = names(&mut app, &["Plan 1 waits."]);
+        assert!(screen.contains("Plan 1 waits."), "{screen}");
+        let screen = names(&mut app, &["Plan 2 waits."]);
+        assert!(screen.contains("Plan 2 waits."), "{screen}");
+        assert!(!screen.contains("Plan 1"), "{screen}");
+        let screen = names(&mut app, &[]);
+        assert!(!screen.contains("Plan"), "{screen}");
+        assert!(screen.contains("A hook is not trusted."), "{screen}");
+        press(&mut app, KeyCode::Char('d'));
+    }
+}
+
+/// Its project can be stopped, and the person can still decide about the plan.
+#[test]
+fn a_plan_is_settled_also_while_the_lead_cannot_start_again() {
+    let mut app = beside();
+    let stands = |plans: &[&str]| Lead {
+        is_running: false,
+        plans: plans.iter().map(|it| (*it).to_owned()).collect(),
+        ..lead_of_projects(&["app", "api"])
+    };
+    tell_lead(&mut app, ended());
+    app.asks.clear();
+    app.settle_lead();
+    let waits = Response::Lead(stands(&["Plan 1 waits."]));
+    answer_lead(&mut app, Asked::Show, Ok(waits));
+    press(&mut app, KeyCode::Char('i'));
+    answer_lead(&mut app, Asked::Start, Err("shop is stopped"));
+    let screen = in_one_line(&shown(&mut app));
+    assert!(screen.contains("Plan 1 waits."), "{screen}");
+
+    later(&mut app);
+    answer_lead(&mut app, Asked::Show, Ok(Response::Lead(stands(&[]))));
+
+    let screen = in_one_line(&shown(&mut app));
+    assert!(!screen.contains("Plan 1"), "{screen}");
+    assert!(screen.contains("Shop is stopped"), "{screen}");
+    assert!(matches!(phase(&app), Phase::Over(Over::Refused(_))));
 }
 
 #[test]

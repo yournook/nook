@@ -101,7 +101,8 @@ pub(crate) struct LeadTalk {
     /// What the daemon said about it last.
     pub(crate) lead: Option<Lead>,
     /// Everything that a person has to know of this conversation, since it was opened here. The
-    /// daemon forgets some of it once somebody is attached.
+    /// daemon forgets some of it once somebody is attached, so nothing is taken out again. What can be
+    /// settled meanwhile, such as a plan, stays in `lead`, which each answer replaces.
     pub(crate) said: Vec<String>,
     /// Why the daemon could not say how it stands, the last time that it was asked.
     pub(crate) problem: Option<String>,
@@ -213,7 +214,9 @@ impl LeadTalk {
     fn can_change(&self) -> bool {
         match self.phase {
             Phase::Attaching | Phase::Typing | Phase::Beside | Phase::Over(Over::Ended) => true,
-            Phase::Starting | Phase::Over(_) => false,
+            // One that could not go on is still there, and so are the plans in it.
+            Phase::Over(Over::Refused(_)) => self.lead.is_some(),
+            Phase::Starting | Phase::Over(Over::Replaced | Over::Cleared(_)) => false,
         }
     }
 

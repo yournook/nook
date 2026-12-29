@@ -44,6 +44,7 @@ pub(crate) fn lead_of_projects(labels: &[&str]) -> Lead {
         is_running: true,
         still_runs: None,
         said: Vec::new(),
+        plans: Vec::new(),
         can_make_tasks: true,
         changes: Vec::new(),
         tasks: Vec::new(),

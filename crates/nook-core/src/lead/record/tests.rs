@@ -94,6 +94,27 @@ fn app() -> ProjectName {
 }
 
 #[test]
+fn the_conversations_before_a_removal_are_not_about_the_next_project() {
+    for (first, is_removed, number, expected) in [
+        (0, false, 1, true),
+        (3, false, 2, false),
+        (3, false, 3, true),
+        (3, false, 4, true),
+        // The removal is not finished yet.
+        (0, true, 1, false),
+        (3, true, 4, false),
+    ] {
+        let record = Record {
+            first,
+            is_removed,
+            ..Record::default()
+        };
+        let is_of_it = record.is_of_this_project(number);
+        assert_eq!(is_of_it, expected, "{number}: {record:?}");
+    }
+}
+
+#[test]
 fn the_changes_into_which_copies_are_moved_are_those_of_one_conversation() {
     let mut record = Record::default();
     let moving = |conversation, change| State::Moving {

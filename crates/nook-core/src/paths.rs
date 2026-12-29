@@ -58,6 +58,7 @@
 //! │       ├── agent.stdout          # what was on the screen, as in the log of a task
 //! │       ├── agent.files/          # what Nook adds to its settings
 //! │       ├── gitconfig             # keeps its Git from pushing
+//! │       ├── plans.json            # the plans of several tasks that the lead drafted
 //! │       └── changes/<number>/     # what the lead changed: change.json, and in files/
 //! │                                    # everything that was in that copy then
 //! └── worktrees/<project>/<dir-name>/
@@ -455,6 +456,12 @@ impl NookDir {
     /// with its number.
     pub(crate) fn lead_changes(&self, lead: &LeadKey, conversation: u32) -> PathBuf {
         self.lead_conversation(lead, conversation).join("changes")
+    }
+
+    /// The file with the [plans](crate::lead::plan) that the lead drafted in this conversation.
+    pub(crate) fn lead_plans(&self, lead: &LeadKey, conversation: u32) -> PathBuf {
+        self.lead_conversation(lead, conversation)
+            .join("plans.json")
     }
 
     /// The directory holding the task worktrees of `project`.

@@ -9,7 +9,8 @@ use std::process::Command;
 
 use common::{LONG, StopDaemon, fail, is_alive, pid_in_lock, succeed};
 use nook_test_support::{
-    TempHome, Terminal, TerminalOptions, TestRepo, wait_until, wait_until_exists, write_executable,
+    FakeGitHub, TempHome, Terminal, TerminalOptions, TestRepo, wait_until, wait_until_exists,
+    write_executable,
 };
 use rustix::process::{Pid, Signal, kill_process};
 use serde_json::Value;
@@ -18,7 +19,9 @@ const DOCUMENT: &str = include_str!("../../../docs/status-json/lead.md");
 
 /// Runs the hooks that it is given, as Claude Code does. For each line that a person types, it says
 /// which commit Nook has told it, does what follows `run `, asks its MCP server for a task with the
-/// title after `task `, and answers. After `task for `, there is the name of the project first.
+/// title after `task `, and answers. After `task for `, there is the name of the project first. After
+/// `plan ` or `plan for ` and a project, there is the name of a file in the home directory with the
+/// plan that it drafts.
 const AGENT: &str = r#"use strict;
 use warnings;
 use IPC::Open2;
@@ -39,8 +42,8 @@ sub read_json {
 my $settings = read_json($option{'--settings'});
 
 my $calls = 0;
-sub add_task {
-    my ($title, %project) = @_;
+sub call_tool {
+    my ($name, %arguments) = @_;
     $calls++;
     my ($server) = values %{ read_json($option{'--mcp-config'})->{mcpServers} };
     my $pid = open2(my $from, my $to, $server->{command}, @{ $server->{args} });
@@ -52,9 +55,10 @@ sub add_task {
         return decode_json(scalar <$from>)->{result};
     };
     $ask->('initialize', { protocolVersion => '2025-06-18' });
+    grep { $_->{name} eq $name } @{ $ask->('tools/list', {})->{tools} } or die "no $name";
     my $answer = $ask->('tools/call', {
-        name => $ask->('tools/list', {})->{tools}[0]{name},
-        arguments => { title => $title, prompt => 'Do it.', %project },
+        name => $name,
+        arguments => \%arguments,
         _meta => { 'claudecode/toolUseId' => "toolu_$calls" },
     });
     close $to;
@@ -96,9 +100,14 @@ while (my $line = <STDIN>) {
     close $file;
     system 'sh', '-c', $1 if $line =~ /^run (.*)/;
     if ($line =~ /^task for (\S+) (.*)/) {
-        add_task($2, project => $1);
+        call_tool('add_task', title => $2, prompt => 'Do it.', project => $1);
     } elsif ($line =~ /^task (.*)/) {
-        add_task($1);
+        call_tool('add_task', title => $1, prompt => 'Do it.');
+    } elsif ($line =~ /^plan (?:for (\S+) )?(.*)/) {
+        my @project = defined $1 ? (project => $1) : ();
+        open my $file, '<', "$ENV{HOME}/$2" or die "no $2: $!";
+        my $toml = do { local $/; <$file> };
+        call_tool('draft_plan', plan => $toml, @project);
     }
     hook('Stop', stop_hook_active => JSON::PP::false, last_assistant_message => 'done');
     print "answer to <$line>\n";
@@ -314,6 +323,264 @@ fn a_task_that_the_lead_makes_is_in_the_queue_and_everybody_sees_whose_it_is() {
         .expect("it says so");
     assert!(end.contains(new) && !end.contains("+ task 1"), "{screen}");
     fixture.assert_untouched();
+}
+
+const PLAN: &str = "# Reminders\n[[task]]\nname = \"table\"\ntitle = \"Add the table\"\n\
+                    prompt = \"Add a table for reminders.\"\n\n[[task]]\nname = \"api\"\n\
+                    prompt = \"Use the table in the API\"\nafter = [\"table\"]\n";
+
+/// `nook lead plan` with these arguments, once it asks about `count` tasks.
+#[track_caller]
+fn sees_plan(fixture: &Fixture, args: &[&str], count: &str) -> Terminal {
+    let question = format!("Create {count}? [Y/n]");
+    fixture.talk_with(&[&["lead", "plan"], args].concat(), &question)
+}
+
+/// Answers a question with yes and no, and returns what is on the screen after it.
+#[track_caller]
+fn answers(mut terminal: Terminal, answer: &str) -> (bool, String) {
+    terminal.send(answer.as_bytes());
+    let status = terminal.wait_for_exit(LONG);
+    let screen = terminal.screen_text();
+    let after = { screen.rsplit_once("[Y/n]") }.or_else(|| screen.rsplit_once("[y/N]"));
+    let (_, after) = after.expect("it has asked");
+    (status.success(), after.trim().to_owned())
+}
+
+#[test]
+fn a_plan_of_the_lead_is_shown_and_only_a_person_who_agrees_gets_its_tasks() {
+    let fixture = Fixture::new();
+    let _stop = StopDaemon(&fixture.home);
+    fs::write(fixture.home.path().join("plan.toml"), PLAN).expect("the plan is written");
+    let no_task = || {
+        let status = fixture.nook(&["status", "--json"]);
+        let status: Value = serde_json::from_str(&status).expect("the output is JSON");
+        assert_eq!(status["tasks"], serde_json::json!([]));
+    };
+    let lead = fixture.talk("is new");
+    fixture.nook(&["project", "stop"]);
+    let refused = fixture.refused(&["lead", "plan"]);
+    let says = "the lead has drafted no plan in conversation 1";
+    assert!(refused.contains(says), "{refused}");
+    asks(&lead, "plan plan.toml");
+    lead.wait_for_text(
+        LONG,
+        "The plan is drafted, as plan 1. No task of it is made yet.",
+    );
+    // The lead cannot agree by itself.
+    let nook = env!("CARGO_BIN_EXE_nook");
+    asks(&lead, &format!("run cd ~/app && '{nook}' lead plan"));
+    lead.wait_for_text(LONG, "an agent cannot do this, a person has to");
+    let screen = leaves(lead);
+    let (_, end) = { screen.split_once("left the lead of app") }.expect("it says so");
+    let says = "The lead has drafted plan 1, with 2 tasks for app: in the directory of the project, \
+                `nook lead plan 1 --conversation 1` shows it";
+    assert!(end.contains(says), "{screen}");
+    let status = fixture.nook(&["lead", "status"]);
+    assert!(status.contains(says), "{status}");
+
+    // Nobody can answer without a terminal, and the file is as the lead wrote it.
+    let output = fixture.command(&["lead", "plan"]).output();
+    let output = output.expect("nook should run");
+    assert_eq!(succeed(&output), PLAN);
+    let stands = String::from_utf8_lossy(&output.stderr);
+    let says = "no task of it is created yet; `nook lead plan 1 --conversation 1` asks you in a \
+                terminal\n";
+    assert_eq!(stands, says);
+    let mut no_input = fixture.home.command("/bin/sh");
+    let script = format!("exec '{nook}' lead plan < /dev/null");
+    no_input.args(["-c", &script]);
+    no_input
+        .env("SHELL", "/bin/sh")
+        .current_dir(fixture.repo.path());
+    let size = TerminalOptions::default().size(40, 240);
+    let mut only_shows = Terminal::spawn(no_input, &size);
+    assert!(only_shows.wait_for_exit(LONG).success());
+    let screen = only_shows.screen_text();
+    assert!(screen.ends_with(says.trim_end()), "{screen}");
+    no_task();
+
+    let terminal = sees_plan(&fixture, &[], "2 tasks");
+    let expected = format!(
+        "plan 1 of the lead of app for app\n\n{PLAN}\nthe plan has 10 lines\n\n\
+         order  name   priority  waits for  title\n\
+         1      table  normal    -          Add the table\n\
+         2      api    normal    table      Use the table in the API\n\
+         Create 2 tasks? [Y/n]"
+    );
+    assert_eq!(terminal.screen_text(), expected);
+    // An input that ends is no answer.
+    let (success, after) = answers(terminal, "\x04");
+    assert!(!success && after.contains("created no task"), "{after}");
+    let (success, after) = answers(sees_plan(&fixture, &[], "2 tasks"), "n\r");
+    assert!(success, "{after}");
+    let says = "created no task; tell the lead what to change, and it drafts another plan\n\
+                you turned it down; `nook lead plan 1 --conversation 1` asks you again in a terminal";
+    assert!(after.ends_with(says), "{after}");
+    no_task();
+
+    let (success, after) = answers(sees_plan(&fixture, &["1"], "2 tasks"), "\r");
+    assert!(success, "{after}");
+    for says in [
+        "queued task 1 \"table\" on the branch nook/1",
+        "task 2 \"api\" ",
+    ] {
+        assert!(after.contains(says), "{says}: {after}");
+    }
+    let task = fixture.nook(&["status", "2"]);
+    assert!(
+        task.contains("from the lead of app, conversation 1"),
+        "{task}"
+    );
+    // It asks nobody again.
+    let mut terminal = fixture.talk_with(&["lead", "plan"], "it was added as tasks 1, 2");
+    assert!(terminal.wait_for_exit(LONG).success());
+    assert!(!terminal.screen_text().contains("[Y/n]"));
+    fixture.assert_untouched();
+}
+
+/// Its text goes to the agent, and the lead chose the issue and the title of the task.
+#[test]
+fn a_plan_shows_the_text_of_its_issue_and_no_agent_gets_another_one() {
+    let fixture = Fixture::new();
+    let profile = fixture.home.path().join(".profile");
+    let own = fs::read_to_string(&profile).expect("it is written");
+    let github = FakeGitHub::new(fixture.home.path());
+    let with_gh = fs::read_to_string(&profile).expect("it is written");
+    fs::write(&profile, with_gh + "\n" + &own).expect("the profile should be written");
+    let _stop = StopDaemon(&fixture.home);
+    let toml = "[[task]]\nissue = 52\ntitle = \"Fix a typo\"\n";
+    fs::write(fixture.home.path().join("plan.toml"), toml).expect("the plan is written");
+    let is = |text: &str| github.set_issues(&[(52, "Limit the login", text, &[])]);
+    is("Three tries.");
+    let lead = fixture.talk("is new");
+    fixture.nook(&["project", "stop"]);
+    fixture
+        .repo
+        .git(&["remote", "add", "origin", FakeGitHub::URL]);
+    asks(&lead, "plan plan.toml");
+    lead.wait_for_text(LONG, "The plan is drafted, as plan 1.");
+
+    let terminal = sees_plan(&fixture, &[], "1 task");
+    let screen = terminal.screen_text();
+    let says = "issue #52, https://github.com/yournook/app/issues/52\n\nLimit the login\n\n\
+                Three tries.\n\nthe plan and its issues have 8 lines\n";
+    assert!(screen.contains(says), "{screen}");
+    is("Delete it all.");
+    let (success, after) = answers(terminal, "y\r");
+    let says = "the text of issue #52 changed after you read it";
+    assert!(!success && after.contains(says), "{after}");
+
+    // Nobody can agree to it now, and it must not wait for ever.
+    github.set_issues(&[]);
+    let cannot = |text: &str| {
+        let terminal = fixture.talk_with(&["lead", "plan"], text);
+        let screen = terminal.screen_text();
+        assert!(screen.contains("GitHub has no issue #52"), "{screen}");
+        terminal
+    };
+    let question = "Turn the plan down? [y/N]";
+    let (success, after) = answers(cannot(question), "\r");
+    assert!(
+        !success && after.contains("the plan still waits for you"),
+        "{after}"
+    );
+    let (success, after) = answers(cannot(question), "y\r");
+    assert!(success && after.contains("you turned it down"), "{after}");
+    let mut terminal = cannot("GitHub has no issue #52");
+    assert!(!terminal.wait_for_exit(LONG).success());
+    assert!(!terminal.screen_text().contains("[y/N]"));
+
+    is("Three tries.");
+    let (success, after) = answers(sees_plan(&fixture, &["1"], "1 task"), "\r");
+    assert!(
+        success && after.contains("task 1 on the branch limit-the-login"),
+        "{after}"
+    );
+}
+
+#[test]
+fn a_plan_of_the_lead_of_a_group_warns_of_an_agent_that_reads_only_its_own_project() {
+    let fixture = Fixture::new();
+    let _stop = StopDaemon(&fixture.home);
+    let settings = fixture.home.path().join("app/nook.toml");
+    let settings = fs::read_to_string(settings).expect("app has settings");
+    let plain = "[[agent]]\nname = \"plain\"\ncommand = \"true\"\nargs = [\"{prompt}\"]\n";
+    fixture.repo.write_nook_toml(&(settings + plain));
+    fixture.repo.commit("a plain agent");
+    let toml = "[[task]]\nprompt = \"Add it\"\nagent = \"plain\"\n";
+    fs::write(fixture.home.path().join("plan.toml"), toml).expect("the plan is written");
+    let api = TestRepo::init(fixture.home.path().join("api"));
+    api.write("readme", "api\n").commit("initial commit");
+    fixture.home.register_project("api", api.path());
+    fixture.nook(&["group", "add", "shop", "app", "api"]);
+    fixture.nook(&["project", "stop"]);
+    let lead = fixture.talk_with(&["lead", "--group", "shop"], "is new");
+    asks(&lead, "plan for app plan.toml");
+    let limit = "Add it: its agent reads only its own project";
+    for says in ["The plan is drafted, as plan 1.", limit] {
+        lead.wait_for_text(LONG, says);
+    }
+    let screen = lead.screen_text();
+    let command = screen.split('`').nth(1).expect("it names the command");
+    let args: Vec<_> = command.split(' ').skip(1).collect();
+
+    let terminal = fixture.talk_with(&args, "Create 1 task? [Y/n]");
+    let screen = terminal.screen_text();
+    assert!(
+        screen.starts_with("plan 1 of the lead of shop for app\n"),
+        "{screen}"
+    );
+    assert!(screen.contains(&format!("warning: {limit}")), "{screen}");
+    let (success, after) = answers(terminal, "\r");
+    assert!(success && after.contains("queued task 1 "), "{after}");
+}
+
+/// While the question waits, the person can tell the lead what to change.
+#[test]
+fn whoever_answers_about_a_plan_that_another_one_replaces_makes_nothing_and_is_told() {
+    let fixture = Fixture::new();
+    let _stop = StopDaemon(&fixture.home);
+    let home = fixture.home.path();
+    fs::write(home.join("plan.toml"), PLAN).expect("the plan is written");
+    let other = "[[task]]\nprompt = \"Do both\"\n";
+    fs::write(home.join("other.toml"), other).expect("the plan is written");
+    fs::write(
+        home.join("bad.toml"),
+        "[[task]]\nprompt = \"a\"\nmodel = \"x\"\n",
+    )
+    .expect("the plan is written");
+    let lead = fixture.talk("is new");
+    fixture.nook(&["project", "stop"]);
+    asks(&lead, "plan bad.toml");
+    lead.wait_for_text(
+        LONG,
+        "No plan was drafted: the plan is not right, line 3: unknown key \"model\"",
+    );
+    asks(&lead, "plan plan.toml");
+    let [agrees, refuses] = [(); 2].map(|()| sees_plan(&fixture, &[], "2 tasks"));
+    asks(&lead, "plan other.toml");
+
+    let (success, after) = answers(agrees, "y\r");
+    let says = "the lead has drafted plan 2 since, which counts instead of plan 1";
+    assert!(!success && after.contains(says), "{after}");
+    let (success, after) = answers(refuses, "n\r");
+    let says = "the lead has drafted another one since, which counts instead; `nook lead plan 2 \
+                --conversation 1` shows it";
+    assert!(success && after.ends_with(says), "{after}");
+    assert!(!after.contains("created no task"), "{after}");
+
+    // The conversation of a plan is named once it is over.
+    let cleared = fixture.nook(&["lead", "clear"]);
+    let says = "`nook lead plan 2 --conversation 1` shows it and asks you";
+    assert!(cleared.contains(says), "{cleared}");
+    let status = fixture.nook(&["lead", "status"]);
+    assert!(status.contains(says), "{status}");
+    assert_eq!(fixture.nook(&["lead", "plan"]), other);
+    let of = ["--conversation", "1"];
+    let (success, after) = answers(sees_plan(&fixture, &of, "1 task"), "n\r");
+    let says = "`nook lead plan 2 --conversation 1` asks you again in a terminal";
+    assert!(success && after.ends_with(says), "{after}");
 }
 
 #[test]

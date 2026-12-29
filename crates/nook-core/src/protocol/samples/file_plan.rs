@@ -61,6 +61,7 @@ pub(crate) fn all() -> Samples {
         task: sample_task(),
         title: "Fix \"it\"".to_owned(),
         is_issue_closed,
+        lacks_others: false,
     };
     let mut responses = vec![
         Response::FileDiffers {

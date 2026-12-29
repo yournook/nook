@@ -33,6 +33,7 @@ async fn the_first_talk_starts_the_agent_where_a_new_task_would_start() {
         is_running: true,
         still_runs: None,
         said: vec![],
+        plans: vec![],
         can_make_tasks: true,
         changes: vec![],
         tasks: vec![],

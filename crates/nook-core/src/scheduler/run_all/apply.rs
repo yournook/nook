@@ -7,12 +7,13 @@ use std::path::PathBuf;
 use super::{Checked, Field, Mistakes, Needed, PlannedTask, RequestedTask};
 use crate::Error;
 use crate::dependency::{self, circle, describe_circle, issue_of};
-use crate::event::{Event, Replanned, Rescheduled, StateChanged, TaskCreated};
+use crate::event::{ByLead, Event, Replanned, Rescheduled, StateChanged, TaskCreated};
 use crate::file_plan::{FilePlan, FromFile, GivenFile, Key, Step, What};
 use crate::issue::{Issue, NamedIssue};
 use crate::project::ProjectName;
 use crate::prompt::ensure_fits;
 use crate::protocol::Response;
+use crate::reach::Reach;
 use crate::scheduler::Scheduler;
 use crate::task::{Task, TaskId, TaskState};
 use crate::transition::Trigger;
@@ -25,6 +26,12 @@ pub(super) struct Apply<'a> {
     pub(super) tasks: &'a [PlannedTask],
     pub(super) plan: &'a FilePlan,
     pub(super) checked: &'a [Checked],
+    /// The lead that has drafted them, if one did.
+    pub(super) by_lead: Option<&'a ByLead>,
+    /// Whether that lead reads other projects too.
+    pub(super) has_others: bool,
+    /// What the agent of each reads beside its own project.
+    pub(super) reaches: Vec<Option<Reach>>,
     /// The IDs that they have or get.
     pub(super) ids: Vec<TaskId>,
     /// All tasks of the project before anything is changed.
@@ -156,6 +163,8 @@ impl Apply<'_> {
             after,
             priority: task.priority,
             from_file: self.source_of(place),
+            by_lead: self.by_lead.cloned().map(Box::new),
+            reach: self.reaches[place].clone(),
             ..TaskCreated::new(trigger, branch, worktree, reason)?
         })
     }
@@ -191,6 +200,7 @@ impl Apply<'_> {
             let task = task_of(id);
             RequestedTask {
                 title: task.title(),
+                lacks_others: self.has_others && task.reach.is_none(),
                 task: task.into(),
                 is_issue_closed: issue.is_some_and(|issue| issue.is_closed),
             }

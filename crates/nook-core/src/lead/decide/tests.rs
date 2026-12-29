@@ -133,8 +133,8 @@ fn a_lead_makes_ten_tasks_for_a_message_and_none_without_one() {
         assert!(may_make_task(true, true, Some(made)).is_ok(), "{made}");
     }
     for ((messages, ends), made, why) in [
-        ((true, true), Some(10), "at most 10 tasks for one message"),
-        ((true, true), Some(11), "at most 10 tasks for one message"),
+        ((true, true), Some(10), "at most 10 tasks and plans for one"),
+        ((true, true), Some(11), "at most 10 tasks and plans for one"),
         ((true, true), None, "this turn is over or began without one"),
         ((true, false), Some(0), "say it again after this answer"),
         ((false, true), None, "Nook hears nothing from its hooks"),

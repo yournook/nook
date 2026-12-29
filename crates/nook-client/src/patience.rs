@@ -95,6 +95,10 @@ impl Patience {
             | Request::ListLeads
             | Request::ListLeadTasks { .. }
             | Request::AddLeadTask { .. }
+            | Request::DraftLeadPlan { .. }
+            | Request::ShowLeadPlan { .. }
+            | Request::AddLeadPlan { .. }
+            | Request::TurnDownLeadPlan { .. }
             | Request::ClearLead { .. } => Some(LONG),
             Request::Hello { .. }
             | Request::Ping

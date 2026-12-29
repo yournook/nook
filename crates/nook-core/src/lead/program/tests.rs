@@ -20,7 +20,11 @@ fn runs(command: &str) -> Operation {
 fn ended() -> Said {
     let end = nook_agent::OperationEnd::Succeeded;
     let call = "1".to_owned();
-    Said::Ended { call, end }
+    Said::Ended {
+        call,
+        end,
+        leaves_running: false,
+    }
 }
 
 /// The notification for a permission, and any other one.

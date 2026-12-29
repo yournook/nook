@@ -790,6 +790,7 @@ impl App {
             if let Some(told) = live.disk() {
                 details.take_disk(told.of(details.task));
             }
+            details.show_conflicts(live);
             details.relate(live, now);
             details.settle(number);
             details.note_looked(&mut self.spaces.shown_mut().looked);

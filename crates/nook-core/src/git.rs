@@ -1,6 +1,7 @@
 //! Running git as a subprocess.
 
 mod group;
+pub(crate) mod limit;
 mod merge;
 mod printed;
 mod version;
@@ -18,7 +19,7 @@ use crate::environment::Environment;
 #[cfg(not(target_os = "linux"))]
 pub(crate) use group::output as output_in_group;
 pub(crate) use group::{group_of_thread, in_group};
-pub(crate) use merge::merge_tree;
+pub(crate) use merge::{is_merged, merge_tree};
 pub(crate) use printed::Printed;
 pub(crate) use version::ensure_new_enough;
 
@@ -199,7 +200,11 @@ impl Git {
     /// be started.
     pub(crate) fn output(&mut self) -> Result<Output, Error> {
         let input = self.input.take().map_or_else(Stdio::null, Stdio::from);
-        group::output(&mut self.command, input).map_err(|error| self.failed(error))
+        let output = match limit::of_next() {
+            Some(limit) => limit.output(&mut self.command, input),
+            None => group::output(&mut self.command, input),
+        };
+        output.map_err(|error| self.failed(error))
     }
 
     /// What git prints.

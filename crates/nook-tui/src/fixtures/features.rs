@@ -7,6 +7,7 @@ pub(crate) use super::asked::*;
 pub(crate) use super::behind::*;
 pub(crate) use super::by_hand::*;
 pub(crate) use super::closing::*;
+pub(crate) use super::conflicts::*;
 pub(crate) use super::daemon::*;
 pub(crate) use super::design::*;
 pub(crate) use super::dialogs::*;

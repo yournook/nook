@@ -159,6 +159,8 @@
       },
       "checks_passed": false,
       "commit": "c0ffee",
+      "is_uncommitted": true,
+      "was_uncommitted": true,
       "by_hand": {
         "commit": "ba5eba11",
         "commits": [
@@ -551,6 +553,8 @@
       },
       "checks_passed": false,
       "commit": "c0ffee",
+      "is_uncommitted": true,
+      "was_uncommitted": true,
       "by_hand": {
         "commit": "ba5eba11",
         "commits": [
@@ -891,4 +895,72 @@
     "reclaimable_unknown": 0,
     "oldest_measured_at_ms": 1700000000123
   }
+}
+{
+  "type": "conflicts",
+  "looked_at_ms": 1700000000123,
+  "base": "main",
+  "tasks": [
+    {
+      "task": 7,
+      "commit": "c0ffee"
+    },
+    {
+      "task": 8,
+      "commit": null
+    }
+  ],
+  "conflicts": [
+    {
+      "task": 7,
+      "with": null,
+      "files": [
+        "src/lib.rs"
+      ],
+      "more_files": 0
+    },
+    {
+      "task": 7,
+      "with": 8,
+      "files": [
+        "src/lib.rs"
+      ],
+      "more_files": 3
+    }
+  ],
+  "not_known": [
+    {
+      "about": "project",
+      "why": "it took too long"
+    },
+    {
+      "about": {
+        "task": 7
+      },
+      "why": "it took too long"
+    },
+    {
+      "about": {
+        "base": 7
+      },
+      "why": "it took too long"
+    },
+    {
+      "about": {
+        "tasks": [
+          7,
+          8
+        ]
+      },
+      "why": "it took too long"
+    }
+  ]
+}
+{
+  "type": "conflicts",
+  "looked_at_ms": null,
+  "base": "",
+  "tasks": [],
+  "conflicts": [],
+  "not_known": []
 }

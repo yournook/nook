@@ -193,6 +193,7 @@ fn every_event_says_which_conversation_and_which_operation_it_is_about() {
     let ended = |end| Said::Ended {
         call: "t1".to_owned(),
         end,
+        leaves_running: false,
     };
     let asks = Said::Asks {
         call: Some("t1".to_owned()),
@@ -227,6 +228,70 @@ fn every_event_says_which_conversation_and_which_operation_it_is_about() {
             "{event}"
         );
     }
+}
+
+/// #644: such a command changes files after its call is over.
+#[test]
+fn a_call_that_is_over_says_whether_it_can_have_left_something_running() {
+    let command = |text: &str| json!({ "command": text });
+    let background = |value: bool| json!({ "command": "ls", "run_in_background": value });
+    let none = Value::Null;
+    for (tool, asked, response, expected) in [
+        ("Bash", command("ls"), json!({ "stdout": "" }), false),
+        ("Bash", background(false), none.clone(), false),
+        ("Bash", background(true), none.clone(), true),
+        (
+            "Agent",
+            json!({ "run_in_background": true }),
+            none.clone(),
+            true,
+        ),
+        (
+            "Bash",
+            command("ls"),
+            json!({ "backgroundTaskId": "b1" }),
+            true,
+        ),
+        (
+            "Bash",
+            command("ls"),
+            json!({ "backgroundTaskId": null }),
+            false,
+        ),
+        ("Monitor", command("ls"), none.clone(), true),
+        ("Read", none.clone(), json!("a & b"), false),
+        ("Bash", command("make && ls 2>&1 &> a"), none.clone(), false),
+        ("Bash", command("ls <&3 |& cat"), none.clone(), false),
+        ("Bash", command("make & ls"), none.clone(), true),
+        ("Bash", command("make&"), none.clone(), true),
+        ("Bash", command("& ls"), none.clone(), true),
+    ] {
+        for event in ["PostToolUse", "PostToolUseFailure"] {
+            let input = json!({
+                "session_id": "s", "hook_event_name": event, "tool_use_id": "t1",
+                "tool_name": tool, "tool_input": asked, "tool_response": response,
+            });
+            let said = (HOOK.read)(input.to_string().as_bytes()).unwrap().said;
+            let is_left = matches!(
+                said,
+                Said::Ended {
+                    leaves_running: true,
+                    ..
+                }
+            );
+            assert_eq!(is_left, expected, "{input}");
+        }
+    }
+    // What is missing says nothing.
+    let input = json!({ "hook_event_name": "PostToolUse", "tool_use_id": "t1" });
+    let said = (HOOK.read)(input.to_string().as_bytes()).unwrap().said;
+    assert!(matches!(
+        said,
+        Said::Ended {
+            leaves_running: false,
+            ..
+        }
+    ));
 }
 
 #[test]

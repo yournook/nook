@@ -9,6 +9,7 @@ use proptest::sample::select;
 
 use super::{LiveTasks, Slots};
 use crate::activity::Activity;
+use crate::conflicts::{Conflict, FoundConflicts, LookedTask};
 use crate::event::{
     AgentNote, CheckOutcome, CheckResult, CheckStarted, CheckWaiting, CommitRecorded, Decider,
     Decision, DiffSummary, Event, FileChange, OtherTask, PullRequest, PushFailed, Retry,
@@ -760,6 +761,51 @@ fn a_task_that_went_on_is_not_one_that_cannot_be_closed() {
     };
     assert_eq!(told(task(7)), Some(NotClosed::Fails(why)));
     assert_eq!(told(task(8)), None);
+}
+
+/// #644: both tasks of a pair have the conflict until the daemon finds none or one is closed.
+#[test]
+fn a_task_has_the_conflicts_that_the_daemon_found_last() {
+    let id = |id| TaskId::new(id).unwrap();
+    let tasks = |second| {
+        let tasks = [(1, TaskState::Running), (2, second)];
+        let tasks = tasks.map(|(number, state)| Task {
+            id: id(number),
+            is_uncommitted: true,
+            ..samples::task(state)
+        });
+        Response::Snapshot(Snapshot {
+            seq: 1,
+            tasks: tasks.into(),
+        })
+    };
+    let looked = |task| LookedTask { task, commit: None };
+    let conflict = Conflict {
+        task: id(1),
+        with: Some(id(2)),
+        files: vec!["a".to_owned()],
+        more_files: 0,
+    };
+    let found = |conflicts| {
+        Response::Conflicts(FoundConflicts {
+            looked_at: Some(UNIX_EPOCH),
+            tasks: [1, 2].map(id).map(looked).into(),
+            conflicts,
+            ..FoundConflicts::default()
+        })
+    };
+    let mut live = LiveTasks::default();
+    let mut told = |message| {
+        live.apply(message);
+        let conflicts = live.tasks().map(|task| task.conflicts.as_ref()?.hint());
+        conflicts.collect::<Vec<_>>()
+    };
+    assert_eq!(told(tasks(TaskState::Running)), [None, None]);
+    let both = [2, 1].map(|other| Some(format!("conflicts with {other}")));
+    assert_eq!(told(found(vec![conflict.clone()])), both);
+    assert_eq!(told(tasks(TaskState::Dropped)), [None, None]);
+    assert_eq!(told(tasks(TaskState::Running)), both);
+    assert_eq!(told(found(Vec::new())), [None, None]);
 }
 
 #[test]

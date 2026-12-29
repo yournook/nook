@@ -229,6 +229,10 @@ impl Scheduler {
                 (if_resumed, accepted, task.clone())
             })?;
             let (if_resumed, accepted, task) = known;
+            let details = TaskDetails {
+                conflicts: this.conflicts_of(&name, store, id)?,
+                ..details
+            };
             Ok((details, if_resumed?, accepted?, task))
         });
         let (mut details, if_resumed, accepted, mut task) = read.await?;

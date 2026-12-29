@@ -41,6 +41,7 @@ Each feature has a page of its own:
 - [The tasks behind a dropped one](terminal-ui/stuck-tasks.md): three ways for all the tasks that would wait forever
 - [Fix what is wrong](terminal-ui/fix.md): what the agent gets when a gate or a pull request needs a fix
 - [Correct a task yourself](terminal-ui/by-hand.md): commit in the worktree of a stopped task, and let the gates run on that
+- [Conflicts between tasks](terminal-ui/conflicts.md): how you hear of them while the agents still work
 - [Tasks from an issue](terminal-ui/issues.md): start a task from an issue on GitHub
 - [Talking with the agent](terminal-ui/talking.md): conversations, their keys, and the changes beside them
 - [Pull requests](terminal-ui/pull-requests.md): how they are opened, followed, merged, and closed

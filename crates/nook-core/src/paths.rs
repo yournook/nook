@@ -315,6 +315,14 @@ impl NookDir {
             .join(format!("{DURING}{id}-{run}"))
     }
 
+    /// The directory in which Nook looks for conflicts between the tasks of `project` while their
+    /// agents work. It is there only while it does. A daemon that starts deletes one that is left, as
+    /// it does with those of [`during`](Self::during).
+    #[must_use]
+    pub(crate) fn conflicts(&self, project: &ProjectName) -> PathBuf {
+        self.project_dir(project).join(format!("{DURING}conflicts"))
+    }
+
     /// The directory holding the log files of task `id` of `project`.
     #[must_use]
     pub fn task_logs(&self, project: &ProjectName, id: TaskId) -> PathBuf {
